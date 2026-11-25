@@ -7,4 +7,4 @@ Arguments: `$ARGUMENTS`
 
 Read `.agents/skills/make-video/SKILL.md` and follow it as the coordinator, using these arguments as the topic (or `--resume <slug>`).
 
-In Claude Code, run each role as a subagent with the Agent tool: `subagent_type` is the role name (`researcher`, `scriptwriter`, `scene-director`, `publisher`). They are defined in `.claude/agents/`.
+In Claude Code, run each role as a subagent with the Agent tool: `subagent_type` is the role name (`researcher`, `scriptwriter`, `scene-director`, `illustrator`, `publisher`). They are defined in `.claude/agents/`.
