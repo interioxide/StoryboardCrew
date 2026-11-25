@@ -1,0 +1,46 @@
+import { test, expect } from "vitest";
+import { slugify, uniqueSlug } from "../../src/video/slug.js";
+import { main } from "../../src/cli/new-video.js";
+import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+test("slugify cleans topics", () => {
+  expect(slugify("The Great Fire of London!")).toBe("the-great-fire-of-london");
+  expect(slugify("  Café   Society & Coffee ")).toBe("cafe-society-coffee");
+  expect(slugify("Why did the Titanic sink?")).toBe("why-did-the-titanic-sink");
+  expect(slugify("Ancient Rome: the first 1,000 years")).toBe("ancient-rome-the-first-1000-years");
+  expect(slugify("Earth's oldest tree")).toBe("earths-oldest-tree");
+  expect(slugify("!!!")).toBe("");
+});
+
+test("slugify caps long topics on a hyphen boundary", () => {
+  const s = slugify("a very long topic about the history of every single lighthouse ever built on earth");
+  expect(s.length).toBeLessThanOrEqual(60);
+  expect(s.endsWith("-")).toBe(false);
+});
+
+test("uniqueSlug appends a number when taken", () => {
+  expect(uniqueSlug("titanic", s => ["titanic", "titanic-2"].includes(s))).toBe("titanic-3");
+  expect(uniqueSlug("titanic", () => false)).toBe("titanic");
+});
+
+test("new-video creates brief.md and prints the slug", () => {
+  const root = mkdtempSync(join(tmpdir(), "nv-"));
+  const out: string[] = [];
+  const code = main(["The Great Fire of London"], { root, today: "2026-11-25", log: s => out.push(s), err: () => {} });
+  expect(code).toBe(0);
+  expect(out).toEqual(["the-great-fire-of-london"]);
+  expect(readFileSync(join(root, "videos/the-great-fire-of-london/brief.md"), "utf8"))
+    .toBe("# Brief\n\nTopic: The Great Fire of London\nDate: 2026-11-25\n");
+  main(["The Great Fire of London"], { root, today: "2026-11-25", log: s => out.push(s), err: () => {} });
+  expect(out[1]).toBe("the-great-fire-of-london-2");
+});
+
+test("new-video rejects an empty topic", () => {
+  const root = mkdtempSync(join(tmpdir(), "nv-"));
+  const errs: string[] = [];
+  expect(main(["  ?! "], { root, today: "2026-11-25", log: () => {}, err: s => errs.push(s) })).toBe(1);
+  expect(errs.join()).toMatch(/topic/i);
+  expect(existsSync(join(root, "videos"))).toBe(false);
+});
