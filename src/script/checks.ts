@@ -4,6 +4,7 @@ import { checkTemplateProps } from "../render/templateProps.js";
 import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
 import { ScriptJsonSchema } from "./scriptJson.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
+import { validateIllustrationPath, validateSvg } from "./svg.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -60,7 +61,13 @@ export function checkScriptMd(s: ParsedScript, ctx: { channel: ChannelConfig; re
 
 export function checkScriptJson(
   j: unknown,
-  ctx: { channel: ChannelConfig; templates: TemplatesConfig; scriptMd: ParsedScript; researchMd: string },
+  ctx: {
+    channel: ChannelConfig;
+    templates: TemplatesConfig;
+    scriptMd: ParsedScript;
+    researchMd: string;
+    readAsset?: (relPath: string) => string | null;
+  },
 ): string[] {
   const parsed = ScriptJsonSchema.safeParse(j);
   if (!parsed.success)
@@ -101,6 +108,16 @@ export function checkScriptJson(
     if (!poses.has(s.pose)) errs.push(`scene ${s.id}: unknown pose "${s.pose}"`);
     if (s.role === "body" && !(s.sources?.length)) errs.push(`scene ${s.id} (body) has no sources`);
     errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd));
+    if (s.illustration) {
+      const pathErr = validateIllustrationPath(s.illustration.file);
+      if (pathErr) {
+        errs.push(`illustration (scene ${s.id}): ${pathErr}`);
+      } else if (ctx.readAsset) {
+        const raw = ctx.readAsset(s.illustration.file);
+        if (raw === null) errs.push(`illustration (scene ${s.id}): missing file ${s.illustration.file}`);
+        else errs.push(...validateSvg(raw).map(m => `illustration (scene ${s.id}): ${m}`));
+      }
+    }
   }
 
   // frozen narration

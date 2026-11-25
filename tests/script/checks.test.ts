@@ -105,3 +105,27 @@ test("bad templateProps are reported per scene", () => {
 test("the fixture script.json passes the templateProps check", () => {
   expect(jsonErrs().filter(e => e.includes("templateProps"))).toEqual([]);
 });
+
+// --- illustration SVG validation
+const VALID_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1200"><g id="layer-main"><rect width="100" height="100"/></g></svg>`;
+const jsonErrsWithAssets = (mut: (j: any) => void, assets: Record<string, string>) => {
+  const j = okJson(), md = approvedMd();
+  mut(j);
+  return checkScriptJson(j, { channel, templates, scriptMd: md, researchMd, readAsset: rel => assets[rel] ?? null });
+};
+
+test("valid illustration SVG passes validation", () => {
+  expect(jsonErrsWithAssets(j => { j.scenes[1].illustration = { file: "assets/s2.svg", alt: "London map" }; }, { "assets/s2.svg": VALID_SVG })).toEqual([]);
+});
+test("invalid illustration path is reported", () => {
+  has(jsonErrsWithAssets(j => { j.scenes[1].illustration = { file: "../evil.svg", alt: "bad" }; }, {}), /^illustration \(scene s2\): /);
+});
+test("missing illustration file is reported", () => {
+  has(jsonErrsWithAssets(j => { j.scenes[1].illustration = { file: "assets/s2.svg", alt: "missing" }; }, {}), /^illustration \(scene s2\): missing file assets\/s2\.svg/);
+});
+test("unsafe illustration SVG is reported", () => {
+  has(
+    jsonErrsWithAssets(j => { j.scenes[1].illustration = { file: "assets/s2.svg", alt: "unsafe" }; }, { "assets/s2.svg": `<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>` }),
+    /^illustration \(scene s2\): .*script/i,
+  );
+});

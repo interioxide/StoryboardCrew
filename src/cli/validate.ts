@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadChannel } from "../config/channel.js";
@@ -28,7 +28,8 @@ export function validateScriptJsonFile(path: string): string[] {
     throw new Error(`${path}: not valid JSON (${(e as Error).message})`);
   }
   const scriptMd = parseScriptMd(read(join(dir, "script.md")));
-  return checkScriptJson(json, { channel: loadChannel(), templates: loadTemplates(), scriptMd, researchMd });
+  const readAsset = (rel: string) => (existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : null);
+  return checkScriptJson(json, { channel: loadChannel(), templates: loadTemplates(), scriptMd, researchMd, readAsset });
 }
 
 export function main(argv: string[], deps: ValidateDeps): number {
