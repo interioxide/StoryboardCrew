@@ -201,7 +201,7 @@ test("a page lasts until the next page starts; the last until scene end", () => 
 ### Task 3: Render plan (pure)
 
 **Files:**
-- Create: `src/render/plan.ts`, `src/render/music.ts`
+- Create: `src/render/plan.ts`, `src/render/music.ts`, `src/render/errors.ts`
 - Modify: `src/render/types.ts`
 - Test: `tests/render/plan.test.ts`, `tests/render/music.test.ts`
 
@@ -222,6 +222,7 @@ test("a page lasts until the next page starts; the last until scene end", () => 
     style: Style; thumbnailText: string; tightenedPercent: number };
   type SceneAudio = { id: string; audioSeconds: number; words: WordTiming[] };
   ```
+- `errors.ts`: `ToolUnavailableError` (exit 2), `RenderInputError` (exit 3), `RenderFailedError` (exit 1), `NarrationTooLongError extends RenderFailedError`.
 - `buildPlan(script: ScriptJson, style: Style, audio: SceneAudio[], musicSrc: string | null): RenderPlan` — throws `NarrationTooLongError` (message: `narration is X.X s after trimming; over the 60 s Shorts limit. Shorten the script (re-approve)`).
 - `fitTails(audioSeconds: number[], roles: Role[]): { tails: number[]; tightenedPercent: number }` (exported for tests).
 - `pickMusic(files: string[], slug: string, pinned: string | null): string | null` — filters to `.mp3/.wav/.m4a` (case-insensitive), sorts, returns `pinned` if it is still in the list, else `files[sha1(slug) mod n]`, else `null`.
@@ -302,13 +303,12 @@ test("no tracks → null", () => expect(pickMusic(["README.md"], "x", null)).toB
 ### Task 4: Audio steps: FFmpeg helpers, voice cache with silence trim, SFX
 
 **Files:**
-- Create: `src/render/ffmpeg.ts`, `src/render/voice.ts`, `src/render/sfx.ts`, `src/render/errors.ts`
+- Create: `src/render/ffmpeg.ts`, `src/render/voice.ts`, `src/render/sfx.ts`
 - Test: `tests/render/voice.test.ts`, `tests/render/sfx.test.ts`, `tests/render/audio.e2e.test.ts` (gated `RENDER_E2E=1`)
 
 **Interfaces:**
-- Consumes: `Synthesizer`, `createKokoroSynthesizer`, `TtsUnavailableError` (`src/tts/synthesize.ts`); `wavSeconds` (`src/tts/duration.ts`).
+- Consumes: error classes (`src/render/errors.ts`, Task 3); `Synthesizer`, `createKokoroSynthesizer`, `TtsUnavailableError` (`src/tts/synthesize.ts`); `wavSeconds` (`src/tts/duration.ts`).
 - Produces:
-  - `errors.ts`: `ToolUnavailableError` (exit 2), `RenderInputError` (exit 3), `RenderFailedError` (exit 1); `NarrationTooLongError extends RenderFailedError` (move the Task 3 class here).
   - `type Run = (cmd: string, args: string[]) => Promise<{ code: number; stderr: string }>`; `runCommand: Run` (spawn, no shell); a missing binary (ENOENT) → `ToolUnavailableError("ffmpeg not found …")`.
   - `trimSilence(run, inWav, outWav)`: filter `silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,areverse`.
   - `to16kMono(run, inWav, outWav)`: `-ar 16000 -ac 1 -c:a pcm_s16le`.
@@ -360,7 +360,7 @@ test("override sfx file wins over generated", async () => { /* assets dir with p
 - Test: `tests/render/timings.test.ts`, `tests/render/whisper.e2e.test.ts` (gated)
 
 **Interfaces:**
-- Consumes: `alignWords` (Task 2), `voiceKey` result (`key`) and `wav16k` (Task 4), error classes (Task 4).
+- Consumes: `alignWords` (Task 2), `voiceKey` result (`key`) and `wav16k` (Task 4), error classes (Task 3).
 - Produces:
   - `WHISPER = { dir: ".cache/whisper", version: "1.5.5", model: "base.en" }`.
   - `ensureWhisper(log): Promise<void>` — `installWhisperCpp({ to: dir, version })` + `downloadWhisperModel({ model, folder: dir })`; any failure → `ToolUnavailableError("whisper.cpp setup failed: … (needs Xcode command line tools: xcode-select --install)")`.
@@ -466,7 +466,7 @@ test("fitFontSize shrinks to min then wraps", () => {
 - Test: `tests/render/finish.test.ts`
 
 **Interfaces:**
-- Consumes: `RenderPlan` (Task 3), `Run`, error classes (Task 4).
+- Consumes: `RenderPlan` (Task 3), `Run` (Task 4), error classes (Task 3).
 - Produces:
   - `renderVideo(plan: RenderPlan, opts: { publicDir: string; outMp4: string; outPng: string; log }): Promise<void>` — `bundle({ entryPoint: "remotion/index.ts", publicDir })`, `ensureBrowser()`, `selectComposition({ id: "Short", inputProps: plan })`, `renderMedia({ codec: "h264", outputLocation: outMp4, inputProps: plan, onProgress })` (log progress every 10%), `renderStill({ composition: Thumbnail, output: outPng, inputProps: plan })`. Browser download failure → `ToolUnavailableError`; other Remotion errors → `RenderFailedError`.
   - `loudnorm(run, inMp4, outMp4)`: `-af loudnorm=I=-14:TP=-1:LRA=11 -c:v copy -c:a aac -b:a 192k`.

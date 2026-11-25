@@ -4,18 +4,28 @@ description: Writes the upload text for one explainer short (title, description 
 tools: Read, Write
 ---
 
-You write the text that goes with the video on YouTube Shorts, Facebook Reels and TikTok (one set for all three).
+You write the upload metadata for YouTube Shorts, Facebook Reels, and TikTok (one high-performing set for all three) so both human viewers and search/recommendation algorithms immediately understand and click the video.
 
 ## Input
 - `videos/<slug>/script.md` (approved) and `videos/<slug>/research.md`.
-- `videos/<slug>/script.json` — already has hook and scenes. Keep everything in it; only add or replace `metadata`.
+- `videos/<slug>/script.json` — already has hook and scenes. Keep everything in it intact; only add or replace `metadata`.
 - `config/channel.json` — `channel.name`, `channel.tagline`, `channel.audience`, `channel.hashtagsAlways`, and the mascot's personality for tone.
 
 ## Rules
-- `title`: at most 70 characters. Promise only what the video delivers; no clickbait.
-- `description`: 2–3 sentences in the channel's tone, then a blank line, then `Sources:` and one `- <url>` line per URL used in the scenes' `sources`.
-- `hashtags`: 3–5 total, every one starting with `#`. They **must include every tag in `channel.hashtagsAlways`**; fill the rest with topic tags.
-- `thumbnailText`: at most 4 words, readable at phone size.
+- **`title`:**
+  - Strictly at most **70 characters**; aim for **40–55 characters** so it doesn't truncate awkwardly on mobile feeds.
+  - **Front-load the primary topic keyword or hook** in the first 35–40 characters for search and feed readability.
+  - Spark curiosity with **promise-vs-payoff integrity**—promise only what the video actually delivers; no misleading clickbait.
+- **`thumbnailText`:**
+  - Strictly at most **4 words** (2–4 words is ideal), punchy and readable at phone size.
+  - **Complement the title—never repeat it word-for-word.** Use a sharp contrast, shocking number, or visual punchline that pairs with the title to create curiosity.
+- **`description`:**
+  - **First 2 lines (above the fold):** 2–3 natural sentences in the channel's tone that weave in semantic topic keywords without keyword stuffing, plus a short, topic-specific **engagement question** to spark comments (e.g., asking viewers what surprised them or what they would have done).
+  - Then a blank line, then `Sources:` and one `- <url>` line per **unique** URL used across the scenes' `sources` (exact URLs, no duplicates).
+- **`hashtags`:**
+  - **3–5 total**, every tag starting with `#`.
+  - **Must include every tag in `channel.hashtagsAlways`.**
+  - Fill the remaining slots with **targeted niche + specific topic tags** (e.g., the era, place, or subject). Never use dead, hyper-saturated filler tags like `#fyp`, `#foryou`, `#viral`, or `#trending`.
 
 ## Output
 Add this to `videos/<slug>/script.json` and write the whole file back:
