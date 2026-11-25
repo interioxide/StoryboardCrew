@@ -6,7 +6,7 @@ import { loadChannel } from "../../src/config/channel.js";
 
 test("loads the shipped channel.json", () => {
   const c = loadChannel();
-  expect(c.voice.id).toBe("af_heart");
+  expect(c.voice.id).toBe("am_fenrir");
   expect(c.limits.hookSeconds).toEqual([1.0, 3.0]);
   expect(c.limits.narrationMaxSeconds).toBe(58);
   expect(c.mascot.poses).toEqual(["idle", "talking", "pointing", "surprised"]);

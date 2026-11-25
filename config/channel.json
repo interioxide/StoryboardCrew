@@ -15,7 +15,7 @@
     "avoid": ["slang that dates fast", "talking down to the viewer"],
     "poses": ["idle", "talking", "pointing", "surprised"]
   },
-  "voice": { "engine": "kokoro", "id": "af_heart", "speed": 1.0 },
+  "voice": { "engine": "kokoro", "id": "am_fenrir", "speed": 1.0 },
   "limits": {
     "hookSeconds": [1.0, 3.0],
     "narrationMaxSeconds": 58,

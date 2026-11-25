@@ -3,7 +3,7 @@
   "slug": "the-great-fire-of-london",
   "topic": "The Great Fire of London",
   "format": "short-9x16",
-  "voice": "af_heart",
+  "voice": "am_fenrir",
   "hook": { "text": "Why did London's great fire spread so fast?", "measuredSeconds": 2.64 },
   "narrationSeconds": 41.2,
   "scenes": [
