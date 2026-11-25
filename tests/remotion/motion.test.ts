@@ -57,3 +57,12 @@ test("mouth moves gently: small steps per frame, modest range, about 4 opens per
   expect(peaks).toBeGreaterThanOrEqual(6);   // 2 s of speech
   expect(peaks).toBeLessThanOrEqual(10);
 });
+
+// --- lip sync: mouth value for a frame
+import { mouthAt } from "../../remotion/lib/motion.js";
+test("mouthAt uses the audio envelope when present, else the word-timing fallback", () => {
+  expect(mouthAt([0, 0.8, 0.3], 1, 1, false)).toBe(0.8);
+  expect(mouthAt([0, 0.8, 0.3], 9, 9, true)).toBe(0);       // past the audio: closed
+  expect(mouthAt([], 4, 4, false)).toBe(0);                 // fallback, not talking
+  expect(mouthAt([], 4, 4, true)).toBe(mouthOpen(4, true)); // fallback, talking
+});

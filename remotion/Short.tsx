@@ -6,7 +6,7 @@ import { Background } from "./Background";
 import { Captions } from "./captions/Captions";
 import { Mascot } from "./mascot/Mascot";
 import { TEMPLATES } from "./templates";
-import { isTalking, musicVolumeProps } from "./lib/motion";
+import { isTalking, mouthAt, musicVolumeProps } from "./lib/motion";
 import { LAYOUT } from "./theme";
 
 const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
@@ -14,6 +14,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const { fps } = useVideoConfig();
   const Template = TEMPLATES[scene.template];
   const m = LAYOUT.mascot;
+  const talking = isTalking((frame / fps) * 1000, scene.words);
   return (
     <AbsoluteFill>
       <Background color={scene.bgColor} />
@@ -21,7 +22,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
       <div style={{ position: "absolute", left: m.left, top: m.top }}>
         <Mascot
           pose={scene.pose}
-          talking={isTalking((frame / fps) * 1000, scene.words)}
+          talking={talking}
+          mouth={mouthAt(scene.mouth ?? [], frame, scene.startFrame + frame, talking)}
           frame={scene.startFrame + frame}
           poseFrame={frame}
           color={plan.style.mascotColor}

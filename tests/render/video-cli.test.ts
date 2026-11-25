@@ -140,3 +140,21 @@ test("music pick is pinned across runs and copied into the public dir", async ()
   expect(JSON.parse(readFileSync(join(dir, "render/plan.json"), "utf8")).music).toEqual({ src: "music/a.mp3", volume: 0.12 });
   expect(t.out()).toMatch(/music: a\.mp3/);
 });
+
+// --- lip sync: mouth values come from the voice audio
+import { wav, tone, silence } from "./helpers.js";
+test("plan.json has per-frame mouth values from the voice audio", async () => {
+  const synth: Synthesizer = { async toWav(_t, p) { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, wav([...tone(0.5, 0.5), ...silence(0.5)])); } };
+  const t = deps({ synth: () => synth }), p = fixture();
+  expect(await main([p], t.d)).toBe(0);
+  const plan = JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8"));
+  const m: number[] = plan.scenes[0].mouth;
+  expect(m.length).toBe(plan.scenes[0].audioFrames);
+  expect(Math.max(...m.slice(0, 15))).toBeGreaterThan(0.7);
+  expect(m.slice(20, 30).every((v: number) => v === 0)).toBe(true);
+});
+test("unreadable voice audio falls back to word timing (no mouth values)", async () => {
+  const t = deps(), p = fixture();
+  expect(await main([p], t.d)).toBe(0);
+  expect(JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8")).scenes[0].mouth).toEqual([]);
+});

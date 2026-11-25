@@ -200,7 +200,7 @@ Add a `"style"` section to `config/channel.json`. Every field is optional, and t
 }
 ```
 
-The mascot is drawn in code (`remotion/mascot/Mascot.tsx`) in the four poses `idle`, `talking`, `pointing` and `surprised`. To use your own art, replace that one component. The scene templates live in `remotion/templates/`, one file each.
+The mascot is drawn in code (`remotion/mascot/Mascot.tsx`) in the four poses `idle`, `talking`, `pointing` and `surprised`. Its mouth is lip-synced to the voice: it opens on each syllable (wider on louder ones) and closes in pauses, measured from the scene's audio during the render. To use your own art, replace that one component. The scene templates live in `remotion/templates/`, one file each.
 
 `npm run video` exit codes:
 

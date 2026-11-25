@@ -48,3 +48,9 @@ export function musicVolumeProps(base: number, speaking: [number, number][]) {
     volume: (frame: number) => duckedVolume(frame, base, speaking),
   };
 }
+
+/** The mouth for a scene frame: from the voice's loudness when available, else the word-timing rhythm. */
+export function mouthAt(mouth: number[], sceneFrame: number, globalFrame: number, talking: boolean): number {
+  if (mouth.length) return mouth[sceneFrame] ?? 0;
+  return mouthOpen(globalFrame, talking);
+}

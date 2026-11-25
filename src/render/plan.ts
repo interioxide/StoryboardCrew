@@ -65,6 +65,7 @@ export function buildPlan(script: ScriptJson, style: Style, audio: SceneAudio[],
       words: a.words,
       pages: paginate(a.words, (durationFrames / FORMAT.fps) * 1000),
       revealFrames: reveals,
+      mouth: a.mouth?.length ? Array.from({ length: audioFrames }, (_, f) => a.mouth![f] ?? 0) : [],
     };
     if (i > 0) sfx.push({ name: "whoosh", frame: start });
     const cue: SfxName = STEPPED.has(s.template) ? "blip" : "pop";

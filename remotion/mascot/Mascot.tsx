@@ -16,6 +16,8 @@ const ARMS: Record<DrawablePose, [Arm, Arm]> = {
 export type MascotProps = {
   pose: string;
   talking: boolean;
+  /** Mouth openness 0..1 for this frame (lip sync). Without it, the mouth follows `talking`. */
+  mouth?: number;
   /** Global frame: drives blinking, mouth and bob. */
   frame: number;
   /** Frames since this pose started: drives the pose-change spring. */
@@ -25,13 +27,13 @@ export type MascotProps = {
 };
 
 /** The channel mascot, drawn in code. Replace this one component to use owner art. */
-export const Mascot: React.FC<MascotProps> = ({ pose, talking, frame, poseFrame = 999, color, size }) => {
+export const Mascot: React.FC<MascotProps> = ({ pose, talking, mouth: mouthProp, frame, poseFrame = 999, color, size }) => {
   const { fps } = useVideoConfig();
   const p = (pose in ARMS ? pose : "idle") as DrawablePose;
   const pop = spring({ frame: poseFrame, fps, config: { damping: 9, stiffness: 180 } });
   const bob = Math.sin(frame / 9) * 4;
   const blink = isBlinking(frame);
-  const mouth = p === "surprised" && !talking ? 0.9 : mouthOpen(frame, talking);
+  const mouth = p === "surprised" && !talking ? 0.9 : (mouthProp ?? mouthOpen(frame, talking));
   const eyeR = p === "surprised" ? 21 : 18;
   const wiggle = p === "talking" ? Math.sin(frame / 4) * 6 : 0;
   const [left, right] = ARMS[p];
@@ -56,8 +58,9 @@ export const Mascot: React.FC<MascotProps> = ({ pose, talking, frame, poseFrame 
           {!blink && <circle cx={cx + (p === "pointing" ? -5 : 0)} cy={p === "pointing" ? 93 : 98} r={eyeR * 0.45} fill={INK} />}
         </g>
       ))}
-      {mouth > 0.05 ? (
-        <ellipse cx={100} cy={142} rx={p === "surprised" ? 12 : 16} ry={3 + 9 * mouth} fill={INK} />
+      {mouth > 0.06 ? (
+        // wide and flat when barely open, rounder as it opens
+        <ellipse cx={100} cy={140} rx={(p === "surprised" ? 12 : 17) - 4 * mouth} ry={2 + 11 * mouth} fill={INK} />
       ) : (
         <path d="M84,138 Q100,152 116,138" stroke={INK} strokeWidth={6} fill="none" strokeLinecap="round" />
       )}

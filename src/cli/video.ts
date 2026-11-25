@@ -17,6 +17,18 @@ import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
 import { ensureSfx } from "../render/sfx.js";
 import { buildPlan } from "../render/plan.js";
+import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
+import { FORMAT } from "../render/format.js";
+
+/** Mouth values for a voice file; [] if it can't be read (the mascot then follows word timing). */
+function mouthFromWav(path: string): number[] {
+  try {
+    const pcm = readPcm16(readFileSync(path));
+    return pcm ? mouthEnvelope(pcm, FORMAT.fps) : [];
+  } catch {
+    return [];
+  }
+}
 import { renderVideo, type RenderOpts } from "../render/remotion.js";
 import { checkOutput, loudnorm, probe, uploadText } from "../render/finish.js";
 import type { RenderPlan, SfxName } from "../render/types.js";
@@ -84,6 +96,10 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     );
     log("timings: done");
 
+    // lip sync: mouth openness per frame from each scene's voice
+    const withMouth = audio.map((a, i) => ({ ...a, mouth: mouthFromWav(voices[i]!.wav16k) }));
+    log(`lip sync: ${withMouth.filter(a => a.mouth.length).length}/${withMouth.length} scenes from the voice audio`);
+
     // 4. plan
     const pinPath = join(r, "music.txt");
     const pinned = existsSync(pinPath) ? readFileSync(pinPath, "utf8").trim() || null : null;
@@ -98,7 +114,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const sfx = await deps.sfx();
     mkdirSync(join(pub, "sfx"), { recursive: true });
     for (const [name, file] of Object.entries(sfx)) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
-    const plan = buildPlan(script, channel.style, audio, musicSrc);
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc);
     const planPath = join(r, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan, null, 2));
     log(`plan: ${plan.scenes.length} scenes, ${(plan.durationFrames / plan.fps).toFixed(1)} s`);

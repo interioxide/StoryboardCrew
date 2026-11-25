@@ -22,6 +22,8 @@ export type ScenePlan = {
   pages: CaptionPage[];
   /** Frames relative to the scene start: [main] or one per bullet/event. */
   revealFrames: number[];
+  /** Lip sync: mouth openness 0..1 per frame of voice (empty = fall back to word timing). */
+  mouth: number[];
 };
 
 export type PlanStyle = {
@@ -42,4 +44,4 @@ export type RenderPlan = {
   tightenedPercent: number;
 };
 
-export type SceneAudio = { id: string; audioSeconds: number; words: WordTiming[] };
+export type SceneAudio = { id: string; audioSeconds: number; words: WordTiming[]; mouth?: number[] };

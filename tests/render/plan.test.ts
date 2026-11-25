@@ -83,3 +83,15 @@ test("a plan at the fitting limit plus the AAC overhang still passes the output 
   const frames = totalFrames(audio, fitTails(audio, [...roles11]).tails);
   expect(checkOutput({ durationSeconds: frames / 30 + 0.1, width: 1080, height: 1920, videoStreams: 1, audioStreams: 1 })).toEqual([]);
 });
+
+// --- lip sync: per-frame mouth values pass through the plan, fitted to the scene's audio frames
+test("plan carries each scene's mouth values, one per audio frame", () => {
+  const audio = fixtureAudio().map(a => ({ ...a, mouth: Array(200).fill(0.5) }));
+  audio[1] = { ...audio[1]!, mouth: [0.2, 0.9] };
+  const p = buildPlan(fixtureScript(), DEFAULT_STYLE, audio, null);
+  expect(p.scenes[0]!.mouth).toHaveLength(p.scenes[0]!.audioFrames);
+  expect(p.scenes[1]!.mouth.slice(0, 3)).toEqual([0.2, 0.9, 0]);
+});
+test("no mouth data gives an empty list (the mascot falls back to word timing)", () => {
+  expect(buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null).scenes[0]!.mouth).toEqual([]);
+});

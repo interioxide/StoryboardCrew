@@ -33,6 +33,7 @@ test.skipIf(process.env.RENDER_E2E !== "1")("every template, every pose and the 
       id: `s${i + 1}`, role: i === 0 ? "hook" : i === 8 ? "outro" : "body", template, pose, templateProps,
       bgColor: DEFAULT_STYLE.palette[i % 6]!, startFrame: i * 90, durationFrames: 90, audioSrc: `voice/s${i + 1}.wav`,
       audioFrames: 84, words, pages: paginate(words, 3000),
+      mouth: Array.from({ length: 84 }, (_, f) => Math.round(Math.abs(Math.sin(f / 3)) * 100) / 100),
       revealFrames: template === "character-bullets" ? [3, 20, 37, 54] : template === "timeline" ? [3, 23, 43, 63] : [3],
     };
   });
