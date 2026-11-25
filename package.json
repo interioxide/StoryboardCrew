@@ -12,7 +12,8 @@
     "measure-hook": "tsx src/cli/measure-hook.ts",
     "new-video": "tsx src/cli/new-video.ts",
     "setup-render": "tsx src/cli/setup-render.ts",
-    "typecheck": "tsc -p . && tsc -p remotion"
+    "typecheck": "tsc -p . && tsc -p remotion",
+    "video": "tsx src/cli/video.ts"
   },
   "keywords": [],
   "author": "",

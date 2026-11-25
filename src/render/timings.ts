@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { alignWords } from "./align.js";
 import { WHISPER, type Transcribe } from "./whisper.js";
 import type { SceneAudio, WordTiming } from "./types.js";
@@ -17,7 +17,7 @@ export async function sceneTimings(items: TimingItem[], o: TimingOpts): Promise<
     const key = `${it.key}|${WHISPER.model}`;
     let c = cache[it.id];
     if (o.force || !c || c.key !== key) {
-      const heard = await o.transcribe(it.wav16k);
+      const heard = await o.transcribe(resolve(it.wav16k));
       const r = alignWords(it.narration, heard, it.audioSeconds * 1000);
       c = { key, ...r };
       cache[it.id] = c;

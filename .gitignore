@@ -2,3 +2,8 @@ node_modules/
 .cache/
 *.wav
 .superpowers/
+
+# render pipeline
+videos/*/render/
+assets/music/*
+!assets/music/README.md

@@ -16,6 +16,21 @@ function read(path: string): string {
   }
 }
 
+/** All errors for a script.json (reads the sibling script.md and research.md). Throws on unreadable files or bad config. */
+export function validateScriptJsonFile(path: string): string[] {
+  const dir = dirname(path);
+  const researchMd = read(join(dir, "research.md"));
+  let json: unknown;
+  try {
+    json = JSON.parse(read(path));
+  } catch (e) {
+    if ((e as Error).message.startsWith("cannot read")) throw e;
+    throw new Error(`${path}: not valid JSON (${(e as Error).message})`);
+  }
+  const scriptMd = parseScriptMd(read(join(dir, "script.md")));
+  return checkScriptJson(json, { channel: loadChannel(), templates: loadTemplates(), scriptMd, researchMd });
+}
+
 export function main(argv: string[], deps: ValidateDeps): number {
   const path = argv[0];
   if (!path || !/\.(md|json)$/.test(path)) {
@@ -30,14 +45,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
     if (path.endsWith(".md")) {
       errs = checkScriptMd(parseScriptMd(read(path)), { channel, researchMd });
     } else {
-      let json: unknown;
-      try {
-        json = JSON.parse(read(path));
-      } catch (e) {
-        throw new Error(`${path}: not valid JSON (${(e as Error).message})`);
-      }
-      const scriptMd = parseScriptMd(read(join(dir, "script.md")));
-      errs = checkScriptJson(json, { channel, templates: loadTemplates(), scriptMd, researchMd });
+      errs = validateScriptJsonFile(path);
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }
     errs.forEach(e => deps.log(e));

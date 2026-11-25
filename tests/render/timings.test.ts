@@ -39,3 +39,9 @@ test("cached timings are reused when the key matches", async () => {
   await sceneTimings([item("hi", 1, "k2")], { dir, transcribe, force: true, log: () => {} });
   expect(calls).toBe(3);
 });
+test("transcribe always gets an absolute path (whisper.cpp runs in its own folder)", async () => {
+  const seen: string[] = [];
+  await sceneTimings([{ ...item("hi", 1), wav16k: "videos/x/render/voice-16k/s1.wav" }],
+    { dir: tmp(), transcribe: async p => { seen.push(p); return []; }, force: false, log: () => {} });
+  expect(seen[0]).toMatch(/^\/.*videos\/x\/render\/voice-16k\/s1\.wav$/);
+});
