@@ -1,0 +1,50 @@
+import { test, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { loadChannel } from "../../src/config/channel.js";
+
+const read = (p: string) => readFileSync(p, "utf8");
+function frontmatter(md: string): Record<string, string> {
+  const m = md.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!m) return {};
+  return Object.fromEntries(m[1].split("\n").map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x![1], x![2].trim()]));
+}
+
+const agents = ["researcher", "scriptwriter", "scene-director", "publisher"];
+const expectedTools: Record<string, string[]> = {
+  researcher: ["WebSearch", "WebFetch", "Read", "Write"],
+  scriptwriter: ["Read", "Write", "Glob", "Bash"],
+  "scene-director": ["Read", "Write"],
+  publisher: ["Read", "Write"],
+};
+
+test.each(agents)("%s has name, description, tools frontmatter", a => {
+  const fm = frontmatter(read(`.claude/agents/${a}.md`));
+  expect(fm.name).toBe(a);
+  expect(fm.description?.length ?? 0).toBeGreaterThan(20);
+  expect(fm.tools.split(/,\s*/).sort()).toEqual([...expectedTools[a]].sort());
+});
+
+test("only the scriptwriter may run shell commands", () => {
+  for (const a of agents.filter(a => a !== "scriptwriter"))
+    expect(frontmatter(read(`.claude/agents/${a}.md`)).tools).not.toMatch(/Bash/);
+});
+
+test("no hard-coded channel identity", () => {
+  const ch = loadChannel();
+  const files = [...agents.map(a => `.claude/agents/${a}.md`), ".claude/commands/make-video.md"];
+  for (const f of files) {
+    const t = read(f);
+    for (const s of [ch.channel.name, ch.mascot.name, ch.channel.tagline, ch.channel.outroLine, ...ch.mascot.catchphrases])
+      expect(t, `${f} contains "${s}"`).not.toContain(s);
+  }
+});
+
+test("command references every agent and npm script", () => {
+  const t = read(".claude/commands/make-video.md");
+  for (const s of [...agents, "new-video", "measure-hook", "validate", "--resume", "Status: approved", "$ARGUMENTS"]) expect(t).toContain(s);
+});
+
+test("scriptwriter knows the exit codes and the exact script.md sections", () => {
+  const t = read(".claude/agents/scriptwriter.md");
+  for (const s of ["exit code 1", "exit code 2", "## Hook", "## Beats", "### b1", "Sources:", "## Outro", "## Checks", "Status: draft"]) expect(t).toContain(s);
+});
