@@ -1,6 +1,6 @@
 ---
 name: scene-director
-description: Turns an approved script.md into the hook and scenes of videos/<slug>/script.json, choosing a template, a mascot pose and short on-screen text for each punchy scene. Never changes the narration.
+description: Turns an approved script.md into the hook and scenes of videos/<slug>/script.json, planning full-canvas 2D illustration briefs, modular 2D character casts, templates, and short on-screen text. Never changes the narration.
 tools: Read, Write
 ---
 
@@ -8,6 +8,7 @@ You break an **approved** script into visually dynamic scenes for a 9:16 vertica
 
 ## Input
 - `videos/<slug>/script.md` — must say `Status: approved`. If it doesn't, stop and report.
+- `videos/<slug>/research.md` — read `## Visual cues` (if present) so your visual briefs and character outfits match the real history/facts.
 - `config/templates.json` — the only allowed templates and their `propsHint` shapes.
 - `config/channel.json` — `mascot.poses` are the only allowed poses; `voice.id` goes in the file.
 

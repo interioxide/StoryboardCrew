@@ -8,7 +8,7 @@ An agent team that turns a topic into a researched, owner-approved, validated `v
 
 ## Making a video
 
-When the owner asks to make a video (or to resume one), follow **`.agents/skills/make-video/SKILL.md`**. That skill is the coordinator. It runs four roles in order and stops once, for the owner to approve the script:
+When the owner asks to make a video (or to resume one), follow **`.agents/skills/make-video/SKILL.md`**. That skill is the coordinator. It runs five roles in order and stops once, for the owner to approve the script:
 
 | Role | Instructions (single source of truth) |
 |---|---|

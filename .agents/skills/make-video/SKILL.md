@@ -1,13 +1,13 @@
 ---
 name: make-video
-description: Make one explainer short for this channel. Coordinates the researcher, scriptwriter, scene-director and publisher roles, stops once for the owner to approve the script, and ends with a validated videos/<slug>/script.json for `npm run video`. Use when the owner asks to make a video about a topic, or to resume one with --resume <slug>.
+description: Make one explainer short for this channel. Coordinates the researcher, scriptwriter, scene-director, illustrator and publisher roles, stops once for the owner to approve the script, and ends with a validated videos/<slug>/script.json for `npm run video`. Use when the owner asks to make a video about a topic, or to resume one with --resume <slug>.
 ---
 
 # make-video
 
 You are the **coordinator** for making one video. The input is either a topic (`"<topic>"`) or `--resume <slug>`.
 
-You run the four roles in order, run the approval step with the owner, and run validation. **You never write script content yourself**: no research, narration, scenes or metadata. All hand-offs are files in `videos/<slug>/`.
+You run the five roles in order, run the approval step with the owner, and run validation. **You never write script content yourself**: no research, narration, scenes, illustrations or metadata. All hand-offs are files in `videos/<slug>/`.
 
 ## How to run a role
 
@@ -70,7 +70,8 @@ Run `npm run -s validate -- videos/<slug>/script.json`.
 - `OK` → step 8.
 - Errors: sort each line into the **first** bucket that matches, in this order:
   - Lines starting `script.md:`, `` `hook is … s; limit` `` lines, `scene narration differs from approved script.md`, `not approved`, or problems with the hook text itself → **don't fix silently.** For a hook-length line, tell the owner the hook is over the limit and needs to be shorter. Show the owner the error, set `script.md` back to `Status: draft`, and return to step 3.
-  - Lines starting `illustration` → send those lines to the **illustrator** to fix.
+  - Lines starting `illustration` containing `invalid path` → send to the **scene-director** to fix the `illustration.file` path in `script.json`.
+  - Other lines starting `illustration` → send those lines to the **illustrator** to fix.
   - Lines about `scene`, `template`, `pose`, `sources`, `hook scene`, `outro`, `measuredSeconds`, `narrationSeconds` or `voice` → send those lines to the **scene-director** to fix.
   - Lines starting `metadata.` → send to the **publisher**.
   - Re-run validate after each fix. Max **2** fix rounds per agent; after that, show the remaining errors to the owner and stop.

@@ -41,11 +41,12 @@ test("validateSvg rejects missing root, missing viewBox, scripts, handlers, fore
 });
 
 test("scopeSvgIds prefixes ids and url/href references per scene", () => {
-  const raw = `<svg viewBox="0 0 10 10"><defs><linearGradient id="grad1"/></defs><g id="layer-main"><rect fill="url(#grad1)"/><use href="#grad1" xlink:href="#grad1"/></g></svg>`;
+  const raw = `<svg viewBox="0 0 10 10"><defs><linearGradient id = "grad1"/></defs><g id="layer-main"><rect fill="url(#grad1)" stroke="url('#grad1')"/><use href="#grad1" xlink:href="#grad1"/></g></svg>`;
   const scoped = scopeSvgIds(raw, "s2");
   expect(scoped).toContain('id="s2-grad1"');
   expect(scoped).toContain('id="s2-layer-main"');
   expect(scoped).toContain('fill="url(#s2-grad1)"');
+  expect(scoped).toContain("stroke=\"url('#s2-grad1')\"");
   expect(scoped).toContain('href="#s2-grad1"');
   expect(scoped).toContain('xlink:href="#s2-grad1"');
 });

@@ -3,9 +3,9 @@ import type { CharacterSpec } from "../../src/script/scriptJson.js";
 import { Character } from "./Character";
 
 const POSITION_LEFT: Record<CharacterSpec["position"], number> = {
-  left: 60,
-  center: 370,
-  right: 680,
+  left: 64,
+  center: 345,
+  right: 620,
 };
 
 export type CharacterCastProps = {

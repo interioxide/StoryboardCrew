@@ -21,9 +21,11 @@ test("layerAnimationCss sizes root svg to 100%, hides main layer before revealAt
   expect(before).toMatch(/#s2-layer-main\s*\{[^}]*opacity:\s*0/);
 
   const after = layerAnimationCss("s2", 30, 30, 3);
+  expect(after).toContain("#s2-layer-mid");
   expect(after).toContain("#s2-layer-main");
   expect(after).toContain("#s2-layer-accent-1");
   expect(after).toContain("#s2-layer-accent-2");
+  expect(after).toContain("#s2-layer-pulse");
   expect(after).toMatch(/#s2-layer-arrows\s*\{[^}]*opacity:/);
   expect(after).toMatch(/#s2-layer-arrows\s+\*\s*\{[^}]*stroke-dashoffset:/);
   expect(after).not.toMatch(/#s2-layer-arrows\s+\*\s*\{[^}]*opacity:/);

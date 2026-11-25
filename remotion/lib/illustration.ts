@@ -37,7 +37,8 @@ export function rootSvgSizeCss(sceneId: string): string {
 
 /**
  * Generates deterministic per-frame CSS targeting the scene's scoped SVG layer IDs:
- * `#<id>-layer-main`, `#<id>-layer-accent-1`, `#<id>-layer-accent-2`, `#<id>-layer-arrows`.
+ * `#<id>-layer-mid`, `#<id>-layer-main`, `#<id>-layer-accent-1`, `#<id>-layer-accent-2`,
+ * `#<id>-layer-pulse`, and `#<id>-layer-arrows`.
  */
 export function layerAnimationCss(sceneId: string, frame: number, fps: number, revealAt: number): string {
   const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -48,16 +49,24 @@ export function layerAnimationCss(sceneId: string, frame: number, fps: number, r
     return { opacity: clamp01(s * 2.5), scale: 0.72 + 0.28 * s };
   };
 
+  const midOpacity = clamp01((frame - Math.max(0, revealAt - 2)) / 10);
+  const midLift = (1 - midOpacity) * 18;
   const main = pop(0);
   const a1 = pop(8);
   const a2 = pop(16);
   const float1 = Math.sin(frame / 14) * 5;
   const float2 = Math.cos(frame / 16) * 6;
+  const pulseScale = 1 + 0.045 * Math.sin(frame / 7);
+  const pulseOpacity = frame < revealAt + 4 ? 0 : clamp01((frame - (revealAt + 4)) / 8);
   const arrowOpacity = frame < revealAt + 10 ? 0 : clamp01((frame - (revealAt + 10)) / 10);
   const dashOffset = Math.round(-frame * 2.2);
 
   return `
 ${rootSvgSizeCss(sceneId)}
+#${safe}-layer-mid {
+  opacity: ${midOpacity.toFixed(3)};
+  transform: translateY(${midLift.toFixed(2)}px);
+}
 #${safe}-layer-main {
   opacity: ${main.opacity.toFixed(3)};
   transform-box: fill-box;
@@ -75,6 +84,12 @@ ${rootSvgSizeCss(sceneId)}
   transform-box: fill-box;
   transform-origin: center;
   transform: translateY(${float2.toFixed(2)}px) scale(${a2.scale.toFixed(3)});
+}
+#${safe}-layer-pulse {
+  opacity: ${pulseOpacity.toFixed(3)};
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(${pulseScale.toFixed(3)});
 }
 #${safe}-layer-arrows {
   opacity: ${arrowOpacity.toFixed(3)};

@@ -43,7 +43,7 @@ export function validateSvg(svg: string): string[] {
 export function scopeSvgIds(svg: string, prefix: string): string {
   const safe = prefix.replace(/[^a-zA-Z0-9_-]/g, "_");
   return svg
-    .replace(/\bid=(["'])([^"']+)\1/g, (_, q: string, id: string) => `id=${q}${safe}-${id}${q}`)
-    .replace(/url\(#([^)\s"']+)\)/g, (_, id: string) => `url(#${safe}-${id})`)
-    .replace(/\b(xlink:href|href)=(["'])#([^"']+)\2/g, (_, attr: string, q: string, id: string) => `${attr}=${q}#${safe}-${id}${q}`);
+    .replace(/\bid\s*=\s*(["'])([^"']+)\1/g, (_, q: string, id: string) => `id=${q}${safe}-${id}${q}`)
+    .replace(/url\(\s*(["']?)#([^)\s"']+)\1\s*\)/g, (_, q: string, id: string) => `url(${q}#${safe}-${id}${q})`)
+    .replace(/\b(xlink:href|href)\s*=\s*(["'])#([^"']+)\2/g, (_, attr: string, q: string, id: string) => `${attr}=${q}#${safe}-${id}${q}`);
 }
