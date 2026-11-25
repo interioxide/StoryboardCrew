@@ -48,3 +48,19 @@ test("scriptwriter knows the exit codes and the exact script.md sections", () =>
   const t = read(".claude/agents/scriptwriter.md");
   for (const s of ["exit code 1", "exit code 2", "## Hook", "## Beats", "### b1", "Sources:", "## Outro", "## Checks", "Status: draft"]) expect(t).toContain(s);
 });
+
+// final review #2–#4: prompts match the CLI contract
+test("scriptwriter handles exit code 3, re-measures after edits, and always writes script.md", () => {
+  const t = read(".claude/agents/scriptwriter.md");
+  expect(t).toContain("exit code 3");
+  expect(t).toMatch(/after any change to the hook, beats or outro, run step 2 again/i);
+  expect(t).toMatch(/still write script\.md/i);
+  expect(t).toContain("narrationHash:");
+});
+test("coordinator routes hook-length and script.md errors to the owner, and checks before showing", () => {
+  const t = read(".claude/commands/make-video.md");
+  expect(t).toMatch(/`hook is … s; limit`/);
+  expect(t).toMatch(/lines starting `script\.md:`/i);
+  expect(t).toMatch(/hook is over the limit/i);
+  expect(t).toContain("npm run -s validate -- videos/<slug>/script.md");
+});

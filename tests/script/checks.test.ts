@@ -84,3 +84,16 @@ test("missing metadata is a shape error naming the field", () => has(jsonErrs(j 
 test("not an object is a shape error", () => {
   has(checkScriptJson("nope", { channel, templates, scriptMd: approvedMd(), researchMd }), /script\.json/);
 });
+
+// --- stale measurements (final review #4)
+test("narration edited after measuring is caught as stale (md)", () => {
+  has(mdErrs(m => { m.beats[1].text = m.beats[1].text.replace("dry", "very dry"); }), /stale.*measure-hook -- --full/);
+});
+test("missing narrationHash is caught (md)", () => has(mdErrs(m => { m.narrationHash = null; }), /measure-hook -- --full/));
+test("wrong words count is caught as stale (md)", () => has(mdErrs(m => { m.checks.words = 99; }), /stale/));
+test("approved script.md edited before scenes is caught by json validation", () => {
+  has(jsonErrs((j, md) => {
+    md.beats[1].text = "Wind.";
+    j.scenes[2].narration = "Wind.";
+  }), /stale/);
+});

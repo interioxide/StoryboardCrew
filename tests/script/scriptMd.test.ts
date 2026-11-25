@@ -41,3 +41,10 @@ test("missing outro and checks are allowed", () => {
   expect(s.outro).toBeNull();
   expect(s.checks).toEqual({});
 });
+
+test("narrationHash is parsed and matches the computed hash of the fixture", async () => {
+  const { computeNarrationHash } = await import("../../src/script/scriptMd.js");
+  const s = parseScriptMd(md);
+  expect(s.narrationHash).toMatch(/^[0-9a-f]{12}$/);
+  expect(s.narrationHash).toBe(computeNarrationHash(s));
+});

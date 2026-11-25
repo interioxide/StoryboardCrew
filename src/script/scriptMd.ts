@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export class ScriptFormatError extends Error {
   override name = "ScriptFormatError";
 }
@@ -10,6 +12,7 @@ export type ParsedScript = {
   beats: Beat[];
   outro: string | null;
   checks: Record<string, number>;
+  narrationHash: string | null;
 };
 
 function sections(md: string): Map<string, string> {
@@ -45,9 +48,14 @@ function parseBeats(body: string): Beat[] {
     });
 }
 
+function parseHash(body: string | undefined): string | null {
+  return (body ?? "").match(/^\s*narrationHash:\s*([0-9a-f]+)\s*$/m)?.[1] ?? null;
+}
+
 function parseChecks(body: string | undefined): Record<string, number> {
   const out: Record<string, number> = {};
   for (const line of (body ?? "").split("\n")) {
+    if (/^\s*narrationHash:/.test(line)) continue;
     const m = line.match(/^\s*([A-Za-z]+):\s*([0-9.]+)\s*$/);
     if (m) out[m[1]] = Number(m[2]);
   }
@@ -67,9 +75,13 @@ export function parseScriptMd(md: string): ParsedScript {
   const beats = parseBeats(sec.get("beats")!);
   if (beats.length === 0) throw new ScriptFormatError('"## Beats" has no "### b1" beats');
   const outroText = clean(sec.get("outro") ?? "");
-  return { topic, status: statusRaw, hook, beats, outro: outroText || null, checks: parseChecks(sec.get("checks")) };
+  return { topic, status: statusRaw, hook, beats, outro: outroText || null, checks: parseChecks(sec.get("checks")), narrationHash: parseHash(sec.get("checks")) };
 }
 
 export function narrationParts(s: ParsedScript): string[] {
   return [s.hook, ...s.beats.map(b => b.text), ...(s.outro ? [s.outro] : [])];
+}
+
+export function computeNarrationHash(s: ParsedScript): string {
+  return createHash("sha1").update(clean(narrationParts(s).join(" "))).digest("hex").slice(0, 12);
 }

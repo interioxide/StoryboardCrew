@@ -25,3 +25,4 @@ Follow for one more fact tomorrow.
 hookSeconds: 2.64
 narrationSeconds: 41.20
 words: 78
+narrationHash: 75431a06d0f7

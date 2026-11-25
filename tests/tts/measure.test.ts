@@ -4,15 +4,15 @@ import { parseScriptMd } from "../../src/script/scriptMd.js";
 import { measureText, measureScript } from "../../src/tts/measure.js";
 import { TtsUnavailableError, type Synthesizer } from "../../src/tts/synthesize.js";
 import { main } from "../../src/cli/measure-hook.js";
-import { loadChannel } from "../../src/config/channel.js";
+import { loadChannel, ConfigError } from "../../src/config/channel.js";
 
 const fakeSynth: Synthesizer = { toWav: vi.fn(async () => {}) };
 const parsed = parseScriptMd(readFileSync("tests/fixtures/video-ok/script.md", "utf8"));
 const channel = loadChannel();
 
-function run(argv: string[], seconds: (p: string) => Promise<number>, synth: Synthesizer = fakeSynth) {
+function run(argv: string[], seconds: (p: string) => Promise<number>, synth: Synthesizer = fakeSynth, getChannel: () => typeof channel = () => channel) {
   const out: string[] = [], err: string[] = [];
-  return main(argv, { synth, seconds, channel, log: s => out.push(s), err: s => err.push(s) }).then(code => ({ code, out, err }));
+  return main(argv, { synth: () => synth, seconds, channel: getChannel, log: s => out.push(s), err: s => err.push(s) }).then(code => ({ code, out, err }));
 }
 
 test("measureText returns the wav duration", async () => {
@@ -49,7 +49,8 @@ test("CLI exits 2 when TTS unavailable", async () => {
 test("CLI --full reports both numbers", async () => {
   const secs = vi.fn().mockResolvedValueOnce(2.5).mockResolvedValue(10);
   const r = await run(["--full", "tests/fixtures/video-ok/script.md"], secs);
-  expect(r).toMatchObject({ code: 0, out: ["hookSeconds: 2.50", "narrationSeconds: 42.50"] });
+  expect(r.code).toBe(0);
+  expect(r.out.slice(0, 2)).toEqual(["hookSeconds: 2.50", "narrationSeconds: 42.50"]);
 });
 
 test("CLI --full exits 1 over 58 s", async () => {
@@ -59,6 +60,34 @@ test("CLI --full exits 1 over 58 s", async () => {
   expect(r.err.join()).toMatch(/58/);
 });
 
-test("CLI with no text prints usage and exits 1", async () => {
-  expect((await run([], async () => 2)).code).toBe(1);
+test("CLI with no text prints usage and exits 3", async () => {
+  expect((await run([], async () => 2)).code).toBe(3);
+});
+
+test("CLI --full also prints words and narrationHash", async () => {
+  const secs = vi.fn().mockResolvedValueOnce(2.5).mockResolvedValue(10);
+  const r = await run(["--full", "tests/fixtures/video-ok/script.md"], secs);
+  expect(r.out[2]).toBe("words: 78");
+  expect(r.out[3]).toMatch(/^narrationHash: [0-9a-f]{12}$/);
+});
+
+// --- final review #2: config/input problems are exit 3, never exit 1
+test("CLI exits 3 with the field path when channel.json is invalid", async () => {
+  const bad = () => { throw new ConfigError("config/channel.json is invalid:\n  mascot.narration: bad"); };
+  const r = await run(["Why so fast?"], async () => 2, fakeSynth, bad);
+  expect(r.code).toBe(3);
+  expect(r.err.join()).toMatch(/mascot\.narration/);
+});
+test("CLI --full exits 3 when script.md is missing", async () => {
+  expect((await run(["--full", "nope/script.md"], async () => 2)).code).toBe(3);
+});
+test("CLI --full exits 3 when script.md is malformed", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const p = join(mkdtempSync(join(tmpdir(), "mh-")), "script.md");
+  writeFileSync(p, "# Script: x\n\nStatus: draft\n");
+  const r = await run(["--full", p], async () => 2);
+  expect(r.code).toBe(3);
+  expect(r.err.join()).toMatch(/Hook/);
 });

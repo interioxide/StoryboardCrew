@@ -1,6 +1,6 @@
 import type { ChannelConfig } from "../config/channel.js";
 import type { TemplatesConfig } from "../config/templates.js";
-import { type ParsedScript, narrationParts } from "./scriptMd.js";
+import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
 import { ScriptJsonSchema } from "./scriptJson.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 
@@ -46,9 +46,11 @@ export function checkScriptMd(s: ParsedScript, ctx: { channel: ChannelConfig; re
     if (b.sources.length === 0) errs.push(`beat ${b.id} has no sources`);
     errs.push(...sourcesInResearch(b.sources, `beat ${b.id}`, ctx.researchMd));
   }
-  const { hookSeconds, narrationSeconds } = s.checks;
-  if (hookSeconds === undefined || narrationSeconds === undefined) {
-    errs.push("Checks section is missing hookSeconds/narrationSeconds — run: npm run measure-hook -- --full <script.md>");
+  const { hookSeconds, narrationSeconds, words: measuredWords } = s.checks;
+  if (hookSeconds === undefined || narrationSeconds === undefined || measuredWords === undefined || !s.narrationHash) {
+    errs.push("Checks section is missing hookSeconds/narrationSeconds/words/narrationHash — run: npm run measure-hook -- --full <script.md>");
+  } else if (s.narrationHash !== computeNarrationHash(s) || measuredWords !== n) {
+    errs.push("Checks are stale (narration changed since it was measured) — re-run: npm run measure-hook -- --full <script.md> and copy its output into ## Checks");
   } else {
     errs.push(...hookRange(hookSeconds, c), ...narrationLimit(narrationSeconds, c));
   }
@@ -66,6 +68,7 @@ export function checkScriptJson(
   const { channel: c, templates, scriptMd: md } = ctx;
   const errs: string[] = [];
 
+  errs.push(...checkScriptMd(md, ctx).map(e => `script.md: ${e}`));
   if (md.status !== "approved") errs.push(`script.md is not approved (Status: ${md.status})`);
   if (d.voice !== c.voice.id) errs.push(`voice "${d.voice}" does not match channel.json voice "${c.voice.id}"`);
 

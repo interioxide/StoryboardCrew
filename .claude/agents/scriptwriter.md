@@ -49,6 +49,7 @@ Sources: <url>
 hookSeconds: <number>
 narrationSeconds: <number>
 words: <number>
+narrationHash: <hash>
 ```
 
 Always write `Status: draft`. Only the coordinator sets it to approved.
@@ -56,9 +57,12 @@ Always write `Status: draft`. Only the coordinator sets it to approved.
 ## Measuring and checking (Bash is allowed ONLY for these three commands)
 1. `npm run -s measure-hook -- "<hook text>"`
    - exit code 0: hook is in range.
-   - exit code 1: hook is too long or too short. Rewrite the hook and measure again, **max 3 tries**. If it's still out of range, stop and report.
+   - exit code 1: hook is too long or too short. Rewrite the hook and measure again, **max 3 tries**. If it's still out of range, keep the best (shortest) hook, **still write script.md** with it and go on to step 2, then report that the hook is over the limit.
    - exit code 2: Kokoro or ffprobe is unavailable. **Do not rewrite anything.** Stop and report the error message.
-2. Write `script.md`, then `npm run -s measure-hook -- --full videos/<slug>/script.md`. Copy the printed `hookSeconds` and `narrationSeconds` into `## Checks` exactly as printed, plus the word count. If it says the narration is too long, cut words and measure again.
+   - exit code 3: a config or input problem (e.g. `config/channel.json is invalid`, a malformed script.md). **Do not rewrite the hook.** If it's your script.md, fix the format; if it's a config file, stop and report the message.
+2. Write `script.md`, then `npm run -s measure-hook -- --full videos/<slug>/script.md`. It prints four lines: `hookSeconds`, `narrationSeconds`, `words` and `narrationHash:`. Copy all four into `## Checks` exactly as printed. If it says the narration is too long, cut words and measure again.
 3. `npm run -s validate -- videos/<slug>/script.md`. Fix every reported problem and run it again until it prints `OK`.
+
+**After any change to the hook, beats or outro, run step 2 again** before step 3, otherwise validate reports the Checks as stale. This applies to fixes and to owner revisions.
 
 When done, reply with the hook, the measured hook seconds and the total seconds.
