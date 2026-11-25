@@ -1,0 +1,72 @@
+import { test, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { buildPlan, fitTails } from "../../src/render/plan.js";
+import { NarrationTooLongError } from "../../src/render/errors.js";
+import { alignWords } from "../../src/render/align.js";
+import { DEFAULT_STYLE } from "../../src/config/style.js";
+import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import type { SceneAudio } from "../../src/render/types.js";
+import { wt } from "./helpers.js";
+
+const fixtureScript = () => ScriptJsonSchema.parse(JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8")));
+const fixtureAudio = (): SceneAudio[] =>
+  fixtureScript().scenes.map(s => ({ id: s.id, audioSeconds: 3, words: alignWords(s.narration, [], 3000).words }));
+const totalFrames = (audio: number[], tails: number[]) => audio.reduce((n, a, i) => n + Math.ceil((a + tails[i]!) * 30), 0);
+const roles11 = ["hook", ...Array(9).fill("body"), "outro"] as const;
+
+test("full tails when they fit", () => {
+  expect(fitTails([2, 5, 5, 2], ["hook", "body", "body", "outro"])).toEqual({ tails: [0.15, 0.25, 0.25, 0.8], tightenedPercent: 0 });
+});
+test("NVIDIA-like 57 s over 11 scenes tightens to fit 1800 frames", () => {
+  const audio = Array(11).fill(57 / 11);
+  const r = fitTails(audio, [...roles11]);
+  expect(r.tightenedPercent).toBeGreaterThan(0);
+  expect(r.tightenedPercent).toBeLessThan(100);
+  expect(totalFrames(audio, r.tails)).toBeLessThanOrEqual(1800);
+  expect(r.tails[0]).toBeGreaterThanOrEqual(0.08);
+  expect(r.tails[10]).toBeGreaterThanOrEqual(0.3);
+});
+test("floors, then zero tails", () => {
+  const r = fitTails(Array(11).fill(59.5 / 11), [...roles11]);
+  expect(r.tightenedPercent).toBe(100);
+  expect(r.tails.every(t => t === 0)).toBe(true);
+});
+test("refuses only when trimmed audio alone is over 60 s", () => {
+  expect(() => fitTails([30, 30.5], ["hook", "outro"])).toThrow(NarrationTooLongError);
+  expect(() => fitTails([30, 30.5], ["hook", "outro"])).toThrow(/narration is 60\.5 s after trimming/);
+});
+test("plan: frames, colors, whoosh/pop cues", () => {
+  const p = buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null);
+  expect(p).toMatchObject({ width: 1080, height: 1920, fps: 30, tightenedPercent: 0 });
+  expect(p.scenes[0]!.startFrame).toBe(0);
+  expect(p.scenes[0]!.durationFrames).toBe(Math.ceil((3 + 0.15) * 30));
+  expect(p.scenes[1]!.startFrame).toBe(p.scenes[0]!.durationFrames);
+  expect(p.scenes[1]!.bgColor).toBe(DEFAULT_STYLE.palette[1]);
+  expect(p.scenes[1]!.audioSrc).toBe("voice/s2.wav");
+  expect(p.sfx.filter(s => s.name === "whoosh").map(s => s.frame)).toEqual(p.scenes.slice(1).map(s => s.startFrame));
+  expect(p.sfx.filter(s => s.name === "pop")).toContainEqual({ name: "pop", frame: p.scenes[0]!.startFrame + 3 });
+  expect(p.durationFrames).toBe(p.scenes.reduce((n, s) => n + s.durationFrames, 0));
+  expect(p.music).toBeNull();
+  expect(p.thumbnailText).toBe(fixtureScript().metadata.thumbnailText);
+});
+test("bullets get one reveal and one blip each", () => {
+  const p = buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null);
+  const s3 = p.scenes.find(s => s.id === "s3")!;
+  expect(s3.revealFrames).toEqual([3, 3 + Math.round((90 - 3) / 2)]);
+  expect(p.sfx.filter(x => x.name === "blip").map(x => x.frame)).toEqual(s3.revealFrames.map(f => s3.startFrame + f));
+});
+test("very short scene still has frames, reveals and a page", () => {
+  const audio = fixtureAudio();
+  audio[4] = { id: "s5", audioSeconds: 0.04, words: [wt("Follow", 0, 40)] };
+  const s = buildPlan(fixtureScript(), DEFAULT_STYLE, audio, null).scenes[4]!;
+  expect(s.durationFrames).toBeGreaterThanOrEqual(1);
+  expect(Math.max(...s.revealFrames)).toBeLessThan(s.durationFrames);
+  expect(s.pages.length).toBeGreaterThan(0);
+});
+test("missing audio for a scene is an error", () => {
+  expect(() => buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio().slice(1), null)).toThrow(/s1/);
+});
+test("music uses the style volume; musicVolume 0 means no music", () => {
+  expect(buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), "music/a.mp3").music).toEqual({ src: "music/a.mp3", volume: 0.12 });
+  expect(buildPlan(fixtureScript(), { ...DEFAULT_STYLE, musicVolume: 0 }, fixtureAudio(), "music/a.mp3").music).toBeNull();
+});

@@ -1,0 +1,86 @@
+import type { ScriptJson } from "../script/scriptJson.js";
+import type { Style } from "../config/style.js";
+import { FORMAT, MAX_FRAMES } from "./format.js";
+import { paginate } from "./captions.js";
+import { NarrationTooLongError } from "./errors.js";
+import type { RenderPlan, Role, SceneAudio, ScenePlan, SfxName } from "./types.js";
+
+const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, outro: 0.8 };
+const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, outro: 0.3 };
+const REVEAL_AT = 3;
+const STEPPED = new Set(["character-bullets", "timeline"]);
+
+const frames = (seconds: number) => Math.max(1, Math.ceil(seconds * FORMAT.fps - 1e-9));
+const total = (audio: number[], tails: number[]) => audio.reduce((n, a, i) => n + frames(a + tails[i]!), 0);
+
+/** Pauses after each scene, shrunk as needed so the whole video fits in 60 s. */
+export function fitTails(audioSeconds: number[], roles: Role[]): { tails: number[]; tightenedPercent: number } {
+  const at = (f: number) => roles.map(r => Math.max(FLOOR[r], FULL[r] * f));
+  const full = at(1);
+  if (total(audioSeconds, full) <= MAX_FRAMES) return { tails: full, tightenedPercent: 0 };
+  for (let pct = 1; pct <= 100; pct++) {
+    const tails = at(1 - pct / 100);
+    if (total(audioSeconds, tails) <= MAX_FRAMES) return { tails, tightenedPercent: pct };
+  }
+  const zero = roles.map(() => 0);
+  if (total(audioSeconds, zero) <= MAX_FRAMES) return { tails: zero, tightenedPercent: 100 };
+  const secs = audioSeconds.reduce((a, b) => a + b, 0);
+  throw new NarrationTooLongError(
+    `narration is ${secs.toFixed(1)} s after trimming; over the 60 s Shorts limit. Shorten the script (re-approve)`,
+  );
+}
+
+function revealFrames(template: string, props: Record<string, unknown>, audioFrames: number, durationFrames: number): number[] {
+  const items = template === "character-bullets" ? props.bullets : template === "timeline" ? props.events : null;
+  const n = Array.isArray(items) && STEPPED.has(template) ? items.length : 0;
+  const raw = n > 0
+    ? Array.from({ length: n }, (_, k) => REVEAL_AT + Math.round((k * Math.max(0, audioFrames - REVEAL_AT)) / n))
+    : [REVEAL_AT];
+  return raw.map(f => Math.max(0, Math.min(f, durationFrames - 1)));
+}
+
+/** The whole render, decided up front. Pure: same inputs, same plan. */
+export function buildPlan(script: ScriptJson, style: Style, audio: SceneAudio[], musicSrc: string | null): RenderPlan {
+  const byId = new Map(audio.map(a => [a.id, a]));
+  const sceneAudio = script.scenes.map(s => {
+    const a = byId.get(s.id);
+    if (!a) throw new Error(`no audio for scene ${s.id}`);
+    return a;
+  });
+  const { tails, tightenedPercent } = fitTails(sceneAudio.map(a => a.audioSeconds), script.scenes.map(s => s.role));
+
+  let start = 0;
+  const sfx: RenderPlan["sfx"] = [];
+  const scenes: ScenePlan[] = script.scenes.map((s, i) => {
+    const a = sceneAudio[i]!;
+    const durationFrames = frames(a.audioSeconds + tails[i]!);
+    const audioFrames = frames(a.audioSeconds);
+    const reveals = revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
+    const plan: ScenePlan = {
+      id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,
+      bgColor: style.palette[i % style.palette.length]!,
+      startFrame: start, durationFrames,
+      audioSrc: `voice/${s.id}.wav`, audioFrames,
+      words: a.words,
+      pages: paginate(a.words, (durationFrames / FORMAT.fps) * 1000),
+      revealFrames: reveals,
+    };
+    if (i > 0) sfx.push({ name: "whoosh", frame: start });
+    const cue: SfxName = STEPPED.has(s.template) ? "blip" : "pop";
+    (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: start + f }));
+    start += durationFrames;
+    return plan;
+  });
+
+  return {
+    ...FORMAT,
+    durationFrames: start,
+    scenes,
+    sfx,
+    music: musicSrc && style.musicVolume > 0 ? { src: musicSrc, volume: style.musicVolume } : null,
+    sfxVolume: style.sfxVolume,
+    style,
+    thumbnailText: script.metadata.thumbnailText,
+    tightenedPercent,
+  };
+}
