@@ -1,0 +1,64 @@
+import { test, expect, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { parseScriptMd } from "../../src/script/scriptMd.js";
+import { measureText, measureScript } from "../../src/tts/measure.js";
+import { TtsUnavailableError, type Synthesizer } from "../../src/tts/synthesize.js";
+import { main } from "../../src/cli/measure-hook.js";
+import { loadChannel } from "../../src/config/channel.js";
+
+const fakeSynth: Synthesizer = { toWav: vi.fn(async () => {}) };
+const parsed = parseScriptMd(readFileSync("tests/fixtures/video-ok/script.md", "utf8"));
+const channel = loadChannel();
+
+function run(argv: string[], seconds: (p: string) => Promise<number>, synth: Synthesizer = fakeSynth) {
+  const out: string[] = [], err: string[] = [];
+  return main(argv, { synth, seconds, channel, log: s => out.push(s), err: s => err.push(s) }).then(code => ({ code, out, err }));
+}
+
+test("measureText returns the wav duration", async () => {
+  expect(await measureText("Hello?", fakeSynth, async () => 1.7)).toBe(1.7);
+});
+
+test("measureScript sums parts", async () => {
+  const secs = vi.fn().mockResolvedValueOnce(2.5).mockResolvedValue(10);
+  expect(await measureScript(parsed, fakeSynth, secs)).toEqual({ hookSeconds: 2.5, narrationSeconds: 42.5 });
+});
+
+test("CLI prints seconds and exits 0 in range", async () => {
+  const r = await run(["Why so fast?"], async () => 2.641);
+  expect(r).toMatchObject({ code: 0, out: ["2.64"] });
+});
+
+test("CLI exits 1 when hook too long", async () => {
+  const r = await run(["Why so fast?"], async () => 3.41);
+  expect(r.code).toBe(1);
+  expect(r.err.join()).toMatch(/3\.41 s; limit 1\.0–3\.0 s/);
+});
+
+test("CLI exits 1 when hook too short", async () => {
+  expect((await run(["Why?"], async () => 0.6)).code).toBe(1);
+});
+
+test("CLI exits 2 when TTS unavailable", async () => {
+  const broken: Synthesizer = { toWav: async () => { throw new TtsUnavailableError("model download failed"); } };
+  const r = await run(["Why so fast?"], async () => 2, broken);
+  expect(r.code).toBe(2);
+  expect(r.err.join()).toMatch(/Kokoro unavailable: model download failed/);
+});
+
+test("CLI --full reports both numbers", async () => {
+  const secs = vi.fn().mockResolvedValueOnce(2.5).mockResolvedValue(10);
+  const r = await run(["--full", "tests/fixtures/video-ok/script.md"], secs);
+  expect(r).toMatchObject({ code: 0, out: ["hookSeconds: 2.50", "narrationSeconds: 42.50"] });
+});
+
+test("CLI --full exits 1 over 58 s", async () => {
+  const secs = vi.fn().mockResolvedValueOnce(2.5).mockResolvedValue(15);
+  const r = await run(["--full", "tests/fixtures/video-ok/script.md"], secs);
+  expect(r.code).toBe(1);
+  expect(r.err.join()).toMatch(/58/);
+});
+
+test("CLI with no text prints usage and exits 1", async () => {
+  expect((await run([], async () => 2)).code).toBe(1);
+});
