@@ -1,0 +1,33 @@
+import { RenderFailedError, ToolUnavailableError } from "./errors.js";
+import type { RenderPlan } from "./types.js";
+
+export type RenderOpts = { publicDir: string; outMp4: string; outPng: string; log: (s: string) => void };
+
+/** Bundle the Remotion project and render the Short (MP4) and the Thumbnail (PNG) from the plan. */
+export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void> {
+  const { bundle } = await import("@remotion/bundler");
+  const { ensureBrowser, renderMedia, renderStill, selectComposition } = await import("@remotion/renderer");
+  try {
+    await ensureBrowser();
+  } catch (e) {
+    throw new ToolUnavailableError(`Remotion browser unavailable: ${(e as Error).message} (run npm run setup-render)`);
+  }
+  try {
+    o.log("render: bundling…");
+    const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: o.publicDir });
+    const inputProps = plan as unknown as Record<string, unknown>;
+    const short = await selectComposition({ serveUrl, id: "Short", inputProps });
+    let lastTenth = -1;
+    await renderMedia({
+      composition: short, serveUrl, codec: "h264", outputLocation: o.outMp4, inputProps,
+      onProgress: ({ progress }) => {
+        const tenth = Math.floor(progress * 10);
+        if (tenth > lastTenth) { lastTenth = tenth; o.log(`render: ${tenth * 10}%`); }
+      },
+    });
+    const thumb = await selectComposition({ serveUrl, id: "Thumbnail", inputProps });
+    await renderStill({ composition: thumb, serveUrl, output: o.outPng, inputProps });
+  } catch (e) {
+    throw new RenderFailedError(`Remotion render failed: ${(e as Error).message}`);
+  }
+}
