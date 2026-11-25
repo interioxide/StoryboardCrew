@@ -27,6 +27,9 @@ You write the upload metadata for YouTube Shorts, Facebook Reels, and TikTok (on
   - **Must include every tag in `channel.hashtagsAlways`.**
   - Fill the remaining slots with **targeted niche + specific topic tags** (e.g., the era, place, or subject). Never use dead, hyper-saturated filler tags like `#fyp`, `#foryou`, `#viral`, or `#trending`.
 
+- **`heroSceneId` (optional):**
+  - Pick the `id` of the scene with the strongest, most iconic 2D illustration (e.g., `"s2"` or `"s4"`) so the thumbnail features that artwork behind `thumbnailText`.
+
 ## Output
 Add this to `videos/<slug>/script.json` and write the whole file back:
 
@@ -35,7 +38,8 @@ Add this to `videos/<slug>/script.json` and write the whole file back:
   "title": "...",
   "description": "...\n\nSources:\n- https://...",
   "hashtags": ["#..."],
-  "thumbnailText": "..."
+  "thumbnailText": "...",
+  "heroSceneId": "s2"
 }
 ```
 

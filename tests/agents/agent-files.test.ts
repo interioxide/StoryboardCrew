@@ -9,13 +9,14 @@ function frontmatter(md: string): Record<string, string> {
   return Object.fromEntries(m[1].split("\n").map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x![1], x![2].trim()]));
 }
 
-const agents = ["researcher", "scriptwriter", "scene-director", "publisher"];
+const agents = ["researcher", "scriptwriter", "scene-director", "illustrator", "publisher"];
 const SKILL = ".agents/skills/make-video/SKILL.md";
 const entryPoints = [".claude/commands/make-video.md", ".agents/workflows/make-video.md"];
 const expectedTools: Record<string, string[]> = {
   researcher: ["WebSearch", "WebFetch", "Read", "Write"],
   scriptwriter: ["Read", "Write", "Glob", "Bash"],
   "scene-director": ["Read", "Write"],
+  illustrator: ["Read", "Write"],
   publisher: ["Read", "Write"],
 };
 
@@ -96,4 +97,13 @@ test("AGENTS.md lists the render commands", () => {
 });
 test("assets/music has a README about monetization-safe music", () => {
   expect(read("assets/music/README.md")).toMatch(/monetiz/i);
+});
+test("illustrator documents the SVG contract and safety rules", () => {
+  const t = read(".claude/agents/illustrator.md");
+  for (const s of ['viewBox="0 0 1080 1200"', "layer-main", "assets/", "<script>", "external URL"]) expect(t).toContain(s);
+});
+test("coordinator routes illustration errors to the illustrator agent", () => {
+  const t = read(SKILL);
+  expect(t).toContain(".claude/agents/illustrator.md");
+  expect(t).toMatch(/illustration.*illustrator/i);
 });

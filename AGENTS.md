@@ -15,6 +15,7 @@ When the owner asks to make a video (or to resume one), follow **`.agents/skills
 | researcher | `.claude/agents/researcher.md` |
 | scriptwriter | `.claude/agents/scriptwriter.md` |
 | scene-director | `.claude/agents/scene-director.md` |
+| illustrator | `.claude/agents/illustrator.md` |
 | publisher | `.claude/agents/publisher.md` |
 
 The role files live under `.claude/agents/` because Claude Code needs them there, but they are plain Markdown and are meant for every tool. If your tool can start subagents, run each role as one. If not, play each role yourself, in order, as the skill explains.

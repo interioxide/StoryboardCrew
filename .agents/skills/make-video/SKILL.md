@@ -17,7 +17,8 @@ Each role's full instructions live in one file. Those files are the single sourc
 |---|---|---|
 | researcher | `.claude/agents/researcher.md` | `research.md` |
 | scriptwriter | `.claude/agents/scriptwriter.md` | `script.md` |
-| scene-director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes) |
+| scene-director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + visual briefs + characters) |
+| illustrator | `.claude/agents/illustrator.md` | `assets/<sceneId>.svg` |
 | publisher | `.claude/agents/publisher.md` | `script.json` (`metadata`) |
 
 - **If your tool can start subagents** (Claude Code's Agent tool, Codex or Antigravity subagents): start one per role, give it the file's instructions (everything after the `---` header) plus the message below, and wait for its reply. In Claude Code, the subagent type is the role name.
@@ -30,8 +31,9 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `research.md` but no `script.md` → step 2 (scriptwriter)
   - `script.md` with `Status: draft` → step 3 (approval)
   - `script.md` with `Status: approved` and no `script.json` → step 4 (scene-director)
-  - `script.json` without `metadata` → step 5 (publisher)
-  - `script.json` with `metadata` → step 6 (validate)
+  - `script.json` has `illustration` entries with missing `assets/*.svg` files → step 5 (illustrator)
+  - `script.json` without `metadata` → step 6 (publisher)
+  - `script.json` with `metadata` → step 7 (validate)
 - Otherwise the arguments are the topic. Run `npm run -s new-video -- "<topic>"`. It prints the slug and creates `videos/<slug>/brief.md`. If it fails, show the error and stop.
 - At any point, if an npm command or subagent reports `config/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
@@ -57,19 +59,23 @@ After approval, the narration is frozen.
 ## 4. Scenes
 Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. script.md is approved. Write videos/<slug>/script.json."
 
-## 5. Upload text
+## 5. Illustrations
+Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
+
+## 6. Upload text
 Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Add metadata to videos/<slug>/script.json."
 
-## 6. Validate
+## 7. Validate
 Run `npm run -s validate -- videos/<slug>/script.json`.
-- `OK` → step 7.
+- `OK` → step 8.
 - Errors: sort each line into the **first** bucket that matches, in this order:
   - Lines starting `script.md:`, `` `hook is … s; limit` `` lines, `scene narration differs from approved script.md`, `not approved`, or problems with the hook text itself → **don't fix silently.** For a hook-length line, tell the owner the hook is over the limit and needs to be shorter. Show the owner the error, set `script.md` back to `Status: draft`, and return to step 3.
+  - Lines starting `illustration` → send those lines to the **illustrator** to fix.
   - Lines about `scene`, `template`, `pose`, `sources`, `hook scene`, `outro`, `measuredSeconds`, `narrationSeconds` or `voice` → send those lines to the **scene-director** to fix.
   - Lines starting `metadata.` → send to the **publisher**.
   - Re-run validate after each fix. Max **2** fix rounds per agent; after that, show the remaining errors to the owner and stop.
 
-## 7. Done
+## 8. Done
 Tell the owner, in a few lines: the title, the hook and its seconds, the number of scenes and the total seconds, then exactly:
 
 `Run: npm run video videos/<slug>/script.json`

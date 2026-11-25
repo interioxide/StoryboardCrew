@@ -27,9 +27,22 @@ You break an **approved** script into visually dynamic scenes for a 9:16 vertica
   - **Mute test:** Reading only `onScreenText` from scene 1 to the end should still convey the core story arc.
 - **Complete `templateProps` (never leave empty `{}`):**
   - Always populate every key shown in the chosen template's `propsHint` in `config/templates.json` using crisp, phone-readable values (digits like `"13,200"` or `"1666"` are great on screen even when the narration spells them out for TTS). `bullets` needs 2–4 items and `events` 2–5; `npm run validate` rejects anything else.
-- **Mascot pose choreography:**
-  - Choose poses from `config/channel.json` (`mascot.poses`) to match the emotional beat (e.g., surprise/shock on a hook or twist, pointing when highlighting a stat/map/timeline, talking during setup).
-  - Avoid keeping the exact same pose for 3+ consecutive scenes.
+- **2D Story Illustrations (`illustration`):**
+  - Give **every `hook` and `body` scene** an `illustration` object: `{ "file": "assets/<id>.svg", "alt": "<vivid, concrete visual brief of the exact objects, map, or diagram to draw>", "motion": "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "none" }`.
+  - Describe concrete visual metaphors and real-world objects (e.g., *"3D wireframe sphere made of smooth curves on the left vs. crisp polygon triangles on the right, with a glowing microchip below"*), never vague descriptions like *"tech background"*.
+  - Vary `motion` across consecutive scenes for kinetic momentum.
+- **Modular 2D Human Characters (`characters`):**
+  - Cast **0–3 characters** per scene whenever people, founders, executives, workers, scientists, soldiers, or citizens are part of the beat (leave `characters` empty or omit on pure object/map/outro scenes).
+  - Allowed values:
+    - `role`: `"founder" | "executive" | "worker" | "scientist" | "soldier" | "leader" | "citizen" | "narrator"`
+    - `expression`: `"neutral" | "happy" | "surprised" | "worried" | "determined" | "angry"`
+    - `action`: `"standing" | "pointing" | "presenting" | "celebrating" | "thinking" | "holding"`
+    - `prop`: `"none" | "briefcase" | "money" | "chip" | "document" | "chart" | "megaphone" | "magnifying-glass"`
+    - `position`: `"left" | "center" | "right"` (never put two characters in the same position)
+    - `label`: optional short name tag (max 28 chars, e.g. `"Founder"` or person's name)
+    - `palette`: optional `{ "skin"?: "#...", "hair"?: "#...", "outfit"?: "#..." }` to distinguish characters visually.
+- **Pose field (legacy compatibility):**
+  - Still set `pose` to a valid value from `config/channel.json` (`mascot.poses`) on every scene so validation passes.
 
 ## Output: write `videos/<slug>/script.json`
 
@@ -43,8 +56,17 @@ You break an **approved** script into visually dynamic scenes for a 9:16 vertica
   "hook": { "text": "<hook>", "measuredSeconds": <Checks hookSeconds> },
   "narrationSeconds": <Checks narrationSeconds>,
   "scenes": [
-    { "id": "s1", "role": "hook", "narration": "...", "template": "...", "pose": "...", "onScreenText": ["..."], "templateProps": { "...": "..." } },
-    { "id": "s2", "role": "body", "narration": "...", "template": "...", "pose": "...", "onScreenText": ["..."], "templateProps": { "...": "..." }, "sources": ["https://..."] }
+    {
+      "id": "s1",
+      "role": "hook",
+      "narration": "...",
+      "template": "...",
+      "pose": "...",
+      "onScreenText": ["..."],
+      "templateProps": { "...": "..." },
+      "illustration": { "file": "assets/s1.svg", "alt": "...", "motion": "zoom-in" },
+      "characters": [{ "role": "executive", "label": "...", "expression": "surprised", "action": "pointing", "prop": "money", "position": "left" }]
+    }
   ]
 }
 ```
