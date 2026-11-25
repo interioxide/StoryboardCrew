@@ -82,3 +82,18 @@ test("coordinator routes hook-length and script.md errors to the owner, and chec
   expect(t).toMatch(/hook is over the limit/i);
   expect(t).toContain("npm run -s validate -- videos/<slug>/script.md");
 });
+
+test("README documents rendering", () => {
+  const t = read("README.md");
+  for (const s of ["npm run setup-render", "npm run video -- videos/<slug>/script.json", "--preview", "--force", "assets/music/", "assets/sfx/", "thumbnail.png", "upload.txt", "\"style\"", "Remotion"]) expect(t).toContain(s);
+  expect(t).not.toMatch(/doesn't exist yet/);
+});
+test("AGENTS.md lists the render commands", () => {
+  const t = read("AGENTS.md");
+  expect(t).toContain("npm run video");
+  expect(t).toContain("npm run setup-render");
+  expect(t).toContain("remotion/");
+});
+test("assets/music has a README about monetization-safe music", () => {
+  expect(read("assets/music/README.md")).toMatch(/monetiz/i);
+});

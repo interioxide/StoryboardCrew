@@ -4,7 +4,7 @@ Instructions for any AI coding agent working in this repo: Claude Code, Codex, A
 
 ## What this project is
 
-An agent team that turns a topic into a researched, owner-approved, validated `videos/<slug>/script.json` for a faceless animated explainer channel (30–60 s vertical shorts, English, facts and history). A separate render pipeline (`npm run video`, not built yet) will turn that file into an MP4.
+An agent team that turns a topic into a researched, owner-approved, validated `videos/<slug>/script.json` for a faceless animated explainer channel (30–60 s vertical shorts, English, facts and history). The render pipeline (`npm run video`) turns that file into an MP4, a thumbnail and upload text. It is deterministic: no AI runs at render time.
 
 ## Making a video
 
@@ -27,11 +27,12 @@ Entry points: Claude Code `/make-video`, Antigravity workflow `/make-video` (`.a
 - Every fact needs a source URL the researcher actually opened. Search snippets are not sources.
 - The hook is a question to the viewer, measured 1.0–3.0 s with the channel's Kokoro voice. The measurement decides, not the word count.
 - After the owner approves `script.md`, narration is frozen. Only scenes and metadata may be redone.
-- Use only these shell commands for the pipeline: `npm run new-video`, `npm run measure-hook`, `npm run validate`. Their exit codes are a contract (see README).
+- Use only these shell commands for the agent pipeline: `npm run new-video`, `npm run measure-hook`, `npm run validate`. Their exit codes are a contract (see README). Rendering is the owner's step: `npm run setup-render` (one time) and `npm run video`; agents don't run them during `/make-video`.
 - Generated videos go in `videos/`. Don't commit them unless the owner asks.
 
 ## Working on the code
 
-- TypeScript run with `tsx`; tests use `vitest`. Run `npm test` before committing. Real-Kokoro tests: `KOKORO_E2E=1 npm test`.
+- TypeScript run with `tsx`; tests use `vitest`. Run `npm test` and `npm run typecheck` before committing. Real-Kokoro tests: `KOKORO_E2E=1 npm test`; real render tests: `RENDER_E2E=1 npm test`.
+- Render code: `src/render/` (pure steps: alignment, plan, captions; plus voice, whisper, FFmpeg) and `remotion/` (the React video). `remotion/` only uses `import type` from `src/`. Timing decisions belong in `src/render/plan.ts`, not in components.
 - If you change a role file or the skill, keep `tests/agents/agent-files.test.ts` passing: it checks that the prompts match the CLI contract.
-- Design: `docs/superpowers/specs/2026-11-25-agent-team-design.md`. Plan: `docs/superpowers/plans/2026-11-25-agent-team.md`.
+- Design: `docs/superpowers/specs/2026-11-25-agent-team-design.md`. Plan: `docs/superpowers/plans/2026-11-25-agent-team.md`. Render pipeline: `docs/superpowers/specs/2026-11-25-render-pipeline-design.md`, `docs/superpowers/plans/2026-11-25-render-pipeline.md`.
