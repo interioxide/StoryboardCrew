@@ -1,9 +1,18 @@
 node_modules/
 .cache/
-*.wav
 .superpowers/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.log
+*.wav
+dist/
+coverage/
 
-# render pipeline
-videos/*/render/
+# generated videos (not committed by default)
+videos/
+
+# render pipeline assets
 assets/music/*
 !assets/music/README.md
