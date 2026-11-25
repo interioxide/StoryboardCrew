@@ -1,5 +1,5 @@
 import type { ScriptJson } from "../script/scriptJson.js";
-import { scopeSvgIds } from "../script/svg.js";
+import { scopeSvgIds, validateSvg } from "../script/svg.js";
 import type { Style } from "../config/style.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES } from "./format.js";
 import { paginate } from "./captions.js";
@@ -65,6 +65,10 @@ export function buildPlan(
     const audioFrames = frames(a.audioSeconds);
     const reveals = revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
     const rawSvg = s.illustration ? assets[s.id] : undefined;
+    if (rawSvg !== undefined) {
+      const svgErrs = validateSvg(rawSvg);
+      if (svgErrs.length) throw new Error(`unsafe SVG for scene ${s.id}: ${svgErrs.join("; ")}`);
+    }
     const plan: ScenePlan = {
       id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,
       bgColor: style.palette[i % style.palette.length]!,

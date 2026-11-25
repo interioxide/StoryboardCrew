@@ -10,12 +10,13 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   const pulse = 1 + 0.05 * Math.sin(frame / 5);
 
   if (hasVisual(scene)) {
+    const buttonTop = scene.characters.length > 0 ? 330 : 1140;
     return (
       <>
         <TopHeadline text={text} at={at} plan={plan} max={84} lines={2} />
-        <div style={{ position: "absolute", top: 1120, left: 0, width: 1080, display: "flex", justifyContent: "center" }}>
+        <div style={{ position: "absolute", top: buttonTop, left: 0, width: 1080, display: "flex", justifyContent: "center" }}>
           <Pop at={at + 8}>
-            <div style={{ scale: String(pulse), backgroundColor: "#FF3B30", color: "#fff", fontFamily: FONT, fontWeight: 900, fontSize: 64, padding: "18px 64px", borderRadius: 999, border: `8px solid ${INK}`, boxShadow: `0 10px 0 ${INK}` }}>
+            <div style={{ scale: String(pulse), backgroundColor: "#FF3B30", color: "#fff", fontFamily: FONT, fontWeight: 900, fontSize: 60, padding: "16px 60px", borderRadius: 999, border: `8px solid ${INK}`, boxShadow: `0 10px 0 ${INK}` }}>
               FOLLOW
             </div>
           </Pop>

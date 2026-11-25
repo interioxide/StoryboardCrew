@@ -129,3 +129,14 @@ test("unsafe illustration SVG is reported", () => {
     /^illustration \(scene s2\): .*script/i,
   );
 });
+test("duplicate character positions in a scene are reported", () => {
+  has(
+    jsonErrs(j => {
+      j.scenes[1].characters = [
+        { role: "founder", position: "left" },
+        { role: "executive", position: "left" },
+      ];
+    }),
+    /scene s2:.*duplicate character position "left"/i,
+  );
+});

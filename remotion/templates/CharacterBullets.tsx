@@ -10,13 +10,16 @@ export const CharacterBullets: React.FC<TemplateProps> = ({ scene }) => {
   const bullets = (Array.isArray(scene.templateProps.bullets) ? scene.templateProps.bullets : []).map(String);
 
   if (hasVisual(scene)) {
+    const compact = bullets.length >= 4;
+    const fontSize = compact ? 28 : 34;
+    const badgeSize = compact ? 38 : 44;
     return (
-      <div style={{ position: "absolute", top: 96, left: 60, width: 960, display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
+      <div style={{ position: "absolute", top: 88, left: 60, width: 960, display: "flex", flexDirection: "column", alignItems: "center", gap: compact ? 10 : 14 }}>
         {bullets.map((b, i) => (
           <Pop key={i} at={scene.revealFrames[i] ?? scene.revealFrames[0]!}>
-            <div style={{ display: "flex", alignItems: "center", gap: 18, backgroundColor: "rgba(29,29,31,0.92)", color: "#FFF", padding: "14px 28px", borderRadius: 28, border: "5px solid #FFF", boxShadow: "0 8px 0 rgba(0,0,0,0.28)", maxWidth: 920 }}>
-              <div style={{ flex: "none", width: 46, height: 46, borderRadius: "50%", backgroundColor: scene.bgColor, border: `4px solid ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 28, color: INK, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</div>
-              <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 36, lineHeight: 1.15, color: "#FFF", textAlign: "left" }}>{b}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 16, boxSizing: "border-box", backgroundColor: "rgba(29,29,31,0.92)", color: "#FFF", padding: compact ? "10px 24px" : "13px 26px", borderRadius: 26, border: "5px solid #FFF", boxShadow: "0 6px 0 rgba(0,0,0,0.28)", maxWidth: 920 }}>
+              <div style={{ flex: "none", width: badgeSize, height: badgeSize, borderRadius: "50%", backgroundColor: scene.bgColor, border: `4px solid ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: fontSize * 0.78, color: INK, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</div>
+              <div style={{ fontFamily: FONT, fontWeight: 900, fontSize, lineHeight: 1.12, color: "#FFF", textAlign: "left" }}>{b}</div>
             </div>
           </Pop>
         ))}

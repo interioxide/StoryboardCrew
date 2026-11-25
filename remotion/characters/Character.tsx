@@ -1,6 +1,7 @@
 import React from "react";
-import { spring, useVideoConfig } from "remotion";
+import { useVideoConfig } from "remotion";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
+import { characterEntrance } from "../lib/illustration";
 import { isBlinking } from "../lib/motion";
 import { FONT } from "../theme";
 import { CharacterProp } from "./props";
@@ -75,12 +76,13 @@ function renderFace(expression: CharacterSpec["expression"], blink: boolean) {
 export type CharacterProps = {
   spec: CharacterSpec;
   frame: number;
+  sceneFrame: number;
   enterAt: number;
   size?: number;
 };
 
 /** Modular flat-2D Infographics-Show / Moobly-style human character with bold ink outlines. */
-export const Character: React.FC<CharacterProps> = ({ spec, frame, enterAt, size = 340 }) => {
+export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, enterAt, size = 340 }) => {
   const { fps } = useVideoConfig();
   const base = ROLE_DEFAULTS[spec.role];
   const skin = spec.palette?.skin ?? base.skin;
@@ -88,7 +90,7 @@ export const Character: React.FC<CharacterProps> = ({ spec, frame, enterAt, size
   const outfit = spec.palette?.outfit ?? base.outfit;
   const accent = base.accent;
 
-  const enter = frame < enterAt ? 0 : spring({ frame: frame - enterAt, fps, config: { damping: 11, stiffness: 150 } });
+  const enter = characterEntrance(sceneFrame, enterAt, fps);
   const bob = Math.sin(frame / 11) * 3.5;
   const blink = isBlinking(frame + (spec.position === "left" ? 17 : spec.position === "right" ? 37 : 0));
   const gesture = Math.sin(frame / 6) * 4;

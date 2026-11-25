@@ -3,6 +3,12 @@ import type { SceneIllustrationPlan } from "../../src/render/types.js";
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+/** Deterministic spring entrance (0..1) for a character using scene-local frame. */
+export function characterEntrance(sceneFrame: number, enterAt: number, fps: number): number {
+  if (sceneFrame < enterAt) return 0;
+  return spring({ frame: sceneFrame - enterAt, fps, config: { damping: 11, stiffness: 150 } });
+}
+
 /** Deterministic camera zoom/pan for a scene illustration over progress 0..1. */
 export function cameraTransform(
   motion: SceneIllustrationPlan["motion"],
@@ -21,6 +27,12 @@ export function cameraTransform(
     case "none":
       return { scale: 1, translateX: 0 };
   }
+}
+
+/** Root SVG fill CSS so inline SVGs without width/height attributes always fill their 1080×1200 stage. */
+export function rootSvgSizeCss(sceneId: string): string {
+  const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
+  return `.illus-${safe} > svg { width: 100%; height: 100%; display: block; }`;
 }
 
 /**
@@ -45,6 +57,7 @@ export function layerAnimationCss(sceneId: string, frame: number, fps: number, r
   const dashOffset = Math.round(-frame * 2.2);
 
   return `
+${rootSvgSizeCss(sceneId)}
 #${safe}-layer-main {
   opacity: ${main.opacity.toFixed(3)};
   transform-box: fill-box;
@@ -63,8 +76,10 @@ export function layerAnimationCss(sceneId: string, frame: number, fps: number, r
   transform-origin: center;
   transform: translateY(${float2.toFixed(2)}px) scale(${a2.scale.toFixed(3)});
 }
-#${safe}-layer-arrows, #${safe}-layer-arrows * {
+#${safe}-layer-arrows {
   opacity: ${arrowOpacity.toFixed(3)};
+}
+#${safe}-layer-arrows * {
   stroke-dashoffset: ${dashOffset};
 }`;
 }

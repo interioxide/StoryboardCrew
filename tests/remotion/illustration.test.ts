@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { cameraTransform, layerAnimationCss } from "../../remotion/lib/illustration.js";
+import { cameraTransform, characterEntrance, layerAnimationCss } from "../../remotion/lib/illustration.js";
 
 test("cameraTransform computes deterministic zoom and pan curves", () => {
   expect(cameraTransform("zoom-in", 0)).toEqual({ scale: 1, translateX: 0 });
@@ -13,8 +13,10 @@ test("cameraTransform computes deterministic zoom and pan curves", () => {
   expect(cameraTransform("none", 0.5)).toEqual({ scale: 1, translateX: 0 });
 });
 
-test("layerAnimationCss hides main layer before revealAt and animates layers after revealAt", () => {
+test("layerAnimationCss sizes root svg to 100%, hides main layer before revealAt, and sets arrow opacity only on the group", () => {
   const before = layerAnimationCss("s2", 0, 30, 3);
+  expect(before).toContain("width: 100%");
+  expect(before).toContain("height: 100%");
   expect(before).toContain("#s2-layer-main");
   expect(before).toMatch(/#s2-layer-main\s*\{[^}]*opacity:\s*0/);
 
@@ -22,6 +24,13 @@ test("layerAnimationCss hides main layer before revealAt and animates layers aft
   expect(after).toContain("#s2-layer-main");
   expect(after).toContain("#s2-layer-accent-1");
   expect(after).toContain("#s2-layer-accent-2");
-  expect(after).toContain("#s2-layer-arrows");
-  expect(after).toMatch(/#s2-layer-arrows[^{]*\{[^}]*stroke-dashoffset:/);
+  expect(after).toMatch(/#s2-layer-arrows\s*\{[^}]*opacity:/);
+  expect(after).toMatch(/#s2-layer-arrows\s+\*\s*\{[^}]*stroke-dashoffset:/);
+  expect(after).not.toMatch(/#s2-layer-arrows\s+\*\s*\{[^}]*opacity:/);
+});
+
+test("characterEntrance uses scene-local frame so scenes 2+ still animate in after enterAt", () => {
+  expect(characterEntrance(0, 3, 30)).toBe(0);
+  expect(characterEntrance(2, 3, 30)).toBe(0);
+  expect(characterEntrance(15, 3, 30)).toBeGreaterThan(0.5);
 });

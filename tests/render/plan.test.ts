@@ -131,3 +131,11 @@ test("legacy script without assets produces empty characters and undefined illus
   expect(p.scenes.every(s => s.illustration === undefined && s.characters.length === 0)).toBe(true);
   expect(p.heroIllustration).toBeUndefined();
 });
+
+test("buildPlan rejects unsafe SVG assets before embedding into RenderPlan", () => {
+  const script = fixtureScript();
+  script.scenes[1]!.illustration = { file: "assets/s2.svg", alt: "Bad", motion: "zoom-in" };
+  expect(() =>
+    buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, { s2: `<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>` }),
+  ).toThrow(/unsafe SVG|script/i);
+});

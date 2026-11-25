@@ -1,7 +1,7 @@
 import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import type { SceneIllustrationPlan } from "../src/render/types.js";
-import { cameraTransform, layerAnimationCss } from "./lib/illustration";
+import { cameraTransform, layerAnimationCss, rootSvgSizeCss } from "./lib/illustration";
 
 export type IllustrationProps = {
   sceneId: string;
@@ -19,9 +19,10 @@ export const Illustration: React.FC<IllustrationProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const progress = staticMode || durationFrames <= 1 ? 0 : frame / (durationFrames - 1);
   const cam = staticMode ? { scale: 1, translateX: 0 } : cameraTransform(motion, progress);
-  const css = staticMode ? "" : layerAnimationCss(sceneId, frame, fps, revealAt);
+  const css = staticMode ? rootSvgSizeCss(sceneId) : layerAnimationCss(sceneId, frame, fps, revealAt);
 
   return (
     <div
@@ -35,16 +36,14 @@ export const Illustration: React.FC<IllustrationProps> = ({
         pointerEvents: "none",
       }}
     >
-      {css && <style>{css}</style>}
+      <style>{css}</style>
       <div
+        className={`illus-${safe}`}
         style={{
           width: 1080,
           height: 1200,
           transform: `translateX(${cam.translateX.toFixed(2)}px) scale(${cam.scale.toFixed(4)})`,
           transformOrigin: "center center",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
         }}
         dangerouslySetInnerHTML={{ __html: svg }}
       />

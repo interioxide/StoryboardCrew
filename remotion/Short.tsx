@@ -30,7 +30,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
         </div>
       )}
       {scene.characters.length > 0 && (
-        <CharacterCast characters={scene.characters} frame={scene.startFrame + frame} revealAt={revealAt} />
+        <CharacterCast characters={scene.characters} frame={scene.startFrame + frame} sceneFrame={frame} revealAt={revealAt} />
       )}
       {Template && <Template scene={scene} plan={plan} />}
       <Captions scene={scene} style={plan.style} />

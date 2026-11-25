@@ -118,6 +118,13 @@ export function checkScriptJson(
         else errs.push(...validateSvg(raw).map(m => `illustration (scene ${s.id}): ${m}`));
       }
     }
+    if (s.characters?.length) {
+      const seenPos = new Set<string>();
+      for (const ch of s.characters) {
+        if (seenPos.has(ch.position)) errs.push(`scene ${s.id}: duplicate character position "${ch.position}"`);
+        seenPos.add(ch.position);
+      }
+    }
   }
 
   // frozen narration

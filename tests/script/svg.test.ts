@@ -29,6 +29,15 @@ test("validateSvg rejects missing root, missing viewBox, scripts, handlers, fore
   expect(validateSvg(`<svg viewBox="0 0 10 10"><foreignObject></foreignObject></svg>`).join(" ")).toMatch(/foreignObject/i);
   expect(validateSvg(`<svg viewBox="0 0 10 10"><image href="https://evil.com/x.png"/></svg>`).join(" ")).toMatch(/external URL/i);
   expect(validateSvg(`<svg viewBox="0 0 10 10"><a href="javascript:alert(1)"></a></svg>`).join(" ")).toMatch(/javascript:/i);
+  // HTML5 / CSS active-content bypasses
+  expect(validateSvg(`<iframe src="//evil.com"></iframe><svg viewBox="0 0 10 10"></svg>`).length).toBeGreaterThan(0);
+  expect(validateSvg(`<svg viewBox="0 0 10 10"><rect x="1"onload="alert(1)"/></svg>`).join(" ")).toMatch(/event handler/i);
+  expect(validateSvg(`<svg viewBox="0 0 10 10"><rect/onload=alert(1)></svg>`).join(" ")).toMatch(/event handler/i);
+  expect(validateSvg(`<svg viewBox="0 0 10 10"><image href=https://evil.com/x.png /></svg>`).join(" ")).toMatch(/external URL/i);
+  expect(validateSvg(`<svg viewBox="0 0 10 10"><image href="//evil.com/x.png"/></svg>`).join(" ")).toMatch(/external URL/i);
+  expect(validateSvg(`<svg viewBox="0 0 10 10"><image href="file:///etc/passwd"/></svg>`).join(" ")).toMatch(/external URL/i);
+  expect(validateSvg(`<svg viewBox="0 0 10 10"><style>@import url(https://evil.com/a.css);</style></svg>`).join(" ")).toMatch(/external URL|@import/i);
+  expect(validateSvg(`<svg viewBox="0 0 10 10"><a href="data:text/html,<script>alert(1)</script>"></a></svg>`).join(" ")).toMatch(/data:/i);
 });
 
 test("scopeSvgIds prefixes ids and url/href references per scene", () => {

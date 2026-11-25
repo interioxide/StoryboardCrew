@@ -12,8 +12,8 @@ export const Split: React.FC<TemplateProps & { tags?: [string, string] }> = ({ s
     const badge = (text: string, tag: string | undefined, delay: number) => (
       <Pop at={at + delay} style={{ width: 410, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
         {tag && <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 34, color: "#FFF", WebkitTextStroke: `8px ${INK}`, paintOrder: "stroke fill", letterSpacing: 3 }}>{tag}</div>}
-        <div style={{ width: "100%", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 28, border: `6px solid ${INK}`, boxShadow: `0 8px 0 ${INK}`, padding: "16px 20px" }}>
-          <FitText text={text} width={360} max={46} min={28} lines={2} />
+        <div style={{ width: "100%", boxSizing: "border-box", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 28, border: `6px solid ${INK}`, boxShadow: `0 8px 0 ${INK}`, padding: "16px 20px" }}>
+          <FitText text={text} width={356} max={46} min={26} lines={2} />
         </div>
       </Pop>
     );
