@@ -97,3 +97,11 @@ test("approved script.md edited before scenes is caught by json validation", () 
     j.scenes[2].narration = "Wind.";
   }), /stale/);
 });
+
+// --- templateProps (render pipeline)
+test("bad templateProps are reported per scene", () => {
+  has(jsonErrs(j => { j.scenes[2].templateProps = { bullets: ["only one"] }; }), /^scene s3: templateProps\.bullets: /);
+});
+test("the fixture script.json passes the templateProps check", () => {
+  expect(jsonErrs().filter(e => e.includes("templateProps"))).toEqual([]);
+});

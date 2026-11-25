@@ -1,11 +1,11 @@
 {
   "templates": [
     { "name": "title-card", "description": "Big title text with the mascot beside it", "propsHint": { "title": "string" } },
-    { "name": "character-bullets", "description": "Mascot on one side, 2-4 short bullets appear one by one", "propsHint": { "bullets": "string[]" } },
+    { "name": "character-bullets", "description": "Mascot on one side, 2-4 short bullets appear one by one", "propsHint": { "bullets": "string[] (2-4)" } },
     { "name": "comparison-split", "description": "Screen split in two to compare A and B", "propsHint": { "left": "string", "right": "string" } },
     { "name": "stat-pop", "description": "One big number pops in with a label", "propsHint": { "value": "string", "label": "string" } },
     { "name": "call-to-action", "description": "Closing card asking the viewer to follow", "propsHint": { "text": "string" } },
-    { "name": "timeline", "description": "Horizontal timeline with 2-5 dated events", "propsHint": { "events": "{date,label}[]" } },
+    { "name": "timeline", "description": "Horizontal timeline with 2-5 dated events", "propsHint": { "events": "{date,label}[] (2-5)" } },
     { "name": "map-pin", "description": "Simple map with a pin dropping on a place", "propsHint": { "place": "string" } },
     { "name": "did-you-know", "description": "Question or fact card with the mascot reacting", "propsHint": { "text": "string" } },
     { "name": "then-vs-now", "description": "Split comparing a past and present state", "propsHint": { "left": "string", "right": "string" } }

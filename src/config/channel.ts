@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readJsonWith } from "./readJson.js";
+import { StyleSchema } from "./style.js";
 export { ConfigError } from "./errors.js";
 
 const range = z
@@ -35,6 +36,7 @@ export const ChannelSchema = z.object({
     narrationMaxSeconds: z.number().positive(),
     words: range,
   }),
+  style: StyleSchema.prefault({}),
 });
 
 export type ChannelConfig = z.infer<typeof ChannelSchema>;

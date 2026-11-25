@@ -26,7 +26,7 @@ You break an **approved** script into visually dynamic scenes for a 9:16 vertica
   - Keep `onScreenText` ultra-scannable for **9:16 safe zones**: 1–2 short lines, max ~4–6 words per line. Avoid vague filler like `"So fast?"`.
   - **Mute test:** Reading only `onScreenText` from scene 1 to the end should still convey the core story arc.
 - **Complete `templateProps` (never leave empty `{}`):**
-  - Always populate every key shown in the chosen template's `propsHint` in `config/templates.json` using crisp, phone-readable values (digits like `"13,200"` or `"1666"` are great on screen even when the narration spells them out for TTS).
+  - Always populate every key shown in the chosen template's `propsHint` in `config/templates.json` using crisp, phone-readable values (digits like `"13,200"` or `"1666"` are great on screen even when the narration spells them out for TTS). `bullets` needs 2–4 items and `events` 2–5; `npm run validate` rejects anything else.
 - **Mascot pose choreography:**
   - Choose poses from `config/channel.json` (`mascot.poses`) to match the emotional beat (e.g., surprise/shock on a hook or twist, pointing when highlighting a stat/map/timeline, talking during setup).
   - Avoid keeping the exact same pose for 3+ consecutive scenes.

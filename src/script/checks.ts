@@ -1,5 +1,6 @@
 import type { ChannelConfig } from "../config/channel.js";
 import type { TemplatesConfig } from "../config/templates.js";
+import { checkTemplateProps } from "../render/templateProps.js";
 import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
 import { ScriptJsonSchema } from "./scriptJson.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
@@ -96,6 +97,7 @@ export function checkScriptJson(
   const poses = new Set(c.mascot.poses);
   for (const s of d.scenes) {
     if (!templateNames.has(s.template)) errs.push(`scene ${s.id}: unknown template "${s.template}"`);
+    else errs.push(...checkTemplateProps(s.template, s.templateProps).map(m => `scene ${s.id}: ${m}`));
     if (!poses.has(s.pose)) errs.push(`scene ${s.id}: unknown pose "${s.pose}"`);
     if (s.role === "body" && !(s.sources?.length)) errs.push(`scene ${s.id} (body) has no sources`);
     errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd));
