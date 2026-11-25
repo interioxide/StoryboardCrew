@@ -1,0 +1,26 @@
+import "@fontsource/nunito/800.css";
+import "@fontsource/nunito/900.css";
+
+export const FONT = "Nunito, 'Arial Rounded MT Bold', sans-serif";
+export const FONT_FAMILY = "Nunito";
+
+/** Loads the bundled font once; components wait for it before measuring text. */
+export const fontsReady: Promise<void> = Promise.all([
+  document.fonts.load(`900 80px ${FONT_FAMILY}`),
+  document.fonts.load(`800 80px ${FONT_FAMILY}`),
+]).then(() => undefined, () => undefined);
+
+/** A lighter tint of a hex color, for soft shapes. */
+export function tint(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * amount);
+  const r = mix((n >> 16) & 255), g = mix((n >> 8) & 255), b = mix(n & 255);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/** Layout of the 1080×1920 frame (YouTube covers the bottom 20 % and the right edge). */
+export const LAYOUT = {
+  content: { top: 170, left: 80, width: 920, height: 660 },
+  mascot: { left: 690, top: 840, size: 330 },
+  captions: { top: 1215, left: 60, right: 140, height: 300 },
+} as const;

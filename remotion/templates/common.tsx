@@ -1,0 +1,54 @@
+import React from "react";
+import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { measureText } from "@remotion/layout-utils";
+import type { RenderPlan, ScenePlan } from "../../src/render/types.js";
+import { fitFontSize } from "../lib/fit";
+import { FONT, FONT_FAMILY, LAYOUT } from "../theme";
+
+export type TemplateProps = { scene: ScenePlan; plan: RenderPlan };
+export const INK = "#1D1D1F";
+export const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
+
+/** Content pops in at `at` (scene-local frame) with a slight overshoot. */
+export const Pop: React.FC<{ at: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ at, children, style }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const s = spring({ frame: frame - at, fps, config: { damping: 9, stiffness: 160 } });
+  return (
+    <div style={{ ...style, opacity: frame < at ? 0 : interpolate(s, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }), scale: String(0.6 + 0.4 * s) }}>
+      {children}
+    </div>
+  );
+};
+
+/** Text that shrinks to fit `width` × `lines` lines, down to `min`, then wraps. */
+export const FitText: React.FC<{ text: string; width: number; max: number; min: number; lines?: number; weight?: 800 | 900; color?: string; style?: React.CSSProperties }> = ({
+  text, width, max, min, lines = 2, weight = 900, color = INK, style,
+}) => {
+  const words = text.split(/\s+/).filter(Boolean);
+  const width_ = (t: string, size: number) => measureText({ text: t, fontFamily: FONT_FAMILY, fontSize: size, fontWeight: String(weight) }).width;
+  // The widest single word must fit on its own line, and the whole text must fit in `lines` lines.
+  const measure = (size: number) => Math.max((width_(text, size) / lines) * 1.12, ...words.map(w => width_(w, size) * 1.04));
+  const { size } = fitFontSize(measure, width, max, min);
+  return (
+    <div style={{ fontFamily: FONT, fontWeight: weight, fontSize: size, lineHeight: 1.08, color, width, textAlign: "center", overflowWrap: "anywhere", ...style }}>
+      {text}
+    </div>
+  );
+};
+
+export const Card: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }> = ({ children, style }) => (
+  <div style={{ backgroundColor: "#fff", borderRadius: 48, border: `8px solid ${INK}`, boxShadow: `0 14px 0 ${INK}`, padding: "40px 44px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", ...style }}>
+    {children}
+  </div>
+);
+
+/** The content area: upper part of the frame, leaving room for the mascot and captions. */
+export const Content: React.FC<{ children: React.ReactNode; justify?: React.CSSProperties["justifyContent"] }> = ({ children, justify = "center" }) => {
+  const c = LAYOUT.content;
+  return (
+    <div style={{ position: "absolute", top: c.top, left: c.left, width: c.width, height: c.height, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: justify, gap: 36 }}>
+      {children}
+    </div>
+  );
+};

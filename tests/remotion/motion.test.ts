@@ -1,0 +1,40 @@
+import { test, expect } from "vitest";
+import { isBlinking, isTalking, mouthOpen, duckedVolume } from "../../remotion/lib/motion.js";
+
+const blinkStarts = (from: number, to: number) => {
+  const s: number[] = [];
+  for (let f = from; f < to; f++) if (isBlinking(f) && !isBlinking(f - 1)) s.push(f);
+  return s;
+};
+
+test("blinks are deterministic, 4 frames, 2.5–4 s apart", () => {
+  const starts = blinkStarts(0, 900);
+  expect(starts.length).toBeGreaterThan(5);
+  expect(starts).toEqual(blinkStarts(0, 900));
+  for (let i = 1; i < starts.length; i++) {
+    const d = starts[i]! - starts[i - 1]!;
+    expect(d).toBeGreaterThanOrEqual(75);
+    expect(d).toBeLessThanOrEqual(120);
+  }
+  const s = starts[0]!;
+  expect([0, 1, 2, 3].every(k => isBlinking(s + k))).toBe(true);
+  expect(isBlinking(s + 4)).toBe(false);
+});
+test("mouth moves only while talking", () => {
+  expect(mouthOpen(10, false)).toBe(0);
+  const vals = [0, 1, 2, 3, 4].map(f => mouthOpen(f, true));
+  expect(new Set(vals).size).toBeGreaterThan(1);
+  for (const v of vals) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+});
+test("isTalking follows word timings", () => {
+  expect(isTalking(150, [{ text: "a", startMs: 100, endMs: 200 }])).toBe(true);
+  expect(isTalking(250, [{ text: "a", startMs: 100, endMs: 200 }])).toBe(false);
+});
+test("music ducks to 40% while speaking with a ramp", () => {
+  expect(duckedVolume(50, 0.1, [[40, 80]])).toBeCloseTo(0.04);
+  expect(duckedVolume(10, 0.1, [[40, 80]])).toBeCloseTo(0.1);
+  const mid = duckedVolume(37, 0.1, [[40, 80]]);
+  expect(mid).toBeLessThan(0.1);
+  expect(mid).toBeGreaterThan(0.04);
+  expect(duckedVolume(83, 0.1, [[40, 80]])).toBeGreaterThan(0.04);
+});

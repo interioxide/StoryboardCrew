@@ -1,0 +1,41 @@
+// No imports: tested from tests/ and used by the Remotion components.
+
+const FIRST_BLINK = 40;
+const BLINK_FRAMES = 4;
+const interval = (k: number) => 75 + ((k * 37) % 46); // 2.5–4 s at 30 fps
+
+/** Deterministic blinking: 4-frame blinks every 2.5–4 s. */
+export function isBlinking(frame: number): boolean {
+  if (frame < FIRST_BLINK) return false;
+  let start = FIRST_BLINK;
+  for (let k = 0; start <= frame; k++) {
+    if (frame < start + BLINK_FRAMES) return true;
+    start += interval(k);
+  }
+  return false;
+}
+
+export function isTalking(msInScene: number, words: { text?: string; startMs: number; endMs: number }[]): boolean {
+  return words.some(w => msInScene >= w.startMs && msInScene <= w.endMs);
+}
+
+/** 0 (closed) … 1 (open), about 8 Hz while talking. */
+export function mouthOpen(frame: number, talking: boolean): number {
+  if (!talking) return 0;
+  return 0.25 + 0.75 * Math.abs(Math.sin((frame * Math.PI * 8) / 30));
+}
+
+const RAMP = 6;
+
+/** Music volume: `base`, ducked to 40 % while speaking, with 6-frame linear ramps. */
+export function duckedVolume(frame: number, base: number, speaking: [number, number][]): number {
+  let duck = 0;
+  for (const [s, e] of speaking) {
+    let w = 0;
+    if (frame >= s && frame <= e) w = 1;
+    else if (frame < s && frame > s - RAMP) w = 1 - (s - frame) / RAMP;
+    else if (frame > e && frame < e + RAMP) w = 1 - (frame - e) / RAMP;
+    duck = Math.max(duck, w);
+  }
+  return base * (1 - 0.6 * duck);
+}

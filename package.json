@@ -11,7 +11,8 @@
     "validate": "tsx src/cli/validate.ts",
     "measure-hook": "tsx src/cli/measure-hook.ts",
     "new-video": "tsx src/cli/new-video.ts",
-    "setup-render": "tsx src/cli/setup-render.ts"
+    "setup-render": "tsx src/cli/setup-render.ts",
+    "typecheck": "tsc -p . && tsc -p remotion"
   },
   "keywords": [],
   "author": "",
@@ -23,6 +24,7 @@
     "@remotion/cli": "4.0.547",
     "@remotion/install-whisper-cpp": "4.0.547",
     "@remotion/layout-utils": "4.0.547",
+    "@remotion/media": "4.0.547",
     "@remotion/renderer": "4.0.547",
     "kokoro-js": "^1.2.1",
     "react": "19.3.1",
