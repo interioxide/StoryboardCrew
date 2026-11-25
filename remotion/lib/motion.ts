@@ -39,3 +39,12 @@ export function duckedVolume(frame: number, base: number, speaking: [number, num
   }
   return base * (1 - 0.6 * duck);
 }
+
+/** Props for the looping music track: ducking follows the video's frame, not the loop's. */
+export function musicVolumeProps(base: number, speaking: [number, number][]) {
+  return {
+    loop: true as const,
+    loopVolumeCurveBehavior: "extend" as const,
+    volume: (frame: number) => duckedVolume(frame, base, speaking),
+  };
+}

@@ -38,3 +38,12 @@ test("music ducks to 40% while speaking with a ramp", () => {
   expect(mid).toBeGreaterThan(0.04);
   expect(duckedVolume(83, 0.1, [[40, 80]])).toBeGreaterThan(0.04);
 });
+
+// --- final review I3: ducking follows the video's frames even when the music loops
+import { musicVolumeProps } from "../../remotion/lib/motion.js";
+test("looped music uses the video's frame for ducking", () => {
+  const p = musicVolumeProps(0.1, [[950, 1000]]);
+  expect(p.loop).toBe(true);
+  expect(p.loopVolumeCurveBehavior).toBe("extend");
+  expect(p.volume(960)).toBeCloseTo(0.04);
+});

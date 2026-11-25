@@ -5,8 +5,9 @@ import { ffmpeg, tool, type Run } from "./ffmpeg.js";
 export type Probe = { durationSeconds: number; width: number; height: number; videoStreams: number; audioStreams: number };
 
 /** Normalize loudness to −14 LUFS / −1 dBTP; the video stream is copied untouched. */
-export const loudnorm = (run: Run, inMp4: string, outMp4: string) =>
-  ffmpeg(run, ["-i", inMp4, "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1:LRA=11", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"], outMp4);
+export const loudnorm = (run: Run, inMp4: string, outMp4: string, videoSeconds: number) =>
+  ffmpeg(run, ["-i", inMp4, "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
+    "-t", videoSeconds.toFixed(3), "-movflags", "+faststart"], outMp4);
 
 export async function probe(run: Run, mp4: string): Promise<Probe> {
   const r = await tool(run, "ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", mp4]);

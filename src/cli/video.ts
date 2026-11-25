@@ -115,7 +115,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     // 6. finish
     const final = join(dir, `${script.slug}.mp4`);
     log("finish: loudness −14 LUFS");
-    await loudnorm(deps.run, rawMp4, final);
+    await loudnorm(deps.run, rawMp4, final, plan.durationFrames / plan.fps);
     const p = await probe(deps.run, final);
     const bad = checkOutput(p);
     if (bad.length) throw new RenderFailedError(`output check failed: ${bad.join("; ")}`);

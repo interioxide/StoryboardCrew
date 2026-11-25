@@ -13,7 +13,7 @@ const SCENES: [string, Record<string, unknown>, string][] = [
   ["stat-pop", { value: "$5T", label: "NVIDIA, 2025" }, "pointing"],
   ["title-card", { title: "A very long title that has to shrink and wrap to fit on a phone screen" }, "talking"],
   ["comparison-split", { left: "NVIDIA: Curves", right: "Microsoft: Triangles" }, "idle"],
-  ["character-bullets", { bullets: ["Sega dropped the chip", "Half the team laid off", "Six months of cash left"] }, "talking"],
+  ["character-bullets", { bullets: ["Sega dropped the NV2 chip for its next console", "Huang laid off more than half of his whole team", "Six months of cash left in the company bank account", "Its next chip sold a million units in four months"] }, "talking"],
   ["timeline", { events: [{ date: "1993", label: "Founded at Denny's" }, { date: "1995", label: "NV1 flops" }, { date: "1997", label: "RIVA 128" }, { date: "2025", label: "$5T" }] }, "pointing"],
   ["map-pin", { place: "Pudding Lane, London" }, "surprised"],
   ["then-vs-now", { left: "$15M for Sega's shares", right: "$5 trillion company" }, "idle"],
@@ -33,7 +33,7 @@ test.skipIf(process.env.RENDER_E2E !== "1")("every template, every pose and the 
       id: `s${i + 1}`, role: i === 0 ? "hook" : i === 8 ? "outro" : "body", template, pose, templateProps,
       bgColor: DEFAULT_STYLE.palette[i % 6]!, startFrame: i * 90, durationFrames: 90, audioSrc: `voice/s${i + 1}.wav`,
       audioFrames: 84, words, pages: paginate(words, 3000),
-      revealFrames: template === "character-bullets" ? [3, 30, 57] : template === "timeline" ? [3, 23, 43, 63] : [3],
+      revealFrames: template === "character-bullets" ? [3, 20, 37, 54] : template === "timeline" ? [3, 23, 43, 63] : [3],
     };
   });
   const plan: RenderPlan = {

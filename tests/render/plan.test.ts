@@ -70,3 +70,16 @@ test("music uses the style volume; musicVolume 0 means no music", () => {
   expect(buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), "music/a.mp3").music).toEqual({ src: "music/a.mp3", volume: 0.12 });
   expect(buildPlan(fixtureScript(), { ...DEFAULT_STYLE, musicVolume: 0 }, fixtureAudio(), "music/a.mp3").music).toBeNull();
 });
+
+// --- final review C1: fit with a margin so the AAC overhang can't push the file past 60 s
+test("tightened plans keep a half-second margin under 60 s", () => {
+  const audio = Array(11).fill(57 / 11);
+  const r = fitTails(audio, [...roles11]);
+  expect(totalFrames(audio, r.tails)).toBeLessThanOrEqual(1785);
+});
+test("a plan at the fitting limit plus the AAC overhang still passes the output check", async () => {
+  const { checkOutput } = await import("../../src/render/finish.js");
+  const audio = Array(11).fill(57 / 11);
+  const frames = totalFrames(audio, fitTails(audio, [...roles11]).tails);
+  expect(checkOutput({ durationSeconds: frames / 30 + 0.1, width: 1080, height: 1920, videoStreams: 1, audioStreams: 1 })).toEqual([]);
+});

@@ -1,6 +1,6 @@
 import type { ScriptJson } from "../script/scriptJson.js";
 import type { Style } from "../config/style.js";
-import { FORMAT, MAX_FRAMES } from "./format.js";
+import { FORMAT, FIT_FRAMES, MAX_FRAMES } from "./format.js";
 import { paginate } from "./captions.js";
 import { NarrationTooLongError } from "./errors.js";
 import type { RenderPlan, Role, SceneAudio, ScenePlan, SfxName } from "./types.js";
@@ -17,11 +17,12 @@ const total = (audio: number[], tails: number[]) => audio.reduce((n, a, i) => n 
 export function fitTails(audioSeconds: number[], roles: Role[]): { tails: number[]; tightenedPercent: number } {
   const at = (f: number) => roles.map(r => Math.max(FLOOR[r], FULL[r] * f));
   const full = at(1);
-  if (total(audioSeconds, full) <= MAX_FRAMES) return { tails: full, tightenedPercent: 0 };
+  if (total(audioSeconds, full) <= FIT_FRAMES) return { tails: full, tightenedPercent: 0 };
   for (let pct = 1; pct <= 100; pct++) {
     const tails = at(1 - pct / 100);
-    if (total(audioSeconds, tails) <= MAX_FRAMES) return { tails, tightenedPercent: pct };
+    if (total(audioSeconds, tails) <= FIT_FRAMES) return { tails, tightenedPercent: pct };
   }
+  // Last resort: no pauses, up to the full 60 s (finish cuts the audio to the video length).
   const zero = roles.map(() => 0);
   if (total(audioSeconds, zero) <= MAX_FRAMES) return { tails: zero, tightenedPercent: 100 };
   const secs = audioSeconds.reduce((a, b) => a + b, 0);

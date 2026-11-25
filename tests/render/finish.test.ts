@@ -25,9 +25,19 @@ test("probe parses ffprobe json", async () => {
 test("loudnorm passes the exact filter and copies video", async () => {
   const run = recordingRun(), dir = tmp();
   writeFileSync(join(dir, "a.mp4"), "x");
-  await loudnorm(run, join(dir, "a.mp4"), join(dir, "b.mp4"));
+  await loudnorm(run, join(dir, "a.mp4"), join(dir, "b.mp4"), 30);
   const a = run.calls[0]!.args.join(" ");
   expect(a).toContain("loudnorm=I=-14:TP=-1:LRA=11");
   expect(a).toContain("-c:v copy");
   expect(a).toContain("-c:a aac -b:a 192k");
+});
+
+// --- final review C1/I1: audio at 48 kHz and cut to the video length
+test("loudnorm resamples to 48 kHz and cuts the audio to the video length", async () => {
+  const run = recordingRun(), dir = tmp();
+  writeFileSync(join(dir, "a.mp4"), "x");
+  await loudnorm(run, join(dir, "a.mp4"), join(dir, "b.mp4"), 52.333);
+  const a = run.calls[0]!.args.join(" ");
+  expect(a).toContain("-ar 48000");
+  expect(a).toContain("-t 52.333");
 });

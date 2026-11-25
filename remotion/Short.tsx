@@ -6,7 +6,7 @@ import { Background } from "./Background";
 import { Captions } from "./captions/Captions";
 import { Mascot } from "./mascot/Mascot";
 import { TEMPLATES } from "./templates";
-import { duckedVolume, isTalking } from "./lib/motion";
+import { isTalking, musicVolumeProps } from "./lib/motion";
 import { LAYOUT } from "./theme";
 
 const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
@@ -65,7 +65,7 @@ export const Short: React.FC<RenderPlan> = plan => {
           </Sequence>
         ))}
       {plan.music && (
-        <Audio src={staticFile(plan.music.src)} loop volume={f => duckedVolume(f, plan.music!.volume, ranges)} />
+        <Audio src={staticFile(plan.music.src)} {...musicVolumeProps(plan.music.volume, ranges)} />
       )}
     </AbsoluteFill>
   );
