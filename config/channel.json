@@ -1,0 +1,24 @@
+{
+  "channel": {
+    "name": "Curious Bits",
+    "tagline": "Small facts, big stories",
+    "audience": "curious teens and adults, 13+",
+    "outroLine": "Follow for one more fact tomorrow.",
+    "hashtagsAlways": ["#shorts", "#history"]
+  },
+  "mascot": {
+    "name": "Pip",
+    "personality": "an excitable know-it-all kid who loves surprising adults",
+    "speakingStyle": "short punchy sentences, playful, never sarcastic",
+    "narration": "in-character",
+    "catchphrases": ["Wait, it gets better."],
+    "avoid": ["slang that dates fast", "talking down to the viewer"],
+    "poses": ["idle", "talking", "pointing", "surprised"]
+  },
+  "voice": { "engine": "kokoro", "id": "af_heart", "speed": 1.0 },
+  "limits": {
+    "hookSeconds": [1.0, 3.0],
+    "narrationMaxSeconds": 58,
+    "words": [75, 150]
+  }
+}
