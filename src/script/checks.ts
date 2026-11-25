@@ -1,0 +1,117 @@
+import type { ChannelConfig } from "../config/channel.js";
+import type { TemplatesConfig } from "../config/templates.js";
+import { type ParsedScript, narrationParts } from "./scriptMd.js";
+import { ScriptJsonSchema } from "./scriptJson.js";
+import { normalizeUrl, urlsIn } from "./urls.js";
+
+const f1 = (n: number) => n.toFixed(1);
+const f2 = (n: number) => n.toFixed(2);
+const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+const words = (s: string) => s.split(/\s+/).filter(Boolean);
+
+export function isQuestion(text: string): boolean {
+  return /\?$/.test(text.trim().replace(/["'”’»)\]\s]+$/u, ""));
+}
+
+export function countWords(parts: string[]): number {
+  return parts.reduce((n, p) => n + words(p).length, 0);
+}
+
+function hookQuestion(text: string): string[] {
+  return isQuestion(text) ? [] : [`hook is not a question (must end with "?"): "${text}"`];
+}
+
+function hookRange(seconds: number, c: ChannelConfig): string[] {
+  const [lo, hi] = c.limits.hookSeconds;
+  return seconds < lo || seconds > hi ? [`hook is ${f2(seconds)} s; limit ${f1(lo)}–${f1(hi)} s`] : [];
+}
+
+function narrationLimit(seconds: number, c: ChannelConfig): string[] {
+  const max = c.limits.narrationMaxSeconds;
+  return seconds > max ? [`narration is ${f2(seconds)} s; limit ${max} s`] : [];
+}
+
+function sourcesInResearch(sources: string[], where: string, researchMd: string): string[] {
+  const known = urlsIn(researchMd);
+  return sources.filter(s => !known.has(normalizeUrl(s))).map(s => `source ${s} (${where}) is not in research.md`);
+}
+
+export function checkScriptMd(s: ParsedScript, ctx: { channel: ChannelConfig; researchMd: string }): string[] {
+  const c = ctx.channel;
+  const errs: string[] = [...hookQuestion(s.hook)];
+  const [wMin, wMax] = c.limits.words;
+  const n = countWords(narrationParts(s));
+  if (n < wMin || n > wMax) errs.push(`narration is ${n} words; limit ${wMin}–${wMax}`);
+  for (const b of s.beats) {
+    if (b.sources.length === 0) errs.push(`beat ${b.id} has no sources`);
+    errs.push(...sourcesInResearch(b.sources, `beat ${b.id}`, ctx.researchMd));
+  }
+  const { hookSeconds, narrationSeconds } = s.checks;
+  if (hookSeconds === undefined || narrationSeconds === undefined) {
+    errs.push("Checks section is missing hookSeconds/narrationSeconds — run: npm run measure-hook -- --full <script.md>");
+  } else {
+    errs.push(...hookRange(hookSeconds, c), ...narrationLimit(narrationSeconds, c));
+  }
+  return errs;
+}
+
+export function checkScriptJson(
+  j: unknown,
+  ctx: { channel: ChannelConfig; templates: TemplatesConfig; scriptMd: ParsedScript; researchMd: string },
+): string[] {
+  const parsed = ScriptJsonSchema.safeParse(j);
+  if (!parsed.success)
+    return parsed.error.issues.map(i => `script.json: ${i.path.join(".") || "(root)"}: ${i.message}`);
+  const d = parsed.data;
+  const { channel: c, templates, scriptMd: md } = ctx;
+  const errs: string[] = [];
+
+  if (md.status !== "approved") errs.push(`script.md is not approved (Status: ${md.status})`);
+  if (d.voice !== c.voice.id) errs.push(`voice "${d.voice}" does not match channel.json voice "${c.voice.id}"`);
+
+  // hook
+  errs.push(...hookQuestion(d.hook.text), ...hookRange(d.hook.measuredSeconds, c));
+  if (md.checks.hookSeconds !== undefined && Math.abs(d.hook.measuredSeconds - md.checks.hookSeconds) > 0.005)
+    errs.push(`hook.measuredSeconds (${f2(d.hook.measuredSeconds)}) does not match script.md Checks hookSeconds (${f2(md.checks.hookSeconds)})`);
+  errs.push(...narrationLimit(d.narrationSeconds, c));
+  if (md.checks.narrationSeconds !== undefined && Math.abs(d.narrationSeconds - md.checks.narrationSeconds) > 0.005)
+    errs.push(`narrationSeconds (${f2(d.narrationSeconds)}) does not match script.md Checks narrationSeconds (${f2(md.checks.narrationSeconds)})`);
+
+  // scene roles and order
+  const first = d.scenes[0];
+  if (first.role !== "hook") errs.push(`scene 1 must have role "hook" (got "${first.role}")`);
+  else if (norm(first.narration) !== norm(d.hook.text)) errs.push("scene 1 narration must equal hook.text");
+  const hooks = d.scenes.filter(s => s.role === "hook").length;
+  if (hooks !== 1) errs.push(`script.json must have exactly one hook scene (found ${hooks})`);
+  d.scenes.forEach((s, i) => {
+    if (s.role === "outro" && i !== d.scenes.length - 1) errs.push(`outro scene ${s.id} must be last`);
+  });
+  if (!d.scenes.some(s => s.role === "body")) errs.push("script.json needs at least one body scene");
+
+  // per-scene
+  const templateNames = new Set(templates.templates.map(t => t.name));
+  const poses = new Set(c.mascot.poses);
+  for (const s of d.scenes) {
+    if (!templateNames.has(s.template)) errs.push(`scene ${s.id}: unknown template "${s.template}"`);
+    if (!poses.has(s.pose)) errs.push(`scene ${s.id}: unknown pose "${s.pose}"`);
+    if (s.role === "body" && !(s.sources?.length)) errs.push(`scene ${s.id} (body) has no sources`);
+    errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd));
+  }
+
+  // frozen narration
+  const fromScenes = norm(d.scenes.map(s => s.narration).join(" "));
+  const approved = norm(narrationParts(md).join(" "));
+  if (fromScenes !== approved) errs.push("scene narration differs from approved script.md");
+
+  // metadata
+  const m = d.metadata;
+  if (m.title.length > 70) errs.push(`metadata.title is ${m.title.length} chars; limit 70`);
+  if (m.hashtags.length < 3 || m.hashtags.length > 5) errs.push(`metadata.hashtags has ${m.hashtags.length}; need 3–5`);
+  const tags = new Set(m.hashtags.map(h => h.toLowerCase()));
+  for (const h of c.channel.hashtagsAlways) if (!tags.has(h.toLowerCase())) errs.push(`metadata.hashtags is missing ${h}`);
+  const tw = words(m.thumbnailText).length;
+  if (tw > 4) errs.push(`metadata.thumbnailText is ${tw} words; limit 4`);
+  if (!/^Sources:/m.test(m.description)) errs.push('metadata.description needs a "Sources:" list');
+
+  return errs;
+}

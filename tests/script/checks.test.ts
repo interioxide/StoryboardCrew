@@ -1,0 +1,86 @@
+import { test, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
+import { checkScriptMd, checkScriptJson, isQuestion, countWords } from "../../src/script/checks.js";
+import { loadChannel } from "../../src/config/channel.js";
+import { loadTemplates } from "../../src/config/templates.js";
+
+const dir = "tests/fixtures/video-ok";
+const channel = loadChannel();
+const templates = loadTemplates();
+const researchMd = readFileSync(`${dir}/research.md`, "utf8");
+const draftMd = () => parseScriptMd(readFileSync(`${dir}/script.md`, "utf8"));
+const approvedMd = (): ParsedScript => ({ ...draftMd(), status: "approved" });
+const okJson = () => JSON.parse(readFileSync(`${dir}/script.json`, "utf8"));
+
+const jsonErrs = (mut: (j: any, md: ParsedScript) => void = () => {}) => {
+  const j = okJson(), md = approvedMd();
+  mut(j, md);
+  return checkScriptJson(j, { channel, templates, scriptMd: md, researchMd });
+};
+const mdErrs = (mut: (md: ParsedScript) => void = () => {}) => {
+  const md = draftMd();
+  mut(md);
+  return checkScriptMd(md, { channel, researchMd });
+};
+const has = (errs: string[], re: RegExp) => expect(errs).toContainEqual(expect.stringMatching(re));
+
+// --- helpers
+test("isQuestion tolerates quotes and spaces", () => {
+  expect(isQuestion('Why so few boats?"  ')).toBe(true);
+  expect(isQuestion("Why so few boats?’)")).toBe(true);
+  expect(isQuestion("Did you know the ship sank.")).toBe(false);
+});
+test("countWords counts across parts", () => expect(countWords(["One two", "three-four five"])).toBe(4));
+
+// --- script.md (pre-approval)
+test("fixture script.md passes", () => expect(mdErrs()).toEqual([]));
+test("statement hook fails (md)", () => has(mdErrs(m => { m.hook = "Did you know the ship sank."; }), /question/));
+test("74 words fails", () => {
+  has(mdErrs(m => { m.beats = [{ ...m.beats[0], text: Array(74 - 8 - 6).fill("word").join(" ") }]; }), /74 words/);
+});
+test("151 words fails", () => {
+  has(mdErrs(m => { m.beats = [{ ...m.beats[0], text: Array(151 - 8 - 6).fill("word").join(" ") }]; }), /151 words/);
+});
+test("beat without sources fails", () => has(mdErrs(m => { m.beats[1].sources = []; }), /b2.*source/));
+test("source not in research.md fails (md)", () => has(mdErrs(m => { m.beats[0].sources = ["https://made-up.example/x"]; }), /made-up\.example.*research\.md/));
+test("hook seconds out of range fails (md)", () => has(mdErrs(m => { m.checks.hookSeconds = 3.4; }), /hook.*3\.4/));
+test("narration over limit fails (md)", () => has(mdErrs(m => { m.checks.narrationSeconds = 59; }), /58/));
+test("missing checks tell you to measure", () => has(mdErrs(m => { m.checks = {}; }), /measure-hook -- --full/));
+
+// --- script.json (post-approval)
+test("fixture script.json passes", () => expect(jsonErrs()).toEqual([]));
+test("draft script.md fails json validation", () => has(jsonErrs((_, md) => { md.status = "draft"; }), /approved/));
+test("statement hook fails (json)", () => has(jsonErrs(j => { j.hook.text = "Did you know the ship sank."; }), /question/));
+test("hook 3.4 s fails (json)", () => has(jsonErrs((j, md) => { j.hook.measuredSeconds = 3.4; md.checks.hookSeconds = 3.4; }), /hook.*3\.4/));
+test("hook seconds not copied from script.md fails", () => has(jsonErrs(j => { j.hook.measuredSeconds = 2.0; }), /measuredSeconds.*2\.64/));
+test("narration 59 s fails (json)", () => has(jsonErrs((j, md) => { j.narrationSeconds = 59; md.checks.narrationSeconds = 59; }), /58/));
+test("first scene must be the hook", () => has(jsonErrs(j => { j.scenes.reverse(); }), /scene 1.*hook/i));
+test("two hooks fail", () => has(jsonErrs(j => { j.scenes[1].role = "hook"; }), /exactly one hook/));
+test("outro not last fails", () => has(jsonErrs(j => { j.scenes[2].role = "outro"; }), /outro.*last/));
+test("body scene without sources fails", () => has(jsonErrs(j => { delete j.scenes[2].sources; }), /s3.*source/));
+test("source not in research.md fails (json)", () => has(jsonErrs(j => { j.scenes[1].sources = ["https://made-up.example/x"]; }), /made-up\.example.*research\.md/));
+test("source with trailing slash still matches research.md", () => {
+  expect(jsonErrs(j => { j.scenes[2].sources = ["http://www.britannica.com/event/Great-Fire-of-London/#top"]; })).toEqual([]);
+});
+test("hand-edited script.md after approval fails", () => {
+  has(jsonErrs((_, md) => { md.beats[1].text = "A dry summer and a strong west wind spread it."; }), /differs from approved script\.md/);
+});
+test("merging two beats into one scene is fine", () => {
+  expect(jsonErrs(j => {
+    j.scenes[2].narration = `${j.scenes[2].narration} ${j.scenes[3].narration}`;
+    j.scenes[2].sources = [...j.scenes[2].sources, ...j.scenes[3].sources];
+    j.scenes.splice(3, 1);
+  })).toEqual([]);
+});
+test("unknown template fails", () => has(jsonErrs(j => { j.scenes[1].template = "spinning-globe"; }), /spinning-globe/));
+test("unknown pose fails", () => has(jsonErrs(j => { j.scenes[1].pose = "dancing"; }), /dancing/));
+test("missing #shorts hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#history", "#london", "#fire"]; }), /#shorts/));
+test("too many hashtags fails", () => has(jsonErrs(j => { j.metadata.hashtags.push("#a", "#b", "#c"); }), /hashtags/));
+test("long title fails", () => has(jsonErrs(j => { j.metadata.title = "x".repeat(71); }), /title/));
+test("long thumbnail text fails", () => has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five"; }), /thumbnail/));
+test("description without Sources fails", () => has(jsonErrs(j => { j.metadata.description = "No list."; }), /Sources:/));
+test("missing metadata is a shape error naming the field", () => has(jsonErrs(j => { delete j.metadata; }), /metadata/));
+test("not an object is a shape error", () => {
+  has(checkScriptJson("nope", { channel, templates, scriptMd: approvedMd(), researchMd }), /script\.json/);
+});

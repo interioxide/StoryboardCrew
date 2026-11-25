@@ -1,0 +1,53 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { loadChannel } from "../config/channel.js";
+import { loadTemplates } from "../config/templates.js";
+import { parseScriptMd } from "../script/scriptMd.js";
+import { checkScriptMd, checkScriptJson } from "../script/checks.js";
+
+export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void };
+
+function read(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    throw new Error(`cannot read ${path}`);
+  }
+}
+
+export function main(argv: string[], deps: ValidateDeps): number {
+  const path = argv[0];
+  if (!path || !/\.(md|json)$/.test(path)) {
+    deps.err("Usage: npm run validate -- videos/<slug>/script.md | videos/<slug>/script.json");
+    return 1;
+  }
+  try {
+    const channel = loadChannel();
+    const dir = dirname(path);
+    const researchMd = read(join(dir, "research.md"));
+    let errs: string[];
+    if (path.endsWith(".md")) {
+      errs = checkScriptMd(parseScriptMd(read(path)), { channel, researchMd });
+    } else {
+      let json: unknown;
+      try {
+        json = JSON.parse(read(path));
+      } catch (e) {
+        throw new Error(`${path}: not valid JSON (${(e as Error).message})`);
+      }
+      const scriptMd = parseScriptMd(read(join(dir, "script.md")));
+      errs = checkScriptJson(json, { channel, templates: loadTemplates(), scriptMd, researchMd });
+    }
+    if (errs.length === 0) { deps.log("OK"); return 0; }
+    errs.forEach(e => deps.log(e));
+    return 1;
+  } catch (e) {
+    deps.err((e as Error).message);
+    return 1;
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  process.exitCode = main(process.argv.slice(2), { log: console.log, err: console.error });
+}
