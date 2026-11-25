@@ -10,6 +10,8 @@ function frontmatter(md: string): Record<string, string> {
 }
 
 const agents = ["researcher", "scriptwriter", "scene-director", "publisher"];
+const SKILL = ".agents/skills/make-video/SKILL.md";
+const entryPoints = [".claude/commands/make-video.md", ".agents/workflows/make-video.md"];
 const expectedTools: Record<string, string[]> = {
   researcher: ["WebSearch", "WebFetch", "Read", "Write"],
   scriptwriter: ["Read", "Write", "Glob", "Bash"],
@@ -31,7 +33,7 @@ test("only the scriptwriter may run shell commands", () => {
 
 test("no hard-coded channel identity", () => {
   const ch = loadChannel();
-  const files = [...agents.map(a => `.claude/agents/${a}.md`), ".claude/commands/make-video.md"];
+  const files = [...agents.map(a => `.claude/agents/${a}.md`), ...entryPoints, SKILL, "AGENTS.md"];
   for (const f of files) {
     const t = read(f);
     for (const s of [ch.channel.name, ch.mascot.name, ch.channel.tagline, ch.channel.outroLine, ...ch.mascot.catchphrases])
@@ -39,9 +41,25 @@ test("no hard-coded channel identity", () => {
   }
 });
 
-test("command references every agent and npm script", () => {
-  const t = read(".claude/commands/make-video.md");
-  for (const s of [...agents, "new-video", "measure-hook", "validate", "--resume", "Status: approved", "$ARGUMENTS"]) expect(t).toContain(s);
+test("the shared make-video skill references every role file and npm script", () => {
+  const t = read(SKILL);
+  const fm = frontmatter(t);
+  expect(fm.name).toBe("make-video");
+  expect(fm.description?.length ?? 0).toBeGreaterThan(20);
+  for (const s of [...agents.map(a => `.claude/agents/${a}.md`), "new-video", "measure-hook", "validate", "--resume", "Status: approved"]) expect(t).toContain(s);
+});
+
+test.each(entryPoints)("%s delegates to the shared skill", f => {
+  expect(read(f)).toContain(SKILL);
+});
+
+test("Claude command passes its arguments", () => {
+  expect(read(".claude/commands/make-video.md")).toContain("$ARGUMENTS");
+});
+
+test("AGENTS.md points every tool at the skill and the role files", () => {
+  const t = read("AGENTS.md");
+  for (const s of [SKILL, ...agents.map(a => `.claude/agents/${a}.md`), "npm test"]) expect(t).toContain(s);
 });
 
 test("scriptwriter knows the exit codes and the exact script.md sections", () => {
@@ -58,7 +76,7 @@ test("scriptwriter handles exit code 3, re-measures after edits, and always writ
   expect(t).toContain("narrationHash:");
 });
 test("coordinator routes hook-length and script.md errors to the owner, and checks before showing", () => {
-  const t = read(".claude/commands/make-video.md");
+  const t = read(SKILL);
   expect(t).toMatch(/`hook is … s; limit`/);
   expect(t).toMatch(/lines starting `script\.md:`/i);
   expect(t).toMatch(/hook is over the limit/i);
