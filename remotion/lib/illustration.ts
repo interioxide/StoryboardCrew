@@ -1,0 +1,70 @@
+import { spring } from "remotion";
+import type { SceneIllustrationPlan } from "../../src/render/types.js";
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** Deterministic camera zoom/pan for a scene illustration over progress 0..1. */
+export function cameraTransform(
+  motion: SceneIllustrationPlan["motion"],
+  progress: number,
+): { scale: number; translateX: number } {
+  const p = clamp01(progress);
+  switch (motion) {
+    case "zoom-in":
+      return { scale: 1 + 0.08 * p, translateX: 0 };
+    case "zoom-out":
+      return { scale: 1.08 - 0.08 * p, translateX: 0 };
+    case "pan-left":
+      return { scale: 1.08, translateX: 28 - 56 * p };
+    case "pan-right":
+      return { scale: 1.08, translateX: -28 + 56 * p };
+    case "none":
+      return { scale: 1, translateX: 0 };
+  }
+}
+
+/**
+ * Generates deterministic per-frame CSS targeting the scene's scoped SVG layer IDs:
+ * `#<id>-layer-main`, `#<id>-layer-accent-1`, `#<id>-layer-accent-2`, `#<id>-layer-arrows`.
+ */
+export function layerAnimationCss(sceneId: string, frame: number, fps: number, revealAt: number): string {
+  const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const pop = (delay: number) => {
+    const f = frame - (revealAt + delay);
+    if (f < 0) return { opacity: 0, scale: 0.72 };
+    const s = spring({ frame: f, fps, config: { damping: 10, stiffness: 165 } });
+    return { opacity: clamp01(s * 2.5), scale: 0.72 + 0.28 * s };
+  };
+
+  const main = pop(0);
+  const a1 = pop(8);
+  const a2 = pop(16);
+  const float1 = Math.sin(frame / 14) * 5;
+  const float2 = Math.cos(frame / 16) * 6;
+  const arrowOpacity = frame < revealAt + 10 ? 0 : clamp01((frame - (revealAt + 10)) / 10);
+  const dashOffset = Math.round(-frame * 2.2);
+
+  return `
+#${safe}-layer-main {
+  opacity: ${main.opacity.toFixed(3)};
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(${main.scale.toFixed(3)});
+}
+#${safe}-layer-accent-1 {
+  opacity: ${a1.opacity.toFixed(3)};
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateY(${float1.toFixed(2)}px) scale(${a1.scale.toFixed(3)});
+}
+#${safe}-layer-accent-2 {
+  opacity: ${a2.opacity.toFixed(3)};
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateY(${float2.toFixed(2)}px) scale(${a2.scale.toFixed(3)});
+}
+#${safe}-layer-arrows, #${safe}-layer-arrows * {
+  opacity: ${arrowOpacity.toFixed(3)};
+  stroke-dashoffset: ${dashOffset};
+}`;
+}
