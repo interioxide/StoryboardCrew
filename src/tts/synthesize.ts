@@ -8,7 +8,7 @@ export class TtsUnavailableError extends Error {
   override name = "TtsUnavailableError";
 }
 
-const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
+export const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
 
 export function createKokoroSynthesizer(voice: ChannelConfig["voice"]): Synthesizer {
   let model: Promise<any> | undefined;
