@@ -33,7 +33,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
         <CharacterCast characters={scene.characters} frame={scene.startFrame + frame} sceneFrame={frame} revealAt={revealAt} />
       )}
       {Template && <Template scene={scene} plan={plan} />}
-      <Captions scene={scene} style={plan.style} />
+      {scene.role !== "outro" && <Captions scene={scene} style={plan.style} />}
     </AbsoluteFill>
   );
 };
