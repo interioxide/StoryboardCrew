@@ -114,7 +114,14 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const sfx = await deps.sfx();
     mkdirSync(join(pub, "sfx"), { recursive: true });
     for (const [name, file] of Object.entries(sfx)) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc);
+    const assets: Record<string, string> = {};
+    for (const s of script.scenes) {
+      if (s.illustration) {
+        const assetPath = join(dir, s.illustration.file);
+        if (existsSync(assetPath)) assets[s.id] = readFileSync(assetPath, "utf8");
+      }
+    }
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets);
     const planPath = join(r, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan, null, 2));
     log(`plan: ${plan.scenes.length} scenes, ${(plan.durationFrames / plan.fps).toFixed(1)} s`);

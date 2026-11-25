@@ -1,4 +1,5 @@
 import type { ScriptJson } from "../script/scriptJson.js";
+import { scopeSvgIds } from "../script/svg.js";
 import type { Style } from "../config/style.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES } from "./format.js";
 import { paginate } from "./captions.js";
@@ -41,7 +42,13 @@ function revealFrames(template: string, props: Record<string, unknown>, audioFra
 }
 
 /** The whole render, decided up front. Pure: same inputs, same plan. */
-export function buildPlan(script: ScriptJson, style: Style, audio: SceneAudio[], musicSrc: string | null): RenderPlan {
+export function buildPlan(
+  script: ScriptJson,
+  style: Style,
+  audio: SceneAudio[],
+  musicSrc: string | null,
+  assets: Record<string, string> = {},
+): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
     const a = byId.get(s.id);
@@ -57,6 +64,7 @@ export function buildPlan(script: ScriptJson, style: Style, audio: SceneAudio[],
     const durationFrames = frames(a.audioSeconds + tails[i]!);
     const audioFrames = frames(a.audioSeconds);
     const reveals = revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
+    const rawSvg = s.illustration ? assets[s.id] : undefined;
     const plan: ScenePlan = {
       id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,
       bgColor: style.palette[i % style.palette.length]!,
@@ -66,6 +74,8 @@ export function buildPlan(script: ScriptJson, style: Style, audio: SceneAudio[],
       pages: paginate(a.words, (durationFrames / FORMAT.fps) * 1000),
       revealFrames: reveals,
       mouth: a.mouth?.length ? Array.from({ length: audioFrames }, (_, f) => a.mouth![f] ?? 0) : [],
+      ...(rawSvg && s.illustration ? { illustration: { svg: scopeSvgIds(rawSvg, s.id), motion: s.illustration.motion } } : {}),
+      characters: s.characters ?? [],
     };
     if (i > 0) sfx.push({ name: "whoosh", frame: start });
     const cue: SfxName = STEPPED.has(s.template) ? "blip" : "pop";
@@ -73,6 +83,12 @@ export function buildPlan(script: ScriptJson, style: Style, audio: SceneAudio[],
     start += durationFrames;
     return plan;
   });
+
+  const heroScene =
+    (script.metadata.heroSceneId ? scenes.find(s => s.id === script.metadata.heroSceneId && s.illustration) : undefined)
+    ?? scenes.find(s => s.role === "body" && s.illustration)
+    ?? scenes.find(s => s.illustration);
+  const heroIllustration = heroScene?.illustration ? { svg: heroScene.illustration.svg, bgColor: heroScene.bgColor } : undefined;
 
   return {
     ...FORMAT,
@@ -83,6 +99,7 @@ export function buildPlan(script: ScriptJson, style: Style, audio: SceneAudio[],
     sfxVolume: style.sfxVolume,
     style,
     thumbnailText: script.metadata.thumbnailText,
+    ...(heroIllustration ? { heroIllustration } : {}),
     tightenedPercent,
   };
 }

@@ -1,8 +1,11 @@
+import type { CharacterSpec, IllustrationSpec } from "../script/scriptJson.js";
+
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
 
 export type Role = "hook" | "body" | "outro";
 export type SfxName = "pop" | "whoosh" | "blip";
+export type SceneIllustrationPlan = { svg: string; motion: IllustrationSpec["motion"] };
 
 export type ScenePlan = {
   id: string;
@@ -24,6 +27,10 @@ export type ScenePlan = {
   revealFrames: number[];
   /** Lip sync: mouth openness 0..1 per frame of voice (empty = fall back to word timing). */
   mouth: number[];
+  /** Optional layered 2D SVG illustration (IDs already scoped to this scene). */
+  illustration?: SceneIllustrationPlan;
+  /** Optional 2D human characters cast in this scene. */
+  characters: CharacterSpec[];
 };
 
 export type PlanStyle = {
@@ -41,6 +48,7 @@ export type RenderPlan = {
   sfxVolume: number;
   style: PlanStyle;
   thumbnailText: string;
+  heroIllustration?: { svg: string; bgColor: string };
   tightenedPercent: number;
 };
 
