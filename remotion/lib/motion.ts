@@ -19,10 +19,10 @@ export function isTalking(msInScene: number, words: { text?: string; startMs: nu
   return words.some(w => msInScene >= w.startMs && msInScene <= w.endMs);
 }
 
-/** 0 (closed) … 1 (open), about 8 Hz while talking. */
+/** 0 (closed) … 1 (open): a gentle open/close about 4 times a second while talking, between 30 % and 70 % open. */
 export function mouthOpen(frame: number, talking: boolean): number {
   if (!talking) return 0;
-  return 0.25 + 0.75 * Math.abs(Math.sin((frame * Math.PI * 8) / 30));
+  return 0.5 - 0.2 * Math.cos((frame * 2 * Math.PI * 4) / 30);
 }
 
 const RAMP = 6;

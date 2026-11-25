@@ -57,7 +57,7 @@ export const Mascot: React.FC<MascotProps> = ({ pose, talking, frame, poseFrame 
         </g>
       ))}
       {mouth > 0.05 ? (
-        <ellipse cx={100} cy={142} rx={p === "surprised" ? 12 : 16} ry={4 + 12 * mouth} fill={INK} />
+        <ellipse cx={100} cy={142} rx={p === "surprised" ? 12 : 16} ry={3 + 9 * mouth} fill={INK} />
       ) : (
         <path d="M84,138 Q100,152 116,138" stroke={INK} strokeWidth={6} fill="none" strokeLinecap="round" />
       )}

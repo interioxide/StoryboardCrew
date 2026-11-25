@@ -47,3 +47,13 @@ test("looped music uses the video's frame for ducking", () => {
   expect(p.loopVolumeCurveBehavior).toBe("extend");
   expect(p.volume(960)).toBeCloseTo(0.04);
 });
+
+// --- owner feedback: lips moved too much
+test("mouth moves gently: small steps per frame, modest range, about 4 opens per second", () => {
+  const v = Array.from({ length: 60 }, (_, f) => mouthOpen(f, true));
+  for (let f = 1; f < v.length; f++) expect(Math.abs(v[f]! - v[f - 1]!)).toBeLessThanOrEqual(0.2);
+  expect(Math.max(...v) - Math.min(...v)).toBeLessThanOrEqual(0.5);
+  const peaks = v.filter((x, f) => f > 0 && f < v.length - 1 && x > v[f - 1]! && x >= v[f + 1]!).length;
+  expect(peaks).toBeGreaterThanOrEqual(6);   // 2 s of speech
+  expect(peaks).toBeLessThanOrEqual(10);
+});
