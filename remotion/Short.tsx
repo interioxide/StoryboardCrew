@@ -4,32 +4,35 @@ import { Audio } from "@remotion/media";
 import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Captions } from "./captions/Captions";
-import { Mascot } from "./mascot/Mascot";
+import { CharacterCast } from "./characters/CharacterCast";
+import { Illustration } from "./Illustration";
 import { TEMPLATES } from "./templates";
-import { isTalking, mouthAt, musicVolumeProps } from "./lib/motion";
+import { musicVolumeProps } from "./lib/motion";
 import { LAYOUT } from "./theme";
 
 const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
   const frame = useCurrentFrame(); // scene-local
-  const { fps } = useVideoConfig();
   const Template = TEMPLATES[scene.template];
-  const m = LAYOUT.mascot;
-  const talking = isTalking((frame / fps) * 1000, scene.words);
+  const revealAt = scene.revealFrames[0] ?? 3;
+  const stage = LAYOUT.stage;
   return (
     <AbsoluteFill>
       <Background color={scene.bgColor} />
+      {scene.illustration && (
+        <div style={{ position: "absolute", top: stage.top, left: stage.left, width: stage.width, height: stage.height }}>
+          <Illustration
+            sceneId={scene.id}
+            svg={scene.illustration.svg}
+            motion={scene.illustration.motion}
+            revealAt={revealAt}
+            durationFrames={scene.durationFrames}
+          />
+        </div>
+      )}
+      {scene.characters.length > 0 && (
+        <CharacterCast characters={scene.characters} frame={scene.startFrame + frame} revealAt={revealAt} />
+      )}
       {Template && <Template scene={scene} plan={plan} />}
-      <div style={{ position: "absolute", left: m.left, top: m.top }}>
-        <Mascot
-          pose={scene.pose}
-          talking={talking}
-          mouth={mouthAt(scene.mouth ?? [], frame, scene.startFrame + frame, talking)}
-          frame={scene.startFrame + frame}
-          poseFrame={frame}
-          color={plan.style.mascotColor}
-          size={m.size}
-        />
-      </div>
       <Captions scene={scene} style={plan.style} />
     </AbsoluteFill>
   );

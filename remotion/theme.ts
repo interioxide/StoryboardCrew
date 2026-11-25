@@ -20,7 +20,9 @@ export function tint(hex: string, amount: number): string {
 
 /** Layout of the 1080×1920 frame (YouTube covers the bottom 20 % and the right edge). */
 export const LAYOUT = {
+  headline: { top: 90, left: 60, width: 960, height: 220 },
+  stage: { top: 220, left: 0, width: 1080, height: 1120 },
   content: { top: 170, left: 80, width: 920, height: 660 },
   mascot: { left: 690, top: 840, size: 330 },
-  captions: { top: 1215, left: 60, right: 140, height: 300 },
+  captions: { top: 1330, left: 60, right: 140, height: 260 },
 } as const;

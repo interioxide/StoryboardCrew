@@ -1,9 +1,31 @@
 import React from "react";
-import { Content, FitText, INK, Pop, type TemplateProps } from "./common";
+import { Content, FitText, hasVisual, INK, Pop, type TemplateProps } from "./common";
 
 export const Timeline: React.FC<TemplateProps> = ({ scene, plan }) => {
   const events = (Array.isArray(scene.templateProps.events) ? scene.templateProps.events : []) as { date?: unknown; label?: unknown }[];
   const slot = 920 / Math.max(1, events.length);
+
+  if (hasVisual(scene)) {
+    return (
+      <div style={{ position: "absolute", top: 96, left: 80, width: 920, height: 260 }}>
+        <div style={{ position: "absolute", top: 108, left: 0, right: 0, height: 10, borderRadius: 5, backgroundColor: INK }} />
+        {events.map((e, i) => (
+          <Pop key={i} at={scene.revealFrames[i] ?? scene.revealFrames[0]!}
+            style={{ position: "absolute", left: i * slot, width: slot, top: 0, height: 260, display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <div style={{ height: 82, display: "flex", alignItems: "flex-end" }}>
+              <FitText text={String(e.date ?? "")} width={slot - 12} max={54} min={28} lines={1} color={plan.style.textColor}
+                style={{ WebkitTextStroke: `8px ${plan.style.textOutline}`, paintOrder: "stroke fill" }} />
+            </div>
+            <div style={{ marginTop: 12, width: 34, height: 34, borderRadius: "50%", backgroundColor: "#fff", border: `7px solid ${INK}` }} />
+            <div style={{ marginTop: 10, backgroundColor: "rgba(255,255,255,0.92)", padding: "6px 12px", borderRadius: 14, border: `4px solid ${INK}` }}>
+              <FitText text={String(e.label ?? "")} width={slot - 32} max={30} min={20} lines={2} weight={800} />
+            </div>
+          </Pop>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <Content>
       <div style={{ position: "relative", width: 920, height: 520 }}>

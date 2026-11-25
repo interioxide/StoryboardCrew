@@ -8,6 +8,44 @@ import { FONT, FONT_FAMILY, LAYOUT } from "../theme";
 export type TemplateProps = { scene: ScenePlan; plan: RenderPlan };
 export const INK = "#1D1D1F";
 export const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
+export const hasVisual = (scene: ScenePlan) => Boolean(scene.illustration) || scene.characters.length > 0;
+
+/** Bold Moobly TV–style top headline positioned above the full-canvas illustration stage. */
+export const TopHeadline: React.FC<{ text: string; at: number; plan: RenderPlan; max?: number; lines?: number }> = ({
+  text, at, plan, max = 96, lines = 2,
+}) => {
+  const h = LAYOUT.headline;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        top: h.top,
+        left: h.left,
+        width: h.width,
+        height: h.height,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Pop at={at}>
+        <FitText
+          text={text}
+          width={h.width - 20}
+          max={max}
+          min={44}
+          lines={lines}
+          color={plan.style.textColor}
+          style={{
+            WebkitTextStroke: `12px ${plan.style.textOutline}`,
+            paintOrder: "stroke fill",
+            filter: "drop-shadow(0 8px 14px rgba(0,0,0,0.32))",
+          }}
+        />
+      </Pop>
+    </div>
+  );
+};
 
 /** Content pops in at `at` (scene-local frame) with a slight overshoot. */
 export const Pop: React.FC<{ at: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ at, children, style }) => {

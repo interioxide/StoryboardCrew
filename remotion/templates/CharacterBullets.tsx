@@ -1,14 +1,29 @@
 import React from "react";
 import { measureText } from "@remotion/layout-utils";
-import { Card, Content, INK, Pop, type TemplateProps } from "./common";
+import { Card, Content, hasVisual, INK, Pop, type TemplateProps } from "./common";
 import { fitStack } from "../lib/fit";
 import { FONT, FONT_FAMILY, LAYOUT } from "../theme";
 
-const TEXT_WIDTH = 700, GAP = 36, LINE = 1.12, EXTRA = 44 + 16 + 8; // padding + border + slack
+const TEXT_WIDTH = 700, GAP = 36, LINE = 1.12, EXTRA = 44 + 16 + 8;
 
 export const CharacterBullets: React.FC<TemplateProps> = ({ scene }) => {
   const bullets = (Array.isArray(scene.templateProps.bullets) ? scene.templateProps.bullets : []).map(String);
-  // One size for every bullet, so the whole list fits above the mascot.
+
+  if (hasVisual(scene)) {
+    return (
+      <div style={{ position: "absolute", top: 96, left: 60, width: 960, display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
+        {bullets.map((b, i) => (
+          <Pop key={i} at={scene.revealFrames[i] ?? scene.revealFrames[0]!}>
+            <div style={{ display: "flex", alignItems: "center", gap: 18, backgroundColor: "rgba(29,29,31,0.92)", color: "#FFF", padding: "14px 28px", borderRadius: 28, border: "5px solid #FFF", boxShadow: "0 8px 0 rgba(0,0,0,0.28)", maxWidth: 920 }}>
+              <div style={{ flex: "none", width: 46, height: 46, borderRadius: "50%", backgroundColor: scene.bgColor, border: `4px solid ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 28, color: INK, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</div>
+              <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 36, lineHeight: 1.15, color: "#FFF", textAlign: "left" }}>{b}</div>
+            </div>
+          </Pop>
+        ))}
+      </div>
+    );
+  }
+
   const size = fitStack(
     bullets.map(b => (s: number) => measureText({ text: b, fontFamily: FONT_FAMILY, fontSize: s, fontWeight: "900" }).width * 1.08),
     { width: TEXT_WIDTH, maxHeight: LAYOUT.content.height, maxSize: 70, minSize: 30, lineHeight: LINE, itemExtra: EXTRA, gap: GAP },

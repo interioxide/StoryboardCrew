@@ -1,12 +1,16 @@
 import React from "react";
 import { spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { Card, Content, FitText, INK, Pop, str, type TemplateProps } from "./common";
+import { Card, Content, FitText, hasVisual, INK, Pop, str, TopHeadline, type TemplateProps } from "./common";
 
-/** A stylized pin card, not real geography. */
-export const MapPin: React.FC<TemplateProps> = ({ scene }) => {
+/** Map pin template: when an accurate illustrated SVG map is provided, renders a bold top place headline over it. */
+export const MapPin: React.FC<TemplateProps> = ({ scene, plan }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const at = scene.revealFrames[0]!;
+  const place = str(scene.templateProps.place);
+
+  if (hasVisual(scene)) return <TopHeadline text={place} at={at} plan={plan} max={96} lines={2} />;
+
   const drop = spring({ frame: frame - at - 6, fps, config: { damping: 8, stiffness: 140 } });
   return (
     <Content>
@@ -24,7 +28,7 @@ export const MapPin: React.FC<TemplateProps> = ({ scene }) => {
         </Card>
       </Pop>
       <Pop at={at + 14}>
-        <FitText text={str(scene.templateProps.place)} width={860} max={96} min={48} lines={2} />
+        <FitText text={place} width={860} max={96} min={48} lines={2} />
       </Pop>
     </Content>
   );
