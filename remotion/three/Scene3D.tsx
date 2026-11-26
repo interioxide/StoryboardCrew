@@ -9,11 +9,15 @@ import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { CharacterBillboard } from "./CharacterBillboard";
 
-const CameraRig: React.FC<{ cameraType: Scene3dSpec["camera"]; frame: number; durationFrames: number; revealAt: number }> = ({
-  cameraType, frame, durationFrames, revealAt,
-}) => {
+const CameraRig: React.FC<{ pose: ReturnType<typeof camera3dPose> }> = ({ pose }) => {
   const { camera } = useThree();
-  const pose = camera3dPose(cameraType, frame, durationFrames, revealAt);
+  // Apply synchronously so frame 0 and renderStill (thumbnail.png) paint with the exact camera pose.
+  camera.position.set(...pose.pos);
+  camera.lookAt(...pose.lookAt);
+  if (camera instanceof THREE.PerspectiveCamera && camera.fov !== pose.fov) {
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+  }
   useEffect(() => {
     camera.position.set(...pose.pos);
     camera.lookAt(...pose.lookAt);
@@ -42,16 +46,12 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const { fps } = useVideoConfig();
   const sceneFrame = staticMode ? Math.max(revealAt + 20, 30) : rawFrame;
   const gFrame = staticMode ? 30 : globalFrame;
+  const pose = camera3dPose(staticMode ? "static" : scene3d.camera, sceneFrame, durationFrames, revealAt);
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
-      <ThreeCanvas width={1080} height={1920} shadows>
-        <CameraRig
-          cameraType={staticMode ? "static" : scene3d.camera}
-          frame={sceneFrame}
-          durationFrames={durationFrames}
-          revealAt={revealAt}
-        />
+      <ThreeCanvas width={1080} height={1920} shadows camera={{ position: pose.pos, fov: pose.fov }}>
+        <CameraRig pose={pose} />
         <Environment3D
           environment={scene3d.environment}
           lighting={scene3d.lighting}
