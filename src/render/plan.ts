@@ -9,6 +9,10 @@ import type { RenderPlan, Role, SceneAudio, ScenePlan, SfxName } from "./types.j
 const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, outro: 0.8 };
 const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, outro: 0.3 };
 const REVEAL_AT = 3;
+/** Looping ending (no outro scene): seconds after the last word before the video restarts at the hook. */
+export const LOOP_TAIL = 0.1;
+/** Looping ending: the follow badge shows over this many final frames. */
+export const FOLLOW_BADGE_FRAMES = 45;
 const STEPPED = new Set(["character-bullets", "timeline"]);
 
 const frames = (seconds: number) => Math.max(1, Math.ceil(seconds * FORMAT.fps - 1e-9));
@@ -48,6 +52,7 @@ export function buildPlan(
   audio: SceneAudio[],
   musicSrc: string | null,
   assets: Record<string, string> = {},
+  followText: string | null = null,
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -56,6 +61,8 @@ export function buildPlan(
     return a;
   });
   const { tails, tightenedPercent } = fitTails(sceneAudio.map(a => a.audioSeconds), script.scenes.map(s => s.role));
+  const loops = !script.scenes.some(s => s.role === "outro");
+  if (loops) tails[tails.length - 1] = Math.min(tails.at(-1)!, LOOP_TAIL);
 
   let start = 0;
   const sfx: RenderPlan["sfx"] = [];
@@ -103,9 +110,15 @@ export function buildPlan(
     ? { scene3d: hero3d.scene3d, characters: hero3d.characters, bgColor: hero3d.bgColor }
     : undefined;
 
+  const lastScene = scenes.at(-1)!;
+  const followBadge = loops && followText
+    ? { startFrame: Math.max(lastScene.startFrame, start - FOLLOW_BADGE_FRAMES), text: followText }
+    : undefined;
+
   return {
     ...FORMAT,
     durationFrames: start,
+    ...(followBadge ? { followBadge } : {}),
     visualMode: script.visualMode ?? "2d",
     scenes,
     sfx,

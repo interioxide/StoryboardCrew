@@ -53,6 +53,8 @@ export type RenderPlan = {
   sfxVolume: number;
   style: PlanStyle;
   thumbnailText: string;
+  /** Looping ending (no outro scene): a small follow badge over the last frames. */
+  followBadge?: { startFrame: number; text: string };
   heroIllustration?: { svg: string; bgColor: string };
   heroScene3d?: { scene3d: Scene3dSpec; characters: CharacterSpec[]; bgColor: string };
   /** Optional pre-rendered headless Blender still PNG inside public dir, e.g. "blender/s3.png". */

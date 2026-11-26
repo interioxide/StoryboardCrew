@@ -4,6 +4,7 @@ import { Audio } from "@remotion/media";
 import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Captions } from "./captions/Captions";
+import { FollowBadge } from "./FollowBadge";
 import { CharacterCast } from "./characters/CharacterCast";
 import { Illustration } from "./Illustration";
 import { Scene3D } from "./three/Scene3D";
@@ -102,6 +103,7 @@ export const Short: React.FC<RenderPlan> = plan => {
       {plan.music && (
         <Audio src={staticFile(plan.music.src)} {...musicVolumeProps(plan.music.volume, ranges)} />
       )}
+      {plan.followBadge && <FollowBadge startFrame={plan.followBadge.startFrame} text={plan.followBadge.text} />}
     </AbsoluteFill>
   );
 };

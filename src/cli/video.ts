@@ -122,7 +122,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         if (existsSync(assetPath)) assets[s.id] = readFileSync(assetPath, "utf8");
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets);
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name);
     if (script.scenes.some(s => s.blender)) {
       const bRes = await renderBlenderScenes(script.scenes, plan, {
         videoDir: dir,

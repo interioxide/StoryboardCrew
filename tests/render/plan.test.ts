@@ -155,3 +155,31 @@ test("buildPlan carries visualMode, scene3d, and resolves heroScene3d for 3d mod
   expect(p.scenes[1]!.scene3d?.environment).toBe("historic-town");
   expect(p.heroScene3d?.scene3d.environment).toBe("historic-town");
 });
+
+// --- looping ending: no outro scene → tight last tail + a follow badge over the last ~1.5 s
+const noOutro = () => {
+  const s = fixtureScript();
+  return { ...s, scenes: s.scenes.filter(x => x.role !== "outro") };
+};
+const noOutroAudio = () => fixtureAudio().filter(a => noOutro().scenes.some(s => s.id === a.id));
+
+test("without an outro, the last scene ends 0.1 s after its voice so the loop restarts tightly", () => {
+  const p = buildPlan(noOutro(), DEFAULT_STYLE, noOutroAudio(), null, {}, "Curious Bits");
+  const last = p.scenes.at(-1)!;
+  expect(last.durationFrames).toBe(Math.ceil((3 + 0.1) * 30));
+});
+test("without an outro, a follow badge shows over the last 45 frames", () => {
+  const p = buildPlan(noOutro(), DEFAULT_STYLE, noOutroAudio(), null, {}, "Curious Bits");
+  expect(p.followBadge).toEqual({ startFrame: p.durationFrames - 45, text: "Curious Bits" });
+});
+test("the badge never starts before the last scene", () => {
+  const s = noOutro();
+  const audio = noOutroAudio().map((a, i, all) => (i === all.length - 1 ? { ...a, audioSeconds: 0.5 } : a));
+  const p = buildPlan(s, DEFAULT_STYLE, audio, null, {}, "Curious Bits");
+  expect(p.followBadge!.startFrame).toBe(p.scenes.at(-1)!.startFrame);
+});
+test("scripts with an outro scene keep it and get no badge", () => {
+  const p = buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null, {}, "Curious Bits");
+  expect(p.scenes.at(-1)!.role).toBe("outro");
+  expect(p.followBadge).toBeUndefined();
+});
