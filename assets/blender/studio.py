@@ -23,7 +23,14 @@ def parse_args():
     p.add_argument("--still", default="")
     p.add_argument("--engine", default="eevee", choices=["eevee", "cycles"])
     p.add_argument("--samples", type=int, default=24)
-    return p.parse_args(argv)
+    p.add_argument("--audit-only", action="store_true", help="run studio.audit() and exit without rendering")
+    p.add_argument("--review-dir", default="", help="render 3 small review stills (first/mid/last) here instead of the video")
+    global _ARGS
+    _ARGS = p.parse_args(argv)
+    return _ARGS
+
+
+_ARGS = None
 
 
 def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samples=24):
@@ -156,6 +163,13 @@ def make_pbr_material(
     bsdf.inputs["Metallic"].default_value = metallic
     if "Alpha" in bsdf.inputs and alpha < 1.0:
         bsdf.inputs["Alpha"].default_value = alpha
+        # Smooth blended transparency (the default dithered mode renders as grainy speckles in EEVEE)
+        if hasattr(mat, "surface_render_method"):
+            mat.surface_render_method = "BLENDED"
+        elif hasattr(mat, "blend_method"):
+            mat.blend_method = "BLEND"
+        if hasattr(mat, "use_transparency_overlap"):
+            mat.use_transparency_overlap = False
     if "Subsurface Weight" in bsdf.inputs and subsurface > 0:
         bsdf.inputs["Subsurface Weight"].default_value = subsurface
         if "Subsurface Scale" in bsdf.inputs:
@@ -260,6 +274,7 @@ def add_ground(color="#A6825B", roughness=0.78, noise_bump=0.14, size=60):
     bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, 0))
     g = bpy.context.active_object
     g.name = "Ground"
+    g["kind"] = "ground"
     mat = make_pbr_material("GroundMat", color=color, roughness=roughness, noise_bump=noise_bump, noise_scale=8.0)
     g.data.materials.append(mat)
     return g
@@ -271,6 +286,7 @@ def add_column(name, loc, height=3.4, radius=0.22, mat=None):
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
     root.location = loc
+    root["kind"] = "set"
     for o in (
         add_box(f"{name}_Plinth", (0, 0, 0.10), (radius * 1.45, radius * 1.45, 0.10), m, bevel=0.02),
         add_torus(f"{name}_BaseRing", (0, 0, 0.22), radius * 1.12, radius * 0.22, m),
@@ -289,6 +305,7 @@ def add_coin(name, loc, radius=0.09, thickness=0.018, color="#E8BC4A", rot=(math
     bpy.context.collection.objects.link(root)
     root.location = loc
     root.rotation_euler = rot
+    root["kind"] = "prop"
     disc = add_cylinder(f"{name}_Disc", (0, 0, 0), radius, thickness, m, 32)
     rim = add_torus(f"{name}_Rim", (0, 0, 0), radius * 0.96, thickness * 0.55, m)
     disc.parent = root
@@ -303,6 +320,8 @@ def add_vessel(name, loc, scale=1.0, color="#B85D3B", kind="amphora"):
     bpy.context.collection.objects.link(root)
     root.location = loc
     root.scale = (scale, scale, scale)
+    root["kind"] = "prop"
+    root["vessel"] = True
     if kind == "bowl":
         body = add_sphere(f"{name}_Body", (0, 0, 0.18), 0.24, m, scale=(1.0, 1.0, 0.55))
         rim = add_torus(f"{name}_Rim", (0, 0, 0.26), 0.22, 0.025, m)
@@ -320,13 +339,16 @@ def add_vessel(name, loc, scale=1.0, color="#B85D3B", kind="amphora"):
 
 def add_steam_plume(name, loc, frames=90, count=4, height=0.9, scale=0.12):
     """Soft translucent rising steam wisps (replaces opaque floating balls)."""
-    mat = make_steam_material(f"{name}_Mat", alpha=0.18)
+    mat = make_steam_material(f"{name}_Mat", alpha=0.12)
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
     root.location = loc
+    root["kind"] = "fx"
     for i in range(count):
-        s = add_sphere(f"{name}_Wisp_{i}", (0, 0, 0), scale * (0.8 + i * 0.22), mat, scale=(1.2, 1.0, 0.75))
+        s = add_sphere(f"{name}_Wisp_{i}", (0, 0, 0), scale * (0.8 + i * 0.22), mat, scale=(0.8, 0.8, 1.4))
         s.parent = root
+        if hasattr(s, "visible_shadow"):
+            s.visible_shadow = False
         phase = i / max(1, count)
         for f in (1, max(2, frames // 2), max(3, frames)):
             t = ((f - 1) / max(1, frames - 1) + phase) % 1.0
@@ -345,6 +367,7 @@ def add_tree(name, loc, height=2.6, kind="cypress"):
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
     root.location = loc
+    root["kind"] = "set"
     trunk = add_cylinder(f"{name}_Trunk", (0, 0, height * 0.22), 0.11, height * 0.44, m_bark, 16)
     trunk.parent = root
     if kind == "cypress":
@@ -370,17 +393,20 @@ def add_human_figure(
     costume="tunic",
     accent="#D9A441",
     frames=90,
+    stand_on=None,
 ):
     """Expressive, costumed 3D human figure with subsurface skin and hand socket (`root['hand_r']`).
 
     Expressions: neutral | happy | surprised | worried | disgusted | determined | angry
     Costumes: tunic | toga | suit | labcoat | armor | casual
-    Poses: standing | pointing | holding | surprised | thinking
+    Poses: standing | pointing | holding | surprised | thinking | stomping | carrying | serving
+    stand_on: a surface object (or a z height) the feet are placed on, e.g. the floor of an add_tub().
     """
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
     root.location = loc
     root.rotation_euler = (0, 0, rot_z)
+    root["kind"] = "character"
 
     m_skin = make_pbr_material(f"{name}_Skin", color=skin, roughness=0.46, subsurface=0.38)
     m_outfit = make_pbr_material(f"{name}_Outfit", color=outfit, roughness=0.76, noise_bump=0.06, noise_scale=28)
@@ -458,9 +484,17 @@ def add_human_figure(
         hand = part(add_sphere(f"{name}_Hand_{tag}", (0, 0, -0.50), 0.054, m_skin), pivot)
         return pivot, hand
 
-    l_rx, l_ry = (-0.55, 0.25) if pose == "surprised" else (0.05, 0.12)
+    l_rx, l_ry = (
+        (-0.55, 0.25) if pose == "surprised"
+        else (0.0, 1.15) if pose == "stomping"
+        else (-1.3, 0.12) if pose == "serving"
+        else (0.05, 0.12)
+    )
     r_rx, r_ry = (
-        (-1.15, -0.18) if pose in ("pointing", "holding")
+        (0.0, -1.15) if pose == "stomping"
+        else (-1.3, -0.12) if pose == "serving"
+        else (0.0, -2.7) if pose == "carrying"
+        else (-1.15, -0.18) if pose in ("pointing", "holding")
         else (-0.55, -0.25) if pose == "surprised"
         else (-0.75, 0.35) if pose == "thinking"
         else (0.05, -0.12)
@@ -481,16 +515,16 @@ def add_human_figure(
 
     # Store hand_r reference name for scripts that want to parent a held prop directly to the hand
     root["hand_r_name"] = hand_r.name
+    root["head_name"] = head.name
+    root["arm_r_name"] = arm_r.name
+    if stand_on is not None:
+        place_on(root, stand_on)
     return root
 
 
 def attach_to_hand(person_root, prop_obj, offset=(0.0, -0.06, -0.02)):
-    """Parent a prop (coin, jug, tool) directly to a character's right hand so it never floats."""
-    hand_name = person_root.get("hand_r_name")
-    hand = bpy.data.objects.get(hand_name) if hand_name else None
-    if hand:
-        prop_obj.parent = hand
-        prop_obj.location = offset
+    """Old name for hold(person, prop, at="hand")."""
+    hold(person_root, prop_obj, at="hand", offset=offset)
 
 
 def add_camera(loc_start, loc_end, target_start, target_end, frames=90, lens=45, dof_dist=None, fstop=2.8):
@@ -526,9 +560,49 @@ def add_camera(loc_start, loc_end, target_start, target_end, frames=90, lens=45,
     return cam
 
 
+def _run_audit(out_mp4):
+    """Audit before rendering: writes <out>.audit.json, prints problems, exits 1 on errors."""
+    import json
+    stem = os.path.splitext(os.path.basename(out_mp4))[0]
+    report = audit(name=stem)
+    path = os.path.splitext(os.path.abspath(out_mp4))[0] + ".audit.json"
+    with open(path, "w") as fh:
+        json.dump(report, fh, indent=1)
+    for w in report["warnings"]:
+        print(f"AUDIT WARNING {stem}: {w}", file=sys.stderr)
+    for e in report["errors"]:
+        print(f"AUDIT FAILED {stem}: {e}", file=sys.stderr)
+    sys.stderr.flush()
+    if report["errors"]:
+        sys.exit(1)
+
+
+def _render_review_stills(review_dir, stem):
+    """3 small, fast stills (first / middle / last frame) for the visual review sheet."""
+    scene = bpy.context.scene
+    os.makedirs(review_dir, exist_ok=True)
+    scene.render.resolution_x, scene.render.resolution_y = 270, 480
+    if hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 4
+    if hasattr(scene.render.image_settings, "media_type"):
+        scene.render.image_settings.media_type = "IMAGE"
+    scene.render.image_settings.file_format = "PNG"
+    frames = [scene.frame_start, (scene.frame_start + scene.frame_end) // 2, scene.frame_end]
+    for i, f in enumerate(frames):
+        scene.frame_set(f)
+        scene.render.filepath = os.path.join(os.path.abspath(review_dir), f"{stem}_{i}.png")
+        bpy.ops.render.render(write_still=True)
+
+
 def render_scene(out_mp4, still_png=""):
     scene = bpy.context.scene
     os.makedirs(os.path.dirname(os.path.abspath(out_mp4)), exist_ok=True)
+    _run_audit(out_mp4)
+    if _ARGS is not None and _ARGS.audit_only:
+        return
+    if _ARGS is not None and _ARGS.review_dir:
+        _render_review_stills(_ARGS.review_dir, os.path.splitext(os.path.basename(out_mp4))[0])
+        return
 
     # Render optional full-res raytraced still frame for thumbnail at midpoint
     if still_png:
@@ -560,3 +634,347 @@ def render_scene(out_mp4, still_png=""):
     scene.render.ffmpeg.audio_codec = "NONE"
     scene.render.filepath = os.path.abspath(out_mp4)
     bpy.ops.render.render(animation=True)
+
+
+# ---------------------------------------------------------------------------
+# Placement, holding, story-specific props
+# ---------------------------------------------------------------------------
+
+def tag(obj, kind, container=False):
+    """Mark a top-level object for the audit: kind is character | prop | set | fx | ground.
+
+    fx (steam, smoke, flames, sparks, birds) may float. container=True means characters and fills may sit inside it.
+    Untagged top-level objects count as "set" (architecture, furniture, terrain)."""
+    obj["kind"] = kind
+    if container:
+        obj["container"] = True
+    return obj
+
+
+def _descendants(obj):
+    out = [obj]
+    for c in obj.children:
+        out.extend(_descendants(c))
+    return out
+
+
+def _world_bbox(obj):
+    """(min Vector, max Vector) over every mesh in obj and its children, in world space (with modifiers)."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    lo, hi = Vector((1e9, 1e9, 1e9)), Vector((-1e9, -1e9, -1e9))
+    found = False
+    for o in _descendants(obj):
+        if o.type != "MESH":
+            continue
+        ev = o.evaluated_get(dg)
+        for c in ev.bound_box:
+            w = ev.matrix_world @ Vector(c)
+            lo = Vector((min(lo.x, w.x), min(lo.y, w.y), min(lo.z, w.z)))
+            hi = Vector((max(hi.x, w.x), max(hi.y, w.y), max(hi.z, w.z)))
+            found = True
+    return (lo, hi) if found else (None, None)
+
+
+def _surface_top(surface):
+    if isinstance(surface, (int, float)):
+        return float(surface)
+    if surface.get("floor_z") is not None:
+        return float(surface["floor_z"])
+    _, hi = _world_bbox(surface)
+    return hi.z if hi is not None else 0.0
+
+
+def place_on(obj, surface):
+    """Move obj up or down so its lowest point rests on top of `surface` (an object, or a z height).
+
+    For a container made with add_tub()/add_fountain(), the object stands on the inside floor."""
+    lo, _ = _world_bbox(obj)
+    if lo is None:
+        return obj
+    obj.location.z += _surface_top(surface) - lo.z
+    bpy.context.view_layer.update()
+    return obj
+
+
+def _set_arm(person_root, rot_x, rot_y):
+    arm = bpy.data.objects.get(person_root.get("arm_r_name", ""))
+    if not arm:
+        return
+    arm.animation_data_clear()
+    for f, d in ((1, 0.0), (60, 0.05), (120, 0.0)):
+        arm.rotation_euler = (rot_x + d, rot_y, 0)
+        arm.keyframe_insert("rotation_euler", frame=f)
+
+
+def hold(person_root, prop_obj, at="hand", offset=None):
+    """Put a prop where the story needs it, attached to the character so it never floats.
+
+    at="hand":     in the right hand (arm keeps its pose)
+    at="nose":     right hand raised in front of the face, prop held at the nose (e.g. sniffing a coin)
+    at="mouth":    like nose, slightly lower (eating, drinking)
+    at="shoulder": carried on the right shoulder (a jug, a sack), arm raised to steady it
+    """
+    hand = bpy.data.objects.get(person_root.get("hand_r_name", ""))
+    prop_obj["held"] = True
+    if at in ("nose", "mouth"):
+        _set_arm(person_root, -2.5, -0.52 if at == "nose" else -0.45)
+        if hand:
+            prop_obj.parent = hand
+            prop_obj.location = offset or (0.0, -0.04, -0.03)
+        return prop_obj
+    if at == "shoulder":
+        _set_arm(person_root, 0.0, -2.7)
+        prop_obj.parent = person_root
+        prop_obj.location = offset or (0.30, 0.02, 1.44)
+        return prop_obj
+    if hand:
+        prop_obj.parent = hand
+        prop_obj.location = offset or (0.0, -0.06, -0.02)
+    return prop_obj
+
+
+def add_tub(name, loc, inner_w=0.9, inner_d=0.8, depth=0.45, wall=0.08, color="#BFB3A0", fill_mat=None):
+    """Open-topped hollow stone/wood tub a character can stand inside (stand_on=tub puts feet on its inner floor)."""
+    m = make_pbr_material(f"{name}_Stone", color=color, roughness=0.8, noise_bump=0.12)
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = loc
+    tag(root, "set", container=True)
+    ow, od = inner_w / 2 + wall, inner_d / 2 + wall
+    parts = [
+        add_box(f"{name}_Floor", (0, 0, wall / 2), (ow, od, wall / 2), m, bevel=0.01),
+        add_box(f"{name}_WallF", (0, -od + wall / 2, depth / 2), (ow, wall / 2, depth / 2), m, bevel=0.01),
+        add_box(f"{name}_WallB", (0, od - wall / 2, depth / 2), (ow, wall / 2, depth / 2), m, bevel=0.01),
+        add_box(f"{name}_WallL", (-ow + wall / 2, 0, depth / 2), (wall / 2, od, depth / 2), m, bevel=0.01),
+        add_box(f"{name}_WallR", (ow - wall / 2, 0, depth / 2), (wall / 2, od, depth / 2), m, bevel=0.01),
+    ]
+    if fill_mat:
+        parts.append(add_box(f"{name}_Fill", (0, 0, depth * 0.45), (inner_w / 2, inner_d / 2, 0.01), fill_mat, bevel=0))
+    for o in parts:
+        o.parent = root
+    root["floor_z"] = loc[2] + wall
+    return root
+
+
+def add_dolium(name, loc, fill_mat, radius=0.19, color="#B85D3B"):
+    """A terracotta jar sunk into a counter top (Roman thermopolium): only the rim, a dark mouth and the food show.
+
+    loc is the centre of the jar mouth on the counter surface."""
+    m = make_pbr_material(f"{name}_Clay", color=color, roughness=0.58, noise_bump=0.1)
+    dark = make_pbr_material(f"{name}_Inside", color="#2A1A12", roughness=0.9)
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = loc
+    tag(root, "prop", container=True)
+    for o in (
+        add_torus(f"{name}_Rim", (0, 0, 0.012), radius, 0.03, m),
+        add_cylinder(f"{name}_Mouth", (0, 0, -0.04), radius * 0.97, 0.08, dark, 32),
+        add_cylinder(f"{name}_Food", (0, 0, -0.012), radius * 0.92, 0.012, fill_mat, 32),
+    ):
+        o.parent = root
+    return root
+
+
+def add_fountain(name, loc, basin_r=0.7, color="#D9D2C3"):
+    """Roman street fountain: a round stone basin with water, a pillar and a spout pouring into it."""
+    m = make_pbr_material(f"{name}_Stone", color=color, roughness=0.7, noise_bump=0.1)
+    water = make_water_material(f"{name}_Water")
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = loc
+    tag(root, "set", container=True)
+    parts = [
+        add_cylinder(f"{name}_BasinFloor", (0, 0, 0.05), basin_r, 0.1, m, 40),
+        add_torus(f"{name}_BasinWall", (0, 0, 0.35), basin_r, 0.09, m),
+        add_cylinder(f"{name}_BasinSide", (0, 0, 0.2), basin_r + 0.02, 0.3, m, 40),
+        add_cylinder(f"{name}_Water", (0, 0, 0.3), basin_r - 0.05, 0.02, water, 40),
+        add_box(f"{name}_Pillar", (0, basin_r - 0.1, 0.75), (0.18, 0.12, 0.75), m, bevel=0.02),
+        add_cylinder(f"{name}_Spout", (0, basin_r - 0.3, 1.05), 0.035, 0.3, m, 16, rot=(math.pi / 2, 0, 0)),
+        add_cylinder(f"{name}_Stream", (0, basin_r - 0.44, 0.68), 0.025, 0.72, water, 12),
+    ]
+    for o in parts:
+        o.parent = root
+    root["floor_z"] = loc[2] + 0.1
+    return root
+
+
+def story(beat, shows):
+    """Declare what this scene shows for its line: `shows` names the objects that carry the beat.
+
+    The audit checks they exist and stay in frame, and warns about extra props the line doesn't need."""
+    bpy.context.scene["story"] = {"beat": beat, "shows": list(shows)}
+
+
+# ---------------------------------------------------------------------------
+# Audit: catches floating/sunk/clipping/off-frame mistakes before anything renders
+# ---------------------------------------------------------------------------
+
+GAP_TOL = 0.03          # m: feet or prop bottom farther than this from the surface below = floating / sunk
+LEG_OVERLAP_MAX = 0.30  # share of the lower-leg box inside a solid object
+FRAME_MARGIN = 0.02     # share of frame width a subject may poke out of the sides
+TITLE_BAND = 0.78       # head centre above this height (0 bottom … 1 top) sits under the headline
+CAPTION_BAND = 0.24     # head centre below this sits under the captions
+MAX_EXTRA_PROPS = 4
+MAX_EXTRA_VESSELS = 2
+
+
+def _roots():
+    skip = {"CAMERA", "LIGHT"}
+    out = []
+    for o in bpy.context.scene.objects:
+        if o.parent is None and o.type not in skip and o.name != "CamTarget":
+            if o.type == "MESH" or any(d.type == "MESH" for d in _descendants(o)):
+                out.append(o)
+    return out
+
+
+def _kind(o):
+    return o.get("kind") or ("ground" if o.name == "Ground" else "set")
+
+
+def _ray_down(origin, exclude):
+    """First surface hit straight below origin, skipping objects in `exclude`: (z, object name) or (None, None)."""
+    scene = bpy.context.scene
+    dg = bpy.context.evaluated_depsgraph_get()
+    o = Vector(origin)
+    for _ in range(40):
+        hit, loc, _n, _i, obj, _m = scene.ray_cast(dg, o, Vector((0, 0, -1)))
+        if not hit:
+            return None, None
+        if obj.name in exclude:
+            o = loc - Vector((0, 0, 0.0005))
+            continue
+        return loc.z, obj.name
+    return None, None
+
+
+def _overlap_volume(a_lo, a_hi, b_lo, b_hi):
+    d = [max(0.0, min(a_hi[i], b_hi[i]) - max(a_lo[i], b_lo[i])) for i in range(3)]
+    return d[0] * d[1] * d[2]
+
+
+def _held(o):
+    p = o
+    while p is not None:
+        if p.get("held"):
+            return True
+        p = p.parent
+    return False
+
+
+def audit(name="scene"):
+    """Check the scene and return {"errors": [...], "warnings": [...]}. render_scene() runs it automatically."""
+    from bpy_extras.object_utils import world_to_camera_view
+
+    scene = bpy.context.scene
+    errors, warnings = [], []
+    roots = _roots()
+    by_name = {o.name: o for o in bpy.data.objects}
+
+    st = scene.get("story")
+    shows = list(st["shows"]) if st else []
+    if not st:
+        errors.append("missing studio.story(beat, shows=[...]) naming what the scene shows")
+    for n in shows:
+        if n not in by_name:
+            errors.append(f"story shows unknown object '{n}'")
+
+    frames = sorted({scene.frame_start, (scene.frame_start + scene.frame_end) // 2, scene.frame_end})
+    scene.frame_set(frames[0])
+    bpy.context.view_layer.update()
+
+    solids = []  # (root name, lo, hi) per mesh of every non-container set/prop
+    for r in roots:
+        if _kind(r) in ("set", "prop") and not r.get("container"):
+            for d in _descendants(r):
+                if d.type == "MESH":
+                    lo, hi = _world_bbox_single(d)
+                    if lo is not None:
+                        solids.append((r.name, d.name, lo, hi))
+
+    for r in roots:
+        k = _kind(r)
+        own = {d.name for d in _descendants(r)}
+        if k == "character":
+            feet = [o for o in _descendants(r) if "_Shoe_" in o.name] or [r]
+            gaps = []
+            for f in feet:
+                lo, hi = _world_bbox_single(f)
+                if lo is None:
+                    continue
+                cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
+                z, _hit = _ray_down((cx, cy, lo.z + 0.5), own)
+                if z is not None:
+                    gaps.append(lo.z - z)
+            if gaps and min(gaps) > GAP_TOL:
+                errors.append(f"{r.name} is floating {min(gaps) * 100:.0f} cm above the surface below")
+            elif gaps and max(-g for g in gaps) > GAP_TOL:
+                errors.append(f"{r.name} is sunk {max(-g for g in gaps) * 100:.0f} cm into the surface below")
+            legs = [o for o in _descendants(r) if "_Leg_" in o.name]
+            if legs:
+                lo = Vector((min(_world_bbox_single(l)[0].x for l in legs), min(_world_bbox_single(l)[0].y for l in legs), min(_world_bbox_single(l)[0].z for l in legs)))
+                hi = Vector((max(_world_bbox_single(l)[1].x for l in legs), max(_world_bbox_single(l)[1].y for l in legs), lo.z + 0.5))
+                vol = max(1e-9, (hi.x - lo.x) * (hi.y - lo.y) * (hi.z - lo.z))
+                for rname, _mname, slo, shi in solids:
+                    if rname == r.name:
+                        continue
+                    if _overlap_volume(lo, hi, slo, shi) / vol > LEG_OVERLAP_MAX:
+                        errors.append(f"{r.name}'s legs are inside solid object {rname} (use a hollow add_tub()/container, or move them)")
+                        break
+        elif k == "prop" and not _held(r):
+            lo, hi = _world_bbox(r)
+            if lo is not None:
+                z, _hit = _ray_down(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z + 0.01), own)
+                if z is not None and lo.z - z > GAP_TOL:
+                    errors.append(f"{r.name} is floating {(lo.z - z) * 100:.0f} cm in the air (place_on() a surface, or hold() it)")
+
+    # framing, on the first, middle and last frame of the camera move
+    cam = scene.camera
+    subjects = [r for r in roots if _kind(r) == "character"] + [by_name[n] for n in shows if n in by_name]
+    seen = set()
+    if cam:
+        for f in frames:
+            scene.frame_set(f)
+            bpy.context.view_layer.update()
+            for s in subjects:
+                lo, hi = _world_bbox(s)
+                if lo is None:
+                    continue
+                pts = [world_to_camera_view(scene, cam, Vector((x, y, z))) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
+                pts = [p for p in pts if p.z > 0]
+                if not pts:
+                    continue
+                if (min(p.x for p in pts) < -FRAME_MARGIN or max(p.x for p in pts) > 1 + FRAME_MARGIN) and (s.name, "x") not in seen:
+                    seen.add((s.name, "x"))
+                    errors.append(f"{s.name} is out of frame at the sides (frame {f}); move it toward the centre or pull the camera back")
+                head = by_name.get(s.get("head_name", "")) if _kind(s) == "character" else None
+                if head is not None:
+                    hy = world_to_camera_view(scene, cam, head.matrix_world.translation).y
+                    if hy > TITLE_BAND and (s.name, "t") not in seen:
+                        seen.add((s.name, "t"))
+                        errors.append(f"{s.name}'s head is under the headline band (frame {f}); lower the camera target or the character")
+                    if hy < CAPTION_BAND and (s.name, "c") not in seen:
+                        seen.add((s.name, "c"))
+                        errors.append(f"{s.name}'s head is under the captions band (frame {f}); raise the framing")
+        scene.frame_set(frames[0])
+
+    extra = [r.name for r in roots if _kind(r) == "prop" and r.name not in shows]
+    if len(extra) > MAX_EXTRA_PROPS:
+        warnings.append(f"{len(extra)} props not in story(shows): {', '.join(extra)}; keep only what the line needs")
+    vessels = [r.name for r in roots if r.get("vessel") and r.name not in shows]
+    if len(vessels) > MAX_EXTRA_VESSELS:
+        warnings.append(f"{len(vessels)} vessels not in story(shows) look like filler: {', '.join(vessels)}")
+
+    return {"name": name, "errors": errors, "warnings": warnings}
+
+
+def _world_bbox_single(o):
+    """Bounding box of one mesh object only (not its children)."""
+    if o.type != "MESH":
+        return None, None
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = o.evaluated_get(dg)
+    pts = [ev.matrix_world @ Vector(c) for c in ev.bound_box]
+    return (Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))),
+            Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))))
