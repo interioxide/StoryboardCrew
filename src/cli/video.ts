@@ -5,14 +5,14 @@ import { pathToFileURL } from "node:url";
 import { ConfigError } from "../config/errors.js";
 import { loadChannel, type ChannelConfig } from "../config/channel.js";
 import { ScriptJsonSchema } from "../script/scriptJson.js";
-import { createKokoroSynthesizer, type Synthesizer } from "../tts/synthesize.js";
+import { createSynthesizer, type Synthesizer } from "../tts/synthesize.js";
 import { wavSeconds } from "../tts/duration.js";
 import { validateScriptJsonFile } from "./validate.js";
 import { DRAWABLE_POSES } from "../../remotion/mascot/poses.js";
 import { RenderFailedError, RenderInputError, ToolUnavailableError } from "../render/errors.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 import { synthesizeScenes } from "../render/voice.js";
-import { ensureWhisper, whisperTranscribe, type Transcribe } from "../render/whisper.js";
+import { createWhisperTranscribe, ensureWhisper, type Transcribe } from "../render/whisper.js";
 import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
 import { ensureSfx } from "../render/sfx.js";
@@ -170,16 +170,18 @@ export const openStudio = (planPath: string, publicDir: string) =>
 const MUSIC_DIR = "assets/music";
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const ch = loadChannel();
+  const lang = ch.channel.language;
   process.exitCode = await main(process.argv.slice(2), {
     log: console.log,
     err: console.error,
     channel: () => loadChannel(),
     validate: validateScriptJsonFile,
-    synth: voice => createKokoroSynthesizer(voice),
+    synth: voice => createSynthesizer(voice),
     run: runCommand,
     seconds: wavSeconds,
-    ensureWhisper,
-    transcribe: whisperTranscribe,
+    ensureWhisper: log => ensureWhisper(log, lang),
+    transcribe: createWhisperTranscribe(lang),
     render: renderVideo,
     studio: openStudio,
     listMusic: () => (existsSync(MUSIC_DIR) ? readdirSync(MUSIC_DIR).map(f => basename(f)) : []),

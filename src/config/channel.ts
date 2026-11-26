@@ -14,6 +14,7 @@ export const ChannelSchema = z.object({
     name: text,
     tagline: text,
     audience: text,
+    language: z.enum(["en", "tl"]).default("en"),
     outroLine: text,
     hashtagsAlways: z.array(z.string().regex(/^#\S+$/, "hashtags must start with # and have no spaces")),
   }),
@@ -27,7 +28,7 @@ export const ChannelSchema = z.object({
     poses: z.array(text).min(1),
   }),
   voice: z.object({
-    engine: z.literal("kokoro"),
+    engine: z.enum(["kokoro", "edge-tts"]),
     id: text,
     speed: z.number().positive(),
   }),
@@ -41,6 +42,6 @@ export const ChannelSchema = z.object({
 
 export type ChannelConfig = z.infer<typeof ChannelSchema>;
 
-export function loadChannel(path = "config/channel.json"): ChannelConfig {
+export function loadChannel(path = process.env.CHANNEL_CONFIG || "config/channel.json"): ChannelConfig {
   return readJsonWith(path, ChannelSchema);
 }

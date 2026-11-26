@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { loadChannel, type ChannelConfig } from "../config/channel.js";
 import { parseScriptMd, narrationParts, computeNarrationHash } from "../script/scriptMd.js";
 import { countWords } from "../script/checks.js";
-import { createKokoroSynthesizer, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
+import { createSynthesizer, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
 import { measureText, measureScript, type Seconds } from "../tts/measure.js";
 
 /** Exit codes: 0 in range · 1 hook/narration out of range · 2 TTS/ffprobe unavailable · 3 bad config or input. */
@@ -71,7 +71,7 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2), {
     channel: () => loadChannel(),
-    synth: voice => createKokoroSynthesizer(voice),
+    synth: voice => createSynthesizer(voice),
     log: console.log,
     err: console.error,
   }).then(code => { process.exitCode = code; });

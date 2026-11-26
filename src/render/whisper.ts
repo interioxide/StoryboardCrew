@@ -6,17 +6,23 @@ import type { WordTiming } from "./types.js";
 /** whisper.cpp 1.5.5 builds with plain `make` (newer versions need cmake). */
 export const WHISPER = { dir: ".cache/whisper", version: "1.5.5", model: "base.en" } as const;
 
+export type WhisperLang = "en" | "tl";
 export type Transcribe = (wav16k: string) => Promise<WordTiming[]>;
+
+export function whisperModelFor(language: WhisperLang): "base.en" | "base" {
+  return language === "tl" ? "base" : "base.en";
+}
 
 const lib = () => import("@remotion/install-whisper-cpp");
 
-export async function ensureWhisper(log: (s: string) => void): Promise<void> {
+export async function ensureWhisper(log: (s: string) => void, language: WhisperLang = "en"): Promise<void> {
+  const model = whisperModelFor(language);
   try {
     const { installWhisperCpp, downloadWhisperModel } = await lib();
     if (!existsSync(WHISPER.dir)) log(`setup: building whisper.cpp ${WHISPER.version} into ${WHISPER.dir} (one time)…`);
     await installWhisperCpp({ to: WHISPER.dir, version: WHISPER.version, printOutput: false });
-    if (!existsSync(join(WHISPER.dir, `ggml-${WHISPER.model}.bin`))) log(`setup: downloading whisper model ${WHISPER.model} (~150 MB, one time)…`);
-    await downloadWhisperModel({ model: WHISPER.model, folder: WHISPER.dir, printOutput: false });
+    if (!existsSync(join(WHISPER.dir, `ggml-${model}.bin`))) log(`setup: downloading whisper model ${model} (~150 MB, one time)…`);
+    await downloadWhisperModel({ model, folder: WHISPER.dir, printOutput: false });
   } catch (e) {
     throw new ToolUnavailableError(
       `whisper.cpp setup failed: ${(e as Error).message} (needs Xcode command line tools: xcode-select --install; ` +
@@ -44,16 +50,21 @@ export function tokensToWords(captions: { text: string; startMs: number; endMs: 
   return words;
 }
 
-export const whisperTranscribe: Transcribe = async wav16k => {
-  const { transcribe, toCaptions } = await lib();
-  let out;
-  try {
-    out = await transcribe({
-      inputPath: wav16k, whisperPath: WHISPER.dir, whisperCppVersion: WHISPER.version,
-      model: WHISPER.model, modelFolder: WHISPER.dir, tokenLevelTimestamps: true, printOutput: false, language: "en",
-    });
-  } catch (e) {
-    throw new ToolUnavailableError(`whisper.cpp failed: ${(e as Error).message}`);
-  }
-  return tokensToWords(toCaptions({ whisperCppOutput: out }).captions);
-};
+export function createWhisperTranscribe(language: WhisperLang = "en"): Transcribe {
+  const model = whisperModelFor(language);
+  return async wav16k => {
+    const { transcribe, toCaptions } = await lib();
+    let out;
+    try {
+      out = await transcribe({
+        inputPath: wav16k, whisperPath: WHISPER.dir, whisperCppVersion: WHISPER.version,
+        model, modelFolder: WHISPER.dir, tokenLevelTimestamps: true, printOutput: false, language,
+      });
+    } catch (e) {
+      throw new ToolUnavailableError(`whisper.cpp failed: ${(e as Error).message}`);
+    }
+    return tokensToWords(toCaptions({ whisperCppOutput: out }).captions);
+  };
+}
+
+export const whisperTranscribe: Transcribe = createWhisperTranscribe("en");
