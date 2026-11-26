@@ -79,6 +79,7 @@ export function buildPlan(
       revealFrames: reveals,
       mouth: a.mouth?.length ? Array.from({ length: audioFrames }, (_, f) => a.mouth![f] ?? 0) : [],
       ...(rawSvg && s.illustration ? { illustration: { svg: scopeSvgIds(rawSvg, s.id), motion: s.illustration.motion } } : {}),
+      ...(s.scene3d ? { scene3d: s.scene3d } : {}),
       characters: s.characters ?? [],
     };
     if (i > 0) sfx.push({ name: "whoosh", frame: start });
@@ -94,9 +95,18 @@ export function buildPlan(
     ?? scenes.find(s => s.illustration);
   const heroIllustration = heroScene?.illustration ? { svg: heroScene.illustration.svg, bgColor: heroScene.bgColor } : undefined;
 
+  const hero3d =
+    (script.metadata.heroSceneId ? scenes.find(s => s.id === script.metadata.heroSceneId && s.scene3d) : undefined)
+    ?? scenes.find(s => s.role === "body" && s.scene3d)
+    ?? scenes.find(s => s.scene3d);
+  const heroScene3d = hero3d?.scene3d
+    ? { scene3d: hero3d.scene3d, characters: hero3d.characters, bgColor: hero3d.bgColor }
+    : undefined;
+
   return {
     ...FORMAT,
     durationFrames: start,
+    visualMode: script.visualMode ?? "2d",
     scenes,
     sfx,
     music: musicSrc && style.musicVolume > 0 ? { src: musicSrc, volume: style.musicVolume } : null,
@@ -104,6 +114,7 @@ export function buildPlan(
     style,
     thumbnailText: script.metadata.thumbnailText,
     ...(heroIllustration ? { heroIllustration } : {}),
+    ...(heroScene3d ? { heroScene3d } : {}),
     tightenedPercent,
   };
 }

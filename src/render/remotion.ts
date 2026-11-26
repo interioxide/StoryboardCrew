@@ -16,17 +16,18 @@ export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void
     o.log("render: bundling…");
     const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: o.publicDir });
     const inputProps = plan as unknown as Record<string, unknown>;
-    const short = await selectComposition({ serveUrl, id: "Short", inputProps });
+    const chromiumOptions = plan.visualMode === "3d" ? { gl: "angle" as const } : undefined;
+    const short = await selectComposition({ serveUrl, id: "Short", inputProps, chromiumOptions });
     let lastTenth = -1;
     await renderMedia({
-      composition: short, serveUrl, codec: "h264", outputLocation: o.outMp4, inputProps,
+      composition: short, serveUrl, codec: "h264", outputLocation: o.outMp4, inputProps, chromiumOptions,
       onProgress: ({ progress }) => {
         const tenth = Math.floor(progress * 10);
         if (tenth > lastTenth) { lastTenth = tenth; o.log(`render: ${tenth * 10}%`); }
       },
     });
-    const thumb = await selectComposition({ serveUrl, id: "Thumbnail", inputProps });
-    await renderStill({ composition: thumb, serveUrl, output: o.outPng, inputProps });
+    const thumb = await selectComposition({ serveUrl, id: "Thumbnail", inputProps, chromiumOptions });
+    await renderStill({ composition: thumb, serveUrl, output: o.outPng, inputProps, chromiumOptions });
   } catch (e) {
     throw new RenderFailedError(`Remotion render failed: ${(e as Error).message}`);
   }

@@ -1,4 +1,4 @@
-import type { CharacterSpec, IllustrationSpec } from "../script/scriptJson.js";
+import type { CharacterSpec, IllustrationSpec, Scene3dSpec } from "../script/scriptJson.js";
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
@@ -29,6 +29,8 @@ export type ScenePlan = {
   mouth: number[];
   /** Optional layered 2D SVG illustration (IDs already scoped to this scene). */
   illustration?: SceneIllustrationPlan;
+  /** Optional 3D diorama scene specification (used in 3d visualMode). */
+  scene3d?: Scene3dSpec;
   /** Optional 2D human characters cast in this scene. */
   characters: CharacterSpec[];
 };
@@ -42,6 +44,7 @@ export type RenderPlan = {
   height: number;
   fps: number;
   durationFrames: number;
+  visualMode: "2d" | "3d";
   scenes: ScenePlan[];
   sfx: { name: SfxName; frame: number }[];
   music: { src: string; volume: number } | null;
@@ -49,6 +52,7 @@ export type RenderPlan = {
   style: PlanStyle;
   thumbnailText: string;
   heroIllustration?: { svg: string; bgColor: string };
+  heroScene3d?: { scene3d: Scene3dSpec; characters: CharacterSpec[]; bgColor: string };
   tightenedPercent: number;
 };
 

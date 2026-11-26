@@ -139,3 +139,19 @@ test("buildPlan rejects unsafe SVG assets before embedding into RenderPlan", () 
     buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, { s2: `<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>` }),
   ).toThrow(/unsafe SVG|script/i);
 });
+
+test("buildPlan carries visualMode, scene3d, and resolves heroScene3d for 3d mode", () => {
+  const script = fixtureScript();
+  script.visualMode = "3d";
+  script.metadata.heroSceneId = "s2";
+  script.scenes[1]!.scene3d = {
+    environment: "historic-town",
+    lighting: "golden",
+    camera: "orbit-left",
+    props: [{ type: "building", x: -2, z: -2, scale: 1.2 }],
+  };
+  const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null);
+  expect(p.visualMode).toBe("3d");
+  expect(p.scenes[1]!.scene3d?.environment).toBe("historic-town");
+  expect(p.heroScene3d?.scene3d.environment).toBe("historic-town");
+});

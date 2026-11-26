@@ -18,7 +18,7 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 12
 
 /** Default props so Studio opens without a plan (no audio). */
 export const SAMPLE_PLAN: RenderPlan = {
-  width: 1080, height: 1920, fps: 30, durationFrames: 180, tightenedPercent: 0,
+  width: 1080, height: 1920, fps: 30, durationFrames: 180, visualMode: "2d", tightenedPercent: 0,
   sfx: [], music: null, sfxVolume: 0, thumbnailText: "$15M vs $5 Trillion",
   heroIllustration: { svg: SAMPLE_SVG, bgColor: "#7FD1FF" },
   style: { palette: ["#FFD84D", "#7FD1FF"], mascotColor: "#FF6B4A", textColor: "#FFFFFF", textOutline: "#1D1D1F", musicVolume: 0, sfxVolume: 0 },
