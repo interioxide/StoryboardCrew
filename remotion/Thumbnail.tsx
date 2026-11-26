@@ -31,8 +31,22 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
         <>
           <Background color={hero?.bgColor ?? plan.style.palette[0] ?? "#1B263B"} />
           {hero && (
-            <div style={{ position: "absolute", top: 380, left: 0, width: 1080, height: 1400 }}>
-              <Illustration sceneId="thumb" svg={hero.svg} motion="none" revealAt={0} durationFrames={1} staticMode />
+            <div
+              style={
+                (plan.presentation ?? "cinematic") === "cinematic"
+                  ? { position: "absolute", inset: 0, width: 1080, height: 1920 }
+                  : { position: "absolute", top: 380, left: 0, width: 1080, height: 1400 }
+              }
+            >
+              <Illustration
+                sceneId="thumb"
+                svg={hero.svg}
+                motion="none"
+                revealAt={0}
+                durationFrames={1}
+                staticMode
+                fullBleed={(plan.presentation ?? "cinematic") === "cinematic"}
+              />
             </div>
           )}
         </>
