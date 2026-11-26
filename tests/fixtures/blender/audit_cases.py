@@ -75,6 +75,47 @@ def unknown_show():
     studio.story("x", shows=["Hero", "Ghost"])
 
 
+def embedded_bowl():
+    m = studio.make_pbr_material("Bronze", "#6B4E2E", metallic=0.8)
+    studio.add_cylinder("Stand", (1.0, 0, 0.42), 0.18, 0.84, m, 20)
+    studio.add_vessel("Bowl", (1.0, 0, 0.72), scale=1.0, kind="bowl")
+    studio.add_human_figure("Hero", loc=(-0.3, 0, 0))
+    studio.story("brazier", shows=["Hero", "Bowl"])
+
+
+def on_shelf():
+    m = studio.make_pbr_material("Wood", "#5C3C24")
+    shelf = studio.add_box("Shelf", (0.9, 0.5, 1.85), (0.5, 0.18, 0.04), m)
+    jar = studio.add_vessel("ShelfJar", (0.9, 0.5, 0), scale=0.5)
+    studio.place_on(jar, shelf)
+    studio.add_human_figure("Hero", loc=(-0.3, 0, 0))
+    studio.story("shelf", shows=["Hero", "ShelfJar"])
+
+
+def dolium_in_counter():
+    m = studio.make_pbr_material("Counter", "#A63226")
+    studio.add_box("CounterBody", (0.6, 0.05, 0.44), (0.6, 0.34, 0.44), m)
+    studio.add_box("CounterTop", (0.6, 0.05, 0.91), (0.65, 0.4, 0.035), m)
+    stew = studio.make_pbr_material("Stew", "#6E2E14")
+    studio.add_dolium("Dolium", (0.6, 0.05, 0.945), stew, radius=0.15)
+    studio.add_human_figure("Hero", loc=(-0.5, -0.5, 0))
+    studio.story("counter", shows=["Hero", "Dolium"])
+
+
+def tub_with_liquid():
+    liquid = studio.make_water_material("Liquid", color="#D8B850", alpha=0.45)
+    tub = studio.add_tub("Tub", (0, 0, 0), inner_w=1.1, inner_d=1.0, depth=0.42, fill_mat=liquid)
+    studio.add_human_figure("Hero", loc=(0, 0, 0), stand_on=tub, pose="stomping")
+    studio.story("stomp", shows=["Hero", "Tub"])
+
+
+def building_in_shows():
+    m = studio.make_pbr_material("Brick", "#B5623E")
+    studio.add_box("Building", (2.2, 2.0, 2.5), (1.5, 1.5, 2.5), m)
+    studio.add_human_figure("Hero", loc=(0, 0, 0))
+    studio.story("building", shows=["Hero", "Building"])
+
+
 def filler():
     studio.add_human_figure("Hero", loc=(0, 0, 0))
     for i in range(6):
@@ -85,6 +126,8 @@ def filler():
 cases = dict(run(n, f) for n, f in [
     ("good", good), ("floating_prop", floating_prop), ("sunk_character", sunk_character),
     ("floating_character", floating_character), ("inside_solid", inside_solid), ("in_open_tub", in_open_tub),
-    ("off_frame", off_frame), ("no_story", no_story), ("unknown_show", unknown_show), ("filler", filler),
+    ("off_frame", off_frame), ("no_story", no_story), ("unknown_show", unknown_show), ("filler", filler), ("embedded_bowl", embedded_bowl),
+    ("on_shelf", on_shelf), ("dolium_in_counter", dolium_in_counter), ("tub_with_liquid", tub_with_liquid),
+    ("building_in_shows", building_in_shows),
 ])
 print("AUDIT_CASES " + json.dumps(cases))

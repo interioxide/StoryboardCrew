@@ -750,7 +750,9 @@ def add_tub(name, loc, inner_w=0.9, inner_d=0.8, depth=0.45, wall=0.08, color="#
         add_box(f"{name}_WallR", (ow - wall / 2, 0, depth / 2), (wall / 2, od, depth / 2), m, bevel=0.01),
     ]
     if fill_mat:
-        parts.append(add_box(f"{name}_Fill", (0, 0, depth * 0.45), (inner_w / 2, inner_d / 2, 0.01), fill_mat, bevel=0))
+        fill = add_box(f"{name}_Fill", (0, 0, depth * 0.45), (inner_w / 2, inner_d / 2, 0.01), fill_mat, bevel=0)
+        fill["liquid"] = True
+        parts.append(fill)
     for o in parts:
         o.parent = root
     root["floor_z"] = loc[2] + wall
@@ -795,6 +797,8 @@ def add_fountain(name, loc, basin_r=0.7, color="#D9D2C3"):
     ]
     for o in parts:
         o.parent = root
+        if o.name.endswith(("_Water", "_Stream")):
+            o["liquid"] = True
     root["floor_z"] = loc[2] + 0.1
     return root
 
@@ -833,20 +837,50 @@ def _kind(o):
     return o.get("kind") or ("ground" if o.name == "Ground" else "set")
 
 
+class _Hidden:
+    """Temporarily remove objects (the one being checked, plus liquids) from ray casts."""
+
+    def __init__(self, names):
+        self.objs = [o for o in bpy.context.scene.objects if o.name in names or o.get("liquid")]
+
+    def __enter__(self):
+        for o in self.objs:
+            o.hide_viewport = True
+        bpy.context.view_layer.update()
+
+    def __exit__(self, *exc):
+        for o in self.objs:
+            o.hide_viewport = False
+        bpy.context.view_layer.update()
+
+
 def _ray_down(origin, exclude):
-    """First surface hit straight below origin, skipping objects in `exclude`: (z, object name) or (None, None)."""
+    """First surface straight below origin, ignoring `exclude` and liquids: (z, object name) or (None, None)."""
     scene = bpy.context.scene
-    dg = bpy.context.evaluated_depsgraph_get()
-    o = Vector(origin)
-    for _ in range(40):
-        hit, loc, _n, _i, obj, _m = scene.ray_cast(dg, o, Vector((0, 0, -1)))
-        if not hit:
-            return None, None
-        if obj.name in exclude:
-            o = loc - Vector((0, 0, 0.0005))
+    with _Hidden(exclude):
+        dg = bpy.context.evaluated_depsgraph_get()
+        hit, loc, _n, _i, obj, _m = scene.ray_cast(dg, Vector(origin), Vector((0, 0, -1)))
+    return (loc.z, obj.name) if hit else (None, None)
+
+
+def _root(o):
+    while o.parent is not None:
+        o = o.parent
+    return o
+
+
+def _embedded(point, exclude):
+    """True if `point` sits inside the bounding box of another solid mesh (a jar sunk into a counter)."""
+    p = Vector(point)
+    for o in bpy.context.scene.objects:
+        if o.type != "MESH" or o.name in exclude or o.get("liquid"):
             continue
-        return loc.z, obj.name
-    return None, None
+        if _kind(_root(o)) in ("fx", "ground"):
+            continue
+        lo, hi = _world_bbox_single(o)
+        if lo is not None and all(lo[i] <= p[i] <= hi[i] for i in range(3)):
+            return True
+    return False
 
 
 def _overlap_volume(a_lo, a_hi, b_lo, b_hi):
@@ -925,8 +959,9 @@ def audit(name="scene"):
         elif k == "prop" and not _held(r):
             lo, hi = _world_bbox(r)
             if lo is not None:
-                z, _hit = _ray_down(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z + 0.01), own)
-                if z is not None and lo.z - z > GAP_TOL:
+                base = ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z + 0.01)
+                z, _hit = _ray_down(base, own)
+                if z is not None and lo.z - z > GAP_TOL and not _embedded(base, own):
                     errors.append(f"{r.name} is floating {(lo.z - z) * 100:.0f} cm in the air (place_on() a surface, or hold() it)")
 
     # framing, on the first, middle and last frame of the camera move
@@ -944,6 +979,12 @@ def audit(name="scene"):
                 pts = [world_to_camera_view(scene, cam, Vector((x, y, z))) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
                 pts = [p for p in pts if p.z > 0]
                 if not pts:
+                    continue
+                if _kind(_root(s)) in ("set", "ground"):
+                    # architecture may run off the edge; it only has to be visible
+                    if (max(p.x for p in pts) < 0 or min(p.x for p in pts) > 1) and (s.name, "x") not in seen:
+                        seen.add((s.name, "x"))
+                        errors.append(f"{s.name} is not visible (frame {f})")
                     continue
                 if (min(p.x for p in pts) < -FRAME_MARGIN or max(p.x for p in pts) > 1 + FRAME_MARGIN) and (s.name, "x") not in seen:
                     seen.add((s.name, "x"))
