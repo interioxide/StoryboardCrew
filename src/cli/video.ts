@@ -17,6 +17,7 @@ import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
 import { ensureSfx } from "../render/sfx.js";
 import { buildPlan } from "../render/plan.js";
+import { renderBlenderScenes } from "../render/blender.js";
 import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
 import { FORMAT } from "../render/format.js";
 
@@ -122,6 +123,17 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       }
     }
     const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets);
+    if (script.scenes.some(s => s.blender)) {
+      const bRes = await renderBlenderScenes(script.scenes, plan, {
+        videoDir: dir,
+        publicDir: pub,
+        heroSceneId: script.metadata.heroSceneId,
+        run: deps.run,
+        force,
+        log,
+      });
+      log(`blender: ${bRes.rendered + bRes.reused} scenes (${bRes.reused} reused)`);
+    }
     const planPath = join(r, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan, null, 2));
     log(`plan: ${plan.scenes.length} scenes, ${(plan.durationFrames / plan.fps).toFixed(1)} s`);

@@ -5,6 +5,7 @@ import { type ParsedScript, narrationParts, computeNarrationHash } from "./scrip
 import { ScriptJsonSchema } from "./scriptJson.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { validateIllustrationPath, validateSvg } from "./svg.js";
+import { validateBlenderPath, validateBlenderScript } from "./blender.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -118,8 +119,18 @@ export function checkScriptJson(
         else errs.push(...validateSvg(raw).map(m => `illustration (scene ${s.id}): ${m}`));
       }
     }
-    if (d.visualMode === "3d" && s.role !== "outro" && !s.scene3d) {
-      errs.push(`scene ${s.id}: 3d mode requires scene3d`);
+    if (s.blender) {
+      const pathErr = validateBlenderPath(s.blender.file);
+      if (pathErr) {
+        errs.push(`blender (scene ${s.id}): ${pathErr}`);
+      } else if (ctx.readAsset) {
+        const raw = ctx.readAsset(s.blender.file);
+        if (raw === null) errs.push(`blender (scene ${s.id}): missing file ${s.blender.file}`);
+        else errs.push(...validateBlenderScript(raw).map(m => `blender (scene ${s.id}): ${m}`));
+      }
+    }
+    if (d.visualMode === "3d" && s.role !== "outro" && !s.scene3d && !s.blender) {
+      errs.push(`scene ${s.id}: 3d mode requires scene3d or blender`);
     }
     if (s.characters?.length) {
       const seenPos = new Set<string>();

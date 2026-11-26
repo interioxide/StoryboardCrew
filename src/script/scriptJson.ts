@@ -41,6 +41,12 @@ export const Scene3dSchema = z.object({
   accentColor: hexColor.optional(),
 });
 
+export const BlenderSpecSchema = z.object({
+  file: z.string().min(1),
+  engine: z.enum(["eevee", "cycles"]).default("eevee"),
+  samples: z.number().int().min(4).max(128).default(24),
+});
+
 export const SceneSchema = z.object({
   id: z.string().min(1),
   role: z.enum(["hook", "body", "outro"]),
@@ -52,6 +58,7 @@ export const SceneSchema = z.object({
   sources: z.array(z.string()).optional(),
   illustration: IllustrationSpecSchema.optional(),
   scene3d: Scene3dSchema.optional(),
+  blender: BlenderSpecSchema.optional(),
   characters: z.array(CharacterSpecSchema).max(3).optional(),
 });
 
@@ -78,5 +85,6 @@ export type CharacterSpec = z.infer<typeof CharacterSpecSchema>;
 export type IllustrationSpec = z.infer<typeof IllustrationSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
+export type BlenderSpec = z.infer<typeof BlenderSpecSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

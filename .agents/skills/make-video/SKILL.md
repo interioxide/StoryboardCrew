@@ -18,7 +18,8 @@ Each role's full instructions live in one file. Those files are the single sourc
 | researcher | `.claude/agents/researcher.md` | `research.md` |
 | scriptwriter | `.claude/agents/scriptwriter.md` | `script.md` |
 | scene-director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + visual briefs + characters) |
-| illustrator | `.claude/agents/illustrator.md` | `assets/<sceneId>.svg` |
+| illustrator | `.claude/agents/illustrator.md` | `assets/<sceneId>.svg` (2D mode) |
+| blender-artist | `.claude/agents/blender-artist.md` | `scenes/<sceneId>.py` + `blender` fields in `script.json` (3D mode) |
 | publisher | `.claude/agents/publisher.md` | `script.json` (`metadata`) |
 
 - **If your tool can start subagents** (Claude Code's Agent tool, Codex or Antigravity subagents): start one per role, give it the file's instructions (everything after the `---` header) plus the message below, and wait for its reply. In Claude Code, the subagent type is the role name.
@@ -35,7 +36,7 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` → step 7 (validate)
 - Otherwise the arguments are the topic (optionally including `--mode 2d` or `--mode 3d`).
-  - **Always ask 2D or 3D first:** If `--mode 2d` or `--mode 3d` was not already specified by the owner, stop and ask in one line: **"Should this video be 2D (SVG infographics) or 3D (Three.js world)?"** Wait for their answer before proceeding.
+  - **Always ask 2D or 3D first:** If `--mode 2d` or `--mode 3d` was not already specified by the owner, stop and ask in one line: **"Should this video be 2D (SVG infographics) or 3D (Blender PBR)?"** Wait for their answer before proceeding.
   - Once you have the mode (`2d` or `3d`), run `npm run -s new-video -- --mode <2d|3d> "<topic>"`. It prints the slug and creates `videos/<slug>/brief.md` with `Mode: <2d|3d>`. If it fails, show the error and stop.
 - At any point, if an npm command or subagent reports `config/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
@@ -61,9 +62,9 @@ After approval, the narration is frozen.
 ## 4. Scenes
 Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. script.md is approved. Write videos/<slug>/script.json."
 
-## 5. Illustrations (2D mode or hybrid scenes)
-If any scene in `videos/<slug>/script.json` has an `illustration` entry, run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
-If `visualMode` is `"3d"` and no scene defines `illustration`, skip directly to step 6.
+## 5. Visuals (2D illustrator or 3D Blender artist)
+- **In `2d` mode** (or if any scene has an `illustration` entry): run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
+- **In `3d` mode:** run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Read videos/<slug>/script.json, videos/<slug>/research.md, and assets/blender/studio.py. Write each hook and body scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."
 
 ## 6. Upload text
 Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Add metadata to videos/<slug>/script.json."
@@ -75,6 +76,7 @@ Run `npm run -s validate -- videos/<slug>/script.json`.
   - Lines starting `script.md:`, `` `hook is … s; limit` `` lines, `scene narration differs from approved script.md`, `not approved`, or problems with the hook text itself → **don't fix silently.** For a hook-length line, tell the owner the hook is over the limit and needs to be shorter. Show the owner the error, set `script.md` back to `Status: draft`, and return to step 3.
   - Lines starting `illustration` containing `invalid path` → send to the **scene-director** to fix the `illustration.file` path in `script.json`.
   - Other lines starting `illustration` → send those lines to the **illustrator** to fix.
+  - Lines starting `blender` → send those lines to the **blender-artist** to fix.
   - Lines about `scene`, `template`, `pose`, `sources`, `hook scene`, `outro`, `measuredSeconds`, `narrationSeconds` or `voice` → send those lines to the **scene-director** to fix.
   - Lines starting `metadata.` → send to the **publisher**.
   - Re-run validate after each fix. Max **2** fix rounds per agent; after that, show the remaining errors to the owner and stop.

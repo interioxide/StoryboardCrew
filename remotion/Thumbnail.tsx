@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
 import type { RenderPlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Illustration } from "./Illustration";
@@ -10,9 +10,15 @@ import { FitText } from "./templates/common";
 export const Thumbnail: React.FC<RenderPlan> = plan => {
   const hero = plan.heroIllustration;
   const hero3d = plan.heroScene3d;
+  const heroBlender = plan.heroBlenderStill;
   return (
     <AbsoluteFill>
-      {hero3d ? (
+      {heroBlender ? (
+        <Img
+          src={staticFile(heroBlender)}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+        />
+      ) : hero3d ? (
         <Scene3D
           scene3d={hero3d.scene3d}
           characters={hero3d.characters}

@@ -31,6 +31,8 @@ export type ScenePlan = {
   illustration?: SceneIllustrationPlan;
   /** Optional 3D diorama scene specification (used in 3d visualMode). */
   scene3d?: Scene3dSpec;
+  /** Optional pre-rendered headless Blender MP4 path inside public dir, e.g. "blender/s1.mp4". */
+  blenderClip?: string;
   /** Optional 2D human characters cast in this scene. */
   characters: CharacterSpec[];
 };
@@ -53,6 +55,8 @@ export type RenderPlan = {
   thumbnailText: string;
   heroIllustration?: { svg: string; bgColor: string };
   heroScene3d?: { scene3d: Scene3dSpec; characters: CharacterSpec[]; bgColor: string };
+  /** Optional pre-rendered headless Blender still PNG inside public dir, e.g. "blender/s3.png". */
+  heroBlenderStill?: string;
   tightenedPercent: number;
 };
 

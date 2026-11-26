@@ -9,7 +9,7 @@ export type TemplateProps = { scene: ScenePlan; plan: RenderPlan };
 export const INK = "#1D1D1F";
 export const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
 export const hasVisual = (scene: ScenePlan) =>
-  Boolean(scene.illustration) || Boolean(scene.scene3d) || scene.characters.length > 0;
+  Boolean(scene.illustration) || Boolean(scene.scene3d) || Boolean(scene.blenderClip) || scene.characters.length > 0;
 
 /** Bold Moobly TV–style top headline positioned above the full-canvas illustration stage. */
 export const TopHeadline: React.FC<{ text: string; at: number; plan: RenderPlan; max?: number; lines?: number }> = ({

@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Audio } from "@remotion/media";
 import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
@@ -18,7 +18,24 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const stage = LAYOUT.stage;
   return (
     <AbsoluteFill>
-      {scene.scene3d ? (
+      {scene.blenderClip ? (
+        <>
+          <OffthreadVideo
+            src={staticFile(scene.blenderClip)}
+            muted
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              pointerEvents: "none",
+              background:
+                "linear-gradient(180deg, rgba(15,18,28,0.42) 0%, rgba(15,18,28,0) 22%, rgba(15,18,28,0) 72%, rgba(15,18,28,0.44) 100%)",
+            }}
+          />
+        </>
+      ) : scene.scene3d ? (
         <Scene3D
           scene3d={scene.scene3d}
           characters={scene.characters}
