@@ -30,11 +30,11 @@ export const Captions: React.FC<{
           flexWrap: "wrap",
           justifyContent: "center",
           alignContent: "center",
-          gap: "4px 14px",
+          gap: "10px 26px",
           fontFamily: FONT,
           fontWeight: 800,
           fontSize: 56,
-          lineHeight: 1.18,
+          lineHeight: 1.22,
           textAlign: "center",
           scale: String(0.95 + 0.05 * pop),
           pointerEvents: "none",
@@ -49,6 +49,7 @@ export const Captions: React.FC<{
               key={i}
               style={{
                 display: "inline-block",
+                padding: "0 2px",
                 color: active ? "#FFE14D" : "#FFFFFF",
                 opacity: active ? 1 : spoken ? 0.96 : 0.88,
                 WebkitTextStroke: active ? "9px #0A0A0D" : "8px #0A0A0D",
@@ -56,7 +57,7 @@ export const Captions: React.FC<{
                 textShadow: active
                   ? "0 4px 16px rgba(0,0,0,0.82), 0 0 18px rgba(255,225,77,0.45)"
                   : "0 4px 14px rgba(0,0,0,0.68)",
-                transform: active ? "scale(1.12)" : "scale(1)",
+                transform: active ? "translateY(-3px) scale(1.06)" : "scale(1)",
               }}
             >
               {w.text}
