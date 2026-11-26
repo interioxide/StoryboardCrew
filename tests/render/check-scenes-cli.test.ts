@@ -1,0 +1,90 @@
+import { test, expect, beforeEach } from "vitest";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { main, type CheckScenesDeps } from "../../src/cli/check-scenes.js";
+import { renderBlenderScenes } from "../../src/render/blender.js";
+import { RenderFailedError } from "../../src/render/errors.js";
+import type { Run } from "../../src/render/ffmpeg.js";
+
+let dir: string;
+const PY = "import studio\nargs = studio.parse_args()\nstudio.reset_scene(frames=args.frames)\nstudio.render_scene(args.out, args.still)\n";
+
+/** A copy of the fixture video where s1 and s2 have Blender scripts. */
+function blenderFixture(): string {
+  dir = mkdtempSync(join(tmpdir(), "check-scenes-"));
+  cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+  const p = join(dir, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  mkdirSync(join(dir, "scenes"), { recursive: true });
+  for (const s of j.scenes.slice(0, 2)) {
+    writeFileSync(join(dir, `scenes/${s.id}.py`), PY);
+    s.blender = { file: `scenes/${s.id}.py`, engine: "eevee", samples: 8 };
+  }
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  return p;
+}
+
+function deps(run: Run) {
+  const out: string[] = [], errs: string[] = [];
+  const d: CheckScenesDeps = { run, log: s => out.push(s), err: s => errs.push(s), blenderBin: "blender-test" };
+  return { d, out, errs };
+}
+const ok: Run = async () => ({ code: 0, stderr: "" });
+
+beforeEach(() => { dir = ""; });
+
+test("audits every Blender scene with --audit-only and prints OK", async () => {
+  const p = blenderFixture();
+  const calls: string[][] = [];
+  const t = deps(async (_c, a) => { calls.push(a); return { code: 0, stderr: "" }; });
+  expect(await main([p], t.d)).toBe(0);
+  expect(calls).toHaveLength(2);
+  expect(calls[0]).toContain("--audit-only");
+  expect(t.out.at(-1)).toBe("OK");
+});
+
+test("audit failures are listed per scene and exit 1", async () => {
+  const p = blenderFixture();
+  const t = deps(async (_c, a) => a.join(" ").includes("s2.py")
+    ? { code: 1, stderr: "noise\nAUDIT FAILED s2: Hero is floating 40 cm above the surface below\nAUDIT WARNING s2: 6 props not in story(shows)\n" }
+    : { code: 0, stderr: "" });
+  expect(await main([p], t.d)).toBe(1);
+  expect(t.out).toContain("blender (scene s2): Hero is floating 40 cm above the surface below");
+  expect(t.out).toContain("warning (scene s2): 6 props not in story(shows)");
+});
+
+test("missing Blender exits 2, bad input exits 3", async () => {
+  const p = blenderFixture();
+  const enoent: Run = async () => { throw Object.assign(new Error("spawn"), { code: "ENOENT" }); };
+  expect(await main([p], deps(enoent).d)).toBe(2);
+  expect(await main(["nope/script.json"], deps(ok).d)).toBe(3);
+  expect(await main([], deps(ok).d)).toBe(3);
+});
+
+test("--sheet renders review stills and tiles them into render/review/sheet.png with an index", async () => {
+  const p = blenderFixture();
+  const calls: [string, string[]][] = [];
+  const t = deps(async (c, a) => { calls.push([c, a]); return { code: 0, stderr: "" }; });
+  expect(await main([p, "--sheet"], t.d)).toBe(0);
+  const blender = calls.filter(([c]) => c === "blender-test").map(([, a]) => a);
+  expect(blender.filter(a => a.includes("--review-dir"))).toHaveLength(2);
+  const ff = calls.find(([c]) => c === "ffmpeg");
+  expect(ff?.[1].at(-1)).toBe(join(dir, "render/review/sheet.png"));
+  const index = readFileSync(join(dir, "render/review/index.md"), "utf8");
+  expect(index).toMatch(/Row 1: s1/);
+  expect(index).toMatch(/Row 2: s2/);
+});
+
+test("renderBlenderScenes reports audit failures as a readable RenderFailedError", async () => {
+  const p = blenderFixture();
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  const plan = { fps: 30, scenes: j.scenes.map((s: { id: string }) => ({ id: s.id, durationFrames: 60 })) } as never;
+  const run: Run = async () => ({ code: 1, stderr: "Blender 5\nAUDIT FAILED s1: Coin is floating 30 cm in the air\n" });
+  const err = await renderBlenderScenes(j.scenes, plan, { videoDir: dir, publicDir: join(dir, "pub"), run, force: true, log: () => {} })
+    .catch(e => e);
+  expect(err).toBeInstanceOf(RenderFailedError);
+  expect(err.message).toMatch(/scene s1 failed its pre-render audit/);
+  expect(err.message).toMatch(/- Coin is floating 30 cm in the air/);
+  expect(existsSync(join(dir, "pub/blender/s1.mp4"))).toBe(false);
+});

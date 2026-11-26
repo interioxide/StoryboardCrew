@@ -56,3 +56,23 @@ test("checkScriptJson requires scene3d on hook and body scenes when visualMode i
   expect(errs).toContainEqual(expect.stringMatching(/^scene s2: 3d mode requires scene3d/));
   expect(errs.some(e => e.includes("scene s5"))).toBe(false); // outro does not require scene3d
 });
+
+test("3d videos that use Blender must use it for every scene, outro included (no style mix)", () => {
+  const dir = "tests/fixtures/video-ok";
+  const scriptMd = { ...parseScriptMd(readFileSync(`${dir}/script.md`, "utf8")), status: "approved" as const };
+  const ctx = { channel: loadChannel(), templates: loadTemplates(), scriptMd, researchMd: readFileSync(`${dir}/research.md`, "utf8") };
+  const j = JSON.parse(readFileSync(`${dir}/script.json`, "utf8"));
+  j.visualMode = "3d";
+  const fallback = { environment: "office", lighting: "day", camera: "dolly-in", props: [] };
+  for (const s of j.scenes) s.scene3d = fallback;
+  j.scenes[0].blender = { file: "scenes/s1.py" };
+  const errs = checkScriptJson(j, ctx);
+  expect(errs).toContainEqual(expect.stringMatching(/^scene s2: mix of Blender and non-Blender scenes/));
+  expect(errs).toContainEqual(expect.stringMatching(/^scene s5: mix of Blender and non-Blender scenes/)); // outro too
+  expect(errs.some(e => /^scene s1: mix/.test(e))).toBe(false);
+  // all-Blender is fine; all-fallback is fine
+  for (const s of j.scenes) s.blender = { file: `scenes/${s.id}.py` };
+  expect(checkScriptJson(j, ctx).some(e => /mix of Blender/.test(e))).toBe(false);
+  for (const s of j.scenes) delete s.blender;
+  expect(checkScriptJson(j, ctx).some(e => /mix of Blender/.test(e))).toBe(false);
+});

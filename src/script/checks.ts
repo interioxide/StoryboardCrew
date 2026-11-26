@@ -132,6 +132,9 @@ export function checkScriptJson(
     if (d.visualMode === "3d" && s.role !== "outro" && !s.scene3d && !s.blender) {
       errs.push(`scene ${s.id}: 3d mode requires scene3d or blender`);
     }
+    if (d.visualMode === "3d" && !s.blender && d.scenes.some(x => x.blender)) {
+      errs.push(`scene ${s.id}: mix of Blender and non-Blender scenes; give it a blender script too (one look per video)`);
+    }
     if (s.characters?.length) {
       const seenPos = new Set<string>();
       for (const ch of s.characters) {

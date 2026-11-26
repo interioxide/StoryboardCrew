@@ -23,6 +23,29 @@ function hashKey(parts: string[]): string {
   return h.digest("hex").slice(0, 16);
 }
 
+/** Command-line arguments for running one scene script in headless Blender. */
+export function blenderArgs(o: {
+  scriptPath: string; frames: number; fps: number; engine: string; samples: number; out: string;
+  still?: string; extra?: string[];
+}): string[] {
+  return [
+    "--background", "--factory-startup", "--python-exit-code", "1",
+    "--python-expr", `import sys; sys.path.insert(0, ${JSON.stringify(STUDIO_HELPER_DIR)})`,
+    "--python", o.scriptPath, "--",
+    "--frames", String(o.frames), "--fps", String(o.fps), "--engine", o.engine, "--samples", String(o.samples),
+    "--out", o.out,
+    ...(o.still ? ["--still", o.still] : []),
+    ...(o.extra ?? []),
+  ];
+}
+
+/** The audit's findings in Blender's stderr: errors ("AUDIT FAILED <id>: …") and warnings. */
+export function auditLines(stderr: string): { errors: string[]; warnings: string[] } {
+  const pick = (tag: string) =>
+    stderr.split("\n").filter(l => l.startsWith(tag)).map(l => l.slice(l.indexOf(": ") + 2).trim());
+  return { errors: pick("AUDIT FAILED "), warnings: pick("AUDIT WARNING ") };
+}
+
 export type BlenderRenderOpts = {
   videoDir: string;
   publicDir: string;
@@ -94,30 +117,19 @@ export async function renderBlenderScenes(
       reused++;
     } else {
       opts.log(`blender: rendering ${s.id} (${scenePlan.durationFrames} frames, ${spec.engine})…`);
-      const args = [
-        "--background",
-        "--factory-startup",
-        "--python-exit-code",
-        "1",
-        "--python-expr",
-        `import sys; sys.path.insert(0, ${JSON.stringify(STUDIO_HELPER_DIR)})`,
-        "--python",
-        scriptPath,
-        "--",
-        "--frames",
-        String(scenePlan.durationFrames),
-        "--fps",
-        String(plan.fps),
-        "--engine",
-        spec.engine,
-        "--samples",
-        String(spec.samples),
-        "--out",
-        mp4Path,
-        ...(wantStill ? ["--still", pngPath] : []),
-      ];
+      const args = blenderArgs({
+        scriptPath, frames: scenePlan.durationFrames, fps: plan.fps, engine: spec.engine, samples: spec.samples,
+        out: mp4Path, still: wantStill ? pngPath : undefined,
+      });
       try {
         const res = await opts.run(bin, args);
+        const audit = auditLines(res.stderr);
+        if (res.code !== 0 && audit.errors.length) {
+          throw new RenderFailedError(
+            `Blender scene ${s.id} failed its pre-render audit (fix videos/<slug>/${spec.file}):\n` +
+              audit.errors.map(e => `  - ${e}`).join("\n"),
+          );
+        }
         if (res.code !== 0) {
           throw new RenderFailedError(
             `Blender failed on scene ${s.id} (exit ${res.code}): ${res.stderr.slice(-600)}`,
