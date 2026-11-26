@@ -16,3 +16,5 @@ videos/
 # render pipeline assets
 assets/music/*
 !assets/music/README.md
+assets/blender/__pycache__/
+videos/*/scenes/__pycache__/
