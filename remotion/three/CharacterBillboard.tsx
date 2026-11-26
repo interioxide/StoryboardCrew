@@ -125,7 +125,7 @@ function drawCharacterCanvas(spec: CharacterSpec, blink: boolean): HTMLCanvasEle
   return canvas;
 }
 
-const POS_X: Record<CharacterSpec["position"], number> = { left: -2.2, center: 0, right: 2.2 };
+const POS_X: Record<CharacterSpec["position"], number> = { left: -1.18, center: 0, right: 1.18 };
 
 /** 2D cartoon character standing on a camera-facing billboard inside the 3D diorama world. */
 export const CharacterBillboard: React.FC<{
@@ -157,13 +157,13 @@ export const CharacterBillboard: React.FC<{
   const bob = Math.sin(frame / 10) * 0.05;
 
   return (
-    <group position={[POS_X[spec.position], 0, 2.2]} scale={[scale, scale, scale]}>
-      <mesh ref={meshRef} position={[0, 1.55 + bob, 0]}>
-        <planeGeometry args={[2.3, 2.88]} />
+    <group position={[POS_X[spec.position], 0, 1.4]} scale={[scale, scale, scale]}>
+      <mesh ref={meshRef} position={[0, 1.28 + bob, 0]}>
+        <planeGeometry args={[1.85, 2.32]} />
         <meshStandardMaterial map={texture} transparent alphaTest={0.1} roughness={0.9} side={THREE.DoubleSide} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-        <circleGeometry args={[0.78, 24]} />
+        <circleGeometry args={[0.64, 24]} />
         <meshBasicMaterial color={INK} transparent opacity={0.28} />
       </mesh>
     </group>

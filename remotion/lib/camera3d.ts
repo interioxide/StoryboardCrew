@@ -28,46 +28,46 @@ export function camera3dPose(
   switch (camera) {
     case "dolly-in":
       return {
-        pos: [0, 3.1 + kickY, 12.2 - burst * 2.2 - drift * 1.1],
-        lookAt: [0, 1.9, 0],
-        fov: 42,
+        pos: [0, 3.2 + kickY, 15.8 - burst * 2.1 - drift * 1.1],
+        lookAt: [0, 2.0, -0.5],
+        fov: 48,
       };
     case "orbit-left": {
-      const a = 0.28 - burst * 0.36 - drift * 0.24;
-      const r = 10.6;
+      const a = 0.24 - burst * 0.30 - drift * 0.20;
+      const r = 14.4;
       return {
-        pos: [Math.sin(a) * r, 3.2 + kickY, Math.cos(a) * r],
-        lookAt: [0, 1.9, 0],
-        fov: 42,
+        pos: [Math.sin(a) * r, 3.3 + kickY, Math.cos(a) * r],
+        lookAt: [0, 2.0, -0.5],
+        fov: 48,
       };
     }
     case "orbit-right": {
-      const a = -0.28 + burst * 0.36 + drift * 0.24;
-      const r = 10.6;
+      const a = -0.24 + burst * 0.30 + drift * 0.20;
+      const r = 14.4;
       return {
-        pos: [Math.sin(a) * r, 3.2 + kickY, Math.cos(a) * r],
-        lookAt: [0, 1.9, 0],
-        fov: 42,
+        pos: [Math.sin(a) * r, 3.3 + kickY, Math.cos(a) * r],
+        lookAt: [0, 2.0, -0.5],
+        fov: 48,
       };
     }
     case "fly-over":
       return {
-        pos: [-2.2 + drift * 4.4, 7.2 - burst * 1.4 + kickY, 11.4 - drift * 2.2],
-        lookAt: [0, 1.4, -0.5],
-        fov: 46,
+        pos: [-2.4 + drift * 4.8, 7.6 - burst * 1.4 + kickY, 14.8 - drift * 2.2],
+        lookAt: [0, 1.6, -0.8],
+        fov: 50,
       };
     case "low-angle-push":
       return {
-        pos: [0, 1.65 + kickY, 10.8 - burst * 1.8 - drift * 0.9],
-        lookAt: [0, 2.5, 0],
-        fov: 44,
+        pos: [0, 1.8 + kickY, 14.4 - burst * 1.7 - drift * 0.9],
+        lookAt: [0, 2.6, -0.5],
+        fov: 48,
       };
     case "static":
     default:
       return {
-        pos: [0, 3.0, 10.6],
-        lookAt: [0, 1.9, 0],
-        fov: 42,
+        pos: [0, 3.2, 14.5],
+        lookAt: [0, 2.0, -0.5],
+        fov: 48,
       };
   }
 }
