@@ -6,7 +6,10 @@ export const CharacterSpecSchema = z.object({
   role: z.enum(["founder", "executive", "worker", "scientist", "soldier", "leader", "citizen", "narrator"]),
   label: z.string().max(28).optional(),
   expression: z.enum(["neutral", "happy", "surprised", "worried", "determined", "angry"]).default("neutral"),
-  action: z.enum(["standing", "pointing", "presenting", "celebrating", "thinking", "holding"]).default("standing"),
+  action: z
+    .enum(["standing", "pointing", "presenting", "celebrating", "thinking", "holding", "running", "pulling", "falling", "shocked"])
+    .default("standing"),
+  costume: z.enum(["casual", "tunic", "toga", "suit", "labcoat", "armor"]).optional(),
   prop: z.enum(["none", "briefcase", "money", "chip", "document", "chart", "megaphone", "magnifying-glass"]).default("none"),
   position: z.enum(["left", "center", "right"]).default("center"),
   palette: z.object({
@@ -19,7 +22,7 @@ export const CharacterSpecSchema = z.object({
 export const IllustrationSpecSchema = z.object({
   file: z.string().min(1),
   alt: z.string().min(1),
-  motion: z.enum(["zoom-in", "zoom-out", "pan-left", "pan-right", "none"]).default("zoom-in"),
+  motion: z.enum(["zoom-in", "zoom-out", "pan-left", "pan-right", "impact-zoom", "shake-zoom", "none"]).default("zoom-in"),
 });
 
 export const Prop3dSchema = z.object({
@@ -45,6 +48,7 @@ export const BlenderSpecSchema = z.object({
   file: z.string().min(1),
   engine: z.enum(["eevee", "cycles"]).default("eevee"),
   samples: z.number().int().min(4).max(128).default(24),
+  resolution: z.enum(["720p", "1080p"]).default("720p"),
 });
 
 export const SceneSchema = z.object({
@@ -68,6 +72,7 @@ export const ScriptJsonSchema = z.object({
   topic: z.string().min(1),
   format: z.literal("short-9x16"),
   visualMode: z.enum(["2d", "3d"]).default("2d"),
+  presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),

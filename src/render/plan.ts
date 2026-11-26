@@ -120,6 +120,7 @@ export function buildPlan(
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),
     visualMode: script.visualMode ?? "2d",
+    presentation: script.presentation ?? "cinematic",
     scenes,
     sfx,
     music: musicSrc && style.musicVolume > 0 ? { src: musicSrc, volume: style.musicVolume } : null,

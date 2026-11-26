@@ -159,7 +159,7 @@ export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, e
   const blink = isBlinking(frame + (spec.position === "left" ? 17 : spec.position === "right" ? 37 : 0));
   const gesture = Math.sin(frame / 6) * 4;
 
-  // Arm paths & hand anchors
+  // Arm paths & hand anchors (including dynamic action poses for escalation/tragedy storytelling)
   const arms: Record<CharacterSpec["action"], { left: string; leftHand: [number, number]; right: string; hand: [number, number] }> = {
     standing: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,172 Q174,216 166,252", hand: [166, 252] },
     pointing: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,168 Q186,144 206,118", hand: [206, 118] },
@@ -167,8 +167,23 @@ export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, e
     celebrating: { left: "M64,166 Q32,124 24,84", leftHand: [24, 84], right: "M156,166 Q188,124 196,84", hand: [196, 84] },
     thinking: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,172 Q168,148 134,126", hand: [134, 126] },
     holding: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,172 Q186,192 184,218", hand: [184, 218] },
+    running: { left: "M64,170 Q32,190 22,158", leftHand: [22, 158], right: "M156,170 Q192,160 202,194", hand: [202, 194] },
+    pulling: { left: "M64,172 Q90,188 118,182", leftHand: [118, 182], right: "M156,172 Q194,178 214,176", hand: [214, 176] },
+    falling: { left: "M64,164 Q24,132 18,96", leftHand: [18, 96], right: "M156,164 Q196,132 204,96", hand: [204, 96] },
+    shocked: { left: "M64,168 Q34,142 60,110", leftHand: [60, 110], right: "M156,168 Q186,142 160,110", hand: [160, 110] },
   };
   const arm = arms[spec.action];
+  const actionTilt =
+    spec.action === "running"
+      ? 9 + Math.sin(frame / 4) * 4
+      : spec.action === "pulling"
+        ? -14 + Math.sin(frame / 5) * 3
+        : spec.action === "falling"
+          ? -22 + Math.sin(frame / 3) * 6
+          : spec.action === "shocked"
+            ? Math.sin(frame / 2.5) * 3
+            : 0;
+  const costume = spec.costume;
 
   return (
     <div
@@ -177,7 +192,7 @@ export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, e
         flexDirection: "column",
         alignItems: "center",
         opacity: enter,
-        transform: `translateY(${(1 - enter) * 60 + bob}px) scale(${0.86 + 0.14 * enter})`,
+        transform: `translateY(${(1 - enter) * 60 + bob}px) rotate(${actionTilt.toFixed(2)}deg) scale(${0.86 + 0.14 * enter})`,
       }}
     >
       <svg width={size} height={size * 1.28} viewBox="0 0 220 282" style={{ overflow: "visible" }}>
@@ -224,11 +239,31 @@ export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, e
             <rect x={126} y={196} width={22} height={24} rx={4} fill="#E5E7EB" stroke={INK} strokeWidth={3} />
           </>
         )}
-        {spec.role === "worker" && (
+        {spec.role === "worker" && !costume && (
           <>
             <path d="M96,142 L110,164 L124,142" fill="#FFFFFF" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
             <rect x={126} y={182} width={22} height={28} rx={4} fill={accent} stroke={INK} strokeWidth={4} />
           </>
+        )}
+        {/* Story-driven costume overrides (mirrors 3D Blender costumes) */}
+        {costume === "toga" && (
+          <path d="M74,144 L154,258 L134,264 L58,154 Z" fill="#F5C542" stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+        )}
+        {costume === "armor" && (
+          <path d="M68,152 L152,152 L146,232 L110,248 L74,232 Z" fill="#94A3B8" stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+        )}
+        {costume === "labcoat" && (
+          <>
+            <path d="M95,142 L110,192 L125,142 Z" fill={accent} stroke={INK} strokeWidth={4} />
+            <rect x={126} y={196} width={22} height={24} rx={4} fill="#E5E7EB" stroke={INK} strokeWidth={3} />
+          </>
+        )}
+        {(spec.action === "running" || spec.action === "pulling" || spec.action === "falling") && (
+          <g stroke={INK} strokeWidth={5} strokeLinecap="round" opacity={0.55}>
+            <line x1={12} y1={130} x2={38} y2={130} />
+            <line x1={4} y1={165} x2={34} y2={165} />
+            <line x1={14} y1={202} x2={40} y2={202} />
+          </g>
         )}
 
         {/* Neck */}

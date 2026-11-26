@@ -11,18 +11,21 @@ export type IllustrationProps = {
   durationFrames: number;
   /** Static mode (e.g. Thumbnail) renders all layers fully visible at rest. */
   staticMode?: boolean;
+  /** Full-bleed 9:16 mode (cinematic presentation). */
+  fullBleed?: boolean;
 };
 
-/** Full-canvas layered 2D SVG illustration with deterministic camera & layer animation. */
+/** Full-canvas layered 2D SVG illustration with deterministic camera, 3-plane parallax & layer animation. */
 export const Illustration: React.FC<IllustrationProps> = ({
-  sceneId, svg, motion, revealAt, durationFrames, staticMode = false,
+  sceneId, svg, motion, revealAt, durationFrames, staticMode = false, fullBleed = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const progress = staticMode || durationFrames <= 1 ? 0 : frame / (durationFrames - 1);
-  const cam = staticMode ? { scale: 1, translateX: 0 } : cameraTransform(motion, progress);
-  const css = staticMode ? rootSvgSizeCss(sceneId) : layerAnimationCss(sceneId, frame, fps, revealAt);
+  const cam = staticMode ? { scale: 1, translateX: 0, translateY: 0 } : cameraTransform(motion, progress, frame, revealAt);
+  const css = staticMode ? rootSvgSizeCss(sceneId) : layerAnimationCss(sceneId, frame, fps, revealAt, progress);
+  const isFullSvg = /viewBox\s*=\s*["']0\s+0\s+1080\s+1920["']/i.test(svg);
 
   return (
     <div
@@ -41,8 +44,8 @@ export const Illustration: React.FC<IllustrationProps> = ({
         className={`illus-${safe}`}
         style={{
           width: 1080,
-          height: 1200,
-          transform: `translateX(${cam.translateX.toFixed(2)}px) scale(${cam.scale.toFixed(4)})`,
+          height: fullBleed && isFullSvg ? 1920 : 1200,
+          transform: `translate(${cam.translateX.toFixed(2)}px, ${cam.translateY.toFixed(2)}px) scale(${(fullBleed && !isFullSvg ? cam.scale * 1.15 : cam.scale).toFixed(4)})`,
           transformOrigin: "center center",
         }}
         dangerouslySetInnerHTML={{ __html: svg }}

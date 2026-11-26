@@ -18,6 +18,15 @@ const UNSAFE_PATTERNS: [RegExp, string][] = [
   [/\beval\s*\(|\bexec\s*\(/, "eval/exec is not allowed in Blender scene scripts"],
 ];
 
+export function validateBlenderModule(source: string): string[] {
+  const errs: string[] = [];
+  if (!source.trim()) return ["Blender module script is empty"];
+  for (const [re, msg] of UNSAFE_PATTERNS) {
+    if (re.test(source)) errs.push(msg);
+  }
+  return errs;
+}
+
 export function validateBlenderScript(source: string): string[] {
   const errs: string[] = [];
   if (!source.trim()) return ["Blender scene script is empty"];

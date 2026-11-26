@@ -1,7 +1,9 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { validateBlenderPath, validateBlenderScript } from "../../src/script/blender.js";
-import { BlenderSpecSchema } from "../../src/script/scriptJson.js";
+import { validateBlenderModule, validateBlenderPath, validateBlenderScript } from "../../src/script/blender.js";
+import { blenderArgs } from "../../src/render/blender.js";
+import { toModelId } from "../../src/cli/catalog-models.js";
+import { BlenderSpecSchema, CharacterSpecSchema } from "../../src/script/scriptJson.js";
 
 test("validateBlenderPath allows scenes/*.py and rejects traversal/external paths", () => {
   expect(validateBlenderPath("scenes/s1.py")).toBeNull();
@@ -38,7 +40,36 @@ test("BlenderSpecSchema applies defaults", () => {
     file: "scenes/s1.py",
     engine: "eevee",
     samples: 24,
+    resolution: "720p",
   });
+});
+
+test("validateBlenderModule allows world.py without render_scene and blocks unsafe modules", () => {
+  expect(validateBlenderModule("import studio\ndef build():\n    studio.setup_world('test-grid')\n")).toEqual([]);
+  expect(validateBlenderModule("import subprocess\n")).toContain("subprocess is not allowed in Blender scene scripts");
+});
+
+test("blenderArgs prepends scene directory for world.py imports and passes resolution", () => {
+  const args = blenderArgs({
+    scriptPath: "videos/demo/scenes/s1.py",
+    frames: 60,
+    fps: 30,
+    engine: "eevee",
+    samples: 12,
+    resolution: "1080p",
+    out: "out.mp4",
+  });
+  const exprIdx = args.indexOf("--python-expr");
+  expect(args[exprIdx + 1]).toContain("videos/demo/scenes");
+  expect(args).toContain("--resolution");
+  expect(args).toContain("1080p");
+});
+
+test("toModelId normalizes filenames and CharacterSpecSchema accepts action poses & costumes", () => {
+  expect(toModelId("CesiumMan_v2.glb")).toBe("cesiumman-v2");
+  const parsed = CharacterSpecSchema.parse({ role: "citizen", action: "pulling", costume: "toga" });
+  expect(parsed.action).toBe("pulling");
+  expect(parsed.costume).toBe("toga");
 });
 
 test("blender-artist agent prompt documents contract and has no Bash tool", () => {

@@ -47,6 +47,7 @@ export type RenderPlan = {
   fps: number;
   durationFrames: number;
   visualMode: "2d" | "3d";
+  presentation?: "cinematic" | "infographic";
   scenes: ScenePlan[];
   sfx: { name: SfxName; frame: number }[];
   music: { src: string; volume: number } | null;

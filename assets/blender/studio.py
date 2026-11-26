@@ -23,6 +23,7 @@ def parse_args():
     p.add_argument("--still", default="")
     p.add_argument("--engine", default="eevee", choices=["eevee", "cycles"])
     p.add_argument("--samples", type=int, default=24)
+    p.add_argument("--resolution", default="720p", choices=["720p", "1080p"])
     p.add_argument("--audit-only", action="store_true", help="run studio.audit() and exit without rendering")
     p.add_argument("--review-dir", default="", help="render 3 small review stills (first/mid/last) here instead of the video")
     global _ARGS
@@ -33,7 +34,7 @@ def parse_args():
 _ARGS = None
 
 
-def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samples=24):
+def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samples=24, motion_blur=True):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.frame_start = 1
@@ -53,10 +54,21 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
         if hasattr(scene.eevee, "taa_render_samples"):
             scene.eevee.taa_render_samples = samples
         if hasattr(scene.eevee, "use_raytracing"):
-            scene.eevee.use_raytracing = False
+            scene.eevee.use_raytracing = True
+            rto = getattr(scene.eevee, "ray_tracing_options", None)
+            if rto is not None and hasattr(rto, "resolution_scale"):
+                try:
+                    rto.resolution_scale = "4"
+                except Exception:
+                    pass
     elif "BLENDER_EEVEE_NEXT" in avail:
         scene.render.engine = "BLENDER_EEVEE_NEXT"
         scene.eevee.taa_render_samples = samples
+
+    if motion_blur and hasattr(scene.render, "use_motion_blur"):
+        scene.render.use_motion_blur = True
+        if hasattr(scene.render, "motion_blur_shutter"):
+            scene.render.motion_blur_shutter = 0.25
 
     try:
         scene.view_settings.view_transform = "AgX"
@@ -68,7 +80,7 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
 
 
 def setup_world(mood="studio"):
-    """Story-matched gradient sky/backdrop + 3-point PBR lighting."""
+    """Story-matched physical sky with clouds + crisp SUN shadows, or studio/dramatic 3-point lighting."""
     scene = bpy.context.scene
     world = bpy.data.worlds.new("StudioWorld")
     scene.world = world
@@ -78,14 +90,111 @@ def setup_world(mood="studio"):
 
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
+
+    def sun_light(name, elev_deg, azim_deg, energy, color, angle_deg=1.4):
+        ld = bpy.data.lights.new(name, type="SUN")
+        ld.energy = energy
+        ld.color = color
+        if hasattr(ld, "angle"):
+            ld.angle = math.radians(angle_deg)
+        obj = bpy.data.objects.new(name, ld)
+        bpy.context.collection.objects.link(obj)
+        obj.rotation_euler = (math.radians(90 - elev_deg), 0.0, math.radians(azim_deg))
+        return obj
+
+    def area_light(name, loc, target, energy, size, color):
+        ld = bpy.data.lights.new(name, type="AREA")
+        ld.energy = energy
+        ld.size = size
+        ld.color = color
+        lo_obj = bpy.data.objects.new(name, ld)
+        bpy.context.collection.objects.link(lo_obj)
+        lo_obj.location = loc
+        direction = Vector(target) - Vector(loc)
+        lo_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        return lo_obj
+
+    if mood in ("daylight", "golden", "test-grid"):
+        # Physical blue sky + procedural 3D cumulus clouds so steel, glass & glossy floors catch real reflections
+        sky = nt.nodes.new("ShaderNodeTexSky")
+        sky_types = {e.identifier for e in sky.bl_rna.properties["sky_type"].enum_items}
+        if "MULTIPLE_SCATTERING" in sky_types:
+            sky.sky_type = "MULTIPLE_SCATTERING"
+        elif "HOSEK_WILKIE" in sky_types:
+            sky.sky_type = "HOSEK_WILKIE"
+        elev = 16.0 if mood == "golden" else 48.0
+        if hasattr(sky, "sun_elevation"):
+            sky.sun_elevation = math.radians(elev)
+        if hasattr(sky, "sun_rotation"):
+            sky.sun_rotation = math.radians(38.0)
+        if hasattr(sky, "air_density"):
+            sky.air_density = 1.4 if mood == "golden" else 1.0
+        if hasattr(sky, "sun_intensity"):
+            sky.sun_intensity = 0.22 if mood == "golden" else 0.15
+
+        # Procedural cumulus clouds blended onto upper sky hemisphere
+        tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (1.6, 1.6, 5.5)
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 3.2
+        noise.inputs["Detail"].default_value = 6.0
+        noise.inputs["Roughness"].default_value = 0.58
+        cloud_ramp = nt.nodes.new("ShaderNodeValToRGB")
+        cloud_ramp.color_ramp.elements[0].position = 0.52
+        cloud_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+        cloud_ramp.color_ramp.elements[1].position = 0.78
+        cloud_ramp.color_ramp.elements[1].color = (0.88, 0.88, 0.88, 1.0)
+
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        horiz = nt.nodes.new("ShaderNodeValToRGB")
+        horiz.color_ramp.elements[0].position = 0.04
+        horiz.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+        horiz.color_ramp.elements[1].position = 0.25
+        horiz.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+
+        mask = nt.nodes.new("ShaderNodeMath")
+        mask.operation = "MULTIPLY"
+
+        # Scale physical sky radiance down to sRGB-friendly studio range before mixing clouds
+        sky_gain = nt.nodes.new("ShaderNodeVectorMath")
+        sky_gain.operation = "SCALE"
+        sky_gain.inputs["Scale"].default_value = 0.08 if mood == "golden" else 0.06
+
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        cloud_tint = (1.0, 0.82, 0.62, 1.0) if mood == "golden" else (0.96, 0.98, 1.0, 1.0)
+        mix.inputs[7].default_value = cloud_tint
+
+        nt.links.new(tex_coord.outputs["Generated"], mapping.inputs["Vector"])
+        nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+        nt.links.new(noise.outputs["Fac"], cloud_ramp.inputs["Fac"])
+        nt.links.new(tex_coord.outputs["Generated"], sep.inputs["Vector"])
+        nt.links.new(sep.outputs["Z"], horiz.inputs["Fac"])
+        nt.links.new(cloud_ramp.outputs["Color"], mask.inputs[0])
+        nt.links.new(horiz.outputs["Color"], mask.inputs[1])
+        nt.links.new(mask.outputs["Value"], mix.inputs[0])
+        nt.links.new(sky.outputs["Color"], sky_gain.inputs[0])
+        nt.links.new(sky_gain.outputs["Vector"], mix.inputs[6])
+        nt.links.new(mix.outputs[2], bg.inputs["Color"])
+        bg.inputs["Strength"].default_value = 0.85 if mood == "golden" else 0.95
+        nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+
+        if mood == "golden":
+            sun_light("KeySun", 24, 38, 2.6, (1.0, 0.84, 0.62), angle_deg=2.2)
+            area_light("FillLight", (-6, -3, 4), (0, 0, 1.5), 140, 5.0, (0.72, 0.84, 1.0))
+            area_light("RimLight", (-3, 7, 5), (0, 0, 1.8), 320, 3.0, (1.0, 0.78, 0.50))
+        else:
+            sun_light("KeySun", 48, 34, 2.4, (1.0, 0.98, 0.94), angle_deg=1.4)
+            area_light("FillLight", (-6, -4, 4.5), (0, 0, 1.4), 120, 5.5, (0.74, 0.88, 1.0))
+            area_light("RimLight", (-2, 7, 5.5), (0, 0, 1.8), 240, 3.5, (0.98, 0.99, 1.0))
+        return
+
     tex_coord = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-
     palettes = {
         "studio": ((0.18, 0.34, 0.54, 1.0), (0.48, 0.74, 0.94, 1.0), 0.9),
-        "golden": ((0.44, 0.25, 0.14, 1.0), (0.96, 0.68, 0.40, 1.0), 1.0),
-        "daylight": ((0.35, 0.56, 0.82, 1.0), (0.78, 0.88, 0.98, 1.0), 1.0),
         "dramatic": ((0.03, 0.05, 0.10, 1.0), (0.14, 0.20, 0.32, 1.0), 0.7),
         "night": ((0.01, 0.02, 0.05, 1.0), (0.06, 0.10, 0.22, 1.0), 0.55),
         "interior-warm": ((0.14, 0.08, 0.04, 1.0), (0.36, 0.22, 0.12, 1.0), 0.65),
@@ -103,23 +212,7 @@ def setup_world(mood="studio"):
     nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
-    def area_light(name, loc, target, energy, size, color):
-        ld = bpy.data.lights.new(name, type="AREA")
-        ld.energy = energy
-        ld.size = size
-        ld.color = color
-        lo_obj = bpy.data.objects.new(name, ld)
-        bpy.context.collection.objects.link(lo_obj)
-        lo_obj.location = loc
-        direction = Vector(target) - Vector(loc)
-        lo_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-        return lo_obj
-
-    if mood == "golden":
-        area_light("KeyLight", (6, -5, 7), (0, 0, 1.5), 1100, 4.0, (1.0, 0.86, 0.68))
-        area_light("FillLight", (-6, -3, 4), (0, 0, 1.5), 260, 5.0, (0.72, 0.84, 1.0))
-        area_light("RimLight", (-3, 7, 5), (0, 0, 1.8), 650, 3.0, (1.0, 0.75, 0.48))
-    elif mood in ("dramatic", "night", "space"):
+    if mood in ("dramatic", "night", "space"):
         area_light("KeyLight", (5, -4, 6), (0, 0, 1.5), 950, 2.4, (0.95, 0.90, 1.0))
         area_light("FillLight", (-6, -2, 3), (0, 0, 1.2), 140, 4.5, (0.42, 0.60, 1.0))
         area_light("RimLight", (0, 7, 5), (0, 0, 1.8), 850, 2.2, (1.0, 0.72, 0.45))
@@ -194,8 +287,27 @@ def make_pbr_material(
 
 
 def make_steam_material(name="SteamMat", color="#F5F3EE", alpha=0.22):
-    """Soft translucent wispy steam/smoke material (never opaque solid spheres)."""
-    return make_pbr_material(name, color=color, roughness=0.95, alpha=alpha)
+    """Soft feathered translucent steam/smoke material (edge-faded via Layer Weight so it never looks like solid ovals)."""
+    mat = make_pbr_material(name, color=color, roughness=0.95, alpha=alpha)
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    if bsdf and "Alpha" in bsdf.inputs:
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.45
+        inv = nt.nodes.new("ShaderNodeMath")
+        inv.operation = "SUBTRACT"
+        inv.inputs[0].default_value = 1.0
+        pow_n = nt.nodes.new("ShaderNodeMath")
+        pow_n.operation = "POWER"
+        pow_n.inputs[1].default_value = 2.2
+        mul = nt.nodes.new("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        mul.inputs[1].default_value = alpha
+        nt.links.new(lw.outputs["Facing"], inv.inputs[1])
+        nt.links.new(inv.outputs["Value"], pow_n.inputs[0])
+        nt.links.new(pow_n.outputs["Value"], mul.inputs[0])
+        nt.links.new(mul.outputs["Value"], bsdf.inputs["Alpha"])
+    return mat
 
 
 def make_water_material(name="WaterMat", color="#2B8FA8", roughness=0.08, alpha=0.78):
@@ -278,6 +390,117 @@ def add_ground(color="#A6825B", roughness=0.78, noise_bump=0.14, size=60):
     mat = make_pbr_material("GroundMat", color=color, roughness=roughness, noise_bump=noise_bump, noise_scale=8.0)
     g.data.materials.append(mat)
     return g
+
+
+def add_test_grid_floor(
+    name="Ground",
+    color="#15A4E6",
+    line_color="#B9EDFF",
+    center_color="#FFFFFF",
+    size=120,
+    roughness=0.18,
+    cell=1.0,
+):
+    """Glossy reflective cyan measurement-grid floor with bold white centerline (Zack D. experiment style)."""
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, 0))
+    g = bpy.context.active_object
+    g.name = name
+    g["kind"] = "ground"
+
+    mat = bpy.data.materials.new(name=f"{name}_GridMat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = 0.08
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.45
+        bsdf.inputs["Coat Roughness"].default_value = 0.12
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    brick = nt.nodes.new("ShaderNodeTexBrick")
+    brick.offset = 0.0
+    brick.inputs["Color1"].default_value = hex_to_rgba(color)
+    brick.inputs["Color2"].default_value = hex_to_rgba(color)
+    brick.inputs["Mortar"].default_value = hex_to_rgba(line_color)
+    brick.inputs["Scale"].default_value = 1.0 / max(0.1, cell)
+    brick.inputs["Mortar Size"].default_value = 0.035
+    brick.inputs["Mortar Smooth"].default_value = 0.08
+    brick.inputs["Brick Width"].default_value = 1.0
+    brick.inputs["Row Height"].default_value = 1.0
+
+    # Bold white centerline stripe along X = 0 (running forward along Y)
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    abs_x = nt.nodes.new("ShaderNodeMath")
+    abs_x.operation = "ABSOLUTE"
+    lt = nt.nodes.new("ShaderNodeMath")
+    lt.operation = "LESS_THAN"
+    lt.inputs[1].default_value = 0.09
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs[7].default_value = hex_to_rgba(center_color)
+
+    nt.links.new(tc.outputs["Object"], brick.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["X"], abs_x.inputs[0])
+    nt.links.new(abs_x.outputs["Value"], lt.inputs[0])
+    nt.links.new(lt.outputs["Value"], mix.inputs[0])
+    nt.links.new(brick.outputs["Color"], mix.inputs[6])
+    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+
+    g.data.materials.append(mat)
+    return g
+
+
+def add_rope(name, start, end, sag=0.0, radius=0.024, color="#E03A2B"):
+    """Tensioned 3D beveled rope/strap/cable connecting two world points (tagged fx so audit allows mid-air span)."""
+    curve = bpy.data.curves.new(f"{name}_Curve", type="CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = radius
+    curve.bevel_resolution = 4
+    spline = curve.splines.new("POLY")
+    steps = 12
+    spline.points.add(steps)
+    p0, p1 = Vector(start), Vector(end)
+    for i in range(steps + 1):
+        t = i / steps
+        pt = p0.lerp(p1, t)
+        pt.z -= 4.0 * sag * t * (1.0 - t)
+        spline.points[i].co = (pt.x, pt.y, pt.z, 1.0)
+    obj = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(obj)
+    obj["kind"] = "fx"
+    mat = make_pbr_material(f"{name}_Mat", color=color, roughness=0.62, noise_bump=0.08, noise_scale=30)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def enable_rigid_body(obj, body_type="ACTIVE", mass=1.0, friction=0.5, bounciness=0.2):
+    """Enable Blender Rigid Body physics on an object (call bake_physics() after adding all rigid bodies)."""
+    scene = bpy.context.scene
+    if scene.rigidbody_world is None:
+        bpy.ops.rigidbody.world_add()
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.rigidbody.object_add(type=body_type)
+    if obj.rigid_body:
+        obj.rigid_body.mass = mass
+        obj.rigid_body.friction = friction
+        obj.rigid_body.restitution = bounciness
+    obj.select_set(False)
+    return obj
+
+
+def bake_physics(frames=90):
+    """Deterministically bake all rigid body physics across 1..frames."""
+    scene = bpy.context.scene
+    if scene.rigidbody_world and scene.rigidbody_world.point_cache:
+        scene.rigidbody_world.point_cache.frame_start = 1
+        scene.rigidbody_world.point_cache.frame_end = max(2, frames)
+        try:
+            bpy.ops.ptcache.bake_all(bake=True)
+        except Exception:
+            pass
 
 
 def add_column(name, loc, height=3.4, radius=0.22, mat=None):
@@ -519,6 +742,35 @@ def add_human_figure(
         for k, f in enumerate(range(1, max(2, frames) + 1, 8)):
             arm_r.rotation_euler = (0.0, -2.45 if k % 2 else -2.9, 0)
             arm_r.keyframe_insert("rotation_euler", frame=f)
+    elif pose == "pulling":
+        # Leaning forward straining against a harness/rope
+        root.rotation_euler.x = -0.32
+        arm_l.rotation_euler = (-1.15, 0.18, 0)
+        arm_r.rotation_euler = (-1.15, -0.18, 0)
+        for k, f in enumerate(range(1, max(2, frames) + 1, 12)):
+            root.rotation_euler.x = -0.28 if k % 2 else -0.38
+            root.keyframe_insert("rotation_euler", frame=f)
+    elif pose == "crawling":
+        # Low straining crawl pose
+        root.rotation_euler.x = -1.15
+        arm_l.rotation_euler = (-0.9, 0.12, 0)
+        arm_r.rotation_euler = (-1.4, -0.12, 0)
+        for k, f in enumerate(range(1, max(2, frames) + 1, 10)):
+            arm_l.rotation_euler.x = -0.8 if k % 2 else -1.45
+            arm_r.rotation_euler.x = -1.45 if k % 2 else -0.8
+            arm_l.keyframe_insert("rotation_euler", frame=f)
+            arm_r.keyframe_insert("rotation_euler", frame=f)
+    elif pose == "running":
+        root.rotation_euler.x = -0.22
+        for k, f in enumerate(range(1, max(2, frames) + 1, 8)):
+            arm_l.rotation_euler.x = 0.75 if k % 2 else -0.75
+            arm_r.rotation_euler.x = -0.75 if k % 2 else 0.75
+            arm_l.keyframe_insert("rotation_euler", frame=f)
+            arm_r.keyframe_insert("rotation_euler", frame=f)
+    elif pose == "falling":
+        root.rotation_euler.x = 0.65
+        arm_l.rotation_euler = (-2.2, 0.5, 0)
+        arm_r.rotation_euler = (-2.2, -0.5, 0)
 
     # Store hand_r reference name for scripts that want to parent a held prop directly to the hand
     root["hand_r_name"] = hand_r.name
@@ -534,12 +786,28 @@ def attach_to_hand(person_root, prop_obj, offset=(0.0, -0.06, -0.02)):
     hold(person_root, prop_obj, at="hand", offset=offset)
 
 
-def add_camera(loc_start, loc_end, target_start, target_end, frames=90, lens=45, dof_dist=None, fstop=2.8):
+def add_camera(
+    loc_start,
+    loc_end,
+    target_start,
+    target_end,
+    frames=90,
+    lens=45,
+    dof_dist=None,
+    fstop=2.8,
+    easing="ease-out",
+    shake=0.0,
+    focus_obj=None,
+):
     cam_data = bpy.data.cameras.new("MainCam")
     cam_data.lens = lens
     cam_data.clip_start = 0.1
-    cam_data.clip_end = 250.0
-    if dof_dist:
+    cam_data.clip_end = 350.0
+    if focus_obj is not None:
+        cam_data.dof.use_dof = True
+        cam_data.dof.focus_object = focus_obj
+        cam_data.dof.aperture_fstop = fstop
+    elif dof_dist:
         cam_data.dof.use_dof = True
         cam_data.dof.focus_distance = dof_dist
         cam_data.dof.aperture_fstop = fstop
@@ -555,16 +823,206 @@ def add_camera(loc_start, loc_end, target_start, target_end, frames=90, lens=45,
     c.track_axis = "TRACK_NEGATIVE_Z"
     c.up_axis = "UP_Y"
 
-    cam.location = loc_start
-    cam.keyframe_insert("location", frame=1)
-    cam.location = loc_end
-    cam.keyframe_insert("location", frame=max(2, frames))
+    p0, p1 = Vector(loc_start), Vector(loc_end)
+    t0, t1 = Vector(target_start), Vector(target_end)
+    n = max(2, frames)
 
-    target.location = target_start
-    target.keyframe_insert("location", frame=1)
-    target.location = target_end
-    target.keyframe_insert("location", frame=max(2, frames))
+    if easing in ("ease-out", "whip") or shake > 0:
+        steps = min(n, 24)
+        for i in range(steps + 1):
+            u = i / steps
+            f = 1 + round(u * (n - 1))
+            if easing == "whip":
+                k = 1.0 - (1.0 - u) ** 4
+            elif easing == "ease-out":
+                k = 1.0 - (1.0 - u) ** 3
+            else:
+                k = u
+            pos = p0.lerp(p1, k)
+            if shake > 0:
+                decay = max(0.0, 1.0 - u * 2.2)
+                pos.x += math.sin(f * 1.9) * shake * decay
+                pos.z += math.cos(f * 2.3) * shake * 0.7 * decay
+            cam.location = pos
+            cam.keyframe_insert("location", frame=f)
+            target.location = t0.lerp(t1, k)
+            target.keyframe_insert("location", frame=f)
+    else:
+        cam.location = p0
+        cam.keyframe_insert("location", frame=1)
+        cam.location = p1
+        cam.keyframe_insert("location", frame=n)
+        target.location = t0
+        target.keyframe_insert("location", frame=1)
+        target.location = t1
+        target.keyframe_insert("location", frame=n)
     return cam
+
+
+def camera_preset(kind, target_obj, frames=90, fstop=2.4):
+    """Cinematic camera framing presets (worms-eye, bust, wide-grid, overhead) aimed at target_obj."""
+    lo, hi = _world_bbox(target_obj)
+    if lo is None:
+        center = Vector(target_obj.location) + Vector((0, 0, 1.0))
+        h = 1.7
+    else:
+        center = (lo + hi) * 0.5
+        h = max(0.4, hi.z - lo.z)
+    if kind == "worms-eye":
+        return add_camera(
+            (center.x, center.y - h * 2.2, max(0.22, h * 0.2)),
+            (center.x, center.y - h * 1.7, max(0.28, h * 0.26)),
+            (center.x, center.y, center.z + h * 0.15),
+            (center.x, center.y, center.z + h * 0.18),
+            frames=frames, lens=28, fstop=fstop, easing="ease-out", focus_obj=target_obj,
+        )
+    if kind == "bust":
+        top_z = (hi.z if hi is not None else center.z + 0.8) - h * 0.18
+        return add_camera(
+            (center.x + 0.25, center.y - h * 1.5, top_z - 0.05),
+            (center.x - 0.15, center.y - h * 1.35, top_z),
+            (center.x, center.y, top_z - 0.08),
+            (center.x, center.y, top_z - 0.06),
+            frames=frames, lens=55, fstop=fstop, easing="ease-out", focus_obj=target_obj,
+        )
+    if kind == "overhead":
+        return add_camera(
+            (center.x - 0.4, center.y - h * 1.6, center.z + h * 2.6),
+            (center.x + 0.4, center.y - h * 1.3, center.z + h * 2.2),
+            center, center, frames=frames, lens=35, fstop=4.0, easing="ease-out", focus_obj=target_obj,
+        )
+    return add_camera(
+        (center.x - 0.5, center.y - h * 3.0, center.z + h * 0.6),
+        (center.x + 0.3, center.y - h * 2.5, center.z + h * 0.5),
+        center, center, frames=frames, lens=40, fstop=3.2, easing="ease-out", focus_obj=target_obj,
+    )
+
+
+MODELS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+
+
+def import_model(
+    model_id,
+    name=None,
+    loc=(0, 0, 0),
+    rot_z=0.0,
+    height=None,
+    stand_on=None,
+    action=None,
+    action_speed=1.0,
+    kind=None,
+    fallback=None,
+):
+    """Import a rigged/sculpted .glb/.gltf/.fbx asset strictly from assets/blender/models/ via catalog.json.
+
+    Normalizes real-world height, snaps onto `stand_on`, plays named skeletal `action`, and tags for studio.audit().
+    Falls back cleanly if the model is not installed locally yet.
+    """
+    import json
+
+    obj_name = name or model_id
+    catalog_path = os.path.join(MODELS_DIR, "catalog.json")
+    entry = None
+    if os.path.isfile(catalog_path):
+        try:
+            with open(catalog_path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            for m in data.get("models", []):
+                if m.get("id") == model_id:
+                    entry = m
+                    break
+        except Exception:
+            entry = None
+
+    rel_file = entry.get("file") if entry else None
+    model_path = None
+    if rel_file and not os.path.isabs(rel_file) and ".." not in rel_file.replace("\\", "/").split("/"):
+        cand = os.path.abspath(os.path.join(MODELS_DIR, rel_file))
+        if cand.startswith(os.path.abspath(MODELS_DIR) + os.sep) and os.path.isfile(cand):
+            model_path = cand
+
+    if model_path is None:
+        print(f"AUDIT WARNING import_model: model '{model_id}' not installed under assets/blender/models/; using fallback", file=sys.stderr)
+        if callable(fallback):
+            return fallback()
+        if (kind or (entry.get("kind") if entry else "prop")) == "character":
+            return add_human_figure(name=obj_name, loc=loc, rot_z=rot_z, stand_on=stand_on)
+        m = make_pbr_material(f"{obj_name}_Fallback", "#7C8A99", roughness=0.45, metallic=0.2)
+        h = height or 1.0
+        box = add_box(obj_name, (loc[0], loc[1], loc[2] + h / 2), (h * 0.4, h * 0.4, h / 2), m)
+        box["kind"] = kind or "prop"
+        if stand_on is not None:
+            place_on(box, stand_on)
+        return box
+
+    before = set(bpy.data.objects)
+    ext = os.path.splitext(model_path)[1].lower()
+    if ext in (".glb", ".gltf"):
+        bpy.ops.import_scene.gltf(filepath=model_path)
+    elif ext == ".fbx":
+        bpy.ops.import_scene.fbx(filepath=model_path)
+    else:
+        raise ValueError(f"Unsupported model extension '{ext}' for {model_id}")
+
+    imported = [o for o in bpy.data.objects if o not in before]
+    top_imported = [o for o in imported if o.parent is None or o.parent not in imported]
+
+    root = bpy.data.objects.new(obj_name, None)
+    bpy.context.collection.objects.link(root)
+    for o in top_imported:
+        o.parent = root
+
+    # Normalize real-world height in meters
+    target_h = height if height is not None else (entry.get("defaultHeight") if entry else None)
+    if target_h:
+        lo, hi = _world_bbox(root)
+        if lo is not None and hi is not None and (hi.z - lo.z) > 1e-4:
+            s = float(target_h) / (hi.z - lo.z)
+            root.scale = (s, s, s)
+            bpy.context.view_layer.update()
+
+    # Center bottom on origin before moving to loc
+    lo, hi = _world_bbox(root)
+    if lo is not None and hi is not None:
+        cx, cy = (lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0
+        for o in top_imported:
+            o.location.x -= cx / max(1e-5, root.scale.x)
+            o.location.y -= cy / max(1e-5, root.scale.y)
+            o.location.z -= lo.z / max(1e-5, root.scale.z)
+        bpy.context.view_layer.update()
+
+    root.location = loc
+    root.rotation_euler = (0, 0, rot_z)
+    resolved_kind = kind or (entry.get("kind") if entry else "prop")
+    root["kind"] = resolved_kind
+    root["imported"] = True
+
+    # Play matching armature action if present
+    armatures = [o for o in imported if o.type == "ARMATURE"]
+    if armatures and bpy.data.actions:
+        arm = armatures[0]
+        chosen = None
+        if action:
+            low = action.lower()
+            for a in bpy.data.actions:
+                if low in a.name.lower():
+                    chosen = a
+                    break
+        if chosen is None and arm.animation_data and arm.animation_data.action:
+            chosen = arm.animation_data.action
+        if chosen is not None:
+            if not arm.animation_data:
+                arm.animation_data_create()
+            arm.animation_data.action = chosen
+            if action_speed != 1.0 and hasattr(arm.animation_data, "nla_tracks"):
+                track = arm.animation_data.nla_tracks.new()
+                strip = track.strips.new(chosen.name, 1, chosen)
+                strip.scale = 1.0 / max(0.1, action_speed)
+                strip.repeat = 4.0
+
+    if stand_on is not None:
+        place_on(root, stand_on)
+    return root
 
 
 def _run_audit(out_mp4):
@@ -617,6 +1075,7 @@ def render_scene(out_mp4, still_png=""):
         mid = max(1, (scene.frame_start + scene.frame_end) // 2)
         scene.frame_set(mid)
         prev_x, prev_y = scene.render.resolution_x, scene.render.resolution_y
+        prev_rt = getattr(scene.eevee, "use_raytracing", False)
         scene.render.resolution_x, scene.render.resolution_y = 1080, 1920
         if hasattr(scene.eevee, "use_raytracing"):
             scene.eevee.use_raytracing = True
@@ -627,10 +1086,11 @@ def render_scene(out_mp4, still_png=""):
         bpy.ops.render.render(write_still=True)
         scene.render.resolution_x, scene.render.resolution_y = prev_x, prev_y
         if hasattr(scene.eevee, "use_raytracing"):
-            scene.eevee.use_raytracing = False
+            scene.eevee.use_raytracing = prev_rt
 
-    # Render H.264 MP4 animation (720x1280 for fast M1 Metal EEVEE; Remotion upscales cleanly to 1080x1920)
-    scene.render.resolution_x, scene.render.resolution_y = 720, 1280
+    # Render H.264 MP4 animation (720x1280 default for fast M1 Metal EEVEE; 1080p optional via --resolution)
+    res_flag = _ARGS.resolution if _ARGS is not None and hasattr(_ARGS, "resolution") else "720p"
+    scene.render.resolution_x, scene.render.resolution_y = (1080, 1920) if res_flag == "1080p" else (720, 1280)
     if hasattr(scene.render.image_settings, "media_type"):
         scene.render.image_settings.media_type = "VIDEO"
     scene.render.image_settings.file_format = "FFMPEG"
@@ -938,16 +1398,24 @@ def audit(name="scene"):
         k = _kind(r)
         own = {d.name for d in _descendants(r)}
         if k == "character":
-            feet = [o for o in _descendants(r) if "_Shoe_" in o.name] or [r]
+            feet = [o for o in _descendants(r) if "_Shoe_" in o.name]
             gaps = []
-            for f in feet:
-                lo, hi = _world_bbox_single(f)
-                if lo is None:
-                    continue
-                cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
-                z, _hit = _ray_down((cx, cy, lo.z + 0.5), own)
-                if z is not None:
-                    gaps.append(lo.z - z)
+            if feet:
+                for f in feet:
+                    lo, hi = _world_bbox_single(f)
+                    if lo is None:
+                        continue
+                    cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
+                    z, _hit = _ray_down((cx, cy, lo.z + 0.5), own)
+                    if z is not None:
+                        gaps.append(lo.z - z)
+            else:
+                lo, hi = _world_bbox(r)
+                if lo is not None:
+                    cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
+                    z, _hit = _ray_down((cx, cy, lo.z + 0.5), own)
+                    if z is not None:
+                        gaps.append(lo.z - z)
             if gaps and min(gaps) > GAP_TOL:
                 errors.append(f"{r.name} is floating {min(gaps) * 100:.0f} cm above the surface below")
             elif gaps and max(-g for g in gaps) > GAP_TOL:

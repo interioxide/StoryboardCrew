@@ -88,3 +88,25 @@ test("renderBlenderScenes reports audit failures as a readable RenderFailedError
   expect(err.message).toMatch(/- Coin is floating 30 cm in the air/);
   expect(existsSync(join(dir, "pub/blender/s1.mp4"))).toBe(false);
 });
+
+test("2D mode audits SVGs and builds render/review/sheet.png with --sheet", async () => {
+  dir = mkdtempSync(join(tmpdir(), "check-scenes-2d-"));
+  cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+  const p = join(dir, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  mkdirSync(join(dir, "assets"), { recursive: true });
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><rect width="100" height="100"/></g></svg>';
+  for (const s of j.scenes.slice(0, 2)) {
+    writeFileSync(join(dir, `assets/${s.id}.svg`), svg);
+    s.illustration = { file: `assets/${s.id}.svg`, alt: "test", motion: "impact-zoom" };
+  }
+  writeFileSync(p, JSON.stringify(j, null, 2));
+
+  const calls: [string, string[]][] = [];
+  const t = deps(async (c, a) => { calls.push([c, a]); return { code: 0, stderr: "" }; });
+  t.d.render2dStills = async (_s, _d, stillsDir) => [join(stillsDir, "s1_mid.png"), join(stillsDir, "s2_mid.png")];
+  expect(await main([p, "--sheet"], t.d)).toBe(0);
+  const ff = calls.find(([c]) => c === "ffmpeg");
+  expect(ff?.[1].at(-1)).toBe(join(dir, "render/review/sheet.png"));
+  expect(readFileSync(join(dir, "render/review/index.md"), "utf8")).toContain("Scene review sheet (2D)");
+});

@@ -1,25 +1,62 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ScriptJsonSchema } from "../script/scriptJson.js";
+import { loadChannel } from "../config/channel.js";
+import { ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
+import { validateIllustrationPath, validateSvg } from "../script/svg.js";
+import { buildPlan } from "../render/plan.js";
 import { auditLines, blenderArgs, resolveBlenderBin } from "../render/blender.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 
-export type CheckScenesDeps = { run: Run; log: (s: string) => void; err: (s: string) => void; blenderBin?: string };
+export type CheckScenesDeps = {
+  run: Run;
+  log: (s: string) => void;
+  err: (s: string) => void;
+  blenderBin?: string;
+  render2dStills?: (script: ScriptJson, dir: string, stillsDir: string) => Promise<string[]>;
+};
 
 const USAGE = "Usage: npm run check-scenes -- videos/<slug>/script.json [--sheet]";
 const DEFAULT_FRAMES = 90;
 
+/** Default 2D review still renderer: bundles Remotion once and captures one midpoint still per scene. */
+async function defaultRender2dStills(script: ScriptJson, dir: string, stillsDir: string): Promise<string[]> {
+  const { bundle } = await import("@remotion/bundler");
+  const { ensureBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
+  await ensureBrowser();
+  const assets: Record<string, string> = {};
+  for (const s of script.scenes) {
+    if (s.illustration) {
+      const p = join(dir, s.illustration.file);
+      if (existsSync(p)) assets[s.id] = readFileSync(p, "utf8");
+    }
+  }
+  const ch = loadChannel();
+  const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
+  const plan = buildPlan(script, ch.style, audio, null, assets);
+  const serveUrl = await bundle({ entryPoint: "remotion/index.ts" });
+  const inputProps = plan as unknown as Record<string, unknown>;
+  const comp = await selectComposition({ serveUrl, id: "Short", inputProps });
+  const outFiles: string[] = [];
+  for (const s of plan.scenes) {
+    const outPng = join(stillsDir, `${s.id}_mid.png`);
+    const frame = s.startFrame + Math.floor(s.durationFrames / 2);
+    await renderStill({ composition: comp, serveUrl, frame, output: outPng, inputProps, scale: 0.25 });
+    outFiles.push(outPng);
+  }
+  return outFiles;
+}
+
 /**
- * Audit every Blender scene without rendering it (exit 0 OK, 1 audit failed, 2 Blender missing, 3 bad input).
- * With --sheet, also renders 3 small stills per scene into render/review/sheet.png for the visual review.
+ * Audit every scene in a 3D (Blender) or 2D (SVG) video (exit 0 OK, 1 audit failed, 2 tool missing, 3 bad input).
+ * With --sheet, also builds render/review/sheet.png + index.md for scene-reviewer visual QA.
  */
 export async function main(argv: string[], deps: CheckScenesDeps): Promise<number> {
   const path = argv.find(a => !a.startsWith("--"));
   const sheet = argv.includes("--sheet");
   if (!path || !path.endsWith(".json")) { deps.err(USAGE); return 3; }
   if (!existsSync(path)) { deps.err(`cannot read ${path}`); return 3; }
-  let script;
+  let script: ScriptJson;
   try {
     script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
   } catch (e) {
@@ -27,8 +64,52 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
     return 3;
   }
   const dir = dirname(path);
-  const scenes = script.scenes.filter(s => s.blender);
-  if (!scenes.length) { deps.err(`${path}: no scenes have a blender script`); return 3; }
+  const reviewDir = resolve(dir, "render/review");
+  const stillsDir = join(reviewDir, "stills");
+  const blenderScenes = script.scenes.filter(s => s.blender);
+  const svgScenes = script.scenes.filter(s => s.illustration);
+
+  // 2D mode audit + optional Remotion contact sheet
+  if (!blenderScenes.length && svgScenes.length) {
+    let failed = 0;
+    for (const s of svgScenes) {
+      const pathErr = validateIllustrationPath(s.illustration!.file);
+      if (pathErr) { deps.log(`illustration (scene ${s.id}): ${pathErr}`); failed++; continue; }
+      const full = join(dir, s.illustration!.file);
+      if (!existsSync(full)) { deps.log(`illustration (scene ${s.id}): missing file ${s.illustration!.file}`); failed++; continue; }
+      const errs = validateSvg(readFileSync(full, "utf8"));
+      if (errs.length) { errs.forEach(e => deps.log(`illustration (scene ${s.id}): ${e}`)); failed++; }
+    }
+    if (failed) return 1;
+    if (sheet) {
+      mkdirSync(stillsDir, { recursive: true });
+      const stills = await (deps.render2dStills ?? defaultRender2dStills)(script, dir, stillsDir);
+      const cols = Math.min(4, stills.length);
+      const inputs: string[] = [], layout: string[] = [];
+      stills.forEach((f, idx) => {
+        inputs.push("-i", f);
+        layout.push(`${(idx % cols) * 270}_${Math.floor(idx / cols) * 480}`);
+      });
+      const out = join(reviewDir, "sheet.png");
+      const res = await deps.run("ffmpeg", [
+        "-v", "error", "-y", ...inputs,
+        ...(stills.length > 1
+          ? ["-filter_complex", `xstack=inputs=${stills.length}:layout=${layout.join("|")}:fill=black`]
+          : []),
+        "-frames:v", "1", "-update", "1", out,
+      ]);
+      if (res.code !== 0) { deps.log(`sheet: ffmpeg failed: ${res.stderr.slice(-300)}`); return 1; }
+      const lines = ["# Scene review sheet (2D)", "", "`sheet.png`: one tile per scene (left-to-right, top-to-bottom), midpoint frame.", ""];
+      script.scenes.forEach((s, i) => lines.push(`- Tile ${i + 1}: ${s.id} — "${s.narration}"`));
+      writeFileSync(join(reviewDir, "index.md"), lines.join("\n") + "\n");
+      deps.log(`sheet: ${out}`);
+    }
+    deps.log("OK");
+    return 0;
+  }
+
+  const scenes = blenderScenes;
+  if (!scenes.length) { deps.err(`${path}: no scenes have a blender or illustration asset`); return 3; }
 
   // Use the real scene lengths when a plan exists, so the camera moves are checked as they will render.
   const planPath = join(dir, "render/plan.json");
@@ -40,15 +121,14 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   }
 
   const bin = deps.blenderBin ?? resolveBlenderBin();
-  const reviewDir = resolve(dir, "render/review");
-  const stillsDir = join(reviewDir, "stills");
   if (sheet) mkdirSync(stillsDir, { recursive: true });
   let failed = 0;
   for (const s of scenes) {
     const spec = s.blender!;
     const base = {
       scriptPath: resolve(dir, spec.file), frames: frames.get(s.id) ?? DEFAULT_FRAMES, fps: 30,
-      engine: spec.engine, samples: spec.samples, out: join(reviewDir, "audit", `${s.id}.mp4`),
+      engine: spec.engine, samples: spec.samples, resolution: spec.resolution ?? "720p",
+      out: join(reviewDir, "audit", `${s.id}.mp4`),
     };
     if (!existsSync(base.scriptPath)) { deps.log(`blender (scene ${s.id}): missing file ${spec.file}`); failed++; continue; }
     let res;

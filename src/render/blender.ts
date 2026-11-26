@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { Scene } from "../script/scriptJson.js";
 import type { RenderPlan } from "./types.js";
 import type { Run } from "./ffmpeg.js";
@@ -26,13 +26,16 @@ function hashKey(parts: string[]): string {
 /** Command-line arguments for running one scene script in headless Blender. */
 export function blenderArgs(o: {
   scriptPath: string; frames: number; fps: number; engine: string; samples: number; out: string;
-  still?: string; extra?: string[];
+  resolution?: "720p" | "1080p"; still?: string; extra?: string[];
 }): string[] {
+  const sceneDir = dirname(resolve(o.scriptPath));
   return [
     "--background", "--factory-startup", "--python-exit-code", "1",
-    "--python-expr", `import sys; sys.path.insert(0, ${JSON.stringify(STUDIO_HELPER_DIR)})`,
+    "--python-expr",
+    `import sys; sys.path.insert(0, ${JSON.stringify(sceneDir)}); sys.path.insert(0, ${JSON.stringify(STUDIO_HELPER_DIR)})`,
     "--python", o.scriptPath, "--",
     "--frames", String(o.frames), "--fps", String(o.fps), "--engine", o.engine, "--samples", String(o.samples),
+    "--resolution", o.resolution ?? "720p",
     "--out", o.out,
     ...(o.still ? ["--still", o.still] : []),
     ...(o.extra ?? []),
@@ -70,6 +73,8 @@ export async function renderBlenderScenes(
 
   const bin = resolveBlenderBin();
   const studioSrc = existsSync(STUDIO_HELPER_FILE) ? readFileSync(STUDIO_HELPER_FILE, "utf8") : "";
+  const worldFile = resolve(opts.videoDir, "scenes/world.py");
+  const worldSrc = existsSync(worldFile) ? readFileSync(worldFile, "utf8") : "";
   const outDir = join(opts.publicDir, "blender");
   mkdirSync(outDir, { recursive: true });
 
@@ -94,11 +99,13 @@ export async function renderBlenderScenes(
     const wantStill = s.id === heroId;
     const key = hashKey([
       studioSrc,
+      worldSrc,
       scriptSrc,
       String(scenePlan.durationFrames),
       String(plan.fps),
       spec.engine,
       String(spec.samples),
+      spec.resolution ?? "720p",
       wantStill ? "still" : "nostill",
     ]);
 
@@ -119,6 +126,7 @@ export async function renderBlenderScenes(
       opts.log(`blender: rendering ${s.id} (${scenePlan.durationFrames} frames, ${spec.engine})…`);
       const args = blenderArgs({
         scriptPath, frames: scenePlan.durationFrames, fps: plan.fps, engine: spec.engine, samples: spec.samples,
+        resolution: spec.resolution ?? "720p",
         out: mp4Path, still: wantStill ? pngPath : undefined,
       });
       try {

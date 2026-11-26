@@ -5,7 +5,7 @@ import { type ParsedScript, narrationParts, computeNarrationHash } from "./scrip
 import { ScriptJsonSchema } from "./scriptJson.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { validateIllustrationPath, validateSvg } from "./svg.js";
-import { validateBlenderPath, validateBlenderScript } from "./blender.js";
+import { validateBlenderModule, validateBlenderPath, validateBlenderScript } from "./blender.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -141,6 +141,14 @@ export function checkScriptJson(
         if (seenPos.has(ch.position)) errs.push(`scene ${s.id}: duplicate character position "${ch.position}"`);
         seenPos.add(ch.position);
       }
+    }
+  }
+
+  // shared Blender world module (optional scenes/world.py)
+  if (ctx.readAsset && d.scenes.some(x => x.blender)) {
+    const worldSrc = ctx.readAsset("scenes/world.py");
+    if (worldSrc !== null) {
+      errs.push(...validateBlenderModule(worldSrc).map(m => `blender (world.py): ${m}`));
     }
   }
 

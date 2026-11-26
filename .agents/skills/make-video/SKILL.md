@@ -63,9 +63,12 @@ After approval, the narration is frozen.
 Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. script.md is approved. Write videos/<slug>/script.json."
 
 ## 5. Visuals (2D illustrator or 3D Blender artist)
-- **In `2d` mode** (or if any scene has an `illustration` entry): run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
+- **In `2d` mode** (or if any scene has an `illustration` entry):
+  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
+  2. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` (validates every SVG and builds a 2D contact sheet in `render/review/sheet.png`), then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Review videos/<slug>/render/review/sheet.png."
+  3. If `render/review/review.md` has FIX scenes, send those notes to the **illustrator** once, then re-run `npm run -s check-scenes -- videos/<slug>/script.json`.
 - **In `3d` mode:**
-  1. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Read videos/<slug>/script.json, videos/<slug>/research.md, and assets/blender/studio.py. Write every scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."
+  1. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Read videos/<slug>/script.json, videos/<slug>/research.md, assets/blender/studio.py, and assets/blender/models/catalog.json. Write a shared videos/<slug>/scenes/world.py plus every scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."
   2. Run `npm run -s check-scenes -- videos/<slug>/script.json` (audits every scene in Blender without rendering it).
      - exit 0: go on. exit 1: send the `blender (scene …)` lines to the blender-artist and run it again, max **2** fix rounds; then show the remaining lines to the owner and stop.
      - exit 2: Blender is not installed. Tell the owner (`brew install --cask blender`) and continue to step 6; the render will audit again.

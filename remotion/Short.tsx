@@ -17,6 +17,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const Template = TEMPLATES[scene.template];
   const revealAt = scene.revealFrames[0] ?? 3;
   const stage = LAYOUT.stage;
+  const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
+  const showTemplate = Boolean(Template) && (!cinematic || scene.role === "outro");
   return (
     <AbsoluteFill>
       {scene.blenderClip ? (
@@ -26,15 +28,17 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
             muted
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
           />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              pointerEvents: "none",
-              background:
-                "linear-gradient(180deg, rgba(15,18,28,0.42) 0%, rgba(15,18,28,0) 22%, rgba(15,18,28,0) 72%, rgba(15,18,28,0.44) 100%)",
-            }}
-          />
+          {!cinematic && (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                pointerEvents: "none",
+                background:
+                  "linear-gradient(180deg, rgba(15,18,28,0.42) 0%, rgba(15,18,28,0) 22%, rgba(15,18,28,0) 72%, rgba(15,18,28,0.44) 100%)",
+              }}
+            />
+          )}
         </>
       ) : scene.scene3d ? (
         <Scene3D
@@ -48,13 +52,20 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
         <>
           <Background color={scene.bgColor} />
           {scene.illustration && (
-            <div style={{ position: "absolute", top: stage.top, left: stage.left, width: stage.width, height: stage.height }}>
+            <div
+              style={
+                cinematic
+                  ? { position: "absolute", inset: 0, width: 1080, height: 1920 }
+                  : { position: "absolute", top: stage.top, left: stage.left, width: stage.width, height: stage.height }
+              }
+            >
               <Illustration
                 sceneId={scene.id}
                 svg={scene.illustration.svg}
                 motion={scene.illustration.motion}
                 revealAt={revealAt}
                 durationFrames={scene.durationFrames}
+                fullBleed={cinematic}
               />
             </div>
           )}
@@ -63,8 +74,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           )}
         </>
       )}
-      {Template && <Template scene={scene} plan={plan} />}
-      {scene.role !== "outro" && <Captions scene={scene} style={plan.style} />}
+      {showTemplate && Template && <Template scene={scene} plan={plan} />}
+      {scene.role !== "outro" && <Captions scene={scene} style={plan.style} presentation={plan.presentation ?? "cinematic"} />}
     </AbsoluteFill>
   );
 };

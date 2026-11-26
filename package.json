@@ -14,7 +14,8 @@
     "setup-render": "tsx src/cli/setup-render.ts",
     "typecheck": "tsc -p . && tsc -p remotion",
     "video": "tsx src/cli/video.ts",
-    "check-scenes": "tsx src/cli/check-scenes.ts"
+    "check-scenes": "tsx src/cli/check-scenes.ts",
+    "catalog-models": "tsx src/cli/catalog-models.ts"
   },
   "keywords": [],
   "author": "",
