@@ -118,6 +118,9 @@ export function checkScriptJson(
         else errs.push(...validateSvg(raw).map(m => `illustration (scene ${s.id}): ${m}`));
       }
     }
+    if (d.visualMode === "3d" && s.role !== "outro" && !s.scene3d) {
+      errs.push(`scene ${s.id}: 3d mode requires scene3d`);
+    }
     if (s.characters?.length) {
       const seenPos = new Set<string>();
       for (const ch of s.characters) {

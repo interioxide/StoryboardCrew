@@ -22,6 +22,25 @@ export const IllustrationSpecSchema = z.object({
   motion: z.enum(["zoom-in", "zoom-out", "pan-left", "pan-right", "none"]).default("zoom-in"),
 });
 
+export const Prop3dSchema = z.object({
+  type: z.enum([
+    "building", "tower", "server-rack", "microchip", "cash-stack",
+    "ship", "island", "trophy", "desk", "tree", "monument", "rocket",
+  ]),
+  x: z.number().min(-12).max(12),
+  z: z.number().min(-12).max(12),
+  scale: z.number().min(0.3).max(4).default(1),
+  color: hexColor.optional(),
+});
+
+export const Scene3dSchema = z.object({
+  environment: z.enum(["city", "office", "lab", "diner", "map-ocean", "historic-town", "data-center", "stage"]),
+  lighting: z.enum(["day", "golden", "night", "dramatic"]).default("day"),
+  camera: z.enum(["dolly-in", "orbit-left", "orbit-right", "fly-over", "low-angle-push", "static"]).default("dolly-in"),
+  props: z.array(Prop3dSchema).max(6).default([]),
+  accentColor: hexColor.optional(),
+});
+
 export const SceneSchema = z.object({
   id: z.string().min(1),
   role: z.enum(["hook", "body", "outro"]),
@@ -32,6 +51,7 @@ export const SceneSchema = z.object({
   templateProps: z.record(z.string(), z.unknown()),
   sources: z.array(z.string()).optional(),
   illustration: IllustrationSpecSchema.optional(),
+  scene3d: Scene3dSchema.optional(),
   characters: z.array(CharacterSpecSchema).max(3).optional(),
 });
 
@@ -40,6 +60,7 @@ export const ScriptJsonSchema = z.object({
   slug: z.string().min(1),
   topic: z.string().min(1),
   format: z.literal("short-9x16"),
+  visualMode: z.enum(["2d", "3d"]).default("2d"),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),
@@ -55,5 +76,7 @@ export const ScriptJsonSchema = z.object({
 
 export type CharacterSpec = z.infer<typeof CharacterSpecSchema>;
 export type IllustrationSpec = z.infer<typeof IllustrationSpecSchema>;
+export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
+export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;
