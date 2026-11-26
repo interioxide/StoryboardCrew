@@ -27,5 +27,8 @@ export function validateBlenderScript(source: string): string[] {
   if (!/\brender_scene\b|\bbpy\.ops\.render\.render\b/.test(source)) {
     errs.push("Blender scene script must call studio.render_scene(...) or bpy.ops.render.render(...)");
   }
+  if (!/\bstory\s*\(/.test(source)) {
+    errs.push("Blender scene script must call studio.story(beat, shows=[...]) naming what the scene shows");
+  }
   return errs;
 }

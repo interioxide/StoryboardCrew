@@ -28,7 +28,7 @@ Entry points: Claude Code `/make-video`, Antigravity workflow `/make-video` (`.a
 - Every fact needs a source URL the researcher actually opened. Search snippets are not sources.
 - The hook is a question to the viewer, measured 1.0–3.0 s with the channel's Kokoro voice. The measurement decides, not the word count.
 - After the owner approves `script.md`, narration is frozen. Only scenes and metadata may be redone.
-- Use only these shell commands for the agent pipeline: `npm run new-video`, `npm run measure-hook`, `npm run validate`. Their exit codes are a contract (see README). Rendering is the owner's step: `npm run setup-render` (one time) and `npm run video`; agents don't run them during `/make-video`.
+- Use only these shell commands for the agent pipeline: `npm run new-video`, `npm run measure-hook`, `npm run validate`, and in 3D mode `npm run check-scenes` (audits the Blender scenes; `--sheet` makes the review contact sheet). Their exit codes are a contract (see README). Rendering is the owner's step: `npm run setup-render` (one time) and `npm run video`; agents don't run them during `/make-video`.
 - Generated videos go in `videos/`. Don't commit them unless the owner asks.
 
 ## Working on the code

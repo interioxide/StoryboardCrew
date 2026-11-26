@@ -64,7 +64,13 @@ Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug
 
 ## 5. Visuals (2D illustrator or 3D Blender artist)
 - **In `2d` mode** (or if any scene has an `illustration` entry): run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
-- **In `3d` mode:** run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Read videos/<slug>/script.json, videos/<slug>/research.md, and assets/blender/studio.py. Write each hook and body scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."
+- **In `3d` mode:**
+  1. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Read videos/<slug>/script.json, videos/<slug>/research.md, and assets/blender/studio.py. Write every scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."
+  2. Run `npm run -s check-scenes -- videos/<slug>/script.json` (audits every scene in Blender without rendering it).
+     - exit 0: go on. exit 1: send the `blender (scene …)` lines to the blender-artist and run it again, max **2** fix rounds; then show the remaining lines to the owner and stop.
+     - exit 2: Blender is not installed. Tell the owner (`brew install --cask blender`) and continue to step 6; the render will audit again.
+  3. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` to make the review sheet, then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Review videos/<slug>/render/review/sheet.png."
+  4. If `render/review/review.md` has FIX scenes, send those notes to the blender-artist once, then repeat step 2 (one more round of the sheet and review is optional). Then continue.
 
 ## 6. Upload text
 Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Add metadata to videos/<slug>/script.json."

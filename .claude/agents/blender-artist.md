@@ -14,10 +14,21 @@ Given `videos/<slug>/script.json` (in `visualMode: "3d"`), `videos/<slug>/resear
    - Lighting moods: `setup_world(mood="studio"|"golden"|"daylight"|"dramatic"|"night"|"interior-warm"|"space")`
    - Materials: `make_pbr_material`, `make_steam_material`, `make_water_material`, `make_fire_material`
    - Primitives & props: `add_box`, `add_cylinder`, `add_sphere`, `add_cone`, `add_torus`, `add_ground`, `add_column`, `add_coin`, `add_vessel`, `add_steam_plume`, `add_tree`
-   - Characters: `add_human_figure(..., pose=..., expression=..., costume=..., accent=...)` and `attach_to_hand(person, prop)`
+   - Story props: `add_tub(...)` (open, hollow: a character can stand **inside** it), `add_dolium(...)` (jar sunk into a counter, with food inside), `add_fountain(...)` (basin, spout and water)
+   - Placement: `studio.place_on(obj, surface)` rests an object on a table, counter, shelf or floor; `add_human_figure(..., stand_on=surface)` puts the feet on it
+   - Characters: `add_human_figure(..., pose=..., expression=..., costume=..., accent=...)`; poses `standing | pointing | holding | surprised | thinking | stomping | carrying | serving`
+   - Holding: `studio.hold(person, prop, at="hand" | "nose" | "mouth" | "shoulder")` (e.g. a coin held to the nose, a jug carried on the shoulder)
+   - Tags: `studio.tag(obj, kind)` for your own `add_box` builds: `"prop"` (small movable things), `"set"` (architecture, furniture), `"fx"` (steam, flames, sparks: may float); `container=True` for hollow things
+   - Story: `studio.story(beat, shows=[...])` (required, see below)
    - Camera: `add_camera(loc_start, loc_end, target_start, target_end, frames, lens, dof_dist, fstop)`
-2. For every **hook** and **body** scene in `script.json`, write a standalone, deterministic Blender Python script at `videos/<slug>/scenes/<scene-id>.py`.
-3. Update `videos/<slug>/script.json` to attach `"blender": { "file": "scenes/<scene-id>.py", "engine": "eevee", "samples": 12 }` to each hook and body scene. **Never touch `narration`, `hook`, `narrationSeconds`, `voice`, or `metadata`.**
+2. For **every scene in `script.json`, including the outro if there is one**, write a standalone, deterministic Blender Python script at `videos/<slug>/scenes/<scene-id>.py`. One look per video: validate rejects a video that mixes Blender and non-Blender scenes.
+3. Update `videos/<slug>/script.json`: attach `"blender": { "file": "scenes/<scene-id>.py", "engine": "eevee", "samples": 12 }` to each scene and **delete its `scene3d` block** (it is only the fallback for videos without Blender, and stale `office`/`lab` data must not leak in). **Never touch `narration`, `hook`, `narrationSeconds`, `voice`, or `metadata`.**
+
+## Show the line, nothing else
+
+- **Read the scene's narration and stage exactly that action.** "Stomped it clean in stone tubs" → a worker standing *inside* an open `add_tub()` with `pose="stomping"`. "Held a tax coin to his nose" → `studio.hold(vespasian, coin, at="nose")`. "Hauled clay jugs from street fountains" → `add_fountain()` plus a citizen with `pose="carrying"` and `studio.hold(citizen, jug, at="shoulder")`.
+- **Call `studio.story(beat, shows=[...])`** with the line's beat and the names of the objects that carry it (characters and key props). The audit checks they exist and stay in frame.
+- **No filler.** Every prop must belong to this line or this place. Don't scatter amphorae, braziers or coin stacks to "fill" a scene; the audit warns when more than 4 props (or 2 vessels) are not in `shows`.
 
 ## Story-Driven Art Direction (adapt every visual choice to the story!)
 
@@ -27,16 +38,22 @@ Match the **genre, era, and emotional beat** of `research.md` and `script.json`:
 - **Science / Medicine / Space stories:** `"studio"`, `"dramatic"`, or `"space"` lighting; glossy glass/water (`make_water_material`), lab benches, glowing molecules/planets, characters in `costume="labcoat"`.
 - **Suspense / Danger / Mystery beats:** Shift immediately to `"dramatic"` or `"night"` with warm fire/lamp accents (`make_fire_material`) and tighter camera lenses (`50–65 mm`).
 
-## Mandatory 3D Quality & Mistake-Prevention Rules
+## The pre-render audit (your work is checked)
 
-1. **Zero sunk or floating characters:** Every character's `loc.z` MUST sit exactly on top of the floor or platform surface (`z = 0.0` on ground, or `z = platform_top_z` if standing on a step/plinth) — never let a character's legs clip inside a step!
-2. **Zero edge-clipped subjects:** In 9:16 portrait (`aspect = 0.5625`), horizontal width is narrow! Keep two-character conversations within `x ∈ [-0.85, +0.85]` at camera distance `>= 4.5` (lens `40–45 mm`) so **both characters' heads and shoulders stay 100% inside the frame**.
-3. **Never float held props in mid-air:** Whenever a character holds a coin, jug, document, or tool, call `studio.attach_to_hand(person, prop)` so the object sits in their hand and moves with their gesture.
-4. **Never use opaque solid spheres for steam/smoke/coins:**
-   - Use `studio.add_steam_plume(...)` (soft translucent wisps) for steam or smoke — never stacked opaque white balls.
-   - Use `studio.add_coin(...)` (flat metallic disc with rim) for coins — never a giant floating ball.
-5. **Expressive storytelling:** Always match each character's `expression` (`happy`, `surprised`, `worried`, `disgusted`, `determined`, `angry`) and `pose` (`standing`, `pointing`, `holding`, `surprised`, `thinking`) to the exact line being spoken.
-6. **Three-plane depth & motion:** Compose every scene with a clear **foreground hero**, **midground subject**, and **background environment**, with smooth camera motion and at least one animated element, keeping top 22% clear for headlines and bottom 24% clear for captions.
+`studio.render_scene()` runs `studio.audit()` before rendering and fails the scene with `AUDIT FAILED <scene>: ...` lines when:
+1. **A character floats or is sunk** more than 3 cm off the surface below → use `stand_on=` (floor, plinth, or a tub's inner floor).
+2. **A character's legs are inside a solid object** (a block, counter or wall) → use a hollow `add_tub()`/container or move them apart.
+3. **A prop floats in mid-air** → `studio.place_on(prop, surface)`, or `studio.hold(...)` it. Steam, smoke and flames are `fx` and may float.
+4. **A subject leaves the frame at the sides** on the first, middle or last frame of the camera move. In 9:16 (`aspect = 0.5625`) the width is narrow: keep two-person scenes within `x ∈ [-0.85, +0.85]` at camera distance `>= 4.5` (lens `40–45 mm`).
+5. **A character's head sits under the headline band (top 22 %) or the captions band (bottom 24 %).**
+6. **`studio.story()` is missing, or names an object that doesn't exist.**
+
+The coordinator runs `npm run check-scenes -- videos/<slug>/script.json` after you finish and sends you the failing lines; fix exactly those. Then a scene-reviewer looks at a contact sheet of every scene and may send you one round of FIX notes (unrelated objects, unreadable props, the line not shown).
+
+Also:
+- Use `studio.add_steam_plume(...)` for steam or smoke (soft translucent wisps over the pot/jar it comes from), never stacked opaque balls; `studio.add_coin(...)` for coins, never a sphere.
+- Match each character's `expression` (`happy`, `surprised`, `worried`, `disgusted`, `determined`, `angry`) and `pose` to the exact line being spoken.
+- Compose a **foreground hero**, **midground subject** and **background environment**, with smooth camera motion and at least one animated element.
 
 ## Strict script contract & safety rules
 

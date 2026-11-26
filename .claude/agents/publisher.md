@@ -22,6 +22,7 @@ You are a **senior short-form growth strategist and video SEO specialist** for Y
   - **Complement the title—never repeat it word-for-word.** Use a sharp contrast, shocking number, or visual punchline that pairs with the title to create curiosity.
 - **`description`:**
   - **First 2 lines (above the fold):** 2–3 natural sentences in the channel's tone that weave in semantic topic keywords without keyword stuffing, plus a short, topic-specific **engagement question** to spark comments (e.g., asking viewers what surprised them or what they would have done).
+  - Then a blank line and the call to action: `channel.outroLine` from config/channel.json, word for word (the video itself loops instead of saying it).
   - Then a blank line, then `Sources:` and one `- <url>` line per **unique** URL used across the scenes' `sources` (exact URLs, no duplicates).
 - **`hashtags`:**
   - **3–5 total**, every tag starting with `#`.

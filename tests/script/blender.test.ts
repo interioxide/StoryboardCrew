@@ -17,6 +17,7 @@ test("validateBlenderScript accepts clean studio scripts and blocks unsafe primi
 import studio
 args = studio.parse_args()
 studio.reset_scene(frames=args.frames, fps=args.fps)
+studio.story("a beat", shows=["Hero"])
 studio.render_scene(args.out, args.still)
 `;
   expect(validateBlenderScript(good)).toEqual([]);
@@ -47,4 +48,34 @@ test("blender-artist agent prompt documents contract and has no Bash tool", () =
   expect(md).toContain("assets/blender/studio.py");
   expect(md).toContain("studio.render_scene");
   expect(md).not.toContain("Bash");
+});
+
+test("validateBlenderScript requires studio.story(...) so the audit knows what the scene shows", () => {
+  const noStory = "import studio\nargs = studio.parse_args()\nstudio.render_scene(args.out, args.still)\n";
+  expect(validateBlenderScript(noStory)).toContain(
+    "Blender scene script must call studio.story(beat, shows=[...]) naming what the scene shows",
+  );
+  expect(validateBlenderScript(noStory.replace("studio.render_scene", 'studio.story("x", shows=["A"])\nstudio.render_scene'))).toEqual([]);
+});
+
+test("blender-artist prompt teaches the safe helpers, story(), the audit and one look per video", () => {
+  const md = readFileSync(".claude/agents/blender-artist.md", "utf8");
+  for (const s of ["studio.story(", "place_on(", "stand_on=", "studio.hold(", "add_tub(", "add_dolium(", "add_fountain(", "studio.tag(", "AUDIT FAILED", "npm run check-scenes"]) expect(md).toContain(s);
+  expect(md).toMatch(/delete .*scene3d/i);
+  expect(md).toMatch(/every scene.*including.*outro/i);
+  expect(md).toMatch(/filler/i);
+});
+
+test("scene-reviewer agent reviews the sheet with Read/Write only", () => {
+  const md = readFileSync(".claude/agents/scene-reviewer.md", "utf8");
+  expect(md).toContain("name: scene-reviewer");
+  expect(md).toContain("tools: Read, Write");
+  for (const s of ["render/review/sheet.png", "render/review/index.md", "render/review/review.md", "PASS", "FIX"]) expect(md).toContain(s);
+  expect(md).not.toContain("Bash");
+});
+
+test("coordinator runs check-scenes, the review sheet and the scene-reviewer in 3D mode", () => {
+  const md = readFileSync(".agents/skills/make-video/SKILL.md", "utf8");
+  for (const s of ["npm run -s check-scenes -- videos/<slug>/script.json", "--sheet", ".claude/agents/scene-reviewer.md"]) expect(md).toContain(s);
+  expect(readFileSync("AGENTS.md", "utf8")).toContain("npm run check-scenes");
 });

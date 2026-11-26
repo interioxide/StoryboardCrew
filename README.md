@@ -36,7 +36,7 @@ Every stage writes a file in `videos/<slug>/`, so you can read or edit any stage
 |---|---|---|
 | `brief.md` | `npm run new-video` | topic and date |
 | `research.md` | researcher | angle, facts with URLs, conflicts, hook ideas |
-| `script.md` | scriptwriter | hook, beats with sources, outro, measured Checks, `Status: draft/approved` |
+| `script.md` | scriptwriter | hook, beats with sources, optional outro, measured Checks, `Status: draft/approved` |
 | `script.json` | scene-director + publisher | scenes and upload metadata, the input to the render pipeline |
 
 ## Requirements
@@ -68,7 +68,7 @@ Your channel and mascot live in **one file**: `config/channel.json`. It ships wi
     "name": "Curious Bits",                   // used in descriptions and tone
     "tagline": "Small facts, big stories",
     "audience": "curious teens and adults, 13+",  // sets the research and writing level
-    "outroLine": "Follow for one more fact tomorrow.",
+    "outroLine": "Follow for one more fact tomorrow.", // the last line of each description (videos loop instead of saying it)
     "hashtagsAlways": ["#shorts", "#history"] // added to every video
   },
   "mascot": {
@@ -179,6 +179,21 @@ You get, in `videos/<slug>/`:
 | `render/` | working files and caches (not committed). Change only style, music or templates and the next render skips the voice and timing steps. |
 
 A 55 s Short renders in about a minute on an M1. After `npm run setup-render`, nothing needs the internet.
+
+### Endings loop
+
+Scripts end on the payoff, worded so the video flows back into the hook when Shorts replays it. There is no separate "follow" scene: a small **+ Follow** badge with the channel name pops in over the last 1.5 s, and `channel.outroLine` goes at the end of the description. A script that still has an `## Outro` (or that you ask for one) renders it as before, without the badge.
+
+### 3D (Blender) scenes are checked before they render
+
+In 3D mode every scene is a Blender script (`videos/<slug>/scenes/<id>.py`) built with `assets/blender/studio.py`. Before any frame renders, `studio.audit()` checks the scene and stops with `AUDIT FAILED <scene>: …` if a character floats or sinks, stands inside a solid object, a prop hangs in mid-air, a subject leaves the frame, a head sits under the headline or captions, or the script doesn't say what it shows (`studio.story(...)`). Too many props unrelated to the line print warnings.
+
+```bash
+npm run check-scenes -- videos/<slug>/script.json          # audit every scene (no render)
+npm run check-scenes -- videos/<slug>/script.json --sheet  # + render/review/sheet.png: 3 frames per scene
+```
+
+`/make-video` runs both: failing scenes go back to the blender-artist, and a scene-reviewer agent checks the sheet for scenes that don't show their line or contain unrelated objects. A video can't mix Blender and non-Blender scenes.
 
 ### Music and sound effects
 
