@@ -1,8 +1,9 @@
-"""Reusable headless Blender 5.x PBR studio helpers for vertical 9:16 shorts.
+"""Reusable headless Blender 5.x PBR studio helpers for story-driven 9:16 shorts.
 
-Inspired by semi-realistic PBR explainer shorts: AgX tone mapping, 3-point
-studio/cinematic lighting, Principled BSDF materials (subsurface skin, marble,
-glass, brushed metal, terracotta), smooth camera rigs, and articulated 3D human figures.
+Provides AgX Filmic color management, story-matched lighting moods, Principled BSDF
+PBR materials (subsurface skin, marble, metal, glass/water, translucent steam/smoke,
+emissive fire), architectural & prop builders (columns, arches, vessels, coins, trees),
+expressive costumed 3D characters with hand-held prop sockets, and smooth DOF cameras.
 """
 
 import argparse
@@ -35,7 +36,6 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
     scene.render.resolution_y = height
     scene.render.resolution_percentage = 100
 
-    # Blender 5.x uses BLENDER_EEVEE (EEVEE Next); fall back gracefully if needed.
     avail = {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
     if engine == "cycles" and "CYCLES" in avail:
         scene.render.engine = "CYCLES"
@@ -51,7 +51,6 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
         scene.render.engine = "BLENDER_EEVEE_NEXT"
         scene.eevee.taa_render_samples = samples
 
-    # Filmic / AgX color management for crisp PBR contrast
     try:
         scene.view_settings.view_transform = "AgX"
         scene.view_settings.look = "AgX - Medium High Contrast"
@@ -62,6 +61,7 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
 
 
 def setup_world(mood="studio"):
+    """Story-matched gradient sky/backdrop + 3-point PBR lighting."""
     scene = bpy.context.scene
     world = bpy.data.worlds.new("StudioWorld")
     scene.world = world
@@ -77,9 +77,12 @@ def setup_world(mood="studio"):
 
     palettes = {
         "studio": ((0.18, 0.34, 0.54, 1.0), (0.48, 0.74, 0.94, 1.0), 0.9),
-        "golden": ((0.42, 0.24, 0.14, 1.0), (0.96, 0.68, 0.40, 1.0), 1.0),
+        "golden": ((0.44, 0.25, 0.14, 1.0), (0.96, 0.68, 0.40, 1.0), 1.0),
         "daylight": ((0.35, 0.56, 0.82, 1.0), (0.78, 0.88, 0.98, 1.0), 1.0),
         "dramatic": ((0.03, 0.05, 0.10, 1.0), (0.14, 0.20, 0.32, 1.0), 0.7),
+        "night": ((0.01, 0.02, 0.05, 1.0), (0.06, 0.10, 0.22, 1.0), 0.55),
+        "interior-warm": ((0.14, 0.08, 0.04, 1.0), (0.36, 0.22, 0.12, 1.0), 0.65),
+        "space": ((0.003, 0.005, 0.012, 1.0), (0.015, 0.025, 0.06, 1.0), 0.4),
     }
     lo, hi, strength = palettes.get(mood, palettes["studio"])
     ramp.color_ramp.elements[0].position = 0.0
@@ -93,7 +96,6 @@ def setup_world(mood="studio"):
     nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
-    # 3-point PBR studio lighting
     def area_light(name, loc, target, energy, size, color):
         ld = bpy.data.lights.new(name, type="AREA")
         ld.energy = energy
@@ -110,10 +112,14 @@ def setup_world(mood="studio"):
         area_light("KeyLight", (6, -5, 7), (0, 0, 1.5), 1100, 4.0, (1.0, 0.86, 0.68))
         area_light("FillLight", (-6, -3, 4), (0, 0, 1.5), 260, 5.0, (0.72, 0.84, 1.0))
         area_light("RimLight", (-3, 7, 5), (0, 0, 1.8), 650, 3.0, (1.0, 0.75, 0.48))
-    elif mood == "dramatic":
-        area_light("KeyLight", (5, -4, 6), (0, 0, 1.5), 950, 2.6, (0.95, 0.90, 1.0))
-        area_light("FillLight", (-6, -2, 3), (0, 0, 1.2), 140, 4.5, (0.45, 0.62, 1.0))
-        area_light("RimLight", (0, 7, 5), (0, 0, 1.8), 800, 2.5, (1.0, 0.72, 0.45))
+    elif mood in ("dramatic", "night", "space"):
+        area_light("KeyLight", (5, -4, 6), (0, 0, 1.5), 950, 2.4, (0.95, 0.90, 1.0))
+        area_light("FillLight", (-6, -2, 3), (0, 0, 1.2), 140, 4.5, (0.42, 0.60, 1.0))
+        area_light("RimLight", (0, 7, 5), (0, 0, 1.8), 850, 2.2, (1.0, 0.72, 0.45))
+    elif mood == "interior-warm":
+        area_light("KeyLight", (4, -4, 5), (0, 0, 1.4), 780, 3.2, (1.0, 0.78, 0.52))
+        area_light("FillLight", (-5, -3, 3.5), (0, 0, 1.4), 220, 4.5, (0.76, 0.82, 0.96))
+        area_light("RimLight", (-2, 6, 4.5), (0, 0, 1.6), 420, 2.8, (1.0, 0.68, 0.38))
     else:
         area_light("KeyLight", (5.5, -5.5, 7.0), (0, 0, 1.5), 950, 4.5, (1.0, 0.97, 0.92))
         area_light("FillLight", (-6.0, -3.5, 4.5), (0, 0, 1.5), 340, 5.5, (0.82, 0.90, 1.0))
@@ -123,7 +129,6 @@ def setup_world(mood="studio"):
 def hex_to_rgba(h, alpha=1.0):
     h = h.lstrip("#")
     r, g, b = (int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
-    # Convert sRGB to linear for Blender Principled BSDF
     lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
     return (lin(r), lin(g), lin(b), alpha)
 
@@ -139,6 +144,7 @@ def make_pbr_material(
     noise_bump=0.0,
     noise_scale=12.0,
     emission=0.0,
+    alpha=1.0,
 ):
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
@@ -148,6 +154,8 @@ def make_pbr_material(
     bsdf.inputs["Base Color"].default_value = rgba
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    if "Alpha" in bsdf.inputs and alpha < 1.0:
+        bsdf.inputs["Alpha"].default_value = alpha
     if "Subsurface Weight" in bsdf.inputs and subsurface > 0:
         bsdf.inputs["Subsurface Weight"].default_value = subsurface
         if "Subsurface Scale" in bsdf.inputs:
@@ -169,6 +177,21 @@ def make_pbr_material(
         nt.links.new(tex.outputs["Fac"], bump.inputs["Height"])
         nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
+
+
+def make_steam_material(name="SteamMat", color="#F5F3EE", alpha=0.22):
+    """Soft translucent wispy steam/smoke material (never opaque solid spheres)."""
+    return make_pbr_material(name, color=color, roughness=0.95, alpha=alpha)
+
+
+def make_water_material(name="WaterMat", color="#2B8FA8", roughness=0.08, alpha=0.78):
+    """Glossy rippled water/liquid material."""
+    return make_pbr_material(name, color=color, roughness=roughness, transmission=0.65, ior=1.333, noise_bump=0.06, noise_scale=24, alpha=alpha)
+
+
+def make_fire_material(name="FireMat", color="#FF7A1A", strength=4.5):
+    """Warm glowing ember/flame material."""
+    return make_pbr_material(name, color=color, roughness=0.4, emission=strength)
 
 
 def set_smooth(obj, subdiv=0):
@@ -215,6 +238,24 @@ def add_sphere(name, loc, radius, mat, scale=(1, 1, 1)):
     return obj
 
 
+def add_cone(name, loc, radius1, radius2, depth, mat, vertices=28, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius1, radius2=radius2, depth=depth, location=loc, rotation=rot)
+    obj = bpy.context.active_object
+    obj.name = name
+    set_smooth(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def add_torus(name, loc, major_radius, minor_radius, mat, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major_radius, minor_radius=minor_radius, location=loc, rotation=rot)
+    obj = bpy.context.active_object
+    obj.name = name
+    set_smooth(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
 def add_ground(color="#A6825B", roughness=0.78, noise_bump=0.14, size=60):
     bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, 0))
     g = bpy.context.active_object
@@ -222,6 +263,98 @@ def add_ground(color="#A6825B", roughness=0.78, noise_bump=0.14, size=60):
     mat = make_pbr_material("GroundMat", color=color, roughness=roughness, noise_bump=noise_bump, noise_scale=8.0)
     g.data.materials.append(mat)
     return g
+
+
+def add_column(name, loc, height=3.4, radius=0.22, mat=None):
+    """Classical architectural column with plinth, torus base, shaft, and Doric/Tuscan capital."""
+    m = mat or make_pbr_material(f"{name}_Marble", "#EAE3D5", roughness=0.24, noise_bump=0.04)
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = loc
+    for o in (
+        add_box(f"{name}_Plinth", (0, 0, 0.10), (radius * 1.45, radius * 1.45, 0.10), m, bevel=0.02),
+        add_torus(f"{name}_BaseRing", (0, 0, 0.22), radius * 1.12, radius * 0.22, m),
+        add_cone(f"{name}_Shaft", (0, 0, 0.22 + (height - 0.48) / 2), radius, radius * 0.88, height - 0.48, m, 28),
+        add_torus(f"{name}_NeckRing", (0, 0, height - 0.24), radius * 0.98, radius * 0.18, m),
+        add_box(f"{name}_Cap", (0, 0, height - 0.10), (radius * 1.5, radius * 1.5, 0.10), m, bevel=0.02),
+    ):
+        o.parent = root
+    return root
+
+
+def add_coin(name, loc, radius=0.09, thickness=0.018, color="#E8BC4A", rot=(math.pi / 2, 0, 0)):
+    """Realistic flat metallic coin with raised rim (never a sphere)."""
+    m = make_pbr_material(f"{name}_Gold", color=color, roughness=0.18, metallic=0.94)
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = loc
+    root.rotation_euler = rot
+    disc = add_cylinder(f"{name}_Disc", (0, 0, 0), radius, thickness, m, 32)
+    rim = add_torus(f"{name}_Rim", (0, 0, 0), radius * 0.96, thickness * 0.55, m)
+    disc.parent = root
+    rim.parent = root
+    return root
+
+
+def add_vessel(name, loc, scale=1.0, color="#B85D3B", kind="amphora"):
+    """Curved terracotta/ceramic vessel (amphora, bowl, or goblet)."""
+    m = make_pbr_material(f"{name}_Clay", color=color, roughness=0.58, noise_bump=0.10, noise_scale=18)
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = loc
+    root.scale = (scale, scale, scale)
+    if kind == "bowl":
+        body = add_sphere(f"{name}_Body", (0, 0, 0.18), 0.24, m, scale=(1.0, 1.0, 0.55))
+        rim = add_torus(f"{name}_Rim", (0, 0, 0.26), 0.22, 0.025, m)
+        body.parent = root
+        rim.parent = root
+    else:
+        foot = add_cone(f"{name}_Foot", (0, 0, 0.16), 0.06, 0.16, 0.32, m, 24)
+        belly = add_sphere(f"{name}_Belly", (0, 0, 0.42), 0.20, m, scale=(1.0, 1.0, 1.25))
+        neck = add_cylinder(f"{name}_Neck", (0, 0, 0.68), 0.075, 0.22, m, 24)
+        lip = add_torus(f"{name}_Lip", (0, 0, 0.79), 0.09, 0.022, m)
+        for o in (foot, belly, neck, lip):
+            o.parent = root
+    return root
+
+
+def add_steam_plume(name, loc, frames=90, count=4, height=0.9, scale=0.12):
+    """Soft translucent rising steam wisps (replaces opaque floating balls)."""
+    mat = make_steam_material(f"{name}_Mat", alpha=0.18)
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = loc
+    for i in range(count):
+        s = add_sphere(f"{name}_Wisp_{i}", (0, 0, 0), scale * (0.8 + i * 0.22), mat, scale=(1.2, 1.0, 0.75))
+        s.parent = root
+        phase = i / max(1, count)
+        for f in (1, max(2, frames // 2), max(3, frames)):
+            t = ((f - 1) / max(1, frames - 1) + phase) % 1.0
+            s.location = (math.sin(t * math.pi * 2 + i) * 0.06, 0, t * height)
+            sc = 0.6 + t * 0.9
+            s.scale = (sc * 1.2, sc, sc * 0.75)
+            s.keyframe_insert("location", frame=f)
+            s.keyframe_insert("scale", frame=f)
+    return root
+
+
+def add_tree(name, loc, height=2.6, kind="cypress"):
+    """Story-ready PBR tree (Mediterranean cypress or leafy oak)."""
+    m_bark = make_pbr_material(f"{name}_Bark", "#4B3624", roughness=0.85, noise_bump=0.20)
+    m_leaf = make_pbr_material(f"{name}_Leaf", "#2E5A2C", roughness=0.72, noise_bump=0.16)
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = loc
+    trunk = add_cylinder(f"{name}_Trunk", (0, 0, height * 0.22), 0.11, height * 0.44, m_bark, 16)
+    trunk.parent = root
+    if kind == "cypress":
+        fol = add_cone(f"{name}_Crown", (0, 0, height * 0.62), 0.42, 0.06, height * 0.76, m_leaf, 20)
+        fol.parent = root
+    else:
+        for ox, oy, oz, r in ((0, 0, height * 0.68, 0.58), (-0.34, 0.12, height * 0.56, 0.40), (0.34, -0.10, height * 0.58, 0.42)):
+            c = add_sphere(f"{name}_Canopy_{oz:.2f}", (ox, oy, oz), r, m_leaf)
+            c.parent = root
+    return root
 
 
 def add_human_figure(
@@ -233,77 +366,131 @@ def add_human_figure(
     pants="#3B342E",
     hair="#2C221E",
     pose="standing",
+    expression="neutral",
+    costume="tunic",
+    accent="#D9A441",
     frames=90,
 ):
-    """Articulated semi-realistic stylized 3D human with subsurface skin and subtle animation."""
+    """Expressive, costumed 3D human figure with subsurface skin and hand socket (`root['hand_r']`).
+
+    Expressions: neutral | happy | surprised | worried | disgusted | determined | angry
+    Costumes: tunic | toga | suit | labcoat | armor | casual
+    Poses: standing | pointing | holding | surprised | thinking
+    """
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)
     root.location = loc
     root.rotation_euler = (0, 0, rot_z)
 
-    m_skin = make_pbr_material(f"{name}_Skin", color=skin, roughness=0.48, subsurface=0.35)
-    m_outfit = make_pbr_material(f"{name}_Outfit", color=outfit, roughness=0.78, noise_bump=0.06, noise_scale=28)
-    m_pants = make_pbr_material(f"{name}_Pants", color=pants, roughness=0.82)
-    m_hair = make_pbr_material(f"{name}_Hair", color=hair, roughness=0.62)
-    m_eye = make_pbr_material(f"{name}_Eye", color="#141418", roughness=0.12)
-    m_sclera = make_pbr_material(f"{name}_Sclera", color="#F4F4F0", roughness=0.2)
+    m_skin = make_pbr_material(f"{name}_Skin", color=skin, roughness=0.46, subsurface=0.38)
+    m_outfit = make_pbr_material(f"{name}_Outfit", color=outfit, roughness=0.76, noise_bump=0.06, noise_scale=28)
+    m_accent = make_pbr_material(f"{name}_Accent", color=accent, roughness=0.35, metallic=0.5 if costume in ("toga", "armor") else 0.0)
+    m_pants = make_pbr_material(f"{name}_Pants", color=pants, roughness=0.80)
+    m_hair = make_pbr_material(f"{name}_Hair", color=hair, roughness=0.60)
+    m_eye = make_pbr_material(f"{name}_Eye", color="#141418", roughness=0.10)
+    m_sclera = make_pbr_material(f"{name}_Sclera", color="#F6F6F2", roughness=0.18)
 
     def part(obj, parent=root):
         obj.parent = parent
         return obj
 
-    # Legs + Pelvis (connected cleanly with no gaps)
-    part(add_sphere(f"{name}_Pelvis", (0, 0, 0.84), 0.21, m_pants, scale=(1.05, 0.72, 0.78)))
-    for sx, tag in ((-0.105, "L"), (0.105, "R")):
-        part(add_cylinder(f"{name}_Leg_{tag}", (sx, 0, 0.46), 0.082, 0.78, m_pants, 24))
-        part(add_box(f"{name}_Shoe_{tag}", (sx, -0.045, 0.06), (0.088, 0.14, 0.06), m_hair, bevel=0.025))
+    # Legs + Pelvis
+    part(add_sphere(f"{name}_Pelvis", (0, 0, 0.84), 0.20, m_pants, scale=(1.05, 0.72, 0.78)))
+    for sx, tag in ((-0.10, "L"), (0.10, "R")):
+        part(add_cylinder(f"{name}_Leg_{tag}", (sx, 0, 0.45), 0.078, 0.78, m_pants, 24))
+        part(add_box(f"{name}_Shoe_{tag}", (sx, -0.045, 0.055), (0.085, 0.135, 0.055), m_hair, bevel=0.025))
 
-    # Torso (clean beveled rounded chest/waist + shoulders so arms connect seamlessly)
-    torso = part(add_box(f"{name}_Torso", (0, 0, 1.15), (0.23, 0.145, 0.31), m_outfit, bevel=0.075))
-    part(add_sphere(f"{name}_ShoulderL", (-0.23, 0, 1.36), 0.085, m_outfit))
-    part(add_sphere(f"{name}_ShoulderR", (0.23, 0, 1.36), 0.085, m_outfit))
+    # Torso + Costume details
+    part(add_box(f"{name}_Torso", (0, 0, 1.15), (0.22, 0.14, 0.31), m_outfit, bevel=0.075))
+    part(add_sphere(f"{name}_ShoulderL", (-0.22, 0, 1.36), 0.082, m_outfit))
+    part(add_sphere(f"{name}_ShoulderR", (0.22, 0, 1.36), 0.082, m_outfit))
+    if costume == "toga":
+        # Draped imperial sash + laurel/gold trim
+        part(add_box(f"{name}_Sash", (0.02, -0.13, 1.15), (0.085, 0.03, 0.34), m_accent, bevel=0.015, rot=(0, 0.55, 0)))
+        part(add_cylinder(f"{name}_TunicSkirt", (0, 0, 0.76), 0.23, 0.32, m_outfit, 24))
+    elif costume == "suit":
+        part(add_box(f"{name}_Tie", (0, -0.145, 1.16), (0.032, 0.015, 0.20), m_accent, bevel=0.008))
+    elif costume == "labcoat":
+        part(add_box(f"{name}_CoatHem", (0, 0.01, 0.78), (0.23, 0.15, 0.24), m_outfit, bevel=0.04))
+    elif costume == "armor":
+        part(add_box(f"{name}_Chestplate", (0, -0.02, 1.20), (0.23, 0.155, 0.22), m_accent, bevel=0.04))
 
-    # Neck & Head (smooth sculpted oval with facial features)
-    part(add_cylinder(f"{name}_Neck", (0, 0, 1.49), 0.068, 0.16, m_skin, 20))
-    head = part(add_sphere(f"{name}_Head", (0, 0, 1.67), 0.175, m_skin, scale=(0.88, 0.94, 1.08)))
-    # Nose, Ears, Eyes, Eyebrows, Mouth parented to head so head turns smoothly
-    part(add_sphere(f"{name}_Nose", (0, -0.165, -0.01), 0.025, m_skin, scale=(0.8, 1.25, 1.1)), head)
-    for sx, tag in ((-0.15, "L"), (0.15, "R")):
-        part(add_sphere(f"{name}_Ear_{tag}", (sx, 0.0, 0.0), 0.032, m_skin, scale=(0.55, 0.85, 1.2)), head)
-    for sx, tag in ((-0.055, "L"), (0.055, "R")):
-        part(add_sphere(f"{name}_EyeW_{tag}", (sx, -0.140, 0.025), 0.024, m_sclera), head)
-        part(add_sphere(f"{name}_EyeP_{tag}", (sx, -0.158, 0.025), 0.013, m_eye), head)
-        part(add_box(f"{name}_Brow_{tag}", (sx, -0.152, 0.062), (0.030, 0.012, 0.009), m_hair, bevel=0.004), head)
-    part(add_box(f"{name}_Mouth", (0, -0.155, -0.065), (0.042, 0.012, 0.010), m_eye, bevel=0.004), head)
-    part(add_sphere(f"{name}_Hair", (0, 0.018, 0.055), 0.182, m_hair, scale=(0.91, 0.97, 0.86)), head)
+    # Neck & Head with expressive face
+    part(add_cylinder(f"{name}_Neck", (0, 0, 1.49), 0.065, 0.15, m_skin, 20))
+    head = part(add_sphere(f"{name}_Head", (0, 0, 1.67), 0.172, m_skin, scale=(0.88, 0.94, 1.08)))
+    part(add_sphere(f"{name}_Nose", (0, -0.162, -0.01), 0.024, m_skin, scale=(0.8, 1.25, 1.1)), head)
+    for sx, tag in ((-0.148, "L"), (0.148, "R")):
+        part(add_sphere(f"{name}_Ear_{tag}", (sx, 0.0, 0.0), 0.030, m_skin, scale=(0.55, 0.85, 1.2)), head)
 
-    # Articulated Arms pivoted at shoulders (hands parented to arms so they never float)
+    brow_tilt = {
+        "worried": 0.26, "disgusted": -0.22, "angry": -0.32, "determined": -0.18, "surprised": 0.12,
+    }.get(expression, 0.0)
+    brow_z = 0.072 if expression == "surprised" else 0.062
+    for sx, tag in ((-0.054, "L"), (0.054, "R")):
+        eye_s = 1.18 if expression == "surprised" else 1.0
+        part(add_sphere(f"{name}_EyeW_{tag}", (sx, -0.138, 0.025), 0.024 * eye_s, m_sclera), head)
+        part(add_sphere(f"{name}_EyeP_{tag}", (sx, -0.157, 0.025), 0.013 * eye_s, m_eye), head)
+        tilt = brow_tilt if sx < 0 else -brow_tilt
+        part(add_box(f"{name}_Brow_{tag}", (sx, -0.150, brow_z), (0.030, 0.011, 0.008), m_hair, bevel=0.003, rot=(0, tilt, 0)), head)
+
+    # Expressive mouth
+    if expression == "surprised":
+        part(add_sphere(f"{name}_Mouth", (0, -0.153, -0.065), 0.024, m_eye, scale=(0.85, 0.5, 1.2)), head)
+    elif expression == "happy":
+        part(add_torus(f"{name}_Mouth", (0, -0.152, -0.052), 0.034, 0.008, m_eye, rot=(math.pi / 2, 0, 0)), head)
+    elif expression in ("worried", "disgusted"):
+        part(add_box(f"{name}_Mouth", (0, -0.154, -0.068), (0.038, 0.011, 0.008), m_eye, bevel=0.004, rot=(0, 0.12, 0)), head)
+    else:
+        part(add_box(f"{name}_Mouth", (0, -0.154, -0.066), (0.036, 0.010, 0.008), m_eye, bevel=0.004), head)
+
+    part(add_sphere(f"{name}_Hair", (0, 0.018, 0.055), 0.180, m_hair, scale=(0.91, 0.97, 0.86)), head)
+    if costume == "toga":
+        part(add_torus(f"{name}_Wreath", (0, 0.0, 0.085), 0.165, 0.016, m_accent), head)
+
+    # Articulated Arms pivoted at shoulders with hand sockets
     def make_arm(side_x, tag, rot_x, rot_y):
         pivot = bpy.data.objects.new(f"{name}_ArmPivot_{tag}", None)
         bpy.context.collection.objects.link(pivot)
         pivot.parent = root
         pivot.location = (side_x, 0, 1.36)
         pivot.rotation_euler = (rot_x, rot_y, 0)
-        part(add_cylinder(f"{name}_Arm_{tag}", (0, 0, -0.25), 0.062, 0.50, m_outfit, 20), pivot)
-        part(add_sphere(f"{name}_Hand_{tag}", (0, 0, -0.52), 0.056, m_skin), pivot)
-        return pivot
+        part(add_cylinder(f"{name}_Arm_{tag}", (0, 0, -0.24), 0.058, 0.48, m_outfit, 20), pivot)
+        hand = part(add_sphere(f"{name}_Hand_{tag}", (0, 0, -0.50), 0.054, m_skin), pivot)
+        return pivot, hand
 
-    arm_l = make_arm(-0.26, "L", 0.05, 0.12)
-    r_rx, r_ry = (-0.95, -0.25) if pose in ("pointing", "holding") else (0.05, -0.12)
-    arm_r = make_arm(0.26, "R", r_rx, r_ry)
+    l_rx, l_ry = (-0.55, 0.25) if pose == "surprised" else (0.05, 0.12)
+    r_rx, r_ry = (
+        (-1.15, -0.18) if pose in ("pointing", "holding")
+        else (-0.55, -0.25) if pose == "surprised"
+        else (-0.75, 0.35) if pose == "thinking"
+        else (0.05, -0.12)
+    )
+    arm_l, _ = make_arm(-0.25, "L", l_rx, l_ry)
+    arm_r, hand_r = make_arm(0.25, "R", r_rx, r_ry)
 
     # Subtle life animation: breathing + head turn + arm gesture
-    for f, dz, rz in ((1, 0.0, 0.0), (max(2, frames // 2), 0.012, 0.09), (max(3, frames), 0.0, -0.04)):
+    for f, dz, rz in ((1, 0.0, 0.0), (max(2, frames // 2), 0.012, 0.08), (max(3, frames), 0.0, -0.04)):
         head.location.z = 1.67 + dz
         head.rotation_euler.z = rz
         head.keyframe_insert("location", frame=f)
         head.keyframe_insert("rotation_euler", frame=f)
-        arm_l.rotation_euler.x = 0.05 + dz * 4.0
+        arm_l.rotation_euler.x = l_rx + dz * 4.0
         arm_l.keyframe_insert("rotation_euler", frame=f)
-        arm_r.rotation_euler.x = r_rx - dz * 6.0
+        arm_r.rotation_euler.x = r_rx - dz * 5.0
         arm_r.keyframe_insert("rotation_euler", frame=f)
 
+    # Store hand_r reference name for scripts that want to parent a held prop directly to the hand
+    root["hand_r_name"] = hand_r.name
     return root
+
+
+def attach_to_hand(person_root, prop_obj, offset=(0.0, -0.06, -0.02)):
+    """Parent a prop (coin, jug, tool) directly to a character's right hand so it never floats."""
+    hand_name = person_root.get("hand_r_name")
+    hand = bpy.data.objects.get(hand_name) if hand_name else None
+    if hand:
+        prop_obj.parent = hand
+        prop_obj.location = offset
 
 
 def add_camera(loc_start, loc_end, target_start, target_end, frames=90, lens=45, dof_dist=None, fstop=2.8):
