@@ -52,9 +52,9 @@ export const TopHeadline: React.FC<{ text: string; at: number; plan: RenderPlan;
 export const Pop: React.FC<{ at: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ at, children, style }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const s = spring({ frame: frame - at, fps, config: { damping: 9, stiffness: 160 } });
+  const s = spring({ frame: frame - at, fps, config: { damping: 14, stiffness: 360, mass: 0.6 } });
   return (
-    <div style={{ ...style, opacity: frame < at ? 0 : interpolate(s, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }), scale: String(0.6 + 0.4 * s) }}>
+    <div style={{ ...style, opacity: frame < at ? 0 : interpolate(s, [0, 0.25], [0, 1], { extrapolateRight: "clamp" }), scale: String(0.76 + 0.24 * s) }}>
       {children}
     </div>
   );

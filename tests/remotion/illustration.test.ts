@@ -35,6 +35,27 @@ test("layerAnimationCss sizes root svg to 100%, applies 3-plane parallax, hides 
   expect(after).not.toMatch(/#s2-layer-arrows\s+\*\s*\{[^}]*opacity:/);
 });
 
+test("layerAnimationCss pops main and accent layers in snappily within 10 frames of revealAt", () => {
+  const css = layerAnimationCss("s2", 13, 30, 3, 0.2);
+  for (const layer of ["layer-mid", "layer-main", "layer-accent-1", "layer-accent-2", "layer-pulse", "layer-arrows"]) {
+    const match = css.match(new RegExp(`#s2-${layer}\\s*\\{[^}]*opacity:\\s*([0-9.]+)`));
+    expect(match, `missing opacity for ${layer}`).toBeTruthy();
+    expect(Number(match![1]), `${layer} should be opaque by revealAt+10`).toBeGreaterThanOrEqual(0.9);
+  }
+});
+
+test("layerAnimationCss drives within-scene action layers (spin, drop, split-left, split-right)", () => {
+  const before = layerAnimationCss("s4", 0, 30, 3, 0);
+  expect(before).toMatch(/#s4-layer-drop\s*\{[^}]*opacity:\s*0/);
+  expect(before).toMatch(/#s4-layer-split-left\s*\{[^}]*translateX\(-?0\.00px\)/);
+
+  const after = layerAnimationCss("s4", 18, 30, 3, 0.4);
+  expect(after).toMatch(/#s4-layer-spin\s*\{[^}]*rotate\(43\.20deg\)/);
+  expect(after).toMatch(/#s4-layer-drop\s*\{[^}]*opacity:\s*1\.000/);
+  expect(after).toMatch(/#s4-layer-split-left\s*\{[^}]*translateX\(-\d+\.\d+px\)/);
+  expect(after).toMatch(/#s4-layer-split-right\s*\{[^}]*translateX\(\d+\.\d+px\)/);
+});
+
 test("characterEntrance uses scene-local frame so scenes 2+ still animate in after enterAt", () => {
   expect(characterEntrance(0, 3, 30)).toBe(0);
   expect(characterEntrance(2, 3, 30)).toBe(0);

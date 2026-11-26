@@ -1,12 +1,85 @@
 import React from "react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
+import { measureText } from "@remotion/layout-utils";
 import type { RenderPlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Illustration } from "./Illustration";
 import { Scene3D } from "./three/Scene3D";
-import { FitText } from "./templates/common";
+import { fitFontSize } from "./lib/fit";
+import { pickThumbnailAccentIndex, splitThumbnailLines } from "./lib/thumbnail";
+import { FONT, FONT_FAMILY } from "./theme";
 
-/** Full-canvas Moobly TV / 3D Diorama thumbnail: hero 2D SVG or 3D scene + dark top scrim + bold headline. */
+const THUMB_ACCENT = "#FFE14D";
+
+/** Compact 1–2 line thumbnail headline with accent-colored punch word that stays clear of the hero subject. */
+const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string }> = ({ text, color, outline }) => {
+  const lines = splitThumbnailLines(text);
+  const flatWords = lines.flat();
+  const accentIdx = pickThumbnailAccentIndex(flatWords);
+  const maxWidth = 960;
+  const maxLineHeight = lines.length === 1 ? 190 : 142;
+
+  const widthOf = (line: string, size: number) =>
+    measureText({ text: line, fontFamily: FONT_FAMILY, fontSize: size, fontWeight: "900" }).width;
+
+  const measure = (size: number) =>
+    Math.max(0, ...lines.map(words => widthOf(words.join(" "), size) * 1.06));
+  const { size } = fitFontSize(measure, maxWidth, maxLineHeight, 68);
+  const strokeWidth = Math.max(12, Math.round(size * 0.12));
+
+  let wordCursor = 0;
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        width: maxWidth,
+        fontFamily: FONT,
+        fontWeight: 900,
+        fontSize: size,
+        lineHeight: 1.02,
+        textAlign: "center",
+        letterSpacing: "-0.01em",
+      }}
+    >
+      {lines.map((words, li) => (
+        <div
+          key={li}
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "baseline",
+            gap: Math.round(size * 0.24),
+            whiteSpace: "nowrap",
+          }}
+        >
+          {words.map(w => {
+            const idx = wordCursor++;
+            const isAccent = idx === accentIdx;
+            return (
+              <span
+                key={idx}
+                style={{
+                  color: isAccent ? THUMB_ACCENT : color,
+                  WebkitTextStroke: `${strokeWidth}px ${outline}`,
+                  paintOrder: "stroke fill",
+                  filter: "drop-shadow(0 10px 16px rgba(0,0,0,0.52))",
+                }}
+              >
+                {w}
+              </span>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** Full-canvas 2D/3D thumbnail: hero scene + light top scrim + crisp 1–2 line accented headline. */
 export const Thumbnail: React.FC<RenderPlan> = plan => {
   const hero = plan.heroIllustration;
   const hero3d = plan.heroScene3d;
@@ -56,33 +129,25 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(180deg, rgba(15,18,28,0.84) 0%, rgba(15,18,28,0.42) 38%, rgba(15,18,28,0) 64%)",
+            "linear-gradient(180deg, rgba(15,18,28,0.56) 0%, rgba(15,18,28,0.24) 26%, rgba(15,18,28,0) 48%)",
         }}
       />
       <div
         style={{
           position: "absolute",
-          top: 250,
+          top: 220,
           left: 60,
           width: 960,
-          height: 500,
+          height: 300,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <FitText
+        <ThumbnailHeadline
           text={plan.thumbnailText}
-          width={960}
-          max={220}
-          min={96}
-          lines={2}
           color={plan.style.textColor}
-          style={{
-            WebkitTextStroke: `20px ${plan.style.textOutline}`,
-            paintOrder: "stroke fill",
-            filter: "drop-shadow(0 12px 18px rgba(0,0,0,0.45))",
-          }}
+          outline={plan.style.textOutline}
         />
       </div>
     </AbsoluteFill>

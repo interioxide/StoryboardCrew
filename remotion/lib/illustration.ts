@@ -7,7 +7,7 @@ const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
 /** Deterministic spring entrance (0..1) for a character using scene-local frame. */
 export function characterEntrance(sceneFrame: number, enterAt: number, fps: number): number {
   if (sceneFrame < enterAt) return 0;
-  return spring({ frame: sceneFrame - enterAt, fps, config: { damping: 11, stiffness: 150 } });
+  return spring({ frame: sceneFrame - enterAt, fps, config: { damping: 14, stiffness: 360, mass: 0.6 } });
 }
 
 /** Deterministic camera zoom/pan/shake for a scene illustration over progress 0..1. */
@@ -57,7 +57,9 @@ export function rootSvgSizeCss(sceneId: string): string {
 /**
  * Generates deterministic per-frame CSS targeting the scene's scoped SVG layer IDs:
  * `#<id>-layer-bg`, `#<id>-layer-mid`, `#<id>-layer-main`, `#<id>-layer-accent-1`,
- * `#<id>-layer-accent-2`, `#<id>-layer-pulse`, and `#<id>-layer-arrows`.
+ * `#<id>-layer-accent-2`, `#<id>-layer-pulse`, `#<id>-layer-arrows`,
+ * plus action layers `#<id>-layer-spin`, `#<id>-layer-drop`,
+ * `#<id>-layer-split-left`, and `#<id>-layer-split-right`.
  * Includes 3-plane parallax separation across bg / mid / main.
  */
 export function layerAnimationCss(
@@ -70,25 +72,36 @@ export function layerAnimationCss(
   const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const pop = (delay: number) => {
     const f = frame - (revealAt + delay);
-    if (f < 0) return { opacity: 0, scale: 0.72 };
-    const s = spring({ frame: f, fps, config: { damping: 10, stiffness: 165 } });
-    return { opacity: clamp01(s * 2.5), scale: 0.72 + 0.28 * s };
+    if (f < 0) return { opacity: 0, scale: 0.84 };
+    const s = spring({ frame: f, fps, config: { damping: 14, stiffness: 380, mass: 0.6 } });
+    return { opacity: clamp01(s * 3.5), scale: 0.84 + 0.16 * s };
   };
 
   const p = clamp01(progress);
   const bgParallaxX = -10 * p;
   const midParallaxX = 12 * p;
-  const midOpacity = clamp01((frame - Math.max(0, revealAt - 2)) / 10);
-  const midLift = (1 - midOpacity) * 18;
+  const midOpacity = clamp01((frame - Math.max(0, revealAt - 2)) / 4);
+  const midLift = (1 - midOpacity) * 12;
   const main = pop(0);
-  const a1 = pop(8);
-  const a2 = pop(16);
+  const a1 = pop(3);
+  const a2 = pop(6);
   const float1 = Math.sin(frame / 14) * 5;
   const float2 = Math.cos(frame / 16) * 6;
   const pulseScale = 1 + 0.045 * Math.sin(frame / 7);
-  const pulseOpacity = frame < revealAt + 4 ? 0 : clamp01((frame - (revealAt + 4)) / 8);
-  const arrowOpacity = frame < revealAt + 10 ? 0 : clamp01((frame - (revealAt + 10)) / 10);
+  const pulseOpacity = frame < revealAt + 2 ? 0 : clamp01((frame - (revealAt + 2)) / 4);
+  const arrowOpacity = frame < revealAt + 4 ? 0 : clamp01((frame - (revealAt + 4)) / 5);
   const dashOffset = Math.round(-frame * 2.2);
+
+  // Within-scene action animations (gears spinning, impact drops, shattering splits)
+  const spinDeg = (frame * 2.4) % 360;
+  const dropF = frame - revealAt;
+  const dropS = dropF < 0 ? 0 : spring({ frame: dropF, fps, config: { damping: 12, stiffness: 320, mass: 0.7 } });
+  const dropOpacity = dropF < 0 ? 0 : clamp01(dropS * 4);
+  const dropY = (1 - dropS) * -110;
+  const splitF = frame - (revealAt + 2);
+  const splitS = splitF < 0 ? 0 : spring({ frame: splitF, fps, config: { damping: 13, stiffness: 260, mass: 0.7 } });
+  const splitX = splitS * 34;
+  const splitDeg = splitS * 6;
 
   return `
 ${rootSvgSizeCss(sceneId)}
@@ -128,5 +141,26 @@ ${rootSvgSizeCss(sceneId)}
 }
 #${safe}-layer-arrows * {
   stroke-dashoffset: ${dashOffset};
+}
+#${safe}-layer-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(${spinDeg.toFixed(2)}deg);
+}
+#${safe}-layer-drop {
+  opacity: ${dropOpacity.toFixed(3)};
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateY(${dropY.toFixed(2)}px);
+}
+#${safe}-layer-split-left {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateX(${(-splitX).toFixed(2)}px) rotate(${(-splitDeg).toFixed(2)}deg);
+}
+#${safe}-layer-split-right {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateX(${splitX.toFixed(2)}px) rotate(${splitDeg.toFixed(2)}deg);
 }`;
 }

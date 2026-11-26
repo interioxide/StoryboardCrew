@@ -15,9 +15,9 @@ Read the sheet image. Ignore that it is small and low-sample (noise is expected)
 
 ## For every scene, answer four questions
 1. **Does it show the line?** The action or object the narration names must be visible and readable (e.g. "stomped clean in tubs" needs someone standing in a tub; "held a coin to his nose" needs the coin at the face; a 2D escalation beat needs the concrete action/object).
-2. **Is anything wrong physically or compositionally?** Floating or sunk objects, characters inside furniture, awkward 2D edge tangents, a subject cut off by the frame edge, steam that looks like solid balls, or an unreadable prop.
+2. **Is anything wrong physically or compositionally?** Floating or sunk objects, characters inside furniture, awkward 2D edge tangents (poles/flags piercing behind heads), a subject cut off by the frame edge, steam that looks like solid balls, an unreadable prop, **2D blank solid lower-third slabs (`y: 1300..1920` with zero foreground continuation)**, **tiny/occluded SVG text**, or stiff faceless trapezoid crowds.
 3. **Is anything unrelated to the story?** Props that don't belong to this line or place (filler jars, random fires or coin stacks), or a modern object in a historical scene.
-4. **Does world continuity hold?** Consecutive scenes in the same location/experiment should share consistent ground, sky, lighting, and hero landmarks (no jarring color/world reset between cuts).
+4. **Does world continuity hold?** Consecutive scenes in the same location/experiment should share consistent ground, sky, lighting, stroke weights, character art style, and hero landmarks (no jarring color/world/style reset halfway through or on the final scene).
 
 ## Output: `videos/<slug>/render/review/review.md`
 

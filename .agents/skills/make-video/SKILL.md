@@ -64,7 +64,7 @@ Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug
 
 ## 5. Visuals (2D illustrator or 3D Blender artist)
 - **In `2d` mode** (or if any scene has an `illustration` entry):
-  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
+  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/." Keep one cohesive art style across every scene (prefer a single illustrator pass, or share an explicit palette/stroke/character spec if split so scenes never drift halfway through).
   2. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` (validates every SVG and builds a 2D contact sheet in `render/review/sheet.png`), then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Review videos/<slug>/render/review/sheet.png."
   3. If `render/review/review.md` has FIX scenes, send those notes to the **illustrator** once, then re-run `npm run -s check-scenes -- videos/<slug>/script.json`.
 - **In `3d` mode:**
