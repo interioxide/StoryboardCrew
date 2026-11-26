@@ -2,8 +2,10 @@ import React from "react";
 import { Card, Content, FitText, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
 import { FONT } from "../theme";
 
-/** Two cards side by side with a VS badge, or sleek top split badges when paired with a 2D illustration. */
-export const Split: React.FC<TemplateProps & { tags?: [string, string] }> = ({ scene, tags }) => {
+/** Two cards side by side with a divider badge (VS for head-to-head comparisons, → for then-vs-now). */
+export const Split: React.FC<TemplateProps & { tags?: [string, string]; badgeText?: string }> = ({
+  scene, tags, badgeText = "VS",
+}) => {
   const at = scene.revealFrames[0]!;
   const leftText = str(scene.templateProps.left);
   const rightText = str(scene.templateProps.right);
@@ -21,7 +23,7 @@ export const Split: React.FC<TemplateProps & { tags?: [string, string] }> = ({ s
       <div style={{ position: "absolute", top: 96, left: 40, width: 1000, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         {badge(leftText, tags?.[0], 0)}
         <Pop at={at + 12}>
-          <div style={{ width: 100, height: 100, borderRadius: "50%", backgroundColor: INK, color: "#FFF", border: "5px solid #FFF", fontFamily: FONT, fontWeight: 900, fontSize: 42, display: "flex", alignItems: "center", justifyContent: "center" }}>VS</div>
+          <div style={{ width: 100, height: 100, borderRadius: "50%", backgroundColor: INK, color: "#FFF", border: "5px solid #FFF", fontFamily: FONT, fontWeight: 900, fontSize: 42, display: "flex", alignItems: "center", justifyContent: "center" }}>{badgeText}</div>
         </Pop>
         {badge(rightText, tags?.[1], 8)}
       </div>
@@ -42,12 +44,12 @@ export const Split: React.FC<TemplateProps & { tags?: [string, string] }> = ({ s
         {side(leftText, tags?.[0], 0, "-3deg")}
         {side(rightText, tags?.[1], 10, "3deg")}
         <Pop at={at + 18} style={{ position: "absolute", left: 450 - 75, bottom: -40 }}>
-          <div style={{ width: 150, height: 150, borderRadius: "50%", backgroundColor: INK, color: "#fff", fontFamily: FONT, fontWeight: 900, fontSize: 64, display: "flex", alignItems: "center", justifyContent: "center" }}>VS</div>
+          <div style={{ width: 150, height: 150, borderRadius: "50%", backgroundColor: INK, color: "#fff", fontFamily: FONT, fontWeight: 900, fontSize: 64, display: "flex", alignItems: "center", justifyContent: "center" }}>{badgeText}</div>
         </Pop>
       </div>
     </Content>
   );
 };
 
-export const ComparisonSplit: React.FC<TemplateProps> = p => <Split {...p} />;
-export const ThenVsNow: React.FC<TemplateProps> = p => <Split {...p} tags={["THEN", "NOW"]} />;
+export const ComparisonSplit: React.FC<TemplateProps> = p => <Split {...p} badgeText="VS" />;
+export const ThenVsNow: React.FC<TemplateProps> = p => <Split {...p} tags={["THEN", "NOW"]} badgeText="→" />;
