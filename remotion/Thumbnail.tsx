@@ -3,18 +3,33 @@ import { AbsoluteFill } from "remotion";
 import type { RenderPlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Illustration } from "./Illustration";
+import { Scene3D } from "./three/Scene3D";
 import { FitText } from "./templates/common";
 
-/** Full-canvas Moobly TV–style thumbnail: hero 2D illustration + dark top scrim + bold headline. */
+/** Full-canvas Moobly TV / 3D Diorama thumbnail: hero 2D SVG or 3D scene + dark top scrim + bold headline. */
 export const Thumbnail: React.FC<RenderPlan> = plan => {
   const hero = plan.heroIllustration;
+  const hero3d = plan.heroScene3d;
   return (
     <AbsoluteFill>
-      <Background color={hero?.bgColor ?? plan.style.palette[0] ?? "#1B263B"} />
-      {hero && (
-        <div style={{ position: "absolute", top: 380, left: 0, width: 1080, height: 1400 }}>
-          <Illustration sceneId="thumb" svg={hero.svg} motion="none" revealAt={0} durationFrames={1} staticMode />
-        </div>
+      {hero3d ? (
+        <Scene3D
+          scene3d={hero3d.scene3d}
+          characters={hero3d.characters}
+          globalFrame={30}
+          revealAt={3}
+          durationFrames={90}
+          staticMode
+        />
+      ) : (
+        <>
+          <Background color={hero?.bgColor ?? plan.style.palette[0] ?? "#1B263B"} />
+          {hero && (
+            <div style={{ position: "absolute", top: 380, left: 0, width: 1080, height: 1400 }}>
+              <Illustration sceneId="thumb" svg={hero.svg} motion="none" revealAt={0} durationFrames={1} staticMode />
+            </div>
+          )}
+        </>
       )}
       <div
         style={{

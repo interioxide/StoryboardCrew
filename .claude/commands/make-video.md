@@ -1,6 +1,6 @@
 ---
-description: Research, script and plan one explainer short, ending with a validated videos/<slug>/script.json
-argument-hint: "<topic>" | --resume <slug>
+description: Research, script and plan one explainer short (2D SVG or 3D Three.js), ending with a validated videos/<slug>/script.json
+argument-hint: "<topic>" [--mode 2d|3d] | --resume <slug>
 ---
 
 Arguments: `$ARGUMENTS`

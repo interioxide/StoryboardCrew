@@ -32,7 +32,7 @@ test("new-video creates brief.md and prints the slug", () => {
   expect(code).toBe(0);
   expect(out).toEqual(["the-great-fire-of-london"]);
   expect(readFileSync(join(root, "videos/the-great-fire-of-london/brief.md"), "utf8"))
-    .toBe("# Brief\n\nTopic: The Great Fire of London\nDate: 2026-11-25\n");
+    .toBe("# Brief\n\nTopic: The Great Fire of London\nMode: 2d\nDate: 2026-11-25\n");
   main(["The Great Fire of London"], { root, today: "2026-11-25", log: s => out.push(s), err: () => {} });
   expect(out[1]).toBe("the-great-fire-of-london-2");
 });

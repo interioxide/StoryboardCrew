@@ -34,10 +34,12 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.json` has `illustration` entries with missing `assets/*.svg` files → step 5 (illustrator)
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` → step 7 (validate)
-- Otherwise the arguments are the topic. Run `npm run -s new-video -- "<topic>"`. It prints the slug and creates `videos/<slug>/brief.md`. If it fails, show the error and stop.
+- Otherwise the arguments are the topic (optionally including `--mode 2d` or `--mode 3d`).
+  - **Always ask 2D or 3D first:** If `--mode 2d` or `--mode 3d` was not already specified by the owner, stop and ask in one line: **"Should this video be 2D (SVG infographics) or 3D (Three.js world)?"** Wait for their answer before proceeding.
+  - Once you have the mode (`2d` or `3d`), run `npm run -s new-video -- --mode <2d|3d> "<topic>"`. It prints the slug and creates `videos/<slug>/brief.md` with `Mode: <2d|3d>`. If it fails, show the error and stop.
 - At any point, if an npm command or subagent reports `config/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
-Tell the owner the slug in one line.
+Tell the owner the slug and visual mode (`2D` or `3D`) in one line.
 
 ## 1. Research
 Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Research videos/<slug>/brief.md and write videos/<slug>/research.md." Report its one-line angle to the owner.
@@ -59,8 +61,9 @@ After approval, the narration is frozen.
 ## 4. Scenes
 Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. script.md is approved. Write videos/<slug>/script.json."
 
-## 5. Illustrations
-Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
+## 5. Illustrations (2D mode or hybrid scenes)
+If any scene in `videos/<slug>/script.json` has an `illustration` entry, run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/."
+If `visualMode` is `"3d"` and no scene defines `illustration`, skip directly to step 6.
 
 ## 6. Upload text
 Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Add metadata to videos/<slug>/script.json."

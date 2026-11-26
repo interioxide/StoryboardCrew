@@ -6,6 +6,7 @@ import { Background } from "./Background";
 import { Captions } from "./captions/Captions";
 import { CharacterCast } from "./characters/CharacterCast";
 import { Illustration } from "./Illustration";
+import { Scene3D } from "./three/Scene3D";
 import { TEMPLATES } from "./templates";
 import { musicVolumeProps } from "./lib/motion";
 import { LAYOUT } from "./theme";
@@ -17,20 +18,32 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const stage = LAYOUT.stage;
   return (
     <AbsoluteFill>
-      <Background color={scene.bgColor} />
-      {scene.illustration && (
-        <div style={{ position: "absolute", top: stage.top, left: stage.left, width: stage.width, height: stage.height }}>
-          <Illustration
-            sceneId={scene.id}
-            svg={scene.illustration.svg}
-            motion={scene.illustration.motion}
-            revealAt={revealAt}
-            durationFrames={scene.durationFrames}
-          />
-        </div>
-      )}
-      {scene.characters.length > 0 && (
-        <CharacterCast characters={scene.characters} frame={scene.startFrame + frame} sceneFrame={frame} revealAt={revealAt} />
+      {scene.scene3d ? (
+        <Scene3D
+          scene3d={scene.scene3d}
+          characters={scene.characters}
+          globalFrame={scene.startFrame + frame}
+          revealAt={revealAt}
+          durationFrames={scene.durationFrames}
+        />
+      ) : (
+        <>
+          <Background color={scene.bgColor} />
+          {scene.illustration && (
+            <div style={{ position: "absolute", top: stage.top, left: stage.left, width: stage.width, height: stage.height }}>
+              <Illustration
+                sceneId={scene.id}
+                svg={scene.illustration.svg}
+                motion={scene.illustration.motion}
+                revealAt={revealAt}
+                durationFrames={scene.durationFrames}
+              />
+            </div>
+          )}
+          {scene.characters.length > 0 && (
+            <CharacterCast characters={scene.characters} frame={scene.startFrame + frame} sceneFrame={frame} revealAt={revealAt} />
+          )}
+        </>
       )}
       {Template && <Template scene={scene} plan={plan} />}
       {scene.role !== "outro" && <Captions scene={scene} style={plan.style} />}

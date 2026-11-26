@@ -107,3 +107,11 @@ test("coordinator routes illustration errors to the illustrator agent", () => {
   expect(t).toContain(".claude/agents/illustrator.md");
   expect(t).toMatch(/illustration.*illustrator/i);
 });
+test("coordinator always asks 2D or 3D and scene-director documents scene3d", () => {
+  const skill = read(SKILL);
+  expect(skill).toMatch(/2D.*3D/i);
+  expect(skill).toContain("--mode <2d|3d>");
+  const sd = read(".claude/agents/scene-director.md");
+  expect(sd).toContain("visualMode");
+  expect(sd).toContain("scene3d");
+});
