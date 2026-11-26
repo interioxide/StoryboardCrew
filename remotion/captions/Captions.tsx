@@ -41,17 +41,22 @@ export const Captions: React.FC<{
         }}
       >
         {page.words.map((w, i) => {
-          const active = ms >= w.startMs && ms <= w.endMs;
+          const nextStart = page.words[i + 1]?.startMs ?? page.endMs;
+          const active = ms >= w.startMs && ms < Math.max(w.endMs, nextStart);
+          const spoken = ms >= w.startMs;
           return (
             <span
               key={i}
               style={{
                 display: "inline-block",
-                color: "#FFFFFF",
-                WebkitTextStroke: "8px #0A0A0D",
+                color: active ? "#FFE14D" : "#FFFFFF",
+                opacity: active ? 1 : spoken ? 0.96 : 0.88,
+                WebkitTextStroke: active ? "9px #0A0A0D" : "8px #0A0A0D",
                 paintOrder: "stroke fill",
-                textShadow: "0 4px 14px rgba(0,0,0,0.68)",
-                transform: active ? "scale(1.06)" : "scale(1)",
+                textShadow: active
+                  ? "0 4px 16px rgba(0,0,0,0.82), 0 0 18px rgba(255,225,77,0.45)"
+                  : "0 4px 14px rgba(0,0,0,0.68)",
+                transform: active ? "scale(1.12)" : "scale(1)",
               }}
             >
               {w.text}
