@@ -10,7 +10,7 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   const pulse = 1 + 0.05 * Math.sin(frame / 5);
 
   if (hasVisual(scene)) {
-    const buttonTop = scene.characters.length > 0 ? 330 : 1140;
+    const buttonTop = scene.characters.length > 0 ? 450 : 1140;
     return (
       <>
         <TopHeadline text={text} at={at} plan={plan} max={84} lines={2} />

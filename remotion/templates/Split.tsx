@@ -1,6 +1,6 @@
 import React from "react";
 import { Card, Content, FitText, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
-import { FONT } from "../theme";
+import { FONT, LAYOUT } from "../theme";
 
 /** Two cards side by side with a divider badge (VS for head-to-head comparisons, → for then-vs-now). */
 export const Split: React.FC<TemplateProps & { tags?: [string, string]; badgeText?: string }> = ({
@@ -20,7 +20,7 @@ export const Split: React.FC<TemplateProps & { tags?: [string, string]; badgeTex
       </Pop>
     );
     return (
-      <div style={{ position: "absolute", top: 96, left: 40, width: 1000, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div style={{ position: "absolute", top: LAYOUT.headline.top, left: 40, width: 1000, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         {badge(leftText, tags?.[0], 0)}
         <Pop at={at + 12}>
           <div style={{ width: 100, height: 100, borderRadius: "50%", backgroundColor: INK, color: "#FFF", border: "5px solid #FFF", fontFamily: FONT, fontWeight: 900, fontSize: 42, display: "flex", alignItems: "center", justifyContent: "center" }}>{badgeText}</div>

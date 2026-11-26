@@ -1,5 +1,6 @@
 import React from "react";
 import { Content, FitText, hasVisual, INK, Pop, type TemplateProps } from "./common";
+import { LAYOUT } from "../theme";
 
 export const Timeline: React.FC<TemplateProps> = ({ scene, plan }) => {
   const events = (Array.isArray(scene.templateProps.events) ? scene.templateProps.events : []) as { date?: unknown; label?: unknown }[];
@@ -7,7 +8,7 @@ export const Timeline: React.FC<TemplateProps> = ({ scene, plan }) => {
 
   if (hasVisual(scene)) {
     return (
-      <div style={{ position: "absolute", top: 96, left: 60, width: 960, height: 260 }}>
+      <div style={{ position: "absolute", top: LAYOUT.headline.top, left: 60, width: 960, height: 260 }}>
         <div style={{ position: "absolute", top: 108, left: 0, right: 0, height: 10, borderRadius: 5, backgroundColor: INK }} />
         {events.map((e, i) => {
           const itemSlot = 960 / Math.max(1, events.length);

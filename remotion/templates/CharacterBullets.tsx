@@ -14,7 +14,7 @@ export const CharacterBullets: React.FC<TemplateProps> = ({ scene }) => {
     const fontSize = compact ? 28 : 34;
     const badgeSize = compact ? 38 : 44;
     return (
-      <div style={{ position: "absolute", top: 88, left: 60, width: 960, display: "flex", flexDirection: "column", alignItems: "center", gap: compact ? 10 : 14 }}>
+      <div style={{ position: "absolute", top: LAYOUT.headline.top, left: 60, width: 960, display: "flex", flexDirection: "column", alignItems: "center", gap: compact ? 10 : 14 }}>
         {bullets.map((b, i) => (
           <Pop key={i} at={scene.revealFrames[i] ?? scene.revealFrames[0]!}>
             <div style={{ display: "flex", alignItems: "center", gap: 16, boxSizing: "border-box", backgroundColor: "rgba(29,29,31,0.92)", color: "#FFF", padding: compact ? "10px 24px" : "13px 26px", borderRadius: 26, border: "5px solid #FFF", boxShadow: "0 6px 0 rgba(0,0,0,0.28)", maxWidth: 920 }}>

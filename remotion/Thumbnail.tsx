@@ -48,10 +48,10 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
       <div
         style={{
           position: "absolute",
-          top: 150,
+          top: 250,
           left: 60,
           width: 960,
-          height: 540,
+          height: 500,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",

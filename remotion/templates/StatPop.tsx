@@ -1,6 +1,6 @@
 import React from "react";
 import { Content, FitText, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
-import { FONT } from "../theme";
+import { FONT, LAYOUT } from "../theme";
 
 export const StatPop: React.FC<TemplateProps> = ({ scene, plan }) => {
   const at = scene.revealFrames[0]!;
@@ -9,7 +9,7 @@ export const StatPop: React.FC<TemplateProps> = ({ scene, plan }) => {
 
   if (hasVisual(scene)) {
     return (
-      <div style={{ position: "absolute", top: 84, left: 60, width: 960, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+      <div style={{ position: "absolute", top: LAYOUT.headline.top, left: 60, width: 960, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         <Pop at={at}>
           <FitText text={value} width={920} max={170} min={88} lines={1} color={plan.style.textColor}
             style={{ WebkitTextStroke: `16px ${plan.style.textOutline}`, paintOrder: "stroke fill", filter: "drop-shadow(0 8px 14px rgba(0,0,0,0.32))" }} />
