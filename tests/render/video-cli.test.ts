@@ -98,13 +98,22 @@ test("output over 60 s fails the output check with exit 1", async () => {
 test("happy path writes mp4, thumbnail, upload.txt and prints summary", async () => {
   const t = deps(), p = fixture(), dir = dirname(p);
   expect(await main([p], t.d)).toBe(0);
-  expect(existsSync(join(dir, "the-great-fire-of-london.mp4"))).toBe(true);
+  expect(existsSync(join(dir, "the-great-fire-of-london-2d.mp4"))).toBe(true);
   expect(existsSync(join(dir, "thumbnail.png"))).toBe(true);
   expect(readFileSync(join(dir, "upload.txt"), "utf8")).toMatch(/^TITLE\n/);
   expect(existsSync(join(dir, "render/plan.json"))).toBe(true);
   expect(existsSync(join(dir, "render/public/sfx/pop.wav"))).toBe(true);
   expect(t.out()).toMatch(/music: none \(add tracks to assets\/music\/\)/);
   expect(t.out()).toMatch(/duration 31\.5 s/);
+});
+test("3d mode suffixes output mp4 with -3d.mp4", async () => {
+  const t = deps(), p = fixture(), dir = dirname(p);
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.visualMode = "3d";
+  for (const s of j.scenes) if (s.role !== "outro") s.scene3d = { environment: "city", lighting: "day", camera: "dolly-in", props: [] };
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  expect(await main([p], t.d)).toBe(0);
+  expect(existsSync(join(dir, "the-great-fire-of-london-3d.mp4"))).toBe(true);
 });
 test("second run skips voice and timings", async () => {
   const t = deps(), p = fixture();

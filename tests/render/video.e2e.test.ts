@@ -24,7 +24,7 @@ test.skipIf(process.env.RENDER_E2E !== "1")("renders the fixture video end to en
     render: renderVideo, studio: openStudio, listMusic: () => [], musicDir: tmp(), sfx: () => ensureSfx(runCommand),
   });
   expect(code).toBe(0);
-  const p = await probe(runCommand, join(dir, "the-great-fire-of-london.mp4"));
+  const p = await probe(runCommand, join(dir, "the-great-fire-of-london-2d.mp4"));
   expect(p.durationSeconds).toBeLessThanOrEqual(60);
   expect([p.width, p.height, p.audioStreams, p.videoStreams]).toEqual([1080, 1920, 1, 1]);
   expect(statSync(join(dir, "thumbnail.png")).size).toBeGreaterThan(10_000);

@@ -148,7 +148,9 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     await deps.render(plan, { publicDir: pub, outMp4: rawMp4, outPng: thumb, log });
 
     // 6. finish
-    const final = join(dir, `${script.slug}.mp4`);
+    const modeSuffix = `-${plan.visualMode}`;
+    const mp4Name = script.slug.endsWith(modeSuffix) ? `${script.slug}.mp4` : `${script.slug}${modeSuffix}.mp4`;
+    const final = join(dir, mp4Name);
     log("finish: loudness −14 LUFS");
     await loudnorm(deps.run, rawMp4, final, plan.durationFrames / plan.fps);
     const p = await probe(deps.run, final);
