@@ -399,7 +399,7 @@ def add_human_figure(
 
     Expressions: neutral | happy | surprised | worried | disgusted | determined | angry
     Costumes: tunic | toga | suit | labcoat | armor | casual
-    Poses: standing | pointing | holding | surprised | thinking | stomping | carrying | serving
+    Poses: standing | pointing | holding | surprised | thinking | stomping | carrying | serving | waving
     stand_on: a surface object (or a z height) the feet are placed on, e.g. the floor of an add_tub().
     """
     root = bpy.data.objects.new(name, None)
@@ -493,7 +493,7 @@ def add_human_figure(
     r_rx, r_ry = (
         (0.0, -1.15) if pose == "stomping"
         else (-1.3, -0.12) if pose == "serving"
-        else (0.0, -2.7) if pose == "carrying"
+        else (0.0, -2.7) if pose in ("carrying", "waving")
         else (-1.15, -0.18) if pose in ("pointing", "holding")
         else (-0.55, -0.25) if pose == "surprised"
         else (-0.75, 0.35) if pose == "thinking"
@@ -512,6 +512,13 @@ def add_human_figure(
         arm_l.keyframe_insert("rotation_euler", frame=f)
         arm_r.rotation_euler.x = r_rx - dz * 5.0
         arm_r.keyframe_insert("rotation_euler", frame=f)
+
+    if pose == "waving":
+        # Friendly wave for the outro: the raised hand swings side to side about twice a second
+        arm_r.animation_data_clear()
+        for k, f in enumerate(range(1, max(2, frames) + 1, 8)):
+            arm_r.rotation_euler = (0.0, -2.45 if k % 2 else -2.9, 0)
+            arm_r.keyframe_insert("rotation_euler", frame=f)
 
     # Store hand_r reference name for scripts that want to parent a held prop directly to the hand
     root["hand_r_name"] = hand_r.name

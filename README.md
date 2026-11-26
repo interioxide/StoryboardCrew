@@ -68,7 +68,7 @@ Your channel and mascot live in **one file**: `config/channel.json`. It ships wi
     "name": "Curious Bits",                   // used in descriptions and tone
     "tagline": "Small facts, big stories",
     "audience": "curious teens and adults, 13+",  // sets the research and writing level
-    "outroLine": "Follow for one more fact tomorrow.", // the last line of each description (videos loop instead of saying it)
+    "outroLine": "Follow for one more fact tomorrow.", // spoken on the outro scene and ends the description
     "hashtagsAlways": ["#shorts", "#history"] // added to every video
   },
   "mascot": {
@@ -180,9 +180,9 @@ You get, in `videos/<slug>/`:
 
 A 55 s Short renders in about a minute on an M1. After `npm run setup-render`, nothing needs the internet.
 
-### Endings loop
+### The follow outro
 
-Scripts end on the payoff, worded so the video flows back into the hook when Shorts replays it. There is no separate "follow" scene: a small **+ Follow** badge with the channel name pops in over the last 1.5 s, and `channel.outroLine` goes at the end of the description. A script that still has an `## Outro` (or that you ask for one) renders it as before, without the badge.
+Every script ends with a short spoken outro (`channel.outroLine`) on its own scene: the line as a headline and a big **FOLLOW** button. In 3D videos that scene is rendered in Blender too, back in the hook's setting with the hero waving, so the ending matches the rest of the video. `channel.outroLine` also ends the description. (If a script has no outro, a small **+ Follow** badge with the channel name shows over the last 1.5 s instead.)
 
 ### 3D (Blender) scenes are checked before they render
 

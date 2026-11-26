@@ -38,6 +38,14 @@ Match the **genre, era, and emotional beat** of `research.md` and `script.json`:
 - **Science / Medicine / Space stories:** `"studio"`, `"dramatic"`, or `"space"` lighting; glossy glass/water (`make_water_material`), lab benches, glowing molecules/planets, characters in `costume="labcoat"`.
 - **Suspense / Danger / Mystery beats:** Shift immediately to `"dramatic"` or `"night"` with warm fire/lamp accents (`make_fire_material`) and tighter camera lenses (`50–65 mm`).
 
+## The outro scene
+
+The outro (`role: "outro"`, template `call-to-action`) is a dedicated follow scene, rendered in Blender like every other scene:
+- Reuse the **hook scene's world** (same mood, ground and a couple of its set pieces) so the video closes where it opened. No new story props.
+- One hero character (the one from the hook, same costume and colors) faces the camera, **`pose="waving"`**, `expression="happy"`, standing **left of center (x ≈ -0.45)**.
+- Remotion draws the outro line as the headline and a big **FOLLOW** button in the center, about 40 % up from the bottom: keep the character's face above that height and away from the center so the button never covers it.
+- Slow push-in camera; `studio.story("outro: follow", shows=["<hero name>"])`.
+
 ## The pre-render audit (your work is checked)
 
 `studio.render_scene()` runs `studio.audit()` before rendering and fails the scene with `AUDIT FAILED <scene>: ...` lines when:

@@ -3,6 +3,7 @@
 Run: blender --background --factory-startup --python-expr "import sys; sys.path.insert(0, '<assets/blender>')" --python this.py
 """
 import json
+import bpy
 import studio
 
 
@@ -17,7 +18,8 @@ def run(name, build):
     base()
     build()
     r = studio.audit(name=name)
-    return name, {"errors": r["errors"], "warnings": r["warnings"]}
+    probe = bpy.context.scene.get("probe")
+    return name, {"errors": r["errors"], "warnings": r["warnings"], "probe": probe.to_dict() if probe else None}
 
 
 def good():
@@ -116,6 +118,16 @@ def building_in_shows():
     studio.story("building", shows=["Hero", "Building"])
 
 
+def waving():
+    p = studio.add_human_figure("Hero", loc=(-0.45, 0, 0), pose="waving", expression="happy", frames=30)
+    studio.story("outro: follow", shows=["Hero"])
+    bpy.context.scene.frame_set(15)
+    bpy.context.view_layer.update()
+    hand = bpy.data.objects[p["hand_r_name"]].matrix_world.translation.z
+    head = bpy.data.objects[p["head_name"]].matrix_world.translation.z
+    bpy.context.scene["probe"] = {"hand_above_head": hand > head}
+
+
 def filler():
     studio.add_human_figure("Hero", loc=(0, 0, 0))
     for i in range(6):
@@ -128,6 +140,6 @@ cases = dict(run(n, f) for n, f in [
     ("floating_character", floating_character), ("inside_solid", inside_solid), ("in_open_tub", in_open_tub),
     ("off_frame", off_frame), ("no_story", no_story), ("unknown_show", unknown_show), ("filler", filler), ("embedded_bowl", embedded_bowl),
     ("on_shelf", on_shelf), ("dolium_in_counter", dolium_in_counter), ("tub_with_liquid", tub_with_liquid),
-    ("building_in_shows", building_in_shows),
+    ("building_in_shows", building_in_shows), ("waving", waving),
 ])
 print("AUDIT_CASES " + json.dumps(cases))

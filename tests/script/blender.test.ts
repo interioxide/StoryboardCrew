@@ -64,6 +64,8 @@ test("blender-artist prompt teaches the safe helpers, story(), the audit and one
   expect(md).toMatch(/delete .*scene3d/i);
   expect(md).toMatch(/every scene.*including.*outro/i);
   expect(md).toMatch(/filler/i);
+  expect(md).toMatch(/## The outro scene/);
+  expect(md).toContain('pose="waving"');
 });
 
 test("scene-reviewer agent reviews the sheet with Read/Write only", () => {

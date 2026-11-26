@@ -116,10 +116,10 @@ test("coordinator always asks 2D or 3D and scene-director documents scene3d", ()
   expect(sd).toContain("scene3d");
 });
 
-test("scriptwriter ends on a loop back into the hook and writes no outro unless asked", () => {
+test("scriptwriter always writes a dedicated outro with the channel's outro line", () => {
   const t = read(".claude/agents/scriptwriter.md");
-  expect(t).toMatch(/no `## Outro` by default/i);
-  expect(t).toMatch(/loops? back into the hook/i);
+  expect(t).toMatch(/always end with `## Outro`/i);
+  expect(t).not.toMatch(/no `## Outro` by default/i);
 });
 test("publisher ends the description with the channel's outro line as the call to action", () => {
   expect(read(".claude/agents/publisher.md")).toMatch(/channel\.outroLine/);

@@ -107,3 +107,10 @@ In 3D mode, if any scene uses Blender, every scene must. Validate reports `scene
 - **Blender tests** (run when Blender is installed): a synthetic scene with a floating coin, a sunk character, a character in a solid block and an off-frame subject fails with each message; a correct scene passes.
 - **Unit tests:** consistency rule, `followBadge` and `LOOP_TAIL` in the plan, `check-scenes` exit codes with a fake runner, and agent-file contract tests.
 - **Real run:** fix the Roman scenes with the new helpers, drop its outro, and re-render. Then compare the contact sheet with the earlier findings.
+
+## Amendment (2026-11-26, owner): dedicated follow outro
+
+After seeing the looping version, the owner asked for **a dedicated outro scene for the follow ask**. Section 6 changes:
+- The scriptwriter always writes `## Outro` (`channel.outroLine` or a close variant) again.
+- In 3D mode the outro is a Blender scene like the others: the hook's world, the hero `pose="waving"` left of center so the FOLLOW button (centre, ~40 % up) never covers the face.
+- The follow badge and the 0.1 s loop tail stay as the fallback for scripts without an outro. The description still ends with `channel.outroLine`.

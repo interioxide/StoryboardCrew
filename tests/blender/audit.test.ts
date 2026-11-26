@@ -10,7 +10,7 @@ const hasBlender = (() => {
   try { execFileSync(bin, ["--version"], { stdio: "ignore" }); return true; } catch { return false; }
 })();
 
-type Case = { errors: string[]; warnings: string[] };
+type Case = { errors: string[]; warnings: string[]; probe: Record<string, unknown> | null };
 let cases: Record<string, Case> = {};
 
 beforeAll(() => {
@@ -48,6 +48,10 @@ t("a jar resting on a shelf (coplanar base) counts as supported", () => expect(c
 t("a jar sunk into a counter counts as supported", () => expect(cases.dolium_in_counter!.errors).toEqual([]));
 t("standing in a tub's liquid is not 'sunk': the feet are on the tub floor", () => expect(cases.tub_with_liquid!.errors).toEqual([]));
 t("a building named in story(shows) only needs to be partly in frame", () => expect(cases.building_in_shows!.errors).toEqual([]));
+t("pose 'waving' raises the hand above the head for the outro, and passes the audit", () => {
+  expect(cases.waving!.errors).toEqual([]);
+  expect(cases.waving!.probe).toEqual({ hand_above_head: true });
+});
 test("fixture exists", () => expect(existsSync("tests/fixtures/blender/audit_cases.py")).toBe(true));
 
 t("render_scene audits first: a broken scene exits 1 with AUDIT FAILED and writes the report", () => {
