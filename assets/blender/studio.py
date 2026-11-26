@@ -46,7 +46,7 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
         if hasattr(scene.eevee, "taa_render_samples"):
             scene.eevee.taa_render_samples = samples
         if hasattr(scene.eevee, "use_raytracing"):
-            scene.eevee.use_raytracing = True
+            scene.eevee.use_raytracing = False
     elif "BLENDER_EEVEE_NEXT" in avail:
         scene.render.engine = "BLENDER_EEVEE_NEXT"
         scene.eevee.taa_render_samples = samples
@@ -343,18 +343,26 @@ def render_scene(out_mp4, still_png=""):
     scene = bpy.context.scene
     os.makedirs(os.path.dirname(os.path.abspath(out_mp4)), exist_ok=True)
 
-    # Render optional still frame for thumbnail at midpoint
+    # Render optional full-res raytraced still frame for thumbnail at midpoint
     if still_png:
         os.makedirs(os.path.dirname(os.path.abspath(still_png)), exist_ok=True)
         mid = max(1, (scene.frame_start + scene.frame_end) // 2)
         scene.frame_set(mid)
+        prev_x, prev_y = scene.render.resolution_x, scene.render.resolution_y
+        scene.render.resolution_x, scene.render.resolution_y = 1080, 1920
+        if hasattr(scene.eevee, "use_raytracing"):
+            scene.eevee.use_raytracing = True
         if hasattr(scene.render.image_settings, "media_type"):
             scene.render.image_settings.media_type = "IMAGE"
         scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = os.path.abspath(still_png)
         bpy.ops.render.render(write_still=True)
+        scene.render.resolution_x, scene.render.resolution_y = prev_x, prev_y
+        if hasattr(scene.eevee, "use_raytracing"):
+            scene.eevee.use_raytracing = False
 
-    # Render H.264 MP4 animation
+    # Render H.264 MP4 animation (720x1280 for fast M1 Metal EEVEE; Remotion upscales cleanly to 1080x1920)
+    scene.render.resolution_x, scene.render.resolution_y = 720, 1280
     if hasattr(scene.render.image_settings, "media_type"):
         scene.render.image_settings.media_type = "VIDEO"
     scene.render.image_settings.file_format = "FFMPEG"
