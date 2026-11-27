@@ -18,3 +18,4 @@ assets/music/*
 !assets/music/README.md
 assets/blender/__pycache__/
 videos/*/scenes/__pycache__/
+out/
