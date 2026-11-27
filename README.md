@@ -81,47 +81,116 @@ The **cartoon host** (a puppet character with expressions, poses and lip sync) i
 ## Requirements
 
 - Node.js 20+ (built on 24)
-- FFmpeg, which includes `ffprobe` (`brew install ffmpeg` on macOS, `winget install Gyan.FFmpeg` on Windows)
+- FFmpeg, which includes `ffprobe`
+- Git
 - About 100 MB of disk for the Kokoro voice model. It downloads automatically on first use into `.cache/`.
-- For rendering: about 400 MB of disk for whisper.cpp, its model and Remotion's headless browser (macOS also needs Xcode command line tools via `xcode-select --install`; Windows downloads prebuilt whisper.cpp binaries automatically)
-- For 3D mode: [Blender](https://www.blender.org/) 4.2+ (built on 5.x). Auto-detected at `/Applications/Blender.app` on macOS and `C:\Program Files\Blender Foundation\Blender *\blender.exe` on Windows (or set `BLENDER_BIN`).
+- For rendering: about 400 MB of disk for whisper.cpp, its model and Remotion's headless browser. whisper.cpp is compiled on macOS (Xcode command line tools) and Linux (`build-essential`); Windows downloads prebuilt binaries.
+- For 3D mode: [Blender](https://www.blender.org/) 4.2+ (built on 5.x)
 - Optional: [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on your `PATH` for more accurate host lip sync (there's a built-in fallback)
 - An AI coding tool with **file access, shell access and web search** (see [Using it with your AI tool](#using-it-with-your-ai-tool))
 
 ## Setup
 
-```bash
-npm install
-npm test                                         # unit tests, no network needed
-npm run measure-hook -- "Why did London burn?"   # first run downloads the voice model, then prints e.g. 1.90
-npm run setup-render                             # one time: whisper.cpp + model + Remotion browser + sound effects
-```
+Pick your operating system. Each guide ends with the same check: `npm test` passes and `measure-hook` prints a number.
+
+### macOS
+
+1. **Install the tools** (with [Homebrew](https://brew.sh)):
+   ```bash
+   xcode-select --install          # compiler for whisper.cpp
+   brew install node ffmpeg
+   brew install --cask blender     # optional, only needed for 3D mode
+   ```
+   Blender is found automatically at `/Applications/Blender.app`.
+2. **Install the project and the render tools:**
+   ```bash
+   git clone git@github.com:interioxide/StoryboardCrew.git
+   cd StoryboardCrew
+   npm install
+   npm test                                         # unit tests, no network needed
+   npm run measure-hook -- "Why did London burn?"   # first run downloads the voice model, then prints e.g. 1.90
+   npm run setup-render                             # one time: whisper.cpp + model + Remotion browser + sound effects
+   ```
+3. **Optional settings:** `cp .env.example .env`, then uncomment what you need (see [Environment variables](#environment-variables-env)).
 
 If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permissions. Fix it with `sudo chown -R $(whoami) ~/.npm`, or install with a temporary cache: `npm install --cache /tmp/npm-cache`.
 
-### Windows setup guide (PowerShell)
+### Windows (PowerShell)
 
-1. **Install prerequisites** (then open a new PowerShell window so `PATH` refreshes):
+1. **Install the tools**, then open a new PowerShell window so `PATH` refreshes:
    ```powershell
    winget install OpenJS.NodeJS.LTS
    winget install Gyan.FFmpeg
+   winget install Git.Git
    winget install BlenderFoundation.Blender   # optional, only needed for 3D mode
    ```
-   Verify FFmpeg is on your `PATH`: `ffmpeg -version` and `ffprobe -version`.
-2. **Install dependencies and render tools:**
+   Check FFmpeg is on your `PATH`: `ffmpeg -version` and `ffprobe -version`. Blender is found automatically under `C:\Program Files\Blender Foundation\`.
+2. **Install the project and the render tools:**
    ```powershell
+   git clone https://github.com/interioxide/StoryboardCrew.git
+   cd StoryboardCrew
    npm install
    npm test
    npm run measure-hook -- "Why did London burn?"
    npm run setup-render
    ```
-   *(On Windows, `npm run setup-render` downloads prebuilt `whisper.cpp` binaries automatically — no C++ compiler or Xcode needed.)*
-3. **Optional `.env` configuration** (works identically on Windows, macOS, and Linux — no need to set shell variables every session):
-   ```powershell
-   Copy-Item .env.example .env
+   On Windows, `setup-render` downloads prebuilt whisper.cpp binaries, so no C++ compiler is needed.
+3. **Optional settings:** `Copy-Item .env.example .env`, then uncomment what you need.
+
+### Linux (Debian/Ubuntu)
+
+1. **Install the tools:**
+   ```bash
+   sudo apt update
+   sudo apt install -y git ffmpeg build-essential curl   # build-essential compiles whisper.cpp
+   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
+   sudo snap install blender --classic                   # optional, only needed for 3D mode
    ```
-   Edit `.env` (git-ignored) and uncomment any values you need (`ELEVENLABS_API_KEY`, `CHANNEL_CONFIG`, `BLENDER_BIN`). Shell environment variables still take precedence if set.
-4. **3D GPU rendering on Windows:** Both EEVEE and Cycles (`OPTIX` / `CUDA` for NVIDIA, `HIP` for AMD, `ONEAPI` for Intel) are auto-detected automatically in `assets/blender/studio.py`, with safe CPU fallback if no GPU is present.
+   Any Node.js 20+ works (nvm is fine too). On other distributions, install the same packages with your package manager. Blender must be on your `PATH` as `blender`, or set `BLENDER_BIN` to its full path.
+2. **Install the project and the render tools:**
+   ```bash
+   git clone https://github.com/interioxide/StoryboardCrew.git
+   cd StoryboardCrew
+   npm install
+   npm test
+   npm run measure-hook -- "Why did London burn?"
+   npm run setup-render
+   ```
+   Remotion's headless browser needs a few system libraries on minimal servers. If the render complains about a missing `.so` file, install it, for example `sudo apt install -y libnss3 libatk-bridge2.0-0 libgbm1 libasound2`.
+3. **Optional settings:** `cp .env.example .env`, then uncomment what you need.
+
+### Optional extras (all systems)
+
+- **Rhubarb Lip Sync**, for more accurate lip sync on the cartoon host: download the release for your system from [GitHub](https://github.com/DanielSWolf/rhubarb-lip-sync/releases), unzip it, and put the `rhubarb` executable on your `PATH`. Without it, a built-in fallback is used.
+- **GPU for 3D:** scenes that use Cycles pick the fastest graphics card automatically (Metal on Apple Silicon, OptiX/CUDA on NVIDIA, HIP on AMD, oneAPI on Intel) and fall back to the CPU. The default EEVEE engine needs no setup.
+
+### Environment variables (`.env`)
+
+Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win over `.env`.
+
+| Variable | What it's for |
+|---|---|
+| `CHANNEL_CONFIG` | Use another channel file, e.g. `config/channel.tl.json` for the Tagalog channel |
+| `BLENDER_BIN` | Full path to Blender if it isn't found automatically |
+| `ELEVENLABS_API_KEY` | Only when `voice.engine` is `"elevenlabs"` |
+
+## Quick start: your first video
+
+1. **Set your channel:** edit `config/channel.json` (name, audience, voice, outro line). See [Configuration](#configuration).
+2. **Make the script** in your AI tool. In Claude Code:
+   ```
+   /make-video "why the Titanic sank"
+   ```
+   It asks 2D or 3D and whether to include the cartoon host, researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
+3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text, then validates everything. You get `videos/<slug>/script.json`.
+4. **Render and check:**
+   ```bash
+   npm run video -- videos/<slug>/script.json   # MP4 + thumbnail + upload text
+   npm run qa -- videos/<slug>                  # must pass before you post
+   ```
+5. **Post it:** upload `videos/<slug>/<slug>-2d.mp4` (or `-3d.mp4`) with `thumbnail.png`, and paste the title, description and hashtags from `upload.txt`.
+
+In Claude Code, `/new-short "<topic>"` runs all of this end to end, including the render and QA. Interrupted? Run `/make-video --resume <slug>`.
 
 ## Configuration
 
@@ -371,19 +440,36 @@ The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>" [--mode 2d\|3d]` | Creates `videos/<slug>/brief.md` and prints the slug (`-2`, `-3`… if taken) |
+| `npm run new-video -- "<topic>" [--mode 2d\|3d] [--duration <seconds>]` | Creates `videos/<slug>/brief.md` and prints the slug (`-2`, `-3`… if taken). `--duration` (10–3600 s) sets a target length other than the 60 s default; limits and word counts scale with it. |
 | `npm run measure-hook -- "<hook text>"` | Speaks the text with your voice and prints its length in seconds |
 | `npm run measure-hook -- --full videos/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<slug>/script.md` | Pre-approval checks on the script |
 | `npm run validate -- videos/<slug>/script.json` | Full checks on the final file against the approved script |
-| `npm run check-scenes -- videos/<slug>/script.json [--sheet]` | 3D: audits every Blender scene; `--sheet` also makes the review contact sheet |
+| `npm run check-scenes -- videos/<slug>/script.json [--sheet]` | 3D: audits every Blender scene. 2D: checks every scene SVG. `--sheet` also makes the review contact sheet (`render/review/sheet.png`) |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
-| `npm run video -- videos/<slug>/script.json` | Renders the MP4, thumbnail and upload text (`--preview`, `--force`) |
+| `npm run video -- videos/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
+| `npm run video -- --preview …` | Opens the video in Remotion Studio to scrub through instead of rendering |
+| `npm run video -- --force …` | Re-does the voice and timings instead of reusing the cache |
+| `npm run video -- --thumbnail-only …` | Renders only `thumbnail.png` |
 | `npm run qa -- videos/<slug>` | The QA gate; writes `qa_report.md` |
-| `npm run add-asset -- <path> …` | Imports an asset and logs its license |
+| `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
 | `npm run catalog-models` | Lists the Blender models in `assets/blender/models/catalog.json` |
-| `npm run validate-rig` | Checks the host rig, expressions and poses |
+| `npm run validate-rig [config/rig.json]` | Checks the host rig, expressions and poses |
 | `npm test` / `npm run typecheck` | Unit tests and type checks. `KOKORO_E2E=1 npm test` also runs the real voice; `RENDER_E2E=1 npm test` also renders for real. |
+
+Any command can use another channel file: `CHANNEL_CONFIG=config/channel.tl.json npm run video -- …` (PowerShell: `$env:CHANNEL_CONFIG="config/channel.tl.json"; npm run video -- …`), or set it in `.env`.
+
+### Slash commands (Claude Code)
+
+| Command | What it does |
+|---|---|
+| `/make-video "<topic>"` | Research → script → your approval → validated `script.json` (asks 2D/3D and host) |
+| `/make-video --resume <slug>` | Continues an interrupted video from its files |
+| `/new-short "<topic>" [--host]` | The full pipeline including render and QA |
+| `/render videos/<slug>/script.json` | Validate, render, then run QA |
+| `/qa videos/<slug>` | QA an existing render and review it like a viewer |
+| `/add-asset <path>` | Asks for license details, imports the asset and logs it |
+| `/new-costume <era>` | Designs a new era costume for the host and registers it in the rig |
 
 `measure-hook` exit codes are what the scriptwriter uses to decide what to do:
 
