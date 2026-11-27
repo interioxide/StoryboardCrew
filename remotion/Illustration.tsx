@@ -19,20 +19,23 @@ export type IllustrationProps = {
   frozen?: boolean;
   /** True while the narrator is actively speaking (gates 2D mouth animation). */
   talking?: boolean;
+  /** True on Scene 1 (hook): renders all layers at full opacity from frame 0 with zero fade-in. */
+  instantReveal?: boolean;
 };
 
 /** Full-canvas layered 2D SVG illustration with deterministic camera, 3-plane parallax, layer & actor animation. */
 export const Illustration: React.FC<IllustrationProps> = ({
-  sceneId, svg, motion, actors, revealAt, durationFrames, staticMode = false, fullBleed = false, frozen = false, talking = true,
+  sceneId, svg, motion, actors, revealAt, durationFrames, staticMode = false, fullBleed = false, frozen = false, talking = true, instantReveal = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const progress = staticMode || durationFrames <= 1 ? 0 : frame / (durationFrames - 1);
-  const cam = staticMode ? { scale: 1, translateX: 0, translateY: 0 } : cameraTransform(motion, progress, frame, revealAt);
+  const effectiveReveal = instantReveal ? 0 : revealAt;
+  const cam = staticMode ? { scale: 1, translateX: 0, translateY: 0 } : cameraTransform(motion, progress, frame, effectiveReveal);
   const css = staticMode
     ? rootSvgSizeCss(sceneId)
-    : `${layerAnimationCss(sceneId, frame, fps, revealAt, progress)}\n${actorAnimationCss(sceneId, actors, frame, fps, revealAt, frozen, svg, durationFrames, talking)}`;
+    : `${layerAnimationCss(sceneId, frame, fps, effectiveReveal, progress, instantReveal)}\n${actorAnimationCss(sceneId, actors, frame, fps, effectiveReveal, frozen, svg, durationFrames, talking)}`;
   const isFullSvg = /viewBox\s*=\s*["']0\s+0\s+1080\s+1920["']/i.test(svg);
 
   return (

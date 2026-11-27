@@ -6,6 +6,7 @@ const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
 
 /** Deterministic spring entrance (0..1) for a character using scene-local frame. */
 export function characterEntrance(sceneFrame: number, enterAt: number, fps: number): number {
+  if (enterAt <= 0) return 1;
   if (sceneFrame < enterAt) return 0;
   return spring({ frame: sceneFrame - enterAt, fps, config: { damping: 14, stiffness: 360, mass: 0.6 } });
 }
@@ -68,9 +69,11 @@ export function layerAnimationCss(
   fps: number,
   revealAt: number,
   progress = 0,
+  instantReveal = false,
 ): string {
   const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const pop = (delay: number, minScale = 0.84) => {
+    if (instantReveal) return { opacity: 1, scale: 1 };
     const f = frame - (revealAt + delay);
     if (f < 0) return { opacity: 0, scale: minScale };
     const s = spring({ frame: f, fps, config: { damping: 14, stiffness: 380, mass: 0.6 } });
@@ -80,8 +83,8 @@ export function layerAnimationCss(
   const p = clamp01(progress);
   const bgParallaxX = -10 * p;
   const midParallaxX = 12 * p;
-  const midOpacity = clamp01((frame - Math.max(0, revealAt - 2)) / 4);
-  const midLift = (1 - midOpacity) * 12;
+  const midOpacity = instantReveal ? 1 : clamp01((frame - Math.max(0, revealAt - 2)) / 4);
+  const midLift = instantReveal ? 0 : (1 - midOpacity) * 12;
   // Subtle settle (0.96 -> 1.0) on layer-main so recurring characters don't shrink/pop-inflate on cuts
   const main = pop(0, 0.96);
   const a1 = pop(3);
@@ -89,16 +92,16 @@ export function layerAnimationCss(
   const float1 = Math.sin(frame / 14) * 5;
   const float2 = Math.cos(frame / 16) * 6;
   const pulseScale = 1 + 0.045 * Math.sin(frame / 7);
-  const pulseOpacity = frame < revealAt + 2 ? 0 : clamp01((frame - (revealAt + 2)) / 4);
-  const arrowOpacity = frame < revealAt + 4 ? 0 : clamp01((frame - (revealAt + 4)) / 5);
+  const pulseOpacity = instantReveal ? 1 : frame < revealAt + 2 ? 0 : clamp01((frame - (revealAt + 2)) / 4);
+  const arrowOpacity = instantReveal ? 1 : frame < revealAt + 4 ? 0 : clamp01((frame - (revealAt + 4)) / 5);
   const dashOffset = Math.round(-frame * 2.2);
 
   // Within-scene action animations (gears spinning, impact drops, shattering splits)
   const spinDeg = (frame * 2.4) % 360;
   const dropF = frame - revealAt;
   const dropS = dropF < 0 ? 0 : spring({ frame: dropF, fps, config: { damping: 12, stiffness: 320, mass: 0.7 } });
-  const dropOpacity = dropF < 0 ? 0 : clamp01(dropS * 4);
-  const dropY = (1 - dropS) * -110;
+  const dropOpacity = instantReveal ? 1 : dropF < 0 ? 0 : clamp01(dropS * 4);
+  const dropY = instantReveal ? 0 : (1 - dropS) * -110;
   const splitF = frame - (revealAt + 2);
   const splitS = splitF < 0 ? 0 : spring({ frame: splitF, fps, config: { damping: 13, stiffness: 260, mass: 0.7 } });
   const splitX = splitS * 34;

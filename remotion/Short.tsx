@@ -20,7 +20,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const frame = useCurrentFrame(); // scene-local
   const { fps } = useVideoConfig();
   const Template = TEMPLATES[scene.template];
-  const revealAt = scene.revealFrames[0] ?? 3;
+  const isOpeningScene = scene.role === "hook" || scene.startFrame === 0;
+  const revealAt = isOpeningScene ? 0 : (scene.revealFrames[0] ?? 3);
   const stage = LAYOUT.stage;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
@@ -99,6 +100,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
                 fullBleed={cinematic}
                 frozen={scene.frozen}
                 talking={speakingNow}
+                instantReveal={scene.role === "hook" || scene.startFrame === 0}
               />
             </div>
           )}
@@ -125,7 +127,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
       {scene.fx?.map((fxName, idx) => (
         <FxOverlay key={`${fxName}-${idx}`} name={fxName} startFrame={revealAt + idx * 4} durationFrames={10} />
       ))}
-      {scene.transition && <TransitionOverlay kind={scene.transition} durationFrames={transDur} sceneId={scene.id} />}
+      {scene.transition && !isOpeningScene && <TransitionOverlay kind={scene.transition} durationFrames={transDur} sceneId={scene.id} />}
       {plan.channelLogo && scene.role !== "outro" && (
         <Img
           src={staticFile(plan.channelLogo)}

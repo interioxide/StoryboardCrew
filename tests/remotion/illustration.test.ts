@@ -61,3 +61,12 @@ test("characterEntrance uses scene-local frame so scenes 2+ still animate in aft
   expect(characterEntrance(2, 3, 30)).toBe(0);
   expect(characterEntrance(15, 3, 30)).toBeGreaterThan(0.5);
 });
+
+test("layerAnimationCss with instantReveal renders Scene 1 at full opacity from frame 0 with zero fade-in", () => {
+  const f0 = layerAnimationCss("s1", 0, 30, 3, 0, true);
+  for (const layer of ["layer-mid", "layer-main", "layer-accent-1", "layer-accent-2", "layer-pulse", "layer-arrows"]) {
+    const match = f0.match(new RegExp(`#s1-${layer}\\s*\\{[^}]*opacity:\\s*([0-9.]+)`));
+    expect(match, `missing opacity for ${layer}`).toBeTruthy();
+    expect(Number(match![1]), `${layer} must be 1.0 on frame 0`).toBe(1);
+  }
+});
