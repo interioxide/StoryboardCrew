@@ -34,6 +34,7 @@ Entry points: Claude Code `/make-video`, Antigravity workflow `/make-video` (`.a
 - The hook is a question to the viewer, measured 1.0–3.0 s with the channel's Kokoro voice. The measurement decides, not the word count.
 - After the owner approves `script.md`, narration is frozen. Only scenes and metadata may be redone.
 - Use only these shell commands for the agent pipeline: `npm run new-video`, `npm run measure-hook`, `npm run validate`, and in 3D mode `npm run check-scenes` (audits the Blender scenes; `--sheet` makes the review contact sheet). Their exit codes are a contract (see README). Rendering is the owner's step: `npm run setup-render` (one time) and `npm run video`; agents don't run them during `/make-video`.
+- Whenever asking the owner to choose between options (such as 2D vs 3D mode, script approval, or next steps), always use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion`) when available instead of plain text.
 - Generated videos go in `videos/`. Don't commit them unless the owner asks.
 
 ## Working on the code

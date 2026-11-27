@@ -41,7 +41,10 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` → step 7 (validate)
 - Otherwise the arguments are the topic (optionally including `--mode 2d` or `--mode 3d`).
-  - **Always ask 2D or 3D first:** If `--mode 2d` or `--mode 3d` was not already specified by the owner, stop and ask in one line: **"Should this video be 2D (SVG infographics) or 3D (Blender PBR)?"** Wait for their answer before proceeding.
+  - **Always ask 2D or 3D first (interactive choices):** If `--mode 2d` or `--mode 3d` was not already specified by the owner, use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion` when available; fall back to a one-line text question only if the host tool has no interactive prompt) to ask **"Should this video be 2D or 3D?"** with choices:
+    - `(Recommended) 2D — Full-bleed animated vector SVGs`
+    - `3D — Headless Blender PBR`
+    Wait for their selection before proceeding.
   - Once you have the mode (`2d` or `3d`), run `npm run -s new-video -- --mode <2d|3d> "<topic>"`. It prints the slug and creates `videos/<slug>/brief.md` with `Mode: <2d|3d>`. If it fails, show the error and stop.
 - At any point, if an npm command or subagent reports `config/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
@@ -58,8 +61,12 @@ Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <s
 ## 3. Owner approval (the only stop)
 First run `npm run -s validate -- videos/<slug>/script.md`. If it doesn't print `OK` (for example after a resume), run the **scriptwriter** role with those error lines and run this check again before showing anything.
 
-Show the owner `script.md` as plain text: the hook, each beat with its sources, the outro, and the Checks numbers. Then ask: **"Reply approve, or tell me what to change."**
-- If the owner says approve (or clearly agrees): edit only the status line in `script.md` to `Status: approved`. Go to step 4.
+Show the owner `script.md` as plain text: the hook, each beat with its sources, the outro (if present), and the Checks numbers. Then use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion` when available, otherwise ask in text) to confirm approval:
+- `(Recommended) Approve script and build scenes`
+- `Rewrite hook for stronger curiosity`
+- `Tighten pacing or simplify wording`
+*(The interactive UI also includes an "Other" option for custom revision notes.)*
+- If the owner approves (selects approve or clearly agrees): edit only the status line in `script.md` to `Status: approved`. Go to step 4.
 - Anything else is feedback: run the **scriptwriter** role again with "Slug: <slug>. Revise videos/<slug>/script.md. Owner feedback: <their words, verbatim>." Then show the new script and ask again. Repeat as needed.
 
 After approval, the narration is frozen.

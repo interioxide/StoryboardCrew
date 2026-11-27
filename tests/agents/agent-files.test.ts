@@ -131,6 +131,10 @@ test("2D art-director writes style-bible.md consumed by scene-director, illustra
   expect(read(".claude/agents/scene-reviewer.md")).toContain("style-bible.md");
   expect(read(SKILL)).toContain("style-bible.md");
 });
+test("coordinator and AGENTS.md use interactive multiple-choice prompts when asking the owner", () => {
+  expect(read(SKILL)).toMatch(/ask_question|AskUserQuestion/);
+  expect(read("AGENTS.md")).toMatch(/ask_question|AskUserQuestion/);
+});
 test("publisher ends the description with the channel's outro line as the call to action", () => {
   expect(read(".claude/agents/publisher.md")).toMatch(/channel\.outroLine/);
 });
