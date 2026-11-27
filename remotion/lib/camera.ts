@@ -1,4 +1,10 @@
-import { easeInOut, easeOut } from "./easing.js";
+// Zero relative imports so both NodeNext (src/ + vitest) and Remotion Webpack resolve cleanly.
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
+const easeInOut = (t: number) => {
+  const x = clamp01(t);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+};
 
 export type ShotPreset = "ECU" | "CU" | "MS" | "WIDE";
 export type CameraMove = "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt";
