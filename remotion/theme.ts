@@ -1,13 +1,19 @@
 import "@fontsource/nunito/800.css";
 import "@fontsource/nunito/900.css";
+import "@fontsource/montserrat/800.css";
+import "@fontsource/montserrat/900.css";
 
 export const FONT = "Nunito, 'Arial Rounded MT Bold', sans-serif";
 export const FONT_FAMILY = "Nunito";
+export const CAPTION_FONT = "'Montserrat', 'Nunito', 'Arial Black', sans-serif";
+export const CAPTION_FONT_FAMILY = "Montserrat";
 
-/** Loads the bundled font once; components wait for it before measuring text. */
+/** Loads the bundled fonts once; components wait for them before measuring text. */
 export const fontsReady: Promise<void> = Promise.all([
   document.fonts.load(`900 80px ${FONT_FAMILY}`),
   document.fonts.load(`800 80px ${FONT_FAMILY}`),
+  document.fonts.load(`900 60px ${CAPTION_FONT_FAMILY}`),
+  document.fonts.load(`800 60px ${CAPTION_FONT_FAMILY}`),
 ]).then(() => undefined, () => undefined);
 
 /** A lighter tint of a hex color, for soft shapes. */
