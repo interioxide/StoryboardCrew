@@ -135,6 +135,34 @@ test("coordinator and AGENTS.md use interactive multiple-choice prompts when ask
   expect(read(SKILL)).toMatch(/ask_question|AskUserQuestion/);
   expect(read("AGENTS.md")).toMatch(/ask_question|AskUserQuestion/);
 });
+test("CLAUDE.md, AGENTS.md, specialist agents, commands, and supporting docs stay in sync", () => {
+  const ch = loadChannel();
+  const extraAgents = ["animator", "motion-graphics", "audio-engineer", "qa-reviewer"];
+  const commands = ["new-short", "render", "qa", "add-asset", "new-costume"];
+  const docs = ["docs/CHARACTER_BIBLE.md", "docs/SCRIPT_SYNTAX.md", "docs/STYLE_GUIDE.md", "docs/ASSET_PIPELINE.md"];
+
+  expect(read("CLAUDE.md")).toContain("AGENTS.md");
+  expect(read("CLAUDE.md")).toContain("config/style_bible.yaml");
+  expect(read("AGENTS.md")).toContain("config/style_bible.yaml");
+  expect(read("AGENTS.md")).toContain("npm run qa");
+  expect(read("AGENTS.md").split("\n").length).toBeLessThanOrEqual(150);
+
+  for (const a of extraAgents) {
+    const t = read(`.claude/agents/${a}.md`);
+    const fm = frontmatter(t);
+    expect(fm.name).toBe(a);
+    expect(fm.description?.length ?? 0).toBeGreaterThan(20);
+    for (const s of [ch.channel.name, ch.mascot.name, ch.channel.tagline, ch.channel.outroLine, ...ch.mascot.catchphrases])
+      expect(t, `${a} contains "${s}"`).not.toContain(s);
+  }
+  for (const c of commands) {
+    expect(read(`.claude/commands/${c}.md`).length).toBeGreaterThan(20);
+    expect(read(`.agents/workflows/${c}.md`).length).toBeGreaterThan(20);
+  }
+  for (const d of docs) {
+    expect(read(d).length).toBeGreaterThan(100);
+  }
+});
 test("publisher ends the description with the channel's outro line as the call to action", () => {
   expect(read(".claude/agents/publisher.md")).toMatch(/channel\.outroLine/);
 });

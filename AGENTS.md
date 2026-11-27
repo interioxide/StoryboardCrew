@@ -1,45 +1,42 @@
 # AGENTS.md
 
-Instructions for any AI coding agent working in this repo: Claude Code, Codex, Antigravity, Cursor, Gemini CLI and others.
+Canonical instructions for every AI coding agent working in this repo (Claude Code, Antigravity, Codex, Cursor, Gemini CLI). `CLAUDE.md` mirrors and references this file.
 
-## What this project is
+## Purpose & Hard Constraints
+- Faceless animated English edutainment Shorts (YouTube Shorts, Reels, TikTok first; YouTube long-form later) covering general facts and history.
+- **Free & open-source tools only** (Node/TSX, Remotion, FFmpeg/ffprobe, Kokoro/Edge TTS, Whisper.cpp, Rhubarb CLI, Blender). No paid APIs, subscriptions, or network calls at render time.
+- **CPU-only machine** (no GPU). Keep renders fast on CPU; put heavier visual effects behind `render_flags` in `config/style_bible.yaml`.
+- **Optional cartoon host character:** Disabled by default (`character.host_enabled_by_default: false`); only apply the puppet host when explicitly asked during `/make-video` or `/new-short`.
+- **Single source of truth:** Read `config/style_bible.yaml` (never hardcode colors, safe zones, timings, caption specs, or audio levels) and `config/channel.json` (never hardcode channel/mascot names, tagline, outro line, or catchphrases — enforced by tests).
+- **Licensing gate:** Never add an asset without a license entry in `assets/LICENSES.csv` (use `npm run add-asset`).
+- **QA gate:** A rendered video is **not done** until `npm run qa -- videos/<slug>` passes and writes `qa_report.md`.
+- **Interactive choices:** Whenever asking the owner to choose between options (2D vs 3D, optional host yes/no, script approval, next steps), always use the interactive multiple-choice prompt (`ask_question` / `AskUserQuestion`) when available.
 
-An agent team that turns a topic into a researched, owner-approved, validated `videos/<slug>/script.json` for a faceless animated explainer channel (30–60 s vertical shorts, English, facts and history). The render pipeline (`npm run video`) turns that file into an MP4, a thumbnail and upload text. It is deterministic: no AI runs at render time.
-
-## Making a video
-
-When the owner asks to make a video (or to resume one), follow **`.agents/skills/make-video/SKILL.md`**. That skill is the coordinator. It runs five roles in order and stops once, for the owner to approve the script:
+## Making a Video & Agent Roster
+Follow **`.agents/skills/make-video/SKILL.md`** (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/add-asset`, `/new-costume`).
 
 | Role | Studio Skill Set | Instructions (single source of truth) |
 |---|---|---|
-| researcher | Documentary Researcher | `.claude/agents/researcher.md` |
-| scriptwriter | Short-Form Scriptwriter | `.claude/agents/scriptwriter.md` |
-| art-director | Art Director + Character Designer (2D) | `.claude/agents/art-director.md` |
-| scene-director | Storyboard Artist + Motion Choreography Director | `.claude/agents/scene-director.md` |
-| illustrator | Vector Illustrator + 2D Layer Rigger (2D) | `.claude/agents/illustrator.md` |
-| blender-artist | 3D PBR Artist & Animator (3D) | `.claude/agents/blender-artist.md` |
-| scene-reviewer | Art Direction & Visual QA Supervisor | `.claude/agents/scene-reviewer.md` |
+| researcher | Documentary Researcher (URL-opened facts) | `.claude/agents/researcher.md` |
+| scriptwriter | Short-Form Scriptwriter (`script-writer`, tagged scripts + Kokoro checks) | `.claude/agents/scriptwriter.md` |
+| art-director | Art Director + Character Designer (`style-bible.md`, rig/costume QA) | `.claude/agents/art-director.md` |
+| scene-director | Storyboard Artist + Shot/Motion Choreographer | `.claude/agents/scene-director.md` |
+| animator | 2D Timeline & Character Motion Specialist (presets only) | `.claude/agents/animator.md` |
+| motion-graphics | Maps, Timelines, Counters, Cutouts, Captions & Icons | `.claude/agents/motion-graphics.md` |
+| illustrator | Vector Illustrator + 2D Layer Rigger (2D SVGs) | `.claude/agents/illustrator.md` |
+| blender-artist | 3D PBR Artist & Animator (3D Blender mode) | `.claude/agents/blender-artist.md` |
+| audio-engineer | TTS Profile, Pronunciation, Voice Chain, SFX, Music & Mastering | `.claude/agents/audio-engineer.md` |
+| scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` |
+| qa-reviewer | Automated QA Runner & Viewer-Eye Critic (reports only) | `.claude/agents/qa-reviewer.md` |
 | publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` |
 
-Deterministic render roles (no AI at render time): **2D Animator** (`remotion/lib/illustration.ts`, `remotion/lib/motion.ts`), **Motion Graphics Designer** (`remotion/captions/`, `remotion/Thumbnail.tsx`, `remotion/templates/`), and **Video Editor** (`src/render/plan.ts`, `remotion/Short.tsx`, `npm run video`).
+## Commands & Repo Map
+- **Agent pipeline commands:** `npm run new-video`, `npm run measure-hook`, `npm run validate`, `npm run check-scenes -- <script.json> --sheet`, `npm run validate-rig`, `npm run add-asset`.
+- **Owner render & QA commands:** `npm run setup-render` (one time), `npm run video -- videos/<slug>/script.json`, `npm run qa -- videos/<slug>`.
+- **Tests & typecheck:** Run `npm test` and `npm run typecheck` before committing (`KOKORO_E2E=1 npm test`, `RENDER_E2E=1 npm test`).
+- **Key directories:** `config/` (`style_bible.yaml`, `channel.json`, `rig.json`, `expressions.yaml`, `poses.yaml`, `pronunciation.yaml`, `templates.json`), `src/` (`cli/`, `config/`, `script/`, `rig/`, `tts/`, `assets/`, `render/`, `qa/`), `remotion/` (browser-pure React video — **only use `import type` from `src/`**), `assets/` (`LICENSES.csv`, `music/`, `sfx/`, `blender/`), `videos/` (git-ignored outputs).
+- **Detailed docs:** `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`, `docs/AUDIT.md`, `docs/UPGRADE_PLAN.md`.
 
-The role files live under `.claude/agents/` because Claude Code needs them there, but they are plain Markdown and are meant for every tool. If your tool can start subagents, run each role as one. If not, play each role yourself, in order, as the skill explains.
-
-Entry points: Claude Code `/make-video`, Antigravity workflow `/make-video` (`.agents/workflows/make-video.md`), and Codex or any tool that loads `.agents/skills/`.
-
-## Rules
-
-- Channel and mascot identity come only from `config/channel.json`. Never hard-code a channel name, mascot name, tagline, outro line or catchphrase in prompts or code; a test checks this.
-- Every fact needs a source URL the researcher actually opened. Search snippets are not sources.
-- The hook is a question to the viewer, measured 1.0–3.0 s with the channel's Kokoro voice. The measurement decides, not the word count.
-- After the owner approves `script.md`, narration is frozen. Only scenes and metadata may be redone.
-- Use only these shell commands for the agent pipeline: `npm run new-video`, `npm run measure-hook`, `npm run validate`, and in 3D mode `npm run check-scenes` (audits the Blender scenes; `--sheet` makes the review contact sheet). Their exit codes are a contract (see README). Rendering is the owner's step: `npm run setup-render` (one time) and `npm run video`; agents don't run them during `/make-video`.
-- Whenever asking the owner to choose between options (such as 2D vs 3D mode, script approval, or next steps), always use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion`) when available instead of plain text.
-- Generated videos go in `videos/`. Don't commit them unless the owner asks.
-
-## Working on the code
-
-- TypeScript run with `tsx`; tests use `vitest`. Run `npm test` and `npm run typecheck` before committing. Real-Kokoro tests: `KOKORO_E2E=1 npm test`; real render tests: `RENDER_E2E=1 npm test`.
-- Render code: `src/render/` (pure steps: alignment, plan, captions; plus voice, whisper, FFmpeg) and `remotion/` (the React video). `remotion/` only uses `import type` from `src/`. Timing decisions belong in `src/render/plan.ts`, not in components.
-- If you change a role file or the skill, keep `tests/agents/agent-files.test.ts` passing: it checks that the prompts match the CLI contract.
-- Design: `docs/superpowers/specs/2026-11-25-agent-team-design.md`. Plan: `docs/superpowers/plans/2026-11-25-agent-team.md`. Render pipeline: `docs/superpowers/specs/2026-11-25-render-pipeline-design.md`, `docs/superpowers/plans/2026-11-25-render-pipeline.md`.
+## Rules & Don't-Touch Guardrails
+- Every fact needs a source URL the researcher actually opened. Hook is a question measured 1.0–3.0 s with Kokoro. After `script.md` is approved, narration is frozen.
+- Keep timing decisions in `src/render/plan.ts`, never inside Remotion view components. Keep `tests/agents/agent-files.test.ts` passing whenever changing role files or `SKILL.md`. Never commit `videos/` unless asked.

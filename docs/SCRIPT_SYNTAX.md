@@ -1,0 +1,43 @@
+# Script Performance Tag Syntax
+
+Inline tags make every script **data-driven**: the renderer strips tags cleanly before TTS (`src/script/tags.ts`) while converting them into lip-sync emotional sets, poses, emphasis highlights, head-accent bobs, SFX cues, and camera/music beats.
+
+## Emphasis (`*word*`)
+Wrap 1–2 punch words per sentence in asterisks:
+```text
+Obviously, the Romans *loved* this—until it *backfired*.
+```
+- **Captions:** Highlights the word in `captions.highlight_color` (`#FFE14D`) even before/after active speech.
+- **Host Puppet (when enabled):** Triggers a head-accent bob and gesture pulse synced to the word's Whisper timestamp.
+
+## Expression Tags (`config/expressions.yaml`)
+Available tags (15 presets):
+`[neutral]`, `[curious]`, `[shocked]`, `[mind_blown]`, `[thinking]`, `[smug]`, `[laughing]`, `[disgusted]`, `[scared]`, `[angry]`, `[sad]`, `[suspicious]`, `[sleepy]`, `[excited]`, `[deadpan]`
+
+Each expression automatically selects the matching Preston Blair emotional mouth set (`talk_neutral`, `talk_happy`, `talk_angry`, `talk_scared`) and optional face FX overlay.
+
+## Pose Tags (`config/poses.yaml`)
+Available tags (18 presets):
+`[present]`, `[point_object]`, `[point_viewer]`, `[point_up]`, `[count_fingers]`, `[shrug]`, `[facepalm]`, `[think_chin]`, `[whisper]`, `[gasp]`, `[arms_crossed]`, `[lean]`, `[hold_prop]`, `[run_panic]`, `[celebrate]`, `[sneak]`, `[collapse]`, `[peek_from_edge]`
+
+## Audio & Ambience Tags
+| Tag | Effect in Render Pipeline |
+|---|---|
+| `[sting]` | Fires a dramatic musical sting SFX (`sfx_sync_lead_frames` early) |
+| `[riser]` | Fires a tension riser SFX leading into a twist |
+| `[record_scratch]` | Fires a comic record-scratch interruption |
+| `[reveal]` | Fires the signature `fact_ding` sonic brand & marks a music cut/switch |
+| `[silence]` | Marks an intentional silent drop beat for punchline contrast |
+| `[pause]` | Exempts the scene from automatic internal silence trimming (`max_silence_gap_s`) |
+| `[ambience:<name>]` | Requests a licensed ambient bed (e.g. `[ambience:market]`, `[ambience:ocean]`) |
+
+## Motion Control Tags
+- `[freeze]`: Deliberately pauses the host's alive-layer motion for comedic freeze-frame timing (exempt from the QA gate's `max_static_s` check).
+
+## Full Example
+```text
+[curious][point_viewer] Why did Roman concrete *outlast* modern steel by two thousand years?
+[smug][present] Most builders assume seawater *destroys* stone. [record_scratch]
+[shocked][gasp] But Roman mortar actually *heals* itself every time rain hits a crack! [reveal]
+[thinking][think_chin] Wait [pause] — [freeze] how did they even discover that? [sting]
+```

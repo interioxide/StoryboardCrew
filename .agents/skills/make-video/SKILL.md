@@ -40,12 +40,12 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.json` has `illustration` entries with missing `assets/*.svg` files → step 5 (illustrator)
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` → step 7 (validate)
-- Otherwise the arguments are the topic (optionally including `--mode 2d` or `--mode 3d`).
-  - **Always ask 2D or 3D first (interactive choices):** If `--mode 2d` or `--mode 3d` was not already specified by the owner, use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion` when available; fall back to a one-line text question only if the host tool has no interactive prompt) to ask **"Should this video be 2D or 3D?"** with choices:
-    - `(Recommended) 2D — Full-bleed animated vector SVGs`
-    - `3D — Headless Blender PBR`
+- Otherwise the arguments are the topic (optionally including `--mode 2d` or `--mode 3d`, and `--host` to enable the optional cartoon host character).
+  - **Always ask 2D or 3D first (interactive choices):** If `--mode 2d` or `--mode 3d` was not already specified by the owner, use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion` when available; fall back to a one-line text question only if the host tool has no interactive prompt) to ask **"Should this video be 2D or 3D?"** and **"Include the optional cartoon host character?"** with choices:
+    - Visual mode: `(Recommended) 2D — Full-bleed animated vector SVGs` vs `3D — Headless Blender PBR`
+    - Cartoon host: `(Recommended) No — cinematic full-bleed visuals only` vs `Yes — include cartoon puppet host`
     Wait for their selection before proceeding.
-  - Once you have the mode (`2d` or `3d`), run `npm run -s new-video -- --mode <2d|3d> "<topic>"`. It prints the slug and creates `videos/<slug>/brief.md` with `Mode: <2d|3d>`. If it fails, show the error and stop.
+  - Once you have the mode (`2d` or `3d`), run `npm run -s new-video -- --mode <2d|3d> "<topic>"`. It prints the slug and creates `videos/<slug>/brief.md` with `Mode: <2d|3d>` (append `Host: yes` to `brief.md` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
 - At any point, if an npm command or subagent reports `config/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
 Tell the owner the slug and visual mode (`2D` or `3D`) in one line.
