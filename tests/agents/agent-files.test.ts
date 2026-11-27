@@ -118,10 +118,12 @@ test("coordinator always asks 2D or 3D and scene-director documents scene3d", ()
   expect(sd).toContain("scene3d");
 });
 
-test("scriptwriter defaults to seamless looping endings (no spoken outro by default)", () => {
+test("scriptwriter always writes a dedicated Follow outro scene for every video", () => {
   const t = read(".claude/agents/scriptwriter.md");
-  expect(t).toMatch(/omit `## Outro` by default/i);
-  expect(t).not.toMatch(/always end with `## Outro`/i);
+  expect(t).toMatch(/always end with `## Outro`/i);
+  expect(t).not.toMatch(/omit `## Outro` by default/i);
+  expect(read(".claude/agents/scene-director.md")).toContain("Dedicated Follow Outro Scene");
+  expect(read(".claude/agents/illustrator.md")).toContain("Dedicated Follow Outro scene");
 });
 test("2D art-director writes style-bible.md consumed by scene-director, illustrator, and scene-reviewer", () => {
   expect(read(".claude/agents/art-director.md")).toContain("style-bible.md");
