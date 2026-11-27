@@ -5,11 +5,27 @@ const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a hex color like
 export const CharacterSpecSchema = z.object({
   role: z.enum(["founder", "executive", "worker", "scientist", "soldier", "leader", "citizen", "narrator"]),
   label: z.string().max(28).optional(),
-  expression: z.enum(["neutral", "happy", "surprised", "worried", "determined", "angry"]).default("neutral"),
+  expression: z.enum([
+    "neutral", "happy", "surprised", "worried", "determined", "angry",
+    "curious", "shocked", "mind_blown", "thinking", "smug", "laughing",
+    "disgusted", "scared", "sad", "suspicious", "sleepy", "excited", "deadpan",
+  ]).default("neutral"),
   action: z
-    .enum(["standing", "pointing", "presenting", "celebrating", "thinking", "holding", "running", "pulling", "falling", "shocked"])
+    .enum([
+      "standing", "pointing", "presenting", "celebrating", "thinking", "holding",
+      "running", "pulling", "falling", "shocked",
+      "present", "point_object", "point_viewer", "point_up", "count_fingers", "shrug",
+      "facepalm", "think_chin", "whisper", "gasp", "arms_crossed", "lean",
+      "hold_prop", "run_panic", "celebrate", "sneak", "collapse", "peek_from_edge",
+    ])
     .default("standing"),
-  costume: z.enum(["casual", "tunic", "toga", "suit", "labcoat", "armor"]).optional(),
+  headAngle: z.enum(["head_front", "head_34L", "head_34R"]).default("head_front").optional(),
+  fx: z.enum([
+    "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
+    "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines",
+  ]).optional(),
+  flipX: z.boolean().optional(),
+  costume: z.enum(["none", "casual", "tunic", "toga", "suit", "labcoat", "armor", "helmet", "crown", "explorer_hat"]).optional(),
   prop: z.enum(["none", "briefcase", "money", "chip", "document", "chart", "megaphone", "magnifying-glass"]).default("none"),
   position: z.enum(["left", "center", "right"]).default("center"),
   palette: z.object({

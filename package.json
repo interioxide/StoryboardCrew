@@ -15,7 +15,8 @@
     "typecheck": "tsc -p . && tsc -p remotion",
     "video": "tsx src/cli/video.ts",
     "check-scenes": "tsx src/cli/check-scenes.ts",
-    "catalog-models": "tsx src/cli/catalog-models.ts"
+    "catalog-models": "tsx src/cli/catalog-models.ts",
+    "validate-rig": "tsx src/cli/validate-rig.ts"
   },
   "keywords": [],
   "author": "",

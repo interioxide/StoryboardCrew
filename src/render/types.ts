@@ -2,6 +2,8 @@ import type { CharacterSpec, IllustrationSpec, Scene3dSpec } from "../script/scr
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
+export type MouthShape = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "X";
+export type EmotionalMouthSet = "talk_neutral" | "talk_happy" | "talk_angry" | "talk_scared";
 
 export type Role = "hook" | "body" | "outro";
 export type SfxName = "pop" | "whoosh" | "blip";

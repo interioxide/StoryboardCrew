@@ -1,12 +1,15 @@
 import React from "react";
 import { useVideoConfig } from "remotion";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
+import type { MouthShape } from "../../src/render/types.js";
+import { evaluateAliveLayer } from "../lib/alive";
 import { characterEntrance } from "../lib/illustration";
-import { isBlinking } from "../lib/motion";
+import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { FONT } from "../theme";
 import { CharacterProp } from "./props";
 
-const INK = "#1D1D1F";
+const INK = DEFAULT_STYLE_BIBLE.character.palette.line;
+const OFF_WHITE = DEFAULT_STYLE_BIBLE.character.palette.off_white;
 
 const ROLE_DEFAULTS: Record<CharacterSpec["role"], { skin: string; hair: string; outfit: string; accent: string }> = {
   founder: { skin: "#F3C39B", hair: "#2B2D34", outfit: "#23262E", accent: "#4A5162" },
@@ -16,88 +19,224 @@ const ROLE_DEFAULTS: Record<CharacterSpec["role"], { skin: string; hair: string;
   soldier: { skin: "#E2B18C", hair: "#3A312A", outfit: "#4B644A", accent: "#2F402E" },
   leader: { skin: "#F1C29B", hair: "#4B4F58", outfit: "#3B2F63", accent: "#F5C542" },
   citizen: { skin: "#DDA67E", hair: "#2E2421", outfit: "#E76F51", accent: "#F4A261" },
-  narrator: { skin: "#F2C6A0", hair: "#3E2723", outfit: "#2A9D8F", accent: "#E9C46A" },
+  narrator: {
+    skin: "#F2C6A0",
+    hair: "#3E2723",
+    outfit: DEFAULT_STYLE_BIBLE.character.palette.main,
+    accent: DEFAULT_STYLE_BIBLE.character.palette.secondary,
+  },
 };
 
-function renderHair(role: CharacterSpec["role"], hair: string, accent: string) {
-  switch (role) {
-    case "soldier":
-      return (
-        <g>
-          <path d="M60,78 C60,30 160,30 160,78 Z" fill={accent} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
-          <path d="M62,74 L158,74" stroke={INK} strokeWidth={5} />
-          <rect x={96} y={48} width={28} height={14} rx={4} fill="#FFD84D" stroke={INK} strokeWidth={3} />
-        </g>
-      );
-    case "founder":
-      // Swept-back modern hair
-      return (
-        <path
-          d="M65,84 C62,38 112,24 152,48 C158,58 157,74 154,84 C144,64 126,56 106,58 C88,59 75,68 65,84 Z"
-          fill={hair}
-          stroke={INK}
-          strokeWidth={6}
-          strokeLinejoin="round"
-        />
-      );
-    case "executive":
-    case "leader":
-      // Crisp side-parted hair
-      return (
-        <g>
+function renderHair(role: CharacterSpec["role"], hair: string, accent: string, costume?: CharacterSpec["costume"]) {
+  if (costume === "helmet" || role === "soldier") {
+    return (
+      <g id="hair_front">
+        <path d="M60,78 C60,30 160,30 160,78 Z" fill={costume === "helmet" ? "#B88A38" : accent} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
+        <path d="M62,74 L158,74" stroke={INK} strokeWidth={5} />
+        <path d="M96,36 C104,14 116,14 124,36 Z" fill="#C43B3B" stroke={INK} strokeWidth={4} />
+      </g>
+    );
+  }
+  const baseHair = (() => {
+    switch (role) {
+      case "founder":
+        return (
           <path
-            d="M66,82 C64,34 156,34 154,82 C144,60 124,54 96,58 C80,60 72,68 66,82 Z"
-            fill={hair}
-            stroke={INK}
-            strokeWidth={6}
-            strokeLinejoin="round"
+            d="M65,84 C62,38 112,24 152,48 C158,58 157,74 154,84 C144,64 126,56 106,58 C88,59 75,68 65,84 Z"
+            fill={hair} stroke={INK} strokeWidth={6} strokeLinejoin="round"
           />
-          <path d="M90,46 Q94,54 96,58" stroke="rgba(255,255,255,0.35)" strokeWidth={4} fill="none" strokeLinecap="round" />
+        );
+      case "executive":
+      case "leader":
+        return (
+          <g>
+            <path d="M66,82 C64,34 156,34 154,82 C144,60 124,54 96,58 C80,60 72,68 66,82 Z" fill={hair} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
+            <path d="M90,46 Q94,54 96,58" stroke="rgba(255,255,255,0.35)" strokeWidth={4} fill="none" strokeLinecap="round" />
+          </g>
+        );
+      case "scientist":
+        return (
+          <path
+            d="M64,84 C58,52 78,28 102,38 C116,24 142,32 150,52 C158,62 158,74 154,84 C142,64 124,58 110,60 C92,58 76,66 64,84 Z"
+            fill={hair} stroke={INK} strokeWidth={6} strokeLinejoin="round"
+          />
+        );
+      default:
+        return (
+          <path d="M66,82 C64,34 156,34 154,82 C144,62 126,56 110,58 C92,56 76,64 66,82 Z" fill={hair} stroke={INK} strokeWidth={6} strokeLinejoin="round" />
+        );
+    }
+  })();
+
+  return (
+    <g id="hair_front">
+      {baseHair}
+      {costume === "crown" && (
+        <path d="M74,48 L70,20 L92,34 L110,16 L128,34 L150,20 L146,48 Z" fill="#F2C14E" stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+      )}
+      {costume === "explorer_hat" && (
+        <g>
+          <ellipse cx={110} cy={48} rx={62} ry={12} fill="#C6A677" stroke={INK} strokeWidth={5} />
+          <path d="M74,46 C76,18 144,18 146,46 Z" fill="#D4B88B" stroke={INK} strokeWidth={5} />
         </g>
-      );
-    case "scientist":
-      // Lively ruffled tuft
-      return (
-        <path
-          d="M64,84 C58,52 78,28 102,38 C116,24 142,32 150,52 C158,62 158,74 154,84 C142,64 124,58 110,60 C92,58 76,66 64,84 Z"
-          fill={hair}
-          stroke={INK}
-          strokeWidth={6}
-          strokeLinejoin="round"
-        />
-      );
+      )}
+    </g>
+  );
+}
+
+function renderMouthShape(shape: MouthShape | undefined, expression: CharacterSpec["expression"]) {
+  if (shape && shape !== "X") {
+    switch (shape) {
+      case "A":
+        return <path d="M98,116 L122,116" stroke={INK} strokeWidth={5} strokeLinecap="round" />;
+      case "B":
+        return <rect x={96} y={111} width={28} height={9} rx={4} fill={OFF_WHITE} stroke={INK} strokeWidth={4} />;
+      case "C":
+        return <path d="M95,112 Q110,126 125,112 Z" fill="#8C2636" stroke={INK} strokeWidth={4} strokeLinejoin="round" />;
+      case "D":
+        return <ellipse cx={110} cy={116} rx={12} ry={11} fill="#8C2636" stroke={INK} strokeWidth={4} />;
+      case "E":
+        return <ellipse cx={110} cy={116} rx={8} ry={9} fill="#8C2636" stroke={INK} strokeWidth={4} />;
+      case "F":
+        return (
+          <g>
+            <path d="M96,113 L124,113 L120,119 L100,119 Z" fill={OFF_WHITE} stroke={INK} strokeWidth={3.5} />
+            <path d="M97,120 Q110,124 123,120" stroke={INK} strokeWidth={4} fill="none" strokeLinecap="round" />
+          </g>
+        );
+      case "G":
+        return <circle cx={110} cy={116} r={7} fill="#8C2636" stroke={INK} strokeWidth={4} />;
+      case "H":
+        return <path d="M96,113 Q110,124 124,113 L122,119 Q110,126 98,119 Z" fill="#8C2636" stroke={INK} strokeWidth={4} />;
+    }
+  }
+
+  switch (expression) {
+    case "happy":
+    case "laughing":
+    case "excited":
+      return <path d="M94,111 Q110,129 126,111 Z" stroke={INK} strokeWidth={5} fill={OFF_WHITE} strokeLinejoin="round" />;
+    case "smug":
+      return <path d="M98,117 Q112,122 126,111" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />;
+    case "surprised":
+    case "shocked":
+    case "mind_blown":
+      return <ellipse cx={110} cy={116} rx={9} ry={11} fill={INK} />;
+    case "worried":
+    case "scared":
+    case "sad":
+      return <path d="M97,121 Q110,111 123,121" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />;
+    case "angry":
+    case "disgusted":
+      return <path d="M95,120 Q110,114 125,118" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />;
+    case "deadpan":
+    case "suspicious":
+    case "sleepy":
+      return <path d="M98,117 L122,117" stroke={INK} strokeWidth={5} strokeLinecap="round" />;
     default:
-      // Clean rounded casual hair
-      return (
-        <path
-          d="M66,82 C64,34 156,34 154,82 C144,62 126,56 110,58 C92,56 76,64 66,82 Z"
-          fill={hair}
-          stroke={INK}
-          strokeWidth={6}
-          strokeLinejoin="round"
-        />
-      );
+      return <path d="M99,116 Q110,121 121,116" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />;
   }
 }
 
-function renderFace(expression: CharacterSpec["expression"], blink: boolean) {
-  const browY = expression === "surprised" ? 72 : expression === "angry" ? 80 : expression === "worried" ? 76 : 77;
-  const eyeRy = blink ? 2 : expression === "surprised" ? 9 : 7;
+function renderFxOverlay(fx: CharacterSpec["fx"] | undefined) {
+  switch (fx) {
+    case "sweat_drop":
+      return <path d="M158,64 C166,76 166,86 158,86 C150,86 150,76 158,64 Z" fill="#67C8FF" stroke={INK} strokeWidth={3.5} />;
+    case "anger_vein":
+      return (
+        <g stroke="#E63946" strokeWidth={4} fill="none" strokeLinecap="round">
+          <path d="M142,58 Q148,64 142,70" />
+          <path d="M156,58 Q150,64 156,70" />
+        </g>
+      );
+    case "question_mark":
+      return <text x={162} y={56} fontFamily={FONT} fontWeight={900} fontSize={36} fill="#FFE14D" stroke={INK} strokeWidth={3}>?</text>;
+    case "exclamation":
+      return <text x={162} y={56} fontFamily={FONT} fontWeight={900} fontSize={38} fill="#FF6B4A" stroke={INK} strokeWidth={3}>!</text>;
+    case "lightbulb":
+      return (
+        <g transform="translate(166,38)">
+          <circle cx={0} cy={0} r={14} fill="#FFE14D" stroke={INK} strokeWidth={3.5} />
+          <rect x={-6} y={13} width={12} height={7} rx={2} fill="#94A3B8" stroke={INK} strokeWidth={3} />
+        </g>
+      );
+    case "sparkles":
+      return (
+        <g fill="#FFE14D" stroke={INK} strokeWidth={2.5}>
+          <path d="M164,34 L168,44 L178,48 L168,52 L164,62 L160,52 L150,48 L160,44 Z" />
+          <path d="M52,44 L55,50 L61,53 L55,56 L52,62 L49,56 L43,53 L49,50 Z" />
+        </g>
+      );
+    case "shock_lines":
+      return (
+        <g stroke={INK} strokeWidth={4} strokeLinecap="round">
+          <line x1={42} y1={42} x2={56} y2={54} />
+          <line x1={178} y1={42} x2={164} y2={54} />
+          <line x1={110} y1={14} x2={110} y2={30} />
+        </g>
+      );
+    case "gloom_lines":
+      return (
+        <g stroke="#475569" strokeWidth={4} strokeLinecap="round" opacity={0.75}>
+          <line x1={148} y1={32} x2={148} y2={56} />
+          <line x1={158} y1={36} x2={158} y2={62} />
+          <line x1={168} y1={32} x2={168} y2={58} />
+        </g>
+      );
+    case "tears":
+      return (
+        <g fill="#67C8FF" stroke={INK} strokeWidth={2.5}>
+          <ellipse cx={86} cy={104} rx={4} ry={6} />
+          <ellipse cx={134} cy={104} rx={4} ry={6} />
+        </g>
+      );
+    case "blush":
+      return (
+        <g fill="rgba(255,107,107,0.42)">
+          <ellipse cx={82} cy={106} rx={11} ry={6} />
+          <ellipse cx={138} cy={106} rx={11} ry={6} />
+        </g>
+      );
+    default:
+      return null;
+  }
+}
+
+function renderFace(
+  expression: CharacterSpec["expression"],
+  blinkAmount: number,
+  dartX: number,
+  dartY: number,
+  mouthShape?: MouthShape,
+) {
+  const closed = blinkAmount > 0.65;
+  const browY = expression === "surprised" || expression === "shocked" || expression === "mind_blown"
+    ? 71
+    : expression === "angry" || expression === "suspicious"
+      ? 80
+      : expression === "worried" || expression === "sad" || expression === "scared"
+        ? 76
+        : 77;
+  const eyeRy = closed ? 1.8 : expression === "surprised" || expression === "shocked" || expression === "mind_blown" ? 9 : expression === "sleepy" || expression === "deadpan" ? 4.5 : 7;
+
   return (
     <g>
-      {/* Subtle cheek warmth */}
       <ellipse cx={82} cy={106} rx={8} ry={4.5} fill="rgba(235,105,95,0.22)" />
       <ellipse cx={138} cy={106} rx={8} ry={4.5} fill="rgba(235,105,95,0.22)" />
-      {/* Eyebrows */}
-      {expression === "angry" ? (
+      {expression === "angry" || expression === "disgusted" ? (
         <>
           <path d="M84,76 L104,83" stroke={INK} strokeWidth={5} strokeLinecap="round" />
           <path d="M136,76 L116,83" stroke={INK} strokeWidth={5} strokeLinecap="round" />
         </>
-      ) : expression === "worried" ? (
+      ) : expression === "worried" || expression === "scared" || expression === "sad" ? (
         <>
           <path d="M84,82 Q94,74 104,76" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
           <path d="M116,76 Q126,74 136,82" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
+        </>
+      ) : expression === "curious" || expression === "smug" ? (
+        <>
+          <path d="M84,78 Q94,75 104,78" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
+          <path d="M116,74 Q126,68 136,74" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
         </>
       ) : (
         <>
@@ -105,34 +244,30 @@ function renderFace(expression: CharacterSpec["expression"], blink: boolean) {
           <path d={`M116,${browY} Q126,${browY - 4} 136,${browY}`} stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
         </>
       )}
-      {/* Eyes */}
-      <ellipse cx={95} cy={92} rx={6.2} ry={eyeRy} fill={INK} />
-      <ellipse cx={125} cy={92} rx={6.2} ry={eyeRy} fill={INK} />
-      {!blink && (
+
+      {/* Eyes with sclera + darting pupils */}
+      {expression === "laughing" ? (
         <>
-          <circle cx={93} cy={89} r={2.2} fill="#FFF" />
-          <circle cx={123} cy={89} r={2.2} fill="#FFF" />
+          <path d="M88,92 Q95,84 102,92" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
+          <path d="M118,92 Q125,84 132,92" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <ellipse cx={95} cy={92} rx={8} ry={closed ? 1.8 : Math.max(5.5, eyeRy)} fill={OFF_WHITE} stroke={INK} strokeWidth={3} />
+          <ellipse cx={125} cy={92} rx={8} ry={closed ? 1.8 : Math.max(5.5, eyeRy)} fill={OFF_WHITE} stroke={INK} strokeWidth={3} />
+          {!closed && (
+            <>
+              <circle cx={95 + dartX} cy={92 + dartY} r={expression === "shocked" || expression === "scared" ? 3.2 : 4.5} fill={INK} />
+              <circle cx={125 + dartX} cy={92 + dartY} r={expression === "shocked" || expression === "scared" ? 3.2 : 4.5} fill={INK} />
+              <circle cx={93.5 + dartX} cy={89.5 + dartY} r={1.8} fill={OFF_WHITE} />
+              <circle cx={123.5 + dartX} cy={89.5 + dartY} r={1.8} fill={OFF_WHITE} />
+            </>
+          )}
         </>
       )}
-      {/* Mouth */}
-      {expression === "happy" && (
-        <path d="M96,112 Q110,127 124,112 Z" stroke={INK} strokeWidth={5} fill="#FFF" strokeLinejoin="round" />
-      )}
-      {expression === "surprised" && (
-        <ellipse cx={110} cy={116} rx={9} ry={11} fill={INK} />
-      )}
-      {expression === "worried" && (
-        <path d="M97,120 Q110,111 123,120" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
-      )}
-      {expression === "angry" && (
-        <path d="M96,119 L124,116" stroke={INK} strokeWidth={5} strokeLinecap="round" />
-      )}
-      {expression === "determined" && (
-        <path d="M98,116 Q110,120 124,114" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
-      )}
-      {expression === "neutral" && (
-        <path d="M99,116 Q110,121 121,116" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
-      )}
+
+      {/* Mouth swap (Preston Blair A-H+X or expression fallback) */}
+      <g id="mouth">{renderMouthShape(mouthShape, expression)}</g>
     </g>
   );
 }
@@ -143,10 +278,15 @@ export type CharacterProps = {
   sceneFrame: number;
   enterAt: number;
   size?: number;
+  mouthShape?: MouthShape;
+  headAccentBob?: number;
+  frozen?: boolean;
 };
 
-/** Modular flat-2D Infographics-Show / Moobly-style human character with bold ink outlines. */
-export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, enterAt, size = 340 }) => {
+/** Modular flat-2D puppet-swap character rigged to config/rig.json + alive layer. */
+export const Character: React.FC<CharacterProps> = ({
+  spec, frame, sceneFrame, enterAt, size = 340, mouthShape, headAccentBob = 0, frozen = false,
+}) => {
   const { fps } = useVideoConfig();
   const base = ROLE_DEFAULTS[spec.role];
   const skin = spec.palette?.skin ?? base.skin;
@@ -155,35 +295,56 @@ export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, e
   const accent = base.accent;
 
   const enter = characterEntrance(sceneFrame, enterAt, fps);
-  const bob = Math.sin(frame / 11) * 3.5;
-  const blink = isBlinking(frame + (spec.position === "left" ? 17 : spec.position === "right" ? 37 : 0));
-  const gesture = Math.sin(frame / 6) * 4;
+  const seed = spec.position === "left" ? 17 : spec.position === "right" ? 37 : 101;
+  const alive = evaluateAliveLayer(frame, fps, DEFAULT_STYLE_BIBLE.alive_layer, { seed, frozen });
+  const gesture = frozen ? 0 : Math.sin(frame / 6) * 4 + headAccentBob * 5;
 
-  // Arm paths & hand anchors (including dynamic action poses for escalation/tragedy storytelling)
-  const arms: Record<CharacterSpec["action"], { left: string; leftHand: [number, number]; right: string; hand: [number, number] }> = {
+  const arms: Record<string, { left: string; leftHand: [number, number]; right: string; hand: [number, number] }> = {
     standing: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,172 Q174,216 166,252", hand: [166, 252] },
     pointing: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,168 Q186,144 206,118", hand: [206, 118] },
+    point_object: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,168 Q188,154 212,138", hand: [212, 138] },
+    point_viewer: { left: "M64,172 Q44,202 58,226", leftHand: [58, 226], right: "M156,170 Q176,164 196,154", hand: [196, 154] },
+    point_up: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,166 Q180,126 184,86", hand: [184, 86] },
     presenting: { left: "M64,172 Q36,158 22,134", leftHand: [22, 134], right: "M156,172 Q184,158 198,134", hand: [198, 134] },
+    present: { left: "M64,172 Q36,158 22,134", leftHand: [22, 134], right: "M156,172 Q184,158 198,134", hand: [198, 134] },
     celebrating: { left: "M64,166 Q32,124 24,84", leftHand: [24, 84], right: "M156,166 Q188,124 196,84", hand: [196, 84] },
+    celebrate: { left: "M64,166 Q32,124 24,84", leftHand: [24, 84], right: "M156,166 Q188,124 196,84", hand: [196, 84] },
     thinking: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,172 Q168,148 134,126", hand: [134, 126] },
+    think_chin: { left: "M64,172 Q76,212 104,212", leftHand: [104, 212], right: "M156,172 Q168,148 134,126", hand: [134, 126] },
+    facepalm: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,172 Q166,124 124,96", hand: [124, 96] },
+    shrug: { left: "M64,172 Q36,182 26,150", leftHand: [26, 150], right: "M156,172 Q184,182 194,150", hand: [194, 150] },
+    arms_crossed: { left: "M64,172 Q84,202 138,196", leftHand: [138, 196], right: "M156,172 Q136,208 82,202", hand: [82, 202] },
+    whisper: { left: "M64,172 Q72,144 96,122", leftHand: [96, 122], right: "M156,172 Q174,216 166,252", hand: [166, 252] },
+    gasp: { left: "M64,168 Q34,142 62,110", leftHand: [62, 110], right: "M156,168 Q186,142 158,110", hand: [158, 110] },
     holding: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,172 Q186,192 184,218", hand: [184, 218] },
+    hold_prop: { left: "M64,172 Q46,216 54,252", leftHand: [54, 252], right: "M156,172 Q186,184 192,206", hand: [192, 206] },
+    count_fingers: { left: "M64,172 Q42,192 34,168", leftHand: [34, 168], right: "M156,172 Q184,158 188,128", hand: [188, 128] },
+    lean: { left: "M64,172 Q44,202 58,226", leftHand: [58, 226], right: "M156,172 Q180,196 184,234", hand: [184, 234] },
     running: { left: "M64,170 Q32,190 22,158", leftHand: [22, 158], right: "M156,170 Q192,160 202,194", hand: [202, 194] },
+    run_panic: { left: "M64,164 Q26,140 16,104", leftHand: [16, 104], right: "M156,170 Q194,160 206,198", hand: [206, 198] },
     pulling: { left: "M64,172 Q90,188 118,182", leftHand: [118, 182], right: "M156,172 Q194,178 214,176", hand: [214, 176] },
     falling: { left: "M64,164 Q24,132 18,96", leftHand: [18, 96], right: "M156,164 Q196,132 204,96", hand: [204, 96] },
+    collapse: { left: "M64,180 Q44,232 52,262", leftHand: [52, 262], right: "M156,180 Q176,232 168,262", hand: [168, 262] },
+    sneak: { left: "M64,174 Q42,188 30,174", leftHand: [30, 174], right: "M156,174 Q182,194 192,212", hand: [192, 212] },
+    peek_from_edge: { left: "M64,172 Q36,188 26,184", leftHand: [26, 184], right: "M156,166 Q188,136 196,102", hand: [196, 102] },
     shocked: { left: "M64,168 Q34,142 60,110", leftHand: [60, 110], right: "M156,168 Q186,142 160,110", hand: [160, 110] },
   };
-  const arm = arms[spec.action];
+  const arm = arms[spec.action] ?? arms.standing!;
   const actionTilt =
-    spec.action === "running"
-      ? 9 + Math.sin(frame / 4) * 4
-      : spec.action === "pulling"
+    spec.action === "running" || spec.action === "run_panic"
+      ? 10 + Math.sin(frame / 4) * 4
+      : spec.action === "pulling" || spec.action === "collapse"
         ? -14 + Math.sin(frame / 5) * 3
         : spec.action === "falling"
           ? -22 + Math.sin(frame / 3) * 6
-          : spec.action === "shocked"
-            ? Math.sin(frame / 2.5) * 3
-            : 0;
+          : spec.action === "lean" || spec.action === "sneak" || spec.action === "peek_from_edge"
+            ? 10
+            : spec.action === "shocked" || spec.action === "gasp"
+              ? Math.sin(frame / 2.5) * 3
+              : 0;
   const costume = spec.costume;
+  const headOffsetX = spec.headAngle === "head_34L" ? -6 : spec.headAngle === "head_34R" ? 6 : 0;
+  const flipScaleX = spec.flipX ? -1 : 1;
 
   return (
     <div
@@ -192,107 +353,75 @@ export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, e
         flexDirection: "column",
         alignItems: "center",
         opacity: enter,
-        transform: `translateY(${(1 - enter) * 60 + bob}px) rotate(${actionTilt.toFixed(2)}deg) scale(${0.86 + 0.14 * enter})`,
+        transform: `translate(${alive.holdDriftX}px, ${(1 - enter) * 60 + alive.holdDriftY - headAccentBob * 6}px) rotate(${actionTilt.toFixed(2)}deg) scaleX(${(flipScaleX * alive.breathScaleX * (0.86 + 0.14 * enter)).toFixed(4)}) scaleY(${(alive.breathScaleY * (0.86 + 0.14 * enter)).toFixed(4)})`,
       }}
     >
       <svg width={size} height={size * 1.28} viewBox="0 0 220 282" style={{ overflow: "visible" }}>
-        {/* Ground shadow */}
         <ellipse cx={110} cy={272} rx={68} ry={10} fill="rgba(0,0,0,0.22)" />
 
-        {/* Back/left arm + hand */}
+        {/* Secondary chain (scarf tail / cape accent with 2-3 frame follow-through lag) */}
+        <g id="secondary_chain" style={{ transform: `rotate(${alive.secondaryLagDeg.toFixed(2)}deg)`, transformOrigin: "110px 146px" }}>
+          <path d="M126,144 Q158,162 174,202 Q152,208 134,186 Z" fill={accent} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+        </g>
+
+        {/* Left arm + hand */}
         <path d={arm.left} stroke={INK} strokeWidth={28} strokeLinecap="round" fill="none" />
         <path d={arm.left} stroke={outfit} strokeWidth={18} strokeLinecap="round" fill="none" />
         <circle cx={arm.leftHand[0]} cy={arm.leftHand[1]} r={11} fill={skin} stroke={INK} strokeWidth={5} />
 
-        {/* Torso / Outfit with rounded shoulders */}
+        {/* Torso / Outfit */}
         <path
           d="M54,170 C54,148 74,142 90,142 L130,142 C146,142 166,148 166,170 L172,266 L48,266 Z"
-          fill={outfit}
-          stroke={INK}
-          strokeWidth={6}
-          strokeLinejoin="round"
+          fill={outfit} stroke={INK} strokeWidth={6} strokeLinejoin="round"
         />
-        {/* 2-tone cel shading + highlight on torso */}
         <path d="M134,144 C150,146 164,154 166,172 L170,262 L134,262 Z" fill="rgba(0,0,0,0.16)" />
         <path d="M58,172 C60,156 72,148 84,146 L76,262 L52,262 Z" fill="rgba(255,255,255,0.08)" />
 
-        {/* Role-specific outfit accents */}
-        {(spec.role === "executive" || spec.role === "leader") && (
+        {(spec.role === "executive" || spec.role === "leader" || costume === "suit") && (
           <>
-            <path d="M94,142 L110,188 L126,142 Z" fill="#FFFFFF" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+            <path d="M94,142 L110,188 L126,142 Z" fill={OFF_WHITE} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
             <path d="M107,156 L113,156 L116,208 L110,218 L104,208 Z" fill={accent} stroke={INK} strokeWidth={3} />
-            <path d="M84,142 L98,184 L82,190 Z" fill="rgba(0,0,0,0.18)" />
-            <path d="M136,142 L122,184 L138,190 Z" fill="rgba(0,0,0,0.18)" />
           </>
         )}
-        {spec.role === "founder" && (
-          <>
-            <path d="M92,142 L110,178 L128,142" fill="#14161B" stroke={INK} strokeWidth={4} />
-            <path d="M82,144 L96,172 L84,178 Z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-            <path d="M138,144 L124,172 L136,178 Z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-            <line x1={110} y1={178} x2={110} y2={264} stroke="#9CA3AF" strokeWidth={4} />
-          </>
-        )}
-        {spec.role === "scientist" && (
-          <>
-            <path d="M95,142 L110,192 L125,142 Z" fill={accent} stroke={INK} strokeWidth={4} />
-            <rect x={126} y={196} width={22} height={24} rx={4} fill="#E5E7EB" stroke={INK} strokeWidth={3} />
-          </>
-        )}
-        {spec.role === "worker" && !costume && (
-          <>
-            <path d="M96,142 L110,164 L124,142" fill="#FFFFFF" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
-            <rect x={126} y={182} width={22} height={28} rx={4} fill={accent} stroke={INK} strokeWidth={4} />
-          </>
-        )}
-        {/* Story-driven costume overrides (mirrors 3D Blender costumes) */}
         {costume === "toga" && (
           <path d="M74,144 L154,258 L134,264 L58,154 Z" fill="#F5C542" stroke={INK} strokeWidth={5} strokeLinejoin="round" />
         )}
-        {costume === "armor" && (
+        {(costume === "armor" || costume === "helmet") && (
           <path d="M68,152 L152,152 L146,232 L110,248 L74,232 Z" fill="#94A3B8" stroke={INK} strokeWidth={5} strokeLinejoin="round" />
         )}
-        {costume === "labcoat" && (
+        {(costume === "labcoat" || spec.role === "scientist") && (
           <>
             <path d="M95,142 L110,192 L125,142 Z" fill={accent} stroke={INK} strokeWidth={4} />
             <rect x={126} y={196} width={22} height={24} rx={4} fill="#E5E7EB" stroke={INK} strokeWidth={3} />
           </>
-        )}
-        {(spec.action === "running" || spec.action === "pulling" || spec.action === "falling") && (
-          <g stroke={INK} strokeWidth={5} strokeLinecap="round" opacity={0.55}>
-            <line x1={12} y1={130} x2={38} y2={130} />
-            <line x1={4} y1={165} x2={34} y2={165} />
-            <line x1={14} y1={202} x2={40} y2={202} />
-          </g>
         )}
 
         {/* Neck */}
         <rect x={97} y={128} width={26} height={22} rx={8} fill={skin} stroke={INK} strokeWidth={5} />
-        <path d="M99,134 Q110,141 121,134" stroke="rgba(0,0,0,0.15)" strokeWidth={4} fill="none" />
 
-        {/* Ears */}
-        <circle cx={66} cy={96} r={10} fill={skin} stroke={INK} strokeWidth={5} />
-        <circle cx={154} cy={96} r={10} fill={skin} stroke={INK} strokeWidth={5} />
-
-        {/* Head */}
-        <rect x={68} y={46} width={84} height={92} rx={38} fill={skin} stroke={INK} strokeWidth={6} />
-        {/* Head shading */}
-        <path d="M132,52 Q150,62 150,96 Q150,126 130,134 Q142,114 140,86 Q138,64 132,52 Z" fill="rgba(0,0,0,0.09)" />
-
-        {/* Role-specific hair or helmet */}
-        {renderHair(spec.role, hair, accent)}
-
-        {/* Scientist glasses */}
-        {spec.role === "scientist" && (
-          <g fill="rgba(255,255,255,0.45)" stroke={INK} strokeWidth={4}>
-            <circle cx={95} cy={92} r={13} />
-            <circle cx={125} cy={92} r={13} />
-            <line x1={108} y1={92} x2={112} y2={92} />
-          </g>
-        )}
-
-        {/* Face */}
-        {renderFace(spec.expression, blink)}
+        {/* Head group with micro tilt + emphasis accent bob + angle offset */}
+        <g
+          id="head"
+          style={{
+            transform: `translate(${headOffsetX}px, ${(-headAccentBob * 5).toFixed(2)}px) rotate(${(alive.microHeadTiltDeg + headAccentBob * 4).toFixed(2)}deg)`,
+            transformOrigin: "110px 128px",
+          }}
+        >
+          <circle cx={66} cy={96} r={10} fill={skin} stroke={INK} strokeWidth={5} />
+          <circle cx={154} cy={96} r={10} fill={skin} stroke={INK} strokeWidth={5} />
+          <rect x={68} y={46} width={84} height={92} rx={38} fill={skin} stroke={INK} strokeWidth={6} />
+          <path d="M132,52 Q150,62 150,96 Q150,126 130,134 Q142,114 140,86 Q138,64 132,52 Z" fill="rgba(0,0,0,0.09)" />
+          {renderHair(spec.role, hair, accent, costume)}
+          {(spec.role === "scientist" || costume === "labcoat") && (
+            <g fill="rgba(255,255,255,0.45)" stroke={INK} strokeWidth={4}>
+              <circle cx={95} cy={92} r={13} />
+              <circle cx={125} cy={92} r={13} />
+              <line x1={108} y1={92} x2={112} y2={92} />
+            </g>
+          )}
+          {renderFace(spec.expression, alive.blinkAmount, alive.eyeDartX, alive.eyeDartY, mouthShape)}
+          {renderFxOverlay(spec.fx)}
+        </g>
 
         {/* Right arm + held prop */}
         <g style={{ transform: `rotate(${gesture.toFixed(2)}deg)`, transformOrigin: "156px 172px" }}>
@@ -311,13 +440,13 @@ export const Character: React.FC<CharacterProps> = ({ spec, frame, sceneFrame, e
             marginTop: -8,
             padding: "6px 20px",
             borderRadius: 999,
-            backgroundColor: "#1D1D1F",
-            color: "#FFFFFF",
+            backgroundColor: INK,
+            color: OFF_WHITE,
             fontFamily: FONT,
             fontWeight: 900,
             fontSize: 30,
             letterSpacing: 0.5,
-            border: "4px solid #FFFFFF",
+            border: `4px solid ${OFF_WHITE}`,
             boxShadow: "0 6px 0 rgba(0,0,0,0.28)",
           }}
         >

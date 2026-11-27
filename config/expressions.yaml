@@ -1,0 +1,106 @@
+# 15 Host Expression Presets + 10 FX Overlays
+# Each preset defines brows, eyes, lids, emotional mouth set, and optional FX overlay.
+
+fx_overlays:
+  - tears
+  - sweat_drop
+  - anger_vein
+  - blush
+  - question_mark
+  - exclamation
+  - lightbulb
+  - sparkles
+  - gloom_lines
+  - shock_lines
+
+expressions:
+  neutral:
+    brows: relaxed
+    eyes: open
+    lids: { upper: 0.0, lower: 0.0 }
+    mouth_set: talk_neutral
+    fx: null
+  curious:
+    brows: raised_one
+    eyes: wide
+    lids: { upper: 0.0, lower: 0.05 }
+    mouth_set: talk_neutral
+    fx: question_mark
+  shocked:
+    brows: high_arch
+    eyes: wide_pinpoint
+    lids: { upper: 0.0, lower: 0.0 }
+    mouth_set: talk_scared
+    fx: shock_lines
+  mind_blown:
+    brows: high_arch
+    eyes: wide_star
+    lids: { upper: 0.0, lower: 0.0 }
+    mouth_set: talk_happy
+    fx: sparkles
+  thinking:
+    brows: furrowed_one
+    eyes: glance_up
+    lids: { upper: 0.15, lower: 0.1 }
+    mouth_set: talk_neutral
+    fx: lightbulb
+  smug:
+    brows: sly_tilt
+    eyes: half_lidded
+    lids: { upper: 0.35, lower: 0.15 }
+    mouth_set: talk_happy
+    fx: sparkles
+  laughing:
+    brows: high_happy
+    eyes: happy_arcs
+    lids: { upper: 0.0, lower: 0.45 }
+    mouth_set: talk_happy
+    fx: tears
+  disgusted:
+    brows: scrunched
+    eyes: squint
+    lids: { upper: 0.4, lower: 0.35 }
+    mouth_set: talk_angry
+    fx: gloom_lines
+  scared:
+    brows: worried_up
+    eyes: wide_pinpoint
+    lids: { upper: 0.0, lower: 0.1 }
+    mouth_set: talk_scared
+    fx: sweat_drop
+  angry:
+    brows: sharp_v
+    eyes: intense
+    lids: { upper: 0.25, lower: 0.15 }
+    mouth_set: talk_angry
+    fx: anger_vein
+  sad:
+    brows: drooped
+    eyes: downcast
+    lids: { upper: 0.3, lower: 0.1 }
+    mouth_set: talk_scared
+    fx: tears
+  suspicious:
+    brows: flat_low
+    eyes: side_squint
+    lids: { upper: 0.45, lower: 0.3 }
+    mouth_set: talk_neutral
+    fx: question_mark
+  sleepy:
+    brows: drooped
+    eyes: heavy
+    lids: { upper: 0.65, lower: 0.2 }
+    mouth_set: talk_neutral
+    fx: gloom_lines
+  excited:
+    brows: high_happy
+    eyes: bright_wide
+    lids: { upper: 0.0, lower: 0.1 }
+    mouth_set: talk_happy
+    fx: exclamation
+  deadpan:
+    brows: flat_low
+    eyes: half_lidded
+    lids: { upper: 0.5, lower: 0.1 }
+    mouth_set: talk_neutral
+    fx: null

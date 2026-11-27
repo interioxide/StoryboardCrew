@@ -1,0 +1,130 @@
+# 18 Host Pose Presets
+# Each pose maps head angle, torso tilt, arm posture, and left/right hand swaps from config/rig.json.
+
+poses:
+  present:
+    head_angle: head_34R
+    torso_tilt_deg: 2
+    arm_L: open_out
+    arm_R: open_out
+    hand_L: hand_L_open
+    hand_R: hand_R_open
+  point_object:
+    head_angle: head_34R
+    torso_tilt_deg: 4
+    arm_L: rest
+    arm_R: point_side
+    hand_L: hand_L_open
+    hand_R: hand_R_point
+  point_viewer:
+    head_angle: head_front
+    torso_tilt_deg: 0
+    arm_L: hip
+    arm_R: point_forward
+    hand_L: hand_L_fist
+    hand_R: hand_R_point
+  point_up:
+    head_angle: head_34L
+    torso_tilt_deg: -3
+    arm_L: rest
+    arm_R: point_high
+    hand_L: hand_L_open
+    hand_R: hand_R_point
+  count_fingers:
+    head_angle: head_front
+    torso_tilt_deg: 0
+    arm_L: open_out
+    arm_R: raise_mid
+    hand_L: hand_L_open
+    hand_R: hand_R_count_3
+  shrug:
+    head_angle: head_front
+    torso_tilt_deg: -4
+    arm_L: shrug_up
+    arm_R: shrug_up
+    hand_L: hand_L_open
+    hand_R: hand_R_open
+  facepalm:
+    head_angle: head_34L
+    torso_tilt_deg: -6
+    arm_L: rest
+    arm_R: to_face
+    hand_L: hand_L_open
+    hand_R: hand_R_facepalm
+  think_chin:
+    head_angle: head_34R
+    torso_tilt_deg: 3
+    arm_L: cross_low
+    arm_R: to_chin
+    hand_L: hand_L_open
+    hand_R: hand_R_fist
+  whisper:
+    head_angle: head_34R
+    torso_tilt_deg: 8
+    arm_L: cup_mouth
+    arm_R: rest
+    hand_L: hand_L_open
+    hand_R: hand_R_open
+  gasp:
+    head_angle: head_front
+    torso_tilt_deg: -5
+    arm_L: hands_cheeks
+    arm_R: hands_cheeks
+    hand_L: hand_L_open
+    hand_R: hand_R_open
+  arms_crossed:
+    head_angle: head_34L
+    torso_tilt_deg: -2
+    arm_L: crossed
+    arm_R: crossed
+    hand_L: hand_L_fist
+    hand_R: hand_R_fist
+  lean:
+    head_angle: head_34R
+    torso_tilt_deg: 10
+    arm_L: hip
+    arm_R: rest
+    hand_L: hand_L_open
+    hand_R: hand_R_thumbs_up
+  hold_prop:
+    head_angle: head_34R
+    torso_tilt_deg: 2
+    arm_L: rest
+    arm_R: hold_out
+    hand_L: hand_L_open
+    hand_R: hand_R_holding
+  run_panic:
+    head_angle: head_34L
+    torso_tilt_deg: 14
+    arm_L: flail_high
+    arm_R: flail_low
+    hand_L: hand_L_open
+    hand_R: hand_R_open
+  celebrate:
+    head_angle: head_front
+    torso_tilt_deg: 0
+    arm_L: raise_high
+    arm_R: raise_high
+    hand_L: hand_L_peace
+    hand_R: hand_R_thumbs_up
+  sneak:
+    head_angle: head_34R
+    torso_tilt_deg: 12
+    arm_L: crouch_forward
+    arm_R: crouch_back
+    hand_L: hand_L_open
+    hand_R: hand_R_open
+  collapse:
+    head_angle: head_34L
+    torso_tilt_deg: -18
+    arm_L: limp_down
+    arm_R: limp_down
+    hand_L: hand_L_open
+    hand_R: hand_R_open
+  peek_from_edge:
+    head_angle: head_34R
+    torso_tilt_deg: 16
+    arm_L: grip_edge
+    arm_R: wave_out
+    hand_L: hand_L_holding
+    hand_R: hand_R_wave

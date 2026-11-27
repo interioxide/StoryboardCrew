@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "name": "host_puppet_v1",
+  "optionalByDefault": true,
+  "license": "CC0-1.0",
+  "source": "assets/LICENSES.csv",
+  "canvas": { "width": 220, "height": 282 },
+  "hierarchy": {
+    "root": {
+      "pivot": [110, 266],
+      "children": ["hips"]
+    },
+    "hips": {
+      "pivot": [110, 224],
+      "children": ["leg_L", "leg_R", "torso"]
+    },
+    "leg_L": {
+      "pivot": [88, 228],
+      "asymmetric": true,
+      "flipSwap": "leg_R",
+      "children": []
+    },
+    "leg_R": {
+      "pivot": [132, 228],
+      "asymmetric": true,
+      "flipSwap": "leg_L",
+      "children": []
+    },
+    "torso": {
+      "pivot": [110, 200],
+      "children": ["arm_L", "arm_R", "neck", "secondary_chain", "costume_slot"]
+    },
+    "secondary_chain": {
+      "pivot": [110, 146],
+      "lagFrames": 3,
+      "slot": "scarf_or_hair_tail",
+      "asymmetric": true,
+      "flipSwap": "secondary_chain",
+      "children": []
+    },
+    "costume_slot": {
+      "pivot": [110, 150],
+      "children": []
+    },
+    "arm_L": {
+      "pivot": [64, 172],
+      "asymmetric": true,
+      "flipSwap": "arm_R",
+      "children": ["arm_L_upper"]
+    },
+    "arm_L_upper": {
+      "pivot": [64, 172],
+      "asymmetric": true,
+      "flipSwap": "arm_R_upper",
+      "children": ["arm_L_lower"]
+    },
+    "arm_L_lower": {
+      "pivot": [52, 212],
+      "asymmetric": true,
+      "flipSwap": "arm_R_lower",
+      "children": ["hand_L"]
+    },
+    "hand_L": {
+      "pivot": [54, 252],
+      "asymmetric": true,
+      "flipSwap": "hand_R",
+      "swapLibrary": "hands_L",
+      "children": []
+    },
+    "arm_R": {
+      "pivot": [156, 172],
+      "asymmetric": true,
+      "flipSwap": "arm_L",
+      "children": ["arm_R_upper"]
+    },
+    "arm_R_upper": {
+      "pivot": [156, 172],
+      "asymmetric": true,
+      "flipSwap": "arm_L_upper",
+      "children": ["arm_R_lower"]
+    },
+    "arm_R_lower": {
+      "pivot": [168, 212],
+      "asymmetric": true,
+      "flipSwap": "arm_L_lower",
+      "children": ["hand_R"]
+    },
+    "hand_R": {
+      "pivot": [166, 252],
+      "asymmetric": true,
+      "flipSwap": "hand_L",
+      "swapLibrary": "hands_R",
+      "children": []
+    },
+    "neck": {
+      "pivot": [110, 140],
+      "children": ["head"]
+    },
+    "head": {
+      "pivot": [110, 128],
+      "angles": ["head_front", "head_34L", "head_34R"],
+      "children": [
+        "hair_back",
+        "face_base",
+        "ears",
+        "eye_L",
+        "eye_R",
+        "brow_L",
+        "brow_R",
+        "nose",
+        "mouth",
+        "hair_front",
+        "accessory"
+      ]
+    },
+    "hair_back": { "pivot": [110, 82], "children": [] },
+    "face_base": { "pivot": [110, 92], "children": [] },
+    "ears": { "pivot": [110, 96], "children": [] },
+    "eye_L": {
+      "pivot": [95, 92],
+      "asymmetric": true,
+      "flipSwap": "eye_R",
+      "children": ["eye_L_white", "eye_L_pupil", "eye_L_lid_upper", "eye_L_lid_lower"]
+    },
+    "eye_L_white": { "pivot": [95, 92], "children": [] },
+    "eye_L_pupil": { "pivot": [95, 92], "children": [] },
+    "eye_L_lid_upper": { "pivot": [95, 86], "children": [] },
+    "eye_L_lid_lower": { "pivot": [95, 98], "children": [] },
+    "eye_R": {
+      "pivot": [125, 92],
+      "asymmetric": true,
+      "flipSwap": "eye_L",
+      "children": ["eye_R_white", "eye_R_pupil", "eye_R_lid_upper", "eye_R_lid_lower"]
+    },
+    "eye_R_white": { "pivot": [125, 92], "children": [] },
+    "eye_R_pupil": { "pivot": [125, 92], "children": [] },
+    "eye_R_lid_upper": { "pivot": [125, 86], "children": [] },
+    "eye_R_lid_lower": { "pivot": [125, 98], "children": [] },
+    "brow_L": { "pivot": [94, 77], "asymmetric": true, "flipSwap": "brow_R", "children": [] },
+    "brow_R": { "pivot": [126, 77], "asymmetric": true, "flipSwap": "brow_L", "children": [] },
+    "nose": { "pivot": [110, 102], "asymmetric": true, "flipSwap": "nose", "children": [] },
+    "mouth": { "pivot": [110, 116], "swapLibrary": "mouths", "children": [] },
+    "hair_front": { "pivot": [110, 62], "asymmetric": true, "flipSwap": "hair_front", "children": [] },
+    "accessory": { "pivot": [110, 72], "children": [] }
+  },
+  "headAngles": {
+    "head_front": { "offsetX": 0, "scaleX": 1, "sharedFaceLayers": ["eye_L", "eye_R", "brow_L", "brow_R", "nose", "mouth"] },
+    "head_34L": { "offsetX": -8, "scaleX": 1, "asymmetric": true, "flipSwap": "head_34R", "sharedFaceLayers": ["eye_L", "eye_R", "brow_L", "brow_R", "nose", "mouth"] },
+    "head_34R": { "offsetX": 8, "scaleX": 1, "asymmetric": true, "flipSwap": "head_34L", "sharedFaceLayers": ["eye_L", "eye_R", "brow_L", "brow_R", "nose", "mouth"] }
+  },
+  "swaps": {
+    "hands_L": [
+      "hand_L_open", "hand_L_fist", "hand_L_point", "hand_L_thumbs_up",
+      "hand_L_peace", "hand_L_wave", "hand_L_holding",
+      "hand_L_count_1", "hand_L_count_2", "hand_L_count_3", "hand_L_count_4", "hand_L_count_5",
+      "hand_L_facepalm"
+    ],
+    "hands_R": [
+      "hand_R_open", "hand_R_fist", "hand_R_point", "hand_R_thumbs_up",
+      "hand_R_peace", "hand_R_wave", "hand_R_holding",
+      "hand_R_count_1", "hand_R_count_2", "hand_R_count_3", "hand_R_count_4", "hand_R_count_5",
+      "hand_R_facepalm"
+    ],
+    "mouths": [
+      "mouth_A_neutral", "mouth_B_neutral", "mouth_C_neutral", "mouth_D_neutral", "mouth_E_neutral", "mouth_F_neutral", "mouth_G_neutral", "mouth_H_neutral", "mouth_X_neutral",
+      "mouth_A_happy", "mouth_B_happy", "mouth_C_happy", "mouth_D_happy", "mouth_E_happy", "mouth_F_happy", "mouth_G_happy", "mouth_H_happy", "mouth_X_happy",
+      "mouth_A_angry", "mouth_B_angry", "mouth_C_angry", "mouth_D_angry", "mouth_E_angry", "mouth_F_angry", "mouth_G_angry", "mouth_H_angry", "mouth_X_angry",
+      "mouth_A_scared", "mouth_B_scared", "mouth_C_scared", "mouth_D_scared", "mouth_E_scared", "mouth_F_scared", "mouth_G_scared", "mouth_H_scared", "mouth_X_scared"
+    ]
+  },
+  "costumes": {
+    "none": { "accessory": null, "torsoOverlay": null },
+    "helmet": { "accessory": "roman_galea", "torsoOverlay": "lorica" },
+    "toga": { "accessory": "laurel_wreath", "torsoOverlay": "toga_drape" },
+    "crown": { "accessory": "gold_crown", "torsoOverlay": "royal_cape" },
+    "explorer_hat": { "accessory": "pith_helmet", "torsoOverlay": "safari_vest" },
+    "labcoat": { "accessory": "round_glasses", "torsoOverlay": "labcoat" },
+    "armor": { "accessory": "knight_visor", "torsoOverlay": "plate_chest" },
+    "suit": { "accessory": null, "torsoOverlay": "suit_tie" },
+    "tunic": { "accessory": null, "torsoOverlay": "tunic_belt" }
+  }
+}
