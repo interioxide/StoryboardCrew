@@ -34,6 +34,36 @@ def parse_args():
 _ARGS = None
 
 
+def _enable_cycles_gpu(scene) -> str:
+    """Auto-enables the fastest available Cycles GPU backend (METAL/OPTIX/CUDA/HIP/ONEAPI) with safe CPU fallback."""
+    try:
+        addon = bpy.context.preferences.addons.get("cycles")
+        if addon is None:
+            scene.cycles.device = "CPU"
+            return "CPU"
+        prefs = addon.preferences
+        for backend in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI"):
+            try:
+                prefs.compute_device_type = backend
+                if hasattr(prefs, "refresh_devices"):
+                    prefs.refresh_devices()
+                elif hasattr(prefs, "get_devices"):
+                    prefs.get_devices()
+                devs = prefs.get_devices_for_type(backend) if hasattr(prefs, "get_devices_for_type") else list(prefs.devices)
+                gpu_devs = [d for d in devs if getattr(d, "type", "CPU") != "CPU"]
+                if gpu_devs:
+                    for d in prefs.devices:
+                        d.use = getattr(d, "type", "CPU") == backend
+                    scene.cycles.device = "GPU"
+                    return backend
+            except Exception:
+                continue
+    except Exception:
+        pass
+    scene.cycles.device = "CPU"
+    return "CPU"
+
+
 def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samples=24, motion_blur=True):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -45,10 +75,18 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
     scene.render.resolution_percentage = 100
 
     avail = {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
-    if engine == "cycles" and "CYCLES" in avail:
-        scene.render.engine = "CYCLES"
-        scene.cycles.samples = samples
-        scene.cycles.use_denoising = True
+    cycles_ok = False
+    if engine == "cycles":
+        try:
+            scene.render.engine = "CYCLES"
+            scene.cycles.samples = samples
+            scene.cycles.use_denoising = True
+            _enable_cycles_gpu(scene)
+            cycles_ok = True
+        except Exception:
+            cycles_ok = False
+    if cycles_ok:
+        pass
     elif "BLENDER_EEVEE" in avail:
         scene.render.engine = "BLENDER_EEVEE"
         if hasattr(scene.eevee, "taa_render_samples"):

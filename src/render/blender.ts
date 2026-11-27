@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { loadDotEnv } from "../config/env.js";
 import type { Scene } from "../script/scriptJson.js";
 import type { RenderPlan } from "./types.js";
 import type { Run } from "./ffmpeg.js";
@@ -10,9 +11,22 @@ const STUDIO_HELPER_DIR = resolve("assets/blender");
 const STUDIO_HELPER_FILE = join(STUDIO_HELPER_DIR, "studio.py");
 
 export function resolveBlenderBin(): string {
+  loadDotEnv();
   if (process.env.BLENDER_BIN) return process.env.BLENDER_BIN;
-  if (existsSync("/Applications/Blender.app/Contents/MacOS/Blender")) {
+  if (process.platform === "darwin" && existsSync("/Applications/Blender.app/Contents/MacOS/Blender")) {
     return "/Applications/Blender.app/Contents/MacOS/Blender";
+  }
+  if (process.platform === "win32") {
+    const roots = [process.env.ProgramFiles, "C:\\Program Files"].filter((x): x is string => Boolean(x));
+    for (const root of new Set(roots)) {
+      const base = join(root, "Blender Foundation");
+      if (!existsSync(base)) continue;
+      const dirs = readdirSync(base).filter(d => /^Blender\b/i.test(d)).sort().reverse();
+      for (const d of dirs) {
+        const exe = join(base, d, "blender.exe");
+        if (existsSync(exe)) return exe;
+      }
+    }
   }
   return "blender";
 }

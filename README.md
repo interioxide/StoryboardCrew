@@ -81,10 +81,10 @@ The **cartoon host** (a puppet character with expressions, poses and lip sync) i
 ## Requirements
 
 - Node.js 20+ (built on 24)
-- FFmpeg, which includes `ffprobe` (`brew install ffmpeg` on macOS)
+- FFmpeg, which includes `ffprobe` (`brew install ffmpeg` on macOS, `winget install Gyan.FFmpeg` on Windows)
 - About 100 MB of disk for the Kokoro voice model. It downloads automatically on first use into `.cache/`.
-- For rendering: Xcode command line tools (`xcode-select --install`) to build whisper.cpp, and about 400 MB of disk for whisper.cpp, its model and Remotion's headless browser
-- For 3D mode: [Blender](https://www.blender.org/) 4.2+ (built on 5.x). On macOS it's found at `/Applications/Blender.app`.
+- For rendering: about 400 MB of disk for whisper.cpp, its model and Remotion's headless browser (macOS also needs Xcode command line tools via `xcode-select --install`; Windows downloads prebuilt whisper.cpp binaries automatically)
+- For 3D mode: [Blender](https://www.blender.org/) 4.2+ (built on 5.x). Auto-detected at `/Applications/Blender.app` on macOS and `C:\Program Files\Blender Foundation\Blender *\blender.exe` on Windows (or set `BLENDER_BIN`).
 - Optional: [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on your `PATH` for more accurate host lip sync (there's a built-in fallback)
 - An AI coding tool with **file access, shell access and web search** (see [Using it with your AI tool](#using-it-with-your-ai-tool))
 
@@ -98,6 +98,30 @@ npm run setup-render                             # one time: whisper.cpp + model
 ```
 
 If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permissions. Fix it with `sudo chown -R $(whoami) ~/.npm`, or install with a temporary cache: `npm install --cache /tmp/npm-cache`.
+
+### Windows setup guide (PowerShell)
+
+1. **Install prerequisites** (then open a new PowerShell window so `PATH` refreshes):
+   ```powershell
+   winget install OpenJS.NodeJS.LTS
+   winget install Gyan.FFmpeg
+   winget install BlenderFoundation.Blender   # optional, only needed for 3D mode
+   ```
+   Verify FFmpeg is on your `PATH`: `ffmpeg -version` and `ffprobe -version`.
+2. **Install dependencies and render tools:**
+   ```powershell
+   npm install
+   npm test
+   npm run measure-hook -- "Why did London burn?"
+   npm run setup-render
+   ```
+   *(On Windows, `npm run setup-render` downloads prebuilt `whisper.cpp` binaries automatically — no C++ compiler or Xcode needed.)*
+3. **Optional `.env` configuration** (works identically on Windows, macOS, and Linux — no need to set shell variables every session):
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   Edit `.env` (git-ignored) and uncomment any values you need (`ELEVENLABS_API_KEY`, `CHANNEL_CONFIG`, `BLENDER_BIN`). Shell environment variables still take precedence if set.
+4. **3D GPU rendering on Windows:** Both EEVEE and Cycles (`OPTIX` / `CUDA` for NVIDIA, `HIP` for AMD, `ONEAPI` for Intel) are auto-detected automatically in `assets/blender/studio.py`, with safe CPU fallback if no GPU is present.
 
 ## Configuration
 
@@ -126,7 +150,7 @@ Your channel, mascot and voice. It ships with placeholders (`Curious Bits` and `
     "avoid": ["slang that dates fast", "talking down to the viewer"],
     "poses": ["idle", "talking", "pointing", "surprised"]
   },
-  "voice": { "engine": "kokoro", "id": "af_heart", "speed": 1.0 }, // or "edge-tts" (needs internet)
+  "voice": { "engine": "kokoro", "id": "af_heart", "speed": 1.0 }, // "kokoro" (local), "edge-tts", or "elevenlabs"
   "limits": {
     "hookSeconds": [1.0, 3.0],
     "narrationMaxSeconds": 58,                // 2 s under the 60 s Shorts limit
@@ -153,6 +177,32 @@ A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option:
 The host is drawn in code (`remotion/mascot/`, `remotion/characters/`) and lip-synced to the voice. Scene templates live in `remotion/templates/`.
 
 To run a second channel (for example the Tagalog one in `config/channel.tl.json`), point the commands at it: `CHANNEL_CONFIG=config/channel.tl.json npm run video -- …`.
+
+### Using ElevenLabs TTS (optional)
+
+Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in. If you prefer **ElevenLabs**, set your API key in the environment and switch `voice.engine` to `"elevenlabs"` in `config/channel.json`:
+
+1. Copy `.env.example` to `.env` (git-ignored) and add your API key:
+   ```dotenv
+   ELEVENLABS_API_KEY=sk_...
+   ```
+   *(Or export `ELEVENLABS_API_KEY` in your shell — shell variables take precedence over `.env`.)*
+2. Update the `"voice"` block in `config/channel.json` with your ElevenLabs Voice ID (find it in the ElevenLabs dashboard under **Voices**):
+   ```json
+   "voice": {
+     "engine": "elevenlabs",
+     "id": "JBFqnCBsd6RMkjVDRZzb",
+     "speed": 1.0,
+     "modelId": "eleven_multilingual_v2",
+     "stability": 0.5,
+     "similarityBoost": 0.75
+   }
+   ```
+   - `modelId`, `stability` (`0..1`), and `similarityBoost` (`0..1`) are optional (defaults: `"eleven_multilingual_v2"`, `0.5`, `0.75`).
+   - `speed` is clamped to ElevenLabs' supported `0.7–1.2` range.
+3. Run `npm run measure-hook` and `npm run video` as usual (re-run with `--force` if switching engines on an already-rendered video).
+
+> **Licensing note:** ElevenLabs' Free plan (~10,000 credits/month) is **non-commercial only** (testing/personal use, with attribution). Monetized YouTube/Reels/TikTok videos require a paid ElevenLabs plan, or stick with local **Kokoro** for free commercial use.
 
 ### `config/style_bible.yaml`: how it looks and sounds
 
@@ -244,7 +294,7 @@ npm run video -- --force videos/<slug>/script.json    # redo the voice and timin
 It runs six steps and prints each one:
 
 1. **check**: runs the same checks as `npm run validate`, so a script that doesn't validate never renders.
-2. **voice**: Kokoro (or Edge TTS, if configured) reads each scene with your channel's voice, numbers are spelled out for speech, the voice goes through an EQ/compressor chain, and silence at the start and end of each clip is trimmed.
+2. **voice**: Kokoro (or Edge TTS / ElevenLabs, if configured) reads each scene with your channel's voice, numbers are spelled out for speech, the voice goes through an EQ/compressor chain, and silence at the start and end of each clip is trimmed.
 3. **timings**: whisper.cpp times every spoken word, and the script's own words are matched to them, so captions show your text, not whisper's spelling.
 4. **plan**: works out every scene's length, captions, sound effects and music. 60 s is a hard limit: if the video would run over, the pauses between scenes get shorter. It only refuses if the narration alone is over 60 s.
 5. **render**: in 3D mode Blender renders each scene first; then Remotion composes the scenes, captions, camera moves and effects into the MP4 and the thumbnail.
@@ -392,6 +442,7 @@ docs/                                style, script syntax, character bible, asse
 | A run was interrupted | Resume with `--resume <slug>`. The stage is detected from the files present. |
 | `whisper.cpp setup failed` (exit 2) | Install Xcode command line tools (`xcode-select --install`), delete `.cache/whisper/` and run `npm run setup-render` again. |
 | `timings for s4 are approximate` | whisper heard that scene differently from the script. The video still renders; captions in that scene may be slightly off. |
+| `ELEVENLABS_API_KEY is not set` (exit 2) | Export `ELEVENLABS_API_KEY="sk_..."` in your shell before running `measure-hook` or `video`, or switch `voice.engine` back to `"kokoro"`. |
 | `pose 'x' isn't drawn by the mascot` (exit 3) | `mascot.poses` in `channel.json` lists a pose the code mascot doesn't have. Use idle, talking, pointing or surprised. |
 
 ## Licenses

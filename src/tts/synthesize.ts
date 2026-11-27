@@ -62,6 +62,69 @@ export function createEdgeSynthesizer(voice: ChannelConfig["voice"]): Synthesize
   };
 }
 
+export const ELEVENLABS_DEFAULT_MODEL = "eleven_multilingual_v2";
+
+export type ElevenLabsDeps = {
+  apiKey?: string;
+  fetchImpl?: typeof fetch;
+  toWavFromMp3?: (mp3Path: string, wavPath: string) => Promise<void>;
+};
+
+/** ElevenLabs neural TTS via REST API (requires ELEVENLABS_API_KEY env var). */
+export function createElevenLabsSynthesizer(voice: ChannelConfig["voice"], deps: ElevenLabsDeps = {}): Synthesizer {
+  const fetchFn = deps.fetchImpl ?? fetch;
+  const convert =
+    deps.toWavFromMp3 ??
+    (async (mp3Path: string, wavPath: string) => {
+      await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", mp3Path, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", wavPath]);
+    });
+
+  return {
+    async toWav(text, outPath) {
+      const apiKey = (deps.apiKey ?? process.env.ELEVENLABS_API_KEY)?.trim();
+      if (!apiKey) {
+        throw new TtsUnavailableError("ELEVENLABS_API_KEY is not set in environment");
+      }
+      const mp3Path = `${outPath}.11labs.mp3`;
+      try {
+        const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.id)}?output_format=mp3_44100_128`;
+        const speed = Math.max(0.7, Math.min(1.2, voice.speed));
+        const res = await fetchFn(url, {
+          method: "POST",
+          headers: {
+            "xi-api-key": apiKey,
+            "content-type": "application/json",
+            accept: "audio/mpeg",
+          },
+          body: JSON.stringify({
+            text,
+            model_id: voice.modelId ?? ELEVENLABS_DEFAULT_MODEL,
+            voice_settings: {
+              stability: voice.stability ?? 0.5,
+              similarity_boost: voice.similarityBoost ?? 0.75,
+              speed,
+            },
+          }),
+        });
+        if (!res.ok) {
+          const detail = (await res.text().catch(() => "")).slice(0, 240);
+          throw new TtsUnavailableError(`ElevenLabs API error (${res.status}): ${detail || res.statusText}`);
+        }
+        const buf = Buffer.from(await res.arrayBuffer());
+        writeFileSync(mp3Path, buf);
+        await convert(mp3Path, outPath);
+      } catch (e) {
+        if (e instanceof TtsUnavailableError) throw e;
+        throw new TtsUnavailableError((e as Error).message ?? String(e));
+      } finally {
+        try { rmSync(mp3Path, { force: true }); } catch {}
+      }
+    },
+  };
+}
+
 export function createSynthesizer(voice: ChannelConfig["voice"]): Synthesizer {
-  return voice.engine === "edge-tts" ? createEdgeSynthesizer(voice) : createKokoroSynthesizer(voice);
+  if (voice.engine === "edge-tts") return createEdgeSynthesizer(voice);
+  if (voice.engine === "elevenlabs") return createElevenLabsSynthesizer(voice);
+  return createKokoroSynthesizer(voice);
 }

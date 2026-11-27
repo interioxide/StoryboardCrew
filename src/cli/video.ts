@@ -283,7 +283,10 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
 /** Remotion Studio on this plan; resolves with its exit code. */
 export const openStudio = (planPath: string, publicDir: string) =>
   new Promise<number>(resolve => {
-    const p = spawn("npx", ["remotion", "studio", "remotion/index.ts", `--props=${planPath}`, `--public-dir=${publicDir}`], { stdio: "inherit" });
+    const p = spawn("npx", ["remotion", "studio", "remotion/index.ts", `--props=${planPath}`, `--public-dir=${publicDir}`], {
+      stdio: "inherit",
+      shell: process.platform === "win32",
+    });
     p.on("close", code => resolve(code ?? 0));
     p.on("error", () => resolve(2));
   });

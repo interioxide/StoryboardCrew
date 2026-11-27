@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loadDotEnv } from "./env.js";
 import { readJsonWith } from "./readJson.js";
 import { StyleSchema } from "./style.js";
 export { ConfigError } from "./errors.js";
@@ -28,9 +29,12 @@ export const ChannelSchema = z.object({
     poses: z.array(text).min(1),
   }),
   voice: z.object({
-    engine: z.enum(["kokoro", "edge-tts"]),
+    engine: z.enum(["kokoro", "edge-tts", "elevenlabs"]),
     id: text,
     speed: z.number().positive(),
+    modelId: text.optional(),
+    stability: z.number().min(0).max(1).optional(),
+    similarityBoost: z.number().min(0).max(1).optional(),
   }),
   limits: z.object({
     hookSeconds: range,
@@ -42,6 +46,7 @@ export const ChannelSchema = z.object({
 
 export type ChannelConfig = z.infer<typeof ChannelSchema>;
 
-export function loadChannel(path = process.env.CHANNEL_CONFIG || "config/channel.json"): ChannelConfig {
-  return readJsonWith(path, ChannelSchema);
+export function loadChannel(path?: string): ChannelConfig {
+  loadDotEnv();
+  return readJsonWith(path ?? (process.env.CHANNEL_CONFIG || "config/channel.json"), ChannelSchema);
 }
