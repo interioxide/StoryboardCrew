@@ -27,7 +27,7 @@ test("loudnorm passes the exact filter and copies video", async () => {
   writeFileSync(join(dir, "a.mp4"), "x");
   await loudnorm(run, join(dir, "a.mp4"), join(dir, "b.mp4"), 30);
   const a = run.calls[0]!.args.join(" ");
-  expect(a).toContain("loudnorm=I=-14:TP=-1:LRA=11");
+  expect(a).toContain("loudnorm=I=-14:TP=-1.5:LRA=11"); // 0.5 dB encoder headroom under the -1 dBTP target
   expect(a).toContain("-c:v copy");
   expect(a).toContain("-c:a aac -b:a 192k");
 });

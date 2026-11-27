@@ -12,9 +12,12 @@ export type LoudnessStats = {
   offset: number;
 };
 
+/** AAC encoding can lift true peaks by a few tenths of a dB, so peaks are limited this far below the target. */
+export const TP_ENCODER_HEADROOM_DB = 0.5;
+
 /** Normalize loudness to −14 LUFS / −1 dBTP; the video stream is copied untouched. */
 export const loudnorm = (run: Run, inMp4: string, outMp4: string, videoSeconds: number, targetLufs = -14, targetTp = -1, sampleRate = 48000) =>
-  ffmpeg(run, ["-i", inMp4, "-c:v", "copy", "-af", `loudnorm=I=${targetLufs}:TP=${targetTp}:LRA=11`, "-ar", String(sampleRate), "-c:a", "aac", "-b:a", "192k",
+  ffmpeg(run, ["-i", inMp4, "-c:v", "copy", "-af", `loudnorm=I=${targetLufs}:TP=${targetTp - TP_ENCODER_HEADROOM_DB}:LRA=11`, "-ar", String(sampleRate), "-c:a", "aac", "-b:a", "192k",
     "-t", videoSeconds.toFixed(3), "-movflags", "+faststart"], outMp4);
 
 /** Parses FFmpeg loudnorm JSON block from stderr. */
@@ -52,7 +55,7 @@ export async function twoPassLoudnorm(
   opts: { targetLufs?: number; targetTp?: number; sampleRate?: number; audioBitrateKbps?: number } = {},
 ) {
   const targetLufs = opts.targetLufs ?? -14;
-  const targetTp = opts.targetTp ?? -1;
+  const targetTp = (opts.targetTp ?? -1) - TP_ENCODER_HEADROOM_DB;
   const sampleRate = opts.sampleRate ?? 48000;
   const bitrate = `${opts.audioBitrateKbps ?? 192}k`;
 

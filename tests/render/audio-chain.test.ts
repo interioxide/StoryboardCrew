@@ -44,6 +44,27 @@ test("parseLoudnormJson extracts measured stats and twoPassLoudnorm runs two FFm
   expect(calls[1]!.join(" ")).toContain("measured_I=-17.4");
 });
 
+test("twoPassLoudnorm masters 0.5 dB under the true-peak target so AAC encoding can't push peaks over it", async () => {
+  const sample = `{\n"input_i": "-17.40",\n"input_tp": "-2.10",\n"input_lra": "6.50",\n"input_thresh": "-28.00",\n"target_offset": "0.15"\n}\n`;
+  const dir = tmp();
+  const inMp4 = join(dir, "in.mp4");
+  writeFileSync(inMp4, "x");
+  const calls: string[][] = [];
+  await twoPassLoudnorm(
+    async (_cmd, args) => {
+      calls.push(args);
+      if (calls.length === 1) return { code: 0, stderr: sample, stdout: "" };
+      writeFileSync(args.at(-1)!, "y");
+      return { code: 0, stderr: "", stdout: "" };
+    },
+    inMp4,
+    join(dir, "out.mp4"),
+    30,
+    { targetTp: -1 },
+  );
+  expect(calls[1]!.join(" ")).toContain("TP=-1.5:");
+});
+
 test("ensureExtendedSfx, pickSfxVariant, and snapFrameToBeat work deterministically", async () => {
   const run = recordingRun();
   const sfx = await ensureExtendedSfx(run, join(tmp(), "sfx"), join(tmp(), "none"));
