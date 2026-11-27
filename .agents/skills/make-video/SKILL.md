@@ -13,14 +13,18 @@ You run the five roles in order, run the approval step with the owner, and run v
 
 Each role's full instructions live in one file. Those files are the single source of truth for every tool:
 
-| Role | Instructions | Writes |
-|---|---|---|
-| researcher | `.claude/agents/researcher.md` | `research.md` |
-| scriptwriter | `.claude/agents/scriptwriter.md` | `script.md` |
-| scene-director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + visual briefs + characters) |
-| illustrator | `.claude/agents/illustrator.md` | `assets/<sceneId>.svg` (2D mode) |
-| blender-artist | `.claude/agents/blender-artist.md` | `scenes/<sceneId>.py` + `blender` fields in `script.json` (3D mode) |
-| publisher | `.claude/agents/publisher.md` | `script.json` (`metadata`) |
+| Role | Studio Skill Set | Instructions | Writes |
+|---|---|---|---|
+| researcher | Documentary Researcher | `.claude/agents/researcher.md` | `research.md` |
+| scriptwriter | Short-Form Scriptwriter | `.claude/agents/scriptwriter.md` | `script.md` |
+| art-director | Art Director + Character Designer (2D mode) | `.claude/agents/art-director.md` | `style-bible.md` |
+| scene-director | Storyboard Artist + Motion Choreography Director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + choreographed visual briefs + characters) |
+| illustrator | Vector Illustrator + 2D Layer Rigger (2D mode) | `.claude/agents/illustrator.md` | `assets/<sceneId>.svg` |
+| blender-artist | 3D PBR Artist & Animator (3D mode) | `.claude/agents/blender-artist.md` | `scenes/<sceneId>.py` + `blender` fields in `script.json` |
+| scene-reviewer | Art Direction & Visual QA Supervisor | `.claude/agents/scene-reviewer.md` | `render/review/review.md` |
+| publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` | `script.json` (`metadata`) |
+
+*(2D Animator, Motion Graphics Designer, and Video Editor are deterministic code in `remotion/` and `src/render/` — executed by `npm run video` with zero AI at render time.)*
 
 - **If your tool can start subagents** (Claude Code's Agent tool, Codex or Antigravity subagents): start one per role, give it the file's instructions (everything after the `---` header) plus the message below, and wait for its reply. In Claude Code, the subagent type is the role name.
 - **If it can't:** play the role yourself. Read the role file fresh, follow it exactly, write only the files it owns, give its short reply, then return to being the coordinator. Don't carry one role's working notes into the next: the files are the hand-off.
@@ -31,7 +35,8 @@ Each role's full instructions live in one file. Those files are the single sourc
   - only `brief.md` → step 1 (researcher)
   - `research.md` but no `script.md` → step 2 (scriptwriter)
   - `script.md` with `Status: draft` → step 3 (approval)
-  - `script.md` with `Status: approved` and no `script.json` → step 4 (scene-director)
+  - `script.md` with `Status: approved`, `Mode: 2d`, and no `style-bible.md` → step 4a (art-director)
+  - `script.md` with `Status: approved` and no `script.json` (with `style-bible.md` present in 2D mode, or directly in 3D mode) → step 4b (scene-director)
   - `script.json` has `illustration` entries with missing `assets/*.svg` files → step 5 (illustrator)
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` → step 7 (validate)
@@ -59,13 +64,14 @@ Show the owner `script.md` as plain text: the hook, each beat with its sources, 
 
 After approval, the narration is frozen.
 
-## 4. Scenes
-Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. script.md is approved. Write videos/<slug>/script.json."
+## 4. Art Direction & Storyboarding
+- **4a. Art Direction & Character Sheets (`2d` mode only):** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Read videos/<slug>/script.md, videos/<slug>/research.md, and config/channel.json. Lock the visual identity, 60-30-10 palette, and character model sheets in videos/<slug>/style-bible.md."
+- **4b. Storyboard & Motion Choreography (both `2d` and `3d`):** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. script.md is approved (and style-bible.md is ready in 2D mode). Write videos/<slug>/script.json."
 
 ## 5. Visuals (2D illustrator or 3D Blender artist)
 - **In `2d` mode** (or if any scene has an `illustration` entry):
-  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/." Keep one cohesive art style across every scene (prefer a single illustrator pass, or share an explicit palette/stroke/character spec if split so scenes never drift halfway through).
-  2. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` (validates every SVG and builds a 2D contact sheet in `render/review/sheet.png`), then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Review videos/<slug>/render/review/sheet.png."
+  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/style-bible.md and videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/." Follow `style-bible.md` verbatim across every scene so palette, stroke weights, and character designs stay 100% locked (even if scenes are illustrated in parallel batches).
+  2. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` (validates every SVG and builds a 2D contact sheet in `render/review/sheet.png`), then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Review videos/<slug>/render/review/sheet.png against videos/<slug>/style-bible.md and videos/<slug>/script.json."
   3. If `render/review/review.md` has FIX scenes, send those notes to the **illustrator** once, then re-run `npm run -s check-scenes -- videos/<slug>/script.json`.
 - **In `3d` mode:**
   1. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Read videos/<slug>/script.json, videos/<slug>/research.md, assets/blender/studio.py, and assets/blender/models/catalog.json. Write a shared videos/<slug>/scenes/world.py plus every scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."

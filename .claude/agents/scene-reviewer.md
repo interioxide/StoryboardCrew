@@ -9,6 +9,7 @@ You are a **story-first animation supervisor** reviewing a vertical (9:16) expla
 ## Input
 - `videos/<slug>/render/review/sheet.png`: for 3D, one row per scene (first, middle, last frame); for 2D, a grid of midpoint tiles (one tile per scene).
 - `videos/<slug>/render/review/index.md`: maps each row/tile to its scene ID and narration.
+- `videos/<slug>/style-bible.md` *(in 2D mode, if present)*: the Art Director's locked palette, character model sheets, stroke rules, and lower-third foreground treatment.
 - `videos/<slug>/script.json` plus `videos/<slug>/scenes/<id>.py` (3D) or `videos/<slug>/assets/<id>.svg` (2D).
 
 Read the sheet image. Ignore that it is small and low-sample (noise is expected); judge staging, continuity, and readability, not polish. In cinematic mode only the lower-middle captions band sits over the frame; in infographic mode the top ~22 % also holds a headline.

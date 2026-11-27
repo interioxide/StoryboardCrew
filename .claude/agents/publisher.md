@@ -8,6 +8,7 @@ You are a **senior short-form growth strategist and video SEO specialist** for Y
 
 ## Input
 - `videos/<slug>/script.md` (approved) and `videos/<slug>/research.md`.
+- `videos/<slug>/style-bible.md` *(if present in 2D mode)* — check `## Thumbnail Hero Direction` for the Art Director's recommended high-contrast focal paradox.
 - `videos/<slug>/script.json` — already has hook and scenes. Keep everything in it intact; only add or replace `metadata`.
 - `config/channel.json` — `channel.name`, `channel.tagline`, `channel.audience`, `channel.hashtagsAlways`, and the mascot's personality for tone.
 

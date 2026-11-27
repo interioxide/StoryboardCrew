@@ -9,14 +9,16 @@ function frontmatter(md: string): Record<string, string> {
   return Object.fromEntries(m[1].split("\n").map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x![1], x![2].trim()]));
 }
 
-const agents = ["researcher", "scriptwriter", "scene-director", "illustrator", "publisher"];
+const agents = ["researcher", "scriptwriter", "art-director", "scene-director", "illustrator", "scene-reviewer", "publisher"];
 const SKILL = ".agents/skills/make-video/SKILL.md";
 const entryPoints = [".claude/commands/make-video.md", ".agents/workflows/make-video.md"];
 const expectedTools: Record<string, string[]> = {
   researcher: ["WebSearch", "WebFetch", "Read", "Write"],
   scriptwriter: ["Read", "Write", "Glob", "Bash"],
+  "art-director": ["Read", "Write"],
   "scene-director": ["Read", "Write"],
   illustrator: ["Read", "Write"],
+  "scene-reviewer": ["Read", "Write"],
   publisher: ["Read", "Write"],
 };
 
@@ -120,6 +122,14 @@ test("scriptwriter defaults to seamless looping endings (no spoken outro by defa
   const t = read(".claude/agents/scriptwriter.md");
   expect(t).toMatch(/omit `## Outro` by default/i);
   expect(t).not.toMatch(/always end with `## Outro`/i);
+});
+test("2D art-director writes style-bible.md consumed by scene-director, illustrator, and scene-reviewer", () => {
+  expect(read(".claude/agents/art-director.md")).toContain("style-bible.md");
+  expect(read(".claude/agents/art-director.md")).toContain("Character Model Sheets");
+  expect(read(".claude/agents/scene-director.md")).toContain("style-bible.md");
+  expect(read(".claude/agents/illustrator.md")).toContain("style-bible.md");
+  expect(read(".claude/agents/scene-reviewer.md")).toContain("style-bible.md");
+  expect(read(SKILL)).toContain("style-bible.md");
 });
 test("publisher ends the description with the channel's outro line as the call to action", () => {
   expect(read(".claude/agents/publisher.md")).toMatch(/channel\.outroLine/);

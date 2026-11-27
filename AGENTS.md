@@ -10,13 +10,18 @@ An agent team that turns a topic into a researched, owner-approved, validated `v
 
 When the owner asks to make a video (or to resume one), follow **`.agents/skills/make-video/SKILL.md`**. That skill is the coordinator. It runs five roles in order and stops once, for the owner to approve the script:
 
-| Role | Instructions (single source of truth) |
-|---|---|
-| researcher | `.claude/agents/researcher.md` |
-| scriptwriter | `.claude/agents/scriptwriter.md` |
-| scene-director | `.claude/agents/scene-director.md` |
-| illustrator | `.claude/agents/illustrator.md` |
-| publisher | `.claude/agents/publisher.md` |
+| Role | Studio Skill Set | Instructions (single source of truth) |
+|---|---|---|
+| researcher | Documentary Researcher | `.claude/agents/researcher.md` |
+| scriptwriter | Short-Form Scriptwriter | `.claude/agents/scriptwriter.md` |
+| art-director | Art Director + Character Designer (2D) | `.claude/agents/art-director.md` |
+| scene-director | Storyboard Artist + Motion Choreography Director | `.claude/agents/scene-director.md` |
+| illustrator | Vector Illustrator + 2D Layer Rigger (2D) | `.claude/agents/illustrator.md` |
+| blender-artist | 3D PBR Artist & Animator (3D) | `.claude/agents/blender-artist.md` |
+| scene-reviewer | Art Direction & Visual QA Supervisor | `.claude/agents/scene-reviewer.md` |
+| publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` |
+
+Deterministic render roles (no AI at render time): **2D Animator** (`remotion/lib/illustration.ts`, `remotion/lib/motion.ts`), **Motion Graphics Designer** (`remotion/captions/`, `remotion/Thumbnail.tsx`, `remotion/templates/`), and **Video Editor** (`src/render/plan.ts`, `remotion/Short.tsx`, `npm run video`).
 
 The role files live under `.claude/agents/` because Claude Code needs them there, but they are plain Markdown and are meant for every tool. If your tool can start subagents, run each role as one. If not, play each role yourself, in order, as the skill explains.
 
