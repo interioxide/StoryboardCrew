@@ -4,22 +4,30 @@ import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ConfigError } from "../config/errors.js";
 import { loadChannel, type ChannelConfig } from "../config/channel.js";
+import { framesAtFps, loadStyleBible, type StyleBible } from "../config/styleBible.js";
 import { ScriptJsonSchema } from "../script/scriptJson.js";
+import { parseTaggedNarration } from "../script/tags.js";
 import { createSynthesizer, type Synthesizer } from "../tts/synthesize.js";
+import { loadPronunciationMap } from "../tts/pronunciation.js";
 import { wavSeconds } from "../tts/duration.js";
 import { validateScriptJsonFile } from "./validate.js";
 import { DRAWABLE_POSES } from "../../remotion/mascot/poses.js";
+import { formatAttributionBlock, loadLicenseLedger } from "../assets/licenses.js";
 import { RenderFailedError, RenderInputError, ToolUnavailableError } from "../render/errors.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 import { synthesizeScenes } from "../render/voice.js";
 import { createWhisperTranscribe, ensureWhisper, type Transcribe } from "../render/whisper.js";
 import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
-import { ensureSfx } from "../render/sfx.js";
+import { ensureExtendedSfx, type ExtendedSfxName } from "../render/sfx.js";
 import { buildPlan } from "../render/plan.js";
 import { renderBlenderScenes } from "../render/blender.js";
 import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
+import { buildHeadAccentBob, expressionToMouthSet, fallbackPrestonBlair, postProcessMouthCues, runRhubarbCli } from "../render/rhubarb.js";
 import { FORMAT } from "../render/format.js";
+import { renderVideo, type RenderOpts } from "../render/remotion.js";
+import { checkOutput, loudnorm, probe, twoPassLoudnorm, uploadText } from "../render/finish.js";
+import type { MouthShape, RenderPlan, SfxName } from "../render/types.js";
 
 /** Mouth values for a voice file; [] if it can't be read (the mascot then follows word timing). */
 function mouthFromWav(path: string): number[] {
@@ -30,14 +38,36 @@ function mouthFromWav(path: string): number[] {
     return [];
   }
 }
-import { renderVideo, type RenderOpts } from "../render/remotion.js";
-import { checkOutput, loudnorm, probe, uploadText } from "../render/finish.js";
-import type { RenderPlan, SfxName } from "../render/types.js";
+
+async function prestonBlairForScene(
+  run: Run,
+  wavPath: string,
+  totalFrames: number,
+  styleBible: StyleBible,
+  expression?: string,
+): Promise<MouthShape[]> {
+  try {
+    const cliCues = styleBible.render_flags.rhubarb_lipsync ? await runRhubarbCli(run, wavPath) : null;
+    const pcm = cliCues ? null : readPcm16(readFileSync(wavPath));
+    const rawCues = cliCues ?? (pcm ? fallbackPrestonBlair(pcm, FORMAT.fps) : null);
+    if (!rawCues) return [];
+    return postProcessMouthCues(rawCues, {
+      fps: FORMAT.fps,
+      totalFrames,
+      mouthMinHoldFrames: framesAtFps(styleBible.timing_frames_at_24fps.mouth_min_hold, FORMAT.fps),
+      lipsyncLeadFrames: framesAtFps(styleBible.timing_frames_at_24fps.lipsync_lead, FORMAT.fps),
+      emotionalSet: expressionToMouthSet(expression),
+    });
+  } catch {
+    return [];
+  }
+}
 
 export type VideoDeps = {
   log: (s: string) => void;
   err: (s: string) => void;
   channel: () => ChannelConfig;
+  styleBible?: () => StyleBible;
   validate: (path: string) => string[];
   synth: (voice: ChannelConfig["voice"]) => Synthesizer;
   run: Run;
@@ -48,7 +78,7 @@ export type VideoDeps = {
   studio: (planPath: string, publicDir: string) => Promise<number>;
   listMusic: () => string[];
   musicDir: string;
-  sfx: () => Promise<Record<SfxName, string>>;
+  sfx: () => Promise<Record<SfxName, string> & Partial<Record<ExtendedSfxName, string>>>;
 };
 
 const USAGE = "Usage: npm run video -- videos/<slug>/script.json [--preview] [--force]";
@@ -78,27 +108,66 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     }
     const script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
     const channel = deps.channel();
+    const styleBible = deps.styleBible ? deps.styleBible() : undefined;
+    const pronunciation = styleBible ? loadPronunciationMap() : undefined;
     const drawable = new Set<string>(DRAWABLE_POSES);
     for (const pose of new Set([...channel.mascot.poses, ...script.scenes.map(s => s.pose)]))
       if (!drawable.has(pose))
         throw new RenderInputError(`pose '${pose}' isn't drawn by the mascot; drawable: ${DRAWABLE_POSES.join(", ")}`);
 
-    // 2. voice
+    // 2. voice (with pronunciation dictionary + broadcast voice chain when enabled in style_bible.yaml)
+    const voiceChain = styleBible?.render_flags.voice_chain_enabled
+      ? {
+          highpassHz: styleBible.audio.voice_highpass_hz,
+          mudCutHz: styleBible.audio.voice_mud_cut_hz,
+          mudCutDb: styleBible.audio.voice_mud_cut_db,
+          presenceHz: styleBible.audio.voice_presence_hz,
+          presenceDb: styleBible.audio.voice_presence_db,
+          compRatio: styleBible.audio.voice_comp_ratio,
+          maxSilenceGapS: styleBible.audio.max_silence_gap_s,
+        }
+      : undefined;
     const voices = await synthesizeScenes(script.scenes, {
       dir: r, voice: channel.voice, synth: deps.synth(channel.voice), run: deps.run, seconds: deps.seconds, force, log,
+      ...(pronunciation ? { pronunciation } : {}),
+      ...(voiceChain ? { voiceChain } : {}),
     });
     log(`voice: ${voices.length} scenes (${voices.filter(v => v.reused).length} reused)`);
 
     // 3. timings
     await deps.ensureWhisper(log);
     const audio = await sceneTimings(
-      script.scenes.map((s, i) => ({ id: s.id, narration: s.narration, wav16k: voices[i]!.wav16k, audioSeconds: voices[i]!.audioSeconds, key: voices[i]!.key })),
+      script.scenes.map((s, i) => ({
+        id: s.id,
+        narration: parseTaggedNarration(s.narration).spokenText,
+        wav16k: voices[i]!.wav16k,
+        audioSeconds: voices[i]!.audioSeconds,
+        key: voices[i]!.key,
+      })),
       { dir: r, transcribe: deps.transcribe, force, log },
     );
     log("timings: done");
 
-    // lip sync: mouth openness per frame from each scene's voice
-    const withMouth = audio.map((a, i) => ({ ...a, mouth: mouthFromWav(voices[i]!.wav16k) }));
+    // lip sync: RMS openness + optional Rhubarb / Preston Blair A-H+X shapes + emphasis head-accent bobs
+    const withMouth = await Promise.all(
+      audio.map(async (a, i) => {
+        const mouth = mouthFromWav(voices[i]!.wav16k);
+        const totalFrames = Math.max(1, Math.ceil(a.audioSeconds * FORMAT.fps));
+        const parsed = parseTaggedNarration(script.scenes[i]!.narration);
+        const headAccentBob = parsed.emphasisWordIndices.length
+          ? buildHeadAccentBob(a.words, parsed.emphasisWordIndices, FORMAT.fps, totalFrames)
+          : undefined;
+        const mouthShapes = styleBible
+          ? await prestonBlairForScene(deps.run, voices[i]!.wav16k, totalFrames, styleBible, script.scenes[i]!.characters?.[0]?.expression)
+          : undefined;
+        return {
+          ...a,
+          mouth,
+          ...(mouthShapes?.length ? { mouthShapes } : {}),
+          ...(headAccentBob ? { headAccentBob } : {}),
+        };
+      }),
+    );
     log(`lip sync: ${withMouth.filter(a => a.mouth.length).length}/${withMouth.length} scenes from the voice audio`);
 
     // 4. plan
@@ -122,7 +191,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         if (existsSync(assetPath)) assets[s.id] = readFileSync(assetPath, "utf8");
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name);
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name, styleBible);
     if (script.scenes.some(s => s.blender)) {
       const bRes = await renderBlenderScenes(script.scenes, plan, {
         videoDir: dir,
@@ -151,13 +220,33 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const modeSuffix = `-${plan.visualMode}`;
     const mp4Name = script.slug.endsWith(modeSuffix) ? `${script.slug}.mp4` : `${script.slug}${modeSuffix}.mp4`;
     const final = join(dir, mp4Name);
-    log("finish: loudness −14 LUFS");
-    await loudnorm(deps.run, rawMp4, final, plan.durationFrames / plan.fps);
+    const targetLufs = styleBible?.audio.integrated_lufs ?? -14;
+    const targetTp = styleBible?.audio.true_peak_dbtp ?? -1;
+    const sampleRate = styleBible?.audio.sample_rate ?? 48000;
+    log(`finish: loudness ${targetLufs} LUFS${styleBible?.render_flags.two_pass_loudnorm ? " (two-pass)" : ""}`);
+    if (styleBible?.render_flags.two_pass_loudnorm) {
+      await twoPassLoudnorm(deps.run, rawMp4, final, plan.durationFrames / plan.fps, {
+        targetLufs,
+        targetTp,
+        sampleRate,
+        audioBitrateKbps: styleBible.export.audio_bitrate_kbps,
+      });
+    } else {
+      await loudnorm(deps.run, rawMp4, final, plan.durationFrames / plan.fps, targetLufs, targetTp, sampleRate);
+    }
     const p = await probe(deps.run, final);
     const bad = checkOutput(p);
     if (bad.length) throw new RenderFailedError(`output check failed: ${bad.join("; ")}`);
     const upload = join(dir, "upload.txt");
-    writeFileSync(upload, uploadText(script.metadata));
+    const usedAssets = [
+      ...(track ? [`assets/music/${track}`] : []),
+      ...(script.scenes.some(s => (s.characters?.length ?? 0) > 0) ? ["config/rig.json"] : []),
+      "@fontsource/montserrat",
+      ".cache/sfx/pop.wav",
+    ];
+    const ledger = styleBible ? loadLicenseLedger() : [];
+    const attributionBlock = ledger.length ? formatAttributionBlock(usedAssets, ledger) : "";
+    writeFileSync(upload, uploadText(script.metadata, attributionBlock));
     log("");
     log(`Done: ${final}`);
     log(`  thumbnail  ${thumb}`);
@@ -190,6 +279,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     log: console.log,
     err: console.error,
     channel: () => loadChannel(),
+    styleBible: () => loadStyleBible(),
     validate: validateScriptJsonFile,
     synth: voice => createSynthesizer(voice),
     run: runCommand,
@@ -200,6 +290,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     studio: openStudio,
     listMusic: () => (existsSync(MUSIC_DIR) ? readdirSync(MUSIC_DIR).map(f => basename(f)) : []),
     musicDir: MUSIC_DIR,
-    sfx: () => ensureSfx(runCommand),
+    sfx: () => ensureExtendedSfx(runCommand),
   });
 }

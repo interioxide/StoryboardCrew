@@ -1,5 +1,6 @@
 import React from "react";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
+import type { MouthShape } from "../../src/render/types.js";
 import { Character } from "./Character";
 
 const POSITION_LEFT: Record<CharacterSpec["position"], number> = {
@@ -15,10 +16,15 @@ export type CharacterCastProps = {
   /** Scene-local frame (for staggered spring entrances after revealAt). */
   sceneFrame: number;
   revealAt: number;
+  mouthShape?: MouthShape;
+  headAccentBob?: number;
+  frozen?: boolean;
 };
 
 /** Positions 1–3 modular 2D characters across the lower-mid visual stage above captions. */
-export const CharacterCast: React.FC<CharacterCastProps> = ({ characters, frame, sceneFrame, revealAt }) => {
+export const CharacterCast: React.FC<CharacterCastProps> = ({
+  characters, frame, sceneFrame, revealAt, mouthShape, headAccentBob = 0, frozen = false,
+}) => {
   if (!characters.length) return null;
   const size = characters.length >= 3 ? 270 : characters.length === 2 ? 310 : 340;
   return (
@@ -32,7 +38,16 @@ export const CharacterCast: React.FC<CharacterCastProps> = ({ characters, frame,
             bottom: 0,
           }}
         >
-          <Character spec={spec} frame={frame} sceneFrame={sceneFrame} enterAt={revealAt + i * 7} size={size} />
+          <Character
+            spec={spec}
+            frame={frame}
+            sceneFrame={sceneFrame}
+            enterAt={revealAt + i * 7}
+            size={size}
+            mouthShape={i === 0 ? mouthShape : undefined}
+            headAccentBob={i === 0 ? headAccentBob : 0}
+            frozen={frozen}
+          />
         </div>
       ))}
     </div>

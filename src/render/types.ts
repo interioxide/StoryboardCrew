@@ -1,3 +1,4 @@
+import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, IllustrationSpec, Scene3dSpec } from "../script/scriptJson.js";
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
@@ -7,6 +8,16 @@ export type EmotionalMouthSet = "talk_neutral" | "talk_happy" | "talk_angry" | "
 
 export type Role = "hook" | "body" | "outro";
 export type SfxName = "pop" | "whoosh" | "blip";
+export type StudioSfxName =
+  | SfxName
+  | "impact"
+  | "cartoon"
+  | "sting"
+  | "riser"
+  | "record_scratch"
+  | "fact_ding"
+  | "opener"
+  | "loop_end";
 export type SceneIllustrationPlan = { svg: string; motion: IllustrationSpec["motion"] };
 
 export type ScenePlan = {
@@ -25,18 +36,34 @@ export type ScenePlan = {
   /** Milliseconds relative to the scene start. */
   words: WordTiming[];
   pages: CaptionPage[];
+  /** Word indices marked with *emphasis* for keyword highlighting & head accent bob. */
+  emphasisWordIndices?: number[];
   /** Frames relative to the scene start: [main] or one per bullet/event. */
   revealFrames: number[];
   /** Lip sync: mouth openness 0..1 per frame of voice (empty = fall back to word timing). */
   mouth: number[];
+  /** Optional Preston Blair A–H+X shapes per frame from Rhubarb / fallback post-processor. */
+  mouthShapes?: MouthShape[];
+  /** Optional per-frame head-accent bob amplitude (0..1) on emphasized words. */
+  headAccentBob?: number[];
+  /** True when the scene has a deliberate [freeze] beat (pauses alive layer). */
+  frozen?: boolean;
   /** Optional layered 2D SVG illustration (IDs already scoped to this scene). */
   illustration?: SceneIllustrationPlan;
   /** Optional 3D diorama scene specification (used in 3d visualMode). */
   scene3d?: Scene3dSpec;
   /** Optional pre-rendered headless Blender MP4 path inside public dir, e.g. "blender/s1.mp4". */
   blenderClip?: string;
-  /** Optional 2D human characters cast in this scene. */
+  /** Optional 2D human characters cast in this scene (optional host or supporting cast). */
   characters: CharacterSpec[];
+  /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
+  camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
+  /** Optional transition capped at transition_max frames. */
+  transition?: "match_cut" | "character_wipe" | "zoom_through" | "shape_morph" | "iris";
+  /** Optional FX overlays triggered on scene reveal. */
+  fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash")[];
+  /** True if this scene is a mid-video re-hook beat. */
+  rehook?: boolean;
 };
 
 export type PlanStyle = {
@@ -50,8 +77,10 @@ export type RenderPlan = {
   durationFrames: number;
   visualMode: "2d" | "3d";
   presentation?: "cinematic" | "infographic";
+  /** Loaded style_bible.yaml tokens so Remotion reads data instead of hardcoding. */
+  styleBible?: StyleBible;
   scenes: ScenePlan[];
-  sfx: { name: SfxName; frame: number }[];
+  sfx: { name: StudioSfxName; frame: number; pitchRatio?: number }[];
   music: { src: string; volume: number } | null;
   sfxVolume: number;
   style: PlanStyle;
@@ -65,4 +94,11 @@ export type RenderPlan = {
   tightenedPercent: number;
 };
 
-export type SceneAudio = { id: string; audioSeconds: number; words: WordTiming[]; mouth?: number[] };
+export type SceneAudio = {
+  id: string;
+  audioSeconds: number;
+  words: WordTiming[];
+  mouth?: number[];
+  mouthShapes?: MouthShape[];
+  headAccentBob?: number[];
+};

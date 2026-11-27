@@ -4,11 +4,13 @@ import { join } from "node:path";
 import type { ChannelConfig } from "../config/channel.js";
 import type { Scene } from "../script/scriptJson.js";
 import { MODEL_ID, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
+import { applyPronunciation, type PronunciationMap } from "../tts/pronunciation.js";
+import { parseTaggedNarration } from "../script/tags.js";
 import { ToolUnavailableError } from "./errors.js";
-import { to16kMono, trimSilence, type Run } from "./ffmpeg.js";
+import { processVoice, to16kMono, trimSilence, type Run, type VoiceChainOpts } from "./ffmpeg.js";
 
-export function voiceKey(voice: ChannelConfig["voice"], narration: string): string {
-  return createHash("sha1").update(`${voice.id}|${voice.speed}|${MODEL_ID}|${narration}`).digest("hex");
+export function voiceKey(voice: ChannelConfig["voice"], narration: string, chainTag = ""): string {
+  return createHash("sha1").update(`${voice.id}|${voice.speed}|${MODEL_ID}|${chainTag}|${narration}`).digest("hex");
 }
 
 export type SceneVoice = { id: string; wav: string; wav16k: string; audioSeconds: number; key: string; reused: boolean };
@@ -21,18 +23,23 @@ export type VoiceOpts = {
   seconds: (wav: string) => Promise<number>;
   force: boolean;
   log: (s: string) => void;
+  pronunciation?: PronunciationMap;
+  voiceChain?: VoiceChainOpts;
 };
 
 const asTool = (e: unknown, what: string) =>
   e instanceof TtsUnavailableError ? new ToolUnavailableError(`${what}: ${e.message}`) : e;
 
-/** One trimmed WAV per scene in <dir>/public/voice, cached by voice settings + narration. */
+/** One processed WAV per scene in <dir>/public/voice, cached by voice settings + narration. */
 export async function synthesizeScenes(scenes: Scene[], o: VoiceOpts): Promise<SceneVoice[]> {
   const indexPath = join(o.dir, "voice-index.json");
   const index: Record<string, string> = existsSync(indexPath) ? JSON.parse(readFileSync(indexPath, "utf8")) : {};
   const out: SceneVoice[] = [];
+  const chainTag = o.voiceChain ? JSON.stringify(o.voiceChain) : "";
   for (const s of scenes) {
-    const key = voiceKey(o.voice, s.narration);
+    const parsed = parseTaggedNarration(s.narration);
+    const spokenForTts = o.pronunciation ? applyPronunciation(parsed.spokenText, o.pronunciation) : parsed.spokenText;
+    const key = voiceKey(o.voice, spokenForTts, chainTag);
     const raw = join(o.dir, "voice-raw", `${s.id}.wav`);
     const wav = join(o.dir, "public", "voice", `${s.id}.wav`);
     const wav16k = join(o.dir, "voice-16k", `${s.id}.wav`);
@@ -40,11 +47,15 @@ export async function synthesizeScenes(scenes: Scene[], o: VoiceOpts): Promise<S
     if (!reused) {
       mkdirSync(join(o.dir, "voice-raw"), { recursive: true });
       try {
-        await o.synth.toWav(s.narration, raw);
+        await o.synth.toWav(spokenForTts, raw);
       } catch (e) {
         throw asTool(e, "Kokoro unavailable");
       }
-      await trimSilence(o.run, raw, wav);
+      if (o.voiceChain) {
+        await processVoice(o.run, raw, wav, { ...o.voiceChain, preservePause: parsed.hasPause });
+      } else {
+        await trimSilence(o.run, raw, wav);
+      }
       await to16kMono(o.run, wav, wav16k);
       index[s.id] = key;
       writeFileSync(indexPath, JSON.stringify(index, null, 2));

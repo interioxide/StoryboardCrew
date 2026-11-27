@@ -1,10 +1,13 @@
 import type { ScriptJson } from "../script/scriptJson.js";
 import { scopeSvgIds, validateSvg } from "../script/svg.js";
+import { parseTaggedNarration } from "../script/tags.js";
 import type { Style } from "../config/style.js";
+import type { StyleBible } from "../config/styleBibleTypes.js";
+import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES } from "./format.js";
 import { paginate } from "./captions.js";
 import { NarrationTooLongError } from "./errors.js";
-import type { RenderPlan, Role, SceneAudio, ScenePlan, SfxName } from "./types.js";
+import type { RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
 
 const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, outro: 0.8 };
 const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, outro: 0.3 };
@@ -53,6 +56,7 @@ export function buildPlan(
   musicSrc: string | null,
   assets: Record<string, string> = {},
   followText: string | null = null,
+  styleBible?: StyleBible,
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -64,37 +68,70 @@ export function buildPlan(
   const loops = !script.scenes.some(s => s.role === "outro");
   if (loops) tails[tails.length - 1] = Math.min(tails.at(-1)!, LOOP_TAIL);
 
+  const sfxLead = styleBible?.audio.sfx_sync_lead_frames ?? 0;
+  const maxWordsPerPage = Math.min(3, styleBible?.captions.max_words_on_screen ?? 3);
+
   let start = 0;
   const sfx: RenderPlan["sfx"] = [];
+  const rawCamEvents: { sceneId: string; frame: number; move: NonNullable<ScenePlan["camera"]>["move"] }[] = [];
+
   const scenes: ScenePlan[] = script.scenes.map((s, i) => {
     const a = sceneAudio[i]!;
     const durationFrames = frames(a.audioSeconds + tails[i]!);
     const audioFrames = frames(a.audioSeconds);
     const reveals = revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
+    const parsedTags = parseTaggedNarration(s.narration);
     const rawSvg = s.illustration ? assets[s.id] : undefined;
     if (rawSvg !== undefined) {
       const svgErrs = validateSvg(rawSvg);
       if (svgErrs.length) throw new Error(`unsafe SVG for scene ${s.id}: ${svgErrs.join("; ")}`);
     }
+    if (s.camera) rawCamEvents.push({ sceneId: s.id, frame: start, move: s.camera.move });
     const plan: ScenePlan = {
       id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,
       bgColor: style.palette[i % style.palette.length]!,
       startFrame: start, durationFrames,
       audioSrc: `voice/${s.id}.wav`, audioFrames,
       words: a.words,
-      pages: paginate(a.words, (durationFrames / FORMAT.fps) * 1000),
+      pages: paginate(a.words, (durationFrames / FORMAT.fps) * 1000, maxWordsPerPage),
+      ...(parsedTags.emphasisWordIndices.length ? { emphasisWordIndices: parsedTags.emphasisWordIndices } : {}),
       revealFrames: reveals,
       mouth: a.mouth?.length ? Array.from({ length: audioFrames }, (_, f) => a.mouth![f] ?? 0) : [],
+      ...(a.mouthShapes?.length ? { mouthShapes: a.mouthShapes } : {}),
+      ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
+      ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(rawSvg && s.illustration ? { illustration: { svg: scopeSvgIds(rawSvg, s.id), motion: s.illustration.motion } } : {}),
       ...(s.scene3d ? { scene3d: s.scene3d } : {}),
       characters: s.characters ?? [],
+      ...(s.camera ? { camera: s.camera } : {}),
+      ...(s.transition ? { transition: s.transition } : {}),
+      ...(s.fx?.length ? { fx: s.fx } : {}),
+      ...(s.rehook ? { rehook: true } : {}),
     };
-    if (i > 0) sfx.push({ name: "whoosh", frame: start });
-    const cue: SfxName = STEPPED.has(s.template) ? "blip" : "pop";
-    (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: start + f }));
+    if (i > 0) sfx.push({ name: "whoosh", frame: Math.max(0, start - sfxLead) });
+    const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
+    (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));
+    for (const c of parsedTags.cues) {
+      if (c.kind === "audio" && (c.value === "sting" || c.value === "riser" || c.value === "record_scratch")) {
+        const w = a.words[Math.min(c.wordIndex, Math.max(0, a.words.length - 1))];
+        const wf = w ? Math.round((w.startMs / 1000) * FORMAT.fps) : reveals[0] ?? 0;
+        sfx.push({ name: c.value, frame: Math.max(0, start + wf - sfxLead) });
+      } else if (c.kind === "audio" && c.value === "reveal") {
+        sfx.push({ name: "fact_ding", frame: Math.max(0, start + (reveals[0] ?? 0) - sfxLead) });
+      }
+    }
     start += durationFrames;
     return plan;
   });
+
+  // Enforce style bible camera rate limit (max shakes/whips per 10s)
+  if (rawCamEvents.length) {
+    const { allowed } = rateLimitCameraEvents(rawCamEvents, FORMAT.fps, styleBible?.camera.max_shakes_or_whips_per_10s ?? 2);
+    const byScene = new Map(allowed.map(e => [e.sceneId, e.move]));
+    for (const sc of scenes) {
+      if (sc.camera && byScene.has(sc.id)) sc.camera = { ...sc.camera, move: byScene.get(sc.id)! };
+    }
+  }
 
   const heroScene =
     (script.metadata.heroSceneId ? scenes.find(s => s.id === script.metadata.heroSceneId && s.illustration) : undefined)
@@ -121,6 +158,7 @@ export function buildPlan(
     ...(followBadge ? { followBadge } : {}),
     visualMode: script.visualMode ?? "2d",
     presentation: script.presentation ?? "cinematic",
+    ...(styleBible ? { styleBible } : {}),
     scenes,
     sfx,
     music: musicSrc && style.musicVolume > 0 ? { src: musicSrc, volume: style.musicVolume } : null,

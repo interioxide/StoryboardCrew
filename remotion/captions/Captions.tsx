@@ -1,42 +1,59 @@
 import React from "react";
 import { spring, useCurrentFrame, useVideoConfig } from "remotion";
+import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 import type { ScenePlan, PlanStyle } from "../../src/render/types.js";
-import { FONT, LAYOUT } from "../theme";
+import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
+import { CAPTION_FONT, FONT, LAYOUT } from "../theme";
 
-/** Word-by-word captions for one scene (frame is scene-local). */
+/** Word-by-word captions driven by config/style_bible.yaml (Montserrat Black, safe-zoned, *keyword* highlight). */
 export const Captions: React.FC<{
   scene: ScenePlan;
   style: PlanStyle;
   presentation?: "cinematic" | "infographic";
-}> = ({ scene, style, presentation = "infographic" }) => {
+  styleBible?: StyleBible;
+}> = ({ scene, style, presentation = "infographic", styleBible = DEFAULT_STYLE_BIBLE }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const ms = (frame / fps) * 1000;
-  const page = scene.pages.find(p => ms >= p.startMs && ms < p.endMs);
-  if (!page) return null;
+  const pageIdx = scene.pages.findIndex(p => ms >= p.startMs && ms < p.endMs);
+  if (pageIdx < 0) return null;
+  const page = scene.pages[pageIdx]!;
   const pageFrame = Math.round(((ms - page.startMs) / 1000) * fps);
-  const pop = spring({ frame: pageFrame, fps, config: { damping: 14, stiffness: 240 } });
+  const pop = spring({ frame: pageFrame, fps, config: { damping: 14, stiffness: 320, mass: 0.65 } });
+
+  const emphSet = new Set(scene.emphasisWordIndices ?? []);
+  let baseWordIdx = 0;
+  for (let p = 0; p < pageIdx; p++) baseWordIdx += scene.pages[p]!.words.length;
 
   if (presentation === "cinematic") {
+    const capCfg = styleBible.captions;
+    const canvasH = styleBible.canvas.height;
+    const canvasW = styleBible.canvas.width;
+    const topPx = Math.round(canvasH * capCfg.position_y_pct);
+    const maxBottomPx = Math.round(canvasH * (1 - styleBible.safe_zones.bottom)) - 12;
+    const boxHeight = Math.max(140, Math.min(240, maxBottomPx - topPx));
+    const rightSafePx = Math.max(70, Math.round(canvasW * styleBible.safe_zones.right) + 12);
+    const strokePx = capCfg.stroke_px;
+
     return (
       <div
         style={{
           position: "absolute",
-          top: 1360,
-          left: 70,
-          right: 70,
-          height: 220,
+          top: topPx,
+          left: 64,
+          right: rightSafePx,
+          height: boxHeight,
           display: "flex",
           flexWrap: "wrap",
           justifyContent: "center",
           alignContent: "center",
           gap: "10px 26px",
-          fontFamily: FONT,
-          fontWeight: 800,
+          fontFamily: CAPTION_FONT,
+          fontWeight: 900,
           fontSize: 56,
-          lineHeight: 1.22,
+          lineHeight: 1.2,
           textAlign: "center",
-          scale: String(0.95 + 0.05 * pop),
+          scale: String(0.92 + 0.08 * pop),
           pointerEvents: "none",
         }}
       >
@@ -44,20 +61,22 @@ export const Captions: React.FC<{
           const nextStart = page.words[i + 1]?.startMs ?? page.endMs;
           const active = ms >= w.startMs && ms < Math.max(w.endMs, nextStart);
           const spoken = ms >= w.startMs;
+          const isEmph = emphSet.has(baseWordIdx + i);
+          const highlighted = active || isEmph;
           return (
             <span
               key={i}
               style={{
                 display: "inline-block",
                 padding: "0 2px",
-                color: active ? "#FFE14D" : "#FFFFFF",
+                color: highlighted ? capCfg.highlight_color : capCfg.text_color,
                 opacity: active ? 1 : spoken ? 0.96 : 0.88,
-                WebkitTextStroke: active ? "9px #0A0A0D" : "8px #0A0A0D",
+                WebkitTextStroke: `${active ? strokePx + 1 : strokePx}px ${capCfg.stroke_color}`,
                 paintOrder: "stroke fill",
-                textShadow: active
+                textShadow: highlighted
                   ? "0 4px 16px rgba(0,0,0,0.82), 0 0 18px rgba(255,225,77,0.45)"
                   : "0 4px 14px rgba(0,0,0,0.68)",
-                transform: active ? "translateY(-3px) scale(1.06)" : "scale(1)",
+                transform: active ? "translateY(-3px) scale(1.06)" : isEmph ? "scale(1.03)" : "scale(1)",
               }}
             >
               {w.text}

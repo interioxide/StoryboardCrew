@@ -16,7 +16,8 @@
     "video": "tsx src/cli/video.ts",
     "check-scenes": "tsx src/cli/check-scenes.ts",
     "catalog-models": "tsx src/cli/catalog-models.ts",
-    "validate-rig": "tsx src/cli/validate-rig.ts"
+    "validate-rig": "tsx src/cli/validate-rig.ts",
+    "add-asset": "tsx src/cli/add-asset.ts"
   },
   "keywords": [],
   "author": "",

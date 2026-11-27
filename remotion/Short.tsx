@@ -9,18 +9,39 @@ import { CharacterCast } from "./characters/CharacterCast";
 import { Illustration } from "./Illustration";
 import { Scene3D } from "./three/Scene3D";
 import { TEMPLATES } from "./templates";
+import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
+import { evaluateCamera } from "./lib/camera";
 import { musicVolumeProps } from "./lib/motion";
+import { DEFAULT_STYLE_BIBLE, scaleFrames24 } from "./lib/styleBible";
 import { LAYOUT } from "./theme";
 
 const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
   const frame = useCurrentFrame(); // scene-local
+  const { fps } = useVideoConfig();
   const Template = TEMPLATES[scene.template];
   const revealAt = scene.revealFrames[0] ?? 3;
   const stage = LAYOUT.stage;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
-  const showTemplate = Boolean(Template) && (!cinematic || scene.role === "outro");
-  return (
-    <AbsoluteFill>
+  const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
+  const showTemplate = Boolean(Template) && (!cinematic || scene.role === "outro" || scene.template.startsWith("host_plus_") || scene.template === "myth_vs_fact" || scene.template === "size_comparison" || scene.template === "full_cutaway");
+  const cam = scene.camera
+    ? evaluateCamera(scene.camera, frame, scene.durationFrames, revealAt, bible.render_flags.motion_blur_whip)
+    : null;
+  const camStyle: React.CSSProperties | undefined = cam
+    ? {
+        position: "absolute",
+        inset: 0,
+        transform: `translate(${cam.translateX}px, ${cam.translateY}px) scale(${cam.scale}) rotate(${cam.rotateDeg}deg)`,
+        transformOrigin: "center center",
+        filter: cam.motionBlurPx > 0 ? `blur(${cam.motionBlurPx}px)` : undefined,
+      }
+    : undefined;
+  const transDur = scaleFrames24(bible.timing_frames_at_24fps.transition_max, fps);
+  const mouthShape = scene.mouthShapes?.[frame];
+  const headAccentBob = scene.headAccentBob?.[frame] ?? 0;
+
+  const visualContent = (
+    <>
       {scene.blenderClip ? (
         <>
           <OffthreadVideo
@@ -70,12 +91,37 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
             </div>
           )}
           {scene.characters.length > 0 && (
-            <CharacterCast characters={scene.characters} frame={scene.startFrame + frame} sceneFrame={frame} revealAt={revealAt} />
+            <CharacterCast
+              characters={scene.characters}
+              frame={scene.startFrame + frame}
+              sceneFrame={frame}
+              revealAt={revealAt}
+              mouthShape={mouthShape}
+              headAccentBob={headAccentBob}
+              frozen={scene.frozen}
+            />
           )}
         </>
       )}
+    </>
+  );
+
+  return (
+    <AbsoluteFill>
+      {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
       {showTemplate && Template && <Template scene={scene} plan={plan} />}
-      {scene.role !== "outro" && <Captions scene={scene} style={plan.style} presentation={plan.presentation ?? "cinematic"} />}
+      {scene.fx?.map((fxName, idx) => (
+        <FxOverlay key={`${fxName}-${idx}`} name={fxName} startFrame={revealAt + idx * 4} durationFrames={10} />
+      ))}
+      {scene.transition && <TransitionOverlay kind={scene.transition} durationFrames={transDur} />}
+      {scene.role !== "outro" && (
+        <Captions
+          scene={scene}
+          style={plan.style}
+          presentation={plan.presentation ?? "cinematic"}
+          styleBible={bible}
+        />
+      )}
     </AbsoluteFill>
   );
 };
@@ -115,6 +161,9 @@ export const Short: React.FC<RenderPlan> = plan => {
         <Audio src={staticFile(plan.music.src)} {...musicVolumeProps(plan.music.volume, ranges)} />
       )}
       {plan.followBadge && <FollowBadge startFrame={plan.followBadge.startFrame} text={plan.followBadge.text} />}
+      {(plan.styleBible?.render_flags.film_grain_overlay ?? DEFAULT_STYLE_BIBLE.render_flags.film_grain_overlay) && (
+        <FilmGrainOverlay opacity={plan.styleBible?.render_flags.grain_opacity ?? DEFAULT_STYLE_BIBLE.render_flags.grain_opacity} />
+      )}
     </AbsoluteFill>
   );
 };
