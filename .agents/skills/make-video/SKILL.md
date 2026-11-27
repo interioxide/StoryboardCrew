@@ -104,7 +104,16 @@ Run `npm run -s validate -- videos/<slug>/script.json`.
   - Lines starting `metadata.` → send to the **publisher**.
   - Re-run validate after each fix. Max **2** fix rounds per agent; after that, show the remaining errors to the owner and stop.
 
-## 8. Done
-Tell the owner, in a few lines: the title, the hook and its seconds, the number of scenes and the total seconds, then exactly:
+## 8. Done — Interactive Render Prompt
+Tell the owner, in a few lines: the title, the hook and its seconds, the number of scenes and the total seconds, and show:
 
 `Run: npm run video videos/<slug>/script.json`
+
+Then immediately use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion` when available; fall back to text only if unavailable) to ask **"The video is validated and ready to render. What would you like to do next?"** with choices:
+- `(Recommended) Render video and run QA now`
+- `Open Remotion Studio preview first (--preview)`
+- `Stop here (I'll render it myself later)`
+
+- If the owner chooses **Render video and run QA now**: run `npm run video -- videos/<slug>/script.json` followed by `npm run qa -- videos/<slug>`, then report the rendered MP4, thumbnail, `upload.txt`, and `qa_report.md` results.
+- If the owner chooses **Open Remotion Studio preview first**: run `npm run video -- --preview videos/<slug>/script.json`.
+- If the owner chooses **Stop here**: finish cleanly.

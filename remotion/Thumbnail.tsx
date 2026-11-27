@@ -4,6 +4,7 @@ import { measureText } from "@remotion/layout-utils";
 import type { RenderPlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Illustration } from "./Illustration";
+import { GeoMap } from "./maps/GeoMap";
 import { Scene3D } from "./three/Scene3D";
 import { fitFontSize } from "./lib/fit";
 import { pickThumbnailAccentIndex, splitThumbnailLines } from "./lib/thumbnail";
@@ -82,6 +83,7 @@ const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string
 /** Full-canvas 2D/3D thumbnail: hero scene + light top scrim + crisp 1–2 line accented headline. */
 export const Thumbnail: React.FC<RenderPlan> = plan => {
   const hero = plan.heroIllustration;
+  const heroGeo = plan.heroGeoMap;
   const hero3d = plan.heroScene3d;
   const heroBlender = plan.heroBlenderStill;
   return (
@@ -100,6 +102,8 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           durationFrames={90}
           staticMode
         />
+      ) : heroGeo ? (
+        <GeoMap sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
       ) : (
         <>
           <Background color={hero?.bgColor ?? plan.style.palette[0] ?? "#1B263B"} />

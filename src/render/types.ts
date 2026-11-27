@@ -1,5 +1,5 @@
 import type { StyleBible } from "../config/styleBibleTypes.js";
-import type { CharacterSpec, IllustrationActorSpec, IllustrationSpec, Scene3dSpec } from "../script/scriptJson.js";
+import type { CharacterSpec, GeoMapSpec, IllustrationActorSpec, IllustrationSpec, Scene3dSpec } from "../script/scriptJson.js";
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
@@ -54,6 +54,8 @@ export type ScenePlan = {
   frozen?: boolean;
   /** Optional layered 2D SVG illustration (IDs already scoped to this scene). */
   illustration?: SceneIllustrationPlan;
+  /** Optional offline real-world geographic map (Natural Earth GeoJSON + d3-geo camera fly-in). */
+  geoMap?: GeoMapSpec;
   /** Optional 3D diorama scene specification (used in 3d visualMode). */
   scene3d?: Scene3dSpec;
   /** Optional pre-rendered headless Blender MP4 path inside public dir, e.g. "blender/s1.mp4". */
@@ -98,6 +100,7 @@ export type RenderPlan = {
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
   heroIllustration?: { svg: string; bgColor: string };
+  heroGeoMap?: GeoMapSpec;
   heroScene3d?: { scene3d: Scene3dSpec; characters: CharacterSpec[]; bgColor: string };
   /** Optional pre-rendered headless Blender still PNG inside public dir, e.g. "blender/s3.png". */
   heroBlenderStill?: string;

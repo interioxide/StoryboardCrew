@@ -101,6 +101,36 @@ export const Camera2dSpecSchema = z.object({
   tiltDeg: z.number().min(-15).max(15).optional(),
 });
 
+export const GeoMapPinSchema = z.object({
+  label: z.string().min(1).max(36),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  color: hexColor.optional(),
+});
+
+export const GeoMapSpecSchema = z.object({
+  from: z.object({
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    zoom: z.number().min(0.6).max(18).default(1.2),
+  }).optional(),
+  to: z.object({
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    zoom: z.number().min(0.6).max(18).default(4.5),
+  }),
+  highlightCountries: z.array(z.string().min(1)).max(12).optional(),
+  pins: z.array(GeoMapPinSchema).max(6).optional(),
+  route: z.object({
+    fromLat: z.number().min(-90).max(90),
+    fromLon: z.number().min(-180).max(180),
+    toLat: z.number().min(-90).max(90),
+    toLon: z.number().min(-180).max(180),
+    label: z.string().max(40).optional(),
+  }).optional(),
+  theme: z.enum(["editorial-parchment", "vice-twilight", "satellite-dark"]).default("vice-twilight").optional(),
+});
+
 export const CutoutSpecSchema = z.object({
   src: z.string().min(1),
   license: z.string().min(1),
@@ -118,6 +148,7 @@ export const SceneSchema = z.object({
   templateProps: z.record(z.string(), z.unknown()),
   sources: z.array(z.string()).optional(),
   illustration: IllustrationSpecSchema.optional(),
+  geoMap: GeoMapSpecSchema.optional(),
   scene3d: Scene3dSchema.optional(),
   blender: BlenderSpecSchema.optional(),
   characters: z.array(CharacterSpecSchema).max(3).optional(),
@@ -158,6 +189,8 @@ export type CharacterSpec = z.infer<typeof CharacterSpecSchema>;
 export type IllustrationActorAction = z.infer<typeof IllustrationActorActionSchema>;
 export type IllustrationActorSpec = z.infer<typeof IllustrationActorSchema>;
 export type IllustrationSpec = z.infer<typeof IllustrationSpecSchema>;
+export type GeoMapPinSpec = z.infer<typeof GeoMapPinSchema>;
+export type GeoMapSpec = z.infer<typeof GeoMapSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
 export type BlenderSpec = z.infer<typeof BlenderSpecSchema>;

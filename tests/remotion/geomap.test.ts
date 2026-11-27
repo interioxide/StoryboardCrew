@@ -1,0 +1,41 @@
+import { test, expect } from "vitest";
+import {
+  interpolateMapCamera,
+  isCountryHighlighted,
+  sampleGreatCircleRoute,
+} from "../../remotion/lib/geoMap.js";
+
+test("interpolateMapCamera flies smoothly from start to destination and holds in staticMode", () => {
+  const spec = {
+    from: { lat: 20, lon: 0, zoom: 1.5 },
+    to: { lat: 41.9, lon: 12.5, zoom: 6 },
+  };
+  const start = interpolateMapCamera(spec, 0, false);
+  const mid = interpolateMapCamera(spec, 0.36, false);
+  const end = interpolateMapCamera(spec, 1, false);
+  const stat = interpolateMapCamera(spec, 0, true);
+
+  expect(start.zoom).toBeCloseTo(1.5, 2);
+  expect(mid.zoom).toBeGreaterThan(start.zoom);
+  expect(mid.zoom).toBeLessThan(end.zoom);
+  expect(end.lat).toBeCloseTo(41.9, 1);
+  expect(end.lon).toBeCloseTo(12.5, 1);
+  expect(stat).toEqual({ lat: 41.9, lon: 12.5, zoom: 6 });
+});
+
+test("isCountryHighlighted matches country names, numeric IDs, and common aliases", () => {
+  expect(isCountryHighlighted("Italy", "380", ["Italy"])).toBe(true);
+  expect(isCountryHighlighted("United States of America", "840", ["USA"])).toBe(true);
+  expect(isCountryHighlighted("United Kingdom", "826", ["UK"])).toBe(true);
+  expect(isCountryHighlighted("Japan", "392", ["392"])).toBe(true);
+  expect(isCountryHighlighted("France", "250", ["Italy", "Japan"])).toBe(false);
+});
+
+test("sampleGreatCircleRoute returns curved points connecting origin to destination", () => {
+  const pts = sampleGreatCircleRoute(-0.1278, 51.5074, 139.6503, 35.6762, 24);
+  expect(pts).toHaveLength(25);
+  expect(pts[0]![0]).toBeCloseTo(-0.1278, 2);
+  expect(pts[0]![1]).toBeCloseTo(51.5074, 2);
+  expect(pts.at(-1)![0]).toBeCloseTo(139.6503, 2);
+  expect(pts.at(-1)![1]).toBeCloseTo(35.6762, 2);
+});

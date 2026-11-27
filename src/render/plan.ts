@@ -120,6 +120,7 @@ export function buildPlan(
             },
           }
         : {}),
+      ...(s.geoMap ? { geoMap: s.geoMap } : {}),
       ...(s.scene3d ? { scene3d: s.scene3d } : {}),
       characters: s.characters ?? [],
       ...(s.camera ? { camera: s.camera } : {}),
@@ -157,6 +158,11 @@ export function buildPlan(
     ?? scenes.find(s => s.role === "body" && s.illustration)
     ?? scenes.find(s => s.illustration);
   const heroIllustration = heroScene?.illustration ? { svg: heroScene.illustration.svg, bgColor: heroScene.bgColor } : undefined;
+  const heroGeoScene =
+    (script.metadata.heroSceneId ? scenes.find(s => s.id === script.metadata.heroSceneId && s.geoMap) : undefined)
+    ?? scenes.find(s => s.role === "body" && s.geoMap)
+    ?? scenes.find(s => s.geoMap);
+  const heroGeoMap = heroGeoScene?.geoMap;
 
   const hero3d =
     (script.metadata.heroSceneId ? scenes.find(s => s.id === script.metadata.heroSceneId && s.scene3d) : undefined)
@@ -186,6 +192,7 @@ export function buildPlan(
     style,
     thumbnailText: script.metadata.thumbnailText,
     ...(heroIllustration ? { heroIllustration } : {}),
+    ...(heroGeoMap ? { heroGeoMap } : {}),
     ...(heroScene3d ? { heroScene3d } : {}),
     tightenedPercent,
   };

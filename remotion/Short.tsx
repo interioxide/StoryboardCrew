@@ -7,6 +7,7 @@ import { Captions } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
 import { CharacterCast } from "./characters/CharacterCast";
 import { Illustration } from "./Illustration";
+import { GeoMap } from "./maps/GeoMap";
 import { Scene3D } from "./three/Scene3D";
 import { TEMPLATES } from "./templates";
 import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
@@ -66,6 +67,13 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           scene3d={scene.scene3d}
           characters={scene.characters}
           globalFrame={scene.startFrame + frame}
+          revealAt={revealAt}
+          durationFrames={scene.durationFrames}
+        />
+      ) : scene.geoMap ? (
+        <GeoMap
+          sceneId={scene.id}
+          spec={scene.geoMap}
           revealAt={revealAt}
           durationFrames={scene.durationFrames}
         />
