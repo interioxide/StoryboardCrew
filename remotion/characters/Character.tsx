@@ -360,7 +360,7 @@ export const Character: React.FC<CharacterProps> = ({
         <ellipse cx={110} cy={272} rx={68} ry={10} fill="rgba(0,0,0,0.22)" />
 
         {/* Secondary chain (scarf tail / cape accent with 2-3 frame follow-through lag) */}
-        <g id="secondary_chain" style={{ transform: `rotate(${alive.secondaryLagDeg.toFixed(2)}deg)`, transformOrigin: "110px 146px" }}>
+        <g id="secondary_chain" style={{ transformBox: "view-box", transform: `rotate(${alive.secondaryLagDeg.toFixed(2)}deg)`, transformOrigin: "110px 146px" }}>
           <path d="M126,144 Q158,162 174,202 Q152,208 134,186 Z" fill={accent} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
         </g>
 
@@ -403,7 +403,8 @@ export const Character: React.FC<CharacterProps> = ({
         <g
           id="head"
           style={{
-            transform: `translate(${headOffsetX}px, ${(-headAccentBob * 5).toFixed(2)}px) rotate(${(alive.microHeadTiltDeg + headAccentBob * 4).toFixed(2)}deg)`,
+            transformBox: "view-box",
+            transform: `translate(${headOffsetX}px, ${(-Math.min(2, headAccentBob * 2)).toFixed(2)}px) rotate(${(alive.microHeadTiltDeg + headAccentBob * 4).toFixed(2)}deg)`,
             transformOrigin: "110px 128px",
           }}
         >
@@ -424,7 +425,7 @@ export const Character: React.FC<CharacterProps> = ({
         </g>
 
         {/* Right arm + held prop */}
-        <g style={{ transform: `rotate(${gesture.toFixed(2)}deg)`, transformOrigin: "156px 172px" }}>
+        <g style={{ transformBox: "view-box", transform: `rotate(${gesture.toFixed(2)}deg)`, transformOrigin: "156px 172px" }}>
           <path d={arm.right} stroke={INK} strokeWidth={28} strokeLinecap="round" fill="none" />
           <path d={arm.right} stroke={outfit} strokeWidth={18} strokeLinecap="round" fill="none" />
           <circle cx={arm.hand[0]} cy={arm.hand[1]} r={12} fill={skin} stroke={INK} strokeWidth={5} />

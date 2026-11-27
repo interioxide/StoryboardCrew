@@ -8,6 +8,7 @@ export type PartPose = {
   bodyX: number;
   bodyY: number;
   bodyRot: number;
+  bodyScaleY: number;
   torsoScaleY: number;
   torsoRot: number;
   headX: number;
@@ -25,6 +26,7 @@ const ZERO_POSE: PartPose = {
   bodyX: 0,
   bodyY: 0,
   bodyRot: 0,
+  bodyScaleY: 1,
   torsoScaleY: 1,
   torsoRot: 0,
   headX: 0,
@@ -284,14 +286,20 @@ export function evaluateActorPose(
     }
   }
 
-  // Strict anatomical safety clamps: zero joint tearing, zero exaggerated motion
+  // Fold torso lean & breathing/slump scale into the outer body container so
+  // sibling torso/head/arm groups NEVER shear apart at the shoulders or neck.
+  const combinedBodyRot = p.bodyRot + p.torsoRot;
+  const combinedBodyScaleY = p.bodyScaleY * p.torsoScaleY;
+
+  // Strict anatomical safety clamps: zero joint tearing, zero misaligned body parts
   p.bodyX = clamp(p.bodyX, -10, 10);
   p.bodyY = clamp(p.bodyY, -6.5, 6.5);
-  p.bodyRot = clamp(p.bodyRot, -5.5, 5.5);
-  p.torsoScaleY = clamp(p.torsoScaleY, 0.96, 1.04);
-  p.torsoRot = clamp(p.torsoRot, -4, 4);
-  p.headX = clamp(p.headX, -2, 2);
-  p.headY = clamp(p.headY, -2.5, 2.5);
+  p.bodyRot = clamp(combinedBodyRot, -5.5, 5.5);
+  p.bodyScaleY = clamp(combinedBodyScaleY, 0.97, 1.03);
+  p.torsoScaleY = 1;
+  p.torsoRot = 0;
+  p.headX = 0;
+  p.headY = 0;
   p.headRot = clamp(p.headRot, -8, 8);
   p.armLRot = clamp(p.armLRot, -12, 12);
   p.armRRot = clamp(p.armRRot, -12, 12);
@@ -333,15 +341,15 @@ export function actorAnimationCss(
     blocks.push(`
 #${id}-body {
   ${originCss(`${id}-body`, pivots, "50% 100%")}
-  transform: translate(${fmt(p.bodyX)}px, ${fmt(p.bodyY)}px) rotate(${fmt(p.bodyRot)}deg);
+  transform: translate(${fmt(p.bodyX)}px, ${fmt(p.bodyY)}px) rotate(${fmt(p.bodyRot)}deg) scaleY(${p.bodyScaleY.toFixed(4)});
 }
 #${id}-torso {
   ${originCss(`${id}-torso`, pivots, "50% 90%")}
-  transform: rotate(${fmt(p.torsoRot)}deg) scaleY(${p.torsoScaleY.toFixed(4)});
+  transform: none;
 }
 #${id}-head {
   ${originCss(`${id}-head`, pivots, "50% 88%")}
-  transform: translate(${fmt(p.headX)}px, ${fmt(p.headY)}px) rotate(${fmt(p.headRot)}deg);
+  transform: rotate(${fmt(p.headRot)}deg);
 }
 #${id}-eyes {
   ${originCss(`${id}-eyes`, pivots, "50% 50%")}

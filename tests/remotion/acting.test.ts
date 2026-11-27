@@ -68,10 +68,15 @@ test("data-pivot emits exact view-box transform-origin and arms rotate without t
   const css = actorAnimationCss("s9", [{ id: "char-1", action: "cheer_pump" }], 20, 30, 3, false, svg);
   expect(css).toContain("transform-box: view-box;");
   expect(css).toContain("transform-origin: 210.00px 1012.00px;");
-  // Arms must only rotate (no translate(...) on arm-l / arm-r)
+  // Arms and head must only rotate (no translate off shoulders/neck), and torso must stay locked to body
   const armBlock = css.match(/#s9-char-1-arm-l\s*\{[^}]+\}/)?.[0] ?? "";
   expect(armBlock).toContain("transform: rotate(");
   expect(armBlock).not.toContain("translate(");
+  const headBlock = css.match(/#s9-char-1-head\s*\{[^}]+\}/)?.[0] ?? "";
+  expect(headBlock).toContain("transform: rotate(");
+  expect(headBlock).not.toContain("translate(");
+  const torsoBlock = css.match(/#s9-char-1-torso\s*\{[^}]+\}/)?.[0] ?? "";
+  expect(torsoBlock).toContain("transform: none;");
 });
 
 test("extreme intensity stays anatomically clamped with finite values and smooth bounds", () => {
@@ -81,6 +86,12 @@ test("extreme intensity stays anatomically clamped with finite values and smooth
       expect(Number.isFinite(v), `${action}.${k} must be finite`).toBe(true);
     }
     expect(Math.abs(p.bodyRot)).toBeLessThanOrEqual(5.5);
+    expect(p.bodyScaleY).toBeGreaterThanOrEqual(0.97);
+    expect(p.bodyScaleY).toBeLessThanOrEqual(1.03);
+    expect(p.torsoRot).toBe(0);
+    expect(p.torsoScaleY).toBe(1);
+    expect(p.headX).toBe(0);
+    expect(p.headY).toBe(0);
     expect(Math.abs(p.headRot)).toBeLessThanOrEqual(8);
     expect(Math.abs(p.armLRot)).toBeLessThanOrEqual(12);
     expect(Math.abs(p.armRRot)).toBeLessThanOrEqual(12);
