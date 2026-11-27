@@ -1,43 +1,82 @@
-# Edutainment Orchestrator
+# StoryboardCrew
 
-An AI agent team that turns a topic into a ready-to-render script for a **faceless animated explainer channel**: 30–60 second vertical shorts about facts and history, narrated by a cartoon mascot.
+An AI crew that turns a topic into a finished **faceless animated explainer Short**: a 20–60 second vertical video about facts or history, ready for YouTube Shorts, Facebook/Instagram Reels and TikTok.
 
-You give it a topic. Four agents research it, write a hook and narration in your mascot's voice, plan the scenes and write the upload text. It stops once so you can approve the script. You end up with `videos/<slug>/script.json`. Then `npm run video` turns it into a finished Short: an MP4 with voice, word-by-word captions, an animated mascot, sound effects and music, plus a thumbnail and the upload text.
+You give it a topic. A team of agents researches it, writes a hook and narration, plans every shot, draws the visuals (flat 2D vector art or 3D Blender scenes), writes the upload text, and stops once so you can approve the script. Then `npm run video` renders the MP4 with voice, word-by-word captions, camera moves, sound effects and music, plus a thumbnail and the upload text. `npm run qa` checks the result before you post it.
 
-Everything is free and runs locally: Kokoro TTS on CPU, FFmpeg, Node. The agents run in the AI coding tool you already use: Claude Code, Codex, Antigravity or others.
-
-> **Status:** Both parts work: the agent team (topic → approved `script.json`) and the render pipeline (`npm run video`: Kokoro voice, whisper.cpp word timings, Remotion animation, FFmpeg finishing).
+Everything is free, open source and runs locally on a CPU: Kokoro TTS, whisper.cpp, Remotion, FFmpeg, Blender and Node. No paid APIs and no AI at render time. The agents run in the AI coding tool you already use: Claude Code, Codex, Antigravity, Cursor, Gemini CLI or others.
 
 ## How it works
 
 ```
-you: make a video about "the Great Fire of London"
+you: /make-video "the Great Fire of London"
  │
- ├─ researcher      finds one original angle + 5–10 facts, each with a source URL it opened
- ├─ scriptwriter    writes a 1–3 s question hook + narration in the mascot's voice,
- │                  measures it with Kokoro, fixes it until it validates
+ ├─ choose 2D (flat vector) or 3D (Blender), and whether to include the optional cartoon host
+ ├─ researcher        one original angle + 5–10 facts, each with a source URL it opened
+ ├─ scriptwriter      a 1–3 s question hook + narration, measured with the real voice until it validates
  │
  ├─ ⏸  YOU APPROVE THE SCRIPT  (or ask for changes; it revises and asks again)
  │
- ├─ scene-director  splits it into 5–10 s scenes: template, mascot pose, on-screen text
- ├─ publisher       title, description with sources, hashtags, thumbnail text
- └─ validate        checks everything, routes problems back to the right agent
+ ├─ art-director      2D: locks the palette, strokes and character model sheets (style-bible.md)
+ ├─ scene-director    splits the script into shots: template, camera, on-screen text
+ ├─ animator          2D: poses, expressions and motion cues on the stressed words
+ ├─ motion-graphics   maps, timelines, counters, comparisons, icons
+ ├─ illustrator       2D: one full-canvas layered SVG per scene
+ │  or blender-artist 3D: one Blender script per scene, audited before rendering + scene-reviewer
+ ├─ audio-engineer    pronunciation, voice chain, sound effects, music ducking
+ ├─ publisher         title, description with sources, hashtags, thumbnail text
+ └─ validate          checks everything, routes problems back to the right agent
  │
  ▼
 videos/the-great-fire-of-london/script.json
  │
  ▼  npm run video -- videos/the-great-fire-of-london/script.json
-videos/the-great-fire-of-london/the-great-fire-of-london.mp4 + thumbnail.png + upload.txt
+ ▼  npm run qa    -- videos/the-great-fire-of-london
+the-great-fire-of-london-2d.mp4 + thumbnail.png + upload.txt + qa_report.md
 ```
 
 Every stage writes a file in `videos/<slug>/`, so you can read or edit any stage, and an interrupted run can be resumed.
 
 | File | Written by | What's in it |
 |---|---|---|
-| `brief.md` | `npm run new-video` | topic and date |
+| `brief.md` | `npm run new-video` | topic, date, `Mode: 2d/3d`, optional `Host: yes` |
 | `research.md` | researcher | angle, facts with URLs, conflicts, hook ideas |
-| `script.md` | scriptwriter | hook, beats with sources, optional outro, measured Checks, `Status: draft/approved` |
-| `script.json` | scene-director + publisher | scenes and upload metadata, the input to the render pipeline |
+| `script.md` | scriptwriter | hook, beats with sources, outro, measured Checks, `Status: draft/approved` |
+| `style-bible.md` | art-director (2D) | palette, stroke rules, character model sheets for this video |
+| `script.json` | scene-director, animator, publisher… | scenes, motion and upload metadata: the input to the render |
+| `assets/<scene>.svg` | illustrator (2D) | full-canvas vector illustration per scene |
+| `scenes/<scene>.py` | blender-artist (3D) | Blender scene script per scene, built with `assets/blender/studio.py` |
+| `qa_report.md` | `npm run qa` | PASS/WARN/FAIL per check and the claims to verify |
+
+## The crew
+
+Each role is a plain Markdown file in `.claude/agents/`. That's where Claude Code looks for subagents, but every tool reads the same files.
+
+| Role | What it does |
+|---|---|
+| researcher | Finds one specific angle and 5–10 facts, each backed by a page it actually opened |
+| scriptwriter | Writes the hook and narration in the channel's voice, with inline tags for emphasis and pauses, and measures them with the real voice |
+| art-director | (2D) Locks the visual identity: 60-30-10 palette, stroke hierarchy, character model sheets |
+| scene-director | Storyboards the script into shots: templates, camera moves, on-screen text |
+| animator | (2D) Choreographs poses, expressions, anticipation and transitions from the preset library |
+| motion-graphics | Builds maps, timelines, counters, comparisons, cutouts and icons inside the safe zones |
+| illustrator | (2D) Draws one layered, bold-ink SVG per scene |
+| blender-artist | (3D) Writes one PBR Blender scene per shot with characters, props and a camera |
+| scene-reviewer | (3D) Checks a contact sheet of every scene against its spoken line |
+| audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
+| publisher | Title, description with sources, hashtags, thumbnail text |
+| qa-reviewer | Runs `npm run qa` and reviews the video like a viewer: hook, dead stretches, loop seam |
+
+The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
+
+## 2D or 3D
+
+Every video picks one mode at the start (`npm run new-video -- --mode 2d|3d`, or `/make-video` asks):
+
+- **2D (default):** full-bleed flat vector illustrations with bold ink strokes, animated by Remotion with camera moves, an "alive" layer and FX overlays. Fast to render on a CPU.
+- **3D:** every scene is a headless Blender scene (EEVEE, PBR materials, costumed characters, cinematic 9:16 camera), rendered to video clips that Remotion composes with captions. Needs Blender installed. A video can't mix Blender and non-Blender scenes.
+
+The **cartoon host** (a puppet character with expressions, poses and lip sync) is off by default. Turn it on per video with `--host` or by answering "yes" when asked.
 
 ## Requirements
 
@@ -45,22 +84,28 @@ Every stage writes a file in `videos/<slug>/`, so you can read or edit any stage
 - FFmpeg, which includes `ffprobe` (`brew install ffmpeg` on macOS)
 - About 100 MB of disk for the Kokoro voice model. It downloads automatically on first use into `.cache/`.
 - For rendering: Xcode command line tools (`xcode-select --install`) to build whisper.cpp, and about 400 MB of disk for whisper.cpp, its model and Remotion's headless browser
+- For 3D mode: [Blender](https://www.blender.org/) 4.2+ (built on 5.x). On macOS it's found at `/Applications/Blender.app`.
+- Optional: [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on your `PATH` for more accurate host lip sync (there's a built-in fallback)
 - An AI coding tool with **file access, shell access and web search** (see [Using it with your AI tool](#using-it-with-your-ai-tool))
 
 ## Setup
 
 ```bash
 npm install
-npm test                                    # unit tests, no network needed
+npm test                                         # unit tests, no network needed
 npm run measure-hook -- "Why did London burn?"   # first run downloads the voice model, then prints e.g. 1.90
-npm run setup-render                        # one time: whisper.cpp + model + Remotion browser + sound effects
+npm run setup-render                             # one time: whisper.cpp + model + Remotion browser + sound effects
 ```
 
 If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permissions. Fix it with `sudo chown -R $(whoami) ~/.npm`, or install with a temporary cache: `npm install --cache /tmp/npm-cache`.
 
-## Configure your channel
+## Configuration
 
-Your channel and mascot live in **one file**: `config/channel.json`. It ships with placeholders (`Curious Bits` and `Pip`), so replace them before your first real video. No agent has a name or personality written into its instructions, so editing this file rebrands every future video.
+Two files control everything. No agent or component has a name, color or timing written into it.
+
+### `config/channel.json`: who you are
+
+Your channel, mascot and voice. It ships with placeholders (`Curious Bits` and `Pip`), so replace them before your first real video.
 
 ```jsonc
 {
@@ -69,18 +114,19 @@ Your channel and mascot live in **one file**: `config/channel.json`. It ships wi
     "tagline": "Small facts, big stories",
     "audience": "curious teens and adults, 13+",  // sets the research and writing level
     "outroLine": "Follow for one more fact tomorrow.", // spoken on the outro scene and ends the description
-    "hashtagsAlways": ["#shorts", "#history"] // added to every video
+    "hashtagsAlways": ["#shorts", "#history"], // added to every video
+    "language": "en"                          // "en" or "tl" (Tagalog)
   },
   "mascot": {
     "name": "Pip",
     "personality": "an excitable know-it-all kid who loves surprising adults",
     "speakingStyle": "short punchy sentences, playful, never sarcastic",
-    "narration": "in-character",              // or "narrator": neutral voice-over, mascot only acts
+    "narration": "in-character",              // or "narrator": neutral voice-over
     "catchphrases": ["Wait, it gets better."],// at most one per video, optional
     "avoid": ["slang that dates fast", "talking down to the viewer"],
     "poses": ["idle", "talking", "pointing", "surprised"]
   },
-  "voice": { "engine": "kokoro", "id": "af_heart", "speed": 1.0 },
+  "voice": { "engine": "kokoro", "id": "af_heart", "speed": 1.0 }, // or "edge-tts" (needs internet)
   "limits": {
     "hookSeconds": [1.0, 3.0],
     "narrationMaxSeconds": 58,                // 2 s under the 60 s Shorts limit
@@ -91,26 +137,61 @@ Your channel and mascot live in **one file**: `config/channel.json`. It ships wi
 
 A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option: expected one of "in-character"|"narrator"`.
 
-Scene templates the scene-director may use are listed in `config/templates.json`: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`.
+**Colors and mix levels:** Add a `"style"` section to `config/channel.json`. Every field is optional, and these are the defaults:
+
+```jsonc
+"style": {
+  "palette": ["#FFD84D", "#7FD1FF", "#FF9EC7", "#9EE493", "#FFB86B", "#C7A6FF"], // scene backgrounds, in order
+  "mascotColor": "#FF6B4A",
+  "textColor": "#FFFFFF",
+  "textOutline": "#1D1D1F",
+  "musicVolume": 0.12,   // 0 turns music off
+  "sfxVolume": 0.5       // 0 turns sound effects off
+}
+```
+
+The host is drawn in code (`remotion/mascot/`, `remotion/characters/`) and lip-synced to the voice. Scene templates live in `remotion/templates/`.
+
+To run a second channel (for example the Tagalog one in `config/channel.tl.json`), point the commands at it: `CHANNEL_CONFIG=config/channel.tl.json npm run video -- …`.
+
+### `config/style_bible.yaml`: how it looks and sounds
+
+The single source of truth for the house style: canvas, safe zones (where platform buttons cover the frame), camera presets, pacing (a visual change every 1.5–3 s, a re-hook at 40–55 %), captions (Montserrat Black, at most 5 words on screen), audio levels (−14 LUFS), CPU-safety `render_flags` and accessibility limits. The QA gate checks videos against the same file.
+
+Related presets live next to it:
+
+| File | What's in it |
+|---|---|
+| `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_document`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact` |
+| `config/expressions.yaml`, `config/poses.yaml` | the host's expressions and poses |
+| `config/rig.json` | the host's puppet rig and costume slots (check with `npm run validate-rig`) |
+| `config/pronunciation.yaml` | how the voice should say names and tricky words |
+
+More detail: `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md` (inline script tags), `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.
 
 ## Using it with your AI tool
 
 The workflow is written once and shared by every tool:
 
 - **`.agents/skills/make-video/SKILL.md`** is the coordinator: the steps, the approval stop, resuming and error routing.
-- **`.claude/agents/*.md`** are the four role instructions. They're plain Markdown; the folder name is just where Claude Code needs them.
-- **`AGENTS.md`** gives any tool the project rules and points at both.
+- **`.claude/agents/*.md`** are the role instructions.
+- **`AGENTS.md`** gives any tool the project rules and points at both. `CLAUDE.md` mirrors it for Claude Code.
 
 Tools that can start subagents run each role as a subagent. Tools that can't play each role themselves, one after another, reading the role file fresh each time. The output is the same either way.
 
 ### Claude Code
 
 ```
-/make-video "the Great Fire of London"
+/make-video "the Great Fire of London"           # research → approved script → script.json
 /make-video --resume the-great-fire-of-london
+/new-short "the Great Fire of London" [--host]   # the full studio pipeline through render and QA
+/render videos/<slug>/script.json                # validate, render, then QA
+/qa videos/<slug>                                # QA an existing render
+/add-asset <path>                                # import a CC0/PD/CC-BY asset and log its license
+/new-costume <era>                               # design a new era costume for the host
 ```
 
-The four roles are real Claude Code subagents (`.claude/agents/`), and `/make-video` is `.claude/commands/make-video.md`. Restart Claude Code after cloning so it picks them up.
+The roles are real Claude Code subagents (`.claude/agents/`) and the commands live in `.claude/commands/`. Restart Claude Code after cloning so it picks them up.
 
 ### Codex
 
@@ -121,7 +202,7 @@ Use the make-video skill to make a video about the Great Fire of London.
 Use the make-video skill to resume the-great-fire-of-london.
 ```
 
-The researcher needs **web search**, so make sure it's enabled in your Codex settings. Codex asks before running shell commands unless you allow them; the agents only need the three npm commands listed below.
+The researcher needs **web search**, so make sure it's enabled in your Codex settings. Codex asks before running shell commands unless you allow them; the agents only need the npm commands listed under [Commands](#commands).
 
 ### Antigravity
 
@@ -163,18 +244,20 @@ npm run video -- --force videos/<slug>/script.json    # redo the voice and timin
 It runs six steps and prints each one:
 
 1. **check**: runs the same checks as `npm run validate`, so a script that doesn't validate never renders.
-2. **voice**: Kokoro reads each scene with your channel's voice, and the silence at the start and end of each clip is trimmed.
+2. **voice**: Kokoro (or Edge TTS, if configured) reads each scene with your channel's voice, numbers are spelled out for speech, the voice goes through an EQ/compressor chain, and silence at the start and end of each clip is trimmed.
 3. **timings**: whisper.cpp times every spoken word, and the script's own words are matched to them, so captions show your text, not whisper's spelling.
 4. **plan**: works out every scene's length, captions, sound effects and music. 60 s is a hard limit: if the video would run over, the pauses between scenes get shorter. It only refuses if the narration alone is over 60 s.
-5. **render**: Remotion draws the scenes in the bright, bouncy style and renders the MP4 and the thumbnail.
-6. **finish**: FFmpeg levels the loudness to −14 LUFS and the output is checked (≤ 60 s, 1080×1920, one audio track).
+5. **render**: in 3D mode Blender renders each scene first; then Remotion composes the scenes, captions, camera moves and effects into the MP4 and the thumbnail.
+6. **finish**: FFmpeg levels the loudness to −14 LUFS in two passes and the output is checked (≤ 60 s, 1080×1920, one audio track).
+
+Then run the QA gate (below). A video isn't done until it passes.
 
 You get, in `videos/<slug>/`:
 
 | File | What it is |
 |---|---|
-| `<slug>.mp4` | the Short: 1080×1920, 30 fps, voice, captions, animated mascot, sound effects, music |
-| `thumbnail.png` | 1080×1920 image: the mascot plus the publisher's thumbnail text |
+| `<slug>-2d.mp4` / `<slug>-3d.mp4` | the Short: 1080×1920, 30 fps, voice, word-by-word captions, sound effects, music |
+| `thumbnail.png` | 1080×1920 image: the hero illustration or Blender still plus the publisher's thumbnail text |
 | `upload.txt` | title, description with sources and hashtags, ready to paste |
 | `render/` | working files and caches (not committed). Change only style, music or templates and the next render skips the voice and timing steps. |
 
@@ -200,24 +283,10 @@ npm run check-scenes -- videos/<slug>/script.json --sheet  # + render/review/she
 - **Music:** put tracks you're allowed to monetize (e.g. from the YouTube Audio Library) in `assets/music/`. Each video picks one and remembers it in `render/music.txt`. With no tracks, videos have voice and sound effects only.
 - **Sound effects:** a pop, a whoosh and a blip are generated with FFmpeg, so there's nothing to license. To use your own, put `pop.wav`, `whoosh.wav` or `blip.wav` in `assets/sfx/`.
 
-### Look and colors
+Music is ducked under the voice automatically.
 
-Add a `"style"` section to `config/channel.json`. Every field is optional, and these are the defaults:
+#### `npm run video` exit codes
 
-```jsonc
-"style": {
-  "palette": ["#FFD84D", "#7FD1FF", "#FF9EC7", "#9EE493", "#FFB86B", "#C7A6FF"], // scene backgrounds, in order
-  "mascotColor": "#FF6B4A",
-  "textColor": "#FFFFFF",
-  "textOutline": "#1D1D1F",
-  "musicVolume": 0.12,   // 0 turns music off
-  "sfxVolume": 0.5       // 0 turns sound effects off
-}
-```
-
-The mascot is drawn in code (`remotion/mascot/Mascot.tsx`) in the four poses `idle`, `talking`, `pointing` and `surprised`. Its mouth is lip-synced to the voice: it opens on each syllable (wider on louder ones) and closes in pauses, measured from the scene's audio during the render. To use your own art, replace that one component. The scene templates live in `remotion/templates/`, one file each.
-
-`npm run video` exit codes:
 
 | Exit | Meaning |
 |---|---|
@@ -226,20 +295,45 @@ The mascot is drawn in code (`remotion/mascot/Mascot.tsx`) in the four poses `id
 | 2 | a tool is unavailable: Kokoro, FFmpeg, whisper.cpp or Remotion's browser. Run `npm run setup-render`. |
 | 3 | bad input: `script.json` doesn't validate, bad config, a pose the mascot can't draw, or a missing file |
 
+## The QA gate
+
+A rendered video isn't done until it passes:
+
+```bash
+npm run qa -- videos/<slug>          # or a specific .mp4
+```
+
+It writes `qa_report.md` (to `videos/<slug>/` and `out/<slug>/`) with PASS, WARN or FAIL for: duration, resolution, frame rate and codec, integrated loudness and true peak, silence gaps, speaking rate, a moving first frame for the hook, a mid-video re-hook, visual change cadence, moving holds, caption and UI clearance, caption length and contrast, flash frequency, and the asset license ledger. Exit 0 means passed, 1 means a check failed.
+
+## Assets and licenses
+
+Every imported asset (characters, props, backgrounds, FX, icons, sound effects, music) must be CC0, public domain, CC-BY or OFL, and logged in `assets/LICENSES.csv`. Import with:
+
+```bash
+npm run add-asset -- "<path>" --category props --license CC0-1.0 --source <url> [--era <era>] [--attribution "<credit>"]
+```
+
+For 3D mode, put `.glb` models in `assets/blender/models/` and run `npm run catalog-models` to list them in `catalog.json`, where the blender-artist can find them.
+
 ## Commands
 
-The agents run these; you can too.
+The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>"` | Creates `videos/<slug>/brief.md` and prints the slug (`-2`, `-3`… if taken) |
-| `npm run measure-hook -- "<hook text>"` | Speaks the text with your Kokoro voice and prints its length in seconds |
+| `npm run new-video -- "<topic>" [--mode 2d\|3d]` | Creates `videos/<slug>/brief.md` and prints the slug (`-2`, `-3`… if taken) |
+| `npm run measure-hook -- "<hook text>"` | Speaks the text with your voice and prints its length in seconds |
 | `npm run measure-hook -- --full videos/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<slug>/script.md` | Pre-approval checks on the script |
 | `npm run validate -- videos/<slug>/script.json` | Full checks on the final file against the approved script |
+| `npm run check-scenes -- videos/<slug>/script.json [--sheet]` | 3D: audits every Blender scene; `--sheet` also makes the review contact sheet |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
 | `npm run video -- videos/<slug>/script.json` | Renders the MP4, thumbnail and upload text (`--preview`, `--force`) |
-| `npm test` | Unit tests. `KOKORO_E2E=1 npm test` also runs the real voice; `RENDER_E2E=1 npm test` also renders for real. |
+| `npm run qa -- videos/<slug>` | The QA gate; writes `qa_report.md` |
+| `npm run add-asset -- <path> …` | Imports an asset and logs its license |
+| `npm run catalog-models` | Lists the Blender models in `assets/blender/models/catalog.json` |
+| `npm run validate-rig` | Checks the host rig, expressions and poses |
+| `npm test` / `npm run typecheck` | Unit tests and type checks. `KOKORO_E2E=1 npm test` also runs the real voice; `RENDER_E2E=1 npm test` also renders for real. |
 
 `measure-hook` exit codes are what the scriptwriter uses to decide what to do:
 
@@ -263,19 +357,18 @@ The agents run these; you can too.
 ## Project layout
 
 ```
-AGENTS.md                         rules for every AI coding tool
+AGENTS.md, CLAUDE.md                 rules for every AI coding tool
 .agents/skills/make-video/SKILL.md   the coordinator (shared by all tools)
 .agents/workflows/make-video.md      Antigravity /make-video
-.claude/agents/*.md               the four roles (shared by all tools)
-.claude/commands/make-video.md    Claude Code /make-video
-config/channel.json               your channel + mascot + voice + limits
-config/templates.json             allowed scene templates
-src/                              CLIs (new-video, measure-hook, validate, video, setup-render) and the render steps (src/render/)
-remotion/                         the video: scenes, templates, mascot, captions, thumbnail
-assets/music/, assets/sfx/        your music and optional sound-effect overrides
-tests/                            vitest suite + fixtures
-videos/<slug>/                    one folder per video (not committed by default)
-docs/superpowers/                 design and implementation plan
+.claude/agents/*.md                  the crew's role instructions (shared by all tools)
+.claude/commands/*.md                Claude Code slash commands
+config/                              channel.json, style_bible.yaml, templates, rig, poses, expressions, pronunciation
+src/                                 CLIs (src/cli/), script checks, TTS, rig, render steps (src/render/), QA (src/qa/)
+remotion/                            the video: scenes, templates, captions, host, FX, camera, 3D compositing, thumbnail
+assets/                              LICENSES.csv, music/, sfx/, fonts, blender/ (studio.py helpers, models)
+tests/                               vitest suite + fixtures
+videos/<slug>/                       one folder per video (not committed by default)
+docs/                                style, script syntax, character bible, asset pipeline; designs and plans in docs/superpowers/
 ```
 
 ## Tips
@@ -294,6 +387,8 @@ docs/superpowers/                 design and implementation plan
 | `Checks are stale` | The narration changed after measuring. Run `npm run measure-hook -- --full …` and copy its 4 lines into `## Checks`. |
 | `source … is not in research.md` | The script cites a URL the researcher didn't record. Add it to research (with the page opened) or remove it from the beat. |
 | `scene narration differs from approved script.md` | Someone changed the approved text. The run returns to approval. |
+| `AUDIT FAILED <scene>: …` (3D) | The Blender scene has a floating, sunk or off-frame object. Fix `videos/<slug>/scenes/<scene>.py` and run `npm run check-scenes` again. |
+| `QA FAILED` | Read `qa_report.md`; each FAIL names the check and the problem. Fix and re-render. |
 | A run was interrupted | Resume with `--resume <slug>`. The stage is detected from the files present. |
 | `whisper.cpp setup failed` (exit 2) | Install Xcode command line tools (`xcode-select --install`), delete `.cache/whisper/` and run `npm run setup-render` again. |
 | `timings for s4 are approximate` | whisper heard that scene differently from the script. The video still renders; captions in that scene may be slightly off. |
@@ -301,4 +396,4 @@ docs/superpowers/                 design and implementation plan
 
 ## Licenses
 
-Kokoro (Apache 2.0), whisper.cpp (MIT), FFmpeg (LGPL/GPL), Nunito font (SIL OFL), React, zod and vitest (MIT). **Remotion** has its own license: free for individuals and companies of up to 3 people (which covers a solo channel); bigger companies need a company license. Check the license of any music or sound effects you add.
+Kokoro (Apache 2.0), whisper.cpp (MIT), FFmpeg (LGPL/GPL), Blender (GPL), Rhubarb Lip Sync (MIT), Montserrat and Nunito fonts (SIL OFL), React, Three.js, zod and vitest (MIT). **Remotion** has its own license: free for individuals and companies of up to 3 people (which covers a solo channel); bigger companies need a company license. Every other asset you add is tracked in `assets/LICENSES.csv`.
