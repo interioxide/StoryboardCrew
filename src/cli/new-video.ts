@@ -6,7 +6,7 @@ import { slugify, uniqueSlug } from "../video/slug.js";
 export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void };
 
 export function main(argv: string[], deps: NewVideoDeps): number {
-  let mode: "2d" | "3d" = "2d";
+  let mode: "2d" | "3d" | "2.5d" = "2.5d";
   let duration: number | undefined;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
@@ -18,15 +18,15 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     const a = argv[i]!;
     if (a === "--mode") {
       const val = argv[++i]?.toLowerCase();
-      if (val !== "2d" && val !== "3d") {
-        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--duration <seconds>]  (--mode must be 2d or 3d)');
+      if (val !== "2d" && val !== "3d" && val !== "2.5d") {
+        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d|2.5d] [--duration <seconds>]  (--mode must be 2d, 3d, or 2.5d)');
         return 1;
       }
       mode = val;
     } else if (a.startsWith("--mode=")) {
       const val = a.slice(7).toLowerCase();
-      if (val !== "2d" && val !== "3d") {
-        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--duration <seconds>]  (--mode must be 2d or 3d)');
+      if (val !== "2d" && val !== "3d" && val !== "2.5d") {
+        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d|2.5d] [--duration <seconds>]  (--mode must be 2d, 3d, or 2.5d)');
         return 1;
       }
       mode = val;

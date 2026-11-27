@@ -9,12 +9,12 @@ import { parseScriptMd } from "../../src/script/scriptMd.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 
-test("new-video writes Mode: 2d by default and Mode: 3d with --mode 3d", () => {
+test("new-video writes Mode: 2.5d by default and Mode: 3d with --mode 3d", () => {
   const root = mkdtempSync(join(tmpdir(), "nv-3d-"));
   try {
     const out: string[] = [], err: string[] = [];
     expect(newVideoMain(["Roman Empire"], { root, today: "2026-11-26", log: s => out.push(s), err: s => err.push(s) })).toBe(0);
-    expect(readFileSync(join(root, "videos/roman-empire/brief.md"), "utf8")).toContain("Mode: 2d");
+    expect(readFileSync(join(root, "videos/roman-empire/brief.md"), "utf8")).toContain("Mode: 2.5d");
 
     expect(newVideoMain(["--mode", "3d", "Roman Empire"], { root, today: "2026-11-26", log: s => out.push(s), err: s => err.push(s) })).toBe(0);
     expect(readFileSync(join(root, "videos/roman-empire-2/brief.md"), "utf8")).toContain("Mode: 3d");

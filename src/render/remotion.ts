@@ -1,7 +1,15 @@
 import { RenderFailedError, ToolUnavailableError } from "./errors.js";
 import type { RenderPlan } from "./types.js";
 
-export type RenderOpts = { publicDir: string; outMp4: string; outPng: string; log: (s: string) => void; thumbnailOnly?: boolean };
+export type RenderOpts = {
+  publicDir: string;
+  outMp4: string;
+  outPng: string;
+  log: (s: string) => void;
+  thumbnailOnly?: boolean;
+  /** Optional output scale factor (e.g. 720 / 1080 for fast 720p draft renders). */
+  scale?: number;
+};
 
 /** Bundle the Remotion project and render the Short (MP4) and the Thumbnail (PNG) from the plan. */
 export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void> {
@@ -16,12 +24,13 @@ export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void
     o.log("render: bundling…");
     const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: o.publicDir });
     const inputProps = plan as unknown as Record<string, unknown>;
-    const chromiumOptions = plan.visualMode === "3d" ? { gl: "angle" as const } : undefined;
+    const chromiumOptions = plan.visualMode === "3d" || plan.visualMode === "2.5d" ? { gl: "angle" as const } : undefined;
     if (!o.thumbnailOnly) {
       const short = await selectComposition({ serveUrl, id: "Short", inputProps, chromiumOptions });
       let lastTenth = -1;
       await renderMedia({
         composition: short, serveUrl, codec: "h264", outputLocation: o.outMp4, inputProps, chromiumOptions,
+        ...(o.scale ? { scale: o.scale } : {}),
         onProgress: ({ progress }) => {
           const tenth = Math.floor(progress * 10);
           if (tenth > lastTenth) { lastTenth = tenth; o.log(`render: ${tenth * 10}%`); }

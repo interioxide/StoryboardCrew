@@ -1,14 +1,19 @@
 import { spring } from "remotion";
-import type { IllustrationActorSpec } from "../../src/script/scriptJson.js";
+import type { ActorChoreographyBeat, ActorExpression, IllustrationActorSpec } from "../../src/script/scriptJson.js";
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const clamp01 = (v: number) => clamp(v, 0, 1);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export type PartPose = {
   bodyX: number;
   bodyY: number;
   bodyRot: number;
   bodyScaleY: number;
+  stageX: number;
+  stageY: number;
+  stageScaleX: number;
+  stageScaleY: number;
   torsoScaleY: number;
   torsoRot: number;
   headX: number;
@@ -20,6 +25,13 @@ export type PartPose = {
   propX: number;
   propY: number;
   eyeScaleY: number;
+  browY: number;
+  browRotL: number;
+  browRotR: number;
+  mouthScaleX: number;
+  mouthScaleY: number;
+  fxOpacity: number;
+  fxScale: number;
 };
 
 const ZERO_POSE: PartPose = {
@@ -27,6 +39,10 @@ const ZERO_POSE: PartPose = {
   bodyY: 0,
   bodyRot: 0,
   bodyScaleY: 1,
+  stageX: 0,
+  stageY: 0,
+  stageScaleX: 1,
+  stageScaleY: 1,
   torsoScaleY: 1,
   torsoRot: 0,
   headX: 0,
@@ -38,7 +54,117 @@ const ZERO_POSE: PartPose = {
   propX: 0,
   propY: 0,
   eyeScaleY: 1,
+  browY: 0,
+  browRotL: 0,
+  browRotR: 0,
+  mouthScaleX: 1,
+  mouthScaleY: 1,
+  fxOpacity: 0,
+  fxScale: 0.7,
 };
+
+function applyExpression(p: PartPose, expr: ActorExpression | undefined, phase: number, w: number, talking = true): void {
+  const talk = talking ? 0.5 + 0.5 * Math.sin(phase * 2.8) : 0;
+  const pulse = Math.sin(phase * 1.4);
+  switch (expr ?? "neutral") {
+    case "neutral":
+      p.mouthScaleY = 1 + 0.08 * talk * w;
+      break;
+    case "happy":
+    case "excited": {
+      const boost = expr === "excited" ? 1.35 : 1.0;
+      p.browY += -3.2 * boost * w;
+      p.browRotL += -3.5 * w;
+      p.browRotR += 3.5 * w;
+      p.mouthScaleX = 1 + 0.14 * boost * w;
+      p.mouthScaleY = 1 + (0.22 + 0.14 * talk) * boost * w;
+      p.fxOpacity = expr === "excited" ? clamp01(w * (0.75 + 0.25 * pulse)) : 0;
+      p.fxScale = 0.92 + 0.14 * Math.abs(pulse);
+      break;
+    }
+    case "smug":
+      p.browY += -1.5 * w;
+      p.browRotL += 5.5 * w;
+      p.browRotR += -7.0 * w;
+      p.mouthScaleX = 1 + 0.10 * w;
+      p.mouthScaleY = 0.92 + 0.06 * talk * w;
+      break;
+    case "surprised":
+    case "shocked": {
+      const boost = expr === "shocked" ? 1.35 : 1.0;
+      p.browY += -6.5 * boost * w;
+      p.browRotL += -5.0 * boost * w;
+      p.browRotR += 5.0 * boost * w;
+      p.eyeScaleY = p.eyeScaleY < 0.3 ? p.eyeScaleY : Math.min(1.22, 1 + 0.16 * boost * w);
+      p.mouthScaleX = 0.88;
+      p.mouthScaleY = 1 + (0.42 + 0.12 * Math.abs(pulse)) * boost * w;
+      p.fxOpacity = clamp01(w * 0.95);
+      p.fxScale = 0.95 + 0.16 * Math.abs(Math.sin(phase * 2.4));
+      break;
+    }
+    case "angry":
+      p.browY += 3.2 * w;
+      p.browRotL += 11.5 * w;
+      p.browRotR += -11.5 * w;
+      p.mouthScaleX = 1.08;
+      p.mouthScaleY = 0.85 + 0.18 * talk * w;
+      p.fxOpacity = clamp01(w * (0.8 + 0.2 * pulse));
+      p.fxScale = 0.95 + 0.12 * Math.abs(pulse);
+      break;
+    case "worried":
+    case "tired": {
+      const droop = expr === "tired" ? 1.25 : 1.0;
+      p.browY += (expr === "tired" ? 2.4 : -2.2) * w;
+      p.browRotL += -8.5 * droop * w;
+      p.browRotR += 8.5 * droop * w;
+      if (expr === "tired" && p.eyeScaleY > 0.3) p.eyeScaleY = 0.78;
+      p.mouthScaleX = 0.94;
+      p.mouthScaleY = 0.86 + 0.08 * talk * w;
+      p.fxOpacity = clamp01(w * 0.85);
+      p.fxScale = 0.92 + 0.08 * pulse;
+      break;
+    }
+    case "deadpan":
+      p.browY += 1.2 * w;
+      if (p.eyeScaleY > 0.3) p.eyeScaleY = 0.82;
+      p.mouthScaleY = 0.82;
+      break;
+  }
+}
+
+function blendPose(a: PartPose, b: PartPose, t: number): PartPose {
+  const u = clamp01(t);
+  const s = u * u * (3 - 2 * u);
+  return {
+    bodyX: lerp(a.bodyX, b.bodyX, s),
+    bodyY: lerp(a.bodyY, b.bodyY, s),
+    bodyRot: lerp(a.bodyRot, b.bodyRot, s),
+    bodyScaleY: lerp(a.bodyScaleY, b.bodyScaleY, s),
+    stageX: lerp(a.stageX, b.stageX, s),
+    stageY: lerp(a.stageY, b.stageY, s),
+    stageScaleX: lerp(a.stageScaleX, b.stageScaleX, s),
+    stageScaleY: lerp(a.stageScaleY, b.stageScaleY, s),
+    torsoScaleY: lerp(a.torsoScaleY, b.torsoScaleY, s),
+    torsoRot: lerp(a.torsoRot, b.torsoRot, s),
+    headX: lerp(a.headX, b.headX, s),
+    headY: lerp(a.headY, b.headY, s),
+    headRot: lerp(a.headRot, b.headRot, s),
+    armLRot: lerp(a.armLRot, b.armLRot, s),
+    armRRot: lerp(a.armRRot, b.armRRot, s),
+    propRot: lerp(a.propRot, b.propRot, s),
+    propX: lerp(a.propX, b.propX, s),
+    propY: lerp(a.propY, b.propY, s),
+    // Keep crisp blinks without smearing into half-lidded droops during reaction blends
+    eyeScaleY: a.eyeScaleY < 0.3 || b.eyeScaleY < 0.3 ? Math.min(a.eyeScaleY, b.eyeScaleY) : lerp(a.eyeScaleY, b.eyeScaleY, s),
+    browY: lerp(a.browY, b.browY, s),
+    browRotL: lerp(a.browRotL, b.browRotL, s),
+    browRotR: lerp(a.browRotR, b.browRotR, s),
+    mouthScaleX: lerp(a.mouthScaleX, b.mouthScaleX, s),
+    mouthScaleY: lerp(a.mouthScaleY, b.mouthScaleY, s),
+    fxOpacity: lerp(a.fxOpacity, b.fxOpacity, s),
+    fxScale: lerp(a.fxScale, b.fxScale, s),
+  };
+}
 
 /**
  * Extracts explicit `data-pivot="x y"` coordinates (in SVG viewBox units) from scoped `<g id="..." data-pivot="...">` tags.
@@ -76,6 +202,7 @@ export function evaluateActorPose(
   fps: number,
   revealAt: number,
   frozen = false,
+  talking = true,
 ): PartPose {
   if (frozen || !Number.isFinite(frame) || !Number.isFinite(fps) || fps <= 0) {
     return { ...ZERO_POSE };
@@ -90,12 +217,13 @@ export function evaluateActorPose(
     ? 0
     : clamp01(spring({ frame: frame - revealAt, fps, config: { damping: 18, stiffness: 190, mass: 0.85 } }));
 
-  // Universal alive layer: calm breathing + deterministic 3-frame blink every ~3.2s
+  // Universal alive layer: calm breathing + crisp ~100ms blink every ~3.2s (FPS-scaled for 12fps & 30fps)
   const breath = Math.sin(phase * 0.38);
   const blinkCycle = Math.max(12, Math.round(fps * 3.2));
+  const blinkFrames = Math.max(1, Math.round(fps * 0.1));
   const blinkShift = Math.round(phaseOffset * blinkCycle);
   const blinkPos = ((Math.floor(frame) + blinkShift) % blinkCycle + blinkCycle) % blinkCycle;
-  const eyeScaleY = blinkPos >= blinkCycle - 3 ? 0.08 : 1;
+  const eyeScaleY = blinkPos >= blinkCycle - blinkFrames ? 0.08 : 1;
 
   const p: PartPose = {
     ...ZERO_POSE,
@@ -286,6 +414,9 @@ export function evaluateActorPose(
     }
   }
 
+  // Apply facial expression reactions (brows, mouth, comic FX)
+  applyExpression(p, actor.expression, phase, w, talking);
+
   // Fold torso lean & breathing/slump scale into the outer body container so
   // sibling torso/head/arm groups NEVER shear apart at the shoulders or neck.
   const combinedBodyRot = p.bodyRot + p.torsoRot;
@@ -306,8 +437,110 @@ export function evaluateActorPose(
   p.propX = clamp(p.propX, -12, 12);
   p.propY = clamp(p.propY, -8, 8);
   p.propRot = clamp(p.propRot, -12, 12);
+  p.browY = clamp(p.browY, -9, 5);
+  p.browRotL = clamp(p.browRotL, -14, 14);
+  p.browRotR = clamp(p.browRotR, -14, 14);
+  p.mouthScaleX = clamp(p.mouthScaleX, 0.75, 1.3);
+  p.mouthScaleY = clamp(p.mouthScaleY, 0.7, 1.65);
+  p.fxOpacity = clamp01(p.fxOpacity);
+  p.fxScale = clamp(p.fxScale, 0.5, 1.35);
 
   return p;
+}
+
+function applyChoreography(p: PartPose, beats: ActorChoreographyBeat[] | undefined, progress: number): void {
+  if (!beats?.length) return;
+  const sorted = [...beats].sort((a, b) => a.atPct - b.atPct);
+  const pr = clamp01(progress);
+
+  let prev = sorted[0]!;
+  let next = sorted[sorted.length - 1]!;
+  for (let i = 0; i < sorted.length; i++) {
+    const b = sorted[i]!;
+    if (b.atPct <= pr) prev = b;
+    if (b.atPct >= pr) { next = b; break; }
+  }
+
+  const span = Math.max(1e-5, next.atPct - prev.atPct);
+  const u = prev === next ? 0 : clamp01((pr - prev.atPct) / span);
+  const ease = u * u * (3 - 2 * u);
+
+  const dx = lerp(prev.dx ?? 0, next.dx ?? 0, ease);
+  const dy = lerp(prev.dy ?? 0, next.dy ?? 0, ease);
+  const sc = lerp(prev.scale ?? 1, next.scale ?? 1, ease);
+  const mode = next.mode ?? prev.mode ?? "walk";
+  const dist = Math.hypot((next.dx ?? 0) - (prev.dx ?? 0), (next.dy ?? 0) - (prev.dy ?? 0));
+
+  let hopY = 0;
+  if (dist > 12 && u > 0 && u < 1 && mode !== "stand") {
+    const cycles = mode === "hop" ? 1 : mode === "sprint" || mode === "retreat" ? 4 : 2;
+    const amp = mode === "hop" ? 44 : mode === "sprint" || mode === "retreat" ? 22 : 12;
+    hopY = -Math.abs(Math.sin(u * Math.PI * cycles)) * amp;
+  }
+
+  const flipSign = (u >= 0.15 ? next.flipX : prev.flipX) ? -1 : 1;
+  p.stageX = clamp(dx, -600, 600);
+  p.stageY = clamp(dy + hopY, -440, 440);
+  p.stageScaleX = flipSign * clamp(sc, 0.4, 1.6);
+  p.stageScaleY = clamp(sc, 0.4, 1.6);
+}
+
+/**
+ * Evaluates a storyline-driven actor pose, smoothly blending across any timed mid-scene
+ * `actor.reactions` beats (e.g., smug -> shocked) and 2D `actor.choreography` stage waypoints.
+ */
+export function evaluateStoryActorPose(
+  actor: IllustrationActorSpec,
+  frame: number,
+  fps: number,
+  revealAt: number,
+  durationFrames = 90,
+  frozen = false,
+  talking = true,
+): PartPose {
+  const progress = durationFrames <= 1 ? 0 : clamp01(frame / Math.max(1, durationFrames - 1));
+  const reactions = actor.reactions;
+  if (frozen || !reactions?.length || durationFrames <= 1) {
+    const base = evaluateActorPose(actor, frame, fps, revealAt, frozen, talking);
+    if (!frozen) applyChoreography(base, actor.choreography, progress);
+    return base;
+  }
+
+  const sorted = [...reactions].sort((a, b) => a.atPct - b.atPct);
+  const blendFrames = Math.max(4, Math.round(fps * 0.2));
+
+  let prevSpec: IllustrationActorSpec = { ...actor, reactions: undefined };
+  let activeSpec: IllustrationActorSpec = prevSpec;
+  let activeStartFrame = revealAt;
+
+  for (const beat of sorted) {
+    if (progress >= beat.atPct) {
+      prevSpec = activeSpec;
+      activeSpec = {
+        ...activeSpec,
+        action: beat.action ?? activeSpec.action,
+        expression: beat.expression ?? activeSpec.expression,
+      };
+      activeStartFrame = Math.round(beat.atPct * (durationFrames - 1));
+    }
+  }
+
+  let out: PartPose;
+  if (activeSpec === prevSpec) {
+    out = evaluateActorPose(activeSpec, frame, fps, revealAt, frozen, talking);
+  } else {
+    const elapsed = frame - activeStartFrame;
+    // Pass original revealAt (not activeStartFrame) so the enter spring does not reset to 0 mid-reaction!
+    const targetPose = evaluateActorPose(activeSpec, frame, fps, revealAt, frozen, talking);
+    if (elapsed >= blendFrames) {
+      out = targetPose;
+    } else {
+      const fromPose = evaluateActorPose(prevSpec, frame, fps, revealAt, frozen, talking);
+      out = blendPose(fromPose, targetPose, elapsed / blendFrames);
+    }
+  }
+  applyChoreography(out, actor.choreography, progress);
+  return out;
 }
 
 const fmt = (n: number) => n.toFixed(2);
@@ -320,7 +553,7 @@ function originCss(fullId: string, pivots: Map<string, { x: number; y: number }>
   return `transform-box: fill-box;\n  transform-origin: ${fallbackOrigin};`;
 }
 
-/** Generates scoped CSS rules driving hierarchical `char-1..3` SVG groups for all actors in a scene. */
+/** Generates scoped CSS rules driving hierarchical `char-1..3` SVG groups (body + facial reactions) for all actors. */
 export function actorAnimationCss(
   sceneId: string,
   actors: IllustrationActorSpec[] | undefined,
@@ -329,6 +562,8 @@ export function actorAnimationCss(
   revealAt: number,
   frozen = false,
   svg = "",
+  durationFrames = 90,
+  talking = true,
 ): string {
   if (!actors?.length) return "";
   const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -336,12 +571,14 @@ export function actorAnimationCss(
   const blocks: string[] = [];
 
   for (const actor of actors) {
-    const p = evaluateActorPose(actor, frame, fps, revealAt, frozen);
+    const p = evaluateStoryActorPose(actor, frame, fps, revealAt, durationFrames, frozen, talking);
     const id = `${safe}-${actor.id}`;
+    const hasBrowsGroup = svg.includes(`id="${id}-brows"`) || svg.includes(`id='${id}-brows'`);
+    const browChildY = hasBrowsGroup ? "" : `translateY(${fmt(p.browY)}px) `;
     blocks.push(`
 #${id}-body {
   ${originCss(`${id}-body`, pivots, "50% 100%")}
-  transform: translate(${fmt(p.bodyX)}px, ${fmt(p.bodyY)}px) rotate(${fmt(p.bodyRot)}deg) scaleY(${p.bodyScaleY.toFixed(4)});
+  transform: translate(${fmt(p.bodyX + p.stageX)}px, ${fmt(p.bodyY + p.stageY)}px) rotate(${fmt(p.bodyRot)}deg) scale(${p.stageScaleX.toFixed(4)}, ${(p.bodyScaleY * p.stageScaleY).toFixed(4)});
 }
 #${id}-torso {
   ${originCss(`${id}-torso`, pivots, "50% 90%")}
@@ -354,6 +591,27 @@ export function actorAnimationCss(
 #${id}-eyes {
   ${originCss(`${id}-eyes`, pivots, "50% 50%")}
   transform: scaleY(${p.eyeScaleY.toFixed(3)});
+}
+#${id}-brows {
+  ${originCss(`${id}-brows`, pivots, "50% 50%")}
+  transform: translateY(${fmt(p.browY)}px);
+}
+#${id}-brow-l {
+  ${originCss(`${id}-brow-l`, pivots, "50% 50%")}
+  transform: ${browChildY}rotate(${fmt(p.browRotL)}deg);
+}
+#${id}-brow-r {
+  ${originCss(`${id}-brow-r`, pivots, "50% 50%")}
+  transform: ${browChildY}rotate(${fmt(p.browRotR)}deg);
+}
+#${id}-mouth {
+  ${originCss(`${id}-mouth`, pivots, "50% 50%")}
+  transform: scale(${p.mouthScaleX.toFixed(3)}, ${p.mouthScaleY.toFixed(3)});
+}
+#${id}-fx {
+  ${originCss(`${id}-fx`, pivots, "50% 50%")}
+  opacity: ${p.fxOpacity.toFixed(3)};
+  transform: scale(${p.fxScale.toFixed(3)});
 }
 #${id}-arm-l {
   ${originCss(`${id}-arm-l`, pivots, "82% 18%")}
@@ -370,4 +628,93 @@ export function actorAnimationCss(
   }
 
   return blocks.join("\n");
+}
+
+/**
+ * Injects deterministic SVG `transform` / `opacity` attributes directly onto rigged `<g id="char-1-...">`
+ * groups so offline rasterizers (like Resvg for 2.5D animated sticker sequences) render the exact same
+ * body-part and facial-reaction movements without needing a browser CSS engine.
+ */
+export function applyPoseToSvg(svg: string, pose: PartPose, actorId = "char-1"): string {
+  const pivots = extractActorPivots(svg);
+  const vb = svg.match(/\bviewBox\s*=\s*["']\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*["']/i);
+  const cxDefault = vb ? Number(vb[1]) + Number(vb[3]) * 0.5 : 180;
+  const bottomDefault = vb ? Number(vb[2]) + Number(vb[4]) * 0.96 : 540;
+
+  const pivotOr = (id: string, fx: number, fy: number) => pivots.get(id) ?? { x: fx, y: fy };
+  const scaleAround = (sx: number, sy: number, px: number, py: number) =>
+    `translate(${fmt(px)} ${fmt(py)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(${fmt(-px)} ${fmt(-py)})`;
+
+  const bodyPv = pivotOr(`${actorId}-body`, cxDefault, bottomDefault);
+  const headPv = pivotOr(`${actorId}-head`, cxDefault, bottomDefault * 0.44);
+  const armLPv = pivotOr(`${actorId}-arm-l`, cxDefault - 55, bottomDefault * 0.54);
+  const armRPv = pivotOr(`${actorId}-arm-r`, cxDefault + 55, bottomDefault * 0.54);
+  const eyesPv = pivotOr(`${actorId}-eyes`, cxDefault, bottomDefault * 0.28);
+  const browLPv = pivotOr(`${actorId}-brow-l`, cxDefault - 30, bottomDefault * 0.23);
+  const browRPv = pivotOr(`${actorId}-brow-r`, cxDefault + 30, bottomDefault * 0.23);
+  const mouthPv = pivotOr(`${actorId}-mouth`, cxDefault, bottomDefault * 0.36);
+  const fxPv = pivotOr(`${actorId}-fx`, cxDefault + 70, bottomDefault * 0.18);
+  const propPv = pivotOr(`${actorId}-prop`, cxDefault, bottomDefault * 0.5);
+  const hasBrowsGroup = svg.includes(`id="${actorId}-brows"`) || svg.includes(`id='${actorId}-brows'`);
+  const browChildShift = hasBrowsGroup ? "" : `translate(0 ${fmt(pose.browY)}) `;
+
+  const transforms: Record<string, { transform?: string; opacity?: string }> = {
+    [`${actorId}-body`]: {
+      transform: `translate(${fmt(pose.bodyX + pose.stageX)} ${fmt(pose.bodyY + pose.stageY)}) rotate(${fmt(pose.bodyRot)} ${fmt(bodyPv.x)} ${fmt(bodyPv.y)}) ${scaleAround(pose.stageScaleX, pose.bodyScaleY * pose.stageScaleY, bodyPv.x, bodyPv.y)}`,
+    },
+    [`${actorId}-head`]: {
+      transform: `rotate(${fmt(pose.headRot)} ${fmt(headPv.x)} ${fmt(headPv.y)})`,
+    },
+    [`${actorId}-arm-l`]: {
+      transform: `rotate(${fmt(pose.armLRot)} ${fmt(armLPv.x)} ${fmt(armLPv.y)})`,
+    },
+    [`${actorId}-arm-r`]: {
+      transform: `rotate(${fmt(pose.armRRot)} ${fmt(armRPv.x)} ${fmt(armRPv.y)})`,
+    },
+    [`${actorId}-eyes`]: {
+      transform: scaleAround(1, pose.eyeScaleY, eyesPv.x, eyesPv.y),
+    },
+    [`${actorId}-brows`]: {
+      transform: `translate(0 ${fmt(pose.browY)})`,
+    },
+    [`${actorId}-brow-l`]: {
+      transform: `${browChildShift}rotate(${fmt(pose.browRotL)} ${fmt(browLPv.x)} ${fmt(browLPv.y)})`,
+    },
+    [`${actorId}-brow-r`]: {
+      transform: `${browChildShift}rotate(${fmt(pose.browRotR)} ${fmt(browRPv.x)} ${fmt(browRPv.y)})`,
+    },
+    [`${actorId}-mouth`]: {
+      transform: scaleAround(pose.mouthScaleX, pose.mouthScaleY, mouthPv.x, mouthPv.y),
+    },
+    [`${actorId}-fx`]: {
+      transform: scaleAround(pose.fxScale, pose.fxScale, fxPv.x, fxPv.y),
+      opacity: pose.fxOpacity.toFixed(3),
+    },
+    [`${actorId}-prop`]: {
+      transform: `translate(${fmt(pose.propX)} ${fmt(pose.propY)}) rotate(${fmt(pose.propRot)} ${fmt(propPv.x)} ${fmt(propPv.y)})`,
+    },
+  };
+
+  return svg.replace(/<g\b[^>]*>/gi, tag => {
+    const idMatch = tag.match(/\bid\s*=\s*["']([^"']+)["']/i);
+    if (!idMatch) return tag;
+    const spec = transforms[idMatch[1]!];
+    if (!spec) return tag;
+    let out = tag;
+    if (spec.transform) {
+      if (/\btransform\s*=\s*["'][^"']*["']/i.test(out)) {
+        out = out.replace(/\btransform\s*=\s*["']([^"']*)["']/i, `transform="${spec.transform} $1"`);
+      } else {
+        out = out.replace(/\/?>$/, m => ` transform="${spec.transform}"${m}`);
+      }
+    }
+    if (spec.opacity !== undefined) {
+      if (/\bopacity\s*=\s*["'][^"']*["']/i.test(out)) {
+        out = out.replace(/\bopacity\s*=\s*["'][^"']*["']/i, `opacity="${spec.opacity}"`);
+      } else {
+        out = out.replace(/\/?>$/, m => ` opacity="${spec.opacity}"${m}`);
+      }
+    }
+    return out;
+  });
 }

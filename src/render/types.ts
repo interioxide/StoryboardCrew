@@ -81,7 +81,7 @@ export type RenderPlan = {
   height: number;
   fps: number;
   durationFrames: number;
-  visualMode: "2d" | "3d";
+  visualMode: "2d" | "3d" | "2.5d";
   presentation?: "cinematic" | "infographic";
   /** Loaded style_bible.yaml tokens so Remotion reads data instead of hardcoding. */
   styleBible?: StyleBible;

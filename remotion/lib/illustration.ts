@@ -70,11 +70,11 @@ export function layerAnimationCss(
   progress = 0,
 ): string {
   const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const pop = (delay: number) => {
+  const pop = (delay: number, minScale = 0.84) => {
     const f = frame - (revealAt + delay);
-    if (f < 0) return { opacity: 0, scale: 0.84 };
+    if (f < 0) return { opacity: 0, scale: minScale };
     const s = spring({ frame: f, fps, config: { damping: 14, stiffness: 380, mass: 0.6 } });
-    return { opacity: clamp01(s * 3.5), scale: 0.84 + 0.16 * s };
+    return { opacity: clamp01(s * 3.5), scale: minScale + (1 - minScale) * s };
   };
 
   const p = clamp01(progress);
@@ -82,7 +82,8 @@ export function layerAnimationCss(
   const midParallaxX = 12 * p;
   const midOpacity = clamp01((frame - Math.max(0, revealAt - 2)) / 4);
   const midLift = (1 - midOpacity) * 12;
-  const main = pop(0);
+  // Subtle settle (0.96 -> 1.0) on layer-main so recurring characters don't shrink/pop-inflate on cuts
+  const main = pop(0, 0.96);
   const a1 = pop(3);
   const a2 = pop(6);
   const float1 = Math.sin(frame / 14) * 5;

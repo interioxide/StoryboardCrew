@@ -1,9 +1,11 @@
 ---
-description: Research, script and plan one explainer short (2D SVG or 3D Three.js), ending with a validated videos/<slug>/script.json
-argument-hint: "<topic>" [--mode 2d|3d] | --resume <slug>
+description: Research, script and plan one explainer short (2D vector, 2.5D Paper-Diorama, or 3D Blender), ending with a validated videos/<slug>/script.json
+argument-hint: "<topic>" [--mode 2d|2.5d|3d] [--duration <seconds>] | --resume <slug>
 ---
 
 Arguments: `$ARGUMENTS`
+
+Always ask the owner to choose the visual mode (**2D**, **2.5D Paper-Diorama**, or **3D**) before proceeding (unless `--resume` or `--mode` was explicitly passed).
 
 Read `.agents/skills/make-video/SKILL.md` and follow it as the coordinator, using these arguments as the topic (or `--resume <slug>`).
 

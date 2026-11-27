@@ -12,7 +12,7 @@ import { Scene3D } from "./three/Scene3D";
 import { TEMPLATES } from "./templates";
 import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
 import { evaluateCamera } from "./lib/camera";
-import { musicVolumeProps } from "./lib/motion";
+import { isTalking, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames24 } from "./lib/styleBible";
 import { LAYOUT } from "./theme";
 
@@ -24,7 +24,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const stage = LAYOUT.stage;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
-  const showTemplate = Boolean(Template) && (!cinematic || scene.role === "outro" || scene.template.startsWith("host_plus_") || scene.template === "myth_vs_fact" || scene.template === "size_comparison" || scene.template === "full_cutaway");
+  const showTemplate = Boolean(Template) && (!cinematic || scene.role === "outro" || scene.template.startsWith("host_plus_") || scene.template === "size_comparison" || scene.template === "full_cutaway");
   const cam = scene.camera
     ? evaluateCamera(scene.camera, frame, scene.durationFrames, revealAt, bible.render_flags.motion_blur_whip)
     : null;
@@ -40,6 +40,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const transDur = scaleFrames24(bible.timing_frames_at_24fps.transition_max, fps);
   const mouthShape = scene.mouthShapes?.[frame];
   const headAccentBob = scene.headAccentBob?.[frame] ?? 0;
+  const speakingNow = mouthShape ? mouthShape !== "X" : isTalking((frame / fps) * 1000, scene.words);
 
   const visualContent = (
     <>
@@ -91,12 +92,13 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
               <Illustration
                 sceneId={scene.id}
                 svg={scene.illustration.svg}
-                motion={scene.illustration.motion}
+                motion={scene.camera ? "none" : scene.illustration.motion}
                 actors={scene.illustration.actors}
                 revealAt={revealAt}
                 durationFrames={scene.durationFrames}
                 fullBleed={cinematic}
                 frozen={scene.frozen}
+                talking={speakingNow}
               />
             </div>
           )}
@@ -123,7 +125,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
       {scene.fx?.map((fxName, idx) => (
         <FxOverlay key={`${fxName}-${idx}`} name={fxName} startFrame={revealAt + idx * 4} durationFrames={10} />
       ))}
-      {scene.transition && <TransitionOverlay kind={scene.transition} durationFrames={transDur} />}
+      {scene.transition && <TransitionOverlay kind={scene.transition} durationFrames={transDur} sceneId={scene.id} />}
       {plan.channelLogo && scene.role !== "outro" && (
         <Img
           src={staticFile(plan.channelLogo)}

@@ -201,10 +201,10 @@ export function checkScriptJson(
         else errs.push(...validateBlenderScript(raw).map(m => `blender (scene ${s.id}): ${m}`));
       }
     }
-    if (d.visualMode === "3d" && s.role !== "outro" && !s.scene3d && !s.blender) {
-      errs.push(`scene ${s.id}: 3d mode requires scene3d or blender`);
+    if ((d.visualMode === "3d" || d.visualMode === "2.5d") && s.role !== "outro" && !s.scene3d && !s.blender && !s.geoMap) {
+      errs.push(`scene ${s.id}: ${d.visualMode} mode requires scene3d, blender, or geoMap`);
     }
-    if (d.visualMode === "3d" && !s.blender && d.scenes.some(x => x.blender)) {
+    if ((d.visualMode === "3d" || d.visualMode === "2.5d") && !s.blender && !s.geoMap && d.scenes.some(x => x.blender)) {
       errs.push(`scene ${s.id}: mix of Blender and non-Blender scenes; give it a blender script too (one look per video)`);
     }
     if (s.characters?.length) {

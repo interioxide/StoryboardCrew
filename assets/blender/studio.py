@@ -26,6 +26,7 @@ def parse_args():
     p.add_argument("--resolution", default="720p", choices=["720p", "1080p"])
     p.add_argument("--audit-only", action="store_true", help="run studio.audit() and exit without rendering")
     p.add_argument("--review-dir", default="", help="render 3 small review stills (first/mid/last) here instead of the video")
+    p.add_argument("--stickers", default="", help="directory containing compiled 2.5D sticker PNGs")
     global _ARGS
     _ARGS = p.parse_args(argv)
     return _ARGS
@@ -64,7 +65,7 @@ def _enable_cycles_gpu(scene) -> str:
     return "CPU"
 
 
-def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samples=24, motion_blur=True):
+def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samples=24, motion_blur=True, raytracing=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.frame_start = 1
@@ -73,6 +74,12 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
     scene.render.resolution_x = width
     scene.render.resolution_y = height
     scene.render.resolution_percentage = 100
+
+    # Auto-optimize stylized 2.5D Paper-Diorama renders: disable screen-space raytracing & motion blur
+    # (2D-on-2s stickers & painterly matte sets look crisper and render ~2-3x faster on EEVEE!)
+    is_25d = bool(_ARGS and getattr(_ARGS, "stickers", ""))
+    use_rt = (not is_25d and samples > 16) if raytracing is None else bool(raytracing)
+    use_mb = False if is_25d else bool(motion_blur)
 
     avail = {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
     cycles_ok = False
@@ -92,18 +99,19 @@ def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samp
         if hasattr(scene.eevee, "taa_render_samples"):
             scene.eevee.taa_render_samples = samples
         if hasattr(scene.eevee, "use_raytracing"):
-            scene.eevee.use_raytracing = True
-            rto = getattr(scene.eevee, "ray_tracing_options", None)
-            if rto is not None and hasattr(rto, "resolution_scale"):
-                try:
-                    rto.resolution_scale = "4"
-                except Exception:
-                    pass
+            scene.eevee.use_raytracing = use_rt
+            if use_rt:
+                rto = getattr(scene.eevee, "ray_tracing_options", None)
+                if rto is not None and hasattr(rto, "resolution_scale"):
+                    try:
+                        rto.resolution_scale = "4"
+                    except Exception:
+                        pass
     elif "BLENDER_EEVEE_NEXT" in avail:
         scene.render.engine = "BLENDER_EEVEE_NEXT"
         scene.eevee.taa_render_samples = samples
 
-    if motion_blur and hasattr(scene.render, "use_motion_blur"):
+    if use_mb and hasattr(scene.render, "use_motion_blur"):
         scene.render.use_motion_blur = True
         if hasattr(scene.render, "motion_blur_shutter"):
             scene.render.motion_blur_shutter = 0.25
@@ -1532,3 +1540,513 @@ def _world_bbox_single(o):
     pts = [ev.matrix_world @ Vector(c) for c in ev.bound_box]
     return (Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))),
             Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))))
+
+
+# ---------------------------------------------------------------------------
+# 2.5D Paper-Diorama Helpers (Lumiveils / Paper-Mario hybrid look)
+# ---------------------------------------------------------------------------
+
+def sticker_path(name_or_path: str) -> str:
+    """Resolve a compiled 2.5D sticker PNG (or animated `_seq/<stem>_0001.png` sequence) by stem name or path."""
+    if os.path.isfile(name_or_path):
+        return os.path.abspath(name_or_path)
+    if os.path.isdir(name_or_path):
+        pngs = sorted(f for f in os.listdir(name_or_path) if f.lower().endswith(".png"))
+        if pngs:
+            return os.path.abspath(os.path.join(name_or_path, pngs[0]))
+    base = name_or_path[:-4] if name_or_path.lower().endswith(".png") else name_or_path
+    stem = f"{base}.png"
+    seq_first = os.path.join(f"{base}_seq", f"{base}_0001.png")
+    candidates = []
+    if _ARGS and getattr(_ARGS, "stickers", ""):
+        candidates.append(os.path.join(_ARGS.stickers, seq_first))
+        candidates.append(os.path.join(_ARGS.stickers, stem))
+    candidates.append(os.path.abspath(os.path.join("render", "stickers", seq_first)))
+    candidates.append(os.path.abspath(os.path.join("render", "stickers", stem)))
+    for c in candidates:
+        if os.path.isfile(c):
+            return c
+    raise FileNotFoundError(f"Sticker PNG not found for '{name_or_path}' (searched: {candidates})")
+
+
+def _make_sticker_material(name: str, image_path: str, emission_strength: float = 0.42, seq_fps: int = 12):
+    mat = bpy.data.materials.new(name=f"StickerMat_{name}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+
+    abs_path = os.path.abspath(image_path)
+    img = bpy.data.images.load(abs_path, check_existing=True)
+    img.alpha_mode = "STRAIGHT"
+
+    # Auto-detect native 30fps animated PNG sequences (<stem>_0001.png .. <stem>_00NN.png)
+    parent_dir = os.path.dirname(abs_path)
+    fname = os.path.basename(abs_path)
+    if fname.endswith("_0001.png"):
+        prefix = fname[:-8]
+        seq_files = sorted(f for f in os.listdir(parent_dir) if f.startswith(prefix) and f.endswith(".png"))
+        if len(seq_files) > 1:
+            img.source = "SEQUENCE"
+            tex.image_user.frame_duration = len(seq_files)
+            tex.image_user.frame_start = 1
+            tex.image_user.frame_offset = 0
+            tex.image_user.use_auto_refresh = True
+            tex.image_user.use_cyclic = True
+
+    tex.image = img
+    tex.extension = "CLIP"
+
+    bsdf.inputs["Roughness"].default_value = 0.85
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.08
+    if "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "CLIP"
+    if hasattr(mat, "shadow_method"):
+        mat.shadow_method = "CLIP"
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "DITHERED"
+    return mat, img
+
+
+def _build_vertical_card_mesh(name: str, width: float, height: float):
+    hw = width * 0.5
+    verts = [(-hw, 0.0, 0.0), (hw, 0.0, 0.0), (hw, 0.0, height), (-hw, 0.0, height)]
+    faces = [(0, 1, 2, 3)]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+
+    uv_layer = mesh.uv_layers.new(name="UVMap")
+    uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    for loop in mesh.loops:
+        uv_layer.data[loop.index].uv = uvs[loop.vertex_index]
+    return mesh
+
+
+def add_paper_character(
+    name: str,
+    image_path: str,
+    location=(0.0, 0.0, 0.0),
+    height: float = 1.75,
+    facing: str = "front",
+    animation: str = "talk_bounce",
+    phase: float = 0.0,
+    rot_z_deg: float = 0.0,
+    emission_strength: float = 0.45,
+    pose_swaps=None,
+    seq_fps: int = 12,
+):
+    """Place a white-bordered 2D cutout character card (static PNG, 12fps animated sequence, or beat-swapped poses) in 3D space."""
+    resolved = sticker_path(image_path)
+    mat, img = _make_sticker_material(name, resolved, emission_strength=emission_strength, seq_fps=seq_fps)
+    iw, ih = img.size[0] or 1024, img.size[1] or 1024
+    width = height * (iw / ih)
+
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = Vector(location)
+    root.rotation_euler = (0.0, 0.0, math.radians(rot_z_deg))
+    root["kind"] = "character"
+
+    mesh = _build_vertical_card_mesh(f"{name}_CardMesh", width, height)
+    card = bpy.data.objects.new(f"{name}_Card", mesh)
+    bpy.context.collection.objects.link(card)
+    card.data.materials.append(mat)
+    card.parent = root
+
+    # Optional mid-scene expression/pose swaps: pose_swaps=[(frame, "sticker_stem"), ...]
+    if pose_swaps:
+        scene = bpy.context.scene
+        swaps = sorted([(scene.frame_start, image_path)] + list(pose_swaps), key=lambda x: x[0])
+        cards = [card]
+        for idx, (_f, swap_path) in enumerate(swaps[1:], start=1):
+            s_res = sticker_path(swap_path)
+            s_mat, s_img = _make_sticker_material(f"{name}_Swap{idx}", s_res, emission_strength=emission_strength, seq_fps=seq_fps)
+            sw = height * ((s_img.size[0] or 1024) / (s_img.size[1] or 1024))
+            s_mesh = _build_vertical_card_mesh(f"{name}_SwapMesh{idx}", sw, height)
+            s_card = bpy.data.objects.new(f"{name}_SwapCard{idx}", s_mesh)
+            bpy.context.collection.objects.link(s_card)
+            s_card.data.materials.append(s_mat)
+            s_card.parent = card
+            cards.append(s_card)
+        for idx, c in enumerate(cards):
+            start_f = swaps[idx][0]
+            end_f = swaps[idx + 1][0] if idx + 1 < len(swaps) else scene.frame_end + 1
+            for f in (scene.frame_start, max(scene.frame_start, start_f - 1), start_f, end_f):
+                visible = start_f <= f < end_f
+                c.hide_render = not visible
+                c.hide_viewport = not visible
+                c.keyframe_insert(data_path="hide_render", frame=f)
+                c.keyframe_insert(data_path="hide_viewport", frame=f)
+
+    # Head marker empty so studio.audit() verifies headline/caption safe-band framing
+    head = bpy.data.objects.new(f"{name}_HeadMarker", None)
+    bpy.context.collection.objects.link(head)
+    head.parent = root
+    head.location = (0.0, 0.0, height * 0.80)
+    root["head_name"] = head.name
+
+    flip_x = -1.0 if facing == "left" else 1.0
+    card.scale = (flip_x, 1.0, 1.0)
+
+    scene = bpy.context.scene
+    f_start, f_end = scene.frame_start, scene.frame_end
+    fps = max(1, scene.render.fps)
+    step = max(1, round(fps / 15))  # 15fps snappy keyframe cadence
+    # Animated PNG sequences already carry acting.ts body/limb motion; dampen outer card sway so motion never doubles
+    is_seq = os.path.basename(resolved).endswith("_0001.png")
+    amp = 0.35 if is_seq else 1.0
+
+    if animation != "none" and f_end > f_start:
+        for f in range(f_start, f_end + 1, step):
+            t = (f - f_start) / fps + phase
+            sx, sz, dz, ry, rz = flip_x, 1.0, 0.0, 0.0, 0.0
+            if animation == "talk_bounce":
+                b = abs(math.sin(t * math.pi * 1.4))
+                sz = 1.0 + (-0.01 + 0.024 * b) * amp
+                sx = flip_x * (1.0 / math.sqrt(sz))
+                dz = 0.012 * b * amp
+                ry = math.radians(0.8 * math.sin(t * math.pi * 0.8) * amp)
+            elif animation == "hop":
+                b = abs(math.sin(t * math.pi * 1.4))
+                sz = 1.0 + (-0.02 + 0.048 * b) * amp
+                sx = flip_x * (1.0 / math.sqrt(sz))
+                dz = 0.055 * (b ** 0.8) * amp
+                ry = math.radians(1.4 * math.sin(t * math.pi * 1.4) * amp)
+            elif animation == "paper_flip":
+                # Keep card facing camera cleanly (no 180-deg edge-on spin)
+                mid = (f_start + f_end) * 0.5
+                u = max(0.0, min(1.0, (f - (mid - fps * 0.2)) / max(1.0, fps * 0.4)))
+                rz = math.radians(10.0 * math.sin(u * math.pi))
+                dz = 0.025 * math.sin(u * math.pi)
+            elif animation == "lean_react":
+                s = math.sin(t * math.pi * 1.0)
+                ry = math.radians(2.2 * s * amp)
+                sz = 1.0 + 0.015 * abs(s) * amp
+                sx = flip_x * (1.0 / math.sqrt(sz))
+                dz = 0.010 * max(0.0, s) * amp
+            elif animation == "idle":
+                b = math.sin(t * math.pi * 0.75)
+                sz = 1.0 + 0.012 * b * amp
+                sx = flip_x * (1.0 - 0.006 * b * amp)
+
+            if f == f_start:
+                dz = 0.0
+                ry = 0.0
+            card.location = (0.0, 0.0, dz)
+            card.scale = (sx, 1.0, sz)
+            card.rotation_euler = (0.0, ry, rz)
+            card.keyframe_insert(data_path="location", frame=f)
+            card.keyframe_insert(data_path="scale", frame=f)
+            card.keyframe_insert(data_path="rotation_euler", frame=f)
+
+        # Clamp Bezier handles on location keyframes so Z hops never overshoot below z=0 (floor clipping)
+        act = card.animation_data.action if card.animation_data else None
+        if act is not None and hasattr(act, "fcurves"):
+            for fc in act.fcurves:
+                if fc.data_path == "location":
+                    for kp in fc.keyframe_points:
+                        kp.handle_left_type = "AUTO_CLAMPED"
+                        kp.handle_right_type = "AUTO_CLAMPED"
+
+    return root
+
+
+def animate_paper_choreography(root, beats):
+    """
+    Drive world-space story blocking for a 2.5D paper character across scene progress beats:
+      beats = [
+        (pct_0_to_1, (x, y, z), facing_deg_or_None, mode),
+        ...
+      ]
+    where mode is "stand" | "walk" | "sprint" | "retreat" | "hop_up".
+    Keeps 2.5D cards facing the camera cleanly (clamping Z rotation to +-18 deg so cards
+    never flip 180 deg or go razor-thin edge-on), with grounded movement hops and AUTO_CLAMPED Z handles.
+    """
+    scene = bpy.context.scene
+    f_start, f_end = scene.frame_start, scene.frame_end
+    span = max(1, f_end - f_start)
+    ordered = sorted(beats, key=lambda b: b[0])
+    if not ordered:
+        return root
+
+    for idx, (pct, loc, rot_z_deg, mode) in enumerate(ordered):
+        f = int(round(f_start + max(0.0, min(1.0, pct)) * span))
+        root.location = Vector(loc)
+        root.keyframe_insert(data_path="location", frame=f)
+        if rot_z_deg is not None:
+            # Never flip 2.5D cards 180 deg edge-on; clamp to subtle camera-facing angle
+            clamped_deg = max(-18.0, min(18.0, float(rot_z_deg)))
+            root.rotation_euler = (0.0, 0.0, math.radians(clamped_deg))
+            root.keyframe_insert(data_path="rotation_euler", frame=f)
+
+        # Add mid-travel sprint/walk/hop arc between consecutive waypoints
+        if idx + 1 < len(ordered):
+            n_pct, n_loc, _n_rot, n_mode = ordered[idx + 1]
+            nf = int(round(f_start + max(0.0, min(1.0, n_pct)) * span))
+            dist = (Vector(n_loc) - Vector(loc)).length
+            move_mode = n_mode if n_mode != "stand" else mode
+            if dist > 0.25 and nf - f >= 8 and move_mode in ("walk", "sprint", "retreat", "hop_up"):
+                hop_h = 0.22 if move_mode == "hop_up" else (0.12 if move_mode in ("sprint", "retreat") else 0.06)
+                hops = 1 if move_mode == "hop_up" else max(2, int((nf - f) / (8 if move_mode == "sprint" else 12)))
+                for h_i in range(1, hops * 2):
+                    u = h_i / (hops * 2)
+                    mf = int(round(f + (nf - f) * u))
+                    mx = loc[0] + (n_loc[0] - loc[0]) * u
+                    my = loc[1] + (n_loc[1] - loc[1]) * u
+                    base_z = loc[2] + (n_loc[2] - loc[2]) * u
+                    arc_z = base_z + (hop_h if h_i % 2 == 1 else 0.0)
+                    root.location = (mx, my, arc_z)
+                    root.keyframe_insert(data_path="location", frame=mf)
+
+    act = root.animation_data.action if root.animation_data else None
+    if act is not None and hasattr(act, "fcurves"):
+        for fc in act.fcurves:
+            if fc.data_path == "location":
+                for kp in fc.keyframe_points:
+                    kp.handle_left_type = "AUTO_CLAMPED"
+                    kp.handle_right_type = "AUTO_CLAMPED"
+    return root
+
+
+def add_paper_prop(
+    name: str,
+    image_path: str,
+    location=(0.0, 0.0, 0.0),
+    height: float = 0.75,
+    rotation_deg=(0.0, 0.0, 0.0),
+    held: bool = False,
+    emission_strength: float = 0.45,
+):
+    """Place a 2D die-cut sticker prop (hand, spoon, bowl, badge) inside a 3D Blender diorama."""
+    resolved = sticker_path(image_path)
+    mat, img = _make_sticker_material(name, resolved, emission_strength=emission_strength)
+    iw, ih = img.size[0] or 1024, img.size[1] or 1024
+    width = height * (iw / ih)
+
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = Vector(location)
+    root.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
+    root["kind"] = "prop"
+    if held:
+        root["held"] = True
+
+    mesh = _build_vertical_card_mesh(f"{name}_Mesh", width, height)
+    card = bpy.data.objects.new(f"{name}_Card", mesh)
+    bpy.context.collection.objects.link(card)
+    card.data.materials.append(mat)
+    card.parent = root
+    return root
+
+
+def add_ink_outline(obj, thickness: float = 0.018, color=(0.03, 0.025, 0.025)):
+    """Add a stylized dark ink inverted-hull outline to a 3D mesh (EEVEE & Cycles compatible)."""
+    if obj.type != "MESH":
+        return obj
+    mat_name = "DioramaInkOutline"
+    ink_mat = bpy.data.materials.get(mat_name)
+    if ink_mat is None:
+        ink_mat = bpy.data.materials.new(mat_name)
+        ink_mat.use_nodes = True
+        nt = ink_mat.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.inputs["Color"].default_value = (color[0], color[1], color[2], 1.0)
+        em.inputs["Strength"].default_value = 1.0
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        ink_mat.use_backface_culling = True
+        if hasattr(ink_mat, "shadow_method"):
+            ink_mat.shadow_method = "NONE"
+
+    if len(obj.data.materials) == 0:
+        obj.data.materials.append(bpy.data.materials.new(f"{obj.name}_Base"))
+    if ink_mat.name not in [m.name for m in obj.data.materials if m]:
+        obj.data.materials.append(ink_mat)
+    ink_idx = [m.name for m in obj.data.materials if m].index(ink_mat.name)
+
+    mod = obj.modifiers.new(name="InkOutline", type="SOLIDIFY")
+    mod.thickness = thickness
+    mod.offset = 1.0
+    mod.use_flip_normals = True
+    mod.material_offset = ink_idx
+    return obj
+
+
+def make_painterly_material(name: str, base_color, dark_color=None, roughness: float = 0.78, bump_strength: float = 0.16, scale: float = 6.0):
+    """Stylized hand-painted procedural material with soft brush/grunge variation for 2.5D sets."""
+    if dark_color is None:
+        dark_color = tuple(max(0.0, c * 0.58) for c in base_color[:3])
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = roughness
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.15
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.62
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.28
+    ramp.color_ramp.elements[0].color = (*dark_color[:3], 1.0)
+    ramp.color_ramp.elements[1].position = 0.72
+    ramp.color_ramp.elements[1].color = (*base_color[:3], 1.0)
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = bump_strength
+    bump.inputs["Distance"].default_value = 0.03
+
+    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def make_brick_material(
+    name: str = "DioramaBrick",
+    brick_a=(0.56, 0.20, 0.10),
+    brick_b=(0.36, 0.12, 0.06),
+    mortar=(0.14, 0.10, 0.08),
+    scale: float = 4.2,
+    bump_strength: float = 0.28,
+):
+    """Stylized warm illustrated brick wall shader with procedural mortar & painterly grunge."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.82
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    add_xy = nt.nodes.new("ShaderNodeMath")
+    add_xy.operation = "ADD"
+    comb = nt.nodes.new("ShaderNodeCombineXYZ")
+
+    brick = nt.nodes.new("ShaderNodeTexBrick")
+    brick.inputs["Color1"].default_value = (*brick_a[:3], 1.0)
+    brick.inputs["Color2"].default_value = (*brick_b[:3], 1.0)
+    brick.inputs["Mortar"].default_value = (*mortar[:3], 1.0)
+    brick.inputs["Scale"].default_value = scale
+    brick.inputs["Mortar Size"].default_value = 0.025
+    brick.inputs["Mortar Smooth"].default_value = 0.15
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = bump_strength
+    bump.inputs["Distance"].default_value = 0.04
+
+    # Project 2D brick courses onto vertical XZ and YZ walls using (X+Y, Z)
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["X"], add_xy.inputs[0])
+    nt.links.new(sep.outputs["Y"], add_xy.inputs[1])
+    nt.links.new(add_xy.outputs["Value"], comb.inputs["X"])
+    nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
+    nt.links.new(comb.outputs["Vector"], brick.inputs["Vector"])
+    nt.links.new(brick.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(brick.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def add_sconce_light(name: str, location=(0.0, 0.0, 2.2), energy: float = 180.0, color=(1.0, 0.74, 0.40), radius: float = 0.12):
+    """Add a warm practical wall sconce (glowing bulb + point light) for atmospheric 2.5D corridors."""
+    ld = bpy.data.lights.new(name, type="POINT")
+    ld.energy = energy
+    ld.color = color
+    ld.shadow_soft_size = 0.35
+    lobj = bpy.data.objects.new(name, ld)
+    bpy.context.collection.objects.link(lobj)
+    lobj.location = Vector(location)
+
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=location)
+    bulb = bpy.context.active_object
+    bulb.name = f"{name}_Bulb"
+    bulb["kind"] = "fx"
+    mat = bpy.data.materials.new(f"{name}_Glow")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*color[:3], 1.0)
+    em.inputs["Strength"].default_value = 14.0
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    bulb.data.materials.append(mat)
+    return lobj
+
+
+def add_diorama_sign(
+    name: str,
+    text: str,
+    location=(0.0, 0.0, 2.2),
+    width: float = 1.8,
+    height: float = 1.0,
+    bg_color=(0.94, 0.87, 0.72),
+    border_color=(0.32, 0.16, 0.08),
+    text_color=(0.76, 0.14, 0.08),
+    rotation_deg=(0.0, 0.0, 0.0),
+):
+    """Build a diegetic 3D painted wall sign with bold centered text (Lumiveils in-world sign style)."""
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    root.location = Vector(location)
+    root.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
+    root["kind"] = "set"
+
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.0))
+    board = bpy.context.active_object
+    board.name = f"{name}_Board"
+    board.scale = (width, 0.06, height)
+    board.data.materials.append(make_painterly_material(f"{name}_Bg", bg_color, roughness=0.82))
+    add_ink_outline(board, thickness=0.022, color=border_color)
+    board.parent = root
+
+    bpy.ops.object.text_add(location=(0.0, -0.042, 0.0))
+    txt = bpy.context.active_object
+    txt.name = f"{name}_Text"
+    txt.data.body = text
+    txt.data.align_x = "CENTER"
+    txt.data.align_y = "CENTER"
+    lines = max(1, len(text.splitlines()))
+    max_len = max(len(l) for l in text.splitlines()) or 1
+    txt.data.size = min(height * 0.72 / lines, width * 1.45 / max_len)
+    txt.data.extrude = 0.012
+    txt.data.space_line = 0.92
+    txt.rotation_euler = (math.radians(90.0), 0.0, 0.0)
+    tmat = bpy.data.materials.new(f"{name}_TextMat")
+    tmat.use_nodes = True
+    bsdf = tmat.node_tree.nodes.get("Principled BSDF")
+    if bsdf:
+        bsdf.inputs["Base Color"].default_value = (*text_color[:3], 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.7
+    txt.data.materials.append(tmat)
+    txt.parent = root
+    return root

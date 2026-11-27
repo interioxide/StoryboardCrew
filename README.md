@@ -2,7 +2,7 @@
 
 An AI crew that turns a topic into a finished **faceless animated explainer Short**: a 20–60 second vertical video about facts or history, ready for YouTube Shorts, Facebook/Instagram Reels and TikTok.
 
-You give it a topic. A team of agents researches it, writes a hook and narration, plans every shot, draws the visuals (flat 2D vector art or 3D Blender scenes), writes the upload text, and stops once so you can approve the script. Then `npm run video` renders the MP4 with voice, word-by-word captions, camera moves, sound effects and music, plus a thumbnail and the upload text. `npm run qa` checks the result before you post it.
+You give it a topic. A team of agents researches it, writes a hook and narration, plans every shot, draws the visuals (**2D** vector art, **2.5D** Paper-Diorama with 2D sticker characters in lit 3D Blender sets, or full **3D** Blender scenes — plus offline **`geoMap`** world maps), writes the upload text, and stops once so you can approve the script. Then `npm run video` renders the MP4 with voice, word-by-word captions, camera moves, sound effects and music, plus a thumbnail and the upload text. `npm run qa` checks the result before you post it.
 
 Everything is free, open source and runs locally on a CPU: Kokoro TTS, whisper.cpp, Remotion, FFmpeg, Blender and Node. No paid APIs and no AI at render time. The agents run in the AI coding tool you already use: Claude Code, Codex, Antigravity, Cursor, Gemini CLI or others.
 
@@ -11,18 +11,18 @@ Everything is free, open source and runs locally on a CPU: Kokoro TTS, whisper.c
 ```
 you: /make-video "the Great Fire of London"
  │
- ├─ choose 2D (flat vector) or 3D (Blender), and whether to include the optional cartoon host
+ ├─ choose visual mode (2D vector, 2.5D Paper-Diorama, or 3D Blender), duration, and optional cartoon host
  ├─ researcher        one original angle + 5–10 facts, each with a source URL it opened
- ├─ scriptwriter      a 1–3 s question hook + narration, measured with the real voice until it validates
+ ├─ scriptwriter      a 1–3 s question hook (close to the topic) + narration, measured with the real voice until it validates
  │
  ├─ ⏸  YOU APPROVE THE SCRIPT  (or ask for changes; it revises and asks again)
  │
  ├─ art-director      2D: locks the palette, strokes and character model sheets (style-bible.md)
- ├─ scene-director    splits the script into shots: template, camera, on-screen text
+ ├─ scene-director    splits the script into shots: template, camera, on-screen text, optional geoMap
  ├─ animator          2D: poses, expressions and motion cues on the stressed words
- ├─ motion-graphics   maps, timelines, counters, comparisons, icons
- ├─ illustrator       2D: one full-canvas layered SVG per scene
- │  or blender-artist 3D: one Blender script per scene, audited before rendering + scene-reviewer
+ ├─ motion-graphics   offline world maps (geoMap), timelines, counters, comparisons, icons
+ ├─ illustrator       2D: one full-canvas layered SVG per scene (or 2.5D: white-bordered character stickers)
+ │  or blender-artist 2.5D/3D: one Blender script per scene, audited before rendering + scene-reviewer
  ├─ audio-engineer    pronunciation, voice chain, sound effects, music ducking
  ├─ publisher         title, description with sources, hashtags, thumbnail text
  └─ validate          checks everything, routes problems back to the right agent
@@ -39,13 +39,14 @@ Every stage writes a file in `videos/<slug>/`, so you can read or edit any stage
 
 | File | Written by | What's in it |
 |---|---|---|
-| `brief.md` | `npm run new-video` | topic, date, `Mode: 2d/3d`, optional `Host: yes` |
+| `brief.md` | `npm run new-video` | topic, date, `Mode: 2d/2.5d/3d`, optional `Duration: <N>s`, optional `Host: yes` |
 | `research.md` | researcher | angle, facts with URLs, conflicts, hook ideas |
 | `script.md` | scriptwriter | hook, beats with sources, outro, measured Checks, `Status: draft/approved` |
 | `style-bible.md` | art-director (2D) | palette, stroke rules, character model sheets for this video |
-| `script.json` | scene-director, animator, publisher… | scenes, motion and upload metadata: the input to the render |
+| `script.json` | scene-director, animator, publisher… | scenes, motion, optional `geoMap`, and upload metadata: the input to the render |
 | `assets/<scene>.svg` | illustrator (2D) | full-canvas vector illustration per scene |
-| `scenes/<scene>.py` | blender-artist (3D) | Blender scene script per scene, built with `assets/blender/studio.py` |
+| `assets/stickers/<name>.svg` | illustrator (2.5D) | bold-ink character/prop SVGs compiled into white-bordered PNG stickers for Blender |
+| `scenes/<scene>.py` | blender-artist (2.5D/3D) | Blender scene script per scene, built with `assets/blender/studio.py` |
 | `qa_report.md` | `npm run qa` | PASS/WARN/FAIL per check and the claims to verify |
 
 ## The crew
@@ -69,12 +70,15 @@ Each role is a plain Markdown file in `.claude/agents/`. That's where Claude Cod
 
 The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
 
-## 2D or 3D
+## Visual Modes: 2D, 2.5D, or 3D
 
-Every video picks one mode at the start (`npm run new-video -- --mode 2d|3d`, or `/make-video` asks):
+Every video picks a visual mode at the start (`npm run new-video -- --mode 2d|2.5d|3d`, and `/make-video` always asks you to choose before proceeding):
 
-- **2D (default):** full-bleed flat vector illustrations with bold ink strokes, animated by Remotion with camera moves, an "alive" layer and FX overlays. Fast to render on a CPU.
-- **3D:** every scene is a headless Blender scene (EEVEE, PBR materials, costumed characters, cinematic 9:16 camera), rendered to video clips that Remotion composes with captions. Needs Blender installed. A video can't mix Blender and non-Blender scenes.
+- **2.5D (Paper-Diorama, default):** 2D bold-ink die-cut sticker characters & props (auto-outlined with a crisp thin white sticker border from `assets/stickers/*.svg`) standing upright inside stylized, warmly lit 3D Blender sets (brick walls, glowing sconces, diegetic 3D signs, ink outlines, and Paper-Mario hop/talk-bounce animations). Needs Blender installed.
+- **2D:** full-bleed flat vector illustrations with bold ink strokes, animated by Remotion with camera moves, an "alive" layer, character acting, and FX overlays. Fast to render on a CPU; no Blender required.
+- **3D:** every scene is a headless Blender scene (EEVEE or Cycles, PBR materials, 3D costumed characters, cinematic 9:16 camera), rendered to video clips that Remotion composes with captions. Needs Blender installed.
+
+**Offline World Maps (`geoMap`):** Any scene in **2D**, **2.5D**, or **3D** mode can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
 
 The **cartoon host** (a puppet character with expressions, poses and lip sync) is off by default. Turn it on per video with `--host` or by answering "yes" when asked.
 
@@ -85,7 +89,7 @@ The **cartoon host** (a puppet character with expressions, poses and lip sync) i
 - Git
 - About 100 MB of disk for the Kokoro voice model. It downloads automatically on first use into `.cache/`.
 - For rendering: about 400 MB of disk for whisper.cpp, its model and Remotion's headless browser. whisper.cpp is compiled on macOS (Xcode command line tools) and Linux (`build-essential`); Windows downloads prebuilt binaries.
-- For 3D mode: [Blender](https://www.blender.org/) 4.2+ (built on 5.x)
+- For 2.5D and 3D modes: [Blender](https://www.blender.org/) 4.2+ (built on 5.x)
 - Optional: [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on your `PATH` for more accurate host lip sync (there's a built-in fallback)
 - An AI coding tool with **file access, shell access and web search** (see [Using it with your AI tool](#using-it-with-your-ai-tool))
 
@@ -181,14 +185,14 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    ```
    /make-video "why the Titanic sank"
    ```
-   It asks 2D or 3D and whether to include the cartoon host, researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
-3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text, then validates everything. You get `videos/<slug>/script.json`.
+   It always asks you to choose the visual mode (**2D**, **2.5D Paper-Diorama**, or **3D**), target duration, and whether to include the cartoon host, then researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
+3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text, then validates everything. You get `videos/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
    npm run video -- videos/<slug>/script.json   # MP4 + thumbnail + upload text
    npm run qa -- videos/<slug>                  # must pass before you post
    ```
-5. **Post it:** upload `videos/<slug>/<slug>-2d.mp4` (or `-3d.mp4`) with `thumbnail.png`, and paste the title, description and hashtags from `upload.txt`.
+5. **Post it:** upload `videos/<slug>/<slug>-2d.mp4` (or `-2.5d.mp4` / `-3d.mp4`) with `thumbnail.png`, and paste the title, description and hashtags from `upload.txt`.
 
 In Claude Code, `/new-short "<topic>"` runs all of this end to end, including the render and QA. Interrupted? Run `/make-video --resume <slug>`.
 

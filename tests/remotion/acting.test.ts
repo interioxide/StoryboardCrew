@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { IllustrationActorActionSchema, type IllustrationActorAction } from "../../src/script/scriptJson.js";
-import { actorAnimationCss, evaluateActorPose, extractActorPivots } from "../../remotion/lib/acting.js";
+import { actorAnimationCss, applyPoseToSvg, evaluateActorPose, evaluateStoryActorPose, extractActorPivots } from "../../remotion/lib/acting.js";
 
 const ALL_ACTIONS = IllustrationActorActionSchema.options;
 
@@ -97,4 +97,82 @@ test("extreme intensity stays anatomically clamped with finite values and smooth
     expect(Math.abs(p.armRRot)).toBeLessThanOrEqual(12);
     expect(Math.abs(p.bodyY)).toBeLessThanOrEqual(6.5);
   }
+});
+
+test("facial expressions drive brows, mouth, and comic fx and blend across mid-scene storyline reactions", () => {
+  const actor = {
+    id: "char-1" as const,
+    action: "point_present" as const,
+    expression: "smug" as const,
+    reactions: [{ atPct: 0.5, action: "shock_recoil" as const, expression: "shocked" as const }],
+  };
+  const before = evaluateStoryActorPose(actor, 15, 30, 0, 90, false);
+  const after = evaluateStoryActorPose(actor, 65, 30, 0, 90, false);
+  // Smug has asymmetric brows and no fx; shocked raises brows high, widens mouth, and shows comic fx
+  expect(before.fxOpacity).toBe(0);
+  expect(after.browY).toBeLessThan(before.browY);
+  expect(after.mouthScaleY).toBeGreaterThan(before.mouthScaleY);
+  expect(after.fxOpacity).toBeGreaterThan(0.5);
+
+  const css = actorAnimationCss("s2", [actor], 65, 30, 0, false, "", 90);
+  expect(css).toContain("#s2-char-1-brow-l");
+  expect(css).toContain("#s2-char-1-mouth");
+  expect(css).toContain("#s2-char-1-fx");
+
+  const riggedSvg = `<svg viewBox="0 0 360 560"><g id="char-1-body" data-pivot="180 540"><g id="char-1-head" data-pivot="180 240"><g id="char-1-brow-l" data-pivot="150 130"></g><g id="char-1-mouth" data-pivot="180 200"></g><g id="char-1-fx" data-pivot="260 100"></g></g><g id="char-1-arm-r" data-pivot="240 290"></g></g></svg>`;
+  const posed = applyPoseToSvg(riggedSvg, after, "char-1");
+  expect(posed).toContain('id="char-1-arm-r"');
+  expect(posed).toContain("rotate(");
+  expect(posed).toContain('opacity="');
+});
+
+test("12fps blink is crisp (1 frame), reaction transition never dips to neutral, silence stops mouth, and nested brows never double-shift", () => {
+  // 12fps blink should last 1 frame (~83ms), not 3 frames (250ms)
+  const fps12 = 12;
+  const cycle12 = Math.round(fps12 * 3.2); // 38
+  expect(evaluateActorPose({ id: "char-1", action: "idle_alive" }, cycle12 - 2, fps12, 0).eyeScaleY).toBe(1);
+  expect(evaluateActorPose({ id: "char-1", action: "idle_alive" }, cycle12 - 1, fps12, 0).eyeScaleY).toBeLessThan(0.2);
+
+  // Mid-scene reaction must not dip to neutral (browY stays raised/expressive at the transition start)
+  const actor = {
+    id: "char-1" as const,
+    action: "point_present" as const,
+    expression: "happy" as const,
+    reactions: [{ atPct: 0.5, action: "shock_recoil" as const, expression: "shocked" as const }],
+  };
+  const atReactionStart = evaluateStoryActorPose(actor, 45, 30, 0, 90, false, true);
+  expect(atReactionStart.browY).toBeLessThan(-2);
+
+  // Silence (talking = false) keeps neutral mouth at rest (scaleY = 1)
+  const silent = evaluateActorPose({ id: "char-1", action: "idle_alive", expression: "neutral" }, 14, 30, 0, false, false);
+  expect(silent.mouthScaleY).toBe(1);
+
+  // Nested brow-l inside brows must not double-apply translateY
+  const nestedSvg = `<svg viewBox="0 0 360 560"><g id="s2-char-1-brows"><g id="s2-char-1-brow-l"></g></g></svg>`;
+  const nestedCss = actorAnimationCss("s2", [actor], 65, 30, 0, false, nestedSvg, 90);
+  const browLBlock = nestedCss.match(/#s2-char-1-brow-l\s*\{[^}]+\}/)?.[0] ?? "";
+  expect(browLBlock).not.toContain("translateY(");
+});
+
+test("2D stage choreography moves, flips, scales, and hops characters across story waypoints", () => {
+  const actor = {
+    id: "char-1" as const,
+    action: "walk_stride" as const,
+    expression: "smug" as const,
+    choreography: [
+      { atPct: 0, dx: 0, dy: 0, scale: 1, flipX: false, mode: "stand" as const },
+      { atPct: 1, dx: -240, dy: -40, scale: 0.75, flipX: true, mode: "retreat" as const },
+    ],
+  };
+  const start = evaluateStoryActorPose(actor, 0, 30, 0, 90, false, true);
+  const mid = evaluateStoryActorPose(actor, 45, 30, 0, 90, false, true);
+  const end = evaluateStoryActorPose(actor, 89, 30, 0, 90, false, true);
+
+  expect(start.stageX).toBeCloseTo(0, 1);
+  expect(start.stageScaleX).toBeCloseTo(1, 2);
+  expect(mid.stageX).toBeLessThan(-100);
+  expect(mid.stageScaleX).toBeLessThan(0); // flipped 180 deg to retreat
+  expect(end.stageX).toBeCloseTo(-240, 1);
+  expect(end.stageScaleY).toBeCloseTo(0.75, 2);
+  expect(end.stageScaleX).toBeCloseTo(-0.75, 2);
 });

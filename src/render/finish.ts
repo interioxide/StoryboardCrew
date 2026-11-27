@@ -119,14 +119,16 @@ export async function probe(run: Run, mp4: string): Promise<Probe> {
   };
 }
 
-export function checkOutput(p: Probe, maxSeconds = 60): string[] {
+export function checkOutput(p: Probe, maxSeconds = 60, expected?: { width: number; height: number }): string[] {
   const errs: string[] = [];
+  const expW = expected?.width ?? FORMAT.width;
+  const expH = expected?.height ?? FORMAT.height;
   const label = maxSeconds === 60 ? "60 s Shorts limit" : `${maxSeconds} s limit`;
   if (!(p.durationSeconds <= maxSeconds)) errs.push(`video is ${p.durationSeconds.toFixed(1)} s; over the ${label}`);
   if (p.videoStreams !== 1) errs.push(`expected 1 video stream, found ${p.videoStreams}`);
   if (p.audioStreams !== 1) errs.push(`expected 1 audio stream, found ${p.audioStreams}`);
-  if (p.width !== FORMAT.width || p.height !== FORMAT.height)
-    errs.push(`video is ${p.width}×${p.height}; expected ${FORMAT.width}×${FORMAT.height}`);
+  if (p.width !== expW || p.height !== expH)
+    errs.push(`video is ${p.width}×${p.height}; expected ${expW}×${expH}`);
   return errs;
 }
 

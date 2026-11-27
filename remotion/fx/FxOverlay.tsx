@@ -133,30 +133,39 @@ export const TransitionOverlay: React.FC<{
   kind: TransitionName;
   durationFrames: number;
   color?: string;
-}> = ({ kind, durationFrames, color = "#1D1D1F" }) => {
+  sceneId?: string;
+}> = ({ kind, durationFrames, color = "#1D1D1F", sceneId = "scene" }) => {
   const frame = useCurrentFrame();
-  if (kind === "match_cut" || frame >= durationFrames) return null;
+  if (frame >= durationFrames) return null;
   const p = frame / Math.max(1, durationFrames);
 
+  if (kind === "match_cut") {
+    // Crisp 4-frame brightness settle pulse across the cut (never a no-op)
+    const op = Math.max(0, (1 - p) * 0.22);
+    return <AbsoluteFill style={{ backgroundColor: "#FFFDF7", opacity: op, pointerEvents: "none" }} />;
+  }
+
   if (kind === "character_wipe" || kind === "shape_morph") {
-    const x = -1080 + easeOut(p) * 2160;
+    // Start fully covering frame 0 (left = 0) and wipe cleanly off-screen to reveal the new scene
+    const x = easeOut(p) * 1080;
     return (
       <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
-        <div style={{ position: "absolute", top: 0, left: x, width: 1080, height: 1920, backgroundColor: color, opacity: 0.92 }} />
+        <div style={{ position: "absolute", top: 0, left: x, width: 1080, height: 1920, backgroundColor: color, opacity: 0.96 }} />
       </AbsoluteFill>
     );
   }
   if (kind === "iris") {
     const r = Math.max(0, easeOut(p) * 1200);
+    const maskId = `iris-mask-${sceneId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
     return (
       <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
         <defs>
-          <mask id="iris-mask">
+          <mask id={maskId}>
             <rect width="1080" height="1920" fill="#fff" />
             <circle cx="540" cy="960" r={r} fill="#000" />
           </mask>
         </defs>
-        <rect width="1080" height="1920" fill={color} mask="url(#iris-mask)" />
+        <rect width="1080" height="1920" fill={color} mask={`url(#${maskId})`} />
       </svg>
     );
   }

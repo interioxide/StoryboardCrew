@@ -81,14 +81,15 @@ export type VideoDeps = {
   sfx: () => Promise<Record<SfxName, string> & Partial<Record<ExtendedSfxName, string>>>;
 };
 
-const USAGE = "Usage: npm run video -- videos/<slug>/script.json [--preview] [--force] [--thumbnail-only]";
+const USAGE = "Usage: npm run video -- videos/<slug>/script.json [--preview] [--force] [--thumbnail-only] [--draft]";
 
 export async function main(argv: string[], deps: VideoDeps): Promise<number> {
   const flags = new Set(argv.filter(a => a.startsWith("--")));
   const path = argv.find(a => !a.startsWith("--"));
-  const unknown = [...flags].filter(f => f !== "--preview" && f !== "--force" && f !== "--thumbnail-only");
+  const unknown = [...flags].filter(f => f !== "--preview" && f !== "--force" && f !== "--thumbnail-only" && f !== "--draft");
   if (!path || !path.endsWith(".json") || unknown.length) { deps.err(USAGE); return 3; }
   const force = flags.has("--force");
+  const draft = flags.has("--draft");
   const dir = dirname(path), r = join(dir, "render"), pub = join(r, "public");
   const log = deps.log;
 
@@ -206,7 +207,10 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       plan.channelLogo = "logo.png";
     }
     if (script.scenes.some(s => s.blender)) {
-      const bRes = await renderBlenderScenes(script.scenes, plan, {
+      const renderScenes = draft
+        ? script.scenes.map(s => (s.blender ? { ...s, blender: { ...s.blender, resolution: "720p" as const, samples: Math.min(s.blender.samples, 8) } } : s))
+        : script.scenes;
+      const bRes = await renderBlenderScenes(renderScenes, plan, {
         videoDir: dir,
         publicDir: pub,
         heroSceneId: script.metadata.heroSceneId,
@@ -228,14 +232,16 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     }
     const rawMp4 = join(r, "video.mp4"), thumb = join(dir, "thumbnail.png");
     const thumbnailOnly = flags.has("--thumbnail-only");
-    await deps.render(plan, { publicDir: pub, outMp4: rawMp4, outPng: thumb, log, thumbnailOnly });
+    const renderScale = draft ? 720 / 1080 : undefined;
+    if (draft) log("draft: rendering at 720p (720×1280) for fast preview");
+    await deps.render(plan, { publicDir: pub, outMp4: rawMp4, outPng: thumb, log, thumbnailOnly, ...(renderScale ? { scale: renderScale } : {}) });
     if (thumbnailOnly) {
       log(`\nDone: ${thumb}`);
       return 0;
     }
 
     // 6. finish
-    const modeSuffix = `-${plan.visualMode}`;
+    const modeSuffix = `-${plan.visualMode}${draft ? "-draft" : ""}`;
     const mp4Name = script.slug.endsWith(modeSuffix) ? `${script.slug}.mp4` : `${script.slug}${modeSuffix}.mp4`;
     const final = join(dir, mp4Name);
     const targetLufs = styleBible?.audio.integrated_lufs ?? -14;
@@ -253,7 +259,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       await loudnorm(deps.run, rawMp4, final, plan.durationFrames / plan.fps, targetLufs, targetTp, sampleRate);
     }
     const p = await probe(deps.run, final);
-    const bad = checkOutput(p, script.targetDurationSeconds ?? 60);
+    const bad = checkOutput(p, script.targetDurationSeconds ?? 60, draft ? { width: 720, height: 1280 } : undefined);
     if (bad.length) throw new RenderFailedError(`output check failed: ${bad.join("; ")}`);
     const upload = join(dir, "upload.txt");
     const usedAssets = [

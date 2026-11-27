@@ -6,6 +6,7 @@ import type { Scene } from "../script/scriptJson.js";
 import type { RenderPlan } from "./types.js";
 import type { Run } from "./ffmpeg.js";
 import { RenderFailedError, ToolUnavailableError } from "./errors.js";
+import { compileVideoStickers } from "./sticker.js";
 
 const STUDIO_HELPER_DIR = resolve("assets/blender");
 const STUDIO_HELPER_FILE = join(STUDIO_HELPER_DIR, "studio.py");
@@ -89,6 +90,16 @@ export async function renderBlenderScenes(
   const studioSrc = existsSync(STUDIO_HELPER_FILE) ? readFileSync(STUDIO_HELPER_FILE, "utf8") : "";
   const worldFile = resolve(opts.videoDir, "scenes/world.py");
   const worldSrc = existsSync(worldFile) ? readFileSync(worldFile, "utf8") : "";
+  const stickerDir = resolve(opts.videoDir, "render", "stickers");
+  const sceneDurations = Object.fromEntries(plan.scenes.map(s => [s.id, s.durationFrames / Math.max(1, plan.fps)]));
+  const stickers = compileVideoStickers(opts.videoDir, stickerDir, { force: opts.force, sceneDurations });
+  const stickerKey = Object.entries(stickers.map)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, p]) => `${k}:${existsSync(p.replace(/\.png$/, ".key")) ? readFileSync(p.replace(/\.png$/, ".key"), "utf8").trim() : ""}`)
+    .join("|");
+  if (stickers.built + stickers.reused > 0) {
+    opts.log(`stickers: ${stickers.built + stickers.reused} compiled (${stickers.reused} reused)`);
+  }
   const outDir = join(opts.publicDir, "blender");
   mkdirSync(outDir, { recursive: true });
 
@@ -114,6 +125,7 @@ export async function renderBlenderScenes(
     const key = hashKey([
       studioSrc,
       worldSrc,
+      stickerKey,
       scriptSrc,
       String(scenePlan.durationFrames),
       String(plan.fps),
@@ -142,6 +154,7 @@ export async function renderBlenderScenes(
         scriptPath, frames: scenePlan.durationFrames, fps: plan.fps, engine: spec.engine, samples: spec.samples,
         resolution: spec.resolution ?? "720p",
         out: mp4Path, still: wantStill ? pngPath : undefined,
+        extra: stickers.built + stickers.reused > 0 ? ["--stickers", stickerDir] : undefined,
       });
       try {
         const res = await opts.run(bin, args);

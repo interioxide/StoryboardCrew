@@ -52,12 +52,52 @@ export const IllustrationActorActionSchema = z.enum([
   "drive_steer",
 ]);
 
+export const ActorExpressionSchema = z.enum([
+  "neutral",
+  "happy",
+  "smug",
+  "surprised",
+  "shocked",
+  "angry",
+  "worried",
+  "tired",
+  "excited",
+  "deadpan",
+]);
+
+export const ActorReactionBeatSchema = z.object({
+  /** Scene progress fraction (0..1) where the character switches action/expression to match the storyline. */
+  atPct: z.number().min(0).max(1),
+  action: IllustrationActorActionSchema.optional(),
+  expression: ActorExpressionSchema.optional(),
+});
+
+export const ActorChoreographyBeatSchema = z.object({
+  /** Scene progress fraction (0..1) for this 2D stage blocking waypoint. */
+  atPct: z.number().min(0).max(1),
+  /** Horizontal offset in SVG viewBox pixels relative to starting position. */
+  dx: z.number().min(-600).max(600).default(0),
+  /** Vertical offset in SVG viewBox pixels relative to starting position. */
+  dy: z.number().min(-400).max(400).default(0),
+  /** Perspective depth scale (e.g., 0.72 when retreating into the background). */
+  scale: z.number().min(0.4).max(1.6).default(1).optional(),
+  /** Mirror horizontally (180° turn to retreat, chase, or switch facing). */
+  flipX: z.boolean().optional(),
+  /** Travel cadence between the previous waypoint and this waypoint. */
+  mode: z.enum(["stand", "walk", "sprint", "retreat", "hop"]).default("walk").optional(),
+});
+
 export const IllustrationActorSchema = z.object({
   id: z.enum(["char-1", "char-2", "char-3"]),
   action: IllustrationActorActionSchema.default("idle_alive"),
+  expression: ActorExpressionSchema.default("neutral").optional(),
   facing: z.enum(["left", "right", "front"]).default("front").optional(),
   intensity: z.number().min(0.3).max(1.4).default(1).optional(),
   phaseOffset: z.number().min(0).max(1).default(0).optional(),
+  /** Optional timed mid-scene reactions synced to storyline twists (e.g. smug -> shocked at 45%). */
+  reactions: z.array(ActorReactionBeatSchema).max(4).optional(),
+  /** Optional 2D stage blocking waypoints (sprinting, splitting, turning 180°, retreating in depth). */
+  choreography: z.array(ActorChoreographyBeatSchema).max(8).optional(),
 });
 
 export const IllustrationSpecSchema = z.object({
@@ -169,7 +209,7 @@ export const ScriptJsonSchema = z.object({
   format: z.literal("short-9x16"),
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
-  visualMode: z.enum(["2d", "3d"]).default("2d"),
+  visualMode: z.enum(["2d", "3d", "2.5d"]).default("2d"),
   presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
@@ -186,6 +226,9 @@ export const ScriptJsonSchema = z.object({
 });
 
 export type CharacterSpec = z.infer<typeof CharacterSpecSchema>;
+export type ActorExpression = z.infer<typeof ActorExpressionSchema>;
+export type ActorReactionBeat = z.infer<typeof ActorReactionBeatSchema>;
+export type ActorChoreographyBeat = z.infer<typeof ActorChoreographyBeatSchema>;
 export type IllustrationActorAction = z.infer<typeof IllustrationActorActionSchema>;
 export type IllustrationActorSpec = z.infer<typeof IllustrationActorSchema>;
 export type IllustrationSpec = z.infer<typeof IllustrationSpecSchema>;
