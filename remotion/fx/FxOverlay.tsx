@@ -1,0 +1,204 @@
+import React from "react";
+import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { easeOut } from "../lib/easing";
+
+export type FxName =
+  | "smoke_puff"
+  | "dust_cloud"
+  | "speed_lines"
+  | "impact_stars"
+  | "bonk"
+  | "sparkle"
+  | "sweat"
+  | "heart_pop"
+  | "explosion"
+  | "splash"
+  | "smear_frame"
+  | "impact_flash";
+
+export type TransitionName = "match_cut" | "character_wipe" | "zoom_through" | "shape_morph" | "iris";
+
+const INK = "#1D1D1F";
+
+/** Pure helper used by QA validator to enforce accessibility max_flashes_per_second (<= 3). */
+export function maxFlashesInAnySecond(flashFrames: number[], fps: number): number {
+  if (flashFrames.length === 0) return 0;
+  const sorted = [...flashFrames].sort((a, b) => a - b);
+  let maxCount = 0;
+  let left = 0;
+  for (let right = 0; right < sorted.length; right++) {
+    while (sorted[right]! - sorted[left]! >= fps) left++;
+    maxCount = Math.max(maxCount, right - left + 1);
+  }
+  return maxCount;
+}
+
+/** Reusable 6–12 frame lightweight vector FX overlay (CPU-friendly). */
+export const FxOverlay: React.FC<{
+  name: FxName;
+  startFrame?: number;
+  durationFrames?: number;
+  x?: number;
+  y?: number;
+}> = ({ name, startFrame = 0, durationFrames = 10, x = 540, y = 860 }) => {
+  const frame = useCurrentFrame();
+  const f = frame - startFrame;
+  if (f < 0 || f >= durationFrames) return null;
+  const p = f / Math.max(1, durationFrames - 1);
+  const e = easeOut(p);
+  const fade = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+
+  if (name === "impact_flash") {
+    return <AbsoluteFill style={{ backgroundColor: "#F7F4EC", opacity: (1 - p) * 0.55, pointerEvents: "none" }} />;
+  }
+
+  return (
+    <svg
+      width={1080}
+      height={1920}
+      viewBox="0 0 1080 1920"
+      style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: fade }}
+    >
+      <g transform={`translate(${x}, ${y})`}>
+        {(name === "smoke_puff" || name === "dust_cloud") && (
+          <g fill={name === "smoke_puff" ? "#E8E3D9" : "#D4BC96"} stroke={INK} strokeWidth={5}>
+            <circle cx={-30 - e * 45} cy={-e * 30} r={28 + e * 24} />
+            <circle cx={28 + e * 45} cy={-e * 22} r={24 + e * 22} />
+            <circle cx={0} cy={-16 - e * 38} r={32 + e * 26} />
+          </g>
+        )}
+        {name === "speed_lines" && (
+          <g stroke={INK} strokeWidth={6} strokeLinecap="round" opacity={0.45}>
+            {Array.from({ length: 12 }, (_, i) => {
+              const ang = (i / 12) * Math.PI * 2;
+              const r1 = 260 + (f % 3) * 18;
+              const r2 = 580;
+              return <line key={i} x1={Math.cos(ang) * r1} y1={Math.sin(ang) * r1} x2={Math.cos(ang) * r2} y2={Math.sin(ang) * r2} />;
+            })}
+          </g>
+        )}
+        {(name === "impact_stars" || name === "sparkle") && (
+          <g fill="#FFE14D" stroke={INK} strokeWidth={4}>
+            {[0, 1, 2, 3].map(i => {
+              const ang = (i * Math.PI) / 2 + 0.4;
+              const dist = 30 + e * 110;
+              return (
+                <path
+                  key={i}
+                  transform={`translate(${Math.cos(ang) * dist}, ${Math.sin(ang) * dist}) scale(${1.1 - p * 0.4})`}
+                  d="M0,-22 L6,-6 L22,0 L6,6 L0,22 L-6,6 L-22,0 L-6,-6 Z"
+                />
+              );
+            })}
+          </g>
+        )}
+        {name === "bonk" && (
+          <g transform={`scale(${0.6 + e * 0.7})`}>
+            <polygon points="0,-70 18,-24 68,-34 32,4 60,48 10,28 -22,68 -24,18 -72,4 -28,-22" fill="#FF6B4A" stroke={INK} strokeWidth={6} strokeLinejoin="round" />
+            <circle cx={0} cy={0} r={18} fill="#FFE14D" stroke={INK} strokeWidth={4} />
+          </g>
+        )}
+        {name === "sweat" && (
+          <path transform={`translate(0, ${e * 48})`} d="M0,-28 C16,-4 18,18 0,24 C-18,18 -16,-4 0,-28 Z" fill="#67C8FF" stroke={INK} strokeWidth={5} />
+        )}
+        {name === "heart_pop" && (
+          <path transform={`translate(0, ${-e * 70}) scale(${0.7 + e * 0.5})`} d="M0,26 C-34,-2 -42,-34 -18,-36 C-4,-38 0,-22 0,-22 C0,-22 4,-38 18,-36 C42,-34 34,-2 0,26 Z" fill="#FF5A79" stroke={INK} strokeWidth={5} />
+        )}
+        {name === "explosion" && (
+          <g transform={`scale(${0.5 + e * 1.1})`}>
+            <polygon points="0,-110 26,-42 96,-72 52,-12 114,22 44,36 66,104 6,54 -48,102 -36,34 -110,20 -52,-16 -92,-76 -26,-42" fill="#FF6B4A" stroke={INK} strokeWidth={7} strokeLinejoin="round" />
+            <circle cx={0} cy={0} r={42} fill="#FFE14D" />
+          </g>
+        )}
+        {name === "splash" && (
+          <g fill="#5CB8FF" stroke={INK} strokeWidth={4}>
+            {[-70, -35, 0, 35, 70].map((dx, i) => (
+              <ellipse key={i} cx={dx * (0.5 + e)} cy={-Math.abs(70 - Math.abs(dx)) * e} rx={12} ry={22} />
+            ))}
+          </g>
+        )}
+        {name === "smear_frame" && (
+          <g fill="#F7F4EC" opacity={0.45}>
+            <ellipse cx={-40 + e * 80} cy={0} rx={140} ry={28} />
+            <ellipse cx={-20 + e * 80} cy={36} rx={100} ry={18} />
+          </g>
+        )}
+      </g>
+    </svg>
+  );
+};
+
+/** Fast transition overlay capped at style_bible.timing_frames_at_24fps.transition_max. */
+export const TransitionOverlay: React.FC<{
+  kind: TransitionName;
+  durationFrames: number;
+  color?: string;
+}> = ({ kind, durationFrames, color = "#1D1D1F" }) => {
+  const frame = useCurrentFrame();
+  if (kind === "match_cut" || frame >= durationFrames) return null;
+  const p = frame / Math.max(1, durationFrames);
+
+  if (kind === "character_wipe" || kind === "shape_morph") {
+    const x = -1080 + easeOut(p) * 2160;
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: 0, left: x, width: 1080, height: 1920, backgroundColor: color, opacity: 0.92 }} />
+      </AbsoluteFill>
+    );
+  }
+  if (kind === "iris") {
+    const r = Math.max(0, easeOut(p) * 1200);
+    return (
+      <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        <defs>
+          <mask id="iris-mask">
+            <rect width="1080" height="1920" fill="#fff" />
+            <circle cx="540" cy="960" r={r} fill="#000" />
+          </mask>
+        </defs>
+        <rect width="1080" height="1920" fill={color} mask="url(#iris-mask)" />
+      </svg>
+    );
+  }
+  if (kind === "zoom_through") {
+    return (
+      <AbsoluteFill
+        style={{
+          pointerEvents: "none",
+          background: "radial-gradient(circle, rgba(247,244,236,0) 20%, rgba(29,29,31,0.55) 100%)",
+          opacity: 1 - p,
+        }}
+      />
+    );
+  }
+  return null;
+};
+
+/** CPU-fast subtle paper/grain texture overlay (3–5% opacity, gated by render_flags). */
+export const FilmGrainOverlay: React.FC<{ opacity?: number }> = ({ opacity = 0.035 }) => {
+  const frame = useCurrentFrame();
+  const offsetX = (frame * 37) % 120;
+  const offsetY = (frame * 53) % 120;
+  return (
+    <svg
+      width={1080}
+      height={1920}
+      viewBox="0 0 1080 1920"
+      style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity, mixBlendMode: "overlay" }}
+    >
+      <defs>
+        <pattern id="paper-grain" width="120" height="120" patternUnits="userSpaceOnUse" patternTransform={`translate(${offsetX} ${offsetY})`}>
+          <circle cx="14" cy="22" r="1.4" fill="#1D1D1F" />
+          <circle cx="58" cy="12" r="1.1" fill="#F7F4EC" />
+          <circle cx="96" cy="40" r="1.5" fill="#1D1D1F" />
+          <circle cx="34" cy="78" r="1.3" fill="#F7F4EC" />
+          <circle cx="82" cy="94" r="1.4" fill="#1D1D1F" />
+          <circle cx="18" cy="108" r="1.2" fill="#F7F4EC" />
+          <circle cx="64" cy="60" r="1.1" fill="#1D1D1F" />
+          <circle cx="108" cy="84" r="1.3" fill="#F7F4EC" />
+        </pattern>
+      </defs>
+      <rect width="1080" height="1920" fill="url(#paper-grain)" />
+    </svg>
+  );
+};

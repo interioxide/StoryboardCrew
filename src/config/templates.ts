@@ -5,7 +5,7 @@ export const TemplatesSchema = z.object({
   templates: z
     .array(
       z.object({
-        name: z.string().regex(/^[a-z0-9-]+$/),
+        name: z.string().regex(/^[a-z0-9_-]+$/),
         description: z.string().min(1),
         propsHint: z.record(z.string(), z.string()),
       }),

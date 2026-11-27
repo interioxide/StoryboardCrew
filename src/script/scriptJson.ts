@@ -67,6 +67,21 @@ export const BlenderSpecSchema = z.object({
   resolution: z.enum(["720p", "1080p"]).default("720p"),
 });
 
+export const Camera2dSpecSchema = z.object({
+  shot: z.enum(["ECU", "CU", "MS", "WIDE"]).default("WIDE"),
+  move: z.enum(["static", "push_in", "pull_out", "zoom_punch", "whip_pan", "shake", "dutch_tilt"]).default("static"),
+  focusX: z.number().min(-0.5).max(0.5).optional(),
+  focusY: z.number().min(-0.5).max(0.5).optional(),
+  tiltDeg: z.number().min(-15).max(15).optional(),
+});
+
+export const CutoutSpecSchema = z.object({
+  src: z.string().min(1),
+  license: z.string().min(1),
+  source_url: z.string().url(),
+  caption: z.string().optional(),
+});
+
 export const SceneSchema = z.object({
   id: z.string().min(1),
   role: z.enum(["hook", "body", "outro"]),
@@ -80,6 +95,14 @@ export const SceneSchema = z.object({
   scene3d: Scene3dSchema.optional(),
   blender: BlenderSpecSchema.optional(),
   characters: z.array(CharacterSpecSchema).max(3).optional(),
+  camera: Camera2dSpecSchema.optional(),
+  transition: z.enum(["match_cut", "character_wipe", "zoom_through", "shape_morph", "iris"]).optional(),
+  fx: z.array(z.enum([
+    "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
+    "sparkle", "sweat", "heart_pop", "explosion", "splash", "smear_frame", "impact_flash",
+  ])).optional(),
+  cutout: CutoutSpecSchema.optional(),
+  rehook: z.boolean().optional(),
 });
 
 export const ScriptJsonSchema = z.object({

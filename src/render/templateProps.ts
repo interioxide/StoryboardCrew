@@ -14,6 +14,28 @@ export const TEMPLATE_PROPS: Record<string, z.ZodType> = {
   "map-pin": z.object({ place: str }),
   "did-you-know": text,
   "then-vs-now": pair,
+  host_plus_map: z.object({ place: str, routeLabel: z.string().optional() }),
+  host_plus_split: pair,
+  host_plus_document: z.object({ heading: str, excerpt: str }),
+  host_plus_timeline: z.object({ events: z.array(z.object({ date: str, label: str })).min(2).max(5) }),
+  full_cutaway: z
+    .object({
+      label: str,
+      src: z.string().optional(),
+      license: z.string().optional(),
+      source_url: z.string().url().optional(),
+    })
+    .refine(v => !v.src || (Boolean(v.license?.trim()) && Boolean(v.source_url)), {
+      message: "public-domain image cutout requires both license and source_url metadata",
+    }),
+  size_comparison: z.object({
+    label: str,
+    value: z.number(),
+    count: z.number().int().min(1).max(25).optional(),
+    total: z.number().int().min(1).max(25).optional(),
+    suffix: z.string().optional(),
+  }),
+  myth_vs_fact: z.object({ myth: str, fact: str }),
 };
 
 /** Messages like "templateProps.bullets: Too small: …". Unknown templates return [] (reported elsewhere). */

@@ -1,0 +1,288 @@
+import React from "react";
+import { Img, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { counterUp, drawOnArrow, easeBounce, easeInOut, easeOut, highlightSweep, popIn } from "../lib/easing";
+import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
+import { FONT } from "../theme";
+import { INK, TopHeadline, type TemplateProps } from "./common";
+
+const OFF_WHITE = DEFAULT_STYLE_BIBLE.character.palette.off_white;
+const ACCENT = DEFAULT_STYLE_BIBLE.character.palette.accent;
+const MAIN = DEFAULT_STYLE_BIBLE.character.palette.main;
+const HIGHLIGHT = DEFAULT_STYLE_BIBLE.captions.highlight_color;
+
+/** Animated number counter component. */
+export const NumberCounter: React.FC<{
+  from?: number;
+  to: number;
+  suffix?: string;
+  prefix?: string;
+  durationFrames?: number;
+}> = ({ from = 0, to, suffix = "", prefix = "", durationFrames = 24 }) => {
+  const frame = useCurrentFrame();
+  const val = counterUp(from, to, Math.min(1, frame / Math.max(1, durationFrames)));
+  return (
+    <span style={{ fontFamily: FONT, fontWeight: 900, fontSize: 108, color: HIGHLIGHT, WebkitTextStroke: `10px ${INK}`, paintOrder: "stroke fill" }}>
+      {prefix}{val.toLocaleString("en-US")}{suffix}
+    </span>
+  );
+};
+
+/** Animated bar or icon-grid growth component. */
+export const GrowthGrid: React.FC<{ count: number; total?: number; color?: string }> = ({
+  count, total = 10, color = ACCENT,
+}) => {
+  const frame = useCurrentFrame();
+  const lit = Math.min(total, counterUp(0, count, Math.min(1, frame / 26)));
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 86px)", gap: 18, justifyContent: "center" }}>
+      {Array.from({ length: total }, (_, i) => {
+        const active = i < lit;
+        return (
+          <div
+            key={i}
+            style={{
+              width: 86,
+              height: 86,
+              borderRadius: 18,
+              backgroundColor: active ? color : "rgba(247,244,236,0.22)",
+              border: `6px solid ${INK}`,
+              transform: active ? "scale(1)" : "scale(0.9)",
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+/** Public-domain image cutout with Ken Burns pan/zoom and torn paper-cutout border. */
+export const PaperCutout: React.FC<{
+  src: string;
+  caption?: string;
+  license: string;
+  sourceUrl: string;
+}> = ({ src, caption }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const p = durationInFrames <= 1 ? 0 : frame / (durationInFrames - 1);
+  const scale = 1.0 + 0.12 * easeInOut(p);
+  const panX = -14 + 28 * easeInOut(p);
+  const isRemote = /^https?:\/\//i.test(src);
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        width: 780,
+        height: 620,
+        padding: 18,
+        backgroundColor: OFF_WHITE,
+        border: `7px solid ${INK}`,
+        borderRadius: 12,
+        boxShadow: `0 16px 0 ${INK}`,
+        transform: "rotate(-1.5deg)",
+        overflow: "hidden",
+      }}
+    >
+      <div style={{ width: "100%", height: "100%", overflow: "hidden", borderRadius: 6, border: `4px solid ${INK}` }}>
+        {!isRemote ? (
+          <Img
+            src={staticFile(src)}
+            style={{ width: "100%", height: "100%", objectFit: "cover", transform: `translateX(${panX}px) scale(${scale})` }}
+          />
+        ) : (
+          <div style={{ width: "100%", height: "100%", backgroundColor: "#D8CEBC" }} />
+        )}
+      </div>
+      {caption && (
+        <div
+          style={{
+            position: "absolute",
+            bottom: 28,
+            left: 32,
+            right: 32,
+            padding: "8px 18px",
+            backgroundColor: INK,
+            color: OFF_WHITE,
+            fontFamily: FONT,
+            fontWeight: 900,
+            fontSize: 32,
+            textAlign: "center",
+            borderRadius: 10,
+          }}
+        >
+          {caption}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** host_plus_map: Route draw-on (trim path), bouncing pin drop, region highlight glow, zoom. */
+export const HostPlusMap: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const frame = useCurrentFrame();
+  const at = scene.revealFrames[0] ?? 3;
+  const place = String(scene.templateProps.place ?? "Location");
+  const routeLabel = String(scene.templateProps.routeLabel ?? "");
+  const p = Math.min(1, Math.max(0, (frame - at) / 28));
+  const pinDrop = easeBounce(Math.min(1, Math.max(0, (frame - (at + 10)) / 16)));
+  const zoom = 1 + 0.14 * easeInOut(p);
+  const pathLen = 520;
+
+  return (
+    <>
+      <TopHeadline text={place} at={at} plan={plan} max={82} lines={2} />
+      <div style={{ position: "absolute", top: 430, left: 90, width: 820, height: 680, overflow: "hidden", borderRadius: 32, border: `7px solid ${INK}`, backgroundColor: "#1F5485", boxShadow: `0 12px 0 ${INK}` }}>
+        <svg width={820} height={680} viewBox="0 0 820 680" style={{ transform: `scale(${zoom})`, transformOrigin: "540px 260px" }}>
+          <path d="M60,480 L190,340 L370,300 L560,220 L740,290 L760,560 L120,580 Z" fill="#E8D8BC" stroke={INK} strokeWidth={7} strokeLinejoin="round" />
+          {/* Highlighted region glow */}
+          <circle cx={540} cy={270} r={95} fill={HIGHLIGHT} opacity={0.32 * easeOut(p)} />
+          {/* Route draw-on trim path */}
+          <path
+            d="M170,450 Q340,360 540,270"
+            fill="none"
+            stroke={ACCENT}
+            strokeWidth={12}
+            strokeLinecap="round"
+            strokeDasharray={pathLen}
+            strokeDashoffset={drawOnArrow(pathLen, p)}
+          />
+          {/* Bouncing map pin */}
+          <g transform={`translate(540, ${270 - (1 - pinDrop) * 180})`}>
+            <path d="M0,0 C-26,-32 -36,-56 -36,-76 A36,36 0 1,1 36,-76 C36,-56 26,-32 0,0 Z" fill={ACCENT} stroke={INK} strokeWidth={6} />
+            <circle cx={0} cy={-76} r={14} fill={OFF_WHITE} stroke={INK} strokeWidth={4} />
+          </g>
+        </svg>
+        {routeLabel && (
+          <div style={{ position: "absolute", bottom: 20, left: 24, padding: "8px 20px", borderRadius: 14, backgroundColor: INK, color: HIGHLIGHT, fontFamily: FONT, fontWeight: 900, fontSize: 32 }}>
+            {routeLabel}
+          </div>
+        )}
+      </div>
+    </>
+  );
+};
+
+/** host_plus_split: Side-by-side card comparison inside safe zones. */
+export const HostPlusSplit: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const frame = useCurrentFrame();
+  const at = scene.revealFrames[0] ?? 3;
+  const left = String(scene.templateProps.left ?? "");
+  const right = String(scene.templateProps.right ?? "");
+  const pop = popIn(Math.min(1, Math.max(0, (frame - at) / 9)));
+
+  return (
+    <>
+      <TopHeadline text={`${left} vs ${right}`} at={at} plan={plan} max={72} lines={2} />
+      <div style={{ position: "absolute", top: 470, left: 70, width: 860, display: "flex", gap: 26, transform: `scale(${pop.scale})`, opacity: pop.opacity }}>
+        <div style={{ flex: 1, padding: 30, borderRadius: 28, backgroundColor: MAIN, color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 44, textAlign: "center" }}>{left}</div>
+        <div style={{ flex: 1, padding: 30, borderRadius: 28, backgroundColor: ACCENT, color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 44, textAlign: "center" }}>{right}</div>
+      </div>
+    </>
+  );
+};
+
+/** host_plus_document: Highlight-swept primary source document card. */
+export const HostPlusDocument: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const frame = useCurrentFrame();
+  const at = scene.revealFrames[0] ?? 3;
+  const heading = String(scene.templateProps.heading ?? "Primary Source");
+  const excerpt = String(scene.templateProps.excerpt ?? "");
+  const sweep = highlightSweep(Math.min(1, Math.max(0, (frame - (at + 6)) / 18)));
+
+  return (
+    <>
+      <TopHeadline text={heading} at={at} plan={plan} max={76} lines={2} />
+      <div style={{ position: "absolute", top: 450, left: 85, width: 820, padding: "44px 48px", borderRadius: 24, backgroundColor: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 14px 0 ${INK}`, transform: "rotate(-1deg)" }}>
+        <div style={{ position: "relative", display: "inline-block", fontFamily: FONT, fontWeight: 900, fontSize: 48, color: INK, lineHeight: 1.25 }}>
+          <span style={{ position: "absolute", inset: "4px -8px", width: `${Math.round(sweep * 100)}%`, backgroundColor: HIGHLIGHT, zIndex: 0, borderRadius: 8 }} />
+          <span style={{ position: "relative", zIndex: 1 }}>{excerpt}</span>
+        </div>
+      </div>
+    </>
+  );
+};
+
+/** host_plus_timeline: Vertical stepped timeline within safe zones. */
+export const HostPlusTimeline: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const frame = useCurrentFrame();
+  const events = (Array.isArray(scene.templateProps.events) ? scene.templateProps.events : []) as { date: string; label: string }[];
+  return (
+    <>
+      <TopHeadline text={events.map(e => e.date).join(" → ")} at={scene.revealFrames[0] ?? 3} plan={plan} max={74} lines={1} />
+      <div style={{ position: "absolute", top: 440, left: 90, width: 820, display: "flex", flexDirection: "column", gap: 22 }}>
+        {events.map((ev, i) => {
+          const at = scene.revealFrames[i] ?? (scene.revealFrames[0] ?? 3) + i * 8;
+          const pop = popIn(Math.min(1, Math.max(0, (frame - at) / 9)));
+          return (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 22, padding: "20px 28px", borderRadius: 22, backgroundColor: OFF_WHITE, border: `6px solid ${INK}`, boxShadow: `0 8px 0 ${INK}`, transform: `scale(${pop.scale})`, opacity: pop.opacity }}>
+              <span style={{ padding: "8px 18px", borderRadius: 12, backgroundColor: ACCENT, color: OFF_WHITE, fontFamily: FONT, fontWeight: 900, fontSize: 34 }}>{ev.date}</span>
+              <span style={{ fontFamily: FONT, fontWeight: 800, fontSize: 36, color: INK }}>{ev.label}</span>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+};
+
+/** full_cutaway: Full-frame cutaway diagram or public-domain PaperCutout with label. */
+export const FullCutaway: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const at = scene.revealFrames[0] ?? 3;
+  const label = String(scene.templateProps.label ?? "");
+  const src = typeof scene.templateProps.src === "string" ? scene.templateProps.src : "";
+  const license = typeof scene.templateProps.license === "string" ? scene.templateProps.license : "";
+  const sourceUrl = typeof scene.templateProps.source_url === "string" ? scene.templateProps.source_url : "";
+  return (
+    <>
+      {label && <TopHeadline text={label} at={at} plan={plan} max={80} lines={2} />}
+      {src && (
+        <div style={{ position: "absolute", top: 450, left: 100 }}>
+          <PaperCutout src={src} caption={label} license={license} sourceUrl={sourceUrl} />
+        </div>
+      )}
+    </>
+  );
+};
+
+/** size_comparison: Side-by-side scale comparison with animated NumberCounter + GrowthGrid. */
+export const SizeComparison: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const at = scene.revealFrames[0] ?? 3;
+  const label = String(scene.templateProps.label ?? "Scale");
+  const count = Number(scene.templateProps.count ?? 8);
+  const total = Number(scene.templateProps.total ?? 10);
+  const value = Number(scene.templateProps.value ?? count);
+  const suffix = typeof scene.templateProps.suffix === "string" ? scene.templateProps.suffix : "";
+  return (
+    <>
+      <TopHeadline text={label} at={at} plan={plan} max={78} lines={2} />
+      <div style={{ position: "absolute", top: 450, left: 70, width: 860, display: "flex", flexDirection: "column", alignItems: "center", gap: 36 }}>
+        <NumberCounter to={value} suffix={suffix} />
+        <GrowthGrid count={count} total={total} />
+      </div>
+    </>
+  );
+};
+
+/** myth_vs_fact: High-contrast MYTH crossed out vs FACT stamp. */
+export const MythVsFact: React.FC<TemplateProps> = ({ scene, plan }) => {
+  const frame = useCurrentFrame();
+  const at = scene.revealFrames[0] ?? 3;
+  const myth = String(scene.templateProps.myth ?? "");
+  const fact = String(scene.templateProps.fact ?? "");
+  const factPop = popIn(Math.min(1, Math.max(0, (frame - (at + 10)) / 9)));
+
+  return (
+    <>
+      <TopHeadline text="MYTH vs FACT" at={at} plan={plan} max={76} lines={1} />
+      <div style={{ position: "absolute", top: 450, left: 80, width: 840, display: "flex", flexDirection: "column", gap: 28 }}>
+        <div style={{ padding: "28px 32px", borderRadius: 24, backgroundColor: "#E63946", color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 40 }}>
+          MYTH: <span style={{ textDecoration: "line-through", opacity: 0.9 }}>{myth}</span>
+        </div>
+        <div style={{ padding: "28px 32px", borderRadius: 24, backgroundColor: MAIN, color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 42, transform: `scale(${factPop.scale})`, opacity: factPop.opacity }}>
+          FACT: {fact}
+        </div>
+      </div>
+    </>
+  );
+};

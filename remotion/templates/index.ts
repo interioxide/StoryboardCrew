@@ -8,6 +8,15 @@ import { CallToAction } from "./CallToAction";
 import { Timeline } from "./Timeline";
 import { MapPin } from "./MapPin";
 import { DidYouKnow } from "./DidYouKnow";
+import {
+  FullCutaway,
+  HostPlusDocument,
+  HostPlusMap,
+  HostPlusSplit,
+  HostPlusTimeline,
+  MythVsFact,
+  SizeComparison,
+} from "./StudioTemplates";
 
 export const TEMPLATES: Record<string, React.FC<TemplateProps>> = {
   "title-card": TitleCard,
@@ -19,4 +28,11 @@ export const TEMPLATES: Record<string, React.FC<TemplateProps>> = {
   "map-pin": MapPin,
   "did-you-know": DidYouKnow,
   "then-vs-now": ThenVsNow,
+  host_plus_map: HostPlusMap,
+  host_plus_split: HostPlusSplit,
+  host_plus_document: HostPlusDocument,
+  host_plus_timeline: HostPlusTimeline,
+  full_cutaway: FullCutaway,
+  size_comparison: SizeComparison,
+  myth_vs_fact: MythVsFact,
 };

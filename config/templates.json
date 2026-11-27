@@ -8,6 +8,13 @@
     { "name": "timeline", "description": "Horizontal timeline with 2-5 dated events", "propsHint": { "events": "{date,label}[] (2-5)" } },
     { "name": "map-pin", "description": "Simple map with a pin dropping on a place", "propsHint": { "place": "string" } },
     { "name": "did-you-know", "description": "Question or fact card with the mascot reacting", "propsHint": { "text": "string" } },
-    { "name": "then-vs-now", "description": "Split comparing a past and present state", "propsHint": { "left": "string", "right": "string" } }
+    { "name": "then-vs-now", "description": "Split comparing a past and present state", "propsHint": { "left": "string", "right": "string" } },
+    { "name": "host_plus_map", "description": "Route draw-on map with pin bounce, glow, and optional host", "propsHint": { "place": "string", "routeLabel": "string?" } },
+    { "name": "host_plus_split", "description": "Side-by-side comparison cards with optional host", "propsHint": { "left": "string", "right": "string" } },
+    { "name": "host_plus_document", "description": "Highlight-swept primary document excerpt with optional host", "propsHint": { "heading": "string", "excerpt": "string" } },
+    { "name": "host_plus_timeline", "description": "Vertical stepped timeline with optional host", "propsHint": { "events": "{date,label}[] (2-5)" } },
+    { "name": "full_cutaway", "description": "Full-frame cutaway or licensed public-domain paper cutout", "propsHint": { "label": "string", "src": "string?", "license": "string?", "source_url": "string?" } },
+    { "name": "size_comparison", "description": "Animated number counter and growth icon grid", "propsHint": { "label": "string", "value": "number", "count": "number?", "total": "number?" } },
+    { "name": "myth_vs_fact", "description": "Crossed-out myth card paired with a bold fact reveal", "propsHint": { "myth": "string", "fact": "string" } }
   ]
 }
