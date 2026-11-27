@@ -3,6 +3,35 @@ const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "ei
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 const SCALES: [number, string][] = [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"], [1e3, "thousand"]];
 
+const CURRENCY_NAME: Record<string, [string, string]> = {
+  $: ["dollar", "dollars"],
+  "€": ["euro", "euros"],
+  "£": ["pound", "pounds"],
+};
+
+const MAG_SUFFIX: Record<string, string> = {
+  k: "thousand",
+  m: "million",
+  b: "billion",
+  t: "trillion",
+};
+
+const UNIT_SUFFIX: Record<string, [string, string]> = {
+  km: ["kilometer", "kilometers"],
+  mi: ["mile", "miles"],
+  m: ["meter", "meters"],
+  cm: ["centimeter", "centimeters"],
+  mm: ["millimeter", "millimeters"],
+  nm: ["nanometer", "nanometers"],
+  ft: ["foot", "feet"],
+  in: ["inch", "inches"],
+  kg: ["kilogram", "kilograms"],
+  lb: ["pound", "pounds"],
+  lbs: ["pound", "pounds"],
+  mph: ["mile per hour", "miles per hour"],
+  kph: ["kilometer per hour", "kilometers per hour"],
+};
+
 function under1000(n: number): string[] {
   const out: string[] = [];
   if (n >= 100) { out.push(ONES[Math.floor(n / 100)]!, "hundred"); n %= 100; }
@@ -21,20 +50,71 @@ export function cardinal(n: number): string[] {
   return out;
 }
 
-/** Spoken words for a numeric token as whisper might write it ("2025", "40,000", "$5", "15%", "1.5"); [] if not numeric. */
+/**
+ * Spoken words for a numeric token ("2026", "1946", "1905", "40,000", "$700", "$1.5M", "15%", "50km", "3nm");
+ * returns [] if not numeric.
+ */
 export function numberToWords(token: string): string[] {
-  const m = /^(\$)?(\d[\d,]*)(?:\.(\d+))?(%)?$/.exec(token);
+  const m = /^([$€£])?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(%|[KMBT]|km|mi|cm|mm|nm|ft|kg|lbs?|mph|kph|m)?$/i.exec(token);
   if (!m) return [];
-  const [, dollar, intPart, frac, pct] = m;
+  const [, curr, intPart, frac, rawSuffix] = m;
   const digits = intPart!.replace(/,/g, "");
   const n = Number(digits);
+  if (!Number.isFinite(n)) return [];
+
+  const suffix = rawSuffix ?? "";
+  const suffixLower = suffix.toLowerCase();
+  const isPct = suffix === "%";
+  const magWord = !isPct && /^[kmbt]$/i.test(suffix) && (curr || suffix === suffix.toUpperCase())
+    ? MAG_SUFFIX[suffixLower]
+    : undefined;
+  const unitPair = !isPct && !magWord && suffixLower ? UNIT_SUFFIX[suffixLower] : undefined;
+
+  // Reject single lowercase "k"/"b"/"t" without currency (unless known unit like "m")
+  if (rawSuffix && !isPct && !magWord && !unitPair) return [];
+
   let words: string[];
-  const yearLike = !intPart!.includes(",") && !frac && !dollar && !pct && digits.length === 4 && n >= 1100 && n <= 2099;
+  const yearLike = !intPart!.includes(",") && !frac && !curr && !rawSuffix && digits.length === 4 && n >= 1100 && n <= 2099;
   if (yearLike && n % 100 >= 10) words = [...cardinal(Math.floor(n / 100)), ...cardinal(n % 100)];
   else if (yearLike && n % 100 === 0 && n % 1000 !== 0) words = [...cardinal(n / 100), "hundred"];
+  else if (yearLike && n % 100 > 0 && n % 100 < 10 && Math.floor(n / 100) !== 20)
+    words = [...cardinal(Math.floor(n / 100)), "oh", ...cardinal(n % 100)];
   else words = cardinal(n);
+
   if (frac) words.push("point", ...[...frac].map(d => ONES[Number(d)]!));
-  if (pct) words.push("percent");
-  if (dollar) words.push(n === 1 && !frac ? "dollar" : "dollars");
+  if (magWord) words.push(magWord);
+  if (isPct) words.push("percent");
+  if (curr && CURRENCY_NAME[curr]) {
+    const [sing, plur] = CURRENCY_NAME[curr]!;
+    words.push(n === 1 && !frac && !magWord ? sing : plur);
+  }
+  if (unitPair) {
+    const [sing, plur] = unitPair;
+    words.push(...(n === 1 && !frac ? sing : plur).split(" "));
+  }
   return words;
+}
+
+const TOKEN_NUM_RE = /(^|[\s(["'“‘—–*-])([$€£]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:%|[KMBT]|km|mi|cm|mm|nm|ft|kg|lbs?|mph|kph|m)?)(?=$|[\s.,!?;:)"'”’…—–*-])/gi;
+
+/**
+ * Expands numeric tokens inside a sentence into spoken English for TTS (e.g. "2026" -> "twenty twenty six",
+ * "$700" -> "seven hundred dollars", "50km" -> "fifty kilometers"), while leaving written scripts & captions numeric.
+ */
+export function expandNumbersForTts(text: string): string {
+  // Handle "$5 million" / "$1.5 billion" patterns so currency word lands after the scale ("five million dollars")
+  let out = text.replace(
+    /([$€£])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s+(thousand|million|billion|trillion)\b/gi,
+    (_m, curr: string, intPart: string, frac: string | undefined, scale: string) => {
+      const base = numberToWords(frac ? `${intPart}.${frac}` : intPart);
+      const currWords = CURRENCY_NAME[curr];
+      if (!base.length || !currWords) return _m;
+      return `${base.join(" ")} ${scale.toLowerCase()} ${currWords[1]}`;
+    },
+  );
+  out = out.replace(TOKEN_NUM_RE, (_m, lead: string, tok: string) => {
+    const words = numberToWords(tok);
+    return words.length ? `${lead}${words.join(" ")}` : `${lead}${tok}`;
+  });
+  return out;
 }

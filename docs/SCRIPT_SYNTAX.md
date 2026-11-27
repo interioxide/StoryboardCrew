@@ -34,6 +34,14 @@ Available tags (18 presets):
 ## Motion Control Tags
 - `[freeze]`: Deliberately pauses the host's alive-layer motion for comedic freeze-frame timing (exempt from the QA gate's `max_static_s` check).
 
+## Numeric Figures (Years, Money, Measurements)
+Always write years, currency amounts, counts, percentages, and measurements as **numeric figures** in scripts so on-screen captions display clean digits:
+- Years: `2026`, `1946`, `476`
+- Money: `$700`, `$1,500`, `$5 million`, `$1.5B`
+- Measurements & counts: `30 tons`, `18,000`, `50,000 miles`, `20%`, `3nm`, `60mph`
+
+The TTS pipeline (`expandNumbersForTts` in `src/render/numbers.ts`) automatically expands numeric tokens into natural spoken English for Kokoro while preserving the digits in captions and `script.md`.
+
 ## Full Example
 ```text
 [curious][point_viewer] Why did Roman concrete *outlast* modern steel by two thousand years?

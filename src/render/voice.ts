@@ -6,6 +6,7 @@ import type { Scene } from "../script/scriptJson.js";
 import { MODEL_ID, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
 import { applyPronunciation, type PronunciationMap } from "../tts/pronunciation.js";
 import { parseTaggedNarration } from "../script/tags.js";
+import { expandNumbersForTts } from "./numbers.js";
 import { ToolUnavailableError } from "./errors.js";
 import { processVoice, to16kMono, trimSilence, type Run, type VoiceChainOpts } from "./ffmpeg.js";
 
@@ -38,7 +39,8 @@ export async function synthesizeScenes(scenes: Scene[], o: VoiceOpts): Promise<S
   const chainTag = o.voiceChain ? JSON.stringify(o.voiceChain) : "";
   for (const s of scenes) {
     const parsed = parseTaggedNarration(s.narration);
-    const spokenForTts = o.pronunciation ? applyPronunciation(parsed.spokenText, o.pronunciation) : parsed.spokenText;
+    const expanded = expandNumbersForTts(parsed.spokenText);
+    const spokenForTts = o.pronunciation ? applyPronunciation(expanded, o.pronunciation) : expanded;
     const key = voiceKey(o.voice, spokenForTts, chainTag);
     const raw = join(o.dir, "voice-raw", `${s.id}.wav`);
     const wav = join(o.dir, "public", "voice", `${s.id}.wav`);

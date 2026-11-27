@@ -1,7 +1,7 @@
 import { numberToWords } from "./numbers.js";
 import type { WordTiming } from "./types.js";
 
-const EDGE_PUNCT = /^[^\p{L}\p{N}$]+|[^\p{L}\p{N}%]+$/gu;
+const EDGE_PUNCT = /^[^\p{L}\p{N}$€£]+|[^\p{L}\p{N}%]+$/gu;
 
 /** Lowercase comparison tokens for one written or transcribed word. */
 export function normalizeTokens(word: string): string[] {

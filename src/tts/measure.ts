@@ -5,6 +5,7 @@ import type { Synthesizer } from "./synthesize.js";
 import { wavSeconds } from "./duration.js";
 import { type ParsedScript, narrationParts } from "../script/scriptMd.js";
 import { stripScriptTags } from "../script/tags.js";
+import { expandNumbersForTts } from "../render/numbers.js";
 
 export type Seconds = (wavPath: string) => Promise<number>;
 
@@ -12,7 +13,7 @@ export async function measureText(text: string, synth: Synthesizer, seconds: Sec
   const dir = mkdtempSync(join(tmpdir(), "measure-"));
   try {
     const wav = join(dir, "part.wav");
-    await synth.toWav(stripScriptTags(text), wav);
+    await synth.toWav(expandNumbersForTts(stripScriptTags(text)), wav);
     return await seconds(wav);
   } finally {
     rmSync(dir, { recursive: true, force: true });
