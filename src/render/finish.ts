@@ -116,9 +116,10 @@ export async function probe(run: Run, mp4: string): Promise<Probe> {
   };
 }
 
-export function checkOutput(p: Probe): string[] {
+export function checkOutput(p: Probe, maxSeconds = 60): string[] {
   const errs: string[] = [];
-  if (!(p.durationSeconds <= 60)) errs.push(`video is ${p.durationSeconds.toFixed(1)} s; over the 60 s Shorts limit`);
+  const label = maxSeconds === 60 ? "60 s Shorts limit" : `${maxSeconds} s limit`;
+  if (!(p.durationSeconds <= maxSeconds)) errs.push(`video is ${p.durationSeconds.toFixed(1)} s; over the ${label}`);
   if (p.videoStreams !== 1) errs.push(`expected 1 video stream, found ${p.videoStreams}`);
   if (p.audioStreams !== 1) errs.push(`expected 1 audio stream, found ${p.audioStreams}`);
   if (p.width !== FORMAT.width || p.height !== FORMAT.height)
@@ -126,9 +127,19 @@ export function checkOutput(p: Probe): string[] {
   return errs;
 }
 
-export function uploadText(m: ScriptJson["metadata"], attributionBlock = ""): string {
+/** Title-cases a raw topic while preserving existing uppercase acronyms (e.g. "why GTA VI took 13 years" -> "Why GTA VI Took 13 Years"). */
+export function formatTopicTitle(topic: string): string {
+  return topic
+    .trim()
+    .split(/\s+/)
+    .map(w => (/^[A-Z0-9]+$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
+export function uploadText(m: ScriptJson["metadata"], attributionBlock = "", topic?: string): string {
+  const title = topic?.trim() ? formatTopicTitle(topic) : m.title;
   const desc = attributionBlock && !m.description.includes("Attributions:")
     ? `${m.description}\n\n${attributionBlock}`
     : m.description;
-  return `TITLE\n${m.title}\n\nDESCRIPTION\n${desc}\n\nHASHTAGS\n${m.hashtags.join(" ")}\n`;
+  return `TITLE\n${title}\n\nDESCRIPTION\n${desc}\n\nHASHTAGS\n${m.hashtags.join(" ")}\n`;
 }

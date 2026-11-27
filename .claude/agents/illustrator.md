@@ -47,7 +47,16 @@ You are a **principal 2D Vector Illustrator and SVG Layer Rigger** specializing 
    - `<g id="layer-spin">` — optional rotating gear, wheel, clock hand, compass, or radar (continuous rotation around its center).
    - `<g id="layer-drop">` — optional falling/stamping object (raindrop, meteor, heavy stamp, falling coin) that drops sharply into place on reveal.
    - `<g id="layer-split-left">` and `<g id="layer-split-right">` — optional left/right halves of a shattering tablet, cracking border, or opening gate that visibly split apart on reveal.
-5. **Strict SVG safety (enforced by `npm run validate`):**
+5. **Articulated 2D Character Rigging (`illustration.actors`):**
+   Whenever `scene.illustration.actors` lists one or more acting characters (`char-1`, `char-2`, `char-3`), wrap each character inside `<g id="layer-main">` using these exact hierarchical group IDs so Remotion's deterministic acting engine animates their story movements cleanly:
+   - `<g id="char-1-body">` — outer character container (pivots at feet/base `50% 100%` for weight shift, lean, bounce, slump).
+     - `<g id="char-1-torso">` — chest/torso/legs (pivots at hips `50% 90%` for breathing and torso lean).
+     - `<g id="char-1-head">` — head, hair, hat, mouth, brows (pivots at neck `50% 88%` for nods, glances, reactions), containing `<g id="char-1-eyes">` (eyes/pupils, blinks automatically every ~3s).
+     - `<g id="char-1-arm-l">` — viewer-left arm (pivots at shoulder `82% 18%`). Nest any prop held in that hand inside this group so it rides cleanly with the arm.
+     - `<g id="char-1-arm-r">` — viewer-right arm (pivots at shoulder `18% 18%`). Nest any prop held in that hand inside this group.
+     - `<g id="char-1-prop">` — optional independent prop (e.g., lasso loop, steering wheel, stamp) that moves with the action.
+   - **Joint integrity, z-order & exact `data-pivot`:** Always nest `char-N-torso`, `char-N-head`, `char-N-arm-l`, and `char-N-arm-r` **inside** `<g id="char-N-body">` (never as outside siblings, enforced by `npm run validate`). Put `data-pivot="X Y"` (exact SVG viewBox coordinates of the shoulder socket or neck base) on every `char-N-arm-l`, `char-N-arm-r`, and `char-N-head` group—especially raised arms whose shoulder is at the bottom! Paint `char-N-arm-l` and `char-N-arm-r` **behind `char-N-torso`** whenever an arm connects to a strapped/jacket/tank shoulder so arm rotation never cuts black stroke seams across the chest or protrudes as unstroked shoulder-cap blobs. Keep ≥ `20px` clean breathing room between character heads/hats and nearby plaques/props so head nods never collide with objects.
+6. **Strict SVG safety (enforced by `npm run validate`):**
    - Pure static SVG only.
    - **Never** include `<script>`, `<foreignObject>`, inline `on*` event attributes, `javascript:` or `data:` URIs, CSS `@import`, SMIL `href` animations, or any external URL (`http://`, `https://`, `//`, `file:`).
 

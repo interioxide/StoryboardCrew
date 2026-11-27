@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Audio } from "@remotion/media";
 import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
@@ -84,9 +84,11 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
                 sceneId={scene.id}
                 svg={scene.illustration.svg}
                 motion={scene.illustration.motion}
+                actors={scene.illustration.actors}
                 revealAt={revealAt}
                 durationFrames={scene.durationFrames}
                 fullBleed={cinematic}
+                frozen={scene.frozen}
               />
             </div>
           )}
@@ -114,6 +116,20 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
         <FxOverlay key={`${fxName}-${idx}`} name={fxName} startFrame={revealAt + idx * 4} durationFrames={10} />
       ))}
       {scene.transition && <TransitionOverlay kind={scene.transition} durationFrames={transDur} />}
+      {plan.channelLogo && scene.role !== "outro" && (
+        <Img
+          src={staticFile(plan.channelLogo)}
+          style={{
+            position: "absolute",
+            top: 60,
+            right: 36,
+            width: "20%",
+            height: "auto",
+            opacity: 0.4,
+            pointerEvents: "none",
+          }}
+        />
+      )}
       {scene.role !== "outro" && (
         <Captions
           scene={scene}

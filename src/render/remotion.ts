@@ -1,7 +1,7 @@
 import { RenderFailedError, ToolUnavailableError } from "./errors.js";
 import type { RenderPlan } from "./types.js";
 
-export type RenderOpts = { publicDir: string; outMp4: string; outPng: string; log: (s: string) => void };
+export type RenderOpts = { publicDir: string; outMp4: string; outPng: string; log: (s: string) => void; thumbnailOnly?: boolean };
 
 /** Bundle the Remotion project and render the Short (MP4) and the Thumbnail (PNG) from the plan. */
 export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void> {
@@ -17,15 +17,17 @@ export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void
     const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: o.publicDir });
     const inputProps = plan as unknown as Record<string, unknown>;
     const chromiumOptions = plan.visualMode === "3d" ? { gl: "angle" as const } : undefined;
-    const short = await selectComposition({ serveUrl, id: "Short", inputProps, chromiumOptions });
-    let lastTenth = -1;
-    await renderMedia({
-      composition: short, serveUrl, codec: "h264", outputLocation: o.outMp4, inputProps, chromiumOptions,
-      onProgress: ({ progress }) => {
-        const tenth = Math.floor(progress * 10);
-        if (tenth > lastTenth) { lastTenth = tenth; o.log(`render: ${tenth * 10}%`); }
-      },
-    });
+    if (!o.thumbnailOnly) {
+      const short = await selectComposition({ serveUrl, id: "Short", inputProps, chromiumOptions });
+      let lastTenth = -1;
+      await renderMedia({
+        composition: short, serveUrl, codec: "h264", outputLocation: o.outMp4, inputProps, chromiumOptions,
+        onProgress: ({ progress }) => {
+          const tenth = Math.floor(progress * 10);
+          if (tenth > lastTenth) { lastTenth = tenth; o.log(`render: ${tenth * 10}%`); }
+        },
+      });
+    }
     const thumb = await selectComposition({ serveUrl, id: "Thumbnail", inputProps, chromiumOptions });
     await renderStill({ composition: thumb, serveUrl, output: o.outPng, inputProps, chromiumOptions });
   } catch (e) {

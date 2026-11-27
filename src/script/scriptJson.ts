@@ -35,10 +35,36 @@ export const CharacterSpecSchema = z.object({
   }).optional(),
 });
 
+export const IllustrationActorActionSchema = z.enum([
+  "idle_alive",
+  "haul_pull",
+  "type_tap",
+  "polish_scrub",
+  "work_point",
+  "cheer_pump",
+  "slump_sigh",
+  "hype_stride",
+  "point_present",
+  "shock_recoil",
+  "slam_stamp",
+  "glance_react",
+  "walk_stride",
+  "drive_steer",
+]);
+
+export const IllustrationActorSchema = z.object({
+  id: z.enum(["char-1", "char-2", "char-3"]),
+  action: IllustrationActorActionSchema.default("idle_alive"),
+  facing: z.enum(["left", "right", "front"]).default("front").optional(),
+  intensity: z.number().min(0.3).max(1.4).default(1).optional(),
+  phaseOffset: z.number().min(0).max(1).default(0).optional(),
+});
+
 export const IllustrationSpecSchema = z.object({
   file: z.string().min(1),
   alt: z.string().min(1),
   motion: z.enum(["zoom-in", "zoom-out", "pan-left", "pan-right", "impact-zoom", "shake-zoom", "none"]).default("zoom-in"),
+  actors: z.array(IllustrationActorSchema).max(3).optional(),
 });
 
 export const Prop3dSchema = z.object({
@@ -110,6 +136,8 @@ export const ScriptJsonSchema = z.object({
   slug: z.string().min(1),
   topic: z.string().min(1),
   format: z.literal("short-9x16"),
+  /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
+  targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
   visualMode: z.enum(["2d", "3d"]).default("2d"),
   presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),
   voice: z.string().min(1),
@@ -122,10 +150,13 @@ export const ScriptJsonSchema = z.object({
     hashtags: z.array(z.string()),
     thumbnailText: z.string().min(1),
     heroSceneId: z.string().min(1).optional(),
+    thumbnailLogo: z.string().min(1).optional(),
   }),
 });
 
 export type CharacterSpec = z.infer<typeof CharacterSpecSchema>;
+export type IllustrationActorAction = z.infer<typeof IllustrationActorActionSchema>;
+export type IllustrationActorSpec = z.infer<typeof IllustrationActorSchema>;
 export type IllustrationSpec = z.infer<typeof IllustrationSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;

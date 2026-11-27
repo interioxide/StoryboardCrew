@@ -75,8 +75,11 @@ export function evaluateQa(inp: QaInputs): QaReport {
     status: fpsOk && (!p.videoCodec || p.videoCodec === "h264") ? "PASS" : "FAIL",
     detail: `fps=${p.fps ?? plan.fps}, codec=${p.videoCodec ?? "h264"}`,
   });
-  const [minS, maxS] = b.pacing.short_target_s;
-  const durStatus = p.durationSeconds > 60
+  const hardCap = script.targetDurationSeconds ?? 60;
+  const [minS, maxS] = script.targetDurationSeconds && script.targetDurationSeconds !== 60
+    ? [Math.round(hardCap * 0.65), hardCap]
+    : b.pacing.short_target_s;
+  const durStatus = p.durationSeconds > hardCap
     ? "FAIL"
     : p.durationSeconds >= minS && p.durationSeconds <= maxS
       ? "PASS"
@@ -85,7 +88,7 @@ export function evaluateQa(inp: QaInputs): QaReport {
     category: "Format",
     name: "Duration",
     status: durStatus,
-    detail: `${p.durationSeconds.toFixed(1)}s (target ${minS}–${maxS}s, hard cap 60s)`,
+    detail: `${p.durationSeconds.toFixed(1)}s (target ${minS}–${maxS}s, hard cap ${hardCap}s)`,
   });
 
   // 2. Audio loudness & silence gaps

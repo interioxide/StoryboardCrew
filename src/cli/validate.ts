@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { loadChannel } from "../config/channel.js";
 import { loadTemplates } from "../config/templates.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { checkScriptMd, checkScriptJson } from "../script/checks.js";
+import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void };
 
@@ -14,6 +14,11 @@ function read(path: string): string {
   } catch {
     throw new Error(`cannot read ${path}`);
   }
+}
+
+function readBriefDuration(dir: string): number | undefined {
+  const briefPath = join(dir, "brief.md");
+  return existsSync(briefPath) ? parseBriefDuration(readFileSync(briefPath, "utf8")) : undefined;
 }
 
 /** All errors for a script.json (reads the sibling script.md and research.md). Throws on unreadable files or bad config. */
@@ -29,7 +34,14 @@ export function validateScriptJsonFile(path: string): string[] {
   }
   const scriptMd = parseScriptMd(read(join(dir, "script.md")));
   const readAsset = (rel: string) => (existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : null);
-  return checkScriptJson(json, { channel: loadChannel(), templates: loadTemplates(), scriptMd, researchMd, readAsset });
+  return checkScriptJson(json, {
+    channel: loadChannel(),
+    templates: loadTemplates(),
+    scriptMd,
+    researchMd,
+    readAsset,
+    targetDurationSeconds: readBriefDuration(dir),
+  });
 }
 
 export function main(argv: string[], deps: ValidateDeps): number {
@@ -44,7 +56,11 @@ export function main(argv: string[], deps: ValidateDeps): number {
     const researchMd = read(join(dir, "research.md"));
     let errs: string[];
     if (path.endsWith(".md")) {
-      errs = checkScriptMd(parseScriptMd(read(path)), { channel, researchMd });
+      errs = checkScriptMd(parseScriptMd(read(path)), {
+        channel,
+        researchMd,
+        targetDurationSeconds: readBriefDuration(dir),
+      });
     } else {
       errs = validateScriptJsonFile(path);
     }

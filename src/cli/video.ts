@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ConfigError } from "../config/errors.js";
 import { loadChannel, type ChannelConfig } from "../config/channel.js";
@@ -81,12 +81,12 @@ export type VideoDeps = {
   sfx: () => Promise<Record<SfxName, string> & Partial<Record<ExtendedSfxName, string>>>;
 };
 
-const USAGE = "Usage: npm run video -- videos/<slug>/script.json [--preview] [--force]";
+const USAGE = "Usage: npm run video -- videos/<slug>/script.json [--preview] [--force] [--thumbnail-only]";
 
 export async function main(argv: string[], deps: VideoDeps): Promise<number> {
   const flags = new Set(argv.filter(a => a.startsWith("--")));
   const path = argv.find(a => !a.startsWith("--"));
-  const unknown = [...flags].filter(f => f !== "--preview" && f !== "--force");
+  const unknown = [...flags].filter(f => f !== "--preview" && f !== "--force" && f !== "--thumbnail-only");
   if (!path || !path.endsWith(".json") || unknown.length) { deps.err(USAGE); return 3; }
   const force = flags.has("--force");
   const dir = dirname(path), r = join(dir, "render"), pub = join(r, "public");
@@ -192,6 +192,19 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       }
     }
     const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name, styleBible);
+    if (script.metadata.thumbnailLogo) {
+      const logoPath = join(dir, script.metadata.thumbnailLogo);
+      if (existsSync(logoPath)) {
+        const logoFile = `thumb-logo${extname(logoPath) || ".svg"}`;
+        copyFileSync(logoPath, join(pub, logoFile));
+        plan.thumbnailLogo = logoFile;
+      }
+    }
+    const channelLogoPath = resolve("logo/logo.png");
+    if (existsSync(channelLogoPath)) {
+      copyFileSync(channelLogoPath, join(pub, "logo.png"));
+      plan.channelLogo = "logo.png";
+    }
     if (script.scenes.some(s => s.blender)) {
       const bRes = await renderBlenderScenes(script.scenes, plan, {
         videoDir: dir,
@@ -214,7 +227,12 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       return await deps.studio(planPath, pub);
     }
     const rawMp4 = join(r, "video.mp4"), thumb = join(dir, "thumbnail.png");
-    await deps.render(plan, { publicDir: pub, outMp4: rawMp4, outPng: thumb, log });
+    const thumbnailOnly = flags.has("--thumbnail-only");
+    await deps.render(plan, { publicDir: pub, outMp4: rawMp4, outPng: thumb, log, thumbnailOnly });
+    if (thumbnailOnly) {
+      log(`\nDone: ${thumb}`);
+      return 0;
+    }
 
     // 6. finish
     const modeSuffix = `-${plan.visualMode}`;
@@ -235,7 +253,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       await loudnorm(deps.run, rawMp4, final, plan.durationFrames / plan.fps, targetLufs, targetTp, sampleRate);
     }
     const p = await probe(deps.run, final);
-    const bad = checkOutput(p);
+    const bad = checkOutput(p, script.targetDurationSeconds ?? 60);
     if (bad.length) throw new RenderFailedError(`output check failed: ${bad.join("; ")}`);
     const upload = join(dir, "upload.txt");
     const usedAssets = [
@@ -246,7 +264,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     ];
     const ledger = styleBible ? loadLicenseLedger() : [];
     const attributionBlock = ledger.length ? formatAttributionBlock(usedAssets, ledger) : "";
-    writeFileSync(upload, uploadText(script.metadata, attributionBlock));
+    writeFileSync(upload, uploadText(script.metadata, attributionBlock, script.topic));
     log("");
     log(`Done: ${final}`);
     log(`  thumbnail  ${thumb}`);

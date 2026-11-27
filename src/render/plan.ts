@@ -21,21 +21,28 @@ const STEPPED = new Set(["character-bullets", "timeline"]);
 const frames = (seconds: number) => Math.max(1, Math.ceil(seconds * FORMAT.fps - 1e-9));
 const total = (audio: number[], tails: number[]) => audio.reduce((n, a, i) => n + frames(a + tails[i]!), 0);
 
-/** Pauses after each scene, shrunk as needed so the whole video fits in 60 s. */
-export function fitTails(audioSeconds: number[], roles: Role[]): { tails: number[]; tightenedPercent: number } {
+/** Pauses after each scene, shrunk as needed so the whole video fits within maxSeconds (default 60 s). */
+export function fitTails(
+  audioSeconds: number[],
+  roles: Role[],
+  maxSeconds = 60,
+): { tails: number[]; tightenedPercent: number } {
+  const maxFrames = maxSeconds === 60 ? MAX_FRAMES : Math.round(maxSeconds * FORMAT.fps);
+  const fitFrames = maxSeconds === 60 ? FIT_FRAMES : maxFrames - FORMAT.fps / 2;
   const at = (f: number) => roles.map(r => Math.max(FLOOR[r], FULL[r] * f));
   const full = at(1);
-  if (total(audioSeconds, full) <= FIT_FRAMES) return { tails: full, tightenedPercent: 0 };
+  if (total(audioSeconds, full) <= fitFrames) return { tails: full, tightenedPercent: 0 };
   for (let pct = 1; pct <= 100; pct++) {
     const tails = at(1 - pct / 100);
-    if (total(audioSeconds, tails) <= FIT_FRAMES) return { tails, tightenedPercent: pct };
+    if (total(audioSeconds, tails) <= fitFrames) return { tails, tightenedPercent: pct };
   }
-  // Last resort: no pauses, up to the full 60 s (finish cuts the audio to the video length).
+  // Last resort: no pauses, up to the full cap (finish cuts the audio to the video length).
   const zero = roles.map(() => 0);
-  if (total(audioSeconds, zero) <= MAX_FRAMES) return { tails: zero, tightenedPercent: 100 };
+  if (total(audioSeconds, zero) <= maxFrames) return { tails: zero, tightenedPercent: 100 };
   const secs = audioSeconds.reduce((a, b) => a + b, 0);
+  const label = maxSeconds === 60 ? "60 s Shorts limit" : `${maxSeconds} s limit`;
   throw new NarrationTooLongError(
-    `narration is ${secs.toFixed(1)} s after trimming; over the 60 s Shorts limit. Shorten the script (re-approve)`,
+    `narration is ${secs.toFixed(1)} s after trimming; over the ${label}. Shorten the script (re-approve) or raise targetDurationSeconds`,
   );
 }
 
@@ -64,7 +71,11 @@ export function buildPlan(
     if (!a) throw new Error(`no audio for scene ${s.id}`);
     return a;
   });
-  const { tails, tightenedPercent } = fitTails(sceneAudio.map(a => a.audioSeconds), script.scenes.map(s => s.role));
+  const { tails, tightenedPercent } = fitTails(
+    sceneAudio.map(a => a.audioSeconds),
+    script.scenes.map(s => s.role),
+    script.targetDurationSeconds ?? 60,
+  );
   const loops = !script.scenes.some(s => s.role === "outro");
   if (loops) tails[tails.length - 1] = Math.min(tails.at(-1)!, LOOP_TAIL);
 
@@ -100,7 +111,15 @@ export function buildPlan(
       ...(a.mouthShapes?.length ? { mouthShapes: a.mouthShapes } : {}),
       ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
-      ...(rawSvg && s.illustration ? { illustration: { svg: scopeSvgIds(rawSvg, s.id), motion: s.illustration.motion } } : {}),
+      ...(rawSvg && s.illustration
+        ? {
+            illustration: {
+              svg: scopeSvgIds(rawSvg, s.id),
+              motion: s.illustration.motion,
+              ...(s.illustration.actors?.length ? { actors: s.illustration.actors } : {}),
+            },
+          }
+        : {}),
       ...(s.scene3d ? { scene3d: s.scene3d } : {}),
       characters: s.characters ?? [],
       ...(s.camera ? { camera: s.camera } : {}),
@@ -156,6 +175,7 @@ export function buildPlan(
     ...FORMAT,
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),
+    ...(followText ? { channelName: followText } : {}),
     visualMode: script.visualMode ?? "2d",
     presentation: script.presentation ?? "cinematic",
     ...(styleBible ? { styleBible } : {}),

@@ -29,8 +29,29 @@ function hookRange(seconds: number, c: ChannelConfig): string[] {
   return seconds < lo || seconds > hi ? [`hook is ${f2(seconds)} s; limit ${f1(lo)}–${f1(hi)} s`] : [];
 }
 
-function narrationLimit(seconds: number, c: ChannelConfig): string[] {
-  const max = c.limits.narrationMaxSeconds;
+/** Parses optional `Duration: 180s` line from brief.md. */
+export function parseBriefDuration(briefMd: string | undefined): number | undefined {
+  if (!briefMd) return undefined;
+  const m = briefMd.match(/^Duration:\s*(\d+)\s*s?\s*$/im);
+  if (!m) return undefined;
+  const n = Number(m[1]);
+  return Number.isInteger(n) && n >= 10 && n <= 3600 ? n : undefined;
+}
+
+/** Scales narration time & word limits when a video specifies a custom target duration (defaults to channel.json). */
+export function effectiveLimits(c: ChannelConfig, targetDurationSeconds?: number): { narrationMaxSeconds: number; words: [number, number] } {
+  if (!targetDurationSeconds || targetDurationSeconds === 60) {
+    return { narrationMaxSeconds: c.limits.narrationMaxSeconds, words: c.limits.words };
+  }
+  const pad = targetDurationSeconds >= 20 ? 2 : 1;
+  const narrationMaxSeconds = Math.max(8, targetDurationSeconds - pad);
+  const wMin = Math.max(15, Math.round(targetDurationSeconds * 1.1));
+  const wMax = Math.max(wMin + 20, Math.round(targetDurationSeconds * 3.1));
+  return { narrationMaxSeconds, words: [wMin, wMax] };
+}
+
+function narrationLimit(seconds: number, c: ChannelConfig, targetDurationSeconds?: number): string[] {
+  const { narrationMaxSeconds: max } = effectiveLimits(c, targetDurationSeconds);
   return seconds > max ? [`narration is ${f2(seconds)} s; limit ${max} s`] : [];
 }
 
@@ -39,10 +60,13 @@ function sourcesInResearch(sources: string[], where: string, researchMd: string)
   return sources.filter(s => !known.has(normalizeUrl(s))).map(s => `source ${s} (${where}) is not in research.md`);
 }
 
-export function checkScriptMd(s: ParsedScript, ctx: { channel: ChannelConfig; researchMd: string }): string[] {
+export function checkScriptMd(
+  s: ParsedScript,
+  ctx: { channel: ChannelConfig; researchMd: string; targetDurationSeconds?: number },
+): string[] {
   const c = ctx.channel;
   const errs: string[] = [...hookQuestion(s.hook)];
-  const [wMin, wMax] = c.limits.words;
+  const { words: [wMin, wMax] } = effectiveLimits(c, ctx.targetDurationSeconds);
   const n = countWords(narrationParts(s));
   if (n < wMin || n > wMax) errs.push(`narration is ${n} words; limit ${wMin}–${wMax}`);
   for (const b of s.beats) {
@@ -55,7 +79,7 @@ export function checkScriptMd(s: ParsedScript, ctx: { channel: ChannelConfig; re
   } else if (s.narrationHash !== computeNarrationHash(s) || measuredWords !== n) {
     errs.push("Checks are stale (narration changed since it was measured) — re-run: npm run measure-hook -- --full <script.md> and copy its output into ## Checks");
   } else {
-    errs.push(...hookRange(hookSeconds, c), ...narrationLimit(narrationSeconds, c));
+    errs.push(...hookRange(hookSeconds, c), ...narrationLimit(narrationSeconds, c, ctx.targetDurationSeconds));
   }
   return errs;
 }
@@ -68,6 +92,7 @@ export function checkScriptJson(
     scriptMd: ParsedScript;
     researchMd: string;
     readAsset?: (relPath: string) => string | null;
+    targetDurationSeconds?: number;
   },
 ): string[] {
   const parsed = ScriptJsonSchema.safeParse(j);
@@ -75,9 +100,10 @@ export function checkScriptJson(
     return parsed.error.issues.map(i => `script.json: ${i.path.join(".") || "(root)"}: ${i.message}`);
   const d = parsed.data;
   const { channel: c, templates, scriptMd: md } = ctx;
+  const targetDur = d.targetDurationSeconds ?? ctx.targetDurationSeconds;
   const errs: string[] = [];
 
-  errs.push(...checkScriptMd(md, ctx).map(e => `script.md: ${e}`));
+  errs.push(...checkScriptMd(md, { ...ctx, targetDurationSeconds: targetDur }).map(e => `script.md: ${e}`));
   if (md.status !== "approved") errs.push(`script.md is not approved (Status: ${md.status})`);
   if (d.voice !== c.voice.id) errs.push(`voice "${d.voice}" does not match channel.json voice "${c.voice.id}"`);
 
@@ -85,7 +111,7 @@ export function checkScriptJson(
   errs.push(...hookQuestion(d.hook.text), ...hookRange(d.hook.measuredSeconds, c));
   if (md.checks.hookSeconds !== undefined && Math.abs(d.hook.measuredSeconds - md.checks.hookSeconds) > 0.005)
     errs.push(`hook.measuredSeconds (${f2(d.hook.measuredSeconds)}) does not match script.md Checks hookSeconds (${f2(md.checks.hookSeconds)})`);
-  errs.push(...narrationLimit(d.narrationSeconds, c));
+  errs.push(...narrationLimit(d.narrationSeconds, c, targetDur));
   if (md.checks.narrationSeconds !== undefined && Math.abs(d.narrationSeconds - md.checks.narrationSeconds) > 0.005)
     errs.push(`narrationSeconds (${f2(d.narrationSeconds)}) does not match script.md Checks narrationSeconds (${f2(md.checks.narrationSeconds)})`);
 
@@ -110,13 +136,59 @@ export function checkScriptJson(
     if (s.role === "body" && !(s.sources?.length)) errs.push(`scene ${s.id} (body) has no sources`);
     errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd));
     if (s.illustration) {
+      if (s.illustration.actors?.length) {
+        const seenActor = new Set<string>();
+        for (const actor of s.illustration.actors) {
+          if (seenActor.has(actor.id)) errs.push(`scene ${s.id}: duplicate illustration actor id "${actor.id}"`);
+          seenActor.add(actor.id);
+        }
+      }
       const pathErr = validateIllustrationPath(s.illustration.file);
       if (pathErr) {
         errs.push(`illustration (scene ${s.id}): ${pathErr}`);
       } else if (ctx.readAsset) {
         const raw = ctx.readAsset(s.illustration.file);
         if (raw === null) errs.push(`illustration (scene ${s.id}): missing file ${s.illustration.file}`);
-        else errs.push(...validateSvg(raw).map(m => `illustration (scene ${s.id}): ${m}`));
+        else {
+          errs.push(...validateSvg(raw).map(m => `illustration (scene ${s.id}): ${m}`));
+          for (const actor of s.illustration.actors ?? []) {
+            const bodyRe = new RegExp(`\\bid\\s*=\\s*["']${actor.id}-body["']`);
+            const childRe = new RegExp(`\\bid\\s*=\\s*["']${actor.id}-(?:torso|head|eyes|arm-l|arm-r)["']`);
+            if (!bodyRe.test(raw) || !childRe.test(raw)) {
+              errs.push(`illustration (scene ${s.id}): missing rigged SVG groups for actor "${actor.id}" (need id="${actor.id}-body" with head/torso/arms inside)`);
+            } else {
+              // Verify arms & head are nested inside char-N-body (never orphaned siblings that detach on body tilt)
+              const bodyStart = raw.search(new RegExp(`<g\\b[^>]*\\bid\\s*=\\s*["']${actor.id}-body["']`));
+              if (bodyStart !== -1) {
+                let depth = 0;
+                let bodyEnd = raw.length;
+                const tagRe = /<(\/?)g\b[^>]*>/gi;
+                tagRe.lastIndex = bodyStart;
+                let tm: RegExpExecArray | null;
+                while ((tm = tagRe.exec(raw)) !== null) {
+                  const selfClosing = /\/>\s*$/.test(tm[0]);
+                  if (tm[1] === "/") depth--;
+                  else if (!selfClosing) depth++;
+                  if (depth === 0) { bodyEnd = tm.index + tm[0].length; break; }
+                }
+                const outside = raw.slice(0, bodyStart) + raw.slice(bodyEnd);
+                const orphanRe = new RegExp(`\\bid\\s*=\\s*["'](${actor.id}-(?:torso|head|eyes|arm-l|arm-r))["']`);
+                const om = outside.match(orphanRe);
+                if (om) {
+                  errs.push(`illustration (scene ${s.id}): "${om[1]}" must be nested inside "${actor.id}-body" so joints never detach`);
+                }
+              }
+            }
+          }
+          // Validate optional data-pivot="x y" attributes on SVG groups
+          const pivotAttrRe = /\bdata-pivot\s*=\s*["']([^"']*)["']/gi;
+          let pm: RegExpExecArray | null;
+          while ((pm = pivotAttrRe.exec(raw)) !== null) {
+            if (!/^\s*-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s*$/.test(pm[1]!)) {
+              errs.push(`illustration (scene ${s.id}): invalid data-pivot="${pm[1]}" (expected "x y" numbers in viewBox units)`);
+            }
+          }
+        }
       }
     }
     if (s.blender) {
@@ -164,7 +236,7 @@ export function checkScriptJson(
   const tags = new Set(m.hashtags.map(h => h.toLowerCase()));
   for (const h of c.channel.hashtagsAlways) if (!tags.has(h.toLowerCase())) errs.push(`metadata.hashtags is missing ${h}`);
   const tw = words(m.thumbnailText).length;
-  if (tw > 4) errs.push(`metadata.thumbnailText is ${tw} words; limit 4`);
+  if (tw > 10) errs.push(`metadata.thumbnailText is ${tw} words; limit 10`);
   if (!/^Sources:/m.test(m.description)) errs.push('metadata.description needs a "Sources:" list');
 
   return errs;

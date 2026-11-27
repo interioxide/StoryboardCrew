@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, isQuestion, countWords } from "../../src/script/checks.js";
+import { checkScriptMd, checkScriptJson, isQuestion, countWords, parseBriefDuration } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 
@@ -78,7 +78,7 @@ test("unknown pose fails", () => has(jsonErrs(j => { j.scenes[1].pose = "dancing
 test("missing #shorts hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#history", "#london", "#fire"]; }), /#shorts/));
 test("too many hashtags fails", () => has(jsonErrs(j => { j.metadata.hashtags.push("#a", "#b", "#c"); }), /hashtags/));
 test("long title fails", () => has(jsonErrs(j => { j.metadata.title = "x".repeat(71); }), /title/));
-test("long thumbnail text fails", () => has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five"; }), /thumbnail/));
+test("long thumbnail text fails", () => has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five six seven eight nine ten eleven"; }), /thumbnail/));
 test("description without Sources fails", () => has(jsonErrs(j => { j.metadata.description = "No list."; }), /Sources:/));
 test("missing metadata is a shape error naming the field", () => has(jsonErrs(j => { delete j.metadata; }), /metadata/));
 test("not an object is a shape error", () => {
@@ -139,4 +139,97 @@ test("duplicate character positions in a scene are reported", () => {
     }),
     /scene s2:.*duplicate character position "left"/i,
   );
+});
+
+test("illustration actors pass when matching char-N SVG groups exist", () => {
+  const riggedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><g id="char-1-body"><g id="char-1-head"><g id="char-1-eyes"/></g><g id="char-1-arm-l"/><g id="char-1-arm-r"/></g></g></svg>`;
+  expect(
+    jsonErrsWithAssets(
+      j => {
+        j.scenes[1].illustration = {
+          file: "assets/s2.svg",
+          alt: "Rigged scene",
+          actors: [{ id: "char-1", action: "haul_pull", facing: "right" }],
+        };
+      },
+      { "assets/s2.svg": riggedSvg },
+    ),
+  ).toEqual([]);
+});
+
+test("missing rigged SVG groups for declared illustration actor fails validation", () => {
+  has(
+    jsonErrsWithAssets(
+      j => {
+        j.scenes[1].illustration = {
+          file: "assets/s2.svg",
+          alt: "Unrigged scene",
+          actors: [{ id: "char-1", action: "type_tap" }],
+        };
+      },
+      { "assets/s2.svg": VALID_SVG },
+    ),
+    /missing rigged SVG groups for actor "char-1"/i,
+  );
+});
+
+test("duplicate illustration actor IDs in a scene are reported", () => {
+  has(
+    jsonErrs(j => {
+      j.scenes[1].illustration = {
+        file: "assets/s2.svg",
+        alt: "Duplicate actors",
+        actors: [
+          { id: "char-1", action: "cheer_pump" },
+          { id: "char-1", action: "hype_stride" },
+        ],
+      };
+    }),
+    /duplicate illustration actor id "char-1"/i,
+  );
+});
+
+test("orphaned actor arm outside char-N-body fails validation", () => {
+  const orphanSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><g id="char-1-body"><g id="char-1-head"/></g><g id="char-1-arm-r"/></g></svg>`;
+  has(
+    jsonErrsWithAssets(
+      j => {
+        j.scenes[1].illustration = {
+          file: "assets/s2.svg",
+          alt: "Orphan arm",
+          actors: [{ id: "char-1", action: "polish_scrub" }],
+        };
+      },
+      { "assets/s2.svg": orphanSvg },
+    ),
+    /"char-1-arm-r" must be nested inside "char-1-body"/i,
+  );
+});
+
+test("invalid data-pivot format fails validation", () => {
+  const badPivotSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><g id="char-1-body"><g id="char-1-arm-l" data-pivot="center top"/></g></g></svg>`;
+  has(
+    jsonErrsWithAssets(
+      j => {
+        j.scenes[1].illustration = {
+          file: "assets/s2.svg",
+          alt: "Bad pivot",
+          actors: [{ id: "char-1", action: "work_point" }],
+        };
+      },
+      { "assets/s2.svg": badPivotSvg },
+    ),
+    /invalid data-pivot/i,
+  );
+});
+
+test("custom targetDurationSeconds scales narration and word limits cleanly", () => {
+  expect(parseBriefDuration("# Brief\n\nTopic: Test\nDuration: 180s\n")).toBe(180);
+  expect(parseBriefDuration("# Brief\n\nTopic: Test\n")).toBeUndefined();
+  const md = approvedMd();
+  md.beats = [{ ...md.beats[0], text: Array(250).fill("word").join(" ") }];
+  md.checks = { hookSeconds: 2.5, narrationSeconds: 115, words: countWords([md.hook, ...md.beats.map(b => b.text), md.outro ?? ""]) };
+  // Recompute hash via valid check on 180s target (should NOT complain about 150-word or 58s default limits)
+  const errs = checkScriptMd(md, { channel, researchMd, targetDurationSeconds: 180 });
+  expect(errs.filter(e => /words; limit|narration is .* s; limit/i.test(e))).toEqual([]);
 });

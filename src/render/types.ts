@@ -1,5 +1,5 @@
 import type { StyleBible } from "../config/styleBibleTypes.js";
-import type { CharacterSpec, IllustrationSpec, Scene3dSpec } from "../script/scriptJson.js";
+import type { CharacterSpec, IllustrationActorSpec, IllustrationSpec, Scene3dSpec } from "../script/scriptJson.js";
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
@@ -18,7 +18,11 @@ export type StudioSfxName =
   | "fact_ding"
   | "opener"
   | "loop_end";
-export type SceneIllustrationPlan = { svg: string; motion: IllustrationSpec["motion"] };
+export type SceneIllustrationPlan = {
+  svg: string;
+  motion: IllustrationSpec["motion"];
+  actors?: IllustrationActorSpec[];
+};
 
 export type ScenePlan = {
   id: string;
@@ -85,6 +89,12 @@ export type RenderPlan = {
   sfxVolume: number;
   style: PlanStyle;
   thumbnailText: string;
+  /** Optional logo image path inside public dir (e.g. "thumb-logo.svg") overlaid cleanly on Thumbnail. */
+  thumbnailLogo?: string;
+  /** Optional channel logo path inside public dir (e.g. "logo.png") for top-right watermark. */
+  channelLogo?: string;
+  /** Channel display name from config/channel.json for outro branding. */
+  channelName?: string;
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
   heroIllustration?: { svg: string; bgColor: string };

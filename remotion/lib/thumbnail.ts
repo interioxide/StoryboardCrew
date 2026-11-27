@@ -14,12 +14,33 @@ const PUNCH_WORDS = new Set([
 
 const cleanWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** Splits a 1–4 word thumbnail headline into 1 or 2 visually balanced lines (never 3). */
+/** Splits a thumbnail headline (1–10 words) into 1, 2, or 3 visually balanced lines. */
 export function splitThumbnailLines(text: string): string[][] {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length <= 1) return words.length ? [words] : [];
   const totalChars = words.join(" ").length;
   if (words.length === 2 && totalChars <= 10) return [words];
+
+  // For long topic headlines (6+ words and >30 chars), split into 3 balanced lines.
+  if (words.length >= 6 && totalChars > 30) {
+    let bestI = 1, bestJ = 2, bestScore = Infinity;
+    for (let i = 1; i < words.length - 1; i++) {
+      for (let j = i + 1; j < words.length; j++) {
+        const l1 = words.slice(0, i).join(" ").length;
+        const l2 = words.slice(i, j).join(" ").length;
+        const l3 = words.slice(j).join(" ").length;
+        const maxL = Math.max(l1, l2, l3);
+        const minL = Math.min(l1, l2, l3);
+        const score = maxL * 10 + (maxL - minL);
+        if (score < bestScore) {
+          bestScore = score;
+          bestI = i;
+          bestJ = j;
+        }
+      }
+    }
+    return [words.slice(0, bestI), words.slice(bestI, bestJ), words.slice(bestJ)];
+  }
 
   // Pick the split point that minimizes the longer line's character length
   // (preferring a slightly shorter top line on ties for pyramid framing).

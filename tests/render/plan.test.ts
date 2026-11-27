@@ -183,3 +183,11 @@ test("scripts with an outro scene keep it and get no badge", () => {
   expect(p.scenes.at(-1)!.role).toBe("outro");
   expect(p.followBadge).toBeUndefined();
 });
+
+test("custom targetDurationSeconds allows longer videos beyond 60 s", () => {
+  const s = { ...fixtureScript(), targetDurationSeconds: 180 };
+  const longAudio = fixtureAudio().map(a => ({ ...a, audioSeconds: 24 })); // 120s total across 5 scenes
+  const p = buildPlan(s, DEFAULT_STYLE, longAudio, null);
+  expect(p.durationFrames / p.fps).toBeGreaterThan(115);
+  expect(p.tightenedPercent).toBe(0);
+});

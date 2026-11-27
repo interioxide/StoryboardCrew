@@ -1,30 +1,36 @@
 import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import type { SceneIllustrationPlan } from "../src/render/types.js";
+import { actorAnimationCss } from "./lib/acting";
 import { cameraTransform, layerAnimationCss, rootSvgSizeCss } from "./lib/illustration";
 
 export type IllustrationProps = {
   sceneId: string;
   svg: string;
   motion: SceneIllustrationPlan["motion"];
+  actors?: SceneIllustrationPlan["actors"];
   revealAt: number;
   durationFrames: number;
   /** Static mode (e.g. Thumbnail) renders all layers fully visible at rest. */
   staticMode?: boolean;
   /** Full-bleed 9:16 mode (cinematic presentation). */
   fullBleed?: boolean;
+  /** True when the scene has a deliberate [freeze] beat (pauses actor movement). */
+  frozen?: boolean;
 };
 
-/** Full-canvas layered 2D SVG illustration with deterministic camera, 3-plane parallax & layer animation. */
+/** Full-canvas layered 2D SVG illustration with deterministic camera, 3-plane parallax, layer & actor animation. */
 export const Illustration: React.FC<IllustrationProps> = ({
-  sceneId, svg, motion, revealAt, durationFrames, staticMode = false, fullBleed = false,
+  sceneId, svg, motion, actors, revealAt, durationFrames, staticMode = false, fullBleed = false, frozen = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const safe = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const progress = staticMode || durationFrames <= 1 ? 0 : frame / (durationFrames - 1);
   const cam = staticMode ? { scale: 1, translateX: 0, translateY: 0 } : cameraTransform(motion, progress, frame, revealAt);
-  const css = staticMode ? rootSvgSizeCss(sceneId) : layerAnimationCss(sceneId, frame, fps, revealAt, progress);
+  const css = staticMode
+    ? rootSvgSizeCss(sceneId)
+    : `${layerAnimationCss(sceneId, frame, fps, revealAt, progress)}\n${actorAnimationCss(sceneId, actors, frame, fps, revealAt, frozen, svg)}`;
   const isFullSvg = /viewBox\s*=\s*["']0\s+0\s+1080\s+1920["']/i.test(svg);
 
   return (

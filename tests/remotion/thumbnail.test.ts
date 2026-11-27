@@ -7,6 +7,7 @@ test("splitThumbnailLines keeps 1–4 word headlines on at most 2 balanced lines
   expect(splitThumbnailLines("NO MODERN WORLD?")).toEqual([["NO", "MODERN"], ["WORLD?"]]);
   expect(splitThumbnailLines("ROME NEVER FELL?")).toEqual([["ROME", "NEVER"], ["FELL?"]]);
   expect(splitThumbnailLines("1,000 YEARS OF ROME")).toEqual([["1,000", "YEARS"], ["OF", "ROME"]]);
+  expect(splitThumbnailLines("WHY GTA VI TOOK 13 YEARS")).toEqual([["WHY", "GTA", "VI"], ["TOOK", "13", "YEARS"]]);
 });
 
 test("pickThumbnailAccentIndex highlights numbers, punch words, or the strongest noun", () => {

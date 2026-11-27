@@ -33,8 +33,11 @@ async function defaultRender2dStills(script: ScriptJson, dir: string, stillsDir:
   }
   const ch = loadChannel();
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
-  const plan = buildPlan(script, ch.style, audio, null, assets);
-  const serveUrl = await bundle({ entryPoint: "remotion/index.ts" });
+  const plan = buildPlan(script, ch.style, audio, null, assets, ch.channel.name);
+  const logoDir = resolve("logo");
+  const hasLogo = existsSync(join(logoDir, "logo.png"));
+  if (hasLogo) plan.channelLogo = "logo.png";
+  const serveUrl = await bundle({ entryPoint: "remotion/index.ts", ...(hasLogo ? { publicDir: logoDir } : {}) });
   const inputProps = plan as unknown as Record<string, unknown>;
   const comp = await selectComposition({ serveUrl, id: "Short", inputProps });
   const outFiles: string[] = [];

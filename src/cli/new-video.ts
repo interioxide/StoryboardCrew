@@ -7,23 +7,43 @@ export type NewVideoDeps = { root: string; today: string; log: (s: string) => vo
 
 export function main(argv: string[], deps: NewVideoDeps): number {
   let mode: "2d" | "3d" = "2d";
+  let duration: number | undefined;
   const topicArgs: string[] = [];
+  const parseDur = (raw: string | undefined): number | null => {
+    if (!raw) return null;
+    const n = Number(raw.replace(/s$/i, ""));
+    return Number.isInteger(n) && n >= 10 && n <= 3600 ? n : null;
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === "--mode") {
       const val = argv[++i]?.toLowerCase();
       if (val !== "2d" && val !== "3d") {
-        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d]  (--mode must be 2d or 3d)');
+        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--duration <seconds>]  (--mode must be 2d or 3d)');
         return 1;
       }
       mode = val;
     } else if (a.startsWith("--mode=")) {
       const val = a.slice(7).toLowerCase();
       if (val !== "2d" && val !== "3d") {
-        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d]  (--mode must be 2d or 3d)');
+        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--duration <seconds>]  (--mode must be 2d or 3d)');
         return 1;
       }
       mode = val;
+    } else if (a === "--duration") {
+      const n = parseDur(argv[++i]);
+      if (n === null) {
+        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--duration <seconds>]  (--duration must be an integer 10–3600)');
+        return 1;
+      }
+      duration = n;
+    } else if (a.startsWith("--duration=")) {
+      const n = parseDur(a.slice(11));
+      if (n === null) {
+        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--duration <seconds>]  (--duration must be an integer 10–3600)');
+        return 1;
+      }
+      duration = n;
     } else {
       topicArgs.push(a);
     }
@@ -31,14 +51,15 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   const topic = topicArgs.join(" ").trim();
   const base = slugify(topic);
   if (!topic || !base) {
-    deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d]  (topic must contain letters or numbers)');
+    deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--duration <seconds>]  (topic must contain letters or numbers)');
     return 1;
   }
   const videos = join(deps.root, "videos");
   const slug = uniqueSlug(base, s => existsSync(join(videos, s)));
   const dir = join(videos, slug);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\nMode: ${mode}\nDate: ${deps.today}\n`);
+  const durationLine = duration !== undefined ? `Duration: ${duration}s\n` : "";
+  writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\nMode: ${mode}\n${durationLine}Date: ${deps.today}\n`);
   deps.log(slug);
   return 0;
 }

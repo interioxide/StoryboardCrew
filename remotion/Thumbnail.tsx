@@ -11,21 +11,21 @@ import { FONT, FONT_FAMILY } from "./theme";
 
 const THUMB_ACCENT = "#FFE14D";
 
-/** Compact 1–2 line thumbnail headline with accent-colored punch word that stays clear of the hero subject. */
+/** Compact 1–3 line thumbnail headline with accent-colored punch word that stays clear of the hero subject. */
 const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string }> = ({ text, color, outline }) => {
-  const lines = splitThumbnailLines(text);
+  const lines = splitThumbnailLines(text.toUpperCase());
   const flatWords = lines.flat();
   const accentIdx = pickThumbnailAccentIndex(flatWords);
   const maxWidth = 960;
-  const maxLineHeight = lines.length === 1 ? 190 : 142;
+  const maxLineHeight = lines.length === 1 ? 185 : lines.length === 2 ? 132 : 98;
 
   const widthOf = (line: string, size: number) =>
     measureText({ text: line, fontFamily: FONT_FAMILY, fontSize: size, fontWeight: "900" }).width;
 
   const measure = (size: number) =>
     Math.max(0, ...lines.map(words => widthOf(words.join(" "), size) * 1.06));
-  const { size } = fitFontSize(measure, maxWidth, maxLineHeight, 68);
-  const strokeWidth = Math.max(12, Math.round(size * 0.12));
+  const { size } = fitFontSize(measure, maxWidth, maxLineHeight, 54);
+  const strokeWidth = Math.max(10, Math.round(size * 0.12));
 
   let wordCursor = 0;
   return (
@@ -129,16 +129,43 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(180deg, rgba(15,18,28,0.56) 0%, rgba(15,18,28,0.24) 26%, rgba(15,18,28,0) 48%)",
+            "linear-gradient(180deg, rgba(15,18,28,0.62) 0%, rgba(15,18,28,0.28) 28%, rgba(15,18,28,0) 50%)",
         }}
       />
+      {plan.thumbnailLogo && (
+        <div
+          style={{
+            position: "absolute",
+            top: 520,
+            left: 110,
+            width: 860,
+            height: 680,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background:
+              "radial-gradient(ellipse 68% 62% at 50% 50%, rgba(22,16,38,0.92) 0%, rgba(22,16,38,0.68) 56%, rgba(22,16,38,0) 82%)",
+          }}
+        >
+          <Img
+            src={staticFile(plan.thumbnailLogo)}
+            style={{
+              maxWidth: "88%",
+              maxHeight: "88%",
+              objectFit: "contain",
+              filter:
+                "drop-shadow(0 18px 28px rgba(0,0,0,0.75)) drop-shadow(0 0 26px rgba(255,79,123,0.45))",
+            }}
+          />
+        </div>
+      )}
       <div
         style={{
           position: "absolute",
-          top: 220,
+          top: 175,
           left: 60,
           width: 960,
-          height: 300,
+          height: 330,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
