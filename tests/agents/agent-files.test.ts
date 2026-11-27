@@ -168,3 +168,8 @@ test("CLAUDE.md, AGENTS.md, specialist agents, commands, and supporting docs sta
 test("publisher ends the description with the channel's outro line as the call to action", () => {
   expect(read(".claude/agents/publisher.md")).toMatch(/channel\.outroLine/);
 });
+test("scriptwriter keeps the hook as close as possible to the topic", () => {
+  const t = read(".claude/agents/scriptwriter.md");
+  expect(t).toMatch(/Stay as close as possible to the topic/i);
+  expect(t).toMatch(/verbatim/i);
+});
