@@ -39,6 +39,14 @@ test("cached timings are reused when the key matches", async () => {
   await sceneTimings([item("hi", 1, "k2")], { dir, transcribe, force: true, log: () => {} });
   expect(calls).toBe(3);
 });
+test("display narration change invalidates timing cache even with same voice key", async () => {
+  const dir = tmp();
+  const transcribe = async () => [wt("thirty", 0, 500), wt("tons", 500, 900)];
+  const [a] = await sceneTimings([item("thirty tons", 1, "same")], { dir, transcribe, force: false, log: () => {} });
+  const [b] = await sceneTimings([item("30 tons", 1, "same")], { dir, transcribe, force: false, log: () => {} });
+  expect(a!.words.map(w => w.text)).toEqual(["thirty", "tons"]);
+  expect(b!.words.map(w => w.text)).toEqual(["30", "tons"]);
+});
 test("transcribe always gets an absolute path (whisper.cpp runs in its own folder)", async () => {
   const seen: string[] = [];
   await sceneTimings([{ ...item("hi", 1), wav16k: "videos/x/render/voice-16k/s1.wav" }],

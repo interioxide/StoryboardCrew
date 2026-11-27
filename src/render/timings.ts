@@ -8,13 +8,13 @@ type Cached = { key: string; words: WordTiming[]; matchRatio: number };
 export type TimingItem = { id: string; narration: string; wav16k: string; audioSeconds: number; key: string };
 export type TimingOpts = { dir: string; transcribe: Transcribe; force: boolean; log: (s: string) => void };
 
-/** Word timings per scene, cached in <dir>/timings.json by voice key + whisper model. */
+/** Word timings per scene, cached in <dir>/timings.json by voice key + whisper model + display narration. */
 export async function sceneTimings(items: TimingItem[], o: TimingOpts): Promise<SceneAudio[]> {
   const path = join(o.dir, "timings.json");
   const cache: Record<string, Cached> = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
   const out: SceneAudio[] = [];
   for (const it of items) {
-    const key = `${it.key}|${WHISPER.model}`;
+    const key = `${it.key}|${WHISPER.model}|${it.narration}`;
     let c = cache[it.id];
     if (o.force || !c || c.key !== key) {
       const heard = await o.transcribe(resolve(it.wav16k));
