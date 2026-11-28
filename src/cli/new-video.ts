@@ -2,12 +2,14 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { slugify, uniqueSlug } from "../video/slug.js";
+import { assertChannelExists } from "../config/channels.js";
 
 export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void };
 
 export function main(argv: string[], deps: NewVideoDeps): number {
   let mode: "2d" | "3d" | "2.5d" = "2.5d";
   let duration: number | undefined;
+  let channel: string | undefined;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
     if (!raw) return null;
@@ -44,6 +46,16 @@ export function main(argv: string[], deps: NewVideoDeps): number {
         return 1;
       }
       duration = n;
+    } else if (a === "--channel" || a.startsWith("--channel=")) {
+      const id = a === "--channel" ? argv[++i] : a.slice(10);
+      try {
+        if (!id) throw new Error('Usage: npm run new-video -- "<topic>" --channel <id>');
+        assertChannelExists(id);
+      } catch (e) {
+        deps.err((e as Error).message);
+        return 1;
+      }
+      channel = id;
     } else {
       topicArgs.push(a);
     }
@@ -59,7 +71,8 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   const dir = join(videos, slug);
   mkdirSync(dir, { recursive: true });
   const durationLine = duration !== undefined ? `Duration: ${duration}s\n` : "";
-  writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\nMode: ${mode}\n${durationLine}Date: ${deps.today}\n`);
+  const channelLine = channel !== undefined ? `Channel: ${channel}\n` : "";
+  writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\nMode: ${mode}\n${channelLine}${durationLine}Date: ${deps.today}\n`);
   deps.log(slug);
   return 0;
 }

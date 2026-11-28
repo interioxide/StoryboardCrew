@@ -174,13 +174,12 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
 
 | Variable | What it's for |
 |---|---|
-| `CHANNEL_CONFIG` | Use another channel file, e.g. `config/channel.tl.json` for the Tagalog channel |
 | `BLENDER_BIN` | Full path to Blender if it isn't found automatically |
 | `ELEVENLABS_API_KEY` | Only when `voice.engine` is `"elevenlabs"` |
 
 ## Quick start: your first video
 
-1. **Set your channel:** edit `config/channel.json` (name, audience, voice, outro line). See [Configuration](#configuration).
+1. **Set your channel:** edit `channels/<id>/channel.json` (name, audience, voice, outro line). See [Configuration](#configuration).
 2. **Make the script** in your AI tool. In Claude Code:
    ```
    /make-video "why the Titanic sank"
@@ -200,7 +199,7 @@ In Claude Code, `/new-short "<topic>"` runs all of this end to end, including th
 
 Two files control everything. No agent or component has a name, color or timing written into it.
 
-### `config/channel.json`: who you are
+### `channels/<id>/channel.json`: who you are
 
 Your channel, mascot and voice. It ships with placeholders (`Curious Bits` and `Pip`), so replace them before your first real video.
 
@@ -234,7 +233,7 @@ Your channel, mascot and voice. It ships with placeholders (`Curious Bits` and `
 
 A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option: expected one of "in-character"|"narrator"`.
 
-**Colors and mix levels:** Add a `"style"` section to `config/channel.json`. Every field is optional, and these are the defaults:
+**Colors and mix levels:** Add a `"style"` section to `channels/<id>/channel.json`. Every field is optional, and these are the defaults:
 
 ```jsonc
 "style": {
@@ -249,18 +248,18 @@ A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option:
 
 The host is drawn in code (`remotion/mascot/`, `remotion/characters/`) and lip-synced to the voice. Scene templates live in `remotion/templates/`.
 
-To run a second channel (for example the Tagalog one in `config/channel.tl.json`), point the commands at it: `CHANNEL_CONFIG=config/channel.tl.json npm run video -- …`.
+Each channel lives in its own folder, `channels/<id>/` (`channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`); `channels/index.json` names the default. `/make-video` asks which channel a video is for and records it in the video (`Channel:` in `brief.md`, `"channel"` in `script.json`), so `validate`, `measure-hook`, `video`, `check-scenes` and `qa` all follow it with no extra flags. Make a new channel with `/new-channel`; check them all with `npm run validate-channel`.
 
 ### Using ElevenLabs TTS (optional)
 
-Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in. If you prefer **ElevenLabs**, set your API key in the environment and switch `voice.engine` to `"elevenlabs"` in `config/channel.json`:
+Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in. If you prefer **ElevenLabs**, set your API key in the environment and switch `voice.engine` to `"elevenlabs"` in `channels/<id>/channel.json`:
 
 1. Copy `.env.example` to `.env` (git-ignored) and add your API key:
    ```dotenv
    ELEVENLABS_API_KEY=sk_...
    ```
    *(Or export `ELEVENLABS_API_KEY` in your shell — shell variables take precedence over `.env`.)*
-2. Update the `"voice"` block in `config/channel.json` with your ElevenLabs Voice ID (find it in the ElevenLabs dashboard under **Voices**):
+2. Update the `"voice"` block in `channels/<id>/channel.json` with your ElevenLabs Voice ID (find it in the ElevenLabs dashboard under **Voices**):
    ```json
    "voice": {
      "engine": "elevenlabs",
@@ -277,7 +276,7 @@ Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in
 
 > **Licensing note:** ElevenLabs' Free plan (~10,000 credits/month) is **non-commercial only** (testing/personal use, with attribution). Monetized YouTube/Reels/TikTok videos require a paid ElevenLabs plan, or stick with local **Kokoro** for free commercial use.
 
-### `config/style_bible.yaml`: how it looks and sounds
+### `channels/<id>/style_bible.yaml`: how it looks and sounds
 
 The single source of truth for the house style: canvas, safe zones (where platform buttons cover the frame), camera presets, pacing (a visual change every 1.5–3 s, a re-hook at 40–55 %), captions (Montserrat Black, at most 5 words on screen), audio levels (−14 LUFS), CPU-safety `render_flags` and accessibility limits. The QA gate checks videos against the same file.
 
@@ -288,7 +287,7 @@ Related presets live next to it:
 | `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_document`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact` |
 | `config/expressions.yaml`, `config/poses.yaml` | the host's expressions and poses |
 | `config/rig.json` | the host's puppet rig and costume slots (check with `npm run validate-rig`) |
-| `config/pronunciation.yaml` | how the voice should say names and tricky words |
+| `channels/<id>/pronunciation.yaml` | how the voice should say names and tricky words |
 
 More detail: `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md` (inline script tags), `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.
 
@@ -461,7 +460,7 @@ The agents run most of these; you can too.
 | `npm run validate-rig [config/rig.json]` | Checks the host rig, expressions and poses |
 | `npm test` / `npm run typecheck` | Unit tests and type checks. `KOKORO_E2E=1 npm test` also runs the real voice; `RENDER_E2E=1 npm test` also renders for real. |
 
-Any command can use another channel file: `CHANNEL_CONFIG=config/channel.tl.json npm run video -- …` (PowerShell: `$env:CHANNEL_CONFIG="config/channel.tl.json"; npm run video -- …`), or set it in `.env`.
+A video's commands use the channel recorded in that video (default: `channels/index.json`). To time a loose hook line for a specific channel's voice: `npm run measure-hook -- --channel <id> "<hook>"`.
 
 ### Slash commands (Claude Code)
 
@@ -523,7 +522,7 @@ docs/                                style, script syntax, character bible, asse
 | Problem | Fix |
 |---|---|
 | `Kokoro unavailable: …` (exit 2) | First run needs internet to download the model into `.cache/`. Check FFmpeg is installed (`ffprobe -version`). |
-| `config/channel.json is invalid: …` (exit 3) | Fix the field named in the message. |
+| `channels/<id>/channel.json is invalid: …` (exit 3) | Fix the field named in the message. |
 | `Checks are stale` | The narration changed after measuring. Run `npm run measure-hook -- --full …` and copy its 4 lines into `## Checks`. |
 | `source … is not in research.md` | The script cites a URL the researcher didn't record. Add it to research (with the page opened) or remove it from the beat. |
 | `scene narration differs from approved script.md` | Someone changed the approved text. The run returns to approval. |

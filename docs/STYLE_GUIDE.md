@@ -1,6 +1,6 @@
 # 2D Visual, Motion & Audio Style Guide
 
-Human-readable companion to [`config/style_bible.yaml`](../config/style_bible.yaml). **Never hardcode numbers from this guide in code** — always read `config/style_bible.yaml`.
+Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/style_bible.yaml). **Never hardcode numbers from this guide in code** — always read `channels/<id>/style_bible.yaml`.
 
 ## 1. Canvas & Safe Zones (9:16 Vertical)
 - **Canvas:** `1080×1920`, internal animation rhythm `24 fps` exported at `30 fps`.
@@ -28,4 +28,4 @@ Human-readable companion to [`config/style_bible.yaml`](../config/style_bible.ya
 
 ## 5. Captions & Audio
 - **Captions:** `Montserrat Black` (free Google Font), `≤ 5` words on screen, mid-screen (`y = 62%`), `8px` dark stroke, `*keyword*` + active-word highlight in `#FFE14D`.
-- **Audio:** Locked TTS profile + `config/pronunciation.yaml`, broadcast voice chain (`80 Hz` HPF, `250 Hz` mud cut, `4 kHz` presence lift, de-ess, `3.5:1` comp, limiter, silence gap trim `> 0.3s`), SFX `1` frame early with `≥ 90 Hz` low-cut & variant pitch rotation, sidechain music ducking (`-25` to `-18 dB`), two-pass `loudnorm` to **`-14 LUFS` / `-1 dBTP` @ `48 kHz`**.
+- **Audio:** Locked TTS profile + `channels/<id>/pronunciation.yaml`, broadcast voice chain (`80 Hz` HPF, `250 Hz` mud cut, `4 kHz` presence lift, de-ess, `3.5:1` comp, limiter, silence gap trim `> 0.3s`), SFX `1` frame early with `≥ 90 Hz` low-cut & variant pitch rotation, sidechain music ducking (`-25` to `-18 dB`), two-pass `loudnorm` to **`-14 LUFS` / `-1 dBTP` @ `48 kHz`**.

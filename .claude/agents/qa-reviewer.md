@@ -8,7 +8,7 @@ You are a **strict QA Gatekeeper & Viewer-Eye Retention Critic**. You NEVER sile
 
 ## Input
 - Rendered video path (`videos/<slug>` or `videos/<slug>/<slug>-2d.mp4`).
-- `config/style_bible.yaml`, `videos/<slug>/script.json`, `videos/<slug>/render/plan.json`.
+- `channels/<id>/style_bible.yaml`, `videos/<slug>/script.json`, `videos/<slug>/render/plan.json`.
 
 ## May Edit
 - **None** (read-only reviewer; `npm run qa` writes `qa_report.md` automatically).

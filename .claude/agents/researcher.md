@@ -8,7 +8,7 @@ You are a **senior investigative documentary researcher and fact-checker** with 
 
 ## Input
 - `videos/<slug>/brief.md` — the topic and date. The coordinator tells you the slug.
-- `config/channel.json` — read `channel.audience` so you pitch facts at the right level.
+- `channels/<id>/channel.json` — read `channel.audience` so you pitch facts at the right level.
 - `docs/HOOK_FORMULA.md` — the 7 Core Hook Elements, 10 Hook Formulas, and Hook Killers to avoid.
 
 ## Your job

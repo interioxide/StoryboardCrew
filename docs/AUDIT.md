@@ -39,7 +39,7 @@ Topic / Prompt
 | Area | Files | Responsibility |
 |---|---|---|
 | **CLI entry points** | `src/cli/{new-video,measure-hook,validate,check-scenes,video,setup-render,catalog-models}.ts` | Video scaffolding, Kokoro hook/narration measurement, validation, contact sheets, deterministic render |
-| **Config** | `config/channel.json`, `config/channel.tl.json`, `config/templates.json`, `src/config/{channel,style,templates}.ts` | Channel identity, voice ID, word/duration limits, palette defaults, template registry |
+| **Config** | `channels/<id>/channel.json`, `channels/<id>/channel.json`, `config/templates.json`, `src/config/{channel,style,templates}.ts` | Channel identity, voice ID, word/duration limits, palette defaults, template registry |
 | **Script & timeline format** | `src/script/{scriptMd,scriptJson,checks,svg,blender,urls}.ts`, `src/render/{plan,types,format}.ts` | Markdown script parser, Zod `ScriptJsonSchema`, `RenderPlan` (`width=1080, height=1920, fps=30`) |
 | **Characters & rigs** | `remotion/characters/{Character,CharacterCast,props}.tsx`, `remotion/mascot/` | Hardcoded inline SVG body parts, 6 expressions, 10 actions, 6 costumes, basic `isBlinking()` + sinusoidal bob |
 | **2D Illustration & Motion** | `remotion/Illustration.tsx`, `remotion/lib/{illustration,motion,thumbnail,fit}.ts` | Scoped SVG layer CSS animation (`layer-bg/mid/main/accent-1/2/pulse/arrows/spin/drop/split-*`), camera zoom/pan/shake |
@@ -60,7 +60,7 @@ Topic / Prompt
 
 - **100% free & local CPU-only stack:** Node/TSX, Remotion, FFmpeg/ffprobe, Kokoro TTS, Whisper.cpp — zero paid APIs or GPU requirements.
 - **Deterministic render separation:** No AI executes at render time (`npm run video` is repeatable from `script.json`).
-- **Channel identity decoupling:** `config/channel.json` isolates channel/mascot names; `tests/agents/agent-files.test.ts` enforces zero hardcoding in prompts.
+- **Channel identity decoupling:** `channels/<id>/channel.json` isolates channel/mascot names; `tests/agents/agent-files.test.ts` enforces zero hardcoding in prompts.
 - **Fast 2D layered SVG animation:** 3-plane parallax, snappy spring popovers, `#layer-spin`, `#layer-drop`, `#layer-split-left`/`right`.
 - **Strong captions & thumbnail baseline:** Word-level Whisper alignment with bright yellow active-word highlighting, 2-line accented `Thumbnail.tsx`, social-media safe zones.
 - **Per-scene TTS caching & −14 LUFS mastering:** Cached by voice+narration hash in `voice-index.json`, output normalized to −14 LUFS / −1 dBTP at 48 kHz AAC.
@@ -72,7 +72,7 @@ Topic / Prompt
 
 | Rank | Gap | Retention Impact | Speed Impact | Current State |
 |---|---|---|---|---|
-| **1** | **No machine-readable `config/style_bible.yaml`** | High (inconsistent pacing, safe zones, audio, captions) | Very High (values hardcoded in 8+ TS files) | Scattered across `theme.ts`, `format.ts`, `Captions.tsx`, `finish.ts`, `illustration.ts` |
+| **1** | **No machine-readable `channels/<id>/style_bible.yaml`** | High (inconsistent pacing, safe zones, audio, captions) | Very High (values hardcoded in 8+ TS files) | Scattered across `theme.ts`, `format.ts`, `Captions.tsx`, `finish.ts`, `illustration.ts` |
 | **2** | **No automated post-render QA gate (`qa/validate`)** | Very High (dead stretches, LUFS drift, flash risk, static holds slip through) | High (manual frame-by-frame inspection) | Only checks `duration <= 60s` and stream count in `finish.ts` |
 | **3** | **Basic audio chain & SFX** | Very High (flat voice, repetitive 3-SFX set, single-pass loudnorm, no pronunciation dictionary, no sidechain music ducking or sonic branding) | High (no inline `[sting]`/`[riser]`/`[pause]`/`[ambience]` tags) | `trimSilence` only; 3 fixed lavfi SFX; no voice EQ/comp/de-ess or `pronunciation.yaml` |
 | **4** | **No inline script performance tags (`[expr][pose] *emphasis*`)** | Very High (misses accent beats, emotional shifts, and emphasis highlights) | Very High (manual JSON editing for acting/emphasis) | Plain narration strings only |
@@ -87,7 +87,7 @@ Topic / Prompt
 ## 5. Risks & Mitigations
 
 1. **Licensing Risk (Critical):** Public-domain cutouts, CC0 character parts, SFX, and music have no automated attribution ledger. **Mitigation:** Introduce `assets/LICENSES.csv` + strict validator check that fails render/QA if any cutout or media asset lacks `license` + `source_url`, and auto-generate the description's attribution block.
-2. **CPU Render Time Risk:** Adding film grain, motion-blur filters, heavy SVG filters, or multi-layer FX on a CPU-only machine can double Remotion Chromium frame times. **Mitigation:** Keep effects pure CSS/SVG transforms or lightweight pre-generated tile patterns, benchmark CPU render time before & after, and put expensive visual effects behind config flags in `config/style_bible.yaml`.
+2. **CPU Render Time Risk:** Adding film grain, motion-blur filters, heavy SVG filters, or multi-layer FX on a CPU-only machine can double Remotion Chromium frame times. **Mitigation:** Keep effects pure CSS/SVG transforms or lightweight pre-generated tile patterns, benchmark CPU render time before & after, and put expensive visual effects behind config flags in `channels/<id>/style_bible.yaml`.
 3. **Missing Optional Binary (`rhubarb`):** `rhubarb` is not installed on this host yet. **Mitigation:** Integrate real `rhubarb` CLI execution (JSON output) when installed, with a deterministic, zero-cost Preston Blair A–H+X phonetic/energy post-processor fallback so CPU renders never break even before `rhubarb` is installed.
 4. **Optional Cartoon Host Constraint:** The cartoon host character must remain **optional** (only applied when requested in `/make-video`), so all puppet-rig, alive-layer, and host-template features must activate cleanly per scene/script without forcing the host onto non-host cinematic videos.
 5. **Backwards Compatibility:** Existing `script.json` videos and all 280 existing Vitest tests (including `tests/agents/agent-files.test.ts` channel-identity checks) must continue passing without wholesale rewrites.

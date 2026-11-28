@@ -83,7 +83,7 @@ The thumbnail **teases** the idea. The title **explains** it. Together they crea
 |---|---|---|
 | **Anton** | Tall, condensed, heavy | Short punchy text |
 | **Bebas Neue** | Clean, all caps | Numbers and labels |
-| **Montserrat Black** | Wide, very bold | General use (default in `config/style_bible.yaml`) |
+| **Montserrat Black** | Wide, very bold | General use (default in `channels/<id>/style_bible.yaml`) |
 | **Luckiest Guy** | Playful, cartoon | Fun or comedic topics |
 
 Pick **1–2 fonts** and use them consistently across every thumbnail so the channel looks recognizable.
@@ -92,7 +92,7 @@ Pick **1–2 fonts** and use them consistently across every thumbnail so the cha
 
 ## Colors
 
-Use the channel's locked brand colors from `config/style_bible.yaml` / `config/channel.json` with high-contrast text:
+Use the channel's locked brand colors from `channels/<id>/style_bible.yaml` / `channels/<id>/channel.json` with high-contrast text:
 
 | Element | Suggested Color |
 |---|---|

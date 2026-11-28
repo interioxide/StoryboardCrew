@@ -6,7 +6,7 @@ Each step is independently shippable, covered by unit tests, leaves the existing
 
 ## Step 1 — Phase 1: Style Bible Single Source of Truth
 - Add `js-yaml` + `@fontsource/montserrat` (free open-source).
-- Create `config/style_bible.yaml` containing canvas, safe zones, character tokens (`TODO(Mac)` where owner choice applies), 24fps timing tokens, alive-layer, pacing, captions, audio chain, and accessibility limits.
+- Create `channels/<id>/style_bible.yaml` containing canvas, safe zones, character tokens (`TODO(Mac)` where owner choice applies), 24fps timing tokens, alive-layer, pacing, captions, audio chain, and accessibility limits.
 - Build `src/config/styleBible.ts` (Zod-validated loader with frame conversion helpers for 24/30 fps) and `remotion/lib/styleBible.ts` (pure runtime constants/helpers synced from config).
 - Wire `Captions.tsx`, `theme.ts`, `format.ts`, and `finish.ts` to read from the style bible rather than hardcoded magic numbers.
 - **Tests:** `tests/config/style-bible.test.ts`.
@@ -36,7 +36,7 @@ Each step is independently shippable, covered by unit tests, leaves the existing
 
 ## Step 5 — Phase 2.9, 2.10 & 2.11: Captions, Pro Audio Chain, License Ledger & Platform Export
 - Upgrade `remotion/captions/Captions.tsx` & `src/render/captions.ts`: Montserrat Black font, configurable `max_words_on_screen` (≤5), `position_y_pct` (`0.62`, strictly above bottom safe zone & clear of right safe zone), `stroke_px`, and `*keyword*` highlighting.
-- Create `config/pronunciation.yaml` and `src/tts/pronunciation.ts` (pre-TTS phonetic substitution for historical names/places).
+- Create `channels/<id>/pronunciation.yaml` and `src/tts/pronunciation.ts` (pre-TTS phonetic substitution for historical names/places).
 - Upgrade `src/render/ffmpeg.ts`, `src/render/voice.ts`, `src/render/sfx.ts`, and `src/render/finish.ts`:
   - Voice EQ/dynamics chain (`highpass=80`, light `250 Hz` mud cut, `4 kHz` presence lift, de-ess, `3.5:1` compressor, limiter, silence gap trim > `0.3s` respecting `[pause]`).
   - Expanded SFX auto-placement (`pop`, `whoosh`, `impact`, `cartoon`, `sting`, `riser`, `record_scratch`, `fact_ding`, `opener`, `loop_end`) placed `sfx_sync_lead_frames` early, with 3–4 pitched variants per category and `sfx_lowcut_hz` highpass.

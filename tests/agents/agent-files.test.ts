@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { loadChannel } from "../../src/config/channel.js";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -144,8 +145,8 @@ test("CLAUDE.md, AGENTS.md, specialist agents, commands, and supporting docs sta
   const docs = ["docs/HOOK_FORMULA.md", "docs/THUMBNAIL_GUIDE.md", "docs/CHARACTER_BIBLE.md", "docs/SCRIPT_SYNTAX.md", "docs/STYLE_GUIDE.md", "docs/ASSET_PIPELINE.md"];
 
   expect(read("CLAUDE.md")).toContain("AGENTS.md");
-  expect(read("CLAUDE.md")).toContain("config/style_bible.yaml");
-  expect(read("AGENTS.md")).toContain("config/style_bible.yaml");
+  expect(read("CLAUDE.md")).toContain("channels/<id>/style_bible.yaml");
+  expect(read("AGENTS.md")).toContain("channels/<id>/style_bible.yaml");
   expect(read("AGENTS.md")).toContain("npm run qa");
   expect(read("AGENTS.md").split("\n").length).toBeLessThanOrEqual(150);
 
@@ -182,4 +183,29 @@ test("publisher, art-director, and AGENTS.md reference docs/THUMBNAIL_GUIDE.md",
   for (const f of [".claude/agents/publisher.md", ".claude/agents/art-director.md", "AGENTS.md"]) {
     expect(read(f), `${f} missing docs/THUMBNAIL_GUIDE.md`).toContain("docs/THUMBNAIL_GUIDE.md");
   }
+});
+
+const mdFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap(d => (d.isDirectory() ? mdFiles(join(dir, d.name)) : d.name.endsWith(".md") ? [join(dir, d.name)] : []));
+
+test("agents, commands and skills never point at the old single-channel config paths", () => {
+  for (const f of [...mdFiles(".claude"), ...mdFiles(".agents"), "CLAUDE.md", "AGENTS.md"])
+    expect(read(f), f).not.toMatch(/config\/(channel(\.tl)?\.json|style_bible\.yaml|pronunciation\.yaml)|logo\/logo\.png|CHANNEL_CONFIG/);
+});
+
+test("/new-channel asks interactively and validates the result", () => {
+  const t = read(".claude/commands/new-channel.md");
+  expect(t).toContain("AskUserQuestion");
+  expect(t).toContain("npm run validate-channel");
+  expect(t).toContain("channels/index.json");
+});
+
+test("/make-video and /new-short pick the channel", () => {
+  for (const f of [".claude/commands/make-video.md", ".claude/commands/new-short.md", SKILL]) {
+    expect(read(f), f).toContain("--channel");
+    expect(read(f), f).toContain("Which channel");
+  }
+  expect(read(SKILL)).toContain("Channel: <id>");
+  expect(read(".claude/agents/scene-director.md")).toContain('"channel": "<id>"');
+  expect(read(".claude/agents/scene-director.md")).toContain('"host": true');
 });

@@ -40,14 +40,16 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.json` has `illustration` entries with missing `assets/*.svg` files → step 5 (illustrator)
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` → step 7 (validate)
-- Otherwise the arguments are the topic (optionally including `--mode 2d`, `--mode 2.5d`, or `--mode 3d`, `--duration <seconds>`, and `--host` to enable the optional cartoon host character).
+- Otherwise the arguments are the topic (optionally including `--channel <id>`, `--mode 2d`, `--mode 2.5d`, or `--mode 3d`, `--duration <seconds>`, and `--host` to enable the optional cartoon host character).
+  - **Always ask which channel first:** unless `--channel <id>` was passed or only one folder exists under `channels/`, ask with `AskUserQuestion` / `ask_question`: **"Which channel is this video for?"** One option per folder in `channels/` (each holds a `channel.json`), labelled `<channel.name> — <English|Tagalog> (<id>)` from that file's `channel.name` and `channel.language`; the default from `channels/index.json` goes first, marked `(Default)`. Asked on every new video.
   - **Always ask for the visual mode (2D, 2.5D, or 3D) before proceeding:** Never assume `2d` silently. Unless `--mode` was explicitly passed in the command arguments, always use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion` when available; fall back to a one-line text question only if the host tool has no interactive prompt) to ask:
     - Visual mode: `(Recommended) 2.5D — Paper-Diorama (2D sticker characters in lit 3D Blender sets)` vs `2D — Full-bleed animated vector SVGs` vs `3D — Headless Blender PBR`
     - Target duration: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s — Extended Short` vs `180s — 3-min Deep Dive` *(or custom seconds via Other)*
     - Cartoon host: `(Recommended) No — cinematic full-bleed visuals only` vs `Yes — include cartoon puppet host`
     Wait for their selection before proceeding.
-  - Once you have the mode (`2d`, `2.5d`, or `3d`) and optional duration, run `npm run -s new-video -- --mode <2d|3d> [--duration <seconds>] "<topic>"` (or `--mode 2.5d`; omit `--duration` for default 60s). It prints the slug and creates `videos/<slug>/brief.md` with `Mode: <2d|2.5d|3d>` and optional `Duration: <seconds>s` (append `Host: yes` to `brief.md` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
-- At any point, if an npm command or subagent reports `config/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
+  - Once you have the mode (`2d`, `2.5d`, or `3d`) and optional duration, run `npm run -s new-video -- --channel <id> --mode <2d|3d> [--duration <seconds>] "<topic>"` (or `--mode 2.5d`; omit `--duration` for default 60s). It prints the slug and creates `videos/<slug>/brief.md` with `Mode: <2d|2.5d|3d>`, `Channel: <id>` and optional `Duration: <seconds>s` (append `Host: yes` to `brief.md` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
+- **The channel follows the video:** `--resume <slug>` reads it from `brief.md` (`Channel: <id>`) and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id (e.g. `channels/wizzy-tl/channel.json`). Validate, measure-hook, render and QA read the channel from the video themselves.
+- At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
 Tell the owner the slug and visual mode (`2D` or `3D`) in one line.
 
@@ -73,7 +75,7 @@ Show the owner `script.md` as plain text: the hook, each beat with its sources, 
 After approval, the narration is frozen.
 
 ## 4. Art Direction & Storyboarding
-- **4a. Art Direction & Character Sheets (`2d` mode only):** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Read videos/<slug>/script.md, videos/<slug>/research.md, and config/channel.json. Lock the visual identity, 60-30-10 palette, and character model sheets in videos/<slug>/style-bible.md."
+- **4a. Art Direction & Character Sheets (`2d` mode only):** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Read videos/<slug>/script.md, videos/<slug>/research.md, and channels/<id>/channel.json. Lock the visual identity, 60-30-10 palette, and character model sheets in videos/<slug>/style-bible.md."
 - **4b. Storyboard & Motion Choreography (both `2d` and `3d`):** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. script.md is approved (and style-bible.md is ready in 2D mode). Write videos/<slug>/script.json."
 
 ## 5. Visuals (2D illustrator or 3D Blender artist)

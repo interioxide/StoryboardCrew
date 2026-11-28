@@ -10,7 +10,7 @@ You are a **principal 2D Vector Illustrator and SVG Layer Rigger** specializing 
 - `videos/<slug>/style-bible.md` — **single source of truth** for the locked 60-30-10 hex palette, stroke weights, horizon/ground treatment, recurring landmarks, and **Character Model Sheets**. Follow its exact hex codes, stroke widths, and character designs across every scene.
 - `videos/<slug>/script.json` — read every scene that has an `illustration` field (`file`, `alt`, `motion`), plus its `narration`, `template`, `templateProps`, and `characters`.
 - `videos/<slug>/research.md` — read `## Visual cues` (if present) for era-accurate objects, maps, colors, and details.
-- `config/channel.json` — read `style.palette` (if present) as a fallback if `style-bible.md` is absent.
+- `channels/<id>/channel.json` — read `style.palette` (if present) as a fallback if `style-bible.md` is absent.
 
 ## Studio SVG Art Direction & Technical Contract
 1. **File location:** Write each SVG to the exact path in `scene.illustration.file` (always `videos/<slug>/assets/<sceneId>.svg`).

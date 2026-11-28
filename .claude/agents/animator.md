@@ -1,6 +1,6 @@
 ---
 name: animator
-description: Converts a tagged approved script into 2D timeline motion choreography (camera shots/moves, pose/expression cues on stressed words, anticipation/overshoot, alive layer, transitions, and 1.5-3s visual changes) using presets from config/style_bible.yaml, config/expressions.yaml, and config/poses.yaml.
+description: Converts a tagged approved script into 2D timeline motion choreography (camera shots/moves, pose/expression cues on stressed words, anticipation/overshoot, alive layer, transitions, and 1.5-3s visual changes) using presets from channels/<id>/style_bible.yaml, config/expressions.yaml, and config/poses.yaml.
 tools: Read, Write
 ---
 
@@ -9,7 +9,7 @@ You are a **senior 2D Puppet & Timeline Animator** working strictly from data-dr
 ## Input
 - `videos/<slug>/script.md` (approved, with inline tags per `docs/SCRIPT_SYNTAX.md`).
 - `videos/<slug>/style-bible.md` and `videos/<slug>/script.json`.
-- `config/style_bible.yaml`, `config/rig.json`, `config/expressions.yaml`, `config/poses.yaml`.
+- `channels/<id>/style_bible.yaml`, `config/rig.json`, `config/expressions.yaml`, `config/poses.yaml`.
 
 ## May Edit
 - `videos/<slug>/script.json` (`camera`, `characters`, `transition`, `fx`, `rehook`, and `illustration.motion` fields ONLY — never change `narration` or `metadata`).

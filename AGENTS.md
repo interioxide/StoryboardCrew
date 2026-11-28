@@ -5,15 +5,15 @@ Canonical instructions for every AI coding agent working in this repo (Claude Co
 ## Purpose & Hard Constraints
 - Faceless animated English edutainment Shorts (YouTube Shorts, Reels, TikTok first; YouTube long-form later) covering general facts and history.
 - **Free & open-source tools only** (Node/TSX, Remotion, FFmpeg/ffprobe, Kokoro/Edge TTS, Whisper.cpp, Rhubarb CLI, Blender). No paid APIs, subscriptions, or network calls at render time.
-- **CPU-only machine** (no GPU). Keep renders fast on CPU; put heavier visual effects behind `render_flags` in `config/style_bible.yaml`.
+- **CPU-only machine** (no GPU). Keep renders fast on CPU; put heavier visual effects behind `render_flags` in `channels/<id>/style_bible.yaml`.
 - **Optional cartoon host character:** Disabled by default (`character.host_enabled_by_default: false`); only apply the puppet host when explicitly asked during `/make-video` or `/new-short`.
-- **Single source of truth:** Read `config/style_bible.yaml` (never hardcode colors, safe zones, timings, caption specs, or audio levels) and `config/channel.json` (never hardcode channel/mascot names, tagline, outro line, or catchphrases — enforced by tests).
+- **Single source of truth:** Read `channels/<id>/style_bible.yaml` (never hardcode colors, safe zones, timings, caption specs, or audio levels) and `channels/<id>/channel.json` (never hardcode channel/mascot names, tagline, outro line, or catchphrases — enforced by tests).
 - **Licensing gate:** Never add an asset without a license entry in `assets/LICENSES.csv` (use `npm run add-asset`).
 - **QA gate:** A rendered video is **not done** until `npm run qa -- videos/<slug>` passes and writes `qa_report.md`.
 - **Interactive choices:** Whenever asking the owner to choose between options (2D vs 3D, optional host yes/no, script approval, next steps), always use the interactive multiple-choice prompt (`ask_question` / `AskUserQuestion`) when available.
 
 ## Making a Video & Agent Roster
-Follow **`.agents/skills/make-video/SKILL.md`** (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/add-asset`, `/new-costume`).
+Follow **`.agents/skills/make-video/SKILL.md`** (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/add-asset`, `/new-costume`, `/new-channel`). Each channel lives in `channels/<id>/` (own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`); a video records its channel and every command follows it.
 
 | Role | Studio Skill Set | Instructions (single source of truth) |
 |---|---|---|
