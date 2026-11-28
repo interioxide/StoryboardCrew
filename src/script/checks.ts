@@ -12,6 +12,12 @@ const f2 = (n: number) => n.toFixed(2);
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
 
+export const MAX_HOOK_WORDS = 12;
+export const MAX_THUMBNAIL_WORDS = 5;
+
+const HOOK_KILLER_RE =
+  /^(?:hi\b|hello\b|hey\s+(?:guys|everyone|there|folks)\b|welcome\b|today\s+(?:we(?:'ll| will|'re going to)|i(?:'m going to|'ll))\b|in\s+this\s+video\b|did\s+you\s+know\b|ever\s+wonder(?:ed)?\b|have\s+you\s+(?:ever\s+)?heard\b)/i;
+
 export function isQuestion(text: string): boolean {
   return /\?$/.test(text.trim().replace(/["'”’»)\]\s]+$/u, ""));
 }
@@ -20,8 +26,17 @@ export function countWords(parts: string[]): number {
   return parts.reduce((n, p) => n + words(p).length, 0);
 }
 
-function hookQuestion(text: string): string[] {
-  return isQuestion(text) ? [] : [`hook is not a question (must end with "?"): "${text}"`];
+export function checkHookText(text: string): string[] {
+  const errs: string[] = [];
+  const trimmed = text.trim();
+  const n = words(trimmed).length;
+  if (n > MAX_HOOK_WORDS) {
+    errs.push(`hook is ${n} words; limit ${MAX_HOOK_WORDS} words (see docs/HOOK_FORMULA.md)`);
+  }
+  if (HOOK_KILLER_RE.test(trimmed)) {
+    errs.push(`hook uses a banned intro or weak opener ("${trimmed}") — start mid-action using docs/HOOK_FORMULA.md`);
+  }
+  return errs;
 }
 
 function hookRange(seconds: number, c: ChannelConfig): string[] {
@@ -65,7 +80,7 @@ export function checkScriptMd(
   ctx: { channel: ChannelConfig; researchMd: string; targetDurationSeconds?: number },
 ): string[] {
   const c = ctx.channel;
-  const errs: string[] = [...hookQuestion(s.hook)];
+  const errs: string[] = [...checkHookText(s.hook)];
   const { words: [wMin, wMax] } = effectiveLimits(c, ctx.targetDurationSeconds);
   const n = countWords(narrationParts(s));
   if (n < wMin || n > wMax) errs.push(`narration is ${n} words; limit ${wMin}–${wMax}`);
@@ -108,7 +123,7 @@ export function checkScriptJson(
   if (d.voice !== c.voice.id) errs.push(`voice "${d.voice}" does not match channel.json voice "${c.voice.id}"`);
 
   // hook
-  errs.push(...hookQuestion(d.hook.text), ...hookRange(d.hook.measuredSeconds, c));
+  errs.push(...checkHookText(d.hook.text), ...hookRange(d.hook.measuredSeconds, c));
   if (md.checks.hookSeconds !== undefined && Math.abs(d.hook.measuredSeconds - md.checks.hookSeconds) > 0.005)
     errs.push(`hook.measuredSeconds (${f2(d.hook.measuredSeconds)}) does not match script.md Checks hookSeconds (${f2(md.checks.hookSeconds)})`);
   errs.push(...narrationLimit(d.narrationSeconds, c, targetDur));
@@ -236,7 +251,10 @@ export function checkScriptJson(
   const tags = new Set(m.hashtags.map(h => h.toLowerCase()));
   for (const h of c.channel.hashtagsAlways) if (!tags.has(h.toLowerCase())) errs.push(`metadata.hashtags is missing ${h}`);
   const tw = words(m.thumbnailText).length;
-  if (tw > 10) errs.push(`metadata.thumbnailText is ${tw} words; limit 10`);
+  if (tw > MAX_THUMBNAIL_WORDS) errs.push(`metadata.thumbnailText is ${tw} words; limit ${MAX_THUMBNAIL_WORDS} (see docs/THUMBNAIL_GUIDE.md)`);
+  if (norm(m.thumbnailText).toLowerCase() === norm(m.title).toLowerCase()) {
+    errs.push("metadata.thumbnailText must not repeat metadata.title verbatim (tease the idea instead — see docs/THUMBNAIL_GUIDE.md)");
+  }
   if (!/^Sources:/m.test(m.description)) errs.push('metadata.description needs a "Sources:" list');
 
   return errs;

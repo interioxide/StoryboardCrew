@@ -16,4 +16,7 @@ test("pickThumbnailAccentIndex highlights numbers, punch words, or the strongest
   expect(pickThumbnailAccentIndex(["NO", "MODERN", "WORLD?"])).toBe(0);
   expect(pickThumbnailAccentIndex(["THE", "ROMAN", "TRAP"])).toBe(2);
   expect(pickThumbnailAccentIndex(["SHOCKING"])).toBe(0);
+  expect(pickThumbnailAccentIndex(["NOT", "ABOUT", "MONEY"])).toBe(0);
+  expect(pickThumbnailAccentIndex(["ONLY", "4", "COLORS"])).toBe(1);
+  expect(pickThumbnailAccentIndex(["WAIT,", "WHAT?!"])).toBe(0);
 });

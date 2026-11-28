@@ -10,6 +10,7 @@ const PUNCH_WORDS = new Set([
   "no", "not", "never", "zero", "fake", "dead", "lost", "gone", "banned",
   "secret", "trap", "lie", "lies", "myth", "end", "wrong", "worst", "first",
   "last", "only", "real", "true", "dark", "wild", "million", "billion", "trillion",
+  "wait", "way", "nobody", "older", "bigger", "closer", "longer", "faster",
 ]);
 
 const cleanWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");

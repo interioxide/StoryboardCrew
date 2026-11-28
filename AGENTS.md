@@ -35,8 +35,8 @@ Follow **`.agents/skills/make-video/SKILL.md`** (or commands `/make-video`, `/ne
 - **Owner render & QA commands:** `npm run setup-render` (one time), `npm run video -- videos/<slug>/script.json`, `npm run qa -- videos/<slug>`.
 - **Tests & typecheck:** Run `npm test` and `npm run typecheck` before committing (`KOKORO_E2E=1 npm test`, `RENDER_E2E=1 npm test`).
 - **Key directories:** `config/` (`style_bible.yaml`, `channel.json`, `rig.json`, `expressions.yaml`, `poses.yaml`, `pronunciation.yaml`, `templates.json`), `src/` (`cli/`, `config/`, `script/`, `rig/`, `tts/`, `assets/`, `render/`, `qa/`), `remotion/` (browser-pure React video — **only use `import type` from `src/`**), `assets/` (`LICENSES.csv`, `music/`, `sfx/`, `blender/`), `videos/` (git-ignored outputs).
-- **Detailed docs:** `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`, `docs/AUDIT.md`, `docs/UPGRADE_PLAN.md`.
+- **Detailed docs:** `docs/HOOK_FORMULA.md`, `docs/THUMBNAIL_GUIDE.md`, `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`, `docs/AUDIT.md`, `docs/UPGRADE_PLAN.md`.
 
 ## Rules & Don't-Touch Guardrails
-- Every fact needs a source URL the researcher actually opened. Hook is a question measured 1.0–3.0 s with Kokoro. After `script.md` is approved, narration is frozen.
+- Every fact needs a source URL the researcher actually opened. Hook follows `docs/HOOK_FORMULA.md` (≤12 words, no intro/weak openers, measured 1.0–3.0 s with Kokoro). After `script.md` is approved, narration is frozen.
 - Keep timing decisions in `src/render/plan.ts`, never inside Remotion view components. Keep `tests/agents/agent-files.test.ts` passing whenever changing role files or `SKILL.md`. Never commit `videos/` unless asked.

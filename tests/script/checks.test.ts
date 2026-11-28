@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, isQuestion, countWords, parseBriefDuration } from "../../src/script/checks.js";
+import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 
@@ -35,7 +35,19 @@ test("countWords counts across parts", () => expect(countWords(["One two", "thre
 
 // --- script.md (pre-approval)
 test("fixture script.md passes", () => expect(mdErrs()).toEqual([]));
-test("statement hook fails (md)", () => has(mdErrs(m => { m.hook = "Did you know the ship sank."; }), /question/));
+test("statement hooks from the 10 hook formulas pass (md)", () => {
+  expect(checkHookText("Black Friday isn't named after profits.")).toEqual([]);
+  expect(checkHookText("Macy's used to let parade balloons fly away on purpose.")).toEqual([]);
+  expect(checkHookText("If you stood on Venus, the Sun would rise west.")).toEqual([]);
+  expect(checkHookText("Which is older: sharks or trees?")).toEqual([]);
+});
+test("banned hook-killer opener fails (md)", () => {
+  has(mdErrs(m => { m.hook = "Did you know the ship sank."; }), /banned intro|weak opener/i);
+  has(mdErrs(m => { m.hook = "Hi, today we'll learn about London."; }), /banned intro|weak opener/i);
+});
+test("hook over 12 words fails (md)", () => {
+  has(mdErrs(m => { m.hook = "One two three four five six seven eight nine ten eleven twelve thirteen."; }), /13 words; limit 12/i);
+});
 test("74 words fails", () => {
   has(mdErrs(m => { m.beats = [{ ...m.beats[0], text: Array(74 - 8 - 6).fill("word").join(" ") }]; }), /74 words/);
 });
@@ -51,7 +63,7 @@ test("missing checks tell you to measure", () => has(mdErrs(m => { m.checks = {}
 // --- script.json (post-approval)
 test("fixture script.json passes", () => expect(jsonErrs()).toEqual([]));
 test("draft script.md fails json validation", () => has(jsonErrs((_, md) => { md.status = "draft"; }), /approved/));
-test("statement hook fails (json)", () => has(jsonErrs(j => { j.hook.text = "Did you know the ship sank."; }), /question/));
+test("banned hook-killer opener fails (json)", () => has(jsonErrs(j => { j.hook.text = "Did you know the ship sank."; }), /banned intro|weak opener/i));
 test("hook 3.4 s fails (json)", () => has(jsonErrs((j, md) => { j.hook.measuredSeconds = 3.4; md.checks.hookSeconds = 3.4; }), /hook.*3\.4/));
 test("hook seconds not copied from script.md fails", () => has(jsonErrs(j => { j.hook.measuredSeconds = 2.0; }), /measuredSeconds.*2\.64/));
 test("narration 59 s fails (json)", () => has(jsonErrs((j, md) => { j.narrationSeconds = 59; md.checks.narrationSeconds = 59; }), /58/));
@@ -78,7 +90,10 @@ test("unknown pose fails", () => has(jsonErrs(j => { j.scenes[1].pose = "dancing
 test("missing #shorts hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#history", "#london", "#fire"]; }), /#shorts/));
 test("too many hashtags fails", () => has(jsonErrs(j => { j.metadata.hashtags.push("#a", "#b", "#c"); }), /hashtags/));
 test("long title fails", () => has(jsonErrs(j => { j.metadata.title = "x".repeat(71); }), /title/));
-test("long thumbnail text fails", () => has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five six seven eight nine ten eleven"; }), /thumbnail/));
+test("long thumbnail text fails (>5 words)", () => has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five six"; }), /thumbnail.*limit 5/i));
+test("thumbnail text repeating title verbatim fails", () => {
+  has(jsonErrs(j => { j.metadata.title = "Four Days Burning"; j.metadata.thumbnailText = "Four days burning"; }), /repeat metadata\.title/i);
+});
 test("description without Sources fails", () => has(jsonErrs(j => { j.metadata.description = "No list."; }), /Sources:/));
 test("missing metadata is a shape error naming the field", () => has(jsonErrs(j => { delete j.metadata; }), /metadata/));
 test("not an object is a shape error", () => {

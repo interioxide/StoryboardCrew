@@ -18,5 +18,6 @@ export const Root: React.FC = () => (
     <Composition id="Short" component={GatedShort} defaultProps={SAMPLE_PLAN} calculateMetadata={metadata}
       durationInFrames={SAMPLE_PLAN.durationFrames} fps={30} width={1080} height={1920} />
     <Still id="Thumbnail" component={GatedThumbnail} defaultProps={SAMPLE_PLAN} width={1080} height={1920} />
+    <Still id="ThumbnailWide" component={GatedThumbnail} defaultProps={SAMPLE_PLAN} width={1280} height={720} />
   </>
 );

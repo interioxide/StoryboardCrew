@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Img, staticFile } from "remotion";
+import { AbsoluteFill, Img, staticFile, useVideoConfig } from "remotion";
 import { measureText } from "@remotion/layout-utils";
 import type { RenderPlan } from "../src/render/types.js";
 import { Background } from "./Background";
@@ -12,21 +12,28 @@ import { FONT, FONT_FAMILY } from "./theme";
 
 const THUMB_ACCENT = "#FFE14D";
 
-/** Compact 1–3 line thumbnail headline with accent-colored punch word that stays clear of the hero subject. */
-const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string }> = ({ text, color, outline }) => {
+/** Compact 1–2 line thumbnail headline (2–5 words) with thick outline + accent punch word. */
+const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string; maxWidth: number; isWide: boolean }> = ({
+  text,
+  color,
+  outline,
+  maxWidth,
+  isWide,
+}) => {
   const lines = splitThumbnailLines(text.toUpperCase());
   const flatWords = lines.flat();
   const accentIdx = pickThumbnailAccentIndex(flatWords);
-  const maxWidth = 960;
-  const maxLineHeight = lines.length === 1 ? 185 : lines.length === 2 ? 132 : 98;
+  const maxLineHeight = isWide
+    ? (lines.length === 1 ? 130 : lines.length === 2 ? 96 : 72)
+    : (lines.length === 1 ? 195 : lines.length === 2 ? 140 : 102);
 
   const widthOf = (line: string, size: number) =>
     measureText({ text: line, fontFamily: FONT_FAMILY, fontSize: size, fontWeight: "900" }).width;
 
   const measure = (size: number) =>
     Math.max(0, ...lines.map(words => widthOf(words.join(" "), size) * 1.06));
-  const { size } = fitFontSize(measure, maxWidth, maxLineHeight, 54);
-  const strokeWidth = Math.max(10, Math.round(size * 0.12));
+  const { size } = fitFontSize(measure, maxWidth, maxLineHeight, isWide ? 44 : 58);
+  const strokeWidth = Math.max(8, Math.round(size * 0.12));
 
   let wordCursor = 0;
   return (
@@ -67,7 +74,7 @@ const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string
                   color: isAccent ? THUMB_ACCENT : color,
                   WebkitTextStroke: `${strokeWidth}px ${outline}`,
                   paintOrder: "stroke fill",
-                  filter: "drop-shadow(0 10px 16px rgba(0,0,0,0.52))",
+                  filter: "drop-shadow(0 10px 16px rgba(0,0,0,0.58))",
                 }}
               >
                 {w}
@@ -80,12 +87,19 @@ const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string
   );
 };
 
-/** Full-canvas 2D/3D thumbnail: hero scene + light top scrim + crisp 1–2 line accented headline. */
+/** Full-canvas 2D/3D thumbnail (9:16 Shorts cover or 16:9 long-form): hero scene + top scrim + bold 2–5 word headline. */
 export const Thumbnail: React.FC<RenderPlan> = plan => {
+  const { width, height } = useVideoConfig();
+  const isWide = width > height;
   const hero = plan.heroIllustration;
   const heroGeo = plan.heroGeoMap;
   const hero3d = plan.heroScene3d;
   const heroBlender = plan.heroBlenderStill;
+  const headlineWidth = isWide ? Math.round(width * 0.86) : 960;
+  const headlineTop = isWide ? 42 : 175;
+  const headlineHeight = isWide ? 220 : 330;
+  const headlineLeft = Math.round((width - headlineWidth) / 2);
+
   return (
     <AbsoluteFill>
       {heroBlender ? (
@@ -110,8 +124,8 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           {hero && (
             <div
               style={
-                (plan.presentation ?? "cinematic") === "cinematic"
-                  ? { position: "absolute", inset: 0, width: 1080, height: 1920 }
+                (plan.presentation ?? "cinematic") === "cinematic" || isWide
+                  ? { position: "absolute", inset: 0, width: "100%", height: "100%" }
                   : { position: "absolute", top: 380, left: 0, width: 1080, height: 1400 }
               }
             >
@@ -122,7 +136,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
                 revealAt={0}
                 durationFrames={1}
                 staticMode
-                fullBleed={(plan.presentation ?? "cinematic") === "cinematic"}
+                fullBleed={(plan.presentation ?? "cinematic") === "cinematic" || isWide}
               />
             </div>
           )}
@@ -133,17 +147,17 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(180deg, rgba(15,18,28,0.62) 0%, rgba(15,18,28,0.28) 28%, rgba(15,18,28,0) 50%)",
+            "linear-gradient(180deg, rgba(15,18,28,0.68) 0%, rgba(15,18,28,0.32) 30%, rgba(15,18,28,0) 54%)",
         }}
       />
       {plan.thumbnailLogo && (
         <div
           style={{
             position: "absolute",
-            top: 520,
-            left: 110,
-            width: 860,
-            height: 680,
+            top: isWide ? 240 : 520,
+            left: isWide ? Math.round(width * 0.2) : 110,
+            width: isWide ? Math.round(width * 0.6) : 860,
+            height: isWide ? 360 : 680,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -166,10 +180,10 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
       <div
         style={{
           position: "absolute",
-          top: 175,
-          left: 60,
-          width: 960,
-          height: 330,
+          top: headlineTop,
+          left: headlineLeft,
+          width: headlineWidth,
+          height: headlineHeight,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -179,6 +193,8 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           text={plan.thumbnailText}
           color={plan.style.textColor}
           outline={plan.style.textOutline}
+          maxWidth={headlineWidth}
+          isWide={isWide}
         />
       </div>
     </AbsoluteFill>

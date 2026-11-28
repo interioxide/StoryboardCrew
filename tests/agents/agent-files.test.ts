@@ -141,7 +141,7 @@ test("CLAUDE.md, AGENTS.md, specialist agents, commands, and supporting docs sta
   const ch = loadChannel();
   const extraAgents = ["animator", "motion-graphics", "audio-engineer", "qa-reviewer"];
   const commands = ["new-short", "render", "qa", "add-asset", "new-costume"];
-  const docs = ["docs/CHARACTER_BIBLE.md", "docs/SCRIPT_SYNTAX.md", "docs/STYLE_GUIDE.md", "docs/ASSET_PIPELINE.md"];
+  const docs = ["docs/HOOK_FORMULA.md", "docs/THUMBNAIL_GUIDE.md", "docs/CHARACTER_BIBLE.md", "docs/SCRIPT_SYNTAX.md", "docs/STYLE_GUIDE.md", "docs/ASSET_PIPELINE.md"];
 
   expect(read("CLAUDE.md")).toContain("AGENTS.md");
   expect(read("CLAUDE.md")).toContain("config/style_bible.yaml");
@@ -172,4 +172,14 @@ test("scriptwriter keeps the hook as close as possible to the topic", () => {
   const t = read(".claude/agents/scriptwriter.md");
   expect(t).toMatch(/Stay as close as possible to the topic/i);
   expect(t).toMatch(/verbatim/i);
+});
+test("researcher, scriptwriter, scene-director, and AGENTS.md reference docs/HOOK_FORMULA.md", () => {
+  for (const f of [".claude/agents/researcher.md", ".claude/agents/scriptwriter.md", ".claude/agents/scene-director.md", "AGENTS.md"]) {
+    expect(read(f), `${f} missing docs/HOOK_FORMULA.md`).toContain("docs/HOOK_FORMULA.md");
+  }
+});
+test("publisher, art-director, and AGENTS.md reference docs/THUMBNAIL_GUIDE.md", () => {
+  for (const f of [".claude/agents/publisher.md", ".claude/agents/art-director.md", "AGENTS.md"]) {
+    expect(read(f), `${f} missing docs/THUMBNAIL_GUIDE.md`).toContain("docs/THUMBNAIL_GUIDE.md");
+  }
 });

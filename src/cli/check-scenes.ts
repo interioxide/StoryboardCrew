@@ -6,6 +6,7 @@ import { ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { validateIllustrationPath, validateSvg } from "../script/svg.js";
 import { buildPlan } from "../render/plan.js";
 import { auditLines, blenderArgs, resolveBlenderBin } from "../render/blender.js";
+import { compileVideoStickers } from "../render/sticker.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 
 export type CheckScenesDeps = {
@@ -124,6 +125,9 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   }
 
   const bin = deps.blenderBin ?? resolveBlenderBin();
+  const stickerDir = resolve(dir, "render", "stickers");
+  const stickers = compileVideoStickers(dir, stickerDir);
+  const stickerArgs = stickers.built + stickers.reused > 0 ? ["--stickers", stickerDir] : [];
   if (sheet) mkdirSync(stillsDir, { recursive: true });
   let failed = 0;
   for (const s of scenes) {
@@ -136,7 +140,7 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
     if (!existsSync(base.scriptPath)) { deps.log(`blender (scene ${s.id}): missing file ${spec.file}`); failed++; continue; }
     let res;
     try {
-      res = await deps.run(bin, blenderArgs({ ...base, extra: sheet ? ["--review-dir", stillsDir] : ["--audit-only"] }));
+      res = await deps.run(bin, blenderArgs({ ...base, extra: [...(sheet ? ["--review-dir", stillsDir] : ["--audit-only"]), ...stickerArgs] }));
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") {
         deps.err(`Blender not found (${bin}). Install with: brew install --cask blender`);
