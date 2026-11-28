@@ -114,3 +114,10 @@ test("validate-channel: unknown id exits 1, all real channels exit 0", async () 
   expect(main([], { log: l => logs.push(l), err: () => {} })).toBe(0);
   expect(logs).toEqual(["default: wizzy-en", "OK wizzy-en", "OK wizzy-tl"]);
 });
+
+test("a Channel: line that isn't a bare id is an error, not a silent default", () => {
+  for (const bad of ["Channel: wizzy_tl", "Channel: wizzy-tl  # Tagalog", "Channel: wizzy-tl."])
+    expect(() => readBriefChannel(`Mode: 2d\n${bad}\n`), bad).toThrow(/brief\.md: Channel:/);
+  expect(readBriefChannel("**Channel:** wizzy-tl\n")).toBe("wizzy-tl");
+  expect(() => readBriefChannel("Channel:\nfoo\n")).toThrow(/Channel: ""/); // empty line never captures the next line
+});

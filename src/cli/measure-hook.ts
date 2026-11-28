@@ -29,14 +29,20 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
   let script: ReturnType<typeof parseScriptMd> | undefined;
   let text = "";
   try {
+    let flagChannel: string | undefined;
+    const ci = argv.indexOf("--channel");
+    if (ci >= 0) {
+      flagChannel = argv[ci + 1];
+      if (!flagChannel) throw new Error(USAGE);
+      assertChannelExists(flagChannel);
+      argv = [...argv.slice(0, ci), ...argv.slice(ci + 2)];
+    }
     let id: string;
-    if (argv[0] === "--full") id = resolveChannelId(argv[1] ? dirname(argv[1]) : undefined);
-    else if (argv[0] === "--channel") {
-      if (!argv[1]) throw new Error(USAGE);
-      id = argv[1];
-      assertChannelExists(id);
-      argv = argv.slice(2);
-    } else id = defaultChannelId();
+    if (argv[0] === "--full") {
+      id = resolveChannelId(argv[1] ? dirname(argv[1]) : undefined);
+      if (flagChannel !== undefined && flagChannel !== id)
+        throw new Error(`--channel ${flagChannel} does not match the script's channel "${id}"`);
+    } else id = flagChannel ?? defaultChannelId();
     deps.err(`channel: ${id}`); // stderr: stdout stays just the measured numbers
     channel = deps.channel(id);
     if (argv[0] === "--full") {

@@ -6,4 +6,4 @@ Put music tracks here (`.mp3`, `.wav` or `.m4a`). `npm run video` picks one per 
 - Each video's pick is saved in `videos/<slug>/render/music.txt`, so re-renders sound the same. Delete that file to pick again.
 - Audio files in this folder aren't committed to git.
 - No tracks here means the video has voice and sound effects only.
-- Set `style.musicVolume` in `config/channel.json` (0 turns music off).
+- Set `style.musicVolume` in the channel's `channels/<id>/channel.json` (0 turns music off).

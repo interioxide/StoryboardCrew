@@ -42,9 +42,12 @@ export function defaultChannelId(root = CHANNELS_DIR): string {
   return id;
 }
 
-/** The `Channel: <id>` line of a brief.md, if any. */
+/** The `Channel: <id>` line of a brief.md, if any. A Channel line that isn't a bare id throws (never a silent default). */
 export function readBriefChannel(briefMd: string | undefined): string | undefined {
-  return briefMd?.match(/^Channel:\s*([a-z0-9][a-z0-9-]*)\s*$/im)?.[1];
+  const raw = briefMd?.match(/^[*_]*Channel\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim();
+  if (raw === undefined) return undefined;
+  if (!CHANNEL_ID_RE.test(raw)) throw new ConfigError(`brief.md: Channel: "${raw}" is not a channel id (use e.g. "Channel: wizzy-tl")`);
+  return raw;
 }
 
 function scriptJsonChannel(videoDir: string): string | undefined {

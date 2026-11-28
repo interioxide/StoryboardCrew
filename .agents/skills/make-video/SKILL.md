@@ -54,10 +54,10 @@ Each role's full instructions live in one file. Those files are the single sourc
 Tell the owner the slug and visual mode (`2D` or `3D`) in one line.
 
 ## 1. Research
-Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Research videos/<slug>/brief.md and write videos/<slug>/research.md." Report its one-line angle to the owner.
+Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<slug>/brief.md and write videos/<slug>/research.md." Report its one-line angle to the owner.
 
 ## 2. Script
-Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Write videos/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
+Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
 - If the role reports that Kokoro/ffprobe is unavailable (measure-hook exit code 2) or a config problem (exit code 3), show the error to the owner and stop. Don't retry.
 - If it reports the hook is over the limit after its tries, go to step 3 but say so first: "The hook is over the limit (X s; max 3.0 s). Approval needs a shorter hook — suggest one or tell me what to cut." Don't offer approve until the hook is in range.
 
@@ -70,33 +70,33 @@ Show the owner `script.md` as plain text: the hook, each beat with its sources, 
 - `Tighten pacing or simplify wording`
 *(The interactive UI also includes an "Other" option for custom revision notes.)*
 - If the owner approves (selects approve or clearly agrees): edit only the status line in `script.md` to `Status: approved`. Go to step 4.
-- Anything else is feedback: run the **scriptwriter** role again with "Slug: <slug>. Revise videos/<slug>/script.md. Owner feedback: <their words, verbatim>." Then show the new script and ask again. Repeat as needed.
+- Anything else is feedback: run the **scriptwriter** role again with "Slug: <slug>. Channel: <id> (channels/<id>/). Revise videos/<slug>/script.md. Owner feedback: <their words, verbatim>." Then show the new script and ask again. Repeat as needed.
 
 After approval, the narration is frozen.
 
 ## 4. Art Direction & Storyboarding
-- **4a. Art Direction & Character Sheets (`2d` mode only):** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Read videos/<slug>/script.md, videos/<slug>/research.md, and channels/<id>/channel.json. Lock the visual identity, 60-30-10 palette, and character model sheets in videos/<slug>/style-bible.md."
-- **4b. Storyboard & Motion Choreography (both `2d` and `3d`):** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. script.md is approved (and style-bible.md is ready in 2D mode). Write videos/<slug>/script.json."
+- **4a. Art Direction & Character Sheets (`2d` mode only):** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<slug>/script.md, videos/<slug>/research.md, and channels/<id>/channel.json. Lock the visual identity, 60-30-10 palette, and character model sheets in videos/<slug>/style-bible.md."
+- **4b. Storyboard & Motion Choreography (both `2d` and `3d`):** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved (and style-bible.md is ready in 2D mode). Write videos/<slug>/script.json."
 
 ## 5. Visuals (2D illustrator or 3D Blender artist)
 - **In `2d` mode** (or if any scene has an `illustration` entry):
-  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Read videos/<slug>/style-bible.md and videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/." Follow `style-bible.md` verbatim across every scene so palette, stroke weights, and character designs stay 100% locked (even if scenes are illustrated in parallel batches).
-  2. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` (validates every SVG and builds a 2D contact sheet in `render/review/sheet.png`), then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Review videos/<slug>/render/review/sheet.png against videos/<slug>/style-bible.md and videos/<slug>/script.json."
+  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<slug>/style-bible.md and videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/." Follow `style-bible.md` verbatim across every scene so palette, stroke weights, and character designs stay 100% locked (even if scenes are illustrated in parallel batches).
+  2. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` (validates every SVG and builds a 2D contact sheet in `render/review/sheet.png`), then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<slug>/render/review/sheet.png against videos/<slug>/style-bible.md and videos/<slug>/script.json."
   3. If `render/review/review.md` has FIX scenes, send those notes to the **illustrator** once, then re-run `npm run -s check-scenes -- videos/<slug>/script.json`.
 - **In `2.5d` mode (Paper-Diorama — Lumiveils / Paper-Mario hybrid):**
   1. Run the **illustrator** role (`.claude/agents/illustrator.md`) to write crisp bold-ink chibi-editorial character & prop SVGs into `videos/<slug>/assets/stickers/<name>.svg` (the render pipeline automatically adds the die-cut white sticker border and rasterizes them to transparent PNGs).
   2. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) to build stylized lit 3D diorama sets (`studio.make_brick_material`, `studio.make_painterly_material`, `studio.add_sconce_light`, `studio.add_diorama_sign`, `studio.add_ink_outline`) and place the 2D sticker characters/props with `studio.add_paper_character(...)` and `studio.add_paper_prop(...)`. **Characters must physically act out the narration** using `studio.animate_paper_choreography(...)` (sprinting, chasing, retreating into depth, hopping onto props, stepping back in shock — **never flipping 2.5D cards 180° edge-on**) plus `assets/stickers/animations.json` `reactions` — never park characters motionless in one spot. Location/map beats can use `geoMap` directly alongside Blender scenes.
   3. Audit and review with `npm run -s check-scenes -- videos/<slug>/script.json --sheet` and the **scene-reviewer** role, just like `3d` mode.
 - **In `3d` mode:**
-  1. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Read videos/<slug>/script.json, videos/<slug>/research.md, assets/blender/studio.py, and assets/blender/models/catalog.json. Write a shared videos/<slug>/scenes/world.py plus every scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."
+  1. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<slug>/script.json, videos/<slug>/research.md, assets/blender/studio.py, and assets/blender/models/catalog.json. Write a shared videos/<slug>/scenes/world.py plus every scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."
   2. Run `npm run -s check-scenes -- videos/<slug>/script.json` (audits every scene in Blender without rendering it).
      - exit 0: go on. exit 1: send the `blender (scene …)` lines to the blender-artist and run it again, max **2** fix rounds; then show the remaining lines to the owner and stop.
      - exit 2: Blender is not installed. Tell the owner (`brew install --cask blender`) and continue to step 6; the render will audit again.
-  3. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` to make the review sheet, then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Review videos/<slug>/render/review/sheet.png."
+  3. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` to make the review sheet, then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<slug>/render/review/sheet.png."
   4. If `render/review/review.md` has FIX scenes, send those notes to the blender-artist once, then repeat step 2 (one more round of the sheet and review is optional). Then continue.
 
 ## 6. Upload text
-Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Add metadata to videos/<slug>/script.json."
+Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Add metadata to videos/<slug>/script.json."
 
 ## 7. Validate
 Run `npm run -s validate -- videos/<slug>/script.json`.

@@ -209,3 +209,17 @@ test("/make-video and /new-short pick the channel", () => {
   expect(read(".claude/agents/scene-director.md")).toContain('"channel": "<id>"');
   expect(read(".claude/agents/scene-director.md")).toContain('"host": true');
 });
+
+test("every coordinator subagent prompt names the video's channel", () => {
+  const prompts = read(SKILL).match(/"Slug: <slug>\.[^"]*"/g) ?? [];
+  expect(prompts.length).toBeGreaterThan(5);
+  for (const p of prompts) expect(p, p).toMatch(/^"Slug: <slug>\. Channel: <id> \(channels\/<id>\/\)\./);
+  for (const a of ["researcher", "scriptwriter", "publisher"])
+    expect(read(`.claude/agents/${a}.md`), a).toContain("`Channel:` line of `videos/<slug>/brief.md`");
+});
+
+test("no stale single-channel paths in env example, channel files or repo docs", () => {
+  const files = [".env.example", "README.md", "assets/music/README.md", ...readdirSync("channels").flatMap(id => (id.endsWith(".json") ? [] : [join("channels", id, "style_bible.yaml")]))];
+  for (const f of files) expect(read(f), f).not.toMatch(/config\/(channel(\.tl)?\.json|style_bible\.yaml|pronunciation\.yaml)|logo\/logo\.png|CHANNEL_CONFIG/);
+  expect(read("AGENTS.md")).not.toMatch(/`config\/`[^\n]*(style_bible|channel\.json|pronunciation)/);
+});

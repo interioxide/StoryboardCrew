@@ -122,6 +122,21 @@ describe("channel resolution", () => {
     await runWith(["Hello"]);
     expect(seen).toEqual(["wizzy-en"]);
   });
+  test("--channel after the text is still the channel, not hook text", async () => {
+    seen.length = 0;
+    const r = await runWith(["Hello", "there", "--channel", "wizzy-tl"]);
+    expect(seen).toEqual(["wizzy-tl"]);
+    expect(fakeSynth.toWav).toHaveBeenLastCalledWith("Hello there", expect.anything());
+    expect(r.code).toBe(0);
+  });
+  test("--channel that disagrees with the --full script's channel is bad input", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "mh-")), "v");
+    cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+    writeFileSync(join(dir, "brief.md"), "Channel: wizzy-tl\n");
+    const r = await runWith(["--channel", "wizzy-en", "--full", join(dir, "script.md")]);
+    expect(r.code).toBe(EXIT.BAD_INPUT);
+    expect(r.err.join()).toContain('--channel wizzy-en does not match the script\'s channel "wizzy-tl"');
+  });
   test("unknown --channel is bad input", async () => {
     const r = await runWith(["--channel", "nope", "Hi"]);
     expect(r.code).toBe(EXIT.BAD_INPUT);

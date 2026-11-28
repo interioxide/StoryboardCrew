@@ -34,7 +34,7 @@ Follow **`.agents/skills/make-video/SKILL.md`** (or commands `/make-video`, `/ne
 - **Agent pipeline commands:** `npm run new-video`, `npm run measure-hook`, `npm run validate`, `npm run check-scenes -- <script.json> --sheet`, `npm run validate-rig`, `npm run add-asset`.
 - **Owner render & QA commands:** `npm run setup-render` (one time), `npm run video -- videos/<slug>/script.json`, `npm run qa -- videos/<slug>`.
 - **Tests & typecheck:** Run `npm test` and `npm run typecheck` before committing (`KOKORO_E2E=1 npm test`, `RENDER_E2E=1 npm test`).
-- **Key directories:** `config/` (`style_bible.yaml`, `channel.json`, `rig.json`, `expressions.yaml`, `poses.yaml`, `pronunciation.yaml`, `templates.json`), `src/` (`cli/`, `config/`, `script/`, `rig/`, `tts/`, `assets/`, `render/`, `qa/`), `remotion/` (browser-pure React video — **only use `import type` from `src/`**), `assets/` (`LICENSES.csv`, `music/`, `sfx/`, `blender/`), `videos/` (git-ignored outputs).
+- **Key directories:** `channels/<id>/` (per channel: `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`), `config/` (shared engine: `rig.json`, `expressions.yaml`, `poses.yaml`, `templates.json`), `src/` (`cli/`, `config/`, `script/`, `rig/`, `tts/`, `assets/`, `render/`, `qa/`), `remotion/` (browser-pure React video — **only use `import type` from `src/`**), `assets/` (`LICENSES.csv`, `music/`, `sfx/`, `blender/`), `videos/` (git-ignored outputs).
 - **Detailed docs:** `docs/HOOK_FORMULA.md`, `docs/THUMBNAIL_GUIDE.md`, `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`, `docs/AUDIT.md`, `docs/UPGRADE_PLAN.md`.
 
 ## Rules & Don't-Touch Guardrails

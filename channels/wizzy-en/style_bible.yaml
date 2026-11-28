@@ -89,7 +89,7 @@ audio:
   max_silence_gap_s: 0.3
   sfx_sync_lead_frames: 1
   sfx_variants_per_category: 4
-  voice_profile_note: "TODO(Mac): lock final voice choice in config/channel.json (currently Kokoro am_fenrir @ 1.0x)"
+  voice_profile_note: "TODO(Mac): lock final voice choice in channels/wizzy-en/channel.json (currently Kokoro am_fenrir @ 1.0x)"
 
 render_flags: # CPU-only safety toggles
   film_grain_overlay: true
