@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadChannel, type ChannelConfig } from "../config/channel.js";
+import type { ChannelConfig } from "../config/channel.js";
+import { assertChannelExists, defaultChannelId, loadChannelBundle, resolveChannelId } from "../config/channels.js";
 import { parseScriptMd, narrationParts, computeNarrationHash } from "../script/scriptMd.js";
 import { countWords } from "../script/checks.js";
 import { createSynthesizer, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
@@ -10,14 +12,15 @@ import { measureText, measureScript, type Seconds } from "../tts/measure.js";
 export const EXIT = { OK: 0, OUT_OF_RANGE: 1, TTS_UNAVAILABLE: 2, BAD_INPUT: 3 } as const;
 
 export type MeasureDeps = {
-  channel: () => ChannelConfig;
+  /** Loads the channel with this id. */
+  channel: (id: string) => ChannelConfig;
   synth: (voice: ChannelConfig["voice"]) => Synthesizer;
   seconds?: Seconds;
   log: (s: string) => void;
   err: (s: string) => void;
 };
 
-const USAGE = "Usage: npm run measure-hook -- '<hook text>'  |  npm run measure-hook -- --full <path/to/script.md>";
+const USAGE = "Usage: npm run measure-hook -- [--channel <id>] '<hook text>'  |  npm run measure-hook -- --full <path/to/script.md>";
 const f2 = (n: number) => n.toFixed(2);
 const f1 = (n: number) => n.toFixed(1);
 
@@ -26,7 +29,16 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
   let script: ReturnType<typeof parseScriptMd> | undefined;
   let text = "";
   try {
-    channel = deps.channel();
+    let id: string;
+    if (argv[0] === "--full") id = resolveChannelId(argv[1] ? dirname(argv[1]) : undefined);
+    else if (argv[0] === "--channel") {
+      if (!argv[1]) throw new Error(USAGE);
+      id = argv[1];
+      assertChannelExists(id);
+      argv = argv.slice(2);
+    } else id = defaultChannelId();
+    deps.err(`channel: ${id}`); // stderr: stdout stays just the measured numbers
+    channel = deps.channel(id);
     if (argv[0] === "--full") {
       if (!argv[1]) throw new Error(USAGE);
       let md: string;
@@ -70,7 +82,7 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2), {
-    channel: () => loadChannel("channels/wizzy-en/channel.json"),
+    channel: id => loadChannelBundle(id).channel,
     synth: voice => createSynthesizer(voice),
     log: console.log,
     err: console.error,

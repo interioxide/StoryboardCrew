@@ -1,9 +1,11 @@
-import { test, expect, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { describe, test, expect, vi } from "vitest";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { parseScriptMd } from "../../src/script/scriptMd.js";
 import { measureText, measureScript } from "../../src/tts/measure.js";
 import { TtsUnavailableError, type Synthesizer } from "../../src/tts/synthesize.js";
-import { main } from "../../src/cli/measure-hook.js";
+import { EXIT, main } from "../../src/cli/measure-hook.js";
 import { loadChannel, ConfigError } from "../../src/config/channel.js";
 
 const fakeSynth: Synthesizer = { toWav: vi.fn(async () => {}) };
@@ -90,4 +92,39 @@ test("CLI --full exits 3 when script.md is malformed", async () => {
   const r = await run(["--full", p], async () => 2);
   expect(r.code).toBe(3);
   expect(r.err.join()).toMatch(/Hook/);
+});
+
+describe("channel resolution", () => {
+  const seen: string[] = [];
+  const rec = (id: string) => { seen.push(id); return channel; };
+  const runWith = (argv: string[]) => {
+    const out: string[] = [], err: string[] = [];
+    return main(argv, { synth: () => fakeSynth, seconds: async () => 2, channel: rec, log: s => out.push(s), err: s => err.push(s) }).then(code => ({ code, out, err }));
+  };
+  test("--full reads Channel: from the script's brief.md", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "mh-")), "v");
+    cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+    writeFileSync(join(dir, "brief.md"), "Channel: wizzy-tl\n");
+    seen.length = 0;
+    await runWith(["--full", join(dir, "script.md")]);
+    expect(seen).toEqual(["wizzy-tl"]);
+  });
+  test("--channel <id> picks the channel for plain text", async () => {
+    seen.length = 0;
+    const r = await runWith(["--channel", "wizzy-tl", "Hello", "there"]);
+    expect(seen).toEqual(["wizzy-tl"]);
+    expect(r.code).toBe(0);
+    expect(r.err).toEqual(["channel: wizzy-tl"]);
+    expect(fakeSynth.toWav).toHaveBeenLastCalledWith("Hello there", expect.anything());
+  });
+  test("plain text uses the default channel", async () => {
+    seen.length = 0;
+    await runWith(["Hello"]);
+    expect(seen).toEqual(["wizzy-en"]);
+  });
+  test("unknown --channel is bad input", async () => {
+    const r = await runWith(["--channel", "nope", "Hi"]);
+    expect(r.code).toBe(EXIT.BAD_INPUT);
+    expect(r.err.join()).toContain('channel "nope" not found');
+  });
 });
