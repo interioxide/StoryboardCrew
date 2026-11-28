@@ -1,0 +1,88 @@
+# Tagalog writing guide
+
+For every channel whose `channel.json` has `"language": "tl"`. It applies to narration (`script.md`), on-screen text (`script.json` `onScreenText`), and upload text (`metadata`: title, description, thumbnail text, hashtags). The goal is natural, correct spoken Tagalog/Taglish of the kind a Filipino creator would say on camera, not English translated word for word.
+
+## 1. Markers: ang / ng / sa
+- **ang** (`si` for names) marks the topic, i.e. what the sentence is about. **ng** (`ni` for names) marks the actor or object of a non-focused verb, and the owner. **sa** (`kay` for names) marks place, direction, or the receiver.
+- The verb's focus must match the `ang` phrase:
+  - object focus: *Itinatag **ni** Bonifacio **ang** Katipunan.*
+  - actor focus: *Nagtatag **si** Bonifacio **ng** Katipunan.*
+  - wrong: *Itinatag **si** Bonifacio **ang** Katipunan.*
+- Plural is `mga`: *ang **mga** Espanyol*. Don't use it after a number or with `ilan`: *tatlong barko* (not *tatlong mga barko*).
+
+## 2. ng vs nang
+- **ng** is a marker: possession or object, as in *kasaysayan **ng** Tondo* and *bumili **ng** barko*.
+- **nang** has four uses:
+  - "when": ***Nang** dumating ang mga Espanyol…*
+  - "so that": *…**nang** maintindihan mo*
+  - manner, before an adverb: *tumakbo **nang** mabilis*, *matagal **nang** patay*
+  - between a repeated verb: *lakad **nang** lakad*
+- `na` + `ng` used as "already" is also spelled **nang**: *may sarili **nang** pamahalaan*.
+
+## 3. rin/din, raw/daw, rito/dito, roon/doon, rine/dine
+- Use the **r** form after a vowel or after **w / y**: *Tondo **rin***, *ikaw **raw***, *bahay **rito***.
+- Use the **d** form after any other consonant: *Bonifacio at Rizal* → *Rizal **din***, *Maynila* → *sa Maynila **rin***.
+
+## 4. Particles (enclitics) go right after the first word or phrase
+- Put *na, pa, nga, ba, din/rin, daw/raw, lang, naman, pala* after the first full word or phrase, never at the start:
+  - right: *Totoo **ba** ito?* and *Hindi **lang** dito nagsimula.*
+  - wrong: *Ba totoo ito?*
+- Short pronouns come before the particles: *Hindi **ko pa** alam.* and *Alam **mo ba**?*
+
+## 5. Natural word order (don't calque English)
+- In spoken narration, put the predicate first: ***Itinatag** ni Bonifacio ang Katipunan noong 1892.*
+- Use the `ay` inversion (*Ang Tondo **ay**…*) sparingly. It sounds formal or written, which is fine for a solemn line and stiff everywhere else.
+- To emphasise *who* or *where*, put that phrase in front with `ang`:
+  - not *Sa Leyte at Samar unang ipinangalan ng Espanya ang Pilipinas* (this mirrors English)
+  - but ***Ang Leyte at Samar** ang unang pinangalanang "Felipinas" ng mga Espanyol noong 1543.*
+- Keep one idea per sentence. Avoid long chains of `sa … sa … sa …`: two `sa` phrases in a row usually means the sentence should be split.
+
+## 6. Prepositions that change meaning
+- *sa Tsina* means **in / to China**.
+  - Trade **with** China is *pakikipagkalakalan **sa mga Tsino*** or *kalakalan **kasama ang** Tsina*.
+  - Trade **on** the river is *sa **Ilog** Pasig* or *sa **may** Ilog Pasig*.
+- *mula* is "from (a starting point)": *mula **pa noong** taong 900*, *mula Maynila hanggang Cebu*.
+
+## 7. Linkers (-ng / na)
+- After a vowel, add **-ng**: *malaya**ng** lungsod*. After **n**, add **-g**: *baya**ng** malaya*.
+- After any other consonant, use the separate word **na**: *lungsod **na** malaya*.
+- Never use both: *malayang **na** lungsod* is wrong.
+
+## 8. may vs mayroon
+- **may** goes directly before a noun, verb or adjective: ***May** pamahalaan ang Butuan.*
+- **mayroon** stands alone, or comes before a particle or pronoun: ***Mayroon** na silang pamahalaan.* and *Mayroon ba?*
+
+## 9. Verb aspect
+- History is told in the **completed** aspect: *nagtatag, itinatag, dumating, sinakop, pinangalanan*.
+- Don't mix it with the contemplated aspect (*magtatatag*) unless the event is still in the future.
+- Present facts use the incomplete aspect or a verbless sentence: *Hawak nito…*, *Ito ang pinakamatandang kasulatan…*
+
+## 10. Taglish rules
+- An English verb takes Tagalog affixes with a **hyphen** when it is a prefix: ***i-**follow*, ***i-**share*, ***i-**like*, ***nag-**viral*, ***mag-**comment*, ***na-**shock*.
+- When the affix is an infix or suffix, there is no hyphen and the word is spelled as it is said: *pinost*, *ni-like*, *sinearch*.
+- Keep English for terms people actually say in English (*Senate hearing*, *viral*, *fact-check*). Don't mix entire English clauses into a Tagalog sentence.
+- Calls to action are Tagalog-affixed: ***I-like, i-share at i-follow** para sa iba pang kuwento.* Never use a bare *Like, Share and Follow*.
+
+## 11. Spelling (KWF *Ortograpiyang Pambansa*)
+- Follow the Komisyon sa Wikang Filipino spelling: *kuwento*, *siyudad*, *Tsina*, *Espanyol*, *kasaysayan*, *pamahalaan*.
+- Proper names keep their own spelling: *Andrés Bonifacio*, *Lakandula*, *Butuan*.
+- Contractions are fine in a casual voice and need an apostrophe: *'di ba*, *'yan*, *'yung*.
+- Numbers follow `.claude/agents/scriptwriter.md`: figures, and *taong 900* for short years.
+
+## 12. On-screen text, titles and hashtags
+- The same grammar applies.
+- Pick one casing per video (title case or sentence case) and keep it.
+- Make sure the marker is right in short labels too: *Kasaysayan **ng** Tondo* (not *Kasaysayan Tondo*).
+- Hashtags are one word with no spaces (*#Kasaysayan*, *#AlamMoBa*).
+
+## Automatic checks
+`npm run validate` prints `warn tagalog:` lines for Tagalog channels. These cover the rules a program can decide: §3 (rin/din, raw/daw, rito/dito, roon/doon), un-hyphenated prefixes on English words (§10), and a bare English call to action (§10). The warnings never fail validation, so older videos still validate. The agents fix every warning in their own text before hand-off. Everything else is covered by the self-check.
+
+## Self-check before you hand off (every Tagalog line)
+1. Does each verb's focus match its `ang` / `ng` phrases?
+2. Is every `ng` / `nang` correct?
+3. Is every `rin/din`, `raw/daw` and `rito/dito` correct for the sound before it?
+4. Is each particle after the first word or phrase?
+5. Read it aloud. Would a Filipino say it this way, or does it follow English word order?
+6. Do English verbs have hyphenated Tagalog affixes?
+7. Does any `sa` phrase change the meaning (*sa Tsina* vs *sa mga Tsino*)?

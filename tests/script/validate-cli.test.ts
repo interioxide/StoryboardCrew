@@ -100,3 +100,22 @@ test("a brief.md Voice: line is the voice script.json must match", () => {
   writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, "utf8")), voice: "af_heart" }));
   expect(run(p).out.join("\n")).not.toContain("does not match channel.json voice");
 });
+test("Tagalog channels print grammar warnings (non-blocking) from docs/TAGALOG_GUIDE.md", () => {
+  const channelsRoot = mkdtempSync(join(tmpdir(), "ch-"));
+  cpSync("channels/wizzy-en", join(channelsRoot, "tl-test"), { recursive: true });
+  const chPath = join(channelsRoot, "tl-test", "channel.json");
+  const ch = JSON.parse(readFileSync(chPath, "utf8"));
+  ch.channel.language = "tl";
+  writeFileSync(chPath, JSON.stringify(ch));
+  writeFileSync(join(channelsRoot, "index.json"), JSON.stringify({ default: "tl-test" }));
+  const dir = copyFixture(false);
+  const p = join(dir, "script.md");
+  writeFileSync(p, readFileSync(p, "utf8").replace("## Outro\n", "## Outro\nLike, Share and Follow. "));
+  const out: string[] = [];
+  main([p], { log: s => out.push(s), err: s => out.push(s), channelsRoot });
+  expect(out.join("\n")).toMatch(/^warn tagalog: outro: "Like, Share and Follow"/m);
+  // English channels get no Tagalog warnings
+  const out2: string[] = [];
+  main([p], { log: s => out2.push(s), err: s => out2.push(s) });
+  expect(out2.join("\n")).not.toContain("warn tagalog");
+});

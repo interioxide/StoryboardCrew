@@ -276,3 +276,14 @@ test("remove-channel is a shared skill that checks usage and confirms before del
 test.each([".claude/commands/remove-channel.md", ".agents/workflows/remove-channel.md"])("%s delegates to the remove-channel skill", f => {
   expect(read(f)).toContain(REMOVE_CHANNEL_SKILL);
 });
+
+test.each(["scriptwriter", "publisher", "scene-director"])("%s follows the Tagalog guide on tl channels", a => {
+  const t = read(`.claude/agents/${a}.md`);
+  expect(t).toContain("docs/TAGALOG_GUIDE.md");
+  expect(t).toMatch(/"language": "tl"/);
+  expect(t).toContain("warn tagalog:");
+});
+test("the Tagalog guide covers the common grammar slips", () => {
+  const t = read("docs/TAGALOG_GUIDE.md");
+  for (const s of ["ng vs nang", "rin/din", "raw/daw", "i-follow", "sa Tsina", "KWF", "Self-check"]) expect(t, s).toContain(s);
+});

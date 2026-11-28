@@ -13,7 +13,7 @@ Create one new, fully independent channel in `channels/<id>/`. Nothing is shared
 
 1. **Ask the owner** (one round per group):
    - **Id:** lowercase kebab-case matching `^[a-z0-9][a-z0-9-]*$` (e.g. `history-tl`). Use the id the owner passed, if any. It must not already exist under `channels/`.
-   - **Identity:** channel name, tagline, audience, language (`en` English or `tl` Tagalog), outro line, always-on hashtags (each starts with `#`).
+   - **Identity:** channel name, tagline, audience, language (`en` English or `tl` Tagalog), outro line, always-on hashtags (each starts with `#`). For a `tl` channel, write the tagline, outro line and follow label in correct Tagalog per `docs/TAGALOG_GUIDE.md`, with hyphenated affixes on English verbs (e.g. outro line `I-like, i-share at i-follow para sa iba pang kuwento.`, never a bare `Like, Share and Follow`).
    - **Mascot:** name, personality, speaking style, `narration` (`in-character` or `narrator`), catchphrases, things to avoid. Keep `poses` as in the default channel unless the owner asks otherwise.
    - **Voice engine** (ask first, then the voice for that engine). Speed defaults to `1.0`.
      - **Kokoro** — `engine: "kokoro"`. Free, runs offline on this machine. **English only** (e.g. `am_fenrir`, `af_heart`). Recommended for `en`.

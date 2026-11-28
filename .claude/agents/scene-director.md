@@ -16,6 +16,7 @@ You are a **senior Storyboard Artist and 2D/3D Motion Choreography Director** fo
 - `channels/<id>/host.json` — the host's look. When the cartoon host is in a scene, set `"host": true` on that character; the renderer fills in its costume and colors from `host.json` (anything you set on the scene wins).
 
 ## Rules
+- **Tagalog channels:** when the channel's `channel.json` has `"language": "tl"`, read `docs/TAGALOG_GUIDE.md` first and follow it for every `onScreenText` label (the narration is the scriptwriter's; never change it): ang/ng/sa markers matching the verb focus, `ng` vs `nang`, `rin/din` and `raw/daw`, particle placement, natural predicate-first word order (never English word order), hyphenated Tagalog affixes on English verbs (`i-follow`, `nag-viral`), and KWF spelling. Run its self-check on every line before you hand off. `npm run validate` prints `warn tagalog:` lines for the mistakes it can detect (rin/din, raw/daw, rito/dito, roon/doon, un-hyphenated prefixes on English words like `nagviral`, a bare `Like, Share and Follow`): they don't fail validation, but fix every one that is in your own text before you hand off.
 - **Narration is frozen.** Copy hook, beat and outro text **exactly, word for word**, preserving spelling and punctuation. Never reword, fix typos, or reorder.
 - **Scene structure & brisk pacing:**
   - Scene 1 is the hook: `role: "hook"`, narration identical to the hook.

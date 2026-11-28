@@ -5,6 +5,8 @@ import { briefChannel, folderChannel, loadVideoChannel, resolveChannelId } from 
 import { loadTemplates } from "../config/templates.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
+import { tagalogWarnings } from "../script/tagalog.js";
+import type { ParsedScript } from "../script/scriptMd.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
 
@@ -59,6 +61,21 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   })];
 }
 
+/** Labelled Tagalog texts of a video: narration from script.md, plus on-screen text and upload text from script.json when it exists. */
+function tagalogTexts(md: ParsedScript | null, json: unknown): [string, string][] {
+  const texts: [string, string][] = [];
+  if (md) {
+    texts.push(["hook", md.hook], ...md.beats.map(b => [`beat ${b.id}`, b.text] as [string, string]));
+    if (md.outro) texts.push(["outro", md.outro]);
+  }
+  const j = json as { scenes?: { id?: string; onScreenText?: unknown }[]; metadata?: Record<string, unknown> } | null;
+  for (const s of j?.scenes ?? [])
+    for (const t of Array.isArray(s.onScreenText) ? s.onScreenText : []) if (typeof t === "string") texts.push([`scene ${s.id} onScreenText`, t]);
+  for (const k of ["title", "description", "thumbnailText"])
+    if (typeof j?.metadata?.[k] === "string") texts.push([`metadata.${k}`, j.metadata[k] as string]);
+  return texts;
+}
+
 export function main(argv: string[], deps: ValidateDeps): number {
   const path = argv[0];
   if (!path || !/\.(md|json)$/.test(path)) {
@@ -80,6 +97,14 @@ export function main(argv: string[], deps: ValidateDeps): number {
       });
     } else {
       errs = validateScriptJsonFile(path, deps.channelsRoot);
+    }
+    if (channel.channel.language === "tl") {
+      const mdPath = join(dir, "script.md");
+      const md = existsSync(mdPath) ? (() => { try { return parseScriptMd(read(mdPath)); } catch { return null; } })() : null;
+      const jsonPath = join(dir, "script.json");
+      const json = path.endsWith(".json") && existsSync(jsonPath) ? (() => { try { return JSON.parse(read(jsonPath)); } catch { return null; } })() : null;
+      // Non-blocking: fix these before hand-off (docs/TAGALOG_GUIDE.md); they never fail validation.
+      for (const w of tagalogWarnings(tagalogTexts(md, json))) deps.log(`warn tagalog: ${w}`);
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }
     errs.forEach(e => deps.log(e));
