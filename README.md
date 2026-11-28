@@ -179,12 +179,12 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
 
 ## Quick start: your first video
 
-1. **Set your channel:** edit `channels/<id>/channel.json` (name, audience, voice, outro line). See [Configuration](#configuration).
+1. **Set your channel:** edit `channels/wizzy-en/channel.json` (name, audience, voice, outro line), or make your own with `/new-channel`. See [Channels](#channels).
 2. **Make the script** in your AI tool. In Claude Code:
    ```
    /make-video "why the Titanic sank"
    ```
-   It always asks you to choose the visual mode (**2D**, **2.5D Paper-Diorama**, or **3D**), target duration, and whether to include the cartoon host, then researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
+   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), the visual mode (**2D** is recommended; **2.5D Paper-Diorama** or **3D**), target duration, and whether to include the cartoon host, then researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
 3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text, then validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
@@ -197,11 +197,11 @@ In Claude Code, `/new-short "<topic>"` runs all of this end to end, including th
 
 ## Configuration
 
-Two files control everything. No agent or component has a name, color or timing written into it.
+Each channel's own files control everything: mainly `channels/<id>/channel.json` and `channels/<id>/style_bible.yaml` (see [Channels](#channels)). No agent or component has a name, color or timing written into it.
 
 ### `channels/<id>/channel.json`: who you are
 
-Your channel, mascot and voice. It ships with placeholders (`Curious Bits` and `Pip`), so replace them before your first real video.
+Your channel, mascot and voice. The project ships with one channel, `wizzy-en` (`Wizzy Knows`, host `Pip`), so edit it or make your own with `/new-channel` before your first real video.
 
 ```jsonc
 {
@@ -223,6 +223,8 @@ Your channel, mascot and voice. It ships with placeholders (`Curious Bits` and `
     "poses": ["idle", "talking", "pointing", "surprised"]
   },
   "voice": { "engine": "kokoro", "id": "af_heart", "speed": 1.0 }, // "kokoro" (local), "edge-tts", or "elevenlabs"
+  "voiceOptions": [],                        // other voices /make-video offers per video (optional)
+  "outro": { "style": "pill", "followLabel": "Follow" }, // closing scene: "pill", "logo" or "host"
   "limits": {
     "hookSeconds": [1.0, 3.0],
     "narrationMaxSeconds": 58,                // 2 s under the 60 s Shorts limit
@@ -248,7 +250,54 @@ A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option:
 
 The host is drawn in code (`remotion/mascot/`, `remotion/characters/`) and lip-synced to the voice. Scene templates live in `remotion/templates/`.
 
-Each channel lives in its own folder, `channels/<id>/` (`channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`); `channels/index.json` names the default. `/make-video` asks which channel a video is for and records it in the video (`Channel:` in `brief.md`, `"channel"` in `script.json`). Videos live in a folder per channel, `videos/<channel>/<slug>/`, so `validate`, `measure-hook`, `video`, `check-scenes` and `qa` all follow it with no extra flags. Make a new channel with `/new-channel` and remove one with `/remove-channel <id>` (its videos are kept as they are; it checks the default and its license rows first, via `npm run channel-usage -- <id>`); check them all with `npm run validate-channel`. Each channel also picks its closing-scene look in `channel.json`: `"outro": { "style": "pill" | "logo" | "host", "followLabel": "Follow" }` (`pill` is the default; `logo` needs the channel's `logo.png`; `host` uses its `host.json` look).
+### Channels
+
+You can run several channels from one project, for example one in English and one in Tagalog. Each channel is a folder of its own:
+
+```
+channels/index.json           { "default": "wizzy-en" }: the channel used when a video names none
+channels/<id>/channel.json    identity, mascot, voice, limits, outro (below)
+channels/<id>/style_bible.yaml  colors, safe zones, timings, audio levels
+channels/<id>/pronunciation.yaml  how the voice should say tricky words (optional)
+channels/<id>/host.json       the host puppet's look for this channel: label, costume, palette (optional)
+channels/<id>/logo.png        watermark and logo outro (optional)
+```
+
+- **Make or remove one:**
+  - `/new-channel` asks for everything (language, voice engine, outro style, logo, host look) and checks the result with `npm run validate-channel`.
+  - `/remove-channel <id>` first runs `npm run channel-usage -- <id>` to list the videos and `assets/LICENSES.csv` rows that use it. It won't remove the default channel, and it always keeps the channel's videos.
+- **Videos are filed by channel:** each video lives in `videos/<channel>/<slug>/` and records its channel (`Channel:` in `brief.md`, `"channel"` in `script.json`).
+  - `validate`, `measure-hook`, `video`, `check-scenes` and `qa` all follow that, with no extra flags.
+  - `validate` reports a video that sits in the wrong channel's folder.
+  - A video with no `Channel:` line uses the channel of its folder.
+- **Only `wizzy-en` is tracked in git.** Channels you create are git-ignored (`channels/*/` in `.gitignore`), so your channel identities, voices and API choices stay on your machine.
+- **Voice per video:** `/make-video` asks which voice narrates each video and recommends the channel's `voice`. You can offer more in `channel.json`:
+  ```jsonc
+  "voiceOptions": [{ "engine": "edge-tts", "id": "fil-PH-BlessicaNeural", "speed": 1.0 }]
+  ```
+  The pick is saved in `brief.md` as `Voice: <engine>:<id>[@<speed>]`, for example `Voice: edge-tts:fil-PH-BlessicaNeural`, and every command uses it for that video.
+- **Closing scene:** `"outro": { "style": "pill" | "logo" | "host", "followLabel": "Follow" }`.
+  - `pill` is the default.
+  - `logo` needs the channel's `logo.png`.
+  - `host` uses its `host.json` look.
+  - `followLabel` is the button's word in the channel's language, e.g. `"I-follow"`.
+
+### Tagalog channels
+
+For a channel with `"language": "tl"`, the scriptwriter, scene-director and publisher follow [`docs/TAGALOG_GUIDE.md`](docs/TAGALOG_GUIDE.md). It covers:
+- `ang`/`ng`/`sa` markers matching the verb
+- `ng` vs `nang`, `rin`/`din`, `raw`/`daw`
+- where small words like `ba`, `na` and `lang` go
+- natural Tagalog word order instead of English word order
+- Taglish verbs (`i-follow`, `nag-viral`)
+- KWF spelling
+
+On these channels `npm run validate` also prints `warn tagalog:` lines for the mistakes a program can catch:
+- a wrong `rin/din`, `raw/daw`, `rito/dito` or `roon/doon`
+- un-hyphenated English verbs like `nagviral`
+- a bare `Like, Share and Follow`
+
+The warnings never fail validation; the agents fix them before handing off. Use Edge TTS (`fil-PH-AngeloNeural`, `fil-PH-BlessicaNeural`) or ElevenLabs `eleven_multilingual_v2` for Tagalog, because Kokoro speaks English only.
 
 ### Using ElevenLabs TTS (optional)
 
@@ -451,8 +500,8 @@ The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>" [--mode 2d\|3d] [--duration <seconds>]` | Creates `videos/<channel>/<slug>/brief.md` and prints the slug (`-2`, `-3`… if taken). `--duration` (10–3600 s) sets a target length other than the 60 s default; limits and word counts scale with it. |
-| `npm run measure-hook -- "<hook text>"` | Speaks the text with your voice and prints its length in seconds |
+| `npm run new-video -- "<topic>" [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--mode 2d\|2.5d\|3d] [--duration <seconds>]` | Creates `videos/<channel>/<slug>/brief.md` (default channel and `2d` when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--duration` (10–3600 s) sets a target length other than the 60 s default; limits and word counts scale with it. |
+| `npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>] "<hook text>"` | Speaks the text with that channel's (or voice's) voice and prints its length in seconds. Durations are cached in `.cache/measure.json`, so re-measuring unchanged text is free |
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
 | `npm run validate -- videos/<channel>/<slug>/script.json` | Full checks on the final file against the approved script |
@@ -467,21 +516,25 @@ The agents run most of these; you can too.
 | `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
 | `npm run catalog-models` | Lists the Blender models in `assets/blender/models/catalog.json` |
 | `npm run validate-rig [config/rig.json]` | Checks the host rig, expressions and poses |
+| `npm run validate-channel [-- <id>]` | Checks every channel's files (or one) and the default in `channels/index.json` |
+| `npm run channel-usage -- <id>` | Lists the videos and license rows that use a channel. Exit 0: safe to remove, 2: it is the default |
 | `npm test` / `npm run typecheck` | Unit tests and type checks. `KOKORO_E2E=1 npm test` also runs the real voice; `RENDER_E2E=1 npm test` also renders for real. |
 
-A video's commands use the channel recorded in that video (default: `channels/index.json`). To time a loose hook line for a specific channel's voice: `npm run measure-hook -- --channel <id> "<hook>"`.
+A video's commands use the channel recorded in that video: `script.json`, then `brief.md`, then its `videos/<channel>/` folder, then the default in `channels/index.json`.
 
 ### Slash commands (Claude Code)
 
 | Command | What it does |
 |---|---|
-| `/make-video "<topic>"` | Research → script → your approval → validated `script.json` (asks 2D/3D and host) |
-| `/make-video --resume <slug>` | Continues an interrupted video from its files |
+| `/make-video "<topic>"` | Research → script → your approval → validated `script.json` (asks channel, voice, 2D/2.5D/3D and host) |
+| `/make-video --resume <slug>` | Continues an interrupted video from its files (finds it under `videos/*/<slug>/`) |
 | `/new-short "<topic>" [--host]` | The full pipeline including render and QA |
 | `/render videos/<channel>/<slug>/script.json` | Validate, render, then run QA |
 | `/qa videos/<channel>/<slug>` | QA an existing render and review it like a viewer |
 | `/add-asset <path>` | Asks for license details, imports the asset and logs it |
 | `/new-costume <era>` | Designs a new era costume for the host and registers it in the rig |
+| `/new-channel [<id>]` | Creates `channels/<id>/` with its own identity, voice (Kokoro, Edge TTS or ElevenLabs), style bible, outro and host look |
+| `/remove-channel <id>` | Checks what uses the channel, asks you to confirm, deletes it, and keeps its videos |
 
 `measure-hook` exit codes are what the scriptwriter uses to decide what to do:
 
@@ -500,23 +553,27 @@ A video's commands use the channel recorded in that video (default: `channels/in
 - The Checks numbers match the current text. If anyone edits the narration after measuring, validation says "stale".
 - The scene narration matches the approved `script.md` word for word.
 - Templates and poses exist in config, and each scene's `templateProps` has what its template needs (for example 2–4 `bullets`).
-- The title is at most 70 characters, there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 4 words, and the description has a `Sources:` list.
+- The title is at most 70 characters, there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 5 words and doesn't repeat the title, and the description has a `Sources:` list.
+- The channel is consistent: `script.json` `"channel"` matches `brief.md` `Channel:`, the video sits in that channel's `videos/<channel>/` folder, and the channel exists.
+- On Tagalog channels, `warn tagalog:` lines flag grammar slips (see [Tagalog channels](#tagalog-channels)). They don't fail validation.
 
 ## Project layout
 
 ```
 AGENTS.md, CLAUDE.md                 rules for every AI coding tool
-.agents/skills/make-video/SKILL.md   the coordinator (shared by all tools)
+.agents/skills/*/SKILL.md            make-video (the coordinator), new-channel, remove-channel (shared by all tools)
 .agents/workflows/make-video.md      Antigravity /make-video
 .claude/agents/*.md                  the crew's role instructions (shared by all tools)
 .claude/commands/*.md                Claude Code slash commands
-config/                              channel.json, style_bible.yaml, templates, rig, poses, expressions, pronunciation
+channels/<id>/                       one folder per channel: channel.json, style_bible.yaml, pronunciation.yaml, host.json, logo.png
+channels/index.json                  the default channel
+config/                              shared engine: rig, poses, expressions, templates
 src/                                 CLIs (src/cli/), script checks, TTS, rig, render steps (src/render/), QA (src/qa/)
 remotion/                            the video: scenes, templates, captions, host, FX, camera, 3D compositing, thumbnail
 assets/                              LICENSES.csv, music/, sfx/, fonts, blender/ (studio.py helpers, models)
 tests/                               vitest suite + fixtures
-videos/<channel>/<slug>/                       one folder per video (not committed by default)
-docs/                                style, script syntax, character bible, asset pipeline; designs and plans in docs/superpowers/
+videos/<channel>/<slug>/             one folder per video, filed by channel (not committed by default)
+docs/                                style, script syntax, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
 ```
 
 ## Tips
@@ -540,7 +597,10 @@ docs/                                style, script syntax, character bible, asse
 | A run was interrupted | Resume with `--resume <slug>`. The stage is detected from the files present. |
 | `whisper.cpp setup failed` (exit 2) | Install Xcode command line tools (`xcode-select --install`), delete `.cache/whisper/` and run `npm run setup-render` again. |
 | `timings for s4 are approximate` | whisper heard that scene differently from the script. The video still renders; captions in that scene may be slightly off. |
-| `ELEVENLABS_API_KEY is not set` (exit 2) | Export `ELEVENLABS_API_KEY="sk_..."` in your shell before running `measure-hook` or `video`, or switch `voice.engine` back to `"kokoro"`. |
+| `ELEVENLABS_API_KEY is not set` (exit 2) | Put `ELEVENLABS_API_KEY=...` in `.env` (never in `channel.json`) or export it in your shell before running `measure-hook` or `video`, or switch `voice.engine` back to `"kokoro"`. |
+| `channel "x" not found` (exit 3) | The video names a channel that doesn't exist (maybe removed). Move the folder to `videos/<other>/`, and set `Channel:` in `brief.md` and `"channel"` (and `"voice"`) in `script.json`. |
+| `video folder is under videos/a/ but its channel is b` | Move the folder to `videos/b/`, or change its `Channel:`. |
+| `npm run video` exits 4 | The ElevenLabs voice would spend credits. Check the listed scenes and re-run with `--spend-credits`. |
 | `pose 'x' isn't drawn by the mascot` (exit 3) | `mascot.poses` in `channel.json` lists a pose the code mascot doesn't have. Use idle, talking, pointing or surprised. |
 
 ## Licenses
