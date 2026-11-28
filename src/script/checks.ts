@@ -1,4 +1,5 @@
 import type { ChannelConfig } from "../config/channel.js";
+import { actorJointErrors } from "./rigJoints.js";
 import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
 import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
@@ -193,6 +194,8 @@ export function checkScriptJson(
                   errs.push(`illustration (scene ${s.id}): "${om[1]}" must be nested inside "${actor.id}-body" so joints never detach`);
                 }
               }
+              // Render each limb on its own and check it really connects at its joint (no floating heads, detached hands, gaps)
+              errs.push(...actorJointErrors(raw, actor.id).map(m => `illustration (scene ${s.id}): ${m}`));
             }
           }
           // Validate optional data-pivot="x y" attributes on SVG groups

@@ -305,3 +305,23 @@ test("make-video asks the owner to pick the title before validating", () => {
   const step6 = t.slice(t.indexOf("## 6."), t.indexOf("## 7."));
   expect(step6).toMatch(/AskUserQuestion/);
 });
+
+test("researcher links a reference photo per real person instead of describing looks from memory", () => {
+  const t = read(".claude/agents/researcher.md");
+  expect(t).toContain("## Reference images");
+  expect(t).toMatch(/never (describe|write)[^\n]*from memory/i);
+});
+test("make-video downloads reference photos after research", () => {
+  const t = read(SKILL);
+  expect(t).toContain("npm run -s fetch-refs -- videos/<channel>/<slug>");
+});
+test.each(["art-director", "illustrator", "scene-reviewer"])("%s looks at the reference photos in refs/", a => {
+  const t = read(`.claude/agents/${a}.md`);
+  expect(t).toContain("videos/<channel>/<slug>/refs/");
+  expect(t).toMatch(/photo wins|never from memory/i);
+});
+test("illustrator builds each arm as one chain and keeps body proportions", () => {
+  const t = read(".claude/agents/illustrator.md");
+  for (const s of ["upper arm", "elbow", "forearm", "wrist", "head height"]) expect(t, s).toContain(s);
+  expect(t).toMatch(/neck[^\n]*char-N-torso/);
+});

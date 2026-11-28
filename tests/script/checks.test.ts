@@ -248,3 +248,22 @@ test("custom targetDurationSeconds scales narration and word limits cleanly", ()
   const errs = checkScriptMd(md, { channel, researchMd, targetDurationSeconds: 180 });
   expect(errs.filter(e => /words; limit|narration is .* s; limit/i.test(e))).toEqual([]);
 });
+
+test("a declared actor whose hand floats off its arm fails validation (joint check)", () => {
+  const S = 'stroke="#1D1D1F" stroke-width="7"';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><g id="char-1-body">
+    <g id="char-1-arm-l" data-pivot="420 730"><path d="M430 720 L380 740 L340 900 L360 980 L390 975 L400 900 L440 790 Z" fill="#EEE" ${S}/><circle cx="250" cy="1060" r="30" fill="#C88" ${S}/></g>
+    <g id="char-1-arm-r" data-pivot="660 730"><path d="M650 720 L700 740 L740 900 L720 980 L690 975 L680 900 L640 790 Z" fill="#EEE" ${S}/></g>
+    <g id="char-1-torso"><path d="M420 700 L660 700 L680 1100 L400 1100 Z" fill="#EEE" ${S}/></g>
+    <g id="char-1-head" data-pivot="540 700"><rect x="515" y="640" width="50" height="80" fill="#C88" ${S}/><circle cx="540" cy="560" r="90" fill="#C88" ${S}/><g id="char-1-eyes"/></g>
+  </g></g></svg>`;
+  has(
+    jsonErrsWithAssets(
+      j => {
+        j.scenes[1].illustration = { file: "assets/s2.svg", alt: "Detached hand", actors: [{ id: "char-1", action: "type_tap" }] };
+      },
+      { "assets/s2.svg": svg },
+    ),
+    /illustration \(scene s2\): char-1-arm-l has 1 detached piece/,
+  );
+});

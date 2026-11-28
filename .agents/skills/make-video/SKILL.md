@@ -33,6 +33,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 ## 0. Start or resume
 - If the arguments start with `--resume`, the next word is the slug (or `<channel>/<slug>`). Find its folder with Glob `videos/*/<slug>/` (the folder above it is the channel); if the slug exists under more than one channel, ask which one with `AskUserQuestion`. Find the stage from the files in `videos/<channel>/<slug>/`:
   - only `brief.md` → step 1 (researcher)
+  - `research.md` with a `## Reference images` section but no `refs/` folder → run `fetch-refs` (end of step 1), then step 2
   - `research.md` but no `script.md` → step 2 (scriptwriter)
   - `script.md` with `Status: draft` → step 3 (approval)
   - `script.md` with `Status: approved`, `Mode: 2d`, and no `style-bible.md` → step 4a (art-director)
@@ -57,6 +58,11 @@ Tell the owner the slug and visual mode (`2D` or `3D`) in one line.
 
 ## 1. Research
 Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<channel>/<slug>/brief.md and write videos/<channel>/<slug>/research.md." Report its one-line angle to the owner.
+
+Then run `npm run -s fetch-refs -- videos/<channel>/<slug>`. It downloads the reference photo of every real person listed under `## Reference images` in `research.md` into `videos/<channel>/<slug>/refs/`, so the art-director and illustrator draw real people from their photo, never from memory.
+- **Exit 0:** go on.
+- **Exit 1:** send the failed lines to the **researcher** once ("Replace these reference links in research.md: <lines>") and run `fetch-refs` again.
+- **Still failing:** tell the owner which person has no photo, and go on.
 
 ## 2. Script
 Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.

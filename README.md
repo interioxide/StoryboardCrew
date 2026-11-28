@@ -282,6 +282,15 @@ channels/<id>/logo.png        watermark and logo outro (optional)
   - `host` uses its `host.json` look.
   - `followLabel` is the button's word in the channel's language, e.g. `"I-follow"`.
 
+### Real people: drawn from photos
+
+When a video shows a real person (a senator, a scientist, a historical figure), the researcher links a photo of them under `## Reference images` in `research.md`, and `npm run fetch-refs` saves it into the video's `refs/` folder.
+- The art-director looks at each photo and writes the person's look from it: hair length and style, hairline, exact facial hair, face shape and age. Memory gets these wrong.
+- The illustrator draws from the photo and that description.
+- The scene-reviewer checks the drawn likeness against the same photo.
+
+People with no authentic image (`none`) are drawn from period sources instead. The photos are only for likeness: they are never traced, put in the video, or committed.
+
 ### Tagalog channels
 
 For a channel with `"language": "tl"`, the scriptwriter, scene-director and publisher follow [`docs/TAGALOG_GUIDE.md`](docs/TAGALOG_GUIDE.md). It covers:
@@ -505,6 +514,7 @@ The agents run most of these; you can too.
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
 | `npm run validate -- videos/<channel>/<slug>/script.json` | Full checks on the final file against the approved script |
+| `npm run fetch-refs -- videos/<channel>/<slug> [--force]` | Downloads the reference photo of each real person listed under `## Reference images` in `research.md` (Wikipedia page, Commons file or image URL) into `refs/`, so they're drawn from the photo, not from memory. Research time only; the photos are never traced, rendered or committed |
 | `npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet]` | 3D: audits every Blender scene. 2D: checks every scene SVG. `--sheet` also makes the review contact sheet (`render/review/sheet.png`) |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
 | `npm run video -- videos/<channel>/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
@@ -553,6 +563,7 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 - The Checks numbers match the current text. If anyone edits the narration after measuring, validation says "stale".
 - The scene narration matches the approved `script.md` word for word.
 - Templates and poses exist in config, and each scene's `templateProps` has what its template needs (for example 2–4 `bullets`).
+- 2D characters are put together properly. Each head and arm is rendered on its own and must have a `data-pivot`, be drawn at that joint, sit on the torso, and be one connected piece, so there are no floating heads or detached hands.
 - The title is at most 70 characters, there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 5 words and doesn't repeat the title, and the description has a `Sources:` list.
 - The channel is consistent: `script.json` `"channel"` matches `brief.md` `Channel:`, the video sits in that channel's `videos/<channel>/` folder, and the channel exists.
 - On Tagalog channels, `warn tagalog:` lines flag grammar slips (see [Tagalog channels](#tagalog-channels)). They don't fail validation.
