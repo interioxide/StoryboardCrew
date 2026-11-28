@@ -39,6 +39,7 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.md` with `Status: approved` and no `script.json` (with `style-bible.md` present in 2D mode, or directly in 3D mode) → step 4b (scene-director)
   - `script.json` has `illustration` entries with missing `assets/*.svg` files → step 5 (illustrator)
   - `script.json` without `metadata` → step 6 (publisher)
+  - `script.json` with `metadata` and a `titles.md` without a `Chosen:` line → step 6b (ask for the title)
   - `script.json` with `metadata` → step 7 (validate)
 - Otherwise the arguments are the topic (optionally including `--channel <id>`, `--mode 2d`, `--mode 2.5d`, or `--mode 3d`, `--duration <seconds>`, and `--host` to enable the optional cartoon host character).
   - **Always ask which channel first:** unless `--channel <id>` was passed or only one folder exists under `channels/`, ask with `AskUserQuestion` / `ask_question`: **"Which channel is this video for?"** One option per folder in `channels/` (each holds a `channel.json`), labelled `<channel.name> — <English|Tagalog> (<id>)` from that file's `channel.name` and `channel.language`; the default from `channels/index.json` goes first, marked `(Default)`. Asked on every new video.
@@ -96,8 +97,17 @@ After approval, the narration is frozen.
   3. Run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet` to make the review sheet, then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<channel>/<slug>/render/review/sheet.png."
   4. If `render/review/review.md` has FIX scenes, send those notes to the blender-artist once, then repeat step 2 (one more round of the sheet and review is optional). Then continue.
 
-## 6. Upload text
-Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Add metadata to videos/<channel>/<slug>/script.json."
+## 6. Upload text and title
+- **6a.** Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Add metadata to videos/<channel>/<slug>/script.json and write 3 title options to videos/<channel>/<slug>/titles.md."
+- **6b.** Ask the owner with `AskUserQuestion` / `ask_question`: **"Which title should this video use?"**
+  - Show one option per line of `titles.md`, labelled with the title and described as `Thumbnail: <thumbnail text>`.
+  - The first option is `(Recommended)` option 1, which is already in `metadata`.
+  - "Other" lets the owner type their own title.
+- Apply the answer:
+  - **Option 1:** nothing to change.
+  - **Option 2 or 3:** copy that line's title and thumbnail text exactly into `metadata.title` and `metadata.thumbnailText` in `script.json`. This is copying the publisher's text, not writing your own.
+  - **Their own title:** put it in `metadata.title` word for word. Then run the **publisher** role with "Slug: <slug>. Channel: <id> (channels/<id>/). The owner chose their own title: \"<title>\". Keep it word for word; update only metadata.thumbnailText to tease it."
+- Then append `Chosen: <1|2|3|own>` as the last line of `titles.md`.
 
 ## 7. Validate
 Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.
@@ -112,7 +122,7 @@ Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.
   - Re-run validate after each fix. Max **2** fix rounds per agent; after that, show the remaining errors to the owner and stop.
 
 ## 8. Done — Interactive Render Prompt
-Tell the owner, in a few lines: the title, the hook and its seconds, the number of scenes and the total seconds, and show:
+Tell the owner, in a few lines: the title (the one they chose), the hook and its seconds, the number of scenes and the total seconds, and show:
 
 `Run: npm run video videos/<channel>/<slug>/script.json`
 

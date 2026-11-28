@@ -287,3 +287,21 @@ test("the Tagalog guide covers the common grammar slips", () => {
   const t = read("docs/TAGALOG_GUIDE.md");
   for (const s of ["ng vs nang", "rin/din", "raw/daw", "i-follow", "sa Tsina", "KWF", "Self-check"]) expect(t, s).toContain(s);
 });
+
+test("publisher drafts 3 title + thumbnail pairs in titles.md and uses the first in metadata", () => {
+  const t = read(".claude/agents/publisher.md");
+  expect(t).toContain("videos/<channel>/<slug>/titles.md");
+  expect(t).toMatch(/3 (different )?title/i);
+  expect(t).toMatch(/option 1[^\n]*metadata/i);
+});
+test("make-video asks the owner to pick the title before validating", () => {
+  const t = read(SKILL);
+  expect(t).toContain('"Which title should this video use?"');
+  expect(t).toContain("titles.md");
+  expect(t).toMatch(/\(Recommended\)[^\n]*option 1/i);
+  expect(t).toMatch(/Chosen:/);
+  // resume: metadata written but no choice recorded yet → ask for the title
+  expect(t).toMatch(/titles\.md[^\n]*without[^\n]*Chosen:[^\n]*→ step 6b/);
+  const step6 = t.slice(t.indexOf("## 6."), t.indexOf("## 7."));
+  expect(step6).toMatch(/AskUserQuestion/);
+});

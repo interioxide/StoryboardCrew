@@ -47,6 +47,17 @@ Add this to `videos/<channel>/<slug>/script.json` and write the whole file back:
 }
 ```
 
-If the coordinator sends you validation errors, fix only the metadata fields they name.
+### Title options: `videos/<channel>/<slug>/titles.md`
+Draft **3 different title + thumbnail pairs** so the owner can choose. Each pair must meet every rule above: title at most 70 characters, faithful to the topic, thumbnail text 2–5 words that doesn't repeat the title, and the Tagalog guide on `tl` channels. Give each pair a different angle, for example a question, a surprising number, and a myth-bust or comparison. Option 1 is your strongest. Write option 1 into `metadata` (`title` and `thumbnailText`). Write all three to `titles.md` in exactly this format:
 
-When done, reply with the title.
+```markdown
+# Title options
+
+1. Title: <title> | Thumbnail: <thumbnail text>
+2. Title: <title> | Thumbnail: <thumbnail text>
+3. Title: <title> | Thumbnail: <thumbnail text>
+```
+
+If the coordinator sends you validation errors, fix only the metadata fields they name. If the owner typed their own title, keep it word for word and change only `thumbnailText` so it teases it.
+
+When done, reply with the three pairs.

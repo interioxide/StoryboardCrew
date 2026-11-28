@@ -185,7 +185,7 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    /make-video "why the Titanic sank"
    ```
    It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), the visual mode (**2D** is recommended; **2.5D Paper-Diorama** or **3D**), target duration, and whether to include the cartoon host, then researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
-3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text, then validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
+3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text. You **pick the title** from 3 title + thumbnail options (or type your own), then it validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
    npm run video -- videos/<channel>/<slug>/script.json   # MP4 + thumbnail + upload text
@@ -526,7 +526,7 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 
 | Command | What it does |
 |---|---|
-| `/make-video "<topic>"` | Research → script → your approval → validated `script.json` (asks channel, voice, 2D/2.5D/3D and host) |
+| `/make-video "<topic>"` | Research → script → your approval → title pick → validated `script.json` (asks channel, voice, 2D/2.5D/3D and host; offers 3 title + thumbnail options) |
 | `/make-video --resume <slug>` | Continues an interrupted video from its files (finds it under `videos/*/<slug>/`) |
 | `/new-short "<topic>" [--host]` | The full pipeline including render and QA |
 | `/render videos/<channel>/<slug>/script.json` | Validate, render, then run QA |
