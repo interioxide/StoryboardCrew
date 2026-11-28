@@ -193,11 +193,21 @@ test("agents, commands and skills never point at the old single-channel config p
     expect(read(f), f).not.toMatch(/config\/(channel(\.tl)?\.json|style_bible\.yaml|pronunciation\.yaml)|logo\/logo\.png|CHANNEL_CONFIG/);
 });
 
-test("/new-channel asks interactively and validates the result", () => {
-  const t = read(".claude/commands/new-channel.md");
-  expect(t).toContain("AskUserQuestion");
+const NEW_CHANNEL_SKILL = ".agents/skills/new-channel/SKILL.md";
+test("new-channel is a shared skill that asks interactively and validates the result", () => {
+  const t = read(NEW_CHANNEL_SKILL);
+  expect(frontmatter(t).name).toBe("new-channel");
+  expect(frontmatter(t).description?.length ?? 0).toBeGreaterThan(20);
+  expect(t).toMatch(/ask_question/);
+  expect(t).toMatch(/AskUserQuestion/);
   expect(t).toContain("npm run validate-channel");
   expect(t).toContain("channels/index.json");
+});
+test.each([".claude/commands/new-channel.md", ".agents/workflows/new-channel.md"])("%s delegates to the new-channel skill", f => {
+  expect(read(f)).toContain(NEW_CHANNEL_SKILL);
+});
+test("the Antigravity make-video workflow asks which channel", () => {
+  expect(read(".agents/workflows/make-video.md")).toContain("Which channel");
 });
 
 test("/make-video and /new-short pick the channel", () => {

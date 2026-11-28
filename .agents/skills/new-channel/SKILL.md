@@ -1,0 +1,29 @@
+---
+name: new-channel
+description: Create a new, fully independent channel folder (channels/<id>/) with its own channel.json, logo, style bible, pronunciation list and host look, then validate it. Use when the owner asks to add, set up or create a channel (e.g. a new language or brand).
+---
+
+# new-channel
+
+Works the same in Claude Code, Codex and Antigravity. The input is an optional channel id.
+
+**Asking the owner:** use the interactive multiple-choice prompt your tool has (`AskUserQuestion` in Claude Code, `ask_question` in Antigravity/Codex when available); if there is none, ask one short plain-text question at a time. Always offer sensible options plus a free-text answer.
+
+Create one new, fully independent channel in `channels/<id>/`. Nothing is shared with other channels except the animation engine in `config/` (`rig.json`, `expressions.yaml`, `poses.yaml`, `templates.json`).
+
+1. **Ask the owner** (one round per group):
+   - **Id:** lowercase kebab-case matching `^[a-z0-9][a-z0-9-]*$` (e.g. `history-tl`). Use the id the owner passed, if any. It must not already exist under `channels/`.
+   - **Identity:** channel name, tagline, audience, language (`en` English or `tl` Tagalog), outro line, always-on hashtags (each starts with `#`).
+   - **Mascot:** name, personality, speaking style, `narration` (`in-character` or `narrator`), catchphrases, things to avoid. Keep `poses` as in the default channel unless the owner asks otherwise.
+   - **Voice:** for `en`, a Kokoro voice id (e.g. `am_fenrir`, `af_heart`) with `engine: "kokoro"`; for `tl`, an Edge TTS id (e.g. `fil-PH-AngeloNeural`, `fil-PH-BlessicaNeural`) with `engine: "edge-tts"`. **Warn the owner that Edge TTS needs an internet connection at render time.** Speed defaults to `1.0`.
+   - **Logo:** path to a PNG file (square, ideally 512 px or larger). Optional: without it the video has no corner watermark.
+   - **Host look:** costume (one of the `CharacterSpec` costumes: `none`, `casual`, `tunic`, `toga`, `suit`, `labcoat`, `armor`, `helmet`, `crown`, `explorer_hat`) and skin, hair and outfit colors as `#RRGGBB` (never pure `#000000` or `#FFFFFF`). Label defaults to the mascot name.
+   - **Default:** should this become the default channel?
+2. **Write the folder:**
+   - Copy `style_bible.yaml` and `pronunciation.yaml` from the current default channel (`channels/index.json` → `channels/<default>/`) as a starting point. Ask whether to change the host palette (`character.palette`) to match the new brand.
+   - Write `channels/<id>/channel.json` with the same shape as the default channel's `channel.json` (copy its `limits` and `style` unless the owner changes them).
+   - Write `channels/<id>/host.json`: `{ "label": "<mascot name>", "costume": "<costume>", "palette": { "skin": "#…", "hair": "#…", "outfit": "#…" } }`.
+   - Copy the logo to `channels/<id>/logo.png`. If it is an imported asset (not the owner's own artwork), log it with `npm run add-asset` so `assets/LICENSES.csv` has its license.
+   - If it should be the default, set `channels/index.json` to `{ "default": "<id>" }`.
+3. **Check it:** run `npm run validate-channel -- <id>`, then `npm run validate-channel` (all channels and the default). Fix any error it prints and run it again until it says `OK <id>`.
+4. Tell the owner in one line: the id, the name, the language and voice, and whether it is the default. New videos pick it with `make-video "<topic>" --channel <id>` (`/make-video` in Claude Code and Antigravity) or from the channel question.
