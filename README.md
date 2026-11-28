@@ -74,8 +74,8 @@ The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
 
 Every video picks a visual mode at the start (`npm run new-video -- --mode 2d|2.5d|3d`, and `/make-video` always asks you to choose before proceeding):
 
-- **2.5D (Paper-Diorama, default):** 2D bold-ink die-cut sticker characters & props (auto-outlined with a crisp thin white sticker border from `assets/stickers/*.svg`) standing upright inside stylized, warmly lit 3D Blender sets (brick walls, glowing sconces, diegetic 3D signs, ink outlines, and Paper-Mario hop/talk-bounce animations). Needs Blender installed.
-- **2D:** full-bleed flat vector illustrations with bold ink strokes, animated by Remotion with camera moves, an "alive" layer, character acting, and FX overlays. Fast to render on a CPU; no Blender required.
+- **2D (default):** full-bleed flat vector illustrations with bold ink strokes, animated by Remotion with camera moves, an "alive" layer, character acting, and FX overlays. Fast to render on a CPU; no Blender required.
+- **2.5D (Paper-Diorama):** 2D bold-ink die-cut sticker characters & props (auto-outlined with a crisp thin white sticker border from `assets/stickers/*.svg`) standing upright inside stylized, warmly lit 3D Blender sets (brick walls, glowing sconces, diegetic 3D signs, ink outlines, and Paper-Mario hop/talk-bounce animations). Needs Blender installed.
 - **3D:** every scene is a headless Blender scene (EEVEE or Cycles, PBR materials, 3D costumed characters, cinematic 9:16 camera), rendered to video clips that Remotion composes with captions. Needs Blender installed.
 
 **Offline World Maps (`geoMap`):** Any scene in **2D**, **2.5D**, or **3D** mode can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.

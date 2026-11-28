@@ -32,7 +32,7 @@ test("new-video creates brief.md and prints the slug", () => {
   expect(code).toBe(0);
   expect(out).toEqual(["the-great-fire-of-london"]);
   expect(readFileSync(join(root, "videos/the-great-fire-of-london/brief.md"), "utf8"))
-    .toBe("# Brief\n\nTopic: The Great Fire of London\nMode: 2.5d\nDate: 2026-11-25\n");
+    .toBe("# Brief\n\nTopic: The Great Fire of London\nMode: 2d\nDate: 2026-11-25\n");
   main(["The Great Fire of London"], { root, today: "2026-11-25", log: s => out.push(s), err: () => {} });
   expect(out[1]).toBe("the-great-fire-of-london-2");
 });
@@ -41,7 +41,7 @@ test("new-video --channel records the channel in brief.md", () => {
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const err: string[] = [];
   expect(main(["Rizal", "--channel", "wizzy-tl"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
-  expect(readFileSync(join(root, "videos/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2.5d\nChannel: wizzy-tl\nDate: 2026-11-28\n");
+  expect(readFileSync(join(root, "videos/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-tl\nDate: 2026-11-28\n");
   expect(main(["Rizal", "--channel", "nope"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(1);
   expect(err.join()).toContain('channel "nope" not found');
 });

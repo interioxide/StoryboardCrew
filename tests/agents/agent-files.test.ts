@@ -240,3 +240,9 @@ test("no stale single-channel paths in env example, channel files or repo docs",
   for (const f of files) expect(read(f), f).not.toMatch(/config\/(channel(\.tl)?\.json|style_bible\.yaml|pronunciation\.yaml)|logo\/logo\.png|CHANNEL_CONFIG/);
   expect(read("AGENTS.md")).not.toMatch(/`config\/`[^\n]*(style_bible|channel\.json|pronunciation)/);
 });
+
+test("make-video recommends 2D as the default visual mode", () => {
+  expect(read(SKILL)).toMatch(/Visual mode: `\(Recommended\) 2D — /);
+  expect(read(".claude/commands/make-video.md")).toMatch(/2D[^\n]*default/i);
+  expect(read(".agents/workflows/make-video.md")).toMatch(/2D[^\n]*default/i);
+});

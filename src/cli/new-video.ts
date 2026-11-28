@@ -7,7 +7,7 @@ import { assertChannelExists } from "../config/channels.js";
 export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void };
 
 export function main(argv: string[], deps: NewVideoDeps): number {
-  let mode: "2d" | "3d" | "2.5d" = "2.5d";
+  let mode: "2d" | "3d" | "2.5d" = "2d";
   let duration: number | undefined;
   let channel: string | undefined;
   const topicArgs: string[] = [];
