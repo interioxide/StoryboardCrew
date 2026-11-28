@@ -35,7 +35,7 @@ function videoDir(files: Record<string, string>): string {
 }
 
 test("lists the real channels and the default", () => {
-  expect(listChannelIds()).toEqual(expect.arrayContaining(["wizzy-en", "wizzy-tl"]));
+  expect(listChannelIds()).toContain("wizzy-en");
   expect(listChannelIds()).toEqual([...listChannelIds()].sort());
   expect(defaultChannelId()).toBe("wizzy-en");
 });
@@ -70,10 +70,16 @@ test("readBriefChannel reads the Channel: line", () => {
 });
 
 test("loads the Tagalog bundle", () => {
-  const b = loadChannelBundle("wizzy-tl");
+  const root = tempRoot(["wizzy-tl"], "wizzy-tl");
+  const p = join(root, "wizzy-tl", "channel.json");
+  const ch = JSON.parse(readFileSync(p, "utf8"));
+  ch.channel.language = "tl";
+  ch.voice = { engine: "edge-tts", id: "fil-PH-AngeloNeural", speed: 1.05 };
+  writeFileSync(p, JSON.stringify(ch));
+  const b = loadChannelBundle("wizzy-tl", root);
   expect(b.id).toBe("wizzy-tl");
   expect(b.channel.voice.engine).toBe("edge-tts");
-  expect(b.logoPath?.endsWith(join("channels", "wizzy-tl", "logo.png"))).toBe(true);
+  expect(b.logoPath?.endsWith(join("wizzy-tl", "logo.png"))).toBe(true);
 });
 
 test("optional files may be missing", () => {
@@ -139,8 +145,9 @@ describe("per-video voice", () => {
   });
   test("loadVideoChannel uses the channel default voice when brief has no Voice line", async () => {
     const { loadVideoChannel } = await import("../../src/config/channels.js");
+    const root = tempRoot(["wizzy-tl"], "wizzy-tl");
     const dir = videoDir({ "brief.md": "Channel: wizzy-tl\n" });
-    expect(loadVideoChannel(dir).channel.voice).toEqual(loadChannelBundle("wizzy-tl").channel.voice);
+    expect(loadVideoChannel(dir, root).channel.voice).toEqual(loadChannelBundle("wizzy-tl", root).channel.voice);
   });
   test("loadVideoChannel applies the brief's voice; a matching voiceOptions entry keeps its extra settings", async () => {
     const { loadVideoChannel } = await import("../../src/config/channels.js");

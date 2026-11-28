@@ -6,7 +6,7 @@ import { loadTemplates } from "../config/templates.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
 
-export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void };
+export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
 
 function read(path: string): string {
   try {
@@ -29,7 +29,7 @@ export function channelConsistencyErrors(scriptChannel: string | undefined, brie
 }
 
 /** All errors for a script.json (reads the sibling script.md and research.md). Throws on unreadable files or bad config. */
-export function validateScriptJsonFile(path: string): string[] {
+export function validateScriptJsonFile(path: string, channelsRoot?: string): string[] {
   const dir = dirname(path);
   const researchMd = read(join(dir, "research.md"));
   let json: unknown;
@@ -44,7 +44,7 @@ export function validateScriptJsonFile(path: string): string[] {
   const scriptChannel = (json as { channel?: unknown } | null)?.channel;
   const consistency = channelConsistencyErrors(typeof scriptChannel === "string" ? scriptChannel : undefined, briefChannel(dir));
   return [...consistency, ...checkScriptJson(json, {
-    channel: loadVideoChannel(dir).channel,
+    channel: loadVideoChannel(dir, channelsRoot).channel,
     templates: loadTemplates(),
     scriptMd,
     researchMd,
@@ -61,9 +61,9 @@ export function main(argv: string[], deps: ValidateDeps): number {
   }
   try {
     const dir = dirname(path);
-    const id = resolveChannelId(dir);
+    const id = resolveChannelId(dir, deps.channelsRoot);
     deps.log(`channel: ${id}`);
-    const { channel } = loadVideoChannel(dir);
+    const { channel } = loadVideoChannel(dir, deps.channelsRoot);
     const researchMd = read(join(dir, "research.md"));
     let errs: string[];
     if (path.endsWith(".md")) {
@@ -73,7 +73,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
         targetDurationSeconds: readBriefDuration(dir),
       });
     } else {
-      errs = validateScriptJsonFile(path);
+      errs = validateScriptJsonFile(path, deps.channelsRoot);
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }
     errs.forEach(e => deps.log(e));

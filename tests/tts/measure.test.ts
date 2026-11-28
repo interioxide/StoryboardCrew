@@ -95,11 +95,15 @@ test("CLI --full exits 3 when script.md is malformed", async () => {
 });
 
 describe("channel resolution", () => {
+  const channelsRoot = mkdtempSync(join(tmpdir(), "mh-ch-"));
+  cpSync("channels/wizzy-en", join(channelsRoot, "wizzy-en"), { recursive: true });
+  cpSync("channels/wizzy-en", join(channelsRoot, "wizzy-tl"), { recursive: true });
+  writeFileSync(join(channelsRoot, "index.json"), JSON.stringify({ default: "wizzy-en" }));
   const seen: string[] = [];
   const rec = (id: string) => { seen.push(id); return channel; };
   const runWith = (argv: string[]) => {
     const out: string[] = [], err: string[] = [];
-    return main(argv, { synth: () => fakeSynth, seconds: async () => 2, channel: rec, log: s => out.push(s), err: s => err.push(s) }).then(code => ({ code, out, err }));
+    return main(argv, { synth: () => fakeSynth, seconds: async () => 2, channel: rec, log: s => out.push(s), err: s => err.push(s), channelsRoot }).then(code => ({ code, out, err }));
   };
   test("--full reads Channel: from the script's brief.md", async () => {
     const dir = join(mkdtempSync(join(tmpdir(), "mh-")), "v");
@@ -140,7 +144,7 @@ describe("channel resolution", () => {
   test("--voice overrides the channel voice for a bare hook line", async () => {
     const voices: unknown[] = [];
     const r = await main(["--channel", "wizzy-tl", "--voice", "edge-tts:fil-PH-BlessicaNeural", "Kumusta?"], {
-      synth: v => { voices.push(v); return fakeSynth; }, seconds: async () => 2, channel: () => channel, log: () => {}, err: () => {},
+      synth: v => { voices.push(v); return fakeSynth; }, seconds: async () => 2, channel: () => channel, log: () => {}, err: () => {}, channelsRoot,
     });
     expect(r).toBe(0);
     expect(voices).toEqual([{ engine: "edge-tts", id: "fil-PH-BlessicaNeural", speed: 1 }]);

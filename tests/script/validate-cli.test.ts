@@ -56,13 +56,22 @@ test("channelConsistencyErrors compares script.json channel with brief.md", asyn
   expect(channelConsistencyErrors("wizzy-en", undefined)).toEqual([]);
 });
 test("brief.md Channel: wizzy-tl validates against the Tagalog voice", () => {
+  const channelsRoot = mkdtempSync(join(tmpdir(), "ch-"));
+  cpSync("channels/wizzy-en", join(channelsRoot, "wizzy-tl"), { recursive: true });
+  const chPath = join(channelsRoot, "wizzy-tl", "channel.json");
+  const ch = JSON.parse(readFileSync(chPath, "utf8"));
+  ch.channel.language = "tl";
+  ch.voice = { engine: "edge-tts", id: "fil-PH-AngeloNeural", speed: 1.05 };
+  writeFileSync(chPath, JSON.stringify(ch));
+  writeFileSync(join(channelsRoot, "index.json"), JSON.stringify({ default: "wizzy-tl" }));
   const dir = copyFixture(true);
   writeFileSync(join(dir, "brief.md"), "Channel: wizzy-tl\n");
-  const r = run(join(dir, "script.json"));
-  expect(r.code).toBe(1);
-  expect(r.out[0]).toBe("channel: wizzy-tl");
-  expect(r.out.join("\n")).toContain('does not match channel.json voice "fil-PH-AngeloNeural"');
-  expect(r.out.join("\n")).toContain('script.json is missing "channel": "wizzy-tl"');
+  const out: string[] = [], err: string[] = [];
+  const code = main([join(dir, "script.json")], { log: s => out.push(s), err: s => err.push(s), channelsRoot });
+  expect(code).toBe(1);
+  expect(out[0]).toBe("channel: wizzy-tl");
+  expect(out.join("\n")).toContain('does not match channel.json voice "fil-PH-AngeloNeural"');
+  expect(out.join("\n")).toContain('script.json is missing "channel": "wizzy-tl"');
 });
 test("script.json naming an unknown channel is reported", () => {
   const dir = copyFixture(true);

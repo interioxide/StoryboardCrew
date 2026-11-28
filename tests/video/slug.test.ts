@@ -40,8 +40,8 @@ test("new-video creates brief.md and prints the slug", () => {
 test("new-video --channel records the channel in brief.md", () => {
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const err: string[] = [];
-  expect(main(["Rizal", "--channel", "wizzy-tl"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
-  expect(readFileSync(join(root, "videos/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-tl\nDate: 2026-11-28\n");
+  expect(main(["Rizal", "--channel", "wizzy-en"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
+  expect(readFileSync(join(root, "videos/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-en\nDate: 2026-11-28\n");
   expect(main(["Rizal", "--channel", "nope"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(1);
   expect(err.join()).toContain('channel "nope" not found');
 });
@@ -49,8 +49,8 @@ test("new-video --channel records the channel in brief.md", () => {
 test("new-video --voice records the voice in brief.md", () => {
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const err: string[] = [];
-  expect(main(["Rizal", "--channel", "wizzy-tl", "--voice", "edge-tts:fil-PH-BlessicaNeural"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
-  expect(readFileSync(join(root, "videos/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-tl\nVoice: edge-tts:fil-PH-BlessicaNeural\nDate: 2026-11-28\n");
+  expect(main(["Rizal", "--channel", "wizzy-en", "--voice", "edge-tts:fil-PH-BlessicaNeural"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
+  expect(readFileSync(join(root, "videos/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-en\nVoice: edge-tts:fil-PH-BlessicaNeural\nDate: 2026-11-28\n");
   expect(main(["Rizal", "--voice", "af_heart"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(1);
   expect(err.join()).toContain("must look like <engine>:<id>");
 });

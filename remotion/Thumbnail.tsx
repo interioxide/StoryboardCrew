@@ -154,15 +154,17 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
         <div
           style={{
             position: "absolute",
-            top: isWide ? 240 : 520,
+            top: plan.thumbnailLogoPosition === "bottom" ? (isWide ? 320 : 1140) : isWide ? 240 : 520,
             left: isWide ? Math.round(width * 0.2) : 110,
             width: isWide ? Math.round(width * 0.6) : 860,
-            height: isWide ? 360 : 680,
+            height: plan.thumbnailLogoPosition === "bottom" ? (isWide ? 320 : 600) : isWide ? 360 : 680,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             background:
-              "radial-gradient(ellipse 68% 62% at 50% 50%, rgba(22,16,38,0.92) 0%, rgba(22,16,38,0.68) 56%, rgba(22,16,38,0) 82%)",
+              plan.thumbnailLogoPosition === "bottom"
+                ? "none"
+                : "radial-gradient(ellipse 68% 62% at 50% 50%, rgba(22,16,38,0.92) 0%, rgba(22,16,38,0.68) 56%, rgba(22,16,38,0) 82%)",
           }}
         >
           <Img

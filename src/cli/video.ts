@@ -222,6 +222,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         const logoFile = `thumb-logo${extname(logoPath) || ".svg"}`;
         copyFileSync(logoPath, join(pub, logoFile));
         plan.thumbnailLogo = logoFile;
+        if (script.metadata.thumbnailLogoPosition) plan.thumbnailLogoPosition = script.metadata.thumbnailLogoPosition;
       }
     }
     const channelLogoPath = deps.channelInfo?.logoPath;

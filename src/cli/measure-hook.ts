@@ -20,6 +20,7 @@ export type MeasureDeps = {
   cache?: (voice: ChannelConfig["voice"]) => MeasureCache;
   log: (s: string) => void;
   err: (s: string) => void;
+  channelsRoot?: string;
 };
 
 const USAGE = "Usage: npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>[@<speed>]] '<hook text>'  |  npm run measure-hook -- --full <path/to/script.md>";
@@ -43,15 +44,15 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
     if (ci >= 0) {
       flagChannel = argv[ci + 1];
       if (!flagChannel) throw new Error(USAGE);
-      assertChannelExists(flagChannel);
+      assertChannelExists(flagChannel, deps.channelsRoot);
       argv = [...argv.slice(0, ci), ...argv.slice(ci + 2)];
     }
     let id: string;
     if (argv[0] === "--full") {
-      id = resolveChannelId(argv[1] ? dirname(argv[1]) : undefined);
+      id = resolveChannelId(argv[1] ? dirname(argv[1]) : undefined, deps.channelsRoot);
       if (flagChannel !== undefined && flagChannel !== id)
         throw new Error(`--channel ${flagChannel} does not match the script's channel "${id}"`);
-    } else id = flagChannel ?? defaultChannelId();
+    } else id = flagChannel ?? defaultChannelId(deps.channelsRoot);
     deps.err(`channel: ${id}`); // stderr: stdout stays just the measured numbers
     channel = deps.channel(id);
     if (argv[0] === "--full") {

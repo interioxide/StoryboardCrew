@@ -98,6 +98,7 @@ export type RenderPlan = {
   thumbnailText: string;
   /** Optional logo image path inside public dir (e.g. "thumb-logo.svg") overlaid cleanly on Thumbnail. */
   thumbnailLogo?: string;
+  thumbnailLogoPosition?: "center" | "bottom";
   /** Optional channel logo path inside public dir (e.g. "logo.png") for top-right watermark. */
   channelLogo?: string;
   /** Channel display name from the channel's channel.json for outro branding. */

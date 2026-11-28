@@ -229,6 +229,7 @@ export const ScriptJsonSchema = z.object({
     thumbnailText: z.string().min(1),
     heroSceneId: z.string().min(1).optional(),
     thumbnailLogo: z.string().min(1).optional(),
+    thumbnailLogoPosition: z.enum(["center", "bottom"]).optional(),
   }),
 });
 
