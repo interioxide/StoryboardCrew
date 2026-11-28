@@ -262,3 +262,15 @@ test("new-channel asks for the outro style and follow label", () => {
   const t = read(NEW_CHANNEL_SKILL);
   for (const s of ['"pill"', '"logo"', '"host"', "followLabel"]) expect(t).toContain(s);
 });
+
+const REMOVE_CHANNEL_SKILL = ".agents/skills/remove-channel/SKILL.md";
+test("remove-channel is a shared skill that checks usage and confirms before deleting", () => {
+  const t = read(REMOVE_CHANNEL_SKILL);
+  expect(frontmatter(t).name).toBe("remove-channel");
+  expect(frontmatter(t).description?.length ?? 0).toBeGreaterThan(20);
+  for (const s of ["npm run channel-usage", "npm run validate-channel", "channels/index.json", "LICENSES.csv", "AskUserQuestion", "ask_question"]) expect(t, s).toContain(s);
+  expect(t).toMatch(/never delete[^\n]*without/i);
+});
+test.each([".claude/commands/remove-channel.md", ".agents/workflows/remove-channel.md"])("%s delegates to the remove-channel skill", f => {
+  expect(read(f)).toContain(REMOVE_CHANNEL_SKILL);
+});

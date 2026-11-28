@@ -13,7 +13,7 @@ Canonical instructions for every AI coding agent working in this repo (Claude Co
 - **Interactive choices:** Whenever asking the owner to choose between options (2D vs 3D, optional host yes/no, script approval, next steps), always use the interactive multiple-choice prompt (`ask_question` / `AskUserQuestion`) when available.
 
 ## Making a Video & Agent Roster
-Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/skills/new-channel/SKILL.md`** to add a channel (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/add-asset`, `/new-costume`, `/new-channel`). Each channel lives in `channels/<id>/` (own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`); a video records its channel and every command follows it.
+Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/skills/new-channel/SKILL.md`** / **`.agents/skills/remove-channel/SKILL.md`** to add or remove a channel (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/add-asset`, `/new-costume`, `/new-channel`, `/remove-channel`). Each channel lives in `channels/<id>/` (own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`); a video records its channel and every command follows it.
 
 | Role | Studio Skill Set | Instructions (single source of truth) |
 |---|---|---|

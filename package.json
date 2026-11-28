@@ -18,6 +18,7 @@
     "catalog-models": "tsx src/cli/catalog-models.ts",
     "validate-rig": "tsx src/cli/validate-rig.ts",
     "validate-channel": "tsx src/cli/validate-channel.ts",
+    "channel-usage": "tsx src/cli/channel-usage.ts",
     "add-asset": "tsx src/cli/add-asset.ts",
     "qa": "tsx src/cli/qa.ts"
   },

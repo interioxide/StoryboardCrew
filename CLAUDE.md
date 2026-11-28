@@ -11,8 +11,8 @@ Claude Code entry point for this repository. Canonical standards live in **`AGEN
 6. **Code rules:** `remotion/` only uses `import type` from `src/` (no Node imports). Run `npm run typecheck` and `npm test` before committing. Never commit `videos/`.
 
 ## Commands & Sub-Agents
-- **Commands (`.claude/commands/`):** `/make-video`, `/new-short <topic>`, `/render <script>`, `/qa <video>`, `/add-asset <path>`, `/new-costume <era>`, `/new-channel`.
-- **Channels (`channels/<id>/`):** each channel has its own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml` and `host.json`; the default is in `channels/index.json`. A video records its channel (`Channel:` in `brief.md`, `"channel"` in `script.json`) and every command follows it. Check with `npm run validate-channel`.
+- **Commands (`.claude/commands/`):** `/make-video`, `/new-short <topic>`, `/render <script>`, `/qa <video>`, `/add-asset <path>`, `/new-costume <era>`, `/new-channel`, `/remove-channel <id>`.
+- **Channels (`channels/<id>/`):** each channel has its own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml` and `host.json`; the default is in `channels/index.json`. A video records its channel (`Channel:` in `brief.md`, `"channel"` in `script.json`) and every command follows it. Check with `npm run validate-channel`; see what uses a channel with `npm run channel-usage -- <id>`.
 - **Sub-agents (`.claude/agents/`):** `researcher`, `scriptwriter`, `art-director`, `scene-director`, `animator`, `motion-graphics`, `illustrator`, `blender-artist`, `audio-engineer`, `scene-reviewer`, `qa-reviewer`, `publisher`.
 - **Render end to end:**
   - `npm run validate -- videos/<slug>/script.json`
