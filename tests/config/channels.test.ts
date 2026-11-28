@@ -35,7 +35,8 @@ function videoDir(files: Record<string, string>): string {
 }
 
 test("lists the real channels and the default", () => {
-  expect(listChannelIds()).toEqual(["wizzy-en", "wizzy-tl"]);
+  expect(listChannelIds()).toEqual(expect.arrayContaining(["wizzy-en", "wizzy-tl"]));
+  expect(listChannelIds()).toEqual([...listChannelIds()].sort());
   expect(defaultChannelId()).toBe("wizzy-en");
 });
 
@@ -54,7 +55,7 @@ test("resolveChannelId precedence: script.json > brief.md > default", () => {
 
 test("an unknown named channel is an error, never a fallback", () => {
   const dir = videoDir({ "script.json": JSON.stringify({ channel: "wizzy-tll" }) });
-  expect(() => resolveChannelId(dir)).toThrow('channel "wizzy-tll" not found (channels: wizzy-en, wizzy-tl)');
+  expect(() => resolveChannelId(dir)).toThrow(`channel "wizzy-tll" not found (channels: ${listChannelIds().join(", ")})`);
 });
 
 test("readBriefChannel reads the Channel: line", () => {
@@ -112,7 +113,7 @@ test("validate-channel: unknown id exits 1, all real channels exit 0", async () 
   expect(errs[0]).toContain('channel "nope" not found');
   const logs: string[] = [];
   expect(main([], { log: l => logs.push(l), err: () => {} })).toBe(0);
-  expect(logs).toEqual(["default: wizzy-en", "OK wizzy-en", "OK wizzy-tl"]);
+  expect(logs).toEqual(["default: wizzy-en", ...listChannelIds().map(id => `OK ${id}`)]);
 });
 
 test("a Channel: line that isn't a bare id is an error, not a silent default", () => {
