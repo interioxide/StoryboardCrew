@@ -54,6 +54,10 @@ test("channelConsistencyErrors compares script.json channel with brief.md", asyn
   expect(channelConsistencyErrors(undefined, "wizzy-tl")).toEqual(['script.json is missing "channel": "wizzy-tl" (brief.md names it)']);
   expect(channelConsistencyErrors(undefined, undefined)).toEqual([]);
   expect(channelConsistencyErrors("wizzy-en", undefined)).toEqual([]);
+  // the video's folder (videos/<channel>/<slug>) must agree with the channel it names
+  expect(channelConsistencyErrors("wizzy-en", "wizzy-en", "wizzy-tl")).toEqual(["video folder is under videos/wizzy-tl/ but its channel is wizzy-en: move it to videos/wizzy-en/"]);
+  expect(channelConsistencyErrors(undefined, undefined, "wizzy-tl")).toEqual([]);
+  expect(channelConsistencyErrors("wizzy-tl", "wizzy-tl", "wizzy-tl")).toEqual([]);
 });
 test("brief.md Channel: wizzy-tl validates against the Tagalog voice", () => {
   const channelsRoot = mkdtempSync(join(tmpdir(), "ch-"));

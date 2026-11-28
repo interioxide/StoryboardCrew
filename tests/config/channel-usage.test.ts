@@ -21,6 +21,9 @@ function project() {
   video("uses-b-brief", { "brief.md": "Channel: b\n" });
   video("uses-b-script", { "brief.md": "Topic: x\n", "script.json": JSON.stringify({ channel: "b" }) });
   video("no-channel", { "brief.md": "Topic: y\n" });
+  // the videos/<channel>/<slug>/ layout: the folder names the channel even without a Channel line
+  video("b/in-b-folder", { "brief.md": "Channel: b\n" });
+  video("b/folder-only", { "brief.md": "Topic: z\n" });
   mkdirSync(join(root, "assets"));
   writeFileSync(join(root, "assets", "LICENSES.csv"), "file,source_url,license,attribution\nchannels/b/logo.png,https://x,CC0-1.0,Logo\nconfig/rig.json,https://y,CC0-1.0,Rig\n");
   return { root, channels };
@@ -31,7 +34,7 @@ test("a non-default channel reports the videos naming it and its license rows", 
   expect(channelUsage("b", { root, channelsRoot: channels })).toEqual({
     id: "b",
     isDefault: false,
-    videos: ["uses-b-brief", "uses-b-script"],
+    videos: ["b/folder-only", "b/in-b-folder", "uses-b-brief", "uses-b-script"],
     implicitVideos: [],
     licenseRows: ["channels/b/logo.png,https://x,CC0-1.0,Logo"],
   });

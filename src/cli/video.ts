@@ -85,7 +85,7 @@ export type VideoDeps = {
   sfx: () => Promise<Record<SfxName, string> & Partial<Record<ExtendedSfxName, string>>>;
 };
 
-const USAGE = "Usage: npm run video -- videos/<slug>/script.json [--preview] [--force] [--thumbnail-only] [--draft] [--spend-credits]";
+const USAGE = "Usage: npm run video -- videos/<channel>/<slug>/script.json [--preview] [--force] [--thumbnail-only] [--draft] [--spend-credits]";
 const FLAGS = ["--preview", "--force", "--thumbnail-only", "--draft", "--spend-credits"];
 
 /** Exit codes: 0 done · 1 failed · 2 a tool is unavailable · 3 bad input or config · 4 a paid TTS engine would spend credits (re-run with --spend-credits). */

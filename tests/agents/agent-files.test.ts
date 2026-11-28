@@ -84,12 +84,12 @@ test("coordinator routes hook-length and script.md errors to the owner, and chec
   expect(t).toMatch(/`hook is … s; limit`/);
   expect(t).toMatch(/lines starting `script\.md:`/i);
   expect(t).toMatch(/hook is over the limit/i);
-  expect(t).toContain("npm run -s validate -- videos/<slug>/script.md");
+  expect(t).toContain("npm run -s validate -- videos/<channel>/<slug>/script.md");
 });
 
 test("README documents rendering", () => {
   const t = read("README.md");
-  for (const s of ["npm run setup-render", "npm run video -- videos/<slug>/script.json", "--preview", "--force", "assets/music/", "assets/sfx/", "thumbnail.png", "upload.txt", "\"style\"", "Remotion"]) expect(t).toContain(s);
+  for (const s of ["npm run setup-render", "npm run video -- videos/<channel>/<slug>/script.json", "--preview", "--force", "assets/music/", "assets/sfx/", "thumbnail.png", "upload.txt", "\"style\"", "Remotion"]) expect(t).toContain(s);
   expect(t).not.toMatch(/doesn't exist yet/);
 });
 test("AGENTS.md lists the render commands", () => {
@@ -232,7 +232,7 @@ test("every coordinator subagent prompt names the video's channel", () => {
   expect(prompts.length).toBeGreaterThan(5);
   for (const p of prompts) expect(p, p).toMatch(/^"Slug: <slug>\. Channel: <id> \(channels\/<id>\/\)\./);
   for (const a of ["researcher", "scriptwriter", "publisher"])
-    expect(read(`.claude/agents/${a}.md`), a).toContain("`Channel:` line of `videos/<slug>/brief.md`");
+    expect(read(`.claude/agents/${a}.md`), a).toContain("`Channel:` line of `videos/<channel>/<slug>/brief.md`");
 });
 
 test("no stale single-channel paths in env example, channel files or repo docs", () => {

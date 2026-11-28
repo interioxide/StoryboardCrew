@@ -17,7 +17,7 @@ export type CheckScenesDeps = {
   render2dStills?: (script: ScriptJson, dir: string, stillsDir: string) => Promise<string[]>;
 };
 
-const USAGE = "Usage: npm run check-scenes -- videos/<slug>/script.json [--sheet]";
+const USAGE = "Usage: npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet]";
 const DEFAULT_FRAMES = 90;
 
 /** Default 2D review still renderer: bundles Remotion once and captures one midpoint still per scene. */

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { briefChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { briefChannel, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
@@ -22,10 +22,16 @@ function readBriefDuration(dir: string): number | undefined {
 }
 
 /** script.json must carry the channel brief.md names, and agree with it. */
-export function channelConsistencyErrors(scriptChannel: string | undefined, briefCh: string | undefined): string[] {
-  if (briefCh === undefined) return [];
-  if (scriptChannel === undefined) return [`script.json is missing "channel": "${briefCh}" (brief.md names it)`];
-  return scriptChannel === briefCh ? [] : [`script.json channel "${scriptChannel}" does not match brief.md Channel: ${briefCh}`];
+export function channelConsistencyErrors(scriptChannel: string | undefined, briefCh: string | undefined, folderCh?: string): string[] {
+  const errs: string[] = [];
+  if (briefCh !== undefined) {
+    if (scriptChannel === undefined) errs.push(`script.json is missing "channel": "${briefCh}" (brief.md names it)`);
+    else if (scriptChannel !== briefCh) errs.push(`script.json channel "${scriptChannel}" does not match brief.md Channel: ${briefCh}`);
+  }
+  const named = scriptChannel ?? briefCh;
+  if (folderCh !== undefined && named !== undefined && named !== folderCh)
+    errs.push(`video folder is under videos/${folderCh}/ but its channel is ${named}: move it to videos/${named}/`);
+  return errs;
 }
 
 /** All errors for a script.json (reads the sibling script.md and research.md). Throws on unreadable files or bad config. */
@@ -42,7 +48,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   const scriptMd = parseScriptMd(read(join(dir, "script.md")));
   const readAsset = (rel: string) => (existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : null);
   const scriptChannel = (json as { channel?: unknown } | null)?.channel;
-  const consistency = channelConsistencyErrors(typeof scriptChannel === "string" ? scriptChannel : undefined, briefChannel(dir));
+  const consistency = channelConsistencyErrors(typeof scriptChannel === "string" ? scriptChannel : undefined, briefChannel(dir), folderChannel(dir));
   return [...consistency, ...checkScriptJson(json, {
     channel: loadVideoChannel(dir, channelsRoot).channel,
     templates: loadTemplates(),
@@ -56,7 +62,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
 export function main(argv: string[], deps: ValidateDeps): number {
   const path = argv[0];
   if (!path || !/\.(md|json)$/.test(path)) {
-    deps.err("Usage: npm run validate -- videos/<slug>/script.md | videos/<slug>/script.json");
+    deps.err("Usage: npm run validate -- videos/<channel>/<slug>/script.md | videos/<channel>/<slug>/script.json");
     return 1;
   }
   try {

@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { slugify, uniqueSlug } from "../../src/video/slug.js";
 import { main } from "../../src/cli/new-video.js";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -31,8 +31,9 @@ test("new-video creates brief.md and prints the slug", () => {
   const code = main(["The Great Fire of London"], { root, today: "2026-11-25", log: s => out.push(s), err: () => {} });
   expect(code).toBe(0);
   expect(out).toEqual(["the-great-fire-of-london"]);
-  expect(readFileSync(join(root, "videos/the-great-fire-of-london/brief.md"), "utf8"))
-    .toBe("# Brief\n\nTopic: The Great Fire of London\nMode: 2d\nDate: 2026-11-25\n");
+  // no --channel: the default channel's folder, recorded in brief.md
+  expect(readFileSync(join(root, "videos/wizzy-en/the-great-fire-of-london/brief.md"), "utf8"))
+    .toBe("# Brief\n\nTopic: The Great Fire of London\nMode: 2d\nChannel: wizzy-en\nDate: 2026-11-25\n");
   main(["The Great Fire of London"], { root, today: "2026-11-25", log: s => out.push(s), err: () => {} });
   expect(out[1]).toBe("the-great-fire-of-london-2");
 });
@@ -41,7 +42,7 @@ test("new-video --channel records the channel in brief.md", () => {
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const err: string[] = [];
   expect(main(["Rizal", "--channel", "wizzy-en"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
-  expect(readFileSync(join(root, "videos/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-en\nDate: 2026-11-28\n");
+  expect(readFileSync(join(root, "videos/wizzy-en/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-en\nDate: 2026-11-28\n");
   expect(main(["Rizal", "--channel", "nope"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(1);
   expect(err.join()).toContain('channel "nope" not found');
 });
@@ -50,7 +51,7 @@ test("new-video --voice records the voice in brief.md", () => {
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const err: string[] = [];
   expect(main(["Rizal", "--channel", "wizzy-en", "--voice", "edge-tts:fil-PH-BlessicaNeural"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
-  expect(readFileSync(join(root, "videos/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-en\nVoice: edge-tts:fil-PH-BlessicaNeural\nDate: 2026-11-28\n");
+  expect(readFileSync(join(root, "videos/wizzy-en/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-en\nVoice: edge-tts:fil-PH-BlessicaNeural\nDate: 2026-11-28\n");
   expect(main(["Rizal", "--voice", "af_heart"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(1);
   expect(err.join()).toContain("must look like <engine>:<id>");
 });
@@ -61,4 +62,19 @@ test("new-video rejects an empty topic", () => {
   expect(main(["  ?! "], { root, today: "2026-11-25", log: () => {}, err: s => errs.push(s) })).toBe(1);
   expect(errs.join()).toMatch(/topic/i);
   expect(existsSync(join(root, "videos"))).toBe(false);
+});
+
+test("new-video puts each channel's videos in videos/<channel>/, and slugs are unique per channel", () => {
+  const root = mkdtempSync(join(tmpdir(), "nv-"));
+  const channelsRoot = join(root, "channels");
+  for (const id of ["wizzy-en", "wizzy-tl"]) cpSync("channels/wizzy-en", join(channelsRoot, id), { recursive: true });
+  writeFileSync(join(channelsRoot, "index.json"), JSON.stringify({ default: "wizzy-en" }));
+  const out: string[] = [];
+  const deps = { root, channelsRoot, today: "2026-11-28", log: (s: string) => out.push(s), err: () => {} };
+  main(["Rizal", "--channel", "wizzy-tl"], deps);
+  main(["Rizal", "--channel", "wizzy-en"], deps);
+  main(["Rizal", "--channel", "wizzy-en"], deps);
+  expect(out).toEqual(["rizal", "rizal", "rizal-2"]);
+  expect(existsSync(join(root, "videos/wizzy-tl/rizal/brief.md"))).toBe(true);
+  expect(existsSync(join(root, "videos/wizzy-en/rizal-2/brief.md"))).toBe(true);
 });

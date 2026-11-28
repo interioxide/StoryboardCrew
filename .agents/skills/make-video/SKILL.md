@@ -1,13 +1,13 @@
 ---
 name: make-video
-description: Make one explainer short for this channel. Coordinates the researcher, scriptwriter, scene-director, illustrator and publisher roles, stops once for the owner to approve the script, and ends with a validated videos/<slug>/script.json for `npm run video`. Use when the owner asks to make a video about a topic, or to resume one with --resume <slug>.
+description: Make one explainer short for this channel. Coordinates the researcher, scriptwriter, scene-director, illustrator and publisher roles, stops once for the owner to approve the script, and ends with a validated videos/<channel>/<slug>/script.json for `npm run video`. Use when the owner asks to make a video about a topic, or to resume one with --resume <slug>.
 ---
 
 # make-video
 
 You are the **coordinator** for making one video. The input is either a topic (`"<topic>"`) or `--resume <slug>`.
 
-You run the five roles in order, run the approval step with the owner, and run validation. **You never write script content yourself**: no research, narration, scenes, illustrations or metadata. All hand-offs are files in `videos/<slug>/`.
+You run the five roles in order, run the approval step with the owner, and run validation. **You never write script content yourself**: no research, narration, scenes, illustrations or metadata. All hand-offs are files in `videos/<channel>/<slug>/`. **Videos live per channel:** `<channel>` is the video's channel id (the same id as `channels/<id>/`), so a wizzy-en video is `videos/wizzy-en/<slug>/`.
 
 ## How to run a role
 
@@ -31,7 +31,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 - The `tools:` line in each file lists what the role needs: web search and page fetching for the researcher, shell access only for the scriptwriter's three npm commands, and file read/write for all of them.
 
 ## 0. Start or resume
-- If the arguments start with `--resume`, the next word is the slug. Find the stage from the files in `videos/<slug>/`:
+- If the arguments start with `--resume`, the next word is the slug (or `<channel>/<slug>`). Find its folder with Glob `videos/*/<slug>/` (the folder above it is the channel); if the slug exists under more than one channel, ask which one with `AskUserQuestion`. Find the stage from the files in `videos/<channel>/<slug>/`:
   - only `brief.md` → step 1 (researcher)
   - `research.md` but no `script.md` → step 2 (scriptwriter)
   - `script.md` with `Status: draft` → step 3 (approval)
@@ -48,22 +48,22 @@ Each role's full instructions live in one file. Those files are the single sourc
     - Target duration: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s — Extended Short` vs `180s — 3-min Deep Dive` *(or custom seconds via Other)*
     - Cartoon host: `(Recommended) No — cinematic full-bleed visuals only` vs `Yes — include cartoon puppet host`
     Wait for their selection before proceeding.
-  - Once you have the mode (`2d`, `2.5d`, or `3d`) and optional duration, run `npm run -s new-video -- --channel <id> [--voice <engine>:<id>[@<speed>]] --mode <2d|3d> [--duration <seconds>] "<topic>"` (or `--mode 2.5d`; omit `--duration` for default 60s). It prints the slug and creates `videos/<slug>/brief.md` with `Mode: <2d|2.5d|3d>`, `Channel: <id>`, `Voice: <engine>:<id>` (only when not the default) and optional `Duration: <seconds>s` (append `Host: yes` to `brief.md` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
+  - Once you have the mode (`2d`, `2.5d`, or `3d`) and optional duration, run `npm run -s new-video -- --channel <id> [--voice <engine>:<id>[@<speed>]] --mode <2d|3d> [--duration <seconds>] "<topic>"` (or `--mode 2.5d`; omit `--duration` for default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Mode: <2d|2.5d|3d>`, `Channel: <id>`, `Voice: <engine>:<id>` (only when not the default) and optional `Duration: <seconds>s` (append `Host: yes` to `brief.md` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
 - **The channel follows the video:** `--resume <slug>` reads it from `brief.md` (`Channel: <id>`) and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id (e.g. `channels/wizzy-tl/channel.json`). Validate, measure-hook, render and QA read the channel and the voice (`Voice:` in `brief.md`, else the channel default) from the video themselves.
 - At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
 Tell the owner the slug and visual mode (`2D` or `3D`) in one line.
 
 ## 1. Research
-Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<slug>/brief.md and write videos/<slug>/research.md." Report its one-line angle to the owner.
+Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<channel>/<slug>/brief.md and write videos/<channel>/<slug>/research.md." Report its one-line angle to the owner.
 
 ## 2. Script
-Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
+Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
 - If the role reports that Kokoro/ffprobe is unavailable (measure-hook exit code 2) or a config problem (exit code 3), show the error to the owner and stop. Don't retry.
 - If it reports the hook is over the limit after its tries, go to step 3 but say so first: "The hook is over the limit (X s; max 3.0 s). Approval needs a shorter hook — suggest one or tell me what to cut." Don't offer approve until the hook is in range.
 
 ## 3. Owner approval (the only stop)
-First run `npm run -s validate -- videos/<slug>/script.md`. If it doesn't print `OK` (for example after a resume), run the **scriptwriter** role with those error lines and run this check again before showing anything.
+First run `npm run -s validate -- videos/<channel>/<slug>/script.md`. If it doesn't print `OK` (for example after a resume), run the **scriptwriter** role with those error lines and run this check again before showing anything.
 
 Show the owner `script.md` as plain text: the hook, each beat with its sources, the outro (if present), and the Checks numbers. Then use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion` when available, otherwise ask in text) to confirm approval:
 - `(Recommended) Approve script and build scenes`
@@ -71,36 +71,36 @@ Show the owner `script.md` as plain text: the hook, each beat with its sources, 
 - `Tighten pacing or simplify wording`
 *(The interactive UI also includes an "Other" option for custom revision notes.)*
 - If the owner approves (selects approve or clearly agrees): edit only the status line in `script.md` to `Status: approved`. Go to step 4.
-- Anything else is feedback: run the **scriptwriter** role again with "Slug: <slug>. Channel: <id> (channels/<id>/). Revise videos/<slug>/script.md. Owner feedback: <their words, verbatim>." Then show the new script and ask again. Repeat as needed.
+- Anything else is feedback: run the **scriptwriter** role again with "Slug: <slug>. Channel: <id> (channels/<id>/). Revise videos/<channel>/<slug>/script.md. Owner feedback: <their words, verbatim>." Then show the new script and ask again. Repeat as needed.
 
 After approval, the narration is frozen.
 
 ## 4. Art Direction & Storyboarding
-- **4a. Art Direction & Character Sheets (`2d` mode only):** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<slug>/script.md, videos/<slug>/research.md, and channels/<id>/channel.json. Lock the visual identity, 60-30-10 palette, and character model sheets in videos/<slug>/style-bible.md."
-- **4b. Storyboard & Motion Choreography (both `2d` and `3d`):** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved (and style-bible.md is ready in 2D mode). Write videos/<slug>/script.json."
+- **4a. Art Direction & Character Sheets (`2d` mode only):** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.md, videos/<channel>/<slug>/research.md, and channels/<id>/channel.json. Lock the visual identity, 60-30-10 palette, and character model sheets in videos/<channel>/<slug>/style-bible.md."
+- **4b. Storyboard & Motion Choreography (both `2d` and `3d`):** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved (and style-bible.md is ready in 2D mode). Write videos/<channel>/<slug>/script.json."
 
 ## 5. Visuals (2D illustrator or 3D Blender artist)
 - **In `2d` mode** (or if any scene has an `illustration` entry):
-  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<slug>/style-bible.md and videos/<slug>/script.json and write each scene's layered SVG into videos/<slug>/assets/." Follow `style-bible.md` verbatim across every scene so palette, stroke weights, and character designs stay 100% locked (even if scenes are illustrated in parallel batches).
-  2. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` (validates every SVG and builds a 2D contact sheet in `render/review/sheet.png`), then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<slug>/render/review/sheet.png against videos/<slug>/style-bible.md and videos/<slug>/script.json."
-  3. If `render/review/review.md` has FIX scenes, send those notes to the **illustrator** once, then re-run `npm run -s check-scenes -- videos/<slug>/script.json`.
+  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/style-bible.md and videos/<channel>/<slug>/script.json and write each scene's layered SVG into videos/<channel>/<slug>/assets/." Follow `style-bible.md` verbatim across every scene so palette, stroke weights, and character designs stay 100% locked (even if scenes are illustrated in parallel batches).
+  2. Run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet` (validates every SVG and builds a 2D contact sheet in `render/review/sheet.png`), then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<channel>/<slug>/render/review/sheet.png against videos/<channel>/<slug>/style-bible.md and videos/<channel>/<slug>/script.json."
+  3. If `render/review/review.md` has FIX scenes, send those notes to the **illustrator** once, then re-run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json`.
 - **In `2.5d` mode (Paper-Diorama — Lumiveils / Paper-Mario hybrid):**
-  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) to write crisp bold-ink chibi-editorial character & prop SVGs into `videos/<slug>/assets/stickers/<name>.svg` (the render pipeline automatically adds the die-cut white sticker border and rasterizes them to transparent PNGs).
+  1. Run the **illustrator** role (`.claude/agents/illustrator.md`) to write crisp bold-ink chibi-editorial character & prop SVGs into `videos/<channel>/<slug>/assets/stickers/<name>.svg` (the render pipeline automatically adds the die-cut white sticker border and rasterizes them to transparent PNGs).
   2. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) to build stylized lit 3D diorama sets (`studio.make_brick_material`, `studio.make_painterly_material`, `studio.add_sconce_light`, `studio.add_diorama_sign`, `studio.add_ink_outline`) and place the 2D sticker characters/props with `studio.add_paper_character(...)` and `studio.add_paper_prop(...)`. **Characters must physically act out the narration** using `studio.animate_paper_choreography(...)` (sprinting, chasing, retreating into depth, hopping onto props, stepping back in shock — **never flipping 2.5D cards 180° edge-on**) plus `assets/stickers/animations.json` `reactions` — never park characters motionless in one spot. Location/map beats can use `geoMap` directly alongside Blender scenes.
-  3. Audit and review with `npm run -s check-scenes -- videos/<slug>/script.json --sheet` and the **scene-reviewer** role, just like `3d` mode.
+  3. Audit and review with `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet` and the **scene-reviewer** role, just like `3d` mode.
 - **In `3d` mode:**
-  1. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<slug>/script.json, videos/<slug>/research.md, assets/blender/studio.py, and assets/blender/models/catalog.json. Write a shared videos/<slug>/scenes/world.py plus every scene's PBR Blender script into videos/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<slug>/script.json."
-  2. Run `npm run -s check-scenes -- videos/<slug>/script.json` (audits every scene in Blender without rendering it).
+  1. Run the **blender-artist** role (`.claude/agents/blender-artist.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.json, videos/<channel>/<slug>/research.md, assets/blender/studio.py, and assets/blender/models/catalog.json. Write a shared videos/<channel>/<slug>/scenes/world.py plus every scene's PBR Blender script into videos/<channel>/<slug>/scenes/<sceneId>.py and attach `blender` to each scene in videos/<channel>/<slug>/script.json."
+  2. Run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json` (audits every scene in Blender without rendering it).
      - exit 0: go on. exit 1: send the `blender (scene …)` lines to the blender-artist and run it again, max **2** fix rounds; then show the remaining lines to the owner and stop.
      - exit 2: Blender is not installed. Tell the owner (`brew install --cask blender`) and continue to step 6; the render will audit again.
-  3. Run `npm run -s check-scenes -- videos/<slug>/script.json --sheet` to make the review sheet, then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<slug>/render/review/sheet.png."
+  3. Run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet` to make the review sheet, then run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<channel>/<slug>/render/review/sheet.png."
   4. If `render/review/review.md` has FIX scenes, send those notes to the blender-artist once, then repeat step 2 (one more round of the sheet and review is optional). Then continue.
 
 ## 6. Upload text
-Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Add metadata to videos/<slug>/script.json."
+Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Add metadata to videos/<channel>/<slug>/script.json."
 
 ## 7. Validate
-Run `npm run -s validate -- videos/<slug>/script.json`.
+Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.
 - `OK` → step 8.
 - Errors: sort each line into the **first** bucket that matches, in this order:
   - Lines starting `script.md:`, `` `hook is … s; limit` `` lines, `scene narration differs from approved script.md`, `not approved`, or problems with the hook text itself → **don't fix silently.** For a hook-length line, tell the owner the hook is over the limit and needs to be shorter. Show the owner the error, set `script.md` back to `Status: draft`, and return to step 3.
@@ -114,14 +114,14 @@ Run `npm run -s validate -- videos/<slug>/script.json`.
 ## 8. Done — Interactive Render Prompt
 Tell the owner, in a few lines: the title, the hook and its seconds, the number of scenes and the total seconds, and show:
 
-`Run: npm run video videos/<slug>/script.json`
+`Run: npm run video videos/<channel>/<slug>/script.json`
 
 Then immediately use the interactive multiple-choice question tool (`ask_question` / `AskUserQuestion` when available; fall back to text only if unavailable) to ask **"The video is validated and ready to render. What would you like to do next?"** with choices:
 - `(Recommended) Render video and run QA now`
 - `Open Remotion Studio preview first (--preview)`
 - `Stop here (I'll render it myself later)`
 
-- If the owner chooses **Render video and run QA now**: run `npm run video -- videos/<slug>/script.json` followed by `npm run qa -- videos/<slug>`, then report the rendered MP4, thumbnail, `upload.txt`, and `qa_report.md` results.
-- If the owner chooses **Open Remotion Studio preview first**: run `npm run video -- --preview videos/<slug>/script.json`.
+- If the owner chooses **Render video and run QA now**: run `npm run video -- videos/<channel>/<slug>/script.json` followed by `npm run qa -- videos/<channel>/<slug>`, then report the rendered MP4, thumbnail, `upload.txt`, and `qa_report.md` results.
+- If the owner chooses **Open Remotion Studio preview first**: run `npm run video -- --preview videos/<channel>/<slug>/script.json`.
 - If the owner chooses **Stop here**: finish cleanly.
 - If `npm run video` exits **4**, the channel's ElevenLabs voice would spend credits: it printed which scenes would be voiced and how many characters. Show that list to the owner and ask with `AskUserQuestion` ("Spend ElevenLabs credits on these scenes?": `Yes, voice them` / `No, stop`). Only on yes, re-run the same command with `--spend-credits`. Never add `--spend-credits` without asking, and never add `--force` on an ElevenLabs video unless the owner asks (it re-voices every scene).

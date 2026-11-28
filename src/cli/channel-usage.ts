@@ -1,12 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { assertChannelExists, CHANNELS_DIR, defaultChannelId, readBriefChannel } from "../config/channels.js";
+import { assertChannelExists, CHANNELS_DIR, defaultChannelId, readBriefChannel, VIDEOS_DIR } from "../config/channels.js";
 
 export type ChannelUsage = {
   id: string;
   isDefault: boolean;
-  /** Videos whose script.json `channel` or brief.md `Channel:` names this channel. */
+  /** Videos (paths under videos/) whose script.json `channel`, brief.md `Channel:` or videos/<channel>/ folder names this channel. */
   videos: string[];
   /** When this is the default: videos that name no channel, so they use it implicitly. */
   implicitVideos: string[];
@@ -41,11 +41,17 @@ export function channelUsage(id: string, opts: UsageOpts = {}): ChannelUsage {
   const channelsRoot = opts.channelsRoot ?? join(root, CHANNELS_DIR);
   assertChannelExists(id, channelsRoot);
   const isDefault = defaultChannelId(channelsRoot) === id;
-  const videosDir = join(root, "videos");
-  const slugs = existsSync(videosDir)
-    ? readdirSync(videosDir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()
-    : [];
-  const named = slugs.map(s => [s, videoChannel(join(videosDir, s))] as const);
+  const videosDir = join(root, VIDEOS_DIR);
+  const subdirs = (d: string) => (existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort() : []);
+  const isVideo = (d: string) => existsSync(join(d, "brief.md")) || existsSync(join(d, "script.json"));
+  // videos/<channel>/<slug>/ (the folder names the channel), plus older flat videos/<slug>/ folders
+  const named: (readonly [string, string | undefined])[] = [];
+  for (const top of subdirs(videosDir)) {
+    const d = join(videosDir, top);
+    if (isVideo(d)) named.push([top, videoChannel(d)]);
+    else for (const slug of subdirs(d)) named.push([`${top}/${slug}`, videoChannel(join(d, slug)) ?? top]);
+  }
+  named.sort(([a], [b]) => a.localeCompare(b));
   const ledger = join(root, "assets", "LICENSES.csv");
   return {
     id,

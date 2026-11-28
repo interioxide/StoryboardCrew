@@ -5,7 +5,7 @@ import { runQaGate } from "../qa/validate.js";
 
 const target = process.argv[2];
 if (!target) {
-  console.error("Usage: npm run qa -- videos/<slug> | videos/<slug>/<file>.mp4");
+  console.error("Usage: npm run qa -- videos/<channel>/<slug> | videos/<channel>/<slug>/<file>.mp4");
   process.exit(3);
 }
 

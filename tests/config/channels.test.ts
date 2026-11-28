@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   defaultChannelId,
+  folderChannel,
   listChannelIds,
   loadChannelBundle,
   readBriefChannel,
@@ -51,6 +52,16 @@ test("resolveChannelId precedence: script.json > brief.md > default", () => {
   expect(resolveChannelId(videoDir({ "brief.md": "Duration: 45s\nChannel: b\n" }), root)).toBe("b");
   expect(resolveChannelId(videoDir({}), root)).toBe("c");
   expect(resolveChannelId(undefined, root)).toBe("c");
+});
+
+test("a video in videos/<channel>/<slug>/ with no Channel line uses its folder's channel", () => {
+  const root = tempRoot(["a", "b"], "a");
+  const dir = join(mkdtempSync(join(tmpdir(), "proj-")), "videos", "b", "some-video");
+  mkdirSync(dir, { recursive: true });
+  expect(resolveChannelId(dir, root)).toBe("b");
+  expect(folderChannel(dir)).toBe("b");
+  // a folder that isn't under videos/ says nothing
+  expect(folderChannel(videoDir({}))).toBeUndefined();
 });
 
 test("an unknown named channel is an error, never a fallback", () => {

@@ -9,7 +9,7 @@ Canonical instructions for every AI coding agent working in this repo (Claude Co
 - **Optional cartoon host character:** Disabled by default (`character.host_enabled_by_default: false`); only apply the puppet host when explicitly asked during `/make-video` or `/new-short`.
 - **Single source of truth:** Read `channels/<id>/style_bible.yaml` (never hardcode colors, safe zones, timings, caption specs, or audio levels) and `channels/<id>/channel.json` (never hardcode channel/mascot names, tagline, outro line, or catchphrases — enforced by tests).
 - **Licensing gate:** Never add an asset without a license entry in `assets/LICENSES.csv` (use `npm run add-asset`).
-- **QA gate:** A rendered video is **not done** until `npm run qa -- videos/<slug>` passes and writes `qa_report.md`.
+- **QA gate:** A rendered video is **not done** until `npm run qa -- videos/<channel>/<slug>` passes and writes `qa_report.md`.
 - **Interactive choices:** Whenever asking the owner to choose between options (2D vs 3D, optional host yes/no, script approval, next steps), always use the interactive multiple-choice prompt (`ask_question` / `AskUserQuestion`) when available.
 
 ## Making a Video & Agent Roster
@@ -32,9 +32,9 @@ Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/s
 
 ## Commands & Repo Map
 - **Agent pipeline commands:** `npm run new-video`, `npm run measure-hook`, `npm run validate`, `npm run check-scenes -- <script.json> --sheet`, `npm run validate-rig`, `npm run add-asset`.
-- **Owner render & QA commands:** `npm run setup-render` (one time), `npm run video -- videos/<slug>/script.json`, `npm run qa -- videos/<slug>`.
+- **Owner render & QA commands:** `npm run setup-render` (one time), `npm run video -- videos/<channel>/<slug>/script.json`, `npm run qa -- videos/<channel>/<slug>`.
 - **Tests & typecheck:** Run `npm test` and `npm run typecheck` before committing (`KOKORO_E2E=1 npm test`, `RENDER_E2E=1 npm test`).
-- **Key directories:** `channels/<id>/` (per channel: `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`), `config/` (shared engine: `rig.json`, `expressions.yaml`, `poses.yaml`, `templates.json`), `src/` (`cli/`, `config/`, `script/`, `rig/`, `tts/`, `assets/`, `render/`, `qa/`), `remotion/` (browser-pure React video — **only use `import type` from `src/`**), `assets/` (`LICENSES.csv`, `music/`, `sfx/`, `blender/`), `videos/` (git-ignored outputs).
+- **Key directories:** `channels/<id>/` (per channel: `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`), `config/` (shared engine: `rig.json`, `expressions.yaml`, `poses.yaml`, `templates.json`), `src/` (`cli/`, `config/`, `script/`, `rig/`, `tts/`, `assets/`, `render/`, `qa/`), `remotion/` (browser-pure React video — **only use `import type` from `src/`**), `assets/` (`LICENSES.csv`, `music/`, `sfx/`, `blender/`), `videos/<channel>/<slug>/` (git-ignored outputs, one folder per channel id).
 - **Detailed docs:** `docs/HOOK_FORMULA.md`, `docs/THUMBNAIL_GUIDE.md`, `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`, `docs/AUDIT.md`, `docs/UPGRADE_PLAN.md`.
 
 ## Rules & Don't-Touch Guardrails

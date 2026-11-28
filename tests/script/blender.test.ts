@@ -109,6 +109,6 @@ test("scene-reviewer agent reviews the sheet with Read/Write only", () => {
 
 test("coordinator runs check-scenes, the review sheet and the scene-reviewer in 3D mode", () => {
   const md = readFileSync(".agents/skills/make-video/SKILL.md", "utf8");
-  for (const s of ["npm run -s check-scenes -- videos/<slug>/script.json", "--sheet", ".claude/agents/scene-reviewer.md"]) expect(md).toContain(s);
+  for (const s of ["npm run -s check-scenes -- videos/<channel>/<slug>/script.json", "--sheet", ".claude/agents/scene-reviewer.md"]) expect(md).toContain(s);
   expect(readFileSync("AGENTS.md", "utf8")).toContain("npm run check-scenes");
 });

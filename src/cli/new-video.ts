@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { slugify, uniqueSlug } from "../video/slug.js";
-import { assertChannelExists, readBriefVoice } from "../config/channels.js";
+import { assertChannelExists, defaultChannelId, readBriefVoice, VIDEOS_DIR } from "../config/channels.js";
 
-export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void };
+/** root: where videos/ is created · channelsRoot: the channels folder (default channels/). The video goes in videos/<channel>/<slug>/. */
+export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
 
 export function main(argv: string[], deps: NewVideoDeps): number {
   let mode: "2d" | "3d" | "2.5d" = "2d";
@@ -61,7 +62,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
       const id = a === "--channel" ? argv[++i] : a.slice(10);
       try {
         if (!id) throw new Error('Usage: npm run new-video -- "<topic>" --channel <id>');
-        assertChannelExists(id);
+        assertChannelExists(id, deps.channelsRoot);
       } catch (e) {
         deps.err((e as Error).message);
         return 1;
@@ -77,12 +78,19 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--duration <seconds>]  (topic must contain letters or numbers)');
     return 1;
   }
-  const videos = join(deps.root, "videos");
+  let ch: string;
+  try {
+    ch = channel ?? defaultChannelId(deps.channelsRoot);
+  } catch (e) {
+    deps.err((e as Error).message);
+    return 1;
+  }
+  const videos = join(deps.root, VIDEOS_DIR, ch);
   const slug = uniqueSlug(base, s => existsSync(join(videos, s)));
   const dir = join(videos, slug);
   mkdirSync(dir, { recursive: true });
   const durationLine = duration !== undefined ? `Duration: ${duration}s\n` : "";
-  const channelLine = (channel !== undefined ? `Channel: ${channel}\n` : "") + (voice !== undefined ? `Voice: ${voice}\n` : "");
+  const channelLine = `Channel: ${ch}\n` + (voice !== undefined ? `Voice: ${voice}\n` : "");
   writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\nMode: ${mode}\n${channelLine}${durationLine}Date: ${deps.today}\n`);
   deps.log(slug);
   return 0;

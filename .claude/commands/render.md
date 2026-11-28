@@ -1,6 +1,6 @@
 ---
 description: Render a validated script.json and immediately run the automated QA gate (npm run qa)
-argument-hint: "videos/<slug>/script.json [--force]"
+argument-hint: "videos/<channel>/<slug>/script.json [--force]"
 ---
 
 Arguments: `$ARGUMENTS`

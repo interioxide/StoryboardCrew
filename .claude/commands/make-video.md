@@ -1,5 +1,5 @@
 ---
-description: Research, script and plan one explainer short (2D vector, 2.5D Paper-Diorama, or 3D Blender), ending with a validated videos/<slug>/script.json
+description: Research, script and plan one explainer short (2D vector, 2.5D Paper-Diorama, or 3D Blender), ending with a validated videos/<channel>/<slug>/script.json
 argument-hint: "<topic>" [--channel <id>] [--voice <engine>:<id>] [--mode 2d|2.5d|3d] [--duration <seconds>] | --resume <slug>
 ---
 

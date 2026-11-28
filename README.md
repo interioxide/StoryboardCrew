@@ -28,14 +28,14 @@ you: /make-video "the Great Fire of London"
  └─ validate          checks everything, routes problems back to the right agent
  │
  ▼
-videos/the-great-fire-of-london/script.json
+videos/wizzy-en/the-great-fire-of-london/script.json
  │
- ▼  npm run video -- videos/the-great-fire-of-london/script.json
- ▼  npm run qa    -- videos/the-great-fire-of-london
+ ▼  npm run video -- videos/wizzy-en/the-great-fire-of-london/script.json
+ ▼  npm run qa    -- videos/wizzy-en/the-great-fire-of-london
 the-great-fire-of-london-2d.mp4 + thumbnail.png + upload.txt + qa_report.md
 ```
 
-Every stage writes a file in `videos/<slug>/`, so you can read or edit any stage, and an interrupted run can be resumed.
+Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit any stage, and an interrupted run can be resumed.
 
 | File | Written by | What's in it |
 |---|---|---|
@@ -185,13 +185,13 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    /make-video "why the Titanic sank"
    ```
    It always asks you to choose the visual mode (**2D**, **2.5D Paper-Diorama**, or **3D**), target duration, and whether to include the cartoon host, then researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
-3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text, then validates everything. You get `videos/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
+3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text, then validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
-   npm run video -- videos/<slug>/script.json   # MP4 + thumbnail + upload text
-   npm run qa -- videos/<slug>                  # must pass before you post
+   npm run video -- videos/<channel>/<slug>/script.json   # MP4 + thumbnail + upload text
+   npm run qa -- videos/<channel>/<slug>                  # must pass before you post
    ```
-5. **Post it:** upload `videos/<slug>/<slug>-2d.mp4` (or `-2.5d.mp4` / `-3d.mp4`) with `thumbnail.png`, and paste the title, description and hashtags from `upload.txt`.
+5. **Post it:** upload `videos/<channel>/<slug>/<slug>-2d.mp4` (or `-2.5d.mp4` / `-3d.mp4`) with `thumbnail.png`, and paste the title, description and hashtags from `upload.txt`.
 
 In Claude Code, `/new-short "<topic>"` runs all of this end to end, including the render and QA. Interrupted? Run `/make-video --resume <slug>`.
 
@@ -248,7 +248,7 @@ A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option:
 
 The host is drawn in code (`remotion/mascot/`, `remotion/characters/`) and lip-synced to the voice. Scene templates live in `remotion/templates/`.
 
-Each channel lives in its own folder, `channels/<id>/` (`channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`); `channels/index.json` names the default. `/make-video` asks which channel a video is for and records it in the video (`Channel:` in `brief.md`, `"channel"` in `script.json`), so `validate`, `measure-hook`, `video`, `check-scenes` and `qa` all follow it with no extra flags. Make a new channel with `/new-channel` and remove one with `/remove-channel <id>` (its videos are kept as they are; it checks the default and its license rows first, via `npm run channel-usage -- <id>`); check them all with `npm run validate-channel`. Each channel also picks its closing-scene look in `channel.json`: `"outro": { "style": "pill" | "logo" | "host", "followLabel": "Follow" }` (`pill` is the default; `logo` needs the channel's `logo.png`; `host` uses its `host.json` look).
+Each channel lives in its own folder, `channels/<id>/` (`channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`); `channels/index.json` names the default. `/make-video` asks which channel a video is for and records it in the video (`Channel:` in `brief.md`, `"channel"` in `script.json`). Videos live in a folder per channel, `videos/<channel>/<slug>/`, so `validate`, `measure-hook`, `video`, `check-scenes` and `qa` all follow it with no extra flags. Make a new channel with `/new-channel` and remove one with `/remove-channel <id>` (its videos are kept as they are; it checks the default and its license rows first, via `npm run channel-usage -- <id>`); check them all with `npm run validate-channel`. Each channel also picks its closing-scene look in `channel.json`: `"outro": { "style": "pill" | "logo" | "host", "followLabel": "Follow" }` (`pill` is the default; `logo` needs the channel's `logo.png`; `host` uses its `host.json` look).
 
 ### Using ElevenLabs TTS (optional)
 
@@ -314,8 +314,8 @@ Tools that can start subagents run each role as a subagent. Tools that can't pla
 /make-video "the Great Fire of London"           # research → approved script → script.json
 /make-video --resume the-great-fire-of-london
 /new-short "the Great Fire of London" [--host]   # the full studio pipeline through render and QA
-/render videos/<slug>/script.json                # validate, render, then QA
-/qa videos/<slug>                                # QA an existing render
+/render videos/<channel>/<slug>/script.json                # validate, render, then QA
+/qa videos/<channel>/<slug>                                # QA an existing render
 /add-asset <path>                                # import a CC0/PD/CC-BY asset and log its license
 /new-costume <era>                               # design a new era costume for the host
 ```
@@ -365,9 +365,9 @@ If the hook is still over 3 seconds after the scriptwriter's tries, approval is 
 ## Rendering the video
 
 ```
-npm run video -- videos/<slug>/script.json            # render
-npm run video -- --preview videos/<slug>/script.json  # open it in Remotion Studio to scrub through first
-npm run video -- --force videos/<slug>/script.json    # redo the voice and timings too
+npm run video -- videos/<channel>/<slug>/script.json            # render
+npm run video -- --preview videos/<channel>/<slug>/script.json  # open it in Remotion Studio to scrub through first
+npm run video -- --force videos/<channel>/<slug>/script.json    # redo the voice and timings too
 ```
 
 It runs six steps and prints each one:
@@ -381,7 +381,7 @@ It runs six steps and prints each one:
 
 Then run the QA gate (below). A video isn't done until it passes.
 
-You get, in `videos/<slug>/`:
+You get, in `videos/<channel>/<slug>/`:
 
 | File | What it is |
 |---|---|
@@ -398,11 +398,11 @@ Every script ends with a short spoken outro (`channel.outroLine`) on its own sce
 
 ### 3D (Blender) scenes are checked before they render
 
-In 3D mode every scene is a Blender script (`videos/<slug>/scenes/<id>.py`) built with `assets/blender/studio.py`. Before any frame renders, `studio.audit()` checks the scene and stops with `AUDIT FAILED <scene>: …` if a character floats or sinks, stands inside a solid object, a prop hangs in mid-air, a subject leaves the frame, a head sits under the headline or captions, or the script doesn't say what it shows (`studio.story(...)`). Too many props unrelated to the line print warnings.
+In 3D mode every scene is a Blender script (`videos/<channel>/<slug>/scenes/<id>.py`) built with `assets/blender/studio.py`. Before any frame renders, `studio.audit()` checks the scene and stops with `AUDIT FAILED <scene>: …` if a character floats or sinks, stands inside a solid object, a prop hangs in mid-air, a subject leaves the frame, a head sits under the headline or captions, or the script doesn't say what it shows (`studio.story(...)`). Too many props unrelated to the line print warnings.
 
 ```bash
-npm run check-scenes -- videos/<slug>/script.json          # audit every scene (no render)
-npm run check-scenes -- videos/<slug>/script.json --sheet  # + render/review/sheet.png: 3 frames per scene
+npm run check-scenes -- videos/<channel>/<slug>/script.json          # audit every scene (no render)
+npm run check-scenes -- videos/<channel>/<slug>/script.json --sheet  # + render/review/sheet.png: 3 frames per scene
 ```
 
 `/make-video` runs both: failing scenes go back to the blender-artist, and a scene-reviewer agent checks the sheet for scenes that don't show their line or contain unrelated objects. A video can't mix Blender and non-Blender scenes.
@@ -430,10 +430,10 @@ Music is ducked under the voice automatically.
 A rendered video isn't done until it passes:
 
 ```bash
-npm run qa -- videos/<slug>          # or a specific .mp4
+npm run qa -- videos/<channel>/<slug>          # or a specific .mp4
 ```
 
-It writes `qa_report.md` (to `videos/<slug>/` and `out/<slug>/`) with PASS, WARN or FAIL for: duration, resolution, frame rate and codec, integrated loudness and true peak, silence gaps, speaking rate, a moving first frame for the hook, a mid-video re-hook, visual change cadence, moving holds, caption and UI clearance, caption length and contrast, flash frequency, and the asset license ledger. Exit 0 means passed, 1 means a check failed.
+It writes `qa_report.md` (to `videos/<channel>/<slug>/` and `out/<slug>/`) with PASS, WARN or FAIL for: duration, resolution, frame rate and codec, integrated loudness and true peak, silence gaps, speaking rate, a moving first frame for the hook, a mid-video re-hook, visual change cadence, moving holds, caption and UI clearance, caption length and contrast, flash frequency, and the asset license ledger. Exit 0 means passed, 1 means a check failed.
 
 ## Assets and licenses
 
@@ -451,19 +451,19 @@ The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>" [--mode 2d\|3d] [--duration <seconds>]` | Creates `videos/<slug>/brief.md` and prints the slug (`-2`, `-3`… if taken). `--duration` (10–3600 s) sets a target length other than the 60 s default; limits and word counts scale with it. |
+| `npm run new-video -- "<topic>" [--mode 2d\|3d] [--duration <seconds>]` | Creates `videos/<channel>/<slug>/brief.md` and prints the slug (`-2`, `-3`… if taken). `--duration` (10–3600 s) sets a target length other than the 60 s default; limits and word counts scale with it. |
 | `npm run measure-hook -- "<hook text>"` | Speaks the text with your voice and prints its length in seconds |
-| `npm run measure-hook -- --full videos/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
-| `npm run validate -- videos/<slug>/script.md` | Pre-approval checks on the script |
-| `npm run validate -- videos/<slug>/script.json` | Full checks on the final file against the approved script |
-| `npm run check-scenes -- videos/<slug>/script.json [--sheet]` | 3D: audits every Blender scene. 2D: checks every scene SVG. `--sheet` also makes the review contact sheet (`render/review/sheet.png`) |
+| `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
+| `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
+| `npm run validate -- videos/<channel>/<slug>/script.json` | Full checks on the final file against the approved script |
+| `npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet]` | 3D: audits every Blender scene. 2D: checks every scene SVG. `--sheet` also makes the review contact sheet (`render/review/sheet.png`) |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
-| `npm run video -- videos/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
+| `npm run video -- videos/<channel>/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
 | `npm run video -- --preview …` | Opens the video in Remotion Studio to scrub through instead of rendering |
 | `npm run video -- --force …` | Re-does the voice and timings instead of reusing the cache |
 | `npm run video -- --spend-credits …` | Allows an ElevenLabs voice to voice the changed scenes (see exit 4) |
 | `npm run video -- --thumbnail-only …` | Renders only `thumbnail.png` |
-| `npm run qa -- videos/<slug>` | The QA gate; writes `qa_report.md` |
+| `npm run qa -- videos/<channel>/<slug>` | The QA gate; writes `qa_report.md` |
 | `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
 | `npm run catalog-models` | Lists the Blender models in `assets/blender/models/catalog.json` |
 | `npm run validate-rig [config/rig.json]` | Checks the host rig, expressions and poses |
@@ -478,8 +478,8 @@ A video's commands use the channel recorded in that video (default: `channels/in
 | `/make-video "<topic>"` | Research → script → your approval → validated `script.json` (asks 2D/3D and host) |
 | `/make-video --resume <slug>` | Continues an interrupted video from its files |
 | `/new-short "<topic>" [--host]` | The full pipeline including render and QA |
-| `/render videos/<slug>/script.json` | Validate, render, then run QA |
-| `/qa videos/<slug>` | QA an existing render and review it like a viewer |
+| `/render videos/<channel>/<slug>/script.json` | Validate, render, then run QA |
+| `/qa videos/<channel>/<slug>` | QA an existing render and review it like a viewer |
 | `/add-asset <path>` | Asks for license details, imports the asset and logs it |
 | `/new-costume <era>` | Designs a new era costume for the host and registers it in the rig |
 
@@ -515,7 +515,7 @@ src/                                 CLIs (src/cli/), script checks, TTS, rig, r
 remotion/                            the video: scenes, templates, captions, host, FX, camera, 3D compositing, thumbnail
 assets/                              LICENSES.csv, music/, sfx/, fonts, blender/ (studio.py helpers, models)
 tests/                               vitest suite + fixtures
-videos/<slug>/                       one folder per video (not committed by default)
+videos/<channel>/<slug>/                       one folder per video (not committed by default)
 docs/                                style, script syntax, character bible, asset pipeline; designs and plans in docs/superpowers/
 ```
 
@@ -535,7 +535,7 @@ docs/                                style, script syntax, character bible, asse
 | `Checks are stale` | The narration changed after measuring. Run `npm run measure-hook -- --full …` and copy its 4 lines into `## Checks`. |
 | `source … is not in research.md` | The script cites a URL the researcher didn't record. Add it to research (with the page opened) or remove it from the beat. |
 | `scene narration differs from approved script.md` | Someone changed the approved text. The run returns to approval. |
-| `AUDIT FAILED <scene>: …` (3D) | The Blender scene has a floating, sunk or off-frame object. Fix `videos/<slug>/scenes/<scene>.py` and run `npm run check-scenes` again. |
+| `AUDIT FAILED <scene>: …` (3D) | The Blender scene has a floating, sunk or off-frame object. Fix `videos/<channel>/<slug>/scenes/<scene>.py` and run `npm run check-scenes` again. |
 | `QA FAILED` | Read `qa_report.md`; each FAIL names the check and the problem. Fix and re-render. |
 | A run was interrupted | Resume with `--resume <slug>`. The stage is detected from the files present. |
 | `whisper.cpp setup failed` (exit 2) | Install Xcode command line tools (`xcode-select --install`), delete `.cache/whisper/` and run `npm run setup-render` again. |

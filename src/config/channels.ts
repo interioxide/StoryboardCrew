@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
 import { CHANNEL_ID_RE } from "../script/scriptJson.js";
@@ -11,6 +11,15 @@ import { type StyleBible, loadStyleBible } from "./styleBible.js";
 
 export { CHANNEL_ID_RE };
 export const CHANNELS_DIR = "channels";
+export const VIDEOS_DIR = "videos";
+
+/** The channel folder a video sits in: videos/<channel>/<slug>/ → <channel>. Undefined for any other layout. */
+export function folderChannel(videoDir: string): string | undefined {
+  const parent = dirname(resolve(videoDir));
+  if (basename(dirname(parent)) !== VIDEOS_DIR) return undefined;
+  const id = basename(parent);
+  return CHANNEL_ID_RE.test(id) ? id : undefined;
+}
 
 export type ChannelBundle = {
   id: string;
@@ -67,13 +76,13 @@ export function briefChannel(videoDir: string): string | undefined {
   return existsSync(p) ? readBriefChannel(readFileSync(p, "utf8")) : undefined;
 }
 
-/** A video's channel: script.json `channel` → brief.md `Channel:` → default. A named but missing channel throws. */
+/** A video's channel: script.json `channel` → brief.md `Channel:` → its videos/<channel>/ folder → default. A named but missing channel throws. */
 export function resolveChannelId(videoDir?: string, root = CHANNELS_DIR): string {
-  const named = videoDir ? (scriptJsonChannel(videoDir) ?? briefChannel(videoDir)) : undefined;
+  const named = videoDir ? (scriptJsonChannel(videoDir) ?? briefChannel(videoDir) ?? folderChannel(videoDir)) : undefined;
   if (named === undefined) return defaultChannelId(root);
   if (!listChannelIds(root).includes(named))
     throw new ConfigError(
-      `channel "${named}" not found (channels: ${listChannelIds(root).join(", ")}). If it was removed, switch this video to another channel: set Channel: in brief.md and "channel" in script.json (and its "voice").`,
+      `channel "${named}" not found (channels: ${listChannelIds(root).join(", ")}). If it was removed, switch this video to another channel: move its folder to videos/<channel>/, set Channel: in brief.md and "channel" in script.json (and its "voice").`,
     );
   return named;
 }

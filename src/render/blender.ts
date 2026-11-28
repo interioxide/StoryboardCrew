@@ -161,7 +161,7 @@ export async function renderBlenderScenes(
         const audit = auditLines(res.stderr);
         if (res.code !== 0 && audit.errors.length) {
           throw new RenderFailedError(
-            `Blender scene ${s.id} failed its pre-render audit (fix videos/<slug>/${spec.file}):\n` +
+            `Blender scene ${s.id} failed its pre-render audit (fix videos/<channel>/<slug>/${spec.file}):\n` +
               audit.errors.map(e => `  - ${e}`).join("\n"),
           );
         }
