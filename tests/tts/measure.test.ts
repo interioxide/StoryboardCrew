@@ -161,3 +161,28 @@ describe("channel resolution", () => {
     expect(r.err.join()).toContain('channel "nope" not found');
   });
 });
+
+test("a measure cache skips TTS for text already measured with the same voice, and persists to disk", async () => {
+  const { createMeasureCache } = await import("../../src/tts/measure.js");
+  const path = join(mkdtempSync(join(tmpdir(), "mcache-")), "measure.json");
+  const calls: string[] = [];
+  const synth: Synthesizer = { async toWav(t) { calls.push(t); } };
+  const voice = { engine: "elevenlabs", id: "abc", speed: 1 } as const;
+  const cache = createMeasureCache(path, voice);
+  expect(await measureText("Hello there.", synth, async () => 2.2, cache)).toBe(2.2);
+  expect(await measureText("Hello there.", synth, async () => 9, cache)).toBe(2.2);
+  expect(calls).toEqual(["Hello there."]);
+  expect(await measureText("Hello there.", synth, async () => 9, createMeasureCache(path, voice))).toBe(2.2);
+  expect(await measureText("Hello there.", synth, async () => 3.1, createMeasureCache(path, { ...voice, speed: 1.1 }))).toBe(3.1);
+  expect(calls).toHaveLength(2);
+});
+
+test("measureScript uses the cache for unchanged parts", async () => {
+  const { createMeasureCache } = await import("../../src/tts/measure.js");
+  const cache = createMeasureCache(join(mkdtempSync(join(tmpdir(), "mcache-")), "m.json"), channel.voice);
+  const synth: Synthesizer = { toWav: vi.fn(async () => {}) };
+  await measureScript(parsed, synth, async () => 3, cache);
+  const n = (synth.toWav as ReturnType<typeof vi.fn>).mock.calls.length;
+  await measureScript(parsed, synth, async () => 3, cache);
+  expect((synth.toWav as ReturnType<typeof vi.fn>).mock.calls.length).toBe(n);
+});

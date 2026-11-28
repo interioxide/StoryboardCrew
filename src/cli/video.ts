@@ -17,7 +17,7 @@ import { DRAWABLE_POSES } from "../../remotion/mascot/poses.js";
 import { formatAttributionBlock, loadLicenseLedger } from "../assets/licenses.js";
 import { RenderFailedError, RenderInputError, ToolUnavailableError } from "../render/errors.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
-import { synthesizeScenes } from "../render/voice.js";
+import { planVoices, synthesizeScenes } from "../render/voice.js";
 import { createWhisperTranscribe, ensureWhisper, type Transcribe } from "../render/whisper.js";
 import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
@@ -85,12 +85,16 @@ export type VideoDeps = {
   sfx: () => Promise<Record<SfxName, string> & Partial<Record<ExtendedSfxName, string>>>;
 };
 
-const USAGE = "Usage: npm run video -- videos/<slug>/script.json [--preview] [--force] [--thumbnail-only] [--draft]";
+const USAGE = "Usage: npm run video -- videos/<slug>/script.json [--preview] [--force] [--thumbnail-only] [--draft] [--spend-credits]";
+const FLAGS = ["--preview", "--force", "--thumbnail-only", "--draft", "--spend-credits"];
+
+/** Exit codes: 0 done · 1 failed · 2 a tool is unavailable · 3 bad input or config · 4 a paid TTS engine would spend credits (re-run with --spend-credits). */
+export const NEEDS_CREDITS = 4;
 
 export async function main(argv: string[], deps: VideoDeps): Promise<number> {
   const flags = new Set(argv.filter(a => a.startsWith("--")));
   const path = argv.find(a => !a.startsWith("--"));
-  const unknown = [...flags].filter(f => f !== "--preview" && f !== "--force" && f !== "--thumbnail-only" && f !== "--draft");
+  const unknown = [...flags].filter(f => !FLAGS.includes(f));
   if (!path || !path.endsWith(".json") || unknown.length) { deps.err(USAGE); return 3; }
   const force = flags.has("--force");
   const draft = flags.has("--draft");
@@ -133,12 +137,26 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
           maxSilenceGapS: styleBible.audio.max_silence_gap_s,
         }
       : undefined;
-    const voices = await synthesizeScenes(script.scenes, {
+    const voiceOpts = {
       dir: r, voice: channel.voice, synth: deps.synth(channel.voice), run: deps.run, seconds: deps.seconds, force, log,
       ...(pronunciation ? { pronunciation } : {}),
       ...(voiceChain ? { voiceChain } : {}),
-    });
-    log(`voice: ${voices.length} scenes (${voices.filter(v => v.reused).length} reused)`);
+    };
+    if (channel.voice.engine === "elevenlabs") {
+      const toVoice = planVoices(script.scenes, voiceOpts).filter(v => v.action === "synthesize");
+      if (toVoice.length) {
+        const chars = toVoice.reduce((n, v) => n + v.chars, 0);
+        log(`ElevenLabs credits: ${toVoice.length} scene(s), ${chars} characters to voice (other scenes reuse their audio):`);
+        for (const v of toVoice) log(`  - ${v.id} (${v.chars} chars): ${v.text}`);
+        if (!flags.has("--spend-credits")) {
+          deps.err(`not spent: re-run with --spend-credits to voice ${toVoice.length === 1 ? "it" : "them"}`);
+          return NEEDS_CREDITS;
+        }
+      }
+    }
+    const voices = await synthesizeScenes(script.scenes, voiceOpts);
+    const synthesized = voices.filter(v => v.synthesized).length;
+    log(`voice: ${voices.length} scenes (${voices.filter(v => v.reused).length} reused, ${voices.length - synthesized - voices.filter(v => v.reused).length} re-processed, ${synthesized} synthesized)`);
 
     // 3. timings
     await deps.ensureWhisper(log);

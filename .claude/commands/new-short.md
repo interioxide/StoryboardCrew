@@ -12,4 +12,4 @@ Run the upgraded studio pipeline for a 20–45s vertical Short following `AGENTS
 3. **Owner Approval Checkpoint:** Present `script.md` and confirm via interactive prompt before freezing narration.
 4. Run `art-director` (`style-bible.md`) → `scene-director` + `animator` + `motion-graphics` + `illustrator` (or `blender-artist` in 3D) → `publisher`.
 5. Run `audio-engineer` (check `channels/<id>/pronunciation.yaml`, audio tags, and `assets/LICENSES.csv`).
-6. Run `npm run validate -- videos/<slug>/script.json`, then `npm run video -- videos/<slug>/script.json`, then `qa-reviewer` (`npm run qa -- videos/<slug>`).
+6. Run `npm run validate -- videos/<slug>/script.json`, then `npm run video -- videos/<slug>/script.json` (on exit 4: show the owner the ElevenLabs credit list, ask with `AskUserQuestion`, and re-run with `--spend-credits` only on yes), then `qa-reviewer` (`npm run qa -- videos/<slug>`).

@@ -6,7 +6,7 @@ import { assertChannelExists, defaultChannelId, loadChannelBundle, pickVoice, re
 import { parseScriptMd, narrationParts, computeNarrationHash } from "../script/scriptMd.js";
 import { countWords } from "../script/checks.js";
 import { createSynthesizer, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
-import { measureText, measureScript, type Seconds } from "../tts/measure.js";
+import { createMeasureCache, MEASURE_CACHE_PATH, measureText, measureScript, type MeasureCache, type Seconds } from "../tts/measure.js";
 
 /** Exit codes: 0 in range · 1 hook/narration out of range · 2 TTS/ffprobe unavailable · 3 bad config or input. */
 export const EXIT = { OK: 0, OUT_OF_RANGE: 1, TTS_UNAVAILABLE: 2, BAD_INPUT: 3 } as const;
@@ -16,6 +16,8 @@ export type MeasureDeps = {
   channel: (id: string) => ChannelConfig;
   synth: (voice: ChannelConfig["voice"]) => Synthesizer;
   seconds?: Seconds;
+  /** Durations already measured for this voice; unchanged parts skip TTS. */
+  cache?: (voice: ChannelConfig["voice"]) => MeasureCache;
   log: (s: string) => void;
   err: (s: string) => void;
 };
@@ -78,8 +80,9 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
   const hookErr = (s: number) => `hook is ${f2(s)} s; limit ${f1(lo)}–${f1(hi)} s`;
   try {
     const synth = deps.synth(channel.voice);
+    const cache = deps.cache?.(channel.voice);
     if (script) {
-      const r = await measureScript(script, synth, deps.seconds);
+      const r = await measureScript(script, synth, deps.seconds, cache);
       deps.log(`hookSeconds: ${f2(r.hookSeconds)}`);
       deps.log(`narrationSeconds: ${f2(r.narrationSeconds)}`);
       deps.log(`words: ${countWords(narrationParts(script))}`);
@@ -89,12 +92,12 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
       if (r.narrationSeconds > max) { deps.err(`narration is ${f2(r.narrationSeconds)} s; limit ${max} s`); code = EXIT.OUT_OF_RANGE; }
       return code;
     }
-    const s = await measureText(text, synth, deps.seconds);
+    const s = await measureText(text, synth, deps.seconds, cache);
     deps.log(f2(s));
     if (s < lo || s > hi) { deps.err(hookErr(s)); return EXIT.OUT_OF_RANGE; }
     return EXIT.OK;
   } catch (e) {
-    if (e instanceof TtsUnavailableError) { deps.err(`Kokoro unavailable: ${e.message}`); return EXIT.TTS_UNAVAILABLE; }
+    if (e instanceof TtsUnavailableError) { deps.err(`${channel.voice.engine === "kokoro" ? "Kokoro" : channel.voice.engine} unavailable: ${e.message}`); return EXIT.TTS_UNAVAILABLE; }
     deps.err((e as Error).message);
     return EXIT.BAD_INPUT;
   }
@@ -104,6 +107,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2), {
     channel: id => loadChannelBundle(id).channel,
     synth: voice => createSynthesizer(voice),
+    cache: voice => createMeasureCache(MEASURE_CACHE_PATH, voice),
     log: console.log,
     err: console.error,
   }).then(code => { process.exitCode = code; });

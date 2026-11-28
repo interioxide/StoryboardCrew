@@ -197,3 +197,32 @@ test("the channel's outro style, follow label and tagline reach plan.json", asyn
   expect(plan.outro).toMatchObject({ style: "host", followLabel: "I-follow", tagline: c.channel.tagline });
   expect(plan.outro.host).toMatchObject({ host: true, action: "celebrate" });
 });
+
+const elevenlabs = () => {
+  const c = loadChannel("channels/wizzy-en/channel.json");
+  return () => ({ ...c, voice: { engine: "elevenlabs" as const, id: "nPczCjzI2devNBz1zQrb", speed: 1 } });
+};
+test("ElevenLabs: scenes to voice stop the render with exit 4 and a credit preview, and nothing is synthesized", async () => {
+  const t = deps({ channel: elevenlabs() }), p = fixture();
+  expect(await main([p], t.d)).toBe(4);
+  expect(t.synthCalls()).toBe(0);
+  expect(t.out()).toMatch(/ElevenLabs credits: 5 scene\(s\), \d+ characters/);
+  expect(t.out()).toMatch(/--spend-credits/);
+});
+test("ElevenLabs: --spend-credits voices them; a re-render with nothing changed needs no flag", async () => {
+  const t = deps({ channel: elevenlabs() }), p = fixture();
+  expect(await main([p, "--spend-credits"], t.d)).toBe(0);
+  expect(t.synthCalls()).toBe(5);
+  expect(await main([p], t.d)).toBe(0);
+  expect(t.synthCalls()).toBe(5);
+});
+test("ElevenLabs: editing one scene's line bills only that scene", async () => {
+  const t = deps({ channel: elevenlabs() }), p = fixture();
+  await main([p, "--spend-credits"], t.d);
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.scenes[1].narration = `${j.scenes[1].narration} Really.`;
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  t.d.validate = () => [];
+  expect(await main([p], t.d)).toBe(4);
+  expect(t.out()).toMatch(new RegExp(`ElevenLabs credits: 1 scene\\(s\\)[\\s\\S]*${j.scenes[1].id}`));
+});

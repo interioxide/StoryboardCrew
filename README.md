@@ -272,7 +272,14 @@ Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in
    ```
    - `modelId`, `stability` (`0..1`), and `similarityBoost` (`0..1`) are optional (defaults: `"eleven_multilingual_v2"`, `0.5`, `0.75`).
    - `speed` is clamped to ElevenLabs' supported `0.7–1.2` range.
-3. Run `npm run measure-hook` and `npm run video` as usual (re-run with `--force` if switching engines on an already-rendered video).
+3. Run `npm run measure-hook` and `npm run video` as usual.
+
+**Saving credits.** Each scene's recording is cached by everything sent to the voice engine: engine, voice id, speed, model, stability, similarity and the exact spoken text (after numbers and `pronunciation.yaml`). So:
+- Editing a word in one scene re-voices only that scene; every other scene reuses its audio.
+- Changing the style bible's voice chain (EQ, compression, pauses) re-processes the saved raw recordings, with no new TTS call.
+- Changing the voice, its settings or speed re-voices every scene. So does `--force`, so avoid it on ElevenLabs videos.
+- `measure-hook` caches durations in `.cache/measure.json`, so re-measuring a script only pays for the parts that changed.
+- Before voicing anything with ElevenLabs, `npm run video` lists the scenes and characters it would bill and exits **4**. Re-run with `--spend-credits` to go ahead. A re-render with nothing to voice needs no flag.
 
 > **Licensing note:** ElevenLabs' Free plan (~10,000 credits/month) is **non-commercial only** (testing/personal use, with attribution). Monetized YouTube/Reels/TikTok videos require a paid ElevenLabs plan, or stick with local **Kokoro** for free commercial use.
 
@@ -416,6 +423,7 @@ Music is ducked under the voice automatically.
 | 1 | the render or the output check failed (including narration over 60 s) |
 | 2 | a tool is unavailable: Kokoro, FFmpeg, whisper.cpp or Remotion's browser. Run `npm run setup-render`. |
 | 3 | bad input: `script.json` doesn't validate, bad config, a pose the mascot can't draw, or a missing file |
+| 4 | the ElevenLabs voice would spend credits: it lists the scenes and characters. Re-run with `--spend-credits` to voice them |
 
 ## The QA gate
 
@@ -453,6 +461,7 @@ The agents run most of these; you can too.
 | `npm run video -- videos/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
 | `npm run video -- --preview …` | Opens the video in Remotion Studio to scrub through instead of rendering |
 | `npm run video -- --force …` | Re-does the voice and timings instead of reusing the cache |
+| `npm run video -- --spend-credits …` | Allows an ElevenLabs voice to voice the changed scenes (see exit 4) |
 | `npm run video -- --thumbnail-only …` | Renders only `thumbnail.png` |
 | `npm run qa -- videos/<slug>` | The QA gate; writes `qa_report.md` |
 | `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |

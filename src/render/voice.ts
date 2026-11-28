@@ -3,18 +3,35 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChannelConfig } from "../config/channel.js";
 import type { Scene } from "../script/scriptJson.js";
-import { MODEL_ID, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
+import { ELEVENLABS_DEFAULT_MODEL, MODEL_ID, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
 import { applyPronunciation, type PronunciationMap } from "../tts/pronunciation.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { expandNumbersForTts } from "./numbers.js";
 import { ToolUnavailableError } from "./errors.js";
 import { processVoice, to16kMono, trimSilence, type Run, type VoiceChainOpts } from "./ffmpeg.js";
 
+/** The pre-split cache key (raw + processed together). Kept only to recognize caches written before synthKey existed. */
 export function voiceKey(voice: ChannelConfig["voice"], narration: string, chainTag = ""): string {
   return createHash("sha1").update(`${voice.id}|${voice.speed}|${MODEL_ID}|${chainTag}|${narration}`).digest("hex");
 }
 
-export type SceneVoice = { id: string; wav: string; wav16k: string; audioSeconds: number; key: string; reused: boolean };
+/** Fingerprint of one TTS recording: everything the engine is sent. Same key = same recording = no new TTS call (or credits). */
+export function synthKey(voice: ChannelConfig["voice"], text: string): string {
+  const engine =
+    voice.engine === "elevenlabs"
+      ? `${voice.modelId ?? ELEVENLABS_DEFAULT_MODEL}|${voice.stability ?? 0.5}|${voice.similarityBoost ?? 0.75}`
+      : voice.engine === "kokoro" ? MODEL_ID : "";
+  return createHash("sha1").update(`${voice.engine}|${voice.id}|${voice.speed}|${engine}|${text}`).digest("hex");
+}
+
+const outKey = (raw: string, chainTag: string) => createHash("sha1").update(`${raw}|${chainTag}`).digest("hex");
+
+/** reused: the processed files were kept · synthesized: the TTS engine was called (credits on paid engines). */
+export type SceneVoice = { id: string; wav: string; wav16k: string; audioSeconds: number; key: string; reused: boolean; synthesized: boolean };
+
+/** reuse: keep the processed files · reprocess: re-run the voice chain on the saved raw recording · synthesize: call TTS. */
+export type VoiceAction = "reuse" | "reprocess" | "synthesize";
+export type VoicePlanItem = { id: string; action: VoiceAction; text: string; chars: number; rawKey: string; key: string; hasPause: boolean };
 
 export type VoiceOpts = {
   dir: string;
@@ -31,36 +48,69 @@ export type VoiceOpts = {
 const asTool = (e: unknown, what: string) =>
   e instanceof TtsUnavailableError ? new ToolUnavailableError(`${what}: ${e.message}`) : e;
 
-/** One processed WAV per scene in <dir>/public/voice, cached by voice settings + narration. */
-export async function synthesizeScenes(scenes: Scene[], o: VoiceOpts): Promise<SceneVoice[]> {
-  const indexPath = join(o.dir, "voice-index.json");
-  const index: Record<string, string> = existsSync(indexPath) ? JSON.parse(readFileSync(indexPath, "utf8")) : {};
-  const out: SceneVoice[] = [];
+type IndexEntry = { raw?: string; out?: string };
+const indexPathOf = (dir: string) => join(dir, "voice-index.json");
+const paths = (dir: string, id: string) => ({
+  raw: join(dir, "voice-raw", `${id}.wav`),
+  wav: join(dir, "public", "voice", `${id}.wav`),
+  wav16k: join(dir, "voice-16k", `${id}.wav`),
+});
+
+function readIndex(dir: string): Record<string, string | IndexEntry> {
+  const p = indexPathOf(dir);
+  return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {};
+}
+
+/** What each scene needs, without calling TTS. Use it to preview the characters a paid engine would bill. */
+export function planVoices(scenes: Scene[], o: VoiceOpts): VoicePlanItem[] {
+  const index = readIndex(o.dir);
   const chainTag = o.voiceChain ? JSON.stringify(o.voiceChain) : "";
-  for (const s of scenes) {
+  return scenes.map(s => {
     const parsed = parseTaggedNarration(s.narration);
     const expanded = expandNumbersForTts(parsed.spokenText);
-    const spokenForTts = o.pronunciation ? applyPronunciation(expanded, o.pronunciation) : expanded;
-    const key = voiceKey(o.voice, spokenForTts, chainTag);
-    const raw = join(o.dir, "voice-raw", `${s.id}.wav`);
-    const wav = join(o.dir, "public", "voice", `${s.id}.wav`);
-    const wav16k = join(o.dir, "voice-16k", `${s.id}.wav`);
-    const reused = !o.force && index[s.id] === key && existsSync(wav) && existsSync(wav16k);
-    if (!reused) {
+    const text = o.pronunciation ? applyPronunciation(expanded, o.pronunciation) : expanded;
+    const rawKey = synthKey(o.voice, text);
+    const key = outKey(rawKey, chainTag);
+    const p = paths(o.dir, s.id);
+    const stored = index[s.id];
+    // A legacy string entry that matches the old key means these exact files came from this voice + text + chain.
+    const entry: IndexEntry =
+      typeof stored === "string" ? (stored === voiceKey(o.voice, text, chainTag) ? { raw: rawKey, out: key } : {}) : (stored ?? {});
+    const action: VoiceAction = o.force
+      ? "synthesize"
+      : entry.out === key && existsSync(p.wav) && existsSync(p.wav16k)
+        ? "reuse"
+        : entry.raw === rawKey && existsSync(p.raw) ? "reprocess" : "synthesize";
+    return { id: s.id, action, text, chars: text.length, rawKey, key, hasPause: parsed.hasPause };
+  });
+}
+
+/** One processed WAV per scene in <dir>/public/voice. The raw TTS recording is cached by synthKey, the processed one also by the voice chain. */
+export async function synthesizeScenes(scenes: Scene[], o: VoiceOpts): Promise<SceneVoice[]> {
+  const index = readIndex(o.dir);
+  const out: SceneVoice[] = [];
+  for (const item of planVoices(scenes, o)) {
+    const { raw, wav, wav16k } = paths(o.dir, item.id);
+    if (item.action === "synthesize") {
       mkdirSync(join(o.dir, "voice-raw"), { recursive: true });
       try {
-        await o.synth.toWav(spokenForTts, raw);
+        await o.synth.toWav(item.text, raw);
       } catch (e) {
-        throw asTool(e, "Kokoro unavailable");
+        throw asTool(e, `${o.voice.engine === "kokoro" ? "Kokoro" : o.voice.engine} unavailable`);
       }
+    }
+    if (item.action !== "reuse") {
       if (o.voiceChain) {
-        await processVoice(o.run, raw, wav, { ...o.voiceChain, preservePause: parsed.hasPause });
+        await processVoice(o.run, raw, wav, { ...o.voiceChain, preservePause: item.hasPause });
       } else {
         await trimSilence(o.run, raw, wav);
       }
       await to16kMono(o.run, wav, wav16k);
-      index[s.id] = key;
-      writeFileSync(indexPath, JSON.stringify(index, null, 2));
+    }
+    const stored = index[item.id];
+    if (item.action !== "reuse" || typeof stored === "string") {
+      index[item.id] = { raw: item.rawKey, out: item.key };
+      writeFileSync(indexPathOf(o.dir), JSON.stringify(index, null, 2));
     }
     let audioSeconds: number;
     try {
@@ -68,7 +118,7 @@ export async function synthesizeScenes(scenes: Scene[], o: VoiceOpts): Promise<S
     } catch (e) {
       throw asTool(e, "ffprobe unavailable");
     }
-    out.push({ id: s.id, wav, wav16k, audioSeconds, key, reused });
+    out.push({ id: item.id, wav, wav16k, audioSeconds, key: item.key, reused: item.action === "reuse", synthesized: item.action === "synthesize" });
   }
   return out;
 }
