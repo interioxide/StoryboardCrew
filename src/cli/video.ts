@@ -10,7 +10,7 @@ import { parseTaggedNarration } from "../script/tags.js";
 import { createSynthesizer, type Synthesizer } from "../tts/synthesize.js";
 import type { PronunciationMap } from "../tts/pronunciation.js";
 import type { HostLook } from "../config/host.js";
-import { type ChannelBundle, loadChannelBundle, resolveChannelId } from "../config/channels.js";
+import { type ChannelBundle, loadVideoChannel } from "../config/channels.js";
 import { wavSeconds } from "../tts/duration.js";
 import { validateScriptJsonFile } from "./validate.js";
 import { DRAWABLE_POSES } from "../../remotion/mascot/poses.js";
@@ -304,10 +304,10 @@ export const openStudio = (planPath: string, publicDir: string) =>
 
 const MUSIC_DIR = "assets/music";
 
-/** Loads the channel of the script named in argv (script.json → brief.md → default). */
+/** Loads the channel (script.json → brief.md → default) and voice (brief.md Voice: → channel default) of the script in argv. */
 function channelForArgv(argv: string[]): ChannelBundle {
   const path = argv.find(a => !a.startsWith("--"));
-  return loadChannelBundle(resolveChannelId(path ? dirname(path) : undefined));
+  return loadVideoChannel(path ? dirname(path) : undefined);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

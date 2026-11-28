@@ -246,3 +246,14 @@ test("make-video recommends 2D as the default visual mode", () => {
   expect(read(".claude/commands/make-video.md")).toMatch(/2D[^\n]*default/i);
   expect(read(".agents/workflows/make-video.md")).toMatch(/2D[^\n]*default/i);
 });
+
+test("make-video asks for the voice with the channel default recommended", () => {
+  const t = read(SKILL);
+  expect(t).toContain("Which voice should narrate this video?");
+  expect(t).toMatch(/\(Recommended\)[^\n]*channel default/);
+  expect(t).toContain("voiceOptions");
+  expect(t).toContain("--voice <engine>:<id>");
+  for (const f of [".claude/commands/make-video.md", ".agents/workflows/make-video.md"]) expect(read(f), f).toContain("Which voice");
+  expect(read(".claude/agents/scriptwriter.md")).toContain("--voice");
+  expect(read(NEW_CHANNEL_SKILL)).toContain("voiceOptions");
+});

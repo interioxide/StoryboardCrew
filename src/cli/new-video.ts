@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { slugify, uniqueSlug } from "../video/slug.js";
-import { assertChannelExists } from "../config/channels.js";
+import { assertChannelExists, readBriefVoice } from "../config/channels.js";
 
 export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void };
 
@@ -10,6 +10,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   let mode: "2d" | "3d" | "2.5d" = "2d";
   let duration: number | undefined;
   let channel: string | undefined;
+  let voice: string | undefined;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
     if (!raw) return null;
@@ -46,6 +47,16 @@ export function main(argv: string[], deps: NewVideoDeps): number {
         return 1;
       }
       duration = n;
+    } else if (a === "--voice" || a.startsWith("--voice=")) {
+      const v = a === "--voice" ? argv[++i] : a.slice(8);
+      try {
+        if (!v) throw new Error('Usage: npm run new-video -- "<topic>" --voice <engine>:<id>[@<speed>]');
+        readBriefVoice(`Voice: ${v}`);
+      } catch (e) {
+        deps.err((e as Error).message);
+        return 1;
+      }
+      voice = v;
     } else if (a === "--channel" || a.startsWith("--channel=")) {
       const id = a === "--channel" ? argv[++i] : a.slice(10);
       try {
@@ -71,7 +82,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   const dir = join(videos, slug);
   mkdirSync(dir, { recursive: true });
   const durationLine = duration !== undefined ? `Duration: ${duration}s\n` : "";
-  const channelLine = channel !== undefined ? `Channel: ${channel}\n` : "";
+  const channelLine = (channel !== undefined ? `Channel: ${channel}\n` : "") + (voice !== undefined ? `Voice: ${voice}\n` : "");
   writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\nMode: ${mode}\n${channelLine}${durationLine}Date: ${deps.today}\n`);
   deps.log(slug);
   return 0;

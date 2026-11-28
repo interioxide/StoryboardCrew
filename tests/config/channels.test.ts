@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   defaultChannelId,
   listChannelIds,
@@ -121,4 +121,34 @@ test("a Channel: line that isn't a bare id is an error, not a silent default", (
     expect(() => readBriefChannel(`Mode: 2d\n${bad}\n`), bad).toThrow(/brief\.md: Channel:/);
   expect(readBriefChannel("**Channel:** wizzy-tl\n")).toBe("wizzy-tl");
   expect(() => readBriefChannel("Channel:\nfoo\n")).toThrow(/Channel: ""/); // empty line never captures the next line
+});
+
+describe("per-video voice", () => {
+  test("readBriefVoice parses engine:id[@speed] and rejects junk", async () => {
+    const { readBriefVoice } = await import("../../src/config/channels.js");
+    expect(readBriefVoice("Voice: edge-tts:fil-PH-BlessicaNeural@1.05\n")).toEqual({ engine: "edge-tts", id: "fil-PH-BlessicaNeural", speed: 1.05 });
+    expect(readBriefVoice("Voice: kokoro:af_heart\n")).toEqual({ engine: "kokoro", id: "af_heart" });
+    expect(readBriefVoice("Mode: 2d\n")).toBeUndefined();
+    for (const bad of ["Voice: af_heart", "Voice: gtts:x", "Voice: kokoro:af_heart@fast"])
+      expect(() => readBriefVoice(bad), bad).toThrow(/brief\.md: Voice:/);
+  });
+  test("loadVideoChannel uses the channel default voice when brief has no Voice line", async () => {
+    const { loadVideoChannel } = await import("../../src/config/channels.js");
+    const dir = videoDir({ "brief.md": "Channel: wizzy-tl\n" });
+    expect(loadVideoChannel(dir).channel.voice).toEqual(loadChannelBundle("wizzy-tl").channel.voice);
+  });
+  test("loadVideoChannel applies the brief's voice; a matching voiceOptions entry keeps its extra settings", async () => {
+    const { loadVideoChannel } = await import("../../src/config/channels.js");
+    const root = tempRoot(["v"]);
+    const p = join(root, "v", "channel.json");
+    const ch = JSON.parse(readFileSync(p, "utf8"));
+    ch.voiceOptions = [{ engine: "elevenlabs", id: "abc123", speed: 1, modelId: "eleven_turbo_v2_5" }];
+    writeFileSync(p, JSON.stringify(ch));
+    const a = loadVideoChannel(videoDir({ "brief.md": "Channel: v\nVoice: elevenlabs:abc123\n" }), root).channel.voice;
+    expect(a).toEqual({ engine: "elevenlabs", id: "abc123", speed: 1, modelId: "eleven_turbo_v2_5" });
+    const b = loadVideoChannel(videoDir({ "brief.md": "Channel: v\nVoice: kokoro:af_heart@1.1\n" }), root).channel.voice;
+    expect(b).toEqual({ engine: "kokoro", id: "af_heart", speed: 1.1 });
+    const c = loadVideoChannel(videoDir({ "brief.md": "Channel: v\nVoice: kokoro:af_heart\n" }), root).channel.voice;
+    expect(c.speed).toBe(1);
+  });
 });

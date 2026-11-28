@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadChannelBundle, resolveChannelId } from "../config/channels.js";
+import { loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { validateIllustrationPath, validateSvg } from "../script/svg.js";
 import { buildPlan } from "../render/plan.js";
@@ -32,7 +32,7 @@ async function defaultRender2dStills(script: ScriptJson, dir: string, stillsDir:
       if (existsSync(p)) assets[s.id] = readFileSync(p, "utf8");
     }
   }
-  const b = loadChannelBundle(resolveChannelId(dir));
+  const b = loadVideoChannel(dir);
   const ch = b.channel;
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
   const plan = buildPlan(script, ch.style, audio, null, assets, ch.channel.name, b.styleBible, b.host);

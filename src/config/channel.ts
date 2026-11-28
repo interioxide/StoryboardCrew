@@ -10,6 +10,19 @@ const range = z
 
 const text = z.string().trim().min(1);
 
+export const VOICE_ENGINES = ["kokoro", "edge-tts", "elevenlabs"] as const;
+
+export const VoiceSchema = z.object({
+  engine: z.enum(VOICE_ENGINES),
+  id: text,
+  speed: z.number().positive(),
+  modelId: text.optional(),
+  stability: z.number().min(0).max(1).optional(),
+  similarityBoost: z.number().min(0).max(1).optional(),
+});
+
+export type Voice = z.infer<typeof VoiceSchema>;
+
 export const ChannelSchema = z.object({
   channel: z.object({
     name: text,
@@ -28,14 +41,10 @@ export const ChannelSchema = z.object({
     avoid: z.array(text),
     poses: z.array(text).min(1),
   }),
-  voice: z.object({
-    engine: z.enum(["kokoro", "edge-tts", "elevenlabs"]),
-    id: text,
-    speed: z.number().positive(),
-    modelId: text.optional(),
-    stability: z.number().min(0).max(1).optional(),
-    similarityBoost: z.number().min(0).max(1).optional(),
-  }),
+  /** The channel's default voice. */
+  voice: VoiceSchema,
+  /** Other voices make-video may offer for one video (the default voice is always offered first). */
+  voiceOptions: z.array(VoiceSchema).default([]),
   limits: z.object({
     hookSeconds: range,
     narrationMaxSeconds: z.number().positive(),

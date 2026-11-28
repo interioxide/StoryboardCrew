@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { briefChannel, loadChannelBundle, resolveChannelId } from "../config/channels.js";
+import { briefChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
@@ -44,7 +44,7 @@ export function validateScriptJsonFile(path: string): string[] {
   const scriptChannel = (json as { channel?: unknown } | null)?.channel;
   const consistency = channelConsistencyErrors(typeof scriptChannel === "string" ? scriptChannel : undefined, briefChannel(dir));
   return [...consistency, ...checkScriptJson(json, {
-    channel: loadChannelBundle(resolveChannelId(dir)).channel,
+    channel: loadVideoChannel(dir).channel,
     templates: loadTemplates(),
     scriptMd,
     researchMd,
@@ -63,7 +63,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
     const dir = dirname(path);
     const id = resolveChannelId(dir);
     deps.log(`channel: ${id}`);
-    const { channel } = loadChannelBundle(id);
+    const { channel } = loadVideoChannel(dir);
     const researchMd = read(join(dir, "research.md"));
     let errs: string[];
     if (path.endsWith(".md")) {

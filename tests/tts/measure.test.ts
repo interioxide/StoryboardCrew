@@ -137,6 +137,24 @@ describe("channel resolution", () => {
     expect(r.code).toBe(EXIT.BAD_INPUT);
     expect(r.err.join()).toContain('--channel wizzy-en does not match the script\'s channel "wizzy-tl"');
   });
+  test("--voice overrides the channel voice for a bare hook line", async () => {
+    const voices: unknown[] = [];
+    const r = await main(["--channel", "wizzy-tl", "--voice", "edge-tts:fil-PH-BlessicaNeural", "Kumusta?"], {
+      synth: v => { voices.push(v); return fakeSynth; }, seconds: async () => 2, channel: () => channel, log: () => {}, err: () => {},
+    });
+    expect(r).toBe(0);
+    expect(voices).toEqual([{ engine: "edge-tts", id: "fil-PH-BlessicaNeural", speed: 1 }]);
+  });
+  test("--full uses the brief's Voice: line", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "mh-")), "v");
+    cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+    writeFileSync(join(dir, "brief.md"), "Voice: kokoro:af_heart@1.1\n");
+    const voices: unknown[] = [];
+    await main(["--full", join(dir, "script.md")], {
+      synth: v => { voices.push(v); return fakeSynth; }, seconds: async () => 2, channel: id => loadChannel(`channels/${id}/channel.json`), log: () => {}, err: () => {},
+    });
+    expect(voices).toEqual([{ engine: "kokoro", id: "af_heart", speed: 1.1 }]);
+  });
   test("unknown --channel is bad input", async () => {
     const r = await runWith(["--channel", "nope", "Hi"]);
     expect(r.code).toBe(EXIT.BAD_INPUT);

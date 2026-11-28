@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
 import { CHANNEL_ID_RE } from "../script/scriptJson.js";
-import { type ChannelConfig, loadChannel } from "./channel.js";
+import { type ChannelConfig, VOICE_ENGINES, type Voice, loadChannel } from "./channel.js";
 import { ConfigError } from "./errors.js";
 import { type HostLook, loadHostLook } from "./host.js";
 import { readJsonWith } from "./readJson.js";
@@ -94,4 +94,32 @@ export function loadChannelBundle(id: string, root = CHANNELS_DIR): ChannelBundl
     host: loadHostLook(join(dir, "host.json")),
     logoPath: existsSync(logo) ? resolve(logo) : null,
   };
+}
+
+export type BriefVoice = { engine: Voice["engine"]; id: string; speed?: number };
+
+/** The `Voice: <engine>:<id>[@<speed>]` line of a brief.md, if any. A Voice line that doesn't parse throws. */
+export function readBriefVoice(briefMd: string | undefined): BriefVoice | undefined {
+  const raw = briefMd?.match(/^[*_]*Voice\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim();
+  if (raw === undefined) return undefined;
+  const m = raw.match(/^([a-z-]+):([A-Za-z0-9_.-]+)(?:@(\d+(?:\.\d+)?))?$/);
+  if (!m || !(VOICE_ENGINES as readonly string[]).includes(m[1]!))
+    throw new ConfigError(`brief.md: Voice: "${raw}" must look like <engine>:<id>[@<speed>] with engine ${VOICE_ENGINES.join(" | ")} (e.g. "Voice: edge-tts:fil-PH-BlessicaNeural@1.0")`);
+  const speed = m[3] !== undefined ? Number(m[3]) : undefined;
+  if (speed !== undefined && !(speed > 0)) throw new ConfigError(`brief.md: Voice: speed must be > 0 ("${raw}")`);
+  return { engine: m[1] as Voice["engine"], id: m[2]!, ...(speed !== undefined ? { speed } : {}) };
+}
+
+/** The voice a brief picks: a known voice (default or voiceOptions) keeps its settings; speed in the brief wins; else speed 1.0. */
+export function pickVoice(channel: ChannelConfig, picked: BriefVoice | undefined): Voice {
+  if (!picked) return channel.voice;
+  const known = [channel.voice, ...channel.voiceOptions].find(v => v.engine === picked.engine && v.id === picked.id);
+  return { ...(known ?? { engine: picked.engine, id: picked.id, speed: 1 }), ...(picked.speed !== undefined ? { speed: picked.speed } : {}) };
+}
+
+/** A video's channel bundle with that video's voice applied (brief.md `Voice:` line, else the channel default). */
+export function loadVideoChannel(videoDir?: string, root = CHANNELS_DIR): ChannelBundle {
+  const b = loadChannelBundle(resolveChannelId(videoDir, root), root);
+  const brief = videoDir && existsSync(join(videoDir, "brief.md")) ? readFileSync(join(videoDir, "brief.md"), "utf8") : undefined;
+  return { ...b, channel: { ...b.channel, voice: pickVoice(b.channel, readBriefVoice(brief)) } };
 }

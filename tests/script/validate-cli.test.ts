@@ -78,3 +78,12 @@ test("ScriptJsonSchema accepts a kebab-case channel id and rejects others", asyn
   expect(ScriptJsonSchema.safeParse({ ...base, channel: "wizzy-tl" }).success).toBe(true);
   expect(ScriptJsonSchema.safeParse({ ...base, channel: "Wizzy TL" }).success).toBe(false);
 });
+test("a brief.md Voice: line is the voice script.json must match", () => {
+  const dir = copyFixture(true);
+  writeFileSync(join(dir, "brief.md"), "Voice: kokoro:af_heart\n");
+  const r = run(join(dir, "script.json"));
+  expect(r.out.join("\n")).toContain('does not match channel.json voice "af_heart"');
+  const p = join(dir, "script.json");
+  writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, "utf8")), voice: "af_heart" }));
+  expect(run(p).out.join("\n")).not.toContain("does not match channel.json voice");
+});

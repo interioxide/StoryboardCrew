@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ChannelConfig } from "../config/channel.js";
-import { assertChannelExists, defaultChannelId, loadChannelBundle, resolveChannelId } from "../config/channels.js";
+import { assertChannelExists, defaultChannelId, loadChannelBundle, pickVoice, readBriefVoice, resolveChannelId } from "../config/channels.js";
 import { parseScriptMd, narrationParts, computeNarrationHash } from "../script/scriptMd.js";
 import { countWords } from "../script/checks.js";
 import { createSynthesizer, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
@@ -20,7 +20,7 @@ export type MeasureDeps = {
   err: (s: string) => void;
 };
 
-const USAGE = "Usage: npm run measure-hook -- [--channel <id>] '<hook text>'  |  npm run measure-hook -- --full <path/to/script.md>";
+const USAGE = "Usage: npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>[@<speed>]] '<hook text>'  |  npm run measure-hook -- --full <path/to/script.md>";
 const f2 = (n: number) => n.toFixed(2);
 const f1 = (n: number) => n.toFixed(1);
 
@@ -29,6 +29,13 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
   let script: ReturnType<typeof parseScriptMd> | undefined;
   let text = "";
   try {
+    let flagVoice: string | undefined;
+    const vi = argv.indexOf("--voice");
+    if (vi >= 0) {
+      flagVoice = argv[vi + 1];
+      if (!flagVoice) throw new Error(USAGE);
+      argv = [...argv.slice(0, vi), ...argv.slice(vi + 2)];
+    }
     let flagChannel: string | undefined;
     const ci = argv.indexOf("--channel");
     if (ci >= 0) {
@@ -45,6 +52,13 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
     } else id = flagChannel ?? defaultChannelId();
     deps.err(`channel: ${id}`); // stderr: stdout stays just the measured numbers
     channel = deps.channel(id);
+    if (argv[0] === "--full") {
+      if (flagVoice !== undefined) throw new Error("--voice can't be used with --full: put the voice in brief.md (Voice: <engine>:<id>)");
+      const brief = argv[1] ? join(dirname(argv[1]), "brief.md") : "";
+      channel = { ...channel, voice: pickVoice(channel, readBriefVoice(brief && existsSync(brief) ? readFileSync(brief, "utf8") : undefined)) };
+    } else if (flagVoice !== undefined) {
+      channel = { ...channel, voice: pickVoice(channel, readBriefVoice(`Voice: ${flagVoice}`)) };
+    }
     if (argv[0] === "--full") {
       if (!argv[1]) throw new Error(USAGE);
       let md: string;

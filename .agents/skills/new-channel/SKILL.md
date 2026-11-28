@@ -23,6 +23,7 @@ Create one new, fully independent channel in `channels/<id>/`. Nothing is shared
        - the model: `modelId` defaults to `eleven_multilingual_v2` (speaks English and Filipino); offer `eleven_turbo_v2_5` for faster, cheaper renders,
        - optional `stability` (0–1, default 0.5) and `similarityBoost` (0–1, default 0.75); leave them out to use the defaults.
        Write e.g. `"voice": { "engine": "elevenlabs", "id": "<voice id>", "speed": 1.0, "modelId": "eleven_multilingual_v2" }`. **Never write the API key into `channel.json`** or any committed file; it belongs only in `.env`. Check that `.env` has an `ELEVENLABS_API_KEY=` line without printing its value, and if it's missing tell the owner to add it before the first render.
+   - **Other voices (optional):** extra voices `make-video` should offer for this channel besides the default. Each one has the same shape as `voice` and goes in a `voiceOptions` array in `channel.json` (e.g. a female and a male voice). The default `voice` is always offered first as Recommended.
    - **Logo:** path to a PNG file (square, ideally 512 px or larger). Optional: without it the video has no corner watermark.
    - **Host look:** costume (one of the `CharacterSpec` costumes: `none`, `casual`, `tunic`, `toga`, `suit`, `labcoat`, `armor`, `helmet`, `crown`, `explorer_hat`) and skin, hair and outfit colors as `#RRGGBB` (never pure `#000000` or `#FFFFFF`). Label defaults to the mascot name.
    - **Default:** should this become the default channel?
