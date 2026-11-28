@@ -134,9 +134,9 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           src={staticFile(plan.channelLogo)}
           style={{
             position: "absolute",
-            top: 60,
+            top: 80,
             right: 36,
-            width: "20%",
+            width: "25%",
             height: "auto",
             opacity: 0.4,
             pointerEvents: "none",
