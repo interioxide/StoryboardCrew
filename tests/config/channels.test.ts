@@ -58,6 +58,11 @@ test("an unknown named channel is an error, never a fallback", () => {
   expect(() => resolveChannelId(dir)).toThrow(`channel "wizzy-tll" not found (channels: ${listChannelIds().join(", ")})`);
 });
 
+test("a video naming a removed channel says how to fix it", () => {
+  const dir = videoDir({ "brief.md": "Channel: gone-tl\n" });
+  expect(() => resolveChannelId(dir)).toThrow(/If it was removed, switch this video to another channel/);
+});
+
 test("readBriefChannel reads the Channel: line", () => {
   expect(readBriefChannel("Duration: 45s\nChannel: wizzy-tl\n")).toBe("wizzy-tl");
   expect(readBriefChannel("Duration: 45s\n")).toBeUndefined();

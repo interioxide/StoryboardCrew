@@ -60,7 +60,7 @@ export function channelUsage(id: string, opts: UsageOpts = {}): ChannelUsage {
 
 export type ChannelUsageDeps = UsageOpts & { log: (s: string) => void; err: (s: string) => void };
 
-/** `npm run channel-usage -- <id>`: exit 0 safe to remove · 1 bad input · 2 blocked (default channel or videos use it). */
+/** `npm run channel-usage -- <id>`: exit 0 safe to remove · 1 bad input · 2 blocked (it is the default channel). Videos never block removal. */
 export function main(argv: string[], deps: ChannelUsageDeps): number {
   const id = argv[0];
   if (!id) {
@@ -77,17 +77,14 @@ export function main(argv: string[], deps: ChannelUsageDeps): number {
   const list = (xs: string[]) => (xs.length ? xs.map(x => `  - ${x}`).join("\n") : "  (none)");
   deps.log(`channel: ${u.id}`);
   deps.log(`default channel: ${u.isDefault ? "yes" : "no"}`);
-  deps.log(`videos naming it:\n${list(u.videos)}`);
+  deps.log(`videos naming it (they keep their files; to re-validate or re-render one later, switch it to another channel):\n${list(u.videos)}`);
   if (u.isDefault) deps.log(`videos with no Channel (they use the default):\n${list(u.implicitVideos)}`);
   deps.log(`LICENSES.csv rows for its files:\n${list(u.licenseRows)}`);
-  const blocked: string[] = [];
-  if (u.isDefault) blocked.push("it is the default channel: set another default in channels/index.json first");
-  if (u.videos.length) blocked.push(`${u.videos.length} video(s) still name it: delete them or switch them to another channel first`);
-  if (blocked.length) {
-    blocked.forEach(b => deps.log(`BLOCKED: ${b}`));
+  if (u.isDefault) {
+    deps.log("BLOCKED: it is the default channel: set another default in channels/index.json first");
     return 2;
   }
-  deps.log(`safe to remove: delete channels/${u.id}/${u.licenseRows.length ? " and the LICENSES.csv rows above" : ""}`);
+  deps.log(`safe to remove: delete channels/${u.id}/${u.licenseRows.length ? " and the LICENSES.csv rows above" : ""}${u.videos.length ? `; its ${u.videos.length} video(s) are not touched (videos keep their files)` : ""}`);
   return 0;
 }
 

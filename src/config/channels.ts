@@ -71,7 +71,10 @@ export function briefChannel(videoDir: string): string | undefined {
 export function resolveChannelId(videoDir?: string, root = CHANNELS_DIR): string {
   const named = videoDir ? (scriptJsonChannel(videoDir) ?? briefChannel(videoDir)) : undefined;
   if (named === undefined) return defaultChannelId(root);
-  assertChannelExists(named, root);
+  if (!listChannelIds(root).includes(named))
+    throw new ConfigError(
+      `channel "${named}" not found (channels: ${listChannelIds(root).join(", ")}). If it was removed, switch this video to another channel: set Channel: in brief.md and "channel" in script.json (and its "voice").`,
+    );
   return named;
 }
 

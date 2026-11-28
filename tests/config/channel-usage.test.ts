@@ -42,7 +42,7 @@ test("the default channel also reports videos that name no channel", () => {
   expect(channelUsage("a", { root, channelsRoot: channels })).toMatchObject({ isDefault: true, videos: [], implicitVideos: ["no-channel"] });
 });
 
-test("CLI: unknown channel exits 1; safe-to-remove channel exits 0; in-use or default exits 2", () => {
+test("CLI: unknown channel exits 1; the default is blocked (2); videos never block removal (0)", () => {
   const { root, channels } = project();
   const out: string[] = [];
   const deps = { root, channelsRoot: channels, log: (s: string) => out.push(s), err: (s: string) => out.push(s) };
@@ -50,11 +50,10 @@ test("CLI: unknown channel exits 1; safe-to-remove channel exits 0; in-use or de
   expect(out.join("\n")).toContain('channel "nope" not found');
   expect(main(["a"], deps)).toBe(2);
   expect(out.join("\n")).toContain("default channel");
-  expect(main(["b"], deps)).toBe(2);
-  expect(out.join("\n")).toContain("uses-b-brief");
-  writeFileSync(join(root, "videos", "uses-b-brief", "brief.md"), "Channel: a\n");
-  writeFileSync(join(root, "videos", "uses-b-script", "script.json"), JSON.stringify({ channel: "a" }));
   out.length = 0;
   expect(main(["b"], deps)).toBe(0);
-  expect(out.join("\n")).toContain("safe to remove");
+  const text = out.join("\n");
+  expect(text).toContain("uses-b-brief");
+  expect(text).toContain("safe to remove");
+  expect(text).toContain("videos keep their files");
 });

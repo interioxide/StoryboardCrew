@@ -270,6 +270,8 @@ test("remove-channel is a shared skill that checks usage and confirms before del
   expect(frontmatter(t).description?.length ?? 0).toBeGreaterThan(20);
   for (const s of ["npm run channel-usage", "npm run validate-channel", "channels/index.json", "LICENSES.csv", "AskUserQuestion", "ask_question"]) expect(t, s).toContain(s);
   expect(t).toMatch(/never delete[^\n]*without/i);
+  expect(t).toContain("Never change, move or delete anything in `videos/`");
+  expect(t).not.toMatch(/switch (it|a video) to another channel\b[^\n]*\bor\b[^\n]*leave it/i);
 });
 test.each([".claude/commands/remove-channel.md", ".agents/workflows/remove-channel.md"])("%s delegates to the remove-channel skill", f => {
   expect(read(f)).toContain(REMOVE_CHANNEL_SKILL);

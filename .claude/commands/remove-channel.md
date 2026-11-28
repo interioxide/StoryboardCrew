@@ -1,5 +1,5 @@
 ---
-description: Safely remove a channel folder (channels/<id>/) after checking the default, the videos that use it and its license rows
+description: Safely remove a channel folder (channels/<id>/) (its videos are kept) after checking the default and its license rows
 argument-hint: "<id>"
 ---
 
