@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadChannel } from "../config/channel.js";
+import { loadChannelBundle, resolveChannelId } from "../config/channels.js";
 import { ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { validateIllustrationPath, validateSvg } from "../script/svg.js";
 import { buildPlan } from "../render/plan.js";
@@ -32,13 +32,13 @@ async function defaultRender2dStills(script: ScriptJson, dir: string, stillsDir:
       if (existsSync(p)) assets[s.id] = readFileSync(p, "utf8");
     }
   }
-  const ch = loadChannel("channels/wizzy-en/channel.json");
+  const b = loadChannelBundle(resolveChannelId(dir));
+  const ch = b.channel;
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
-  const plan = buildPlan(script, ch.style, audio, null, assets, ch.channel.name);
-  const logoDir = resolve("logo");
-  const hasLogo = existsSync(join(logoDir, "logo.png"));
+  const plan = buildPlan(script, ch.style, audio, null, assets, ch.channel.name, b.styleBible, b.host);
+  const hasLogo = b.logoPath !== null;
   if (hasLogo) plan.channelLogo = "logo.png";
-  const serveUrl = await bundle({ entryPoint: "remotion/index.ts", ...(hasLogo ? { publicDir: logoDir } : {}) });
+  const serveUrl = await bundle({ entryPoint: "remotion/index.ts", ...(hasLogo ? { publicDir: resolve(b.dir) } : {}) });
   const inputProps = plan as unknown as Record<string, unknown>;
   const comp = await selectComposition({ serveUrl, id: "Short", inputProps });
   const outFiles: string[] = [];
@@ -68,6 +68,12 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
     return 3;
   }
   const dir = dirname(path);
+  try {
+    deps.log(`channel: ${resolveChannelId(dir)}`);
+  } catch (e) {
+    deps.err((e as Error).message);
+    return 3;
+  }
   const reviewDir = resolve(dir, "render/review");
   const stillsDir = join(reviewDir, "stills");
   const blenderScenes = script.scenes.filter(s => s.blender);

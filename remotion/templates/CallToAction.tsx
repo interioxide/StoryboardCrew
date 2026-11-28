@@ -4,7 +4,7 @@ import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { CAPTION_FONT } from "../theme";
 import { Card, Content, FitText, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
 
-/** Cinematic 9:16 closing scene styled from config/style_bible.yaml. */
+/** Cinematic 9:16 closing scene styled from the channel's style_bible.yaml (channels/<id>/). */
 export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();

@@ -191,3 +191,10 @@ test("custom targetDurationSeconds allows longer videos beyond 60 s", () => {
   expect(p.durationFrames / p.fps).toBeGreaterThan(115);
   expect(p.tightenedPercent).toBe(0);
 });
+
+test("buildPlan applies the channel host look to host characters", () => {
+  const script = fixtureScript();
+  script.scenes[0]!.characters = [{ role: "narrator", host: true, expression: "neutral", action: "standing", prop: "none", position: "center" }];
+  const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, {}, null, undefined, { costume: "suit" });
+  expect(p.scenes[0]!.characters?.[0]?.costume).toBe("suit");
+});

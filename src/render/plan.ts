@@ -1,4 +1,5 @@
 import type { ScriptJson } from "../script/scriptJson.js";
+import { applyHostLook, type HostLook } from "../config/host.js";
 import { scopeSvgIds, validateSvg } from "../script/svg.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import type { Style } from "../config/style.js";
@@ -64,6 +65,7 @@ export function buildPlan(
   assets: Record<string, string> = {},
   followText: string | null = null,
   styleBible?: StyleBible,
+  host: HostLook = {},
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -122,7 +124,7 @@ export function buildPlan(
         : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
       ...(s.scene3d ? { scene3d: s.scene3d } : {}),
-      characters: s.characters ?? [],
+      characters: applyHostLook(s.characters ?? [], host),
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.transition ? { transition: s.transition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),

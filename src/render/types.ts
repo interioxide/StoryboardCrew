@@ -95,7 +95,7 @@ export type RenderPlan = {
   thumbnailLogo?: string;
   /** Optional channel logo path inside public dir (e.g. "logo.png") for top-right watermark. */
   channelLogo?: string;
-  /** Channel display name from config/channel.json for outro branding. */
+  /** Channel display name from the channel's channel.json for outro branding. */
   channelName?: string;
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };

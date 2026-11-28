@@ -167,3 +167,25 @@ test("unreadable voice audio falls back to word timing (no mouth values)", async
   expect(await main([p], t.d)).toBe(0);
   expect(JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8")).scenes[0].mouth).toEqual([]);
 });
+
+const channelInfo = (over: Partial<NonNullable<VideoDeps["channelInfo"]>> = {}): NonNullable<VideoDeps["channelInfo"]> =>
+  ({ id: "wizzy-tl", host: {}, logoPath: null, pronunciation: {}, ...over });
+
+test("logs the video's channel first", async () => {
+  const t = deps({ channelInfo: channelInfo() });
+  expect(await main([fixture()], t.d)).toBe(0);
+  expect(t.out().split("\n")[0]).toBe("channel: wizzy-tl");
+});
+test("no channel logo means no watermark", async () => {
+  const t = deps({ channelInfo: channelInfo({ logoPath: null }) }), p = fixture();
+  expect(await main([p], t.d)).toBe(0);
+  expect(JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8")).channelLogo).toBeUndefined();
+});
+test("the channel's logo is copied into the public dir", async () => {
+  const logo = join(tmp(), "logo.png");
+  writeFileSync(logo, "PNG");
+  const t = deps({ channelInfo: channelInfo({ logoPath: logo }) }), p = fixture();
+  expect(await main([p], t.d)).toBe(0);
+  expect(JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8")).channelLogo).toBe("logo.png");
+  expect(readFileSync(join(dirname(p), "render/public/logo.png"), "utf8")).toBe("PNG");
+});

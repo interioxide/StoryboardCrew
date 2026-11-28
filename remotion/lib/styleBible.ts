@@ -1,6 +1,6 @@
 import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 
-/** Browser/Remotion-safe fallback matching config/style_bible.yaml (used if a legacy RenderPlan omits styleBible). */
+/** Browser/Remotion-safe fallback matching the channel's style_bible.yaml (channels/<id>/) (used if a legacy RenderPlan omits styleBible). */
 export const DEFAULT_STYLE_BIBLE: StyleBible = {
   canvas: { width: 1080, height: 1920, fps: 24, short_fps_export: 30 },
   safe_zones: { bottom: 0.2, right: 0.12, top: 0.08 },

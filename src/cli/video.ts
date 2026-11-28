@@ -3,12 +3,14 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ConfigError } from "../config/errors.js";
-import { loadChannel, type ChannelConfig } from "../config/channel.js";
-import { framesAtFps, loadStyleBible, type StyleBible } from "../config/styleBible.js";
+import type { ChannelConfig } from "../config/channel.js";
+import { framesAtFps, type StyleBible } from "../config/styleBible.js";
 import { ScriptJsonSchema } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { createSynthesizer, type Synthesizer } from "../tts/synthesize.js";
-import { loadPronunciationMap } from "../tts/pronunciation.js";
+import type { PronunciationMap } from "../tts/pronunciation.js";
+import type { HostLook } from "../config/host.js";
+import { type ChannelBundle, loadChannelBundle, resolveChannelId } from "../config/channels.js";
 import { wavSeconds } from "../tts/duration.js";
 import { validateScriptJsonFile } from "./validate.js";
 import { DRAWABLE_POSES } from "../../remotion/mascot/poses.js";
@@ -68,6 +70,8 @@ export type VideoDeps = {
   err: (s: string) => void;
   channel: () => ChannelConfig;
   styleBible?: () => StyleBible;
+  /** The video's channel: id for the log, host look, logo and pronunciation. */
+  channelInfo?: { id: string; host: HostLook; logoPath: string | null; pronunciation: PronunciationMap };
   validate: (path: string) => string[];
   synth: (voice: ChannelConfig["voice"]) => Synthesizer;
   run: Run;
@@ -92,6 +96,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
   const draft = flags.has("--draft");
   const dir = dirname(path), r = join(dir, "render"), pub = join(r, "public");
   const log = deps.log;
+  if (deps.channelInfo) log(`channel: ${deps.channelInfo.id}`);
 
   try {
     // 1. check
@@ -110,7 +115,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
     const channel = deps.channel();
     const styleBible = deps.styleBible ? deps.styleBible() : undefined;
-    const pronunciation = styleBible ? loadPronunciationMap("channels/wizzy-en/pronunciation.yaml") : undefined;
+    const pronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
     const drawable = new Set<string>(DRAWABLE_POSES);
     for (const pose of new Set([...channel.mascot.poses, ...script.scenes.map(s => s.pose)]))
       if (!drawable.has(pose))
@@ -192,7 +197,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         if (existsSync(assetPath)) assets[s.id] = readFileSync(assetPath, "utf8");
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name, styleBible);
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name, styleBible, deps.channelInfo?.host);
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {
@@ -201,8 +206,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         plan.thumbnailLogo = logoFile;
       }
     }
-    const channelLogoPath = resolve("logo/logo.png");
-    if (existsSync(channelLogoPath)) {
+    const channelLogoPath = deps.channelInfo?.logoPath;
+    if (channelLogoPath && existsSync(channelLogoPath)) {
       copyFileSync(channelLogoPath, join(pub, "logo.png"));
       plan.channelLogo = "logo.png";
     }
@@ -299,14 +304,28 @@ export const openStudio = (planPath: string, publicDir: string) =>
 
 const MUSIC_DIR = "assets/music";
 
+/** Loads the channel of the script named in argv (script.json → brief.md → default). */
+function channelForArgv(argv: string[]): ChannelBundle {
+  const path = argv.find(a => !a.startsWith("--"));
+  return loadChannelBundle(resolveChannelId(path ? dirname(path) : undefined));
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const ch = loadChannel("channels/wizzy-en/channel.json");
-  const lang = ch.channel.language;
-  process.exitCode = await main(process.argv.slice(2), {
+  const argv = process.argv.slice(2);
+  let b: ChannelBundle;
+  try {
+    b = channelForArgv(argv);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(3);
+  }
+  const lang = b.channel.channel.language;
+  process.exitCode = await main(argv, {
     log: console.log,
     err: console.error,
-    channel: () => loadChannel("channels/wizzy-en/channel.json"),
-    styleBible: () => loadStyleBible("channels/wizzy-en/style_bible.yaml"),
+    channel: () => b.channel,
+    styleBible: () => b.styleBible,
+    channelInfo: { id: b.id, host: b.host, logoPath: b.logoPath, pronunciation: b.pronunciation },
     validate: validateScriptJsonFile,
     synth: voice => createSynthesizer(voice),
     run: runCommand,

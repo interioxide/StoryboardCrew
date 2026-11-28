@@ -5,7 +5,7 @@ import type { ScenePlan, PlanStyle } from "../../src/render/types.js";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { CAPTION_FONT, FONT, LAYOUT } from "../theme";
 
-/** Word-by-word captions driven by config/style_bible.yaml (Montserrat Black, safe-zoned, *keyword* highlight). */
+/** Word-by-word captions driven by the channel's style_bible.yaml (channels/<id>/) (Montserrat Black, safe-zoned, *keyword* highlight). */
 export const Captions: React.FC<{
   scene: ScenePlan;
   style: PlanStyle;
