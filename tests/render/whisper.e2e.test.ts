@@ -11,7 +11,7 @@ import { tmp } from "./helpers.js";
 
 test.skipIf(process.env.RENDER_E2E !== "1")("whisper.cpp times Kokoro speech", async () => {
   await ensureWhisper(console.log);
-  const voice = loadChannel().voice, narration = "Why did London burn so fast in sixteen sixty-six?";
+  const voice = loadChannel("channels/wizzy-en/channel.json").voice, narration = "Why did London burn so fast in sixteen sixty-six?";
   const [v] = await synthesizeScenes(
     [{ id: "s1", role: "hook", narration, template: "did-you-know", pose: "idle", onScreenText: [], templateProps: {} }],
     { dir: tmp(), voice, synth: createKokoroSynthesizer(voice), run: runCommand, seconds: wavSeconds, force: false, log: () => {} },

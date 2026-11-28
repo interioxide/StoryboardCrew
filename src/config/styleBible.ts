@@ -8,8 +8,8 @@ export { StyleBibleSchema, type StyleBible } from "./styleBibleTypes.js";
 let cachedPath: string | null = null;
 let cachedValue: StyleBible | null = null;
 
-/** Parse and validate config/style_bible.yaml (single source of truth). */
-export function loadStyleBible(path = "config/style_bible.yaml", bypassCache = false): StyleBible {
+/** Parse and validate a channel's style_bible.yaml (channels/<id>/style_bible.yaml). */
+export function loadStyleBible(path: string, bypassCache = false): StyleBible {
   if (!bypassCache && cachedValue && cachedPath === path) return cachedValue;
   let raw: string;
   try {

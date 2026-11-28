@@ -81,7 +81,7 @@ test("ScriptJsonSchema accepts visualMode 2.5d", () => {
 });
 
 test("checkScriptJson allows geoMap scenes alongside blender scenes in 2.5d mode", () => {
-  const ch = loadChannel();
+  const ch = loadChannel("channels/wizzy-en/channel.json");
   const templates = loadTemplates();
   const md = {
     topic: "Test 2.5D Map",

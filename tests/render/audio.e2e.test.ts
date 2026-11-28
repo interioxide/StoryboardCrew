@@ -12,7 +12,7 @@ import { join } from "node:path";
 const e2e = process.env.RENDER_E2E === "1";
 
 test.skipIf(!e2e)("real Kokoro + ffmpeg: trimmed, 16 kHz, sfx", async () => {
-  const voice = loadChannel().voice, dir = tmp();
+  const voice = loadChannel("channels/wizzy-en/channel.json").voice, dir = tmp();
   const [r] = await synthesizeScenes(
     [{ id: "s1", role: "hook", narration: "Why did London burn?", template: "did-you-know", pose: "idle", onScreenText: [], templateProps: {} }],
     { dir, voice, synth: createKokoroSynthesizer(voice), run: runCommand, seconds: wavSeconds, force: false, log: () => {} },

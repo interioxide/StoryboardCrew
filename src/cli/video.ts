@@ -110,7 +110,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
     const channel = deps.channel();
     const styleBible = deps.styleBible ? deps.styleBible() : undefined;
-    const pronunciation = styleBible ? loadPronunciationMap() : undefined;
+    const pronunciation = styleBible ? loadPronunciationMap("channels/wizzy-en/pronunciation.yaml") : undefined;
     const drawable = new Set<string>(DRAWABLE_POSES);
     for (const pose of new Set([...channel.mascot.poses, ...script.scenes.map(s => s.pose)]))
       if (!drawable.has(pose))
@@ -300,13 +300,13 @@ export const openStudio = (planPath: string, publicDir: string) =>
 const MUSIC_DIR = "assets/music";
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const ch = loadChannel();
+  const ch = loadChannel("channels/wizzy-en/channel.json");
   const lang = ch.channel.language;
   process.exitCode = await main(process.argv.slice(2), {
     log: console.log,
     err: console.error,
-    channel: () => loadChannel(),
-    styleBible: () => loadStyleBible(),
+    channel: () => loadChannel("channels/wizzy-en/channel.json"),
+    styleBible: () => loadStyleBible("channels/wizzy-en/style_bible.yaml"),
     validate: validateScriptJsonFile,
     synth: voice => createSynthesizer(voice),
     run: runCommand,

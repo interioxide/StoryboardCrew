@@ -9,7 +9,7 @@ if (!target) {
 }
 
 try {
-  const styleBible = loadStyleBible();
+  const styleBible = loadStyleBible("channels/wizzy-en/style_bible.yaml");
   const { report, reportPaths } = await runQaGate(runCommand, target, styleBible);
   for (const c of report.checks) {
     console.log(`[${c.status}] ${c.category} / ${c.name}: ${c.detail}`);

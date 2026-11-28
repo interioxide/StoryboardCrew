@@ -32,7 +32,7 @@ async function defaultRender2dStills(script: ScriptJson, dir: string, stillsDir:
       if (existsSync(p)) assets[s.id] = readFileSync(p, "utf8");
     }
   }
-  const ch = loadChannel();
+  const ch = loadChannel("channels/wizzy-en/channel.json");
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
   const plan = buildPlan(script, ch.style, audio, null, assets, ch.channel.name);
   const logoDir = resolve("logo");

@@ -6,7 +6,7 @@ import { ChannelSchema } from "../../src/config/channel.js";
 import { createElevenLabsSynthesizer, ELEVENLABS_DEFAULT_MODEL, TtsUnavailableError } from "../../src/tts/synthesize.js";
 
 test("ChannelSchema accepts elevenlabs voice config", () => {
-  const raw = JSON.parse(readFileSync("config/channel.json", "utf8"));
+  const raw = JSON.parse(readFileSync("channels/wizzy-en/channel.json", "utf8"));
   raw.voice = {
     engine: "elevenlabs",
     id: "JBFqnCBsd6RMkjVDRZzb",

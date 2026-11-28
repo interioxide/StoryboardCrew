@@ -6,7 +6,7 @@ import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 
 const dir = "tests/fixtures/video-ok";
-const channel = loadChannel();
+const channel = loadChannel("channels/wizzy-en/channel.json");
 const templates = loadTemplates();
 const researchMd = readFileSync(`${dir}/research.md`, "utf8");
 const draftMd = () => parseScriptMd(readFileSync(`${dir}/script.md`, "utf8"));

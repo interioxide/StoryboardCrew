@@ -35,7 +35,7 @@ test("only the scriptwriter may run shell commands", () => {
 });
 
 test("no hard-coded channel identity", () => {
-  const ch = loadChannel();
+  const ch = loadChannel("channels/wizzy-en/channel.json");
   const files = [...agents.map(a => `.claude/agents/${a}.md`), ...entryPoints, SKILL, "AGENTS.md"];
   for (const f of files) {
     const t = read(f);
@@ -138,7 +138,7 @@ test("coordinator and AGENTS.md use interactive multiple-choice prompts when ask
   expect(read("AGENTS.md")).toMatch(/ask_question|AskUserQuestion/);
 });
 test("CLAUDE.md, AGENTS.md, specialist agents, commands, and supporting docs stay in sync", () => {
-  const ch = loadChannel();
+  const ch = loadChannel("channels/wizzy-en/channel.json");
   const extraAgents = ["animator", "motion-graphics", "audio-engineer", "qa-reviewer"];
   const commands = ["new-short", "render", "qa", "add-asset", "new-costume"];
   const docs = ["docs/HOOK_FORMULA.md", "docs/THUMBNAIL_GUIDE.md", "docs/CHARACTER_BIBLE.md", "docs/SCRIPT_SYNTAX.md", "docs/STYLE_GUIDE.md", "docs/ASSET_PIPELINE.md"];

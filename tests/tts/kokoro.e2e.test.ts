@@ -4,7 +4,7 @@ import { measureText } from "../../src/tts/measure.js";
 import { loadChannel } from "../../src/config/channel.js";
 
 test.skipIf(!process.env.KOKORO_E2E)("real kokoro measures a short hook", async () => {
-  const synth = createKokoroSynthesizer(loadChannel().voice);
+  const synth = createKokoroSynthesizer(loadChannel("channels/wizzy-en/channel.json").voice);
   const s = await measureText("Why did the Titanic carry so few lifeboats?", synth);
   console.log(`measured: ${s}`);
   expect(s).toBeGreaterThan(1.0);

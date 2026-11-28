@@ -6,7 +6,7 @@ import { ChannelSchema, loadChannel } from "../../src/config/channel.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
 
 const baseChannel = () => {
-  const raw = JSON.parse(readFileSync("config/channel.json", "utf8"));
+  const raw = JSON.parse(readFileSync("channels/wizzy-en/channel.json", "utf8"));
   delete raw.style;
   return raw;
 };

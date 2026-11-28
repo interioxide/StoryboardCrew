@@ -19,7 +19,7 @@ test.skipIf(process.env.RENDER_E2E !== "1")("renders the fixture video end to en
   const md = join(dir, "script.md");
   writeFileSync(md, readFileSync(md, "utf8").replace("Status: draft", "Status: approved"));
   const code = await main([join(dir, "script.json")], {
-    log: console.log, err: console.error, channel: () => loadChannel(), validate: validateScriptJsonFile,
+    log: console.log, err: console.error, channel: () => loadChannel("channels/wizzy-en/channel.json"), validate: validateScriptJsonFile,
     synth: v => createKokoroSynthesizer(v), run: runCommand, seconds: wavSeconds, ensureWhisper, transcribe: whisperTranscribe,
     render: renderVideo, studio: openStudio, listMusic: () => [], musicDir: tmp(), sfx: () => ensureSfx(runCommand),
   });

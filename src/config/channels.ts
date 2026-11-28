@@ -1,0 +1,94 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { z } from "zod";
+import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
+import { CHANNEL_ID_RE } from "../script/scriptJson.js";
+import { type ChannelConfig, loadChannel } from "./channel.js";
+import { ConfigError } from "./errors.js";
+import { type HostLook, loadHostLook } from "./host.js";
+import { readJsonWith } from "./readJson.js";
+import { type StyleBible, loadStyleBible } from "./styleBible.js";
+
+export { CHANNEL_ID_RE };
+export const CHANNELS_DIR = "channels";
+
+export type ChannelBundle = {
+  id: string;
+  dir: string;
+  channel: ChannelConfig;
+  styleBible: StyleBible;
+  pronunciation: PronunciationMap;
+  host: HostLook;
+  logoPath: string | null;
+};
+
+const IndexSchema = z.object({ default: z.string().regex(CHANNEL_ID_RE) });
+
+/** Sorted ids of folders under `root` that hold a channel.json. */
+export function listChannelIds(root = CHANNELS_DIR): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(root, { withFileTypes: true })
+    .filter(d => d.isDirectory() && CHANNEL_ID_RE.test(d.name) && existsSync(join(root, d.name, "channel.json")))
+    .map(d => d.name)
+    .sort();
+}
+
+/** The default channel from `<root>/index.json`. */
+export function defaultChannelId(root = CHANNELS_DIR): string {
+  const indexPath = join(root, "index.json");
+  const id = readJsonWith(indexPath, IndexSchema).default;
+  if (!listChannelIds(root).includes(id))
+    throw new ConfigError(`${indexPath}: default channel "${id}" has no folder ${join(root, id)} with a channel.json`);
+  return id;
+}
+
+/** The `Channel: <id>` line of a brief.md, if any. */
+export function readBriefChannel(briefMd: string | undefined): string | undefined {
+  return briefMd?.match(/^Channel:\s*([a-z0-9][a-z0-9-]*)\s*$/im)?.[1];
+}
+
+function scriptJsonChannel(videoDir: string): string | undefined {
+  const p = join(videoDir, "script.json");
+  if (!existsSync(p)) return undefined;
+  try {
+    const ch = (JSON.parse(readFileSync(p, "utf8")) as { channel?: unknown }).channel;
+    return typeof ch === "string" ? ch : undefined;
+  } catch {
+    return undefined; // malformed script.json is reported by validate itself
+  }
+}
+
+/** The brief.md Channel: line of a video dir, if any. */
+export function briefChannel(videoDir: string): string | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefChannel(readFileSync(p, "utf8")) : undefined;
+}
+
+/** A video's channel: script.json `channel` → brief.md `Channel:` → default. A named but missing channel throws. */
+export function resolveChannelId(videoDir?: string, root = CHANNELS_DIR): string {
+  const named = videoDir ? (scriptJsonChannel(videoDir) ?? briefChannel(videoDir)) : undefined;
+  if (named === undefined) return defaultChannelId(root);
+  assertChannelExists(named, root);
+  return named;
+}
+
+export function assertChannelExists(id: string, root = CHANNELS_DIR): void {
+  const ids = listChannelIds(root);
+  if (!ids.includes(id)) throw new ConfigError(`channel "${id}" not found (channels: ${ids.join(", ")})`);
+}
+
+/** Loads and validates every file of one channel. Optional: logo.png, host.json, pronunciation.yaml. */
+export function loadChannelBundle(id: string, root = CHANNELS_DIR): ChannelBundle {
+  assertChannelExists(id, root);
+  const dir = join(root, id);
+  const logo = join(dir, "logo.png");
+  return {
+    id,
+    dir,
+    channel: loadChannel(join(dir, "channel.json")),
+    styleBible: loadStyleBible(join(dir, "style_bible.yaml")),
+    pronunciation: loadPronunciationMap(join(dir, "pronunciation.yaml")),
+    host: loadHostLook(join(dir, "host.json")),
+    logoPath: existsSync(logo) ? resolve(logo) : null,
+  };
+}

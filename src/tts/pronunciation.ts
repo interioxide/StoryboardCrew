@@ -3,7 +3,7 @@ import { load } from "js-yaml";
 
 export type PronunciationMap = Record<string, string>;
 
-export function loadPronunciationMap(path = "config/pronunciation.yaml"): PronunciationMap {
+export function loadPronunciationMap(path: string): PronunciationMap {
   if (!existsSync(path)) return {};
   const doc = load(readFileSync(path, "utf8")) as { terms?: Record<string, string> } | null;
   return doc?.terms && typeof doc.terms === "object" ? doc.terms : {};

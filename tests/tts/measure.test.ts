@@ -8,7 +8,7 @@ import { loadChannel, ConfigError } from "../../src/config/channel.js";
 
 const fakeSynth: Synthesizer = { toWav: vi.fn(async () => {}) };
 const parsed = parseScriptMd(readFileSync("tests/fixtures/video-ok/script.md", "utf8"));
-const channel = loadChannel();
+const channel = loadChannel("channels/wizzy-en/channel.json");
 
 function run(argv: string[], seconds: (p: string) => Promise<number>, synth: Synthesizer = fakeSynth, getChannel: () => typeof channel = () => channel) {
   const out: string[] = [], err: string[] = [];
@@ -73,7 +73,7 @@ test("CLI --full also prints words and narrationHash", async () => {
 
 // --- final review #2: config/input problems are exit 3, never exit 1
 test("CLI exits 3 with the field path when channel.json is invalid", async () => {
-  const bad = () => { throw new ConfigError("config/channel.json is invalid:\n  mascot.narration: bad"); };
+  const bad = () => { throw new ConfigError("channels/wizzy-en/channel.json is invalid:\n  mascot.narration: bad"); };
   const r = await run(["Why so fast?"], async () => 2, fakeSynth, bad);
   expect(r.code).toBe(3);
   expect(r.err.join()).toMatch(/mascot\.narration/);

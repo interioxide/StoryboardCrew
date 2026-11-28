@@ -70,7 +70,7 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2), {
-    channel: () => loadChannel(),
+    channel: () => loadChannel("channels/wizzy-en/channel.json"),
     synth: voice => createSynthesizer(voice),
     log: console.log,
     err: console.error,

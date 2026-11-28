@@ -44,7 +44,7 @@ test("ScriptJsonSchema defaults visualMode to 2d and parses valid scene3d blocks
 
 test("checkScriptJson requires scene3d on hook and body scenes when visualMode is 3d", () => {
   const dir = "tests/fixtures/video-ok";
-  const channel = loadChannel();
+  const channel = loadChannel("channels/wizzy-en/channel.json");
   const templates = loadTemplates();
   const researchMd = readFileSync(`${dir}/research.md`, "utf8");
   const scriptMd = { ...parseScriptMd(readFileSync(`${dir}/script.md`, "utf8")), status: "approved" as const };
@@ -60,7 +60,7 @@ test("checkScriptJson requires scene3d on hook and body scenes when visualMode i
 test("3d videos that use Blender must use it for every scene, outro included (no style mix)", () => {
   const dir = "tests/fixtures/video-ok";
   const scriptMd = { ...parseScriptMd(readFileSync(`${dir}/script.md`, "utf8")), status: "approved" as const };
-  const ctx = { channel: loadChannel(), templates: loadTemplates(), scriptMd, researchMd: readFileSync(`${dir}/research.md`, "utf8") };
+  const ctx = { channel: loadChannel("channels/wizzy-en/channel.json"), templates: loadTemplates(), scriptMd, researchMd: readFileSync(`${dir}/research.md`, "utf8") };
   const j = JSON.parse(readFileSync(`${dir}/script.json`, "utf8"));
   j.visualMode = "3d";
   const fallback = { environment: "office", lighting: "day", camera: "dolly-in", props: [] };

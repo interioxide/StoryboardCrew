@@ -35,7 +35,7 @@ export function validateScriptJsonFile(path: string): string[] {
   const scriptMd = parseScriptMd(read(join(dir, "script.md")));
   const readAsset = (rel: string) => (existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : null);
   return checkScriptJson(json, {
-    channel: loadChannel(),
+    channel: loadChannel("channels/wizzy-en/channel.json"),
     templates: loadTemplates(),
     scriptMd,
     researchMd,
@@ -51,7 +51,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
     return 1;
   }
   try {
-    const channel = loadChannel();
+    const channel = loadChannel("channels/wizzy-en/channel.json");
     const dir = dirname(path);
     const researchMd = read(join(dir, "research.md"));
     let errs: string[];

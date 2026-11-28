@@ -46,7 +46,7 @@ export const ChannelSchema = z.object({
 
 export type ChannelConfig = z.infer<typeof ChannelSchema>;
 
-export function loadChannel(path?: string): ChannelConfig {
+export function loadChannel(path: string): ChannelConfig {
   loadDotEnv();
-  return readJsonWith(path ?? (process.env.CHANNEL_CONFIG || "config/channel.json"), ChannelSchema);
+  return readJsonWith(path, ChannelSchema);
 }

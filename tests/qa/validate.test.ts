@@ -5,7 +5,7 @@ import { contrastRatio, evaluateQa, formatQaReportMarkdown } from "../../src/qa/
 import type { RenderPlan } from "../../src/render/types.js";
 import type { ScriptJson } from "../../src/script/scriptJson.js";
 
-const styleBible = loadStyleBible("config/style_bible.yaml", true);
+const styleBible = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
 const ledger = loadLicenseLedger("assets/LICENSES.csv");
 
 function sampleInputs() {

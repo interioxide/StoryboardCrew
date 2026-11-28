@@ -2,6 +2,9 @@ import { z } from "zod";
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a hex color like #1D1D1F");
 
+/** Channel id: lowercase kebab-case, equal to its folder under channels/. */
+export const CHANNEL_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+
 export const CharacterSpecSchema = z.object({
   role: z.enum(["founder", "executive", "worker", "scientist", "soldier", "leader", "citizen", "narrator"]),
   label: z.string().max(28).optional(),
@@ -28,6 +31,8 @@ export const CharacterSpecSchema = z.object({
   costume: z.enum(["none", "casual", "tunic", "toga", "suit", "labcoat", "armor", "helmet", "crown", "explorer_hat"]).optional(),
   prop: z.enum(["none", "briefcase", "money", "chip", "document", "chart", "megaphone", "magnifying-glass"]).default("none"),
   position: z.enum(["left", "center", "right"]).default("center"),
+  /** Marks the channel's host; channels/<id>/host.json fills in its look. */
+  host: z.boolean().optional(),
   palette: z.object({
     skin: hexColor.optional(),
     hair: hexColor.optional(),

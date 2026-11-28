@@ -36,7 +36,7 @@ function deps(over: Partial<VideoDeps> = {}) {
   const musicDir = tmp();
   const d: VideoDeps = {
     log: s => out.push(s), err: s => out.push(s),
-    channel: () => loadChannel(),
+    channel: () => loadChannel("channels/wizzy-en/channel.json"),
     validate: validateScriptJsonFile,
     synth: () => synth,
     run,
@@ -72,7 +72,7 @@ test("missing file is exit 3", async () => {
   expect(await main(["nope/script.json"], deps().d)).toBe(3);
 });
 test("undrawable pose in channel.json is exit 3", async () => {
-  const c = loadChannel();
+  const c = loadChannel("channels/wizzy-en/channel.json");
   const t = deps({ channel: () => ({ ...c, mascot: { ...c.mascot, poses: [...c.mascot.poses, "waving"] } }) });
   expect(await main([fixture()], t.d)).toBe(3);
   expect(t.out()).toMatch(/pose 'waving' isn't drawn by the mascot; drawable: idle, talking, pointing, surprised/);
