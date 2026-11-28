@@ -203,6 +203,13 @@ test("new-channel is a shared skill that asks interactively and validates the re
   expect(t).toContain("npm run validate-channel");
   expect(t).toContain("channels/index.json");
 });
+test("new-channel offers Kokoro, Edge TTS and ElevenLabs voices", () => {
+  const t = read(NEW_CHANNEL_SKILL);
+  for (const engine of ['engine: "kokoro"', 'engine: "edge-tts"', 'engine: "elevenlabs"']) expect(t).toContain(engine);
+  expect(t).toContain("ELEVENLABS_API_KEY");
+  expect(t).toContain("eleven_multilingual_v2");
+  expect(t).toMatch(/never (write|put) the (API )?key/i);
+});
 test.each([".claude/commands/new-channel.md", ".agents/workflows/new-channel.md"])("%s delegates to the new-channel skill", f => {
   expect(read(f)).toContain(NEW_CHANNEL_SKILL);
 });

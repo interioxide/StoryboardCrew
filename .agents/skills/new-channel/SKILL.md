@@ -15,7 +15,14 @@ Create one new, fully independent channel in `channels/<id>/`. Nothing is shared
    - **Id:** lowercase kebab-case matching `^[a-z0-9][a-z0-9-]*$` (e.g. `history-tl`). Use the id the owner passed, if any. It must not already exist under `channels/`.
    - **Identity:** channel name, tagline, audience, language (`en` English or `tl` Tagalog), outro line, always-on hashtags (each starts with `#`).
    - **Mascot:** name, personality, speaking style, `narration` (`in-character` or `narrator`), catchphrases, things to avoid. Keep `poses` as in the default channel unless the owner asks otherwise.
-   - **Voice:** for `en`, a Kokoro voice id (e.g. `am_fenrir`, `af_heart`) with `engine: "kokoro"`; for `tl`, an Edge TTS id (e.g. `fil-PH-AngeloNeural`, `fil-PH-BlessicaNeural`) with `engine: "edge-tts"`. **Warn the owner that Edge TTS needs an internet connection at render time.** Speed defaults to `1.0`.
+   - **Voice engine** (ask first, then the voice for that engine). Speed defaults to `1.0`.
+     - **Kokoro** — `engine: "kokoro"`. Free, runs offline on this machine. **English only** (e.g. `am_fenrir`, `af_heart`). Recommended for `en`.
+     - **Edge TTS** — `engine: "edge-tts"`. Free Microsoft neural voices, including Filipino (e.g. `fil-PH-AngeloNeural`, `fil-PH-BlessicaNeural`). **Needs an internet connection at render time.** Recommended for `tl`.
+     - **ElevenLabs** — `engine: "elevenlabs"`. **Paid** service; needs an ElevenLabs account, an internet connection at render time, and `ELEVENLABS_API_KEY` set in `.env` (see `.env.example`). Ask for:
+       - the voice id (copy it from the ElevenLabs voice library; it looks like `21m00Tcm4TlvDq8ikWAM`),
+       - the model: `modelId` defaults to `eleven_multilingual_v2` (speaks English and Filipino); offer `eleven_turbo_v2_5` for faster, cheaper renders,
+       - optional `stability` (0–1, default 0.5) and `similarityBoost` (0–1, default 0.75); leave them out to use the defaults.
+       Write e.g. `"voice": { "engine": "elevenlabs", "id": "<voice id>", "speed": 1.0, "modelId": "eleven_multilingual_v2" }`. **Never write the API key into `channel.json`** or any committed file; it belongs only in `.env`. Check that `.env` has an `ELEVENLABS_API_KEY=` line without printing its value, and if it's missing tell the owner to add it before the first render.
    - **Logo:** path to a PNG file (square, ideally 512 px or larger). Optional: without it the video has no corner watermark.
    - **Host look:** costume (one of the `CharacterSpec` costumes: `none`, `casual`, `tunic`, `toga`, `suit`, `labcoat`, `armor`, `helmet`, `crown`, `explorer_hat`) and skin, hair and outfit colors as `#RRGGBB` (never pure `#000000` or `#FFFFFF`). Label defaults to the mascot name.
    - **Default:** should this become the default channel?
