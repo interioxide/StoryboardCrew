@@ -37,3 +37,13 @@ test("invalid JSON says which file", () => {
 test("missing file says which file", () => {
   expect(() => loadChannel("nope.json")).toThrow(/nope\.json/);
 });
+
+test("outro defaults to the pill style with a Follow label and rejects unknown styles", () => {
+  const c = loadChannel("channels/wizzy-en/channel.json");
+  expect(c.outro).toEqual({ style: "pill", followLabel: "Follow" });
+  const raw = JSON.parse(readFileSync("channels/wizzy-en/channel.json", "utf8"));
+  raw.outro = { style: "confetti" };
+  const tmp = join(mkdtempSync(join(tmpdir(), "ch-")), "channel.json");
+  writeFileSync(tmp, JSON.stringify(raw));
+  expect(() => loadChannel(tmp)).toThrow(/outro\.style/);
+});

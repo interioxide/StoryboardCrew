@@ -257,3 +257,8 @@ test("make-video asks for the voice with the channel default recommended", () =>
   expect(read(".claude/agents/scriptwriter.md")).toContain("--voice");
   expect(read(NEW_CHANNEL_SKILL)).toContain("voiceOptions");
 });
+
+test("new-channel asks for the outro style and follow label", () => {
+  const t = read(NEW_CHANNEL_SKILL);
+  for (const s of ['"pill"', '"logo"', '"host"', "followLabel"]) expect(t).toContain(s);
+});

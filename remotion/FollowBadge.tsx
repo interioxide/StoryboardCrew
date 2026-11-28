@@ -3,8 +3,8 @@ import { Sequence } from "remotion";
 import { Pop } from "./templates/common";
 import { FONT, LAYOUT } from "./theme";
 
-/** Looping ending: a small "+ Follow" pill with the channel name, just above the captions. No narration, no hard stop. */
-export const FollowBadge: React.FC<{ startFrame: number; text: string }> = ({ startFrame, text }) => (
+/** Looping ending: a small "+ <follow label>" pill with the channel name, just above the captions. No narration, no hard stop. */
+export const FollowBadge: React.FC<{ startFrame: number; text: string; label?: string }> = ({ startFrame, text, label = "Follow" }) => (
   <Sequence from={startFrame} name="follow badge">
     <Pop at={0} style={{ position: "absolute", top: LAYOUT.captions.top - 120, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
       <div
@@ -15,7 +15,7 @@ export const FollowBadge: React.FC<{ startFrame: number; text: string }> = ({ st
         }}
       >
         <span style={{ width: 52, height: 52, borderRadius: 999, background: "#fff", color: "#FF3B3B", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 44, lineHeight: 1 }}>+</span>
-        <span>Follow</span>
+        <span>{label}</span>
         <span style={{ fontWeight: 800, opacity: 0.9, fontSize: 32 }}>{text}</span>
       </div>
     </Pop>

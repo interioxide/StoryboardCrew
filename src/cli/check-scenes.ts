@@ -35,7 +35,7 @@ async function defaultRender2dStills(script: ScriptJson, dir: string, stillsDir:
   const b = loadVideoChannel(dir);
   const ch = b.channel;
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
-  const plan = buildPlan(script, ch.style, audio, null, assets, ch.channel.name, b.styleBible, b.host);
+  const plan = buildPlan(script, ch.style, audio, null, assets, ch.channel.name, b.styleBible, b.host, { ...ch.outro, tagline: ch.channel.tagline });
   const hasLogo = b.logoPath !== null;
   if (hasLogo) plan.channelLogo = "logo.png";
   const serveUrl = await bundle({ entryPoint: "remotion/index.ts", ...(hasLogo ? { publicDir: resolve(b.dir) } : {}) });

@@ -10,6 +10,8 @@ const range = z
 
 const text = z.string().trim().min(1);
 
+export const OUTRO_STYLES = ["pill", "logo", "host"] as const;
+
 export const VOICE_ENGINES = ["kokoro", "edge-tts", "elevenlabs"] as const;
 
 export const VoiceSchema = z.object({
@@ -51,6 +53,14 @@ export const ChannelSchema = z.object({
     words: range,
   }),
   style: StyleSchema.prefault({}),
+  /** The closing scene's look: "pill" (big + Follow pill), "logo" (logo reveal), "host" (the channel's host waves goodbye). */
+  outro: z
+    .object({
+      style: z.enum(OUTRO_STYLES).default("pill"),
+      /** Word on the follow button and the looping badge, in the channel's language (e.g. "I-follow"). */
+      followLabel: text.default("Follow"),
+    })
+    .prefault({}),
 });
 
 export type ChannelConfig = z.infer<typeof ChannelSchema>;

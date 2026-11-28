@@ -76,6 +76,11 @@ export type PlanStyle = {
   palette: string[]; mascotColor: string; textColor: string; textOutline: string; musicVolume: number; sfxVolume: number;
 };
 
+export type OutroStyle = "pill" | "logo" | "host";
+
+/** What the outro scene needs from the channel. `host` is the channel's host puppet with its host.json look applied. */
+export type PlanOutro = { style: OutroStyle; followLabel: string; tagline?: string; host?: CharacterSpec };
+
 export type RenderPlan = {
   width: number;
   height: number;
@@ -97,6 +102,8 @@ export type RenderPlan = {
   channelLogo?: string;
   /** Channel display name from the channel's channel.json for outro branding. */
   channelName?: string;
+  /** The channel's closing-scene look and follow label (absent = pill style, "Follow"). */
+  outro?: PlanOutro;
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
   heroIllustration?: { svg: string; bgColor: string };

@@ -26,6 +26,11 @@ Create one new, fully independent channel in `channels/<id>/`. Nothing is shared
    - **Other voices (optional):** extra voices `make-video` should offer for this channel besides the default. Each one has the same shape as `voice` and goes in a `voiceOptions` array in `channel.json` (e.g. a female and a male voice). The default `voice` is always offered first as Recommended.
    - **Logo:** path to a PNG file (square, ideally 512 px or larger). Optional: without it the video has no corner watermark.
    - **Host look:** costume (one of the `CharacterSpec` costumes: `none`, `casual`, `tunic`, `toga`, `suit`, `labcoat`, `armor`, `helmet`, `crown`, `explorer_hat`) and skin, hair and outfit colors as `#RRGGBB` (never pure `#000000` or `#FFFFFF`). Label defaults to the mascot name.
+   - **Outro style** (the closing scene's look), written to `channel.json` as `"outro": { "style": "<style>", "followLabel": "<word>" }`:
+     - `"pill"` (default) — big pulsing "+ FOLLOW" button with the channel name under it.
+     - `"logo"` — the channel's `logo.png` pops in on a card, then the name, tagline and a smaller follow button. Needs a logo; without one it falls back to `"pill"`.
+     - `"host"` — the channel's host (its `host.json` look) celebrates next to a speech bubble with the outro line, plus the follow button.
+     - `followLabel`: the follow button's word in the channel's language (default `"Follow"`; e.g. `"I-follow"` for Tagalog). It is also used on the small follow badge of looping videos.
    - **Default:** should this become the default channel?
 2. **Write the folder:**
    - Copy `style_bible.yaml` and `pronunciation.yaml` from the current default channel (`channels/index.json` → `channels/<default>/`) as a starting point. Ask whether to change the host palette (`character.palette`) to match the new brand.

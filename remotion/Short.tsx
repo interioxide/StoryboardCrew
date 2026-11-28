@@ -5,6 +5,7 @@ import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Captions } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
+import { followLabel } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
 import { Illustration } from "./Illustration";
 import { GeoMap } from "./maps/GeoMap";
@@ -188,7 +189,7 @@ export const Short: React.FC<RenderPlan> = plan => {
       {plan.music && (
         <Audio src={staticFile(plan.music.src)} {...musicVolumeProps(plan.music.volume, ranges)} />
       )}
-      {plan.followBadge && <FollowBadge startFrame={plan.followBadge.startFrame} text={plan.followBadge.text} />}
+      {plan.followBadge && <FollowBadge startFrame={plan.followBadge.startFrame} text={plan.followBadge.text} label={followLabel(plan)} />}
       {(plan.styleBible?.render_flags.film_grain_overlay ?? DEFAULT_STYLE_BIBLE.render_flags.film_grain_overlay) && (
         <FilmGrainOverlay opacity={plan.styleBible?.render_flags.grain_opacity ?? DEFAULT_STYLE_BIBLE.render_flags.grain_opacity} />
       )}

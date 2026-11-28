@@ -197,7 +197,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         if (existsSync(assetPath)) assets[s.id] = readFileSync(assetPath, "utf8");
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name, styleBible, deps.channelInfo?.host);
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline });
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {

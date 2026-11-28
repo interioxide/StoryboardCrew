@@ -1,4 +1,4 @@
-import type { ScriptJson } from "../script/scriptJson.js";
+import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
 import { applyHostLook, type HostLook } from "../config/host.js";
 import { scopeSvgIds, validateSvg } from "../script/svg.js";
 import { parseTaggedNarration } from "../script/tags.js";
@@ -8,7 +8,7 @@ import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES } from "./format.js";
 import { paginate } from "./captions.js";
 import { NarrationTooLongError } from "./errors.js";
-import type { RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
+import type { OutroStyle, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
 
 const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, outro: 0.8 };
 const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, outro: 0.3 };
@@ -56,6 +56,13 @@ function revealFrames(template: string, props: Record<string, unknown>, audioFra
   return raw.map(f => Math.max(0, Math.min(f, durationFrames - 1)));
 }
 
+/** The channel's host for the "host" outro style: facing the viewer, celebrating, wearing its host.json look. */
+function outroHost(host: HostLook): CharacterSpec {
+  const [spec] = applyHostLook([{ role: "narrator", host: true, expression: "happy", action: "celebrate", prop: "none", position: "right" }], host);
+  const { label: _nameTag, ...noTag } = spec!; // the bubble and channel name already say who this is
+  return noTag;
+}
+
 /** The whole render, decided up front. Pure: same inputs, same plan. */
 export function buildPlan(
   script: ScriptJson,
@@ -66,6 +73,7 @@ export function buildPlan(
   followText: string | null = null,
   styleBible?: StyleBible,
   host: HostLook = {},
+  outro?: { style: OutroStyle; followLabel: string; tagline?: string },
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -184,6 +192,7 @@ export function buildPlan(
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),
     ...(followText ? { channelName: followText } : {}),
+    ...(outro ? { outro: { ...outro, host: outroHost(host) } } : {}),
     visualMode: script.visualMode ?? "2d",
     presentation: script.presentation ?? "cinematic",
     ...(styleBible ? { styleBible } : {}),
