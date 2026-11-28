@@ -20,10 +20,10 @@ const run = (path: string) => {
 };
 
 test("validates a draft script.md", () => {
-  expect(run(join(copyFixture(false), "script.md"))).toMatchObject({ code: 0, out: ["OK"] });
+  expect(run(join(copyFixture(false), "script.md"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", "OK"] });
 });
 test("validates script.json against approved script.md", () => {
-  expect(run(join(copyFixture(true), "script.json"))).toMatchObject({ code: 0, out: ["OK"] });
+  expect(run(join(copyFixture(true), "script.json"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", "OK"] });
 });
 test("script.json against a draft script.md fails with one error per line", () => {
   const r = run(join(copyFixture(false), "script.json"));
@@ -46,4 +46,35 @@ test("broken script.json is reported, not thrown", () => {
 });
 test("wrong extension prints usage", () => {
   expect(run("notes.txt").code).toBe(1);
+});
+
+test("channelConsistencyErrors compares script.json channel with brief.md", async () => {
+  const { channelConsistencyErrors } = await import("../../src/cli/validate.js");
+  expect(channelConsistencyErrors("wizzy-en", "wizzy-tl")).toEqual(['script.json channel "wizzy-en" does not match brief.md Channel: wizzy-tl']);
+  expect(channelConsistencyErrors(undefined, "wizzy-tl")).toEqual(['script.json is missing "channel": "wizzy-tl" (brief.md names it)']);
+  expect(channelConsistencyErrors(undefined, undefined)).toEqual([]);
+  expect(channelConsistencyErrors("wizzy-en", undefined)).toEqual([]);
+});
+test("brief.md Channel: wizzy-tl validates against the Tagalog voice", () => {
+  const dir = copyFixture(true);
+  writeFileSync(join(dir, "brief.md"), "Channel: wizzy-tl\n");
+  const r = run(join(dir, "script.json"));
+  expect(r.code).toBe(1);
+  expect(r.out[0]).toBe("channel: wizzy-tl");
+  expect(r.out.join("\n")).toContain('does not match channel.json voice "fil-PH-AngeloNeural"');
+  expect(r.out.join("\n")).toContain('script.json is missing "channel": "wizzy-tl"');
+});
+test("script.json naming an unknown channel is reported", () => {
+  const dir = copyFixture(true);
+  const p = join(dir, "script.json");
+  writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, "utf8")), channel: "wizzy-tll" }));
+  const r = run(p);
+  expect(r.code).toBe(1);
+  expect(r.err.join()).toContain('channel "wizzy-tll" not found');
+});
+test("ScriptJsonSchema accepts a kebab-case channel id and rejects others", async () => {
+  const { ScriptJsonSchema } = await import("../../src/script/scriptJson.js");
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  expect(ScriptJsonSchema.safeParse({ ...base, channel: "wizzy-tl" }).success).toBe(true);
+  expect(ScriptJsonSchema.safeParse({ ...base, channel: "Wizzy TL" }).success).toBe(false);
 });

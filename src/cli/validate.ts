@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadChannel } from "../config/channel.js";
+import { briefChannel, loadChannelBundle, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
@@ -21,6 +21,13 @@ function readBriefDuration(dir: string): number | undefined {
   return existsSync(briefPath) ? parseBriefDuration(readFileSync(briefPath, "utf8")) : undefined;
 }
 
+/** script.json must carry the channel brief.md names, and agree with it. */
+export function channelConsistencyErrors(scriptChannel: string | undefined, briefCh: string | undefined): string[] {
+  if (briefCh === undefined) return [];
+  if (scriptChannel === undefined) return [`script.json is missing "channel": "${briefCh}" (brief.md names it)`];
+  return scriptChannel === briefCh ? [] : [`script.json channel "${scriptChannel}" does not match brief.md Channel: ${briefCh}`];
+}
+
 /** All errors for a script.json (reads the sibling script.md and research.md). Throws on unreadable files or bad config. */
 export function validateScriptJsonFile(path: string): string[] {
   const dir = dirname(path);
@@ -34,14 +41,16 @@ export function validateScriptJsonFile(path: string): string[] {
   }
   const scriptMd = parseScriptMd(read(join(dir, "script.md")));
   const readAsset = (rel: string) => (existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : null);
-  return checkScriptJson(json, {
-    channel: loadChannel("channels/wizzy-en/channel.json"),
+  const scriptChannel = (json as { channel?: unknown } | null)?.channel;
+  const consistency = channelConsistencyErrors(typeof scriptChannel === "string" ? scriptChannel : undefined, briefChannel(dir));
+  return [...consistency, ...checkScriptJson(json, {
+    channel: loadChannelBundle(resolveChannelId(dir)).channel,
     templates: loadTemplates(),
     scriptMd,
     researchMd,
     readAsset,
     targetDurationSeconds: readBriefDuration(dir),
-  });
+  })];
 }
 
 export function main(argv: string[], deps: ValidateDeps): number {
@@ -51,8 +60,10 @@ export function main(argv: string[], deps: ValidateDeps): number {
     return 1;
   }
   try {
-    const channel = loadChannel("channels/wizzy-en/channel.json");
     const dir = dirname(path);
+    const id = resolveChannelId(dir);
+    deps.log(`channel: ${id}`);
+    const { channel } = loadChannelBundle(id);
     const researchMd = read(join(dir, "research.md"));
     let errs: string[];
     if (path.endsWith(".md")) {

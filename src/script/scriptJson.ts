@@ -210,6 +210,8 @@ export const SceneSchema = z.object({
 export const ScriptJsonSchema = z.object({
   version: z.literal(1),
   slug: z.string().min(1),
+  /** Channel this video belongs to (channels/<id>/). Omitted = the default channel. */
+  channel: z.string().regex(CHANNEL_ID_RE).optional(),
   topic: z.string().min(1),
   format: z.literal("short-9x16"),
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
