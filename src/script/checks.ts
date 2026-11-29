@@ -289,6 +289,9 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 }
 
 const MAX_SHOT_SECONDS = 3;
+/** Indoor sets are one back wall; wide orbits swing past its ends. */
+const INDOOR_SETS = new Set(["office", "lab", "diner", "courtroom"]);
+const WIDE_ORBITS = new Set(["orbit-around", "orbit-reveal", "spiral-crane"]);
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
 export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {}): string[] {
@@ -297,6 +300,9 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
   if (!parsed.success) return [];
   const out: string[] = [];
   for (const s of parsed.data.scenes) {
+    if (s.scene3d && WIDE_ORBITS.has(s.scene3d.camera) && INDOOR_SETS.has(s.scene3d.environment)) {
+      out.push(`scene ${s.id}: camera ${s.scene3d.camera} shows the open sides of the indoor "${s.scene3d.environment}" set; use it outdoors or pick orbit-left/orbit-right/arc-push`);
+    }
     if (s.scene3d) {
       // Reference pacing: a new shot every 2–3 s.
       const secs = parseTaggedNarration(s.narration).words.length / wps;

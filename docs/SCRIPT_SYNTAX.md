@@ -61,3 +61,7 @@ A character in a `scene3d` scene may set `lookAt`: `"camera"`, `"speaker"` (the 
 ### Word-timed reactions (`atWord`)
 
 Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the scene) or `atWord` (0-based index into the scene's narration words, `[tags]` not counted). At render time `atWord` becomes the moment 4 frames before that word is spoken; an index past the last word uses the last word.
+
+### Orbit cameras
+
+`orbit-left`, `orbit-right`, `orbit-around`, `orbit-reveal`, `arc-push` and `spiral-crane` circle the centre of the scene's characters. Indoors (`office`, `lab`, `diner`, `courtroom`) the camera never passes behind the back wall; the wide orbits (`orbit-around`, `orbit-reveal`, `spiral-crane`) are meant for outdoor sets.

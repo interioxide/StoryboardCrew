@@ -180,6 +180,7 @@ export const Scene3dSchema = z.object({
     "over-the-shoulder", "side-track", "dutch-push",
     "pan-left", "pan-right", "close-up-push", "two-shot",
     "pov", "top-down", "foreground-ots", "prop-ecu",
+    "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
     "static",
   ]).default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */

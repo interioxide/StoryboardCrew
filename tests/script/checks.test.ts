@@ -253,3 +253,14 @@ test("sceneWarnings flags a 3D scene that holds one shot for more than 3 s", asy
   s.narration = "one two three four five six"; // 2 s
   expect(sceneWarnings(j, { wordsPerSecond: 3 }).filter(m => m.startsWith(`scene ${s.id}:`) && /shot change/.test(m))).toEqual([]);
 });
+
+test("sceneWarnings flags wide orbits in single-wall indoor sets", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.narration = "one two three";
+  s.scene3d = { environment: "office", lighting: "day", camera: "orbit-reveal" };
+  expect(sceneWarnings(j)).toContainEqual(`scene ${s.id}: camera orbit-reveal shows the open sides of the indoor "office" set; use it outdoors or pick orbit-left/orbit-right/arc-push`);
+  s.scene3d.environment = "city";
+  expect(sceneWarnings(j).filter(w => w.includes("open sides"))).toEqual([]);
+});

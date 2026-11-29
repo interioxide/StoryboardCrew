@@ -131,3 +131,36 @@ test("top-down fixes the camera's up vector so drift can't spin the frame", () =
   expect(p.up).toEqual([0, 0, -1]);
   expect(camera3dPose("dolly-in", 30, 90, 0, {}).up).toEqual([0, 1, 0]);
 });
+
+const subj: [number, number, number] = [3, 0, 1];
+const at = (cam: Parameters<typeof camera3dPose>[0], p: number) => camera3dPose(cam, Math.round(p * 90), 91, 0, { subject: subj, handheld: 0 });
+
+test("orbit-around circles the subject at radius 11 and keeps looking at it", () => {
+  for (const p of [0, 0.5, 1]) {
+    const pose = at("orbit-around", p);
+    expect(hdist(pose.pos, subj)).toBeGreaterThan(10.8);
+    expect(hdist(pose.pos, subj)).toBeLessThan(11.2);
+    expect(Math.abs(pose.lookAt[0] - 3)).toBeLessThan(0.3);
+  }
+});
+
+test("orbit-reveal starts behind the subject and ends in front", () => {
+  expect(at("orbit-reveal", 0).pos[2]).toBeLessThan(subj[2]);
+  expect(at("orbit-reveal", 1).pos[2]).toBeGreaterThan(subj[2]);
+});
+
+test("arc-push closes from radius 13 to 8; spiral-crane rises; orbit-left now circles the subject", () => {
+  expect(hdist(at("arc-push", 0).pos, subj)).toBeCloseTo(13, 0);
+  expect(hdist(at("arc-push", 1).pos, subj)).toBeCloseTo(8, 0);
+  expect(at("spiral-crane", 1).pos[1]).toBeGreaterThan(at("spiral-crane", 0).pos[1] + 5);
+  expect(Math.abs(at("orbit-left", 0.5).lookAt[0] - 3)).toBeLessThan(0.3);
+});
+
+test("indoors, orbits stay in front of the back wall", () => {
+  for (const cam of ["orbit-reveal", "orbit-around", "spiral-crane", "orbit-left"] as const) {
+    for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+      const pose = camera3dPose(cam, Math.round(p * 90), 91, 0, { subject: [0, 0, 1], handheld: 0, backWallZ: -8.5, orientation: "portrait" });
+      expect(pose.pos[2], `${cam}@${p}`).toBeGreaterThanOrEqual(-7.9);
+    }
+  }
+});

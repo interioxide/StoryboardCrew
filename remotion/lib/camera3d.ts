@@ -22,6 +22,10 @@ export type Camera3dOptions = {
   handheld?: number;
   /** Frame rate used for real-time handheld drift cadence. */
   fps?: number;
+  /** Indoor back wall z (office/lab/diner/courtroom); the camera stays 0.6 in front of its face. */
+  backWallZ?: number;
+  /** Framing centre orbits and arcs circle (characters' centroid); default [0, 0, -0.5]. */
+  subject?: [number, number, number];
   /** World point a prop-ecu shot frames (a dressing item's centre). */
   focusPoint?: [number, number, number];
   /** Largest dimension of the framed item; bigger items get a farther camera. */
@@ -82,6 +86,10 @@ export function camera3dPose(
   let lookAt: [number, number, number];
   let fov = 46;
   let roll = 0;
+  const [cx, , cz] = opts.subject ?? [0, 0, -0.5];
+  const deg = Math.PI / 180;
+  /** Camera on a circle around the subject: yaw 0 = in front (+z). */
+  const around = (yaw: number, r: number, h: number): [number, number, number] => [cx + Math.sin(yaw) * r, h, cz + Math.cos(yaw) * r];
 
   switch (camera) {
     case "dolly-in":
@@ -97,22 +105,42 @@ export function camera3dPose(
       break;
     case "orbit-left": {
       const a = 0.26 - glide * 0.50;
-      const r = 14.0;
-      pos = [Math.sin(a) * r, 3.15, Math.cos(a) * r];
-      lookAt = [0, 2.0, -0.5];
+      pos = around(a, 14.0, 3.15);
+      lookAt = [cx, 2.0, cz];
       fov = 46;
       roll = 0.016 * Math.sin(p * Math.PI);
       break;
     }
     case "orbit-right": {
       const a = -0.26 + glide * 0.50;
-      const r = 14.0;
-      pos = [Math.sin(a) * r, 3.15, Math.cos(a) * r];
-      lookAt = [0, 2.0, -0.5];
+      pos = around(a, 14.0, 3.15);
+      lookAt = [cx, 2.0, cz];
       fov = 46;
       roll = -0.016 * Math.sin(p * Math.PI);
       break;
     }
+    case "orbit-around":
+      pos = around((50 - glide * 100) * deg, 11, 3);
+      lookAt = [cx, 2.0, cz];
+      fov = 46;
+      roll = 0.012 * Math.sin(p * Math.PI * 2);
+      break;
+    case "orbit-reveal":
+      pos = around((150 - glide * 160) * deg, 11, 1.6 + glide * 2.6);
+      lookAt = [cx, 2.0, cz];
+      fov = 46;
+      roll = -0.012 * Math.sin(p * Math.PI);
+      break;
+    case "arc-push":
+      pos = around((20 - glide * 40) * deg, 13 - glide * 5, 3.0 - glide * 0.5);
+      lookAt = [cx, 2.0, cz];
+      fov = 44;
+      break;
+    case "spiral-crane":
+      pos = around((-60 + glide * 120) * deg, 9 + glide * 3, 1.4 + glide * 6.1);
+      lookAt = [cx, 1.9 - glide * 0.7, cz];
+      fov = 48;
+      break;
     case "fly-over":
       pos = [-3.0 + glide * 6.0, 7.4 - glide * 1.6, 14.8 - glide * 2.4];
       lookAt = [0, 1.65, -0.8];
@@ -259,6 +287,14 @@ export function camera3dPose(
     ];
   }
   fov += shotAdj.fovDelta;
+  // Never put the lens behind an indoor back wall: slide it toward lookAt along the view ray.
+  if (opts.backWallZ !== undefined) {
+    const lim = opts.backWallZ + 0.9;
+    if (pos[2] < lim && lookAt[2] > lim) {
+      const t = (lim - lookAt[2]) / (pos[2] - lookAt[2]);
+      pos = [lookAt[0] + (pos[0] - lookAt[0]) * t, lookAt[1] + (pos[1] - lookAt[1]) * t, lim];
+    }
+  }
 
   // Subtle deterministic organic handheld camera breathing (gimbal-stabilized body float).
   const handheldAmt = opts.handheld ?? (camera === "static" ? 0 : 0.35);

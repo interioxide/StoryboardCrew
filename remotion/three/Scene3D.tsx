@@ -15,6 +15,9 @@ import { moodFor } from "../lib/lighting";
 import { DRESSING_FOOTPRINT, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
 import { Character2D3D } from "./Character2D3D";
 
+/** Environments with a back wall at z = -8.5 (see Environments.tsx). */
+const INDOOR_ENVIRONMENTS = new Set<Scene3dSpec["environment"]>(["office", "lab", "diner", "courtroom"]);
+
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",
   "chase-actor",
@@ -108,16 +111,21 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       })()
     : undefined;
 
+  const actorStates = characters.map(c => evaluateActor3d(c, sceneFrame, durationFrames, fps));
+  const subject: [number, number, number] | undefined = actorStates.length
+    ? [actorStates.reduce((n, st) => n + st.x, 0) / actorStates.length, 0, actorStates.reduce((n, st) => n + st.z, 0) / actorStates.length]
+    : undefined;
   const pose = camera3dPose(staticMode ? "static" : scene3d.camera, sceneFrame, durationFrames, revealAt, {
     orientation,
     targetPos,
     secondaryPos,
+    subject,
+    ...(INDOOR_ENVIRONMENTS.has(scene3d.environment) ? { backWallZ: -8.5 } : {}),
     shot: scene3d.shot,
     handheld: staticMode ? 0 : scene3d.handheld,
     fps,
     ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
   });
-  const actorStates = characters.map(c => evaluateActor3d(c, sceneFrame, durationFrames, fps));
   const povHidden = scene3d.camera === "pov" && !staticMode ? targetChar : undefined;
   const lieFlat = scene3d.camera === "top-down" && !staticMode;
 
