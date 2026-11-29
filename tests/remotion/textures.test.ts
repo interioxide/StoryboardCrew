@@ -1,0 +1,13 @@
+import { test, expect } from "vitest";
+import { GROUND_TILE_METRES, worldRepeat } from "../../remotion/three/textures.js";
+
+test("worldRepeat tiles a texture by real-world metres, not per plane", () => {
+  expect(worldRepeat([96, 96], 2.0)).toEqual([48, 48]);
+  const [rx, ry] = worldRepeat([26, 8.8], 2.0);
+  expect(rx).toBeCloseTo(13, 5);
+  expect(ry).toBeCloseTo(4.4, 5);
+});
+
+test("wood tiles are 2 m (8 planks of 0.25 m) and every ground kind has a tile size", () => {
+  expect(GROUND_TILE_METRES).toEqual({ wood: 2.0, tile: 2.4, cobble: 1.6, asphalt: 4.0, water: 6.0 });
+});

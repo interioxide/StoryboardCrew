@@ -5,7 +5,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import {
   getFacadeTexture,
-  getGroundTexture,
+  getGroundTextures,
   getSkyGradientTexture,
   getWallPanelTexture,
   type GroundKind,
@@ -83,10 +83,15 @@ export const Environment3D: React.FC<{
     () => getSkyGradientTexture(mood.skyZenith, mood.skyHorizon, groundSpec.color),
     [mood.skyZenith, mood.skyHorizon, groundSpec.color],
   );
-  const groundTex = useMemo(
-    () => getGroundTexture(groundSpec.kind, groundSpec.color),
-    [groundSpec.kind, groundSpec.color],
+  // Stage sits on a floor in the mood's fog colour instead of a dark void.
+  const groundKind: GroundKind = environment === "stage" ? "tile" : groundSpec.kind;
+  const groundColor = environment === "stage" ? mood.fog : groundSpec.color;
+  const ground = useMemo(
+    () => getGroundTextures(groundKind, groundColor, [96, 96]),
+    [groundKind, groundColor],
   );
+  const pierWood = useMemo(() => getGroundTextures("wood", "#9C7A54", [26, 8.8]), []);
+  const bumpScale = groundKind === "wood" || groundKind === "cobble" ? 0.6 : 0.25;
   const cityFacadeA = useMemo(() => getFacadeTexture("#475569", mood.litWindows), [mood.litWindows]);
   const cityFacadeB = useMemo(() => getFacadeTexture("#334155", mood.litWindows), [mood.litWindows]);
   const townFacade = useMemo(() => getFacadeTexture("#D99B66", mood.litWindows, "#FEF08A"), [mood.litWindows]);
@@ -138,7 +143,7 @@ export const Environment3D: React.FC<{
         receiveShadow
       >
         <planeGeometry args={[96, 96]} />
-        <meshStandardMaterial map={groundTex} roughness={groundSpec.kind === "water" ? 0.35 : 0.9} metalness={groundSpec.kind === "water" ? 0.12 : 0.02} />
+        <meshStandardMaterial map={ground.map} bumpMap={ground.bumpMap ?? undefined} bumpScale={bumpScale} roughness={groundKind === "water" ? 0.35 : 0.9} metalness={groundKind === "water" ? 0.12 : 0.02} />
       </mesh>
 
       {/* Soft stylized illustrated clouds for outdoor sets */}
@@ -274,7 +279,7 @@ export const Environment3D: React.FC<{
       {environment === "harbor" && (
         <group>
           {/* Pier deck top flush at y = 0.0 so characters and crates never sink into the pier */}
-          <InkBox size={[26, 0.55, 8.8]} position={[0, -0.275, 2.8]} color="#94A3B8" castShadow={false} />
+          <InkBox size={[26, 0.55, 8.8]} position={[0, -0.275, 2.8]} color="#9C7A54" map={pierWood.map} castShadow={false} />
           <InkBox size={[26, 0.14, 0.28]} position={[0, 0.05, -1.55]} color="#64748B" castShadow={false} />
           {[-7, -3.5, 0, 3.5, 7].map((x, i) => (
             <InkBox key={i} size={[0.38, 0.72, 0.38]} position={[x, 0.36, -1.45]} color="#475569" />

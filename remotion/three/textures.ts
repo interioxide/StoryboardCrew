@@ -2,6 +2,34 @@ import * as THREE from "three";
 
 const texCache = new Map<string, THREE.CanvasTexture>();
 
+const LOGICAL = 256;
+
+/** Draws on a 256-unit logical grid at `res` px, so texture detail doubles without changing any draw code. */
+function drawCanvas(res: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = res;
+  canvas.height = res;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.scale(res / LOGICAL, res / LOGICAL);
+    draw(ctx, LOGICAL, LOGICAL);
+  }
+  return canvas;
+}
+
+function toTexture(canvas: HTMLCanvasElement, srgb: boolean, repeat?: [number, number]): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat[0], repeat[1]);
+  }
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function cachedCanvasTexture(
   key: string,
   width: number,
@@ -11,21 +39,40 @@ function cachedCanvasTexture(
 ): THREE.CanvasTexture {
   const existing = texCache.get(key);
   if (existing) return existing;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (ctx) draw(ctx, width, height);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  if (repeat) {
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeat[0], repeat[1]);
-  }
-  tex.needsUpdate = true;
+  const canvas = width === height && width >= LOGICAL ? drawCanvas(width, draw) : (() => {
+    const c = document.createElement("canvas");
+    c.width = width;
+    c.height = height;
+    const ctx = c.getContext("2d");
+    if (ctx) draw(ctx, width, height);
+    return c;
+  })();
+  const tex = toTexture(canvas, true, repeat);
   texCache.set(key, tex);
   return tex;
+}
+
+/** Greyscale copy of a colour canvas: dark grooves/joints become bump-map recesses. */
+function greyscale(src: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = src.width;
+  c.height = src.height;
+  const ctx = c.getContext("2d");
+  if (!ctx) return c;
+  ctx.drawImage(src, 0, 0);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const y = 0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]!;
+    d[i] = d[i + 1] = d[i + 2] = y;
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+/** Repeat count so one texture tile covers `tileMetres` of a `planeSize` (metres) surface. */
+export function worldRepeat(planeSize: [number, number], tileMetres: number): [number, number] {
+  return [planeSize[0] / tileMetres, planeSize[1] / tileMetres];
 }
 
 /** Deterministic fast hash for subtle surface grain (no Math.random). */
@@ -50,9 +97,29 @@ export function getSkyGradientTexture(zenith: string, horizon: string, nadir: st
 
 export type GroundKind = "asphalt" | "water" | "wood" | "tile" | "cobble";
 
+/** Real-world metres covered by one ground texture tile (wood: 8 planks of 0.25 m). */
+export const GROUND_TILE_METRES: Record<GroundKind, number> = { wood: 2.0, tile: 2.4, cobble: 1.6, asphalt: 4.0, water: 6.0 };
+
+const groundCache = new Map<string, { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture | null }>();
+
+/** World-scaled 512px ground texture plus a matching bump map (none for water) covering `planeSize` metres. */
+export function getGroundTextures(kind: GroundKind, baseColor: string, planeSize: [number, number]): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture | null } {
+  const repeat = worldRepeat(planeSize, GROUND_TILE_METRES[kind]);
+  const key = `${kind}:${baseColor}:${repeat.join("x")}`;
+  const hit = groundCache.get(key);
+  if (hit) return hit;
+  const canvas = drawCanvas(512, (ctx, w, h) => drawGround(ctx, w, h, kind, baseColor));
+  const out = {
+    map: toTexture(canvas, true, repeat),
+    bumpMap: kind === "water" ? null : toTexture(greyscale(canvas), false, repeat),
+  };
+  groundCache.set(key, out);
+  return out;
+}
+
 /** Procedural illustrated ground textures (asphalt, water ripples, wood planks, architectural tiles, cobblestone). */
-export function getGroundTexture(kind: GroundKind, baseColor: string): THREE.CanvasTexture {
-  return cachedCanvasTexture(`ground:${kind}:${baseColor}`, 256, 256, (ctx, w, h) => {
+function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: GroundKind, baseColor: string): void {
+  {
     ctx.fillStyle = baseColor;
     ctx.fillRect(0, 0, w, h);
 
@@ -162,7 +229,7 @@ export function getGroundTexture(kind: GroundKind, baseColor: string): THREE.Can
       ctx.lineTo(w, i);
       ctx.stroke();
     }
-  }, [14, 14]);
+  }
 }
 
 /** Procedural illustrated building facade with recessed windows, lit panes, and cornice lines. */
@@ -171,7 +238,7 @@ export function getFacadeTexture(
   litWindows: boolean,
   windowGlow = "#FDE68A",
 ): THREE.CanvasTexture {
-  return cachedCanvasTexture(`facade:${baseColor}:${litWindows}:${windowGlow}`, 256, 256, (ctx, w, h) => {
+  return cachedCanvasTexture(`facade:${baseColor}:${litWindows}:${windowGlow}`, 512, 512, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, baseColor);
     grad.addColorStop(1, baseColor);
@@ -218,7 +285,7 @@ export function getFacadeTexture(
 
 /** Procedural interior wall texture with subtle paneling and wainscoting. */
 export function getWallPanelTexture(baseColor: string, trimColor: string): THREE.CanvasTexture {
-  return cachedCanvasTexture(`wall:${baseColor}:${trimColor}`, 256, 256, (ctx, w, h) => {
+  return cachedCanvasTexture(`wall:${baseColor}:${trimColor}`, 512, 512, (ctx, w, h) => {
     ctx.fillStyle = baseColor;
     ctx.fillRect(0, 0, w, h);
 
@@ -233,7 +300,7 @@ export function getWallPanelTexture(baseColor: string, trimColor: string): THREE
     // Wainscoting panels in lower third
     ctx.fillStyle = trimColor;
     ctx.fillRect(0, h * 0.68, w, 8);
-    ctx.strokeStyle = "rgba(29,29,31,0.18)";
+    ctx.strokeStyle = "rgba(29,29,31,0.32)";
     ctx.lineWidth = 3;
     for (let x = 16; x < w; x += 64) {
       ctx.strokeRect(x, h * 0.74, 48, h * 0.2);
