@@ -110,3 +110,45 @@ test("2D mode audits SVGs and builds render/review/sheet.png with --sheet", asyn
   expect(ff?.[1].at(-1)).toBe(join(dir, "render/review/sheet.png"));
   expect(readFileSync(join(dir, "render/review/index.md"), "utf8")).toContain("Scene review sheet (2D)");
 });
+
+test("2D scenes can be checked before the publisher adds metadata (make-video runs check-scenes before step 6)", async () => {
+  dir = mkdtempSync(join(tmpdir(), "check-scenes-nometa-"));
+  cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+  const p = join(dir, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  delete j.metadata;
+  mkdirSync(join(dir, "assets"), { recursive: true });
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><rect width="100" height="100"/></g></svg>';
+  writeFileSync(join(dir, "assets/s1.svg"), svg);
+  j.scenes[0].illustration = { file: "assets/s1.svg", alt: "test", motion: "impact-zoom" };
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  let seen: { metadata?: unknown } | undefined;
+  const t = deps(ok);
+  t.d.render2dStills = async (s, _d, stillsDir) => { seen = s; return [join(stillsDir, "s1_mid.png")]; };
+  expect(await main([p, "--sheet"], t.d)).toBe(0);
+  expect(t.errs).toEqual([]);
+  expect(seen?.metadata).toBeDefined();
+  expect(JSON.parse(readFileSync(p, "utf8")).metadata).toBeUndefined();
+});
+
+test("2D check also runs the joint check on illustration.actors (a detached hand fails before step 7)", async () => {
+  dir = mkdtempSync(join(tmpdir(), "check-scenes-joints-"));
+  cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+  const p = join(dir, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  mkdirSync(join(dir, "assets"), { recursive: true });
+  const S = 'stroke="#1D1D1F" stroke-width="7"';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><rect width="1080" height="1920" fill="#123"/>
+  <g id="char-1"><g id="char-1-body">
+    <g id="char-1-arm-l" data-pivot="420 730"><path d="M430 720 L380 740 L340 900 L360 980 L390 975 L400 900 L440 790 Z" fill="#EEE" ${S}/><circle cx="250" cy="1060" r="30" fill="#C88" ${S}/></g>
+    <g id="char-1-arm-r" data-pivot="660 730"><path d="M650 720 L700 740 L740 900 L720 980 L690 975 L680 900 L640 790 Z" fill="#EEE" ${S}/></g>
+    <g id="char-1-torso"><path d="M420 700 L660 700 L680 1100 L400 1100 Z" fill="#EEE" ${S}/></g>
+    <g id="char-1-head" data-pivot="540 700"><rect x="515" y="640" width="50" height="80" fill="#C88" ${S}/><circle cx="540" cy="560" r="90" fill="#C88" ${S}/></g>
+  </g></g></g></svg>`;
+  writeFileSync(join(dir, "assets/s1.svg"), svg);
+  j.scenes[0].illustration = { file: "assets/s1.svg", alt: "test", motion: "impact-zoom", actors: [{ id: "char-1" }] };
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  const t = deps(ok);
+  expect(await main([p], t.d)).toBe(1);
+  expect(t.out.join("\n")).toMatch(/illustration \(scene s1\): char-1-arm-l has 1 detached piece/);
+});

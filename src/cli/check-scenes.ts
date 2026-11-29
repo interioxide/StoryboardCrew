@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { validateIllustrationPath, validateSvg } from "../script/svg.js";
+import { actorJointErrors } from "../script/rigJoints.js";
 import { buildPlan } from "../render/plan.js";
 import { auditLines, blenderArgs, resolveBlenderBin } from "../render/blender.js";
 import { compileVideoStickers } from "../render/sticker.js";
@@ -62,7 +63,13 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   if (!existsSync(path)) { deps.err(`cannot read ${path}`); return 3; }
   let script: ScriptJson;
   try {
-    script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+    const raw = JSON.parse(readFileSync(path, "utf8"));
+    // make-video checks the scenes before the publisher (step 6) adds metadata: a placeholder is enough for the review sheet.
+    if (raw && typeof raw === "object" && raw.metadata === undefined) {
+      const topic = typeof raw.topic === "string" && raw.topic ? raw.topic : "review";
+      raw.metadata = { title: topic, description: topic, hashtags: [], thumbnailText: topic };
+    }
+    script = ScriptJsonSchema.parse(raw);
   } catch (e) {
     deps.err(`${path}: not a valid script.json (${(e as Error).message.split("\n")[0]})`);
     return 3;
@@ -87,7 +94,10 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
       if (pathErr) { deps.log(`illustration (scene ${s.id}): ${pathErr}`); failed++; continue; }
       const full = join(dir, s.illustration!.file);
       if (!existsSync(full)) { deps.log(`illustration (scene ${s.id}): missing file ${s.illustration!.file}`); failed++; continue; }
-      const errs = validateSvg(readFileSync(full, "utf8"));
+      const svgText = readFileSync(full, "utf8");
+      const errs = validateSvg(svgText);
+      // Same joint check as validate: each head/arm must connect at its data-pivot, with no detached pieces
+      for (const a of s.illustration!.actors ?? []) errs.push(...actorJointErrors(svgText, a.id));
       if (errs.length) { errs.forEach(e => deps.log(`illustration (scene ${s.id}): ${e}`)); failed++; }
     }
     if (failed) return 1;
