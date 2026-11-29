@@ -98,7 +98,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
-      <ThreeCanvas width={width} height={height} shadows camera={{ position: pose.pos, fov: pose.fov }}>
+      <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
         <CameraRig pose={pose} />
         <Environment3D
           environment={scene3d.environment}

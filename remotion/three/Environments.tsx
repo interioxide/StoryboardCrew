@@ -1,5 +1,7 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { useThree } from "@react-three/fiber";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import {
   getFacadeTexture,
@@ -8,68 +10,9 @@ import {
   getWallPanelTexture,
   type GroundKind,
 } from "./textures";
+import { moodFor } from "../lib/lighting";
 
 const INK = "#1D1D1F";
-
-type LightMood = {
-  skyZenith: string;
-  skyHorizon: string;
-  fog: string;
-  cloudTint: string;
-  ambient: string;
-  ambientIntensity: number;
-  key: string;
-  keyIntensity: number;
-  keyPos: [number, number, number];
-  fill: string;
-  fillIntensity: number;
-  rim: string;
-  rimIntensity: number;
-  litWindows: boolean;
-};
-
-const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
-  day: {
-    skyZenith: "#38BDF8", skyHorizon: "#E0F2FE", fog: "#D6EEFF", cloudTint: "#FFFFFF",
-    ambient: "#FFFFFF", ambientIntensity: 0.78,
-    key: "#FFF7ED", keyIntensity: 1.35, keyPos: [9, 14, 8],
-    fill: "#93C5FD", fillIntensity: 0.48,
-    rim: "#FEF3C7", rimIntensity: 0.55,
-    litWindows: false,
-  },
-  golden: {
-    skyZenith: "#FB923C", skyHorizon: "#FDE68A", fog: "#FDE2B8", cloudTint: "#FFF3D6",
-    ambient: "#FEF3C7", ambientIntensity: 0.72,
-    key: "#FDE68A", keyIntensity: 1.48, keyPos: [12, 8, 7],
-    fill: "#FDA4AF", fillIntensity: 0.5,
-    rim: "#FDE047", rimIntensity: 0.78,
-    litWindows: true,
-  },
-  night: {
-    skyZenith: "#0F172A", skyHorizon: "#1E3A5F", fog: "#16243D", cloudTint: "#64748B",
-    ambient: "#CBD5E1", ambientIntensity: 0.62,
-    key: "#93C5FD", keyIntensity: 1.25, keyPos: [-8, 12, 8],
-    fill: "#C4B5FD", fillIntensity: 0.58,
-    rim: "#38BDF8", rimIntensity: 0.9,
-    litWindows: true,
-  },
-  dramatic: {
-    skyZenith: "#1F1228", skyHorizon: "#4A2545", fog: "#2D1833", cloudTint: "#94788F",
-    ambient: "#FDE68A", ambientIntensity: 0.58,
-    key: "#FCA5A5", keyIntensity: 1.42, keyPos: [10, 11, 7],
-    fill: "#7DD3FC", fillIntensity: 0.58,
-    rim: "#FBBF24", rimIntensity: 0.95,
-    litWindows: true,
-  },
-  noir: {
-    skyZenith: "#0B1220", skyHorizon: "#23354F", fog: "#172336", cloudTint: "#7C8DA4",
-    ambient: "#E2E8F0", ambientIntensity: 0.56,
-    key: "#F8FAFC", keyIntensity: 1.5, keyPos: [-10, 13, 9],
-    fill: "#FCD34D", fillIntensity: 0.5,
-    rim: "#E2E8F0", rimIntensity: 0.95,
-    litWindows: true,
-  },
-};
 
 const ENV_GROUND: Record<Scene3dSpec["environment"], { color: string; kind: GroundKind }> = {
   city: { color: "#64748B", kind: "asphalt" },
@@ -108,13 +51,34 @@ export const InkBox: React.FC<{
   );
 };
 
+/** Offline image-based light (PMREM of three's built-in RoomEnvironment) plus per-mood ACES exposure. */
+const MoodEnvironment: React.FC<{ envIntensity: number; exposure: number }> = ({ envIntensity, exposure }) => {
+  const { gl, scene } = useThree();
+  const envTex = useMemo(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const tex = pmrem.fromScene(room, 0.04).texture;
+    pmrem.dispose();
+    return tex;
+  }, [gl]);
+  gl.toneMapping = THREE.ACESFilmicToneMapping;
+  gl.toneMappingExposure = exposure;
+  scene.environment = envTex;
+  scene.environmentIntensity = envIntensity;
+  useEffect(() => () => {
+    if (scene.environment === envTex) scene.environment = null;
+    envTex.dispose();
+  }, [scene, envTex]);
+  return null;
+};
+
 export const Environment3D: React.FC<{
   environment: Scene3dSpec["environment"];
   lighting: Scene3dSpec["lighting"];
   accentColor?: string;
   frame: number;
 }> = ({ environment, lighting, accentColor, frame }) => {
-  const mood = LIGHTING[lighting];
+  const mood = moodFor(lighting);
   const groundSpec = ENV_GROUND[environment];
   const cloudDrift = (frame * 0.012) % 18;
 
@@ -139,6 +103,7 @@ export const Environment3D: React.FC<{
 
   return (
     <>
+      <MoodEnvironment envIntensity={mood.envIntensity} exposure={mood.exposure} />
       <color attach="background" args={[mood.skyHorizon]} />
       <fog attach="fog" args={[mood.fog, 16, 46]} />
 
@@ -157,6 +122,7 @@ export const Environment3D: React.FC<{
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
         shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
         shadow-camera-near={1}
         shadow-camera-far={48}
         shadow-camera-left={-18}
