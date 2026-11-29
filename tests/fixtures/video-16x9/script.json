@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "slug": "landscape-smoke",
+  "topic": "Landscape 16:9 Smoke Fixture",
+  "format": "landscape-16x9",
+  "targetDurationSeconds": 60,
+  "visualMode": "2d",
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": { "text": "Why did London's great fire spread so fast across the timber city?", "measuredSeconds": 3.8 },
+  "narrationSeconds": 18.0,
+  "scenes": [
+    {
+      "id": "s1",
+      "role": "hook",
+      "narration": "Why did London's great fire spread so fast across the timber city?",
+      "template": "did-you-know",
+      "pose": "surprised",
+      "onScreenText": ["Why so fast?"],
+      "templateProps": { "text": "Why did London's great fire spread so fast?" },
+      "illustration": { "file": "assets/s1.svg", "alt": "Wide timber skyline at dusk", "motion": "zoom-in" }
+    },
+    {
+      "id": "s2",
+      "role": "body",
+      "narration": "A dry summer and a strong east wind pushed the flames from roof to roof across the narrow streets.",
+      "template": "comparison-split",
+      "pose": "talking",
+      "onScreenText": ["Dry summer", "Strong east wind"],
+      "templateProps": { "left": "Timber roofs", "right": "East gale" },
+      "sources": ["https://www.britannica.com/event/Great-Fire-of-London"]
+    },
+    {
+      "id": "s3",
+      "role": "outro",
+      "narration": "Follow for more.",
+      "template": "call-to-action",
+      "pose": "idle",
+      "onScreenText": ["Follow for more"],
+      "templateProps": { "text": "Follow for more." }
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": ["#history", "#london", "#architecture"],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}
