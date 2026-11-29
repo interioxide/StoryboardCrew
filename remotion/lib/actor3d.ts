@@ -13,6 +13,8 @@ export type Actor3dState = {
   prevAction: ActorAction;
   /** 0..1 blend progress from prevAction -> action after a reaction trigger. */
   actionBlend: number;
+  /** Face effect active now (spec.fx, overridden by the latest reaction that sets one). */
+  fx: CharacterSpec["fx"];
 };
 
 export type ActorPose2D3D = {
@@ -141,6 +143,7 @@ export function evaluateActor3d(
   let action: ActorAction = spec.action;
   let prevAction: ActorAction = spec.action;
   let actionBlend = 1;
+  let fx: CharacterSpec["fx"] = spec.fx;
 
   if (spec.reactions && spec.reactions.length > 0) {
     const sortedReactions = [...spec.reactions].sort((a, b) => a.atPct - b.atPct);
@@ -150,6 +153,7 @@ export function evaluateActor3d(
     for (const r of sortedReactions) {
       if (pct >= r.atPct) {
         if (r.expression) expression = r.expression;
+        if (r.fx) fx = r.fx;
         if (r.action && r.action !== action) {
           prevAction = action;
           action = r.action;
@@ -159,7 +163,7 @@ export function evaluateActor3d(
     }
   }
 
-  return { x, y, z, moveMode, stridePhase, facing, expression, action, prevAction, actionBlend };
+  return { x, y, z, moveMode, stridePhase, facing, expression, action, prevAction, actionBlend, fx };
 }
 
 type ActionPosture = {
@@ -381,3 +385,4 @@ const CHARACTER_SHADING: Record<Scene3dSpec["lighting"], { emissiveIntensity: nu
 export function characterShading(lighting: Scene3dSpec["lighting"]): { emissiveIntensity: number; tint: string } {
   return CHARACTER_SHADING[lighting];
 }
+

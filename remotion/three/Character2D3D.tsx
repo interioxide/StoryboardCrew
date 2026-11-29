@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { billboardYaw, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
+import { moodFor, rimLight } from "../lib/lighting";
+import { FaceFx3D } from "./FaceFx3D";
 import { isBlinking } from "../lib/motion";
 
 const INK = "#1D1D1F";
@@ -242,6 +244,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     [state.x, state.y, state.z],
   );
   const flipX = state.facing === "left" ? -1 : 1;
+  const rim = rimLight(lighting, moodFor(lighting).keyPos[0], flipX);
+  // Rim edge: a mood-coloured copy of a silhouette, nudged sideways just behind the ink outline.
+  const rimX = rim.side * rim.width;
   const hairStyle = spec.hair ?? (spec.costume === "crown" ? "crown" : spec.costume === "helmet" ? "helmet" : "short");
 
   // Exclusive costume details (never overlap suit tie with uniform sash).
@@ -288,6 +293,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
           {/* Torso (z = 0.0) */}
           <group position={[0, 0.5, 0]}>
+            <Flat2DPart w={0.88} h={1.06} r={0.24} color={rim.color} outline={false} castShadow={false} position={[rimX, 0, -0.012]} />
             <Flat2DPart w={0.88} h={1.06} r={0.24} color={outfit} />
             {isSuit && (
               <>
@@ -326,7 +332,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[-0.41, 0.42, -0.014]} />
             <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[0.41, 0.42, -0.014]} />
 
-            {/* Head silhouette */}
+            {/* Head silhouette (+ rim edge) */}
+            <Flat2DPart w={0.82} h={0.88} r={0.36} color={rim.color} outline={false} castShadow={false} position={[rimX, 0.42, -0.012]} />
             <Flat2DPart w={0.82} h={0.88} r={0.36} color={skin} position={[0, 0.42, 0]} />
 
             {/* Hair / Headgear */}
@@ -400,6 +407,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
             {/* Expressive Curved / Rhubarb Mouth */}
             <CurvedMouth2D mood={pose.mouthMood} w={pose.mouthWidth} h={pose.mouthHeight} open={pose.mouthOpen} />
+            <FaceFx3D fx={state.fx} frame={frame} />
           </group>
         </group>
       </group>

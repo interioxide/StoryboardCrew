@@ -80,3 +80,21 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
 export function moodFor(lighting: Scene3dSpec["lighting"]): LightMood {
   return LIGHTING[lighting];
 }
+
+/**
+ * Rim light edge for a flat character: on the side away from the key light (in the character's own
+ * mirrored space), in the mood's rim colour, thicker in dark moods.
+ */
+export function rimLight(
+  lighting: Scene3dSpec["lighting"],
+  keyPosX: number,
+  facingSign: 1 | -1,
+): { side: 1 | -1; color: string; width: number } {
+  const keySide = keyPosX >= 0 ? 1 : -1;
+  const dark = lighting === "night" || lighting === "dramatic" || lighting === "noir";
+  return {
+    side: (-keySide * facingSign) as 1 | -1,
+    color: LIGHTING[lighting].rim,
+    width: dark ? 0.035 : 0.02,
+  };
+}

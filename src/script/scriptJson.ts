@@ -19,11 +19,19 @@ export const ActorActionSchema = z.enum([
   "hold_prop", "run_panic", "celebrate", "sneak", "collapse", "peek_from_edge",
 ]);
 
+/** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
+export const CharacterFxSchema = z.enum([
+  "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
+  "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines", "face_flush",
+]);
+
 export const ActorReactionBeatSchema = z.object({
   /** Scene progress fraction (0..1) where the character switches action/expression to match the storyline. */
   atPct: z.number().min(0).max(1),
   action: ActorActionSchema.optional(),
   expression: ActorExpressionSchema.optional(),
+  /** Face effect that appears from this beat on. */
+  fx: CharacterFxSchema.optional(),
 });
 
 export const ActorChoreography3dBeatSchema = z.object({
@@ -47,10 +55,7 @@ export const CharacterSpecSchema = z.object({
   expression: ActorExpressionSchema.default("neutral"),
   action: ActorActionSchema.default("standing"),
   headAngle: z.enum(["head_front", "head_34L", "head_34R"]).default("head_front").optional(),
-  fx: z.enum([
-    "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
-    "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines",
-  ]).optional(),
+  fx: CharacterFxSchema.optional(),
   flipX: z.boolean().optional(),
   costume: z.enum(["none", "casual", "tunic", "toga", "suit", "labcoat", "armor", "uniform", "helmet", "crown", "explorer_hat"]).optional(),
   hair: z.enum(["short", "slick", "spiky", "long", "bob", "bald", "cap", "crown", "helmet"]).optional(),

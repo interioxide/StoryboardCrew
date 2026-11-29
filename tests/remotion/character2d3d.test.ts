@@ -74,3 +74,18 @@ test("characterShading glows less in dark moods so characters take the scene's l
   expect(characterShading("day")).toEqual({ emissiveIntensity: 0.12, tint: "#FFFFFF" });
   expect(characterShading("noir")).toEqual({ emissiveIntensity: 0.08, tint: "#DCE3EE" });
 });
+
+test("rimLight sits opposite the key light and is wider in dark moods", async () => {
+  const { rimLight } = await import("../../remotion/lib/lighting.js");
+  expect(rimLight("night", 8, 1).side).toBe(-1);
+  expect(rimLight("night", -8, 1).side).toBe(1);
+  expect(rimLight("night", 8, -1).side).toBe(1);
+  expect(rimLight("night", 8, 1).width).toBeGreaterThan(rimLight("day", 8, 1).width);
+  expect(rimLight("night", 8, 1).color).toBe("#38BDF8");
+});
+
+test("characters and reaction beats accept fx including face_flush", async () => {
+  const { CharacterSpecSchema } = await import("../../src/script/scriptJson.js");
+  expect(CharacterSpecSchema.safeParse({ role: "citizen", fx: "face_flush" }).success).toBe(true);
+  expect(CharacterSpecSchema.safeParse({ role: "citizen", reactions: [{ atPct: 0.5, fx: "sweat_drop" }] }).success).toBe(true);
+});
