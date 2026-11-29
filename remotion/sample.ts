@@ -18,6 +18,16 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 12
 
 /** Default props so Studio opens without a plan (no audio). */
 export const SAMPLE_PLAN: RenderPlan = {
+  format: "short-9x16",
+  layout: {
+    orientation: "portrait",
+    headline: { top: 220, left: 60, width: 960, height: 220 },
+    stage: { top: 280, left: 0, width: 1080, height: 1060 },
+    content: { top: 260, left: 80, width: 920, height: 660 },
+    mascot: { left: 690, top: 840, size: 330 },
+    captions: { top: 1330, left: 60, right: 140, height: 260 },
+    scrim: false,
+  },
   width: 1080, height: 1920, fps: 30, durationFrames: 180, visualMode: "2d", tightenedPercent: 0,
   sfx: [], music: null, sfxVolume: 0, thumbnailText: "$15M vs $5 Trillion",
   heroIllustration: { svg: SAMPLE_SVG, bgColor: "#7FD1FF" },

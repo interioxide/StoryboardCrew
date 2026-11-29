@@ -3,6 +3,7 @@ import { loadStyleBible } from "../../src/config/styleBible.js";
 import { loadLicenseLedger } from "../../src/assets/licenses.js";
 import { contrastRatio, evaluateQa, formatQaReportMarkdown } from "../../src/qa/validate.js";
 import type { RenderPlan } from "../../src/render/types.js";
+import { LAYOUT_9x16 } from "../../src/render/layout.js";
 import type { ScriptJson } from "../../src/script/scriptJson.js";
 
 const styleBible = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
@@ -26,6 +27,7 @@ function sampleInputs() {
     metadata: { title: "Rome's Self-Healing Concrete", description: "Test\n\nSources:\n- https://news.mit.edu/2023/roman-concrete-durability-lime-casts-0106", hashtags: ["#shorts", "#history", "#rome"], thumbnailText: "SELF HEALING?" },
   };
   const plan: RenderPlan = {
+    format: "short-9x16", layout: LAYOUT_9x16,
     width: 1080, height: 1920, fps: 30, durationFrames: 900, visualMode: "2d", presentation: "cinematic",
     styleBible,
     scenes: [

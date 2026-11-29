@@ -5,7 +5,8 @@ import { parseTaggedNarration } from "../script/tags.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
-import { FORMAT, FIT_FRAMES, MAX_FRAMES } from "./format.js";
+import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
+import { layoutFor } from "./layout.js";
 import { paginate } from "./captions.js";
 import { NarrationTooLongError } from "./errors.js";
 import type { OutroStyle, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
@@ -187,8 +188,11 @@ export function buildPlan(
     ? { startFrame: Math.max(lastScene.startFrame, start - FOLLOW_BADGE_FRAMES), text: followText }
     : undefined;
 
+  const frame = frameFor(script.format);
   return {
-    ...FORMAT,
+    ...frame,
+    format: script.format,
+    layout: layoutFor(script.format, styleBible),
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),
     ...(followText ? { channelName: followText } : {}),

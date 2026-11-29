@@ -207,13 +207,15 @@ export const SceneSchema = z.object({
   rehook: z.boolean().optional(),
 });
 
+export type VideoFormat = "short-9x16" | "landscape-16x9";
+
 export const ScriptJsonSchema = z.object({
   version: z.literal(1),
   slug: z.string().min(1),
   /** Channel this video belongs to (channels/<id>/). Omitted = the default channel. */
   channel: z.string().regex(CHANNEL_ID_RE).optional(),
   topic: z.string().min(1),
-  format: z.literal("short-9x16"),
+  format: z.enum(["short-9x16", "landscape-16x9"]).default("short-9x16"),
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
   visualMode: z.enum(["2d", "3d", "2.5d"]).default("2d"),

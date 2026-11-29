@@ -1,5 +1,5 @@
 import type { StyleBible } from "../config/styleBibleTypes.js";
-import type { CharacterSpec, GeoMapSpec, IllustrationActorSpec, IllustrationSpec, Scene3dSpec } from "../script/scriptJson.js";
+import type { CharacterSpec, GeoMapSpec, IllustrationActorSpec, IllustrationSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
@@ -81,7 +81,22 @@ export type OutroStyle = "pill" | "logo" | "host";
 /** What the outro scene needs from the channel. `host` is the channel's host puppet with its host.json look applied. */
 export type PlanOutro = { style: OutroStyle; followLabel: string; tagline?: string; host?: CharacterSpec };
 
+export type Region = { top: number; left: number; width: number; height: number };
+
+/** Where each part of the frame sits for this format; computed in the plan so Remotion reads data. */
+export type PlanLayout = {
+  orientation: "portrait" | "landscape";
+  headline: Region;
+  stage: Region;
+  content: Region;
+  mascot: { left: number; top: number; size: number };
+  captions: { top: number; left: number; right: number; height: number };
+  scrim: boolean;
+};
+
 export type RenderPlan = {
+  format: VideoFormat;
+  layout: PlanLayout;
   width: number;
   height: number;
   fps: number;

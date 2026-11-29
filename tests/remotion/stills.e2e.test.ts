@@ -6,6 +6,7 @@ import { alignWords } from "../../src/render/align.js";
 import { paginate } from "../../src/render/captions.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
 import type { RenderPlan, ScenePlan } from "../../src/render/types.js";
+import { LAYOUT_9x16 } from "../../src/render/layout.js";
 import { tmp } from "../render/helpers.js";
 
 const SCENES: [string, Record<string, unknown>, string][] = [
@@ -39,6 +40,7 @@ test.skipIf(process.env.RENDER_E2E !== "1")("every template, every pose and the 
     };
   });
   const plan: RenderPlan = {
+    format: "short-9x16", layout: LAYOUT_9x16,
     width: 1080, height: 1920, fps: 30, durationFrames: 9 * 90, visualMode: "2d", scenes, sfx: [], music: null, sfxVolume: 0,
     style: DEFAULT_STYLE, thumbnailText: "$15M vs $5 Trillion: the deal Sega regrets most of all time, really", tightenedPercent: 0,
   };
