@@ -30,13 +30,17 @@ export const LookAtSchema = z.union([z.literal("camera"), z.literal("speaker"), 
 
 export const ActorReactionBeatSchema = z.object({
   /** Scene progress fraction (0..1) where the character switches action/expression to match the storyline. */
-  atPct: z.number().min(0).max(1),
+  atPct: z.number().min(0).max(1).optional(),
+  /** Or: 0-based index of the narration word (tags excluded) the reaction lands on; resolved to atPct at plan time. */
+  atWord: z.number().int().min(0).optional(),
   action: ActorActionSchema.optional(),
   expression: ActorExpressionSchema.optional(),
   /** Face effect that appears from this beat on. */
   fx: CharacterFxSchema.optional(),
   /** Gaze target from this beat on. */
   lookAt: LookAtSchema.optional(),
+}).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
+  message: "a reaction needs exactly one of atPct or atWord",
 });
 
 export const ActorChoreography3dBeatSchema = z.object({

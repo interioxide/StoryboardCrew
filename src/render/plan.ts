@@ -64,6 +64,32 @@ function outroHost(host: HostLook): CharacterSpec {
 }
 
 /** The whole render, decided up front. Pure: same inputs, same plan. */
+/** Lead so a word-timed reaction's anticipation reads before the word lands. */
+const REACTION_LEAD_FRAMES = 4;
+
+/** Resolves every reaction's `atWord` to `atPct` (4 frames before the word's start); atPct beats pass through. */
+export function resolveReactionTimes(
+  characters: CharacterSpec[],
+  words: { startMs: number }[],
+  durationFrames: number,
+  fps: number,
+): CharacterSpec[] {
+  return characters.map(c => {
+    if (!c.reactions?.some(r => r.atWord !== undefined)) return c;
+    return {
+      ...c,
+      reactions: c.reactions.map(r => {
+        if (r.atWord === undefined) return r;
+        const { atWord, ...rest } = r;
+        if (words.length === 0) return { ...rest, atPct: 0 };
+        const w = words[Math.min(atWord, words.length - 1)]!;
+        const f = (w.startMs / 1000) * fps - REACTION_LEAD_FRAMES;
+        return { ...rest, atPct: Math.max(0, Math.min(1, f / Math.max(1, durationFrames - 1))) };
+      }),
+    };
+  });
+}
+
 export function buildPlan(
   script: ScriptJson,
   style: Style,
@@ -119,7 +145,7 @@ export function buildPlan(
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
       ...(s.scene3d ? { scene3d: s.scene3d } : {}),
-      characters: applyHostLook(s.characters ?? [], host),
+      characters: resolveReactionTimes(applyHostLook(s.characters ?? [], host), a.words, durationFrames, FORMAT.fps),
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.transition ? { transition: s.transition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),

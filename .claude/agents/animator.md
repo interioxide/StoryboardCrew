@@ -14,6 +14,9 @@ Match the reference cartoon short (see `docs/superpowers/specs/2026-11-29-refere
 - `videos/<channel>/<slug>/style-bible.md` and `videos/<channel>/<slug>/script.json`.
 - `channels/<id>/style_bible.yaml`, `config/rig.json`, `config/expressions.yaml`, `config/poses.yaml`.
 
+## Word-timed reactions
+For 3D characters, time reaction beats to the stressed word with `atWord` (0-based narration word index, tags excluded). The renderer lands the change 4 frames early with an anticipation dip and an overshoot, so the reaction reads on the word.
+
 ## May Edit
 - `videos/<channel>/<slug>/script.json` (`camera`, `characters`, `transition`, `fx`, `rehook`, and `illustration.motion` fields ONLY — never change `narration` or `metadata`).
 

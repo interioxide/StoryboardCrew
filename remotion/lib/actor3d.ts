@@ -166,7 +166,8 @@ function evaluateActor3dCore(
   let lookAt: string | undefined = spec.lookAt;
 
   if (spec.reactions && spec.reactions.length > 0) {
-    const sortedReactions = [...spec.reactions].sort((a, b) => a.atPct - b.atPct);
+    // atWord beats are resolved to atPct by the render plan; an unresolved one starts at 0.
+    const sortedReactions = spec.reactions.map(r => ({ ...r, atPct: r.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
     const sceneDurSec = Math.max(0.5, durationFrames / Math.max(1, fps));
     const blendSpanPct = Math.min(0.15, 0.28 / sceneDurSec);
 

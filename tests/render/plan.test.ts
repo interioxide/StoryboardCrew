@@ -171,3 +171,17 @@ test("buildPlan carries the channel outro, with the host look applied to the out
 test("buildPlan without an outro config has no outro block", () => {
   expect(buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null).outro).toBeUndefined();
 });
+
+test("resolveReactionTimes lands an atWord reaction 4 frames before its word", async () => {
+  const { resolveReactionTimes } = await import("../../src/render/plan.js");
+  const words = [{ startMs: 0 }, { startMs: 400 }, { startMs: 900 }];
+  const chars = [{ role: "citizen", reactions: [{ atWord: 2, expression: "shocked" }] }] as any;
+  const out = resolveReactionTimes(chars, words, 90, 30);
+  expect(out[0]!.reactions![0]!.atPct).toBeCloseTo((27 - 4) / 89, 6);
+  const clamped = resolveReactionTimes([{ role: "citizen", reactions: [{ atWord: 9 }] }] as any, words, 90, 30);
+  expect(clamped[0]!.reactions![0]!.atPct).toBeCloseTo((27 - 4) / 89, 6);
+  const empty = resolveReactionTimes([{ role: "citizen", reactions: [{ atWord: 1 }] }] as any, [], 90, 30);
+  expect(empty[0]!.reactions![0]!.atPct).toBe(0);
+  const pctKept = resolveReactionTimes([{ role: "citizen", reactions: [{ atPct: 0.3 }] }] as any, words, 90, 30);
+  expect(pctKept[0]!.reactions![0]!.atPct).toBe(0.3);
+});

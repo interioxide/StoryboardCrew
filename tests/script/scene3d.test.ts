@@ -107,3 +107,16 @@ test("characters and reaction beats accept lookAt; scripts without it still pars
   expect(chars[1]!.lookAt).toBe("hero");
   expect(chars[1]!.reactions![0]!.lookAt).toBe("speaker");
 });
+
+test("a reaction beat needs exactly one of atPct or atWord", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const withBeat = (beat: object) => {
+    const j = structuredClone(base);
+    j.scenes[0].characters = [{ role: "citizen", reactions: [beat] }];
+    return ScriptJsonSchema.safeParse(j).success;
+  };
+  expect(withBeat({ atWord: 3, expression: "shocked" })).toBe(true);
+  expect(withBeat({ atPct: 0.5, expression: "shocked" })).toBe(true);
+  expect(withBeat({ atPct: 0.5, atWord: 3 })).toBe(false);
+  expect(withBeat({ expression: "shocked" })).toBe(false);
+});
