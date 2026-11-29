@@ -286,3 +286,16 @@ test("characters move continuously across a cut (they run on the scene clock)", 
   const cut = Math.round(0.4 * 89);
   expect(Math.abs(evaluateActor3d(walker, cut, 90, 30).x - evaluateActor3d(walker, cut - 1, 90, 30).x)).toBeLessThan(0.05 * 6);
 });
+
+test("emphasisPunch rises over 3 frames, holds 6, decays over 10", async () => {
+  const { emphasisPunch } = await import("../../remotion/lib/camera3d.js");
+  expect(emphasisPunch(10, [10])).toBe(0);
+  expect(emphasisPunch(13, [10])).toBe(1);
+  expect(emphasisPunch(19, [10])).toBe(1);
+  const d = emphasisPunch(24, [10]);
+  expect(d).toBeGreaterThan(0);
+  expect(d).toBeLessThan(1);
+  expect(emphasisPunch(40, [10])).toBe(0);
+  expect(emphasisPunch(13, [0, 10])).toBe(1);
+  expect(camera3dPose("dolly-in", 30, 90, 0, { punch: 1 }).fov).toBeLessThan(camera3dPose("dolly-in", 30, 90, 0, { punch: 0 }).fov);
+});

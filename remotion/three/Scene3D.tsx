@@ -5,7 +5,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { actorKey, evaluateActor3d, gazeTarget, shouldCharacterLipSync } from "../lib/actor3d";
-import { activeShot, camera3dPose, frameSubjects, keepLineSide, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
+import { activeShot, camera3dPose, emphasisPunch, frameSubjects, keepLineSide, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
@@ -74,11 +74,13 @@ export type Scene3DProps = {
   staticMode?: boolean;
   /** Scene id; seeds the handheld drift so scenes don't share one wobble. */
   sceneId?: string;
+  /** Scene frames where emphasised narration words start (subtle camera punch-in). */
+  emphasisFrames?: number[];
 };
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 export const Scene3D: React.FC<Scene3DProps> = ({
-  scene3d, characters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId,
+  scene3d, characters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [],
 }) => {
   const rawFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -137,6 +139,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       ...(INDOOR_ENVIRONMENTS.has(scene3d.environment) ? { backWallZ: -8.5 } : {}),
       shot: sh.shot,
       handheld: staticMode ? 0 : scene3d.handheld,
+      punch: staticMode ? 0 : emphasisPunch(sf, emphasisFrames),
       fps,
       ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
     });

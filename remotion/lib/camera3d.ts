@@ -26,6 +26,8 @@ export type Camera3dOptions = {
   minDistance?: number;
   /** Height of the tallest character's head centre; portrait framing puts it on the upper third. */
   headY?: number;
+  /** 0..1 emphasis punch-in (emphasisPunch); narrows the lens by up to 7%. */
+  punch?: number;
   /** Per-scene seed (scene id) that offsets the handheld drift phase. */
   seed?: string;
   /** Indoor back wall z (office/lab/diner/courtroom); the camera stays 0.6 in front of its face. */
@@ -413,7 +415,7 @@ export function camera3dPose(
   return {
     pos,
     lookAt,
-    fov: Math.max(24, Math.min(72, fov + fovAdjust)),
+    fov: Math.max(24, Math.min(72, fov + fovAdjust)) * (1 - 0.07 * Math.max(0, Math.min(1, opts.punch ?? 0))),
     roll,
     up: camera === "top-down" ? [0, 0, -1] : [0, 1, 0],
   };
@@ -478,4 +480,26 @@ export function keepLineSide(
   const sp = lineSide(a, b, prevPos);
   const sn = lineSide(a, b, nextPos);
   return sp !== 0 && sn !== 0 && sp !== sn ? mirrorAcrossLine(nextPos, a, b) : nextPos;
+}
+
+const PUNCH_RISE = 3;
+const PUNCH_HOLD = 6;
+const PUNCH_DECAY = 10;
+
+/** Punch-in amount (0..1) at `frame` for words emphasised at `emphasisFrames`: rise 3, hold 6, ease-out decay 10; overlaps take the max. */
+export function emphasisPunch(frame: number, emphasisFrames: number[]): number {
+  let best = 0;
+  for (const e of emphasisFrames) {
+    const t = frame - e;
+    let v = 0;
+    if (t <= 0) v = 0;
+    else if (t < PUNCH_RISE) v = t / PUNCH_RISE;
+    else if (t <= PUNCH_RISE + PUNCH_HOLD) v = 1;
+    else if (t < PUNCH_RISE + PUNCH_HOLD + PUNCH_DECAY) {
+      const u = (t - PUNCH_RISE - PUNCH_HOLD) / PUNCH_DECAY;
+      v = 1 - (1 - (1 - u) * (1 - u)); // ease-out
+    }
+    best = Math.max(best, v);
+  }
+  return best;
 }

@@ -65,6 +65,10 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           talking={speakingNow}
           mouthShape={mouthShape}
           sceneId={scene.id}
+          emphasisFrames={(scene.emphasisWordIndices ?? []).flatMap(i => {
+            const w = scene.words[i];
+            return w ? [Math.round((w.startMs / 1000) * fps)] : [];
+          })}
         />
       ) : scene.geoMap ? (
         <GeoMap
