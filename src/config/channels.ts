@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
-import { CHANNEL_ID_RE } from "../script/scriptJson.js";
+import { CHANNEL_ID_RE, type VideoFormat } from "../script/scriptJson.js";
 import { type ChannelConfig, VOICE_ENGINES, type Voice, loadChannel } from "./channel.js";
 import { ConfigError } from "./errors.js";
 import { type HostLook, loadHostLook } from "./host.js";
@@ -74,6 +74,20 @@ function scriptJsonChannel(videoDir: string): string | undefined {
 export function briefChannel(videoDir: string): string | undefined {
   const p = join(videoDir, "brief.md");
   return existsSync(p) ? readBriefChannel(readFileSync(p, "utf8")) : undefined;
+}
+
+/** The brief.md Format: line of a video dir: "16:9" → landscape-16x9, "9:16" → short-9x16, absent → undefined. */
+export function readBriefFormat(briefMd: string | undefined): VideoFormat | undefined {
+  const raw = briefMd?.match(/^[*_]*Format\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim();
+  if (raw === undefined) return undefined;
+  if (raw === "16:9") return "landscape-16x9";
+  if (raw === "9:16") return "short-9x16";
+  throw new ConfigError(`brief.md: Format: "${raw}" is not a format (use "Format: 16:9" or "Format: 9:16")`);
+}
+
+export function briefFormat(videoDir: string): VideoFormat | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefFormat(readFileSync(p, "utf8")) : undefined;
 }
 
 /** A video's channel: script.json `channel` → brief.md `Channel:` → its videos/<channel>/ folder → default. A named but missing channel throws. */

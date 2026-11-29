@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { frameFor } from "../../src/render/format.js";
 import { actorJointErrors } from "../../src/script/rigJoints.js";
 
 const S = 'stroke="#1D1D1F" stroke-width="7"';
@@ -44,4 +45,10 @@ test("a head or arm without data-pivot is reported", () => {
   expect(actorJointErrors(rig({ headPivot: "none" }), "char-1")).toEqual([
     'char-1-head has no data-pivot: put data-pivot="X Y" at its neck base (SVG viewBox coordinates)',
   ]);
+});
+
+test("the frame argument defaults to 9:16 and a 16:9 frame still checks a rig that has its viewBox", () => {
+  const wide = rig().replace('viewBox="0 0 1080 1920"', 'viewBox="0 0 1920 1080"');
+  expect(actorJointErrors(rig(), "char-1")).toEqual(actorJointErrors(rig(), "char-1", frameFor("short-9x16")));
+  expect(actorJointErrors(wide, "char-1", frameFor("landscape-16x9"))).toBeInstanceOf(Array);
 });

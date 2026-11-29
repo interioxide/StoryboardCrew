@@ -267,3 +267,34 @@ test("a declared actor whose hand floats off its arm fails validation (joint che
     /illustration \(scene s2\): char-1-arm-l has 1 detached piece/,
   );
 });
+
+// --- 16:9 rules
+const WIDE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><g id="layer-main"><rect width="100" height="100"/></g></svg>`;
+const TALL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><rect width="100" height="100"/></g></svg>`;
+const wideErrs = (mut: (j: any) => void, assets: Record<string, string> = {}) => {
+  const j = okJson(), md = approvedMd();
+  j.format = "landscape-16x9";
+  j.targetDurationSeconds = 120;
+  mut(j);
+  return checkScriptJson(j, { channel, templates, scriptMd: md, researchMd, readAsset: rel => assets[rel] ?? null });
+};
+const withIllus = (j: any) => { j.scenes[1].illustration = { file: "assets/s2.svg", alt: "map" }; };
+test("16:9 illustration viewBox must be 0 0 1920 1080", () => {
+  has(wideErrs(withIllus, { "assets/s2.svg": TALL_SVG }), /viewBox must be "0 0 1920 1080" for a 16:9 video/);
+  expect(wideErrs(withIllus, { "assets/s2.svg": WIDE_SVG }).filter(e => /viewBox/.test(e))).toEqual([]);
+});
+test("16:9 needs an outro scene", () => {
+  has(wideErrs(j => { j.scenes.pop(); }), /^16:9 videos need an outro scene \(no looping ending\)$/);
+  expect(wideErrs(() => {}).filter(e => /outro scene \(no looping/.test(e))).toEqual([]);
+});
+test("16:9 needs targetDurationSeconds", () => {
+  has(wideErrs(j => { delete j.targetDurationSeconds; }), /^16:9 videos need targetDurationSeconds \(no 60 s default\)$/);
+});
+test("9:16 gets none of the 16:9 rules", () => {
+  const e = jsonErrs(j => { j.scenes.pop(); });
+  expect(e.filter(m => /16:9/.test(m))).toEqual([]);
+  const j = okJson(), md = approvedMd();
+  withIllus(j);
+  const errs = checkScriptJson(j, { channel, templates, scriptMd: md, researchMd, readAsset: () => TALL_SVG });
+  expect(errs.filter(m => /16:9/.test(m))).toEqual([]);
+});

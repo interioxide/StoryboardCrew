@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { briefChannel, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
 import { tagalogWarnings } from "../script/tagalog.js";
+import type { VideoFormat } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
@@ -36,6 +37,14 @@ export function channelConsistencyErrors(scriptChannel: string | undefined, brie
   return errs;
 }
 
+const FORMAT_LABEL: Record<VideoFormat, string> = { "short-9x16": "9:16", "landscape-16x9": "16:9" };
+
+/** script.json's format must agree with brief.md Format: (absent in the brief = no claim). */
+export function formatConsistencyErrors(scriptFormat: VideoFormat, briefF?: VideoFormat): string[] {
+  if (briefF === undefined || briefF === scriptFormat) return [];
+  return [`script.json format "${scriptFormat}" does not match brief.md Format: ${FORMAT_LABEL[briefF]}`];
+}
+
 /** All errors for a script.json (reads the sibling script.md and research.md). Throws on unreadable files or bad config. */
 export function validateScriptJsonFile(path: string, channelsRoot?: string): string[] {
   const dir = dirname(path);
@@ -51,6 +60,9 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   const readAsset = (rel: string) => (existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : null);
   const scriptChannel = (json as { channel?: unknown } | null)?.channel;
   const consistency = channelConsistencyErrors(typeof scriptChannel === "string" ? scriptChannel : undefined, briefChannel(dir), folderChannel(dir));
+  const rawFormat = (json as { format?: unknown } | null)?.format;
+  const scriptFormat: VideoFormat = rawFormat === "landscape-16x9" ? "landscape-16x9" : "short-9x16";
+  consistency.push(...formatConsistencyErrors(scriptFormat, briefFormat(dir)));
   return [...consistency, ...checkScriptJson(json, {
     channel: loadVideoChannel(dir, channelsRoot).channel,
     templates: loadTemplates(),

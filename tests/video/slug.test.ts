@@ -78,3 +78,19 @@ test("new-video puts each channel's videos in videos/<channel>/, and slugs are u
   expect(existsSync(join(root, "videos/wizzy-tl/rizal/brief.md"))).toBe(true);
   expect(existsSync(join(root, "videos/wizzy-en/rizal-2/brief.md"))).toBe(true);
 });
+
+test("new-video --format 16:9 records Format: 16:9; 9:16 and no flag record nothing", () => {
+  const root = mkdtempSync(join(tmpdir(), "nv-"));
+  const d = (err: string[] = []) => ({ root, today: "2026-11-29", log: () => {}, err: (s: string) => err.push(s) });
+  expect(main(["Wide", "--format", "16:9"], d())).toBe(0);
+  expect(readFileSync(join(root, "videos/wizzy-en/wide/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Wide\nMode: 2d\nChannel: wizzy-en\nFormat: 16:9\nDate: 2026-11-29\n");
+  expect(main(["Wider", "--format=16:9"], d())).toBe(0);
+  expect(readFileSync(join(root, "videos/wizzy-en/wider/brief.md"), "utf8")).toContain("Format: 16:9\n");
+  expect(main(["Tall", "--format", "9:16"], d())).toBe(0);
+  expect(readFileSync(join(root, "videos/wizzy-en/tall/brief.md"), "utf8")).not.toContain("Format:");
+  expect(main(["Plain"], d())).toBe(0);
+  expect(readFileSync(join(root, "videos/wizzy-en/plain/brief.md"), "utf8")).not.toContain("Format:");
+  const err: string[] = [];
+  expect(main(["Bad", "--format", "4:3"], d(err))).toBe(1);
+  expect(err.join()).toContain("9:16|16:9");
+});

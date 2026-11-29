@@ -1,4 +1,5 @@
 import { Resvg } from "@resvg/resvg-js";
+import { frameFor } from "../render/format.js";
 
 /**
  * Joint check for rigged 2D actors (`char-N-body` with torso / head / arm-l / arm-r).
@@ -41,8 +42,10 @@ function gElements(svg: string): { tags: Tag[]; ancestorsOf: Map<Tag, Tag[]> } {
 
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i"))?.[1];
 
-function svgShell(svg: string): { open: string; defs: string } {
-  const open = svg.match(/<svg\b[^>]*>/i)?.[0] ?? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">';
+type Frame = { width: number; height: number };
+
+function svgShell(svg: string, frame: Frame): { open: string; defs: string } {
+  const open = svg.match(/<svg\b[^>]*>/i)?.[0] ?? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${frame.width} ${frame.height}">`;
   const defs = [...svg.matchAll(/<(defs|style)\b[\s\S]*?<\/\1>/gi)].map(m => m[0]).join("\n");
   return { open, defs };
 }
@@ -72,10 +75,10 @@ function isolate(svg: string, id: string, drop: string[] = []): { markup: string
 
 type Mask = { w: number; h: number; on: Uint8Array; count: number };
 
-function render(svg: string, markup: string): Mask {
-  const { open, defs } = svgShell(svg);
-  const vb = (attr(open, "viewBox") ?? "0 0 1080 1920").split(/[\s,]+/).map(Number);
-  const width = Math.round((vb[2] ?? 1080) * SCALE);
+function render(svg: string, markup: string, frame: Frame): Mask {
+  const { open, defs } = svgShell(svg, frame);
+  const vb = (attr(open, "viewBox") ?? `0 0 ${frame.width} ${frame.height}`).split(/[\s,]+/).map(Number);
+  const width = Math.round((vb[2] ?? frame.width) * SCALE);
   const doc = `${open}${defs}${markup}</svg>`;
   const img = new Resvg(doc, { fitTo: { mode: "width", value: width }, background: "rgba(0,0,0,0)", font: { loadSystemFonts: false } }).render();
   const px = img.pixels;
@@ -124,11 +127,11 @@ const JOINTS = [
 ] as const;
 
 /** Joint problems for one actor id (e.g. "char-1"), as human-readable lines. */
-export function actorJointErrors(svg: string, actorId: string): string[] {
+export function actorJointErrors(svg: string, actorId: string, frame: Frame = frameFor("short-9x16")): string[] {
   const errs: string[] = [];
   const torso = isolate(svg, `${actorId}-torso`);
   if (!torso) return errs; // nesting/presence is checked elsewhere
-  const torsoMask = render(svg, torso.markup);
+  const torsoMask = render(svg, torso.markup, frame);
   for (const j of JOINTS) {
     const id = `${actorId}-${j.part}`;
     const part = isolate(svg, id, j.drop.map(d => `${actorId}-${d}`));
@@ -138,7 +141,7 @@ export function actorJointErrors(svg: string, actorId: string): string[] {
       continue;
     }
     const at = `${part.pivot.x} ${part.pivot.y}`;
-    const mask = render(svg, part.markup);
+    const mask = render(svg, part.markup, frame);
     if (mask.count === 0) continue;
     if (!nearPivot(mask, part.pivot))
       errs.push(`${id} is not drawn at its ${j.what} (data-pivot ${at}): it floats away from the body; extend it to the joint or move data-pivot onto it`);

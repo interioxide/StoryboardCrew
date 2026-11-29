@@ -1,3 +1,5 @@
+import { frameFor } from "../render/format.js";
+import type { VideoFormat } from "./scriptJson.js";
 const ASSET_PATH_RE = /^assets\/[a-z0-9._-]+\.svg$/i;
 
 /** Returns an error message if `relPath` is not a clean `assets/<file>.svg` path, else null. */
@@ -10,7 +12,9 @@ export function validateIllustrationPath(relPath: string): string | null {
 }
 
 /** Validates that `svg` is a safe, self-contained static SVG with a viewBox. */
-export function validateSvg(svg: string): string[] {
+export function validateSvg(svg: string, format: VideoFormat = "short-9x16"): string[] {
+  const frame = frameFor(format);
+  const wantVb = `0 0 ${frame.width} ${frame.height}`;
   const errs: string[] = [];
   const s = svg.trim().replace(/^(?:<\?xml[\s\S]*?\?>\s*|<!--[\s\S]*?-->\s*)*/i, "");
   if (!/^<svg\b[^>]*>/i.test(s) || !/<\/svg>\s*$/i.test(s)) {
@@ -18,7 +22,12 @@ export function validateSvg(svg: string): string[] {
   }
   const openTag = s.match(/^<svg\b[^>]*>/i)?.[0] ?? "";
   if (openTag && !/\bviewBox\s*=\s*["'][^"']+["']/i.test(openTag)) {
-    errs.push('root <svg> must define a viewBox (e.g. viewBox="0 0 1080 1200")');
+    errs.push(format === "landscape-16x9"
+      ? `root <svg> must define a viewBox (viewBox="${wantVb}" for a 16:9 video)`
+      : 'root <svg> must define a viewBox (e.g. viewBox="0 0 1080 1200")');
+  } else if (openTag && format === "landscape-16x9") {
+    const vb = openTag.match(/\bviewBox\s*=\s*["']([^"']+)["']/i)?.[1]?.trim().split(/[\s,]+/).join(" ");
+    if (vb !== wantVb) errs.push(`viewBox must be "${wantVb}" for a 16:9 video (got "${vb}")`);
   }
   if (/<script\b/i.test(s)) errs.push("forbidden <script> element");
   if (/<foreignObject\b/i.test(s)) errs.push("forbidden <foreignObject> element");

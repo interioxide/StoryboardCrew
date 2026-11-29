@@ -119,3 +119,17 @@ test("Tagalog channels print grammar warnings (non-blocking) from docs/TAGALOG_G
   main([p], { log: s => out2.push(s), err: s => out2.push(s) });
   expect(out2.join("\n")).not.toContain("warn tagalog");
 });
+test("formatConsistencyErrors compares script.json format with brief.md", async () => {
+  const { formatConsistencyErrors } = await import("../../src/cli/validate.js");
+  expect(formatConsistencyErrors("short-9x16", "landscape-16x9")).toEqual(['script.json format "short-9x16" does not match brief.md Format: 16:9']);
+  expect(formatConsistencyErrors("landscape-16x9", "short-9x16")).toEqual(['script.json format "landscape-16x9" does not match brief.md Format: 9:16']);
+  expect(formatConsistencyErrors("landscape-16x9", "landscape-16x9")).toEqual([]);
+  expect(formatConsistencyErrors("short-9x16", undefined)).toEqual([]);
+});
+test("brief.md Format: 16:9 with a 9:16 script.json is reported", () => {
+  const dir = copyFixture(true);
+  writeFileSync(join(dir, "brief.md"), "Format: 16:9\n");
+  const r = run(join(dir, "script.json"));
+  expect(r.code).toBe(1);
+  expect(r.out).toContain('script.json format "short-9x16" does not match brief.md Format: 16:9');
+});

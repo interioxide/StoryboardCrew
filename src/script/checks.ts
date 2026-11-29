@@ -5,6 +5,7 @@ import { checkTemplateProps } from "../render/templateProps.js";
 import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
 import { ScriptJsonSchema } from "./scriptJson.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
+import { frameFor } from "../render/format.js";
 import { validateIllustrationPath, validateSvg } from "./svg.js";
 import { validateBlenderModule, validateBlenderPath, validateBlenderScript } from "./blender.js";
 
@@ -142,6 +143,11 @@ export function checkScriptJson(
   });
   if (!d.scenes.some(s => s.role === "body")) errs.push("script.json needs at least one body scene");
 
+  if (d.format === "landscape-16x9") {
+    if (!d.scenes.some(s => s.role === "outro")) errs.push("16:9 videos need an outro scene (no looping ending)");
+    if (targetDur === undefined) errs.push("16:9 videos need targetDurationSeconds (no 60 s default)");
+  }
+
   // per-scene
   const templateNames = new Set(templates.templates.map(t => t.name));
   const poses = new Set(c.mascot.poses);
@@ -166,7 +172,7 @@ export function checkScriptJson(
         const raw = ctx.readAsset(s.illustration.file);
         if (raw === null) errs.push(`illustration (scene ${s.id}): missing file ${s.illustration.file}`);
         else {
-          errs.push(...validateSvg(raw).map(m => `illustration (scene ${s.id}): ${m}`));
+          errs.push(...validateSvg(raw, d.format).map(m => `illustration (scene ${s.id}): ${m}`));
           for (const actor of s.illustration.actors ?? []) {
             const bodyRe = new RegExp(`\\bid\\s*=\\s*["']${actor.id}-body["']`);
             const childRe = new RegExp(`\\bid\\s*=\\s*["']${actor.id}-(?:torso|head|eyes|arm-l|arm-r)["']`);
@@ -195,7 +201,7 @@ export function checkScriptJson(
                 }
               }
               // Render each limb on its own and check it really connects at its joint (no floating heads, detached hands, gaps)
-              errs.push(...actorJointErrors(raw, actor.id).map(m => `illustration (scene ${s.id}): ${m}`));
+              errs.push(...actorJointErrors(raw, actor.id, frameFor(d.format)).map(m => `illustration (scene ${s.id}): ${m}`));
             }
           }
           // Validate optional data-pivot="x y" attributes on SVG groups
