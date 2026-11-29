@@ -93,3 +93,41 @@ test("camera3dPose supports expanded cinematic angles, shot framing, and roll", 
   const birdsEye = camera3dPose("birds-eye", 30, 90, 0, { handheld: 0 });
   expect(birdsEye.pos[1]).toBeGreaterThan(10);
 });
+
+const hdist = (a: [number, number, number], b: [number, number, number]) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+
+test("top-down looks straight down from high above the subject", () => {
+  const p = camera3dPose("top-down", 30, 90, 0, { orientation: "portrait", targetPos: [1, 0, 2], handheld: 0 });
+  expect(p.pos[1] - p.lookAt[1]).toBeGreaterThan(8);
+  expect(hdist(p.pos, p.lookAt)).toBeLessThan(0.05);
+});
+
+test("prop-ecu frames a dressing item from about 1.1 units away", () => {
+  const focus: [number, number, number] = [2, 1.4, -3];
+  const p = camera3dPose("prop-ecu", 30, 90, 0, { orientation: "portrait", focusPoint: focus, focusSize: 0.25, handheld: 0 });
+  const d = Math.hypot(p.pos[0] - focus[0], p.pos[1] - focus[1], p.pos[2] - focus[2]);
+  expect(d).toBeGreaterThan(1.0);
+  expect(d).toBeLessThan(1.2);
+  expect(p.lookAt).toEqual(focus);
+  expect(p.fov).toBeLessThanOrEqual(34);
+});
+
+test("pov sits at the follow character's eye height and looks at the other character", () => {
+  const p = camera3dPose("pov", 30, 90, 0, { orientation: "portrait", targetPos: [0, 0, 3], secondaryPos: [0, 0, -1], handheld: 0 });
+  expect(p.pos[1]).toBeCloseTo(2.45, 1);
+  expect(p.lookAt[2]).toBeCloseTo(-1, 1);
+});
+
+test("foreground-ots puts the near character close to the lens and the subject far behind", () => {
+  const subject: [number, number, number] = [0, 0, -1];
+  const near: [number, number, number] = [0.8, 0, 2.5];
+  const p = camera3dPose("foreground-ots", 30, 90, 0, { orientation: "portrait", targetPos: subject, secondaryPos: near, handheld: 0 });
+  expect(hdist(p.pos, near)).toBeLessThan(2.4);
+  expect(hdist(p.pos, subject)).toBeGreaterThan(4.5);
+});
+
+test("top-down fixes the camera's up vector so drift can't spin the frame", () => {
+  const p = camera3dPose("top-down", 30, 90, 0, { orientation: "portrait", targetPos: [0, 0, 0] });
+  expect(p.up).toEqual([0, 0, -1]);
+  expect(camera3dPose("dolly-in", 30, 90, 0, {}).up).toEqual([0, 1, 0]);
+});

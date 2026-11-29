@@ -256,6 +256,10 @@ export type Character2D3DProps = {
   spec: CharacterSpec;
   /** Scene light mood; sets how much the flat parts self-light. */
   lighting?: Scene3dSpec["lighting"];
+  /** Lie flat facing up (top-down shots), head toward -z. */
+  lieFlat?: boolean;
+  /** Surface the character lies on when lieFlat (e.g. a bed's top). */
+  lieHeight?: number;
   frame: number;
   sceneFrame: number;
   durationFrames: number;
@@ -267,7 +271,7 @@ export type Character2D3DProps = {
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, lighting = "day", frame, sceneFrame, durationFrames, fps, talking = false, mouthShape,
+  spec, lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
@@ -314,7 +318,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       </mesh>
 
       {/* Y-axis billboarded 2D articulated rig — feet always planted on y = 0 (crouch bends legs instead of sinking into floor) */}
-      <group position={[0, state.y, 0]} rotation={[0, yaw, 0]} scale={[flipX, pose.breathScaleY, 1]}>
+      <group position={[0, lieFlat ? lieHeight + 0.06 : state.y, 0]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[flipX, pose.breathScaleY, 1]}>
         {/* Legs (z = -0.025) — bottom stays anchored at y = 0.01 even during crouch/sneak/collapse */}
         <group position={[0, 0, 0]} scale={[1, Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}>
           {([[-0.2, pose.legLRot], [0.2, pose.legRRot]] as const).map(([hx, rot]) => {

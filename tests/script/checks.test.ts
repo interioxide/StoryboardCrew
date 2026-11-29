@@ -231,3 +231,13 @@ test("sceneWarnings flags a character standing inside a tall set-piece part, and
   const w = sceneWarnings(j);
   expect(w.filter(m => /stands inside/.test(m))).toEqual([`scene ${s.id}: character "inside" stands inside set piece "bench"`]);
 });
+
+test("prop-ecu needs focusDressing pointing at a dressing item", () => {
+  const set = (j: any, extra: object) => {
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.scene3d = { environment: "office", lighting: "day", camera: "prop-ecu", dressing: [{ kind: "clock", pos: [0, 3, -8], text: "3:00" }], ...extra };
+  };
+  has(jsonErrs(j => set(j, {})), /prop-ecu needs focusDressing/);
+  has(jsonErrs(j => set(j, { focusDressing: 3 })), /focusDressing 3 is not a dressing item/);
+  expect(jsonErrs(j => set(j, { focusDressing: 0 })).filter(e => /focusDressing/.test(e))).toEqual([]);
+});

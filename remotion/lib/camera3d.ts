@@ -6,6 +6,8 @@ export type Camera3dPose = {
   fov: number;
   /** Camera roll in radians (subtle banking on orbits/tracks or Dutch tilt). */
   roll: number;
+  /** Camera up vector; [0,0,-1] for straight-down shots so screen-up is world -z. */
+  up: [number, number, number];
 };
 
 export type Camera3dOptions = {
@@ -20,7 +22,19 @@ export type Camera3dOptions = {
   handheld?: number;
   /** Frame rate used for real-time handheld drift cadence. */
   fps?: number;
+  /** World point a prop-ecu shot frames (a dressing item's centre). */
+  focusPoint?: [number, number, number];
+  /** Largest dimension of the framed item; bigger items get a farther camera. */
+  focusSize?: number;
+  /** Facing (rotY) of the framed item; the camera sits in front of it. */
+  focusRotY?: number;
 };
+
+/** Eye height of a standing 2D character (hips 0.92 + head 1.1 + eyes 0.46). */
+export const EYE_HEIGHT = 2.45;
+
+/** Cameras with exact framing: no portrait pull-back, shot scaling or portrait look offset. */
+const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>(["pov", "top-down", "foreground-ots", "prop-ecu"]);
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smootherstep = (t: number) => {
@@ -177,6 +191,48 @@ export function camera3dPose(
       fov = 46;
       break;
     }
+    case "pov": {
+      // From the follow character's eyes, nudged toward the other character so the lens is in front of the head.
+      const [px, , pz] = opts.targetPos ?? [0, 0, 2.2];
+      const dx = sx - px;
+      const dz = sz - pz;
+      const len = Math.hypot(dx, dz) || 1;
+      pos = [px + (dx / len) * 0.3, EYE_HEIGHT, pz + (dz / len) * 0.3];
+      lookAt = [sx, 2.1 - glide * 0.1, sz];
+      fov = 52;
+      break;
+    }
+    case "top-down": {
+      const [px, , pz] = opts.targetPos ?? [0, 0, 0];
+      pos = [px, 11.5 - glide * 1.5, pz + 0.01];
+      lookAt = [px, 0, pz];
+      fov = 50;
+      break;
+    }
+    case "foreground-ots": {
+      // Near character (secondary) large in the foreground on one side; subject (target) far behind.
+      const [px, , pz] = opts.targetPos ?? [0, 0, 0];
+      let dx = sx - px;
+      let dz = sz - pz;
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len;
+      dz /= len;
+      const side = sx >= px ? 1 : -1;
+      pos = [sx + dx * 1.6 + -dz * 0.7 * side, 2.3, sz + dz * 1.6 + dx * 0.7 * side];
+      lookAt = [px, 1.9, pz];
+      fov = 44 - glide * 2;
+      break;
+    }
+    case "prop-ecu": {
+      const f = opts.focusPoint ?? [0, 1, 0];
+      const dist = Math.max(1.1, (opts.focusSize ?? 0.3) * 1.2);
+      const ry = opts.focusRotY ?? 0;
+      const d = dist * (1 - glide * 0.06);
+      pos = [f[0] + Math.sin(ry) * d * 0.97, f[1] + d * 0.24, f[2] + Math.cos(ry) * d * 0.97];
+      lookAt = f;
+      fov = 30;
+      break;
+    }
     case "static":
     default:
       pos = [0, 3.0, 14.2];
@@ -186,9 +242,10 @@ export function camera3dPose(
   }
 
   // Apply portrait framing pullback + optional cinematic shot framing scale along the view ray.
-  const shotAdj = opts.shot ? SHOT_ADJUST[opts.shot] : { distScale: 1, fovDelta: 0 };
-  const combinedDist = portraitDistScale * shotAdj.distScale;
-  if (portraitLookYOffset !== 0 && camera !== "birds-eye") {
+  const exact = EXACT_CAMERAS.has(camera);
+  const shotAdj = opts.shot && !exact ? SHOT_ADJUST[opts.shot] : { distScale: 1, fovDelta: 0 };
+  const combinedDist = exact ? 1 : portraitDistScale * shotAdj.distScale;
+  if (portraitLookYOffset !== 0 && camera !== "birds-eye" && !exact) {
     lookAt = [lookAt[0], Math.max(0.4, lookAt[1] + portraitLookYOffset), lookAt[2]];
   }
   if (combinedDist !== 1) {
@@ -218,5 +275,6 @@ export function camera3dPose(
     lookAt,
     fov: Math.max(24, Math.min(72, fov + fovAdjust)),
     roll,
+    up: camera === "top-down" ? [0, 0, -1] : [0, 1, 0],
   };
 }

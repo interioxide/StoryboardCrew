@@ -31,3 +31,11 @@ test("sceneWarnings flags a character standing inside a sofa", () => {
   s.characters = [{ id: "sitter", role: "citizen", x: 0.5, z: 0 }];
   expect(sceneWarnings(j)).toContainEqual(`scene ${s.id}: character "sitter" stands inside set piece "sofa"`);
 });
+
+test("surfaceHeightAt is the top of the floor dressing under a point (bed), else 0", async () => {
+  const { surfaceHeightAt } = await import("../../remotion/lib/dressing.js");
+  const items = [{ kind: "bed" as const, pos: [0, 0, 0.4] as [number, number, number] }];
+  expect(surfaceHeightAt(items, -0.5, 0.3)).toBeCloseTo(0.9, 5);
+  expect(surfaceHeightAt(items, 3, 3)).toBe(0);
+  expect(surfaceHeightAt([{ kind: "poster" as const, pos: [0, 3, 0] as [number, number, number] }], 0, 0)).toBe(0);
+});

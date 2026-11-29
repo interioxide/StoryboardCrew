@@ -12,6 +12,7 @@ import { SetPieces } from "./SetPieces";
 import { Practicals } from "./Practicals";
 import { Dressing } from "./dressing";
 import { moodFor } from "../lib/lighting";
+import { DRESSING_FOOTPRINT, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
 import { Character2D3D } from "./Character2D3D";
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -21,10 +22,14 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "side-track",
   "close-up-push",
   "two-shot",
+  "pov",
+  "top-down",
+  "foreground-ots",
 ]);
 
 function applyCameraPose(camera: THREE.Camera, pose: ReturnType<typeof camera3dPose>) {
   camera.position.set(...pose.pos);
+  camera.up.set(...pose.up);
   camera.lookAt(...pose.lookAt);
   if (pose.roll !== 0) {
     camera.rotateZ(pose.roll);
@@ -44,7 +49,7 @@ const CameraRig: React.FC<{ pose: ReturnType<typeof camera3dPose> }> = ({ pose }
     camera,
     pose.pos[0], pose.pos[1], pose.pos[2],
     pose.lookAt[0], pose.lookAt[1], pose.lookAt[2],
-    pose.fov, pose.roll,
+    pose.fov, pose.roll, pose.up[1], pose.up[2],
   ]);
   return null;
 };
@@ -75,9 +80,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const grade = moodFor(scene3d.lighting).grade;
 
   let targetPos: [number, number, number] | undefined;
+  let targetChar: CharacterSpec | undefined;
   let secondaryPos: [number, number, number] | undefined;
   if (ACTOR_AWARE_CAMERAS.has(scene3d.camera) || scene3d.followTarget) {
-    const targetChar = scene3d.followTarget
+    targetChar = scene3d.followTarget
       ? characters.find(c => c.id === scene3d.followTarget || c.role === scene3d.followTarget) ?? characters[0]
       : characters[0];
     if (targetChar) {
@@ -91,6 +97,17 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     }
   }
 
+  // prop-ecu: frame the chosen dressing item (centre of a floor item, or a wall item's own centre).
+  const focusItem = scene3d.camera === "prop-ecu" && scene3d.focusDressing !== undefined ? scene3d.dressing?.[scene3d.focusDressing] : undefined;
+  const focus = focusItem
+    ? (() => {
+        const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
+        const sc = focusItem.scale ?? 1;
+        const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
+        return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
+      })()
+    : undefined;
+
   const pose = camera3dPose(staticMode ? "static" : scene3d.camera, sceneFrame, durationFrames, revealAt, {
     orientation,
     targetPos,
@@ -98,7 +115,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     shot: scene3d.shot,
     handheld: staticMode ? 0 : scene3d.handheld,
     fps,
+    ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
   });
+  const povHidden = scene3d.camera === "pov" && !staticMode ? targetChar : undefined;
+  const lieFlat = scene3d.camera === "top-down" && !staticMode;
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
@@ -117,12 +137,15 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}
         {characters.map((c, i) => {
+          if (c === povHidden) return null;
           const isSpeaker = shouldCharacterLipSync(c);
           return (
             <Character2D3D
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}
+              lieFlat={lieFlat}
+              lieHeight={lieFlat ? (() => { const st = evaluateActor3d(c, sceneFrame, durationFrames, fps); return surfaceHeightAt(scene3d.dressing ?? [], st.x, st.z); })() : 0}
               frame={gFrame}
               sceneFrame={sceneFrame}
               durationFrames={durationFrames}

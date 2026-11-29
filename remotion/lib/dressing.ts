@@ -1,4 +1,4 @@
-import type { DressingKind } from "../../src/script/scriptJson.js";
+import type { DressingItemSpec, DressingKind } from "../../src/script/scriptJson.js";
 
 /** [width, height, depth] in world units at character scale (1 m ≈ 1.5 units). */
 export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> = {
@@ -36,3 +36,20 @@ export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> 
 
 /** Wall-mounted kinds: `pos` is their centre on the wall, not a floor base. */
 export const WALL_DRESSING = new Set<DressingKind>(["poster", "calendar", "wall-phone", "clock", "window", "sticky-note"]);
+
+/** Top of the floor dressing item covering ground point (x, z) — e.g. a bed for a character lying in it — else 0. */
+export function surfaceHeightAt(items: Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">[], x: number, z: number): number {
+  let top = 0;
+  for (const d of items) {
+    if (WALL_DRESSING.has(d.kind)) continue;
+    const [w, h, dd] = DRESSING_FOOTPRINT[d.kind];
+    const sc = d.scale ?? 1;
+    const a = -(d.rotY ?? 0);
+    const rx = x - d.pos[0];
+    const rz = z - d.pos[2];
+    const lx = rx * Math.cos(a) + rz * Math.sin(a);
+    const lz = -rx * Math.sin(a) + rz * Math.cos(a);
+    if (Math.abs(lx) <= (w * sc) / 2 && Math.abs(lz) <= (dd * sc) / 2) top = Math.max(top, d.pos[1] + h * sc);
+  }
+  return top;
+}

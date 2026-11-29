@@ -186,6 +186,11 @@ export function checkScriptJson(
           }
         }
       }
+      if (s.scene3d.camera === "prop-ecu") {
+        const fd = s.scene3d.focusDressing;
+        if (fd === undefined) errs.push(`scene ${s.id}: camera prop-ecu needs focusDressing (index into dressing)`);
+        else if (!s.scene3d.dressing?.[fd]) errs.push(`scene ${s.id}: focusDressing ${fd} is not a dressing item`);
+      }
       if (s.scene3d.followTarget) {
         const target = s.scene3d.followTarget;
         const found = (s.characters ?? []).some(ch => ch.id === target || ch.role === target);

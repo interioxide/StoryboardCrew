@@ -166,8 +166,11 @@ export const Scene3dSchema = z.object({
     "crane-up", "follow-actor", "chase-actor",
     "over-the-shoulder", "side-track", "dutch-push",
     "pan-left", "pan-right", "close-up-push", "two-shot",
+    "pov", "top-down", "foreground-ots", "prop-ecu",
     "static",
   ]).default("dolly-in"),
+  /** For camera "prop-ecu": index into `dressing` of the item to frame. */
+  focusDressing: z.number().int().min(0).max(15).optional(),
   /** Optional cinematic framing scale (tightens/widens lens FOV & distance). */
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
   /** Character id or role to track or frame (used by follow-actor, chase-actor, over-the-shoulder, close-up-push, side-track, etc.). */
