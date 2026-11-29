@@ -72,11 +72,12 @@ The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
 
 ## Visual Modes: 2D, 2.5D, or 3D
 
-Every video picks a visual mode at the start (`npm run new-video -- --mode 2d|2.5d|3d`, and `/make-video` always asks you to choose before proceeding):
+Every video picks a visual mode and aspect ratio at the start (`npm run new-video -- --mode 2d|2.5d|3d [--format 9:16|16:9]`, and `/make-video` always asks you to choose before proceeding):
 
+- **Aspect ratio:** **9:16 vertical Short** (`1080×1920`, default) or **16:9 landscape** (`1920×1080`, YouTube long-form — full-frame wide art, landscape templates, `1280×720` thumbnail, no loop tail or follow badge).
 - **2D (default):** full-bleed flat vector illustrations with bold ink strokes, animated by Remotion with camera moves, an "alive" layer, character acting, and FX overlays. Fast to render on a CPU; no Blender required.
 - **2.5D (Paper-Diorama):** 2D bold-ink die-cut sticker characters & props (auto-outlined with a crisp thin white sticker border from `assets/stickers/*.svg`) standing upright inside stylized, warmly lit 3D Blender sets (brick walls, glowing sconces, diegetic 3D signs, ink outlines, and Paper-Mario hop/talk-bounce animations). Needs Blender installed.
-- **3D:** every scene is a headless Blender scene (EEVEE or Cycles, PBR materials, 3D costumed characters, cinematic 9:16 camera), rendered to video clips that Remotion composes with captions. Needs Blender installed.
+- **3D:** every scene is a headless Blender scene (EEVEE or Cycles, PBR materials, 3D costumed characters, cinematic 9:16 or 16:9 camera), rendered to video clips that Remotion composes with captions. Needs Blender installed.
 
 **Offline World Maps (`geoMap`):** Any scene in **2D**, **2.5D**, or **3D** mode can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
 
@@ -435,7 +436,7 @@ It runs six steps and prints each one:
 3. **timings**: whisper.cpp times every spoken word, and the script's own words are matched to them, so captions show your text, not whisper's spelling.
 4. **plan**: works out every scene's length, captions, sound effects and music. 60 s is a hard limit: if the video would run over, the pauses between scenes get shorter. It only refuses if the narration alone is over 60 s.
 5. **render**: in 3D mode Blender renders each scene first; then Remotion composes the scenes, captions, camera moves and effects into the MP4 and the thumbnail.
-6. **finish**: FFmpeg levels the loudness to −14 LUFS in two passes and the output is checked (≤ 60 s, 1080×1920, one audio track).
+6. **finish**: FFmpeg levels the loudness to −14 LUFS in two passes and the output is checked (`1080×1920` for 9:16 or `1920×1080` for 16:9, one audio track).
 
 Then run the QA gate (below). A video isn't done until it passes.
 
@@ -443,8 +444,8 @@ You get, in `videos/<channel>/<slug>/`:
 
 | File | What it is |
 |---|---|
-| `<slug>-2d.mp4` / `<slug>-3d.mp4` | the Short: 1080×1920, 30 fps, voice, word-by-word captions, sound effects, music |
-| `thumbnail.png` | 1080×1920 image: the hero illustration or Blender still plus the publisher's thumbnail text |
+| `<slug>-2d.mp4` / `<slug>-3d.mp4` | the video: 1080×1920 (9:16) or 1920×1080 (16:9), 30 fps, voice, word-by-word captions, sound effects, music |
+| `thumbnail.png` | 1080×1920 (9:16) or 1280×720 (16:9) image: the hero illustration or Blender still plus the publisher's thumbnail text |
 | `upload.txt` | title, description with sources and hashtags, ready to paste |
 | `render/` | working files and caches (not committed). Change only style, music or templates and the next render skips the voice and timing steps. |
 

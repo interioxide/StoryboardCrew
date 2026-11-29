@@ -2,10 +2,15 @@
 
 Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/style_bible.yaml). **Never hardcode numbers from this guide in code** — always read `channels/<id>/style_bible.yaml`.
 
-## 1. Canvas & Safe Zones (9:16 Vertical)
-- **Canvas:** `1080×1920`, internal animation rhythm `24 fps` exported at `30 fps`.
-- **UI Safe Zones:** Never place captions, labels, or focal faces inside the **bottom 20%** (`y > 1536`), **right 12%** (`x > 950`), or **top 8%** (`y < 154`).
-- **Full-Bleed Foreground:** Keep focal action between `y = 340..1300`, **but always continue perspective ground, waves, shadows, or silhouettes down to `y = 1920`** — never leave a flat empty lower-third slab.
+## 1. Canvas & Safe Zones (9:16 Vertical & 16:9 Landscape)
+- **9:16 Vertical (default, `"short-9x16"`):**
+  - **Canvas:** `1080×1920`, internal animation rhythm `24 fps` exported at `30 fps`.
+  - **UI Safe Zones:** Never place captions, labels, or focal faces inside the **bottom 20%** (`y > 1536`), **right 12%** (`x > 950`), or **top 8%** (`y < 154`).
+  - **Full-Bleed Foreground:** Keep focal action between `y = 340..1300`, **but always continue perspective ground, waves, shadows, or silhouettes down to `y = 1920`** — never leave a flat empty lower-third slab.
+- **16:9 Landscape (`"landscape-16x9"`):**
+  - **Canvas:** `1920×1080` at `30 fps` (defaults in `src/config/styleBible.ts`; overridable per channel under `formats.landscape-16x9`).
+  - **Title-Safe Margins:** `top: 5%`, `bottom: 8%`, `left/right: 4%`. Captions sit in the lower band (`position_y_pct: 0.86`) over a soft dark gradient scrim; keep the bottom ~14% and top headline band (`y = 60..220`) visually calm.
+  - **Wide Staging:** Compose wide from the start (SVG `viewBox="0 0 1920 1080"`, characters on thirds with looking room; never stretched or pillarboxed 9:16 art).
 
 ## 2. Color & Line Discipline
 - **Do:** Use 60% low-saturation atmospheric backdrop, 30% cohesive midground, and 10% vivid hero accent.

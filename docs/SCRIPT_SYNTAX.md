@@ -34,6 +34,10 @@ Available tags (18 presets):
 ## Motion Control Tags
 - `[freeze]`: Deliberately pauses the host's alive-layer motion for comedic freeze-frame timing (exempt from the QA gate's `max_static_s` check).
 
+## Format & Duration (`brief.md` / `script.json`)
+- **9:16 Vertical (default):** omit `Format:` in `brief.md` (`"format": "short-9x16"` in `script.json`), hook measured `1.0–3.0 s`.
+- **16:9 Landscape:** `Format: 16:9` in `brief.md` (`"format": "landscape-16x9"` in `script.json`), hook up to `5.0 s` (from style bible `formats.landscape-16x9.hook_max_seconds`), `targetDurationSeconds` required, and always ends with `## Outro`.
+
 ## Numeric Figures (Years, Money, Measurements)
 Always write years, currency amounts, counts, percentages, and measurements as **numeric figures** in scripts so on-screen captions display clean digits:
 - Years: `2026`, `1946`, `476`

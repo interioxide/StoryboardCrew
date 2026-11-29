@@ -70,8 +70,8 @@ The thumbnail **teases** the idea. The title **explains** it. Together they crea
 
 | Format | Aspect Ratio | Size |
 |---|---|---|
-| **Shorts cover** | 9:16 (vertical) | 1080 × 1920 px (`Thumbnail` composition) |
-| **Long-form thumbnail** | 16:9 (horizontal) | 1280 × 720 px (`ThumbnailWide` composition; min. 640 px wide, under 2 MB, JPG or PNG) |
+| **Shorts cover** | 9:16 (vertical, `"short-9x16"`) | 1080 × 1920 px (`Thumbnail` composition — main `thumbnail.png` for 9:16) |
+| **Long-form thumbnail** | 16:9 (horizontal, `"landscape-16x9"`) | 1280 × 720 px (`ThumbnailWide` composition — main `thumbnail.png` for 16:9; min. 640 px wide, under 2 MB, JPG or PNG) |
 
 > **Tip:** Design long-form thumbnails so key elements still read clearly when shrunk to ~160 px wide.
 

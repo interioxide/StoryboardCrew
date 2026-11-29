@@ -325,3 +325,35 @@ test("illustrator builds each arm as one chain and keeps body proportions", () =
   for (const s of ["upper arm", "elbow", "forearm", "wrist", "head height"]) expect(t, s).toContain(s);
   expect(t).toMatch(/neck[^\n]*char-N-torso/);
 });
+
+test("make-video asks for aspect ratio and passes --format 16:9", () => {
+  const t = read(SKILL);
+  expect(t).toContain("Aspect ratio");
+  expect(t).toContain("--format 16:9");
+  expect(t).toMatch(/\(Recommended\) 180s/);
+  expect(t).toMatch(/--resume[^\n]*Format:/);
+  for (const f of [".claude/commands/make-video.md", ".agents/workflows/make-video.md"]) {
+    expect(read(f), f).toContain("Aspect ratio");
+  }
+});
+
+test.each([
+  "art-director",
+  "scene-director",
+  "illustrator",
+  "scene-reviewer",
+  "blender-artist",
+  "motion-graphics",
+  "qa-reviewer",
+  "publisher",
+])("%s carries 16:9 frame rules", a => {
+  const t = read(`.claude/agents/${a}.md`);
+  expect(t, `${a} missing Format:`).toContain("Format:");
+  expect(t, `${a} missing 16:9`).toContain("16:9");
+});
+
+test("illustrator, publisher, and qa-reviewer enforce 16:9 specifics", () => {
+  expect(read(".claude/agents/illustrator.md")).toContain("0 0 1920 1080");
+  expect(read(".claude/agents/publisher.md")).toMatch(/16:9: no[^\n]*#shorts/i);
+  expect(read(".claude/agents/qa-reviewer.md")).toMatch(/16:9[^\n]*5 s/);
+});
