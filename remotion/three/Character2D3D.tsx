@@ -1,8 +1,8 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
-import type { CharacterSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
+import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import { billboardYaw, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
 import { isBlinking } from "../lib/motion";
 
 const INK = "#1D1D1F";
@@ -49,6 +49,9 @@ function makeCurvedMouthShape(w: number, curve: number, thickness: number): THRE
   return s;
 }
 
+/** Mood self-light shared by every flat part of the character being drawn (set per render by Character2D3D). */
+const ShadingContext = React.createContext<{ emissiveIntensity: number; tint: string }>({ emissiveIntensity: 0.12, tint: "#FFFFFF" });
+
 const Flat2DPart: React.FC<{
   w: number;
   h: number;
@@ -59,6 +62,8 @@ const Flat2DPart: React.FC<{
   outline?: boolean;
   castShadow?: boolean;
 }> = ({ w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, castShadow = true }) => {
+  const shading = React.useContext(ShadingContext);
+  const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
   const fillGeo = useMemo(() => new THREE.ShapeGeometry(makeRoundedRectShape(w, h, r)), [w, h, r]);
   const inkGeo = useMemo(
     () => (outline ? new THREE.ShapeGeometry(makeRoundedRectShape(w + OUTLINE_PAD * 2, h + OUTLINE_PAD * 2, r + OUTLINE_PAD)) : null),
@@ -74,8 +79,8 @@ const Flat2DPart: React.FC<{
       <mesh geometry={fillGeo} castShadow={castShadow}>
         <meshStandardMaterial
           color={color}
-          emissive={color}
-          emissiveIntensity={0.26}
+          emissive={emissive}
+          emissiveIntensity={shading.emissiveIntensity}
           roughness={0.78}
           metalness={0.02}
           side={THREE.DoubleSide}
@@ -206,6 +211,8 @@ const HeldProp2D: React.FC<{ prop: CharacterSpec["prop"] }> = ({ prop }) => {
 
 export type Character2D3DProps = {
   spec: CharacterSpec;
+  /** Scene light mood; sets how much the flat parts self-light. */
+  lighting?: Scene3dSpec["lighting"];
   frame: number;
   sceneFrame: number;
   durationFrames: number;
@@ -217,8 +224,9 @@ export type Character2D3DProps = {
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape,
+  spec, lighting = "day", frame, sceneFrame, durationFrames, fps, talking = false, mouthShape,
 }) => {
+  const shading = characterShading(lighting);
   const { camera } = useThree();
   const state = evaluateActor3d(spec, sceneFrame, durationFrames, fps);
   const tSec = frame / Math.max(1, fps);
@@ -245,6 +253,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const propCounterRot = -(pose.torsoTiltZ + pose.armRRot + pose.elbowRRot);
 
   return (
+    <ShadingContext.Provider value={shading}>
     <group position={[state.x, 0, state.z]}>
       {/* Grounded contact shadow disc */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} receiveShadow>
@@ -395,5 +404,6 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         </group>
       </group>
     </group>
+    </ShadingContext.Provider>
   );
 };

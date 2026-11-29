@@ -1,4 +1,4 @@
-import type { ActorAction, ActorExpression, CharacterSpec } from "../../src/script/scriptJson.js";
+import type { ActorAction, ActorExpression, CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 
 export type Actor3dState = {
   x: number;
@@ -35,7 +35,7 @@ export type ActorPose2D3D = {
   mouthMood: "neutral" | "smile" | "frown" | "open";
 };
 
-const SLOT_X: Record<CharacterSpec["position"], number> = {
+export const SLOT_X: Record<CharacterSpec["position"], number> = {
   left: -2.4,
   center: 0,
   right: 2.4,
@@ -367,4 +367,17 @@ export function evaluateActorPose(
     mouthOpen,
     mouthMood,
   };
+}
+
+const CHARACTER_SHADING: Record<Scene3dSpec["lighting"], { emissiveIntensity: number; tint: string }> = {
+  day: { emissiveIntensity: 0.12, tint: "#FFFFFF" },
+  golden: { emissiveIntensity: 0.12, tint: "#FFE9C7" },
+  night: { emissiveIntensity: 0.08, tint: "#C7D6F5" },
+  dramatic: { emissiveIntensity: 0.1, tint: "#F5C7D0" },
+  noir: { emissiveIntensity: 0.08, tint: "#DCE3EE" },
+};
+
+/** Self-light for flat 2D character parts: low enough that the scene's mood light still shapes them. */
+export function characterShading(lighting: Scene3dSpec["lighting"]): { emissiveIntensity: number; tint: string } {
+  return CHARACTER_SHADING[lighting];
 }

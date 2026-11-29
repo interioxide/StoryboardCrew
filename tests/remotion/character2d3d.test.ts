@@ -67,3 +67,10 @@ test("evaluateActor3d keeps walk bounce grounded and calm", () => {
   expect(maxY).toBeGreaterThan(0);
   expect(maxY).toBeLessThanOrEqual(0.065);
 });
+
+test("characterShading glows less in dark moods so characters take the scene's light", async () => {
+  const { characterShading } = await import("../../remotion/lib/actor3d.js");
+  expect(characterShading("night").emissiveIntensity).toBeLessThan(characterShading("day").emissiveIntensity);
+  expect(characterShading("day")).toEqual({ emissiveIntensity: 0.12, tint: "#FFFFFF" });
+  expect(characterShading("noir")).toEqual({ emissiveIntensity: 0.08, tint: "#DCE3EE" });
+});

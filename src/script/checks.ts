@@ -7,6 +7,8 @@ import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
+import { SLOT_X } from "../../remotion/lib/actor3d.js";
+import type { CharacterSpec, SetPieceSpec } from "./scriptJson.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -229,4 +231,57 @@ export function checkScriptJson(
   if (!/^Sources:/m.test(m.description)) errs.push('metadata.description needs a "Sources:" list');
 
   return errs;
+}
+
+const STAND_MARGIN = 0.25;
+const STAND_MIN_TOP = 0.6;
+
+/** Ground points a character occupies: its start spot and every choreography waypoint. */
+function groundPoints(ch: CharacterSpec): [number, number][] {
+  const start: [number, number] = [ch.x ?? SLOT_X[ch.position], ch.z ?? 2.2];
+  return [start, ...(ch.choreography ?? []).map(b => [b.x, b.z] as [number, number])];
+}
+
+const rotate = (x: number, z: number, a: number): [number, number] =>
+  [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
+
+/** Name of the first set piece whose part (taller than 0.6 m) covers ground point (x, z), or null. */
+function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null {
+  for (const piece of pieces) {
+    const sc = piece.scale ?? 1;
+    // Into the piece's local frame (inverse of translate → rotateY → scale).
+    let [lx, lz] = rotate(x - piece.pos[0], z - piece.pos[2], -(piece.rotY ?? 0));
+    lx /= sc;
+    lz /= sc;
+    for (const part of piece.parts) {
+      const [w, h, d] = part.size;
+      const top = piece.pos[1] + (part.pos[1] + h / 2) * sc;
+      if (top <= STAND_MIN_TOP) continue;
+      const [px, pz] = rotate(lx - part.pos[0], lz - part.pos[2], -(part.rotY ?? 0));
+      const m = STAND_MARGIN / sc;
+      if (Math.abs(px) < w / 2 + m && Math.abs(pz) < d / 2 + m) return piece.name;
+    }
+  }
+  return null;
+}
+
+/** Non-blocking script.json problems (printed as warnings by npm run validate). */
+export function sceneWarnings(j: unknown): string[] {
+  const parsed = ScriptJsonSchema.safeParse(j);
+  if (!parsed.success) return [];
+  const out: string[] = [];
+  for (const s of parsed.data.scenes) {
+    const pieces = s.scene3d?.setPieces ?? [];
+    if (!pieces.length) continue;
+    for (const ch of s.characters ?? []) {
+      for (const [x, z] of groundPoints(ch)) {
+        const hit = setPieceAt(pieces, x, z);
+        if (hit) {
+          out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
+          break;
+        }
+      }
+    }
+  }
+  return out;
 }

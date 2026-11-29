@@ -116,6 +116,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             <Character2D3D
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
+              lighting={scene3d.lighting}
               frame={gFrame}
               sceneFrame={sceneFrame}
               durationFrames={durationFrames}

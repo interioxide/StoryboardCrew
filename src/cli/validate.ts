@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
+import { checkScriptMd, checkScriptJson, parseBriefDuration, sceneWarnings } from "../script/checks.js";
 import { tagalogWarnings } from "../script/tagalog.js";
 import type { VideoFormat } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -129,6 +129,11 @@ export function main(argv: string[], deps: ValidateDeps): number {
       const json = path.endsWith(".json") && existsSync(jsonPath) ? (() => { try { return JSON.parse(read(jsonPath)); } catch { return null; } })() : null;
       // Non-blocking: fix these before hand-off (docs/TAGALOG_GUIDE.md); they never fail validation.
       for (const w of tagalogWarnings(tagalogTexts(md, json))) deps.log(`warn tagalog: ${w}`);
+    }
+    if (path.endsWith(".json")) {
+      const json = (() => { try { return JSON.parse(read(path)); } catch { return null; } })();
+      // Non-blocking staging problems (scene-director should fix before render).
+      if (json) for (const w of sceneWarnings(json)) deps.log(`warn scene: ${w}`);
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }
     errs.forEach(e => deps.log(e));

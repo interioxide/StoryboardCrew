@@ -215,3 +215,19 @@ test("geoMap highlight that matches no country fails", () => has(jsonErrs(j => {
   const s = j.scenes.find((x: any) => x.role === "body");
   s.geoMap = { to: { lat: 1.35, lon: 103.8, zoom: 3 }, highlightCountries: ["Singapore", "Atlantis"] };
 }), /geoMap highlight "Atlantis" not found/));
+
+test("sceneWarnings flags a character standing inside a tall set-piece part, and only that one", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = {
+    environment: "stage", lighting: "day", camera: "static",
+    setPieces: [{ name: "bench", pos: [0, 0, 0], parts: [{ shape: "box", size: [4, 0.9, 1], pos: [0, 0.45, 0], color: "#AAAAAA" }] }],
+  };
+  s.characters = [
+    { id: "inside", role: "citizen", x: -1.6, z: 0 },
+    { id: "front", role: "citizen", x: 0, z: 2.2 },
+  ];
+  const w = sceneWarnings(j);
+  expect(w.filter(m => /stands inside/.test(m))).toEqual([`scene ${s.id}: character "inside" stands inside set piece "bench"`]);
+});
