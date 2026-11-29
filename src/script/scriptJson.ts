@@ -67,6 +67,8 @@ export const CharacterSpecSchema = z.object({
   reactions: z.array(ActorReactionBeatSchema).max(4).optional(),
   /** Marks the channel's host; channels/<id>/host.json fills in its look. */
   host: z.boolean().optional(),
+  /** Explicitly opt in/out of narrator lip-sync. Defaults to true only for host or narrator role. */
+  speaking: z.boolean().optional(),
   palette: z.object({
     skin: hexColor.optional(),
     hair: hexColor.optional(),
@@ -123,11 +125,22 @@ export const Scene3dSchema = z.object({
   ]),
   lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
   camera: z.enum([
-    "dolly-in", "orbit-left", "orbit-right", "fly-over",
-    "low-angle-push", "crane-up", "follow-actor", "chase-actor", "static",
+    "dolly-in", "dolly-out", "pull-back-reveal",
+    "orbit-left", "orbit-right", "fly-over",
+    "low-angle-push", "high-angle", "birds-eye",
+    "crane-up", "follow-actor", "chase-actor",
+    "over-the-shoulder", "side-track", "dutch-push",
+    "pan-left", "pan-right", "close-up-push", "two-shot",
+    "static",
   ]).default("dolly-in"),
-  /** Character id or role to track when camera is "follow-actor" or "chase-actor". */
+  /** Optional cinematic framing scale (tightens/widens lens FOV & distance). */
+  shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
+  /** Character id or role to track or frame (used by follow-actor, chase-actor, over-the-shoulder, close-up-push, side-track, etc.). */
   followTarget: z.string().min(1).max(32).optional(),
+  /** Organic handheld breathing/drift intensity (0 = locked tripod, 0.35 = default subtle cinema drift, 1 = noticeable handheld). */
+  handheld: z.number().min(0).max(1).optional(),
+  /** Optional subtle 2.39:1 cinematic letterbox bars. */
+  letterbox: z.boolean().optional(),
   props: z.array(Prop3dSchema).max(12).default([]),
   setPieces: z.array(SetPieceSchema).max(8).default([]),
   accentColor: hexColor.optional(),

@@ -62,3 +62,34 @@ test("camera3dPose adjusts FOV for landscape orientation", () => {
   const landscape = camera3dPose("dolly-in", 30, 90, 0, { orientation: "landscape" });
   expect(landscape.fov).toBeLessThan(portrait.fov);
 });
+
+test("camera3dPose supports expanded cinematic angles, shot framing, and roll", () => {
+  const newAngles = [
+    "dolly-out", "pull-back-reveal", "over-the-shoulder", "side-track",
+    "high-angle", "birds-eye", "dutch-push", "pan-left", "pan-right",
+    "close-up-push", "two-shot",
+  ] as const;
+
+  for (const angle of newAngles) {
+    const p = camera3dPose(angle, 45, 90, 0, {
+      targetPos: [-2, 0.1, 2],
+      secondaryPos: [2, 0, 1.5],
+      fps: 30,
+    });
+    expect(p.pos.every(Number.isFinite)).toBe(true);
+    expect(p.lookAt.every(Number.isFinite)).toBe(true);
+    expect(Number.isFinite(p.fov)).toBe(true);
+    expect(Number.isFinite(p.roll)).toBe(true);
+  }
+
+  const dutch = camera3dPose("dutch-push", 45, 90, 0, { handheld: 0 });
+  expect(Math.abs(dutch.roll)).toBeGreaterThan(0.05);
+
+  const cu = camera3dPose("dolly-in", 30, 90, 0, { shot: "CU", handheld: 0 });
+  const wide = camera3dPose("dolly-in", 30, 90, 0, { shot: "WIDE", handheld: 0 });
+  expect(cu.fov).toBeLessThan(wide.fov);
+  expect(cu.pos[2]).toBeLessThan(wide.pos[2]);
+
+  const birdsEye = camera3dPose("birds-eye", 30, 90, 0, { handheld: 0 });
+  expect(birdsEye.pos[1]).toBeGreaterThan(10);
+});

@@ -1,6 +1,5 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { spring } from "remotion";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 
 const INK = "#1D1D1F";
@@ -121,13 +120,10 @@ export const SetPieces: React.FC<{
   frame: number;
   fps: number;
   revealAt: number;
-}> = ({ setPieces, frame, fps, revealAt }) => (
+}> = ({ setPieces }) => (
   <>
     {setPieces.map((piece, i) => {
-      const enterAt = revealAt + i * 4;
-      const s = frame < enterAt ? 0 : spring({ frame: frame - enterAt, fps, config: { damping: 12, stiffness: 150 } });
-      const baseScale = piece.scale ?? 1;
-      const sc = Math.max(0.001, baseScale * s);
+      const sc = Math.max(0.001, piece.scale ?? 1);
       return (
         <group
           key={`${piece.name}-${i}`}

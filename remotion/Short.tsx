@@ -28,7 +28,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
   const showTemplate = Boolean(Template) && (!cinematic || scene.role === "outro" || scene.template.startsWith("host_plus_") || scene.template === "size_comparison" || scene.template === "full_cutaway");
-  const cam = scene.camera
+  // Avoid double-transforming 3D scenes with 2D CSS zoom/rotate on top of the Three.js camera.
+  const cam = scene.camera && !scene.scene3d
     ? evaluateCamera(scene.camera, frame, scene.durationFrames, revealAt, bible.render_flags.motion_blur_whip)
     : null;
   const camStyle: React.CSSProperties | undefined = cam

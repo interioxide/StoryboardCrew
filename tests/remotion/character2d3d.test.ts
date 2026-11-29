@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
-import { billboardYaw } from "../../remotion/lib/actor3d.js";
+import { billboardYaw, evaluateActor3d, evaluateActorPose, shouldCharacterLipSync } from "../../remotion/lib/actor3d.js";
+import type { CharacterSpec } from "../../src/script/scriptJson.js";
 
 test("billboardYaw rotates only horizontally toward the camera and stays finite directly beneath crane shots", () => {
   expect(billboardYaw([0, 3, 10], [0, 0, 0])).toBeCloseTo(0, 5);
@@ -7,4 +8,62 @@ test("billboardYaw rotates only horizontally toward the camera and stays finite 
   expect(billboardYaw([-10, 3, 0], [0, 0, 0])).toBeCloseTo(-Math.PI / 2, 5);
   // Camera directly overhead (crane shot): returns 0 with no NaN
   expect(billboardYaw([0, 15, 0], [0, 0, 0])).toBe(0);
+});
+
+test("shouldCharacterLipSync keeps story characters silent by default and allows narrator/host/speaking", () => {
+  expect(shouldCharacterLipSync({ role: "citizen" })).toBe(false);
+  expect(shouldCharacterLipSync({ role: "executive" })).toBe(false);
+  expect(shouldCharacterLipSync({ role: "narrator" })).toBe(true);
+  expect(shouldCharacterLipSync({ role: "citizen", host: true })).toBe(true);
+  expect(shouldCharacterLipSync({ role: "executive", speaking: true })).toBe(true);
+  expect(shouldCharacterLipSync({ role: "narrator", speaking: false })).toBe(false);
+});
+
+test("evaluateActorPose produces distinct grounded story-driven poses and closed mouth when not speaking", () => {
+  const base: CharacterSpec = {
+    role: "citizen",
+    expression: "neutral",
+    action: "standing",
+    prop: "none",
+    position: "center",
+  };
+
+  const standState = evaluateActor3d(base, 30, 90, 30);
+  const standSilent = evaluateActorPose(standState, 1.0, false);
+  expect(standSilent.mouthOpen).toBe(false);
+
+  const standTalking = evaluateActorPose(standState, 1.0, true, "D");
+  expect(standTalking.mouthOpen).toBe(true);
+  expect(standTalking.mouthHeight).toBeGreaterThan(standSilent.mouthHeight);
+
+  const crossed = evaluateActorPose(evaluateActor3d({ ...base, action: "arms_crossed" }, 30, 90, 30), 1.0, false);
+  const facepalm = evaluateActorPose(evaluateActor3d({ ...base, action: "facepalm" }, 30, 90, 30), 1.0, false);
+  const sneak = evaluateActorPose(evaluateActor3d({ ...base, action: "sneak" }, 30, 90, 30), 1.0, false);
+
+  expect(crossed.armLRot + crossed.elbowLRot).toBeGreaterThan(1.0);
+  expect(facepalm.armRRot + facepalm.elbowRRot).toBeGreaterThan(2.5);
+  expect(facepalm.elbowRRot).toBeGreaterThan(1.5);
+  expect(facepalm.headTiltZ).toBeLessThan(0);
+  expect(sneak.bodyOffsetY).toBeLessThan(-0.1);
+  expect(sneak.torsoTiltZ).toBeLessThan(-0.1);
+});
+
+test("evaluateActor3d keeps walk bounce grounded and calm", () => {
+  const walker: CharacterSpec = {
+    role: "worker",
+    expression: "neutral",
+    action: "standing",
+    prop: "none",
+    position: "center",
+    choreography: [
+      { atPct: 0, x: -3, z: 2, mode: "stand" },
+      { atPct: 1, x: 3, z: 2, mode: "walk" },
+    ],
+  };
+  let maxY = 0;
+  for (let f = 0; f <= 90; f++) {
+    maxY = Math.max(maxY, evaluateActor3d(walker, f, 91, 30).y);
+  }
+  expect(maxY).toBeGreaterThan(0);
+  expect(maxY).toBeLessThanOrEqual(0.065);
 });

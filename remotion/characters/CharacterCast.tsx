@@ -2,6 +2,7 @@ import React from "react";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
 import type { MouthShape, Region } from "../../src/render/types.js";
 import { Character } from "./Character";
+import { shouldCharacterLipSync } from "../lib/actor3d";
 
 /** 9:16: left edge of each 340 px slot in the strip. */
 const POSITION_LEFT: Record<CharacterSpec["position"], number> = {
@@ -61,8 +62,8 @@ export const CharacterCast: React.FC<CharacterCastProps> = ({
             sceneFrame={sceneFrame}
             enterAt={revealAt + i * 7}
             size={size}
-            mouthShape={i === 0 ? mouthShape : undefined}
-            headAccentBob={i === 0 ? headAccentBob : 0}
+            mouthShape={shouldCharacterLipSync(spec) ? mouthShape : undefined}
+            headAccentBob={shouldCharacterLipSync(spec) ? headAccentBob : 0}
             frozen={frozen}
           />
         </div>

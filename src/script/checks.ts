@@ -179,7 +179,7 @@ export function checkScriptJson(
           }
         }
       }
-      if ((s.scene3d.camera === "follow-actor" || s.scene3d.camera === "chase-actor") && s.scene3d.followTarget) {
+      if (s.scene3d.followTarget) {
         const target = s.scene3d.followTarget;
         const found = (s.characters ?? []).some(ch => ch.id === target || ch.role === target);
         if (!found) {

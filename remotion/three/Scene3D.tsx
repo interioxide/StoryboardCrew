@@ -4,29 +4,45 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { evaluateActor3d } from "../lib/actor3d";
+import { evaluateActor3d, shouldCharacterLipSync } from "../lib/actor3d";
 import { camera3dPose } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
 import { Character2D3D } from "./Character2D3D";
 
-const CameraRig: React.FC<{ pose: ReturnType<typeof camera3dPose> }> = ({ pose }) => {
-  const { camera } = useThree();
+const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "follow-actor",
+  "chase-actor",
+  "over-the-shoulder",
+  "side-track",
+  "close-up-push",
+  "two-shot",
+]);
+
+function applyCameraPose(camera: THREE.Camera, pose: ReturnType<typeof camera3dPose>) {
   camera.position.set(...pose.pos);
   camera.lookAt(...pose.lookAt);
+  if (pose.roll !== 0) {
+    camera.rotateZ(pose.roll);
+  }
   if (camera instanceof THREE.PerspectiveCamera && camera.fov !== pose.fov) {
     camera.fov = pose.fov;
     camera.updateProjectionMatrix();
   }
+}
+
+const CameraRig: React.FC<{ pose: ReturnType<typeof camera3dPose> }> = ({ pose }) => {
+  const { camera } = useThree();
+  applyCameraPose(camera, pose);
   useEffect(() => {
-    camera.position.set(...pose.pos);
-    camera.lookAt(...pose.lookAt);
-    if (camera instanceof THREE.PerspectiveCamera) {
-      camera.fov = pose.fov;
-      camera.updateProjectionMatrix();
-    }
-  }, [camera, pose.pos[0], pose.pos[1], pose.pos[2], pose.lookAt[0], pose.lookAt[1], pose.lookAt[2], pose.fov]);
+    applyCameraPose(camera, pose);
+  }, [
+    camera,
+    pose.pos[0], pose.pos[1], pose.pos[2],
+    pose.lookAt[0], pose.lookAt[1], pose.lookAt[2],
+    pose.fov, pose.roll,
+  ]);
   return null;
 };
 
@@ -44,7 +60,7 @@ export type Scene3DProps = {
   staticMode?: boolean;
 };
 
-/** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, and 2D articulated characters. */
+/** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 export const Scene3D: React.FC<Scene3DProps> = ({
   scene3d, characters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false,
 }) => {
@@ -55,19 +71,29 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const orientation = width > height ? "landscape" : "portrait";
 
   let targetPos: [number, number, number] | undefined;
-  if (scene3d.camera === "follow-actor" || scene3d.camera === "chase-actor") {
+  let secondaryPos: [number, number, number] | undefined;
+  if (ACTOR_AWARE_CAMERAS.has(scene3d.camera) || scene3d.followTarget) {
     const targetChar = scene3d.followTarget
       ? characters.find(c => c.id === scene3d.followTarget || c.role === scene3d.followTarget) ?? characters[0]
       : characters[0];
     if (targetChar) {
       const st = evaluateActor3d(targetChar, sceneFrame, durationFrames, fps);
       targetPos = [st.x, st.y, st.z];
+      const otherChar = characters.find(c => c !== targetChar);
+      if (otherChar) {
+        const st2 = evaluateActor3d(otherChar, sceneFrame, durationFrames, fps);
+        secondaryPos = [st2.x, st2.y, st2.z];
+      }
     }
   }
 
   const pose = camera3dPose(staticMode ? "static" : scene3d.camera, sceneFrame, durationFrames, revealAt, {
     orientation,
     targetPos,
+    secondaryPos,
+    shot: scene3d.shot,
+    handheld: staticMode ? 0 : scene3d.handheld,
+    fps,
   });
 
   return (
@@ -84,29 +110,40 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {scene3d.setPieces && scene3d.setPieces.length > 0 && (
           <SetPieces setPieces={scene3d.setPieces} frame={sceneFrame} fps={fps} revealAt={revealAt} />
         )}
-        {characters.map((c, i) => (
-          <Character2D3D
-            key={`${c.id ?? c.role}-${c.position}-${i}`}
-            spec={c}
-            frame={gFrame}
-            sceneFrame={sceneFrame}
-            durationFrames={durationFrames}
-            fps={fps}
-            revealAt={revealAt + i * 5}
-            talking={talking}
-            mouthShape={mouthShape}
-          />
-        ))}
+        {characters.map((c, i) => {
+          const isSpeaker = shouldCharacterLipSync(c);
+          return (
+            <Character2D3D
+              key={`${c.id ?? c.role}-${c.position}-${i}`}
+              spec={c}
+              frame={gFrame}
+              sceneFrame={sceneFrame}
+              durationFrames={durationFrames}
+              fps={fps}
+              revealAt={revealAt}
+              talking={isSpeaker ? talking : false}
+              mouthShape={isSpeaker ? mouthShape : undefined}
+            />
+          );
+        })}
       </ThreeCanvas>
+      {/* Soft cinematic radial vignette */}
       <div
         style={{
           position: "absolute",
           inset: 0,
           pointerEvents: "none",
           background:
-            "linear-gradient(180deg, rgba(15,18,28,0.42) 0%, rgba(15,18,28,0) 24%, rgba(15,18,28,0) 70%, rgba(15,18,28,0.4) 100%)",
+            "radial-gradient(ellipse at 50% 48%, rgba(12,15,24,0) 56%, rgba(12,15,24,0.34) 100%)",
         }}
       />
+      {/* Optional subtle 2.39:1 cinematic letterbox bars */}
+      {scene3d.letterbox && (
+        <>
+          <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "7.5%", backgroundColor: "#05070C", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "7.5%", backgroundColor: "#05070C", pointerEvents: "none" }} />
+        </>
+      )}
     </div>
   );
 };
