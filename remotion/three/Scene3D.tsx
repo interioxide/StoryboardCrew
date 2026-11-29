@@ -10,6 +10,7 @@ import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
 import { Practicals } from "./Practicals";
+import { Dressing } from "./dressing";
 import { moodFor } from "../lib/lighting";
 import { Character2D3D } from "./Character2D3D";
 
@@ -113,6 +114,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {scene3d.setPieces && scene3d.setPieces.length > 0 && (
           <SetPieces setPieces={scene3d.setPieces} frame={sceneFrame} fps={fps} revealAt={revealAt} />
         )}
+        {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}
         {characters.map((c, i) => {
           const isSpeaker = shouldCharacterLipSync(c);

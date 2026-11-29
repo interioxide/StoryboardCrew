@@ -1,0 +1,35 @@
+import React from "react";
+import type { DressingItemSpec, DressingKind } from "../../../src/script/scriptJson.js";
+import { Inked } from "../Inked";
+import type { KindProps } from "./prims";
+import { Armchair, Bed, Bookshelf, Chair, Counter, Desk, FloorLamp, Fridge, Lamp, Nightstand, Plant, Rug, Sofa, Tv } from "./furniture";
+import { Calendar, Clock, Poster, StickyNote, WallPhone, Window } from "./wall";
+import { Crate, Mug, Pumpkin, Sign, TrashCan } from "./small";
+import { Bush, Car, Door, Fence, Streetlight } from "./outdoor";
+
+export const DRESSING_COMPONENTS: Record<DressingKind, React.FC<KindProps>> = {
+  sofa: Sofa, armchair: Armchair, lamp: Lamp, "floor-lamp": FloorLamp, plant: Plant,
+  poster: Poster, calendar: Calendar, "wall-phone": WallPhone, fridge: Fridge, counter: Counter,
+  bed: Bed, nightstand: Nightstand, clock: Clock, rug: Rug, window: Window,
+  door: Door, desk: Desk, chair: Chair, bookshelf: Bookshelf, tv: Tv,
+  mug: Mug, pumpkin: Pumpkin, "sticky-note": StickyNote, sign: Sign, fence: Fence,
+  bush: Bush, car: Car, streetlight: Streetlight, "trash-can": TrashCan, crate: Crate,
+};
+
+/** Story set dressing: each item ink-outlined and toon-shaded at character scale. */
+export const Dressing: React.FC<{ items: DressingItemSpec[] }> = ({ items }) => (
+  <>
+    {items.map((d, i) => {
+      const K = DRESSING_COMPONENTS[d.kind];
+      const sc = d.scale ?? 1;
+      const thin = d.kind === "rug" || d.kind === "sticky-note" || d.kind === "mug";
+      return (
+        <group key={`${d.kind}-${i}`} position={d.pos} rotation={[0, d.rotY ?? 0, 0]} scale={[sc, sc, sc]}>
+          <Inked thickness={thin ? 0.015 : 0.03}>
+            <K color={d.color} text={d.text} />
+          </Inked>
+        </group>
+      );
+    })}
+  </>
+);

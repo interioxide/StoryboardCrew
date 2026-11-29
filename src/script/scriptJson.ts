@@ -135,6 +135,24 @@ export const PracticalLightSchema = z.object({
   intensity: z.number().min(0).max(3).optional(),
 });
 
+/** Reusable ink-outlined set dressing (character scale: 1 m ≈ 1.5 units). */
+export const DRESSING_KINDS = [
+  "sofa", "armchair", "lamp", "floor-lamp", "plant", "poster", "calendar", "wall-phone", "fridge", "counter",
+  "bed", "nightstand", "clock", "rug", "window", "door", "desk", "chair", "bookshelf", "tv",
+  "mug", "pumpkin", "sticky-note", "sign", "fence", "bush", "car", "streetlight", "trash-can", "crate",
+] as const;
+
+/** One dressing item. `pos` is its base on the floor (wall items: their centre on the wall). */
+export const DressingItemSchema = z.object({
+  kind: z.enum(DRESSING_KINDS),
+  pos: worldVec3,
+  rotY: z.number().min(-6.3).max(6.3).optional(),
+  scale: z.number().min(0.3).max(3).optional(),
+  color: hexColor.optional(),
+  /** Text on sticky-note, sign, poster or clock. */
+  text: z.string().max(24).optional(),
+});
+
 export const Scene3dSchema = z.object({
   environment: z.enum([
     "city", "road", "courtroom", "office", "lab", "harbor",
@@ -162,6 +180,8 @@ export const Scene3dSchema = z.object({
   setPieces: z.array(SetPieceSchema).max(8).default([]),
   /** Up to 4 practical lights (lamp, flashlight, window, door-crack, screen). */
   practicals: z.array(PracticalLightSchema).max(4).optional(),
+  /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
+  dressing: z.array(DressingItemSchema).max(16).optional(),
   accentColor: hexColor.optional(),
 });
 
@@ -270,6 +290,8 @@ export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type SetPiecePartSpec = z.infer<typeof SetPiecePartSchema>;
 export type SetPieceSpec = z.infer<typeof SetPieceSchema>;
 export type PracticalLightSpec = z.infer<typeof PracticalLightSchema>;
+export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
+export type DressingKind = (typeof DRESSING_KINDS)[number];
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

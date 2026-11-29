@@ -8,7 +8,8 @@ import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { SLOT_X } from "../../remotion/lib/actor3d.js";
-import type { CharacterSpec, SetPieceSpec } from "./scriptJson.js";
+import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
+import { DRESSING_FOOTPRINT, WALL_DRESSING } from "../../remotion/lib/dressing.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -265,13 +266,29 @@ function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null
   return null;
 }
 
+/** Floor dressing as set pieces (one box part each) so the same "stands inside" test applies. */
+function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
+  return items
+    .filter(d => !WALL_DRESSING.has(d.kind))
+    .map(d => {
+      const [w, h, dd] = DRESSING_FOOTPRINT[d.kind];
+      return {
+        name: d.kind,
+        pos: d.pos,
+        rotY: d.rotY,
+        scale: d.scale ?? 1,
+        parts: [{ shape: "box" as const, size: [w, h, dd] as [number, number, number], pos: [0, h / 2, 0] as [number, number, number], color: "#000000" }],
+      };
+    });
+}
+
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
 export function sceneWarnings(j: unknown): string[] {
   const parsed = ScriptJsonSchema.safeParse(j);
   if (!parsed.success) return [];
   const out: string[] = [];
   for (const s of parsed.data.scenes) {
-    const pieces = s.scene3d?.setPieces ?? [];
+    const pieces = [...(s.scene3d?.setPieces ?? []), ...dressingAsPieces(s.scene3d?.dressing ?? [])];
     if (!pieces.length) continue;
     for (const ch of s.characters ?? []) {
       for (const [x, z] of groundPoints(ch)) {
