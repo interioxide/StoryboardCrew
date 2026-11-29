@@ -6,6 +6,7 @@ import { ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { validateIllustrationPath, validateSvg } from "../script/svg.js";
 import { actorJointErrors } from "../script/rigJoints.js";
 import { buildPlan } from "../render/plan.js";
+import { frameFor } from "../render/format.js";
 import { auditLines, blenderArgs, resolveBlenderBin } from "../render/blender.js";
 import { compileVideoStickers } from "../render/sticker.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
@@ -147,12 +148,14 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   const stickers = compileVideoStickers(dir, stickerDir);
   const stickerArgs = stickers.built + stickers.reused > 0 ? ["--stickers", stickerDir] : [];
   if (sheet) mkdirSync(stillsDir, { recursive: true });
+  const frame = frameFor(script.format);
   let failed = 0;
   for (const s of scenes) {
     const spec = s.blender!;
     const base = {
-      scriptPath: resolve(dir, spec.file), frames: frames.get(s.id) ?? DEFAULT_FRAMES, fps: 30,
+      scriptPath: resolve(dir, spec.file), frames: frames.get(s.id) ?? DEFAULT_FRAMES, fps: frame.fps,
       engine: spec.engine, samples: spec.samples, resolution: spec.resolution ?? "720p",
+      width: frame.width, height: frame.height,
       out: join(reviewDir, "audit", `${s.id}.mp4`),
     };
     if (!existsSync(base.scriptPath)) { deps.log(`blender (scene ${s.id}): missing file ${spec.file}`); failed++; continue; }

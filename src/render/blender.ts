@@ -42,6 +42,8 @@ function hashKey(parts: string[]): string {
 export function blenderArgs(o: {
   scriptPath: string; frames: number; fps: number; engine: string; samples: number; out: string;
   resolution?: "720p" | "1080p"; still?: string; extra?: string[];
+  /** Full frame size from the video format (frameFor): 1080x1920 for 9:16, 1920x1080 for 16:9. */
+  width: number; height: number;
 }): string[] {
   const sceneDir = dirname(resolve(o.scriptPath));
   return [
@@ -51,6 +53,7 @@ export function blenderArgs(o: {
     "--python", o.scriptPath, "--",
     "--frames", String(o.frames), "--fps", String(o.fps), "--engine", o.engine, "--samples", String(o.samples),
     "--resolution", o.resolution ?? "720p",
+    "--width", String(o.width), "--height", String(o.height),
     "--out", o.out,
     ...(o.still ? ["--still", o.still] : []),
     ...(o.extra ?? []),
@@ -132,6 +135,7 @@ export async function renderBlenderScenes(
       spec.engine,
       String(spec.samples),
       spec.resolution ?? "720p",
+      `${plan.width}x${plan.height}`,
       wantStill ? "still" : "nostill",
     ]);
 
@@ -152,7 +156,7 @@ export async function renderBlenderScenes(
       opts.log(`blender: rendering ${s.id} (${scenePlan.durationFrames} frames, ${spec.engine})…`);
       const args = blenderArgs({
         scriptPath, frames: scenePlan.durationFrames, fps: plan.fps, engine: spec.engine, samples: spec.samples,
-        resolution: spec.resolution ?? "720p",
+        resolution: spec.resolution ?? "720p", width: plan.width, height: plan.height,
         out: mp4Path, still: wantStill ? pngPath : undefined,
         extra: stickers.built + stickers.reused > 0 ? ["--stickers", stickerDir] : undefined,
       });

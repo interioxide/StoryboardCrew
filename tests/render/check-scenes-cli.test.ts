@@ -183,3 +183,30 @@ test("2D review sheet tiles 480x270 for 16:9 and 270x480 for 9:16", async () => 
   expect(await sheetLayout("landscape-16x9")).toContain("layout=0_0|480_0|960_0");
   expect(await sheetLayout("short-9x16")).toContain("layout=0_0|270_0|540_0");
 });
+
+test("Blender gets the frame size of the video format: 9:16 1080x1920, 16:9 1920x1080", async () => {
+  const at = (a: string[], f: string) => a[a.indexOf(f) + 1];
+  const p = blenderFixture();
+  const calls: string[][] = [];
+  const t = deps(async (_c, a) => { calls.push(a); return { code: 0, stderr: "" }; });
+  expect(await main([p], t.d)).toBe(0);
+  expect([at(calls[0]!, "--width"), at(calls[0]!, "--height")]).toEqual(["1080", "1920"]);
+
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.format = "landscape-16x9";
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  calls.length = 0;
+  expect(await main([p], t.d)).toBe(0);
+  expect([at(calls[0]!, "--width"), at(calls[0]!, "--height")]).toEqual(["1920", "1080"]);
+});
+
+test("renderBlenderScenes passes the plan's frame size to Blender", async () => {
+  const p = blenderFixture();
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  const plan = { fps: 30, width: 1920, height: 1080, scenes: j.scenes.map((s: { id: string }) => ({ id: s.id, durationFrames: 60 })) } as never;
+  const seen: string[][] = [];
+  const run: Run = async (_c, a) => { seen.push(a); return { code: 1, stderr: "boom" }; };
+  await renderBlenderScenes(j.scenes, plan, { videoDir: dir, publicDir: join(dir, "pub"), run, force: true, log: () => {} }).catch(() => {});
+  const a = seen[0]!;
+  expect([a[a.indexOf("--width") + 1], a[a.indexOf("--height") + 1]]).toEqual(["1920", "1080"]);
+});

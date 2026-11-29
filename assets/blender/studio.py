@@ -1,4 +1,6 @@
-"""Reusable headless Blender 5.x PBR studio helpers for story-driven 9:16 shorts.
+"""Reusable headless Blender 5.x PBR studio helpers for story-driven 9:16 shorts and 16:9 videos.
+
+The frame size comes from --width/--height (default 1080x1920, 9:16).
 
 Provides AgX Filmic color management, story-matched lighting moods, Principled BSDF
 PBR materials (subsurface skin, marble, metal, glass/water, translucent steam/smoke,
@@ -24,6 +26,8 @@ def parse_args():
     p.add_argument("--engine", default="eevee", choices=["eevee", "cycles"])
     p.add_argument("--samples", type=int, default=24)
     p.add_argument("--resolution", default="720p", choices=["720p", "1080p"])
+    p.add_argument("--width", type=int, default=1080, help="full frame width (1080 for 9:16, 1920 for 16:9)")
+    p.add_argument("--height", type=int, default=1920, help="full frame height (1920 for 9:16, 1080 for 16:9)")
     p.add_argument("--audit-only", action="store_true", help="run studio.audit() and exit without rendering")
     p.add_argument("--review-dir", default="", help="render 3 small review stills (first/mid/last) here instead of the video")
     p.add_argument("--stickers", default="", help="directory containing compiled 2.5D sticker PNGs")
@@ -33,6 +37,20 @@ def parse_args():
 
 
 _ARGS = None
+
+
+def frame_size():
+    """Full frame (width, height) from --width/--height; 1080x1920 (9:16) when not given."""
+    w = getattr(_ARGS, "width", None) if _ARGS is not None else None
+    h = getattr(_ARGS, "height", None) if _ARGS is not None else None
+    return (int(w or 1080), int(h or 1920))
+
+
+def _scaled(size, short_side):
+    """(width, height) scaled so the short side is short_side (720p draft: 720x1280 or 1280x720)."""
+    w, h = size
+    k = short_side / min(w, h)
+    return (int(round(w * k)), int(round(h * k)))
 
 
 def _enable_cycles_gpu(scene) -> str:
@@ -65,7 +83,11 @@ def _enable_cycles_gpu(scene) -> str:
     return "CPU"
 
 
-def reset_scene(frames=90, fps=30, width=1080, height=1920, engine="eevee", samples=24, motion_blur=True, raytracing=None):
+def reset_scene(frames=90, fps=30, width=None, height=None, engine="eevee", samples=24, motion_blur=True, raytracing=None):
+    if width is None or height is None:
+        fw, fh = frame_size()
+        width = fw if width is None else width
+        height = fh if height is None else height
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.frame_start = 1
@@ -847,6 +869,12 @@ def add_camera(
 ):
     cam_data = bpy.data.cameras.new("MainCam")
     cam_data.lens = lens
+    scene = bpy.context.scene
+    if scene.render.resolution_x > scene.render.resolution_y:
+        # 16:9: keep the vertical field of view a 9:16 shot has at this lens (sensor fits the
+        # height), so the subject framed for 9:16 isn't cropped and the frame widens to the sides.
+        cam_data.sensor_fit = "VERTICAL"
+        cam_data.sensor_height = cam_data.sensor_width
     cam_data.clip_start = 0.1
     cam_data.clip_end = 350.0
     if focus_obj is not None:
@@ -1092,7 +1120,8 @@ def _render_review_stills(review_dir, stem):
     """3 small, fast stills (first / middle / last frame) for the visual review sheet."""
     scene = bpy.context.scene
     os.makedirs(review_dir, exist_ok=True)
-    scene.render.resolution_x, scene.render.resolution_y = 270, 480
+    w, h = frame_size()
+    scene.render.resolution_x, scene.render.resolution_y = w // 4, h // 4  # 270x480, or 480x270 for 16:9
     if hasattr(scene.eevee, "taa_render_samples"):
         scene.eevee.taa_render_samples = 4
     if hasattr(scene.render.image_settings, "media_type"):
@@ -1122,7 +1151,7 @@ def render_scene(out_mp4, still_png=""):
         scene.frame_set(mid)
         prev_x, prev_y = scene.render.resolution_x, scene.render.resolution_y
         prev_rt = getattr(scene.eevee, "use_raytracing", False)
-        scene.render.resolution_x, scene.render.resolution_y = 1080, 1920
+        scene.render.resolution_x, scene.render.resolution_y = frame_size()
         if hasattr(scene.eevee, "use_raytracing"):
             scene.eevee.use_raytracing = True
         if hasattr(scene.render.image_settings, "media_type"):
@@ -1134,9 +1163,11 @@ def render_scene(out_mp4, still_png=""):
         if hasattr(scene.eevee, "use_raytracing"):
             scene.eevee.use_raytracing = prev_rt
 
-    # Render H.264 MP4 animation (720x1280 default for fast M1 Metal EEVEE; 1080p optional via --resolution)
+    # Render H.264 MP4 animation (720p draft default for fast M1 Metal EEVEE: 720x1280, or 1280x720
+    # for 16:9; full frame optional via --resolution 1080p)
     res_flag = _ARGS.resolution if _ARGS is not None and hasattr(_ARGS, "resolution") else "720p"
-    scene.render.resolution_x, scene.render.resolution_y = (1080, 1920) if res_flag == "1080p" else (720, 1280)
+    full = frame_size()
+    scene.render.resolution_x, scene.render.resolution_y = full if res_flag == "1080p" else _scaled(full, 720)
     if hasattr(scene.render.image_settings, "media_type"):
         scene.render.image_settings.media_type = "VIDEO"
     scene.render.image_settings.file_format = "FFMPEG"

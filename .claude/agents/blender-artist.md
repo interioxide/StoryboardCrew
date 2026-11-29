@@ -81,6 +81,7 @@ Also:
 Every `videos/<channel>/<slug>/scenes/<id>.py` MUST:
 - Start with `import studio` and parse CLI args via `args = studio.parse_args()`.
 - Call `studio.reset_scene(frames=args.frames, fps=args.fps, engine=args.engine, samples=args.samples)` and `studio.setup_world(mood=...)`.
+- Never pass or hard-code a frame size: `reset_scene` takes it from `--width/--height` (1080×1920 for 9:16, 1920×1080 when the video's `format` is `landscape-16x9`). In 16:9, `add_camera` keeps the 9:16 vertical field of view and widens the sides, so frame the subject as usual and fill the extra width with set, not filler props.
 - End with `studio.render_scene(args.out, args.still)`.
 - Be **100% deterministic** (fixed random seed if using `random`).
 - **NEVER** import or call `subprocess`, `os.system`, `os.popen`, `urllib`, `requests`, `http.client`, `socket`, `eval`, or `exec`.
