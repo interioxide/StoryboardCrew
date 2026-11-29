@@ -33,14 +33,17 @@ export function maxFlashesInAnySecond(flashFrames: number[], fps: number): numbe
   return maxCount;
 }
 
+/** Frame size in px (the plan's width/height). */
+type FrameSize = { width: number; height: number };
+
 /** Reusable 6–12 frame lightweight vector FX overlay (CPU-friendly). */
-export const FxOverlay: React.FC<{
+export const FxOverlay: React.FC<FrameSize & {
   name: FxName;
   startFrame?: number;
   durationFrames?: number;
   x?: number;
   y?: number;
-}> = ({ name, startFrame = 0, durationFrames = 10, x = 540, y = 860 }) => {
+}> = ({ name, width, height, startFrame = 0, durationFrames = 10, x = width / 2, y = 860 }) => {
   const frame = useCurrentFrame();
   const f = frame - startFrame;
   if (f < 0 || f >= durationFrames) return null;
@@ -54,9 +57,9 @@ export const FxOverlay: React.FC<{
 
   return (
     <svg
-      width={1080}
-      height={1920}
-      viewBox="0 0 1080 1920"
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
       style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: fade }}
     >
       <g transform={`translate(${x}, ${y})`}>
@@ -129,12 +132,12 @@ export const FxOverlay: React.FC<{
 };
 
 /** Fast transition overlay capped at style_bible.timing_frames_at_24fps.transition_max. */
-export const TransitionOverlay: React.FC<{
+export const TransitionOverlay: React.FC<FrameSize & {
   kind: TransitionName;
   durationFrames: number;
   color?: string;
   sceneId?: string;
-}> = ({ kind, durationFrames, color = "#1D1D1F", sceneId = "scene" }) => {
+}> = ({ kind, width, height, durationFrames, color = "#1D1D1F", sceneId = "scene" }) => {
   const frame = useCurrentFrame();
   if (frame >= durationFrames) return null;
   const p = frame / Math.max(1, durationFrames);
@@ -147,10 +150,10 @@ export const TransitionOverlay: React.FC<{
 
   if (kind === "character_wipe" || kind === "shape_morph") {
     // Start fully covering frame 0 (left = 0) and wipe cleanly off-screen to reveal the new scene
-    const x = easeOut(p) * 1080;
+    const x = easeOut(p) * width;
     return (
       <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
-        <div style={{ position: "absolute", top: 0, left: x, width: 1080, height: 1920, backgroundColor: color, opacity: 0.96 }} />
+        <div style={{ position: "absolute", top: 0, left: x, width, height, backgroundColor: color, opacity: 0.96 }} />
       </AbsoluteFill>
     );
   }
@@ -158,14 +161,14 @@ export const TransitionOverlay: React.FC<{
     const r = Math.max(0, easeOut(p) * 1200);
     const maskId = `iris-mask-${sceneId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
     return (
-      <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
         <defs>
           <mask id={maskId}>
-            <rect width="1080" height="1920" fill="#fff" />
-            <circle cx="540" cy="960" r={r} fill="#000" />
+            <rect width={width} height={height} fill="#fff" />
+            <circle cx={width / 2} cy={height / 2} r={r} fill="#000" />
           </mask>
         </defs>
-        <rect width="1080" height="1920" fill={color} mask={`url(#${maskId})`} />
+        <rect width={width} height={height} fill={color} mask={`url(#${maskId})`} />
       </svg>
     );
   }
@@ -184,15 +187,15 @@ export const TransitionOverlay: React.FC<{
 };
 
 /** CPU-fast subtle paper/grain texture overlay (3–5% opacity, gated by render_flags). */
-export const FilmGrainOverlay: React.FC<{ opacity?: number }> = ({ opacity = 0.035 }) => {
+export const FilmGrainOverlay: React.FC<FrameSize & { opacity?: number }> = ({ width, height, opacity = 0.035 }) => {
   const frame = useCurrentFrame();
   const offsetX = (frame * 37) % 120;
   const offsetY = (frame * 53) % 120;
   return (
     <svg
-      width={1080}
-      height={1920}
-      viewBox="0 0 1080 1920"
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
       style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity, mixBlendMode: "overlay" }}
     >
       <defs>
@@ -207,7 +210,7 @@ export const FilmGrainOverlay: React.FC<{ opacity?: number }> = ({ opacity = 0.0
           <circle cx="108" cy="84" r="1.3" fill="#F7F4EC" />
         </pattern>
       </defs>
-      <rect width="1080" height="1920" fill="url(#paper-grain)" />
+      <rect width={width} height={height} fill="url(#paper-grain)" />
     </svg>
   );
 };

@@ -11,9 +11,12 @@ export type IllustrationProps = {
   actors?: SceneIllustrationPlan["actors"];
   revealAt: number;
   durationFrames: number;
+  /** The plan's frame size; a full-frame SVG has viewBox `0 0 ${frameWidth} ${frameHeight}`. */
+  frameWidth: number;
+  frameHeight: number;
   /** Static mode (e.g. Thumbnail) renders all layers fully visible at rest. */
   staticMode?: boolean;
-  /** Full-bleed 9:16 mode (cinematic presentation). */
+  /** Full-bleed mode (cinematic presentation, or 16:9 full-frame art). */
   fullBleed?: boolean;
   /** True when the scene has a deliberate [freeze] beat (pauses actor movement). */
   frozen?: boolean;
@@ -25,7 +28,7 @@ export type IllustrationProps = {
 
 /** Full-canvas layered 2D SVG illustration with deterministic camera, 3-plane parallax, layer & actor animation. */
 export const Illustration: React.FC<IllustrationProps> = ({
-  sceneId, svg, motion, actors, revealAt, durationFrames, staticMode = false, fullBleed = false, frozen = false, talking = true, instantReveal = false,
+  sceneId, svg, motion, actors, revealAt, durationFrames, frameWidth, frameHeight, staticMode = false, fullBleed = false, frozen = false, talking = true, instantReveal = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -36,7 +39,7 @@ export const Illustration: React.FC<IllustrationProps> = ({
   const css = staticMode
     ? rootSvgSizeCss(sceneId)
     : `${layerAnimationCss(sceneId, frame, fps, effectiveReveal, progress, instantReveal)}\n${actorAnimationCss(sceneId, actors, frame, fps, effectiveReveal, frozen, svg, durationFrames, talking)}`;
-  const isFullSvg = /viewBox\s*=\s*["']0\s+0\s+1080\s+1920["']/i.test(svg);
+  const isFullSvg = new RegExp(`viewBox\\s*=\\s*["']0\\s+0\\s+${frameWidth}\\s+${frameHeight}["']`, "i").test(svg);
 
   return (
     <div
@@ -54,8 +57,8 @@ export const Illustration: React.FC<IllustrationProps> = ({
       <div
         className={`illus-${safe}`}
         style={{
-          width: 1080,
-          height: fullBleed && isFullSvg ? 1920 : 1200,
+          width: frameWidth,
+          height: fullBleed && isFullSvg ? frameHeight : 1200,
           transform: `translate(${cam.translateX.toFixed(2)}px, ${cam.translateY.toFixed(2)}px) scale(${(fullBleed && !isFullSvg ? cam.scale * 1.15 : cam.scale).toFixed(4)})`,
           transformOrigin: "center center",
         }}

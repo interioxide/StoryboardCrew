@@ -1,12 +1,13 @@
 import React from "react";
 import { Sequence } from "remotion";
 import { Pop } from "./templates/common";
+import type { PlanLayout } from "../src/render/types.js";
 import { FONT, LAYOUT } from "./theme";
 
 /** Looping ending: a small "+ <follow label>" pill with the channel name, just above the captions. No narration, no hard stop. */
-export const FollowBadge: React.FC<{ startFrame: number; text: string; label?: string }> = ({ startFrame, text, label = "Follow" }) => (
+export const FollowBadge: React.FC<{ startFrame: number; text: string; label?: string; layout?: Pick<PlanLayout, "captions"> }> = ({ startFrame, text, label = "Follow", layout = LAYOUT }) => (
   <Sequence from={startFrame} name="follow badge">
-    <Pop at={0} style={{ position: "absolute", top: LAYOUT.captions.top - 120, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
+    <Pop at={0} style={{ position: "absolute", top: layout.captions.top - 120, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
       <div
         style={{
           display: "flex", alignItems: "center", gap: 14, padding: "14px 30px 14px 16px", borderRadius: 999,

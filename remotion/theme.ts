@@ -1,3 +1,4 @@
+import type { PlanLayout, RenderPlan } from "../src/render/types.js";
 import "@fontsource/nunito/800.css";
 import "@fontsource/nunito/900.css";
 import "@fontsource/montserrat/800.css";
@@ -24,7 +25,7 @@ export function tint(hex: string, amount: number): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** Layout of the 1080×1920 frame (safe-zoned for Shorts/Reels/TikTok top UI, bottom 20 %, and right edge). */
+/** 9:16 fallback layout of the 1080×1920 frame, for plans saved without `layout` (safe-zoned for Shorts/Reels/TikTok top UI, bottom 20 %, and right edge). */
 export const LAYOUT = {
   headline: { top: 220, left: 60, width: 960, height: 220 },
   stage: { top: 280, left: 0, width: 1080, height: 1060 },
@@ -32,3 +33,14 @@ export const LAYOUT = {
   mascot: { left: 690, top: 840, size: 330 },
   captions: { top: 1330, left: 60, right: 140, height: 260 },
 } as const;
+
+/** The plan's frame regions; old plans without `layout` fall back to the 9:16 `LAYOUT`. */
+export function layoutOf(plan: { layout?: RenderPlan["layout"] }): PlanLayout {
+  return plan.layout ?? { orientation: "portrait", ...LAYOUT, scrim: false };
+}
+
+/** `rgba()` of a `#rrggbb` color at the given alpha. */
+export function rgba(hex: string, alpha: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}

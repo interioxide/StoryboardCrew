@@ -114,6 +114,8 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           globalFrame={30}
           revealAt={3}
           durationFrames={90}
+          width={plan.width}
+          height={plan.height}
           staticMode
         />
       ) : heroGeo ? (
@@ -126,7 +128,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
               style={
                 (plan.presentation ?? "cinematic") === "cinematic" || isWide
                   ? { position: "absolute", inset: 0, width: "100%", height: "100%" }
-                  : { position: "absolute", top: 380, left: 0, width: 1080, height: 1400 }
+                  : { position: "absolute", top: 380, left: 0, width: plan.width, height: 1400 }
               }
             >
               <Illustration
@@ -135,6 +137,8 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
                 motion="none"
                 revealAt={0}
                 durationFrames={1}
+                frameWidth={plan.width}
+                frameHeight={plan.height}
                 staticMode
                 fullBleed={(plan.presentation ?? "cinematic") === "cinematic" || isWide}
               />

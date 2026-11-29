@@ -15,7 +15,7 @@ import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
 import { evaluateCamera } from "./lib/camera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames24 } from "./lib/styleBible";
-import { LAYOUT } from "./theme";
+import { layoutOf } from "./theme";
 
 const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
   const frame = useCurrentFrame(); // scene-local
@@ -23,7 +23,9 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const Template = TEMPLATES[scene.template];
   const isOpeningScene = scene.role === "hook" || scene.startFrame === 0;
   const revealAt = isOpeningScene ? 0 : (scene.revealFrames[0] ?? 3);
-  const stage = LAYOUT.stage;
+  const layout = layoutOf(plan);
+  const stage = layout.stage;
+  const { width, height } = plan;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
   const showTemplate = Boolean(Template) && (!cinematic || scene.role === "outro" || scene.template.startsWith("host_plus_") || scene.template === "size_comparison" || scene.template === "full_cutaway");
@@ -72,6 +74,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           globalFrame={scene.startFrame + frame}
           revealAt={revealAt}
           durationFrames={scene.durationFrames}
+          width={width}
+          height={height}
         />
       ) : scene.geoMap ? (
         <GeoMap
@@ -87,7 +91,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
             <div
               style={
                 cinematic
-                  ? { position: "absolute", inset: 0, width: 1080, height: 1920 }
+                  ? { position: "absolute", inset: 0, width, height }
                   : { position: "absolute", top: stage.top, left: stage.left, width: stage.width, height: stage.height }
               }
             >
@@ -98,6 +102,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
                 actors={scene.illustration.actors}
                 revealAt={revealAt}
                 durationFrames={scene.durationFrames}
+                frameWidth={width}
+                frameHeight={height}
                 fullBleed={cinematic}
                 frozen={scene.frozen}
                 talking={speakingNow}
@@ -108,6 +114,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           {scene.characters.length > 0 && (
             <CharacterCast
               characters={scene.characters}
+              frameWidth={width}
               frame={scene.startFrame + frame}
               sceneFrame={frame}
               revealAt={revealAt}
@@ -126,9 +133,9 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
       {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
       {showTemplate && Template && <Template scene={scene} plan={plan} />}
       {scene.fx?.map((fxName, idx) => (
-        <FxOverlay key={`${fxName}-${idx}`} name={fxName} startFrame={revealAt + idx * 4} durationFrames={10} />
+        <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
       ))}
-      {scene.transition && !isOpeningScene && <TransitionOverlay kind={scene.transition} durationFrames={transDur} sceneId={scene.id} />}
+      {scene.transition && !isOpeningScene && <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={transDur} sceneId={scene.id} />}
       {plan.channelLogo && scene.role !== "outro" && (
         <Img
           src={staticFile(plan.channelLogo)}
@@ -149,6 +156,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           style={plan.style}
           presentation={plan.presentation ?? "cinematic"}
           styleBible={bible}
+          layout={layout}
         />
       )}
     </AbsoluteFill>
@@ -189,9 +197,9 @@ export const Short: React.FC<RenderPlan> = plan => {
       {plan.music && (
         <Audio src={staticFile(plan.music.src)} {...musicVolumeProps(plan.music.volume, ranges)} />
       )}
-      {plan.followBadge && <FollowBadge startFrame={plan.followBadge.startFrame} text={plan.followBadge.text} label={followLabel(plan)} />}
+      {plan.followBadge && <FollowBadge startFrame={plan.followBadge.startFrame} text={plan.followBadge.text} label={followLabel(plan)} layout={layoutOf(plan)} />}
       {(plan.styleBible?.render_flags.film_grain_overlay ?? DEFAULT_STYLE_BIBLE.render_flags.film_grain_overlay) && (
-        <FilmGrainOverlay opacity={plan.styleBible?.render_flags.grain_opacity ?? DEFAULT_STYLE_BIBLE.render_flags.grain_opacity} />
+        <FilmGrainOverlay width={plan.width} height={plan.height} opacity={plan.styleBible?.render_flags.grain_opacity ?? DEFAULT_STYLE_BIBLE.render_flags.grain_opacity} />
       )}
     </AbsoluteFill>
   );

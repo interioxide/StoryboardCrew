@@ -11,6 +11,8 @@ const POSITION_LEFT: Record<CharacterSpec["position"], number> = {
 
 export type CharacterCastProps = {
   characters: CharacterSpec[];
+  /** The plan's frame width in px. */
+  frameWidth: number;
   /** Global frame (for smooth blinking/bobbing across scenes). */
   frame: number;
   /** Scene-local frame (for staggered spring entrances after revealAt). */
@@ -23,12 +25,12 @@ export type CharacterCastProps = {
 
 /** Positions 1–3 modular 2D characters across the lower-mid visual stage above captions. */
 export const CharacterCast: React.FC<CharacterCastProps> = ({
-  characters, frame, sceneFrame, revealAt, mouthShape, headAccentBob = 0, frozen = false,
+  characters, frameWidth, frame, sceneFrame, revealAt, mouthShape, headAccentBob = 0, frozen = false,
 }) => {
   if (!characters.length) return null;
   const size = characters.length >= 3 ? 270 : characters.length === 2 ? 310 : 340;
   return (
-    <div style={{ position: "absolute", top: 760, left: 0, width: 1080, height: 540, pointerEvents: "none" }}>
+    <div style={{ position: "absolute", top: 760, left: 0, width: frameWidth, height: 540, pointerEvents: "none" }}>
       {characters.map((spec, i) => (
         <div
           key={`${spec.role}-${spec.position}-${i}`}

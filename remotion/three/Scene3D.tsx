@@ -35,12 +35,15 @@ export type Scene3DProps = {
   globalFrame: number;
   revealAt: number;
   durationFrames: number;
+  /** The plan's frame size in px. */
+  width: number;
+  height: number;
   staticMode?: boolean;
 };
 
 /** Full-canvas Three.js diorama renderer with 2D character billboards, cel-shaded 3D props, and gliding camera. */
 export const Scene3D: React.FC<Scene3DProps> = ({
-  scene3d, characters, globalFrame, revealAt, durationFrames, staticMode = false,
+  scene3d, characters, globalFrame, revealAt, durationFrames, width, height, staticMode = false,
 }) => {
   const rawFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -50,7 +53,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
-      <ThreeCanvas width={1080} height={1920} shadows camera={{ position: pose.pos, fov: pose.fov }}>
+      <ThreeCanvas width={width} height={height} shadows camera={{ position: pose.pos, fov: pose.fov }}>
         <CameraRig pose={pose} />
         <Environment3D
           environment={scene3d.environment}
