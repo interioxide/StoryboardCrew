@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import * as THREE from "three";
+import { toonGradient } from "./toon";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { continueRender, delayRender, staticFile } from "remotion";
 import type { Prop3dSpec } from "../../src/script/scriptJson.js";
@@ -24,6 +25,13 @@ const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
+            // Toon-shade imported models so they match the cartoon world (keep colour + texture).
+            const src = obj.material as THREE.MeshStandardMaterial;
+            obj.material = new THREE.MeshToonMaterial({
+              color: src.color ?? new THREE.Color("#FFFFFF"),
+              map: src.map ?? null,
+              gradientMap: toonGradient(3),
+            });
           }
         });
         setScene(root);
@@ -68,7 +76,7 @@ const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
           {[0.9, 1.6, 2.3, 3.0].map(y => (
             <mesh key={y} position={[0, y, 0.63]}>
               <boxGeometry args={[1.0, 0.14, 0.05]} />
-              <meshStandardMaterial color="#76B900" emissive="#76B900" emissiveIntensity={0.9} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#76B900" emissive="#76B900" emissiveIntensity={0.9} />
             </mesh>
           ))}
         </group>
@@ -106,11 +114,11 @@ const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
         <group>
           <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[2.2, 2.6, 0.7, 9]} />
-            <meshStandardMaterial color={c ?? "#4ADE80"} roughness={0.85} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#4ADE80"} />
           </mesh>
           <mesh position={[0, 1.05, 0]} castShadow>
             <coneGeometry args={[1.1, 1.2, 7]} />
-            <meshStandardMaterial color="#16A34A" roughness={0.85} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#16A34A" />
           </mesh>
         </group>
       )}
@@ -120,11 +128,11 @@ const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
           <InkBox size={[0.8, 0.16, 0.8]} position={[0, 0.44, 0]} color="#334155" />
           <mesh position={[0, 0.82, 0]} castShadow>
             <cylinderGeometry args={[0.14, 0.2, 0.6, 12]} />
-            <meshStandardMaterial color={c ?? "#FACC15"} roughness={0.35} metalness={0.45} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#FACC15"} />
           </mesh>
           <mesh position={[0, 1.48, 0]} castShadow>
             <cylinderGeometry args={[0.62, 0.32, 0.85, 16]} />
-            <meshStandardMaterial color={c ?? "#FACC15"} roughness={0.3} metalness={0.48} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#FACC15"} />
           </mesh>
           {/* Twin trophy handles */}
           <InkBox size={[0.24, 0.52, 0.1]} position={[-0.65, 1.48, 0]} color="#EAB308" />
@@ -149,11 +157,11 @@ const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
         <group>
           <mesh position={[0, 0.9, 0]} castShadow>
             <cylinderGeometry args={[0.22, 0.32, 1.8, 8]} />
-            <meshStandardMaterial color="#78350F" roughness={0.9} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#78350F" />
           </mesh>
           <mesh position={[0, 2.3, 0]} castShadow>
             <dodecahedronGeometry args={[1.15, 0]} />
-            <meshStandardMaterial color={c ?? "#22C55E"} roughness={0.8} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#22C55E"} />
           </mesh>
         </group>
       )}
@@ -169,15 +177,15 @@ const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
         <group position={[0, 1.6, 0]}>
           <mesh castShadow>
             <cylinderGeometry args={[0.48, 0.58, 2.4, 14]} />
-            <meshStandardMaterial color={c ?? "#F8FAFC"} roughness={0.5} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
           </mesh>
           <mesh position={[0, 1.65, 0]} castShadow>
             <coneGeometry args={[0.48, 0.9, 14]} />
-            <meshStandardMaterial color="#EF4444" roughness={0.5} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#EF4444" />
           </mesh>
           <mesh position={[0, -1.45, 0]}>
             <coneGeometry args={[0.38, 0.7, 10]} />
-            <meshStandardMaterial color="#FACC15" emissive="#F97316" emissiveIntensity={0.9} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#FACC15" emissive="#F97316" emissiveIntensity={0.9} />
           </mesh>
         </group>
       )}

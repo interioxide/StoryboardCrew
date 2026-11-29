@@ -15,7 +15,7 @@ export type LightMood = {
   rim: string;
   rimIntensity: number;
   litWindows: boolean;
-  /** Image-based light (PMREM RoomEnvironment) strength. */
+  /** Image-based light (PMREM RoomEnvironment) strength; ≤ 0.25 so toon-shaded worlds keep their bands. */
   envIntensity: number;
   /** ACES tone-mapping exposure. */
   exposure: number;
@@ -29,7 +29,7 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
     fill: "#93C5FD", fillIntensity: 0.48,
     rim: "#FEF3C7", rimIntensity: 0.55,
     litWindows: false,
-    envIntensity: 0.55, exposure: 1.0,
+    envIntensity: 0.25, exposure: 1.0,
   },
   golden: {
     skyZenith: "#FB923C", skyHorizon: "#FDE68A", fog: "#FDE2B8", cloudTint: "#FFF3D6",
@@ -38,7 +38,7 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
     fill: "#FDA4AF", fillIntensity: 0.5,
     rim: "#FDE047", rimIntensity: 0.78,
     litWindows: true,
-    envIntensity: 0.5, exposure: 1.05,
+    envIntensity: 0.22, exposure: 1.05,
   },
   night: {
     skyZenith: "#0F172A", skyHorizon: "#1E3A5F", fog: "#16243D", cloudTint: "#64748B",
@@ -47,7 +47,7 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
     fill: "#C4B5FD", fillIntensity: 0.58,
     rim: "#38BDF8", rimIntensity: 0.9,
     litWindows: true,
-    envIntensity: 0.32, exposure: 1.15,
+    envIntensity: 0.15, exposure: 1.15,
   },
   dramatic: {
     skyZenith: "#1F1228", skyHorizon: "#4A2545", fog: "#2D1833", cloudTint: "#94788F",
@@ -56,7 +56,7 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
     fill: "#7DD3FC", fillIntensity: 0.58,
     rim: "#FBBF24", rimIntensity: 0.95,
     litWindows: true,
-    envIntensity: 0.36, exposure: 1.1,
+    envIntensity: 0.16, exposure: 1.1,
   },
   noir: {
     skyZenith: "#0B1220", skyHorizon: "#23354F", fog: "#172336", cloudTint: "#7C8DA4",
@@ -65,7 +65,7 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
     fill: "#FCD34D", fillIntensity: 0.5,
     rim: "#E2E8F0", rimIntensity: 0.95,
     litWindows: true,
-    envIntensity: 0.3, exposure: 1.1,
+    envIntensity: 0.14, exposure: 1.1,
   },
 };
 

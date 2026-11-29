@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { toonGradient } from "./toon";
 import { useThree } from "@react-three/fiber";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
@@ -42,7 +43,7 @@ export const InkBox: React.FC<{
     <Inked>
       <mesh castShadow={castShadow} receiveShadow>
         <boxGeometry args={size} />
-        <meshStandardMaterial color={map ? "#FFFFFF" : color} map={map} roughness={0.8} metalness={0.04} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color={map ? "#FFFFFF" : color} map={map} />
       </mesh>
     </Inked>
   </group>
@@ -143,7 +144,7 @@ export const Environment3D: React.FC<{
         receiveShadow
       >
         <planeGeometry args={[96, 96]} />
-        <meshStandardMaterial map={ground.map} bumpMap={ground.bumpMap ?? undefined} bumpScale={bumpScale} roughness={groundKind === "water" ? 0.35 : 0.9} metalness={groundKind === "water" ? 0.12 : 0.02} />
+        <meshToonMaterial gradientMap={toonGradient(3)} map={ground.map} bumpMap={ground.bumpMap ?? undefined} bumpScale={bumpScale} />
       </mesh>
 
       {/* Soft stylized illustrated clouds for outdoor sets */}
@@ -190,7 +191,7 @@ export const Environment3D: React.FC<{
                 <Inked>
                   <mesh position={[0, h + 0.55, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
                     <coneGeometry args={[1.95, 1.2, 4]} />
-                    <meshStandardMaterial color="#9A3412" roughness={0.85} />
+                    <meshToonMaterial gradientMap={toonGradient(3)} color="#9A3412" />
                   </mesh>
                 </Inked>
               </group>
@@ -206,11 +207,11 @@ export const Environment3D: React.FC<{
               <InkBox size={[1.7, 5.4, 1.5]} position={[0, 2.7, 0]} color="#1E293B" />
               <mesh position={[0, 3.8, 0.78]}>
                 <boxGeometry args={[1.2, 0.16, 0.05]} />
-                <meshStandardMaterial color={accentColor ?? "#76B900"} emissive={accentColor ?? "#76B900"} emissiveIntensity={0.8} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={accentColor ?? "#76B900"} emissive={accentColor ?? "#76B900"} emissiveIntensity={0.8} />
               </mesh>
               <mesh position={[0, 2.6, 0.78]}>
                 <boxGeometry args={[1.2, 0.16, 0.05]} />
-                <meshStandardMaterial color="#38BDF8" emissive="#38BDF8" emissiveIntensity={0.7} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#38BDF8" emissive="#38BDF8" emissiveIntensity={0.7} />
               </mesh>
             </group>
           ))}
@@ -243,7 +244,7 @@ export const Environment3D: React.FC<{
           <Inked creases={false}>
             <mesh position={[0, -0.225, 0]} receiveShadow>
               <cylinderGeometry args={[5.4, 5.8, 0.45, 32]} />
-              <meshStandardMaterial color={accentColor ?? "#475569"} roughness={0.7} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={accentColor ?? "#475569"} />
             </mesh>
           </Inked>
           <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -257,7 +258,7 @@ export const Environment3D: React.FC<{
         <group>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
             <planeGeometry args={[6.4, 80]} />
-            <meshStandardMaterial color="#1E293B" roughness={0.95} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#1E293B" />
           </mesh>
           {[-24, -18, -12, -6, 0, 6, 12, 18].map(z => (
             <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, z]}>

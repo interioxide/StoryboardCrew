@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import { toonGradient } from "./toon";
 import { Inked } from "./Inked";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 
@@ -39,8 +40,6 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
 
   const matProps = {
     color: part.color,
-    roughness: 0.78,
-    metalness: 0.05,
     ...(part.emissive ? { emissive: part.emissive, emissiveIntensity: 0.75 } : {}),
   };
 
@@ -50,7 +49,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
         <>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[w, h, d]} />
-            <meshStandardMaterial {...matProps} />
+            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
           </mesh>
         </>
       )}
@@ -58,21 +57,21 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
       {part.shape === "cylinder" && (
         <mesh castShadow receiveShadow>
           <cylinderGeometry args={[w / 2, w / 2, h, 20]} />
-          <meshStandardMaterial {...matProps} />
+          <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
         </mesh>
       )}
 
       {part.shape === "cone" && (
         <mesh castShadow receiveShadow>
           <coneGeometry args={[w / 2, h, 16]} />
-          <meshStandardMaterial {...matProps} />
+          <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
         </mesh>
       )}
 
       {part.shape === "sphere" && (
         <mesh castShadow receiveShadow scale={[1, h / Math.max(0.01, w), d / Math.max(0.01, w)]}>
           <sphereGeometry args={[w / 2, 18, 14]} />
-          <meshStandardMaterial {...matProps} />
+          <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
         </mesh>
       )}
 
@@ -80,15 +79,15 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
         <group>
           <mesh position={[-w * 0.36, 0, 0]} castShadow receiveShadow>
             <boxGeometry args={[w * 0.24, h, d]} />
-            <meshStandardMaterial {...matProps} />
+            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
           </mesh>
           <mesh position={[w * 0.36, 0, 0]} castShadow receiveShadow>
             <boxGeometry args={[w * 0.24, h, d]} />
-            <meshStandardMaterial {...matProps} />
+            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
           </mesh>
           <mesh position={[0, h * 0.42, 0]} castShadow receiveShadow>
             <boxGeometry args={[w, h * 0.2, d]} />
-            <meshStandardMaterial {...matProps} />
+            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
           </mesh>
         </group>
       )}
@@ -97,9 +96,9 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
         <mesh castShadow receiveShadow>
           <boxGeometry args={[w, h, Math.max(0.08, d)]} />
           {signTex ? (
-            <meshStandardMaterial map={signTex} roughness={0.65} />
+            <meshToonMaterial gradientMap={toonGradient(3)} map={signTex} />
           ) : (
-            <meshStandardMaterial {...matProps} />
+            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
           )}
         </mesh>
       )}
