@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { templateBoxes, castRegion, textScale, scrimTop, CAPTION_TYPE } from "../../remotion/templates/boxes.js";
+import { templateBoxes, castRegion, ctaTextRegion, textScale, scrimTop, CAPTION_TYPE } from "../../remotion/templates/boxes.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
 import { LAYOUT_9x16, layoutFor } from "../../src/render/layout.js";
 import type { Region } from "../../src/render/types.js";
@@ -129,7 +129,12 @@ test("16:9 default content ends above the caption scrim; an overlapping channel 
 test("16:9 outro: the scene's cast stands in the side box, clear of the outro text; branded end cards skip it", () => {
   const b = templateBoxes("call-to-action", WIDE);
   expect(castRegion("call-to-action", WIDE)).toEqual(b.host);
-  expect(b.host!.left).toBeGreaterThanOrEqual(right(b.text!));
+  // the region the CTA template lays its pill / name / card out in never overlaps the cast
+  const textBox = ctaTextRegion(WIDE, true);
+  expect(textBox.left + textBox.width).toBeLessThanOrEqual(castRegion("call-to-action", WIDE)!.left);
+  // without a cast (or as an end card) the text uses the whole content box
+  expect(ctaTextRegion(WIDE, false)).toEqual(WIDE.content);
+  expect(ctaTextRegion(LAYOUT_9x16, true)).toEqual(LAYOUT_9x16.content);
   expect(castRegion("call-to-action", WIDE, true)).toBeNull();
   // 9:16 keeps its strip whatever the outro
   expect(castRegion("call-to-action", LAYOUT_9x16, true)).toEqual({ top: 760, left: 0, width: 1080, height: 540 });

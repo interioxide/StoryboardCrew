@@ -3,9 +3,10 @@ import { Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig }
 import { Character } from "../characters/Character";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { followLabel, resolveOutroStyle } from "../lib/outro";
-import { CAPTION_FONT } from "../theme";
+import { CAPTION_FONT, layoutOf } from "../theme";
 import type { Region } from "../../src/render/types.js";
 import { abs, Card, Content, FitText, frameOf, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
+import { ctaTextRegion } from "./boxes";
 
 type Colors = { offWhite: string; highlight: string; strokeCol: string; accentBtn: string };
 /** The frame the outro lays out in: its template boxes, whether it is 16:9, and the text scale. */
@@ -310,7 +311,7 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
       <>
         <Scrim />
         {/* Animated + FOLLOW CTA pill + simple channel name centered horizontally */}
-        <div style={{ ...(wide ? abs(boxes.content!) : { position: "absolute", top: 1140, left: 0, right: 0 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
+        <div style={{ ...(wide ? abs(ctaTextRegion(layoutOf(plan), scene.characters.length > 0)) : { position: "absolute", top: 1140, left: 0, right: 0 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
           <FollowPill label={label} at={at} c={c} />
           {plan.channelName && (
             <OutlinedText text={plan.channelName} size={52} c={c} opacity={frame < at + 7 ? 0 : Math.min(1, btnPop * 2.5)} scale={0.9 + 0.1 * btnPop} />
@@ -322,7 +323,7 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
 
   const pulse = 1 + 0.045 * Math.sin((frame - at) / 5);
   return (
-    <Content region={boxes.content}>
+    <Content region={wide ? ctaTextRegion(layoutOf(plan), scene.characters.length > 0) : boxes.content}>
       <Pop at={at}>
         <Card style={{ width: 860, minHeight: 300 }}>
           <FitText text={rawText} width={760} max={100} min={52} lines={3} />

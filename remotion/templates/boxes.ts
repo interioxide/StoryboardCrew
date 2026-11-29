@@ -93,6 +93,15 @@ export function templateBoxes(template: string, layout: PlanLayout, count = 4): 
 }
 
 /**
+ * Where the pill/name/card outro (pill style) lays out its text: in 16:9 with a scene cast, the `text` box
+ * (left two thirds, clear of the cast in `host`); otherwise the whole `content` box.
+ */
+export function ctaTextRegion(layout: PlanLayout, hasCast: boolean): Region {
+  if (layout.orientation === "landscape" && hasCast) return templateBoxes("call-to-action", layout).text!;
+  return layout.content;
+}
+
+/**
  * Where the character cast stands: the 9:16 strip above the captions, or in 16:9 the CharacterBullets third,
  * the outro's side box (clear of the outro text), or a strip across the lower part of `content`.
  * `null`: no cast — a 16:9 branded end card (`endCard`: logo or host outro style) fills the frame with its own layout.
