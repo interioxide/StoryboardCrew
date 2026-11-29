@@ -9,6 +9,8 @@ import { camera3dPose } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
+import { Practicals } from "./Practicals";
+import { moodFor } from "../lib/lighting";
 import { Character2D3D } from "./Character2D3D";
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -69,6 +71,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const sceneFrame = staticMode ? Math.max(revealAt + 20, 30) : rawFrame;
   const gFrame = staticMode ? 30 : globalFrame;
   const orientation = width > height ? "landscape" : "portrait";
+  const grade = moodFor(scene3d.lighting).grade;
 
   let targetPos: [number, number, number] | undefined;
   let secondaryPos: [number, number, number] | undefined;
@@ -110,6 +113,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {scene3d.setPieces && scene3d.setPieces.length > 0 && (
           <SetPieces setPieces={scene3d.setPieces} frame={sceneFrame} fps={fps} revealAt={revealAt} />
         )}
+        {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}
         {characters.map((c, i) => {
           const isSpeaker = shouldCharacterLipSync(c);
           return (
@@ -128,6 +132,17 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           );
         })}
       </ThreeCanvas>
+      {/* Per-mood colour grade (multiply at night, soft-light by day) */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          pointerEvents: "none",
+          backgroundColor: grade.color,
+          opacity: grade.opacity,
+          mixBlendMode: grade.blend,
+        }}
+      />
       {/* Soft cinematic radial vignette */}
       <div
         style={{

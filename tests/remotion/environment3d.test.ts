@@ -16,3 +16,9 @@ test("every lighting mood has an image-based light intensity in (0, 1] and a ton
 test("night gets less environment light than day", () => {
   expect(moodFor("night").envIntensity).toBeLessThan(moodFor("day").envIntensity);
 });
+
+test("each mood has a colour grade; night multiplies and grades harder than day", () => {
+  expect(moodFor("night").grade.blend).toBe("multiply");
+  expect(moodFor("night").grade.opacity).toBeGreaterThan(moodFor("day").grade.opacity);
+  expect(moodFor("day").grade).toEqual({ color: "#FFF4D6", opacity: 0.1, blend: "soft-light" });
+});

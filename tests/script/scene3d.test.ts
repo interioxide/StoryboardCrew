@@ -75,3 +75,18 @@ test("checkScriptJson requires scene3d or geoMap on non-outro scenes and validat
   expect(errs).toContainEqual(expect.stringMatching(/^scene s3: followTarget "missing-hero" does not match/));
   expect(errs.some(e => e.includes("scene s5"))).toBe(false);
 });
+
+test("scene3d.practicals accepts up to 4 light sources and rejects 5", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const lamp = { type: "lamp", pos: [1, 1.6, -2] };
+  const withN = (n: number) => {
+    const j = structuredClone(base);
+    j.scenes[0].scene3d = { environment: "office", lighting: "night", camera: "static", practicals: Array.from({ length: n }, () => lamp) };
+    return ScriptJsonSchema.safeParse(j).success;
+  };
+  expect(withN(4)).toBe(true);
+  expect(withN(5)).toBe(false);
+  const j = structuredClone(base);
+  j.scenes[0].scene3d = { environment: "office", lighting: "night", camera: "static", practicals: [{ type: "flashlight", pos: [0, 1.5, 1], target: [1, 0, 0], color: "#FFF1C1", intensity: 2 }] };
+  expect(ScriptJsonSchema.safeParse(j).success).toBe(true);
+});

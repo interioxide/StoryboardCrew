@@ -118,6 +118,18 @@ export const SetPieceSchema = z.object({
   parts: z.array(SetPiecePartSchema).min(1).max(12),
 });
 
+const worldVec3 = z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(16), z.number().min(-20).max(20)]);
+
+/** A visible light source in the set (lamp glow, flashlight cone, window light, light under a door, screen glow). */
+export const PracticalLightSchema = z.object({
+  type: z.enum(["lamp", "flashlight", "window", "door-crack", "screen"]),
+  pos: worldVec3,
+  color: hexColor.optional(),
+  /** Where a flashlight points (also aims window light). */
+  target: worldVec3.optional(),
+  intensity: z.number().min(0).max(3).optional(),
+});
+
 export const Scene3dSchema = z.object({
   environment: z.enum([
     "city", "road", "courtroom", "office", "lab", "harbor",
@@ -143,6 +155,8 @@ export const Scene3dSchema = z.object({
   letterbox: z.boolean().optional(),
   props: z.array(Prop3dSchema).max(12).default([]),
   setPieces: z.array(SetPieceSchema).max(8).default([]),
+  /** Up to 4 practical lights (lamp, flashlight, window, door-crack, screen). */
+  practicals: z.array(PracticalLightSchema).max(4).optional(),
   accentColor: hexColor.optional(),
 });
 
@@ -250,6 +264,7 @@ export type GeoMapSpec = z.infer<typeof GeoMapSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type SetPiecePartSpec = z.infer<typeof SetPiecePartSchema>;
 export type SetPieceSpec = z.infer<typeof SetPieceSchema>;
+export type PracticalLightSpec = z.infer<typeof PracticalLightSchema>;
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;
