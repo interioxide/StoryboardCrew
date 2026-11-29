@@ -1,0 +1,1143 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`9:16 plan is unchanged apart from format and layout 1`] = `
+{
+  "durationFrames": 503,
+  "fps": 30,
+  "height": 1920,
+  "music": null,
+  "presentation": "cinematic",
+  "scenes": [
+    {
+      "audioFrames": 90,
+      "audioSrc": "voice/s1.wav",
+      "bgColor": "#FFD84D",
+      "characters": [],
+      "durationFrames": 95,
+      "id": "s1",
+      "mouth": [],
+      "pages": [
+        {
+          "endMs": 1125,
+          "startMs": 0,
+          "words": [
+            {
+              "endMs": 375,
+              "startMs": 0,
+              "text": "Why",
+            },
+            {
+              "endMs": 750,
+              "startMs": 375,
+              "text": "did",
+            },
+            {
+              "endMs": 1125,
+              "startMs": 750,
+              "text": "London's",
+            },
+          ],
+        },
+        {
+          "endMs": 2250,
+          "startMs": 1125,
+          "words": [
+            {
+              "endMs": 1500,
+              "startMs": 1125,
+              "text": "great",
+            },
+            {
+              "endMs": 1875,
+              "startMs": 1500,
+              "text": "fire",
+            },
+            {
+              "endMs": 2250,
+              "startMs": 1875,
+              "text": "spread",
+            },
+          ],
+        },
+        {
+          "endMs": 3166.6666666666665,
+          "startMs": 2250,
+          "words": [
+            {
+              "endMs": 2625,
+              "startMs": 2250,
+              "text": "so",
+            },
+            {
+              "endMs": 3000,
+              "startMs": 2625,
+              "text": "fast?",
+            },
+          ],
+        },
+      ],
+      "pose": "surprised",
+      "revealFrames": [
+        3,
+      ],
+      "role": "hook",
+      "startFrame": 0,
+      "template": "did-you-know",
+      "templateProps": {
+        "text": "Why did London's great fire spread so fast?",
+      },
+      "words": [
+        {
+          "endMs": 375,
+          "startMs": 0,
+          "text": "Why",
+        },
+        {
+          "endMs": 750,
+          "startMs": 375,
+          "text": "did",
+        },
+        {
+          "endMs": 1125,
+          "startMs": 750,
+          "text": "London's",
+        },
+        {
+          "endMs": 1500,
+          "startMs": 1125,
+          "text": "great",
+        },
+        {
+          "endMs": 1875,
+          "startMs": 1500,
+          "text": "fire",
+        },
+        {
+          "endMs": 2250,
+          "startMs": 1875,
+          "text": "spread",
+        },
+        {
+          "endMs": 2625,
+          "startMs": 2250,
+          "text": "so",
+        },
+        {
+          "endMs": 3000,
+          "startMs": 2625,
+          "text": "fast?",
+        },
+      ],
+    },
+    {
+      "audioFrames": 90,
+      "audioSrc": "voice/s2.wav",
+      "bgColor": "#7FD1FF",
+      "characters": [],
+      "durationFrames": 98,
+      "id": "s2",
+      "mouth": [],
+      "pages": [
+        {
+          "endMs": 652,
+          "startMs": 0,
+          "words": [
+            {
+              "endMs": 130,
+              "startMs": 0,
+              "text": "In",
+            },
+            {
+              "endMs": 261,
+              "startMs": 130,
+              "text": "September",
+            },
+            {
+              "endMs": 652,
+              "startMs": 261,
+              "text": "1666,",
+            },
+          ],
+        },
+        {
+          "endMs": 1043,
+          "startMs": 652,
+          "words": [
+            {
+              "endMs": 783,
+              "startMs": 652,
+              "text": "a",
+            },
+            {
+              "endMs": 913,
+              "startMs": 783,
+              "text": "fire",
+            },
+            {
+              "endMs": 1043,
+              "startMs": 913,
+              "text": "started",
+            },
+          ],
+        },
+        {
+          "endMs": 1435,
+          "startMs": 1043,
+          "words": [
+            {
+              "endMs": 1174,
+              "startMs": 1043,
+              "text": "in",
+            },
+            {
+              "endMs": 1304,
+              "startMs": 1174,
+              "text": "a",
+            },
+            {
+              "endMs": 1435,
+              "startMs": 1304,
+              "text": "bakery",
+            },
+          ],
+        },
+        {
+          "endMs": 1826,
+          "startMs": 1435,
+          "words": [
+            {
+              "endMs": 1565,
+              "startMs": 1435,
+              "text": "on",
+            },
+            {
+              "endMs": 1696,
+              "startMs": 1565,
+              "text": "Pudding",
+            },
+            {
+              "endMs": 1826,
+              "startMs": 1696,
+              "text": "Lane.",
+            },
+          ],
+        },
+        {
+          "endMs": 2217,
+          "startMs": 1826,
+          "words": [
+            {
+              "endMs": 1957,
+              "startMs": 1826,
+              "text": "Most",
+            },
+            {
+              "endMs": 2087,
+              "startMs": 1957,
+              "text": "houses",
+            },
+            {
+              "endMs": 2217,
+              "startMs": 2087,
+              "text": "nearby",
+            },
+          ],
+        },
+        {
+          "endMs": 2609,
+          "startMs": 2217,
+          "words": [
+            {
+              "endMs": 2348,
+              "startMs": 2217,
+              "text": "were",
+            },
+            {
+              "endMs": 2478,
+              "startMs": 2348,
+              "text": "built",
+            },
+            {
+              "endMs": 2609,
+              "startMs": 2478,
+              "text": "from",
+            },
+          ],
+        },
+        {
+          "endMs": 3266.6666666666665,
+          "startMs": 2609,
+          "words": [
+            {
+              "endMs": 2739,
+              "startMs": 2609,
+              "text": "timber",
+            },
+            {
+              "endMs": 2870,
+              "startMs": 2739,
+              "text": "and",
+            },
+            {
+              "endMs": 3000,
+              "startMs": 2870,
+              "text": "pitch.",
+            },
+          ],
+        },
+      ],
+      "pose": "pointing",
+      "revealFrames": [
+        3,
+      ],
+      "role": "body",
+      "startFrame": 95,
+      "template": "map-pin",
+      "templateProps": {
+        "place": "Pudding Lane, London",
+      },
+      "words": [
+        {
+          "endMs": 130,
+          "startMs": 0,
+          "text": "In",
+        },
+        {
+          "endMs": 261,
+          "startMs": 130,
+          "text": "September",
+        },
+        {
+          "endMs": 652,
+          "startMs": 261,
+          "text": "1666,",
+        },
+        {
+          "endMs": 783,
+          "startMs": 652,
+          "text": "a",
+        },
+        {
+          "endMs": 913,
+          "startMs": 783,
+          "text": "fire",
+        },
+        {
+          "endMs": 1043,
+          "startMs": 913,
+          "text": "started",
+        },
+        {
+          "endMs": 1174,
+          "startMs": 1043,
+          "text": "in",
+        },
+        {
+          "endMs": 1304,
+          "startMs": 1174,
+          "text": "a",
+        },
+        {
+          "endMs": 1435,
+          "startMs": 1304,
+          "text": "bakery",
+        },
+        {
+          "endMs": 1565,
+          "startMs": 1435,
+          "text": "on",
+        },
+        {
+          "endMs": 1696,
+          "startMs": 1565,
+          "text": "Pudding",
+        },
+        {
+          "endMs": 1826,
+          "startMs": 1696,
+          "text": "Lane.",
+        },
+        {
+          "endMs": 1957,
+          "startMs": 1826,
+          "text": "Most",
+        },
+        {
+          "endMs": 2087,
+          "startMs": 1957,
+          "text": "houses",
+        },
+        {
+          "endMs": 2217,
+          "startMs": 2087,
+          "text": "nearby",
+        },
+        {
+          "endMs": 2348,
+          "startMs": 2217,
+          "text": "were",
+        },
+        {
+          "endMs": 2478,
+          "startMs": 2348,
+          "text": "built",
+        },
+        {
+          "endMs": 2609,
+          "startMs": 2478,
+          "text": "from",
+        },
+        {
+          "endMs": 2739,
+          "startMs": 2609,
+          "text": "timber",
+        },
+        {
+          "endMs": 2870,
+          "startMs": 2739,
+          "text": "and",
+        },
+        {
+          "endMs": 3000,
+          "startMs": 2870,
+          "text": "pitch.",
+        },
+      ],
+    },
+    {
+      "audioFrames": 90,
+      "audioSrc": "voice/s3.wav",
+      "bgColor": "#FF9EC7",
+      "characters": [],
+      "durationFrames": 98,
+      "id": "s3",
+      "mouth": [],
+      "pages": [
+        {
+          "endMs": 474,
+          "startMs": 0,
+          "words": [
+            {
+              "endMs": 158,
+              "startMs": 0,
+              "text": "A",
+            },
+            {
+              "endMs": 316,
+              "startMs": 158,
+              "text": "dry",
+            },
+            {
+              "endMs": 474,
+              "startMs": 316,
+              "text": "summer",
+            },
+          ],
+        },
+        {
+          "endMs": 947,
+          "startMs": 474,
+          "words": [
+            {
+              "endMs": 632,
+              "startMs": 474,
+              "text": "and",
+            },
+            {
+              "endMs": 789,
+              "startMs": 632,
+              "text": "a",
+            },
+            {
+              "endMs": 947,
+              "startMs": 789,
+              "text": "strong",
+            },
+          ],
+        },
+        {
+          "endMs": 1421,
+          "startMs": 947,
+          "words": [
+            {
+              "endMs": 1105,
+              "startMs": 947,
+              "text": "east",
+            },
+            {
+              "endMs": 1263,
+              "startMs": 1105,
+              "text": "wind",
+            },
+            {
+              "endMs": 1421,
+              "startMs": 1263,
+              "text": "pushed",
+            },
+          ],
+        },
+        {
+          "endMs": 1895,
+          "startMs": 1421,
+          "words": [
+            {
+              "endMs": 1579,
+              "startMs": 1421,
+              "text": "the",
+            },
+            {
+              "endMs": 1737,
+              "startMs": 1579,
+              "text": "flames",
+            },
+            {
+              "endMs": 1895,
+              "startMs": 1737,
+              "text": "from",
+            },
+          ],
+        },
+        {
+          "endMs": 2368,
+          "startMs": 1895,
+          "words": [
+            {
+              "endMs": 2053,
+              "startMs": 1895,
+              "text": "roof",
+            },
+            {
+              "endMs": 2211,
+              "startMs": 2053,
+              "text": "to",
+            },
+            {
+              "endMs": 2368,
+              "startMs": 2211,
+              "text": "roof",
+            },
+          ],
+        },
+        {
+          "endMs": 2842,
+          "startMs": 2368,
+          "words": [
+            {
+              "endMs": 2526,
+              "startMs": 2368,
+              "text": "across",
+            },
+            {
+              "endMs": 2684,
+              "startMs": 2526,
+              "text": "the",
+            },
+            {
+              "endMs": 2842,
+              "startMs": 2684,
+              "text": "narrow",
+            },
+          ],
+        },
+        {
+          "endMs": 3266.6666666666665,
+          "startMs": 2842,
+          "words": [
+            {
+              "endMs": 3000,
+              "startMs": 2842,
+              "text": "streets.",
+            },
+          ],
+        },
+      ],
+      "pose": "talking",
+      "revealFrames": [
+        3,
+        47,
+      ],
+      "role": "body",
+      "startFrame": 193,
+      "template": "character-bullets",
+      "templateProps": {
+        "bullets": [
+          "Dry summer",
+          "Strong east wind",
+        ],
+      },
+      "words": [
+        {
+          "endMs": 158,
+          "startMs": 0,
+          "text": "A",
+        },
+        {
+          "endMs": 316,
+          "startMs": 158,
+          "text": "dry",
+        },
+        {
+          "endMs": 474,
+          "startMs": 316,
+          "text": "summer",
+        },
+        {
+          "endMs": 632,
+          "startMs": 474,
+          "text": "and",
+        },
+        {
+          "endMs": 789,
+          "startMs": 632,
+          "text": "a",
+        },
+        {
+          "endMs": 947,
+          "startMs": 789,
+          "text": "strong",
+        },
+        {
+          "endMs": 1105,
+          "startMs": 947,
+          "text": "east",
+        },
+        {
+          "endMs": 1263,
+          "startMs": 1105,
+          "text": "wind",
+        },
+        {
+          "endMs": 1421,
+          "startMs": 1263,
+          "text": "pushed",
+        },
+        {
+          "endMs": 1579,
+          "startMs": 1421,
+          "text": "the",
+        },
+        {
+          "endMs": 1737,
+          "startMs": 1579,
+          "text": "flames",
+        },
+        {
+          "endMs": 1895,
+          "startMs": 1737,
+          "text": "from",
+        },
+        {
+          "endMs": 2053,
+          "startMs": 1895,
+          "text": "roof",
+        },
+        {
+          "endMs": 2211,
+          "startMs": 2053,
+          "text": "to",
+        },
+        {
+          "endMs": 2368,
+          "startMs": 2211,
+          "text": "roof",
+        },
+        {
+          "endMs": 2526,
+          "startMs": 2368,
+          "text": "across",
+        },
+        {
+          "endMs": 2684,
+          "startMs": 2526,
+          "text": "the",
+        },
+        {
+          "endMs": 2842,
+          "startMs": 2684,
+          "text": "narrow",
+        },
+        {
+          "endMs": 3000,
+          "startMs": 2842,
+          "text": "streets.",
+        },
+      ],
+    },
+    {
+      "audioFrames": 90,
+      "audioSrc": "voice/s4.wav",
+      "bgColor": "#9EE493",
+      "characters": [],
+      "durationFrames": 98,
+      "id": "s4",
+      "mouth": [],
+      "pages": [
+        {
+          "endMs": 375,
+          "startMs": 0,
+          "words": [
+            {
+              "endMs": 125,
+              "startMs": 0,
+              "text": "The",
+            },
+            {
+              "endMs": 250,
+              "startMs": 125,
+              "text": "Lord",
+            },
+            {
+              "endMs": 375,
+              "startMs": 250,
+              "text": "Mayor",
+            },
+          ],
+        },
+        {
+          "endMs": 750,
+          "startMs": 375,
+          "words": [
+            {
+              "endMs": 500,
+              "startMs": 375,
+              "text": "was",
+            },
+            {
+              "endMs": 625,
+              "startMs": 500,
+              "text": "slow",
+            },
+            {
+              "endMs": 750,
+              "startMs": 625,
+              "text": "to",
+            },
+          ],
+        },
+        {
+          "endMs": 1125,
+          "startMs": 750,
+          "words": [
+            {
+              "endMs": 875,
+              "startMs": 750,
+              "text": "pull",
+            },
+            {
+              "endMs": 1000,
+              "startMs": 875,
+              "text": "down",
+            },
+            {
+              "endMs": 1125,
+              "startMs": 1000,
+              "text": "houses",
+            },
+          ],
+        },
+        {
+          "endMs": 1375,
+          "startMs": 1125,
+          "words": [
+            {
+              "endMs": 1250,
+              "startMs": 1125,
+              "text": "as",
+            },
+            {
+              "endMs": 1375,
+              "startMs": 1250,
+              "text": "firebreaks,",
+            },
+          ],
+        },
+        {
+          "endMs": 1750,
+          "startMs": 1375,
+          "words": [
+            {
+              "endMs": 1500,
+              "startMs": 1375,
+              "text": "so",
+            },
+            {
+              "endMs": 1625,
+              "startMs": 1500,
+              "text": "the",
+            },
+            {
+              "endMs": 1750,
+              "startMs": 1625,
+              "text": "fire",
+            },
+          ],
+        },
+        {
+          "endMs": 2125,
+          "startMs": 1750,
+          "words": [
+            {
+              "endMs": 1875,
+              "startMs": 1750,
+              "text": "burned",
+            },
+            {
+              "endMs": 2000,
+              "startMs": 1875,
+              "text": "for",
+            },
+            {
+              "endMs": 2125,
+              "startMs": 2000,
+              "text": "four",
+            },
+          ],
+        },
+        {
+          "endMs": 2500,
+          "startMs": 2125,
+          "words": [
+            {
+              "endMs": 2250,
+              "startMs": 2125,
+              "text": "days",
+            },
+            {
+              "endMs": 2375,
+              "startMs": 2250,
+              "text": "and",
+            },
+            {
+              "endMs": 2500,
+              "startMs": 2375,
+              "text": "destroyed",
+            },
+          ],
+        },
+        {
+          "endMs": 2875,
+          "startMs": 2500,
+          "words": [
+            {
+              "endMs": 2625,
+              "startMs": 2500,
+              "text": "over",
+            },
+            {
+              "endMs": 2750,
+              "startMs": 2625,
+              "text": "thirteen",
+            },
+            {
+              "endMs": 2875,
+              "startMs": 2750,
+              "text": "thousand",
+            },
+          ],
+        },
+        {
+          "endMs": 3266.6666666666665,
+          "startMs": 2875,
+          "words": [
+            {
+              "endMs": 3000,
+              "startMs": 2875,
+              "text": "homes.",
+            },
+          ],
+        },
+      ],
+      "pose": "surprised",
+      "revealFrames": [
+        3,
+      ],
+      "role": "body",
+      "startFrame": 291,
+      "template": "stat-pop",
+      "templateProps": {
+        "label": "homes lost",
+        "value": "13,200",
+      },
+      "words": [
+        {
+          "endMs": 125,
+          "startMs": 0,
+          "text": "The",
+        },
+        {
+          "endMs": 250,
+          "startMs": 125,
+          "text": "Lord",
+        },
+        {
+          "endMs": 375,
+          "startMs": 250,
+          "text": "Mayor",
+        },
+        {
+          "endMs": 500,
+          "startMs": 375,
+          "text": "was",
+        },
+        {
+          "endMs": 625,
+          "startMs": 500,
+          "text": "slow",
+        },
+        {
+          "endMs": 750,
+          "startMs": 625,
+          "text": "to",
+        },
+        {
+          "endMs": 875,
+          "startMs": 750,
+          "text": "pull",
+        },
+        {
+          "endMs": 1000,
+          "startMs": 875,
+          "text": "down",
+        },
+        {
+          "endMs": 1125,
+          "startMs": 1000,
+          "text": "houses",
+        },
+        {
+          "endMs": 1250,
+          "startMs": 1125,
+          "text": "as",
+        },
+        {
+          "endMs": 1375,
+          "startMs": 1250,
+          "text": "firebreaks,",
+        },
+        {
+          "endMs": 1500,
+          "startMs": 1375,
+          "text": "so",
+        },
+        {
+          "endMs": 1625,
+          "startMs": 1500,
+          "text": "the",
+        },
+        {
+          "endMs": 1750,
+          "startMs": 1625,
+          "text": "fire",
+        },
+        {
+          "endMs": 1875,
+          "startMs": 1750,
+          "text": "burned",
+        },
+        {
+          "endMs": 2000,
+          "startMs": 1875,
+          "text": "for",
+        },
+        {
+          "endMs": 2125,
+          "startMs": 2000,
+          "text": "four",
+        },
+        {
+          "endMs": 2250,
+          "startMs": 2125,
+          "text": "days",
+        },
+        {
+          "endMs": 2375,
+          "startMs": 2250,
+          "text": "and",
+        },
+        {
+          "endMs": 2500,
+          "startMs": 2375,
+          "text": "destroyed",
+        },
+        {
+          "endMs": 2625,
+          "startMs": 2500,
+          "text": "over",
+        },
+        {
+          "endMs": 2750,
+          "startMs": 2625,
+          "text": "thirteen",
+        },
+        {
+          "endMs": 2875,
+          "startMs": 2750,
+          "text": "thousand",
+        },
+        {
+          "endMs": 3000,
+          "startMs": 2875,
+          "text": "homes.",
+        },
+      ],
+    },
+    {
+      "audioFrames": 90,
+      "audioSrc": "voice/s5.wav",
+      "bgColor": "#FFB86B",
+      "characters": [],
+      "durationFrames": 114,
+      "id": "s5",
+      "mouth": [],
+      "pages": [
+        {
+          "endMs": 1500,
+          "startMs": 0,
+          "words": [
+            {
+              "endMs": 500,
+              "startMs": 0,
+              "text": "Follow",
+            },
+            {
+              "endMs": 1000,
+              "startMs": 500,
+              "text": "for",
+            },
+            {
+              "endMs": 1500,
+              "startMs": 1000,
+              "text": "one",
+            },
+          ],
+        },
+        {
+          "endMs": 3800,
+          "startMs": 1500,
+          "words": [
+            {
+              "endMs": 2000,
+              "startMs": 1500,
+              "text": "more",
+            },
+            {
+              "endMs": 2500,
+              "startMs": 2000,
+              "text": "fact",
+            },
+            {
+              "endMs": 3000,
+              "startMs": 2500,
+              "text": "tomorrow.",
+            },
+          ],
+        },
+      ],
+      "pose": "idle",
+      "revealFrames": [
+        3,
+      ],
+      "role": "outro",
+      "startFrame": 389,
+      "template": "call-to-action",
+      "templateProps": {
+        "text": "Follow for one more fact tomorrow.",
+      },
+      "words": [
+        {
+          "endMs": 500,
+          "startMs": 0,
+          "text": "Follow",
+        },
+        {
+          "endMs": 1000,
+          "startMs": 500,
+          "text": "for",
+        },
+        {
+          "endMs": 1500,
+          "startMs": 1000,
+          "text": "one",
+        },
+        {
+          "endMs": 2000,
+          "startMs": 1500,
+          "text": "more",
+        },
+        {
+          "endMs": 2500,
+          "startMs": 2000,
+          "text": "fact",
+        },
+        {
+          "endMs": 3000,
+          "startMs": 2500,
+          "text": "tomorrow.",
+        },
+      ],
+    },
+  ],
+  "sfx": [
+    {
+      "frame": 3,
+      "name": "pop",
+    },
+    {
+      "frame": 95,
+      "name": "whoosh",
+    },
+    {
+      "frame": 98,
+      "name": "pop",
+    },
+    {
+      "frame": 193,
+      "name": "whoosh",
+    },
+    {
+      "frame": 196,
+      "name": "blip",
+    },
+    {
+      "frame": 240,
+      "name": "blip",
+    },
+    {
+      "frame": 291,
+      "name": "whoosh",
+    },
+    {
+      "frame": 294,
+      "name": "pop",
+    },
+    {
+      "frame": 389,
+      "name": "whoosh",
+    },
+    {
+      "frame": 392,
+      "name": "pop",
+    },
+  ],
+  "sfxVolume": 0.5,
+  "style": {
+    "mascotColor": "#FF6B4A",
+    "musicVolume": 0.12,
+    "palette": [
+      "#FFD84D",
+      "#7FD1FF",
+      "#FF9EC7",
+      "#9EE493",
+      "#FFB86B",
+      "#C7A6FF",
+    ],
+    "sfxVolume": 0.5,
+    "textColor": "#FFFFFF",
+    "textOutline": "#1D1D1F",
+  },
+  "thumbnailText": "Four days burning",
+  "tightenedPercent": 0,
+  "visualMode": "2d",
+  "width": 1080,
+}
+`;
