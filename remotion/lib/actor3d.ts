@@ -8,6 +8,10 @@ export type Actor3dState = {
   stridePhase: number;
   facing: "left" | "right" | "front";
   expression: ActorExpression;
+  /** Expression before the latest expression reaction (eases into `expression`). */
+  prevExpression: ActorExpression;
+  /** 0..1 blend from prevExpression to expression. */
+  expressionBlend: number;
   action: ActorAction;
   /** Previous action before the most recent reaction beat (for smooth pose blending). */
   prevAction: ActorAction;
@@ -142,6 +146,8 @@ export function evaluateActor3d(
   }
 
   let expression: ActorExpression = spec.expression;
+  let prevExpression: ActorExpression = spec.expression;
+  let expressionBlend = 1;
   let action: ActorAction = spec.action;
   let prevAction: ActorAction = spec.action;
   let actionBlend = 1;
@@ -154,7 +160,11 @@ export function evaluateActor3d(
 
     for (const r of sortedReactions) {
       if (pct >= r.atPct) {
-        if (r.expression) expression = r.expression;
+        if (r.expression && r.expression !== expression) {
+          prevExpression = expression;
+          expression = r.expression;
+          expressionBlend = smoothstep(clamp01((pct - r.atPct) / Math.max(1e-4, blendSpanPct)));
+        }
         if (r.fx) fx = r.fx;
         if (r.action && r.action !== action) {
           prevAction = action;
@@ -165,7 +175,7 @@ export function evaluateActor3d(
     }
   }
 
-  return { x, y, z, moveMode, stridePhase, facing, expression, action, prevAction, actionBlend, fx };
+  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, fx };
 }
 
 type ActionPosture = {
@@ -258,6 +268,82 @@ const RHUBARB_MOUTH: Record<string, { w: number; h: number; open: boolean }> = {
   H: { w: 0.19, h: 0.065, open: true },
 };
 
+type Face = {
+  browTilt: number;
+  browLiftY: number;
+  eyeHeight: number;
+  mouthWidth: number;
+  mouthHeight: number;
+  mouthOpen: boolean;
+  mouthMood: ActorPose2D3D["mouthMood"];
+};
+
+/** Resting (non-speaking) face values for one expression. */
+function faceFor(e: ActorExpression): Face {
+  const f: Face = { browTilt: 0, browLiftY: 0, eyeHeight: 0.115, mouthWidth: 0.2, mouthHeight: 0.024, mouthOpen: false, mouthMood: "neutral" };
+  switch (e) {
+    case "angry":
+    case "determined":
+      f.browTilt = 0.26;
+      f.browLiftY = -0.02;
+      break;
+    case "suspicious":
+    case "disgusted":
+      f.browTilt = 0.18;
+      f.eyeHeight = 0.08;
+      break;
+    case "worried":
+    case "sad":
+    case "scared":
+      f.browTilt = -0.22;
+      f.browLiftY = 0.015;
+      break;
+    case "surprised":
+    case "shocked":
+    case "mind_blown":
+      f.browLiftY = 0.045;
+      f.eyeHeight = 0.135;
+      break;
+    case "happy":
+    case "laughing":
+    case "excited":
+    case "smug":
+      f.browLiftY = 0.02;
+      break;
+    case "sleepy":
+    case "deadpan":
+      f.eyeHeight = 0.055;
+      f.browLiftY = -0.015;
+      break;
+    default:
+      break;
+  }
+  if (e === "surprised" || e === "shocked" || e === "mind_blown") {
+    Object.assign(f, { mouthWidth: 0.13, mouthHeight: 0.085, mouthOpen: true, mouthMood: "open" });
+  } else if (e === "laughing" || e === "excited" || e === "happy" || e === "smug") {
+    const big = e === "laughing" || e === "excited";
+    Object.assign(f, { mouthWidth: 0.22, mouthHeight: big ? 0.065 : 0.036, mouthOpen: big, mouthMood: "smile" });
+  } else if (e === "sad" || e === "worried" || e === "angry" || e === "scared" || e === "disgusted") {
+    Object.assign(f, { mouthWidth: 0.19, mouthHeight: 0.03, mouthOpen: false, mouthMood: "frown" });
+  }
+  return f;
+}
+
+/** Stable key per character: its id, else role-position-index. */
+export function actorKey(spec: Pick<CharacterSpec, "id" | "role" | "position">, index: number): string {
+  return spec.id ?? `${spec.role}-${spec.position ?? "center"}-${index}`;
+}
+
+/** Deterministic blink phase (0..89 frames) so characters don't blink in unison. */
+export function blinkOffset(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % 90;
+}
+
 /** Evaluates grounded, story-driven body language and facial expression for Character2D3D. */
 export function evaluateActorPose(
   state: Actor3dState,
@@ -286,48 +372,13 @@ export function evaluateActorPose(
   const talkHeadAccent = talking ? Math.sin(tSec * 5.2) * 0.025 : Math.sin(tSec * 1.1) * 0.015;
   const headTiltZ = actionHeadTilt + talkHeadAccent;
 
-  // Facial expressions
-  let browTilt = 0;
-  let browLiftY = 0;
-  let eyeHeight = 0.115;
-
-  switch (state.expression) {
-    case "angry":
-    case "determined":
-      browTilt = 0.26;
-      browLiftY = -0.02;
-      break;
-    case "suspicious":
-    case "disgusted":
-      browTilt = 0.18;
-      eyeHeight = 0.08;
-      break;
-    case "worried":
-    case "sad":
-    case "scared":
-      browTilt = -0.22;
-      browLiftY = 0.015;
-      break;
-    case "surprised":
-    case "shocked":
-    case "mind_blown":
-      browLiftY = 0.045;
-      eyeHeight = 0.135;
-      break;
-    case "happy":
-    case "laughing":
-    case "excited":
-    case "smug":
-      browLiftY = 0.02;
-      break;
-    case "sleepy":
-    case "deadpan":
-      eyeHeight = 0.055;
-      browLiftY = -0.015;
-      break;
-    default:
-      break;
-  }
+  // Facial expressions, eased from the previous expression after a reaction.
+  const fPrev = faceFor(state.prevExpression);
+  const fCurr = faceFor(state.expression);
+  const eb = state.expressionBlend;
+  const browTilt = lerp(fPrev.browTilt, fCurr.browTilt, eb);
+  const browLiftY = lerp(fPrev.browLiftY, fCurr.browLiftY, eb);
+  const eyeHeight = lerp(fPrev.eyeHeight, fCurr.eyeHeight, eb);
 
   // Mouth: strictly closed/expressive unless this character is actually speaking.
   let mouthWidth = 0.2;
@@ -348,21 +399,12 @@ export function evaluateActorPose(
       mouthOpen = mouthHeight > 0.04;
     }
     mouthMood = mouthOpen ? "open" : "neutral";
-  } else if (state.expression === "surprised" || state.expression === "shocked" || state.expression === "mind_blown") {
-    mouthWidth = 0.13;
-    mouthHeight = 0.085;
-    mouthOpen = true;
-    mouthMood = "open";
-  } else if (state.expression === "laughing" || state.expression === "excited" || state.expression === "happy" || state.expression === "smug") {
-    mouthWidth = 0.22;
-    mouthHeight = state.expression === "laughing" || state.expression === "excited" ? 0.065 : 0.036;
-    mouthOpen = state.expression === "laughing" || state.expression === "excited";
-    mouthMood = "smile";
-  } else if (state.expression === "sad" || state.expression === "worried" || state.expression === "angry" || state.expression === "scared" || state.expression === "disgusted") {
-    mouthWidth = 0.19;
-    mouthHeight = 0.03;
-    mouthOpen = false;
-    mouthMood = "frown";
+  } else {
+    const fm = eb >= 0.5 ? fCurr : fPrev;
+    mouthWidth = lerp(fPrev.mouthWidth, fCurr.mouthWidth, eb);
+    mouthHeight = lerp(fPrev.mouthHeight, fCurr.mouthHeight, eb);
+    mouthOpen = fm.mouthOpen;
+    mouthMood = fm.mouthMood;
   }
 
   return {

@@ -89,3 +89,30 @@ test("characters and reaction beats accept fx including face_flush", async () =>
   expect(CharacterSpecSchema.safeParse({ role: "citizen", fx: "face_flush" }).success).toBe(true);
   expect(CharacterSpecSchema.safeParse({ role: "citizen", reactions: [{ atPct: 0.5, fx: "sweat_drop" }] }).success).toBe(true);
 });
+
+test("blinkOffset is deterministic, per character, and within one 90-frame blink cycle", async () => {
+  const { blinkOffset, actorKey } = await import("../../remotion/lib/actor3d.js");
+  const h = blinkOffset("hero");
+  const v = blinkOffset("villain");
+  expect(h).not.toBe(v);
+  expect(blinkOffset("hero")).toBe(h);
+  for (const o of [h, v]) {
+    expect(o).toBeGreaterThanOrEqual(0);
+    expect(o).toBeLessThanOrEqual(89);
+  }
+  const anon: CharacterSpec = { role: "citizen", expression: "neutral", action: "standing", position: "center", x: 0.5, z: 0 } as unknown as CharacterSpec;
+  expect(actorKey(anon, 0)).not.toBe(actorKey(anon, 1));
+  expect(actorKey({ ...anon, id: "hero" }, 3)).toBe("hero");
+});
+
+test("a reaction eases the face into the new expression instead of snapping", async () => {
+  const spec = { role: "citizen", expression: "neutral", action: "standing", position: "center", x: 0.5, z: 0, reactions: [{ atPct: 0.5, expression: "shocked" }] } as unknown as CharacterSpec;
+  const dur = 91;
+  const reactFrame = Math.ceil(0.5 * (dur - 1));
+  const at = (f: number) => evaluateActorPose(evaluateActor3d(spec, f, dur, 30), f / 30, false).eyeHeight;
+  const mid = at(reactFrame + 1);
+  expect(mid).toBeGreaterThan(0.115);
+  expect(mid).toBeLessThan(0.135);
+  expect(at(reactFrame + 15)).toBeCloseTo(0.135, 6);
+  expect(at(reactFrame - 2)).toBeCloseTo(0.115, 6);
+});

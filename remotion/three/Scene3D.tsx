@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { evaluateActor3d, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, evaluateActor3d, shouldCharacterLipSync } from "../lib/actor3d";
 import { camera3dPose } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
@@ -141,6 +141,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           const isSpeaker = shouldCharacterLipSync(c);
           return (
             <Character2D3D
+              actorId={actorKey(c, i)}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}

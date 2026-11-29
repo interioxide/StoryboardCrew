@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
+import { billboardYaw, blinkOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints, ribbonOutline } from "../lib/hoseLimb";
@@ -254,6 +254,8 @@ const HeldProp2D: React.FC<{ prop: CharacterSpec["prop"] }> = ({ prop }) => {
 
 export type Character2D3DProps = {
   spec: CharacterSpec;
+  /** Stable per-character key (actorKey); offsets the blink cycle. */
+  actorId?: string;
   /** Scene light mood; sets how much the flat parts self-light. */
   lighting?: Scene3dSpec["lighting"];
   /** Lie flat facing up (top-down shots), head toward -z. */
@@ -271,7 +273,7 @@ export type Character2D3DProps = {
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape,
+  spec, actorId, lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
@@ -283,7 +285,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const hairColor = spec.palette?.hair ?? base.hair;
   const outfit = spec.palette?.outfit ?? base.outfit;
 
-  const blink = isBlinking(frame);
+  const blink = isBlinking(frame + blinkOffset(actorId ?? spec.id ?? spec.role));
   const yaw = billboardYaw(
     [camera.position.x, camera.position.y, camera.position.z],
     [state.x, state.y, state.z],
