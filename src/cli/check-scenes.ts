@@ -10,13 +10,18 @@ export type CheckScenesDeps = {
   run: Run;
   log: (s: string) => void;
   err: (s: string) => void;
-  renderStills?: (script: ScriptJson, dir: string, stillsDir: string) => Promise<string[]>;
+  renderStills?: (script: ScriptJson, dir: string, stillsDir: string, fractions: number[]) => Promise<string[]>;
 };
 
-const USAGE = "Usage: npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet]";
+/** Frames to capture for one scene: startFrame + floor(durationFrames × fraction), per fraction. */
+export function stillFrames(scene: { startFrame: number; durationFrames: number }, fractions: number[]): number[] {
+  return fractions.map(f => scene.startFrame + Math.floor(scene.durationFrames * f));
+}
 
-/** Default Three.js / GeoMap review still renderer: bundles Remotion once and captures one midpoint still per scene. */
-async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: string): Promise<string[]> {
+const USAGE = "Usage: npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet] [--frames 0.15,0.85] [--out <dir>]";
+
+/** Default Three.js / GeoMap review still renderer: bundles Remotion once and captures one still per scene per fraction. */
+async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: string, fractions: number[]): Promise<string[]> {
   const { bundle } = await import("@remotion/bundler");
   const { ensureBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
   await ensureBrowser();
@@ -48,10 +53,12 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
   const comp = await selectComposition({ serveUrl, id: "Short", inputProps });
   const outFiles: string[] = [];
   for (const s of plan.scenes) {
-    const outPng = join(stillsDir, `${s.id}_mid.png`);
-    const frame = s.startFrame + Math.floor(s.durationFrames / 2);
-    await renderStill({ composition: comp, serveUrl, frame, output: outPng, inputProps, scale: 0.25 });
-    outFiles.push(outPng);
+    const frames = stillFrames(s, fractions);
+    for (let k = 0; k < frames.length; k++) {
+      const outPng = join(stillsDir, fractions.length === 1 && fractions[0] === 0.5 ? `${s.id}_mid.png` : `${s.id}_${Math.round(fractions[k]! * 100)}.png`);
+      await renderStill({ composition: comp, serveUrl, frame: frames[k]!, output: outPng, inputProps, scale: 0.25 });
+      outFiles.push(outPng);
+    }
   }
   return outFiles;
 }
@@ -61,8 +68,20 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
  * With --sheet, builds render/review/sheet.png + index.md for scene-reviewer visual QA.
  */
 export async function main(argv: string[], deps: CheckScenesDeps): Promise<number> {
-  const path = argv.find(a => !a.startsWith("--"));
+  const valueOf = (flag: string) => {
+    const i = argv.indexOf(flag);
+    return i >= 0 ? argv[i + 1] : undefined;
+  };
+  const flagValues = new Set([valueOf("--frames"), valueOf("--out")].filter((v): v is string => v !== undefined));
+  const path = argv.find(a => !a.startsWith("--") && !flagValues.has(a));
   const sheet = argv.includes("--sheet");
+  const framesArg = valueOf("--frames");
+  const fractions = framesArg ? framesArg.split(",").map(Number) : [0.5];
+  if (fractions.some(f => !Number.isFinite(f) || f < 0 || f >= 1)) {
+    deps.err(`--frames must be fractions in [0, 1), got "${framesArg}"`);
+    return 3;
+  }
+  const outArg = valueOf("--out");
   if (!path || !path.endsWith(".json")) { deps.err(USAGE); return 3; }
   if (!existsSync(path)) { deps.err(`cannot read ${path}`); return 3; }
   let script: ScriptJson;
@@ -104,10 +123,10 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   if (failed) return 1;
 
   if (sheet) {
-    const reviewDir = resolve(dir, "render/review");
+    const reviewDir = outArg ? resolve(outArg) : resolve(dir, "render/review");
     const stillsDir = join(reviewDir, "stills");
     mkdirSync(stillsDir, { recursive: true });
-    const stills = await (deps.renderStills ?? defaultRenderStills)(script, dir, stillsDir);
+    const stills = await (deps.renderStills ?? defaultRenderStills)(script, dir, stillsDir, fractions);
     const wide = script.format === "landscape-16x9";
     const [tw, th] = wide ? [480, 270] : [270, 480];
     const cols = Math.min(4, stills.length);
@@ -125,8 +144,15 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
       "-frames:v", "1", "-update", "1", out,
     ]);
     if (res.code !== 0) { deps.log(`sheet: ffmpeg failed: ${res.stderr.slice(-300)}`); return 1; }
-    const lines = ["# Scene review sheet", "", "`sheet.png`: one tile per scene (left-to-right, top-to-bottom), midpoint frame.", ""];
-    script.scenes.forEach((s, i) => lines.push(`- Tile ${i + 1}: ${s.id} — "${s.narration}"`));
+    const single = fractions.length === 1 && fractions[0] === 0.5;
+    const lines = ["# Scene review sheet", "", single
+      ? "`sheet.png`: one tile per scene (left-to-right, top-to-bottom), midpoint frame."
+      : `\`sheet.png\`: ${fractions.length} tiles per scene at ${fractions.map(f => `${Math.round(f * 100)}%`).join(", ")} (left-to-right, top-to-bottom).`, ""];
+    let tile = 0;
+    script.scenes.forEach(s => fractions.forEach(f => {
+      tile += 1;
+      lines.push(single ? `- Tile ${tile}: ${s.id} — "${s.narration}"` : `- Tile ${tile}: ${s.id} @ ${Math.round(f * 100)}% — "${s.narration}"`);
+    }));
     writeFileSync(join(reviewDir, "index.md"), lines.join("\n") + "\n");
     deps.log(`sheet: ${out}`);
   }

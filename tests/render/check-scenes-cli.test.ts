@@ -69,3 +69,33 @@ test("--sheet renders stills and tiles them into render/review/sheet.png (9:16 a
   const ff169 = calls169.find(([c]) => c === "ffmpeg")?.[1] ?? [];
   expect(ff169.join(" ")).toContain("0_0|480_0|960_0|1440_0|0_270");
 });
+
+test("stillFrames picks startFrame + floor(duration × fraction) per fraction", async () => {
+  const { stillFrames } = await import("../../src/cli/check-scenes.js");
+  expect(stillFrames({ startFrame: 100, durationFrames: 90 }, [0.15, 0.85])).toEqual([100 + 13, 100 + 76]);
+  expect(stillFrames({ startFrame: 0, durationFrames: 90 }, [0.5])).toEqual([45]);
+});
+
+test("--frames and --out render several stills per scene into another folder", async () => {
+  const p = fixture();
+  const out = mkdtempSync(join(tmpdir(), "check-scenes-out-"));
+  let gotFractions: number[] = [];
+  let gotStillsDir = "";
+  const calls: [string, string[]][] = [];
+  const t = deps(
+    async (c, a) => { calls.push([c, a]); return { code: 0, stderr: "" }; },
+    async (script, _d, stillsDir, fractions) => {
+      gotFractions = fractions;
+      gotStillsDir = stillsDir;
+      return script.scenes.flatMap(s => fractions.map(f => join(stillsDir, `${s.id}_${Math.round(f * 100)}.png`)));
+    },
+  );
+  expect(await main([p, "--sheet", "--frames", "0.15,0.85", "--out", out], t.d)).toBe(0);
+  expect(gotFractions).toEqual([0.15, 0.85]);
+  expect(gotStillsDir.startsWith(out)).toBe(true);
+  const ff = calls.find(([c]) => c === "ffmpeg")?.[1] ?? [];
+  const n = JSON.parse(readFileSync(p, "utf8")).scenes.length * 2;
+  expect(ff.join(" ")).toContain(`xstack=inputs=${n}`);
+  expect(ff.at(-1)).toBe(join(out, "sheet.png"));
+  expect(readFileSync(join(out, "index.md"), "utf8")).toMatch(/s1 @ 15%/);
+});
