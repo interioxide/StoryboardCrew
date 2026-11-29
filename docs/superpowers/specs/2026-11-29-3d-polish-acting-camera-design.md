@@ -43,3 +43,5 @@ Fresh stills of `videos/kahit-ano-tl/how-singapore-overcame-corruption-and-wheth
 ## Non-goals
 
 Bloom and other post-processing beyond optional DOF; 3D character meshes; Blender (removed in e149f14).
+
+Depth of field (Task 16) was tried and reverted (2026-11-29, go/no-go): `@react-three/postprocessing` 3.2.2 + `postprocessing` 6.39.6 inside Remotion's `ThreeCanvas` rendered every frame solid black in headless renders (both the default half-float and an 8-bit framebuffer), although renders were deterministic and fast. Revisit only with a composer that renders correctly under Remotion's manual `advance()` loop.
