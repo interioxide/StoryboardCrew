@@ -5,7 +5,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { actorKey, evaluateActor3d, gazeTarget, shouldCharacterLipSync } from "../lib/actor3d";
-import { camera3dPose } from "../lib/camera3d";
+import { camera3dPose, frameSubjects } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
@@ -69,11 +69,13 @@ export type Scene3DProps = {
   talking?: boolean;
   mouthShape?: string;
   staticMode?: boolean;
+  /** Scene id; seeds the handheld drift so scenes don't share one wobble. */
+  sceneId?: string;
 };
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 export const Scene3D: React.FC<Scene3DProps> = ({
-  scene3d, characters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false,
+  scene3d, characters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId,
 }) => {
   const rawFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -112,14 +114,22 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     : undefined;
 
   const actorStates = characters.map(c => evaluateActor3d(c, sceneFrame, durationFrames, fps));
-  const subject: [number, number, number] | undefined = actorStates.length
-    ? [actorStates.reduce((n, st) => n + st.x, 0) / actorStates.length, 0, actorStates.reduce((n, st) => n + st.z, 0) / actorStates.length]
+  // Frame the characters (CU/ECU with an explicit followTarget: only that one).
+  const closeShot = scene3d.shot === "CU" || scene3d.shot === "ECU";
+  const framedStates = closeShot && scene3d.followTarget && targetChar
+    ? actorStates.filter((_, i) => characters[i] === targetChar)
+    : actorStates;
+  const fit = framedStates.length
+    ? frameSubjects(framedStates.map(st => [st.x, 0, st.z] as [number, number, number]), width / height)
     : undefined;
+  const subject = fit?.subject;
   const pose = camera3dPose(staticMode ? "static" : scene3d.camera, sceneFrame, durationFrames, revealAt, {
     orientation,
     targetPos,
     secondaryPos,
     subject,
+    ...(fit ? { minDistance: fit.minDistance, headY: 2.5 } : {}),
+    ...(sceneId ? { seed: sceneId } : {}),
     ...(INDOOR_ENVIRONMENTS.has(scene3d.environment) ? { backWallZ: -8.5 } : {}),
     shot: scene3d.shot,
     handheld: staticMode ? 0 : scene3d.handheld,

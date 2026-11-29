@@ -164,3 +164,101 @@ test("indoors, orbits stay in front of the back wall", () => {
     }
   }
 });
+
+import * as THREE from "three";
+
+const PORTRAIT = 9 / 16;
+function projectToNdc(pose: ReturnType<typeof camera3dPose>, p: [number, number, number], aspect = PORTRAIT) {
+  const cam = new THREE.PerspectiveCamera(pose.fov, aspect, 0.1, 500);
+  cam.position.set(...pose.pos);
+  cam.up.set(...pose.up);
+  cam.lookAt(...pose.lookAt);
+  cam.updateMatrixWorld();
+  const v = new THREE.Vector3(...p).project(cam);
+  return { x: v.x, y: v.y };
+}
+const boxCorners = (a: [number, number, number]): [number, number, number][] => {
+  const out: [number, number, number][] = [];
+  for (const dx of [-0.6, 0.6]) for (const y of [0, 2.7]) out.push([a[0] + dx, y, a[2]]);
+  return out;
+};
+
+test("frameSubjects keeps a spread-out group inside the portrait frame", async () => {
+  const { frameSubjects } = await import("../../remotion/lib/camera3d.js");
+  for (const xs of [[-2.8, 0, 2.8], [-4.5, 0, 4.5]]) {
+    const actors = xs.map(x => [x, 0, 0] as [number, number, number]);
+    const fit = frameSubjects(actors, PORTRAIT);
+    const pose = camera3dPose("static", 45, 90, 0, { orientation: "portrait", handheld: 0, subject: fit.subject, minDistance: fit.minDistance });
+    for (const a of actors) for (const c of boxCorners(a)) expect(Math.abs(projectToNdc(pose, c).x), `${xs} ${c}`).toBeLessThanOrEqual(0.92);
+  }
+  const empty = frameSubjects([], PORTRAIT);
+  expect(empty).toEqual({ subject: [0, 0, 0], minDistance: 0 });
+  const pose = camera3dPose("static", 45, 90, 0, { orientation: "portrait", subject: empty.subject, minDistance: empty.minDistance });
+  expect([...pose.pos, ...pose.lookAt, pose.fov].every(Number.isFinite)).toBe(true);
+});
+
+test("an MS fills at least 45% of the frame height with the head on the upper third", async () => {
+  const { frameSubjects } = await import("../../remotion/lib/camera3d.js");
+  const actor: [number, number, number] = [1, 0, 2];
+  const fit = frameSubjects([actor], PORTRAIT);
+  for (const cam of ["dolly-in", "static", "follow-actor"] as const) {
+    const pose = camera3dPose(cam, 45, 90, 0, { orientation: "portrait", handheld: 0, shot: "MS", targetPos: actor, subject: fit.subject, minDistance: fit.minDistance });
+    const feet = projectToNdc(pose, [1, 0, 2]);
+    const top = projectToNdc(pose, [1, 2.7, 2]);
+    const head = projectToNdc(pose, [1, 2.5, 2]);
+    expect((top.y - feet.y) / 2, cam).toBeGreaterThanOrEqual(0.45);
+    expect(head.y, cam).toBeGreaterThanOrEqual(0.2);
+    expect(head.y, cam).toBeLessThanOrEqual(0.55);
+  }
+});
+
+test("a CU makes the head at least 25% of the frame height", async () => {
+  const { frameSubjects } = await import("../../remotion/lib/camera3d.js");
+  const actor: [number, number, number] = [0, 0, 2];
+  const fit = frameSubjects([actor], PORTRAIT);
+  const pose = camera3dPose("close-up-push", 45, 90, 0, { orientation: "portrait", handheld: 0, shot: "CU", targetPos: actor, subject: fit.subject, minDistance: fit.minDistance });
+  const chin = projectToNdc(pose, [0, 2.06, 2]);
+  const crown = projectToNdc(pose, [0, 2.94, 2]);
+  expect((crown.y - chin.y) / 2).toBeGreaterThanOrEqual(0.25);
+  expect(Math.abs((crown.y + chin.y) / 2)).toBeLessThan(0.6);
+});
+
+test("per-scene seeds give different handheld drift", () => {
+  const a = camera3dPose("dolly-in", 40, 90, 0, { handheld: 0.35, seed: "s1" });
+  const b = camera3dPose("dolly-in", 40, 90, 0, { handheld: 0.35, seed: "s2" });
+  expect(a.pos[0]).not.toBeCloseTo(b.pos[0], 4);
+});
+
+test("with no shot set, a lone character is framed as an MS and the dolly still moves", async () => {
+  const { frameSubjects } = await import("../../remotion/lib/camera3d.js");
+  const actor: [number, number, number] = [-1.6, 0, 1.6];
+  const fit = frameSubjects([actor], PORTRAIT);
+  const o = { orientation: "portrait" as const, handheld: 0, subject: fit.subject, minDistance: fit.minDistance, targetPos: actor };
+  const mid = camera3dPose("dolly-in", 45, 91, 0, o);
+  const feet = projectToNdc(mid, [actor[0], 0, actor[2]]);
+  const top = projectToNdc(mid, [actor[0], 2.7, actor[2]]);
+  expect((top.y - feet.y) / 2).toBeGreaterThanOrEqual(0.45);
+  expect(Math.abs(projectToNdc(mid, [actor[0], 1.3, actor[2]]).x)).toBeLessThan(0.3);
+  const d = (p: ReturnType<typeof camera3dPose>) => Math.hypot(p.pos[0] - p.lookAt[0], p.pos[1] - p.lookAt[1], p.pos[2] - p.lookAt[2]);
+  expect(d(camera3dPose("dolly-in", 0, 91, 0, o))).toBeGreaterThan(d(camera3dPose("dolly-in", 90, 91, 0, o)) + 0.3);
+});
+
+test("a tracking camera on one of three characters still keeps all three in frame", async () => {
+  const { frameSubjects } = await import("../../remotion/lib/camera3d.js");
+  const actors: [number, number, number][] = [[-1.8, 0, 1.5], [0.4, 0, 0.5], [2.1, 0, 0.8]];
+  const fit = frameSubjects(actors, PORTRAIT);
+  for (const f of [0, 45, 90]) {
+    const pose = camera3dPose("side-track", f, 91, 0, { orientation: "portrait", handheld: 0, subject: fit.subject, minDistance: fit.minDistance, targetPos: actors[0] });
+    for (const a of actors) for (const c of boxCorners(a)) expect(Math.abs(projectToNdc(pose, c).x), `${f} ${c}`).toBeLessThanOrEqual(0.95);
+  }
+});
+
+test("the framing box includes arms and held props (x ± 0.9)", async () => {
+  const { frameSubjects } = await import("../../remotion/lib/camera3d.js");
+  const actors: [number, number, number][] = [[-1.4, 0, 1.6], [-1.6, 0, -0.8]];
+  const fit = frameSubjects(actors, PORTRAIT);
+  for (const f of [0, 45, 90]) {
+    const pose = camera3dPose("follow-actor", f, 91, 0, { orientation: "portrait", handheld: 0, subject: fit.subject, minDistance: fit.minDistance, targetPos: actors[0] });
+    for (const a of actors) for (const dx of [-0.9, 0.9]) expect(Math.abs(projectToNdc(pose, [a[0] + dx, 1.2, a[2]]).x), `${f} ${a} ${dx}`).toBeLessThanOrEqual(0.95);
+  }
+});

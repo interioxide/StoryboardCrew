@@ -64,6 +64,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           height={height}
           talking={speakingNow}
           mouthShape={mouthShape}
+          sceneId={scene.id}
         />
       ) : scene.geoMap ? (
         <GeoMap

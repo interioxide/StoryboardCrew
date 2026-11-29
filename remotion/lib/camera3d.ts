@@ -22,6 +22,12 @@ export type Camera3dOptions = {
   handheld?: number;
   /** Frame rate used for real-time handheld drift cadence. */
   fps?: number;
+  /** Distance at which the scene's characters fit the frame (frameSubjects); enables framing. */
+  minDistance?: number;
+  /** Height of the tallest character's head centre; portrait framing puts it on the upper third. */
+  headY?: number;
+  /** Per-scene seed (scene id) that offsets the handheld drift phase. */
+  seed?: string;
   /** Indoor back wall z (office/lab/diner/courtroom); the camera stays 0.6 in front of its face. */
   backWallZ?: number;
   /** Framing centre orbits and arcs circle (characters' centroid); default [0, 0, -0.5]. */
@@ -54,6 +60,67 @@ const SHOT_ADJUST: Record<NonNullable<Scene3dSpec["shot"]>, { distScale: number;
   MS: { distScale: 0.9, fovDelta: -2 },
   WIDE: { distScale: 1.18, fovDelta: 4 },
 };
+
+/** Shot sizing when framing characters: `size` world units fill `frac` of the frame height. */
+const SHOT_FIT: Partial<Record<NonNullable<Scene3dSpec["shot"]>, { size: number; frac: number }>> = {
+  MS: { size: 2.7, frac: 0.52 },
+  CU: { size: 0.88, frac: 0.3 },
+  ECU: { size: 0.88, frac: 0.5 },
+};
+
+/** Shot size used when `shot` is unset (wide moves keep their own distance, only fitted). */
+const DEFAULT_SHOT: Partial<Record<Scene3dSpec["camera"], NonNullable<Scene3dSpec["shot"]>>> = {
+  "dolly-in": "MS", static: "MS", "low-angle-push": "MS", "dutch-push": "MS",
+  "orbit-left": "MS", "orbit-right": "MS", "orbit-around": "MS", "orbit-reveal": "MS", "arc-push": "MS",
+  "pan-left": "MS", "pan-right": "MS", "follow-actor": "MS", "chase-actor": "MS", "side-track": "MS",
+  "two-shot": "MS", "over-the-shoulder": "MS", "close-up-push": "CU",
+};
+/** Moves whose lookAt follows the actors each frame. */
+const TRACKING = new Set<Scene3dSpec["camera"]>(["follow-actor", "chase-actor", "side-track", "close-up-push", "two-shot"]);
+/** Moves composed off-centre on purpose. */
+const NO_REAIM = new Set<Scene3dSpec["camera"]>(["over-the-shoulder"]);
+
+/** Portrait headroom: head centre at 1/3 from the top of the frame. */
+const HEAD_NDC_Y = 1 / 3;
+/** Each character's framing box: x ± 0.9 (arms and held props), y 0..2.7. */
+const ACTOR_HALF_W = 0.9;
+/** Keep 8% of the frame width clear each side. */
+const FIT_NDC = 0.92;
+
+/** Handheld phase offset (0..10 s) from a per-scene seed. */
+function seedPhase(seed: string | undefined): number {
+  if (!seed) return 0;
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) / 4294967295) * 10;
+}
+
+/**
+ * Framing centre and the camera distance at which every character's box fits the horizontal field of
+ * view (8% margin each side) at a conservative 44° vertical FOV.
+ */
+export function frameSubjects(
+  actors: [number, number, number][],
+  aspect: number,
+  fovDeg = 44,
+): { subject: [number, number, number]; minDistance: number } {
+  if (actors.length === 0) return { subject: [0, 0, 0], minDistance: 0 };
+  const xs = actors.map(a => a[0]);
+  const zs = actors.map(a => a[2]);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minZ = Math.min(...zs);
+  const maxZ = Math.max(...zs);
+  const halfW = (maxX - minX) / 2 + ACTOR_HALF_W;
+  const tanH = Math.tan((fovDeg * Math.PI) / 360) * aspect;
+  return {
+    subject: [(minX + maxX) / 2, 0, (minZ + maxZ) / 2],
+    minDistance: halfW / (FIT_NDC * tanH) + (maxZ - minZ) / 2,
+  };
+}
 
 /**
  * Deterministic cinematic 3D camera rig with S-curve glide, 20 camera angle presets,
@@ -287,6 +354,42 @@ export function camera3dPose(
     ];
   }
   fov += shotAdj.fovDelta;
+
+  // Character-aware framing: fit the characters, size the shot to them, and put heads on the upper third.
+  const framed = !exact && camera !== "birds-eye" && opts.minDistance !== undefined && opts.minDistance > 0;
+  if (framed) {
+    const vfov = Math.max(24, Math.min(72, fov + fovAdjust)) * (Math.PI / 180);
+    const tanV = Math.tan(vfov / 2);
+    // Reference path: the same move without framing, at mid-scene. One constant scale/offset keeps the move's motion.
+    const ref = camera3dPose(camera, Math.round((durationFrames - 1) / 2), durationFrames, _revealAt, {
+      ...opts, minDistance: undefined, handheld: 0, backWallZ: undefined,
+    });
+    const refLen = Math.hypot(ref.pos[0] - ref.lookAt[0], ref.pos[1] - ref.lookAt[1], ref.pos[2] - ref.lookAt[2]) || 1;
+    const sizeKey = opts.shot ?? DEFAULT_SHOT[camera];
+    const fitFrac = sizeKey ? SHOT_FIT[sizeKey] : undefined;
+    // Re-aim at the framing centre: tracking moves per frame, set moves by one constant offset.
+    if (opts.subject && !NO_REAIM.has(camera)) {
+      const base = TRACKING.has(camera) ? lookAt : ref.lookAt;
+      const dx = opts.subject[0] - base[0];
+      const dz = opts.subject[2] - base[2];
+      lookAt = [lookAt[0] + dx, lookAt[1], lookAt[2] + dz];
+      pos = [pos[0] + dx, pos[1], pos[2] + dz];
+    }
+    const v: [number, number, number] = [pos[0] - lookAt[0], pos[1] - lookAt[1], pos[2] - lookAt[2]];
+    const len = Math.hypot(...v) || 1;
+    let k = 1;
+    if (fitFrac) k = Math.max(opts.minDistance!, fitFrac.size / (fitFrac.frac * 2 * tanV)) / refLen;
+    if (len * k < opts.minDistance!) k = opts.minDistance! / len;
+    if (k !== 1) pos = [lookAt[0] + v[0] * k, Math.max(0.9, lookAt[1] + v[1] * k), lookAt[2] + v[2] * k];
+    if (portrait) {
+      const headY = opts.headY ?? 2.5;
+      const hd = Math.hypot(pos[0] - lookAt[0], pos[2] - lookAt[2]) || 1;
+      const headAngle = Math.atan2(headY - pos[1], hd);
+      const lookAngle = headAngle - Math.atan(HEAD_NDC_Y * tanV);
+      lookAt = [lookAt[0], pos[1] + Math.tan(lookAngle) * hd, lookAt[2]];
+    }
+  }
+
   // Never put the lens behind an indoor back wall: slide it toward lookAt along the view ray.
   if (opts.backWallZ !== undefined) {
     const lim = opts.backWallZ + 0.9;
@@ -299,9 +402,10 @@ export function camera3dPose(
   // Subtle deterministic organic handheld camera breathing (gimbal-stabilized body float).
   const handheldAmt = opts.handheld ?? (camera === "static" ? 0 : 0.35);
   if (handheldAmt > 0) {
-    const hx = (Math.sin(tSec * 0.73) * 0.08 + Math.cos(tSec * 1.31) * 0.04) * handheldAmt;
-    const hy = (Math.sin(tSec * 0.97 + 1.1) * 0.06 + Math.cos(tSec * 0.47) * 0.035) * handheldAmt;
-    const hRoll = Math.sin(tSec * 0.61 + 0.5) * 0.005 * handheldAmt;
+    const tH = tSec + seedPhase(opts.seed);
+    const hx = (Math.sin(tH * 0.73) * 0.08 + Math.cos(tH * 1.31) * 0.04) * handheldAmt;
+    const hy = (Math.sin(tH * 0.97 + 1.1) * 0.06 + Math.cos(tH * 0.47) * 0.035) * handheldAmt;
+    const hRoll = Math.sin(tH * 0.61 + 0.5) * 0.005 * handheldAmt;
     pos = [pos[0] + hx, pos[1] + hy, pos[2]];
     roll += hRoll;
   }
