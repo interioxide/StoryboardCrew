@@ -7,6 +7,7 @@ import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints, ribbonOutline } from "../lib/hoseLimb";
 import { isBlinking } from "../lib/motion";
+import { ribbonGeometry } from "./ribbonCache";
 
 const INK = "#1D1D1F";
 const OUTLINE_PAD = 0.042;
@@ -112,11 +113,11 @@ const HoseLimb: React.FC<{
   // Rebuild only when the pose changes by ≥0.01 rad.
   const r1 = Math.round(upperRot * 100) / 100;
   const r2 = Math.round(lowerRot * 100) / 100;
-  const [fillGeo, inkGeo] = useMemo(() => {
-    const pts = hoseLimbPoints(root, r1, r2, upperLen, lowerLen);
-    const shape = (w: number) => new THREE.ShapeGeometry(new THREE.Shape(ribbonOutline(pts, w).map(([x, y]) => new THREE.Vector2(x, y))));
-    return [shape(width), shape(width + OUTLINE_PAD * 2)];
-  }, [root[0], root[1], r1, r2, upperLen, lowerLen, width]);
+  // Shared LRU-cached geometry (disposed on eviction) instead of a new, never-disposed one per pose.
+  const key = `${root[0]},${root[1]},${r1},${r2},${upperLen},${lowerLen}`;
+  const pts = () => hoseLimbPoints(root, r1, r2, upperLen, lowerLen);
+  const fillGeo = ribbonGeometry(`${key},${width}`, () => ribbonOutline(pts(), width));
+  const inkGeo = ribbonGeometry(`${key},${width + OUTLINE_PAD * 2}`, () => ribbonOutline(pts(), width + OUTLINE_PAD * 2));
   return (
     <group position={[0, 0, z]}>
       <mesh geometry={inkGeo} position={[0, 0, -0.006]} castShadow>

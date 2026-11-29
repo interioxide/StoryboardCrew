@@ -299,3 +299,16 @@ test("emphasisPunch rises over 3 frames, holds 6, decays over 10", async () => {
   expect(emphasisPunch(13, [0, 10])).toBe(1);
   expect(camera3dPose("dolly-in", 30, 90, 0, { punch: 1 }).fov).toBeLessThan(camera3dPose("dolly-in", 30, 90, 0, { punch: 0 }).fov);
 });
+
+test("lineMirrorDecision anchors every cut to the opening shot's side (3-shot chain)", async () => {
+  const { lineMirrorDecision } = await import("../../remotion/lib/camera3d.js");
+  const a: [number, number, number] = [-2, 0, 0];
+  const b: [number, number, number] = [2, 0, 0];
+  const anchor = { pos: [0, 3, 10] as [number, number, number], a, b }; // opening shot on +z side
+  // Shot 1 starts on the far side → mirrored; shot 2 starts on the near side → left alone (pairwise logic mirrored it).
+  expect(lineMirrorDecision(anchor, { pos: [1, 3, -8], a, b })).toEqual({ mirror: true, a, b });
+  expect(lineMirrorDecision(anchor, { pos: [4, 3, 6], a, b }).mirror).toBe(false);
+  // The decision returns the line at the cut, so later frames reuse it instead of a moving line.
+  const movedA: [number, number, number] = [0, 0, -3];
+  expect(lineMirrorDecision(anchor, { pos: [1, 3, -8], a: movedA, b }).a).toBe(movedA);
+});

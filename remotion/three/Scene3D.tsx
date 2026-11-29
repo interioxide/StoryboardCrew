@@ -5,7 +5,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { actorKey, evaluateActor3d, gazeTarget, shouldCharacterLipSync } from "../lib/actor3d";
-import { activeShot, camera3dPose, emphasisPunch, frameSubjects, keepLineSide, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
+import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
@@ -143,21 +143,33 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       fps,
       ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
     });
-    return { pose, target };
+    return { pose, target, subject: fit?.subject };
   };
 
   const current = shotPose(active, sceneFrame);
   let pose = current.pose;
   const targetChar = current.target;
-  // 180° rule: a cut never jumps the camera across the line through the two main characters.
+  // 180° rule: every cut stays on the opening shot's side of the line through the two main characters.
+  // The decision and the line are fixed at the cut, so the camera never flips mid-shot.
   if (active.index > 0 && actorStates.length >= 2 && !NO_LINE_RULE.has(active.camera)) {
-    const prevSeg = activeShot(scene3d, Math.max(0, active.startPct - 1e-6));
+    const lineAt = (f: number): [[number, number, number], [number, number, number]] => {
+      const sa = evaluateActor3d(characters[0]!, f, durationFrames, fps);
+      const sb = evaluateActor3d(characters[1]!, f, durationFrames, fps);
+      return [[sa.x, 0, sa.z], [sb.x, 0, sb.z]];
+    };
+    const firstCutF = Math.round(activeShot(scene3d, 0).endPct * (durationFrames - 1));
+    const anchorF = Math.max(0, firstCutF - 1);
+    const [aa, ab] = lineAt(anchorF);
+    const anchorPos = shotPose(activeShot(scene3d, 0), anchorF).pose.pos;
     const cutF = Math.round(active.startPct * (durationFrames - 1));
-    const prev = shotPose(prevSeg, Math.max(0, cutF - 1)).pose;
-    const a: [number, number, number] = [actorStates[0]!.x, 0, actorStates[0]!.z];
-    const b: [number, number, number] = [actorStates[1]!.x, 0, actorStates[1]!.z];
-    const kept = keepLineSide(prev.pos, pose.pos, a, b);
-    if (kept !== pose.pos) pose = { ...pose, pos: kept, lookAt: mirrorAcrossLine(pose.lookAt, a, b) };
+    const [ca, cb] = lineAt(cutF);
+    const startPos = shotPose(active, cutF).pose.pos;
+    const d = lineMirrorDecision({ pos: anchorPos, a: aa, b: ab }, { pos: startPos, a: ca, b: cb });
+    if (d.mirror) {
+      // Mirror the lens, then re-aim at the framing centre (not its reflection) so a third character stays framed.
+      const lookAt = current.subject ? [current.subject[0], pose.lookAt[1], current.subject[2]] as [number, number, number] : mirrorAcrossLine(pose.lookAt, d.a, d.b);
+      pose = { ...pose, pos: mirrorAcrossLine(pose.pos, d.a, d.b), lookAt };
+    }
   }
   const povHidden = active.camera === "pov" && !staticMode ? targetChar : undefined;
   const lieFlat = active.camera === "top-down" && !staticMode;

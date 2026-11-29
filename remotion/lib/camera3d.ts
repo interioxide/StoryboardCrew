@@ -503,3 +503,15 @@ export function emphasisPunch(frame: number, emphasisFrames: number[]): number {
   }
   return best;
 }
+
+type LineAt = { pos: [number, number, number]; a: [number, number, number]; b: [number, number, number] };
+
+/**
+ * 180° rule for one cut: compare the shot's camera at its first frame (against the actors' line at the cut)
+ * with the opening shot's side. Returns whether to mirror the whole shot and the fixed line to mirror across.
+ */
+export function lineMirrorDecision(anchor: LineAt, start: LineAt): { mirror: boolean; a: [number, number, number]; b: [number, number, number] } {
+  const sa = lineSide(anchor.a, anchor.b, anchor.pos);
+  const ss = lineSide(start.a, start.b, start.pos);
+  return { mirror: sa !== 0 && ss !== 0 && sa !== ss, a: start.a, b: start.b };
+}

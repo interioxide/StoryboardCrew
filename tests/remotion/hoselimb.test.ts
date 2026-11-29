@@ -31,3 +31,16 @@ test("sneaking bends the whole body along a line of action", () => {
   const stand = evaluateActorPose(evaluateActor3d({ ...spec, action: "standing" }, 10, 90, 30), 0.3, false);
   expect(stand.lineOfAction).toBe(0);
 });
+
+test("ribbon geometries are cached per pose and evicted ones are disposed", async () => {
+  const { ribbonGeometry, RIBBON_CACHE_MAX } = await import("../../remotion/three/ribbonCache.js");
+  const square = (): [number, number][] => [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const g1 = ribbonGeometry("a", square);
+  let built = 0;
+  expect(ribbonGeometry("a", () => { built++; return square(); })).toBe(g1);
+  expect(built).toBe(0);
+  let disposed = false;
+  g1.addEventListener("dispose", () => { disposed = true; });
+  for (let i = 0; i < RIBBON_CACHE_MAX + 5; i++) ribbonGeometry(`k${i}`, square);
+  expect(disposed).toBe(true);
+});

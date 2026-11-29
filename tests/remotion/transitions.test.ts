@@ -18,3 +18,11 @@ test("a dissolve keeps the outgoing scene playing under the incoming one, which 
 test("the opening scene never dissolves in", () => {
   expect(sequenceSpans([{ startFrame: 0, durationFrames: 30, transition: "dissolve" }])[0]!.fadeIn).toBe(0);
 });
+
+test("frame overlays (logo, scrim) are drawn only in a scene's own span, not in its dissolve tail", async () => {
+  const { inOwnSpan } = await import("../../remotion/lib/transitions.js");
+  expect(inOwnSpan(0, 90)).toBe(true);
+  expect(inOwnSpan(89, 90)).toBe(true);
+  expect(inOwnSpan(90, 90)).toBe(false);
+  expect(inOwnSpan(101, 90)).toBe(false);
+});

@@ -16,7 +16,7 @@ import { evaluateCamera } from "./lib/camera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames24 } from "./lib/styleBible";
 import { layoutOf } from "./theme";
-import { sequenceSpans } from "./lib/transitions";
+import { inOwnSpan, sequenceSpans } from "./lib/transitions";
 
 const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
   const frame = useCurrentFrame(); // scene-local
@@ -109,7 +109,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
         <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
       ))}
       {scene.transition && scene.transition !== "dissolve" && !isOpeningScene && <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={transDur} sceneId={scene.id} />}
-      {plan.channelLogo && scene.role !== "outro" && (
+      {plan.channelLogo && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <Img
           src={staticFile(plan.channelLogo)}
           style={{
@@ -123,7 +123,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           }}
         />
       )}
-      {layout.scrim && scene.role !== "outro" && (
+      {layout.scrim && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <CaptionScrim
           band={layout.captions}
           ink={bible.captions.stroke_color}

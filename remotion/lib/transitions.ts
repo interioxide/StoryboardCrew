@@ -14,3 +14,8 @@ export function sequenceSpans(scenes: SceneTiming[]): { from: number; duration: 
     return { from: s.startFrame, duration: s.durationFrames + extend, fadeIn };
   });
 }
+
+/** True while a scene plays its own span; false in the dissolve tail under the next scene (avoid doubled overlays). */
+export function inOwnSpan(sceneFrame: number, durationFrames: number): boolean {
+  return sceneFrame < durationFrames;
+}
