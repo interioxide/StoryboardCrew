@@ -7,6 +7,25 @@ const nonPureHex = hex.refine(
 );
 const range2 = z.tuple([z.number(), z.number()]).refine(([a, b]) => a <= b, "range min must be <= max");
 
+const region = z.object({ top: z.number(), left: z.number(), width: z.number(), height: z.number() });
+
+/** Optional per-format overrides, deep-merged over the built-in defaults (see formatStyle). */
+const landscapeOverride = z.object({
+  canvas: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).partial(),
+  safe_zones: z.object({
+    top: z.number().min(0).max(0.5),
+    bottom: z.number().min(0).max(0.5),
+    left: z.number().min(0).max(0.5),
+    right: z.number().min(0).max(0.5),
+  }).partial(),
+  captions: z.object({ position_y_pct: z.number().min(0.1).max(0.95) }).partial(),
+  headline_band: z.object({ y: range2 }).partial(),
+  stage: region.partial(),
+  content: region.partial(),
+  mascot: z.object({ left: z.number(), top: z.number(), size: z.number().positive() }).partial(),
+  hook_max_seconds: z.number().positive(),
+}).partial();
+
 export const StyleBibleSchema = z.object({
   canvas: z.object({
     width: z.number().int().positive(),
@@ -18,6 +37,7 @@ export const StyleBibleSchema = z.object({
     bottom: z.number().min(0).max(0.5),
     right: z.number().min(0).max(0.5),
     top: z.number().min(0).max(0.5),
+    left: z.number().min(0).max(0.5).optional(),
   }),
   character: z.object({
     host_enabled_by_default: z.boolean().default(false),
@@ -122,6 +142,7 @@ export const StyleBibleSchema = z.object({
     audio_bitrate_kbps: 192,
     platforms: {},
   }),
+  formats: z.object({ "landscape-16x9": landscapeOverride.optional() }).optional(),
   accessibility: z.object({
     max_flashes_per_second: z.number().positive(),
     min_caption_contrast_ratio: z.number().positive().default(4.5),

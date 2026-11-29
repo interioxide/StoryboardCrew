@@ -5,7 +5,7 @@ import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
 import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
 import type { SceneAudio } from "../../src/render/types.js";
-import { LAYOUT_9x16 } from "../../src/render/layout.js";
+import { LAYOUT_9x16, layoutFor } from "../../src/render/layout.js";
 
 const raw = () => JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
 const audioFor = (script: ReturnType<typeof ScriptJsonSchema.parse>): SceneAudio[] =>
@@ -34,4 +34,16 @@ test("9:16 plan layout equals LAYOUT_9x16", () => {
   const p = planFor();
   expect(p.format).toBe("short-9x16");
   expect(p.layout).toEqual(LAYOUT_9x16);
+});
+
+test("landscape layout is pinned", () => {
+  expect(layoutFor("landscape-16x9")).toEqual({
+    orientation: "landscape",
+    headline: { top: 60, left: 77, width: 1766, height: 160 },
+    stage: { top: 0, left: 0, width: 1920, height: 1080 },
+    content: { top: 54, left: 77, width: 1766, height: 940 },
+    mascot: { left: 1450, top: 609, size: 300 },
+    captions: { top: 929, left: 77, right: 77, height: 65 },
+    scrim: true,
+  });
 });

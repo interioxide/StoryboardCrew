@@ -19,6 +19,7 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 12
 /** Default props so Studio opens without a plan (no audio). */
 export const SAMPLE_PLAN: RenderPlan = {
   format: "short-9x16",
+  // Must mirror LAYOUT_9x16 in src/render/layout.ts (remotion cannot import it at runtime).
   layout: {
     orientation: "portrait",
     headline: { top: 220, left: 60, width: 960, height: 220 },

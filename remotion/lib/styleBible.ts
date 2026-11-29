@@ -94,6 +94,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
       youtube_shorts: { max_seconds: 59, aspect: "9:16" },
       instagram_reels: { max_seconds: 90, aspect: "9:16" },
       tiktok: { max_seconds: 60, aspect: "9:16" },
+      youtube_long: { max_seconds: 3600, aspect: "16:9" },
     },
   },
   accessibility: {
