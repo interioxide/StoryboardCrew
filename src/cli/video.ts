@@ -85,6 +85,9 @@ export type VideoDeps = {
   sfx: () => Promise<Record<SfxName, string> & Partial<Record<ExtendedSfxName, string>>>;
 };
 
+/** Scale that brings the short side of the frame to 720 px (1280×720 or 720×1280). */
+export const draftScale = (plan: { width: number; height: number }): number => 720 / Math.min(plan.width, plan.height);
+
 const USAGE = "Usage: npm run video -- videos/<channel>/<slug>/script.json [--preview] [--force] [--thumbnail-only] [--draft] [--spend-credits]";
 const FLAGS = ["--preview", "--force", "--thumbnail-only", "--draft", "--spend-credits"];
 
@@ -256,9 +259,10 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     }
     const rawMp4 = join(r, "video.mp4"), thumb = join(dir, "thumbnail.png");
     const thumbnailOnly = flags.has("--thumbnail-only");
-    const renderScale = draft ? 720 / 1080 : undefined;
-    if (draft) log("draft: rendering at 720p (720×1280) for fast preview");
-    await deps.render(plan, { publicDir: pub, outMp4: rawMp4, outPng: thumb, log, thumbnailOnly, ...(renderScale ? { scale: renderScale } : {}) });
+    const renderScale = draft ? draftScale(plan) : undefined;
+    const wide = plan.width > plan.height;
+    if (draft) log(`draft: rendering at 720p (${Math.round(plan.width * renderScale!)}×${Math.round(plan.height * renderScale!)}) for fast preview`);
+    await deps.render(plan, { publicDir: pub, outMp4: rawMp4, outPng: thumb, log, thumbnailOnly, thumbnailId: wide ? "ThumbnailWide" : "Thumbnail", ...(renderScale ? { scale: renderScale } : {}) });
     if (thumbnailOnly) {
       log(`\nDone: ${thumb}`);
       return 0;
@@ -283,7 +287,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       await loudnorm(deps.run, rawMp4, final, plan.durationFrames / plan.fps, targetLufs, targetTp, sampleRate);
     }
     const p = await probe(deps.run, final);
-    const bad = checkOutput(p, script.targetDurationSeconds ?? 60, draft ? { width: 720, height: 1280 } : undefined);
+    const bad = checkOutput(p, script.targetDurationSeconds ?? 60, renderScale ? { width: Math.round(plan.width * renderScale), height: Math.round(plan.height * renderScale) } : { width: plan.width, height: plan.height });
     if (bad.length) throw new RenderFailedError(`output check failed: ${bad.join("; ")}`);
     const upload = join(dir, "upload.txt");
     const usedAssets = [

@@ -114,8 +114,8 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           globalFrame={30}
           revealAt={3}
           durationFrames={90}
-          width={plan.width}
-          height={plan.height}
+          width={width}
+          height={height}
           staticMode
         />
       ) : heroGeo ? (
@@ -126,7 +126,10 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           {hero && (
             <div
               style={
-                (plan.presentation ?? "cinematic") === "cinematic" || isWide
+                isWide
+                  ? // lay the hero out at the plan frame (its SVG viewBox), then scale that frame onto the still
+                    { position: "absolute", top: 0, left: 0, width: plan.width, height: plan.height, transform: `scale(${width / plan.width})`, transformOrigin: "0 0" }
+                  : (plan.presentation ?? "cinematic") === "cinematic"
                   ? { position: "absolute", inset: 0, width: "100%", height: "100%" }
                   : { position: "absolute", top: 380, left: 0, width: plan.width, height: 1400 }
               }

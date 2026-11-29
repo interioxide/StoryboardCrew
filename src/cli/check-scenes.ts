@@ -104,11 +104,13 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
     if (sheet) {
       mkdirSync(stillsDir, { recursive: true });
       const stills = await (deps.render2dStills ?? defaultRender2dStills)(script, dir, stillsDir);
+      const wide = script.format === "landscape-16x9";
+      const [tw, th] = wide ? [480, 270] : [270, 480];
       const cols = Math.min(4, stills.length);
       const inputs: string[] = [], layout: string[] = [];
       stills.forEach((f, idx) => {
         inputs.push("-i", f);
-        layout.push(`${(idx % cols) * 270}_${Math.floor(idx / cols) * 480}`);
+        layout.push(`${(idx % cols) * tw}_${Math.floor(idx / cols) * th}`);
       });
       const out = join(reviewDir, "sheet.png");
       const res = await deps.run("ffmpeg", [
@@ -175,12 +177,13 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   if (failed) return 1;
 
   if (sheet) {
-    // One row per scene: first, middle and last frame side by side (270x480 each).
+    // One row per scene: first, middle and last frame side by side (270x480, or 480x270 for 16:9, each).
+    const [tw, th] = script.format === "landscape-16x9" ? [480, 270] : [270, 480];
     const inputs: string[] = [], layout: string[] = [];
     scenes.forEach((s, row) => {
       for (let i = 0; i < 3; i++) {
         inputs.push("-i", join(stillsDir, `${s.id}_${i}.png`));
-        layout.push(`${i * 270}_${row * 480}`);
+        layout.push(`${i * tw}_${row * th}`);
       }
     });
     const out = join(reviewDir, "sheet.png");

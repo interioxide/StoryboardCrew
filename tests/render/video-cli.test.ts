@@ -226,3 +226,48 @@ test("ElevenLabs: editing one scene's line bills only that scene", async () => {
   expect(await main([p], t.d)).toBe(4);
   expect(t.out()).toMatch(new RegExp(`ElevenLabs credits: 1 scene\\(s\\)[\\s\\S]*${j.scenes[1].id}`));
 });
+
+/** Same fixture, switched to the 16:9 format (target duration is required there). */
+const wideFixture = () => {
+  const p = fixture();
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.format = "landscape-16x9";
+  j.targetDurationSeconds = 45;
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  return p;
+};
+const probeOf = (w: number, h: number) => JSON.stringify({ streams: [{ codec_type: "video", width: w, height: h }, { codec_type: "audio" }], format: { duration: "31.5" } });
+function capture(probe: string) {
+  const seen: { thumbnailId?: string; scale?: number }[] = [];
+  const t = deps({
+    run: async (cmd, args) => {
+      if (cmd === "ffprobe") return { code: 0, stderr: "", stdout: probe };
+      const o = args.at(-1)!;
+      mkdirSync(dirname(o), { recursive: true });
+      const i = args.indexOf("-i");
+      if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+      return { code: 0, stderr: "" };
+    },
+    render: async (_plan, o) => { seen.push({ thumbnailId: o.thumbnailId, scale: o.scale }); writeFileSync(o.outMp4, "mp4"); writeFileSync(o.outPng, "png"); },
+  });
+  return { t, seen };
+}
+
+test("16:9 render uses the wide thumbnail and 1280x720 draft scale", async () => {
+  const c = capture(probeOf(1280, 720));
+  expect(await main([wideFixture(), "--draft"], c.t.d)).toBe(0);
+  expect(c.seen[0]!.thumbnailId).toBe("ThumbnailWide");
+  expect(c.seen[0]!.scale).toBeCloseTo(720 / 1080);
+});
+test("16:9 full render expects 1920x1080 output", async () => {
+  const c = capture(probeOf(1920, 1080));
+  expect(await main([wideFixture()], c.t.d)).toBe(0);
+  expect(c.seen[0]!.thumbnailId).toBe("ThumbnailWide");
+  expect(c.seen[0]!.scale).toBeUndefined();
+});
+test("9:16 render keeps the vertical thumbnail and 720/1080 draft scale", async () => {
+  const c = capture(probeOf(720, 1280));
+  expect(await main([fixture(), "--draft"], c.t.d)).toBe(0);
+  expect(c.seen[0]!.thumbnailId).toBe("Thumbnail");
+  expect(c.seen[0]!.scale).toBeCloseTo(720 / 1080);
+});

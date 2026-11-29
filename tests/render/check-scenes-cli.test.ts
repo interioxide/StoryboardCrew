@@ -152,3 +152,34 @@ test("2D check also runs the joint check on illustration.actors (a detached hand
   expect(await main([p], t.d)).toBe(1);
   expect(t.out.join("\n")).toMatch(/illustration \(scene s1\): char-1-arm-l has 1 detached piece/);
 });
+
+function fixture2d(format: "short-9x16" | "landscape-16x9"): string {
+  dir = mkdtempSync(join(tmpdir(), "check-scenes-2d-"));
+  cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+  const p = join(dir, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.format = format;
+  if (format === "landscape-16x9") j.targetDurationSeconds = 45;
+  mkdirSync(join(dir, "assets"), { recursive: true });
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><rect width="1080" height="1920" fill="#123"/></svg>';
+  for (const s of j.scenes.slice(0, 3)) {
+    writeFileSync(join(dir, `assets/${s.id}.svg`), svg);
+    s.illustration = { file: `assets/${s.id}.svg`, alt: "test" };
+  }
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  return p;
+}
+async function sheetLayout(format: "short-9x16" | "landscape-16x9"): Promise<string | undefined> {
+  const p = fixture2d(format);
+  const calls: string[][] = [];
+  const t = deps(async (_c, a) => { calls.push(a); return { code: 0, stderr: "" }; });
+  t.d.render2dStills = async (_s, _d, stillsDir) => ["a", "b", "c"].map(n => join(stillsDir, `${n}.png`));
+  const code = await main([p, "--sheet"], t.d);
+  if (code !== 0) throw new Error(`exit ${code}: ${[...t.out, ...t.errs].join(" / ")}`);
+  const fc = calls.find(a => a.includes("-filter_complex"));
+  return fc?.[fc.indexOf("-filter_complex") + 1];
+}
+test("2D review sheet tiles 480x270 for 16:9 and 270x480 for 9:16", async () => {
+  expect(await sheetLayout("landscape-16x9")).toContain("layout=0_0|480_0|960_0");
+  expect(await sheetLayout("short-9x16")).toContain("layout=0_0|270_0|540_0");
+});

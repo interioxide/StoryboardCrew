@@ -9,6 +9,8 @@ export type RenderOpts = {
   thumbnailOnly?: boolean;
   /** Optional output scale factor (e.g. 720 / 1080 for fast 720p draft renders). */
   scale?: number;
+  /** Still composition for the thumbnail: the 1280×720 wide still for 16:9, else the vertical one. */
+  thumbnailId?: "Thumbnail" | "ThumbnailWide";
 };
 
 /** Bundle the Remotion project and render the Short (MP4) and the Thumbnail (PNG) from the plan. */
@@ -37,7 +39,7 @@ export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void
         },
       });
     }
-    const thumb = await selectComposition({ serveUrl, id: "Thumbnail", inputProps, chromiumOptions });
+    const thumb = await selectComposition({ serveUrl, id: o.thumbnailId ?? "Thumbnail", inputProps, chromiumOptions });
     await renderStill({ composition: thumb, serveUrl, output: o.outPng, inputProps, chromiumOptions });
   } catch (e) {
     throw new RenderFailedError(`Remotion render failed: ${(e as Error).message}`);
