@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, evaluateActor3d, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, evaluateActor3d, gazeTarget, shouldCharacterLipSync } from "../lib/actor3d";
 import { camera3dPose } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
@@ -117,6 +117,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     fps,
     ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
   });
+  const actorStates = characters.map(c => evaluateActor3d(c, sceneFrame, durationFrames, fps));
   const povHidden = scene3d.camera === "pov" && !staticMode ? targetChar : undefined;
   const lieFlat = scene3d.camera === "top-down" && !staticMode;
 
@@ -138,10 +139,12 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}
         {characters.map((c, i) => {
           if (c === povHidden) return null;
+          const gaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
           const isSpeaker = shouldCharacterLipSync(c);
           return (
             <Character2D3D
               actorId={actorKey(c, i)}
+              gaze={gaze}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}

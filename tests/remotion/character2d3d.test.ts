@@ -125,3 +125,34 @@ test("turn eases toward profile while walking sideways and three-quarter when st
   expect(turnAt({ ...base, flipX: true } as CharacterSpec, 45)).toBeCloseTo(-0.4, 5);
   expect(turnAt(base, 45)).toBe(0);
 });
+
+test("gazeOffset moves the pupils toward the target and stays near centre for the camera", async () => {
+  const { gazeOffset } = await import("../../remotion/lib/actor3d.js");
+  expect(gazeOffset([0, 0, 0], [3, 0, 0], 1, "a").x).toBeGreaterThan(0.02);
+  expect(gazeOffset([0, 0, 0], [-3, 0, 0], 1, "a").x).toBeLessThan(-0.02);
+  for (const t of [0, 0.7, 1.9, 3.3, 5]) {
+    const g = gazeOffset([0, 0, 0], "camera", t, "a");
+    expect(Math.abs(g.x)).toBeLessThanOrEqual(0.008);
+    expect(Math.abs(g.y)).toBeLessThanOrEqual(0.02);
+  }
+  const far = gazeOffset([0, 0, 0], [100, 50, 0], 1, "a");
+  expect(Math.abs(far.x)).toBeLessThanOrEqual(0.035 + 1e-9);
+  expect(Math.abs(far.y)).toBeLessThanOrEqual(0.02 + 1e-9);
+});
+
+test("gazeTarget: default looks at the nearest other character; alone or speaking looks at camera; ids and speaker resolve", async () => {
+  const { gazeTarget, EYE_HEIGHT_2D } = await import("../../remotion/lib/actor3d.js");
+  const chars = [
+    { id: "a", role: "citizen" },
+    { id: "b", role: "worker" },
+    { id: "c", role: "narrator" },
+  ] as unknown as CharacterSpec[];
+  const pos: [number, number][] = [[0, 0], [1, 0], [5, 0]];
+  expect(gazeTarget(0, chars, pos, [undefined, undefined, undefined])).toEqual([1, EYE_HEIGHT_2D, 0]);
+  expect(gazeTarget(2, chars, pos, [undefined, undefined, undefined])).toBe("camera"); // narrator lip-syncs
+  expect(gazeTarget(0, chars.slice(0, 1), pos, [undefined])).toBe("camera");
+  expect(gazeTarget(0, chars, pos, ["speaker", undefined, undefined])).toEqual([5, EYE_HEIGHT_2D, 0]);
+  expect(gazeTarget(1, chars, pos, [undefined, "a", undefined])).toEqual([0, EYE_HEIGHT_2D, 0]);
+  expect(gazeTarget(1, chars, pos, [undefined, "camera", undefined])).toBe("camera");
+  expect(gazeTarget(1, chars, pos, [undefined, "nobody", undefined])).toBe("camera");
+});

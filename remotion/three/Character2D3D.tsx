@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, blinkOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
+import { billboardYaw, blinkOffset, EYE_HEIGHT_2D, gazeOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints, ribbonOutline } from "../lib/hoseLimb";
@@ -256,6 +256,8 @@ export type Character2D3DProps = {
   spec: CharacterSpec;
   /** Stable per-character key (actorKey); offsets the blink cycle. */
   actorId?: string;
+  /** World point the eyes look at (another character's eyes), or the camera. */
+  gaze?: [number, number, number] | "camera";
   /** Scene light mood; sets how much the flat parts self-light. */
   lighting?: Scene3dSpec["lighting"];
   /** Lie flat facing up (top-down shots), head toward -z. */
@@ -273,7 +275,7 @@ export type Character2D3DProps = {
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, actorId, lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape,
+  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
@@ -296,6 +298,16 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const facingSign = turn < 0 ? -1 : 1;
   const bodySX = 1 - 0.28 * turnAbs;
   const faceShift = 0.14 * turn;
+  // Gaze in head space: rotate the world offset into the billboard's axes.
+  const gazeLocal: [number, number, number] | "camera" =
+    gaze === "camera"
+      ? "camera"
+      : (() => {
+          const dx = gaze[0] - state.x;
+          const dz = gaze[2] - state.z;
+          return [dx * Math.cos(yaw) - dz * Math.sin(yaw), gaze[1] - EYE_HEIGHT_2D, 0];
+        })();
+  const g = gazeOffset([0, 0, 0], gazeLocal, tSec, actorId ?? spec.id ?? spec.role);
   const rim = rimLight(lighting, moodFor(lighting).keyPos[0], facingSign);
   // Rim edge: a mood-coloured copy of a silhouette, nudged sideways just behind the ink outline.
   const rimX = rim.side * rim.width;
@@ -421,14 +433,19 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
             <group position={[faceShift, 0, 0]}>
             {/* Eyes + specular catchlights */}
-            <Flat2DPart w={0.11} h={blink ? 0.025 : pose.eyeHeight} r={0.055} color={INK} outline={false} castShadow={false} position={[-0.16, 0.46, 0.018]} />
-            <Flat2DPart w={0.11} h={blink ? 0.025 : pose.eyeHeight} r={0.055} color={INK} outline={false} castShadow={false} position={[0.16, 0.46, 0.018]} />
-            {!blink && pose.eyeHeight >= 0.08 && (
-              <>
-                <Flat2DPart w={0.032} h={0.032} r={0.016} color="#FFFFFF" outline={false} castShadow={false} position={[-0.14, 0.485, 0.022]} />
-                <Flat2DPart w={0.032} h={0.032} r={0.016} color="#FFFFFF" outline={false} castShadow={false} position={[0.18, 0.485, 0.022]} />
-              </>
-            )}
+            {([-0.16, 0.16] as const).map(ex => {
+              const sclH = blink ? 0.03 : pose.eyeHeight + 0.03;
+              const pupH = blink ? 0.022 : Math.max(0.04, pose.eyeHeight * 0.8);
+              return (
+                <group key={ex} position={[ex, 0.46, 0.018]}>
+                  <Flat2DPart w={0.13} h={sclH} r={Math.min(0.065, sclH / 2)} color="#FFFFFF" castShadow={false} />
+                  <Flat2DPart w={0.075} h={pupH} r={Math.min(0.0375, pupH / 2)} color={INK} outline={false} castShadow={false} position={[blink ? 0 : g.x, blink ? 0 : g.y, 0.004]} />
+                  {!blink && pose.eyeHeight >= 0.08 && (
+                    <Flat2DPart w={0.024} h={0.024} r={0.012} color="#FFFFFF" outline={false} castShadow={false} position={[g.x + 0.018, g.y + 0.02, 0.008]} />
+                  )}
+                </group>
+              );
+            })}
 
             {/* Subtle nose shadow */}
             <mesh position={[0, 0.34, 0.016]}>

@@ -90,3 +90,20 @@ test("scene3d.practicals accepts up to 4 light sources and rejects 5", () => {
   j.scenes[0].scene3d = { environment: "office", lighting: "night", camera: "static", practicals: [{ type: "flashlight", pos: [0, 1.5, 1], target: [1, 0, 0], color: "#FFF1C1", intensity: 2 }] };
   expect(ScriptJsonSchema.safeParse(j).success).toBe(true);
 });
+
+test("characters and reaction beats accept lookAt; scripts without it still parse", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  expect(ScriptJsonSchema.safeParse(base).success).toBe(true);
+  const j = structuredClone(base);
+  j.scenes[0].scene3d = { environment: "office", lighting: "day", camera: "static" };
+  j.scenes[0].characters = [
+    { id: "hero", role: "citizen", lookAt: "camera" },
+    { id: "boss", role: "executive", lookAt: "hero", reactions: [{ atPct: 0.5, expression: "angry", lookAt: "speaker" }] },
+  ];
+  const r = ScriptJsonSchema.safeParse(j);
+  expect(r.success, JSON.stringify(r.error?.issues)).toBe(true);
+  const chars = r.data!.scenes[0]!.characters!;
+  expect(chars[0]!.lookAt).toBe("camera");
+  expect(chars[1]!.lookAt).toBe("hero");
+  expect(chars[1]!.reactions![0]!.lookAt).toBe("speaker");
+});

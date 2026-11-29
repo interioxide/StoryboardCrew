@@ -14,6 +14,8 @@ export type Actor3dState = {
   expressionBlend: number;
   /** −1 profile left … 0 front … +1 profile right, eased over TURN_EASE_FRAMES. */
   turn: number;
+  /** Gaze target in effect (spec.lookAt, overridden by reactions); undefined = default rule. */
+  lookAt?: string;
   action: ActorAction;
   /** Previous action before the most recent reaction beat (for smooth pose blending). */
   prevAction: ActorAction;
@@ -156,6 +158,7 @@ function evaluateActor3dCore(
   let prevAction: ActorAction = spec.action;
   let actionBlend = 1;
   let fx: CharacterSpec["fx"] = spec.fx;
+  let lookAt: string | undefined = spec.lookAt;
 
   if (spec.reactions && spec.reactions.length > 0) {
     const sortedReactions = [...spec.reactions].sort((a, b) => a.atPct - b.atPct);
@@ -170,6 +173,7 @@ function evaluateActor3dCore(
           expressionBlend = smoothstep(clamp01((pct - r.atPct) / Math.max(1e-4, blendSpanPct)));
         }
         if (r.fx) fx = r.fx;
+        if (r.lookAt) lookAt = r.lookAt;
         if (r.action && r.action !== action) {
           prevAction = action;
           action = r.action;
@@ -179,7 +183,7 @@ function evaluateActor3dCore(
     }
   }
 
-  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, fx };
+  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, fx, lookAt };
 }
 
 export const TURN_EASE_FRAMES = 6;
@@ -472,3 +476,66 @@ export function characterShading(lighting: Scene3dSpec["lighting"]): { emissiveI
   return CHARACTER_SHADING[lighting];
 }
 
+
+const GAZE_MAX_X = 0.035;
+const GAZE_MAX_Y = 0.02;
+const SACCADE = 0.008;
+
+/**
+ * Pupil offset in head space toward a target (world units relative to the head's own axes), clamped to
+ * ±0.035 x / ±0.02 y, plus a deterministic ±0.008 x saccade that changes every 1.3–2.1 s (seeded by key).
+ */
+export function gazeOffset(
+  self: [number, number, number],
+  target: [number, number, number] | "camera",
+  tSec: number,
+  key: string,
+): { x: number; y: number } {
+  const seed = blinkOffset(key) / 90;
+  const period = 1.3 + 0.8 * seed;
+  const idx = Math.floor(tSec / period + seed * 7);
+  const saccade = ((blinkOffset(`${key}:${idx}`) % 3) - 1) * SACCADE;
+  if (target === "camera") return { x: saccade, y: 0 };
+  const dx = target[0] - self[0];
+  const dy = target[1] - self[1];
+  const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+  return { x: clamp(dx * 0.015 + saccade, GAZE_MAX_X), y: clamp(dy * 0.01, GAZE_MAX_Y) };
+}
+
+/** Eye height of a standing 2D character rig (hips 0.92 + head 1.1 + eyes 0.46). */
+export const EYE_HEIGHT_2D = 2.48;
+
+/**
+ * Gaze target for character `i`: its lookAt ("camera", "speaker", or an id), else the nearest other
+ * character when it is not the speaker, else the camera. `pos` holds each character's [x, z].
+ */
+export function gazeTarget(
+  i: number,
+  chars: Pick<CharacterSpec, "id" | "role" | "host" | "speaking">[],
+  pos: [number, number][],
+  lookAts: (string | undefined)[],
+): [number, number, number] | "camera" {
+  const at = (j: number): [number, number, number] => [pos[j]![0], EYE_HEIGHT_2D, pos[j]![1]];
+  const look = lookAts[i];
+  if (look === "camera") return "camera";
+  if (look === "speaker") {
+    const s = chars.findIndex((c, j) => j !== i && shouldCharacterLipSync(c));
+    return s >= 0 ? at(s) : "camera";
+  }
+  if (look) {
+    const j = chars.findIndex((c, k) => k !== i && c.id === look);
+    return j >= 0 ? at(j) : "camera";
+  }
+  if (shouldCharacterLipSync(chars[i]!) || chars.length < 2) return "camera";
+  let best = -1;
+  let bestD = Infinity;
+  for (let j = 0; j < chars.length; j++) {
+    if (j === i) continue;
+    const d = Math.hypot(pos[j]![0] - pos[i]![0], pos[j]![1] - pos[i]![1]);
+    if (d < bestD) {
+      bestD = d;
+      best = j;
+    }
+  }
+  return at(best);
+}

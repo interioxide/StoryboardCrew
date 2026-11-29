@@ -25,6 +25,9 @@ export const CharacterFxSchema = z.enum([
   "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines", "face_flush",
 ]);
 
+/** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
+export const LookAtSchema = z.union([z.literal("camera"), z.literal("speaker"), z.string().min(1).max(32)]);
+
 export const ActorReactionBeatSchema = z.object({
   /** Scene progress fraction (0..1) where the character switches action/expression to match the storyline. */
   atPct: z.number().min(0).max(1),
@@ -32,6 +35,8 @@ export const ActorReactionBeatSchema = z.object({
   expression: ActorExpressionSchema.optional(),
   /** Face effect that appears from this beat on. */
   fx: CharacterFxSchema.optional(),
+  /** Gaze target from this beat on. */
+  lookAt: LookAtSchema.optional(),
 });
 
 export const ActorChoreography3dBeatSchema = z.object({
@@ -56,6 +61,8 @@ export const CharacterSpecSchema = z.object({
   action: ActorActionSchema.default("standing"),
   headAngle: z.enum(["head_front", "head_34L", "head_34R"]).default("head_front").optional(),
   fx: CharacterFxSchema.optional(),
+  /** Gaze target; default: the nearest other character (or the camera when alone or speaking). */
+  lookAt: LookAtSchema.optional(),
   flipX: z.boolean().optional(),
   costume: z.enum(["none", "casual", "tunic", "toga", "suit", "labcoat", "armor", "uniform", "helmet", "crown", "explorer_hat"]).optional(),
   hair: z.enum(["short", "slick", "spiky", "long", "bob", "bald", "cap", "crown", "helmet"]).optional(),

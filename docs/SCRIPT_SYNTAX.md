@@ -53,3 +53,7 @@ The TTS pipeline (`expandNumbersForTts` in `src/render/numbers.ts`) automaticall
 [shocked][gasp] But Roman mortar actually *heals* itself every time rain hits a crack! [reveal]
 [thinking][think_chin] Wait [pause] — [freeze] how did they even discover that? [sting]
 ```
+
+### Character gaze (`lookAt`)
+
+A character in a `scene3d` scene may set `lookAt`: `"camera"`, `"speaker"` (the character that lip-syncs), or another character's `id`. Reaction beats accept `lookAt` too, switching the gaze from that beat on. When unset, a silent character looks at the nearest other character and a speaking or lone character looks at the camera. Pupils move inside white eyes and make small deterministic saccades.
