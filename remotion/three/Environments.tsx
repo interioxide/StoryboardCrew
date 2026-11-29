@@ -11,6 +11,7 @@ import {
   type GroundKind,
 } from "./textures";
 import { moodFor } from "../lib/lighting";
+import { Inked } from "./Inked";
 
 const INK = "#1D1D1F";
 
@@ -28,7 +29,7 @@ const ENV_GROUND: Record<Scene3dSpec["environment"], { color: string; kind: Grou
   stage: { color: "#334155", kind: "asphalt" },
 };
 
-/** Helper: box mesh with optional procedural texture and crisp dark cartoon ink edges. */
+/** Helper: box mesh with optional procedural texture and a cartoon ink silhouette + crease lines. */
 export const InkBox: React.FC<{
   size: [number, number, number];
   position?: [number, number, number];
@@ -36,20 +37,16 @@ export const InkBox: React.FC<{
   color: string;
   map?: THREE.Texture;
   castShadow?: boolean;
-}> = ({ size, position = [0, 0, 0], rotation = [0, 0, 0], color, map, castShadow = true }) => {
-  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(...size)), [size[0], size[1], size[2]]);
-  return (
-    <group position={position} rotation={rotation}>
+}> = ({ size, position = [0, 0, 0], rotation = [0, 0, 0], color, map, castShadow = true }) => (
+  <group position={position} rotation={rotation}>
+    <Inked>
       <mesh castShadow={castShadow} receiveShadow>
         <boxGeometry args={size} />
         <meshStandardMaterial color={map ? "#FFFFFF" : color} map={map} roughness={0.8} metalness={0.04} />
       </mesh>
-      <lineSegments geometry={edges}>
-        <lineBasicMaterial color={INK} transparent opacity={0.78} />
-      </lineSegments>
-    </group>
-  );
-};
+    </Inked>
+  </group>
+);
 
 /** Offline image-based light (PMREM of three's built-in RoomEnvironment) plus per-mood ACES exposure. */
 const MoodEnvironment: React.FC<{ envIntensity: number; exposure: number }> = ({ envIntensity, exposure }) => {
@@ -149,9 +146,11 @@ export const Environment3D: React.FC<{
         <group position={[-9 + cloudDrift, 10.2, -18]}>
           {[-7, 1.5, 9.5].map((cx, i) => (
             <group key={i} position={[cx, (i % 2) * 0.8, -i * 2]} scale={[1.25, 0.58, 0.7]}>
+              <Inked thickness={0.05} creases={false}>
               <mesh><sphereGeometry args={[1.2, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.82} /></mesh>
               <mesh position={[1.15, -0.18, 0]}><sphereGeometry args={[0.92, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.78} /></mesh>
               <mesh position={[-1.08, -0.22, 0]}><sphereGeometry args={[0.88, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.78} /></mesh>
+              </Inked>
             </group>
           ))}
         </group>
@@ -183,10 +182,12 @@ export const Environment3D: React.FC<{
             return (
               <group key={i} position={[x, 0, -(i % 2) * 1.4]}>
                 <InkBox size={[2.4, h, 2.2]} position={[0, h / 2, 0]} color={c} map={townFacade} />
-                <mesh position={[0, h + 0.55, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-                  <coneGeometry args={[1.95, 1.2, 4]} />
-                  <meshStandardMaterial color="#9A3412" roughness={0.85} />
-                </mesh>
+                <Inked>
+                  <mesh position={[0, h + 0.55, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+                    <coneGeometry args={[1.95, 1.2, 4]} />
+                    <meshStandardMaterial color="#9A3412" roughness={0.85} />
+                  </mesh>
+                </Inked>
               </group>
             );
           })}
@@ -234,10 +235,12 @@ export const Environment3D: React.FC<{
 
       {environment === "stage" && (
         <group>
-          <mesh position={[0, -0.225, 0]} receiveShadow>
-            <cylinderGeometry args={[5.4, 5.8, 0.45, 32]} />
-            <meshStandardMaterial color={accentColor ?? "#475569"} roughness={0.7} />
-          </mesh>
+          <Inked creases={false}>
+            <mesh position={[0, -0.225, 0]} receiveShadow>
+              <cylinderGeometry args={[5.4, 5.8, 0.45, 32]} />
+              <meshStandardMaterial color={accentColor ?? "#475569"} roughness={0.7} />
+            </mesh>
+          </Inked>
           <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <ringGeometry args={[5.15, 5.4, 32]} />
             <meshBasicMaterial color="#F4B942" />

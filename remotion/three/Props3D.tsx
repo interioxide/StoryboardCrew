@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { continueRender, delayRender, staticFile } from "remotion";
 import type { Prop3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
+import { Inked } from "./Inked";
 import { getFacadeTexture } from "./textures";
 
 const INK = "#1D1D1F";
@@ -35,7 +36,7 @@ const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
     );
     return () => { active = false; };
   }, [modelId]);
-  return scene ? <primitive object={scene} /> : null;
+  return scene ? <Inked thickness={0.03}><primitive object={scene} /></Inked> : null;
 };
 
 const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
@@ -47,6 +48,7 @@ const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
   return (
     <group position={[prop.x, 0, prop.z]} rotation={[0, prop.rotY ?? 0, 0]} scale={[scale, scale, scale]}>
       {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
+      <Inked>
       {prop.type === "building" && (
         <group>
           <InkBox size={[2.2, 3.4, 2.0]} position={[0, 1.7, 0]} color={c ?? "#E2A97A"} map={getFacadeTexture(c ?? "#E2A97A", true)} />
@@ -179,6 +181,7 @@ const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
           </mesh>
         </group>
       )}
+      </Inked>
       {/* Subtle ink base shadow ring */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <circleGeometry args={[1.3, 20]} />

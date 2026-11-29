@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import { Inked } from "./Inked";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 
 const INK = "#1D1D1F";
@@ -31,10 +32,6 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
   const [w, h, d] = part.size;
   const outline = part.inkOutline !== false;
 
-  const boxEdges = useMemo(
-    () => (outline && part.shape === "box" ? new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)) : null),
-    [outline, part.shape, w, h, d],
-  );
   const signTex = useMemo(
     () => (part.shape === "sign" && part.text ? makeSignTexture(part.text, part.color) : null),
     [part.shape, part.text, part.color],
@@ -47,19 +44,14 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
     ...(part.emissive ? { emissive: part.emissive, emissiveIntensity: 0.75 } : {}),
   };
 
-  return (
-    <group position={part.pos} rotation={[0, part.rotY ?? 0, 0]}>
+  const body = (
+    <>
       {part.shape === "box" && (
         <>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[w, h, d]} />
             <meshStandardMaterial {...matProps} />
           </mesh>
-          {boxEdges && (
-            <lineSegments geometry={boxEdges}>
-              <lineBasicMaterial color={INK} />
-            </lineSegments>
-          )}
         </>
       )}
 
@@ -111,6 +103,11 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
           )}
         </mesh>
       )}
+    </>
+  );
+  return (
+    <group position={part.pos} rotation={[0, part.rotY ?? 0, 0]}>
+      {outline ? <Inked>{body}</Inked> : body}
     </group>
   );
 };
