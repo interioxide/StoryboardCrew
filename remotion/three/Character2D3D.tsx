@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, blinkOffset, EYE_HEIGHT_2D, gazeOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
+import { billboardYaw, blinkOffset, bodyProportions, EYE_HEIGHT_2D, gazeOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints, ribbonOutline } from "../lib/hoseLimb";
@@ -322,7 +322,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const shearK = (pose.lineOfAction * 0.6) / 1.03;
   const torsoShear = useMemo(() => new THREE.Matrix4().makeShear(0, 0, shearK, 0, 0, 0), [shearK]);
   const shoulderShift = shearK * 0.82;
-  const shoulderX = 0.46 * bodySX;
+  const body = bodyProportions(spec.build, actorId ?? spec.id ?? spec.role);
+  const shoulderX = (body.torsoW / 2 + 0.02) * bodySX;
   const headShift = shearK * 1.1;
 
   // Counter-rotate held prop so documents/gavels/signs stay naturally upright in hand.
@@ -338,7 +339,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       </mesh>
 
       {/* Y-axis billboarded 2D articulated rig — feet always planted on y = 0 (crouch bends legs instead of sinking into floor) */}
-      <group position={[0, lieFlat ? lieHeight + 0.06 : state.y, 0]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[1, pose.breathScaleY, 1]}>
+      <group position={[0, lieFlat ? lieHeight + 0.06 : state.y, 0]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[1, pose.breathScaleY * body.height, 1]}>
         {/* Legs (z = -0.025) — bottom stays anchored at y = 0.01 even during crouch/sneak/collapse */}
         <group position={[0, 0, 0]} scale={[1, Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}>
           {([[-0.2 * bodySX + 0.06 * turn, pose.legLRot], [0.2 * bodySX + 0.06 * turn, pose.legRRot]] as const).map(([hx, rot]) => {
@@ -362,8 +363,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           {/* Torso (z = 0.0) */}
           <group matrixAutoUpdate={false} matrix={torsoShear}>
           <group position={[0, 0.5, 0]} scale={[bodySX, 1, 1]}>
-            <Flat2DPart w={0.88} h={1.06} r={0.24} color={rim.color} outline={false} castShadow={false} position={[rimX, 0, -0.012]} />
-            <Flat2DPart w={0.88} h={1.06} r={0.24} color={outfit} />
+            <Flat2DPart w={body.torsoW} h={1.06} r={0.24} color={rim.color} outline={false} castShadow={false} position={[rimX, 0, -0.012]} />
+            <Flat2DPart w={body.torsoW} h={1.06} r={0.24} color={outfit} />
             {isSuit && (
               <>
                 <Flat2DPart w={0.22} h={0.42} r={0.04} color="#F7F4EC" outline={false} position={[0, 0.24, 0.012]} />
@@ -397,7 +398,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           </group>
 
           {/* Head (z = +0.048) */}
-          <group position={[headShift, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]}>
+          <group position={[headShift, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]} scale={[body.headScale, body.headScale / body.height, 1]}>
             <group scale={[bodySX, 1, 1]}>
             {/* Ears behind head; in profile the ear on the facing side is hidden */}
             {!(turnAbs > 0.5 && facingSign < 0) && <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[-0.41, 0.42, -0.014]} />}
@@ -436,7 +437,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
             <group position={[faceShift, 0, 0]}>
             {/* Eyes + specular catchlights */}
-            {([-0.16, 0.16] as const).map(ex => {
+            {([-body.eyeSpacing, body.eyeSpacing] as const).map(ex => {
               const sclH = blink ? 0.03 : pose.eyeHeight + 0.03;
               const pupH = blink ? 0.022 : Math.max(0.04, pose.eyeHeight * 0.8);
               return (
@@ -457,8 +458,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             </mesh>
 
             {/* Brows */}
-            <Flat2DPart w={0.18} h={0.045} r={0.02} color={hairColor} outline={false} castShadow={false} position={[-0.16, 0.6 + pose.browLiftY, 0.02]} rotationZ={-pose.browTilt} />
-            <Flat2DPart w={0.18} h={0.045} r={0.02} color={hairColor} outline={false} castShadow={false} position={[0.16, 0.6 + pose.browLiftY, 0.02]} rotationZ={pose.browTilt} />
+            <Flat2DPart w={0.18} h={0.045} r={0.02} color={hairColor} outline={false} castShadow={false} position={[-body.eyeSpacing, 0.6 + pose.browLiftY, 0.02]} rotationZ={-pose.browTilt} />
+            <Flat2DPart w={0.18} h={0.045} r={0.02} color={hairColor} outline={false} castShadow={false} position={[body.eyeSpacing, 0.6 + pose.browLiftY, 0.02]} rotationZ={pose.browTilt} />
 
             {/* Eyewear */}
             {spec.eyewear && spec.eyewear !== "none" && (

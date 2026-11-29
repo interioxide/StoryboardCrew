@@ -65,6 +65,8 @@ export const CharacterSpecSchema = z.object({
   action: ActorActionSchema.default("standing"),
   headAngle: z.enum(["head_front", "head_34L", "head_34R"]).default("head_front").optional(),
   fx: CharacterFxSchema.optional(),
+  /** Body build; unset = average with small per-character jitter so extras are never clones. */
+  build: z.enum(["slim", "average", "stocky", "tall", "short"]).optional(),
   /** Gaze target; default: the nearest other character (or the camera when alone or speaking). */
   lookAt: LookAtSchema.optional(),
   flipX: z.boolean().optional(),

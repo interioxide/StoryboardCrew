@@ -174,3 +174,18 @@ test("hand shapes: point for pointing actions, open for presenting/shrug, fist o
   expect(hand("shrug")).toBe("open");
   expect(hand("standing")).toBe("fist");
 });
+
+test("bodyProportions: explicit builds differ; unset builds jitter per key within bounds", async () => {
+  const { bodyProportions } = await import("../../remotion/lib/actor3d.js");
+  expect(bodyProportions("tall", "a").height).toBeGreaterThan(bodyProportions("short", "a").height);
+  expect(bodyProportions("stocky", "a")).toEqual({ height: 0.96, torsoW: 1.04, headScale: 1.02, eyeSpacing: 0.17 });
+  const a = bodyProportions(undefined, "a");
+  const b = bodyProportions(undefined, "b");
+  expect(a.height !== b.height || a.torsoW !== b.torsoW).toBe(true);
+  for (const p of [a, b]) {
+    expect(Math.abs(p.height - 1.0)).toBeLessThanOrEqual(0.04);
+    expect(Math.abs(p.torsoW - 0.88)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(p.eyeSpacing - 0.16)).toBeLessThanOrEqual(0.012);
+    expect(p.headScale).toBe(1);
+  }
+});

@@ -563,3 +563,27 @@ export function gazeTarget(
   }
   return at(best);
 }
+
+export type Build = NonNullable<CharacterSpec["build"]>;
+export type BodyProportions = { height: number; torsoW: number; headScale: number; eyeSpacing: number };
+
+const BUILDS: Record<Build, BodyProportions> = {
+  slim: { height: 1.0, torsoW: 0.76, headScale: 1.0, eyeSpacing: 0.16 },
+  average: { height: 1.0, torsoW: 0.88, headScale: 1.0, eyeSpacing: 0.16 },
+  stocky: { height: 0.96, torsoW: 1.04, headScale: 1.02, eyeSpacing: 0.17 },
+  tall: { height: 1.1, torsoW: 0.84, headScale: 0.98, eyeSpacing: 0.16 },
+  short: { height: 0.88, torsoW: 0.9, headScale: 1.04, eyeSpacing: 0.15 },
+};
+
+/** Body proportions for a build; with no build, average plus deterministic per-key jitter. */
+export function bodyProportions(build: Build | undefined, key: string): BodyProportions {
+  if (build) return { ...BUILDS[build] };
+  const j = (salt: string) => (blinkOffset(`${key}:${salt}`) / 89) * 2 - 1; // −1..1
+  const avg = BUILDS.average;
+  return {
+    height: avg.height + 0.04 * j("h"),
+    torsoW: avg.torsoW + 0.05 * j("w"),
+    headScale: avg.headScale,
+    eyeSpacing: avg.eyeSpacing + 0.012 * j("e"),
+  };
+}
