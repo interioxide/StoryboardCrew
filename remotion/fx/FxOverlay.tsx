@@ -16,7 +16,7 @@ export type FxName =
   | "smear_frame"
   | "impact_flash";
 
-export type TransitionName = "match_cut" | "character_wipe" | "zoom_through" | "shape_morph" | "iris";
+export type TransitionName = "match_cut" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve";
 
 const INK = "#1D1D1F";
 

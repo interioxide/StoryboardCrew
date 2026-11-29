@@ -133,7 +133,10 @@ export function main(argv: string[], deps: ValidateDeps): number {
     if (path.endsWith(".json")) {
       const json = (() => { try { return JSON.parse(read(path)); } catch { return null; } })();
       // Non-blocking staging problems (scene-director should fix before render).
-      if (json) for (const w of sceneWarnings(json)) deps.log(`warn scene: ${w}`);
+      if (json) {
+        const [lo, hi] = styleBible?.pacing.words_per_second ?? [2.5, 3.0];
+        for (const w of sceneWarnings(json, { wordsPerSecond: (lo + hi) / 2 })) deps.log(`warn scene: ${w}`);
+      }
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }
     errs.forEach(e => deps.log(e));

@@ -6,6 +6,7 @@ import { ScriptJsonSchema, type VideoFormat } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
+import { parseTaggedNarration } from "./tags.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { SLOT_X } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
@@ -287,12 +288,21 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
     });
 }
 
+const MAX_SHOT_SECONDS = 3;
+
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
-export function sceneWarnings(j: unknown): string[] {
+export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {}): string[] {
+  const wps = ctx.wordsPerSecond ?? 2.75;
   const parsed = ScriptJsonSchema.safeParse(j);
   if (!parsed.success) return [];
   const out: string[] = [];
   for (const s of parsed.data.scenes) {
+    if (s.scene3d) {
+      // Reference pacing: a new shot every 2–3 s.
+      const secs = parseTaggedNarration(s.narration).words.length / wps;
+      const shots = 1;
+      if (secs / shots > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
+    }
     const pieces = [...(s.scene3d?.setPieces ?? []), ...dressingAsPieces(s.scene3d?.dressing ?? [])];
     if (!pieces.length) continue;
     for (const ch of s.characters ?? []) {

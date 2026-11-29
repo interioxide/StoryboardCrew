@@ -246,7 +246,7 @@ export const SceneSchema = z.object({
   scene3d: Scene3dSchema.optional(),
   characters: z.array(CharacterSpecSchema).max(4).optional(),
   camera: Camera2dSpecSchema.optional(),
-  transition: z.enum(["match_cut", "character_wipe", "zoom_through", "shape_morph", "iris"]).optional(),
+  transition: z.enum(["match_cut", "character_wipe", "zoom_through", "shape_morph", "iris", "dissolve"]).optional(),
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
     "sparkle", "sweat", "heart_pop", "explosion", "splash", "smear_frame", "impact_flash",

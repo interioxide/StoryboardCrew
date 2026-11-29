@@ -241,3 +241,15 @@ test("prop-ecu needs focusDressing pointing at a dressing item", () => {
   has(jsonErrs(j => set(j, { focusDressing: 3 })), /focusDressing 3 is not a dressing item/);
   expect(jsonErrs(j => set(j, { focusDressing: 0 })).filter(e => /focusDressing/.test(e))).toEqual([]);
 });
+
+test("sceneWarnings flags a 3D scene that holds one shot for more than 3 s", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = { environment: "office", lighting: "day", camera: "dolly-in" };
+  s.narration = Array.from({ length: 18 }, (_, i) => `word${i}`).join(" "); // 18 words / 3 wps = 6 s
+  const w = sceneWarnings(j, { wordsPerSecond: 3 });
+  expect(w).toContainEqual(`scene ${s.id}: 6.0s with no shot change (target ≤ 3s)`);
+  s.narration = "one two three four five six"; // 2 s
+  expect(sceneWarnings(j, { wordsPerSecond: 3 }).filter(m => m.startsWith(`scene ${s.id}:`) && /shot change/.test(m))).toEqual([]);
+});

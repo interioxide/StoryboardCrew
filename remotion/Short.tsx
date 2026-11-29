@@ -16,6 +16,7 @@ import { evaluateCamera } from "./lib/camera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames24 } from "./lib/styleBible";
 import { layoutOf } from "./theme";
+import { sequenceSpans } from "./lib/transitions";
 
 const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
   const frame = useCurrentFrame(); // scene-local
@@ -102,7 +103,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
       {scene.fx?.map((fxName, idx) => (
         <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
       ))}
-      {scene.transition && !isOpeningScene && <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={transDur} sceneId={scene.id} />}
+      {scene.transition && scene.transition !== "dissolve" && !isOpeningScene && <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={transDur} sceneId={scene.id} />}
       {plan.channelLogo && scene.role !== "outro" && (
         <Img
           src={staticFile(plan.channelLogo)}
@@ -151,17 +152,34 @@ function speakingRanges(plan: RenderPlan, fps: number): [number, number][] {
   return out;
 }
 
+/** Fades its scene in over `frames` (dissolve); the previous scene keeps playing underneath. */
+const DissolveIn: React.FC<{ frames: number; children: React.ReactNode }> = ({ frames, children }) => {
+  const frame = useCurrentFrame();
+  if (frames <= 0) return <>{children}</>;
+  return <AbsoluteFill style={{ opacity: Math.min(1, frame / frames) }}>{children}</AbsoluteFill>;
+};
+
 export const Short: React.FC<RenderPlan> = plan => {
   const { fps } = useVideoConfig();
   const ranges = React.useMemo(() => speakingRanges(plan, fps), [plan, fps]);
+  const spans = React.useMemo(() => sequenceSpans(plan.scenes), [plan.scenes]);
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
-      {plan.scenes.map(s => (
-        <Sequence key={s.id} from={s.startFrame} durationInFrames={s.durationFrames} name={`${s.id} ${s.template}`}>
-          <SceneView scene={s} plan={plan} />
-          {s.audioSrc && <Audio src={staticFile(s.audioSrc)} />}
-        </Sequence>
-      ))}
+      {plan.scenes.map((s, i) => {
+        const span = spans[i]!;
+        return (
+          <Sequence key={s.id} from={span.from} durationInFrames={span.duration} name={`${s.id} ${s.template}`}>
+            <DissolveIn frames={span.fadeIn}>
+              <SceneView scene={s} plan={plan} />
+            </DissolveIn>
+            {s.audioSrc && (
+              <Sequence durationInFrames={s.durationFrames} layout="none">
+                <Audio src={staticFile(s.audioSrc)} />
+              </Sequence>
+            )}
+          </Sequence>
+        );
+      })}
       {plan.sfxVolume > 0 &&
         plan.sfx.map((c, i) => (
           <Sequence key={`sfx${i}`} from={c.frame} durationInFrames={Math.round(fps * 0.6)} name={`sfx ${c.name}`}>
