@@ -14,6 +14,8 @@ export type Actor3dState = {
   expressionBlend: number;
   /** −1 profile left … 0 front … +1 profile right, eased over TURN_EASE_FRAMES. */
   turn: number;
+  /** Raw 0..1 progress through the latest action change (drives the head nod). */
+  actionT: number;
   /** Gaze target in effect (spec.lookAt, overridden by reactions); undefined = default rule. */
   lookAt?: string;
   action: ActorAction;
@@ -45,6 +47,8 @@ export type ActorPose2D3D = {
   mouthMood: "neutral" | "smile" | "frown" | "open";
   /** −1 profile left … 0 front … +1 profile right. */
   turn: number;
+  /** Right-hand shape for readable gestures. */
+  handR: "fist" | "point" | "open";
   /** Whole-body bend (−0.25..0.25): the torso top shifts sideways by lineOfAction × 0.6. */
   lineOfAction: number;
 };
@@ -157,6 +161,7 @@ function evaluateActor3dCore(
   let action: ActorAction = spec.action;
   let prevAction: ActorAction = spec.action;
   let actionBlend = 1;
+  let actionT = 1;
   let fx: CharacterSpec["fx"] = spec.fx;
   let lookAt: string | undefined = spec.lookAt;
 
@@ -177,13 +182,14 @@ function evaluateActor3dCore(
         if (r.action && r.action !== action) {
           prevAction = action;
           action = r.action;
-          actionBlend = smoothstep(clamp01((pct - r.atPct) / Math.max(1e-4, blendSpanPct)));
+          actionT = clamp01((pct - r.atPct) / Math.max(1e-4, blendSpanPct));
+          actionBlend = actingBlend(actionT);
         }
       }
     }
   }
 
-  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, fx, lookAt };
+  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, actionT, fx, lookAt };
 }
 
 export const TURN_EASE_FRAMES = 6;
@@ -301,6 +307,21 @@ const RHUBARB_MOUTH: Record<string, { w: number; h: number; open: boolean }> = {
   H: { w: 0.19, h: 0.065, open: true },
 };
 
+const HAND_POINT = new Set<ActorAction>(["pointing", "point_object", "point_viewer", "point_up", "count_fingers"]);
+const HAND_OPEN = new Set<ActorAction>(["present", "presenting", "shrug", "celebrate"]);
+
+/**
+ * Acting curve for action changes: dips to −0.12 by t = 0.2 (anticipation), peaks at 1.08 at t = 0.7
+ * (overshoot), settles to exactly 1 at t = 1. Positions keep smoothstep; only poses use this.
+ */
+export function actingBlend(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (t < 0.2) return -0.12 * smoothstep(t / 0.2);
+  if (t < 0.7) return lerp(-0.12, 1.08, smoothstep((t - 0.2) / 0.5));
+  return lerp(1.08, 1, smoothstep((t - 0.7) / 0.3));
+}
+
 type Face = {
   browTilt: number;
   browLiftY: number;
@@ -403,7 +424,8 @@ export function evaluateActorPose(
   // Subtle organic breathing and calm head micro-motion (no rapid nodding).
   const breathScaleY = 1 + Math.sin(tSec * 1.8) * 0.012;
   const talkHeadAccent = talking ? Math.sin(tSec * 5.2) * 0.025 : Math.sin(tSec * 1.1) * 0.015;
-  const headTiltZ = actionHeadTilt + talkHeadAccent;
+  // A small head nod rides every action change.
+  const headTiltZ = actionHeadTilt + talkHeadAccent + 0.06 * Math.sin(Math.PI * state.actionT);
 
   // Facial expressions, eased from the previous expression after a reaction.
   const fPrev = faceFor(state.prevExpression);
@@ -460,6 +482,7 @@ export function evaluateActorPose(
     mouthMood,
     lineOfAction,
     turn: state.turn,
+    handR: HAND_POINT.has(state.action) ? "point" : HAND_OPEN.has(state.action) ? "open" : "fist",
   };
 }
 

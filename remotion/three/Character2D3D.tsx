@@ -388,6 +388,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           <HoseLimb root={[shoulderX + shoulderShift, 0.82]} upperRot={pose.armRRot} lowerRot={pose.elbowRRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={0.085} />
           <group position={[...limbEnd([shoulderX + shoulderShift, 0.82], pose.armRRot, pose.elbowRRot, 0.34, 0.38), 0.1]} rotation={[0, 0, pose.armRRot + pose.elbowRRot]}>
             <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} />
+            {/* Hand shape: a finger along the forearm for pointing, a thumb out for open palms */}
+            {pose.handR === "point" && <Flat2DPart w={0.05} h={0.16} r={0.025} color={skin} position={[0, -0.12, -0.004]} />}
+            {pose.handR === "open" && <Flat2DPart w={0.16} h={0.06} r={0.03} color={skin} position={[0.08, 0.02, -0.004]} rotationZ={0.5} />}
             <group position={[0, 0, 0.015]} rotation={[0, 0, propCounterRot]}>
               <HeldProp2D prop={spec.prop} />
             </group>

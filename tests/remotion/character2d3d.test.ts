@@ -156,3 +156,21 @@ test("gazeTarget: default looks at the nearest other character; alone or speakin
   expect(gazeTarget(1, chars, pos, [undefined, "camera", undefined])).toBe("camera");
   expect(gazeTarget(1, chars, pos, [undefined, "nobody", undefined])).toBe("camera");
 });
+
+test("actingBlend anticipates, overshoots and settles", async () => {
+  const { actingBlend } = await import("../../remotion/lib/actor3d.js");
+  expect(actingBlend(0)).toBe(0);
+  expect(actingBlend(0.15)).toBeLessThan(0);
+  let peak = -Infinity;
+  for (let t = 0.5; t <= 0.9; t += 0.01) peak = Math.max(peak, actingBlend(t));
+  expect(peak).toBeGreaterThan(1.05);
+  expect(actingBlend(1)).toBe(1);
+});
+
+test("hand shapes: point for pointing actions, open for presenting/shrug, fist otherwise", () => {
+  const base = { role: "citizen", expression: "neutral", position: "center", x: 0.5, z: 0 } as unknown as CharacterSpec;
+  const hand = (action: string) => evaluateActorPose(evaluateActor3d({ ...base, action } as CharacterSpec, 30, 90, 30), 1, false).handR;
+  expect(hand("point_object")).toBe("point");
+  expect(hand("shrug")).toBe("open");
+  expect(hand("standing")).toBe("fist");
+});
