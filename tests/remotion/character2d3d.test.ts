@@ -116,3 +116,12 @@ test("a reaction eases the face into the new expression instead of snapping", as
   expect(at(reactFrame + 15)).toBeCloseTo(0.135, 6);
   expect(at(reactFrame - 2)).toBeCloseTo(0.115, 6);
 });
+
+test("turn eases toward profile while walking sideways and three-quarter when standing sideways", () => {
+  const base = { role: "citizen", expression: "neutral", action: "standing", position: "center", x: 0.5, z: 0 } as unknown as CharacterSpec;
+  const walker = { ...base, choreography: [{ atPct: 0, x: -3, z: 0, mode: "walk" }, { atPct: 1, x: 3, z: 0, mode: "walk" }] } as unknown as CharacterSpec;
+  const turnAt = (spec: CharacterSpec, f: number) => evaluateActorPose(evaluateActor3d(spec, f, 90, 30), f / 30, false).turn;
+  expect(turnAt(walker, 45)).toBeGreaterThan(0.8);
+  expect(turnAt({ ...base, flipX: true } as CharacterSpec, 45)).toBeCloseTo(-0.4, 5);
+  expect(turnAt(base, 45)).toBe(0);
+});

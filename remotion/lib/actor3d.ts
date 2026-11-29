@@ -12,6 +12,8 @@ export type Actor3dState = {
   prevExpression: ActorExpression;
   /** 0..1 blend from prevExpression to expression. */
   expressionBlend: number;
+  /** −1 profile left … 0 front … +1 profile right, eased over TURN_EASE_FRAMES. */
+  turn: number;
   action: ActorAction;
   /** Previous action before the most recent reaction beat (for smooth pose blending). */
   prevAction: ActorAction;
@@ -39,6 +41,8 @@ export type ActorPose2D3D = {
   mouthHeight: number;
   mouthOpen: boolean;
   mouthMood: "neutral" | "smile" | "frown" | "open";
+  /** −1 profile left … 0 front … +1 profile right. */
+  turn: number;
   /** Whole-body bend (−0.25..0.25): the torso top shifts sideways by lineOfAction × 0.6. */
   lineOfAction: number;
 };
@@ -76,12 +80,12 @@ export function billboardYaw(
 }
 
 /** Pure deterministic evaluation of a 2D character's 3D world position, natural stride cycle, and timed reactions. */
-export function evaluateActor3d(
+function evaluateActor3dCore(
   spec: CharacterSpec,
   frame: number,
   durationFrames: number,
   fps: number,
-): Actor3dState {
+): Omit<Actor3dState, "turn"> {
   const startX = spec.x ?? SLOT_X[spec.position];
   const startZ = spec.z ?? 2.2;
   const pct = durationFrames <= 1 ? 0 : clamp01(frame / (durationFrames - 1));
@@ -176,6 +180,31 @@ export function evaluateActor3d(
   }
 
   return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, fx };
+}
+
+export const TURN_EASE_FRAMES = 6;
+
+/** Target turn for a facing/move: profile-leaning while walking sideways, three-quarter when standing sideways. */
+function turnTarget(st: Pick<Actor3dState, "facing" | "moveMode">): number {
+  if (st.facing === "front") return 0;
+  const sign = st.facing === "right" ? 1 : -1;
+  return sign * (st.moveMode === "walk" || st.moveMode === "sprint" ? 0.85 : 0.4);
+}
+
+/** Position, locomotion, facing, expression and action of one character at a scene frame. */
+export function evaluateActor3d(
+  spec: CharacterSpec,
+  frame: number,
+  durationFrames: number,
+  fps: number,
+): Actor3dState {
+  const st = evaluateActor3dCore(spec, frame, durationFrames, fps);
+  // Box-filter the turn target over the last TURN_EASE_FRAMES frames: a linear ease, pure in frame.
+  let sum = turnTarget(st);
+  for (let k = 1; k < TURN_EASE_FRAMES; k++) {
+    sum += turnTarget(evaluateActor3dCore(spec, Math.max(0, frame - k), durationFrames, fps));
+  }
+  return { ...st, turn: sum / TURN_EASE_FRAMES };
 }
 
 type ActionPosture = {
@@ -426,6 +455,7 @@ export function evaluateActorPose(
     mouthOpen,
     mouthMood,
     lineOfAction,
+    turn: state.turn,
   };
 }
 

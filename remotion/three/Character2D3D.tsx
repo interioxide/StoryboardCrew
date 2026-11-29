@@ -290,8 +290,13 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     [camera.position.x, camera.position.y, camera.position.z],
     [state.x, state.y, state.z],
   );
-  const flipX = state.facing === "left" ? -1 : 1;
-  const rim = rimLight(lighting, moodFor(lighting).keyPos[0], flipX);
+  // Turn view: −1 profile left … +1 profile right. Narrows torso/head and slides the face toward the facing side.
+  const turn = pose.turn;
+  const turnAbs = Math.abs(turn);
+  const facingSign = turn < 0 ? -1 : 1;
+  const bodySX = 1 - 0.28 * turnAbs;
+  const faceShift = 0.14 * turn;
+  const rim = rimLight(lighting, moodFor(lighting).keyPos[0], facingSign);
   // Rim edge: a mood-coloured copy of a silhouette, nudged sideways just behind the ink outline.
   const rimX = rim.side * rim.width;
   const hairStyle = spec.hair ?? (spec.costume === "crown" ? "crown" : spec.costume === "helmet" ? "helmet" : "short");
@@ -305,6 +310,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const shearK = (pose.lineOfAction * 0.6) / 1.03;
   const torsoShear = useMemo(() => new THREE.Matrix4().makeShear(0, 0, shearK, 0, 0, 0), [shearK]);
   const shoulderShift = shearK * 0.82;
+  const shoulderX = 0.46 * bodySX;
   const headShift = shearK * 1.1;
 
   // Counter-rotate held prop so documents/gavels/signs stay naturally upright in hand.
@@ -320,16 +326,16 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       </mesh>
 
       {/* Y-axis billboarded 2D articulated rig — feet always planted on y = 0 (crouch bends legs instead of sinking into floor) */}
-      <group position={[0, lieFlat ? lieHeight + 0.06 : state.y, 0]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[flipX, pose.breathScaleY, 1]}>
+      <group position={[0, lieFlat ? lieHeight + 0.06 : state.y, 0]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[1, pose.breathScaleY, 1]}>
         {/* Legs (z = -0.025) — bottom stays anchored at y = 0.01 even during crouch/sneak/collapse */}
         <group position={[0, 0, 0]} scale={[1, Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}>
-          {([[-0.2, pose.legLRot], [0.2, pose.legRRot]] as const).map(([hx, rot]) => {
+          {([[-0.2 * bodySX + 0.06 * turn, pose.legLRot], [0.2 * bodySX + 0.06 * turn, pose.legRRot]] as const).map(([hx, rot]) => {
             const knee = -0.5 * rot;
             const foot = limbEnd([hx, 0.92], rot, knee, 0.42, 0.42);
             return (
               <group key={hx}>
                 <HoseLimb root={[hx, 0.92]} upperRot={rot} lowerRot={knee} upperLen={0.42} lowerLen={0.42} width={0.15} color="#1F2937" z={-0.025} />
-                <Flat2DPart w={0.28} h={0.14} r={0.06} color="#111827" position={[foot[0] + 0.04, foot[1] + 0.02, -0.01]} />
+                <Flat2DPart w={0.28} h={0.14} r={0.06} color="#111827" position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + 0.02, -0.01]} />
               </group>
             );
           })}
@@ -338,12 +344,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         {/* Upper body pivoted at hips (lowers with crouch while shoes stay grounded) */}
         <group position={[0, Math.max(0.64, 0.92 + pose.bodyOffsetY), 0]} rotation={[0, 0, pose.torsoTiltZ]}>
           {/* Left arm — curved hose sleeve + hand (z = -0.05) */}
-          <HoseLimb root={[-0.46 + shoulderShift, 0.82]} upperRot={pose.armLRot} lowerRot={pose.elbowLRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={-0.05} />
-          <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} position={[...limbEnd([-0.46 + shoulderShift, 0.82], pose.armLRot, pose.elbowLRot, 0.34, 0.38), -0.038]} />
+          <HoseLimb root={[-shoulderX + shoulderShift, 0.82]} upperRot={pose.armLRot} lowerRot={pose.elbowLRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={-0.05} />
+          <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} position={[...limbEnd([-shoulderX + shoulderShift, 0.82], pose.armLRot, pose.elbowLRot, 0.34, 0.38), -0.038]} />
 
           {/* Torso (z = 0.0) */}
           <group matrixAutoUpdate={false} matrix={torsoShear}>
-          <group position={[0, 0.5, 0]}>
+          <group position={[0, 0.5, 0]} scale={[bodySX, 1, 1]}>
             <Flat2DPart w={0.88} h={1.06} r={0.24} color={rim.color} outline={false} castShadow={false} position={[rimX, 0, -0.012]} />
             <Flat2DPart w={0.88} h={1.06} r={0.24} color={outfit} />
             {isSuit && (
@@ -367,8 +373,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           </group>
 
           {/* Right arm — curved hose sleeve + hand + upright held prop (z = +0.085) */}
-          <HoseLimb root={[0.46 + shoulderShift, 0.82]} upperRot={pose.armRRot} lowerRot={pose.elbowRRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={0.085} />
-          <group position={[...limbEnd([0.46 + shoulderShift, 0.82], pose.armRRot, pose.elbowRRot, 0.34, 0.38), 0.1]} rotation={[0, 0, pose.armRRot + pose.elbowRRot]}>
+          <HoseLimb root={[shoulderX + shoulderShift, 0.82]} upperRot={pose.armRRot} lowerRot={pose.elbowRRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={0.085} />
+          <group position={[...limbEnd([shoulderX + shoulderShift, 0.82], pose.armRRot, pose.elbowRRot, 0.34, 0.38), 0.1]} rotation={[0, 0, pose.armRRot + pose.elbowRRot]}>
             <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} />
             <group position={[0, 0, 0.015]} rotation={[0, 0, propCounterRot]}>
               <HeldProp2D prop={spec.prop} />
@@ -377,9 +383,10 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
           {/* Head (z = +0.048) */}
           <group position={[headShift, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]}>
-            {/* Ears behind head */}
-            <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[-0.41, 0.42, -0.014]} />
-            <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[0.41, 0.42, -0.014]} />
+            <group scale={[bodySX, 1, 1]}>
+            {/* Ears behind head; in profile the ear on the facing side is hidden */}
+            {!(turnAbs > 0.5 && facingSign < 0) && <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[-0.41, 0.42, -0.014]} />}
+            {!(turnAbs > 0.5 && facingSign > 0) && <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[0.41, 0.42, -0.014]} />}
 
             {/* Head silhouette (+ rim edge) */}
             <Flat2DPart w={0.82} h={0.88} r={0.36} color={rim.color} outline={false} castShadow={false} position={[rimX, 0.42, -0.012]} />
@@ -395,7 +402,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 ) : hairStyle === "cap" ? (
                   <>
                     <Flat2DPart w={0.86} h={0.32} r={0.16} color={outfit} position={[0, 0.04, 0]} />
-                    <Flat2DPart w={0.48} h={0.1} r={0.04} color={outfit} position={[0.32, -0.06, 0.016]} />
+                    <Flat2DPart w={0.48} h={0.1} r={0.04} color={outfit} position={[turn < -0.2 ? -0.32 : 0.32, -0.06, 0.016]} />
                   </>
                 ) : hairStyle === "long" ? (
                   <>
@@ -410,6 +417,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               </group>
             )}
 
+            </group>
+
+            <group position={[faceShift, 0, 0]}>
             {/* Eyes + specular catchlights */}
             <Flat2DPart w={0.11} h={blink ? 0.025 : pose.eyeHeight} r={0.055} color={INK} outline={false} castShadow={false} position={[-0.16, 0.46, 0.018]} />
             <Flat2DPart w={0.11} h={blink ? 0.025 : pose.eyeHeight} r={0.055} color={INK} outline={false} castShadow={false} position={[0.16, 0.46, 0.018]} />
@@ -456,6 +466,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
             {/* Expressive Curved / Rhubarb Mouth */}
             <CurvedMouth2D mood={pose.mouthMood} w={pose.mouthWidth} h={pose.mouthHeight} open={pose.mouthOpen} />
+            </group>
             <FaceFx3D fx={state.fx} frame={frame} />
           </group>
         </group>
