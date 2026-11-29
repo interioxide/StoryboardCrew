@@ -187,11 +187,16 @@ export function checkScriptJson(
           }
         }
       }
-      if (s.scene3d.camera === "prop-ecu") {
+      if (s.scene3d.camera === "prop-ecu" || s.scene3d.shots?.some(sh => sh.camera === "prop-ecu")) {
         const fd = s.scene3d.focusDressing;
         if (fd === undefined) errs.push(`scene ${s.id}: camera prop-ecu needs focusDressing (index into dressing)`);
         else if (!s.scene3d.dressing?.[fd]) errs.push(`scene ${s.id}: focusDressing ${fd} is not a dressing item`);
       }
+      (s.scene3d.shots ?? []).forEach((sh, k) => {
+        if (sh.followTarget && !(s.characters ?? []).some(c => c.id === sh.followTarget || c.role === sh.followTarget)) {
+          errs.push(`scene ${s.id}: shot ${k + 1} followTarget "${sh.followTarget}" is not a character in this scene`);
+        }
+      });
       if (s.scene3d.followTarget) {
         const target = s.scene3d.followTarget;
         const found = (s.characters ?? []).some(ch => ch.id === target || ch.role === target);
@@ -300,14 +305,22 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
   if (!parsed.success) return [];
   const out: string[] = [];
   for (const s of parsed.data.scenes) {
-    if (s.scene3d && WIDE_ORBITS.has(s.scene3d.camera) && INDOOR_SETS.has(s.scene3d.environment)) {
-      out.push(`scene ${s.id}: camera ${s.scene3d.camera} shows the open sides of the indoor "${s.scene3d.environment}" set; use it outdoors or pick orbit-left/orbit-right/arc-push`);
+    if (s.scene3d && INDOOR_SETS.has(s.scene3d.environment)) {
+      const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
+      for (const cam of cams) {
+        if (WIDE_ORBITS.has(cam)) out.push(`scene ${s.id}: camera ${cam} shows the open sides of the indoor "${s.scene3d.environment}" set; use it outdoors or pick orbit-left/orbit-right/arc-push`);
+      }
     }
     if (s.scene3d) {
       // Reference pacing: a new shot every 2–3 s.
       const secs = parseTaggedNarration(s.narration).words.length / wps;
-      const shots = 1;
-      if (secs / shots > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
+      const cuts = (s.scene3d.shots ?? [])
+        .map(sh => (sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps))
+        .sort((a, b) => a - b);
+      const bounds = [0, ...cuts, secs];
+      let longest = 0;
+      for (let k = 1; k < bounds.length; k++) longest = Math.max(longest, bounds[k]! - bounds[k - 1]!);
+      if (longest > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${longest.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
     }
     const pieces = [...(s.scene3d?.setPieces ?? []), ...dressingAsPieces(s.scene3d?.dressing ?? [])];
     if (!pieces.length) continue;

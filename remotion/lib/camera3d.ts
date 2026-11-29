@@ -418,3 +418,64 @@ export function camera3dPose(
     up: camera === "top-down" ? [0, 0, -1] : [0, 1, 0],
   };
 }
+
+export type ActiveShot = {
+  camera: Scene3dSpec["camera"];
+  shot?: Scene3dSpec["shot"];
+  followTarget?: string;
+  /** 0 = the opening shot (scene3d.camera); 1.. = scene3d.shots[index - 1]. */
+  index: number;
+  startPct: number;
+  endPct: number;
+};
+
+/**
+ * The shot in effect at scene progress `pct`: the opening `camera` until the first cut, then each of
+ * `shots` (sorted by atPct; atWord is resolved to atPct by the render plan, unresolved counts as 0).
+ */
+export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "shots">, pct: number): ActiveShot {
+  const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
+  const segs: ActiveShot[] = [
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    ...cuts.map((c, i) => ({
+      camera: c.camera,
+      shot: c.shot,
+      followTarget: c.followTarget ?? scene3d.followTarget,
+      index: i + 1,
+      startPct: c.atPct,
+      endPct: cuts[i + 1]?.atPct ?? 1,
+    })),
+  ];
+  let cur = segs[0]!;
+  for (const s of segs) if (pct >= s.startPct) cur = s;
+  return cur;
+}
+
+/** Side (sign of the 2D cross product, in xz) of point p relative to the line a→b. */
+function lineSide(a: [number, number, number], b: [number, number, number], p: [number, number, number]): number {
+  return Math.sign((b[0] - a[0]) * (p[2] - a[2]) - (b[2] - a[2]) * (p[0] - a[0]));
+}
+
+/** Mirror p (in xz) about the line through a and b. */
+export function mirrorAcrossLine(p: [number, number, number], a: [number, number, number], b: [number, number, number]): [number, number, number] {
+  const dx = b[0] - a[0];
+  const dz = b[2] - a[2];
+  const len2 = dx * dx + dz * dz || 1;
+  const t = ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / len2;
+  const fx = a[0] + t * dx;
+  const fz = a[2] + t * dz;
+  const r = (v: number) => Math.round(v * 1e9) / 1e9;
+  return [r(2 * fx - p[0]), p[1], r(2 * fz - p[2])];
+}
+
+/** 180° rule: if the next camera crossed the line through the two main actors, mirror it back. */
+export function keepLineSide(
+  prevPos: [number, number, number],
+  nextPos: [number, number, number],
+  a: [number, number, number],
+  b: [number, number, number],
+): [number, number, number] {
+  const sp = lineSide(a, b, prevPos);
+  const sn = lineSide(a, b, nextPos);
+  return sp !== 0 && sn !== 0 && sp !== sn ? mirrorAcrossLine(nextPos, a, b) : nextPos;
+}

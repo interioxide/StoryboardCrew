@@ -5,7 +5,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { actorKey, evaluateActor3d, gazeTarget, shouldCharacterLipSync } from "../lib/actor3d";
-import { camera3dPose, frameSubjects } from "../lib/camera3d";
+import { activeShot, camera3dPose, frameSubjects, keepLineSide, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
@@ -14,6 +14,9 @@ import { Dressing } from "./dressing";
 import { moodFor } from "../lib/lighting";
 import { DRESSING_FOOTPRINT, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
 import { Character2D3D } from "./Character2D3D";
+
+/** Shots exempt from the 180° rule (no meaningful side of the line). */
+const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>(["top-down", "birds-eye", "prop-ecu", "pov"]);
 
 /** Environments with a back wall at z = -8.5 (see Environments.tsx). */
 const INDOOR_ENVIRONMENTS = new Set<Scene3dSpec["environment"]>(["office", "lab", "diner", "courtroom"]);
@@ -84,60 +87,77 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const orientation = width > height ? "landscape" : "portrait";
   const grade = moodFor(scene3d.lighting).grade;
 
-  let targetPos: [number, number, number] | undefined;
-  let targetChar: CharacterSpec | undefined;
-  let secondaryPos: [number, number, number] | undefined;
-  if (ACTOR_AWARE_CAMERAS.has(scene3d.camera) || scene3d.followTarget) {
-    targetChar = scene3d.followTarget
-      ? characters.find(c => c.id === scene3d.followTarget || c.role === scene3d.followTarget) ?? characters[0]
-      : characters[0];
-    if (targetChar) {
-      const st = evaluateActor3d(targetChar, sceneFrame, durationFrames, fps);
-      targetPos = [st.x, st.y, st.z];
-      const otherChar = characters.find(c => c !== targetChar);
-      if (otherChar) {
-        const st2 = evaluateActor3d(otherChar, sceneFrame, durationFrames, fps);
-        secondaryPos = [st2.x, st2.y, st2.z];
+  // The shot in effect: the opening camera, then each timed cut in scene3d.shots.
+  const scenePct = durationFrames <= 1 ? 0 : Math.min(1, sceneFrame / (durationFrames - 1));
+  const active: ActiveShot = staticMode
+    ? { camera: "static", shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: 1 }
+    : activeShot(scene3d, scenePct);
+  const actorStates = characters.map(c => evaluateActor3d(c, sceneFrame, durationFrames, fps));
+
+  /** Camera pose for one shot at a scene frame; characters run on the scene clock, the move on the shot's. */
+  const shotPose = (sh: ActiveShot, sf: number) => {
+    const startF = Math.round(sh.startPct * (durationFrames - 1));
+    const endF = Math.round(sh.endPct * (durationFrames - 1));
+    const states = sf === sceneFrame ? actorStates : characters.map(c => evaluateActor3d(c, sf, durationFrames, fps));
+    let targetPos: [number, number, number] | undefined;
+    let secondaryPos: [number, number, number] | undefined;
+    let target: CharacterSpec | undefined;
+    if (ACTOR_AWARE_CAMERAS.has(sh.camera) || sh.followTarget) {
+      target = sh.followTarget
+        ? characters.find(c => c.id === sh.followTarget || c.role === sh.followTarget) ?? characters[0]
+        : characters[0];
+      if (target) {
+        const st = states[characters.indexOf(target)]!;
+        targetPos = [st.x, st.y, st.z];
+        const oi = characters.findIndex(c => c !== target);
+        if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
       }
     }
+    // prop-ecu: frame the chosen dressing item (centre of a floor item, or a wall item's own centre).
+    const focusItem = sh.camera === "prop-ecu" && scene3d.focusDressing !== undefined ? scene3d.dressing?.[scene3d.focusDressing] : undefined;
+    const focus = focusItem
+      ? (() => {
+          const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
+          const sc = focusItem.scale ?? 1;
+          const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
+          return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
+        })()
+      : undefined;
+    // Frame the characters (CU/ECU with an explicit followTarget: only that one).
+    const closeShot = sh.shot === "CU" || sh.shot === "ECU";
+    const framed = closeShot && sh.followTarget && target ? states.filter((_, i) => characters[i] === target) : states;
+    const fit = framed.length ? frameSubjects(framed.map(st => [st.x, 0, st.z] as [number, number, number]), width / height) : undefined;
+    const pose = camera3dPose(sh.camera, Math.max(0, sf - startF), Math.max(2, endF - startF + 1), revealAt, {
+      orientation,
+      targetPos,
+      secondaryPos,
+      subject: fit?.subject,
+      ...(fit ? { minDistance: fit.minDistance, headY: 2.5 } : {}),
+      ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
+      ...(INDOOR_ENVIRONMENTS.has(scene3d.environment) ? { backWallZ: -8.5 } : {}),
+      shot: sh.shot,
+      handheld: staticMode ? 0 : scene3d.handheld,
+      fps,
+      ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
+    });
+    return { pose, target };
+  };
+
+  const current = shotPose(active, sceneFrame);
+  let pose = current.pose;
+  const targetChar = current.target;
+  // 180° rule: a cut never jumps the camera across the line through the two main characters.
+  if (active.index > 0 && actorStates.length >= 2 && !NO_LINE_RULE.has(active.camera)) {
+    const prevSeg = activeShot(scene3d, Math.max(0, active.startPct - 1e-6));
+    const cutF = Math.round(active.startPct * (durationFrames - 1));
+    const prev = shotPose(prevSeg, Math.max(0, cutF - 1)).pose;
+    const a: [number, number, number] = [actorStates[0]!.x, 0, actorStates[0]!.z];
+    const b: [number, number, number] = [actorStates[1]!.x, 0, actorStates[1]!.z];
+    const kept = keepLineSide(prev.pos, pose.pos, a, b);
+    if (kept !== pose.pos) pose = { ...pose, pos: kept, lookAt: mirrorAcrossLine(pose.lookAt, a, b) };
   }
-
-  // prop-ecu: frame the chosen dressing item (centre of a floor item, or a wall item's own centre).
-  const focusItem = scene3d.camera === "prop-ecu" && scene3d.focusDressing !== undefined ? scene3d.dressing?.[scene3d.focusDressing] : undefined;
-  const focus = focusItem
-    ? (() => {
-        const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
-        const sc = focusItem.scale ?? 1;
-        const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
-        return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
-      })()
-    : undefined;
-
-  const actorStates = characters.map(c => evaluateActor3d(c, sceneFrame, durationFrames, fps));
-  // Frame the characters (CU/ECU with an explicit followTarget: only that one).
-  const closeShot = scene3d.shot === "CU" || scene3d.shot === "ECU";
-  const framedStates = closeShot && scene3d.followTarget && targetChar
-    ? actorStates.filter((_, i) => characters[i] === targetChar)
-    : actorStates;
-  const fit = framedStates.length
-    ? frameSubjects(framedStates.map(st => [st.x, 0, st.z] as [number, number, number]), width / height)
-    : undefined;
-  const subject = fit?.subject;
-  const pose = camera3dPose(staticMode ? "static" : scene3d.camera, sceneFrame, durationFrames, revealAt, {
-    orientation,
-    targetPos,
-    secondaryPos,
-    subject,
-    ...(fit ? { minDistance: fit.minDistance, headY: 2.5 } : {}),
-    ...(sceneId ? { seed: sceneId } : {}),
-    ...(INDOOR_ENVIRONMENTS.has(scene3d.environment) ? { backWallZ: -8.5 } : {}),
-    shot: scene3d.shot,
-    handheld: staticMode ? 0 : scene3d.handheld,
-    fps,
-    ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
-  });
-  const povHidden = scene3d.camera === "pov" && !staticMode ? targetChar : undefined;
-  const lieFlat = scene3d.camera === "top-down" && !staticMode;
+  const povHidden = active.camera === "pov" && !staticMode ? targetChar : undefined;
+  const lieFlat = active.camera === "top-down" && !staticMode;
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>

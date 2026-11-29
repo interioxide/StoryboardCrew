@@ -264,3 +264,39 @@ test("sceneWarnings flags wide orbits in single-wall indoor sets", async () => {
   s.scene3d.environment = "city";
   expect(sceneWarnings(j).filter(w => w.includes("open sides"))).toEqual([]);
 });
+
+test("the shot-length warning measures the longest shot once a scene has cuts", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.narration = Array.from({ length: 18 }, (_, i) => `w${i}`).join(" "); // 6 s at 3 wps
+  const shotWarn = () => sceneWarnings(j, { wordsPerSecond: 3 }).filter(m => m.startsWith(`scene ${s.id}:`) && /shot change/.test(m));
+  s.scene3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "static" }] };
+  expect(shotWarn()).toEqual([]);
+  s.scene3d.shots = [{ atWord: 3, camera: "static" }]; // cut at 1 s → second shot 5 s
+  expect(shotWarn()).toEqual([`scene ${s.id}: 5.0s with no shot change (target ≤ 3s)`]);
+});
+
+test("a shot's followTarget must name a character in the scene", () => {
+  has(jsonErrs(j => {
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.scene3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "close-up-push", followTarget: "ghost" }] };
+    s.characters = [{ id: "hero", role: "citizen" }];
+  }), /shot 1 followTarget "ghost" is not a character/);
+});
+
+test("a prop-ecu cut also needs focusDressing", () => {
+  has(jsonErrs(j => {
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.scene3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "prop-ecu" }] };
+  }), /prop-ecu needs focusDressing/);
+});
+
+test("the indoor wide-orbit warning also covers cuts", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.narration = "one two three";
+  s.scene3d = { environment: "lab", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "spiral-crane" }] };
+  expect(sceneWarnings(j).some(w => w.includes("camera spiral-crane shows the open sides"))).toBe(true);
+});

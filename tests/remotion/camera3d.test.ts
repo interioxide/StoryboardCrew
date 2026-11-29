@@ -262,3 +262,27 @@ test("the framing box includes arms and held props (x ± 0.9)", async () => {
     for (const a of actors) for (const dx of [-0.9, 0.9]) expect(Math.abs(projectToNdc(pose, [a[0] + dx, 1.2, a[2]]).x), `${f} ${a} ${dx}`).toBeLessThanOrEqual(0.95);
   }
 });
+
+test("activeShot picks the shot in effect and its span", async () => {
+  const { activeShot } = await import("../../remotion/lib/camera3d.js");
+  const s3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.4, camera: "close-up-push", shot: "CU" }, { atPct: 0.7, camera: "orbit-left" }] } as any;
+  expect(activeShot(s3d, 0.2)).toMatchObject({ camera: "dolly-in", startPct: 0, endPct: 0.4, index: 0 });
+  expect(activeShot(s3d, 0.5)).toMatchObject({ camera: "close-up-push", shot: "CU", startPct: 0.4, endPct: 0.7, index: 1 });
+  expect(activeShot(s3d, 0.9)).toMatchObject({ camera: "orbit-left", startPct: 0.7, endPct: 1, index: 2 });
+  expect(activeShot({ ...s3d, shots: undefined }, 0.9)).toMatchObject({ camera: "dolly-in", startPct: 0, endPct: 1 });
+});
+
+test("keepLineSide mirrors a cut that crosses the line between two actors", async () => {
+  const { keepLineSide } = await import("../../remotion/lib/camera3d.js");
+  const a: [number, number, number] = [-2, 0, 0];
+  const b: [number, number, number] = [2, 0, 0];
+  const prev: [number, number, number] = [0, 3, 10];
+  expect(keepLineSide(prev, [1, 3, -8], a, b)).toEqual([1, 3, 8]);
+  expect(keepLineSide(prev, [4, 3, 6], a, b)).toEqual([4, 3, 6]);
+});
+
+test("characters move continuously across a cut (they run on the scene clock)", () => {
+  const walker = { ...baseChar, choreography: [{ atPct: 0, x: -3, z: 0, mode: "walk" }, { atPct: 1, x: 3, z: 0, mode: "walk" }] } as CharacterSpec;
+  const cut = Math.round(0.4 * 89);
+  expect(Math.abs(evaluateActor3d(walker, cut, 90, 30).x - evaluateActor3d(walker, cut - 1, 90, 30).x)).toBeLessThan(0.05 * 6);
+});

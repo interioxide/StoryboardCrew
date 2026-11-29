@@ -166,27 +166,42 @@ export const DressingItemSchema = z.object({
   text: z.string().max(24).optional(),
 });
 
+export const Camera3dSchema = z.enum([
+  "dolly-in", "dolly-out", "pull-back-reveal",
+  "orbit-left", "orbit-right", "fly-over",
+  "low-angle-push", "high-angle", "birds-eye",
+  "crane-up", "follow-actor", "chase-actor",
+  "over-the-shoulder", "side-track", "dutch-push",
+  "pan-left", "pan-right", "close-up-push", "two-shot",
+  "pov", "top-down", "foreground-ots", "prop-ecu",
+  "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
+  "static",
+]);
+
+/** A cut to a new camera inside a scene; exactly one of atPct / atWord (word index, resolved at plan time). */
+export const Shot3dSchema = z.object({
+  atPct: z.number().min(0).max(1).optional(),
+  atWord: z.number().int().min(0).optional(),
+  camera: Camera3dSchema,
+  shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
+  followTarget: z.string().min(1).max(32).optional(),
+}).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
+  message: "a shot needs exactly one of atPct or atWord",
+});
+
 export const Scene3dSchema = z.object({
   environment: z.enum([
     "city", "road", "courtroom", "office", "lab", "harbor",
     "historic-town", "data-center", "diner", "map-ocean", "stage",
   ]),
   lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
-  camera: z.enum([
-    "dolly-in", "dolly-out", "pull-back-reveal",
-    "orbit-left", "orbit-right", "fly-over",
-    "low-angle-push", "high-angle", "birds-eye",
-    "crane-up", "follow-actor", "chase-actor",
-    "over-the-shoulder", "side-track", "dutch-push",
-    "pan-left", "pan-right", "close-up-push", "two-shot",
-    "pov", "top-down", "foreground-ots", "prop-ecu",
-    "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
-    "static",
-  ]).default("dolly-in"),
+  camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
   focusDressing: z.number().int().min(0).max(15).optional(),
   /** Optional cinematic framing scale (tightens/widens lens FOV & distance). */
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
+  /** Up to 4 cuts after the opening shot (`camera`/`shot`/`followTarget`); a new shot every 2–3 s. */
+  shots: z.array(Shot3dSchema).max(4).optional(),
   /** Character id or role to track or frame (used by follow-actor, chase-actor, over-the-shoulder, close-up-push, side-track, etc.). */
   followTarget: z.string().min(1).max(32).optional(),
   /** Organic handheld breathing/drift intensity (0 = locked tripod, 0.35 = default subtle cinema drift, 1 = noticeable handheld). */
@@ -307,6 +322,7 @@ export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type SetPiecePartSpec = z.infer<typeof SetPiecePartSchema>;
 export type SetPieceSpec = z.infer<typeof SetPieceSchema>;
 export type PracticalLightSpec = z.infer<typeof PracticalLightSchema>;
+export type Shot3dSpec = z.infer<typeof Shot3dSchema>;
 export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;

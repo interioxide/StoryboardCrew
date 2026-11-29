@@ -120,3 +120,16 @@ test("a reaction beat needs exactly one of atPct or atWord", () => {
   expect(withBeat({ atPct: 0.5, atWord: 3 })).toBe(false);
   expect(withBeat({ expression: "shocked" })).toBe(false);
 });
+
+test("scene3d.shots: up to 4, each with exactly one of atPct/atWord", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const withShots = (shots: object[]) => {
+    const j = structuredClone(base);
+    j.scenes[0].scene3d = { environment: "office", lighting: "day", camera: "dolly-in", shots };
+    return ScriptJsonSchema.safeParse(j).success;
+  };
+  expect(withShots([{ atWord: 3, camera: "close-up-push", shot: "CU" }, { atPct: 0.7, camera: "orbit-left", followTarget: "hero" }])).toBe(true);
+  expect(withShots(Array.from({ length: 5 }, (_, i) => ({ atPct: i / 5, camera: "static" })))).toBe(false);
+  expect(withShots([{ camera: "static" }])).toBe(false);
+  expect(withShots([{ atPct: 0.5, atWord: 2, camera: "static" }])).toBe(false);
+});

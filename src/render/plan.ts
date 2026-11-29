@@ -90,6 +90,27 @@ export function resolveReactionTimes(
   });
 }
 
+/** Resolves each scene3d shot's `atWord` to `atPct` at the word's start (cuts land on the word). */
+export function resolveShotTimes<T extends { shots?: { atPct?: number; atWord?: number }[] }>(
+  scene3d: T,
+  words: { startMs: number }[],
+  durationFrames: number,
+  fps: number,
+): T {
+  if (!scene3d.shots?.some(s => s.atWord !== undefined)) return scene3d;
+  return {
+    ...scene3d,
+    shots: scene3d.shots.map(sh => {
+      if (sh.atWord === undefined) return sh;
+      const { atWord, ...rest } = sh;
+      if (words.length === 0) return { ...rest, atPct: 0 };
+      const w = words[Math.min(atWord, words.length - 1)]!;
+      const f = (w.startMs / 1000) * fps;
+      return { ...rest, atPct: Math.max(0, Math.min(1, f / Math.max(1, durationFrames - 1))) };
+    }),
+  };
+}
+
 export function buildPlan(
   script: ScriptJson,
   style: Style,
@@ -144,7 +165,7 @@ export function buildPlan(
       ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
-      ...(s.scene3d ? { scene3d: s.scene3d } : {}),
+      ...(s.scene3d ? { scene3d: resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps) } : {}),
       characters: resolveReactionTimes(applyHostLook(s.characters ?? [], host), a.words, durationFrames, FORMAT.fps),
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.transition ? { transition: s.transition } : {}),

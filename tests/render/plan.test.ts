@@ -185,3 +185,12 @@ test("resolveReactionTimes lands an atWord reaction 4 frames before its word", a
   const pctKept = resolveReactionTimes([{ role: "citizen", reactions: [{ atPct: 0.3 }] }] as any, words, 90, 30);
   expect(pctKept[0]!.reactions![0]!.atPct).toBe(0.3);
 });
+
+test("resolveShotTimes lands atWord cuts exactly on the word", async () => {
+  const { resolveShotTimes } = await import("../../src/render/plan.js");
+  const s3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atWord: 2, camera: "static" }, { atPct: 0.8, camera: "orbit-left" }] } as any;
+  const out = resolveShotTimes(s3d, [{ startMs: 0 }, { startMs: 400 }, { startMs: 900 }], 90, 30);
+  expect(out.shots![0]!.atPct).toBeCloseTo(27 / 89, 6);
+  expect(out.shots![0]!.atWord).toBeUndefined();
+  expect(out.shots![1]!.atPct).toBe(0.8);
+});

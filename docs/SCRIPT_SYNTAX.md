@@ -65,3 +65,7 @@ Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the
 ### Orbit cameras
 
 `orbit-left`, `orbit-right`, `orbit-around`, `orbit-reveal`, `arc-push` and `spiral-crane` circle the centre of the scene's characters. Indoors (`office`, `lab`, `diner`, `courtroom`) the camera never passes behind the back wall; the wide orbits (`orbit-around`, `orbit-reveal`, `spiral-crane`) are meant for outdoor sets.
+
+### Cuts inside a scene (`scene3d.shots`)
+
+`scene3d.shots` holds up to 4 cuts. Each has `camera`, optional `shot` and `followTarget` (inherits the scene's), and exactly one of `atPct` or `atWord`; an `atWord` cut lands exactly when that word starts. The scene's own `camera`/`shot`/`followTarget` are the opening shot. Characters keep moving on the scene clock across cuts; each shot's camera move runs over its own span. A cut that would cross the line between the first two characters is mirrored back (180° rule). Validation warns when any shot lasts more than 3 s.
