@@ -4,13 +4,14 @@ Canonical instructions for every AI coding agent working in this repo (Claude Co
 
 ## Purpose & Hard Constraints
 - Faceless animated English edutainment Shorts (YouTube Shorts, Reels, TikTok first; YouTube long-form later) covering general facts and history.
-- **Free & open-source tools only** (Node/TSX, Remotion, FFmpeg/ffprobe, Kokoro/Edge TTS, Whisper.cpp, Rhubarb CLI, Blender). No paid APIs, subscriptions, or network calls at render time.
-- **CPU-only machine** (no GPU). Keep renders fast on CPU; put heavier visual effects behind `render_flags` in `channels/<id>/style_bible.yaml`.
+- **Free & open-source tools only** (Node/TSX, Remotion, Three.js, FFmpeg/ffprobe, Kokoro/Edge TTS, Whisper.cpp, Rhubarb CLI). No paid APIs, subscriptions, or network calls at render time.
+- **Unified visual mode:** Every video renders in **Three.js** (flat articulated 2D characters in stylized 3D environments with camera tracking, lighting, soft shadows, composable `setPieces`, and local CC0 `.glb` props) plus offline **`geoMap`** (`d3-geo`), in both `9:16` and `16:9`.
+- **CPU-only friendly:** Keep renders fast; put heavier visual effects behind `render_flags` in `channels/<id>/style_bible.yaml`.
 - **Optional cartoon host character:** Disabled by default (`character.host_enabled_by_default: false`); only apply the puppet host when explicitly asked during `/make-video` or `/new-short`.
 - **Single source of truth:** Read `channels/<id>/style_bible.yaml` (never hardcode colors, safe zones, timings, caption specs, or audio levels) and `channels/<id>/channel.json` (never hardcode channel/mascot names, tagline, outro line, or catchphrases — enforced by tests).
 - **Licensing gate:** Never add an asset without a license entry in `assets/LICENSES.csv` (use `npm run add-asset`).
 - **QA gate:** A rendered video is **not done** until `npm run qa -- videos/<channel>/<slug>` passes and writes `qa_report.md`.
-- **Interactive choices:** Whenever asking the owner to choose between options (2D vs 3D, optional host yes/no, script approval, next steps), always use the interactive multiple-choice prompt (`ask_question` / `AskUserQuestion`) when available.
+- **Interactive choices:** Whenever asking the owner to choose between options (channel, voice, 9:16 vs 16:9, optional host yes/no, script approval, next steps), always use the interactive multiple-choice prompt (`ask_question` / `AskUserQuestion`) when available.
 
 ## Making a Video & Agent Roster
 Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/skills/new-channel/SKILL.md`** / **`.agents/skills/remove-channel/SKILL.md`** to add or remove a channel (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/add-asset`, `/new-costume`, `/new-channel`, `/remove-channel`). Each channel lives in `channels/<id>/` (own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`); a video records its channel and every command follows it.
@@ -19,12 +20,10 @@ Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/s
 |---|---|---|
 | researcher | Documentary Researcher (URL-opened facts) | `.claude/agents/researcher.md` |
 | scriptwriter | Short-Form Scriptwriter (`script-writer`, tagged scripts + Kokoro checks) | `.claude/agents/scriptwriter.md` |
-| art-director | Art Director + Character Designer (`style-bible.md`, rig/costume QA) | `.claude/agents/art-director.md` |
-| scene-director | Storyboard Artist + Shot/Motion Choreographer | `.claude/agents/scene-director.md` |
+| art-director | Art Director + Character Designer (`style-bible.md`, 3D mood & 2D character sheets) | `.claude/agents/art-director.md` |
+| scene-director | Storyboard & Three.js 3D/2D Choreography Director (`scene3d` + `geoMap`) | `.claude/agents/scene-director.md` |
 | animator | 2D Timeline & Character Motion Specialist (presets only) | `.claude/agents/animator.md` |
 | motion-graphics | Maps, Timelines, Counters, Cutouts, Captions & Icons | `.claude/agents/motion-graphics.md` |
-| illustrator | Vector Illustrator + 2D Layer Rigger (2D SVGs) | `.claude/agents/illustrator.md` |
-| blender-artist | 3D PBR Artist & Animator (3D Blender mode) | `.claude/agents/blender-artist.md` |
 | audio-engineer | TTS Profile, Pronunciation, Voice Chain, SFX, Music & Mastering | `.claude/agents/audio-engineer.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` |
 | qa-reviewer | Automated QA Runner & Viewer-Eye Critic (reports only) | `.claude/agents/qa-reviewer.md` |

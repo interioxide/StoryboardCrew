@@ -12,7 +12,7 @@ export type TemplateProps = { scene: ScenePlan; plan: RenderPlan };
 export const INK = "#1D1D1F";
 export const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
 export const hasVisual = (scene: ScenePlan) =>
-  Boolean(scene.illustration) || Boolean(scene.geoMap) || Boolean(scene.scene3d) || Boolean(scene.blenderClip) || scene.characters.length > 0;
+  Boolean(scene.geoMap) || Boolean(scene.scene3d) || scene.characters.length > 0;
 
 /** The template's regions for this plan's frame, whether it is wide, and its text scale (1 for 1080×1920 and 1920×1080). */
 export function frameOf(scene: ScenePlan, plan: RenderPlan, count?: number) {

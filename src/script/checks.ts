@@ -1,5 +1,4 @@
 import type { ChannelConfig } from "../config/channel.js";
-import { actorJointErrors } from "./rigJoints.js";
 import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
 import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
@@ -7,9 +6,6 @@ import { ScriptJsonSchema, type VideoFormat } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
-import { frameFor } from "../render/format.js";
-import { validateIllustrationPath, validateSvg } from "./svg.js";
-import { validateBlenderModule, validateBlenderPath, validateBlenderScript } from "./blender.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -117,7 +113,8 @@ export function checkScriptJson(
     templates: TemplatesConfig;
     scriptMd: ParsedScript;
     researchMd: string;
-    readAsset?: (relPath: string) => string | null;
+    /** Checks whether a local .glb model exists at assets/models/<id>.glb and is licensed in assets/LICENSES.csv. */
+    checkModel?: (modelId: string) => string | null;
     targetDurationSeconds?: number;
     /** The channel's style bible (16:9 hook limit); built-in 16:9 defaults when absent. */
     styleBible?: StyleBible;
@@ -168,94 +165,41 @@ export function checkScriptJson(
     if (!poses.has(s.pose)) errs.push(`scene ${s.id}: unknown pose "${s.pose}"`);
     if (s.role === "body" && !(s.sources?.length)) errs.push(`scene ${s.id} (body) has no sources`);
     errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd));
-    if (s.illustration) {
-      if (s.illustration.actors?.length) {
-        const seenActor = new Set<string>();
-        for (const actor of s.illustration.actors) {
-          if (seenActor.has(actor.id)) errs.push(`scene ${s.id}: duplicate illustration actor id "${actor.id}"`);
-          seenActor.add(actor.id);
-        }
-      }
-      const pathErr = validateIllustrationPath(s.illustration.file);
-      if (pathErr) {
-        errs.push(`illustration (scene ${s.id}): ${pathErr}`);
-      } else if (ctx.readAsset) {
-        const raw = ctx.readAsset(s.illustration.file);
-        if (raw === null) errs.push(`illustration (scene ${s.id}): missing file ${s.illustration.file}`);
-        else {
-          errs.push(...validateSvg(raw, d.format).map(m => `illustration (scene ${s.id}): ${m}`));
-          for (const actor of s.illustration.actors ?? []) {
-            const bodyRe = new RegExp(`\\bid\\s*=\\s*["']${actor.id}-body["']`);
-            const childRe = new RegExp(`\\bid\\s*=\\s*["']${actor.id}-(?:torso|head|eyes|arm-l|arm-r)["']`);
-            if (!bodyRe.test(raw) || !childRe.test(raw)) {
-              errs.push(`illustration (scene ${s.id}): missing rigged SVG groups for actor "${actor.id}" (need id="${actor.id}-body" with head/torso/arms inside)`);
-            } else {
-              // Verify arms & head are nested inside char-N-body (never orphaned siblings that detach on body tilt)
-              const bodyStart = raw.search(new RegExp(`<g\\b[^>]*\\bid\\s*=\\s*["']${actor.id}-body["']`));
-              if (bodyStart !== -1) {
-                let depth = 0;
-                let bodyEnd = raw.length;
-                const tagRe = /<(\/?)g\b[^>]*>/gi;
-                tagRe.lastIndex = bodyStart;
-                let tm: RegExpExecArray | null;
-                while ((tm = tagRe.exec(raw)) !== null) {
-                  const selfClosing = /\/>\s*$/.test(tm[0]);
-                  if (tm[1] === "/") depth--;
-                  else if (!selfClosing) depth++;
-                  if (depth === 0) { bodyEnd = tm.index + tm[0].length; break; }
-                }
-                const outside = raw.slice(0, bodyStart) + raw.slice(bodyEnd);
-                const orphanRe = new RegExp(`\\bid\\s*=\\s*["'](${actor.id}-(?:torso|head|eyes|arm-l|arm-r))["']`);
-                const om = outside.match(orphanRe);
-                if (om) {
-                  errs.push(`illustration (scene ${s.id}): "${om[1]}" must be nested inside "${actor.id}-body" so joints never detach`);
-                }
-              }
-              // Render each limb on its own and check it really connects at its joint (no floating heads, detached hands, gaps)
-              errs.push(...actorJointErrors(raw, actor.id, frameFor(d.format)).map(m => `illustration (scene ${s.id}): ${m}`));
-            }
-          }
-          // Validate optional data-pivot="x y" attributes on SVG groups
-          const pivotAttrRe = /\bdata-pivot\s*=\s*["']([^"']*)["']/gi;
-          let pm: RegExpExecArray | null;
-          while ((pm = pivotAttrRe.exec(raw)) !== null) {
-            if (!/^\s*-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s*$/.test(pm[1]!)) {
-              errs.push(`illustration (scene ${s.id}): invalid data-pivot="${pm[1]}" (expected "x y" numbers in viewBox units)`);
-            }
+    if (s.role !== "outro" && !s.scene3d && !s.geoMap) {
+      errs.push(`scene ${s.id}: must include scene3d or geoMap`);
+    }
+    if (s.scene3d) {
+      for (const prop of s.scene3d.props) {
+        if (prop.type === "model") {
+          if (!prop.model) {
+            errs.push(`scene ${s.id}: prop with type "model" must set model id`);
+          } else if (ctx.checkModel) {
+            const mErr = ctx.checkModel(prop.model);
+            if (mErr) errs.push(`scene ${s.id}: ${mErr}`);
           }
         }
       }
-    }
-    if (s.blender) {
-      const pathErr = validateBlenderPath(s.blender.file);
-      if (pathErr) {
-        errs.push(`blender (scene ${s.id}): ${pathErr}`);
-      } else if (ctx.readAsset) {
-        const raw = ctx.readAsset(s.blender.file);
-        if (raw === null) errs.push(`blender (scene ${s.id}): missing file ${s.blender.file}`);
-        else errs.push(...validateBlenderScript(raw).map(m => `blender (scene ${s.id}): ${m}`));
+      if ((s.scene3d.camera === "follow-actor" || s.scene3d.camera === "chase-actor") && s.scene3d.followTarget) {
+        const target = s.scene3d.followTarget;
+        const found = (s.characters ?? []).some(ch => ch.id === target || ch.role === target);
+        if (!found) {
+          errs.push(`scene ${s.id}: followTarget "${target}" does not match any character id or role in this scene`);
+        }
       }
-    }
-    if ((d.visualMode === "3d" || d.visualMode === "2.5d") && s.role !== "outro" && !s.scene3d && !s.blender && !s.geoMap) {
-      errs.push(`scene ${s.id}: ${d.visualMode} mode requires scene3d, blender, or geoMap`);
-    }
-    if ((d.visualMode === "3d" || d.visualMode === "2.5d") && !s.blender && !s.geoMap && d.scenes.some(x => x.blender)) {
-      errs.push(`scene ${s.id}: mix of Blender and non-Blender scenes; give it a blender script too (one look per video)`);
     }
     if (s.characters?.length) {
       const seenPos = new Set<string>();
+      const seenId = new Set<string>();
       for (const ch of s.characters) {
-        if (seenPos.has(ch.position)) errs.push(`scene ${s.id}: duplicate character position "${ch.position}"`);
-        seenPos.add(ch.position);
+        if (ch.x === undefined && ch.z === undefined) {
+          if (seenPos.has(ch.position)) errs.push(`scene ${s.id}: duplicate character position "${ch.position}"`);
+          seenPos.add(ch.position);
+        }
+        if (ch.id) {
+          if (seenId.has(ch.id)) errs.push(`scene ${s.id}: duplicate character id "${ch.id}"`);
+          seenId.add(ch.id);
+        }
       }
-    }
-  }
-
-  // shared Blender world module (optional scenes/world.py)
-  if (ctx.readAsset && d.scenes.some(x => x.blender)) {
-    const worldSrc = ctx.readAsset("scenes/world.py");
-    if (worldSrc !== null) {
-      errs.push(...validateBlenderModule(worldSrc).map(m => `blender (world.py): ${m}`));
     }
   }
 
@@ -266,10 +210,13 @@ export function checkScriptJson(
 
   // metadata
   const m = d.metadata;
-  if (m.title.length > 70) errs.push(`metadata.title is ${m.title.length} chars; limit 70`);
+  const maxTitle = d.format === "landscape-16x9" ? 100 : 70;
+  if (m.title.length > maxTitle) errs.push(`metadata.title is ${m.title.length} chars; limit ${maxTitle}`);
   if (m.hashtags.length < 3 || m.hashtags.length > 5) errs.push(`metadata.hashtags has ${m.hashtags.length}; need 3–5`);
   const tags = new Set(m.hashtags.map(h => h.toLowerCase()));
-  for (const h of c.channel.hashtagsAlways) if (!tags.has(h.toLowerCase())) errs.push(`metadata.hashtags is missing ${h}`);
+  if (d.format !== "landscape-16x9") {
+    for (const h of c.channel.hashtagsAlways) if (!tags.has(h.toLowerCase())) errs.push(`metadata.hashtags is missing ${h}`);
+  }
   const tw = words(m.thumbnailText).length;
   if (tw > MAX_THUMBNAIL_WORDS) errs.push(`metadata.thumbnailText is ${tw} words; limit ${MAX_THUMBNAIL_WORDS} (see docs/THUMBNAIL_GUIDE.md)`);
   if (norm(m.thumbnailText).toLowerCase() === norm(m.title).toLowerCase()) {

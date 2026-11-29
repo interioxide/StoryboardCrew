@@ -33,7 +33,7 @@ test("new-video creates brief.md and prints the slug", () => {
   expect(out).toEqual(["the-great-fire-of-london"]);
   // no --channel: the default channel's folder, recorded in brief.md
   expect(readFileSync(join(root, "videos/wizzy-en/the-great-fire-of-london/brief.md"), "utf8"))
-    .toBe("# Brief\n\nTopic: The Great Fire of London\nMode: 2d\nChannel: wizzy-en\nDate: 2026-11-25\n");
+    .toBe("# Brief\n\nTopic: The Great Fire of London\nChannel: wizzy-en\nDate: 2026-11-25\n");
   main(["The Great Fire of London"], { root, today: "2026-11-25", log: s => out.push(s), err: () => {} });
   expect(out[1]).toBe("the-great-fire-of-london-2");
 });
@@ -42,7 +42,7 @@ test("new-video --channel records the channel in brief.md", () => {
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const err: string[] = [];
   expect(main(["Rizal", "--channel", "wizzy-en"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
-  expect(readFileSync(join(root, "videos/wizzy-en/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-en\nDate: 2026-11-28\n");
+  expect(readFileSync(join(root, "videos/wizzy-en/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nChannel: wizzy-en\nDate: 2026-11-28\n");
   expect(main(["Rizal", "--channel", "nope"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(1);
   expect(err.join()).toContain('channel "nope" not found');
 });
@@ -51,7 +51,7 @@ test("new-video --voice records the voice in brief.md", () => {
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const err: string[] = [];
   expect(main(["Rizal", "--channel", "wizzy-en", "--voice", "edge-tts:fil-PH-BlessicaNeural"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(0);
-  expect(readFileSync(join(root, "videos/wizzy-en/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nMode: 2d\nChannel: wizzy-en\nVoice: edge-tts:fil-PH-BlessicaNeural\nDate: 2026-11-28\n");
+  expect(readFileSync(join(root, "videos/wizzy-en/rizal/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Rizal\nChannel: wizzy-en\nVoice: edge-tts:fil-PH-BlessicaNeural\nDate: 2026-11-28\n");
   expect(main(["Rizal", "--voice", "af_heart"], { root, today: "2026-11-28", log: () => {}, err: s => err.push(s) })).toBe(1);
   expect(err.join()).toContain("must look like <engine>:<id>");
 });
@@ -83,7 +83,7 @@ test("new-video --format 16:9 records Format: 16:9; 9:16 and no flag record noth
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const d = (err: string[] = []) => ({ root, today: "2026-11-29", log: () => {}, err: (s: string) => err.push(s) });
   expect(main(["Wide", "--format", "16:9"], d())).toBe(0);
-  expect(readFileSync(join(root, "videos/wizzy-en/wide/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Wide\nMode: 2d\nChannel: wizzy-en\nFormat: 16:9\nDate: 2026-11-29\n");
+  expect(readFileSync(join(root, "videos/wizzy-en/wide/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Wide\nChannel: wizzy-en\nFormat: 16:9\nDate: 2026-11-29\n");
   expect(main(["Wider", "--format=16:9"], d())).toBe(0);
   expect(readFileSync(join(root, "videos/wizzy-en/wider/brief.md"), "utf8")).toContain("Format: 16:9\n");
   expect(main(["Tall", "--format", "9:16"], d())).toBe(0);

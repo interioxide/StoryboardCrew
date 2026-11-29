@@ -1,9 +1,41 @@
-import React from "react";
-import { spring } from "remotion";
+import React, { useEffect, useState } from "react";
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { continueRender, delayRender, spring, staticFile } from "remotion";
 import type { Prop3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
 
 const INK = "#1D1D1F";
+
+const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
+  const [scene, setScene] = useState<THREE.Object3D | null>(null);
+  useEffect(() => {
+    const handle = delayRender(`load glb ${modelId}`);
+    const loader = new GLTFLoader();
+    let active = true;
+    loader.load(
+      staticFile(`models/${modelId}.glb`),
+      gltf => {
+        if (!active) return;
+        const root = gltf.scene.clone(true);
+        root.traverse(obj => {
+          if (obj instanceof THREE.Mesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+        setScene(root);
+        continueRender(handle);
+      },
+      undefined,
+      () => {
+        if (active) continueRender(handle);
+      },
+    );
+    return () => { active = false; };
+  }, [modelId]);
+  return scene ? <primitive object={scene} /> : null;
+};
 
 const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number; fps: number; enterAt: number }> = ({
   prop, frame, fps, enterAt,
@@ -13,7 +45,8 @@ const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number; fps: number; enter
   const c = prop.color;
 
   return (
-    <group position={[prop.x, 0, prop.z]} scale={[scale, scale, scale]}>
+    <group position={[prop.x, 0, prop.z]} rotation={[0, prop.rotY ?? 0, 0]} scale={[scale, scale, scale]}>
+      {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
       {prop.type === "building" && (
         <group>
           <InkBox size={[2.2, 3.4, 2.0]} position={[0, 1.7, 0]} color={c ?? "#E2A97A"} />

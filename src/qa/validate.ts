@@ -155,10 +155,9 @@ export function evaluateQa(inp: QaInputs): QaReport {
   const hookScene = plan.scenes[0];
   const hookHasFrame1Motion = Boolean(
     hookScene && (
-      (hookScene.illustration && hookScene.illustration.motion !== "none") ||
       (hookScene.camera && hookScene.camera.move !== "static") ||
-      hookScene.scene3d ||
-      hookScene.blenderClip ||
+      (hookScene.scene3d && hookScene.scene3d.camera !== "static") ||
+      hookScene.geoMap ||
       hookScene.characters.length > 0
     ),
   );
@@ -309,7 +308,7 @@ export async function runQaGate(
   const script = JSON.parse(readFileSync(scriptPath, "utf8")) as ScriptJson;
   const plan = JSON.parse(readFileSync(planPath, "utf8")) as RenderPlan;
 
-  const defaultMp4 = join(videoDir, `${script.slug}-${plan.visualMode}.mp4`);
+  const defaultMp4 = join(videoDir, `${script.slug}.mp4`);
   const videoPath = isMp4 ? targetPath : existsSync(defaultMp4) ? defaultMp4 : join(videoDir, `${script.slug}.mp4`);
   if (!existsSync(videoPath)) throw new Error(`Rendered MP4 not found at ${videoPath}`);
 

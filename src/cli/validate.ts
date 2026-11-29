@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
+import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, parseBriefDuration } from "../script/checks.js";
 import { tagalogWarnings } from "../script/tagalog.js";
@@ -57,7 +58,14 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     throw new Error(`${path}: not valid JSON (${(e as Error).message})`);
   }
   const scriptMd = parseScriptMd(read(join(dir, "script.md")));
-  const readAsset = (rel: string) => (existsSync(join(dir, rel)) ? readFileSync(join(dir, rel), "utf8") : null);
+  const ledger = loadLicenseLedger();
+  const licensedPaths = new Set(ledger.map(r => r.file));
+  const checkModel = (modelId: string): string | null => {
+    const rel = `assets/models/${modelId}.glb`;
+    if (!existsSync(rel)) return `missing 3D model file ${rel}`;
+    if (!licensedPaths.has(rel)) return `3D model ${rel} has no license entry in assets/LICENSES.csv (use npm run add-asset)`;
+    return null;
+  };
   const scriptChannel = (json as { channel?: unknown } | null)?.channel;
   const consistency = channelConsistencyErrors(typeof scriptChannel === "string" ? scriptChannel : undefined, briefChannel(dir), folderChannel(dir));
   const rawFormat = (json as { format?: unknown } | null)?.format;
@@ -70,7 +78,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     templates: loadTemplates(),
     scriptMd,
     researchMd,
-    readAsset,
+    checkModel,
     targetDurationSeconds: readBriefDuration(dir),
   })];
 }

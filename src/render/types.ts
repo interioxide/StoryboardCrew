@@ -1,5 +1,5 @@
 import type { StyleBible } from "../config/styleBibleTypes.js";
-import type { CharacterSpec, GeoMapSpec, IllustrationActorSpec, IllustrationSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
+import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
@@ -18,11 +18,6 @@ export type StudioSfxName =
   | "fact_ding"
   | "opener"
   | "loop_end";
-export type SceneIllustrationPlan = {
-  svg: string;
-  motion: IllustrationSpec["motion"];
-  actors?: IllustrationActorSpec[];
-};
 
 export type ScenePlan = {
   id: string;
@@ -52,15 +47,11 @@ export type ScenePlan = {
   headAccentBob?: number[];
   /** True when the scene has a deliberate [freeze] beat (pauses alive layer). */
   frozen?: boolean;
-  /** Optional layered 2D SVG illustration (IDs already scoped to this scene). */
-  illustration?: SceneIllustrationPlan;
   /** Optional offline real-world geographic map (Natural Earth GeoJSON + d3-geo camera fly-in). */
   geoMap?: GeoMapSpec;
-  /** Optional 3D diorama scene specification (used in 3d visualMode). */
+  /** Optional Three.js 3D environment + 2D articulated characters scene. */
   scene3d?: Scene3dSpec;
-  /** Optional pre-rendered headless Blender MP4 path inside public dir, e.g. "blender/s1.mp4". */
-  blenderClip?: string;
-  /** Optional 2D human characters cast in this scene (optional host or supporting cast). */
+  /** Optional 2D human characters cast in this scene (rendered as 2D Three.js rigs inside scene3d or 2D host/cast). */
   characters: CharacterSpec[];
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
   camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
@@ -101,7 +92,6 @@ export type RenderPlan = {
   height: number;
   fps: number;
   durationFrames: number;
-  visualMode: "2d" | "3d" | "2.5d";
   presentation?: "cinematic" | "infographic";
   /** Loaded style_bible.yaml tokens so Remotion reads data instead of hardcoding. */
   styleBible?: StyleBible;
@@ -122,11 +112,8 @@ export type RenderPlan = {
   outro?: PlanOutro;
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
-  heroIllustration?: { svg: string; bgColor: string };
   heroGeoMap?: GeoMapSpec;
   heroScene3d?: { scene3d: Scene3dSpec; characters: CharacterSpec[]; bgColor: string };
-  /** Optional pre-rendered headless Blender still PNG inside public dir, e.g. "blender/s3.png". */
-  heroBlenderStill?: string;
   tightenedPercent: number;
 };
 

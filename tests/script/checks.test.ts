@@ -122,29 +122,17 @@ test("the fixture script.json passes the templateProps check", () => {
   expect(jsonErrs().filter(e => e.includes("templateProps"))).toEqual([]);
 });
 
-// --- illustration SVG validation
-const VALID_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1200"><g id="layer-main"><rect width="100" height="100"/></g></svg>`;
-const jsonErrsWithAssets = (mut: (j: any) => void, assets: Record<string, string>) => {
+// --- Three.js scene3d, GLB model & character validation
+test("model prop checks missing or unlicensed .glb via checkModel", () => {
   const j = okJson(), md = approvedMd();
-  mut(j);
-  return checkScriptJson(j, { channel, templates, scriptMd: md, researchMd, readAsset: rel => assets[rel] ?? null });
-};
+  j.scenes[0].scene3d.props = [{ type: "model", model: "missing-car", x: 0, z: -2, scale: 1 }];
+  const errs = checkScriptJson(j, {
+    channel, templates, scriptMd: md, researchMd,
+    checkModel: id => `missing 3D model file assets/models/${id}.glb`,
+  });
+  has(errs, /scene s1: missing 3D model file assets\/models\/missing-car\.glb/);
+});
 
-test("valid illustration SVG passes validation", () => {
-  expect(jsonErrsWithAssets(j => { j.scenes[1].illustration = { file: "assets/s2.svg", alt: "London map" }; }, { "assets/s2.svg": VALID_SVG })).toEqual([]);
-});
-test("invalid illustration path is reported", () => {
-  has(jsonErrsWithAssets(j => { j.scenes[1].illustration = { file: "../evil.svg", alt: "bad" }; }, {}), /^illustration \(scene s2\): /);
-});
-test("missing illustration file is reported", () => {
-  has(jsonErrsWithAssets(j => { j.scenes[1].illustration = { file: "assets/s2.svg", alt: "missing" }; }, {}), /^illustration \(scene s2\): missing file assets\/s2\.svg/);
-});
-test("unsafe illustration SVG is reported", () => {
-  has(
-    jsonErrsWithAssets(j => { j.scenes[1].illustration = { file: "assets/s2.svg", alt: "unsafe" }; }, { "assets/s2.svg": `<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>` }),
-    /^illustration \(scene s2\): .*script/i,
-  );
-});
 test("duplicate character positions in a scene are reported", () => {
   has(
     jsonErrs(j => {
@@ -157,85 +145,15 @@ test("duplicate character positions in a scene are reported", () => {
   );
 });
 
-test("illustration actors pass when matching char-N SVG groups exist", () => {
-  const riggedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><g id="char-1-body"><g id="char-1-head"><g id="char-1-eyes"/></g><g id="char-1-arm-l"/><g id="char-1-arm-r"/></g></g></svg>`;
-  expect(
-    jsonErrsWithAssets(
-      j => {
-        j.scenes[1].illustration = {
-          file: "assets/s2.svg",
-          alt: "Rigged scene",
-          actors: [{ id: "char-1", action: "haul_pull", facing: "right" }],
-        };
-      },
-      { "assets/s2.svg": riggedSvg },
-    ),
-  ).toEqual([]);
-});
-
-test("missing rigged SVG groups for declared illustration actor fails validation", () => {
-  has(
-    jsonErrsWithAssets(
-      j => {
-        j.scenes[1].illustration = {
-          file: "assets/s2.svg",
-          alt: "Unrigged scene",
-          actors: [{ id: "char-1", action: "type_tap" }],
-        };
-      },
-      { "assets/s2.svg": VALID_SVG },
-    ),
-    /missing rigged SVG groups for actor "char-1"/i,
-  );
-});
-
-test("duplicate illustration actor IDs in a scene are reported", () => {
+test("duplicate character ids in a scene are reported", () => {
   has(
     jsonErrs(j => {
-      j.scenes[1].illustration = {
-        file: "assets/s2.svg",
-        alt: "Duplicate actors",
-        actors: [
-          { id: "char-1", action: "cheer_pump" },
-          { id: "char-1", action: "hype_stride" },
-        ],
-      };
+      j.scenes[1].characters = [
+        { id: "hero", role: "founder", x: -2, z: 2 },
+        { id: "hero", role: "executive", x: 2, z: 2 },
+      ];
     }),
-    /duplicate illustration actor id "char-1"/i,
-  );
-});
-
-test("orphaned actor arm outside char-N-body fails validation", () => {
-  const orphanSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><g id="char-1-body"><g id="char-1-head"/></g><g id="char-1-arm-r"/></g></svg>`;
-  has(
-    jsonErrsWithAssets(
-      j => {
-        j.scenes[1].illustration = {
-          file: "assets/s2.svg",
-          alt: "Orphan arm",
-          actors: [{ id: "char-1", action: "polish_scrub" }],
-        };
-      },
-      { "assets/s2.svg": orphanSvg },
-    ),
-    /"char-1-arm-r" must be nested inside "char-1-body"/i,
-  );
-});
-
-test("invalid data-pivot format fails validation", () => {
-  const badPivotSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><g id="char-1-body"><g id="char-1-arm-l" data-pivot="center top"/></g></g></svg>`;
-  has(
-    jsonErrsWithAssets(
-      j => {
-        j.scenes[1].illustration = {
-          file: "assets/s2.svg",
-          alt: "Bad pivot",
-          actors: [{ id: "char-1", action: "work_point" }],
-        };
-      },
-      { "assets/s2.svg": badPivotSvg },
-    ),
-    /invalid data-pivot/i,
+    /scene s2:.*duplicate character id "hero"/i,
   );
 });
 
@@ -245,45 +163,18 @@ test("custom targetDurationSeconds scales narration and word limits cleanly", ()
   const md = approvedMd();
   md.beats = [{ ...md.beats[0], text: Array(250).fill("word").join(" ") }];
   md.checks = { hookSeconds: 2.5, narrationSeconds: 115, words: countWords([md.hook, ...md.beats.map(b => b.text), md.outro ?? ""]) };
-  // Recompute hash via valid check on 180s target (should NOT complain about 150-word or 58s default limits)
   const errs = checkScriptMd(md, { channel, researchMd, targetDurationSeconds: 180 });
   expect(errs.filter(e => /words; limit|narration is .* s; limit/i.test(e))).toEqual([]);
 });
 
-test("a declared actor whose hand floats off its arm fails validation (joint check)", () => {
-  const S = 'stroke="#1D1D1F" stroke-width="7"';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><g id="char-1-body">
-    <g id="char-1-arm-l" data-pivot="420 730"><path d="M430 720 L380 740 L340 900 L360 980 L390 975 L400 900 L440 790 Z" fill="#EEE" ${S}/><circle cx="250" cy="1060" r="30" fill="#C88" ${S}/></g>
-    <g id="char-1-arm-r" data-pivot="660 730"><path d="M650 720 L700 740 L740 900 L720 980 L690 975 L680 900 L640 790 Z" fill="#EEE" ${S}/></g>
-    <g id="char-1-torso"><path d="M420 700 L660 700 L680 1100 L400 1100 Z" fill="#EEE" ${S}/></g>
-    <g id="char-1-head" data-pivot="540 700"><rect x="515" y="640" width="50" height="80" fill="#C88" ${S}/><circle cx="540" cy="560" r="90" fill="#C88" ${S}/><g id="char-1-eyes"/></g>
-  </g></g></svg>`;
-  has(
-    jsonErrsWithAssets(
-      j => {
-        j.scenes[1].illustration = { file: "assets/s2.svg", alt: "Detached hand", actors: [{ id: "char-1", action: "type_tap" }] };
-      },
-      { "assets/s2.svg": svg },
-    ),
-    /illustration \(scene s2\): char-1-arm-l has 1 detached piece/,
-  );
-});
-
 // --- 16:9 rules
-const WIDE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><g id="layer-main"><rect width="100" height="100"/></g></svg>`;
-const TALL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"><g id="layer-main"><rect width="100" height="100"/></g></svg>`;
-const wideErrs = (mut: (j: any) => void, assets: Record<string, string> = {}) => {
+const wideErrs = (mut: (j: any) => void) => {
   const j = okJson(), md = approvedMd();
   j.format = "landscape-16x9";
   j.targetDurationSeconds = 120;
   mut(j);
-  return checkScriptJson(j, { channel, templates, scriptMd: md, researchMd, readAsset: rel => assets[rel] ?? null });
+  return checkScriptJson(j, { channel, templates, scriptMd: md, researchMd });
 };
-const withIllus = (j: any) => { j.scenes[1].illustration = { file: "assets/s2.svg", alt: "map" }; };
-test("16:9 illustration viewBox must be 0 0 1920 1080", () => {
-  has(wideErrs(withIllus, { "assets/s2.svg": TALL_SVG }), /viewBox must be "0 0 1920 1080" for a 16:9 video/);
-  expect(wideErrs(withIllus, { "assets/s2.svg": WIDE_SVG }).filter(e => /viewBox/.test(e))).toEqual([]);
-});
 test("16:9 needs an outro scene", () => {
   has(wideErrs(j => { j.scenes.pop(); }), /^16:9 videos need an outro scene \(no looping ending\)$/);
   expect(wideErrs(() => {}).filter(e => /outro scene \(no looping/.test(e))).toEqual([]);
@@ -294,10 +185,6 @@ test("16:9 needs targetDurationSeconds", () => {
 test("9:16 gets none of the 16:9 rules", () => {
   const e = jsonErrs(j => { j.scenes.pop(); });
   expect(e.filter(m => /16:9/.test(m))).toEqual([]);
-  const j = okJson(), md = approvedMd();
-  withIllus(j);
-  const errs = checkScriptJson(j, { channel, templates, scriptMd: md, researchMd, readAsset: () => TALL_SVG });
-  expect(errs.filter(m => /16:9/.test(m))).toEqual([]);
 });
 test("16:9 hook limit is the style bible's hook_max_seconds (5 s)", () => {
   const hookErr = (s: number) => wideErrs(j => { j.hook.measuredSeconds = s; }).filter(e => /hook is .* s; limit/.test(e));

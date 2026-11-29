@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Audio } from "@remotion/media";
 import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
@@ -7,7 +7,6 @@ import { Captions, CaptionScrim, HeadlineScrim } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
 import { followLabel, resolveOutroStyle } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
-import { Illustration } from "./Illustration";
 import { GeoMap } from "./maps/GeoMap";
 import { Scene3D } from "./three/Scene3D";
 import { TEMPLATES } from "./templates";
@@ -25,7 +24,6 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const isOpeningScene = scene.role === "hook" || scene.startFrame === 0;
   const revealAt = isOpeningScene ? 0 : (scene.revealFrames[0] ?? 3);
   const layout = layoutOf(plan);
-  const stage = layout.stage;
   const { width, height } = plan;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
@@ -53,26 +51,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
 
   const visualContent = (
     <>
-      {scene.blenderClip ? (
-        <>
-          <OffthreadVideo
-            src={staticFile(scene.blenderClip)}
-            muted
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-          />
-          {!cinematic && (
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                pointerEvents: "none",
-                background:
-                  "linear-gradient(180deg, rgba(15,18,28,0.42) 0%, rgba(15,18,28,0) 22%, rgba(15,18,28,0) 72%, rgba(15,18,28,0.44) 100%)",
-              }}
-            />
-          )}
-        </>
-      ) : scene.scene3d ? (
+      {scene.scene3d ? (
         <Scene3D
           scene3d={scene.scene3d}
           characters={scene.characters}
@@ -81,6 +60,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           durationFrames={scene.durationFrames}
           width={width}
           height={height}
+          talking={speakingNow}
+          mouthShape={mouthShape}
         />
       ) : scene.geoMap ? (
         <GeoMap
@@ -92,30 +73,6 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
       ) : (
         <>
           <Background color={scene.bgColor} />
-          {scene.illustration && (
-            <div
-              style={
-                cinematic
-                  ? { position: "absolute", inset: 0, width, height }
-                  : { position: "absolute", top: stage.top, left: stage.left, width: stage.width, height: stage.height }
-              }
-            >
-              <Illustration
-                sceneId={scene.id}
-                svg={scene.illustration.svg}
-                motion={scene.camera ? "none" : scene.illustration.motion}
-                actors={scene.illustration.actors}
-                revealAt={revealAt}
-                durationFrames={scene.durationFrames}
-                frameWidth={width}
-                frameHeight={height}
-                fullBleed={cinematic}
-                frozen={scene.frozen}
-                talking={speakingNow}
-                instantReveal={scene.role === "hook" || scene.startFrame === 0}
-              />
-            </div>
-          )}
           {cast && (
             <CharacterCast
               characters={scene.characters}

@@ -42,12 +42,21 @@ const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
     key: "#F87171", keyIntensity: 1.5, keyPos: [10, 11, 5],
     fill: "#38BDF8", fillIntensity: 0.5,
   },
+  noir: {
+    sky: "#0F172A", fog: "#0B1120", ground: "#1E293B",
+    ambient: "#CBD5E1", ambientIntensity: 0.35,
+    key: "#F8FAFC", keyIntensity: 1.65, keyPos: [-11, 13, 7],
+    fill: "#F59E0B", fillIntensity: 0.38,
+  },
 };
 
 const ENV_GROUND: Record<Scene3dSpec["environment"], string> = {
   city: "#64748B",
+  road: "#334155",
+  courtroom: "#78350F",
   office: "#CBD5E1",
   lab: "#E2E8F0",
+  harbor: "#0369A1",
   diner: "#991B1B",
   "map-ocean": "#0284C7",
   "historic-town": "#D6B284",
@@ -98,10 +107,18 @@ export const Environment3D: React.FC<{
         intensity={mood.keyIntensity}
         color={mood.key}
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-bias={-0.0004}
+        shadow-camera-near={1}
+        shadow-camera-far={48}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
       />
       <directionalLight position={[-10, 8, -6]} intensity={mood.fillIntensity} color={mood.fill} />
+      {accentColor && <pointLight position={[0, 5.5, 4]} intensity={0.85} distance={18} color={accentColor} />}
 
       {/* Ground plane */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
@@ -110,7 +127,7 @@ export const Environment3D: React.FC<{
       </mesh>
 
       {/* Stylized floating clouds for outdoor sets */}
-      {(environment === "city" || environment === "historic-town" || environment === "map-ocean") && (
+      {(environment === "city" || environment === "road" || environment === "harbor" || environment === "historic-town" || environment === "map-ocean") && (
         <group position={[-8 + cloudDrift, 9.5, -14]}>
           {[-6, 1, 8].map((cx, i) => (
             <group key={i} position={[cx, (i % 2) * 0.9, -i * 2]}>
@@ -199,6 +216,38 @@ export const Environment3D: React.FC<{
           <cylinderGeometry args={[4.8, 5.2, 0.5, 32]} />
           <meshStandardMaterial color={accentColor ?? "#475569"} roughness={0.7} />
         </mesh>
+      )}
+
+      {environment === "road" && (
+        <group>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
+            <planeGeometry args={[6.4, 80]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.95} />
+          </mesh>
+          {[-24, -18, -12, -6, 0, 6, 12, 18].map(z => (
+            <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, z]}>
+              <planeGeometry args={[0.24, 2.6]} />
+              <meshBasicMaterial color="#FACC15" />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {environment === "courtroom" && (
+        <group position={[0, 0, -8.5]}>
+          <InkBox size={[22, 9, 0.6]} position={[0, 4.5, 0]} color="#92400E" castShadow={false} />
+          <InkBox size={[7.2, 2.6, 2.2]} position={[0, 1.3, 2.4]} color="#78350F" />
+          <InkBox size={[7.6, 0.25, 2.5]} position={[0, 2.68, 2.4]} color="#B45309" />
+        </group>
+      )}
+
+      {environment === "harbor" && (
+        <group>
+          <InkBox size={[24, 0.5, 8]} position={[0, 0.25, 3.2]} color="#94A3B8" castShadow={false} />
+          {[-7, -3.5, 0, 3.5, 7].map((x, i) => (
+            <InkBox key={i} size={[0.35, 1.0, 0.35]} position={[x, 0.75, -0.6]} color="#475569" />
+          ))}
+        </group>
       )}
     </>
   );

@@ -41,7 +41,7 @@ test.skipIf(process.env.RENDER_E2E !== "1")("every template, every pose and the 
   });
   const plan: RenderPlan = {
     format: "short-9x16", layout: LAYOUT_9x16,
-    width: 1080, height: 1920, fps: 30, durationFrames: 9 * 90, visualMode: "2d", scenes, sfx: [], music: null, sfxVolume: 0,
+    width: 1080, height: 1920, fps: 30, durationFrames: 9 * 90, scenes, sfx: [], music: null, sfxVolume: 0,
     style: DEFAULT_STYLE, thumbnailText: "$15M vs $5 Trillion: the deal Sega regrets most of all time, really", tightenedPercent: 0,
   };
   const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: pub });

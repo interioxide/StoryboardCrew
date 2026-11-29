@@ -1,26 +1,64 @@
 import { test, expect } from "vitest";
+import { evaluateActor3d } from "../../remotion/lib/actor3d.js";
 import { camera3dPose } from "../../remotion/lib/camera3d.js";
+import type { CharacterSpec } from "../../src/script/scriptJson.js";
 
-test("camera3dPose computes deterministic ease-out 3D camera moves for all presets", () => {
-  const start = camera3dPose("dolly-in", 0, 90, 3);
-  const end = camera3dPose("dolly-in", 89, 90, 3);
-  expect(end.pos[2]).toBeLessThan(start.pos[2]); // moves closer on Z
+const baseChar: CharacterSpec = {
+  id: "hero",
+  role: "citizen",
+  expression: "neutral",
+  action: "standing",
+  prop: "none",
+  position: "center",
+};
 
-  const orbitL0 = camera3dPose("orbit-left", 0, 90, 3);
-  const orbitL1 = camera3dPose("orbit-left", 89, 90, 3);
-  expect(orbitL1.pos[0]).toBeLessThan(orbitL0.pos[0]);
+test("evaluateActor3d interpolates 3D waypoints, hop bounce, and timed reactions", () => {
+  const spec: CharacterSpec = {
+    ...baseChar,
+    x: -4,
+    z: 2,
+    choreography: [
+      { atPct: 0, x: -4, z: 2, mode: "stand" },
+      { atPct: 1, x: 4, z: -2, mode: "hop" },
+    ],
+    reactions: [
+      { atPct: 0.5, expression: "shocked", action: "gasp" },
+    ],
+  };
 
-  const orbitR0 = camera3dPose("orbit-right", 0, 90, 3);
-  const orbitR1 = camera3dPose("orbit-right", 89, 90, 3);
-  expect(orbitR1.pos[0]).toBeGreaterThan(orbitR0.pos[0]);
+  const start = evaluateActor3d(spec, 0, 91, 30);
+  expect(start.x).toBeCloseTo(-4, 3);
+  expect(start.z).toBeCloseTo(2, 3);
+  expect(start.expression).toBe("neutral");
 
-  const fly = camera3dPose("fly-over", 0, 90, 3);
-  expect(fly.pos[1]).toBeGreaterThan(5);
+  const mid = evaluateActor3d(spec, 45, 91, 30);
+  expect(mid.x).toBeCloseTo(0, 1);
+  expect(mid.z).toBeCloseTo(0, 1);
+  expect(mid.moveMode).toBe("hop");
+  expect(mid.y).toBeGreaterThanOrEqual(0);
+  expect(mid.facing).toBe("right");
+  expect(mid.expression).toBe("shocked");
+  expect(mid.action).toBe("gasp");
 
-  const low = camera3dPose("low-angle-push", 0, 90, 3);
-  expect(low.pos[1]).toBeLessThan(2.5);
+  const end = evaluateActor3d(spec, 90, 91, 30);
+  expect(end.x).toBeCloseTo(4, 3);
+  expect(end.z).toBeCloseTo(-2, 3);
+  expect(end.moveMode).toBe("stand");
+});
 
-  const st0 = camera3dPose("static", 0, 90, 3);
-  const st1 = camera3dPose("static", 89, 90, 3);
-  expect(st0.pos).toEqual(st1.pos);
+test("camera3dPose tracks targetPos on follow-actor and chase-actor without NaN when omitted", () => {
+  const tracked = camera3dPose("follow-actor", 30, 90, 0, { targetPos: [5, 0.2, -3] });
+  expect(tracked.lookAt[0]).toBeCloseTo(5, 3);
+  expect(tracked.lookAt[2]).toBeCloseTo(-3, 3);
+  expect(tracked.pos.every(Number.isFinite)).toBe(true);
+
+  const fallback = camera3dPose("chase-actor", 30, 90, 0);
+  expect(fallback.pos.every(Number.isFinite)).toBe(true);
+  expect(fallback.lookAt.every(Number.isFinite)).toBe(true);
+});
+
+test("camera3dPose adjusts FOV for landscape orientation", () => {
+  const portrait = camera3dPose("dolly-in", 30, 90, 0, { orientation: "portrait" });
+  const landscape = camera3dPose("dolly-in", 30, 90, 0, { orientation: "landscape" });
+  expect(landscape.fov).toBeLessThan(portrait.fov);
 });

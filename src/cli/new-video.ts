@@ -8,7 +8,6 @@ import { assertChannelExists, defaultChannelId, readBriefVoice, VIDEOS_DIR } fro
 export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
 
 export function main(argv: string[], deps: NewVideoDeps): number {
-  let mode: "2d" | "3d" | "2.5d" = "2d";
   let duration: number | undefined;
   let channel: string | undefined;
   let voice: string | undefined;
@@ -21,31 +20,17 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
-    if (a === "--mode") {
-      const val = argv[++i]?.toLowerCase();
-      if (val !== "2d" && val !== "3d" && val !== "2.5d") {
-        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d|2.5d] [--format 9:16|16:9] [--duration <seconds>]  (--mode must be 2d, 3d, or 2.5d)');
-        return 1;
-      }
-      mode = val;
-    } else if (a.startsWith("--mode=")) {
-      const val = a.slice(7).toLowerCase();
-      if (val !== "2d" && val !== "3d" && val !== "2.5d") {
-        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d|2.5d] [--format 9:16|16:9] [--duration <seconds>]  (--mode must be 2d, 3d, or 2.5d)');
-        return 1;
-      }
-      mode = val;
-    } else if (a === "--duration") {
+    if (a === "--duration") {
       const n = parseDur(argv[++i]);
       if (n === null) {
-        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--format 9:16|16:9] [--duration <seconds>]  (--duration must be an integer 10–3600)');
+        deps.err('Usage: npm run new-video -- "<topic>" [--format 9:16|16:9] [--duration <seconds>]  (--duration must be an integer 10–3600)');
         return 1;
       }
       duration = n;
     } else if (a.startsWith("--duration=")) {
       const n = parseDur(a.slice(11));
       if (n === null) {
-        deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--format 9:16|16:9] [--duration <seconds>]  (--duration must be an integer 10–3600)');
+        deps.err('Usage: npm run new-video -- "<topic>" [--format 9:16|16:9] [--duration <seconds>]  (--duration must be an integer 10–3600)');
         return 1;
       }
       duration = n;
@@ -83,7 +68,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   const topic = topicArgs.join(" ").trim();
   const base = slugify(topic);
   if (!topic || !base) {
-    deps.err('Usage: npm run new-video -- "<topic>" [--mode 2d|3d] [--format 9:16|16:9] [--duration <seconds>]  (topic must contain letters or numbers)');
+    deps.err('Usage: npm run new-video -- "<topic>" [--format 9:16|16:9] [--duration <seconds>]  (topic must contain letters or numbers)');
     return 1;
   }
   let ch: string;
@@ -99,7 +84,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   mkdirSync(dir, { recursive: true });
   const durationLine = duration !== undefined ? `Duration: ${duration}s\n` : "";
   const channelLine = `Channel: ${ch}\n` + (voice !== undefined ? `Voice: ${voice}\n` : "") + (format === "16:9" ? "Format: 16:9\n" : "");
-  writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\nMode: ${mode}\n${channelLine}${durationLine}Date: ${deps.today}\n`);
+  writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\n${channelLine}${durationLine}Date: ${deps.today}\n`);
   deps.log(slug);
   return 0;
 }

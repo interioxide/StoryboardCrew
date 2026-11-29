@@ -3,7 +3,6 @@ import { AbsoluteFill, Img, staticFile, useVideoConfig } from "remotion";
 import { measureText } from "@remotion/layout-utils";
 import type { RenderPlan } from "../src/render/types.js";
 import { Background } from "./Background";
-import { Illustration } from "./Illustration";
 import { GeoMap } from "./maps/GeoMap";
 import { Scene3D } from "./three/Scene3D";
 import { fitFontSize } from "./lib/fit";
@@ -87,14 +86,12 @@ const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string
   );
 };
 
-/** Full-canvas 2D/3D thumbnail (9:16 Shorts cover or 16:9 long-form): hero scene + top scrim + bold 2–5 word headline. */
+/** Full-canvas Three.js / GeoMap thumbnail (9:16 Shorts cover or 16:9 long-form): hero scene + top scrim + bold 2–5 word headline. */
 export const Thumbnail: React.FC<RenderPlan> = plan => {
   const { width, height } = useVideoConfig();
   const isWide = width > height;
-  const hero = plan.heroIllustration;
   const heroGeo = plan.heroGeoMap;
   const hero3d = plan.heroScene3d;
-  const heroBlender = plan.heroBlenderStill;
   const headlineWidth = isWide ? Math.round(width * 0.86) : 960;
   const headlineTop = isWide ? 42 : 175;
   const headlineHeight = isWide ? 220 : 330;
@@ -102,12 +99,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
 
   return (
     <AbsoluteFill>
-      {heroBlender ? (
-        <Img
-          src={staticFile(heroBlender)}
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-        />
-      ) : hero3d ? (
+      {hero3d ? (
         <Scene3D
           scene3d={hero3d.scene3d}
           characters={hero3d.characters}
@@ -121,33 +113,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
       ) : heroGeo ? (
         <GeoMap sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
       ) : (
-        <>
-          <Background color={hero?.bgColor ?? plan.style.palette[0] ?? "#1B263B"} />
-          {hero && (
-            <div
-              style={
-                isWide
-                  ? // lay the hero out at the plan frame (its SVG viewBox), then scale that frame onto the still
-                    { position: "absolute", top: 0, left: 0, width: plan.width, height: plan.height, transform: `scale(${width / plan.width})`, transformOrigin: "0 0" }
-                  : (plan.presentation ?? "cinematic") === "cinematic"
-                  ? { position: "absolute", inset: 0, width: "100%", height: "100%" }
-                  : { position: "absolute", top: 380, left: 0, width: plan.width, height: 1400 }
-              }
-            >
-              <Illustration
-                sceneId="thumb"
-                svg={hero.svg}
-                motion="none"
-                revealAt={0}
-                durationFrames={1}
-                frameWidth={plan.width}
-                frameHeight={plan.height}
-                staticMode
-                fullBleed={(plan.presentation ?? "cinematic") === "cinematic" || isWide}
-              />
-            </div>
-          )}
-        </>
+        <Background color={plan.style.palette[0] ?? "#1B263B"} />
       )}
       <div
         style={{

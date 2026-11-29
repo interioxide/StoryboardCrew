@@ -23,7 +23,6 @@ import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
 import { ensureExtendedSfx, type ExtendedSfxName } from "../render/sfx.js";
 import { buildPlan } from "../render/plan.js";
-import { renderBlenderScenes } from "../render/blender.js";
 import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
 import { buildHeadAccentBob, expressionToMouthSet, fallbackPrestonBlair, postProcessMouthCues, runRhubarbCli } from "../render/rhubarb.js";
 import { FORMAT } from "../render/format.js";
@@ -211,14 +210,18 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const sfx = await deps.sfx();
     mkdirSync(join(pub, "sfx"), { recursive: true });
     for (const [name, file] of Object.entries(sfx)) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
-    const assets: Record<string, string> = {};
     for (const s of script.scenes) {
-      if (s.illustration) {
-        const assetPath = join(dir, s.illustration.file);
-        if (existsSync(assetPath)) assets[s.id] = readFileSync(assetPath, "utf8");
+      for (const prop of s.scene3d?.props ?? []) {
+        if (prop.type === "model" && prop.model) {
+          const src = join("assets/models", `${prop.model}.glb`);
+          if (existsSync(src)) {
+            mkdirSync(join(pub, "models"), { recursive: true });
+            copyFileSync(src, join(pub, "models", `${prop.model}.glb`));
+          }
+        }
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, assets, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline });
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline });
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {
@@ -232,20 +235,6 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     if (channelLogoPath && existsSync(channelLogoPath)) {
       copyFileSync(channelLogoPath, join(pub, "logo.png"));
       plan.channelLogo = "logo.png";
-    }
-    if (script.scenes.some(s => s.blender)) {
-      const renderScenes = draft
-        ? script.scenes.map(s => (s.blender ? { ...s, blender: { ...s.blender, resolution: "720p" as const, samples: Math.min(s.blender.samples, 8) } } : s))
-        : script.scenes;
-      const bRes = await renderBlenderScenes(renderScenes, plan, {
-        videoDir: dir,
-        publicDir: pub,
-        heroSceneId: script.metadata.heroSceneId,
-        run: deps.run,
-        force,
-        log,
-      });
-      log(`blender: ${bRes.rendered + bRes.reused} scenes (${bRes.reused} reused)`);
     }
     const planPath = join(r, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan, null, 2));
@@ -269,8 +258,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     }
 
     // 6. finish
-    const modeSuffix = `-${plan.visualMode}${draft ? "-draft" : ""}`;
-    const mp4Name = script.slug.endsWith(modeSuffix) ? `${script.slug}.mp4` : `${script.slug}${modeSuffix}.mp4`;
+    const draftSuffix = draft ? "-draft" : "";
+    const mp4Name = `${script.slug}${draftSuffix}.mp4`;
     const final = join(dir, mp4Name);
     const targetLufs = styleBible?.audio.integrated_lufs ?? -14;
     const targetTp = styleBible?.audio.true_peak_dbtp ?? -1;

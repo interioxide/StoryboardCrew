@@ -5,6 +5,35 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
   "durationFrames": 503,
   "fps": 30,
   "height": 1920,
+  "heroGeoMap": {
+    "highlightCountries": [
+      "United Kingdom",
+    ],
+    "pins": [
+      {
+        "label": "London",
+        "lat": 51.51,
+        "lon": -0.085,
+      },
+    ],
+    "theme": "vice-twilight",
+    "to": {
+      "lat": 51.51,
+      "lon": -0.085,
+      "zoom": 6,
+    },
+  },
+  "heroScene3d": {
+    "bgColor": "#FF9EC7",
+    "characters": [],
+    "scene3d": {
+      "camera": "orbit-left",
+      "environment": "historic-town",
+      "lighting": "golden",
+      "props": [],
+      "setPieces": [],
+    },
+  },
   "music": null,
   "presentation": "cinematic",
   "scenes": [
@@ -81,6 +110,20 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
         3,
       ],
       "role": "hook",
+      "scene3d": {
+        "camera": "dolly-in",
+        "environment": "historic-town",
+        "lighting": "dramatic",
+        "props": [
+          {
+            "scale": 1.2,
+            "type": "building",
+            "x": -2,
+            "z": -3,
+          },
+        ],
+        "setPieces": [],
+      },
       "startFrame": 0,
       "template": "did-you-know",
       "templateProps": {
@@ -135,6 +178,24 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
       "bgColor": "#7FD1FF",
       "characters": [],
       "durationFrames": 98,
+      "geoMap": {
+        "highlightCountries": [
+          "United Kingdom",
+        ],
+        "pins": [
+          {
+            "label": "London",
+            "lat": 51.51,
+            "lon": -0.085,
+          },
+        ],
+        "theme": "vice-twilight",
+        "to": {
+          "lat": 51.51,
+          "lon": -0.085,
+          "zoom": 6,
+        },
+      },
       "id": "s2",
       "mouth": [],
       "pages": [
@@ -557,6 +618,13 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
         47,
       ],
       "role": "body",
+      "scene3d": {
+        "camera": "orbit-left",
+        "environment": "historic-town",
+        "lighting": "golden",
+        "props": [],
+        "setPieces": [],
+      },
       "startFrame": 193,
       "template": "character-bullets",
       "templateProps": {
@@ -852,6 +920,13 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
         3,
       ],
       "role": "body",
+      "scene3d": {
+        "camera": "low-angle-push",
+        "environment": "historic-town",
+        "lighting": "night",
+        "props": [],
+        "setPieces": [],
+      },
       "startFrame": 291,
       "template": "stat-pop",
       "templateProps": {
@@ -1137,7 +1212,6 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
   },
   "thumbnailText": "Four days burning",
   "tightenedPercent": 0,
-  "visualMode": "2d",
   "width": 1080,
 }
 `;

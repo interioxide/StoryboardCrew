@@ -10,7 +10,7 @@ function frontmatter(md: string): Record<string, string> {
   return Object.fromEntries(m[1].split("\n").map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x![1], x![2].trim()]));
 }
 
-const agents = ["researcher", "scriptwriter", "art-director", "scene-director", "illustrator", "scene-reviewer", "publisher"];
+const agents = ["researcher", "scriptwriter", "art-director", "scene-director", "scene-reviewer", "publisher"];
 const SKILL = ".agents/skills/make-video/SKILL.md";
 const entryPoints = [".claude/commands/make-video.md", ".agents/workflows/make-video.md"];
 const expectedTools: Record<string, string[]> = {
@@ -18,7 +18,6 @@ const expectedTools: Record<string, string[]> = {
   scriptwriter: ["Read", "Write", "Glob", "Bash"],
   "art-director": ["Read", "Write"],
   "scene-director": ["Read", "Write"],
-  illustrator: ["Read", "Write"],
   "scene-reviewer": ["Read", "Write"],
   publisher: ["Read", "Write"],
 };
@@ -101,22 +100,12 @@ test("AGENTS.md lists the render commands", () => {
 test("assets/music has a README about monetization-safe music", () => {
   expect(read("assets/music/README.md")).toMatch(/monetiz/i);
 });
-test("illustrator documents the SVG contract and safety rules", () => {
-  const t = read(".claude/agents/illustrator.md");
-  for (const s of ['viewBox="0 0 1080 1200"', "layer-main", "assets/", "<script>", "external URL"]) expect(t).toContain(s);
-});
-test("coordinator routes illustration errors to the illustrator agent", () => {
-  const t = read(SKILL);
-  expect(t).toContain(".claude/agents/illustrator.md");
-  expect(t).toMatch(/illustration.*illustrator/i);
-});
-test("coordinator always asks 2D or 3D and scene-director documents scene3d", () => {
-  const skill = read(SKILL);
-  expect(skill).toMatch(/2D.*3D/i);
-  expect(skill).toContain("--mode <2d|3d>");
+test("scene-director documents unified Three.js scene3d, setPieces, follow-actor, and geoMap", () => {
   const sd = read(".claude/agents/scene-director.md");
-  expect(sd).toContain("visualMode");
-  expect(sd).toContain("scene3d");
+  for (const s of ["scene3d", "setPieces", "follow-actor", "geoMap"]) expect(sd, s).toContain(s);
+  const skill = read(SKILL);
+  expect(skill).not.toContain("blender-artist.md");
+  expect(skill).not.toContain("illustrator.md");
 });
 
 test("scriptwriter always writes a dedicated Follow outro scene for every video", () => {
@@ -124,13 +113,11 @@ test("scriptwriter always writes a dedicated Follow outro scene for every video"
   expect(t).toMatch(/always end with `## Outro`/i);
   expect(t).not.toMatch(/omit `## Outro` by default/i);
   expect(read(".claude/agents/scene-director.md")).toContain("Dedicated Follow Outro Scene");
-  expect(read(".claude/agents/illustrator.md")).toContain("Dedicated Follow Outro scene");
 });
-test("2D art-director writes style-bible.md consumed by scene-director, illustrator, and scene-reviewer", () => {
+test("art-director writes style-bible.md consumed by scene-director and scene-reviewer", () => {
   expect(read(".claude/agents/art-director.md")).toContain("style-bible.md");
   expect(read(".claude/agents/art-director.md")).toContain("Character Model Sheets");
   expect(read(".claude/agents/scene-director.md")).toContain("style-bible.md");
-  expect(read(".claude/agents/illustrator.md")).toContain("style-bible.md");
   expect(read(".claude/agents/scene-reviewer.md")).toContain("style-bible.md");
   expect(read(SKILL)).toContain("style-bible.md");
 });
@@ -241,10 +228,10 @@ test("no stale single-channel paths in env example, channel files or repo docs",
   expect(read("AGENTS.md")).not.toMatch(/`config\/`[^\n]*(style_bible|channel\.json|pronunciation)/);
 });
 
-test("make-video recommends 2D as the default visual mode", () => {
-  expect(read(SKILL)).toMatch(/Visual mode: `\(Recommended\) 2D — /);
-  expect(read(".claude/commands/make-video.md")).toMatch(/2D[^\n]*default/i);
-  expect(read(".agents/workflows/make-video.md")).toMatch(/2D[^\n]*default/i);
+test("make-video uses unified single mode without asking for 2D/3D mode", () => {
+  expect(read(SKILL)).not.toContain("--mode <2d|3d>");
+  expect(read(".claude/commands/make-video.md")).not.toContain("--mode");
+  expect(read(".agents/workflows/make-video.md")).not.toContain("--mode");
 });
 
 test("make-video asks for the voice with the channel default recommended", () => {
@@ -315,15 +302,10 @@ test("make-video downloads reference photos after research", () => {
   const t = read(SKILL);
   expect(t).toContain("npm run -s fetch-refs -- videos/<channel>/<slug>");
 });
-test.each(["art-director", "illustrator", "scene-reviewer"])("%s looks at the reference photos in refs/", a => {
+test.each(["art-director", "scene-reviewer"])("%s looks at the reference photos in refs/", a => {
   const t = read(`.claude/agents/${a}.md`);
   expect(t).toContain("videos/<channel>/<slug>/refs/");
   expect(t).toMatch(/photo wins|never from memory/i);
-});
-test("illustrator builds each arm as one chain and keeps body proportions", () => {
-  const t = read(".claude/agents/illustrator.md");
-  for (const s of ["upper arm", "elbow", "forearm", "wrist", "head height"]) expect(t, s).toContain(s);
-  expect(t).toMatch(/neck[^\n]*char-N-torso/);
 });
 
 test("make-video asks for aspect ratio and passes --format 16:9", () => {
@@ -340,9 +322,7 @@ test("make-video asks for aspect ratio and passes --format 16:9", () => {
 test.each([
   "art-director",
   "scene-director",
-  "illustrator",
   "scene-reviewer",
-  "blender-artist",
   "motion-graphics",
   "qa-reviewer",
   "publisher",
@@ -352,8 +332,7 @@ test.each([
   expect(t, `${a} missing 16:9`).toContain("16:9");
 });
 
-test("illustrator, publisher, and qa-reviewer enforce 16:9 specifics", () => {
-  expect(read(".claude/agents/illustrator.md")).toContain("0 0 1920 1080");
+test("publisher and qa-reviewer enforce 16:9 specifics", () => {
   expect(read(".claude/agents/publisher.md")).toMatch(/16:9: no[^\n]*#shorts/i);
   expect(read(".claude/agents/qa-reviewer.md")).toMatch(/16:9[^\n]*5 s/);
 });

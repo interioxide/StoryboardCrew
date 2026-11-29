@@ -26,7 +26,7 @@ export async function renderVideo(plan: RenderPlan, o: RenderOpts): Promise<void
     o.log("render: bundling…");
     const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: o.publicDir });
     const inputProps = plan as unknown as Record<string, unknown>;
-    const chromiumOptions = plan.visualMode === "3d" || plan.visualMode === "2.5d" ? { gl: "angle" as const } : undefined;
+    const chromiumOptions = { gl: "angle" as const };
     if (!o.thumbnailOnly) {
       const short = await selectComposition({ serveUrl, id: "Short", inputProps, chromiumOptions });
       let lastTenth = -1;

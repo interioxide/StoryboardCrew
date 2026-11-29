@@ -1,6 +1,5 @@
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
 import { applyHostLook, type HostLook } from "../config/host.js";
-import { scopeSvgIds, validateSvg } from "../script/svg.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
@@ -104,11 +103,6 @@ export function buildPlan(
     const audioFrames = frames(a.audioSeconds);
     const reveals = revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
     const parsedTags = parseTaggedNarration(s.narration);
-    const rawSvg = s.illustration ? assets[s.id] : undefined;
-    if (rawSvg !== undefined) {
-      const svgErrs = validateSvg(rawSvg);
-      if (svgErrs.length) throw new Error(`unsafe SVG for scene ${s.id}: ${svgErrs.join("; ")}`);
-    }
     if (s.camera) rawCamEvents.push({ sceneId: s.id, frame: start, move: s.camera.move });
     const plan: ScenePlan = {
       id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,
@@ -123,15 +117,6 @@ export function buildPlan(
       ...(a.mouthShapes?.length ? { mouthShapes: a.mouthShapes } : {}),
       ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
-      ...(rawSvg && s.illustration
-        ? {
-            illustration: {
-              svg: scopeSvgIds(rawSvg, s.id),
-              motion: s.illustration.motion,
-              ...(s.illustration.actors?.length ? { actors: s.illustration.actors } : {}),
-            },
-          }
-        : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
       ...(s.scene3d ? { scene3d: s.scene3d } : {}),
       characters: applyHostLook(s.characters ?? [], host),
@@ -165,11 +150,6 @@ export function buildPlan(
     }
   }
 
-  const heroScene =
-    (script.metadata.heroSceneId ? scenes.find(s => s.id === script.metadata.heroSceneId && s.illustration) : undefined)
-    ?? scenes.find(s => s.role === "body" && s.illustration)
-    ?? scenes.find(s => s.illustration);
-  const heroIllustration = heroScene?.illustration ? { svg: heroScene.illustration.svg, bgColor: heroScene.bgColor } : undefined;
   const heroGeoScene =
     (script.metadata.heroSceneId ? scenes.find(s => s.id === script.metadata.heroSceneId && s.geoMap) : undefined)
     ?? scenes.find(s => s.role === "body" && s.geoMap)
@@ -198,7 +178,6 @@ export function buildPlan(
     ...(followBadge ? { followBadge } : {}),
     ...(followText ? { channelName: followText } : {}),
     ...(outro ? { outro: { ...outro, host: outroHost(host) } } : {}),
-    visualMode: script.visualMode ?? "2d",
     presentation: script.presentation ?? "cinematic",
     ...(styleBible ? { styleBible } : {}),
     scenes,
@@ -207,7 +186,6 @@ export function buildPlan(
     sfxVolume: style.sfxVolume,
     style,
     thumbnailText: script.metadata.thumbnailText,
-    ...(heroIllustration ? { heroIllustration } : {}),
     ...(heroGeoMap ? { heroGeoMap } : {}),
     ...(heroScene3d ? { heroScene3d } : {}),
     tightenedPercent,

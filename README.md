@@ -70,16 +70,13 @@ Each role is a plain Markdown file in `.claude/agents/`. That's where Claude Cod
 
 The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
 
-## Visual Modes: 2D, 2.5D, or 3D
+## Visual Mode: Unified Three.js + Offline GeoMap
 
-Every video picks a visual mode and aspect ratio at the start (`npm run new-video -- --mode 2d|2.5d|3d [--format 9:16|16:9]`, and `/make-video` always asks you to choose before proceeding):
+Every video renders through one unified single-pass pipeline (`npm run new-video -- [--format 9:16|16:9]`):
 
-- **Aspect ratio:** **9:16 vertical Short** (`1080×1920`, default) or **16:9 landscape** (`1920×1080`, YouTube long-form — full-frame wide art, landscape templates, `1280×720` thumbnail, no loop tail or follow badge).
-- **2D (default):** full-bleed flat vector illustrations with bold ink strokes, animated by Remotion with camera moves, an "alive" layer, character acting, and FX overlays. Fast to render on a CPU; no Blender required.
-- **2.5D (Paper-Diorama):** 2D bold-ink die-cut sticker characters & props (auto-outlined with a crisp thin white sticker border from `assets/stickers/*.svg`) standing upright inside stylized, warmly lit 3D Blender sets (brick walls, glowing sconces, diegetic 3D signs, ink outlines, and Paper-Mario hop/talk-bounce animations). Needs Blender installed.
-- **3D:** every scene is a headless Blender scene (EEVEE or Cycles, PBR materials, 3D costumed characters, cinematic 9:16 or 16:9 camera), rendered to video clips that Remotion composes with captions. Needs Blender installed.
-
-**Offline World Maps (`geoMap`):** Any scene in **2D**, **2.5D**, or **3D** mode can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
+- **Aspect ratio:** **9:16 vertical Short** (`1080×1920`, default) or **16:9 landscape** (`1920×1080`, YouTube long-form — full-frame wide staging, landscape templates, `1280×720` thumbnail, no loop tail or follow badge).
+- **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding so they face the camera during orbits, cranes, and chase shots) acting inside **stylized 3D environments** with directional/rim lighting, soft shadows, composable `setPieces`, and optional local CC0 `.glb` props (`assets/models/`). Fast single-pass render in Remotion; no Blender required.
+- **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
 
 The **cartoon host** (a puppet character with expressions, poses and lip sync) is off by default. Turn it on per video with `--host` or by answering "yes" when asked.
 

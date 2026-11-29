@@ -96,63 +96,25 @@ test("no mouth data gives an empty list (the mascot falls back to word timing)",
   expect(buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null).scenes[0]!.mouth).toEqual([]);
 });
 
-// --- 2D illustrations & modular characters
-test("buildPlan scopes scene SVGs, preserves characters, and picks heroIllustration from heroSceneId", () => {
+// --- Three.js scene3d, geoMap & characters
+test("buildPlan preserves characters, scene3d, geoMap, and resolves heroScene3d from heroSceneId", () => {
   const script = fixtureScript();
   script.metadata.heroSceneId = "s3";
-  script.scenes[1]!.illustration = { file: "assets/s2.svg", alt: "Map of London", motion: "pan-left" };
-  script.scenes[2]!.illustration = { file: "assets/s3.svg", alt: "Wind and fire", motion: "zoom-in" };
-  script.scenes[1]!.characters = [{ role: "citizen", expression: "worried", action: "pointing", prop: "none", position: "left" }];
+  script.scenes[2]!.characters = [{ role: "citizen", expression: "worried", action: "pointing", prop: "none", position: "left" }];
 
-  const svg2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1200"><g id="layer-main"><rect width="10" height="10"/></g></svg>`;
-  const svg3 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1200"><g id="layer-main"><circle r="5"/></g></svg>`;
-  const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, { s2: svg2, s3: svg3 });
-
-  expect(p.scenes[1]!.illustration?.motion).toBe("pan-left");
-  expect(p.scenes[1]!.illustration?.svg).toContain('id="s2-layer-main"');
-  expect(p.scenes[1]!.characters).toHaveLength(1);
+  const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null);
+  expect(p.scenes[2]!.scene3d?.environment).toBe("historic-town");
+  expect(p.scenes[2]!.characters).toHaveLength(1);
   expect(p.scenes[0]!.characters).toEqual([]);
-  expect(p.heroIllustration?.svg).toContain('id="s3-layer-main"');
-  expect(p.heroIllustration?.bgColor).toBe(p.scenes[2]!.bgColor);
+  expect(p.heroScene3d?.scene3d.environment).toBe("historic-town");
+  expect(p.heroScene3d?.bgColor).toBe(p.scenes[2]!.bgColor);
+  expect(p.heroGeoMap?.highlightCountries).toEqual(["United Kingdom"]);
 });
 
-test("buildPlan falls back to first illustrated body scene when heroSceneId is missing or invalid", () => {
+test("buildPlan falls back to first body scene3d when heroSceneId is missing or invalid", () => {
   const script = fixtureScript();
   script.metadata.heroSceneId = "does-not-exist";
-  script.scenes[1]!.illustration = { file: "assets/s2.svg", alt: "Map", motion: "zoom-in" };
-  const svg2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1200"><g id="layer-main"/></svg>`;
-  const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, { s2: svg2 });
-
-  expect(p.heroIllustration?.svg).toContain('id="s2-layer-main"');
-});
-
-test("legacy script without assets produces empty characters and undefined illustrations", () => {
-  const p = buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null);
-  expect(p.scenes.every(s => s.illustration === undefined && s.characters.length === 0)).toBe(true);
-  expect(p.heroIllustration).toBeUndefined();
-});
-
-test("buildPlan rejects unsafe SVG assets before embedding into RenderPlan", () => {
-  const script = fixtureScript();
-  script.scenes[1]!.illustration = { file: "assets/s2.svg", alt: "Bad", motion: "zoom-in" };
-  expect(() =>
-    buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, { s2: `<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>` }),
-  ).toThrow(/unsafe SVG|script/i);
-});
-
-test("buildPlan carries visualMode, scene3d, and resolves heroScene3d for 3d mode", () => {
-  const script = fixtureScript();
-  script.visualMode = "3d";
-  script.metadata.heroSceneId = "s2";
-  script.scenes[1]!.scene3d = {
-    environment: "historic-town",
-    lighting: "golden",
-    camera: "orbit-left",
-    props: [{ type: "building", x: -2, z: -2, scale: 1.2 }],
-  };
   const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null);
-  expect(p.visualMode).toBe("3d");
-  expect(p.scenes[1]!.scene3d?.environment).toBe("historic-town");
   expect(p.heroScene3d?.scene3d.environment).toBe("historic-town");
 });
 
