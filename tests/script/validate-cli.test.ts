@@ -23,7 +23,16 @@ test("validates a draft script.md", () => {
   expect(run(join(copyFixture(false), "script.md"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", "OK"] });
 });
 test("validates script.json against approved script.md", () => {
-  expect(run(join(copyFixture(true), "script.json"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", "OK"] });
+  // Shot-length warnings are advisory: printed, but validation still passes.
+  expect(run(join(copyFixture(true), "script.json"))).toMatchObject({
+    code: 0,
+    out: [
+      "channel: wizzy-en",
+      "warn scene: scene s3: 6.9s with no shot change (target ≤ 3s)",
+      "warn scene: scene s4: 8.7s with no shot change (target ≤ 3s)",
+      "OK",
+    ],
+  });
 });
 test("script.json against a draft script.md fails with one error per line", () => {
   const r = run(join(copyFixture(false), "script.json"));
