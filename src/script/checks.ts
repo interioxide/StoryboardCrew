@@ -6,6 +6,7 @@ import { ScriptJsonSchema, type VideoFormat } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
+import { unknownHighlightCountries } from "./geoCountries.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -167,6 +168,9 @@ export function checkScriptJson(
     errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd));
     if (s.role !== "outro" && !s.scene3d && !s.geoMap) {
       errs.push(`scene ${s.id}: must include scene3d or geoMap`);
+    }
+    for (const name of unknownHighlightCountries(s.geoMap?.highlightCountries ?? [])) {
+      errs.push(`scene ${s.id}: geoMap highlight "${name}" not found`);
     }
     if (s.scene3d) {
       for (const prop of s.scene3d.props) {

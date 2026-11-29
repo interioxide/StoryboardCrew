@@ -210,3 +210,8 @@ test("16:9 script.md hook limit (validate on script.md with Format: 16:9)", () =
   expect(checkScriptMd(md, { channel, researchMd, format: "landscape-16x9" }).filter(e => /hook is/.test(e))).toEqual([]);
   has(checkScriptMd(md, { channel, researchMd }), /hook is 4\.50 s; limit 1\.0–3\.0 s/);
 });
+
+test("geoMap highlight that matches no country fails", () => has(jsonErrs(j => {
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.geoMap = { to: { lat: 1.35, lon: 103.8, zoom: 3 }, highlightCountries: ["Singapore", "Atlantis"] };
+}), /geoMap highlight "Atlantis" not found/));

@@ -3,7 +3,9 @@ import {
   interpolateMapCamera,
   isCountryHighlighted,
   sampleGreatCircleRoute,
+  showPlaceholderMap,
 } from "../../remotion/lib/geoMap.js";
+import { unknownHighlightCountries } from "../../src/script/geoCountries.js";
 
 test("interpolateMapCamera flies smoothly from start to destination and holds in staticMode", () => {
   const spec = {
@@ -38,4 +40,14 @@ test("sampleGreatCircleRoute returns curved points connecting origin to destinat
   expect(pts[0]![1]).toBeCloseTo(51.5074, 2);
   expect(pts.at(-1)![0]).toBeCloseTo(139.6503, 2);
   expect(pts.at(-1)![1]).toBeCloseTo(35.6762, 2);
+});
+
+test("unknownHighlightCountries finds Singapore (needs 50m borders) and reports only names that match no country", () => {
+  expect(unknownHighlightCountries(["Singapore", "Philippines", "Atlantis"])).toEqual(["Atlantis"]);
+  expect(unknownHighlightCountries(["USA", "UK", "392"])).toEqual([]);
+});
+
+test("host_plus_map hides its placeholder landmass when the scene has a real geoMap", () => {
+  expect(showPlaceholderMap({ geoMap: { to: { lat: 1, lon: 1 } } })).toBe(false);
+  expect(showPlaceholderMap({})).toBe(true);
 });

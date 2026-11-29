@@ -2,6 +2,7 @@ import React from "react";
 import { Img, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { counterUp, drawOnArrow, easeBounce, easeInOut, easeOut, highlightSweep, popIn } from "../lib/easing";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
+import { showPlaceholderMap } from "../lib/geoMap";
 import type { RenderPlan } from "../../src/render/types.js";
 import { FONT, layoutOf } from "../theme";
 import { INK, templateBoxes, TopHeadline, type TemplateProps } from "./common";
@@ -152,6 +153,7 @@ export const HostPlusMap: React.FC<TemplateProps> = ({ scene, plan }) => {
   return (
     <>
       <TopHeadline text={place} at={at} plan={plan} max={82} lines={2} />
+      {showPlaceholderMap(scene) && (
       <div style={{ position: "absolute", top: box.top, left: box.left, width: mapW, height: mapH, overflow: "hidden", borderRadius: 32, border: `7px solid ${INK}`, backgroundColor: "#1F5485", boxShadow: `0 12px 0 ${INK}` }}>
         <svg width={mapW} height={mapH} viewBox="0 0 820 680" style={{ transform: `scale(${zoom})`, transformOrigin: `${(540 * mapW) / 820}px ${(260 * mapH) / 680}px` }}>
           <path d="M60,480 L190,340 L370,300 L560,220 L740,290 L760,560 L120,580 Z" fill="#E8D8BC" stroke={INK} strokeWidth={7} strokeLinejoin="round" />
@@ -179,6 +181,7 @@ export const HostPlusMap: React.FC<TemplateProps> = ({ scene, plan }) => {
           </div>
         )}
       </div>
+      )}
     </>
   );
 };

@@ -3,7 +3,7 @@ import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from "remotion"
 import { geoGraticule10, geoMercator, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
-import countriesTopo from "world-atlas/countries-110m.json";
+import countriesTopo from "world-atlas/countries-50m.json";
 import type { GeoMapSpec } from "../../src/script/scriptJson.js";
 import {
   GEO_MAP_THEMES,
@@ -31,7 +31,7 @@ export type GeoMapProps = {
   staticMode?: boolean;
 };
 
-/** Offline, real-world geographic map (Natural Earth 110m borders + d3-geo camera fly-in, pins, and great-circle routes). */
+/** Offline, real-world geographic map (Natural Earth 50m borders + d3-geo camera fly-in, pins, and great-circle routes). */
 export const GeoMap: React.FC<GeoMapProps> = ({
   sceneId,
   spec,

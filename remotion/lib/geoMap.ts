@@ -116,3 +116,8 @@ export function sampleGreatCircleRoute(
   }
   return pts;
 }
+
+/** The host_plus_map placeholder landmass only stands in when the scene has no real geoMap. */
+export function showPlaceholderMap(scene: { geoMap?: unknown }): boolean {
+  return !scene.geoMap;
+}
