@@ -8,10 +8,14 @@ import { CAPTION_FONT, FONT, layoutOf, rgba } from "../theme";
 /** Max opacity of the 16:9 caption scrim. */
 const SCRIM_MAX_OPACITY = 0.55;
 
-/** Soft bottom gradient behind the caption band (16:9 text over full-frame art), in the captions' ink color. */
-const CaptionScrim: React.FC<{ band: PlanLayout["captions"]; ink: string }> = ({ band, ink }) => (
+/**
+ * Soft bottom gradient behind the caption band (16:9 text over full-frame art), in the captions' ink color.
+ * Drawn once per scene by `Short` (not per caption page) so it stays on between pages; `opacity` fades it in at video start.
+ */
+export const CaptionScrim: React.FC<{ band: PlanLayout["captions"]; ink: string; opacity?: number }> = ({ band, ink, opacity = 1 }) => (
   <div
     style={{
+      opacity,
       position: "absolute",
       top: Math.max(0, band.top - Math.round(band.height / 2)),
       left: 0,
@@ -45,7 +49,6 @@ export const Captions: React.FC<{
   let baseWordIdx = 0;
   for (let p = 0; p < pageIdx; p++) baseWordIdx += scene.pages[p]!.words.length;
 
-  const scrim = layout.scrim ? <CaptionScrim band={layout.captions} ink={styleBible.captions.stroke_color} /> : null;
   const landscape = layout.orientation === "landscape";
 
   if (presentation === "cinematic") {
@@ -61,7 +64,6 @@ export const Captions: React.FC<{
 
     return (
       <>
-        {scrim}
         <div
           style={{
             position: "absolute",
@@ -117,7 +119,6 @@ export const Captions: React.FC<{
   const { top, left, right, height } = layout.captions;
   return (
     <>
-      {scrim}
       <div
         style={{
           position: "absolute", top, left, right, height,

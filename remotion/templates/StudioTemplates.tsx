@@ -2,13 +2,28 @@ import React from "react";
 import { Img, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { counterUp, drawOnArrow, easeBounce, easeInOut, easeOut, highlightSweep, popIn } from "../lib/easing";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
-import { FONT } from "../theme";
-import { INK, TopHeadline, type TemplateProps } from "./common";
+import type { RenderPlan } from "../../src/render/types.js";
+import { FONT, layoutOf } from "../theme";
+import { INK, templateBoxes, TopHeadline, type TemplateProps } from "./common";
 
 const OFF_WHITE = DEFAULT_STYLE_BIBLE.character.palette.off_white;
 const ACCENT = DEFAULT_STYLE_BIBLE.character.palette.accent;
 const MAIN = DEFAULT_STYLE_BIBLE.character.palette.main;
 const HIGHLIGHT = DEFAULT_STYLE_BIBLE.captions.highlight_color;
+
+type Spot = { top: number; left: number; width?: number };
+
+/**
+ * Where a studio template's panel sits: the 9:16 position as given, or in 16:9 the `panel` box under the
+ * headline, `frac` of its width and centred.
+ */
+function spot(plan: RenderPlan, template: string, portrait: Spot, frac = 1): Spot & { height?: number } {
+  const layout = layoutOf(plan);
+  if (layout.orientation === "portrait") return portrait;
+  const p = templateBoxes(template, layout).panel!;
+  const width = Math.round(p.width * frac);
+  return { top: p.top, left: p.left + Math.round((p.width - width) / 2), width, height: p.height };
+}
 
 /** Animated number counter component. */
 export const NumberCounter: React.FC<{
@@ -128,12 +143,17 @@ export const HostPlusMap: React.FC<TemplateProps> = ({ scene, plan }) => {
   const pinDrop = easeBounce(Math.min(1, Math.max(0, (frame - (at + 10)) / 16)));
   const zoom = 1 + 0.14 * easeInOut(p);
   const pathLen = 520;
+  // 16:9: the 820×680 map keeps its shape and is fitted to the panel's height, centred.
+  const panel = spot(plan, "host_plus_map", { top: 430, left: 90, width: 820 });
+  const mapH = panel.height ? Math.min(680, panel.height - 20) : 680;
+  const mapW = Math.round((820 * mapH) / 680);
+  const box = panel.height ? { top: panel.top, left: panel.left + Math.round((panel.width! - mapW) / 2) } : panel;
 
   return (
     <>
       <TopHeadline text={place} at={at} plan={plan} max={82} lines={2} />
-      <div style={{ position: "absolute", top: 430, left: 90, width: 820, height: 680, overflow: "hidden", borderRadius: 32, border: `7px solid ${INK}`, backgroundColor: "#1F5485", boxShadow: `0 12px 0 ${INK}` }}>
-        <svg width={820} height={680} viewBox="0 0 820 680" style={{ transform: `scale(${zoom})`, transformOrigin: "540px 260px" }}>
+      <div style={{ position: "absolute", top: box.top, left: box.left, width: mapW, height: mapH, overflow: "hidden", borderRadius: 32, border: `7px solid ${INK}`, backgroundColor: "#1F5485", boxShadow: `0 12px 0 ${INK}` }}>
+        <svg width={mapW} height={mapH} viewBox="0 0 820 680" style={{ transform: `scale(${zoom})`, transformOrigin: `${(540 * mapW) / 820}px ${(260 * mapH) / 680}px` }}>
           <path d="M60,480 L190,340 L370,300 L560,220 L740,290 L760,560 L120,580 Z" fill="#E8D8BC" stroke={INK} strokeWidth={7} strokeLinejoin="round" />
           {/* Highlighted region glow */}
           <circle cx={540} cy={270} r={95} fill={HIGHLIGHT} opacity={0.32 * easeOut(p)} />
@@ -174,7 +194,7 @@ export const HostPlusSplit: React.FC<TemplateProps> = ({ scene, plan }) => {
   return (
     <>
       <TopHeadline text={`${left} vs ${right}`} at={at} plan={plan} max={72} lines={2} />
-      <div style={{ position: "absolute", top: 470, left: 70, width: 860, display: "flex", gap: 26, transform: `scale(${pop.scale})`, opacity: pop.opacity }}>
+      <div style={{ position: "absolute", ...spot(plan, "host_plus_split", { top: 470, left: 70, width: 860 }), height: undefined, display: "flex", gap: 26, transform: `scale(${pop.scale})`, opacity: pop.opacity }}>
         <div style={{ flex: 1, padding: 30, borderRadius: 28, backgroundColor: MAIN, color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 44, textAlign: "center" }}>{left}</div>
         <div style={{ flex: 1, padding: 30, borderRadius: 28, backgroundColor: ACCENT, color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 44, textAlign: "center" }}>{right}</div>
       </div>
@@ -193,7 +213,7 @@ export const HostPlusDocument: React.FC<TemplateProps> = ({ scene, plan }) => {
   return (
     <>
       <TopHeadline text={heading} at={at} plan={plan} max={76} lines={2} />
-      <div style={{ position: "absolute", top: 450, left: 85, width: 820, padding: "44px 48px", borderRadius: 24, backgroundColor: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 14px 0 ${INK}`, transform: "rotate(-1deg)" }}>
+      <div style={{ position: "absolute", ...spot(plan, "host_plus_document", { top: 450, left: 85, width: 820 }, 2 / 3), height: undefined, boxSizing: layoutOf(plan).orientation === "landscape" ? "border-box" : undefined, padding: "44px 48px", borderRadius: 24, backgroundColor: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 14px 0 ${INK}`, transform: "rotate(-1deg)" }}>
         <div style={{ position: "relative", display: "inline-block", fontFamily: FONT, fontWeight: 900, fontSize: 48, color: INK, lineHeight: 1.25 }}>
           <span style={{ position: "absolute", inset: "4px -8px", width: `${Math.round(sweep * 100)}%`, backgroundColor: HIGHLIGHT, zIndex: 0, borderRadius: 8 }} />
           <span style={{ position: "relative", zIndex: 1 }}>{excerpt}</span>
@@ -210,7 +230,7 @@ export const HostPlusTimeline: React.FC<TemplateProps> = ({ scene, plan }) => {
   return (
     <>
       <TopHeadline text={events.map(e => e.date).join(" → ")} at={scene.revealFrames[0] ?? 3} plan={plan} max={74} lines={1} />
-      <div style={{ position: "absolute", top: 440, left: 90, width: 820, display: "flex", flexDirection: "column", gap: 22 }}>
+      <div style={{ position: "absolute", ...spot(plan, "host_plus_timeline", { top: 440, left: 90, width: 820 }, 2 / 3), height: undefined, display: "flex", flexDirection: "column", gap: 22 }}>
         {events.map((ev, i) => {
           const at = scene.revealFrames[i] ?? (scene.revealFrames[0] ?? 3) + i * 8;
           const pop = popIn(Math.min(1, Math.max(0, (frame - at) / 9)));
@@ -226,6 +246,14 @@ export const HostPlusTimeline: React.FC<TemplateProps> = ({ scene, plan }) => {
   );
 };
 
+/** Where the PaperCutout sits: 9:16 as before; 16:9 centred in the panel and shrunk to its height (the cutout is 830×670 with padding and border). */
+function cutawaySpot(plan: RenderPlan): React.CSSProperties {
+  const p = spot(plan, "full_cutaway", { top: 450, left: 100 });
+  if (!p.height) return p;
+  const scale = Math.min(1, p.height / 670);
+  return { top: p.top, left: p.left + Math.round((p.width! - 830 * scale) / 2), transform: `scale(${scale})`, transformOrigin: "top left" };
+}
+
 /** full_cutaway: Full-frame cutaway diagram or public-domain PaperCutout with label. */
 export const FullCutaway: React.FC<TemplateProps> = ({ scene, plan }) => {
   const at = scene.revealFrames[0] ?? 3;
@@ -237,7 +265,7 @@ export const FullCutaway: React.FC<TemplateProps> = ({ scene, plan }) => {
     <>
       {label && <TopHeadline text={label} at={at} plan={plan} max={80} lines={2} />}
       {src && (
-        <div style={{ position: "absolute", top: 450, left: 100 }}>
+        <div style={{ position: "absolute", ...cutawaySpot(plan) }}>
           <PaperCutout src={src} caption={label} license={license} sourceUrl={sourceUrl} />
         </div>
       )}
@@ -256,7 +284,7 @@ export const SizeComparison: React.FC<TemplateProps> = ({ scene, plan }) => {
   return (
     <>
       <TopHeadline text={label} at={at} plan={plan} max={78} lines={2} />
-      <div style={{ position: "absolute", top: 450, left: 70, width: 860, display: "flex", flexDirection: "column", alignItems: "center", gap: 36 }}>
+      <div style={{ position: "absolute", ...spot(plan, "size_comparison", { top: 450, left: 70, width: 860 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 36 }}>
         <NumberCounter to={value} suffix={suffix} />
         <GrowthGrid count={count} total={total} />
       </div>
@@ -275,7 +303,7 @@ export const MythVsFact: React.FC<TemplateProps> = ({ scene, plan }) => {
   return (
     <>
       <TopHeadline text="MYTH vs FACT" at={at} plan={plan} max={76} lines={1} />
-      <div style={{ position: "absolute", top: 450, left: 80, width: 840, display: "flex", flexDirection: "column", gap: 28 }}>
+      <div style={{ position: "absolute", ...spot(plan, "myth_vs_fact", { top: 450, left: 80, width: 840 }, 2 / 3), height: undefined, display: "flex", flexDirection: "column", gap: 28 }}>
         <div style={{ padding: "28px 32px", borderRadius: 24, backgroundColor: "#E63946", color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 40 }}>
           MYTH: <span style={{ textDecoration: "line-through", opacity: 0.9 }}>{myth}</span>
         </div>

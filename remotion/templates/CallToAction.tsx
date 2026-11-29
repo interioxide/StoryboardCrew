@@ -4,9 +4,12 @@ import { Character } from "../characters/Character";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { followLabel, resolveOutroStyle } from "../lib/outro";
 import { CAPTION_FONT } from "../theme";
-import { Card, Content, FitText, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
+import type { Region } from "../../src/render/types.js";
+import { abs, Card, Content, FitText, frameOf, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
 
 type Colors = { offWhite: string; highlight: string; strokeCol: string; accentBtn: string };
+/** The frame the outro lays out in: its template boxes, whether it is 16:9, and the text scale. */
+type Frame = { b: Record<string, Region>; wide: boolean; s: number };
 
 /** Light top/bottom framing scrim so closing text stays readable over any scene. */
 const Scrim: React.FC<{ strength?: number }> = ({ strength = 1 }) => (
@@ -129,16 +132,29 @@ const OutlinedText: React.FC<{ text: string; size: number; c: Colors; opacity: n
 );
 
 /** "logo" style: the channel logo bursts in at center, then the name, tagline and a smaller follow pill. */
-const LogoOutro: React.FC<TemplateProps & { at: number; label: string; c: Colors }> = ({ plan, at, label, c }) => {
+const LogoOutro: React.FC<TemplateProps & { at: number; label: string; c: Colors; f: Frame }> = ({ plan, at, label, c, f }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const logoPop = spring({ frame: Math.max(0, frame - at), fps, config: { damping: 11, stiffness: 260, mass: 0.7 } });
   const burst = Math.min(1, Math.max(0, (frame - at) / 14));
   const textIn = (d: number) => Math.min(1, Math.max(0, (frame - (at + d)) / 6));
+  const text = (
+    <>
+      {plan.channelName && <OutlinedText text={plan.channelName} size={66} c={c} opacity={textIn(8)} scale={0.92 + 0.08 * textIn(8)} />}
+      {plan.outro?.tagline && <OutlinedText text={plan.outro.tagline} size={40} c={c} opacity={textIn(13)} />}
+      <div style={{ marginTop: 18 }}>
+        <FollowPill label={label} at={at + 14} scale={0.82} c={c} />
+      </div>
+    </>
+  );
+  // 16:9: logo on the left, name / tagline / pill in a column on its right, centred in the content box.
+  const box: React.CSSProperties = f.wide
+    ? { ...abs(f.b.content!), display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 70 * f.s, pointerEvents: "none" }
+    : { position: "absolute", top: 300, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 26, pointerEvents: "none" };
   return (
     <>
       <Dim at={at} />
-      <div style={{ position: "absolute", top: 300, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 26, pointerEvents: "none" }}>
+      <div style={box}>
         <div style={{ position: "relative", width: 460, height: 460 }}>
           <div
             style={{
@@ -170,21 +186,46 @@ const LogoOutro: React.FC<TemplateProps & { at: number; label: string; c: Colors
             <Img src={staticFile(plan.channelLogo!)} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
           </div>
         </div>
-        {plan.channelName && <OutlinedText text={plan.channelName} size={66} c={c} opacity={textIn(8)} scale={0.92 + 0.08 * textIn(8)} />}
-        {plan.outro?.tagline && <OutlinedText text={plan.outro.tagline} size={40} c={c} opacity={textIn(13)} />}
-        <div style={{ marginTop: 18 }}>
-          <FollowPill label={label} at={at + 14} scale={0.82} c={c} />
+        {f.wide ? <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 26 }}>{text}</div> : text}
+      </div>
+    </>
+  );
+};
+
+/** 16:9 "host" outro: speech bubble and follow pill in the left two thirds, the host standing in the right third. */
+const WideHostOutro: React.FC<TemplateProps & { at: number; label: string; text: string; c: Colors; f: Frame; bubble: number }> = ({ scene, plan, at, label, text, c, f, bubble }) => {
+  const frame = useCurrentFrame();
+  const { s } = f;
+  const t = f.b.text!, h = f.b.host!;
+  const size = Math.min(480 * s, h.width * 0.95, (h.height / 1.28) * 0.95);
+  return (
+    <>
+      <Dim at={at} />
+      <div style={{ ...abs(t), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 48 * s, pointerEvents: "none" }}>
+        <div style={{ position: "relative", width: 760 * s, opacity: Math.min(1, bubble * 2), transform: `scale(${(0.6 + 0.4 * bubble).toFixed(4)})`, transformOrigin: "85% 100%" }}>
+          <div style={{ background: c.offWhite, border: `${7 * s}px solid ${INK}`, borderRadius: 48 * s, padding: `${34 * s}px ${40 * s}px`, boxShadow: `0 ${10 * s}px 0 ${INK}`, fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: 60 * s, lineHeight: 1.1, color: INK, textAlign: "center" }}>
+            {text}
+          </div>
+          <div style={{ position: "absolute", right: -40 * s, bottom: 40 * s, width: 0, height: 0, borderTop: `${26 * s}px solid transparent`, borderBottom: `${26 * s}px solid transparent`, borderLeft: `${48 * s}px solid ${INK}` }} />
         </div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18 * s }}>
+          <FollowPill label={label} at={at + 10} scale={0.86 * s} c={c} />
+          {plan.channelName && <OutlinedText text={plan.channelName} size={42 * s} c={c} opacity={Math.min(1, Math.max(0, (frame - (at + 14)) / 6))} />}
+        </div>
+      </div>
+      <div style={{ position: "absolute", top: h.top + h.height - size * 1.28, left: h.left + (h.width - size) / 2, width: size, height: size * 1.28, pointerEvents: "none" }}>
+        <Character spec={plan.outro!.host!} frame={scene.startFrame + frame} sceneFrame={frame} enterAt={at} size={size} />
       </div>
     </>
   );
 };
 
 /** "host" style: the channel's host bounces in on the right and celebrates next to a speech bubble with the outro line. */
-const HostOutro: React.FC<TemplateProps & { at: number; label: string; text: string; c: Colors }> = ({ scene, plan, at, label, text, c }) => {
+const HostOutro: React.FC<TemplateProps & { at: number; label: string; text: string; c: Colors; f: Frame }> = ({ scene, plan, at, label, text, c, f }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const bubble = spring({ frame: Math.max(0, frame - (at + 6)), fps, config: { damping: 12, stiffness: 300, mass: 0.6 } });
+  if (f.wide) return <WideHostOutro scene={scene} plan={plan} at={at} label={label} text={text} c={c} f={f} bubble={bubble} />;
   return (
     <>
       <Dim at={at} />
@@ -243,7 +284,7 @@ const HostOutro: React.FC<TemplateProps & { at: number; label: string; text: str
   );
 };
 
-/** Cinematic 9:16 closing scene styled from the channel's style_bible.yaml (channels/<id>/); layout from channel.json `outro.style`. */
+/** Cinematic closing scene (9:16, or rearranged for 16:9) styled from the channel's style_bible.yaml (channels/<id>/); layout from channel.json `outro.style`. */
 export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -257,9 +298,11 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
     strokeCol: bible.captions.stroke_color,
     accentBtn: bible.character.palette.accent,
   };
+  const { boxes, wide, s } = frameOf(scene, plan);
+  const f: Frame = { b: boxes, wide, s };
   const style = resolveOutroStyle(plan);
-  if (style === "logo") return <LogoOutro scene={scene} plan={plan} at={at} label={label} c={c} />;
-  if (style === "host") return <HostOutro scene={scene} plan={plan} at={at} label={label} text={rawText} c={c} />;
+  if (style === "logo") return <LogoOutro scene={scene} plan={plan} at={at} label={label} c={c} f={f} />;
+  if (style === "host") return <HostOutro scene={scene} plan={plan} at={at} label={label} text={rawText} c={c} f={f} />;
 
   if (hasVisual(scene)) {
     const btnPop = spring({ frame: Math.max(0, frame - (at + 4)), fps, config: { damping: 13, stiffness: 340, mass: 0.6 } });
@@ -267,7 +310,7 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
       <>
         <Scrim />
         {/* Animated + FOLLOW CTA pill + simple channel name centered horizontally */}
-        <div style={{ position: "absolute", top: 1140, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
+        <div style={{ ...(wide ? abs(boxes.content!) : { position: "absolute", top: 1140, left: 0, right: 0 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
           <FollowPill label={label} at={at} c={c} />
           {plan.channelName && (
             <OutlinedText text={plan.channelName} size={52} c={c} opacity={frame < at + 7 ? 0 : Math.min(1, btnPop * 2.5)} scale={0.9 + 0.1 * btnPop} />
@@ -279,7 +322,7 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
 
   const pulse = 1 + 0.045 * Math.sin((frame - at) / 5);
   return (
-    <Content>
+    <Content region={boxes.content}>
       <Pop at={at}>
         <Card style={{ width: 860, minHeight: 300 }}>
           <FitText text={rawText} width={760} max={100} min={52} lines={3} />

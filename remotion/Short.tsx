@@ -3,7 +3,7 @@ import { AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, useCurrentFram
 import { Audio } from "@remotion/media";
 import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
-import { Captions } from "./captions/Captions";
+import { Captions, CaptionScrim } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
 import { followLabel } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
@@ -11,6 +11,7 @@ import { Illustration } from "./Illustration";
 import { GeoMap } from "./maps/GeoMap";
 import { Scene3D } from "./three/Scene3D";
 import { TEMPLATES } from "./templates";
+import { castRegion } from "./templates/boxes";
 import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
 import { evaluateCamera } from "./lib/camera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
@@ -114,7 +115,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           {scene.characters.length > 0 && (
             <CharacterCast
               characters={scene.characters}
-              frameWidth={width}
+              region={castRegion(scene.template, layout)}
+              orientation={layout.orientation}
               frame={scene.startFrame + frame}
               sceneFrame={frame}
               revealAt={revealAt}
@@ -148,6 +150,13 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
             opacity: 0.4,
             pointerEvents: "none",
           }}
+        />
+      )}
+      {layout.scrim && scene.role !== "outro" && (
+        <CaptionScrim
+          band={layout.captions}
+          ink={bible.captions.stroke_color}
+          opacity={Math.min(1, (scene.startFrame + frame) / Math.max(1, transDur))}
         />
       )}
       {scene.role !== "outro" && (
