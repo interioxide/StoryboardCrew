@@ -22,15 +22,21 @@ export function layoutFor(format: VideoFormat, styleBible?: StyleBible): PlanLay
   const left = Math.round(W * safe.left);
   const top = Math.round(H * safe.top);
   const contentW = W - left - Math.round(W * safe.right);
-  const contentH = H - top - Math.round(H * safe.bottom);
-  const capTop = Math.round(H * fs.captions.position_y_pct);
+  const safeBottom = H - Math.round(H * safe.bottom);
+  // Caption band: centred on position_y_pct, kept inside the title-safe bottom.
+  const capH = fs.captions.band_height_px ?? LANDSCAPE_DEFAULTS.captions.band_height_px!;
+  const capTop = Math.min(Math.round(H * fs.captions.position_y_pct - capH / 2), safeBottom - capH);
+  // The caption scrim starts half a band above the band (same as remotion/templates/boxes.ts scrimTop);
+  // content (default or a channel's) ends there, so template text never sits under the captions.
+  const scrimTop = capTop - Math.ceil(capH / 2);
+  const c = fs.content ?? { top, left, width: contentW, height: safeBottom - top };
   return {
     orientation: "landscape",
     headline: { top: band[0], left, width: contentW, height: band[1] - band[0] },
     stage: fs.stage,
-    content: fs.content ?? { top, left, width: contentW, height: contentH },
+    content: { ...c, height: Math.max(0, Math.min(c.top + c.height, scrimTop) - c.top) },
     mascot: fs.mascot ?? LANDSCAPE_DEFAULTS.mascot!,
-    captions: { top: capTop, left, right: left, height: H - capTop - Math.round(H * safe.bottom) },
+    captions: { top: capTop, left, right: left, height: capH },
     scrim: true,
   };
 }

@@ -18,7 +18,7 @@ const landscapeOverride = z.object({
     left: z.number().min(0).max(0.5),
     right: z.number().min(0).max(0.5),
   }).partial(),
-  captions: z.object({ position_y_pct: z.number().min(0.1).max(0.95) }).partial(),
+  captions: z.object({ position_y_pct: z.number().min(0.1).max(0.95), band_height_px: z.number().int().positive() }).partial(),
   headline_band: z.object({ y: range2 }).partial(),
   stage: region.partial(),
   content: region.partial(),

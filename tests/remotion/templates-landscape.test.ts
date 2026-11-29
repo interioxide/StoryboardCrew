@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
-import { templateBoxes, castRegion, textScale } from "../../remotion/templates/boxes.js";
+import { templateBoxes, castRegion, textScale, scrimTop, CAPTION_TYPE } from "../../remotion/templates/boxes.js";
+import { loadStyleBible } from "../../src/config/styleBible.js";
 import { LAYOUT_9x16, layoutFor } from "../../src/render/layout.js";
 import type { Region } from "../../src/render/types.js";
 
@@ -93,17 +94,43 @@ test("16:9 StatPop: number in the left half, label in the right half", () => {
 });
 
 test("16:9 boxes stay in the frame and above the caption scrim", () => {
-  const scrimTop = WIDE.captions.top - Math.ceil(WIDE.captions.height / 2);
+  const scrim = scrimTop(WIDE.captions);
   for (const t of ["timeline", "character-bullets", "comparison-split", "stat-pop", "title-card", "call-to-action", "host_plus_map"]) {
     for (const [name, r] of Object.entries(templateBoxes(t, WIDE))) {
       expect(inFrame(r), `${t}.${name}`).toBe(true);
-      expect(bottom(r), `${t}.${name}`).toBeLessThanOrEqual(scrimTop);
+      expect(bottom(r), `${t}.${name}`).toBeLessThanOrEqual(scrim);
     }
   }
-  const cast = castRegion("did-you-know", WIDE);
+  const cast = castRegion("did-you-know", WIDE)!;
   expect(inFrame(cast)).toBe(true);
-  expect(bottom(cast)).toBeLessThanOrEqual(scrimTop);
+  expect(bottom(cast)).toBeLessThanOrEqual(scrim);
   expect(cast.width).toBe(WIDE.content.width);
   expect(textScale({ width: 1920, height: 1080 })).toBe(1);
   expect(textScale({ width: 1280, height: 720 })).toBeCloseTo(720 / 1080);
+});
+
+test("16:9 caption band fits one line of the largest caption type, centred on position_y_pct, inside title-safe", () => {
+  const line = Math.max(...Object.values(CAPTION_TYPE).map(t => Math.ceil(t.fontSize * t.lineHeight) + 2 * t.padY));
+  const c = WIDE.captions;
+  expect(c.height).toBeGreaterThanOrEqual(line + 20); // one line plus 10 px above and below
+  expect(c.top + c.height / 2).toBeCloseTo(Math.round(1080 * 0.86), -1);
+  expect(c.top + c.height).toBeLessThanOrEqual(Math.round(1080 * (1 - 0.08)));
+});
+
+test("16:9 default content ends above the caption scrim; an overlapping channel override is cut there too", () => {
+  expect(bottom(WIDE.content)).toBe(scrimTop(WIDE.captions));
+  const sb = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
+  const over = layoutFor("landscape-16x9", { ...sb, formats: { "landscape-16x9": { content: { top: 100, left: 100, width: 1700, height: 960 } } } });
+  expect(over.content).toEqual({ top: 100, left: 100, width: 1700, height: scrimTop(over.captions) - 100 });
+  // templates draw straight into layout.content (no second clamp)
+  expect(templateBoxes("title-card", WIDE).content).toEqual(WIDE.content);
+});
+
+test("16:9 outro: the scene's cast stands in the side box, clear of the outro text; branded end cards skip it", () => {
+  const b = templateBoxes("call-to-action", WIDE);
+  expect(castRegion("call-to-action", WIDE)).toEqual(b.host);
+  expect(b.host!.left).toBeGreaterThanOrEqual(right(b.text!));
+  expect(castRegion("call-to-action", WIDE, true)).toBeNull();
+  // 9:16 keeps its strip whatever the outro
+  expect(castRegion("call-to-action", LAYOUT_9x16, true)).toEqual({ top: 760, left: 0, width: 1080, height: 540 });
 });

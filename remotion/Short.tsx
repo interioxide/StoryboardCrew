@@ -3,9 +3,9 @@ import { AbsoluteFill, Img, OffthreadVideo, Sequence, staticFile, useCurrentFram
 import { Audio } from "@remotion/media";
 import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
-import { Captions, CaptionScrim } from "./captions/Captions";
+import { Captions, CaptionScrim, HeadlineScrim } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
-import { followLabel } from "./lib/outro";
+import { followLabel, resolveOutroStyle } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
 import { Illustration } from "./Illustration";
 import { GeoMap } from "./maps/GeoMap";
@@ -46,6 +46,10 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const mouthShape = scene.mouthShapes?.[frame];
   const headAccentBob = scene.headAccentBob?.[frame] ?? 0;
   const speakingNow = mouthShape ? mouthShape !== "X" : isTalking((frame / fps) * 1000, scene.words);
+  const outroStyle = resolveOutroStyle(plan);
+  const cast = scene.characters.length > 0 ? castRegion(scene.template, layout, outroStyle === "logo" || outroStyle === "host") : null;
+  // 16:9 scrims fade in over the first transition at video start.
+  const scrimOpacity = Math.min(1, (scene.startFrame + frame) / Math.max(1, transDur));
 
   const visualContent = (
     <>
@@ -112,10 +116,10 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
               />
             </div>
           )}
-          {scene.characters.length > 0 && (
+          {cast && (
             <CharacterCast
               characters={scene.characters}
-              region={castRegion(scene.template, layout)}
+              region={cast}
               orientation={layout.orientation}
               frame={scene.startFrame + frame}
               sceneFrame={frame}
@@ -133,6 +137,9 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   return (
     <AbsoluteFill>
       {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
+      {layout.scrim && !cinematic && scene.role !== "outro" && (
+        <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
+      )}
       {showTemplate && Template && <Template scene={scene} plan={plan} />}
       {scene.fx?.map((fxName, idx) => (
         <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
@@ -156,7 +163,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
         <CaptionScrim
           band={layout.captions}
           ink={bible.captions.stroke_color}
-          opacity={Math.min(1, (scene.startFrame + frame) / Math.max(1, transDur))}
+          opacity={scrimOpacity}
         />
       )}
       {scene.role !== "outro" && (

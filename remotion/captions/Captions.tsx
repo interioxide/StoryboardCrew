@@ -4,6 +4,7 @@ import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 import type { PlanLayout, ScenePlan, PlanStyle } from "../../src/render/types.js";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { CAPTION_FONT, FONT, layoutOf, rgba } from "../theme";
+import { CAPTION_TYPE, scrimTop } from "../templates/boxes";
 
 /** Max opacity of the 16:9 caption scrim. */
 const SCRIM_MAX_OPACITY = 0.55;
@@ -17,7 +18,7 @@ export const CaptionScrim: React.FC<{ band: PlanLayout["captions"]; ink: string;
     style={{
       opacity,
       position: "absolute",
-      top: Math.max(0, band.top - Math.round(band.height / 2)),
+      top: Math.max(0, scrimTop(band)),
       left: 0,
       right: 0,
       bottom: 0,
@@ -26,6 +27,29 @@ export const CaptionScrim: React.FC<{ band: PlanLayout["captions"]; ink: string;
     }}
   />
 );
+
+/**
+ * Soft top gradient behind the 16:9 headline band (infographic presentation), the mirror of `CaptionScrim`:
+ * solid ink down to the headline's bottom edge, then fading out over half a headline height.
+ */
+export const HeadlineScrim: React.FC<{ band: PlanLayout["headline"]; ink: string; opacity?: number }> = ({ band, ink, opacity = 1 }) => {
+  const solid = band.top + band.height;
+  const height = solid + Math.ceil(band.height / 2);
+  return (
+    <div
+      style={{
+        opacity,
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        height,
+        pointerEvents: "none",
+        background: `linear-gradient(180deg, ${rgba(ink, SCRIM_MAX_OPACITY)} 0%, ${rgba(ink, SCRIM_MAX_OPACITY)} ${((solid / height) * 100).toFixed(2)}%, ${rgba(ink, 0)} 100%)`,
+      }}
+    />
+  );
+};
 
 /** Word-by-word captions driven by the channel's style_bible.yaml (channels/<id>/) (Montserrat Black, safe-zoned, *keyword* highlight). */
 export const Captions: React.FC<{
@@ -78,8 +102,8 @@ export const Captions: React.FC<{
             gap: "10px 26px",
             fontFamily: CAPTION_FONT,
             fontWeight: 900,
-            fontSize: 56,
-            lineHeight: 1.2,
+            fontSize: CAPTION_TYPE.cinematic.fontSize,
+            lineHeight: CAPTION_TYPE.cinematic.lineHeight,
             textAlign: "center",
             scale: String(0.92 + 0.08 * pop),
             pointerEvents: "none",
@@ -123,7 +147,7 @@ export const Captions: React.FC<{
         style={{
           position: "absolute", top, left, right, height,
           display: "flex", flexWrap: "wrap", justifyContent: "center", alignContent: "center", gap: "6px 18px",
-          fontFamily: FONT, fontWeight: 900, fontSize: 92, lineHeight: 1.15, textAlign: "center",
+          fontFamily: FONT, fontWeight: 900, fontSize: CAPTION_TYPE.infographic.fontSize, lineHeight: CAPTION_TYPE.infographic.lineHeight, textAlign: "center",
           scale: String(0.9 + 0.1 * pop),
         }}
       >
@@ -133,7 +157,7 @@ export const Captions: React.FC<{
             <span
               key={i}
               style={{
-                padding: "2px 16px",
+                padding: `${CAPTION_TYPE.infographic.padY}px 16px`,
                 borderRadius: 22,
                 backgroundColor: active ? style.textOutline : "transparent",
                 color: active ? scene.bgColor : style.textColor,

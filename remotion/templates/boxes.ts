@@ -8,14 +8,14 @@ export const textScale = (frame: { width: number; height: number }) => Math.min(
 const SPLIT = new Set(["comparison-split", "then-vs-now"]);
 const STUDIO = new Set(["host_plus_map", "host_plus_split", "host_plus_document", "host_plus_timeline", "full_cutaway", "size_comparison", "myth_vs_fact"]);
 
-/** Top of the 16:9 caption scrim (it starts half a caption band above the band). */
-export const scrimTop = (layout: PlanLayout) => layout.captions.top - Math.ceil(layout.captions.height / 2);
+/** Caption type per presentation (`Captions.tsx`); the 16:9 caption band (`band_height_px`) is sized to fit one line of the largest. */
+export const CAPTION_TYPE = {
+  infographic: { fontSize: 92, lineHeight: 1.15, padY: 2 },
+  cinematic: { fontSize: 56, lineHeight: 1.2, padY: 0 },
+} as const;
 
-/** 16:9 template area: `layout.content`, ended above the caption scrim so text never sits under captions. */
-function body(layout: PlanLayout): Region {
-  const c = layout.content;
-  return { ...c, height: Math.min(c.top + c.height, scrimTop(layout)) - c.top };
-}
+/** Top of the 16:9 caption scrim (it starts half a caption band above the band; `layoutFor` ends `content` here). */
+export const scrimTop = (captions: PlanLayout["captions"]) => captions.top - Math.ceil(captions.height / 2);
 
 /** `n` equal columns across `r`, named `${prefix}${i}`. */
 function columns(r: Region, n: number, prefix: string): Record<string, Region> {
@@ -63,7 +63,7 @@ export function templateBoxes(template: string, layout: PlanLayout, count = 4): 
     return base;
   }
 
-  const b = body(layout);
+  const b = layout.content;
   const band: Region = { top: h.top, left: h.left, width: h.width, height: Math.round(h.height * 2.5) };
   const base = { headline: h, content: b };
   if (template === "timeline") return { ...base, band, ...columns(band, count, "bandEvent"), track: b, ...columns(b, count, "event") };
@@ -92,12 +92,17 @@ export function templateBoxes(template: string, layout: PlanLayout, count = 4): 
   return base;
 }
 
-/** Where the character cast stands: the 9:16 strip above the captions, or in 16:9 the CharacterBullets third / a strip across `content` ending above the caption scrim. */
-export function castRegion(template: string, layout: PlanLayout): Region {
+/**
+ * Where the character cast stands: the 9:16 strip above the captions, or in 16:9 the CharacterBullets third,
+ * the outro's side box (clear of the outro text), or a strip across the lower part of `content`.
+ * `null`: no cast — a 16:9 branded end card (`endCard`: logo or host outro style) fills the frame with its own layout.
+ */
+export function castRegion(template: string, layout: PlanLayout, endCard = false): Region | null {
   if (layout.orientation === "portrait") return { top: 760, left: layout.stage.left, width: layout.stage.width, height: 540 };
   const boxes = templateBoxes(template, layout);
+  if (template === "call-to-action") return endCard ? null : boxes.host!;
   if (boxes.character) return boxes.character;
-  const b = body(layout);
+  const b = layout.content;
   const height = Math.round((b.height * 2) / 3);
   return { top: b.top + b.height - height, left: b.left, width: b.width, height };
 }

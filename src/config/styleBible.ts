@@ -53,7 +53,8 @@ export function safeZonePixels(bible: StyleBible) {
 export type FormatStyle = {
   canvas: { width: number; height: number };
   safe_zones: { top: number; bottom: number; left: number; right: number };
-  captions: { position_y_pct: number };
+  /** `position_y_pct`: 16:9 caption line centre; `band_height_px`: 16:9 caption band height (one caption line plus padding). */
+  captions: { position_y_pct: number; band_height_px?: number };
   headline_band: { y: [number, number] };
   stage: Region;
   content?: Region;
@@ -65,10 +66,12 @@ export type FormatStyle = {
 export const LANDSCAPE_DEFAULTS: FormatStyle = {
   canvas: { width: 1920, height: 1080 },
   safe_zones: { top: 0.05, bottom: 0.08, left: 0.04, right: 0.04 },
-  captions: { position_y_pct: 0.86 },
+  // 130 px: one line of the largest caption type (92 px × 1.15 + 4 px, see remotion/templates/boxes.ts CAPTION_TYPE) plus ~10 px each side.
+  captions: { position_y_pct: 0.86, band_height_px: 130 },
   headline_band: { y: [60, 220] },
   stage: { top: 0, left: 0, width: 1920, height: 1080 },
-  mascot: { left: 1450, top: 609, size: 300 },
+  // 300 px mascot, 20 px above the caption band
+  mascot: { left: 1450, top: 544, size: 300 },
   hook_max_seconds: 5,
 };
 
