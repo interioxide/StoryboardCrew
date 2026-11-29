@@ -3,7 +3,7 @@ import { loadStyleBible } from "../../src/config/styleBible.js";
 import { loadLicenseLedger } from "../../src/assets/licenses.js";
 import { contrastRatio, evaluateQa, formatQaReportMarkdown } from "../../src/qa/validate.js";
 import type { RenderPlan } from "../../src/render/types.js";
-import { LAYOUT_9x16 } from "../../src/render/layout.js";
+import { LAYOUT_9x16, layoutFor } from "../../src/render/layout.js";
 import type { ScriptJson } from "../../src/script/scriptJson.js";
 
 const styleBible = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
@@ -70,4 +70,41 @@ test("evaluateQa fails out-of-spec loudness, flash frequency, and missing asset 
   expect(report.passed).toBe(false);
   expect(report.checks.find(c => c.name === "Integrated LUFS")?.status).toBe("FAIL");
   expect(report.checks.find(c => c.name === "Asset Ledger & Attributions")?.status).toBe("FAIL");
+});
+
+// --- per-format targets
+test("9:16 QA report is unchanged", () => {
+  expect(formatQaReportMarkdown(evaluateQa(sampleInputs()))).toMatchSnapshot();
+});
+
+function wideInputs(probe: Partial<ReturnType<typeof sampleInputs>["probe"]> = {}, targetDurationSeconds: number | null = 180) {
+  const inp = sampleInputs();
+  inp.script = { ...inp.script, format: "landscape-16x9", ...(targetDurationSeconds ? { targetDurationSeconds } : {}) };
+  inp.plan = { ...inp.plan, format: "landscape-16x9", layout: layoutFor("landscape-16x9", styleBible), width: 1920, height: 1080 };
+  inp.probe = { ...inp.probe, width: 1920, height: 1080, durationSeconds: 150, ...probe };
+  return inp;
+}
+const check = (r: ReturnType<typeof evaluateQa>, name: string) => r.checks.find(c => c.name === name)!;
+
+test("16:9 resolution target is 1920×1080", () => {
+  const r = evaluateQa(wideInputs());
+  expect(check(r, "Resolution")).toMatchObject({ status: "PASS", detail: "1920×1080 (target 1920×1080)" });
+  expect(check(evaluateQa(wideInputs({ width: 1080, height: 1920 })), "Resolution").status).toBe("FAIL");
+});
+
+test("16:9 caption check uses the 16:9 caption line and safe band", () => {
+  const c = check(evaluateQa(wideInputs()), "Caption & UI Clearance");
+  expect(c.status).toBe("PASS");
+  expect(c.detail).toBe(`Captions y=${Math.round(1080 * 0.86)}px within safe band [54..994]px, right margin 4%`);
+});
+
+test("16:9 duration has no Shorts 60 s cap: it uses targetDurationSeconds", () => {
+  const r = evaluateQa(wideInputs());
+  expect(check(r, "Duration")).toMatchObject({ status: "PASS", detail: "150.0s (target 117–180s, hard cap 180s)" });
+  expect(check(evaluateQa(wideInputs({ durationSeconds: 190 })), "Duration").status).toBe("FAIL");
+  // a 16:9 target of 60 s is the video's own target, not the Shorts preset
+  expect(check(evaluateQa(wideInputs({ durationSeconds: 50 }, 60)), "Duration").detail).toBe("50.0s (target 39–60s, hard cap 60s)");
+  // no target (validate requires one): no cap is assumed
+  const none = check(evaluateQa(wideInputs({ durationSeconds: 300 }, null)), "Duration");
+  expect(none).toMatchObject({ status: "WARN", detail: "300.0s (no targetDurationSeconds; 16:9 has no default cap)" });
 });

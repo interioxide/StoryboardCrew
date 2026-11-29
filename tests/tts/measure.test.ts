@@ -159,6 +159,20 @@ describe("channel resolution", () => {
     });
     expect(voices).toEqual([{ engine: "kokoro", id: "af_heart", speed: 1.1 }]);
   });
+  test("--full on a 16:9 brief uses the 16:9 hook limit (5 s)", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "mh-")), "v");
+    cpSync("tests/fixtures/video-ok", dir, { recursive: true });
+    const run = async () => {
+      const err: string[] = [];
+      const code = await main(["--full", join(dir, "script.md")], {
+        synth: () => fakeSynth, seconds: async () => 4.5, channel: id => loadChannel(`channels/${id}/channel.json`), log: () => {}, err: s => err.push(s),
+      });
+      return { code, err: err.filter(e => /hook is/.test(e)) };
+    };
+    expect(await run()).toEqual({ code: EXIT.OUT_OF_RANGE, err: ["hook is 4.50 s; limit 1.0–3.0 s"] });
+    writeFileSync(join(dir, "brief.md"), "Format: 16:9\n");
+    expect(await run()).toEqual({ code: EXIT.OK, err: [] });
+  });
   test("unknown --channel is bad input", async () => {
     const r = await runWith(["--channel", "nope", "Hi"]);
     expect(r.code).toBe(EXIT.BAD_INPUT);

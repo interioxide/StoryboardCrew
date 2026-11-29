@@ -87,7 +87,8 @@ export function buildPlan(
     script.scenes.map(s => s.role),
     script.targetDurationSeconds ?? 60,
   );
-  const loops = !script.scenes.some(s => s.role === "outro");
+  // Shorts loop back to the start (short last tail + follow badge); 16:9 videos never loop.
+  const loops = script.format !== "landscape-16x9" && !script.scenes.some(s => s.role === "outro");
   if (loops) tails[tails.length - 1] = Math.min(tails.at(-1)!, LOOP_TAIL);
 
   const sfxLead = styleBible?.audio.sfx_sync_lead_frames ?? 0;

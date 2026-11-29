@@ -2,9 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ChannelConfig } from "../config/channel.js";
-import { assertChannelExists, defaultChannelId, loadChannelBundle, pickVoice, readBriefVoice, resolveChannelId } from "../config/channels.js";
+import { assertChannelExists, briefFormat, defaultChannelId, loadChannelBundle, pickVoice, readBriefVoice, resolveChannelId } from "../config/channels.js";
+import type { StyleBible } from "../config/styleBibleTypes.js";
 import { parseScriptMd, narrationParts, computeNarrationHash } from "../script/scriptMd.js";
-import { countWords } from "../script/checks.js";
+import { countWords, hookLimits } from "../script/checks.js";
+import type { VideoFormat } from "../script/scriptJson.js";
 import { createSynthesizer, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
 import { createMeasureCache, MEASURE_CACHE_PATH, measureText, measureScript, type MeasureCache, type Seconds } from "../tts/measure.js";
 
@@ -14,6 +16,8 @@ export const EXIT = { OK: 0, OUT_OF_RANGE: 1, TTS_UNAVAILABLE: 2, BAD_INPUT: 3 }
 export type MeasureDeps = {
   /** Loads the channel with this id. */
   channel: (id: string) => ChannelConfig;
+  /** Loads the channel's style bible (16:9 hook limit); the built-in 16:9 defaults when absent. */
+  styleBible?: (id: string) => StyleBible;
   synth: (voice: ChannelConfig["voice"]) => Synthesizer;
   seconds?: Seconds;
   /** Durations already measured for this voice; unchanged parts skip TTS. */
@@ -31,6 +35,8 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
   let channel: ChannelConfig;
   let script: ReturnType<typeof parseScriptMd> | undefined;
   let text = "";
+  let format: VideoFormat | undefined;
+  let styleBible: StyleBible | undefined;
   try {
     let flagVoice: string | undefined;
     const vi = argv.indexOf("--voice");
@@ -59,6 +65,8 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
       if (flagVoice !== undefined) throw new Error("--voice can't be used with --full: put the voice in brief.md (Voice: <engine>:<id>)");
       const brief = argv[1] ? join(dirname(argv[1]), "brief.md") : "";
       channel = { ...channel, voice: pickVoice(channel, readBriefVoice(brief && existsSync(brief) ? readFileSync(brief, "utf8") : undefined)) };
+      format = argv[1] ? briefFormat(dirname(argv[1])) : undefined;
+      if (format === "landscape-16x9") styleBible = deps.styleBible?.(id);
     } else if (flagVoice !== undefined) {
       channel = { ...channel, voice: pickVoice(channel, readBriefVoice(`Voice: ${flagVoice}`)) };
     }
@@ -76,7 +84,7 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
     return EXIT.BAD_INPUT;
   }
 
-  const [lo, hi] = channel.limits.hookSeconds;
+  const [lo, hi] = hookLimits(channel, format, styleBible);
   const max = channel.limits.narrationMaxSeconds;
   const hookErr = (s: number) => `hook is ${f2(s)} s; limit ${f1(lo)}–${f1(hi)} s`;
   try {
@@ -107,6 +115,7 @@ export async function main(argv: string[], deps: MeasureDeps): Promise<number> {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   main(process.argv.slice(2), {
     channel: id => loadChannelBundle(id).channel,
+    styleBible: id => loadChannelBundle(id).styleBible,
     synth: voice => createSynthesizer(voice),
     cache: voice => createMeasureCache(MEASURE_CACHE_PATH, voice),
     log: console.log,

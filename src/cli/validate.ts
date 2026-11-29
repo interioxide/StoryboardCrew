@@ -63,8 +63,10 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   const rawFormat = (json as { format?: unknown } | null)?.format;
   const scriptFormat: VideoFormat = rawFormat === "landscape-16x9" ? "landscape-16x9" : "short-9x16";
   consistency.push(...formatConsistencyErrors(scriptFormat, briefFormat(dir)));
+  const bundle = loadVideoChannel(dir, channelsRoot);
   return [...consistency, ...checkScriptJson(json, {
-    channel: loadVideoChannel(dir, channelsRoot).channel,
+    channel: bundle.channel,
+    styleBible: bundle.styleBible,
     templates: loadTemplates(),
     scriptMd,
     researchMd,
@@ -98,7 +100,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
     const dir = dirname(path);
     const id = resolveChannelId(dir, deps.channelsRoot);
     deps.log(`channel: ${id}`);
-    const { channel } = loadVideoChannel(dir, deps.channelsRoot);
+    const { channel, styleBible } = loadVideoChannel(dir, deps.channelsRoot);
     const researchMd = read(join(dir, "research.md"));
     let errs: string[];
     if (path.endsWith(".md")) {
@@ -106,6 +108,8 @@ export function main(argv: string[], deps: ValidateDeps): number {
         channel,
         researchMd,
         targetDurationSeconds: readBriefDuration(dir),
+        format: briefFormat(dir),
+        styleBible,
       });
     } else {
       errs = validateScriptJsonFile(path, deps.channelsRoot);

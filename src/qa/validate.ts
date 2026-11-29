@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { StyleBible } from "../config/styleBibleTypes.js";
-import { safeZonePixels } from "../config/styleBible.js";
+import { formatStyle, safeZonePixels } from "../config/styleBible.js";
 import { checkAssetsLicensed, loadLicenseLedger, type LicenseEntry } from "../assets/licenses.js";
 import { detectSilenceGaps, measureLoudness, probe, type LoudnessStats, type Probe } from "../render/finish.js";
 import type { Run } from "../render/ffmpeg.js";
@@ -59,14 +59,18 @@ export type QaInputs = {
 export function evaluateQa(inp: QaInputs): QaReport {
   const { styleBible: b, probe: p, loudness, silenceGaps, plan, script, ledger } = inp;
   const checks: QaCheck[] = [];
+  // Targets for the plan's format (plans rendered before formats existed are 9:16).
+  const format = plan.format ?? "short-9x16";
+  const wide = format === "landscape-16x9";
+  const fs = formatStyle(b, format);
 
   // 1. Format
-  const resOk = p.width === b.canvas.width && p.height === b.canvas.height;
+  const resOk = p.width === fs.canvas.width && p.height === fs.canvas.height;
   checks.push({
     category: "Format",
     name: "Resolution",
     status: resOk ? "PASS" : "FAIL",
-    detail: `${p.width}×${p.height} (target ${b.canvas.width}×${b.canvas.height})`,
+    detail: `${p.width}×${p.height} (target ${fs.canvas.width}×${fs.canvas.height})`,
   });
   const fpsOk = p.fps === undefined || Math.abs(p.fps - b.canvas.short_fps_export) < 0.5 || Math.abs(p.fps - b.canvas.fps) < 0.5;
   checks.push({
@@ -75,21 +79,27 @@ export function evaluateQa(inp: QaInputs): QaReport {
     status: fpsOk && (!p.videoCodec || p.videoCodec === "h264") ? "PASS" : "FAIL",
     detail: `fps=${p.fps ?? plan.fps}, codec=${p.videoCodec ?? "h264"}`,
   });
-  const hardCap = script.targetDurationSeconds ?? 60;
-  const [minS, maxS] = script.targetDurationSeconds && script.targetDurationSeconds !== 60
-    ? [Math.round(hardCap * 0.65), hardCap]
-    : b.pacing.short_target_s;
-  const durStatus = p.durationSeconds > hardCap
-    ? "FAIL"
-    : p.durationSeconds >= minS && p.durationSeconds <= maxS
-      ? "PASS"
-      : "WARN";
-  checks.push({
-    category: "Format",
-    name: "Duration",
-    status: durStatus,
-    detail: `${p.durationSeconds.toFixed(1)}s (target ${minS}–${maxS}s, hard cap ${hardCap}s)`,
-  });
+  if (wide && !script.targetDurationSeconds) {
+    // 16:9 has no Shorts 60 s cap; validate requires targetDurationSeconds, so this is an old or hand-made script.
+    checks.push({ category: "Format", name: "Duration", status: "WARN", detail: `${p.durationSeconds.toFixed(1)}s (no targetDurationSeconds; 16:9 has no default cap)` });
+  } else {
+    const hardCap = script.targetDurationSeconds ?? 60;
+    // The Shorts length preset applies to 9:16 only; a 16:9 video is judged against its own target.
+    const [minS, maxS] = wide || (script.targetDurationSeconds && script.targetDurationSeconds !== 60)
+      ? [Math.round(hardCap * 0.65), hardCap]
+      : b.pacing.short_target_s;
+    const durStatus = p.durationSeconds > hardCap
+      ? "FAIL"
+      : p.durationSeconds >= minS && p.durationSeconds <= maxS
+        ? "PASS"
+        : "WARN";
+    checks.push({
+      category: "Format",
+      name: "Duration",
+      status: durStatus,
+      detail: `${p.durationSeconds.toFixed(1)}s (target ${minS}–${maxS}s, hard cap ${hardCap}s)`,
+    });
+  }
 
   // 2. Audio loudness & silence gaps
   if (loudness) {
@@ -188,14 +198,17 @@ export function evaluateQa(inp: QaInputs): QaReport {
   });
 
   // 5. Safe zones
-  const sz = safeZonePixels(b);
-  const capTop = Math.round(b.canvas.height * b.captions.position_y_pct);
+  const H = fs.canvas.height;
+  const sz = wide
+    ? { top: Math.round(H * fs.safe_zones.top), bottom: Math.round(H * (1 - fs.safe_zones.bottom)) }
+    : safeZonePixels(b);
+  const capTop = Math.round(H * fs.captions.position_y_pct);
   const capSafeOk = capTop >= sz.top && capTop < sz.bottom;
   checks.push({
     category: "Safe Zones",
     name: "Caption & UI Clearance",
     status: capSafeOk ? "PASS" : "FAIL",
-    detail: `Captions y=${capTop}px within safe band [${sz.top}..${sz.bottom}]px, right margin ${Math.round(b.safe_zones.right * 100)}%`,
+    detail: `Captions y=${capTop}px within safe band [${sz.top}..${sz.bottom}]px, right margin ${Math.round(fs.safe_zones.right * 100)}%`,
   });
 
   // 6. Captions max words + contrast

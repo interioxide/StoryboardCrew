@@ -4,6 +4,7 @@ import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
+import { loadStyleBible } from "../../src/config/styleBible.js";
 
 const dir = "tests/fixtures/video-ok";
 const channel = loadChannel("channels/wizzy-en/channel.json");
@@ -297,4 +298,28 @@ test("9:16 gets none of the 16:9 rules", () => {
   withIllus(j);
   const errs = checkScriptJson(j, { channel, templates, scriptMd: md, researchMd, readAsset: () => TALL_SVG });
   expect(errs.filter(m => /16:9/.test(m))).toEqual([]);
+});
+test("16:9 hook limit is the style bible's hook_max_seconds (5 s)", () => {
+  const hookErr = (s: number) => wideErrs(j => { j.hook.measuredSeconds = s; }).filter(e => /hook is .* s; limit/.test(e));
+  // the md Checks value must match measuredSeconds, so set both
+  const wide = (s: number) => {
+    const j = okJson(), md = approvedMd();
+    j.format = "landscape-16x9"; j.targetDurationSeconds = 120; j.hook.measuredSeconds = s; md.checks.hookSeconds = s;
+    return checkScriptJson(j, { channel, templates, scriptMd: md, researchMd }).filter(e => /hook is .* s; limit/.test(e));
+  };
+  expect(wide(4.5)).toEqual([]);
+  expect(wide(5.5)).toEqual(["script.md: hook is 5.50 s; limit 1.0–5.0 s", "hook is 5.50 s; limit 1.0–5.0 s"]);
+  expect(hookErr(2.64)).toEqual([]);
+  // a channel's formats.landscape-16x9.hook_max_seconds overrides the default
+  const sb = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
+  const j = okJson(), md = approvedMd();
+  j.format = "landscape-16x9"; j.targetDurationSeconds = 120; j.hook.measuredSeconds = 4.5; md.checks.hookSeconds = 4.5;
+  const strict = { ...sb, formats: { "landscape-16x9": { hook_max_seconds: 4 } } };
+  has(checkScriptJson(j, { channel, templates, scriptMd: md, researchMd, styleBible: strict }), /^hook is 4\.50 s; limit 1\.0–4\.0 s$/);
+});
+test("16:9 script.md hook limit (validate on script.md with Format: 16:9)", () => {
+  const md = draftMd();
+  md.checks.hookSeconds = 4.5;
+  expect(checkScriptMd(md, { channel, researchMd, format: "landscape-16x9" }).filter(e => /hook is/.test(e))).toEqual([]);
+  has(checkScriptMd(md, { channel, researchMd }), /hook is 4\.50 s; limit 1\.0–3\.0 s/);
 });

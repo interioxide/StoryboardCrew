@@ -3,7 +3,9 @@ import { actorJointErrors } from "./rigJoints.js";
 import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
 import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
-import { ScriptJsonSchema } from "./scriptJson.js";
+import { ScriptJsonSchema, type VideoFormat } from "./scriptJson.js";
+import type { StyleBible } from "../config/styleBibleTypes.js";
+import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { frameFor } from "../render/format.js";
 import { validateIllustrationPath, validateSvg } from "./svg.js";
@@ -41,8 +43,15 @@ export function checkHookText(text: string): string[] {
   return errs;
 }
 
-function hookRange(seconds: number, c: ChannelConfig): string[] {
+/** Hook length range: channel.json's for 9:16; for 16:9 the upper bound is the style bible's 16:9 `hook_max_seconds`. */
+export function hookLimits(c: ChannelConfig, format: VideoFormat = "short-9x16", styleBible?: StyleBible): [number, number] {
   const [lo, hi] = c.limits.hookSeconds;
+  if (format === "short-9x16") return [lo, hi];
+  return [lo, (styleBible ? formatStyle(styleBible, format) : LANDSCAPE_DEFAULTS).hook_max_seconds];
+}
+
+function hookRange(seconds: number, c: ChannelConfig, format?: VideoFormat, styleBible?: StyleBible): string[] {
+  const [lo, hi] = hookLimits(c, format, styleBible);
   return seconds < lo || seconds > hi ? [`hook is ${f2(seconds)} s; limit ${f1(lo)}–${f1(hi)} s`] : [];
 }
 
@@ -79,7 +88,7 @@ function sourcesInResearch(sources: string[], where: string, researchMd: string)
 
 export function checkScriptMd(
   s: ParsedScript,
-  ctx: { channel: ChannelConfig; researchMd: string; targetDurationSeconds?: number },
+  ctx: { channel: ChannelConfig; researchMd: string; targetDurationSeconds?: number; format?: VideoFormat; styleBible?: StyleBible },
 ): string[] {
   const c = ctx.channel;
   const errs: string[] = [...checkHookText(s.hook)];
@@ -96,7 +105,7 @@ export function checkScriptMd(
   } else if (s.narrationHash !== computeNarrationHash(s) || measuredWords !== n) {
     errs.push("Checks are stale (narration changed since it was measured) — re-run: npm run measure-hook -- --full <script.md> and copy its output into ## Checks");
   } else {
-    errs.push(...hookRange(hookSeconds, c), ...narrationLimit(narrationSeconds, c, ctx.targetDurationSeconds));
+    errs.push(...hookRange(hookSeconds, c, ctx.format, ctx.styleBible), ...narrationLimit(narrationSeconds, c, ctx.targetDurationSeconds));
   }
   return errs;
 }
@@ -110,6 +119,8 @@ export function checkScriptJson(
     researchMd: string;
     readAsset?: (relPath: string) => string | null;
     targetDurationSeconds?: number;
+    /** The channel's style bible (16:9 hook limit); built-in 16:9 defaults when absent. */
+    styleBible?: StyleBible;
   },
 ): string[] {
   const parsed = ScriptJsonSchema.safeParse(j);
@@ -120,12 +131,12 @@ export function checkScriptJson(
   const targetDur = d.targetDurationSeconds ?? ctx.targetDurationSeconds;
   const errs: string[] = [];
 
-  errs.push(...checkScriptMd(md, { ...ctx, targetDurationSeconds: targetDur }).map(e => `script.md: ${e}`));
+  errs.push(...checkScriptMd(md, { ...ctx, targetDurationSeconds: targetDur, format: d.format }).map(e => `script.md: ${e}`));
   if (md.status !== "approved") errs.push(`script.md is not approved (Status: ${md.status})`);
   if (d.voice !== c.voice.id) errs.push(`voice "${d.voice}" does not match channel.json voice "${c.voice.id}"`);
 
   // hook
-  errs.push(...checkHookText(d.hook.text), ...hookRange(d.hook.measuredSeconds, c));
+  errs.push(...checkHookText(d.hook.text), ...hookRange(d.hook.measuredSeconds, c, d.format, ctx.styleBible));
   if (md.checks.hookSeconds !== undefined && Math.abs(d.hook.measuredSeconds - md.checks.hookSeconds) > 0.005)
     errs.push(`hook.measuredSeconds (${f2(d.hook.measuredSeconds)}) does not match script.md Checks hookSeconds (${f2(md.checks.hookSeconds)})`);
   errs.push(...narrationLimit(d.narrationSeconds, c, targetDur));

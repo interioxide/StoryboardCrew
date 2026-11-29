@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { buildPlan } from "../../src/render/plan.js";
+import { buildPlan, LOOP_TAIL } from "../../src/render/plan.js";
 import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
 import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
@@ -46,4 +46,29 @@ test("landscape layout is pinned", () => {
     captions: { top: 929, left: 77, right: 77, height: 65 },
     scrim: true,
   });
+});
+
+// --- Shorts-only behaviour is off for 16:9 (no loop tail, no follow badge)
+const planWith = (format: string, mut: (j: any) => void) => {
+  const j = { ...raw(), format };
+  mut(j);
+  const script = ScriptJsonSchema.parse(j);
+  return buildPlan(script, DEFAULT_STYLE, audioFor(script), null, {}, "Wizzy");
+};
+const lastTailFrames = (p: ReturnType<typeof planWith>) => p.scenes.at(-1)!.durationFrames - p.scenes.at(-1)!.audioFrames;
+
+test("16:9 plan with an outro has no follow badge and a normal last tail", () => {
+  const p = planWith("landscape-16x9", j => { j.targetDurationSeconds = 120; });
+  expect(p.followBadge).toBeUndefined();
+  expect(lastTailFrames(p)).toBeGreaterThan(Math.ceil(LOOP_TAIL * 30));
+});
+
+test("16:9 plan never loops, even without an outro scene", () => {
+  const p = planWith("landscape-16x9", j => { j.scenes.pop(); j.targetDurationSeconds = 120; });
+  expect(p.followBadge).toBeUndefined();
+  expect(lastTailFrames(p)).toBeGreaterThan(Math.ceil(LOOP_TAIL * 30));
+  // 9:16 without an outro still loops with the follow badge
+  const q = planWith("short-9x16", j => { j.scenes.pop(); });
+  expect(q.followBadge?.text).toBe("Wizzy");
+  expect(lastTailFrames(q)).toBeLessThanOrEqual(Math.ceil(LOOP_TAIL * 30));
 });
