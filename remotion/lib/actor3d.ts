@@ -35,6 +35,8 @@ export type ActorPose2D3D = {
   mouthHeight: number;
   mouthOpen: boolean;
   mouthMood: "neutral" | "smile" | "frown" | "open";
+  /** Whole-body bend (−0.25..0.25): the torso top shifts sideways by lineOfAction × 0.6. */
+  lineOfAction: number;
 };
 
 export const SLOT_X: Record<CharacterSpec["position"], number> = {
@@ -176,6 +178,16 @@ type ActionPosture = {
   headTilt: number;
 };
 
+const LINE_OF_ACTION: Partial<Record<ActorAction, number>> = {
+  sneak: 0.22,
+  lean: 0.18,
+  collapse: -0.2,
+  celebrate: -0.12,
+  celebrating: -0.12,
+  shocked: -0.1,
+  gasp: -0.1,
+};
+
 function postureForAction(action: ActorAction, tSec: number, strideSwing: number): ActionPosture {
   const sway = Math.sin(tSec * 1.9) * 0.04;
   const gentlePulse = Math.sin(tSec * 2.6) * 0.07;
@@ -267,6 +279,7 @@ export function evaluateActorPose(
   const armRRot = lerp(pPrev.armR, pCurr.armR, b);
   const elbowRRot = lerp(pPrev.elbowR, pCurr.elbowR, b);
   const actionHeadTilt = lerp(pPrev.headTilt, pCurr.headTilt, b);
+  const lineOfAction = lerp(LINE_OF_ACTION[state.prevAction] ?? 0, LINE_OF_ACTION[state.action] ?? 0, b);
 
   // Subtle organic breathing and calm head micro-motion (no rapid nodding).
   const breathScaleY = 1 + Math.sin(tSec * 1.8) * 0.012;
@@ -370,6 +383,7 @@ export function evaluateActorPose(
     mouthHeight,
     mouthOpen,
     mouthMood,
+    lineOfAction,
   };
 }
 

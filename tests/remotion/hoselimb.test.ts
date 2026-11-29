@@ -1,0 +1,33 @@
+import { test, expect } from "vitest";
+import { hoseLimbPoints } from "../../remotion/lib/hoseLimb.js";
+import { evaluateActor3d, evaluateActorPose } from "../../remotion/lib/actor3d.js";
+import type { CharacterSpec } from "../../src/script/scriptJson.js";
+
+test("a straight hose limb is collinear and ends exactly at the forward-kinematics hand point", () => {
+  const pts = hoseLimbPoints([0.4, 0.8], 0, 0, 0.34, 0.38);
+  expect(pts).toHaveLength(13);
+  const last = pts.at(-1)!;
+  expect(last[0]).toBeCloseTo(0.4, 6);
+  expect(last[1]).toBeCloseTo(0.8 - 0.34 - 0.38, 6);
+  for (const [x] of pts) expect(x).toBeCloseTo(0.4, 6);
+});
+
+test("a bent elbow curves the limb away from the straight chord", () => {
+  const pts = hoseLimbPoints([0, 0], 0, 1.2, 0.34, 0.38);
+  const a = pts[0]!;
+  const b = pts.at(-1)!;
+  const m = pts[6]!;
+  // distance from midpoint to chord a-b
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const dist = Math.abs(dy * (m[0] - a[0]) - dx * (m[1] - a[1])) / Math.hypot(dx, dy);
+  expect(dist).toBeGreaterThan(0.02);
+  expect(pts[0]).toEqual([0, 0]);
+});
+
+test("sneaking bends the whole body along a line of action", () => {
+  const spec: CharacterSpec = { role: "citizen", expression: "neutral", action: "sneak", prop: "none", position: "center" };
+  const pose = evaluateActorPose(evaluateActor3d(spec, 10, 90, 30), 0.3, false);
+  expect(pose.lineOfAction).toBeGreaterThan(0.2);
+  const stand = evaluateActorPose(evaluateActor3d({ ...spec, action: "standing" }, 10, 90, 30), 0.3, false);
+  expect(stand.lineOfAction).toBe(0);
+});

@@ -5,6 +5,7 @@ import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js"
 import { billboardYaw, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
+import { hoseLimbPoints, ribbonOutline } from "../lib/hoseLimb";
 import { isBlinking } from "../lib/motion";
 
 const INK = "#1D1D1F";
@@ -94,6 +95,46 @@ const Flat2DPart: React.FC<{
     </group>
   );
 };
+
+/** Curved rubber-hose limb: a flat ribbon along a Bézier centreline with an ink ribbon behind it. */
+const HoseLimb: React.FC<{
+  root: [number, number];
+  upperRot: number;
+  lowerRot: number;
+  upperLen: number;
+  lowerLen: number;
+  width: number;
+  color: string;
+  z: number;
+}> = ({ root, upperRot, lowerRot, upperLen, lowerLen, width, color, z }) => {
+  const shading = React.useContext(ShadingContext);
+  const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
+  // Rebuild only when the pose changes by ≥0.01 rad.
+  const r1 = Math.round(upperRot * 100) / 100;
+  const r2 = Math.round(lowerRot * 100) / 100;
+  const [fillGeo, inkGeo] = useMemo(() => {
+    const pts = hoseLimbPoints(root, r1, r2, upperLen, lowerLen);
+    const shape = (w: number) => new THREE.ShapeGeometry(new THREE.Shape(ribbonOutline(pts, w).map(([x, y]) => new THREE.Vector2(x, y))));
+    return [shape(width), shape(width + OUTLINE_PAD * 2)];
+  }, [root[0], root[1], r1, r2, upperLen, lowerLen, width]);
+  return (
+    <group position={[0, 0, z]}>
+      <mesh geometry={inkGeo} position={[0, 0, -0.006]} castShadow>
+        <meshStandardMaterial color={INK} roughness={0.95} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={fillGeo} castShadow>
+        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
+      </mesh>
+    </group>
+  );
+};
+
+/** End point of a two-bone limb (forward kinematics, rig angle convention). */
+function limbEnd(root: [number, number], a1: number, a2: number, l1: number, l2: number): [number, number] {
+  const ex = root[0] + l1 * Math.sin(a1);
+  const ey = root[1] - l1 * Math.cos(a1);
+  return [ex + l2 * Math.sin(a1 + a2), ey - l2 * Math.cos(a1 + a2)];
+}
 
 const CurvedMouth2D: React.FC<{
   mood: "neutral" | "smile" | "frown" | "open";
@@ -254,6 +295,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const isSuit = spec.costume === "suit" || (!spec.costume && (spec.role === "executive" || spec.role === "leader"));
   const isLabcoat = spec.costume === "labcoat";
 
+  // Line of action: shear the torso so its top (y ≈ 1.03) shifts by lineOfAction × 0.6; shoulders and head ride along.
+  const shearK = (pose.lineOfAction * 0.6) / 1.03;
+  const torsoShear = useMemo(() => new THREE.Matrix4().makeShear(0, 0, shearK, 0, 0, 0), [shearK]);
+  const shoulderShift = shearK * 0.82;
+  const headShift = shearK * 1.1;
+
   // Counter-rotate held prop so documents/gavels/signs stay naturally upright in hand.
   const propCounterRot = -(pose.torsoTiltZ + pose.armRRot + pose.elbowRRot);
 
@@ -270,28 +317,26 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       <group position={[0, state.y, 0]} rotation={[0, yaw, 0]} scale={[flipX, pose.breathScaleY, 1]}>
         {/* Legs (z = -0.025) — bottom stays anchored at y = 0.01 even during crouch/sneak/collapse */}
         <group position={[0, 0, 0]} scale={[1, Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}>
-          <group position={[-0.2, 0.92, -0.025]} rotation={[0, 0, pose.legLRot]}>
-            <Flat2DPart w={0.19} h={0.86} r={0.08} color="#1F2937" position={[0, -0.4, 0]} />
-            <Flat2DPart w={0.28} h={0.14} r={0.06} color="#111827" position={[0.04, -0.84, 0.015]} />
-          </group>
-          <group position={[0.2, 0.92, -0.025]} rotation={[0, 0, pose.legRRot]}>
-            <Flat2DPart w={0.19} h={0.86} r={0.08} color="#1F2937" position={[0, -0.4, 0]} />
-            <Flat2DPart w={0.28} h={0.14} r={0.06} color="#111827" position={[0.04, -0.84, 0.015]} />
-          </group>
+          {([[-0.2, pose.legLRot], [0.2, pose.legRRot]] as const).map(([hx, rot]) => {
+            const knee = -0.5 * rot;
+            const foot = limbEnd([hx, 0.92], rot, knee, 0.42, 0.42);
+            return (
+              <group key={hx}>
+                <HoseLimb root={[hx, 0.92]} upperRot={rot} lowerRot={knee} upperLen={0.42} lowerLen={0.42} width={0.15} color="#1F2937" z={-0.025} />
+                <Flat2DPart w={0.28} h={0.14} r={0.06} color="#111827" position={[foot[0] + 0.04, foot[1] + 0.02, -0.01]} />
+              </group>
+            );
+          })}
         </group>
 
         {/* Upper body pivoted at hips (lowers with crouch while shoes stay grounded) */}
         <group position={[0, Math.max(0.64, 0.92 + pose.bodyOffsetY), 0]} rotation={[0, 0, pose.torsoTiltZ]}>
-          {/* Left Arm — 2-segment articulated (upper arm + elbow + forearm + hand, z = -0.05) */}
-          <group position={[-0.46, 0.82, -0.05]} rotation={[0, 0, pose.armLRot]}>
-            <Flat2DPart w={0.18} h={0.4} r={0.08} color={outfit} position={[0, -0.17, 0]} />
-            <group position={[0, -0.34, 0.012]} rotation={[0, 0, pose.elbowLRot]}>
-              <Flat2DPart w={0.17} h={0.38} r={0.08} color={outfit} position={[0, -0.16, 0]} />
-              <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} position={[0, -0.38, 0.012]} />
-            </group>
-          </group>
+          {/* Left arm — curved hose sleeve + hand (z = -0.05) */}
+          <HoseLimb root={[-0.46 + shoulderShift, 0.82]} upperRot={pose.armLRot} lowerRot={pose.elbowLRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={-0.05} />
+          <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} position={[...limbEnd([-0.46 + shoulderShift, 0.82], pose.armLRot, pose.elbowLRot, 0.34, 0.38), -0.038]} />
 
           {/* Torso (z = 0.0) */}
+          <group matrixAutoUpdate={false} matrix={torsoShear}>
           <group position={[0, 0.5, 0]}>
             <Flat2DPart w={0.88} h={1.06} r={0.24} color={rim.color} outline={false} castShadow={false} position={[rimX, 0, -0.012]} />
             <Flat2DPart w={0.88} h={1.06} r={0.24} color={outfit} />
@@ -313,21 +358,19 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {/* Neck (cleanly spaced at z = +0.026 so zero Z-fighting with torso) */}
             <Flat2DPart w={0.24} h={0.24} r={0.07} color={skin} position={[0, 0.56, 0.026]} />
           </group>
+          </group>
 
-          {/* Right Arm — 2-segment articulated (upper arm + elbow + forearm + hand + upright prop, z = +0.085) */}
-          <group position={[0.46, 0.82, 0.085]} rotation={[0, 0, pose.armRRot]}>
-            <Flat2DPart w={0.18} h={0.4} r={0.08} color={outfit} position={[0, -0.17, 0]} />
-            <group position={[0, -0.34, 0.015]} rotation={[0, 0, pose.elbowRRot]}>
-              <Flat2DPart w={0.17} h={0.38} r={0.08} color={outfit} position={[0, -0.16, 0]} />
-              <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} position={[0, -0.38, 0.015]} />
-              <group position={[0, -0.38, 0.03]} rotation={[0, 0, propCounterRot]}>
-                <HeldProp2D prop={spec.prop} />
-              </group>
+          {/* Right arm — curved hose sleeve + hand + upright held prop (z = +0.085) */}
+          <HoseLimb root={[0.46 + shoulderShift, 0.82]} upperRot={pose.armRRot} lowerRot={pose.elbowRRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={0.085} />
+          <group position={[...limbEnd([0.46 + shoulderShift, 0.82], pose.armRRot, pose.elbowRRot, 0.34, 0.38), 0.1]} rotation={[0, 0, pose.armRRot + pose.elbowRRot]}>
+            <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} />
+            <group position={[0, 0, 0.015]} rotation={[0, 0, propCounterRot]}>
+              <HeldProp2D prop={spec.prop} />
             </group>
           </group>
 
           {/* Head (z = +0.048) */}
-          <group position={[0, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ]}>
+          <group position={[headShift, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]}>
             {/* Ears behind head */}
             <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[-0.41, 0.42, -0.014]} />
             <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[0.41, 0.42, -0.014]} />
