@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
+import { checkEraAndTime } from "../script/era.js";
 import { buildPlan } from "../render/plan.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 
@@ -119,6 +120,10 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
         }
       }
     }
+  }
+  for (const e of checkEraAndTime(script)) {
+    deps.log(e);
+    failed++;
   }
   if (failed) return 1;
 

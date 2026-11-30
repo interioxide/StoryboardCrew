@@ -234,6 +234,7 @@ const wideFixture = () => {
   const j = JSON.parse(readFileSync(p, "utf8"));
   j.format = "landscape-16x9";
   j.targetDurationSeconds = 45;
+  j.metadata.hashtags = ["#history", "#london", "#GreatFireOfLondon"];
   writeFileSync(p, JSON.stringify(j, null, 2));
   return p;
 };

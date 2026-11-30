@@ -6,22 +6,61 @@ import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson
 
 const INK = "#1D1D1F";
 
+function wrapSignLines(text: string): string[] {
+  const clean = text.trim();
+  if (clean.length <= 18 || !clean.includes(" ")) return [clean];
+  const words = clean.split(/\s+/);
+  let bestIdx = 1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const l1 = words.slice(0, i).join(" ").length;
+    const l2 = words.slice(i).join(" ").length;
+    const diff = Math.abs(l1 - l2);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i;
+    }
+  }
+  return [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
+}
+
+/** True when a #RRGGBB background is dark enough to need crisp light text. */
+function isDarkHex(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const n = parseInt(m[1]!, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) < 135;
+}
+
 function makeSignTexture(text: string, bg: string): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 192;
+  canvas.width = 768;
+  canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (ctx) {
+    const dark = isDarkHex(bg);
+    const fg = dark ? "#F8FAFC" : INK;
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 14;
-    ctx.strokeRect(7, 7, canvas.width - 14, canvas.height - 14);
-    ctx.fillStyle = INK;
-    ctx.font = "900 54px sans-serif";
+    ctx.strokeStyle = dark ? "rgba(248,250,252,0.55)" : INK;
+    ctx.lineWidth = 18;
+    ctx.strokeRect(9, 9, canvas.width - 18, canvas.height - 18);
+    ctx.fillStyle = fg;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, canvas.width / 2, canvas.height / 2, canvas.width - 48);
+    const lines = wrapSignLines(text);
+    const maxW = canvas.width - 72;
+    if (lines.length === 1) {
+      ctx.font = "900 72px sans-serif";
+      ctx.fillText(lines[0]!, canvas.width / 2, canvas.height / 2, maxW);
+    } else {
+      ctx.font = "900 54px sans-serif";
+      ctx.fillText(lines[0]!, canvas.width / 2, canvas.height * 0.36, maxW);
+      ctx.fillText(lines[1]!, canvas.width / 2, canvas.height * 0.68, maxW);
+    }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -114,24 +153,38 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
 export const SetPieces: React.FC<{
   setPieces: SetPieceSpec[];
   frame: number;
+  durationFrames?: number;
   fps: number;
   revealAt: number;
-}> = ({ setPieces }) => (
-  <>
-    {setPieces.map((piece, i) => {
-      const sc = Math.max(0.001, piece.scale ?? 1);
-      return (
-        <group
-          key={`${piece.name}-${i}`}
-          position={piece.pos}
-          rotation={[0, piece.rotY ?? 0, 0]}
-          scale={[sc, sc, sc]}
-        >
-          {piece.parts.map((part, pi) => (
-            <SetPiecePart key={pi} part={part} />
-          ))}
-        </group>
-      );
-    })}
-  </>
-);
+}> = ({ setPieces, frame, durationFrames = 1 }) => {
+  const pct = durationFrames > 1 ? frame / (durationFrames - 1) : 0;
+  return (
+    <>
+      {setPieces.map((piece, i) => {
+        if (piece.revealAtPct !== undefined && pct < piece.revealAtPct) return null;
+        if (piece.hideAtPct !== undefined && pct >= piece.hideAtPct) return null;
+        const sc = Math.max(0.001, piece.scale ?? 1);
+        let sy = sc;
+        if (piece.revealAtPct !== undefined) {
+          const startF = piece.revealAtPct * Math.max(1, durationFrames - 1);
+          const t = Math.max(0, Math.min(1, (frame - startF) / 10));
+          // Smooth cubic ease-out rise from the ground on cue
+          const ease = 1 - Math.pow(1 - t, 3);
+          sy = Math.max(0.001, sc * ease);
+        }
+        return (
+          <group
+            key={`${piece.name}-${i}`}
+            position={piece.pos}
+            rotation={[0, piece.rotY ?? 0, 0]}
+            scale={[sc, sy, sc]}
+          >
+            {piece.parts.map((part, pi) => (
+              <SetPiecePart key={pi} part={part} />
+            ))}
+          </group>
+        );
+      })}
+    </>
+  );
+};

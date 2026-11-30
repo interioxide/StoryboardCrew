@@ -44,12 +44,50 @@ function ctaIssues(text: string): string[] {
   return [...text.matchAll(re)].map(([all]) => `"${all}": use Tagalog affixes, e.g. "I-like, i-share at i-follow" (${GUIDE} §10)`);
 }
 
+const COUNTABLE_TL_NOUNS =
+  "bansa|taon|buwan|araw|oras|minuto|segundo|pulis|tao|bahay|barko|isla|lungsod|bayan|probinsya|lalawigan|sundalo|estudyante|pamilya|kumpanya|kompanya|proyekto|kaso|beses|piso";
+
+/** Numbers written as digits before a Tagalog noun need the linker "na": "182 na bansa", not "182 bansa". */
+function numberLinkerIssues(text: string): string[] {
+  const re = new RegExp(`(?<![#$€£₱\\p{L}\\d-])(\\d{1,3}(?:,\\d{3})*)[ \\t]+(${COUNTABLE_TL_NOUNS})(?![\\p{L}-])`, "giu");
+  const out: string[] = [];
+  for (const m of text.matchAll(re)) {
+    const [all, num, noun] = m as unknown as [string, string, string];
+    // Skip 4-digit years (e.g. 1951..2099) if ever matched without comma
+    const numericVal = Number(num.replace(/,/g, ""));
+    if (!num.includes(",") && numericVal >= 1000 && numericVal <= 2099) continue;
+    out.push(`"${all}": add the Tagalog linker "na" between a number and a Tagalog noun: "${num} na ${noun}" (${GUIDE} §7)`);
+  }
+  return out;
+}
+
 /** Grammar issues in one piece of Tagalog text. */
 export function tagalogIssues(text: string): string[] {
-  return [...particleIssues(text), ...hyphenIssues(text), ...ctaIssues(text)];
+  return [...particleIssues(text), ...numberLinkerIssues(text), ...hyphenIssues(text), ...ctaIssues(text)];
+}
+
+const KNOWN_UNITS = new Set(["USD", "PHP", "SGD", "EUR", "GBP", "CEO", "CFO", "NBA", "USA", "DNA", "PDF", "AI", "TV", "OK", "AM", "PM", "PH", "SG"]);
+
+/** Flags unexplained 3–5 letter uppercase acronyms (like CPIB) when not introduced with "o <ACRONYM>" or "(<ACRONYM>)". */
+export function unexplainedAcronyms(fullText: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const m of fullText.matchAll(/\b([A-Z]{3,5})\b/g)) {
+    const ac = m[1]!;
+    if (KNOWN_UNITS.has(ac) || seen.has(ac)) continue;
+    seen.add(ac);
+    const explained = new RegExp(`(?:\\(${ac}\\)|\\bo\\s+${ac}\\b|\\bor\\s+${ac}\\b|\\bmeaning\\s+${ac}\\b)`, "i").test(fullText);
+    if (!explained) {
+      out.push(`acronym "${ac}" is used without spelling out its full meaning on first mention (e.g. "..., o ${ac}") (${GUIDE} §13)`);
+    }
+  }
+  return out;
 }
 
 /** Issues for several labelled texts, each prefixed with its label (e.g. "beat b2: …"). */
 export function tagalogWarnings(texts: [label: string, text: string][]): string[] {
-  return texts.flatMap(([label, text]) => tagalogIssues(text).map(i => `${label}: ${i}`));
+  const perText = texts.flatMap(([label, text]) => tagalogIssues(text).map(i => `${label}: ${i}`));
+  const narrationOnly = texts.filter(([label]) => label === "hook" || label.startsWith("beat ") || label.startsWith("scene ") && !label.includes("onScreenText")).map(([, t]) => t).join(" ");
+  const acro = narrationOnly ? unexplainedAcronyms(narrationOnly).map(i => `narration: ${i}`) : [];
+  return [...perText, ...acro];
 }

@@ -8,6 +8,7 @@ import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { parseTaggedNarration } from "./tags.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
+import { checkEraAndTime } from "./era.js";
 import { SLOT_X } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
 import { DRESSING_FOOTPRINT, WALL_DRESSING } from "../../remotion/lib/dressing.js";
@@ -221,6 +222,9 @@ export function checkScriptJson(
     }
   }
 
+  // era & time-of-day consistency (environments, props, dressing, practicals, character attire, lighting)
+  errs.push(...checkEraAndTime(d));
+
   // frozen narration
   const fromScenes = norm(d.scenes.map(s => s.narration).join(" "));
   const approved = norm(narrationParts(md).join(" "));
@@ -231,9 +235,69 @@ export function checkScriptJson(
   const maxTitle = d.format === "landscape-16x9" ? 100 : 70;
   if (m.title.length > maxTitle) errs.push(`metadata.title is ${m.title.length} chars; limit ${maxTitle}`);
   if (m.hashtags.length < 3 || m.hashtags.length > 5) errs.push(`metadata.hashtags has ${m.hashtags.length}; need 3–5`);
-  const tags = new Set(m.hashtags.map(h => h.toLowerCase()));
+  const alwaysLower = new Set(c.channel.hashtagsAlways.map(h => h.toLowerCase()));
+  const seenTags = new Set<string>();
+  const BANNED_HASHTAGS = new Set([
+    "#fyp", "#foryou", "#foryoupage", "#viral", "#trending", "#explore", "#explorepage",
+    "#reels", "#tiktok", "#youtubeshorts", "#video", "#watch", "#follow", "#like", "#subscribe",
+    "#random", "#funny", "#meme",
+  ]);
+  const storyText = [
+    d.topic,
+    m.title,
+    m.description.replace(/https?:\/\/\S+/g, " "),
+    ...d.scenes.map(s => s.narration),
+    ...d.scenes.flatMap(s => s.onScreenText ?? []),
+  ].join(" ");
+  const storyWords = new Set(
+    storyText
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter(w => w.length >= 3),
+  );
+  const storyCompact = storyText.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const isTopicGrounded = (rawTag: string): boolean => {
+    const body = rawTag.replace(/^#/, "");
+    const lower = body.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (lower.length < 3) return false;
+    if (storyWords.has(lower) || storyCompact.includes(lower)) return true;
+    // Split camelCase / snake_case / hyphenated compound tags (e.g. #AntiCorruption, #LeeKuanYew)
+    const parts = body
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/[_-]+/g, " ")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(p => p.length >= 3);
+    if (parts.length > 0 && parts.some(p => storyWords.has(p) || (p.length >= 4 && [...storyWords].some(sw => sw.startsWith(p) || p.startsWith(sw))))) {
+      return true;
+    }
+    return lower.length >= 4 && [...storyWords].some(sw => sw.startsWith(lower) || lower.startsWith(sw));
+  };
+
+  let topicTagCount = 0;
+  for (const h of m.hashtags) {
+    if (!/^#\S+$/.test(h)) errs.push(`metadata.hashtags "${h}" must start with # and have no spaces`);
+    const low = h.toLowerCase();
+    if (seenTags.has(low)) errs.push(`metadata.hashtags has duplicate tag ${h}`);
+    seenTags.add(low);
+    if (BANNED_HASHTAGS.has(low)) errs.push(`metadata.hashtags uses banned generic filler tag ${h}`);
+    if (d.format === "landscape-16x9" && low === "#shorts") {
+      errs.push("metadata.hashtags must not include #shorts on landscape-16x9 videos");
+    }
+    if (!alwaysLower.has(low)) {
+      if (!isTopicGrounded(h)) {
+        errs.push(`metadata.hashtags "${h}" is not related to the video topic/story`);
+      } else {
+        topicTagCount++;
+      }
+    }
+  }
   if (d.format !== "landscape-16x9") {
-    for (const h of c.channel.hashtagsAlways) if (!tags.has(h.toLowerCase())) errs.push(`metadata.hashtags is missing ${h}`);
+    for (const h of c.channel.hashtagsAlways) if (!seenTags.has(h.toLowerCase())) errs.push(`metadata.hashtags is missing ${h}`);
+  }
+  if (topicTagCount < 1) {
+    errs.push("metadata.hashtags must include at least 1 topic/story-specific hashtag beyond channel defaults");
   }
   const tw = words(m.thumbnailText).length;
   if (tw > MAX_THUMBNAIL_WORDS) errs.push(`metadata.thumbnailText is ${tw} words; limit ${MAX_THUMBNAIL_WORDS} (see docs/THUMBNAIL_GUIDE.md)`);
@@ -248,16 +312,28 @@ export function checkScriptJson(
 const STAND_MARGIN = 0.25;
 const STAND_MIN_TOP = 0.6;
 
-/** Ground points a character occupies: its start spot and every choreography waypoint. */
+/** Ground points a character occupies: its start spot, every choreography waypoint, and intermediate walk samples so pass-throughs are caught. */
 function groundPoints(ch: CharacterSpec): [number, number][] {
   const start: [number, number] = [ch.x ?? SLOT_X[ch.position], ch.z ?? 2.2];
-  return [start, ...(ch.choreography ?? []).map(b => [b.x, b.z] as [number, number])];
+  const pts: [number, number][] = [start];
+  const beats = ch.choreography ?? [];
+  for (let i = 0; i < beats.length; i++) {
+    const prev = i === 0 ? start : ([beats[i - 1]!.x, beats[i - 1]!.z] as [number, number]);
+    const curr: [number, number] = [beats[i]!.x, beats[i]!.z];
+    for (const frac of [0.25, 0.5, 0.75]) {
+      pts.push([prev[0] + (curr[0] - prev[0]) * frac, prev[1] + (curr[1] - prev[1]) * frac]);
+    }
+    pts.push(curr);
+  }
+  return pts;
 }
 
 const rotate = (x: number, z: number, a: number): [number, number] =>
   [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
 
-/** Name of the first set piece whose part (taller than 0.6 m) covers ground point (x, z), or null. */
+const STAND_MAX_BOTTOM = 2.5;
+
+/** Name of the first set piece whose solid part (between 0.6 m and 2.5 m height) covers ground point (x, z), or null. */
 function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null {
   for (const piece of pieces) {
     const sc = piece.scale ?? 1;
@@ -268,7 +344,8 @@ function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null
     for (const part of piece.parts) {
       const [w, h, d] = part.size;
       const top = piece.pos[1] + (part.pos[1] + h / 2) * sc;
-      if (top <= STAND_MIN_TOP) continue;
+      const bottom = piece.pos[1] + (part.pos[1] - h / 2) * sc;
+      if (top <= STAND_MIN_TOP || bottom >= STAND_MAX_BOTTOM) continue;
       const [px, pz] = rotate(lx - part.pos[0], lz - part.pos[2], -(part.rotY ?? 0));
       const m = STAND_MARGIN / sc;
       if (Math.abs(px) < w / 2 + m && Math.abs(pz) < d / 2 + m) return piece.name;
@@ -295,7 +372,7 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 
 const MAX_SHOT_SECONDS = 3;
 /** Indoor sets are one back wall; wide orbits swing past its ends. */
-const INDOOR_SETS = new Set(["office", "lab", "diner", "courtroom"]);
+const INDOOR_SETS = new Set(["office", "lab", "diner", "courtroom", "basilica", "dungeon", "castle-hall"]);
 const WIDE_ORBITS = new Set(["orbit-around", "orbit-reveal", "spiral-crane"]);
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
@@ -333,6 +410,20 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
         }
       }
     }
+  }
+  out.push(...shoutWarnings(parsed.data.scenes));
+  return out;
+}
+
+const SHOUT_RE = /\b(shout(s|ed|ing)?|yell(s|ed|ing)?|scream(s|ed|ing)?|roar(s|ed|ing)?|bellow(s|ed|ing)?|cr(y|ies|ied) out)\b/i;
+
+/** Scenes whose line says someone shouts/yells but no character (or reaction) uses the "shouting" expression. */
+export function shoutWarnings(scenes: { id: string; narration: string; characters?: { expression?: string; reactions?: { expression?: string }[] }[] }[]): string[] {
+  const out: string[] = [];
+  for (const sc of scenes) {
+    if (!SHOUT_RE.test(sc.narration)) continue;
+    const shouting = (sc.characters ?? []).some(c => c.expression === "shouting" || (c.reactions ?? []).some(r => r.expression === "shouting"));
+    if (!shouting) out.push(`scene ${sc.id}: the line says someone shouts/yells but no character has expression "shouting"`);
   }
   return out;
 }

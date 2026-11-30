@@ -189,3 +189,58 @@ test("bodyProportions: explicit builds differ; unset builds jitter per key withi
     expect(p.headScale).toBe(1);
   }
 });
+
+test("grounded locomotion modes (swim, sit, climb, fall) and documentary actions evaluate cleanly", () => {
+  const base = { role: "citizen", expression: "neutral", action: "standing", prop: "none", position: "center" } as CharacterSpec;
+  const swim = evaluateActorPose(
+    evaluateActor3d({ ...base, choreography: [{ atPct: 0, x: -2, z: 0, mode: "swim" }, { atPct: 1, x: 2, z: 0, mode: "swim" }] }, 30, 90, 30),
+    1.0,
+    false,
+  );
+  expect(swim.torsoTiltZ).toBeLessThan(-0.25);
+
+  const sit = evaluateActorPose(
+    evaluateActor3d({ ...base, choreography: [{ atPct: 0, x: 0, z: 0, mode: "sit" }, { atPct: 1, x: 0, z: 0, mode: "sit" }] }, 30, 90, 30),
+    1.0,
+    false,
+  );
+  expect(sit.legLRot).toBeGreaterThan(0.5);
+  expect(sit.kneeLRot).toBeLessThan(-0.5);
+
+  const shake = evaluateActorPose(evaluateActor3d({ ...base, action: "head_shake" }, 10, 90, 30), 0.3, false);
+  expect(Math.abs(shake.headShakeX)).toBeGreaterThan(0.01);
+
+  const salute = evaluateActorPose(evaluateActor3d({ ...base, action: "salute" }, 30, 90, 30), 1.0, false);
+  expect(salute.armRRot).toBeGreaterThan(1.2);
+  expect(salute.elbowRRot).toBeGreaterThan(1.2);
+
+  for (const action of ["nod", "write", "read", "carry", "row", "pray", "sigh"] as const) {
+    const p = evaluateActorPose(evaluateActor3d({ ...base, action }, 30, 90, 30), 1.0, false);
+    expect(Number.isFinite(p.armRRot)).toBe(true);
+    expect(Number.isFinite(p.kneeLRot)).toBe(true);
+  }
+
+  // Carry arms reach right (+1) for left-side carrier, and mirror left (-1) for right-side carrier
+  const carryRight = evaluateActorPose(evaluateActor3d({ ...base, action: "carry" }, 30, 90, 30), 1.0, false, undefined, 1);
+  const carryLeft = evaluateActorPose(evaluateActor3d({ ...base, action: "carry" }, 30, 90, 30), 1.0, false, undefined, -1);
+  expect(carryRight.armLRot).toBeGreaterThan(0);
+  expect(carryRight.armRRot).toBeGreaterThan(0);
+  expect(carryLeft.armLRot).toBeLessThan(0);
+  expect(carryLeft.armRRot).toBeLessThan(0);
+  expect(carryLeft.elbowLRot).toBeLessThan(0);
+  expect(carryLeft.elbowRRot).toBeLessThan(0);
+});
+
+test("a shouting character yells with a wide, pulsing open mouth even when not the narrator's voice", () => {
+  const spec = { role: "citizen", expression: "shouting", action: "standing", prop: "none", position: "center" } as unknown as CharacterSpec;
+  const st = evaluateActor3d(spec, 30, 90, 30);
+  const heights = [0.9, 1.0, 1.1, 1.2, 1.3, 1.4].map(t => evaluateActorPose(st, t, false));
+  for (const p of heights) {
+    expect(p.mouthOpen).toBe(true);
+    expect(p.mouthMood).toBe("open");
+    expect(p.mouthHeight).toBeGreaterThanOrEqual(0.11); // a big yell, wider than a surprised "o" (0.085)
+    expect(p.browTilt).toBeGreaterThan(0.2); // angry brows
+  }
+  const hs = heights.map(p => p.mouthHeight);
+  expect(Math.max(...hs) - Math.min(...hs)).toBeGreaterThan(0.025); // the mouth moves, not a frozen O
+});

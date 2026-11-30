@@ -82,7 +82,7 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[] }> = ({ pra
           return (
             <group key={i}>
               <pointLight position={p.pos} color={color} intensity={3 * k} distance={7} decay={1.5} />
-              <Glow pos={p.pos} color={color} size={1.6} />
+              <Glow pos={p.pos} color={color} size={0.7} opacity={0.32} />
             </group>
           );
         case "flashlight":

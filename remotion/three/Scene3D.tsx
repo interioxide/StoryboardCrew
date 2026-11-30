@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, evaluateActor3d, gazeTarget, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
 import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
@@ -31,6 +31,10 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "pov",
   "top-down",
   "foreground-ots",
+  "dolly-zoom",
+  "crash-zoom",
+  "zoom-out-shock",
+  "reaction-whip",
 ]);
 
 function applyCameraPose(camera: THREE.Camera, pose: ReturnType<typeof camera3dPose>) {
@@ -128,13 +132,19 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     // Frame the characters (CU/ECU with an explicit followTarget: only that one).
     const closeShot = sh.shot === "CU" || sh.shot === "ECU";
     const framed = closeShot && sh.followTarget && target ? states.filter((_, i) => characters[i] === target) : states;
-    const fit = framed.length ? frameSubjects(framed.map(st => [st.x, 0, st.z] as [number, number, number]), width / height) : undefined;
+    // A close-up frames the face, which sits at one end of a carried or lying body.
+    const framePt = (st: (typeof states)[number]): [number, number, number] => {
+      if (!closeShot) return [st.x, 0, st.z];
+      const h = headPoint(characters[states.indexOf(st)]!, st);
+      return [h[0], 0, h[2]];
+    };
+    const fit = framed.length ? frameSubjects(framed.map(framePt), width / height) : undefined;
     const pose = camera3dPose(sh.camera, Math.max(0, sf - startF), Math.max(2, endF - startF + 1), revealAt, {
       orientation,
       targetPos,
       secondaryPos,
       subject: fit?.subject,
-      ...(fit ? { minDistance: fit.minDistance, headY: 2.5 } : {}),
+      ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st))) } : {}),
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
       ...(INDOOR_ENVIRONMENTS.has(scene3d.environment) ? { backWallZ: -8.5 } : {}),
       shot: sh.shot,
@@ -174,30 +184,53 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const povHidden = active.camera === "pov" && !staticMode ? targetChar : undefined;
   const lieFlat = active.camera === "top-down" && !staticMode;
 
+  const eraFilter =
+    scene3d.era === "vintage"
+      ? "sepia(0.18) contrast(0.96) saturate(0.86)"
+      : scene3d.era === "ancient" || scene3d.era === "medieval" || scene3d.era === "renaissance" || scene3d.era === "early-modern"
+        ? "sepia(0.12) contrast(1.02) saturate(0.92)"
+        : undefined;
+
   return (
-    <div style={{ position: "absolute", inset: 0 }}>
+    <div style={{ position: "absolute", inset: 0, filter: eraFilter }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
         <CameraRig pose={pose} />
         <Environment3D
           environment={scene3d.environment}
           lighting={scene3d.lighting}
+          era={scene3d.era}
           accentColor={scene3d.accentColor}
           frame={gFrame}
         />
-        <Props3D props={scene3d.props} frame={sceneFrame} fps={fps} revealAt={revealAt} />
+        <Props3D props={scene3d.props} frame={sceneFrame} fps={fps} revealAt={revealAt} era={scene3d.era} />
         {scene3d.setPieces && scene3d.setPieces.length > 0 && (
-          <SetPieces setPieces={scene3d.setPieces} frame={sceneFrame} fps={fps} revealAt={revealAt} />
+          <SetPieces setPieces={scene3d.setPieces} frame={sceneFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
         )}
         {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}
         {characters.map((c, i) => {
           if (c === povHidden) return null;
           const gaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
+          let reachDir: -1 | 1 = 1;
+          if (actorStates[i].action === "carry") {
+            let nearestDx: number | undefined;
+            for (let j = 0; j < actorStates.length; j++) {
+              if (j === i || actorStates[j].action !== "carried") continue;
+              const dx = actorStates[j].x - actorStates[i].x;
+              if (nearestDx === undefined || Math.abs(dx) < Math.abs(nearestDx)) nearestDx = dx;
+            }
+            if (nearestDx !== undefined) {
+              reachDir = nearestDx < 0 ? -1 : 1;
+            } else if (gaze !== "camera") {
+              reachDir = gaze[0] < actorStates[i].x ? -1 : 1;
+            }
+          }
           const isSpeaker = shouldCharacterLipSync(c);
           return (
             <Character2D3D
               actorId={actorKey(c, i)}
               gaze={gaze}
+              reachDir={reachDir}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}

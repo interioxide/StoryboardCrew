@@ -53,8 +53,8 @@ const smootherstep = (t: number) => {
   const x = clamp01(t);
   return x * x * x * (x * (x * 6 - 15) + 10);
 };
-/** Blends S-curve ease-in-out with gentle linear carry so camera glides without stalling at scene edges. */
-const cinemaGlide = (p: number) => 0.32 * clamp01(p) + 0.68 * smootherstep(p);
+/** Strong S-curve ease-in-out with minimal linear carry so camera accelerates and settles instead of sliding linearly. */
+const cinemaGlide = (p: number) => 0.12 * clamp01(p) + 0.88 * smootherstep(p);
 
 const SHOT_ADJUST: Record<NonNullable<Scene3dSpec["shot"]>, { distScale: number; fovDelta: number }> = {
   ECU: { distScale: 0.58, fovDelta: -10 },
@@ -65,8 +65,8 @@ const SHOT_ADJUST: Record<NonNullable<Scene3dSpec["shot"]>, { distScale: number;
 
 /** Shot sizing when framing characters: `size` world units fill `frac` of the frame height. */
 const SHOT_FIT: Partial<Record<NonNullable<Scene3dSpec["shot"]>, { size: number; frac: number }>> = {
-  MS: { size: 2.7, frac: 0.52 },
-  CU: { size: 0.88, frac: 0.3 },
+  MS: { size: 2.7, frac: 0.6 },
+  CU: { size: 0.88, frac: 0.32 },
   ECU: { size: 0.88, frac: 0.5 },
 };
 
@@ -76,11 +76,18 @@ const DEFAULT_SHOT: Partial<Record<Scene3dSpec["camera"], NonNullable<Scene3dSpe
   "orbit-left": "MS", "orbit-right": "MS", "orbit-around": "MS", "orbit-reveal": "MS", "arc-push": "MS",
   "pan-left": "MS", "pan-right": "MS", "follow-actor": "MS", "chase-actor": "MS", "side-track": "MS",
   "two-shot": "MS", "over-the-shoulder": "MS", "close-up-push": "CU",
+  "tilt-up-reveal": "MS", "tilt-down-reveal": "MS", "pedestal-up": "MS", "impact-shake": "MS",
+  "whip-pan-right": "MS", "reaction-whip": "MS",
 };
 /** Moves whose lookAt follows the actors each frame. */
-const TRACKING = new Set<Scene3dSpec["camera"]>(["follow-actor", "chase-actor", "side-track", "close-up-push", "two-shot"]);
-/** Moves composed off-centre on purpose. */
-const NO_REAIM = new Set<Scene3dSpec["camera"]>(["over-the-shoulder"]);
+const TRACKING = new Set<Scene3dSpec["camera"]>([
+  "follow-actor", "chase-actor", "side-track", "close-up-push", "two-shot",
+  "dolly-zoom", "crash-zoom", "zoom-out-shock", "reaction-whip",
+]);
+/** Moves composed off-centre or whipping between two actors on purpose. */
+const NO_REAIM = new Set<Scene3dSpec["camera"]>(["over-the-shoulder", "reaction-whip"]);
+/** Vertical reveal moves whose lookAt.y delta must survive portrait headroom framing. */
+const PRESERVE_VERTICAL = new Set<Scene3dSpec["camera"]>(["tilt-up-reveal", "tilt-down-reveal", "pedestal-up"]);
 
 /** Portrait headroom: head centre at 1/3 from the top of the frame. */
 const HEAD_NDC_Y = 1 / 3;
@@ -173,7 +180,8 @@ export function camera3dPose(
       fov = 47;
       break;
     case "orbit-left": {
-      const a = 0.26 - glide * 0.50;
+      // Keep orbit within ±16° so flat 2D characters never read paper-thin from the side.
+      const a = 0.24 - glide * 0.46;
       pos = around(a, 14.0, 3.15);
       lookAt = [cx, 2.0, cz];
       fov = 46;
@@ -181,11 +189,115 @@ export function camera3dPose(
       break;
     }
     case "orbit-right": {
-      const a = -0.26 + glide * 0.50;
+      const a = -0.24 + glide * 0.46;
       pos = around(a, 14.0, 3.15);
       lookAt = [cx, 2.0, cz];
       fov = 46;
       roll = -0.016 * Math.sin(p * Math.PI);
+      break;
+    }
+    case "snap-zoom": {
+      // Sharp fast punch-in over first 28% with slight overshoot & settle (great for big numbers like $400K / #120).
+      const snap = p < 0.28
+        ? smootherstep(p / 0.28) * 1.06
+        : 1.06 - 0.06 * smootherstep((p - 0.28) / 0.22);
+      pos = [tx * 0.35, 2.55, 14.4 - snap * 4.4];
+      lookAt = [tx * 0.5, 1.95, tz * 0.4];
+      fov = 46 - snap * 5;
+      break;
+    }
+    case "whip-pan": {
+      // Fast eased horizontal whip into the subject over the first 30% of the shot, then gentle settle.
+      const whip = smootherstep(Math.min(1, p / 0.32));
+      pos = [-3.8 + whip * 3.8 + glide * 0.4, 2.85, 13.6 - glide * 0.8];
+      lookAt = [-2.6 + whip * 2.6, 1.95, -0.4];
+      fov = 46;
+      roll = (1 - whip) * -0.04;
+      break;
+    }
+    case "whip-pan-right": {
+      // Fast eased horizontal whip from the right into the subject over the first 32% of the shot, then gentle settle.
+      const whip = smootherstep(Math.min(1, p / 0.32));
+      pos = [3.8 - whip * 3.8 - glide * 0.4, 2.85, 13.6 - glide * 0.8];
+      lookAt = [2.6 - whip * 2.6, 1.95, -0.4];
+      fov = 46;
+      roll = (1 - whip) * 0.04;
+      break;
+    }
+    case "reaction-whip": {
+      // Holds on target actor, then rapidly whips across to the secondary actor mid-shot for a punchline or reaction.
+      const w = p < 0.38 ? 0 : smootherstep((p - 0.38) / 0.24);
+      const lx = tx + (sx - tx) * w;
+      const lz = tz + (sz - tz) * w;
+      const dir = sx >= tx ? 1 : -1;
+      pos = [lx * 0.85, 2.6, Math.max(tz, sz) + 10.6 - w * 0.8];
+      lookAt = [lx, 1.95, lz];
+      fov = 44;
+      roll = Math.sin(w * Math.PI) * 0.038 * dir;
+      break;
+    }
+    case "dolly-zoom": {
+      // Hitchcock / Vertigo zoom: dollies back while narrowing FOV so the subject holds scale while the background warps.
+      pos = [tx, ty + 2.35, tz + 7.2 + glide * 8.6];
+      lookAt = [tx, ty + 1.95, tz];
+      fov = 62 - glide * 34;
+      break;
+    }
+    case "crash-zoom": {
+      // Holds wide for a beat, then snaps aggressively into an ECU on the target's face with a tiny settle.
+      const zP = p < 0.32
+        ? 0
+        : p < 0.56
+          ? smootherstep((p - 0.32) / 0.24) * 1.07
+          : 1.07 - 0.07 * smootherstep((p - 0.56) / 0.18);
+      pos = [tx * (0.2 + 0.8 * zP), ty + 2.6 - zP * 0.25, tz + 13.8 - zP * 7.2];
+      lookAt = [tx * (0.25 + 0.75 * zP), ty + 1.95 + zP * 0.25, tz];
+      fov = 48 - zP * 14;
+      break;
+    }
+    case "zoom-out-shock": {
+      // Starts tight on the target's face, then rapidly snaps wide to reveal the surrounding chaos or context.
+      const oP = p < 0.25 ? 0 : smootherstep((p - 0.25) / 0.3);
+      pos = [tx * (1 - oP * 0.7), ty + 2.35 + oP * 0.85, tz + 6.8 + oP * 8.6];
+      lookAt = [tx * (1 - oP * 0.7), ty + 2.15 - oP * 0.2, tz * (1 - oP * 0.6)];
+      fov = 34 + oP * 16;
+      break;
+    }
+    case "impact-shake": {
+      // Sharp, decaying camera jolt on impact (gavel slams, explosions, earthquakes, shock beats).
+      const decay = p < 0.55 ? Math.exp(-p * 7.5) : 0;
+      const shakeX = (Math.sin(tSec * 48) * 0.32 + Math.cos(tSec * 73) * 0.18) * decay;
+      const shakeY = (Math.cos(tSec * 57) * 0.24 + Math.sin(tSec * 89) * 0.14) * decay;
+      pos = [shakeX, 2.7 + shakeY, 13.4 - glide * 1.4];
+      lookAt = [shakeX * 0.35, 1.95 + shakeY * 0.35, -0.5];
+      fov = 46 - decay * 3;
+      roll = Math.sin(tSec * 53 + 0.4) * 0.048 * decay;
+      break;
+    }
+    case "tilt-up-reveal":
+      // Starts low (feet/ground/object) and smoothly tilts up to the character's face or monument.
+      pos = [0, 2.0 + glide * 0.45, 13.6 - glide * 1.4];
+      lookAt = [0, 0.65 + glide * 2.0, -0.5];
+      fov = 46;
+      break;
+    case "tilt-down-reveal":
+      // Starts high (sky/ceiling/tower) and tilts smoothly down to reveal the characters below.
+      pos = [0, 3.3 - glide * 0.5, 13.8 - glide * 1.2];
+      lookAt = [0, 4.4 - glide * 2.5, -0.5];
+      fov = 47;
+      break;
+    case "crane-down":
+      // Descends from high above into eye-level framing (inverse of crane-up).
+      pos = [-0.6 + glide * 1.2, 6.6 - glide * 4.4, 15.6 - glide * 2.2];
+      lookAt = [0, 1.85, -0.5];
+      fov = 46;
+      break;
+    case "pedestal-up": {
+      // Vertical elevator rise keeping the lens level (both camera and lookAt rise together).
+      const lift = glide * 3.0;
+      pos = [0, 1.4 + lift, 13.2];
+      lookAt = [0, 1.3 + lift, -0.5];
+      fov = 46;
       break;
     }
     case "orbit-around":
@@ -377,18 +489,29 @@ export function camera3dPose(
       lookAt = [lookAt[0] + dx, lookAt[1], lookAt[2] + dz];
       pos = [pos[0] + dx, pos[1], pos[2] + dz];
     }
+    // A raised subject (on a dais, a throne, a cart) lifts the whole camera with it, so the shot is level, not looking up.
+    const lift = Math.max(0, (opts.headY ?? 2.5) - 2.5);
+    if (lift > 0) {
+      pos = [pos[0], pos[1] + lift, pos[2]];
+      lookAt = [lookAt[0], lookAt[1] + lift, lookAt[2]];
+    }
     const v: [number, number, number] = [pos[0] - lookAt[0], pos[1] - lookAt[1], pos[2] - lookAt[2]];
     const len = Math.hypot(...v) || 1;
     let k = 1;
-    if (fitFrac) k = Math.max(opts.minDistance!, fitFrac.size / (fitFrac.frac * 2 * tanV)) / refLen;
-    if (len * k < opts.minDistance!) k = opts.minDistance! / len;
+    // An ECU crops the body on purpose, so the whole-body minimum distance doesn't hold it back.
+    const minD = sizeKey === "ECU" ? Math.min(opts.minDistance!, 1.2) : opts.minDistance!;
+    if (fitFrac) k = Math.max(minD, fitFrac.size / (fitFrac.frac * 2 * tanV)) / refLen;
+    if (len * k < minD) k = minD / len;
     if (k !== 1) pos = [lookAt[0] + v[0] * k, Math.max(0.9, lookAt[1] + v[1] * k), lookAt[2] + v[2] * k];
     if (portrait) {
       const headY = opts.headY ?? 2.5;
       const hd = Math.hypot(pos[0] - lookAt[0], pos[2] - lookAt[2]) || 1;
       const headAngle = Math.atan2(headY - pos[1], hd);
-      const lookAngle = headAngle - Math.atan(HEAD_NDC_Y * tanV);
-      lookAt = [lookAt[0], pos[1] + Math.tan(lookAngle) * hd, lookAt[2]];
+      // Portrait headroom puts eyes on the upper third; an ECU is about the face, so it sits centred.
+      const headNdc = opts.shot === "ECU" ? 0 : HEAD_NDC_Y;
+      const lookAngle = headAngle - Math.atan(headNdc * tanV);
+      const verticalDelta = PRESERVE_VERTICAL.has(camera) ? lookAt[1] - ref.lookAt[1] : 0;
+      lookAt = [lookAt[0], pos[1] + Math.tan(lookAngle) * hd + verticalDelta, lookAt[2]];
     }
   }
 

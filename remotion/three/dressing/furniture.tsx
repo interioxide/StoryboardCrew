@@ -43,10 +43,24 @@ export const FloorLamp: React.FC<KindProps> = ({ color = "#F1E3C6" }) => (
 
 export const Plant: React.FC<KindProps> = ({ color = "#2E8B57" }) => (
   <group>
-    <Cyl rt={0.36} rb={0.26} h={0.55} p={[0, 0.28, 0]} c="#B5651D" />
-    <Sph rad={0.42} p={[0, 0.95, 0]} c={color} sc={[1, 1.1, 1]} seg={10} />
-    <Sph rad={0.3} p={[-0.28, 1.28, 0.05]} c={color} seg={10} />
-    <Sph rad={0.28} p={[0.3, 1.32, -0.05]} c={color} seg={10} />
+    {/* Terracotta pot + rim + soil */}
+    <Cyl rt={0.36} rb={0.25} h={0.52} p={[0, 0.26, 0]} c="#B5651D" />
+    <Cyl rt={0.4} rb={0.38} h={0.09} p={[0, 0.54, 0]} c="#C87528" />
+    <Cyl rt={0.33} rb={0.33} h={0.04} p={[0, 0.57, 0]} c="#4A321F" />
+    {/* Fanned arching botanical leaves radiating from the pot */}
+    {[
+      { p: [0, 0.98, 0] as [number, number, number], r: [0, 0, 0] as [number, number, number], sc: [0.16, 0.58, 0.05] as [number, number, number], c: color },
+      { p: [-0.22, 0.9, 0.06] as [number, number, number], r: [0.1, 0.2, 0.45] as [number, number, number], sc: [0.15, 0.52, 0.05] as [number, number, number], c: color },
+      { p: [0.22, 0.92, -0.04] as [number, number, number], r: [-0.1, -0.2, -0.42] as [number, number, number], sc: [0.15, 0.54, 0.05] as [number, number, number], c: color },
+      { p: [-0.32, 0.78, -0.08] as [number, number, number], r: [-0.2, 0.3, 0.78] as [number, number, number], sc: [0.14, 0.44, 0.05] as [number, number, number], c: "#247347" },
+      { p: [0.32, 0.78, 0.08] as [number, number, number], r: [0.2, -0.3, -0.76] as [number, number, number], sc: [0.14, 0.44, 0.05] as [number, number, number], c: "#247347" },
+      { p: [-0.1, 0.86, 0.22] as [number, number, number], r: [0.55, 0.1, 0.18] as [number, number, number], sc: [0.14, 0.46, 0.05] as [number, number, number], c: "#3BA368" },
+      { p: [0.1, 0.86, -0.22] as [number, number, number], r: [-0.55, -0.1, -0.18] as [number, number, number], sc: [0.14, 0.46, 0.05] as [number, number, number], c: "#247347" },
+    ].map((leaf, i) => (
+      <group key={i} position={leaf.p} rotation={leaf.r}>
+        <Sph rad={0.68} p={[0, 0, 0]} c={leaf.c} sc={leaf.sc} seg={10} />
+      </group>
+    ))}
   </group>
 );
 

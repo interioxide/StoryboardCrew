@@ -312,3 +312,82 @@ test("lineMirrorDecision anchors every cut to the opening shot's side (3-shot ch
   const movedA: [number, number, number] = [0, 0, -3];
   expect(lineMirrorDecision(anchor, { pos: [1, 3, -8], a: movedA, b }).a).toBe(movedA);
 });
+
+test("expanded cinematic 3D camera moves (dolly-zoom, tilts, crane-down, pedestal-up, impact-shake, crash-zoom, zoom-out-shock, whip-pan-right, reaction-whip)", () => {
+  const newCams = [
+    "dolly-zoom", "tilt-up-reveal", "tilt-down-reveal", "crane-down", "pedestal-up",
+    "impact-shake", "crash-zoom", "zoom-out-shock", "whip-pan-right", "reaction-whip",
+  ] as const;
+
+  for (const cam of newCams) {
+    for (const f of [0, 45, 90]) {
+      const p = camera3dPose(cam, f, 91, 0, {
+        orientation: "portrait",
+        targetPos: [-2, 0, 1.5],
+        secondaryPos: [2.4, 0, 1.2],
+        handheld: 0,
+        fps: 30,
+      });
+      expect(p.pos.every(Number.isFinite), `${cam}@${f} pos`).toBe(true);
+      expect(p.lookAt.every(Number.isFinite), `${cam}@${f} lookAt`).toBe(true);
+      expect(Number.isFinite(p.fov), `${cam}@${f} fov`).toBe(true);
+      expect(Number.isFinite(p.roll), `${cam}@${f} roll`).toBe(true);
+    }
+  }
+
+  // dolly-zoom: dollies back (+z) while narrowing FOV
+  const dz0 = camera3dPose("dolly-zoom", 0, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const dz1 = camera3dPose("dolly-zoom", 90, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  expect(dz1.pos[2]).toBeGreaterThan(dz0.pos[2] + 6);
+  expect(dz1.fov).toBeLessThan(dz0.fov - 20);
+
+  // tilt-up-reveal & tilt-down-reveal preserve vertical sweep even in framed portrait mode
+  const tu0 = camera3dPose("tilt-up-reveal", 0, 91, 0, { orientation: "portrait", subject: [0, 0, 0], minDistance: 8, handheld: 0 });
+  const tu1 = camera3dPose("tilt-up-reveal", 90, 91, 0, { orientation: "portrait", subject: [0, 0, 0], minDistance: 8, handheld: 0 });
+  expect(tu1.lookAt[1]).toBeGreaterThan(tu0.lookAt[1] + 1.2);
+
+  const td0 = camera3dPose("tilt-down-reveal", 0, 91, 0, { orientation: "portrait", subject: [0, 0, 0], minDistance: 8, handheld: 0 });
+  const td1 = camera3dPose("tilt-down-reveal", 90, 91, 0, { orientation: "portrait", subject: [0, 0, 0], minDistance: 8, handheld: 0 });
+  expect(td1.lookAt[1]).toBeLessThan(td0.lookAt[1] - 1.5);
+
+  // crane-down descends; pedestal-up rises vertically
+  expect(camera3dPose("crane-down", 90, 91, 0, { handheld: 0 }).pos[1]).toBeLessThan(camera3dPose("crane-down", 0, 91, 0, { handheld: 0 }).pos[1] - 3);
+  expect(camera3dPose("pedestal-up", 90, 91, 0, { handheld: 0 }).pos[1]).toBeGreaterThan(camera3dPose("pedestal-up", 0, 91, 0, { handheld: 0 }).pos[1] + 2.5);
+
+  // impact-shake has strong early jolt that decays to zero
+  const shEarly = camera3dPose("impact-shake", 1, 91, 0, { handheld: 0, fps: 30 });
+  const shLate = camera3dPose("impact-shake", 85, 91, 0, { handheld: 0, fps: 30 });
+  expect(Math.abs(shEarly.roll)).toBeGreaterThan(0.01);
+  expect(Math.abs(shLate.roll)).toBe(0);
+
+  // crash-zoom snaps closer & tighter; zoom-out-shock snaps wider & farther
+  const cz0 = camera3dPose("crash-zoom", 0, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const cz1 = camera3dPose("crash-zoom", 80, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  expect(cz1.pos[2]).toBeLessThan(cz0.pos[2] - 5);
+  expect(cz1.fov).toBeLessThan(cz0.fov - 8);
+
+  const zo0 = camera3dPose("zoom-out-shock", 0, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const zo1 = camera3dPose("zoom-out-shock", 80, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  expect(zo1.pos[2]).toBeGreaterThan(zo0.pos[2] + 5);
+  expect(zo1.fov).toBeGreaterThan(zo0.fov + 10);
+
+  // whip-pan-right enters from +x; reaction-whip swings from targetPos to secondaryPos
+  expect(camera3dPose("whip-pan-right", 0, 91, 0, { handheld: 0 }).pos[0]).toBeGreaterThan(2);
+  const rw0 = camera3dPose("reaction-whip", 0, 91, 0, { targetPos: [-3, 0, 0], secondaryPos: [3, 0, 0], handheld: 0 });
+  const rw1 = camera3dPose("reaction-whip", 80, 91, 0, { targetPos: [-3, 0, 0], secondaryPos: [3, 0, 0], handheld: 0 });
+  expect(rw0.lookAt[0]).toBeCloseTo(-3, 1);
+  expect(rw1.lookAt[0]).toBeCloseTo(3, 1);
+});
+
+test("an ECU dolly-in ends with the whole face centred and in frame, even on a raised character", async () => {
+  const { frameSubjects } = await import("../../remotion/lib/camera3d.js");
+  const actor: [number, number, number] = [1.5, 0, 1.45];
+  const fit = frameSubjects([actor], PORTRAIT);
+  const pose = camera3dPose("dolly-in", 74, 75, 0, { orientation: "portrait", handheld: 0, shot: "ECU", targetPos: [1.5, 1.38, 1.45], subject: fit.subject, minDistance: fit.minDistance, headY: 1.38 + 2.5 });
+  const chin = projectToNdc(pose, [1.5, 1.38 + 2.06, 1.45]);
+  const crown = projectToNdc(pose, [1.5, 1.38 + 2.94, 1.45]); // includes a tall hat
+  expect(Math.abs((crown.y + chin.y) / 2)).toBeLessThan(0.2); // face centred
+  expect(crown.y).toBeLessThan(0.95);
+  expect(chin.y).toBeGreaterThan(-0.95);
+  expect((crown.y - chin.y) / 2).toBeGreaterThanOrEqual(0.35);
+});

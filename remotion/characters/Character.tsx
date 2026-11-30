@@ -208,6 +208,8 @@ function renderFace(
   dartX: number,
   dartY: number,
   mouthShape?: MouthShape,
+  facialHair?: CharacterSpec["facialHair"],
+  hairColor = "#2A2420",
 ) {
   const closed = blinkAmount > 0.65;
   const browY = expression === "surprised" || expression === "shocked" || expression === "mind_blown"
@@ -245,8 +247,13 @@ function renderFace(
         </>
       )}
 
-      {/* Eyes with sclera + darting pupils */}
-      {expression === "laughing" ? (
+      {/* Eyes with sclera + darting pupils (X X when dead) */}
+      {expression === "dead" ? (
+        <>
+          <path d="M88,85 L102,99 M102,85 L88,99" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
+          <path d="M118,85 L132,99 M132,85 L118,99" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
+        </>
+      ) : expression === "laughing" ? (
         <>
           <path d="M88,92 Q95,84 102,92" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
           <path d="M118,92 Q125,84 132,92" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
@@ -264,6 +271,30 @@ function renderFace(
             </>
           )}
         </>
+      )}
+
+      {/* Illustrated facial hair (rendered behind mouth with thin cheek/mustache lines) */}
+      {facialHair === "beard" && (
+        <g>
+          <path
+            d="M68,108 C68,136 86,154 110,154 C134,154 152,136 152,108 L145,108 C143,124 132,133 110,133 C88,133 77,124 75,108 Z"
+            fill={hairColor}
+            stroke={INK}
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+          <path d="M95,112 Q110,105 125,112 Q110,117 95,112 Z" fill={hairColor} stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
+          <path d="M96,136 L96,147 M110,137 L110,149 M124,136 L124,147" stroke={INK} strokeWidth={1.8} strokeLinecap="round" />
+        </g>
+      )}
+      {facialHair === "goatee" && (
+        <g>
+          <path d="M94,122 Q110,150 126,122 Z" fill={hairColor} stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+          <path d="M95,112 Q110,105 125,112 Q110,117 95,112 Z" fill={hairColor} stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
+        </g>
+      )}
+      {facialHair === "mustache" && (
+        <path d="M92,112 Q110,103 128,112 Q110,118 92,112 Z" fill={hairColor} stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
       )}
 
       {/* Mouth swap (Preston Blair A-H+X or expression fallback) */}
@@ -420,7 +451,7 @@ export const Character: React.FC<CharacterProps> = ({
               <line x1={108} y1={92} x2={112} y2={92} />
             </g>
           )}
-          {renderFace(spec.expression, alive.blinkAmount, alive.eyeDartX, alive.eyeDartY, mouthShape)}
+          {renderFace(spec.expression, alive.blinkAmount, alive.eyeDartX, alive.eyeDartY, mouthShape, spec.facialHair, hair)}
           {renderFxOverlay(spec.fx)}
         </g>
 

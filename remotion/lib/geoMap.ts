@@ -63,21 +63,86 @@ export const GEO_MAP_THEMES: Record<NonNullable<GeoMapSpec["theme"]>, GeoMapThem
   },
 };
 
+const MERCATOR_BASE_SCALE = 260;
+const MIN_PIN_SEP_PX = 300;
+const MAX_PIN_SPAN_PX = 640;
+const MAX_AUTO_ZOOM = 360;
+
+/**
+ * Computes the effective destination camera for a geoMap.
+ * When 2+ pins are geographically close (would collide at the authored zoom),
+ * automatically zooms in tightly around the pins so every pin and label stays readable.
+ */
+export function resolveMapDestination(spec: GeoMapSpec): { lon: number; lat: number; zoom: number } {
+  let lon = spec.to.lon;
+  let lat = spec.to.lat;
+  let zoom = spec.to.zoom ?? 4.5;
+
+  const pins = spec.pins;
+  if (pins && pins.length >= 2) {
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    for (const p of pins) {
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lon > maxLon) maxLon = p.lon;
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+    }
+    const midLat = (minLat + maxLat) / 2;
+    const cosLat = Math.max(0.15, Math.cos((midLat * Math.PI) / 180));
+
+    let minPairRad = Infinity;
+    for (let i = 0; i < pins.length; i++) {
+      for (let j = i + 1; j < pins.length; j++) {
+        const dxRad = ((pins[i]!.lon - pins[j]!.lon) * Math.PI) / 180;
+        const dyRad = (((pins[i]!.lat - pins[j]!.lat) / cosLat) * Math.PI) / 180;
+        const d = Math.hypot(dxRad, dyRad);
+        if (d > 1e-6 && d < minPairRad) minPairRad = d;
+      }
+    }
+
+    if (Number.isFinite(minPairRad)) {
+      const spanLonRad = ((maxLon - minLon) * Math.PI) / 180;
+      const spanLatRad = (((maxLat - minLat) / cosLat) * Math.PI) / 180;
+      const maxFitScale = Math.min(
+        spanLonRad > 1e-6 ? MAX_PIN_SPAN_PX / spanLonRad : Infinity,
+        spanLatRad > 1e-6 ? MAX_PIN_SPAN_PX / spanLatRad : Infinity,
+      );
+      const neededScale = MIN_PIN_SEP_PX / minPairRad;
+      const autoZoom = Math.min(MAX_AUTO_ZOOM, Math.min(maxFitScale, neededScale) / MERCATOR_BASE_SCALE);
+      if (autoZoom > zoom) {
+        zoom = autoZoom;
+        lon = (minLon + maxLon) / 2;
+        lat = midLat;
+      }
+    }
+  }
+
+  return { lon, lat, zoom };
+}
+
 /** Smoothly interpolates geographic camera center (lon, lat) and zoom over normalized scene progress (0..1). */
 export function interpolateMapCamera(
   spec: GeoMapSpec,
   progress: number,
   staticMode = false,
 ): { lon: number; lat: number; zoom: number } {
-  const to = { lon: spec.to.lon, lat: spec.to.lat, zoom: spec.to.zoom ?? 4.5 };
+  const to = resolveMapDestination(spec);
   if (staticMode || !spec.from) return to;
   const from = { lon: spec.from.lon, lat: spec.from.lat, zoom: spec.from.zoom ?? 1.4 };
   // Land smoothly within the first 72% of the scene, then hold gently with tiny drift
   const t = easeInOutCubic(Math.min(1, progress / 0.72));
   const interp = geoInterpolate([from.lon, from.lat], [to.lon, to.lat]);
   const [lon, lat] = interp(t);
-  const zoom = from.zoom + (to.zoom - from.zoom) * t + 0.12 * Math.max(0, progress - 0.72);
-  return { lon, lat, zoom };
+  const ratio = to.zoom / Math.max(0.1, from.zoom);
+  const baseZoom =
+    ratio > 2.5
+      ? from.zoom * Math.pow(ratio, t)
+      : from.zoom + (to.zoom - from.zoom) * t;
+  const drift = ratio > 2.5 ? baseZoom * 0.04 * Math.max(0, progress - 0.72) : 0.12 * Math.max(0, progress - 0.72);
+  return { lon, lat, zoom: baseZoom + drift };
 }
 
 const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");

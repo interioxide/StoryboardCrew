@@ -205,24 +205,39 @@ export const HostPlusSplit: React.FC<TemplateProps> = ({ scene, plan }) => {
   );
 };
 
-/** host_plus_document: Highlight-swept primary source document card. */
+/** host_plus_document: Unified compact primary source document card in top third (never overlaps headline or character face). */
 export const HostPlusDocument: React.FC<TemplateProps> = ({ scene, plan }) => {
   const frame = useCurrentFrame();
   const at = scene.revealFrames[0] ?? 3;
   const heading = String(scene.templateProps.heading ?? "Primary Source");
   const excerpt = String(scene.templateProps.excerpt ?? "");
   const sweep = highlightSweep(Math.min(1, Math.max(0, (frame - (at + 6)) / 18)));
+  const pop = popIn(Math.min(1, Math.max(0, (frame - at) / 8)));
 
   return (
-    <>
-      <TopHeadline text={heading} at={at} plan={plan} max={76} lines={2} />
-      <div style={{ position: "absolute", ...spot(plan, "host_plus_document", { top: 450, left: 85, width: 820 }, 2 / 3), height: undefined, boxSizing: layoutOf(plan).orientation === "landscape" ? "border-box" : undefined, padding: "44px 48px", borderRadius: 24, backgroundColor: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 14px 0 ${INK}`, transform: "rotate(-1deg)" }}>
-        <div style={{ position: "relative", display: "inline-block", fontFamily: FONT, fontWeight: 900, fontSize: 48, color: INK, lineHeight: 1.25 }}>
-          <span style={{ position: "absolute", inset: "4px -8px", width: `${Math.round(sweep * 100)}%`, backgroundColor: HIGHLIGHT, zIndex: 0, borderRadius: 8 }} />
-          <span style={{ position: "relative", zIndex: 1 }}>{excerpt}</span>
-        </div>
+    <div
+      style={{
+        position: "absolute",
+        ...spot(plan, "host_plus_document", { top: 175, left: 75, width: 840 }, 2 / 3),
+        height: undefined,
+        boxSizing: "border-box",
+        padding: "20px 28px 24px",
+        borderRadius: 22,
+        backgroundColor: OFF_WHITE,
+        border: `6px solid ${INK}`,
+        boxShadow: `0 10px 0 ${INK}`,
+        transform: `rotate(-0.6deg) scale(${pop.scale})`,
+        opacity: pop.opacity,
+      }}
+    >
+      <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 32, color: ACCENT, letterSpacing: "0.01em", marginBottom: 10, lineHeight: 1.15 }}>
+        {heading}
       </div>
-    </>
+      <div style={{ position: "relative", display: "inline-block", fontFamily: FONT, fontWeight: 900, fontSize: 38, color: INK, lineHeight: 1.22 }}>
+        <span style={{ position: "absolute", inset: "3px -6px", width: `${Math.round(sweep * 100)}%`, backgroundColor: HIGHLIGHT, zIndex: 0, borderRadius: 8 }} />
+        <span style={{ position: "relative", zIndex: 1 }}>{excerpt}</span>
+      </div>
+    </div>
   );
 };
 

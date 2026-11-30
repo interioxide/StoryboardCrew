@@ -5,7 +5,7 @@ import type { KindProps } from "./prims";
 import { Armchair, Bed, Bookshelf, Chair, Counter, Desk, FloorLamp, Fridge, Lamp, Nightstand, Plant, Rug, Sofa, Tv } from "./furniture";
 import { Calendar, Clock, Poster, StickyNote, WallPhone, Window } from "./wall";
 import { Crate, Mug, Pumpkin, Sign, TrashCan } from "./small";
-import { Bush, Car, Door, Fence, Streetlight } from "./outdoor";
+import { Bush, Car, Door, Fence, Streetlight, StreetlightLightEffect } from "./outdoor";
 
 export const DRESSING_COMPONENTS: Record<DressingKind, React.FC<KindProps>> = {
   sofa: Sofa, armchair: Armchair, lamp: Lamp, "floor-lamp": FloorLamp, plant: Plant,
@@ -28,6 +28,7 @@ export const Dressing: React.FC<{ items: DressingItemSpec[] }> = ({ items }) => 
           <Inked thickness={thin ? 0.015 : 0.03}>
             <K color={d.color} text={d.text} />
           </Inked>
+          {d.kind === "streetlight" && <StreetlightLightEffect />}
         </group>
       );
     })}

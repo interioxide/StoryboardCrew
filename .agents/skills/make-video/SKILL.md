@@ -17,6 +17,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 |---|---|---|---|
 | researcher | Documentary Researcher | `.claude/agents/researcher.md` | `research.md` |
 | scriptwriter | Short-Form Scriptwriter | `.claude/agents/scriptwriter.md` | `script.md` |
+| script-auditor | Independent Script Fact & Clarity Auditor | `.claude/agents/script-auditor.md` | `script-audit.md` |
 | art-director | Art Director + Character Designer | `.claude/agents/art-director.md` | `style-bible.md` |
 | scene-director | Storyboard & Three.js 3D/2D Choreography Director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + `scene3d` / `geoMap` + 2D characters) |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` | `render/review/review.md` |
@@ -48,8 +49,13 @@ Each role's full instructions live in one file. Those files are the single sourc
       - For `9:16`: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s — Extended Short` vs `180s — 3-min Deep Dive` *(or custom seconds via Other)*
       - For `16:9`: `(Recommended) 180s — 3-min Explainer` vs `60s — 1-min Video` vs `90s — 90-sec Video` vs `300s — 5-min Deep Dive` *(or custom seconds via Other; `targetDurationSeconds` is required for 16:9)*
     - Cartoon host: `(Recommended) No — cinematic Three.js visuals only` vs `Yes — include cartoon puppet host`
+    - Narration / storytelling style:
+      - `(Recommended) Narrative Storytelling / Kwentuhan` — character-driven story arc (setup → conflict → turning point → payoff) with warm natural flow and `[pause]` beats
+      - `Documentary Chronicle` — calm, authoritative historical storytelling with clear dates and cause-and-effect
+      - `Suspense / Mystery` — opens with a puzzle or shocking event, builds tension with `[riser]` & `[silence]` before the reveal
+      - `Fast-Paced Explainer / Trivia` — punchy, high-energy facts and quick transitions
     Wait for their selection before proceeding.
-  - Run `npm run -s new-video -- --channel <id> [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] "<topic>"` (pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), and optional `Duration: <seconds>s` (append `Host: yes` to `brief.md` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
+  - Run `npm run -s new-video -- --channel <id> [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] "<topic>"` (pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`, and append `Host: yes` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
 - **The channel and format follow the video:** `--resume <slug>` reads `Channel: <id>` and `Format:` (`16:9` or absent = `9:16`) from `brief.md` and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id. Validate, measure-hook, render and QA read the channel, format, and voice from the video themselves.
 - At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
@@ -63,10 +69,12 @@ Then run `npm run -s fetch-refs -- videos/<channel>/<slug>`. It downloads the re
 - **Exit 1:** send the failed lines to the **researcher** once ("Replace these reference links in research.md: <lines>") and run `fetch-refs` again.
 - **Still failing:** tell the owner which person has no photo, and go on.
 
-## 2. Script
-Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
-- If the role reports that Kokoro/ffprobe is unavailable (measure-hook exit code 2) or a config problem (exit code 3), show the error to the owner and stop. Don't retry.
-- If it reports the hook is over the limit after its tries, go to step 3 but say so first: "The hook is over the limit (X s; max 3.0 s). Approval needs a shorter hook — suggest one or tell me what to cut." Don't offer approve until the hook is in range.
+## 2. Script & Independent Script Audit
+- **2a. Script:** Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
+  - If the role reports that Kokoro/ffprobe is unavailable (measure-hook exit code 2) or a config problem (exit code 3), show the error to the owner and stop. Don't retry.
+  - If it reports the hook is over the limit after its tries, go to step 3 but say so first: "The hook is over the limit (X s; max 3.0 s). Approval needs a shorter hook — suggest one or tell me what to cut." Don't offer approve until the hook is in range.
+- **2b. Script Audit:** Run the **script-auditor** role (`.claude/agents/script-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit videos/<channel>/<slug>/script.md against videos/<channel>/<slug>/research.md and write videos/<channel>/<slug>/script-audit.md."
+  - If `script-audit.md` has `Status: FIX`, send its findings to the **scriptwriter** once ("Fix these audit issues in script.md and re-measure/validate: <findings>"), then re-run **script-auditor** before moving to step 3.
 
 ## 3. Owner approval (the only stop)
 First run `npm run -s validate -- videos/<channel>/<slug>/script.md`. If it doesn't print `OK` (for example after a resume), run the **scriptwriter** role with those error lines and run this check again before showing anything.

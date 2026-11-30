@@ -75,21 +75,108 @@ const Stroke: React.FC<{ from: [number, number]; to: [number, number]; w?: numbe
   );
 };
 
+const fxTexCache = new Map<string, THREE.CanvasTexture>();
+
+/** Classic cartoon teardrop sweat drop with pointed tip, sky-blue gradient, bold ink outline & white specular shine. */
+function sweatDropTexture(): THREE.CanvasTexture {
+  const hit = fxTexCache.get("sweat_drop");
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.beginPath();
+    ctx.moveTo(64, 12);
+    ctx.bezierCurveTo(64, 12, 106, 62, 106, 84);
+    ctx.bezierCurveTo(106, 108, 87, 118, 64, 118);
+    ctx.bezierCurveTo(41, 118, 22, 108, 22, 84);
+    ctx.bezierCurveTo(22, 62, 64, 12, 64, 12);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(40, 20, 92, 116);
+    grad.addColorStop(0, "#E0F2FE");
+    grad.addColorStop(0.45, "#7DD3FC");
+    grad.addColorStop(1, "#0EA5E9");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.lineWidth = 10;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+
+    // Crisp cartoon white specular highlight along upper-left curve
+    ctx.beginPath();
+    ctx.moveTo(48, 66);
+    ctx.quadraticCurveTo(38, 82, 46, 98);
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(255,255,255,0.92)";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(54, 52, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  fxTexCache.set("sweat_drop", tex);
+  return tex;
+}
+
+/** Iconic comic/anime 4-corner curved anger symbol (💢) with crisp dark ink outline and crimson pop. */
+function angerSymbolTexture(): THREE.CanvasTexture {
+  const hit = fxTexCache.get("anger_vein");
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.translate(64, 64);
+    const drawCorner = () => {
+      ctx.beginPath();
+      ctx.moveTo(14, -46);
+      ctx.quadraticCurveTo(14, -14, 46, -14);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 24;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      ctx.lineWidth = 13;
+      ctx.strokeStyle = "#EF4444";
+      ctx.stroke();
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#FCA5A5";
+      ctx.stroke();
+    };
+    for (let i = 0; i < 4; i++) {
+      drawCorner();
+      ctx.rotate(Math.PI / 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  fxTexCache.set("anger_vein", tex);
+  return tex;
+}
+
 /** Cartoon face/head effects in head space (head centre at y 0.42, radius ~0.42). */
 export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({ fx, frame }) => {
   if (!fx) return null;
   const bob = Math.sin(frame * 0.25) * 0.03;
   switch (fx) {
     case "sweat_drop": {
-      const slide = ((frame % 20) / 20) * 0.04;
+      const cycle = (frame % 24) / 24;
+      const slide = cycle * 0.055;
+      const stretchY = 1 + Math.sin(cycle * Math.PI) * 0.1;
       return (
-        <Blob
-          pos={[0.38, 0.62 - slide]}
-          geo={<circleGeometry args={[0.085, 20]} />}
-          inkGeo={<circleGeometry args={[0.105, 20]} />}
-          color="#7DD3FC"
-          scale={[0.8, 1.25]}
-        />
+        <mesh position={[0.39, 0.62 - slide, Z + 0.01]} scale={[1 / Math.sqrt(stretchY), stretchY, 1]}>
+          <planeGeometry args={[0.21, 0.25]} />
+          <meshBasicMaterial map={sweatDropTexture()} transparent side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
       );
     }
     case "blush":
@@ -105,13 +192,15 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
         <Blob pos={[0, 0.6]} geo={<planeGeometry args={[0.78, 0.46]} />} color="#EF4444" opacity={pulse} />
       );
     }
-    case "anger_vein":
+    case "anger_vein": {
+      const pulse = 1 + Math.sin(frame * 0.45) * 0.14;
       return (
-        <group position={[0.3, 0.75, 0]}>
-          <Stroke from={[-0.06, -0.06]} to={[0.06, 0.06]} color="#DC2626" w={0.035} />
-          <Stroke from={[-0.06, 0.06]} to={[0.06, -0.06]} color="#DC2626" w={0.035} />
-        </group>
+        <mesh position={[0.33, 0.76, Z + 0.01]} scale={[pulse, pulse, 1]}>
+          <planeGeometry args={[0.24, 0.24]} />
+          <meshBasicMaterial map={angerSymbolTexture()} transparent side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
       );
+    }
     case "tears":
       return (
         <>
@@ -135,15 +224,22 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
           ))}
         </>
       );
+    case "exclamation": {
+      // Positioned on the upper-right side of the head (matching anger_vein) so it never covers the middle of the head or tall headgear.
+      return (
+        <group position={[0.44, 0.82 + bob, 0.01]} rotation={[0, 0, -0.14]} scale={[1.25, 1.25, 1]}>
+          <Glyph glyph="!" color="#EF4444" />
+        </group>
+      );
+    }
     case "question_mark":
-    case "exclamation":
     case "lightbulb":
     case "sparkles": {
-      const color = fx === "lightbulb" ? "#FDE047" : fx === "sparkles" ? "#FACC15" : fx === "exclamation" ? "#EF4444" : "#F7F4EC";
+      const color = fx === "lightbulb" ? "#FDE047" : fx === "sparkles" ? "#FACC15" : "#F7F4EC";
       return (
         <group position={[0, 1.3 + bob, 0]} scale={[1.6, 1.6, 1]}>
-          {fx === "exclamation" || fx === "question_mark" ? (
-            <Glyph glyph={fx === "exclamation" ? "!" : "?"} color={color} />
+          {fx === "question_mark" ? (
+            <Glyph glyph="?" color={color} />
           ) : fx === "sparkles" ? (
             [[-0.2, 0], [0.18, 0.08], [0.02, 0.16]].map(([x, y], i) => (
               <Blob key={i} pos={[x!, y!]} geo={<circleGeometry args={[0.05, 4]} />} inkGeo={<circleGeometry args={[0.065, 4]} />} color={color} rot={Math.PI / 4} />

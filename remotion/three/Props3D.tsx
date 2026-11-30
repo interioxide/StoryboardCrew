@@ -1,14 +1,119 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
-import { toonGradient } from "./toon";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { continueRender, delayRender, staticFile } from "remotion";
-import type { Prop3dSpec } from "../../src/script/scriptJson.js";
+import type { Prop3dSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
 import { Inked } from "./Inked";
 import { getFacadeTexture } from "./textures";
+import { toonGradient } from "./toon";
+import { waterWaveAt } from "./Water3D";
+import { Flag3D } from "./Flag3D";
+import { ExtraProp3D } from "./ExtraProps3D";
 
 const INK = "#1D1D1F";
+
+/** Real-life pointed cargo-ship hull shape (top-down profile extruded vertically). */
+function makeShipHullGeo(len: number, beam: number, height: number): THREE.ExtrudeGeometry {
+  const hl = len / 2;
+  const hb = beam / 2;
+  const s = new THREE.Shape();
+  s.moveTo(-hl, -hb * 0.85);
+  s.lineTo(hl * 0.45, -hb);
+  s.quadraticCurveTo(hl * 0.88, -hb * 0.6, hl, 0); // pointed bow
+  s.quadraticCurveTo(hl * 0.88, hb * 0.6, hl * 0.45, hb);
+  s.lineTo(-hl, hb * 0.85);
+  s.quadraticCurveTo(-hl * 1.06, 0, -hl, -hb * 0.85); // gently rounded stern
+  const geo = new THREE.ExtrudeGeometry(s, { depth: height, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+/** Traditional curved Southeast Asian sampan / fishing-boat hull (side-swept double-ended prow). */
+function makeSampanHullGeo(len: number, beam: number, height: number): THREE.ExtrudeGeometry {
+  const hl = len / 2;
+  const hb = beam / 2;
+  const s = new THREE.Shape();
+  s.moveTo(-hl, 0);
+  s.quadraticCurveTo(-hl * 0.5, -hb, 0, -hb);
+  s.quadraticCurveTo(hl * 0.55, -hb, hl, 0);
+  s.quadraticCurveTo(hl * 0.55, hb, 0, hb);
+  s.quadraticCurveTo(-hl * 0.5, hb, -hl, 0);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: height, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+/** Lathed classic trophy chalice profile. */
+function makeTrophyCupGeo(): THREE.LatheGeometry {
+  const pts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.28, 0.0),
+    new THREE.Vector2(0.14, 0.14),
+    new THREE.Vector2(0.11, 0.42),
+    new THREE.Vector2(0.26, 0.54),
+    new THREE.Vector2(0.52, 0.92),
+    new THREE.Vector2(0.58, 1.24),
+    new THREE.Vector2(0.48, 1.24),
+    new THREE.Vector2(0.36, 0.72),
+    new THREE.Vector2(0.0, 0.62),
+  ];
+  return new THREE.LatheGeometry(pts, 18);
+}
+
+/** Sculpted Singapore Merlion fish-body S-curve profile (facing +X, extruded symmetrically along Z). */
+function makeMerlionBodyGeo(): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  // Base of pedestal under the curled tail
+  s.moveTo(-0.72, 0.0);
+  // Sweeping curled fish tail & forked caudal fin at the back (-X)
+  s.quadraticCurveTo(-1.12, 0.3, -1.06, 0.88);
+  s.quadraticCurveTo(-1.42, 1.18, -1.48, 1.56);
+  s.quadraticCurveTo(-1.12, 1.48, -0.96, 1.24);
+  s.quadraticCurveTo(-0.98, 1.52, -0.78, 1.72);
+  s.quadraticCurveTo(-0.62, 1.32, -0.58, 0.96);
+  // Graceful S-curved fish torso rising to the lion's shoulders
+  s.quadraticCurveTo(-0.46, 1.62, -0.22, 2.28);
+  s.lineTo(0.42, 2.38);
+  // Proud arched chest (+X)
+  s.quadraticCurveTo(0.76, 1.74, 0.62, 1.0);
+  s.quadraticCurveTo(0.44, 0.36, 0.56, 0.0);
+  s.closePath();
+  const depth = 0.68;
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.12,
+    bevelSize: 0.08,
+    bevelSegments: 3,
+  });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
+
+/** Smooth parabolic tube for the Merlion's spouting water stream. */
+function makeMerlionWaterArcGeo(): THREE.TubeGeometry {
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const u = i / 16;
+    pts.push(new THREE.Vector3(u * 2.65, u * 0.45 - 3.45 * u * u, 0));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  return new THREE.TubeGeometry(curve, 24, 0.095, 10, false);
+}
+
+/** Gabled pitched roof with eaves overhang for standalone residential houses. */
+function makeGableRoofGeo(width: number, height: number, depth: number): THREE.ExtrudeGeometry {
+  const hw = width / 2;
+  const s = new THREE.Shape();
+  s.moveTo(-hw, 0);
+  s.lineTo(0, height);
+  s.lineTo(hw, 0);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
 
 const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
   const [scene, setScene] = useState<THREE.Object3D | null>(null);
@@ -25,13 +130,6 @@ const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
-            // Toon-shade imported models so they match the cartoon world (keep colour + texture).
-            const src = obj.material as THREE.MeshStandardMaterial;
-            obj.material = new THREE.MeshToonMaterial({
-              color: src.color ?? new THREE.Color("#FFFFFF"),
-              map: src.map ?? null,
-              gradientMap: toonGradient(3),
-            });
           }
         });
         setScene(root);
@@ -44,167 +142,495 @@ const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
     );
     return () => { active = false; };
   }, [modelId]);
-  return scene ? <Inked thickness={0.03}><primitive object={scene} /></Inked> : null;
+  return scene ? <primitive object={scene} /> : null;
 };
 
-const SingleProp: React.FC<{ prop: Prop3dSpec; frame: number }> = ({
-  prop, frame,
-}) => {
+const SingleProp: React.FC<{
+  prop: Prop3dSpec;
+  frame: number;
+  fps: number;
+  era?: Scene3dSpec["era"];
+}> = ({ prop, frame, fps, era }) => {
   const scale = Math.max(0.001, prop.scale);
   const c = prop.color;
+  const tSec = frame / Math.max(1, fps);
+
+  const shipHullGeo = useMemo(() => (prop.type === "ship" ? makeShipHullGeo(3.8, 1.32, 0.66) : null), [prop.type]);
+  const shipKeelGeo = useMemo(() => (prop.type === "ship" ? makeShipHullGeo(3.65, 1.24, 0.24) : null), [prop.type]);
+  const sampanGeo = useMemo(() => (prop.type === "fishing-boat" ? makeSampanHullGeo(3.4, 1.15, 0.5) : null), [prop.type]);
+  const trophyGeo = useMemo(() => (prop.type === "trophy" ? makeTrophyCupGeo() : null), [prop.type]);
+  const merlionBodyGeo = useMemo(() => (prop.type === "merlion" ? makeMerlionBodyGeo() : null), [prop.type]);
+  const merlionWaterGeo = useMemo(() => (prop.type === "merlion" ? makeMerlionWaterArcGeo() : null), [prop.type]);
+  const houseRoofGeo = useMemo(() => (prop.type === "house" ? makeGableRoofGeo(3.05, 1.15, 2.48) : null), [prop.type]);
+
+  // Real buoyancy physics for water vessels (sample the same wave field as Water3D).
+  const isBoat = prop.type === "ship" || prop.type === "fishing-boat" || prop.type === "wooden-skiff" || prop.type === "warship";
+  const wave = isBoat ? waterWaveAt(prop.x, prop.z, tSec, 0.09) : null;
+
+  // Airborne hover & gentle banking for aircraft & satellites.
+  const isAirborne = prop.type === "airplane" || prop.type === "fighter-jet" || prop.type === "helicopter" || prop.type === "satellite";
+  const airHoverY = isAirborne ? (prop.type === "satellite" ? 4.4 : 3.6) + Math.sin(tSec * 2.1 + prop.x) * 0.16 : 0;
+  const airBank = isAirborne ? Math.sin(tSec * 1.4 + prop.z) * 0.08 : 0;
+  const baseY = isBoat ? -0.52 + (wave?.y ?? 0) : (prop.y ?? 0) + airHoverY;
+
+  // Subtle wind sway for trees.
+  const treeWind = prop.type === "tree" ? Math.sin(tSec * 1.4 + prop.x * 0.7) * 0.032 : 0;
 
   return (
-    <group position={[prop.x, 0, prop.z]} rotation={[0, prop.rotY ?? 0, 0]} scale={[scale, scale, scale]}>
-      {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
+    <group
+      position={[prop.x, baseY, prop.z]}
+      rotation={[wave ? wave.pitch : airBank, prop.rotY ?? 0, wave ? wave.roll : treeWind]}
+      scale={[scale, scale, scale]}
+    >
       <Inked>
-      {prop.type === "building" && (
-        <group>
-          <InkBox size={[2.2, 3.4, 2.0]} position={[0, 1.7, 0]} color={c ?? "#E2A97A"} map={getFacadeTexture(c ?? "#E2A97A", true)} />
-          <InkBox size={[2.35, 0.22, 2.15]} position={[0, 3.48, 0]} color="#334155" castShadow={false} />
-          <InkBox size={[0.6, 1.05, 0.12]} position={[0, 0.55, 1.02]} color="#475569" castShadow={false} />
-        </group>
-      )}
-      {prop.type === "tower" && (
-        <group>
-          <InkBox size={[1.9, 5.4, 1.9]} position={[0, 2.7, 0]} color={c ?? "#76B900"} map={getFacadeTexture(c ?? "#76B900", true)} />
-          <InkBox size={[1.1, 0.5, 1.1]} position={[0, 5.65, 0]} color="#FFD84D" />
-        </group>
-      )}
-      {prop.type === "server-rack" && (
-        <group>
-          <InkBox size={[1.4, 3.6, 1.2]} position={[0, 1.8, 0]} color={c ?? "#1E293B"} />
-          {[0.9, 1.6, 2.3, 3.0].map(y => (
-            <mesh key={y} position={[0, y, 0.63]}>
-              <boxGeometry args={[1.0, 0.14, 0.05]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#76B900" emissive="#76B900" emissiveIntensity={0.9} />
+        {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
+        {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} color={c} frame={frame} fps={fps} />}
+
+        {/* Architectural mid-rise building with stone lobby base, entrance awning, cornice, and rooftop HVAC */}
+        {prop.type === "building" && (
+          <group>
+            {/* Ground-floor stone podium */}
+            <InkBox size={[2.32, 0.92, 2.12]} position={[0, 0.46, 0]} color="#475569" />
+            {/* Main windowed facade */}
+            <InkBox size={[2.2, 2.65, 2.0]} position={[0, 2.22, 0]} color={c ?? "#E2A97A"} map={getFacadeTexture(c ?? "#E2A97A", true)} />
+            {/* Stepped roof parapet + cornice */}
+            <InkBox size={[2.42, 0.22, 2.22]} position={[0, 3.62, 0]} color="#334155" castShadow={false} />
+            <InkBox size={[0.92, 0.36, 0.78]} position={[-0.45, 3.9, -0.25]} color="#64748B" />
+            {/* Glass entrance door + projecting canopy awning */}
+            <InkBox size={[0.76, 0.78, 0.14]} position={[0, 0.4, 1.04]} color="#0F172A" castShadow={false} />
+            <InkBox size={[1.18, 0.12, 0.42]} position={[0, 0.88, 1.18]} color="#CBD5E1" />
+          </group>
+        )}
+
+        {/* Sculpted residential house with stone foundation, gabled roof, chimney, porch door, and glowing windows */}
+        {prop.type === "house" && houseRoofGeo && (
+          <group>
+            {/* Stone foundation plinth & porch step */}
+            <InkBox size={[2.76, 0.24, 2.26]} position={[0, 0.12, 0]} color="#64748B" />
+            <InkBox size={[1.05, 0.14, 0.46]} position={[0, 0.07, 1.28]} color="#94A3B8" />
+            {/* Main painted/stucco walls */}
+            <InkBox size={[2.64, 1.82, 2.14]} position={[0, 1.15, 0]} color={c ?? "#F5EFE6"} />
+            {/* Gabled pitched roof with overhanging eaves */}
+            <mesh geometry={houseRoofGeo} position={[0, 2.02, 0]} castShadow receiveShadow>
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#9A3412" />
             </mesh>
-          ))}
-        </group>
-      )}
-      {prop.type === "microchip" && (
-        <group position={[0, 1.5, 0]} rotation={[0.25, frame * 0.015, 0]}>
-          <InkBox size={[2.2, 2.2, 0.35]} color="#1E293B" />
-          <InkBox size={[1.3, 1.3, 0.42]} color={c ?? "#76B900"} />
-        </group>
-      )}
-      {prop.type === "cash-stack" && (
-        <group>
-          <InkBox size={[1.8, 0.32, 0.95]} position={[0, 0.16, 0]} color="#15803D" />
-          <InkBox size={[1.8, 0.32, 0.95]} position={[0.06, 0.48, 0.03]} color="#22C55E" />
-          <InkBox size={[1.8, 0.32, 0.95]} position={[-0.04, 0.8, -0.02]} color="#4ADE80" />
-          <InkBox size={[0.42, 0.98, 1.02]} position={[0.02, 0.49, 0.01]} color="#FACC15" />
-        </group>
-      )}
-      {prop.type === "ship" && (
-        <group position={[0, 0.0, 0]}>
-          {/* Hull + red waterline */}
-          <InkBox size={[3.4, 0.28, 1.2]} position={[0, 0.14, 0]} color="#B91C1C" />
-          <InkBox size={[3.6, 0.65, 1.25]} position={[0, 0.6, 0]} color={c ?? "#334155"} />
-          {/* Cargo containers on foredeck */}
-          <InkBox size={[0.85, 0.55, 0.9]} position={[0.9, 1.2, 0]} color="#D97706" />
-          <InkBox size={[0.85, 0.55, 0.9]} position={[0.0, 1.2, 0]} color="#2563EB" />
-          {/* White bridge cabin + dark bridge window */}
-          <InkBox size={[1.05, 0.95, 0.95]} position={[-1.0, 1.4, 0]} color="#F1F5F9" />
-          <InkBox size={[0.85, 0.26, 1.0]} position={[-1.0, 1.62, 0]} color="#0F172A" castShadow={false} />
-          {/* Smokestack */}
-          <InkBox size={[0.3, 0.85, 0.3]} position={[-1.1, 2.25, 0]} color="#DC2626" />
-        </group>
-      )}
-      {prop.type === "island" && (
-        <group>
-          <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[2.2, 2.6, 0.7, 9]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#4ADE80"} />
-          </mesh>
-          <mesh position={[0, 1.05, 0]} castShadow>
-            <coneGeometry args={[1.1, 1.2, 7]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#16A34A" />
-          </mesh>
-        </group>
-      )}
-      {prop.type === "trophy" && (
-        <group>
-          <InkBox size={[1.1, 0.36, 1.1]} position={[0, 0.18, 0]} color="#1E293B" />
-          <InkBox size={[0.8, 0.16, 0.8]} position={[0, 0.44, 0]} color="#334155" />
-          <mesh position={[0, 0.82, 0]} castShadow>
-            <cylinderGeometry args={[0.14, 0.2, 0.6, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#FACC15"} />
-          </mesh>
-          <mesh position={[0, 1.48, 0]} castShadow>
-            <cylinderGeometry args={[0.62, 0.32, 0.85, 16]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#FACC15"} />
-          </mesh>
-          {/* Twin trophy handles */}
-          <InkBox size={[0.24, 0.52, 0.1]} position={[-0.65, 1.48, 0]} color="#EAB308" />
-          <InkBox size={[0.24, 0.52, 0.1]} position={[0.65, 1.48, 0]} color="#EAB308" />
-        </group>
-      )}
-      {prop.type === "desk" && (
-        <group>
-          {/* Tabletop + legs + front modesty panel */}
-          <InkBox size={[2.8, 0.18, 1.3]} position={[0, 1.24, 0]} color={c ?? "#92400E"} />
-          <InkBox size={[0.2, 1.18, 1.15]} position={[-1.2, 0.59, 0]} color="#78350F" />
-          <InkBox size={[0.2, 1.18, 1.15]} position={[1.2, 0.59, 0]} color="#78350F" />
-          <InkBox size={[2.2, 0.9, 0.12]} position={[0, 0.65, -0.45]} color="#6B3A14" />
-          {/* Monitor + stack of papers on desk */}
-          <InkBox size={[0.92, 0.62, 0.08]} position={[-0.45, 1.72, -0.15]} color="#1E293B" />
-          <InkBox size={[0.8, 0.5, 0.09]} position={[-0.45, 1.72, -0.14]} color="#38BDF8" castShadow={false} />
-          <InkBox size={[0.16, 0.24, 0.16]} position={[-0.45, 1.4, -0.15]} color="#475569" />
-          <InkBox size={[0.52, 0.1, 0.68]} position={[0.65, 1.38, 0.1]} color="#F7F4EC" />
-        </group>
-      )}
-      {prop.type === "tree" && (
-        <group>
-          <mesh position={[0, 0.9, 0]} castShadow>
-            <cylinderGeometry args={[0.22, 0.32, 1.8, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#78350F" />
-          </mesh>
-          <mesh position={[0, 2.3, 0]} castShadow>
-            <dodecahedronGeometry args={[1.15, 0]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#22C55E"} />
-          </mesh>
-        </group>
-      )}
-      {prop.type === "monument" && (
-        <group>
-          <InkBox size={[2.2, 0.5, 2.2]} position={[0, 0.25, 0]} color="#CBD5E1" />
-          <InkBox size={[0.5, 3.0, 0.5]} position={[-0.7, 2.0, 0]} color={c ?? "#F8FAFC"} />
-          <InkBox size={[0.5, 3.0, 0.5]} position={[0.7, 2.0, 0]} color={c ?? "#F8FAFC"} />
-          <InkBox size={[2.4, 0.45, 1.2]} position={[0, 3.7, 0]} color={c ?? "#F8FAFC"} />
-        </group>
-      )}
-      {prop.type === "rocket" && (
-        <group position={[0, 1.6, 0]}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.48, 0.58, 2.4, 14]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
-          </mesh>
-          <mesh position={[0, 1.65, 0]} castShadow>
-            <coneGeometry args={[0.48, 0.9, 14]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#EF4444" />
-          </mesh>
-          <mesh position={[0, -1.45, 0]}>
-            <coneGeometry args={[0.38, 0.7, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FACC15" emissive="#F97316" emissiveIntensity={0.9} />
-          </mesh>
-        </group>
-      )}
+            {/* Brick chimney + cap */}
+            <InkBox size={[0.38, 0.92, 0.38]} position={[0.72, 2.75, -0.35]} color="#7C2D12" />
+            <InkBox size={[0.46, 0.1, 0.46]} position={[0.72, 3.24, -0.35]} color="#475569" />
+            {/* Wooden front door + porch awning */}
+            <InkBox size={[0.62, 1.08, 0.1]} position={[0, 0.78, 1.08]} color="#78350F" castShadow={false} />
+            <InkBox size={[0.92, 0.1, 0.36]} position={[0, 1.4, 1.22]} color="#9A3412" />
+            {/* Framed front windows with warm interior glow & sills */}
+            {[-0.82, 0.82].map((wx, i) => (
+              <group key={i} position={[wx, 1.2, 1.08]}>
+                <InkBox size={[0.52, 0.56, 0.08]} position={[0, 0, 0]} color="#FDE68A" castShadow={false} />
+                <InkBox size={[0.62, 0.08, 0.14]} position={[0, -0.3, 0.03]} color="#CBD5E1" castShadow={false} />
+              </group>
+            ))}
+          </group>
+        )}
+
+        {/* Modern stepped glass skyscraper with podium, upper setback, crown, and spire */}
+        {prop.type === "tower" && (
+          <group>
+            {/* Lower wide podium base */}
+            <InkBox size={[2.25, 1.2, 2.15]} position={[0, 0.6, 0]} color="#334155" />
+            {/* Main skyscraper shaft */}
+            <InkBox size={[1.9, 4.1, 1.9]} position={[0, 3.2, 0]} color={c ?? "#76B900"} map={getFacadeTexture(c ?? "#76B900", true)} />
+            {/* Upper architectural setback tier */}
+            <InkBox size={[1.45, 0.95, 1.45]} position={[0, 5.7, 0]} color={c ?? "#76B900"} map={getFacadeTexture(c ?? "#76B900", true)} />
+            {/* Roof parapet & crown */}
+            <InkBox size={[1.6, 0.18, 1.6]} position={[0, 6.24, 0]} color="#334155" />
+            <InkBox size={[0.92, 0.34, 0.92]} position={[0, 6.48, 0]} color="#E2E8F0" />
+            {/* Rooftop communications spire + aviation beacon */}
+            <mesh position={[0, 7.18, 0]} castShadow>
+              <cylinderGeometry args={[0.03, 0.09, 1.1, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#94A3B8" />
+            </mesh>
+            <mesh position={[0, 7.76, 0]}>
+              <sphereGeometry args={[0.08, 8, 8]} />
+              <meshBasicMaterial color="#EF4444" />
+            </mesh>
+          </group>
+        )}
+
+        {prop.type === "server-rack" && (
+          <group>
+            <InkBox size={[1.4, 3.6, 1.2]} position={[0, 1.8, 0]} color={c ?? "#1E293B"} />
+            {[0.9, 1.6, 2.3, 3.0].map(y => (
+              <mesh key={y} position={[0, y, 0.63]}>
+                <boxGeometry args={[1.0, 0.14, 0.05]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#76B900" emissive="#76B900" emissiveIntensity={0.9} />
+              </mesh>
+            ))}
+          </group>
+        )}
+
+        {prop.type === "microchip" && (
+          <group position={[0, 1.5, 0]} rotation={[0.25, frame * 0.015, 0]}>
+            <InkBox size={[2.2, 2.2, 0.35]} color="#1E293B" />
+            <InkBox size={[1.3, 1.3, 0.42]} color={c ?? "#76B900"} />
+          </group>
+        )}
+
+        {/* Animated growing tabletop banknote stacks (bundles drop & stack upward over time) */}
+        {prop.type === "cash-stack" && (
+          <group>
+            {[
+              { pos: [-0.28, 0.09, 0.06] as [number, number, number], rotY: 0.1, delay: 0.0 },
+              { pos: [0.28, 0.09, -0.04] as [number, number, number], rotY: -0.08, delay: 0.15 },
+              { pos: [-0.26, 0.26, 0.04] as [number, number, number], rotY: -0.04, delay: 0.45 },
+              { pos: [0.26, 0.26, -0.02] as [number, number, number], rotY: 0.06, delay: 0.85 },
+              { pos: [0.0, 0.43, 0.02] as [number, number, number], rotY: 0.03, delay: 1.3 },
+              { pos: [0.0, 0.6, 0.0] as [number, number, number], rotY: -0.05, delay: 1.75 },
+              { pos: [0.0, 0.77, 0.01] as [number, number, number], rotY: 0.04, delay: 2.2 },
+            ].map((b, i) => {
+              const p = Math.max(0, Math.min(1, (tSec - b.delay) / 0.35));
+              if (p <= 0.001) return null;
+              // Ease-out drop onto the stack with slight bounce
+              const ease = 1 - Math.pow(1 - p, 3);
+              const dropY = (1 - ease) * 0.55;
+              const s = 0.65 + 0.35 * ease;
+              return (
+                <group key={i} position={[b.pos[0], b.pos[1] + dropY, b.pos[2]]} rotation={[0, b.rotY, 0]} scale={[s, s, s]}>
+                  <InkBox size={[0.56, 0.16, 0.3]} position={[0, 0, 0]} color={i % 2 === 0 ? "#22C55E" : "#4ADE80"} />
+                  <InkBox size={[0.14, 0.17, 0.32]} position={[0, 0, 0]} color="#F8FAFC" />
+                </group>
+              );
+            })}
+          </group>
+        )}
+
+        {/* Real-life tapered cargo ship hull + bridge + containers + cylindrical smokestack */}
+        {prop.type === "ship" && shipHullGeo && shipKeelGeo && (
+          <group>
+            <mesh geometry={shipKeelGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#B91C1C" />
+            </mesh>
+            <mesh geometry={shipHullGeo} position={[0, 0.24, 0]} castShadow receiveShadow>
+              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#334155"} />
+            </mesh>
+            {/* Cargo containers */}
+            <InkBox size={[0.85, 0.52, 0.86]} position={[0.78, 1.16, 0]} color="#D97706" />
+            <InkBox size={[0.85, 0.52, 0.86]} position={[-0.1, 1.16, 0]} color="#2563EB" />
+            {/* Tiered white bridge superstructure + wrap-around windows */}
+            <InkBox size={[1.0, 0.85, 0.96]} position={[-1.08, 1.32, 0]} color="#F1F5F9" />
+            <InkBox size={[0.78, 0.34, 1.04]} position={[-1.02, 1.88, 0]} color="#F8FAFC" />
+            <InkBox size={[0.68, 0.18, 1.08]} position={[-0.98, 1.9, 0]} color="#0F172A" castShadow={false} />
+            {/* Cylindrical angled smokestack */}
+            <mesh position={[-1.25, 2.38, 0]} rotation={[0, 0, 0.14]} castShadow>
+              <cylinderGeometry args={[0.14, 0.18, 0.72, 12]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#DC2626" />
+            </mesh>
+          </group>
+        )}
+
+        {/* Traditional 1950s wooden Southeast Asian sampan / fishing boat with curved hull & arched roof */}
+        {prop.type === "fishing-boat" && sampanGeo && (
+          <group>
+            <mesh geometry={sampanGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
+              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#7C4A22"} />
+            </mesh>
+            {/* Arched woven bamboo canopy roof (half-cylinder) */}
+            <mesh position={[-0.25, 0.58, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+              <cylinderGeometry args={[0.56, 0.56, 1.35, 14, 1, false, 0, Math.PI]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#D6B284" side={THREE.DoubleSide} />
+            </mesh>
+            {/* Tapered wooden mast + yardarm */}
+            <mesh position={[0.85, 1.25, 0]} castShadow>
+              <cylinderGeometry args={[0.04, 0.06, 1.65, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#5C3A21" />
+            </mesh>
+            <InkBox size={[0.06, 0.06, 0.95]} position={[0.85, 1.85, 0]} color="#5C3A21" />
+          </group>
+        )}
+
+        {prop.type === "island" && (
+          <group>
+            <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[2.2, 2.6, 0.7, 12]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#4ADE80"} />
+            </mesh>
+            <mesh position={[0, 1.05, 0]} castShadow>
+              <coneGeometry args={[1.1, 1.2, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#16A34A" />
+            </mesh>
+          </group>
+        )}
+
+        {/* Real-life lathed chalice trophy + curved torus handles */}
+        {prop.type === "trophy" && trophyGeo && (
+          <group>
+            <InkBox size={[1.05, 0.32, 1.05]} position={[0, 0.16, 0]} color="#1E293B" />
+            <InkBox size={[0.78, 0.14, 0.78]} position={[0, 0.39, 0]} color="#334155" />
+            <mesh geometry={trophyGeo} position={[0, 0.46, 0]} castShadow>
+              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#FACC15"} />
+            </mesh>
+            <mesh position={[-0.5, 1.42, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+              <torusGeometry args={[0.24, 0.055, 8, 16, Math.PI]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#EAB308" />
+            </mesh>
+            <mesh position={[0.5, 1.42, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
+              <torusGeometry args={[0.24, 0.055, 8, 16, Math.PI]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#EAB308" />
+            </mesh>
+          </group>
+        )}
+
+        {/* Era-aware desk: vintage ledger + brass banker's lamp in vintage scenes, monitor in modern scenes */}
+        {prop.type === "desk" && (
+          <group>
+            <InkBox size={[2.8, 0.16, 1.3]} position={[0, 1.24, 0]} color={c ?? "#92400E"} />
+            <InkBox size={[0.55, 1.16, 1.12]} position={[-1.02, 0.58, 0]} color="#78350F" />
+            <InkBox size={[0.55, 1.16, 1.12]} position={[1.02, 0.58, 0]} color="#78350F" />
+            <InkBox size={[1.6, 0.85, 0.12]} position={[0, 0.68, -0.45]} color="#6B3A14" />
+            {era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern" ? (
+              <>
+                {/* Historical parchment scroll + wax candle in brass holder */}
+                <mesh position={[-0.45, 1.38, 0.08]} rotation={[0, 0.18, Math.PI / 2]} castShadow>
+                  <cylinderGeometry args={[0.08, 0.08, 0.72, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#EAD9B7" />
+                </mesh>
+                <InkBox size={[0.48, 0.04, 0.62]} position={[0.15, 1.34, 0.1]} color="#F5EBD4" />
+                <mesh position={[0.82, 1.4, -0.15]} castShadow>
+                  <cylinderGeometry args={[0.1, 0.15, 0.16, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#D99B26" />
+                </mesh>
+                <mesh position={[0.82, 1.62, -0.15]} castShadow>
+                  <cylinderGeometry args={[0.05, 0.055, 0.3, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#FFF8E7" />
+                </mesh>
+                <mesh position={[0.82, 1.82, -0.15]}>
+                  <sphereGeometry args={[0.06, 8, 8]} />
+                  <meshBasicMaterial color="#FFD86B" />
+                </mesh>
+              </>
+            ) : era === "vintage" ? (
+              <>
+                {/* Vintage stacked manila case folders + brass banker's lamp */}
+                <InkBox size={[0.56, 0.09, 0.7]} position={[-0.55, 1.36, 0.08]} color="#E6C994" />
+                <InkBox size={[0.52, 0.09, 0.66]} position={[-0.52, 1.45, 0.05]} rotation={[0, 0.14, 0]} color="#F7F4EC" />
+                <mesh position={[0.72, 1.48, -0.18]} castShadow>
+                  <cylinderGeometry args={[0.04, 0.14, 0.34, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#D97706" />
+                </mesh>
+                <InkBox size={[0.42, 0.16, 0.24]} position={[0.72, 1.72, -0.18]} color="#15803D" />
+              </>
+            ) : (
+              <>
+                {/* Modern flat-screen monitor + papers */}
+                <InkBox size={[0.92, 0.6, 0.07]} position={[-0.45, 1.72, -0.15]} color="#1E293B" />
+                <InkBox size={[0.8, 0.48, 0.08]} position={[-0.45, 1.72, -0.14]} color="#38BDF8" castShadow={false} />
+                <InkBox size={[0.16, 0.24, 0.16]} position={[-0.45, 1.4, -0.15]} color="#475569" />
+                <InkBox size={[0.52, 0.1, 0.68]} position={[0.65, 1.37, 0.1]} color="#F7F4EC" />
+              </>
+            )}
+          </group>
+        )}
+
+        {/* Sculpted illustrated tree with flared roots, forked branches, and lush layered foliage canopy */}
+        {prop.type === "tree" && (
+          <group>
+            {/* Flared root base + tapered trunk */}
+            <mesh position={[0, 0.2, 0]} castShadow>
+              <cylinderGeometry args={[0.26, 0.44, 0.42, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#6B3A14" />
+            </mesh>
+            <mesh position={[0, 1.05, 0]} castShadow>
+              <cylinderGeometry args={[0.16, 0.27, 1.55, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#78350F" />
+            </mesh>
+            {/* Forked boughs reaching into the canopy */}
+            <mesh position={[-0.3, 1.72, 0.04]} rotation={[0, 0, 0.52]} castShadow>
+              <cylinderGeometry args={[0.08, 0.13, 0.85, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#78350F" />
+            </mesh>
+            <mesh position={[0.32, 1.76, -0.05]} rotation={[0, 0, -0.48]} castShadow>
+              <cylinderGeometry args={[0.08, 0.13, 0.82, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#78350F" />
+            </mesh>
+            {/* Lush 7-lobe organic canopy with shadow base, mid canopy, and sunlit crown */}
+            <mesh position={[-0.74, 2.15, 0.16]} scale={[1.12, 0.84, 0.96]} castShadow>
+              <dodecahedronGeometry args={[0.66, 1]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#14532D" />
+            </mesh>
+            <mesh position={[0.76, 2.2, -0.14]} scale={[1.1, 0.84, 0.96]} castShadow>
+              <dodecahedronGeometry args={[0.68, 1]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#15803D" />
+            </mesh>
+            <mesh position={[0.0, 2.48, 0.0]} scale={[1.18, 0.92, 1.05]} castShadow>
+              <dodecahedronGeometry args={[0.88, 1]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#22C55E"} />
+            </mesh>
+            <mesh position={[-0.46, 2.74, -0.18]} scale={[1.05, 0.86, 0.95]} castShadow>
+              <dodecahedronGeometry args={[0.62, 1]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#16A34A" />
+            </mesh>
+            <mesh position={[0.48, 2.78, 0.2]} scale={[1.05, 0.86, 0.95]} castShadow>
+              <dodecahedronGeometry args={[0.6, 1]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#22C55E"} />
+            </mesh>
+            <mesh position={[0.06, 3.16, 0.06]} scale={[1.12, 0.78, 1.0]} castShadow>
+              <dodecahedronGeometry args={[0.64, 1]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#4ADE80" />
+            </mesh>
+          </group>
+        )}
+
+        {/* Neoclassical monument with stepped base, fluted columns, and triangular pediment */}
+        {prop.type === "monument" && (
+          <group>
+            <InkBox size={[2.5, 0.35, 1.6]} position={[0, 0.175, 0]} color="#CBD5E1" />
+            <InkBox size={[2.2, 0.25, 1.3]} position={[0, 0.475, 0]} color="#E2E8F0" />
+            {[-0.75, 0, 0.75].map((cx, i) => (
+              <mesh key={i} position={[cx, 1.9, 0]} castShadow>
+                <cylinderGeometry args={[0.19, 0.22, 2.6, 12]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+              </mesh>
+            ))}
+            <InkBox size={[2.45, 0.32, 1.2]} position={[0, 3.36, 0]} color={c ?? "#F8FAFC"} />
+            <mesh position={[0, 3.85, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+              <coneGeometry args={[1.6, 0.72, 4]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" />
+            </mesh>
+          </group>
+        )}
+
+        {/* Iconic Singapore Merlion statue with fish body & lush lion mane */}
+        {prop.type === "merlion" && merlionBodyGeo && (
+          <group>
+            {/* Marina Bay stepped marble pedestal */}
+            <mesh position={[0, 0.18, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[1.38, 1.52, 0.36, 20]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" />
+            </mesh>
+            <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[1.08, 1.24, 0.34, 20]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+            </mesh>
+            {/* Sculpted S-curve fish torso & forked tail */}
+            <mesh geometry={merlionBodyGeo} position={[0, 0.64, 0]} castShadow receiveShadow>
+              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+            </mesh>
+            {/* Sculpted lion head & layered flowing mane */}
+            <group position={[0.24, 3.22, 0]}>
+              {/* Full sculpted lion mane collar framing the head & flowing down the nape */}
+              <mesh position={[-0.14, -0.06, 0]} scale={[1.05, 1.18, 1.08]} castShadow>
+                <dodecahedronGeometry args={[0.62, 1]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+              </mesh>
+              <mesh position={[-0.24, -0.44, 0]} scale={[0.92, 0.95, 1.02]} castShadow>
+                <dodecahedronGeometry args={[0.52, 1]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+              </mesh>
+              {/* Head cranium */}
+              <mesh position={[0.08, 0.04, 0]} castShadow>
+                <sphereGeometry args={[0.45, 16, 14]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+              </mesh>
+              {/* Rounded lion ears */}
+              {[-0.26, 0.26].map((ez, i) => (
+                <mesh key={i} position={[0.04, 0.42, ez]} castShadow>
+                  <sphereGeometry args={[0.12, 10, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+                </mesh>
+              ))}
+              {/* Projecting lion snout */}
+              <mesh position={[0.45, -0.04, 0]} castShadow>
+                <boxGeometry args={[0.42, 0.32, 0.38]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+              </mesh>
+              {/* Nose & open spouting mouth */}
+              <mesh position={[0.67, 0.06, 0]}>
+                <sphereGeometry args={[0.075, 10, 8]} />
+                <meshBasicMaterial color="#475569" />
+              </mesh>
+              <mesh position={[0.64, -0.11, 0]}>
+                <sphereGeometry args={[0.095, 10, 8]} />
+                <meshBasicMaterial color="#1E293B" />
+              </mesh>
+              {/* Fierce eyes on both sides */}
+              {[-0.22, 0.22].map((ez, i) => (
+                <mesh key={i} position={[0.34, 0.14, ez]}>
+                  <sphereGeometry args={[0.065, 8, 8]} />
+                  <meshBasicMaterial color={INK} />
+                </mesh>
+              ))}
+            </group>
+          </group>
+        )}
+
+        {/* Real-life rocket with tapered nosecone, fuselage, and delta fins */}
+        {prop.type === "rocket" && (
+          <group position={[0, 1.6, 0]}>
+            <mesh castShadow>
+              <cylinderGeometry args={[0.45, 0.56, 2.35, 16]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+            </mesh>
+            <mesh position={[0, 1.65, 0]} castShadow>
+              <coneGeometry args={[0.45, 0.95, 16]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#EF4444" />
+            </mesh>
+            {[-0.58, 0.58].map((fx, i) => (
+              <InkBox key={i} size={[0.38, 0.65, 0.08]} position={[fx, -0.85, 0]} rotation={[0, 0, fx > 0 ? -0.35 : 0.35]} color="#DC2626" />
+            ))}
+            <mesh position={[0, -1.45, 0]}>
+              <coneGeometry args={[0.38, 0.7, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#FACC15" emissive="#F97316" emissiveIntensity={0.9} />
+            </mesh>
+          </group>
+        )}
+
+        {/* Air/Space, Land Transport, History/Landmarks & Military sculpted 3D props */}
+        <ExtraProp3D prop={prop} tSec={tSec} />
       </Inked>
-      {/* Subtle ink base shadow ring */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <circleGeometry args={[1.3, 20]} />
-        <meshBasicMaterial color={INK} transparent opacity={0.18} />
-      </mesh>
+
+      {/* Translucent un-inked spouting water stream + foam spray for Merlion */}
+      {prop.type === "merlion" && merlionWaterGeo && (
+        <group position={[0.88, 3.11, 0]}>
+          <mesh geometry={merlionWaterGeo}>
+            <meshBasicMaterial color="#BAE6FD" transparent opacity={0.78} />
+          </mesh>
+          {Array.from({ length: 10 }, (_, i) => {
+            const u = ((i / 10) + tSec * 1.05) % 1;
+            const wx = u * 2.65;
+            const wy = u * 0.45 - 3.45 * u * u;
+            const r = 0.065 + u * 0.1;
+            return (
+              <mesh key={i} position={[wx, wy, Math.sin(i * 2.1 + tSec * 8) * 0.06]}>
+                <sphereGeometry args={[r, 8, 8]} />
+                <meshBasicMaterial color="#F0F9FF" transparent opacity={0.9 - u * 0.25} />
+              </mesh>
+            );
+          })}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[2.65, -2.98, 0]}>
+            <ringGeometry args={[0.24 + Math.sin(tSec * 7) * 0.06, 0.62 + Math.sin(tSec * 7) * 0.08, 20]} />
+            <meshBasicMaterial color="#F0F9FF" transparent opacity={0.75} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Ground shadow ring (omitted for floating boats, airborne craft, and elevated tabletop props) */}
+      {!isBoat && !isAirborne && !(prop.y && prop.y > 0.05) && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+          <circleGeometry args={[prop.type === "cash-stack" ? 0.55 : 1.15, 20]} />
+          <meshBasicMaterial color={INK} transparent opacity={0.14} depthWrite={false} />
+        </mesh>
+      )}
     </group>
   );
 };
 
-export const Props3D: React.FC<{ props: Prop3dSpec[]; frame: number; fps: number; revealAt: number }> = ({
-  props, frame,
-}) => (
+export const Props3D: React.FC<{
+  props: Prop3dSpec[];
+  frame: number;
+  fps: number;
+  revealAt: number;
+  era?: Scene3dSpec["era"];
+}> = ({ props, frame, fps, era }) => (
   <>
     {props.map((p, i) => (
-      <SingleProp key={`${p.type}-${i}`} prop={p} frame={frame} />
+      <SingleProp key={`${p.type}-${i}`} prop={p} frame={frame} fps={fps} era={era} />
     ))}
   </>
 );

@@ -68,7 +68,7 @@ export function planVoices(scenes: Scene[], o: VoiceOpts): VoicePlanItem[] {
   return scenes.map(s => {
     const parsed = parseTaggedNarration(s.narration);
     const expanded = expandNumbersForTts(parsed.spokenText);
-    const text = o.pronunciation ? applyPronunciation(expanded, o.pronunciation) : expanded;
+    const text = applyPronunciation(expanded, o.pronunciation ?? {});
     const rawKey = synthKey(o.voice, text);
     const key = outKey(rawKey, chainTag);
     const p = paths(o.dir, s.id);

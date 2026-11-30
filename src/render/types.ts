@@ -56,7 +56,7 @@ export type ScenePlan = {
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
   camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
   /** Optional transition capped at transition_max frames. */
-  transition?: "match_cut" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve";
+  transition?: "match_cut" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "object_wipe" | "light_leak" | "luma_fade";
   /** Optional FX overlays triggered on scene reveal. */
   fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash")[];
   /** True if this scene is a mid-video re-hook beat. */

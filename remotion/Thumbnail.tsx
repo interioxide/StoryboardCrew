@@ -99,28 +99,30 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
 
   return (
     <AbsoluteFill>
-      {hero3d ? (
-        <Scene3D
-          scene3d={hero3d.scene3d}
-          characters={hero3d.characters}
-          globalFrame={30}
-          revealAt={3}
-          durationFrames={90}
-          width={width}
-          height={height}
-          staticMode
-        />
-      ) : heroGeo ? (
-        <GeoMap sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
-      ) : (
-        <Background color={plan.style.palette[0] ?? "#1B263B"} />
-      )}
+      <AbsoluteFill style={{ filter: "contrast(1.09) saturate(1.18) brightness(1.03)" }}>
+        {hero3d ? (
+          <Scene3D
+            scene3d={hero3d.scene3d}
+            characters={hero3d.characters}
+            globalFrame={30}
+            revealAt={3}
+            durationFrames={90}
+            width={width}
+            height={height}
+            staticMode
+          />
+        ) : heroGeo ? (
+          <GeoMap sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
+        ) : (
+          <Background color={plan.style.palette[0] ?? "#1B263B"} />
+        )}
+      </AbsoluteFill>
       <div
         style={{
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(180deg, rgba(15,18,28,0.68) 0%, rgba(15,18,28,0.32) 30%, rgba(15,18,28,0) 54%)",
+            "linear-gradient(180deg, rgba(10,14,26,0.74) 0%, rgba(10,14,26,0.28) 28%, rgba(10,14,26,0) 50%, rgba(10,14,26,0.42) 100%)",
         }}
       />
       {plan.thumbnailLogo && (
@@ -162,6 +164,7 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          transform: "rotate(-2deg)",
         }}
       >
         <ThumbnailHeadline

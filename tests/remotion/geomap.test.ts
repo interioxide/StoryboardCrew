@@ -51,3 +51,28 @@ test("host_plus_map hides its placeholder landmass when the scene has a real geo
   expect(showPlaceholderMap({ geoMap: { to: { lat: 1, lon: 1 } } })).toBe(false);
   expect(showPlaceholderMap({})).toBe(true);
 });
+
+test("interpolateMapCamera auto-zooms in when two pins are geographically nearby", () => {
+  const nearby = {
+    from: { lat: 41.775, lon: 12.265, zoom: 11 },
+    to: { lat: 41.84, lon: 12.38, zoom: 16 },
+    pins: [
+      { label: "Porto", lat: 41.775, lon: 12.265 },
+      { label: "Rome", lat: 41.902, lon: 12.496 },
+    ],
+  };
+  const end = interpolateMapCamera(nearby, 1, true);
+  expect(end.zoom).toBeGreaterThan(150);
+  expect(end.lat).toBeCloseTo((41.775 + 41.902) / 2, 3);
+  expect(end.lon).toBeCloseTo((12.265 + 12.496) / 2, 3);
+
+  // Far-apart pins keep the authored zoom without over-zooming
+  const far = {
+    to: { lat: 48, lon: 10, zoom: 4 },
+    pins: [
+      { label: "London", lat: 51.5, lon: -0.12 },
+      { label: "Rome", lat: 41.9, lon: 12.5 },
+    ],
+  };
+  expect(interpolateMapCamera(far, 1, true).zoom).toBeCloseTo(4, 2);
+});

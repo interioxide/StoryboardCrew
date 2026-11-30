@@ -145,76 +145,105 @@ export const GeoMap: React.FC<GeoMapProps> = ({
           </g>
         )}
 
-        {/* Spring-bouncing location pins + pulse rings */}
-        {(spec.pins ?? []).map((pin, idx) => {
-          const xy = projection([pin.lon, pin.lat]);
-          if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return null;
-          const [px, py] = xy;
-          const pinStart = revealAt + 6 + idx * 8;
-          const pop = staticMode
-            ? 1
-            : frame < pinStart
-              ? 0
-              : spring({ frame: frame - pinStart, fps, config: { damping: 12, stiffness: 280, mass: 0.7 } });
-          const pulsePhase = staticMode ? 0.35 : ((frame + idx * 14) % 42) / 42;
-          const pinColor = pin.color ?? theme.pinDefault;
-          const dropY = (1 - pop) * -80;
-          const labelWidth = Math.max(120, pin.label.length * 19 + 40);
+        {/* Spring-bouncing location pins + pulse rings (with automatic label stagger if nearby) */}
+        {(() => {
+          const projectedPins = (spec.pins ?? [])
+            .map((pin, idx) => {
+              const xy = projection([pin.lon, pin.lat]);
+              if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return null;
+              return {
+                pin,
+                idx,
+                px: xy[0],
+                py: xy[1],
+                labelWidth: Math.max(120, pin.label.length * 19 + 40),
+                labelBelow: false,
+              };
+            })
+            .filter((p): p is NonNullable<typeof p> => p !== null);
 
-          return (
-            <g
-              key={`${pin.label}-${idx}`}
-              transform={`translate(${px.toFixed(1)}, ${py.toFixed(1)})`}
-              opacity={pop > 0.02 ? 1 : 0}
-            >
-              {/* Expanding radar pulse ring */}
-              <circle
-                cx={0}
-                cy={0}
-                r={14 + pulsePhase * 42}
-                fill="none"
-                stroke={pinColor}
-                strokeWidth={4}
-                opacity={(1 - pulsePhase) * 0.75}
-              />
-              {/* Ground shadow */}
-              <ellipse cx={0} cy={4} rx={16 * pop} ry={6 * pop} fill="rgba(0,0,0,0.42)" />
-              {/* Pin body */}
-              <g transform={`translate(0, ${dropY.toFixed(1)}) scale(${pop.toFixed(3)})`}>
-                <path
-                  d="M0 0 C-18 -24 -28 -36 -28 -52 A28 28 0 1 1 28 -52 C28 -36 18 -24 0 0 Z"
-                  fill={pinColor}
-                  stroke="#1D1D1F"
-                  strokeWidth={5}
-                  strokeLinejoin="round"
-                />
-                <circle cx={0} cy={-52} r={10} fill="#F7F4EC" stroke="#1D1D1F" strokeWidth={3.5} />
-                {/* Crisp pill label above pin */}
-                <rect
-                  x={-labelWidth / 2}
-                  y={-122}
-                  width={labelWidth}
-                  height={46}
-                  rx={12}
-                  fill={theme.labelBg}
+          // If two pin pills would collide above their pins, flip the lower pin's label cleanly underneath
+          for (let i = 0; i < projectedPins.length; i++) {
+            for (let j = i + 1; j < projectedPins.length; j++) {
+              const a = projectedPins[i]!;
+              const b = projectedPins[j]!;
+              const horizOverlap = Math.abs(a.px - b.px) < (a.labelWidth + b.labelWidth) / 2 + 12;
+              const vertOverlap = Math.abs(a.py - b.py) < 64;
+              if (horizOverlap && vertOverlap) {
+                if (a.py >= b.py) a.labelBelow = true;
+                else b.labelBelow = true;
+              }
+            }
+          }
+
+          return projectedPins.map(({ pin, idx, px, py, labelWidth, labelBelow }) => {
+            const pinStart = revealAt + 6 + idx * 8;
+            const pop = staticMode
+              ? 1
+              : frame < pinStart
+                ? 0
+                : spring({ frame: frame - pinStart, fps, config: { damping: 12, stiffness: 280, mass: 0.7 } });
+            const pulsePhase = staticMode ? 0.35 : ((frame + idx * 14) % 42) / 42;
+            const pinColor = pin.color ?? theme.pinDefault;
+            const dropY = (1 - pop) * -80;
+            const labelRectY = labelBelow ? 18 : -122;
+            const labelTextY = labelBelow ? 49 : -91;
+
+            return (
+              <g
+                key={`${pin.label}-${idx}`}
+                transform={`translate(${px.toFixed(1)}, ${py.toFixed(1)})`}
+                opacity={pop > 0.02 ? 1 : 0}
+              >
+                {/* Expanding radar pulse ring */}
+                <circle
+                  cx={0}
+                  cy={0}
+                  r={14 + pulsePhase * 42}
+                  fill="none"
                   stroke={pinColor}
-                  strokeWidth={3.5}
+                  strokeWidth={4}
+                  opacity={(1 - pulsePhase) * 0.75}
                 />
-                <text
-                  x={0}
-                  y={-91}
-                  textAnchor="middle"
-                  fill={theme.labelText}
-                  fontFamily={CAPTION_FONT}
-                  fontWeight={900}
-                  fontSize={26}
-                >
-                  {pin.label}
-                </text>
+                {/* Ground shadow */}
+                <ellipse cx={0} cy={4} rx={16 * pop} ry={6 * pop} fill="rgba(0,0,0,0.42)" />
+                {/* Pin body */}
+                <g transform={`translate(0, ${dropY.toFixed(1)}) scale(${pop.toFixed(3)})`}>
+                  <path
+                    d="M0 0 C-18 -24 -28 -36 -28 -52 A28 28 0 1 1 28 -52 C28 -36 18 -24 0 0 Z"
+                    fill={pinColor}
+                    stroke="#1D1D1F"
+                    strokeWidth={5}
+                    strokeLinejoin="round"
+                  />
+                  <circle cx={0} cy={-52} r={10} fill="#F7F4EC" stroke="#1D1D1F" strokeWidth={3.5} />
+                  {/* Crisp pill label above (or below when staggered) */}
+                  <rect
+                    x={-labelWidth / 2}
+                    y={labelRectY}
+                    width={labelWidth}
+                    height={46}
+                    rx={12}
+                    fill={theme.labelBg}
+                    stroke={pinColor}
+                    strokeWidth={3.5}
+                  />
+                  <text
+                    x={0}
+                    y={labelTextY}
+                    textAnchor="middle"
+                    fill={theme.labelText}
+                    fontFamily={CAPTION_FONT}
+                    fontWeight={900}
+                    fontSize={26}
+                  >
+                    {pin.label}
+                  </text>
+                </g>
               </g>
-            </g>
-          );
-        })}
+            );
+          });
+        })()}
 
         {/* Subtle editorial vignette */}
         <rect x={0} y={0} width={width} height={height} fill={`url(#${safeId}-vignette)`} />

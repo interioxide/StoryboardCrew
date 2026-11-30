@@ -6,7 +6,7 @@ import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { checkScriptMd, checkScriptJson, parseBriefDuration, sceneWarnings } from "../script/checks.js";
-import { tagalogWarnings } from "../script/tagalog.js";
+import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
 
@@ -122,13 +122,17 @@ export function main(argv: string[], deps: ValidateDeps): number {
     } else {
       errs = validateScriptJsonFile(path, deps.channelsRoot);
     }
+    const mdPath = join(dir, "script.md");
+    const parsedMdForWarnings = existsSync(mdPath) ? (() => { try { return parseScriptMd(read(mdPath)); } catch { return null; } })() : null;
     if (channel.channel.language === "tl") {
-      const mdPath = join(dir, "script.md");
-      const md = existsSync(mdPath) ? (() => { try { return parseScriptMd(read(mdPath)); } catch { return null; } })() : null;
       const jsonPath = join(dir, "script.json");
       const json = path.endsWith(".json") && existsSync(jsonPath) ? (() => { try { return JSON.parse(read(jsonPath)); } catch { return null; } })() : null;
       // Non-blocking: fix these before hand-off (docs/TAGALOG_GUIDE.md); they never fail validation.
-      for (const w of tagalogWarnings(tagalogTexts(md, json))) deps.log(`warn tagalog: ${w}`);
+      for (const w of tagalogWarnings(tagalogTexts(parsedMdForWarnings, json))) deps.log(`warn tagalog: ${w}`);
+    } else if (parsedMdForWarnings) {
+      // Universal acronym clarity check for all non-Tagalog channels too.
+      const fullNarration = [parsedMdForWarnings.hook, ...parsedMdForWarnings.beats.map(b => b.text), parsedMdForWarnings.outro ?? ""].join(" ");
+      for (const w of unexplainedAcronyms(fullNarration)) deps.log(`warn script: ${w}`);
     }
     if (path.endsWith(".json")) {
       const json = (() => { try { return JSON.parse(read(path)); } catch { return null; } })();

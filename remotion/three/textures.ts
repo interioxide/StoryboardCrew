@@ -232,7 +232,7 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
   }
 }
 
-/** Procedural illustrated building facade with recessed windows, lit panes, and cornice lines. */
+/** Procedural illustrated building facade with curtain-wall mullions, glass reflections, sills, and cornice lines. */
 export function getFacadeTexture(
   baseColor: string,
   litWindows: boolean,
@@ -245,37 +245,68 @@ export function getFacadeTexture(
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle bottom shadow gradient for grounded depth
-    const ao = ctx.createLinearGradient(0, h * 0.65, 0, h);
+    // Subtle top sunlit rim + bottom ambient occlusion gradient
+    const topLight = ctx.createLinearGradient(0, 0, 0, h * 0.25);
+    topLight.addColorStop(0, "rgba(255,255,255,0.14)");
+    topLight.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = topLight;
+    ctx.fillRect(0, 0, w, h * 0.25);
+
+    const ao = ctx.createLinearGradient(0, h * 0.68, 0, h);
     ao.addColorStop(0, "rgba(15,23,42,0)");
-    ao.addColorStop(1, "rgba(15,23,42,0.28)");
+    ao.addColorStop(1, "rgba(15,23,42,0.34)");
     ctx.fillStyle = ao;
     ctx.fillRect(0, 0, w, h);
 
     const cols = 4;
     const rows = 5;
-    const padX = 20;
-    const padY = 22;
+    const padX = 18;
+    const padY = 20;
     const cellW = (w - padX * 2) / cols;
     const cellH = (h - padY * 2) / rows;
 
+    // Vertical architectural pilasters between window columns
+    ctx.fillStyle = "rgba(15,23,42,0.12)";
+    for (let c = 0; c <= cols; c++) {
+      ctx.fillRect(padX + c * cellW - 2, 0, 4, h);
+    }
+
     for (let r = 0; r < rows; r++) {
-      // Subtle floor cornice line
-      ctx.fillStyle = "rgba(15,23,42,0.14)";
-      ctx.fillRect(0, padY + r * cellH - 4, w, 3);
+      // Floor cornice / spandrel band
+      ctx.fillStyle = "rgba(15,23,42,0.2)";
+      ctx.fillRect(0, padY + r * cellH - 5, w, 4);
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(0, padY + r * cellH - 1, w, 2);
 
       for (let c = 0; c < cols; c++) {
         const wx = padX + c * cellW + 7;
         const wy = padY + r * cellH + 6;
         const ww = cellW - 14;
-        const wh = cellH - 14;
+        const wh = cellH - 15;
         const isLit = litWindows && hash2(c + 3, r + 5) > 0.38;
 
-        ctx.fillStyle = isLit ? windowGlow : "rgba(15,23,42,0.42)";
+        // Window pane base (warm lit interior or cool sky-reflective dark glass)
+        ctx.fillStyle = isLit ? windowGlow : "rgba(15,23,42,0.52)";
         ctx.fillRect(wx, wy, ww, wh);
 
-        // Window mullion highlight
-        ctx.strokeStyle = "rgba(29,29,31,0.55)";
+        // Diagonal glass reflection highlight
+        ctx.fillStyle = isLit ? "rgba(255,255,255,0.28)" : "rgba(186,230,253,0.18)";
+        ctx.beginPath();
+        ctx.moveTo(wx + 2, wy + wh * 0.72);
+        ctx.lineTo(wx + ww * 0.72, wy + 2);
+        ctx.lineTo(wx + ww - 2, wy + 2);
+        ctx.lineTo(wx + 2, wy + wh - 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Center transom bar + sill
+        ctx.fillStyle = "rgba(29,29,31,0.45)";
+        ctx.fillRect(wx, wy + wh * 0.52, ww, 2);
+        ctx.fillStyle = "rgba(255,255,255,0.22)";
+        ctx.fillRect(wx - 2, wy + wh, ww + 4, 3);
+
+        // Crisp dark window frame
+        ctx.strokeStyle = "rgba(29,29,31,0.65)";
         ctx.lineWidth = 2;
         ctx.strokeRect(wx, wy, ww, wh);
       }

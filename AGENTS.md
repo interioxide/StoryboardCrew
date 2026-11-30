@@ -20,6 +20,7 @@ Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/s
 |---|---|---|
 | researcher | Documentary Researcher (URL-opened facts) | `.claude/agents/researcher.md` |
 | scriptwriter | Short-Form Scriptwriter (`script-writer`, tagged scripts + Kokoro checks) | `.claude/agents/scriptwriter.md` |
+| script-auditor | Independent Script Fact, Abbreviation & Clarity Auditor | `.claude/agents/script-auditor.md` |
 | art-director | Art Director + Character Designer (`style-bible.md`, 3D mood & 2D character sheets) | `.claude/agents/art-director.md` |
 | scene-director | Storyboard & Three.js 3D/2D Choreography Director (`scene3d` + `geoMap`) | `.claude/agents/scene-director.md` |
 | animator | 2D Timeline & Character Motion Specialist (presets only) | `.claude/agents/animator.md` |

@@ -16,7 +16,20 @@ export type FxName =
   | "smear_frame"
   | "impact_flash";
 
-export type TransitionName = "match_cut" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve";
+export type TransitionName =
+  | "match_cut"
+  | "character_wipe"
+  | "zoom_through"
+  | "shape_morph"
+  | "iris"
+  | "dissolve"
+  | "fade"
+  | "smash_cut"
+  | "whip_pan"
+  | "object_wipe"
+  | "light_leak"
+  | "luma_fade"
+  | "cut_on_action";
 
 const INK = "#1D1D1F";
 
@@ -182,6 +195,74 @@ export const TransitionOverlay: React.FC<FrameSize & {
         }}
       />
     );
+  }
+  if (kind === "fade") {
+    const op = Math.max(0, 1 - easeOut(p));
+    return <AbsoluteFill style={{ backgroundColor: "#0B0E14", opacity: op, pointerEvents: "none" }} />;
+  }
+  if (kind === "smash_cut") {
+    // High-impact 3-frame hard contrast flash + punch
+    const op = frame < 3 ? (1 - frame / 3) * 0.45 : 0;
+    return <AbsoluteFill style={{ backgroundColor: "#FFF7ED", opacity: op, pointerEvents: "none" }} />;
+  }
+  if (kind === "whip_pan") {
+    // Fast horizontal motion-streak sweep across the lens
+    const sweepX = -width * 0.4 + easeOut(p) * width * 1.4;
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: sweepX,
+            width: width * 0.55,
+            height,
+            background: "linear-gradient(90deg, rgba(15,23,42,0) 0%, rgba(15,23,42,0.72) 50%, rgba(15,23,42,0) 100%)",
+            opacity: 1 - p * 0.65,
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
+  if (kind === "object_wipe") {
+    // Passing foreground dark silhouette pillar sweeping right-to-left
+    const x = width - easeOut(p) * (width * 1.45);
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: 0, left: x, width: width * 0.45, height, backgroundColor: "#0F172A", opacity: 0.96 }} />
+      </AbsoluteFill>
+    );
+  }
+  if (kind === "light_leak") {
+    // Warm anamorphic amber/gold cinema film light leak bloom
+    const op = Math.sin(Math.min(1, p) * Math.PI) * 0.62;
+    return (
+      <AbsoluteFill
+        style={{
+          pointerEvents: "none",
+          background: "radial-gradient(ellipse at 25% 40%, rgba(251,191,36,0.92) 0%, rgba(249,115,22,0.48) 45%, rgba(15,23,42,0) 80%)",
+          mixBlendMode: "screen",
+          opacity: op,
+        }}
+      />
+    );
+  }
+  if (kind === "luma_fade") {
+    // Highlight-to-shadow luminance gradient reveal
+    const stop = Math.round(easeOut(p) * 140);
+    return (
+      <AbsoluteFill
+        style={{
+          pointerEvents: "none",
+          background: `linear-gradient(180deg, rgba(11,14,20,0) ${Math.max(0, stop - 40)}%, rgba(11,14,20,0.92) ${stop}%)`,
+          opacity: 1 - p * 0.85,
+        }}
+      />
+    );
+  }
+  if (kind === "cut_on_action") {
+    const op = Math.max(0, (1 - p * 1.5) * 0.16);
+    return <AbsoluteFill style={{ backgroundColor: "#F8FAFC", opacity: op, pointerEvents: "none" }} />;
   }
   return null;
 };

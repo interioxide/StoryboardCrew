@@ -46,6 +46,7 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 ## 7. Linkers (-ng / na)
 - After a vowel, add **-ng**: *malaya**ng** lungsod*. After **n**, add **-g**: *baya**ng** malaya*.
 - After any other consonant, use the separate word **na**: *lungsod **na** malaya*.
+- **Numbers + Tagalog nouns:** Always put **na** after a figure/digit before a Tagalog noun it counts: *182 **na** bansa*, *5 **na** taon*, *3 **na** pulis* (or spell out with `-ng`: *tatlong pulis*). Never drop the linker (*182 bansa* sounds stiff in spoken Tagalog). English unit words (*84 points*, *100 km*) stay as-is.
 - Never use both: *malayang **na** lungsod* is wrong.
 
 ## 8. may vs mayroon
@@ -60,7 +61,7 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 ## 10. Taglish rules
 - An English verb takes Tagalog affixes with a **hyphen** when it is a prefix: ***i-**follow*, ***i-**share*, ***i-**like*, ***nag-**viral*, ***mag-**comment*, ***na-**shock*.
 - When the affix is an infix or suffix, there is no hyphen and the word is spelled as it is said: *pinost*, *ni-like*, *sinearch*.
-- Keep English for terms people actually say in English (*Senate hearing*, *viral*, *fact-check*). Don't mix entire English clauses into a Tagalog sentence.
+- Keep English for terms people actually say in English (*corruption*, *Senate hearing*, *viral*, *fact-check*, *points*). Don't mix entire English clauses into a Tagalog sentence, and prefer natural actor-verb-object phrasing (*Paano nalinis **ng** Singapore **ang** corruption?*) over awkward adjective-stacked translations (*Paano nalinis ang korap na Singapore?*).
 - Calls to action are Tagalog-affixed: ***I-like, i-share at i-follow** para sa iba pang kuwento.* Never use a bare *Like, Share and Follow*.
 
 ## 11. Spelling (KWF *Ortograpiyang Pambansa*)
@@ -75,14 +76,19 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 - Make sure the marker is right in short labels too: *Kasaysayan **ng** Tondo* (not *Kasaysayan Tondo*).
 - Hashtags are one word with no spaces (*#Kasaysayan*, *#AlamMoBa*).
 
+## 13. Abbreviations, acronyms & complete explanations
+- **Always spell out or explain acronyms on first mention:** Never drop an unfamiliar agency or law acronym (*CPIB*, *PCA*, *PCGG*, *BIR*) without telling the viewer what it means in plain words first (e.g., *Corrupt Practices Investigation Bureau, o CPIB*).
+- **No incomplete statements:** When introducing a person, state their role (*umupo bilang Prime Minister si Lee Kuan Yew*); when mentioning a symbol or case, state the *why* (*puting damit bilang simbolo ng malinis na gobyerno*; *inaresto dahil sa pagtanggap ng mamahaling pabor*).
+
 ## Automatic checks
-`npm run validate` prints `warn tagalog:` lines for Tagalog channels. These cover the rules a program can decide: §3 (rin/din, raw/daw, rito/dito, roon/doon), un-hyphenated prefixes on English words (§10), and a bare English call to action (§10). The warnings never fail validation, so older videos still validate. The agents fix every warning in their own text before hand-off. Everything else is covered by the self-check.
+`npm run validate` prints `warn tagalog:` lines for Tagalog channels. These cover the rules a program can decide: §3 (rin/din, raw/daw, rito/dito, roon/doon), §7 (missing `na` linker between a digit and a Tagalog noun, e.g. `182 bansa` → `182 na bansa`), un-hyphenated prefixes on English words (§10), and a bare English call to action (§10). The warnings never fail validation, so older videos still validate. The agents fix every warning in their own text before hand-off. Everything else is covered by the self-check.
 
 ## Self-check before you hand off (every Tagalog line)
 1. Does each verb's focus match its `ang` / `ng` phrases?
 2. Is every `ng` / `nang` correct?
 3. Is every `rin/din`, `raw/daw` and `rito/dito` correct for the sound before it?
 4. Is each particle after the first word or phrase?
-5. Read it aloud. Would a Filipino say it this way, or does it follow English word order?
-6. Do English verbs have hyphenated Tagalog affixes?
-7. Does any `sa` phrase change the meaning (*sa Tsina* vs *sa mga Tsino*)?
+5. Does every number before a Tagalog noun have its `-ng` / `na` linker (*182 na bansa*, *tatlong pulis*)?
+6. Read it aloud. Would a Filipino say it this way (*Paano nalinis ng Singapore ang corruption?*), or does it sound like stiff translated English?
+7. Do English verbs have hyphenated Tagalog affixes?
+8. Does any `sa` phrase change the meaning (*sa Tsina* vs *sa mga Tsino*)?

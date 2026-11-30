@@ -9,6 +9,7 @@ export const ActorExpressionSchema = z.enum([
   "neutral", "happy", "surprised", "worried", "determined", "angry",
   "curious", "shocked", "mind_blown", "thinking", "smug", "laughing",
   "disgusted", "scared", "sad", "suspicious", "sleepy", "excited", "deadpan",
+  "eyes_closed", "dead", "shouting",
 ]);
 
 export const ActorActionSchema = z.enum([
@@ -17,6 +18,10 @@ export const ActorActionSchema = z.enum([
   "present", "point_object", "point_viewer", "point_up", "count_fingers", "shrug",
   "facepalm", "think_chin", "whisper", "gasp", "arms_crossed", "lean",
   "hold_prop", "run_panic", "celebrate", "sneak", "collapse", "peek_from_edge",
+  "hand_over", "slam_desk", "arrest",
+  "sign_law", "oath", "inspect", "bribe_accept", "protest",
+  "nod", "head_shake", "write", "read", "salute", "carry", "row", "pray", "sigh",
+  "seated_slumped", "carried", "lying",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -51,7 +56,7 @@ export const ActorChoreography3dBeatSchema = z.object({
   /** World Z coordinate (-12..12). */
   z: z.number().min(-12).max(12),
   /** Travel cadence between the previous waypoint and this waypoint. */
-  mode: z.enum(["stand", "walk", "sprint", "hop"]).default("walk").optional(),
+  mode: z.enum(["stand", "walk", "sprint", "hop", "swim", "sit", "climb", "fall"]).default("walk").optional(),
   /** Character facing direction in 2D plane. */
   facing: z.enum(["left", "right", "front"]).optional(),
 });
@@ -70,14 +75,22 @@ export const CharacterSpecSchema = z.object({
   /** Gaze target; default: the nearest other character (or the camera when alone or speaking). */
   lookAt: LookAtSchema.optional(),
   flipX: z.boolean().optional(),
-  costume: z.enum(["none", "casual", "tunic", "toga", "suit", "labcoat", "armor", "uniform", "helmet", "crown", "explorer_hat"]).optional(),
-  hair: z.enum(["short", "slick", "spiky", "long", "bob", "bald", "cap", "crown", "helmet"]).optional(),
+  costume: z.enum([
+    "none", "casual", "tunic", "toga", "suit", "labcoat", "armor", "uniform",
+    "helmet", "crown", "explorer_hat", "pap_white", "colonial_police", "trench", "barong",
+    "papal_vestments", "clergy_robe", "royal_robe",
+  ]).optional(),
+  hair: z.enum(["short", "slick", "spiky", "long", "bob", "bald", "cap", "crown", "helmet", "papal_tiara", "mitre", "tonsure"]).optional(),
   facialHair: z.enum(["none", "mustache", "beard", "goatee"]).optional(),
+  /** Visual age cues on the face (subtle creases for middle-aged/elderly figures). */
+  age: z.enum(["young", "middle", "elder"]).optional(),
   eyewear: z.enum(["none", "round", "square", "sunglasses"]).optional(),
-  prop: z.enum(["none", "briefcase", "money", "chip", "document", "chart", "megaphone", "magnifying-glass", "gavel", "sign"]).default("none"),
+  prop: z.enum(["none", "briefcase", "money", "chip", "document", "chart", "megaphone", "magnifying-glass", "gavel", "sign", "crozier", "scroll", "scepter", "bandage"]).default("none"),
   position: z.enum(["left", "center", "right"]).default("center"),
   /** Optional explicit 3D starting position (overrides position slot). */
   x: z.number().min(-12).max(12).optional(),
+  /** Optional vertical elevation (e.g. sitting on a raised throne dais or lying atop a sarcophagus). */
+  y: z.number().min(-2).max(6).optional(),
   z: z.number().min(-12).max(12).optional(),
   /** Optional 3D movement waypoints across the scene. */
   choreography: z.array(ActorChoreography3dBeatSchema).max(8).optional(),
@@ -98,12 +111,21 @@ export const MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]*$/i;
 
 export const Prop3dSchema = z.object({
   type: z.enum([
-    "building", "tower", "server-rack", "microchip", "cash-stack",
-    "ship", "island", "trophy", "desk", "tree", "monument", "rocket", "model",
+    "building", "house", "tower", "server-rack", "microchip", "cash-stack",
+    "ship", "fishing-boat", "warship", "island", "trophy", "desk", "tree", "monument", "merlion",
+    "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
+    "train", "bus", "jeepney", "tank",
+    "castle", "bridge", "stone-bridge", "volcano", "pyramid",
+    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne",
+    "flag", "model",
   ]),
+  /** Country, state, or historical empire id when type === "flag" (e.g. "singapore", "philippines", "rome", "uk"). */
+  flag: z.string().min(1).max(32).optional(),
   /** Local .glb model id in assets/models/<model>.glb (required when type === "model"). */
   model: z.string().regex(MODEL_ID_RE, "model id must be alphanumeric/dash/dot").optional(),
   x: z.number().min(-16).max(16),
+  /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
+  y: z.number().min(-4).max(12).optional(),
   z: z.number().min(-16).max(16),
   rotY: z.number().min(-6.3).max(6.3).optional(),
   scale: z.number().min(0.2).max(5).default(1),
@@ -133,6 +155,10 @@ export const SetPieceSchema = z.object({
   pos: z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(12), z.number().min(-20).max(20)]),
   rotY: z.number().min(-6.3).max(6.3).optional(),
   scale: z.number().min(0.2).max(4).default(1).optional(),
+  /** Optional scene progress (0..1) when this set piece rises into view (hidden beforehand so landmarks never spoil narration). */
+  revealAtPct: z.number().min(0).max(1).optional(),
+  /** Optional scene progress (0..1) when this set piece disappears (e.g. an old building replaced by a new one). */
+  hideAtPct: z.number().min(0).max(1).optional(),
   parts: z.array(SetPiecePartSchema).min(1).max(12),
 });
 
@@ -170,11 +196,15 @@ export const Camera3dSchema = z.enum([
   "dolly-in", "dolly-out", "pull-back-reveal",
   "orbit-left", "orbit-right", "fly-over",
   "low-angle-push", "high-angle", "birds-eye",
-  "crane-up", "follow-actor", "chase-actor",
+  "crane-up", "crane-down", "pedestal-up",
+  "tilt-up-reveal", "tilt-down-reveal",
+  "follow-actor", "chase-actor",
   "over-the-shoulder", "side-track", "dutch-push",
   "pan-left", "pan-right", "close-up-push", "two-shot",
   "pov", "top-down", "foreground-ots", "prop-ecu",
   "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
+  "snap-zoom", "crash-zoom", "zoom-out-shock", "dolly-zoom",
+  "whip-pan", "whip-pan-right", "reaction-whip", "impact-shake",
   "static",
 ]);
 
@@ -189,11 +219,22 @@ export const Shot3dSchema = z.object({
   message: "a shot needs exactly one of atPct or atWord",
 });
 
+export const SCENE_ENVIRONMENTS = [
+  "city", "road", "courtroom", "office", "lab", "harbor",
+  "historic-town", "data-center", "diner", "map-ocean", "stage",
+  "beach", "palace", "flooded-street", "mountain", "fantasy",
+  "basilica", "dungeon", "riverbank", "castle-hall", "cemetery",
+] as const;
+
+export const SCENE_ERAS = [
+  "ancient", "medieval", "renaissance", "early-modern", "vintage", "modern", "futuristic",
+] as const;
+
+export type SceneEra = (typeof SCENE_ERAS)[number];
+export type SceneEnvironment = (typeof SCENE_ENVIRONMENTS)[number];
+
 export const Scene3dSchema = z.object({
-  environment: z.enum([
-    "city", "road", "courtroom", "office", "lab", "harbor",
-    "historic-town", "data-center", "diner", "map-ocean", "stage",
-  ]),
+  environment: z.enum(SCENE_ENVIRONMENTS),
   lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
   camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
@@ -208,6 +249,8 @@ export const Scene3dSchema = z.object({
   handheld: z.number().min(0).max(1).optional(),
   /** Optional subtle 2.39:1 cinematic letterbox bars. */
   letterbox: z.boolean().optional(),
+  /** Historical era visual treatment & anachronism-check target (ancient/medieval/renaissance/early-modern/vintage/modern/futuristic). */
+  era: z.enum(SCENE_ERAS).optional(),
   props: z.array(Prop3dSchema).max(12).default([]),
   setPieces: z.array(SetPieceSchema).max(8).default([]),
   /** Up to 4 practical lights (lamp, flashlight, window, door-crack, screen). */
@@ -273,9 +316,12 @@ export const SceneSchema = z.object({
   sources: z.array(z.string()).optional(),
   geoMap: GeoMapSpecSchema.optional(),
   scene3d: Scene3dSchema.optional(),
-  characters: z.array(CharacterSpecSchema).max(4).optional(),
+  characters: z.array(CharacterSpecSchema).max(6).optional(),
   camera: Camera2dSpecSchema.optional(),
-  transition: z.enum(["match_cut", "character_wipe", "zoom_through", "shape_morph", "iris", "dissolve"]).optional(),
+  transition: z.enum([
+    "match_cut", "character_wipe", "zoom_through", "shape_morph", "iris",
+    "dissolve", "fade", "smash_cut", "whip_pan", "object_wipe", "light_leak", "luma_fade", "cut_on_action",
+  ]).optional(),
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
     "sparkle", "sweat", "heart_pop", "explosion", "splash", "smear_frame", "impact_flash",

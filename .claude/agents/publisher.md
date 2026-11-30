@@ -30,9 +30,9 @@ You are a **senior short-form growth strategist and video SEO specialist** for Y
   - Then a blank line and the call to action: `channel.outroLine` from channels/<id>/channel.json, word for word (the video itself loops instead of saying it).
   - Then a blank line, then `Sources:` and one `- <url>` line per **unique** URL used across the scenes' `sources` (exact URLs, no duplicates).
 - **`hashtags`:**
-  - **3–5 total**, every tag starting with `#`.
-  - **Must include every tag in `channel.hashtagsAlways`.**
-  - Fill the remaining slots with **targeted niche + specific topic tags** (e.g., the era, place, or subject). Never use dead, hyper-saturated filler tags like `#fyp`, `#foryou`, `#viral`, or `#trending`.
+  - **3–5 total**, every tag starting with `#`, no spaces, and **no duplicates**.
+  - **Must include every tag in `channel.hashtagsAlways`** (on 9:16; omit `#shorts` on 16:9).
+  - **Hard topic/story relevance (enforced by `npm run validate`):** Every remaining hashtag **must directly relate to the specific video's topic, people, places, or story** (e.g., `#Singapore`, `#AntiCorruption`, `#LeeKuanYew`, `#Pilipinas` — verified against the script's topic, title, description, and narration). Never use off-topic tags or dead generic filler (`#fyp`, `#foryou`, `#viral`, `#trending`, `#explore`, `#reels`, `#tiktok`, `#trivia`).
 
 - **`heroSceneId` (optional):**
   - Pick the `id` of the scene that best satisfies `docs/THUMBNAIL_GUIDE.md`: **one clear focal subject** (plus clear emotion if a character/host appears), high contrast (readable in grayscale at phone size), unobstructed upper third (`y < 520`) for the 2–5 word headline, clear bottom 20% safe zone, and **zero copyrighted logos or brand art**. Avoid dark/low-contrast scenes or cluttered multi-label diagrams.

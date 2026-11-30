@@ -1,0 +1,367 @@
+import type { CharacterSpec, DressingKind, PracticalLightSpec, Prop3dSpec, SceneEnvironment, SceneEra, ScriptJson } from "./scriptJson.js";
+
+/** Chronological ordering of eras for range comparisons. */
+export const ERA_RANK: Record<SceneEra, number> = {
+  ancient: 0,
+  medieval: 1,
+  renaissance: 2,
+  "early-modern": 3,
+  vintage: 4,
+  modern: 5,
+  futuristic: 6,
+};
+
+/** Maps a calendar year (negative = BCE) to its historical era. */
+export function yearToEra(year: number): SceneEra {
+  if (year < 500) return "ancient";
+  if (year < 1450) return "medieval";
+  if (year < 1700) return "renaissance";
+  if (year < 1900) return "early-modern";
+  if (year < 1990) return "vintage";
+  if (year <= 2050) return "modern";
+  return "futuristic";
+}
+
+const PRESENT_DAY_RE = /\b(today|nowadays|modern|currently|right now|in the 21st century|20\d{2})\b/i;
+
+const ERA_KEYWORDS: Array<[RegExp, SceneEra]> = [
+  [/\b(ancient|bc|bce|roman empire|roman republic|pharaoh|gladiator|sparta|athens|babylon|mesopotamia|julius caesar)\b/i, "ancient"],
+  [/\b(medieval|middle ages|dark ages|feudal|crusade|viking|byzantine|carolingian|9th century|10th century|11th century|12th century|13th century|14th century)\b/i, "medieval"],
+  [/\b(renaissance|tudor|elizabethan|baroque|15th century|16th century|17th century|shakespeare|medici)\b/i, "renaissance"],
+  [/\b(victorian|industrial revolution|napoleon|18th century|19th century|colonial|civil war|wild west)\b/i, "early-modern"],
+  [/\b(world war|ww1|ww2|wwii|cold war|1920s|1930s|1940s|1950s|1960s|1970s|1980s|20th century)\b/i, "vintage"],
+];
+
+/** Extracts explicit historical years from narration/topic/onScreenText. */
+export function extractYears(text: string): number[] {
+  const years: number[] = [];
+  // BCE / BC dates (e.g. "44 BC", "490 BCE")
+  for (const m of text.matchAll(/\b(\d{1,4})\s*(?:BC|BCE)\b/gi)) {
+    years.push(-Number(m[1]));
+  }
+  // Explicit AD / CE dates (e.g. "897 AD", "AD 897", "897 CE")
+  for (const m of text.matchAll(/\b(?:AD|CE)\s*(\d{2,4})\b|\b(\d{2,4})\s*(?:AD|CE)\b/gi)) {
+    const n = Number(m[1] ?? m[2]);
+    if (n > 0 && n <= 2200) years.push(n);
+  }
+  // Contextual 3-digit years (e.g. "January 897", "in 897", "by 897", "Rome, 897")
+  const monthOrPrep = /(?:january|february|march|april|may|june|july|august|september|october|november|december|in|by|circa|around|year|rome,|london,|paris,|egypt,)\s+(\d{3})\b/gi;
+  for (const m of text.matchAll(monthOrPrep)) {
+    const n = Number(m[1]);
+    if (n >= 100 && n <= 999) years.push(n);
+  }
+  // Standard 4-digit years (1000..2099)
+  for (const m of text.matchAll(/\b(1\d{3}|20\d{2})\b/g)) {
+    years.push(Number(m[1]));
+  }
+  return years;
+}
+
+/** Infers the historical era from text (years take priority over period keywords). */
+export function inferEraFromText(text: string): SceneEra | undefined {
+  const years = extractYears(text);
+  if (years.length > 0) {
+    // Use the earliest historical year mentioned as the primary anchor unless all are modern.
+    const earliest = Math.min(...years);
+    return yearToEra(earliest);
+  }
+  for (const [re, era] of ERA_KEYWORDS) {
+    if (re.test(text)) return era;
+  }
+  return undefined;
+}
+
+/**
+ * Earliest era in which a 3D environment is historically accurate.
+ * Environments not listed here (e.g. historic-town, palace, basilica, dungeon,
+ * riverbank, castle-hall, beach, mountain, map-ocean, stage, fantasy, harbor)
+ * are valid across historical eras.
+ */
+const ENV_MIN_ERA: Partial<Record<SceneEnvironment, SceneEra>> = {
+  "data-center": "modern",
+  diner: "vintage",
+  office: "vintage",
+  lab: "vintage",
+  city: "vintage",
+  road: "vintage",
+  "flooded-street": "vintage",
+  courtroom: "early-modern",
+};
+
+const ENV_SUGGESTIONS: Partial<Record<SceneEnvironment, string>> = {
+  courtroom: '"basilica", "castle-hall", or "palace"',
+  city: '"historic-town" or "palace"',
+  road: '"historic-town" or "riverbank"',
+  office: '"castle-hall", "basilica", or "palace"',
+  lab: '"castle-hall" or "historic-town"',
+  diner: '"historic-town" or "castle-hall"',
+  "data-center": '"castle-hall" or "basilica"',
+  "flooded-street": '"riverbank" or "historic-town"',
+};
+
+/** Earliest era in which a 3D prop is historically accurate. */
+const PROP_MIN_ERA: Partial<Record<Prop3dSpec["type"], SceneEra>> = {
+  "server-rack": "modern",
+  microchip: "vintage",
+  satellite: "vintage",
+  rocket: "vintage",
+  "fighter-jet": "vintage",
+  helicopter: "vintage",
+  airplane: "vintage",
+  tank: "vintage",
+  bus: "vintage",
+  jeepney: "vintage",
+  merlion: "vintage",
+  tower: "vintage",
+  train: "early-modern",
+  bridge: "early-modern",
+  trophy: "early-modern",
+};
+
+/** Earliest era in which a set-dressing item is historically accurate. */
+const DRESSING_MIN_ERA: Partial<Record<DressingKind, SceneEra>> = {
+  tv: "vintage",
+  fridge: "vintage",
+  "wall-phone": "vintage",
+  car: "vintage",
+  "sticky-note": "vintage",
+  "floor-lamp": "vintage",
+  "trash-can": "vintage",
+  streetlight: "early-modern",
+  sofa: "early-modern",
+  poster: "early-modern",
+  calendar: "early-modern",
+};
+
+/** Earliest era in which a practical light source is historically accurate. */
+const PRACTICAL_MIN_ERA: Partial<Record<PracticalLightSpec["type"], SceneEra>> = {
+  screen: "vintage",
+  flashlight: "vintage",
+};
+
+/** Earliest era in which a character costume is historically accurate. */
+const COSTUME_MIN_ERA: Partial<Record<NonNullable<CharacterSpec["costume"]>, SceneEra>> = {
+  labcoat: "vintage",
+  pap_white: "vintage",
+  colonial_police: "early-modern",
+  trench: "vintage",
+  suit: "early-modern",
+};
+
+/** Earliest era in which character hair/headwear is historically accurate. */
+const HAIR_MIN_ERA: Partial<Record<NonNullable<CharacterSpec["hair"]>, SceneEra>> = {
+  cap: "vintage",
+  spiky: "vintage",
+};
+
+/** Earliest era in which character eyewear is historically accurate. */
+const EYEWEAR_MIN_ERA: Partial<Record<NonNullable<CharacterSpec["eyewear"]>, SceneEra>> = {
+  sunglasses: "vintage",
+  round: "renaissance",
+  square: "early-modern",
+};
+
+/** Earliest era in which a held character prop is historically accurate. */
+const CHAR_PROP_MIN_ERA: Partial<Record<CharacterSpec["prop"], SceneEra>> = {
+  chip: "vintage",
+  briefcase: "early-modern",
+  megaphone: "early-modern",
+  chart: "early-modern",
+};
+
+/** Earliest era in which a modern nation-state flag design existed. */
+const FLAG_MIN_ERA: Record<string, { minEra: SceneEra; suggestion?: string }> = {
+  germany: { minEra: "early-modern", suggestion: '"east-francia", "carolingian", or "holy-roman-empire"' },
+  singapore: { minEra: "vintage" },
+  sg: { minEra: "vintage" },
+  philippines: { minEra: "early-modern" },
+  ph: { minEra: "early-modern" },
+  usa: { minEra: "early-modern" },
+  us: { minEra: "early-modern" },
+  uk: { minEra: "early-modern" },
+  "british-empire": { minEra: "early-modern" },
+  britain: { minEra: "early-modern" },
+  france: { minEra: "early-modern" },
+  china: { minEra: "vintage" },
+  un: { minEra: "vintage" },
+  spain: { minEra: "early-modern" },
+  japan: { minEra: "early-modern" },
+};
+
+const NIGHT_CUE_RE = /\b(midnight|at night|in the dead of night|under cover of night|pitch[- ]black|moonlit)\b/i;
+const DAY_CUE_RE = /\b(broad daylight|bright sunny|high noon|midday sun|sunny afternoon)\b/i;
+const CEMETERY_CUE_RE = /\b(cemetery|graveyard|dug up|exhumed|burial ground)\b/i;
+const PRISON_CUE_RE = /\b(prison|dungeon|imprisoned)\b/i;
+const RIVER_CUE_RE = /\b(river|tiber|nile|thames|danube|seine|rhine)\b/i;
+
+/**
+ * Validates that every 3D scene's environment, era tag, props, dressing,
+ * practical lights, character attire, and time-of-day lighting match the
+ * historical era and time described by the script.
+ */
+export function checkEraAndTime(script: ScriptJson): string[] {
+  const errs: string[] = [];
+
+  // Infer a video-wide historical anchor from the topic + all scenes.
+  const fullStoryText = [
+    script.topic,
+    ...script.scenes.filter(s => s.role !== "outro").map(s => `${s.narration} ${s.onScreenText.join(" ")}`),
+  ].join(" ");
+  const videoEra = inferEraFromText(fullStoryText);
+
+  for (const s of script.scenes) {
+    if (!s.scene3d) continue;
+    const s3 = s.scene3d;
+    const sceneText = `${s.narration} ${s.onScreenText.join(" ")}`;
+    const sceneInferred = inferEraFromText(sceneText);
+    const isPresentShift = PRESENT_DAY_RE.test(sceneText);
+
+    // Determine effective historical era for this scene.
+    const expectedEra: SceneEra | undefined = isPresentShift
+      ? s3.era
+      : (sceneInferred ?? (s.role === "outro" ? s3.era : videoEra));
+
+    // Check explicit scene3d.era consistency against inferred pre-1900 historical era.
+    if (expectedEra && ERA_RANK[expectedEra] <= ERA_RANK["early-modern"]) {
+      if (s3.era === "modern" || s3.era === "futuristic") {
+        errs.push(`scene ${s.id}: scene3d.era is "${s3.era}" but the story takes place in the "${expectedEra}" era`);
+      } else if (s3.era === "vintage" && ERA_RANK[expectedEra] <= ERA_RANK.renaissance) {
+        errs.push(`scene ${s.id}: scene3d.era is "vintage" (1900s) for a "${expectedEra}" scene — use "${expectedEra}" instead`);
+      }
+    }
+
+    const activeEra: SceneEra | undefined =
+      s3.era && (!expectedEra || ERA_RANK[s3.era] <= ERA_RANK[expectedEra])
+        ? s3.era
+        : (expectedEra ?? s3.era);
+
+    if (activeEra) {
+      const rank = ERA_RANK[activeEra];
+
+      // 1. Environment era & location check
+      const minEnv = ENV_MIN_ERA[s3.environment];
+      if (minEnv && rank < ERA_RANK[minEnv]) {
+        const hint = ENV_SUGGESTIONS[s3.environment] ? ` (use ${ENV_SUGGESTIONS[s3.environment]})` : "";
+        errs.push(`scene ${s.id}: scene3d.environment "${s3.environment}" does not match "${activeEra}" era${hint}`);
+      }
+      if (CEMETERY_CUE_RE.test(s.narration) && s3.environment !== "cemetery" && s3.environment !== "basilica") {
+        errs.push(`scene ${s.id}: narration describes a cemetery/exhumation, so scene3d.environment "${s3.environment}" does not match location (use "cemetery" or "basilica")`);
+      }
+      if (rank <= ERA_RANK.renaissance && PRISON_CUE_RE.test(s.narration) && s3.environment !== "dungeon") {
+        errs.push(`scene ${s.id}: narration describes a "${activeEra}" prison/dungeon, so scene3d.environment "${s3.environment}" does not match (use "dungeon")`);
+      }
+      if (rank <= ERA_RANK.renaissance && RIVER_CUE_RE.test(s.narration) && s3.environment === "harbor") {
+        errs.push(`scene ${s.id}: narration describes a "${activeEra}" river, so modern "harbor" pier does not match (use "riverbank")`);
+      }
+
+      // 2. Props & historical flags check
+      for (const p of s3.props) {
+        const minProp = PROP_MIN_ERA[p.type];
+        if (minProp && rank < ERA_RANK[minProp]) {
+          errs.push(`scene ${s.id}: scene3d prop "${p.type}" is anachronistic for "${activeEra}" era (requires "${minProp}" or later)`);
+        }
+        if (p.type === "flag" && p.flag) {
+          const fk = p.flag.toLowerCase().trim();
+          const fRule = FLAG_MIN_ERA[fk];
+          if (fRule && rank < ERA_RANK[fRule.minEra]) {
+            const hint = fRule.suggestion ? ` (use ${fRule.suggestion})` : "";
+            errs.push(`scene ${s.id}: modern flag "${p.flag}" did not exist in the "${activeEra}" era${hint}`);
+          }
+        }
+      }
+
+      // 3. Dressing check
+      for (const d of s3.dressing ?? []) {
+        const minDress = DRESSING_MIN_ERA[d.kind];
+        if (minDress && rank < ERA_RANK[minDress]) {
+          errs.push(`scene ${s.id}: scene3d dressing "${d.kind}" is anachronistic for "${activeEra}" era (requires "${minDress}" or later)`);
+        }
+        if (s3.environment === "dungeon" && (d.kind === "window" || d.kind === "door")) {
+          errs.push(`scene ${s.id}: modern "${d.kind}" dressing does not belong in a medieval "dungeon" (dungeon already has its own stone slit window & iron-banded oak door)`);
+        }
+      }
+
+      // 4. Practical lights check
+      for (const pr of s3.practicals ?? []) {
+        const minPr = PRACTICAL_MIN_ERA[pr.type];
+        if (minPr && rank < ERA_RANK[minPr]) {
+          errs.push(`scene ${s.id}: scene3d practical "${pr.type}" is anachronistic for "${activeEra}" era (use "lamp", "window", or "door-crack")`);
+        }
+      }
+
+      // 5. Character costume, eyewear, held prop check (skip channel host)
+      for (const ch of s.characters ?? []) {
+        if (ch.host) continue;
+        if (ch.costume) {
+          const minCostume = COSTUME_MIN_ERA[ch.costume];
+          if (minCostume && rank < ERA_RANK[minCostume]) {
+            errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" costume "${ch.costume}" is anachronistic for "${activeEra}" era`);
+          }
+        }
+        if (ch.hair) {
+          const minHair = HAIR_MIN_ERA[ch.hair];
+          if (minHair && rank < ERA_RANK[minHair]) {
+            errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" hair "${ch.hair}" is anachronistic for "${activeEra}" era`);
+          }
+        }
+        if (ch.eyewear && ch.eyewear !== "none") {
+          const minEye = EYEWEAR_MIN_ERA[ch.eyewear];
+          if (minEye && rank < ERA_RANK[minEye]) {
+            errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" eyewear "${ch.eyewear}" is anachronistic for "${activeEra}" era`);
+          }
+        }
+        const minCharProp = CHAR_PROP_MIN_ERA[ch.prop];
+        if (minCharProp && rank < ERA_RANK[minCharProp]) {
+          errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" prop "${ch.prop}" is anachronistic for "${activeEra}" era`);
+        }
+      }
+    }
+
+    // 6. Time-of-day lighting contradiction check
+    if (NIGHT_CUE_RE.test(s.narration) && s3.lighting === "day") {
+      errs.push(`scene ${s.id}: scene3d.lighting is "day" but narration explicitly describes nighttime (use "night", "noir", or "dramatic")`);
+    }
+    if (DAY_CUE_RE.test(s.narration) && (s3.lighting === "night" || s3.lighting === "noir")) {
+      errs.push(`scene ${s.id}: scene3d.lighting is "${s3.lighting}" but narration explicitly describes bright daylight (use "day" or "golden")`);
+    }
+
+    // 7. Physical / human-like staging logic (corpses never stand alone; carried bodies need carriers; seated_slumped must sit on a throne/chair)
+    const CORPSE_ACTIONS = new Set(["seated_slumped", "carried", "lying", "collapse"]);
+    const chars = s.characters ?? [];
+    for (const ch of chars) {
+      if (ch.expression === "dead" && !CORPSE_ACTIONS.has(ch.action)) {
+        errs.push(`scene ${s.id}: dead character "${ch.id ?? ch.role}" cannot use upright action "${ch.action}" (use "seated_slumped", "carried", "lying", or "collapse")`);
+      }
+      if (ch.action === "carried") {
+        const carriers = chars.filter(other => other !== ch && (other.action === "carry" || other.action === "pulling"));
+        if (carriers.length === 0) {
+          errs.push(`scene ${s.id}: carried character "${ch.id ?? ch.role}" must be flanked by at least one carrier with action "carry" or "pulling"`);
+        } else if (ch.z !== undefined) {
+          const maxCarrierZ = Math.max(...carriers.map(c => c.z ?? 2.2));
+          if (ch.z < maxCarrierZ) {
+            errs.push(`scene ${s.id}: carried character "${ch.id ?? ch.role}" (z=${ch.z}) is behind its carriers (z=${maxCarrierZ}); place carried body in front (z >= ${(maxCarrierZ + 0.08).toFixed(2)})`);
+          }
+        }
+      }
+      if (ch.action === "seated_slumped") {
+        const thrones = s3.props.filter(p => p.type === "papal-throne").map(p => [p.x, p.z] as [number, number]);
+        const chairs = (s3.dressing ?? []).filter(d => d.kind === "chair" || d.kind === "armchair" || d.kind === "sofa").map(d => [d.pos[0], d.pos[2]] as [number, number]);
+        const seats: Array<[number, number]> = [...thrones, ...chairs];
+        if (seats.length > 0 && ch.x !== undefined && ch.z !== undefined) {
+          const onSeat = seats.some(([sx, sz]) => Math.abs(ch.x! - sx) <= 0.65 && Math.abs(ch.z! - sz) <= 0.85);
+          if (!onSeat) {
+            errs.push(`scene ${s.id}: seated character "${ch.id ?? ch.role}" at (${ch.x}, ${ch.z}) is not sitting on any throne/chair in the scene`);
+          } else {
+            // Check throne front clearance so seated legs never clip inside the solid throne seat base
+            const clippedThrone = thrones.find(([sx, sz]) => Math.abs(ch.x! - sx) <= 0.65 && ch.z! < sz + 0.25);
+            if (clippedThrone) {
+              errs.push(`scene ${s.id}: seated character "${ch.id ?? ch.role}" (z=${ch.z}) clips inside papal-throne base (z=${clippedThrone[1]}); place seated z >= ${(clippedThrone[1] + 0.3).toFixed(2)} so legs stay visible`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return errs;
+}

@@ -48,8 +48,8 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const speakingNow = mouthShape ? mouthShape !== "X" : isTalking((frame / fps) * 1000, scene.words);
   const outroStyle = resolveOutroStyle(plan);
   const cast = scene.characters.length > 0 ? castRegion(scene.template, layout, outroStyle === "logo" || outroStyle === "host") : null;
-  // 16:9 scrims fade in over the first transition at video start.
-  const scrimOpacity = Math.min(1, (scene.startFrame + frame) / Math.max(1, transDur));
+  // Opening scene starts at full crisp opacity on frame 0 (no fade-in).
+  const scrimOpacity = isOpeningScene ? 1 : Math.min(1, (scene.startFrame + frame) / Math.max(1, transDur));
 
   const visualContent = (
     <>
@@ -106,7 +106,9 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
       )}
       {showTemplate && Template && <Template scene={scene} plan={plan} />}
       {scene.fx?.map((fxName, idx) => (
-        <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
+        isOpeningScene && fxName === "impact_flash" ? null : (
+          <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
+        )
       ))}
       {scene.transition && scene.transition !== "dissolve" && !isOpeningScene && <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={transDur} sceneId={scene.id} />}
       {plan.channelLogo && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (

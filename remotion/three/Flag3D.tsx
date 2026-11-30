@@ -1,0 +1,315 @@
+import React, { useMemo } from "react";
+import * as THREE from "three";
+import { toonGradient } from "./toon";
+
+const flagTexCache = new Map<string, THREE.CanvasTexture>();
+
+function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, outerR: number, innerR: number, points = 5) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i * Math.PI) / points - Math.PI / 2;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, id: string, fallbackColor: string) {
+  const key = id.toLowerCase().trim();
+  ctx.fillStyle = "#F8FAFC";
+  ctx.fillRect(0, 0, w, h);
+
+  if (key === "singapore" || key === "sg") {
+    ctx.fillStyle = "#EF3340";
+    ctx.fillRect(0, 0, w, h / 2);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fillRect(0, h / 2, w, h / 2);
+    // White crescent
+    ctx.fillStyle = "#F8FAFC";
+    ctx.beginPath();
+    ctx.arc(w * 0.22, h * 0.25, h * 0.17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#EF3340";
+    ctx.beginPath();
+    ctx.arc(w * 0.26, h * 0.25, h * 0.145, 0, Math.PI * 2);
+    ctx.fill();
+    // 5 stars in a pentagon ring
+    ctx.fillStyle = "#F8FAFC";
+    const scx = w * 0.31;
+    const scy = h * 0.25;
+    const ringR = h * 0.085;
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+      drawStar(ctx, scx + Math.cos(a) * ringR, scy + Math.sin(a) * ringR, h * 0.032, h * 0.013);
+    }
+  } else if (key === "philippines" || key === "ph") {
+    ctx.fillStyle = "#0038A8";
+    ctx.fillRect(0, 0, w, h / 2);
+    ctx.fillStyle = "#CE1126";
+    ctx.fillRect(0, h / 2, w, h / 2);
+    // White hoist triangle
+    ctx.fillStyle = "#F8FAFC";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.42, h / 2);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+    // Golden 8-ray sun
+    ctx.fillStyle = "#FCD116";
+    const sx = w * 0.155;
+    const sy = h * 0.5;
+    ctx.beginPath();
+    ctx.arc(sx, sy, h * 0.095, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#FCD116";
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(a) * h * 0.1, sy + Math.sin(a) * h * 0.1);
+      ctx.lineTo(sx + Math.cos(a) * h * 0.175, sy + Math.sin(a) * h * 0.175);
+      ctx.stroke();
+    }
+    // 3 corner stars
+    drawStar(ctx, w * 0.06, h * 0.14, h * 0.045, h * 0.018);
+    drawStar(ctx, w * 0.06, h * 0.86, h * 0.045, h * 0.018);
+    drawStar(ctx, w * 0.33, h * 0.5, h * 0.045, h * 0.018);
+  } else if (key === "uk" || key === "british-empire" || key === "britain") {
+    ctx.fillStyle = "#012169";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = h * 0.16;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.moveTo(w, 0); ctx.lineTo(0, h); ctx.stroke();
+    ctx.strokeStyle = "#C8102E";
+    ctx.lineWidth = h * 0.06;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.moveTo(w, 0); ctx.lineTo(0, h); ctx.stroke();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(w * 0.42, 0, w * 0.16, h);
+    ctx.fillRect(0, h * 0.38, w, h * 0.24);
+    ctx.fillStyle = "#C8102E";
+    ctx.fillRect(w * 0.45, 0, w * 0.1, h);
+    ctx.fillRect(0, h * 0.43, w, h * 0.14);
+  } else if (key === "usa" || key === "us") {
+    const sh = h / 13;
+    for (let i = 0; i < 13; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#B22234" : "#F8FAFC";
+      ctx.fillRect(0, i * sh, w, sh + 1);
+    }
+    ctx.fillStyle = "#3C3B6E";
+    ctx.fillRect(0, 0, w * 0.42, sh * 7);
+    ctx.fillStyle = "#F8FAFC";
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 5; c++) {
+        drawStar(ctx, w * 0.05 + c * w * 0.08, h * 0.07 + r * h * 0.12, 8, 3.5);
+      }
+    }
+  } else if (key === "spain" || key === "spain-colonial") {
+    ctx.fillStyle = "#AA151B";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#F1BF00";
+    ctx.fillRect(0, h * 0.25, w, h * 0.5);
+    ctx.fillStyle = "#AA151B";
+    ctx.fillRect(w * 0.22, h * 0.36, w * 0.12, h * 0.28);
+  } else if (key === "japan") {
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#BC002D";
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, h * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (key === "china") {
+    ctx.fillStyle = "#DE2910";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#FFDE00";
+    drawStar(ctx, w * 0.16, h * 0.26, h * 0.13, h * 0.05);
+    for (const [sx, sy] of [[0.3, 0.12], [0.35, 0.22], [0.35, 0.35], [0.3, 0.44]]) {
+      drawStar(ctx, w * sx, h * sy, h * 0.045, h * 0.018);
+    }
+  } else if (key === "france") {
+    ctx.fillStyle = "#0055A4"; ctx.fillRect(0, 0, w / 3, h);
+    ctx.fillStyle = "#F8FAFC"; ctx.fillRect(w / 3, 0, w / 3, h);
+    ctx.fillStyle = "#EF4135"; ctx.fillRect((2 * w) / 3, 0, w / 3, h);
+  } else if (key === "germany") {
+    ctx.fillStyle = "#1D1D1F"; ctx.fillRect(0, 0, w, h / 3);
+    ctx.fillStyle = "#DD0000"; ctx.fillRect(0, h / 3, w, h / 3);
+    ctx.fillStyle = "#FFCE00"; ctx.fillRect(0, (2 * h) / 3, w, h / 3);
+  } else if (key === "papal-states" || key === "papacy") {
+    // Medieval Papal States banner: deep crimson field, gold border, crossed gold & silver keys
+    ctx.fillStyle = "#8F1D24";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#E6B84C";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    for (const [angle, col] of [[-0.65, "#E6B84C"], [0.65, "#E5E7EB"]] as const) {
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = 16;
+      // Key shaft
+      ctx.beginPath(); ctx.moveTo(0, -h * 0.24); ctx.lineTo(0, h * 0.2); ctx.stroke();
+      // Key bow (ring) at bottom
+      ctx.beginPath(); ctx.arc(0, h * 0.22, h * 0.085, 0, Math.PI * 2); ctx.stroke();
+      // Key bit (teeth) at top
+      ctx.fillRect(0, -h * 0.24, h * 0.11, h * 0.055);
+      ctx.fillRect(0, -h * 0.16, h * 0.085, h * 0.045);
+      ctx.restore();
+    }
+    ctx.restore();
+  } else if (key === "east-francia" || key === "carolingian" || key === "holy-roman-empire" || key === "hre") {
+    // Medieval Carolingian / East Francia / Imperial banner: gold field with black imperial eagle silhouette
+    ctx.fillStyle = "#E6B84C";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#1D1D1F";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.fillStyle = "#1D1D1F";
+    const cx = w / 2, cy = h / 2;
+    // Spread wings
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - h * 0.08);
+    ctx.lineTo(cx - w * 0.28, cy - h * 0.22);
+    ctx.lineTo(cx - w * 0.24, cy + h * 0.05);
+    ctx.lineTo(cx - w * 0.08, cy + h * 0.02);
+    ctx.lineTo(cx, cy + h * 0.26);
+    ctx.lineTo(cx + w * 0.08, cy + h * 0.02);
+    ctx.lineTo(cx + w * 0.24, cy + h * 0.05);
+    ctx.lineTo(cx + w * 0.28, cy - h * 0.22);
+    ctx.closePath();
+    ctx.fill();
+    // Head
+    ctx.beginPath();
+    ctx.arc(cx, cy - h * 0.18, h * 0.085, 0, Math.PI * 2);
+    ctx.fill();
+    // Crimson beak/claws accent
+    ctx.fillStyle = "#C83E3B";
+    ctx.fillRect(cx - w * 0.04, cy - h * 0.2, w * 0.08, h * 0.04);
+  } else if (key === "spoleto") {
+    // Medieval Duchy of Spoleto heraldic banner: crimson & deep slate quartered with gold cross
+    ctx.fillStyle = "#6E1E24";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#2B364B";
+    ctx.fillRect(w / 2, 0, w / 2, h / 2);
+    ctx.fillRect(0, h / 2, w / 2, h / 2);
+    ctx.fillStyle = "#E6B84C";
+    ctx.fillRect(w * 0.44, 0, w * 0.12, h);
+    ctx.fillRect(0, h * 0.42, w, h * 0.16);
+  } else if (key === "rome" || key === "roman-empire") {
+    ctx.fillStyle = "#8B1E24";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#F4B942";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.fillStyle = "#F4B942";
+    ctx.font = "900 108px serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SPQR", w / 2, h / 2);
+  } else if (key === "ottoman") {
+    ctx.fillStyle = "#C8102E";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.beginPath(); ctx.arc(w * 0.42, h * 0.5, h * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#C8102E";
+    ctx.beginPath(); ctx.arc(w * 0.47, h * 0.5, h * 0.19, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#F8FAFC";
+    drawStar(ctx, w * 0.62, h * 0.5, h * 0.1, h * 0.04);
+  } else if (key === "un") {
+    ctx.fillStyle = "#4B92DB";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#F8FAFC";
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, h * 0.26, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, h * 0.14, 0, Math.PI * 2); ctx.stroke();
+  } else {
+    // Clean 2-band fallback flag
+    ctx.fillStyle = fallbackColor;
+    ctx.fillRect(0, 0, w, h / 2);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fillRect(0, h / 2, w, h / 2);
+  }
+
+  // Subtle fabric fold border for crisp editorial readability
+  ctx.strokeStyle = "#1D1D1F";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, w - 10, h - 10);
+}
+
+function getFlagTexture(flagId: string, fallbackColor: string): THREE.CanvasTexture {
+  const key = `${flagId.toLowerCase()}:${fallbackColor}`;
+  const hit = flagTexCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 320;
+  const ctx = c.getContext("2d");
+  if (ctx) drawFlagCanvas(ctx, 512, 320, flagId, fallbackColor);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  flagTexCache.set(key, tex);
+  return tex;
+}
+
+/** Animated waving 3D flag on a grounded flagpole (supports countries, states, and historical empires). */
+export const Flag3D: React.FC<{
+  flagId: string;
+  color?: string;
+  frame: number;
+  fps: number;
+}> = ({ flagId, color = "#2563EB", frame, fps }) => {
+  const tSec = frame / Math.max(1, fps);
+  const map = useMemo(() => getFlagTexture(flagId, color), [flagId, color]);
+
+  const clothGeo = useMemo(() => {
+    const w = 1.75;
+    const h = 1.1;
+    const g = new THREE.PlaneGeometry(w, h, 16, 8);
+    // Shift so hoist edge sits at x = 0 (attached to the flagpole)
+    g.translate(w / 2, 0, 0);
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const u = vx / w;
+      const waveZ = Math.sin(u * 5.2 - tSec * 4.2 + vy * 1.1) * 0.14 * u;
+      const droopY = -0.05 * u * u;
+      pos.setZ(i, waveZ);
+      pos.setY(i, vy + droopY);
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+    return g;
+  }, [tSec]);
+
+  return (
+    <group>
+      {/* Pedestal base */}
+      <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.24, 0.3, 0.24, 12]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
+      </mesh>
+      {/* Tall metallic flagpole */}
+      <mesh position={[0, 2.25, 0]} castShadow>
+        <cylinderGeometry args={[0.045, 0.055, 4.3, 10]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" />
+      </mesh>
+      {/* Golden finial sphere */}
+      <mesh position={[0, 4.46, 0]} castShadow>
+        <sphereGeometry args={[0.1, 12, 10]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#F4B942" />
+      </mesh>
+      {/* Waving flag cloth */}
+      <mesh geometry={clothGeo} position={[0.04, 3.75, 0]} castShadow>
+        <meshStandardMaterial map={map} emissive="#FFFFFF" emissiveMap={map} emissiveIntensity={0.22} roughness={0.8} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  );
+};

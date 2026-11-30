@@ -90,6 +90,10 @@ test("unknown template fails", () => has(jsonErrs(j => { j.scenes[1].template = 
 test("unknown pose fails", () => has(jsonErrs(j => { j.scenes[1].pose = "dancing"; }), /dancing/));
 test("missing #shorts hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#history", "#london", "#fire"]; }), /#shorts/));
 test("too many hashtags fails", () => has(jsonErrs(j => { j.metadata.hashtags.push("#a", "#b", "#c"); }), /hashtags/));
+test("off-topic hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#shorts", "#history", "#london", "#cooking"]; }), /not related to the video topic\/story/i));
+test("banned generic filler hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#shorts", "#history", "#london", "#fyp"]; }), /banned generic filler/i));
+test("duplicate hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#shorts", "#history", "#london", "#London"]; }), /duplicate tag/i));
+test("compound topic-grounded hashtag passes", () => expect(jsonErrs(j => { j.metadata.hashtags = ["#shorts", "#history", "#GreatFireOfLondon", "#PuddingLane"]; })).toEqual([]));
 test("long title fails", () => has(jsonErrs(j => { j.metadata.title = "x".repeat(71); }), /title/));
 test("long thumbnail text fails (>5 words)", () => has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five six"; }), /thumbnail.*limit 5/i));
 test("thumbnail text repeating title verbatim fails", () => {
@@ -299,4 +303,18 @@ test("the indoor wide-orbit warning also covers cuts", async () => {
   s.narration = "one two three";
   s.scene3d = { environment: "lab", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "spiral-crane" }] };
   expect(sceneWarnings(j).some(w => w.includes("camera spiral-crane shows the open sides"))).toBe(true);
+});
+
+test("warns when a line says someone shouts but no character in the scene is shouting", async () => {
+  const { shoutWarnings } = await import("../../src/script/checks.js");
+  const scene = (narration: string, expr: string, reactExpr?: string) => ({
+    id: "s5", narration,
+    characters: [{ id: "stephen", expression: expr, ...(reactExpr ? { reactions: [{ atWord: 1, expression: reactExpr }] } : {}) }],
+  });
+  expect(shoutWarnings([scene("Stephen shouted the charges.", "angry")] as never)).toEqual([
+    "scene s5: the line says someone shouts/yells but no character has expression \"shouting\"",
+  ]);
+  expect(shoutWarnings([scene("Stephen shouted the charges.", "angry", "shouting")] as never)).toEqual([]);
+  expect(shoutWarnings([scene("He signed it quietly.", "angry")] as never)).toEqual([]);
+  expect(shoutWarnings([scene("They yelled *Guilty!*", "shouting")] as never)).toEqual([]);
 });

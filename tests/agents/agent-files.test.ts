@@ -10,12 +10,13 @@ function frontmatter(md: string): Record<string, string> {
   return Object.fromEntries(m[1].split("\n").map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x![1], x![2].trim()]));
 }
 
-const agents = ["researcher", "scriptwriter", "art-director", "scene-director", "scene-reviewer", "publisher"];
+const agents = ["researcher", "scriptwriter", "script-auditor", "art-director", "scene-director", "scene-reviewer", "publisher"];
 const SKILL = ".agents/skills/make-video/SKILL.md";
 const entryPoints = [".claude/commands/make-video.md", ".agents/workflows/make-video.md"];
 const expectedTools: Record<string, string[]> = {
   researcher: ["WebSearch", "WebFetch", "Read", "Write"],
   scriptwriter: ["Read", "Write", "Glob", "Bash"],
+  "script-auditor": ["Read", "Write"],
   "art-director": ["Read", "Write"],
   "scene-director": ["Read", "Write"],
   "scene-reviewer": ["Read", "Write"],
