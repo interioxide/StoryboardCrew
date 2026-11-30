@@ -13,7 +13,7 @@ Claude Code entry point for this repository. Canonical standards live in **`AGEN
 ## Commands & Sub-Agents
 - **Commands (`.claude/commands/`):** `/make-video`, `/new-short <topic>`, `/render <script>`, `/qa <video>`, `/add-asset <path>`, `/new-costume <era>`, `/new-channel`, `/remove-channel <id>`.
 - **Channels (`channels/<id>/`):** each channel has its own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml` and `host.json`; the default is in `channels/index.json`. Videos live in `videos/<channel>/<slug>/`. A video records its channel (`Channel:` in `brief.md`, `"channel"` in `script.json`; its folder must match) and every command follows it. Check with `npm run validate-channel`; see what uses a channel with `npm run channel-usage -- <id>`.
-- **Sub-agents (`.claude/agents/`):** `researcher`, `scriptwriter`, `art-director`, `scene-director`, `animator`, `motion-graphics`, `illustrator`, `blender-artist`, `audio-engineer`, `scene-reviewer`, `qa-reviewer`, `publisher`.
+- **Sub-agents (`.claude/agents/`):** `researcher`, `scriptwriter`, `art-director`, `scene-director`, `animator`, `motion-graphics`, `illustrator`, `audio-engineer`, `scene-reviewer`, `script-auditor`, `qa-reviewer`, `publisher`.
 - **Render end to end:**
   - `npm run validate -- videos/<channel>/<slug>/script.json`
   - `npm run video -- videos/<channel>/<slug>/script.json`

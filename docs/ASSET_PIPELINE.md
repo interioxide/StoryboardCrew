@@ -13,8 +13,7 @@ assets/
 ├── fx/                    # Reusable 6–12 frame FX loops/one-shots
 ├── icons/                 # Bold-ink vector icons matching style_bible line weight & palette
 ├── sfx/                   # Optional WAV overrides (pop, whoosh, blip, impact, cartoon, sting, riser, record_scratch, fact_ding, opener, loop_end)
-├── music/                 # Monetization-safe background loops (CC0 / CC-BY)
-└── blender/               # 3D mode studio helpers & local GLB catalog
+└── music/                 # Monetization-safe background loops (CC0 / CC-BY)
 ```
 
 ## Naming Conventions

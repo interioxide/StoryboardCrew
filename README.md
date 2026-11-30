@@ -2,16 +2,16 @@
 
 An AI crew that turns a topic into a finished **faceless animated explainer Short**: a 20–60 second vertical video about facts or history, ready for YouTube Shorts, Facebook/Instagram Reels and TikTok.
 
-You give it a topic. A team of agents researches it, writes a hook and narration, plans every shot, draws the visuals (**2D** vector art, **2.5D** Paper-Diorama with 2D sticker characters in lit 3D Blender sets, or full **3D** Blender scenes — plus offline **`geoMap`** world maps), writes the upload text, and stops once so you can approve the script. Then `npm run video` renders the MP4 with voice, word-by-word captions, camera moves, sound effects and music, plus a thumbnail and the upload text. `npm run qa` checks the result before you post it.
+You give it a topic. A team of agents researches it, writes a hook and narration, plans every shot, draws the visuals (flat, bold-ink **2D characters acting in lit Three.js 3D sets**, plus offline **`geoMap`** world maps), writes the upload text, and stops once so you can approve the script. Then `npm run video` renders the MP4 with voice, word-by-word captions, camera moves, sound effects and music, plus a thumbnail and the upload text. `npm run qa` checks the result before you post it.
 
-Everything is free, open source and runs locally on a CPU: Kokoro TTS, whisper.cpp, Remotion, FFmpeg, Blender and Node. No paid APIs and no AI at render time. The agents run in the AI coding tool you already use: Claude Code, Codex, Antigravity, Cursor, Gemini CLI or others.
+Everything is free, open source and runs locally on a CPU: Kokoro TTS, whisper.cpp, Remotion, Three.js, FFmpeg and Node. No paid APIs and no AI at render time. The agents run in the AI coding tool you already use: Claude Code, Codex, Antigravity, Cursor, Gemini CLI or others.
 
 ## How it works
 
 ```
 you: /make-video "the Great Fire of London"
  │
- ├─ choose visual mode (2D vector, 2.5D Paper-Diorama, or 3D Blender), duration, and optional cartoon host
+ ├─ choose duration, format (9:16 or 16:9) and optional cartoon host
  ├─ researcher        one original angle + 5–10 facts, each with a source URL it opened
  ├─ scriptwriter      a 1–3 s question hook (close to the topic) + narration, measured with the real voice until it validates
  │
@@ -21,8 +21,8 @@ you: /make-video "the Great Fire of London"
  ├─ scene-director    splits the script into shots: template, camera, on-screen text, optional geoMap
  ├─ animator          2D: poses, expressions and motion cues on the stressed words
  ├─ motion-graphics   offline world maps (geoMap), timelines, counters, comparisons, icons
- ├─ illustrator       2D: one full-canvas layered SVG per scene (or 2.5D: white-bordered character stickers)
- │  or blender-artist 2.5D/3D: one Blender script per scene, audited before rendering + scene-reviewer
+ ├─ illustrator       2D: one full-canvas layered SVG per scene
+ ├─ scene-reviewer    3D: checks a contact sheet of every scene against its spoken line
  ├─ audio-engineer    pronunciation, voice chain, sound effects, music ducking
  ├─ publisher         title, description with sources, hashtags, thumbnail text
  └─ validate          checks everything, routes problems back to the right agent
@@ -45,8 +45,6 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 | `style-bible.md` | art-director (2D) | palette, stroke rules, character model sheets for this video |
 | `script.json` | scene-director, animator, publisher… | scenes, motion, optional `geoMap`, and upload metadata: the input to the render |
 | `assets/<scene>.svg` | illustrator (2D) | full-canvas vector illustration per scene |
-| `assets/stickers/<name>.svg` | illustrator (2.5D) | bold-ink character/prop SVGs compiled into white-bordered PNG stickers for Blender |
-| `scenes/<scene>.py` | blender-artist (2.5D/3D) | Blender scene script per scene, built with `assets/blender/studio.py` |
 | `qa_report.md` | `npm run qa` | PASS/WARN/FAIL per check and the claims to verify |
 
 ## The crew
@@ -62,7 +60,6 @@ Each role is a plain Markdown file in `.claude/agents/`. That's where Claude Cod
 | animator | (2D) Choreographs poses, expressions, anticipation and transitions from the preset library |
 | motion-graphics | Builds maps, timelines, counters, comparisons, cutouts and icons inside the safe zones |
 | illustrator | (2D) Draws one layered, bold-ink SVG per scene |
-| blender-artist | (3D) Writes one PBR Blender scene per shot with characters, props and a camera |
 | scene-reviewer | (3D) Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
 | publisher | Title, description with sources, hashtags, thumbnail text |
@@ -87,7 +84,6 @@ The **cartoon host** (a puppet character with expressions, poses and lip sync) i
 - Git
 - About 100 MB of disk for the Kokoro voice model. It downloads automatically on first use into `.cache/`.
 - For rendering: about 400 MB of disk for whisper.cpp, its model and Remotion's headless browser. whisper.cpp is compiled on macOS (Xcode command line tools) and Linux (`build-essential`); Windows downloads prebuilt binaries.
-- For 2.5D and 3D modes: [Blender](https://www.blender.org/) 4.2+ (built on 5.x)
 - Optional: [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on your `PATH` for more accurate host lip sync (there's a built-in fallback)
 - An AI coding tool with **file access, shell access and web search** (see [Using it with your AI tool](#using-it-with-your-ai-tool))
 
@@ -101,9 +97,7 @@ Pick your operating system. Each guide ends with the same check: `npm test` pass
    ```bash
    xcode-select --install          # compiler for whisper.cpp
    brew install node ffmpeg
-   brew install --cask blender     # optional, only needed for 3D mode
    ```
-   Blender is found automatically at `/Applications/Blender.app`.
 2. **Install the project and the render tools:**
    ```bash
    git clone git@github.com:interioxide/StoryboardCrew.git
@@ -124,9 +118,8 @@ If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permi
    winget install OpenJS.NodeJS.LTS
    winget install Gyan.FFmpeg
    winget install Git.Git
-   winget install BlenderFoundation.Blender   # optional, only needed for 3D mode
    ```
-   Check FFmpeg is on your `PATH`: `ffmpeg -version` and `ffprobe -version`. Blender is found automatically under `C:\Program Files\Blender Foundation\`.
+   Check FFmpeg is on your `PATH`: `ffmpeg -version` and `ffprobe -version`.
 2. **Install the project and the render tools:**
    ```powershell
    git clone https://github.com/interioxide/StoryboardCrew.git
@@ -146,9 +139,8 @@ If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permi
    sudo apt update
    sudo apt install -y git ffmpeg build-essential curl   # build-essential compiles whisper.cpp
    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
-   sudo snap install blender --classic                   # optional, only needed for 3D mode
    ```
-   Any Node.js 20+ works (nvm is fine too). On other distributions, install the same packages with your package manager. Blender must be on your `PATH` as `blender`, or set `BLENDER_BIN` to its full path.
+   Any Node.js 20+ works (nvm is fine too). On other distributions, install the same packages with your package manager.
 2. **Install the project and the render tools:**
    ```bash
    git clone https://github.com/interioxide/StoryboardCrew.git
@@ -172,7 +164,6 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
 
 | Variable | What it's for |
 |---|---|
-| `BLENDER_BIN` | Full path to Blender if it isn't found automatically |
 | `ELEVENLABS_API_KEY` | Only when `voice.engine` is `"elevenlabs"` |
 
 ## Quick start: your first video
@@ -432,7 +423,7 @@ It runs six steps and prints each one:
 2. **voice**: Kokoro (or Edge TTS / ElevenLabs, if configured) reads each scene with your channel's voice, numbers are spelled out for speech, the voice goes through an EQ/compressor chain, and silence at the start and end of each clip is trimmed.
 3. **timings**: whisper.cpp times every spoken word, and the script's own words are matched to them, so captions show your text, not whisper's spelling.
 4. **plan**: works out every scene's length, captions, sound effects and music. 60 s is a hard limit: if the video would run over, the pauses between scenes get shorter. It only refuses if the narration alone is over 60 s.
-5. **render**: in 3D mode Blender renders each scene first; then Remotion composes the scenes, captions, camera moves and effects into the MP4 and the thumbnail.
+5. **render**: Remotion renders each scene's Three.js set and composes it with the captions, camera moves and effects into the MP4 and the thumbnail.
 6. **finish**: FFmpeg levels the loudness to −14 LUFS in two passes and the output is checked (`1080×1920` for 9:16 or `1920×1080` for 16:9, one audio track).
 
 Then run the QA gate (below). A video isn't done until it passes.
@@ -442,7 +433,7 @@ You get, in `videos/<channel>/<slug>/`:
 | File | What it is |
 |---|---|
 | `<slug>-2d.mp4` / `<slug>-3d.mp4` | the video: 1080×1920 (9:16) or 1920×1080 (16:9), 30 fps, voice, word-by-word captions, sound effects, music |
-| `thumbnail.png` | 1080×1920 (9:16) or 1280×720 (16:9) image: the hero illustration or Blender still plus the publisher's thumbnail text |
+| `thumbnail.png` | 1080×1920 (9:16) or 1280×720 (16:9) image: the hero scene still plus the publisher's thumbnail text |
 | `upload.txt` | title, description with sources and hashtags, ready to paste |
 | `render/` | working files and caches (not committed). Change only style, music or templates and the next render skips the voice and timing steps. |
 
@@ -450,18 +441,18 @@ A 55 s Short renders in about a minute on an M1. After `npm run setup-render`, n
 
 ### The follow outro
 
-Every script ends with a short spoken outro (`channel.outroLine`) on its own scene: the line as a headline and a big **FOLLOW** button. In 3D videos that scene is rendered in Blender too, back in the hook's setting with the hero waving, so the ending matches the rest of the video. `channel.outroLine` also ends the description. (If a script has no outro, a small **+ Follow** badge with the channel name shows over the last 1.5 s instead.)
+Every script ends with a short spoken outro (`channel.outroLine`) on its own scene: the line as a headline and a big **FOLLOW** button. In 3D videos that scene is rendered in 3D too, back in the hook's setting with the hero waving, so the ending matches the rest of the video. `channel.outroLine` also ends the description. (If a script has no outro, a small **+ Follow** badge with the channel name shows over the last 1.5 s instead.)
 
-### 3D (Blender) scenes are checked before they render
+### 3D scenes are checked before they render
 
-In 3D mode every scene is a Blender script (`videos/<channel>/<slug>/scenes/<id>.py`) built with `assets/blender/studio.py`. Before any frame renders, `studio.audit()` checks the scene and stops with `AUDIT FAILED <scene>: …` if a character floats or sinks, stands inside a solid object, a prop hangs in mid-air, a subject leaves the frame, a head sits under the headline or captions, or the script doesn't say what it shows (`studio.story(...)`). Too many props unrelated to the line print warnings.
+`npm run validate` checks every scene's `scene3d` before anything renders: characters standing inside furniture or set pieces, close-ups with no subject, cameras that show the open sides of an indoor set, shots held longer than 3 s, and shouting lines with no shouting character.
 
 ```bash
 npm run check-scenes -- videos/<channel>/<slug>/script.json          # audit every scene (no render)
-npm run check-scenes -- videos/<channel>/<slug>/script.json --sheet  # + render/review/sheet.png: 3 frames per scene
+npm run check-scenes -- videos/<channel>/<slug>/script.json --sheet  # + render/review/sheet.png: stills of every scene
 ```
 
-`/make-video` runs both: failing scenes go back to the blender-artist, and a scene-reviewer agent checks the sheet for scenes that don't show their line or contain unrelated objects. A video can't mix Blender and non-Blender scenes.
+`/make-video` runs both: problems go back to the scene-director, and a scene-reviewer agent checks the sheet for scenes that don't show their line or contain unrelated objects.
 
 ### Music and sound effects
 
@@ -499,8 +490,6 @@ Every imported asset (characters, props, backgrounds, FX, icons, sound effects, 
 npm run add-asset -- "<path>" --category props --license CC0-1.0 --source <url> [--era <era>] [--attribution "<credit>"]
 ```
 
-For 3D mode, put `.glb` models in `assets/blender/models/` and run `npm run catalog-models` to list them in `catalog.json`, where the blender-artist can find them.
-
 ## Commands
 
 The agents run most of these; you can too.
@@ -513,7 +502,7 @@ The agents run most of these; you can too.
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
 | `npm run validate -- videos/<channel>/<slug>/script.json` | Full checks on the final file against the approved script |
 | `npm run fetch-refs -- videos/<channel>/<slug> [--force]` | Downloads the reference photo of each real person listed under `## Reference images` in `research.md` (Wikipedia page, Commons file or image URL) into `refs/`, so they're drawn from the photo, not from memory. Research time only; the photos are never traced, rendered or committed |
-| `npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet]` | 3D: audits every Blender scene. 2D: checks every scene SVG. `--sheet` also makes the review contact sheet (`render/review/sheet.png`) |
+| `npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet] [--frames 0.15,0.85] [--out <dir>]` | Audits every scene. `--sheet` also makes the review contact sheet (`render/review/sheet.png`); `--frames` picks which moments to still, `--out` where to save them |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
 | `npm run video -- videos/<channel>/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
 | `npm run video -- --preview …` | Opens the video in Remotion Studio to scrub through instead of rendering |
@@ -522,7 +511,6 @@ The agents run most of these; you can too.
 | `npm run video -- --thumbnail-only …` | Renders only `thumbnail.png` |
 | `npm run qa -- videos/<channel>/<slug>` | The QA gate; writes `qa_report.md` |
 | `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
-| `npm run catalog-models` | Lists the Blender models in `assets/blender/models/catalog.json` |
 | `npm run validate-rig [config/rig.json]` | Checks the host rig, expressions and poses |
 | `npm run validate-channel [-- <id>]` | Checks every channel's files (or one) and the default in `channels/index.json` |
 | `npm run channel-usage -- <id>` | Lists the videos and license rows that use a channel. Exit 0: safe to remove, 2: it is the default |
@@ -579,7 +567,7 @@ channels/index.json                  the default channel
 config/                              shared engine: rig, poses, expressions, templates
 src/                                 CLIs (src/cli/), script checks, TTS, rig, render steps (src/render/), QA (src/qa/)
 remotion/                            the video: scenes, templates, captions, host, FX, camera, 3D compositing, thumbnail
-assets/                              LICENSES.csv, music/, sfx/, fonts, blender/ (studio.py helpers, models)
+assets/                              LICENSES.csv, music/, sfx/, fonts
 tests/                               vitest suite + fixtures
 videos/<channel>/<slug>/             one folder per video, filed by channel (not committed by default)
 docs/                                style, script syntax, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
@@ -601,7 +589,6 @@ docs/                                style, script syntax, character bible, asse
 | `Checks are stale` | The narration changed after measuring. Run `npm run measure-hook -- --full …` and copy its 4 lines into `## Checks`. |
 | `source … is not in research.md` | The script cites a URL the researcher didn't record. Add it to research (with the page opened) or remove it from the beat. |
 | `scene narration differs from approved script.md` | Someone changed the approved text. The run returns to approval. |
-| `AUDIT FAILED <scene>: …` (3D) | The Blender scene has a floating, sunk or off-frame object. Fix `videos/<channel>/<slug>/scenes/<scene>.py` and run `npm run check-scenes` again. |
 | `QA FAILED` | Read `qa_report.md`; each FAIL names the check and the problem. Fix and re-render. |
 | A run was interrupted | Resume with `--resume <slug>`. The stage is detected from the files present. |
 | `whisper.cpp setup failed` (exit 2) | Install Xcode command line tools (`xcode-select --install`), delete `.cache/whisper/` and run `npm run setup-render` again. |
@@ -614,4 +601,4 @@ docs/                                style, script syntax, character bible, asse
 
 ## Licenses
 
-Kokoro (Apache 2.0), whisper.cpp (MIT), FFmpeg (LGPL/GPL), Blender (GPL), Rhubarb Lip Sync (MIT), Montserrat and Nunito fonts (SIL OFL), React, Three.js, zod and vitest (MIT). **Remotion** has its own license: free for individuals and companies of up to 3 people (which covers a solo channel); bigger companies need a company license. Every other asset you add is tracked in `assets/LICENSES.csv`.
+Kokoro (Apache 2.0), whisper.cpp (MIT), FFmpeg (LGPL/GPL), Rhubarb Lip Sync (MIT), Montserrat and Nunito fonts (SIL OFL), React, Three.js, zod and vitest (MIT). **Remotion** has its own license: free for individuals and companies of up to 3 people (which covers a solo channel); bigger companies need a company license. Every other asset you add is tracked in `assets/LICENSES.csv`.

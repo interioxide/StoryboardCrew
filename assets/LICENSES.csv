@@ -3,5 +3,4 @@ config/rig.json,https://creativecommons.org/publicdomain/zero/1.0/,CC0-1.0,Proce
 @fontsource/montserrat,https://fonts.google.com/specimen/Montserrat,OFL-1.1,Montserrat font by Julieta Ulanovsky (SIL OFL 1.1)
 @fontsource/nunito,https://fonts.google.com/specimen/Nunito,OFL-1.1,Nunito font by Vernon Adams (SIL OFL 1.1)
 .cache/sfx/*,https://ffmpeg.org/,CC0-1.0,Procedural FFmpeg lavfi SFX (public domain / no attribution required)
-assets/blender/models/cesium-man.glb,https://github.com/KhronosGroup/glTF-Sample-Assets,CC-BY-4.0,CesiumMan glTF sample model (Khronos Group, CC-BY-4.0)
 world-atlas,https://github.com/topojson/world-atlas,CC0-1.0,Natural Earth world country boundaries via world-atlas (Public Domain / ISC)

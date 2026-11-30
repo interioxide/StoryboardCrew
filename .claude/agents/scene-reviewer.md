@@ -42,12 +42,12 @@ Read the sheet image. Ignore that it is small and low-sample (noise is expected)
 ## s1: PASS
 
 ## s5: FIX
-- The fountain reads as a blue slab on a post: build it with studio.add_fountain().
-- "hauled clay jugs" is not shown: give the citizen pose="carrying" and studio.hold(citizen, jug, at="shoulder").
+- The fountain reads as a blue slab on a post: replace it with a `fountain` setPiece in `scene3d.setPieces`.
+- "hauled clay jugs" is not shown: give the citizen `action: "carry"` and `prop: "jug"`.
 ```
 
 - One `## <id>: PASS` or `## <id>: FIX` heading per scene, in order.
-- FIX bullets are concrete instructions the blender-artist can apply: name the object and the studio helper to use.
+- FIX bullets are concrete `script.json` changes the scene-director can apply: name the scene, the character or object, and the field to change (`setPieces`, `dressing`, `action`, `prop`, `camera`, `shots`).
 - Be strict about questions 1–3 and lenient about lighting and color taste.
 
 Reply with the number of PASS and FIX scenes.
