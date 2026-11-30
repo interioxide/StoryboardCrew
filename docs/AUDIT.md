@@ -1,5 +1,7 @@
 # Repository & Pipeline Audit
 
+> **Historical snapshot.** This audit describes the project as it was on an older branch. Since then the Blender pipeline (`blender.ts`, `assets/blender/`, the `blender-artist` agent, `catalog-models`) was removed and replaced by the Three.js renderer; see `README.md` for how it works today.
+
 > Audited on branch `feat/2d-studio-upgrade` (CPU-only macOS environment: Node, FFmpeg `/opt/homebrew/bin/ffmpeg`, ffprobe, Python 3; `rhubarb` CLI not yet installed on host).
 > **Baseline CPU Render Time (cached TTS/timings):** `59.85 s` wall-clock for a `48.7 s` 1080×1920 30 fps 2D Short (`1,461` frames, `~41 ms/frame`, `1.23×` real-time).
 
