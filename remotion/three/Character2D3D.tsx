@@ -542,7 +542,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               </group>
             );
           })}
-          {ap?.lowerClothing && (
+          {ap?.lowerClothing && isSeated && (
             <DynamicLowerClothingLayer lower={ap.lowerClothing} torsoW={body.torsoW} isSeated={isSeated} />
           )}
           {/* Long white linen alb / clerical cassock / royal robe skirt (flared trapezoid silhouette) */}
@@ -563,6 +563,13 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             </group>
           )}
         </group>
+
+        {/* Standing/moving lower garment anchored to the hip pivot so it always tracks the waist (never separates during jumps/celebrations/crouches) */}
+        {ap?.lowerClothing && !isSeated && (
+          <group position={[0, Math.max(0.64, 0.92 + pose.bodyOffsetY) - 0.92, 0]}>
+            <DynamicLowerClothingLayer lower={ap.lowerClothing} torsoW={body.torsoW} isSeated={false} />
+          </group>
+        )}
 
         {/* Upper body pivoted at hips (stays cleanly 0.06+ units in front of seated skirt/legs so hip/knee/skirt never Z-fight) */}
         <group position={[0, Math.max(0.64, 0.92 + pose.bodyOffsetY), isSeated ? 0.125 : 0]} rotation={[0, 0, pose.torsoTiltZ]}>
@@ -660,9 +667,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {ap?.outerwear && <DynamicOuterwearLayer outerwear={ap.outerwear} torsoW={body.torsoW} />}
             {ap?.accessories && <DynamicAccessoriesLayer accessories={ap.accessories} torsoW={body.torsoW} />}
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="behind" z={-0.055} />
-            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="front" z={0.036} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="front" z={0.042} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="back" z={-0.06} />
-            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" z={0.038} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" z={0.042} />
             {/* Waist belt + buckle (omitted on flowing papal/clergy vestments or when dynamic upperClothing supplies its own belt) */}
             {!isPapal && !isClergy && !ap?.upperClothing?.beltColor && (
               <>
@@ -670,8 +677,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 <Flat2DPart w={0.12} h={0.07} r={0.015} color="#D4A373" outline={false} position={[0, -0.43, 0.018]} />
               </>
             )}
-            {/* Neck (cleanly spaced at z = +0.026 so zero Z-fighting with torso) */}
-            <Flat2DPart w={0.24} h={0.24} r={0.07} color={skin} position={[0, 0.56, 0.026]} />
+            {/* Neck (cleanly spaced at z = +0.024: ahead of upperClothing [<=0.020], behind collars [>=0.027] and head [0.045]) */}
+            <Flat2DPart w={0.24} h={0.24} r={0.07} color={skin} position={[0, 0.56, 0.024]} />
           </group>
           </group>
 

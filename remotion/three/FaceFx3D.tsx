@@ -163,6 +163,48 @@ function angerSymbolTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Crisp cartoon 4-point sparkle star with bold ink outline, warm gold gradient & white glint. */
+function sparkleTexture(): THREE.CanvasTexture {
+  const hit = fxTexCache.get("sparkle");
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    const traceStar = (r: number) => {
+      ctx.beginPath();
+      ctx.moveTo(64, 64 - r);
+      ctx.quadraticCurveTo(64, 64, 64 + r, 64);
+      ctx.quadraticCurveTo(64, 64, 64, 64 + r);
+      ctx.quadraticCurveTo(64, 64, 64 - r, 64);
+      ctx.quadraticCurveTo(64, 64, 64, 64 - r);
+      ctx.closePath();
+    };
+
+    traceStar(50);
+    const grad = ctx.createRadialGradient(58, 56, 4, 64, 64, 52);
+    grad.addColorStop(0, "#FEF9C3");
+    grad.addColorStop(0.55, "#FACC15");
+    grad.addColorStop(1, "#EAB308");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.lineWidth = 11;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+
+    // Inner bright highlight star
+    traceStar(20);
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  fxTexCache.set("sparkle", tex);
+  return tex;
+}
+
 /** Cartoon face/head effects in head space (head centre at y 0.42, radius ~0.42). */
 export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({ fx, frame }) => {
   if (!fx) return null;
@@ -241,9 +283,19 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
           {fx === "question_mark" ? (
             <Glyph glyph="?" color={color} />
           ) : fx === "sparkles" ? (
-            [[-0.2, 0], [0.18, 0.08], [0.02, 0.16]].map(([x, y], i) => (
-              <Blob key={i} pos={[x!, y!]} geo={<circleGeometry args={[0.05, 4]} />} inkGeo={<circleGeometry args={[0.065, 4]} />} color={color} rot={Math.PI / 4} />
-            ))
+            ([
+              [-0.22, 0.02, 0.19],
+              [0.2, 0.07, 0.14],
+              [0.0, 0.18, 0.11],
+            ] as const).map(([x, y, size], i) => {
+              const twinkle = 0.88 + 0.18 * Math.sin(frame * 0.3 + i * 2.1);
+              return (
+                <mesh key={i} position={[x, y, Z]} scale={[twinkle, twinkle, 1]}>
+                  <planeGeometry args={[size, size]} />
+                  <meshBasicMaterial map={sparkleTexture()} transparent side={THREE.DoubleSide} depthWrite={false} />
+                </mesh>
+              );
+            })
           ) : (
             <Blob
               pos={[0, 0]}
