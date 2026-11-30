@@ -132,6 +132,14 @@ const OutlinedText: React.FC<{ text: string; size: number; c: Colors; opacity: n
   </div>
 );
 
+/** The channel logo under the follow pill: half the width of its column, fully opaque once it pops in. */
+const ChannelLogo: React.FC<{ src: string; visible: boolean; scale: number }> = ({ src, visible, scale }) => (
+  <Img
+    src={staticFile(src)}
+    style={{ width: "50%", height: "auto", opacity: visible ? 1 : 0, transform: `scale(${scale.toFixed(4)})`, objectFit: "contain" }}
+  />
+);
+
 /** "logo" style: the channel logo bursts in at center, then the name, tagline and a smaller follow pill. */
 const LogoOutro: React.FC<TemplateProps & { at: number; label: string; c: Colors; f: Frame }> = ({ plan, at, label, c, f }) => {
   const frame = useCurrentFrame();
@@ -317,12 +325,14 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
             <OutlinedText text={rawText} size={68} c={c} opacity={Math.min(1, Math.max(0, (frame - at) / 5))} />
           </div>
         )}
-        {/* Animated + FOLLOW CTA pill + simple channel name centered horizontally */}
-        <div style={{ ...(wide ? abs(ctaTextRegion(layoutOf(plan), scene.characters.length > 0)) : { position: "absolute", top: 1140, left: 0, right: 0 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
+        {/* Animated + FOLLOW CTA pill with the channel logo below it, centered horizontally and vertically */}
+        <div style={{ ...(wide ? abs(ctaTextRegion(layoutOf(plan), scene.characters.length > 0)) : { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
           {wide && showLine && <OutlinedText text={rawText} size={56} c={c} opacity={Math.min(1, Math.max(0, (frame - at) / 5))} />}
           <FollowPill label={label} at={at} c={c} />
-          {plan.channelName && (
-            <OutlinedText text={plan.channelName} size={52} c={c} opacity={frame < at + 7 ? 0 : Math.min(1, btnPop * 2.5)} scale={0.9 + 0.1 * btnPop} />
+          {plan.channelLogo ? (
+            <ChannelLogo src={plan.channelLogo} visible={frame >= at + 7} scale={0.9 + 0.1 * btnPop} />
+          ) : (
+            plan.channelName && <OutlinedText text={plan.channelName} size={52} c={c} opacity={frame < at + 7 ? 0 : Math.min(1, btnPop * 2.5)} scale={0.9 + 0.1 * btnPop} />
           )}
         </div>
       </>

@@ -53,8 +53,9 @@ Each role's full instructions live in one file. Those files are the single sourc
   - **Then ask for aspect ratio, duration, and host:** Unless `--format` was explicitly passed, use `ask_question` / `AskUserQuestion` to ask:
     - Aspect ratio: `(Recommended) 9:16 — vertical Short` vs `16:9 — landscape (YouTube long-form)` (skipped on `--resume` or when `--format` was passed).
     - Target duration:
-      - For `9:16`: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s — Extended Short` vs `180s — 3-min Deep Dive` *(or custom seconds via Other)*
-      - For `16:9`: `(Recommended) 180s — 3-min Explainer` vs `60s — 1-min Video` vs `90s — 90-sec Video` vs `300s — 5-min Deep Dive` *(or custom seconds via Other; `targetDurationSeconds` is required for 16:9)*
+      - For `9:16`: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s or 120s — Extended Short` vs `180s — 3-min Deep Dive` *(or custom seconds via Other)*
+      - For `16:9`: `(Recommended) 180s — 3-min Explainer` vs `60s — 1-min Video` vs `90s or 120s — 90-sec / 2-min Video` vs `300s — 5-min Deep Dive` *(or custom seconds via Other; `targetDurationSeconds` is required for 16:9)*
+      - The prompt allows at most 4 options, so 90s and 120s share one. If the owner picks it, ask a follow-up **"Which length?"**: `90s` vs `120s — 2 minutes` (for 9:16 add to the 120s description that only Instagram Reels takes up to 90s, so 120s won't fit Shorts, TikTok or Reels).
     - Cartoon host: `(Recommended) No — cinematic Three.js visuals only` vs `Yes — include cartoon puppet host`
     - Narration / storytelling style:
       - `(Recommended) Narrative Storytelling / Kwentuhan` — character-driven story arc (setup → conflict → turning point → payoff) with warm natural flow and `[pause]` beats
