@@ -294,7 +294,12 @@ function renderFace(
         </g>
       )}
       {facialHair === "mustache" && (
-        <path d="M92,112 Q110,103 128,112 Q110,118 92,112 Z" fill={hairColor} stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
+        <g>
+          {/* Two parted lobes, full under the nose and tapering to slightly upturned tips */}
+          <path d="M109,107 Q104,104 99,106 Q93,108 88,112 Q86,113 85,111 Q85,116 90,116 Q97,117 103,114 Q107,113 109,111 Z" fill={hairColor} stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
+          <path d="M111,107 Q116,104 121,106 Q127,108 132,112 Q134,113 135,111 Q135,116 130,116 Q123,117 117,114 Q113,113 111,111 Z" fill={hairColor} stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
+          <path d="M104,108 L102,112 M98,109 L96,113 M116,108 L118,112 M122,109 L124,113" stroke={INK} strokeOpacity={0.45} strokeWidth={1} strokeLinecap="round" />
+        </g>
       )}
 
       {/* Mouth swap (Preston Blair A-H+X or expression fallback) */}

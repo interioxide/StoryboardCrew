@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Make one explainer video for this channel using the unified Three.js (2D articulated characters in 3D environments) + offline geoMap pipeline. Coordinates researcher, scriptwriter, art-director, scene-director, scene-reviewer, and publisher, stops once for script approval, and ends with a validated videos/<channel>/<slug>/script.json for `npm run video`.
+description: Make one explainer video for this channel using the unified Three.js (2D articulated characters in 3D environments) + offline geoMap pipeline. Coordinates researcher, scriptwriter, script-auditor, art-director, scene-director, historical-auditor, scene-reviewer, and publisher, stops once for script approval, and ends with a validated videos/<channel>/<slug>/script.json for `npm run video`.
 ---
 
 # make-video
@@ -20,12 +20,18 @@ Each role's full instructions live in one file. Those files are the single sourc
 | script-auditor | Independent Script Fact & Clarity Auditor | `.claude/agents/script-auditor.md` | `script-audit.md` |
 | art-director | Art Director + Character Designer | `.claude/agents/art-director.md` | `style-bible.md` |
 | scene-director | Storyboard & Three.js 3D/2D Choreography Director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + `scene3d` / `geoMap` + 2D characters) |
+| historical-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags) | `.claude/agents/historical-auditor.md` | `historical-audit.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` | `render/review/review.md` |
 | publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` | `script.json` (`metadata`) + `titles.md` |
 
 *(Three.js 3D rendering, 2D articulated character rigs, `geoMap`, Motion Graphics, and Video Editing are deterministic code in `remotion/` and `src/render/` — executed by `npm run video` with zero AI at render time.)*
 
-- **If your tool can start subagents** (Claude Code's Agent tool, Codex or Antigravity subagents): start one per role, give it the file's instructions (everything after the `---` header) plus the message below, and wait for its reply.
+- **If your tool can start subagents**, start one per role with the message below and wait for its reply:
+  - **Claude Code:** Agent tool, `subagent_type` = the role name (`.claude/agents/<role>.md`).
+  - **Antigravity:** `invoke_subagent` with the role name (`.agents/agents/<role>.md`).
+  - **Codex:** ask for the custom agent by its `name`, which uses underscores (`.codex/agents/<role>.toml`, e.g. `historical_auditor`).
+  - **Any other tool:** start a subagent and give it the role file's instructions (everything after the `---` header).
+  The Antigravity and Codex copies are generated from `.claude/agents/` by `npm run sync-agents`; each starts with a `## Tool limits` list that the role must follow.
 - **If it can't:** play the role yourself. Read the role file fresh, follow it exactly, write only the files it owns, give its short reply, then return to being the coordinator. Don't carry one role's working notes into the next: the files are the hand-off.
 
 ## 0. Start or resume
@@ -36,6 +42,7 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.md` with `Status: draft` → step 3 (approval)
   - `script.md` with `Status: approved` and no `style-bible.md` → step 4a (art-director)
   - `script.md` with `Status: approved`, `style-bible.md` present, and no `script.json` → step 4b (scene-director)
+  - `script.json` without `historical-audit.md` → step 4c (historical audit)
   - `script.json` without `render/review/review.md` → step 5 (contact-sheet review)
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` and a `titles.md` without a `Chosen:` line → step 6b (ask for the title)
@@ -92,6 +99,10 @@ After approval, the narration is frozen.
 ## 4. Art Direction & Three.js Storyboarding
 - **4a. Art Direction & Character Sheets:** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.md, videos/<channel>/<slug>/research.md, and channels/<id>/channel.json. Lock the 3D environment palette, lighting arc, and 2D character design specs in videos/<channel>/<slug>/style-bible.md."
 - **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json."
+- **4c. Historical Audit & Automatic Re-Illustration Loop:** Run the **historical-auditor** role (`.claude/agents/historical-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit everything the viewer sees in videos/<channel>/<slug>/script.json and style-bible.md against research.md and sources you open, and write videos/<channel>/<slug>/historical-audit.md."
+  - If `historical-audit.md` has `Status: FIX` **or** any fixable `LIMITATION` item (items resolvable via `characters[].appearance`, `flagSpec`, `envPalette`, or `setPieces`), **automatically** run the **art-director** role in **Re-Illustration Mode** (no owner approval needed): "Slug: <slug>. Channel: <id> (channels/<id>/). Re-Illustration Mode: read videos/<channel>/<slug>/historical-audit.md, research.md, style-bible.md, and script.json. Dynamically re-illustrate every WRONG and fixable LIMITATION item by patching `style-bible.md` and the visual fields of `script.json` (`characters[].appearance`, `palette`, `flagSpec`, `envPalette`, `setPieces`, `lighting`, `dressing`) without modifying narration, shots, camera, choreography, sources, or metadata."
+  - Run `npm run -s validate -- videos/<channel>/<slug>/script.json`, then re-run **historical-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
+  - Show the owner any `## Narration / research issues` it lists. The narration stays frozen unless the owner asks to change it (then set `script.md` back to `Status: draft` and return to step 3).
 
 ## 5. Contact-Sheet Visual Review
 1. Run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet` (validates every scene's `scene3d` / `geoMap` and renders a midpoint contact sheet into `render/review/sheet.png`).

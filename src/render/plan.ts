@@ -120,7 +120,7 @@ export function buildPlan(
   followText: string | null = null,
   styleBible?: StyleBible,
   host: HostLook = {},
-  outro?: { style: OutroStyle; followLabel: string; tagline?: string },
+  outro?: { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean },
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -148,7 +148,9 @@ export function buildPlan(
     const a = sceneAudio[i]!;
     const durationFrames = frames(a.audioSeconds + tails[i]!);
     const audioFrames = frames(a.audioSeconds);
-    const reveals = revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
+    const reveals = s.revealAtWord !== undefined && a.words.length && !STEPPED.has(s.template)
+      ? [Math.max(0, Math.min(Math.round((a.words[Math.min(s.revealAtWord, a.words.length - 1)]!.startMs / 1000) * FORMAT.fps), durationFrames - 1))]
+      : revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
     const parsedTags = parseTaggedNarration(s.narration);
     if (s.camera) rawCamEvents.push({ sceneId: s.id, frame: start, move: s.camera.move });
     const plan: ScenePlan = {

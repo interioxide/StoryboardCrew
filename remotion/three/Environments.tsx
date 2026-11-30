@@ -228,7 +228,116 @@ const MoodEnvironment: React.FC<{ envIntensity: number; exposure: number }> = ({
   return null;
 };
 
-/** Illustrated 3D tropical coconut palm tree: curved ringed trunk, coconut cluster, and 7 arching fronds with gentle breeze sway. */
+/**
+ * Builds one continuous, gracefully arching 3D pinnate coconut palm frond with a V-folded cross-section
+ * and serrated palm leaflets tapering from the crown [0,0,0] to a drooping pointed tip (zero floating parts).
+ */
+function makePalmFrondGeometry(len: number, maxW: number, archH: number, droop: number): THREE.BufferGeometry {
+  const steps = 18;
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = t * len;
+    // Smooth botanical arch: rises out of the crownshaft, crests, then droops gracefully toward the tip
+    const y = archH * Math.sin(Math.PI * Math.pow(t, 0.78)) - droop * Math.pow(t, 2.25);
+    // Width envelope: narrow petiole stem at base, broad feathery canopy in the middle, tapered tip
+    const env = t < 0.1 ? 0.08 + t * 2.2 : Math.sin(Math.PI * Math.pow((t - 0.06) / 0.94, 0.75));
+    // Subtle serrated leaflet notches along the outer blade for realistic coconut frond silhouette
+    const notch = i > 2 && i < steps ? (i % 2 === 0 ? 1.0 : 0.72) : 1.0;
+    const halfW = Math.max(0.012, maxW * 0.5 * Math.max(0, env) * notch);
+    // Natural V-fold droop on the left/right leaflets
+    const sideDrop = halfW * 0.42;
+
+    // 3 vertices per cross-section: left leaflet edge, central midrib spine, right leaflet edge
+    positions.push(
+      x, y - sideDrop, -halfW,
+      x, y + 0.025, 0,
+      x, y - sideDrop, halfW,
+    );
+  }
+
+  for (let i = 0; i < steps; i++) {
+    const row = i * 3;
+    const next = (i + 1) * 3;
+    // Left leaflet quad (2 triangles)
+    indices.push(row, next, row + 1);
+    indices.push(row + 1, next, next + 1);
+    // Right leaflet quad (2 triangles)
+    indices.push(row + 1, next + 1, row + 2);
+    indices.push(row + 2, next + 1, next + 2);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Smoothly curved, tapered coconut palm trunk mesh rising from root mound [0,0,0] to crown. */
+function makePalmTrunkGeometry(lean: number): { geo: THREE.BufferGeometry; crown: [number, number, number] } {
+  const segs = 16;
+  const radial = 10;
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.08 * lean, 1.2, 0),
+    new THREE.Vector3(0.32 * lean, 2.55, 0),
+    new THREE.Vector3(0.62 * lean, 3.85, 0),
+    new THREE.Vector3(0.84 * lean, 4.72, 0),
+  ]);
+
+  const pts = curve.getPoints(segs);
+  const tangents = pts.map((_, i) => curve.getTangent(i / segs).normalize());
+
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = pts[i]!;
+    const tan = tangents[i]!;
+    // Flared coastal root base tapering smoothly to a slender neck beneath the crown
+    const baseFlare = t < 0.15 ? 0.14 * Math.pow(1 - t / 0.15, 2) : 0;
+    const ringRipple = Math.sin(t * Math.PI * 14) * 0.012;
+    const r = 0.25 * (1 - 0.56 * t) + baseFlare + ringRipple;
+
+    // Build orthonormal frame around tangent
+    const up = new THREE.Vector3(0, 0, 1);
+    const binorm = new THREE.Vector3().crossVectors(tan, up).normalize();
+    const norm = new THREE.Vector3().crossVectors(binorm, tan).normalize();
+
+    for (let j = 0; j <= radial; j++) {
+      const a = (j / radial) * Math.PI * 2;
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const vx = p.x + (binorm.x * cos + norm.x * sin) * r;
+      const vy = p.y + (binorm.y * cos + norm.y * sin) * r;
+      const vz = p.z + (binorm.z * cos + norm.z * sin) * r;
+      positions.push(vx, vy, vz);
+    }
+  }
+
+  const stride = radial + 1;
+  for (let i = 0; i < segs; i++) {
+    for (let j = 0; j < radial; j++) {
+      const a = i * stride + j;
+      const b = a + stride;
+      indices.push(a, b, a + 1);
+      indices.push(a + 1, b, b + 1);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const top = pts[segs]!;
+  return { geo, crown: [top.x, top.y, top.z] };
+}
+
+/** Illustrated 3D tropical coconut palm tree: continuous curved tapered trunk, coconut cluster, and 2-tier arching pinnate fronds. */
 const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: number; scale?: number; frame: number; phase?: number }> = ({
   position,
   lean = 1,
@@ -236,73 +345,61 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
   frame,
   phase = 0,
 }) => {
-  const sway = Math.sin(frame * 0.045 + phase) * 0.04;
-  // 7 curved trunk segments rising to the crown at [lean * 0.72, 4.45, 0]
-  const segments = [
-    { x: 0.0, y: 0.35, rb: 0.28, rt: 0.22, h: 0.72, rz: -0.06 * lean },
-    { x: 0.05 * lean, y: 1.0, rb: 0.22, rt: 0.19, h: 0.72, rz: -0.1 * lean },
-    { x: 0.14 * lean, y: 1.66, rb: 0.19, rt: 0.17, h: 0.72, rz: -0.14 * lean },
-    { x: 0.26 * lean, y: 2.32, rb: 0.17, rt: 0.15, h: 0.72, rz: -0.17 * lean },
-    { x: 0.4 * lean, y: 2.98, rb: 0.15, rt: 0.135, h: 0.72, rz: -0.2 * lean },
-    { x: 0.56 * lean, y: 3.64, rb: 0.135, rt: 0.12, h: 0.72, rz: -0.22 * lean },
-    { x: 0.72 * lean, y: 4.28, rb: 0.12, rt: 0.11, h: 0.66, rz: -0.18 * lean },
-  ];
-  const crownX = 0.78 * lean;
-  const crownY = 4.62;
-  const fronds = [0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4];
+  const sway = Math.sin(frame * 0.045 + phase) * 0.035;
+  const trunk = useMemo(() => makePalmTrunkGeometry(lean), [lean]);
+  const upperFrondGeo = useMemo(() => makePalmFrondGeometry(2.35, 0.72, 0.72, 0.95), []);
+  const lowerFrondGeo = useMemo(() => makePalmFrondGeometry(2.55, 0.78, 0.36, 1.35), []);
+
+  const upperFronds = [0.25, 1.5, 2.75, 4.0, 5.25];
+  const lowerFronds = [0.88, 2.45, 4.02, 5.58];
 
   return (
     <group position={position} scale={[scale, scale, scale]}>
-      <Inked thickness={0.025}>
-        {/* Flared coastal root mound */}
-        <mesh position={[0, 0.14, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.26, 0.42, 0.28, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#6B4226" />
+      <Inked thickness={0.022}>
+        {/* Continuous curved, subtly ringed coconut trunk */}
+        <mesh geometry={trunk.geo} castShadow receiveShadow>
+          <meshToonMaterial gradientMap={toonGradient(3)} color="#7D5029" />
         </mesh>
-        {/* Curved ringed trunk */}
-        {segments.map((s, idx) => (
-          <mesh key={idx} position={[s.x, s.y, 0]} rotation={[0, 0, s.rz]} castShadow receiveShadow>
-            <cylinderGeometry args={[s.rt, s.rb, s.h, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={idx % 2 === 0 ? "#8B5A2B" : "#73461E"} />
+
+        {/* Crownshaft + 5 coconuts + 9 continuous arching pinnate fronds */}
+        <group position={trunk.crown} rotation={[0, 0, sway]}>
+          {/* Fibrous crown heart anchoring all fronds seamlessly */}
+          <mesh position={[0, 0.02, 0]} scale={[1, 0.9, 1]} castShadow>
+            <sphereGeometry args={[0.22, 10, 8]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#4E381E" />
           </mesh>
-        ))}
-        {/* Crown + coconuts + 7 multi-segment arching fronds */}
-        <group position={[crownX, crownY, 0]} rotation={[0, 0, sway]}>
-          {/* Coconut cluster tucked beneath the fronds */}
+
+          {/* Realistic cluster of 5 coconuts nestled tightly under the fronds */}
           {[
-            [0.16, -0.2, 0.12],
-            [-0.14, -0.22, 0.14],
-            [0.02, -0.24, -0.16],
-          ].map(([cx, cy, cz], ci) => (
-            <mesh key={ci} position={[cx!, cy!, cz!]} scale={[1, 1.15, 1]} castShadow>
-              <sphereGeometry args={[0.15, 10, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={ci === 1 ? "#6E3F1D" : "#542E14"} />
+            [0.18, -0.18, 0.12, "#5C3A1B"],
+            [-0.17, -0.2, 0.14, "#6B4423"],
+            [0.03, -0.22, -0.18, "#4A2E14"],
+            [0.16, -0.16, -0.14, "#5E6B24"],
+            [-0.15, -0.17, -0.12, "#6E4A24"],
+          ].map(([cx, cy, cz, col], ci) => (
+            <mesh key={ci} position={[cx as number, cy as number, cz as number]} scale={[0.92, 1.18, 0.92]} castShadow>
+              <sphereGeometry args={[0.14, 10, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={col as string} />
             </mesh>
           ))}
-          {/* 7 gracefully arching, drooping tropical palm fronds */}
-          {fronds.map((a, fi) => {
-            const frondColor = fi % 2 === 0 ? "#16803C" : "#22A04E";
-            const tipColor = fi % 2 === 0 ? "#22A04E" : "#34B864";
-            return (
-              <group key={fi} rotation={[0, a, 0]}>
-                {/* Inner rising frond segment */}
-                <mesh position={[0.48, 0.22, 0]} rotation={[0, 0, 0.34]} castShadow>
-                  <boxGeometry args={[0.96, 0.08, 0.38]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={frondColor} />
-                </mesh>
-                {/* Mid arching frond segment */}
-                <mesh position={[1.28, 0.16, 0]} rotation={[0, 0, -0.32]} castShadow>
-                  <boxGeometry args={[0.92, 0.07, 0.44]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={frondColor} />
-                </mesh>
-                {/* Outer drooping pointed frond tip */}
-                <mesh position={[1.92, -0.34, 0]} rotation={[0, 0, -1.02]} scale={[1, 1, 0.36]} castShadow>
-                  <coneGeometry args={[0.24, 0.92, 6]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={tipColor} />
-                </mesh>
-              </group>
-            );
-          })}
+
+          {/* Upper tier: 5 sunlit arching fronds */}
+          {upperFronds.map((a, fi) => (
+            <group key={`u-${fi}`} rotation={[0, a, 0]}>
+              <mesh geometry={upperFrondGeo} castShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color={fi % 2 === 0 ? "#249944" : "#2EB353"} side={THREE.DoubleSide} />
+              </mesh>
+            </group>
+          ))}
+
+          {/* Lower tier: 4 deeper-green drooping fronds */}
+          {lowerFronds.map((a, fi) => (
+            <group key={`l-${fi}`} position={[0, -0.05, 0]} rotation={[0, a, 0]}>
+              <mesh geometry={lowerFrondGeo} castShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color={fi % 2 === 0 ? "#187332" : "#1E843B"} side={THREE.DoubleSide} />
+              </mesh>
+            </group>
+          ))}
         </group>
       </Inked>
     </group>
@@ -443,20 +540,24 @@ export const Environment3D: React.FC<{
   lighting: Scene3dSpec["lighting"];
   era?: Scene3dSpec["era"];
   accentColor?: string;
+  envPalette?: Scene3dSpec["envPalette"];
   frame: number;
-}> = ({ environment, lighting, era, accentColor, frame }) => {
+}> = ({ environment, lighting, era, accentColor, envPalette, frame }) => {
   const mood = moodFor(lighting);
   const groundSpec = ENV_GROUND[environment];
   const cloudDrift = (frame * 0.012) % 18;
   const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
+  const skyZenith = envPalette?.skyTop ?? mood.skyZenith;
+  const skyHorizon = envPalette?.skyBottom ?? mood.skyHorizon;
+  const fogColor = envPalette?.fogColor ?? mood.fog;
 
   const skyTex = useMemo(
-    () => getSkyGradientTexture(mood.skyZenith, mood.skyHorizon, groundSpec.color),
-    [mood.skyZenith, mood.skyHorizon, groundSpec.color],
+    () => getSkyGradientTexture(skyZenith, skyHorizon, envPalette?.groundColor ?? groundSpec.color),
+    [skyZenith, skyHorizon, envPalette?.groundColor, groundSpec.color],
   );
   // Stage sits on a floor in the mood's fog colour instead of a dark void.
   const groundKind: GroundKind = environment === "stage" ? "tile" : groundSpec.kind;
-  const groundColor = environment === "stage" ? mood.fog : groundSpec.color;
+  const groundColor = envPalette?.groundColor ?? (environment === "stage" ? fogColor : groundSpec.color);
   const ground = useMemo(
     () => getGroundTextures(groundKind, groundColor, [96, 96]),
     [groundKind, groundColor],
@@ -467,10 +568,10 @@ export const Environment3D: React.FC<{
   const cityFacadeB = useMemo(() => getFacadeTexture("#334155", mood.litWindows), [mood.litWindows]);
   const townFacade = useMemo(() => getFacadeTexture("#D99B66", mood.litWindows, "#FEF08A"), [mood.litWindows]);
   const wallTex = useMemo(() => {
-    const wallBase = environment === "courtroom" ? "#8A4319" : environment === "diner" ? "#FEF3C7" : environment === "lab" ? "#F1F5F9" : "#E2E8F0";
-    const trim = environment === "courtroom" ? "#5C2A0E" : environment === "diner" ? "#DC2626" : accentColor ?? "#3B82F6";
+    const wallBase = envPalette?.wallColor ?? (environment === "courtroom" ? "#8A4319" : environment === "diner" ? "#FEF3C7" : environment === "lab" ? "#F1F5F9" : "#E2E8F0");
+    const trim = envPalette?.groundAccent ?? (environment === "courtroom" ? "#5C2A0E" : environment === "diner" ? "#DC2626" : accentColor ?? "#3B82F6");
     return getWallPanelTexture(wallBase, trim);
-  }, [environment, accentColor]);
+  }, [environment, accentColor, envPalette?.wallColor, envPalette?.groundAccent]);
 
   const isOutdoor =
     environment === "city" || environment === "road" || environment === "harbor" ||
@@ -481,8 +582,8 @@ export const Environment3D: React.FC<{
   return (
     <>
       <MoodEnvironment envIntensity={mood.envIntensity} exposure={mood.exposure} />
-      <color attach="background" args={[mood.skyHorizon]} />
-      <fog attach="fog" args={[mood.fog, 16, 46]} />
+      <color attach="background" args={[skyHorizon]} />
+      <fog attach="fog" args={[fogColor, 16, 46]} />
 
       {/* Smooth illustrated sky gradient dome */}
       <mesh scale={[-1, 1, 1]}>
@@ -490,7 +591,7 @@ export const Environment3D: React.FC<{
         <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} fog={false} />
       </mesh>
 
-      <hemisphereLight args={[mood.ambient, groundSpec.color, mood.ambientIntensity]} />
+      <hemisphereLight args={[mood.ambient, groundColor, mood.ambientIntensity]} />
       <directionalLight
         position={mood.keyPos}
         intensity={mood.keyIntensity}
@@ -514,13 +615,27 @@ export const Environment3D: React.FC<{
       {/* Ground plane or animated 3D rolling waves for water environments */}
       {groundSpec.kind === "water" ? (
         <Water3D
-          baseY={environment === "harbor" || environment === "riverbank" ? -0.55 : environment === "flooded-street" ? 0.02 : 0}
-          shallowColor={environment === "flooded-street" ? "#264653" : environment === "riverbank" ? "#3A5F5E" : environment === "harbor" ? "#1E88A8" : "#0EA5E9"}
-          deepColor={environment === "flooded-street" ? "#172A33" : environment === "riverbank" ? "#1D3236" : lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388"}
+          baseY={environment === "harbor" || environment === "riverbank" ? -0.45 : environment === "flooded-street" ? 0.02 : 0}
+          shallowColor={envPalette?.waterColor ?? (environment === "flooded-street" ? "#264653" : environment === "riverbank" ? "#3A5F5E" : environment === "harbor" ? "#1E88A8" : "#0EA5E9")}
+          deepColor={envPalette?.groundAccent ?? (environment === "flooded-street" ? "#172A33" : environment === "riverbank" ? "#1D3236" : lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388")}
           frame={frame}
           amp={environment === "flooded-street" ? 0.035 : environment === "riverbank" ? 0.05 : 0.09}
-          foamZ={environment === "harbor" || environment === "riverbank" ? -1.78 : undefined}
+          foamZ={environment === "harbor" || environment === "riverbank" ? 4.85 : undefined}
+          foamWidth={64}
         />
+      ) : environment === "beach" ? (
+        /* Solid sandy land from shoreline (z = +4.6) all the way back to horizon (-52); ocean sits cleanly in FRONT of characters (z > +4.6) */
+        <group>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -23.7]} receiveShadow>
+            <planeGeometry args={[96, 56.6]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} map={ground.map} bumpMap={ground.bumpMap ?? undefined} bumpScale={bumpScale} />
+          </mesh>
+          {/* Soft wet-sand shoreline transition strip along front edge */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 4.65]} receiveShadow>
+            <planeGeometry args={[96, 1.2]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#B99662" />
+          </mesh>
+        </group>
       ) : (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
@@ -760,43 +875,35 @@ export const Environment3D: React.FC<{
 
       {environment === "harbor" && (
         <group>
-          {/* Pier deck top flush at y = 0.0; weathered timber/stone in pre-modern eras */}
+          {/* Pier deck top flush at y = 0.0 extending all the way BACK (z = +4.6..-52); harbor water sits cleanly in FRONT (z > +4.6) */}
           <InkBox
-            size={[26, 0.55, 8.8]}
-            position={[0, -0.275, 2.8]}
+            size={[56, 0.55, 56.6]}
+            position={[0, -0.275, -23.7]}
             color={isPreModern ? "#786652" : lighting === "noir" || lighting === "night" ? "#4B3B2B" : "#9C7A54"}
             map={isPreModern || lighting === "noir" || lighting === "night" ? undefined : pierWood.map}
             castShadow={false}
           />
-          <InkBox size={[26, 0.14, 0.28]} position={[0, 0.05, -1.55]} color={isPreModern ? "#5C4D3E" : "#475569"} castShadow={false} />
-          {/* Distant waterfront shoreline/seawall across the bay so skyline towers sit on land, never floating in ocean */}
-          <InkBox size={[44, 0.9, 9.0]} position={[0, -0.45, -13.5]} color={isPreModern ? "#6B5E4E" : lighting === "noir" || lighting === "night" ? "#283544" : "#64748B"} castShadow={false} />
+          <InkBox size={[56, 0.14, 0.28]} position={[0, 0.05, 4.55]} color={isPreModern ? "#5C4D3E" : "#475569"} castShadow={false} />
           {[-7, -3.5, 0, 3.5, 7].map((x, i) => (
-            <InkBox key={i} size={[0.38, 0.72, 0.38]} position={[x, 0.36, -1.45]} color={isPreModern ? "#6B4E34" : "#334155"} />
+            <InkBox key={i} size={[0.38, 0.72, 0.38]} position={[x, 0.36, 4.45]} color={isPreModern ? "#6B4E34" : "#334155"} />
           ))}
         </group>
       )}
 
-      {/* Historical / Natural Riverbank (e.g. Tiber River in 897 Rome): stone embankment + low stone parapet + distant Romanesque arches */}
+      {/* Historical / Natural Riverbank: solid land extending all the way BACK behind characters (z = +4.6..-52); river flows cleanly in FRONT (z > +4.6) */}
       {environment === "riverbank" && (
         <group>
-          {/* Weathered travertine stone embankment flush at y = 0.0 */}
           <InkBox
-            size={[28, 0.65, 8.8]}
-            position={[0, -0.325, 2.8]}
-            color={lighting === "noir" || lighting === "night" ? "#635A4E" : "#9A8B76"}
+            size={[64, 0.65, 56.6]}
+            position={[0, -0.325, -23.7]}
+            color={envPalette?.groundColor ?? (envPalette?.flora === "tropical" ? (lighting === "noir" || lighting === "night" ? "#4A3A28" : "#7A5B3E") : (lighting === "noir" || lighting === "night" ? "#635A4E" : "#9A8B76"))}
             castShadow={false}
           />
-          {/* Low stone coping edge along the water */}
-          <InkBox size={[28, 0.22, 0.45]} position={[0, 0.11, -1.55]} color="#7D6F5D" castShadow={false} />
-          {/* Stone mooring posts */}
-          {[-6.5, -2.5, 2.5, 6.5].map((x, i) => (
-            <InkBox key={i} size={[0.42, 0.78, 0.42]} position={[x, 0.39, -1.5]} color="#6E6151" />
-          ))}
-          {/* Distant opposite riverbank and low Roman/medieval brick ruins */}
-          <InkBox size={[44, 1.0, 9.0]} position={[0, -0.4, -14.5]} color={lighting === "noir" || lighting === "night" ? "#3A3734" : "#7B6E5C"} castShadow={false} />
-          {[-6.0, -2.0, 2.0, 6.0].map((x, i) => (
-            <InkBox key={i} size={[2.2, 2.4 + (i % 2) * 0.9, 1.8]} position={[x, 1.2 + (i % 2) * 0.45, -13.2]} color={lighting === "noir" || lighting === "night" ? "#4A433C" : "#B59C7E"} castShadow={false} />
+          {/* Front riverbank coping edge along the foreground water */}
+          <InkBox size={[64, 0.18, 0.45]} position={[0, 0.06, 4.55]} color={envPalette?.flora === "tropical" ? "#5B4432" : "#7D6F5D"} castShadow={false} />
+          {/* Mooring posts along the front river edge */}
+          {[-6.5, -2.8, 2.8, 6.5].map((x, i) => (
+            <InkBox key={i} size={[0.34, 0.65, 0.34]} position={[x, 0.32, 4.45]} color={envPalette?.flora === "tropical" ? "#4E3422" : "#6E6151"} />
           ))}
         </group>
       )}
@@ -908,21 +1015,21 @@ export const Environment3D: React.FC<{
         </group>
       )}
 
-      {/* Natural Coastal Beach (e.g. 1951 Punggol Beach): sandy shore + rolling ocean + leaning palm trees */}
+      {/* Natural Coastal Beach: rolling ocean in FRONT of characters (z > +4.6), solid sandy land & leaning palms behind */}
       {environment === "beach" && (
         <group>
-          <group position={[0, 0, -24]}>
+          <group position={[0, 0, 28]}>
             <Water3D
-              baseY={-0.08}
-              shallowColor="#1E88A8"
-              deepColor={lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388"}
+              baseY={-0.16}
+              shallowColor={envPalette?.waterColor ?? "#1E88A8"}
+              deepColor={envPalette?.groundAccent ?? (lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388")}
               frame={frame}
-              amp={0.08}
-              foamZ={22.2}
-              foamWidth={38}
+              amp={0.05}
+              foamZ={-23.2}
+              foamWidth={64}
             />
           </group>
-          {/* Coastal tropical coconut palm trees framing the sandy shoreline */}
+          {/* Coastal tropical coconut palm trees framing the sandy shore behind characters */}
           <CoconutPalm3D position={[-5.2, 0, -2.4]} lean={1} scale={1.08} frame={frame} phase={0} />
           <CoconutPalm3D position={[5.4, 0, -2.6]} lean={-1} scale={1.02} frame={frame} phase={2.1} />
         </group>
@@ -1006,6 +1113,23 @@ export const Environment3D: React.FC<{
               </mesh>
             </group>
           ))}
+        </group>
+      )}
+      {/* Optional regional flora override (tropical palms for SE Asia / islands, alpine pines for northern/mountain regions) */}
+      {isOutdoor && envPalette?.flora === "tropical" && environment !== "beach" && (
+        <group>
+          <CoconutPalm3D position={[-5.4, 0, -5.8]} lean={1} scale={1.08} frame={frame} phase={0.4} />
+          <CoconutPalm3D position={[5.6, 0, -6.0]} lean={-1} scale={1.02} frame={frame} phase={1.9} />
+          <CoconutPalm3D position={[-2.9, 0, -9.8]} lean={1} scale={0.94} frame={frame} phase={3.1} />
+          <CoconutPalm3D position={[3.2, 0, -9.6]} lean={-1} scale={0.96} frame={frame} phase={4.6} />
+        </group>
+      )}
+      {isOutdoor && envPalette?.flora === "pine" && environment !== "mountain" && (
+        <group>
+          <PineTree3D position={[-5.4, 0, -6.2]} scale={1.15} />
+          <PineTree3D position={[5.6, 0, -6.4]} scale={1.1} />
+          <PineTree3D position={[-3.0, 0, -9.6]} scale={1.0} />
+          <PineTree3D position={[3.2, 0, -9.8]} scale={1.05} />
         </group>
       )}
     </>

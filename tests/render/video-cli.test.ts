@@ -192,7 +192,7 @@ test("the channel's logo is copied into the public dir", async () => {
 });
 test("the channel's outro style, follow label and tagline reach plan.json", async () => {
   const c = loadChannel("channels/wizzy-en/channel.json");
-  const t = deps({ channel: () => ({ ...c, outro: { style: "host", followLabel: "I-follow" } }) }), p = fixture();
+  const t = deps({ channel: () => ({ ...c, outro: { style: "host", followLabel: "I-follow", showLine: true } }) }), p = fixture();
   expect(await main([p], t.d)).toBe(0);
   const plan = JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8"));
   expect(plan.outro).toMatchObject({ style: "host", followLabel: "I-follow", tagline: c.channel.tagline });

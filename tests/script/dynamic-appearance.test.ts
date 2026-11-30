@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import {
+  CharacterAppearanceSchema,
+  FlagSpecSchema,
+  EnvPaletteSchema,
+  ScriptJsonSchema,
+} from "../../src/script/scriptJson.js";
+import { checkEraAndTime } from "../../src/script/era.js";
+
+function makeBaseScript(era: "renaissance" | "modern" | "futuristic", appearance: unknown) {
+  return ScriptJsonSchema.parse({
+    version: 1,
+    slug: "test-dynamic",
+    topic: era === "renaissance" ? "1582 Cagayan Battle" : era === "modern" ? "Modern 2026 Story" : "Future 2150 Mars Base",
+    format: "short-9x16",
+    presentation: "cinematic",
+    voice: "am_fenrir",
+    hook: { text: "Test hook.", measuredSeconds: 1.5 },
+    narrationSeconds: 20,
+    scenes: [
+      {
+        id: "s1",
+        role: "hook",
+        narration: "Test line.",
+        template: "title-card",
+        pose: "idle",
+        onScreenText: ["Test"],
+        templateProps: { title: "Test", subtitle: "Sub" },
+        scene3d: {
+          environment: era === "renaissance" ? "riverbank" : "city",
+          lighting: "day",
+          camera: "dolly-in",
+          era,
+          envPalette: {
+            skyTop: "#243B4A",
+            skyBottom: "#C9B596",
+            groundColor: "#5B4432",
+            waterColor: "#3A5F5E",
+          },
+          props: [
+            {
+              type: "flag",
+              flag: "custom",
+              flagSpec: {
+                layout: "solid",
+                colors: ["#F7F4EC", "#C83E2B"],
+                emblem: "ragged-saltire",
+                emblemColor: "#C83E2B",
+              },
+              x: -2.4,
+              z: -3.2,
+              scale: 1,
+            },
+          ],
+          setPieces: [],
+        },
+        characters: [
+          {
+            id: "hero",
+            role: "soldier",
+            expression: "determined",
+            action: "pointing",
+            prop: "none",
+            position: "center",
+            appearance,
+          },
+        ],
+      },
+    ],
+    metadata: {
+      title: "Test Title",
+      description: "Test description",
+      hashtags: ["#shorts"],
+      thumbnailText: "TEST",
+    },
+  });
+}
+
+describe("dynamic character appearance, flagSpec, and envPalette", () => {
+  it("accepts historical 1582 modular appearance including accessories and customAccents", () => {
+    const parsed = CharacterAppearanceSchema.parse({
+      hairStyle: { style: "topknot", color: "#1F1D1B", length: 1.0 },
+      headwear: { style: "jingasa", color: "#2D2A26", trimColor: "#E6A835" },
+      facialFeatures: { facialHair: "drooping-mustache", eyeShape: "almond", brows: "stern", ageLines: "light", eyewear: "none" },
+      upperClothing: { style: "samurai-do", color: "#26313E", secondaryColor: "#4A3A2C", trimColor: "#E6A835", beltColor: "#5B4432" },
+      lowerClothing: { style: "hakama", color: "#222A35", trimColor: "#C9B596" },
+      footwear: { style: "waraji", color: "#9C7A54" },
+      outerwear: { style: "sash", color: "#C83E2B" },
+      accessories: [
+        { style: "medallion", color: "#E6A835", accentColor: "#C83E2B" },
+        { style: "belt-pouch", color: "#5B4432" },
+      ],
+      weaponOrProp: { style: "katana", color: "#CBD5E1", accentColor: "#5B4432" },
+      offhand: { style: "scabbard", color: "#2D2A26" },
+      customAccents: [
+        { anchor: "torso", shape: "circle", size: [0.14, 0.14], offset: [0, 0.12], color: "#E6A835" },
+      ],
+    });
+    expect(parsed.accessories).toHaveLength(2);
+    expect(parsed.headwear?.style).toBe("jingasa");
+  });
+
+  it("validates custom FlagSpec and EnvPalette schemas", () => {
+    const nobori = FlagSpecSchema.parse({
+      layout: "nobori-vertical",
+      colors: ["#26313E", "#E6A835"],
+      emblem: "circle",
+      emblemColor: "#F7F4EC",
+    });
+    expect(nobori.layout).toBe("nobori-vertical");
+
+    const env = EnvPaletteSchema.parse({
+      skyTop: "#1E293B",
+      skyBottom: "#94A3B8",
+      groundColor: "#4A6B73",
+    });
+    expect(env.groundColor).toBe("#4A6B73");
+  });
+
+  it("passes era checks for period-accurate 1582 appearance and catches modern/futuristic anachronisms", () => {
+    const ok1582 = makeBaseScript("renaissance", {
+      headwear: { style: "morion", color: "#64748B", trimColor: "#E6A835" },
+      upperClothing: { style: "cuirass", color: "#788594", secondaryColor: "#8B6C4E", collar: "ruff" },
+      lowerClothing: { style: "breeches", color: "#5B4432" },
+      footwear: { style: "boots", color: "#3A2B20" },
+      outerwear: { style: "sash", color: "#C83E2B" },
+      accessories: [{ style: "rosary", color: "#5B4432", accentColor: "#E6A835" }],
+      weaponOrProp: { style: "baton", accentColor: "#5B4432" },
+    });
+    expect(checkEraAndTime(ok1582)).toEqual([]);
+
+    const bad1582 = makeBaseScript("renaissance", {
+      headwear: { style: "cyber-visor", trimColor: "#38BDF8" },
+      upperClothing: { style: "hoodie", color: "#334155" },
+      footwear: { style: "sneakers", color: "#F7F4EC" },
+      weaponOrProp: { style: "smartphone" },
+    });
+    const errs = checkEraAndTime(bad1582);
+    expect(errs.some(e => e.includes("cyber-visor"))).toBe(true);
+    expect(errs.some(e => e.includes("hoodie"))).toBe(true);
+    expect(errs.some(e => e.includes("sneakers"))).toBe(true);
+    expect(errs.some(e => e.includes("smartphone"))).toBe(true);
+  });
+
+  it("allows modern and futuristic appearance gear in modern and futuristic eras", () => {
+    const modernOk = makeBaseScript("modern", {
+      headwear: { style: "cap", color: "#1E293B" },
+      upperClothing: { style: "hoodie", color: "#334155" },
+      footwear: { style: "sneakers", color: "#F7F4EC" },
+      weaponOrProp: { style: "smartphone" },
+    });
+    expect(checkEraAndTime(modernOk)).toEqual([]);
+
+    const futureOk = makeBaseScript("futuristic", {
+      headwear: { style: "cyber-visor", trimColor: "#38BDF8" },
+      upperClothing: { style: "exo-suit", color: "#334155", trimColor: "#38BDF8" },
+      footwear: { style: "combat-boots", color: "#1E293B" },
+      weaponOrProp: { style: "hologram-pad" },
+      offhand: { style: "holo-shield" },
+    });
+    expect(checkEraAndTime(futureOk)).toEqual([]);
+  });
+});

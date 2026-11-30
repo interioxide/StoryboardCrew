@@ -13,6 +13,9 @@ import { Practicals } from "./Practicals";
 import { Dressing } from "./dressing";
 import { moodFor } from "../lib/lighting";
 import { DRESSING_FOOTPRINT, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
+
+/** An MS on a followTarget frames characters within this many world units of it. */
+const MS_NEIGHBOUR_RADIUS = 2.5;
 import { Character2D3D } from "./Character2D3D";
 
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
@@ -129,9 +132,16 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
         })()
       : undefined;
-    // Frame the characters (CU/ECU with an explicit followTarget: only that one).
+    // Frame the characters: CU/ECU with an explicit followTarget frames only that one; an MS with a
+    // followTarget frames the target plus whoever stands within MS_NEIGHBOUR_RADIUS of it (not the whole crowd).
     const closeShot = sh.shot === "CU" || sh.shot === "ECU";
-    const framed = closeShot && sh.followTarget && target ? states.filter((_, i) => characters[i] === target) : states;
+    const targetIdx = target ? characters.indexOf(target) : -1;
+    const targetState = targetIdx >= 0 ? states[targetIdx] : undefined;
+    const framed = closeShot && sh.followTarget && target
+      ? states.filter((_, i) => characters[i] === target)
+      : sh.shot === "MS" && sh.followTarget && targetState
+        ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= MS_NEIGHBOUR_RADIUS)
+        : states;
     // A close-up frames the face, which sits at one end of a carried or lying body.
     const framePt = (st: (typeof states)[number]): [number, number, number] => {
       if (!closeShot) return [st.x, 0, st.z];
@@ -200,6 +210,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           lighting={scene3d.lighting}
           era={scene3d.era}
           accentColor={scene3d.accentColor}
+          envPalette={scene3d.envPalette}
           frame={gFrame}
         />
         <Props3D props={scene3d.props} frame={sceneFrame} fps={fps} revealAt={revealAt} era={scene3d.era} />

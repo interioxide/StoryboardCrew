@@ -10,7 +10,7 @@ function frontmatter(md: string): Record<string, string> {
   return Object.fromEntries(m[1].split("\n").map(l => l.match(/^(\w[\w-]*):\s*(.*)$/)).filter(Boolean).map(x => [x![1], x![2].trim()]));
 }
 
-const agents = ["researcher", "scriptwriter", "script-auditor", "art-director", "scene-director", "scene-reviewer", "publisher"];
+const agents = ["researcher", "scriptwriter", "script-auditor", "art-director", "scene-director", "historical-auditor", "scene-reviewer", "publisher"];
 const SKILL = ".agents/skills/make-video/SKILL.md";
 const entryPoints = [".claude/commands/make-video.md", ".agents/workflows/make-video.md"];
 const expectedTools: Record<string, string[]> = {
@@ -19,6 +19,7 @@ const expectedTools: Record<string, string[]> = {
   "script-auditor": ["Read", "Write"],
   "art-director": ["Read", "Write"],
   "scene-director": ["Read", "Write"],
+  "historical-auditor": ["WebSearch", "WebFetch", "Read", "Write"],
   "scene-reviewer": ["Read", "Write"],
   publisher: ["Read", "Write"],
 };
@@ -336,4 +337,20 @@ test.each([
 test("publisher and qa-reviewer enforce 16:9 specifics", () => {
   expect(read(".claude/agents/publisher.md")).toMatch(/16:9: no[^\n]*#shorts/i);
   expect(read(".claude/agents/qa-reviewer.md")).toMatch(/16:9[^\n]*5 s/);
+});
+
+test("historical-auditor checks what the viewer sees against opened sources, before render and on finished videos", () => {
+  const t = read(".claude/agents/historical-auditor.md");
+  for (const s of ["historical-audit.md", "research.md", "style-bible.md", "script.json", "render/review/stills/", "Status: PASS | FIX", "WRONG", "never edit"])
+    expect(t, s).toContain(s);
+  expect(t).toMatch(/already made/i);
+  expect(t).toMatch(/Never accept memory as evidence/);
+});
+test("make-video runs the historical audit before the contact-sheet review", () => {
+  const t = read(SKILL);
+  expect(t).toContain("historical-audit.md");
+  expect(t.indexOf("4c. Historical Audit")).toBeGreaterThan(-1);
+  expect(t.indexOf("4c. Historical Audit")).toBeLessThan(t.indexOf("## 5. Contact-Sheet"));
+  expect(read(".claude/commands/new-short.md")).toContain("historical-auditor");
+  expect(read(".claude/commands/historical-audit.md")).toContain(".claude/agents/historical-auditor.md");
 });

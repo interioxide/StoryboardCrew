@@ -61,6 +61,139 @@ export const ActorChoreography3dBeatSchema = z.object({
   facing: z.enum(["left", "right", "front"]).optional(),
 });
 
+export const CharacterAccessorySchema = z.object({
+  style: z.enum([
+    "necklace", "pendant", "rosary", "medallion", "earrings", "scarf",
+    "brooch", "badge", "epaulettes", "wristband", "gloves", "belt-pouch", "satchel",
+  ]),
+  color: hexColor.optional(),
+  accentColor: hexColor.optional(),
+});
+
+export const SHAPE_2D_KINDS = [
+  "rect", "circle", "oval", "triangle", "trapezoid", "diamond",
+  "pentagon", "hexagon", "octagon", "crescent", "star", "arc", "ring",
+  "teardrop", "shield", "leaf", "flame", "wave", "zigzag", "arrow",
+  "strip", "cross", "polygon", "path",
+] as const;
+
+export const CharacterCustomAccentSchema = z.object({
+  anchor: z.enum(["head", "torso", "left-hand", "right-hand", "back", "waist", "left-foot", "right-foot"]),
+  shape: z.enum(SHAPE_2D_KINDS),
+  size: z.tuple([z.number().positive().max(1.6), z.number().positive().max(1.6)]).default([0.3, 0.3]),
+  offset: z.tuple([z.number().min(-1.2).max(1.2), z.number().min(-1.2).max(1.2)]).default([0, 0]),
+  rotZ: z.number().min(-6.3).max(6.3).optional(),
+  color: hexColor,
+  fill2: hexColor.optional(),
+  pattern: z.enum(["none", "stripes-h", "stripes-v", "plaid", "dots", "chevron", "scales", "gradient-v"]).optional(),
+  opacity: z.number().min(0.1).max(1).optional(),
+  emissive: hexColor.optional(),
+  outline: z.boolean().default(true).optional(),
+  strokeColor: hexColor.optional(),
+  strokeWidth: z.number().min(0.5).max(2).optional(),
+  /** Custom 2D polygon vertices [[x, y], ...] (clamped [-1.2..1.2]) when shape === "polygon". */
+  points: z.array(z.tuple([z.number().min(-1.2).max(1.2), z.number().min(-1.2).max(1.2)])).min(3).max(16).optional(),
+  /** Safe SVG path commands (M, L, Q, C, Z) in local anchor units when shape === "path". */
+  path: z.string().min(3).max(400).optional(),
+  /** Draws both left and mirrored right sides automatically. */
+  mirrorX: z.boolean().optional(),
+  /** Depth relative to the anchor slot ("behind" for capes/wings/hair, "front" for crests/collars). */
+  zLayer: z.enum(["behind", "front"]).optional(),
+  /** Repeats this shape along a linear or rotational step (button rows, beads, armor scales, feathers). */
+  repeat: z.object({
+    count: z.number().int().min(2).max(8),
+    stepX: z.number().min(-0.6).max(0.6).optional(),
+    stepY: z.number().min(-0.6).max(0.6).optional(),
+    stepRotZ: z.number().min(-1.6).max(1.6).optional(),
+  }).optional(),
+});
+
+/**
+ * Modular, dynamically parameterized character appearance.
+ * When present on a character, these slots drive Character2D3D directly so any
+ * historical, modern, or futuristic era/culture can be illustrated via JSON alone.
+ */
+export const CharacterAppearanceSchema = z.object({
+  hairStyle: z.object({
+    style: z.enum([
+      "short", "long", "topknot", "braid", "curly", "bob", "slick",
+      "bald", "tonsure", "ponytail", "wavy", "spiky",
+    ]),
+    color: hexColor.optional(),
+    length: z.number().min(0.5).max(1.8).optional(),
+  }).optional(),
+  headwear: z.object({
+    style: z.enum([
+      "none", "morion", "kabuto", "salakot", "conical-hat", "jingasa", "headband", "putong", "turban",
+      "crown", "tiara", "mitre", "hood", "tricorne", "top-hat", "beret", "cap",
+      "helmet", "wide-brim", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
+    ]),
+    color: hexColor.optional(),
+    trimColor: hexColor.optional(),
+    crestColor: hexColor.optional(),
+  }).optional(),
+  facialFeatures: z.object({
+    skinTone: hexColor.optional(),
+    facialHair: z.enum(["none", "mustache", "drooping-mustache", "beard", "goatee", "full-beard", "long-beard", "stubble"]).optional(),
+    facialHairColor: hexColor.optional(),
+    eyeShape: z.enum(["round", "almond", "hooded", "wide"]).optional(),
+    brows: z.enum(["normal", "thick", "arched", "stern"]).optional(),
+    ageLines: z.enum(["none", "light", "deep"]).optional(),
+    eyewear: z.enum(["none", "round", "square", "monocle", "sunglasses", "cyber-visor"]).optional(),
+  }).optional(),
+  upperClothing: z.object({
+    style: z.enum([
+      "tunic", "cuirass", "samurai-do", "kimono", "hanfu", "doublet", "robe", "baro", "coat",
+      "shirt", "vest", "toga", "uniform-jacket", "hoodie", "blazer", "spacesuit", "exo-suit",
+    ]),
+    color: hexColor,
+    secondaryColor: hexColor.optional(),
+    trimColor: hexColor.optional(),
+    collar: z.enum(["none", "ruff", "high", "mandarin", "lapel", "open", "y-wrap"]).optional(),
+    sleeves: z.enum(["full", "short", "wide", "rolled", "sleeveless"]).optional(),
+    beltColor: hexColor.optional(),
+  }).optional(),
+  lowerClothing: z.object({
+    style: z.enum([
+      "trousers", "breeches", "hakama", "bahag", "robe-skirt", "sarong", "shorts",
+      "armor-tassets", "leggings", "exo-greaves",
+    ]),
+    color: hexColor,
+    trimColor: hexColor.optional(),
+  }).optional(),
+  footwear: z.object({
+    style: z.enum(["boots", "sandals", "shoes", "waraji", "barefoot", "greaves", "sneakers", "combat-boots"]),
+    color: hexColor,
+    trimColor: hexColor.optional(),
+  }).optional(),
+  outerwear: z.object({
+    style: z.enum(["none", "cape", "sash", "shoulder-mantle", "bandolier", "apron", "pauldron"]),
+    color: hexColor,
+    trimColor: hexColor.optional(),
+  }).optional(),
+  accessories: z.array(CharacterAccessorySchema).max(4).optional(),
+  weaponOrProp: z.object({
+    style: z.enum([
+      "none", "katana", "rapier", "kampilan", "kris", "pike", "spear", "matchlock", "musket", "bow",
+      "baton", "halberd", "dagger", "scroll", "book", "crozier", "scepter",
+      "lantern", "astrolabe", "quill", "briefcase", "document", "gavel",
+      "smartphone", "laptop", "tablet", "laser-tool", "hologram-pad",
+    ]),
+    color: hexColor.optional(),
+    accentColor: hexColor.optional(),
+    scale: z.number().min(0.5).max(1.8).optional(),
+  }).optional(),
+  offhand: z.object({
+    style: z.enum([
+      "none", "round-shield", "kalasag", "kite-shield", "buckler",
+      "lantern", "scroll", "torch", "scabbard", "tablet", "holo-shield",
+    ]),
+    color: hexColor.optional(),
+    trimColor: hexColor.optional(),
+  }).optional(),
+  customAccents: z.array(CharacterCustomAccentSchema).max(12).optional(),
+});
+
 export const CharacterSpecSchema = z.object({
   /** Optional identifier referenced by scene3d.followTarget (e.g. "hero", "char-1"). */
   id: z.string().min(1).max(32).optional(),
@@ -105,6 +238,19 @@ export const CharacterSpecSchema = z.object({
     hair: hexColor.optional(),
     outfit: hexColor.optional(),
   }).optional(),
+  /** Dynamic modular appearance parameters (overrides legacy costume/hair/prop when provided). */
+  appearance: CharacterAppearanceSchema.optional(),
+});
+
+export const FlagSpecSchema = z.object({
+  layout: z.enum([
+    "horizontal-stripes", "vertical-stripes", "saltire", "cross", "canton", "solid", "nobori-vertical",
+  ]),
+  colors: z.array(hexColor).min(1).max(3),
+  emblem: z.enum(["none", "sun", "crescent", "circle", "diamond", "star", "ragged-saltire"]).optional(),
+  emblemColor: hexColor.optional(),
+  /** "pole" (default grounded waving flagpole) or "wall" (flat hanging interior tapestry/banner). */
+  mounted: z.enum(["pole", "wall"]).optional(),
 });
 
 export const MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]*$/i;
@@ -121,6 +267,8 @@ export const Prop3dSchema = z.object({
   ]),
   /** Country, state, or historical empire id when type === "flag" (e.g. "singapore", "philippines", "rome", "uk"). */
   flag: z.string().min(1).max(32).optional(),
+  /** Procedural custom flag definition (renders any historical, clan, or futuristic flag without code changes). */
+  flagSpec: FlagSpecSchema.optional(),
   /** Local .glb model id in assets/models/<model>.glb (required when type === "model"). */
   model: z.string().regex(MODEL_ID_RE, "model id must be alphanumeric/dash/dot").optional(),
   x: z.number().min(-16).max(16),
@@ -132,9 +280,15 @@ export const Prop3dSchema = z.object({
   color: hexColor.optional(),
 });
 
+export const SET_PIECE_SHAPES = [
+  "box", "cylinder", "cone", "arch", "sphere", "sign",
+  "wedge", "gable-roof", "dome", "pyramid", "capsule", "ring",
+  "torus", "prism", "extrude-path", "lathe", "tube",
+] as const;
+
 export const SetPiecePartSchema = z.object({
-  shape: z.enum(["box", "cylinder", "cone", "arch", "sphere", "sign"]),
-  /** Width, height, depth in 3D world units. */
+  shape: z.enum(SET_PIECE_SHAPES),
+  /** Width, height, depth (or [outerR, tubeR, arcFrac] for torus; [radius, len, _] for tube) in 3D world units. */
   size: z.tuple([
     z.number().positive().max(24),
     z.number().positive().max(24),
@@ -142,12 +296,30 @@ export const SetPiecePartSchema = z.object({
   ]),
   /** Local offset [x, y, z] relative to the parent set piece. */
   pos: z.tuple([z.number().min(-16).max(16), z.number().min(-4).max(16), z.number().min(-16).max(16)]).default([0, 0, 0]),
+  rotX: z.number().min(-6.3).max(6.3).optional(),
   rotY: z.number().min(-6.3).max(6.3).optional(),
+  rotZ: z.number().min(-6.3).max(6.3).optional(),
   color: hexColor,
   emissive: hexColor.optional(),
+  material: z.enum(["matte", "wood", "stone", "metal", "glass", "fabric", "thatch", "water"]).optional(),
+  opacity: z.number().min(0.1).max(1).optional(),
   inkOutline: z.boolean().default(true).optional(),
   /** Optional short label rendered on "sign" parts. */
   text: z.string().max(40).optional(),
+  /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
+  points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
+  /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
+  points3d: z.array(z.tuple([z.number().min(-16).max(16), z.number().min(-4).max(16), z.number().min(-16).max(16)])).min(2).max(12).optional(),
+  /** Safe SVG path string (M, L, Q, C, Z) extruded to depth size[2] when shape === "extrude-path". */
+  path: z.string().min(3).max(400).optional(),
+  /** Automatically mirrors this part across local X (twin towers, wing fins, pillars, eaves). */
+  mirrorX: z.boolean().optional(),
+  /** Repeats this part along a 3D step (colonnades, palisades, stairs, window rows, pike arrays). */
+  repeat: z.object({
+    count: z.number().int().min(2).max(12),
+    step: z.tuple([z.number().min(-8).max(8), z.number().min(-8).max(8), z.number().min(-8).max(8)]),
+    stepRotY: z.number().min(-3.2).max(3.2).optional(),
+  }).optional(),
 });
 
 export const SetPieceSchema = z.object({
@@ -233,6 +405,18 @@ export const SCENE_ERAS = [
 export type SceneEra = (typeof SCENE_ERAS)[number];
 export type SceneEnvironment = (typeof SCENE_ENVIRONMENTS)[number];
 
+export const EnvPaletteSchema = z.object({
+  skyTop: hexColor.optional(),
+  skyBottom: hexColor.optional(),
+  groundColor: hexColor.optional(),
+  groundAccent: hexColor.optional(),
+  fogColor: hexColor.optional(),
+  wallColor: hexColor.optional(),
+  waterColor: hexColor.optional(),
+  /** Optional regional flora style for outdoor backdrops (e.g. "tropical" palms for SE Asia, "pine" for alpine, "arid" for desert). */
+  flora: z.enum(["temperate", "tropical", "pine", "arid", "none"]).optional(),
+});
+
 export const Scene3dSchema = z.object({
   environment: z.enum(SCENE_ENVIRONMENTS),
   lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
@@ -258,6 +442,8 @@ export const Scene3dSchema = z.object({
   /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
   dressing: z.array(DressingItemSchema).max(16).optional(),
   accentColor: hexColor.optional(),
+  /** Optional dynamic environment palette overrides (sky, ground, fog, walls, water) for any era or region. */
+  envPalette: EnvPaletteSchema.optional(),
 });
 
 export const Camera2dSpecSchema = z.object({
@@ -316,7 +502,7 @@ export const SceneSchema = z.object({
   sources: z.array(z.string()).optional(),
   geoMap: GeoMapSpecSchema.optional(),
   scene3d: Scene3dSchema.optional(),
-  characters: z.array(CharacterSpecSchema).max(6).optional(),
+  characters: z.array(CharacterSpecSchema).max(16).optional(),
   camera: Camera2dSpecSchema.optional(),
   transition: z.enum([
     "match_cut", "character_wipe", "zoom_through", "shape_morph", "iris",
@@ -328,6 +514,8 @@ export const SceneSchema = z.object({
   ])).optional(),
   cutout: CutoutSpecSchema.optional(),
   rehook: z.boolean().optional(),
+  /** Word index (tags not counted) where the template card, its pop, `[reveal]` ding and scene fx land; default: the scene start. */
+  revealAtWord: z.number().int().min(0).optional(),
 });
 
 export type VideoFormat = "short-9x16" | "landscape-16x9";
@@ -358,6 +546,11 @@ export const ScriptJsonSchema = z.object({
 });
 
 export type CharacterSpec = z.infer<typeof CharacterSpecSchema>;
+export type CharacterAppearanceSpec = z.infer<typeof CharacterAppearanceSchema>;
+export type CharacterAccessorySpec = z.infer<typeof CharacterAccessorySchema>;
+export type CharacterCustomAccentSpec = z.infer<typeof CharacterCustomAccentSchema>;
+export type FlagSpec = z.infer<typeof FlagSpecSchema>;
+export type EnvPaletteSpec = z.infer<typeof EnvPaletteSchema>;
 export type ActorExpression = z.infer<typeof ActorExpressionSchema>;
 export type ActorAction = z.infer<typeof ActorActionSchema>;
 export type ActorReactionBeat = z.infer<typeof ActorReactionBeatSchema>;

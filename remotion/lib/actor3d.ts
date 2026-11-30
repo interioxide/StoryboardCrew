@@ -150,31 +150,6 @@ function evaluateActor3dCore(
     }
   }
 
-  // Grounded locomotion cadence: walk, sprint, hop, swim, sit, climb, fall.
-  let stridePhase = 0;
-  if (moveMode === "walk") {
-    stridePhase = tSec * 4.4;
-    y = Math.abs(Math.sin(stridePhase)) * 0.055;
-  } else if (moveMode === "sprint") {
-    stridePhase = tSec * 7.2;
-    y = Math.abs(Math.sin(stridePhase)) * 0.11;
-  } else if (moveMode === "hop") {
-    stridePhase = tSec * 4.8;
-    const u = (tSec * 2.1) % 1;
-    y = 4 * 0.3 * u * (1 - u); // parabolic gravity arc
-  } else if (moveMode === "swim") {
-    stridePhase = tSec * 3.8;
-    y = -0.3 + Math.sin(tSec * 2.4) * 0.04;
-  } else if (moveMode === "sit") {
-    y = -0.24;
-  } else if (moveMode === "climb") {
-    stridePhase = tSec * 3.6;
-    y = Math.sin(stridePhase) * 0.04;
-  } else if (moveMode === "fall") {
-    const u = clamp01(pct * 1.4);
-    y = Math.max(0, 1.35 * (1 - u * u)); // gravity-accelerated descent
-  }
-
   let expression: ActorExpression = spec.expression;
   let prevExpression: ActorExpression = spec.expression;
   let expressionBlend = 1;
@@ -184,11 +159,12 @@ function evaluateActor3dCore(
   let actionT = 1;
   let fx: CharacterSpec["fx"] = spec.fx;
   let lookAt: string | undefined = spec.lookAt;
+  let runStartPct = spec.action === "running" || spec.action === "run_panic" ? 0 : -1;
+  const sceneDurSec = Math.max(0.5, durationFrames / Math.max(1, fps));
 
   if (spec.reactions && spec.reactions.length > 0) {
     // atWord beats are resolved to atPct by the render plan; an unresolved one starts at 0.
     const sortedReactions = spec.reactions.map(r => ({ ...r, atPct: r.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
-    const sceneDurSec = Math.max(0.5, durationFrames / Math.max(1, fps));
     const blendSpanPct = Math.min(0.15, 0.28 / sceneDurSec);
 
     for (const r of sortedReactions) {
@@ -205,9 +181,49 @@ function evaluateActor3dCore(
           action = r.action;
           actionT = clamp01((pct - r.atPct) / Math.max(1e-4, blendSpanPct));
           actionBlend = actingBlend(actionT);
+          if (r.action === "running" || r.action === "run_panic") {
+            runStartPct = r.atPct;
+          }
         }
       }
     }
+  }
+
+  // Global auto-flee / fast sprint when running or run_panic is active without explicit choreography waypoints:
+  // move rapidly away from center/danger instead of running in place slowly.
+  const hasWaypoints = Boolean(waypoints && waypoints.length > 0);
+  if (!hasWaypoints && (action === "running" || action === "run_panic")) {
+    moveMode = "sprint";
+    const elapsedSec = Math.max(0, (pct - Math.max(0, runStartPct)) * sceneDurSec);
+    const fleeDir: -1 | 1 = spec.flipX ? -1 : startX < 0 ? -1 : 1;
+    const speed = action === "run_panic" ? 3.2 : 2.5;
+    x = startX + fleeDir * speed * elapsedSec;
+    facing = fleeDir > 0 ? "right" : "left";
+  }
+
+  // Grounded locomotion cadence: walk, sprint, hop, swim, sit, climb, fall.
+  let stridePhase = 0;
+  if (moveMode === "walk") {
+    stridePhase = tSec * 5.2;
+    y = Math.abs(Math.sin(stridePhase)) * 0.06;
+  } else if (moveMode === "sprint") {
+    stridePhase = tSec * 13.5;
+    y = Math.abs(Math.sin(stridePhase)) * 0.15;
+  } else if (moveMode === "hop") {
+    stridePhase = tSec * 4.8;
+    const u = (tSec * 2.1) % 1;
+    y = 4 * 0.3 * u * (1 - u); // parabolic gravity arc
+  } else if (moveMode === "swim") {
+    stridePhase = tSec * 3.8;
+    y = -0.3 + Math.sin(tSec * 2.4) * 0.04;
+  } else if (moveMode === "sit") {
+    y = -0.24;
+  } else if (moveMode === "climb") {
+    stridePhase = tSec * 3.6;
+    y = Math.sin(stridePhase) * 0.04;
+  } else if (moveMode === "fall") {
+    const u = clamp01(pct * 1.4);
+    y = Math.max(0, 1.35 * (1 - u * u)); // gravity-accelerated descent
   }
 
   return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, actionT, fx, lookAt };
@@ -282,9 +298,11 @@ function postureForAction(action: ActorAction, tSec: number, strideSwing: number
     case "hold_prop":
       return { bodyOffsetY: 0, torsoTiltZ: -0.02, armL: -0.14 - strideSwing * 0.4, elbowL: 0.15, armR: 0.35 + sway * 0.3, elbowR: 0.82, headTilt: 0 };
     case "running":
-      return { bodyOffsetY: -0.03, torsoTiltZ: -0.14, armL: -strideSwing * 1.0 - 0.18, elbowL: 0.75, armR: strideSwing * 1.0 + 0.18, elbowR: 0.75, headTilt: -0.05 };
-    case "run_panic":
-      return { bodyOffsetY: -0.04, torsoTiltZ: -0.16, armL: -1.35 - gentlePulse, elbowL: -0.65, armR: 1.35 + gentlePulse, elbowR: 0.65, headTilt: 0.07 };
+      return { bodyOffsetY: -0.04, torsoTiltZ: -0.2, armL: -strideSwing * 1.25 - 0.22, elbowL: 0.9, armR: strideSwing * 1.25 + 0.22, elbowR: 0.9, headTilt: -0.07 };
+    case "run_panic": {
+      const frantic = Math.sin(tSec * 13.5) * 0.24;
+      return { bodyOffsetY: -0.05, torsoTiltZ: -0.24, armL: -1.55 - frantic, elbowL: -0.75, armR: 1.55 + frantic, elbowR: 0.75, headTilt: 0.09 };
+    }
     case "pulling":
       return { bodyOffsetY: -0.06, torsoTiltZ: 0.16, armL: -0.95 + sway, elbowL: -0.35, armR: 1.0 + sway, elbowR: 0.35, headTilt: -0.07 };
     case "falling":

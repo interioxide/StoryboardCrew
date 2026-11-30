@@ -10,7 +10,6 @@ import { MapPin } from "./MapPin";
 import { DidYouKnow } from "./DidYouKnow";
 import {
   FullCutaway,
-  HostPlusDocument,
   HostPlusMap,
   HostPlusSplit,
   HostPlusTimeline,
@@ -30,7 +29,6 @@ export const TEMPLATES: Record<string, React.FC<TemplateProps>> = {
   "then-vs-now": ThenVsNow,
   host_plus_map: HostPlusMap,
   host_plus_split: HostPlusSplit,
-  host_plus_document: HostPlusDocument,
   host_plus_timeline: HostPlusTimeline,
   full_cutaway: FullCutaway,
   size_comparison: SizeComparison,

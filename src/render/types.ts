@@ -70,7 +70,7 @@ export type PlanStyle = {
 export type OutroStyle = "pill" | "logo" | "host";
 
 /** What the outro scene needs from the channel. `host` is the channel's host puppet with its host.json look applied. */
-export type PlanOutro = { style: OutroStyle; followLabel: string; tagline?: string; host?: CharacterSpec };
+export type PlanOutro = { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean; host?: CharacterSpec };
 
 export type Region = { top: number; left: number; width: number; height: number };
 

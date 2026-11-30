@@ -1,0 +1,3 @@
+# Project settings for Codex. Codex loads this only after you trust the project.
+# The researcher and historical-auditor roles open live web pages to source every fact.
+web_search = "live"

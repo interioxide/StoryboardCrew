@@ -292,6 +292,7 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
   const at = scene.revealFrames[0] ?? 3;
   const rawText = str(scene.templateProps.text, "Follow for more.").replace(/\.$/, "");
+  const showLine = plan.outro?.showLine !== false;
   const label = followLabel(plan).toUpperCase();
   const c: Colors = {
     offWhite: bible.character.palette.off_white,
@@ -310,8 +311,15 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
     return (
       <>
         <Scrim />
+        {/* The spoken outro line as a headline (captions are off in the outro), 9:16 in the y 220..500 band */}
+        {!wide && showLine && (
+          <div style={{ position: "absolute", top: 240, left: 60, right: 60, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+            <OutlinedText text={rawText} size={68} c={c} opacity={Math.min(1, Math.max(0, (frame - at) / 5))} />
+          </div>
+        )}
         {/* Animated + FOLLOW CTA pill + simple channel name centered horizontally */}
         <div style={{ ...(wide ? abs(ctaTextRegion(layoutOf(plan), scene.characters.length > 0)) : { position: "absolute", top: 1140, left: 0, right: 0 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
+          {wide && showLine && <OutlinedText text={rawText} size={56} c={c} opacity={Math.min(1, Math.max(0, (frame - at) / 5))} />}
           <FollowPill label={label} at={at} c={c} />
           {plan.channelName && (
             <OutlinedText text={plan.channelName} size={52} c={c} opacity={frame < at + 7 ? 0 : Math.min(1, btnPop * 2.5)} scale={0.9 + 0.1 * btnPop} />
@@ -324,11 +332,13 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   const pulse = 1 + 0.045 * Math.sin((frame - at) / 5);
   return (
     <Content region={wide ? ctaTextRegion(layoutOf(plan), scene.characters.length > 0) : boxes.content}>
-      <Pop at={at}>
-        <Card style={{ width: 860, minHeight: 300 }}>
-          <FitText text={rawText} width={760} max={100} min={52} lines={3} />
-        </Card>
-      </Pop>
+        {showLine && (
+          <Pop at={at}>
+            <Card style={{ width: 860, minHeight: 300 }}>
+              <FitText text={rawText} width={760} max={100} min={52} lines={3} />
+            </Card>
+          </Pop>
+        )}
       <Pop at={at + 6}>
         <div style={{ scale: String(pulse), backgroundColor: c.accentBtn, color: c.offWhite, fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: 72, padding: "22px 70px", borderRadius: 999, border: `8px solid ${INK}`, boxShadow: `0 10px 0 ${INK}` }}>
           + {label}

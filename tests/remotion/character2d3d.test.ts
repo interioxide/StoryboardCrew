@@ -244,3 +244,14 @@ test("a shouting character yells with a wide, pulsing open mouth even when not t
   const hs = heights.map(p => p.mouthHeight);
   expect(Math.max(...hs) - Math.min(...hs)).toBeGreaterThan(0.025); // the mouth moves, not a frozen O
 });
+
+test("running / run_panic without choreography sprints quickly away from centre (auto-flee)", () => {
+  const base = { role: "soldier", expression: "scared", prop: "none", position: "right", x: 1, z: 2 } as unknown as CharacterSpec;
+  const start = evaluateActor3d({ ...base, action: "run_panic" } as CharacterSpec, 0, 90, 30);
+  const later = evaluateActor3d({ ...base, action: "run_panic" } as CharacterSpec, 30, 90, 30);
+  expect(later.moveMode).toBe("sprint");
+  expect(later.x - start.x).toBeGreaterThan(2.5); // > 2.5 units in 1 s, moving away (+x for right side)
+  expect(later.facing).toBe("right");
+  const left = evaluateActor3d({ ...base, x: -1, action: "running" } as CharacterSpec, 30, 90, 30);
+  expect(left.x).toBeLessThan(-2.5);
+});

@@ -8,9 +8,102 @@ import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints, ribbonOutline } from "../lib/hoseLimb";
 import { isBlinking } from "../lib/motion";
 import { ribbonGeometry } from "./ribbonCache";
+import {
+  DynamicAccessoriesLayer,
+  DynamicCustomAccentsLayer,
+  DynamicHairLayer,
+  DynamicHeadwearLayer,
+  DynamicLowerClothingLayer,
+  DynamicOffhandLayer,
+  DynamicOuterwearLayer,
+  DynamicUpperClothingLayer,
+  DynamicWeaponLayer,
+  Flat2DPart,
+  INK,
+  OUTLINE_PAD,
+  ShadingContext,
+  Shape2DPart,
+} from "./CharacterAppearanceLayers";
 
-const INK = "#1D1D1F";
-const OUTLINE_PAD = 0.042;
+/** Graceful downward-sweeping tapered whisker (historical Ming/imperial Chinese bāzìhú 八字胡). */
+function makeDroopingWhiskerShape(side: 1 | -1): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(side * 0.016, 0.046);
+  s.quadraticCurveTo(side * 0.14, 0.035, side * 0.195, -0.04);
+  s.quadraticCurveTo(side * 0.225, -0.105, side * 0.205, -0.175);
+  s.quadraticCurveTo(side * 0.165, -0.105, side * 0.138, -0.028);
+  s.quadraticCurveTo(side * 0.09, 0.004, side * 0.016, 0.006);
+  s.closePath();
+  return s;
+}
+
+function makeLongChinBeardShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.09, -0.09);
+  s.lineTo(0.09, -0.09);
+  s.quadraticCurveTo(0.08, -0.25, 0.045, -0.36);
+  s.quadraticCurveTo(0.0, -0.43, -0.045, -0.36);
+  s.quadraticCurveTo(-0.08, -0.25, -0.09, -0.09);
+  s.closePath();
+  return s;
+}
+
+/**
+ * One half of a classic upper-lip mustache: full and rounded under the nose, parted at the
+ * philtrum, tapering outward to a tip that flicks slightly up. side = -1 (viewer's left) or 1.
+ */
+function makeMustacheLobeShape(side: 1 | -1, scale = 1): THREE.Shape {
+  const p = (x: number, y: number): [number, number] => [side * x * scale, y * scale];
+  const s = new THREE.Shape();
+  s.moveTo(...p(0.012, 0.05));
+  s.quadraticCurveTo(...p(0.06, 0.078), ...p(0.115, 0.06));
+  s.quadraticCurveTo(...p(0.175, 0.04), ...p(0.205, 0.012));
+  s.quadraticCurveTo(...p(0.228, -0.002), ...p(0.242, 0.022));
+  s.quadraticCurveTo(...p(0.236, -0.022), ...p(0.19, -0.03));
+  s.quadraticCurveTo(...p(0.12, -0.044), ...p(0.06, -0.026));
+  s.quadraticCurveTo(...p(0.028, -0.016), ...p(0.012, 0.0));
+  s.closePath();
+  return s;
+}
+
+const MUSTACHE_L = makeMustacheLobeShape(-1);
+const MUSTACHE_R = makeMustacheLobeShape(1);
+/** Slightly smaller upper-lip mustache that sits inside beards and goatees. */
+const BEARD_MUSTACHE_L = makeMustacheLobeShape(-1, 0.9);
+const BEARD_MUSTACHE_R = makeMustacheLobeShape(1, 0.9);
+
+/** Upper-lip mustache: two parted lobes with an ink outline and a few hair-strand strokes. */
+const Mustache2D: React.FC<{ color: string; small?: boolean; z?: number }> = ({ color, small = false, z = 0.002 }) => {
+  const k = small ? 0.9 : 1;
+  const strand = shadeHex(color, 0.55);
+  return (
+    <group position={[0, 0, z]}>
+      <Shape2DPart shape={small ? BEARD_MUSTACHE_L : MUSTACHE_L} color={color} outlineScale={[1.07, 1.16]} castShadow={false} />
+      <Shape2DPart shape={small ? BEARD_MUSTACHE_R : MUSTACHE_R} color={color} outlineScale={[1.07, 1.16]} castShadow={false} />
+      {([-1, 1] as const).flatMap(side => [
+        [0.05, 0.03, 0.5],
+        [0.1, 0.022, 0.62],
+        [0.15, 0.01, 0.78],
+      ].map(([x, y, rot], i) => (
+        <Flat2DPart
+          key={`${side}-${i}`}
+          w={0.01 * k}
+          h={0.042 * k}
+          r={0.005 * k}
+          color={strand}
+          outline={false}
+          castShadow={false}
+          position={[side * x! * k, y! * k, 0.004]}
+          rotationZ={side * rot!}
+        />
+      )))}
+    </group>
+  );
+};
+
+const DROOPING_WHISKER_L = makeDroopingWhiskerShape(-1);
+const DROOPING_WHISKER_R = makeDroopingWhiskerShape(1);
+const LONG_CHIN_BEARD = makeLongChinBeardShape();
 
 const ROLE_COLORS: Record<CharacterSpec["role"], { skin: string; hair: string; outfit: string }> = {
   founder: { skin: "#F3C39B", hair: "#2B2D34", outfit: "#23262E" },
@@ -22,23 +115,6 @@ const ROLE_COLORS: Record<CharacterSpec["role"], { skin: string; hair: string; o
   citizen: { skin: "#DDA67E", hair: "#2E2421", outfit: "#E76F51" },
   narrator: { skin: "#F2C6A0", hair: "#3E2723", outfit: "#2A9D8F" },
 };
-
-function makeRoundedRectShape(w: number, h: number, r: number): THREE.Shape {
-  const hw = w / 2;
-  const hh = h / 2;
-  const cr = Math.min(r, hw, hh);
-  const s = new THREE.Shape();
-  s.moveTo(-hw + cr, -hh);
-  s.lineTo(hw - cr, -hh);
-  s.quadraticCurveTo(hw, -hh, hw, -hh + cr);
-  s.lineTo(hw, hh - cr);
-  s.quadraticCurveTo(hw, hh, hw - cr, hh);
-  s.lineTo(-hw + cr, hh);
-  s.quadraticCurveTo(-hw, hh, -hw, hh - cr);
-  s.lineTo(-hw, -hh + cr);
-  s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
-  return s;
-}
 
 /** Curved smile or frown mouth shape so characters look expressive instead of flat bars. */
 function makeCurvedMouthShape(w: number, curve: number, thickness: number): THREE.Shape {
@@ -52,51 +128,6 @@ function makeCurvedMouthShape(w: number, curve: number, thickness: number): THRE
   s.closePath();
   return s;
 }
-
-/** Mood self-light shared by every flat part of the character being drawn (set per render by Character2D3D). */
-const ShadingContext = React.createContext<{ emissiveIntensity: number; tint: string }>({ emissiveIntensity: 0.12, tint: "#FFFFFF" });
-
-const Flat2DPart: React.FC<{
-  w: number;
-  h: number;
-  r?: number;
-  color: string;
-  position?: [number, number, number];
-  rotationZ?: number;
-  outline?: boolean;
-  outlinePad?: number;
-  castShadow?: boolean;
-}> = ({ w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad = OUTLINE_PAD, castShadow = true }) => {
-  const shading = React.useContext(ShadingContext);
-  const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
-  const fillGeo = useMemo(() => new THREE.ShapeGeometry(makeRoundedRectShape(w, h, r)), [w, h, r]);
-  const inkGeo = useMemo(
-    () => (outline ? new THREE.ShapeGeometry(makeRoundedRectShape(w + outlinePad * 2, h + outlinePad * 2, r + outlinePad)) : null),
-    [w, h, r, outline, outlinePad],
-  );
-  return (
-    <group position={position} rotation={[0, 0, rotationZ]}>
-      {inkGeo && (
-        <mesh geometry={inkGeo} position={[0, 0, -0.006]} castShadow={castShadow}>
-          <meshStandardMaterial color={INK} roughness={0.95} side={THREE.DoubleSide} />
-        </mesh>
-      )}
-      <mesh geometry={fillGeo} castShadow={castShadow}>
-        <meshStandardMaterial
-          color={color}
-          emissive={emissive}
-          emissiveIntensity={shading.emissiveIntensity}
-          roughness={0.78}
-          metalness={0.02}
-          side={THREE.DoubleSide}
-          polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
-        />
-      </mesh>
-    </group>
-  );
-};
 
 /** Curved rubber-hose limb: a flat ribbon along a Bézier centreline with an ink ribbon behind it. */
 const HoseLimb: React.FC<{
@@ -382,9 +413,17 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const tSec = isDead ? 0 : frame / Math.max(1, fps);
   const pose = evaluateActorPose(state, tSec, talking && !isDead, mouthShape, reachDir);
   const base = ROLE_COLORS[spec.role];
-  const skin = spec.palette?.skin ?? base.skin;
-  const hairColor = spec.palette?.hair ?? base.hair;
-  const outfit = spec.palette?.outfit ?? base.outfit;
+  const ap = spec.appearance;
+  const skin = ap?.facialFeatures?.skinTone ?? spec.palette?.skin ?? base.skin;
+  const hairColor = ap?.hairStyle?.color ?? spec.palette?.hair ?? base.hair;
+  const outfit = ap?.upperClothing?.color ?? spec.palette?.outfit ?? base.outfit;
+  const sleeveColor = ap?.upperClothing?.sleeves === "sleeveless" ? skin : (ap?.upperClothing?.secondaryColor ?? outfit);
+  const gloveAcc = ap?.accessories?.find(a => a.style === "gloves");
+  const handColor = gloveAcc ? (gloveAcc.color ?? "#374151") : skin;
+  const effectiveFacialHair = ap?.facialFeatures?.facialHair ?? spec.facialHair;
+  const facialHairColor = ap?.facialFeatures?.facialHairColor ?? hairColor;
+  const effectiveEyewear = ap?.facialFeatures?.eyewear ?? spec.eyewear;
+  const effectiveAge = ap?.facialFeatures?.ageLines === "deep" ? "elder" : ap?.facialFeatures?.ageLines === "light" ? "middle" : spec.age;
 
   const eyesClosed = isDead || state.expression === "eyes_closed" || pose.eyeHeight <= 0.005;
   const blink = !eyesClosed && isBlinking(frame + blinkOffset(actorId ?? spec.id ?? spec.role));
@@ -414,18 +453,23 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const hairStyle = spec.hair ?? (spec.costume === "papal_vestments" ? "papal_tiara" : spec.costume === "crown" || spec.costume === "royal_robe" ? "crown" : spec.costume === "helmet" ? "helmet" : "short");
 
   // Exclusive costume details (historically accurate attire per social status, office, and era).
-  const isPapal = spec.costume === "papal_vestments";
-  const isClergy = spec.costume === "clergy_robe";
-  const isRoyal = spec.costume === "royal_robe";
-  const isPapWhite = spec.costume === "pap_white";
-  const isColonialPolice = spec.costume === "colonial_police";
-  const isTrench = spec.costume === "trench";
-  const isBarong = spec.costume === "barong";
-  const isUniform = spec.costume === "uniform" || isPapWhite || isColonialPolice;
-  const isSuit = spec.costume === "suit" || (!spec.costume && (spec.role === "executive" || spec.role === "leader"));
-  const isLabcoat = spec.costume === "labcoat";
-  const trouserColor = isPapal ? "#F5EFE0" : isClergy ? "#2B2623" : isRoyal ? "#3B1C32" : isPapWhite ? "#E2E8F0" : "#1F2937";
-  const shoeColor = isPapal ? "#9E1B24" : isRoyal ? "#5C2A18" : "#111827";
+  const hasDynamicUpper = Boolean(ap?.upperClothing);
+  const isPapal = !hasDynamicUpper && spec.costume === "papal_vestments";
+  const isClergy = !hasDynamicUpper && spec.costume === "clergy_robe";
+  const isRoyal = !hasDynamicUpper && spec.costume === "royal_robe";
+  const isPapWhite = !hasDynamicUpper && spec.costume === "pap_white";
+  const isColonialPolice = !hasDynamicUpper && spec.costume === "colonial_police";
+  const isTrench = !hasDynamicUpper && spec.costume === "trench";
+  const isBarong = !hasDynamicUpper && spec.costume === "barong";
+  const isUniform = !hasDynamicUpper && (spec.costume === "uniform" || isPapWhite || isColonialPolice);
+  const isSuit = !hasDynamicUpper && (spec.costume === "suit" || (!spec.costume && (spec.role === "executive" || spec.role === "leader")));
+  const isLabcoat = !hasDynamicUpper && spec.costume === "labcoat";
+  const trouserColor =
+    ap?.lowerClothing?.style === "bahag"
+      ? skin
+      : (ap?.lowerClothing?.color ?? (isPapal ? "#F5EFE0" : isClergy ? "#2B2623" : isRoyal ? "#3B1C32" : isPapWhite ? "#E2E8F0" : "#1F2937"));
+  const shoeColor = ap?.footwear?.style === "barefoot" ? skin : (ap?.footwear?.color ?? (isPapal ? "#9E1B24" : isRoyal ? "#5C2A18" : "#111827"));
+  const hideLegsForDynamicLower = Boolean(ap?.lowerClothing && (ap.lowerClothing.style === "hakama" || ap.lowerClothing.style === "robe-skirt" || ap.lowerClothing.style === "sarong"));
 
   // Line of action: shear the torso so its top (y ≈ 1.03) shifts by lineOfAction × 0.6; shoulders and head ride along.
   const shearK = (pose.lineOfAction * 0.6) / 1.03;
@@ -484,31 +528,37 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         <group position={[0, isSeated ? -0.12 : 0, isSeated ? 0.05 : 0]} scale={[1, isSeated ? 0.9 : Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}>
           {([[-0.2 * bodySX + 0.06 * turn, pose.legLRot, pose.kneeLRot], [0.2 * bodySX + 0.06 * turn, pose.legRRot, pose.kneeRRot]] as const).map(([hx, rot, knee]) => {
             const foot = limbEnd([hx, 0.92], rot, knee, 0.42, 0.42);
-            const hideLegsUnderRobe = isPapal || isClergy || (isSeated && isRoyal);
+            const hideLegsUnderRobe = isPapal || isClergy || (isSeated && isRoyal) || hideLegsForDynamicLower;
             const shoeZ = isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : -0.01;
             return (
               <group key={hx}>
                 {!hideLegsUnderRobe && (
                   <HoseLimb root={[hx, 0.92]} upperRot={rot} lowerRot={knee} upperLen={0.42} lowerLen={0.42} width={0.15} color={trouserColor} z={isSeated ? -0.02 : -0.025} />
                 )}
-                <Flat2DPart w={0.28} h={0.14} r={0.06} color={shoeColor} position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + 0.02, shoeZ]} />
+                <Flat2DPart w={0.28} h={ap?.footwear?.style === "boots" || ap?.footwear?.style === "combat-boots" || ap?.footwear?.style === "greaves" ? 0.2 : 0.14} r={0.06} color={shoeColor} position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + (ap?.footwear?.style === "boots" || ap?.footwear?.style === "combat-boots" || ap?.footwear?.style === "greaves" ? 0.05 : 0.02), shoeZ]} />
                 {isPapal && (
                   <Flat2DPart w={0.07} h={0.05} r={0.015} color="#E6B84C" outline={false} castShadow={false} position={[foot[0] + 0.06 + 0.06 * turn, foot[1] + 0.03, shoeZ + 0.011]} />
                 )}
               </group>
             );
           })}
-          {/* Long white linen alb / clerical cassock / royal robe skirt draping cleanly behind torso (zero waist Z-fighting standing or seated) */}
+          {ap?.lowerClothing && (
+            <DynamicLowerClothingLayer lower={ap.lowerClothing} torsoW={body.torsoW} isSeated={isSeated} />
+          )}
+          {/* Long white linen alb / clerical cassock / royal robe skirt (flared trapezoid silhouette) */}
           {(isPapal || isClergy || (isSeated && isRoyal)) && (
-            <group position={[0, 0.54, isSeated ? 0.0 : -0.032]}>
-              <Flat2DPart w={body.torsoW * 0.96} h={isSeated ? 0.68 : 0.62} r={0.06} color={isPapal ? "#F5EFE0" : outfit} />
+            <group position={[0, 0, isSeated ? 0.0 : -0.012]}>
+              <DynamicLowerClothingLayer
+                lower={{ style: "robe-skirt", color: isPapal ? "#F5EFE0" : outfit, trimColor: isPapal ? "#E6B84C" : "#1D1D1F" }}
+                torsoW={body.torsoW}
+                isSeated={isSeated}
+              />
               {isPapal && (
-                <>
-                  {/* Gold embroidered alb hem + central crimson/gold chasuble front drop */}
-                  <Flat2DPart w={body.torsoW * 0.92} h={0.075} r={0.015} color="#E6B84C" outline={false} position={[0, isSeated ? -0.28 : -0.25, 0.01]} />
-                  <Flat2DPart w={body.torsoW * 0.52} h={0.34} r={0.04} color={outfit} outline={false} position={[0, 0.12, 0.012]} />
-                  <Flat2DPart w={0.08} h={0.34} r={0.015} color="#E6B84C" outline={false} position={[0, 0.12, 0.016]} />
-                </>
+                <group position={[0, 0.54, 0.014]}>
+                  {/* Central crimson/gold chasuble front drop */}
+                  <Flat2DPart w={body.torsoW * 0.52} h={0.34} r={0.04} color={outfit} outline={false} position={[0, 0.12, 0]} />
+                  <Flat2DPart w={0.08} h={0.34} r={0.015} color="#E6B84C" outline={false} position={[0, 0.12, 0.004]} />
+                </group>
               )}
             </group>
           )}
@@ -516,9 +566,13 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
         {/* Upper body pivoted at hips (stays cleanly 0.06+ units in front of seated skirt/legs so hip/knee/skirt never Z-fight) */}
         <group position={[0, Math.max(0.64, 0.92 + pose.bodyOffsetY), isSeated ? 0.125 : 0]} rotation={[0, 0, pose.torsoTiltZ]}>
-          {/* Left arm — curved hose sleeve + hand in front of torso (z = +0.068) */}
-          <HoseLimb root={[-shoulderX + shoulderShift, 0.82 + pose.shoulderLift]} upperRot={pose.armLRot} lowerRot={pose.elbowLRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={0.068} />
-          <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} position={[...limbEnd([-shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armLRot, pose.elbowLRot, 0.34, 0.38), 0.078]} />
+          {/* Left arm — curved hose sleeve + hand + optional offhand shield/prop in front of torso (z = +0.068) */}
+          <HoseLimb root={[-shoulderX + shoulderShift, 0.82 + pose.shoulderLift]} upperRot={pose.armLRot} lowerRot={pose.elbowLRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={sleeveColor} z={0.068} />
+          <group position={[...limbEnd([-shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armLRot, pose.elbowLRot, 0.34, 0.38), 0.078]}>
+            <Flat2DPart w={0.17} h={0.17} r={0.085} color={handColor} />
+            {ap?.offhand && <DynamicOffhandLayer offhand={ap.offhand} />}
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-hand" z={0.022} />
+          </group>
 
           {/* Torso (z = 0.0) */}
           <group matrixAutoUpdate={false} matrix={torsoShear}>
@@ -602,8 +656,15 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 <Flat2DPart w={0.1} h={0.86} r={0.02} color="#E6B84C" outline={false} position={[0.02, -0.04, 0.015]} rotationZ={-0.32} />
               </>
             )}
-            {/* Waist belt + buckle (omitted on flowing papal/clergy vestments) */}
-            {!isPapal && !isClergy && (
+            {ap?.upperClothing && <DynamicUpperClothingLayer upper={ap.upperClothing} torsoW={body.torsoW} />}
+            {ap?.outerwear && <DynamicOuterwearLayer outerwear={ap.outerwear} torsoW={body.torsoW} />}
+            {ap?.accessories && <DynamicAccessoriesLayer accessories={ap.accessories} torsoW={body.torsoW} />}
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="behind" z={-0.055} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="front" z={0.036} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="back" z={-0.06} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" z={0.038} />
+            {/* Waist belt + buckle (omitted on flowing papal/clergy vestments or when dynamic upperClothing supplies its own belt) */}
+            {!isPapal && !isClergy && !ap?.upperClothing?.beltColor && (
               <>
                 <Flat2DPart w={body.torsoW * 0.94} h={0.09} r={0.02} color="#1F2937" outline={false} position={[0, -0.43, 0.014]} />
                 <Flat2DPart w={0.12} h={0.07} r={0.015} color="#D4A373" outline={false} position={[0, -0.43, 0.018]} />
@@ -615,14 +676,15 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           </group>
 
           {/* Right arm — curved hose sleeve + hand + upright held prop with secondary lag (z = +0.085) */}
-          <HoseLimb root={[shoulderX + shoulderShift, 0.82 + pose.shoulderLift]} upperRot={pose.armRRot} lowerRot={pose.elbowRRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={outfit} z={0.085} />
+          <HoseLimb root={[shoulderX + shoulderShift, 0.82 + pose.shoulderLift]} upperRot={pose.armRRot} lowerRot={pose.elbowRRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={sleeveColor} z={0.085} />
           <group position={[...limbEnd([shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armRRot, pose.elbowRRot, 0.34, 0.38), 0.1]} rotation={[0, 0, pose.armRRot + pose.elbowRRot]}>
-            <Flat2DPart w={0.17} h={0.17} r={0.085} color={skin} />
+            <Flat2DPart w={0.17} h={0.17} r={0.085} color={handColor} />
             {/* Hand shape: a finger along the forearm for pointing, a thumb out for open palms */}
-            {pose.handR === "point" && <Flat2DPart w={0.05} h={0.16} r={0.025} color={skin} position={[0, -0.12, -0.012]} />}
-            {pose.handR === "open" && <Flat2DPart w={0.16} h={0.06} r={0.03} color={skin} position={[0.08, 0.02, -0.012]} rotationZ={0.5} />}
+            {pose.handR === "point" && <Flat2DPart w={0.05} h={0.16} r={0.025} color={handColor} position={[0, -0.12, -0.012]} />}
+            {pose.handR === "open" && <Flat2DPart w={0.16} h={0.06} r={0.03} color={handColor} position={[0.08, 0.02, -0.012]} rotationZ={0.5} />}
             <group position={[0, 0, 0.015]} rotation={[0, 0, propCounterRot + pose.propLagRot]}>
-              <HeldProp2D prop={spec.prop} />
+              {ap?.weaponOrProp ? <DynamicWeaponLayer weapon={ap.weaponOrProp} /> : <HeldProp2D prop={spec.prop} />}
+              <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
             </group>
           </group>
 
@@ -637,8 +699,19 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <Flat2DPart w={0.82} h={0.88} r={0.36} color={rim.color} outline={false} castShadow={false} position={[rimX, 0.42, -0.012]} />
             <Flat2DPart w={0.82} h={0.88} r={0.36} color={skin} position={[0, 0.42, 0]} />
 
-            {/* Hair / Headgear */}
-            {hairStyle !== "bald" && (
+            {/* Dynamic Hair & Headwear (suppress topknot/spiky crown when wearing closed helmets/hats so hair never pokes through) */}
+            {ap?.hairStyle || ap?.headwear ? (
+              <>
+                {ap.hairStyle && !(
+                  ap.headwear &&
+                  ["morion", "kabuto", "jingasa", "conical-hat", "salakot", "helmet", "visor-helmet", "top-hat", "hood"].includes(ap.headwear.style) &&
+                  (ap.hairStyle.style === "topknot" || ap.hairStyle.style === "spiky")
+                ) && <DynamicHairLayer hairStyle={ap.hairStyle} fallbackColor={hairColor} />}
+                {ap.headwear && <DynamicHeadwearLayer headwear={ap.headwear} fallbackColor={outfit} />}
+                <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="behind" z={-0.06} />
+                <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="front" z={0.044} />
+              </>
+            ) : hairStyle !== "bald" && (
               <group position={[0, 0.78, 0.028]}>
                 {hairStyle === "papal_tiara" ? (
                   <>
@@ -762,22 +835,27 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   </group>
                 );
               }
-              const sclH = blink ? 0.03 : pose.eyeHeight + 0.025;
-              const pupH = blink ? 0.022 : Math.max(0.04, pose.eyeHeight * 0.78);
+              const eyeShape = spec.appearance?.facialFeatures?.eyeShape ?? "round";
+              const sclW = eyeShape === "almond" ? 0.15 : eyeShape === "hooded" || eyeShape === "wide" ? 0.138 : 0.13;
+              const sclHScale = eyeShape === "almond" ? 0.84 : eyeShape === "hooded" ? 0.88 : eyeShape === "wide" ? 1.14 : 1.0;
+              const lidBonus = eyeShape === "hooded" ? 0.14 : eyeShape === "almond" ? 0.06 : eyeShape === "wide" ? -0.08 : 0;
+              const sclH = blink ? 0.03 : (pose.eyeHeight + 0.025) * sclHScale;
+              const pupH = blink ? 0.022 : Math.max(0.04, pose.eyeHeight * 0.78 * Math.min(1, sclHScale));
               const wideEye = state.expression === "shocked" || state.expression === "surprised" || state.expression === "scared" || state.expression === "mind_blown";
-              const lidFrac = blink ? 0 : wideEye ? 0.08 : pose.browTilt > 0.1 ? 0.34 : 0.22;
+              const baseLidFrac = blink ? 0 : wideEye ? 0.08 : pose.browTilt > 0.1 ? 0.34 : 0.22;
+              const lidFrac = blink ? 0 : Math.max(0, Math.min(0.48, baseLidFrac + lidBonus));
               const lidH = sclH * lidFrac;
               return (
                 <group key={ex} position={[ex, 0.46, 0.018]}>
-                  <Flat2DPart w={0.13} h={sclH} r={Math.min(0.065, sclH / 2)} color="#FFFFFF" castShadow={false} />
+                  <Flat2DPart w={sclW} h={sclH} r={Math.min(sclW / 2, sclH / 2)} color="#FFFFFF" castShadow={false} />
                   <Flat2DPart w={0.072} h={pupH} r={Math.min(0.036, pupH / 2)} color={INK} outline={false} castShadow={false} position={[blink ? 0 : g.x, blink ? 0 : g.y, 0.004]} />
                   {!blink && pose.eyeHeight >= 0.08 && (
                     <Flat2DPart w={0.022} h={0.022} r={0.011} color="#FFFFFF" outline={false} castShadow={false} position={[g.x + 0.018, g.y + 0.018, 0.008]} />
                   )}
                   {lidH > 0.01 && (
                     <>
-                      <Flat2DPart w={0.15} h={lidH} r={0.015} color={skin} outline={false} castShadow={false} position={[0, sclH / 2 - lidH / 2 + 0.01, 0.01]} />
-                      <Flat2DPart w={0.145} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[0, sclH / 2 - lidH + 0.006, 0.012]} />
+                      <Flat2DPart w={sclW + 0.02} h={lidH} r={0.015} color={skin} outline={false} castShadow={false} position={[0, sclH / 2 - lidH / 2 + 0.01, 0.01]} />
+                      <Flat2DPart w={sclW + 0.015} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[0, sclH / 2 - lidH + 0.006, 0.012]} />
                     </>
                   )}
                 </group>
@@ -787,49 +865,85 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {/* Clean 2D ink nose-bridge accent (replaces smudge dot) */}
             <Flat2DPart w={0.022} h={0.075} r={0.011} color={INK} outline={false} castShadow={false} position={[0.005, 0.34, 0.016]} rotationZ={0.18} />
 
-            {/* Brows */}
-            <Flat2DPart w={0.18} h={0.045} r={0.02} color={hairColor} outline={false} castShadow={false} position={[-body.eyeSpacing, 0.6 + pose.browLiftY, 0.02]} rotationZ={-pose.browTilt} />
-            <Flat2DPart w={0.18} h={0.045} r={0.02} color={hairColor} outline={false} castShadow={false} position={[body.eyeSpacing, 0.6 + pose.browLiftY, 0.02]} rotationZ={pose.browTilt} />
+            {/* Brows (supports per-character brow style: normal | thick | arched | stern) */}
+            {(() => {
+              const browStyle = spec.appearance?.facialFeatures?.brows ?? "normal";
+              const browW = browStyle === "thick" ? 0.2 : browStyle === "stern" ? 0.195 : 0.18;
+              const browH = browStyle === "thick" ? 0.062 : browStyle === "stern" ? 0.052 : browStyle === "arched" ? 0.036 : 0.045;
+              const browTiltOff = browStyle === "stern" ? 0.09 : browStyle === "arched" ? -0.06 : 0;
+              const browLiftOff = browStyle === "arched" ? 0.02 : browStyle === "stern" ? -0.015 : 0;
+              return (
+                <>
+                  <Flat2DPart w={browW} h={browH} r={browH * 0.44} color={hairColor} outline={false} castShadow={false} position={[-body.eyeSpacing, 0.6 + pose.browLiftY + browLiftOff, 0.02]} rotationZ={-(pose.browTilt + browTiltOff)} />
+                  <Flat2DPart w={browW} h={browH} r={browH * 0.44} color={hairColor} outline={false} castShadow={false} position={[body.eyeSpacing, 0.6 + pose.browLiftY + browLiftOff, 0.02]} rotationZ={pose.browTilt + browTiltOff} />
+                </>
+              );
+            })()}
 
             {/* Eyewear */}
-            {spec.eyewear && spec.eyewear !== "none" && (
+            {effectiveEyewear && effectiveEyewear !== "none" && (
               <group position={[0, 0.46, 0.034]}>
-                <Flat2DPart w={0.24} h={0.18} r={spec.eyewear === "round" ? 0.09 : 0.03} color={spec.eyewear === "sunglasses" ? "#111827" : "#E0F2FE"} castShadow={false} position={[-0.17, 0, 0]} />
-                <Flat2DPart w={0.24} h={0.18} r={spec.eyewear === "round" ? 0.09 : 0.03} color={spec.eyewear === "sunglasses" ? "#111827" : "#E0F2FE"} castShadow={false} position={[0.17, 0, 0]} />
-                <Flat2DPart w={0.12} h={0.04} r={0.01} color={INK} outline={false} castShadow={false} position={[0, 0.02, 0.01]} />
+                {effectiveEyewear === "monocle" ? (
+                  <Flat2DPart w={0.22} h={0.22} r={0.11} color="#E0F2FE" castShadow={false} position={[0.17, 0, 0]} />
+                ) : effectiveEyewear === "cyber-visor" ? (
+                  <Flat2DPart w={0.78} h={0.18} r={0.06} color="#38BDF8" castShadow={false} position={[0, 0, 0.004]} />
+                ) : (
+                  <>
+                    <Flat2DPart w={0.24} h={0.18} r={effectiveEyewear === "round" ? 0.09 : 0.03} color={effectiveEyewear === "sunglasses" ? "#111827" : "#E0F2FE"} castShadow={false} position={[-0.17, 0, 0]} />
+                    <Flat2DPart w={0.24} h={0.18} r={effectiveEyewear === "round" ? 0.09 : 0.03} color={effectiveEyewear === "sunglasses" ? "#111827" : "#E0F2FE"} castShadow={false} position={[0.17, 0, 0]} />
+                    <Flat2DPart w={0.12} h={0.04} r={0.01} color={INK} outline={false} castShadow={false} position={[0, 0.02, 0.01]} />
+                  </>
+                )}
               </group>
             )}
 
             {/* Illustrated Facial Hair (delicate thin cheek/mustache lines; positioned behind CurvedMouth2D at z=0.024) */}
-            {spec.facialHair && spec.facialHair !== "none" && (
+            {effectiveFacialHair && effectiveFacialHair !== "none" && (
               <group position={[0, 0.28, 0.015]}>
-                {spec.facialHair === "mustache" && (
+                {effectiveFacialHair === "stubble" && (
+                  <Flat2DPart w={0.74} h={0.22} r={0.1} color={shadeHex(skin, 0.72)} outline={false} castShadow={false} position={[0, -0.1, -0.002]} />
+                )}
+                {effectiveFacialHair === "mustache" && (
                   <>
-                    <Flat2DPart w={0.34} h={0.08} r={0.04} color={hairColor} outlinePad={0.013} castShadow={false} position={[0, 0.012, 0.002]} />
-                    <Flat2DPart w={0.014} h={0.05} r={0.007} color={INK} outline={false} castShadow={false} position={[0, 0.012, 0.006]} />
+                    <Mustache2D color={facialHairColor} />
                   </>
                 )}
-                {spec.facialHair === "goatee" && (
+                {(effectiveFacialHair === "drooping-mustache" || effectiveFacialHair === "long-beard") && (
                   <>
-                    <Flat2DPart w={0.28} h={0.2} r={0.095} color={hairColor} outlinePad={0.014} castShadow={false} position={[0, -0.14, 0]} />
-                    <Flat2DPart w={0.3} h={0.072} r={0.036} color={hairColor} outlinePad={0.013} castShadow={false} position={[0, 0.012, 0.002]} />
+                    {/* Historical downward-sweeping parted whiskers (bāzìhú 八字胡) framing the mouth */}
+                    <Shape2DPart shape={DROOPING_WHISKER_L} color={facialHairColor} outlineScale={[1.09, 1.09]} castShadow={false} position={[0, 0, 0.011]} />
+                    <Shape2DPart shape={DROOPING_WHISKER_R} color={facialHairColor} outlineScale={[1.09, 1.09]} castShadow={false} position={[0, 0, 0.011]} />
+                    {effectiveFacialHair === "long-beard" && (
+                      <>
+                        <Shape2DPart shape={LONG_CHIN_BEARD} color={facialHairColor} outlineScale={[1.09, 1.06]} castShadow={false} position={[0, 0, 0.004]} />
+                        <Flat2DPart w={0.012} h={0.16} r={0.006} color={INK} outline={false} castShadow={false} position={[-0.028, -0.23, 0.008]} />
+                        <Flat2DPart w={0.012} h={0.18} r={0.006} color={INK} outline={false} castShadow={false} position={[0.028, -0.24, 0.008]} />
+                      </>
+                    )}
+                  </>
+                )}
+                {effectiveFacialHair === "goatee" && (
+                  <>
+                    <Flat2DPart w={0.28} h={0.2} r={0.095} color={facialHairColor} outlinePad={0.014} castShadow={false} position={[0, -0.14, 0]} />
+                    <Mustache2D color={facialHairColor} small />
                     <Flat2DPart w={0.013} h={0.085} r={0.006} color={INK} outline={false} castShadow={false} position={[-0.055, -0.17, 0.005]} />
                     <Flat2DPart w={0.013} h={0.085} r={0.006} color={INK} outline={false} castShadow={false} position={[0.055, -0.17, 0.005]} />
                   </>
                 )}
-                {spec.facialHair === "beard" && (
+                {(effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard") && (
                   <>
                     {/* Full sculpted lower-jaw beard silhouette with thin, delicate cheek line */}
-                    <Flat2DPart w={0.82} h={0.3} r={0.14} color={hairColor} outlinePad={0.013} castShadow={false} position={[0, -0.12, -0.003]} />
+                    <Flat2DPart w={0.82} h={effectiveFacialHair === "full-beard" ? 0.36 : 0.3} r={0.14} color={facialHairColor} outlinePad={0.013} castShadow={false} position={[0, -0.12, -0.003]} />
                     {/* Rounded fuller chin drop extending slightly below the jawline */}
-                    <Flat2DPart w={0.56} h={0.22} r={0.11} color={hairColor} outlinePad={0.016} castShadow={false} position={[0, -0.2, -0.001]} />
+                    <Flat2DPart w={0.56} h={effectiveFacialHair === "full-beard" ? 0.28 : 0.22} r={0.11} color={facialHairColor} outlinePad={0.016} castShadow={false} position={[0, -0.22, -0.001]} />
                     {/* Seamless beard fill connecting chin & cheeks */}
-                    <Flat2DPart w={0.78} h={0.24} r={0.11} color={hairColor} outline={false} castShadow={false} position={[0, -0.12, 0.001]} />
+                    <Flat2DPart w={0.78} h={0.24} r={0.11} color={facialHairColor} outline={false} castShadow={false} position={[0, -0.12, 0.001]} />
                     {/* Left & right sideburns rising up to frame cheeks */}
-                    <Flat2DPart w={0.12} h={0.26} r={0.05} color={hairColor} outline={false} castShadow={false} position={[-0.34, 0.05, 0]} />
-                    <Flat2DPart w={0.12} h={0.26} r={0.05} color={hairColor} outline={false} castShadow={false} position={[0.34, 0.05, 0]} />
+                    <Flat2DPart w={0.12} h={0.26} r={0.05} color={facialHairColor} outline={false} castShadow={false} position={[-0.34, 0.05, 0]} />
+                    <Flat2DPart w={0.12} h={0.26} r={0.05} color={facialHairColor} outline={false} castShadow={false} position={[0.34, 0.05, 0]} />
                     {/* Upper-lip mustache framing the mouth with thin outline */}
-                    <Flat2DPart w={0.33} h={0.072} r={0.036} color={hairColor} outlinePad={0.012} castShadow={false} position={[0, 0.008, 0.003]} />
+                    {/* Raised above the beard layers (outline included) and a shade darker so it reads against the beard */}
+                    <Mustache2D color={shadeHex(facialHairColor, 0.8)} small z={0.009} />
                     {/* Hand-drawn vertical beard-strand ink accents */}
                     <Flat2DPart w={0.013} h={0.1} r={0.006} color={INK} outline={false} castShadow={false} position={[-0.15, -0.18, 0.005]} />
                     <Flat2DPart w={0.013} h={0.12} r={0.006} color={INK} outline={false} castShadow={false} position={[0, -0.2, 0.005]} />
@@ -840,9 +954,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             )}
 
             {/* Subtle age cues (forehead, under-eye & cheek lines for middle-aged / elder characters) */}
-            {(spec.age === "middle" || spec.age === "elder") && (() => {
+            {(effectiveAge === "middle" || effectiveAge === "elder") && (() => {
               const crease = shadeHex(skin, 0.62);
-              const isElder = spec.age === "elder";
+              const isElder = effectiveAge === "elder";
               return (
                 <group position={[0, 0, 0.017]}>
                   {/* Forehead crease(s) */}
@@ -854,7 +968,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   <Flat2DPart w={isElder ? 0.13 : 0.105} h={0.013} r={0.006} color={crease} outline={false} castShadow={false} position={[-body.eyeSpacing, 0.365, 0]} />
                   <Flat2DPart w={isElder ? 0.13 : 0.105} h={0.013} r={0.006} color={crease} outline={false} castShadow={false} position={[body.eyeSpacing, 0.365, 0]} />
                   {/* Cheek / nasolabial creases when clean-shaven */}
-                  {(!spec.facialHair || spec.facialHair === "none" || spec.facialHair === "mustache") && (
+                  {(!effectiveFacialHair || effectiveFacialHair === "none" || effectiveFacialHair === "mustache" || effectiveFacialHair === "stubble") && (
                     <>
                       <Flat2DPart w={0.013} h={isElder ? 0.11 : 0.085} r={0.006} color={crease} outline={false} castShadow={false} position={[-0.22, 0.24, 0]} rotationZ={-0.18} />
                       <Flat2DPart w={0.013} h={isElder ? 0.11 : 0.085} r={0.006} color={crease} outline={false} castShadow={false} position={[0.22, 0.24, 0]} rotationZ={0.18} />
@@ -874,8 +988,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {/* Expressive Curved / Rhubarb Mouth (uses skin tone over dark beards for clear readability) */}
             {(() => {
               const hasDarkBeard =
-                (spec.facialHair === "beard" || spec.facialHair === "goatee") &&
-                hexLuminance(hairColor) < 0.25;
+                (effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard" || effectiveFacialHair === "goatee") &&
+                hexLuminance(facialHairColor) < 0.25;
               return (
                 <CurvedMouth2D
                   mood={pose.mouthMood}

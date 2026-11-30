@@ -194,3 +194,20 @@ test("resolveShotTimes lands atWord cuts exactly on the word", async () => {
   expect(out.shots![0]!.atWord).toBeUndefined();
   expect(out.shots![1]!.atPct).toBe(0.8);
 });
+test("revealAtWord lands the template reveal, its pop and the [reveal] ding on that word", () => {
+  const script = fixtureScript();
+  const audio = fixtureAudio();
+  const i = script.scenes.findIndex(s => s.template !== "character-bullets" && s.template !== "timeline" && s.role === "body");
+  const sc = script.scenes[i]!;
+  script.scenes[i] = { ...sc, narration: `${sc.narration} [reveal]`, revealAtWord: 2 };
+  audio[i] = { ...audio[i]!, words: audio[i]!.words.map((w, k) => ({ ...w, startMs: k * 400, endMs: k * 400 + 350 })) };
+  const p = buildPlan(script, DEFAULT_STYLE, audio, null);
+  const s = p.scenes[i]!;
+  expect(s.revealFrames).toEqual([Math.round(0.8 * 30)]);
+  expect(p.sfx).toContainEqual({ name: "fact_ding", frame: s.startFrame + 24 });
+  expect(p.sfx).toContainEqual({ name: "pop", frame: s.startFrame + 24 });
+  // Out-of-range word indexes clamp to the last word.
+  script.scenes[i] = { ...script.scenes[i]!, revealAtWord: 999 };
+  const last = buildPlan(script, DEFAULT_STYLE, audio, null).scenes[i]!;
+  expect(last.revealFrames[0]).toBe(Math.min(Math.round(((audio[i]!.words.length - 1) * 0.4) * 30), last.durationFrames - 1));
+});

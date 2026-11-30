@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import type { FlagSpec } from "../../src/script/scriptJson.js";
 import { toonGradient } from "./toon";
 
 const flagTexCache = new Map<string, THREE.CanvasTexture>();
@@ -242,15 +243,124 @@ function drawFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, id:
   ctx.strokeRect(5, 5, w - 10, h - 10);
 }
 
-function getFlagTexture(flagId: string, fallbackColor: string): THREE.CanvasTexture {
-  const key = `${flagId.toLowerCase()}:${fallbackColor}`;
+function drawCustomFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, spec: FlagSpec) {
+  const c0 = spec.colors[0] ?? "#F7F4EC";
+  const c1 = spec.colors[1] ?? "#C83E2B";
+  const c2 = spec.colors[2] ?? c0;
+  ctx.fillStyle = c0;
+  ctx.fillRect(0, 0, w, h);
+
+  if (spec.layout === "horizontal-stripes") {
+    const n = spec.colors.length;
+    const sh = h / n;
+    spec.colors.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(0, i * sh, w, sh + 1);
+    });
+  } else if (spec.layout === "vertical-stripes") {
+    const n = spec.colors.length;
+    const sw = w / n;
+    spec.colors.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(i * sw, 0, sw + 1, h);
+    });
+  } else if (spec.layout === "saltire") {
+    ctx.strokeStyle = c1;
+    ctx.lineWidth = Math.min(w, h) * 0.16;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(w, h);
+    ctx.moveTo(w, 0); ctx.lineTo(0, h);
+    ctx.stroke();
+  } else if (spec.layout === "cross") {
+    ctx.fillStyle = c1;
+    ctx.fillRect(w * 0.42, 0, w * 0.16, h);
+    ctx.fillRect(0, h * 0.4, w, h * 0.2);
+  } else if (spec.layout === "canton") {
+    ctx.fillStyle = c1;
+    ctx.fillRect(0, 0, w * 0.45, h * 0.5);
+  } else if (spec.layout === "nobori-vertical") {
+    // Vertical battlefield banner with horizontal top/bottom bands
+    ctx.fillStyle = c1;
+    ctx.fillRect(0, h * 0.1, w, h * 0.08);
+    ctx.fillRect(0, h * 0.82, w, h * 0.08);
+  }
+
+  const emb = spec.emblem ?? "none";
+  const embCol = spec.emblemColor ?? c2;
+  ctx.fillStyle = embCol;
+  ctx.strokeStyle = embCol;
+  if (emb === "ragged-saltire") {
+    // 16th-century Spanish Cross of Burgundy (ragged crimson saltire with lopped branch knots)
+    ctx.lineWidth = Math.min(w, h) * 0.14;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.06, h * 0.08); ctx.lineTo(w * 0.94, h * 0.92);
+    ctx.moveTo(w * 0.94, h * 0.08); ctx.lineTo(w * 0.06, h * 0.92);
+    ctx.stroke();
+    // Lopped branch notches along both diagonals
+    for (const t of [0.22, 0.36, 0.64, 0.78]) {
+      const x1 = w * (0.06 + 0.88 * t);
+      const y1 = h * (0.08 + 0.84 * t);
+      ctx.fillRect(x1 - 14, y1 - 24, 28, 16);
+      const x2 = w * (0.94 - 0.88 * t);
+      ctx.fillRect(x2 - 14, y1 + 8, 28, 16);
+    }
+  } else if (emb === "circle") {
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (emb === "sun") {
+    const r = Math.min(w, h) * 0.16;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + Math.cos(a) * r * 1.1, h / 2 + Math.sin(a) * r * 1.1);
+      ctx.lineTo(w / 2 + Math.cos(a) * r * 1.85, h / 2 + Math.sin(a) * r * 1.85);
+      ctx.stroke();
+    }
+  } else if (emb === "star") {
+    drawStar(ctx, w / 2, h / 2, Math.min(w, h) * 0.2, Math.min(w, h) * 0.085);
+  } else if (emb === "diamond") {
+    const r = Math.min(w, h) * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(w / 2, h / 2 - r);
+    ctx.lineTo(w / 2 + r * 0.85, h / 2);
+    ctx.lineTo(w / 2, h / 2 + r);
+    ctx.lineTo(w / 2 - r * 0.85, h / 2);
+    ctx.closePath();
+    ctx.fill();
+  } else if (emb === "crescent") {
+    const r = Math.min(w, h) * 0.2;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = c0;
+    ctx.beginPath();
+    ctx.arc(w / 2 + r * 0.35, h / 2, r * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = "#1D1D1F";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, w - 10, h - 10);
+}
+
+function getFlagTexture(flagId: string, fallbackColor: string, flagSpec?: FlagSpec): THREE.CanvasTexture {
+  const key = flagSpec ? `custom:${JSON.stringify(flagSpec)}` : `${flagId.toLowerCase()}:${fallbackColor}`;
   const hit = flagTexCache.get(key);
   if (hit) return hit;
+  const isVertical = flagSpec?.layout === "nobori-vertical";
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 320;
+  c.width = isVertical ? 256 : 512;
+  c.height = isVertical ? 512 : 320;
   const ctx = c.getContext("2d");
-  if (ctx) drawFlagCanvas(ctx, 512, 320, flagId, fallbackColor);
+  if (ctx) {
+    if (flagSpec) drawCustomFlagCanvas(ctx, c.width, c.height, flagSpec);
+    else drawFlagCanvas(ctx, c.width, c.height, flagId, fallbackColor);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -258,36 +368,59 @@ function getFlagTexture(flagId: string, fallbackColor: string): THREE.CanvasText
   return tex;
 }
 
-/** Animated waving 3D flag on a grounded flagpole (supports countries, states, and historical empires). */
+/** Animated waving 3D flag on a grounded flagpole (supports built-in flags AND procedural flagSpec banners). */
 export const Flag3D: React.FC<{
   flagId: string;
+  flagSpec?: FlagSpec;
   color?: string;
   frame: number;
   fps: number;
-}> = ({ flagId, color = "#2563EB", frame, fps }) => {
+}> = ({ flagId, flagSpec, color = "#2563EB", frame, fps }) => {
   const tSec = frame / Math.max(1, fps);
-  const map = useMemo(() => getFlagTexture(flagId, color), [flagId, color]);
+  const isNobori = flagSpec?.layout === "nobori-vertical";
+  const isWall = flagSpec?.mounted === "wall";
+  const map = useMemo(() => getFlagTexture(flagId, color, flagSpec), [flagId, color, flagSpec]);
 
   const clothGeo = useMemo(() => {
-    const w = 1.75;
-    const h = 1.1;
+    const w = isWall ? (isNobori ? 1.2 : 2.2) : (isNobori ? 0.72 : 1.75);
+    const h = isWall ? (isNobori ? 2.4 : 1.55) : (isNobori ? 1.95 : 1.1);
     const g = new THREE.PlaneGeometry(w, h, 16, 8);
-    // Shift so hoist edge sits at x = 0 (attached to the flagpole)
-    g.translate(w / 2, 0, 0);
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const vx = pos.getX(i);
-      const vy = pos.getY(i);
-      const u = vx / w;
-      const waveZ = Math.sin(u * 5.2 - tSec * 4.2 + vy * 1.1) * 0.14 * u;
-      const droopY = -0.05 * u * u;
-      pos.setZ(i, waveZ);
-      pos.setY(i, vy + droopY);
+    if (!isWall) {
+      // Shift so hoist edge sits at x = 0 (attached to the flagpole)
+      g.translate(w / 2, 0, 0);
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const u = vx / w;
+        const waveZ = Math.sin(u * 5.2 - tSec * 4.2 + vy * 1.1) * (isNobori ? 0.08 : 0.14) * u;
+        const droopY = isNobori ? 0 : -0.05 * u * u;
+        pos.setZ(i, waveZ);
+        pos.setY(i, vy + droopY);
+      }
+      pos.needsUpdate = true;
+      g.computeVertexNormals();
     }
-    pos.needsUpdate = true;
-    g.computeVertexNormals();
     return g;
-  }, [tSec]);
+  }, [tSec, isNobori, isWall]);
+
+  if (isWall) {
+    const rodW = isNobori ? 1.45 : 2.5;
+    const clothH = isNobori ? 2.4 : 1.55;
+    return (
+      <group>
+        {/* Horizontal brass/timber hanging rod */}
+        <mesh position={[0, clothH / 2 + 0.06, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.045, 0.045, rodW, 10]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color="#B48A3E" />
+        </mesh>
+        {/* Flat interior tapestry */}
+        <mesh geometry={clothGeo} position={[0, 0, 0]} castShadow>
+          <meshStandardMaterial map={map} emissive="#FFFFFF" emissiveMap={map} emissiveIntensity={0.22} roughness={0.85} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+    );
+  }
 
   return (
     <group>
@@ -296,18 +429,25 @@ export const Flag3D: React.FC<{
         <cylinderGeometry args={[0.24, 0.3, 0.24, 12]} />
         <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
       </mesh>
-      {/* Tall metallic flagpole */}
+      {/* Tall flagpole */}
       <mesh position={[0, 2.25, 0]} castShadow>
         <cylinderGeometry args={[0.045, 0.055, 4.3, 10]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" />
+        <meshToonMaterial gradientMap={toonGradient(3)} color={isNobori ? "#6B4226" : "#CBD5E1"} />
       </mesh>
+      {isNobori && (
+        /* Horizontal bamboo top crossbar for vertical Sengoku nobori banner */
+        <mesh position={[0.4, 4.28, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.03, 0.03, 0.82, 8]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color="#6B4226" />
+        </mesh>
+      )}
       {/* Golden finial sphere */}
       <mesh position={[0, 4.46, 0]} castShadow>
         <sphereGeometry args={[0.1, 12, 10]} />
         <meshToonMaterial gradientMap={toonGradient(3)} color="#F4B942" />
       </mesh>
       {/* Waving flag cloth */}
-      <mesh geometry={clothGeo} position={[0.04, 3.75, 0]} castShadow>
+      <mesh geometry={clothGeo} position={[0.04, isNobori ? 3.28 : 3.75, 0]} castShadow>
         <meshStandardMaterial map={map} emissive="#FFFFFF" emissiveMap={map} emissiveIntensity={0.22} roughness={0.8} side={THREE.DoubleSide} />
       </mesh>
     </group>

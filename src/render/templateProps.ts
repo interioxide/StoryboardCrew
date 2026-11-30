@@ -16,7 +16,6 @@ export const TEMPLATE_PROPS: Record<string, z.ZodType> = {
   "then-vs-now": pair,
   host_plus_map: z.object({ place: str, routeLabel: z.string().optional() }),
   host_plus_split: pair,
-  host_plus_document: z.object({ heading: str, excerpt: str }),
   host_plus_timeline: z.object({ events: z.array(z.object({ date: str, label: str })).min(2).max(5) }),
   full_cutaway: z
     .object({

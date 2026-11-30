@@ -14,7 +14,7 @@ Canonical instructions for every AI coding agent working in this repo (Claude Co
 - **Interactive choices:** Whenever asking the owner to choose between options (channel, voice, 9:16 vs 16:9, optional host yes/no, script approval, next steps), always use the interactive multiple-choice prompt (`ask_question` / `AskUserQuestion`) when available.
 
 ## Making a Video & Agent Roster
-Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/skills/new-channel/SKILL.md`** / **`.agents/skills/remove-channel/SKILL.md`** to add or remove a channel (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/add-asset`, `/new-costume`, `/new-channel`, `/remove-channel`). Each channel lives in `channels/<id>/` (own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`); a video records its channel and every command follows it.
+Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/skills/new-channel/SKILL.md`** / **`.agents/skills/remove-channel/SKILL.md`** to add or remove a channel (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/historical-audit`, `/add-asset`, `/new-costume`, `/new-channel`, `/remove-channel`). Each channel lives in `channels/<id>/` (own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`, `host.json`; default in `channels/index.json`); a video records its channel and every command follows it.
 
 | Role | Studio Skill Set | Instructions (single source of truth) |
 |---|---|---|
@@ -26,9 +26,23 @@ Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/s
 | animator | 2D Timeline & Character Motion Specialist (presets only) | `.claude/agents/animator.md` |
 | motion-graphics | Maps, Timelines, Counters, Cutouts, Captions & Icons | `.claude/agents/motion-graphics.md` |
 | audio-engineer | TTS Profile, Pronunciation, Voice Chain, SFX, Music & Mastering | `.claude/agents/audio-engineer.md` |
+| historical-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags; new or already-made videos) | `.claude/agents/historical-auditor.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` |
 | qa-reviewer | Automated QA Runner & Viewer-Eye Critic (reports only) | `.claude/agents/qa-reviewer.md` |
 | publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` |
+
+## Tool Compatibility (Claude Code, Antigravity, Codex)
+The hand-edited source of every role and command is in `.claude/`. `npm run sync-agents` generates the copies the other tools read; never edit the generated copies (they say so in their first lines). After changing anything in `.claude/agents/` or `.claude/commands/`, run `npm run sync-agents` (the tests fail while a copy is stale).
+
+| | Claude Code | Antigravity (`agy`) | Codex |
+|---|---|---|---|
+| Project rules | `CLAUDE.md` → this file | this file | this file |
+| Roles (subagents) | `.claude/agents/<role>.md` | `.agents/agents/<role>.md` (`invoke_subagent`) | `.codex/agents/<role>.toml` (`name` uses underscores, e.g. `scene_reviewer`) |
+| Commands | `/<cmd>` from `.claude/commands/` | `/<cmd>` from `.agents/skills/<cmd>/SKILL.md` (legacy `.agents/workflows/` still present) | `$<cmd>` or `/skills` from `.agents/skills/<cmd>/SKILL.md` |
+| Web search (researcher, historical-auditor) | built in | built in | `.codex/config.toml` sets `web_search = "live"` (loaded once you trust the project) |
+| Interactive questions | `AskUserQuestion` | `ask_question` | plain text with numbered options |
+
+Each generated role starts with a `## Tool limits` list (read, write, shell, web) copied from its Claude `tools:` line. Tools that can't enforce it must follow it. If a tool can't start a subagent, read `.claude/agents/<role>.md` and play the role yourself.
 
 ## Commands & Repo Map
 - **Agent pipeline commands:** `npm run new-video`, `npm run measure-hook`, `npm run validate`, `npm run check-scenes -- <script.json> --sheet`, `npm run validate-rig`, `npm run add-asset`.
@@ -39,4 +53,4 @@ Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/s
 
 ## Rules & Don't-Touch Guardrails
 - Every fact needs a source URL the researcher actually opened. Hook follows `docs/HOOK_FORMULA.md` (≤12 words, no intro/weak openers, measured 1.0–3.0 s with Kokoro). After `script.md` is approved, narration is frozen.
-- Keep timing decisions in `src/render/plan.ts`, never inside Remotion view components. Keep `tests/agents/agent-files.test.ts` passing whenever changing role files or `SKILL.md`. Never commit `videos/` unless asked.
+- Keep timing decisions in `src/render/plan.ts`, never inside Remotion view components. Keep `tests/agents/agent-files.test.ts` passing whenever changing role files or `SKILL.md`, and run `npm run sync-agents` after editing `.claude/agents/` or `.claude/commands/`. Never commit `videos/` unless asked.

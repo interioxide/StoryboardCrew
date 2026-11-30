@@ -169,6 +169,45 @@ const CHAR_PROP_MIN_ERA: Partial<Record<CharacterSpec["prop"], SceneEra>> = {
   chart: "early-modern",
 };
 
+/** Earliest era in which dynamic appearance options are historically accurate. */
+const APPEARANCE_HEADWEAR_MIN_ERA: Record<string, SceneEra> = {
+  cap: "vintage",
+  "top-hat": "early-modern",
+  tricorne: "early-modern",
+  "visor-helmet": "modern",
+  "cyber-visor": "futuristic",
+};
+
+const APPEARANCE_UPPER_MIN_ERA: Record<string, SceneEra> = {
+  hoodie: "vintage",
+  blazer: "vintage",
+  "uniform-jacket": "early-modern",
+  spacesuit: "vintage",
+  "exo-suit": "futuristic",
+};
+
+const APPEARANCE_FOOTWEAR_MIN_ERA: Record<string, SceneEra> = {
+  sneakers: "vintage",
+  "combat-boots": "vintage",
+};
+
+const APPEARANCE_WEAPON_MIN_ERA: Record<string, SceneEra> = {
+  matchlock: "renaissance",
+  musket: "renaissance",
+  rapier: "renaissance",
+  briefcase: "early-modern",
+  smartphone: "modern",
+  laptop: "modern",
+  tablet: "modern",
+  "laser-tool": "futuristic",
+  "hologram-pad": "futuristic",
+};
+
+const APPEARANCE_OFFHAND_MIN_ERA: Record<string, SceneEra> = {
+  tablet: "modern",
+  "holo-shield": "futuristic",
+};
+
 /** Earliest era in which a modern nation-state flag design existed. */
 const FLAG_MIN_ERA: Record<string, { minEra: SceneEra; suggestion?: string }> = {
   germany: { minEra: "early-modern", suggestion: '"east-francia", "carolingian", or "holy-roman-empire"' },
@@ -313,6 +352,46 @@ export function checkEraAndTime(script: ScriptJson): string[] {
         const minCharProp = CHAR_PROP_MIN_ERA[ch.prop];
         if (minCharProp && rank < ERA_RANK[minCharProp]) {
           errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" prop "${ch.prop}" is anachronistic for "${activeEra}" era`);
+        }
+        if (ch.appearance) {
+          const ap = ch.appearance;
+          if (ap.headwear?.style) {
+            const minHw = APPEARANCE_HEADWEAR_MIN_ERA[ap.headwear.style];
+            if (minHw && rank < ERA_RANK[minHw]) {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" appearance.headwear "${ap.headwear.style}" is anachronistic for "${activeEra}" era`);
+            }
+          }
+          if (ap.facialFeatures?.eyewear && ap.facialFeatures.eyewear !== "none") {
+            const eyeKey = ap.facialFeatures.eyewear;
+            const minEye = eyeKey === "cyber-visor" ? "futuristic" : eyeKey === "monocle" ? "early-modern" : EYEWEAR_MIN_ERA[eyeKey as NonNullable<CharacterSpec["eyewear"]>];
+            if (minEye && rank < ERA_RANK[minEye]) {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" appearance.facialFeatures.eyewear "${eyeKey}" is anachronistic for "${activeEra}" era`);
+            }
+          }
+          if (ap.upperClothing?.style) {
+            const minUp = APPEARANCE_UPPER_MIN_ERA[ap.upperClothing.style];
+            if (minUp && rank < ERA_RANK[minUp]) {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" appearance.upperClothing "${ap.upperClothing.style}" is anachronistic for "${activeEra}" era`);
+            }
+          }
+          if (ap.footwear?.style) {
+            const minFw = APPEARANCE_FOOTWEAR_MIN_ERA[ap.footwear.style];
+            if (minFw && rank < ERA_RANK[minFw]) {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" appearance.footwear "${ap.footwear.style}" is anachronistic for "${activeEra}" era`);
+            }
+          }
+          if (ap.weaponOrProp?.style) {
+            const minWp = APPEARANCE_WEAPON_MIN_ERA[ap.weaponOrProp.style];
+            if (minWp && rank < ERA_RANK[minWp]) {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" appearance.weaponOrProp "${ap.weaponOrProp.style}" is anachronistic for "${activeEra}" era`);
+            }
+          }
+          if (ap.offhand?.style) {
+            const minOh = APPEARANCE_OFFHAND_MIN_ERA[ap.offhand.style];
+            if (minOh && rank < ERA_RANK[minOh]) {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" appearance.offhand "${ap.offhand.style}" is anachronistic for "${activeEra}" era`);
+            }
+          }
         }
       }
     }

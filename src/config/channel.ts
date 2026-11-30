@@ -59,6 +59,8 @@ export const ChannelSchema = z.object({
       style: z.enum(OUTRO_STYLES).default("pill"),
       /** Word on the follow button and the looping badge, in the channel's language (e.g. "I-follow"). */
       followLabel: text.default("Follow"),
+      /** Show the spoken outro line as on-screen text in the closing scene (the voice still says it). */
+      showLine: z.boolean().default(true),
     })
     .prefault({}),
 });

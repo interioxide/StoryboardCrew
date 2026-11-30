@@ -1,6 +1,6 @@
 import React from "react";
 import { Img, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { counterUp, drawOnArrow, easeBounce, easeInOut, easeOut, highlightSweep, popIn } from "../lib/easing";
+import { counterUp, drawOnArrow, easeBounce, easeInOut, easeOut, popIn } from "../lib/easing";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { showPlaceholderMap } from "../lib/geoMap";
 import type { RenderPlan } from "../../src/render/types.js";
@@ -202,42 +202,6 @@ export const HostPlusSplit: React.FC<TemplateProps> = ({ scene, plan }) => {
         <div style={{ flex: 1, padding: 30, borderRadius: 28, backgroundColor: ACCENT, color: OFF_WHITE, border: `7px solid ${INK}`, boxShadow: `0 10px 0 ${INK}`, fontFamily: FONT, fontWeight: 900, fontSize: 44, textAlign: "center" }}>{right}</div>
       </div>
     </>
-  );
-};
-
-/** host_plus_document: Unified compact primary source document card in top third (never overlaps headline or character face). */
-export const HostPlusDocument: React.FC<TemplateProps> = ({ scene, plan }) => {
-  const frame = useCurrentFrame();
-  const at = scene.revealFrames[0] ?? 3;
-  const heading = String(scene.templateProps.heading ?? "Primary Source");
-  const excerpt = String(scene.templateProps.excerpt ?? "");
-  const sweep = highlightSweep(Math.min(1, Math.max(0, (frame - (at + 6)) / 18)));
-  const pop = popIn(Math.min(1, Math.max(0, (frame - at) / 8)));
-
-  return (
-    <div
-      style={{
-        position: "absolute",
-        ...spot(plan, "host_plus_document", { top: 175, left: 75, width: 840 }, 2 / 3),
-        height: undefined,
-        boxSizing: "border-box",
-        padding: "20px 28px 24px",
-        borderRadius: 22,
-        backgroundColor: OFF_WHITE,
-        border: `6px solid ${INK}`,
-        boxShadow: `0 10px 0 ${INK}`,
-        transform: `rotate(-0.6deg) scale(${pop.scale})`,
-        opacity: pop.opacity,
-      }}
-    >
-      <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 32, color: ACCENT, letterSpacing: "0.01em", marginBottom: 10, lineHeight: 1.15 }}>
-        {heading}
-      </div>
-      <div style={{ position: "relative", display: "inline-block", fontFamily: FONT, fontWeight: 900, fontSize: 38, color: INK, lineHeight: 1.22 }}>
-        <span style={{ position: "absolute", inset: "3px -6px", width: `${Math.round(sweep * 100)}%`, backgroundColor: HIGHLIGHT, zIndex: 0, borderRadius: 8 }} />
-        <span style={{ position: "relative", zIndex: 1 }}>{excerpt}</span>
-      </div>
-    </div>
   );
 };
 

@@ -6,7 +6,7 @@ import type { PlanLayout, Region } from "../../src/render/types.js";
 export const textScale = (frame: { width: number; height: number }) => Math.min(frame.width, frame.height) / 1080;
 
 const SPLIT = new Set(["comparison-split", "then-vs-now"]);
-const STUDIO = new Set(["host_plus_map", "host_plus_split", "host_plus_document", "host_plus_timeline", "full_cutaway", "size_comparison", "myth_vs_fact"]);
+const STUDIO = new Set(["host_plus_map", "host_plus_split", "host_plus_timeline", "full_cutaway", "size_comparison", "myth_vs_fact"]);
 
 /** Caption type per presentation (`Captions.tsx`); the 16:9 caption band (`band_height_px`) is sized to fit one line of the largest. */
 export const CAPTION_TYPE = {

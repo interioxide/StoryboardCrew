@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { toonGradient } from "./toon";
 import { Inked } from "./Inked";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
+import { parsePath2D } from "../lib/shape2d";
 
 const INK = "#1D1D1F";
 
@@ -68,49 +69,228 @@ function makeSignTexture(text: string, bg: string): THREE.CanvasTexture {
   return tex;
 }
 
+const matTexCache = new Map<string, THREE.CanvasTexture>();
+
+function getProceduralMaterialTex(kind: NonNullable<SetPiecePartSpec["material"]>, color: string): THREE.CanvasTexture | null {
+  if (kind === "matte" || kind === "glass" || kind === "water" || typeof document === "undefined") return null;
+  const key = `${kind}:${color}`;
+  const hit = matTexCache.get(key);
+  if (hit) return hit;
+
+  const size = 128;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, size, size);
+
+  if (kind === "wood") {
+    ctx.fillStyle = "rgba(29,29,31,0.16)";
+    for (let y = 0; y < size; y += 24) ctx.fillRect(0, y, size, 2);
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    for (let y = 6; y < size; y += 24) ctx.fillRect(0, y, size, 3);
+  } else if (kind === "thatch") {
+    ctx.strokeStyle = "rgba(29,29,31,0.22)";
+    ctx.lineWidth = 2;
+    for (let y = 0; y < size; y += 16) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+      for (let x = (y % 32) / 2; x < size; x += 12) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 4, y + 14); ctx.stroke();
+      }
+    }
+  } else if (kind === "stone") {
+    ctx.strokeStyle = "rgba(29,29,31,0.18)";
+    ctx.lineWidth = 3;
+    for (let row = 0; row < 4; row++) {
+      const y = row * 32;
+      ctx.strokeRect(0, y, size, 32);
+      const off = (row % 2) * 32;
+      for (let x = off; x < size; x += 64) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
+      }
+    }
+  } else if (kind === "fabric") {
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    for (let i = 0; i < size; i += 8) {
+      ctx.fillRect(i, 0, 2, size);
+      ctx.fillRect(0, i, size, 2);
+    }
+  } else if (kind === "metal") {
+    const g = ctx.createLinearGradient(0, 0, size, size);
+    g.addColorStop(0, "rgba(255,255,255,0.22)");
+    g.addColorStop(0.5, "rgba(255,255,255,0.02)");
+    g.addColorStop(1, "rgba(0,0,0,0.18)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  matTexCache.set(key, tex);
+  return tex;
+}
+
+function makeWedgeGeo(w: number, h: number, d: number): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, -h / 2);
+  s.lineTo(w / 2, -h / 2);
+  s.lineTo(-w / 2, h / 2);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+  geo.translate(0, 0, -d / 2);
+  return geo;
+}
+
+function makeGableRoofGeo(w: number, h: number, d: number): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, -h / 2);
+  s.lineTo(0, h / 2);
+  s.lineTo(w / 2, -h / 2);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+  geo.translate(0, 0, -d / 2);
+  return geo;
+}
+
 const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
   const [w, h, d] = part.size;
-  const outline = part.inkOutline !== false;
+  const matKind = part.material ?? "matte";
+  const opacity = part.opacity ?? (matKind === "glass" ? 0.42 : matKind === "water" ? 0.72 : 1);
+  const isTransparent = opacity < 0.99;
+  const outline = part.inkOutline !== false && !isTransparent;
 
   const signTex = useMemo(
     () => (part.shape === "sign" && part.text ? makeSignTexture(part.text, part.color) : null),
     [part.shape, part.text, part.color],
   );
+  const matTex = useMemo(
+    () => getProceduralMaterialTex(matKind, part.color),
+    [matKind, part.color],
+  );
 
-  const matProps = {
-    color: part.color,
-    ...(part.emissive ? { emissive: part.emissive, emissiveIntensity: 0.75 } : {}),
+  const customGeo = useMemo(() => {
+    if (part.shape === "wedge") return makeWedgeGeo(w, h, d);
+    if (part.shape === "gable-roof") return makeGableRoofGeo(w, h, d);
+    if (part.shape === "prism" && part.points && part.points.length >= 3) {
+      const s = new THREE.Shape();
+      part.points.forEach(([px, py], i) => (i === 0 ? s.moveTo(px, py) : s.lineTo(px, py)));
+      s.closePath();
+      const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+      geo.translate(0, 0, -d / 2);
+      return geo;
+    }
+    if (part.shape === "extrude-path" && part.path) {
+      const s = parsePath2D(part.path, 12);
+      if (!s) return null;
+      const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+      geo.translate(0, 0, -d / 2);
+      return geo;
+    }
+    if (part.shape === "lathe" && part.points && part.points.length >= 3) {
+      const pts = part.points.map(([r, y]) => new THREE.Vector2(Math.max(0, r), y));
+      return new THREE.LatheGeometry(pts, 18);
+    }
+    if (part.shape === "tube" && part.points3d && part.points3d.length >= 2) {
+      const curve = new THREE.CatmullRomCurve3(part.points3d.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      return new THREE.TubeGeometry(curve, 24, Math.max(0.02, w / 2), 10, false);
+    }
+    return null;
+  }, [part.shape, w, h, d, part.points, part.points3d, part.path]);
+
+  const renderMaterial = () => {
+    const common = {
+      color: matTex ? "#FFFFFF" : part.color,
+      map: matTex ?? undefined,
+      transparent: isTransparent,
+      opacity,
+      ...(part.emissive ? { emissive: part.emissive, emissiveIntensity: 0.75 } : {}),
+    };
+    if (matKind === "metal" || matKind === "glass" || matKind === "water") {
+      return (
+        <meshStandardMaterial
+          {...common}
+          roughness={matKind === "glass" ? 0.12 : matKind === "water" ? 0.2 : 0.35}
+          metalness={matKind === "metal" ? 0.72 : matKind === "glass" ? 0.1 : 0.05}
+          side={isTransparent ? THREE.DoubleSide : THREE.FrontSide}
+        />
+      );
+    }
+    return <meshToonMaterial gradientMap={toonGradient(3)} {...common} />;
   };
 
   const body = (
     <>
       {part.shape === "box" && (
-        <>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[w, h, d]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
-          </mesh>
-        </>
+        <mesh castShadow={!isTransparent} receiveShadow>
+          <boxGeometry args={[w, h, d]} />
+          {renderMaterial()}
+        </mesh>
       )}
 
       {part.shape === "cylinder" && (
-        <mesh castShadow receiveShadow>
+        <mesh castShadow={!isTransparent} receiveShadow>
           <cylinderGeometry args={[w / 2, w / 2, h, 20]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
+          {renderMaterial()}
         </mesh>
       )}
 
       {part.shape === "cone" && (
-        <mesh castShadow receiveShadow>
+        <mesh castShadow={!isTransparent} receiveShadow>
           <coneGeometry args={[w / 2, h, 16]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
+          {renderMaterial()}
+        </mesh>
+      )}
+
+      {part.shape === "pyramid" && (
+        <mesh castShadow={!isTransparent} receiveShadow rotation={[0, Math.PI / 4, 0]}>
+          <coneGeometry args={[w * 0.707, h, 4]} />
+          {renderMaterial()}
         </mesh>
       )}
 
       {part.shape === "sphere" && (
-        <mesh castShadow receiveShadow scale={[1, h / Math.max(0.01, w), d / Math.max(0.01, w)]}>
+        <mesh castShadow={!isTransparent} receiveShadow scale={[1, h / Math.max(0.01, w), d / Math.max(0.01, w)]}>
           <sphereGeometry args={[w / 2, 18, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
+          {renderMaterial()}
+        </mesh>
+      )}
+
+      {part.shape === "dome" && (
+        <mesh castShadow={!isTransparent} receiveShadow scale={[1, h / Math.max(0.01, w / 2), d / Math.max(0.01, w)]}>
+          <sphereGeometry args={[w / 2, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          {renderMaterial()}
+        </mesh>
+      )}
+
+      {part.shape === "capsule" && (
+        <mesh castShadow={!isTransparent} receiveShadow>
+          <capsuleGeometry args={[w / 2, Math.max(0.01, h - w), 8, 16]} />
+          {renderMaterial()}
+        </mesh>
+      )}
+
+      {part.shape === "torus" && (
+        <mesh castShadow={!isTransparent} receiveShadow>
+          <torusGeometry args={[w / 2, Math.max(0.02, h / 2), 12, 24, Math.PI * 2 * Math.min(1, Math.max(0.1, d))]} />
+          {renderMaterial()}
+        </mesh>
+      )}
+
+      {part.shape === "ring" && (
+        <mesh castShadow={!isTransparent} receiveShadow>
+          <cylinderGeometry args={[w / 2, w / 2, Math.max(0.04, d), 24]} />
+          {renderMaterial()}
+        </mesh>
+      )}
+
+      {(part.shape === "wedge" || part.shape === "gable-roof" || part.shape === "prism" || part.shape === "extrude-path" || part.shape === "lathe" || part.shape === "tube") && customGeo && (
+        <mesh geometry={customGeo} castShadow={!isTransparent} receiveShadow>
+          {renderMaterial()}
         </mesh>
       )}
 
@@ -118,15 +298,15 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
         <group>
           <mesh position={[-w * 0.36, 0, 0]} castShadow receiveShadow>
             <boxGeometry args={[w * 0.24, h, d]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
+            {renderMaterial()}
           </mesh>
           <mesh position={[w * 0.36, 0, 0]} castShadow receiveShadow>
             <boxGeometry args={[w * 0.24, h, d]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
+            {renderMaterial()}
           </mesh>
           <mesh position={[0, h * 0.42, 0]} castShadow receiveShadow>
             <boxGeometry args={[w, h * 0.2, d]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
+            {renderMaterial()}
           </mesh>
         </group>
       )}
@@ -137,16 +317,39 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
           {signTex ? (
             <meshToonMaterial gradientMap={toonGradient(3)} map={signTex} />
           ) : (
-            <meshToonMaterial gradientMap={toonGradient(3)} {...matProps} />
+            renderMaterial()
           )}
         </mesh>
       )}
     </>
   );
+
+  const wrapped = outline ? <Inked>{body}</Inked> : body;
+  const count = part.repeat?.count ?? 1;
+  const [sx, sy, sz] = part.repeat?.step ?? [0, 0, 0];
+  const stepRotY = part.repeat?.stepRotY ?? 0;
+  const sides = part.mirrorX ? [1, -1] : [1];
+  const [px, py, pz] = part.pos;
+  const rx = part.rotX ?? 0;
+  const ry = part.rotY ?? 0;
+  const rz = part.rotZ ?? 0;
+
   return (
-    <group position={part.pos} rotation={[0, part.rotY ?? 0, 0]}>
-      {outline ? <Inked>{body}</Inked> : body}
-    </group>
+    <>
+      {sides.map(side => (
+        <group key={side} scale={[side, 1, 1]}>
+          {Array.from({ length: count }, (_, ri) => (
+            <group
+              key={ri}
+              position={[px + ri * sx, py + ri * sy, pz + ri * sz]}
+              rotation={[rx, ry + ri * stepRotY, rz]}
+            >
+              {wrapped}
+            </group>
+          ))}
+        </group>
+      ))}
+    </>
   );
 };
 

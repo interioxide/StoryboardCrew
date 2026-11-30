@@ -29,6 +29,122 @@ function makeShipHullGeo(len: number, beam: number, height: number): THREE.Extru
   return geo;
 }
 
+/** Sweeping 16th-century Spanish Galleon side-profile hull (upturned prow, wide boardable waist, towering rising stern sheer). */
+function makeGalleonSideHullGeo(): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  // Bottom keel (stern -1.85 to bow +1.95)
+  s.moveTo(-1.85, 0.0);
+  s.lineTo(1.85, 0.0);
+  // Curved upturned bow stem & projecting beakhead prow
+  s.quadraticCurveTo(2.35, 0.35, 2.65, 1.18);
+  s.lineTo(2.22, 1.24);
+  // Forecastle upper sheer dropping gently into the wide midship waist deck (x: -0.88 .. +1.08, y: 0.92)
+  s.lineTo(1.32, 1.15);
+  s.lineTo(1.08, 0.92);
+  s.lineTo(-0.88, 0.92);
+  // Rising multi-tiered sterncastle (Castillo de Popa)
+  s.lineTo(-1.12, 1.42);
+  s.lineTo(-1.52, 1.52);
+  s.lineTo(-1.72, 2.04);
+  s.lineTo(-2.28, 2.18);
+  // Raked stern transom sloping down to keel
+  s.quadraticCurveTo(-2.15, 0.95, -1.85, 0.0);
+  s.closePath();
+  const depth = 1.44;
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.04,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
+
+/** Billowing curved square sail for 16th-century galleons (curved forward in +X wind belly). */
+function makeBillowingSailGeo(w: number, h: number): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(w, h, 8, 8);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const u = (x / w) + 0.5;
+    const v = (y / h) + 0.5;
+    const belly = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 0.32;
+    pos.setZ(i, belly);
+  }
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
+  g.rotateY(Math.PI / 2);
+  return g;
+}
+
+/** Curved rigging stay line between two 3D points. */
+function makeRiggingStayGeo(from: [number, number, number], to: [number, number, number]): THREE.TubeGeometry {
+  const mid: [number, number, number] = [
+    (from[0] + to[0]) / 2,
+    (from[1] + to[1]) / 2 - 0.12,
+    (from[2] + to[2]) / 2,
+  ];
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(...from),
+    new THREE.Vector3(...mid),
+    new THREE.Vector3(...to),
+  ]);
+  return new THREE.TubeGeometry(curve, 10, 0.018, 5, false);
+}
+
+/** Triangular lateen sail for the aft mizzenmast of a 16th-century Manila galleon. */
+function makeLateenSailGeo(len: number, height: number): THREE.ShapeGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(-len * 0.5, 0);
+  s.lineTo(len * 0.45, height);
+  s.lineTo(len * 0.35, -height * 0.15);
+  s.closePath();
+  return new THREE.ShapeGeometry(s);
+}
+
+let cachedGalleonSailTex: THREE.CanvasTexture | null = null;
+function getGalleonCrossSailTexture(): THREE.CanvasTexture {
+  if (cachedGalleonSailTex) return cachedGalleonSailTex;
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    // Warm Ilocos cotton canvas sail
+    ctx.fillStyle = "#F4EBD6";
+    ctx.fillRect(0, 0, 256, 256);
+    // Subtle vertical stitched cloth seams
+    ctx.strokeStyle = "rgba(120, 95, 65, 0.18)";
+    ctx.lineWidth = 2;
+    for (let x = 32; x < 256; x += 32) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+    }
+    // Bold crimson Cross of Burgundy (Cruz de Borgoña) saltire on mainsail
+    ctx.strokeStyle = "#B92B27";
+    ctx.lineWidth = 24;
+    ctx.beginPath();
+    ctx.moveTo(34, 34); ctx.lineTo(222, 222);
+    ctx.moveTo(222, 34); ctx.lineTo(34, 222);
+    ctx.stroke();
+    ctx.fillStyle = "#B92B27";
+    for (const t of [0.26, 0.74]) {
+      const x1 = 34 + 188 * t;
+      const y1 = 34 + 188 * t;
+      ctx.fillRect(x1 - 10, y1 - 18, 20, 12);
+      ctx.fillRect(256 - x1 - 10, y1 + 6, 20, 12);
+    }
+    ctx.strokeStyle = "#1D1D1F";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 248);
+  }
+  cachedGalleonSailTex = new THREE.CanvasTexture(c);
+  cachedGalleonSailTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedGalleonSailTex;
+}
+
 /** Traditional curved Southeast Asian sampan / fishing-boat hull (side-swept double-ended prow). */
 function makeSampanHullGeo(len: number, beam: number, height: number): THREE.ExtrudeGeometry {
   const hl = len / 2;
@@ -157,6 +273,26 @@ const SingleProp: React.FC<{
 
   const shipHullGeo = useMemo(() => (prop.type === "ship" ? makeShipHullGeo(3.8, 1.32, 0.66) : null), [prop.type]);
   const shipKeelGeo = useMemo(() => (prop.type === "ship" ? makeShipHullGeo(3.65, 1.24, 0.24) : null), [prop.type]);
+  const isHistoricEra = era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern";
+  const galleonHullGeo = useMemo(() => (prop.type === "ship" && isHistoricEra ? makeGalleonSideHullGeo() : null), [prop.type, isHistoricEra]);
+  const galleonMainSailGeo = useMemo(() => (prop.type === "ship" && isHistoricEra ? makeBillowingSailGeo(1.85, 1.25) : null), [prop.type, isHistoricEra]);
+  const galleonTopSailGeo = useMemo(() => (prop.type === "ship" && isHistoricEra ? makeBillowingSailGeo(1.32, 0.84) : null), [prop.type, isHistoricEra]);
+  const galleonSpritSailGeo = useMemo(() => (prop.type === "ship" && isHistoricEra ? makeBillowingSailGeo(0.9, 0.62) : null), [prop.type, isHistoricEra]);
+  const galleonLateenGeo = useMemo(() => (prop.type === "ship" && isHistoricEra ? makeLateenSailGeo(1.5, 1.15) : null), [prop.type, isHistoricEra]);
+  const galleonCrossTex = useMemo(() => (prop.type === "ship" && isHistoricEra ? getGalleonCrossSailTexture() : null), [prop.type, isHistoricEra]);
+  const galleonStays = useMemo(
+    () =>
+      prop.type === "ship" && isHistoricEra
+        ? [
+            makeRiggingStayGeo([2.95, 1.85, 0], [1.15, 3.65, 0]),
+            makeRiggingStayGeo([1.15, 3.65, 0], [0.05, 4.45, 0]),
+            makeRiggingStayGeo([0.05, 4.45, 0], [-1.25, 3.75, 0]),
+            makeRiggingStayGeo([0.05, 3.5, 0], [-0.45, 1.05, 0.68]),
+            makeRiggingStayGeo([0.05, 3.5, 0], [-0.45, 1.05, -0.68]),
+          ]
+        : [],
+    [prop.type, isHistoricEra],
+  );
   const sampanGeo = useMemo(() => (prop.type === "fishing-boat" ? makeSampanHullGeo(3.4, 1.15, 0.5) : null), [prop.type]);
   const trophyGeo = useMemo(() => (prop.type === "trophy" ? makeTrophyCupGeo() : null), [prop.type]);
   const merlionBodyGeo = useMemo(() => (prop.type === "merlion" ? makeMerlionBodyGeo() : null), [prop.type]);
@@ -164,14 +300,17 @@ const SingleProp: React.FC<{
   const houseRoofGeo = useMemo(() => (prop.type === "house" ? makeGableRoofGeo(3.05, 1.15, 2.48) : null), [prop.type]);
 
   // Real buoyancy physics for water vessels (sample the same wave field as Water3D).
+  // When prop.y is explicitly set (e.g. a hero galleon aligned so characters stand on its waist deck),
+  // honour prop.y and damp rocking to a gentle swell so characters never clip through the deck.
   const isBoat = prop.type === "ship" || prop.type === "fishing-boat" || prop.type === "wooden-skiff" || prop.type === "warship";
   const wave = isBoat ? waterWaveAt(prop.x, prop.z, tSec, 0.09) : null;
+  const waveScale = isBoat && prop.y !== undefined ? 0.12 : 1;
 
   // Airborne hover & gentle banking for aircraft & satellites.
   const isAirborne = prop.type === "airplane" || prop.type === "fighter-jet" || prop.type === "helicopter" || prop.type === "satellite";
   const airHoverY = isAirborne ? (prop.type === "satellite" ? 4.4 : 3.6) + Math.sin(tSec * 2.1 + prop.x) * 0.16 : 0;
   const airBank = isAirborne ? Math.sin(tSec * 1.4 + prop.z) * 0.08 : 0;
-  const baseY = isBoat ? -0.52 + (wave?.y ?? 0) : (prop.y ?? 0) + airHoverY;
+  const baseY = isBoat ? (prop.y ?? -0.52) + (wave?.y ?? 0) * waveScale : (prop.y ?? 0) + airHoverY;
 
   // Subtle wind sway for trees.
   const treeWind = prop.type === "tree" ? Math.sin(tSec * 1.4 + prop.x * 0.7) * 0.032 : 0;
@@ -179,12 +318,12 @@ const SingleProp: React.FC<{
   return (
     <group
       position={[prop.x, baseY, prop.z]}
-      rotation={[wave ? wave.pitch : airBank, prop.rotY ?? 0, wave ? wave.roll : treeWind]}
+      rotation={[wave ? wave.pitch * waveScale : airBank, prop.rotY ?? 0, wave ? wave.roll * waveScale : treeWind]}
       scale={[scale, scale, scale]}
     >
       <Inked>
         {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
-        {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} color={c} frame={frame} fps={fps} />}
+        {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} flagSpec={prop.flagSpec} color={c} frame={frame} fps={fps} />}
 
         {/* Architectural mid-rise building with stone lobby base, entrance awning, cornice, and rooftop HVAC */}
         {prop.type === "building" && (
@@ -302,27 +441,136 @@ const SingleProp: React.FC<{
         )}
 
         {/* Real-life tapered cargo ship hull + bridge + containers + cylindrical smokestack */}
+        {/* Ornate 16th-century Spanish Manila Galleon (pre-1900 eras) OR modern container ship */}
         {prop.type === "ship" && shipHullGeo && shipKeelGeo && (
-          <group>
-            <mesh geometry={shipKeelGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#B91C1C" />
-            </mesh>
-            <mesh geometry={shipHullGeo} position={[0, 0.24, 0]} castShadow receiveShadow>
-              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#334155"} />
-            </mesh>
-            {/* Cargo containers */}
-            <InkBox size={[0.85, 0.52, 0.86]} position={[0.78, 1.16, 0]} color="#D97706" />
-            <InkBox size={[0.85, 0.52, 0.86]} position={[-0.1, 1.16, 0]} color="#2563EB" />
-            {/* Tiered white bridge superstructure + wrap-around windows */}
-            <InkBox size={[1.0, 0.85, 0.96]} position={[-1.08, 1.32, 0]} color="#F1F5F9" />
-            <InkBox size={[0.78, 0.34, 1.04]} position={[-1.02, 1.88, 0]} color="#F8FAFC" />
-            <InkBox size={[0.68, 0.18, 1.08]} position={[-0.98, 1.9, 0]} color="#0F172A" castShadow={false} />
-            {/* Cylindrical angled smokestack */}
-            <mesh position={[-1.25, 2.38, 0]} rotation={[0, 0, 0.14]} castShadow>
-              <cylinderGeometry args={[0.14, 0.18, 0.72, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#DC2626" />
-            </mesh>
-          </group>
+          isHistoricEra && galleonHullGeo && galleonMainSailGeo && galleonTopSailGeo && galleonSpritSailGeo && galleonLateenGeo ? (
+            <group>
+              {/* Sweeping carvel-planked Philippine teak galleon hull with high stern sheer & beakhead prow */}
+              <mesh geometry={galleonHullGeo} position={[0, 0.05, 0]} castShadow receiveShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#6B4226"} />
+              </mesh>
+              {/* Planked wooden waist deck + starboard & port bulwark railings (so characters stand cleanly INSIDE the galleon) */}
+              <InkBox size={[1.98, 0.03, 1.38]} position={[0.1, 0.97, 0]} color="#7D5434" castShadow={false} />
+              <InkBox size={[2.0, 0.22, 0.09]} position={[0.1, 1.09, 0.71]} color={c ?? "#6B4226"} castShadow={false} />
+              <InkBox size={[2.04, 0.05, 0.12]} position={[0.1, 1.21, 0.71]} color="#B68B56" castShadow={false} />
+              <InkBox size={[2.0, 0.28, 0.09]} position={[0.1, 1.12, -0.71]} color={c ?? "#6B4226"} castShadow={false} />
+              <InkBox size={[2.04, 0.05, 0.12]} position={[0.1, 1.27, -0.71]} color="#B68B56" castShadow={false} />
+              {/* 2 dark-oak rubbing wales + golden ornamental trim band along the hull */}
+              <InkBox size={[3.8, 0.11, 1.56]} position={[0.05, 0.48, 0]} color="#3D2412" castShadow={false} />
+              <InkBox size={[3.95, 0.1, 1.58]} position={[0.0, 0.92, 0]} color="#D4A359" castShadow={false} />
+              {/* Row of 5 gunports with tiny protruding bronze cannon muzzles (visible above waterline even on boardable hero scale) */}
+              {[-0.85, -0.35, 0.15, 0.65, 1.15].map((gx, gi) => (
+                <group key={gi} position={[gx, 0.87, 0]}>
+                  <InkBox size={[0.18, 0.14, 1.6]} position={[0, 0, 0]} color="#1D1D1F" castShadow={false} />
+                  <mesh position={[0, 0, 0.84]} rotation={[Math.PI / 2, 0, 0]}>
+                    <cylinderGeometry args={[0.038, 0.046, 0.2, 8]} />
+                    <meshToonMaterial gradientMap={toonGradient(3)} color="#8C6D3B" />
+                  </mesh>
+                  <mesh position={[0, 0, -0.84]} rotation={[Math.PI / 2, 0, 0]}>
+                    <cylinderGeometry args={[0.038, 0.046, 0.2, 8]} />
+                    <meshToonMaterial gradientMap={toonGradient(3)} color="#8C6D3B" />
+                  </mesh>
+                </group>
+              ))}
+              {/* Ornate gilded Sterncastle (Castillo de Popa) cabin windows, gallery balcony & golden stern lantern */}
+              <InkBox size={[0.16, 0.42, 1.06]} position={[-2.14, 1.62, 0]} color="#FDE68A" castShadow={false} />
+              <InkBox size={[0.2, 0.1, 1.24]} position={[-2.16, 1.38, 0]} color="#D4A359" castShadow={false} />
+              <InkBox size={[0.88, 0.12, 1.42]} position={[-1.72, 2.2, 0]} color="#D4A359" castShadow={false} />
+              {/* Glowing golden stern lantern (farol de popa) */}
+              <mesh position={[-2.12, 2.48, 0]} castShadow>
+                <cylinderGeometry args={[0.12, 0.09, 0.34, 8]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#FDE047" emissive="#F59E0B" emissiveIntensity={0.8} />
+              </mesh>
+              <mesh position={[-2.12, 2.72, 0]}>
+                <coneGeometry args={[0.14, 0.18, 8]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#B48A3E" />
+              </mesh>
+              {/* Angled Bowsprit + Golden Figurehead + Spritsail */}
+              <InkBox size={[0.28, 0.24, 0.22]} position={[2.42, 1.22, 0]} color="#E6B84C" castShadow={false} />
+              <mesh position={[2.68, 1.56, 0]} rotation={[0, 0, -1.06]} castShadow>
+                <cylinderGeometry args={[0.04, 0.08, 1.75, 8]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#4A2D18" />
+              </mesh>
+              <mesh geometry={galleonSpritSailGeo} position={[2.75, 1.35, 0]} rotation={[0, -0.5, 0]} castShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#EFE4CC" side={THREE.DoubleSide} />
+              </mesh>
+
+              {/* Fore-mast (Palo Trinquete) + wooden yardarms + billowing square course & topsail */}
+              <mesh position={[1.15, 2.38, 0]} castShadow>
+                <cylinderGeometry args={[0.05, 0.085, 3.0, 8]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#4A2D18" />
+              </mesh>
+              <InkBox size={[0.08, 0.08, 1.55]} position={[1.15, 2.86, 0]} rotation={[0, -0.58, 0]} color="#3D2412" castShadow={false} />
+              <InkBox size={[0.07, 0.07, 1.15]} position={[1.15, 3.6, 0]} rotation={[0, -0.58, 0]} color="#3D2412" castShadow={false} />
+              <mesh geometry={galleonTopSailGeo} position={[1.22, 2.48, 0]} rotation={[0, -0.58, 0]} castShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4EBD6" side={THREE.DoubleSide} />
+              </mesh>
+              <mesh geometry={galleonTopSailGeo} position={[1.2, 3.3, 0]} rotation={[0, -0.58, 0]} scale={[0.78, 0.72, 1]} castShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#EFE4CC" side={THREE.DoubleSide} />
+              </mesh>
+
+              {/* Main-mast (Palo Mayor) — tallest mast, crow's nest, yardarms, Cross of Burgundy mainsail, topsail & crimson pennon */}
+              <mesh position={[0.05, 2.88, 0]} castShadow>
+                <cylinderGeometry args={[0.06, 0.1, 4.35, 8]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#4A2D18" />
+              </mesh>
+              <mesh position={[0.05, 3.55, 0]} castShadow>
+                <cylinderGeometry args={[0.26, 0.18, 0.24, 10]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#5B361C" />
+              </mesh>
+              <InkBox size={[0.09, 0.09, 2.05]} position={[0.05, 3.16, 0]} rotation={[0, -0.58, 0]} color="#3D2412" castShadow={false} />
+              <InkBox size={[0.07, 0.07, 1.45]} position={[0.05, 4.24, 0]} rotation={[0, -0.58, 0]} color="#3D2412" castShadow={false} />
+              <mesh geometry={galleonMainSailGeo} position={[0.14, 2.6, 0]} rotation={[0, -0.58, 0]} castShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} map={galleonCrossTex ?? undefined} color="#FFFFFF" side={THREE.DoubleSide} />
+              </mesh>
+              <mesh geometry={galleonTopSailGeo} position={[0.12, 3.94, 0]} rotation={[0, -0.58, 0]} scale={[0.94, 0.88, 1]} castShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4EBD6" side={THREE.DoubleSide} />
+              </mesh>
+              {/* Crimson imperial pennon streaming from mainmast peak */}
+              <InkBox size={[0.92, 0.18, 0.03]} position={[-0.42, 4.95, 0]} color="#C83E2B" castShadow={false} />
+
+              {/* Mizzen-mast (Palo de Mesana) atop sterncastle with angled lateen yard & triangular lateen sail */}
+              <mesh position={[-1.25, 2.95, 0]} castShadow>
+                <cylinderGeometry args={[0.045, 0.07, 2.15, 8]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#4A2D18" />
+              </mesh>
+              <mesh position={[-1.22, 3.1, 0.05]} rotation={[0, 0, 0.62]} castShadow>
+                <cylinderGeometry args={[0.03, 0.035, 1.95, 6]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#3D2412" />
+              </mesh>
+              <mesh geometry={galleonLateenGeo} position={[-1.25, 2.88, 0.06]} castShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4EBD6" side={THREE.DoubleSide} />
+              </mesh>
+
+              {/* Abaca standing rigging stays */}
+              {galleonStays.map((sg, si) => (
+                <mesh key={si} geometry={sg}>
+                  <meshBasicMaterial color="#3A281A" />
+                </mesh>
+              ))}
+            </group>
+          ) : (
+            <group>
+              <mesh geometry={shipKeelGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#B91C1C" />
+              </mesh>
+              <mesh geometry={shipHullGeo} position={[0, 0.24, 0]} castShadow receiveShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#334155"} />
+              </mesh>
+              {/* Cargo containers */}
+              <InkBox size={[0.85, 0.52, 0.86]} position={[0.78, 1.16, 0]} color="#D97706" />
+              <InkBox size={[0.85, 0.52, 0.86]} position={[-0.1, 1.16, 0]} color="#2563EB" />
+              {/* Tiered white bridge superstructure + wrap-around windows */}
+              <InkBox size={[1.0, 0.85, 0.96]} position={[-1.08, 1.32, 0]} color="#F1F5F9" />
+              <InkBox size={[0.78, 0.34, 1.04]} position={[-1.02, 1.88, 0]} color="#F8FAFC" />
+              <InkBox size={[0.68, 0.18, 1.08]} position={[-0.98, 1.9, 0]} color="#0F172A" castShadow={false} />
+              {/* Cylindrical angled smokestack */}
+              <mesh position={[-1.25, 2.38, 0]} rotation={[0, 0, 0.14]} castShadow>
+                <cylinderGeometry args={[0.14, 0.18, 0.72, 12]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#DC2626" />
+              </mesh>
+            </group>
+          )
         )}
 
         {/* Traditional 1950s wooden Southeast Asian sampan / fishing boat with curved hull & arched roof */}

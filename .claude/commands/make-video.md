@@ -9,4 +9,4 @@ Always ask the owner **"Which channel is this video for?"** first (channels from
 
 Read `.agents/skills/make-video/SKILL.md` and follow it as the coordinator, using these arguments as the topic (or `--resume <slug>`).
 
-In Claude Code, run each role as a subagent with the Agent tool: `subagent_type` is the role name (`researcher`, `scriptwriter`, `art-director`, `scene-director`, `scene-reviewer`, `publisher`). They are defined in `.claude/agents/`.
+In Claude Code, run each role as a subagent with the Agent tool: `subagent_type` is the role name (`researcher`, `scriptwriter`, `script-auditor`, `art-director`, `scene-director`, `historical-auditor`, `scene-reviewer`, `publisher`). They are defined in `.claude/agents/`.
