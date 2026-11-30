@@ -17,11 +17,10 @@ you: /make-video "the Great Fire of London"
  │
  ├─ ⏸  YOU APPROVE THE SCRIPT  (or ask for changes; it revises and asks again)
  │
- ├─ art-director      2D: locks the palette, strokes and character model sheets (style-bible.md)
+ ├─ art-director      locks the palette, lighting, 3D set motifs and character model sheets (style-bible.md)
  ├─ scene-director    splits the script into shots: template, camera, on-screen text, optional geoMap
- ├─ animator          2D: poses, expressions and motion cues on the stressed words
+ ├─ animator          poses, expressions and motion cues on the stressed words
  ├─ motion-graphics   offline world maps (geoMap), timelines, counters, comparisons, icons
- ├─ illustrator       2D: one full-canvas layered SVG per scene
  ├─ scene-reviewer    3D: checks a contact sheet of every scene against its spoken line
  ├─ audio-engineer    pronunciation, voice chain, sound effects, music ducking
  ├─ publisher         title, description with sources, hashtags, thumbnail text
@@ -32,19 +31,18 @@ videos/wizzy-en/the-great-fire-of-london/script.json
  │
  ▼  npm run video -- videos/wizzy-en/the-great-fire-of-london/script.json
  ▼  npm run qa    -- videos/wizzy-en/the-great-fire-of-london
-the-great-fire-of-london-2d.mp4 + thumbnail.png + upload.txt + qa_report.md
+the-great-fire-of-london.mp4 + thumbnail.png + upload.txt + qa_report.md
 ```
 
 Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit any stage, and an interrupted run can be resumed.
 
 | File | Written by | What's in it |
 |---|---|---|
-| `brief.md` | `npm run new-video` | topic, date, `Mode: 2d/2.5d/3d`, optional `Duration: <N>s`, optional `Host: yes` |
+| `brief.md` | `npm run new-video` | topic, date, `Channel:`, optional `Voice:`, `Format: 16:9`, `Duration: <N>s`, `Style:` and `Host: yes` |
 | `research.md` | researcher | angle, facts with URLs, conflicts, hook ideas |
 | `script.md` | scriptwriter | hook, beats with sources, outro, measured Checks, `Status: draft/approved` |
-| `style-bible.md` | art-director (2D) | palette, stroke rules, character model sheets for this video |
+| `style-bible.md` | art-director | palette, lighting arc, 3D set motifs, character model sheets for this video |
 | `script.json` | scene-director, animator, publisher… | scenes, motion, optional `geoMap`, and upload metadata: the input to the render |
-| `assets/<scene>.svg` | illustrator (2D) | full-canvas vector illustration per scene |
 | `qa_report.md` | `npm run qa` | PASS/WARN/FAIL per check and the claims to verify |
 
 ## The crew
@@ -55,13 +53,13 @@ Each role is a plain Markdown file in `.claude/agents/`. That's where Claude Cod
 |---|---|
 | researcher | Finds one specific angle and 5–10 facts, each backed by a page it actually opened |
 | scriptwriter | Writes the hook and narration in the channel's voice, with inline tags for emphasis and pauses, and measures them with the real voice |
-| art-director | (2D) Locks the visual identity: 60-30-10 palette, stroke hierarchy, character model sheets |
+| art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets |
 | scene-director | Storyboards the script into shots: templates, camera moves, on-screen text |
-| animator | (2D) Choreographs poses, expressions, anticipation and transitions from the preset library |
+| animator | Choreographs poses, expressions, anticipation and transitions from the preset library |
 | motion-graphics | Builds maps, timelines, counters, comparisons, cutouts and icons inside the safe zones |
-| illustrator | (2D) Draws one layered, bold-ink SVG per scene |
-| scene-reviewer | (3D) Checks a contact sheet of every scene against its spoken line |
+| scene-reviewer | Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
+| script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, clear storytelling |
 | publisher | Title, description with sources, hashtags, thumbnail text |
 | qa-reviewer | Runs `npm run qa` and reviews the video like a viewer: hook, dead stretches, loop seam |
 
@@ -173,14 +171,14 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    ```
    /make-video "why the Titanic sank"
    ```
-   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), the visual mode (**2D** is recommended; **2.5D Paper-Diorama** or **3D**), target duration, and whether to include the cartoon host, then researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
-3. **Let it finish:** after approval the crew plans the scenes, draws them and writes the upload text. You **pick the title** from 3 title + thumbnail options (or type your own), then it validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
+   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, and whether to include the cartoon host, then researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
+3. **Let it finish:** after approval the crew plans the 3D scenes and characters and writes the upload text. You **pick the title** from 3 title + thumbnail options (or type your own), then it validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
    npm run video -- videos/<channel>/<slug>/script.json   # MP4 + thumbnail + upload text
    npm run qa -- videos/<channel>/<slug>                  # must pass before you post
    ```
-5. **Post it:** upload `videos/<channel>/<slug>/<slug>-2d.mp4` (or `-2.5d.mp4` / `-3d.mp4`) with `thumbnail.png`, and paste the title, description and hashtags from `upload.txt`.
+5. **Post it:** upload `videos/<channel>/<slug>/<slug>.mp4` with `thumbnail.png`, and paste the title, description and hashtags from `upload.txt`.
 
 In Claude Code, `/new-short "<topic>"` runs all of this end to end, including the render and QA. Interrupted? Run `/make-video --resume <slug>`.
 
@@ -275,7 +273,7 @@ channels/<id>/logo.png        watermark and logo outro (optional)
 
 When a video shows a real person (a senator, a scientist, a historical figure), the researcher links a photo of them under `## Reference images` in `research.md`, and `npm run fetch-refs` saves it into the video's `refs/` folder.
 - The art-director looks at each photo and writes the person's look from it: hair length and style, hairline, exact facial hair, face shape and age. Memory gets these wrong.
-- The illustrator draws from the photo and that description.
+- The scene-director dresses the character (hair, facial hair, eyewear, costume, palette) from that description.
 - The scene-reviewer checks the drawn likeness against the same photo.
 
 People with no authentic image (`none`) are drawn from period sources instead. The photos are only for likeness: they are never traced, put in the video, or committed.
@@ -432,7 +430,7 @@ You get, in `videos/<channel>/<slug>/`:
 
 | File | What it is |
 |---|---|
-| `<slug>-2d.mp4` / `<slug>-3d.mp4` | the video: 1080×1920 (9:16) or 1920×1080 (16:9), 30 fps, voice, word-by-word captions, sound effects, music |
+| `<slug>.mp4` (`<slug>-draft.mp4` for a draft) | the video: 1080×1920 (9:16) or 1920×1080 (16:9), 30 fps, voice, word-by-word captions, sound effects, music |
 | `thumbnail.png` | 1080×1920 (9:16) or 1280×720 (16:9) image: the hero scene still plus the publisher's thumbnail text |
 | `upload.txt` | title, description with sources and hashtags, ready to paste |
 | `render/` | working files and caches (not committed). Change only style, music or templates and the next render skips the voice and timing steps. |
@@ -496,7 +494,7 @@ The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>" [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--mode 2d\|2.5d\|3d] [--duration <seconds>]` | Creates `videos/<channel>/<slug>/brief.md` (default channel and `2d` when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--duration` (10–3600 s) sets a target length other than the 60 s default; limits and word counts scale with it. |
+| `npm run new-video -- "<topic>" [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--duration <seconds>]` | Creates `videos/<channel>/<slug>/brief.md` (default channel and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--duration` (10–3600 s) sets a target length other than the 60 s default; limits and word counts scale with it. |
 | `npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>] "<hook text>"` | Speaks the text with that channel's (or voice's) voice and prints its length in seconds. Durations are cached in `.cache/measure.json`, so re-measuring unchanged text is free |
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
@@ -522,7 +520,7 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 
 | Command | What it does |
 |---|---|
-| `/make-video "<topic>"` | Research → script → your approval → title pick → validated `script.json` (asks channel, voice, 2D/2.5D/3D and host; offers 3 title + thumbnail options) |
+| `/make-video "<topic>"` | Research → script → your approval → title pick → validated `script.json` (asks channel, voice, aspect ratio, duration and host; offers 3 title + thumbnail options) |
 | `/make-video --resume <slug>` | Continues an interrupted video from its files (finds it under `videos/*/<slug>/`) |
 | `/new-short "<topic>" [--host]` | The full pipeline including render and QA |
 | `/render videos/<channel>/<slug>/script.json` | Validate, render, then run QA |
@@ -598,6 +596,18 @@ docs/                                style, script syntax, character bible, asse
 | `video folder is under videos/a/ but its channel is b` | Move the folder to `videos/b/`, or change its `Channel:`. |
 | `npm run video` exits 4 | The ElevenLabs voice would spend credits. Check the listed scenes and re-run with `--spend-credits`. |
 | `pose 'x' isn't drawn by the mascot` (exit 3) | `mascot.poses` in `channel.json` lists a pose the code mascot doesn't have. Use idle, talking, pointing or surprised. |
+
+## Removed tools
+
+Every video now renders with the Three.js pipeline above, so these older tools are gone. Older notes in `docs/superpowers/` and `docs/AUDIT.md` still mention them as history.
+
+| Removed | Replaced by |
+|---|---|
+| Blender, `BLENDER_BIN`, `assets/blender/` (`studio.py`), the `blender-artist` agent, `npm run catalog-models` | Three.js scenes (`scene3d`) rendered inside Remotion; `.glb` props go in `assets/models/` |
+| The 2D SVG `illustrator` agent and per-scene `assets/<scene>.svg` | 2D characters and props drawn in the Three.js scene from `script.json` |
+| 2.5D Paper-Diorama mode and its sticker PNGs | The same Three.js scenes |
+| `--mode 2d\|2.5d\|3d` and `Mode:` in `brief.md`; `<slug>-2d.mp4` / `-3d.mp4` names | `--format 9:16\|16:9`; the video is always `<slug>.mp4` |
+| The old `remotion/mascot/Mascot.tsx` host | The host drawn by `remotion/characters/` from `host.json` |
 
 ## Licenses
 
