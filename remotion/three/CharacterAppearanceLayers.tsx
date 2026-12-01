@@ -1114,24 +1114,46 @@ export const DynamicWeaponLayer: React.FC<{
           <Flat2DPart w={0.22} h={0.26} r={s === "astrolabe" ? 0.11 : 0.04} color={s === "lantern" ? "#FDE68A" : "#E6B84C"} />
         </group>
       )}
-      {(s === "smartphone" || s === "tablet" || s === "laptop" || s === "hologram-pad") && (
-        <group position={[0.06, 0.12, 0]}>
-          <Flat2DPart
-            w={s === "smartphone" ? 0.14 : s === "tablet" ? 0.28 : 0.36}
-            h={s === "smartphone" ? 0.24 : 0.24}
-            r={0.03}
-            color={s === "hologram-pad" ? "#38BDF8" : "#1E293B"}
-          />
-          <Flat2DPart
-            w={s === "smartphone" ? 0.1 : 0.22}
-            h={0.16}
-            r={0.02}
-            color={s === "hologram-pad" ? "#BAE6FD" : "#60A5FA"}
-            outline={false}
-            position={[0, 0, 0.006]}
-          />
-        </group>
-      )}
+      {(s === "smartphone" || s === "tablet" || s === "laptop" || s === "hologram-pad") && (() => {
+        const w = s === "smartphone" ? 0.14 : s === "tablet" ? 0.28 : 0.36;
+        const h = s === "smartphone" ? 0.26 : s === "tablet" ? 0.22 : 0.24;
+        const sw = w - 0.04;
+        const sh = h - 0.05;
+        return (
+          <group position={[0.06, 0.12, 0]}>
+            {/* Outer chassis / bezel */}
+            <Flat2DPart w={w} h={h} r={0.03} color={s === "hologram-pad" ? "#0284C7" : "#1E293B"} />
+            {/* Crisp display screen */}
+            <Flat2DPart
+              w={sw}
+              h={sh}
+              r={0.015}
+              color={s === "hologram-pad" ? "#BAE6FD" : "#F1F5F9"}
+              outline={false}
+              position={[0, 0.004, 0.006]}
+            />
+            {/* Top camera notch / status header bar */}
+            <Flat2DPart
+              w={sw * 0.45}
+              h={0.014}
+              r={0.006}
+              color="#334155"
+              outline={false}
+              position={[0, sh / 2 - 0.008, 0.01]}
+            />
+            {/* Miniature UI content lines & accent card on screen */}
+            <Flat2DPart w={sw * 0.72} h={0.022} r={0.006} color="#2563EB" outline={false} position={[0, 0.025, 0.01]} />
+            <Flat2DPart w={sw * 0.65} h={0.014} r={0.005} color="#94A3B8" outline={false} position={[-sw * 0.04, -0.008, 0.01]} />
+            <Flat2DPart w={sw * 0.48} h={0.014} r={0.005} color="#94A3B8" outline={false} position={[-sw * 0.12, -0.032, 0.01]} />
+            {/* Bottom home indicator bar */}
+            <Flat2DPart w={sw * 0.36} h={0.01} r={0.004} color="#475569" outline={false} position={[0, -sh / 2 + 0.012, 0.01]} />
+            {/* Hinged keyboard deck for laptop */}
+            {s === "laptop" && (
+              <Flat2DPart w={w + 0.06} h={0.045} r={0.015} color="#475569" position={[0, -h / 2 - 0.02, 0.004]} />
+            )}
+          </group>
+        );
+      })()}
       {s === "laser-tool" && (
         <group position={[0.1, 0.1, 0]} rotation={[0, 0, -0.35]}>
           <Flat2DPart w={0.1} h={0.38} r={0.04} color={col} />
