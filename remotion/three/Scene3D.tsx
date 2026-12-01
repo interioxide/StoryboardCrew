@@ -9,6 +9,7 @@ import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecis
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
+import { Vfx3D } from "./Vfx3D";
 import { Practicals } from "./Practicals";
 import { Dressing } from "./dressing";
 import { moodFor } from "../lib/lighting";
@@ -220,6 +221,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         )}
         {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}
+        {scene3d.vfx && scene3d.vfx.length > 0 && (
+          <Vfx3D vfx={scene3d.vfx} frame={sceneFrame} durationFrames={durationFrames} />
+        )}
         {characters.map((c, i) => {
           if (c === povHidden) return null;
           const gaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));

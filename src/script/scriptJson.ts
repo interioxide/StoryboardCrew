@@ -448,6 +448,37 @@ export const EnvPaletteSchema = z.object({
   flora: z.enum(["temperate", "tropical", "pine", "arid", "none"]).optional(),
 });
 
+export const VFX_3D_KINDS = [
+  "explosion", "splash", "lightning", "sparks", "fire", "smoke",
+  "muzzle-flash", "shockwave", "confetti", "particles",
+] as const;
+
+/** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
+export const Vfx3dSchema = z.object({
+  kind: z.enum(VFX_3D_KINDS),
+  pos: z.tuple([z.number().min(-16).max(16), z.number().min(-2).max(12), z.number().min(-16).max(16)]),
+  /** Scene progress (0..1) when the effect starts (default 0). */
+  atPct: z.number().min(0).max(1).optional(),
+  /** Or: 0-based narration word index (tags excluded) when the effect fires; resolved to atPct in plan.ts. */
+  atWord: z.number().int().min(0).optional(),
+  /** Scene fraction the effect stays active (defaults to ~0.24 for bursts, 1.0 for sustained effects). */
+  durationPct: z.number().min(0.05).max(1).optional(),
+  scale: z.number().min(0.2).max(4).default(1).optional(),
+  color: hexColor.optional(),
+  /** Optional secondary color for dual-tone modular particle effects (e.g. embers, petals, magic wisps). */
+  secondaryColor: hexColor.optional(),
+  /** Modular particle geometry when kind === "particles". */
+  particleShape: z.enum(["sphere", "box", "cone", "plane", "ring", "star"]).optional(),
+  /** Modular particle motion pattern when kind === "particles". */
+  motion: z.enum(["burst", "rise", "fall", "swirl", "stream", "pulse"]).optional(),
+  /** Number of emitted particles when kind === "particles" (default 12). */
+  count: z.number().int().min(4).max(32).optional(),
+  /** Spatial spread radius in metres when kind === "particles" (default 1.6). */
+  spread: z.number().min(0.2).max(6).optional(),
+  /** Adds a subtle colored pointLight glow when true. */
+  glow: z.boolean().optional(),
+});
+
 export const Scene3dSchema = z.object({
   ground: GroundModuleSchema.optional(),
   water: WaterModuleSchema.optional(),
@@ -476,6 +507,8 @@ export const Scene3dSchema = z.object({
   practicals: z.array(PracticalLightSchema).max(4).optional(),
   /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
   dressing: z.array(DressingItemSchema).max(16).optional(),
+  /** Up to 10 world-space 3D visual effects (explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti). */
+  vfx: z.array(Vfx3dSchema).max(10).optional(),
   accentColor: hexColor.optional(),
   /** Optional dynamic environment palette overrides (sky, ground, fog, walls, water) for any era or region. */
   envPalette: EnvPaletteSchema.optional(),
@@ -546,6 +579,7 @@ export const SceneSchema = z.object({
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
     "sparkle", "sweat", "heart_pop", "explosion", "splash", "smear_frame", "impact_flash",
+    "lightning", "sparks",
   ])).optional(),
   cutout: CutoutSpecSchema.optional(),
   rehook: z.boolean().optional(),
@@ -603,5 +637,6 @@ export type Shot3dSpec = z.infer<typeof Shot3dSchema>;
 export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
+export type Vfx3dSpec = z.infer<typeof Vfx3dSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

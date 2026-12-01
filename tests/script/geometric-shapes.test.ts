@@ -4,7 +4,11 @@ import {
   SetPiecePartSchema,
   SHAPE_2D_KINDS,
   SET_PIECE_SHAPES,
+  VFX_3D_KINDS,
+  Vfx3dSchema,
+  SceneSchema,
 } from "../../src/script/scriptJson.js";
+import { resolveShotTimes } from "../../src/render/plan.js";
 import { buildPrimitive2DShape, parsePath2D } from "../../remotion/lib/shape2d.js";
 
 describe("2D character geometric shape engine", () => {
@@ -174,5 +178,47 @@ describe("3D SetPiece geometric shape & material engine", () => {
       repeat: { count: 5, step: [0.5, 0, 0] },
     });
     expect(pikeRow.repeat?.count).toBe(5);
+  });
+
+  it("validates all 10 3D VFX kinds including modular particles, resolves vfx.atWord to atPct, and supports lightning/sparks in scene.fx", () => {
+    expect(VFX_3D_KINDS).toHaveLength(10);
+    for (const kind of VFX_3D_KINDS) {
+      const parsed = Vfx3dSchema.parse({ kind, pos: [1.5, 0.8, -2.0], atWord: 2, scale: 1.2 });
+      expect(parsed.kind).toBe(kind);
+    }
+
+    const customParticles = Vfx3dSchema.parse({
+      kind: "particles",
+      pos: [0, 1.2, -2],
+      particleShape: "plane",
+      motion: "swirl",
+      count: 20,
+      spread: 2.5,
+      color: "#F472B6",
+      secondaryColor: "#FBCFE8",
+      glow: true,
+    });
+    expect(customParticles.motion).toBe("swirl");
+    expect(customParticles.count).toBe(20);
+
+    const resolved = resolveShotTimes(
+      {
+        vfx: [{ kind: "lightning", pos: [0, 0, -4] as [number, number, number], atWord: 1 } as {
+          kind: string;
+          pos: [number, number, number];
+          atWord?: number;
+          atPct?: number;
+        }],
+      },
+      [{ startMs: 0 }, { startMs: 1000 }],
+      48,
+      24,
+    );
+    expect(resolved.vfx?.[0]?.atPct).toBeCloseTo(24 / 47, 4);
+    expect(resolved.vfx?.[0]?.atWord).toBeUndefined();
+
+    const fxOptions = SceneSchema.shape.fx.unwrap().element.options;
+    expect(fxOptions).toContain("lightning");
+    expect(fxOptions).toContain("sparks");
   });
 });
