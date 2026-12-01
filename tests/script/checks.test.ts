@@ -225,7 +225,7 @@ test("sceneWarnings flags a character standing inside a tall set-piece part, and
   const j = okJson();
   const s = j.scenes.find((x: any) => x.role === "body");
   s.scene3d = {
-    environment: "stage", lighting: "day", camera: "static",
+    ground: { kind: "cobble" }, lighting: "day", camera: "static",
     setPieces: [{ name: "bench", pos: [0, 0, 0], parts: [{ shape: "box", size: [4, 0.9, 1], pos: [0, 0.45, 0], color: "#AAAAAA" }] }],
   };
   s.characters = [
@@ -239,7 +239,7 @@ test("sceneWarnings flags a character standing inside a tall set-piece part, and
 test("prop-ecu needs focusDressing pointing at a dressing item", () => {
   const set = (j: any, extra: object) => {
     const s = j.scenes.find((x: any) => x.role === "body");
-    s.scene3d = { environment: "office", lighting: "day", camera: "prop-ecu", dressing: [{ kind: "clock", pos: [0, 3, -8], text: "3:00" }], ...extra };
+    s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "prop-ecu", dressing: [{ kind: "clock", pos: [0, 3, -8], text: "3:00" }], ...extra };
   };
   has(jsonErrs(j => set(j, {})), /prop-ecu needs focusDressing/);
   has(jsonErrs(j => set(j, { focusDressing: 3 })), /focusDressing 3 is not a dressing item/);
@@ -250,7 +250,7 @@ test("sceneWarnings flags a 3D scene that holds one shot for more than 3 s", asy
   const { sceneWarnings } = await import("../../src/script/checks.js");
   const j = okJson();
   const s = j.scenes.find((x: any) => x.role === "body");
-  s.scene3d = { environment: "office", lighting: "day", camera: "dolly-in" };
+  s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in" };
   s.narration = Array.from({ length: 18 }, (_, i) => `word${i}`).join(" "); // 18 words / 3 wps = 6 s
   const w = sceneWarnings(j, { wordsPerSecond: 3 });
   expect(w).toContainEqual(`scene ${s.id}: 6.0s with no shot change (target ≤ 3s)`);
@@ -263,9 +263,9 @@ test("sceneWarnings flags wide orbits in single-wall indoor sets", async () => {
   const j = okJson();
   const s = j.scenes.find((x: any) => x.role === "body");
   s.narration = "one two three";
-  s.scene3d = { environment: "office", lighting: "day", camera: "orbit-reveal" };
-  expect(sceneWarnings(j)).toContainEqual(`scene ${s.id}: camera orbit-reveal shows the open sides of the indoor "office" set; use it outdoors or pick orbit-left/orbit-right/arc-push`);
-  s.scene3d.environment = "city";
+  s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "orbit-reveal" };
+  expect(sceneWarnings(j)).toContainEqual(`scene ${s.id}: camera orbit-reveal shows the open sides of the indoor room enclosure; use it outdoors or pick orbit-left/orbit-right/arc-push`);
+  s.scene3d.enclosure = { type: "open" };
   expect(sceneWarnings(j).filter(w => w.includes("open sides"))).toEqual([]);
 });
 
@@ -275,7 +275,7 @@ test("the shot-length warning measures the longest shot once a scene has cuts", 
   const s = j.scenes.find((x: any) => x.role === "body");
   s.narration = Array.from({ length: 18 }, (_, i) => `w${i}`).join(" "); // 6 s at 3 wps
   const shotWarn = () => sceneWarnings(j, { wordsPerSecond: 3 }).filter(m => m.startsWith(`scene ${s.id}:`) && /shot change/.test(m));
-  s.scene3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "static" }] };
+  s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "static" }] };
   expect(shotWarn()).toEqual([]);
   s.scene3d.shots = [{ atWord: 3, camera: "static" }]; // cut at 1 s → second shot 5 s
   expect(shotWarn()).toEqual([`scene ${s.id}: 5.0s with no shot change (target ≤ 3s)`]);
@@ -284,7 +284,7 @@ test("the shot-length warning measures the longest shot once a scene has cuts", 
 test("a shot's followTarget must name a character in the scene", () => {
   has(jsonErrs(j => {
     const s = j.scenes.find((x: any) => x.role === "body");
-    s.scene3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "close-up-push", followTarget: "ghost" }] };
+    s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "close-up-push", followTarget: "ghost" }] };
     s.characters = [{ id: "hero", role: "citizen" }];
   }), /shot 1 followTarget "ghost" is not a character/);
 });
@@ -292,7 +292,7 @@ test("a shot's followTarget must name a character in the scene", () => {
 test("a prop-ecu cut also needs focusDressing", () => {
   has(jsonErrs(j => {
     const s = j.scenes.find((x: any) => x.role === "body");
-    s.scene3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "prop-ecu" }] };
+    s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "prop-ecu" }] };
   }), /prop-ecu needs focusDressing/);
 });
 
@@ -301,7 +301,7 @@ test("the indoor wide-orbit warning also covers cuts", async () => {
   const j = okJson();
   const s = j.scenes.find((x: any) => x.role === "body");
   s.narration = "one two three";
-  s.scene3d = { environment: "lab", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "spiral-crane" }] };
+  s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "spiral-crane" }] };
   expect(sceneWarnings(j).some(w => w.includes("camera spiral-crane shows the open sides"))).toBe(true);
 });
 
@@ -337,11 +337,15 @@ test("fiction mode allows script.md and script.json without web sources or resea
   expect(checkScriptJson(j, { channel, templates, scriptMd: md, researchMd: "", mode: "fiction" })).toEqual([]);
 });
 
-test("custom modular environment accepts full envPalette and up to 14 setPieces", () => {
+test("modular scene3d accepts ground, water, enclosure, backdrop, weather, envPalette, and up to 14 setPieces", () => {
   expect(jsonErrs(j => {
     const s = j.scenes.find((x: any) => x.role === "body");
     s.scene3d = {
-      environment: "custom",
+      ground: { kind: "dirt", color: "#7A5C3E", accent: "#4A3525" },
+      water: { layout: "river-bank", shallowColor: "#3A5F5E", deepColor: "#1D3236", waveAmp: 0.05 },
+      enclosure: { type: "open" },
+      backdrop: "palms",
+      weather: "mist",
       era: "renaissance",
       lighting: "golden",
       camera: "dolly-in",
@@ -350,7 +354,6 @@ test("custom modular environment accepts full envPalette and up to 14 setPieces"
         skyBottom: "#F4B942",
         groundColor: "#7A5C3E",
         groundAccent: "#4A3525",
-        wallColor: "#8C7D6B",
         flora: "tropical",
       },
       setPieces: Array.from({ length: 12 }, (_, i) => ({

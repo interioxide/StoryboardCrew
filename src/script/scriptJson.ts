@@ -78,7 +78,7 @@ export const SHAPE_2D_KINDS = [
 ] as const;
 
 export const CharacterCustomAccentSchema = z.object({
-  anchor: z.enum(["head", "torso", "left-hand", "right-hand", "back", "waist", "left-foot", "right-foot"]),
+  anchor: z.enum(["head", "torso", "left-arm", "right-arm", "left-hand", "right-hand", "back", "waist", "left-foot", "right-foot"]),
   shape: z.enum(SHAPE_2D_KINDS),
   size: z.tuple([z.number().positive().max(1.6), z.number().positive().max(1.6)]).default([0.3, 0.3]),
   offset: z.tuple([z.number().min(-1.2).max(1.2), z.number().min(-1.2).max(1.2)]).default([0, 0]),
@@ -94,7 +94,7 @@ export const CharacterCustomAccentSchema = z.object({
   /** Custom 2D polygon vertices [[x, y], ...] (clamped [-1.2..1.2]) when shape === "polygon". */
   points: z.array(z.tuple([z.number().min(-1.2).max(1.2), z.number().min(-1.2).max(1.2)])).min(3).max(16).optional(),
   /** Safe SVG path commands (M, L, Q, C, Z) in local anchor units when shape === "path". */
-  path: z.string().min(3).max(400).optional(),
+  path: z.string().min(3).max(800).optional(),
   /** Draws both left and mirrored right sides automatically. */
   mirrorX: z.boolean().optional(),
   /** Depth relative to the anchor slot ("behind" for capes/wings/hair, "front" for crests/collars). */
@@ -281,8 +281,8 @@ export const Prop3dSchema = z.object({
 });
 
 export const SET_PIECE_SHAPES = [
-  "box", "cylinder", "cone", "arch", "sphere", "sign",
-  "wedge", "gable-roof", "dome", "pyramid", "capsule", "ring",
+  "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
+  "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
   "torus", "prism", "extrude-path", "lathe", "tube",
 ] as const;
 
@@ -299,6 +299,12 @@ export const SetPiecePartSchema = z.object({
   rotX: z.number().min(-6.3).max(6.3).optional(),
   rotY: z.number().min(-6.3).max(6.3).optional(),
   rotZ: z.number().min(-6.3).max(6.3).optional(),
+  /** Optional top-to-bottom scale ratio for tapered cylinders (e.g. 0.4 for cannon/trunk/chimney) or hip-roof ridge width. */
+  topScale: z.number().min(0.05).max(3).optional(),
+  /** Optional edge bevel radius for rounded-box, prism, and extrude-path. */
+  bevel: z.number().min(0.01).max(0.5).optional(),
+  /** Number of treads when shape === "stairs" (default 5). */
+  steps: z.number().int().min(2).max(16).optional(),
   color: hexColor,
   emissive: hexColor.optional(),
   material: z.enum(["matte", "wood", "stone", "metal", "glass", "fabric", "thatch", "water"]).optional(),
@@ -311,7 +317,7 @@ export const SetPiecePartSchema = z.object({
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
   points3d: z.array(z.tuple([z.number().min(-16).max(16), z.number().min(-4).max(16), z.number().min(-16).max(16)])).min(2).max(12).optional(),
   /** Safe SVG path string (M, L, Q, C, Z) extruded to depth size[2] when shape === "extrude-path". */
-  path: z.string().min(3).max(400).optional(),
+  path: z.string().min(3).max(800).optional(),
   /** Automatically mirrors this part across local X (twin towers, wing fins, pillars, eaves). */
   mirrorX: z.boolean().optional(),
   /** Repeats this part along a 3D step (colonnades, palisades, stairs, window rows, pike arrays). */
@@ -391,20 +397,44 @@ export const Shot3dSchema = z.object({
   message: "a shot needs exactly one of atPct or atWord",
 });
 
-export const SCENE_ENVIRONMENTS = [
-  "city", "road", "courtroom", "office", "lab", "harbor",
-  "historic-town", "data-center", "diner", "map-ocean", "stage",
-  "beach", "palace", "flooded-street", "mountain", "fantasy",
-  "basilica", "dungeon", "riverbank", "castle-hall", "cemetery",
-  "custom",
-] as const;
+export const GroundModuleSchema = z.object({
+  kind: z.enum(["asphalt", "cobble", "wood", "tile", "sand", "grass", "dirt"]).default("cobble"),
+  color: hexColor.optional(),
+  accent: hexColor.optional(),
+});
+
+export const WaterModuleSchema = z.object({
+  layout: z.enum(["none", "ocean-front", "river-bank", "horizon", "full"]).default("none"),
+  shallowColor: hexColor.optional(),
+  deepColor: hexColor.optional(),
+  waveAmp: z.number().min(0).max(0.25).optional(),
+});
+
+export const EnclosureModuleSchema = z.object({
+  type: z.enum(["open", "room"]).default("open"),
+  wallColor: hexColor.optional(),
+  trimColor: hexColor.optional(),
+  archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
+  windows: z.enum(["none", "stained-glass", "tall", "shuttered"]).default("none"),
+  ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
+});
+
+export const BackdropModuleSchema = z.enum([
+  "none", "mountains", "skyline", "town", "forest", "palms", "crystals",
+]);
+
+export const WeatherModuleSchema = z.enum(["none", "rain", "snow", "ash", "mist"]);
 
 export const SCENE_ERAS = [
   "ancient", "medieval", "renaissance", "early-modern", "vintage", "modern", "futuristic",
 ] as const;
 
 export type SceneEra = (typeof SCENE_ERAS)[number];
-export type SceneEnvironment = (typeof SCENE_ENVIRONMENTS)[number];
+export type GroundModuleSpec = z.infer<typeof GroundModuleSchema>;
+export type WaterModuleSpec = z.infer<typeof WaterModuleSchema>;
+export type EnclosureModuleSpec = z.infer<typeof EnclosureModuleSchema>;
+export type BackdropModule = z.infer<typeof BackdropModuleSchema>;
+export type WeatherModule = z.infer<typeof WeatherModuleSchema>;
 
 export const EnvPaletteSchema = z.object({
   skyTop: hexColor.optional(),
@@ -419,7 +449,11 @@ export const EnvPaletteSchema = z.object({
 });
 
 export const Scene3dSchema = z.object({
-  environment: z.enum(SCENE_ENVIRONMENTS),
+  ground: GroundModuleSchema.optional(),
+  water: WaterModuleSchema.optional(),
+  enclosure: EnclosureModuleSchema.optional(),
+  backdrop: BackdropModuleSchema.optional(),
+  weather: WeatherModuleSchema.optional(),
   lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
   camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */

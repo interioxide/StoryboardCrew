@@ -1,4 +1,4 @@
-import type { CharacterSpec, DressingKind, PracticalLightSpec, Prop3dSpec, SceneEnvironment, SceneEra, ScriptJson } from "./scriptJson.js";
+import type { CharacterSpec, DressingKind, PracticalLightSpec, Prop3dSpec, Scene3dSpec, SceneEra, ScriptJson } from "./scriptJson.js";
 
 /** Chronological ordering of eras for range comparisons. */
 export const ERA_RANK: Record<SceneEra, number> = {
@@ -72,31 +72,10 @@ export function inferEraFromText(text: string): SceneEra | undefined {
 }
 
 /**
- * Earliest era in which a 3D environment is historically accurate.
- * Environments not listed here (e.g. historic-town, palace, basilica, dungeon,
- * riverbank, castle-hall, beach, mountain, map-ocean, stage, fantasy, harbor)
- * are valid across historical eras.
+ * Earliest era in which a modular backdrop is historically accurate.
  */
-const ENV_MIN_ERA: Partial<Record<SceneEnvironment, SceneEra>> = {
-  "data-center": "modern",
-  diner: "vintage",
-  office: "vintage",
-  lab: "vintage",
-  city: "vintage",
-  road: "vintage",
-  "flooded-street": "vintage",
-  courtroom: "early-modern",
-};
-
-const ENV_SUGGESTIONS: Partial<Record<SceneEnvironment, string>> = {
-  courtroom: '"basilica", "castle-hall", or "palace"',
-  city: '"historic-town" or "palace"',
-  road: '"historic-town" or "riverbank"',
-  office: '"castle-hall", "basilica", or "palace"',
-  lab: '"castle-hall" or "historic-town"',
-  diner: '"historic-town" or "castle-hall"',
-  "data-center": '"castle-hall" or "basilica"',
-  "flooded-street": '"riverbank" or "historic-town"',
+const BACKDROP_MIN_ERA: Partial<Record<NonNullable<Scene3dSpec["backdrop"]>, SceneEra>> = {
+  skyline: "vintage",
 };
 
 /** Earliest era in which a 3D prop is historically accurate. */
@@ -277,20 +256,15 @@ export function checkEraAndTime(script: ScriptJson): string[] {
     if (activeEra) {
       const rank = ERA_RANK[activeEra];
 
-      // 1. Environment era & location check
-      const minEnv = ENV_MIN_ERA[s3.environment];
-      if (minEnv && rank < ERA_RANK[minEnv]) {
-        const hint = ENV_SUGGESTIONS[s3.environment] ? ` (use ${ENV_SUGGESTIONS[s3.environment]})` : "";
-        errs.push(`scene ${s.id}: scene3d.environment "${s3.environment}" does not match "${activeEra}" era${hint}`);
+      // 1. Modular backdrop & ground era check
+      if (s3.backdrop) {
+        const minBd = BACKDROP_MIN_ERA[s3.backdrop];
+        if (minBd && rank < ERA_RANK[minBd]) {
+          errs.push(`scene ${s.id}: scene3d.backdrop "${s3.backdrop}" does not match "${activeEra}" era (use "town", "mountains", "forest", or "palms")`);
+        }
       }
-      if (CEMETERY_CUE_RE.test(s.narration) && s3.environment !== "cemetery" && s3.environment !== "basilica") {
-        errs.push(`scene ${s.id}: narration describes a cemetery/exhumation, so scene3d.environment "${s3.environment}" does not match location (use "cemetery" or "basilica")`);
-      }
-      if (rank <= ERA_RANK.renaissance && PRISON_CUE_RE.test(s.narration) && s3.environment !== "dungeon") {
-        errs.push(`scene ${s.id}: narration describes a "${activeEra}" prison/dungeon, so scene3d.environment "${s3.environment}" does not match (use "dungeon")`);
-      }
-      if (rank <= ERA_RANK.renaissance && RIVER_CUE_RE.test(s.narration) && s3.environment === "harbor") {
-        errs.push(`scene ${s.id}: narration describes a "${activeEra}" river, so modern "harbor" pier does not match (use "riverbank")`);
+      if (s3.ground?.kind === "asphalt" && rank < ERA_RANK["early-modern"]) {
+        errs.push(`scene ${s.id}: scene3d.ground.kind "asphalt" is anachronistic for "${activeEra}" era (use "cobble", "dirt", "sand", "grass", or "wood")`);
       }
 
       // 2. Props & historical flags check
@@ -315,8 +289,8 @@ export function checkEraAndTime(script: ScriptJson): string[] {
         if (minDress && rank < ERA_RANK[minDress]) {
           errs.push(`scene ${s.id}: scene3d dressing "${d.kind}" is anachronistic for "${activeEra}" era (requires "${minDress}" or later)`);
         }
-        if (s3.environment === "dungeon" && (d.kind === "window" || d.kind === "door")) {
-          errs.push(`scene ${s.id}: modern "${d.kind}" dressing does not belong in a medieval "dungeon" (dungeon already has its own stone slit window & iron-banded oak door)`);
+        if (s3.enclosure?.type === "room" && s3.enclosure.windows && s3.enclosure.windows !== "none" && d.kind === "window") {
+          errs.push(`scene ${s.id}: redundant "window" dressing when enclosure.windows is already "${s3.enclosure.windows}"`);
         }
       }
 

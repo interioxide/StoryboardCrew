@@ -26,7 +26,7 @@ test("ScriptJsonSchema parses scene3d with setPieces, follow-actor, and 3D chara
   const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
   const extended = structuredClone(base);
   extended.scenes[0].scene3d = {
-    environment: "road",
+    ground: { kind: "cobble" },
     lighting: "noir",
     camera: "follow-actor",
     followTarget: "driver",
@@ -81,13 +81,13 @@ test("scene3d.practicals accepts up to 4 light sources and rejects 5", () => {
   const lamp = { type: "lamp", pos: [1, 1.6, -2] };
   const withN = (n: number) => {
     const j = structuredClone(base);
-    j.scenes[0].scene3d = { environment: "office", lighting: "night", camera: "static", practicals: Array.from({ length: n }, () => lamp) };
+    j.scenes[0].scene3d = { enclosure: { type: "room" }, lighting: "night", camera: "static", practicals: Array.from({ length: n }, () => lamp) };
     return ScriptJsonSchema.safeParse(j).success;
   };
   expect(withN(4)).toBe(true);
   expect(withN(5)).toBe(false);
   const j = structuredClone(base);
-  j.scenes[0].scene3d = { environment: "office", lighting: "night", camera: "static", practicals: [{ type: "flashlight", pos: [0, 1.5, 1], target: [1, 0, 0], color: "#FFF1C1", intensity: 2 }] };
+  j.scenes[0].scene3d = { enclosure: { type: "room" }, lighting: "night", camera: "static", practicals: [{ type: "flashlight", pos: [0, 1.5, 1], target: [1, 0, 0], color: "#FFF1C1", intensity: 2 }] };
   expect(ScriptJsonSchema.safeParse(j).success).toBe(true);
 });
 
@@ -95,7 +95,7 @@ test("characters and reaction beats accept lookAt; scripts without it still pars
   const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
   expect(ScriptJsonSchema.safeParse(base).success).toBe(true);
   const j = structuredClone(base);
-  j.scenes[0].scene3d = { environment: "office", lighting: "day", camera: "static" };
+  j.scenes[0].scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "static" };
   j.scenes[0].characters = [
     { id: "hero", role: "citizen", lookAt: "camera" },
     { id: "boss", role: "executive", lookAt: "hero", reactions: [{ atPct: 0.5, expression: "angry", lookAt: "speaker" }] },
@@ -125,7 +125,7 @@ test("scene3d.shots: up to 4, each with exactly one of atPct/atWord", () => {
   const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
   const withShots = (shots: object[]) => {
     const j = structuredClone(base);
-    j.scenes[0].scene3d = { environment: "office", lighting: "day", camera: "dolly-in", shots };
+    j.scenes[0].scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", shots };
     return ScriptJsonSchema.safeParse(j).success;
   };
   expect(withShots([{ atWord: 3, camera: "close-up-push", shot: "CU" }, { atPct: 0.7, camera: "orbit-left", followTarget: "hero" }])).toBe(true);

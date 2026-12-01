@@ -6,8 +6,11 @@
   "targetDurationSeconds": 60,
   "presentation": "cinematic",
   "voice": "am_fenrir",
-  "hook": { "text": "Why did London's great fire spread so fast across the timber city?", "measuredSeconds": 3.8 },
-  "narrationSeconds": 18.0,
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
   "scenes": [
     {
       "id": "s1",
@@ -15,24 +18,68 @@
       "narration": "Why did London's great fire spread so fast across the timber city?",
       "template": "did-you-know",
       "pose": "surprised",
-      "onScreenText": ["Why so fast?"],
-      "templateProps": { "text": "Why did London's great fire spread so fast?" },
+      "onScreenText": [
+        "Why so fast?"
+      ],
+      "templateProps": {
+        "text": "Why did London's great fire spread so fast?"
+      },
       "scene3d": {
-        "environment": "road",
         "lighting": "golden",
         "camera": "follow-actor",
         "followTarget": "hero",
-        "props": [{ "type": "tree", "x": 3.5, "z": -5, "scale": 1.3 }],
+        "props": [
+          {
+            "type": "tree",
+            "x": 3.5,
+            "z": -5,
+            "scale": 1.3
+          }
+        ],
         "setPieces": [
           {
             "name": "city-sign",
-            "pos": [-3.6, 0, -4],
+            "pos": [
+              -3.6,
+              0,
+              -4
+            ],
             "parts": [
-              { "shape": "cylinder", "size": [0.18, 2.8, 0.18], "pos": [0, 1.4, 0], "color": "#475569" },
-              { "shape": "sign", "size": [2.6, 0.9, 0.12], "pos": [0, 3.0, 0], "color": "#FEF08A", "text": "LONDON 1666" }
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.18,
+                  2.8,
+                  0.18
+                ],
+                "pos": [
+                  0,
+                  1.4,
+                  0
+                ],
+                "color": "#475569"
+              },
+              {
+                "shape": "sign",
+                "size": [
+                  2.6,
+                  0.9,
+                  0.12
+                ],
+                "pos": [
+                  0,
+                  3,
+                  0
+                ],
+                "color": "#FEF08A",
+                "text": "LONDON 1666"
+              }
             ]
           }
-        ]
+        ],
+        "ground": {
+          "kind": "asphalt"
+        }
       },
       "characters": [
         {
@@ -45,10 +92,26 @@
           "prop": "document",
           "position": "center",
           "choreography": [
-            { "atPct": 0, "x": -2.2, "z": 2.4, "mode": "stand" },
-            { "atPct": 1, "x": 1.8, "z": 1.2, "mode": "walk" }
+            {
+              "atPct": 0,
+              "x": -2.2,
+              "z": 2.4,
+              "mode": "stand"
+            },
+            {
+              "atPct": 1,
+              "x": 1.8,
+              "z": 1.2,
+              "mode": "walk"
+            }
           ],
-          "reactions": [{ "atPct": 0.5, "expression": "shocked", "action": "gasp" }]
+          "reactions": [
+            {
+              "atPct": 0.5,
+              "expression": "shocked",
+              "action": "gasp"
+            }
+          ]
         }
       ]
     },
@@ -58,15 +121,39 @@
       "narration": "A dry summer and a strong east wind pushed the flames from roof to roof across the narrow streets.",
       "template": "comparison-split",
       "pose": "talking",
-      "onScreenText": ["Dry summer", "Strong east wind"],
-      "templateProps": { "left": "Timber roofs", "right": "East gale" },
-      "geoMap": {
-        "from": { "lat": 51.5, "lon": -0.1, "zoom": 2 },
-        "to": { "lat": 51.51, "lon": -0.085, "zoom": 6 },
-        "highlightCountries": ["United Kingdom"],
-        "pins": [{ "label": "London", "lat": 51.51, "lon": -0.085 }]
+      "onScreenText": [
+        "Dry summer",
+        "Strong east wind"
+      ],
+      "templateProps": {
+        "left": "Timber roofs",
+        "right": "East gale"
       },
-      "sources": ["https://www.britannica.com/event/Great-Fire-of-London"]
+      "geoMap": {
+        "from": {
+          "lat": 51.5,
+          "lon": -0.1,
+          "zoom": 2
+        },
+        "to": {
+          "lat": 51.51,
+          "lon": -0.085,
+          "zoom": 6
+        },
+        "highlightCountries": [
+          "United Kingdom"
+        ],
+        "pins": [
+          {
+            "label": "London",
+            "lat": 51.51,
+            "lon": -0.085
+          }
+        ]
+      },
+      "sources": [
+        "https://www.britannica.com/event/Great-Fire-of-London"
+      ]
     },
     {
       "id": "s3",
@@ -74,14 +161,22 @@
       "narration": "Follow for more.",
       "template": "call-to-action",
       "pose": "idle",
-      "onScreenText": ["Follow for more"],
-      "templateProps": { "text": "Follow for more." }
+      "onScreenText": [
+        "Follow for more"
+      ],
+      "templateProps": {
+        "text": "Follow for more."
+      }
     }
   ],
   "metadata": {
     "title": "Why London's Great Fire Spread So Fast Across the Timber City",
     "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
-    "hashtags": ["#history", "#london", "#GreatFireOfLondon"],
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
     "thumbnailText": "Four days burning",
     "heroSceneId": "s1"
   }

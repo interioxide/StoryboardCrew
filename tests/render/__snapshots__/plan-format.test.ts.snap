@@ -28,7 +28,10 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
     "characters": [],
     "scene3d": {
       "camera": "orbit-left",
-      "environment": "historic-town",
+      "ground": {
+        "color": "#8C857B",
+        "kind": "cobble",
+      },
       "lighting": "golden",
       "props": [],
       "setPieces": [],
@@ -112,7 +115,10 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
       "role": "hook",
       "scene3d": {
         "camera": "dolly-in",
-        "environment": "historic-town",
+        "ground": {
+          "color": "#8C857B",
+          "kind": "cobble",
+        },
         "lighting": "dramatic",
         "props": [
           {
@@ -620,7 +626,10 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
       "role": "body",
       "scene3d": {
         "camera": "orbit-left",
-        "environment": "historic-town",
+        "ground": {
+          "color": "#8C857B",
+          "kind": "cobble",
+        },
         "lighting": "golden",
         "props": [],
         "setPieces": [],
@@ -922,7 +931,10 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
       "role": "body",
       "scene3d": {
         "camera": "low-angle-push",
-        "environment": "historic-town",
+        "ground": {
+          "color": "#8C857B",
+          "kind": "cobble",
+        },
         "lighting": "night",
         "props": [],
         "setPieces": [],

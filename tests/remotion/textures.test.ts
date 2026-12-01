@@ -9,5 +9,14 @@ test("worldRepeat tiles a texture by real-world metres, not per plane", () => {
 });
 
 test("wood tiles are 2 m (8 planks of 0.25 m) and every ground kind has a tile size", () => {
-  expect(GROUND_TILE_METRES).toEqual({ wood: 2.0, tile: 2.4, cobble: 1.6, asphalt: 4.0, water: 6.0 });
+  expect(GROUND_TILE_METRES).toEqual({
+    wood: 2.0,
+    tile: 2.4,
+    cobble: 1.6,
+    asphalt: 4.0,
+    water: 6.0,
+    sand: 3.5,
+    grass: 3.0,
+    dirt: 3.0,
+  });
 });

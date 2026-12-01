@@ -17,7 +17,7 @@ test("scene3d.dressing accepts 16 items and rejects 17", () => {
   const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
   const withN = (n: number) => {
     const j = structuredClone(base);
-    j.scenes[0].scene3d = { environment: "office", lighting: "day", camera: "static", dressing: Array.from({ length: n }, (_, i) => ({ kind: "plant", pos: [i - 8, 0, -3] })) };
+    j.scenes[0].scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "static", dressing: Array.from({ length: n }, (_, i) => ({ kind: "plant", pos: [i - 8, 0, -3] })) };
     return ScriptJsonSchema.safeParse(j).success;
   };
   expect(withN(16)).toBe(true);
@@ -27,7 +27,7 @@ test("scene3d.dressing accepts 16 items and rejects 17", () => {
 test("sceneWarnings flags a character standing inside a sofa", () => {
   const j = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
   const s = j.scenes.find((x: any) => x.role === "body");
-  s.scene3d = { environment: "office", lighting: "day", camera: "static", dressing: [{ kind: "sofa", pos: [0, 0, 0] }] };
+  s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "static", dressing: [{ kind: "sofa", pos: [0, 0, 0] }] };
   s.characters = [{ id: "sitter", role: "citizen", x: 0.5, z: 0 }];
   expect(sceneWarnings(j)).toContainEqual(`scene ${s.id}: character "sitter" stands inside set piece "sofa"`);
 });

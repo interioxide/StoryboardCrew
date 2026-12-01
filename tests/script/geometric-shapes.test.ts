@@ -50,11 +50,75 @@ describe("2D character geometric shape engine", () => {
     expect(parsed.mirrorX).toBe(true);
     expect(parsed.repeat?.count).toBe(3);
   });
+  it("supports paths with up to 64 commands and left-arm/right-arm anchors", () => {
+    const segs = Array.from({ length: 30 }, (_, i) => `L ${(i * 0.02).toFixed(2)} ${(i % 2 === 0 ? 0.1 : -0.1).toFixed(2)}`).join(" ");
+    const ornate = parsePath2D(`M -0.4 0 ${segs} Z`, 1.6);
+    expect(ornate).not.toBeNull();
+    expect(ornate!.getPoints(1).length).toBeGreaterThan(28);
+
+    const bracer = CharacterCustomAccentSchema.parse({
+      anchor: "right-arm",
+      shape: "strip",
+      size: [0.16, 0.08],
+      offset: [0, -0.22],
+      color: "#E6B84C",
+    });
+    expect(bracer.anchor).toBe("right-arm");
+  });
 });
 
 describe("3D SetPiece geometric shape & material engine", () => {
-  it("supports all 17 3D shapes with 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
-    expect(SET_PIECE_SHAPES).toHaveLength(17);
+  it("supports all 21 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
+    expect(SET_PIECE_SHAPES).toHaveLength(21);
+
+    const roundedCrate = SetPiecePartSchema.parse({
+      shape: "rounded-box",
+      size: [1.2, 0.9, 0.9],
+      pos: [0, 0.45, 0],
+      bevel: 0.08,
+      color: "#7C5230",
+      material: "wood",
+    });
+    expect(roundedCrate.bevel).toBe(0.08);
+
+    const hipRoof = SetPiecePartSchema.parse({
+      shape: "hip-roof",
+      size: [3.6, 1.3, 2.8],
+      pos: [0, 2.8, 0],
+      topScale: 0.5,
+      color: "#8C3B24",
+      material: "stone",
+    });
+    expect(hipRoof.topScale).toBe(0.5);
+
+    const pagodaRoof = SetPiecePartSchema.parse({
+      shape: "curved-roof",
+      size: [4.0, 1.2, 3.2],
+      pos: [0, 3.2, 0],
+      color: "#334155",
+      material: "stone",
+    });
+    expect(pagodaRoof.shape).toBe("curved-roof");
+
+    const templeStairs = SetPiecePartSchema.parse({
+      shape: "stairs",
+      size: [2.4, 1.2, 2.0],
+      pos: [0, 0.6, 2.0],
+      steps: 6,
+      color: "#94A3B8",
+      material: "stone",
+    });
+    expect(templeStairs.steps).toBe(6);
+
+    const taperedCannon = SetPiecePartSchema.parse({
+      shape: "cylinder",
+      size: [0.32, 1.8, 0.32],
+      pos: [0, 0.8, 0],
+      topScale: 0.55,
+      color: "#475569",
+      material: "metal",
+    });
+    expect(taperedCannon.topScale).toBe(0.55);
 
     const thatchRoof = SetPiecePartSchema.parse({
       shape: "gable-roof",

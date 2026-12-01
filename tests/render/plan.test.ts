@@ -103,10 +103,10 @@ test("buildPlan preserves characters, scene3d, geoMap, and resolves heroScene3d 
   script.scenes[2]!.characters = [{ role: "citizen", expression: "worried", action: "pointing", prop: "none", position: "left" }];
 
   const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null);
-  expect(p.scenes[2]!.scene3d?.environment).toBe("historic-town");
+  expect(p.scenes[2]!.scene3d?.ground?.kind).toBe("cobble");
   expect(p.scenes[2]!.characters).toHaveLength(1);
   expect(p.scenes[0]!.characters).toEqual([]);
-  expect(p.heroScene3d?.scene3d.environment).toBe("historic-town");
+  expect(p.heroScene3d?.scene3d.ground?.kind).toBe("cobble");
   expect(p.heroScene3d?.bgColor).toBe(p.scenes[2]!.bgColor);
   expect(p.heroGeoMap?.highlightCountries).toEqual(["United Kingdom"]);
 });
@@ -115,7 +115,7 @@ test("buildPlan falls back to first body scene3d when heroSceneId is missing or 
   const script = fixtureScript();
   script.metadata.heroSceneId = "does-not-exist";
   const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null);
-  expect(p.heroScene3d?.scene3d.environment).toBe("historic-town");
+  expect(p.heroScene3d?.scene3d.ground?.kind).toBe("cobble");
 });
 
 // --- looping ending: no outro scene → tight last tail + a follow badge over the last ~1.5 s
@@ -188,7 +188,7 @@ test("resolveReactionTimes lands an atWord reaction 4 frames before its word", a
 
 test("resolveShotTimes lands atWord cuts exactly on the word", async () => {
   const { resolveShotTimes } = await import("../../src/render/plan.js");
-  const s3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atWord: 2, camera: "static" }, { atPct: 0.8, camera: "orbit-left" }] } as any;
+  const s3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", shots: [{ atWord: 2, camera: "static" }, { atPct: 0.8, camera: "orbit-left" }] } as any;
   const out = resolveShotTimes(s3d, [{ startMs: 0 }, { startMs: 400 }, { startMs: 900 }], 90, 30);
   expect(out.shots![0]!.atPct).toBeCloseTo(27 / 89, 6);
   expect(out.shots![0]!.atWord).toBeUndefined();

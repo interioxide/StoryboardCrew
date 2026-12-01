@@ -21,9 +21,6 @@ import { Character2D3D } from "./Character2D3D";
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
 const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>(["top-down", "birds-eye", "prop-ecu", "pov"]);
 
-/** Environments with a back wall at z = -8.5 (see Environments.tsx). */
-const INDOOR_ENVIRONMENTS = new Set<Scene3dSpec["environment"]>(["office", "lab", "diner", "courtroom"]);
-
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",
   "chase-actor",
@@ -156,7 +153,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       subject: fit?.subject,
       ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st))) } : {}),
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
-      ...(INDOOR_ENVIRONMENTS.has(scene3d.environment) ? { backWallZ: -8.5 } : {}),
+      ...((scene3d.enclosure?.type === "room" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
       shot: sh.shot,
       handheld: staticMode ? 0 : scene3d.handheld,
       punch: staticMode ? 0 : emphasisPunch(sf, emphasisFrames),
@@ -206,7 +203,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
         <CameraRig pose={pose} />
         <Environment3D
-          environment={scene3d.environment}
+          ground={scene3d.ground}
+          water={scene3d.water}
+          enclosure={scene3d.enclosure}
+          backdrop={scene3d.backdrop}
+          weather={scene3d.weather}
           lighting={scene3d.lighting}
           era={scene3d.era}
           accentColor={scene3d.accentColor}

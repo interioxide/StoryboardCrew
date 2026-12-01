@@ -26,7 +26,7 @@ export function parsePath2D(d: string, clampMax = 12): THREE.Shape | null {
     return Number.isFinite(n) ? clamp(n, clampMax) : null;
   };
 
-  while (i < tokens.length && commands < 24) {
+  while (i < tokens.length && commands < 64) {
     const t = tokens[i]!;
     if (/^[MLQCZmlqcz]$/.test(t)) {
       cmd = t;

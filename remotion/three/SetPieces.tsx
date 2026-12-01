@@ -72,7 +72,7 @@ function makeSignTexture(text: string, bg: string): THREE.CanvasTexture {
 const matTexCache = new Map<string, THREE.CanvasTexture>();
 
 function getProceduralMaterialTex(kind: NonNullable<SetPiecePartSpec["material"]>, color: string): THREE.CanvasTexture | null {
-  if (kind === "matte" || kind === "glass" || kind === "water" || typeof document === "undefined") return null;
+  if (kind === "matte" || kind === "water" || typeof document === "undefined") return null;
   const key = `${kind}:${color}`;
   const hit = matTexCache.get(key);
   if (hit) return hit;
@@ -120,11 +120,37 @@ function getProceduralMaterialTex(kind: NonNullable<SetPiecePartSpec["material"]
     }
   } else if (kind === "metal") {
     const g = ctx.createLinearGradient(0, 0, size, size);
-    g.addColorStop(0, "rgba(255,255,255,0.22)");
-    g.addColorStop(0.5, "rgba(255,255,255,0.02)");
-    g.addColorStop(1, "rgba(0,0,0,0.18)");
+    g.addColorStop(0, "rgba(255,255,255,0.32)");
+    g.addColorStop(0.28, "rgba(255,255,255,0.06)");
+    g.addColorStop(0.52, "rgba(255,255,255,0.26)");
+    g.addColorStop(0.7, "rgba(0,0,0,0.08)");
+    g.addColorStop(1, "rgba(0,0,0,0.22)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
+    // Crisp cartoon diagonal specular band
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.beginPath();
+    ctx.moveTo(size * 0.15, 0);
+    ctx.lineTo(size * 0.34, 0);
+    ctx.lineTo(0, size * 0.34);
+    ctx.lineTo(0, size * 0.15);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === "glass") {
+    const g = ctx.createLinearGradient(0, 0, size, size);
+    g.addColorStop(0, "rgba(255,255,255,0.38)");
+    g.addColorStop(0.45, "rgba(255,255,255,0.08)");
+    g.addColorStop(1, "rgba(186,230,253,0.18)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = "rgba(255,255,255,0.52)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(size * 0.18, size * 0.82);
+    ctx.lineTo(size * 0.82, size * 0.18);
+    ctx.moveTo(size * 0.42, size * 0.88);
+    ctx.lineTo(size * 0.88, size * 0.42);
+    ctx.stroke();
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -157,6 +183,108 @@ function makeGableRoofGeo(w: number, h: number, d: number): THREE.ExtrudeGeometr
   return geo;
 }
 
+function makeRoundedBoxGeo(w: number, h: number, d: number, bevel = 0.08): THREE.ExtrudeGeometry {
+  const b = Math.min(bevel, w * 0.28, h * 0.28, d * 0.28);
+  const iw = Math.max(0.01, w - b * 2);
+  const ih = Math.max(0.01, h - b * 2);
+  const id = Math.max(0.01, d - b * 2);
+  const hw = iw / 2;
+  const hh = ih / 2;
+  const r = Math.min(b, hw, hh);
+  const s = new THREE.Shape();
+  s.moveTo(-hw + r, -hh);
+  s.lineTo(hw - r, -hh);
+  s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  s.lineTo(hw, hh - r);
+  s.quadraticCurveTo(hw, hh, hw - r, hh);
+  s.lineTo(-hw + r, hh);
+  s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  s.lineTo(-hw, -hh + r);
+  s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: id,
+    bevelEnabled: true,
+    bevelThickness: b,
+    bevelSize: b,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -id / 2);
+  return geo;
+}
+
+function makeHipRoofGeo(w: number, h: number, d: number, ridgeFrac = 0.55): THREE.BufferGeometry {
+  const hw = w / 2;
+  const hh = h / 2;
+  const hd = d / 2;
+  const rh = hw * Math.max(0.05, Math.min(0.95, ridgeFrac));
+  // 4 base corners + 2 ridge endpoints
+  const positions = new Float32Array([
+    -hw, -hh,  hd, // 0 front-left
+     hw, -hh,  hd, // 1 front-right
+     hw, -hh, -hd, // 2 back-right
+    -hw, -hh, -hd, // 3 back-left
+    -rh,  hh,   0, // 4 left ridge
+     rh,  hh,   0, // 5 right ridge
+  ]);
+  const indices = [
+    // front slope
+    0, 1, 5, 0, 5, 4,
+    // back slope
+    2, 3, 4, 2, 4, 5,
+    // left hip
+    3, 0, 4,
+    // right hip
+    1, 2, 5,
+    // bottom cap
+    0, 3, 2, 0, 2, 1,
+  ];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  const nonIndexed = geo.toNonIndexed();
+  geo.dispose();
+  nonIndexed.computeVertexNormals();
+  return nonIndexed;
+}
+
+function makeCurvedRoofGeo(w: number, h: number, d: number): THREE.ExtrudeGeometry {
+  // Sweeping concave pagoda / traditional East/SE Asian roof with gently upturned eaves
+  const hw = w / 2;
+  const hh = h / 2;
+  const s = new THREE.Shape();
+  s.moveTo(-hw, -hh + h * 0.14);
+  s.quadraticCurveTo(-hw * 0.42, -hh + h * 0.1, 0, hh);
+  s.quadraticCurveTo(hw * 0.42, -hh + h * 0.1, hw, -hh + h * 0.14);
+  s.lineTo(hw * 0.94, -hh);
+  s.lineTo(-hw * 0.94, -hh);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+  geo.translate(0, 0, -d / 2);
+  return geo;
+}
+
+function makeStairsGeo(w: number, h: number, d: number, steps = 5): THREE.ExtrudeGeometry {
+  // Stepped staircase ascending from front (+d/2, -h/2) to back (-d/2, +h/2) across width w
+  const n = Math.max(2, Math.min(16, Math.round(steps)));
+  const s = new THREE.Shape();
+  const hd = d / 2;
+  const hh = h / 2;
+  s.moveTo(-hd, -hh);
+  s.lineTo(hd, -hh);
+  for (let i = 0; i < n; i++) {
+    const zStart = hd - (i / n) * d;
+    const zEnd = hd - ((i + 1) / n) * d;
+    const yTop = -hh + ((i + 1) / n) * h;
+    s.lineTo(zStart, yTop);
+    s.lineTo(zEnd, yTop);
+  }
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false });
+  geo.translate(0, 0, -w / 2);
+  geo.rotateY(Math.PI / 2);
+  return geo;
+}
+
 const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
   const [w, h, d] = part.size;
   const matKind = part.material ?? "matte";
@@ -174,20 +302,27 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
   );
 
   const customGeo = useMemo(() => {
+    const bevelOpt = part.bevel
+      ? { bevelEnabled: true, bevelThickness: part.bevel, bevelSize: part.bevel, bevelSegments: 2 }
+      : { bevelEnabled: false };
+    if (part.shape === "rounded-box") return makeRoundedBoxGeo(w, h, d, part.bevel ?? 0.08);
     if (part.shape === "wedge") return makeWedgeGeo(w, h, d);
     if (part.shape === "gable-roof") return makeGableRoofGeo(w, h, d);
+    if (part.shape === "hip-roof") return makeHipRoofGeo(w, h, d, part.topScale ?? 0.55);
+    if (part.shape === "curved-roof") return makeCurvedRoofGeo(w, h, d);
+    if (part.shape === "stairs") return makeStairsGeo(w, h, d, part.steps ?? 5);
     if (part.shape === "prism" && part.points && part.points.length >= 3) {
       const s = new THREE.Shape();
       part.points.forEach(([px, py], i) => (i === 0 ? s.moveTo(px, py) : s.lineTo(px, py)));
       s.closePath();
-      const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+      const geo = new THREE.ExtrudeGeometry(s, { depth: d, ...bevelOpt });
       geo.translate(0, 0, -d / 2);
       return geo;
     }
     if (part.shape === "extrude-path" && part.path) {
       const s = parsePath2D(part.path, 12);
       if (!s) return null;
-      const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+      const geo = new THREE.ExtrudeGeometry(s, { depth: d, ...bevelOpt });
       geo.translate(0, 0, -d / 2);
       return geo;
     }
@@ -200,7 +335,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
       return new THREE.TubeGeometry(curve, 24, Math.max(0.02, w / 2), 10, false);
     }
     return null;
-  }, [part.shape, w, h, d, part.points, part.points3d, part.path]);
+  }, [part.shape, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps]);
 
   const renderMaterial = () => {
     const common = {
@@ -234,7 +369,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
 
       {part.shape === "cylinder" && (
         <mesh castShadow={!isTransparent} receiveShadow>
-          <cylinderGeometry args={[w / 2, w / 2, h, 20]} />
+          <cylinderGeometry args={[(w / 2) * (part.topScale ?? 1), w / 2, h, 20]} />
           {renderMaterial()}
         </mesh>
       )}
@@ -288,7 +423,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
         </mesh>
       )}
 
-      {(part.shape === "wedge" || part.shape === "gable-roof" || part.shape === "prism" || part.shape === "extrude-path" || part.shape === "lathe" || part.shape === "tube") && customGeo && (
+      {(part.shape === "rounded-box" || part.shape === "wedge" || part.shape === "gable-roof" || part.shape === "hip-roof" || part.shape === "curved-roof" || part.shape === "stairs" || part.shape === "prism" || part.shape === "extrude-path" || part.shape === "lathe" || part.shape === "tube") && customGeo && (
         <mesh geometry={customGeo} castShadow={!isTransparent} receiveShadow>
           {renderMaterial()}
         </mesh>
