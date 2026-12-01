@@ -1,31 +1,32 @@
 # StoryboardCrew
 
-An AI crew that turns a topic into a finished **faceless animated explainer Short**: a 20–60 second vertical video about facts or history, ready for YouTube Shorts, Facebook/Instagram Reels and TikTok.
+An AI video-production studio that turns any topic or story idea into a finished **animated documentary, explainer, or original fiction video** — in **9:16 vertical** (YouTube Shorts, Reels, TikTok) or **16:9 landscape** (YouTube long-form), across one or more channels and languages.
 
-You give it a topic. A team of agents researches it, writes a hook and narration, plans every shot, draws the visuals (flat, bold-ink **2D characters acting in lit Three.js 3D sets**, plus offline **`geoMap`** world maps), writes the upload text, and stops once so you can approve the script. Then `npm run video` renders the MP4 with voice, word-by-word captions, camera moves, sound effects and music, plus a thumbnail and the upload text. `npm run qa` checks the result before you post it.
+You give it a topic (or `--fiction` story prompt). A coordinated crew of specialist agents researches verified facts (or crafts an original story), writes a measured hook and narration, audits the script, and stops once for your approval. After approval, the art and scene teams design a locked visual bible and build **100% modular Three.js 3D worlds** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, 21-shape composable `setPieces`, and modular 3D world-space `vfx` including explosions, lightning, fire, splashes, and custom particle emitters), **modular bold-ink 2D articulated characters** (slot-by-slot outfits, headwear, weapons, 24-shape vector `customAccents`, lip-sync, gaze, and combat/dramatic choreography), and **offline `geoMap` world maps**, then independently fact-check every visual detail and review a rendered contact sheet before writing upload metadata.
 
-Everything is free, open source and runs locally on a CPU: Kokoro TTS, whisper.cpp, Remotion, Three.js, FFmpeg and Node. No paid APIs and no AI at render time. The agents run in the AI coding tool you already use: Claude Code, Codex, Antigravity, Cursor, Gemini CLI or others.
+Then `npm run video` renders the MP4 with voice, word-by-word captions, cinematic camera moves, sound effects, and ducked music — plus a thumbnail and `upload.txt` — and `npm run qa` verifies the final render before you publish.
+
+Everything is free, open source, and runs locally on a CPU: Kokoro TTS (plus optional Edge TTS / ElevenLabs), whisper.cpp, Remotion, Three.js, FFmpeg, and Node. No paid APIs are required and no AI runs at render time. The agents run in the AI coding tool you already use: Claude Code, Antigravity, Codex, Cursor, Gemini CLI, or others.
 
 ## How it works
 
 ```
 you: /make-video "the Great Fire of London"
  │
- ├─ choose duration, format (9:16 or 16:9) and optional cartoon host
- ├─ researcher        one original angle + 5–10 facts, each with a source URL it opened
- ├─ scriptwriter      a 1–3 s question hook (close to the topic) + narration, measured with the real voice until it validates
+ ├─ choose channel, voice, format (9:16 or 16:9), duration, story mode (documentary or --fiction), style & optional host
+ ├─ researcher        one original angle + 5–10 facts with opened source URLs + structured visual cues & reference photos
+ │                    (skipped in --fiction mode, where scriptwriter creates story.md)
+ ├─ scriptwriter      a measured 1–3 s hook + narration with inline audio/emphasis tags, validated with the real voice
+ ├─ script-auditor    independently audits script.md against research.md for facts, abbreviations, and clarity
  │
  ├─ ⏸  YOU APPROVE THE SCRIPT  (or ask for changes; it revises and asks again)
  │
- ├─ art-director      locks the palette, lighting, 3D set motifs and character model sheets (style-bible.md)
- ├─ scene-director    splits the script into shots: template, camera, on-screen text, optional geoMap
- ├─ animator          poses, expressions and motion cues on the stressed words
- ├─ motion-graphics   offline world maps (geoMap), timelines, counters, comparisons, icons
- ├─ visual-auditor fact-checks wardrobe, props, sets, places and flags against sources
- ├─ scene-reviewer    3D: checks a contact sheet of every scene against its spoken line
- ├─ audio-engineer    pronunciation, voice chain, sound effects, music ducking
- ├─ publisher         title, description with sources, hashtags, thumbnail text
- └─ validate          checks everything, routes problems back to the right agent
+ ├─ art-director      locks 60-30-10 palette, lighting arc, modular 3D location blueprints & slot-by-slot character sheets
+ ├─ scene-director    builds modular scene3d worlds, setPieces, 3D vfx, character choreography, cameras, shots & geoMap beats
+ ├─ visual-auditor    fact-checks wardrobe, hair, props, sets, locations, flags, era & VFX (auto-triggers art-director fixes)
+ ├─ scene-reviewer    renders and inspects a midpoint contact sheet of every scene against its spoken line
+ ├─ publisher         writes 3 title + thumbnail options, description with sources, and hashtags (you pick the title)
+ └─ validate          validates schema, timing, era accuracy & staging, routing any issues back to the right agent
  │
  ▼
 videos/wizzy-en/the-great-fire-of-london/script.json
@@ -40,10 +41,10 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 | File | Written by | What's in it |
 |---|---|---|
 | `brief.md` | `npm run new-video` | topic, date, `Channel:`, optional `Mode: fiction`, `Voice:`, `Format: 16:9`, `Duration: <N>s`, `Style:` and `Host: yes` |
-| `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | documentary angle + facts with URLs, or original story premise, characters, setting & plot arc (`story.md`) |
+| `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | documentary angle + sourced facts + structured visual cues, or original story premise, characters, setting & plot arc (`story.md`) |
 | `script.md` | scriptwriter | hook, beats (with sources in documentary mode), outro, measured Checks, `Status: draft/approved` |
 | `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets |
-| `script.json` | scene-director, animator, publisher… | scenes, modular `scene3d` (`custom` or preset environments, up to 14 `setPieces`), motion, optional `geoMap`, and upload metadata |
+| `script.json` | scene-director, art-director, publisher | scenes, 100% modular `scene3d` (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `setPieces`, `vfx`), modular `characters[].appearance`, `geoMap`, and upload metadata |
 | `qa_report.md` | `npm run qa` | PASS/WARN/FAIL per check and the claims to verify |
 
 ## The crew
@@ -72,7 +73,7 @@ The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
 Every video renders through one unified single-pass pipeline (`npm run new-video -- [--format 9:16|16:9]`):
 
 - **Aspect ratio:** **9:16 vertical Short** (`1080×1920`, default) or **16:9 landscape** (`1920×1080`, YouTube long-form — full-frame wide staging, landscape templates, `1280×720` thumbnail, no loop tail or follow badge).
-- **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding so they face the camera during orbits, cranes, and chase shots, with modular `appearance` layers and waist-anchored lower garments) acting inside **100% modular 3D environments** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, up to 14 composable `setPieces`, `dressing`, `practicals`, and optional local CC0 `.glb` props in `assets/models/`). Fast single-pass render in Remotion; no Blender required.
+- **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding, full modular `appearance` + 24-shape `customAccents` with arm/hand/head/torso/waist/foot anchors, target-aware directional reaching, weapon swings, combat & social acting poses) acting inside **100% modular 3D environments** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette` + regional `flora`, up to 14 composable 21-shape `setPieces`, `dressing`, `practicals`, world-space `vfx` including explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti, and custom `"particles"` emitters, plus optional local CC0 `.glb` props in `assets/models/`). Fast single-pass CPU-friendly render in Remotion.
 - **Story modes (`--fiction` or documentary):** Supports both fact-checked documentary explainers (default, backed by `research.md` and `visual-auditor`) and **original AI-created fiction** (`--fiction` / `Mode: fiction`, using `story.md` with no web research or source URLs required).
 - **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
 
@@ -157,7 +158,6 @@ If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permi
 ### Optional extras (all systems)
 
 - **Rhubarb Lip Sync**, for more accurate lip sync on the cartoon host: download the release for your system from [GitHub](https://github.com/DanielSWolf/rhubarb-lip-sync/releases), unzip it, and put the `rhubarb` executable on your `PATH`. Without it, a built-in fallback is used.
-- **GPU for 3D:** scenes that use Cycles pick the fastest graphics card automatically (Metal on Apple Silicon, OptiX/CUDA on NVIDIA, HIP on AMD, oneAPI on Intel) and fall back to the CPU. The default EEVEE engine needs no setup.
 
 ### Environment variables (`.env`)
 
@@ -238,7 +238,7 @@ A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option:
 }
 ```
 
-The host is drawn in code (`remotion/mascot/`, `remotion/characters/`) and lip-synced to the voice. Scene templates live in `remotion/templates/`.
+The optional cartoon host is drawn in code (`remotion/characters/`) from `host.json` and lip-synced to the voice. Scene templates live in `remotion/templates/`.
 
 ### Channels
 
@@ -551,7 +551,7 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 - The Checks numbers match the current text. If anyone edits the narration after measuring, validation says "stale".
 - The scene narration matches the approved `script.md` word for word.
 - Templates and poses exist in config, and each scene's `templateProps` has what its template needs (for example 2–4 `bullets`).
-- 2D characters are put together properly. Each head and arm is rendered on its own and must have a `data-pivot`, be drawn at that joint, sit on the torso, and be one connected piece, so there are no floating heads or detached hands.
+- `scene3d` era, time-of-day, and physical staging checks: bans anachronistic props/attire/backdrops/surfaces (e.g. `asphalt` or `skyline` in pre-1900 eras), enforces corpse/carrier/seated physics and character spacing, and validates all modular `setPieces`, `appearance`, and `vfx` fields.
 - The title is at most 70 characters, there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 5 words and doesn't repeat the title, and the description has a `Sources:` list.
 - The channel is consistent: `script.json` `"channel"` matches `brief.md` `Channel:`, the video sits in that channel's `videos/<channel>/` folder, and the channel exists.
 - On Tagalog channels, `warn tagalog:` lines flag grammar slips (see [Tagalog channels](#tagalog-channels)). They don't fail validation.
@@ -600,18 +600,6 @@ docs/                                style, script syntax, character bible, asse
 | `video folder is under videos/a/ but its channel is b` | Move the folder to `videos/b/`, or change its `Channel:`. |
 | `npm run video` exits 4 | The ElevenLabs voice would spend credits. Check the listed scenes and re-run with `--spend-credits`. |
 | `pose 'x' isn't drawn by the mascot` (exit 3) | `mascot.poses` in `channel.json` lists a pose the code mascot doesn't have. Use idle, talking, pointing or surprised. |
-
-## Removed tools
-
-Every video now renders with the Three.js pipeline above, so these older tools are gone. Older notes in `docs/superpowers/` and `docs/AUDIT.md` still mention them as history.
-
-| Removed | Replaced by |
-|---|---|
-| Blender, `BLENDER_BIN`, `assets/blender/` (`studio.py`), the `blender-artist` agent, `npm run catalog-models` | Three.js scenes (`scene3d`) rendered inside Remotion; `.glb` props go in `assets/models/` |
-| The 2D SVG `illustrator` agent and per-scene `assets/<scene>.svg` | 2D characters and props drawn in the Three.js scene from `script.json` |
-| 2.5D Paper-Diorama mode and its sticker PNGs | The same Three.js scenes |
-| `--mode 2d\|2.5d\|3d` and `Mode:` in `brief.md`; `<slug>-2d.mp4` / `-3d.mp4` names | `--format 9:16\|16:9`; the video is always `<slug>.mp4` |
-| The old `remotion/mascot/Mascot.tsx` host | The host drawn by `remotion/characters/` from `host.json` |
 
 ## Licenses
 
