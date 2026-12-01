@@ -22,6 +22,8 @@ export const ActorActionSchema = z.enum([
   "sign_law", "oath", "inspect", "bribe_accept", "protest",
   "nod", "head_shake", "write", "read", "salute", "carry", "row", "pray", "sigh",
   "seated_slumped", "carried", "lying",
+  "sword_swing", "aim_weapon", "block_shield", "charge", "throw",
+  "kneel", "bow_respect", "wave", "clap",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */

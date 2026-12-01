@@ -147,6 +147,16 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       return [h[0], 0, h[2]];
     };
     const fit = framed.length ? frameSubjects(framed.map(framePt), width / height) : undefined;
+    // Compute automatic cinematic impact jolt from any active 3D explosion, lightning, or shockwave VFX.
+    const impactJolt = !staticMode && scene3d.vfx?.length
+      ? scene3d.vfx.reduce((maxJ, v) => {
+          if (v.kind !== "explosion" && v.kind !== "lightning" && v.kind !== "shockwave") return maxJ;
+          const vStart = Math.round((v.atPct ?? 0) * Math.max(1, durationFrames - 1));
+          const dt = (sf - vStart) / Math.max(1, fps);
+          if (dt < 0 || dt > 0.45) return maxJ;
+          return Math.max(maxJ, Math.exp(-dt * 7.5) * Math.min(1, (v.scale ?? 1) * 0.85));
+        }, 0)
+      : 0;
     const pose = camera3dPose(sh.camera, Math.max(0, sf - startF), Math.max(2, endF - startF + 1), revealAt, {
       orientation,
       targetPos,
@@ -158,6 +168,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       shot: sh.shot,
       handheld: staticMode ? 0 : scene3d.handheld,
       punch: staticMode ? 0 : emphasisPunch(sf, emphasisFrames),
+      impactJolt,
       fps,
       ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
     });
@@ -227,7 +238,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {characters.map((c, i) => {
           if (c === povHidden) return null;
           const gaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
-          let reachDir: -1 | 1 = 1;
+          let reachDir: -1 | 1 = actorStates[i].facing === "left" ? -1 : 1;
           if (actorStates[i].action === "carry") {
             let nearestDx: number | undefined;
             for (let j = 0; j < actorStates.length; j++) {
@@ -240,6 +251,8 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             } else if (gaze !== "camera") {
               reachDir = gaze[0] < actorStates[i].x ? -1 : 1;
             }
+          } else if (gaze !== "camera" && Math.abs(gaze[0] - actorStates[i].x) > 0.15) {
+            reachDir = gaze[0] < actorStates[i].x ? -1 : 1;
           }
           const isSpeaker = shouldCharacterLipSync(c);
           return (

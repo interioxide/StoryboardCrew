@@ -254,4 +254,51 @@ test("running / run_panic without choreography sprints quickly away from centre 
   expect(later.facing).toBe("right");
   const left = evaluateActor3d({ ...base, x: -1, action: "running" } as CharacterSpec, 30, 90, 30);
   expect(left.x).toBeLessThan(-2.5);
+  // Running left leans forward (positive torsoTiltZ), running right leans forward (negative torsoTiltZ)
+  const leftPose = evaluateActorPose(left, 1.0, false);
+  const rightPose = evaluateActorPose(later, 1.0, false);
+  expect(leftPose.torsoTiltZ).toBeGreaterThan(0);
+  expect(rightPose.torsoTiltZ).toBeLessThan(0);
+});
+
+test("combat/social actions, action-relative timing, directional reachDir, and waypoint-local fall", async () => {
+  const base = { role: "soldier", expression: "determined", action: "standing", prop: "none", position: "center" } as CharacterSpec;
+  for (const action of ["sword_swing", "aim_weapon", "block_shield", "charge", "throw", "kneel", "bow_respect", "wave", "clap"] as const) {
+    const p = evaluateActorPose(evaluateActor3d({ ...base, action }, 30, 90, 30), 1.0, false);
+    expect(Number.isFinite(p.armRRot)).toBe(true);
+    expect(Number.isFinite(p.torsoTiltZ)).toBe(true);
+  }
+
+  // Pointing respects reachDir (-1 points left arm, +1 points right arm)
+  const ptRight = evaluateActorPose(evaluateActor3d({ ...base, action: "pointing" }, 30, 90, 30), 1.0, false, undefined, 1);
+  const ptLeft = evaluateActorPose(evaluateActor3d({ ...base, action: "pointing" }, 30, 90, 30), 1.0, false, undefined, -1);
+  expect(ptRight.armRRot).toBeGreaterThan(1.0);
+  expect(ptLeft.armLRot).toBeLessThan(-1.0);
+
+  // Action-relative elapsed time resets to 0 at reaction beat
+  const reactSpec: CharacterSpec = { ...base, reactions: [{ atPct: 0.5, action: "slam_desk" }] };
+  const atReaction = evaluateActor3d(reactSpec, 45, 90, 30);
+  expect(atReaction.actionElapsedSec).toBeLessThan(0.1);
+
+  // Mid-scene fall starts elevated above y=0 instead of snapping straight to ground
+  const fallSpec: CharacterSpec = {
+    ...base,
+    choreography: [
+      { atPct: 0.5, x: 0, z: 0, mode: "stand" },
+      { atPct: 1.0, x: 0, z: 0, mode: "fall" },
+    ],
+  };
+  const fallEarly = evaluateActor3d(fallSpec, 50, 90, 30);
+  const fallLate = evaluateActor3d(fallSpec, 88, 90, 30);
+  expect(fallEarly.y).toBeGreaterThan(1.0);
+  expect(fallLate.y).toBeLessThan(fallEarly.y);
+
+  // Indoor side-wall clamp and VFX impact jolt in camera3dPose
+  const { camera3dPose } = await import("../../remotion/lib/camera3d.js");
+  const clamped = camera3dPose("side-track", 60, 90, 0, { targetPos: [14, 0, 0], backWallZ: -8.5, handheld: 0 });
+  expect(clamped.pos[0]).toBeLessThanOrEqual(12.1);
+
+  const calm = camera3dPose("static", 15, 90, 0, { handheld: 0, impactJolt: 0 });
+  const jolted = camera3dPose("static", 15, 90, 0, { handheld: 0, impactJolt: 0.85 });
+  expect(Math.hypot(jolted.pos[0] - calm.pos[0], jolted.pos[1] - calm.pos[1])).toBeGreaterThan(0.05);
 });

@@ -16,6 +16,8 @@ export type Actor3dState = {
   turn: number;
   /** Raw 0..1 progress through the latest action change (drives the head nod). */
   actionT: number;
+  /** Seconds elapsed since the current action began (0 at scene start or at the reaction beat). */
+  actionElapsedSec: number;
   /** Gaze target in effect (spec.lookAt, overridden by reactions); undefined = default rule. */
   lookAt?: string;
   action: ActorAction;
@@ -111,6 +113,7 @@ function evaluateActor3dCore(
   let moveMode: Actor3dState["moveMode"] = "stand";
   let facing: Actor3dState["facing"] = spec.flipX ? "left" : "front";
 
+  let fallLocalT = pct;
   const waypoints = spec.choreography;
   if (waypoints && waypoints.length > 0) {
     const sorted = [...waypoints].sort((a, b) => a.atPct - b.atPct);
@@ -136,6 +139,7 @@ function evaluateActor3dCore(
         if (pct >= a.atPct && pct <= b.atPct) {
           const span = Math.max(1e-5, b.atPct - a.atPct);
           const rawT = clamp01((pct - a.atPct) / span);
+          fallLocalT = rawT;
           const mode = b.mode ?? "walk";
           const eased = mode === "stand" ? 1 : smoothstep(rawT);
           x = a.x + (b.x - a.x) * eased;
@@ -157,6 +161,7 @@ function evaluateActor3dCore(
   let prevAction: ActorAction = spec.action;
   let actionBlend = 1;
   let actionT = 1;
+  let actionStartPct = 0;
   let fx: CharacterSpec["fx"] = spec.fx;
   let lookAt: string | undefined = spec.lookAt;
   let runStartPct = spec.action === "running" || spec.action === "run_panic" ? 0 : -1;
@@ -179,15 +184,17 @@ function evaluateActor3dCore(
         if (r.action && r.action !== action) {
           prevAction = action;
           action = r.action;
+          actionStartPct = r.atPct;
           actionT = clamp01((pct - r.atPct) / Math.max(1e-4, blendSpanPct));
           actionBlend = actingBlend(actionT);
-          if (r.action === "running" || r.action === "run_panic") {
+          if (r.action === "running" || r.action === "run_panic" || r.action === "charge") {
             runStartPct = r.atPct;
           }
         }
       }
     }
   }
+  const actionElapsedSec = Math.max(0, (pct - actionStartPct) * sceneDurSec);
 
   // Global auto-flee / fast sprint when running or run_panic is active without explicit choreography waypoints:
   // move rapidly away from center/danger instead of running in place slowly.
@@ -222,11 +229,12 @@ function evaluateActor3dCore(
     stridePhase = tSec * 3.6;
     y = Math.sin(stridePhase) * 0.04;
   } else if (moveMode === "fall") {
-    const u = clamp01(pct * 1.4);
-    y = Math.max(0, 1.35 * (1 - u * u)); // gravity-accelerated descent
+    // Use waypoint-local progress so mid-scene falls descend smoothly with gravity instead of snapping to y = 0.
+    const u = clamp01(fallLocalT * 1.15);
+    y = Math.max(0, 1.35 * (1 - u * u));
   }
 
-  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, actionT, fx, lookAt };
+  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, actionT, actionElapsedSec, fx, lookAt };
 }
 
 export const TURN_EASE_FRAMES = 6;
@@ -267,6 +275,8 @@ type ActionPosture = {
 const LINE_OF_ACTION: Partial<Record<ActorAction, number>> = {
   sneak: 0.22,
   lean: 0.18,
+  charge: 0.2,
+  bow_respect: 0.16,
   collapse: -0.2,
   celebrate: -0.12,
   celebrating: -0.12,
@@ -274,15 +284,25 @@ const LINE_OF_ACTION: Partial<Record<ActorAction, number>> = {
   gasp: -0.1,
 };
 
-function postureForAction(action: ActorAction, tSec: number, strideSwing: number, reachDir: -1 | 1 = 1): ActionPosture {
+function postureForAction(
+  action: ActorAction,
+  tSec: number,
+  strideSwing: number,
+  reachDir: -1 | 1 = 1,
+  actionT = tSec,
+  travelDir: -1 | 1 = 1,
+): ActionPosture {
   const sway = Math.sin(tSec * 1.9) * 0.04;
   const gentlePulse = Math.sin(tSec * 2.6) * 0.07;
+  const d = reachDir;
 
   switch (action) {
     case "pointing":
     case "point_object":
     case "point_viewer":
-      return { bodyOffsetY: 0, torsoTiltZ: -0.05, armL: -0.32 - strideSwing * 0.4, elbowL: 0.72, armR: 1.25 + sway, elbowR: 0.15, headTilt: -0.03 };
+      return d > 0
+        ? { bodyOffsetY: 0, torsoTiltZ: -0.05, armL: -0.32 - strideSwing * 0.4, elbowL: 0.72, armR: 1.25 + sway, elbowR: 0.15, headTilt: -0.03 }
+        : { bodyOffsetY: 0, torsoTiltZ: 0.05, armL: -1.25 - sway, elbowL: -0.15, armR: 0.32 + strideSwing * 0.4, elbowR: -0.72, headTilt: 0.03 };
     case "point_up":
       return { bodyOffsetY: 0.02, torsoTiltZ: -0.02, armL: -0.16, elbowL: 0.18, armR: 1.75 + sway, elbowR: 0.85, headTilt: 0.07 };
     case "presenting":
@@ -298,10 +318,10 @@ function postureForAction(action: ActorAction, tSec: number, strideSwing: number
     case "hold_prop":
       return { bodyOffsetY: 0, torsoTiltZ: -0.02, armL: -0.14 - strideSwing * 0.4, elbowL: 0.15, armR: 0.35 + sway * 0.3, elbowR: 0.82, headTilt: 0 };
     case "running":
-      return { bodyOffsetY: -0.04, torsoTiltZ: -0.2, armL: -strideSwing * 1.25 - 0.22, elbowL: 0.9, armR: strideSwing * 1.25 + 0.22, elbowR: 0.9, headTilt: -0.07 };
+      return { bodyOffsetY: -0.04, torsoTiltZ: -0.2 * travelDir, armL: -strideSwing * 1.25 - 0.22, elbowL: 0.9, armR: strideSwing * 1.25 + 0.22, elbowR: 0.9, headTilt: -0.07 * travelDir };
     case "run_panic": {
       const frantic = Math.sin(tSec * 13.5) * 0.24;
-      return { bodyOffsetY: -0.05, torsoTiltZ: -0.24, armL: -1.55 - frantic, elbowL: -0.75, armR: 1.55 + frantic, elbowR: 0.75, headTilt: 0.09 };
+      return { bodyOffsetY: -0.05, torsoTiltZ: -0.24 * travelDir, armL: -1.55 - frantic, elbowL: -0.75, armR: 1.55 + frantic, elbowR: 0.75, headTilt: 0.09 * travelDir };
     }
     case "pulling":
       return { bodyOffsetY: -0.06, torsoTiltZ: 0.16, armL: -0.95 + sway, elbowL: -0.35, armR: 1.0 + sway, elbowR: 0.35, headTilt: -0.07 };
@@ -324,107 +344,84 @@ function postureForAction(action: ActorAction, tSec: number, strideSwing: number
     case "arms_crossed":
       return { bodyOffsetY: 0, torsoTiltZ: 0.02, armL: 0.18, elbowL: 1.15, armR: -0.18, elbowR: -1.15, headTilt: 0.03 };
     case "whisper":
-      return { bodyOffsetY: -0.03, torsoTiltZ: -0.1, armL: -0.18, elbowL: 0.2, armR: 0.68, elbowR: 1.55, headTilt: -0.07 };
+      return { bodyOffsetY: -0.03, torsoTiltZ: -0.1 * d, armL: -0.18, elbowL: 0.2, armR: 0.68, elbowR: 1.55, headTilt: -0.07 * d };
     case "lean":
-      return { bodyOffsetY: -0.02, torsoTiltZ: -0.12, armL: -0.22, elbowL: 0.25, armR: 0.28, elbowR: 0.35, headTilt: -0.04 };
+      return { bodyOffsetY: -0.02, torsoTiltZ: -0.12 * d, armL: -0.22, elbowL: 0.25, armR: 0.28, elbowR: 0.35, headTilt: -0.04 * d };
     case "sneak":
-      return { bodyOffsetY: -0.14, torsoTiltZ: -0.16, armL: -0.42 - strideSwing * 0.35, elbowL: 0.65, armR: 0.52 + strideSwing * 0.35, elbowR: 0.72, headTilt: -0.05 };
+      return { bodyOffsetY: -0.14, torsoTiltZ: -0.16 * travelDir, armL: -0.42 - strideSwing * 0.35, elbowL: 0.65, armR: 0.52 + strideSwing * 0.35, elbowR: 0.72, headTilt: -0.05 * travelDir };
     case "count_fingers":
       return { bodyOffsetY: 0, torsoTiltZ: -0.02, armL: -0.35, elbowL: 0.65, armR: 0.75 + gentlePulse * 0.5, elbowR: 0.95, headTilt: 0.04 };
     case "peek_from_edge":
-      return { bodyOffsetY: -0.04, torsoTiltZ: -0.18, armL: -0.28, elbowL: 0.45, armR: 0.38, elbowR: 0.55, headTilt: -0.08 };
+      return { bodyOffsetY: -0.04, torsoTiltZ: -0.18 * d, armL: -0.28, elbowL: 0.45, armR: 0.38, elbowR: 0.55, headTilt: -0.08 * d };
     case "hand_over": {
-      // Bribe / hand-off cycle: anticipate back -> reach out -> hand over -> pull back
-      const cyc = (tSec % 2.4) / 2.4;
+      // Bribe / hand-off cycle synced to actionElapsedSec: anticipate -> reach out toward target -> settle
+      const cyc = (actionT % 2.4) / 2.4;
       const reach = cyc < 0.2
         ? -0.25 * smoothstep(cyc / 0.2)
         : cyc < 0.55
           ? lerp(-0.25, 1.0, smoothstep((cyc - 0.2) / 0.35))
           : lerp(1.0, 0.15, smoothstep((cyc - 0.55) / 0.45));
-      return {
-        bodyOffsetY: -0.03 * reach,
-        torsoTiltZ: -0.12 * reach,
-        armL: -0.25 - 0.15 * reach,
-        elbowL: 0.45,
-        armR: 0.35 + 0.95 * reach,
-        elbowR: 0.85 - 0.65 * reach,
-        headTilt: -0.05 * reach,
-      };
+      return d > 0
+        ? { bodyOffsetY: -0.03 * reach, torsoTiltZ: -0.12 * reach, armL: -0.25 - 0.15 * reach, elbowL: 0.45, armR: 0.35 + 0.95 * reach, elbowR: 0.85 - 0.65 * reach, headTilt: -0.05 * reach }
+        : { bodyOffsetY: -0.03 * reach, torsoTiltZ: 0.12 * reach, armL: -0.35 - 0.95 * reach, elbowL: -0.85 + 0.65 * reach, armR: 0.25 + 0.15 * reach, elbowR: -0.45, headTilt: 0.05 * reach };
     }
     case "slam_desk": {
-      // Investigation / gavel slam: wind-up high -> sharp slam down -> overshoot & settle
-      const cyc = (tSec % 2.2) / 2.2;
-      const slam = cyc < 0.3
-        ? lerp(0.5, 2.2, smoothstep(cyc / 0.3))
-        : cyc < 0.48
-          ? lerp(2.2, 0.55, smoothstep((cyc - 0.3) / 0.18))
-          : lerp(0.55, 0.72, smoothstep((cyc - 0.48) / 0.52));
-      const impact = cyc >= 0.42 && cyc < 0.58 ? -0.06 : 0;
+      // Investigation / gavel slam synced to actionElapsedSec: wind-up high -> sharp slam down -> settle
+      const cyc = (actionT % 2.2) / 2.2;
+      const slam = cyc < 0.26
+        ? lerp(0.5, 2.2, smoothstep(cyc / 0.26))
+        : cyc < 0.44
+          ? lerp(2.2, 0.55, smoothstep((cyc - 0.26) / 0.18))
+          : lerp(0.55, 0.72, smoothstep((cyc - 0.44) / 0.56));
+      const impact = cyc >= 0.38 && cyc < 0.54 ? -0.06 : 0;
       return {
         bodyOffsetY: impact,
-        torsoTiltZ: cyc < 0.3 ? 0.08 : -0.14,
+        torsoTiltZ: cyc < 0.26 ? 0.08 : -0.14,
         armL: -0.28,
         elbowL: 0.35,
         armR: slam,
-        elbowR: cyc < 0.3 ? 0.75 : 0.25,
-        headTilt: cyc < 0.3 ? 0.06 : -0.09,
+        elbowR: cyc < 0.26 ? 0.75 : 0.25,
+        headTilt: cyc < 0.26 ? 0.06 : -0.09,
       };
     }
     case "arrest": {
-      // Authoritative arrest / badge-or-warrant thrust forward
-      const thrust = 0.5 + 0.5 * Math.sin(tSec * 2.1);
-      return {
-        bodyOffsetY: -0.02,
-        torsoTiltZ: -0.1,
-        armL: -0.35,
-        elbowL: 0.6,
-        armR: 1.05 + thrust * 0.28,
-        elbowR: 0.35 - thrust * 0.2,
-        headTilt: -0.04,
-      };
+      // Authoritative arrest / badge-or-warrant thrust forward toward target
+      const thrust = 0.5 + 0.5 * Math.sin(actionT * 2.1);
+      return d > 0
+        ? { bodyOffsetY: -0.02, torsoTiltZ: -0.1, armL: -0.35, elbowL: 0.6, armR: 1.05 + thrust * 0.28, elbowR: 0.35 - thrust * 0.2, headTilt: -0.04 }
+        : { bodyOffsetY: -0.02, torsoTiltZ: 0.1, armL: -1.05 - thrust * 0.28, elbowL: -0.35 + thrust * 0.2, armR: 0.35, elbowR: -0.6, headTilt: 0.04 };
     }
     case "sign_law": {
-      // Signing official legislation: writing stroke -> triumphant document lift
-      const cyc = (tSec % 2.6) / 2.6;
+      // Signing official legislation synced to actionElapsedSec: writing stroke -> triumphant document lift
+      const cyc = (actionT % 2.6) / 2.6;
       const lift = cyc > 0.55 ? smoothstep((cyc - 0.55) / 0.3) : 0;
       return {
         bodyOffsetY: 0,
         torsoTiltZ: lerp(-0.1, 0.03, lift),
         armL: lerp(-0.5, -0.35, lift),
         elbowL: 0.85,
-        armR: lerp(0.55 + Math.sin(tSec * 9) * 0.08, 1.75, lift),
+        armR: lerp(0.55 + Math.sin(actionT * 9) * 0.08, 1.75, lift),
         elbowR: lerp(0.95, 0.45, lift),
         headTilt: lerp(-0.12, 0.06, lift),
       };
     }
     case "oath": {
-      // Solemn oath of office: right hand raised upright, left hand over heart
-      return {
-        bodyOffsetY: 0.01,
-        torsoTiltZ: 0,
-        armL: 0.22,
-        elbowL: 1.45,
-        armR: 1.45 + sway * 0.5,
-        elbowR: 1.25,
-        headTilt: 0.03,
-      };
+      return { bodyOffsetY: 0.01, torsoTiltZ: 0, armL: 0.22, elbowL: 1.45, armR: 1.45 + sway * 0.5, elbowR: 1.25, headTilt: 0.03 };
     }
     case "inspect": {
-      // Investigator leaning forward sweeping magnifying glass across clues
-      const sweep = Math.sin(tSec * 2.3) * 0.22;
+      const sweep = Math.sin(actionT * 2.3) * 0.22;
       return {
         bodyOffsetY: -0.05,
-        torsoTiltZ: -0.15,
+        torsoTiltZ: -0.15 * d,
         armL: -0.32,
         elbowL: 0.55,
-        armR: 0.95 + sweep,
-        elbowR: 0.65 - sweep * 0.5,
-        headTilt: -0.08 + sweep * 0.2,
+        armR: (0.95 + sweep) * d,
+        elbowR: (0.65 - sweep * 0.5) * d,
+        headTilt: (-0.08 + sweep * 0.2) * d,
       };
     }
     case "bribe_accept": {
-      // Furtive glance + grabbing & pocketing cash
-      const cyc = (tSec % 2.4) / 2.4;
+      const cyc = (actionT % 2.4) / 2.4;
       const pocket = cyc < 0.45 ? smoothstep(cyc / 0.45) : 1 - smoothstep((cyc - 0.45) / 0.45);
       return {
         bodyOffsetY: -0.06,
@@ -433,11 +430,10 @@ function postureForAction(action: ActorAction, tSec: number, strideSwing: number
         elbowL: 0.85,
         armR: lerp(0.25, 1.15, pocket),
         elbowR: lerp(1.1, 0.3, pocket),
-        headTilt: Math.sin(tSec * 2.8) * 0.1,
+        headTilt: Math.sin(actionT * 2.8) * 0.1,
       };
     }
     case "protest": {
-      // Frustrated citizen pumping sign/arm upward
       const pump = Math.abs(Math.sin(tSec * 3.1));
       return {
         bodyOffsetY: pump * 0.03,
@@ -450,74 +446,27 @@ function postureForAction(action: ActorAction, tSec: number, strideSwing: number
       };
     }
     case "nod": {
-      // Calm, measured documentary agreement nod
       const n = Math.sin(tSec * 3.4);
-      return {
-        bodyOffsetY: -Math.max(0, n) * 0.015,
-        torsoTiltZ: 0.015 * n,
-        armL: -0.14,
-        elbowL: 0.24,
-        armR: 0.18,
-        elbowR: -0.24,
-        headTilt: 0.09 * n,
-      };
+      return { bodyOffsetY: -Math.max(0, n) * 0.015, torsoTiltZ: 0.015 * n, armL: -0.14, elbowL: 0.24, armR: 0.18, elbowR: -0.24, headTilt: 0.09 * n };
     }
     case "head_shake": {
-      // Composed refusal / disbelief with calm open gesture
-      return {
-        bodyOffsetY: 0,
-        torsoTiltZ: -0.02,
-        armL: -0.35,
-        elbowL: 0.65,
-        armR: 0.42,
-        elbowR: 0.45,
-        headTilt: Math.sin(tSec * 4.2) * 0.04,
-      };
+      return { bodyOffsetY: 0, torsoTiltZ: -0.02, armL: -0.35, elbowL: 0.65, armR: 0.42, elbowR: 0.45, headTilt: Math.sin(tSec * 4.2) * 0.04 };
     }
     case "write": {
-      // Leaning gently forward, steadying paper with left hand and writing with right
       const scribble = Math.sin(tSec * 6.4) * 0.12;
-      return {
-        bodyOffsetY: -0.04,
-        torsoTiltZ: -0.06,
-        armL: 0.32,
-        elbowL: 0.55,
-        armR: 0.68 + scribble,
-        elbowR: 0.82 - scribble * 0.6,
-        headTilt: -0.12,
-      };
+      return { bodyOffsetY: -0.04, torsoTiltZ: -0.06, armL: 0.32, elbowL: 0.55, armR: 0.68 + scribble, elbowR: 0.82 - scribble * 0.6, headTilt: -0.12 };
     }
     case "read": {
-      // Holding document/book steadily at chest height, calm eye scan
-      return {
-        bodyOffsetY: -0.01,
-        torsoTiltZ: -0.02,
-        armL: 0.46,
-        elbowL: 0.72,
-        armR: 0.54,
-        elbowR: 0.76,
-        headTilt: -0.11 + Math.sin(tSec * 1.4) * 0.025,
-      };
+      return { bodyOffsetY: -0.01, torsoTiltZ: -0.02, armL: 0.46, elbowL: 0.72, armR: 0.54, elbowR: 0.76, headTilt: -0.11 + Math.sin(tSec * 1.4) * 0.025 };
     }
     case "salute": {
-      // Crisp upright documentary military/police salute
-      return {
-        bodyOffsetY: 0.02,
-        torsoTiltZ: 0,
-        armL: -0.08,
-        elbowL: 0.1,
-        armR: 1.42,
-        elbowR: 1.55,
-        headTilt: 0.02,
-      };
+      return { bodyOffsetY: 0.02, torsoTiltZ: 0, armL: -0.08, elbowL: 0.1, armR: 1.42, elbowR: 1.55, headTilt: 0.02 };
     }
     case "carry": {
-      // Two-handed carry reaching toward the carried target (left when reachDir=-1, right when reachDir=+1)
-      const sway = Math.sin(tSec * 2.2) * 0.03;
-      const d = reachDir;
+      const carrySway = Math.sin(tSec * 2.2) * 0.03;
       return {
         bodyOffsetY: -0.05,
-        torsoTiltZ: (0.06 + sway) * d,
+        torsoTiltZ: (0.06 + carrySway) * d,
         armL: 0.52 * d,
         elbowL: 0.78 * d,
         armR: 0.52 * d,
@@ -526,46 +475,151 @@ function postureForAction(action: ActorAction, tSec: number, strideSwing: number
       };
     }
     case "row": {
-      // Smooth rhythmic boat-rowing pull cycle
       const pull = Math.sin(tSec * 2.8);
-      return {
-        bodyOffsetY: -0.08,
-        torsoTiltZ: 0.14 * pull,
-        armL: 0.45 + 0.42 * pull,
-        elbowL: 0.55 - 0.3 * pull,
-        armR: 0.45 + 0.42 * pull,
-        elbowR: 0.55 - 0.3 * pull,
-        headTilt: -0.04 * pull,
-      };
+      return { bodyOffsetY: -0.08, torsoTiltZ: 0.14 * pull, armL: 0.45 + 0.42 * pull, elbowL: 0.55 - 0.3 * pull, armR: 0.45 + 0.42 * pull, elbowR: 0.55 - 0.3 * pull, headTilt: -0.04 * pull };
     }
     case "pray": {
-      // Quiet solemn posture with hands together at chest and gently bowed head
-      return {
-        bodyOffsetY: -0.02,
-        torsoTiltZ: -0.03,
-        armL: 0.55,
-        elbowL: 0.95,
-        armR: 0.55,
-        elbowR: 0.95,
-        headTilt: -0.14,
-      };
+      return { bodyOffsetY: -0.02, torsoTiltZ: -0.03, armL: 0.55, elbowL: 0.95, armR: 0.55, elbowR: 0.95, headTilt: -0.14 };
     }
     case "sigh": {
-      // Slow exhale shoulder drop and gentle head bow
-      const ex = 0.5 - 0.5 * Math.cos(Math.min(Math.PI, (tSec % 3.2) * 1.4));
+      const ex = 0.5 - 0.5 * Math.cos(Math.min(Math.PI, (actionT % 3.2) * 1.4));
+      return { bodyOffsetY: -0.04 * ex, torsoTiltZ: -0.04 * ex, armL: -0.12, elbowL: 0.12, armR: 0.12, elbowR: -0.12, headTilt: -0.12 * ex };
+    }
+    case "sword_swing": {
+      // Dynamic melee slash synced to actionElapsedSec: wind-up overhead -> crisp downward/forward slash -> follow-through
+      const cyc = (actionT % 1.4) / 1.4;
+      const slash = cyc < 0.28
+        ? lerp(0.7, 2.35, smoothstep(cyc / 0.28))
+        : cyc < 0.5
+          ? lerp(2.35, 0.22, smoothstep((cyc - 0.28) / 0.22))
+          : lerp(0.22, 0.85, smoothstep((cyc - 0.5) / 0.5));
+      const lunge = cyc >= 0.28 && cyc < 0.55 ? -0.07 : 0;
       return {
-        bodyOffsetY: -0.04 * ex,
-        torsoTiltZ: -0.04 * ex,
+        bodyOffsetY: lunge,
+        torsoTiltZ: (cyc < 0.28 ? 0.12 : -0.18) * d,
+        armL: -0.58 * d,
+        elbowL: 0.55 * d,
+        armR: slash * d,
+        elbowR: (cyc < 0.28 ? 0.65 : 0.15) * d,
+        headTilt: -0.06 * d,
+      };
+    }
+    case "aim_weapon": {
+      // Two-handed matchlock / musket / bow aim with subtle breath steadiness
+      const recoil = Math.sin(actionT * 2.2) * 0.03;
+      return {
+        bodyOffsetY: -0.04,
+        torsoTiltZ: -0.12 * d,
+        armL: 0.92 * d,
+        elbowL: 0.42 * d,
+        armR: (1.18 + recoil) * d,
+        elbowR: 0.22 * d,
+        headTilt: -0.08 * d,
+      };
+    }
+    case "block_shield": {
+      // Braced defensive guard: offhand shield raised high in front, sword arm poised behind
+      return {
+        bodyOffsetY: -0.08,
+        torsoTiltZ: 0.08 * d,
+        armL: 1.05 * d,
+        elbowL: 0.85 * d,
+        armR: -0.35 * d + sway,
+        elbowR: 0.65 * d,
+        headTilt: -0.05 * d,
+      };
+    }
+    case "charge": {
+      // Aggressive battle charge: low forward lunge, weapon raised high
+      return {
+        bodyOffsetY: -0.08,
+        torsoTiltZ: -0.24 * travelDir,
+        armL: -0.65 * travelDir - strideSwing * 0.6,
+        elbowL: 0.75,
+        armR: (1.85 + gentlePulse) * travelDir,
+        elbowR: 0.42 * travelDir,
+        headTilt: -0.1 * travelDir,
+      };
+    }
+    case "throw": {
+      // Overhead wind-up -> crisp forward throw release -> follow-through
+      const cyc = (actionT % 1.6) / 1.6;
+      const armThrow = cyc < 0.32
+        ? lerp(0.5, 2.45, smoothstep(cyc / 0.32))
+        : cyc < 0.55
+          ? lerp(2.45, 0.35, smoothstep((cyc - 0.32) / 0.23))
+          : lerp(0.35, 0.6, smoothstep((cyc - 0.55) / 0.45));
+      return {
+        bodyOffsetY: cyc >= 0.32 && cyc < 0.58 ? -0.05 : 0,
+        torsoTiltZ: (cyc < 0.32 ? 0.16 : -0.18) * d,
+        armL: -0.5 * d,
+        elbowL: 0.35,
+        armR: armThrow * d,
+        elbowR: (cyc < 0.32 ? 0.85 : 0.1) * d,
+        headTilt: (cyc < 0.32 ? 0.08 : -0.08) * d,
+      };
+    }
+    case "kneel": {
+      return {
+        bodyOffsetY: -0.34,
+        torsoTiltZ: -0.08 * d,
+        armL: -0.18,
+        elbowL: 0.55,
+        armR: 0.28,
+        elbowR: 0.65,
+        headTilt: -0.16,
+      };
+    }
+    case "bow_respect": {
+      const bow = smoothstep(Math.min(1, actionT / 0.55));
+      return {
+        bodyOffsetY: -0.12 * bow,
+        torsoTiltZ: -0.32 * bow * d,
         armL: -0.12,
-        elbowL: 0.12,
+        elbowL: 0.22,
         armR: 0.12,
-        elbowR: -0.12,
-        headTilt: -0.12 * ex,
+        elbowR: -0.22,
+        headTilt: -0.22 * bow,
+      };
+    }
+    case "wave": {
+      const wv = Math.sin(tSec * 7.2) * 0.26;
+      return {
+        bodyOffsetY: 0.01,
+        torsoTiltZ: 0.04,
+        armL: -0.16,
+        elbowL: 0.18,
+        armR: 1.95 + wv * 0.4,
+        elbowR: 0.65 + wv,
+        headTilt: 0.06,
+      };
+    }
+    case "clap": {
+      const cl = Math.abs(Math.sin(tSec * 8.5));
+      return {
+        bodyOffsetY: cl * 0.015,
+        torsoTiltZ: 0,
+        armL: 0.52 + cl * 0.18,
+        elbowL: 0.95 + cl * 0.25,
+        armR: -0.52 - cl * 0.18,
+        elbowR: -0.95 - cl * 0.25,
+        headTilt: 0.03 * cl,
       };
     }
     case "standing":
-    default:
-      return { bodyOffsetY: 0, torsoTiltZ: 0, armL: -strideSwing * 0.65 - 0.1, elbowL: 0.14, armR: strideSwing * 0.65 + 0.1, elbowR: -0.14, headTilt: 0 };
+    default: {
+      // Subtle organic weight shift & relaxed breathing drift so listening characters never look frozen.
+      const weightShift = Math.sin(tSec * 1.15) * 0.018;
+      return {
+        bodyOffsetY: Math.sin(tSec * 1.8) * 0.006,
+        torsoTiltZ: weightShift,
+        armL: -strideSwing * 0.65 - 0.11 + weightShift * 0.7,
+        elbowL: 0.16,
+        armR: strideSwing * 0.65 + 0.11 + weightShift * 0.7,
+        elbowR: -0.16,
+        headTilt: Math.sin(tSec * 0.9 + 0.8) * 0.022,
+      };
+    }
   }
 }
 
@@ -691,15 +745,16 @@ export function evaluateActorPose(
 ): ActorPose2D3D {
   const strideAmp = state.moveMode === "sprint" ? 0.38 : state.moveMode === "walk" ? 0.24 : state.moveMode === "hop" ? 0.2 : 0;
   const strideSwing = state.moveMode === "stand" ? 0 : Math.sin(state.stridePhase) * strideAmp;
+  const travelDir: -1 | 1 = state.facing === "left" ? -1 : 1;
 
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, reachDir);
-  const pCurr = postureForAction(state.action, tSec, strideSwing, reachDir);
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, reachDir, tSec, travelDir);
+  const pCurr = postureForAction(state.action, tSec, strideSwing, reachDir, state.actionElapsedSec, travelDir);
   const b = state.actionBlend;
 
   const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b);
-  // Natural grounded weight-shift & forward lean for walk/sprint/swim/climb/fall.
-  const sprintLean = state.moveMode === "sprint" ? -0.09 : 0;
-  const swimLean = state.moveMode === "swim" ? -0.36 + Math.sin(state.stridePhase) * 0.05 : 0;
+  // Natural grounded weight-shift & forward lean matching travel direction (left or right).
+  const sprintLean = state.moveMode === "sprint" ? -0.09 * travelDir : 0;
+  const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
   const walkRock = state.moveMode === "walk" ? Math.cos(state.stridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(state.stridePhase) * 0.05 : 0;
   const torsoTiltZ = lerp(pPrev.torsoTiltZ, pCurr.torsoTiltZ, b) + walkRock + sprintLean + swimLean;
 
@@ -748,6 +803,11 @@ export function evaluateActorPose(
     legRRot = -0.28;
     kneeLRot = -0.45;
     kneeRRot = -0.45;
+  } else if (state.action === "kneel") {
+    legLRot = 0.65;
+    legRRot = -0.35;
+    kneeLRot = -1.1;
+    kneeRRot = -1.2;
   }
 
   const headShakeX = state.action === "head_shake" ? Math.sin(tSec * 5.2) * 0.055 : 0;
@@ -805,12 +865,17 @@ export function evaluateActorPose(
     mouthMood = "open";
   }
 
-  const shoulderLift =
-    state.action === "shrug" || state.action === "shocked" || state.action === "gasp" || state.expression === "scared"
+  const shoulderLiftFor = (act: ActorAction, exp: ActorExpression): number =>
+    act === "shrug" || act === "shocked" || act === "gasp" || exp === "scared"
       ? 0.065
-      : state.action === "collapse" || state.action === "facepalm" || state.expression === "sad"
+      : act === "collapse" || act === "facepalm" || act === "sigh" || exp === "sad"
         ? -0.045
         : 0;
+  const shoulderLift = lerp(
+    shoulderLiftFor(state.prevAction, state.prevExpression),
+    shoulderLiftFor(state.action, state.expression),
+    b,
+  );
 
   // Held prop lags slightly behind walk stride and action swing for natural weight & follow-through.
   const propLagRot =

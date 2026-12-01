@@ -480,8 +480,18 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const shoulderX = (body.torsoW / 2 + 0.02) * bodySX;
   const headShift = shearK * 1.1;
 
-  // Counter-rotate held prop so documents/gavels/signs stay naturally upright in hand.
-  const propCounterRot = -(pose.torsoTiltZ + pose.armRRot + pose.elbowRRot);
+  // Counter-rotate gravity-upright held items (documents, briefcases, scrolls, lanterns, tablets),
+  // while letting weapons & swung tools (swords, spears, muskets, gavels, batons) swing naturally with the forearm.
+  const UPRIGHT_WEAPONS = new Set([
+    "scroll", "document", "book", "lantern", "astrolabe", "briefcase", "smartphone", "tablet", "laptop", "hologram-pad",
+  ]);
+  const UPRIGHT_LEGACY_PROPS = new Set([
+    "briefcase", "money", "document", "chart", "chip", "sign", "scroll", "bandage",
+  ]);
+  const keepPropUpright = ap?.weaponOrProp
+    ? UPRIGHT_WEAPONS.has(ap.weaponOrProp.style)
+    : UPRIGHT_LEGACY_PROPS.has(spec.prop);
+  const propCounterRot = keepPropUpright ? -(pose.torsoTiltZ + pose.armRRot + pose.elbowRRot) : 0;
 
   const isHorizontal = state.action === "carried" || state.action === "lying";
   const isSeated = state.action === "seated_slumped";

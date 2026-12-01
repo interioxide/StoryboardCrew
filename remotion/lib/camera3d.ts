@@ -40,6 +40,8 @@ export type Camera3dOptions = {
   focusSize?: number;
   /** Facing (rotY) of the framed item; the camera sits in front of it. */
   focusRotY?: number;
+  /** Optional 0..1 decaying impact jolt triggered by 3D VFX bursts (explosion, lightning, shockwave). */
+  impactJolt?: number;
 };
 
 /** Eye height of a standing 2D character (hips 0.92 + head 1.1 + eyes 0.46). */
@@ -515,12 +517,16 @@ export function camera3dPose(
     }
   }
 
-  // Never put the lens behind an indoor back wall: slide it toward lookAt along the view ray.
+  // Never put the lens behind an indoor back wall or outside left/right return walls (x = ±13).
   if (opts.backWallZ !== undefined) {
     const lim = opts.backWallZ + 0.9;
     if (pos[2] < lim && lookAt[2] > lim) {
       const t = (lim - lookAt[2]) / (pos[2] - lookAt[2]);
       pos = [lookAt[0] + (pos[0] - lookAt[0]) * t, lookAt[1] + (pos[1] - lookAt[1]) * t, lim];
+    }
+    const maxRoomX = 12.1;
+    if (Math.abs(pos[0]) > maxRoomX) {
+      pos = [Math.sign(pos[0]) * maxRoomX, pos[1], pos[2]];
     }
   }
 
@@ -533,6 +539,16 @@ export function camera3dPose(
     const hRoll = Math.sin(tH * 0.61 + 0.5) * 0.005 * handheldAmt;
     pos = [pos[0] + hx, pos[1] + hy, pos[2]];
     roll += hRoll;
+  }
+
+  // Automatic cinematic micro-shake when a 3D explosion, lightning strike, or shockwave fires.
+  const jolt = clamp01(opts.impactJolt ?? 0);
+  if (jolt > 0) {
+    const jx = (Math.sin(tSec * 52) * 0.22 + Math.cos(tSec * 79) * 0.12) * jolt;
+    const jy = (Math.cos(tSec * 61) * 0.18 + Math.sin(tSec * 87) * 0.1) * jolt;
+    pos = [pos[0] + jx, pos[1] + jy, pos[2]];
+    lookAt = [lookAt[0] + jx * 0.35, lookAt[1] + jy * 0.35, lookAt[2]];
+    roll += Math.sin(tSec * 57 + 0.3) * 0.03 * jolt;
   }
 
   return {
