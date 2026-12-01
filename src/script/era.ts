@@ -327,6 +327,28 @@ export function checkEraAndTime(script: ScriptJson): string[] {
       errs.push(`scene ${s.id}: backdrop "town" places houses in the open ocean behind the ship when water.layout is "horizon" — use backdrop "none" or "mountains"`);
     }
 
+    // 0c. Reject medieval cobblestone ground on vintage/modern industrial ports, factories, or expressways
+    if (
+      s3.ground?.kind === "cobble" &&
+      s3.props.some(p => p.type === "port-crane" || p.type === "factory" || p.type === "expressway")
+    ) {
+      errs.push(`scene ${s.id}: ground.kind "cobble" does not match industrial infrastructure (port-crane/factory/expressway) — use "asphalt" concrete tarmac`);
+    }
+
+    // 0d. Reject foreground-ots in 9:16 portrait when two characters sit close enough to occlude each other's faces
+    const isPortrait = script.format !== "landscape-16x9";
+    const usesForegroundOts = s3.camera === "foreground-ots" || (s3.shots ?? []).some(sh => sh.camera === "foreground-ots");
+    if (isPortrait && usesForegroundOts && (s.characters?.length ?? 0) >= 2) {
+      const xs = s.characters!.map(ch => ch.x ?? 0).sort((a, b) => a - b);
+      let tooClose = false;
+      for (let i = 1; i < xs.length; i++) {
+        if (Math.abs(xs[i]! - xs[i - 1]!) < 2.2) tooClose = true;
+      }
+      if (tooClose) {
+        errs.push(`scene ${s.id}: camera "foreground-ots" in 9:16 portrait occludes characters spaced < 2.2u apart — use "two-shot" or "over-the-shoulder" instead`);
+      }
+    }
+
     if (activeEra) {
       const rank = ERA_RANK[activeEra];
 

@@ -754,6 +754,35 @@ export const Environment3D: React.FC<{
             />
             <meshToonMaterial gradientMap={toonGradient(3)} map={groundTex.map} bumpMap={groundTex.bumpMap ?? undefined} bumpScale={bumpScale} />
           </mesh>
+          {/* Optional non-tiled city road strip (single dashed yellow centerline + white shoulders + concrete curbs) */}
+          {isOutdoor && groundSpec?.road && (
+            <group position={[0, 0.012, -1.9]}>
+              {/* Dark charcoal road surface */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+                <planeGeometry args={[38, 4.0]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#363B44" />
+              </mesh>
+              {/* Single dashed golden-yellow centerline */}
+              {Array.from({ length: 19 }, (_, i) => -16.2 + i * 1.8).map((dx, i) => (
+                <mesh key={`rd-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.008, 0]}>
+                  <planeGeometry args={[1.0, 0.12]} />
+                  <meshBasicMaterial color="#FACC15" />
+                </mesh>
+              ))}
+              {/* White shoulder lines */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.72]}>
+                <planeGeometry args={[38, 0.08]} />
+                <meshBasicMaterial color="#F8FAFC" />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -1.72]}>
+                <planeGeometry args={[38, 0.08]} />
+                <meshBasicMaterial color="#F8FAFC" />
+              </mesh>
+              {/* Raised concrete sidewalk curbs flanking front & back */}
+              <InkBox size={[38, 0.14, 0.28]} position={[0, 0.06, 2.12]} color="#CBD5E1" castShadow={false} />
+              <InkBox size={[38, 0.14, 0.28]} position={[0, 0.06, -2.12]} color="#CBD5E1" castShadow={false} />
+            </group>
+          )}
           {waterLayout === "ocean-front" && (
             <group>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 4.65]} receiveShadow>

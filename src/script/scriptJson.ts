@@ -403,6 +403,8 @@ export const GroundModuleSchema = z.object({
   kind: z.enum(["asphalt", "cobble", "wood", "tile", "sand", "grass", "dirt"]).default("cobble"),
   color: hexColor.optional(),
   accent: hexColor.optional(),
+  /** Renders a crisp non-tiled city street strip (single dashed centerline, shoulder lines, concrete curbs) over the ground. */
+  road: z.boolean().optional(),
 });
 
 export const WaterModuleSchema = z.object({
