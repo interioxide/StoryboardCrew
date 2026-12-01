@@ -242,7 +242,13 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           <SetPieces setPieces={scene3d.setPieces} frame={sceneFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
         )}
         {scene3d.animals && scene3d.animals.length > 0 && (
-          <Animals3D animals={scene3d.animals} frame={sceneFrame} durationFrames={durationFrames} fps={fps} />
+          <Animals3D
+            animals={scene3d.animals}
+            frame={sceneFrame}
+            durationFrames={durationFrames}
+            fps={fps}
+            characterFootprints={actorStates.map(st => [st.x, st.z] as const)}
+          />
         )}
         {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}

@@ -413,12 +413,32 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
       if (longest > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${longest.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
     }
     const pieces = [...(s.scene3d?.setPieces ?? []), ...dressingAsPieces(s.scene3d?.dressing ?? [])];
-    if (!pieces.length) continue;
-    for (const ch of s.characters ?? []) {
-      for (const [x, z] of groundPoints(ch)) {
-        const hit = setPieceAt(pieces, x, z);
-        if (hit) {
-          out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
+    if (pieces.length) {
+      for (const ch of s.characters ?? []) {
+        for (const [x, z] of groundPoints(ch)) {
+          const hit = setPieceAt(pieces, x, z);
+          if (hit) {
+            out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
+            break;
+          }
+        }
+      }
+    }
+    // Warn if a ground animal (y < 1.2) is placed too close to a character's legs (body or forward snout)
+    for (const an of s.scene3d?.animals ?? []) {
+      if (an.pos[1] >= 1.2) continue;
+      const sc = an.scale ?? 1;
+      const yaw = an.rotY ?? 0;
+      const hx = an.pos[0] + Math.sin(yaw) * 0.72 * sc;
+      const hz = an.pos[2] + Math.cos(yaw) * 0.72 * sc;
+      for (const ch of s.characters ?? []) {
+        const pts = groundPoints(ch);
+        if (pts.length === 0) continue;
+        const [cx, cz] = pts[0]!;
+        const bodyDist = Math.hypot(an.pos[0] - cx, an.pos[2] - cz);
+        const headDist = Math.hypot(hx - cx, hz - cz);
+        if (bodyDist < 0.95 || headDist < 0.7) {
+          out.push(`scene ${s.id}: animal "${an.id ?? an.species}" overlaps character "${ch.id ?? ch.role}"`);
           break;
         }
       }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANIMAL_PRESETS, asymmetricWingCycle, evaluateAnimal3d, expandAnimalFlock } from "../../remotion/lib/animal3d.js";
+import { ANIMAL_PRESETS, asymmetricWingCycle, avoidCharacterCollisions, evaluateAnimal3d, expandAnimalFlock } from "../../remotion/lib/animal3d.js";
 import { ANIMAL_SPECIES, AnimalSpecSchema, SetPieceSchema } from "../../src/script/scriptJson.js";
 
 describe("animal3d kinematics & schema", () => {
@@ -120,5 +120,24 @@ describe("animal3d kinematics & schema", () => {
     expect(parsed.rotX).toBe(0.1);
     expect(parsed.anim?.kind).toBe("sway");
     expect(parsed.parts[0]!.oscillate?.freq).toBe(1.2);
+  });
+
+  it("pushes ground quadrupeds clear of character legs so snouts never penetrate", () => {
+    const spec = AnimalSpecSchema.parse({
+      species: "pig",
+      pos: [-1.5, 0, 1.35],
+      rotY: 0.72,
+      scale: 1.0,
+      behavior: "sniff_eat",
+    });
+    const raw = evaluateAnimal3d(spec, 30, 120, 30);
+    const safe = avoidCharacterCollisions(raw, spec.species, 1.0, [[-0.95, 1.85], [0.95, 1.85]]);
+    // Both body center and forward snout tip must remain clear of [-0.95, 1.85]
+    const bodyDist = Math.hypot(safe.x - (-0.95), safe.z - 1.85);
+    const snoutX = safe.x + Math.sin(safe.yaw) * 0.72;
+    const snoutZ = safe.z + Math.cos(safe.yaw) * 0.72;
+    const snoutDist = Math.hypot(snoutX - (-0.95), snoutZ - 1.85);
+    expect(bodyDist).toBeGreaterThanOrEqual(1.09);
+    expect(snoutDist).toBeGreaterThanOrEqual(0.83);
   });
 });

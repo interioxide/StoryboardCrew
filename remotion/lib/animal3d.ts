@@ -638,3 +638,66 @@ export function evaluateAnimal3d(
     finFlutter,
   };
 }
+
+/**
+ * Prevents ground animals (quadrupeds / perched birds) from penetrating character legs.
+ * Checks both the animal's body center and forward snout/head point against each character's [x, z]
+ * footprint and pushes the animal cleanly outside the clearance radius along XZ.
+ */
+export function avoidCharacterCollisions(
+  kin: AnimalKinematicState,
+  species: AnimalSpecies,
+  scale: number,
+  characterFootprints: ReadonlyArray<readonly [number, number]>,
+): AnimalKinematicState {
+  if (characterFootprints.length === 0) return kin;
+  const preset = ANIMAL_PRESETS[species];
+  // Flying birds well above ground or swimming aquatic creatures do not collide with standing legs
+  if (preset.archetype === "aquatic" || kin.y > 1.2) return kin;
+
+  const sc = Math.max(0.2, scale);
+  const bodyClearance = 0.78 + 0.32 * sc;
+  const headReach = 0.72 * sc;
+  const headClearance = 0.62 + 0.22 * sc;
+
+  let x = kin.x;
+  let z = kin.z;
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (const [cx, cz] of characterFootprints) {
+      // 1. Check body center clearance
+      let dx = x - cx;
+      let dz = z - cz;
+      let dist = Math.hypot(dx, dz);
+      if (dist < bodyClearance) {
+        if (dist < 1e-4) {
+          dx = x >= 0 ? 1 : -1;
+          dz = -0.5;
+          dist = Math.hypot(dx, dz);
+        }
+        const push = bodyClearance - dist;
+        x += (dx / dist) * push;
+        z += (dz / dist) * push;
+      }
+
+      // 2. Check forward snout/head tip clearance so an inward-facing head never pokes into a leg
+      const hx = x + Math.sin(kin.yaw) * headReach;
+      const hz = z + Math.cos(kin.yaw) * headReach;
+      const hdx = hx - cx;
+      const hdz = hz - cz;
+      const hdist = Math.hypot(hdx, hdz);
+      if (hdist < headClearance) {
+        const push = headClearance - hdist;
+        if (hdist > 1e-4) {
+          x += (hdx / hdist) * push;
+          z += (hdz / hdist) * push;
+        } else {
+          x -= Math.sin(kin.yaw) * push;
+          z -= Math.cos(kin.yaw) * push;
+        }
+      }
+    }
+  }
+
+  return x === kin.x && z === kin.z ? kin : { ...kin, x, z };
+}

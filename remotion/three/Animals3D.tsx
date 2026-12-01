@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { AnimalSpec } from "../../src/script/scriptJson.js";
-import { ANIMAL_PRESETS, evaluateAnimal3d, expandAnimalFlock, type AnimalKinematicState, type AnimalPreset } from "../lib/animal3d";
+import { ANIMAL_PRESETS, avoidCharacterCollisions, evaluateAnimal3d, expandAnimalFlock, type AnimalKinematicState, type AnimalPreset } from "../lib/animal3d";
 import { Inked } from "./Inked";
 import { toonGradient } from "./toon";
 
@@ -533,7 +533,9 @@ export const Animals3D: React.FC<{
   frame: number;
   durationFrames: number;
   fps: number;
-}> = ({ animals, frame, durationFrames, fps }) => {
+  /** Standing character [x, z] positions so ground animals automatically keep clear of character legs. */
+  characterFootprints?: ReadonlyArray<readonly [number, number]>;
+}> = ({ animals, frame, durationFrames, fps, characterFootprints = [] }) => {
   return (
     <>
       {animals.map((spec, ai) => {
@@ -544,8 +546,9 @@ export const Animals3D: React.FC<{
         const members = expandAnimalFlock(spec);
 
         return members.map(member => {
-          const kin = evaluateAnimal3d(spec, frame, durationFrames, fps, member);
+          const rawKin = evaluateAnimal3d(spec, frame, durationFrames, fps, member);
           const sc = baseScale * member.scaleMult;
+          const kin = avoidCharacterCollisions(rawKin, spec.species, sc, characterFootprints);
           // Ground contact shadow softens & expands as a flying bird rises
           const alt = Math.max(0, kin.y);
           const shadowOpacity = preset.archetype === "aquatic" ? 0 : Math.max(0.06, 0.28 - alt * 0.04);
