@@ -9,6 +9,8 @@ import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecis
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
+import { Animals3D } from "./Animals3D";
+import { evaluateAnimal3d } from "../lib/animal3d";
 import { Vfx3D } from "./Vfx3D";
 import { Practicals } from "./Practicals";
 import { Dressing } from "./dressing";
@@ -110,14 +112,23 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     let secondaryPos: [number, number, number] | undefined;
     let target: CharacterSpec | undefined;
     if (ACTOR_AWARE_CAMERAS.has(sh.camera) || sh.followTarget) {
-      target = sh.followTarget
-        ? characters.find(c => c.id === sh.followTarget || c.role === sh.followTarget) ?? characters[0]
-        : characters[0];
-      if (target) {
-        const st = states[characters.indexOf(target)]!;
-        targetPos = [st.x, st.y, st.z];
-        const oi = characters.findIndex(c => c !== target);
-        if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
+      // Allow followTarget to track a first-class articulated animal by id (wildlife/cinematic tracking shots)
+      const animalTarget = sh.followTarget && scene3d.animals
+        ? scene3d.animals.find(a => a.id === sh.followTarget)
+        : undefined;
+      if (animalTarget) {
+        const ak = evaluateAnimal3d(animalTarget, sf, durationFrames, fps);
+        targetPos = [ak.x, ak.y, ak.z];
+      } else {
+        target = sh.followTarget
+          ? characters.find(c => c.id === sh.followTarget || c.role === sh.followTarget) ?? characters[0]
+          : characters[0];
+        if (target) {
+          const st = states[characters.indexOf(target)]!;
+          targetPos = [st.x, st.y, st.z];
+          const oi = characters.findIndex(c => c !== target);
+          if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
+        }
       }
     }
     // prop-ecu: frame the chosen dressing item (centre of a floor item, or a wall item's own centre).
@@ -229,6 +240,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         <Props3D props={scene3d.props} frame={sceneFrame} fps={fps} revealAt={revealAt} era={scene3d.era} />
         {scene3d.setPieces && scene3d.setPieces.length > 0 && (
           <SetPieces setPieces={scene3d.setPieces} frame={sceneFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
+        )}
+        {scene3d.animals && scene3d.animals.length > 0 && (
+          <Animals3D animals={scene3d.animals} frame={sceneFrame} durationFrames={durationFrames} fps={fps} />
         )}
         {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}

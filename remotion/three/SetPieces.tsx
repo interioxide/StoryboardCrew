@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { toonGradient } from "./toon";
 import { Inked } from "./Inked";
+import { getOrganicTexture } from "./Animals3D";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
 
@@ -72,6 +73,7 @@ function makeSignTexture(text: string, bg: string): THREE.CanvasTexture {
 const matTexCache = new Map<string, THREE.CanvasTexture>();
 
 function getProceduralMaterialTex(kind: NonNullable<SetPiecePartSpec["material"]>, color: string): THREE.CanvasTexture | null {
+  if (kind === "fur" || kind === "feather" || kind === "scales") return getOrganicTexture(kind, color);
   if (kind === "matte" || kind === "water" || typeof document === "undefined") return null;
   const key = `${kind}:${color}`;
   const hit = matTexCache.get(key);
@@ -285,7 +287,7 @@ function makeStairsGeo(w: number, h: number, d: number, steps = 5): THREE.Extrud
   return geo;
 }
 
-const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
+const SetPiecePart: React.FC<{ part: SetPiecePartSpec; tSec: number }> = ({ part, tSec }) => {
   const [w, h, d] = part.size;
   const matKind = part.material ?? "matte";
   const opacity = part.opacity ?? (matKind === "glass" ? 0.42 : matKind === "water" ? 0.72 : 1);
@@ -465,9 +467,13 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
   const stepRotY = part.repeat?.stepRotY ?? 0;
   const sides = part.mirrorX ? [1, -1] : [1];
   const [px, py, pz] = part.pos;
-  const rx = part.rotX ?? 0;
-  const ry = part.rotY ?? 0;
-  const rz = part.rotZ ?? 0;
+  const osc = part.oscillate
+    ? Math.sin(tSec * part.oscillate.freq * Math.PI * 2 + (part.oscillate.phase ?? 0)) * part.oscillate.amp
+    : 0;
+  const rx = (part.rotX ?? 0) + (part.oscillate?.axis === "x" ? osc : 0);
+  const ry = (part.rotY ?? 0) + (part.oscillate?.axis === "y" ? osc : 0);
+  const rz = (part.rotZ ?? 0) + (part.oscillate?.axis === "z" ? osc : 0);
+  const [pvx, pvy, pvz] = part.pivot ?? [0, 0, 0];
 
   return (
     <>
@@ -476,10 +482,12 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec }> = ({ part }) => {
           {Array.from({ length: count }, (_, ri) => (
             <group
               key={ri}
-              position={[px + ri * sx, py + ri * sy, pz + ri * sz]}
+              position={[px + ri * sx + pvx, py + ri * sy + pvy, pz + ri * sz + pvz]}
               rotation={[rx, ry + ri * stepRotY, rz]}
             >
-              {wrapped}
+              <group position={[-pvx, -pvy, -pvz]}>
+                {wrapped}
+              </group>
             </group>
           ))}
         </group>
@@ -494,8 +502,9 @@ export const SetPieces: React.FC<{
   durationFrames?: number;
   fps: number;
   revealAt: number;
-}> = ({ setPieces, frame, durationFrames = 1 }) => {
+}> = ({ setPieces, frame, durationFrames = 1, fps }) => {
   const pct = durationFrames > 1 ? frame / (durationFrames - 1) : 0;
+  const tSec = frame / Math.max(1, fps);
   return (
     <>
       {setPieces.map((piece, i) => {
@@ -510,15 +519,53 @@ export const SetPieces: React.FC<{
           const ease = 1 - Math.pow(1 - t, 3);
           sy = Math.max(0.001, sc * ease);
         }
+
+        let [x, y, z] = piece.pos;
+        let rx = piece.rotX ?? 0;
+        let ry = piece.rotY ?? 0;
+        let rz = piece.rotZ ?? 0;
+
+        if (piece.anim && piece.anim.kind !== "none") {
+          const amp = piece.anim.amp ?? 0.25;
+          const freq = piece.anim.freq ?? 1.0;
+          const phase = piece.anim.phase ?? i * 0.9;
+          const axis = piece.anim.axis ?? "y";
+          const w = tSec * freq * Math.PI * 2 + phase;
+          if (piece.anim.kind === "bob") {
+            y += Math.sin(w) * amp;
+          } else if (piece.anim.kind === "sway") {
+            const s = Math.sin(w) * amp;
+            if (axis === "x") rx += s;
+            else if (axis === "y") ry += s;
+            else rz += s;
+          } else if (piece.anim.kind === "spin") {
+            const a = tSec * freq * Math.PI * 2 + phase;
+            if (axis === "x") rx += a;
+            else if (axis === "y") ry += a;
+            else rz += a;
+          } else if (piece.anim.kind === "orbit") {
+            const rad = piece.anim.radius ?? 1.8;
+            const ang = tSec * freq + phase;
+            x += Math.cos(ang) * rad;
+            z += Math.sin(ang) * rad * 0.72;
+            ry = Math.atan2(-Math.sin(ang) * rad, Math.cos(ang) * rad * 0.72);
+            rz -= 0.22; // natural bank into turn
+          } else if (piece.anim.kind === "flyby") {
+            x += Math.sin(ry) * tSec * (amp * 3 + 1.2);
+            z += Math.cos(ry) * tSec * (amp * 3 + 1.2);
+            y += Math.sin(w) * 0.12;
+          }
+        }
+
         return (
           <group
             key={`${piece.name}-${i}`}
-            position={piece.pos}
-            rotation={[0, piece.rotY ?? 0, 0]}
+            position={[x, y, z]}
+            rotation={[rx, ry, rz]}
             scale={[sc, sy, sc]}
           >
             {piece.parts.map((part, pi) => (
-              <SetPiecePart key={pi} part={part} />
+              <SetPiecePart key={pi} part={part} tSec={tSec} />
             ))}
           </group>
         );
