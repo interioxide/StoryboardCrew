@@ -4,6 +4,7 @@ import { TitleCard } from "./TitleCard";
 import { CharacterBullets } from "./CharacterBullets";
 import { ComparisonSplit, ThenVsNow } from "./Split";
 import { StatPop } from "./StatPop";
+import { DataChart } from "./DataChart";
 import { CallToAction } from "./CallToAction";
 import { Timeline } from "./Timeline";
 import { MapPin } from "./MapPin";
@@ -22,6 +23,7 @@ export const TEMPLATES: Record<string, React.FC<TemplateProps>> = {
   "character-bullets": CharacterBullets,
   "comparison-split": ComparisonSplit,
   "stat-pop": StatPop,
+  "data-chart": DataChart,
   "call-to-action": CallToAction,
   timeline: Timeline,
   "map-pin": MapPin,

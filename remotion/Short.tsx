@@ -28,7 +28,15 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
   const { width, height } = plan;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
-  const showTemplate = Boolean(Template) && (!cinematic || scene.role === "outro" || scene.template.startsWith("host_plus_") || scene.template === "size_comparison" || scene.template === "full_cutaway");
+  const showTemplate = Boolean(Template) && (
+    !cinematic
+    || scene.role === "outro"
+    || scene.role === "hook"
+    || scene.template === "data-chart"
+    || scene.template.startsWith("host_plus_")
+    || scene.template === "size_comparison"
+    || scene.template === "full_cutaway"
+  );
   // Avoid double-transforming 3D scenes with 2D CSS zoom/rotate on top of the Three.js camera.
   const cam = scene.camera && !scene.scene3d
     ? evaluateCamera(scene.camera, frame, scene.durationFrames, revealAt, bible.render_flags.motion_blur_whip)
@@ -116,9 +124,9 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           src={staticFile(plan.channelLogo)}
           style={{
             position: "absolute",
-            top: layout.orientation === "landscape" ? 40 : 80,
-            right: 36,
-            width: layout.orientation === "landscape" ? "14%" : "25%",
+            top: layout.orientation === "landscape" ? 32 : 42,
+            right: 28,
+            width: layout.orientation === "landscape" ? "18%" : "30%",
             height: "auto",
             opacity: 0.4,
             pointerEvents: "none",

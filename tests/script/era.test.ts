@@ -206,4 +206,82 @@ describe("checkEraAndTime", () => {
     day.scenes[0]!.scene3d!.lighting = "night";
     expect(checkEraAndTime(day).some(e => e.includes("explicitly describes bright daylight"))).toBe(true);
   });
+
+  test("validates built-in flags and rejects unknown flags without flagSpec", () => {
+    const ok = baseScript();
+    ok.topic = "1960s South Korea and Philippines economy";
+    ok.scenes[0]!.narration = "In 1965, Seoul grew rapidly.";
+    ok.scenes[0]!.onScreenText = ["Seoul 1965"];
+    ok.scenes[0]!.scene3d!.era = "vintage";
+    ok.scenes[0]!.scene3d!.backdrop = "skyline";
+    ok.scenes[0]!.scene3d!.ground = { kind: "asphalt", color: "#4A4E57" };
+    ok.scenes[0]!.scene3d!.props = [{ type: "flag", flag: "south-korea", x: -2, z: -3, scale: 1 }];
+    expect(checkEraAndTime(ok)).toEqual([]);
+
+    const unknown = baseScript();
+    unknown.scenes[0]!.scene3d!.props = [{ type: "flag", flag: "atlantis", x: -2, z: -3, scale: 1 }];
+    expect(checkEraAndTime(unknown).some(e => e.includes("has no built-in renderer and no flagSpec"))).toBe(true);
+  });
+
+  test("rejects swapped left/right country flags and copy-pasted crate spam", () => {
+    const s = baseScript();
+    s.topic = "1960s South Korea and Philippines economy";
+    const mkScene = (id: string, phX: number, krX: number, withCrate: boolean) => ({
+      ...s.scenes[0]!,
+      id,
+      narration: "In 1965, Seoul and Manila compared growth.",
+      onScreenText: ["1965"],
+      scene3d: {
+        ...s.scenes[0]!.scene3d!,
+        era: "vintage" as const,
+        backdrop: "skyline" as const,
+        ground: { kind: "asphalt" as const, color: "#4A4E57" },
+        props: [
+          { type: "flag" as const, flag: "philippines", x: phX, z: -3, scale: 1 },
+          { type: "flag" as const, flag: "south-korea", x: krX, z: -3, scale: 1 },
+        ],
+        dressing: withCrate ? [{ kind: "crate" as const, pos: [1.2, 0, 1.4] as [number, number, number] }] : [],
+      },
+    });
+    s.scenes = [
+      mkScene("s1", -2, 2, true),
+      mkScene("s2", 2, -2, true),
+      mkScene("s3", -2, 2, true),
+      mkScene("s4", -2, 2, false),
+    ];
+    const errs = checkEraAndTime(s);
+    expect(errs.some(e => e.includes("swapped left/right sides"))).toBe(true);
+    expect(errs.some(e => e.includes('"crate" dressing appears in 3/4'))).toBe(true);
+  });
+
+  test("rejects town backdrop behind ships on open horizon water", () => {
+    const s = baseScript();
+    s.topic = "1960s South Korea export port";
+    s.scenes[0]!.narration = "In 1961, exports left the harbor.";
+    s.scenes[0]!.onScreenText = ["1961 Port"];
+    s.scenes[0]!.scene3d!.era = "vintage";
+    s.scenes[0]!.scene3d!.backdrop = "town";
+    s.scenes[0]!.scene3d!.water = { layout: "horizon" };
+    s.scenes[0]!.scene3d!.props = [{ type: "ship", x: 0.8, z: -7.5, scale: 1.4 }];
+    expect(checkEraAndTime(s).some(e => e.includes('backdrop "town" places houses in the open ocean'))).toBe(true);
+  });
+
+  test("rejects cobble ground on industrial infrastructure and foreground-ots occlusion in 9:16", () => {
+    const s = baseScript();
+    s.topic = "1960s industrial factory and congress";
+    s.scenes[0]!.narration = "In 1965, factories expanded.";
+    s.scenes[0]!.onScreenText = ["1965 Factory"];
+    s.scenes[0]!.scene3d!.era = "vintage";
+    s.scenes[0]!.scene3d!.backdrop = "none";
+    s.scenes[0]!.scene3d!.ground = { kind: "cobble", color: "#555555" };
+    s.scenes[0]!.scene3d!.props = [{ type: "factory", x: 0, z: -5, scale: 1 }];
+    s.scenes[0]!.scene3d!.camera = "foreground-ots";
+    s.scenes[0]!.characters = [
+      { id: "a", role: "leader", x: -0.9, z: 0, position: "left", expression: "neutral", action: "standing", prop: "none" },
+      { id: "b", role: "citizen", x: 0.9, z: 0, position: "right", expression: "neutral", action: "standing", prop: "none" },
+    ];
+    const errs = checkEraAndTime(s);
+    expect(errs.some(e => e.includes('ground.kind "cobble" does not match industrial infrastructure'))).toBe(true);
+    expect(errs.some(e => e.includes('camera "foreground-ots" in 9:16 portrait occludes'))).toBe(true);
+  });
 });

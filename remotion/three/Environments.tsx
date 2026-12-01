@@ -497,8 +497,45 @@ const Cactus3D: React.FC<{ position: [number, number, number]; scale?: number; r
   </group>
 );
 
-/** Illustrated 3D mountain range: distant atmospheric ridge, sculpted snow-capped hero peaks, rolling foothills & pine clusters. */
-const MountainRange3D: React.FC = () => (
+/** Illustrated 3D mountain range: regional silhouettes (forested rounded ridges for temperate/tropical, flat mesas for arid, snow-capped alpine peaks for pine/default). */
+const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
+  if (flora === "temperate" || flora === "tropical") {
+    const farCol = flora === "tropical" ? "#4F7A68" : "#5A7670";
+    const midCol = flora === "tropical" ? "#3E6B52" : "#4A6B5D";
+    const nearCol = flora === "tropical" ? "#2F5B42" : "#3B5C4E";
+    return (
+      <group>
+        {/* Far misty forested ridges */}
+        <group position={[0, 0, -23]}>
+          {[
+            [-13, 7.2, 7.8, -2],
+            [-4.5, 9.0, 9.2, -3],
+            [4.8, 8.4, 8.6, -2.5],
+            [13.5, 7.6, 8.0, -2],
+          ].map(([mx, mh, mw, mz], i) => (
+            <mesh key={`fr-${i}`} position={[mx!, 0, mz!]} scale={[mw!, mh!, mw! * 0.55]}>
+              <sphereGeometry args={[1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? farCol : "#63807A"} />
+            </mesh>
+          ))}
+        </group>
+        {/* Mid-ground rounded green Korean/tropical mountain slopes */}
+        <group position={[0, 0, -15]}>
+          {[
+            [-8.4, 6.2, 6.8, -1.2],
+            [0.2, 7.8, 7.6, -2.4],
+            [8.6, 6.6, 7.0, -1.4],
+          ].map(([mx, mh, mw, mz], i) => (
+            <mesh key={`mr-${i}`} position={[mx!, 0, mz!]} scale={[mw!, mh!, mw! * 0.52]}>
+              <sphereGeometry args={[1, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={i === 1 ? nearCol : midCol} />
+            </mesh>
+          ))}
+        </group>
+      </group>
+    );
+  }
+  return (
   <group>
     {/* 1. Far misty atmospheric ridge for horizon depth */}
     <group position={[0, 0, -24]}>
@@ -600,7 +637,8 @@ const MountainRange3D: React.FC = () => (
       </mesh>
     </Inked>
   </group>
-);
+  );
+};
 
 export const Environment3D: React.FC<{
   ground?: Scene3dSpec["ground"];
@@ -716,6 +754,35 @@ export const Environment3D: React.FC<{
             />
             <meshToonMaterial gradientMap={toonGradient(3)} map={groundTex.map} bumpMap={groundTex.bumpMap ?? undefined} bumpScale={bumpScale} />
           </mesh>
+          {/* Optional non-tiled city road strip (single dashed yellow centerline + white shoulders + concrete curbs) */}
+          {isOutdoor && groundSpec?.road && (
+            <group position={[0, 0.012, -1.9]}>
+              {/* Dark charcoal road surface */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+                <planeGeometry args={[38, 4.0]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#363B44" />
+              </mesh>
+              {/* Single dashed golden-yellow centerline */}
+              {Array.from({ length: 19 }, (_, i) => -16.2 + i * 1.8).map((dx, i) => (
+                <mesh key={`rd-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.008, 0]}>
+                  <planeGeometry args={[1.0, 0.12]} />
+                  <meshBasicMaterial color="#FACC15" />
+                </mesh>
+              ))}
+              {/* White shoulder lines */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.72]}>
+                <planeGeometry args={[38, 0.08]} />
+                <meshBasicMaterial color="#F8FAFC" />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -1.72]}>
+                <planeGeometry args={[38, 0.08]} />
+                <meshBasicMaterial color="#F8FAFC" />
+              </mesh>
+              {/* Raised concrete sidewalk curbs flanking front & back */}
+              <InkBox size={[38, 0.14, 0.28]} position={[0, 0.06, 2.12]} color="#CBD5E1" castShadow={false} />
+              <InkBox size={[38, 0.14, 0.28]} position={[0, 0.06, -2.12]} color="#CBD5E1" castShadow={false} />
+            </group>
+          )}
           {waterLayout === "ocean-front" && (
             <group>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 4.65]} receiveShadow>
@@ -869,18 +936,37 @@ export const Environment3D: React.FC<{
       )}
 
       {/* Modular Outdoor Backdrops */}
-      {isOutdoor && backdrop === "mountains" && <MountainRange3D />}
+      {isOutdoor && backdrop === "mountains" && <MountainRange3D flora={envPalette?.flora} />}
       {isOutdoor && backdrop === "skyline" && (
         <group position={[0, 0, -11]}>
-          {[-7.5, -4.5, -1.6, 1.8, 4.8, 7.6].map((x, i) => {
-            const h = 5.2 + ((i * 2.3) % 5.8);
-            const zOff = -(i % 3) * 1.6;
-            const col = i % 2 ? "#475569" : "#334155";
+          {[
+            { x: -7.5, h: 6.2, w: 2.3, spire: false, step: true, z: 0 },
+            { x: -4.6, h: 8.6, w: 2.2, spire: true, step: true, z: -1.6 },
+            { x: -1.7, h: 7.4, w: 2.4, spire: false, step: false, z: -0.8 },
+            { x: 1.7, h: 9.8, w: 2.2, spire: true, step: true, z: -1.4 },
+            { x: 4.7, h: 6.8, w: 2.3, spire: false, step: true, z: -0.4 },
+            { x: 7.6, h: 8.2, w: 2.3, spire: false, step: false, z: -1.8 },
+          ].map((b, i) => {
+            const col = i % 3 === 0 ? "#475569" : i % 3 === 1 ? "#334155" : "#3B4A62";
+            const accent = i % 2 === 0 ? "#64748B" : "#1E293B";
             return (
-              <group key={i} position={[x, 0, zOff]}>
-                <InkBox size={[2.3, h, 2.3]} position={[0, h / 2, 0]} color={col} map={i % 2 ? cityFacadeA : cityFacadeB} />
-                <InkBox size={[2.46, 0.22, 2.46]} position={[0, h + 0.11, 0]} color="#1E293B" />
-                <InkBox size={[1.5, 0.65, 1.5]} position={[0, h + 0.54, 0]} color={col} />
+              <group key={i} position={[b.x, 0, b.z]}>
+                {/* Ground podium base */}
+                <InkBox size={[b.w + 0.24, 1.1, b.w + 0.24]} position={[0, 0.55, 0]} color="#1E293B" />
+                {/* Main curtain-wall shaft */}
+                <InkBox size={[b.w, b.h, b.w]} position={[0, b.h / 2, 0]} color={col} map={i % 2 ? cityFacadeA : cityFacadeB} />
+                {/* Architectural cornice ledge */}
+                <InkBox size={[b.w + 0.18, 0.22, b.w + 0.18]} position={[0, b.h + 0.11, 0]} color={accent} />
+                {/* Stepped crown setback + optional spire */}
+                {b.step && (
+                  <InkBox size={[b.w * 0.68, 0.95, b.w * 0.68]} position={[0, b.h + 0.68, 0]} color={col} map={cityFacadeA} />
+                )}
+                {b.spire && (
+                  <>
+                    <InkBox size={[b.w * 0.36, 0.7, b.w * 0.36]} position={[0, b.h + 1.48, 0]} color={accent} />
+                    <InkBox size={[0.1, 1.5, 0.1]} position={[0, b.h + 2.55, 0]} color="#94A3B8" castShadow={false} />
+                  </>
+                )}
               </group>
             );
           })}
@@ -888,7 +974,29 @@ export const Environment3D: React.FC<{
       )}
       {isOutdoor && backdrop === "town" && (
         <group position={[0, 0, -10]}>
-          {envPalette?.flora === "tropical" ? (
+          {!isPreModern ? (
+            /* Vintage / modern urban town street with mid-rise concrete/stucco shopfronts, awnings, and lit windows */
+            [-6.6, -3.4, -0.2, 3.0, 6.2].map((x, i) => {
+              const h = 3.2 + (i % 3) * 0.85;
+              const wallC = ["#D6C7B2", "#C4B299", "#B8C2CC", "#D2BEA6", "#C8B8A4"][i]!;
+              const awningC = ["#B83B2E", "#2563EB", "#2A9D8F", "#D97706", "#334155"][i]!;
+              const winCol = lighting === "night" || lighting === "noir" ? "#FDE68A" : "#334155";
+              return (
+                <group key={i} position={[x, 0, -(i % 2) * 1.1]}>
+                  <InkBox size={[2.6, h, 2.1]} position={[0, h / 2, 0]} color={wallC} />
+                  {/* Roof parapet & cornice */}
+                  <InkBox size={[2.76, 0.22, 2.26]} position={[0, h + 0.11, 0]} color="#475569" />
+                  {/* Ground shopfront doorway + colored awning */}
+                  <InkBox size={[0.72, 1.15, 0.08]} position={[0, 0.58, 1.07]} color="#1E293B" castShadow={false} />
+                  <InkBox size={[2.3, 0.26, 0.42]} position={[0, 1.38, 1.18]} rotation={[0.25, 0, 0]} color={awningC} castShadow={false} />
+                  {/* Upper story twin windows */}
+                  {([-0.62, 0.62] as const).map((wx, wi) => (
+                    <InkBox key={wi} size={[0.48, 0.62, 0.08]} position={[wx, h - 0.85, 1.07]} color={winCol} castShadow={false} />
+                  ))}
+                </group>
+              );
+            })
+          ) : envPalette?.flora === "tropical" ? (
             /* Tropical coastal stilt nipa / bamboo huts */
             [-6.4, -3.2, 0.0, 3.2, 6.2].map((x, i) => {
               const stiltH = 0.85 + (i % 2) * 0.2;

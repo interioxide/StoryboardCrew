@@ -263,7 +263,7 @@ export const Prop3dSchema = z.object({
     "ship", "fishing-boat", "warship", "island", "trophy", "desk", "tree", "monument", "merlion",
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
     "train", "bus", "jeepney", "tank",
-    "castle", "bridge", "stone-bridge", "volcano", "pyramid",
+    "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
     "sarcophagus", "candelabra", "wooden-skiff", "papal-throne",
     "flag", "model",
   ]),
@@ -403,6 +403,8 @@ export const GroundModuleSchema = z.object({
   kind: z.enum(["asphalt", "cobble", "wood", "tile", "sand", "grass", "dirt"]).default("cobble"),
   color: hexColor.optional(),
   accent: hexColor.optional(),
+  /** Renders a crisp non-tiled city street strip (single dashed centerline, shoulder lines, concrete curbs) over the ground. */
+  road: z.boolean().optional(),
 });
 
 export const WaterModuleSchema = z.object({

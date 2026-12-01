@@ -56,6 +56,7 @@ Each role's full instructions live in one file. Those files are the single sourc
     - Target duration:
       - For `9:16`: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s or 120s — Extended Short` vs `180s — 3-min Deep Dive` *(or custom seconds via Other)*
       - For `16:9`: `(Recommended) 180s — 3-min Explainer` vs `60s — 1-min Video` vs `90s or 120s — 90-sec / 2-min Video` vs `300s — 5-min Deep Dive` *(or custom seconds via Other; `targetDurationSeconds` is required for 16:9)*
+      - Copy these option labels **verbatim**. Never shorten `90s or 120s` to `90s`: the owner must see that 120s exists.
       - The prompt allows at most 4 options, so 90s and 120s share one. If the owner picks it, ask a follow-up **"Which length?"**: `90s` vs `120s — 2 minutes` (for 9:16 add to the 120s description that only Instagram Reels takes up to 90s, so 120s won't fit Shorts, TikTok or Reels).
     - Cartoon host: `(Recommended) No — cinematic Three.js visuals only` vs `Yes — include cartoon puppet host`
     - Narration / storytelling style:

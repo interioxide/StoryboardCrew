@@ -14,6 +14,7 @@
     { "name": "host_plus_timeline", "description": "Vertical stepped timeline with optional host", "propsHint": { "events": "{date,label}[] (2-5)" } },
     { "name": "full_cutaway", "description": "Full-frame cutaway or licensed public-domain paper cutout", "propsHint": { "label": "string", "src": "string?", "license": "string?", "source_url": "string?" } },
     { "name": "size_comparison", "description": "Animated number counter and growth icon grid", "propsHint": { "label": "string", "value": "number", "count": "number?", "total": "number?" } },
-    { "name": "myth_vs_fact", "description": "Crossed-out myth card paired with a bold fact reveal", "propsHint": { "myth": "string", "fact": "string" } }
+    { "name": "myth_vs_fact", "description": "Crossed-out myth card paired with a bold fact reveal", "propsHint": { "myth": "string", "fact": "string" } },
+    { "name": "data-chart", "description": "Animated bar, line, pie, or donut chart for 2-6 data points (up to 3 series)", "propsHint": { "title": "string", "chartType": "bar|line|pie|donut", "unit": "string?", "labels": "string[] (2-6)", "series": "{name,color?,values}[] (1-3)" } }
   ]
 }

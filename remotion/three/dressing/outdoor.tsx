@@ -1,8 +1,70 @@
 import React from "react";
 import * as THREE from "three";
+import { Inked } from "../Inked";
+import { toonGradient } from "../toon";
 import { Box, Cone, Cyl, Sph, type KindProps } from "./prims";
 
 const DARK = "#2B2D34";
+
+/** Sculpted real-world sedan side-profile geometry (sloped hood, raked windshield, curved roof, sloped trunk). */
+let sedanBodyGeoCache: THREE.ExtrudeGeometry | null = null;
+function getSedanBodyGeo(): THREE.ExtrudeGeometry {
+  if (sedanBodyGeoCache) return sedanBodyGeoCache;
+  const sh = new THREE.Shape();
+  sh.moveTo(-2.22, 0.36);
+  sh.lineTo(2.22, 0.36);
+  sh.lineTo(2.3, 0.62);
+  sh.quadraticCurveTo(2.28, 0.96, 1.98, 1.02); // sculpted front nose
+  sh.lineTo(1.06, 1.12); // slightly sloped hood
+  sh.lineTo(0.42, 1.72); // raked front windshield A-pillar
+  sh.quadraticCurveTo(-0.22, 1.82, -0.88, 1.72); // curved roofline
+  sh.lineTo(-1.5, 1.14); // raked rear window C-pillar
+  sh.lineTo(-2.14, 1.06); // trunk deck
+  sh.quadraticCurveTo(-2.28, 0.98, -2.26, 0.62); // rear bumper curve
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, {
+    depth: 1.96,
+    bevelEnabled: true,
+    bevelThickness: 0.1,
+    bevelSize: 0.08,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -0.98);
+  sedanBodyGeoCache = geo;
+  return geo;
+}
+
+/** Sculpted greenhouse cabin window profile protruding cleanly outside the beveled sedan body (depth 2.22 > body 2.16). */
+let sedanGlassGeoCache: THREE.ExtrudeGeometry | null = null;
+function getSedanGlassGeo(): THREE.ExtrudeGeometry {
+  if (sedanGlassGeoCache) return sedanGlassGeoCache;
+  const sh = new THREE.Shape();
+  sh.moveTo(-1.32, 1.18);
+  sh.lineTo(0.86, 1.16);
+  sh.lineTo(0.36, 1.62);
+  sh.quadraticCurveTo(-0.22, 1.7, -0.82, 1.62);
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 2.22, bevelEnabled: false });
+  geo.translate(0, 0, -1.11);
+  sedanGlassGeoCache = geo;
+  return geo;
+}
+
+/** Dark window-frame surround slightly wider than the glass silhouette, sitting cleanly outside the body bevel. */
+let sedanFrameGeoCache: THREE.ExtrudeGeometry | null = null;
+function getSedanFrameGeo(): THREE.ExtrudeGeometry {
+  if (sedanFrameGeoCache) return sedanFrameGeoCache;
+  const sh = new THREE.Shape();
+  sh.moveTo(-1.38, 1.15);
+  sh.lineTo(0.92, 1.13);
+  sh.lineTo(0.39, 1.66);
+  sh.quadraticCurveTo(-0.22, 1.74, -0.86, 1.66);
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 2.19, bevelEnabled: false });
+  geo.translate(0, 0, -1.095);
+  sedanFrameGeoCache = geo;
+  return geo;
+}
 
 let streetGlowTex: THREE.CanvasTexture | null = null;
 function getStreetGlowTexture(): THREE.CanvasTexture {
@@ -54,18 +116,69 @@ export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => (
   </group>
 );
 
-export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => (
-  <group>
-    <Box s={[4.5, 0.9, 2.2]} p={[0, 0.85, 0]} c={color} />
-    <Box s={[2.4, 0.8, 2.0]} p={[-0.2, 1.65, 0]} c={color} />
-    <Box s={[2.2, 0.6, 2.02]} p={[-0.2, 1.68, 0]} c="#9FD4F5" />
-    {[[-1.45, 1.05], [1.45, 1.05], [-1.45, -1.05], [1.45, -1.05]].map(([x, z]) => (
-      <Cyl key={`${x}${z}`} rt={0.42} h={0.3} p={[x!, 0.42, z!]} c={DARK} r={[Math.PI / 2, 0, 0]} seg={16} />
-    ))}
-    <Box s={[0.1, 0.25, 0.4]} p={[2.26, 0.95, 0.65]} c="#FFF6C8" emissive="#FFF6C8" />
-    <Box s={[0.1, 0.25, 0.4]} p={[2.26, 0.95, -0.65]} c="#FFF6C8" emissive="#FFF6C8" />
-  </group>
-);
+export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => {
+  const bodyGeo = getSedanBodyGeo();
+  const glassGeo = getSedanGlassGeo();
+  const frameGeo = getSedanFrameGeo();
+  return (
+    <group>
+      {/* Sculpted curved & beveled real-world sedan body */}
+      <Inked thickness={0.032}>
+        <mesh geometry={bodyGeo} castShadow receiveShadow>
+          <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+        </mesh>
+      </Inked>
+      {/* Crisp dark window frame + bright tinted side/front/rear greenhouse glass clearly visible outside body */}
+      <mesh geometry={frameGeo}>
+        <meshBasicMaterial color="#1E293B" />
+      </mesh>
+      <mesh geometry={glassGeo}>
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#BAE6FD" />
+      </mesh>
+      {/* Sloped front & rear windshield glass panes */}
+      <Box s={[0.06, 0.72, 1.72]} p={[0.74, 1.44, 0]} c="#BAE6FD" r={[0, 0, 0.78]} />
+      <Box s={[0.06, 0.7, 1.72]} p={[-1.2, 1.45, 0]} c="#BAE6FD" r={[0, 0, -0.78]} />
+      {/* Center B-pillar window divider */}
+      <Box s={[0.12, 0.56, 2.25]} p={[-0.22, 1.42, 0]} c={color} />
+      {/* Chrome front & rear bumpers */}
+      <Box s={[0.18, 0.22, 2.18]} p={[2.32, 0.52, 0]} c="#CBD5E1" />
+      <Box s={[0.18, 0.22, 2.18]} p={[-2.32, 0.52, 0]} c="#CBD5E1" />
+      {/* Front radiator grille + chrome emblem bar */}
+      <Box s={[0.1, 0.3, 0.92]} p={[2.31, 0.82, 0]} c="#1E293B" />
+      <Box s={[0.12, 0.05, 0.84]} p={[2.32, 0.84, 0]} c="#E2E8F0" />
+      {/* Twin glowing headlights + amber turn signals */}
+      {([0.74, -0.74] as const).map((hz, i) => (
+        <group key={`hl-${i}`}>
+          <Box s={[0.12, 0.22, 0.36]} p={[2.3, 0.86, hz]} c="#FFF6C8" emissive="#FFF6C8" />
+          <Box s={[0.12, 0.14, 0.16]} p={[2.28, 0.86, hz > 0 ? 0.96 : -0.96]} c="#F59E0B" />
+        </group>
+      ))}
+      {/* Rear red taillights + license plate */}
+      {([0.74, -0.74] as const).map((tz, i) => (
+        <Box key={`tl-${i}`} s={[0.12, 0.22, 0.36]} p={[-2.3, 0.88, tz]} c="#EF4444" emissive="#DC2626" />
+      ))}
+      <Box s={[0.08, 0.18, 0.48]} p={[-2.31, 0.72, 0]} c="#F8FAFC" />
+      {/* Twin side-view mirrors + chrome door handles */}
+      {([1.14, -1.14] as const).map((mz, i) => (
+        <group key={`sm-${i}`}>
+          <Box s={[0.16, 0.14, 0.22]} p={[0.72, 1.24, mz]} c={color} />
+          <Box s={[0.24, 0.05, 0.06]} p={[-0.02, 0.98, mz > 0 ? 1.07 : -1.07]} c="#CBD5E1" />
+          <Box s={[0.24, 0.05, 0.06]} p={[-0.86, 0.98, mz > 0 ? 1.07 : -1.07]} c="#CBD5E1" />
+        </group>
+      ))}
+      {/* Undercarriage dark rocker skirt */}
+      <Box s={[3.6, 0.14, 1.98]} p={[0, 0.34, 0]} c="#1E293B" />
+      {/* Detailed wheels: rubber tires + alloy chrome rims + center hub */}
+      {[[-1.4, 1.02], [1.4, 1.02], [-1.4, -1.02], [1.4, -1.02]].map(([x, z]) => (
+        <group key={`${x}${z}`} position={[x!, 0.44, z!]}>
+          <Cyl rt={0.44} h={0.32} p={[0, 0, 0]} c={DARK} r={[Math.PI / 2, 0, 0]} seg={18} />
+          <Cyl rt={0.26} h={0.35} p={[0, 0, 0]} c="#CBD5E1" r={[Math.PI / 2, 0, 0]} seg={14} />
+          <Cyl rt={0.1} h={0.37} p={[0, 0, 0]} c="#475569" r={[Math.PI / 2, 0, 0]} seg={10} />
+        </group>
+      ))}
+    </group>
+  );
+};
 
 export const Streetlight: React.FC<KindProps> = ({ color = DARK }) => (
   <group>

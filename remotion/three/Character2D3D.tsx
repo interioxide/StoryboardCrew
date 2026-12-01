@@ -417,7 +417,15 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const skin = ap?.facialFeatures?.skinTone ?? spec.palette?.skin ?? base.skin;
   const hairColor = ap?.hairStyle?.color ?? spec.palette?.hair ?? base.hair;
   const outfit = ap?.upperClothing?.color ?? spec.palette?.outfit ?? base.outfit;
-  const sleeveColor = ap?.upperClothing?.sleeves === "sleeveless" ? skin : (ap?.upperClothing?.secondaryColor ?? outfit);
+  const isJacketUpper = Boolean(
+    ap?.upperClothing &&
+    ["blazer", "coat", "uniform-jacket", "doublet", "hoodie", "robe", "spacesuit", "exo-suit"].includes(ap.upperClothing.style)
+  );
+  const sleeveColor = ap?.upperClothing?.sleeves === "sleeveless"
+    ? skin
+    : isJacketUpper
+      ? outfit
+      : (ap?.upperClothing?.secondaryColor ?? outfit);
   const gloveAcc = ap?.accessories?.find(a => a.style === "gloves");
   const handColor = gloveAcc ? (gloveAcc.color ?? "#374151") : skin;
   const effectiveFacialHair = ap?.facialFeatures?.facialHair ?? spec.facialHair;
@@ -770,13 +778,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               <meshBasicMaterial color="#1D1D1F" transparent opacity={0.08} depthWrite={false} />
             </mesh>
 
-            {/* Dynamic Hair & Headwear (suppress bulky/tall hair styles when wearing closed helmets/hats so hair never pokes through) */}
+            {/* Dynamic Hair & Headwear (hide hair whenever wearing covering headwear so hair never pokes through hats/helmets) */}
             {ap?.hairStyle || ap?.headwear ? (
               <>
                 {ap.hairStyle && !(
                   ap.headwear &&
-                  ["morion", "kabuto", "jingasa", "conical-hat", "salakot", "helmet", "visor-helmet", "top-hat", "hood"].includes(ap.headwear.style) &&
-                  ["topknot", "spiky", "curly", "ponytail"].includes(ap.hairStyle.style)
+                  !["none", "headband", "laurel-wreath", "cyber-visor"].includes(ap.headwear.style)
                 ) && <DynamicHairLayer hairStyle={ap.hairStyle} fallbackColor={hairColor} />}
                 {ap.headwear && <DynamicHeadwearLayer headwear={ap.headwear} fallbackColor={outfit} />}
                 <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="behind" z={-0.06} />
@@ -968,11 +975,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               </group>
             )}
 
-            {/* Illustrated Facial Hair (delicate thin cheek/mustache lines; positioned behind CurvedMouth2D at z=0.024) */}
+            {/* Illustrated Facial Hair (layered cleanly in front of skin age lines at z=0.011; behind CurvedMouth2D at z=0.024) */}
             {effectiveFacialHair && effectiveFacialHair !== "none" && (
-              <group position={[0, 0.28, 0.015]}>
+              <group position={[0, 0.28, 0.016]}>
                 {effectiveFacialHair === "stubble" && (
-                  <Flat2DPart w={0.74} h={0.22} r={0.1} color={shadeHex(skin, 0.72)} outline={false} castShadow={false} position={[0, -0.1, -0.002]} />
+                  <Flat2DPart w={0.74} h={0.22} r={0.1} color={shadeHex(skin, 0.72)} outline={false} castShadow={false} position={[0, -0.1, 0]} />
                 )}
                 {effectiveFacialHair === "mustache" && (
                   <>
@@ -1024,12 +1031,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               </group>
             )}
 
-            {/* Subtle age cues (forehead, under-eye & cheek lines for middle-aged / elder characters) */}
+            {/* Subtle age cues (behind facial hair at z=0.011 so beards/stubble/mustaches are never overlaid by facial lines) */}
             {(effectiveAge === "middle" || effectiveAge === "elder") && (() => {
               const crease = shadeHex(skin, 0.62);
               const isElder = effectiveAge === "elder";
               return (
-                <group position={[0, 0, 0.017]}>
+                <group position={[0, 0, 0.011]}>
                   {/* Forehead crease(s) */}
                   <Flat2DPart w={isElder ? 0.28 : 0.22} h={0.013} r={0.006} color={crease} outline={false} castShadow={false} position={[0, 0.685, 0]} />
                   {isElder && (
@@ -1038,8 +1045,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   {/* Subtle under-eye creases */}
                   <Flat2DPart w={isElder ? 0.13 : 0.105} h={0.013} r={0.006} color={crease} outline={false} castShadow={false} position={[-body.eyeSpacing, 0.365, 0]} />
                   <Flat2DPart w={isElder ? 0.13 : 0.105} h={0.013} r={0.006} color={crease} outline={false} castShadow={false} position={[body.eyeSpacing, 0.365, 0]} />
-                  {/* Cheek / nasolabial creases when clean-shaven */}
-                  {(!effectiveFacialHair || effectiveFacialHair === "none" || effectiveFacialHair === "mustache" || effectiveFacialHair === "stubble") && (
+                  {/* Cheek / nasolabial creases only when completely clean-shaven */}
+                  {(!effectiveFacialHair || effectiveFacialHair === "none") && (
                     <>
                       <Flat2DPart w={0.013} h={isElder ? 0.11 : 0.085} r={0.006} color={crease} outline={false} castShadow={false} position={[-0.22, 0.24, 0]} rotationZ={-0.18} />
                       <Flat2DPart w={0.013} h={isElder ? 0.11 : 0.085} r={0.006} color={crease} outline={false} castShadow={false} position={[0.22, 0.24, 0]} rotationZ={0.18} />
