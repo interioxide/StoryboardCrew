@@ -78,38 +78,66 @@ export const ExtraProp3D: React.FC<{
 
   /* ─────────────────────────── AIR & SPACE ─────────────────────────── */
   if (prop.type === "airplane" && airlinerWingGeo && airlinerTailGeo) {
+    const bodyCol = c ?? "#F8FAFC";
+    const livery = "#2563EB";
     return (
       <group>
-        {/* Cylindrical fuselage + tapered nosecone & tailcone (facing +X) */}
-        <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.36, 0.36, 3.6, 16]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
-        </mesh>
-        <mesh position={[2.18, -0.02, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
-          <coneGeometry args={[0.36, 0.78, 16]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
-        </mesh>
-        <mesh position={[-2.18, 0.06, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-          <coneGeometry args={[0.36, 0.84, 16]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
-        </mesh>
-        {/* Cockpit glass windshield */}
-        <InkBox size={[0.36, 0.16, 0.44]} position={[1.82, 0.16, 0]} color="#0F172A" castShadow={false} />
-        {/* Swept main wings + horizontal stabilizer */}
-        <mesh geometry={airlinerWingGeo} position={[0.15, -0.1, 0]} castShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
-        </mesh>
-        <mesh geometry={airlinerTailGeo} position={[-1.95, 0.08, 0]} castShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
-        </mesh>
-        {/* Vertical tailfin */}
-        <InkBox size={[0.85, 1.05, 0.08]} position={[-1.92, 0.65, 0]} rotation={[0, 0, 0.28]} color="#2563EB" />
-        {/* Under-wing twin turbofan engines */}
-        {[-1.05, 1.05].map((ez, i) => (
-          <mesh key={i} position={[0.1, -0.32, ez]} rotation={[0, 0, Math.PI / 2]} castShadow>
-            <cylinderGeometry args={[0.17, 0.15, 0.68, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
+        {/* Sculpted cylindrical fuselage + rounded aerodynamic radome nose + tapered tailcone (facing +X) */}
+        <Inked thickness={0.028}>
+          <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.37, 0.37, 3.6, 18]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={bodyCol} />
           </mesh>
+          <mesh position={[1.82, -0.02, 0]} scale={[2.25, 1.0, 1.0]} castShadow>
+            <sphereGeometry args={[0.37, 16, 14]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={bodyCol} />
+          </mesh>
+          <mesh position={[-2.2, 0.06, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <coneGeometry args={[0.37, 0.88, 16]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={bodyCol} />
+          </mesh>
+        </Inked>
+        {/* Airline livery cheatline stripe + wraparound cockpit glass + cabin passenger windows */}
+        <InkBox size={[3.45, 0.08, 0.76]} position={[0.02, -0.04, 0]} color={livery} castShadow={false} />
+        <InkBox size={[0.42, 0.16, 0.48]} position={[2.02, 0.15, 0]} rotation={[0, 0, -0.22]} color="#0F172A" castShadow={false} />
+        {([-1.25, -0.85, -0.45, -0.05, 0.35, 0.75, 1.15] as const).map((wx, i) => (
+          <InkBox key={`pw-${i}`} size={[0.16, 0.1, 0.76]} position={[wx, 0.1, 0]} color="#0F172A" castShadow={false} />
+        ))}
+        {/* Swept main wings + upturned winglets + horizontal stabilizer */}
+        <Inked thickness={0.024}>
+          <mesh geometry={airlinerWingGeo} position={[0.15, -0.1, 0]} castShadow>
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+          </mesh>
+          <mesh geometry={airlinerTailGeo} position={[-1.95, 0.08, 0]} castShadow>
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+          </mesh>
+        </Inked>
+        {/* Upturned winglets + port/starboard navigation lights */}
+        {([-2.22, 2.22] as const).map((wz, i) => (
+          <group key={`wl-${i}`} position={[-0.78, 0.08, wz]}>
+            <InkBox size={[0.32, 0.36, 0.06]} position={[0, 0, 0]} rotation={[wz > 0 ? -0.2 : 0.2, 0, 0.25]} color={livery} castShadow={false} />
+            <mesh position={[0.14, 0.14, 0]}>
+              <sphereGeometry args={[0.045, 8, 8]} />
+              <meshBasicMaterial color={wz > 0 ? "#22C55E" : "#EF4444"} />
+            </mesh>
+          </group>
+        ))}
+        {/* Swept vertical tailfin with livery accent */}
+        <InkBox size={[0.88, 1.12, 0.09]} position={[-1.96, 0.68, 0]} rotation={[0, 0, 0.32]} color={livery} />
+        <InkBox size={[0.24, 0.96, 0.11]} position={[-1.78, 0.66, 0]} rotation={[0, 0, 0.32]} color="#FACC15" castShadow={false} />
+        {/* Under-wing twin turbofan nacelles with pylons & dark intake rings */}
+        {([-1.08, 1.08] as const).map((ez, i) => (
+          <group key={`eng-${i}`} position={[0.12, -0.32, ez]}>
+            <InkBox size={[0.42, 0.22, 0.09]} position={[-0.04, 0.18, 0]} color="#94A3B8" castShadow={false} />
+            <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+              <cylinderGeometry args={[0.19, 0.16, 0.74, 14]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
+            </mesh>
+            <mesh position={[0.37, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.15, 0.15, 0.05, 14]} />
+              <meshBasicMaterial color="#0F172A" />
+            </mesh>
+          </group>
         ))}
       </group>
     );

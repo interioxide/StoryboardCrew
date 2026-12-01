@@ -325,45 +325,75 @@ const SingleProp: React.FC<{
         {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
         {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} flagSpec={prop.flagSpec} color={c} frame={frame} fps={fps} />}
 
-        {/* Architectural mid-rise building with stone lobby base, entrance awning, cornice, and rooftop HVAC */}
+        {/* Architectural mid-rise building with stone lobby base, pilasters, storefront glazing, entrance canopy, cornice & rooftop penthouse */}
         {prop.type === "building" && (
           <group>
-            {/* Ground-floor stone podium */}
-            <InkBox size={[2.32, 0.92, 2.12]} position={[0, 0.46, 0]} color="#475569" />
-            {/* Main windowed facade */}
-            <InkBox size={[2.2, 2.65, 2.0]} position={[0, 2.22, 0]} color={c ?? "#E2A97A"} map={getFacadeTexture(c ?? "#E2A97A", true)} />
-            {/* Stepped roof parapet + cornice */}
-            <InkBox size={[2.42, 0.22, 2.22]} position={[0, 3.62, 0]} color="#334155" castShadow={false} />
-            <InkBox size={[0.92, 0.36, 0.78]} position={[-0.45, 3.9, -0.25]} color="#64748B" />
-            {/* Glass entrance door + projecting canopy awning */}
-            <InkBox size={[0.76, 0.78, 0.14]} position={[0, 0.4, 1.04]} color="#0F172A" castShadow={false} />
-            <InkBox size={[1.18, 0.12, 0.42]} position={[0, 0.88, 1.18]} color="#CBD5E1" />
+            {/* Ground-floor stone podium + recessed storefront glass + flanking lobby pilasters */}
+            <InkBox size={[2.4, 0.96, 2.18]} position={[0, 0.48, 0]} color="#475569" />
+            <InkBox size={[0.8, 0.8, 0.14]} position={[0, 0.42, 1.06]} color="#0F172A" castShadow={false} />
+            <InkBox size={[0.04, 0.78, 0.16]} position={[0, 0.42, 1.08]} color="#CBD5E1" castShadow={false} />
+            {([-0.78, 0.78] as const).map((sx, i) => (
+              <InkBox key={`sf-${i}`} size={[0.48, 0.56, 0.1]} position={[sx, 0.5, 1.08]} color="#BAE6FD" castShadow={false} />
+            ))}
+            <InkBox size={[1.28, 0.12, 0.46]} position={[0, 0.9, 1.22]} color="#CBD5E1" />
+            {/* Main windowed facade + vertical corner pilasters + mid-floor stringcourse */}
+            <InkBox size={[2.22, 2.7, 2.02]} position={[0, 2.3, 0]} color={c ?? "#E2A97A"} map={getFacadeTexture(c ?? "#E2A97A", true)} />
+            {([-1.06, 1.06] as const).map((px, i) => (
+              <InkBox key={`pil-${i}`} size={[0.16, 2.74, 0.18]} position={[px, 2.3, 0.98]} color="#CBD5E1" castShadow={false} />
+            ))}
+            <InkBox size={[2.32, 0.1, 2.12]} position={[0, 2.25, 0]} color="#94A3B8" castShadow={false} />
+            {/* Stepped roof parapet, cornice, stairwell penthouse & twin HVAC units */}
+            <InkBox size={[2.46, 0.24, 2.26]} position={[0, 3.74, 0]} color="#334155" castShadow={false} />
+            <InkBox size={[0.98, 0.46, 0.86]} position={[-0.45, 4.08, -0.22]} color="#64748B" />
+            <InkBox size={[0.56, 0.28, 0.56]} position={[0.52, 3.98, -0.15]} color="#94A3B8" />
+            <mesh position={[-0.45, 4.65, -0.22]}>
+              <cylinderGeometry args={[0.025, 0.04, 0.7, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#94A3B8" />
+            </mesh>
           </group>
         )}
 
-        {/* Sculpted residential house with stone foundation, gabled roof, chimney, porch door, and glowing windows */}
+        {/* Sculpted residential house with stone foundation, inked gabled roof, porch columns, shuttered windows, flower boxes & chimney */}
         {prop.type === "house" && houseRoofGeo && (
           <group>
-            {/* Stone foundation plinth & porch step */}
-            <InkBox size={[2.76, 0.24, 2.26]} position={[0, 0.12, 0]} color="#64748B" />
-            <InkBox size={[1.05, 0.14, 0.46]} position={[0, 0.07, 1.28]} color="#94A3B8" />
-            {/* Main painted/stucco walls */}
-            <InkBox size={[2.64, 1.82, 2.14]} position={[0, 1.15, 0]} color={c ?? "#F5EFE6"} />
-            {/* Gabled pitched roof with overhanging eaves */}
-            <mesh geometry={houseRoofGeo} position={[0, 2.02, 0]} castShadow receiveShadow>
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#9A3412" />
+            {/* Stone foundation plinth & front porch deck + steps */}
+            <InkBox size={[2.8, 0.26, 2.3]} position={[0, 0.13, 0]} color="#64748B" />
+            <InkBox size={[1.45, 0.16, 0.62]} position={[0, 0.08, 1.38]} color="#94A3B8" />
+            {/* Main painted/stucco walls + corner trim boards */}
+            <InkBox size={[2.68, 1.84, 2.16]} position={[0, 1.18, 0]} color={c ?? "#F5EFE6"} />
+            {/* Inked gabled pitched roof with overhanging eaves + ridge beam */}
+            <Inked thickness={0.032}>
+              <mesh geometry={houseRoofGeo} position={[0, 2.04, 0]} castShadow receiveShadow>
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#9A3412" />
+              </mesh>
+            </Inked>
+            <InkBox size={[0.14, 0.14, 2.54]} position={[0, 3.18, 0]} color="#7C2D12" castShadow={false} />
+            {/* Brick chimney + stone cap */}
+            <InkBox size={[0.38, 0.96, 0.38]} position={[0.76, 2.78, -0.35]} color="#7C2D12" />
+            <InkBox size={[0.48, 0.12, 0.48]} position={[0.76, 3.3, -0.35]} color="#475569" />
+            {/* Covered front porch roof + twin columns + paneled wooden door + warm porch lantern */}
+            <InkBox size={[1.38, 0.12, 0.56]} position={[0, 1.48, 1.34]} rotation={[0.12, 0, 0]} color="#9A3412" />
+            {([-0.56, 0.56] as const).map((px, i) => (
+              <InkBox key={`pc-${i}`} size={[0.1, 1.24, 0.1]} position={[px, 0.82, 1.54]} color="#F8FAFC" />
+            ))}
+            <InkBox size={[0.62, 1.12, 0.1]} position={[0, 0.82, 1.09]} color="#78350F" castShadow={false} />
+            <mesh position={[0.4, 1.18, 1.16]}>
+              <sphereGeometry args={[0.07, 8, 8]} />
+              <meshBasicMaterial color="#FEF08A" />
             </mesh>
-            {/* Brick chimney + cap */}
-            <InkBox size={[0.38, 0.92, 0.38]} position={[0.72, 2.75, -0.35]} color="#7C2D12" />
-            <InkBox size={[0.46, 0.1, 0.46]} position={[0.72, 3.24, -0.35]} color="#475569" />
-            {/* Wooden front door + porch awning */}
-            <InkBox size={[0.62, 1.08, 0.1]} position={[0, 0.78, 1.08]} color="#78350F" castShadow={false} />
-            <InkBox size={[0.92, 0.1, 0.36]} position={[0, 1.4, 1.22]} color="#9A3412" />
-            {/* Framed front windows with warm interior glow & sills */}
-            {[-0.82, 0.82].map((wx, i) => (
-              <group key={i} position={[wx, 1.2, 1.08]}>
-                <InkBox size={[0.52, 0.56, 0.08]} position={[0, 0, 0]} color="#FDE68A" castShadow={false} />
-                <InkBox size={[0.62, 0.08, 0.14]} position={[0, -0.3, 0.03]} color="#CBD5E1" castShadow={false} />
+            {/* Shuttered framed front windows with muntin crossbars, warm glow & flower boxes */}
+            {([-0.86, 0.86] as const).map((wx, i) => (
+              <group key={`hw-${i}`} position={[wx, 1.24, 1.09]}>
+                <InkBox size={[0.52, 0.58, 0.08]} position={[0, 0, 0]} color="#FDE68A" castShadow={false} />
+                {/* Window cross muntins */}
+                <InkBox size={[0.52, 0.04, 0.1]} position={[0, 0, 0.02]} color="#475569" castShadow={false} />
+                <InkBox size={[0.04, 0.58, 0.1]} position={[0, 0, 0.02]} color="#475569" castShadow={false} />
+                {/* Decorative shutters */}
+                <InkBox size={[0.14, 0.58, 0.06]} position={[-0.34, 0, 0.01]} color="#2E5B47" castShadow={false} />
+                <InkBox size={[0.14, 0.58, 0.06]} position={[0.34, 0, 0.01]} color="#2E5B47" castShadow={false} />
+                {/* Sill + flower box */}
+                <InkBox size={[0.6, 0.12, 0.16]} position={[0, -0.34, 0.05]} color="#78350F" castShadow={false} />
+                <InkBox size={[0.52, 0.08, 0.12]} position={[0, -0.25, 0.05]} color="#16A34A" castShadow={false} />
               </group>
             ))}
           </group>
@@ -572,24 +602,46 @@ const SingleProp: React.FC<{
             </group>
           ) : (
             <group>
-              <mesh geometry={shipKeelGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#B91C1C" />
-              </mesh>
-              <mesh geometry={shipHullGeo} position={[0, 0.24, 0]} castShadow receiveShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#334155"} />
-              </mesh>
-              {/* Cargo containers */}
-              <InkBox size={[0.85, 0.52, 0.86]} position={[0.78, 1.16, 0]} color="#D97706" />
-              <InkBox size={[0.85, 0.52, 0.86]} position={[-0.1, 1.16, 0]} color="#2563EB" />
-              {/* Tiered white bridge superstructure + wrap-around windows */}
-              <InkBox size={[1.0, 0.85, 0.96]} position={[-1.08, 1.32, 0]} color="#F1F5F9" />
-              <InkBox size={[0.78, 0.34, 1.04]} position={[-1.02, 1.88, 0]} color="#F8FAFC" />
-              <InkBox size={[0.68, 0.18, 1.08]} position={[-0.98, 1.9, 0]} color="#0F172A" castShadow={false} />
-              {/* Cylindrical angled smokestack */}
-              <mesh position={[-1.25, 2.38, 0]} rotation={[0, 0, 0.14]} castShadow>
-                <cylinderGeometry args={[0.14, 0.18, 0.72, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#DC2626" />
-              </mesh>
+              {/* Sculpted crimson anti-fouling keel & flared steel cargo hull with crisp ink outlines */}
+              <Inked thickness={0.032}>
+                <mesh geometry={shipKeelGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#B91C1C" />
+                </mesh>
+                <mesh geometry={shipHullGeo} position={[0, 0.24, 0]} castShadow receiveShadow>
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#1E293B"} />
+                </mesh>
+              </Inked>
+              {/* Raised forecastle bow mast & deck coaming */}
+              <InkBox size={[0.07, 0.85, 0.07]} position={[1.72, 1.32, 0]} color="#F8FAFC" castShadow={false} />
+              {/* 2-tier multi-color intermodal container stacks */}
+              <InkBox size={[0.78, 0.44, 0.88]} position={[0.92, 1.12, 0]} color="#D97706" />
+              <InkBox size={[0.78, 0.44, 0.88]} position={[0.92, 1.56, 0]} color="#0D9488" />
+              <InkBox size={[0.78, 0.44, 0.88]} position={[0.06, 1.12, 0]} color="#2563EB" />
+              <InkBox size={[0.78, 0.44, 0.88]} position={[0.06, 1.56, 0]} color="#DC2626" />
+              {/* Deck cargo crane between container bays */}
+              <InkBox size={[0.14, 1.15, 0.14]} position={[0.5, 1.48, 0]} color="#FACC15" />
+              <InkBox size={[0.75, 0.1, 0.1]} position={[0.82, 2.02, 0]} rotation={[0, 0, 0.24]} color="#FACC15" castShadow={false} />
+              {/* Tiered white accommodation block + winged navigation bridge + radar mast */}
+              <InkBox size={[1.05, 0.96, 0.98]} position={[-1.08, 1.38, 0]} color="#F1F5F9" />
+              <InkBox size={[0.82, 0.36, 1.24]} position={[-1.02, 1.98, 0]} color="#F8FAFC" />
+              <InkBox size={[0.72, 0.18, 1.28]} position={[-0.98, 2.0, 0]} color="#0F172A" castShadow={false} />
+              {/* Orange lifeboats on side davits */}
+              {([-0.54, 0.54] as const).map((lz, i) => (
+                <InkBox key={`lb-${i}`} size={[0.38, 0.16, 0.14]} position={[-1.05, 1.44, lz]} color="#F97316" castShadow={false} />
+              ))}
+              {/* Radar mast + banded angled funnel smokestack */}
+              <InkBox size={[0.06, 0.72, 0.06]} position={[-0.95, 2.52, 0]} color="#94A3B8" castShadow={false} />
+              <InkBox size={[0.36, 0.05, 0.06]} position={[-0.95, 2.76, 0]} color="#F8FAFC" castShadow={false} />
+              <group position={[-1.34, 2.42, 0]} rotation={[0, 0, 0.14]}>
+                <mesh castShadow>
+                  <cylinderGeometry args={[0.15, 0.2, 0.76, 12]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#DC2626" />
+                </mesh>
+                <mesh position={[0, 0.28, 0]}>
+                  <cylinderGeometry args={[0.155, 0.165, 0.18, 12]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#0F172A" />
+                </mesh>
+              </group>
             </group>
           )
         )}
