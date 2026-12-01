@@ -4,8 +4,33 @@ import type { Prop3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
 import { Inked } from "./Inked";
 import { toonGradient } from "./toon";
+import { Car } from "./dressing/outdoor";
 
 const DARK = "#1E293B";
+
+let bulletTrainGeoCache: THREE.ExtrudeGeometry | null = null;
+function getBulletTrainGeo(): THREE.ExtrudeGeometry {
+  if (bulletTrainGeoCache) return bulletTrainGeoCache;
+  const sh = new THREE.Shape();
+  sh.moveTo(-2.6, 0.34);
+  sh.lineTo(2.45, 0.34);
+  sh.quadraticCurveTo(3.25, 0.42, 3.35, 0.72); // sleek aerodynamic bullet nose tip
+  sh.quadraticCurveTo(3.05, 1.24, 2.05, 1.62); // raked high-speed cab windshield slope
+  sh.lineTo(-2.55, 1.62); // smooth roof deck
+  sh.quadraticCurveTo(-2.65, 1.6, -2.65, 1.45);
+  sh.lineTo(-2.65, 0.42);
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, {
+    depth: 1.26,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.06,
+    bevelSegments: 2,
+  });
+  geo.translate(0, 0, -0.63);
+  bulletTrainGeoCache = geo;
+  return geo;
+}
 
 /** Swept aircraft wing pair extruded as a real airfoil silhouette. */
 function makeSweptWingGeo(span: number, rootChord: number, tipChord: number, sweep: number, thick = 0.08): THREE.ExtrudeGeometry {
@@ -158,27 +183,45 @@ export const ExtraProp3D: React.FC<{
 
   /* ─────────────────────────── LAND TRANSPORT ─────────────────────────── */
   if (prop.type === "train") {
+    const trainGeo = getBulletTrainGeo();
     return (
       <group>
-        {/* Main passenger railcar body */}
-        <InkBox size={[4.6, 1.38, 1.36]} position={[-0.2, 0.96, 0]} color={c ?? "#E2E8F0"} />
-        {/* Aerodynamic nose cab */}
-        <InkBox size={[0.92, 1.18, 1.32]} position={[2.42, 0.86, 0]} color={c ?? "#E2E8F0"} />
-        <InkBox size={[0.52, 0.44, 1.24]} position={[2.68, 1.12, 0]} color="#0F172A" castShadow={false} />
-        {/* Accent livery stripe + side passenger windows */}
-        <InkBox size={[5.42, 0.2, 1.4]} position={[0.1, 0.65, 0]} color="#2563EB" castShadow={false} />
-        {[-1.7, -0.9, -0.1, 0.7, 1.5].map((wx, i) => (
-          <InkBox key={i} size={[0.54, 0.42, 1.4]} position={[wx, 1.16, 0]} color="#BAE6FD" castShadow={false} />
+        {/* Sleek aerodynamic bullet-nose high-speed railcar (KTX / Shinkansen silhouette) */}
+        <Inked thickness={0.032}>
+          <mesh geometry={trainGeo} castShadow receiveShadow>
+            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#E2E8F0"} />
+          </mesh>
+        </Inked>
+        {/* Sloped dark-glass cab windshield */}
+        <InkBox size={[0.85, 0.34, 1.22]} position={[2.45, 1.26, 0]} rotation={[0, 0, -0.34]} color="#0F172A" castShadow={false} />
+        {/* Glowing twin LED nose headlights */}
+        {([-0.38, 0.38] as const).map((hz, i) => (
+          <mesh key={`thl-${i}`} position={[3.26, 0.72, hz]}>
+            <boxGeometry args={[0.14, 0.14, 0.24]} />
+            <meshBasicMaterial color="#FEF08A" />
+          </mesh>
         ))}
-        {/* Roof pantograph & bogie wheels */}
-        <InkBox size={[0.85, 0.26, 0.62]} position={[-0.4, 1.78, 0]} color="#64748B" />
-        {[-1.8, -1.1, 1.1, 1.8].map((wx, i) => (
-          <group key={i}>
-            <mesh position={[wx, 0.22, 0.66]} rotation={[Math.PI / 2, 0, 0]}>
+        {/* Signature royal-blue high-speed livery stripe + dark undercarriage skirt */}
+        <InkBox size={[5.6, 0.18, 1.42]} position={[0.15, 0.68, 0]} color="#1D4ED8" castShadow={false} />
+        <InkBox size={[5.1, 0.22, 1.28]} position={[-0.1, 0.3, 0]} color="#334155" />
+        {/* Recessed passenger windows with dark frames */}
+        {([-2.0, -1.25, -0.5, 0.25, 1.0, 1.7] as const).map((wx, i) => (
+          <group key={`tw-${i}`} position={[wx, 1.16, 0]}>
+            <InkBox size={[0.56, 0.42, 1.4]} position={[0, 0, 0]} color="#1E293B" castShadow={false} />
+            <InkBox size={[0.48, 0.32, 1.42]} position={[0, 0, 0]} color="#BAE6FD" castShadow={false} />
+          </group>
+        ))}
+        {/* Rooftop aerodynamic AC fairing & diamond pantograph */}
+        <InkBox size={[1.4, 0.16, 0.72]} position={[0.2, 1.72, 0]} color="#94A3B8" />
+        <InkBox size={[0.75, 0.28, 0.55]} position={[-1.4, 1.82, 0]} color="#475569" />
+        {/* Steel bogie wheels */}
+        {([-1.9, -1.2, 1.1, 1.8] as const).map((wx, i) => (
+          <group key={`tb-${i}`}>
+            <mesh position={[wx, 0.22, 0.62]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.22, 0.22, 0.12, 14]} />
               <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
             </mesh>
-            <mesh position={[wx, 0.22, -0.66]} rotation={[Math.PI / 2, 0, 0]}>
+            <mesh position={[wx, 0.22, -0.62]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.22, 0.22, 0.12, 14]} />
               <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
             </mesh>
@@ -189,48 +232,172 @@ export const ExtraProp3D: React.FC<{
   }
 
   if (prop.type === "bus") {
+    const busCol = c ?? "#F59E0B";
     return (
       <group>
-        <InkBox size={[4.2, 1.56, 1.48]} position={[0, 1.05, 0]} color={c ?? "#F59E0B"} />
-        {/* Wraparound front windshield + destination sign */}
-        <InkBox size={[0.1, 0.66, 1.32]} position={[2.08, 1.24, 0]} color="#0F172A" castShadow={false} />
-        <InkBox size={[0.12, 0.2, 0.96]} position={[2.08, 1.66, 0]} color="#1E293B" castShadow={false} />
-        {/* Side windows */}
-        {[-1.35, -0.5, 0.35, 1.2].map((wx, i) => (
-          <InkBox key={i} size={[0.68, 0.56, 1.52]} position={[wx, 1.28, 0]} color="#BAE6FD" castShadow={false} />
-        ))}
-        {/* Wheels */}
-        {[[-1.25, 0.74], [1.25, 0.74], [-1.25, -0.74], [1.25, -0.74]].map(([wx, wz], i) => (
-          <mesh key={i} position={[wx!, 0.32, wz!]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.32, 0.32, 0.2, 16]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
+        {/* Main sculpted coach body + beveled roof cap + lower chrome trim */}
+        <InkBox size={[4.3, 1.56, 1.5]} position={[0, 1.08, 0]} color={busCol} />
+        <InkBox size={[4.1, 0.18, 1.38]} position={[0, 1.92, 0]} color="#F8FAFC" />
+        <InkBox size={[4.36, 0.16, 1.54]} position={[0, 0.62, 0]} color="#1D4ED8" castShadow={false} />
+        {/* Wraparound front windshield + LED route sign + headlights + bumper */}
+        <InkBox size={[0.14, 0.72, 1.34]} position={[2.14, 1.28, 0]} rotation={[0, 0, -0.08]} color="#0F172A" castShadow={false} />
+        <InkBox size={[0.14, 0.22, 1.06]} position={[2.13, 1.74, 0]} color="#1E293B" castShadow={false} />
+        <InkBox size={[0.16, 0.08, 0.74]} position={[2.14, 1.74, 0]} color="#FACC15" castShadow={false} />
+        <InkBox size={[0.18, 0.2, 1.56]} position={[2.18, 0.44, 0]} color="#CBD5E1" />
+        {([-0.54, 0.54] as const).map((hz, i) => (
+          <mesh key={`bhl-${i}`} position={[2.18, 0.72, hz]}>
+            <boxGeometry args={[0.08, 0.14, 0.24]} />
+            <meshBasicMaterial color="#FEF08A" />
           </mesh>
+        ))}
+        {/* Side mirrors + framed passenger windows */}
+        {([-0.86, 0.86] as const).map((mz, i) => (
+          <InkBox key={`bm-${i}`} size={[0.08, 0.26, 0.14]} position={[2.18, 1.38, mz]} color="#1E293B" castShadow={false} />
+        ))}
+        {([-1.4, -0.52, 0.36, 1.24] as const).map((wx, i) => (
+          <InkBox key={`bw-${i}`} size={[0.72, 0.58, 1.54]} position={[wx, 1.32, 0]} color="#BAE6FD" castShadow={false} />
+        ))}
+        {/* Detailed wheels with chrome rims */}
+        {[[-1.3, 0.75], [1.3, 0.75], [-1.3, -0.75], [1.3, -0.75]].map(([wx, wz], i) => (
+          <group key={`bwh-${i}`} position={[wx!, 0.34, wz!]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.34, 0.34, 0.22, 16]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
+            </mesh>
+            <mesh position={[0, 0, wz! > 0 ? 0.05 : -0.05]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.18, 0.18, 0.16, 12]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" />
+            </mesh>
+          </group>
         ))}
       </group>
     );
   }
 
   if (prop.type === "jeepney") {
+    const bodyCol = c ?? "#DC2626";
+    const chrome = "#E2E8F0";
+    const stainless = "#CBD5E1";
     return (
       <group>
-        {/* Elongated stainless/chrome front hood + bumper */}
-        <InkBox size={[1.35, 0.74, 1.28]} position={[1.55, 0.74, 0]} color="#CBD5E1" />
-        <InkBox size={[0.18, 0.24, 1.42]} position={[2.26, 0.44, 0]} color="#E2E8F0" />
-        {/* Colorful main passenger cabin + festive side stripes */}
-        <InkBox size={[2.75, 1.36, 1.42]} position={[-0.45, 1.06, 0]} color={c ?? "#DC2626"} />
-        <InkBox size={[2.78, 0.2, 1.45]} position={[-0.45, 0.72, 0]} color="#FACC15" castShadow={false} />
-        <InkBox size={[2.78, 0.14, 1.45]} position={[-0.45, 0.54, 0]} color="#2563EB" castShadow={false} />
-        {/* Open-air side passenger windows + front windshield */}
-        <InkBox size={[2.25, 0.48, 1.46]} position={[-0.5, 1.26, 0]} color="#0F172A" castShadow={false} />
-        <InkBox size={[0.1, 0.46, 1.24]} position={[0.92, 1.28, 0]} color="#BAE6FD" castShadow={false} />
-        {/* Chrome roof rack */}
-        <InkBox size={[2.6, 0.08, 1.34]} position={[-0.45, 1.82, 0]} color="#E2E8F0" />
-        {/* Wheels */}
-        {[[-1.2, 0.72], [1.45, 0.72], [-1.2, -0.72], [1.45, -0.72]].map(([wx, wz], i) => (
-          <mesh key={i} position={[wx!, 0.34, wz!]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.34, 0.34, 0.22, 16]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
-          </mesh>
+        {/* Undercarriage chassis + rear mudflaps */}
+        <InkBox size={[4.3, 0.16, 1.44]} position={[0.15, 0.44, 0]} color="#1E293B" />
+        {([-0.74, 0.74] as const).map((mz, i) => (
+          <InkBox key={`mf-${i}`} size={[0.06, 0.28, 0.28]} position={[-1.92, 0.28, mz]} color="#0F172A" castShadow={false} />
+        ))}
+
+        {/* Colorful Sarao-style painted front hood + festive side/top racing stripes + wheel fenders */}
+        <InkBox size={[1.45, 0.84, 1.48]} position={[1.66, 0.96, 0]} color={bodyCol} />
+        <InkBox size={[1.48, 0.18, 1.52]} position={[1.66, 0.94, 0]} color="#FACC15" castShadow={false} />
+        <InkBox size={[1.48, 0.12, 1.52]} position={[1.66, 0.76, 0]} color="#2563EB" castShadow={false} />
+        <InkBox size={[1.48, 0.07, 1.52]} position={[1.66, 1.07, 0]} color="#F8FAFC" castShadow={false} />
+        {/* Front fender flares flanking the hood */}
+        <InkBox size={[1.05, 0.18, 1.72]} position={[1.62, 0.68, 0]} color="#2563EB" />
+        <InkBox size={[1.07, 0.06, 1.75]} position={[1.62, 0.78, 0]} color="#FACC15" castShadow={false} />
+        {/* Painted upper hood cowl + royal-blue & gold air scoop */}
+        <InkBox size={[1.38, 0.14, 1.38]} position={[1.64, 1.42, 0]} color={bodyCol} />
+        <InkBox size={[1.15, 0.08, 0.68]} position={[1.62, 1.5, 0]} color="#2563EB" castShadow={false} />
+        <InkBox size={[1.18, 0.05, 0.24]} position={[1.62, 1.54, 0]} color="#FACC15" castShadow={false} />
+        {/* Chrome front grille surround + dark radiator recess + vertical chrome slats */}
+        <InkBox size={[0.1, 0.66, 1.3]} position={[2.4, 0.96, 0]} color={chrome} castShadow={false} />
+        <InkBox size={[0.11, 0.56, 1.16]} position={[2.41, 0.96, 0]} color="#1E293B" castShadow={false} />
+        {([-0.42, -0.21, 0, 0.21, 0.42] as const).map((gz, i) => (
+          <InkBox key={`gr-${i}`} size={[0.12, 0.52, 0.05]} position={[2.43, 0.96, gz]} color={chrome} castShadow={false} />
+        ))}
+        {/* Twin round headlights + amber turn signals */}
+        {([-0.56, 0.56] as const).map((hz, i) => (
+          <group key={`hl-${i}`} position={[2.42, 1.0, hz]}>
+            <mesh rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.13, 0.13, 0.08, 14]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={chrome} />
+            </mesh>
+            <mesh position={[0.04, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.095, 0.095, 0.04, 12]} />
+              <meshBasicMaterial color="#FEF08A" />
+            </mesh>
+            <mesh position={[0.02, -0.2, hz > 0 ? 0.06 : -0.06]}>
+              <boxGeometry args={[0.05, 0.07, 0.12]} />
+              <meshBasicMaterial color="#F59E0B" />
+            </mesh>
+          </group>
+        ))}
+        {/* Heavy front chrome bumper + twin vertical bumper guards + yellow license plate */}
+        <InkBox size={[0.2, 0.24, 1.72]} position={[2.48, 0.5, 0]} color={chrome} />
+        <InkBox size={[0.06, 0.16, 0.46]} position={[2.59, 0.5, 0]} color="#FACC15" castShadow={false} />
+        <InkBox size={[0.07, 0.05, 0.34]} position={[2.6, 0.5, 0]} color="#1D4ED8" castShadow={false} />
+        {([-0.46, 0.46] as const).map((bz, i) => (
+          <InkBox key={`bg-${i}`} size={[0.14, 0.36, 0.1]} position={[2.54, 0.56, bz]} color={chrome} castShadow={false} />
+        ))}
+        {/* Iconic chrome horse hood ornament */}
+        <group position={[2.22, 1.56, 0]}>
+          <InkBox size={[0.18, 0.12, 0.06]} position={[0, 0, 0]} color="#FACC15" castShadow={false} />
+          <InkBox size={[0.07, 0.16, 0.05]} position={[0.06, 0.09, 0]} rotation={[0, 0, -0.35]} color={chrome} castShadow={false} />
+        </group>
+
+        {/* Main passenger cabin (tall enough to tower over 1.65u characters) */}
+        <InkBox size={[2.95, 1.68, 1.66]} position={[-0.48, 1.36, 0]} color={bodyCol} />
+        {/* Festive Sarao-style multi-color side livery stripes */}
+        <InkBox size={[2.98, 0.2, 1.7]} position={[-0.48, 0.94, 0]} color="#FACC15" castShadow={false} />
+        <InkBox size={[2.98, 0.14, 1.7]} position={[-0.48, 0.74, 0]} color="#2563EB" castShadow={false} />
+        <InkBox size={[2.98, 0.08, 1.7]} position={[-0.48, 1.09, 0]} color="#F8FAFC" castShadow={false} />
+        {/* Wheel-arch trim skirts */}
+        <InkBox size={[0.92, 0.12, 1.74]} position={[-1.4, 0.62, 0]} color={chrome} castShadow={false} />
+
+        {/* Open-air side passenger windows + interior bench + vertical chrome handrails */}
+        <InkBox size={[2.4, 0.62, 1.69]} position={[-0.56, 1.56, 0]} color="#0F172A" castShadow={false} />
+        <InkBox size={[2.32, 0.16, 1.48]} position={[-0.56, 1.32, 0]} color="#7C2D12" castShadow={false} />
+        {([-1.45, -0.95, -0.45, 0.05, 0.5] as const).map((rx, i) => (
+          <group key={`wr-${i}`}>
+            <InkBox size={[0.045, 0.64, 0.045]} position={[rx, 1.56, 0.85]} color={chrome} castShadow={false} />
+            <InkBox size={[0.045, 0.64, 0.045]} position={[rx, 1.56, -0.85]} color={chrome} castShadow={false} />
+          </group>
+        ))}
+
+        {/* Split front windshield + center divider + sun visor + route signboard */}
+        <InkBox size={[0.12, 0.58, 1.42]} position={[1.01, 1.66, 0]} color="#BAE6FD" castShadow={false} />
+        <InkBox size={[0.14, 0.6, 0.07]} position={[1.02, 1.66, 0]} color={chrome} castShadow={false} />
+        {/* Route signboard header above windshield */}
+        <InkBox size={[0.16, 0.2, 1.48]} position={[1.02, 2.04, 0]} color="#FACC15" castShadow={false} />
+        <InkBox size={[0.18, 0.09, 1.24]} position={[1.03, 2.04, 0]} color="#DC2626" castShadow={false} />
+        {/* Sun visor eyebrow */}
+        <InkBox size={[0.28, 0.06, 1.62]} position={[1.1, 2.15, 0]} rotation={[0, 0, -0.18]} color={bodyCol} castShadow={false} />
+
+        {/* Twin side-view mirrors on chrome brackets */}
+        {([-0.94, 0.94] as const).map((mz, i) => (
+          <group key={`sm-${i}`} position={[1.02, 1.64, mz]}>
+            <InkBox size={[0.05, 0.05, 0.22]} position={[0, 0, mz > 0 ? -0.08 : 0.08]} color={chrome} castShadow={false} />
+            <InkBox size={[0.08, 0.22, 0.14]} position={[0.02, 0.06, 0]} color="#1E293B" castShadow={false} />
+          </group>
+        ))}
+
+        {/* Arched roof + full chrome roof rack + side rails */}
+        <InkBox size={[2.98, 0.12, 1.56]} position={[-0.48, 2.24, 0]} color="#F8FAFC" />
+        <InkBox size={[2.76, 0.06, 1.4]} position={[-0.48, 2.34, 0]} color={chrome} />
+        {([-0.68, 0.68] as const).map((rz, i) => (
+          <InkBox key={`rr-${i}`} size={[2.72, 0.1, 0.05]} position={[-0.48, 2.42, rz]} color={chrome} castShadow={false} />
+        ))}
+
+        {/* Rear entry grab handles, step & red taillights */}
+        {([-0.68, 0.68] as const).map((tz, i) => (
+          <group key={`tl-${i}`}>
+            <InkBox size={[0.08, 0.16, 0.18]} position={[-1.97, 0.88, tz]} color="#EF4444" castShadow={false} />
+            <InkBox size={[0.05, 0.88, 0.05]} position={[-1.99, 1.48, tz * 0.72]} color={chrome} castShadow={false} />
+          </group>
+        ))}
+        <InkBox size={[0.24, 0.07, 0.9]} position={[-2.04, 0.42, 0]} color={chrome} castShadow={false} />
+
+        {/* Detailed wheels with tires + chrome hubcaps */}
+        {[[-1.4, 0.84], [1.62, 0.84], [-1.4, -0.84], [1.62, -0.84]].map(([wx, wz], i) => (
+          <group key={`wh-${i}`} position={[wx!, 0.42, wz!]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.42, 0.42, 0.26, 18]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
+            </mesh>
+            <mesh position={[0, 0, wz! > 0 ? 0.06 : -0.06]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.22, 0.22, 0.18, 14]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={chrome} />
+            </mesh>
+          </group>
         ))}
       </group>
     );
@@ -613,6 +780,225 @@ export const ExtraProp3D: React.FC<{
           <cylinderGeometry args={[0.03, 0.03, 2.2, 8]} />
           <meshToonMaterial gradientMap={toonGradient(3)} color="#B68754" />
         </mesh>
+      </group>
+    );
+  }
+
+  if (prop.type === "expressway") {
+    const concrete = c ?? "#CBD5E1";
+    const deckY = 2.65;
+    const spanW = 34;
+    const car1X = ((tSec * 3.2) % 30) - 15;
+    const car2X = 15 - ((tSec * 2.7 + 9.5) % 30);
+    const car3X = ((tSec * 2.9 + 14.0) % 30) - 15;
+    return (
+      <group>
+        {/* Heavy concrete twin T-piers + crosshead beams spanning beyond both camera edges */}
+        {([-14.4, -10.8, -7.2, -3.6, 0, 3.6, 7.2, 10.8, 14.4] as const).map((px, i) => (
+          <group key={`pier-${i}`} position={[px, 0, 0]}>
+            <InkBox size={[0.68, deckY - 0.3, 0.68]} position={[0, (deckY - 0.3) / 2, 0]} color="#94A3B8" />
+            <InkBox size={[0.92, 0.24, 0.92]} position={[0, 0.12, 0]} color="#64748B" />
+            <InkBox size={[1.15, 0.36, 2.35]} position={[0, deckY - 0.22, 0]} color={concrete} />
+          </group>
+        ))}
+
+        {/* Continuous elevated multi-lane charcoal asphalt highway deck (never cut off at screen edges) */}
+        <InkBox size={[spanW, 0.34, 2.5]} position={[0, deckY, 0]} color="#334155" />
+        {/* Concrete side Jersey barriers / parapets */}
+        <InkBox size={[spanW, 0.42, 0.16]} position={[0, deckY + 0.32, 1.2]} color={concrete} />
+        <InkBox size={[spanW, 0.42, 0.16]} position={[0, deckY + 0.32, -1.2]} color={concrete} />
+        {/* Dashed yellow center divider & continuous white shoulder lines */}
+        {Array.from({ length: 20 }, (_, i) => -15.2 + i * 1.6).map((dx, i) => (
+          <InkBox key={`dl-${i}`} size={[0.9, 0.03, 0.08]} position={[dx, deckY + 0.19, 0]} color="#FACC15" castShadow={false} />
+        ))}
+        <InkBox size={[spanW - 0.4, 0.03, 0.05]} position={[0, deckY + 0.19, 0.92]} color="#F8FAFC" castShadow={false} />
+        <InkBox size={[spanW - 0.4, 0.03, 0.05]} position={[0, deckY + 0.19, -0.92]} color="#F8FAFC" castShadow={false} />
+
+        {/* Overhead steel highway sign gantry + green directional signboards */}
+        {([-1.25, 1.25] as const).map((gz, i) => (
+          <InkBox key={`gp-${i}`} size={[0.14, 2.35, 0.14]} position={[0, deckY + 1.32, gz]} color="#64748B" />
+        ))}
+        <InkBox size={[0.14, 0.18, 2.66]} position={[0, deckY + 2.45, 0]} color="#64748B" />
+        <InkBox size={[0.1, 0.68, 1.95]} position={[0.06, deckY + 2.35, 0]} color="#15803D" />
+        <InkBox size={[0.12, 0.1, 1.35]} position={[0.08, deckY + 2.48, 0]} color="#F8FAFC" castShadow={false} />
+        <InkBox size={[0.12, 0.08, 0.95]} position={[0.08, deckY + 2.24, 0]} color="#FACC15" castShadow={false} />
+
+        {/* Highway cobra-head streetlights across the full span */}
+        {([-12.0, -8.0, -4.0, 4.0, 8.0, 12.0] as const).map((lx, i) => (
+          <group key={`hl-${i}`} position={[lx, deckY + 0.5, -1.16]}>
+            <InkBox size={[0.09, 1.95, 0.09]} position={[0, 0.98, 0]} color="#475569" />
+            <InkBox size={[0.08, 0.08, 0.58]} position={[0, 1.95, 0.25]} color="#475569" castShadow={false} />
+            <mesh position={[0, 1.9, 0.52]}>
+              <boxGeometry args={[0.18, 0.06, 0.14]} />
+              <meshBasicMaterial color="#FEF08A" />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Three sculpted real-world sedans cruising smoothly along the expressway */}
+        <group position={[car1X, deckY + 0.18, 0.52]} scale={0.28}>
+          <Car color="#EF4444" />
+        </group>
+        <group position={[car2X, deckY + 0.18, -0.52]} rotation={[0, Math.PI, 0]} scale={0.28}>
+          <Car color="#2563EB" />
+        </group>
+        <group position={[car3X, deckY + 0.18, 0.52]} scale={0.28}>
+          <Car color="#F59E0B" />
+        </group>
+      </group>
+    );
+  }
+
+  if (prop.type === "port-crane") {
+    const steel = c ?? "#C83E2B";
+    const darkSteel = "#334155";
+    const sway = Math.sin(tSec * 2.2) * 0.08;
+    return (
+      <group>
+        {/* Heavy steel crane rail base + 4 A-frame legs */}
+        <InkBox size={[3.6, 0.22, 2.2]} position={[0, 0.11, 0]} color={darkSteel} />
+        {([-1.4, 1.4] as const).map((lx, i) => (
+          <group key={`leg-${i}`}>
+            <InkBox size={[0.24, 4.6, 0.24]} position={[lx, 2.4, 0.85]} color={steel} />
+            <InkBox size={[0.24, 4.6, 0.24]} position={[lx, 2.4, -0.85]} color={steel} />
+            {/* Side diagonal cross-bracing */}
+            <InkBox size={[0.14, 1.9, 0.14]} position={[lx, 2.1, 0]} rotation={[0.78, 0, 0]} color={steel} castShadow={false} />
+            <InkBox size={[0.14, 1.9, 0.14]} position={[lx, 2.1, 0]} rotation={[-0.78, 0, 0]} color={steel} castShadow={false} />
+          </group>
+        ))}
+        {/* Upper horizontal crane bridge & cantilevered boom arm */}
+        <InkBox size={[5.8, 0.36, 2.1]} position={[0.4, 4.75, 0]} color={steel} />
+        <InkBox size={[1.1, 0.72, 0.95]} position={[0.2, 4.2, 0.35]} color="#FACC15" />
+        <InkBox size={[0.55, 0.38, 0.98]} position={[0.35, 4.25, 0.35]} color="#BAE6FD" castShadow={false} />
+        {/* Hanging spreader cables + lifted teal export container */}
+        <group position={[1.45 + sway, 3.05, 0]}>
+          <InkBox size={[0.04, 1.45, 0.04]} position={[-0.65, 0.85, 0]} color="#1E293B" castShadow={false} />
+          <InkBox size={[0.04, 1.45, 0.04]} position={[0.65, 0.85, 0]} color="#1E293B" castShadow={false} />
+          <InkBox size={[1.55, 0.12, 0.72]} position={[0, 0.15, 0]} color="#FACC15" />
+          <InkBox size={[1.6, 0.78, 0.76]} position={[0, -0.32, 0]} color="#0D9488" />
+        </group>
+        {/* Dockside stacked colorful shipping containers */}
+        <InkBox size={[1.7, 0.78, 0.82]} position={[-2.75, 0.39, 0.35]} color="#2563EB" />
+        <InkBox size={[1.7, 0.78, 0.82]} position={[-2.75, 1.18, 0.35]} color="#D97706" />
+        <InkBox size={[1.7, 0.78, 0.82]} position={[-2.75, 0.39, -0.55]} color="#DC2626" />
+      </group>
+    );
+  }
+
+  if (prop.type === "factory") {
+    const brick = c ?? "#9A4A3A";
+    const roof = "#475569";
+    return (
+      <group>
+        {/* Concrete industrial foundation plinth */}
+        <InkBox size={[5.4, 0.24, 3.2]} position={[0, 0.12, 0]} color="#64748B" />
+        {/* Main industrial factory hall */}
+        <InkBox size={[5.1, 2.75, 2.9]} position={[0, 1.6, 0]} color={brick} />
+        {/* 3 Sawtooth industrial skylight roof bays */}
+        {([-1.6, 0, 1.6] as const).map((rx, i) => (
+          <group key={`saw-${i}`} position={[rx, 3.32, 0]}>
+            <InkBox size={[1.65, 0.72, 2.86]} position={[0, 0, 0]} rotation={[0, 0, -0.24]} color={roof} />
+            <InkBox size={[0.12, 0.65, 2.6]} position={[0.76, 0.08, 0]} color="#BAE6FD" castShadow={false} />
+          </group>
+        ))}
+        {/* Twin tall industrial smokestacks with red/white warning bands */}
+        {([-1.8, -0.95] as const).map((sx, i) => (
+          <group key={`stk-${i}`} position={[sx, 2.9, -1.05]}>
+            <mesh position={[0, 1.45, 0]} castShadow>
+              <cylinderGeometry args={[0.2, 0.3, 2.9, 12]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#64748B" />
+            </mesh>
+            <mesh position={[0, 2.45, 0]}>
+              <cylinderGeometry args={[0.215, 0.225, 0.3, 12]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#DC2626" />
+            </mesh>
+            <mesh position={[0, 2.1, 0]}>
+              <cylinderGeometry args={[0.225, 0.235, 0.26, 12]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#F8FAFC" />
+            </mesh>
+          </group>
+        ))}
+        {/* Steel roll-up loading bay door + glowing upper factory windows */}
+        <InkBox size={[1.45, 1.55, 0.12]} position={[-1.25, 1.0, 1.47]} color="#334155" castShadow={false} />
+        {([0.65, 1.05, 1.45] as const).map((by, i) => (
+          <InkBox key={`rb-${i}`} size={[1.38, 0.04, 0.14]} position={[-1.25, by, 1.48]} color="#64748B" castShadow={false} />
+        ))}
+        {([0.2, 1.0, 1.8] as const).map((wx, i) => (
+          <group key={`fw-${i}`} position={[wx, 2.05, 1.47]}>
+            <InkBox size={[0.56, 0.72, 0.08]} position={[0, 0, 0]} color="#1E293B" castShadow={false} />
+            <mesh position={[0, 0, 0.05]}>
+              <planeGeometry args={[0.46, 0.6]} />
+              <meshBasicMaterial color="#FDE68A" />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    );
+  }
+
+  if (prop.type === "rice-paddy") {
+    return (
+      <group>
+        {/* 3 Stepped terraced rice paddies with earthy mud bunds, sky-reflecting water & lush green rice rows */}
+        {[
+          { y: 0.12, z: 0.9, w: 6.4, d: 1.75, col: "#4F7D3C" },
+          { y: 0.44, z: -0.75, w: 7.2, d: 1.75, col: "#5A8B44" },
+          { y: 0.76, z: -2.4, w: 8.0, d: 1.75, col: "#457036" },
+        ].map((t, ti) => (
+          <group key={`ter-${ti}`} position={[0, t.y, t.z]}>
+            {/* Earthy retaining mud bund */}
+            <InkBox size={[t.w, 0.34, t.d]} position={[0, 0, 0]} color="#6E5538" />
+            {/* Shimmering shallow flooded water bed */}
+            <mesh position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[t.w - 0.28, t.d - 0.28]} />
+              <meshBasicMaterial color="#7AB3C6" />
+            </mesh>
+            {/* Neat rows of lush green rice shoots */}
+            {([-0.42, 0, 0.42] as const).map((rz, ri) => (
+              <InkBox key={`rc-${ri}`} size={[t.w - 0.55, 0.14, 0.16]} position={[0, 0.24, rz]} color={t.col} castShadow={false} />
+            ))}
+          </group>
+        ))}
+      </group>
+    );
+  }
+
+  if (prop.type === "colonial-palace") {
+    const cream = c ?? "#F0E6D2";
+    const trim = "#C9B79C";
+    return (
+      <group>
+        {/* Stepped stone plinth & grand entry staircase */}
+        <InkBox size={[6.6, 0.32, 3.0]} position={[0, 0.16, 0]} color="#9E9587" />
+        <InkBox size={[2.2, 0.2, 0.75]} position={[0, 0.1, 1.72]} color="#B6ADA0" />
+        {/* Main two-story Spanish-colonial neoclassical palace body */}
+        <InkBox size={[6.2, 3.55, 2.5]} position={[0, 2.08, 0]} color={cream} />
+        <InkBox size={[6.42, 0.2, 2.7]} position={[0, 3.9, 0]} color={trim} />
+        {/* Grand classical triangular pediment over central portico */}
+        <mesh position={[0, 4.42, 1.1]} rotation={[0, Math.PI / 4, 0]} castShadow>
+          <coneGeometry args={[1.65, 0.92, 4]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color={cream} />
+        </mesh>
+        {/* Terracotta hip roof */}
+        <InkBox size={[6.45, 0.52, 2.72]} position={[0, 4.22, -0.08]} color="#8C3B2B" />
+        {/* Front arched colonnade: 6 fluted columns */}
+        {([-2.5, -1.5, -0.55, 0.55, 1.5, 2.5] as const).map((cx, i) => (
+          <mesh key={`col-${i}`} position={[cx, 1.98, 1.38]} castShadow>
+            <cylinderGeometry args={[0.13, 0.15, 3.35, 12]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#F8F4EA" />
+          </mesh>
+        ))}
+        {/* Central grand arched doorway + warm-lit upper capiz windows */}
+        <InkBox size={[1.0, 1.55, 0.1]} position={[0, 1.1, 1.27]} color="#4A2E1A" castShadow={false} />
+        {([-2.0, -1.0, 0, 1.0, 2.0] as const).map((wx, i) => (
+          <group key={`pw-${i}`} position={[wx, 2.95, 1.27]}>
+            <InkBox size={[0.56, 0.85, 0.08]} position={[0, 0, 0]} color="#5C4432" castShadow={false} />
+            <mesh position={[0, 0, 0.05]}>
+              <planeGeometry args={[0.44, 0.72]} />
+              <meshBasicMaterial color="#FDE68A" />
+            </mesh>
+          </group>
+        ))}
       </group>
     );
   }

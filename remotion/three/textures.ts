@@ -295,17 +295,18 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
       return;
     }
 
-    // Default "asphalt": subtle concrete/pavement grain + faint sidewalk grid
-    for (let i = 0; i < 420; i++) {
+    // Default "asphalt": clean weathered charcoal tarmac/concrete aggregate (never tiles yellow highway stripes)
+    for (let i = 0; i < 650; i++) {
       const gx = hash2(i, 7) * w;
       const gy = hash2(i, 11) * h;
       const bright = hash2(i, 13) > 0.5;
-      ctx.fillStyle = bright ? "rgba(255,255,255,0.06)" : "rgba(10,15,25,0.08)";
+      ctx.fillStyle = bright ? "rgba(255,255,255,0.06)" : "rgba(10,15,25,0.09)";
       ctx.fillRect(gx, gy, 3, 3);
     }
-    ctx.strokeStyle = "rgba(15,23,42,0.12)";
+    // Subtle concrete/tarmac expansion joints
+    ctx.strokeStyle = "rgba(15,23,42,0.11)";
     ctx.lineWidth = 2;
-    for (let i = 0; i <= w; i += 128) {
+    for (let i = 0; i <= w; i += 256) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
       ctx.lineTo(i, h);

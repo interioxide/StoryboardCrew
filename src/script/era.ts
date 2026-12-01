@@ -90,6 +90,10 @@ const PROP_MIN_ERA: Partial<Record<Prop3dSpec["type"], SceneEra>> = {
   tank: "vintage",
   bus: "vintage",
   jeepney: "vintage",
+  expressway: "vintage",
+  "port-crane": "vintage",
+  factory: "early-modern",
+  "colonial-palace": "renaissance",
   merlion: "vintage",
   tower: "vintage",
   train: "early-modern",
@@ -187,6 +191,26 @@ const APPEARANCE_OFFHAND_MIN_ERA: Record<string, SceneEra> = {
   "holo-shield": "futuristic",
 };
 
+/** All built-in flag IDs rendered by remotion/three/Flag3D.tsx. */
+export const BUILTIN_FLAG_IDS = new Set([
+  "singapore", "sg",
+  "philippines", "ph",
+  "south-korea", "korea", "kr",
+  "uk", "british-empire", "britain",
+  "usa", "us",
+  "spain", "spain-colonial",
+  "japan",
+  "china",
+  "france",
+  "germany",
+  "papal-states", "papacy",
+  "east-francia", "carolingian", "holy-roman-empire", "hre",
+  "spoleto",
+  "rome", "roman-empire",
+  "ottoman",
+  "un",
+]);
+
 /** Earliest era in which a modern nation-state flag design existed. */
 const FLAG_MIN_ERA: Record<string, { minEra: SceneEra; suggestion?: string }> = {
   germany: { minEra: "early-modern", suggestion: '"east-francia", "carolingian", or "holy-roman-empire"' },
@@ -194,6 +218,9 @@ const FLAG_MIN_ERA: Record<string, { minEra: SceneEra; suggestion?: string }> = 
   sg: { minEra: "vintage" },
   philippines: { minEra: "early-modern" },
   ph: { minEra: "early-modern" },
+  "south-korea": { minEra: "early-modern" },
+  korea: { minEra: "early-modern" },
+  kr: { minEra: "early-modern" },
   usa: { minEra: "early-modern" },
   us: { minEra: "early-modern" },
   uk: { minEra: "early-modern" },
@@ -227,9 +254,37 @@ export function checkEraAndTime(script: ScriptJson): string[] {
   ].join(" ");
   const videoEra = inferEraFromText(fullStoryText);
 
+  let scenesWith3d = 0;
+  let scenesWithCrate = 0;
+  const flagPairOrder = new Map<string, { left: string; right: string; sceneId: string }>();
+
   for (const s of script.scenes) {
     if (!s.scene3d) continue;
     const s3 = s.scene3d;
+    if (s.role !== "outro") {
+      scenesWith3d++;
+      if ((s3.dressing ?? []).some(d => d.kind === "crate")) scenesWithCrate++;
+    }
+    const flags = s3.props.filter(p => p.type === "flag" && p.flag);
+    if (flags.length >= 2) {
+      for (let i = 0; i < flags.length; i++) {
+        for (let j = i + 1; j < flags.length; j++) {
+          const a = flags[i]!;
+          const b = flags[j]!;
+          const fa = a.flag!.toLowerCase().trim();
+          const fb = b.flag!.toLowerCase().trim();
+          if (fa === fb || Math.abs(a.x - b.x) < 1.0) continue;
+          const left = a.x < b.x ? fa : fb;
+          const right = a.x < b.x ? fb : fa;
+          const pairKey = [fa, fb].sort().join("|");
+          const prev = flagPairOrder.get(pairKey);
+          if (!prev) flagPairOrder.set(pairKey, { left, right, sceneId: s.id });
+          else if (prev.left !== left) {
+            errs.push(`scene ${s.id}: flags "${fa}" and "${fb}" swapped left/right sides compared to scene ${prev.sceneId} — keep each country locked to the same side across the video`);
+          }
+        }
+      }
+    }
     const sceneText = `${s.narration} ${s.onScreenText.join(" ")}`;
     const sceneInferred = inferEraFromText(sceneText);
     const isPresentShift = PRESENT_DAY_RE.test(sceneText);
@@ -252,6 +307,25 @@ export function checkEraAndTime(script: ScriptJson): string[] {
       s3.era && (!expectedEra || ERA_RANK[s3.era] <= ERA_RANK[expectedEra])
         ? s3.era
         : (expectedEra ?? s3.era);
+
+    // 0. Always verify every flag prop has either a built-in renderer or flagSpec (prevents silent fallback flags)
+    for (const p of s3.props) {
+      if (p.type === "flag" && !p.flagSpec) {
+        const fk = (p.flag ?? "").toLowerCase().trim();
+        if (!fk || !BUILTIN_FLAG_IDS.has(fk)) {
+          errs.push(`scene ${s.id}: flag "${p.flag ?? ""}" has no built-in renderer and no flagSpec — add it to Flag3D.tsx + BUILTIN_FLAG_IDS or provide flagSpec`);
+        }
+      }
+    }
+
+    // 0b. Reject town buildings placed in the middle of open horizon water behind ships
+    if (
+      s3.water?.layout === "horizon" &&
+      s3.backdrop === "town" &&
+      s3.props.some(p => p.type === "ship" || p.type === "warship" || p.type === "fishing-boat")
+    ) {
+      errs.push(`scene ${s.id}: backdrop "town" places houses in the open ocean behind the ship when water.layout is "horizon" — use backdrop "none" or "mountains"`);
+    }
 
     if (activeEra) {
       const rank = ERA_RANK[activeEra];
@@ -414,6 +488,10 @@ export function checkEraAndTime(script: ScriptJson): string[] {
         }
       }
     }
+  }
+
+  if (scenesWith3d >= 4 && scenesWithCrate > scenesWith3d * 0.5) {
+    errs.push(`video-wide: "crate" dressing appears in ${scenesWithCrate}/${scenesWith3d} 3D scenes — remove generic filler crates and use location-specific dressing`);
   }
 
   return errs;

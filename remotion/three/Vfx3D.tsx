@@ -19,6 +19,25 @@ function makeBoltGeometry(points: Array<[number, number, number]>, radius: numbe
   return new THREE.TubeGeometry(curve, 18, radius, 6, false);
 }
 
+/** Builds a crisp 2D cartoon sparkle star geometry (never a square/octahedron). */
+function makeSparkleStarGeometry(points = 4, outerR = 0.11, innerR = 0.036): THREE.ShapeGeometry {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i * Math.PI) / points - Math.PI / 2;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  return new THREE.ShapeGeometry(shape);
+}
+
+const SPARKLE_STAR_GEO = makeSparkleStarGeometry(4, 0.11, 0.036);
+const SPARKLE_STAR_OUTLINE_GEO = makeSparkleStarGeometry(4, 0.132, 0.048);
+const SPARKLE_STAR_CORE_GEO = makeSparkleStarGeometry(4, 0.055, 0.018);
+
 const SingleVfx3D: React.FC<{
   spec: Vfx3dSpec;
   frame: number;
@@ -292,12 +311,12 @@ const SingleVfx3D: React.FC<{
 
         const renderGeo = () => {
           switch (shape) {
-            case "box": return <boxGeometry args={[0.14, 0.14, 0.14]} />;
-            case "cone": return <coneGeometry args={[0.09, 0.2, 6]} />;
-            case "plane": return <planeGeometry args={[0.16, 0.11]} />;
-            case "ring": return <ringGeometry args={[0.07, 0.13, 14]} />;
-            case "star": return <octahedronGeometry args={[0.12, 0]} />;
-            default: return <sphereGeometry args={[0.1, 8, 6]} />;
+            case "box": return <boxGeometry args={[0.09, 0.09, 0.09]} />;
+            case "cone": return <coneGeometry args={[0.06, 0.18, 8]} />;
+            case "plane": return <planeGeometry args={[0.12, 0.07]} />;
+            case "ring": return <ringGeometry args={[0.055, 0.1, 18]} />;
+            case "star": return null;
+            default: return <sphereGeometry args={[0.075, 12, 10]} />;
           }
         };
 
@@ -359,6 +378,27 @@ const SingleVfx3D: React.FC<{
                 pScale = 0.8 + wave * 0.6;
               }
 
+              const clampedOp = Math.max(0, Math.min(1, op));
+              if (shape === "star") {
+                const twinkle = pScale * (0.85 + Math.sin(frame * 0.35 + i * 1.4) * 0.25);
+                return (
+                  <group key={i} position={[px, py, pz]} rotation={[0, 0, frame * 0.08 + i * 0.6]} scale={twinkle}>
+                    {/* Crisp ink outline */}
+                    <mesh geometry={SPARKLE_STAR_OUTLINE_GEO} position={[0, 0, -0.002]}>
+                      <meshBasicMaterial color="#1D1D1F" transparent opacity={clampedOp * 0.85} side={THREE.DoubleSide} depthWrite={false} />
+                    </mesh>
+                    {/* Main colored 4-point sparkle star */}
+                    <mesh geometry={SPARKLE_STAR_GEO}>
+                      <meshBasicMaterial color={i % 2 === 0 ? c1 : c2} transparent opacity={clampedOp} side={THREE.DoubleSide} depthWrite={false} />
+                    </mesh>
+                    {/* Bright white-gold twinkle core */}
+                    <mesh geometry={SPARKLE_STAR_CORE_GEO} position={[0, 0, 0.002]}>
+                      <meshBasicMaterial color="#FFFFFF" transparent opacity={clampedOp * 0.9} side={THREE.DoubleSide} depthWrite={false} />
+                    </mesh>
+                  </group>
+                );
+              }
+
               return (
                 <mesh
                   key={i}
@@ -370,7 +410,7 @@ const SingleVfx3D: React.FC<{
                   <meshBasicMaterial
                     color={i % 2 === 0 ? c1 : c2}
                     transparent
-                    opacity={Math.max(0, Math.min(1, op))}
+                    opacity={clampedOp}
                     side={shape === "plane" || shape === "ring" ? THREE.DoubleSide : THREE.FrontSide}
                     depthWrite={false}
                   />

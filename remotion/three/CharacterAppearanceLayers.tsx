@@ -377,11 +377,22 @@ export const DynamicHairLayer: React.FC<{
           <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[0.22, 0.18, 0.002]} rotationZ={-0.3} />
         </>
       )}
-      {(s === "short" || s === "slick") && (
+      {s === "short" && (
         <>
-          <Flat2DPart w={0.86} h={s === "slick" ? 0.24 : 0.31} r={0.14} color={col} position={[0, 0.05, 0]} />
+          <Flat2DPart w={0.86} h={0.31} r={0.14} color={col} position={[0, 0.05, 0]} />
           <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[-0.37, -0.14, -0.004]} />
           <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[0.37, -0.14, -0.004]} />
+        </>
+      )}
+      {s === "slick" && (
+        <>
+          {/* Refined side-parted swept silhouette with tapered temples and subtle sheen */}
+          <Flat2DPart w={0.84} h={0.22} r={0.11} color={col} position={[0, 0.02, 0]} />
+          <Flat2DPart w={0.58} h={0.18} r={0.09} color={col} position={[-0.08, 0.08, 0.002]} rotationZ={-0.06} />
+          <Flat2DPart w={0.24} h={0.12} r={0.06} color={col} outline={false} position={[0.25, 0.05, 0.003]} rotationZ={0.12} />
+          <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.1, 0.006]} rotationZ={-0.06} />
+          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[-0.37, -0.13, -0.004]} />
+          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[0.37, -0.13, -0.004]} />
         </>
       )}
     </group>
@@ -741,7 +752,17 @@ export const DynamicOuterwearLayer: React.FC<{
         </>
       )}
       {s === "apron" && (
-        <Flat2DPart w={torsoW * 0.78} h={0.84} r={0.05} color={col} position={[0, -0.22, 0.028]} />
+        <>
+          {/* Shoulder straps */}
+          <Flat2DPart w={0.065} h={0.26} r={0.02} color={col} position={[-torsoW * 0.22, 0.26, 0.025]} />
+          <Flat2DPart w={0.065} h={0.26} r={0.02} color={col} position={[torsoW * 0.22, 0.26, 0.025]} />
+          {/* Tapered bib & lower skirt */}
+          <Flat2DPart w={torsoW * 0.56} h={0.34} r={0.04} color={col} position={[0, 0.02, 0.027]} />
+          <Flat2DPart w={torsoW * 0.72} h={0.44} r={0.05} color={col} position={[0, -0.34, 0.027]} />
+          {/* Waist tie band + stitched front utility pocket */}
+          <Flat2DPart w={torsoW * 0.86} h={0.065} r={0.02} color={trim} position={[0, -0.14, 0.031]} />
+          <Flat2DPart w={torsoW * 0.36} h={0.16} r={0.03} color={trim} position={[0, -0.32, 0.032]} />
+        </>
       )}
     </group>
   );

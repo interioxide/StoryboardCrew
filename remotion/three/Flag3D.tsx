@@ -222,6 +222,73 @@ function drawFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, id:
     ctx.beginPath(); ctx.arc(w * 0.47, h * 0.5, h * 0.19, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#F8FAFC";
     drawStar(ctx, w * 0.62, h * 0.5, h * 0.1, h * 0.04);
+  } else if (key === "south-korea" || key === "korea" || key === "kr") {
+    // Taegeukgi: white field, centered red/blue Taegeuk, and 4 black trigrams (Geon, Gam, Ri, Gon)
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, w, h);
+    const cx = w / 2;
+    const cy = h / 2;
+    const R = h * 0.25;
+    const diagAngle = Math.atan2(h, w);
+
+    // Taegeuk circle rotated along the top-left -> bottom-right diagonal
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(diagAngle);
+    // Upper half: Red (#CD2E3A)
+    ctx.fillStyle = "#CD2E3A";
+    ctx.beginPath();
+    ctx.arc(0, 0, R, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Lower half: Blue (#0047A0)
+    ctx.fillStyle = "#0047A0";
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    // Left (hoist/top-left) red lobe bulging into blue
+    ctx.fillStyle = "#CD2E3A";
+    ctx.beginPath();
+    ctx.arc(-R / 2, 0, R / 2, 0, Math.PI * 2);
+    ctx.fill();
+    // Right (fly/bottom-right) blue lobe bulging into red
+    ctx.fillStyle = "#0047A0";
+    ctx.beginPath();
+    ctx.arc(R / 2, 0, R / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 4 Trigrams: [angle from center, [inner, middle, outer] broken flags]
+    // Top-left: Geon (3 solid), Bottom-right: Gon (3 broken),
+    // Top-right: Gam (broken, solid, broken), Bottom-left: Ri (solid, broken, solid)
+    const trigrams: Array<[number, [boolean, boolean, boolean]]> = [
+      [Math.PI + diagAngle, [false, false, false]], // Top-left: Geon
+      [diagAngle, [true, true, true]],              // Bottom-right: Gon
+      [-diagAngle, [true, false, true]],            // Top-right: Gam
+      [Math.PI - diagAngle, [false, true, false]],  // Bottom-left: Ri
+    ];
+    const barLen = R * 1.0;
+    const barThick = R * 0.165;
+    const barGap = R * 0.085;
+    const innerDist = R * 1.5;
+    ctx.fillStyle = "#111827";
+    for (const [ang, broken] of trigrams) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      for (let b = 0; b < 3; b++) {
+        const x = innerDist + b * (barThick + barGap);
+        if (!broken[b]) {
+          ctx.fillRect(x, -barLen / 2, barThick, barLen);
+        } else {
+          const seg = (barLen - barGap) / 2;
+          ctx.fillRect(x, -barLen / 2, barThick, seg);
+          ctx.fillRect(x, barGap / 2, barThick, seg);
+        }
+      }
+      ctx.restore();
+    }
   } else if (key === "un") {
     ctx.fillStyle = "#4B92DB";
     ctx.fillRect(0, 0, w, h);

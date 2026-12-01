@@ -35,6 +35,17 @@ export const TEMPLATE_PROPS: Record<string, z.ZodType> = {
     suffix: z.string().optional(),
   }),
   myth_vs_fact: z.object({ myth: str, fact: str }),
+  "data-chart": z.object({
+    title: str,
+    chartType: z.enum(["bar", "line", "pie", "donut"]),
+    unit: z.string().optional(),
+    labels: z.array(str).min(2).max(6),
+    series: z.array(z.object({
+      name: str,
+      color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+      values: z.array(z.number().finite()).min(2).max(6),
+    })).min(1).max(3),
+  }),
 };
 
 /** Messages like "templateProps.bullets: Too small: …". Unknown templates return [] (reported elsewhere). */

@@ -263,7 +263,7 @@ export const Prop3dSchema = z.object({
     "ship", "fishing-boat", "warship", "island", "trophy", "desk", "tree", "monument", "merlion",
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
     "train", "bus", "jeepney", "tank",
-    "castle", "bridge", "stone-bridge", "volcano", "pyramid",
+    "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
     "sarcophagus", "candelabra", "wooden-skiff", "papal-throne",
     "flag", "model",
   ]),
