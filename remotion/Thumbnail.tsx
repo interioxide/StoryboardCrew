@@ -92,6 +92,12 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
   const isWide = width > height;
   const heroGeo = plan.heroGeoMap;
   const hero3d = plan.heroScene3d;
+  // Thumbnails must have a bold, readable focal point: tighten distant WIDE shots with characters to MS.
+  const thumbScene3d = hero3d
+    ? hero3d.characters.length > 0 && hero3d.scene3d.shot === "WIDE"
+      ? { ...hero3d.scene3d, shot: "MS" as const }
+      : hero3d.scene3d
+    : undefined;
   const headlineWidth = isWide ? Math.round(width * 0.86) : 960;
   const headlineTop = isWide ? 42 : 175;
   const headlineHeight = isWide ? 220 : 330;
@@ -100,9 +106,9 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ filter: "contrast(1.09) saturate(1.18) brightness(1.03)" }}>
-        {hero3d ? (
+        {hero3d && thumbScene3d ? (
           <Scene3D
-            scene3d={hero3d.scene3d}
+            scene3d={thumbScene3d}
             characters={hero3d.characters}
             globalFrame={30}
             revealAt={3}
