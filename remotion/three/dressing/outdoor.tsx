@@ -34,19 +34,35 @@ function getSedanBodyGeo(): THREE.ExtrudeGeometry {
   return geo;
 }
 
-/** Sculpted greenhouse cabin window profile inset neatly into the sedan upper body. */
+/** Sculpted greenhouse cabin window profile protruding cleanly outside the beveled sedan body (depth 2.22 > body 2.16). */
 let sedanGlassGeoCache: THREE.ExtrudeGeometry | null = null;
 function getSedanGlassGeo(): THREE.ExtrudeGeometry {
   if (sedanGlassGeoCache) return sedanGlassGeoCache;
   const sh = new THREE.Shape();
-  sh.moveTo(-1.38, 1.18);
-  sh.lineTo(0.95, 1.16);
-  sh.lineTo(0.38, 1.66);
-  sh.quadraticCurveTo(-0.22, 1.74, -0.84, 1.66);
+  sh.moveTo(-1.32, 1.18);
+  sh.lineTo(0.86, 1.16);
+  sh.lineTo(0.36, 1.62);
+  sh.quadraticCurveTo(-0.22, 1.7, -0.82, 1.62);
   sh.closePath();
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: 1.92, bevelEnabled: false });
-  geo.translate(0, 0, -0.96);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 2.22, bevelEnabled: false });
+  geo.translate(0, 0, -1.11);
   sedanGlassGeoCache = geo;
+  return geo;
+}
+
+/** Dark window-frame surround slightly wider than the glass silhouette, sitting cleanly outside the body bevel. */
+let sedanFrameGeoCache: THREE.ExtrudeGeometry | null = null;
+function getSedanFrameGeo(): THREE.ExtrudeGeometry {
+  if (sedanFrameGeoCache) return sedanFrameGeoCache;
+  const sh = new THREE.Shape();
+  sh.moveTo(-1.38, 1.15);
+  sh.lineTo(0.92, 1.13);
+  sh.lineTo(0.39, 1.66);
+  sh.quadraticCurveTo(-0.22, 1.74, -0.86, 1.66);
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 2.19, bevelEnabled: false });
+  geo.translate(0, 0, -1.095);
+  sedanFrameGeoCache = geo;
   return geo;
 }
 
@@ -103,6 +119,7 @@ export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => (
 export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => {
   const bodyGeo = getSedanBodyGeo();
   const glassGeo = getSedanGlassGeo();
+  const frameGeo = getSedanFrameGeo();
   return (
     <group>
       {/* Sculpted curved & beveled real-world sedan body */}
@@ -111,12 +128,18 @@ export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => {
           <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
         </mesh>
       </Inked>
-      {/* Recessed wrap-around tinted windshield, rear glass & side windows */}
-      <mesh geometry={glassGeo} scale={[1.01, 0.98, 1.04]}>
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#9FD4F5" />
+      {/* Crisp dark window frame + bright tinted side/front/rear greenhouse glass clearly visible outside body */}
+      <mesh geometry={frameGeo}>
+        <meshBasicMaterial color="#1E293B" />
       </mesh>
-      {/* Center B-pillar window divider & door seam */}
-      <Box s={[0.1, 0.56, 2.04]} p={[-0.22, 1.42, 0]} c={color} />
+      <mesh geometry={glassGeo}>
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#BAE6FD" />
+      </mesh>
+      {/* Sloped front & rear windshield glass panes */}
+      <Box s={[0.06, 0.72, 1.72]} p={[0.74, 1.44, 0]} c="#BAE6FD" r={[0, 0, 0.78]} />
+      <Box s={[0.06, 0.7, 1.72]} p={[-1.2, 1.45, 0]} c="#BAE6FD" r={[0, 0, -0.78]} />
+      {/* Center B-pillar window divider */}
+      <Box s={[0.12, 0.56, 2.25]} p={[-0.22, 1.42, 0]} c={color} />
       {/* Chrome front & rear bumpers */}
       <Box s={[0.18, 0.22, 2.18]} p={[2.32, 0.52, 0]} c="#CBD5E1" />
       <Box s={[0.18, 0.22, 2.18]} p={[-2.32, 0.52, 0]} c="#CBD5E1" />
