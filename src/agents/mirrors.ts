@@ -108,7 +108,7 @@ export function commandSkill(cmd: string, md: string): string {
     "",
     `**Arguments:** \`<arguments>\` below means the text the owner gave with this skill (empty if none).${args}`,
     "",
-    `**Subagents:** run each role named below as a subagent if your tool can (Claude Code: \`.claude/agents/<role>.md\`; Antigravity: \`.agents/agents/<role>.md\`; Codex: \`.codex/agents/<role>.toml\`, whose \`name\` uses underscores, e.g. \`historical_auditor\`). Otherwise read \`.claude/agents/<role>.md\` and play the role yourself.`,
+    `**Subagents:** run each role named below as a subagent if your tool can (Claude Code: \`.claude/agents/<role>.md\`; Antigravity: \`.agents/agents/<role>.md\`; Codex: \`.codex/agents/<role>.toml\`, whose \`name\` uses underscores, e.g. \`visual_auditor\`). Otherwise read \`.claude/agents/<role>.md\` and play the role yourself.`,
     "",
     `**Questions:** ${QUESTION_NOTE}`,
     "",

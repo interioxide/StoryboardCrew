@@ -22,7 +22,8 @@ function baseScript(overrides: Partial<ScriptJson> = {}): ScriptJson {
         onScreenText: ["ROME, 897"],
         templateProps: { title: "ROME, 897" },
         scene3d: {
-          environment: "basilica",
+          ground: { kind: "cobble", color: "#B8A88E" },
+          enclosure: { type: "room", wallColor: "#A89880", archStyle: "roman", windows: "stained-glass", ceiling: "none" },
           lighting: "dramatic",
           era: "medieval",
           camera: "dolly-in",
@@ -70,10 +71,11 @@ describe("checkEraAndTime", () => {
     expect(checkEraAndTime(baseScript())).toEqual([]);
   });
 
-  test("rejects vintage/modern era tag and modern courtroom/dressing/practicals in a medieval scene", () => {
+  test("rejects vintage/modern era tag and modern skyline/asphalt/dressing/practicals in a medieval scene", () => {
     const s = baseScript();
     s.scenes[0]!.scene3d = {
-      environment: "courtroom",
+      ground: { kind: "asphalt", color: "#64748B" },
+      backdrop: "skyline",
       lighting: "dramatic",
       era: "vintage",
       camera: "dolly-in",
@@ -97,7 +99,8 @@ describe("checkEraAndTime", () => {
     ];
     const errs = checkEraAndTime(s);
     expect(errs.some(e => e.includes('scene3d.era is "vintage"'))).toBe(true);
-    expect(errs.some(e => e.includes('scene3d.environment "courtroom" does not match "medieval"'))).toBe(true);
+    expect(errs.some(e => e.includes('scene3d.backdrop "skyline" does not match "medieval"'))).toBe(true);
+    expect(errs.some(e => e.includes('scene3d.ground.kind "asphalt" is anachronistic'))).toBe(true);
     expect(errs.some(e => e.includes('prop "trophy" is anachronistic'))).toBe(true);
     expect(errs.some(e => e.includes('dressing "floor-lamp" is anachronistic'))).toBe(true);
     expect(errs.some(e => e.includes('practical "flashlight" is anachronistic'))).toBe(true);
@@ -118,7 +121,8 @@ describe("checkEraAndTime", () => {
       onScreenText: ["ROME TODAY"],
       templateProps: { label: "TODAY", fact: "Modern Rome" },
       scene3d: {
-        environment: "city",
+        ground: { kind: "asphalt", color: "#64748B" },
+        backdrop: "skyline",
         lighting: "day",
         era: "modern",
         camera: "dolly-in",
@@ -182,26 +186,13 @@ describe("checkEraAndTime", () => {
     expect(checkEraAndTime(s)).toEqual([]);
   });
 
-  test("enforces location-to-environment matching for cemetery, dungeon, and river scenes", () => {
+  test("catches redundant window dressing when modular enclosure already has windows", () => {
     const s = baseScript();
-    s.scenes[0]!.narration = "In January 897, Stephen dug up Formosus from his grave.";
-    s.scenes[0]!.scene3d!.environment = "historic-town";
-    expect(checkEraAndTime(s).some(e => e.includes('use "cemetery" or "basilica"'))).toBe(true);
-    s.scenes[0]!.scene3d!.environment = "cemetery";
-    expect(checkEraAndTime(s)).toEqual([]);
-
-    s.scenes[0]!.narration = "He was thrown in prison in 897.";
-    s.scenes[0]!.scene3d!.environment = "palace";
-    expect(checkEraAndTime(s).some(e => e.includes('use "dungeon"'))).toBe(true);
-
-    s.scenes[0]!.scene3d!.environment = "dungeon";
+    s.scenes[0]!.scene3d!.enclosure = { type: "room", windows: "stained-glass", archStyle: "roman", ceiling: "none" };
     s.scenes[0]!.scene3d!.dressing = [{ kind: "window", pos: [0, 4, -8] }];
-    expect(checkEraAndTime(s).some(e => e.includes('modern "window" dressing does not belong in a medieval "dungeon"'))).toBe(true);
+    expect(checkEraAndTime(s).some(e => e.includes('redundant "window" dressing'))).toBe(true);
     s.scenes[0]!.scene3d!.dressing = [];
-
-    s.scenes[0]!.narration = "They threw the body into the Tiber River in 897.";
-    s.scenes[0]!.scene3d!.environment = "harbor";
-    expect(checkEraAndTime(s).some(e => e.includes('use "riverbank"'))).toBe(true);
+    expect(checkEraAndTime(s)).toEqual([]);
   });
 
   test("rejects direct time-of-day lighting contradictions", () => {

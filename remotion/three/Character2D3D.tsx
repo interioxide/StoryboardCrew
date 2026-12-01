@@ -465,10 +465,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const isSuit = !hasDynamicUpper && (spec.costume === "suit" || (!spec.costume && (spec.role === "executive" || spec.role === "leader")));
   const isLabcoat = !hasDynamicUpper && spec.costume === "labcoat";
   const trouserColor =
-    ap?.lowerClothing?.style === "bahag"
+    ap?.lowerClothing?.style === "bahag" || ap?.lowerClothing?.style === "shorts"
       ? skin
       : (ap?.lowerClothing?.color ?? (isPapal ? "#F5EFE0" : isClergy ? "#2B2623" : isRoyal ? "#3B1C32" : isPapWhite ? "#E2E8F0" : "#1F2937"));
-  const shoeColor = ap?.footwear?.style === "barefoot" ? skin : (ap?.footwear?.color ?? (isPapal ? "#9E1B24" : isRoyal ? "#5C2A18" : "#111827"));
+  const fwStyle = ap?.footwear?.style ?? "shoes";
+  const shoeColor = fwStyle === "barefoot" ? skin : (ap?.footwear?.color ?? (isPapal ? "#9E1B24" : isRoyal ? "#5C2A18" : "#111827"));
   const hideLegsForDynamicLower = Boolean(ap?.lowerClothing && (ap.lowerClothing.style === "hakama" || ap.lowerClothing.style === "robe-skirt" || ap.lowerClothing.style === "sarong"));
 
   // Line of action: shear the torso so its top (y ≈ 1.03) shifts by lineOfAction × 0.6; shoulders and head ride along.
@@ -479,8 +480,18 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const shoulderX = (body.torsoW / 2 + 0.02) * bodySX;
   const headShift = shearK * 1.1;
 
-  // Counter-rotate held prop so documents/gavels/signs stay naturally upright in hand.
-  const propCounterRot = -(pose.torsoTiltZ + pose.armRRot + pose.elbowRRot);
+  // Counter-rotate gravity-upright held items (documents, briefcases, scrolls, lanterns, tablets),
+  // while letting weapons & swung tools (swords, spears, muskets, gavels, batons) swing naturally with the forearm.
+  const UPRIGHT_WEAPONS = new Set([
+    "scroll", "document", "book", "lantern", "astrolabe", "briefcase", "smartphone", "tablet", "laptop", "hologram-pad",
+  ]);
+  const UPRIGHT_LEGACY_PROPS = new Set([
+    "briefcase", "money", "document", "chart", "chip", "sign", "scroll", "bandage",
+  ]);
+  const keepPropUpright = ap?.weaponOrProp
+    ? UPRIGHT_WEAPONS.has(ap.weaponOrProp.style)
+    : UPRIGHT_LEGACY_PROPS.has(spec.prop);
+  const propCounterRot = keepPropUpright ? -(pose.torsoTiltZ + pose.armRRot + pose.elbowRRot) : 0;
 
   const isHorizontal = state.action === "carried" || state.action === "lying";
   const isSeated = state.action === "seated_slumped";
@@ -535,7 +546,45 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 {!hideLegsUnderRobe && (
                   <HoseLimb root={[hx, 0.92]} upperRot={rot} lowerRot={knee} upperLen={0.42} lowerLen={0.42} width={0.15} color={trouserColor} z={isSeated ? -0.02 : -0.025} />
                 )}
-                <Flat2DPart w={0.28} h={ap?.footwear?.style === "boots" || ap?.footwear?.style === "combat-boots" || ap?.footwear?.style === "greaves" ? 0.2 : 0.14} r={0.06} color={shoeColor} position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + (ap?.footwear?.style === "boots" || ap?.footwear?.style === "combat-boots" || ap?.footwear?.style === "greaves" ? 0.05 : 0.02), shoeZ]} />
+                {fwStyle === "barefoot" ? (
+                  <group position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + 0.015, shoeZ]}>
+                    <Flat2DPart w={0.26} h={0.11} r={0.05} color={skin} />
+                    <Flat2DPart w={0.03} h={0.05} r={0.01} color={INK} outline={false} castShadow={false} position={[0.06, -0.01, 0.008]} />
+                  </group>
+                ) : fwStyle === "sandals" || fwStyle === "waraji" ? (
+                  <group position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + 0.02, shoeZ]}>
+                    <Flat2DPart w={0.27} h={0.12} r={0.05} color={skin} />
+                    {/* Sandal / straw waraji sole + foot strap (+ ankle tie for waraji) */}
+                    <Flat2DPart w={0.28} h={0.045} r={0.018} color={shoeColor} outline={false} castShadow={false} position={[0, -0.04, 0.006]} />
+                    <Flat2DPart w={0.14} h={0.035} r={0.012} color={shoeColor} outline={false} castShadow={false} position={[0.02, 0.01, 0.008]} rotationZ={-0.24} />
+                    {fwStyle === "waraji" && (
+                      <Flat2DPart w={0.15} h={0.032} r={0.01} color={shoeColor} outline={false} castShadow={false} position={[-0.03, 0.08, 0.008]} />
+                    )}
+                  </group>
+                ) : fwStyle === "sneakers" ? (
+                  <group position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + 0.02, shoeZ]}>
+                    <Flat2DPart w={0.29} h={0.14} r={0.06} color={shoeColor} />
+                    <Flat2DPart w={0.28} h={0.04} r={0.015} color="#F8FAFC" outline={false} castShadow={false} position={[0, -0.045, 0.007]} />
+                    <Flat2DPart w={0.12} h={0.026} r={0.01} color="#F8FAFC" outline={false} castShadow={false} position={[0.01, 0.01, 0.007]} rotationZ={-0.2} />
+                  </group>
+                ) : fwStyle === "boots" || fwStyle === "combat-boots" || fwStyle === "greaves" ? (
+                  <group position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + 0.055, shoeZ]}>
+                    <Flat2DPart w={0.28} h={0.22} r={0.06} color={shoeColor} />
+                    <Flat2DPart w={0.27} h={0.04} r={0.015} color="#111827" outline={false} castShadow={false} position={[0, -0.085, 0.007]} />
+                    {fwStyle === "greaves" && (
+                      <Flat2DPart w={0.16} h={0.045} r={0.015} color="#E6B84C" outline={false} castShadow={false} position={[-0.01, 0.065, 0.008]} />
+                    )}
+                    {fwStyle === "combat-boots" && (
+                      <Flat2DPart w={0.1} h={0.025} r={0.01} color="#94A3B8" outline={false} castShadow={false} position={[0.02, 0.03, 0.008]} />
+                    )}
+                  </group>
+                ) : (
+                  <group position={[foot[0] + 0.04 + 0.06 * turn, foot[1] + 0.02, shoeZ]}>
+                    {/* Standard dress shoes ("shoes") */}
+                    <Flat2DPart w={0.28} h={0.14} r={0.06} color={shoeColor} />
+                    <Flat2DPart w={0.26} h={0.032} r={0.012} color="#111827" outline={false} castShadow={false} position={[0, -0.05, 0.006]} />
+                  </group>
+                )}
                 {isPapal && (
                   <Flat2DPart w={0.07} h={0.05} r={0.015} color="#E6B84C" outline={false} castShadow={false} position={[foot[0] + 0.06 + 0.06 * turn, foot[1] + 0.03, shoeZ + 0.011]} />
                 )}
@@ -573,8 +622,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
         {/* Upper body pivoted at hips (stays cleanly 0.06+ units in front of seated skirt/legs so hip/knee/skirt never Z-fight) */}
         <group position={[0, Math.max(0.64, 0.92 + pose.bodyOffsetY), isSeated ? 0.125 : 0]} rotation={[0, 0, pose.torsoTiltZ]}>
-          {/* Left arm — curved hose sleeve + hand + optional offhand shield/prop in front of torso (z = +0.068) */}
+          {/* Left arm — curved hose sleeve + optional left-arm accents + hand + optional offhand shield/prop (z = +0.068) */}
           <HoseLimb root={[-shoulderX + shoulderShift, 0.82 + pose.shoulderLift]} upperRot={pose.armLRot} lowerRot={pose.elbowLRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={sleeveColor} z={0.068} />
+          <group position={[-shoulderX + shoulderShift, 0.82 + pose.shoulderLift, 0.074]} rotation={[0, 0, pose.armLRot]}>
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-arm" z={0.004} />
+          </group>
           <group position={[...limbEnd([-shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armLRot, pose.elbowLRot, 0.34, 0.38), 0.078]}>
             <Flat2DPart w={0.17} h={0.17} r={0.085} color={handColor} />
             {ap?.offhand && <DynamicOffhandLayer offhand={ap.offhand} />}
@@ -586,6 +638,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           <group position={[0, 0.5, 0]} scale={[bodySX, 1, 1]}>
             <Flat2DPart w={body.torsoW} h={1.06} r={0.24} color={rim.color} outline={false} castShadow={false} position={[rimX, 0, -0.012]} />
             <Flat2DPart w={body.torsoW} h={1.06} r={0.24} color={outfit} />
+            {/* Subtle directional cel-shadow strip along right/bottom edge (matches top-left key light) */}
+            <mesh position={[body.torsoW * 0.34, -0.04, 0.002]}>
+              <planeGeometry args={[body.torsoW * 0.22, 0.86]} />
+              <meshBasicMaterial color="#1D1D1F" transparent opacity={0.09} depthWrite={false} />
+            </mesh>
             {isSuit && (
               <>
                 <Flat2DPart w={0.24} h={0.44} r={0.04} color="#F7F4EC" outline={false} position={[0, 0.24, 0.012]} />
@@ -682,8 +739,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           </group>
           </group>
 
-          {/* Right arm — curved hose sleeve + hand + upright held prop with secondary lag (z = +0.085) */}
+          {/* Right arm — curved hose sleeve + optional right-arm accents + hand + upright held prop (z = +0.085) */}
           <HoseLimb root={[shoulderX + shoulderShift, 0.82 + pose.shoulderLift]} upperRot={pose.armRRot} lowerRot={pose.elbowRRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={sleeveColor} z={0.085} />
+          <group position={[shoulderX + shoulderShift, 0.82 + pose.shoulderLift, 0.092]} rotation={[0, 0, pose.armRRot]}>
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-arm" z={0.004} />
+          </group>
           <group position={[...limbEnd([shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armRRot, pose.elbowRRot, 0.34, 0.38), 0.1]} rotation={[0, 0, pose.armRRot + pose.elbowRRot]}>
             <Flat2DPart w={0.17} h={0.17} r={0.085} color={handColor} />
             {/* Hand shape: a finger along the forearm for pointing, a thumb out for open palms */}
@@ -702,17 +762,21 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[-0.41, 0.42, -0.014]} />
             <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[0.41, 0.42, -0.014]} />
 
-            {/* Head silhouette (+ rim edge) */}
+            {/* Head silhouette (+ rim edge + subtle lower-right cel shadow) */}
             <Flat2DPart w={0.82} h={0.88} r={0.36} color={rim.color} outline={false} castShadow={false} position={[rimX, 0.42, -0.012]} />
             <Flat2DPart w={0.82} h={0.88} r={0.36} color={skin} position={[0, 0.42, 0]} />
+            <mesh position={[0.14, 0.24, 0.002]} rotation={[0, 0, -0.52]}>
+              <circleGeometry args={[0.24, 14, 0, Math.PI]} />
+              <meshBasicMaterial color="#1D1D1F" transparent opacity={0.08} depthWrite={false} />
+            </mesh>
 
-            {/* Dynamic Hair & Headwear (suppress topknot/spiky crown when wearing closed helmets/hats so hair never pokes through) */}
+            {/* Dynamic Hair & Headwear (suppress bulky/tall hair styles when wearing closed helmets/hats so hair never pokes through) */}
             {ap?.hairStyle || ap?.headwear ? (
               <>
                 {ap.hairStyle && !(
                   ap.headwear &&
                   ["morion", "kabuto", "jingasa", "conical-hat", "salakot", "helmet", "visor-helmet", "top-hat", "hood"].includes(ap.headwear.style) &&
-                  (ap.hairStyle.style === "topknot" || ap.hairStyle.style === "spiky")
+                  ["topknot", "spiky", "curly", "ponytail"].includes(ap.hairStyle.style)
                 ) && <DynamicHairLayer hairStyle={ap.hairStyle} fallbackColor={hairColor} />}
                 {ap.headwear && <DynamicHeadwearLayer headwear={ap.headwear} fallbackColor={outfit} />}
                 <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="behind" z={-0.06} />

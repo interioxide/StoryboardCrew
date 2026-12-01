@@ -12,6 +12,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   let channel: string | undefined;
   let voice: string | undefined;
   let format: "9:16" | "16:9" = "9:16";
+  let mode: "documentary" | "fiction" = "documentary";
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
     if (!raw) return null;
@@ -51,6 +52,15 @@ export function main(argv: string[], deps: NewVideoDeps): number {
         return 1;
       }
       format = v;
+    } else if (a === "--fiction") {
+      mode = "fiction";
+    } else if (a === "--mode" || a.startsWith("--mode=")) {
+      const v = a === "--mode" ? argv[++i] : a.slice(7);
+      if (v !== "documentary" && v !== "fiction") {
+        deps.err('Usage: npm run new-video -- "<topic>" [--fiction]  (--mode must be documentary or fiction)');
+        return 1;
+      }
+      mode = v;
     } else if (a === "--channel" || a.startsWith("--channel=")) {
       const id = a === "--channel" ? argv[++i] : a.slice(10);
       try {
@@ -83,7 +93,11 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   const dir = join(videos, slug);
   mkdirSync(dir, { recursive: true });
   const durationLine = duration !== undefined ? `Duration: ${duration}s\n` : "";
-  const channelLine = `Channel: ${ch}\n` + (voice !== undefined ? `Voice: ${voice}\n` : "") + (format === "16:9" ? "Format: 16:9\n" : "");
+  const channelLine =
+    `Channel: ${ch}\n` +
+    (mode === "fiction" ? "Mode: fiction\n" : "") +
+    (voice !== undefined ? `Voice: ${voice}\n` : "") +
+    (format === "16:9" ? "Format: 16:9\n" : "");
   writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\n${channelLine}${durationLine}Date: ${deps.today}\n`);
   deps.log(slug);
   return 0;

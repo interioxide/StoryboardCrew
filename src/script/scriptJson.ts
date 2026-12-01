@@ -22,6 +22,8 @@ export const ActorActionSchema = z.enum([
   "sign_law", "oath", "inspect", "bribe_accept", "protest",
   "nod", "head_shake", "write", "read", "salute", "carry", "row", "pray", "sigh",
   "seated_slumped", "carried", "lying",
+  "sword_swing", "aim_weapon", "block_shield", "charge", "throw",
+  "kneel", "bow_respect", "wave", "clap",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -78,7 +80,7 @@ export const SHAPE_2D_KINDS = [
 ] as const;
 
 export const CharacterCustomAccentSchema = z.object({
-  anchor: z.enum(["head", "torso", "left-hand", "right-hand", "back", "waist", "left-foot", "right-foot"]),
+  anchor: z.enum(["head", "torso", "left-arm", "right-arm", "left-hand", "right-hand", "back", "waist", "left-foot", "right-foot"]),
   shape: z.enum(SHAPE_2D_KINDS),
   size: z.tuple([z.number().positive().max(1.6), z.number().positive().max(1.6)]).default([0.3, 0.3]),
   offset: z.tuple([z.number().min(-1.2).max(1.2), z.number().min(-1.2).max(1.2)]).default([0, 0]),
@@ -94,7 +96,7 @@ export const CharacterCustomAccentSchema = z.object({
   /** Custom 2D polygon vertices [[x, y], ...] (clamped [-1.2..1.2]) when shape === "polygon". */
   points: z.array(z.tuple([z.number().min(-1.2).max(1.2), z.number().min(-1.2).max(1.2)])).min(3).max(16).optional(),
   /** Safe SVG path commands (M, L, Q, C, Z) in local anchor units when shape === "path". */
-  path: z.string().min(3).max(400).optional(),
+  path: z.string().min(3).max(800).optional(),
   /** Draws both left and mirrored right sides automatically. */
   mirrorX: z.boolean().optional(),
   /** Depth relative to the anchor slot ("behind" for capes/wings/hair, "front" for crests/collars). */
@@ -281,8 +283,8 @@ export const Prop3dSchema = z.object({
 });
 
 export const SET_PIECE_SHAPES = [
-  "box", "cylinder", "cone", "arch", "sphere", "sign",
-  "wedge", "gable-roof", "dome", "pyramid", "capsule", "ring",
+  "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
+  "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
   "torus", "prism", "extrude-path", "lathe", "tube",
 ] as const;
 
@@ -299,6 +301,12 @@ export const SetPiecePartSchema = z.object({
   rotX: z.number().min(-6.3).max(6.3).optional(),
   rotY: z.number().min(-6.3).max(6.3).optional(),
   rotZ: z.number().min(-6.3).max(6.3).optional(),
+  /** Optional top-to-bottom scale ratio for tapered cylinders (e.g. 0.4 for cannon/trunk/chimney) or hip-roof ridge width. */
+  topScale: z.number().min(0.05).max(3).optional(),
+  /** Optional edge bevel radius for rounded-box, prism, and extrude-path. */
+  bevel: z.number().min(0.01).max(0.5).optional(),
+  /** Number of treads when shape === "stairs" (default 5). */
+  steps: z.number().int().min(2).max(16).optional(),
   color: hexColor,
   emissive: hexColor.optional(),
   material: z.enum(["matte", "wood", "stone", "metal", "glass", "fabric", "thatch", "water"]).optional(),
@@ -311,7 +319,7 @@ export const SetPiecePartSchema = z.object({
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
   points3d: z.array(z.tuple([z.number().min(-16).max(16), z.number().min(-4).max(16), z.number().min(-16).max(16)])).min(2).max(12).optional(),
   /** Safe SVG path string (M, L, Q, C, Z) extruded to depth size[2] when shape === "extrude-path". */
-  path: z.string().min(3).max(400).optional(),
+  path: z.string().min(3).max(800).optional(),
   /** Automatically mirrors this part across local X (twin towers, wing fins, pillars, eaves). */
   mirrorX: z.boolean().optional(),
   /** Repeats this part along a 3D step (colonnades, palisades, stairs, window rows, pike arrays). */
@@ -391,19 +399,44 @@ export const Shot3dSchema = z.object({
   message: "a shot needs exactly one of atPct or atWord",
 });
 
-export const SCENE_ENVIRONMENTS = [
-  "city", "road", "courtroom", "office", "lab", "harbor",
-  "historic-town", "data-center", "diner", "map-ocean", "stage",
-  "beach", "palace", "flooded-street", "mountain", "fantasy",
-  "basilica", "dungeon", "riverbank", "castle-hall", "cemetery",
-] as const;
+export const GroundModuleSchema = z.object({
+  kind: z.enum(["asphalt", "cobble", "wood", "tile", "sand", "grass", "dirt"]).default("cobble"),
+  color: hexColor.optional(),
+  accent: hexColor.optional(),
+});
+
+export const WaterModuleSchema = z.object({
+  layout: z.enum(["none", "ocean-front", "river-bank", "horizon", "full"]).default("none"),
+  shallowColor: hexColor.optional(),
+  deepColor: hexColor.optional(),
+  waveAmp: z.number().min(0).max(0.25).optional(),
+});
+
+export const EnclosureModuleSchema = z.object({
+  type: z.enum(["open", "room"]).default("open"),
+  wallColor: hexColor.optional(),
+  trimColor: hexColor.optional(),
+  archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
+  windows: z.enum(["none", "stained-glass", "tall", "shuttered"]).default("none"),
+  ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
+});
+
+export const BackdropModuleSchema = z.enum([
+  "none", "mountains", "skyline", "town", "forest", "palms", "crystals",
+]);
+
+export const WeatherModuleSchema = z.enum(["none", "rain", "snow", "ash", "mist"]);
 
 export const SCENE_ERAS = [
   "ancient", "medieval", "renaissance", "early-modern", "vintage", "modern", "futuristic",
 ] as const;
 
 export type SceneEra = (typeof SCENE_ERAS)[number];
-export type SceneEnvironment = (typeof SCENE_ENVIRONMENTS)[number];
+export type GroundModuleSpec = z.infer<typeof GroundModuleSchema>;
+export type WaterModuleSpec = z.infer<typeof WaterModuleSchema>;
+export type EnclosureModuleSpec = z.infer<typeof EnclosureModuleSchema>;
+export type BackdropModule = z.infer<typeof BackdropModuleSchema>;
+export type WeatherModule = z.infer<typeof WeatherModuleSchema>;
 
 export const EnvPaletteSchema = z.object({
   skyTop: hexColor.optional(),
@@ -417,8 +450,43 @@ export const EnvPaletteSchema = z.object({
   flora: z.enum(["temperate", "tropical", "pine", "arid", "none"]).optional(),
 });
 
+export const VFX_3D_KINDS = [
+  "explosion", "splash", "lightning", "sparks", "fire", "smoke",
+  "muzzle-flash", "shockwave", "confetti", "particles",
+] as const;
+
+/** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
+export const Vfx3dSchema = z.object({
+  kind: z.enum(VFX_3D_KINDS),
+  pos: z.tuple([z.number().min(-16).max(16), z.number().min(-2).max(12), z.number().min(-16).max(16)]),
+  /** Scene progress (0..1) when the effect starts (default 0). */
+  atPct: z.number().min(0).max(1).optional(),
+  /** Or: 0-based narration word index (tags excluded) when the effect fires; resolved to atPct in plan.ts. */
+  atWord: z.number().int().min(0).optional(),
+  /** Scene fraction the effect stays active (defaults to ~0.24 for bursts, 1.0 for sustained effects). */
+  durationPct: z.number().min(0.05).max(1).optional(),
+  scale: z.number().min(0.2).max(4).default(1).optional(),
+  color: hexColor.optional(),
+  /** Optional secondary color for dual-tone modular particle effects (e.g. embers, petals, magic wisps). */
+  secondaryColor: hexColor.optional(),
+  /** Modular particle geometry when kind === "particles". */
+  particleShape: z.enum(["sphere", "box", "cone", "plane", "ring", "star"]).optional(),
+  /** Modular particle motion pattern when kind === "particles". */
+  motion: z.enum(["burst", "rise", "fall", "swirl", "stream", "pulse"]).optional(),
+  /** Number of emitted particles when kind === "particles" (default 12). */
+  count: z.number().int().min(4).max(32).optional(),
+  /** Spatial spread radius in metres when kind === "particles" (default 1.6). */
+  spread: z.number().min(0.2).max(6).optional(),
+  /** Adds a subtle colored pointLight glow when true. */
+  glow: z.boolean().optional(),
+});
+
 export const Scene3dSchema = z.object({
-  environment: z.enum(SCENE_ENVIRONMENTS),
+  ground: GroundModuleSchema.optional(),
+  water: WaterModuleSchema.optional(),
+  enclosure: EnclosureModuleSchema.optional(),
+  backdrop: BackdropModuleSchema.optional(),
+  weather: WeatherModuleSchema.optional(),
   lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
   camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
@@ -436,11 +504,13 @@ export const Scene3dSchema = z.object({
   /** Historical era visual treatment & anachronism-check target (ancient/medieval/renaissance/early-modern/vintage/modern/futuristic). */
   era: z.enum(SCENE_ERAS).optional(),
   props: z.array(Prop3dSchema).max(12).default([]),
-  setPieces: z.array(SetPieceSchema).max(8).default([]),
+  setPieces: z.array(SetPieceSchema).max(14).default([]),
   /** Up to 4 practical lights (lamp, flashlight, window, door-crack, screen). */
   practicals: z.array(PracticalLightSchema).max(4).optional(),
   /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
   dressing: z.array(DressingItemSchema).max(16).optional(),
+  /** Up to 10 world-space 3D visual effects (explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti). */
+  vfx: z.array(Vfx3dSchema).max(10).optional(),
   accentColor: hexColor.optional(),
   /** Optional dynamic environment palette overrides (sky, ground, fog, walls, water) for any era or region. */
   envPalette: EnvPaletteSchema.optional(),
@@ -511,6 +581,7 @@ export const SceneSchema = z.object({
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
     "sparkle", "sweat", "heart_pop", "explosion", "splash", "smear_frame", "impact_flash",
+    "lightning", "sparks",
   ])).optional(),
   cutout: CutoutSpecSchema.optional(),
   rehook: z.boolean().optional(),
@@ -519,6 +590,7 @@ export const SceneSchema = z.object({
 });
 
 export type VideoFormat = "short-9x16" | "landscape-16x9";
+export type VideoMode = "documentary" | "fiction";
 
 export const ScriptJsonSchema = z.object({
   version: z.literal(1),
@@ -526,6 +598,8 @@ export const ScriptJsonSchema = z.object({
   /** Channel this video belongs to (channels/<id>/). Omitted = the default channel. */
   channel: z.string().regex(CHANNEL_ID_RE).optional(),
   topic: z.string().min(1),
+  /** Story mode: "documentary" (default, fact-checked with web sources) or "fiction" (AI-created original story, no web sources required). */
+  mode: z.enum(["documentary", "fiction"]).optional(),
   format: z.enum(["short-9x16", "landscape-16x9"]).default("short-9x16"),
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
@@ -565,5 +639,6 @@ export type Shot3dSpec = z.infer<typeof Shot3dSchema>;
 export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
+export type Vfx3dSpec = z.infer<typeof Vfx3dSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

@@ -164,28 +164,24 @@ const CelestialSky: React.FC<{ lighting: Scene3dSpec["lighting"]; frame: number 
   return null;
 };
 
-const ENV_GROUND: Record<Scene3dSpec["environment"], { color: string; kind: GroundKind }> = {
-  city: { color: "#64748B", kind: "asphalt" },
-  road: { color: "#475569", kind: "asphalt" },
-  courtroom: { color: "#854D27", kind: "wood" },
-  office: { color: "#CBD5E1", kind: "tile" },
-  lab: { color: "#E2E8F0", kind: "tile" },
-  harbor: { color: "#0B6E99", kind: "water" },
-  diner: { color: "#991B1B", kind: "tile" },
-  "map-ocean": { color: "#0284C7", kind: "water" },
-  "historic-town": { color: "#D6B284", kind: "cobble" },
-  "data-center": { color: "#1E293B", kind: "tile" },
-  stage: { color: "#334155", kind: "asphalt" },
-  beach: { color: "#D8B982", kind: "asphalt" },
-  palace: { color: "#4D8B55", kind: "cobble" },
-  "flooded-street": { color: "#1F3B47", kind: "water" },
-  mountain: { color: "#4A7C59", kind: "asphalt" },
-  fantasy: { color: "#312E81", kind: "cobble" },
-  basilica: { color: "#B8A88E", kind: "cobble" },
-  dungeon: { color: "#4A4642", kind: "cobble" },
-  riverbank: { color: "#2D4C52", kind: "water" },
-  "castle-hall": { color: "#8C7D6B", kind: "cobble" },
-  cemetery: { color: "#3A4E38", kind: "asphalt" },
+const GROUND_TEXTURE_KIND: Record<NonNullable<Scene3dSpec["ground"]>["kind"], GroundKind> = {
+  asphalt: "asphalt",
+  cobble: "cobble",
+  wood: "wood",
+  tile: "tile",
+  sand: "sand",
+  grass: "grass",
+  dirt: "dirt",
+};
+
+const GROUND_DEFAULT_COLOR: Record<NonNullable<Scene3dSpec["ground"]>["kind"], string> = {
+  asphalt: "#64748B",
+  cobble: "#8C857B",
+  wood: "#854D27",
+  tile: "#CBD5E1",
+  sand: "#D8B982",
+  grass: "#4A7C59",
+  dirt: "#7A5C3E",
 };
 
 /** Helper: box mesh with optional procedural texture and a cartoon ink silhouette + crease lines. */
@@ -430,6 +426,77 @@ const PineTree3D: React.FC<{ position: [number, number, number]; scale?: number 
   </group>
 );
 
+/** Broadleaf deciduous tree for temperate outdoor scenes. */
+const DeciduousTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => (
+  <group position={position} scale={[scale, scale, scale]}>
+    <Inked thickness={0.025}>
+      <mesh position={[0, 0.85, 0]} castShadow>
+        <cylinderGeometry args={[0.14, 0.22, 1.7, 8]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#6B4423" />
+      </mesh>
+      <mesh position={[0, 2.25, 0]} scale={[1.15, 0.95, 1.0]} castShadow>
+        <dodecahedronGeometry args={[0.92, 1]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#2D6A4F" />
+      </mesh>
+      <mesh position={[-0.58, 1.95, 0.22]} scale={[0.9, 0.82, 0.85]} castShadow>
+        <dodecahedronGeometry args={[0.68, 1]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#40916C" />
+      </mesh>
+      <mesh position={[0.56, 2.05, -0.18]} scale={[0.88, 0.85, 0.88]} castShadow>
+        <dodecahedronGeometry args={[0.7, 1]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#52B788" />
+      </mesh>
+    </Inked>
+  </group>
+);
+
+/** Illustrated saguaro cactus for arid / desert scenes. */
+const Cactus3D: React.FC<{ position: [number, number, number]; scale?: number; rotY?: number }> = ({
+  position,
+  scale = 1,
+  rotY = 0,
+}) => (
+  <group position={position} rotation={[0, rotY, 0]} scale={[scale, scale, scale]}>
+    <Inked thickness={0.022}>
+      {/* Main trunk + rounded cap */}
+      <mesh position={[0, 1.15, 0]} castShadow>
+        <cylinderGeometry args={[0.17, 0.2, 2.3, 8]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+      </mesh>
+      <mesh position={[0, 2.3, 0]} castShadow>
+        <sphereGeometry args={[0.17, 8, 6]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#478C59" />
+      </mesh>
+      {/* Left arm */}
+      <mesh position={[-0.3, 1.15, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.11, 0.12, 0.42, 7]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+      </mesh>
+      <mesh position={[-0.48, 1.52, 0]} castShadow>
+        <cylinderGeometry args={[0.11, 0.12, 0.78, 7]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+      </mesh>
+      <mesh position={[-0.48, 1.91, 0]} castShadow>
+        <sphereGeometry args={[0.11, 7, 6]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#478C59" />
+      </mesh>
+      {/* Right arm */}
+      <mesh position={[0.28, 1.42, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.1, 0.11, 0.36, 7]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+      </mesh>
+      <mesh position={[0.44, 1.72, 0]} castShadow>
+        <cylinderGeometry args={[0.1, 0.11, 0.62, 7]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+      </mesh>
+      <mesh position={[0.44, 2.03, 0]} castShadow>
+        <sphereGeometry args={[0.1, 7, 6]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#478C59" />
+      </mesh>
+    </Inked>
+  </group>
+);
+
 /** Illustrated 3D mountain range: distant atmospheric ridge, sculpted snow-capped hero peaks, rolling foothills & pine clusters. */
 const MountainRange3D: React.FC = () => (
   <group>
@@ -536,48 +603,49 @@ const MountainRange3D: React.FC = () => (
 );
 
 export const Environment3D: React.FC<{
-  environment: Scene3dSpec["environment"];
+  ground?: Scene3dSpec["ground"];
+  water?: Scene3dSpec["water"];
+  enclosure?: Scene3dSpec["enclosure"];
+  backdrop?: Scene3dSpec["backdrop"];
+  weather?: Scene3dSpec["weather"];
   lighting: Scene3dSpec["lighting"];
   era?: Scene3dSpec["era"];
   accentColor?: string;
   envPalette?: Scene3dSpec["envPalette"];
   frame: number;
-}> = ({ environment, lighting, era, accentColor, envPalette, frame }) => {
+}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, era, accentColor, envPalette, frame }) => {
   const mood = moodFor(lighting);
-  const groundSpec = ENV_GROUND[environment];
   const cloudDrift = (frame * 0.012) % 18;
   const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
+  const isRoom = enclosure?.type === "room" || (enclosure === undefined && Boolean(envPalette?.wallColor));
+  const isOutdoor = !isRoom;
+
   const skyZenith = envPalette?.skyTop ?? mood.skyZenith;
   const skyHorizon = envPalette?.skyBottom ?? mood.skyHorizon;
   const fogColor = envPalette?.fogColor ?? mood.fog;
 
+  const rawGroundKind = groundSpec?.kind ?? "cobble";
+  const groundKind = GROUND_TEXTURE_KIND[rawGroundKind];
+  const groundColor = envPalette?.groundColor ?? groundSpec?.color ?? GROUND_DEFAULT_COLOR[rawGroundKind];
+  const groundAccent = envPalette?.groundAccent ?? groundSpec?.accent ?? "#4A433B";
+  const waterLayout = water?.layout ?? (envPalette?.waterColor && isOutdoor ? "horizon" : "none");
+  const shallowWater = envPalette?.waterColor ?? water?.shallowColor ?? "#1E88A8";
+  const deepWater = water?.deepColor ?? groundAccent ?? (lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388");
+
   const skyTex = useMemo(
-    () => getSkyGradientTexture(skyZenith, skyHorizon, envPalette?.groundColor ?? groundSpec.color),
-    [skyZenith, skyHorizon, envPalette?.groundColor, groundSpec.color],
+    () => getSkyGradientTexture(skyZenith, skyHorizon, groundColor),
+    [skyZenith, skyHorizon, groundColor],
   );
-  // Stage sits on a floor in the mood's fog colour instead of a dark void.
-  const groundKind: GroundKind = environment === "stage" ? "tile" : groundSpec.kind;
-  const groundColor = envPalette?.groundColor ?? (environment === "stage" ? fogColor : groundSpec.color);
-  const ground = useMemo(
-    () => getGroundTextures(groundKind, groundColor, [96, 96]),
-    [groundKind, groundColor],
+  const groundTex = useMemo(
+    () => getGroundTextures(waterLayout === "full" ? "water" : groundKind, groundColor, [96, 96]),
+    [waterLayout, groundKind, groundColor],
   );
-  const pierWood = useMemo(() => getGroundTextures("wood", "#9C7A54", [26, 8.8]), []);
-  const bumpScale = groundKind === "wood" || groundKind === "cobble" ? 0.6 : 0.25;
+  const bumpScale = groundKind === "wood" || groundKind === "cobble" ? 0.6 : groundKind === "sand" || groundKind === "dirt" ? 0.35 : 0.25;
   const cityFacadeA = useMemo(() => getFacadeTexture("#475569", mood.litWindows), [mood.litWindows]);
   const cityFacadeB = useMemo(() => getFacadeTexture("#334155", mood.litWindows), [mood.litWindows]);
-  const townFacade = useMemo(() => getFacadeTexture("#D99B66", mood.litWindows, "#FEF08A"), [mood.litWindows]);
-  const wallTex = useMemo(() => {
-    const wallBase = envPalette?.wallColor ?? (environment === "courtroom" ? "#8A4319" : environment === "diner" ? "#FEF3C7" : environment === "lab" ? "#F1F5F9" : "#E2E8F0");
-    const trim = envPalette?.groundAccent ?? (environment === "courtroom" ? "#5C2A0E" : environment === "diner" ? "#DC2626" : accentColor ?? "#3B82F6");
-    return getWallPanelTexture(wallBase, trim);
-  }, [environment, accentColor, envPalette?.wallColor, envPalette?.groundAccent]);
-
-  const isOutdoor =
-    environment === "city" || environment === "road" || environment === "harbor" ||
-    environment === "riverbank" || environment === "cemetery" || environment === "historic-town" || environment === "map-ocean" ||
-    environment === "beach" || environment === "palace" ||
-    environment === "flooded-street" || environment === "mountain" || environment === "fantasy";
+  const wallBase = enclosure?.wallColor ?? envPalette?.wallColor ?? "#D8D2C5";
+  const wallTrim = enclosure?.trimColor ?? groundAccent ?? accentColor ?? "#4A433B";
+  const wallTex = useMemo(() => getWallPanelTexture(wallBase, wallTrim), [wallBase, wallTrim]);
 
   return (
     <>
@@ -612,61 +680,197 @@ export const Environment3D: React.FC<{
       <directionalLight position={[0, 7.5, -12]} intensity={mood.rimIntensity} color={mood.rim} />
       {accentColor && <pointLight position={[0, 5.5, 4]} intensity={0.85} distance={18} color={accentColor} />}
 
-      {/* Ground plane or animated 3D rolling waves for water environments */}
-      {groundSpec.kind === "water" ? (
+      {/* Modular Ground & Water */}
+      {waterLayout === "full" ? (
         <Water3D
-          baseY={environment === "harbor" || environment === "riverbank" ? -0.45 : environment === "flooded-street" ? 0.02 : 0}
-          shallowColor={envPalette?.waterColor ?? (environment === "flooded-street" ? "#264653" : environment === "riverbank" ? "#3A5F5E" : environment === "harbor" ? "#1E88A8" : "#0EA5E9")}
-          deepColor={envPalette?.groundAccent ?? (environment === "flooded-street" ? "#172A33" : environment === "riverbank" ? "#1D3236" : lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388")}
+          baseY={0}
+          shallowColor={shallowWater}
+          deepColor={deepWater}
           frame={frame}
-          amp={environment === "flooded-street" ? 0.035 : environment === "riverbank" ? 0.05 : 0.09}
-          foamZ={environment === "harbor" || environment === "riverbank" ? 4.85 : undefined}
+          amp={water?.waveAmp ?? 0.08}
           foamWidth={64}
         />
-      ) : environment === "beach" ? (
-        /* Solid sandy land from shoreline (z = +4.6) all the way back to horizon (-52); ocean sits cleanly in FRONT of characters (z > +4.6) */
-        <group>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -23.7]} receiveShadow>
-            <planeGeometry args={[96, 56.6]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} map={ground.map} bumpMap={ground.bumpMap ?? undefined} bumpScale={bumpScale} />
-          </mesh>
-          {/* Soft wet-sand shoreline transition strip along front edge */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 4.65]} receiveShadow>
-            <planeGeometry args={[96, 1.2]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#B99662" />
-          </mesh>
-        </group>
       ) : (
-        <mesh
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, environment === "stage" ? -0.45 : 0, 0]}
-          receiveShadow
-        >
-          <planeGeometry args={[96, 96]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} map={ground.map} bumpMap={ground.bumpMap ?? undefined} bumpScale={bumpScale} />
-        </mesh>
+        <>
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[
+              0,
+              0,
+              waterLayout === "ocean-front" || waterLayout === "river-bank"
+                ? -23.7
+                : waterLayout === "horizon"
+                  ? 20
+                  : 0,
+            ]}
+            receiveShadow
+          >
+            <planeGeometry
+              args={
+                waterLayout === "ocean-front" || waterLayout === "river-bank"
+                  ? [96, 56.6]
+                  : waterLayout === "horizon"
+                    ? [96, 56]
+                    : [96, 96]
+              }
+            />
+            <meshToonMaterial gradientMap={toonGradient(3)} map={groundTex.map} bumpMap={groundTex.bumpMap ?? undefined} bumpScale={bumpScale} />
+          </mesh>
+          {waterLayout === "ocean-front" && (
+            <group>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 4.65]} receiveShadow>
+                <planeGeometry args={[96, 1.2]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={groundAccent} />
+              </mesh>
+              <group position={[0, 0, 28]}>
+                <Water3D
+                  baseY={-0.16}
+                  shallowColor={shallowWater}
+                  deepColor={deepWater}
+                  frame={frame}
+                  amp={water?.waveAmp ?? 0.05}
+                  foamZ={-23.2}
+                  foamWidth={64}
+                />
+              </group>
+            </group>
+          )}
+          {waterLayout === "river-bank" && (
+            <group>
+              <InkBox size={[96, 0.36, 0.5]} position={[0, -0.14, 4.72]} color={groundAccent} castShadow={false} />
+              <group position={[0, 0, 28]}>
+                <Water3D
+                  baseY={-0.22}
+                  shallowColor={shallowWater}
+                  deepColor={deepWater}
+                  frame={frame}
+                  amp={water?.waveAmp ?? 0.045}
+                  foamZ={-23.0}
+                  foamWidth={64}
+                />
+              </group>
+            </group>
+          )}
+          {waterLayout === "horizon" && (
+            <group>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -8.05]} receiveShadow>
+                <planeGeometry args={[96, 0.9]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={groundAccent} />
+              </mesh>
+              <group position={[0, 0, -34]}>
+                <Water3D
+                  baseY={-0.12}
+                  shallowColor={shallowWater}
+                  deepColor={deepWater}
+                  frame={frame}
+                  amp={water?.waveAmp ?? 0.04}
+                  foamZ={25.8}
+                  foamWidth={64}
+                />
+              </group>
+            </group>
+          )}
+        </>
       )}
 
-      {/* Illustrated 3D sun (day/golden) or cratered moon + stars (night/noir) */}
+      {/* Outdoor Sky & Clouds */}
       {isOutdoor && <CelestialSky lighting={lighting} frame={frame} />}
-
-      {/* Soft stylized illustrated clouds for outdoor sets */}
       {isOutdoor && (
         <group position={[-9 + cloudDrift, 10.2, -18]}>
           {[-7, 1.5, 9.5].map((cx, i) => (
             <group key={i} position={[cx, (i % 2) * 0.8, -i * 2]} scale={[1.25, 0.58, 0.7]}>
               <Inked thickness={0.05} creases={false}>
-              <mesh><sphereGeometry args={[1.2, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.82} /></mesh>
-              <mesh position={[1.15, -0.18, 0]}><sphereGeometry args={[0.92, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.78} /></mesh>
-              <mesh position={[-1.08, -0.22, 0]}><sphereGeometry args={[0.88, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.78} /></mesh>
+                <mesh><sphereGeometry args={[1.2, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.82} /></mesh>
+                <mesh position={[1.15, -0.18, 0]}><sphereGeometry args={[0.92, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.78} /></mesh>
+                <mesh position={[-1.08, -0.22, 0]}><sphereGeometry args={[0.88, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.78} /></mesh>
               </Inked>
             </group>
           ))}
         </group>
       )}
 
-      {/* Environment backdrop architecture with procedural window/panel textures, crowns & spires */}
-      {environment === "city" && (
+      {/* Modular Indoor Room Enclosure */}
+      {isRoom && (
+        <group position={[0, 0, -8.5]}>
+          {/* Back wall + left & right return walls so wide/angled cameras never see sky */}
+          <InkBox size={[26, 9.6, 0.5]} position={[0, 4.8, 0]} color={wallBase} map={wallTex} castShadow={false} />
+          <InkBox size={[26, 0.3, 0.68]} position={[0, 0.15, 0.08]} color={wallTrim} castShadow={false} />
+          <InkBox size={[0.5, 9.6, 18.5]} position={[-13, 4.8, 9]} color={wallBase} map={wallTex} castShadow={false} />
+          <InkBox size={[0.68, 0.3, 18.5]} position={[-12.92, 0.15, 9]} color={wallTrim} castShadow={false} />
+          <InkBox size={[0.5, 9.6, 18.5]} position={[13, 4.8, 9]} color={wallBase} map={wallTex} castShadow={false} />
+          <InkBox size={[0.68, 0.3, 18.5]} position={[12.92, 0.15, 9]} color={wallTrim} castShadow={false} />
+          {(enclosure?.archStyle === "columns" || enclosure?.archStyle === "roman" || enclosure?.archStyle === "gothic") && (
+            <group>
+              {[-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((cx, i) => (
+                <group key={i} position={[cx, 0, 0.48]}>
+                  <InkBox size={[0.85, 0.42, 0.85]} position={[0, 0.21, 0]} color={wallTrim} />
+                  <mesh position={[0, 3.8, 0]} castShadow receiveShadow>
+                    <cylinderGeometry args={[0.28, 0.34, 6.8, 12]} />
+                    <meshToonMaterial gradientMap={toonGradient(3)} color={wallBase} />
+                  </mesh>
+                  <InkBox size={[0.9, 0.38, 0.9]} position={[0, 7.25, 0]} color={wallTrim} />
+                </group>
+              ))}
+              {enclosure.archStyle === "roman" && [-6.0, -3.0, 0, 3.0, 6.0].map((ax, i) => (
+                <mesh key={i} position={[ax, 6.2, 0.48]}>
+                  <torusGeometry args={[1.5, 0.22, 8, 16, Math.PI]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={wallTrim} />
+                </mesh>
+              ))}
+              {enclosure.archStyle === "gothic" && [-6.0, -3.0, 0, 3.0, 6.0].map((ax, i) => (
+                <group key={i} position={[ax, 7.25, 0.48]}>
+                  {/* Pointed lancet arch ribs meeting at a Gothic apex */}
+                  <InkBox size={[1.82, 0.32, 0.36]} position={[-0.74, 0.56, 0]} rotation={[0, 0, 0.62]} color={wallTrim} castShadow={false} />
+                  <InkBox size={[1.82, 0.32, 0.36]} position={[0.74, 0.56, 0]} rotation={[0, 0, -0.62]} color={wallTrim} castShadow={false} />
+                  <InkBox size={[0.34, 0.44, 0.42]} position={[0, 1.18, 0]} color={wallTrim} castShadow={false} />
+                </group>
+              ))}
+            </group>
+          )}
+          {enclosure?.windows && enclosure.windows !== "none" && [-6.0, -3.0, 0, 3.0, 6.0].map((wx, i) => (
+            <group key={i} position={[wx, 4.7, 0.32]}>
+              <InkBox
+                size={[enclosure.windows === "shuttered" ? 1.1 : 1.25, enclosure.windows === "tall" ? 3.2 : 2.2, 0.14]}
+                position={[0, 0, 0]}
+                color={wallTrim}
+                castShadow={false}
+              />
+              <mesh position={[0, 0, 0.08]}>
+                <planeGeometry args={[enclosure.windows === "shuttered" ? 0.8 : 0.92, enclosure.windows === "tall" ? 2.8 : 1.85]} />
+                <meshBasicMaterial
+                  color={
+                    enclosure.windows === "stained-glass"
+                      ? (lighting === "night" || lighting === "noir" ? "#1E293B" : lighting === "golden" ? "#F5D08A" : "#38BDF8")
+                      : (lighting === "night" || lighting === "noir" ? "#1E293B" : "#93C5FD")
+                  }
+                />
+              </mesh>
+            </group>
+          ))}
+          {enclosure?.ceiling === "beamed" && [-6, -2, 2, 6].map((bx, i) => (
+            <InkBox key={i} size={[0.45, 0.45, 8]} position={[bx, 8.6, 3.6]} color={wallTrim} castShadow={false} />
+          ))}
+          {enclosure?.ceiling === "flat" && (
+            <InkBox size={[26, 0.4, 9]} position={[0, 9.2, 4]} color={wallTrim} castShadow={false} />
+          )}
+          {enclosure?.ceiling === "vaulted" && (
+            <group>
+              {/* Ribbed barrel-vault transverse arches + upper vault shell */}
+              {[0.5, 3.2, 5.9, 8.6].map((vz, i) => (
+                <mesh key={i} position={[0, 7.6, vz]} scale={[1, 0.24, 1]}>
+                  <torusGeometry args={[12.8, 0.32, 8, 24, Math.PI]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={wallTrim} />
+                </mesh>
+              ))}
+              <InkBox size={[26, 0.36, 10]} position={[0, 10.6, 4.5]} color={wallBase} castShadow={false} />
+            </group>
+          )}
+        </group>
+      )}
+
+      {/* Modular Outdoor Backdrops */}
+      {isOutdoor && backdrop === "mountains" && <MountainRange3D />}
+      {isOutdoor && backdrop === "skyline" && (
         <group position={[0, 0, -11]}>
           {[-7.5, -4.5, -1.6, 1.8, 4.8, 7.6].map((x, i) => {
             const h = 5.2 + ((i * 2.3) % 5.8);
@@ -674,61 +878,77 @@ export const Environment3D: React.FC<{
             const col = i % 2 ? "#475569" : "#334155";
             return (
               <group key={i} position={[x, 0, zOff]}>
-                <InkBox
-                  size={[2.3, h, 2.3]}
-                  position={[0, h / 2, 0]}
-                  color={col}
-                  map={i % 2 ? cityFacadeA : cityFacadeB}
-                />
+                <InkBox size={[2.3, h, 2.3]} position={[0, h / 2, 0]} color={col} map={i % 2 ? cityFacadeA : cityFacadeB} />
                 <InkBox size={[2.46, 0.22, 2.46]} position={[0, h + 0.11, 0]} color="#1E293B" />
                 <InkBox size={[1.5, 0.65, 1.5]} position={[0, h + 0.54, 0]} color={col} />
-                {i % 2 === 0 && (
-                  <Inked>
-                    <mesh position={[0, h + 1.4, 0]}>
-                      <cylinderGeometry args={[0.03, 0.08, 1.1, 8]} />
-                      <meshToonMaterial gradientMap={toonGradient(3)} color="#94A3B8" />
-                    </mesh>
-                  </Inked>
-                )}
               </group>
             );
           })}
         </group>
       )}
-
-      {environment === "historic-town" && (
+      {isOutdoor && backdrop === "town" && (
         <group position={[0, 0, -10]}>
-          {isPreModern ? (
-            /* Pre-modern stone & stucco low-rise dwellings with Romanesque arches — never modern apartment grids */
+          {envPalette?.flora === "tropical" ? (
+            /* Tropical coastal stilt nipa / bamboo huts */
+            [-6.4, -3.2, 0.0, 3.2, 6.2].map((x, i) => {
+              const stiltH = 0.85 + (i % 2) * 0.2;
+              const bodyH = 1.65 + (i % 3) * 0.25;
+              const wallC = ["#C6A97A", "#B89868", "#C2A170", "#B59464", "#CAAE80"][i]!;
+              const thatchC = i % 2 === 0 ? "#7C582B" : "#6B4A22";
+              return (
+                <group key={i} position={[x, 0, -(i % 2) * 1.1]}>
+                  {/* Bamboo stilts */}
+                  {[-0.95, 0.95].map((sx, si) => (
+                    <InkBox key={si} size={[0.16, stiltH, 0.16]} position={[sx, stiltH / 2, 0.75]} color="#6E4A24" castShadow={false} />
+                  ))}
+                  {/* Woven bamboo body + doorway */}
+                  <InkBox size={[2.25, bodyH, 1.8]} position={[0, stiltH + bodyH / 2, 0]} color={wallC} />
+                  <InkBox size={[0.56, 0.95, 0.08]} position={[0, stiltH + 0.48, 0.92]} color="#3E2A1A" castShadow={false} />
+                  {/* Steeply pitched nipa thatch roof */}
+                  <Inked>
+                    <mesh position={[0, stiltH + bodyH + 0.78, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+                      <coneGeometry args={[2.05, 1.6, 4]} />
+                      <meshToonMaterial gradientMap={toonGradient(3)} color={thatchC} />
+                    </mesh>
+                  </Inked>
+                </group>
+              );
+            })
+          ) : envPalette?.flora === "arid" ? (
+            /* Arid mudbrick / adobe town with flat parapets and domes */
+            [-6.6, -3.4, -0.2, 3.0, 6.0].map((x, i) => {
+              const h = 2.4 + (i % 3) * 0.65;
+              const c = ["#D4B48C", "#C7A277", "#BA9368", "#D9BC96", "#C29C72"][i]!;
+              return (
+                <group key={i} position={[x, 0, -(i % 2) * 1.2]}>
+                  <InkBox size={[2.5, h, 2.1]} position={[0, h / 2, 0]} color={c} />
+                  <InkBox size={[2.62, 0.24, 2.22]} position={[0, h + 0.12, 0]} color="#A88258" castShadow={false} />
+                  <InkBox size={[0.58, 1.1, 0.08]} position={[0, 0.55, 1.07]} color="#3B291E" castShadow={false} />
+                  {i % 2 === 1 && (
+                    <Inked>
+                      <mesh position={[0, h + 0.2, 0]} castShadow>
+                        <sphereGeometry args={[0.92, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+                        <meshToonMaterial gradientMap={toonGradient(3)} color="#E2C7A4" />
+                      </mesh>
+                    </Inked>
+                  )}
+                </group>
+              );
+            })
+          ) : (
+            /* Temperate / European stone & stucco town with pitched tile roofs */
             [-6.6, -3.5, -0.4, 2.8, 5.8].map((x, i) => {
               const h = 2.6 + (i % 3) * 0.65;
               const c = ["#BFA98B", "#B39B7D", "#A68E72", "#C4B094", "#AE9678"][i]!;
               return (
                 <group key={i} position={[x, 0, -(i % 2) * 1.2]}>
                   <InkBox size={[2.5, h, 2.1]} position={[0, h / 2, 0]} color={c} />
-                  {/* Small arched wooden doorway & single shuttered medieval window */}
                   <InkBox size={[0.62, 1.15, 0.08]} position={[0, 0.58, 1.07]} color="#4A372B" castShadow={false} />
                   <InkBox size={[0.42, 0.52, 0.08]} position={[0, h - 0.85, 1.07]} color={lighting === "night" || lighting === "noir" ? "#D99B38" : "#3E3228"} castShadow={false} />
                   <Inked>
                     <mesh position={[0, h + 0.55, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
                       <coneGeometry args={[2.0, 1.15, 4]} />
-                      <meshToonMaterial gradientMap={toonGradient(3)} color="#8C3B24" />
-                    </mesh>
-                  </Inked>
-                </group>
-              );
-            })
-          ) : (
-            [-6.5, -3.6, -0.8, 2.4, 5.4].map((x, i) => {
-              const h = 3.4 + (i % 3) * 1.1;
-              const c = ["#E6B88A", "#D99B66", "#C87D55", "#E8C39E", "#D4966A"][i]!;
-              return (
-                <group key={i} position={[x, 0, -(i % 2) * 1.4]}>
-                  <InkBox size={[2.4, h, 2.2]} position={[0, h / 2, 0]} color={c} map={townFacade} />
-                  <Inked>
-                    <mesh position={[0, h + 0.55, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-                      <coneGeometry args={[1.95, 1.2, 4]} />
-                      <meshToonMaterial gradientMap={toonGradient(3)} color="#9A3412" />
+                      <meshToonMaterial gradientMap={toonGradient(3)} color={isPreModern ? "#8C3B24" : "#9A3412"} />
                     </mesh>
                   </Inked>
                 </group>
@@ -737,373 +957,7 @@ export const Environment3D: React.FC<{
           )}
         </group>
       )}
-
-      {/* Historical Churchyard Cemetery / Burial Ground: stone perimeter wall, weathered headstones, crosses, cypress trees & stone chapel */}
-      {environment === "cemetery" && (
-        <group>
-          {/* Low weathered stone churchyard perimeter wall */}
-          <InkBox size={[28, 1.65, 0.65]} position={[0, 0.825, -8.8]} color="#6E665B" castShadow={false} />
-          <InkBox size={[28.4, 0.22, 0.82]} position={[0, 1.72, -8.8]} color="#8A8073" castShadow={false} />
-          {/* Distant medieval stone chapel silhouette behind the wall */}
-          <group position={[-4.5, 0, -13.5]}>
-            <InkBox size={[4.6, 3.8, 3.2]} position={[0, 1.9, 0]} color="#5C554B" castShadow={false} />
-            <InkBox size={[1.6, 6.2, 1.6]} position={[2.2, 3.1, 0]} color="#6B6257" castShadow={false} />
-            <mesh position={[2.2, 6.85, 0]} rotation={[0, Math.PI / 4, 0]}>
-              <coneGeometry args={[1.25, 1.35, 4]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#4A372B" />
-            </mesh>
-          </group>
-          {/* Tall dark Mediterranean cypress trees flanking the churchyard */}
-          {([-7.2, -2.4, 3.8, 7.6] as const).map((tx, i) => (
-            <group key={i} position={[tx, 0, -9.8 - (i % 2) * 1.4]}>
-              <mesh position={[0, 0.6, 0]}>
-                <cylinderGeometry args={[0.16, 0.22, 1.2, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#3D2B1F" />
-              </mesh>
-              <mesh position={[0, 3.1, 0]} castShadow>
-                <coneGeometry args={[0.85, 4.6, 10]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={lighting === "night" || lighting === "noir" ? "#1F3329" : "#2D4F3E"} />
-              </mesh>
-            </group>
-          ))}
-          {/* Weathered stone gravestones & medieval crosses */}
-          {([-5.6, -3.2, -0.8, 1.8, 4.8] as const).map((gx, i) => {
-            const gz = -5.4 - (i % 3) * 1.1;
-            const tilt = (i % 2 === 0 ? 1 : -1) * 0.06;
-            return (
-              <group key={i} position={[gx, 0, gz]} rotation={[0, 0, tilt]}>
-                <InkBox size={[0.82, 1.25 + (i % 2) * 0.28, 0.24]} position={[0, 0.65, 0]} color="#8C8377" />
-                {i % 2 === 1 && (
-                  <>
-                    <InkBox size={[0.18, 0.95, 0.16]} position={[0, 1.55, 0]} color="#7D7469" />
-                    <InkBox size={[0.58, 0.16, 0.16]} position={[0, 1.72, 0]} color="#7D7469" />
-                  </>
-                )}
-              </group>
-            );
-          })}
-        </group>
-      )}
-
-      {environment === "data-center" && (
-        <group position={[0, 0, -9]}>
-          {[-6, -3.5, -1, 1.5, 4, 6.5].map((x, i) => (
-            <group key={i} position={[x, 0, -1]}>
-              <InkBox size={[1.7, 5.4, 1.5]} position={[0, 2.7, 0]} color="#1E293B" />
-              <mesh position={[0, 3.8, 0.78]}>
-                <boxGeometry args={[1.2, 0.16, 0.05]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={accentColor ?? "#76B900"} emissive={accentColor ?? "#76B900"} emissiveIntensity={0.8} />
-              </mesh>
-              <mesh position={[0, 2.6, 0.78]}>
-                <boxGeometry args={[1.2, 0.16, 0.05]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#38BDF8" emissive="#38BDF8" emissiveIntensity={0.7} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      )}
-
-      {(environment === "office" || environment === "lab" || environment === "diner") && (
-        <group position={[0, 0, -8.5]}>
-          <InkBox
-            size={[22, 8.5, 0.6]}
-            position={[0, 4.25, 0]}
-            color="#E2E8F0"
-            map={wallTex}
-            castShadow={false}
-          />
-        </group>
-      )}
-
-      {environment === "map-ocean" && (
-        <group position={[0, 0.05, -3]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[3.4, 3.6, 48]} />
-            <meshBasicMaterial color="#E0F2FE" transparent opacity={0.45} />
-          </mesh>
-        </group>
-      )}
-
-      {environment === "stage" && (
-        <group>
-          <Inked creases={false}>
-            <mesh position={[0, -0.225, 0]} receiveShadow>
-              <cylinderGeometry args={[5.4, 5.8, 0.45, 32]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={accentColor ?? "#475569"} />
-            </mesh>
-          </Inked>
-          <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-            <ringGeometry args={[5.15, 5.4, 32]} />
-            <meshBasicMaterial color="#F4B942" />
-          </mesh>
-          {/* Neoclassical Civic Hall colonnade backdrop so stage scenes never float in a blank void */}
-          <group position={[0, 0, -7.8]}>
-            <InkBox size={[18, 6.2, 0.8]} position={[0, 3.1, -0.4]} color="#E6D8C0" castShadow={false} />
-            <InkBox size={[18.8, 0.65, 1.4]} position={[0, 6.4, 0]} color="#D4C2A3" castShadow={false} />
-            {[-6.4, -3.8, -1.2, 1.2, 3.8, 6.4].map((cx, i) => (
-              <mesh key={i} position={[cx, 3.1, 0.25]} castShadow receiveShadow>
-                <cylinderGeometry args={[0.32, 0.36, 6.0, 14]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#F7F4EC" />
-              </mesh>
-            ))}
-          </group>
-        </group>
-      )}
-
-      {environment === "road" && (
-        <group>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
-            <planeGeometry args={[6.4, 80]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#1E293B" />
-          </mesh>
-          {[-24, -18, -12, -6, 0, 6, 12, 18].map(z => (
-            <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, z]}>
-              <planeGeometry args={[0.24, 2.6]} />
-              <meshBasicMaterial color="#FACC15" />
-            </mesh>
-          ))}
-        </group>
-      )}
-
-      {environment === "courtroom" && (
-        <group position={[0, 0, -8.5]}>
-          <InkBox size={[22, 9, 0.6]} position={[0, 4.5, 0]} color="#92400E" map={wallTex} castShadow={false} />
-          <InkBox size={[7.2, 2.6, 2.2]} position={[0, 1.3, 2.4]} color="#78350F" />
-          <InkBox size={[7.6, 0.25, 2.5]} position={[0, 2.68, 2.4]} color="#B45309" />
-        </group>
-      )}
-
-      {environment === "harbor" && (
-        <group>
-          {/* Pier deck top flush at y = 0.0 extending all the way BACK (z = +4.6..-52); harbor water sits cleanly in FRONT (z > +4.6) */}
-          <InkBox
-            size={[56, 0.55, 56.6]}
-            position={[0, -0.275, -23.7]}
-            color={isPreModern ? "#786652" : lighting === "noir" || lighting === "night" ? "#4B3B2B" : "#9C7A54"}
-            map={isPreModern || lighting === "noir" || lighting === "night" ? undefined : pierWood.map}
-            castShadow={false}
-          />
-          <InkBox size={[56, 0.14, 0.28]} position={[0, 0.05, 4.55]} color={isPreModern ? "#5C4D3E" : "#475569"} castShadow={false} />
-          {[-7, -3.5, 0, 3.5, 7].map((x, i) => (
-            <InkBox key={i} size={[0.38, 0.72, 0.38]} position={[x, 0.36, 4.45]} color={isPreModern ? "#6B4E34" : "#334155"} />
-          ))}
-        </group>
-      )}
-
-      {/* Historical / Natural Riverbank: solid land extending all the way BACK behind characters (z = +4.6..-52); river flows cleanly in FRONT (z > +4.6) */}
-      {environment === "riverbank" && (
-        <group>
-          <InkBox
-            size={[64, 0.65, 56.6]}
-            position={[0, -0.325, -23.7]}
-            color={envPalette?.groundColor ?? (envPalette?.flora === "tropical" ? (lighting === "noir" || lighting === "night" ? "#4A3A28" : "#7A5B3E") : (lighting === "noir" || lighting === "night" ? "#635A4E" : "#9A8B76"))}
-            castShadow={false}
-          />
-          {/* Front riverbank coping edge along the foreground water */}
-          <InkBox size={[64, 0.18, 0.45]} position={[0, 0.06, 4.55]} color={envPalette?.flora === "tropical" ? "#5B4432" : "#7D6F5D"} castShadow={false} />
-          {/* Mooring posts along the front river edge */}
-          {[-6.5, -2.8, 2.8, 6.5].map((x, i) => (
-            <InkBox key={i} size={[0.34, 0.65, 0.34]} position={[x, 0.32, 4.45]} color={envPalette?.flora === "tropical" ? "#4E3422" : "#6E6151"} />
-          ))}
-        </group>
-      )}
-
-      {/* Early-Medieval / Romanesque Basilica Interior (e.g. Lateran / St. Peter's 897 CE) */}
-      {environment === "basilica" && (
-        <group position={[0, 0, -8.5]}>
-          {/* Travertine stone back wall */}
-          <InkBox size={[24, 10, 0.7]} position={[0, 5, 0]} color="#9E8F79" castShadow={false} />
-          {/* Stone dado / lower wainscot band */}
-          <InkBox size={[24, 1.6, 0.85]} position={[0, 0.8, 0.08]} color="#7A6C59" castShadow={false} />
-          {/* Gold/ochre Byzantine cornice */}
-          <InkBox size={[24, 0.35, 0.95]} position={[0, 7.6, 0.15]} color={accentColor ?? "#C99A3B"} castShadow={false} />
-          {/* Classical/Romanesque stone colonnade + recessed lancet arches */}
-          {[-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((cx, i) => (
-            <group key={i} position={[cx, 0, 0.55]}>
-              <InkBox size={[0.92, 0.45, 0.92]} position={[0, 0.225, 0]} color="#8C7E6A" />
-              <mesh position={[0, 3.9, 0]} castShadow receiveShadow>
-                <cylinderGeometry args={[0.32, 0.38, 7.0, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#C7B69B" />
-              </mesh>
-              <InkBox size={[0.96, 0.42, 0.96]} position={[0, 7.4, 0]} color="#A89880" />
-            </group>
-          ))}
-          {/* High recessed lancet windows between columns */}
-          {[-6.0, -3.0, 0, 3.0, 6.0].map((wx, i) => (
-            <group key={i} position={[wx, 4.8, 0.38]}>
-              <InkBox size={[1.15, 2.8, 0.14]} position={[0, 0, 0]} color="#4A3E32" castShadow={false} />
-              <mesh position={[0, 0, 0.09]}>
-                <planeGeometry args={[0.85, 2.4]} />
-                <meshBasicMaterial color={lighting === "night" || lighting === "noir" ? "#1E293B" : lighting === "golden" ? "#F5D08A" : "#334155"} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      )}
-
-      {/* Medieval Stone Dungeon / Prison Cell: rough-hewn ashlar masonry, stone vault arches, iron-studded oak gate, wall torches, narrow stone grate */}
-      {environment === "dungeon" && (
-        <group position={[0, 0, -8.5]}>
-          {/* Dark rough-hewn stone wall */}
-          <InkBox size={[22, 9.5, 0.8]} position={[0, 4.75, 0]} color="#423D37" castShadow={false} />
-          {/* Raised irregular ashlar stone masonry blocks across the back wall */}
-          {[
-            [-6.4, 2.1, 2.2, 0.95], [-3.1, 3.3, 2.4, 1.0], [1.4, 1.9, 2.3, 0.95], [5.2, 2.8, 2.5, 1.0],
-            [-4.8, 5.4, 2.1, 0.9], [3.6, 5.2, 2.2, 0.95], [0.2, 3.6, 2.0, 0.9], [-1.8, 1.4, 2.1, 0.9],
-          ].map(([bx, by, bw, bh], i) => (
-            <InkBox key={i} size={[bw!, bh!, 0.14]} position={[bx!, by!, 0.42]} color={i % 2 === 0 ? "#4D4740" : "#38342F"} castShadow={false} />
-          ))}
-          {/* Heavy medieval stone vault piers & upper stone arch lintel */}
-          {[-7.2, -3.2, 3.2, 7.2].map((px, i) => (
-            <InkBox key={i} size={[1.15, 9.2, 1.25]} position={[px, 4.6, 0.45]} color="#35312C" castShadow={false} />
-          ))}
-          <InkBox size={[22, 1.05, 1.35]} position={[0, 8.4, 0.5]} color="#2F2B27" castShadow={false} />
-          {/* Deeply recessed narrow medieval stone dungeon slit window (high up) */}
-          <group position={[0, 6.1, 0.46]}>
-            <InkBox size={[1.55, 1.95, 0.24]} position={[0, 0, 0]} color="#262320" castShadow={false} />
-            <mesh position={[0, 0, 0.13]}>
-              <planeGeometry args={[1.05, 1.45]} />
-              <meshBasicMaterial color={lighting === "day" || lighting === "golden" ? "#7C8B9E" : "#182232"} />
-            </mesh>
-            {[-0.26, 0.26].map((bx, i) => (
-              <InkBox key={i} size={[0.09, 1.5, 0.12]} position={[bx, 0, 0.17]} color="#1A1816" castShadow={false} />
-            ))}
-            <InkBox size={[1.1, 0.09, 0.12]} position={[0, 0, 0.17]} color="#1A1816" castShadow={false} />
-          </group>
-          {/* Heavy iron-banded medieval oak dungeon door recessed on left */}
-          <group position={[-5.2, 0, 0.46]}>
-            <InkBox size={[2.35, 3.85, 0.22]} position={[0, 1.92, 0]} color="#2E2A26" castShadow={false} />
-            <InkBox size={[1.95, 3.55, 0.16]} position={[0, 1.78, 0.08]} color="#3D2B1F" castShadow={false} />
-            {[0.8, 1.8, 2.8].map((hy, i) => (
-              <InkBox key={i} size={[1.98, 0.14, 0.18]} position={[0, hy, 0.12]} color="#1F1D1B" castShadow={false} />
-            ))}
-            {/* Iron door ring */}
-            <InkBox size={[0.24, 0.24, 0.12]} position={[0.58, 1.65, 0.2]} color="#2B2927" castShadow={false} />
-          </group>
-          {/* Mounted medieval wrought-iron wall torches with flickering flames */}
-          {([-3.2, 3.2] as const).map((tx, i) => {
-            const flicker = 1 + Math.sin(frame * 0.3 + i * 2.1) * 0.1;
-            return (
-              <group key={i} position={[tx, 4.1, 1.15]}>
-                <InkBox size={[0.14, 0.65, 0.14]} position={[0, 0, 0]} color="#2A2623" castShadow={false} />
-                <mesh position={[0, 0.45, 0]} scale={[flicker, flicker * 1.35, flicker]}>
-                  <sphereGeometry args={[0.14, 8, 8]} />
-                  <meshBasicMaterial color="#FF9E3D" />
-                </mesh>
-              </group>
-            );
-          })}
-        </group>
-      )}
-
-      {/* Medieval Castle / Imperial Council Hall */}
-      {environment === "castle-hall" && (
-        <group position={[0, 0, -8.5]}>
-          <InkBox size={[24, 9.5, 0.7]} position={[0, 4.75, 0]} color="#7D7265" castShadow={false} />
-          <InkBox size={[24, 0.4, 1.0]} position={[0, 7.8, 0.15]} color="#5C5248" castShadow={false} />
-          {/* Hanging crimson/gold medieval tapestries */}
-          {[-5.2, 0, 5.2].map((tx, i) => (
-            <group key={i} position={[tx, 4.6, 0.42]}>
-              <InkBox size={[1.9, 4.2, 0.08]} position={[0, 0, 0]} color={i === 1 ? "#8F2424" : "#6E1E24"} castShadow={false} />
-              <InkBox size={[1.4, 0.25, 0.1]} position={[0, -1.7, 0.03]} color={accentColor ?? "#E6B84C"} castShadow={false} />
-              <InkBox size={[2.2, 0.16, 0.16]} position={[0, 2.15, 0.05]} color="#4A372B" castShadow={false} />
-            </group>
-          ))}
-          {[-8.0, -2.6, 2.6, 8.0].map((cx, i) => (
-            <InkBox key={i} size={[0.85, 8.2, 0.95]} position={[cx, 4.1, 0.45]} color="#948777" castShadow={false} />
-          ))}
-        </group>
-      )}
-
-      {/* Natural Coastal Beach: rolling ocean in FRONT of characters (z > +4.6), solid sandy land & leaning palms behind */}
-      {environment === "beach" && (
-        <group>
-          <group position={[0, 0, 28]}>
-            <Water3D
-              baseY={-0.16}
-              shallowColor={envPalette?.waterColor ?? "#1E88A8"}
-              deepColor={envPalette?.groundAccent ?? (lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388")}
-              frame={frame}
-              amp={0.05}
-              foamZ={-23.2}
-              foamWidth={64}
-            />
-          </group>
-          {/* Coastal tropical coconut palm trees framing the sandy shore behind characters */}
-          <CoconutPalm3D position={[-5.2, 0, -2.4]} lean={1} scale={1.08} frame={frame} phase={0} />
-          <CoconutPalm3D position={[5.4, 0, -2.6]} lean={-1} scale={1.02} frame={frame} phase={2.1} />
-        </group>
-      )}
-
-      {/* Historical / Civic Palace: white neoclassical facade for modern/vintage, weathered limestone for pre-modern eras */}
-      {environment === "palace" && (
-        <group>
-          {/* Central stone ceremonial walkway */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 2]} receiveShadow>
-            <planeGeometry args={[5.2, 24]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={isPreModern ? "#BFA98B" : "#E2D9C8"} />
-          </mesh>
-          {/* Grand palace facade */}
-          <group position={[0, 0, -9.2]}>
-            <InkBox size={[14.0, 5.4, 3.0]} position={[0, 2.7, 0]} color={isPreModern ? "#C7B69B" : "#F7F4EC"} map={townFacade} />
-            <InkBox size={[14.8, 0.55, 3.4]} position={[0, 5.6, 0]} color={isPreModern ? "#A89578" : "#E2D9C8"} />
-            <mesh position={[0, 6.75, 0.6]} rotation={[0, Math.PI / 4, 0]} castShadow>
-              <coneGeometry args={[4.4, 1.8, 4]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={isPreModern ? "#9A3412" : "#D4C2A3"} />
-            </mesh>
-            {[-4.8, -2.8, -1.0, 1.0, 2.8, 4.8].map((cx, i) => (
-              <mesh key={i} position={[cx, 2.7, 1.75]} castShadow>
-                <cylinderGeometry args={[0.24, 0.28, 5.2, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={isPreModern ? "#D8C9B0" : "#F8FAFC"} />
-              </mesh>
-            ))}
-          </group>
-        </group>
-      )}
-
-      {/* Flooded Residential Street: full-bleed floodwater + neighborhood houses + falling rain streaks */}
-      {environment === "flooded-street" && (
-        <group>
-          <group position={[0, 0, -9.5]}>
-            {[-6.8, -3.6, 3.6, 6.8].map((x, i) => {
-              const h = 2.6 + (i % 2) * 0.5;
-              const wallCol = ["#CBD5E1", "#D6C7B2", "#B8C4CC", "#D8C3A5"][i]!;
-              const roofCol = i % 2 === 0 ? "#9A3412" : "#7F1D1D";
-              return (
-                <group key={i} position={[x, 0, -(i % 2) * 0.8]}>
-                  <InkBox size={[2.7, h, 2.3]} position={[0, h / 2, 0]} color={wallCol} map={townFacade} />
-                  <Inked>
-                    <mesh position={[0, h + 0.65, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-                      <coneGeometry args={[2.25, 1.35, 4]} />
-                      <meshToonMaterial gradientMap={toonGradient(3)} color={roofCol} />
-                    </mesh>
-                  </Inked>
-                </group>
-              );
-            })}
-          </group>
-          {/* Gravity-driven angled rain streaks */}
-          <group>
-            {Array.from({ length: 18 }, (_, i) => {
-              const rx = ((i * 1.73) % 10) - 5;
-              const rz = ((i * 2.1) % 8) - 3;
-              const ry = 7.5 - (((frame * 0.28 + i * 1.1) % 7.5));
-              return (
-                <mesh key={i} position={[rx, ry, rz]} rotation={[0, 0, 0.14]}>
-                  <boxGeometry args={[0.025, 0.65, 0.025]} />
-                  <meshBasicMaterial color="#BAE6FD" transparent opacity={0.45} />
-                </mesh>
-              );
-            })}
-          </group>
-        </group>
-      )}
-
-      {/* Natural Mountain Landscape */}
-      {environment === "mountain" && <MountainRange3D />}
-
-      {/* Stylized Fantasy World: floating crystal islands */}
-      {environment === "fantasy" && (
+      {isOutdoor && backdrop === "crystals" && (
         <group position={[0, 0, -10]}>
           {[[-5.2, 4.2, "#38BDF8"], [0, 5.4, "#F4B942"], [5.2, 3.8, "#A855F7"]].map(([fx, fy, col], i) => (
             <group key={i} position={[fx as number, (fy as number) + Math.sin(frame * 0.05 + i) * 0.25, -2]}>
@@ -1115,8 +969,7 @@ export const Environment3D: React.FC<{
           ))}
         </group>
       )}
-      {/* Optional regional flora override (tropical palms for SE Asia / islands, alpine pines for northern/mountain regions) */}
-      {isOutdoor && envPalette?.flora === "tropical" && environment !== "beach" && (
+      {isOutdoor && (backdrop === "palms" || envPalette?.flora === "tropical") && (
         <group>
           <CoconutPalm3D position={[-5.4, 0, -5.8]} lean={1} scale={1.08} frame={frame} phase={0.4} />
           <CoconutPalm3D position={[5.6, 0, -6.0]} lean={-1} scale={1.02} frame={frame} phase={1.9} />
@@ -1124,13 +977,79 @@ export const Environment3D: React.FC<{
           <CoconutPalm3D position={[3.2, 0, -9.6]} lean={-1} scale={0.96} frame={frame} phase={4.6} />
         </group>
       )}
-      {isOutdoor && envPalette?.flora === "pine" && environment !== "mountain" && (
+      {isOutdoor && (backdrop === "forest" || envPalette?.flora === "pine") && backdrop !== "mountains" && (
         <group>
           <PineTree3D position={[-5.4, 0, -6.2]} scale={1.15} />
           <PineTree3D position={[5.6, 0, -6.4]} scale={1.1} />
           <PineTree3D position={[-3.0, 0, -9.6]} scale={1.0} />
           <PineTree3D position={[3.2, 0, -9.8]} scale={1.05} />
         </group>
+      )}
+      {isOutdoor && envPalette?.flora === "temperate" && backdrop !== "mountains" && (
+        <group>
+          <DeciduousTree3D position={[-5.4, 0, -6.0]} scale={1.12} />
+          <DeciduousTree3D position={[5.6, 0, -6.2]} scale={1.08} />
+          <DeciduousTree3D position={[-3.1, 0, -9.5]} scale={0.96} />
+          <DeciduousTree3D position={[3.3, 0, -9.7]} scale={1.02} />
+        </group>
+      )}
+      {isOutdoor && envPalette?.flora === "arid" && (
+        <group>
+          <Cactus3D position={[-5.2, 0, -5.8]} scale={1.08} rotY={0.3} />
+          <Cactus3D position={[5.4, 0, -6.2]} scale={1.02} rotY={-0.45} />
+          <Cactus3D position={[-2.8, 0, -9.4]} scale={0.92} rotY={0.7} />
+          <Cactus3D position={[3.2, 0, -9.6]} scale={0.96} rotY={-0.2} />
+          <Inked thickness={0.03}>
+            <mesh position={[-4.5, 0.34, -3.2]} scale={[1.25, 0.65, 0.9]} rotation={[0.1, 0.4, 0]} castShadow receiveShadow>
+              <dodecahedronGeometry args={[0.58, 0]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#B88A5E" />
+            </mesh>
+            <mesh position={[4.7, 0.28, -3.6]} scale={[1.05, 0.56, 0.85]} rotation={[-0.08, -0.5, 0.1]} castShadow receiveShadow>
+              <dodecahedronGeometry args={[0.52, 0]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#A3744A" />
+            </mesh>
+          </Inked>
+        </group>
+      )}
+
+      {/* Modular Weather Effects */}
+      {weather === "rain" && (
+        <group>
+          {Array.from({ length: 18 }, (_, i) => {
+            const rx = ((i * 1.73) % 10) - 5;
+            const rz = ((i * 2.1) % 8) - 3;
+            const ry = 7.5 - ((frame * 0.28 + i * 1.1) % 7.5);
+            return (
+              <mesh key={i} position={[rx, ry, rz]} rotation={[0, 0, 0.14]}>
+                <boxGeometry args={[0.025, 0.65, 0.025]} />
+                <meshBasicMaterial color="#BAE6FD" transparent opacity={0.45} />
+              </mesh>
+            );
+          })}
+        </group>
+      )}
+      {(weather === "snow" || weather === "ash") && (
+        <group>
+          {Array.from({ length: 20 }, (_, i) => {
+            const rx = ((i * 2.17) % 10) - 5 + Math.sin(frame * 0.05 + i) * 0.35;
+            const rz = ((i * 1.91) % 8) - 3;
+            const ry = weather === "ash"
+              ? ((frame * 0.07 + i * 0.9) % 7.5)
+              : 7.5 - ((frame * 0.06 + i * 0.9) % 7.5);
+            return (
+              <mesh key={i} position={[rx, ry, rz]}>
+                <sphereGeometry args={[0.045, 6, 6]} />
+                <meshBasicMaterial color={weather === "ash" ? "#F59E0B" : "#F8FAFC"} transparent opacity={0.65} />
+              </mesh>
+            );
+          })}
+        </group>
+      )}
+      {weather === "mist" && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.18, -4]}>
+          <planeGeometry args={[28, 16]} />
+          <meshBasicMaterial color={fogColor} transparent opacity={0.28} depthWrite={false} />
+        </mesh>
       )}
     </>
   );

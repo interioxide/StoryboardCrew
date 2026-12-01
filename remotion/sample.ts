@@ -17,7 +17,8 @@ export const SAMPLE_PLAN: RenderPlan = {
   heroScene3d: {
     bgColor: "#7FD1FF",
     scene3d: {
-      environment: "city",
+      ground: { kind: "asphalt", color: "#64748B" },
+      backdrop: "skyline",
       lighting: "golden",
       camera: "dolly-in",
       props: [{ type: "tower", x: -3.2, z: -4, scale: 1.2, color: "#76B900" }],
@@ -30,7 +31,7 @@ export const SAMPLE_PLAN: RenderPlan = {
     {
       id: "s1", role: "hook", template: "did-you-know", pose: "surprised", templateProps: { text: "Why did Sega save its own reject?" },
       bgColor: "#FFD84D", startFrame: 0, durationFrames: 90, audioSrc: "", audioFrames: 80, revealFrames: [3], mouth: [],
-      scene3d: { environment: "office", lighting: "day", camera: "dolly-in", props: [{ type: "desk", x: 0, z: -2, scale: 1 }], setPieces: [] },
+      scene3d: { ground: { kind: "tile", color: "#CBD5E1" }, enclosure: { type: "room", wallColor: "#E2E8F0", windows: "tall", archStyle: "none", ceiling: "none" }, lighting: "day", camera: "dolly-in", props: [{ type: "desk", x: 0, z: -2, scale: 1 }], setPieces: [] },
       characters: [{ id: "exec", role: "executive", label: "Sega Exec", expression: "surprised", action: "holding", prop: "money", position: "center" }],
       words: [{ text: "Why", startMs: 0, endMs: 400 }, { text: "did", startMs: 400, endMs: 700 }, { text: "Sega", startMs: 700, endMs: 1200 }],
       pages: [{ startMs: 0, endMs: 3000, words: [{ text: "Why", startMs: 0, endMs: 400 }, { text: "did", startMs: 400, endMs: 700 }, { text: "Sega", startMs: 700, endMs: 1200 }] }],
@@ -38,7 +39,7 @@ export const SAMPLE_PLAN: RenderPlan = {
     {
       id: "s2", role: "body", template: "stat-pop", pose: "pointing", templateProps: { value: "$5T", label: "NVIDIA, 2025" },
       bgColor: "#7FD1FF", startFrame: 90, durationFrames: 90, audioSrc: "", audioFrames: 80, revealFrames: [3], mouth: [],
-      scene3d: { environment: "city", lighting: "golden", camera: "follow-actor", followTarget: "hero", props: [{ type: "tower", x: -3.2, z: -4, scale: 1.2, color: "#76B900" }], setPieces: [] },
+      scene3d: { ground: { kind: "asphalt", color: "#64748B" }, backdrop: "skyline", lighting: "golden", camera: "follow-actor", followTarget: "hero", props: [{ type: "tower", x: -3.2, z: -4, scale: 1.2, color: "#76B900" }], setPieces: [] },
       characters: [{ id: "hero", role: "founder", label: "Founder", expression: "determined", action: "pointing", prop: "chip", position: "left", choreography: [{ atPct: 0, x: -2.2, z: 2.2, mode: "stand" }, { atPct: 1, x: 1.8, z: 1.2, mode: "walk" }] }],
       words: [{ text: "Five", startMs: 0, endMs: 500 }, { text: "trillion!", startMs: 500, endMs: 1200 }],
       pages: [{ startMs: 0, endMs: 3000, words: [{ text: "Five", startMs: 0, endMs: 500 }, { text: "trillion!", startMs: 500, endMs: 1200 }] }],

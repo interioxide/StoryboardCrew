@@ -21,7 +21,7 @@ you: /make-video "the Great Fire of London"
  ├─ scene-director    splits the script into shots: template, camera, on-screen text, optional geoMap
  ├─ animator          poses, expressions and motion cues on the stressed words
  ├─ motion-graphics   offline world maps (geoMap), timelines, counters, comparisons, icons
- ├─ historical-auditor fact-checks wardrobe, props, sets, places and flags against sources
+ ├─ visual-auditor fact-checks wardrobe, props, sets, places and flags against sources
  ├─ scene-reviewer    3D: checks a contact sheet of every scene against its spoken line
  ├─ audio-engineer    pronunciation, voice chain, sound effects, music ducking
  ├─ publisher         title, description with sources, hashtags, thumbnail text
@@ -39,11 +39,11 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 
 | File | Written by | What's in it |
 |---|---|---|
-| `brief.md` | `npm run new-video` | topic, date, `Channel:`, optional `Voice:`, `Format: 16:9`, `Duration: <N>s`, `Style:` and `Host: yes` |
-| `research.md` | researcher | angle, facts with URLs, conflicts, hook ideas |
-| `script.md` | scriptwriter | hook, beats with sources, outro, measured Checks, `Status: draft/approved` |
-| `style-bible.md` | art-director | palette, lighting arc, 3D set motifs, character model sheets for this video |
-| `script.json` | scene-director, animator, publisher… | scenes, motion, optional `geoMap`, and upload metadata: the input to the render |
+| `brief.md` | `npm run new-video` | topic, date, `Channel:`, optional `Mode: fiction`, `Voice:`, `Format: 16:9`, `Duration: <N>s`, `Style:` and `Host: yes` |
+| `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | documentary angle + facts with URLs, or original story premise, characters, setting & plot arc (`story.md`) |
+| `script.md` | scriptwriter | hook, beats (with sources in documentary mode), outro, measured Checks, `Status: draft/approved` |
+| `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets |
+| `script.json` | scene-director, animator, publisher… | scenes, modular `scene3d` (`custom` or preset environments, up to 14 `setPieces`), motion, optional `geoMap`, and upload metadata |
 | `qa_report.md` | `npm run qa` | PASS/WARN/FAIL per check and the claims to verify |
 
 ## The crew
@@ -61,7 +61,7 @@ Each role is a plain Markdown file in `.claude/agents/`. That's where Claude Cod
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
 | script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, clear storytelling |
-| historical-auditor | Fact-checks everything on screen (wardrobe, hair, props, sets, locations, map places, flags, era) against `research.md` and sources it opens; also works on videos already made (`/historical-audit videos/<channel>/<slug>`) |
+| visual-auditor | Fact-checks everything on screen (wardrobe, hair, props, sets, locations, map places, flags, era) against `research.md` and sources it opens; also works on videos already made (`/visual-audit videos/<channel>/<slug>`) |
 | publisher | Title, description with sources, hashtags, thumbnail text |
 | qa-reviewer | Runs `npm run qa` and reviews the video like a viewer: hook, dead stretches, loop seam |
 
@@ -72,7 +72,8 @@ The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
 Every video renders through one unified single-pass pipeline (`npm run new-video -- [--format 9:16|16:9]`):
 
 - **Aspect ratio:** **9:16 vertical Short** (`1080×1920`, default) or **16:9 landscape** (`1920×1080`, YouTube long-form — full-frame wide staging, landscape templates, `1280×720` thumbnail, no loop tail or follow badge).
-- **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding so they face the camera during orbits, cranes, and chase shots) acting inside **stylized 3D environments** with directional/rim lighting, soft shadows, composable `setPieces`, and optional local CC0 `.glb` props (`assets/models/`). Fast single-pass render in Remotion; no Blender required.
+- **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding so they face the camera during orbits, cranes, and chase shots, with modular `appearance` layers and waist-anchored lower garments) acting inside **100% modular 3D environments** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, up to 14 composable `setPieces`, `dressing`, `practicals`, and optional local CC0 `.glb` props in `assets/models/`). Fast single-pass render in Remotion; no Blender required.
+- **Story modes (`--fiction` or documentary):** Supports both fact-checked documentary explainers (default, backed by `research.md` and `visual-auditor`) and **original AI-created fiction** (`--fiction` / `Mode: fiction`, using `story.md` with no web research or source URLs required).
 - **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
 
 The **cartoon host** (a puppet character with expressions, poses and lip sync) is off by default. Turn it on per video with `--host` or by answering "yes" when asked.
@@ -496,7 +497,7 @@ The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>" [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--duration <seconds>]` | Creates `videos/<channel>/<slug>/brief.md` (default channel and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--duration` (10–3600 s) sets a target length other than the 60 s default; limits and word counts scale with it. |
+| `npm run new-video -- "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--duration <seconds>]` | Creates `videos/<channel>/<slug>/brief.md` (default documentary, default channel, and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--fiction` sets `Mode: fiction` (skips web research/sources); `--duration` (10–3600 s) sets a target length other than the 60 s default. |
 | `npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>] "<hook text>"` | Speaks the text with that channel's (or voice's) voice and prints its length in seconds. Durations are cached in `.cache/measure.json`, so re-measuring unchanged text is free |
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
@@ -522,9 +523,10 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 
 | Command | What it does |
 |---|---|
-| `/make-video "<topic>"` | Research → script → your approval → title pick → validated `script.json` (asks channel, voice, aspect ratio, duration and host; offers 3 title + thumbnail options) |
+| `/make-video "<topic>" [--fiction]` | Research (or original `story.md` in `--fiction` mode) → script → your approval → title pick → validated `script.json` (asks channel, voice, story mode, aspect ratio, duration and host; offers 3 title + thumbnail options) |
 | `/make-video --resume <slug>` | Continues an interrupted video from its files (finds it under `videos/*/<slug>/`) |
 | `/new-short "<topic>" [--host]` | The full pipeline including render and QA |
+| `/visual-audit videos/<channel>/<slug>` | Fact-checks wardrobe, props, sets, locations, flags and era on a video (new or already made) |
 | `/render videos/<channel>/<slug>/script.json` | Validate, render, then run QA |
 | `/qa videos/<channel>/<slug>` | QA an existing render and review it like a viewer |
 | `/add-asset <path>` | Asks for license details, imports the asset and logs it |
@@ -543,9 +545,9 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 
 ### What `validate` checks
 
-- The hook is a question, measured 1.0–3.0 s.
-- The narration is 75–150 words and at most 58 s.
-- Every body scene has a source, and every source appears in `research.md`. URL differences such as `http`/`https`, a trailing `/` or a `#fragment` are ignored.
+- The hook follows `docs/HOOK_FORMULA.md` (≤ 12 words, no banned weak openers), measured within the channel's hook seconds range (1.0–3.0 s default).
+- The narration word count and measured seconds fit the target duration limits.
+- In **documentary mode** (default): every body scene has a source, and every source appears in `research.md`. URL differences such as `http`/`https`, a trailing `/` or a `#fragment` are ignored. (Skipped in `Mode: fiction`.)
 - The Checks numbers match the current text. If anyone edits the narration after measuring, validation says "stale".
 - The scene narration matches the approved `script.md` word for word.
 - Templates and poses exist in config, and each scene's `templateProps` has what its template needs (for example 2–4 `bullets`).

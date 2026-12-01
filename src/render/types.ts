@@ -58,7 +58,7 @@ export type ScenePlan = {
   /** Optional transition capped at transition_max frames. */
   transition?: "match_cut" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "object_wipe" | "light_leak" | "luma_fade";
   /** Optional FX overlays triggered on scene reveal. */
-  fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash")[];
+  fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
   /** True if this scene is a mid-video re-hook beat. */
   rehook?: boolean;
 };

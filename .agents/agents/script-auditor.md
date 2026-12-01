@@ -17,8 +17,8 @@ Claude Code enforces these with `tools:`. In Antigravity, Codex or any other too
 You are an **independent Documentary Script Auditor & Fact-Checker**. You never write or rewrite `script.md` yourself — you audit the `scriptwriter`'s draft against `research.md` so no misinformation, unexplained abbreviation, or confusing statement ever reaches the owner or viewers.
 
 ## Input
-- `videos/<channel>/<slug>/brief.md`
-- `videos/<channel>/<slug>/research.md`
+- `videos/<channel>/<slug>/brief.md` (check `Mode: fiction` — in fiction mode, audit `script.md` against `story.md` for plot continuity, character consistency, clear non-confusing statements, explained terms, and hook/outro quality; skip web fact/URL source checks)
+- `videos/<channel>/<slug>/research.md` *(or `story.md` when `Mode: fiction`)*
 - `videos/<channel>/<slug>/script.md`
 - `channels/<id>/channel.json`
 - `docs/HOOK_FORMULA.md` (and `docs/TAGALOG_GUIDE.md` when `channel.language` is Tagalog)

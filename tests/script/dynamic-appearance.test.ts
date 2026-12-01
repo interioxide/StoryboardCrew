@@ -1,8 +1,11 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CharacterAppearanceSchema,
   FlagSpecSchema,
   EnvPaletteSchema,
+  Scene3dSchema,
   ScriptJsonSchema,
 } from "../../src/script/scriptJson.js";
 import { checkEraAndTime } from "../../src/script/era.js";
@@ -27,7 +30,7 @@ function makeBaseScript(era: "renaissance" | "modern" | "futuristic", appearance
         onScreenText: ["Test"],
         templateProps: { title: "Test", subtitle: "Sub" },
         scene3d: {
-          environment: era === "renaissance" ? "riverbank" : "city",
+          ground: { kind: era === "renaissance" ? "dirt" : "asphalt" },
           lighting: "day",
           camera: "dolly-in",
           era,
@@ -159,5 +162,50 @@ describe("dynamic character appearance, flagSpec, and envPalette", () => {
       offhand: { style: "holo-shield" },
     });
     expect(checkEraAndTime(futureOk)).toEqual([]);
+  });
+
+  it("handles every CharacterAppearanceSchema style enum value in the 2D character renderers", () => {
+    const layersSrc = fs.readFileSync(path.resolve("remotion/three/CharacterAppearanceLayers.tsx"), "utf8");
+    const charSrc = fs.readFileSync(path.resolve("remotion/three/Character2D3D.tsx"), "utf8");
+    const combined = `${layersSrc}\n${charSrc}`;
+
+    const groups: Array<[string, readonly string[]]> = [
+      ["hairStyle", CharacterAppearanceSchema.shape.hairStyle.unwrap().shape.style.options],
+      ["headwear", CharacterAppearanceSchema.shape.headwear.unwrap().shape.style.options],
+      ["upperClothing", CharacterAppearanceSchema.shape.upperClothing.unwrap().shape.style.options],
+      ["lowerClothing", CharacterAppearanceSchema.shape.lowerClothing.unwrap().shape.style.options],
+      ["footwear", CharacterAppearanceSchema.shape.footwear.unwrap().shape.style.options],
+      ["outerwear", CharacterAppearanceSchema.shape.outerwear.unwrap().shape.style.options],
+      ["weaponOrProp", CharacterAppearanceSchema.shape.weaponOrProp.unwrap().shape.style.options],
+      ["offhand", CharacterAppearanceSchema.shape.offhand.unwrap().shape.style.options],
+    ];
+
+    const missing: string[] = [];
+    for (const [group, options] of groups) {
+      for (const opt of options) {
+        if (opt === "none") continue;
+        if (!combined.includes(`"${opt}"`)) {
+          missing.push(`${group}.${opt}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("handles every modular ground kind and flora type in Environments.tsx and textures.ts", () => {
+    const envSrc = fs.readFileSync(path.resolve("remotion/three/Environments.tsx"), "utf8");
+    const texSrc = fs.readFileSync(path.resolve("remotion/three/textures.ts"), "utf8");
+
+    const groundKinds = Scene3dSchema.shape.ground.unwrap().shape.kind.unwrap().options;
+    for (const kind of groundKinds) {
+      expect(envSrc).toContain(`${kind}: "${kind}"`);
+      expect(texSrc).toContain(`${kind}:`);
+    }
+
+    const floraKinds = EnvPaletteSchema.shape.flora.unwrap().options;
+    for (const flora of floraKinds) {
+      if (flora === "none") continue;
+      expect(envSrc).toContain(`"${flora}"`);
+    }
   });
 });

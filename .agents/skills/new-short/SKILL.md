@@ -6,7 +6,7 @@ description: "End-to-end 20–45s Short workflow: scriptwriter -> owner approval
 
 **Arguments:** `<arguments>` below means the text the owner gave with this skill (empty if none). Expected: "<topic>" [--channel <id>] [--host]
 
-**Subagents:** run each role named below as a subagent if your tool can (Claude Code: `.claude/agents/<role>.md`; Antigravity: `.agents/agents/<role>.md`; Codex: `.codex/agents/<role>.toml`, whose `name` uses underscores, e.g. `historical_auditor`). Otherwise read `.claude/agents/<role>.md` and play the role yourself.
+**Subagents:** run each role named below as a subagent if your tool can (Claude Code: `.claude/agents/<role>.md`; Antigravity: `.agents/agents/<role>.md`; Codex: `.codex/agents/<role>.toml`, whose `name` uses underscores, e.g. `visual_auditor`). Otherwise read `.claude/agents/<role>.md` and play the role yourself.
 
 **Questions:** `AskUserQuestion` / `ask_question` means your tool's interactive multiple-choice prompt (Claude Code `AskUserQuestion`, Antigravity `ask_question`). If your tool has none, ask in plain text with numbered options and wait for the answer.
 
@@ -15,6 +15,6 @@ Run the upgraded studio pipeline for a 20–45s vertical Short following `AGENTS
 1. Use `AskUserQuestion` / `ask_question` to confirm **Aspect ratio** (`9:16` vs `16:9`) and whether to include the **optional cartoon host character** (default: No) if not specified in `<arguments>`.
 2. Run `researcher` → `scriptwriter` (enforcing `channels/<id>/style_bible.yaml` `words_per_second`, `hook_s <= 2`, `rehook_at_pct`, inline tags from `docs/SCRIPT_SYNTAX.md`).
 3. **Owner Approval Checkpoint:** Present `script.md` and confirm via interactive prompt before freezing narration.
-4. Run `art-director` (`style-bible.md`) → `scene-director` (`scene3d` + 2D characters + `geoMap`) + `animator` + `motion-graphics` → `historical-auditor` (`historical-audit.md`; on FIX send fixes to the `scene-director` / `art-director` once and re-audit, as in step 4c of `.agents/skills/make-video/SKILL.md`) → `check-scenes --sheet` + `scene-reviewer` → `publisher` (writes `titles.md` with 3 title + thumbnail options; ask the owner to pick one with `AskUserQuestion`, as in step 6b of `.agents/skills/make-video/SKILL.md`).
+4. Run `art-director` (`style-bible.md`) → `scene-director` (`scene3d` + 2D characters + `geoMap`) + `animator` + `motion-graphics` → `visual-auditor` (`visual-audit.md`; on FIX send fixes to the `scene-director` / `art-director` once and re-audit, as in step 4c of `.agents/skills/make-video/SKILL.md`) → `check-scenes --sheet` + `scene-reviewer` → `publisher` (writes `titles.md` with 3 title + thumbnail options; ask the owner to pick one with `AskUserQuestion`, as in step 6b of `.agents/skills/make-video/SKILL.md`).
 5. Run `audio-engineer` (check `channels/<id>/pronunciation.yaml`, audio tags, and `assets/LICENSES.csv`).
 6. Run `npm run validate -- videos/<channel>/<slug>/script.json`, then `npm run video -- videos/<channel>/<slug>/script.json` (on exit 4: show the owner the ElevenLabs credit list, ask with `AskUserQuestion`, and re-run with `--spend-credits` only on yes), then `qa-reviewer` (`npm run qa -- videos/<channel>/<slug>`).

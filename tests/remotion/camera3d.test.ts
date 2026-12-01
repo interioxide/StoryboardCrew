@@ -265,7 +265,7 @@ test("the framing box includes arms and held props (x ± 0.9)", async () => {
 
 test("activeShot picks the shot in effect and its span", async () => {
   const { activeShot } = await import("../../remotion/lib/camera3d.js");
-  const s3d = { environment: "office", lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.4, camera: "close-up-push", shot: "CU" }, { atPct: 0.7, camera: "orbit-left" }] } as any;
+  const s3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.4, camera: "close-up-push", shot: "CU" }, { atPct: 0.7, camera: "orbit-left" }] } as any;
   expect(activeShot(s3d, 0.2)).toMatchObject({ camera: "dolly-in", startPct: 0, endPct: 0.4, index: 0 });
   expect(activeShot(s3d, 0.5)).toMatchObject({ camera: "close-up-push", shot: "CU", startPct: 0.4, endPct: 0.7, index: 1 });
   expect(activeShot(s3d, 0.9)).toMatchObject({ camera: "orbit-left", startPct: 0.7, endPct: 1, index: 2 });

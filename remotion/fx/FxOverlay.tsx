@@ -14,7 +14,9 @@ export type FxName =
   | "explosion"
   | "splash"
   | "smear_frame"
-  | "impact_flash";
+  | "impact_flash"
+  | "lightning"
+  | "sparks";
 
 export type TransitionName =
   | "match_cut"
@@ -137,6 +139,41 @@ export const FxOverlay: React.FC<FrameSize & {
           <g fill="#F7F4EC" opacity={0.45}>
             <ellipse cx={-40 + e * 80} cy={0} rx={140} ry={28} />
             <ellipse cx={-20 + e * 80} cy={36} rx={100} ry={18} />
+          </g>
+        )}
+        {name === "lightning" && (
+          <g transform={`scale(${0.85 + e * 0.25})`}>
+            <polygon
+              points="18,-260 -42,-52 8,-52 -56,170 62,-82 8,-82 72,-260"
+              fill="#FFE14D"
+              stroke={INK}
+              strokeWidth={7}
+              strokeLinejoin="round"
+            />
+            <polygon
+              points="14,-230 -26,-62 12,-62 -30,112 42,-74 4,-74 48,-230"
+              fill="#F8FAFC"
+            />
+          </g>
+        )}
+        {name === "sparks" && (
+          <g stroke={INK} strokeWidth={4} strokeLinecap="round">
+            {Array.from({ length: 8 }, (_, i) => {
+              const ang = (i / 8) * Math.PI * 2 + 0.25;
+              const r1 = 22 + e * 90;
+              const r2 = r1 + 38 * (1 - p * 0.4);
+              return (
+                <line
+                  key={i}
+                  x1={Math.cos(ang) * r1}
+                  y1={Math.sin(ang) * r1}
+                  x2={Math.cos(ang) * r2}
+                  y2={Math.sin(ang) * r2}
+                  stroke={i % 2 === 0 ? "#FFE14D" : "#FF8C42"}
+                  strokeWidth={8}
+                />
+              );
+            })}
           </g>
         )}
       </g>

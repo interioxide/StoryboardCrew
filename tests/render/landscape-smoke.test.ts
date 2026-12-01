@@ -38,7 +38,7 @@ test("16:9 Three.js + GeoMap fixture parses and builds a 1920×1080 landscape pl
   expect(plan.height).toBe(1080);
   expect(plan.layout.orientation).toBe("landscape");
   expect(plan.followBadge).toBeUndefined();
-  expect(plan.heroScene3d?.scene3d.environment).toBe("road");
+  expect(plan.heroScene3d?.scene3d.ground?.kind).toBe("asphalt");
 });
 
 test.skipIf(process.env.RENDER_E2E !== "1")("16:9 and 9:16 Three.js + GeoMap fixtures render exact frame dimensions", async () => {

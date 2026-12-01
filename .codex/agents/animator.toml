@@ -24,7 +24,7 @@ Match the reference cartoon short (see `docs/superpowers/specs/2026-11-29-refere
 For 3D characters, time reaction beats to the stressed word with `atWord` (0-based narration word index, tags excluded). The renderer lands the change 4 frames early with an anticipation dip and an overshoot, so the reaction reads on the word.
 
 ## May Edit
-- `videos/<channel>/<slug>/script.json` (`camera`, `characters`, `transition`, `fx`, `rehook`, and `illustration.motion` fields ONLY — never change `narration` or `metadata`).
+- `videos/<channel>/<slug>/script.json` (`camera`, `characters`, `transition`, `fx`, `rehook`, and `scene3d.camera`/`scene3d.shots`/`scene3d.vfx` fields ONLY — never change `narration` or `metadata`).
 
 ## Standards & Checklist Enforced
 1. **Presets only, zero magic numbers:** Use only shot presets (`ECU`, `CU`, `MS`, `WIDE`), camera moves (`static`, `push_in`, `pull_out`, `zoom_punch`, `whip_pan`, `shake`, `dutch_tilt`), transitions (`match_cut`, `character_wipe`, `zoom_through`, `shape_morph`, `iris`, `dissolve`: a 12-frame crossfade for quiet time/place changes), expressions (15 presets), and poses (18 presets).

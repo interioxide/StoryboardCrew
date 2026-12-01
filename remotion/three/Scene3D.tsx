@@ -9,6 +9,7 @@ import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecis
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
+import { Vfx3D } from "./Vfx3D";
 import { Practicals } from "./Practicals";
 import { Dressing } from "./dressing";
 import { moodFor } from "../lib/lighting";
@@ -20,9 +21,6 @@ import { Character2D3D } from "./Character2D3D";
 
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
 const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>(["top-down", "birds-eye", "prop-ecu", "pov"]);
-
-/** Environments with a back wall at z = -8.5 (see Environments.tsx). */
-const INDOOR_ENVIRONMENTS = new Set<Scene3dSpec["environment"]>(["office", "lab", "diner", "courtroom"]);
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",
@@ -149,6 +147,16 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       return [h[0], 0, h[2]];
     };
     const fit = framed.length ? frameSubjects(framed.map(framePt), width / height) : undefined;
+    // Compute automatic cinematic impact jolt from any active 3D explosion, lightning, or shockwave VFX.
+    const impactJolt = !staticMode && scene3d.vfx?.length
+      ? scene3d.vfx.reduce((maxJ, v) => {
+          if (v.kind !== "explosion" && v.kind !== "lightning" && v.kind !== "shockwave") return maxJ;
+          const vStart = Math.round((v.atPct ?? 0) * Math.max(1, durationFrames - 1));
+          const dt = (sf - vStart) / Math.max(1, fps);
+          if (dt < 0 || dt > 0.45) return maxJ;
+          return Math.max(maxJ, Math.exp(-dt * 7.5) * Math.min(1, (v.scale ?? 1) * 0.85));
+        }, 0)
+      : 0;
     const pose = camera3dPose(sh.camera, Math.max(0, sf - startF), Math.max(2, endF - startF + 1), revealAt, {
       orientation,
       targetPos,
@@ -156,10 +164,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       subject: fit?.subject,
       ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st))) } : {}),
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
-      ...(INDOOR_ENVIRONMENTS.has(scene3d.environment) ? { backWallZ: -8.5 } : {}),
+      ...((scene3d.enclosure?.type === "room" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
       shot: sh.shot,
       handheld: staticMode ? 0 : scene3d.handheld,
       punch: staticMode ? 0 : emphasisPunch(sf, emphasisFrames),
+      impactJolt,
       fps,
       ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
     });
@@ -206,7 +215,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
         <CameraRig pose={pose} />
         <Environment3D
-          environment={scene3d.environment}
+          ground={scene3d.ground}
+          water={scene3d.water}
+          enclosure={scene3d.enclosure}
+          backdrop={scene3d.backdrop}
+          weather={scene3d.weather}
           lighting={scene3d.lighting}
           era={scene3d.era}
           accentColor={scene3d.accentColor}
@@ -219,10 +232,13 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         )}
         {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}
+        {scene3d.vfx && scene3d.vfx.length > 0 && (
+          <Vfx3D vfx={scene3d.vfx} frame={sceneFrame} durationFrames={durationFrames} />
+        )}
         {characters.map((c, i) => {
           if (c === povHidden) return null;
           const gaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
-          let reachDir: -1 | 1 = 1;
+          let reachDir: -1 | 1 = actorStates[i].facing === "left" ? -1 : 1;
           if (actorStates[i].action === "carry") {
             let nearestDx: number | undefined;
             for (let j = 0; j < actorStates.length; j++) {
@@ -235,6 +251,8 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             } else if (gaze !== "camera") {
               reachDir = gaze[0] < actorStates[i].x ? -1 : 1;
             }
+          } else if (gaze !== "camera" && Math.abs(gaze[0] - actorStates[i].x) > 0.15) {
+            reachDir = gaze[0] < actorStates[i].x ? -1 : 1;
           }
           const isSpeaker = shouldCharacterLipSync(c);
           return (

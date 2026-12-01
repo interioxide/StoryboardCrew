@@ -4,7 +4,10 @@
   "topic": "The Great Fire of London",
   "format": "short-9x16",
   "voice": "am_fenrir",
-  "hook": { "text": "Why did London's great fire spread so fast?", "measuredSeconds": 2.64 },
+  "hook": {
+    "text": "Why did London's great fire spread so fast?",
+    "measuredSeconds": 2.64
+  },
   "narrationSeconds": 41.2,
   "scenes": [
     {
@@ -13,9 +16,29 @@
       "narration": "Why did London's great fire spread so fast?",
       "template": "did-you-know",
       "pose": "surprised",
-      "onScreenText": ["So fast?"],
-      "templateProps": { "text": "Why did London's great fire spread so fast?" },
-      "scene3d": { "environment": "historic-town", "lighting": "dramatic", "camera": "dolly-in", "props": [{ "type": "building", "x": -2, "z": -3, "scale": 1.2 }], "setPieces": [] }
+      "onScreenText": [
+        "So fast?"
+      ],
+      "templateProps": {
+        "text": "Why did London's great fire spread so fast?"
+      },
+      "scene3d": {
+        "lighting": "dramatic",
+        "camera": "dolly-in",
+        "props": [
+          {
+            "type": "building",
+            "x": -2,
+            "z": -3,
+            "scale": 1.2
+          }
+        ],
+        "setPieces": [],
+        "ground": {
+          "kind": "cobble",
+          "color": "#8C857B"
+        }
+      }
     },
     {
       "id": "s2",
@@ -23,10 +46,33 @@
       "narration": "In September 1666, a fire started in a bakery on Pudding Lane. Most houses nearby were built from timber and pitch.",
       "template": "map-pin",
       "pose": "pointing",
-      "onScreenText": ["Pudding Lane, 1666"],
-      "templateProps": { "place": "Pudding Lane, London" },
-      "geoMap": { "to": { "lat": 51.51, "lon": -0.085, "zoom": 6 }, "highlightCountries": ["United Kingdom"], "pins": [{ "label": "London", "lat": 51.51, "lon": -0.085 }] },
-      "sources": ["https://www.britannica.com/event/Great-Fire-of-London", "https://en.wikipedia.org/wiki/Great_Fire_of_London"]
+      "onScreenText": [
+        "Pudding Lane, 1666"
+      ],
+      "templateProps": {
+        "place": "Pudding Lane, London"
+      },
+      "geoMap": {
+        "to": {
+          "lat": 51.51,
+          "lon": -0.085,
+          "zoom": 6
+        },
+        "highlightCountries": [
+          "United Kingdom"
+        ],
+        "pins": [
+          {
+            "label": "London",
+            "lat": 51.51,
+            "lon": -0.085
+          }
+        ]
+      },
+      "sources": [
+        "https://www.britannica.com/event/Great-Fire-of-London",
+        "https://en.wikipedia.org/wiki/Great_Fire_of_London"
+      ]
     },
     {
       "id": "s3",
@@ -34,10 +80,29 @@
       "narration": "A dry summer and a strong east wind pushed the flames from roof to roof across the narrow streets.",
       "template": "character-bullets",
       "pose": "talking",
-      "onScreenText": ["Dry summer", "Strong east wind"],
-      "templateProps": { "bullets": ["Dry summer", "Strong east wind"] },
-      "scene3d": { "environment": "historic-town", "lighting": "golden", "camera": "orbit-left", "props": [], "setPieces": [] },
-      "sources": ["https://www.britannica.com/event/Great-Fire-of-London"]
+      "onScreenText": [
+        "Dry summer",
+        "Strong east wind"
+      ],
+      "templateProps": {
+        "bullets": [
+          "Dry summer",
+          "Strong east wind"
+        ]
+      },
+      "scene3d": {
+        "lighting": "golden",
+        "camera": "orbit-left",
+        "props": [],
+        "setPieces": [],
+        "ground": {
+          "kind": "cobble",
+          "color": "#8C857B"
+        }
+      },
+      "sources": [
+        "https://www.britannica.com/event/Great-Fire-of-London"
+      ]
     },
     {
       "id": "s4",
@@ -45,10 +110,26 @@
       "narration": "The Lord Mayor was slow to pull down houses as firebreaks, so the fire burned for four days and destroyed over thirteen thousand homes.",
       "template": "stat-pop",
       "pose": "surprised",
-      "onScreenText": ["13,200 homes"],
-      "templateProps": { "value": "13,200", "label": "homes lost" },
-      "scene3d": { "environment": "historic-town", "lighting": "night", "camera": "low-angle-push", "props": [], "setPieces": [] },
-      "sources": ["https://en.wikipedia.org/wiki/Great_Fire_of_London"]
+      "onScreenText": [
+        "13,200 homes"
+      ],
+      "templateProps": {
+        "value": "13,200",
+        "label": "homes lost"
+      },
+      "scene3d": {
+        "lighting": "night",
+        "camera": "low-angle-push",
+        "props": [],
+        "setPieces": [],
+        "ground": {
+          "kind": "cobble",
+          "color": "#8C857B"
+        }
+      },
+      "sources": [
+        "https://en.wikipedia.org/wiki/Great_Fire_of_London"
+      ]
     },
     {
       "id": "s5",
@@ -56,14 +137,22 @@
       "narration": "Follow for one more fact tomorrow.",
       "template": "call-to-action",
       "pose": "idle",
-      "onScreenText": ["Follow for more"],
-      "templateProps": { "text": "Follow for one more fact tomorrow." }
+      "onScreenText": [
+        "Follow for more"
+      ],
+      "templateProps": {
+        "text": "Follow for one more fact tomorrow."
+      }
     }
   ],
   "metadata": {
     "title": "Why London's Great Fire Spread So Fast",
     "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London\n- https://en.wikipedia.org/wiki/Great_Fire-of-London",
-    "hashtags": ["#shorts", "#history", "#london"],
+    "hashtags": [
+      "#shorts",
+      "#history",
+      "#london"
+    ],
     "thumbnailText": "Four days burning"
   }
 }

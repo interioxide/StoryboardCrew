@@ -95,10 +95,19 @@ export function getSkyGradientTexture(zenith: string, horizon: string, nadir: st
   });
 }
 
-export type GroundKind = "asphalt" | "water" | "wood" | "tile" | "cobble";
+export type GroundKind = "asphalt" | "water" | "wood" | "tile" | "cobble" | "sand" | "grass" | "dirt";
 
 /** Real-world metres covered by one ground texture tile (wood: 8 planks of 0.25 m). */
-export const GROUND_TILE_METRES: Record<GroundKind, number> = { wood: 2.0, tile: 2.4, cobble: 1.6, asphalt: 4.0, water: 6.0 };
+export const GROUND_TILE_METRES: Record<GroundKind, number> = {
+  wood: 2.0,
+  tile: 2.4,
+  cobble: 1.6,
+  asphalt: 4.0,
+  water: 6.0,
+  sand: 3.5,
+  grass: 3.0,
+  dirt: 3.0,
+};
 
 const groundCache = new Map<string, { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture | null }>();
 
@@ -186,6 +195,83 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
         ctx.moveTo(0, i);
         ctx.lineTo(w, i);
         ctx.stroke();
+      }
+      return;
+    }
+
+    if (kind === "sand") {
+      // Soft wind-blown sand ripples + subtle warm grain
+      ctx.strokeStyle = "rgba(255,250,235,0.22)";
+      ctx.lineWidth = 5;
+      for (let y = 16; y < h; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(w * 0.28, y - 9, w * 0.68, y + 9, w, y);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(120,85,40,0.12)";
+      ctx.lineWidth = 3;
+      for (let y = 22; y < h; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(w * 0.28, y - 8, w * 0.68, y + 8, w, y);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 160; i++) {
+        const px = hash2(i, 31) * w;
+        const py = hash2(i, 32) * h;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.12)" : "rgba(110,75,35,0.12)";
+        ctx.fillRect(px, py, 3, 3);
+      }
+      return;
+    }
+
+    if (kind === "grass") {
+      // Soft meadow tonal patches + illustrated grass blade tufts
+      for (let i = 0; i < 18; i++) {
+        const cx = hash2(i, 41) * w;
+        const cy = hash2(i, 42) * h;
+        const r = 34 + hash2(i, 43) * 44;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,220,0.08)" : "rgba(15,50,25,0.09)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+      for (let i = 0; i < 70; i++) {
+        const bx = hash2(i, 44) * w;
+        const by = hash2(i, 45) * h;
+        ctx.strokeStyle = i % 3 === 0 ? "rgba(230,255,190,0.24)" : "rgba(15,45,20,0.22)";
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx - 4, by - 11);
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + 4, by - 10);
+        ctx.stroke();
+      }
+      return;
+    }
+
+    if (kind === "dirt") {
+      // Organic packed soil patches + scattered pebbles
+      for (let i = 0; i < 20; i++) {
+        const cx = hash2(i, 51) * w;
+        const cy = hash2(i, 52) * h;
+        const r = 28 + hash2(i, 53) * 42;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,235,205,0.07)" : "rgba(25,15,8,0.1)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 90; i++) {
+        const px = hash2(i, 54) * w;
+        const py = hash2(i, 55) * h;
+        const pr = 2 + hash2(i, 56) * 4.5;
+        ctx.fillStyle = i % 3 === 0 ? "rgba(210,195,175,0.22)" : "rgba(35,22,12,0.24)";
+        ctx.beginPath();
+        ctx.ellipse(px, py, pr, pr * 0.7, hash2(i, 57) * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
       }
       return;
     }
