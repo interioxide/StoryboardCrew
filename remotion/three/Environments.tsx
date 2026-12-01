@@ -186,6 +186,7 @@ const ENV_GROUND: Record<Scene3dSpec["environment"], { color: string; kind: Grou
   riverbank: { color: "#2D4C52", kind: "water" },
   "castle-hall": { color: "#8C7D6B", kind: "cobble" },
   cemetery: { color: "#3A4E38", kind: "asphalt" },
+  custom: { color: "#8C857B", kind: "cobble" },
 };
 
 /** Helper: box mesh with optional procedural texture and a cartoon ink silhouette + crease lines. */
@@ -1113,6 +1114,31 @@ export const Environment3D: React.FC<{
               </mesh>
             </group>
           ))}
+        </group>
+      )}
+
+      {/* Modular blank-canvas custom environment: 100% driven by envPalette + setPieces + props + dressing + practicals */}
+      {environment === "custom" && (
+        <group>
+          {envPalette?.wallColor && (
+            <group position={[0, 0, -8.5]}>
+              <InkBox size={[26, 9.6, 0.5]} position={[0, 4.8, 0]} color={envPalette.wallColor} castShadow={false} />
+              <InkBox size={[26, 0.28, 0.65]} position={[0, 0.14, 0.08]} color={envPalette.groundAccent ?? "#4A433B"} castShadow={false} />
+            </group>
+          )}
+          {!envPalette?.wallColor && envPalette?.waterColor && (
+            <group position={[0, 0, -14]}>
+              <Water3D
+                baseY={-0.12}
+                shallowColor={envPalette.waterColor}
+                deepColor={envPalette.groundAccent ?? "#0B2942"}
+                frame={frame}
+                amp={0.04}
+                foamZ={6.2}
+                foamWidth={64}
+              />
+            </group>
+          )}
         </group>
       )}
       {/* Optional regional flora override (tropical palms for SE Asia / islands, alpine pines for northern/mountain regions) */}

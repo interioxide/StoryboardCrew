@@ -6,7 +6,7 @@ description: "Render a validated script.json and immediately run the automated Q
 
 **Arguments:** `<arguments>` below means the text the owner gave with this skill (empty if none). Expected: videos/<channel>/<slug>/script.json [--force]
 
-**Subagents:** run each role named below as a subagent if your tool can (Claude Code: `.claude/agents/<role>.md`; Antigravity: `.agents/agents/<role>.md`; Codex: `.codex/agents/<role>.toml`, whose `name` uses underscores, e.g. `historical_auditor`). Otherwise read `.claude/agents/<role>.md` and play the role yourself.
+**Subagents:** run each role named below as a subagent if your tool can (Claude Code: `.claude/agents/<role>.md`; Antigravity: `.agents/agents/<role>.md`; Codex: `.codex/agents/<role>.toml`, whose `name` uses underscores, e.g. `visual_auditor`). Otherwise read `.claude/agents/<role>.md` and play the role yourself.
 
 **Questions:** `AskUserQuestion` / `ask_question` means your tool's interactive multiple-choice prompt (Claude Code `AskUserQuestion`, Antigravity `ask_question`). If your tool has none, ask in plain text with numbered options and wait for the answer.
 

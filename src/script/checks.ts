@@ -2,7 +2,7 @@ import type { ChannelConfig } from "../config/channel.js";
 import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
 import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
-import { ScriptJsonSchema, type VideoFormat } from "./scriptJson.js";
+import { ScriptJsonSchema, type VideoFormat, type VideoMode } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
@@ -66,6 +66,13 @@ export function parseBriefDuration(briefMd: string | undefined): number | undefi
   return Number.isInteger(n) && n >= 10 && n <= 3600 ? n : undefined;
 }
 
+/** Parses optional `Mode: documentary | fiction` line from brief.md. */
+export function parseBriefMode(briefMd: string | undefined): VideoMode | undefined {
+  if (!briefMd) return undefined;
+  const m = briefMd.match(/^Mode:\s*(documentary|fiction)\s*$/im);
+  return m ? (m[1]!.toLowerCase() as VideoMode) : undefined;
+}
+
 /** Scales narration time & word limits when a video specifies a custom target duration (defaults to channel.json). */
 export function effectiveLimits(c: ChannelConfig, targetDurationSeconds?: number): { narrationMaxSeconds: number; words: [number, number] } {
   if (!targetDurationSeconds || targetDurationSeconds === 60) {
@@ -90,16 +97,19 @@ function sourcesInResearch(sources: string[], where: string, researchMd: string)
 
 export function checkScriptMd(
   s: ParsedScript,
-  ctx: { channel: ChannelConfig; researchMd: string; targetDurationSeconds?: number; format?: VideoFormat; styleBible?: StyleBible },
+  ctx: { channel: ChannelConfig; researchMd?: string; mode?: VideoMode; targetDurationSeconds?: number; format?: VideoFormat; styleBible?: StyleBible },
 ): string[] {
   const c = ctx.channel;
+  const isFiction = ctx.mode === "fiction";
   const errs: string[] = [...checkHookText(s.hook)];
   const { words: [wMin, wMax] } = effectiveLimits(c, ctx.targetDurationSeconds);
   const n = countWords(narrationParts(s));
   if (n < wMin || n > wMax) errs.push(`narration is ${n} words; limit ${wMin}–${wMax}`);
-  for (const b of s.beats) {
-    if (b.sources.length === 0) errs.push(`beat ${b.id} has no sources`);
-    errs.push(...sourcesInResearch(b.sources, `beat ${b.id}`, ctx.researchMd));
+  if (!isFiction) {
+    for (const b of s.beats) {
+      if (b.sources.length === 0) errs.push(`beat ${b.id} has no sources`);
+      errs.push(...sourcesInResearch(b.sources, `beat ${b.id}`, ctx.researchMd ?? ""));
+    }
   }
   const { hookSeconds, narrationSeconds, words: measuredWords } = s.checks;
   if (hookSeconds === undefined || narrationSeconds === undefined || measuredWords === undefined || !s.narrationHash) {
@@ -118,7 +128,8 @@ export function checkScriptJson(
     channel: ChannelConfig;
     templates: TemplatesConfig;
     scriptMd: ParsedScript;
-    researchMd: string;
+    researchMd?: string;
+    mode?: VideoMode;
     /** Checks whether a local .glb model exists at assets/models/<id>.glb and is licensed in assets/LICENSES.csv. */
     checkModel?: (modelId: string) => string | null;
     targetDurationSeconds?: number;
@@ -131,10 +142,12 @@ export function checkScriptJson(
     return parsed.error.issues.map(i => `script.json: ${i.path.join(".") || "(root)"}: ${i.message}`);
   const d = parsed.data;
   const { channel: c, templates, scriptMd: md } = ctx;
+  const effectiveMode: VideoMode = d.mode ?? ctx.mode ?? "documentary";
+  const isFiction = effectiveMode === "fiction";
   const targetDur = d.targetDurationSeconds ?? ctx.targetDurationSeconds;
   const errs: string[] = [];
 
-  errs.push(...checkScriptMd(md, { ...ctx, targetDurationSeconds: targetDur, format: d.format }).map(e => `script.md: ${e}`));
+  errs.push(...checkScriptMd(md, { ...ctx, mode: effectiveMode, targetDurationSeconds: targetDur, format: d.format }).map(e => `script.md: ${e}`));
   if (md.status !== "approved") errs.push(`script.md is not approved (Status: ${md.status})`);
   if (d.voice !== c.voice.id) errs.push(`voice "${d.voice}" does not match channel.json voice "${c.voice.id}"`);
 
@@ -169,8 +182,10 @@ export function checkScriptJson(
     if (!templateNames.has(s.template)) errs.push(`scene ${s.id}: unknown template "${s.template}"`);
     else errs.push(...checkTemplateProps(s.template, s.templateProps).map(m => `scene ${s.id}: ${m}`));
     if (!poses.has(s.pose)) errs.push(`scene ${s.id}: unknown pose "${s.pose}"`);
-    if (s.role === "body" && !(s.sources?.length)) errs.push(`scene ${s.id} (body) has no sources`);
-    errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd));
+    if (!isFiction) {
+      if (s.role === "body" && !(s.sources?.length)) errs.push(`scene ${s.id} (body) has no sources`);
+      errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd ?? ""));
+    }
     if (s.role !== "outro" && !s.scene3d && !s.geoMap) {
       errs.push(`scene ${s.id}: must include scene3d or geoMap`);
     }
@@ -304,7 +319,7 @@ export function checkScriptJson(
   if (norm(m.thumbnailText).toLowerCase() === norm(m.title).toLowerCase()) {
     errs.push("metadata.thumbnailText must not repeat metadata.title verbatim (tease the idea instead — see docs/THUMBNAIL_GUIDE.md)");
   }
-  if (!/^Sources:/m.test(m.description)) errs.push('metadata.description needs a "Sources:" list');
+  if (!isFiction && !/^Sources:/m.test(m.description)) errs.push('metadata.description needs a "Sources:" list');
 
   return errs;
 }

@@ -318,3 +318,46 @@ test("warns when a line says someone shouts but no character in the scene is sho
   expect(shoutWarnings([scene("He signed it quietly.", "angry")] as never)).toEqual([]);
   expect(shoutWarnings([scene("They yelled *Guilty!*", "shouting")] as never)).toEqual([]);
 });
+
+test("fiction mode allows script.md and script.json without web sources or research.md", async () => {
+  const { parseBriefMode } = await import("../../src/script/checks.js");
+  expect(parseBriefMode("Mode: fiction\n")).toBe("fiction");
+  expect(parseBriefMode("Mode: documentary\n")).toBe("documentary");
+  expect(parseBriefMode("Topic: Test\n")).toBeUndefined();
+
+  const md = approvedMd();
+  md.beats.forEach(b => { b.sources = []; });
+  expect(checkScriptMd(md, { channel, researchMd: "", mode: "fiction" })).toEqual([]);
+  expect(checkScriptMd(md, { channel, researchMd: "", mode: "documentary" })).not.toEqual([]);
+
+  const j = okJson();
+  j.mode = "fiction";
+  j.scenes.forEach((s: any) => { delete s.sources; });
+  j.metadata.description = "An original story about octopuses.\n\nFollow for more!";
+  expect(checkScriptJson(j, { channel, templates, scriptMd: md, researchMd: "", mode: "fiction" })).toEqual([]);
+});
+
+test("custom modular environment accepts full envPalette and up to 14 setPieces", () => {
+  expect(jsonErrs(j => {
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.scene3d = {
+      environment: "custom",
+      era: "renaissance",
+      lighting: "golden",
+      camera: "dolly-in",
+      envPalette: {
+        skyTop: "#1E3A5F",
+        skyBottom: "#F4B942",
+        groundColor: "#7A5C3E",
+        groundAccent: "#4A3525",
+        wallColor: "#8C7D6B",
+        flora: "tropical",
+      },
+      setPieces: Array.from({ length: 12 }, (_, i) => ({
+        name: `pillar_${i}`,
+        pos: [i - 6, 0, -4],
+        parts: [{ shape: "cylinder", size: [0.3, 2, 0.3], pos: [0, 1, 0], color: "#8C7D6B", material: "stone" }],
+      })),
+    };
+  })).toEqual([]);
+});

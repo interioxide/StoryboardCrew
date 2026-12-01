@@ -38,7 +38,7 @@ test("tool limits follow the Claude tools: line", () => {
   const limits = (role: string) => readFileSync(`.agents/agents/${role}.md`, "utf8");
   expect(limits("scene-reviewer")).toContain("- Run shell commands: **no**");
   expect(limits("scriptwriter")).toContain("- Run shell commands: yes");
-  expect(limits("historical-auditor")).toContain("- Search the web and open pages: yes");
+  expect(limits("visual-auditor")).toContain("- Search the web and open pages: yes");
   expect(limits("qa-reviewer")).toContain("- Create or change files: **no** (report only)");
 });
 

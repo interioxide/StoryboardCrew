@@ -5,9 +5,9 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, parseBriefDuration, sceneWarnings } from "../script/checks.js";
+import { checkScriptMd, checkScriptJson, parseBriefDuration, parseBriefMode, sceneWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
-import type { VideoFormat } from "../script/scriptJson.js";
+import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
@@ -23,6 +23,17 @@ function read(path: string): string {
 function readBriefDuration(dir: string): number | undefined {
   const briefPath = join(dir, "brief.md");
   return existsSync(briefPath) ? parseBriefDuration(readFileSync(briefPath, "utf8")) : undefined;
+}
+
+function readBriefMode(dir: string): VideoMode | undefined {
+  const briefPath = join(dir, "brief.md");
+  return existsSync(briefPath) ? parseBriefMode(readFileSync(briefPath, "utf8")) : undefined;
+}
+
+/** script.json's mode must agree with brief.md Mode: (absent in brief = no claim). */
+export function modeConsistencyErrors(scriptMode: VideoMode, briefM?: VideoMode): string[] {
+  if (briefM === undefined || briefM === scriptMode) return [];
+  return [`script.json mode "${scriptMode}" does not match brief.md Mode: ${briefM}`];
 }
 
 /** script.json must carry the channel brief.md names, and agree with it. */
@@ -46,10 +57,9 @@ export function formatConsistencyErrors(scriptFormat: VideoFormat, briefF?: Vide
   return [`script.json format "${scriptFormat}" does not match brief.md Format: ${FORMAT_LABEL[briefF]}`];
 }
 
-/** All errors for a script.json (reads the sibling script.md and research.md). Throws on unreadable files or bad config. */
+/** All errors for a script.json (reads the sibling script.md and, in documentary mode, research.md). Throws on unreadable files or bad config. */
 export function validateScriptJsonFile(path: string, channelsRoot?: string): string[] {
   const dir = dirname(path);
-  const researchMd = read(join(dir, "research.md"));
   let json: unknown;
   try {
     json = JSON.parse(read(path));
@@ -57,6 +67,14 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     if ((e as Error).message.startsWith("cannot read")) throw e;
     throw new Error(`${path}: not valid JSON (${(e as Error).message})`);
   }
+  const rawMode = (json as { mode?: unknown } | null)?.mode;
+  const briefM = readBriefMode(dir);
+  const scriptMode: VideoMode = rawMode === "fiction" ? "fiction" : "documentary";
+  const effectiveMode: VideoMode = rawMode === "fiction" || rawMode === "documentary" ? scriptMode : (briefM ?? "documentary");
+  const researchPath = join(dir, "research.md");
+  const researchMd = effectiveMode === "fiction"
+    ? (existsSync(researchPath) ? read(researchPath) : "")
+    : read(researchPath);
   const scriptMd = parseScriptMd(read(join(dir, "script.md")));
   const ledger = loadLicenseLedger();
   const licensedPaths = new Set(ledger.map(r => r.file));
@@ -71,6 +89,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   const rawFormat = (json as { format?: unknown } | null)?.format;
   const scriptFormat: VideoFormat = rawFormat === "landscape-16x9" ? "landscape-16x9" : "short-9x16";
   consistency.push(...formatConsistencyErrors(scriptFormat, briefFormat(dir)));
+  consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
   return [...consistency, ...checkScriptJson(json, {
     channel: bundle.channel,
@@ -78,6 +97,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     templates: loadTemplates(),
     scriptMd,
     researchMd,
+    mode: effectiveMode,
     checkModel,
     targetDurationSeconds: readBriefDuration(dir),
   })];
@@ -109,12 +129,17 @@ export function main(argv: string[], deps: ValidateDeps): number {
     const id = resolveChannelId(dir, deps.channelsRoot);
     deps.log(`channel: ${id}`);
     const { channel, styleBible } = loadVideoChannel(dir, deps.channelsRoot);
-    const researchMd = read(join(dir, "research.md"));
+    const mode = readBriefMode(dir) ?? "documentary";
     let errs: string[];
     if (path.endsWith(".md")) {
+      const researchPath = join(dir, "research.md");
+      const researchMd = mode === "fiction"
+        ? (existsSync(researchPath) ? read(researchPath) : "")
+        : read(researchPath);
       errs = checkScriptMd(parseScriptMd(read(path)), {
         channel,
         researchMd,
+        mode,
         targetDurationSeconds: readBriefDuration(dir),
         format: briefFormat(dir),
         styleBible,

@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Make one explainer video for this channel using the unified Three.js (2D articulated characters in 3D environments) + offline geoMap pipeline. Coordinates researcher, scriptwriter, script-auditor, art-director, scene-director, historical-auditor, scene-reviewer, and publisher, stops once for script approval, and ends with a validated videos/<channel>/<slug>/script.json for `npm run video`.
+description: Make one explainer video for this channel using the unified Three.js (2D articulated characters in 3D environments) + offline geoMap pipeline. Coordinates researcher, scriptwriter, script-auditor, art-director, scene-director, visual-auditor, scene-reviewer, and publisher, stops once for script approval, and ends with a validated videos/<channel>/<slug>/script.json for `npm run video`.
 ---
 
 # make-video
@@ -20,7 +20,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 | script-auditor | Independent Script Fact & Clarity Auditor | `.claude/agents/script-auditor.md` | `script-audit.md` |
 | art-director | Art Director + Character Designer | `.claude/agents/art-director.md` | `style-bible.md` |
 | scene-director | Storyboard & Three.js 3D/2D Choreography Director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + `scene3d` / `geoMap` + 2D characters) |
-| historical-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags) | `.claude/agents/historical-auditor.md` | `historical-audit.md` |
+| visual-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags) | `.claude/agents/visual-auditor.md` | `visual-audit.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` | `render/review/review.md` |
 | publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` | `script.json` (`metadata`) + `titles.md` |
 
@@ -29,7 +29,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 - **If your tool can start subagents**, start one per role with the message below and wait for its reply:
   - **Claude Code:** Agent tool, `subagent_type` = the role name (`.claude/agents/<role>.md`).
   - **Antigravity:** `invoke_subagent` with the role name (`.agents/agents/<role>.md`).
-  - **Codex:** ask for the custom agent by its `name`, which uses underscores (`.codex/agents/<role>.toml`, e.g. `historical_auditor`).
+  - **Codex:** ask for the custom agent by its `name`, which uses underscores (`.codex/agents/<role>.toml`, e.g. `visual_auditor`).
   - **Any other tool:** start a subagent and give it the role file's instructions (everything after the `---` header).
   The Antigravity and Codex copies are generated from `.claude/agents/` by `npm run sync-agents`; each starts with a `## Tool limits` list that the role must follow.
 - **If it can't:** play the role yourself. Read the role file fresh, follow it exactly, write only the files it owns, give its short reply, then return to being the coordinator. Don't carry one role's working notes into the next: the files are the hand-off.
@@ -42,15 +42,16 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.md` with `Status: draft` → step 3 (approval)
   - `script.md` with `Status: approved` and no `style-bible.md` → step 4a (art-director)
   - `script.md` with `Status: approved`, `style-bible.md` present, and no `script.json` → step 4b (scene-director)
-  - `script.json` without `historical-audit.md` → step 4c (historical audit)
+  - `script.json` without `visual-audit.md` → step 4c (historical audit)
   - `script.json` without `render/review/review.md` → step 5 (contact-sheet review)
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` and a `titles.md` without a `Chosen:` line → step 6b (ask for the title)
   - `script.json` with `metadata` → step 7 (validate)
-- Otherwise the arguments are the topic (optionally including `--channel <id>`, `--voice <engine>:<id>`, `--format 9:16` or `--format 16:9`, `--duration <seconds>`, and `--host` to enable the optional cartoon host character).
+- Otherwise the arguments are the topic (optionally including `--fiction`, `--channel <id>`, `--voice <engine>:<id>`, `--format 9:16` or `--format 16:9`, `--duration <seconds>`, and `--host` to enable the optional cartoon host character).
   - **Always ask which channel first:** unless `--channel <id>` was passed or only one folder exists under `channels/`, ask with `AskUserQuestion` / `ask_question`: **"Which channel is this video for?"** One option per folder in `channels/` (each holds a `channel.json`), labelled `<channel.name> — <English|Tagalog> (<id>)` from that file's `channel.name` and `channel.language`; the default from `channels/index.json` goes first, marked `(Default)`. Asked on every new video.
   - **Then ask for the voice:** unless `--voice <engine>:<id>` was passed, ask **"Which voice should narrate this video?"** with the same interactive prompt. First option: `(Recommended) <voice.id> — channel default (<engine>)` from the chosen channel's `channel.json` `voice`; then one option per entry in its `voiceOptions` (if any); "Other" takes a free-text `<engine>:<id>[@<speed>]` (engine `kokoro` | `edge-tts` | `elevenlabs`). Warn if the pick doesn't fit the channel's language (Kokoro is English only) and that `elevenlabs` is paid and needs `ELEVENLABS_API_KEY` in `.env`. If the owner keeps the default, don't pass `--voice`.
-  - **Then ask for aspect ratio, duration, and host:** Unless `--format` was explicitly passed, use `ask_question` / `AskUserQuestion` to ask:
+  - **Then ask for story type, aspect ratio, duration, and host:** Unless `--fiction` / `--format` were explicitly passed, use `ask_question` / `AskUserQuestion` to ask:
+    - Story type (skipped on `--resume` or when `--fiction` was passed): `(Recommended) Documentary — fact-checked history/explainer` vs `Fiction — AI-created original story (no web research/sources)`
     - Aspect ratio: `(Recommended) 9:16 — vertical Short` vs `16:9 — landscape (YouTube long-form)` (skipped on `--resume` or when `--format` was passed).
     - Target duration:
       - For `9:16`: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s or 120s — Extended Short` vs `180s — 3-min Deep Dive` *(or custom seconds via Other)*
@@ -63,14 +64,15 @@ Each role's full instructions live in one file. Those files are the single sourc
       - `Suspense / Mystery` — opens with a puzzle or shocking event, builds tension with `[riser]` & `[silence]` before the reveal
       - `Fast-Paced Explainer / Trivia` — punchy, high-energy facts and quick transitions
     Wait for their selection before proceeding.
-  - Run `npm run -s new-video -- --channel <id> [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] "<topic>"` (pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`, and append `Host: yes` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
+  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`, and append `Host: yes` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
 - **The channel and format follow the video:** `--resume <slug>` reads `Channel: <id>` and `Format:` (`16:9` or absent = `9:16`) from `brief.md` and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id. Validate, measure-hook, render and QA read the channel, format, and voice from the video themselves.
 - At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
 Tell the owner the slug and format (`9:16` or `16:9`) in one line.
 
-## 1. Research
-Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<channel>/<slug>/brief.md and write videos/<channel>/<slug>/research.md." Report its one-line angle to the owner.
+## 1. Research (Documentary) — or Skip to Story Creation (Fiction)
+- **If `brief.md` has `Mode: fiction`:** skip `researcher` and `fetch-refs` completely; go straight to Step 2 where `scriptwriter` creates `story.md` (original characters, setting, plot arc, twist, visual cues) and `script.md`.
+- **Otherwise (Documentary):** Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<channel>/<slug>/brief.md and write videos/<channel>/<slug>/research.md." Report its one-line angle to the owner.
 
 Then run `npm run -s fetch-refs -- videos/<channel>/<slug>`. It downloads the reference photo of every real person listed under `## Reference images` in `research.md` into `videos/<channel>/<slug>/refs/`, so the art-director and scene-director style real people from their photo, never from memory.
 - **Exit 0:** go on.
@@ -98,11 +100,11 @@ Show the owner `script.md` as plain text: the hook, each beat with its sources, 
 After approval, the narration is frozen.
 
 ## 4. Art Direction & Three.js Storyboarding
-- **4a. Art Direction & Character Sheets:** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.md, videos/<channel>/<slug>/research.md, and channels/<id>/channel.json. Lock the 3D environment palette, lighting arc, and 2D character design specs in videos/<channel>/<slug>/style-bible.md."
-- **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json."
-- **4c. Historical Audit & Automatic Re-Illustration Loop:** Run the **historical-auditor** role (`.claude/agents/historical-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit everything the viewer sees in videos/<channel>/<slug>/script.json and style-bible.md against research.md and sources you open, and write videos/<channel>/<slug>/historical-audit.md."
-  - If `historical-audit.md` has `Status: FIX` **or** any fixable `LIMITATION` item (items resolvable via `characters[].appearance`, `flagSpec`, `envPalette`, or `setPieces`), **automatically** run the **art-director** role in **Re-Illustration Mode** (no owner approval needed): "Slug: <slug>. Channel: <id> (channels/<id>/). Re-Illustration Mode: read videos/<channel>/<slug>/historical-audit.md, research.md, style-bible.md, and script.json. Dynamically re-illustrate every WRONG and fixable LIMITATION item by patching `style-bible.md` and the visual fields of `script.json` (`characters[].appearance`, `palette`, `flagSpec`, `envPalette`, `setPieces`, `lighting`, `dressing`) without modifying narration, shots, camera, choreography, sources, or metadata."
-  - Run `npm run -s validate -- videos/<channel>/<slug>/script.json`, then re-run **historical-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
+- **4a. Art Direction & Character Sheets:** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.md, videos/<channel>/<slug>/research.md (or story.md in fiction mode), and channels/<id>/channel.json. Lock the 3D environment palette, lighting arc, and 2D character design specs in videos/<channel>/<slug>/style-bible.md."
+- **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json (include \"mode\": \"fiction\" and omit body sources when brief.md has Mode: fiction)."
+- **4c. Historical Audit & Automatic Re-Illustration Loop (Documentary only — skip when `brief.md` has `Mode: fiction`):** Run the **visual-auditor** role (`.claude/agents/visual-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit everything the viewer sees in videos/<channel>/<slug>/script.json and style-bible.md against research.md and sources you open, and write videos/<channel>/<slug>/visual-audit.md."
+  - If `visual-audit.md` has `Status: FIX` **or** any fixable `LIMITATION` item (items resolvable via `characters[].appearance`, `flagSpec`, `envPalette`, or `setPieces`), **automatically** run the **art-director** role in **Re-Illustration Mode** (no owner approval needed): "Slug: <slug>. Channel: <id> (channels/<id>/). Re-Illustration Mode: read videos/<channel>/<slug>/visual-audit.md, research.md, style-bible.md, and script.json. Dynamically re-illustrate every WRONG and fixable LIMITATION item by patching `style-bible.md` and the visual fields of `script.json` (`characters[].appearance`, `palette`, `flagSpec`, `envPalette`, `setPieces`, `lighting`, `dressing`) without modifying narration, shots, camera, choreography, sources, or metadata."
+  - Run `npm run -s validate -- videos/<channel>/<slug>/script.json`, then re-run **visual-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
   - Show the owner any `## Narration / research issues` it lists. The narration stays frozen unless the owner asks to change it (then set `script.md` back to `Status: draft` and return to step 3).
 
 ## 5. Contact-Sheet Visual Review

@@ -396,6 +396,7 @@ export const SCENE_ENVIRONMENTS = [
   "historic-town", "data-center", "diner", "map-ocean", "stage",
   "beach", "palace", "flooded-street", "mountain", "fantasy",
   "basilica", "dungeon", "riverbank", "castle-hall", "cemetery",
+  "custom",
 ] as const;
 
 export const SCENE_ERAS = [
@@ -436,7 +437,7 @@ export const Scene3dSchema = z.object({
   /** Historical era visual treatment & anachronism-check target (ancient/medieval/renaissance/early-modern/vintage/modern/futuristic). */
   era: z.enum(SCENE_ERAS).optional(),
   props: z.array(Prop3dSchema).max(12).default([]),
-  setPieces: z.array(SetPieceSchema).max(8).default([]),
+  setPieces: z.array(SetPieceSchema).max(14).default([]),
   /** Up to 4 practical lights (lamp, flashlight, window, door-crack, screen). */
   practicals: z.array(PracticalLightSchema).max(4).optional(),
   /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
@@ -519,6 +520,7 @@ export const SceneSchema = z.object({
 });
 
 export type VideoFormat = "short-9x16" | "landscape-16x9";
+export type VideoMode = "documentary" | "fiction";
 
 export const ScriptJsonSchema = z.object({
   version: z.literal(1),
@@ -526,6 +528,8 @@ export const ScriptJsonSchema = z.object({
   /** Channel this video belongs to (channels/<id>/). Omitted = the default channel. */
   channel: z.string().regex(CHANNEL_ID_RE).optional(),
   topic: z.string().min(1),
+  /** Story mode: "documentary" (default, fact-checked with web sources) or "fiction" (AI-created original story, no web sources required). */
+  mode: z.enum(["documentary", "fiction"]).optional(),
   format: z.enum(["short-9x16", "landscape-16x9"]).default("short-9x16"),
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),

@@ -21,7 +21,7 @@ you: /make-video "the Great Fire of London"
  ├─ scene-director    splits the script into shots: template, camera, on-screen text, optional geoMap
  ├─ animator          poses, expressions and motion cues on the stressed words
  ├─ motion-graphics   offline world maps (geoMap), timelines, counters, comparisons, icons
- ├─ historical-auditor fact-checks wardrobe, props, sets, places and flags against sources
+ ├─ visual-auditor fact-checks wardrobe, props, sets, places and flags against sources
  ├─ scene-reviewer    3D: checks a contact sheet of every scene against its spoken line
  ├─ audio-engineer    pronunciation, voice chain, sound effects, music ducking
  ├─ publisher         title, description with sources, hashtags, thumbnail text
@@ -61,7 +61,7 @@ Each role is a plain Markdown file in `.claude/agents/`. That's where Claude Cod
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
 | script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, clear storytelling |
-| historical-auditor | Fact-checks everything on screen (wardrobe, hair, props, sets, locations, map places, flags, era) against `research.md` and sources it opens; also works on videos already made (`/historical-audit videos/<channel>/<slug>`) |
+| visual-auditor | Fact-checks everything on screen (wardrobe, hair, props, sets, locations, map places, flags, era) against `research.md` and sources it opens; also works on videos already made (`/visual-audit videos/<channel>/<slug>`) |
 | publisher | Title, description with sources, hashtags, thumbnail text |
 | qa-reviewer | Runs `npm run qa` and reviews the video like a viewer: hook, dead stretches, loop seam |
 
