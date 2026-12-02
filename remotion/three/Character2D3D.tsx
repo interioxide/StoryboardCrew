@@ -5,9 +5,9 @@ import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js"
 import { billboardYaw, blinkOffset, bodyProportions, EYE_HEIGHT_2D, gazeOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
-import { hoseLimbPoints, ribbonOutline } from "../lib/hoseLimb";
+import { hoseLimbPoints } from "../lib/hoseLimb";
 import { isBlinking } from "../lib/motion";
-import { ribbonGeometry } from "./ribbonCache";
+import { ribbonStripGeometry } from "./ribbonCache";
 import {
   DynamicAccessoriesLayer,
   DynamicCustomAccentsLayer,
@@ -52,7 +52,7 @@ const SpectacleLens2D: React.FC<{
         <meshBasicMaterial color="#E0F2FE" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
       <mesh geometry={rimGeo}>
-        <meshStandardMaterial color={INK} roughness={0.9} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={INK} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );
@@ -332,15 +332,15 @@ const HoseLimb: React.FC<{
   // Shared LRU-cached geometry (disposed on eviction) instead of a new, never-disposed one per pose.
   const key = `${root[0]},${root[1]},${r1},${r2},${upperLen},${lowerLen}`;
   const pts = () => hoseLimbPoints(root, r1, r2, upperLen, lowerLen);
-  const fillGeo = ribbonGeometry(`${key},${width}`, () => ribbonOutline(pts(), width));
-  const inkGeo = ribbonGeometry(`${key},${width + OUTLINE_PAD * 2}`, () => ribbonOutline(pts(), width + OUTLINE_PAD * 2));
+  const fillGeo = ribbonStripGeometry(`${key},${width}`, pts, width);
+  const inkGeo = ribbonStripGeometry(`${key},${width + OUTLINE_PAD * 2}`, pts, width + OUTLINE_PAD * 2);
   return (
     <group position={[0, 0, z]}>
-      <mesh geometry={inkGeo} position={[0, 0, -0.006]} castShadow>
-        <meshStandardMaterial color={INK} roughness={0.95} side={THREE.DoubleSide} />
+      <mesh geometry={inkGeo} position={[0, 0, -0.006]} castShadow={false}>
+        <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
       </mesh>
       <mesh geometry={fillGeo} castShadow>
-        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
+        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
     </group>
   );

@@ -10,7 +10,7 @@ import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
 export const INK = "#1D1D1F";
 export const OUTLINE_PAD = 0.042;
 /** Z offset of a 2D part's ink silhouette behind its fill. Keep sibling outlined layers spaced by > |OUTLINE_Z| to prevent Z-fighting. */
-export const OUTLINE_Z = -0.003;
+export const OUTLINE_Z = -0.004;
 
 export function makeRoundedRectShape(w: number, h: number, r: number): THREE.Shape {
   const hw = w / 2;
@@ -56,8 +56,8 @@ export const Flat2DPart: React.FC<{
   return (
     <group position={position} rotation={[0, 0, rotationZ]}>
       {inkGeo && (
-        <mesh geometry={inkGeo} position={[0, 0, OUTLINE_Z]} castShadow={castShadow}>
-          <meshStandardMaterial color={INK} roughness={0.95} side={THREE.DoubleSide} />
+        <mesh geometry={inkGeo} position={[0, 0, OUTLINE_Z]} castShadow={false}>
+          <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
         </mesh>
       )}
       <mesh geometry={fillGeo} castShadow={castShadow}>
@@ -69,8 +69,8 @@ export const Flat2DPart: React.FC<{
           metalness={0.02}
           side={THREE.DoubleSide}
           polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
         />
       </mesh>
     </group>
@@ -93,8 +93,8 @@ export const Shape2DPart: React.FC<{
   return (
     <group position={position} rotation={[0, 0, rotationZ]}>
       {outline && (
-        <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outlineScale[0], outlineScale[1], 1]} castShadow={castShadow}>
-          <meshStandardMaterial color={INK} roughness={0.95} side={THREE.DoubleSide} />
+        <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outlineScale[0], outlineScale[1], 1]} castShadow={false}>
+          <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
         </mesh>
       )}
       <mesh geometry={geo} castShadow={castShadow}>
@@ -106,8 +106,8 @@ export const Shape2DPart: React.FC<{
           metalness={0.02}
           side={THREE.DoubleSide}
           polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
         />
       </mesh>
     </group>
@@ -372,27 +372,27 @@ export const DynamicHairLayer: React.FC<{
       {s === "spiky" && (
         <>
           <Flat2DPart w={0.86} h={0.28} r={0.12} color={col} position={[0, 0.04, 0]} />
-          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[-0.22, 0.18, 0.002]} rotationZ={0.3} />
-          <Flat2DPart w={0.16} h={0.3} r={0.04} color={col} position={[0, 0.22, 0.002]} />
-          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[0.22, 0.18, 0.002]} rotationZ={-0.3} />
+          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[-0.22, 0.18, 0.006]} rotationZ={0.3} />
+          <Flat2DPart w={0.16} h={0.3} r={0.04} color={col} position={[0, 0.22, 0.006]} />
+          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[0.22, 0.18, 0.006]} rotationZ={-0.3} />
         </>
       )}
       {s === "short" && (
         <>
           <Flat2DPart w={0.86} h={0.31} r={0.14} color={col} position={[0, 0.05, 0]} />
-          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[-0.37, -0.14, -0.004]} />
-          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[0.37, -0.14, -0.004]} />
+          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[-0.37, -0.14, -0.006]} />
+          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[0.37, -0.14, -0.006]} />
         </>
       )}
       {s === "slick" && (
         <>
           {/* Refined side-parted swept silhouette with tapered temples and subtle sheen */}
           <Flat2DPart w={0.84} h={0.22} r={0.11} color={col} position={[0, 0.02, 0]} />
-          <Flat2DPart w={0.58} h={0.18} r={0.09} color={col} position={[-0.08, 0.08, 0.002]} rotationZ={-0.06} />
-          <Flat2DPart w={0.24} h={0.12} r={0.06} color={col} outline={false} position={[0.25, 0.05, 0.003]} rotationZ={0.12} />
-          <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.1, 0.006]} rotationZ={-0.06} />
-          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[-0.37, -0.13, -0.004]} />
-          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[0.37, -0.13, -0.004]} />
+          <Flat2DPart w={0.58} h={0.18} r={0.09} color={col} position={[-0.08, 0.08, 0.006]} rotationZ={-0.06} />
+          <Flat2DPart w={0.24} h={0.12} r={0.06} color={col} outline={false} position={[0.25, 0.05, 0.008]} rotationZ={0.12} />
+          <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.1, 0.01]} rotationZ={-0.06} />
+          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[-0.37, -0.13, -0.006]} />
+          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[0.37, -0.13, -0.006]} />
         </>
       )}
     </group>
@@ -1277,8 +1277,8 @@ const SingleCustomAccent: React.FC<{ accent: CharacterCustomAccentSpec }> = ({ a
               rotation={[0, 0, rotZ + ri * stepRotZ]}
             >
               {outline && !isTransparent && (
-                <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outScaleX, outScaleY, 1]} castShadow>
-                  <meshStandardMaterial color={strokeCol} roughness={0.95} side={THREE.DoubleSide} />
+                <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outScaleX, outScaleY, 1]} castShadow={false}>
+                  <meshBasicMaterial color={strokeCol} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
                 </mesh>
               )}
               <mesh geometry={geo} castShadow={!isTransparent}>
@@ -1293,8 +1293,8 @@ const SingleCustomAccent: React.FC<{ accent: CharacterCustomAccentSpec }> = ({ a
                   metalness={0.02}
                   side={THREE.DoubleSide}
                   polygonOffset
-                  polygonOffsetFactor={-1}
-                  polygonOffsetUnits={-1}
+                  polygonOffsetFactor={-2}
+                  polygonOffsetUnits={-2}
                 />
               </mesh>
             </group>
