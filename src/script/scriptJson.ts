@@ -8,7 +8,7 @@ export const CHANNEL_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 export const ActorExpressionSchema = z.enum([
   "neutral", "happy", "surprised", "worried", "determined", "angry",
   "curious", "shocked", "mind_blown", "thinking", "smug", "laughing",
-  "disgusted", "scared", "sad", "suspicious", "sleepy", "excited", "deadpan",
+  "disgusted", "scared", "terrified", "sad", "crying", "suspicious", "sleepy", "excited", "deadpan",
   "eyes_closed", "dead", "shouting",
 ]);
 

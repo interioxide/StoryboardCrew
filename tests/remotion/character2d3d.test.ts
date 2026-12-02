@@ -302,3 +302,19 @@ test("combat/social actions, action-relative timing, directional reachDir, and w
   const jolted = camera3dPose("static", 15, 90, 0, { handheld: 0, impactJolt: 0.85 });
   expect(Math.hypot(jolted.pos[0] - calm.pos[0], jolted.pos[1] - calm.pos[1])).toBeGreaterThan(0.05);
 });
+
+test("terrified and crying expressions evaluate distinct brows, open mouths, and shoulder postures", () => {
+  const base = { role: "citizen", expression: "neutral", action: "standing", prop: "none", position: "center" } as CharacterSpec;
+  const terrified = evaluateActorPose(evaluateActor3d({ ...base, expression: "terrified" }, 30, 90, 30), 1.0, false);
+  expect(terrified.eyeHeight).toBeGreaterThan(0.14);
+  expect(terrified.browLiftY).toBeGreaterThan(0.04);
+  expect(terrified.mouthOpen).toBe(true);
+  expect(terrified.mouthMood).toBe("open");
+  expect(terrified.shoulderLift).toBeGreaterThan(0.04);
+
+  const crying = evaluateActorPose(evaluateActor3d({ ...base, expression: "crying" }, 30, 90, 30), 1.0, false);
+  expect(crying.browTilt).toBeLessThan(-0.25);
+  expect(crying.mouthOpen).toBe(true);
+  expect(crying.mouthMood).toBe("frown");
+  expect(crying.shoulderLift).toBeLessThan(-0.02);
+});

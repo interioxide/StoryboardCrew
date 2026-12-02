@@ -454,13 +454,52 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
         </mesh>
       );
     }
-    case "tears":
+    case "tears": {
+      // Animated glossy cartoon teardrops streaming down both cheeks (staggered 2 drops per eye + watery lower-lid pool)
+      const drops = [
+        { side: -1, phase: 0.0, size: 0.14 },
+        { side: -1, phase: 0.52, size: 0.115 },
+        { side: 1, phase: 0.22, size: 0.14 },
+        { side: 1, phase: 0.74, size: 0.115 },
+      ];
       return (
-        <>
-          <Blob pos={[-0.17, 0.3]} geo={<planeGeometry args={[0.05, 0.2]} />} color="#60A5FA" />
-          <Blob pos={[0.17, 0.3]} geo={<planeGeometry args={[0.05, 0.2]} />} color="#60A5FA" />
-        </>
+        <group position={[0, 0, Z + 0.012]}>
+          {/* Glistening tear pools along lower eyelids */}
+          <mesh position={[-0.17, 0.39, 0]}>
+            <planeGeometry args={[0.11, 0.032]} />
+            <meshBasicMaterial color="#BAE6FD" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <mesh position={[0.17, 0.39, 0]}>
+            <planeGeometry args={[0.11, 0.032]} />
+            <meshBasicMaterial color="#BAE6FD" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          {/* Streaming cartoon teardrops */}
+          {drops.map((d, i) => {
+            const cycle = ((frame * 0.038 + d.phase) % 1);
+            const x = d.side * (0.175 + Math.sin(cycle * Math.PI) * 0.025);
+            const y = 0.38 - cycle * 0.34;
+            const op = cycle < 0.12 ? cycle / 0.12 : cycle > 0.78 ? (1 - cycle) / 0.22 : 1;
+            const stretchY = 1 + Math.sin(cycle * Math.PI) * 0.16;
+            return (
+              <mesh
+                key={i}
+                position={[x, y, 0.004 + i * 0.001]}
+                scale={[1 / Math.sqrt(stretchY), stretchY, 1]}
+              >
+                <planeGeometry args={[d.size, d.size * 1.2]} />
+                <meshBasicMaterial
+                  map={sweatDropTexture()}
+                  transparent
+                  opacity={Math.max(0, Math.min(1, op))}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
+              </mesh>
+            );
+          })}
+        </group>
       );
+    }
     case "shock_lines":
       return (
         <>

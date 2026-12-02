@@ -681,6 +681,16 @@ function faceFor(e: ActorExpression): Face {
       f.browTilt = -0.22;
       f.browLiftY = 0.015;
       break;
+    case "crying":
+      f.browTilt = -0.32;
+      f.browLiftY = 0.025;
+      f.eyeHeight = 0.095;
+      break;
+    case "terrified":
+      f.browTilt = -0.3;
+      f.browLiftY = 0.055;
+      f.eyeHeight = 0.148;
+      break;
     case "surprised":
     case "shocked":
     case "mind_blown":
@@ -709,6 +719,10 @@ function faceFor(e: ActorExpression): Face {
   if (e === "shouting") {
     // Resting value only; the yelling mouth is animated in evaluateActorPose.
     Object.assign(f, { mouthWidth: 0.21, mouthHeight: 0.14, mouthOpen: true, mouthMood: "open" });
+  } else if (e === "terrified") {
+    Object.assign(f, { mouthWidth: 0.17, mouthHeight: 0.115, mouthOpen: true, mouthMood: "open" });
+  } else if (e === "crying") {
+    Object.assign(f, { mouthWidth: 0.21, mouthHeight: 0.095, mouthOpen: true, mouthMood: "frown" });
   } else if (e === "surprised" || e === "shocked" || e === "mind_blown") {
     Object.assign(f, { mouthWidth: 0.13, mouthHeight: 0.085, mouthOpen: true, mouthMood: "open" });
   } else if (e === "laughing" || e === "excited" || e === "happy" || e === "smug") {
@@ -863,12 +877,26 @@ export function evaluateActorPose(
     mouthWidth = 0.19 + 0.04 * (1 - Math.abs(yell));
     mouthOpen = true;
     mouthMood = "open";
+  } else if (!talking && state.expression === "terrified" && eb >= 0.5) {
+    // Terrified: trembling open mouth quiver
+    const quiver = Math.sin(tSec * 28) * 0.012;
+    mouthHeight = 0.115 + quiver;
+    mouthWidth = 0.17 - quiver * 0.5;
+    mouthOpen = true;
+    mouthMood = "open";
+  } else if (!talking && state.expression === "crying" && eb >= 0.5) {
+    // Crying: rhythmic sobbing open frown
+    const sob = Math.abs(Math.sin(tSec * 8.5));
+    mouthHeight = 0.085 + sob * 0.03;
+    mouthWidth = 0.21;
+    mouthOpen = true;
+    mouthMood = "frown";
   }
 
   const shoulderLiftFor = (act: ActorAction, exp: ActorExpression): number =>
-    act === "shrug" || act === "shocked" || act === "gasp" || exp === "scared"
+    act === "shrug" || act === "shocked" || act === "gasp" || exp === "scared" || exp === "terrified"
       ? 0.065
-      : act === "collapse" || act === "facepalm" || act === "sigh" || exp === "sad"
+      : act === "collapse" || act === "facepalm" || act === "sigh" || exp === "sad" || exp === "crying"
         ? -0.045
         : 0;
   const shoulderLift = lerp(

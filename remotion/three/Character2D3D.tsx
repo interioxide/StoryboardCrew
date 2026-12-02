@@ -1118,18 +1118,26 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const sclW = eyeShape === "almond" ? 0.15 : eyeShape === "hooded" || eyeShape === "wide" ? 0.138 : 0.13;
               const sclHScale = eyeShape === "almond" ? 0.84 : eyeShape === "hooded" ? 0.88 : eyeShape === "wide" ? 1.14 : 1.0;
               const lidBonus = eyeShape === "hooded" ? 0.14 : eyeShape === "almond" ? 0.06 : eyeShape === "wide" ? -0.08 : 0;
+              const isTerrified = state.expression === "terrified";
+              const isCrying = state.expression === "crying";
               const sclH = blink ? 0.03 : (pose.eyeHeight + 0.025) * sclHScale;
-              const pupH = blink ? 0.022 : Math.max(0.04, pose.eyeHeight * 0.78 * Math.min(1, sclHScale));
-              const wideEye = state.expression === "shocked" || state.expression === "surprised" || state.expression === "scared" || state.expression === "mind_blown";
-              const baseLidFrac = blink ? 0 : wideEye ? 0.08 : pose.browTilt > 0.1 ? 0.34 : 0.22;
+              const pupW = isTerrified ? 0.044 : 0.072;
+              const pupH = blink ? 0.022 : isTerrified ? 0.044 : Math.max(0.04, pose.eyeHeight * 0.78 * Math.min(1, sclHScale));
+              const wideEye = state.expression === "shocked" || state.expression === "surprised" || state.expression === "scared" || state.expression === "mind_blown" || isTerrified;
+              const tremorX = isTerrified ? Math.sin(frame * 1.9 + ex * 5) * 0.008 : 0;
+              const tremorY = isTerrified ? Math.cos(frame * 2.3 + ex * 3) * 0.006 : 0;
+              const baseLidFrac = blink ? 0 : wideEye ? 0.05 : pose.browTilt > 0.1 ? 0.34 : 0.22;
               const lidFrac = blink ? 0 : Math.max(0, Math.min(0.48, baseLidFrac + lidBonus));
               const lidH = sclH * lidFrac;
               return (
                 <group key={ex} position={[ex, 0.46, 0.018]}>
                   <Flat2DPart w={sclW} h={sclH} r={Math.min(sclW / 2, sclH / 2)} color="#FFFFFF" castShadow={false} />
-                  <Flat2DPart w={0.072} h={pupH} r={Math.min(0.036, pupH / 2)} color={INK} outline={false} castShadow={false} position={[blink ? 0 : g.x, blink ? 0 : g.y, 0.004]} />
+                  <Flat2DPart w={pupW} h={pupH} r={Math.min(pupW / 2, pupH / 2)} color={INK} outline={false} castShadow={false} position={[blink ? 0 : g.x + tremorX, blink ? 0 : g.y + tremorY, 0.004]} />
                   {!blink && pose.eyeHeight >= 0.08 && (
-                    <Flat2DPart w={0.022} h={0.022} r={0.011} color="#FFFFFF" outline={false} castShadow={false} position={[g.x + 0.018, g.y + 0.018, 0.008]} />
+                    <Flat2DPart w={isCrying ? 0.032 : 0.022} h={isCrying ? 0.032 : 0.022} r={isCrying ? 0.016 : 0.011} color="#FFFFFF" outline={false} castShadow={false} position={[g.x + tremorX + 0.018, g.y + tremorY + 0.018, 0.008]} />
+                  )}
+                  {isCrying && !blink && (
+                    <Flat2DPart w={sclW * 0.85} h={0.028} r={0.014} color="#BAE6FD" outline={false} castShadow={false} position={[0, -sclH * 0.36, 0.009]} />
                   )}
                   {lidH > 0.01 && (
                     <>
@@ -1287,7 +1295,14 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               );
             })()}
             </group>
-            <FaceFx3D fx={state.fx} frame={frame} />
+            {/* Pale-blue dread wash across upper forehead when terrified */}
+            {state.expression === "terrified" && (
+              <mesh position={[0, 0.62, 0.015]}>
+                <planeGeometry args={[0.74, 0.34]} />
+                <meshBasicMaterial color="#93C5FD" transparent opacity={0.22} side={THREE.DoubleSide} depthWrite={false} />
+              </mesh>
+            )}
+            <FaceFx3D fx={state.fx ?? (state.expression === "crying" ? "tears" : undefined)} frame={frame} />
           </group>
         </group>
         </group>
