@@ -205,6 +205,149 @@ function sparkleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Realistic illustrated cartoon lightbulb with glowing glass bulb, filament, metallic screw base, and light rays. */
+function lightbulbTexture(): THREE.CanvasTexture {
+  const hit = fxTexCache.get("lightbulb");
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    // Soft warm outer halo glow behind the glass bulb
+    const halo = ctx.createRadialGradient(128, 108, 18, 128, 108, 108);
+    halo.addColorStop(0, "rgba(254, 240, 138, 0.72)");
+    halo.addColorStop(0.55, "rgba(250, 204, 21, 0.28)");
+    halo.addColorStop(1, "rgba(250, 204, 21, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(128, 108, 108, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Short radiating light rays around top/sides of the bulb
+    const rayAngles = [-Math.PI * 0.85, -Math.PI * 0.68, -Math.PI * 0.5, -Math.PI * 0.32, -Math.PI * 0.15, Math.PI * 0.02, Math.PI * 0.98];
+    for (const a of rayAngles) {
+      const r0 = 78;
+      const r1 = 104;
+      const x0 = 128 + Math.cos(a) * r0;
+      const y0 = 106 + Math.sin(a) * r0;
+      const x1 = 128 + Math.cos(a) * r1;
+      const y1 = 106 + Math.sin(a) * r1;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = "#FDE047";
+      ctx.stroke();
+    }
+
+    // Bottom electrical contact tip
+    ctx.beginPath();
+    ctx.moveTo(112, 224);
+    ctx.quadraticCurveTo(128, 240, 144, 224);
+    ctx.closePath();
+    ctx.fillStyle = "#475569";
+    ctx.fill();
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+
+    // Metallic threaded screw base (cylinder body + horizontal thread ridges)
+    const baseGrad = ctx.createLinearGradient(98, 184, 158, 184);
+    baseGrad.addColorStop(0, "#94A3B8");
+    baseGrad.addColorStop(0.35, "#E2E8F0");
+    baseGrad.addColorStop(0.75, "#94A3B8");
+    baseGrad.addColorStop(1, "#64748B");
+    ctx.beginPath();
+    ctx.roundRect(98, 182, 60, 44, [6, 6, 12, 12]);
+    ctx.fillStyle = baseGrad;
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+
+    // Screw thread lines across metallic base
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 6;
+    for (const ty of [195, 206, 217]) {
+      ctx.beginPath();
+      ctx.moveTo(100, ty);
+      ctx.lineTo(156, ty - 3);
+      ctx.stroke();
+    }
+
+    // Classic pear-shaped glass bulb silhouette
+    ctx.beginPath();
+    ctx.moveTo(100, 182);
+    ctx.bezierCurveTo(100, 160, 68, 146, 68, 108);
+    ctx.bezierCurveTo(68, 66, 95, 44, 128, 44);
+    ctx.bezierCurveTo(161, 44, 188, 66, 188, 108);
+    ctx.bezierCurveTo(188, 146, 156, 160, 156, 182);
+    ctx.closePath();
+
+    const bulbGrad = ctx.createRadialGradient(118, 94, 8, 128, 114, 82);
+    bulbGrad.addColorStop(0, "#FFFDF0");
+    bulbGrad.addColorStop(0.35, "#FEF08A");
+    bulbGrad.addColorStop(0.75, "#FACC15");
+    bulbGrad.addColorStop(1, "#EAB308");
+    ctx.fillStyle = bulbGrad;
+    ctx.fill();
+
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+
+    // Inner glass stem & glowing tungsten filament coil
+    ctx.strokeStyle = "#B45309";
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(116, 178);
+    ctx.lineTo(112, 122);
+    ctx.moveTo(140, 178);
+    ctx.lineTo(144, 122);
+    ctx.stroke();
+
+    // Filament zigzag coil
+    ctx.strokeStyle = "#EA580C";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(112, 122);
+    ctx.lineTo(118, 108);
+    ctx.lineTo(124, 122);
+    ctx.lineTo(132, 108);
+    ctx.lineTo(138, 122);
+    ctx.lineTo(144, 112);
+    ctx.stroke();
+
+    // Bright white-gold core glow on filament
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Crisp curved glass specular highlight on upper-left of bulb
+    ctx.beginPath();
+    ctx.moveTo(92, 82);
+    ctx.quadraticCurveTo(82, 104, 92, 126);
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(103, 68, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  fxTexCache.set("lightbulb", tex);
+  return tex;
+}
+
 /** Crisp vector cartoon musical note (single eighth ♪ or beamed double eighth ♫) with bold ink outline. */
 export function musicalNoteTexture(variant: "eighth" | "beamed", color: string): THREE.CanvasTexture {
   const key = `note:${variant}:${color}`;
@@ -397,12 +540,17 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
               );
             })
           ) : (
-            <Blob
-              pos={[0, 0]}
-              geo={<circleGeometry args={[0.1, 24]} />}
-              inkGeo={<circleGeometry args={[0.122, 24]} />}
-              color={color}
-            />
+            <mesh
+              position={[0, 0.04, Z + 0.01]}
+              scale={[
+                1 + Math.sin(frame * 0.28) * 0.06,
+                1 + Math.sin(frame * 0.28) * 0.06,
+                1,
+              ]}
+            >
+              <planeGeometry args={[0.34, 0.34]} />
+              <meshBasicMaterial map={lightbulbTexture()} transparent side={THREE.DoubleSide} depthWrite={false} />
+            </mesh>
           )}
         </group>
       );
