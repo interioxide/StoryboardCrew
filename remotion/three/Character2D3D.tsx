@@ -65,7 +65,16 @@ const FIST_ACTIONS = new Set([
   "arrest", "sword_swing", "aim_weapon", "block_shield", "row", "carry",
 ]);
 
-/** Crisp bold-ink illustrated cartoon hand with distinct fingers and thumb ("open" | "point" | "fist"). */
+/**
+ * Crisp bold-ink illustrated cartoon hand with distinct fingers and thumb ("open" | "point" | "fist").
+ *
+ * Coordinate orientation in local forearm space (wrist at top `-Y` = finger direction):
+ * - Base (unmirrored) drawing places the thumb on `-X` (left of canvas) and pinky on `+X`.
+ * - For `side === "left"` (viewer-left arm, `a < 0` raises arm left): `-X` points outward when hanging
+ *   and UP when raised out to the left — matching anatomical palm-forward thumb placement.
+ * - For `side === "right"` (viewer-right arm, `a > 0` raises arm right): mirrored so `+X` has the thumb,
+ *   pointing outward when hanging and UP when raised out to the right.
+ */
 function cartoonHandTexture(shape: "open" | "point" | "fist", color: string, side: "left" | "right"): THREE.CanvasTexture {
   const key = `${shape}:${color}:${side}`;
   const hit = handTexCache.get(key);
@@ -76,7 +85,7 @@ function cartoonHandTexture(shape: "open" | "point" | "fist", color: string, sid
   const ctx = c.getContext("2d");
   if (ctx) {
     ctx.save();
-    if (side === "left") {
+    if (side === "right") {
       ctx.translate(160, 0);
       ctx.scale(-1, 1);
     }
@@ -98,49 +107,47 @@ function cartoonHandTexture(shape: "open" | "point" | "fist", color: string, sid
     };
 
     if (shape === "open") {
-      // Relaxed 4-finger cartoon hand: palm + 4 fanning fingers + inner thumb
-      // Fingers (drawn slightly behind palm base, extending downward in local forearm space)
-      drawCapsule(54, 108, 22, 54, 0.2, color, 10);   // index
-      drawCapsule(76, 118, 23, 60, 0.04, color, 10);  // middle
-      drawCapsule(98, 114, 22, 55, -0.1, color, 10);  // ring
-      drawCapsule(116, 102, 20, 44, -0.26, color, 10); // pinky
+      // Relaxed 4-finger cartoon hand: palm + 4 naturally proportioned fingers (index -> pinky) + thumb on -X
+      drawCapsule(58, 108, 22, 48, 0.12, color, 10);  // index (longest-inner)
+      drawCapsule(78, 114, 22, 54, 0.02, color, 10);  // middle (longest)
+      drawCapsule(97, 110, 21, 48, -0.08, color, 10); // ring
+      drawCapsule(114, 99, 19, 38, -0.2, color, 10);  // pinky (shortest-outer)
 
-      // Rounded palm
+      // Rounded palm aligned cleanly to wrist at top
       ctx.beginPath();
-      ctx.roundRect(42, 34, 80, 66, [28, 28, 32, 32]);
+      ctx.roundRect(44, 26, 78, 66, [28, 28, 30, 30]);
       ctx.fillStyle = color;
       ctx.fill();
       ctx.lineWidth = 11;
       ctx.strokeStyle = INK;
       ctx.stroke();
 
-      // Seamless fill bridge across palm-to-finger knuckles (hides hard seam inside palm)
+      // Seamless fill bridge across palm-to-finger knuckles
       ctx.beginPath();
-      ctx.roundRect(49, 54, 68, 40, 16);
+      ctx.roundRect(51, 52, 65, 36, 15);
       ctx.fillStyle = color;
       ctx.fill();
 
-      // Opposable thumb on inner (left) side
-      drawCapsule(34, 72, 22, 46, 0.68, color, 10);
-      // Smooth thumb base blend into palm
+      // Opposable thumb angled naturally out from upper-mid side of palm (-X)
+      drawCapsule(34, 68, 22, 42, 0.58, color, 10);
       ctx.beginPath();
-      ctx.arc(48, 66, 13, 0, Math.PI * 2);
+      ctx.arc(49, 64, 13, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
 
-      // Subtle curved palm crease for hand readability
+      // Subtle palm crease
       ctx.beginPath();
-      ctx.arc(78, 72, 20, 0.3, 1.85);
+      ctx.arc(79, 68, 18, 0.35, 1.85);
       ctx.lineWidth = 5;
-      ctx.strokeStyle = "rgba(29,29,31,0.28)";
+      ctx.strokeStyle = "rgba(29,29,31,0.26)";
       ctx.stroke();
     } else if (shape === "point") {
-      // Extended pointing index finger along forearm axis + 3 curled fingers + inner thumb
-      drawCapsule(62, 114, 24, 72, 0.06, color, 10); // extended index finger
+      // Extended pointing index finger (thumb-side) + 3 curled fingers (middle/ring/pinky) + tucked thumb
+      drawCapsule(62, 112, 23, 66, 0.04, color, 10); // extended index finger
 
       // Palm
       ctx.beginPath();
-      ctx.roundRect(44, 32, 76, 60, [26, 26, 28, 28]);
+      ctx.roundRect(44, 26, 76, 60, [26, 26, 28, 28]);
       ctx.fillStyle = color;
       ctx.fill();
       ctx.lineWidth = 11;
@@ -149,36 +156,35 @@ function cartoonHandTexture(shape: "open" | "point" | "fist", color: string, sid
 
       // Seamless blend into pointing index finger
       ctx.beginPath();
-      ctx.roundRect(53, 66, 18, 26, 8);
+      ctx.roundRect(53, 62, 18, 26, 8);
       ctx.fillStyle = color;
       ctx.fill();
 
-      // Three curled fingers tucked beside the index finger
-      drawCapsule(85, 86, 21, 30, 0, color, 9.5);
-      drawCapsule(102, 83, 20, 28, -0.05, color, 9.5);
-      drawCapsule(117, 78, 18, 24, -0.1, color, 9.5);
+      // Three curled fingers tucked beside index
+      drawCapsule(84, 83, 21, 29, 0, color, 9.5);
+      drawCapsule(101, 80, 20, 27, -0.05, color, 9.5);
+      drawCapsule(116, 75, 18, 23, -0.1, color, 9.5);
 
-      // Tucked inner thumb across upper palm
-      drawCapsule(46, 74, 22, 40, -0.58, color, 10);
+      // Tucked thumb across palm on -X side
+      drawCapsule(45, 70, 21, 38, -0.52, color, 10);
     } else {
-      // "fist" / grip: compact rounded fist with 4 distinct curled finger segments + wrapped thumb
-      // Palm backing
+      // "fist" / grip: compact rounded fist with 4 curled fingers + wrapped thumb from -X side
       ctx.beginPath();
-      ctx.roundRect(40, 38, 82, 66, [28, 28, 26, 26]);
+      ctx.roundRect(42, 30, 80, 64, [28, 28, 26, 26]);
       ctx.fillStyle = color;
       ctx.fill();
       ctx.lineWidth = 11;
       ctx.strokeStyle = INK;
       ctx.stroke();
 
-      // Four distinct curled fingers along the bottom/front of the fist
-      drawCapsule(54, 92, 22, 32, 0, color, 9.5);
-      drawCapsule(73, 94, 22, 34, 0, color, 9.5);
-      drawCapsule(92, 93, 22, 32, 0, color, 9.5);
-      drawCapsule(110, 88, 20, 28, -0.08, color, 9.5);
+      // Four distinct curled fingers along front/bottom of fist
+      drawCapsule(55, 86, 21, 30, 0, color, 9.5);
+      drawCapsule(74, 88, 21, 32, 0, color, 9.5);
+      drawCapsule(92, 87, 21, 30, 0, color, 9.5);
+      drawCapsule(109, 82, 19, 26, -0.08, color, 9.5);
 
-      // Thumb wrapped horizontally across the curled fingers
-      drawCapsule(60, 74, 46, 22, 0.14, color, 10);
+      // Thumb wrapped across the curled fingers from -X
+      drawCapsule(60, 68, 44, 21, 0.12, color, 10);
     }
     ctx.restore();
   }
@@ -195,10 +201,9 @@ const CartoonHand2D: React.FC<{
   side: "left" | "right";
 }> = ({ shape, color, side }) => {
   const tex = useMemo(() => cartoonHandTexture(shape, color, side), [shape, color, side]);
-  // Slightly shifted downward (-0.04) so the wrist aligns seamlessly with the end of the hose forearm
   return (
-    <mesh position={[0, -0.04, 0.004]}>
-      <planeGeometry args={[0.29, 0.29]} />
+    <mesh position={[0, -0.05, 0.004]}>
+      <planeGeometry args={[0.25, 0.25]} />
       <meshBasicMaterial map={tex} transparent side={THREE.DoubleSide} depthWrite={false} />
     </mesh>
   );
