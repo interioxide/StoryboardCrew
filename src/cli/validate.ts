@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, parseBriefDuration, parseBriefMode, sceneWarnings } from "../script/checks.js";
+import { checkScriptMd, checkScriptJson, parseBriefDuration, parseBriefMode, sceneWarnings, thumbnailWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -165,6 +165,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
       if (json) {
         const [lo, hi] = styleBible?.pacing.words_per_second ?? [2.5, 3.0];
         for (const w of sceneWarnings(json, { wordsPerSecond: (lo + hi) / 2 })) deps.log(`warn scene: ${w}`);
+        for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
       }
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }

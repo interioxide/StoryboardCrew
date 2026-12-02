@@ -30,6 +30,7 @@ export const ActorActionSchema = z.enum([
 export const CharacterFxSchema = z.enum([
   "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
   "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines", "face_flush",
+  "musical_notes",
 ]);
 
 /** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
@@ -521,7 +522,7 @@ export const EnvPaletteSchema = z.object({
 
 export const VFX_3D_KINDS = [
   "explosion", "splash", "lightning", "sparks", "fire", "smoke",
-  "muzzle-flash", "shockwave", "confetti", "particles",
+  "muzzle-flash", "shockwave", "confetti", "particles", "musical-notes",
 ] as const;
 
 /** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
@@ -643,7 +644,7 @@ export const SceneSchema = z.object({
   sources: z.array(z.string()).optional(),
   geoMap: GeoMapSpecSchema.optional(),
   scene3d: Scene3dSchema.optional(),
-  characters: z.array(CharacterSpecSchema).max(16).optional(),
+  characters: z.array(CharacterSpecSchema).max(32).optional(),
   camera: Camera2dSpecSchema.optional(),
   transition: z.enum([
     "match_cut", "character_wipe", "zoom_through", "shape_morph", "iris",

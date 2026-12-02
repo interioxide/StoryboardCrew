@@ -460,3 +460,23 @@ export function shoutWarnings(scenes: { id: string; narration: string; character
   }
   return out;
 }
+
+export const MAX_THUMBNAIL_CHARS_WARN = 22;
+const GENERIC_THUMBNAIL_RE =
+  /^(?:wait,?\s*what|no\s+way|it'?s\s+a\s+lie|nobody\s+knew|the\s+real\s+reason|you\s+won'?t\s+believe|mind\s*blown|shocking\s+truth|did\s+you\s+know|guess\s+why|unbelievable)[?!.\s]*$/i;
+
+/** Non-blocking thumbnail headline warnings: flags > 22 chars (shrinks font on mobile) and generic topic-blind clichés. */
+export function thumbnailWarnings(raw: unknown): string[] {
+  const meta = (raw as { metadata?: { thumbnailText?: unknown } } | null)?.metadata;
+  if (!meta || typeof meta.thumbnailText !== "string") return [];
+  const text = norm(meta.thumbnailText);
+  if (!text) return [];
+  const out: string[] = [];
+  if (text.length > MAX_THUMBNAIL_CHARS_WARN) {
+    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for ≤ 20 chars so it stays large on phones; see docs/THUMBNAIL_GUIDE.md)`);
+  }
+  if (GENERIC_THUMBNAIL_RE.test(text)) {
+    out.push(`thumbnailText "${text}" is a generic filler cliché — anchor it to a specific contrast, number, or twist from the story (see docs/THUMBNAIL_GUIDE.md)`);
+  }
+  return out;
+}

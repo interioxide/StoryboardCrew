@@ -92,11 +92,7 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[] }> = ({ pra
           return (
             <group key={i}>
               <directionalLight position={p.pos} color={color} intensity={0.9 * k} target-position={target} />
-              <mesh position={p.pos}>
-                <planeGeometry args={[1.6, 1.4]} />
-                <meshBasicMaterial color={color} transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} />
-              </mesh>
-              <Glow pos={p.pos} color={color} size={2.6} opacity={0.5} />
+              <Glow pos={p.pos} color={color} size={2.8} opacity={0.38} />
             </group>
           );
         }

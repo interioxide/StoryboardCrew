@@ -418,7 +418,7 @@ export const DynamicHeadwearLayer: React.FC<{
   const kabutoShikoro = useMemo(() => makeKabutoShikoroShape(), []);
 
   return (
-    <group position={[0, 0.78, 0.036]}>
+    <group position={[0, 0.78, 0.04]}>
       {s === "morion" && (
         <>
           {/* True 16th-c. Spanish steel morion: plume + crescent comb crest + domed skull + swept boat-brim (non-overlapping Z planes, all ahead of hair) */}
@@ -962,24 +962,25 @@ export const DynamicAccessoriesLayer: React.FC<{
 }> = ({ accessories, torsoW }) => {
   if (!accessories.length) return null;
   return (
-    <group position={[0, 0, 0.038]}>
+    <group position={[0, 0, 0.044]}>
       {accessories.map((acc, idx) => {
         const col = acc.color ?? "#E6B84C";
         const accent = acc.accentColor ?? "#C83E2B";
+        const zOff = idx * 0.006;
         switch (acc.style) {
           case "necklace":
           case "pendant":
           case "rosary":
           case "medallion":
             return (
-              <group key={idx} position={[0, 0.34, 0]}>
+              <group key={idx} position={[0, 0.34, zOff]}>
                 <Flat2DPart w={0.32} h={0.05} r={0.025} color={col} outline={false} position={[0, 0.06, 0]} />
                 <Flat2DPart w={acc.style === "medallion" ? 0.14 : 0.1} h={acc.style === "rosary" ? 0.18 : 0.12} r={0.04} color={accent} position={[0, -0.05, 0.004]} />
               </group>
             );
           case "scarf":
             return (
-              <group key={idx} position={[0, 0.44, 0]}>
+              <group key={idx} position={[0, 0.44, zOff]}>
                 <Flat2DPart w={0.54} h={0.15} r={0.07} color={col} />
                 <Flat2DPart w={0.14} h={0.38} r={0.05} color={col} position={[0.16, -0.2, 0.004]} rotationZ={-0.12} />
               </group>
@@ -987,11 +988,11 @@ export const DynamicAccessoriesLayer: React.FC<{
           case "brooch":
           case "badge":
             return (
-              <Flat2DPart key={idx} w={0.11} h={0.11} r={0.055} color={col} position={[-0.18, 0.22, 0.004]} />
+              <Flat2DPart key={idx} w={0.11} h={0.11} r={0.055} color={col} position={[-0.18, 0.22, zOff + 0.004]} />
             );
           case "epaulettes":
             return (
-              <group key={idx} position={[0, 0.44, 0.004]}>
+              <group key={idx} position={[0, 0.44, zOff + 0.004]}>
                 <Flat2DPart w={0.22} h={0.09} r={0.03} color={col} position={[-torsoW * 0.42, 0, 0]} />
                 <Flat2DPart w={0.22} h={0.09} r={0.03} color={col} position={[torsoW * 0.42, 0, 0]} />
               </group>
@@ -999,7 +1000,7 @@ export const DynamicAccessoriesLayer: React.FC<{
           case "belt-pouch":
           case "satchel":
             return (
-              <Flat2DPart key={idx} w={acc.style === "satchel" ? 0.24 : 0.16} h={acc.style === "satchel" ? 0.22 : 0.15} r={0.04} color={col} position={[torsoW * 0.36, -0.44, 0.006]} />
+              <Flat2DPart key={idx} w={acc.style === "satchel" ? 0.24 : 0.16} h={acc.style === "satchel" ? 0.22 : 0.15} r={0.04} color={col} position={[torsoW * 0.36, -0.44, zOff + 0.004]} />
             );
           default:
             return null;
@@ -1272,11 +1273,11 @@ const SingleCustomAccent: React.FC<{ accent: CharacterCustomAccentSpec }> = ({ a
           {Array.from({ length: count }, (_, ri) => (
             <group
               key={ri}
-              position={[ox + ri * stepX, oy + ri * stepY, ri * 0.001]}
+              position={[ox + ri * stepX, oy + ri * stepY, ri * 0.0004]}
               rotation={[0, 0, rotZ + ri * stepRotZ]}
             >
               {outline && !isTransparent && (
-                <mesh geometry={geo} position={[0, 0, -0.005]} scale={[outScaleX, outScaleY, 1]} castShadow>
+                <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outScaleX, outScaleY, 1]} castShadow>
                   <meshStandardMaterial color={strokeCol} roughness={0.95} side={THREE.DoubleSide} />
                 </mesh>
               )}
@@ -1322,7 +1323,9 @@ export const DynamicCustomAccentsLayer: React.FC<{
   return (
     <group position={[0, 0, z]}>
       {items.map((a, idx) => (
-        <SingleCustomAccent key={idx} accent={a} />
+        <group key={idx} position={[0, 0, idx * 0.006]}>
+          <SingleCustomAccent accent={a} />
+        </group>
       ))}
     </group>
   );

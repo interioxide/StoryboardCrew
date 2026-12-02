@@ -20,10 +20,43 @@ import {
   DynamicWeaponLayer,
   Flat2DPart,
   INK,
+  makeRoundedRectShape,
   OUTLINE_PAD,
   ShadingContext,
   Shape2DPart,
 } from "./CharacterAppearanceLayers";
+
+/** Hollow spectacle rim + subtle translucent glass tint so eyes, pupils, and blinks remain visible through glasses. */
+const SpectacleLens2D: React.FC<{
+  w: number;
+  h: number;
+  r: number;
+  rimThickness?: number;
+  position?: [number, number, number];
+}> = ({ w, h, r, rimThickness = 0.028, position = [0, 0, 0] }) => {
+  const { rimGeo, glassGeo } = useMemo(() => {
+    const outer = makeRoundedRectShape(w + rimThickness * 2, h + rimThickness * 2, r + rimThickness);
+    const iw = Math.max(0.02, w - rimThickness * 0.4);
+    const ih = Math.max(0.02, h - rimThickness * 0.4);
+    const ir = Math.min(Math.max(0.01, r - rimThickness * 0.2), iw / 2, ih / 2);
+    const hole = new THREE.Path(makeRoundedRectShape(iw, ih, ir).getPoints(16).reverse());
+    outer.holes.push(hole);
+    return {
+      rimGeo: new THREE.ShapeGeometry(outer),
+      glassGeo: new THREE.ShapeGeometry(makeRoundedRectShape(iw, ih, ir)),
+    };
+  }, [w, h, r, rimThickness]);
+  return (
+    <group position={position}>
+      <mesh geometry={glassGeo} position={[0, 0, -0.002]}>
+        <meshBasicMaterial color="#E0F2FE" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={rimGeo}>
+        <meshStandardMaterial color={INK} roughness={0.9} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  );
+};
 
 /** Graceful downward-sweeping tapered whisker (historical Ming/imperial Chinese bāzìhú 八字胡). */
 function makeDroopingWhiskerShape(side: 1 | -1): THREE.Shape {
@@ -732,9 +765,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {ap?.outerwear && <DynamicOuterwearLayer outerwear={ap.outerwear} torsoW={body.torsoW} />}
             {ap?.accessories && <DynamicAccessoriesLayer accessories={ap.accessories} torsoW={body.torsoW} />}
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="behind" z={-0.055} />
-            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="front" z={0.042} />
-            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="back" z={-0.06} />
-            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" z={0.042} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="back" z={-0.065} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" z={0.052} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="front" z={0.06} />
             {/* Waist belt + buckle (omitted on flowing papal/clergy vestments or when dynamic upperClothing supplies its own belt) */}
             {!isPapal && !isClergy && !ap?.upperClothing?.beltColor && (
               <>
@@ -786,8 +819,10 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   !["none", "headband", "laurel-wreath", "cyber-visor"].includes(ap.headwear.style)
                 ) && <DynamicHairLayer hairStyle={ap.hairStyle} fallbackColor={hairColor} />}
                 {ap.headwear && <DynamicHeadwearLayer headwear={ap.headwear} fallbackColor={outfit} />}
-                <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="behind" z={-0.06} />
-                <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="front" z={0.044} />
+                <group position={[0, 0.42, 0]}>
+                  <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="behind" z={-0.06} />
+                  <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="front" z={0.052} />
+                </group>
               </>
             ) : hairStyle !== "bald" && (
               <group position={[0, 0.78, 0.028]}>
@@ -962,14 +997,20 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {effectiveEyewear && effectiveEyewear !== "none" && (
               <group position={[0, 0.46, 0.034]}>
                 {effectiveEyewear === "monocle" ? (
-                  <Flat2DPart w={0.22} h={0.22} r={0.11} color="#E0F2FE" castShadow={false} position={[0.17, 0, 0]} />
+                  <SpectacleLens2D w={0.22} h={0.22} r={0.11} position={[0.17, 0, 0]} />
                 ) : effectiveEyewear === "cyber-visor" ? (
                   <Flat2DPart w={0.78} h={0.18} r={0.06} color="#38BDF8" castShadow={false} position={[0, 0, 0.004]} />
+                ) : effectiveEyewear === "sunglasses" ? (
+                  <>
+                    <Flat2DPart w={0.24} h={0.18} r={0.03} color="#111827" castShadow={false} position={[-0.17, 0, 0]} />
+                    <Flat2DPart w={0.24} h={0.18} r={0.03} color="#111827" castShadow={false} position={[0.17, 0, 0]} />
+                    <Flat2DPart w={0.12} h={0.04} r={0.01} color={INK} outline={false} castShadow={false} position={[0, 0.02, 0.01]} />
+                  </>
                 ) : (
                   <>
-                    <Flat2DPart w={0.24} h={0.18} r={effectiveEyewear === "round" ? 0.09 : 0.03} color={effectiveEyewear === "sunglasses" ? "#111827" : "#E0F2FE"} castShadow={false} position={[-0.17, 0, 0]} />
-                    <Flat2DPart w={0.24} h={0.18} r={effectiveEyewear === "round" ? 0.09 : 0.03} color={effectiveEyewear === "sunglasses" ? "#111827" : "#E0F2FE"} castShadow={false} position={[0.17, 0, 0]} />
-                    <Flat2DPart w={0.12} h={0.04} r={0.01} color={INK} outline={false} castShadow={false} position={[0, 0.02, 0.01]} />
+                    <SpectacleLens2D w={0.24} h={0.18} r={effectiveEyewear === "round" ? 0.09 : 0.03} position={[-0.17, 0, 0]} />
+                    <SpectacleLens2D w={0.24} h={0.18} r={effectiveEyewear === "round" ? 0.09 : 0.03} position={[0.17, 0, 0]} />
+                    <Flat2DPart w={0.12} h={0.036} r={0.012} color={INK} outline={false} castShadow={false} position={[0, 0.02, 0.004]} />
                   </>
                 )}
               </group>

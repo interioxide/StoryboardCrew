@@ -205,6 +205,74 @@ function sparkleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Crisp vector cartoon musical note (single eighth ♪ or beamed double eighth ♫) with bold ink outline. */
+export function musicalNoteTexture(variant: "eighth" | "beamed", color: string): THREE.CanvasTexture {
+  const key = `note:${variant}:${color}`;
+  const hit = fxTexCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    const drawHead = (cx: number, cy: number, rx: number, ry: number, pass: "stroke" | "fill") => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.38);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      if (pass === "stroke") {
+        ctx.lineWidth = 16;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    if (variant === "eighth") {
+      // Outline pass first, then fill pass so ink never slices across the note join
+      for (const pass of ["stroke", "fill"] as const) {
+        ctx.beginPath();
+        ctx.moveTo(62, 92);
+        ctx.lineTo(62, 24);
+        ctx.bezierCurveTo(86, 26, 100, 44, 92, 64);
+        ctx.lineWidth = pass === "stroke" ? 24 : 11;
+        ctx.strokeStyle = pass === "stroke" ? INK : color;
+        ctx.stroke();
+        drawHead(48, 94, 18, 13, pass);
+      }
+    } else {
+      for (const pass of ["stroke", "fill"] as const) {
+        ctx.beginPath();
+        ctx.moveTo(42, 96);
+        ctx.lineTo(42, 32);
+        ctx.lineTo(100, 20);
+        ctx.lineTo(100, 84);
+        ctx.lineWidth = pass === "stroke" ? 22 : 10;
+        ctx.strokeStyle = pass === "stroke" ? INK : color;
+        ctx.stroke();
+        // Thick top beam
+        ctx.beginPath();
+        ctx.moveTo(42, 32);
+        ctx.lineTo(100, 20);
+        ctx.lineWidth = pass === "stroke" ? 28 : 15;
+        ctx.strokeStyle = pass === "stroke" ? INK : color;
+        ctx.stroke();
+        drawHead(30, 98, 16, 12, pass);
+        drawHead(88, 86, 16, 12, pass);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  fxTexCache.set(key, tex);
+  return tex;
+}
+
 /** Cartoon face/head effects in head space (head centre at y 0.42, radius ~0.42). */
 export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({ fx, frame }) => {
   if (!fx) return null;
@@ -271,6 +339,38 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
       return (
         <group position={[0.44, 0.82 + bob, 0.01]} rotation={[0, 0, -0.14]} scale={[1.25, 1.25, 1]}>
           <Glyph glyph="!" color="#EF4444" />
+        </group>
+      );
+    }
+    case "musical_notes": {
+      // Animated musical notes drifting upward and gently swaying from the singer's mouth/head area
+      const notes = [
+        { variant: "eighth" as const, color: "#FFE14D", phase: 0.0, dir: 1, size: 0.24 },
+        { variant: "beamed" as const, color: "#F6B94D", phase: 0.34, dir: -1, size: 0.27 },
+        { variant: "eighth" as const, color: "#F7F4EC", phase: 0.67, dir: 1, size: 0.22 },
+      ];
+      return (
+        <group position={[0, 0, Z + 0.015]}>
+          {notes.map((n, i) => {
+            const cycle = ((frame * 0.022 + n.phase) % 1);
+            const nx = 0.24 * n.dir + Math.sin(cycle * Math.PI * 2 + i) * 0.14 + cycle * 0.22 * n.dir;
+            const ny = 0.42 + cycle * 0.85;
+            const op = cycle < 0.15 ? cycle / 0.15 : cycle > 0.78 ? (1 - cycle) / 0.22 : 1;
+            const sc = 0.75 + Math.sin(cycle * Math.PI) * 0.35;
+            const rot = Math.sin(frame * 0.12 + i * 2) * 0.18;
+            return (
+              <mesh key={i} position={[nx, ny, i * 0.004]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
+                <planeGeometry args={[n.size, n.size]} />
+                <meshBasicMaterial
+                  map={musicalNoteTexture(n.variant, n.color)}
+                  transparent
+                  opacity={Math.max(0, Math.min(1, op))}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
+              </mesh>
+            );
+          })}
         </group>
       );
     }

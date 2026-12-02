@@ -2,8 +2,9 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Vfx3dSpec } from "../../src/script/scriptJson.js";
 import { easeOut } from "../lib/easing";
+import { musicalNoteTexture } from "./FaceFx3D";
 
-const SUSTAINED_KINDS = new Set<Vfx3dSpec["kind"]>(["fire", "smoke", "confetti"]);
+const SUSTAINED_KINDS = new Set<Vfx3dSpec["kind"]>(["fire", "smoke", "confetti", "musical-notes"]);
 const SUSTAINED_MOTIONS = new Set<NonNullable<Vfx3dSpec["motion"]>>(["rise", "fall", "swirl", "stream"]);
 
 function defaultDurationPct(spec: Vfx3dSpec): number {
@@ -418,6 +419,39 @@ const SingleVfx3D: React.FC<{
               );
             })}
             {spec.glow && <pointLight intensity={fade * 3.0} distance={spread * 5} color={c1} />}
+          </group>
+        );
+      })()}
+
+      {spec.kind === "musical-notes" && (() => {
+        const count = spec.count ?? 6;
+        const spread = spec.spread ?? 1.4;
+        const c1 = col ?? "#FFE14D";
+        const c2 = spec.secondaryColor ?? "#F7F4EC";
+        return (
+          <group>
+            {Array.from({ length: count }, (_, i) => {
+              const frac = i / count;
+              const cycle = ((frame * 0.02 + frac + index * 0.17) % 1);
+              const ang = frac * Math.PI * 2 + index * 0.9;
+              const px = Math.cos(ang) * spread * 0.35 + Math.sin(cycle * Math.PI * 2 + i) * 0.24;
+              const pz = Math.sin(ang) * spread * 0.25;
+              const py = cycle * spread * 1.15;
+              const op = (cycle < 0.15 ? cycle / 0.15 : cycle > 0.78 ? (1 - cycle) / 0.22 : 1) * fade;
+              const noteSize = (0.34 + (i % 2) * 0.08) * (0.75 + Math.sin(cycle * Math.PI) * 0.35);
+              const tex = musicalNoteTexture(i % 2 === 0 ? "beamed" : "eighth", i % 2 === 0 ? c1 : c2);
+              return (
+                <sprite key={i} position={[px, py, pz]} scale={[noteSize, noteSize, 1]}>
+                  <spriteMaterial
+                    map={tex}
+                    transparent
+                    opacity={Math.max(0, Math.min(1, op))}
+                    depthWrite={false}
+                  />
+                </sprite>
+              );
+            })}
+            {spec.glow && <pointLight intensity={fade * 2.0} distance={spread * 4} color={c1} />}
           </group>
         );
       })()}
