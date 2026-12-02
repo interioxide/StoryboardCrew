@@ -58,6 +58,152 @@ const SpectacleLens2D: React.FC<{
   );
 };
 
+const handTexCache = new Map<string, THREE.CanvasTexture>();
+
+const FIST_ACTIONS = new Set([
+  "protest", "slam_desk", "celebrate", "celebrating", "charge", "pulling",
+  "arrest", "sword_swing", "aim_weapon", "block_shield", "row", "carry",
+]);
+
+/** Crisp bold-ink illustrated cartoon hand with distinct fingers and thumb ("open" | "point" | "fist"). */
+function cartoonHandTexture(shape: "open" | "point" | "fist", color: string, side: "left" | "right"): THREE.CanvasTexture {
+  const key = `${shape}:${color}:${side}`;
+  const hit = handTexCache.get(key);
+  if (hit) return hit;
+
+  const c = document.createElement("canvas");
+  c.width = c.height = 160;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.save();
+    if (side === "left") {
+      ctx.translate(160, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    const drawCapsule = (x: number, y: number, w: number, h: number, rot = 0, fill = color, lineW = 11) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) / 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = lineW;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    if (shape === "open") {
+      // Relaxed 4-finger cartoon hand: palm + 4 fanning fingers + inner thumb
+      // Fingers (drawn slightly behind palm base, extending downward in local forearm space)
+      drawCapsule(54, 108, 22, 54, 0.2, color, 10);   // index
+      drawCapsule(76, 118, 23, 60, 0.04, color, 10);  // middle
+      drawCapsule(98, 114, 22, 55, -0.1, color, 10);  // ring
+      drawCapsule(116, 102, 20, 44, -0.26, color, 10); // pinky
+
+      // Rounded palm
+      ctx.beginPath();
+      ctx.roundRect(42, 34, 80, 66, [28, 28, 32, 32]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Seamless fill bridge across palm-to-finger knuckles (hides hard seam inside palm)
+      ctx.beginPath();
+      ctx.roundRect(49, 54, 68, 40, 16);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      // Opposable thumb on inner (left) side
+      drawCapsule(34, 72, 22, 46, 0.68, color, 10);
+      // Smooth thumb base blend into palm
+      ctx.beginPath();
+      ctx.arc(48, 66, 13, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      // Subtle curved palm crease for hand readability
+      ctx.beginPath();
+      ctx.arc(78, 72, 20, 0.3, 1.85);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "rgba(29,29,31,0.28)";
+      ctx.stroke();
+    } else if (shape === "point") {
+      // Extended pointing index finger along forearm axis + 3 curled fingers + inner thumb
+      drawCapsule(62, 114, 24, 72, 0.06, color, 10); // extended index finger
+
+      // Palm
+      ctx.beginPath();
+      ctx.roundRect(44, 32, 76, 60, [26, 26, 28, 28]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Seamless blend into pointing index finger
+      ctx.beginPath();
+      ctx.roundRect(53, 66, 18, 26, 8);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      // Three curled fingers tucked beside the index finger
+      drawCapsule(85, 86, 21, 30, 0, color, 9.5);
+      drawCapsule(102, 83, 20, 28, -0.05, color, 9.5);
+      drawCapsule(117, 78, 18, 24, -0.1, color, 9.5);
+
+      // Tucked inner thumb across upper palm
+      drawCapsule(46, 74, 22, 40, -0.58, color, 10);
+    } else {
+      // "fist" / grip: compact rounded fist with 4 distinct curled finger segments + wrapped thumb
+      // Palm backing
+      ctx.beginPath();
+      ctx.roundRect(40, 38, 82, 66, [28, 28, 26, 26]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Four distinct curled fingers along the bottom/front of the fist
+      drawCapsule(54, 92, 22, 32, 0, color, 9.5);
+      drawCapsule(73, 94, 22, 34, 0, color, 9.5);
+      drawCapsule(92, 93, 22, 32, 0, color, 9.5);
+      drawCapsule(110, 88, 20, 28, -0.08, color, 9.5);
+
+      // Thumb wrapped horizontally across the curled fingers
+      drawCapsule(60, 74, 46, 22, 0.14, color, 10);
+    }
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  handTexCache.set(key, tex);
+  return tex;
+}
+
+const CartoonHand2D: React.FC<{
+  shape: "open" | "point" | "fist";
+  color: string;
+  side: "left" | "right";
+}> = ({ shape, color, side }) => {
+  const tex = useMemo(() => cartoonHandTexture(shape, color, side), [shape, color, side]);
+  // Slightly shifted downward (-0.04) so the wrist aligns seamlessly with the end of the hose forearm
+  return (
+    <mesh position={[0, -0.04, 0.004]}>
+      <planeGeometry args={[0.29, 0.29]} />
+      <meshBasicMaterial map={tex} transparent side={THREE.DoubleSide} depthWrite={false} />
+    </mesh>
+  );
+};
+
 /** Graceful downward-sweeping tapered whisker (historical Ming/imperial Chinese bāzìhú 八字胡). */
 function makeDroopingWhiskerShape(side: 1 | -1): THREE.Shape {
   const s = new THREE.Shape();
@@ -668,10 +814,16 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           <group position={[-shoulderX + shoulderShift, 0.82 + pose.shoulderLift, 0.074]} rotation={[0, 0, pose.armLRot]}>
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-arm" z={0.004} />
           </group>
-          <group position={[...limbEnd([-shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armLRot, pose.elbowLRot, 0.34, 0.38), 0.078]}>
-            <Flat2DPart w={0.17} h={0.17} r={0.085} color={handColor} />
-            {ap?.offhand && <DynamicOffhandLayer offhand={ap.offhand} />}
-            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-hand" z={0.022} />
+          <group position={[...limbEnd([-shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armLRot, pose.elbowLRot, 0.34, 0.38), 0.078]} rotation={[0, 0, pose.armLRot + pose.elbowLRot]}>
+            <CartoonHand2D
+              shape={ap?.offhand && ap.offhand.style !== "none" ? "fist" : FIST_ACTIONS.has(state.action) ? "fist" : "open"}
+              color={handColor}
+              side="left"
+            />
+            <group rotation={[0, 0, -(pose.armLRot + pose.elbowLRot)]}>
+              {ap?.offhand && <DynamicOffhandLayer offhand={ap.offhand} />}
+              <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-hand" z={0.022} />
+            </group>
           </group>
 
           {/* Torso (z = 0.0) */}
@@ -786,10 +938,19 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-arm" z={0.004} />
           </group>
           <group position={[...limbEnd([shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armRRot, pose.elbowRRot, 0.34, 0.38), 0.1]} rotation={[0, 0, pose.armRRot + pose.elbowRRot]}>
-            <Flat2DPart w={0.17} h={0.17} r={0.085} color={handColor} />
-            {/* Hand shape: a finger along the forearm for pointing, a thumb out for open palms */}
-            {pose.handR === "point" && <Flat2DPart w={0.05} h={0.16} r={0.025} color={handColor} position={[0, -0.12, -0.012]} />}
-            {pose.handR === "open" && <Flat2DPart w={0.16} h={0.06} r={0.03} color={handColor} position={[0.08, 0.02, -0.012]} rotationZ={0.5} />}
+            <CartoonHand2D
+              shape={
+                pose.handR === "point"
+                  ? "point"
+                  : pose.handR === "open"
+                    ? "open"
+                    : (ap?.weaponOrProp && ap.weaponOrProp.style !== "none") || (spec.prop && spec.prop !== "none") || FIST_ACTIONS.has(state.action)
+                      ? "fist"
+                      : "open"
+              }
+              color={handColor}
+              side="right"
+            />
             <group position={[0, 0, 0.015]} rotation={[0, 0, propCounterRot + pose.propLagRot]}>
               {ap?.weaponOrProp ? <DynamicWeaponLayer weapon={ap.weaponOrProp} /> : <HeldProp2D prop={spec.prop} />}
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
