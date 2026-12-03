@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, computeNeighborClearance, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
 import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
@@ -232,6 +232,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const hasAerialShot =
     AERIAL_INFRA_CAMERAS.has(scene3d.camera) ||
     (scene3d.shots ?? []).some(sh => AERIAL_INFRA_CAMERAS.has(sh.camera));
+  const clearances = computeNeighborClearance(actorStates, pose.pos, pose.lookAt);
 
   return (
     <div style={{ position: "absolute", inset: 0, filter: eraFilter }}>
@@ -293,6 +294,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               actorId={actorKey(c, i)}
               gaze={gaze}
               reachDir={reachDir}
+              clearance={clearances[i]}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}

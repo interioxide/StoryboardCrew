@@ -388,6 +388,10 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 const MAX_SHOT_SECONDS = 3;
 const WIDE_ORBITS = new Set(["orbit-around", "orbit-reveal", "spiral-crane"]);
 const DRONE_CAMERAS = new Set(["drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal"]);
+const ORBIT_CAMERAS = new Set([
+  "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "arc-push", "spiral-crane", "drone-orbit",
+]);
+const MIN_ORBIT_CHAR_GAP = 2.4;
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
 export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {}): string[] {
@@ -413,6 +417,23 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
       let longest = 0;
       for (let k = 1; k < bounds.length; k++) longest = Math.max(longest, bounds[k]! - bounds[k - 1]!);
       if (longest > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${longest.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
+      // Orbit cameras compress apparent horizontal spacing; warn if standing characters are packed < 2.4u apart.
+      const sceneCams = [s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)];
+      if (sceneCams.some(c => ORBIT_CAMERAS.has(c)) && (s.characters?.length ?? 0) >= 2) {
+        const standing = (s.characters ?? []).filter(ch => ch.action !== "carried" && ch.action !== "lying" && ch.action !== "carry");
+        for (let i = 0; i < standing.length; i++) {
+          for (let j = i + 1; j < standing.length; j++) {
+            const a = standing[i]!;
+            const b = standing[j]!;
+            const [ax, az] = groundPoints(a)[0] ?? [0, 0];
+            const [bx, bz] = groundPoints(b)[0] ?? [0, 0];
+            const dist = Math.hypot(bx - ax, bz - az);
+            if (dist < MIN_ORBIT_CHAR_GAP) {
+              out.push(`scene ${s.id}: orbit camera with ${a.id ?? a.role} and ${b.id ?? b.role} only ${dist.toFixed(1)}u apart (space ≥ ${MIN_ORBIT_CHAR_GAP}u so outstretched arms stay clear)`);
+            }
+          }
+        }
+      }
     }
     const pieces = [...(s.scene3d?.setPieces ?? []), ...dressingAsPieces(s.scene3d?.dressing ?? [])];
     if (pieces.length) {

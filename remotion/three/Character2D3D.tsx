@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, blinkOffset, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
+import { billboardYaw, blinkOffset, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, characterShading, evaluateActor3d, evaluateActorPose, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints } from "../lib/hoseLimb";
@@ -582,11 +582,13 @@ export type Character2D3DProps = {
   mouthShape?: string;
   /** Horizontal reach direction for directional actions like `carry` (-1 = left, +1 = right). */
   reachDir?: -1 | 1;
+  /** Camera-space neighbor clearance for depth separation and outward arm-reach damping during orbits. */
+  clearance?: NeighborClearance;
 };
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1,
+  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
@@ -595,7 +597,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const isLaughing = state.expression === "laughing";
   const laughEyeGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(0.145, 0.065, 0.028)), []);
   const tSec = isDead ? 0 : frame / Math.max(1, fps);
-  const pose = evaluateActorPose(state, tSec, talking && !isDead, mouthShape, reachDir);
+  const pose = evaluateActorPose(state, tSec, talking && !isDead, mouthShape, reachDir, clearance);
   const base = ROLE_COLORS[spec.role];
   const ap = spec.appearance;
   const skin = ap?.facialFeatures?.skinTone ?? spec.palette?.skin ?? base.skin;
@@ -700,9 +702,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   // Carried bodies render slightly forward (+Z) so they sit in the carriers' arms, never behind their chests
   const poseZOffset = state.action === "carried" ? 0.14 : 0;
 
+  const [depthDx, depthDz] = clearance?.depthNudge ?? [0, 0];
+
   return (
     <ShadingContext.Provider value={shading}>
-    <group position={[state.x, 0, state.z]}>
+    <group position={[state.x + depthDx, 0, state.z + depthDz]}>
       {/* Subtle grounded shoe contact shadow — or animated surface water ripples when swimming */}
       {state.moveMode === "swim" ? (
         <group position={[0, 0.04, 0]}>

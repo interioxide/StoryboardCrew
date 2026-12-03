@@ -780,6 +780,87 @@ export function blinkOffset(key: string): number {
   return (h >>> 0) % 90;
 }
 
+export type NeighborClearance = {
+  /** Camera-space horizontal distance to the nearest overlapping neighbor on the character's left (Infinity if clear). */
+  gapL: number;
+  /** Camera-space horizontal distance to the nearest overlapping neighbor on the character's right (Infinity if clear). */
+  gapR: number;
+  /** Smooth world [dx, dz] depth offset along the camera forward axis so adjacent 2D billboards never slice through each other. */
+  depthNudge: [number, number];
+};
+
+/**
+ * Computes per-character camera-space horizontal neighbor gaps and smooth depth separation nudges
+ * so billboarded 2D characters never slice through each other or poke outstretched arms into a
+ * neighbor's torso during orbit camera moves.
+ */
+export function computeNeighborClearance(
+  actors: ReadonlyArray<Pick<Actor3dState, "x" | "z" | "action">>,
+  cameraPos: [number, number, number],
+  cameraLookAt: [number, number, number],
+): NeighborClearance[] {
+  const n = actors.length;
+  const out: NeighborClearance[] = Array.from({ length: n }, () => ({
+    gapL: Infinity,
+    gapR: Infinity,
+    depthNudge: [0, 0] as [number, number],
+  }));
+  if (n < 2) return out;
+
+  const rawFx = cameraLookAt[0] - cameraPos[0];
+  const rawFz = cameraLookAt[2] - cameraPos[2];
+  const fLen = Math.hypot(rawFx, rawFz);
+  const fwdX = fLen > 1e-4 ? rawFx / fLen : 0;
+  const fwdZ = fLen > 1e-4 ? rawFz / fLen : -1;
+  // Right-handed camera-right in XZ (forward × [0,1,0]): when fwd=[0,-1], right=[+1,0].
+  const rightX = -fwdZ;
+  const rightZ = fwdX;
+
+  const proj = actors.map(a => ({
+    r: a.x * rightX + a.z * rightZ,
+    d: (a.x - cameraPos[0]) * fwdX + (a.z - cameraPos[2]) * fwdZ,
+    skip: a.action === "carried" || a.action === "lying",
+  }));
+
+  const depthShift = new Array<number>(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    if (proj[i]!.skip) continue;
+    for (let j = i + 1; j < n; j++) {
+      if (proj[j]!.skip) continue;
+      const dr = proj[j]!.r - proj[i]!.r;
+      const absDr = Math.abs(dr);
+      const dd = proj[j]!.d - proj[i]!.d;
+      const absDd = Math.abs(dd);
+
+      // Track camera-horizontal proximity for arm-reach damping whenever depth is close enough to overlap visually.
+      if (absDr < 1.85 && absDd < 2.2) {
+        if (dr >= 0) {
+          out[i]!.gapR = Math.min(out[i]!.gapR, absDr);
+          out[j]!.gapL = Math.min(out[j]!.gapL, absDr);
+        } else {
+          out[i]!.gapL = Math.min(out[i]!.gapL, absDr);
+          out[j]!.gapR = Math.min(out[j]!.gapR, absDr);
+        }
+      }
+
+      // Smooth depth separation when two 2D billboard planes sit nearly co-planar and overlap horizontally.
+      if (absDr < 1.65 && absDd < 0.34) {
+        const w = clamp01((1.65 - absDr) / 0.45) * clamp01((0.34 - absDd) / 0.34);
+        const sign = absDd > 0.01 ? (dd >= 0 ? -1 : 1) : -1;
+        const mag = 0.24 * w;
+        depthShift[i] += sign * mag;
+        depthShift[j] -= sign * mag;
+      }
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    const s = Math.max(-0.32, Math.min(0.32, depthShift[i]!));
+    out[i]!.depthNudge = [s * fwdX, s * fwdZ];
+  }
+  return out;
+}
+
 /** Evaluates grounded, story-driven body language and facial expression for Character2D3D. */
 export function evaluateActorPose(
   state: Actor3dState,
@@ -787,6 +868,7 @@ export function evaluateActorPose(
   talking: boolean,
   mouthShape?: string,
   reachDir: -1 | 1 = 1,
+  clearance?: Pick<NeighborClearance, "gapL" | "gapR">,
 ): ActorPose2D3D {
   const strideAmp = state.moveMode === "sprint" ? 0.38 : state.moveMode === "walk" ? 0.24 : state.moveMode === "hop" ? 0.2 : 0;
   const strideSwing = state.moveMode === "stand" ? 0 : Math.sin(state.stridePhase) * strideAmp;
@@ -853,6 +935,31 @@ export function evaluateActorPose(
     legRRot = -0.35;
     kneeLRot = -1.1;
     kneeRRot = -1.2;
+  }
+
+  // Dynamic camera-space arm-reach damping: when an orbit camera compresses spacing between
+  // neighboring characters, smoothly tuck any arm stretching outward into the neighbor's torso.
+  if (clearance && state.action !== "carry" && state.action !== "carried" && state.action !== "lying") {
+    const gapL = clearance.gapL;
+    if (gapL !== undefined && gapL < 1.65) {
+      const t = clamp01((gapL - 0.85) / 0.8);
+      if (armLRot < -0.22) armLRot = lerp(-0.22, armLRot, t);
+      const foreL = armLRot + elbowLRot;
+      if (foreL < -0.35) {
+        const clampedForeL = lerp(-0.35, foreL, t);
+        elbowLRot = clampedForeL - armLRot;
+      }
+    }
+    const gapR = clearance.gapR;
+    if (gapR !== undefined && gapR < 1.65) {
+      const t = clamp01((gapR - 0.85) / 0.8);
+      if (armRRot > 0.22) armRRot = lerp(0.22, armRRot, t);
+      const foreR = armRRot + elbowRRot;
+      if (foreR > 0.35) {
+        const clampedForeR = lerp(0.35, foreR, t);
+        elbowRRot = clampedForeR - armRRot;
+      }
+    }
   }
 
   const headShakeX = state.action === "head_shake" ? Math.sin(tSec * 5.2) * 0.055 : 0;

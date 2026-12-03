@@ -347,3 +347,35 @@ test("clap animation swings hands clearly apart and meets at chest center with s
   expect(atOpen.rx - atOpen.lx).toBeGreaterThan(0.42);
   expect(clapPulse(tOpen).impact).toBe(0);
 });
+
+test("computeNeighborClearance separates overlapping billboard planes and damps outstretched arms during orbits", async () => {
+  const { computeNeighborClearance } = await import("../../remotion/lib/actor3d.js");
+  // Two characters at (-1, 0) and (+1, 0) viewed from an angled 55° orbit camera
+  const actors = [
+    { x: -1.0, z: 0, action: "pointing" as const },
+    { x: 1.0, z: 0, action: "shrug" as const },
+  ];
+  const clearances = computeNeighborClearance(actors, [9.5, 3.0, 6.5], [0, 2.0, 0]);
+  // Projected horizontal distance shrinks to ~1.12u, so neighbor gaps are detected
+  expect(clearances[0]!.gapR).toBeLessThan(1.5);
+  expect(clearances[1]!.gapL).toBeLessThan(1.5);
+
+  // When two characters are nearly co-planar from the camera, depthNudge pushes them apart
+  const coplanar = computeNeighborClearance(
+    [
+      { x: -0.6, z: 0, action: "shrug" as const },
+      { x: 0.6, z: 0, action: "shrug" as const },
+    ],
+    [0, 3.0, 12.0],
+    [0, 2.0, 0],
+  );
+  expect(Math.hypot(...coplanar[0]!.depthNudge)).toBeGreaterThan(0.1);
+  expect(coplanar[0]!.depthNudge[1]).toBeCloseTo(-coplanar[1]!.depthNudge[1], 5);
+
+  // Outstretched right arm (pointing right) is damped inward when a neighbor is right next to it
+  const spec = { role: "citizen", expression: "neutral", action: "pointing", prop: "none", position: "center" } as CharacterSpec;
+  const st = evaluateActor3d(spec, 30, 90, 30);
+  const freePose = evaluateActorPose(st, 1.0, false, undefined, 1);
+  const crampedPose = evaluateActorPose(st, 1.0, false, undefined, 1, { gapL: Infinity, gapR: 0.95 });
+  expect(crampedPose.armRRot).toBeLessThan(freePose.armRRot - 0.5);
+});
