@@ -763,9 +763,11 @@ const AerialCommunity3D: React.FC<{
         <group position={[-11.2, 0, -14.5]}>
           <InkBox size={[2.6, 6.4, 2.6]} position={[0, 3.2, 0]} color="#D8C7A8" castShadow={false} />
           <InkBox size={[2.2, 1.8, 2.2]} position={[0, 7.3, 0]} color="#C9B696" castShadow={false} />
+          <InkBox size={[0.72, 1.05, 0.08]} position={[0, 7.25, 1.12]} color="#3B291E" castShadow={false} />
+          <InkBox size={[2.42, 0.2, 2.42]} position={[0, 8.2, 0]} color="#B8A484" castShadow={false} />
           <Inked>
-            <mesh position={[0, 8.9, 0]}>
-              <sphereGeometry args={[1.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <mesh position={[0, 8.26, 0]}>
+              <sphereGeometry args={[1.08, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
               <meshToonMaterial gradientMap={toonGradient(3)} color="#A44A36" />
             </mesh>
           </Inked>
