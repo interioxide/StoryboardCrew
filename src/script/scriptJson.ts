@@ -121,6 +121,9 @@ export const CharacterAppearanceSchema = z.object({
     style: z.enum([
       "short", "long", "topknot", "braid", "curly", "bob", "slick",
       "bald", "tonsure", "ponytail", "wavy", "spiky", "bun", "pigtails",
+      "long-layered", "half-up", "pixie", "side-braid",
+      "pompadour", "side-part", "buzz", "afro",
+      "side-swept", "curtains",
     ]),
     color: hexColor.optional(),
     length: z.number().min(0.5).max(1.8).optional(),

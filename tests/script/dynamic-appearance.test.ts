@@ -107,6 +107,11 @@ describe("dynamic character appearance, flagSpec, and envPalette", () => {
       upperClothing: { style: "dress", color: "#2563EB", trimColor: "#FACC15" },
     });
     expect(dress.upperClothing?.style).toBe("dress");
+
+    for (const style of ["long-layered", "half-up", "pixie", "side-braid", "pompadour", "side-part", "buzz", "afro", "side-swept", "curtains"] as const) {
+      const h = CharacterAppearanceSchema.parse({ hairStyle: { style, color: "#1F1B18" } });
+      expect(h.hairStyle?.style).toBe(style);
+    }
   });
 
   it("accepts historical 1582 modular appearance including accessories and customAccents", () => {

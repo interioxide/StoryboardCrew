@@ -421,6 +421,31 @@ function shadeHex(hex: string, factor: number): string {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
+/** Sculpted upper cartoon lip with a subtle cupid's-bow dip in the center. */
+function makeUpperLipShape(w: number, curve: number): THREE.Shape {
+  const hw = w * 0.5;
+  const s = new THREE.Shape();
+  s.moveTo(-hw, 0);
+  s.quadraticCurveTo(-hw * 0.45, curve * 0.35 + 0.036, -hw * 0.14, curve * 0.5 + 0.032);
+  s.quadraticCurveTo(0, curve * 0.55 + 0.018, hw * 0.14, curve * 0.5 + 0.032);
+  s.quadraticCurveTo(hw * 0.45, curve * 0.35 + 0.036, hw, 0);
+  s.quadraticCurveTo(0, curve * 0.9, -hw, 0);
+  s.closePath();
+  return s;
+}
+
+/** Soft, fuller rounded lower cartoon lip curving naturally beneath the mouth crease. */
+function makeLowerLipShape(w: number, curve: number): THREE.Shape {
+  const hw = w * 0.46;
+  const s = new THREE.Shape();
+  s.moveTo(-hw, 0);
+  s.quadraticCurveTo(0, curve * 0.9, hw, 0);
+  s.quadraticCurveTo(hw * 0.42, curve * 0.85 - 0.038, 0, curve * 0.9 - 0.042);
+  s.quadraticCurveTo(-hw * 0.42, curve * 0.85 - 0.038, -hw, 0);
+  s.closePath();
+  return s;
+}
+
 const CurvedMouth2D: React.FC<{
   mood: "neutral" | "smile" | "frown" | "open";
   w: number;
@@ -428,20 +453,27 @@ const CurvedMouth2D: React.FC<{
   open: boolean;
   color?: string;
   lipColor?: string;
-}> = ({ mood, w, h, open, color = INK, lipColor }) => {
+  /** True when lipColor is an intentional styled lip tint (renders sculpted cupid's-bow + lower lip). */
+  sculptedLips?: boolean;
+}> = ({ mood, w, h, open, color = INK, lipColor, sculptedLips = false }) => {
   const smileGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(w, -0.055, 0.028)), [w]);
   const frownGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(w, 0.05, 0.028)), [w]);
+  const curve = mood === "smile" ? -0.048 : mood === "frown" ? 0.042 : 0;
+  const upperLipGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeUpperLipShape(w * 0.95, curve)) : null), [sculptedLips, w, curve]);
+  const lowerLipGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeLowerLipShape(w * 0.95, curve)) : null), [sculptedLips, w, curve]);
+  const creaseGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeCurvedMouthShape(w * 0.9, curve * 0.9, 0.011)) : null), [sculptedLips, w, curve]);
 
   if (mood === "open" || open) {
     return (
       <group position={[0, 0.21, 0.024]}>
         {lipColor && (
           <Flat2DPart
-            w={w + 0.036}
-            h={h + 0.036}
-            r={Math.min(w + 0.036, h + 0.036) * 0.45}
+            w={w + (sculptedLips ? 0.048 : 0.036)}
+            h={h + (sculptedLips ? 0.046 : 0.036)}
+            r={Math.min(w + 0.048, h + 0.046) * 0.48}
             color={lipColor}
-            outline={false}
+            outline={sculptedLips}
+            outlinePad={0.012}
             castShadow={false}
             position={[0, 0, -0.002]}
           />
@@ -466,6 +498,33 @@ const CurvedMouth2D: React.FC<{
             position={[0, h * 0.24, 0.002]}
           />
         )}
+      </group>
+    );
+  }
+  if (sculptedLips && lipColor && upperLipGeo && lowerLipGeo && creaseGeo) {
+    const lipY = mood === "smile" ? 0.222 : mood === "frown" ? 0.198 : 0.21;
+    const upperCol = shadeHex(lipColor, 0.9);
+    const creaseCol = shadeHex(lipColor, 0.42);
+    return (
+      <group position={[0, lipY, 0.024]}>
+        {/* Thin ink halo behind sculpted lips so they match the bold-ink cartoon style */}
+        <mesh geometry={upperLipGeo} position={[0, 0, -0.002]} scale={[1.1, 1.28, 1]}>
+          <meshBasicMaterial color={INK} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={lowerLipGeo} position={[0, 0, -0.002]} scale={[1.1, 1.24, 1]}>
+          <meshBasicMaterial color={INK} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={upperLipGeo} position={[0, 0, 0]}>
+          <meshBasicMaterial color={upperCol} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={lowerLipGeo} position={[0, 0, 0]}>
+          <meshBasicMaterial color={lipColor} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={creaseGeo} position={[0, 0, 0.002]}>
+          <meshBasicMaterial color={creaseCol} side={THREE.DoubleSide} />
+        </mesh>
+        {/* Subtle cartoon lip sheen highlight on lower lip */}
+        <Flat2DPart w={w * 0.22} h={0.01} r={0.005} color="#FFF1F2" outline={false} castShadow={false} position={[0.01, curve * 0.65 - 0.02, 0.003]} />
       </group>
     );
   }
@@ -1298,13 +1357,23 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                       <Flat2DPart w={sclW + 0.015} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[0, sclH / 2 - lidH + 0.006, 0.012]} />
                     </>
                   )}
-                  {ap?.facialFeatures?.eyelashes && !blink && (() => {
+                  {ap?.facialFeatures?.eyelashes && (() => {
                     const outer = ex < 0 ? -1 : 1;
-                    const lashY = sclH / 2 - Math.max(0, lidH - 0.008);
+                    if (blink) {
+                      return (
+                        <>
+                          <Flat2DPart w={0.068} h={0.02} r={0.01} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.62), -0.014, 0.018]} rotationZ={-outer * 0.25} />
+                          <Flat2DPart w={0.056} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.56), -0.032, 0.018]} rotationZ={-outer * 0.5} />
+                        </>
+                      );
+                    }
+                    const lashY = sclH / 2 - Math.max(0, lidH - 0.012);
                     return (
                       <>
-                        <Flat2DPart w={0.052} h={0.014} r={0.007} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.52), lashY + 0.012, 0.014]} rotationZ={outer * 0.42} />
-                        <Flat2DPart w={0.044} h={0.013} r={0.006} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.56), lashY - 0.012, 0.014]} rotationZ={outer * 0.16} />
+                        {/* 3 fanned upturned bold-ink cartoon lashes clearly readable at phone size */}
+                        <Flat2DPart w={0.08} h={0.022} r={0.011} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.56), lashY + 0.026, 0.018]} rotationZ={outer * 0.68} />
+                        <Flat2DPart w={0.078} h={0.021} r={0.01} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.68), lashY + 0.006, 0.018]} rotationZ={outer * 0.34} />
+                        <Flat2DPart w={0.064} h={0.019} r={0.009} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.66), lashY - 0.018, 0.018]} rotationZ={outer * 0.04} />
                       </>
                     );
                   })()}
@@ -1452,6 +1521,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   open={pose.mouthOpen}
                   color={hasDarkBeard ? skin : customLip ?? INK}
                   lipColor={hasDarkBeard ? skin : customLip}
+                  sculptedLips={Boolean(customLip && !hasDarkBeard)}
                 />
               );
             })()}

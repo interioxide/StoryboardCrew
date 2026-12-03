@@ -330,6 +330,266 @@ function makePonytailSwooshShape(len = 1): THREE.Shape {
 
 const SWEPT_BANGS_SHAPE = makeSweptBangsShape();
 
+/** Soft center-parted curtain bangs framing both temples cleanly above the brows. */
+function makeCurtainBangsShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.46, -0.22);
+  s.quadraticCurveTo(-0.48, 0.16, 0, 0.18);
+  s.quadraticCurveTo(0.48, 0.16, 0.46, -0.22);
+  s.quadraticCurveTo(0.28, -0.14, 0.04, -0.02);
+  s.lineTo(0, 0.02);
+  s.lineTo(-0.04, -0.02);
+  s.quadraticCurveTo(-0.28, -0.14, -0.46, -0.22);
+  s.closePath();
+  return s;
+}
+
+/** Flowing untied long hair back silhouette flaring naturally past the shoulders with tapered tips. */
+function makeLongFlowingHairShape(len = 1, wavy = false): THREE.Shape {
+  const bot = -1.04 * len;
+  const bulge = wavy ? 0.62 : 0.56;
+  const s = new THREE.Shape();
+  s.moveTo(-0.46, 0.06);
+  s.quadraticCurveTo(-0.56, -0.28 * len, -bulge, -0.62 * len);
+  s.quadraticCurveTo(wavy ? -0.64 : -0.58, -0.88 * len, -0.44, bot);
+  s.quadraticCurveTo(-0.22, bot - (wavy ? 0.08 : 0.03), 0, bot + (wavy ? 0.03 : 0));
+  s.quadraticCurveTo(0.22, bot - (wavy ? 0.08 : 0.03), 0.44, bot);
+  s.quadraticCurveTo(wavy ? 0.64 : 0.58, -0.88 * len, bulge, -0.62 * len);
+  s.quadraticCurveTo(0.56, -0.28 * len, 0.46, 0.06);
+  s.quadraticCurveTo(0, 0.16, -0.46, 0.06);
+  s.closePath();
+  return s;
+}
+
+/** Chic short layered female pixie cut with soft asymmetrical swept fringe. */
+function makePixieHairShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.44, -0.16);
+  s.quadraticCurveTo(-0.46, 0.18, -0.04, 0.2);
+  s.quadraticCurveTo(0.46, 0.2, 0.44, -0.12);
+  s.quadraticCurveTo(0.28, -0.04, 0.12, -0.04);
+  s.quadraticCurveTo(-0.18, -0.12, -0.44, -0.16);
+  s.closePath();
+  return s;
+}
+
+/** Sculpted swept-up male pompadour wave silhouette. */
+function makePompadourShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.42, -0.06);
+  s.quadraticCurveTo(-0.48, 0.18, -0.24, 0.28);
+  s.quadraticCurveTo(0.14, 0.34, 0.46, 0.16);
+  s.quadraticCurveTo(0.48, 0.0, 0.42, -0.08);
+  s.quadraticCurveTo(0.16, -0.02, -0.12, -0.06);
+  s.quadraticCurveTo(-0.3, -0.09, -0.42, -0.06);
+  s.closePath();
+  return s;
+}
+
+/** Neat executive / gentleman side-parted male haircut. */
+function makeSidePartShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.43, -0.08);
+  s.quadraticCurveTo(-0.44, 0.16, -0.16, 0.19);
+  s.quadraticCurveTo(0.18, 0.22, 0.44, 0.08);
+  s.lineTo(0.43, -0.08);
+  s.quadraticCurveTo(0.3, -0.02, 0.22, 0.02);
+  s.quadraticCurveTo(0.0, -0.08, -0.43, -0.08);
+  s.closePath();
+  return s;
+}
+
+/** Close-cropped military / modern buzz cut hugging the rounded skull contour. */
+function makeBuzzCutShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.42, -0.08);
+  s.quadraticCurveTo(-0.42, 0.13, 0, 0.14);
+  s.quadraticCurveTo(0.42, 0.13, 0.42, -0.08);
+  s.quadraticCurveTo(0, -0.03, -0.42, -0.08);
+  s.closePath();
+  return s;
+}
+
+/** Full rounded cloud-silhouette natural afro framing the head. */
+function makeAfroShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.56, -0.22);
+  s.quadraticCurveTo(-0.68, 0.06, -0.5, 0.26);
+  s.quadraticCurveTo(-0.28, 0.42, 0, 0.4);
+  s.quadraticCurveTo(0.28, 0.42, 0.5, 0.26);
+  s.quadraticCurveTo(0.68, 0.06, 0.56, -0.22);
+  s.quadraticCurveTo(0.46, -0.34, 0.36, -0.22);
+  s.quadraticCurveTo(0.36, 0.02, 0, 0.02);
+  s.quadraticCurveTo(-0.36, 0.02, -0.36, -0.22);
+  s.quadraticCurveTo(-0.46, -0.34, -0.56, -0.22);
+  s.closePath();
+  return s;
+}
+
+/** Dramatic one-sided hairstyle sweeping heavily across one side of the forehead & cheek with tucked opposite side. */
+function makeSideSweptShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.44, -0.1);
+  s.quadraticCurveTo(-0.44, 0.16, -0.04, 0.2);
+  s.quadraticCurveTo(0.46, 0.22, 0.48, -0.18);
+  s.quadraticCurveTo(0.46, -0.36, 0.34, -0.32);
+  s.quadraticCurveTo(0.24, -0.14, 0.02, -0.06);
+  s.quadraticCurveTo(-0.24, -0.04, -0.44, -0.1);
+  s.closePath();
+  return s;
+}
+
+/** Iconic medium-short center-parted curtain hairstyle (swooping twin bangs framing both temples). */
+function makeCurtainsHairShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.48, -0.26);
+  s.quadraticCurveTo(-0.5, 0.16, -0.08, 0.22);
+  s.quadraticCurveTo(0, 0.18, 0.08, 0.22);
+  s.quadraticCurveTo(0.5, 0.16, 0.48, -0.26);
+  s.quadraticCurveTo(0.36, -0.28, 0.26, -0.14);
+  s.quadraticCurveTo(0.14, -0.02, 0, 0.06);
+  s.quadraticCurveTo(-0.14, -0.02, -0.26, -0.14);
+  s.quadraticCurveTo(-0.36, -0.28, -0.48, -0.26);
+  s.closePath();
+  return s;
+}
+
+const CURTAIN_BANGS_SHAPE = makeCurtainBangsShape();
+const PIXIE_HAIR_SHAPE = makePixieHairShape();
+const POMPADOUR_SHAPE = makePompadourShape();
+const SIDE_PART_SHAPE = makeSidePartShape();
+const BUZZ_CUT_SHAPE = makeBuzzCutShape();
+const AFRO_SHAPE = makeAfroShape();
+const SIDE_SWEPT_SHAPE = makeSideSweptShape();
+const CURTAINS_HAIR_SHAPE = makeCurtainsHairShape();
+
+/** Sculpted domed baseball cap crown (rounded dome hugging the head, flat bottom seam). */
+function makeCapCrownShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.44, -0.04);
+  s.quadraticCurveTo(-0.44, 0.28, 0, 0.29);
+  s.quadraticCurveTo(0.44, 0.28, 0.44, -0.04);
+  s.quadraticCurveTo(0, -0.09, -0.44, -0.04);
+  s.closePath();
+  return s;
+}
+
+/** Curved baseball cap visor bill sweeping naturally forward/right. */
+function makeCapBillShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.08, 0.02);
+  s.quadraticCurveTo(0.32, 0.06, 0.64, -0.05);
+  s.quadraticCurveTo(0.66, -0.11, 0.56, -0.13);
+  s.quadraticCurveTo(0.24, -0.07, -0.08, -0.06);
+  s.closePath();
+  return s;
+}
+
+/** Sculpted drooping wool beret silhouette tilting organically to one side. */
+function makeBeretShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.44, -0.02);
+  s.quadraticCurveTo(-0.6, 0.14, -0.34, 0.28);
+  s.quadraticCurveTo(0.06, 0.34, 0.46, 0.18);
+  s.quadraticCurveTo(0.56, 0.06, 0.44, -0.03);
+  s.quadraticCurveTo(0, -0.08, -0.44, -0.02);
+  s.closePath();
+  return s;
+}
+
+/** Classic tapered Victorian stovepipe top-hat crown (flares gently toward the top). */
+function makeTopHatCrownShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.34, 0);
+  s.lineTo(-0.4, 0.54);
+  s.quadraticCurveTo(0, 0.59, 0.4, 0.54);
+  s.lineTo(0.34, 0);
+  s.closePath();
+  return s;
+}
+
+/** Sweeping curved hat brim (curls subtly upward at the outer tips). */
+function makeCurvedBrimShape(halfW = 0.64, dip = 0.04): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-halfW, dip);
+  s.quadraticCurveTo(0, -dip * 1.4, halfW, dip);
+  s.quadraticCurveTo(halfW * 0.96, -dip - 0.06, 0, -dip * 2.2 - 0.04);
+  s.quadraticCurveTo(-halfW * 0.96, -dip - 0.06, -halfW, dip);
+  s.closePath();
+  return s;
+}
+
+/** Pinched crown for fedoras / wide-brim / cavalier hats. */
+function makePinchedCrownShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.4, 0);
+  s.quadraticCurveTo(-0.38, 0.32, -0.14, 0.34);
+  s.quadraticCurveTo(0, 0.27, 0.14, 0.34);
+  s.quadraticCurveTo(0.38, 0.32, 0.4, 0);
+  s.closePath();
+  return s;
+}
+
+/** Authentic 18th-century cocked tricorne silhouette with upturned folded side wings. */
+function makeTricorneShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.62, 0.04);
+  s.quadraticCurveTo(-0.38, 0.34, 0, 0.26);
+  s.quadraticCurveTo(0.38, 0.34, 0.62, 0.04);
+  s.quadraticCurveTo(0.42, -0.08, 0, -0.05);
+  s.quadraticCurveTo(-0.42, -0.08, -0.62, 0.04);
+  s.closePath();
+  return s;
+}
+
+/** Flowing curved plume feather for cavalier / feathered hats and turbans. */
+function makePlumeShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.quadraticCurveTo(0.18, 0.18, 0.36, 0.32);
+  s.quadraticCurveTo(0.28, 0.42, 0.1, 0.36);
+  s.quadraticCurveTo(-0.02, 0.22, -0.04, 0.04);
+  s.closePath();
+  return s;
+}
+
+/** Rounded domed soldier / tactical helmet with flared ear/neck rim. */
+function makeHelmetDomeShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.5, -0.1);
+  s.quadraticCurveTo(-0.48, 0.32, 0, 0.35);
+  s.quadraticCurveTo(0.48, 0.32, 0.5, -0.1);
+  s.quadraticCurveTo(0.36, -0.04, 0, -0.04);
+  s.quadraticCurveTo(-0.36, -0.04, -0.5, -0.1);
+  s.closePath();
+  return s;
+}
+
+/** Draped headscarf / hijab shawl silhouette curving smoothly around the head and shoulders. */
+function makeHijabDrapeShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.52, -0.78);
+  s.quadraticCurveTo(-0.54, -0.16, -0.48, 0.12);
+  s.quadraticCurveTo(-0.36, 0.24, 0, 0.24);
+  s.quadraticCurveTo(0.36, 0.24, 0.48, 0.12);
+  s.quadraticCurveTo(0.54, -0.16, 0.52, -0.78);
+  s.quadraticCurveTo(0, -0.88, -0.52, -0.78);
+  s.closePath();
+  return s;
+}
+
+const CAP_CROWN_SHAPE = makeCapCrownShape();
+const CAP_BILL_SHAPE = makeCapBillShape();
+const BERET_SHAPE = makeBeretShape();
+const TOP_HAT_CROWN_SHAPE = makeTopHatCrownShape();
+const TOP_HAT_BRIM_SHAPE = makeCurvedBrimShape(0.56, 0.045);
+const WIDE_HAT_BRIM_SHAPE = makeCurvedBrimShape(0.68, 0.05);
+const PINCHED_CROWN_SHAPE = makePinchedCrownShape();
+const TRICORNE_SHAPE = makeTricorneShape();
+const PLUME_SHAPE = makePlumeShape();
+const HELMET_DOME_SHAPE = makeHelmetDomeShape();
+const HIJAB_DRAPE_SHAPE = makeHijabDrapeShape();
+
 /** Dynamic modular hair layer (rendered at head crown [0, 0.78, 0.024]). */
 export const DynamicHairLayer: React.FC<{
   hairStyle: NonNullable<CharacterAppearanceSpec["hairStyle"]>;
@@ -344,9 +604,49 @@ export const DynamicHairLayer: React.FC<{
     <group position={[0, 0.78, 0.024]}>
       {s === "long" && (
         <>
-          <Flat2DPart w={1.06} h={0.94 * len} r={0.3} color={col} position={[0, -0.38 * len, -0.085]} />
-          <Flat2DPart w={0.14} h={0.56 * len} r={0.07} color={col} position={[-0.42, -0.34, -0.012]} />
-          <Flat2DPart w={0.14} h={0.56 * len} r={0.07} color={col} position={[0.42, -0.34, -0.012]} />
+          <Shape2DPart shape={makeLongFlowingHairShape(len, false)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
+          <Flat2DPart w={0.13} h={0.56 * len} r={0.065} color={col} position={[-0.42, -0.34, -0.012]} />
+          <Flat2DPart w={0.13} h={0.56 * len} r={0.065} color={col} position={[0.42, -0.34, -0.012]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "long-layered" && (
+        <>
+          {/* Lush untied waist/chest-length layered hair with center-parted curtain bangs */}
+          <Shape2DPart shape={makeLongFlowingHairShape(len * 1.12, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
+          <Flat2DPart w={0.15} h={0.68 * len} r={0.075} color={col} position={[-0.43, -0.38, -0.012]} rotationZ={0.05} />
+          <Flat2DPart w={0.15} h={0.68 * len} r={0.075} color={col} position={[0.43, -0.38, -0.012]} rotationZ={-0.05} />
+          <Shape2DPart shape={CURTAIN_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "half-up" && (
+        <>
+          {/* Half-up gathered top knot with ribbon + untied flowing lower hair */}
+          <Shape2DPart shape={makeLongFlowingHairShape(len * 0.96, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
+          <Flat2DPart w={0.3} h={0.22} r={0.11} color={col} position={[0, 0.22, -0.014]} />
+          <Flat2DPart w={0.22} h={0.05} r={0.025} color="#EF4444" outline={false} position={[0, 0.14, -0.004]} />
+          <Flat2DPart w={0.13} h={0.5 * len} r={0.065} color={col} position={[-0.42, -0.32, -0.012]} />
+          <Flat2DPart w={0.13} h={0.5 * len} r={0.065} color={col} position={[0.42, -0.32, -0.012]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "pixie" && (
+        <>
+          {/* Chic short layered female pixie cut with soft tapered temple wisps */}
+          <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[-0.41, -0.22, -0.008]} rotationZ={0.08} />
+          <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[0.41, -0.22, -0.008]} rotationZ={-0.08} />
+          <Shape2DPart shape={PIXIE_HAIR_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "side-braid" && (
+        <>
+          {/* Thick single woven braid draped over the right shoulder with diagonal braid segments + ribbon */}
+          <Flat2DPart w={0.18} h={0.86 * len} r={0.09} color={col} position={[0.45, -0.4 * len, -0.045]} rotationZ={0.08} />
+          {([-0.14, -0.3, -0.46, -0.62] as const).map((by, bi) => (
+            <Flat2DPart key={bi} w={0.12} h={0.018} r={0.009} color={INK} outline={false} position={[0.45 + bi * 0.01, by * len, -0.036]} rotationZ={bi % 2 === 0 ? 0.35 : -0.35} />
+          ))}
+          <Flat2DPart w={0.14} h={0.055} r={0.025} color="#EF4444" position={[0.48, -0.74 * len, -0.032]} />
+          <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
           <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
@@ -408,7 +708,7 @@ export const DynamicHairLayer: React.FC<{
       )}
       {s === "wavy" && (
         <>
-          <Flat2DPart w={1.08} h={0.78 * len} r={0.28} color={col} position={[0, -0.3 * len, -0.082]} />
+          <Shape2DPart shape={makeLongFlowingHairShape(len * 0.88, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.082]} />
           <Flat2DPart w={0.15} h={0.48 * len} r={0.075} color={col} position={[-0.43, -0.32, -0.012]} rotationZ={0.06} />
           <Flat2DPart w={0.15} h={0.48 * len} r={0.075} color={col} position={[0.43, -0.32, -0.012]} rotationZ={-0.06} />
           <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
@@ -453,6 +753,52 @@ export const DynamicHairLayer: React.FC<{
           <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.1, 0.01]} rotationZ={-0.06} />
           <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[-0.37, -0.13, -0.006]} />
           <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[0.37, -0.13, -0.006]} />
+        </>
+      )}
+      {s === "pompadour" && (
+        <>
+          {/* Sculpted swept-up classic/modern pompadour wave + tapered faded sides + sheen */}
+          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, -0.006]} />
+          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, -0.006]} />
+          <Shape2DPart shape={POMPADOUR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
+          <Flat2DPart w={0.34} h={0.03} r={0.015} color="#64748B" outline={false} position={[0.02, 0.18, 0.01]} rotationZ={-0.12} />
+        </>
+      )}
+      {s === "side-part" && (
+        <>
+          {/* Neat gentleman / executive side-parted haircut with crisp part notch & tapered temples */}
+          <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[-0.38, -0.13, -0.006]} />
+          <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[0.38, -0.13, -0.006]} />
+          <Shape2DPart shape={SIDE_PART_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+          <Flat2DPart w={0.016} h={0.13} r={0.008} color={INK} outline={false} position={[0.22, 0.08, 0.01]} rotationZ={0.2} />
+        </>
+      )}
+      {s === "buzz" && (
+        <>
+          {/* Ultra-short military / modern buzz cut hugging the rounded upper skull */}
+          <Shape2DPart shape={BUZZ_CUT_SHAPE} color={col} outlineScale={[1.05, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "afro" && (
+        <>
+          {/* Full rounded natural afro framing the head cleanly */}
+          <Shape2DPart shape={AFRO_SHAPE} color={col} outlineScale={[1.05, 1.07]} castShadow={false} position={[0, 0.02, -0.012]} />
+        </>
+      )}
+      {s === "side-swept" && (
+        <>
+          {/* One-sided asymmetric hairstyle sweeping across the right temple/cheek with tucked left side */}
+          <Flat2DPart w={0.18} h={0.62 * len} r={0.09} color={col} position={[0.42, -0.34 * len, -0.055]} rotationZ={0.06} />
+          <Flat2DPart w={0.09} h={0.22} r={0.04} color={col} outline={false} position={[-0.38, -0.13, -0.006]} />
+          <Shape2DPart shape={SIDE_SWEPT_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "curtains" && (
+        <>
+          {/* Iconic center-parted curtain hairstyle with swooping twin temple locks */}
+          <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[-0.42, -0.26, -0.016]} rotationZ={0.08} />
+          <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[0.42, -0.26, -0.016]} rotationZ={-0.08} />
+          <Shape2DPart shape={CURTAINS_HAIR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
     </group>
@@ -522,10 +868,15 @@ export const DynamicHeadwearLayer: React.FC<{
       )}
       {s === "salakot" && (
         <>
-          {/* Traditional Filipino salakot wide-brim domed hat with silver/gold spire finial */}
-          <Flat2DPart w={0.06} h={0.18} r={0.02} color={trim} position={[0, 0.44, 0]} />
+          {/* Traditional Filipino salakot wide-brim domed hat with woven ribs and silver/gold spire finial */}
+          <Flat2DPart w={0.055} h={0.2} r={0.02} color={trim} position={[0, 0.45, 0]} />
+          <Flat2DPart w={0.14} h={0.07} r={0.035} color={trim} position={[0, 0.36, 0.004]} />
           <Shape2DPart shape={salakotCone} color={col} position={[0, -0.06, 0.006]} outlineScale={[1.05, 1.1]} />
-          <Flat2DPart w={0.22} h={0.06} r={0.02} color={trim} outline={false} position={[0, 0.06, 0.012]} />
+          {/* Subtle woven radial ribs */}
+          <Flat2DPart w={0.014} h={0.38} r={0.007} color={INK} outline={false} position={[-0.22, 0.14, 0.01]} rotationZ={-0.68} />
+          <Flat2DPart w={0.014} h={0.42} r={0.007} color={INK} outline={false} position={[0, 0.16, 0.01]} />
+          <Flat2DPart w={0.014} h={0.38} r={0.007} color={INK} outline={false} position={[0.22, 0.14, 0.01]} rotationZ={0.68} />
+          <Flat2DPart w={0.24} h={0.06} r={0.025} color={trim} outline={false} position={[0, 0.02, 0.012]} />
         </>
       )}
       {s === "laurel-wreath" && (
@@ -547,9 +898,14 @@ export const DynamicHeadwearLayer: React.FC<{
       )}
       {s === "turban" && (
         <>
-          <Flat2DPart w={0.96} h={0.42} r={0.2} color={col} position={[0, 0.14, 0]} />
-          <Flat2DPart w={0.92} h={0.09} r={0.04} color={trim} outline={false} position={[0, 0.06, 0.005]} rotationZ={0.12} />
-          <Flat2DPart w={0.14} h={0.16} r={0.07} color={crest} position={[0, 0.18, 0.012]} />
+          {/* Layered folded cloth turban wraps + jeweled central aigrette brooch & plume */}
+          <Shape2DPart shape={PLUME_SHAPE} color={crest} position={[0.02, 0.24, -0.006]} outlineScale={[1.15, 1.12]} />
+          <Flat2DPart w={0.94} h={0.38} r={0.19} color={col} position={[0, 0.14, 0]} />
+          <Flat2DPart w={0.86} h={0.16} r={0.08} color={col} position={[-0.08, 0.08, 0.005]} rotationZ={0.18} />
+          <Flat2DPart w={0.86} h={0.16} r={0.08} color={col} position={[0.08, 0.08, 0.009]} rotationZ={-0.18} />
+          <Flat2DPart w={0.84} h={0.045} r={0.02} color={trim} outline={false} position={[0, 0.04, 0.012]} rotationZ={0.12} />
+          <Flat2DPart w={0.14} h={0.18} r={0.07} color={trim} position={[0, 0.16, 0.016]} />
+          <Flat2DPart w={0.08} h={0.1} r={0.04} color={crest} outline={false} position={[0, 0.16, 0.02]} />
         </>
       )}
       {s === "crown" && (
@@ -585,43 +941,70 @@ export const DynamicHeadwearLayer: React.FC<{
       )}
       {(s === "headscarf" || s === "hijab") && (
         <>
-          {/* Draped headscarf / hijab framing face cleanly and flowing onto shoulders */}
-          <Flat2DPart w={1.02} h={0.98} r={0.38} color={col} position={[0, -0.28, -0.075]} />
-          <Flat2DPart w={0.94} h={0.28} r={0.14} color={col} position={[0, 0.06, 0.004]} />
-          <Flat2DPart w={0.82} h={0.18} r={0.09} color={col} position={[0, -0.74, -0.02]} />
-          <Flat2DPart w={0.88} h={0.04} r={0.02} color={trim} outline={false} position={[0, 0.02, 0.01]} />
+          {/* Sculpted draped headscarf / hijab flowing smoothly around the face and shoulders */}
+          <Shape2DPart shape={HIJAB_DRAPE_SHAPE} color={col} position={[0, -0.02, -0.075]} outlineScale={[1.05, 1.04]} />
+          <Flat2DPart w={0.92} h={0.22} r={0.11} color={col} position={[0, 0.08, 0.004]} />
+          <Flat2DPart w={0.86} h={0.036} r={0.018} color={trim} outline={false} position={[0, 0.02, 0.01]} />
+          {/* Draped chest fold under the chin */}
+          <Flat2DPart w={0.78} h={0.16} r={0.08} color={col} position={[0, -0.76, -0.018]} />
+          <Flat2DPart w={0.56} h={0.024} r={0.012} color={trim} outline={false} position={[0, -0.8, -0.012]} />
         </>
       )}
-      {(s === "tricorne" || s === "wide-brim" || s === "feathered-hat") && (
+      {s === "tricorne" && (
         <>
+          {/* Authentic 18th-century cocked tricorne with gold edge braid & side cockade */}
+          <Shape2DPart shape={TRICORNE_SHAPE} color={col} position={[0, 0.01, 0.004]} outlineScale={[1.06, 1.14]} />
+          <Flat2DPart w={0.96} h={0.036} r={0.018} color={trim} outline={false} position={[0, 0.04, 0.01]} />
+          <Flat2DPart w={0.14} h={0.14} r={0.07} color={crest} position={[-0.26, 0.12, 0.014]} />
+          <Flat2DPart w={0.06} h={0.06} r={0.03} color={trim} outline={false} position={[-0.26, 0.12, 0.018]} />
+        </>
+      )}
+      {(s === "wide-brim" || s === "feathered-hat") && (
+        <>
+          {/* Sculpted pinched fedora / cavalier crown + sweeping curved brim + optional curved plume */}
           {s === "feathered-hat" && (
-            <Flat2DPart w={0.14} h={0.34} r={0.07} color={crest} position={[0.38, 0.24, -0.006]} rotationZ={-0.42} />
+            <Shape2DPart shape={PLUME_SHAPE} color={crest} position={[0.24, 0.16, -0.004]} outlineScale={[1.14, 1.1]} />
           )}
-          <Flat2DPart w={0.76} h={0.28} r={0.12} color={col} position={[0, 0.14, 0]} />
-          <Flat2DPart w={1.22} h={0.13} r={0.06} color={col} position={[0, -0.01, 0.008]} />
-          <Flat2DPart w={0.78} h={0.055} r={0.02} color={trim} outline={false} position={[0, 0.05, 0.012]} />
+          <Shape2DPart shape={PINCHED_CROWN_SHAPE} color={col} position={[0, 0.02, 0]} outlineScale={[1.07, 1.1]} />
+          <Flat2DPart w={0.76} h={0.065} r={0.02} color={trim} outline={false} position={[0, 0.06, 0.005]} />
+          <Shape2DPart shape={WIDE_HAT_BRIM_SHAPE} color={col} position={[0, 0.02, 0.009]} outlineScale={[1.04, 1.24]} />
         </>
       )}
       {s === "top-hat" && (
         <>
-          <Flat2DPart w={0.68} h={0.52} r={0.05} color={col} position={[0, 0.28, 0]} />
-          <Flat2DPart w={1.04} h={0.1} r={0.04} color={col} position={[0, 0.02, 0.008]} />
-          <Flat2DPart w={0.7} h={0.07} r={0.015} color={trim} outline={false} position={[0, 0.09, 0.012]} />
+          {/* Tapered Victorian stovepipe crown + silk ribbon & buckle + curved curled brim + sheen */}
+          <Shape2DPart shape={TOP_HAT_CROWN_SHAPE} color={col} position={[0, 0.01, 0]} outlineScale={[1.07, 1.06]} />
+          <Flat2DPart w={0.055} h={0.4} r={0.02} color="#F8FAFC" outline={false} position={[-0.2, 0.28, 0.005]} />
+          <Flat2DPart w={0.7} h={0.09} r={0.02} color={trim} outline={false} position={[0, 0.07, 0.007]} />
+          <Flat2DPart w={0.1} h={0.08} r={0.015} color="#E6B84C" position={[0, 0.07, 0.01]} />
+          <Shape2DPart shape={TOP_HAT_BRIM_SHAPE} color={col} position={[0, 0.02, 0.013]} outlineScale={[1.05, 1.25]} />
         </>
       )}
       {s === "beret" && (
-        <Flat2DPart w={0.96} h={0.24} r={0.12} color={col} position={[-0.06, 0.1, 0]} rotationZ={0.14} />
+        <>
+          {/* Sculpted drooping wool beret + classic top stem nib + snug headband */}
+          <Flat2DPart w={0.04} h={0.09} r={0.02} color={col} position={[-0.04, 0.3, -0.004]} rotationZ={0.18} />
+          <Shape2DPart shape={BERET_SHAPE} color={col} position={[0, 0.02, 0]} outlineScale={[1.06, 1.12]} />
+          <Flat2DPart w={0.82} h={0.045} r={0.02} color={trim} outline={false} position={[0, -0.01, 0.008]} />
+        </>
       )}
       {s === "cap" && (
         <>
-          <Flat2DPart w={0.86} h={0.32} r={0.16} color={col} position={[0, 0.04, 0]} />
-          <Flat2DPart w={0.48} h={0.1} r={0.04} color={col} position={[0.32, -0.06, 0.012]} />
+          {/* Sculpted 6-panel domed baseball cap + top button + curved swept visor bill */}
+          <Flat2DPart w={0.07} h={0.05} r={0.025} color={trim} position={[0, 0.31, -0.002]} />
+          <Shape2DPart shape={CAP_CROWN_SHAPE} color={col} position={[0, 0.02, 0]} outlineScale={[1.06, 1.12]} />
+          {/* Subtle crown panel seams */}
+          <Flat2DPart w={0.014} h={0.26} r={0.007} color={INK} outline={false} position={[-0.14, 0.14, 0.004]} rotationZ={-0.18} />
+          <Flat2DPart w={0.014} h={0.26} r={0.007} color={INK} outline={false} position={[0.14, 0.14, 0.004]} rotationZ={0.18} />
+          <Shape2DPart shape={CAP_BILL_SHAPE} color={col} position={[0.04, 0.0, 0.01]} outlineScale={[1.06, 1.2]} />
         </>
       )}
       {s === "helmet" && (
         <>
-          <Flat2DPart w={0.94} h={0.44} r={0.22} color={col} position={[0, 0.06, 0]} />
-          <Flat2DPart w={0.92} h={0.06} r={0.02} color={trim} outline={false} position={[0, -0.08, 0.01]} />
+          {/* Domed soldier / tactical helmet with flared neck rim, brow band & metallic highlight */}
+          <Shape2DPart shape={HELMET_DOME_SHAPE} color={col} position={[0, 0.02, 0]} outlineScale={[1.06, 1.1]} />
+          <Flat2DPart w={0.88} h={0.05} r={0.02} color={trim} outline={false} position={[0, -0.02, 0.008]} />
+          <Flat2DPart w={0.2} h={0.04} r={0.02} color="#F8FAFC" outline={false} position={[-0.18, 0.2, 0.008]} rotationZ={0.32} />
         </>
       )}
       {s === "visor-helmet" && (
