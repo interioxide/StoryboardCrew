@@ -387,6 +387,7 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 
 const MAX_SHOT_SECONDS = 3;
 const WIDE_ORBITS = new Set(["orbit-around", "orbit-reveal", "spiral-crane"]);
+const DRONE_CAMERAS = new Set(["drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal"]);
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
 export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {}): string[] {
@@ -399,6 +400,7 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
       for (const cam of cams) {
         if (WIDE_ORBITS.has(cam)) out.push(`scene ${s.id}: camera ${cam} shows the open sides of the indoor room enclosure; use it outdoors or pick orbit-left/orbit-right/arc-push`);
+        if (DRONE_CAMERAS.has(cam)) out.push(`scene ${s.id}: aerial camera ${cam} rises above the indoor room enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
       }
     }
     if (s.scene3d) {

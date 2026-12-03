@@ -269,6 +269,17 @@ test("sceneWarnings flags wide orbits in single-wall indoor sets", async () => {
   expect(sceneWarnings(j).filter(w => w.includes("open sides"))).toEqual([]);
 });
 
+test("sceneWarnings flags aerial drone cameras inside indoor room enclosures", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.narration = "one two three";
+  s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "drone-orbit" };
+  expect(sceneWarnings(j)).toContainEqual(`scene ${s.id}: aerial camera drone-orbit rises above the indoor room enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
+  s.scene3d.enclosure = { type: "open" };
+  expect(sceneWarnings(j).filter(w => w.includes("rises above the indoor room"))).toEqual([]);
+});
+
 test("the shot-length warning measures the longest shot once a scene has cuts", async () => {
   const { sceneWarnings } = await import("../../src/script/checks.js");
   const j = okJson();
