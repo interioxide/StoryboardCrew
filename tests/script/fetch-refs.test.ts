@@ -98,3 +98,56 @@ test("non-image responses are rejected; no section means nothing to do", async (
   expect(await main([video("# Research\n")], deps)).toBe(0);
   expect(await main([], deps)).toBe(3);
 });
+
+test("resolves Wikidata, Library of Congress, Met, Art Institute of Chicago, Cleveland Museum, and reliable og:image pages", async () => {
+  const fetchJson = async (u: string) => {
+    if (u.includes("Special:EntityData/Q1234.json")) {
+      return { entities: { Q1234: { claims: { P18: [{ mainsnak: { datavalue: { value: "Manuel Quezon 1935.jpg" } } }] } } } };
+    }
+    if (u.includes("loc.gov/item/2003654321/?fo=json")) {
+      return { item: { image_url: ["https://tile.loc.gov/small.svg", "https://tile.loc.gov/thumb.jpg", "https://tile.loc.gov/full.jpg"] } };
+    }
+    if (u.includes("collectionapi.metmuseum.org/public/collection/v1/objects/436535")) {
+      return { primaryImageSmall: "https://images.metmuseum.org/CRDImages/ep/web-large/DT1567.jpg" };
+    }
+    if (u.includes("api.artic.edu/api/v1/artworks/27992")) {
+      return { data: { image_id: "abc-123" }, config: { iiif_url: "https://www.artic.edu/iiif/2" } };
+    }
+    if (u.includes("openaccess-api.clevelandart.org/api/artworks/1944.90")) {
+      return { data: { images: { web: { url: "https://openaccess-cdn.clevelandart.org/1944.90/1944.90_web.jpg" } } } };
+    }
+    throw new Error(`unexpected json url ${u}`);
+  };
+  const fetchHtml = async (u: string) => {
+    if (u.includes("senate.gov.ph")) {
+      return `<html><head><meta property="og:image" content="/photo/senator.jpg?w=600&amp;v=1" /></head></html>`;
+    }
+    if (u.includes("britannica.com")) {
+      return `<html><head><meta name="twitter:image" content="https://cdn.britannica.com/portrait.jpg" /></head></html>`;
+    }
+    return "<html><head></head></html>";
+  };
+
+  expect(await resolveImageUrl("https://www.wikidata.org/wiki/Q1234", fetchJson, fetchHtml)).toBe(
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Manuel_Quezon_1935.jpg?width=800",
+  );
+  expect(await resolveImageUrl("https://www.loc.gov/item/2003654321/", fetchJson, fetchHtml)).toBe(
+    "https://tile.loc.gov/full.jpg",
+  );
+  expect(await resolveImageUrl("https://www.metmuseum.org/art/collection/search/436535", fetchJson, fetchHtml)).toBe(
+    "https://images.metmuseum.org/CRDImages/ep/web-large/DT1567.jpg",
+  );
+  expect(await resolveImageUrl("https://www.artic.edu/artworks/27992/sunday", fetchJson, fetchHtml)).toBe(
+    "https://www.artic.edu/iiif/2/abc-123/full/843,/0/default.jpg",
+  );
+  expect(await resolveImageUrl("https://www.clevelandart.org/art/1944.90", fetchJson, fetchHtml)).toBe(
+    "https://openaccess-cdn.clevelandart.org/1944.90/1944.90_web.jpg",
+  );
+  expect(await resolveImageUrl("https://web.senate.gov.ph/senators/bio", fetchJson, fetchHtml)).toBe(
+    "https://web.senate.gov.ph/photo/senator.jpg?w=600&v=1",
+  );
+  expect(await resolveImageUrl("https://www.britannica.com/biography/Jose-Rizal", fetchJson, fetchHtml)).toBe(
+    "https://cdn.britannica.com/portrait.jpg",
+  );
+  await expect(resolveImageUrl("https://untrusted-blog.example.com/post", fetchJson, fetchHtml)).rejects.toThrow(/not an image/);
+});
