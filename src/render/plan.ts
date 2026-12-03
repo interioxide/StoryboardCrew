@@ -90,11 +90,12 @@ export function resolveReactionTimes(
   });
 }
 
-/** Resolves each scene3d shot's and vfx's `atWord` to `atPct` at the word's start (cuts & VFX land on the word). */
+/** Resolves each scene3d shot's, vfx's, and animal reaction's `atWord` to `atPct` at the word's start. */
 export function resolveShotTimes<
   T extends {
     shots?: { atPct?: number; atWord?: number }[];
     vfx?: { atPct?: number; atWord?: number }[];
+    animals?: { reactions?: { atPct?: number; atWord?: number }[] }[];
   },
 >(
   scene3d: T,
@@ -104,7 +105,8 @@ export function resolveShotTimes<
 ): T {
   const hasShotWords = Boolean(scene3d.shots?.some(s => s.atWord !== undefined));
   const hasVfxWords = Boolean(scene3d.vfx?.some(v => v.atWord !== undefined));
-  if (!hasShotWords && !hasVfxWords) return scene3d;
+  const hasAnimalWords = Boolean(scene3d.animals?.some(a => a.reactions?.some(r => r.atWord !== undefined)));
+  if (!hasShotWords && !hasVfxWords && !hasAnimalWords) return scene3d;
   const wordToPct = (atWord: number): number => {
     if (words.length === 0) return 0;
     const w = words[Math.min(atWord, words.length - 1)]!;
@@ -128,6 +130,21 @@ export function resolveShotTimes<
             if (v.atWord === undefined) return v;
             const { atWord, ...rest } = v;
             return { ...rest, atPct: wordToPct(atWord) };
+          }),
+        }
+      : {}),
+    ...(hasAnimalWords && scene3d.animals
+      ? {
+          animals: scene3d.animals.map(a => {
+            if (!a.reactions?.some(r => r.atWord !== undefined)) return a;
+            return {
+              ...a,
+              reactions: a.reactions.map(r => {
+                if (r.atWord === undefined) return r;
+                const { atWord, ...rest } = r;
+                return { ...rest, atPct: wordToPct(atWord) };
+              }),
+            };
           }),
         }
       : {}),

@@ -44,3 +44,17 @@ test("ribbon geometries are cached per pose and evicted ones are disposed", asyn
   for (let i = 0; i < RIBBON_CACHE_MAX + 5; i++) ribbonGeometry(`k${i}`, square);
   expect(disposed).toBe(true);
 });
+
+test("ribbonStripGeometry builds valid non-Earcut triangles even on extreme sharp elbow bends", async () => {
+  const { ribbonStripGeometry } = await import("../../remotion/three/ribbonCache.js");
+  // Extreme 175-degree elbow fold (e.g. facepalm / arms_crossed) where polygon offset self-intersects
+  const geo = ribbonStripGeometry("sharp-fold", () => hoseLimbPoints([0, 0], 0.4, 3.05, 0.34, 0.38), 0.224);
+  const pos = geo.getAttribute("position");
+  expect(pos.count).toBeGreaterThan(60);
+  for (let i = 0; i < pos.count; i++) {
+    expect(Number.isFinite(pos.getX(i))).toBe(true);
+    expect(Number.isFinite(pos.getY(i))).toBe(true);
+    expect(pos.getZ(i)).toBe(0);
+  }
+  expect(ribbonStripGeometry("sharp-fold", () => [], 0.224)).toBe(geo);
+});

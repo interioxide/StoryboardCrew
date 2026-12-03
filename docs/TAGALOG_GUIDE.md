@@ -62,6 +62,7 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 - An English verb takes Tagalog affixes with a **hyphen** when it is a prefix: ***i-**follow*, ***i-**share*, ***i-**like*, ***nag-**viral*, ***mag-**comment*, ***na-**shock*.
 - When the affix is an infix or suffix, there is no hyphen and the word is spelled as it is said: *pinost*, *ni-like*, *sinearch*.
 - Keep English for terms people actually say in English (*corruption*, *Senate hearing*, *viral*, *fact-check*, *points*). Don't mix entire English clauses into a Tagalog sentence, and prefer natural actor-verb-object phrasing (*Paano nalinis **ng** Singapore **ang** corruption?*) over awkward adjective-stacked translations (*Paano nalinis ang korap na Singapore?*).
+- **Dates & months in English:** Always write and pronounce calendar dates and month names in **English** (*July 30, 1907*, *September 2026*, *January* through *December*) in both narration and on-screen text—never Tagalog/Spanish month names (*Enero, Pebrero, Marso, Abril, Mayo, Hunyo, Hulyo, Agosto, Setyembre, Oktubre, Nobyembre, Disyembre*). This matches natural spoken Filipino Taglish and keeps TTS pronunciation consistent with English years/numbers.
 - Calls to action are Tagalog-affixed: ***I-like, i-share at i-follow** para sa iba pang kuwento.* Never use a bare *Like, Share and Follow*.
 
 ## 11. Spelling (KWF *Ortograpiyang Pambansa*)
@@ -92,3 +93,4 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 6. Read it aloud. Would a Filipino say it this way (*Paano nalinis ng Singapore ang corruption?*), or does it sound like stiff translated English?
 7. Do English verbs have hyphenated Tagalog affixes?
 8. Does any `sa` phrase change the meaning (*sa Tsina* vs *sa mga Tsino*)?
+9. Are all calendar dates and month names written in English (*July 30, 1907*, *September 2026*, not *Hulyo* / *Setyembre*)?

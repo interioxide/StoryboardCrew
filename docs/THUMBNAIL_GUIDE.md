@@ -1,168 +1,137 @@
-# Thumbnail Guide
+# Thumbnail & Title Guide
 
-A thumbnail has **under 1 second** to earn a click, usually at tiny phone size. Use this guide for every Short cover and every long-form thumbnail.
+A thumbnail + title pair has **under 1 second** to earn a click, usually at tiny phone size (~160 px wide). Use this guide for every Short cover (`9:16`) and every long-form thumbnail (`16:9`).
 
 ---
 
 ## The 6 Golden Rules
 
-1. **2–5 words max.** If you need more, it's too long (enforced by `npm run validate`).
-2. **Don't repeat the title.** The thumbnail text and title should complement each other, not say the same thing.
-3. **Big and bold.** Thick fonts, readable on a phone.
-4. **High contrast.** White or yellow text with a thick black outline or drop shadow.
-5. **One focal point.** Expressive character/host reaction + one clear object + the text. Nothing else.
-6. **Clear emotion.** Shocked, confused, or amazed beats neutral every time.
+1. **2–4 short words, ≤ 20 characters target** (hard validator limit: **≤ 5 words**; `npm run validate` warns above **22 characters** because long words shrink the font in `Thumbnail.tsx`).
+2. **Never use generic clichés.** Ban topic-blind filler like `"WAIT, WHAT?!"`, `"NO WAY"`, `"IT'S A LIE"`, `"NOBODY KNEW"`, or `"THE REAL REASON"`. Every cover headline must contain **one concrete story anchor** (a specific contrast, number, place, or twist).
+3. **Open a curiosity gap — don't spoil the payoff.** Neither the title nor the thumbnail should give away the full twist; together they create tension that only watching resolves.
+4. **Front-load the title (first 40–45 characters).** Mobile feeds truncate long titles with `...` — put the strongest hook, conflict, or number at the very start.
+5. **One clear focal moment at Frame 30 (1.0 s).** `remotion/Thumbnail.tsx` snapshots `heroSceneId` at **frame 30 (1.0 s)** in `staticMode` and tightens `WIDE` shots to `MS`. Pick a scene whose key emotion and hero prop are **already visible at 1.0 s** (not hidden behind a late `revealAtPct` or late `atWord` reaction).
+6. **High contrast & clean safe zones.** Warm off-white (`#F7F4EC`) + yellow/gold (`#FFE14D`) punch word with thick dark outline (`#1D1D1F`) over a calm upper third. Check in grayscale at phone size (~160 px wide).
 
 ---
 
-## Thumbnail + Title Work Together
+## Title + Thumbnail Synergy (No Spoilers)
 
-The thumbnail **teases** the idea. The title **explains** it. Together they create the curiosity gap.
+The **title** frames the stakes or mystery (without giving away the twist). The **thumbnail** delivers the visual/emotional double-take using a **concrete story anchor** — never repeating the title verbatim.
 
-| Topic | Thumbnail Text | Title |
+### English Examples
+| Topic | Thumbnail Text (≤ 20 chars) | Title (Curiosity Gap, Front-Loaded) |
 |---|---|---|
-| Voyager 1 | **1 DAY AWAY** | A Message to Voyager 1 Now Takes a Full Day |
-| Black Friday | **NOT ABOUT MONEY** | Why Is It Called Black Friday? |
-| Venus | **DAY > YEAR?!** | On Venus, a Day Lasts Longer Than a Year |
-| Macy's balloons | **THEY LET IT GO?!** | Macy's Used to Release Its Balloons Into the Sky |
-| Four-color map | **ONLY 4 COLORS** | It Took 124 Years to Prove This Map Trick |
-| Cleopatra | **WAIT, WHAT?!** | Cleopatra Lived Closer to Us Than the Pyramids |
+| Christmas Truce 1914 | **SOCCER IN WAR?!** | Why 100,000 Enemies Stopped Fighting on Christmas |
+| Black Friday | **NOT ABOUT SHOPPING** | The Dark Origin Behind "Black Friday" |
+| Voyager 1 | **1 DAY PER SIGNAL** | Why Talking to Voyager 1 Now Takes 24 Hours |
+| Macy's Balloons | **LET THEM FLY?!** | Why Macy's Stopped Releasing Its Parade Balloons |
+| Four-Color Map | **ONLY 4 COLORS?!** | The Map Puzzle That Stumped Math for 124 Years |
+| Cleopatra | **CLOSER TO IPHONES** | Why Cleopatra's Timeline Breaks Your Brain |
+
+### Tagalog / Taglish Examples *(keep words short so fonts stay huge!)*
+| Topic | Thumbnail Text (≤ 20 chars) | Title (Curiosity Gap, Front-Loaded) |
+|---|---|---|
+| Christmas Truce 1914 | **PASKO SA GYERA?!** | Paano Pinatigil ng Pasko ang Digmaan Noong 1914? |
+| Christmas Truce 1914 | **SUWAY SA HENERAL** | 100,000 Sundalo ang Tumigil sa Gyera Noong Pasko |
+| Historical Myth | **HINDI TOTOO 'TO?!** | Ang Pinakamalaking Mito Tungkol sa [Paksa] |
+| Big Number | **124 TAON BAGO ALAM** | Bakit 124 Taon Bago Nasagot ang Simpleng Tanong? |
+
+> **Tagalog tip:** Tagalog words are longer on average than English words (`pakikipagkaibigan`, `nagkamayan`, `magkaaway`). Prefer punchy 2–3 word phrases (`PASKO SA GYERA?!`, `SUWAY SA HENERAL`, `TUMIGIL ANG BARIL`) so the font stays massive at phone size.
 
 ---
 
-## Thumbnail Text Formulas
+## Story-Specific Thumbnail Formulas
 
-| Formula | Examples |
-|---|---|
-| **Shock reaction** | "WAIT, WHAT?!" · "NO WAY" |
-| **Big number** | "49 YEARS" · "124 YEARS" · "3 HEARTS" |
-| **Myth-bust** | "IT'S A LIE" · "NOT PUMPKIN" |
-| **Mystery** | "NOBODY KNEW" · "THE REAL REASON" |
-| **Comparison** | "DAY > YEAR" · "OLDER THAN AZTECS" |
-| **Question** | "WHY YELLOW?" · "WHO NAMED IT?" |
+Always plug in a **concrete detail from the video** — never generic filler:
+
+| Formula | Good (Story-Specific) | Bad (Generic Filler — Avoid) |
+|---|---|---|
+| **Visual paradox** | `PASKO SA GYERA?!` · `SOCCER IN WAR?!` | `WAIT, WHAT?!` · `NO WAY!` |
+| **Impossible number** | `100,000 SUWAY` · `124 YEARS` · `3 HEARTS` | `SO MANY!` · `CRAZY NUMBER` |
+| **Specific myth-bust** | `HINDI LANG FOOTBALL` · `NOT ABOUT MONEY` | `IT'S A LIE` · `FAKE NEWS` |
+| **Shocking contrast** | `DAY > YEAR?!` · `CLOSER TO IPHONES` | `MIND BLOWN` · `UNBELIEVABLE` |
+| **Defiance / stakes** | `SUWAY SA HENERAL` · `BANNED IN 1915` | `NOBODY KNEW` · `THE REAL REASON` |
+| **Focused question** | `BAKIT TUMIGIL?` · `WHY YELLOW?` | `DID YOU KNOW?` · `GUESS WHY?` |
 
 ---
 
-## Layout
+## Layouts & Safe Zones
 
+### `9:16` Vertical Shorts Cover (`1080 × 1920`, `Thumbnail` composition)
 ```
 ┌─────────────────────────┐
+│   (top 8% clear)        │
+│    BIG TEXT (2–4 w)     │  ← upper third (y ≈ 175–505), ≤ 20 chars
 │                         │
-│     BIG TEXT (2–5)      │  ← upper third
+│   [FOCAL SUBJECT /      │  ← middle: clear emotion + hero prop
+│    REACTING CHARACTER]  │    (already visible at frame 30 / 1.0 s)
 │                         │
-│   ┌─────┐               │
-│   │REACT│     [OBJECT]  │  ← middle: character/host reacting + one subject
-│   │     │               │
-│   └─────┘               │
-│                         │
-│   (keep bottom clear)   │  ← YouTube buttons and title cover this area
+│   (keep bottom 20%      │  ← Shorts UI buttons, channel handle & title
+│    and right 12% clear) │
 └─────────────────────────┘
 ```
 
-- **Text:** upper third, centered or slightly to one side
-- **Character / Host (when present):** large, about 30–40% of the frame, facing toward the subject
-- **Subject:** one clear object (a planet, a balloon, a map)
-- **Safe zones:** keep text out of the corners and the bottom 20%. Timestamps, buttons, and captions cover those areas.
+### `16:9` Landscape Long-Form (`1280 × 720`, `ThumbnailWide` composition)
+```
+┌───────────────────────────────────────────┐
+│         BIG TEXT (2–4 words, ≤ 20 ch)     │  ← top band (y ≈ 42–262)
+│                                           │
+│    [REACTING CHARACTER]     [HERO PROP]   │  ← center-left / center-right
+│                                           │
+│                                  [12:34]  │  ← keep bottom-right clear
+└───────────────────────────────────────────┘    for YouTube's duration badge
+```
 
 ---
 
-## Sizes
+## Rendering & Typography (Automatic in `remotion/Thumbnail.tsx`)
 
-| Format | Aspect Ratio | Size |
-|---|---|---|
-| **Shorts cover** | 9:16 (vertical, `"short-9x16"`) | 1080 × 1920 px (`Thumbnail` composition — main `thumbnail.png` for 9:16) |
-| **Long-form thumbnail** | 16:9 (horizontal, `"landscape-16x9"`) | 1280 × 720 px (`ThumbnailWide` composition — main `thumbnail.png` for 16:9; min. 640 px wide, under 2 MB, JPG or PNG) |
-
-> **Tip:** Design long-form thumbnails so key elements still read clearly when shrunk to ~160 px wide.
-
----
-
-## Fonts (Free, Google Fonts)
-
-| Font | Style | Best For |
-|---|---|---|
-| **Anton** | Tall, condensed, heavy | Short punchy text |
-| **Bebas Neue** | Clean, all caps | Numbers and labels |
-| **Montserrat Black** | Wide, very bold | General use (default in `channels/<id>/style_bible.yaml`) |
-| **Luckiest Guy** | Playful, cartoon | Fun or comedic topics |
-
-Pick **1–2 fonts** and use them consistently across every thumbnail so the channel looks recognizable.
-
----
-
-## Colors
-
-Use the channel's locked brand colors from `channels/<id>/style_bible.yaml` / `channels/<id>/channel.json` with high-contrast text:
-
-| Element | Suggested Color |
-|---|---|
-| Main text | Warm white (`#F7F4EC`) or yellow/gold |
-| Text outline | Thick dark ink (`6–10 px+`) + drop shadow |
-| Highlight word | Gold or bright yellow (`#FFE14D`) |
-| Background | Deep navy, dark purple, or a simple low-clutter gradient |
-| Accent | Red arrow or circle (use sparingly) |
-
-> **Contrast check:** View the thumbnail in grayscale. If the text still stands out immediately, contrast is good.
+- **Typography:** Rendered automatically using the channel's locked display font (`FONT` in `remotion/theme.ts`, bold weight `900`), uppercase, auto-split into 1–2 balanced lines.
+- **Colors:** Warm off-white (`#F7F4EC`) with thick dark ink stroke (`#1D1D1F`) + drop shadow; the punch word or number is automatically highlighted in bright yellow/gold (`#FFE14D`).
+- **Hero Frame:** Captured from `heroSceneId` at **frame 30 (1.0 s)** with subtle contrast/saturation lift (`contrast(1.09) saturate(1.18)`). `WIDE` shots with characters automatically tighten to `MS`.
+- **Contrast check:** View the rendered `thumbnail.png` in grayscale at ~160 px width. If the headline and focal silhouette don't pop immediately, shorten the text or pick a cleaner `heroSceneId`.
 
 ---
 
 ## Shorts vs. Long-Form
 
-### Shorts
-- In the Shorts feed, viewers mostly see the **video**, not the thumbnail.
-- The cover matters on your **channel page**, in **search**, and in **suggestions**.
-- Pick a cover frame (`heroSceneId`) with **one clear focal subject/reaction + clean upper third**.
-- Put matching 3–6 word hook text on screen in the **first frame**, so it doubles as hook text (see `docs/HOOK_FORMULA.md`).
+### Shorts (`9:16`)
+- In the Shorts feed, viewers mostly see the **first frame of the video** (`s1`), while `thumbnail.png` is used on your **channel page**, in **search**, and in **suggestions**.
+- Pick a `heroSceneId` with **one unmistakable focal subject/reaction + calm upper third** and **no late-revealing props** (everything visible by 1.0 s).
+- Keep on-screen hook text on `s1` short (2–4 words) so the first frame also works as a scroll-stopping cover.
 
-### Long-Form
-- The thumbnail matters **far more**—it's the primary driver of clicks.
-- Always design a **custom thumbnail**, never an auto-generated frame.
-- Test it small. If you can't read it at phone size, simplify it.
+### Long-Form (`16:9`)
+- The thumbnail is the **#1 driver of clicks** (Impressions CTR).
+- Keep the bottom-right corner completely clear for YouTube's duration timestamp badge.
+- Test at ~160 px wide before publishing.
 
 ---
 
 ## Copyright Rules
 
-- **No official logos or game, movie, or brand art** (for example, the Grand Theft Auto logo).
-- **No photos of celebrities or real people** you don't have rights to.
-- **Draw your own original vector/3D versions** and add your own typography.
-- **NASA images** are generally free to use with credit (`"Image: NASA/JPL-Caltech"`).
-- **Use CC0 or public-domain images** from trusted sources, logged in `assets/LICENSES.csv`.
-
----
-
-## Mistakes to Avoid
-
-- More than 5 words
-- Repeating the video title verbatim
-- Thin fonts or low-contrast colors
-- Text in the corners or bottom 20%
-- Too many objects or faces
-- Clickbait the video doesn't deliver
-- A different style on every video—keep a consistent channel look
+- **No official logos, game/movie/brand art, or unlicensed celebrity photos.**
+- **100% original 3D/2D studio art** rendered by our Three.js / GeoMap pipeline, or verified CC0/public-domain assets logged in `assets/LICENSES.csv`.
 
 ---
 
 ## Thumbnail Checklist (use for every video)
 
-- [ ] 2–5 words (hard validator limit: ≤ 5 words)
-- [ ] Doesn't repeat the title
-- [ ] Bold font with a thick dark outline
-- [ ] High contrast (passes the grayscale test)
-- [ ] Clear emotion on any featured character/host
-- [ ] One subject, no clutter
-- [ ] Nothing important in the corners or bottom 20%
-- [ ] Readable at phone size (~160 px wide)
-- [ ] No copyrighted logos or brand art
-- [ ] Matches the channel's brand colors and fonts
+- [ ] **2–4 short words, ≤ 20 characters** (hard validator limit: ≤ 5 words; warning > 22 chars)
+- [ ] **Concrete story anchor** — zero generic filler (`WAIT, WHAT?!`, `NO WAY`, `NOBODY KNEW`, `IT'S A LIE`)
+- [ ] **Curiosity gap without spoilers** — title and thumbnail complement each other without repeating verbatim
+- [ ] **Title front-loaded** — strongest hook in the first 40–45 characters
+- [ ] **Hero frame ready at 1.0 s** — `heroSceneId` shows peak emotion + key prop at frame 30
+- [ ] **Clear safe zones** — nothing vital in top 8% / bottom 20% (`9:16`) or bottom-right duration badge (`16:9`)
+- [ ] **Readable in grayscale at ~160 px wide**
+- [ ] **No copyrighted logos or unlicensed imagery**
 
 ---
 
 ## Measure It
 
-In **YouTube Studio → Analytics → Reach**, check **Impressions click-through rate (CTR)** for long-form videos.
-
+In **YouTube Studio → Analytics → Reach**, check **Impressions click-through rate (CTR)** for long-form videos:
 - **4–10%** → healthy
-- **Under 3%** → test a new thumbnail (YouTube lets you replace thumbnails on published videos)
+- **Under 3%** → swap the thumbnail or tighten the title hook
 
-> Shorts CTR is less meaningful because most views come from the Shorts feed. For Shorts, focus on **"Viewed vs. swiped away"** instead (see `docs/HOOK_FORMULA.md`).
+> For Shorts, focus on **"Viewed vs. swiped away"** in the first 3 seconds (see `docs/HOOK_FORMULA.md`).

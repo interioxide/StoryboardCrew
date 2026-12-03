@@ -50,6 +50,15 @@ export const EYE_HEIGHT = 2.45;
 /** Cameras with exact framing: no portrait pull-back, shot scaling or portrait look offset. */
 const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>(["pov", "top-down", "foreground-ots", "prop-ecu"]);
 
+/** High-altitude aerial cameras that preserve wide establishing framing instead of tight character auto-framing. */
+const AERIAL_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "birds-eye",
+  "drone-pull-away",
+  "drone-orbit",
+  "drone-glide",
+  "drone-reveal",
+]);
+
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smootherstep = (t: number) => {
   const x = clamp01(t);
@@ -330,6 +339,34 @@ export function camera3dPose(
       fov = 48;
       roll = -0.022 * Math.sin(p * Math.PI);
       break;
+    case "drone-pull-away":
+      // Classic "dronie": climbs backward and upward from medium-high into a wide high-altitude aerial reveal.
+      pos = [cx - 1.0 + glide * 2.0, 4.8 + glide * 10.7, cz + 11.5 + glide * 11.5];
+      lookAt = [cx, 1.8 - glide * 0.7, cz];
+      fov = 48 + glide * 6;
+      roll = -0.012 * Math.sin(p * Math.PI);
+      break;
+    case "drone-orbit":
+      // High-altitude circular aerial orbit looking down ~40° over the scene with gentle banking.
+      pos = around((-55 + glide * 110) * deg, 16.5, 12.8 + Math.sin(p * Math.PI) * 1.2);
+      lookAt = [cx, 1.0, cz];
+      fov = 50;
+      roll = -0.02 * Math.sin(p * Math.PI);
+      break;
+    case "drone-glide":
+      // High sweeping aerial glide across terrain/rooftops toward the scene with smooth drone banking.
+      pos = [cx - 7.5 + glide * 13.5, 13.8 - glide * 3.0, cz + 17.5 - glide * 6.0];
+      lookAt = [cx - 1.5 + glide * 2.5, 1.2, cz - 1.0 + glide * 1.0];
+      fov = 52;
+      roll = -0.025 * Math.sin(p * Math.PI);
+      break;
+    case "drone-reveal":
+      // Starts high looking out toward the horizon/skyline, then smoothly tilts down and descends onto the scene.
+      pos = [cx + 1.5 - glide * 2.5, 16.5 - glide * 6.0, cz + 15.5 - glide * 4.0];
+      lookAt = [cx, 5.5 - glide * 4.3, cz];
+      fov = 52 - glide * 4;
+      roll = 0.014 * Math.sin(p * Math.PI);
+      break;
     case "low-angle-push":
       pos = [0, 1.48, 13.8 - glide * 2.6];
       lookAt = [0, 2.55, -0.5];
@@ -454,9 +491,10 @@ export function camera3dPose(
 
   // Apply portrait framing pullback + optional cinematic shot framing scale along the view ray.
   const exact = EXACT_CAMERAS.has(camera);
+  const aerial = AERIAL_CAMERAS.has(camera);
   const shotAdj = opts.shot && !exact ? SHOT_ADJUST[opts.shot] : { distScale: 1, fovDelta: 0 };
   const combinedDist = exact ? 1 : portraitDistScale * shotAdj.distScale;
-  if (portraitLookYOffset !== 0 && camera !== "birds-eye" && !exact) {
+  if (portraitLookYOffset !== 0 && !aerial && !exact) {
     lookAt = [lookAt[0], Math.max(0.4, lookAt[1] + portraitLookYOffset), lookAt[2]];
   }
   if (combinedDist !== 1) {
@@ -472,7 +510,7 @@ export function camera3dPose(
   fov += shotAdj.fovDelta;
 
   // Character-aware framing: fit the characters, size the shot to them, and put heads on the upper third.
-  const framed = !exact && camera !== "birds-eye" && opts.minDistance !== undefined && opts.minDistance > 0;
+  const framed = !exact && !aerial && opts.minDistance !== undefined && opts.minDistance > 0;
   if (framed) {
     const vfov = Math.max(24, Math.min(72, fov + fovAdjust)) * (Math.PI / 180);
     const tanV = Math.tan(vfov / 2);

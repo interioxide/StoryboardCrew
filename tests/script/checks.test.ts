@@ -269,6 +269,33 @@ test("sceneWarnings flags wide orbits in single-wall indoor sets", async () => {
   expect(sceneWarnings(j).filter(w => w.includes("open sides"))).toEqual([]);
 });
 
+test("sceneWarnings flags aerial drone cameras inside indoor room enclosures", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.narration = "one two three";
+  s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "drone-orbit" };
+  expect(sceneWarnings(j)).toContainEqual(`scene ${s.id}: aerial camera drone-orbit rises above the indoor room enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
+  s.scene3d.enclosure = { type: "open" };
+  expect(sceneWarnings(j).filter(w => w.includes("rises above the indoor room"))).toEqual([]);
+});
+
+test("sceneWarnings flags cramped character spacing in orbit camera scenes", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.narration = "one two three";
+  s.scene3d = { enclosure: { type: "open" }, lighting: "day", camera: "orbit-left" };
+  s.characters = [
+    { id: "a", role: "citizen", expression: "neutral", action: "pointing", prop: "none", position: "left", x: -0.8, z: 0 },
+    { id: "b", role: "leader", expression: "neutral", action: "shrug", prop: "none", position: "right", x: 0.8, z: 0 },
+  ];
+  expect(sceneWarnings(j).some(w => w.includes("orbit camera with a and b only 1.6u apart"))).toBe(true);
+  s.characters[0].x = -1.4;
+  s.characters[1].x = 1.4;
+  expect(sceneWarnings(j).filter(w => w.includes("orbit camera with"))).toEqual([]);
+});
+
 test("the shot-length warning measures the longest shot once a scene has cuts", async () => {
   const { sceneWarnings } = await import("../../src/script/checks.js");
   const j = okJson();

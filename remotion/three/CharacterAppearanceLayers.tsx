@@ -10,7 +10,7 @@ import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
 export const INK = "#1D1D1F";
 export const OUTLINE_PAD = 0.042;
 /** Z offset of a 2D part's ink silhouette behind its fill. Keep sibling outlined layers spaced by > |OUTLINE_Z| to prevent Z-fighting. */
-export const OUTLINE_Z = -0.003;
+export const OUTLINE_Z = -0.004;
 
 export function makeRoundedRectShape(w: number, h: number, r: number): THREE.Shape {
   const hw = w / 2;
@@ -56,8 +56,8 @@ export const Flat2DPart: React.FC<{
   return (
     <group position={position} rotation={[0, 0, rotationZ]}>
       {inkGeo && (
-        <mesh geometry={inkGeo} position={[0, 0, OUTLINE_Z]} castShadow={castShadow}>
-          <meshStandardMaterial color={INK} roughness={0.95} side={THREE.DoubleSide} />
+        <mesh geometry={inkGeo} position={[0, 0, OUTLINE_Z]} castShadow={false}>
+          <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
         </mesh>
       )}
       <mesh geometry={fillGeo} castShadow={castShadow}>
@@ -69,8 +69,8 @@ export const Flat2DPart: React.FC<{
           metalness={0.02}
           side={THREE.DoubleSide}
           polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
         />
       </mesh>
     </group>
@@ -93,8 +93,8 @@ export const Shape2DPart: React.FC<{
   return (
     <group position={position} rotation={[0, 0, rotationZ]}>
       {outline && (
-        <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outlineScale[0], outlineScale[1], 1]} castShadow={castShadow}>
-          <meshStandardMaterial color={INK} roughness={0.95} side={THREE.DoubleSide} />
+        <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outlineScale[0], outlineScale[1], 1]} castShadow={false}>
+          <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
         </mesh>
       )}
       <mesh geometry={geo} castShadow={castShadow}>
@@ -106,8 +106,8 @@ export const Shape2DPart: React.FC<{
           metalness={0.02}
           side={THREE.DoubleSide}
           polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
         />
       </mesh>
     </group>
@@ -372,27 +372,27 @@ export const DynamicHairLayer: React.FC<{
       {s === "spiky" && (
         <>
           <Flat2DPart w={0.86} h={0.28} r={0.12} color={col} position={[0, 0.04, 0]} />
-          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[-0.22, 0.18, 0.002]} rotationZ={0.3} />
-          <Flat2DPart w={0.16} h={0.3} r={0.04} color={col} position={[0, 0.22, 0.002]} />
-          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[0.22, 0.18, 0.002]} rotationZ={-0.3} />
+          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[-0.22, 0.18, 0.006]} rotationZ={0.3} />
+          <Flat2DPart w={0.16} h={0.3} r={0.04} color={col} position={[0, 0.22, 0.006]} />
+          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[0.22, 0.18, 0.006]} rotationZ={-0.3} />
         </>
       )}
       {s === "short" && (
         <>
           <Flat2DPart w={0.86} h={0.31} r={0.14} color={col} position={[0, 0.05, 0]} />
-          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[-0.37, -0.14, -0.004]} />
-          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[0.37, -0.14, -0.004]} />
+          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[-0.37, -0.14, -0.006]} />
+          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[0.37, -0.14, -0.006]} />
         </>
       )}
       {s === "slick" && (
         <>
           {/* Refined side-parted swept silhouette with tapered temples and subtle sheen */}
           <Flat2DPart w={0.84} h={0.22} r={0.11} color={col} position={[0, 0.02, 0]} />
-          <Flat2DPart w={0.58} h={0.18} r={0.09} color={col} position={[-0.08, 0.08, 0.002]} rotationZ={-0.06} />
-          <Flat2DPart w={0.24} h={0.12} r={0.06} color={col} outline={false} position={[0.25, 0.05, 0.003]} rotationZ={0.12} />
-          <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.1, 0.006]} rotationZ={-0.06} />
-          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[-0.37, -0.13, -0.004]} />
-          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[0.37, -0.13, -0.004]} />
+          <Flat2DPart w={0.58} h={0.18} r={0.09} color={col} position={[-0.08, 0.08, 0.006]} rotationZ={-0.06} />
+          <Flat2DPart w={0.24} h={0.12} r={0.06} color={col} outline={false} position={[0.25, 0.05, 0.008]} rotationZ={0.12} />
+          <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.1, 0.01]} rotationZ={-0.06} />
+          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[-0.37, -0.13, -0.006]} />
+          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[0.37, -0.13, -0.006]} />
         </>
       )}
     </group>
@@ -418,7 +418,7 @@ export const DynamicHeadwearLayer: React.FC<{
   const kabutoShikoro = useMemo(() => makeKabutoShikoroShape(), []);
 
   return (
-    <group position={[0, 0.78, 0.036]}>
+    <group position={[0, 0.78, 0.04]}>
       {s === "morion" && (
         <>
           {/* True 16th-c. Spanish steel morion: plume + crescent comb crest + domed skull + swept boat-brim (non-overlapping Z planes, all ahead of hair) */}
@@ -962,24 +962,25 @@ export const DynamicAccessoriesLayer: React.FC<{
 }> = ({ accessories, torsoW }) => {
   if (!accessories.length) return null;
   return (
-    <group position={[0, 0, 0.038]}>
+    <group position={[0, 0, 0.044]}>
       {accessories.map((acc, idx) => {
         const col = acc.color ?? "#E6B84C";
         const accent = acc.accentColor ?? "#C83E2B";
+        const zOff = idx * 0.006;
         switch (acc.style) {
           case "necklace":
           case "pendant":
           case "rosary":
           case "medallion":
             return (
-              <group key={idx} position={[0, 0.34, 0]}>
+              <group key={idx} position={[0, 0.34, zOff]}>
                 <Flat2DPart w={0.32} h={0.05} r={0.025} color={col} outline={false} position={[0, 0.06, 0]} />
                 <Flat2DPart w={acc.style === "medallion" ? 0.14 : 0.1} h={acc.style === "rosary" ? 0.18 : 0.12} r={0.04} color={accent} position={[0, -0.05, 0.004]} />
               </group>
             );
           case "scarf":
             return (
-              <group key={idx} position={[0, 0.44, 0]}>
+              <group key={idx} position={[0, 0.44, zOff]}>
                 <Flat2DPart w={0.54} h={0.15} r={0.07} color={col} />
                 <Flat2DPart w={0.14} h={0.38} r={0.05} color={col} position={[0.16, -0.2, 0.004]} rotationZ={-0.12} />
               </group>
@@ -987,11 +988,11 @@ export const DynamicAccessoriesLayer: React.FC<{
           case "brooch":
           case "badge":
             return (
-              <Flat2DPart key={idx} w={0.11} h={0.11} r={0.055} color={col} position={[-0.18, 0.22, 0.004]} />
+              <Flat2DPart key={idx} w={0.11} h={0.11} r={0.055} color={col} position={[-0.18, 0.22, zOff + 0.004]} />
             );
           case "epaulettes":
             return (
-              <group key={idx} position={[0, 0.44, 0.004]}>
+              <group key={idx} position={[0, 0.44, zOff + 0.004]}>
                 <Flat2DPart w={0.22} h={0.09} r={0.03} color={col} position={[-torsoW * 0.42, 0, 0]} />
                 <Flat2DPart w={0.22} h={0.09} r={0.03} color={col} position={[torsoW * 0.42, 0, 0]} />
               </group>
@@ -999,7 +1000,7 @@ export const DynamicAccessoriesLayer: React.FC<{
           case "belt-pouch":
           case "satchel":
             return (
-              <Flat2DPart key={idx} w={acc.style === "satchel" ? 0.24 : 0.16} h={acc.style === "satchel" ? 0.22 : 0.15} r={0.04} color={col} position={[torsoW * 0.36, -0.44, 0.006]} />
+              <Flat2DPart key={idx} w={acc.style === "satchel" ? 0.24 : 0.16} h={acc.style === "satchel" ? 0.22 : 0.15} r={0.04} color={col} position={[torsoW * 0.36, -0.44, zOff + 0.004]} />
             );
           default:
             return null;
@@ -1272,12 +1273,12 @@ const SingleCustomAccent: React.FC<{ accent: CharacterCustomAccentSpec }> = ({ a
           {Array.from({ length: count }, (_, ri) => (
             <group
               key={ri}
-              position={[ox + ri * stepX, oy + ri * stepY, ri * 0.001]}
+              position={[ox + ri * stepX, oy + ri * stepY, ri * 0.0004]}
               rotation={[0, 0, rotZ + ri * stepRotZ]}
             >
               {outline && !isTransparent && (
-                <mesh geometry={geo} position={[0, 0, -0.005]} scale={[outScaleX, outScaleY, 1]} castShadow>
-                  <meshStandardMaterial color={strokeCol} roughness={0.95} side={THREE.DoubleSide} />
+                <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outScaleX, outScaleY, 1]} castShadow={false}>
+                  <meshBasicMaterial color={strokeCol} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
                 </mesh>
               )}
               <mesh geometry={geo} castShadow={!isTransparent}>
@@ -1292,8 +1293,8 @@ const SingleCustomAccent: React.FC<{ accent: CharacterCustomAccentSpec }> = ({ a
                   metalness={0.02}
                   side={THREE.DoubleSide}
                   polygonOffset
-                  polygonOffsetFactor={-1}
-                  polygonOffsetUnits={-1}
+                  polygonOffsetFactor={-2}
+                  polygonOffsetUnits={-2}
                 />
               </mesh>
             </group>
@@ -1322,7 +1323,9 @@ export const DynamicCustomAccentsLayer: React.FC<{
   return (
     <group position={[0, 0, z]}>
       {items.map((a, idx) => (
-        <SingleCustomAccent key={idx} accent={a} />
+        <group key={idx} position={[0, 0, idx * 0.006]}>
+          <SingleCustomAccent accent={a} />
+        </group>
       ))}
     </group>
   );

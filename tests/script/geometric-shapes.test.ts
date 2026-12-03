@@ -180,8 +180,8 @@ describe("3D SetPiece geometric shape & material engine", () => {
     expect(pikeRow.repeat?.count).toBe(5);
   });
 
-  it("validates all 10 3D VFX kinds including modular particles, resolves vfx.atWord to atPct, and supports lightning/sparks in scene.fx", () => {
-    expect(VFX_3D_KINDS).toHaveLength(10);
+  it("validates all 11 3D VFX kinds including modular particles and musical-notes, resolves vfx.atWord to atPct, and supports lightning/sparks in scene.fx", () => {
+    expect(VFX_3D_KINDS).toHaveLength(11);
     for (const kind of VFX_3D_KINDS) {
       const parsed = Vfx3dSchema.parse({ kind, pos: [1.5, 0.8, -2.0], atWord: 2, scale: 1.2 });
       expect(parsed.kind).toBe(kind);

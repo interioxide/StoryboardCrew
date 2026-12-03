@@ -7,6 +7,21 @@ const CURRENCY_NAME: Record<string, [string, string]> = {
   $: ["dollar", "dollars"],
   "€": ["euro", "euros"],
   "£": ["pound", "pounds"],
+  "₱": ["peso", "pesos"],
+  "¥": ["yen", "yen"],
+  php: ["peso", "pesos"],
+  usd: ["dollar", "dollars"],
+};
+
+const SCALE_WORD: Record<string, string> = {
+  thousand: "thousand",
+  libo: "thousand",
+  million: "million",
+  milyon: "million",
+  billion: "billion",
+  bilyon: "billion",
+  trillion: "trillion",
+  trilyon: "trillion",
 };
 
 const MAG_SUFFIX: Record<string, string> = {
@@ -51,11 +66,11 @@ export function cardinal(n: number): string[] {
 }
 
 /**
- * Spoken words for a numeric token ("2026", "1946", "1905", "40,000", "$700", "$1.5M", "15%", "50km", "3nm");
+ * Spoken words for a numeric token ("2026", "1946", "1905", "40,000", "$700", "₱130B", "$1.5M", "15%", "50km", "3nm");
  * returns [] if not numeric.
  */
 export function numberToWords(token: string): string[] {
-  const m = /^([$€£])?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(%|[KMBT]|km|mi|cm|mm|nm|ft|kg|lbs?|mph|kph|m)?$/i.exec(token);
+  const m = /^([$€£₱¥])?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(%|[KMBT]|km|mi|cm|mm|nm|ft|kg|lbs?|mph|kph|m)?$/i.exec(token);
   if (!m) return [];
   const [, curr, intPart, frac, rawSuffix] = m;
   const digits = intPart!.replace(/,/g, "");
@@ -95,21 +110,51 @@ export function numberToWords(token: string): string[] {
   return words;
 }
 
-const TOKEN_NUM_RE = /(^|[\s(["'“‘—–*-])([$€£]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:%|[KMBT]|km|mi|cm|mm|nm|ft|kg|lbs?|mph|kph|m)?)(?=$|[\s.,!?;:)"'”’…—–*-])/gi;
+const TOKEN_NUM_RE = /(^|[\s(["'“‘—–*-])([$€£₱¥]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:%|[KMBT]|km|mi|cm|mm|nm|ft|kg|lbs?|mph|kph|m)?)(?=$|[\s.,!?;:)"'”’…—–*-])/gi;
 
 /**
  * Expands numeric tokens inside a sentence into spoken English for TTS (e.g. "2026" -> "twenty twenty six",
- * "$700" -> "seven hundred dollars", "50km" -> "fifty kilometers"), while leaving written scripts & captions numeric.
+ * "$700" -> "seven hundred dollars", "₱130 billion" -> "one hundred thirty billion pesos", "15.5%" -> "fifteen point five percent"),
+ * while leaving written scripts & captions numeric.
  */
 export function expandNumbersForTts(text: string): string {
-  // Handle "$5 million" / "$1.5 billion" patterns so currency word lands after the scale ("five million dollars")
+  // Handle "$5 million" / "₱130 billion" / "₱130 bilyon" / "PHP 1.5 billion" so currency lands after the scale ("one hundred thirty billion pesos")
   let out = text.replace(
-    /([$€£])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s+(thousand|million|billion|trillion)\b/gi,
-    (_m, curr: string, intPart: string, frac: string | undefined, scale: string) => {
+    /([$€£₱¥]|\b(?:PHP|USD)\s+)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s+(thousand|libo|million|milyon|billion|bilyon|trillion|trilyon)\b/gi,
+    (_m, rawCurr: string, intPart: string, frac: string | undefined, rawScale: string) => {
       const base = numberToWords(frac ? `${intPart}.${frac}` : intPart);
-      const currWords = CURRENCY_NAME[curr];
-      if (!base.length || !currWords) return _m;
-      return `${base.join(" ")} ${scale.toLowerCase()} ${currWords[1]}`;
+      const currKey = rawCurr.trim().toLowerCase();
+      const currWords = CURRENCY_NAME[currKey] ?? CURRENCY_NAME[rawCurr.trim()];
+      const scale = SCALE_WORD[rawScale.toLowerCase()];
+      if (!base.length || !currWords || !scale) return _m;
+      return `${base.join(" ")} ${scale} ${currWords[1]}`;
+    },
+  );
+  // Handle "PHP 1,000" / "USD 500" without a scale word
+  out = out.replace(
+    /\b(PHP|USD)\s+(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?([KMBT])?\b/gi,
+    (_m, rawCurr: string, intPart: string, frac: string | undefined, mag: string | undefined) => {
+      const sym = rawCurr.toLowerCase() === "php" ? "₱" : "$";
+      const words = numberToWords(`${sym}${intPart}${frac ? `.${frac}` : ""}${mag ?? ""}`);
+      return words.length ? words.join(" ") : _m;
+    },
+  );
+  // Handle spaced percentages & Tagalog percentage words ("15.5 %", "15.5 porsyento", "15 porsiyento")
+  out = out.replace(
+    /(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*(?:%|\b(?:porsyento|porsiyento)\b)/gi,
+    (_m, intPart: string, frac: string | undefined) => {
+      const words = numberToWords(`${intPart}${frac ? `.${frac}` : ""}%`);
+      return words.length ? words.join(" ") : _m;
+    },
+  );
+  // Handle Tagalog scale words after plain numbers ("17.54 milyon" -> "seventeen point five four million")
+  out = out.replace(
+    /(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s+(libo|milyon|bilyon|trilyon)\b/gi,
+    (_m, intPart: string, frac: string | undefined, rawScale: string) => {
+      const base = numberToWords(frac ? `${intPart}.${frac}` : intPart);
+      const scale = SCALE_WORD[rawScale.toLowerCase()];
+      if (!base.length || !scale) return _m;
+      return `${base.join(" ")} ${scale}`;
     },
   );
   out = out.replace(TOKEN_NUM_RE, (_m, lead: string, tok: string) => {

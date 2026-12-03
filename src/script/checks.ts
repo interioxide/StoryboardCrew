@@ -387,6 +387,11 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 
 const MAX_SHOT_SECONDS = 3;
 const WIDE_ORBITS = new Set(["orbit-around", "orbit-reveal", "spiral-crane"]);
+const DRONE_CAMERAS = new Set(["drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal"]);
+const ORBIT_CAMERAS = new Set([
+  "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "arc-push", "spiral-crane", "drone-orbit",
+]);
+const MIN_ORBIT_CHAR_GAP = 2.4;
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
 export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {}): string[] {
@@ -399,6 +404,7 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
       for (const cam of cams) {
         if (WIDE_ORBITS.has(cam)) out.push(`scene ${s.id}: camera ${cam} shows the open sides of the indoor room enclosure; use it outdoors or pick orbit-left/orbit-right/arc-push`);
+        if (DRONE_CAMERAS.has(cam)) out.push(`scene ${s.id}: aerial camera ${cam} rises above the indoor room enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
       }
     }
     if (s.scene3d) {
@@ -411,14 +417,51 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
       let longest = 0;
       for (let k = 1; k < bounds.length; k++) longest = Math.max(longest, bounds[k]! - bounds[k - 1]!);
       if (longest > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${longest.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
+      // Orbit cameras compress apparent horizontal spacing; warn if standing characters are packed < 2.4u apart.
+      const sceneCams = [s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)];
+      if (sceneCams.some(c => ORBIT_CAMERAS.has(c)) && (s.characters?.length ?? 0) >= 2) {
+        const standing = (s.characters ?? []).filter(ch => ch.action !== "carried" && ch.action !== "lying" && ch.action !== "carry");
+        for (let i = 0; i < standing.length; i++) {
+          for (let j = i + 1; j < standing.length; j++) {
+            const a = standing[i]!;
+            const b = standing[j]!;
+            const [ax, az] = groundPoints(a)[0] ?? [0, 0];
+            const [bx, bz] = groundPoints(b)[0] ?? [0, 0];
+            const dist = Math.hypot(bx - ax, bz - az);
+            if (dist < MIN_ORBIT_CHAR_GAP) {
+              out.push(`scene ${s.id}: orbit camera with ${a.id ?? a.role} and ${b.id ?? b.role} only ${dist.toFixed(1)}u apart (space ≥ ${MIN_ORBIT_CHAR_GAP}u so outstretched arms stay clear)`);
+            }
+          }
+        }
+      }
     }
     const pieces = [...(s.scene3d?.setPieces ?? []), ...dressingAsPieces(s.scene3d?.dressing ?? [])];
-    if (!pieces.length) continue;
-    for (const ch of s.characters ?? []) {
-      for (const [x, z] of groundPoints(ch)) {
-        const hit = setPieceAt(pieces, x, z);
-        if (hit) {
-          out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
+    if (pieces.length) {
+      for (const ch of s.characters ?? []) {
+        for (const [x, z] of groundPoints(ch)) {
+          const hit = setPieceAt(pieces, x, z);
+          if (hit) {
+            out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
+            break;
+          }
+        }
+      }
+    }
+    // Warn if a ground animal (y < 1.2) is placed too close to a character's legs (body or forward snout)
+    for (const an of s.scene3d?.animals ?? []) {
+      if (an.pos[1] >= 1.2) continue;
+      const sc = an.scale ?? 1;
+      const yaw = an.rotY ?? 0;
+      const hx = an.pos[0] + Math.sin(yaw) * 0.72 * sc;
+      const hz = an.pos[2] + Math.cos(yaw) * 0.72 * sc;
+      for (const ch of s.characters ?? []) {
+        const pts = groundPoints(ch);
+        if (pts.length === 0) continue;
+        const [cx, cz] = pts[0]!;
+        const bodyDist = Math.hypot(an.pos[0] - cx, an.pos[2] - cz);
+        const headDist = Math.hypot(hx - cx, hz - cz);
+        if (bodyDist < 0.95 || headDist < 0.7) {
+          out.push(`scene ${s.id}: animal "${an.id ?? an.species}" overlaps character "${ch.id ?? ch.role}"`);
           break;
         }
       }
@@ -437,6 +480,26 @@ export function shoutWarnings(scenes: { id: string; narration: string; character
     if (!SHOUT_RE.test(sc.narration)) continue;
     const shouting = (sc.characters ?? []).some(c => c.expression === "shouting" || (c.reactions ?? []).some(r => r.expression === "shouting"));
     if (!shouting) out.push(`scene ${sc.id}: the line says someone shouts/yells but no character has expression "shouting"`);
+  }
+  return out;
+}
+
+export const MAX_THUMBNAIL_CHARS_WARN = 22;
+const GENERIC_THUMBNAIL_RE =
+  /^(?:wait,?\s*what|no\s+way|it'?s\s+a\s+lie|nobody\s+knew|the\s+real\s+reason|you\s+won'?t\s+believe|mind\s*blown|shocking\s+truth|did\s+you\s+know|guess\s+why|unbelievable)[?!.\s]*$/i;
+
+/** Non-blocking thumbnail headline warnings: flags > 22 chars (shrinks font on mobile) and generic topic-blind clichés. */
+export function thumbnailWarnings(raw: unknown): string[] {
+  const meta = (raw as { metadata?: { thumbnailText?: unknown } } | null)?.metadata;
+  if (!meta || typeof meta.thumbnailText !== "string") return [];
+  const text = norm(meta.thumbnailText);
+  if (!text) return [];
+  const out: string[] = [];
+  if (text.length > MAX_THUMBNAIL_CHARS_WARN) {
+    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for ≤ 20 chars so it stays large on phones; see docs/THUMBNAIL_GUIDE.md)`);
+  }
+  if (GENERIC_THUMBNAIL_RE.test(text)) {
+    out.push(`thumbnailText "${text}" is a generic filler cliché — anchor it to a specific contrast, number, or twist from the story (see docs/THUMBNAIL_GUIDE.md)`);
   }
   return out;
 }

@@ -4,11 +4,13 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, computeNeighborClearance, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
 import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
+import { Animals3D } from "./Animals3D";
+import { evaluateAnimal3d } from "../lib/animal3d";
 import { Vfx3D } from "./Vfx3D";
 import { Practicals } from "./Practicals";
 import { Dressing } from "./dressing";
@@ -20,7 +22,15 @@ const MS_NEIGHBOUR_RADIUS = 2.5;
 import { Character2D3D } from "./Character2D3D";
 
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
-const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>(["top-down", "birds-eye", "prop-ecu", "pov"]);
+const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
+  "top-down", "birds-eye", "prop-ecu", "pov",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
+]);
+
+/** High-altitude aerial/drone cameras that reveal surrounding community & city infrastructure. */
+const AERIAL_INFRA_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "birds-eye", "fly-over",
+]);
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",
@@ -110,14 +120,23 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     let secondaryPos: [number, number, number] | undefined;
     let target: CharacterSpec | undefined;
     if (ACTOR_AWARE_CAMERAS.has(sh.camera) || sh.followTarget) {
-      target = sh.followTarget
-        ? characters.find(c => c.id === sh.followTarget || c.role === sh.followTarget) ?? characters[0]
-        : characters[0];
-      if (target) {
-        const st = states[characters.indexOf(target)]!;
-        targetPos = [st.x, st.y, st.z];
-        const oi = characters.findIndex(c => c !== target);
-        if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
+      // Allow followTarget to track a first-class articulated animal by id (wildlife/cinematic tracking shots)
+      const animalTarget = sh.followTarget && scene3d.animals
+        ? scene3d.animals.find(a => a.id === sh.followTarget)
+        : undefined;
+      if (animalTarget) {
+        const ak = evaluateAnimal3d(animalTarget, sf, durationFrames, fps);
+        targetPos = [ak.x, ak.y, ak.z];
+      } else {
+        target = sh.followTarget
+          ? characters.find(c => c.id === sh.followTarget || c.role === sh.followTarget) ?? characters[0]
+          : characters[0];
+        if (target) {
+          const st = states[characters.indexOf(target)]!;
+          targetPos = [st.x, st.y, st.z];
+          const oi = characters.findIndex(c => c !== target);
+          if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
+        }
       }
     }
     // prop-ecu: frame the chosen dressing item (centre of a floor item, or a wall item's own centre).
@@ -210,6 +229,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         ? "sepia(0.12) contrast(1.02) saturate(0.92)"
         : undefined;
 
+  const hasAerialShot =
+    AERIAL_INFRA_CAMERAS.has(scene3d.camera) ||
+    (scene3d.shots ?? []).some(sh => AERIAL_INFRA_CAMERAS.has(sh.camera));
+  const clearances = computeNeighborClearance(actorStates, pose.pos, pose.lookAt);
+
   return (
     <div style={{ position: "absolute", inset: 0, filter: eraFilter }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
@@ -224,11 +248,21 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           era={scene3d.era}
           accentColor={scene3d.accentColor}
           envPalette={scene3d.envPalette}
+          aerialInfrastructure={hasAerialShot}
           frame={gFrame}
         />
         <Props3D props={scene3d.props} frame={sceneFrame} fps={fps} revealAt={revealAt} era={scene3d.era} />
         {scene3d.setPieces && scene3d.setPieces.length > 0 && (
           <SetPieces setPieces={scene3d.setPieces} frame={sceneFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
+        )}
+        {scene3d.animals && scene3d.animals.length > 0 && (
+          <Animals3D
+            animals={scene3d.animals}
+            frame={sceneFrame}
+            durationFrames={durationFrames}
+            fps={fps}
+            characterFootprints={actorStates.map(st => [st.x, st.z] as const)}
+          />
         )}
         {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} />}
@@ -260,6 +294,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               actorId={actorKey(c, i)}
               gaze={gaze}
               reachDir={reachDir}
+              clearance={clearances[i]}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}

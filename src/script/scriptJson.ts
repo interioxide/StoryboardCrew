@@ -8,7 +8,7 @@ export const CHANNEL_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 export const ActorExpressionSchema = z.enum([
   "neutral", "happy", "surprised", "worried", "determined", "angry",
   "curious", "shocked", "mind_blown", "thinking", "smug", "laughing",
-  "disgusted", "scared", "sad", "suspicious", "sleepy", "excited", "deadpan",
+  "disgusted", "scared", "terrified", "sad", "crying", "suspicious", "sleepy", "excited", "deadpan",
   "eyes_closed", "dead", "shouting",
 ]);
 
@@ -30,6 +30,7 @@ export const ActorActionSchema = z.enum([
 export const CharacterFxSchema = z.enum([
   "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
   "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines", "face_flush",
+  "musical_notes",
 ]);
 
 /** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
@@ -309,9 +310,18 @@ export const SetPiecePartSchema = z.object({
   steps: z.number().int().min(2).max(16).optional(),
   color: hexColor,
   emissive: hexColor.optional(),
-  material: z.enum(["matte", "wood", "stone", "metal", "glass", "fabric", "thatch", "water"]).optional(),
+  material: z.enum(["matte", "wood", "stone", "metal", "glass", "fabric", "thatch", "water", "fur", "feather", "scales"]).optional(),
   opacity: z.number().min(0.1).max(1).optional(),
   inkOutline: z.boolean().default(true).optional(),
+  /** Optional local hinge/pivot offset [x, y, z] applied before rotation & oscillate animation. */
+  pivot: z.tuple([z.number().min(-8).max(8), z.number().min(-8).max(8), z.number().min(-8).max(8)]).optional(),
+  /** Optional deterministic sinusoidal part articulation (flapping wings, pendulums, oars, tails, windmill blades). */
+  oscillate: z.object({
+    axis: z.enum(["x", "y", "z"]).default("z"),
+    amp: z.number().min(0.01).max(3.2),
+    freq: z.number().min(0.1).max(12),
+    phase: z.number().min(-6.3).max(6.3).optional(),
+  }).optional(),
   /** Optional short label rendered on "sign" parts. */
   text: z.string().max(40).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
@@ -333,13 +343,71 @@ export const SetPiecePartSchema = z.object({
 export const SetPieceSchema = z.object({
   name: z.string().min(1).max(40),
   pos: z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(12), z.number().min(-20).max(20)]),
+  rotX: z.number().min(-6.3).max(6.3).optional(),
   rotY: z.number().min(-6.3).max(6.3).optional(),
+  rotZ: z.number().min(-6.3).max(6.3).optional(),
   scale: z.number().min(0.2).max(4).default(1).optional(),
+  /** Optional whole-piece procedural motion (bobbing, swaying, spinning, circular orbit, or flyby). */
+  anim: z.object({
+    kind: z.enum(["none", "bob", "sway", "spin", "orbit", "flyby"]),
+    amp: z.number().min(0).max(6).optional(),
+    freq: z.number().min(0.05).max(8).optional(),
+    radius: z.number().min(0.2).max(12).optional(),
+    phase: z.number().min(-6.3).max(6.3).optional(),
+    axis: z.enum(["x", "y", "z"]).optional(),
+  }).optional(),
   /** Optional scene progress (0..1) when this set piece rises into view (hidden beforehand so landmarks never spoil narration). */
   revealAtPct: z.number().min(0).max(1).optional(),
   /** Optional scene progress (0..1) when this set piece disappears (e.g. an old building replaced by a new one). */
   hideAtPct: z.number().min(0).max(1).optional(),
   parts: z.array(SetPiecePartSchema).min(1).max(12),
+});
+
+export const ANIMAL_SPECIES = [
+  "vulture", "black-vulture", "eagle", "hawk", "crow", "pigeon", "owl", "seagull",
+  "pig", "dog", "horse", "cow", "sheep", "wolf", "bear", "deer", "cat", "lion", "elephant",
+  "fish", "shark", "whale", "dolphin",
+] as const;
+
+export const ANIMAL_BEHAVIORS = [
+  "soar_circle", "flap_fly", "glide", "dive", "startle_burst", "perch_idle", "peck",
+  "idle_breathe", "sniff_eat", "walk", "trot", "gallop", "sit_pant", "bark_howl", "rear_up", "flee",
+  "swim_cruise", "school_circle", "dart", "breach_jump",
+] as const;
+
+export const AnimalReactionBeatSchema = z.object({
+  atPct: z.number().min(0).max(1).optional(),
+  atWord: z.number().int().min(0).optional(),
+  behavior: z.enum(ANIMAL_BEHAVIORS),
+}).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
+  message: "an animal reaction needs exactly one of atPct or atWord",
+});
+
+/** First-class articulated 3D animal rig (birds, quadrupeds, aquatic creatures) with realistic gait/wingbeat/flocking physics. */
+export const AnimalSpecSchema = z.object({
+  /** Optional id so scene3d.followTarget can track this animal with cinematic camera moves. */
+  id: z.string().min(1).max(32).optional(),
+  species: z.enum(ANIMAL_SPECIES),
+  pos: z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(14), z.number().min(-20).max(20)]),
+  rotY: z.number().min(-6.3).max(6.3).optional(),
+  scale: z.number().min(0.2).max(4).default(1).optional(),
+  /** Optional coat/plumage color override. */
+  color: hexColor.optional(),
+  /** Optional head/belly/wingtip accent color override. */
+  secondaryColor: hexColor.optional(),
+  behavior: z.enum(ANIMAL_BEHAVIORS).default("idle_breathe"),
+  /** Radius in world units for circular soaring or schooling behaviors. */
+  orbitRadius: z.number().min(0.3).max(10).optional(),
+  /** Cadence / travel speed multiplier (default 1). */
+  speed: z.number().min(0.2).max(3).optional(),
+  /** Deterministic phase offset in radians so multiple animals never sync robotically. */
+  phase: z.number().min(-6.3).max(6.3).optional(),
+  /** Spawns an organic staggered flock/herd/school around `pos` when > 1. */
+  flockCount: z.number().int().min(1).max(10).optional(),
+  /** Spatial spread radius for multi-animal flocks/herds (default 1.8). */
+  flockSpread: z.number().min(0.4).max(6).optional(),
+  /** Optional timed mid-scene behavior transitions (e.g. soar_circle -> startle_burst on a narration word). */
+  reactions: z.array(AnimalReactionBeatSchema).max(4).optional(),
 });
 
 const worldVec3 = z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(16), z.number().min(-20).max(20)]);
@@ -375,6 +443,7 @@ export const DressingItemSchema = z.object({
 export const Camera3dSchema = z.enum([
   "dolly-in", "dolly-out", "pull-back-reveal",
   "orbit-left", "orbit-right", "fly-over",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
   "low-angle-push", "high-angle", "birds-eye",
   "crane-up", "crane-down", "pedestal-up",
   "tilt-up-reveal", "tilt-down-reveal",
@@ -454,7 +523,7 @@ export const EnvPaletteSchema = z.object({
 
 export const VFX_3D_KINDS = [
   "explosion", "splash", "lightning", "sparks", "fire", "smoke",
-  "muzzle-flash", "shockwave", "confetti", "particles",
+  "muzzle-flash", "shockwave", "confetti", "particles", "musical-notes",
 ] as const;
 
 /** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
@@ -507,6 +576,8 @@ export const Scene3dSchema = z.object({
   era: z.enum(SCENE_ERAS).optional(),
   props: z.array(Prop3dSchema).max(12).default([]),
   setPieces: z.array(SetPieceSchema).max(14).default([]),
+  /** Up to 10 articulated 3D animals / flocks (birds, quadrupeds, aquatic creatures) with organic locomotion. */
+  animals: z.array(AnimalSpecSchema).max(10).optional(),
   /** Up to 4 practical lights (lamp, flashlight, window, door-crack, screen). */
   practicals: z.array(PracticalLightSchema).max(4).optional(),
   /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
@@ -574,7 +645,7 @@ export const SceneSchema = z.object({
   sources: z.array(z.string()).optional(),
   geoMap: GeoMapSpecSchema.optional(),
   scene3d: Scene3dSchema.optional(),
-  characters: z.array(CharacterSpecSchema).max(16).optional(),
+  characters: z.array(CharacterSpecSchema).max(32).optional(),
   camera: Camera2dSpecSchema.optional(),
   transition: z.enum([
     "match_cut", "character_wipe", "zoom_through", "shape_morph", "iris",
@@ -636,6 +707,10 @@ export type GeoMapSpec = z.infer<typeof GeoMapSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type SetPiecePartSpec = z.infer<typeof SetPiecePartSchema>;
 export type SetPieceSpec = z.infer<typeof SetPieceSchema>;
+export type AnimalSpecies = (typeof ANIMAL_SPECIES)[number];
+export type AnimalBehavior = (typeof ANIMAL_BEHAVIORS)[number];
+export type AnimalReactionBeat = z.infer<typeof AnimalReactionBeatSchema>;
+export type AnimalSpec = z.infer<typeof AnimalSpecSchema>;
 export type PracticalLightSpec = z.infer<typeof PracticalLightSchema>;
 export type Shot3dSpec = z.infer<typeof Shot3dSchema>;
 export type DressingItemSpec = z.infer<typeof DressingItemSchema>;

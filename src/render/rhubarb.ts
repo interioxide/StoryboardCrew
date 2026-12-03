@@ -41,6 +41,8 @@ export function expressionToMouthSet(expression?: string): EmotionalMouthSet {
     case "disgusted":
       return "talk_angry";
     case "scared":
+    case "terrified":
+    case "crying":
     case "shocked":
     case "sad":
     case "worried":

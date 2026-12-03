@@ -302,3 +302,80 @@ test("combat/social actions, action-relative timing, directional reachDir, and w
   const jolted = camera3dPose("static", 15, 90, 0, { handheld: 0, impactJolt: 0.85 });
   expect(Math.hypot(jolted.pos[0] - calm.pos[0], jolted.pos[1] - calm.pos[1])).toBeGreaterThan(0.05);
 });
+
+test("terrified and crying expressions evaluate distinct brows, open mouths, and shoulder postures", () => {
+  const base = { role: "citizen", expression: "neutral", action: "standing", prop: "none", position: "center" } as CharacterSpec;
+  const terrified = evaluateActorPose(evaluateActor3d({ ...base, expression: "terrified" }, 30, 90, 30), 1.0, false);
+  expect(terrified.eyeHeight).toBeGreaterThan(0.14);
+  expect(terrified.browLiftY).toBeGreaterThan(0.04);
+  expect(terrified.mouthOpen).toBe(true);
+  expect(terrified.mouthMood).toBe("open");
+  expect(terrified.shoulderLift).toBeGreaterThan(0.04);
+
+  const crying = evaluateActorPose(evaluateActor3d({ ...base, expression: "crying" }, 30, 90, 30), 1.0, false);
+  expect(crying.browTilt).toBeLessThan(-0.25);
+  expect(crying.mouthOpen).toBe(true);
+  expect(crying.mouthMood).toBe("frown");
+  expect(crying.shoulderLift).toBeLessThan(-0.02);
+});
+
+test("clap animation swings hands clearly apart and meets at chest center with synchronized impact burst", async () => {
+  const { clapPulse } = await import("../../remotion/lib/actor3d.js");
+  const { hoseLimbPoints } = await import("../../remotion/lib/hoseLimb.js");
+  const spec = { role: "citizen", expression: "happy", action: "clap", prop: "none", position: "center" } as CharacterSpec;
+
+  const handX = (tSec: number) => {
+    const pose = evaluateActorPose(evaluateActor3d(spec, Math.round(tSec * 30), 90, 30), tSec, false);
+    const lPts = hoseLimbPoints([-0.36, 0.82], pose.armLRot, pose.elbowLRot, 0.34, 0.38);
+    const rPts = hoseLimbPoints([0.36, 0.82], pose.armRRot, pose.elbowRRot, 0.34, 0.38);
+    return { lx: lPts[lPts.length - 1]![0], rx: rPts[rPts.length - 1]![0], handR: pose.handR };
+  };
+
+  // At phase ~0.23 (tSec ≈ 0.23 / 2.6 = 0.088s): palms meet upright near chest center without crossing even on slim build
+  const tStrike = 0.23 / 2.6;
+  const atStrike = handX(tStrike);
+  expect(atStrike.lx).toBeLessThanOrEqual(0.01);
+  expect(atStrike.rx).toBeGreaterThanOrEqual(-0.01);
+  expect(Math.abs(atStrike.lx)).toBeLessThan(0.08);
+  expect(Math.abs(atStrike.rx)).toBeLessThan(0.08);
+  expect(atStrike.handR).toBe("open");
+  expect(clapPulse(tStrike).impact).toBeGreaterThan(0.7);
+
+  // At phase ~0.85 (tSec ≈ 0.85 / 2.6 = 0.327s): hands open wide apart with no impact burst
+  const tOpen = 0.85 / 2.6;
+  const atOpen = handX(tOpen);
+  expect(atOpen.rx - atOpen.lx).toBeGreaterThan(0.42);
+  expect(clapPulse(tOpen).impact).toBe(0);
+});
+
+test("computeNeighborClearance separates overlapping billboard planes and damps outstretched arms during orbits", async () => {
+  const { computeNeighborClearance } = await import("../../remotion/lib/actor3d.js");
+  // Two characters at (-1, 0) and (+1, 0) viewed from an angled 55° orbit camera
+  const actors = [
+    { x: -1.0, z: 0, action: "pointing" as const },
+    { x: 1.0, z: 0, action: "shrug" as const },
+  ];
+  const clearances = computeNeighborClearance(actors, [9.5, 3.0, 6.5], [0, 2.0, 0]);
+  // Projected horizontal distance shrinks to ~1.12u, so neighbor gaps are detected
+  expect(clearances[0]!.gapR).toBeLessThan(1.5);
+  expect(clearances[1]!.gapL).toBeLessThan(1.5);
+
+  // When two characters are nearly co-planar from the camera, depthNudge pushes them apart
+  const coplanar = computeNeighborClearance(
+    [
+      { x: -0.6, z: 0, action: "shrug" as const },
+      { x: 0.6, z: 0, action: "shrug" as const },
+    ],
+    [0, 3.0, 12.0],
+    [0, 2.0, 0],
+  );
+  expect(Math.hypot(...coplanar[0]!.depthNudge)).toBeGreaterThan(0.1);
+  expect(coplanar[0]!.depthNudge[1]).toBeCloseTo(-coplanar[1]!.depthNudge[1], 5);
+
+  // Outstretched right arm (pointing right) is damped inward when a neighbor is right next to it
+  const spec = { role: "citizen", expression: "neutral", action: "pointing", prop: "none", position: "center" } as CharacterSpec;
+  const st = evaluateActor3d(spec, 30, 90, 30);
+  const freePose = evaluateActorPose(st, 1.0, false, undefined, 1);
+  const crampedPose = evaluateActorPose(st, 1.0, false, undefined, 1, { gapL: Infinity, gapR: 0.95 });
+  expect(crampedPose.armRRot).toBeLessThan(freePose.armRRot - 0.5);
+});

@@ -595,15 +595,18 @@ function postureForAction(
       };
     }
     case "clap": {
-      const cl = Math.abs(Math.sin(tSec * 8.5));
+      const { strike } = clapPulse(tSec);
+      const sway = Math.sin(tSec * 2.6 * Math.PI);
+      // Forearms angled upward (~48° at impact) so palms meet upright in front of upper chest
+      // without ever crossing wrists on slim, average, or stocky builds.
       return {
-        bodyOffsetY: cl * 0.015,
-        torsoTiltZ: 0,
-        armL: 0.52 + cl * 0.18,
-        elbowL: 0.95 + cl * 0.25,
-        armR: -0.52 - cl * 0.18,
-        elbowR: -0.95 - cl * 0.25,
-        headTilt: 0.03 * cl,
+        bodyOffsetY: -0.012 * strike + 0.02 * (1 - Math.max(0, strike)),
+        torsoTiltZ: sway * 0.038,
+        armL: -0.78 + strike * 0.82,
+        elbowL: 2.68 - strike * 0.42,
+        armR: 0.78 - strike * 0.82,
+        elbowR: -2.68 + strike * 0.42,
+        headTilt: 0.045 * Math.max(0, strike) + sway * 0.025,
       };
     }
     case "standing":
@@ -636,7 +639,35 @@ const RHUBARB_MOUTH: Record<string, { w: number; h: number; open: boolean }> = {
 };
 
 const HAND_POINT = new Set<ActorAction>(["pointing", "point_object", "point_viewer", "point_up", "count_fingers"]);
-const HAND_OPEN = new Set<ActorAction>(["present", "presenting", "shrug", "celebrate"]);
+const HAND_OPEN = new Set<ActorAction>(["present", "presenting", "shrug", "celebrate", "clap"]);
+
+/**
+ * Rhythmic clapping envelope (~2.6 claps/sec):
+ * - fast accelerating snap inward (0..0.18)
+ * - brief palm-contact hold (0.18..0.28)
+ * - elastic rebound apart (0.28..0.72)
+ * - subtle wide wind-up anticipation (0.72..1.0)
+ * Returns `strike` (~ -0.08..1.0, where 1 = palms meeting) and `impact` (0..1 comic burst pulse).
+ */
+export function clapPulse(tSec: number): { strike: number; impact: number } {
+  const phase = (((tSec * 2.6) % 1) + 1) % 1;
+  let strike: number;
+  if (phase < 0.18) {
+    strike = Math.pow(phase / 0.18, 2.2);
+  } else if (phase < 0.28) {
+    strike = 1;
+  } else if (phase < 0.72) {
+    const u = (phase - 0.28) / 0.44;
+    strike = Math.pow(1 - u, 1.6);
+  } else {
+    const u = (phase - 0.72) / 0.28;
+    strike = -0.08 * Math.sin(u * Math.PI);
+  }
+  const impact = phase >= 0.17 && phase <= 0.34
+    ? Math.sin(((phase - 0.17) / 0.17) * Math.PI)
+    : 0;
+  return { strike, impact };
+}
 
 /**
  * Acting curve for action changes: dips to −0.12 by t = 0.2 (anticipation), peaks at 1.08 at t = 0.7
@@ -681,6 +712,16 @@ function faceFor(e: ActorExpression): Face {
       f.browTilt = -0.22;
       f.browLiftY = 0.015;
       break;
+    case "crying":
+      f.browTilt = -0.32;
+      f.browLiftY = 0.025;
+      f.eyeHeight = 0.095;
+      break;
+    case "terrified":
+      f.browTilt = -0.3;
+      f.browLiftY = 0.055;
+      f.eyeHeight = 0.148;
+      break;
     case "surprised":
     case "shocked":
     case "mind_blown":
@@ -709,6 +750,10 @@ function faceFor(e: ActorExpression): Face {
   if (e === "shouting") {
     // Resting value only; the yelling mouth is animated in evaluateActorPose.
     Object.assign(f, { mouthWidth: 0.21, mouthHeight: 0.14, mouthOpen: true, mouthMood: "open" });
+  } else if (e === "terrified") {
+    Object.assign(f, { mouthWidth: 0.17, mouthHeight: 0.115, mouthOpen: true, mouthMood: "open" });
+  } else if (e === "crying") {
+    Object.assign(f, { mouthWidth: 0.21, mouthHeight: 0.095, mouthOpen: true, mouthMood: "frown" });
   } else if (e === "surprised" || e === "shocked" || e === "mind_blown") {
     Object.assign(f, { mouthWidth: 0.13, mouthHeight: 0.085, mouthOpen: true, mouthMood: "open" });
   } else if (e === "laughing" || e === "excited" || e === "happy" || e === "smug") {
@@ -735,6 +780,87 @@ export function blinkOffset(key: string): number {
   return (h >>> 0) % 90;
 }
 
+export type NeighborClearance = {
+  /** Camera-space horizontal distance to the nearest overlapping neighbor on the character's left (Infinity if clear). */
+  gapL: number;
+  /** Camera-space horizontal distance to the nearest overlapping neighbor on the character's right (Infinity if clear). */
+  gapR: number;
+  /** Smooth world [dx, dz] depth offset along the camera forward axis so adjacent 2D billboards never slice through each other. */
+  depthNudge: [number, number];
+};
+
+/**
+ * Computes per-character camera-space horizontal neighbor gaps and smooth depth separation nudges
+ * so billboarded 2D characters never slice through each other or poke outstretched arms into a
+ * neighbor's torso during orbit camera moves.
+ */
+export function computeNeighborClearance(
+  actors: ReadonlyArray<Pick<Actor3dState, "x" | "z" | "action">>,
+  cameraPos: [number, number, number],
+  cameraLookAt: [number, number, number],
+): NeighborClearance[] {
+  const n = actors.length;
+  const out: NeighborClearance[] = Array.from({ length: n }, () => ({
+    gapL: Infinity,
+    gapR: Infinity,
+    depthNudge: [0, 0] as [number, number],
+  }));
+  if (n < 2) return out;
+
+  const rawFx = cameraLookAt[0] - cameraPos[0];
+  const rawFz = cameraLookAt[2] - cameraPos[2];
+  const fLen = Math.hypot(rawFx, rawFz);
+  const fwdX = fLen > 1e-4 ? rawFx / fLen : 0;
+  const fwdZ = fLen > 1e-4 ? rawFz / fLen : -1;
+  // Right-handed camera-right in XZ (forward × [0,1,0]): when fwd=[0,-1], right=[+1,0].
+  const rightX = -fwdZ;
+  const rightZ = fwdX;
+
+  const proj = actors.map(a => ({
+    r: a.x * rightX + a.z * rightZ,
+    d: (a.x - cameraPos[0]) * fwdX + (a.z - cameraPos[2]) * fwdZ,
+    skip: a.action === "carried" || a.action === "lying",
+  }));
+
+  const depthShift = new Array<number>(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    if (proj[i]!.skip) continue;
+    for (let j = i + 1; j < n; j++) {
+      if (proj[j]!.skip) continue;
+      const dr = proj[j]!.r - proj[i]!.r;
+      const absDr = Math.abs(dr);
+      const dd = proj[j]!.d - proj[i]!.d;
+      const absDd = Math.abs(dd);
+
+      // Track camera-horizontal proximity for arm-reach damping whenever depth is close enough to overlap visually.
+      if (absDr < 1.85 && absDd < 2.2) {
+        if (dr >= 0) {
+          out[i]!.gapR = Math.min(out[i]!.gapR, absDr);
+          out[j]!.gapL = Math.min(out[j]!.gapL, absDr);
+        } else {
+          out[i]!.gapL = Math.min(out[i]!.gapL, absDr);
+          out[j]!.gapR = Math.min(out[j]!.gapR, absDr);
+        }
+      }
+
+      // Smooth depth separation when two 2D billboard planes sit nearly co-planar and overlap horizontally.
+      if (absDr < 1.65 && absDd < 0.34) {
+        const w = clamp01((1.65 - absDr) / 0.45) * clamp01((0.34 - absDd) / 0.34);
+        const sign = absDd > 0.01 ? (dd >= 0 ? -1 : 1) : -1;
+        const mag = 0.24 * w;
+        depthShift[i] += sign * mag;
+        depthShift[j] -= sign * mag;
+      }
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    const s = Math.max(-0.32, Math.min(0.32, depthShift[i]!));
+    out[i]!.depthNudge = [s * fwdX, s * fwdZ];
+  }
+  return out;
+}
+
 /** Evaluates grounded, story-driven body language and facial expression for Character2D3D. */
 export function evaluateActorPose(
   state: Actor3dState,
@@ -742,6 +868,7 @@ export function evaluateActorPose(
   talking: boolean,
   mouthShape?: string,
   reachDir: -1 | 1 = 1,
+  clearance?: Pick<NeighborClearance, "gapL" | "gapR">,
 ): ActorPose2D3D {
   const strideAmp = state.moveMode === "sprint" ? 0.38 : state.moveMode === "walk" ? 0.24 : state.moveMode === "hop" ? 0.2 : 0;
   const strideSwing = state.moveMode === "stand" ? 0 : Math.sin(state.stridePhase) * strideAmp;
@@ -810,6 +937,31 @@ export function evaluateActorPose(
     kneeRRot = -1.2;
   }
 
+  // Dynamic camera-space arm-reach damping: when an orbit camera compresses spacing between
+  // neighboring characters, smoothly tuck any arm stretching outward into the neighbor's torso.
+  if (clearance && state.action !== "carry" && state.action !== "carried" && state.action !== "lying") {
+    const gapL = clearance.gapL;
+    if (gapL !== undefined && gapL < 1.65) {
+      const t = clamp01((gapL - 0.85) / 0.8);
+      if (armLRot < -0.22) armLRot = lerp(-0.22, armLRot, t);
+      const foreL = armLRot + elbowLRot;
+      if (foreL < -0.35) {
+        const clampedForeL = lerp(-0.35, foreL, t);
+        elbowLRot = clampedForeL - armLRot;
+      }
+    }
+    const gapR = clearance.gapR;
+    if (gapR !== undefined && gapR < 1.65) {
+      const t = clamp01((gapR - 0.85) / 0.8);
+      if (armRRot > 0.22) armRRot = lerp(0.22, armRRot, t);
+      const foreR = armRRot + elbowRRot;
+      if (foreR > 0.35) {
+        const clampedForeR = lerp(0.35, foreR, t);
+        elbowRRot = clampedForeR - armRRot;
+      }
+    }
+  }
+
   const headShakeX = state.action === "head_shake" ? Math.sin(tSec * 5.2) * 0.055 : 0;
   const actionHeadTilt = lerp(pPrev.headTilt, pCurr.headTilt, b);
   const lineOfAction = lerp(LINE_OF_ACTION[state.prevAction] ?? 0, LINE_OF_ACTION[state.action] ?? 0, b);
@@ -863,12 +1015,26 @@ export function evaluateActorPose(
     mouthWidth = 0.19 + 0.04 * (1 - Math.abs(yell));
     mouthOpen = true;
     mouthMood = "open";
+  } else if (!talking && state.expression === "terrified" && eb >= 0.5) {
+    // Terrified: trembling open mouth quiver
+    const quiver = Math.sin(tSec * 28) * 0.012;
+    mouthHeight = 0.115 + quiver;
+    mouthWidth = 0.17 - quiver * 0.5;
+    mouthOpen = true;
+    mouthMood = "open";
+  } else if (!talking && state.expression === "crying" && eb >= 0.5) {
+    // Crying: rhythmic sobbing open frown
+    const sob = Math.abs(Math.sin(tSec * 8.5));
+    mouthHeight = 0.085 + sob * 0.03;
+    mouthWidth = 0.21;
+    mouthOpen = true;
+    mouthMood = "frown";
   }
 
   const shoulderLiftFor = (act: ActorAction, exp: ActorExpression): number =>
-    act === "shrug" || act === "shocked" || act === "gasp" || exp === "scared"
+    act === "shrug" || act === "shocked" || act === "gasp" || exp === "scared" || exp === "terrified"
       ? 0.065
-      : act === "collapse" || act === "facepalm" || act === "sigh" || exp === "sad"
+      : act === "collapse" || act === "facepalm" || act === "sigh" || exp === "sad" || exp === "crying"
         ? -0.045
         : 0;
   const shoulderLift = lerp(
