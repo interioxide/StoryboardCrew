@@ -11,6 +11,7 @@ function defaultDurationPct(spec: Vfx3dSpec): number {
   if (spec.kind === "particles") {
     return SUSTAINED_MOTIONS.has(spec.motion ?? "burst") ? 1.0 : 0.3;
   }
+  if (spec.kind === "shockwave") return 0.1;
   return SUSTAINED_KINDS.has(spec.kind) ? 1.0 : 0.24;
 }
 
@@ -271,18 +272,25 @@ const SingleVfx3D: React.FC<{
         </group>
       )}
 
-      {spec.kind === "shockwave" && (
-        <group>
-          <mesh rotation={[Math.PI / 2, 0, 0]} scale={0.3 + e * 2.6}>
-            <torusGeometry args={[0.8, 0.08 * (1 - localP * 0.6), 8, 28]} />
-            <meshBasicMaterial color={col ?? "#38BDF8"} transparent opacity={fade * 0.9} depthWrite={false} />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]} scale={0.2 + e * 1.9}>
-            <ringGeometry args={[0.55, 0.82, 24]} />
-            <meshBasicMaterial color="#F8FAFC" transparent opacity={fade * 0.35} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-        </group>
-      )}
+      {spec.kind === "shockwave" && (() => {
+        // Snappy high-velocity shockwave burst: rapid quartic expansion and crisp dissipation.
+        const swP = Math.min(1, localP * 1.6);
+        const swE = 1 - Math.pow(1 - swP, 4);
+        const swFade = Math.max(0, 1 - Math.pow(swP, 1.5));
+        if (swFade <= 0.01) return null;
+        return (
+          <group>
+            <mesh rotation={[Math.PI / 2, 0, 0]} scale={0.3 + swE * 2.6}>
+              <torusGeometry args={[0.8, 0.08 * (1 - swP * 0.65), 8, 28]} />
+              <meshBasicMaterial color={col ?? "#38BDF8"} transparent opacity={swFade * 0.9} depthWrite={false} />
+            </mesh>
+            <mesh rotation={[Math.PI / 2, 0, 0]} scale={0.2 + swE * 1.9}>
+              <ringGeometry args={[0.55, 0.82, 24]} />
+              <meshBasicMaterial color="#F8FAFC" transparent opacity={swFade * 0.35} side={THREE.DoubleSide} depthWrite={false} />
+            </mesh>
+          </group>
+        );
+      })()}
 
       {spec.kind === "confetti" && (
         <group>

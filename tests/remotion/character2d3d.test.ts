@@ -379,3 +379,154 @@ test("computeNeighborClearance separates overlapping billboard planes and damps 
   const crampedPose = evaluateActorPose(st, 1.0, false, undefined, 1, { gapL: Infinity, gapR: 0.95 });
   expect(crampedPose.armRRot).toBeLessThan(freePose.armRRot - 0.5);
 });
+
+test("seeded actorPersonality eliminates clone lockstep between identical characters with different actorIds", async () => {
+  const { actorPersonality } = await import("../../remotion/lib/actor3d.js");
+  const pA = actorPersonality("senator-a");
+  const pB = actorPersonality("senator-b");
+  expect(pA.phaseOffset).not.toBe(pB.phaseOffset);
+  expect(pA.breathRate).not.toBe(pB.breathRate);
+  expect(pA.fidgetCadence).toBeGreaterThanOrEqual(2.1);
+  expect(pA.fidgetCadence).toBeLessThanOrEqual(3.6);
+
+  const spec: CharacterSpec = {
+    role: "citizen",
+    expression: "neutral",
+    action: "standing",
+    prop: "none",
+    position: "center",
+  };
+  const st = evaluateActor3d(spec, 45, 120, 30);
+  const poseA = evaluateActorPose(st, 1.5, false, undefined, 1, undefined, { actorId: "senator-a" });
+  const poseB = evaluateActorPose(st, 1.5, false, undefined, 1, undefined, { actorId: "senator-b" });
+  expect(poseA.breathScaleY).not.toBeCloseTo(poseB.breathScaleY, 4);
+  expect(poseA.torsoTiltZ !== poseB.torsoTiltZ || poseA.headTiltZ !== poseB.headTiltZ).toBe(true);
+});
+
+test("gazeOffset performs crisp 2-frame cartoon saccades with steady holds (not linear drift)", async () => {
+  const { gazeOffset } = await import("../../remotion/lib/actor3d.js");
+  const samples = Array.from({ length: 180 }, (_, f) => gazeOffset([0, 0, 0], "camera", f / 30, "saccade-hero").x);
+  // Count consecutive frames that hold exact same x value (steady gaze hold between darts)
+  let steadyFrames = 0;
+  for (let i = 1; i < samples.length; i++) {
+    if (Math.abs(samples[i]! - samples[i - 1]!) < 1e-6) steadyFrames++;
+  }
+  expect(steadyFrames).toBeGreaterThan(130); // majority of frames are steady holds
+  // Nervous gaze darts more frequently than calm gaze
+  const calmChanges = samples.reduce((n, v, i) => (i > 0 && Math.abs(v - samples[i - 1]!) > 1e-4 ? n + 1 : n), 0);
+  const nervousSamples = Array.from({ length: 180 }, (_, f) => gazeOffset([0, 0, 0], "camera", f / 30, "saccade-hero", { nervous: true }).x);
+  const nervousChanges = nervousSamples.reduce((n, v, i) => (i > 0 && Math.abs(v - nervousSamples[i - 1]!) > 1e-4 ? n + 1 : n), 0);
+  expect(nervousChanges).toBeGreaterThan(calmChanges);
+});
+
+test("emotion-driven body physics measurably differentiates excited, angry, terrified, sad, and smug postures", () => {
+  const base: CharacterSpec = {
+    role: "citizen",
+    expression: "neutral",
+    action: "standing",
+    prop: "none",
+    position: "center",
+  };
+  const poseFor = (expression: CharacterSpec["expression"], t = 1.2) =>
+    evaluateActorPose(evaluateActor3d({ ...base, expression }, Math.round(t * 30), 120, 30), t, false, undefined, 1, undefined, { actorId: "actor-1" });
+
+  const excited = poseFor("excited");
+  const angry = poseFor("angry");
+  const terrified = poseFor("terrified");
+  const sad = poseFor("sad");
+  const smug = poseFor("smug");
+
+  // Excited has buoyant lifted posture vs sad's slumped shoulders & downward head droop
+  expect(excited.shoulderLift).toBeGreaterThan(sad.shoulderLift + 0.05);
+  expect(excited.headTiltZ).toBeGreaterThan(sad.headTiltZ + 0.08);
+  // Angry leans forward (negative torsoTiltZ) vs smug's poised lean-back (positive torsoTiltZ)
+  expect(angry.torsoTiltZ).toBeLessThan(smug.torsoTiltZ - 0.06);
+  // Terrified raises shoulders higher than sad and introduces high-frequency tremor across frames
+  expect(terrified.shoulderLift).toBeGreaterThan(sad.shoulderLift + 0.08);
+  const terrT1 = poseFor("terrified", 1.0);
+  const terrT2 = poseFor("terrified", 1.0 + 1 / 30);
+  expect(Math.abs(terrT2.kneeLRot - terrT1.kneeLRot)).toBeGreaterThan(0.01);
+});
+
+test("squash-and-stretch preserves volume (squashX * squashY ≈ 1) and pops on expression/action transitions", () => {
+  const spec: CharacterSpec = {
+    role: "citizen",
+    expression: "neutral",
+    action: "standing",
+    prop: "none",
+    position: "center",
+    reactions: [{ atPct: 0.5, expression: "shocked", action: "gasp" }],
+  };
+  const dur = 91;
+  const reactFrame = Math.ceil(0.5 * (dur - 1));
+  let maxStretch = 1;
+  let minSquash = 1;
+  for (let f = reactFrame; f <= reactFrame + 12; f++) {
+    const p = evaluateActorPose(evaluateActor3d(spec, f, dur, 30), f / 30, false, undefined, 1, undefined, { actorId: "pop-hero" });
+    expect(p.squashX * p.squashY).toBeCloseTo(1, 5);
+    maxStretch = Math.max(maxStretch, p.squashY);
+    minSquash = Math.min(minSquash, p.squashY);
+  }
+  expect(maxStretch).toBeGreaterThan(1.08);
+  expect(minSquash).toBeLessThanOrEqual(1.0);
+});
+
+test("emphasisPulse and computeSocialContext trigger measurable reactive pose and gaze shifts", async () => {
+  const { computeSocialContext } = await import("../../remotion/lib/actor3d.js");
+  const base: CharacterSpec = {
+    role: "citizen",
+    expression: "neutral",
+    action: "standing",
+    prop: "none",
+    position: "left",
+    x: -1.5,
+    z: 2.0,
+  };
+  const stSpeaker = evaluateActor3d(base, 30, 90, 30);
+  const calmSpeaker = evaluateActorPose(stSpeaker, 1.0, true, undefined, 1, undefined, { actorId: "spk", emphasisPulse: 0 });
+  const punchSpeaker = evaluateActorPose(stSpeaker, 1.0, true, undefined, 1, undefined, { actorId: "spk", emphasisPulse: 1 });
+  expect(punchSpeaker.browLiftY).toBeGreaterThan(calmSpeaker.browLiftY + 0.01);
+  expect(punchSpeaker.armRRot).toBeGreaterThan(calmSpeaker.armRRot + 0.08);
+  expect(punchSpeaker.squashY).toBeGreaterThan(calmSpeaker.squashY + 0.03);
+
+  // Listening character nods & lifts brows on delayed listenerEmphasisPulse
+  const calmListener = evaluateActorPose(stSpeaker, 1.0, false, undefined, 1, undefined, { actorId: "lst", listenerEmphasisPulse: 0 });
+  const nodListener = evaluateActorPose(stSpeaker, 1.0, false, undefined, 1, undefined, { actorId: "lst", listenerEmphasisPulse: 1 });
+  expect(nodListener.headTiltZ).toBeLessThan(calmListener.headTiltZ - 0.03);
+  expect(nodListener.browLiftY).toBeGreaterThan(calmListener.browLiftY + 0.008);
+
+  // Neighbor slamming desk causes nearby character to snap gaze toward them and flinch/lean back
+  const slammer: CharacterSpec = { ...base, id: "boss", action: "slam_desk", expression: "angry", x: -1.5, z: 2.0 };
+  const bystander: CharacterSpec = { ...base, id: "aide", action: "standing", expression: "neutral", x: 1.5, z: 2.0 };
+  const stSlammer = evaluateActor3d(slammer, 10, 90, 30);
+  const stBystander = evaluateActor3d(bystander, 10, 90, 30);
+  const socials = computeSocialContext([stSlammer, stBystander], 30);
+  expect(socials[1]!.reactiveGaze).toBeDefined();
+  expect(socials[1]!.reactiveGaze![0]).toBeCloseTo(stSlammer.x, 4);
+  expect(socials[1]!.reactiveFlinch).toBeGreaterThan(0.3);
+  expect(socials[1]!.reactiveLean).toBeLessThan(0); // leans away from boss on left
+
+  const calmBystander = evaluateActorPose(stBystander, 10 / 30, false, undefined, 1, undefined, { actorId: "aide" });
+  const startledBystander = evaluateActorPose(stBystander, 10 / 30, false, undefined, 1, undefined, { actorId: "aide", social: socials[1] });
+  expect(startledBystander.torsoTiltZ).toBeLessThan(calmBystander.torsoTiltZ - 0.02);
+  expect(startledBystander.shoulderLift).toBeGreaterThan(calmBystander.shoulderLift + 0.01);
+});
+
+test("held props align to palm center and layer gripped items inside the fist", async () => {
+  const { HAND_GRIP_OFFSET_Y, heldPropGripTransform, heldPropLocalZ } = await import("../../remotion/lib/actor3d.js");
+  expect(HAND_GRIP_OFFSET_Y).toBeCloseTo(-0.05, 4);
+  // Gripped weapons/props sit behind the fist (+0.004) so curled fingers visibly wrap over the handle
+  for (const gripped of ["document", "briefcase", "katana", "spear", "gavel", "scroll", "torch", "smartphone"]) {
+    expect(heldPropLocalZ(gripped)).toBeLessThan(0);
+  }
+  // Shields and bandages layer in front of the hand
+  for (const front of ["bandage", "kalasag", "round-shield", "kite-shield", "holo-shield"]) {
+    expect(heldPropLocalZ(front)).toBeGreaterThan(0.004);
+  }
+  // Handled tools angle outward from the forearm so they never point backward up the sleeve
+  expect(heldPropGripTransform("gavel", 0).rotZ).toBeLessThan(-0.9);
+  expect(heldPropGripTransform("katana", 0.5).rotZ).toBeLessThan(-0.9);
+  // Flat handheld items hang downward by their top edge when the arm hangs down, and flip upright when raised
+  expect(heldPropGripTransform("document", 0).dy).toBeLessThan(-0.2);
+  expect(heldPropGripTransform("document", 1.5).dy).toBeCloseTo(0, 4);
+});

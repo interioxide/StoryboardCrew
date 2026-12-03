@@ -61,6 +61,49 @@ export type ActorPose2D3D = {
   shoulderLift: number;
   /** Secondary follow-through sway (radians) on held prop lagging behind walk/gesture motion. */
   propLagRot: number;
+  /** Volume-preserving cartoon squash & stretch horizontal scale (squashX * squashY ≈ 1). */
+  squashX: number;
+  /** Volume-preserving cartoon squash & stretch vertical scale (squashX * squashY ≈ 1). */
+  squashY: number;
+  /** Delayed follow-through rotation (radians) for hair, headwear, and capes. */
+  headLagRot: number;
+  /** Delayed vertical follow-through offset for hair, headwear, and capes. */
+  bodyLagY: number;
+};
+
+export type ActorPersonality = {
+  /** 0..12 s time offset so characters sharing a scene never move in lockstep. */
+  phaseOffset: number;
+  /** 0.85..1.18× breathing cadence multiplier. */
+  breathRate: number;
+  /** 2.1..3.6 s window between subtle deterministic micro-habits. */
+  fidgetCadence: number;
+  /** 0.85..1.2× micro-motion energy multiplier. */
+  energyScale: number;
+  /** 0..1 seed controlling occasional natural double-blinks. */
+  blinkPattern: number;
+};
+
+export type ActorSocialContext = {
+  /** World [x, y, z] of a nearby character triggering a high-energy beat, if any. */
+  reactiveGaze?: [number, number, number];
+  /** Reactive torso lean (radians) away from an aggressor or toward a presenter. */
+  reactiveLean: number;
+  /** 0..1 reactive flinch intensity on aggressive/shock neighbor actions. */
+  reactiveFlinch: number;
+  /** 0..1 sympathetic nod/lean-in intensity on presenting/hand-over neighbor actions. */
+  reactiveNod: number;
+};
+
+export type ActorPoseContext = {
+  /** Stable per-character key for seeded personality offsets. */
+  actorId?: string;
+  /** 0..1 emphasis beat pulse on stressed narration words (speaking/hero accent). */
+  emphasisPulse?: number;
+  /** 0..1 delayed (~4-frame) emphasis pulse for listening characters' reactive nod/brow raise. */
+  listenerEmphasisPulse?: number;
+  /** Neighbor/social reactivity computed by computeSocialContext. */
+  social?: ActorSocialContext;
 };
 
 export const SLOT_X: Record<CharacterSpec["position"], number> = {
@@ -68,6 +111,61 @@ export const SLOT_X: Record<CharacterSpec["position"], number> = {
   center: 0,
   right: 2.4,
 };
+
+/** Local Y offset from the wrist pivot (`limbEnd`) to the palm/fist grip center of `CartoonHand2D`. */
+export const HAND_GRIP_OFFSET_Y = -0.05;
+
+const FRONT_OF_HAND_ITEMS = new Set([
+  "bandage",
+  "kalasag",
+  "round-shield",
+  "buckler",
+  "kite-shield",
+  "holo-shield",
+]);
+
+/**
+ * Local Z offset for a held object relative to the hand group:
+ * - Gripped handles/shafts/documents sit at `-0.006` (behind the curled fist at `+0.004`, in front of the sleeve).
+ * - Shields & hand wraps sit at `+0.012` (strapped to the outside/front of the hand).
+ */
+export function heldPropLocalZ(style: string | undefined): number {
+  return style && FRONT_OF_HAND_ITEMS.has(style) ? 0.012 : -0.006;
+}
+
+const HANDLED_TOOL_ITEMS = new Set([
+  "gavel", "baton", "katana", "kampilan", "kris", "rapier", "dagger",
+  "magnifying-glass", "quill", "laser-tool", "megaphone",
+]);
+
+const CARRY_FLIP_ITEMS = new Set([
+  "document", "chart", "book", "scroll", "money", "chip",
+  "smartphone", "tablet", "laptop", "hologram-pad",
+]);
+
+/**
+ * Ergonomic grip transform for a held item based on forearm angle (`armTotalRot`, where 0 = hanging straight down):
+ * - Handled tools/weapons (`gavel`, `katana`, `baton`, etc.) angle outward (~−1.15 rad from local +Y) so they
+ *   extend naturally out from the fist instead of pointing backward up the character's own sleeve.
+ * - Handheld upright items (`document`, `scroll`, `book`, `tablet`, etc.) hang downward by their top edge when
+ *   the arm hangs down at the side (`cos(armTotalRot) > 0.45`), and flip upright above the fist when raised/presented.
+ */
+export function heldPropGripTransform(
+  style: string | undefined,
+  armTotalRot: number,
+): { dy: number; rotZ: number } {
+  if (!style || style === "none") return { dy: 0, rotZ: 0 };
+  if (HANDLED_TOOL_ITEMS.has(style)) {
+    return { dy: 0, rotZ: -1.15 };
+  }
+  if (CARRY_FLIP_ITEMS.has(style)) {
+    // 0 when arm hangs down (cos ≥ 0.75, |angle| ≤ 41°) -> hold by top edge hanging below fist;
+    // 1 when arm is raised/extended (cos ≤ 0.25, |angle| ≥ 75°) -> hold upright above fist.
+    const armUp = clamp01((0.75 - Math.cos(armTotalRot)) / 0.5);
+    return { dy: (armUp - 1) * 0.25, rotZ: 0 };
+  }
+  return { dy: 0, rotZ: 0 };
+}
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
@@ -284,6 +382,175 @@ const LINE_OF_ACTION: Partial<Record<ActorAction, number>> = {
   gasp: -0.1,
 };
 
+function hashUnit(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+const DEFAULT_PERSONALITY: ActorPersonality = {
+  phaseOffset: 0,
+  breathRate: 1,
+  fidgetCadence: 2.8,
+  energyScale: 1,
+  blinkPattern: 0.5,
+};
+
+/**
+ * Deterministic per-character personality parameters hashed from `actorId`.
+ * Eliminates robotic lockstep when 2+ characters share a scene.
+ */
+export function actorPersonality(actorId?: string): ActorPersonality {
+  if (!actorId) return DEFAULT_PERSONALITY;
+  return {
+    phaseOffset: hashUnit(`${actorId}:phase`) * 12,
+    breathRate: 0.85 + hashUnit(`${actorId}:breath`) * 0.33,
+    fidgetCadence: 2.1 + hashUnit(`${actorId}:fidget`) * 1.5,
+    energyScale: 0.85 + hashUnit(`${actorId}:energy`) * 0.35,
+    blinkPattern: hashUnit(`${actorId}:blink`),
+  };
+}
+
+/**
+ * Deterministic blink schedule with per-character phase offset and occasional natural double-blink.
+ */
+export function isActorBlinking(frame: number, actorId?: string): boolean {
+  const key = actorId ?? "default";
+  const offset = blinkOffset(key);
+  const f = frame + offset;
+  if (f < 40) return false;
+  const p = actorPersonality(actorId);
+  let start = 40;
+  for (let k = 0; start <= f; k++) {
+    if (f < start + 4) return true;
+    // Occasional natural double-blink ~22–35% of cycles depending on blinkPattern
+    const doubleRoll = hashUnit(`${key}:dbl:${k}`);
+    if (doubleRoll < 0.18 + p.blinkPattern * 0.16) {
+      if (f >= start + 7 && f < start + 10) return true;
+    }
+    start += 75 + ((k * 37) % 46);
+  }
+  return false;
+}
+
+/** Prime-ratio layered wave in [-1, 1] — never repeats on a short robotic sine loop. */
+function aperiodicWave(t: number): number {
+  return 0.54 * Math.sin(t * 1.13) + 0.31 * Math.sin(t * 2.41 + 1.37) + 0.15 * Math.sin(t * 3.89 + 2.71);
+}
+
+type MicroHabitOffset = {
+  weightShift: number;
+  headCock: number;
+  microNod: number;
+  handAdjustL: number;
+  handAdjustR: number;
+};
+
+/**
+ * Timed deterministic micro-beat windows every 2.1–3.6 s:
+ * natural weight-shift settle, curious head-cock (±0.05 rad), micro-nod, or small hand rest adjustment.
+ */
+function microHabit(tSec: number, personality: ActorPersonality, actorId?: string): MicroHabitOffset {
+  const t = tSec + personality.phaseOffset;
+  const cad = personality.fidgetCadence;
+  const win = Math.floor(t / cad);
+  const u = (t / cad) - win; // 0..1 within window
+  // Active during middle 65% of window with smooth settle-in and settle-out
+  const env = u < 0.12 || u > 0.82 ? 0 : Math.sin(Math.PI * smoothstep((u - 0.12) / 0.7));
+  const key = `${actorId ?? "actor"}:habit:${win}`;
+  const kind = Math.floor(hashUnit(key) * 5);
+  const dir = hashUnit(`${key}:dir`) < 0.5 ? -1 : 1;
+  const e = personality.energyScale * env;
+  if (kind === 1) {
+    // Natural weight-shift transfer to left/right hip and settle
+    return { weightShift: dir * 0.026 * e, headCock: -dir * 0.012 * e, microNod: 0, handAdjustL: dir * 0.03 * e, handAdjustR: dir * 0.03 * e };
+  }
+  if (kind === 2) {
+    // Subtle curious head-cock (±0.05 rad)
+    return { weightShift: 0, headCock: dir * 0.05 * e, microNod: 0, handAdjustL: 0, handAdjustR: 0 };
+  }
+  if (kind === 3) {
+    // Subtle listening/thinking micro-nod
+    return { weightShift: 0, headCock: 0, microNod: -0.042 * e, handAdjustL: 0, handAdjustR: 0.025 * e };
+  }
+  if (kind === 4) {
+    // Small hand/wrist rest adjustment
+    return { weightShift: dir * 0.01 * e, headCock: 0, microNod: 0, handAdjustL: -dir * 0.055 * e, handAdjustR: dir * 0.065 * e };
+  }
+  // Calm hold/settle beat
+  return { weightShift: 0, headCock: 0, microNod: 0, handAdjustL: 0, handAdjustR: 0 };
+}
+
+type EmotionPhysics = {
+  bounceAmp: number;
+  bounceFreq: number;
+  torsoLean: number;
+  headDroop: number;
+  shoulderDelta: number;
+  breathMult: number;
+  gestureEnergy: number;
+  tremorAmp: number;
+  rageVibAmp: number;
+};
+
+const NEUTRAL_EMOTION_PHYSICS: EmotionPhysics = {
+  bounceAmp: 0,
+  bounceFreq: 4.5,
+  torsoLean: 0,
+  headDroop: 0,
+  shoulderDelta: 0,
+  breathMult: 1,
+  gestureEnergy: 1,
+  tremorAmp: 0,
+  rageVibAmp: 0,
+};
+
+/** Emotion-driven full-body posture, tempo, and micro-motion profile. */
+export function emotionPhysics(exp: ActorExpression): EmotionPhysics {
+  switch (exp) {
+    case "excited":
+      return { bounceAmp: 0.024, bounceFreq: 5.2, torsoLean: -0.02, headDroop: 0.035, shoulderDelta: 0.022, breathMult: 1.18, gestureEnergy: 1.2, tremorAmp: 0, rageVibAmp: 0 };
+    case "happy":
+    case "laughing":
+      return { bounceAmp: 0.016, bounceFreq: 4.6, torsoLean: -0.012, headDroop: 0.025, shoulderDelta: 0.016, breathMult: 1.12, gestureEnergy: 1.18, tremorAmp: 0, rageVibAmp: 0 };
+    case "angry":
+    case "shouting":
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: -0.058, headDroop: -0.025, shoulderDelta: 0.032, breathMult: 1.24, gestureEnergy: 1.22, tremorAmp: 0, rageVibAmp: 0.008 };
+    case "terrified":
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.042, headDroop: -0.038, shoulderDelta: 0.035, breathMult: 1.4, gestureEnergy: 0.9, tremorAmp: 0.015, rageVibAmp: 0 };
+    case "scared":
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.03, headDroop: -0.028, shoulderDelta: 0.026, breathMult: 1.3, gestureEnergy: 0.92, tremorAmp: 0.009, rageVibAmp: 0 };
+    case "sad":
+    case "crying":
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.032, headDroop: -0.088, shoulderDelta: -0.034, breathMult: 0.72, gestureEnergy: 0.78, tremorAmp: 0, rageVibAmp: 0 };
+    case "worried":
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.02, headDroop: -0.055, shoulderDelta: -0.022, breathMult: 0.78, gestureEnergy: 0.85, tremorAmp: 0, rageVibAmp: 0 };
+    case "smug":
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.05, headDroop: 0.052, shoulderDelta: 0.012, breathMult: 0.9, gestureEnergy: 0.88, tremorAmp: 0, rageVibAmp: 0 };
+    case "determined":
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: -0.028, headDroop: 0.038, shoulderDelta: 0.015, breathMult: 0.94, gestureEnergy: 0.92, tremorAmp: 0, rageVibAmp: 0 };
+    default:
+      return NEUTRAL_EMOTION_PHYSICS;
+  }
+}
+
+function blendEmotionPhysics(a: EmotionPhysics, b: EmotionPhysics, t: number): EmotionPhysics {
+  return {
+    bounceAmp: lerp(a.bounceAmp, b.bounceAmp, t),
+    bounceFreq: lerp(a.bounceFreq, b.bounceFreq, t),
+    torsoLean: lerp(a.torsoLean, b.torsoLean, t),
+    headDroop: lerp(a.headDroop, b.headDroop, t),
+    shoulderDelta: lerp(a.shoulderDelta, b.shoulderDelta, t),
+    breathMult: lerp(a.breathMult, b.breathMult, t),
+    gestureEnergy: lerp(a.gestureEnergy, b.gestureEnergy, t),
+    tremorAmp: lerp(a.tremorAmp, b.tremorAmp, t),
+    rageVibAmp: lerp(a.rageVibAmp, b.rageVibAmp, t),
+  };
+}
+
 function postureForAction(
   action: ActorAction,
   tSec: number,
@@ -291,9 +558,14 @@ function postureForAction(
   reachDir: -1 | 1 = 1,
   actionT = tSec,
   travelDir: -1 | 1 = 1,
+  personality: ActorPersonality = DEFAULT_PERSONALITY,
+  gestureEnergy = 1,
+  habit: MicroHabitOffset = { weightShift: 0, headCock: 0, microNod: 0, handAdjustL: 0, handAdjustR: 0 },
 ): ActionPosture {
-  const sway = Math.sin(tSec * 1.9) * 0.04;
-  const gentlePulse = Math.sin(tSec * 2.6) * 0.07;
+  const pTime = tSec + personality.phaseOffset;
+  const gScale = personality.energyScale * gestureEnergy;
+  const sway = aperiodicWave(pTime * 1.45) * 0.042 * gScale;
+  const gentlePulse = aperiodicWave(pTime * 2.05 + 0.9) * 0.072 * gScale;
   const d = reachDir;
 
   switch (action) {
@@ -307,13 +579,29 @@ function postureForAction(
       return { bodyOffsetY: 0.02, torsoTiltZ: -0.02, armL: -0.16, elbowL: 0.18, armR: 1.75 + sway, elbowR: 0.85, headTilt: 0.07 };
     case "presenting":
     case "present":
-      return { bodyOffsetY: 0, torsoTiltZ: -0.02, armL: -0.52 - sway, elbowL: -0.45, armR: 0.62 + sway, elbowR: 0.55, headTilt: 0.02 };
+      return {
+        bodyOffsetY: aperiodicWave(pTime * 1.3) * 0.007 * gScale,
+        torsoTiltZ: -0.02 + habit.weightShift * 0.65,
+        armL: -0.52 - sway + habit.handAdjustL * 0.7,
+        elbowL: -0.45 + habit.handAdjustL * 0.4,
+        armR: 0.62 + sway + habit.handAdjustR * 0.7,
+        elbowR: 0.55 + habit.handAdjustR * 0.4,
+        headTilt: 0.02 + habit.headCock * 0.75 + habit.microNod * 0.6,
+      };
     case "celebrating":
     case "celebrate":
       return { bodyOffsetY: Math.abs(Math.sin(tSec * 2.8)) * 0.05, torsoTiltZ: sway * 0.6, armL: -2.05 - gentlePulse, elbowL: -0.35, armR: 2.05 + gentlePulse, elbowR: 0.35, headTilt: 0.06 };
     case "thinking":
     case "think_chin":
-      return { bodyOffsetY: 0, torsoTiltZ: 0.03, armL: -0.22, elbowL: 0.55, armR: 0.72 + sway * 0.3, elbowR: 1.65, headTilt: 0.11 };
+      return {
+        bodyOffsetY: aperiodicWave(pTime * 0.95) * 0.005,
+        torsoTiltZ: 0.03 + habit.weightShift * 0.7,
+        armL: -0.22 + habit.handAdjustL * 0.5,
+        elbowL: 0.55,
+        armR: 0.72 + sway * 0.3 + habit.handAdjustR * 0.35,
+        elbowR: 1.65,
+        headTilt: 0.11 + habit.headCock * 0.85 + habit.microNod * 0.5,
+      };
     case "holding":
     case "hold_prop":
       return { bodyOffsetY: 0, torsoTiltZ: -0.02, armL: -0.14 - strideSwing * 0.4, elbowL: 0.15, armR: 0.35 + sway * 0.3, elbowR: 0.82, headTilt: 0 };
@@ -611,16 +899,17 @@ function postureForAction(
     }
     case "standing":
     default: {
-      // Subtle organic weight shift & relaxed breathing drift so listening characters never look frozen.
-      const weightShift = Math.sin(tSec * 1.15) * 0.018;
+      // Aperiodic organic weight shift + timed micro-habits (weight transfer, curious head-cock, hand rest)
+      // so standing/listening characters feel alive and never loop robotically.
+      const weightShift = aperiodicWave(pTime * 0.85) * 0.015 * personality.energyScale + habit.weightShift;
       return {
-        bodyOffsetY: Math.sin(tSec * 1.8) * 0.006,
+        bodyOffsetY: aperiodicWave(pTime * 1.25 + 0.5) * 0.006 * personality.energyScale,
         torsoTiltZ: weightShift,
-        armL: -strideSwing * 0.65 - 0.11 + weightShift * 0.7,
-        elbowL: 0.16,
-        armR: strideSwing * 0.65 + 0.11 + weightShift * 0.7,
-        elbowR: -0.16,
-        headTilt: Math.sin(tSec * 0.9 + 0.8) * 0.022,
+        armL: -strideSwing * 0.65 - 0.11 + weightShift * 0.5 + habit.handAdjustL,
+        elbowL: 0.16 + habit.handAdjustL * 0.6,
+        armR: strideSwing * 0.65 + 0.11 + weightShift * 0.5 + habit.handAdjustR,
+        elbowR: -0.16 + habit.handAdjustR * 0.6,
+        headTilt: aperiodicWave(pTime * 0.72 + 1.1) * 0.018 * personality.energyScale + habit.headCock + habit.microNod,
       };
     }
   }
@@ -861,6 +1150,101 @@ export function computeNeighborClearance(
   return out;
 }
 
+/** High-energy aggressive/shock actions that cause nearby characters to glance & flinch/lean back. */
+const HIGH_ENERGY_AGGRESSIVE = new Set<ActorAction>([
+  "slam_desk", "sword_swing", "arrest", "protest", "charge", "throw", "collapse", "run_panic", "shocked", "gasp",
+]);
+/** High-energy social/presenting actions that draw nearby characters' gaze & sympathetic lean-in/nod. */
+const HIGH_ENERGY_SOCIAL = new Set<ActorAction>([
+  "hand_over", "presenting", "present", "celebrate", "celebrating", "sign_law", "oath",
+]);
+
+/**
+ * Detects when another character in the scene triggers a high-energy beat (aggressive/shock action,
+ * shouting, presenting/hand-over, or a recent reaction within ~0.5–0.85 s) and returns per-character
+ * reactive gaze, flinch/lean-back, or sympathetic nod context.
+ */
+export function computeSocialContext(
+  states: ReadonlyArray<Actor3dState>,
+  _fps = 30,
+): ActorSocialContext[] {
+  const n = states.length;
+  const out: ActorSocialContext[] = Array.from({ length: n }, () => ({
+    reactiveLean: 0,
+    reactiveFlinch: 0,
+    reactiveNod: 0,
+  }));
+  if (n < 2) return out;
+
+  // Score each actor's current "social broadcast" intensity
+  const broadcasts = states.map(st => {
+    if (st.expression === "dead" || st.action === "carried" || st.action === "lying") {
+      return { kind: "none" as const, intensity: 0 };
+    }
+    const recentReaction =
+      (st.prevAction !== st.action && st.actionElapsedSec <= 0.8) ||
+      (st.prevExpression !== st.expression && st.expressionBlend < 1);
+    const isAggressive =
+      HIGH_ENERGY_AGGRESSIVE.has(st.action) ||
+      st.expression === "shouting" ||
+      st.expression === "terrified";
+    if (isAggressive) {
+      // Strongest right on the beat (<= 0.85 s), gently sustained for active shouting/slamming/protesting
+      const burst = st.actionElapsedSec <= 0.85 ? 1 - st.actionElapsedSec * 0.45 : 0.48;
+      return { kind: "aggressive" as const, intensity: clamp01(burst) };
+    }
+    if (HIGH_ENERGY_SOCIAL.has(st.action) && st.actionElapsedSec <= 0.85) {
+      return { kind: "social" as const, intensity: clamp01(1 - st.actionElapsedSec * 0.65) };
+    }
+    if (recentReaction) {
+      const decay = st.actionElapsedSec <= 0.8 ? clamp01(1 - st.actionElapsedSec / 0.8) : 0.6;
+      return { kind: "glance" as const, intensity: decay * 0.75 };
+    }
+    return { kind: "none" as const, intensity: 0 };
+  });
+
+  for (let i = 0; i < n; i++) {
+    const self = states[i]!;
+    if (self.expression === "dead" || self.action === "carried" || self.action === "lying") continue;
+    let bestJ = -1;
+    let bestScore = 0;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const bc = broadcasts[j]!;
+      if (bc.intensity <= 0.05) continue;
+      const other = states[j]!;
+      const dist = Math.hypot(other.x - self.x, other.z - self.z);
+      if (dist > 7.5) continue;
+      const prox = clamp01(1 - dist / 8.5);
+      const score = bc.intensity * (0.45 + 0.55 * prox);
+      if (score > bestScore) {
+        bestScore = score;
+        bestJ = j;
+      }
+    }
+    if (bestJ < 0) continue;
+    const other = states[bestJ]!;
+    const bc = broadcasts[bestJ]!;
+    const awaySign = self.x >= other.x ? 1 : -1;
+    out[i]!.reactiveGaze = [other.x, EYE_HEIGHT_2D, other.z];
+    if (bc.kind === "aggressive") {
+      out[i]!.reactiveFlinch = clamp01(bestScore);
+      // Lean back away from the active aggressor
+      out[i]!.reactiveLean = -awaySign * 0.085 * bestScore;
+    } else if (bc.kind === "social") {
+      out[i]!.reactiveNod = clamp01(bestScore);
+      // Subtle sympathetic lean-in toward the presenter/giver
+      out[i]!.reactiveLean = awaySign * 0.042 * bestScore;
+    }
+  }
+  return out;
+}
+
+/** Precision hand-contact actions whose joint angles should not receive extra emphasis arm offsets. */
+const PRECISION_ARM_ACTIONS = new Set<ActorAction>([
+  "clap", "arms_crossed", "facepalm", "salute", "pray", "oath", "carry", "carried", "lying", "seated_slumped", "collapse",
+]);
+
 /** Evaluates grounded, story-driven body language and facial expression for Character2D3D. */
 export function evaluateActorPose(
   state: Actor3dState,
@@ -869,31 +1253,70 @@ export function evaluateActorPose(
   mouthShape?: string,
   reachDir: -1 | 1 = 1,
   clearance?: Pick<NeighborClearance, "gapL" | "gapR">,
+  context?: ActorPoseContext,
 ): ActorPose2D3D {
+  const personality = actorPersonality(context?.actorId);
+  const pTime = tSec + personality.phaseOffset;
+  const eb = state.expressionBlend;
+  const em = blendEmotionPhysics(emotionPhysics(state.prevExpression), emotionPhysics(state.expression), eb);
+  const habit = microHabit(tSec, personality, context?.actorId);
+
   const strideAmp = state.moveMode === "sprint" ? 0.38 : state.moveMode === "walk" ? 0.24 : state.moveMode === "hop" ? 0.2 : 0;
   const strideSwing = state.moveMode === "stand" ? 0 : Math.sin(state.stridePhase) * strideAmp;
   const travelDir: -1 | 1 = state.facing === "left" ? -1 : 1;
 
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, reachDir, tSec, travelDir);
-  const pCurr = postureForAction(state.action, tSec, strideSwing, reachDir, state.actionElapsedSec, travelDir);
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, reachDir, tSec, travelDir, personality, em.gestureEnergy, habit);
+  const pCurr = postureForAction(state.action, tSec, strideSwing, reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit);
   const b = state.actionBlend;
 
-  const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b);
+  const isUpright = state.action !== "carried" && state.action !== "lying" && state.action !== "collapse" && state.expression !== "dead";
+  const emotionBounce = isUpright && em.bounceAmp > 0 ? Math.abs(Math.sin(pTime * em.bounceFreq)) * em.bounceAmp : 0;
+  const emphasisPulse = clamp01(context?.emphasisPulse ?? 0);
+  const listenerPulse = clamp01(context?.listenerEmphasisPulse ?? 0);
+  const social = context?.social;
+  const emphasisBodyPop = isUpright && talking ? emphasisPulse * 0.018 : 0;
+
+  const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b) + emotionBounce + emphasisBodyPop;
   // Natural grounded weight-shift & forward lean matching travel direction (left or right).
   const sprintLean = state.moveMode === "sprint" ? -0.09 * travelDir : 0;
   const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
   const walkRock = state.moveMode === "walk" ? Math.cos(state.stridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(state.stridePhase) * 0.05 : 0;
-  const torsoTiltZ = lerp(pPrev.torsoTiltZ, pCurr.torsoTiltZ, b) + walkRock + sprintLean + swimLean;
+  const rageVib = isUpright && em.rageVibAmp > 0 ? Math.sin(tSec * 27) * em.rageVibAmp : 0;
+  const scareTremor = isUpright && em.tremorAmp > 0 ? Math.sin(tSec * 25.5) * em.tremorAmp : 0;
+  const emotionTorsoLean = isUpright && state.moveMode !== "sprint" && state.moveMode !== "swim" ? em.torsoLean * reachDir : 0;
+  const socialLean = isUpright && social ? social.reactiveLean : 0;
+  const torsoTiltZ = lerp(pPrev.torsoTiltZ, pCurr.torsoTiltZ, b) + walkRock + sprintLean + swimLean + emotionTorsoLean + socialLean + rageVib;
 
   let armLRot = lerp(pPrev.armL, pCurr.armL, b);
   let elbowLRot = lerp(pPrev.elbowL, pCurr.elbowL, b);
   let armRRot = lerp(pPrev.armR, pCurr.armR, b);
   let elbowRRot = lerp(pPrev.elbowR, pCurr.elbowR, b);
+
+  // Emotion micro-tremor & narration emphasis gesture accents (skip precision hand-contact actions like clap)
+  if (isUpright && !PRECISION_ARM_ACTIONS.has(state.action)) {
+    if (em.tremorAmp > 0) {
+      armLRot += scareTremor * 1.6;
+      armRRot -= scareTremor * 1.6;
+    }
+    if (em.rageVibAmp > 0) {
+      armLRot -= rageVib * 1.4;
+      armRRot += rageVib * 1.4;
+    }
+    if (emphasisPulse > 0 && talking) {
+      armRRot += emphasisPulse * 0.12 * reachDir;
+      elbowRRot += emphasisPulse * 0.08 * reachDir;
+    }
+  }
+
   let legLRot = strideSwing;
   let legRRot = -strideSwing;
   // Natural asymmetric knee bend: planted leg stays straighter, swinging leg bends cleanly.
   let kneeLRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -Math.max(0, legLRot) * 0.85 : -0.5 * legLRot;
   let kneeRRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -Math.max(0, legRRot) * 0.85 : -0.5 * legRRot;
+  if (isUpright && em.tremorAmp > 0 && state.moveMode === "stand") {
+    kneeLRot += scareTremor * 2.2;
+    kneeRRot -= scareTremor * 2.2;
+  }
 
   if (state.moveMode === "swim") {
     const stroke = Math.sin(state.stridePhase);
@@ -966,20 +1389,33 @@ export function evaluateActorPose(
   const actionHeadTilt = lerp(pPrev.headTilt, pCurr.headTilt, b);
   const lineOfAction = lerp(LINE_OF_ACTION[state.prevAction] ?? 0, LINE_OF_ACTION[state.action] ?? 0, b);
 
-  // Subtle organic breathing and calm head micro-motion (plus rhythmic chuckle bounce when laughing).
+  // Subtle organic breathing (seeded per character & scaled by emotion) and aperiodic head micro-motion.
   const isLaughing = state.expression === "laughing";
-  const laughBounce = isLaughing ? Math.abs(Math.sin(tSec * 9.5)) : 0;
-  const breathScaleY = 1 + Math.sin(tSec * 1.8) * 0.012 + laughBounce * 0.018;
-  const talkHeadAccent = talking ? Math.sin(tSec * 5.2) * 0.025 : Math.sin(tSec * 1.1) * 0.015;
-  // A small head nod rides every action change.
-  const headTiltZ = actionHeadTilt + talkHeadAccent + 0.06 * Math.sin(Math.PI * state.actionT) + (isLaughing ? Math.sin(tSec * 9.5) * 0.04 : 0);
+  const laughBounce = isLaughing ? Math.abs(Math.sin(pTime * 9.5)) : 0;
+  const breathFreq = 1.8 * personality.breathRate * em.breathMult;
+  const breathScaleY = 1 + Math.sin(pTime * breathFreq) * 0.012 + laughBounce * 0.018;
+  const talkHeadAccent = talking
+    ? aperiodicWave(pTime * 3.8) * 0.028 * personality.energyScale
+    : aperiodicWave(pTime * 0.95 + 0.6) * 0.014 * personality.energyScale;
+  const listenerNod = !talking && isUpright ? -listenerPulse * 0.045 : 0;
+  const socialNod = isUpright && social ? -social.reactiveNod * 0.042 + social.reactiveFlinch * 0.035 : 0;
+  // A small head nod rides every action change, plus emotion chin-up/droop & reactive nods.
+  const headTiltZ =
+    actionHeadTilt +
+    talkHeadAccent +
+    (isUpright ? em.headDroop : 0) +
+    listenerNod +
+    socialNod +
+    0.06 * Math.sin(Math.PI * state.actionT) +
+    (isLaughing ? Math.sin(pTime * 9.5) * 0.04 : 0);
 
   // Facial expressions, eased from the previous expression after a reaction.
   const fPrev = faceFor(state.prevExpression);
   const fCurr = faceFor(state.expression);
-  const eb = state.expressionBlend;
   const browTilt = lerp(fPrev.browTilt, fCurr.browTilt, eb);
-  const browLiftY = lerp(fPrev.browLiftY, fCurr.browLiftY, eb);
+  const emphasisBrow = talking ? emphasisPulse * 0.018 : listenerPulse * 0.012;
+  const socialBrow = social ? social.reactiveFlinch * 0.022 : 0;
+  const browLiftY = lerp(fPrev.browLiftY, fCurr.browLiftY, eb) + emphasisBrow + socialBrow;
   const eyeHeight = lerp(fPrev.eyeHeight, fCurr.eyeHeight, eb);
 
   // Mouth: strictly closed/expressive unless this character is actually speaking.
@@ -1037,17 +1473,73 @@ export function evaluateActorPose(
       : act === "collapse" || act === "facepalm" || act === "sigh" || exp === "sad" || exp === "crying"
         ? -0.045
         : 0;
-  const shoulderLift = lerp(
+  const baseShoulderLift = lerp(
     shoulderLiftFor(state.prevAction, state.prevExpression),
     shoulderLiftFor(state.action, state.expression),
     b,
   );
+  const socialShoulder = isUpright && social ? social.reactiveFlinch * 0.028 : 0;
+  const shoulderLift = baseShoulderLift + (isUpright ? em.shoulderDelta : 0) + socialShoulder;
 
-  // Held prop lags slightly behind walk stride and action swing for natural weight & follow-through.
+  // Volume-preserving cartoon squash-and-stretch (squashX * squashY === 1):
+  // crisp elastic pops on expression/action changes, hop landings, shock/slam beats, and emphasis words.
+  let squashDelta = 0;
+  if (isUpright) {
+    if (state.prevExpression !== state.expression && eb > 0 && eb < 1) {
+      squashDelta += 0.11 * Math.sin(eb * Math.PI);
+    }
+    if (state.prevAction !== state.action && state.actionT > 0 && state.actionT < 1) {
+      if (state.actionT < 0.25) {
+        squashDelta -= 0.08 * Math.sin((state.actionT / 0.25) * Math.PI);
+      } else {
+        squashDelta += 0.12 * Math.sin(((state.actionT - 0.25) / 0.75) * Math.PI);
+      }
+    }
+    if (state.moveMode === "hop") {
+      const hopU = (((tSec * 2.1) % 1) + 1) % 1;
+      if (hopU < 0.14 || hopU > 0.88) squashDelta -= 0.11;
+      else if (hopU < 0.32) squashDelta += 0.08;
+    }
+    if (state.action === "slam_desk") {
+      const cyc = (state.actionElapsedSec % 2.2) / 2.2;
+      if (cyc >= 0.36 && cyc < 0.54) squashDelta -= 0.11;
+    }
+    if ((state.action === "shocked" || state.action === "gasp") && state.actionElapsedSec < 0.32) {
+      squashDelta += 0.12 * Math.sin((state.actionElapsedSec / 0.32) * Math.PI);
+    }
+    if (talking && emphasisPulse > 0) {
+      squashDelta += 0.05 * emphasisPulse;
+    }
+    if (social && social.reactiveFlinch > 0) {
+      squashDelta -= 0.055 * social.reactiveFlinch;
+    }
+  }
+  const squashY = Math.max(0.86, Math.min(1.15, 1 + squashDelta));
+  const squashX = 1 / squashY;
+
+  // Overlapping action / 3-frame (~0.1 s) delayed follow-through lag for hair, headwear, capes, and held props.
+  const lagDt = 0.1;
+  const prevTSec = Math.max(0, tSec - lagDt);
+  const prevActionElapsed = Math.max(0, state.actionElapsedSec - lagDt);
+  const prevStridePhase = state.moveMode === "sprint"
+    ? state.stridePhase - 13.5 * lagDt
+    : state.moveMode === "walk"
+      ? state.stridePhase - 5.2 * lagDt
+      : state.stridePhase - 4.8 * lagDt;
+  const prevStrideSwing = state.moveMode === "stand" ? 0 : Math.sin(prevStridePhase) * strideAmp;
+  const prevPosture = postureForAction(state.action, prevTSec, prevStrideSwing, reachDir, prevActionElapsed, travelDir, personality, em.gestureEnergy, habit);
+  const prevWalkRock = state.moveMode === "walk" ? Math.cos(prevStridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(prevStridePhase) * 0.05 : 0;
+  const prevHeadTotal = prevPosture.torsoTiltZ + prevWalkRock + prevPosture.headTilt;
+  const currHeadTotal = pCurr.torsoTiltZ + walkRock + pCurr.headTilt;
+  const headLagRot = Math.max(-0.14, Math.min(0.14, (prevHeadTotal - currHeadTotal) * 0.75 + (state.moveMode !== "stand" ? Math.sin(state.stridePhase - 0.55) * 0.045 : 0)));
+  const bodyLagY = Math.max(-0.045, Math.min(0.045, (prevPosture.bodyOffsetY - pCurr.bodyOffsetY) * 0.6 + (state.moveMode === "walk" || state.moveMode === "sprint" ? Math.cos(state.stridePhase - 0.55) * 0.018 : 0)));
+
+  // Held prop & offhand follow-through lag behind walk stride and arm/torso swing.
+  const armDeltaLag = (prevPosture.armR - pCurr.armR) * 0.35;
   const propLagRot =
-    state.moveMode !== "stand"
+    (state.moveMode !== "stand"
       ? Math.sin(state.stridePhase - 0.55) * (state.moveMode === "sprint" ? 0.26 : 0.16)
-      : Math.sin(tSec * 1.9 - 0.5) * 0.05;
+      : aperiodicWave(pTime * 1.45 - 0.45) * 0.05) + armDeltaLag;
 
   return {
     bodyOffsetY,
@@ -1073,6 +1565,10 @@ export function evaluateActorPose(
     lineOfAction,
     shoulderLift,
     propLagRot,
+    squashX,
+    squashY,
+    headLagRot,
+    bodyLagY,
     turn: state.turn,
     handR: HAND_POINT.has(state.action) ? "point" : HAND_OPEN.has(state.action) ? "open" : "fist",
   };
@@ -1095,26 +1591,38 @@ export function characterShading(lighting: Scene3dSpec["lighting"]): { emissiveI
 const GAZE_MAX_X = 0.035;
 const GAZE_MAX_Y = 0.02;
 const SACCADE = 0.008;
+const SACCADE_TRANS_SEC = 2 / 30; // crisp 2-frame cartoon eye dart
 
 /**
  * Pupil offset in head space toward a target (world units relative to the head's own axes), clamped to
- * ±0.035 x / ±0.02 y, plus a deterministic ±0.008 x saccade that changes every 1.3–2.1 s (seeded by key).
+ * ±0.035 x / ±0.02 y, with crisp 2-frame cartoon eye saccades and 1.2–2.4 s holds (seeded by key).
+ * Pass `nervous: true` (for scared/terrified) for rapid nervous eye darts.
  */
 export function gazeOffset(
   self: [number, number, number],
   target: [number, number, number] | "camera",
   tSec: number,
   key: string,
+  options?: { nervous?: boolean },
 ): { x: number; y: number } {
   const seed = blinkOffset(key) / 90;
-  const period = 1.3 + 0.8 * seed;
-  const idx = Math.floor(tSec / period + seed * 7);
-  const saccade = ((blinkOffset(`${key}:${idx}`) % 3) - 1) * SACCADE;
-  if (target === "camera") return { x: saccade, y: 0 };
+  const basePeriod = 1.2 + 1.2 * seed; // 1.2–2.4 s holds
+  const period = options?.nervous ? basePeriod * 0.42 : basePeriod;
+  const phase = tSec / period + seed * 7;
+  const idx = Math.floor(phase);
+  const localSec = (phase - idx) * period;
+  const dartT = smoothstep(clamp01(localSec / SACCADE_TRANS_SEC));
+
+  const saccadeXAt = (i: number) => ((blinkOffset(`${key}:sx:${i}`) % 3) - 1) * SACCADE;
+  const saccadeYAt = (i: number) => ((blinkOffset(`${key}:sy:${i}`) % 3) - 1) * 0.003;
+  const sx = lerp(saccadeXAt(idx - 1), saccadeXAt(idx), dartT);
+  const sy = lerp(saccadeYAt(idx - 1), saccadeYAt(idx), dartT);
+
+  if (target === "camera") return { x: sx, y: sy };
   const dx = target[0] - self[0];
   const dy = target[1] - self[1];
   const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
-  return { x: clamp(dx * 0.015 + saccade, GAZE_MAX_X), y: clamp(dy * 0.01, GAZE_MAX_Y) };
+  return { x: clamp(dx * 0.015 + sx, GAZE_MAX_X), y: clamp(dy * 0.01 + sy, GAZE_MAX_Y) };
 }
 
 /** Eye height of a standing 2D character rig (hips 0.92 + head 1.1 + eyes 0.46). */

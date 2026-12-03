@@ -1023,7 +1023,7 @@ export const DynamicWeaponLayer: React.FC<{
   return (
     <group scale={[sc, sc, 1]}>
       {s === "katana" && (
-        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -0.18]}>
+        <group position={[0.02, 0.16, 0]}>
           {/* Curved Japanese single-edged katana blade + round tsuba handguard + wrapped hilt */}
           <Shape2DPart shape={makeCurvedKatanaShape()} color={col} position={[0, 0, 0]} outlineScale={[1.25, 1.03]} />
           <Flat2DPart w={0.18} h={0.045} r={0.02} color="#E6B84C" position={[-0.02, -0.02, 0.005]} />
@@ -1031,7 +1031,7 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {s === "kampilan" && (
-        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -0.16]}>
+        <group position={[0, 0.21, 0]}>
           {/* Pre-colonial Philippine kampilan: flared blade with forked crocodile-jaw tip */}
           <Shape2DPart shape={makeKampilanBladeShape()} color={col} position={[0, -0.04, 0]} outlineScale={[1.24, 1.04]} />
           <Flat2DPart w={0.22} h={0.055} r={0.02} color="#E6B84C" position={[0, -0.06, 0.005]} />
@@ -1039,7 +1039,7 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {s === "kris" && (
-        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -0.16]}>
+        <group position={[0, 0.18, 0]}>
           {/* Traditional wavy Southeast Asian kris / keris blade */}
           <Shape2DPart shape={makeKrisBladeShape()} color={col} position={[0, -0.04, 0]} outlineScale={[1.24, 1.05]} />
           <Flat2DPart w={0.18} h={0.055} r={0.02} color="#E6B84C" position={[0, -0.05, 0.005]} />
@@ -1047,14 +1047,14 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {s === "rapier" && (
-        <group position={[0.04, 0.36, 0]} rotation={[0, 0, -0.14]}>
+        <group position={[0, 0.24, 0]}>
           <Flat2DPart w={0.04} h={0.98} r={0.015} color={col} position={[0, 0.36, 0]} />
           <Flat2DPart w={0.18} h={0.12} r={0.06} color="#E6B84C" position={[0, -0.12, 0.004]} />
           <Flat2DPart w={0.055} h={0.2} r={0.02} color={accent} position={[0, -0.24, 0]} />
         </group>
       )}
       {(s === "pike" || s === "spear" || s === "halberd") && (
-        <group position={[0.06, 0.3, 0]} rotation={[0, 0, -0.1]}>
+        <group position={[0, 0.24, 0]} rotation={[0, 0, -0.1]}>
           <Flat2DPart w={0.065} h={1.85} r={0.025} color={accent} position={[0, 0.25, 0]} />
           {s === "halberd" ? (
             <Shape2DPart shape={makeHalberdHeadShape()} color={col} position={[0, 1.18, 0.005]} outlineScale={[1.14, 1.1]} />
@@ -1064,32 +1064,33 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {(s === "matchlock" || s === "musket") && (
-        <group position={[0.16, 0.12, 0]} rotation={[0, 0, -0.55]}>
+        <group position={[0.02, 0.08, 0]} rotation={[0, 0, -0.55]}>
           <Shape2DPart shape={makeMusketStockShape()} color={accent} position={[0, 0.02, 0]} outlineScale={[1.18, 1.05]} />
           <Flat2DPart w={0.052} h={0.82} r={0.018} color={col} position={[0.01, 0.42, 0.005]} />
           <Flat2DPart w={0.09} h={0.045} r={0.015} color="#E6B84C" outline={false} position={[-0.03, -0.04, 0.008]} />
         </group>
       )}
       {s === "bow" && (
-        <group position={[0.08, 0.08, 0]}>
+        <group position={[0.01, 0, 0]}>
           <Shape2DPart shape={makeBowStaveShape()} color={accent} outlineScale={[1.16, 1.04]} />
           <Flat2DPart w={0.018} h={1.06} r={0.008} color="#E2E8F0" outline={false} position={[-0.055, 0, 0.004]} />
         </group>
       )}
       {s === "baton" && (
-        <group position={[0.05, 0.16, 0]} rotation={[0, 0, -0.35]}>
+        <group position={[0, 0.14, 0]}>
           <Flat2DPart w={0.07} h={0.54} r={0.035} color={accent} />
           <Flat2DPart w={0.09} h={0.07} r={0.03} color="#E6B84C" position={[0, 0.26, 0.004]} />
         </group>
       )}
       {s === "dagger" && (
-        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -0.25]}>
+        <group position={[0, 0.12, 0]}>
           <Flat2DPart w={0.05} h={0.36} r={0.02} color={col} position={[0, 0.14, 0]} />
           <Flat2DPart w={0.14} h={0.04} r={0.015} color="#E6B84C" position={[0, -0.04, 0.004]} />
+          <Flat2DPart w={0.05} h={0.16} r={0.02} color={accent} position={[0, -0.12, 0]} />
         </group>
       )}
       {s === "scroll" && (
-        <group position={[0.04, 0.12, 0]}>
+        <group position={[0.02, 0.16, 0]}>
           <Flat2DPart w={0.3} h={0.36} r={0.02} color="#F5EFE0" />
           <Flat2DPart w={0.36} h={0.065} r={0.03} color={accent} position={[0, 0.18, 0.005]} />
           <Flat2DPart w={0.36} h={0.065} r={0.03} color={accent} position={[0, -0.18, 0.005]} />
@@ -1098,20 +1099,21 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {(s === "document" || s === "book") && (
-        <group position={[0.04, 0.12, 0]}>
+        <group position={[0.02, 0.13, 0]}>
           <Flat2DPart w={0.32} h={0.38} r={0.03} color={s === "book" ? accent : "#F5EFE0"} />
           <Flat2DPart w={0.22} h={0.04} r={0.01} color="#94A3B8" outline={false} position={[0, 0.06, 0.006]} />
           <Flat2DPart w={0.18} h={0.04} r={0.01} color="#94A3B8" outline={false} position={[0, -0.04, 0.006]} />
         </group>
       )}
       {(s === "crozier" || s === "scepter") && (
-        <group position={[0.06, 0.24, 0]}>
+        <group position={[0, 0.24, 0]}>
           <Flat2DPart w={0.06} h={s === "crozier" ? 1.65 : 0.72} r={0.025} color="#E6B84C" position={[0, s === "crozier" ? 0.2 : 0.18, 0]} />
           <Flat2DPart w={0.2} h={0.2} r={0.1} color="#FDE047" position={[0, s === "crozier" ? 1.06 : 0.56, 0.004]} />
         </group>
       )}
       {(s === "lantern" || s === "astrolabe") && (
-        <group position={[0.04, -0.14, 0]}>
+        <group position={[0, -0.16, 0]}>
+          <Flat2DPart w={0.1} h={0.08} r={0.03} color="#475569" position={[0, 0.15, -0.004]} />
           <Flat2DPart w={0.22} h={0.26} r={s === "astrolabe" ? 0.11 : 0.04} color={s === "lantern" ? "#FDE68A" : "#E6B84C"} />
         </group>
       )}
@@ -1121,7 +1123,7 @@ export const DynamicWeaponLayer: React.FC<{
         const sw = w - 0.04;
         const sh = h - 0.05;
         return (
-          <group position={[0.06, 0.12, 0]}>
+          <group position={[0.01, s === "smartphone" ? 0.06 : 0.1, 0]}>
             {/* Outer chassis / bezel */}
             <Flat2DPart w={w} h={h} r={0.03} color={s === "hologram-pad" ? "#0284C7" : "#1E293B"} />
             {/* Crisp display screen */}
@@ -1156,19 +1158,25 @@ export const DynamicWeaponLayer: React.FC<{
         );
       })()}
       {s === "laser-tool" && (
-        <group position={[0.1, 0.1, 0]} rotation={[0, 0, -0.35]}>
+        <group position={[0, 0.08, 0]}>
           <Flat2DPart w={0.1} h={0.38} r={0.04} color={col} />
           <Flat2DPart w={0.05} h={0.22} r={0.02} color="#38BDF8" outline={false} position={[0, 0.26, 0.004]} />
         </group>
       )}
-      {(s === "briefcase" || s === "gavel" || s === "quill") && (
-        <Flat2DPart
-          w={s === "briefcase" ? 0.42 : s === "gavel" ? 0.26 : 0.08}
-          h={s === "briefcase" ? 0.3 : s === "gavel" ? 0.14 : 0.36}
-          r={0.04}
-          color={accent}
-          position={[0.04, s === "briefcase" ? -0.16 : 0.12, 0]}
-        />
+      {s === "briefcase" && (
+        <group position={[0, -0.17, 0]}>
+          <Flat2DPart w={0.42} h={0.3} r={0.04} color={accent} />
+          <Flat2DPart w={0.17} h={0.075} r={0.03} color="#D4A373" position={[0, 0.17, -0.008]} />
+        </group>
+      )}
+      {s === "gavel" && (
+        <group position={[0, 0.14, 0]}>
+          <Flat2DPart w={0.075} h={0.38} r={0.02} color={accent} />
+          <Flat2DPart w={0.26} h={0.14} r={0.03} color={col} position={[0, 0.16, 0.008]} />
+        </group>
+      )}
+      {s === "quill" && (
+        <Flat2DPart w={0.08} h={0.36} r={0.04} color={accent} position={[0, 0.12, 0]} />
       )}
     </group>
   );
@@ -1184,7 +1192,7 @@ export const DynamicOffhandLayer: React.FC<{
   const trim = offhand.trimColor ?? "#E6B84C";
 
   return (
-    <group position={[-0.04, 0.02, 0.012]}>
+    <group position={[0, 0, 0]}>
       {s === "kalasag" && (
         <>
           {/* Pre-colonial Filipino rectangular carved wooden shield */}

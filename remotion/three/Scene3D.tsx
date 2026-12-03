@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, computeNeighborClearance, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, computeNeighborClearance, computeSocialContext, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
 import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
@@ -233,6 +233,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     AERIAL_INFRA_CAMERAS.has(scene3d.camera) ||
     (scene3d.shots ?? []).some(sh => AERIAL_INFRA_CAMERAS.has(sh.camera));
   const clearances = computeNeighborClearance(actorStates, pose.pos, pose.lookAt);
+  const socialContexts = staticMode ? [] : computeSocialContext(actorStates, fps);
+  const emphasisPulse = staticMode ? 0 : emphasisPunch(sceneFrame, emphasisFrames);
+  const listenerEmphasisPulse = staticMode ? 0 : emphasisPunch(Math.max(0, sceneFrame - 4), emphasisFrames);
 
   return (
     <div style={{ position: "absolute", inset: 0, filter: eraFilter }}>
@@ -271,7 +274,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         )}
         {characters.map((c, i) => {
           if (c === povHidden) return null;
-          const gaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
+          const social = socialContexts[i];
+          const baseGaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
+          const gaze = !actorStates[i].lookAt && social?.reactiveGaze ? social.reactiveGaze : baseGaze;
           let reachDir: -1 | 1 = actorStates[i].facing === "left" ? -1 : 1;
           if (actorStates[i].action === "carry") {
             let nearestDx: number | undefined;
@@ -295,6 +300,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               gaze={gaze}
               reachDir={reachDir}
               clearance={clearances[i]}
+              emphasisPulse={emphasisPulse}
+              listenerEmphasisPulse={listenerEmphasisPulse}
+              social={social}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}
