@@ -443,6 +443,7 @@ export const DressingItemSchema = z.object({
 export const Camera3dSchema = z.enum([
   "dolly-in", "dolly-out", "pull-back-reveal",
   "orbit-left", "orbit-right", "fly-over",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
   "low-angle-push", "high-angle", "birds-eye",
   "crane-up", "crane-down", "pedestal-up",
   "tilt-up-reveal", "tilt-down-reveal",

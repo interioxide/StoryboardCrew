@@ -22,7 +22,10 @@ const MS_NEIGHBOUR_RADIUS = 2.5;
 import { Character2D3D } from "./Character2D3D";
 
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
-const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>(["top-down", "birds-eye", "prop-ecu", "pov"]);
+const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
+  "top-down", "birds-eye", "prop-ecu", "pov",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
+]);
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",

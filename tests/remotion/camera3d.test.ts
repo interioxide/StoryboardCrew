@@ -391,3 +391,57 @@ test("an ECU dolly-in ends with the whole face centred and in frame, even on a r
   expect(chin.y).toBeGreaterThan(-0.95);
   expect((crown.y - chin.y) / 2).toBeGreaterThanOrEqual(0.35);
 });
+
+test("drone aerial camera presets produce high-altitude flight paths and pass schema validation", async () => {
+  const { Camera3dSchema } = await import("../../src/script/scriptJson.js");
+  const droneCams = ["drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal"] as const;
+
+  for (const cam of droneCams) {
+    expect(Camera3dSchema.safeParse(cam).success).toBe(true);
+    for (const frame of [0, 45, 90]) {
+      const pose = camera3dPose(cam, frame, 91, 0, {
+        orientation: "portrait",
+        subject: [1, 0, -1],
+        minDistance: 6,
+        handheld: 0,
+      });
+      expect(pose.pos.every(Number.isFinite)).toBe(true);
+      expect(pose.lookAt.every(Number.isFinite)).toBe(true);
+      expect(Number.isFinite(pose.fov)).toBe(true);
+      expect(Number.isFinite(pose.roll)).toBe(true);
+    }
+  }
+
+  // drone-pull-away climbs higher, pulls farther back, and widens FOV
+  const pa0 = camera3dPose("drone-pull-away", 0, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  const pa1 = camera3dPose("drone-pull-away", 90, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  expect(pa1.pos[1]).toBeGreaterThan(pa0.pos[1] + 9);
+  expect(pa1.pos[2]).toBeGreaterThan(pa0.pos[2] + 9);
+  expect(pa1.fov).toBeGreaterThan(pa0.fov + 4);
+
+  // drone-orbit stays high above the subject at wide radius and sweeps horizontally
+  const orb0 = camera3dPose("drone-orbit", 0, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  const orbMid = camera3dPose("drone-orbit", 45, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  const orb1 = camera3dPose("drone-orbit", 90, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  expect(orb0.pos[1]).toBeGreaterThan(11);
+  expect(orbMid.pos[1]).toBeGreaterThan(orb0.pos[1]);
+  expect(orb0.pos[0]).toBeLessThan(-10);
+  expect(orb1.pos[0]).toBeGreaterThan(10);
+  expect(Math.abs(orbMid.roll)).toBeGreaterThan(0.01);
+
+  // drone-glide sweeps across and forward at high altitude with banking
+  const gl0 = camera3dPose("drone-glide", 0, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  const glMid = camera3dPose("drone-glide", 45, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  const gl1 = camera3dPose("drone-glide", 90, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  expect(gl0.pos[1]).toBeGreaterThan(12);
+  expect(gl1.pos[0]).toBeGreaterThan(gl0.pos[0] + 10);
+  expect(gl1.pos[2]).toBeLessThan(gl0.pos[2] - 4);
+  expect(Math.abs(glMid.roll)).toBeGreaterThan(0.015);
+
+  // drone-reveal starts high looking toward the horizon and tilts/descends onto the scene
+  const rv0 = camera3dPose("drone-reveal", 0, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  const rv1 = camera3dPose("drone-reveal", 90, 91, 0, { subject: [0, 0, 0], handheld: 0 });
+  expect(rv0.pos[1]).toBeGreaterThan(15);
+  expect(rv1.pos[1]).toBeLessThan(rv0.pos[1] - 4);
+  expect(rv1.lookAt[1]).toBeLessThan(rv0.lookAt[1] - 3);
+});
