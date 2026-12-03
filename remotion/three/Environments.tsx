@@ -681,9 +681,9 @@ const AerialCommunity3D: React.FC<{
     ];
     return (
       <group>
-        {/* Packed-earth village community footpaths */}
+        {/* Packed-earth village community footpaths (full ground span so drone shots never show cutoffs) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -7.8]} receiveShadow>
-          <planeGeometry args={[28, 1.8]} />
+          <planeGeometry args={[96, 1.8]} />
           <meshToonMaterial gradientMap={toonGradient(3)} color="#A88254" />
         </mesh>
         {huts.map(([hx, hz, rotY, sc], i) => {
@@ -734,14 +734,14 @@ const AerialCommunity3D: React.FC<{
     ];
     return (
       <group>
-        {/* Colonial cobblestone cross-avenues */}
+        {/* Colonial cobblestone cross-avenues (full ground span so drone shots never show cutoffs) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -9.0]} receiveShadow>
-          <planeGeometry args={[32, 2.6]} />
+          <planeGeometry args={[96, 2.6]} />
           <meshToonMaterial gradientMap={toonGradient(3)} color="#847B70" />
         </mesh>
         {([-6.4, 6.4] as const).map((rx, i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, -4.5]} receiveShadow>
-            <planeGeometry args={[2.2, 22]} />
+          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, 0]} receiveShadow>
+            <planeGeometry args={[2.2, 96]} />
             <meshToonMaterial gradientMap={toonGradient(3)} color="#847B70" />
           </mesh>
         ))}
@@ -799,12 +799,12 @@ const AerialCommunity3D: React.FC<{
     ];
     return (
       <group>
-        {/* Provincial highway running across the midground-back */}
+        {/* Provincial highway running across the midground-back (full ground span) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, -8.8]} receiveShadow>
-          <planeGeometry args={[36, 3.2]} />
+          <planeGeometry args={[96, 3.2]} />
           <meshToonMaterial gradientMap={toonGradient(3)} color="#474E57" />
         </mesh>
-        {[-12, -8, -4, 0, 4, 8, 12].map((dx, i) => (
+        {Array.from({ length: 25 }, (_, i) => -44 + i * 3.6).map((dx, i) => (
           <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.02, -8.8]}>
             <planeGeometry args={[1.6, 0.14]} />
             <meshBasicMaterial color="#F2C94C" />
@@ -861,12 +861,12 @@ const AerialCommunity3D: React.FC<{
   ];
   return (
     <group>
-      {/* Paved urban cross-avenues & concrete sidewalks */}
+      {/* Paved urban cross-avenues & concrete sidewalks (full ground span so drone shots never show cutoffs) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -10.4]} receiveShadow>
-        <planeGeometry args={[38, 3.4]} />
+        <planeGeometry args={[96, 3.4]} />
         <meshToonMaterial gradientMap={toonGradient(3)} color="#3D444E" />
       </mesh>
-      {[-14, -10, -6, -2, 2, 6, 10, 14].map((dx, i) => (
+      {Array.from({ length: 25 }, (_, i) => -44 + i * 3.6).map((dx, i) => (
         <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.02, -10.4]}>
           <planeGeometry args={[1.6, 0.14]} />
           <meshBasicMaterial color="#F2C94C" />
@@ -874,12 +874,12 @@ const AerialCommunity3D: React.FC<{
       ))}
       {([-6.6, 6.6] as const).map((rx, i) => (
         <group key={i}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, -4.0]} receiveShadow>
-            <planeGeometry args={[2.8, 26]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, 0]} receiveShadow>
+            <planeGeometry args={[2.8, 96]} />
             <meshToonMaterial gradientMap={toonGradient(3)} color="#3D444E" />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rx + (rx < 0 ? 1.75 : -1.75), 0.017, -4.0]} receiveShadow>
-            <planeGeometry args={[0.7, 26]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rx + (rx < 0 ? 1.75 : -1.75), 0.017, 0]} receiveShadow>
+            <planeGeometry args={[0.7, 96]} />
             <meshToonMaterial gradientMap={toonGradient(3)} color="#B8BFC7" />
           </mesh>
         </group>
@@ -1033,16 +1033,16 @@ export const Environment3D: React.FC<{
             />
             <meshToonMaterial gradientMap={toonGradient(3)} map={groundTex.map} bumpMap={groundTex.bumpMap ?? undefined} bumpScale={bumpScale} />
           </mesh>
-          {/* Optional non-tiled city road strip (single dashed yellow centerline + white shoulders + concrete curbs) */}
+          {/* Optional non-tiled city road strip (single dashed yellow centerline + white shoulders + concrete curbs, full ground span) */}
           {isOutdoor && groundSpec?.road && (
             <group position={[0, 0.012, -1.9]}>
               {/* Dark charcoal road surface */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                <planeGeometry args={[38, 4.0]} />
+                <planeGeometry args={[96, 4.0]} />
                 <meshToonMaterial gradientMap={toonGradient(3)} color="#363B44" />
               </mesh>
               {/* Single dashed golden-yellow centerline */}
-              {Array.from({ length: 19 }, (_, i) => -16.2 + i * 1.8).map((dx, i) => (
+              {Array.from({ length: 45 }, (_, i) => -44 + i * 2.0).map((dx, i) => (
                 <mesh key={`rd-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.008, 0]}>
                   <planeGeometry args={[1.0, 0.12]} />
                   <meshBasicMaterial color="#FACC15" />
@@ -1050,16 +1050,16 @@ export const Environment3D: React.FC<{
               ))}
               {/* White shoulder lines */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.72]}>
-                <planeGeometry args={[38, 0.08]} />
+                <planeGeometry args={[96, 0.08]} />
                 <meshBasicMaterial color="#F8FAFC" />
               </mesh>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -1.72]}>
-                <planeGeometry args={[38, 0.08]} />
+                <planeGeometry args={[96, 0.08]} />
                 <meshBasicMaterial color="#F8FAFC" />
               </mesh>
               {/* Raised concrete sidewalk curbs flanking front & back */}
-              <InkBox size={[38, 0.14, 0.28]} position={[0, 0.06, 2.12]} color="#CBD5E1" castShadow={false} />
-              <InkBox size={[38, 0.14, 0.28]} position={[0, 0.06, -2.12]} color="#CBD5E1" castShadow={false} />
+              <InkBox size={[96, 0.14, 0.28]} position={[0, 0.06, 2.12]} color="#CBD5E1" castShadow={false} />
+              <InkBox size={[96, 0.14, 0.28]} position={[0, 0.06, -2.12]} color="#CBD5E1" castShadow={false} />
             </group>
           )}
           {waterLayout === "ocean-front" && (
