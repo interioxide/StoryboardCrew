@@ -640,6 +640,282 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
   );
 };
 
+/**
+ * Era-aware surrounding 3D community / village / colonial pueblo / city infrastructure
+ * rendered automatically for outdoor drone & high-altitude aerial shots so wide frames
+ * read as a rich, lived-in place rather than an empty ground plane.
+ * Keeps the central hero stage (|x| < 5.8, z ∈ [-7, +5]) completely unobstructed.
+ */
+const AerialCommunity3D: React.FC<{
+  era?: Scene3dSpec["era"];
+  backdrop?: Scene3dSpec["backdrop"];
+  lighting: Scene3dSpec["lighting"];
+  waterLayout: string;
+  flora?: string;
+  cityFacadeA: THREE.CanvasTexture;
+  cityFacadeB: THREE.CanvasTexture;
+  frame: number;
+}> = ({ era, backdrop, lighting, waterLayout, flora, cityFacadeA, cityFacadeB, frame }) => {
+  if (waterLayout === "full") return null;
+  const isNight = lighting === "night" || lighting === "noir";
+  const winCol = isNight ? "#FDE68A" : "#334155";
+  const isPreColonial = era === "ancient" || era === "medieval";
+  const isColonial = era === "renaissance" || era === "early-modern";
+  const isProvincial = !isPreColonial && !isColonial && (backdrop === "mountains" || backdrop === "forest" || backdrop === "palms");
+  const hasFrontWater = waterLayout === "river-bank" || waterLayout === "ocean-front";
+
+  // 1. Pre-colonial / ancient coastal or riverine village community (stilt nipa huts, footpaths, palms)
+  if (isPreColonial) {
+    const huts: Array<[number, number, number, number]> = [
+      [-8.4, -10.5, 0.3, 1.05],
+      [-11.8, -7.2, 0.55, 0.95],
+      [-8.2, -4.6, 0.18, 0.9],
+      [-12.2, -1.8, 0.4, 1.0],
+      [8.6, -10.8, -0.35, 1.0],
+      [12.0, -7.4, -0.5, 0.95],
+      [8.4, -4.4, -0.2, 0.92],
+      [11.8, -1.6, -0.42, 0.98],
+      [-4.2, -12.6, 0.12, 0.88],
+      [4.5, -12.8, -0.15, 0.92],
+      ...(hasFrontWater ? [] : [[-9.2, 2.2, 0.6, 0.88] as [number, number, number, number], [9.4, 2.0, -0.55, 0.9] as [number, number, number, number]]),
+    ];
+    return (
+      <group>
+        {/* Packed-earth village community footpaths */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -7.8]} receiveShadow>
+          <planeGeometry args={[28, 1.8]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color="#A88254" />
+        </mesh>
+        {huts.map(([hx, hz, rotY, sc], i) => {
+          const wallC = i % 2 === 0 ? "#C49E68" : "#B58E58";
+          const roofC = i % 3 === 0 ? "#7C582B" : i % 3 === 1 ? "#8A663B" : "#6B4A22";
+          return (
+            <group key={i} position={[hx, 0, hz]} rotation={[0, rotY, 0]} scale={[sc, sc, sc]}>
+              {[-0.85, 0.85].map((sx, si) => (
+                <InkBox key={si} size={[0.14, 0.95, 0.14]} position={[sx, 0.48, 0.65]} color="#5C3D28" castShadow={false} />
+              ))}
+              <InkBox size={[2.2, 1.55, 1.8]} position={[0, 1.72, 0]} color={wallC} castShadow={false} />
+              <InkBox size={[0.52, 0.9, 0.08]} position={[0, 1.4, 0.92]} color="#3E2A1A" castShadow={false} />
+              <Inked>
+                <mesh position={[0, 3.15, 0]} rotation={[0, Math.PI / 4, 0]}>
+                  <coneGeometry args={[2.05, 1.55, 4]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={roofC} />
+                </mesh>
+              </Inked>
+            </group>
+          );
+        })}
+        {/* Surrounding village palms / trees */}
+        {([-10.2, -6.8, 6.8, 10.4, -13.6, 13.6] as const).map((tx, i) => (
+          flora === "tropical" || backdrop === "palms" ? (
+            <CoconutPalm3D key={i} position={[tx, 0, -9.2 + (i % 3) * 3.4]} lean={tx < 0 ? 1 : -1} scale={0.95 + (i % 2) * 0.14} frame={frame} phase={i * 1.1} />
+          ) : (
+            <DeciduousTree3D key={i} position={[tx, 0, -9.2 + (i % 3) * 3.4]} scale={1.0} />
+          )
+        ))}
+      </group>
+    );
+  }
+
+  // 2. Colonial / early-modern pueblo community (cobble avenues, bahay na bato blocks, church belfry)
+  if (isColonial) {
+    const blocks: Array<[number, number, number, number, string, string]> = [
+      [-8.8, -10.8, 3.6, 3.8, "#D8C7A8", "#5C3A24"],
+      [-13.0, -7.2, 3.4, 3.5, "#CBB898", "#543420"],
+      [-8.8, -3.4, 3.2, 3.4, "#DFCEB0", "#5C3A24"],
+      [-12.6, 1.2, 3.4, 3.2, "#D2C0A0", "#4E301E"],
+      [8.8, -10.8, 3.6, 3.7, "#D4C2A2", "#5C3A24"],
+      [13.0, -7.0, 3.5, 3.4, "#C9B696", "#4F311F"],
+      [8.8, -3.2, 3.2, 3.5, "#DCD0B4", "#5C3A24"],
+      [12.6, 1.4, 3.4, 3.3, "#CFBD9E", "#543420"],
+      [-5.0, -14.8, 3.4, 3.6, "#D6C4A4", "#5C3A24"],
+      [0.2, -15.2, 3.8, 3.8, "#CBB898", "#543420"],
+      [5.4, -14.8, 3.4, 3.5, "#D8C7A8", "#5C3A24"],
+    ];
+    return (
+      <group>
+        {/* Colonial cobblestone cross-avenues */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -9.0]} receiveShadow>
+          <planeGeometry args={[32, 2.6]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color="#847B70" />
+        </mesh>
+        {([-6.4, 6.4] as const).map((rx, i) => (
+          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, -4.5]} receiveShadow>
+            <planeGeometry args={[2.2, 22]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#847B70" />
+          </mesh>
+        ))}
+        {/* Flanking colonial bahay na bato / stucco town houses */}
+        {blocks.map(([bx, bz, bw, bh, stoneC, woodC], i) => (
+          <group key={i} position={[bx, 0, bz]}>
+            <InkBox size={[bw, bh * 0.48, 2.4]} position={[0, bh * 0.24, 0]} color={stoneC} castShadow={false} />
+            <InkBox size={[bw + 0.24, bh * 0.52, 2.65]} position={[0, bh * 0.74, 0]} color={woodC} castShadow={false} />
+            <InkBox size={[bw * 0.72, 0.75, 0.08]} position={[0, bh * 0.76, 1.35]} color="#EFE6D5" castShadow={false} />
+            <Inked>
+              <mesh position={[0, bh + 0.65, 0]} rotation={[0, Math.PI / 4, 0]}>
+                <coneGeometry args={[bw * 0.82, 1.35, 4]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#A44A36" : "#8F3D2B"} />
+              </mesh>
+            </Inked>
+          </group>
+        ))}
+        {/* Historic pueblo church belfry silhouette on far left */}
+        <group position={[-11.2, 0, -14.5]}>
+          <InkBox size={[2.6, 6.4, 2.6]} position={[0, 3.2, 0]} color="#D8C7A8" castShadow={false} />
+          <InkBox size={[2.2, 1.8, 2.2]} position={[0, 7.3, 0]} color="#C9B696" castShadow={false} />
+          <Inked>
+            <mesh position={[0, 8.9, 0]}>
+              <sphereGeometry args={[1.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#A44A36" />
+            </mesh>
+          </Inked>
+        </group>
+        {([-6.6, 6.6, -10.8, 10.8] as const).map((tx, i) => (
+          flora === "tropical" ? (
+            <CoconutPalm3D key={i} position={[tx, 0, -6.5 + (i % 2) * 5.2]} lean={tx < 0 ? 1 : -1} scale={0.95} frame={frame} phase={i * 1.4} />
+          ) : (
+            <DeciduousTree3D key={i} position={[tx, 0, -6.5 + (i % 2) * 5.2]} scale={1.0} />
+          )
+        ))}
+      </group>
+    );
+  }
+
+  // 3. Modern provincial barangay / rural town community (highway, colorful provincial houses, covered court)
+  if (isProvincial) {
+    const houses: Array<[number, number, number, string, string]> = [
+      [-8.6, -11.4, 0.15, "#DFD3BF", "#8D5643"],
+      [-12.4, -7.8, 0.3, "#CBD5DC", "#3F6882"],
+      [-8.4, -3.6, 0.1, "#E3CEB0", "#9E5A40"],
+      [-11.8, 1.2, 0.25, "#D6DFD4", "#4D7C5B"],
+      [8.6, -11.2, -0.15, "#E0D4BE", "#8D5643"],
+      [12.4, -7.4, -0.28, "#D4DCE2", "#3B6580"],
+      [8.5, -3.2, -0.12, "#D9C7AE", "#9A4E3B"],
+      [11.8, 1.4, -0.22, "#D4DDD2", "#4F785A"],
+      [-4.6, -13.4, 0.05, "#D8CCB8", "#7E4C3B"],
+      [4.8, -13.6, -0.08, "#CBD4DC", "#3F6882"],
+    ];
+    return (
+      <group>
+        {/* Provincial highway running across the midground-back */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, -8.8]} receiveShadow>
+          <planeGeometry args={[36, 3.2]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color="#474E57" />
+        </mesh>
+        {[-12, -8, -4, 0, 4, 8, 12].map((dx, i) => (
+          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.02, -8.8]}>
+            <planeGeometry args={[1.6, 0.14]} />
+            <meshBasicMaterial color="#F2C94C" />
+          </mesh>
+        ))}
+        {/* Community covered court pavilion on far left */}
+        <group position={[-10.4, 0, -4.6]}>
+          {[-1.8, 1.8].map((px, pi) => (
+            <InkBox key={pi} size={[0.16, 2.4, 0.16]} position={[px, 1.2, 1.1]} color="#5E6A75" castShadow={false} />
+          ))}
+          <InkBox size={[4.2, 0.35, 2.8]} position={[0, 2.55, 0]} color="#2A9D8F" castShadow={false} />
+        </group>
+        {/* Clustered provincial houses */}
+        {houses.map(([hx, hz, rotY, wallC, roofC], i) => (
+          <group key={i} position={[hx, 0, hz]} rotation={[0, rotY, 0]}>
+            <InkBox size={[2.7, 2.0 + (i % 2) * 0.55, 2.1]} position={[0, 1.0 + (i % 2) * 0.275, 0]} color={wallC} castShadow={false} />
+            <InkBox size={[0.55, 0.95, 0.08]} position={[0, 0.48, 1.07]} color="#4A372B" castShadow={false} />
+            <InkBox size={[0.5, 0.48, 0.08]} position={[-0.7, 1.25, 1.07]} color={winCol} castShadow={false} />
+            <InkBox size={[0.5, 0.48, 0.08]} position={[0.7, 1.25, 1.07]} color={winCol} castShadow={false} />
+            <Inked>
+              <mesh position={[0, 2.55 + (i % 2) * 0.55, 0]} rotation={[0, Math.PI / 4, 0]}>
+                <coneGeometry args={[2.25, 1.1, 4]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={roofC} />
+              </mesh>
+            </Inked>
+          </group>
+        ))}
+        {([-6.6, 6.6, -13.8, 13.8] as const).map((tx, i) => (
+          <CoconutPalm3D key={i} position={[tx, 0, -6.0 + (i % 2) * 4.5]} lean={tx < 0 ? 1 : -1} scale={1.0} frame={frame} phase={i * 1.2} />
+        ))}
+      </group>
+    );
+  }
+
+  // 4. Modern / vintage urban city & civic district (road grid, sidewalks, flanking city blocks, rear skyline)
+  const flankBlocks: Array<[number, number, number, number, number, string, string]> = [
+    [-9.4, -12.6, 3.6, 5.8, 3.0, "#C4CDD6", "#2A9D8F"],
+    [-13.8, -8.2, 3.8, 7.2, 3.2, "#B0BCC8", "#C84337"],
+    [-9.2, -3.4, 3.4, 4.4, 2.8, "#D4C6B2", "#D97706"],
+    [-13.2, 1.4, 3.6, 5.2, 3.0, "#BCC6D0", "#2563EB"],
+    [9.4, -12.6, 3.6, 6.2, 3.0, "#C0CAD4", "#C84337"],
+    [13.8, -8.0, 3.8, 7.6, 3.2, "#A8B5C2", "#2A9D8F"],
+    [9.2, -3.2, 3.4, 4.6, 2.8, "#D6C8B4", "#2563EB"],
+    [13.2, 1.6, 3.6, 5.0, 3.0, "#B8C3CE", "#D97706"],
+  ];
+  const rearTowers: Array<[number, number, number, number]> = [
+    [-14.5, -18.2, 3.4, 10.2],
+    [-9.6, -18.8, 3.8, 12.6],
+    [-4.6, -18.4, 3.6, 8.8],
+    [0.4, -19.2, 4.0, 11.4],
+    [5.4, -18.4, 3.6, 9.4],
+    [10.2, -18.8, 3.8, 12.2],
+    [15.0, -18.0, 3.4, 9.8],
+  ];
+  return (
+    <group>
+      {/* Paved urban cross-avenues & concrete sidewalks */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -10.4]} receiveShadow>
+        <planeGeometry args={[38, 3.4]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D444E" />
+      </mesh>
+      {[-14, -10, -6, -2, 2, 6, 10, 14].map((dx, i) => (
+        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.02, -10.4]}>
+          <planeGeometry args={[1.6, 0.14]} />
+          <meshBasicMaterial color="#F2C94C" />
+        </mesh>
+      ))}
+      {([-6.6, 6.6] as const).map((rx, i) => (
+        <group key={i}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, -4.0]} receiveShadow>
+            <planeGeometry args={[2.8, 26]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#3D444E" />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rx + (rx < 0 ? 1.75 : -1.75), 0.017, -4.0]} receiveShadow>
+            <planeGeometry args={[0.7, 26]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#B8BFC7" />
+          </mesh>
+        </group>
+      ))}
+      {/* Flanking commercial & civic city blocks */}
+      {flankBlocks.map(([bx, bz, bw, bh, bd, wallC, awningC], i) => (
+        <group key={i} position={[bx, 0, bz]}>
+          <InkBox size={[bw, bh, bd]} position={[0, bh / 2, 0]} color={wallC} map={i % 2 === 0 ? cityFacadeA : cityFacadeB} castShadow={false} />
+          <InkBox size={[bw + 0.22, 0.24, bd + 0.22]} position={[0, bh + 0.12, 0]} color="#475569" castShadow={false} />
+          {/* Rooftop mechanical / water tank unit */}
+          <InkBox size={[bw * 0.34, 0.65, bd * 0.34]} position={[bw * 0.18, bh + 0.56, -bd * 0.12]} color="#64748B" castShadow={false} />
+          {/* Ground shopfront awning */}
+          <InkBox size={[bw * 0.84, 0.24, 0.42]} position={[0, 1.4, bd / 2 + 0.18]} rotation={[0.25, 0, 0]} color={awningC} castShadow={false} />
+          <InkBox size={[0.75, 1.15, 0.08]} position={[0, 0.58, bd / 2 + 0.04]} color={winCol} castShadow={false} />
+        </group>
+      ))}
+      {/* Rear metropolitan skyline towers */}
+      {rearTowers.map(([tx, tz, tw, th], i) => (
+        <group key={i} position={[tx, 0, tz]}>
+          <InkBox size={[tw, th, tw * 0.9]} position={[0, th / 2, 0]} color={i % 2 === 0 ? "#475569" : "#334155"} map={i % 2 === 0 ? cityFacadeA : cityFacadeB} castShadow={false} />
+          <InkBox size={[tw + 0.18, 0.24, tw * 0.9 + 0.18]} position={[0, th + 0.12, 0]} color="#1E293B" castShadow={false} />
+          {i % 2 === 1 && (
+            <InkBox size={[tw * 0.6, 1.1, tw * 0.55]} position={[0, th + 0.78, 0]} color="#64748B" castShadow={false} />
+          )}
+        </group>
+      ))}
+      {/* Urban avenue trees */}
+      {([-5.2, 5.2, -5.2, 5.2] as const).map((tx, i) => (
+        flora === "tropical" ? (
+          <CoconutPalm3D key={i} position={[tx, 0, i < 2 ? -8.4 : -1.8]} lean={tx < 0 ? 1 : -1} scale={0.92} frame={frame} phase={i * 1.3} />
+        ) : (
+          <DeciduousTree3D key={i} position={[tx, 0, i < 2 ? -8.4 : -1.8]} scale={0.95} />
+        )
+      ))}
+    </group>
+  );
+};
+
 export const Environment3D: React.FC<{
   ground?: Scene3dSpec["ground"];
   water?: Scene3dSpec["water"];
@@ -650,8 +926,9 @@ export const Environment3D: React.FC<{
   era?: Scene3dSpec["era"];
   accentColor?: string;
   envPalette?: Scene3dSpec["envPalette"];
+  aerialInfrastructure?: boolean;
   frame: number;
-}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, era, accentColor, envPalette, frame }) => {
+}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, era, accentColor, envPalette, aerialInfrastructure, frame }) => {
   const mood = moodFor(lighting);
   const cloudDrift = (frame * 0.012) % 18;
   const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
@@ -689,7 +966,7 @@ export const Environment3D: React.FC<{
     <>
       <MoodEnvironment envIntensity={mood.envIntensity} exposure={mood.exposure} />
       <color attach="background" args={[skyHorizon]} />
-      <fog attach="fog" args={[fogColor, 16, 46]} />
+      <fog attach="fog" args={aerialInfrastructure ? [fogColor, 26, 66] : [fogColor, 16, 46]} />
 
       {/* Smooth illustrated sky gradient dome */}
       <mesh scale={[-1, 1, 1]}>
@@ -1064,6 +1341,18 @@ export const Environment3D: React.FC<{
             })
           )}
         </group>
+      )}
+      {isOutdoor && aerialInfrastructure && (
+        <AerialCommunity3D
+          era={era}
+          backdrop={backdrop}
+          lighting={lighting}
+          waterLayout={waterLayout}
+          flora={envPalette?.flora}
+          cityFacadeA={cityFacadeA}
+          cityFacadeB={cityFacadeB}
+          frame={frame}
+        />
       )}
       {isOutdoor && backdrop === "crystals" && (
         <group position={[0, 0, -10]}>

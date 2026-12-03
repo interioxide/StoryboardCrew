@@ -27,6 +27,11 @@ const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
 ]);
 
+/** High-altitude aerial/drone cameras that reveal surrounding community & city infrastructure. */
+const AERIAL_INFRA_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "birds-eye", "fly-over",
+]);
+
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",
   "chase-actor",
@@ -224,6 +229,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         ? "sepia(0.12) contrast(1.02) saturate(0.92)"
         : undefined;
 
+  const hasAerialShot =
+    AERIAL_INFRA_CAMERAS.has(scene3d.camera) ||
+    (scene3d.shots ?? []).some(sh => AERIAL_INFRA_CAMERAS.has(sh.camera));
+
   return (
     <div style={{ position: "absolute", inset: 0, filter: eraFilter }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
@@ -238,6 +247,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           era={scene3d.era}
           accentColor={scene3d.accentColor}
           envPalette={scene3d.envPalette}
+          aerialInfrastructure={hasAerialShot}
           frame={gFrame}
         />
         <Props3D props={scene3d.props} frame={sceneFrame} fps={fps} revealAt={revealAt} era={scene3d.era} />

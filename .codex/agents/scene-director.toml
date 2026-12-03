@@ -88,6 +88,7 @@ Match the reference cartoon short (see `docs/superpowers/specs/2026-11-29-refere
       - `"drone-orbit"`: high-altitude 110° circular aerial sweep with gentle banking; ideal for landmarks, cities, or battles.
       - `"drone-glide"`: high sweeping aerial glide across terrain/rooftops with banking; ideal for wide establishing or travel beats.
       - `"drone-reveal"`: starts high on the skyline/horizon and smoothly tilts down & descends onto the scene.
+      - **Aerial Community/City Density Rule:** On every outdoor scene using a `drone-*` camera, the 3D engine automatically surrounds the outer perimeter (`|x| > 6.5`) with era-accurate community/city blocks and roads; populate the mid-ring (`x ∈ [-6, +6], z ∈ [-9, -3]`) with **4–8 era-accurate flanking `setPieces`** (neighboring huts/houses/civic wings, plaza monuments, lamp posts, walkways, boats/vehicles) so the wide aerial view reads as a bustling community or city rather than a lone building.
     - Orbit moves circle the characters (their centre), not the set:
       - `"orbit-around"`: a slow 100° circle; for a standoff or a big "everyone is watching" beat.
       - `"orbit-reveal"`: starts behind the characters and swings round to their faces; for a reveal.
