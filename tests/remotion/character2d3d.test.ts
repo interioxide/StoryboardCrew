@@ -331,17 +331,19 @@ test("clap animation swings hands clearly apart and meets at chest center with s
     return { lx: lPts[lPts.length - 1]![0], rx: rPts[rPts.length - 1]![0], handR: pose.handR };
   };
 
-  // At phase ~0.23 (tSec ≈ 0.23 / 2.6 = 0.088s): palms meet at chest center with impact burst
+  // At phase ~0.23 (tSec ≈ 0.23 / 2.6 = 0.088s): palms meet upright near chest center without crossing even on slim build
   const tStrike = 0.23 / 2.6;
   const atStrike = handX(tStrike);
-  expect(Math.abs(atStrike.lx)).toBeLessThan(0.06);
-  expect(Math.abs(atStrike.rx)).toBeLessThan(0.06);
+  expect(atStrike.lx).toBeLessThanOrEqual(0.01);
+  expect(atStrike.rx).toBeGreaterThanOrEqual(-0.01);
+  expect(Math.abs(atStrike.lx)).toBeLessThan(0.08);
+  expect(Math.abs(atStrike.rx)).toBeLessThan(0.08);
   expect(atStrike.handR).toBe("open");
   expect(clapPulse(tStrike).impact).toBeGreaterThan(0.7);
 
   // At phase ~0.85 (tSec ≈ 0.85 / 2.6 = 0.327s): hands open wide apart with no impact burst
   const tOpen = 0.85 / 2.6;
   const atOpen = handX(tOpen);
-  expect(atOpen.rx - atOpen.lx).toBeGreaterThan(0.32);
+  expect(atOpen.rx - atOpen.lx).toBeGreaterThan(0.42);
   expect(clapPulse(tOpen).impact).toBe(0);
 });

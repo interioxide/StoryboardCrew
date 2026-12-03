@@ -969,7 +969,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             const sc = 0.72 + impact * 0.45;
             const spread = 0.13 + impact * 0.08;
             return (
-              <group position={[0, 0.56 + pose.shoulderLift, 0.135]} scale={[sc, sc, 1]}>
+              <group position={[0, 0.76 + pose.shoulderLift, 0.135]} scale={[sc, sc, 1]}>
                 {([-0.95, -0.35, 0.35, 0.95] as const).map((ang, ci) => (
                   <Flat2DPart
                     key={ci}

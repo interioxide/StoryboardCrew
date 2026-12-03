@@ -597,13 +597,15 @@ function postureForAction(
     case "clap": {
       const { strike } = clapPulse(tSec);
       const sway = Math.sin(tSec * 2.6 * Math.PI);
+      // Forearms angled upward (~48° at impact) so palms meet upright in front of upper chest
+      // without ever crossing wrists on slim, average, or stocky builds.
       return {
         bodyOffsetY: -0.012 * strike + 0.02 * (1 - Math.max(0, strike)),
         torsoTiltZ: sway * 0.038,
-        armL: -0.68 + strike * 0.73,
-        elbowL: 2.28 - strike * 0.6,
-        armR: 0.68 - strike * 0.73,
-        elbowR: -2.28 + strike * 0.6,
+        armL: -0.78 + strike * 0.82,
+        elbowL: 2.68 - strike * 0.42,
+        armR: 0.78 - strike * 0.82,
+        elbowR: -2.68 + strike * 0.42,
         headTilt: 0.045 * Math.max(0, strike) + sway * 0.025,
       };
     }
