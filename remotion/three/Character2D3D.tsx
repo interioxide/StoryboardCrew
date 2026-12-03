@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, blinkOffset, bodyProportions, EYE_HEIGHT_2D, gazeOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
+import { billboardYaw, blinkOffset, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, characterShading, evaluateActor3d, evaluateActorPose } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints } from "../lib/hoseLimb";
@@ -961,6 +961,31 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
             </group>
           </group>
+
+          {/* Crisp comic clap-impact radial burst lines synchronized with palm contact */}
+          {state.action === "clap" && (() => {
+            const { impact } = clapPulse(frame / Math.max(1, fps));
+            if (impact <= 0.05) return null;
+            const sc = 0.72 + impact * 0.45;
+            const spread = 0.13 + impact * 0.08;
+            return (
+              <group position={[0, 0.56 + pose.shoulderLift, 0.135]} scale={[sc, sc, 1]}>
+                {([-0.95, -0.35, 0.35, 0.95] as const).map((ang, ci) => (
+                  <Flat2DPart
+                    key={ci}
+                    w={0.032}
+                    h={0.14}
+                    r={0.014}
+                    color={ci % 2 === 0 ? "#FFE14D" : INK}
+                    outline={ci % 2 === 0}
+                    castShadow={false}
+                    position={[Math.sin(ang) * spread, Math.cos(ang) * spread + 0.05, ci * 0.001]}
+                    rotationZ={-ang}
+                  />
+                ))}
+              </group>
+            );
+          })()}
 
           {/* Head (z = +0.048) */}
           <group position={[headShift + pose.headShakeX, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]} scale={[body.headScale, body.headScale / body.height, 1]}>

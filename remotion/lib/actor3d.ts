@@ -595,15 +595,16 @@ function postureForAction(
       };
     }
     case "clap": {
-      const cl = Math.abs(Math.sin(tSec * 8.5));
+      const { strike } = clapPulse(tSec);
+      const sway = Math.sin(tSec * 2.6 * Math.PI);
       return {
-        bodyOffsetY: cl * 0.015,
-        torsoTiltZ: 0,
-        armL: 0.52 + cl * 0.18,
-        elbowL: 0.95 + cl * 0.25,
-        armR: -0.52 - cl * 0.18,
-        elbowR: -0.95 - cl * 0.25,
-        headTilt: 0.03 * cl,
+        bodyOffsetY: -0.012 * strike + 0.02 * (1 - Math.max(0, strike)),
+        torsoTiltZ: sway * 0.038,
+        armL: -0.68 + strike * 0.73,
+        elbowL: 2.28 - strike * 0.6,
+        armR: 0.68 - strike * 0.73,
+        elbowR: -2.28 + strike * 0.6,
+        headTilt: 0.045 * Math.max(0, strike) + sway * 0.025,
       };
     }
     case "standing":
@@ -636,7 +637,35 @@ const RHUBARB_MOUTH: Record<string, { w: number; h: number; open: boolean }> = {
 };
 
 const HAND_POINT = new Set<ActorAction>(["pointing", "point_object", "point_viewer", "point_up", "count_fingers"]);
-const HAND_OPEN = new Set<ActorAction>(["present", "presenting", "shrug", "celebrate"]);
+const HAND_OPEN = new Set<ActorAction>(["present", "presenting", "shrug", "celebrate", "clap"]);
+
+/**
+ * Rhythmic clapping envelope (~2.6 claps/sec):
+ * - fast accelerating snap inward (0..0.18)
+ * - brief palm-contact hold (0.18..0.28)
+ * - elastic rebound apart (0.28..0.72)
+ * - subtle wide wind-up anticipation (0.72..1.0)
+ * Returns `strike` (~ -0.08..1.0, where 1 = palms meeting) and `impact` (0..1 comic burst pulse).
+ */
+export function clapPulse(tSec: number): { strike: number; impact: number } {
+  const phase = (((tSec * 2.6) % 1) + 1) % 1;
+  let strike: number;
+  if (phase < 0.18) {
+    strike = Math.pow(phase / 0.18, 2.2);
+  } else if (phase < 0.28) {
+    strike = 1;
+  } else if (phase < 0.72) {
+    const u = (phase - 0.28) / 0.44;
+    strike = Math.pow(1 - u, 1.6);
+  } else {
+    const u = (phase - 0.72) / 0.28;
+    strike = -0.08 * Math.sin(u * Math.PI);
+  }
+  const impact = phase >= 0.17 && phase <= 0.34
+    ? Math.sin(((phase - 0.17) / 0.17) * Math.PI)
+    : 0;
+  return { strike, impact };
+}
 
 /**
  * Acting curve for action changes: dips to −0.12 by t = 0.2 (anticipation), peaks at 1.08 at t = 0.7

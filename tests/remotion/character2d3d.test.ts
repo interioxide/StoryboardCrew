@@ -318,3 +318,30 @@ test("terrified and crying expressions evaluate distinct brows, open mouths, and
   expect(crying.mouthMood).toBe("frown");
   expect(crying.shoulderLift).toBeLessThan(-0.02);
 });
+
+test("clap animation swings hands clearly apart and meets at chest center with synchronized impact burst", async () => {
+  const { clapPulse } = await import("../../remotion/lib/actor3d.js");
+  const { hoseLimbPoints } = await import("../../remotion/lib/hoseLimb.js");
+  const spec = { role: "citizen", expression: "happy", action: "clap", prop: "none", position: "center" } as CharacterSpec;
+
+  const handX = (tSec: number) => {
+    const pose = evaluateActorPose(evaluateActor3d(spec, Math.round(tSec * 30), 90, 30), tSec, false);
+    const lPts = hoseLimbPoints([-0.36, 0.82], pose.armLRot, pose.elbowLRot, 0.34, 0.38);
+    const rPts = hoseLimbPoints([0.36, 0.82], pose.armRRot, pose.elbowRRot, 0.34, 0.38);
+    return { lx: lPts[lPts.length - 1]![0], rx: rPts[rPts.length - 1]![0], handR: pose.handR };
+  };
+
+  // At phase ~0.23 (tSec ≈ 0.23 / 2.6 = 0.088s): palms meet at chest center with impact burst
+  const tStrike = 0.23 / 2.6;
+  const atStrike = handX(tStrike);
+  expect(Math.abs(atStrike.lx)).toBeLessThan(0.06);
+  expect(Math.abs(atStrike.rx)).toBeLessThan(0.06);
+  expect(atStrike.handR).toBe("open");
+  expect(clapPulse(tStrike).impact).toBeGreaterThan(0.7);
+
+  // At phase ~0.85 (tSec ≈ 0.85 / 2.6 = 0.327s): hands open wide apart with no impact burst
+  const tOpen = 0.85 / 2.6;
+  const atOpen = handX(tOpen);
+  expect(atOpen.rx - atOpen.lx).toBeGreaterThan(0.32);
+  expect(clapPulse(tOpen).impact).toBe(0);
+});
