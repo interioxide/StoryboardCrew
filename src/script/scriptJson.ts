@@ -650,6 +650,7 @@ export const SceneSchema = z.object({
   transition: z.enum([
     "match_cut", "character_wipe", "zoom_through", "shape_morph", "iris",
     "dissolve", "fade", "smash_cut", "whip_pan", "object_wipe", "light_leak", "luma_fade", "cut_on_action",
+    "slide_left", "slide_right", "slide_up", "slide_down",
   ]).optional(),
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",

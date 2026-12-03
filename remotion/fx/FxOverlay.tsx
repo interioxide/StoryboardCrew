@@ -31,7 +31,11 @@ export type TransitionName =
   | "object_wipe"
   | "light_leak"
   | "luma_fade"
-  | "cut_on_action";
+  | "cut_on_action"
+  | "slide_left"
+  | "slide_right"
+  | "slide_up"
+  | "slide_down";
 
 const INK = "#1D1D1F";
 
@@ -192,6 +196,8 @@ export const TransitionOverlay: React.FC<FrameSize & {
   if (frame >= durationFrames) return null;
   const p = frame / Math.max(1, durationFrames);
 
+  const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+
   if (kind === "match_cut") {
     // Crisp 4-frame brightness settle pulse across the cut (never a no-op)
     const op = Math.max(0, (1 - p) * 0.22);
@@ -199,36 +205,34 @@ export const TransitionOverlay: React.FC<FrameSize & {
   }
 
   if (kind === "character_wipe" || kind === "shape_morph") {
-    // Start fully covering frame 0 (left = 0) and wipe cleanly off-screen to reveal the new scene
-    const x = easeOut(p) * width;
+    // Crisp 14 px ink seam bar riding the exact left-to-right clip-path reveal edge
+    const x = e * width - 7;
+    const op = Math.sin(Math.min(1, p) * Math.PI);
     return (
       <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
-        <div style={{ position: "absolute", top: 0, left: x, width, height, backgroundColor: color, opacity: 0.96 }} />
+        <div style={{ position: "absolute", top: 0, left: x, width: 14, height, backgroundColor: color, opacity: op * 0.92 }} />
       </AbsoluteFill>
     );
   }
   if (kind === "iris") {
-    const r = Math.max(0, easeOut(p) * 1200);
-    const maskId = `iris-mask-${sceneId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+    // Crisp bold-ink ring riding the exact expanding circular clip-path reveal over live Scene A
+    const maxDim = Math.max(width, height);
+    const r = e * 1.25 * maxDim;
+    const op = Math.sin(Math.min(1, p) * Math.PI);
     return (
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-        <defs>
-          <mask id={maskId}>
-            <rect width={width} height={height} fill="#fff" />
-            <circle cx={width / 2} cy={height / 2} r={r} fill="#000" />
-          </mask>
-        </defs>
-        <rect width={width} height={height} fill={color} mask={`url(#${maskId})`} />
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: op }}>
+        <circle cx={width / 2} cy={height / 2} r={r} fill="none" stroke={color} strokeWidth={10} />
       </svg>
     );
   }
   if (kind === "zoom_through") {
+    // Subtle lens vignette accent synchronized with the physical outgoing/incoming zoom
     return (
       <AbsoluteFill
         style={{
           pointerEvents: "none",
-          background: "radial-gradient(circle, rgba(247,244,236,0) 20%, rgba(29,29,31,0.55) 100%)",
-          opacity: 1 - p,
+          background: "radial-gradient(circle, rgba(247,244,236,0) 35%, rgba(29,29,31,0.32) 100%)",
+          opacity: Math.sin(Math.min(1, p) * Math.PI),
         }}
       />
     );
@@ -243,30 +247,32 @@ export const TransitionOverlay: React.FC<FrameSize & {
     return <AbsoluteFill style={{ backgroundColor: "#FFF7ED", opacity: op, pointerEvents: "none" }} />;
   }
   if (kind === "whip_pan") {
-    // Fast horizontal motion-streak sweep across the lens
-    const sweepX = -width * 0.4 + easeOut(p) * width * 1.4;
+    // Subtle directional speed-streak highlight riding the physical horizontal whip-pan seam
+    const seamX = (1 - e) * width - width * 0.14;
+    const op = Math.sin(Math.min(1, p) * Math.PI) * 0.36;
     return (
       <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
         <div
           style={{
             position: "absolute",
             top: 0,
-            left: sweepX,
-            width: width * 0.55,
+            left: seamX,
+            width: width * 0.28,
             height,
-            background: "linear-gradient(90deg, rgba(15,23,42,0) 0%, rgba(15,23,42,0.72) 50%, rgba(15,23,42,0) 100%)",
-            opacity: 1 - p * 0.65,
+            background: "linear-gradient(90deg, rgba(248,250,252,0) 0%, rgba(248,250,252,0.7) 50%, rgba(248,250,252,0) 100%)",
+            opacity: op,
           }}
         />
       </AbsoluteFill>
     );
   }
   if (kind === "object_wipe") {
-    // Passing foreground dark silhouette pillar sweeping right-to-left
-    const x = width - easeOut(p) * (width * 1.45);
+    // Crisp 26 px dark edge bar riding the exact right-to-left clip-path reveal seam
+    const x = (1 - e) * width - 13;
+    const op = Math.sin(Math.min(1, p) * Math.PI);
     return (
       <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
-        <div style={{ position: "absolute", top: 0, left: x, width: width * 0.45, height, backgroundColor: "#0F172A", opacity: 0.96 }} />
+        <div style={{ position: "absolute", top: 0, left: x, width: 26, height, backgroundColor: "#0F172A", opacity: op * 0.94 }} />
       </AbsoluteFill>
     );
   }
