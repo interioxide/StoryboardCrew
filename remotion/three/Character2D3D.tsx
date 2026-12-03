@@ -1298,6 +1298,16 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                       <Flat2DPart w={sclW + 0.015} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[0, sclH / 2 - lidH + 0.006, 0.012]} />
                     </>
                   )}
+                  {ap?.facialFeatures?.eyelashes && !blink && (() => {
+                    const outer = ex < 0 ? -1 : 1;
+                    const lashY = sclH / 2 - Math.max(0, lidH - 0.008);
+                    return (
+                      <>
+                        <Flat2DPart w={0.052} h={0.014} r={0.007} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.52), lashY + 0.012, 0.014]} rotationZ={outer * 0.42} />
+                        <Flat2DPart w={0.044} h={0.013} r={0.006} color={INK} outline={false} castShadow={false} position={[outer * (sclW * 0.56), lashY - 0.012, 0.014]} rotationZ={outer * 0.16} />
+                      </>
+                    );
+                  })()}
                 </group>
               );
             })}
@@ -1433,14 +1443,15 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const hasDarkBeard =
                 (effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard" || effectiveFacialHair === "goatee") &&
                 hexLuminance(facialHairColor) < 0.25;
+              const customLip = ap?.facialFeatures?.lipColor;
               return (
                 <CurvedMouth2D
                   mood={pose.mouthMood}
                   w={pose.mouthWidth}
                   h={pose.mouthHeight}
                   open={pose.mouthOpen}
-                  color={hasDarkBeard ? skin : INK}
-                  lipColor={hasDarkBeard ? skin : undefined}
+                  color={hasDarkBeard ? skin : customLip ?? INK}
+                  lipColor={hasDarkBeard ? skin : customLip}
                 />
               );
             })()}

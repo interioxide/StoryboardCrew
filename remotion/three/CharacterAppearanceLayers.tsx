@@ -302,6 +302,34 @@ function makeRuffCollarShape(): THREE.Shape {
   return s;
 }
 
+/** Soft rounded dome crown with side-swept parted bangs so female hairstyles never look like boxy male flat-tops. */
+function makeSweptBangsShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.45, -0.2);
+  s.quadraticCurveTo(-0.46, 0.16, 0, 0.17);
+  s.quadraticCurveTo(0.46, 0.16, 0.45, -0.2);
+  // Right side temple swoop curving up to a soft side-part notch
+  s.quadraticCurveTo(0.32, -0.09, 0.16, -0.02);
+  // Sweeping bangs across the forehead (stays cleanly above brows at y = -0.18)
+  s.quadraticCurveTo(-0.14, -0.13, -0.45, -0.2);
+  s.closePath();
+  return s;
+}
+
+/** Graceful curved ponytail swoosh extending visibly past the side of the head. */
+function makePonytailSwooshShape(len = 1): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.06);
+  s.quadraticCurveTo(0.24, 0.12, 0.28, -0.12 * len);
+  s.quadraticCurveTo(0.3, -0.44 * len, 0.16, -0.62 * len);
+  s.quadraticCurveTo(0.06, -0.42 * len, 0.08, -0.16 * len);
+  s.quadraticCurveTo(0.04, -0.02, -0.02, -0.02);
+  s.closePath();
+  return s;
+}
+
+const SWEPT_BANGS_SHAPE = makeSweptBangsShape();
+
 /** Dynamic modular hair layer (rendered at head crown [0, 0.78, 0.024]). */
 export const DynamicHairLayer: React.FC<{
   hairStyle: NonNullable<CharacterAppearanceSpec["hairStyle"]>;
@@ -316,8 +344,10 @@ export const DynamicHairLayer: React.FC<{
     <group position={[0, 0.78, 0.024]}>
       {s === "long" && (
         <>
-          <Flat2DPart w={0.94} h={0.86 * len} r={0.26} color={col} position={[0, -0.34 * len, -0.085]} />
-          <Flat2DPart w={0.86} h={0.3} r={0.15} color={col} position={[0, 0.02, 0]} />
+          <Flat2DPart w={1.06} h={0.94 * len} r={0.3} color={col} position={[0, -0.38 * len, -0.085]} />
+          <Flat2DPart w={0.14} h={0.56 * len} r={0.07} color={col} position={[-0.42, -0.34, -0.012]} />
+          <Flat2DPart w={0.14} h={0.56 * len} r={0.07} color={col} position={[0.42, -0.34, -0.012]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "topknot" && (
@@ -332,15 +362,41 @@ export const DynamicHairLayer: React.FC<{
       )}
       {s === "braid" && (
         <>
-          <Flat2DPart w={0.86} h={0.3} r={0.15} color={col} position={[0, 0.02, 0]} />
-          <Flat2DPart w={0.16} h={0.82 * len} r={0.08} color={col} position={[-0.36, -0.38 * len, -0.06]} />
-          <Flat2DPart w={0.16} h={0.82 * len} r={0.08} color={col} position={[0.36, -0.38 * len, -0.06]} />
+          <Flat2DPart w={0.17} h={0.82 * len} r={0.085} color={col} position={[-0.45, -0.38 * len, -0.055]} rotationZ={-0.06} />
+          <Flat2DPart w={0.17} h={0.82 * len} r={0.085} color={col} position={[0.45, -0.38 * len, -0.055]} rotationZ={0.06} />
+          <Flat2DPart w={0.12} h={0.045} r={0.02} color="#E6B84C" outline={false} position={[-0.46, -0.68 * len, -0.04]} />
+          <Flat2DPart w={0.12} h={0.045} r={0.02} color="#E6B84C" outline={false} position={[0.46, -0.68 * len, -0.04]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "ponytail" && (
         <>
-          <Flat2DPart w={0.86} h={0.28} r={0.14} color={col} position={[0, 0.03, 0]} />
-          <Flat2DPart w={0.24} h={0.68 * len} r={0.11} color={col} position={[0.26, -0.22 * len, -0.08]} rotationZ={0.22} />
+          {/* Visible sweeping side ponytail extending cleanly outside the head silhouette + scrunchy tie */}
+          <Shape2DPart shape={makePonytailSwooshShape(len)} color={col} outlineScale={[1.14, 1.07]} castShadow={false} position={[0.38, 0.02, -0.06]} />
+          <Flat2DPart w={0.11} h={0.12} r={0.055} color="#EF4444" position={[0.41, 0.04, -0.045]} />
+          {/* Soft cheek-framing side locks + curved side-swept bangs */}
+          <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
+          <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[0.41, -0.26, -0.008]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "bun" && (
+        <>
+          {/* Full rounded high bun + golden hairband + soft cheek-framing strands + swept bangs */}
+          <Flat2DPart w={0.4} h={0.34} r={0.17} color={col} position={[0, 0.25, -0.015]} />
+          <Flat2DPart w={0.32} h={0.05} r={0.025} color="#E6B84C" outline={false} position={[0, 0.14, -0.004]} />
+          <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
+          <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[0.41, -0.26, -0.008]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "pigtails" && (
+        <>
+          <Flat2DPart w={0.22} h={0.58 * len} r={0.11} color={col} position={[-0.48, -0.18 * len, -0.06]} rotationZ={-0.16} />
+          <Flat2DPart w={0.22} h={0.58 * len} r={0.11} color={col} position={[0.48, -0.18 * len, -0.06]} rotationZ={0.16} />
+          <Flat2DPart w={0.12} h={0.06} r={0.03} color="#EF4444" position={[-0.43, 0.02, -0.03]} />
+          <Flat2DPart w={0.12} h={0.06} r={0.03} color="#EF4444" position={[0.43, 0.02, -0.03]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "curly" && (
@@ -352,14 +408,18 @@ export const DynamicHairLayer: React.FC<{
       )}
       {s === "wavy" && (
         <>
-          <Flat2DPart w={0.94} h={0.64 * len} r={0.24} color={col} position={[0, -0.22 * len, -0.08]} />
-          <Flat2DPart w={0.88} h={0.32} r={0.16} color={col} position={[0, 0.04, 0]} />
+          <Flat2DPart w={1.08} h={0.78 * len} r={0.28} color={col} position={[0, -0.3 * len, -0.082]} />
+          <Flat2DPart w={0.15} h={0.48 * len} r={0.075} color={col} position={[-0.43, -0.32, -0.012]} rotationZ={0.06} />
+          <Flat2DPart w={0.15} h={0.48 * len} r={0.075} color={col} position={[0.43, -0.32, -0.012]} rotationZ={-0.06} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "bob" && (
         <>
-          <Flat2DPart w={0.96} h={0.56} r={0.22} color={col} position={[0, -0.16, -0.075]} />
-          <Flat2DPart w={0.88} h={0.3} r={0.15} color={col} position={[0, 0.04, 0]} />
+          <Flat2DPart w={1.04} h={0.64} r={0.26} color={col} position={[0, -0.22, -0.078]} />
+          <Flat2DPart w={0.14} h={0.44} r={0.07} color={col} position={[-0.42, -0.3, -0.012]} />
+          <Flat2DPart w={0.14} h={0.44} r={0.07} color={col} position={[0.42, -0.3, -0.012]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "tonsure" && (
@@ -523,6 +583,15 @@ export const DynamicHeadwearLayer: React.FC<{
           <Flat2DPart w={0.96} h={0.32} r={0.16} color={col} position={[0, 0.06, 0.004]} />
         </>
       )}
+      {(s === "headscarf" || s === "hijab") && (
+        <>
+          {/* Draped headscarf / hijab framing face cleanly and flowing onto shoulders */}
+          <Flat2DPart w={1.02} h={0.98} r={0.38} color={col} position={[0, -0.28, -0.075]} />
+          <Flat2DPart w={0.94} h={0.28} r={0.14} color={col} position={[0, 0.06, 0.004]} />
+          <Flat2DPart w={0.82} h={0.18} r={0.09} color={col} position={[0, -0.74, -0.02]} />
+          <Flat2DPart w={0.88} h={0.04} r={0.02} color={trim} outline={false} position={[0, 0.02, 0.01]} />
+        </>
+      )}
       {(s === "tricorne" || s === "wide-brim" || s === "feathered-hat") && (
         <>
           {s === "feathered-hat" && (
@@ -676,6 +745,34 @@ export const DynamicUpperClothingLayer: React.FC<{
           {([0.24, 0.06, -0.12] as const).map((by, idx) => (
             <Flat2DPart key={idx} w={0.036} h={0.036} r={0.018} color={trim} outline={false} position={[0, by, 0.008]} />
           ))}
+        </>
+      )}
+      {s === "blouse" && (
+        <>
+          {/* Soft rounded scoop/V neckline + delicate placket & collar trim */}
+          <Flat2DPart w={0.24} h={0.14} r={0.07} color={sec} outline={false} position={[0, 0.39, 0.006]} />
+          <Flat2DPart w={0.035} h={0.68} r={0.015} color={trim} outline={false} position={[0, -0.02, 0.006]} />
+          <Flat2DPart w={torsoW * 0.92} h={0.045} r={0.015} color={trim} outline={false} position={[0, -0.44, 0.008]} />
+        </>
+      )}
+      {s === "dress" && (
+        <>
+          {/* Seamless bodice + scoop neckline + waist sash accent */}
+          <Flat2DPart w={0.26} h={0.15} r={0.075} color={sec} outline={false} position={[0, 0.38, 0.006]} />
+          <Flat2DPart w={torsoW * 0.96} h={0.1} r={0.03} color={upper.beltColor ?? trim} outline={false} position={[0, -0.34, 0.01]} />
+          <Flat2DPart w={0.12} h={0.08} r={0.04} color={sec} outline={false} position={[0, -0.34, 0.014]} />
+        </>
+      )}
+      {s === "filipiniana" && (
+        <>
+          {/* Iconic Philippine butterfly-sleeve terno / baro't saya */}
+          <Flat2DPart w={0.26} h={0.34} r={0.12} color={sec} position={[-(torsoW * 0.56), 0.34, -0.008]} rotationZ={0.38} />
+          <Flat2DPart w={0.26} h={0.34} r={0.12} color={sec} position={[torsoW * 0.56, 0.34, -0.008]} rotationZ={-0.38} />
+          {/* Decorative pañuelo / embroidered chest panel */}
+          <Flat2DPart w={0.34} h={0.28} r={0.08} color={sec} outline={false} position={[0, 0.24, 0.006]} />
+          <Flat2DPart w={0.22} h={0.045} r={0.015} color={trim} outline={false} position={[0, 0.26, 0.01]} />
+          <Flat2DPart w={0.16} h={0.04} r={0.015} color={trim} outline={false} position={[0, 0.16, 0.01]} />
+          <Flat2DPart w={torsoW * 0.94} h={0.07} r={0.02} color={upper.beltColor ?? trim} outline={false} position={[0, -0.38, 0.01]} />
         </>
       )}
 
@@ -879,6 +976,19 @@ export const DynamicLowerClothingLayer: React.FC<{
         {/* Diagonal wrap overlap fold */}
         <Flat2DPart w={0.022} h={garmentH * 0.86} r={0.008} color={INK} outline={false} position={[torsoW * 0.12, 0, 0.01]} rotationZ={0.08} />
         <Flat2DPart w={torsoW * 0.96} h={0.052} r={0.015} color={trim} outline={false} position={[0, -garmentH / 2 + 0.055, 0.012]} />
+      </group>
+    );
+  }
+  if (s === "skirt") {
+    // Knee-length flared A-line / pleated skirt leaving lower legs and shoes visible below
+    const skirtH = isSeated ? 0.42 : 0.48;
+    const skirtShape = makeTrapezoidShape(torsoW * 0.92, torsoW * 1.16, skirtH);
+    return (
+      <group position={[0, 0.68, isSeated ? 0.006 : -0.014]}>
+        <Shape2DPart shape={skirtShape} color={lower.color} outlineScale={[1.07, 1.1]} />
+        <Flat2DPart w={0.016} h={skirtH * 0.72} r={0.008} color={INK} outline={false} position={[-torsoW * 0.2, -0.02, 0.01]} rotationZ={-0.12} />
+        <Flat2DPart w={0.016} h={skirtH * 0.72} r={0.008} color={INK} outline={false} position={[torsoW * 0.2, -0.02, 0.01]} rotationZ={0.12} />
+        <Flat2DPart w={torsoW * 1.06} h={0.044} r={0.015} color={trim} outline={false} position={[0, -skirtH / 2 + 0.045, 0.012]} />
       </group>
     );
   }

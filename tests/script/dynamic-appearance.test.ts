@@ -80,6 +80,35 @@ function makeBaseScript(era: "renaissance" | "modern" | "futuristic", appearance
 }
 
 describe("dynamic character appearance, flagSpec, and envPalette", () => {
+  it("accepts female character appearance slots (bun, pigtails, headscarf/hijab, eyelashes, lipColor, blouse, dress, filipiniana, skirt)", () => {
+    const filipiniana = CharacterAppearanceSchema.parse({
+      hairStyle: { style: "bun", color: "#1E1B18" },
+      facialFeatures: { eyeShape: "almond", eyelashes: true, lipColor: "#B94A5A", brows: "arched", facialHair: "none" },
+      upperClothing: { style: "filipiniana", color: "#F5EFE0", secondaryColor: "#EFE6D0", trimColor: "#D4A438" },
+      lowerClothing: { style: "robe-skirt", color: "#8C2D2D", trimColor: "#D4A438" },
+      footwear: { style: "shoes", color: "#3B2820" },
+    });
+    expect(filipiniana.hairStyle?.style).toBe("bun");
+    expect(filipiniana.facialFeatures?.eyelashes).toBe(true);
+    expect(filipiniana.upperClothing?.style).toBe("filipiniana");
+
+    const modern = CharacterAppearanceSchema.parse({
+      hairStyle: { style: "pigtails", color: "#2B2118" },
+      headwear: { style: "hijab", color: "#1E3A5F", trimColor: "#E2E8F0" },
+      facialFeatures: { eyelashes: true, brows: "arched" },
+      upperClothing: { style: "blouse", color: "#F8FAFC", secondaryColor: "#E2E8F0" },
+      lowerClothing: { style: "skirt", color: "#334155", trimColor: "#94A3B8" },
+    });
+    expect(modern.headwear?.style).toBe("hijab");
+    expect(modern.lowerClothing?.style).toBe("skirt");
+
+    const dress = CharacterAppearanceSchema.parse({
+      headwear: { style: "headscarf", color: "#9A3412" },
+      upperClothing: { style: "dress", color: "#2563EB", trimColor: "#FACC15" },
+    });
+    expect(dress.upperClothing?.style).toBe("dress");
+  });
+
   it("accepts historical 1582 modular appearance including accessories and customAccents", () => {
     const parsed = CharacterAppearanceSchema.parse({
       hairStyle: { style: "topknot", color: "#1F1D1B", length: 1.0 },

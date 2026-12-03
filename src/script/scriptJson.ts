@@ -120,7 +120,7 @@ export const CharacterAppearanceSchema = z.object({
   hairStyle: z.object({
     style: z.enum([
       "short", "long", "topknot", "braid", "curly", "bob", "slick",
-      "bald", "tonsure", "ponytail", "wavy", "spiky",
+      "bald", "tonsure", "ponytail", "wavy", "spiky", "bun", "pigtails",
     ]),
     color: hexColor.optional(),
     length: z.number().min(0.5).max(1.8).optional(),
@@ -130,6 +130,7 @@ export const CharacterAppearanceSchema = z.object({
       "none", "morion", "kabuto", "salakot", "conical-hat", "jingasa", "headband", "putong", "turban",
       "crown", "tiara", "mitre", "hood", "tricorne", "top-hat", "beret", "cap",
       "helmet", "wide-brim", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
+      "headscarf", "hijab",
     ]),
     color: hexColor.optional(),
     trimColor: hexColor.optional(),
@@ -140,6 +141,8 @@ export const CharacterAppearanceSchema = z.object({
     facialHair: z.enum(["none", "mustache", "drooping-mustache", "beard", "goatee", "full-beard", "long-beard", "stubble"]).optional(),
     facialHairColor: hexColor.optional(),
     eyeShape: z.enum(["round", "almond", "hooded", "wide"]).optional(),
+    eyelashes: z.boolean().optional(),
+    lipColor: hexColor.optional(),
     brows: z.enum(["normal", "thick", "arched", "stern"]).optional(),
     ageLines: z.enum(["none", "light", "deep"]).optional(),
     eyewear: z.enum(["none", "round", "square", "monocle", "sunglasses", "cyber-visor"]).optional(),
@@ -148,6 +151,7 @@ export const CharacterAppearanceSchema = z.object({
     style: z.enum([
       "tunic", "cuirass", "samurai-do", "kimono", "hanfu", "doublet", "robe", "baro", "coat",
       "shirt", "vest", "toga", "uniform-jacket", "hoodie", "blazer", "spacesuit", "exo-suit",
+      "blouse", "dress", "filipiniana",
     ]),
     color: hexColor,
     secondaryColor: hexColor.optional(),
@@ -158,7 +162,7 @@ export const CharacterAppearanceSchema = z.object({
   }).optional(),
   lowerClothing: z.object({
     style: z.enum([
-      "trousers", "breeches", "hakama", "bahag", "robe-skirt", "sarong", "shorts",
+      "trousers", "breeches", "hakama", "bahag", "robe-skirt", "sarong", "skirt", "shorts",
       "armor-tassets", "leggings", "exo-greaves",
     ]),
     color: hexColor,
