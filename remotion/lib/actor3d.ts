@@ -104,6 +104,10 @@ export type ActorPoseContext = {
   listenerEmphasisPulse?: number;
   /** Neighbor/social reactivity computed by computeSocialContext. */
   social?: ActorSocialContext;
+  /** Active right-hand held prop/weapon style for prop-aware natural arm posture and weight physics. */
+  rightProp?: string;
+  /** Active left-hand offhand style for defensive/torch arm posture. */
+  leftProp?: string;
 };
 
 export const SLOT_X: Record<CharacterSpec["position"], number> = {
@@ -143,28 +147,92 @@ const CARRY_FLIP_ITEMS = new Set([
   "smartphone", "tablet", "laptop", "hologram-pad",
 ]);
 
+const VERTICAL_STAFF_ITEMS = new Set([
+  "spear", "pike", "halberd", "crozier", "scepter", "sign",
+]);
+
+const HEAVY_HANG_ITEMS = new Set([
+  "briefcase", "lantern", "astrolabe",
+]);
+
+const TWO_HAND_ITEMS = new Set([
+  "musket", "matchlock", "bow",
+]);
+
+const SHIELD_OFFHAND_ITEMS = new Set([
+  "kalasag", "round-shield", "kite-shield", "buckler", "holo-shield",
+]);
+
+const LONG_BLADE_OR_STAFF_ITEMS = new Set([
+  "katana", "kampilan", "kris", "rapier", "spear", "pike", "halberd", "crozier", "scepter",
+]);
+
+const HEAVY_WEIGHT_ITEMS = new Set([
+  "briefcase", "kampilan", "halberd", "musket", "matchlock",
+  "kalasag", "round-shield", "kite-shield", "holo-shield",
+]);
+
+const LIGHT_WEIGHT_ITEMS = new Set([
+  "document", "chart", "scroll", "money", "chip", "quill", "smartphone",
+]);
+
+/** Weight-class follow-through multiplier: heavy = 0.65 (slower damped sway), medium = 1.0, light = 1.25 (snappy). */
+export function propWeight(style: string | undefined): number {
+  if (!style || style === "none") return 1;
+  if (HEAVY_WEIGHT_ITEMS.has(style)) return 0.65;
+  if (LIGHT_WEIGHT_ITEMS.has(style)) return 1.25;
+  return 1;
+}
+
+/**
+ * Tilts long blades/staffs gently away (+Z = left/inward) when a neighboring character stands
+ * close on the weapon side (`gapR < 1.85`), preventing swords and spears from slicing across a neighbor's face.
+ */
+export function propClearanceAngle(style: string | undefined, gapR: number | undefined): number {
+  if (!style || !LONG_BLADE_OR_STAFF_ITEMS.has(style)) return 0;
+  if (gapR === undefined || gapR >= 1.85) return 0;
+  const t = clamp01((1.85 - gapR) / 0.85);
+  return 0.30 * t;
+}
+
+/** Clamps wrist flexion rotation toward a held handle axis so curled fingers align without breaking the wrist. */
+export function handWristAlignRot(propLocalRot: number): number {
+  return Math.max(-0.85, Math.min(0.85, propLocalRot));
+}
+
+const PROP_POSTURE_ACTIONS = new Set<ActorAction>([
+  "standing", "presenting", "present",
+  "nod", "head_shake", "thinking", "read", "inspect", "running",
+]);
+
+const ACTIVE_READ_ACTIONS = new Set<ActorAction>([
+  "presenting", "present", "read", "inspect",
+]);
+
 /**
  * Ergonomic grip transform for a held item based on forearm angle (`armTotalRot`, where 0 = hanging straight down):
  * - Handled tools/weapons (`gavel`, `katana`, `baton`, etc.) angle outward (~−1.15 rad from local +Y) so they
  *   extend naturally out from the fist instead of pointing backward up the character's own sleeve.
  * - Handheld upright items (`document`, `scroll`, `book`, `tablet`, etc.) hang downward by their top edge when
- *   the arm hangs down at the side (`cos(armTotalRot) > 0.45`), and flip upright above the fist when raised/presented.
+ *   the arm hangs down at the side (`cos(armTotalRot) ≥ 0.75`), and flip upright above the fist when raised/presented.
  */
 export function heldPropGripTransform(
   style: string | undefined,
   armTotalRot: number,
-): { dy: number; rotZ: number } {
-  if (!style || style === "none") return { dy: 0, rotZ: 0 };
+): { dx: number; dy: number; rotZ: number; pinch: boolean } {
+  if (!style || style === "none") return { dx: 0, dy: 0, rotZ: 0, pinch: false };
   if (HANDLED_TOOL_ITEMS.has(style)) {
-    return { dy: 0, rotZ: -1.15 };
+    return { dx: 0, dy: 0, rotZ: -1.15, pinch: false };
   }
   if (CARRY_FLIP_ITEMS.has(style)) {
-    // 0 when arm hangs down (cos ≥ 0.75, |angle| ≤ 41°) -> hold by top edge hanging below fist;
-    // 1 when arm is raised/extended (cos ≤ 0.25, |angle| ≥ 75°) -> hold upright above fist.
+    // Shift flat items outward so the hand pinches the inner margin instead of poking through the center of the page/screen.
+    const edgeDx = style === "smartphone" ? 0.05 : style === "chip" ? 0.08 : 0.11;
+    // 0 when arm hangs down (cos ≥ 0.75, |angle| ≤ 41°) -> hold by upper-inner margin;
+    // 1 when arm is raised/extended (cos ≤ 0.25, |angle| ≥ 75°) -> hold upright by lower-inner margin.
     const armUp = clamp01((0.75 - Math.cos(armTotalRot)) / 0.5);
-    return { dy: (armUp - 1) * 0.25, rotZ: 0 };
+    return { dx: edgeDx, dy: (armUp - 1) * 0.22, rotZ: 0, pinch: true };
   }
-  return { dy: 0, rotZ: 0 };
+  return { dx: 0, dy: 0, rotZ: 0, pinch: false };
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -1292,6 +1360,72 @@ export function evaluateActorPose(
   let armRRot = lerp(pPrev.armR, pCurr.armR, b);
   let elbowRRot = lerp(pPrev.elbowR, pCurr.elbowR, b);
 
+  // Prop-aware natural arm & elbow posture on neutral/relaxed/presenting/walking actions
+  // (never overrides explicit combat/gesture actions like sword_swing, slam_desk, clap, shrug, or hand_over).
+  const rightProp = context?.rightProp && context.rightProp !== "none" ? context.rightProp : undefined;
+  const leftProp = context?.leftProp && context.leftProp !== "none" ? context.leftProp : undefined;
+  let propShoulderDrop = 0;
+  if (
+    isUpright &&
+    PROP_POSTURE_ACTIONS.has(state.action) &&
+    state.moveMode !== "swim" &&
+    state.moveMode !== "climb" &&
+    state.moveMode !== "fall"
+  ) {
+    const micro = aperiodicWave(pTime * 1.15 + 0.4) * 0.045 * personality.energyScale;
+    if (rightProp) {
+      if (HANDLED_TOOL_ITEMS.has(rightProp)) {
+        // Relaxed upper arm + natural bent elbow holding sword/gavel/baton comfortably at waist/chest height
+        armRRot = 0.24 + strideSwing * 0.25 + micro;
+        elbowRRot = 0.82 + micro * 0.5;
+      } else if (VERTICAL_STAFF_ITEMS.has(rightProp)) {
+        // Bent-elbow vertical staff/spear/crozier hold beside the shoulder
+        armRRot = 0.22 + strideSwing * 0.18 + micro * 0.5;
+        elbowRRot = 0.88 + micro * 0.3;
+      } else if (TWO_HAND_ITEMS.has(rightProp)) {
+        // Braced hip/chest firearm or bow grip; free left arm reaches across to support the fore-end
+        armRRot = 0.28 + strideSwing * 0.15 + micro * 0.4;
+        elbowRRot = 0.95;
+        if (!leftProp) {
+          armLRot = 0.32 + strideSwing * 0.15;
+          elbowLRot = 0.58;
+        }
+      } else if (HEAVY_HANG_ITEMS.has(rightProp)) {
+        // Heavy hanging carry with subtle weight drop at the shoulder
+        armRRot = 0.10 + strideSwing * 0.3;
+        elbowRRot = 0.05;
+        propShoulderDrop = -0.015;
+      } else if (CARRY_FLIP_ITEMS.has(rightProp)) {
+        if (ACTIVE_READ_ACTIONS.has(state.action)) {
+          // Held up at chest height when presenting/reading/talking
+          armRRot = 0.22 + micro;
+          elbowRRot = 0.94 + micro * 0.5;
+        } else {
+          // Relaxed downward carry by top edge when standing/listening/walking
+          armRRot = 0.10 + strideSwing * 0.35 + micro * 0.3;
+          elbowRRot = 0.12;
+        }
+      }
+    }
+    if (leftProp) {
+      if (SHIELD_OFFHAND_ITEMS.has(leftProp)) {
+        // Bent defensive shield guard across the chest
+        armLRot = -0.18 + strideSwing * 0.15 + micro * 0.4;
+        elbowLRot = -0.70;
+      } else if (leftProp === "torch") {
+        // Raised forearm holding torch flame cleanly above shoulder
+        armLRot = -0.24 + micro * 0.5;
+        elbowLRot = -0.92;
+      } else if (leftProp === "lantern") {
+        armLRot = -0.10 - strideSwing * 0.3;
+        elbowLRot = -0.05;
+      } else if (leftProp === "scroll" || leftProp === "tablet") {
+        armLRot = -0.18 + micro * 0.4;
+        elbowLRot = -0.68;
+      }
+    }
+  }
+
   // Emotion micro-tremor & narration emphasis gesture accents (skip precision hand-contact actions like clap)
   if (isUpright && !PRECISION_ARM_ACTIONS.has(state.action)) {
     if (em.tremorAmp > 0) {
@@ -1376,10 +1510,12 @@ export function evaluateActorPose(
     const gapR = clearance.gapR;
     if (gapR !== undefined && gapR < 1.65) {
       const t = clamp01((gapR - 0.85) / 0.8);
-      if (armRRot > 0.22) armRRot = lerp(0.22, armRRot, t);
+      if (armRRot > 0.18) armRRot = lerp(0.18, armRRot, t);
       const foreR = armRRot + elbowRRot;
-      if (foreR > 0.35) {
-        const clampedForeR = lerp(0.35, foreR, t);
+      // When holding a prop with a bent elbow, preserve the natural elbow bend instead of flattening into a stiff straight arm.
+      const maxForeR = rightProp && elbowRRot > 0.5 ? 0.95 : 0.35;
+      if (foreR > maxForeR) {
+        const clampedForeR = lerp(maxForeR, foreR, t);
         elbowRRot = clampedForeR - armRRot;
       }
     }
@@ -1479,7 +1615,7 @@ export function evaluateActorPose(
     b,
   );
   const socialShoulder = isUpright && social ? social.reactiveFlinch * 0.028 : 0;
-  const shoulderLift = baseShoulderLift + (isUpright ? em.shoulderDelta : 0) + socialShoulder;
+  const shoulderLift = baseShoulderLift + (isUpright ? em.shoulderDelta : 0) + socialShoulder + propShoulderDrop;
 
   // Volume-preserving cartoon squash-and-stretch (squashX * squashY === 1):
   // crisp elastic pops on expression/action changes, hop landings, shock/slam beats, and emphasis words.
@@ -1534,12 +1670,14 @@ export function evaluateActorPose(
   const headLagRot = Math.max(-0.14, Math.min(0.14, (prevHeadTotal - currHeadTotal) * 0.75 + (state.moveMode !== "stand" ? Math.sin(state.stridePhase - 0.55) * 0.045 : 0)));
   const bodyLagY = Math.max(-0.045, Math.min(0.045, (prevPosture.bodyOffsetY - pCurr.bodyOffsetY) * 0.6 + (state.moveMode === "walk" || state.moveMode === "sprint" ? Math.cos(state.stridePhase - 0.55) * 0.018 : 0)));
 
-  // Held prop & offhand follow-through lag behind walk stride and arm/torso swing.
+  // Held prop & offhand follow-through lag behind walk stride and arm/torso swing, tuned by object weight class.
+  const weightScale = propWeight(rightProp);
   const armDeltaLag = (prevPosture.armR - pCurr.armR) * 0.35;
+  const emphasisWrist = isUpright && talking && emphasisPulse > 0 ? emphasisPulse * 0.06 * weightScale : 0;
   const propLagRot =
-    (state.moveMode !== "stand"
+    ((state.moveMode !== "stand"
       ? Math.sin(state.stridePhase - 0.55) * (state.moveMode === "sprint" ? 0.26 : 0.16)
-      : aperiodicWave(pTime * 1.45 - 0.45) * 0.05) + armDeltaLag;
+      : aperiodicWave(pTime * 1.45 - 0.45) * 0.05) + armDeltaLag) * weightScale + emphasisWrist;
 
   return {
     bodyOffsetY,

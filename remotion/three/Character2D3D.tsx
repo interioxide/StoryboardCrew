@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, heldPropGripTransform, heldPropLocalZ, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
+import { billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints } from "../lib/hoseLimb";
@@ -74,7 +74,7 @@ const FIST_ACTIONS = new Set([
  * - For `side === "right"` (viewer-right arm, `a > 0` raises arm right): mirrored so `+X` has the thumb,
  *   pointing outward when hanging and UP when raised out to the right.
  */
-function cartoonHandTexture(shape: "open" | "point" | "fist", color: string, side: "left" | "right"): THREE.CanvasTexture {
+function cartoonHandTexture(shape: "open" | "point" | "fist" | "grip-back" | "grip-front" | "pinch-thumb", color: string, side: "left" | "right"): THREE.CanvasTexture {
   const key = `${shape}:${color}:${side}`;
   const hit = handTexCache.get(key);
   if (hit) return hit;
@@ -166,8 +166,27 @@ function cartoonHandTexture(shape: "open" | "point" | "fist", color: string, sid
 
       // Tucked thumb across palm on -X side
       drawCapsule(45, 70, 21, 38, -0.52, color, 10);
+    } else if (shape === "pinch-thumb") {
+      // Single opposing thumb pinching onto the inner margin of a flat document/book/phone (palm & fingers support behind)
+      drawCapsule(74, 70, 46, 22, 0.16, color, 10);
+    } else if (shape === "grip-back") {
+      // Back palm + wrist heel supporting the held object from behind (z = -0.010)
+      ctx.beginPath();
+      ctx.roundRect(42, 28, 80, 68, [28, 28, 28, 28]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    } else if (shape === "grip-front") {
+      // Front curled fingers + wrapped thumb gripping OVER the handle (z = +0.006)
+      drawCapsule(56, 86, 21, 30, 0, color, 9.5);
+      drawCapsule(75, 88, 21, 32, 0, color, 9.5);
+      drawCapsule(93, 87, 21, 30, 0, color, 9.5);
+      drawCapsule(109, 82, 19, 26, -0.08, color, 9.5);
+      drawCapsule(60, 66, 44, 21, 0.14, color, 10);
     } else {
-      // "fist" / grip: compact rounded fist with 4 curled fingers + wrapped thumb from -X side
+      // "fist": compact rounded fist with 4 curled fingers + wrapped thumb from -X side
       ctx.beginPath();
       ctx.roundRect(42, 30, 80, 64, [28, 28, 26, 26]);
       ctx.fillStyle = color;
@@ -195,13 +214,15 @@ function cartoonHandTexture(shape: "open" | "point" | "fist", color: string, sid
 }
 
 const CartoonHand2D: React.FC<{
-  shape: "open" | "point" | "fist";
+  shape: "open" | "point" | "fist" | "grip-back" | "grip-front" | "pinch-thumb";
   color: string;
   side: "left" | "right";
-}> = ({ shape, color, side }) => {
+  z?: number;
+  rotationZ?: number;
+}> = ({ shape, color, side, z = 0.004, rotationZ = 0 }) => {
   const tex = useMemo(() => cartoonHandTexture(shape, color, side), [shape, color, side]);
   return (
-    <mesh position={[0, -0.05, 0.004]}>
+    <mesh position={[0, -0.05, z]} rotation={[0, 0, rotationZ]}>
       <planeGeometry args={[0.25, 0.25]} />
       <meshBasicMaterial map={tex} transparent side={THREE.DoubleSide} depthWrite={false} />
     </mesh>
@@ -632,14 +653,18 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const laughEyeGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(0.145, 0.065, 0.028)), []);
   const tSec = isDead ? 0 : frame / Math.max(1, fps);
   const keyId = actorId ?? spec.id ?? spec.role;
+  const ap = spec.appearance;
+  const rightPropStyle = ap?.weaponOrProp ? ap.weaponOrProp.style : spec.prop;
+  const leftPropStyle = ap?.offhand?.style;
   const pose = evaluateActorPose(state, tSec, talking && !isDead, mouthShape, reachDir, clearance, {
     actorId: keyId,
     emphasisPulse: isDead ? 0 : emphasisPulse,
     listenerEmphasisPulse: isDead ? 0 : listenerEmphasisPulse,
     social: isDead ? undefined : social,
+    rightProp: rightPropStyle,
+    leftProp: leftPropStyle,
   });
   const base = ROLE_COLORS[spec.role];
-  const ap = spec.appearance;
   const skin = ap?.facialFeatures?.skinTone ?? spec.palette?.skin ?? base.skin;
   const hairColor = ap?.hairStyle?.color ?? spec.palette?.hair ?? base.hair;
   const outfit = ap?.upperClothing?.color ?? spec.palette?.outfit ?? base.outfit;
@@ -726,15 +751,21 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const UPRIGHT_LEGACY_PROPS = new Set([
     "briefcase", "money", "document", "chart", "chip", "sign", "scroll", "bandage", "crozier", "scepter",
   ]);
-  const rightPropStyle = ap?.weaponOrProp ? ap.weaponOrProp.style : spec.prop;
   const keepPropUpright = ap?.weaponOrProp
     ? UPRIGHT_WEAPONS.has(ap.weaponOrProp.style)
     : UPRIGHT_LEGACY_PROPS.has(spec.prop);
   const armRTotal = pose.torsoTiltZ + pose.armRRot + pose.elbowRRot;
   const armLTotal = pose.torsoTiltZ + pose.armLRot + pose.elbowLRot;
   const rightGrip = heldPropGripTransform(rightPropStyle, armRTotal);
-  const leftGrip = heldPropGripTransform(ap?.offhand?.style, armLTotal);
-  const propCounterRot = (keepPropUpright ? -armRTotal : 0) + rightGrip.rotZ;
+  const leftGrip = heldPropGripTransform(leftPropStyle, armLTotal);
+  const bladeClearance = propClearanceAngle(rightPropStyle, clearance?.gapR);
+  const propCounterRot = (keepPropUpright ? -armRTotal : 0) + rightGrip.rotZ + bladeClearance;
+  const rightPropZ = heldPropLocalZ(rightPropStyle);
+  const leftPropZ = heldPropLocalZ(leftPropStyle);
+  const hasRightGrip = Boolean(rightPropStyle && rightPropStyle !== "none" && rightPropZ < 0 && pose.handR !== "point");
+  const hasLeftGrip = Boolean(leftPropStyle && leftPropStyle !== "none" && leftPropZ < 0);
+  const rightWristRot = hasRightGrip ? handWristAlignRot(propCounterRot + pose.propLagRot) : 0;
+  const leftWristRot = hasLeftGrip ? handWristAlignRot(-armLTotal + leftGrip.rotZ + pose.propLagRot * 0.85) : 0;
 
   const isHorizontal = state.action === "carried" || state.action === "lying";
   const isSeated = state.action === "seated_slumped";
@@ -873,17 +904,24 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-arm" z={0.004} />
           </group>
           <group position={[...limbEnd([-shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armLRot, pose.elbowLRot, 0.34, 0.38), 0.078]} rotation={[0, 0, pose.armLRot + pose.elbowLRot]}>
-            <CartoonHand2D
-              shape={ap?.offhand && ap.offhand.style !== "none" ? "fist" : FIST_ACTIONS.has(state.action) ? "fist" : "open"}
-              color={handColor}
-              side="left"
-            />
-            <group position={[0, HAND_GRIP_OFFSET_Y, heldPropLocalZ(ap?.offhand?.style)]} rotation={[0, 0, -armLTotal + leftGrip.rotZ + pose.propLagRot * 0.85]}>
-              <group position={[0, leftGrip.dy, 0]}>
+            {hasLeftGrip ? (
+              <CartoonHand2D shape="grip-back" color={handColor} side="left" z={-0.01} />
+            ) : (
+              <CartoonHand2D
+                shape={ap?.offhand && ap.offhand.style !== "none" ? "fist" : FIST_ACTIONS.has(state.action) ? "fist" : "open"}
+                color={handColor}
+                side="left"
+              />
+            )}
+            <group position={[0, HAND_GRIP_OFFSET_Y, leftPropZ]} rotation={[0, 0, -armLTotal + leftGrip.rotZ + pose.propLagRot * 0.85]}>
+              <group position={[-leftGrip.dx, leftGrip.dy, 0]}>
                 {ap?.offhand && <DynamicOffhandLayer offhand={ap.offhand} />}
               </group>
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-hand" z={0.022} />
             </group>
+            {hasLeftGrip && (
+              <CartoonHand2D shape={leftGrip.pinch ? "pinch-thumb" : "grip-front"} color={handColor} side="left" z={0.006} rotationZ={leftGrip.pinch ? 0 : leftWristRot} />
+            )}
           </group>
 
           {/* Torso (z = 0.0) */}
@@ -1002,25 +1040,32 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-arm" z={0.004} />
           </group>
           <group position={[...limbEnd([shoulderX + shoulderShift, 0.82 + pose.shoulderLift], pose.armRRot, pose.elbowRRot, 0.34, 0.38), 0.1]} rotation={[0, 0, pose.armRRot + pose.elbowRRot]}>
-            <CartoonHand2D
-              shape={
-                pose.handR === "point"
-                  ? "point"
-                  : pose.handR === "open"
-                    ? "open"
-                    : (ap?.weaponOrProp && ap.weaponOrProp.style !== "none") || (spec.prop && spec.prop !== "none") || FIST_ACTIONS.has(state.action)
-                      ? "fist"
-                      : "open"
-              }
-              color={handColor}
-              side="right"
-            />
-            <group position={[0, HAND_GRIP_OFFSET_Y, heldPropLocalZ(rightPropStyle)]} rotation={[0, 0, propCounterRot + pose.propLagRot]}>
-              <group position={[0, rightGrip.dy, 0]}>
+            {hasRightGrip ? (
+              <CartoonHand2D shape="grip-back" color={handColor} side="right" z={-0.01} />
+            ) : (
+              <CartoonHand2D
+                shape={
+                  pose.handR === "point"
+                    ? "point"
+                    : pose.handR === "open"
+                      ? "open"
+                      : (ap?.weaponOrProp && ap.weaponOrProp.style !== "none") || (spec.prop && spec.prop !== "none") || FIST_ACTIONS.has(state.action)
+                        ? "fist"
+                        : "open"
+                }
+                color={handColor}
+                side="right"
+              />
+            )}
+            <group position={[0, HAND_GRIP_OFFSET_Y, rightPropZ]} rotation={[0, 0, propCounterRot + pose.propLagRot]}>
+              <group position={[rightGrip.dx, rightGrip.dy, 0]}>
                 {ap?.weaponOrProp ? <DynamicWeaponLayer weapon={ap.weaponOrProp} /> : <HeldProp2D prop={spec.prop} />}
               </group>
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
             </group>
+            {hasRightGrip && (
+              <CartoonHand2D shape={rightGrip.pinch ? "pinch-thumb" : "grip-front"} color={handColor} side="right" z={0.006} rotationZ={rightGrip.pinch ? 0 : rightWristRot} />
+            )}
           </group>
 
           {/* Crisp comic clap-impact radial burst lines synchronized with palm contact */}

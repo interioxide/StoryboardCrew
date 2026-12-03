@@ -513,7 +513,7 @@ test("emphasisPulse and computeSocialContext trigger measurable reactive pose an
 });
 
 test("held props align to palm center and layer gripped items inside the fist", async () => {
-  const { HAND_GRIP_OFFSET_Y, heldPropGripTransform, heldPropLocalZ } = await import("../../remotion/lib/actor3d.js");
+  const { HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, propWeight } = await import("../../remotion/lib/actor3d.js");
   expect(HAND_GRIP_OFFSET_Y).toBeCloseTo(-0.05, 4);
   // Gripped weapons/props sit behind the fist (+0.004) so curled fingers visibly wrap over the handle
   for (const gripped of ["document", "briefcase", "katana", "spear", "gavel", "scroll", "torch", "smartphone"]) {
@@ -529,4 +529,52 @@ test("held props align to palm center and layer gripped items inside the fist", 
   // Flat handheld items hang downward by their top edge when the arm hangs down, and flip upright when raised
   expect(heldPropGripTransform("document", 0).dy).toBeLessThan(-0.2);
   expect(heldPropGripTransform("document", 1.5).dy).toBeCloseTo(0, 4);
+
+  // Weight classes differentiate heavy, medium, and light props
+  expect(propWeight("briefcase")).toBeLessThan(propWeight("gavel"));
+  expect(propWeight("gavel")).toBeLessThan(propWeight("document"));
+
+  // Long blades tilt away from close neighbors on the weapon side; clear neighbors or short items stay 0
+  expect(propClearanceAngle("kampilan", 1.1)).toBeGreaterThan(0.15);
+  expect(propClearanceAngle("kampilan", 3.0)).toBe(0);
+  expect(propClearanceAngle("document", 1.1)).toBe(0);
+
+  // Wrist alignment clamps to realistic flexion bounds
+  expect(handWristAlignRot(-2.0)).toBe(-0.85);
+  expect(handWristAlignRot(2.0)).toBe(0.85);
+});
+
+test("prop-aware arm posture bends elbows naturally for weapons, shields, documents, and two-handed firearms", () => {
+  const base: CharacterSpec = {
+    role: "citizen",
+    expression: "neutral",
+    action: "standing",
+    prop: "none",
+    position: "center",
+  };
+  const stStand = evaluateActor3d(base, 30, 90, 30);
+  const empty = evaluateActorPose(stStand, 1.0, false, undefined, 1, undefined, { actorId: "p1" });
+  const sword = evaluateActorPose(stStand, 1.0, false, undefined, 1, undefined, { actorId: "p1", rightProp: "kampilan" });
+  const briefcase = evaluateActorPose(stStand, 1.0, false, undefined, 1, undefined, { actorId: "p1", rightProp: "briefcase" });
+  const shield = evaluateActorPose(stStand, 1.0, false, undefined, 1, undefined, { actorId: "p1", leftProp: "kalasag" });
+  const musket = evaluateActorPose(stStand, 1.0, false, undefined, 1, undefined, { actorId: "p1", rightProp: "musket" });
+
+  // Sword bends the right elbow upward/forward instead of stiff empty-handed hang
+  expect(sword.elbowRRot).toBeGreaterThan(0.7);
+  expect(sword.elbowRRot).toBeGreaterThan(empty.elbowRRot + 0.5);
+  // Heavy briefcase keeps arm hanging straight with subtle shoulder weight drop
+  expect(briefcase.elbowRRot).toBeLessThan(0.15);
+  expect(briefcase.shoulderLift).toBeLessThan(empty.shoulderLift);
+  // Offhand shield bends left elbow defensively across torso
+  expect(shield.elbowLRot).toBeLessThan(-0.5);
+  // Two-handed musket brings free left arm across to support fore-end
+  expect(musket.armLRot).toBeGreaterThan(0.2);
+  expect(musket.elbowLRot).toBeGreaterThan(0.4);
+
+  // Explicit gesture actions like clap are never overridden by prop-aware idle posture
+  const stClap = evaluateActor3d({ ...base, action: "clap" }, 30, 90, 30);
+  const clapNoProp = evaluateActorPose(stClap, 1.0, false, undefined, 1, undefined, { actorId: "p1" });
+  const clapWithProp = evaluateActorPose(stClap, 1.0, false, undefined, 1, undefined, { actorId: "p1", rightProp: "kampilan" });
+  expect(clapWithProp.armRRot).toBeCloseTo(clapNoProp.armRRot, 5);
+  expect(clapWithProp.elbowRRot).toBeCloseTo(clapNoProp.elbowRRot, 5);
 });
