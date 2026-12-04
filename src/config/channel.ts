@@ -70,13 +70,9 @@ export const ChannelSchema = z.object({
       everydayComparisons: z.array(text).default([]),
     })
     .optional(),
-  /** Calls to action the scriptwriter builds into the narration (a `Cta:` beat). */
+  /** Calls to action the scriptwriter builds into the narration (a `Cta: comment` beat). */
   cta: z
     .object({
-      /** Long-form: one "subscribe/follow" beat partway through. Never in Shorts (they end on the outro). */
-      midrollSubscribe: z.boolean().default(true),
-      /** Where that beat should start, as a percentage of the narration. */
-      midrollAtPct: range.default([55, 75]),
       /** Long-form: one beat that asks viewers a question to answer in the comments. */
       commentPrompt: z.boolean().default(true),
       /** Words on the comment card drawn over a comment beat, in the channel's language. */

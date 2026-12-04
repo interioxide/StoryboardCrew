@@ -52,8 +52,8 @@ You are an **independent Documentary Script Auditor & Fact-Checker**. You never 
    - **"What this means for us"** beat exists when research.md has a local link, and it uses only that sourced link (no invented local angle).
 7. **Title Card, On-Screen Text & Calls to Action:**
    - **TitleCard** (in `## Hook`): present, 3–8 words, matches the hook's promise, and adds no second question or claim the video doesn't pay off.
-   - **`OnScreen:` lines:** every `pop` / `list` / `score` matches what its beat says and what research.md supports (same number, name, rank and unit); every `label` is honest — `Real record` / `Totoong record` only when research.md confirms the record is authentic, `Illustration` / `Paglalarawan lamang` for anything re-created or imagined, and `Source:` names a source actually used by that beat. A misleading or unsupported on-screen line is `FIX`.
-   - **`Cta:` beats** (long-form): the subscribe beat sits between chapters right after a payoff, is ≤ 30 words, uses the channel's follow wording and bridges back into the story; the comment beat asks one concrete, answerable question; neither is pushy, guilt-tripping or misleading. Shorts have no subscribe beat.
+   - **`OnScreen:` lines:** **banned** — if `script.md` contains any `OnScreen:` line, mark `FIX` and have the scriptwriter remove it.
+   - **`Cta:` beats** (long-form): **`Cta: subscribe` is banned** (mark `FIX` if present; follow/subscribe belongs only in `## Outro`). The `Cta: comment` beat asks one concrete, answerable question and is ≤ 30 words — never pushy, guilt-tripping, or misleading.
    - **Closing takeaway:** built only from research.md, fair and respectful to everyone involved — no mocking, no partisan cheerleading, no claim the facts don't support.
 8. **Angle Fidelity (`docs/ANGLE_GUIDE.md`):**
    - The script tells the angle in research.md `## Angle`, not the **covered angle**: if a cold listener would hear only what the headlines already said, mark `FIX`.

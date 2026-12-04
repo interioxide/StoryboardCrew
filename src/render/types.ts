@@ -67,8 +67,8 @@ export type ScenePlan = {
   rehook?: boolean;
   /** Scripted on-screen text (script.md `OnScreen:`), each with the scene-local frame it appears on. */
   onScreen?: { kind: "pop" | "label" | "list" | "score"; text: string; frame: number }[];
-  /** This scene is a call to action: draw the follow or comment card. */
-  cta?: "subscribe" | "comment";
+  /** This scene is a comment call to action: draw the comment card. */
+  cta?: "comment";
   /** Long-form chapter this scene opens. */
   chapter?: string;
   /** "Source: Britannica" credit drawn on a data scene (already includes the label word). */

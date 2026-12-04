@@ -55,9 +55,9 @@ Like `Sources:` and `Chapter:`, these lines are left out of the narration, its t
   - `label` — honesty or credit label such as `Illustration` or `Source: <publisher>` (≤ 8 words)
   - `list` — a `top-n` rank card such as `#3 Socotra, Yemen` (≤ 6 words)
   - `score` — a `versus` tally or verdict line (≤ 8 words)
-- `Cta: subscribe | comment` in a beat — a built-in call to action (long-form; set up in `channel.json` `cta`). CTA beats need no `Sources:`.
+- `Cta: comment` in a beat — a built-in comment call to action (long-form; set up in `channel.json` `cta`). CTA beats need no `Sources:`. (`Cta: subscribe` is not supported; follow/subscribe belongs in `## Outro`.)
 
-In `script.json`, the scene that speaks a `Cta:` beat carries `"cta"` (draws the follow pill or comment card), the scene that opens a chapter carries `"chapter"` (becomes a `0:00`-style timestamp in `upload.txt` when YouTube would accept the list: ≥ 3 stamps, each chapter ≥ 10 s), and `OnScreen:` lines become `"onScreen": [{ "kind", "text", "atWord" }]`. Scenes that show data get an automatic `Source: <publisher>` credit from their `sources`; `"sourceCredit": "World Bank, 2024"` overrides it and `""` hides it (on/off and the label word live in `channel.json` `sourceCredit`).
+In `script.json`, the scene that speaks a `Cta: comment` beat carries `"cta": "comment"` (draws the comment card), the scene that opens a chapter carries `"chapter"` (becomes a `0:00`-style timestamp in `upload.txt` when YouTube would accept the list: ≥ 3 stamps, each chapter ≥ 10 s), and `OnScreen:` lines become `"onScreen": [{ "kind", "text", "atWord" }]`. Scenes that show data get an automatic `Source: <publisher>` credit from their `sources`; `"sourceCredit": "World Bank, 2024"` overrides it and `""` hides it (on/off and the label word live in `channel.json` `sourceCredit`).
 
 ```text
 ## Hook
@@ -66,8 +66,8 @@ TitleCard: The World Is Running Out of Sand?
 
 ## Beats
 ### b5
-Cta: subscribe
-If this changed how you see a beach, follow — the next part is stranger.
+Cta: comment
+Which everyday material do you think will run out next?
 ```
 
 ## Numeric Figures (Years, Money, Measurements)

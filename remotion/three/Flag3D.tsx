@@ -289,6 +289,63 @@ function drawFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, id:
       }
       ctx.restore();
     }
+  } else if (key === "zimbabwe" || key === "zw") {
+    // 1980 Republic of Zimbabwe flag: 7 horizontal stripes (G-Y-R-B-R-Y-G), black-edged white hoist triangle, red 5-pointed star + gold Zimbabwe Bird
+    const stripes = ["#006400", "#FFD200", "#D40000", "#1D1D1F", "#D40000", "#FFD200", "#006400"];
+    const sh = h / stripes.length;
+    stripes.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(0, i * sh, w, sh + 1);
+    });
+    // White hoist triangle with black fimbriation
+    ctx.fillStyle = "#F8FAFC";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.42, h / 2);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#1D1D1F";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.42, h / 2);
+    ctx.lineTo(0, h);
+    ctx.stroke();
+    // Red 5-pointed star centered inside triangle
+    const sx = w * 0.15;
+    const sy = h * 0.5;
+    ctx.fillStyle = "#D40000";
+    drawStar(ctx, sx, sy, h * 0.165, h * 0.068);
+    // Golden Zimbabwe Bird silhouette over the star
+    ctx.fillStyle = "#FFD200";
+    ctx.strokeStyle = "#1D1D1F";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sx - h * 0.055, sy + h * 0.095); // pedestal left
+    ctx.lineTo(sx + h * 0.055, sy + h * 0.095); // pedestal right
+    ctx.lineTo(sx + h * 0.045, sy + h * 0.025); // tail/back
+    ctx.lineTo(sx + h * 0.032, sy - h * 0.055); // neck back
+    ctx.lineTo(sx + h * 0.05, sy - h * 0.088);  // beak tip
+    ctx.lineTo(sx + h * 0.01, sy - h * 0.105);  // crown
+    ctx.lineTo(sx - h * 0.03, sy - h * 0.065);  // throat
+    ctx.lineTo(sx - h * 0.05, sy + h * 0.02);   // breast
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (key === "venezuela" || key === "ve") {
+    // 2006 Venezuela flag: yellow, blue, red horizontal tricolor + arc of 8 white stars on the blue band
+    ctx.fillStyle = "#FFCC00"; ctx.fillRect(0, 0, w, h / 3);
+    ctx.fillStyle = "#00247D"; ctx.fillRect(0, h / 3, w, h / 3);
+    ctx.fillStyle = "#CF142B"; ctx.fillRect(0, (2 * h) / 3, w, h / 3);
+    ctx.fillStyle = "#F8FAFC";
+    const arcR = h * 0.24;
+    const acx = w * 0.5;
+    const acy = h * 0.65;
+    for (let i = 0; i < 8; i++) {
+      const a = -Math.PI * 0.82 + (i / 7) * Math.PI * 0.64;
+      drawStar(ctx, acx + Math.cos(a) * arcR, acy + Math.sin(a) * arcR, h * 0.036, h * 0.015);
+    }
   } else if (key === "un") {
     ctx.fillStyle = "#4B92DB";
     ctx.fillRect(0, 0, w, h);
@@ -408,6 +465,73 @@ function drawCustomFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: numbe
     ctx.beginPath();
     ctx.arc(w / 2 + r * 0.35, h / 2, r * 0.82, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  if (spec.hoistTriangle) {
+    const ht = spec.hoistTriangle;
+    ctx.fillStyle = ht.color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.42, h / 2);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+    if (ht.borderColor) {
+      ctx.strokeStyle = ht.borderColor;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w * 0.42, h / 2);
+      ctx.lineTo(0, h);
+      ctx.stroke();
+    }
+    const hEmb = ht.emblem ?? "none";
+    const hCol = ht.emblemColor ?? c1;
+    ctx.fillStyle = hCol;
+    ctx.strokeStyle = hCol;
+    const hx = w * 0.15;
+    const hy = h * 0.5;
+    if (hEmb === "star") {
+      drawStar(ctx, hx, hy, h * 0.15, h * 0.062);
+    } else if (hEmb === "circle") {
+      ctx.beginPath();
+      ctx.arc(hx, hy, h * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (hEmb === "sun") {
+      const r = h * 0.095;
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(hx + Math.cos(a) * r * 1.1, hy + Math.sin(a) * r * 1.1);
+        ctx.lineTo(hx + Math.cos(a) * r * 1.8, hy + Math.sin(a) * r * 1.8);
+        ctx.stroke();
+      }
+    } else if (hEmb === "crescent") {
+      const r = h * 0.13;
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = ht.color;
+      ctx.beginPath();
+      ctx.arc(hx + r * 0.35, hy, r * 0.82, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (spec.starArcCount) {
+    ctx.fillStyle = spec.emblemColor ?? "#F8FAFC";
+    const n = spec.starArcCount;
+    const arcR = h * 0.24;
+    const acx = w * 0.5;
+    const acy = h * 0.65;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI * 0.82 + (i / (n - 1)) * Math.PI * 0.64;
+      drawStar(ctx, acx + Math.cos(a) * arcR, acy + Math.sin(a) * arcR, h * 0.036, h * 0.015);
+    }
   }
 
   ctx.strokeStyle = "#1D1D1F";

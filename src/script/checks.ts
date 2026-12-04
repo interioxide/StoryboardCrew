@@ -153,8 +153,8 @@ export function scriptMarkupErrors(s: ParsedScript): string[] {
 }
 
 /**
- * Non-blocking: missing TitleCard, number pops that the beat never says, and calls to action
- * that are missing, doubled, misplaced (subscribe outside channel.cta.midrollAtPct) or used in a Short.
+ * Non-blocking: missing TitleCard, number pops that the beat never says, and comment calls to action
+ * that are missing or doubled in long-form.
  */
 export function scriptMarkupWarnings(
   s: ParsedScript,
@@ -172,31 +172,14 @@ export function scriptMarkupWarnings(
   }
   const long = isLongForm(ctx.targetDurationSeconds, ctx.styleBible);
   const cta = ctx.channel.cta;
-  const subs = s.beats.filter(b => b.cta === "subscribe");
   const comments = s.beats.filter(b => b.cta === "comment");
-  for (const b of [...subs, ...comments]) {
+  for (const b of comments) {
     const n = words(parseTaggedNarration(b.text).spokenText).length;
     if (n > MAX_CTA_WORDS) out.push(`beat ${b.id} (Cta: ${b.cta}) is ${n} words; keep a call to action ≤ ${MAX_CTA_WORDS} words`);
   }
-  if (!long) {
-    for (const b of subs) out.push(`beat ${b.id} is a subscribe call in a Short; Shorts end on the outro — drop it`);
-    return out;
-  }
-  if (subs.length > 1) out.push(`${subs.length} subscribe beats (${subs.map(b => b.id).join(", ")}); use one`);
+  if (!long) return out;
   if (comments.length > 1) out.push(`${comments.length} comment beats (${comments.map(b => b.id).join(", ")}); use one`);
-  if (cta.midrollSubscribe && subs.length === 0) out.push(`long-form video has no "Cta: subscribe" beat (channel.json cta.midrollSubscribe)`);
   if (cta.commentPrompt && comments.length === 0) out.push(`long-form video has no "Cta: comment" beat (channel.json cta.commentPrompt)`);
-  const parts = [s.hook, ...s.beats.map(b => b.text), ...(s.outro ? [s.outro] : [])];
-  const total = countWords(parts);
-  const [lo, hi] = cta.midrollAtPct;
-  let before = countWords([s.hook]);
-  for (const b of s.beats) {
-    if (b.cta === "subscribe" && total > 0) {
-      const pct = Math.round((before / total) * 100);
-      if (pct < lo || pct > hi) out.push(`subscribe beat ${b.id} starts at ~${pct}% of the narration; place it at ${lo}–${hi}% (channel.json cta.midrollAtPct)`);
-    }
-    before += countWords([b.text]);
-  }
   return out;
 }
 

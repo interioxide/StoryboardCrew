@@ -53,7 +53,7 @@ test("markup errors: long TitleCard, OnScreen without kind or too long, unknown 
   has(errs, /^TitleCard is 11 words; limit 8$/);
   has(errs, /OnScreen "four days" needs a kind/);
   has(errs, /OnScreen pop "a very long pop line of seven words" is 8 words; limit 6/);
-  has(errs, /Cta "like" must be one of subscribe, comment/);
+  has(errs, /Cta "like" must be one of comment/);
 });
 
 test("warns on a missing TitleCard and on a number pop the beat never says", () => {
@@ -63,17 +63,15 @@ test("warns on a missing TitleCard and on a number pop the beat never says", () 
   has(w, /beat b3: OnScreen pop shows "13,200" but the beat never says it/);
 });
 
-test("CTA placement: none in Shorts, required and in range in long-form", () => {
+test("CTA placement: subscribe rejected, comment required in long-form", () => {
   const sub = (md: string) => md.replace("### b1\n", "### b1\nCta: subscribe\n");
-  const short = scriptMarkupWarnings(parseScriptMd(sub(markedMd)), { channel, styleBible });
-  has(short, /beat b1 is a subscribe call in a Short/);
+  has(scriptMarkupErrors(parseScriptMd(sub(markedMd))), /beat b1: Cta "subscribe" must be one of comment/);
 
-  const long = scriptMarkupWarnings(parseScriptMd(markedMd), { channel, styleBible, targetDurationSeconds: 180 });
-  has(long, /no "Cta: subscribe" beat/);
-  lacks(long, /no "Cta: comment" beat/);
+  const longDefault = scriptMarkupWarnings(parseScriptMd(markedMd), { channel, styleBible, targetDurationSeconds: 180 });
+  lacks(longDefault, /no "Cta: comment" beat/);
 
-  const early = scriptMarkupWarnings(parseScriptMd(sub(markedMd)), { channel, styleBible, targetDurationSeconds: 180 });
-  has(early, /subscribe beat b1 starts at ~\d+% of the narration; place it at 55–75%/);
+  const noComment = scriptMarkupWarnings(parseScriptMd(rawMd), { channel, styleBible, targetDurationSeconds: 180 });
+  has(noComment, /no "Cta: comment" beat/);
 });
 
 test("script.json must show the TitleCard on the hook and carry every OnScreen line", () => {
@@ -92,7 +90,7 @@ test("script.json must show the TitleCard on the hook and carry every OnScreen l
 });
 
 test("channels default their CTA settings", () => {
-  expect(channel.cta).toEqual({ midrollSubscribe: true, midrollAtPct: [55, 75], commentPrompt: true, commentLabel: "Comment below" });
+  expect(channel.cta).toEqual({ commentPrompt: true, commentLabel: "Comment below" });
 });
 
 test("script.json: CTA scenes carry their cta, and chapters land on a scene", () => {
@@ -106,10 +104,10 @@ test("script.json: CTA scenes carry their cta, and chapters land on a scene", ()
 
   j.scenes[2].cta = "comment";
   j.scenes[1].chapter = "the spark";
-  j.scenes[3].cta = "subscribe";
+  j.scenes[3].cta = "comment";
   const next = checkScriptJson(j, { channel, templates, scriptMd: md, researchMd });
   lacks(next, /speaks a "Cta|Chapter "The spark"/);
-  has(next, /scene s4 has "cta": "subscribe" but its narration is not a "Cta: subscribe" beat/);
+  has(next, /scene s4 has "cta": "comment" but its narration is not a "Cta: comment" beat/);
 });
 
 test("research angle warnings: candidates, covered angle, questions and scores", () => {

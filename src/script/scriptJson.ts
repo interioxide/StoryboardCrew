@@ -258,9 +258,18 @@ export const FlagSpecSchema = z.object({
   layout: z.enum([
     "horizontal-stripes", "vertical-stripes", "saltire", "cross", "canton", "solid", "nobori-vertical",
   ]),
-  colors: z.array(hexColor).min(1).max(3),
+  colors: z.array(hexColor).min(1).max(7),
   emblem: z.enum(["none", "sun", "crescent", "circle", "diamond", "star", "ragged-saltire"]).optional(),
   emblemColor: hexColor.optional(),
+  /** Optional hoist-side triangle overlay (e.g. Zimbabwe, Cuba, Bahamas, Palestine, Sudan). */
+  hoistTriangle: z.object({
+    color: hexColor,
+    borderColor: hexColor.optional(),
+    emblem: z.enum(["none", "star", "sun", "circle", "crescent"]).optional(),
+    emblemColor: hexColor.optional(),
+  }).optional(),
+  /** Optional arc of N stars across the center band (e.g. Venezuela = 8). */
+  starArcCount: z.number().int().min(3).max(12).optional(),
   /** "pole" (default grounded waving flagpole) or "wall" (flat hanging interior tapestry/banner). */
   mounted: z.enum(["pole", "wall"]).optional(),
 });

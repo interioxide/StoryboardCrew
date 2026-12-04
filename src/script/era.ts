@@ -208,6 +208,8 @@ export const BUILTIN_FLAG_IDS = new Set([
   "spoleto",
   "rome", "roman-empire",
   "ottoman",
+  "zimbabwe", "zw",
+  "venezuela", "ve",
   "un",
 ]);
 
@@ -218,6 +220,10 @@ const FLAG_MIN_ERA: Record<string, { minEra: SceneEra; suggestion?: string }> = 
   sg: { minEra: "vintage" },
   philippines: { minEra: "early-modern" },
   ph: { minEra: "early-modern" },
+  zimbabwe: { minEra: "vintage" },
+  zw: { minEra: "vintage" },
+  venezuela: { minEra: "early-modern" },
+  ve: { minEra: "early-modern" },
   "south-korea": { minEra: "early-modern" },
   korea: { minEra: "early-modern" },
   kr: { minEra: "early-modern" },

@@ -1,8 +1,7 @@
 import React from "react";
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import type { PlanLayout, RenderPlan, ScenePlan } from "../src/render/types.js";
-import { FollowPill, type Colors } from "./templates/CallToAction";
-import { followLabel } from "./lib/outro";
+import type { Colors } from "./templates/CallToAction";
 import { DEFAULT_STYLE_BIBLE } from "./lib/styleBible";
 import { CAPTION_FONT, layoutOf } from "./theme";
 
@@ -110,23 +109,19 @@ export const OnScreenLayer: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = (
           <Outlined text={pop.text} size={wide ? 96 : 120} color={c.highlight} stroke={c.strokeCol} />
         </div>
       )}
-      {scene.cta && (
+      {scene.cta === "comment" && (
         <div style={{ position: "absolute", top: band.top, left: band.left, width: band.width, height: band.height, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {scene.cta === "subscribe" ? (
-            <FollowPill label={followLabel(plan).toUpperCase()} at={4} c={c} scale={s} />
-          ) : (
-            <div
-              style={{
-                position: "relative", opacity: fadeIn(frame, 4), padding: `${18 * s}px ${40 * s}px`, borderRadius: 28,
-                background: c.offWhite, border: `6px solid ${c.strokeCol}`, boxShadow: "0 10px 0 rgba(0,0,0,0.35)",
-                transform: `scale(${interpolate(frame, [4, 10], [0.7, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
-              }}
-            >
-              <div style={{ fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: 58 * s, color: c.strokeCol }}>{plan.commentLabel ?? "Comment below"}</div>
-              {/* speech-bubble tail */}
-              <div style={{ position: "absolute", bottom: -26, left: 60, width: 0, height: 0, borderLeft: "18px solid transparent", borderRight: "18px solid transparent", borderTop: `26px solid ${c.strokeCol}` }} />
-            </div>
-          )}
+          <div
+            style={{
+              position: "relative", opacity: fadeIn(frame, 4), padding: `${18 * s}px ${40 * s}px`, borderRadius: 28,
+              background: c.offWhite, border: `6px solid ${c.strokeCol}`, boxShadow: "0 10px 0 rgba(0,0,0,0.35)",
+              transform: `scale(${interpolate(frame, [4, 10], [0.7, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
+            }}
+          >
+            <div style={{ fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: 58 * s, color: c.strokeCol }}>{plan.commentLabel ?? "Comment below"}</div>
+            {/* speech-bubble tail */}
+            <div style={{ position: "absolute", bottom: -26, left: 60, width: 0, height: 0, borderLeft: "18px solid transparent", borderRight: "18px solid transparent", borderTop: `26px solid ${c.strokeCol}` }} />
+          </div>
         </div>
       )}
     </>

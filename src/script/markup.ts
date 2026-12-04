@@ -5,5 +5,5 @@ export const ON_SCREEN_KINDS = ["pop", "label", "list", "score"] as const;
 export type OnScreenKind = (typeof ON_SCREEN_KINDS)[number];
 
 /** Built-in calls to action a beat can be (`Cta: <kind>`). */
-export const CTA_KINDS = ["subscribe", "comment"] as const;
+export const CTA_KINDS = ["comment"] as const;
 export type CtaKind = (typeof CTA_KINDS)[number];
