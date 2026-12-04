@@ -43,7 +43,8 @@ test("plan: frames, colors, whoosh/pop cues", () => {
   expect(p.scenes[1]!.startFrame).toBe(p.scenes[0]!.durationFrames);
   expect(p.scenes[1]!.bgColor).toBe(DEFAULT_STYLE.palette[1]);
   expect(p.scenes[1]!.audioSrc).toBe("voice/s2.wav");
-  expect(p.sfx.filter(s => s.name === "whoosh").map(s => s.frame)).toEqual(p.scenes.slice(1).map(s => s.startFrame));
+  const TRANSITION_SFX = new Set(["whoosh", "whip_whoosh", "zoom_punch", "zoom_swish", "glide_whoosh", "impact", "riser"]);
+  expect(p.sfx.filter(s => TRANSITION_SFX.has(s.name) && s.frame > 0).map(s => s.frame)).toEqual(p.scenes.slice(1).map(s => s.startFrame));
   expect(p.sfx.filter(s => s.name === "pop")).toContainEqual({ name: "pop", frame: p.scenes[0]!.startFrame + 3 });
   expect(p.durationFrames).toBe(p.scenes.reduce((n, s) => n + s.durationFrames, 0));
   expect(p.music).toBeNull();

@@ -12,7 +12,11 @@ export type ExtendedSfxName =
   | "record_scratch"
   | "fact_ding"
   | "opener"
-  | "loop_end";
+  | "loop_end"
+  | "whip_whoosh"
+  | "zoom_punch"
+  | "zoom_swish"
+  | "glide_whoosh";
 
 /** lavfi recipes: short, deterministic, phone-speaker highpass >= 90 Hz, no licensing. */
 const RECIPES: Record<SfxName, string[]> = {
@@ -30,7 +34,46 @@ const EXTENDED_RECIPES: Record<Exclude<ExtendedSfxName, SfxName>, string[]> = {
   fact_ding: ["-f", "lavfi", "-i", "sine=frequency=1046.5:duration=0.24", "-af", "highpass=f=90,afade=t=in:d=0.005,afade=t=out:st=0.03:d=0.21,volume=0.82"],
   opener: ["-f", "lavfi", "-i", "sine=frequency=740:duration=0.16", "-af", "highpass=f=90,afade=t=in:d=0.004,afade=t=out:st=0.02:d=0.14,volume=0.85"],
   loop_end: ["-f", "lavfi", "-i", "sine=frequency=587.3:duration=0.15", "-af", "highpass=f=90,afade=t=in:d=0.01,afade=t=out:st=0.03:d=0.12,volume=0.75"],
+  whip_whoosh: ["-f", "lavfi", "-i", "anoisesrc=d=0.24:c=pink:a=0.75:s=23", "-af", "highpass=f=700,lowpass=f=5500,afade=t=in:d=0.04,afade=t=out:st=0.08:d=0.16,volume=0.85"],
+  zoom_punch: ["-f", "lavfi", "-i", "sine=frequency=135:duration=0.22", "-f", "lavfi", "-i", "anoisesrc=d=0.22:c=pink:a=0.5:s=29", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.006,afade=t=out:st=0.03:d=0.19,volume=0.85[a0];[1:a]highpass=f=500,lowpass=f=3200,afade=t=in:d=0.02,afade=t=out:st=0.06:d=0.16,volume=0.55[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0"],
+  zoom_swish: ["-f", "lavfi", "-i", "anoisesrc=d=0.34:c=pink:a=0.5:s=31", "-af", "highpass=f=350,lowpass=f=2600,afade=t=in:d=0.12,afade=t=out:st=0.16:d=0.18,volume=0.55"],
+  glide_whoosh: ["-f", "lavfi", "-i", "anoisesrc=d=0.46:c=pink:a=0.45:s=37", "-af", "highpass=f=240,lowpass=f=1800,afade=t=in:d=0.18,afade=t=out:st=0.22:d=0.24,volume=0.5"],
 };
+
+const WHIP_CAMERAS = new Set([
+  "whip-pan", "whip-pan-right", "reaction-whip", "fly-in-arrive", "window-push-through", "whip_pan",
+]);
+const ZOOM_PUNCH_CAMERAS = new Set([
+  "snap-zoom", "crash-zoom", "zoom-out-shock", "zoom_punch",
+]);
+const ZOOM_SWISH_CAMERAS = new Set([
+  "dolly-in", "dolly-out", "close-up-push", "low-angle-push", "arc-push", "dutch-push",
+  "pull-back-reveal", "macro-prop-orbit", "prop-ecu", "push_in", "pull_out",
+]);
+const GLIDE_CAMERAS = new Set([
+  "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "fly-over",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
+  "crane-up", "crane-down", "pedestal-up", "spiral-crane",
+  "tilt-up-reveal", "tilt-down-reveal", "abyss-tilt-down",
+  "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor",
+]);
+const IMPACT_CAMERAS = new Set(["impact-shake", "shake"]);
+const RISER_CAMERAS = new Set(["dolly-zoom"]);
+
+/**
+ * Selects the most appropriate SFX for a 3D or 2D camera movement.
+ * Returns `null` for static/framing-only shots so they don't add unwanted noise.
+ */
+export function sfxForCameraMove(camera: string | undefined): ExtendedSfxName | null {
+  if (!camera) return null;
+  if (WHIP_CAMERAS.has(camera)) return "whip_whoosh";
+  if (ZOOM_PUNCH_CAMERAS.has(camera)) return "zoom_punch";
+  if (IMPACT_CAMERAS.has(camera)) return "impact";
+  if (RISER_CAMERAS.has(camera)) return "riser";
+  if (ZOOM_SWISH_CAMERAS.has(camera)) return "zoom_swish";
+  if (GLIDE_CAMERAS.has(camera)) return "glide_whoosh";
+  return null;
+}
 
 /** Paths of core pop/whoosh/blip: assets/sfx/<name>.wav if present, else generated once into the cache. */
 export async function ensureSfx(run: Run, cacheDir = ".cache/sfx", overrideDir = "assets/sfx"): Promise<Record<SfxName, string>> {

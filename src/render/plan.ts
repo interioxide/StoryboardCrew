@@ -4,6 +4,7 @@ import { parseTaggedNarration } from "../script/tags.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
+import { sfxForCameraMove } from "./sfx.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
 import { paginate } from "./captions.js";
@@ -270,7 +271,27 @@ export function buildPlan(
       ...(s.chapter ? { chapter: s.chapter } : {}),
       ...sceneCredit(s, sourceCredit),
     };
-    if (i > 0) sfx.push({ name: "whoosh", frame: Math.max(0, start - sfxLead) });
+    const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
+    if (i > 0) {
+      sfx.push({ name: entryCamSfx ?? "whoosh", frame: Math.max(0, start - sfxLead) });
+    } else if (entryCamSfx) {
+      sfx.push({ name: entryCamSfx, frame: 0 });
+    }
+    const lastCamFrame = () => {
+      for (let k = sfx.length - 1; k >= 0; k--) {
+        const n = sfx[k]!.name;
+        if (n === "whoosh" || n === "whip_whoosh" || n === "zoom_punch" || n === "zoom_swish" || n === "glide_whoosh" || n === "impact" || n === "riser") {
+          return sfx[k]!.frame;
+        }
+      }
+      return -999;
+    };
+    for (const sh of plan.scene3d?.shots ?? []) {
+      const shotSfx = sfxForCameraMove(sh.camera);
+      if (!shotSfx || sh.atPct === undefined) continue;
+      const f = Math.max(0, start + Math.round(sh.atPct * Math.max(1, durationFrames - 1)) - sfxLead);
+      if (Math.abs(f - lastCamFrame()) > 5) sfx.push({ name: shotSfx, frame: f });
+    }
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
     (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));
     for (const c of parsedTags.cues) {

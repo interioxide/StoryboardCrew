@@ -17,7 +17,11 @@ export type StudioSfxName =
   | "record_scratch"
   | "fact_ding"
   | "opener"
-  | "loop_end";
+  | "loop_end"
+  | "whip_whoosh"
+  | "zoom_punch"
+  | "zoom_swish"
+  | "glide_whoosh";
 
 export type ScenePlan = {
   id: string;
