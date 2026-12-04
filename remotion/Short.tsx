@@ -152,7 +152,7 @@ const SceneView: React.FC<{
           }}
         />
       )}
-      {scene.role === "body" && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
+      {scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
       {layout.scrim && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <CaptionScrim
           band={layout.captions}

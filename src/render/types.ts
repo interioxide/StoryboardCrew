@@ -67,6 +67,8 @@ export type ScenePlan = {
   cta?: "subscribe" | "comment";
   /** Long-form chapter this scene opens. */
   chapter?: string;
+  /** "Source: Britannica" credit drawn on a data scene (already includes the label word). */
+  sourceCredit?: string;
 };
 
 export type PlanStyle = {

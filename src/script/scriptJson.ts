@@ -715,6 +715,8 @@ export const SceneSchema = z.object({
   rehook: z.boolean().optional(),
   /** This scene speaks a script.md `Cta:` beat: draws the follow or comment card over it. */
   cta: z.enum(CTA_KINDS).optional(),
+  /** On-screen source credit for a data scene, e.g. "World Bank, 2024"; default: publishers from `sources`. "" hides it. */
+  sourceCredit: z.string().trim().max(60).optional(),
   /** Long-form: this scene opens a script.md chapter (its `Chapter:` title); becomes a timestamp in upload.txt. */
   chapter: z.string().trim().min(1).max(80).optional(),
   /** Word index (tags not counted) where the template card, its pop, `[reveal]` ding and scene fx land; default: the scene start. */

@@ -22,6 +22,7 @@
     "words": [75, 150]
   },
   "cta": { "midrollSubscribe": true, "midrollAtPct": [55, 75], "commentPrompt": true, "commentLabel": "Comment below" },
+  "sourceCredit": { "enabled": true, "label": "Source" },
   "audienceLens": {
     "region": "worldwide (United States first)",
     "currency": { "code": "USD", "symbol": "$" },

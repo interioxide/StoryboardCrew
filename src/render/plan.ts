@@ -7,6 +7,7 @@ import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
 import { paginate } from "./captions.js";
+import { creditFor, showsData } from "./sources.js";
 import { NarrationTooLongError } from "./errors.js";
 import type { OutroStyle, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
 
@@ -185,6 +186,14 @@ export function resolveShotTimes<
   };
 }
 
+/** The "Source: …" credit for a scene that shows data (override, else publishers of its sources); none when disabled or already labelled. */
+function sceneCredit(s: ScriptJson["scenes"][number], cfg?: { enabled: boolean; label: string }): { sourceCredit?: string } {
+  if (!cfg?.enabled || s.role === "outro" || !showsData(s.template, s.onScreen)) return {};
+  if (s.onScreen?.some(o => o.kind === "label" && /^\s*source/i.test(o.text))) return {};
+  const credit = s.sourceCredit !== undefined ? s.sourceCredit : creditFor(s.sources ?? []);
+  return credit ? { sourceCredit: `${cfg.label}: ${credit}` } : {};
+}
+
 /** Scene-local frame where word `atWord` starts (0 when absent or there are no timings). */
 function wordFrame(words: SceneAudio["words"], atWord: number | undefined, durationFrames: number): number {
   if (atWord === undefined || words.length === 0) return 0;
@@ -203,6 +212,7 @@ export function buildPlan(
   host: HostLook = {},
   outro?: { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean },
   cta?: { commentLabel: string },
+  sourceCredit?: { enabled: boolean; label: string },
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -258,6 +268,7 @@ export function buildPlan(
       ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
       ...(s.cta ? { cta: s.cta } : {}),
       ...(s.chapter ? { chapter: s.chapter } : {}),
+      ...sceneCredit(s, sourceCredit),
     };
     if (i > 0) sfx.push({ name: "whoosh", frame: Math.max(0, start - sfxLead) });
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";

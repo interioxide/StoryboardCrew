@@ -1,6 +1,7 @@
 import type { ChannelConfig } from "../config/channel.js";
 import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
+import { showsData } from "../render/sources.js";
 import { type ParsedScript, type OnScreenKind, CTA_KINDS, ON_SCREEN_KINDS, narrationParts, computeNarrationHash } from "./scriptMd.js";
 import { ScriptJsonSchema, type VideoFormat, type VideoMode } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
@@ -195,6 +196,31 @@ export function scriptMarkupWarnings(
       if (pct < lo || pct > hi) out.push(`subscribe beat ${b.id} starts at ~${pct}% of the narration; place it at ${lo}–${hi}% (channel.json cta.midrollAtPct)`);
     }
     before += countWords([b.text]);
+  }
+  return out;
+}
+
+const MIN_ANGLE_CANDIDATES = 3;
+const MIN_ANGLE_QUESTIONS = 3;
+
+/**
+ * Non-blocking (docs/ANGLE_GUIDE.md): research.md should compare ≥ 3 angle candidates, name the covered angle,
+ * and list ≥ 3 viewer questions and scores for each candidate.
+ */
+export function researchAngleWarnings(researchMd: string): string[] {
+  const m = researchMd.match(/^## +Angle candidates\s*$([\s\S]*?)(?=^## +|(?![\s\S]))/m);
+  if (!m) return [`research.md has no "## Angle candidates" section (compare 3 angles; see docs/ANGLE_GUIDE.md)`];
+  const body = m[1]!;
+  const out: string[] = [];
+  if (!/^\s*Covered angle:\s*\S/im.test(body)) out.push(`research.md "## Angle candidates" has no "Covered angle:" line (what everyone already said)`);
+  const cands = body.split(/^### +/m).slice(1);
+  if (cands.length < MIN_ANGLE_CANDIDATES) out.push(`research.md compares ${cands.length} angle candidate(s); compare ${MIN_ANGLE_CANDIDATES}`);
+  for (const c of cands) {
+    const id = c.match(/^(\S+?):?\s/)?.[1] ?? "?";
+    const q = c.match(/^\s*Questions:\s*$([\s\S]*?)(?=^\s*\S+:\s|(?![\s\S]))/m)?.[1] ?? "";
+    const n = q.split("\n").filter(l => /^\s*-\s+\S/.test(l)).length;
+    if (n < MIN_ANGLE_QUESTIONS) out.push(`angle ${id} lists ${n} viewer question(s); list ${MIN_ANGLE_QUESTIONS}–5`);
+    if (!/^\s*Scores:/im.test(c)) out.push(`angle ${id} has no "Scores:" line (Curiosity, Audience, Information, Freshness)`);
   }
   return out;
 }
@@ -557,6 +583,8 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
   if (!parsed.success) return [];
   const out: string[] = [];
   for (const s of parsed.data.scenes) {
+    if (s.role !== "outro" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
+      out.push(`scene ${s.id}: shows data but has no sources to credit on screen; add "sourceCredit" (e.g. "World Bank, 2024")`);
     if (s.scene3d && s.scene3d.enclosure?.type === "room") {
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
       for (const cam of cams) {

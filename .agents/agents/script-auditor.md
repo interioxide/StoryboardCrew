@@ -55,6 +55,10 @@ You are an **independent Documentary Script Auditor & Fact-Checker**. You never 
    - **`OnScreen:` lines:** every `pop` / `list` / `score` matches what its beat says and what research.md supports (same number, name, rank and unit); every `label` is honest — `Real record` / `Totoong record` only when research.md confirms the record is authentic, `Illustration` / `Paglalarawan lamang` for anything re-created or imagined, and `Source:` names a source actually used by that beat. A misleading or unsupported on-screen line is `FIX`.
    - **`Cta:` beats** (long-form): the subscribe beat sits between chapters right after a payoff, is ≤ 30 words, uses the channel's follow wording and bridges back into the story; the comment beat asks one concrete, answerable question; neither is pushy, guilt-tripping or misleading. Shorts have no subscribe beat.
    - **Closing takeaway:** built only from research.md, fair and respectful to everyone involved — no mocking, no partisan cheerleading, no claim the facts don't support.
+8. **Angle Fidelity (`docs/ANGLE_GUIDE.md`):**
+   - The script tells the angle in research.md `## Angle`, not the **covered angle**: if a cold listener would hear only what the headlines already said, mark `FIX`.
+   - Every question listed under the chosen candidate in `## Angle candidates` is answered, in an order that keeps curiosity rising; the hook raises the first one.
+   - One angle only — no second or third angle squeezed in without a payoff; the body never drifts into a general summary after the hook.
 5. **Country / State / Empire Visual Flag Notes:**
    - List every country, state, or historical empire featured in the beats so the `scene-director` and `scene-reviewer` ensure its 3D flag is displayed in the corresponding scenes.
 
@@ -73,6 +77,7 @@ Status: PASS | FIX
 - Long-form chapters / re-hooks: <n/a for Shorts, or count and weak ones>
 - Currency conversions & everyday comparisons checked: <N, and any mismatches>
 - Title card / on-screen lines / CTA beats: <OK or list>
+- Angle fidelity (covered angle avoided, questions answered): <OK or list>
 - Countries / Empires requiring flags: <list>
 
 ## Findings

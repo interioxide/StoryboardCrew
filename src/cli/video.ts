@@ -221,7 +221,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         }
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel });
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, channel.sourceCredit);
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {

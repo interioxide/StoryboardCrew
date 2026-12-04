@@ -46,19 +46,22 @@ function activePop(items: NonNullable<ScenePlan["onScreen"]>, frame: number, hol
  * - list / score: rank card or tally strip in the headline band, the whole scene
  * - pop: a big outlined keyword or number above the captions, held ~2 s
  * - cta: the follow pill or the comment card in the headline band
+ * - sourceCredit: a small "Source: <publisher>" line under the label tag on scenes that show data
  * Colors come from the style bible; positions from the plan layout (both formats).
  */
 export const OnScreenLayer: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const items = scene.onScreen ?? [];
-  if (!items.length && !scene.cta) return null;
+  if (!items.length && !scene.cta && !scene.sourceCredit) return null;
   const c = colorsOf(plan);
   const layout: PlanLayout = layoutOf(plan);
   const wide = layout.orientation === "landscape";
   const band = layout.headline;
   const s = wide ? 0.8 : 1;
   const label = items.find(o => o.kind === "label");
+  const tagTop = Math.round(height * (wide ? 0.05 : 0.085));
+  const tagLeft = Math.round(width * (wide ? 0.04 : 0.03));
   const card = items.find(o => o.kind === "list" || o.kind === "score");
   const pop = activePop(items, frame, Math.round(POP_HOLD_S * fps));
   const popAge = pop ? frame - pop.frame : 0;
@@ -69,13 +72,24 @@ export const OnScreenLayer: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = (
       {label && (
         <div
           style={{
-            position: "absolute", top: Math.round(height * (wide ? 0.05 : 0.085)), left: Math.round(width * (wide ? 0.04 : 0.03)), opacity: fadeIn(frame, label.frame),
+            position: "absolute", top: tagTop, left: tagLeft, opacity: fadeIn(frame, label.frame),
             padding: `${8 * s}px ${18 * s}px`, borderRadius: 10, background: "rgba(0,0,0,0.55)", color: c.offWhite,
             fontFamily: CAPTION_FONT, fontWeight: 800, fontSize: 30 * s, letterSpacing: "0.04em", textTransform: "uppercase",
             border: `3px solid ${c.offWhite}`,
           }}
         >
           {label.text}
+        </div>
+      )}
+      {scene.sourceCredit && (
+        <div
+          style={{
+            position: "absolute", top: tagTop + (label ? Math.round(62 * s) : 0), left: tagLeft, maxWidth: Math.round(width * 0.6),
+            opacity: 0.9 * fadeIn(frame, 2), padding: `${5 * s}px ${14 * s}px`, borderRadius: 8, background: "rgba(0,0,0,0.5)",
+            color: c.offWhite, fontFamily: CAPTION_FONT, fontWeight: 700, fontSize: 24 * s, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+          }}
+        >
+          {scene.sourceCredit}
         </div>
       )}
       {card && (

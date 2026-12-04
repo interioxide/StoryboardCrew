@@ -83,6 +83,14 @@ export const ChannelSchema = z.object({
       commentLabel: text.default("Comment below"),
     })
     .prefault({}),
+  /** Small "Source: <publisher>" credit drawn on scenes that show data (charts, number cards, number pops). */
+  sourceCredit: z
+    .object({
+      enabled: z.boolean().default(true),
+      /** The word before the publisher, in the channel's language. */
+      label: text.default("Source"),
+    })
+    .prefault({}),
   style: StyleSchema.prefault({}),
   /** The closing scene's look: "pill" (big + Follow pill), "logo" (logo reveal), "host" (the channel's host waves goodbye). */
   outro: z

@@ -57,7 +57,7 @@ Like `Sources:` and `Chapter:`, these lines are left out of the narration, its t
   - `score` — a `versus` tally or verdict line (≤ 8 words)
 - `Cta: subscribe | comment` in a beat — a built-in call to action (long-form; set up in `channel.json` `cta`). CTA beats need no `Sources:`.
 
-In `script.json`, the scene that speaks a `Cta:` beat carries `"cta"` (draws the follow pill or comment card), the scene that opens a chapter carries `"chapter"` (becomes a `0:00`-style timestamp in `upload.txt` when YouTube would accept the list: ≥ 3 stamps, each chapter ≥ 10 s), and `OnScreen:` lines become `"onScreen": [{ "kind", "text", "atWord" }]`.
+In `script.json`, the scene that speaks a `Cta:` beat carries `"cta"` (draws the follow pill or comment card), the scene that opens a chapter carries `"chapter"` (becomes a `0:00`-style timestamp in `upload.txt` when YouTube would accept the list: ≥ 3 stamps, each chapter ≥ 10 s), and `OnScreen:` lines become `"onScreen": [{ "kind", "text", "atWord" }]`. Scenes that show data get an automatic `Source: <publisher>` credit from their `sources`; `"sourceCredit": "World Bank, 2024"` overrides it and `""` hides it (on/off and the label word live in `channel.json` `sourceCredit`).
 
 ```text
 ## Hook

@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
-import { checkScriptJson, checkScriptMd, scriptMarkupErrors, scriptMarkupWarnings } from "../../src/script/checks.js";
+import { checkScriptJson, checkScriptMd, researchAngleWarnings, scriptMarkupErrors, scriptMarkupWarnings } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
@@ -110,4 +110,19 @@ test("script.json: CTA scenes carry their cta, and chapters land on a scene", ()
   const next = checkScriptJson(j, { channel, templates, scriptMd: md, researchMd });
   lacks(next, /speaks a "Cta|Chapter "The spark"/);
   has(next, /scene s4 has "cta": "subscribe" but its narration is not a "Cta: subscribe" beat/);
+});
+
+test("research angle warnings: candidates, covered angle, questions and scores", () => {
+  expect(researchAngleWarnings(researchMd)).toEqual([]);
+  has(researchAngleWarnings("# Research: x\n\n## Angle\nSomething.\n"), /no "## Angle candidates" section/);
+  const thin = researchMd
+    .replace(/^Covered angle:.*\n/m, "")
+    .replace(/### A3:[\s\S]*?(?=## Angle\n)/, "")
+    .replace("- Why didn't anyone stop it early?\n- How much of the city did it destroy?\n", "")
+    .replace("Scores: Curiosity 4, Audience 3, Information 2, Freshness 5 = 14\n", "");
+  const w = researchAngleWarnings(thin);
+  has(w, /no "Covered angle:" line/);
+  has(w, /compares 2 angle candidate\(s\); compare 3/);
+  has(w, /angle A1 lists 1 viewer question\(s\)/);
+  has(w, /angle A2 has no "Scores:" line/);
 });

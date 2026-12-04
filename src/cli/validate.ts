@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { briefStructureWarnings, checkScriptMd, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -156,6 +156,9 @@ export function main(argv: string[], deps: ValidateDeps): number {
       for (const w of longFormWarnings(parsedMdForWarnings, { targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn long-form: ${w}`);
       for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn script: ${w}`);
     }
+    const researchPath = join(dir, "research.md");
+    if (mode === "documentary" && existsSync(researchPath))
+      for (const w of researchAngleWarnings(read(researchPath))) deps.log(`warn research: ${w}`);
     const briefPath = join(dir, "brief.md");
     for (const w of briefStructureWarnings(existsSync(briefPath) ? readFileSync(briefPath, "utf8") : undefined)) deps.log(`warn brief: ${w}`);
     if (channel.channel.language === "tl") {
