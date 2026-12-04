@@ -33,7 +33,7 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
 
   const pubDir = join(stillsDir, "_public");
   mkdirSync(pubDir, { recursive: true });
-  if (b.logoPath && existsSync(b.logoPath)) {
+  if (!(script.hideWatermark && script.hideOutroLogo) && b.logoPath && existsSync(b.logoPath)) {
     copyFileSync(b.logoPath, join(pubDir, "logo.png"));
     plan.channelLogo = "logo.png";
   }

@@ -104,8 +104,12 @@ export type RenderPlan = {
   /** Optional logo image path inside public dir (e.g. "thumb-logo.svg") overlaid cleanly on Thumbnail. */
   thumbnailLogo?: string;
   thumbnailLogoPosition?: "center" | "bottom";
-  /** Optional channel logo path inside public dir (e.g. "logo.png") for top-right watermark. */
+  /** Optional channel logo path inside public dir (e.g. "logo.png") for top-right watermark and outro. */
   channelLogo?: string;
+  /** Per-video override: omit the top-right channel watermark on hook/body scenes. */
+  hideWatermark?: boolean;
+  /** Per-video override: omit the channel logo and fallback channel name in the outro scene. */
+  hideOutroLogo?: boolean;
   /** Channel display name from the channel's channel.json for outro branding. */
   channelName?: string;
   /** The channel's closing-scene look and follow label (absent = pill style, "Follow"). */

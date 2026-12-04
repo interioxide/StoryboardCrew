@@ -685,6 +685,10 @@ export const ScriptJsonSchema = z.object({
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
   presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),
+  /** Per-video override: omit the top-right channel watermark on hook/body scenes when true. */
+  hideWatermark: z.boolean().optional(),
+  /** Per-video override: omit the channel logo and fallback channel name in the outro scene when true. */
+  hideOutroLogo: z.boolean().optional(),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),

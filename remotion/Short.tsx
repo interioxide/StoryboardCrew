@@ -137,7 +137,7 @@ const SceneView: React.FC<{
       {scene.transition && scene.transition !== "dissolve" && !isOpeningScene && (
         <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={accentDur} sceneId={scene.id} />
       )}
-      {plan.channelLogo && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
+      {plan.channelLogo && !plan.hideWatermark && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <Img
           src={staticFile(plan.channelLogo)}
           style={{

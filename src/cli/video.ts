@@ -231,7 +231,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         if (script.metadata.thumbnailLogoPosition) plan.thumbnailLogoPosition = script.metadata.thumbnailLogoPosition;
       }
     }
-    const channelLogoPath = deps.channelInfo?.logoPath;
+    const channelLogoPath = script.hideWatermark && script.hideOutroLogo ? null : deps.channelInfo?.logoPath;
     if (channelLogoPath && existsSync(channelLogoPath)) {
       copyFileSync(channelLogoPath, join(pub, "logo.png"));
       plan.channelLogo = "logo.png";
