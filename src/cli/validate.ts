@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, parseBriefDuration, parseBriefMode, sceneWarnings, thumbnailWarnings } from "../script/checks.js";
+import { checkScriptMd, checkScriptJson, parseBriefDuration, parseBriefMode, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -149,6 +149,9 @@ export function main(argv: string[], deps: ValidateDeps): number {
     }
     const mdPath = join(dir, "script.md");
     const parsedMdForWarnings = existsSync(mdPath) ? (() => { try { return parseScriptMd(read(mdPath)); } catch { return null; } })() : null;
+    if (parsedMdForWarnings) {
+      for (const w of scriptClarityWarnings(parsedMdForWarnings)) deps.log(`warn clarity: ${w}`);
+    }
     if (channel.channel.language === "tl") {
       const jsonPath = join(dir, "script.json");
       const json = path.endsWith(".json") && existsSync(jsonPath) ? (() => { try { return JSON.parse(read(jsonPath)); } catch { return null; } })() : null;

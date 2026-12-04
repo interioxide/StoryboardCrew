@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration } from "../../src/script/checks.js";
+import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration, scriptClarityWarnings } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
@@ -85,6 +85,26 @@ test("merging two beats into one scene is fine", () => {
     j.scenes[2].sources = [...j.scenes[2].sources, ...j.scenes[3].sources];
     j.scenes.splice(3, 1);
   })).toEqual([]);
+});
+
+test("scriptClarityWarnings flags run-on sentences, multi-date cramming, dense beats, and meta-filler", () => {
+  const clean = draftMd();
+  expect(scriptClarityWarnings(clean)).toEqual([]);
+
+  const noisy: ParsedScript = {
+    ...clean,
+    beats: [
+      {
+        id: "b1",
+        text: "Here's the crazy part: in 221 AD, after March 25 and before 274 AD, Emperor Aurelian created a huge solar festival in Rome that nobody really expected to collide with early Christian calendar math so quickly across the entire Mediterranean world.",
+        sources: ["https://example.com"],
+      },
+    ],
+  };
+  const warns = scriptClarityWarnings(noisy);
+  expect(warns.some(w => /word sentence/i.test(w))).toBe(true);
+  expect(warns.some(w => /dates\/years/i.test(w))).toBe(true);
+  expect(warns.some(w => /meta-filler/i.test(w))).toBe(true);
 });
 test("unknown template fails", () => has(jsonErrs(j => { j.scenes[1].template = "spinning-globe"; }), /spinning-globe/));
 test("unknown pose fails", () => has(jsonErrs(j => { j.scenes[1].pose = "dancing"; }), /dancing/));
@@ -390,4 +410,24 @@ test("modular scene3d accepts ground, water, enclosure, backdrop, weather, envPa
       })),
     };
   })).toEqual([]);
+});
+
+test("scriptClarityWarnings flags run-on sentences, multi-date cramming, dense beats, and meta-filler", () => {
+  const clean = draftMd();
+  expect(scriptClarityWarnings(clean)).toEqual([]);
+
+  const noisy: ParsedScript = {
+    ...clean,
+    beats: [
+      {
+        id: "b1",
+        text: "Here's the crazy part: in 221 AD, after March 25 and before 274 AD, Emperor Aurelian created a huge solar festival in Rome that nobody really expected to collide with early Christian calendar math so quickly across the entire Mediterranean world.",
+        sources: ["https://example.com"],
+      },
+    ],
+  };
+  const warns = scriptClarityWarnings(noisy);
+  expect(warns.some(w => /word sentence/i.test(w))).toBe(true);
+  expect(warns.some(w => /dates\/years/i.test(w))).toBe(true);
+  expect(warns.some(w => /meta-filler/i.test(w))).toBe(true);
 });

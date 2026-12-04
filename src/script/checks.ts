@@ -514,3 +514,38 @@ export function thumbnailWarnings(raw: unknown): string[] {
   }
   return out;
 }
+
+export const MAX_SPOKEN_SENTENCE_WORDS = 26;
+export const MAX_BEAT_WORDS_WARN = 45;
+const DATE_OR_YEAR_RE =
+  /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}|(?:1\d{3}|20\d{2})|\d{1,4}\s*(?:AD|BC|BCE|CE)|taong\s+\d{1,4})\b/gi;
+const META_FILLER_RE =
+  /\b(?:here'?s\s+the\s+(?:crazy|wild|insane)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na)\b/i;
+
+/** Non-blocking readability & spoken-clarity warnings for script.md (run-on sentences, multi-date cramming, dense beats, AI filler). */
+export function scriptClarityWarnings(s: ParsedScript): string[] {
+  const out: string[] = [];
+  for (const b of s.beats) {
+    const clean = parseTaggedNarration(b.text).spokenText;
+    const beatWords = words(clean).length;
+    if (beatWords > MAX_BEAT_WORDS_WARN) {
+      out.push(`beat ${b.id} has ${beatWords} words (aim for ≤ ${MAX_BEAT_WORDS_WARN} words per beat so each scene stays focused on one clear idea)`);
+    }
+    const sentences = clean.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
+    for (const sent of sentences) {
+      const sw = words(sent).length;
+      if (sw > MAX_SPOKEN_SENTENCE_WORDS) {
+        out.push(`beat ${b.id} has a ${sw}-word sentence (limit ≤ ${MAX_SPOKEN_SENTENCE_WORDS} words for easy one-listen comprehension — split into two shorter sentences)`);
+      }
+      const dates = sent.match(DATE_OR_YEAR_RE) ?? [];
+      if (dates.length >= 3) {
+        out.push(`beat ${b.id} packs ${dates.length} dates/years into one sentence (${dates.join(", ")}) — spread dates across separate sentences so viewers don't lose track`);
+      }
+      const filler = sent.match(META_FILLER_RE);
+      if (filler) {
+        out.push(`beat ${b.id} uses meta-filler "${filler[0]}" — stay inside the story instead of hyping it`);
+      }
+    }
+  }
+  return out;
+}
