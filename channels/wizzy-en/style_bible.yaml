@@ -64,6 +64,8 @@ pacing:
   rehook_at_pct: [40, 55]
   short_target_s: [20, 45]
   words_per_second: [2.5, 3.0]
+  long_form_from_s: 120 # Duration at or above this = long-form (chapters + re-hooks)
+  rehook_every_s: [45, 60] # long-form: start a new chapter (re-hook) this often
 
 captions:
   font: "Montserrat Black" # Google Fonts, OFL free (@fontsource/montserrat)

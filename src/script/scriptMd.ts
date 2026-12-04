@@ -4,11 +4,23 @@ export class ScriptFormatError extends Error {
   override name = "ScriptFormatError";
 }
 
-export type Beat = { id: string; text: string; sources: string[] };
+import { ON_SCREEN_KINDS, type OnScreenKind } from "./markup.js";
+export { CTA_KINDS, ON_SCREEN_KINDS, type CtaKind, type OnScreenKind } from "./markup.js";
+
+/** A scripted on-screen text item (`OnScreen: <kind>: <text>`); kind is "" when the line is malformed (reported by checks). */
+export type OnScreenItem = { kind: OnScreenKind | ""; text: string };
+
+/**
+ * chapter: long-form only — this beat opens a new chapter (a re-hook) with this title.
+ * onScreen: scripted on-screen text for this beat. cta: this beat is a call to action (raw value; checks validate it).
+ */
+export type Beat = { id: string; text: string; sources: string[]; chapter?: string; onScreen?: OnScreenItem[]; cta?: string };
 export type ParsedScript = {
   topic: string;
   status: "draft" | "approved";
   hook: string;
+  /** Not spoken: 3–8 big words shown over the hook (`TitleCard:` line in ## Hook). */
+  titleCard?: string;
   beats: Beat[];
   outro: string | null;
   checks: Record<string, number>;
@@ -37,15 +49,37 @@ function parseBeats(body: string): Beat[] {
       const id = lines[0].trim();
       const textLines: string[] = [];
       let sources: string[] = [];
+      let chapter: string | undefined;
+      let cta: string | undefined;
+      const onScreen: OnScreenItem[] = [];
       for (const line of lines.slice(1)) {
         const m = line.match(/^\s*Sources:\s*(.*)$/i);
+        const ch = line.match(/^\s*Chapter:\s*(.*)$/i);
+        const os = line.match(/^\s*OnScreen:\s*(.*)$/i);
+        const ct = line.match(/^\s*Cta:\s*(.*)$/i);
         if (m) sources = m[1].split(/[,\s]+/).filter(Boolean);
+        else if (ch) chapter = clean(ch[1]) || undefined;
+        else if (os) onScreen.push(parseOnScreen(os[1]));
+        else if (ct) cta = clean(ct[1]).toLowerCase() || undefined;
         else textLines.push(line);
       }
       const text = clean(textLines.join(" "));
       if (!id || !text) throw new ScriptFormatError(`beat "${id || "?"}" has no narration text`);
-      return { id, text, sources };
+      return {
+        id, text, sources,
+        ...(chapter ? { chapter } : {}),
+        ...(onScreen.length ? { onScreen } : {}),
+        ...(cta ? { cta } : {}),
+      };
     });
+}
+
+/** "pop: ₱4.2 billion" → { kind: "pop", text: "₱4.2 billion" }; an unknown or missing kind keeps kind "". */
+function parseOnScreen(raw: string): OnScreenItem {
+  const m = raw.match(/^\s*([A-Za-z-]+)\s*:\s*(.*)$/);
+  const kind = m?.[1]?.toLowerCase() ?? "";
+  if (m && (ON_SCREEN_KINDS as readonly string[]).includes(kind)) return { kind: kind as OnScreenKind, text: clean(m[2]!) };
+  return { kind: "", text: clean(raw) };
 }
 
 function parseHash(body: string | undefined): string | null {
@@ -69,13 +103,16 @@ export function parseScriptMd(md: string): ParsedScript {
   if (statusRaw !== "draft" && statusRaw !== "approved")
     throw new ScriptFormatError(`"Status:" must be draft or approved (got ${statusRaw ?? "nothing"})`);
   const sec = sections(md);
-  const hook = clean(sec.get("hook") ?? "");
+  const hookLines = (sec.get("hook") ?? "").split("\n");
+  const titleCard = hookLines.map(l => l.match(/^\s*TitleCard:\s*(.*)$/i)?.[1]).find(t => t !== undefined);
+  const hook = clean(hookLines.filter(l => !/^\s*TitleCard:/i.test(l)).join(" "));
   if (!hook) throw new ScriptFormatError('missing or empty "## Hook" section');
   if (!sec.has("beats")) throw new ScriptFormatError('missing "## Beats" section');
   const beats = parseBeats(sec.get("beats")!);
   if (beats.length === 0) throw new ScriptFormatError('"## Beats" has no "### b1" beats');
   const outroText = clean(sec.get("outro") ?? "");
-  return { topic, status: statusRaw, hook, beats, outro: outroText || null, checks: parseChecks(sec.get("checks")), narrationHash: parseHash(sec.get("checks")) };
+  const tc = titleCard !== undefined ? clean(titleCard) : "";
+  return { topic, status: statusRaw, hook, ...(tc ? { titleCard: tc } : {}), beats, outro: outroText || null, checks: parseChecks(sec.get("checks")), narrationHash: parseHash(sec.get("checks")) };
 }
 
 export function narrationParts(s: ParsedScript): string[] {

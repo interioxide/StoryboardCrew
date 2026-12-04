@@ -141,10 +141,35 @@ export function formatTopicTitle(topic: string): string {
     .join(" ");
 }
 
-export function uploadText(m: ScriptJson["metadata"], attributionBlock = "", topic?: string): string {
+/** YouTube needs ≥ 3 timestamps, the first at 0:00, each chapter ≥ 10 s. */
+const MIN_CHAPTERS = 3;
+const MIN_CHAPTER_S = 10;
+
+const stamp = (sec: number) => {
+  const t = Math.floor(sec);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  const ss = String(s).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+
+/**
+ * Chapter timestamps for a long-form description, from scenes that open a chapter ("chapter" in script.json).
+ * The opening (0:00) is named `introTitle`. Returns "" when YouTube would not accept the list.
+ */
+export function chaptersBlock(scenes: { startFrame: number; chapter?: string }[], fps: number, introTitle: string, totalFrames: number): string {
+  const marks = [{ at: 0, title: introTitle.trim() }];
+  for (const s of scenes) if (s.chapter && s.startFrame > 0) marks.push({ at: s.startFrame / fps, title: s.chapter.trim() });
+  if (marks.length < MIN_CHAPTERS || !marks[0]!.title) return "";
+  const ends = [...marks.slice(1).map(m => m.at), totalFrames / fps];
+  if (marks.some((m, i) => ends[i]! - m.at < MIN_CHAPTER_S)) return "";
+  return marks.map(m => `${stamp(m.at)} ${m.title}`).join("\n");
+}
+
+export function uploadText(m: ScriptJson["metadata"], attributionBlock = "", topic?: string, chapters = ""): string {
   const title = topic?.trim() ? formatTopicTitle(topic) : m.title;
-  const desc = attributionBlock && !m.description.includes("Attributions:")
-    ? `${m.description}\n\n${attributionBlock}`
-    : m.description;
+  const base = chapters && !/^0:00 /m.test(m.description) ? `${m.description}\n\n${chapters}` : m.description;
+  const desc = attributionBlock && !base.includes("Attributions:")
+    ? `${base}\n\n${attributionBlock}`
+    : base;
   return `TITLE\n${title}\n\nDESCRIPTION\n${desc}\n\nHASHTAGS\n${m.hashtags.join(" ")}\n`;
 }

@@ -85,6 +85,10 @@ export const StyleBibleSchema = z.object({
     rehook_at_pct: range2,
     short_target_s: range2,
     words_per_second: range2,
+    /** Videos at least this long (Duration: in brief.md) are long-form: chapters and periodic re-hooks. */
+    long_form_from_s: z.number().positive().default(120),
+    /** Long-form: a new chapter (re-hook) should start within this many seconds of the last one. */
+    rehook_every_s: range2.default([45, 60]),
   }),
   captions: z.object({
     font: z.string().min(1),

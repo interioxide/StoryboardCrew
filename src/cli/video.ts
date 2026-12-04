@@ -27,7 +27,7 @@ import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
 import { buildHeadAccentBob, expressionToMouthSet, fallbackPrestonBlair, postProcessMouthCues, runRhubarbCli } from "../render/rhubarb.js";
 import { FORMAT } from "../render/format.js";
 import { renderVideo, type RenderOpts } from "../render/remotion.js";
-import { checkOutput, loudnorm, probe, twoPassLoudnorm, uploadText } from "../render/finish.js";
+import { checkOutput, loudnorm, probe, twoPassLoudnorm, uploadText, chaptersBlock } from "../render/finish.js";
 import type { MouthShape, RenderPlan, SfxName } from "../render/types.js";
 
 /** Mouth values for a voice file; [] if it can't be read (the mascot then follows word timing). */
@@ -221,7 +221,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         }
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline });
+    const plan = buildPlan(script, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel });
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {
@@ -287,7 +287,10 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     ];
     const ledger = styleBible ? loadLicenseLedger() : [];
     const attributionBlock = ledger.length ? formatAttributionBlock(usedAssets, ledger) : "";
-    writeFileSync(upload, uploadText(script.metadata, attributionBlock, script.topic));
+    const hookProps = (script.scenes[0]?.templateProps ?? {}) as Record<string, unknown>;
+    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? script.topic;
+    const chapters = chaptersBlock(plan.scenes, plan.fps, introTitle, plan.durationFrames);
+    writeFileSync(upload, uploadText(script.metadata, attributionBlock, script.topic, chapters));
     log("");
     log(`Done: ${final}`);
     log(`  thumbnail  ${thumb}`);

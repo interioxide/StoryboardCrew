@@ -50,6 +50,8 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     rehook_at_pct: [40, 55],
     short_target_s: [20, 45],
     words_per_second: [2.5, 3.0],
+    long_form_from_s: 120,
+    rehook_every_s: [45, 60],
   },
   captions: {
     font: "Montserrat Black",

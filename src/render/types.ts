@@ -61,6 +61,12 @@ export type ScenePlan = {
   fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
   /** True if this scene is a mid-video re-hook beat. */
   rehook?: boolean;
+  /** Scripted on-screen text (script.md `OnScreen:`), each with the scene-local frame it appears on. */
+  onScreen?: { kind: "pop" | "label" | "list" | "score"; text: string; frame: number }[];
+  /** This scene is a call to action: draw the follow or comment card. */
+  cta?: "subscribe" | "comment";
+  /** Long-form chapter this scene opens. */
+  chapter?: string;
 };
 
 export type PlanStyle = {
@@ -114,6 +120,8 @@ export type RenderPlan = {
   channelName?: string;
   /** The channel's closing-scene look and follow label (absent = pill style, "Follow"). */
   outro?: PlanOutro;
+  /** Words on the mid-video comment card (channel.json cta.commentLabel). */
+  commentLabel?: string;
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
   heroGeoMap?: GeoMapSpec;

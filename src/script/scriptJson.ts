@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CTA_KINDS, ON_SCREEN_KINDS } from "./markup.js";
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a hex color like #1D1D1F");
 
@@ -690,6 +691,10 @@ export const SceneSchema = z.object({
   template: z.string().min(1),
   pose: z.string().min(1),
   onScreenText: z.array(z.string()),
+  /** Scripted on-screen text copied from script.md `OnScreen:` lines (kind + exact text), optionally timed to a spoken word. */
+  onScreen: z
+    .array(z.object({ kind: z.enum(ON_SCREEN_KINDS), text: z.string().trim().min(1), atWord: z.number().int().min(0).optional() }))
+    .optional(),
   templateProps: z.record(z.string(), z.unknown()),
   sources: z.array(z.string()).optional(),
   geoMap: GeoMapSpecSchema.optional(),
@@ -708,6 +713,10 @@ export const SceneSchema = z.object({
   ])).optional(),
   cutout: CutoutSpecSchema.optional(),
   rehook: z.boolean().optional(),
+  /** This scene speaks a script.md `Cta:` beat: draws the follow or comment card over it. */
+  cta: z.enum(CTA_KINDS).optional(),
+  /** Long-form: this scene opens a script.md chapter (its `Chapter:` title); becomes a timestamp in upload.txt. */
+  chapter: z.string().trim().min(1).max(80).optional(),
   /** Word index (tags not counted) where the template card, its pop, `[reveal]` ding and scene fx land; default: the scene start. */
   revealAtWord: z.number().int().min(0).optional(),
 });

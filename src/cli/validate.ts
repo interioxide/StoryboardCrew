@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, parseBriefDuration, parseBriefMode, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -108,6 +108,8 @@ function tagalogTexts(md: ParsedScript | null, json: unknown): [string, string][
   const texts: [string, string][] = [];
   if (md) {
     texts.push(["hook", md.hook], ...md.beats.map(b => [`beat ${b.id}`, b.text] as [string, string]));
+    if (md.titleCard) texts.push(["TitleCard", md.titleCard]);
+    for (const b of md.beats) for (const it of b.onScreen ?? []) texts.push([`OnScreen (beat ${b.id})`, it.text]);
     if (md.outro) texts.push(["outro", md.outro]);
   }
   const j = json as { scenes?: { id?: string; onScreenText?: unknown }[]; metadata?: Record<string, unknown> } | null;
@@ -151,7 +153,11 @@ export function main(argv: string[], deps: ValidateDeps): number {
     const parsedMdForWarnings = existsSync(mdPath) ? (() => { try { return parseScriptMd(read(mdPath)); } catch { return null; } })() : null;
     if (parsedMdForWarnings) {
       for (const w of scriptClarityWarnings(parsedMdForWarnings)) deps.log(`warn clarity: ${w}`);
+      for (const w of longFormWarnings(parsedMdForWarnings, { targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn long-form: ${w}`);
+      for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn script: ${w}`);
     }
+    const briefPath = join(dir, "brief.md");
+    for (const w of briefStructureWarnings(existsSync(briefPath) ? readFileSync(briefPath, "utf8") : undefined)) deps.log(`warn brief: ${w}`);
     if (channel.channel.language === "tl") {
       const jsonPath = join(dir, "script.json");
       const json = path.endsWith(".json") && existsSync(jsonPath) ? (() => { try { return JSON.parse(read(jsonPath)); } catch { return null; } })() : null;

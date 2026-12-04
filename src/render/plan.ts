@@ -185,6 +185,13 @@ export function resolveShotTimes<
   };
 }
 
+/** Scene-local frame where word `atWord` starts (0 when absent or there are no timings). */
+function wordFrame(words: SceneAudio["words"], atWord: number | undefined, durationFrames: number): number {
+  if (atWord === undefined || words.length === 0) return 0;
+  const w = words[Math.min(atWord, words.length - 1)]!;
+  return Math.max(0, Math.min(Math.round((w.startMs / 1000) * FORMAT.fps), durationFrames - 1));
+}
+
 export function buildPlan(
   script: ScriptJson,
   style: Style,
@@ -195,6 +202,7 @@ export function buildPlan(
   styleBible?: StyleBible,
   host: HostLook = {},
   outro?: { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean },
+  cta?: { commentLabel: string },
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -247,6 +255,9 @@ export function buildPlan(
       ...(s.transition ? { transition: s.transition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
       ...(s.rehook ? { rehook: true } : {}),
+      ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
+      ...(s.cta ? { cta: s.cta } : {}),
+      ...(s.chapter ? { chapter: s.chapter } : {}),
     };
     if (i > 0) sfx.push({ name: "whoosh", frame: Math.max(0, start - sfxLead) });
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
@@ -303,6 +314,7 @@ export function buildPlan(
     ...(script.hideWatermark ? { hideWatermark: true } : {}),
     ...(script.hideOutroLogo ? { hideOutroLogo: true } : {}),
     ...(outro ? { outro: { ...outro, host: outroHost(host) } } : {}),
+    ...(cta && scenes.some(s => s.cta === "comment") ? { commentLabel: cta.commentLabel } : {}),
     presentation: script.presentation ?? "cinematic",
     ...(styleBible ? { styleBible } : {}),
     scenes,

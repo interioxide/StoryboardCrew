@@ -5,6 +5,7 @@ import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Captions, CaptionScrim, HeadlineScrim } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
+import { OnScreenLayer } from "./OnScreenLayer";
 import { followLabel, resolveOutroStyle } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
 import { GeoMap } from "./maps/GeoMap";
@@ -151,6 +152,7 @@ const SceneView: React.FC<{
           }}
         />
       )}
+      {scene.role === "body" && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
       {layout.scrim && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <CaptionScrim
           band={layout.captions}
