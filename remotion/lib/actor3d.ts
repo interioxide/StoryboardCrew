@@ -965,6 +965,81 @@ function postureForAction(
         headTilt: 0.045 * Math.max(0, strike) + sway * 0.025,
       };
     }
+    case "crouch_inspect": {
+      // Grounded, natural crouch examining an object/scroll/desk in front — subtle torso lean so waist stays attached.
+      const scan = Math.sin(tSec * 2.4);
+      return {
+        bodyOffsetY: -0.14 + Math.sin(tSec * 2.0) * 0.012,
+        torsoTiltZ: -0.11 * d,
+        armL: -0.22,
+        elbowL: 0.72,
+        armR: 0.42 + scan * 0.07,
+        elbowR: -0.88 + scan * 0.05,
+        headTilt: -0.07 * d + Math.sin(tSec * 1.8) * 0.025,
+      };
+    }
+    case "seated_perch": {
+      // Perched casually on a beam/ledge/wall with relaxed hands and dangling legs.
+      return {
+        bodyOffsetY: -0.18,
+        torsoTiltZ: sway * 0.04,
+        armL: -0.24,
+        elbowL: 0.25,
+        armR: 0.24,
+        elbowR: -0.25,
+        headTilt: sway * 0.05,
+      };
+    }
+    case "seated_lounge": {
+      // Reclined armchair/parasol pose: torso leaned back, right hand raised casually.
+      return {
+        bodyOffsetY: -0.22,
+        torsoTiltZ: 0.16 * d,
+        armL: -0.35,
+        elbowL: 0.55,
+        armR: 0.78 + Math.sin(tSec * 1.8) * 0.08,
+        elbowR: 1.15,
+        headTilt: 0.06,
+      };
+    }
+    case "work_tool": {
+      // Rhythmic two-handed back-and-forth sawing/hammering/carving cycle.
+      const saw = Math.sin(tSec * 9.5);
+      return {
+        bodyOffsetY: -0.24 + Math.abs(saw) * 0.03,
+        torsoTiltZ: (-0.36 - saw * 0.08) * d,
+        armL: -0.42 + saw * 0.28,
+        elbowL: 0.55 - saw * 0.22,
+        armR: 0.56 + saw * 0.34,
+        elbowR: 0.62 - saw * 0.26,
+        headTilt: -0.18 + saw * 0.04,
+      };
+    }
+    case "shake_panic": {
+      // High-frequency whole-body rattle/vibration (rattling train car, tremor, or comic panic).
+      const vib = Math.sin(tSec * 38);
+      return {
+        bodyOffsetY: vib * 0.035,
+        torsoTiltZ: vib * 0.09,
+        armL: -0.82 + vib * 0.08,
+        elbowL: -1.1,
+        armR: 0.82 - vib * 0.08,
+        elbowR: 1.1,
+        headTilt: -vib * 0.08,
+      };
+    }
+    case "hold_sign_up": {
+      // Both hands holding a readable newspaper/placard/scroll high toward the camera.
+      return {
+        bodyOffsetY: 0.02,
+        torsoTiltZ: sway * 0.02,
+        armL: -1.15,
+        elbowL: -0.75,
+        armR: 1.15,
+        elbowR: 0.75,
+        headTilt: 0.03,
+      };
+    }
     case "standing":
     default: {
       // Aperiodic organic weight shift + timed micro-habits (weight transfer, curious head-cock, hand rest)
@@ -1311,6 +1386,7 @@ export function computeSocialContext(
 /** Precision hand-contact actions whose joint angles should not receive extra emphasis arm offsets. */
 const PRECISION_ARM_ACTIONS = new Set<ActorAction>([
   "clap", "arms_crossed", "facepalm", "salute", "pray", "oath", "carry", "carried", "lying", "seated_slumped", "collapse",
+  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "hold_sign_up",
 ]);
 
 /** Evaluates grounded, story-driven body language and facial expression for Character2D3D. */
@@ -1492,6 +1568,27 @@ export function evaluateActorPose(
     legRRot = -0.35;
     kneeLRot = -1.1;
     kneeRRot = -1.2;
+  } else if (state.action === "crouch_inspect") {
+    legLRot = 0.34;
+    legRRot = -0.22;
+    kneeLRot = -0.58;
+    kneeRRot = -0.54;
+  } else if (state.action === "work_tool") {
+    legLRot = 0.48;
+    legRRot = -0.28;
+    kneeLRot = -0.82;
+    kneeRRot = -0.78;
+  } else if (state.action === "seated_perch") {
+    const dangle = Math.sin(tSec * 2.1) * 0.14;
+    legLRot = 0.22 + dangle;
+    legRRot = 0.18 - dangle;
+    kneeLRot = -0.45;
+    kneeRRot = -0.45;
+  } else if (state.action === "seated_lounge") {
+    legLRot = 0.42;
+    legRRot = 0.18;
+    kneeLRot = -0.72;
+    kneeRRot = -0.32;
   }
 
   // Dynamic camera-space arm-reach damping: when an orbit camera compresses spacing between
@@ -1521,7 +1618,11 @@ export function evaluateActorPose(
     }
   }
 
-  const headShakeX = state.action === "head_shake" ? Math.sin(tSec * 5.2) * 0.055 : 0;
+  const headShakeX = state.action === "head_shake"
+    ? Math.sin(tSec * 5.2) * 0.055
+    : state.action === "shake_panic"
+      ? Math.sin(tSec * 44) * 0.045
+      : 0;
   const actionHeadTilt = lerp(pPrev.headTilt, pCurr.headTilt, b);
   const lineOfAction = lerp(LINE_OF_ACTION[state.prevAction] ?? 0, LINE_OF_ACTION[state.action] ?? 0, b);
 

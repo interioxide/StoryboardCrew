@@ -26,6 +26,8 @@ type SceneTiming = { startFrame: number; durationFrames: number; transition?: st
 /** Base overlap durations at 30 fps for all true overlapping / moving transitions. Hard cuts return 0. */
 const BASE_OVERLAP_30FPS: Record<string, number> = {
   dissolve: DISSOLVE_FRAMES,
+  match_dissolve: 11,
+  speed_zoom: 8,
   iris: 12,
   zoom_through: 10,
   character_wipe: 10,
@@ -167,6 +169,35 @@ export function sceneTransitionStyle(
     if (role === "out") return { opacity: 1 };
     const radiusPct = (e * 125).toFixed(2);
     return { clipPath: `circle(${radiusPct}% at 50% 50%)` };
+  }
+  if (kind === "speed_zoom") {
+    const ramp = 1 - Math.pow(1 - p, 3);
+    const blur = Math.sin(p * Math.PI) * 5.5;
+    if (role === "out") {
+      const sc = 1 + ramp * 0.55;
+      return {
+        transform: `scale(${sc.toFixed(4)})`,
+        transformOrigin: "center center",
+        opacity: 1,
+        ...(blur > 0.2 ? { filter: `blur(${blur.toFixed(2)}px)` } : {}),
+      };
+    }
+    const sc = 1.38 - ramp * 0.38;
+    return {
+      transform: `scale(${sc.toFixed(4)})`,
+      transformOrigin: "center center",
+      opacity: Math.min(1, p * 2.2),
+      ...(blur > 0.2 ? { filter: `blur(${blur.toFixed(2)}px)` } : {}),
+    };
+  }
+  if (kind === "match_dissolve") {
+    if (role === "out") return { opacity: 1 };
+    const sc = 1.03 - e * 0.03;
+    return {
+      opacity: e,
+      transform: `scale(${sc.toFixed(4)})`,
+      transformOrigin: "center center",
+    };
   }
   if (kind === "dissolve" || kind === "luma_fade" || kind === "light_leak") {
     if (role === "out") return { opacity: 1 };

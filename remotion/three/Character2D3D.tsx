@@ -23,6 +23,8 @@ import {
   OUTLINE_PAD,
   ShadingContext,
   Shape2DPart,
+  Torso2DPart,
+  type TorsoVariant,
 } from "./CharacterAppearanceLayers";
 
 /** Hollow spectacle rim + subtle translucent glass tint so eyes, pupils, and blinks remain visible through glasses. */
@@ -724,7 +726,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     leftProp: leftPropStyle,
   });
   const base = ROLE_COLORS[spec.role];
-  const skin = ap?.facialFeatures?.skinTone ?? spec.palette?.skin ?? base.skin;
+  const baseSkin = ap?.facialFeatures?.skinTone ?? spec.palette?.skin ?? base.skin;
+  const skin = state.fx === "rage_purple" ? "#8B3FBF" : baseSkin;
   const hairColor = ap?.hairStyle?.color ?? spec.palette?.hair ?? base.hair;
   const outfit = ap?.upperClothing?.color ?? spec.palette?.outfit ?? base.outfit;
   const isJacketUpper = Boolean(
@@ -796,7 +799,18 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const torsoShear = useMemo(() => new THREE.Matrix4().makeShear(0, 0, shearK, 0, 0, 0), [shearK]);
   const shoulderShift = shearK * 0.82;
   const body = bodyProportions(spec.build, actorId ?? spec.id ?? spec.role);
-  const shoulderX = (body.torsoW / 2 + 0.02) * bodySX;
+  const isFeminineTorso = Boolean(
+    ap?.facialFeatures?.eyelashes ||
+    ap?.upperClothing?.style === "dress" ||
+    ap?.lowerClothing?.style === "skirt",
+  );
+  const torsoVariant: TorsoVariant = isFeminineTorso
+    ? "feminine"
+    : spec.build === "stocky"
+      ? "stocky"
+      : "athletic";
+  const shoulderEdge = torsoVariant === "feminine" ? 0.49 : torsoVariant === "stocky" ? 0.56 : 0.54;
+  const shoulderX = (body.torsoW * shoulderEdge) * bodySX;
   const headShift = shearK * 1.1;
 
   // Counter-rotate gravity-upright held items (documents, briefcases, scrolls, lanterns, tablets, vertical staffs/spears),
@@ -827,7 +841,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const leftWristRot = hasLeftGrip ? handWristAlignRot(-armLTotal + leftGrip.rotZ + pose.propLagRot * 0.85) : 0;
 
   const isHorizontal = state.action === "carried" || state.action === "lying";
-  const isSeated = state.action === "seated_slumped";
+  const isSeated = state.action === "seated_slumped" || state.action === "seated_perch" || state.action === "seated_lounge";
   const baseElevation = spec.y ?? 0;
   const poseY = lieFlat
     ? lieHeight + 0.06
@@ -986,13 +1000,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           {/* Torso (z = 0.0) */}
           <group matrixAutoUpdate={false} matrix={torsoShear}>
           <group position={[0, 0.5, 0]} scale={[bodySX, 1, 1]}>
-            <Flat2DPart w={body.torsoW} h={1.06} r={0.24} color={rim.color} outline={false} castShadow={false} position={[rimX, 0, -0.012]} />
-            <Flat2DPart w={body.torsoW} h={1.06} r={0.24} color={outfit} />
-            {/* Subtle directional cel-shadow strip along right/bottom edge (matches top-left key light) */}
-            <mesh position={[body.torsoW * 0.34, -0.04, 0.002]}>
-              <planeGeometry args={[body.torsoW * 0.22, 0.86]} />
-              <meshBasicMaterial color="#1D1D1F" transparent opacity={0.09} depthWrite={false} />
-            </mesh>
+            <Torso2DPart torsoW={body.torsoW} h={1.06} variant={torsoVariant} color={outfit} rimColor={rim.color} rimX={rimX} />
             {isSuit && (
               <>
                 <Flat2DPart w={0.24} h={0.44} r={0.04} color="#F7F4EC" outline={false} position={[0, 0.24, 0.012]} />
@@ -1089,7 +1097,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               </>
             )}
             {/* Neck (cleanly spaced at z = +0.024: ahead of upperClothing [<=0.020], behind collars [>=0.027] and head [0.045]) */}
-            <Flat2DPart w={0.24} h={0.24} r={0.07} color={skin} position={[0, 0.56, 0.024]} />
+            <Flat2DPart w={torsoVariant === "feminine" ? 0.2 : 0.23} h={0.24} r={0.07} color={skin} position={[0, 0.56, 0.024]} />
           </group>
           </group>
 
@@ -1185,15 +1193,24 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               </group>
             )}
 
-            {/* Dynamic Hair & Headwear (hide hair whenever wearing covering headwear so hair never pokes through hats/helmets) */}
+            {/* Dynamic Hair & Headwear: only full-head enclosures hide hair completely; open hats keep side hair, bangs, and long locks visible underneath */}
             {ap?.hairStyle || ap?.headwear ? (
               <>
                 <group position={[0, 0.42 + pose.bodyLagY * 0.35, 0]} rotation={[0, 0, pose.headLagRot]}>
                   <group position={[0, -0.42, 0]}>
                     {ap.hairStyle && !(
                       ap.headwear &&
-                      !["none", "headband", "laurel-wreath", "cyber-visor"].includes(ap.headwear.style)
-                    ) && <DynamicHairLayer hairStyle={ap.hairStyle} fallbackColor={hairColor} />}
+                      ["hood", "headscarf", "hijab", "helmet", "visor-helmet", "kabuto"].includes(ap.headwear.style)
+                    ) && (
+                      <DynamicHairLayer
+                        hairStyle={ap.hairStyle}
+                        fallbackColor={hairColor}
+                        underHat={Boolean(
+                          ap.headwear &&
+                          !["none", "headband", "laurel-wreath", "cyber-visor"].includes(ap.headwear.style),
+                        )}
+                      />
+                    )}
                     {ap.headwear && <DynamicHeadwearLayer headwear={ap.headwear} fallbackColor={outfit} />}
                   </group>
                 </group>

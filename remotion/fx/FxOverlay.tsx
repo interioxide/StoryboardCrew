@@ -20,6 +20,8 @@ export type FxName =
 
 export type TransitionName =
   | "match_cut"
+  | "match_dissolve"
+  | "speed_zoom"
   | "character_wipe"
   | "zoom_through"
   | "shape_morph"

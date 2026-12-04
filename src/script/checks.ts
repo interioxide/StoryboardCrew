@@ -417,6 +417,17 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
       let longest = 0;
       for (let k = 1; k < bounds.length; k++) longest = Math.max(longest, bounds[k]! - bounds[k - 1]!);
       if (longest > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${longest.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
+      // Warn if focusSetPiece references a name not present in scene3d.setPieces.
+      const pieceNames = new Set((s.scene3d.setPieces ?? []).map(sp => sp.name));
+      const focusNames = [
+        ...(s.scene3d.focusSetPiece ? [s.scene3d.focusSetPiece] : []),
+        ...(s.scene3d.shots ?? []).flatMap(sh => (sh.focusSetPiece ? [sh.focusSetPiece] : [])),
+      ];
+      for (const fn of focusNames) {
+        if (!pieceNames.has(fn)) {
+          out.push(`scene ${s.id}: focusSetPiece "${fn}" does not match any setPieces[].name`);
+        }
+      }
       // Orbit cameras compress apparent horizontal spacing; warn if standing characters are packed < 2.4u apart.
       const sceneCams = [s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)];
       if (sceneCams.some(c => ORBIT_CAMERAS.has(c)) && (s.characters?.length ?? 0) >= 2) {

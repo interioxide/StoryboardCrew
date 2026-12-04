@@ -24,13 +24,14 @@ export const ActorActionSchema = z.enum([
   "seated_slumped", "carried", "lying",
   "sword_swing", "aim_weapon", "block_shield", "charge", "throw",
   "kneel", "bow_respect", "wave", "clap",
+  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "shake_panic", "hold_sign_up",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
 export const CharacterFxSchema = z.enum([
   "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
   "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines", "face_flush",
-  "musical_notes",
+  "musical_notes", "steam_ears", "rage_purple",
 ]);
 
 /** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
@@ -293,8 +294,40 @@ export const Prop3dSchema = z.object({
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin",
 ] as const;
+
+export const SetPiecePartAnimateSchema = z.object({
+  /** Smoothly shifts the part's base color toward `to` starting at `atPct`/`atWord` (e.g. cold steel → hot glow). */
+  colorShift: z.object({
+    to: hexColor,
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+    durationPct: z.number().min(0.02).max(1).optional(),
+  }).optional(),
+  /** Smoothly ramps emissive glow toward `to` starting at `atPct`/`atWord`. */
+  emissiveShift: z.object({
+    to: hexColor,
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+    durationPct: z.number().min(0.02).max(1).optional(),
+    intensity: z.number().min(0).max(2.5).optional(),
+  }).optional(),
+  /** Slides the part by local `delta` [dx, dy, dz] starting at `atPct`/`atWord` (e.g. closing rail gap, sliding caliper, falling coin). */
+  move: z.object({
+    delta: z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12), z.number().min(-12).max(12)]),
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+    durationPct: z.number().min(0.02).max(1).optional(),
+  }).optional(),
+  /** High-frequency tremor/vibration starting at `atPct`/`atWord` (e.g. groaning steel, rattling car, quake). */
+  vibrate: z.object({
+    amp: z.number().min(0.005).max(0.5),
+    freq: z.number().min(2).max(60).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+  }).optional(),
+});
 
 export const SetPiecePartSchema = z.object({
   shape: z.enum(SET_PIECE_SHAPES),
@@ -329,8 +362,12 @@ export const SetPiecePartSchema = z.object({
     freq: z.number().min(0.1).max(12),
     phase: z.number().min(-6.3).max(6.3).optional(),
   }).optional(),
-  /** Optional short label rendered on "sign" parts. */
+  /** Optional story-timed part animations (color/emissive heat shift, sliding delta, vibration). */
+  animate: SetPiecePartAnimateSchema.optional(),
+  /** Optional short label rendered on "sign" parts (or curved rim legend on "coin" parts). */
   text: z.string().max(40).optional(),
+  /** Optional embossed relief motif rendered on "coin" parts. */
+  coinMotif: z.enum(["sol-invictus", "chi-rho", "generic"]).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
   points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
@@ -461,6 +498,7 @@ export const Camera3dSchema = z.enum([
   "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
   "snap-zoom", "crash-zoom", "zoom-out-shock", "dolly-zoom",
   "whip-pan", "whip-pan-right", "reaction-whip", "impact-shake",
+  "ground-skim", "macro-prop-orbit", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
   "static",
 ]);
 
@@ -471,6 +509,8 @@ export const Shot3dSchema = z.object({
   camera: Camera3dSchema,
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
   followTarget: z.string().min(1).max(32).optional(),
+  /** Named setPiece to frame (used by macro-prop-orbit and ground-skim). */
+  focusSetPiece: z.string().min(1).max(48).optional(),
 }).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
   message: "a shot needs exactly one of atPct or atWord",
 });
@@ -569,6 +609,8 @@ export const Scene3dSchema = z.object({
   camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
   focusDressing: z.number().int().min(0).max(15).optional(),
+  /** For cameras "macro-prop-orbit" / "ground-skim": name of a `setPieces` item to frame. */
+  focusSetPiece: z.string().min(1).max(48).optional(),
   /** Optional cinematic framing scale (tightens/widens lens FOV & distance). */
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
   /** Up to 4 cuts after the opening shot (`camera`/`shot`/`followTarget`); a new shot every 2–3 s. */
@@ -655,7 +697,7 @@ export const SceneSchema = z.object({
   characters: z.array(CharacterSpecSchema).max(32).optional(),
   camera: Camera2dSpecSchema.optional(),
   transition: z.enum([
-    "match_cut", "character_wipe", "zoom_through", "shape_morph", "iris",
+    "match_cut", "match_dissolve", "speed_zoom", "character_wipe", "zoom_through", "shape_morph", "iris",
     "dissolve", "fade", "smash_cut", "whip_pan", "object_wipe", "light_leak", "luma_fade", "cut_on_action",
     "slide_left", "slide_right", "slide_up", "slide_down",
   ]).optional(),

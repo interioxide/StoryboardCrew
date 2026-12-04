@@ -578,3 +578,52 @@ test("prop-aware arm posture bends elbows naturally for weapons, shields, docume
   expect(clapWithProp.armRRot).toBeCloseTo(clapNoProp.armRRot, 5);
   expect(clapWithProp.elbowRRot).toBeCloseTo(clapNoProp.elbowRRot, 5);
 });
+
+test("physical acting poses (crouch_inspect, seated_perch, seated_lounge, work_tool, shake_panic, hold_sign_up) and comic FX schemas", async () => {
+  const { ActorActionSchema, CharacterFxSchema } = await import("../../src/script/scriptJson.js");
+  const newActions = [
+    "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "shake_panic", "hold_sign_up",
+  ] as const;
+  for (const act of newActions) {
+    expect(ActorActionSchema.safeParse(act).success).toBe(true);
+    const st = evaluateActor3d(
+      { role: "worker", expression: "neutral", action: act, prop: "none", position: "center" },
+      30,
+      90,
+      30,
+    );
+    const pose = evaluateActorPose(st, 1.0, false, undefined, 1, undefined, { actorId: "act-test" });
+    expect(Number.isFinite(pose.bodyOffsetY)).toBe(true);
+    expect(Number.isFinite(pose.torsoTiltZ)).toBe(true);
+    expect(Number.isFinite(pose.legLRot)).toBe(true);
+  }
+
+  // crouch_inspect drops hips and bends knees with a subtle grounded torso lean
+  const stCrouch = evaluateActor3d({ role: "worker", expression: "curious", action: "crouch_inspect", prop: "none", position: "center" }, 30, 90, 30);
+  const pCrouch = evaluateActorPose(stCrouch, 1.0, false, undefined, 1, undefined, { actorId: "c1" });
+  expect(pCrouch.bodyOffsetY).toBeLessThan(-0.08);
+  expect(Math.abs(pCrouch.torsoTiltZ)).toBeGreaterThan(0.05);
+  expect(Math.abs(pCrouch.torsoTiltZ)).toBeLessThan(0.25);
+  expect(pCrouch.kneeLRot).toBeLessThan(-0.4);
+
+  // seated_perch dangles legs over time
+  const stPerch = evaluateActor3d({ role: "worker", expression: "neutral", action: "seated_perch", prop: "none", position: "center" }, 30, 90, 30);
+  const pPerchA = evaluateActorPose(stPerch, 0.2, false, undefined, 1, undefined, { actorId: "p1" });
+  const pPerchB = evaluateActorPose(stPerch, 0.9, false, undefined, 1, undefined, { actorId: "p1" });
+  expect(pPerchA.legLRot).not.toBeCloseTo(pPerchB.legLRot, 2);
+
+  // shake_panic produces rapid headShakeX jitter
+  const stShake = evaluateActor3d({ role: "citizen", expression: "scared", action: "shake_panic", prop: "none", position: "center" }, 30, 90, 30);
+  const pShake = evaluateActorPose(stShake, 0.035, false, undefined, 1, undefined, { actorId: "s1" });
+  expect(Math.abs(pShake.headShakeX)).toBeGreaterThan(0.02);
+
+  // hold_sign_up raises both arms high
+  const stSign = evaluateActor3d({ role: "citizen", expression: "happy", action: "hold_sign_up", prop: "none", position: "center" }, 30, 90, 30);
+  const pSign = evaluateActorPose(stSign, 1.0, false, undefined, 1, undefined, { actorId: "sg1" });
+  expect(pSign.armLRot).toBeLessThan(-0.9);
+  expect(pSign.armRRot).toBeGreaterThan(0.9);
+
+  // New comic emotion FX validate cleanly
+  expect(CharacterFxSchema.safeParse("steam_ears").success).toBe(true);
+  expect(CharacterFxSchema.safeParse("rage_purple").success).toBe(true);
+});

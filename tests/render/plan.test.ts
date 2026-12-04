@@ -211,3 +211,48 @@ test("revealAtWord lands the template reveal, its pop and the [reveal] ding on t
   const last = buildPlan(script, DEFAULT_STYLE, audio, null).scenes[i]!;
   expect(last.revealFrames[0]).toBe(Math.min(Math.round(((audio[i]!.words.length - 1) * 0.4) * 30), last.durationFrames - 1));
 });
+
+test("resolveShotTimes resolves atWord inside setPieces part animate and evaluateSetPiecePartAnimate interpolates smoothly", async () => {
+  const { resolveShotTimes } = await import("../../src/render/plan.js");
+  const { SetPiecePartSchema } = await import("../../src/script/scriptJson.js");
+  const { evaluateSetPiecePartAnimate } = await import("../../remotion/lib/setPieceAnim.js");
+
+  const part = SetPiecePartSchema.parse({
+    shape: "box",
+    size: [0.3, 0.2, 4],
+    color: "#607080",
+    animate: {
+      colorShift: { to: "#FF4080", atWord: 1, durationPct: 0.4 },
+      emissiveShift: { to: "#FFE14D", atWord: 1, durationPct: 0.4, intensity: 1.2 },
+      move: { delta: [0, 0.5, -1.0], atWord: 2, durationPct: 0.25 },
+      vibrate: { amp: 0.04, freq: 30, atWord: 2 },
+    },
+  });
+
+  const resolved = resolveShotTimes(
+    { setPieces: [{ name: "hot-rail", pos: [0, 0, 0], parts: [part] }] },
+    [{ startMs: 0 }, { startMs: 1000 }, { startMs: 2000 }],
+    91,
+    30,
+  );
+  const animPart = resolved.setPieces![0]!.parts[0]!;
+  expect(animPart.animate!.colorShift!.atWord).toBeUndefined();
+  expect(animPart.animate!.colorShift!.atPct).toBeCloseTo(30 / 90, 4);
+  expect(animPart.animate!.move!.atPct).toBeCloseTo(60 / 90, 4);
+
+  // Before trigger: base color, zero emissive, zero offset
+  const before = evaluateSetPiecePartAnimate(animPart, 0.1, 0.3);
+  expect(before.color).toBe("#607080");
+  expect(before.colorShifted).toBe(false);
+  expect(before.emissiveIntensity).toBe(0);
+  expect(before.offset).toEqual([0, 0, 0]);
+
+  // After completion: target color/emissive, full move delta + active vibration
+  const after = evaluateSetPiecePartAnimate(animPart, 0.95, 2.85);
+  expect(after.color.toLowerCase()).toBe("#ff4080");
+  expect(after.colorShifted).toBe(true);
+  expect(after.emissive?.toLowerCase()).toBe("#ffe14d");
+  expect(after.emissiveIntensity).toBeCloseTo(1.2, 3);
+  expect(after.offset[1]).toBeGreaterThan(0.45);
+  expect(after.offset[2]).toBeLessThan(-0.95);
+});

@@ -90,12 +90,21 @@ export function resolveReactionTimes(
   });
 }
 
-/** Resolves each scene3d shot's, vfx's, and animal reaction's `atWord` to `atPct` at the word's start. */
+type WordTimed = { atPct?: number; atWord?: number };
+type PartAnimateLike = {
+  colorShift?: WordTimed;
+  emissiveShift?: WordTimed;
+  move?: WordTimed;
+  vibrate?: WordTimed;
+};
+
+/** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
 export function resolveShotTimes<
   T extends {
-    shots?: { atPct?: number; atWord?: number }[];
-    vfx?: { atPct?: number; atWord?: number }[];
-    animals?: { reactions?: { atPct?: number; atWord?: number }[] }[];
+    shots?: WordTimed[];
+    vfx?: WordTimed[];
+    animals?: { reactions?: WordTimed[] }[];
+    setPieces?: { parts: { animate?: PartAnimateLike }[] }[];
   },
 >(
   scene3d: T,
@@ -103,34 +112,40 @@ export function resolveShotTimes<
   durationFrames: number,
   fps: number,
 ): T {
+  const hasAnimWord = (an: PartAnimateLike | undefined) =>
+    Boolean(
+      an &&
+      (an.colorShift?.atWord !== undefined ||
+        an.emissiveShift?.atWord !== undefined ||
+        an.move?.atWord !== undefined ||
+        an.vibrate?.atWord !== undefined),
+    );
   const hasShotWords = Boolean(scene3d.shots?.some(s => s.atWord !== undefined));
   const hasVfxWords = Boolean(scene3d.vfx?.some(v => v.atWord !== undefined));
   const hasAnimalWords = Boolean(scene3d.animals?.some(a => a.reactions?.some(r => r.atWord !== undefined)));
-  if (!hasShotWords && !hasVfxWords && !hasAnimalWords) return scene3d;
+  const hasSetPieceWords = Boolean(scene3d.setPieces?.some(sp => sp.parts.some(pt => hasAnimWord(pt.animate))));
+  if (!hasShotWords && !hasVfxWords && !hasAnimalWords && !hasSetPieceWords) return scene3d;
   const wordToPct = (atWord: number): number => {
     if (words.length === 0) return 0;
     const w = words[Math.min(atWord, words.length - 1)]!;
     const f = (w.startMs / 1000) * fps;
     return Math.max(0, Math.min(1, f / Math.max(1, durationFrames - 1)));
   };
+  const resolveTimed = <U extends WordTimed>(item: U | undefined): U | undefined => {
+    if (!item || item.atWord === undefined) return item;
+    const { atWord, ...rest } = item;
+    return { ...rest, atPct: wordToPct(atWord) } as U;
+  };
   return {
     ...scene3d,
     ...(hasShotWords && scene3d.shots
       ? {
-          shots: scene3d.shots.map(sh => {
-            if (sh.atWord === undefined) return sh;
-            const { atWord, ...rest } = sh;
-            return { ...rest, atPct: wordToPct(atWord) };
-          }),
+          shots: scene3d.shots.map(sh => resolveTimed(sh)!),
         }
       : {}),
     ...(hasVfxWords && scene3d.vfx
       ? {
-          vfx: scene3d.vfx.map(v => {
-            if (v.atWord === undefined) return v;
-            const { atWord, ...rest } = v;
-            return { ...rest, atPct: wordToPct(atWord) };
-          }),
+          vfx: scene3d.vfx.map(v => resolveTimed(v)!),
         }
       : {}),
     ...(hasAnimalWords && scene3d.animals
@@ -139,10 +154,29 @@ export function resolveShotTimes<
             if (!a.reactions?.some(r => r.atWord !== undefined)) return a;
             return {
               ...a,
-              reactions: a.reactions.map(r => {
-                if (r.atWord === undefined) return r;
-                const { atWord, ...rest } = r;
-                return { ...rest, atPct: wordToPct(atWord) };
+              reactions: a.reactions.map(r => resolveTimed(r)!),
+            };
+          }),
+        }
+      : {}),
+    ...(hasSetPieceWords && scene3d.setPieces
+      ? {
+          setPieces: scene3d.setPieces.map(sp => {
+            if (!sp.parts.some(pt => hasAnimWord(pt.animate))) return sp;
+            return {
+              ...sp,
+              parts: sp.parts.map(pt => {
+                if (!hasAnimWord(pt.animate) || !pt.animate) return pt;
+                return {
+                  ...pt,
+                  animate: {
+                    ...pt.animate,
+                    ...(pt.animate.colorShift ? { colorShift: resolveTimed(pt.animate.colorShift) } : {}),
+                    ...(pt.animate.emissiveShift ? { emissiveShift: resolveTimed(pt.animate.emissiveShift) } : {}),
+                    ...(pt.animate.move ? { move: resolveTimed(pt.animate.move) } : {}),
+                    ...(pt.animate.vibrate ? { vibrate: resolveTimed(pt.animate.vibrate) } : {}),
+                  },
+                };
               }),
             };
           }),

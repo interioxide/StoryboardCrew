@@ -90,3 +90,27 @@ test("sceneTransitionStyle enforces zero alpha bleed, scale >= 1 on zoom_through
   expect(sceneTransitionStyle("object_wipe", "in", 0, w, h).clipPath).toBe("inset(0 0 0 100.00%)");
   expect(sceneTransitionStyle("object_wipe", "in", 1, w, h).clipPath).toBe("inset(0 0 0 0.00%)");
 });
+
+test("match_dissolve and speed_zoom transitions overlap cleanly without alpha bleed or scale < 1", () => {
+  const w = 1080, h = 1920;
+  expect(transitionFrames("match_dissolve", 30)).toBe(11);
+  expect(transitionFrames("speed_zoom", 30)).toBe(8);
+  expect(isOverlappingTransition("match_dissolve")).toBe(true);
+  expect(isOverlappingTransition("speed_zoom")).toBe(true);
+
+  for (const p of [0, 0.3, 0.5, 0.8, 1]) {
+    const mdOut = sceneTransitionStyle("match_dissolve", "out", p, w, h);
+    const mdIn = sceneTransitionStyle("match_dissolve", "in", p, w, h);
+    expect(mdOut.opacity).toBe(1);
+    const mdScale = Number(String(mdIn.transform).match(/scale\(([\d.]+)\)/)?.[1]);
+    expect(mdScale).toBeGreaterThanOrEqual(1);
+
+    const szOut = sceneTransitionStyle("speed_zoom", "out", p, w, h);
+    const szIn = sceneTransitionStyle("speed_zoom", "in", p, w, h);
+    expect(szOut.opacity).toBe(1);
+    const szOutScale = Number(String(szOut.transform).match(/scale\(([\d.]+)\)/)?.[1]);
+    const szInScale = Number(String(szIn.transform).match(/scale\(([\d.]+)\)/)?.[1]);
+    expect(szOutScale).toBeGreaterThanOrEqual(1);
+    expect(szInScale).toBeGreaterThanOrEqual(1);
+  }
+});
