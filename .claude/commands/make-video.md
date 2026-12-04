@@ -1,6 +1,6 @@
 ---
 description: Research, script and plan one explainer or original fiction video (unified Three.js 2D characters in 3D environments + offline geoMap), ending with a validated videos/<channel>/<slug>/script.json
-argument-hint: "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>] [--format 9:16|16:9] [--duration <seconds>] | --resume <slug>
+argument-hint: "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>] [--format 9:16|16:9] [--duration <seconds>] [--structure explainer|top-n|versus|mystery|then-vs-now] | --resume <slug>
 ---
 
 Arguments: `$ARGUMENTS`

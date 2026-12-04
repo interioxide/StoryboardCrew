@@ -20,5 +20,12 @@
     "hookSeconds": [1.0, 3.0],
     "narrationMaxSeconds": 58,
     "words": [75, 150]
+  },
+  "cta": { "midrollSubscribe": true, "midrollAtPct": [55, 75], "commentPrompt": true, "commentLabel": "Comment below" },
+  "sourceCredit": { "enabled": true, "label": "Source" },
+  "audienceLens": {
+    "region": "worldwide (United States first)",
+    "currency": { "code": "USD", "symbol": "$" },
+    "everydayComparisons": ["a cup of coffee", "a month's rent", "a new smartphone", "an hour at minimum wage"]
   }
 }

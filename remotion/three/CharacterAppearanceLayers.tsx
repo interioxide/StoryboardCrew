@@ -12,6 +12,132 @@ export const OUTLINE_PAD = 0.042;
 /** Z offset of a 2D part's ink silhouette behind its fill. Keep sibling outlined layers spaced by > |OUTLINE_Z| to prevent Z-fighting. */
 export const OUTLINE_Z = -0.004;
 
+export type TorsoVariant = "athletic" | "feminine" | "stocky";
+
+/**
+ * Anatomically sculpted 2D torso silhouette with sloped trapezius shoulders,
+ * natural chest-to-waist taper, and gentle hip curve (uniform `pad` for crisp ink outlines).
+ */
+export function makeTorsoShape(
+  torsoW: number,
+  h = 1.06,
+  variant: TorsoVariant = "athletic",
+  pad = 0,
+): THREE.Shape {
+  const hh = h / 2 + pad;
+  const neckW = torsoW * (variant === "feminine" ? 0.16 : 0.19) + pad * 0.6;
+  const shoulderW = torsoW * (variant === "feminine" ? 0.49 : variant === "stocky" ? 0.56 : 0.54) + pad;
+  const chestW = torsoW * (variant === "feminine" ? 0.47 : variant === "stocky" ? 0.55 : 0.51) + pad;
+  const waistW = torsoW * (variant === "feminine" ? 0.37 : variant === "stocky" ? 0.52 : 0.44) + pad;
+  const hipW = torsoW * (variant === "feminine" ? 0.50 : variant === "stocky" ? 0.53 : 0.48) + pad;
+
+  const yTop = hh;
+  const yShoulder = h * 0.37 + pad * 0.5;
+  const yChest = h * 0.14;
+  const yWaist = -h * 0.18;
+  const yBot = -hh;
+  const cornerR = 0.08 + pad * 0.5;
+
+  const s = new THREE.Shape();
+  // Start at top-center neckline
+  s.moveTo(0, yTop);
+  // Right trapezius slope from neck to rounded shoulder cap
+  s.bezierCurveTo(neckW * 1.15, yTop, shoulderW * 0.78, yTop - 0.03, shoulderW, yShoulder);
+  // Right deltoid / upper chest to ribcage
+  s.bezierCurveTo(shoulderW * 1.05, yShoulder - 0.12, chestW * 1.02, yChest + 0.08, chestW, yChest);
+  // Natural ribcage taper into waist
+  s.bezierCurveTo(chestW * 0.98, yChest - 0.14, waistW * 1.04, yWaist + 0.12, waistW, yWaist);
+  // Waist curve into hip & bottom hem
+  s.bezierCurveTo(waistW * 0.98, yWaist - 0.12, hipW * 1.02, yBot + cornerR + 0.06, hipW, yBot + cornerR);
+  s.quadraticCurveTo(hipW, yBot, hipW - cornerR, yBot);
+  // Slightly curved natural hem across bottom
+  s.quadraticCurveTo(0, yBot - 0.025, -hipW + cornerR, yBot);
+  // Left bottom corner & hip up to waist
+  s.quadraticCurveTo(-hipW, yBot, -hipW, yBot + cornerR);
+  s.bezierCurveTo(-hipW * 1.02, yBot + cornerR + 0.06, -waistW * 0.98, yWaist - 0.12, -waistW, yWaist);
+  // Left waist up to ribcage/chest
+  s.bezierCurveTo(-waistW * 1.04, yWaist + 0.12, -chestW * 0.98, yChest - 0.14, -chestW, yChest);
+  // Left chest up to rounded shoulder cap
+  s.bezierCurveTo(-chestW * 1.02, yChest + 0.08, -shoulderW * 1.05, yShoulder - 0.12, -shoulderW, yShoulder);
+  // Left trapezius slope back to top-center neckline
+  s.bezierCurveTo(-shoulderW * 0.78, yTop - 0.03, -neckW * 1.15, yTop, 0, yTop);
+  s.closePath();
+  return s;
+}
+
+/** Curved right-edge directional cel-shadow clipped to the sculpted torso contour. */
+function makeTorsoShadowShape(torsoW: number, h = 1.06, variant: TorsoVariant = "athletic"): THREE.Shape {
+  const shoulderW = torsoW * (variant === "feminine" ? 0.49 : variant === "stocky" ? 0.56 : 0.54);
+  const chestW = torsoW * (variant === "feminine" ? 0.47 : variant === "stocky" ? 0.55 : 0.51);
+  const waistW = torsoW * (variant === "feminine" ? 0.37 : variant === "stocky" ? 0.52 : 0.44);
+  const hipW = torsoW * (variant === "feminine" ? 0.50 : variant === "stocky" ? 0.53 : 0.48);
+
+  const yShoulder = h * 0.35;
+  const yChest = h * 0.14;
+  const yWaist = -h * 0.18;
+  const yBot = -h / 2 + 0.03;
+  const inset = torsoW * 0.18;
+
+  const s = new THREE.Shape();
+  s.moveTo(shoulderW * 0.72, yShoulder + 0.06);
+  s.quadraticCurveTo(shoulderW * 0.96, yShoulder + 0.02, shoulderW - 0.01, yShoulder - 0.02);
+  s.bezierCurveTo(shoulderW * 1.02, yShoulder - 0.12, chestW, yChest + 0.08, chestW - 0.01, yChest);
+  s.bezierCurveTo(chestW * 0.96, yChest - 0.14, waistW * 1.02, yWaist + 0.12, waistW - 0.01, yWaist);
+  s.bezierCurveTo(waistW * 0.98, yWaist - 0.12, hipW, yBot + 0.1, hipW - 0.04, yBot);
+  s.lineTo(hipW - inset, yBot);
+  s.bezierCurveTo(waistW - inset * 0.7, yWaist - 0.08, waistW - inset * 0.8, yWaist + 0.12, chestW - inset * 0.85, yChest);
+  s.quadraticCurveTo(shoulderW - inset * 0.9, yShoulder - 0.04, shoulderW * 0.72, yShoulder + 0.06);
+  s.closePath();
+  return s;
+}
+
+/** Sculpted anatomical 2D torso with uniform ink outline, rim light, and curved directional cel shading. */
+export const Torso2DPart: React.FC<{
+  torsoW: number;
+  h?: number;
+  variant?: TorsoVariant;
+  color: string;
+  rimColor?: string;
+  rimX?: number;
+  castShadow?: boolean;
+}> = ({ torsoW, h = 1.06, variant = "athletic", color, rimColor, rimX = -0.04, castShadow = true }) => {
+  const shading = React.useContext(ShadingContext);
+  const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
+  const fillGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShape(torsoW, h, variant, 0), 20), [torsoW, h, variant]);
+  const inkGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShape(torsoW, h, variant, OUTLINE_PAD), 20), [torsoW, h, variant]);
+  const shadowGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShadowShape(torsoW, h, variant), 16), [torsoW, h, variant]);
+
+  return (
+    <group>
+      {rimColor && (
+        <mesh geometry={fillGeo} position={[rimX, 0, -0.012]} castShadow={false}>
+          <meshBasicMaterial color={rimColor} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      <mesh geometry={inkGeo} position={[0, 0, OUTLINE_Z]} castShadow={false}>
+        <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
+      </mesh>
+      <mesh geometry={fillGeo} castShadow={castShadow}>
+        <meshStandardMaterial
+          color={color}
+          emissive={emissive}
+          emissiveIntensity={shading.emissiveIntensity}
+          roughness={0.78}
+          metalness={0.02}
+          side={THREE.DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
+      </mesh>
+      {/* Curved anatomical right-edge cel shadow matching top-left key light */}
+      <mesh geometry={shadowGeo} position={[0, 0, 0.002]} castShadow={false}>
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.11} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  );
+};
+
 export function makeRoundedRectShape(w: number, h: number, r: number): THREE.Shape {
   const hw = w / 2;
   const hh = h / 2;
@@ -302,11 +428,301 @@ function makeRuffCollarShape(): THREE.Shape {
   return s;
 }
 
+/** Soft rounded dome crown with side-swept parted bangs so female hairstyles never look like boxy male flat-tops. */
+function makeSweptBangsShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.45, -0.2);
+  s.quadraticCurveTo(-0.46, 0.16, 0, 0.17);
+  s.quadraticCurveTo(0.46, 0.16, 0.45, -0.2);
+  // Right side temple swoop curving up to a soft side-part notch
+  s.quadraticCurveTo(0.32, -0.09, 0.16, -0.02);
+  // Sweeping bangs across the forehead (stays cleanly above brows at y = -0.18)
+  s.quadraticCurveTo(-0.14, -0.13, -0.45, -0.2);
+  s.closePath();
+  return s;
+}
+
+/** Graceful curved ponytail swoosh extending visibly past the side of the head. */
+function makePonytailSwooshShape(len = 1): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.06);
+  s.quadraticCurveTo(0.24, 0.12, 0.28, -0.12 * len);
+  s.quadraticCurveTo(0.3, -0.44 * len, 0.16, -0.62 * len);
+  s.quadraticCurveTo(0.06, -0.42 * len, 0.08, -0.16 * len);
+  s.quadraticCurveTo(0.04, -0.02, -0.02, -0.02);
+  s.closePath();
+  return s;
+}
+
+const SWEPT_BANGS_SHAPE = makeSweptBangsShape();
+
+/** Soft center-parted curtain bangs framing both temples cleanly above the brows. */
+function makeCurtainBangsShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.46, -0.22);
+  s.quadraticCurveTo(-0.48, 0.16, 0, 0.18);
+  s.quadraticCurveTo(0.48, 0.16, 0.46, -0.22);
+  s.quadraticCurveTo(0.28, -0.14, 0.04, -0.02);
+  s.lineTo(0, 0.02);
+  s.lineTo(-0.04, -0.02);
+  s.quadraticCurveTo(-0.28, -0.14, -0.46, -0.22);
+  s.closePath();
+  return s;
+}
+
+/** Flowing untied long hair back silhouette flaring naturally past the shoulders with tapered tips. */
+function makeLongFlowingHairShape(len = 1, wavy = false): THREE.Shape {
+  const bot = -1.04 * len;
+  const bulge = wavy ? 0.62 : 0.56;
+  const s = new THREE.Shape();
+  s.moveTo(-0.46, 0.06);
+  s.quadraticCurveTo(-0.56, -0.28 * len, -bulge, -0.62 * len);
+  s.quadraticCurveTo(wavy ? -0.64 : -0.58, -0.88 * len, -0.44, bot);
+  s.quadraticCurveTo(-0.22, bot - (wavy ? 0.08 : 0.03), 0, bot + (wavy ? 0.03 : 0));
+  s.quadraticCurveTo(0.22, bot - (wavy ? 0.08 : 0.03), 0.44, bot);
+  s.quadraticCurveTo(wavy ? 0.64 : 0.58, -0.88 * len, bulge, -0.62 * len);
+  s.quadraticCurveTo(0.56, -0.28 * len, 0.46, 0.06);
+  s.quadraticCurveTo(0, 0.16, -0.46, 0.06);
+  s.closePath();
+  return s;
+}
+
+/** Chic short layered female pixie cut with soft asymmetrical swept fringe. */
+function makePixieHairShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.44, -0.16);
+  s.quadraticCurveTo(-0.46, 0.18, -0.04, 0.2);
+  s.quadraticCurveTo(0.46, 0.2, 0.44, -0.12);
+  s.quadraticCurveTo(0.28, -0.04, 0.12, -0.04);
+  s.quadraticCurveTo(-0.18, -0.12, -0.44, -0.16);
+  s.closePath();
+  return s;
+}
+
+/** Sculpted swept-up male pompadour wave silhouette. */
+function makePompadourShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.42, -0.06);
+  s.quadraticCurveTo(-0.48, 0.18, -0.24, 0.28);
+  s.quadraticCurveTo(0.14, 0.34, 0.46, 0.16);
+  s.quadraticCurveTo(0.48, 0.0, 0.42, -0.08);
+  s.quadraticCurveTo(0.16, -0.02, -0.12, -0.06);
+  s.quadraticCurveTo(-0.3, -0.09, -0.42, -0.06);
+  s.closePath();
+  return s;
+}
+
+/** Neat executive / gentleman side-parted male haircut. */
+function makeSidePartShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.43, -0.08);
+  s.quadraticCurveTo(-0.44, 0.16, -0.16, 0.19);
+  s.quadraticCurveTo(0.18, 0.22, 0.44, 0.08);
+  s.lineTo(0.43, -0.08);
+  s.quadraticCurveTo(0.3, -0.02, 0.22, 0.02);
+  s.quadraticCurveTo(0.0, -0.08, -0.43, -0.08);
+  s.closePath();
+  return s;
+}
+
+/** Close-cropped military / modern buzz cut hugging the rounded skull contour. */
+function makeBuzzCutShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.42, -0.08);
+  s.quadraticCurveTo(-0.42, 0.13, 0, 0.14);
+  s.quadraticCurveTo(0.42, 0.13, 0.42, -0.08);
+  s.quadraticCurveTo(0, -0.03, -0.42, -0.08);
+  s.closePath();
+  return s;
+}
+
+/** Full rounded cloud-silhouette natural afro framing the head. */
+function makeAfroShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.56, -0.22);
+  s.quadraticCurveTo(-0.68, 0.06, -0.5, 0.26);
+  s.quadraticCurveTo(-0.28, 0.42, 0, 0.4);
+  s.quadraticCurveTo(0.28, 0.42, 0.5, 0.26);
+  s.quadraticCurveTo(0.68, 0.06, 0.56, -0.22);
+  s.quadraticCurveTo(0.46, -0.34, 0.36, -0.22);
+  s.quadraticCurveTo(0.36, 0.02, 0, 0.02);
+  s.quadraticCurveTo(-0.36, 0.02, -0.36, -0.22);
+  s.quadraticCurveTo(-0.46, -0.34, -0.56, -0.22);
+  s.closePath();
+  return s;
+}
+
+/** Dramatic one-sided hairstyle sweeping heavily across one side of the forehead & cheek with tucked opposite side. */
+function makeSideSweptShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.44, -0.1);
+  s.quadraticCurveTo(-0.44, 0.16, -0.04, 0.2);
+  s.quadraticCurveTo(0.46, 0.22, 0.48, -0.18);
+  s.quadraticCurveTo(0.46, -0.36, 0.34, -0.32);
+  s.quadraticCurveTo(0.24, -0.14, 0.02, -0.06);
+  s.quadraticCurveTo(-0.24, -0.04, -0.44, -0.1);
+  s.closePath();
+  return s;
+}
+
+/** Iconic medium-short center-parted curtain hairstyle (swooping twin bangs framing both temples). */
+function makeCurtainsHairShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.48, -0.26);
+  s.quadraticCurveTo(-0.5, 0.16, -0.08, 0.22);
+  s.quadraticCurveTo(0, 0.18, 0.08, 0.22);
+  s.quadraticCurveTo(0.5, 0.16, 0.48, -0.26);
+  s.quadraticCurveTo(0.36, -0.28, 0.26, -0.14);
+  s.quadraticCurveTo(0.14, -0.02, 0, 0.06);
+  s.quadraticCurveTo(-0.14, -0.02, -0.26, -0.14);
+  s.quadraticCurveTo(-0.36, -0.28, -0.48, -0.26);
+  s.closePath();
+  return s;
+}
+
+const CURTAIN_BANGS_SHAPE = makeCurtainBangsShape();
+const PIXIE_HAIR_SHAPE = makePixieHairShape();
+const POMPADOUR_SHAPE = makePompadourShape();
+const SIDE_PART_SHAPE = makeSidePartShape();
+const BUZZ_CUT_SHAPE = makeBuzzCutShape();
+const AFRO_SHAPE = makeAfroShape();
+const SIDE_SWEPT_SHAPE = makeSideSweptShape();
+const CURTAINS_HAIR_SHAPE = makeCurtainsHairShape();
+
+/** Sculpted domed baseball cap crown (rounded dome hugging the head, flat bottom seam). */
+function makeCapCrownShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.44, -0.04);
+  s.quadraticCurveTo(-0.44, 0.28, 0, 0.29);
+  s.quadraticCurveTo(0.44, 0.28, 0.44, -0.04);
+  s.quadraticCurveTo(0, -0.09, -0.44, -0.04);
+  s.closePath();
+  return s;
+}
+
+/** Curved baseball cap visor bill sweeping naturally forward/right. */
+function makeCapBillShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.08, 0.02);
+  s.quadraticCurveTo(0.32, 0.06, 0.64, -0.05);
+  s.quadraticCurveTo(0.66, -0.11, 0.56, -0.13);
+  s.quadraticCurveTo(0.24, -0.07, -0.08, -0.06);
+  s.closePath();
+  return s;
+}
+
+/** Sculpted drooping wool beret silhouette tilting organically to one side. */
+function makeBeretShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.44, -0.02);
+  s.quadraticCurveTo(-0.6, 0.14, -0.34, 0.28);
+  s.quadraticCurveTo(0.06, 0.34, 0.46, 0.18);
+  s.quadraticCurveTo(0.56, 0.06, 0.44, -0.03);
+  s.quadraticCurveTo(0, -0.08, -0.44, -0.02);
+  s.closePath();
+  return s;
+}
+
+/** Classic tapered Victorian stovepipe top-hat crown (flares gently toward the top). */
+function makeTopHatCrownShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.34, 0);
+  s.lineTo(-0.4, 0.54);
+  s.quadraticCurveTo(0, 0.59, 0.4, 0.54);
+  s.lineTo(0.34, 0);
+  s.closePath();
+  return s;
+}
+
+/** Sweeping curved hat brim (curls subtly upward at the outer tips). */
+function makeCurvedBrimShape(halfW = 0.64, dip = 0.04): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-halfW, dip);
+  s.quadraticCurveTo(0, -dip * 1.4, halfW, dip);
+  s.quadraticCurveTo(halfW * 0.96, -dip - 0.06, 0, -dip * 2.2 - 0.04);
+  s.quadraticCurveTo(-halfW * 0.96, -dip - 0.06, -halfW, dip);
+  s.closePath();
+  return s;
+}
+
+/** Pinched crown for fedoras / wide-brim / cavalier hats. */
+function makePinchedCrownShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.4, 0);
+  s.quadraticCurveTo(-0.38, 0.32, -0.14, 0.34);
+  s.quadraticCurveTo(0, 0.27, 0.14, 0.34);
+  s.quadraticCurveTo(0.38, 0.32, 0.4, 0);
+  s.closePath();
+  return s;
+}
+
+/** Authentic 18th-century cocked tricorne silhouette with upturned folded side wings. */
+function makeTricorneShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.62, 0.04);
+  s.quadraticCurveTo(-0.38, 0.34, 0, 0.26);
+  s.quadraticCurveTo(0.38, 0.34, 0.62, 0.04);
+  s.quadraticCurveTo(0.42, -0.08, 0, -0.05);
+  s.quadraticCurveTo(-0.42, -0.08, -0.62, 0.04);
+  s.closePath();
+  return s;
+}
+
+/** Flowing curved plume feather for cavalier / feathered hats and turbans. */
+function makePlumeShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.quadraticCurveTo(0.18, 0.18, 0.36, 0.32);
+  s.quadraticCurveTo(0.28, 0.42, 0.1, 0.36);
+  s.quadraticCurveTo(-0.02, 0.22, -0.04, 0.04);
+  s.closePath();
+  return s;
+}
+
+/** Rounded domed soldier / tactical helmet with flared ear/neck rim. */
+function makeHelmetDomeShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.5, -0.1);
+  s.quadraticCurveTo(-0.48, 0.32, 0, 0.35);
+  s.quadraticCurveTo(0.48, 0.32, 0.5, -0.1);
+  s.quadraticCurveTo(0.36, -0.04, 0, -0.04);
+  s.quadraticCurveTo(-0.36, -0.04, -0.5, -0.1);
+  s.closePath();
+  return s;
+}
+
+/** Draped headscarf / hijab shawl silhouette curving smoothly around the head and shoulders. */
+function makeHijabDrapeShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.52, -0.78);
+  s.quadraticCurveTo(-0.54, -0.16, -0.48, 0.12);
+  s.quadraticCurveTo(-0.36, 0.24, 0, 0.24);
+  s.quadraticCurveTo(0.36, 0.24, 0.48, 0.12);
+  s.quadraticCurveTo(0.54, -0.16, 0.52, -0.78);
+  s.quadraticCurveTo(0, -0.88, -0.52, -0.78);
+  s.closePath();
+  return s;
+}
+
+const CAP_CROWN_SHAPE = makeCapCrownShape();
+const CAP_BILL_SHAPE = makeCapBillShape();
+const BERET_SHAPE = makeBeretShape();
+const TOP_HAT_CROWN_SHAPE = makeTopHatCrownShape();
+const TOP_HAT_BRIM_SHAPE = makeCurvedBrimShape(0.56, 0.045);
+const WIDE_HAT_BRIM_SHAPE = makeCurvedBrimShape(0.68, 0.05);
+const PINCHED_CROWN_SHAPE = makePinchedCrownShape();
+const TRICORNE_SHAPE = makeTricorneShape();
+const PLUME_SHAPE = makePlumeShape();
+const HELMET_DOME_SHAPE = makeHelmetDomeShape();
+const HIJAB_DRAPE_SHAPE = makeHijabDrapeShape();
+
 /** Dynamic modular hair layer (rendered at head crown [0, 0.78, 0.024]). */
 export const DynamicHairLayer: React.FC<{
   hairStyle: NonNullable<CharacterAppearanceSpec["hairStyle"]>;
   fallbackColor: string;
-}> = ({ hairStyle, fallbackColor }) => {
+  /** When true, suppresses tall above-crown volume (buns, topknots, spikes, pompadour/afro dome) so hair frames the face naturally under a hat without poking through the top. */
+  underHat?: boolean;
+}> = ({ hairStyle, fallbackColor, underHat = false }) => {
   const col = hairStyle.color ?? fallbackColor;
   const len = hairStyle.length ?? 1;
   const s = hairStyle.style;
@@ -316,8 +732,54 @@ export const DynamicHairLayer: React.FC<{
     <group position={[0, 0.78, 0.024]}>
       {s === "long" && (
         <>
-          <Flat2DPart w={0.94} h={0.86 * len} r={0.26} color={col} position={[0, -0.34 * len, -0.085]} />
-          <Flat2DPart w={0.86} h={0.3} r={0.15} color={col} position={[0, 0.02, 0]} />
+          <Shape2DPart shape={makeLongFlowingHairShape(len, false)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
+          <Flat2DPart w={0.13} h={0.56 * len} r={0.065} color={col} position={[-0.42, -0.34, -0.012]} />
+          <Flat2DPart w={0.13} h={0.56 * len} r={0.065} color={col} position={[0.42, -0.34, -0.012]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "long-layered" && (
+        <>
+          {/* Lush untied waist/chest-length layered hair with center-parted curtain bangs */}
+          <Shape2DPart shape={makeLongFlowingHairShape(len * 1.12, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
+          <Flat2DPart w={0.15} h={0.68 * len} r={0.075} color={col} position={[-0.43, -0.38, -0.012]} rotationZ={0.05} />
+          <Flat2DPart w={0.15} h={0.68 * len} r={0.075} color={col} position={[0.43, -0.38, -0.012]} rotationZ={-0.05} />
+          <Shape2DPart shape={CURTAIN_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "half-up" && (
+        <>
+          {/* Half-up gathered top knot with ribbon + untied flowing lower hair */}
+          <Shape2DPart shape={makeLongFlowingHairShape(len * 0.96, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
+          {!underHat && (
+            <>
+              <Flat2DPart w={0.3} h={0.22} r={0.11} color={col} position={[0, 0.22, -0.014]} />
+              <Flat2DPart w={0.22} h={0.05} r={0.025} color="#EF4444" outline={false} position={[0, 0.14, -0.004]} />
+            </>
+          )}
+          <Flat2DPart w={0.13} h={0.5 * len} r={0.065} color={col} position={[-0.42, -0.32, -0.012]} />
+          <Flat2DPart w={0.13} h={0.5 * len} r={0.065} color={col} position={[0.42, -0.32, -0.012]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "pixie" && (
+        <>
+          {/* Chic short layered female pixie cut with soft tapered temple wisps */}
+          <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[-0.41, -0.22, -0.008]} rotationZ={0.08} />
+          <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[0.41, -0.22, -0.008]} rotationZ={-0.08} />
+          <Shape2DPart shape={PIXIE_HAIR_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "side-braid" && (
+        <>
+          {/* Thick single woven braid draped over the right shoulder with diagonal braid segments + ribbon */}
+          <Flat2DPart w={0.18} h={0.86 * len} r={0.09} color={col} position={[0.45, -0.4 * len, -0.045]} rotationZ={0.08} />
+          {([-0.14, -0.3, -0.46, -0.62] as const).map((by, bi) => (
+            <Flat2DPart key={bi} w={0.12} h={0.018} r={0.009} color={INK} outline={false} position={[0.45 + bi * 0.01, by * len, -0.036]} rotationZ={bi % 2 === 0 ? 0.35 : -0.35} />
+          ))}
+          <Flat2DPart w={0.14} h={0.055} r={0.025} color="#EF4444" position={[0.48, -0.74 * len, -0.032]} />
+          <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "topknot" && (
@@ -326,21 +788,55 @@ export const DynamicHairLayer: React.FC<{
           <Flat2DPart w={0.14} h={0.28} r={0.05} color={col} outline={false} position={[-0.37, -0.14, -0.005]} />
           <Flat2DPart w={0.14} h={0.28} r={0.05} color={col} outline={false} position={[0.37, -0.14, -0.005]} />
           {/* Sculpted topknot bun + tie cord */}
-          <Flat2DPart w={0.22} h={0.24 * len} r={0.1} color={col} position={[0, 0.22, 0.004]} />
-          <Flat2DPart w={0.24} h={0.05} r={0.02} color="#E6B84C" outline={false} position={[0, 0.13, 0.008]} />
+          {!underHat && (
+            <>
+              <Flat2DPart w={0.22} h={0.24 * len} r={0.1} color={col} position={[0, 0.22, 0.004]} />
+              <Flat2DPart w={0.24} h={0.05} r={0.02} color="#E6B84C" outline={false} position={[0, 0.13, 0.008]} />
+            </>
+          )}
         </>
       )}
       {s === "braid" && (
         <>
-          <Flat2DPart w={0.86} h={0.3} r={0.15} color={col} position={[0, 0.02, 0]} />
-          <Flat2DPart w={0.16} h={0.82 * len} r={0.08} color={col} position={[-0.36, -0.38 * len, -0.06]} />
-          <Flat2DPart w={0.16} h={0.82 * len} r={0.08} color={col} position={[0.36, -0.38 * len, -0.06]} />
+          <Flat2DPart w={0.17} h={0.82 * len} r={0.085} color={col} position={[-0.45, -0.38 * len, -0.055]} rotationZ={-0.06} />
+          <Flat2DPart w={0.17} h={0.82 * len} r={0.085} color={col} position={[0.45, -0.38 * len, -0.055]} rotationZ={0.06} />
+          <Flat2DPart w={0.12} h={0.045} r={0.02} color="#E6B84C" outline={false} position={[-0.46, -0.68 * len, -0.04]} />
+          <Flat2DPart w={0.12} h={0.045} r={0.02} color="#E6B84C" outline={false} position={[0.46, -0.68 * len, -0.04]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "ponytail" && (
         <>
-          <Flat2DPart w={0.86} h={0.28} r={0.14} color={col} position={[0, 0.03, 0]} />
-          <Flat2DPart w={0.24} h={0.68 * len} r={0.11} color={col} position={[0.26, -0.22 * len, -0.08]} rotationZ={0.22} />
+          {/* Visible sweeping side ponytail extending cleanly outside the head silhouette + scrunchy tie */}
+          <Shape2DPart shape={makePonytailSwooshShape(len)} color={col} outlineScale={[1.14, 1.07]} castShadow={false} position={[0.38, 0.02, -0.06]} />
+          <Flat2DPart w={0.11} h={0.12} r={0.055} color="#EF4444" position={[0.41, 0.04, -0.045]} />
+          {/* Soft cheek-framing side locks + curved side-swept bangs */}
+          <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
+          <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[0.41, -0.26, -0.008]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "bun" && (
+        <>
+          {/* Full rounded high bun + golden hairband + soft cheek-framing strands + swept bangs */}
+          {!underHat && (
+            <>
+              <Flat2DPart w={0.4} h={0.34} r={0.17} color={col} position={[0, 0.25, -0.015]} />
+              <Flat2DPart w={0.32} h={0.05} r={0.025} color="#E6B84C" outline={false} position={[0, 0.14, -0.004]} />
+            </>
+          )}
+          <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
+          <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[0.41, -0.26, -0.008]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "pigtails" && (
+        <>
+          <Flat2DPart w={0.22} h={0.58 * len} r={0.11} color={col} position={[-0.48, -0.18 * len, -0.06]} rotationZ={-0.16} />
+          <Flat2DPart w={0.22} h={0.58 * len} r={0.11} color={col} position={[0.48, -0.18 * len, -0.06]} rotationZ={0.16} />
+          <Flat2DPart w={0.12} h={0.06} r={0.03} color="#EF4444" position={[-0.43, 0.02, -0.03]} />
+          <Flat2DPart w={0.12} h={0.06} r={0.03} color="#EF4444" position={[0.43, 0.02, -0.03]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "curly" && (
@@ -352,14 +848,18 @@ export const DynamicHairLayer: React.FC<{
       )}
       {s === "wavy" && (
         <>
-          <Flat2DPart w={0.94} h={0.64 * len} r={0.24} color={col} position={[0, -0.22 * len, -0.08]} />
-          <Flat2DPart w={0.88} h={0.32} r={0.16} color={col} position={[0, 0.04, 0]} />
+          <Shape2DPart shape={makeLongFlowingHairShape(len * 0.88, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.082]} />
+          <Flat2DPart w={0.15} h={0.48 * len} r={0.075} color={col} position={[-0.43, -0.32, -0.012]} rotationZ={0.06} />
+          <Flat2DPart w={0.15} h={0.48 * len} r={0.075} color={col} position={[0.43, -0.32, -0.012]} rotationZ={-0.06} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "bob" && (
         <>
-          <Flat2DPart w={0.96} h={0.56} r={0.22} color={col} position={[0, -0.16, -0.075]} />
-          <Flat2DPart w={0.88} h={0.3} r={0.15} color={col} position={[0, 0.04, 0]} />
+          <Flat2DPart w={1.04} h={0.64} r={0.26} color={col} position={[0, -0.22, -0.078]} />
+          <Flat2DPart w={0.14} h={0.44} r={0.07} color={col} position={[-0.42, -0.3, -0.012]} />
+          <Flat2DPart w={0.14} h={0.44} r={0.07} color={col} position={[0.42, -0.3, -0.012]} />
+          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
       {s === "tonsure" && (
@@ -372,9 +872,13 @@ export const DynamicHairLayer: React.FC<{
       {s === "spiky" && (
         <>
           <Flat2DPart w={0.86} h={0.28} r={0.12} color={col} position={[0, 0.04, 0]} />
-          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[-0.22, 0.18, 0.006]} rotationZ={0.3} />
-          <Flat2DPart w={0.16} h={0.3} r={0.04} color={col} position={[0, 0.22, 0.006]} />
-          <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[0.22, 0.18, 0.006]} rotationZ={-0.3} />
+          {!underHat && (
+            <>
+              <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[-0.22, 0.18, 0.006]} rotationZ={0.3} />
+              <Flat2DPart w={0.16} h={0.3} r={0.04} color={col} position={[0, 0.22, 0.006]} />
+              <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[0.22, 0.18, 0.006]} rotationZ={-0.3} />
+            </>
+          )}
         </>
       )}
       {s === "short" && (
@@ -393,6 +897,66 @@ export const DynamicHairLayer: React.FC<{
           <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.1, 0.01]} rotationZ={-0.06} />
           <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[-0.37, -0.13, -0.006]} />
           <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[0.37, -0.13, -0.006]} />
+        </>
+      )}
+      {s === "pompadour" && (
+        <>
+          {/* Sculpted swept-up classic/modern pompadour wave + tapered faded sides + sheen */}
+          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, -0.006]} />
+          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, -0.006]} />
+          {!underHat ? (
+            <>
+              <Shape2DPart shape={POMPADOUR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
+              <Flat2DPart w={0.34} h={0.03} r={0.015} color="#64748B" outline={false} position={[0.02, 0.18, 0.01]} rotationZ={-0.12} />
+            </>
+          ) : (
+            <Flat2DPart w={0.84} h={0.2} r={0.1} color={col} position={[0, 0.01, 0]} />
+          )}
+        </>
+      )}
+      {s === "side-part" && (
+        <>
+          {/* Neat gentleman / executive side-parted haircut with crisp part notch & tapered temples */}
+          <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[-0.38, -0.13, -0.006]} />
+          <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[0.38, -0.13, -0.006]} />
+          <Shape2DPart shape={SIDE_PART_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+          <Flat2DPart w={0.016} h={0.13} r={0.008} color={INK} outline={false} position={[0.22, 0.08, 0.01]} rotationZ={0.2} />
+        </>
+      )}
+      {s === "buzz" && (
+        <>
+          {/* Ultra-short military / modern buzz cut hugging the rounded upper skull */}
+          <Shape2DPart shape={BUZZ_CUT_SHAPE} color={col} outlineScale={[1.05, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "afro" && (
+        <>
+          {/* Full rounded natural afro framing the head cleanly (or cozy side curls when wearing a hat) */}
+          {!underHat ? (
+            <Shape2DPart shape={AFRO_SHAPE} color={col} outlineScale={[1.05, 1.07]} castShadow={false} position={[0, 0.02, -0.012]} />
+          ) : (
+            <>
+              <Flat2DPart w={0.26} h={0.38} r={0.13} color={col} position={[-0.42, -0.14, -0.02]} />
+              <Flat2DPart w={0.26} h={0.38} r={0.13} color={col} position={[0.42, -0.14, -0.02]} />
+              <Flat2DPart w={0.88} h={0.22} r={0.1} color={col} position={[0, 0.01, 0]} />
+            </>
+          )}
+        </>
+      )}
+      {s === "side-swept" && (
+        <>
+          {/* One-sided asymmetric hairstyle sweeping across the right temple/cheek with tucked left side */}
+          <Flat2DPart w={0.18} h={0.62 * len} r={0.09} color={col} position={[0.42, -0.34 * len, -0.055]} rotationZ={0.06} />
+          <Flat2DPart w={0.09} h={0.22} r={0.04} color={col} outline={false} position={[-0.38, -0.13, -0.006]} />
+          <Shape2DPart shape={SIDE_SWEPT_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
+        </>
+      )}
+      {s === "curtains" && (
+        <>
+          {/* Iconic center-parted curtain hairstyle with swooping twin temple locks */}
+          <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[-0.42, -0.26, -0.016]} rotationZ={0.08} />
+          <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[0.42, -0.26, -0.016]} rotationZ={-0.08} />
+          <Shape2DPart shape={CURTAINS_HAIR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
     </group>
@@ -462,10 +1026,15 @@ export const DynamicHeadwearLayer: React.FC<{
       )}
       {s === "salakot" && (
         <>
-          {/* Traditional Filipino salakot wide-brim domed hat with silver/gold spire finial */}
-          <Flat2DPart w={0.06} h={0.18} r={0.02} color={trim} position={[0, 0.44, 0]} />
+          {/* Traditional Filipino salakot wide-brim domed hat with woven ribs and silver/gold spire finial */}
+          <Flat2DPart w={0.055} h={0.2} r={0.02} color={trim} position={[0, 0.45, 0]} />
+          <Flat2DPart w={0.14} h={0.07} r={0.035} color={trim} position={[0, 0.36, 0.004]} />
           <Shape2DPart shape={salakotCone} color={col} position={[0, -0.06, 0.006]} outlineScale={[1.05, 1.1]} />
-          <Flat2DPart w={0.22} h={0.06} r={0.02} color={trim} outline={false} position={[0, 0.06, 0.012]} />
+          {/* Subtle woven radial ribs */}
+          <Flat2DPart w={0.014} h={0.38} r={0.007} color={INK} outline={false} position={[-0.22, 0.14, 0.01]} rotationZ={-0.68} />
+          <Flat2DPart w={0.014} h={0.42} r={0.007} color={INK} outline={false} position={[0, 0.16, 0.01]} />
+          <Flat2DPart w={0.014} h={0.38} r={0.007} color={INK} outline={false} position={[0.22, 0.14, 0.01]} rotationZ={0.68} />
+          <Flat2DPart w={0.24} h={0.06} r={0.025} color={trim} outline={false} position={[0, 0.02, 0.012]} />
         </>
       )}
       {s === "laurel-wreath" && (
@@ -487,9 +1056,14 @@ export const DynamicHeadwearLayer: React.FC<{
       )}
       {s === "turban" && (
         <>
-          <Flat2DPart w={0.96} h={0.42} r={0.2} color={col} position={[0, 0.14, 0]} />
-          <Flat2DPart w={0.92} h={0.09} r={0.04} color={trim} outline={false} position={[0, 0.06, 0.005]} rotationZ={0.12} />
-          <Flat2DPart w={0.14} h={0.16} r={0.07} color={crest} position={[0, 0.18, 0.012]} />
+          {/* Layered folded cloth turban wraps + jeweled central aigrette brooch & plume */}
+          <Shape2DPart shape={PLUME_SHAPE} color={crest} position={[0.02, 0.24, -0.006]} outlineScale={[1.15, 1.12]} />
+          <Flat2DPart w={0.94} h={0.38} r={0.19} color={col} position={[0, 0.14, 0]} />
+          <Flat2DPart w={0.86} h={0.16} r={0.08} color={col} position={[-0.08, 0.08, 0.005]} rotationZ={0.18} />
+          <Flat2DPart w={0.86} h={0.16} r={0.08} color={col} position={[0.08, 0.08, 0.009]} rotationZ={-0.18} />
+          <Flat2DPart w={0.84} h={0.045} r={0.02} color={trim} outline={false} position={[0, 0.04, 0.012]} rotationZ={0.12} />
+          <Flat2DPart w={0.14} h={0.18} r={0.07} color={trim} position={[0, 0.16, 0.016]} />
+          <Flat2DPart w={0.08} h={0.1} r={0.04} color={crest} outline={false} position={[0, 0.16, 0.02]} />
         </>
       )}
       {s === "crown" && (
@@ -523,36 +1097,72 @@ export const DynamicHeadwearLayer: React.FC<{
           <Flat2DPart w={0.96} h={0.32} r={0.16} color={col} position={[0, 0.06, 0.004]} />
         </>
       )}
-      {(s === "tricorne" || s === "wide-brim" || s === "feathered-hat") && (
+      {(s === "headscarf" || s === "hijab") && (
         <>
+          {/* Sculpted draped headscarf / hijab flowing smoothly around the face and shoulders */}
+          <Shape2DPart shape={HIJAB_DRAPE_SHAPE} color={col} position={[0, -0.02, -0.075]} outlineScale={[1.05, 1.04]} />
+          <Flat2DPart w={0.92} h={0.22} r={0.11} color={col} position={[0, 0.08, 0.004]} />
+          <Flat2DPart w={0.86} h={0.036} r={0.018} color={trim} outline={false} position={[0, 0.02, 0.01]} />
+          {/* Draped chest fold under the chin */}
+          <Flat2DPart w={0.78} h={0.16} r={0.08} color={col} position={[0, -0.76, -0.018]} />
+          <Flat2DPart w={0.56} h={0.024} r={0.012} color={trim} outline={false} position={[0, -0.8, -0.012]} />
+        </>
+      )}
+      {s === "tricorne" && (
+        <>
+          {/* Authentic 18th-century cocked tricorne with gold edge braid & side cockade */}
+          <Shape2DPart shape={TRICORNE_SHAPE} color={col} position={[0, 0.01, 0.004]} outlineScale={[1.06, 1.14]} />
+          <Flat2DPart w={0.96} h={0.036} r={0.018} color={trim} outline={false} position={[0, 0.04, 0.01]} />
+          <Flat2DPart w={0.14} h={0.14} r={0.07} color={crest} position={[-0.26, 0.12, 0.014]} />
+          <Flat2DPart w={0.06} h={0.06} r={0.03} color={trim} outline={false} position={[-0.26, 0.12, 0.018]} />
+        </>
+      )}
+      {(s === "wide-brim" || s === "feathered-hat") && (
+        <>
+          {/* Sculpted pinched fedora / cavalier crown + sweeping curved brim + optional curved plume */}
           {s === "feathered-hat" && (
-            <Flat2DPart w={0.14} h={0.34} r={0.07} color={crest} position={[0.38, 0.24, -0.006]} rotationZ={-0.42} />
+            <Shape2DPart shape={PLUME_SHAPE} color={crest} position={[0.24, 0.16, -0.004]} outlineScale={[1.14, 1.1]} />
           )}
-          <Flat2DPart w={0.76} h={0.28} r={0.12} color={col} position={[0, 0.14, 0]} />
-          <Flat2DPart w={1.22} h={0.13} r={0.06} color={col} position={[0, -0.01, 0.008]} />
-          <Flat2DPart w={0.78} h={0.055} r={0.02} color={trim} outline={false} position={[0, 0.05, 0.012]} />
+          <Shape2DPart shape={PINCHED_CROWN_SHAPE} color={col} position={[0, 0.02, 0]} outlineScale={[1.07, 1.1]} />
+          <Flat2DPart w={0.76} h={0.065} r={0.02} color={trim} outline={false} position={[0, 0.06, 0.005]} />
+          <Shape2DPart shape={WIDE_HAT_BRIM_SHAPE} color={col} position={[0, 0.02, 0.009]} outlineScale={[1.04, 1.24]} />
         </>
       )}
       {s === "top-hat" && (
         <>
-          <Flat2DPart w={0.68} h={0.52} r={0.05} color={col} position={[0, 0.28, 0]} />
-          <Flat2DPart w={1.04} h={0.1} r={0.04} color={col} position={[0, 0.02, 0.008]} />
-          <Flat2DPart w={0.7} h={0.07} r={0.015} color={trim} outline={false} position={[0, 0.09, 0.012]} />
+          {/* Tapered Victorian stovepipe crown + silk ribbon & buckle + curved curled brim + sheen */}
+          <Shape2DPart shape={TOP_HAT_CROWN_SHAPE} color={col} position={[0, 0.01, 0]} outlineScale={[1.07, 1.06]} />
+          <Flat2DPart w={0.055} h={0.4} r={0.02} color="#F8FAFC" outline={false} position={[-0.2, 0.28, 0.005]} />
+          <Flat2DPart w={0.7} h={0.09} r={0.02} color={trim} outline={false} position={[0, 0.07, 0.007]} />
+          <Flat2DPart w={0.1} h={0.08} r={0.015} color="#E6B84C" position={[0, 0.07, 0.01]} />
+          <Shape2DPart shape={TOP_HAT_BRIM_SHAPE} color={col} position={[0, 0.02, 0.013]} outlineScale={[1.05, 1.25]} />
         </>
       )}
       {s === "beret" && (
-        <Flat2DPart w={0.96} h={0.24} r={0.12} color={col} position={[-0.06, 0.1, 0]} rotationZ={0.14} />
+        <>
+          {/* Sculpted drooping wool beret + classic top stem nib + snug headband */}
+          <Flat2DPart w={0.04} h={0.09} r={0.02} color={col} position={[-0.04, 0.3, -0.004]} rotationZ={0.18} />
+          <Shape2DPart shape={BERET_SHAPE} color={col} position={[0, 0.02, 0]} outlineScale={[1.06, 1.12]} />
+          <Flat2DPart w={0.82} h={0.045} r={0.02} color={trim} outline={false} position={[0, -0.01, 0.008]} />
+        </>
       )}
       {s === "cap" && (
         <>
-          <Flat2DPart w={0.86} h={0.32} r={0.16} color={col} position={[0, 0.04, 0]} />
-          <Flat2DPart w={0.48} h={0.1} r={0.04} color={col} position={[0.32, -0.06, 0.012]} />
+          {/* Sculpted 6-panel domed baseball cap + top button + curved swept visor bill */}
+          <Flat2DPart w={0.07} h={0.05} r={0.025} color={trim} position={[0, 0.31, -0.002]} />
+          <Shape2DPart shape={CAP_CROWN_SHAPE} color={col} position={[0, 0.02, 0]} outlineScale={[1.06, 1.12]} />
+          {/* Subtle crown panel seams */}
+          <Flat2DPart w={0.014} h={0.26} r={0.007} color={INK} outline={false} position={[-0.14, 0.14, 0.004]} rotationZ={-0.18} />
+          <Flat2DPart w={0.014} h={0.26} r={0.007} color={INK} outline={false} position={[0.14, 0.14, 0.004]} rotationZ={0.18} />
+          <Shape2DPart shape={CAP_BILL_SHAPE} color={col} position={[0.04, 0.0, 0.01]} outlineScale={[1.06, 1.2]} />
         </>
       )}
       {s === "helmet" && (
         <>
-          <Flat2DPart w={0.94} h={0.44} r={0.22} color={col} position={[0, 0.06, 0]} />
-          <Flat2DPart w={0.92} h={0.06} r={0.02} color={trim} outline={false} position={[0, -0.08, 0.01]} />
+          {/* Domed soldier / tactical helmet with flared neck rim, brow band & metallic highlight */}
+          <Shape2DPart shape={HELMET_DOME_SHAPE} color={col} position={[0, 0.02, 0]} outlineScale={[1.06, 1.1]} />
+          <Flat2DPart w={0.88} h={0.05} r={0.02} color={trim} outline={false} position={[0, -0.02, 0.008]} />
+          <Flat2DPart w={0.2} h={0.04} r={0.02} color="#F8FAFC" outline={false} position={[-0.18, 0.2, 0.008]} rotationZ={0.32} />
         </>
       )}
       {s === "visor-helmet" && (
@@ -568,6 +1178,187 @@ export const DynamicHeadwearLayer: React.FC<{
   );
 };
 
+/**
+ * Anatomically sculpted breastplate / cuirass silhouette:
+ * curved U-neckline, shoulder straps, scooped armholes, broad chest tapering to
+ * a narrow armored waist, and a classic pointed V-keel bottom edge.
+ */
+export function makeCuirassShape(torsoW: number, pad = 0): THREE.Shape {
+  const neckW = torsoW * 0.19 - pad * 0.35;
+  const strapW = torsoW * 0.38 + pad * 0.7;
+  const armW = torsoW * 0.44 + pad;
+  const chestW = torsoW * 0.49 + pad;
+  const waistW = torsoW * 0.39 + pad;
+
+  const yNeckCenter = 0.33 - pad * 0.4;
+  const yStrapTop = 0.45 + pad * 0.85;
+  const yArmTop = 0.39 + pad * 0.4;
+  const yArmBottom = 0.16;
+  const yWaist = -0.26;
+  const ySideHem = -0.34 - pad * 0.5;
+  const yPointHem = -0.44 - pad;
+
+  const s = new THREE.Shape();
+  // Top-center U-neckline dip
+  s.moveTo(0, yNeckCenter);
+  // Right neckline curving up to right armored shoulder strap
+  s.quadraticCurveTo(neckW * 0.95, yNeckCenter + 0.01, neckW, yStrapTop);
+  // Right shoulder strap top sloping outward
+  s.quadraticCurveTo((neckW + strapW) * 0.5, yStrapTop + 0.015, strapW, yArmTop);
+  // Scooped right armhole curving cleanly to broad chest flank
+  s.bezierCurveTo(armW * 0.96, yArmTop - 0.08, chestW * 1.02, yArmBottom + 0.09, chestW, yArmBottom);
+  // Broad chest tapering down to narrow armored waist
+  s.bezierCurveTo(chestW * 0.98, yArmBottom - 0.14, waistW * 1.05, yWaist + 0.12, waistW, yWaist);
+  // Waist curving to side hem and sweeping down to pointed V-keel bottom
+  s.quadraticCurveTo(waistW * 1.04, ySideHem + 0.03, waistW * 1.02, ySideHem);
+  s.quadraticCurveTo(waistW * 0.52, ySideHem - 0.06, 0, yPointHem);
+  // Mirror left half: pointed V-keel up to left side hem & waist
+  s.quadraticCurveTo(-waistW * 0.52, ySideHem - 0.06, -waistW * 1.02, ySideHem);
+  s.quadraticCurveTo(-waistW * 1.04, ySideHem + 0.03, -waistW, yWaist);
+  // Left waist up to broad chest flank
+  s.bezierCurveTo(-waistW * 1.05, yWaist + 0.12, -chestW * 0.98, yArmBottom - 0.14, -chestW, yArmBottom);
+  // Scooped left armhole up to left shoulder strap
+  s.bezierCurveTo(-chestW * 1.02, yArmBottom + 0.09, -armW * 0.96, yArmTop - 0.08, -strapW, yArmTop);
+  // Left shoulder strap back to U-neckline
+  s.quadraticCurveTo(-(neckW + strapW) * 0.5, yStrapTop + 0.015, -neckW, yStrapTop);
+  s.quadraticCurveTo(-neckW * 0.95, yNeckCenter + 0.01, 0, yNeckCenter);
+  s.closePath();
+  return s;
+}
+
+/** Curved diagonal metallic sheen + right-side contour shadow for sculpted cuirass volume. */
+function makeCuirassHighlightShape(torsoW: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-torsoW * 0.34, 0.32);
+  s.quadraticCurveTo(-torsoW * 0.16, 0.24, -torsoW * 0.04, 0.08);
+  s.quadraticCurveTo(-torsoW * 0.18, 0.14, -torsoW * 0.38, 0.18);
+  s.closePath();
+  return s;
+}
+
+function makeCuirassShadowShape(torsoW: number): THREE.Shape {
+  const chestW = torsoW * 0.48;
+  const waistW = torsoW * 0.38;
+  const s = new THREE.Shape();
+  s.moveTo(chestW * 0.58, 0.32);
+  s.quadraticCurveTo(chestW * 0.96, 0.24, chestW - 0.01, 0.15);
+  s.bezierCurveTo(chestW * 0.96, 0.02, waistW * 1.02, -0.14, waistW, -0.26);
+  s.quadraticCurveTo(waistW * 0.5, -0.37, 0.01, -0.43);
+  s.lineTo(0.01, -0.35);
+  s.quadraticCurveTo(waistW * 0.55, -0.28, waistW * 0.65, -0.18);
+  s.bezierCurveTo(chestW * 0.72, -0.02, chestW * 0.72, 0.14, chestW * 0.58, 0.32);
+  s.closePath();
+  return s;
+}
+
+/** Sculpted armored breastplate with V-keel, pectoral arcs, center metallic ridge, rivets, and gleam. */
+const Cuirass2DPart: React.FC<{
+  torsoW: number;
+  color: string;
+  trim: string;
+}> = ({ torsoW, color, trim }) => {
+  const shading = React.useContext(ShadingContext);
+  const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
+  const fillGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassShape(torsoW, 0), 20), [torsoW]);
+  const inkGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassShape(torsoW, OUTLINE_PAD * 0.68), 20), [torsoW]);
+  const hiGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassHighlightShape(torsoW), 12), [torsoW]);
+  const shGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassShadowShape(torsoW), 14), [torsoW]);
+
+  // Curved pectoral under-lines (left & right sculpted muscle-cuirass arcs)
+  const pecL = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-torsoW * 0.36, 0.14);
+    s.quadraticCurveTo(-torsoW * 0.2, 0.05, -0.025, 0.10);
+    s.quadraticCurveTo(-torsoW * 0.2, 0.085, -torsoW * 0.36, 0.165);
+    s.closePath();
+    return new THREE.ShapeGeometry(s, 12);
+  }, [torsoW]);
+  const pecR = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(torsoW * 0.36, 0.14);
+    s.quadraticCurveTo(torsoW * 0.2, 0.05, 0.025, 0.10);
+    s.quadraticCurveTo(torsoW * 0.2, 0.085, torsoW * 0.36, 0.165);
+    s.closePath();
+    return new THREE.ShapeGeometry(s, 12);
+  }, [torsoW]);
+
+  // Sculpted U-shaped neckline trim rim
+  const neckRim = useMemo(() => {
+    const nw = torsoW * 0.20;
+    const s = new THREE.Shape();
+    s.moveTo(-nw, 0.44);
+    s.quadraticCurveTo(-nw * 0.85, 0.31, 0, 0.30);
+    s.quadraticCurveTo(nw * 0.85, 0.31, nw, 0.44);
+    s.lineTo(nw - 0.04, 0.44);
+    s.quadraticCurveTo(nw * 0.7, 0.35, 0, 0.345);
+    s.quadraticCurveTo(-nw * 0.7, 0.35, -nw + 0.04, 0.44);
+    s.closePath();
+    return new THREE.ShapeGeometry(s, 14);
+  }, [torsoW]);
+
+  // Tapered center medial ridge (wider at chest, tapering cleanly into the V-keel point)
+  const ridgeGeo = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0.30);
+    s.lineTo(0.024, 0.12);
+    s.lineTo(0.012, -0.41);
+    s.lineTo(0, -0.43);
+    s.lineTo(-0.012, -0.41);
+    s.lineTo(-0.024, 0.12);
+    s.closePath();
+    return new THREE.ShapeGeometry(s);
+  }, []);
+
+  return (
+    <group position={[0, 0.02, 0.004]}>
+      <mesh geometry={inkGeo} position={[0, 0, OUTLINE_Z]} castShadow={false}>
+        <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
+      </mesh>
+      <mesh geometry={fillGeo} castShadow>
+        <meshStandardMaterial
+          color={color}
+          emissive={emissive}
+          emissiveIntensity={shading.emissiveIntensity}
+          roughness={0.42}
+          metalness={0.34}
+          side={THREE.DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
+      </mesh>
+      {/* Metallic specular gleam + right-side forged shadow */}
+      <mesh geometry={hiGeo} position={[0, 0, 0.003]} castShadow={false}>
+        <meshBasicMaterial color="#FFFBEB" transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={shGeo} position={[0, 0, 0.003]} castShadow={false}>
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.18} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Sculpted pectoral arcs */}
+      <mesh geometry={pecL} position={[0, 0, 0.005]} castShadow={false}>
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={pecR} position={[0, 0, 0.005]} castShadow={false}>
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Curved neckline trim & tapered center keel ridge */}
+      <mesh geometry={neckRim} position={[0, 0, 0.006]} castShadow={false}>
+        <meshStandardMaterial color={trim} roughness={0.35} metalness={0.45} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={ridgeGeo} position={[0, 0, 0.006]} castShadow={false}>
+        <meshStandardMaterial color={trim} roughness={0.35} metalness={0.45} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Forged brass strap rivets */}
+      {([-1, 1] as const).map(side => (
+        <mesh key={side} position={[side * torsoW * 0.28, 0.38, 0.007]} castShadow={false}>
+          <circleGeometry args={[0.028, 12]} />
+          <meshStandardMaterial color={trim} roughness={0.3} metalness={0.55} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+    </group>
+  );
+};
+
 /** Dynamic modular torso upper-clothing overlay (rendered inside torso group at [0, 0, 0.008]). */
 export const DynamicUpperClothingLayer: React.FC<{
   upper: NonNullable<CharacterAppearanceSpec["upperClothing"]>;
@@ -579,14 +1370,7 @@ export const DynamicUpperClothingLayer: React.FC<{
 
   return (
     <group position={[0, 0, 0.008]}>
-      {s === "cuirass" && (
-        <>
-          {/* Sculpted 16th-c. steel breastplate with center ridge and brass rivets */}
-          <Flat2DPart w={torsoW * 0.88} h={0.82} r={0.18} color={upper.color} position={[0, 0.04, 0.004]} />
-          <Flat2DPart w={0.045} h={0.72} r={0.015} color={trim} outline={false} position={[0, 0.04, 0.008]} />
-          <Flat2DPart w={torsoW * 0.82} h={0.06} r={0.02} color={trim} outline={false} position={[0, 0.36, 0.011]} />
-        </>
-      )}
+      {s === "cuirass" && <Cuirass2DPart torsoW={torsoW} color={upper.color} trim={trim} />}
       {s === "samurai-do" && (
         <>
           {/* Laced Sengoku lamellar armor plates (dō) + shoulder cords */}
@@ -678,6 +1462,34 @@ export const DynamicUpperClothingLayer: React.FC<{
           ))}
         </>
       )}
+      {s === "blouse" && (
+        <>
+          {/* Soft rounded scoop/V neckline + delicate placket & collar trim */}
+          <Flat2DPart w={0.24} h={0.14} r={0.07} color={sec} outline={false} position={[0, 0.39, 0.006]} />
+          <Flat2DPart w={0.035} h={0.68} r={0.015} color={trim} outline={false} position={[0, -0.02, 0.006]} />
+          <Flat2DPart w={torsoW * 0.92} h={0.045} r={0.015} color={trim} outline={false} position={[0, -0.44, 0.008]} />
+        </>
+      )}
+      {s === "dress" && (
+        <>
+          {/* Seamless bodice + scoop neckline + waist sash accent */}
+          <Flat2DPart w={0.26} h={0.15} r={0.075} color={sec} outline={false} position={[0, 0.38, 0.006]} />
+          <Flat2DPart w={torsoW * 0.96} h={0.1} r={0.03} color={upper.beltColor ?? trim} outline={false} position={[0, -0.34, 0.01]} />
+          <Flat2DPart w={0.12} h={0.08} r={0.04} color={sec} outline={false} position={[0, -0.34, 0.014]} />
+        </>
+      )}
+      {s === "filipiniana" && (
+        <>
+          {/* Iconic Philippine butterfly-sleeve terno / baro't saya */}
+          <Flat2DPart w={0.26} h={0.34} r={0.12} color={sec} position={[-(torsoW * 0.56), 0.34, -0.008]} rotationZ={0.38} />
+          <Flat2DPart w={0.26} h={0.34} r={0.12} color={sec} position={[torsoW * 0.56, 0.34, -0.008]} rotationZ={-0.38} />
+          {/* Decorative pañuelo / embroidered chest panel */}
+          <Flat2DPart w={0.34} h={0.28} r={0.08} color={sec} outline={false} position={[0, 0.24, 0.006]} />
+          <Flat2DPart w={0.22} h={0.045} r={0.015} color={trim} outline={false} position={[0, 0.26, 0.01]} />
+          <Flat2DPart w={0.16} h={0.04} r={0.015} color={trim} outline={false} position={[0, 0.16, 0.01]} />
+          <Flat2DPart w={torsoW * 0.94} h={0.07} r={0.02} color={upper.beltColor ?? trim} outline={false} position={[0, -0.38, 0.01]} />
+        </>
+      )}
 
       {/* Collar styles (torso z = 0.028..0.030, cleanly in front of neck at z = 0.024 with ink >= 0.027) */}
       {upper.collar === "ruff" && (
@@ -713,6 +1525,36 @@ export const DynamicUpperClothingLayer: React.FC<{
   );
 };
 
+/** Sculpted flowing cloak/cape silhouette: narrow at the shoulders, flaring gracefully into a gently scalloped billowing hem. */
+function makeCapeShape(torsoW: number): THREE.Shape {
+  const topW = torsoW * 0.54;
+  const botW = torsoW * 0.86;
+  const topY = 0.50;
+  const botY = -0.96;
+  const s = new THREE.Shape();
+  // Start at left shoulder clasp, arch softly across the neck
+  s.moveTo(-topW, topY);
+  s.quadraticCurveTo(0, topY + 0.06, topW, topY);
+  // Right outer edge flares smoothly outward from shoulder down to billowing hem
+  s.bezierCurveTo(
+    topW + 0.08, topY - 0.36,
+    botW - 0.04, botY + 0.42,
+    botW, botY,
+  );
+  // Softly scalloped 3-fold draped hem across the bottom
+  s.quadraticCurveTo(botW * 0.62, botY - 0.11, botW * 0.28, botY - 0.02);
+  s.quadraticCurveTo(0, botY - 0.09, -botW * 0.28, botY - 0.02);
+  s.quadraticCurveTo(-botW * 0.62, botY - 0.11, -botW, botY);
+  // Left outer edge tapers smoothly back up to left shoulder
+  s.bezierCurveTo(
+    -botW + 0.04, botY + 0.42,
+    -topW - 0.08, topY - 0.36,
+    -topW, topY,
+  );
+  s.closePath();
+  return s;
+}
+
 /** Dynamic modular outerwear layer (cape/sash/mantle/bandolier/pauldron/apron). */
 export const DynamicOuterwearLayer: React.FC<{
   outerwear: NonNullable<CharacterAppearanceSpec["outerwear"]>;
@@ -722,11 +1564,25 @@ export const DynamicOuterwearLayer: React.FC<{
   if (s === "none") return null;
   const col = outerwear.color;
   const trim = outerwear.trimColor ?? "#E6B84C";
+  const capeShape = useMemo(() => makeCapeShape(torsoW), [torsoW]);
 
   return (
     <group>
       {s === "cape" && (
-        <Flat2DPart w={torsoW * 1.38} h={1.58} r={0.16} color={col} position={[0, -0.26, -0.055]} />
+        <group position={[0, 0, -0.055]}>
+          <Shape2DPart shape={capeShape} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0, 0]} />
+          {/* Subtle vertical fabric drape folds near the outer flare */}
+          <mesh position={[-torsoW * 0.62, -0.36, 0.006]} rotation={[0, 0, -0.14]}>
+            <planeGeometry args={[0.028, 0.82]} />
+            <meshBasicMaterial color={INK} transparent opacity={0.18} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <mesh position={[torsoW * 0.62, -0.36, 0.006]} rotation={[0, 0, 0.14]}>
+            <planeGeometry args={[0.028, 0.82]} />
+            <meshBasicMaterial color={INK} transparent opacity={0.18} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          {/* Cloak collar/mantle trim band resting neatly across the shoulders */}
+          <Flat2DPart w={torsoW * 1.06} h={0.07} r={0.035} color={trim} outline={false} position={[0, 0.46, 0.008]} />
+        </group>
       )}
       {s === "sash" && (
         <Flat2DPart w={0.12} h={0.96} r={0.03} color={col} outline={false} position={[0.02, 0, 0.033]} rotationZ={-0.36} />
@@ -882,6 +1738,19 @@ export const DynamicLowerClothingLayer: React.FC<{
       </group>
     );
   }
+  if (s === "skirt") {
+    // Knee-length flared A-line / pleated skirt leaving lower legs and shoes visible below
+    const skirtH = isSeated ? 0.42 : 0.48;
+    const skirtShape = makeTrapezoidShape(torsoW * 0.92, torsoW * 1.16, skirtH);
+    return (
+      <group position={[0, 0.68, isSeated ? 0.006 : -0.014]}>
+        <Shape2DPart shape={skirtShape} color={lower.color} outlineScale={[1.07, 1.1]} />
+        <Flat2DPart w={0.016} h={skirtH * 0.72} r={0.008} color={INK} outline={false} position={[-torsoW * 0.2, -0.02, 0.01]} rotationZ={-0.12} />
+        <Flat2DPart w={0.016} h={skirtH * 0.72} r={0.008} color={INK} outline={false} position={[torsoW * 0.2, -0.02, 0.01]} rotationZ={0.12} />
+        <Flat2DPart w={torsoW * 1.06} h={0.044} r={0.015} color={trim} outline={false} position={[0, -skirtH / 2 + 0.045, 0.012]} />
+      </group>
+    );
+  }
   if (s === "armor-tassets") {
     return (
       <group position={[0, 0.8, -0.008]}>
@@ -1023,7 +1892,7 @@ export const DynamicWeaponLayer: React.FC<{
   return (
     <group scale={[sc, sc, 1]}>
       {s === "katana" && (
-        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -0.18]}>
+        <group position={[0.02, 0.16, 0]}>
           {/* Curved Japanese single-edged katana blade + round tsuba handguard + wrapped hilt */}
           <Shape2DPart shape={makeCurvedKatanaShape()} color={col} position={[0, 0, 0]} outlineScale={[1.25, 1.03]} />
           <Flat2DPart w={0.18} h={0.045} r={0.02} color="#E6B84C" position={[-0.02, -0.02, 0.005]} />
@@ -1031,7 +1900,7 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {s === "kampilan" && (
-        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -0.16]}>
+        <group position={[0, 0.21, 0]}>
           {/* Pre-colonial Philippine kampilan: flared blade with forked crocodile-jaw tip */}
           <Shape2DPart shape={makeKampilanBladeShape()} color={col} position={[0, -0.04, 0]} outlineScale={[1.24, 1.04]} />
           <Flat2DPart w={0.22} h={0.055} r={0.02} color="#E6B84C" position={[0, -0.06, 0.005]} />
@@ -1039,7 +1908,7 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {s === "kris" && (
-        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -0.16]}>
+        <group position={[0, 0.18, 0]}>
           {/* Traditional wavy Southeast Asian kris / keris blade */}
           <Shape2DPart shape={makeKrisBladeShape()} color={col} position={[0, -0.04, 0]} outlineScale={[1.24, 1.05]} />
           <Flat2DPart w={0.18} h={0.055} r={0.02} color="#E6B84C" position={[0, -0.05, 0.005]} />
@@ -1047,14 +1916,14 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {s === "rapier" && (
-        <group position={[0.04, 0.36, 0]} rotation={[0, 0, -0.14]}>
+        <group position={[0, 0.24, 0]}>
           <Flat2DPart w={0.04} h={0.98} r={0.015} color={col} position={[0, 0.36, 0]} />
           <Flat2DPart w={0.18} h={0.12} r={0.06} color="#E6B84C" position={[0, -0.12, 0.004]} />
           <Flat2DPart w={0.055} h={0.2} r={0.02} color={accent} position={[0, -0.24, 0]} />
         </group>
       )}
       {(s === "pike" || s === "spear" || s === "halberd") && (
-        <group position={[0.06, 0.3, 0]} rotation={[0, 0, -0.1]}>
+        <group position={[0, 0.24, 0]} rotation={[0, 0, -0.1]}>
           <Flat2DPart w={0.065} h={1.85} r={0.025} color={accent} position={[0, 0.25, 0]} />
           {s === "halberd" ? (
             <Shape2DPart shape={makeHalberdHeadShape()} color={col} position={[0, 1.18, 0.005]} outlineScale={[1.14, 1.1]} />
@@ -1064,32 +1933,33 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {(s === "matchlock" || s === "musket") && (
-        <group position={[0.16, 0.12, 0]} rotation={[0, 0, -0.55]}>
+        <group position={[0.02, 0.08, 0]} rotation={[0, 0, -0.55]}>
           <Shape2DPart shape={makeMusketStockShape()} color={accent} position={[0, 0.02, 0]} outlineScale={[1.18, 1.05]} />
           <Flat2DPart w={0.052} h={0.82} r={0.018} color={col} position={[0.01, 0.42, 0.005]} />
           <Flat2DPart w={0.09} h={0.045} r={0.015} color="#E6B84C" outline={false} position={[-0.03, -0.04, 0.008]} />
         </group>
       )}
       {s === "bow" && (
-        <group position={[0.08, 0.08, 0]}>
+        <group position={[0.01, 0, 0]}>
           <Shape2DPart shape={makeBowStaveShape()} color={accent} outlineScale={[1.16, 1.04]} />
           <Flat2DPart w={0.018} h={1.06} r={0.008} color="#E2E8F0" outline={false} position={[-0.055, 0, 0.004]} />
         </group>
       )}
       {s === "baton" && (
-        <group position={[0.05, 0.16, 0]} rotation={[0, 0, -0.35]}>
+        <group position={[0, 0.14, 0]}>
           <Flat2DPart w={0.07} h={0.54} r={0.035} color={accent} />
           <Flat2DPart w={0.09} h={0.07} r={0.03} color="#E6B84C" position={[0, 0.26, 0.004]} />
         </group>
       )}
       {s === "dagger" && (
-        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -0.25]}>
+        <group position={[0, 0.12, 0]}>
           <Flat2DPart w={0.05} h={0.36} r={0.02} color={col} position={[0, 0.14, 0]} />
           <Flat2DPart w={0.14} h={0.04} r={0.015} color="#E6B84C" position={[0, -0.04, 0.004]} />
+          <Flat2DPart w={0.05} h={0.16} r={0.02} color={accent} position={[0, -0.12, 0]} />
         </group>
       )}
       {s === "scroll" && (
-        <group position={[0.04, 0.12, 0]}>
+        <group position={[0.02, 0.16, 0]}>
           <Flat2DPart w={0.3} h={0.36} r={0.02} color="#F5EFE0" />
           <Flat2DPart w={0.36} h={0.065} r={0.03} color={accent} position={[0, 0.18, 0.005]} />
           <Flat2DPart w={0.36} h={0.065} r={0.03} color={accent} position={[0, -0.18, 0.005]} />
@@ -1098,20 +1968,21 @@ export const DynamicWeaponLayer: React.FC<{
         </group>
       )}
       {(s === "document" || s === "book") && (
-        <group position={[0.04, 0.12, 0]}>
+        <group position={[0.02, 0.13, 0]}>
           <Flat2DPart w={0.32} h={0.38} r={0.03} color={s === "book" ? accent : "#F5EFE0"} />
           <Flat2DPart w={0.22} h={0.04} r={0.01} color="#94A3B8" outline={false} position={[0, 0.06, 0.006]} />
           <Flat2DPart w={0.18} h={0.04} r={0.01} color="#94A3B8" outline={false} position={[0, -0.04, 0.006]} />
         </group>
       )}
       {(s === "crozier" || s === "scepter") && (
-        <group position={[0.06, 0.24, 0]}>
+        <group position={[0, 0.24, 0]}>
           <Flat2DPart w={0.06} h={s === "crozier" ? 1.65 : 0.72} r={0.025} color="#E6B84C" position={[0, s === "crozier" ? 0.2 : 0.18, 0]} />
           <Flat2DPart w={0.2} h={0.2} r={0.1} color="#FDE047" position={[0, s === "crozier" ? 1.06 : 0.56, 0.004]} />
         </group>
       )}
       {(s === "lantern" || s === "astrolabe") && (
-        <group position={[0.04, -0.14, 0]}>
+        <group position={[0, -0.16, 0]}>
+          <Flat2DPart w={0.1} h={0.08} r={0.03} color="#475569" position={[0, 0.15, -0.004]} />
           <Flat2DPart w={0.22} h={0.26} r={s === "astrolabe" ? 0.11 : 0.04} color={s === "lantern" ? "#FDE68A" : "#E6B84C"} />
         </group>
       )}
@@ -1121,7 +1992,7 @@ export const DynamicWeaponLayer: React.FC<{
         const sw = w - 0.04;
         const sh = h - 0.05;
         return (
-          <group position={[0.06, 0.12, 0]}>
+          <group position={[0.01, s === "smartphone" ? 0.06 : 0.1, 0]}>
             {/* Outer chassis / bezel */}
             <Flat2DPart w={w} h={h} r={0.03} color={s === "hologram-pad" ? "#0284C7" : "#1E293B"} />
             {/* Crisp display screen */}
@@ -1156,19 +2027,25 @@ export const DynamicWeaponLayer: React.FC<{
         );
       })()}
       {s === "laser-tool" && (
-        <group position={[0.1, 0.1, 0]} rotation={[0, 0, -0.35]}>
+        <group position={[0, 0.08, 0]}>
           <Flat2DPart w={0.1} h={0.38} r={0.04} color={col} />
           <Flat2DPart w={0.05} h={0.22} r={0.02} color="#38BDF8" outline={false} position={[0, 0.26, 0.004]} />
         </group>
       )}
-      {(s === "briefcase" || s === "gavel" || s === "quill") && (
-        <Flat2DPart
-          w={s === "briefcase" ? 0.42 : s === "gavel" ? 0.26 : 0.08}
-          h={s === "briefcase" ? 0.3 : s === "gavel" ? 0.14 : 0.36}
-          r={0.04}
-          color={accent}
-          position={[0.04, s === "briefcase" ? -0.16 : 0.12, 0]}
-        />
+      {s === "briefcase" && (
+        <group position={[0, -0.17, 0]}>
+          <Flat2DPart w={0.42} h={0.3} r={0.04} color={accent} />
+          <Flat2DPart w={0.17} h={0.075} r={0.03} color="#D4A373" position={[0, 0.17, -0.008]} />
+        </group>
+      )}
+      {s === "gavel" && (
+        <group position={[0, 0.14, 0]}>
+          <Flat2DPart w={0.075} h={0.38} r={0.02} color={accent} />
+          <Flat2DPart w={0.26} h={0.14} r={0.03} color={col} position={[0, 0.16, 0.008]} />
+        </group>
+      )}
+      {s === "quill" && (
+        <Flat2DPart w={0.08} h={0.36} r={0.04} color={accent} position={[0, 0.12, 0]} />
       )}
     </group>
   );
@@ -1184,7 +2061,7 @@ export const DynamicOffhandLayer: React.FC<{
   const trim = offhand.trimColor ?? "#E6B84C";
 
   return (
-    <group position={[-0.04, 0.02, 0.012]}>
+    <group position={[0, 0, 0]}>
       {s === "kalasag" && (
         <>
           {/* Pre-colonial Filipino rectangular carved wooden shield */}

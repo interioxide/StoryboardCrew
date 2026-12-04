@@ -1,7 +1,8 @@
 import type { ChannelConfig } from "../config/channel.js";
 import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
-import { type ParsedScript, narrationParts, computeNarrationHash } from "./scriptMd.js";
+import { showsData } from "../render/sources.js";
+import { type ParsedScript, type OnScreenKind, CTA_KINDS, ON_SCREEN_KINDS, narrationParts, computeNarrationHash } from "./scriptMd.js";
 import { ScriptJsonSchema, type VideoFormat, type VideoMode } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
@@ -73,6 +74,157 @@ export function parseBriefMode(briefMd: string | undefined): VideoMode | undefin
   return m ? (m[1]!.toLowerCase() as VideoMode) : undefined;
 }
 
+/** Story structures a brief can name with `Structure: <name>` (the scriptwriter's beat template). */
+export const STRUCTURES = ["explainer", "top-n", "versus", "mystery", "then-vs-now"] as const;
+export type Structure = (typeof STRUCTURES)[number];
+
+/** Parses optional `Structure: explainer | top-n | versus | mystery | then-vs-now` from brief.md. */
+export function parseBriefStructure(briefMd: string | undefined): Structure | undefined {
+  const raw = briefMd?.match(/^Structure:\s*(\S+)\s*$/im)?.[1]?.toLowerCase();
+  return (STRUCTURES as readonly string[]).includes(raw ?? "") ? (raw as Structure) : undefined;
+}
+
+/** Non-blocking: a `Structure:` line naming an unknown structure. */
+export function briefStructureWarnings(briefMd: string | undefined): string[] {
+  const raw = briefMd?.match(/^Structure:\s*(.*)$/im)?.[1]?.trim();
+  if (raw === undefined || parseBriefStructure(briefMd)) return [];
+  return [`brief.md Structure: "${raw}" is not one of ${STRUCTURES.join(", ")}`];
+}
+
+/** True when the target duration makes this a long-form video (chapters + periodic re-hooks). */
+export function isLongForm(targetDurationSeconds: number | undefined, styleBible?: StyleBible): boolean {
+  return targetDurationSeconds !== undefined && targetDurationSeconds >= (styleBible?.pacing.long_form_from_s ?? 120);
+}
+
+/**
+ * Non-blocking long-form checks: chapters must exist, and no stretch between re-hooks
+ * (hook → first chapter, chapter → chapter, last chapter → end) may run far past `rehook_every_s`.
+ * Times are estimated from word counts at the style bible's mean words-per-second.
+ */
+export function longFormWarnings(s: ParsedScript, ctx: { targetDurationSeconds?: number; styleBible?: StyleBible }): string[] {
+  if (!isLongForm(ctx.targetDurationSeconds, ctx.styleBible)) return [];
+  const [wLo, wHi] = ctx.styleBible?.pacing.words_per_second ?? [2.5, 3.0];
+  const wps = (wLo + wHi) / 2;
+  const [rLo, rHi] = ctx.styleBible?.pacing.rehook_every_s ?? [45, 60];
+  const spoken = (t: string) => words(parseTaggedNarration(t).spokenText).length;
+  if (!s.beats.some(b => b.chapter)) {
+    return [`long-form video (${ctx.targetDurationSeconds} s) has no chapters: put a "Chapter: <title>" line in the beat that opens each chapter (a new chapter every ${rLo}–${rHi} s)`];
+  }
+  const out: string[] = [];
+  const marks: { at: number; label: string }[] = [{ at: 0, label: "the hook" }];
+  let w = spoken(s.hook);
+  for (const b of s.beats) {
+    if (b.chapter) marks.push({ at: w / wps, label: `chapter "${b.chapter}" (${b.id})` });
+    w += spoken(b.text);
+  }
+  marks.push({ at: w / wps, label: "the end" });
+  const limit = rHi * 1.25; // word-count estimate: leave headroom before warning
+  for (let i = 1; i < marks.length; i++) {
+    const gap = marks[i]!.at - marks[i - 1]!.at;
+    if (gap > limit)
+      out.push(`about ${Math.round(gap)} s pass between ${marks[i - 1]!.label} and ${marks[i]!.label}; start a new chapter (re-hook) every ${rLo}–${rHi} s`);
+  }
+  return out;
+}
+
+export const MAX_TITLE_CARD_WORDS = 8;
+const MAX_ON_SCREEN_PER_BEAT = 3;
+const ON_SCREEN_MAX_WORDS: Record<OnScreenKind, number> = { pop: 6, list: 6, score: 8, label: 8 };
+const MAX_CTA_WORDS = 30;
+
+/** Errors in the script.md markup that isn't spoken: TitleCard, OnScreen and Cta lines. */
+export function scriptMarkupErrors(s: ParsedScript): string[] {
+  const errs: string[] = [];
+  if (s.titleCard && words(s.titleCard).length > MAX_TITLE_CARD_WORDS)
+    errs.push(`TitleCard is ${words(s.titleCard).length} words; limit ${MAX_TITLE_CARD_WORDS}`);
+  for (const b of s.beats) {
+    const items = b.onScreen ?? [];
+    if (items.length > MAX_ON_SCREEN_PER_BEAT) errs.push(`beat ${b.id} has ${items.length} OnScreen lines; limit ${MAX_ON_SCREEN_PER_BEAT}`);
+    for (const it of items) {
+      if (!it.kind) errs.push(`beat ${b.id}: OnScreen "${it.text}" needs a kind — write OnScreen: <${ON_SCREEN_KINDS.join("|")}>: <text>`);
+      else if (!it.text) errs.push(`beat ${b.id}: OnScreen ${it.kind} has no text`);
+      else if (words(it.text).length > ON_SCREEN_MAX_WORDS[it.kind])
+        errs.push(`beat ${b.id}: OnScreen ${it.kind} "${it.text}" is ${words(it.text).length} words; limit ${ON_SCREEN_MAX_WORDS[it.kind]}`);
+    }
+    if (b.cta !== undefined && !(CTA_KINDS as readonly string[]).includes(b.cta))
+      errs.push(`beat ${b.id}: Cta "${b.cta}" must be one of ${CTA_KINDS.join(", ")}`);
+  }
+  return errs;
+}
+
+/**
+ * Non-blocking: missing TitleCard, number pops that the beat never says, and calls to action
+ * that are missing, doubled, misplaced (subscribe outside channel.cta.midrollAtPct) or used in a Short.
+ */
+export function scriptMarkupWarnings(
+  s: ParsedScript,
+  ctx: { channel: ChannelConfig; targetDurationSeconds?: number; styleBible?: StyleBible },
+): string[] {
+  const out: string[] = [];
+  if (!s.titleCard) out.push(`hook has no "TitleCard:" line (3–${MAX_TITLE_CARD_WORDS} big words shown over the hook; see docs/HOOK_FORMULA.md)`);
+  const digits = (t: string) => t.replace(/,/g, "");
+  for (const b of s.beats) {
+    for (const it of b.onScreen ?? []) {
+      if (it.kind !== "pop" && it.kind !== "list" && it.kind !== "score") continue;
+      for (const n of it.text.match(/\d[\d,.]*\d|\d/g) ?? [])
+        if (!digits(b.text).includes(digits(n))) out.push(`beat ${b.id}: OnScreen ${it.kind} shows "${n}" but the beat never says it`);
+    }
+  }
+  const long = isLongForm(ctx.targetDurationSeconds, ctx.styleBible);
+  const cta = ctx.channel.cta;
+  const subs = s.beats.filter(b => b.cta === "subscribe");
+  const comments = s.beats.filter(b => b.cta === "comment");
+  for (const b of [...subs, ...comments]) {
+    const n = words(parseTaggedNarration(b.text).spokenText).length;
+    if (n > MAX_CTA_WORDS) out.push(`beat ${b.id} (Cta: ${b.cta}) is ${n} words; keep a call to action ≤ ${MAX_CTA_WORDS} words`);
+  }
+  if (!long) {
+    for (const b of subs) out.push(`beat ${b.id} is a subscribe call in a Short; Shorts end on the outro — drop it`);
+    return out;
+  }
+  if (subs.length > 1) out.push(`${subs.length} subscribe beats (${subs.map(b => b.id).join(", ")}); use one`);
+  if (comments.length > 1) out.push(`${comments.length} comment beats (${comments.map(b => b.id).join(", ")}); use one`);
+  if (cta.midrollSubscribe && subs.length === 0) out.push(`long-form video has no "Cta: subscribe" beat (channel.json cta.midrollSubscribe)`);
+  if (cta.commentPrompt && comments.length === 0) out.push(`long-form video has no "Cta: comment" beat (channel.json cta.commentPrompt)`);
+  const parts = [s.hook, ...s.beats.map(b => b.text), ...(s.outro ? [s.outro] : [])];
+  const total = countWords(parts);
+  const [lo, hi] = cta.midrollAtPct;
+  let before = countWords([s.hook]);
+  for (const b of s.beats) {
+    if (b.cta === "subscribe" && total > 0) {
+      const pct = Math.round((before / total) * 100);
+      if (pct < lo || pct > hi) out.push(`subscribe beat ${b.id} starts at ~${pct}% of the narration; place it at ${lo}–${hi}% (channel.json cta.midrollAtPct)`);
+    }
+    before += countWords([b.text]);
+  }
+  return out;
+}
+
+const MIN_ANGLE_CANDIDATES = 3;
+const MIN_ANGLE_QUESTIONS = 3;
+
+/**
+ * Non-blocking (docs/ANGLE_GUIDE.md): research.md should compare ≥ 3 angle candidates, name the covered angle,
+ * and list ≥ 3 viewer questions and scores for each candidate.
+ */
+export function researchAngleWarnings(researchMd: string): string[] {
+  const m = researchMd.match(/^## +Angle candidates\s*$([\s\S]*?)(?=^## +|(?![\s\S]))/m);
+  if (!m) return [`research.md has no "## Angle candidates" section (compare 3 angles; see docs/ANGLE_GUIDE.md)`];
+  const body = m[1]!;
+  const out: string[] = [];
+  if (!/^\s*Covered angle:\s*\S/im.test(body)) out.push(`research.md "## Angle candidates" has no "Covered angle:" line (what everyone already said)`);
+  const cands = body.split(/^### +/m).slice(1);
+  if (cands.length < MIN_ANGLE_CANDIDATES) out.push(`research.md compares ${cands.length} angle candidate(s); compare ${MIN_ANGLE_CANDIDATES}`);
+  for (const c of cands) {
+    const id = c.match(/^(\S+?):?\s/)?.[1] ?? "?";
+    const q = c.match(/^\s*Questions:\s*$([\s\S]*?)(?=^\s*\S+:\s|(?![\s\S]))/m)?.[1] ?? "";
+    const n = q.split("\n").filter(l => /^\s*-\s+\S/.test(l)).length;
+    if (n < MIN_ANGLE_QUESTIONS) out.push(`angle ${id} lists ${n} viewer question(s); list ${MIN_ANGLE_QUESTIONS}–5`);
+    if (!/^\s*Scores:/im.test(c)) out.push(`angle ${id} has no "Scores:" line (Curiosity, Audience, Information, Freshness)`);
+  }
+  return out;
+}
+
 /** Scales narration time & word limits when a video specifies a custom target duration (defaults to channel.json). */
 export function effectiveLimits(c: ChannelConfig, targetDurationSeconds?: number): { narrationMaxSeconds: number; words: [number, number] } {
   if (!targetDurationSeconds || targetDurationSeconds === 60) {
@@ -101,13 +253,13 @@ export function checkScriptMd(
 ): string[] {
   const c = ctx.channel;
   const isFiction = ctx.mode === "fiction";
-  const errs: string[] = [...checkHookText(s.hook)];
+  const errs: string[] = [...checkHookText(s.hook), ...scriptMarkupErrors(s)];
   const { words: [wMin, wMax] } = effectiveLimits(c, ctx.targetDurationSeconds);
   const n = countWords(narrationParts(s));
   if (n < wMin || n > wMax) errs.push(`narration is ${n} words; limit ${wMin}–${wMax}`);
   if (!isFiction) {
     for (const b of s.beats) {
-      if (b.sources.length === 0) errs.push(`beat ${b.id} has no sources`);
+      if (b.sources.length === 0 && !b.cta) errs.push(`beat ${b.id} has no sources`);
       errs.push(...sourcesInResearch(b.sources, `beat ${b.id}`, ctx.researchMd ?? ""));
     }
   }
@@ -175,6 +327,37 @@ export function checkScriptJson(
     if (targetDur === undefined) errs.push("16:9 videos need targetDurationSeconds (no 60 s default)");
   }
 
+  // TitleCard and OnScreen lines from script.md must reach the screen
+  if (md.titleCard && first.role === "hook") {
+    const tp = (first.templateProps ?? {}) as Record<string, unknown>;
+    const shown = ["title", "text", "label"].map(k => tp[k]).filter((v): v is string => typeof v === "string");
+    if (!shown.some(v => norm(v).toLowerCase() === norm(md.titleCard!).toLowerCase()))
+      errs.push(`scene ${first.id} (hook): templateProps.title must show the script.md TitleCard "${md.titleCard}"`);
+  }
+  for (const b of md.beats) {
+    for (const it of b.onScreen ?? []) {
+      if (!it.kind) continue;
+      const found = d.scenes.some(sc => (sc.onScreen ?? []).some(o => o.kind === it.kind && norm(o.text).toLowerCase() === norm(it.text).toLowerCase()));
+      if (!found) errs.push(`scenes: script.md OnScreen ${it.kind} "${it.text}" (beat ${b.id}) is missing from every scene's onScreen`);
+    }
+  }
+  const ctaBeats = md.beats.filter(b => b.cta).map(b => ({ cta: b.cta!, text: norm(b.text).toLowerCase() }));
+  const ctaOf = (narration: string) => {
+    const n = norm(narration).toLowerCase();
+    return n.length > 0 ? ctaBeats.find(b => b.text.includes(n))?.cta : undefined;
+  };
+  const isCtaScene = (narration: string) => ctaOf(narration) !== undefined;
+  for (const sc of d.scenes) {
+    const want = sc.role === "body" ? ctaOf(sc.narration) : undefined;
+    if (want && sc.cta !== want) errs.push(`scene ${sc.id} speaks a "Cta: ${want}" beat; set "cta": "${want}" so its card is drawn`);
+    if (sc.cta && sc.cta !== want) errs.push(`scene ${sc.id} has "cta": "${sc.cta}" but its narration is not a "Cta: ${sc.cta}" beat in script.md`);
+  }
+  for (const b of md.beats) {
+    if (!b.chapter) continue;
+    if (!d.scenes.some(sc => sc.chapter !== undefined && norm(sc.chapter).toLowerCase() === norm(b.chapter!).toLowerCase()))
+      errs.push(`scenes: script.md Chapter "${b.chapter}" (beat ${b.id}) is not set as "chapter" on the scene that opens it`);
+  }
+
   // per-scene
   const templateNames = new Set(templates.templates.map(t => t.name));
   const poses = new Set(c.mascot.poses);
@@ -183,7 +366,7 @@ export function checkScriptJson(
     else errs.push(...checkTemplateProps(s.template, s.templateProps).map(m => `scene ${s.id}: ${m}`));
     if (!poses.has(s.pose)) errs.push(`scene ${s.id}: unknown pose "${s.pose}"`);
     if (!isFiction) {
-      if (s.role === "body" && !(s.sources?.length)) errs.push(`scene ${s.id} (body) has no sources`);
+      if (s.role === "body" && !(s.sources?.length) && !isCtaScene(s.narration)) errs.push(`scene ${s.id} (body) has no sources`);
       errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd ?? ""));
     }
     if (s.role !== "outro" && !s.scene3d && !s.geoMap) {
@@ -400,6 +583,8 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
   if (!parsed.success) return [];
   const out: string[] = [];
   for (const s of parsed.data.scenes) {
+    if (s.role !== "outro" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
+      out.push(`scene ${s.id}: shows data but has no sources to credit on screen; add "sourceCredit" (e.g. "World Bank, 2024")`);
     if (s.scene3d && s.scene3d.enclosure?.type === "room") {
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
       for (const cam of cams) {
@@ -417,6 +602,17 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
       let longest = 0;
       for (let k = 1; k < bounds.length; k++) longest = Math.max(longest, bounds[k]! - bounds[k - 1]!);
       if (longest > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${longest.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
+      // Warn if focusSetPiece references a name not present in scene3d.setPieces.
+      const pieceNames = new Set((s.scene3d.setPieces ?? []).map(sp => sp.name));
+      const focusNames = [
+        ...(s.scene3d.focusSetPiece ? [s.scene3d.focusSetPiece] : []),
+        ...(s.scene3d.shots ?? []).flatMap(sh => (sh.focusSetPiece ? [sh.focusSetPiece] : [])),
+      ];
+      for (const fn of focusNames) {
+        if (!pieceNames.has(fn)) {
+          out.push(`scene ${s.id}: focusSetPiece "${fn}" does not match any setPieces[].name`);
+        }
+      }
       // Orbit cameras compress apparent horizontal spacing; warn if standing characters are packed < 2.4u apart.
       const sceneCams = [s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)];
       if (sceneCams.some(c => ORBIT_CAMERAS.has(c)) && (s.characters?.length ?? 0) >= 2) {
@@ -500,6 +696,41 @@ export function thumbnailWarnings(raw: unknown): string[] {
   }
   if (GENERIC_THUMBNAIL_RE.test(text)) {
     out.push(`thumbnailText "${text}" is a generic filler cliché — anchor it to a specific contrast, number, or twist from the story (see docs/THUMBNAIL_GUIDE.md)`);
+  }
+  return out;
+}
+
+export const MAX_SPOKEN_SENTENCE_WORDS = 26;
+export const MAX_BEAT_WORDS_WARN = 45;
+const DATE_OR_YEAR_RE =
+  /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}|(?:1\d{3}|20\d{2})|\d{1,4}\s*(?:AD|BC|BCE|CE)|taong\s+\d{1,4})\b/gi;
+const META_FILLER_RE =
+  /\b(?:here'?s\s+the\s+(?:crazy|wild|insane)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na)\b/i;
+
+/** Non-blocking readability & spoken-clarity warnings for script.md (run-on sentences, multi-date cramming, dense beats, AI filler). */
+export function scriptClarityWarnings(s: ParsedScript): string[] {
+  const out: string[] = [];
+  for (const b of s.beats) {
+    const clean = parseTaggedNarration(b.text).spokenText;
+    const beatWords = words(clean).length;
+    if (beatWords > MAX_BEAT_WORDS_WARN) {
+      out.push(`beat ${b.id} has ${beatWords} words (aim for ≤ ${MAX_BEAT_WORDS_WARN} words per beat so each scene stays focused on one clear idea)`);
+    }
+    const sentences = clean.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
+    for (const sent of sentences) {
+      const sw = words(sent).length;
+      if (sw > MAX_SPOKEN_SENTENCE_WORDS) {
+        out.push(`beat ${b.id} has a ${sw}-word sentence (limit ≤ ${MAX_SPOKEN_SENTENCE_WORDS} words for easy one-listen comprehension — split into two shorter sentences)`);
+      }
+      const dates = sent.match(DATE_OR_YEAR_RE) ?? [];
+      if (dates.length >= 3) {
+        out.push(`beat ${b.id} packs ${dates.length} dates/years into one sentence (${dates.join(", ")}) — spread dates across separate sentences so viewers don't lose track`);
+      }
+      const filler = sent.match(META_FILLER_RE);
+      if (filler) {
+        out.push(`beat ${b.id} uses meta-filler "${filler[0]}" — stay inside the story instead of hyping it`);
+      }
+    }
   }
   return out;
 }

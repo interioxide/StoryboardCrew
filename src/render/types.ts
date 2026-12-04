@@ -17,7 +17,11 @@ export type StudioSfxName =
   | "record_scratch"
   | "fact_ding"
   | "opener"
-  | "loop_end";
+  | "loop_end"
+  | "whip_whoosh"
+  | "zoom_punch"
+  | "zoom_swish"
+  | "glide_whoosh";
 
 export type ScenePlan = {
   id: string;
@@ -56,11 +60,19 @@ export type ScenePlan = {
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
   camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
   /** Optional transition capped at transition_max frames. */
-  transition?: "match_cut" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "object_wipe" | "light_leak" | "luma_fade";
+  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down";
   /** Optional FX overlays triggered on scene reveal. */
   fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
   /** True if this scene is a mid-video re-hook beat. */
   rehook?: boolean;
+  /** Scripted on-screen text (script.md `OnScreen:`), each with the scene-local frame it appears on. */
+  onScreen?: { kind: "pop" | "label" | "list" | "score"; text: string; frame: number }[];
+  /** This scene is a call to action: draw the follow or comment card. */
+  cta?: "subscribe" | "comment";
+  /** Long-form chapter this scene opens. */
+  chapter?: string;
+  /** "Source: Britannica" credit drawn on a data scene (already includes the label word). */
+  sourceCredit?: string;
 };
 
 export type PlanStyle = {
@@ -104,12 +116,18 @@ export type RenderPlan = {
   /** Optional logo image path inside public dir (e.g. "thumb-logo.svg") overlaid cleanly on Thumbnail. */
   thumbnailLogo?: string;
   thumbnailLogoPosition?: "center" | "bottom";
-  /** Optional channel logo path inside public dir (e.g. "logo.png") for top-right watermark. */
+  /** Optional channel logo path inside public dir (e.g. "logo.png") for top-right watermark and outro. */
   channelLogo?: string;
+  /** Per-video override: omit the top-right channel watermark on hook/body scenes. */
+  hideWatermark?: boolean;
+  /** Per-video override: omit the channel logo and fallback channel name in the outro scene. */
+  hideOutroLogo?: boolean;
   /** Channel display name from the channel's channel.json for outro branding. */
   channelName?: string;
   /** The channel's closing-scene look and follow label (absent = pill style, "Follow"). */
   outro?: PlanOutro;
+  /** Words on the mid-video comment card (channel.json cta.commentLabel). */
+  commentLabel?: string;
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
   heroGeoMap?: GeoMapSpec;

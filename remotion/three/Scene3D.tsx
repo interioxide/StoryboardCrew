@@ -4,8 +4,8 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, computeNeighborClearance, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
-import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, type ActiveShot } from "../lib/camera3d";
+import { actorKey, computeNeighborClearance, computeSocialContext, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
+import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, setPieceFocus, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
@@ -25,11 +25,12 @@ import { Character2D3D } from "./Character2D3D";
 const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
   "top-down", "birds-eye", "prop-ecu", "pov",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
+  "ground-skim", "macro-prop-orbit", "fly-in-arrive", "abyss-tilt-down",
 ]);
 
 /** High-altitude aerial/drone cameras that reveal surrounding community & city infrastructure. */
 const AERIAL_INFRA_CAMERAS = new Set<Scene3dSpec["camera"]>([
-  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "birds-eye", "fly-over",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "birds-eye", "fly-over", "fly-in-arrive",
 ]);
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -46,6 +47,10 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "crash-zoom",
   "zoom-out-shock",
   "reaction-whip",
+  "ground-skim",
+  "fly-in-arrive",
+  "window-push-through",
+  "abyss-tilt-down",
 ]);
 
 function applyCameraPose(camera: THREE.Camera, pose: ReturnType<typeof camera3dPose>) {
@@ -139,16 +144,18 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         }
       }
     }
-    // prop-ecu: frame the chosen dressing item (centre of a floor item, or a wall item's own centre).
+    // prop-ecu frames a dressing item; macro-prop-orbit / ground-skim can frame a named setPiece.
     const focusItem = sh.camera === "prop-ecu" && scene3d.focusDressing !== undefined ? scene3d.dressing?.[scene3d.focusDressing] : undefined;
-    const focus = focusItem
-      ? (() => {
-          const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
-          const sc = focusItem.scale ?? 1;
-          const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
-          return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
-        })()
-      : undefined;
+    const focus = (sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim") && sh.focusSetPiece
+      ? setPieceFocus(scene3d.setPieces, sh.focusSetPiece)
+      : focusItem
+        ? (() => {
+            const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
+            const sc = focusItem.scale ?? 1;
+            const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
+            return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
+          })()
+        : undefined;
     // Frame the characters: CU/ECU with an explicit followTarget frames only that one; an MS with a
     // followTarget frames the target plus whoever stands within MS_NEIGHBOUR_RADIUS of it (not the whole crowd).
     const closeShot = sh.shot === "CU" || sh.shot === "ECU";
@@ -233,6 +240,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     AERIAL_INFRA_CAMERAS.has(scene3d.camera) ||
     (scene3d.shots ?? []).some(sh => AERIAL_INFRA_CAMERAS.has(sh.camera));
   const clearances = computeNeighborClearance(actorStates, pose.pos, pose.lookAt);
+  const socialContexts = staticMode ? [] : computeSocialContext(actorStates, fps);
+  const emphasisPulse = staticMode ? 0 : emphasisPunch(sceneFrame, emphasisFrames);
+  const listenerEmphasisPulse = staticMode ? 0 : emphasisPunch(Math.max(0, sceneFrame - 4), emphasisFrames);
 
   return (
     <div style={{ position: "absolute", inset: 0, filter: eraFilter }}>
@@ -271,7 +281,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         )}
         {characters.map((c, i) => {
           if (c === povHidden) return null;
-          const gaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
+          const social = socialContexts[i];
+          const baseGaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
+          const gaze = !actorStates[i].lookAt && social?.reactiveGaze ? social.reactiveGaze : baseGaze;
           let reachDir: -1 | 1 = actorStates[i].facing === "left" ? -1 : 1;
           if (actorStates[i].action === "carry") {
             let nearestDx: number | undefined;
@@ -295,6 +307,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               gaze={gaze}
               reachDir={reachDir}
               clearance={clearances[i]}
+              emphasisPulse={emphasisPulse}
+              listenerEmphasisPulse={listenerEmphasisPulse}
+              social={social}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}

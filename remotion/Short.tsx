@@ -5,6 +5,7 @@ import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Captions, CaptionScrim, HeadlineScrim } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
+import { OnScreenLayer } from "./OnScreenLayer";
 import { followLabel, resolveOutroStyle } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
 import { GeoMap } from "./maps/GeoMap";
@@ -16,9 +17,14 @@ import { evaluateCamera } from "./lib/camera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames24 } from "./lib/styleBible";
 import { layoutOf } from "./theme";
-import { inOwnSpan, sequenceSpans } from "./lib/transitions";
+import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
 
-const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, plan }) => {
+const SceneView: React.FC<{
+  scene: ScenePlan;
+  plan: RenderPlan;
+  enter: TransitionCue | null;
+  exit: ExitTransitionCue | null;
+}> = ({ scene, plan, enter, exit }) => {
   const frame = useCurrentFrame(); // scene-local
   const { fps } = useVideoConfig();
   const Template = TEMPLATES[scene.template];
@@ -106,20 +112,33 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
     </>
   );
 
+  const stageTransitionStyle =
+    enter && frame < enter.frames
+      ? sceneTransitionStyle(enter.kind, "in", frame / enter.frames, width, height)
+      : exit && frame >= exit.startAt
+        ? sceneTransitionStyle(exit.kind, "out", (frame - exit.startAt) / exit.frames, width, height)
+        : undefined;
+  const accentDur = enter ? enter.frames : transDur;
+
   return (
     <AbsoluteFill>
-      {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
-      {layout.scrim && !cinematic && scene.role !== "outro" && (
-        <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
+      {/* Only the visual stage transforms during moving transitions; logo & captions stay rock-steady above it. */}
+      <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle }}>
+        {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
+        {layout.scrim && !cinematic && scene.role !== "outro" && (
+          <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
+        )}
+        {showTemplate && Template && <Template scene={scene} plan={plan} />}
+        {scene.fx?.map((fxName, idx) => (
+          isOpeningScene && fxName === "impact_flash" ? null : (
+            <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
+          )
+        ))}
+      </AbsoluteFill>
+      {scene.transition && scene.transition !== "dissolve" && !isOpeningScene && (
+        <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={accentDur} sceneId={scene.id} />
       )}
-      {showTemplate && Template && <Template scene={scene} plan={plan} />}
-      {scene.fx?.map((fxName, idx) => (
-        isOpeningScene && fxName === "impact_flash" ? null : (
-          <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
-        )
-      ))}
-      {scene.transition && scene.transition !== "dissolve" && !isOpeningScene && <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={transDur} sceneId={scene.id} />}
-      {plan.channelLogo && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
+      {plan.channelLogo && !plan.hideWatermark && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <Img
           src={staticFile(plan.channelLogo)}
           style={{
@@ -133,6 +152,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           }}
         />
       )}
+      {scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
       {layout.scrim && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <CaptionScrim
           band={layout.captions}
@@ -140,7 +160,7 @@ const SceneView: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = ({ scene, pl
           opacity={scrimOpacity}
         />
       )}
-      {scene.role !== "outro" && (
+      {scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <Captions
           scene={scene}
           style={plan.style}
@@ -167,26 +187,17 @@ function speakingRanges(plan: RenderPlan, fps: number): [number, number][] {
   return out;
 }
 
-/** Fades its scene in over `frames` (dissolve); the previous scene keeps playing underneath. */
-const DissolveIn: React.FC<{ frames: number; children: React.ReactNode }> = ({ frames, children }) => {
-  const frame = useCurrentFrame();
-  if (frames <= 0) return <>{children}</>;
-  return <AbsoluteFill style={{ opacity: Math.min(1, frame / frames) }}>{children}</AbsoluteFill>;
-};
-
 export const Short: React.FC<RenderPlan> = plan => {
   const { fps } = useVideoConfig();
   const ranges = React.useMemo(() => speakingRanges(plan, fps), [plan, fps]);
-  const spans = React.useMemo(() => sequenceSpans(plan.scenes), [plan.scenes]);
+  const spans = React.useMemo(() => sequenceSpans(plan.scenes, fps), [plan.scenes, fps]);
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
       {plan.scenes.map((s, i) => {
         const span = spans[i]!;
         return (
           <Sequence key={s.id} from={span.from} durationInFrames={span.duration} name={`${s.id} ${s.template}`}>
-            <DissolveIn frames={span.fadeIn}>
-              <SceneView scene={s} plan={plan} />
-            </DissolveIn>
+            <SceneView scene={s} plan={plan} enter={span.enter} exit={span.exit} />
             {s.audioSrc && (
               <Sequence durationInFrames={s.durationFrames} layout="none">
                 <Audio src={staticFile(s.audioSrc)} />

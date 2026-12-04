@@ -72,8 +72,20 @@ describe("2D character geometric shape engine", () => {
 });
 
 describe("3D SetPiece geometric shape & material engine", () => {
-  it("supports all 21 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
-    expect(SET_PIECE_SHAPES).toHaveLength(21);
+  it("supports all 22 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
+    expect(SET_PIECE_SHAPES).toHaveLength(22);
+
+    const romanCoin = SetPiecePartSchema.parse({
+      shape: "coin",
+      size: [1.18, 1.18, 0.12],
+      pos: [0, 1.85, 0],
+      color: "#D9A438",
+      material: "metal",
+      coinMotif: "sol-invictus",
+      text: "SOLI INVICTO COMITI",
+      inkOutline: false,
+    });
+    expect(romanCoin.coinMotif).toBe("sol-invictus");
 
     const roundedCrate = SetPiecePartSchema.parse({
       shape: "rounded-box",

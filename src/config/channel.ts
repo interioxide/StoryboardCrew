@@ -52,6 +52,45 @@ export const ChannelSchema = z.object({
     narrationMaxSeconds: z.number().positive(),
     words: range,
   }),
+  /**
+   * Whose everyday life the stories are told through: the researcher converts foreign amounts into
+   * this currency and finds local comparisons; the scriptwriter adds a "what this means for us" beat.
+   */
+  audienceLens: z
+    .object({
+      /** The audience's home country or region, e.g. "Philippines". */
+      region: text,
+      currency: z.object({
+        /** ISO 4217 code, e.g. "PHP". */
+        code: z.string().regex(/^[A-Z]{3}$/, "currency code must be 3 capital letters (ISO 4217)"),
+        /** Symbol written in scripts, e.g. "₱". */
+        symbol: text,
+      }),
+      /** Everyday things to compare big numbers against (the researcher looks up current prices). */
+      everydayComparisons: z.array(text).default([]),
+    })
+    .optional(),
+  /** Calls to action the scriptwriter builds into the narration (a `Cta:` beat). */
+  cta: z
+    .object({
+      /** Long-form: one "subscribe/follow" beat partway through. Never in Shorts (they end on the outro). */
+      midrollSubscribe: z.boolean().default(true),
+      /** Where that beat should start, as a percentage of the narration. */
+      midrollAtPct: range.default([55, 75]),
+      /** Long-form: one beat that asks viewers a question to answer in the comments. */
+      commentPrompt: z.boolean().default(true),
+      /** Words on the comment card drawn over a comment beat, in the channel's language. */
+      commentLabel: text.default("Comment below"),
+    })
+    .prefault({}),
+  /** Small "Source: <publisher>" credit drawn on scenes that show data (charts, number cards, number pops). */
+  sourceCredit: z
+    .object({
+      enabled: z.boolean().default(true),
+      /** The word before the publisher, in the channel's language. */
+      label: text.default("Source"),
+    })
+    .prefault({}),
   style: StyleSchema.prefault({}),
   /** The closing scene's look: "pill" (big + Follow pill), "logo" (logo reveal), "host" (the channel's host waves goodbye). */
   outro: z

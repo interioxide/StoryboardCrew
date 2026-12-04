@@ -3,8 +3,10 @@ import * as THREE from "three";
 import { toonGradient } from "./toon";
 import { Inked } from "./Inked";
 import { getOrganicTexture } from "./Animals3D";
+import { getCoinTextures } from "./coinTextures";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
+import { evaluateSetPiecePartAnimate } from "../lib/setPieceAnim";
 
 const INK = "#1D1D1F";
 
@@ -287,7 +289,7 @@ function makeStairsGeo(w: number, h: number, d: number, steps = 5): THREE.Extrud
   return geo;
 }
 
-const SetPiecePart: React.FC<{ part: SetPiecePartSpec; tSec: number }> = ({ part, tSec }) => {
+const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number }> = ({ part, pct, tSec }) => {
   const [w, h, d] = part.size;
   const matKind = part.material ?? "matte";
   const opacity = part.opacity ?? (matKind === "glass" ? 0.42 : matKind === "water" ? 0.72 : 1);
@@ -297,6 +299,10 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; tSec: number }> = ({ part
   const signTex = useMemo(
     () => (part.shape === "sign" && part.text ? makeSignTexture(part.text, part.color) : null),
     [part.shape, part.text, part.color],
+  );
+  const coinTex = useMemo(
+    () => (part.shape === "coin" ? getCoinTextures(part.coinMotif ?? "generic", part.color, part.text) : null),
+    [part.shape, part.coinMotif, part.color, part.text],
   );
   const matTex = useMemo(
     () => getProceduralMaterialTex(matKind, part.color),
@@ -339,13 +345,15 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; tSec: number }> = ({ part
     return null;
   }, [part.shape, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps]);
 
+  const anim = evaluateSetPiecePartAnimate(part, pct, tSec);
+
   const renderMaterial = () => {
     const common = {
-      color: matTex ? "#FFFFFF" : part.color,
-      map: matTex ?? undefined,
+      color: anim.colorShifted ? anim.color : matTex ? "#FFFFFF" : anim.color,
+      map: anim.colorShifted ? undefined : (matTex ?? undefined),
       transparent: isTransparent,
       opacity,
-      ...(part.emissive ? { emissive: part.emissive, emissiveIntensity: 0.75 } : {}),
+      ...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity } : {}),
     };
     if (matKind === "metal" || matKind === "glass" || matKind === "water") {
       return (
@@ -458,6 +466,47 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; tSec: number }> = ({ part
           )}
         </mesh>
       )}
+
+      {part.shape === "coin" && (
+        <group>
+          {/* Smooth 64-segment hammered metallic coin rim */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[w / 2, w / 2, Math.max(0.04, d), 64, 1, true]} />
+            <meshStandardMaterial
+              color={anim.color}
+              roughness={0.32}
+              metalness={0.82}
+              {...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity * 0.45 } : {})}
+            />
+          </mesh>
+          {/* Front embossed coin face (+Z) */}
+          <mesh position={[0, 0, Math.max(0.04, d) / 2]} castShadow receiveShadow>
+            <circleGeometry args={[w / 2, 64]} />
+            <meshStandardMaterial
+              color="#FFFFFF"
+              map={coinTex?.map}
+              bumpMap={coinTex?.bumpMap}
+              bumpScale={0.055}
+              roughness={0.30}
+              metalness={0.76}
+              {...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity * 0.28 } : {})}
+            />
+          </mesh>
+          {/* Back embossed coin face (-Z) */}
+          <mesh position={[0, 0, -Math.max(0.04, d) / 2]} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
+            <circleGeometry args={[w / 2, 64]} />
+            <meshStandardMaterial
+              color="#FFFFFF"
+              map={coinTex?.map}
+              bumpMap={coinTex?.bumpMap}
+              bumpScale={0.055}
+              roughness={0.30}
+              metalness={0.76}
+              {...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity * 0.28 } : {})}
+            />
+          </mesh>
+        </group>
+      )}
     </>
   );
 
@@ -466,7 +515,10 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; tSec: number }> = ({ part
   const [sx, sy, sz] = part.repeat?.step ?? [0, 0, 0];
   const stepRotY = part.repeat?.stepRotY ?? 0;
   const sides = part.mirrorX ? [1, -1] : [1];
-  const [px, py, pz] = part.pos;
+  const [px0, py0, pz0] = part.pos;
+  const px = px0 + anim.offset[0];
+  const py = py0 + anim.offset[1];
+  const pz = pz0 + anim.offset[2];
   const osc = part.oscillate
     ? Math.sin(tSec * part.oscillate.freq * Math.PI * 2 + (part.oscillate.phase ?? 0)) * part.oscillate.amp
     : 0;
@@ -565,7 +617,7 @@ export const SetPieces: React.FC<{
             scale={[sc, sy, sc]}
           >
             {piece.parts.map((part, pi) => (
-              <SetPiecePart key={pi} part={part} tSec={tSec} />
+              <SetPiecePart key={pi} part={part} pct={pct} tSec={tSec} />
             ))}
           </group>
         );

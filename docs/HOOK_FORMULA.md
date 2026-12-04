@@ -16,7 +16,7 @@ The hook is the first **1–3 seconds** (ideally **≤ 2 seconds**) of a Short. 
 
 ---
 
-## The 10 Hook Formulas
+## The 15 Hook Formulas
 
 ### 1. The Myth-Buster
 **Template:** "You've been lied to about ___" / "___ isn't what you think"
@@ -175,6 +175,97 @@ The hook is the first **1–3 seconds** (ideally **≤ 2 seconds**) of a Short. 
 
 ---
 
+### 11. The Elimination Reveal
+**Template:** "Not ___. Not ___. It's ___." (show the obvious answers, cross them out, reveal the real one)
+
+**Why it works:** Viewers guess along, see their guess crossed out, and must stay for the real answer.
+
+**Best for:** "Best / most important / richest" rankings, "who really…" stories, `top-n` and `versus` structures.
+
+**Examples:**
+- "Not gold. Not oil. Sand is the resource we're running out of."
+- "Hindi ang ginto, hindi ang langis — buhangin ang nauubos."
+
+> **Warning:** The crossed-out answers must be ones people really believe, and the reveal must be backed by research.md.
+
+---
+
+### 12. The Price Tag
+**Template:** "This ___ costs ___." / "Magkano nga ba ang ___?"
+
+**Why it works:** A price is instantly concrete, and the viewer compares it to their own wallet.
+
+**Best for:** Money, luxury, everyday prices, salaries, deals, `then-vs-now`.
+
+**Examples:**
+- "This single tulip bulb once cost more than a house."
+- "Magkano ang isang pandesal noong 1990?"
+
+> **Warning:** Use the amount and currency conversion exactly as research.md records them (one number in the hook).
+
+---
+
+### 13. The Direct Callout
+**Template:** "You, scrolling right now — ___." / "Ikaw na nanonood ngayon, ___."
+
+**Why it works:** Speaking straight to the viewer breaks the scroll trance.
+
+**Best for:** Habits, money, internet life, myths the viewer probably believes.
+
+**Examples:**
+- "You, scrolling right now: your phone knows where you slept."
+- "Ikaw na nanonood ngayon, ilang oras ka nang hindi bumibitaw sa phone?"
+
+> **Warning:** It is not a greeting — the sentence must carry the topic and a curiosity gap in the same breath.
+
+---
+
+### 14. The Versus Showdown
+**Template:** "___ or ___: which one really ___?"
+
+**Why it works:** Two named sides make an instant contest; viewers pick a side and stay for the verdict.
+
+**Best for:** `versus` structure, brands, places, eras, rivals.
+
+**Examples:**
+- "Tea or coffee: which one really kept empires awake?"
+- "Store A or Store B: which is actually cheaper?"
+
+> **Warning:** The verdict must be fair and backed by the same criteria for both sides.
+
+---
+
+### 15. The Real Record
+**Template:** "This is a real ___ of ___." (authentic footage, document, photo or record)
+
+**Why it works:** "Real" promises proof, not opinion, so the viewer leans in to inspect it.
+
+**Best for:** Mysteries, history, nature, rare events.
+
+**Examples:**
+- "This is a real recording of a volcano the night before it erupted."
+- "Totoong resibo ito mula 1965."
+
+> **Warning:** Only claim "real" when research.md confirms the record is authentic; animated re-creations must be labelled as illustrations on screen.
+
+---
+
+## The Title Card (every hook)
+
+Every hook comes with a **title card**: 3–8 big words on screen during the hook that restate the topic as a question or bold claim, so muted viewers get it too (Core Element 7). Write it in `script.md` as a `TitleCard:` line inside `## Hook`; it is not spoken.
+
+```text
+## Hook
+Not gold. Not oil. Sand is the resource we're running out of.
+TitleCard: The World Is Running Out of Sand?
+```
+
+- It appears **over the moving opening shot**, never as a separate still screen before the action.
+- It matches the hook's promise; it never adds a second, different question.
+- `npm run validate` rejects a title card over 8 words and warns when it is missing.
+
+---
+
 ## Combining Formulas
 
 The strongest hooks stack two formulas:
@@ -197,7 +288,7 @@ The strongest hooks stack two formulas:
 
 ## Hook Killers to Avoid
 
-- Logos, title cards, or intro music at the start
+- Logos, a static title screen, or intro music *before* the action (the title card belongs over the moving opening shot)
 - Slow fades or a black first frame
 - Greetings or preamble ("Hi, I'm…", "Hey guys", "Today we'll learn…")
 - Bare "Did you know…" / "Ever wondered…" with no twist
@@ -209,7 +300,7 @@ The strongest hooks stack two formulas:
 
 - [ ] Under 12 words (hard validator limit: ≤ 12 words)
 - [ ] Spoken in 1.0–3.0 seconds (ideally ≤ 2.0 seconds, measured with Kokoro)
-- [ ] Matching on-screen text (3–6 big words)
+- [ ] A `TitleCard:` of 3–8 words that matches the hook
 - [ ] Movement in the first frame
 - [ ] Creates a question or curiosity gap the video answers
 - [ ] Paid off by the end

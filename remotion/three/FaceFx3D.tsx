@@ -445,6 +445,57 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
         <Blob pos={[0, 0.6]} geo={<planeGeometry args={[0.78, 0.46]} />} color="#EF4444" opacity={pulse} />
       );
     }
+    case "rage_purple": {
+      // Comic purple rage brow-pulse + anger vein accent (paired with full-head purple skin override in Character2D3D).
+      const pulse = 1 + Math.sin(frame * 0.5) * 0.16;
+      return (
+        <>
+          <Blob pos={[0, 0.62]} geo={<planeGeometry args={[0.8, 0.42]} />} color="#6B21A8" opacity={0.38} />
+          <mesh position={[0.33, 0.76, Z + 0.01]} scale={[pulse, pulse, 1]}>
+            <planeGeometry args={[0.24, 0.24]} />
+            <meshBasicMaterial map={angerSymbolTexture()} transparent side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+        </>
+      );
+    }
+    case "steam_ears": {
+      // Twin animated white cartoon steam clouds puffing out left and right from the temples.
+      const puffs = [
+        { side: -1, phase: 0.0, baseR: 0.14 },
+        { side: -1, phase: 0.5, baseR: 0.11 },
+        { side: 1, phase: 0.15, baseR: 0.14 },
+        { side: 1, phase: 0.65, baseR: 0.11 },
+      ];
+      return (
+        <group position={[0, 0, Z + 0.01]}>
+          {puffs.map((pf, i) => {
+            const cyc = (frame * 0.055 + pf.phase) % 1;
+            const x = pf.side * (0.56 + cyc * 0.52);
+            const y = 0.48 + cyc * 0.24 + Math.sin(cyc * Math.PI) * 0.04;
+            const r = pf.baseR * (0.65 + cyc * 0.95);
+            const op = cyc < 0.15 ? cyc / 0.15 : cyc > 0.7 ? (1 - cyc) / 0.3 : 0.95;
+            return (
+              <group key={i} position={[x, y, i * 0.001]}>
+                <Blob
+                  pos={[0, 0]}
+                  geo={<circleGeometry args={[r, 18]} />}
+                  inkGeo={<circleGeometry args={[r + 0.028, 18]} />}
+                  color="#F8FAFC"
+                  opacity={Math.max(0, Math.min(1, op))}
+                />
+                <Blob
+                  pos={[pf.side * r * 0.55, r * 0.35]}
+                  geo={<circleGeometry args={[r * 0.72, 16]} />}
+                  inkGeo={<circleGeometry args={[r * 0.72 + 0.025, 16]} />}
+                  color="#F1F5F9"
+                  opacity={Math.max(0, Math.min(1, op))}
+                />
+              </group>
+            );
+          })}
+        </group>
+      );
+    }
     case "anger_vein": {
       const pulse = 1 + Math.sin(frame * 0.45) * 0.14;
       return (

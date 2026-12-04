@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { slugify, uniqueSlug } from "../video/slug.js";
 import { assertChannelExists, defaultChannelId, readBriefVoice, VIDEOS_DIR } from "../config/channels.js";
+import { STRUCTURES, type Structure } from "../script/checks.js";
 
 /** root: where videos/ is created · channelsRoot: the channels folder (default channels/). The video goes in videos/<channel>/<slug>/. */
 export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
@@ -13,6 +14,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   let voice: string | undefined;
   let format: "9:16" | "16:9" = "9:16";
   let mode: "documentary" | "fiction" = "documentary";
+  let structure: Structure | undefined;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
     if (!raw) return null;
@@ -52,6 +54,13 @@ export function main(argv: string[], deps: NewVideoDeps): number {
         return 1;
       }
       format = v;
+    } else if (a === "--structure" || a.startsWith("--structure=")) {
+      const v = (a === "--structure" ? argv[++i] : a.slice(12))?.toLowerCase();
+      if (!v || !(STRUCTURES as readonly string[]).includes(v)) {
+        deps.err(`Usage: npm run new-video -- "<topic>" [--structure ${STRUCTURES.join("|")}]`);
+        return 1;
+      }
+      structure = v as Structure;
     } else if (a === "--fiction") {
       mode = "fiction";
     } else if (a === "--mode" || a.startsWith("--mode=")) {
@@ -97,7 +106,8 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     `Channel: ${ch}\n` +
     (mode === "fiction" ? "Mode: fiction\n" : "") +
     (voice !== undefined ? `Voice: ${voice}\n` : "") +
-    (format === "16:9" ? "Format: 16:9\n" : "");
+    (format === "16:9" ? "Format: 16:9\n" : "") +
+    (structure !== undefined ? `Structure: ${structure}\n` : "");
   writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\n${channelLine}${durationLine}Date: ${deps.today}\n`);
   deps.log(slug);
   return 0;

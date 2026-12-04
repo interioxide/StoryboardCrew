@@ -48,7 +48,10 @@ export type Camera3dOptions = {
 export const EYE_HEIGHT = 2.45;
 
 /** Cameras with exact framing: no portrait pull-back, shot scaling or portrait look offset. */
-const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>(["pov", "top-down", "foreground-ots", "prop-ecu"]);
+const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "pov", "top-down", "foreground-ots", "prop-ecu",
+  "ground-skim", "macro-prop-orbit", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
+]);
 
 /** High-altitude aerial cameras that preserve wide establishing framing instead of tight character auto-framing. */
 const AERIAL_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -66,6 +69,8 @@ const smootherstep = (t: number) => {
 };
 /** Strong S-curve ease-in-out with minimal linear carry so camera accelerates and settles instead of sliding linearly. */
 const cinemaGlide = (p: number) => 0.12 * clamp01(p) + 0.88 * smootherstep(p);
+/** Exponential speed-ramp arrival: covers ~75% of travel quickly, then smoothly brakes into the hero frame. */
+const speedRamp = (p: number) => 1 - Math.pow(1 - clamp01(p), 3.4);
 
 const SHOT_ADJUST: Record<NonNullable<Scene3dSpec["shot"]>, { distScale: number; fovDelta: number }> = {
   ECU: { distScale: 0.58, fovDelta: -10 },
@@ -481,6 +486,60 @@ export function camera3dPose(
       fov = 30;
       break;
     }
+    case "ground-skim": {
+      // Ultra-low rail/floor-skimming dolly inches off the ground looking straight into a hero prop or actor.
+      const f = opts.focusPoint ?? (opts.targetPos ? [opts.targetPos[0], 0.38, opts.targetPos[2]] : [0, 0.38, -1.5]);
+      const ry = opts.focusRotY ?? 0;
+      const dist = (portrait ? 7.6 : 6.4) - glide * 3.6;
+      const camY = Math.max(0.32, Math.min(0.68, f[1] * 0.72));
+      pos = [f[0] + Math.sin(ry) * dist, camY, f[2] + Math.cos(ry) * dist];
+      lookAt = [f[0], Math.max(0.3, f[1]), f[2]];
+      fov = 50 - glide * 4;
+      roll = Math.sin(p * Math.PI) * 0.015;
+      break;
+    }
+    case "macro-prop-orbit": {
+      // Aspect-aware hero-object orbit around a named setPiece (coin, codex lectern, calendar tablet, sundial).
+      const f = opts.focusPoint ?? [0, 1.0, 0];
+      const fitMult = portrait ? 2.65 : 1.75;
+      const baseDist = Math.max(2.6, (opts.focusSize ?? 0.9) * fitMult);
+      const d = baseDist * (1.06 - glide * 0.14);
+      const yaw = (opts.focusRotY ?? 0) - 0.32 + glide * 0.64;
+      const camY = Math.max(0.65, f[1] + baseDist * 0.22);
+      pos = [f[0] + Math.sin(yaw) * d, camY, f[2] + Math.cos(yaw) * d];
+      lookAt = f;
+      fov = 40;
+      roll = 0.014 * Math.sin(p * Math.PI);
+      break;
+    }
+    case "fly-in-arrive": {
+      // Speed-ramped aerial rush that accelerates across the scene and smoothly brakes into hero MS framing.
+      const ramp = speedRamp(p);
+      const [ax, , az] = opts.targetPos ?? opts.subject ?? [0, 0, 0];
+      pos = [ax - 1.2 * (1 - ramp), 6.4 - ramp * 3.85, az + 24.0 - ramp * 16.2];
+      lookAt = [ax, 1.45 + ramp * 0.55, az];
+      fov = 56 - ramp * 12;
+      roll = (1 - ramp) * -0.028;
+      break;
+    }
+    case "window-push-through": {
+      // Pushes smoothly from exterior framing straight through an opening/window into an interior hero close-up.
+      const push = 0.25 * clamp01(p) + 0.75 * smootherstep(p);
+      const [ax, , az] = opts.targetPos ?? opts.subject ?? [0, 0, 0];
+      pos = [ax, 2.25 - push * 0.2, az + 8.5 - push * 5.4];
+      lookAt = [ax, 1.95, az];
+      fov = 48 - push * 8;
+      break;
+    }
+    case "abyss-tilt-down": {
+      // Holds on a perched/elevated subject, then tilts steeply downward to reveal vertical depth below.
+      const tilt = p < 0.35 ? 0 : smootherstep((p - 0.35) / 0.65);
+      const [ax, , az] = opts.targetPos ?? opts.subject ?? [0, 0, 0];
+      pos = [ax + 2.2 - tilt * 0.8, 3.2 + tilt * 1.4, az + 5.8 - tilt * 2.2];
+      lookAt = [ax, 2.0 - tilt * 6.5, az - tilt * 2.5];
+      fov = 48 + tilt * 6;
+      break;
+    }
     case "static":
     default:
       pos = [0, 3.0, 14.2];
@@ -602,6 +661,7 @@ export type ActiveShot = {
   camera: Scene3dSpec["camera"];
   shot?: Scene3dSpec["shot"];
   followTarget?: string;
+  focusSetPiece?: string;
   /** 0 = the opening shot (scene3d.camera); 1.. = scene3d.shots[index - 1]. */
   index: number;
   startPct: number;
@@ -609,17 +669,68 @@ export type ActiveShot = {
 };
 
 /**
+ * Computes world-space framing center, size, and facing for a named `setPieces` entry
+ * (used by `macro-prop-orbit` and `ground-skim`).
+ */
+export function setPieceFocus(
+  setPieces: Scene3dSpec["setPieces"] | undefined,
+  name: string | undefined,
+): { point: [number, number, number]; size: number; rotY: number } | undefined {
+  if (!name || !setPieces?.length) return undefined;
+  const piece = setPieces.find(sp => sp.name === name);
+  if (!piece) return undefined;
+  const sc = piece.scale ?? 1;
+  const ry = piece.rotY ?? 0;
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (const part of piece.parts) {
+    const [px, py, pz] = part.pos ?? [0, 0, 0];
+    const [sx, sy, sz] = part.size ?? [1, 1, 1];
+    minX = Math.min(minX, px - sx / 2);
+    maxX = Math.max(maxX, px + sx / 2);
+    // Lathe geometries grow upward from y = 0 (not centered at ±sy/2); all other primitives are centered on pos.
+    if (part.shape === "lathe") {
+      const topY = part.points?.length ? Math.max(...part.points.map(pt => pt[1])) : sy;
+      minY = Math.min(minY, py);
+      maxY = Math.max(maxY, py + Math.max(sy, topY));
+    } else {
+      minY = Math.min(minY, py - sy / 2);
+      maxY = Math.max(maxY, py + sy / 2);
+    }
+    minZ = Math.min(minZ, pz - sz / 2);
+    maxZ = Math.max(maxZ, pz + sz / 2);
+  }
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+  const spanZ = maxZ - minZ;
+  const lx = ((minX + maxX) / 2) * sc;
+  // For tall pedestal/lectern/stele structures, bias aim slightly toward the upper hero area (62% height) so tops aren't cropped.
+  const yBias = spanY > Math.max(spanX, spanZ) * 1.1 ? 0.62 : 0.5;
+  const ly = (minY + spanY * yBias) * sc;
+  const lz = ((minZ + maxZ) / 2) * sc;
+  const cos = Math.cos(ry);
+  const sin = Math.sin(ry);
+  const wx = piece.pos[0] + lx * cos + lz * sin;
+  const wy = piece.pos[1] + ly;
+  const wz = piece.pos[2] - lx * sin + lz * cos;
+  const size = Math.max(0.6, Math.max(spanX, spanY, spanZ) * sc);
+  return { point: [wx, wy, wz], size, rotY: ry };
+}
+
+/**
  * The shot in effect at scene progress `pct`: the opening `camera` until the first cut, then each of
  * `shots` (sorted by atPct; atWord is resolved to atPct by the render plan, unresolved counts as 0).
  */
-export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "shots">, pct: number): ActiveShot {
+export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots">, pct: number): ActiveShot {
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
       followTarget: c.followTarget ?? scene3d.followTarget,
+      focusSetPiece: c.focusSetPiece ?? scene3d.focusSetPiece,
       index: i + 1,
       startPct: c.atPct,
       endPct: cuts[i + 1]?.atPct ?? 1,

@@ -8,7 +8,7 @@ import type { Region } from "../../src/render/types.js";
 import { abs, Card, Content, FitText, frameOf, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
 import { ctaTextRegion } from "./boxes";
 
-type Colors = { offWhite: string; highlight: string; strokeCol: string; accentBtn: string };
+export type Colors = { offWhite: string; highlight: string; strokeCol: string; accentBtn: string };
 /** The frame the outro lays out in: its template boxes, whether it is 16:9, and the text scale. */
 type Frame = { b: Record<string, Region>; wide: boolean; s: number };
 
@@ -31,7 +31,7 @@ const Dim: React.FC<{ at: number }> = ({ at }) => {
 };
 
 /** The "+ <label>" follow button with pop-in, pulse, expanding ring and sheen sweep. */
-const FollowPill: React.FC<{ label: string; at: number; scale?: number; c: Colors }> = ({ label, at, scale = 1, c }) => {
+export const FollowPill: React.FC<{ label: string; at: number; scale?: number; c: Colors }> = ({ label, at, scale = 1, c }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const btnPop = spring({ frame: Math.max(0, frame - (at + 4)), fps, config: { damping: 13, stiffness: 340, mass: 0.6 } });
@@ -329,11 +329,11 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
         <div style={{ ...(wide ? abs(ctaTextRegion(layoutOf(plan), scene.characters.length > 0)) : { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
           {wide && showLine && <OutlinedText text={rawText} size={56} c={c} opacity={Math.min(1, Math.max(0, (frame - at) / 5))} />}
           <FollowPill label={label} at={at} c={c} />
-          {plan.channelLogo ? (
+          {!plan.hideOutroLogo && (plan.channelLogo ? (
             <ChannelLogo src={plan.channelLogo} visible={frame >= at + 7} scale={0.9 + 0.1 * btnPop} />
           ) : (
             plan.channelName && <OutlinedText text={plan.channelName} size={52} c={c} opacity={frame < at + 7 ? 0 : Math.min(1, btnPop * 2.5)} scale={0.9 + 0.1 * btnPop} />
-          )}
+          ))}
         </div>
       </>
     );
