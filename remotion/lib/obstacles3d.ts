@@ -155,12 +155,29 @@ function addSetPieceObstacles(piece: SetPieceSpec, out: ObstacleOBB[]): void {
   }
 }
 
-/** Character torso/hip half-radius in world units + clearance margin so limbs don't clip solid props. */
-export const CHARACTER_OBSTACLE_RADIUS = 0.48;
+/** Character shoulder/arm half-width in world units + clearance margin so torso, arms, and feet never clip solid props. */
+export const CHARACTER_OBSTACLE_RADIUS = 0.66;
+
+/** True when (x, z) penetrates any obstacle OBB inflated by `bodyRadius`. */
+export function isPointColliding(
+  x: number,
+  z: number,
+  obstacles: ReadonlyArray<ObstacleOBB>,
+  bodyRadius = CHARACTER_OBSTACLE_RADIUS,
+): boolean {
+  for (const ob of obstacles) {
+    const [lx, lz] = invRotXZ(x - ob.cx, z - ob.cz, ob.rotY);
+    if (Math.abs(lx) < ob.hx + bodyRadius && Math.abs(lz) < ob.hz + bodyRadius) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Push standing/walking characters cleanly outside any solid 3D prop, setPiece, or floor dressing OBB.
- * Returns a new array of Actor3dState with resolved (x, z) coordinates; non-colliding characters are untouched.
+ * When a character is pinched between two close obstacles (e.g. vehicle + trash-can), falls back to a
+ * deterministic nearest-free-spot search (favoring foreground +Z) so characters NEVER stay pinned inside geometry.
  */
 export function resolveCharacterObstacles<T extends { x: number; y: number; z: number; action: string }>(
   states: ReadonlyArray<T>,
@@ -171,31 +188,30 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
 
   const resolved = states.map(s => ({ ...s }));
 
-  // Up to 4 relaxation passes so pushing out of one obstacle cleanly resolves against adjacent obstacles
-  for (let pass = 0; pass < 4; pass++) {
-    let anyMoved = false;
+  for (let i = 0; i < resolved.length; i++) {
+    const st = resolved[i]!;
+    // Carried or elevated characters (e.g. perched high above ground) aren't blocked by floor props
+    if (st.action === "carried" || st.y > 1.2) continue;
 
-    for (let i = 0; i < resolved.length; i++) {
-      const st = resolved[i]!;
-      // Carried or elevated characters (e.g. perched high above ground) aren't blocked by floor props
-      if (st.action === "carried" || st.y > 1.2) continue;
+    if (!isPointColliding(st.x, st.z, obstacles, bodyRadius)) continue;
 
+    const origX = st.x;
+    const origZ = st.z;
+
+    // Stage 1: Fast local push-out (up to 4 passes)
+    for (let pass = 0; pass < 4; pass++) {
+      let moved = false;
       for (const ob of obstacles) {
         const [lx, lz] = invRotXZ(st.x - ob.cx, st.z - ob.cz, ob.rotY);
         const limX = ob.hx + bodyRadius;
         const limZ = ob.hz + bodyRadius;
-
         if (Math.abs(lx) >= limX || Math.abs(lz) >= limZ) continue;
 
-        // Character penetrates this OBB — compute minimal push-out along local X or Z
         const penX = limX - Math.abs(lx);
         const penZ = limZ - Math.abs(lz);
-
+        const EPS = 0.05;
         let pushLx = 0;
         let pushLz = 0;
-        const EPS = 0.04;
-
-        // Prefer pushing out along the shallower penetration axis; on near-ties prefer +Z (toward foreground)
         if (penZ <= penX + 0.18) {
           const signZ = lz >= -0.05 ? 1 : -1;
           pushLz = signZ * (penZ + EPS);
@@ -203,15 +219,42 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
           const signX = lx >= 0 ? 1 : -1;
           pushLx = signX * (penX + EPS);
         }
-
         const [wx, wz] = rotXZ(pushLx, pushLz, ob.rotY);
         st.x += wx;
         st.z += wz;
-        anyMoved = true;
+        moved = true;
       }
+      if (!moved) break;
     }
 
-    if (!anyMoved) break;
+    // Stage 2: If still colliding (pinched between 2+ tight obstacles), find the nearest guaranteed-free spot
+    if (isPointColliding(st.x, st.z, obstacles, bodyRadius)) {
+      let bestX = st.x;
+      let bestZ = st.z;
+      let bestScore = Infinity;
+
+      for (let ring = 1; ring <= 16; ring++) {
+        const r = ring * 0.35;
+        for (let k = 0; k < 16; k++) {
+          const ang = (k * Math.PI * 2) / 16;
+          const cx = origX + Math.cos(ang) * r;
+          const cz = origZ + Math.sin(ang) * r;
+          if (isPointColliding(cx, cz, obstacles, bodyRadius)) continue;
+          // Prefer stepping slightly forward (+Z, toward camera/foreground) rather than behind opaque walls (-Z)
+          const behindPenalty = cz < origZ ? (origZ - cz) * 0.45 : 0;
+          const score = r + behindPenalty;
+          if (score < bestScore) {
+            bestScore = score;
+            bestX = cx;
+            bestZ = cz;
+          }
+        }
+        if (bestScore < Infinity) break;
+      }
+
+      st.x = bestX;
+      st.z = bestZ;
+    }
   }
 
   return resolved;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectSceneObstacles, resolveCharacterObstacles, CHARACTER_OBSTACLE_RADIUS } from "../../remotion/lib/obstacles3d.js";
+import { collectSceneObstacles, isPointColliding, resolveCharacterObstacles, CHARACTER_OBSTACLE_RADIUS } from "../../remotion/lib/obstacles3d.js";
 import type { Actor3dState } from "../../remotion/lib/actor3d.js";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 
@@ -108,5 +108,17 @@ describe("3D character-vs-object collision avoidance (obstacles3d)", () => {
     expect(a1!.z).toBe(0);
     expect(a2!.x).toBe(3);
     expect(a2!.z).toBe(0);
+  });
+
+  it("escapes when pinched in a narrow gap between two obstacles (e.g. jeepney + trash-can)", () => {
+    const scene = makeScene({
+      props: [{ type: "jeepney", x: 1.6, z: -4.6, rotY: -1.48, scale: 1.15 }],
+      dressing: [{ kind: "trash-can", pos: [3.9, 0, -2.5], scale: 1 }],
+    });
+    const obstacles = collectSceneObstacles(scene, 0, { "trash-can": [0.7, 0.9, 0.7] });
+    const [resolved] = resolveCharacterObstacles([makeActor(2.95, -2.4)], obstacles);
+    expect(isPointColliding(resolved!.x, resolved!.z, obstacles)).toBe(false);
+    // Should step forward (+Z) out of the narrow alley rather than staying trapped inside the jeepney
+    expect(resolved!.z).toBeGreaterThan(-2.0);
   });
 });
