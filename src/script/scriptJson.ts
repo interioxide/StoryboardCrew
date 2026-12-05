@@ -304,7 +304,7 @@ export const Prop3dSchema = z.object({
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal",
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({
@@ -374,10 +374,16 @@ export const SetPiecePartSchema = z.object({
   }).optional(),
   /** Optional story-timed part animations (color/emissive heat shift, sliding delta, vibration). */
   animate: SetPiecePartAnimateSchema.optional(),
-  /** Optional short label rendered on "sign" parts (or curved rim legend on "coin" parts). */
+  /** Optional short label rendered on "sign" parts (or curved rim legend on "coin" and "seal" parts). */
   text: z.string().max(40).optional(),
   /** Optional embossed relief motif rendered on "coin" parts. */
   coinMotif: z.enum(["sol-invictus", "chi-rho", "generic"]).optional(),
+  /** Optional illustrated heraldic motif rendered on "seal" parts (government, central bank, court, organization seals). */
+  sealMotif: z.enum(["bsp", "eagle", "scales", "globe", "star-wreath", "bank"]).optional(),
+  /** Optional official ring/enamel accent hex color for "seal" parts (defaults to "#1B365D"). */
+  sealAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
+  sealSubtitle: z.string().max(24).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
   points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */

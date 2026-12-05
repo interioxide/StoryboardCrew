@@ -6,6 +6,7 @@ import type {
   CharacterCustomAccentSpec,
 } from "../../src/script/scriptJson.js";
 import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
+import { getBadgeTexture } from "./sealTextures";
 
 export const INK = "#1D1D1F";
 export const OUTLINE_PAD = 0.042;
@@ -1855,9 +1856,19 @@ export const DynamicAccessoriesLayer: React.FC<{
               </group>
             );
           case "brooch":
-          case "badge":
             return (
               <Flat2DPart key={idx} w={0.11} h={0.11} r={0.055} color={col} position={[-0.18, 0.22, zOff + 0.004]} />
+            );
+          case "badge":
+            return (
+              <mesh key={idx} position={[-0.18, 0.22, zOff + 0.008]}>
+                <circleGeometry args={[0.075, 28]} />
+                <meshBasicMaterial
+                  map={getBadgeTexture(col, acc.accentColor ?? "#1B365D")}
+                  transparent
+                  side={THREE.DoubleSide}
+                />
+              </mesh>
             );
           case "epaulettes":
             return (

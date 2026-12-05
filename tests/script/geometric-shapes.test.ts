@@ -72,8 +72,22 @@ describe("2D character geometric shape engine", () => {
 });
 
 describe("3D SetPiece geometric shape & material engine", () => {
-  it("supports all 22 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
-    expect(SET_PIECE_SHAPES).toHaveLength(22);
+  it("supports all 23 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
+    expect(SET_PIECE_SHAPES).toHaveLength(23);
+
+    const bspSeal = SetPiecePartSchema.parse({
+      shape: "seal",
+      size: [0.92, 0.92, 0.08],
+      pos: [0, 2.95, 0.26],
+      color: "#E9C46A",
+      material: "metal",
+      sealMotif: "bsp",
+      sealAccent: "#1B365D",
+      text: "BANGKO SENTRAL NG PILIPINAS",
+      sealSubtitle: "1993",
+    });
+    expect(bspSeal.sealMotif).toBe("bsp");
+    expect(bspSeal.sealAccent).toBe("#1B365D");
 
     const romanCoin = SetPiecePartSchema.parse({
       shape: "coin",

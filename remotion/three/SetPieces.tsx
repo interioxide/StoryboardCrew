@@ -4,6 +4,7 @@ import { toonGradient } from "./toon";
 import { Inked } from "./Inked";
 import { getOrganicTexture } from "./Animals3D";
 import { getCoinTextures } from "./coinTextures";
+import { getSealTexture } from "./sealTextures";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
 import { evaluateSetPiecePartAnimate } from "../lib/setPieceAnim";
@@ -304,6 +305,10 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     () => (part.shape === "coin" ? getCoinTextures(part.coinMotif ?? "generic", part.color, part.text) : null),
     [part.shape, part.coinMotif, part.color, part.text],
   );
+  const sealTex = useMemo(
+    () => (part.shape === "seal" ? getSealTexture(part.sealMotif ?? "eagle", part.color, part.sealAccent ?? "#1B365D", part.text ?? "", part.sealSubtitle ?? "") : null),
+    [part.shape, part.sealMotif, part.color, part.sealAccent, part.text, part.sealSubtitle],
+  );
   const matTex = useMemo(
     () => getProceduralMaterialTex(matKind, part.color),
     [matKind, part.color],
@@ -504,6 +509,31 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
               metalness={0.76}
               {...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity * 0.28 } : {})}
             />
+          </mesh>
+        </group>
+      )}
+
+      {part.shape === "seal" && (
+        <group>
+          {/* Smooth 64-segment metallic gold seal bezel rim */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[w / 2, w / 2, Math.max(0.05, d), 64, 1, true]} />
+            <meshStandardMaterial
+              color={anim.color}
+              roughness={0.32}
+              metalness={0.78}
+              {...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity * 0.4 } : {})}
+            />
+          </mesh>
+          {/* Front illustrated heraldic seal face (+Z) */}
+          <mesh position={[0, 0, Math.max(0.05, d) / 2 + 0.002]} castShadow receiveShadow>
+            <circleGeometry args={[w / 2, 64]} />
+            <meshBasicMaterial map={sealTex ?? undefined} transparent={false} />
+          </mesh>
+          {/* Back illustrated heraldic seal face (-Z) */}
+          <mesh position={[0, 0, -Math.max(0.05, d) / 2 - 0.002]} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
+            <circleGeometry args={[w / 2, 64]} />
+            <meshBasicMaterial map={sealTex ?? undefined} transparent={false} />
           </mesh>
         </group>
       )}
