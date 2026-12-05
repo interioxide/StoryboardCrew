@@ -52,3 +52,24 @@ test("expandNumbersForTts turns written figures into natural spoken English", ()
     "Umabot sa one hundred thirty billion pesos at one thousand pesos ang bigay sa fifteen point five percent o seventeen point five four million na tao.",
   );
 });
+
+test("expandNumbersForTts pronounces Republic Act numbers digit-by-digit and dates/monetary/percentages in English", () => {
+  expect(expandNumbersForTts("Sa ilalim ng Republic Act 123, bawal ito.")).toBe(
+    "Sa ilalim ng Republic Act one two three, bawal ito.",
+  );
+  expect(expandNumbersForTts("Republic Act 7653 at Republic Act 11211.")).toBe(
+    "Republic Act seven six five three at Republic Act one one two one one.",
+  );
+  expect(expandNumbersForTts("Republic Act No. 7653 at 11211.")).toBe(
+    "Republic Act number seven six five three at one one two one one.",
+  );
+  expect(expandNumbersForTts("R.A. 9003 at RA 10173.")).toBe(
+    "R A nine zero zero three at R A one zero one seven three.",
+  );
+  expect(expandNumbersForTts("Noong Hunyo 12, 1898 at Nobyembre 2008 hanggang 1942–1945.")).toBe(
+    "Noong June twelfth, eighteen ninety eight at November two thousand eight hanggang nineteen forty two to nineteen forty five.",
+  );
+  expect(expandNumbersForTts("Nasa 2–4% ang inflation at 75 piso ang itlog, EUR 200 ang bayad.")).toBe(
+    "Nasa two to four percent ang inflation at seventy five pesos ang itlog, two hundred euros ang bayad.",
+  );
+});
