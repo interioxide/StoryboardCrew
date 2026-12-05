@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
+import { billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D } from "./FaceFx3D";
 import { hoseLimbPoints } from "../lib/hoseLimb";
@@ -700,15 +700,17 @@ export type Character2D3DProps = {
   listenerEmphasisPulse?: number;
   /** Neighbor/social reactivity computed by computeSocialContext in Scene3D. */
   social?: ActorSocialContext;
+  /** Obstacle-resolved actor state from Scene3D (prevents clipping through 3D props, setPieces, and dressing). */
+  resolvedState?: Actor3dState;
 };
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social,
+  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
-  const state = evaluateActor3d(spec, sceneFrame, durationFrames, fps);
+  const state = resolvedState ?? evaluateActor3d(spec, sceneFrame, durationFrames, fps);
   const isDead = state.expression === "dead";
   const isLaughing = state.expression === "laughing";
   const laughEyeGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(0.145, 0.065, 0.028)), []);

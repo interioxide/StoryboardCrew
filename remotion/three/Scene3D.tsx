@@ -320,11 +320,12 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               emphasisPulse={emphasisPulse}
               listenerEmphasisPulse={listenerEmphasisPulse}
               social={social}
+              resolvedState={actorStates[i]}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}
               lieFlat={lieFlat}
-              lieHeight={lieFlat ? (() => { const st = evaluateActor3d(c, sceneFrame, durationFrames, fps); return surfaceHeightAt(scene3d.dressing ?? [], st.x, st.z); })() : 0}
+              lieHeight={lieFlat ? surfaceHeightAt(scene3d.dressing ?? [], actorStates[i].x, actorStates[i].z) : 0}
               frame={gFrame}
               sceneFrame={sceneFrame}
               durationFrames={durationFrames}
