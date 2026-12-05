@@ -1,6 +1,4 @@
-import type { Prop3dSpec, Scene3dSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
-import type { Actor3dState } from "./actor3d.js";
-import { DRESSING_FOOTPRINT, WALL_DRESSING } from "./dressing.js";
+import type { DressingItemSpec, Prop3dSpec, Scene3dSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 
 /** Oriented 2D bounding box in the XZ ground plane. */
 export interface ObstacleOBB {
@@ -62,7 +60,12 @@ function invRotXZ(x: number, z: number, rotY: number): [number, number] {
 }
 
 /** Collect solid ground-level XZ obstacles from a Scene3D spec (props, setPieces, floor dressing). */
-export function collectSceneObstacles(scene: Scene3dSpec, pct = 0): ObstacleOBB[] {
+export function collectSceneObstacles(
+  scene: Scene3dSpec,
+  pct = 0,
+  dressingFootprints?: Partial<Record<DressingItemSpec["kind"], readonly [number, number, number]>>,
+  wallDressing?: ReadonlySet<string>,
+): ObstacleOBB[] {
   const out: ObstacleOBB[] = [];
 
   // 1. Built-in 3D props
@@ -92,20 +95,22 @@ export function collectSceneObstacles(scene: Scene3dSpec, pct = 0): ObstacleOBB[
   }
 
   // 3. Floor dressing
-  for (const d of scene.dressing ?? []) {
-    if (WALL_DRESSING.has(d.kind)) continue;
-    const fp = DRESSING_FOOTPRINT[d.kind];
-    if (!fp) continue;
-    if (d.pos[1] >= 1.5) continue;
-    const sc = d.scale ?? 1;
-    out.push({
-      name: d.kind,
-      cx: d.pos[0],
-      cz: d.pos[2],
-      hx: (fp[0] * sc) / 2,
-      hz: (fp[2] * sc) / 2,
-      rotY: d.rotY ?? 0,
-    });
+  if (dressingFootprints) {
+    for (const d of scene.dressing ?? []) {
+      if (wallDressing?.has(d.kind)) continue;
+      const fp = dressingFootprints[d.kind];
+      if (!fp) continue;
+      if (d.pos[1] >= 1.5) continue;
+      const sc = d.scale ?? 1;
+      out.push({
+        name: d.kind,
+        cx: d.pos[0],
+        cz: d.pos[2],
+        hx: (fp[0] * sc) / 2,
+        hz: (fp[2] * sc) / 2,
+        rotY: d.rotY ?? 0,
+      });
+    }
   }
 
   return out;
@@ -157,11 +162,11 @@ export const CHARACTER_OBSTACLE_RADIUS = 0.48;
  * Push standing/walking characters cleanly outside any solid 3D prop, setPiece, or floor dressing OBB.
  * Returns a new array of Actor3dState with resolved (x, z) coordinates; non-colliding characters are untouched.
  */
-export function resolveCharacterObstacles(
-  states: ReadonlyArray<Actor3dState>,
+export function resolveCharacterObstacles<T extends { x: number; y: number; z: number; action: string }>(
+  states: ReadonlyArray<T>,
   obstacles: ReadonlyArray<ObstacleOBB>,
   bodyRadius = CHARACTER_OBSTACLE_RADIUS,
-): Actor3dState[] {
+): T[] {
   if (states.length === 0 || obstacles.length === 0) return states.map(s => ({ ...s }));
 
   const resolved = states.map(s => ({ ...s }));
