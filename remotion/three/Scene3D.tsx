@@ -5,6 +5,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { actorKey, computeNeighborClearance, computeSocialContext, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
+import { collectSceneObstacles, resolveCharacterObstacles } from "../lib/obstacles3d";
 import { activeShot, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, setPieceFocus, type ActiveShot } from "../lib/camera3d";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
@@ -114,13 +115,22 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const active: ActiveShot = staticMode
     ? { camera: "static", shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: 1 }
     : activeShot(scene3d, scenePct);
-  const actorStates = characters.map(c => evaluateActor3d(c, sceneFrame, durationFrames, fps));
+  const sceneObstacles = collectSceneObstacles(scene3d, scenePct);
+  const actorStates = resolveCharacterObstacles(
+    characters.map(c => evaluateActor3d(c, sceneFrame, durationFrames, fps)),
+    sceneObstacles,
+  );
 
   /** Camera pose for one shot at a scene frame; characters run on the scene clock, the move on the shot's. */
   const shotPose = (sh: ActiveShot, sf: number) => {
     const startF = Math.round(sh.startPct * (durationFrames - 1));
     const endF = Math.round(sh.endPct * (durationFrames - 1));
-    const states = sf === sceneFrame ? actorStates : characters.map(c => evaluateActor3d(c, sf, durationFrames, fps));
+    const states = sf === sceneFrame
+      ? actorStates
+      : resolveCharacterObstacles(
+          characters.map(c => evaluateActor3d(c, sf, durationFrames, fps)),
+          collectSceneObstacles(scene3d, durationFrames <= 1 ? 0 : Math.min(1, sf / (durationFrames - 1))),
+        );
     let targetPos: [number, number, number] | undefined;
     let secondaryPos: [number, number, number] | undefined;
     let target: CharacterSpec | undefined;

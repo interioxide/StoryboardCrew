@@ -535,6 +535,57 @@ function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null
   return null;
 }
 
+/** Ground-level footprints for solid built-in 3D props so the same "stands inside" check applies. */
+const PROP_FOOTPRINT: Record<string, readonly [number, number, number]> = {
+  jeepney: [4.8, 2.2, 1.85],
+  bus: [5.4, 2.6, 2.0],
+  train: [6.4, 2.8, 2.1],
+  tank: [3.8, 1.9, 2.3],
+  desk: [1.7, 0.9, 0.9],
+  tree: [0.9, 3.0, 0.9],
+  house: [3.2, 2.8, 2.8],
+  building: [3.4, 5.0, 3.4],
+  tower: [2.2, 6.0, 2.2],
+  factory: [4.4, 3.4, 3.2],
+  "colonial-palace": [5.2, 4.0, 3.4],
+  castle: [4.8, 4.4, 4.2],
+  monument: [1.8, 3.6, 1.8],
+  merlion: [2.0, 3.2, 2.2],
+  sarcophagus: [2.4, 1.1, 1.1],
+  "papal-throne": [1.8, 2.6, 1.5],
+  candelabra: [0.7, 1.8, 0.7],
+  "cash-stack": [1.0, 0.7, 0.7],
+  "server-rack": [1.1, 2.2, 0.95],
+  ship: [4.6, 2.6, 2.0],
+  "fishing-boat": [3.2, 1.4, 1.4],
+  "wooden-skiff": [2.8, 1.0, 1.2],
+  warship: [5.4, 2.8, 2.1],
+  trophy: [0.8, 1.2, 0.8],
+  "port-crane": [2.6, 5.0, 2.4],
+};
+
+function propsAsPieces(props: Array<{ type: string; x: number; z: number; rotY?: number; scale?: number }>): SetPieceSpec[] {
+  const out: SetPieceSpec[] = [];
+  for (const p of props) {
+    const fp = PROP_FOOTPRINT[p.type];
+    if (!fp) continue;
+    const sc = p.scale ?? 1;
+    const [w, h, dd] = fp;
+    const localOffX = p.type === "jeepney" ? 0.25 * sc : 0;
+    const rotY = p.rotY ?? 0;
+    const ox = localOffX * Math.cos(rotY);
+    const oz = -localOffX * Math.sin(rotY);
+    out.push({
+      name: p.type,
+      pos: [p.x + ox, 0, p.z + oz],
+      rotY,
+      scale: sc,
+      parts: [{ shape: "box" as const, size: [w, h, dd] as [number, number, number], pos: [0, h / 2, 0] as [number, number, number], color: "#000000" }],
+    });
+  }
+  return out;
+}
+
 /** Floor dressing as set pieces (one box part each) so the same "stands inside" test applies. */
 function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
   return items
@@ -614,7 +665,11 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
         }
       }
     }
-    const pieces = [...(s.scene3d?.setPieces ?? []), ...dressingAsPieces(s.scene3d?.dressing ?? [])];
+    const pieces = [
+      ...(s.scene3d?.setPieces ?? []),
+      ...dressingAsPieces(s.scene3d?.dressing ?? []),
+      ...propsAsPieces(s.scene3d?.props ?? []),
+    ];
     if (pieces.length) {
       for (const ch of s.characters ?? []) {
         for (const [x, z] of groundPoints(ch)) {

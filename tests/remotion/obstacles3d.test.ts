@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { collectSceneObstacles, resolveCharacterObstacles, CHARACTER_OBSTACLE_RADIUS } from "../../remotion/lib/obstacles3d.js";
+import type { Actor3dState } from "../../remotion/lib/actor3d.js";
+import type { Scene3dSpec } from "../../src/script/scriptJson.js";
+
+function makeActor(x: number, z: number, overrides: Partial<Actor3dState> = {}): Actor3dState {
+  return {
+    x,
+    y: 0,
+    z,
+    moveMode: "stand",
+    stridePhase: 0,
+    facing: "right",
+    expression: "neutral",
+    prevExpression: "neutral",
+    expressionBlend: 1,
+    turn: 0,
+    actionT: 1,
+    actionElapsedSec: 0,
+    action: "standing",
+    prevAction: "standing",
+    actionBlend: 1,
+    fx: undefined,
+    ...overrides,
+  };
+}
+
+function makeScene(partial: Partial<Scene3dSpec>): Scene3dSpec {
+  return {
+    era: "modern",
+    lighting: "day",
+    ground: { kind: "asphalt", color: "#585D63", accent: "#3F444A", road: true },
+    water: { layout: "none" },
+    enclosure: { type: "open", archStyle: "none", windows: "none", ceiling: "none" },
+    backdrop: "skyline",
+    weather: "none",
+    camera: "static",
+    shot: "MS",
+    ...partial,
+  } as Scene3dSpec;
+}
+
+describe("3D character-vs-object collision avoidance (obstacles3d)", () => {
+  it("pushes a character standing inside a jeepney prop cleanly outside its footprint", () => {
+    const scene = makeScene({
+      props: [{ type: "jeepney", x: 2.0, z: -2.0, rotY: 0, scale: 1.0 }],
+    });
+    const obstacles = collectSceneObstacles(scene);
+    expect(obstacles).toHaveLength(1);
+
+    // Character placed right inside the jeepney hood
+    const [resolved] = resolveCharacterObstacles([makeActor(2.6, -1.8)], obstacles);
+    const ob = obstacles[0]!;
+    const dx = Math.abs(resolved!.x - ob.cx);
+    const dz = Math.abs(resolved!.z - ob.cz);
+    expect(dx >= ob.hx + CHARACTER_OBSTACLE_RADIUS || dz >= ob.hz + CHARACTER_OBSTACLE_RADIUS).toBe(true);
+    // Prefers foreground (+Z) push so character stays visible in front of the vehicle
+    expect(resolved!.z).toBeGreaterThan(ob.cz + ob.hz);
+  });
+
+  it("pushes a character out of a rotated setPiece counter while ignoring overhead roofs", () => {
+    const scene = makeScene({
+      setPieces: [
+        {
+          name: "market-stall",
+          pos: [0, 0, 0],
+          rotY: Math.PI / 4,
+          parts: [
+            { shape: "box", size: [2.2, 0.9, 1.0], pos: [0, 0.45, 0], color: "#8B5E3C" },
+            // Overhead roof at y = 2.4 must NOT block standing characters beneath/beside it
+            { shape: "box", size: [3.2, 0.2, 2.2], pos: [0, 2.4, 0], color: "#2A9D8F" },
+          ],
+        },
+      ],
+    });
+    const obstacles = collectSceneObstacles(scene);
+    // Only the counter part is collected; the roof is skipped
+    expect(obstacles).toHaveLength(1);
+
+    const [resolved] = resolveCharacterObstacles([makeActor(0.1, 0.1)], obstacles);
+    // Verify in obstacle local frame that character is strictly outside
+    const ob = obstacles[0]!;
+    const c = Math.cos(-ob.rotY);
+    const s = Math.sin(-ob.rotY);
+    const lx = (resolved!.x - ob.cx) * c + (resolved!.z - ob.cz) * s;
+    const lz = -(resolved!.x - ob.cx) * s + (resolved!.z - ob.cz) * c;
+    expect(Math.abs(lx) >= ob.hx + CHARACTER_OBSTACLE_RADIUS || Math.abs(lz) >= ob.hz + CHARACTER_OBSTACLE_RADIUS).toBe(true);
+  });
+
+  it("ignores non-blocking props (flag, rice-paddy) and carried characters", () => {
+    const scene = makeScene({
+      props: [
+        { type: "flag", flag: "philippines", x: 0, z: 0, scale: 1 },
+        { type: "rice-paddy", x: 0, z: 0, scale: 1 },
+        { type: "desk", x: 3, z: 0, scale: 1 },
+      ],
+    });
+    const obstacles = collectSceneObstacles(scene);
+    expect(obstacles).toHaveLength(1);
+    expect(obstacles[0]!.name).toBe("desk");
+
+    // Standing on flag/rice-paddy is untouched; carried actor inside desk is untouched
+    const [a1, a2] = resolveCharacterObstacles(
+      [makeActor(0, 0), makeActor(3, 0, { action: "carried" })],
+      obstacles,
+    );
+    expect(a1!.x).toBe(0);
+    expect(a1!.z).toBe(0);
+    expect(a2!.x).toBe(3);
+    expect(a2!.z).toBe(0);
+  });
+});
