@@ -38,6 +38,33 @@ const MONTH_TO_EN: Record<string, string> = {
   december: "December", disyembre: "December",
 };
 
+const TAGALOG_MONTH_TO_EN: Record<string, string> = {
+  enero: "January",
+  pebrero: "February",
+  marso: "March",
+  abril: "April",
+  mayo: "May",
+  hunyo: "June",
+  hulyo: "July",
+  agosto: "August",
+  setyembre: "September",
+  oktubre: "October",
+  nobyembre: "November",
+  disyembre: "December",
+};
+
+const TAGALOG_MONTH_RE = new RegExp(`\\b(${Object.keys(TAGALOG_MONTH_TO_EN).join("|")})\\b`, "gi");
+
+const MONTH_BY_NUM = [
+  "", "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+const DECADE_PLURAL: Record<number, string> = {
+  0: "hundreds", 20: "twenties", 30: "thirties", 40: "forties",
+  50: "fifties", 60: "sixties", 70: "seventies", 80: "eighties", 90: "nineties",
+};
+
 const MONTH_RE_PART = Object.keys(MONTH_TO_EN).join("|");
 
 /** Spell a numeric string digit-by-digit in English ("7653" -> "seven six five three", "11211" -> "one one two one one"). */
@@ -166,12 +193,44 @@ export function expandNumbersForTts(text: string): string {
   );
 
   // 2. Dates in English:
+  //    - ISO dates: "2008-11-14" -> "November fourteenth, two thousand eight"
+  out = out.replace(
+    /\b((?:1[1-9]|20)\d{2})-(\d{2})-(\d{2})\b/g,
+    (m, y: string, mo: string, d: string) => {
+      const mNum = Number(mo);
+      const dNum = Number(d);
+      if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return m;
+      return `${MONTH_BY_NUM[mNum]!} ${ORDINALS_1_TO_31[dNum]!}, ${numberToWords(y).join(" ")}`;
+    },
+  );
+  //    - Decades: "1920s" -> "nineteen twenties", "2000s" -> "two thousands"
+  out = out.replace(
+    /\b((?:1[1-9]|20)\d)0s\b/g,
+    (m, prefix: string) => {
+      const yr = Number(`${prefix}0`);
+      const cent = Math.floor(yr / 100);
+      const dec = yr % 100;
+      if (yr === 2000) return "two thousands";
+      const decWord = DECADE_PLURAL[dec];
+      return decWord ? `${cardinal(cent).join(" ")} ${decWord}` : m;
+    },
+  );
   //    - Year ranges: "1942–1945" / "1942-1945" -> "nineteen forty two to nineteen forty five"
   out = out.replace(
     /\b((?:1[1-9]|20)\d{2})\s*[–-]\s*((?:1[1-9]|20)\d{2})\b/g,
     (_m, y1: string, y2: string) => `${numberToWords(y1).join(" ")} to ${numberToWords(y2).join(" ")}`,
   );
-  //    - Month + Day (+ optional Year): "June 12, 1898" / "Enero 15, 2009" -> "June twelfth, eighteen ninety eight" / "January fifteenth, two thousand nine"
+  //    - Day-first dates: "12 June 1898" / "12 Hunyo 1898" -> "June twelfth, eighteen ninety eight"
+  out = out.replace(
+    new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_RE_PART})\\s+((?:1[1-9]|20)\\d{2})\\b`, "gi"),
+    (m, rawDay: string, rawMonth: string, year: string) => {
+      const day = Number(rawDay);
+      if (day < 1 || day > 31) return m;
+      const monthEn = MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth;
+      return `${monthEn} ${ORDINALS_1_TO_31[day]!}, ${numberToWords(year).join(" ")}`;
+    },
+  );
+  //    - Month + Day (+ optional Year): "June 12, 1898" / "Enero 15, 2009" -> "June twelfth, eighteen ninety eight"
   out = out.replace(
     new RegExp(`\\b(${MONTH_RE_PART})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=\\s*,|\\s+(?:1[1-9]|20)\\d{2}\\b|$|[\\s.,!?;:])`, "gi"),
     (m, rawMonth: string, rawDay: string) => {
@@ -181,11 +240,13 @@ export function expandNumbersForTts(text: string): string {
       return `${monthEn} ${ORDINALS_1_TO_31[day]!}`;
     },
   );
-  //    - Tagalog Month + Year (without day): "Nobyembre 2008" -> "November 2008" (year expanded below)
+  //    - Month + Year (without day): "Nobyembre 2008" / "November 2008" -> "November two thousand eight"
   out = out.replace(
     new RegExp(`\\b(${MONTH_RE_PART})\\s+((?:1[1-9]|20)\\d{2})\\b`, "gi"),
     (_m, rawMonth: string, year: string) => `${MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth} ${numberToWords(year).join(" ")}`,
   );
+  //    - Any remaining standalone Tagalog month names -> English ("mula Enero hanggang Marso" -> "mula January hanggang March")
+  out = out.replace(TAGALOG_MONTH_RE, (m) => TAGALOG_MONTH_TO_EN[m.toLowerCase()] ?? m);
 
   // 3. Numeric monetary figures in English:
   //    "$5 million" / "₱130 billion" / "₱130 bilyon" / "PHP 1.5 billion" -> "one hundred thirty billion pesos"

@@ -69,6 +69,9 @@ test("expandNumbersForTts pronounces Republic Act numbers digit-by-digit and dat
   expect(expandNumbersForTts("Noong Hunyo 12, 1898 at Nobyembre 2008 hanggang 1942–1945.")).toBe(
     "Noong June twelfth, eighteen ninety eight at November two thousand eight hanggang nineteen forty two to nineteen forty five.",
   );
+  expect(expandNumbersForTts("Mula Enero hanggang Marso, 12 Hunyo 1898, 2008-11-14, at noong 1920s.")).toBe(
+    "Mula January hanggang March, June twelfth, eighteen ninety eight, November fourteenth, two thousand eight, at noong nineteen twenties.",
+  );
   expect(expandNumbersForTts("Nasa 2–4% ang inflation at 75 piso ang itlog, EUR 200 ang bayad.")).toBe(
     "Nasa two to four percent ang inflation at seventy five pesos ang itlog, two hundred euros ang bayad.",
   );
