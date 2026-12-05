@@ -77,6 +77,70 @@ const Stroke: React.FC<{ from: [number, number]; to: [number, number]; w?: numbe
 
 const fxTexCache = new Map<string, THREE.CanvasTexture>();
 
+/** Crisp comic-book shock/surprise burst rays with tapered spikes, bright yellow-gold gradient, bold ink outline & white glint. */
+function shockLinesTexture(): THREE.CanvasTexture {
+  const hit = fxTexCache.get("shock_lines");
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 180;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    // Center of head arc sits below the canvas bottom so rays fan cleanly above the hair with generous margin
+    const cx = 160;
+    const cy = 212;
+    const rays: Array<{ angle: number; r0: number; r1: number; halfOuter: number; halfInner: number }> = [
+      { angle: -0.92, r0: 112, r1: 156, halfOuter: 10.5, halfInner: 3.5 },
+      { angle: -0.46, r0: 116, r1: 166, halfOuter: 11.5, halfInner: 3.8 },
+      { angle: 0.0,   r0: 118, r1: 172, halfOuter: 12.5, halfInner: 4.0 },
+      { angle: 0.46,  r0: 116, r1: 166, halfOuter: 11.5, halfInner: 3.8 },
+      { angle: 0.92,  r0: 112, r1: 156, halfOuter: 10.5, halfInner: 3.5 },
+    ];
+    for (const r of rays) {
+      const sinA = Math.sin(r.angle);
+      const cosA = Math.cos(r.angle);
+      const px = cosA;
+      const py = sinA;
+      const ix = cx + sinA * r.r0;
+      const iy = cy - cosA * r.r0;
+      const ox = cx + sinA * r.r1;
+      const oy = cy - cosA * r.r1;
+
+      ctx.beginPath();
+      ctx.moveTo(ix - px * r.halfInner, iy - py * r.halfInner);
+      ctx.lineTo(ox - px * r.halfOuter, oy - py * r.halfOuter);
+      ctx.quadraticCurveTo(ox + sinA * 8, oy - cosA * 8, ox + px * r.halfOuter, oy + py * r.halfOuter);
+      ctx.lineTo(ix + px * r.halfInner, iy + py * r.halfInner);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(ix, iy, ox, oy);
+      grad.addColorStop(0, "#FFFDF0");
+      grad.addColorStop(0.45, "#FDE047");
+      grad.addColorStop(1, "#F59E0B");
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.lineWidth = 8.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Inner white highlight streak for crisp readability on dark and light backgrounds
+      ctx.beginPath();
+      ctx.moveTo(ix + sinA * 8, iy - cosA * 8);
+      ctx.lineTo(ox - sinA * 10, oy + cosA * 10);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  fxTexCache.set("shock_lines", tex);
+  return tex;
+}
+
 /** Classic cartoon teardrop sweat drop with pointed tip, sky-blue gradient, bold ink outline & white specular shine. */
 function sweatDropTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("sweat_drop");
@@ -551,14 +615,15 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
         </group>
       );
     }
-    case "shock_lines":
+    case "shock_lines": {
+      const pulse = 1 + Math.sin(frame * 0.45) * 0.06;
       return (
-        <>
-          {[-0.9, -0.45, 0, 0.45, 0.9].map(a => (
-            <Stroke key={a} from={[Math.sin(a) * 0.62, 0.42 + Math.cos(a) * 0.62]} to={[Math.sin(a) * 0.86, 0.42 + Math.cos(a) * 0.86]} />
-          ))}
-        </>
+        <mesh position={[0, 1.05 + bob * 0.5, Z + 0.012]} scale={[pulse, pulse, 1]}>
+          <planeGeometry args={[1.64, 0.92]} />
+          <meshBasicMaterial map={shockLinesTexture()} transparent side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
       );
+    }
     case "gloom_lines":
       return (
         <>

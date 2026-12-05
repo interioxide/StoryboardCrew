@@ -169,10 +169,12 @@ function renderFxOverlay(fx: CharacterSpec["fx"] | undefined) {
       );
     case "shock_lines":
       return (
-        <g stroke={INK} strokeWidth={4} strokeLinecap="round">
-          <line x1={42} y1={42} x2={56} y2={54} />
-          <line x1={178} y1={42} x2={164} y2={54} />
-          <line x1={110} y1={14} x2={110} y2={30} />
+        <g fill="#FDE047" stroke={INK} strokeWidth={3} strokeLinejoin="round">
+          <polygon points="56,54 36,36 44,30" />
+          <polygon points="82,36 72,12 82,10" />
+          <polygon points="110,30 105,6 115,6" />
+          <polygon points="138,36 138,10 148,12" />
+          <polygon points="164,54 176,30 184,36" />
         </g>
       );
     case "gloom_lines":

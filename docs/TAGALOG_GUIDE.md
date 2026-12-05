@@ -81,6 +81,16 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 - **Always spell out or explain acronyms on first mention:** Never drop an unfamiliar agency or law acronym (*CPIB*, *PCA*, *PCGG*, *BIR*) without telling the viewer what it means in plain words first (e.g., *Corrupt Practices Investigation Bureau, o CPIB*).
 - **No incomplete statements:** When introducing a person, state their role (*umupo bilang Prime Minister si Lee Kuan Yew*); when mentioning a symbol or case, state the *why* (*puting damit bilang simbolo ng malinis na gobyerno*; *inaresto dahil sa pagtanggap ng mamahaling pabor*).
 
+## 14. Human-Like Spoken Taglish (Zero Robotic or Textbook Tone)
+- Write the way a warm, relatable Filipino storyteller explains something to a friend over coffee—**never** like a stiff school textbook, a news broadcast, or a clipped PowerPoint slide.
+- **No telegraphic / bullet-point fragments:** Keep natural spoken verbs, connectors, and particles (`eh`, `kasi`, `naman`, `talaga`, `'di ba`, `sa totoo lang`, `pero teka`, `isipin mo na lang`).
+  - *Robotic:* `May ₱1 milyon ka bukas: bayad utang, puno ang cart, walang kaba sa bills.`
+  - *Human:* `Isipin mo, paggising mo bukas, may isang milyong piso ka na. Bayad na lahat ng utang mo, puno ang grocery cart, at sa wakas, hindi ka na kakabahan sa bayarin.`
+- **Prefer everyday Filipino words over stiff/archaic translations:**
+  - *Stiff / archaic:* `nag-imprenta`, `kartilya`, `imprastraktura`, `walang sandigan`, `target ang 2% hanggang 4%`
+  - *Natural human Taglish:* `nag-print`, `kariton`, `kalsada at pabrika`, `walang totoong kapalit`, `pinapanatili nilang nasa 2% hanggang 4% lang`
+- **Vary sentence rhythm:** Follow a flowing explanation with a short, natural human reaction (*"Ang sarap pakinggan, 'di ba?"*, *"Pero doon nagkakaproblema."*, *"Grabe, 'di ba?"*).
+
 ## Automatic checks
 `npm run validate` prints `warn tagalog:` lines for Tagalog channels. These cover the rules a program can decide: §3 (rin/din, raw/daw, rito/dito, roon/doon), §7 (missing `na` linker between a digit and a Tagalog noun, e.g. `182 bansa` → `182 na bansa`), un-hyphenated prefixes on English words (§10), and a bare English call to action (§10). The warnings never fail validation, so older videos still validate. The agents fix every warning in their own text before hand-off. Everything else is covered by the self-check.
 
