@@ -15,7 +15,7 @@ import { castRegion } from "./templates/boxes";
 import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
 import { evaluateCamera } from "./lib/camera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
-import { DEFAULT_STYLE_BIBLE, scaleFrames24 } from "./lib/styleBible";
+import { DEFAULT_STYLE_BIBLE, scaleFrames } from "./lib/styleBible";
 import { layoutOf } from "./theme";
 import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
 
@@ -34,7 +34,8 @@ const SceneView: React.FC<{
   const { width, height } = plan;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
-  const showTemplate = Boolean(Template) && (
+  // Captions-only: the closing scene keeps its card; no other template draws.
+  const showTemplate = Boolean(Template) && (!plan.captionsOnly || scene.role === "outro") && (
     !cinematic
     || scene.role === "outro"
     || scene.role === "hook"
@@ -56,7 +57,7 @@ const SceneView: React.FC<{
         filter: cam.motionBlurPx > 0 ? `blur(${cam.motionBlurPx}px)` : undefined,
       }
     : undefined;
-  const transDur = scaleFrames24(bible.timing_frames_at_24fps.transition_max, fps);
+  const transDur = scaleFrames(bible.timing_frames.transition_max, fps, bible.canvas.fps);
   const mouthShape = scene.mouthShapes?.[frame];
   const headAccentBob = scene.headAccentBob?.[frame] ?? 0;
   const speakingNow = mouthShape ? mouthShape !== "X" : isTalking((frame / fps) * 1000, scene.words);
@@ -79,6 +80,12 @@ const SceneView: React.FC<{
           talking={speakingNow}
           mouthShape={mouthShape}
           sceneId={scene.id}
+          cameraStyle={{
+            pushSpeedPctPerS: bible.camera.push_speed_pct_per_s,
+            eyeLevelHeight: bible.camera.eye_level_height,
+            fovWidenDeg: bible.camera.fov_widen_deg,
+            emphasisPunch: bible.camera.emphasis_punch,
+          }}
           emphasisFrames={(scene.emphasisWordIndices ?? []).flatMap(i => {
             const w = scene.words[i];
             return w ? [Math.round((w.startMs / 1000) * fps)] : [];
@@ -125,7 +132,7 @@ const SceneView: React.FC<{
       {/* Only the visual stage transforms during moving transitions; logo & captions stay rock-steady above it. */}
       <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle }}>
         {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
-        {layout.scrim && !cinematic && scene.role !== "outro" && (
+        {layout.scrim && !cinematic && !plan.captionsOnly && scene.role !== "outro" && (
           <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
         )}
         {showTemplate && Template && <Template scene={scene} plan={plan} />}
@@ -152,7 +159,7 @@ const SceneView: React.FC<{
           }}
         />
       )}
-      {scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
+      {scene.role !== "outro" && !plan.captionsOnly && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
       {layout.scrim && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
         <CaptionScrim
           band={layout.captions}

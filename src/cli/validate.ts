@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, endingErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -23,6 +23,11 @@ function read(path: string): string {
 function readBriefDuration(dir: string): number | undefined {
   const briefPath = join(dir, "brief.md");
   return existsSync(briefPath) ? parseBriefDuration(readFileSync(briefPath, "utf8")) : undefined;
+}
+
+function readBriefEnding(dir: string): "outro" | "payoff" | undefined {
+  const briefPath = join(dir, "brief.md");
+  return existsSync(briefPath) ? parseBriefEnding(readFileSync(briefPath, "utf8")) : undefined;
 }
 
 function readBriefMode(dir: string): VideoMode | undefined {
@@ -91,6 +96,14 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   consistency.push(...formatConsistencyErrors(scriptFormat, briefFormat(dir)));
   consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
+  const rawEnding = (json as { ending?: unknown } | null)?.ending;
+  const ending = rawEnding === "payoff" || rawEnding === "outro" ? rawEnding : (readBriefEnding(dir) ?? bundle.channel.ending);
+  const scenesRaw = (json as { scenes?: { role?: unknown }[] } | null)?.scenes;
+  consistency.push(...endingErrors(ending, {
+    format: scriptFormat,
+    mdHasOutro: Boolean(scriptMd.outro),
+    jsonHasOutro: Array.isArray(scenesRaw) && scenesRaw.some(s => s?.role === "outro"),
+  }));
   return [...consistency, ...checkScriptJson(json, {
     channel: bundle.channel,
     styleBible: bundle.styleBible,
@@ -138,14 +151,16 @@ export function main(argv: string[], deps: ValidateDeps): number {
       const researchMd = mode === "fiction"
         ? (existsSync(researchPath) ? read(researchPath) : "")
         : read(researchPath);
-      errs = checkScriptMd(parseScriptMd(read(path)), {
+      const md = parseScriptMd(read(path));
+      errs = endingErrors(readBriefEnding(dir) ?? channel.ending, { format: briefFormat(dir), mdHasOutro: Boolean(md.outro) });
+      errs.push(...checkScriptMd(md, {
         channel,
         researchMd,
         mode,
         targetDurationSeconds: readBriefDuration(dir),
         format: briefFormat(dir),
         styleBible,
-      });
+      }));
     } else {
       errs = validateScriptJsonFile(path, deps.channelsRoot);
     }
@@ -176,7 +191,10 @@ export function main(argv: string[], deps: ValidateDeps): number {
       // Non-blocking staging problems (scene-director should fix before render).
       if (json) {
         const [lo, hi] = styleBible?.pacing.words_per_second ?? [2.5, 3.0];
-        for (const w of sceneWarnings(json, { wordsPerSecond: (lo + hi) / 2 })) deps.log(`warn scene: ${w}`);
+        for (const w of sceneWarnings(json, {
+          wordsPerSecond: (lo + hi) / 2,
+          ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera } : {}),
+        })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
       }
     }

@@ -281,7 +281,7 @@ The strongest hooks stack two formulas:
 ## Keep Viewers Watching After the Hook
 
 - **Pay off at the end.** Save the best fact or twist for the last few seconds.
-- **Cut every 2–3 seconds.** Change the shot, zoom, or text often.
+- **Shots average about 3 seconds.** Keep the camera moving; cut when the action moves on, and let a moving shot run while characters act in it.
 - **Loop it.** Make the closing beat flow cleanly back into the opening hook so the Short replays smoothly.
 
 ---

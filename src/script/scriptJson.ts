@@ -420,6 +420,15 @@ export const SetPieceSchema = z.object({
   revealAtPct: z.number().min(0).max(1).optional(),
   /** Optional scene progress (0..1) when this set piece disappears (e.g. an old building replaced by a new one). */
   hideAtPct: z.number().min(0).max(1).optional(),
+  /**
+   * Exploded view: at `atPct` the parts fly apart from the piece's centre (by `spread` world units),
+   * hold for `holdS` seconds so each part reads, then fly back together.
+   */
+  explode: z.object({
+    atPct: z.number().min(0).max(1),
+    spread: z.number().min(0.2).max(4).default(1),
+    holdS: z.number().min(0.3).max(6).default(1.5),
+  }).optional(),
   parts: z.array(SetPiecePartSchema).min(1).max(12),
 });
 
@@ -527,6 +536,8 @@ export const Shot3dSchema = z.object({
   followTarget: z.string().min(1).max(32).optional(),
   /** Named setPiece to frame (used by macro-prop-orbit and ground-skim). */
   focusSetPiece: z.string().min(1).max(48).optional(),
+  /** Push-in speed for dolly-in / low-angle-push / close-up-push: "steady" (default) or "payoff" (the final reveal push). */
+  pushSpeed: z.enum(["steady", "payoff"]).optional(),
 }).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
   message: "a shot needs exactly one of atPct or atWord",
 });
@@ -629,7 +640,9 @@ export const Scene3dSchema = z.object({
   focusSetPiece: z.string().min(1).max(48).optional(),
   /** Optional cinematic framing scale (tightens/widens lens FOV & distance). */
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
-  /** Up to 4 cuts after the opening shot (`camera`/`shot`/`followTarget`); a new shot every 2–3 s. */
+  /** Push-in speed of the opening shot: "steady" (default) or "payoff" (the final reveal push). */
+  pushSpeed: z.enum(["steady", "payoff"]).optional(),
+  /** Up to 4 cuts after the opening shot (`camera`/`shot`/`followTarget`). Shots average about 3 s; a long shot is fine while the camera moves. */
   shots: z.array(Shot3dSchema).max(4).optional(),
   /** Character id or role to track or frame (used by follow-actor, chase-actor, over-the-shoulder, close-up-push, side-track, etc.). */
   followTarget: z.string().min(1).max(32).optional(),
@@ -669,6 +682,14 @@ export const GeoMapPinSchema = z.object({
   color: hexColor.optional(),
 });
 
+export const GeoMapZoneSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  radiusKm: z.number().min(5).max(5000),
+  label: z.string().min(1).max(36).optional(),
+  color: hexColor.optional(),
+});
+
 export const GeoMapSpecSchema = z.object({
   from: z.object({
     lat: z.number().min(-90).max(90),
@@ -682,6 +703,7 @@ export const GeoMapSpecSchema = z.object({
   }),
   highlightCountries: z.array(z.string().min(1)).max(12).optional(),
   pins: z.array(GeoMapPinSchema).max(6).optional(),
+  zones: z.array(GeoMapZoneSchema).max(4).optional(),
   route: z.object({
     fromLat: z.number().min(-90).max(90),
     fromLon: z.number().min(-180).max(180),
@@ -757,6 +779,10 @@ export const ScriptJsonSchema = z.object({
   hideWatermark: z.boolean().optional(),
   /** Per-video override: omit the channel logo and fallback channel name in the outro scene when true. */
   hideOutroLogo: z.boolean().optional(),
+  /** Per-video override of channel.json `overlays`: "captions-only" draws only the captions over the picture. */
+  overlays: z.enum(["full", "captions-only"]).optional(),
+  /** Per-video override of channel.json `ending`: "payoff" ends on the last payoff shot (no outro scene, no follow card). */
+  ending: z.enum(["outro", "payoff"]).optional(),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),
@@ -783,6 +809,7 @@ export type ActorAction = z.infer<typeof ActorActionSchema>;
 export type ActorReactionBeat = z.infer<typeof ActorReactionBeatSchema>;
 export type ActorChoreography3dBeat = z.infer<typeof ActorChoreography3dBeatSchema>;
 export type GeoMapPinSpec = z.infer<typeof GeoMapPinSchema>;
+export type GeoMapZoneSpec = z.infer<typeof GeoMapZoneSchema>;
 export type GeoMapSpec = z.infer<typeof GeoMapSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type SetPiecePartSpec = z.infer<typeof SetPiecePartSchema>;

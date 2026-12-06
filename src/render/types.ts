@@ -120,6 +120,8 @@ export type RenderPlan = {
   channelLogo?: string;
   /** Per-video override: omit the top-right channel watermark on hook/body scenes. */
   hideWatermark?: boolean;
+  /** Overlays "captions-only": no title card, on-screen items, source line or watermark; only captions over the picture. */
+  captionsOnly?: boolean;
   /** Per-video override: omit the channel logo and fallback channel name in the outro scene. */
   hideOutroLogo?: boolean;
   /** Channel display name from the channel's channel.json for outro branding. */

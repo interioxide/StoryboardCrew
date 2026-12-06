@@ -28,8 +28,7 @@ test("validates script.json against approved script.md", () => {
     code: 0,
     out: [
       "channel: wizzy-en",
-      "warn scene: scene s3: 6.9s with no shot change (target ≤ 3s)",
-      "warn scene: scene s4: 8.7s with no shot change (target ≤ 3s)",
+      "warn scene: video: shots average 6.5s (target 2.5–3.5s); add cuts",
       "OK",
     ],
   });

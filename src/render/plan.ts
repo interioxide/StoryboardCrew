@@ -331,7 +331,8 @@ export function buildPlan(
     : undefined;
 
   const lastScene = scenes.at(-1)!;
-  const followBadge = loops && followText
+  // A payoff ending stops on the last shot: no follow badge.
+  const followBadge = loops && followText && script.ending !== "payoff"
     ? { startFrame: Math.max(lastScene.startFrame, start - FOLLOW_BADGE_FRAMES), text: followText }
     : undefined;
 
@@ -343,7 +344,8 @@ export function buildPlan(
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),
     ...(followText && !script.hideOutroLogo ? { channelName: followText } : {}),
-    ...(script.hideWatermark ? { hideWatermark: true } : {}),
+    ...(script.hideWatermark || script.overlays === "captions-only" ? { hideWatermark: true } : {}),
+    ...(script.overlays === "captions-only" ? { captionsOnly: true } : {}),
     ...(script.hideOutroLogo ? { hideOutroLogo: true } : {}),
     ...(outro ? { outro: { ...outro, host: outroHost(host) } } : {}),
     ...(cta && scenes.some(s => s.cta === "comment") ? { commentLabel: cta.commentLabel } : {}),

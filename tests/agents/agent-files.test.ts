@@ -110,9 +110,10 @@ test("scene-director documents unified Three.js scene3d, setPieces, follow-actor
   expect(skill).not.toContain("illustrator.md");
 });
 
-test("scriptwriter always writes a dedicated Follow outro scene for every video", () => {
+test("scriptwriter writes a dedicated Follow outro scene unless the video ends on the payoff", () => {
   const t = read(".claude/agents/scriptwriter.md");
-  expect(t).toMatch(/always end with `## Outro`/i);
+  expect(t).toMatch(/end with a dedicated `## Outro`/i);
+  expect(t).toMatch(/`Ending: payoff`[^\n]*write \*\*no\*\* `## Outro`/);
   expect(t).not.toMatch(/omit `## Outro` by default/i);
   expect(read(".claude/agents/scene-director.md")).toContain("Dedicated Follow Outro Scene");
 });
@@ -353,4 +354,19 @@ test("make-video runs the historical audit before the contact-sheet review", () 
   expect(t.indexOf("4c. Historical Audit")).toBeLessThan(t.indexOf("## 5. Contact-Sheet"));
   expect(read(".claude/commands/new-short.md")).toContain("visual-auditor");
   expect(read(".claude/commands/visual-audit.md")).toContain(".claude/agents/visual-auditor.md");
+});
+
+test("make-video angle selection lets the owner keep the original topic", () => {
+  const t = read(SKILL);
+  expect(t).toContain("Keep original topic");
+  expect(t).toMatch(/Keep the exact original topic from brief\.md/);
+});
+
+test("scriptwriter and script-auditor enforce plain-language anti-jargon rules", () => {
+  const sw = read(".claude/agents/scriptwriter.md");
+  expect(sw).toMatch(/Anti-Jargon Rule/i);
+  expect(sw).toMatch(/One-term cap per beat/i);
+  const sa = read(".claude/agents/script-auditor.md");
+  expect(sa).toMatch(/Low-Jargon/i);
+  expect(sa).toContain("Technical jargon / plain language:");
 });

@@ -97,11 +97,18 @@ export type Scene3DProps = {
   sceneId?: string;
   /** Scene frames where emphasised narration words start (subtle camera punch-in). */
   emphasisFrames?: number[];
+  /** Camera style from the style bible (push speed, low camera, wider lens, emphasis lens punch). */
+  cameraStyle?: {
+    pushSpeedPctPerS: [number, number];
+    eyeLevelHeight: number;
+    fovWidenDeg: number;
+    emphasisPunch: boolean;
+  };
 };
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 export const Scene3D: React.FC<Scene3DProps> = ({
-  scene3d, characters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [],
+  scene3d, characters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle,
 }) => {
   const rawFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -203,7 +210,12 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       ...((scene3d.enclosure?.type === "room" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
       shot: sh.shot,
       handheld: staticMode ? 0 : scene3d.handheld,
-      punch: staticMode ? 0 : emphasisPunch(sf, emphasisFrames),
+      punch: staticMode || cameraStyle?.emphasisPunch === false ? 0 : emphasisPunch(sf, emphasisFrames),
+      ...(cameraStyle ? {
+        pushRate: cameraStyle.pushSpeedPctPerS[sh.pushSpeed === "payoff" ? 1 : 0] / 100,
+        eyeLevel: cameraStyle.eyeLevelHeight,
+        fovWiden: cameraStyle.fovWidenDeg,
+      } : {}),
       impactJolt,
       fps,
       ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),

@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { explodeAmount, explodeOffsets } from "../lib/explode";
 import * as THREE from "three";
 import { toonGradient } from "./toon";
 import { Inked } from "./Inked";
@@ -646,9 +647,20 @@ export const SetPieces: React.FC<{
             rotation={[rx, ry, rz]}
             scale={[sc, sy, sc]}
           >
-            {piece.parts.map((part, pi) => (
-              <SetPiecePart key={pi} part={part} pct={pct} tSec={tSec} />
-            ))}
+            {(() => {
+              const ex = piece.explode;
+              const amount = ex ? explodeAmount(tSec, (ex.atPct * Math.max(1, durationFrames - 1)) / Math.max(1, fps), ex.holdS ?? 1.5) : 0;
+              const offs = explodeOffsets(piece.parts, amount, ex?.spread ?? 1);
+              return piece.parts.map((part, pi) => (
+                amount > 0 ? (
+                  <group key={pi} position={offs[pi]}>
+                    <SetPiecePart part={part} pct={pct} tSec={tSec} />
+                  </group>
+                ) : (
+                  <SetPiecePart key={pi} part={part} pct={pct} tSec={tSec} />
+                )
+              ));
+            })()}
           </group>
         );
       })}

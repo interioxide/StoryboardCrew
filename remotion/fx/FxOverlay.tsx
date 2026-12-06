@@ -187,7 +187,7 @@ export const FxOverlay: React.FC<FrameSize & {
   );
 };
 
-/** Fast transition overlay capped at style_bible.timing_frames_at_24fps.transition_max. */
+/** Fast transition overlay capped at style_bible.timing_frames.transition_max. */
 export const TransitionOverlay: React.FC<FrameSize & {
   kind: TransitionName;
   durationFrames: number;

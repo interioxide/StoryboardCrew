@@ -38,6 +38,8 @@ Available tags (18 presets):
 - **9:16 Vertical (default):** omit `Format:` in `brief.md` (`"format": "short-9x16"` in `script.json`), hook measured `1.0–3.0 s`.
 - **16:9 Landscape:** `Format: 16:9` in `brief.md` (`"format": "landscape-16x9"` in `script.json`), hook up to `5.0 s` (from style bible `formats.landscape-16x9.hook_max_seconds`), `targetDurationSeconds` required, and always ends with `## Outro`.
 - **Long-form (either format):** `Duration:` at or above the style bible's `pacing.long_form_from_s` (default `120s`). The body is split into chapters of `pacing.rehook_every_s` (default 45–60 s); the beat that opens a chapter carries a `Chapter: <title>` line (not spoken, like `Sources:`) and opens with a re-hook. `npm run validate` prints `warn long-form:` when chapters are missing or one runs too long.
+- **Overlays:** optional `Overlays: captions-only` in `brief.md` (`"overlays": "captions-only"` in `script.json`; channel default `channel.json` `overlays`, `"full"`) draws only the captions over the picture: no title card, on-screen items, source line or watermark.
+- **Ending:** optional `Ending: payoff` in `brief.md` (`"ending": "payoff"` in `script.json`; channel default `channel.json` `ending`, `"outro"`) ends a 9:16 video on its last payoff shot: no `## Outro`, no outro scene, no follow badge. 16:9 always ends on an outro.
 - **Structure:** optional `Structure: explainer | top-n | versus | mystery | then-vs-now` in `brief.md` (`npm run new-video -- --structure <name>`) picks the scriptwriter's beat template.
 
 ```text
@@ -100,4 +102,8 @@ Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the
 
 ### Cuts inside a scene (`scene3d.shots`)
 
-`scene3d.shots` holds up to 4 cuts. Each has `camera`, optional `shot` and `followTarget` (inherits the scene's), and exactly one of `atPct` or `atWord`; an `atWord` cut lands exactly when that word starts. The scene's own `camera`/`shot`/`followTarget` are the opening shot. Characters keep moving on the scene clock across cuts; each shot's camera move runs over its own span. A cut that would cross the line between the first two characters is mirrored back (180° rule). Validation warns when any shot lasts more than 3 s.
+`scene3d.shots` holds up to 4 cuts. Each has `camera`, optional `shot` and `followTarget` (inherits the scene's), and exactly one of `atPct` or `atWord`; an `atWord` cut lands exactly when that word starts. The scene's own `camera`/`shot`/`followTarget` are the opening shot. Characters keep moving on the scene clock across cuts; each shot's camera move runs over its own span. A cut that would cross the line between the first two characters is mirrored back (180° rule). Validation warns when shots average outside `pacing.shot_avg_s` (2.5–3.5 s), when one shot runs past `pacing.shot_max_s` (13 s), when a `static` shot runs past 3 s, when a video uses more than `camera.max_move_kinds_per_video` camera moves, on each `camera.impact_moves` use, and on more than `pacing.max_soft_transitions` soft transitions. A shot (or `scene3d`, for the opening shot) may set `"pushSpeed": "payoff"` so its push-in runs at the fast payoff speed (`camera.push_speed_pct_per_s`).
+
+### Exploded view (`setPieces[].explode`)
+
+`"explode": { "atPct": 0.4, "spread": 1, "holdS": 1.5 }` on a set piece makes its parts fly apart from the piece's centre at `atPct` of the scene (0.5 s), hold for `holdS` seconds, and fly back together (0.5 s). Build the object from its real parts (up to 12) and frame it with `macro-prop-orbit` + `focusSetPiece`.

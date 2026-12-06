@@ -29,7 +29,7 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
   const b = loadVideoChannel(dir);
   const ch = b.channel;
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
-  const plan = buildPlan(script, ch.style, audio, null, {}, ch.channel.name, b.styleBible, b.host, { ...ch.outro, tagline: ch.channel.tagline });
+  const plan = buildPlan({ ...script, overlays: script.overlays ?? ch.overlays, ending: script.ending ?? ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, b.host, { ...ch.outro, tagline: ch.channel.tagline });
 
   const pubDir = join(stillsDir, "_public");
   mkdirSync(pubDir, { recursive: true });

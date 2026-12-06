@@ -581,6 +581,33 @@ function makeCurtainsHairShape(): THREE.Shape {
   return s;
 }
 
+/** Natural textured spiky haircut with curved, asymmetrically tapered tufts and feathered hairline. */
+function makeSpikyHairShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  // Left temple base
+  s.moveTo(-0.43, -0.09);
+  // Left side rising into outer-left angled tuft
+  s.quadraticCurveTo(-0.46, 0.08, -0.35, 0.2);
+  s.quadraticCurveTo(-0.28, 0.18, -0.24, 0.13);
+  // Mid-left curved tuft
+  s.quadraticCurveTo(-0.22, 0.24, -0.12, 0.28);
+  s.quadraticCurveTo(-0.07, 0.22, -0.04, 0.16);
+  // Center-right hero tuft sweeping slightly right
+  s.quadraticCurveTo(0.01, 0.28, 0.11, 0.3);
+  s.quadraticCurveTo(0.16, 0.22, 0.18, 0.15);
+  // Outer-right angled tuft
+  s.quadraticCurveTo(0.26, 0.23, 0.34, 0.21);
+  s.quadraticCurveTo(0.38, 0.13, 0.37, 0.08);
+  // Taper down to right temple
+  s.quadraticCurveTo(0.45, 0.04, 0.43, -0.09);
+  // Subtle natural feathered forehead hairline (breaks up the flat bar look)
+  s.quadraticCurveTo(0.28, -0.04, 0.16, -0.07);
+  s.quadraticCurveTo(0.05, -0.03, -0.06, -0.08);
+  s.quadraticCurveTo(-0.22, -0.04, -0.43, -0.09);
+  s.closePath();
+  return s;
+}
+
 const CURTAIN_BANGS_SHAPE = makeCurtainBangsShape();
 const PIXIE_HAIR_SHAPE = makePixieHairShape();
 const POMPADOUR_SHAPE = makePompadourShape();
@@ -589,6 +616,7 @@ const BUZZ_CUT_SHAPE = makeBuzzCutShape();
 const AFRO_SHAPE = makeAfroShape();
 const SIDE_SWEPT_SHAPE = makeSideSweptShape();
 const CURTAINS_HAIR_SHAPE = makeCurtainsHairShape();
+const SPIKY_HAIR_SHAPE = makeSpikyHairShape();
 
 /** Sculpted domed baseball cap crown (rounded dome hugging the head, flat bottom seam). */
 function makeCapCrownShape(): THREE.Shape {
@@ -872,13 +900,17 @@ export const DynamicHairLayer: React.FC<{
       )}
       {s === "spiky" && (
         <>
-          <Flat2DPart w={0.86} h={0.28} r={0.12} color={col} position={[0, 0.04, 0]} />
-          {!underHat && (
+          {/* Natural textured spiky silhouette with tapered temples and subtle sheen */}
+          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, -0.006]} />
+          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, -0.006]} />
+          {!underHat ? (
             <>
-              <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[-0.22, 0.18, 0.006]} rotationZ={0.3} />
-              <Flat2DPart w={0.16} h={0.3} r={0.04} color={col} position={[0, 0.22, 0.006]} />
-              <Flat2DPart w={0.16} h={0.26} r={0.04} color={col} position={[0.22, 0.18, 0.006]} rotationZ={-0.3} />
+              <Shape2DPart shape={SPIKY_HAIR_SHAPE} color={col} outlineScale={[1.05, 1.09]} castShadow={false} position={[0, 0.02, 0.004]} />
+              <Flat2DPart w={0.22} h={0.024} r={0.012} color="#64748B" outline={false} position={[-0.08, 0.14, 0.01]} rotationZ={0.18} />
+              <Flat2DPart w={0.18} h={0.022} r={0.011} color="#64748B" outline={false} position={[0.12, 0.13, 0.01]} rotationZ={-0.22} />
             </>
+          ) : (
+            <Flat2DPart w={0.84} h={0.2} r={0.1} color={col} position={[0, 0.01, 0]} />
           )}
         </>
       )}

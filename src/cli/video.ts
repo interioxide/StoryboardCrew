@@ -55,8 +55,8 @@ async function prestonBlairForScene(
     return postProcessMouthCues(rawCues, {
       fps: FORMAT.fps,
       totalFrames,
-      mouthMinHoldFrames: framesAtFps(styleBible.timing_frames_at_24fps.mouth_min_hold, FORMAT.fps),
-      lipsyncLeadFrames: framesAtFps(styleBible.timing_frames_at_24fps.lipsync_lead, FORMAT.fps),
+      mouthMinHoldFrames: framesAtFps(styleBible.timing_frames.mouth_min_hold, FORMAT.fps, styleBible.canvas.fps),
+      lipsyncLeadFrames: framesAtFps(styleBible.timing_frames.lipsync_lead, FORMAT.fps, styleBible.canvas.fps),
       emotionalSet: expressionToMouthSet(expression),
     });
   } catch {
@@ -221,7 +221,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         }
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, channel.sourceCredit);
+    // Per-video overlays / ending override the channel's (channel.json overlays, ending).
+    const plan = buildPlan({ ...script, overlays: script.overlays ?? channel.overlays, ending: script.ending ?? channel.ending }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, channel.sourceCredit);
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {

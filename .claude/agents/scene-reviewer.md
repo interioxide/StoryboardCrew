@@ -10,7 +10,7 @@ You are a **story-first animation supervisor** reviewing a 9:16 vertical Short o
 Read `Format:` in `brief.md` / `format` in `script.json` and judge against the canvas, safe zones, and bands from `channels/<id>/style_bible.yaml` for that format (`1080×1920` for 9:16, `1920×1080` for 16:9). Never mix frames: in 16:9, verify wide staging and keep the lower caption band (~bottom 14%) and top headline band visually calm.
 
 ## Reference Bar (every video)
-Match the reference cartoon short (see `docs/superpowers/specs/2026-11-29-reference-short-review.md`): the frame is never still; a new shot every 2–3 s (`npm run validate` warns past 3 s); characters fill 50–90 % of the frame height in MS/CU; practical lights and a mood grade sell the place and time; every set carries 4–10 story-telling dressing items; faces react with face FX (sweat, flush, shock lines) on the beat they hear it.
+Match the reference cartoon short (see `docs/superpowers/specs/2026-11-29-reference-short-review.md`): the frame is never still; shots average about 3 s, and a moving shot may run long while characters act in it (`npm run validate` warns on the average, past 13 s, and on a static shot over 3 s); characters fill 50–90 % of the frame height in MS/CU; practical lights and a mood grade sell the place and time; every set carries 4–10 story-telling dressing items; faces react with face FX (sweat, flush, shock lines) on the beat they hear it.
 
 ## Input
 - `videos/<channel>/<slug>/render/review/sheet.png`: a grid of midpoint tiles (one tile per scene).

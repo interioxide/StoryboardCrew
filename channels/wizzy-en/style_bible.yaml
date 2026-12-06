@@ -5,7 +5,7 @@
 canvas:
   width: 1080
   height: 1920
-  fps: 24
+  fps: 30 # animation timing below is written at this fps
   short_fps_export: 30
 
 safe_zones: # fractions of the 9:16 frame covered by Shorts/Reels/TikTok UI overlays
@@ -30,15 +30,15 @@ character:
   light_direction: top_left
   signature_element: "TODO(Mac): choose host signature element (e.g. oversized glasses, crimson scarf, explorer bandana)"
 
-timing_frames_at_24fps:
-  anticipation: [3, 6]
-  action: [2, 6]
-  overshoot_settle: [4, 8]
-  min_readable_hold: 8
-  text_pop: 7 # scale 0 -> 110% -> 100%
-  mouth_min_hold: 2
+timing_frames: # frames at canvas.fps (30)
+  anticipation: [4, 8]
+  action: [3, 8]
+  overshoot_settle: [5, 10]
+  min_readable_hold: 10
+  text_pop: 9 # scale 0 -> 110% -> 100%
+  mouth_min_hold: 3
   lipsync_lead: 1 # mouth leads audio by 1-2 frames
-  transition_max: 10
+  transition_max: 12
 
 alive_layer:
   blink_interval_s: [2, 5]
@@ -52,7 +52,13 @@ alive_layer:
   secondary_lag_frames: 3
 
 camera:
-  max_shakes_or_whips_per_10s: 2
+  max_shakes_or_whips_per_10s: 1 # real impacts only
+  emphasis_punch: false # no lens punch-in on stressed words; the camera keeps its steady move
+  push_speed_pct_per_s: [8, 20] # subject growth per second: steady push, payoff push
+  eye_level_height: 1.7 # low camera: a standing character's chest
+  fov_widen_deg: 8 # wider lens on character shots
+  max_move_kinds_per_video: 6
+  impact_moves: [crash-zoom, snap-zoom, zoom-out-shock, dolly-zoom, impact-shake, whip-pan, whip-pan-right, reaction-whip, dutch-push]
   zoom_punch_scale: [1.05, 1.10]
   dutch_tilt_deg: [5, 15]
   shake_frames: [3, 6]
@@ -65,7 +71,10 @@ pacing:
   short_target_s: [20, 45]
   words_per_second: [2.5, 3.0]
   long_form_from_s: 120 # Duration at or above this = long-form (chapters + re-hooks)
-  rehook_every_s: [45, 60] # long-form: start a new chapter (re-hook) this often
+  rehook_every_s: [45, 60]
+  shot_avg_s: [2.5, 3.5] # average shot length across the video
+  shot_max_s: 13 # a long shot is fine while the camera moves and characters act
+  max_soft_transitions: 2 # transitions other than a hard cut (dissolves for time/place jumps) # long-form: start a new chapter (re-hook) this often
 
 captions:
   font: "Montserrat Black" # Google Fonts, OFL free (@fontsource/montserrat)

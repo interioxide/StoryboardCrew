@@ -68,6 +68,28 @@ export function parseBriefDuration(briefMd: string | undefined): number | undefi
 }
 
 /** Parses optional `Mode: documentary | fiction` line from brief.md. */
+/** brief.md `Ending: payoff|outro` (absent = follow channel.json). */
+export function parseBriefEnding(brief: string): "outro" | "payoff" | undefined {
+  const m = /^Ending:\s*(outro|payoff)\s*$/im.exec(brief);
+  return m ? (m[1]!.toLowerCase() as "outro" | "payoff") : undefined;
+}
+
+/** brief.md `Overlays: full|captions-only` (absent = follow channel.json). */
+export function parseBriefOverlays(brief: string): "full" | "captions-only" | undefined {
+  const m = /^Overlays:\s*(full|captions-only)\s*$/im.exec(brief);
+  return m ? (m[1]!.toLowerCase() as "full" | "captions-only") : undefined;
+}
+
+/** A payoff ending has no outro: script.md has no `## Outro` and script.json no outro scene; 16:9 videos always need one. */
+export function endingErrors(ending: "outro" | "payoff", o: { format?: VideoFormat; mdHasOutro?: boolean; jsonHasOutro?: boolean }): string[] {
+  if (ending !== "payoff") return [];
+  if (o.format === "landscape-16x9") return ["ending: a payoff ending is for 9:16 only; 16:9 videos end on an outro scene"];
+  const out: string[] = [];
+  if (o.mdHasOutro) out.push("script.md: this video ends on the payoff (Ending: payoff); remove the ## Outro section");
+  if (o.jsonHasOutro) out.push("scenes: this video ends on the payoff (ending \"payoff\"); remove the outro scene");
+  return out;
+}
+
 export function parseBriefMode(briefMd: string | undefined): VideoMode | undefined {
   if (!briefMd) return undefined;
   const m = briefMd.match(/^Mode:\s*(documentary|fiction)\s*$/im);
@@ -602,7 +624,16 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
     });
 }
 
-const MAX_SHOT_SECONDS = 3;
+/** A shot longer than this must keep the camera moving (a held static frame reads as dead air). */
+const STATIC_SHOT_MAX_S = 3;
+/** Scene transitions that are hard cuts (everything else counts as a soft transition). */
+const HARD_CUT_TRANSITIONS = new Set(["match_cut", "cut_on_action", "smash_cut"]);
+/** Defaults matching style_bible.yaml pacing / camera (used when validate passes no style bible). */
+const DEFAULT_SHOT_PACING = { shot_avg_s: [2.5, 3.5] as [number, number], shot_max_s: 13, max_soft_transitions: 2 };
+const DEFAULT_CAMERA_RULES = {
+  max_move_kinds_per_video: 6,
+  impact_moves: ["crash-zoom", "snap-zoom", "zoom-out-shock", "dolly-zoom", "impact-shake", "whip-pan", "whip-pan-right", "reaction-whip", "dutch-push"],
+};
 const WIDE_ORBITS = new Set(["orbit-around", "orbit-reveal", "spiral-crane"]);
 const DRONE_CAMERAS = new Set(["drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal"]);
 const ORBIT_CAMERAS = new Set([
@@ -611,12 +642,32 @@ const ORBIT_CAMERAS = new Set([
 const MIN_ORBIT_CHAR_GAP = 2.4;
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
-export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {}): string[] {
+export function sceneWarnings(
+  j: unknown,
+  ctx: {
+    wordsPerSecond?: number;
+    pacing?: { shot_avg_s: [number, number]; shot_max_s: number; max_soft_transitions: number };
+    camera?: { max_move_kinds_per_video: number; impact_moves: string[] };
+  } = {},
+): string[] {
   const wps = ctx.wordsPerSecond ?? 2.75;
+  const pacing = ctx.pacing ?? DEFAULT_SHOT_PACING;
+  const camRules = ctx.camera ?? DEFAULT_CAMERA_RULES;
+  const impactMoves = new Set(camRules.impact_moves);
   const parsed = ScriptJsonSchema.safeParse(j);
   if (!parsed.success) return [];
   const out: string[] = [];
+  let shotCount = 0;
+  let shotSeconds = 0;
+  const moveKinds = new Set<string>();
+  const softTransitions: string[] = [];
   for (const s of parsed.data.scenes) {
+    if (s.role !== "outro" && s.transition && !HARD_CUT_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
+    if (s.role !== "outro" && !s.scene3d) {
+      // A map or template scene is one shot.
+      shotCount += 1;
+      shotSeconds += parseTaggedNarration(s.narration).words.length / wps;
+    }
     if (s.role !== "outro" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
       out.push(`scene ${s.id}: shows data but has no sources to credit on screen; add "sourceCredit" (e.g. "World Bank, 2024")`);
     if (s.scene3d && s.scene3d.enclosure?.type === "room") {
@@ -627,15 +678,25 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
       }
     }
     if (s.scene3d) {
-      // Reference pacing: a new shot every 2–3 s.
+      // Reference pacing: shots average ~3 s; a long shot is fine while the camera moves and characters act.
       const secs = parseTaggedNarration(s.narration).words.length / wps;
-      const cuts = (s.scene3d.shots ?? [])
-        .map(sh => (sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps))
-        .sort((a, b) => a - b);
-      const bounds = [0, ...cuts, secs];
-      let longest = 0;
-      for (let k = 1; k < bounds.length; k++) longest = Math.max(longest, bounds[k]! - bounds[k - 1]!);
-      if (longest > MAX_SHOT_SECONDS) out.push(`scene ${s.id}: ${longest.toFixed(1)}s with no shot change (target ≤ ${MAX_SHOT_SECONDS}s)`);
+      const shotList = [
+        { camera: s.scene3d.camera, at: 0 },
+        ...(s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
+      ].sort((a, b) => a.at - b.at);
+      if (s.role !== "outro") {
+        shotCount += shotList.length;
+        shotSeconds += secs;
+      }
+      shotList.forEach((sh, k) => {
+        const len = (shotList[k + 1]?.at ?? secs) - sh.at;
+        if (len > pacing.shot_max_s) out.push(`scene ${s.id}: shot ${k} runs ${len.toFixed(1)}s (max ${pacing.shot_max_s}s); add a cut`);
+        else if (len > STATIC_SHOT_MAX_S && sh.camera === "static") out.push(`scene ${s.id}: shot ${k} holds a static camera for ${len.toFixed(1)}s; a shot over ${STATIC_SHOT_MAX_S}s needs a moving camera (dolly-in, orbit, follow-actor)`);
+        if (s.role !== "outro") {
+          moveKinds.add(sh.camera);
+          if (impactMoves.has(sh.camera)) out.push(`scene ${s.id}: camera ${sh.camera} is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
+        }
+      });
       // Warn if focusSetPiece references a name not present in scene3d.setPieces.
       const pieceNames = new Set((s.scene3d.setPieces ?? []).map(sp => sp.name));
       const focusNames = [
@@ -702,6 +763,16 @@ export function sceneWarnings(j: unknown, ctx: { wordsPerSecond?: number } = {})
     }
   }
   out.push(...shoutWarnings(parsed.data.scenes));
+  if (shotCount >= 3) {
+    const avg = shotSeconds / shotCount;
+    const [lo, hi] = pacing.shot_avg_s;
+    if (avg < lo) out.push(`video: shots average ${avg.toFixed(1)}s (target ${lo}–${hi}s); use fewer cuts and let moving shots run longer`);
+    else if (avg > hi) out.push(`video: shots average ${avg.toFixed(1)}s (target ${lo}–${hi}s); add cuts`);
+  }
+  if (moveKinds.size > camRules.max_move_kinds_per_video)
+    out.push(`video: ${moveKinds.size} different camera moves (${[...moveKinds].join(", ")}); keep to ${camRules.max_move_kinds_per_video} or fewer`);
+  if (softTransitions.length > pacing.max_soft_transitions)
+    out.push(`video: ${softTransitions.length} soft transitions (${softTransitions.join(", ")}); use hard cuts, with at most ${pacing.max_soft_transitions} dissolves for time or place jumps`);
   return out;
 }
 
@@ -744,10 +815,19 @@ const DATE_OR_YEAR_RE =
   /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}|(?:1\d{3}|20\d{2})|\d{1,4}\s*(?:AD|BC|BCE|CE)|taong\s+\d{1,4})\b/gi;
 const META_FILLER_RE =
   /\b(?:here'?s\s+the\s+(?:crazy|wild|insane)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na)\b/i;
+const TECHNICAL_JARGON_RE =
+  /\b(?:socioeconomic|macroeconomic|microeconomic|monetary\s+policy|fiscal\s+(?:policy|deficit|consolidation)|quantitative\s+easing|sovereign\s+default|liquidity\s+crisis|geopolitical|hegemony|jurisprudence|amortization|deflationary|inflationary\s+spiral|status\s+quo|paradigm\s+shift|bureaucratic\s+inertia|oligopolistic|bilateral\s+framework|imprastraktura|kartilya|teologong|inilista\s+kalaunan)\b/i;
+const ACRONYM_TOKEN_RE = /\b[A-Z]{3,5}\b/g;
+const COMMON_ACRONYMS = new Set(["BCE", "USA", "CEO", "VIP", "DNA", "GPS", "ATM", "SOS"]);
 
-/** Non-blocking readability & spoken-clarity warnings for script.md (run-on sentences, multi-date cramming, dense beats, AI filler). */
+/** Non-blocking readability & spoken-clarity warnings for script.md (run-on sentences, multi-date cramming, dense beats, AI filler, technical jargon). */
 export function scriptClarityWarnings(s: ParsedScript): string[] {
   const out: string[] = [];
+  const hookClean = parseTaggedNarration(s.hook).spokenText;
+  const hookJargon = hookClean.match(TECHNICAL_JARGON_RE);
+  if (hookJargon) {
+    out.push(`hook uses technical/academic jargon "${hookJargon[0]}" — use plain everyday words so anyone understands in 2 seconds`);
+  }
   for (const b of s.beats) {
     const clean = parseTaggedNarration(b.text).spokenText;
     const beatWords = words(clean).length;
@@ -767,6 +847,14 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
       const filler = sent.match(META_FILLER_RE);
       if (filler) {
         out.push(`beat ${b.id} uses meta-filler "${filler[0]}" — stay inside the story instead of hyping it`);
+      }
+      const jargon = sent.match(TECHNICAL_JARGON_RE);
+      if (jargon) {
+        out.push(`beat ${b.id} uses technical/academic jargon "${jargon[0]}" — replace with everyday spoken words or explain it simply in the same sentence`);
+      }
+      const acronyms = (sent.match(ACRONYM_TOKEN_RE) ?? []).filter(tok => !COMMON_ACRONYMS.has(tok));
+      if (acronyms.length >= 3) {
+        out.push(`beat ${b.id} packs ${acronyms.length} acronyms into one sentence (${acronyms.join(", ")}) — use plain words and spread technical labels across beats`);
       }
     }
   }

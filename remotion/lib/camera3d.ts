@@ -42,6 +42,12 @@ export type Camera3dOptions = {
   focusRotY?: number;
   /** Optional 0..1 decaying impact jolt triggered by 3D VFX bursts (explosion, lightning, shockwave). */
   impactJolt?: number;
+  /** Push-in moves (dolly-in, low-angle-push, close-up-push) grow the subject by this fraction per second at a steady speed. Unset: the fixed eased travel. */
+  pushRate?: number;
+  /** Eye-level moves keep the lens at or below this height (a low camera). */
+  eyeLevel?: number;
+  /** Degrees added to the lens of character shots (not exact or aerial cameras). */
+  fovWiden?: number;
 };
 
 /** Eye height of a standing 2D character (hips 0.92 + head 1.1 + eyes 0.46). */
@@ -69,6 +75,22 @@ const smootherstep = (t: number) => {
 };
 /** Strong S-curve ease-in-out with minimal linear carry so camera accelerates and settles instead of sliding linearly. */
 const cinemaGlide = (p: number) => 0.12 * clamp01(p) + 0.88 * smootherstep(p);
+/** Near-constant speed with soft ends, for long steady pushes. */
+const steadyGlide = (p: number) => 0.75 * clamp01(p) + 0.25 * smootherstep(p);
+/**
+ * Camera-to-subject distance along a push: the subject grows by `rate` per second (linear in size), from `d0`.
+ * Travel = d0 − d0 / (1 + rate × seconds), covered with a steady ease.
+ */
+function pushDistance(d0: number, p: number, seconds: number, rate: number): number {
+  const growth = Math.min(3, 1 + Math.max(0, rate) * Math.max(0, seconds));
+  return d0 - (d0 - d0 / growth) * steadyGlide(p);
+}
+/** Moves held at eye level when `eyeLevel` is set (moves with their own deliberate height are left alone). */
+const EYE_LEVEL = new Set<Scene3dSpec["camera"]>([
+  "dolly-in", "static", "two-shot", "follow-actor", "chase-actor", "side-track",
+  "pan-left", "pan-right", "orbit-left", "orbit-right", "arc-push",
+]);
+
 /** Exponential speed-ramp arrival: covers ~75% of travel quickly, then smoothly brakes into the hero frame. */
 const speedRamp = (p: number) => 1 - Math.pow(1 - clamp01(p), 3.4);
 
@@ -179,13 +201,15 @@ export function camera3dPose(
   let fov = 46;
   let roll = 0;
   const [cx, , cz] = opts.subject ?? [0, 0, -0.5];
+  const shotSeconds = Math.max(1, durationFrames - 1) / fps;
+  const push = opts.pushRate !== undefined ? (d0: number) => pushDistance(d0, p, shotSeconds, opts.pushRate!) : undefined;
   const deg = Math.PI / 180;
   /** Camera on a circle around the subject: yaw 0 = in front (+z). */
   const around = (yaw: number, r: number, h: number): [number, number, number] => [cx + Math.sin(yaw) * r, h, cz + Math.cos(yaw) * r];
 
   switch (camera) {
     case "dolly-in":
-      pos = [0, 3.05 - glide * 0.15, 15.2 - glide * 3.0];
+      pos = [0, 3.05 - glide * 0.15, push !== undefined ? -0.5 + push(15.7) : 15.2 - glide * 3.0];
       lookAt = [0, 2.0, -0.5];
       fov = 46;
       break;
@@ -373,7 +397,7 @@ export function camera3dPose(
       roll = 0.014 * Math.sin(p * Math.PI);
       break;
     case "low-angle-push":
-      pos = [0, 1.48, 13.8 - glide * 2.6];
+      pos = [0, 1.48, push !== undefined ? -0.5 + push(14.3) : 13.8 - glide * 2.6];
       lookAt = [0, 2.55, -0.5];
       fov = 46;
       break;
@@ -432,7 +456,7 @@ export function camera3dPose(
       fov = 46;
       break;
     case "close-up-push":
-      pos = [tx + 0.3 - glide * 0.3, ty + 2.35, tz + 8.8 - glide * 1.4];
+      pos = [tx + 0.3 - glide * 0.3, ty + 2.35, tz + (push !== undefined ? push(8.8) : 8.8 - glide * 1.4)];
       lookAt = [tx, ty + 1.95, tz];
       fov = 40;
       break;
@@ -551,6 +575,10 @@ export function camera3dPose(
   // Apply portrait framing pullback + optional cinematic shot framing scale along the view ray.
   const exact = EXACT_CAMERAS.has(camera);
   const aerial = AERIAL_CAMERAS.has(camera);
+  // Low camera: eye-level moves sit at chest height and look slightly up at the characters.
+  if (opts.eyeLevel !== undefined && EYE_LEVEL.has(camera) && pos[1] > opts.eyeLevel) pos = [pos[0], opts.eyeLevel, pos[2]];
+  // Wider lens on character shots (the framing below moves the camera in to keep the shot size).
+  if (opts.fovWiden && !exact && !aerial) fov += opts.fovWiden;
   const shotAdj = opts.shot && !exact ? SHOT_ADJUST[opts.shot] : { distScale: 1, fovDelta: 0 };
   const combinedDist = exact ? 1 : portraitDistScale * shotAdj.distScale;
   if (portraitLookYOffset !== 0 && !aerial && !exact) {
@@ -662,6 +690,7 @@ export type ActiveShot = {
   shot?: Scene3dSpec["shot"];
   followTarget?: string;
   focusSetPiece?: string;
+  pushSpeed?: "steady" | "payoff";
   /** 0 = the opening shot (scene3d.camera); 1.. = scene3d.shots[index - 1]. */
   index: number;
   startPct: number;
@@ -701,12 +730,14 @@ export function setPieceFocus(
     minZ = Math.min(minZ, pz - sz / 2);
     maxZ = Math.max(maxZ, pz + sz / 2);
   }
+  // An exploded piece is framed at its fully exploded size (the top part rises 1.5 × spread).
+  if (piece.explode) maxY += 1.5 * (piece.explode.spread ?? 1);
   const spanX = maxX - minX;
   const spanY = maxY - minY;
   const spanZ = maxZ - minZ;
   const lx = ((minX + maxX) / 2) * sc;
   // For tall pedestal/lectern/stele structures, bias aim slightly toward the upper hero area (62% height) so tops aren't cropped.
-  const yBias = spanY > Math.max(spanX, spanZ) * 1.1 ? 0.62 : 0.5;
+  const yBias = !piece.explode && spanY > Math.max(spanX, spanZ) * 1.1 ? 0.62 : 0.5;
   const ly = (minY + spanY * yBias) * sc;
   const lz = ((minZ + maxZ) / 2) * sc;
   const cos = Math.cos(ry);
@@ -722,15 +753,16 @@ export function setPieceFocus(
  * The shot in effect at scene progress `pct`: the opening `camera` until the first cut, then each of
  * `shots` (sorted by atPct; atWord is resolved to atPct by the render plan, unresolved counts as 0).
  */
-export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots">, pct: number): ActiveShot {
+export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed">, pct: number): ActiveShot {
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
       followTarget: c.followTarget ?? scene3d.followTarget,
       focusSetPiece: c.focusSetPiece ?? scene3d.focusSetPiece,
+      pushSpeed: c.pushSpeed,
       index: i + 1,
       startPct: c.atPct,
       endPct: cuts[i + 1]?.atPct ?? 1,

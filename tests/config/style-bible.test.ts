@@ -6,7 +6,10 @@ import { framesAtFps, loadStyleBible, safeZonePixels } from "../../src/config/st
 
 test("loads channels/wizzy-en/style_bible.yaml as single source of truth", () => {
   const b = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
-  expect(b.canvas).toEqual({ width: 1080, height: 1920, fps: 24, short_fps_export: 30 });
+  expect(b.canvas).toEqual({ width: 1080, height: 1920, fps: 30, short_fps_export: 30 });
+  expect(b.timing_frames.transition_max).toBe(12);
+  expect(b.camera).toMatchObject({ max_shakes_or_whips_per_10s: 1, emphasis_punch: false, push_speed_pct_per_s: [8, 20], eye_level_height: 1.7, fov_widen_deg: 8, max_move_kinds_per_video: 6 });
+  expect(b.pacing).toMatchObject({ shot_avg_s: [2.5, 3.5], shot_max_s: 13, max_soft_transitions: 2 });
   expect(b.safe_zones).toEqual({ bottom: 0.2, right: 0.12, top: 0.08 });
   expect(b.character.host_enabled_by_default).toBe(false);
   expect(b.captions.font).toBe("Montserrat Black");
@@ -31,10 +34,23 @@ test("rejects pure #000000 or #FFFFFF in character palette", () => {
 
 test("framesAtFps and safeZonePixels convert style bible tokens accurately", () => {
   const b = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
-  expect(framesAtFps(7, 30)).toBe(9);
-  expect(framesAtFps(2, 24)).toBe(2);
+  expect(framesAtFps(9, 30)).toBe(9);
+  expect(framesAtFps(7, 30, 24)).toBe(9);
+  expect(framesAtFps(10, 24)).toBe(8);
   const sz = safeZonePixels(b);
   expect(sz.top).toBe(154);
   expect(sz.bottom).toBe(1536);
   expect(sz.right).toBe(950);
+});
+
+test("an older style bible with timing_frames_at_24fps still loads, as 24 fps timing", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sb-"));
+  const raw = loadStyleBible("channels/wizzy-en/style_bible.yaml", true) as Record<string, unknown>;
+  const { timing_frames, ...rest } = raw;
+  const legacyPath = join(dir, "legacy.yaml");
+  writeFileSync(legacyPath, JSON.stringify({ ...rest, timing_frames_at_24fps: { ...(timing_frames as object), transition_max: 10 } }));
+  const b = loadStyleBible(legacyPath, true);
+  expect(b.canvas.fps).toBe(24);
+  expect(b.timing_frames.transition_max).toBe(10);
+  expect(framesAtFps(b.timing_frames.transition_max, 30, b.canvas.fps)).toBe(13);
 });

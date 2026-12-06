@@ -35,9 +35,9 @@ export function loadStyleBible(path: string, bypassCache = false): StyleBible {
   return r.data;
 }
 
-/** Convert a 24fps frame count from the style bible to any target export fps (e.g. 30fps). */
-export function framesAtFps(framesAt24: number, targetFps: number, baseFps = 24): number {
-  return Math.max(1, Math.round((framesAt24 * targetFps) / baseFps));
+/** Convert a style-bible frame count (written at `baseFps`, the bible's canvas.fps) to any target fps. */
+export function framesAtFps(frames: number, targetFps: number, baseFps = 30): number {
+  return Math.max(1, Math.round((frames * targetFps) / baseFps));
 }
 
 /** Pixel boundaries of the UI-free safe content box derived from style_bible.yaml. */
