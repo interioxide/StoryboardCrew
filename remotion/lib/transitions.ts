@@ -36,6 +36,8 @@ const BASE_OVERLAP_30FPS: Record<string, number> = {
   luma_fade: 10,
   light_leak: 10,
   whip_pan: 9,
+  whip_swoop: 10,
+  sky_vault: 12,
   slide_left: 9,
   slide_right: 9,
   slide_up: 9,
@@ -116,6 +118,44 @@ export function sceneTransitionStyle(
   const p = clamp01(progress);
   const e = easeInOutCubic(p);
 
+  if (kind === "sky_vault") {
+    // RicksClips3000 sky-vault transition: rockets vertically up into bright sky/clouds, then dives into next scene.
+    const expE = p === 0 ? 0 : p === 1 ? 1 : p < 0.5 ? Math.pow(2, 16 * p - 8) / 2 : (2 - Math.pow(2, -16 * p + 8)) / 2;
+    const midPeak = Math.sin(p * Math.PI);
+    const blur = midPeak * 7.0;
+    const bright = 1 + midPeak * 0.45;
+    if (role === "out") {
+      const ty = expE * height;
+      const sc = 1 + expE * 0.22;
+      return {
+        transform: `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`,
+        transformOrigin: "center center",
+        opacity: 1,
+        filter: `blur(${blur.toFixed(2)}px) brightness(${bright.toFixed(3)})`,
+      };
+    }
+    const ty = -(1 - expE) * (height - 2);
+    const sc = 1.18 - expE * 0.18;
+    return {
+      transform: `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`,
+      transformOrigin: "center center",
+      opacity: 1,
+      filter: `blur(${blur.toFixed(2)}px) brightness(${bright.toFixed(3)})`,
+    };
+  }
+  if (kind === "whip_swoop") {
+    // Exponential continuous-drone whip-swoop: rapid lateral sweep + subtle scale dive + motion blur peak.
+    const expE = p === 0 ? 0 : p === 1 ? 1 : p < 0.5 ? Math.pow(2, 16 * p - 8) / 2 : (2 - Math.pow(2, -16 * p + 8)) / 2;
+    const blur = Math.sin(p * Math.PI) * 6.5;
+    const tx = role === "out" ? -expE * width : (1 - expE) * (width - 2);
+    const sc = role === "out" ? 1 + expE * 0.14 : 1.14 - expE * 0.14;
+    return {
+      transform: `translate3d(${tx.toFixed(2)}px, 0, 0) scale(${sc.toFixed(4)})`,
+      transformOrigin: "center center",
+      opacity: 1,
+      ...(blur > 0.2 ? { filter: `blur(${blur.toFixed(2)}px)` } : {}),
+    };
+  }
   if (kind === "whip_pan" || kind === "slide_left") {
     const blur = kind === "whip_pan" ? Math.sin(p * Math.PI) * 4 : 0;
     const tx = role === "out" ? -e * width : (1 - e) * (width - 2);

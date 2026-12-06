@@ -1,5 +1,5 @@
 ---
-description: Create a new channel folder (channels/<id>/) with its own channel.json, logo, style bible, pronunciation list and host look
+description: Create a new channel folder (channels/<id>/) with its own channel.json, logo, style bible, and pronunciation list
 argument-hint: "[<id>]"
 ---
 

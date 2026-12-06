@@ -10,7 +10,7 @@ const range = z
 
 const text = z.string().trim().min(1);
 
-export const OUTRO_STYLES = ["pill", "logo", "host"] as const;
+export const OUTRO_STYLES = ["pill", "logo"] as const;
 
 export const VOICE_ENGINES = ["kokoro", "edge-tts", "elevenlabs"] as const;
 
@@ -34,11 +34,9 @@ export const ChannelSchema = z.object({
     outroLine: text,
     hashtagsAlways: z.array(z.string().regex(/^#\S+$/, "hashtags must start with # and have no spaces")),
   }),
-  mascot: z.object({
-    name: text,
+  narrator: z.object({
     personality: text,
     speakingStyle: text,
-    narration: z.enum(["in-character", "narrator"]),
     catchphrases: z.array(text),
     avoid: z.array(text),
     poses: z.array(text).min(1),
@@ -79,10 +77,10 @@ export const ChannelSchema = z.object({
       commentLabel: text.default("Comment below"),
     })
     .prefault({}),
-  /** Small "Source: <publisher>" credit drawn on scenes that show data (charts, number cards, number pops). */
+  /** Small "Source: <publisher>" credit drawn on scenes that show data (charts, number cards, number pops). Hidden by default. */
   sourceCredit: z
     .object({
-      enabled: z.boolean().default(true),
+      enabled: z.boolean().default(false),
       /** The word before the publisher, in the channel's language. */
       label: text.default("Source"),
     })
@@ -92,7 +90,7 @@ export const ChannelSchema = z.object({
   overlays: z.enum(["full", "captions-only"]).default("full"),
   /** How a 9:16 video ends: "outro" (spoken outro over the follow card) or "payoff" (end on the last payoff shot: no outro, no card). 16:9 always uses "outro". */
   ending: z.enum(["outro", "payoff"]).default("outro"),
-  /** The closing scene's look: "pill" (big + Follow pill), "logo" (logo reveal), "host" (the channel's host waves goodbye). */
+  /** The closing scene's look: "pill" (big + Follow pill) or "logo" (logo reveal). */
   outro: z
     .object({
       style: z.enum(OUTRO_STYLES).default("pill"),

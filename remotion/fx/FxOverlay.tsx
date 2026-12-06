@@ -30,6 +30,8 @@ export type TransitionName =
   | "fade"
   | "smash_cut"
   | "whip_pan"
+  | "whip_swoop"
+  | "sky_vault"
   | "object_wipe"
   | "light_leak"
   | "luma_fade"

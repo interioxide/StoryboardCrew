@@ -1212,7 +1212,6 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
   ],
   "sfxVolume": 0.5,
   "style": {
-    "mascotColor": "#FF6B4A",
     "musicVolume": 0.12,
     "palette": [
       "#FFD84D",

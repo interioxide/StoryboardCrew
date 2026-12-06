@@ -26,13 +26,14 @@ export const ActorActionSchema = z.enum([
   "sword_swing", "aim_weapon", "block_shield", "charge", "throw",
   "kneel", "bow_respect", "wave", "clap",
   "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "shake_panic", "hold_sign_up",
+  "hands_on_hips", "faceplant", "dive_cover", "sip_cup", "quick_draw", "finger_wag",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
 export const CharacterFxSchema = z.enum([
   "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
   "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines", "face_flush",
-  "musical_notes", "steam_ears", "rage_purple",
+  "musical_notes", "steam_ears", "rage_purple", "eye_glint", "rage_glow",
 ]);
 
 /** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
@@ -239,11 +240,9 @@ export const CharacterSpecSchema = z.object({
   z: z.number().min(-12).max(12).optional(),
   /** Optional 3D movement waypoints across the scene. */
   choreography: z.array(ActorChoreography3dBeatSchema).max(8).optional(),
-  /** Optional timed mid-scene expression/action switches. */
-  reactions: z.array(ActorReactionBeatSchema).max(4).optional(),
-  /** Marks the channel's host; channels/<id>/host.json fills in its look. */
-  host: z.boolean().optional(),
-  /** Explicitly opt in/out of narrator lip-sync. Defaults to true only for host or narrator role. */
+  /** Optional timed mid-scene expression/action switches (up to 6 chained micro-reactions). */
+  reactions: z.array(ActorReactionBeatSchema).max(6).optional(),
+  /** Explicitly opt in/out of narrator lip-sync. Defaults to true only for narrator role. */
   speaking: z.boolean().optional(),
   palette: z.object({
     skin: hexColor.optional(),
@@ -292,6 +291,12 @@ export const Prop3dSchema = z.object({
   flagSpec: FlagSpecSchema.optional(),
   /** Local .glb model id in assets/models/<model>.glb (required when type === "model"). */
   model: z.string().regex(MODEL_ID_RE, "model id must be alphanumeric/dash/dot").optional(),
+  /** Currency symbol for type === "cash-stack" matching the story (e.g. "₱", "$", "€", "₽", "¥", "£"). */
+  currency: z.string().trim().min(1).max(6).optional(),
+  /** Optional banknote denomination printed on type === "cash-stack" (e.g. "1000", "100", "500"). */
+  denomination: z.string().trim().min(1).max(8).optional(),
+  /** Optional total monetary amount for type === "cash-stack" aligned to the script (e.g. 400000 for ₱400,000). */
+  amount: z.number().positive().optional(),
   x: z.number().min(-16).max(16),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
@@ -523,7 +528,7 @@ export const Camera3dSchema = z.enum([
   "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
   "snap-zoom", "crash-zoom", "zoom-out-shock", "dolly-zoom",
   "whip-pan", "whip-pan-right", "reaction-whip", "impact-shake",
-  "ground-skim", "macro-prop-orbit", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
   "static",
 ]);
 
@@ -538,6 +543,8 @@ export const Shot3dSchema = z.object({
   focusSetPiece: z.string().min(1).max(48).optional(),
   /** Push-in speed for dolly-in / low-angle-push / close-up-push: "steady" (default) or "payoff" (the final reveal push). */
   pushSpeed: z.enum(["steady", "payoff"]).optional(),
+  /** Continuous virtual-drone swoop: smoothly glide from the previous shot's camera pose instead of hard-cutting. */
+  smooth: z.boolean().optional(),
 }).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
   message: "a shot needs exactly one of atPct or atWord",
 });
@@ -564,6 +571,8 @@ export const EnclosureModuleSchema = z.object({
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
   windows: z.enum(["none", "stained-glass", "tall", "shuttered"]).default("none"),
   ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
+  /** Optional cross-section cutaway diorama ("underground" adds soil strata + recessed bunker/tunnel slice). */
+  cutaway: z.enum(["none", "underground"]).optional(),
 });
 
 export const BackdropModuleSchema = z.enum([
@@ -598,6 +607,7 @@ export const EnvPaletteSchema = z.object({
 export const VFX_3D_KINDS = [
   "explosion", "splash", "lightning", "sparks", "fire", "smoke",
   "muzzle-flash", "shockwave", "confetti", "particles", "musical-notes",
+  "mushroom-cloud", "ground-cracks", "debris-burst", "smoke-trails",
 ] as const;
 
 /** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
@@ -633,6 +643,8 @@ export const Scene3dSchema = z.object({
   backdrop: BackdropModuleSchema.optional(),
   weather: WeatherModuleSchema.optional(),
   lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
+  /** Optional ending lighting mood for smooth in-scene time-of-day sweeps (e.g. day -> night -> golden). */
+  lightingTo: z.enum(["day", "golden", "night", "dramatic", "noir"]).optional(),
   camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
   focusDressing: z.number().int().min(0).max(15).optional(),
@@ -740,7 +752,7 @@ export const SceneSchema = z.object({
   camera: Camera2dSpecSchema.optional(),
   transition: z.enum([
     "match_cut", "match_dissolve", "speed_zoom", "character_wipe", "zoom_through", "shape_morph", "iris",
-    "dissolve", "fade", "smash_cut", "whip_pan", "object_wipe", "light_leak", "luma_fade", "cut_on_action",
+    "dissolve", "fade", "smash_cut", "whip_pan", "whip_swoop", "sky_vault", "object_wipe", "light_leak", "luma_fade", "cut_on_action",
     "slide_left", "slide_right", "slide_up", "slide_down",
   ]).optional(),
   fx: z.array(z.enum([
@@ -783,6 +795,8 @@ export const ScriptJsonSchema = z.object({
   overlays: z.enum(["full", "captions-only"]).optional(),
   /** Per-video override of channel.json `ending`: "payoff" ends on the last payoff shot (no outro scene, no follow card). */
   ending: z.enum(["outro", "payoff"]).optional(),
+  /** Per-video override of channel.json `sourceCredit.enabled`: true shows on-screen "Source: ..." badges on data scenes (hidden by default). */
+  showSourceCredit: z.boolean().optional(),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),

@@ -97,10 +97,10 @@ export function parseBriefMode(briefMd: string | undefined): VideoMode | undefin
 }
 
 /** Story structures a brief can name with `Structure: <name>` (the scriptwriter's beat template). */
-export const STRUCTURES = ["explainer", "top-n", "versus", "mystery", "then-vs-now"] as const;
+export const STRUCTURES = ["explainer", "top-n", "versus", "mystery", "then-vs-now", "story"] as const;
 export type Structure = (typeof STRUCTURES)[number];
 
-/** Parses optional `Structure: explainer | top-n | versus | mystery | then-vs-now` from brief.md. */
+/** Parses optional `Structure: explainer | top-n | versus | mystery | then-vs-now | story` from brief.md. */
 export function parseBriefStructure(briefMd: string | undefined): Structure | undefined {
   const raw = briefMd?.match(/^Structure:\s*(\S+)\s*$/im)?.[1]?.toLowerCase();
   return (STRUCTURES as readonly string[]).includes(raw ?? "") ? (raw as Structure) : undefined;
@@ -366,7 +366,7 @@ export function checkScriptJson(
 
   // per-scene
   const templateNames = new Set(templates.templates.map(t => t.name));
-  const poses = new Set(c.mascot.poses);
+  const poses = new Set(c.narrator.poses);
   for (const s of d.scenes) {
     if (!templateNames.has(s.template)) errs.push(`scene ${s.id}: unknown template "${s.template}"`);
     else errs.push(...checkTemplateProps(s.template, s.templateProps).map(m => `scene ${s.id}: ${m}`));

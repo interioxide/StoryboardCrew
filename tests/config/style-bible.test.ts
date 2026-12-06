@@ -11,7 +11,6 @@ test("loads channels/wizzy-en/style_bible.yaml as single source of truth", () =>
   expect(b.camera).toMatchObject({ max_shakes_or_whips_per_10s: 1, emphasis_punch: false, push_speed_pct_per_s: [8, 20], eye_level_height: 1.7, fov_widen_deg: 8, max_move_kinds_per_video: 6 });
   expect(b.pacing).toMatchObject({ shot_avg_s: [2.5, 3.5], shot_max_s: 13, max_soft_transitions: 2 });
   expect(b.safe_zones).toEqual({ bottom: 0.2, right: 0.12, top: 0.08 });
-  expect(b.character.host_enabled_by_default).toBe(false);
   expect(b.captions.font).toBe("Montserrat Black");
   expect(b.captions.max_words_on_screen).toBe(5);
   expect(b.captions.position_y_pct).toBeCloseTo(0.62, 2);

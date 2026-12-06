@@ -9,6 +9,8 @@ import { getFacadeTexture } from "./textures";
 import { toonGradient } from "./toon";
 import { waterWaveAt } from "./Water3D";
 import { Flag3D } from "./Flag3D";
+import { banknoteEdgeTexture, banknoteFaceTexture, currencyStrapTexture, currencyThemeFor } from "./cashTextures";
+import { computeCashStackLayout } from "../lib/cashStack";
 import { ExtraProp3D } from "./ExtraProps3D";
 
 const INK = "#1D1D1F";
@@ -442,54 +444,75 @@ const SingleProp: React.FC<{
           </group>
         )}
 
-        {/* Animated growing illustrated banknote bundles + stacked bill edges, currency straps & gold coins */}
-        {prop.type === "cash-stack" && (
-          <group>
-            {[
-              { pos: [-0.34, 0.085, 0.05] as [number, number, number], rotY: 0.08, delay: 0.0 },
-              { pos: [0.34, 0.085, -0.04] as [number, number, number], rotY: -0.07, delay: 0.12 },
-              { pos: [-0.32, 0.255, 0.03] as [number, number, number], rotY: -0.04, delay: 0.35 },
-              { pos: [0.32, 0.255, -0.02] as [number, number, number], rotY: 0.05, delay: 0.65 },
-              { pos: [0.0, 0.425, 0.01] as [number, number, number], rotY: 0.03, delay: 1.0 },
-              { pos: [0.0, 0.595, 0.0] as [number, number, number], rotY: -0.05, delay: 1.35 },
-              { pos: [0.0, 0.765, 0.01] as [number, number, number], rotY: 0.04, delay: 1.7 },
-            ].map((b, i) => {
-              const p = Math.max(0, Math.min(1, (tSec - b.delay) / 0.32));
-              if (p <= 0.001) return null;
-              const ease = 1 - Math.pow(1 - p, 3);
-              const dropY = (1 - ease) * 0.5;
-              const s = 0.68 + 0.32 * ease;
-              const noteGreen = i % 2 === 0 ? "#2E8B57" : "#3AA76D";
-              return (
-                <group key={i} position={[b.pos[0], b.pos[1] + dropY, b.pos[2]]} rotation={[0, b.rotY, 0]} scale={[s, s, s]}>
-                  {/* Crisp layered paper-edge bill stack body */}
-                  <InkBox size={[0.56, 0.15, 0.3]} position={[0, 0, 0]} color="#DCE7D5" />
-                  {/* Horizontal stacked-bill striation lines on front/back */}
-                  <InkBox size={[0.57, 0.018, 0.305]} position={[0, -0.035, 0]} color="#8AA68E" castShadow={false} />
-                  <InkBox size={[0.57, 0.018, 0.305]} position={[0, 0.025, 0]} color="#8AA68E" castShadow={false} />
-                  {/* Illustrated emerald banknote top face + inner cream frame */}
-                  <InkBox size={[0.54, 0.024, 0.28]} position={[0, 0.075, 0]} color={noteGreen} castShadow={false} />
-                  <InkBox size={[0.44, 0.012, 0.2]} position={[0, 0.088, 0]} color="#C6F6D5" castShadow={false} />
-                  <InkBox size={[0.38, 0.012, 0.15]} position={[0, 0.092, 0]} color={noteGreen} castShadow={false} />
-                  {/* Golden-cream currency wrapper strap with amber center stripe */}
-                  <InkBox size={[0.14, 0.168, 0.325]} position={[0, 0.005, 0]} color="#FEF3C7" />
-                  <InkBox size={[0.055, 0.172, 0.332]} position={[0, 0.005, 0]} color="#D97706" castShadow={false} />
-                </group>
-              );
-            })}
-            {/* Gleaming gold coin mini-stacks beside the cash */}
-            {[
-              [0.62, 0.06, 0.18, 0.12],
-              [0.74, 0.04, 0.12, 0.08],
-              [-0.64, 0.05, 0.16, 0.1],
-            ].map(([cx, cy, cz, ch], ci) => (
-              <mesh key={`coin-${ci}`} position={[cx!, cy!, cz!]} castShadow>
-                <cylinderGeometry args={[0.09, 0.09, ch!, 14]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#FACC15" />
-              </mesh>
-            ))}
-          </group>
-        )}
+        {/* Realistic illustrated banknote bundles aligned to the script's currency & monetary amount */}
+        {prop.type === "cash-stack" && (() => {
+          const cur = prop.currency ?? "$";
+          const layout = computeCashStackLayout({
+            currency: cur,
+            denomination: prop.denomination,
+            amount: prop.amount,
+          });
+          const theme = currencyThemeFor(cur, c);
+          const faceTex = banknoteFaceTexture(cur, layout.denomination, c);
+          const edgeTex = banknoteEdgeTexture(cur, c);
+          const strapTex = currencyStrapTexture(cur, layout.denomination, c, layout.strapLabel);
+          return (
+            <group>
+              {layout.bundles.map((b, i) => {
+                const p = Math.max(0, Math.min(1, (tSec - b.delay) / 0.28));
+                if (p <= 0.001) return null;
+                const ease = 1 - Math.pow(1 - p, 3);
+                const dropY = (1 - ease) * 0.42;
+                const s = 0.72 + 0.28 * ease;
+                const h = 0.155 * b.heightScale;
+                return (
+                  <group key={i} position={[b.pos[0], b.pos[1] + dropY, b.pos[2]]} rotation={[0, b.rotY, 0]} scale={[s, s, s]}>
+                    {/* Layered paper-edge banknote stack body */}
+                    <mesh castShadow receiveShadow>
+                      <boxGeometry args={[0.58, h, 0.31]} />
+                      <meshBasicMaterial attach="material-0" map={edgeTex} />
+                      <meshBasicMaterial attach="material-1" map={edgeTex} />
+                      <meshBasicMaterial attach="material-2" map={faceTex} />
+                      <meshBasicMaterial attach="material-3" color={theme.dark} />
+                      <meshBasicMaterial attach="material-4" map={edgeTex} />
+                      <meshBasicMaterial attach="material-5" map={edgeTex} />
+                    </mesh>
+                    {/* Crisp ink rim around bundle */}
+                    <InkBox size={[0.59, 0.014, 0.32]} position={[0, -h / 2 + 0.002, 0]} color={theme.dark} castShadow={false} />
+                    {/* Printed paper currency wrapper strap (bundle value visible from front & top) */}
+                    <mesh position={[0, 0.003, 0]} castShadow>
+                      <boxGeometry args={[0.165, h + 0.013, 0.328]} />
+                      <meshBasicMaterial attach="material-0" color="#FEF3C7" />
+                      <meshBasicMaterial attach="material-1" color="#FEF3C7" />
+                      <meshBasicMaterial attach="material-2" map={strapTex} />
+                      <meshBasicMaterial attach="material-3" color="#FEF3C7" />
+                      <meshBasicMaterial attach="material-4" map={strapTex} />
+                      <meshBasicMaterial attach="material-5" map={strapTex} />
+                    </mesh>
+                  </group>
+                );
+              })}
+              {/* Slightly fanned single banknote resting on top of the highest bundle */}
+              {tSec >= layout.topBillDelay && (
+                <mesh position={layout.topBillPos} rotation={[-Math.PI / 2, 0.04, 0.18]} castShadow>
+                  <planeGeometry args={[0.58, 0.31]} />
+                  <meshBasicMaterial map={faceTex} side={THREE.DoubleSide} />
+                </mesh>
+              )}
+              {/* Gleaming metallic coin mini-stacks beside the cash */}
+              {[
+                [0.64, 0.06, 0.18, 0.12],
+                [0.76, 0.04, 0.12, 0.08],
+                [-0.65, 0.05, 0.16, 0.1],
+              ].map(([cx, cy, cz, ch], ci) => (
+                <mesh key={`coin-${ci}`} position={[cx!, cy!, cz!]} castShadow>
+                  <cylinderGeometry args={[0.09, 0.09, ch!, 16]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#FACC15" />
+                </mesh>
+              ))}
+            </group>
+          );
+        })()}
 
         {/* Real-life tapered cargo ship hull + bridge + containers + cylindrical smokestack */}
         {/* Ornate 16th-century Spanish Manila Galleon (pre-1900 eras) OR modern container ship */}

@@ -1,6 +1,6 @@
 ---
 name: new-channel
-description: Create a new, fully independent channel folder (channels/<id>/) with its own channel.json, logo, style bible, pronunciation list and host look, then validate it. Use when the owner asks to add, set up or create a channel (e.g. a new language or brand).
+description: Create a new, fully independent channel folder (channels/<id>/) with its own channel.json, logo, style bible, and pronunciation list, then validate it. Use when the owner asks to add, set up or create a channel (e.g. a new language or brand).
 ---
 
 # new-channel
@@ -17,7 +17,7 @@ Create one new, fully independent channel in `channels/<id>/`. Nothing is shared
    - **Calls to action** (written to `channel.json` as `cta`): whether long-form videos get a mid-video follow beat (`midrollSubscribe`, default yes, placed at `midrollAtPct`, default `[55, 75]`) and a comment question (`commentPrompt`, default yes), and the words on the comment card in the channel's language (`commentLabel`, e.g. `Comment below`, `I-comment mo sa baba`). Shorts never get the mid-video follow beat.
    - **Source credits** (written to `channel.json` as `sourceCredit`): on by default; ask only for the label word in the channel's language (default `Source`), e.g. `"sourceCredit": { "enabled": true, "label": "Source" }`.
    - **Audience lens** (whose everyday life the stories are told through; written to `channel.json` as `audienceLens`): the audience's home country or region (e.g. `Philippines`), its currency as an ISO code and symbol (e.g. `PHP` / `₱`, `USD` / `$`), and 3–5 everyday things to compare big numbers against, in the channel's language (e.g. `isang kilong bigas`, `pamasahe sa jeep`; `a cup of coffee`, `a month's rent`). Suggest values from the language and audience; the researcher looks up current prices per video, so never write prices here.
-   - **Mascot:** name, personality, speaking style, `narration` (`in-character` or `narrator`), catchphrases, things to avoid. Keep `poses` as in the default channel unless the owner asks otherwise.
+   - **Narrator:** personality, speaking style, catchphrases, things to avoid. Keep `poses` as in the default channel unless the owner asks otherwise.
    - **Voice engine** (ask first, then the voice for that engine). Speed defaults to `1.0`.
      - **Kokoro** — `engine: "kokoro"`. Free, runs offline on this machine. **English only** (e.g. `am_fenrir`, `af_heart`). Recommended for `en`.
      - **Edge TTS** — `engine: "edge-tts"`. Free Microsoft neural voices, including Filipino (e.g. `fil-PH-AngeloNeural`, `fil-PH-BlessicaNeural`). **Needs an internet connection at render time.** Recommended for `tl`.
@@ -28,17 +28,14 @@ Create one new, fully independent channel in `channels/<id>/`. Nothing is shared
        Write e.g. `"voice": { "engine": "elevenlabs", "id": "<voice id>", "speed": 1.0, "modelId": "eleven_multilingual_v2" }`. **Never write the API key into `channel.json`** or any committed file; it belongs only in `.env`. Check that `.env` has an `ELEVENLABS_API_KEY=` line without printing its value, and if it's missing tell the owner to add it before the first render.
    - **Other voices (optional):** extra voices `make-video` should offer for this channel besides the default. Each one has the same shape as `voice` and goes in a `voiceOptions` array in `channel.json` (e.g. a female and a male voice). The default `voice` is always offered first as Recommended.
    - **Logo:** path to a PNG file (square, ideally 512 px or larger). Optional: without it the video has no corner watermark.
-   - **Host look:** costume (one of the `CharacterSpec` costumes: `none`, `casual`, `tunic`, `toga`, `suit`, `labcoat`, `armor`, `helmet`, `crown`, `explorer_hat`) and skin, hair and outfit colors as `#RRGGBB` (never pure `#000000` or `#FFFFFF`). Label defaults to the mascot name.
    - **Outro style** (the closing scene's look), written to `channel.json` as `"outro": { "style": "<style>", "followLabel": "<word>" }`:
      - `"pill"` (default) — big pulsing "+ FOLLOW" button with the channel name under it.
      - `"logo"` — the channel's `logo.png` pops in on a card, then the name, tagline and a smaller follow button. Needs a logo; without one it falls back to `"pill"`.
-     - `"host"` — the channel's host (its `host.json` look) celebrates next to a speech bubble with the outro line, plus the follow button.
      - `followLabel`: the follow button's word in the channel's language (default `"Follow"`; e.g. `"I-follow"` for Tagalog). It is also used on the small follow badge of looping videos.
    - **Default:** should this become the default channel?
 2. **Write the folder:**
-   - Copy `style_bible.yaml` and `pronunciation.yaml` from the current default channel (`channels/index.json` → `channels/<default>/`) as a starting point. Ask whether to change the host palette (`character.palette`) to match the new brand.
+   - Copy `style_bible.yaml` and `pronunciation.yaml` from the current default channel (`channels/index.json` → `channels/<default>/`) as a starting point. Ask whether to change the brand palette (`character.palette`) to match the new brand.
    - Write `channels/<id>/channel.json` with the same shape as the default channel's `channel.json` (copy its `limits` and `style` unless the owner changes them), with the owner's `cta` (`"cta": { "midrollSubscribe": true, "midrollAtPct": [55, 75], "commentPrompt": true, "commentLabel": "…" }`) and `audienceLens`: `"audienceLens": { "region": "…", "currency": { "code": "PHP", "symbol": "₱" }, "everydayComparisons": ["…"] }`. The copied `style_bible.yaml` already carries the long-form pacing (`pacing.long_form_from_s`, `pacing.rehook_every_s`).
-   - Write `channels/<id>/host.json`: `{ "label": "<mascot name>", "costume": "<costume>", "palette": { "skin": "#…", "hair": "#…", "outfit": "#…" } }`.
    - Copy the logo to `channels/<id>/logo.png`. If it is an imported asset (not the owner's own artwork), log it with `npm run add-asset` so `assets/LICENSES.csv` has its license.
    - If it should be the default, set `channels/index.json` to `{ "default": "<id>" }`.
 3. **Check it:** run `npm run validate-channel -- <id>`, then `npm run validate-channel` (all channels and the default). Fix any error it prints and run it again until it says `OK <id>`.

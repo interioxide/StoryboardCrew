@@ -12,6 +12,10 @@ function defaultDurationPct(spec: Vfx3dSpec): number {
     return SUSTAINED_MOTIONS.has(spec.motion ?? "burst") ? 1.0 : 0.3;
   }
   if (spec.kind === "shockwave") return 0.1;
+  if (spec.kind === "mushroom-cloud") return 0.65;
+  if (spec.kind === "ground-cracks") return 0.85;
+  if (spec.kind === "debris-burst") return 0.38;
+  if (spec.kind === "smoke-trails") return 0.55;
   return SUSTAINED_KINDS.has(spec.kind) ? 1.0 : 0.24;
 }
 
@@ -460,6 +464,186 @@ const SingleVfx3D: React.FC<{
               );
             })}
             {spec.glow && <pointLight intensity={fade * 2.0} distance={spread * 4} color={c1} />}
+          </group>
+        );
+      })()}
+
+      {spec.kind === "mushroom-cloud" && (() => {
+        const rise = easeOut(Math.min(1, localP * 1.45));
+        const stemH = 0.4 + rise * 2.7;
+        const capY = 0.45 + rise * 2.55;
+        const cCore = col ?? "#F97316";
+        const cHot = spec.secondaryColor ?? "#FDE047";
+        return (
+          <group>
+            {/* Expanding ground dust shockwave skirt */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.12, 0]} scale={[0.45 + e * 2.1, 0.45 + e * 2.1, 0.5 + rise * 0.4]}>
+              <torusGeometry args={[0.95, 0.24, 10, 24]} />
+              <meshBasicMaterial color="#D6CCC2" transparent opacity={fade * 0.85} />
+            </mesh>
+            {/* Rising column stem */}
+            <mesh position={[0, stemH / 2, 0]}>
+              <cylinderGeometry args={[0.32 + rise * 0.18, 0.56 + rise * 0.25, stemH, 12]} />
+              <meshBasicMaterial color="#9CA3AF" transparent opacity={fade * 0.88} />
+            </mesh>
+            {/* Inner glowing fire column */}
+            <mesh position={[0, stemH * 0.55, 0]}>
+              <cylinderGeometry args={[0.22 + rise * 0.12, 0.32, stemH * 0.82, 10]} />
+              <meshBasicMaterial color={cCore} transparent opacity={fade * 0.82} />
+            </mesh>
+            {/* Billowing mushroom cap lobes */}
+            <group position={[0, capY, 0]}>
+              <mesh position={[0, 0.35, 0]} scale={[1.15 + rise * 0.55, 0.85 + rise * 0.35, 1.15 + rise * 0.55]}>
+                <dodecahedronGeometry args={[0.88, 1]} />
+                <meshBasicMaterial color={cCore} transparent opacity={fade * 0.94} />
+              </mesh>
+              <mesh position={[0, 0.12, 0.15]} scale={[0.9 + rise * 0.42, 0.72 + rise * 0.3, 0.9 + rise * 0.42]}>
+                <dodecahedronGeometry args={[0.68, 1]} />
+                <meshBasicMaterial color={cHot} transparent opacity={Math.max(0, (1 - localP * 0.85) * fade)} />
+              </mesh>
+              {Array.from({ length: 7 }, (_, i) => {
+                const ang = (i / 7) * Math.PI * 2 + index * 0.4;
+                const r = 0.65 + rise * 0.65;
+                const py = Math.sin(i * 1.9) * 0.26;
+                return (
+                  <mesh key={i} position={[Math.cos(ang) * r, py, Math.sin(ang) * r * 0.75]} scale={0.62 + rise * 0.45}>
+                    <sphereGeometry args={[0.54, 10, 8]} />
+                    <meshBasicMaterial color={i % 2 === 0 ? "#EA580C" : "#64748B"} transparent opacity={fade * 0.9} />
+                  </mesh>
+                );
+              })}
+            </group>
+            <pointLight position={[0, capY, 0.8]} intensity={Math.max(0, (1 - localP * 0.7) * 6)} distance={18} color={cCore} />
+          </group>
+        );
+      })()}
+
+      {spec.kind === "ground-cracks" && (() => {
+        const grow = easeOut(Math.min(1, localP * 4));
+        const crackColor = col ?? "#1D1D1F";
+        const glowColor = spec.secondaryColor ?? "#EF4444";
+        const rays = 6;
+        return (
+          <group position={[0, 0.03, 0]}>
+            {/* Center impact pit */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[grow, grow, 1]}>
+              <circleGeometry args={[0.24, 10]} />
+              <meshBasicMaterial color={crackColor} transparent opacity={fade * 0.92} side={THREE.DoubleSide} depthWrite={false} />
+            </mesh>
+            {Array.from({ length: rays }, (_, i) => {
+              const ang = (i / rays) * Math.PI * 2 + index * 0.37;
+              const len1 = (0.75 + (i % 3) * 0.22) * grow;
+              const len2 = (0.6 + ((i + 1) % 3) * 0.18) * grow;
+              const bend = (i % 2 === 0 ? 1 : -1) * 0.34;
+              const midX = Math.cos(ang) * len1;
+              const midZ = Math.sin(ang) * len1;
+              const endX = midX + Math.cos(ang + bend) * len2;
+              const endZ = midZ + Math.sin(ang + bend) * len2;
+              return (
+                <group key={i}>
+                  <mesh position={[midX / 2, 0, midZ / 2]} rotation={[-Math.PI / 2, 0, -ang]}>
+                    <planeGeometry args={[len1, 0.075]} />
+                    <meshBasicMaterial color={crackColor} transparent opacity={fade * 0.92} side={THREE.DoubleSide} depthWrite={false} />
+                  </mesh>
+                  <mesh position={[(midX + endX) / 2, 0, (midZ + endZ) / 2]} rotation={[-Math.PI / 2, 0, -(ang + bend)]}>
+                    <planeGeometry args={[len2, 0.045]} />
+                    <meshBasicMaterial color={crackColor} transparent opacity={fade * 0.85} side={THREE.DoubleSide} depthWrite={false} />
+                  </mesh>
+                  {spec.glow && (
+                    <mesh position={[midX / 2, 0.005, midZ / 2]} rotation={[-Math.PI / 2, 0, -ang]}>
+                      <planeGeometry args={[len1 * 0.92, 0.03]} />
+                      <meshBasicMaterial color={glowColor} transparent opacity={fade * (0.7 + Math.sin(frame * 0.5 + i) * 0.25)} side={THREE.DoubleSide} depthWrite={false} />
+                    </mesh>
+                  )}
+                </group>
+              );
+            })}
+          </group>
+        );
+      })()}
+
+      {spec.kind === "debris-burst" && (() => {
+        const count = spec.count ?? 14;
+        const spread = spec.spread ?? 1.8;
+        const c1 = col ?? "#926B46";
+        const c2 = spec.secondaryColor ?? "#CBD5E1";
+        const shape = spec.particleShape ?? "box";
+        return (
+          <group>
+            {Array.from({ length: count }, (_, i) => {
+              const ang = (i / count) * Math.PI * 2 + index * 0.53 + (i % 3) * 0.14;
+              const speed = 0.65 + ((i * 7) % 5) * 0.24;
+              const vY = 1.45 + ((i * 11) % 4) * 0.42;
+              const t = localP;
+              const rawY = vY * t - 2.6 * t * t;
+              // Single ground bounce so debris chunks visibly clatter onto the floor
+              const py = rawY >= 0.05 ? rawY : Math.max(0.05, Math.abs(rawY) * 0.35);
+              const px = Math.cos(ang) * spread * speed * e;
+              const pz = Math.sin(ang) * spread * speed * 0.65 * e;
+              const rx = frame * (0.18 + (i % 4) * 0.07) + i;
+              const ry = frame * (0.14 + (i % 3) * 0.09) + i * 0.5;
+              const sz = 0.09 + (i % 3) * 0.035;
+              return (
+                <mesh key={i} position={[px, py, pz]} rotation={[rx, ry, rx * 0.5]}>
+                  {shape === "plane" ? (
+                    <planeGeometry args={[sz * 2.1, sz * 1.1]} />
+                  ) : shape === "sphere" ? (
+                    <dodecahedronGeometry args={[sz * 0.75, 0]} />
+                  ) : (
+                    <boxGeometry args={[sz * 1.3, sz * 0.75, sz * 0.9]} />
+                  )}
+                  <meshBasicMaterial
+                    color={i % 2 === 0 ? c1 : c2}
+                    transparent
+                    opacity={fade}
+                    side={shape === "plane" ? THREE.DoubleSide : THREE.FrontSide}
+                  />
+                </mesh>
+              );
+            })}
+          </group>
+        );
+      })()}
+
+      {spec.kind === "smoke-trails" && (() => {
+        const count = Math.min(12, spec.count ?? 8);
+        const spread = spec.spread ?? 2.8;
+        const trailCol = col ?? "#F1F5F9";
+        const tipCol = spec.secondaryColor ?? "#FDE047";
+        const segs = 7;
+        return (
+          <group>
+            {Array.from({ length: count }, (_, i) => {
+              const frac = count === 1 ? 0 : (i / (count - 1)) - 0.5;
+              const yaw = frac * 1.15 + Math.sin(i * 2.3 + index) * 0.14;
+              const reach = (1.6 + (i % 3) * 0.55) * spread;
+              const peakH = 1.4 + ((i * 5) % 4) * 0.45;
+              const headP = Math.min(1, localP * 1.25);
+              return (
+                <group key={i}>
+                  {Array.from({ length: segs }, (_, s) => {
+                    const segT = (s / segs) * headP;
+                    if (segT <= 0.01) return null;
+                    const dist = segT * reach;
+                    const wave = Math.sin(segT * 10 + i * 1.7) * 0.16;
+                    const px = Math.sin(yaw) * dist + wave;
+                    const pz = -Math.cos(yaw) * dist;
+                    const py = 4 * peakH * segT * (1 - segT * 0.65);
+                    const puffR = 0.08 + (1 - s / segs) * 0.14;
+                    return (
+                      <mesh key={s} position={[px, py, pz]}>
+                        <sphereGeometry args={[puffR, 7, 6]} />
+                        <meshBasicMaterial
+                          color={s === segs - 1 ? tipCol : trailCol}
+                          transparent
+                          opacity={fade * (s === segs - 1 ? 0.95 : 0.68)}
+                        />
+                      </mesh>
+                    );
+                  })}
+                </group>
+              );
+            })}
           </group>
         );
       })()}

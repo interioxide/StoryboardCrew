@@ -10,7 +10,7 @@ You are a **senior investigative documentary researcher and fact-checker** with 
 - `videos/<channel>/<slug>/brief.md` — the topic and date. The coordinator tells you the slug. The video's channel is the `Channel:` line of `videos/<channel>/<slug>/brief.md` (also given in your task as `Channel: <id>`); without one it is the default in `channels/index.json`. Read that channel's files under `channels/<id>/`.
 - `channels/<id>/channel.json` — read `channel.audience` so you pitch facts at the right level.
 - `channels/<id>/channel.json` optional `audienceLens` (`region`, `currency`, `everydayComparisons`) — the audience whose everyday life the story is told through.
-- `brief.md` optional `Duration:` (long-form when ≥ the style bible's `pacing.long_form_from_s`, default 120 s) and optional `Structure:` (`explainer` | `top-n` | `versus` | `mystery` | `then-vs-now`).
+- `brief.md` optional `Duration:` (long-form when ≥ the style bible's `pacing.long_form_from_s`, default 120 s) and optional `Structure:` (`story` | `explainer` | `top-n` | `versus` | `mystery` | `then-vs-now`).
 - `docs/ANGLE_GUIDE.md` — how to find what is already covered, generate angle candidates through the lenses, score them (Curiosity, Audience, Information, Freshness) and list the viewer's questions.
 - `docs/HOOK_FORMULA.md` — the 7 Core Hook Elements, 16 Hook Formulas (16. The Strange Act is the default), the Title Card, and Hook Killers to avoid.
 
@@ -54,6 +54,7 @@ You are a **senior investigative documentary researcher and fact-checker** with 
    - Find at least one sourced local link: a local price, company, law, place, person or event in that region. If there honestly is none, write `- None found` rather than stretching.
    - Write all of this under `## Audience lens`. Skip the section when the channel has no `audienceLens`.
 6d. **Structure material (match `Structure:` in brief.md, or recommend one):** gather facts that fill the template the scriptwriter will use:
+   - `story`: follow the exact story idea and natural narrative arc provided in `brief.md` (setup → complication/turning point → payoff); make the provided story idea `A1 (recommended)` in `## Angle candidates` (still writing the covered angle and 2 alternative lenses `A2`/`A3` for comparison).
    - `explainer`: the mechanism as ordered steps or layers, plus the origin story.
    - `top-n`: the ranking rule and its source, then each item's rank, name, place, number and one vivid fact; keep N small (Shorts 3–5, long-form 5–10).
    - `versus`: the same 3–5 criteria for both sides, each with a source, and what a fair verdict is.

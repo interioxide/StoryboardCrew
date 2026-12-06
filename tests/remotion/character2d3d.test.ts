@@ -14,7 +14,6 @@ test("shouldCharacterLipSync keeps story characters silent by default and allows
   expect(shouldCharacterLipSync({ role: "citizen" })).toBe(false);
   expect(shouldCharacterLipSync({ role: "executive" })).toBe(false);
   expect(shouldCharacterLipSync({ role: "narrator" })).toBe(true);
-  expect(shouldCharacterLipSync({ role: "citizen", host: true })).toBe(true);
   expect(shouldCharacterLipSync({ role: "executive", speaking: true })).toBe(true);
   expect(shouldCharacterLipSync({ role: "narrator", speaking: false })).toBe(false);
 });

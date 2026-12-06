@@ -25,6 +25,10 @@ export type Actor3dState = {
   prevAction: ActorAction;
   /** 0..1 blend progress from prevAction -> action after a reaction trigger. */
   actionBlend: number;
+  /** Staggered reaction blend for head (+2 frames behind eyes/brows). */
+  headBlend?: number;
+  /** Staggered reaction blend for torso/arms (+4 frames behind eyes/brows). */
+  bodyBlend?: number;
   /** Face effect active now (spec.fx, overridden by the latest reaction that sets one). */
   fx: CharacterSpec["fx"];
 };
@@ -46,11 +50,15 @@ export type ActorPose2D3D = {
   breathScaleY: number;
   browTilt: number;
   browLiftY: number;
+  /** Asymmetric left/right brow cock (-1..+1) for smug, curious, suspicious, thinking. */
+  browAsym: number;
   eyeHeight: number;
   mouthWidth: number;
   mouthHeight: number;
   mouthOpen: boolean;
-  mouthMood: "neutral" | "smile" | "frown" | "open";
+  mouthMood: "neutral" | "smile" | "frown" | "open" | "grit";
+  /** Subtle head scale pulse (1.0..1.08) on sudden expression changes. */
+  headPopScale: number;
   /** −1 profile left … 0 front … +1 profile right. */
   turn: number;
   /** Right-hand shape for readable gestures. */
@@ -244,10 +252,10 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
  * Story characters are silent by default; only host, narrator role, or characters
  * explicitly marked `speaking: true` lip-sync.
  */
-export function shouldCharacterLipSync(spec: Pick<CharacterSpec, "role" | "host" | "speaking">): boolean {
+export function shouldCharacterLipSync(spec: Pick<CharacterSpec, "role" | "speaking">): boolean {
   if (spec.speaking === true) return true;
   if (spec.speaking === false) return false;
-  return spec.host === true || spec.role === "narrator";
+  return spec.role === "narrator";
 }
 
 /** Pure Y-axis cylindrical billboard yaw so 2D characters face the camera horizontally without tilting backward on crane shots. */
@@ -326,6 +334,8 @@ function evaluateActor3dCore(
   let action: ActorAction = spec.action;
   let prevAction: ActorAction = spec.action;
   let actionBlend = 1;
+  let headBlend = 1;
+  let bodyBlend = 1;
   let actionT = 1;
   let actionStartPct = 0;
   let fx: CharacterSpec["fx"] = spec.fx;
@@ -336,14 +346,19 @@ function evaluateActor3dCore(
   if (spec.reactions && spec.reactions.length > 0) {
     // atWord beats are resolved to atPct by the render plan; an unresolved one starts at 0.
     const sortedReactions = spec.reactions.map(r => ({ ...r, atPct: r.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
-    const blendSpanPct = Math.min(0.15, 0.28 / sceneDurSec);
+    const defaultSpanPct = Math.min(0.15, 0.28 / sceneDurSec);
+    const snappySpanPct = Math.min(0.1, 0.14 / sceneDurSec);
+    const headLagPct = 2 / Math.max(1, durationFrames);
+    const bodyLagPct = 4 / Math.max(1, durationFrames);
 
     for (const r of sortedReactions) {
       if (pct >= r.atPct) {
         if (r.expression && r.expression !== expression) {
           prevExpression = expression;
           expression = r.expression;
-          expressionBlend = smoothstep(clamp01((pct - r.atPct) / Math.max(1e-4, blendSpanPct)));
+          const exprSpan = SNAPPY_EXPRESSIONS.has(r.expression) ? snappySpanPct : defaultSpanPct;
+          expressionBlend = smoothstep(clamp01((pct - r.atPct) / Math.max(1e-4, exprSpan)));
+          headBlend = smoothstep(clamp01((pct - r.atPct - headLagPct) / Math.max(1e-4, exprSpan)));
         }
         if (r.fx) fx = r.fx;
         if (r.lookAt) lookAt = r.lookAt;
@@ -351,8 +366,14 @@ function evaluateActor3dCore(
           prevAction = action;
           action = r.action;
           actionStartPct = r.atPct;
-          actionT = clamp01((pct - r.atPct) / Math.max(1e-4, blendSpanPct));
-          actionBlend = actingBlend(actionT);
+          const isSnappy = SNAPPY_ACTIONS.has(r.action) || (r.expression ? SNAPPY_EXPRESSIONS.has(r.expression) : false);
+          const actSpan = isSnappy ? snappySpanPct : defaultSpanPct;
+          actionT = clamp01((pct - r.atPct) / Math.max(1e-4, actSpan));
+          actionBlend = isSnappy ? snappyActingBlend(actionT) : actingBlend(actionT);
+          const headT = clamp01((pct - r.atPct - headLagPct) / Math.max(1e-4, actSpan));
+          const bodyT = clamp01((pct - r.atPct - bodyLagPct) / Math.max(1e-4, actSpan));
+          headBlend = isSnappy ? snappyActingBlend(headT) : actingBlend(headT);
+          bodyBlend = isSnappy ? snappyActingBlend(bodyT) : actingBlend(bodyT);
           if (r.action === "running" || r.action === "run_panic" || r.action === "charge") {
             runStartPct = r.atPct;
           }
@@ -400,10 +421,18 @@ function evaluateActor3dCore(
     y = Math.max(0, 1.35 * (1 - u * u));
   }
 
-  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, actionT, actionElapsedSec, fx, lookAt };
+  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, headBlend, bodyBlend, actionT, actionElapsedSec, fx, lookAt };
 }
 
 export const TURN_EASE_FRAMES = 6;
+
+const SNAPPY_ACTIONS = new Set<ActorAction>([
+  "slam_desk", "celebrate", "celebrating", "throw", "sword_swing",
+  "block_shield", "charge", "shake_panic", "run_panic", "protest",
+]);
+const SNAPPY_EXPRESSIONS = new Set<ActorExpression>([
+  "shocked", "scared", "angry", "smug", "laughing",
+]);
 
 /** Target turn for a facing/move: profile-leaning while walking sideways, three-quarter when standing sideways. */
 function turnTarget(st: Pick<Actor3dState, "facing" | "moveMode">): number {
@@ -580,26 +609,26 @@ const NEUTRAL_EMOTION_PHYSICS: EmotionPhysics = {
 export function emotionPhysics(exp: ActorExpression): EmotionPhysics {
   switch (exp) {
     case "excited":
-      return { bounceAmp: 0.024, bounceFreq: 5.2, torsoLean: -0.02, headDroop: 0.035, shoulderDelta: 0.022, breathMult: 1.18, gestureEnergy: 1.2, tremorAmp: 0, rageVibAmp: 0 };
+      return { bounceAmp: 0.026, bounceFreq: 5.2, torsoLean: -0.05, headDroop: 0.045, shoulderDelta: 0.026, breathMult: 1.18, gestureEnergy: 1.24, tremorAmp: 0, rageVibAmp: 0 };
     case "happy":
     case "laughing":
-      return { bounceAmp: 0.016, bounceFreq: 4.6, torsoLean: -0.012, headDroop: 0.025, shoulderDelta: 0.016, breathMult: 1.12, gestureEnergy: 1.18, tremorAmp: 0, rageVibAmp: 0 };
+      return { bounceAmp: 0.018, bounceFreq: 4.6, torsoLean: -0.032, headDroop: 0.032, shoulderDelta: 0.018, breathMult: 1.12, gestureEnergy: 1.2, tremorAmp: 0, rageVibAmp: 0 };
     case "angry":
     case "shouting":
-      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: -0.058, headDroop: -0.025, shoulderDelta: 0.032, breathMult: 1.24, gestureEnergy: 1.22, tremorAmp: 0, rageVibAmp: 0.008 };
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: -0.12, headDroop: -0.04, shoulderDelta: 0.038, breathMult: 1.28, gestureEnergy: 1.28, tremorAmp: 0, rageVibAmp: 0.014 };
     case "terrified":
-      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.042, headDroop: -0.038, shoulderDelta: 0.035, breathMult: 1.4, gestureEnergy: 0.9, tremorAmp: 0.015, rageVibAmp: 0 };
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.09, headDroop: -0.05, shoulderDelta: 0.042, breathMult: 1.45, gestureEnergy: 0.9, tremorAmp: 0.018, rageVibAmp: 0 };
     case "scared":
-      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.03, headDroop: -0.028, shoulderDelta: 0.026, breathMult: 1.3, gestureEnergy: 0.92, tremorAmp: 0.009, rageVibAmp: 0 };
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.068, headDroop: -0.038, shoulderDelta: 0.032, breathMult: 1.32, gestureEnergy: 0.92, tremorAmp: 0.011, rageVibAmp: 0 };
     case "sad":
     case "crying":
-      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.032, headDroop: -0.088, shoulderDelta: -0.034, breathMult: 0.72, gestureEnergy: 0.78, tremorAmp: 0, rageVibAmp: 0 };
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.075, headDroop: -0.105, shoulderDelta: -0.04, breathMult: 0.72, gestureEnergy: 0.76, tremorAmp: 0, rageVibAmp: 0 };
     case "worried":
-      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.02, headDroop: -0.055, shoulderDelta: -0.022, breathMult: 0.78, gestureEnergy: 0.85, tremorAmp: 0, rageVibAmp: 0 };
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.048, headDroop: -0.068, shoulderDelta: -0.026, breathMult: 0.78, gestureEnergy: 0.84, tremorAmp: 0, rageVibAmp: 0 };
     case "smug":
-      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.05, headDroop: 0.052, shoulderDelta: 0.012, breathMult: 0.9, gestureEnergy: 0.88, tremorAmp: 0, rageVibAmp: 0 };
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: 0.1, headDroop: 0.068, shoulderDelta: 0.016, breathMult: 0.9, gestureEnergy: 0.88, tremorAmp: 0, rageVibAmp: 0 };
     case "determined":
-      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: -0.028, headDroop: 0.038, shoulderDelta: 0.015, breathMult: 0.94, gestureEnergy: 0.92, tremorAmp: 0, rageVibAmp: 0 };
+      return { bounceAmp: 0, bounceFreq: 4.5, torsoLean: -0.07, headDroop: 0.045, shoulderDelta: 0.018, breathMult: 0.96, gestureEnergy: 0.96, tremorAmp: 0, rageVibAmp: 0 };
     default:
       return NEUTRAL_EMOTION_PHYSICS;
   }
@@ -1040,6 +1069,75 @@ function postureForAction(
         headTilt: 0.03,
       };
     }
+    case "hands_on_hips": {
+      // Classic authority / scoff triangular elbows-out silhouette with clear negative space.
+      return {
+        bodyOffsetY: -0.02 + aperiodicWave(pTime * 1.1) * 0.006 * gScale,
+        torsoTiltZ: 0.06 * d + sway * 0.35,
+        armL: -0.78,
+        elbowL: -1.35,
+        armR: 0.78,
+        elbowR: 1.35,
+        headTilt: -0.04 * d + habit.headCock,
+      };
+    }
+    case "faceplant": {
+      // Comic 90-degree prone splat flat on the ground with splayed limbs.
+      return {
+        bodyOffsetY: -0.72,
+        torsoTiltZ: 1.48 * d,
+        armL: -1.25,
+        elbowL: -0.35,
+        armR: 1.35,
+        elbowR: 0.25,
+        headTilt: 0.12 * d,
+      };
+    }
+    case "dive_cover": {
+      // Low tucked defensive crouch/dive behind cover.
+      return {
+        bodyOffsetY: -0.42,
+        torsoTiltZ: 0.62 * d,
+        armL: -1.35,
+        elbowL: -1.45,
+        armR: 1.25,
+        elbowR: 1.4,
+        headTilt: -0.22 * d,
+      };
+    }
+    case "sip_cup": {
+      // Relaxed deadpan-foil beverage sip: right arm lifts smoothly toward mouth, left rests at hip.
+      const sip = Math.max(0, Math.sin(pTime * 1.8));
+      return {
+        bodyOffsetY: -0.01,
+        torsoTiltZ: 0.04 * d,
+        armL: -0.58,
+        elbowL: -1.1,
+        armR: 0.42 + sip * 0.34,
+        elbowR: 1.15 + sip * 0.42,
+        headTilt: -0.04 - sip * 0.08,
+      };
+    }
+    case "quick_draw": {
+      // Wide flexed standoff stance: dominant hand hovering low near hip, zero fidget stillness.
+      const microTense = Math.sin(pTime * 12) * 0.015;
+      return {
+        bodyOffsetY: -0.06,
+        torsoTiltZ: -0.05 * d,
+        armL: -0.34 + microTense,
+        elbowL: -0.32,
+        armR: 0.32 - microTense,
+        elbowR: 0.58,
+        headTilt: 0.02 * d,
+      };
+    }
+    case "finger_wag": {
+      // Emphatic scolding point with off-hand anchored on hip and 4.5 Hz finger-wag oscillation.
+      const wag = Math.sin(pTime * 14) * 0.18;
+      return d > 0
+        ? { bodyOffsetY: -0.02, torsoTiltZ: -0.1, armL: -0.75, elbowL: -1.3, armR: 1.05 + wag, elbowR: 0.68 - wag * 0.5, headTilt: -0.04 + wag * 0.12 }
+        : { bodyOffsetY: -0.02, torsoTiltZ: 0.1, armL: -1.05 - wag, elbowL: -0.68 + wag * 0.5, armR: 0.75, elbowR: 1.3, headTilt: 0.04 - wag * 0.12 };
+    }
     case "standing":
     default: {
       // Aperiodic organic weight shift + timed micro-habits (weight transfer, curious head-cock, hand rest)
@@ -1113,9 +1211,19 @@ export function actingBlend(t: number): number {
   return lerp(1.08, 1, smoothstep((t - 0.7) / 0.3));
 }
 
+/** Snappy 4-frame pop-and-settle curve with crisp anticipation (-0.16) and punchy overshoot (1.14). */
+export function snappyActingBlend(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (t < 0.16) return -0.16 * smoothstep(t / 0.16);
+  if (t < 0.64) return lerp(-0.16, 1.14, smoothstep((t - 0.16) / 0.48));
+  return lerp(1.14, 1, smoothstep((t - 0.64) / 0.36));
+}
+
 type Face = {
   browTilt: number;
   browLiftY: number;
+  browAsym: number;
   eyeHeight: number;
   mouthWidth: number;
   mouthHeight: number;
@@ -1125,7 +1233,7 @@ type Face = {
 
 /** Resting (non-speaking) face values for one expression. */
 function faceFor(e: ActorExpression): Face {
-  const f: Face = { browTilt: 0, browLiftY: 0, eyeHeight: 0.115, mouthWidth: 0.2, mouthHeight: 0.024, mouthOpen: false, mouthMood: "neutral" };
+  const f: Face = { browTilt: 0, browLiftY: 0, browAsym: 0, eyeHeight: 0.115, mouthWidth: 0.2, mouthHeight: 0.024, mouthOpen: false, mouthMood: "neutral" };
   switch (e) {
     case "angry":
     case "determined":
@@ -1136,7 +1244,15 @@ function faceFor(e: ActorExpression): Face {
     case "suspicious":
     case "disgusted":
       f.browTilt = 0.18;
+      f.browAsym = e === "suspicious" ? -0.75 : -0.35;
       f.eyeHeight = 0.08;
+      break;
+    case "curious":
+      f.browLiftY = 0.022;
+      f.browAsym = 0.65;
+      break;
+    case "thinking":
+      f.browAsym = 0.45;
       break;
     case "worried":
     case "sad":
@@ -1165,6 +1281,7 @@ function faceFor(e: ActorExpression): Face {
     case "excited":
     case "smug":
       f.browLiftY = 0.02;
+      if (e === "smug") f.browAsym = 0.85;
       break;
     case "sleepy":
     case "deadpan":
@@ -1191,7 +1308,10 @@ function faceFor(e: ActorExpression): Face {
   } else if (e === "laughing" || e === "excited" || e === "happy" || e === "smug") {
     const big = e === "laughing" || e === "excited";
     Object.assign(f, { mouthWidth: 0.22, mouthHeight: big ? 0.065 : 0.036, mouthOpen: big, mouthMood: "smile" });
-  } else if (e === "sad" || e === "worried" || e === "angry" || e === "scared" || e === "disgusted") {
+  } else if (e === "angry" || e === "scared") {
+    // High-intensity grit-teeth grid mouth (somber worried/sad stay soft frown).
+    Object.assign(f, { mouthWidth: 0.21, mouthHeight: 0.072, mouthOpen: true, mouthMood: "grit" });
+  } else if (e === "sad" || e === "worried" || e === "disgusted") {
     Object.assign(f, { mouthWidth: 0.19, mouthHeight: 0.03, mouthOpen: false, mouthMood: "frown" });
   }
   return f;
@@ -1411,9 +1531,10 @@ export function evaluateActorPose(
 
   const pPrev = postureForAction(state.prevAction, tSec, strideSwing, reachDir, tSec, travelDir, personality, em.gestureEnergy, habit);
   const pCurr = postureForAction(state.action, tSec, strideSwing, reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit);
-  const b = state.actionBlend;
+  const b = state.bodyBlend ?? state.actionBlend;
+  const hb = state.headBlend ?? state.actionBlend;
 
-  const isUpright = state.action !== "carried" && state.action !== "lying" && state.action !== "collapse" && state.expression !== "dead";
+  const isUpright = state.action !== "carried" && state.action !== "lying" && state.action !== "collapse" && state.action !== "faceplant" && state.expression !== "dead";
   const emotionBounce = isUpright && em.bounceAmp > 0 ? Math.abs(Math.sin(pTime * em.bounceFreq)) * em.bounceAmp : 0;
   const emphasisPulse = clamp01(context?.emphasisPulse ?? 0);
   const listenerPulse = clamp01(context?.listenerEmphasisPulse ?? 0);
@@ -1425,7 +1546,8 @@ export function evaluateActorPose(
   const sprintLean = state.moveMode === "sprint" ? -0.09 * travelDir : 0;
   const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
   const walkRock = state.moveMode === "walk" ? Math.cos(state.stridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(state.stridePhase) * 0.05 : 0;
-  const rageVib = isUpright && em.rageVibAmp > 0 ? Math.sin(tSec * 27) * em.rageVibAmp : 0;
+  const rageFxAmp = state.fx === "rage_glow" ? 0.042 : 0;
+  const rageVib = isUpright && (em.rageVibAmp > 0 || rageFxAmp > 0) ? Math.sin(tSec * 32) * Math.max(em.rageVibAmp, rageFxAmp) : 0;
   const scareTremor = isUpright && em.tremorAmp > 0 ? Math.sin(tSec * 25.5) * em.tremorAmp : 0;
   const emotionTorsoLean = isUpright && state.moveMode !== "sprint" && state.moveMode !== "swim" ? em.torsoLean * reachDir : 0;
   const socialLean = isUpright && social ? social.reactiveLean : 0;
@@ -1523,6 +1645,33 @@ export function evaluateActorPose(
   // Natural asymmetric knee bend: planted leg stays straighter, swinging leg bends cleanly.
   let kneeLRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -Math.max(0, legLRot) * 0.85 : -0.5 * legLRot;
   let kneeRRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -Math.max(0, legRRot) * 0.85 : -0.5 * legRRot;
+
+  // Grounded leg stance archetypes when standing (eliminates rigid parallel vertical stick legs).
+  if (state.moveMode === "stand" && isUpright) {
+    const isWideBrace =
+      state.action === "hands_on_hips" || state.action === "quick_draw" || state.action === "slam_desk" ||
+      state.action === "protest" || state.action === "block_shield" || state.action === "shake_panic" ||
+      state.expression === "angry" || state.expression === "shouting";
+    const isLunge =
+      state.action === "charge" || state.action === "sword_swing" || state.action === "throw" || state.action === "finger_wag";
+    if (isWideBrace) {
+      legLRot = -0.22;
+      legRRot = 0.22;
+      kneeLRot = 0.14;
+      kneeRRot = -0.14;
+    } else if (isLunge) {
+      legLRot = -0.26 * reachDir;
+      legRRot = 0.34 * reachDir;
+      kneeLRot = -0.18 * reachDir;
+      kneeRRot = -0.44 * reachDir;
+    } else {
+      // Relaxed natural contrapposto weight shift
+      legLRot = -0.05;
+      legRRot = 0.08;
+      kneeLRot = 0.02;
+      kneeRRot = -0.09;
+    }
+  }
   if (isUpright && em.tremorAmp > 0 && state.moveMode === "stand") {
     kneeLRot += scareTremor * 2.2;
     kneeRRot -= scareTremor * 2.2;
@@ -1578,6 +1727,16 @@ export function evaluateActorPose(
     legRRot = -0.28;
     kneeLRot = -0.82;
     kneeRRot = -0.78;
+  } else if (state.action === "dive_cover") {
+    legLRot = 0.72 * reachDir;
+    legRRot = 0.48 * reachDir;
+    kneeLRot = -1.25;
+    kneeRRot = -1.15;
+  } else if (state.action === "faceplant") {
+    legLRot = -0.18;
+    legRRot = 0.24;
+    kneeLRot = -0.15;
+    kneeRRot = -0.22;
   } else if (state.action === "seated_perch") {
     const dangle = Math.sin(tSec * 2.1) * 0.14;
     legLRot = 0.22 + dangle;
@@ -1623,7 +1782,7 @@ export function evaluateActorPose(
     : state.action === "shake_panic"
       ? Math.sin(tSec * 44) * 0.045
       : 0;
-  const actionHeadTilt = lerp(pPrev.headTilt, pCurr.headTilt, b);
+  const actionHeadTilt = lerp(pPrev.headTilt, pCurr.headTilt, hb);
   const lineOfAction = lerp(LINE_OF_ACTION[state.prevAction] ?? 0, LINE_OF_ACTION[state.action] ?? 0, b);
 
   // Subtle organic breathing (seeded per character & scaled by emotion) and aperiodic head micro-motion.
@@ -1636,9 +1795,11 @@ export function evaluateActorPose(
     : aperiodicWave(pTime * 0.95 + 0.6) * 0.014 * personality.energyScale;
   const listenerNod = !talking && isUpright ? -listenerPulse * 0.045 : 0;
   const socialNod = isUpright && social ? -social.reactiveNod * 0.042 + social.reactiveFlinch * 0.035 : 0;
-  // A small head nod rides every action change, plus emotion chin-up/droop & reactive nods.
+  // A small head nod rides every action change, plus emotion chin-up/droop, spine counter-tilt & reactive nods.
+  const headCounterTilt = isUpright ? -emotionTorsoLean * 0.35 : 0;
   const headTiltZ =
     actionHeadTilt +
+    headCounterTilt +
     talkHeadAccent +
     (isUpright ? em.headDroop : 0) +
     listenerNod +
@@ -1650,10 +1811,15 @@ export function evaluateActorPose(
   const fPrev = faceFor(state.prevExpression);
   const fCurr = faceFor(state.expression);
   const browTilt = lerp(fPrev.browTilt, fCurr.browTilt, eb);
+  const browAsym = lerp(fPrev.browAsym, fCurr.browAsym, eb);
   const emphasisBrow = talking ? emphasisPulse * 0.018 : listenerPulse * 0.012;
   const socialBrow = social ? social.reactiveFlinch * 0.022 : 0;
   const browLiftY = lerp(fPrev.browLiftY, fCurr.browLiftY, eb) + emphasisBrow + socialBrow;
   const eyeHeight = lerp(fPrev.eyeHeight, fCurr.eyeHeight, eb);
+  const headPopScale =
+    state.prevExpression !== state.expression && hb > 0 && hb < 1
+      ? 1 + 0.07 * Math.sin(Math.min(1, hb) * Math.PI)
+      : 1;
 
   // Mouth: strictly closed/expressive unless this character is actually speaking.
   let mouthWidth = 0.2;
@@ -1702,6 +1868,12 @@ export function evaluateActorPose(
     mouthWidth = 0.21;
     mouthOpen = true;
     mouthMood = "frown";
+  } else if (!talking && (state.action === "work_tool" || state.action === "pulling" || state.action === "shake_panic") && state.expression !== "happy" && state.expression !== "laughing" && state.expression !== "sad" && state.expression !== "worried" && state.expression !== "crying") {
+    // Physical strain grit-teeth grid mouth
+    mouthWidth = 0.21;
+    mouthHeight = 0.072;
+    mouthOpen = true;
+    mouthMood = "grit";
   }
 
   const shoulderLiftFor = (act: ActorAction, exp: ActorExpression): number =>
@@ -1796,11 +1968,13 @@ export function evaluateActorPose(
     breathScaleY,
     browTilt,
     browLiftY,
+    browAsym,
     eyeHeight,
     mouthWidth,
     mouthHeight,
     mouthOpen,
     mouthMood,
+    headPopScale,
     lineOfAction,
     shoulderLift,
     propLagRot,
@@ -1873,7 +2047,7 @@ export const EYE_HEIGHT_2D = 2.48;
  */
 export function gazeTarget(
   i: number,
-  chars: Pick<CharacterSpec, "id" | "role" | "host" | "speaking">[],
+  chars: Pick<CharacterSpec, "id" | "role" | "speaking">[],
   pos: [number, number][],
   lookAts: (string | undefined)[],
 ): [number, number, number] | "camera" {

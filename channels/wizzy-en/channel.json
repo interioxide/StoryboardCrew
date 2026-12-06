@@ -6,11 +6,9 @@
     "outroLine": "Like, share and follow for more stories.",
     "hashtagsAlways": ["#shorts", "#history"]
   },
-  "mascot": {
-    "name": "Pip",
-    "personality": "an excitable know-it-all kid who loves surprising adults",
+  "narrator": {
+    "personality": "a curious, sharp documentary storyteller who loves surprising viewers",
     "speakingStyle": "short punchy sentences, playful, never sarcastic",
-    "narration": "in-character",
     "catchphrases": ["Wait, it gets better."],
     "avoid": ["slang that dates fast", "talking down to the viewer"],
     "poses": ["idle", "talking", "pointing", "surprised"]
@@ -22,7 +20,7 @@
     "words": [75, 150]
   },
   "cta": { "commentPrompt": true, "commentLabel": "Comment below" },
-  "sourceCredit": { "enabled": true, "label": "Source" },
+  "sourceCredit": { "enabled": false, "label": "Source" },
   "audienceLens": {
     "region": "worldwide (United States first)",
     "currency": { "code": "USD", "symbol": "$" },

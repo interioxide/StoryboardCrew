@@ -11,7 +11,7 @@ import {
   getWallPanelTexture,
   type GroundKind,
 } from "./textures";
-import { moodFor } from "../lib/lighting";
+import { blendLightMood, moodFor } from "../lib/lighting";
 import { Inked } from "./Inked";
 import { Water3D } from "./Water3D";
 
@@ -925,13 +925,15 @@ export const Environment3D: React.FC<{
   backdrop?: Scene3dSpec["backdrop"];
   weather?: Scene3dSpec["weather"];
   lighting: Scene3dSpec["lighting"];
+  lightingTo?: Scene3dSpec["lighting"];
+  lightingPct?: number;
   era?: Scene3dSpec["era"];
   accentColor?: string;
   envPalette?: Scene3dSpec["envPalette"];
   aerialInfrastructure?: boolean;
   frame: number;
-}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, era, accentColor, envPalette, aerialInfrastructure, frame }) => {
-  const mood = moodFor(lighting);
+}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, era, accentColor, envPalette, aerialInfrastructure, frame }) => {
+  const mood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct) : moodFor(lighting);
   const cloudDrift = (frame * 0.012) % 18;
   const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
   const isRoom = enclosure?.type === "room" || (enclosure === undefined && Boolean(envPalette?.wallColor));
@@ -1211,6 +1213,34 @@ export const Environment3D: React.FC<{
               <InkBox size={[26, 0.36, 10]} position={[0, 10.6, 4.5]} color={wallBase} castShadow={false} />
             </group>
           )}
+        </group>
+      )}
+
+      {/* Underground cross-section earth cutaway diorama (soil strata framing recessed bunker/tunnel) */}
+      {enclosure?.cutaway === "underground" && (
+        <group position={[0, 0, 1.8]}>
+          {/* Top surface topsoil & grass/mud crust above the subterranean chamber */}
+          <InkBox size={[22, 0.55, 3.4]} position={[0, 5.15, -1.6]} color={groundColor} castShadow={false} />
+          <InkBox size={[22, 1.15, 3.3]} position={[0, 4.3, -1.6]} color="#A1622D" castShadow={false} />
+          {/* Left and right layered clay/sandstone earth flanks */}
+          <InkBox size={[7.2, 4.8, 3.2]} position={[-7.8, 2.0, -1.6]} color="#8C5327" castShadow={false} />
+          <InkBox size={[7.2, 4.8, 3.2]} position={[7.8, 2.0, -1.6]} color="#8C5327" castShadow={false} />
+          {/* Deep bedrock stratum below floor */}
+          <InkBox size={[22, 1.6, 3.3]} position={[0, -0.82, -1.6]} color="#57473A" castShadow={false} />
+          {/* Exposed timber shoring beams framing the cutaway opening */}
+          <InkBox size={[8.6, 0.28, 0.32]} position={[0, 3.72, -0.02]} color="#5C3A21" castShadow={false} />
+          <InkBox size={[0.28, 3.85, 0.32]} position={[-4.18, 1.85, -0.02]} color="#5C3A21" castShadow={false} />
+          <InkBox size={[0.28, 3.85, 0.32]} position={[4.18, 1.85, -0.02]} color="#5C3A21" castShadow={false} />
+          {/* Warm subterranean hanging bulb with cord connected to the overhead timber beam */}
+          <mesh position={[0, 3.56, -0.4]}>
+            <cylinderGeometry args={[0.015, 0.015, 0.36, 8]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#1E293B" />
+          </mesh>
+          <mesh position={[0, 3.35, -0.4]}>
+            <sphereGeometry args={[0.12, 10, 8]} />
+            <meshBasicMaterial color="#FDE68A" />
+          </mesh>
+          <pointLight position={[0, 3.1, -0.4]} intensity={2.4} distance={10} color="#FCD34D" />
         </group>
       )}
 

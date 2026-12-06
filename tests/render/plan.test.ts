@@ -155,19 +155,10 @@ test("custom targetDurationSeconds allows longer videos beyond 60 s", () => {
   expect(p.tightenedPercent).toBe(0);
 });
 
-test("buildPlan applies the channel host look to host characters", () => {
-  const script = fixtureScript();
-  script.scenes[0]!.characters = [{ role: "narrator", host: true, expression: "neutral", action: "standing", prop: "none", position: "center" }];
-  const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, {}, null, undefined, { costume: "suit" });
-  expect(p.scenes[0]!.characters?.[0]?.costume).toBe("suit");
-});
-
-test("buildPlan carries the channel outro, with the host look applied to the outro host", () => {
-  const p = buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null, {}, "Wizzy Knows", undefined, { costume: "suit", label: "Pip" },
-    { style: "host", followLabel: "I-follow", tagline: "Maliit na facts" });
-  expect(p.outro).toMatchObject({ style: "host", followLabel: "I-follow", tagline: "Maliit na facts" });
-  expect(p.outro?.host).toMatchObject({ role: "narrator", host: true, costume: "suit", action: "celebrate", expression: "happy" });
-  expect(p.outro?.host?.label).toBeUndefined();
+test("buildPlan carries the channel outro", () => {
+  const p = buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null, {}, "Wizzy Knows", undefined,
+    { style: "logo", followLabel: "I-follow", tagline: "Maliit na facts" });
+  expect(p.outro).toMatchObject({ style: "logo", followLabel: "I-follow", tagline: "Maliit na facts" });
 });
 test("buildPlan without an outro config has no outro block", () => {
   expect(buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null).outro).toBeUndefined();

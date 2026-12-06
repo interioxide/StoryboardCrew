@@ -41,7 +41,7 @@ const EXTENDED_RECIPES: Record<Exclude<ExtendedSfxName, SfxName>, string[]> = {
 };
 
 const WHIP_CAMERAS = new Set([
-  "whip-pan", "whip-pan-right", "reaction-whip", "fly-in-arrive", "window-push-through", "whip_pan",
+  "whip-pan", "whip-pan-right", "reaction-whip", "fly-in-arrive", "window-push-through", "projectile-track", "whip_pan", "whip_swoop", "sky_vault",
 ]);
 const ZOOM_PUNCH_CAMERAS = new Set([
   "snap-zoom", "crash-zoom", "zoom-out-shock", "zoom_punch",

@@ -55,12 +55,12 @@ export type ScenePlan = {
   geoMap?: GeoMapSpec;
   /** Optional Three.js 3D environment + 2D articulated characters scene. */
   scene3d?: Scene3dSpec;
-  /** Optional 2D human characters cast in this scene (rendered as 2D Three.js rigs inside scene3d or 2D host/cast). */
+  /** Optional 2D human characters cast in this scene (rendered as 2D Three.js rigs inside scene3d or 2D cast). */
   characters: CharacterSpec[];
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
   camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
   /** Optional transition capped at transition_max frames. */
-  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down";
+  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "whip_swoop" | "sky_vault" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down";
   /** Optional FX overlays triggered on scene reveal. */
   fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
   /** True if this scene is a mid-video re-hook beat. */
@@ -76,13 +76,13 @@ export type ScenePlan = {
 };
 
 export type PlanStyle = {
-  palette: string[]; mascotColor: string; textColor: string; textOutline: string; musicVolume: number; sfxVolume: number;
+  palette: string[]; textColor: string; textOutline: string; musicVolume: number; sfxVolume: number;
 };
 
-export type OutroStyle = "pill" | "logo" | "host";
+export type OutroStyle = "pill" | "logo";
 
-/** What the outro scene needs from the channel. `host` is the channel's host puppet with its host.json look applied. */
-export type PlanOutro = { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean; host?: CharacterSpec };
+/** What the outro scene needs from the channel. */
+export type PlanOutro = { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean };
 
 export type Region = { top: number; left: number; width: number; height: number };
 
@@ -92,7 +92,6 @@ export type PlanLayout = {
   headline: Region;
   stage: Region;
   content: Region;
-  mascot: { left: number; top: number; size: number };
   captions: { top: number; left: number; right: number; height: number };
   scrim: boolean;
 };

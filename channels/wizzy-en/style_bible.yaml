@@ -1,6 +1,5 @@
 # Single Source of Truth — 2D Art Direction, Motion, Captions & Audio Standards
 # Code and agents MUST read from this file instead of hardcoding colors, timings, or audio levels.
-# Cartoon host character is OPTIONAL (only enabled when explicitly requested in /make-video).
 
 canvas:
   width: 1080
@@ -14,9 +13,8 @@ safe_zones: # fractions of the 9:16 frame covered by Shorts/Reels/TikTok UI over
   top: 0.08
 
 character:
-  host_enabled_by_default: false # optional: only applied when asked in /make-video
   palette: # no pure #000000 or #FFFFFF — rich off-black ink & warm off-white highlights
-    main: "#2A9D8F"       # TODO(Mac): confirm primary host outfit/brand color
+    main: "#2A9D8F"       # primary brand color
     secondary: "#E9C46A"  # TODO(Mac): confirm secondary warm accent color
     accent: "#FF6B4A"     # TODO(Mac): confirm high-energy pop accent color
     line: "#1D1D1F"
@@ -28,7 +26,6 @@ character:
     blend: multiply
     opacity: 0.2
   light_direction: top_left
-  signature_element: "TODO(Mac): choose host signature element (e.g. oversized glasses, crimson scarf, explorer bandana)"
 
 timing_frames: # frames at canvas.fps (30)
   anticipation: [4, 8]

@@ -10,7 +10,6 @@ import {
   readBriefChannel,
   resolveChannelId,
 } from "../../src/config/channels.js";
-import { applyHostLook } from "../../src/config/host.js";
 
 /** Temp channels root with real wizzy-en files copied into the given channel ids. */
 function tempRoot(ids: string[], def = ids[0], opts: { minimal?: boolean } = {}): string {
@@ -21,7 +20,6 @@ function tempRoot(ids: string[], def = ids[0], opts: { minimal?: boolean } = {})
     copyFileSync("channels/wizzy-en/style_bible.yaml", join(root, id, "style_bible.yaml"));
     if (!opts.minimal) {
       copyFileSync("channels/wizzy-en/logo.png", join(root, id, "logo.png"));
-      copyFileSync("channels/wizzy-en/host.json", join(root, id, "host.json"));
       copyFileSync("channels/wizzy-en/pronunciation.yaml", join(root, id, "pronunciation.yaml"));
     }
   }
@@ -97,7 +95,6 @@ test("optional files may be missing", () => {
   const root = tempRoot(["bare"], "bare", { minimal: true });
   const b = loadChannelBundle("bare", root);
   expect(b.logoPath).toBeNull();
-  expect(b.host).toEqual({});
   expect(b.pronunciation).toEqual({});
 });
 
@@ -109,19 +106,6 @@ test("two channels with different style bibles load their own values", () => {
   const y = loadChannelBundle("y", root).styleBible;
   expect(y.character.palette.main).toBe("#123456");
   expect(x.character.palette.main).not.toBe("#123456");
-});
-
-test("applyHostLook fills host characters; scene values win", () => {
-  const [host, other] = applyHostLook(
-    [
-      { role: "narrator", host: true, expression: "neutral", action: "standing", prop: "none", position: "center", palette: { hair: "#111111" } },
-      { role: "worker", expression: "neutral", action: "standing", prop: "none", position: "left" },
-    ],
-    { costume: "suit", palette: { hair: "#222222", skin: "#333333" } },
-  );
-  expect(host.costume).toBe("suit");
-  expect(host.palette).toEqual({ hair: "#111111", skin: "#333333" });
-  expect(other).toEqual({ role: "worker", expression: "neutral", action: "standing", prop: "none", position: "left" });
 });
 
 test("every channel folder loads", () => {

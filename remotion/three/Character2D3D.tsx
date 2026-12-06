@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
-import { FaceFx3D } from "./FaceFx3D";
+import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
 import { hoseLimbPoints } from "../lib/hoseLimb";
 import { ribbonStripGeometry } from "./ribbonCache";
 import {
@@ -449,7 +449,7 @@ function makeLowerLipShape(w: number, curve: number): THREE.Shape {
 }
 
 const CurvedMouth2D: React.FC<{
-  mood: "neutral" | "smile" | "frown" | "open";
+  mood: "neutral" | "smile" | "frown" | "open" | "grit";
   w: number;
   h: number;
   open: boolean;
@@ -464,6 +464,23 @@ const CurvedMouth2D: React.FC<{
   const upperLipGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeUpperLipShape(w * 0.95, curve)) : null), [sculptedLips, w, curve]);
   const lowerLipGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeLowerLipShape(w * 0.95, curve)) : null), [sculptedLips, w, curve]);
   const creaseGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeCurvedMouthShape(w * 0.9, curve * 0.9, 0.011)) : null), [sculptedLips, w, curve]);
+
+  if (mood === "grit") {
+    // Signature RicksClips3000 clenched grit-teeth grid mouth for anger, fear, and physical strain.
+    const gh = Math.max(0.068, h);
+    const gw = Math.max(0.2, w);
+    return (
+      <group position={[0, 0.21, 0.024]}>
+        <Flat2DPart w={gw} h={gh} r={gh * 0.36} color="#F8FAFC" outline outlinePad={0.016} castShadow={false} />
+        {/* Horizontal bite seam */}
+        <Flat2DPart w={gw * 0.92} h={0.01} r={0.004} color={INK} outline={false} castShadow={false} position={[0, 0, 0.004]} />
+        {/* Three vertical tooth dividers */}
+        {[-gw * 0.24, 0, gw * 0.24].map((tx, ti) => (
+          <Flat2DPart key={ti} w={0.01} h={gh * 0.88} r={0.004} color={INK} outline={false} castShadow={false} position={[tx, 0, 0.004]} />
+        ))}
+      </group>
+    );
+  }
 
   if (mood === "open" || open) {
     return (
@@ -1163,7 +1180,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           })()}
 
           {/* Head (z = +0.048) */}
-          <group position={[headShift + pose.headShakeX, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]} scale={[body.headScale, body.headScale / body.height, 1]}>
+          <group position={[headShift + pose.headShakeX, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]} scale={[body.headScale * pose.headPopScale, (body.headScale / body.height) * pose.headPopScale, 1]}>
             <group scale={[bodySX, 1, 1]}>
             {/* Ears stay consistently visible behind head (no sudden profile pop-out) */}
             <Flat2DPart w={0.14} h={0.2} r={0.07} color={skin} position={[-0.41, 0.42, -0.014]} />
@@ -1357,7 +1374,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const wideEye = state.expression === "shocked" || state.expression === "surprised" || state.expression === "scared" || state.expression === "mind_blown" || isTerrified;
               const tremorX = isTerrified ? Math.sin(frame * 1.9 + ex * 5) * 0.008 : 0;
               const tremorY = isTerrified ? Math.cos(frame * 2.3 + ex * 3) * 0.006 : 0;
-              const baseLidFrac = blink ? 0 : wideEye ? 0.05 : pose.browTilt > 0.1 ? 0.34 : 0.22;
+              const isHalfLidded = state.expression === "deadpan" || state.expression === "smug";
+              const baseLidFrac = blink ? 0 : wideEye ? 0.05 : isHalfLidded ? 0.4 : pose.browTilt > 0.1 ? 0.34 : 0.22;
               const lidFrac = blink ? 0 : Math.max(0, Math.min(0.48, baseLidFrac + lidBonus));
               const lidH = sclH * lidFrac;
               return (
@@ -1412,8 +1430,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const browLiftOff = browStyle === "arched" ? 0.02 : browStyle === "stern" ? -0.015 : 0;
               return (
                 <>
-                  <Flat2DPart w={browW} h={browH} r={browH * 0.44} color={hairColor} outline={false} castShadow={false} position={[-body.eyeSpacing, 0.6 + pose.browLiftY + browLiftOff, 0.02]} rotationZ={-(pose.browTilt + browTiltOff)} />
-                  <Flat2DPart w={browW} h={browH} r={browH * 0.44} color={hairColor} outline={false} castShadow={false} position={[body.eyeSpacing, 0.6 + pose.browLiftY + browLiftOff, 0.02]} rotationZ={pose.browTilt + browTiltOff} />
+                  <Flat2DPart w={browW} h={browH} r={browH * 0.44} color={hairColor} outline={false} castShadow={false} position={[-body.eyeSpacing, 0.6 + pose.browLiftY + browLiftOff - pose.browAsym * 0.022, 0.02]} rotationZ={-(pose.browTilt + browTiltOff) + pose.browAsym * 0.14} />
+                  <Flat2DPart w={browW} h={browH} r={browH * 0.44} color={hairColor} outline={false} castShadow={false} position={[body.eyeSpacing, 0.6 + pose.browLiftY + browLiftOff + pose.browAsym * 0.032, 0.02]} rotationZ={pose.browTilt + browTiltOff + pose.browAsym * 0.18} />
                 </>
               );
             })()}
@@ -1545,11 +1563,17 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               );
             })()}
             </group>
-            {/* Pale-blue dread wash across upper forehead when terrified */}
+            {/* Soft rounded pale-blue dread wash on skin behind eyes/brows when terrified */}
             {state.expression === "terrified" && (
-              <mesh position={[0, 0.62, 0.015]}>
-                <planeGeometry args={[0.74, 0.34]} />
-                <meshBasicMaterial color="#93C5FD" transparent opacity={0.22} side={THREE.DoubleSide} depthWrite={false} />
+              <mesh position={[0, 0.46, 0.011]}>
+                <planeGeometry args={[0.92, 0.92]} />
+                <meshBasicMaterial
+                  map={softFaceOverlayTexture("#60A5FA", "dread")}
+                  transparent
+                  opacity={0.42}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
               </mesh>
             )}
             <FaceFx3D fx={state.fx ?? (state.expression === "crying" ? "tears" : undefined)} frame={frame} />

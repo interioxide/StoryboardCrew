@@ -58,7 +58,6 @@ export type FormatStyle = {
   headline_band: { y: [number, number] };
   stage: Region;
   content?: Region;
-  mascot?: { left: number; top: number; size: number };
   hook_max_seconds: number;
 };
 
@@ -70,8 +69,6 @@ export const LANDSCAPE_DEFAULTS: FormatStyle = {
   captions: { position_y_pct: 0.86, band_height_px: 130 },
   headline_band: { y: [60, 220] },
   stage: { top: 0, left: 0, width: 1920, height: 1080 },
-  // 300 px mascot, 20 px above the caption band
-  mascot: { left: 1450, top: 544, size: 300 },
   hook_max_seconds: 5,
 };
 
@@ -97,7 +94,6 @@ export function formatStyle(sb: StyleBible, f: VideoFormat): FormatStyle {
     headline_band: { y: o.headline_band?.y ?? d.headline_band.y },
     stage: { ...d.stage, ...o.stage },
     ...(o.content ? { content: { top: 0, left: 0, width: 0, height: 0, ...o.content } } : {}),
-    mascot: { ...d.mascot!, ...o.mascot },
     hook_max_seconds: o.hook_max_seconds ?? d.hook_max_seconds,
   };
 }

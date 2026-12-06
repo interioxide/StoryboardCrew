@@ -73,9 +73,9 @@ test("missing file is exit 3", async () => {
 });
 test("undrawable pose in channel.json is exit 3", async () => {
   const c = loadChannel("channels/wizzy-en/channel.json");
-  const t = deps({ channel: () => ({ ...c, mascot: { ...c.mascot, poses: [...c.mascot.poses, "waving"] } }) });
+  const t = deps({ channel: () => ({ ...c, narrator: { ...c.narrator, poses: [...c.narrator.poses, "waving"] } }) });
   expect(await main([fixture()], t.d)).toBe(3);
-  expect(t.out()).toMatch(/pose 'waving' isn't drawn by the mascot; drawable: idle, talking, pointing, surprised/);
+  expect(t.out()).toMatch(/pose 'waving' isn't supported; drawable: idle, talking, pointing, surprised/);
 });
 test("Kokoro unavailable is exit 2", async () => {
   const t = deps({ synth: () => ({ async toWav() { throw new TtsUnavailableError("no model"); } }) });
@@ -170,7 +170,7 @@ test("unreadable voice audio falls back to word timing (no mouth values)", async
 });
 
 const channelInfo = (over: Partial<NonNullable<VideoDeps["channelInfo"]>> = {}): NonNullable<VideoDeps["channelInfo"]> =>
-  ({ id: "wizzy-tl", host: {}, logoPath: null, pronunciation: {}, ...over });
+  ({ id: "wizzy-tl", logoPath: null, pronunciation: {}, ...over });
 
 test("logs the video's channel first", async () => {
   const t = deps({ channelInfo: channelInfo() });
@@ -192,11 +192,10 @@ test("the channel's logo is copied into the public dir", async () => {
 });
 test("the channel's outro style, follow label and tagline reach plan.json", async () => {
   const c = loadChannel("channels/wizzy-en/channel.json");
-  const t = deps({ channel: () => ({ ...c, outro: { style: "host", followLabel: "I-follow", showLine: true } }) }), p = fixture();
+  const t = deps({ channel: () => ({ ...c, outro: { style: "logo", followLabel: "I-follow", showLine: true } }) }), p = fixture();
   expect(await main([p], t.d)).toBe(0);
   const plan = JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8"));
-  expect(plan.outro).toMatchObject({ style: "host", followLabel: "I-follow", tagline: c.channel.tagline });
-  expect(plan.outro.host).toMatchObject({ host: true, action: "celebrate" });
+  expect(plan.outro).toMatchObject({ style: "logo", followLabel: "I-follow", tagline: c.channel.tagline });
 });
 
 const elevenlabs = () => {

@@ -1,9 +1,9 @@
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
-import { applyHostLook, type HostLook } from "../config/host.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
+import { parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
 import { sfxForCameraMove } from "./sfx.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
@@ -58,13 +58,6 @@ function revealFrames(template: string, props: Record<string, unknown>, audioFra
   return raw.map(f => Math.max(0, Math.min(f, durationFrames - 1)));
 }
 
-/** The channel's host for the "host" outro style: facing the viewer, celebrating, wearing its host.json look. */
-function outroHost(host: HostLook): CharacterSpec {
-  const [spec] = applyHostLook([{ role: "narrator", host: true, expression: "happy", action: "celebrate", prop: "none", position: "right" }], host);
-  const { label: _nameTag, ...noTag } = spec!; // the bubble and channel name already say who this is
-  return noTag;
-}
-
 /** The whole render, decided up front. Pure: same inputs, same plan. */
 /** Lead so a word-timed reaction's anticipation reads before the word lands. */
 const REACTION_LEAD_FRAMES = 4;
@@ -99,6 +92,44 @@ type PartAnimateLike = {
   move?: WordTimed;
   vibrate?: WordTimed;
 };
+
+/** Aligns any `cash-stack` prop missing an explicit `amount` (or `currency`) to the monetary amount in the scene or nearby script text. */
+function alignCashStackProps<T extends ScriptJson["scenes"][number]["scene3d"]>(
+  scene3d: T,
+  scene: ScriptJson["scenes"][number],
+  prevScene: ScriptJson["scenes"][number] | undefined,
+  hookText: string,
+): T {
+  if (!scene3d?.props?.some(p => p.type === "cash-stack" && (p.amount === undefined || p.currency === undefined))) {
+    return scene3d;
+  }
+  const candidates = [
+    scene.narration,
+    ...(scene.onScreenText ?? []),
+    ...(scene.onScreen?.map(o => o.text) ?? []),
+    prevScene?.narration ?? "",
+    ...(prevScene?.onScreenText ?? []),
+    hookText,
+  ];
+  let inferred: { currency: string; amount: number } | undefined;
+  for (const text of candidates) {
+    inferred = parseCashAmountFromText(text);
+    if (inferred) break;
+  }
+  if (!inferred) return scene3d;
+  return {
+    ...scene3d,
+    props: scene3d.props.map(p =>
+      p.type !== "cash-stack"
+        ? p
+        : {
+            ...p,
+            currency: p.currency ?? inferred!.currency,
+            amount: p.amount ?? inferred!.amount,
+          }
+    ),
+  };
+}
 
 /** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
 export function resolveShotTimes<
@@ -210,7 +241,6 @@ export function buildPlan(
   assets: Record<string, string> = {},
   followText: string | null = null,
   styleBible?: StyleBible,
-  host: HostLook = {},
   outro?: { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean },
   cta?: { commentLabel: string },
   sourceCredit?: { enabled: boolean; label: string },
@@ -260,8 +290,15 @@ export function buildPlan(
       ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
-      ...(s.scene3d ? { scene3d: resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps) } : {}),
-      characters: resolveReactionTimes(applyHostLook(s.characters ?? [], host), a.words, durationFrames, FORMAT.fps),
+      ...(s.scene3d ? {
+        scene3d: alignCashStackProps(
+          resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps),
+          s,
+          script.scenes[i - 1],
+          script.hook.text,
+        ),
+      } : {}),
+      characters: resolveReactionTimes(s.characters ?? [], a.words, durationFrames, FORMAT.fps),
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.transition ? { transition: s.transition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
@@ -347,7 +384,7 @@ export function buildPlan(
     ...(script.hideWatermark || script.overlays === "captions-only" ? { hideWatermark: true } : {}),
     ...(script.overlays === "captions-only" ? { captionsOnly: true } : {}),
     ...(script.hideOutroLogo ? { hideOutroLogo: true } : {}),
-    ...(outro ? { outro: { ...outro, host: outroHost(host) } } : {}),
+    ...(outro ? { outro } : {}),
     ...(cta && scenes.some(s => s.cta === "comment") ? { commentLabel: cta.commentLabel } : {}),
     presentation: script.presentation ?? "cinematic",
     ...(styleBible ? { styleBible } : {}),

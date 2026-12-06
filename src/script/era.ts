@@ -404,9 +404,8 @@ export function checkEraAndTime(script: ScriptJson): string[] {
         }
       }
 
-      // 5. Character costume, eyewear, held prop check (skip channel host)
+      // 5. Character costume, eyewear, held prop check
       for (const ch of s.characters ?? []) {
-        if (ch.host) continue;
         if (ch.costume) {
           const minCostume = COSTUME_MIN_ERA[ch.costume];
           if (minCostume && rank < ERA_RANK[minCostume]) {

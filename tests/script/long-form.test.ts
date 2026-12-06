@@ -69,9 +69,11 @@ test("a chapter that runs too long is flagged with the beats it spans", () => {
 test("parses Structure: and warns on unknown values", () => {
   expect(parseBriefStructure("# Brief\nStructure: top-n\n")).toBe("top-n");
   expect(parseBriefStructure("# Brief\nStructure: Versus\n")).toBe("versus");
+  expect(parseBriefStructure("# Brief\nStructure: story\n")).toBe("story");
   expect(parseBriefStructure("# Brief\n")).toBeUndefined();
   expect(briefStructureWarnings("# Brief\nStructure: listicle\n")).toEqual([expect.stringMatching(/"listicle" is not one of/)]);
   expect(briefStructureWarnings("# Brief\nStructure: mystery\n")).toEqual([]);
+  expect(briefStructureWarnings("# Brief\nStructure: story\n")).toEqual([]);
   expect(briefStructureWarnings("# Brief\n")).toEqual([]);
 });
 

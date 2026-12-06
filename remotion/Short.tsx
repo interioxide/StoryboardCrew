@@ -62,7 +62,7 @@ const SceneView: React.FC<{
   const headAccentBob = scene.headAccentBob?.[frame] ?? 0;
   const speakingNow = mouthShape ? mouthShape !== "X" : isTalking((frame / fps) * 1000, scene.words);
   const outroStyle = resolveOutroStyle(plan);
-  const cast = scene.characters.length > 0 ? castRegion(scene.template, layout, outroStyle === "logo" || outroStyle === "host") : null;
+  const cast = scene.characters.length > 0 ? castRegion(scene.template, layout, outroStyle === "logo") : null;
   // Opening scene starts at full crisp opacity on frame 0 (no fade-in).
   const scrimOpacity = isOpeningScene ? 1 : Math.min(1, (scene.startFrame + frame) / Math.max(1, transDur));
 

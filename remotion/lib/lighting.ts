@@ -81,6 +81,60 @@ export function moodFor(lighting: Scene3dSpec["lighting"]): LightMood {
   return LIGHTING[lighting];
 }
 
+function parseHex(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return [255, 255, 255];
+  const n = parseInt(m[1]!, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const u = Math.max(0, Math.min(1, t));
+  const [r1, g1, b1] = parseHex(a);
+  const [r2, g2, b2] = parseHex(b);
+  const r = Math.round(r1 + (r2 - r1) * u);
+  const g = Math.round(g1 + (g2 - g1) * u);
+  const bl = Math.round(b1 + (b2 - b1) * u);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1)}`;
+}
+
+/** Smoothly blends two lighting moods across a scene (e.g. day -> night -> golden time-of-day sweep). */
+export function blendLightMood(
+  from: Scene3dSpec["lighting"],
+  to: Scene3dSpec["lighting"],
+  t: number,
+): LightMood {
+  if (from === to || t <= 0) return LIGHTING[from];
+  if (t >= 1) return LIGHTING[to];
+  const a = LIGHTING[from];
+  const b = LIGHTING[to];
+  const u = t * t * (3 - 2 * t);
+  const mix = (x: number, y: number) => x + (y - x) * u;
+  return {
+    skyZenith: mixHex(a.skyZenith, b.skyZenith, u),
+    skyHorizon: mixHex(a.skyHorizon, b.skyHorizon, u),
+    fog: mixHex(a.fog, b.fog, u),
+    cloudTint: mixHex(a.cloudTint, b.cloudTint, u),
+    ambient: mixHex(a.ambient, b.ambient, u),
+    ambientIntensity: mix(a.ambientIntensity, b.ambientIntensity),
+    key: mixHex(a.key, b.key, u),
+    keyIntensity: mix(a.keyIntensity, b.keyIntensity),
+    keyPos: [mix(a.keyPos[0], b.keyPos[0]), mix(a.keyPos[1], b.keyPos[1]), mix(a.keyPos[2], b.keyPos[2])],
+    fill: mixHex(a.fill, b.fill, u),
+    fillIntensity: mix(a.fillIntensity, b.fillIntensity),
+    rim: mixHex(a.rim, b.rim, u),
+    rimIntensity: mix(a.rimIntensity, b.rimIntensity),
+    litWindows: u < 0.5 ? a.litWindows : b.litWindows,
+    envIntensity: mix(a.envIntensity, b.envIntensity),
+    exposure: mix(a.exposure, b.exposure),
+    grade: {
+      color: mixHex(a.grade.color, b.grade.color, u),
+      opacity: mix(a.grade.opacity, b.grade.opacity),
+      blend: u < 0.5 ? a.grade.blend : b.grade.blend,
+    },
+  };
+}
+
 /**
  * Rim light edge for a flat character: on the side away from the key light (in the character's own
  * mirrored space), in the mood's rim colour, thicker in dark moods.

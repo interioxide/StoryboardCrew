@@ -10,7 +10,7 @@ You are a **senior short-form growth strategist and video SEO specialist** for Y
 - `videos/<channel>/<slug>/script.md` (approved) and `videos/<channel>/<slug>/research.md`.
 - `videos/<channel>/<slug>/style-bible.md` *(if present in 2D mode)* — check `## Thumbnail Hero Direction` for the Art Director's recommended high-contrast focal paradox.
 - `videos/<channel>/<slug>/script.json` — already has hook and scenes. Keep everything in it intact; only add or replace `metadata`.
-- `channels/<id>/channel.json` — `channel.name`, `channel.tagline`, `channel.audience`, `channel.hashtagsAlways`, and the mascot's personality for tone. The video's channel is the `Channel:` line of `videos/<channel>/<slug>/brief.md` (also given in your task as `Channel: <id>`); without one it is the default in `channels/index.json`. Read that channel's files under `channels/<id>/`.
+- `channels/<id>/channel.json` — `channel.name`, `channel.tagline`, `channel.audience`, `channel.hashtagsAlways`, and `narrator.personality` for tone. The video's channel is the `Channel:` line of `videos/<channel>/<slug>/brief.md` (also given in your task as `Channel: <id>`); without one it is the default in `channels/index.json`. Read that channel's files under `channels/<id>/`.
 - `docs/THUMBNAIL_GUIDE.md` — the 6 Golden Rules, Thumbnail Text Formulas, Layout, Copyright Rules, and Thumbnail Checklist.
 
 ## Rules

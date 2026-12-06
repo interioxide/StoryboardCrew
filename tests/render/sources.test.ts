@@ -33,7 +33,7 @@ const raw = () => JSON.parse(readFileSync("tests/fixtures/video-ok/script.json",
 const plan = (j: ReturnType<typeof raw>, cfg?: { enabled: boolean; label: string }) => {
   const s = ScriptJsonSchema.parse(j);
   const audio = s.scenes.map(sc => ({ id: sc.id, audioSeconds: 3, words: alignWords(sc.narration, [], 3000).words }));
-  return buildPlan(s, DEFAULT_STYLE, audio, null, {}, null, undefined, {}, undefined, undefined, cfg);
+  return buildPlan(s, DEFAULT_STYLE, audio, null, {}, null, undefined, undefined, undefined, cfg);
 };
 
 test("plan credits data scenes from their sources; override, hide, disable and existing label", () => {
@@ -62,6 +62,7 @@ test("warns when a data scene has nothing to credit", () => {
   expect(sceneWarnings(j)).not.toContainEqual(expect.stringMatching(/scene s1: shows data/));
 });
 
-test("channels default sourceCredit on", () => {
-  expect(loadChannel("channels/wizzy-en/channel.json").sourceCredit).toEqual({ enabled: true, label: "Source" });
+test("channels default sourceCredit off (hidden by default)", () => {
+  expect(loadChannel("channels/wizzy-en/channel.json").sourceCredit).toEqual({ enabled: false, label: "Source" });
+  expect(loadChannel("channels/kahit-ano-tl/channel.json").sourceCredit).toEqual({ enabled: false, label: "Source" });
 });

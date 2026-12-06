@@ -22,7 +22,6 @@ const landscapeOverride = z.object({
   headline_band: z.object({ y: range2 }).partial(),
   stage: region.partial(),
   content: region.partial(),
-  mascot: z.object({ left: z.number(), top: z.number(), size: z.number().positive() }).partial(),
   hook_max_seconds: z.number().positive(),
 }).partial();
 
@@ -50,7 +49,6 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     left: z.number().min(0).max(0.5).optional(),
   }),
   character: z.object({
-    host_enabled_by_default: z.boolean().default(false),
     palette: z.object({
       main: nonPureHex,
       secondary: nonPureHex,
@@ -61,7 +59,6 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     line_weight_px: z.object({ outer: z.number().positive(), inner: z.number().positive() }),
     shadow: z.object({ blend: z.enum(["multiply", "normal"]), opacity: z.number().min(0).max(1) }),
     light_direction: z.enum(["top_left", "top_right", "top"]),
-    signature_element: z.string().min(1),
   }),
   /** Animation timing in frames at `canvas.fps` (scaled to the render fps by framesAtFps). */
   timing_frames: z.object({

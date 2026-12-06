@@ -5,7 +5,6 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
   canvas: { width: 1080, height: 1920, fps: 30, short_fps_export: 30 },
   safe_zones: { bottom: 0.2, right: 0.12, top: 0.08 },
   character: {
-    host_enabled_by_default: false,
     palette: {
       main: "#2A9D8F",
       secondary: "#E9C46A",
@@ -16,7 +15,6 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     line_weight_px: { outer: 7, inner: 3.5 },
     shadow: { blend: "multiply", opacity: 0.2 },
     light_direction: "top_left",
-    signature_element: "TODO(Mac)",
   },
   timing_frames: {
     anticipation: [4, 8],

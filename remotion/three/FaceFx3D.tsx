@@ -77,6 +77,93 @@ const Stroke: React.FC<{ from: [number, number]; to: [number, number]; w?: numbe
 
 const fxTexCache = new Map<string, THREE.CanvasTexture>();
 
+/**
+ * Anatomically sculpted, rounded-head-clipped skin-surface overlay texture (512×512).
+ * Always rendered at z = 0.011 (directly on the skin, behind eyes/brows/hair) so facial
+ * features stay crisp and there are never any rectangular edges.
+ */
+export function softFaceOverlayTexture(color: string, mode: "cheeks" | "brow" | "dread"): THREE.CanvasTexture {
+  const key = `soft_face_v2:${mode}:${color}`;
+  const hit = fxTexCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    // Clip strictly inside the rounded head silhouette so tint never spills past the ink outline
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(42, 34, 428, 444, 175);
+    ctx.clip();
+
+    if (mode === "cheeks") {
+      // Natural warm vascular flush across zygomatic cheeks + gentle nose-bridge warmth
+      const drawGlow = (cx: number, cy: number, rx: number, ry: number, alpha: number) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, ry / rx);
+        const g = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+        g.addColorStop(0, color);
+        g.addColorStop(0.45, color);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+      // Left & right cheekbones (anatomically below the eyes, never covering the forehead)
+      drawGlow(138, 304, 108, 74, 0.72);
+      drawGlow(374, 304, 108, 74, 0.72);
+      // Warm inner-cheek core for realistic subsurface skin depth
+      drawGlow(148, 302, 56, 38, 0.45);
+      drawGlow(364, 302, 56, 38, 0.45);
+      // Soft bridge warmth across the nose
+      drawGlow(256, 294, 128, 46, 0.3);
+      // Subtle specular cheek sheen (soft warm highlight)
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = "#FFF5F5";
+      ctx.beginPath();
+      ctx.ellipse(122, 292, 16, 8, -0.25, 0, Math.PI * 2);
+      ctx.ellipse(390, 292, 16, 8, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      // Smooth curved upper-forehead & temple shadow fading organically down past the brow ridge
+      const grad = ctx.createLinearGradient(0, 34, 0, 315);
+      grad.addColorStop(0, color);
+      grad.addColorStop(0.55, color);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = mode === "dread" ? 0.62 : 0.82;
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 330);
+
+      // Subtle vertical graphic-novel dread/intensity hatch lines along the upper brow
+      ctx.strokeStyle = color;
+      ctx.lineCap = "round";
+      for (let i = 0; i < 19; i++) {
+        const x = 92 + i * 18;
+        const edgeDist = Math.abs(x - 256) / 180;
+        const len = (1 - edgeDist * 0.45) * (mode === "dread" ? 135 : 155);
+        ctx.globalAlpha = (1 - edgeDist * 0.5) * (mode === "dread" ? 0.24 : 0.34);
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(x, 48);
+        ctx.lineTo(x, 48 + len);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  fxTexCache.set(key, tex);
+  return tex;
+}
+
 /** Crisp comic-book shock/surprise burst rays with tapered spikes, bright yellow-gold gradient, bold ink outline & white glint. */
 function shockLinesTexture(): THREE.CanvasTexture {
   const hit = fxTexCache.get("shock_lines");
@@ -504,22 +591,103 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
         </>
       );
     case "face_flush": {
-      const pulse = 0.35 + 0.2 * (0.5 + 0.5 * Math.sin(frame * 0.3));
+      // Placed at z = 0.011 directly on the skin (behind eyes, nose, mouth, and hair) for realistic rosy warmth.
+      const pulse = 0.48 + 0.14 * (0.5 + 0.5 * Math.sin(frame * 0.28));
       return (
-        <Blob pos={[0, 0.6]} geo={<planeGeometry args={[0.78, 0.46]} />} color="#EF4444" opacity={pulse} />
+        <mesh position={[0, 0.46, 0.011]}>
+          <planeGeometry args={[0.92, 0.92]} />
+          <meshBasicMaterial
+            map={softFaceOverlayTexture("#E11D48", "cheeks")}
+            transparent
+            opacity={pulse}
+            side={THREE.DoubleSide}
+            depthWrite={false}
+          />
+        </mesh>
       );
     }
     case "rage_purple": {
-      // Comic purple rage brow-pulse + anger vein accent (paired with full-head purple skin override in Character2D3D).
+      // Comic purple rage brow-pulse + anger vein accent (shadow sits on skin behind eyes/brows).
       const pulse = 1 + Math.sin(frame * 0.5) * 0.16;
       return (
         <>
-          <Blob pos={[0, 0.62]} geo={<planeGeometry args={[0.8, 0.42]} />} color="#6B21A8" opacity={0.38} />
+          <mesh position={[0, 0.46, 0.011]}>
+            <planeGeometry args={[0.92, 0.92]} />
+            <meshBasicMaterial
+              map={softFaceOverlayTexture("#6B21A8", "brow")}
+              transparent
+              opacity={0.48}
+              side={THREE.DoubleSide}
+              depthWrite={false}
+            />
+          </mesh>
           <mesh position={[0.33, 0.76, Z + 0.01]} scale={[pulse, pulse, 1]}>
             <planeGeometry args={[0.24, 0.24]} />
             <meshBasicMaterial map={angerSymbolTexture()} transparent side={THREE.DoubleSide} depthWrite={false} />
           </mesh>
         </>
+      );
+    }
+    case "rage_glow": {
+      // Glowing crimson rage eyes + curved graphic-novel upper-brow shadow behind eyes (RicksClips3000 rage beat).
+      const pulse = 1 + Math.sin(frame * 0.65) * 0.14;
+      return (
+        <group>
+          {/* Soft rounded upper-brow shadow on skin behind eyes */}
+          <mesh position={[0, 0.46, 0.011]}>
+            <planeGeometry args={[0.92, 0.92]} />
+            <meshBasicMaterial
+              map={softFaceOverlayTexture("#18181B", "brow")}
+              transparent
+              opacity={0.58}
+              side={THREE.DoubleSide}
+              depthWrite={false}
+            />
+          </mesh>
+          {([-0.17, 0.17] as const).map((ex, i) => (
+            <group key={i} position={[ex, 0.45, Z + 0.02]} scale={[pulse, pulse, 1]}>
+              <mesh>
+                <circleGeometry args={[0.13, 18]} />
+                <meshBasicMaterial color="#EF4444" transparent opacity={0.42} side={THREE.DoubleSide} depthWrite={false} />
+              </mesh>
+              <mesh position={[0, 0, 0.002]}>
+                <circleGeometry args={[0.072, 16]} />
+                <meshBasicMaterial color="#FF2A2A" transparent opacity={0.94} side={THREE.DoubleSide} depthWrite={false} />
+              </mesh>
+              <mesh position={[0, 0, 0.004]}>
+                <circleGeometry args={[0.032, 12]} />
+                <meshBasicMaterial color="#FFF7ED" side={THREE.DoubleSide} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      );
+    }
+    case "eye_glint": {
+      // Crisp 4-point cyan/white focus or sniper star glint flashing over the character's eye.
+      const cyc = (frame * 0.08) % 1;
+      const sc = 0.65 + Math.sin(cyc * Math.PI) * 0.75;
+      const rot = Math.sin(frame * 0.14) * 0.18;
+      return (
+        <group position={[-0.17, 0.45, Z + 0.018]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
+          <mesh>
+            <circleGeometry args={[0.14, 16]} />
+            <meshBasicMaterial color="#38BDF8" transparent opacity={0.45} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          {/* Horizontal & vertical tapered star rays */}
+          <mesh position={[0, 0, 0.002]}>
+            <planeGeometry args={[0.42, 0.042]} />
+            <meshBasicMaterial color="#E0F2FE" transparent opacity={0.95} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <mesh position={[0, 0, 0.002]}>
+            <planeGeometry args={[0.042, 0.42]} />
+            <meshBasicMaterial color="#E0F2FE" transparent opacity={0.95} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          <mesh position={[0, 0, 0.004]}>
+            <circleGeometry args={[0.052, 12]} />
+            <meshBasicMaterial color="#FFFFFF" side={THREE.DoubleSide} />
+          </mesh>
+        </group>
       );
     }
     case "steam_ears": {

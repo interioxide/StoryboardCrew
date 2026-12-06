@@ -18,7 +18,7 @@ test("plan carries onScreen items timed to their word, plus cta, chapter and the
   j.scenes[1].chapter = "The spark";
   const script = ScriptJsonSchema.parse(j);
   const audio = audioFor(j);
-  const p = buildPlan(script, DEFAULT_STYLE, audio, null, {}, null, undefined, {}, undefined, { commentLabel: "Tell us" });
+  const p = buildPlan(script, DEFAULT_STYLE, audio, null, {}, null, undefined, undefined, { commentLabel: "Tell us" });
   const s4 = p.scenes[3]!;
   const w5 = audio[3]!.words[5]!;
   expect(s4.onScreen).toEqual([
@@ -35,7 +35,7 @@ test("plan carries onScreen items timed to their word, plus cta, chapter and the
 
 test("no comment card → no comment label in the plan", () => {
   const j = raw();
-  const p = buildPlan(ScriptJsonSchema.parse(j), DEFAULT_STYLE, audioFor(j), null, {}, null, undefined, {}, undefined, { commentLabel: "Tell us" });
+  const p = buildPlan(ScriptJsonSchema.parse(j), DEFAULT_STYLE, audioFor(j), null, {}, null, undefined, undefined, { commentLabel: "Tell us" });
   expect(p).not.toHaveProperty("commentLabel");
 });
 
