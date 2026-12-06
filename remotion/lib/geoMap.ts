@@ -6,74 +6,123 @@ const easeInOutCubic = (t: number) => {
   const x = clamp01(t);
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 };
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
 
 export type GeoMapThemePalette = {
   oceanTop: string;
   oceanBottom: string;
+  oceanSpotlight: string;
   graticule: string;
   land: string;
   landStroke: string;
+  landShadow: string;
+  coastGlow: string;
   highlight: string;
   highlightStroke: string;
+  highlightGlow: string;
   route: string;
   pinDefault: string;
+  zoneDefault: string;
   labelBg: string;
   labelText: string;
+  countryLabel: string;
+  countryLabelHalo: string;
+  insetBg: string;
+  insetBorder: string;
 };
 
 export const GEO_MAP_THEMES: Record<NonNullable<GeoMapSpec["theme"]>, GeoMapThemePalette> = {
   "vice-twilight": {
-    oceanTop: "#131B2E",
-    oceanBottom: "#1E2D4A",
-    graticule: "rgba(127, 209, 255, 0.14)",
-    land: "#324363",
-    landStroke: "#1D1D1F",
+    oceanTop: "#10182B",
+    oceanBottom: "#1E2F50",
+    oceanSpotlight: "rgba(96, 175, 255, 0.16)",
+    graticule: "rgba(127, 209, 255, 0.13)",
+    land: "#34476B",
+    landStroke: "#161B26",
+    landShadow: "rgba(6, 10, 20, 0.55)",
+    coastGlow: "rgba(127, 209, 255, 0.18)",
     highlight: "#FF4F7B",
-    highlightStroke: "#F5B73B",
+    highlightStroke: "#FFE14D",
+    highlightGlow: "rgba(255, 79, 123, 0.38)",
     route: "#FFE14D",
     pinDefault: "#FF4F7B",
-    labelBg: "rgba(20, 24, 38, 0.92)",
+    zoneDefault: "#FF6B57",
+    labelBg: "rgba(17, 22, 36, 0.94)",
     labelText: "#F7F4EC",
+    countryLabel: "#FFFDF7",
+    countryLabelHalo: "rgba(15, 20, 34, 0.88)",
+    insetBg: "rgba(12, 18, 32, 0.88)",
+    insetBorder: "rgba(127, 209, 255, 0.4)",
   },
   "editorial-parchment": {
-    oceanTop: "#A7D3E8",
-    oceanBottom: "#7EB7D6",
-    graticule: "rgba(29, 29, 31, 0.12)",
-    land: "#E9DEC9",
-    landStroke: "#2E2A26",
-    highlight: "#E65A42",
+    oceanTop: "#9CCCE3",
+    oceanBottom: "#6FAAD0",
+    oceanSpotlight: "rgba(255, 250, 232, 0.24)",
+    graticule: "rgba(29, 29, 31, 0.11)",
+    land: "#EFE5D1",
+    landStroke: "#3B342C",
+    landShadow: "rgba(28, 44, 58, 0.34)",
+    coastGlow: "rgba(255, 252, 240, 0.45)",
+    highlight: "#E4573D",
     highlightStroke: "#1D1D1F",
+    highlightGlow: "rgba(228, 87, 61, 0.32)",
     route: "#F5B73B",
-    pinDefault: "#E65A42",
-    labelBg: "rgba(29, 29, 31, 0.9)",
+    pinDefault: "#E4573D",
+    zoneDefault: "#D94A38",
+    labelBg: "rgba(29, 29, 31, 0.92)",
     labelText: "#F7F4EC",
+    countryLabel: "#1D1D1F",
+    countryLabelHalo: "rgba(247, 244, 236, 0.92)",
+    insetBg: "rgba(245, 239, 226, 0.92)",
+    insetBorder: "rgba(46, 42, 38, 0.48)",
   },
   "satellite-dark": {
-    oceanTop: "#09131F",
-    oceanBottom: "#0E2235",
-    graticule: "rgba(42, 166, 160, 0.18)",
-    land: "#1E3A3D",
-    landStroke: "#0B161E",
-    highlight: "#2AA6A0",
+    oceanTop: "#08121E",
+    oceanBottom: "#0F263B",
+    oceanSpotlight: "rgba(42, 166, 160, 0.16)",
+    graticule: "rgba(42, 166, 160, 0.16)",
+    land: "#1E3C40",
+    landStroke: "#0A151D",
+    landShadow: "rgba(3, 8, 14, 0.6)",
+    coastGlow: "rgba(64, 224, 208, 0.18)",
+    highlight: "#2AB3AC",
     highlightStroke: "#FFE14D",
+    highlightGlow: "rgba(42, 179, 172, 0.38)",
     route: "#FF4F7B",
     pinDefault: "#FFE14D",
-    labelBg: "rgba(9, 19, 31, 0.92)",
+    zoneDefault: "#FF5C77",
+    labelBg: "rgba(9, 19, 31, 0.94)",
     labelText: "#F7F4EC",
+    countryLabel: "#F7F4EC",
+    countryLabelHalo: "rgba(8, 18, 30, 0.9)",
+    insetBg: "rgba(8, 18, 30, 0.88)",
+    insetBorder: "rgba(42, 179, 172, 0.45)",
   },
 };
+
+export type MapViewport = { width: number; height: number };
 
 const MERCATOR_BASE_SCALE = 260;
 const MIN_PIN_SEP_PX = 300;
 const MAX_PIN_SPAN_PX = 640;
 const MAX_AUTO_ZOOM = 360;
 
+/** Base Mercator scale tuned for both 9:16 (1080x1920) and 16:9 (1920x1080) canvases. */
+export function mercatorBaseScale(viewport?: MapViewport): number {
+  if (!viewport) return MERCATOR_BASE_SCALE;
+  const minDim = Math.min(viewport.width, viewport.height);
+  return Math.max(180, (MERCATOR_BASE_SCALE * minDim) / 1080);
+}
+
 /**
  * Computes the effective destination camera for a geoMap.
  * When 2+ pins are geographically close (would collide at the authored zoom),
  * automatically zooms in tightly around the pins so every pin and label stays readable.
  */
-export function resolveMapDestination(spec: GeoMapSpec): { lon: number; lat: number; zoom: number } {
+export function resolveMapDestination(
+  spec: GeoMapSpec,
+  viewport?: MapViewport,
+): { lon: number; lat: number; zoom: number } {
   let lon = spec.to.lon;
   let lat = spec.to.lat;
   let zoom = spec.to.zoom ?? 4.5;
@@ -106,12 +155,17 @@ export function resolveMapDestination(spec: GeoMapSpec): { lon: number; lat: num
     if (Number.isFinite(minPairRad)) {
       const spanLonRad = ((maxLon - minLon) * Math.PI) / 180;
       const spanLatRad = (((maxLat - minLat) / cosLat) * Math.PI) / 180;
+      const maxSpanX = viewport ? Math.min(MAX_PIN_SPAN_PX, viewport.width * 0.62) : MAX_PIN_SPAN_PX;
+      const maxSpanY = viewport ? Math.min(MAX_PIN_SPAN_PX, viewport.height * 0.44) : MAX_PIN_SPAN_PX;
+      const minSep = viewport ? Math.min(MIN_PIN_SEP_PX, Math.min(viewport.width, viewport.height) * 0.28) : MIN_PIN_SEP_PX;
+      const baseScale = mercatorBaseScale(viewport);
+
       const maxFitScale = Math.min(
-        spanLonRad > 1e-6 ? MAX_PIN_SPAN_PX / spanLonRad : Infinity,
-        spanLatRad > 1e-6 ? MAX_PIN_SPAN_PX / spanLatRad : Infinity,
+        spanLonRad > 1e-6 ? maxSpanX / spanLonRad : Infinity,
+        spanLatRad > 1e-6 ? maxSpanY / spanLatRad : Infinity,
       );
-      const neededScale = MIN_PIN_SEP_PX / minPairRad;
-      const autoZoom = Math.min(MAX_AUTO_ZOOM, Math.min(maxFitScale, neededScale) / MERCATOR_BASE_SCALE);
+      const neededScale = minSep / minPairRad;
+      const autoZoom = Math.min(MAX_AUTO_ZOOM, Math.min(maxFitScale, neededScale) / baseScale);
       if (autoZoom > zoom) {
         zoom = autoZoom;
         lon = (minLon + maxLon) / 2;
@@ -128,12 +182,14 @@ export function interpolateMapCamera(
   spec: GeoMapSpec,
   progress: number,
   staticMode = false,
+  viewport?: MapViewport,
 ): { lon: number; lat: number; zoom: number } {
-  const to = resolveMapDestination(spec);
+  const to = resolveMapDestination(spec, viewport);
   if (staticMode || !spec.from) return to;
   const from = { lon: spec.from.lon, lat: spec.from.lat, zoom: spec.from.zoom ?? 1.4 };
-  // Land smoothly within the first 72% of the scene, then hold gently with tiny drift
-  const t = easeInOutCubic(Math.min(1, progress / 0.72));
+  // Land crisply within the first 50% of the scene so pins, routes, and labels have clear hold time
+  const landAt = 0.5;
+  const t = easeInOutCubic(Math.min(1, progress / landAt));
   const interp = geoInterpolate([from.lon, from.lat], [to.lon, to.lat]);
   const [lon, lat] = interp(t);
   const ratio = to.zoom / Math.max(0.1, from.zoom);
@@ -141,13 +197,242 @@ export function interpolateMapCamera(
     ratio > 2.5
       ? from.zoom * Math.pow(ratio, t)
       : from.zoom + (to.zoom - from.zoom) * t;
-  const drift = ratio > 2.5 ? baseZoom * 0.04 * Math.max(0, progress - 0.72) : 0.12 * Math.max(0, progress - 0.72);
+  const holdFrac = Math.max(0, (progress - landAt) / (1 - landAt));
+  const drift = ratio > 2.5 ? baseZoom * 0.025 * holdFrac : 0.09 * holdFrac;
   return { lon, lat, zoom: baseZoom + drift };
+}
+
+export type GeoMapTimeline = {
+  /** 0..1 reveal intensity for highlighted country glow & labels */
+  highlightReveal: number;
+  /** 0..1 draw-on progress for the great-circle route (strictly 0 before start) */
+  routeProgress: number;
+  /** 0..1 reveal for the midpoint route label pill */
+  routeLabelProgress: number;
+  /** 0..1 expansion for radius zones */
+  zoneReveal: number;
+  /** Frame index when pin `idx` starts popping in */
+  pinStartFrame: (idx: number) => number;
+};
+
+/** Synchronizes country glow, pin pops, zone rings, and route draw-on with the camera landing. */
+export function evaluateGeoMapTimeline(
+  progress: number,
+  durationFrames: number,
+  revealAt: number,
+  hasFrom: boolean,
+  staticMode: boolean,
+): GeoMapTimeline {
+  if (staticMode || durationFrames <= 1) {
+    return {
+      highlightReveal: 1,
+      routeProgress: 1,
+      routeLabelProgress: 1,
+      zoneReveal: 1,
+      pinStartFrame: () => 0,
+    };
+  }
+  const p = clamp01(progress);
+  const highlightReveal = hasFrom
+    ? easeOutCubic((p - 0.22) / 0.24)
+    : easeOutCubic(p / 0.18);
+  const routeStart = hasFrom ? 0.44 : 0.16;
+  const routeSpan = hasFrom ? 0.34 : 0.46;
+  const routeProgress = p <= routeStart ? 0 : easeInOutCubic((p - routeStart) / routeSpan);
+  const routeLabelProgress = routeProgress < 0.42 ? 0 : easeOutCubic((routeProgress - 0.42) / 0.25);
+  const zoneStart = hasFrom ? 0.36 : 0.14;
+  const zoneReveal = p <= zoneStart ? 0 : easeOutCubic((p - zoneStart) / 0.22);
+
+  const pinBase = hasFrom
+    ? Math.max(revealAt + 4, Math.round(durationFrames * 0.38))
+    : revealAt + 6;
+  const maxPinStart = Math.max(pinBase, Math.round(durationFrames * 0.68));
+
+  return {
+    highlightReveal,
+    routeProgress,
+    routeLabelProgress,
+    zoneReveal,
+    pinStartFrame: (idx: number) => Math.min(maxPinStart, pinBase + idx * 7),
+  };
+}
+
+export type BuiltRoute = {
+  /** Antimeridian-safe SVG path string (empty when route hasn't started drawing) */
+  pathD: string;
+  /** Current animated head coordinate `[x, y]` */
+  head: [number, number] | null;
+  /** Tangent angle in degrees for orienting the directional arrowhead */
+  headAngleDeg: number;
+  /** Midpoint coordinate `[x, y]` along the full route for placing `route.label` */
+  midpoint: [number, number] | null;
+};
+
+/**
+ * Builds an antimeridian-safe SVG path, smoothly interpolated head coordinate + tangent angle,
+ * and midpoint from projected `[x, y]` route points. Returns empty when `drawProgress <= 0`.
+ */
+export function buildProjectedRoute(
+  projectedPoints: [number, number][],
+  drawProgress: number,
+  viewportWidth: number,
+): BuiltRoute {
+  if (projectedPoints.length < 2 || drawProgress <= 0) {
+    return { pathD: "", head: null, headAngleDeg: 0, midpoint: null };
+  }
+  const t = clamp01(drawProgress);
+  const maxIdx = projectedPoints.length - 1;
+  const exactPos = t * maxIdx;
+  const wholeIdx = Math.min(maxIdx - 1, Math.floor(exactPos));
+  const frac = exactPos - wholeIdx;
+
+  const visible: [number, number][] = projectedPoints.slice(0, wholeIdx + 1);
+  const a = projectedPoints[wholeIdx]!;
+  const b = projectedPoints[wholeIdx + 1]!;
+  const wrapThreshold = viewportWidth * 0.5;
+  const head: [number, number] =
+    Math.abs(b[0] - a[0]) > wrapThreshold
+      ? a
+      : [a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac];
+  if (frac > 1e-4) visible.push(head);
+  if (visible.length < 2) {
+    return { pathD: "", head: null, headAngleDeg: 0, midpoint: null };
+  }
+
+  let pathD = `M${visible[0]![0].toFixed(1)},${visible[0]![1].toFixed(1)}`;
+  for (let i = 1; i < visible.length; i++) {
+    const prev = visible[i - 1]!;
+    const curr = visible[i]!;
+    const cmd = Math.abs(curr[0] - prev[0]) > wrapThreshold ? "M" : "L";
+    pathD += ` ${cmd}${curr[0].toFixed(1)},${curr[1].toFixed(1)}`;
+  }
+
+  // Tangent angle at the head for rotating the directional chevron
+  let dx = head[0] - a[0];
+  let dy = head[1] - a[1];
+  if (Math.hypot(dx, dy) < 0.5 && wholeIdx > 0) {
+    const prev = projectedPoints[wholeIdx - 1]!;
+    dx = a[0] - prev[0];
+    dy = a[1] - prev[1];
+  }
+  const headAngleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const midIdx = Math.floor(projectedPoints.length / 2);
+  const midpoint = projectedPoints[midIdx] ?? null;
+
+  return { pathD, head, headAngleDeg, midpoint };
+}
+
+export type PinLayoutInput = {
+  px: number;
+  py: number;
+  label: string;
+};
+
+export type PinLayoutResult = {
+  /** Horizontal offset relative to `px` so the label pill stays clamped inside the viewport */
+  labelOffsetX: number;
+  /** Vertical top-Y of the label pill relative to `py` */
+  labelRectY: number;
+  /** Vertical text baseline-Y relative to `py` */
+  labelTextY: number;
+  labelWidth: number;
+};
+
+/**
+ * Places pin label pills above or below each pin while clamping them inside horizontal margins,
+ * keeping them clear of bottom captions, and resolving multi-pin (3+) overlaps cleanly.
+ */
+export function layoutPinLabels(
+  pins: PinLayoutInput[],
+  width: number,
+  height: number,
+): PinLayoutResult[] {
+  const marginX = 24;
+  const topSafe = 96;
+  const bottomSafe = height > width ? height * 0.72 : height * 0.76;
+  const pillH = 46;
+  const gap = 10;
+
+  const placed: {
+    cx: number;
+    top: number;
+    w: number;
+    px: number;
+    py: number;
+  }[] = pins.map(p => {
+    const w = Math.max(120, p.label.length * 19 + 40);
+    const minCx = marginX + w / 2;
+    const maxCx = Math.max(minCx, width - marginX - w / 2);
+    const cx = Math.max(minCx, Math.min(maxCx, p.px));
+    // Default above pin; if too close to top safe area, place below pin
+    let top = p.py - 122;
+    if (top < topSafe) top = p.py + 18;
+    if (top + pillH > bottomSafe) top = Math.max(topSafe, bottomSafe - pillH);
+    return { cx, top, w, px: p.px, py: p.py };
+  });
+
+  // Resolve overlaps iteratively across all pin pairs (handles 3+ clustered pins)
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i]!;
+        const b = placed[j]!;
+        const horizOverlap = Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 + 12;
+        const vertOverlap = Math.abs(a.top - b.top) < pillH + gap;
+        if (horizOverlap && vertOverlap) {
+          const lower = a.py >= b.py ? a : b;
+          const upper = lower === a ? b : a;
+          const belowCandidate = lower.py + 18;
+          if (belowCandidate + pillH <= bottomSafe && Math.abs(belowCandidate - upper.top) >= pillH + gap) {
+            lower.top = belowCandidate;
+          } else {
+            const shiftedDown = upper.top + pillH + gap;
+            if (shiftedDown + pillH <= bottomSafe) {
+              lower.top = shiftedDown;
+            } else {
+              upper.top = Math.max(topSafe, lower.top - pillH - gap);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return placed.map(p => ({
+    labelOffsetX: p.cx - p.px,
+    labelRectY: p.top - p.py,
+    labelTextY: p.top - p.py + 31,
+    labelWidth: p.w,
+  }));
+}
+
+/** Converts a radius in kilometers to angular degrees on Earth's surface (for `d3.geoCircle`). */
+export function kmToGeoDegrees(radiusKm: number): number {
+  return Math.max(0.05, Math.min(89, radiusKm / 111.32));
 }
 
 const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** Matches a Natural Earth country feature by name or numeric ISO id (with common aliases like USA/UK). */
+const COUNTRY_ALIASES: Record<string, string[]> = {
+  unitedstatesofamerica: ["usa", "us", "unitedstates", "america"],
+  unitedkingdom: ["uk", "britain", "greatbritain", "england"],
+  russia: ["russianfederation", "ussr", "sovietunion"],
+  southkorea: ["republicofkorea", "rok", "koreasouth"],
+  northkorea: ["dprk", "koreanorth"],
+  czechia: ["czechrepublic"],
+  unitedarabemirates: ["uae"],
+  myanmar: ["burma"],
+  demrepcongo: ["drc", "democraticrepublicofthecongo", "congodrc"],
+  netherlands: ["holland", "thenetherlands"],
+  ctedivoire: ["ivorycoast", "cotedivoire"],
+  bosniaandherz: ["bosnia", "bosniaandherzegovina"],
+  dominicanrep: ["dominicanrepublic"],
+  centralafricanrep: ["car", "centralafricanrepublic"],
+  eqguinea: ["equatorialguinea"],
+  solomonis: ["solomonislands"],
+};
+
+/** Matches a Natural Earth country feature by name or numeric ISO id (with common aliases like USA/UK/UAE/Russia). */
 export function isCountryHighlighted(
   featureName: string | undefined,
   featureId: string | number | undefined,
@@ -156,12 +441,12 @@ export function isCountryHighlighted(
   if (!highlights?.length) return false;
   const fName = normName(featureName ?? "");
   const fId = String(featureId ?? "").replace(/^0+/, "");
+  const aliases = COUNTRY_ALIASES[fName];
   for (const h of highlights) {
     const nh = normName(h);
     if (!nh) continue;
     if (nh === fName || (fId && nh.replace(/^0+/, "") === fId)) return true;
-    if ((nh === "usa" || nh === "us" || nh === "unitedstates") && fName === "unitedstatesofamerica") return true;
-    if ((nh === "uk" || nh === "britain" || nh === "greatbritain") && fName === "unitedkingdom") return true;
+    if (aliases?.includes(nh)) return true;
   }
   return false;
 }

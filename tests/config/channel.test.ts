@@ -9,15 +9,15 @@ test("loads the shipped channel.json", () => {
   expect(c.voice.id).toBe("am_fenrir");
   expect(c.limits.hookSeconds).toEqual([1.0, 3.0]);
   expect(c.limits.narrationMaxSeconds).toBe(58);
-  expect(c.mascot.poses).toEqual(["idle", "talking", "pointing", "surprised"]);
+  expect(c.narrator.poses).toEqual(["idle", "talking", "pointing", "surprised"]);
 });
 
-test("bad narration mode names the field", () => {
+test("empty narrator poses names the field", () => {
   const raw = JSON.parse(readFileSync("channels/wizzy-en/channel.json", "utf8"));
-  raw.mascot.narration = "robot";
+  raw.narrator.poses = [];
   const tmp = join(mkdtempSync(join(tmpdir(), "ch-")), "channel.json");
   writeFileSync(tmp, JSON.stringify(raw));
-  expect(() => loadChannel(tmp)).toThrow(/mascot\.narration/);
+  expect(() => loadChannel(tmp)).toThrow(/narrator\.poses/);
 });
 
 test("reversed limits are rejected", () => {

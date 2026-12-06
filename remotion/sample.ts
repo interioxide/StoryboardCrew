@@ -8,7 +8,6 @@ export const SAMPLE_PLAN: RenderPlan = {
     headline: { top: 220, left: 60, width: 960, height: 220 },
     stage: { top: 280, left: 0, width: 1080, height: 1060 },
     content: { top: 260, left: 80, width: 920, height: 660 },
-    mascot: { left: 690, top: 840, size: 330 },
     captions: { top: 1330, left: 60, right: 140, height: 260 },
     scrim: false,
   },
@@ -26,7 +25,7 @@ export const SAMPLE_PLAN: RenderPlan = {
     },
     characters: [{ id: "hero", role: "founder", label: "Founder", expression: "determined", action: "pointing", prop: "chip", position: "center" }],
   },
-  style: { palette: ["#FFD84D", "#7FD1FF"], mascotColor: "#FF6B4A", textColor: "#FFFFFF", textOutline: "#1D1D1F", musicVolume: 0, sfxVolume: 0 },
+  style: { palette: ["#FFD84D", "#7FD1FF"], textColor: "#FFFFFF", textOutline: "#1D1D1F", musicVolume: 0, sfxVolume: 0 },
   scenes: [
     {
       id: "s1", role: "hook", template: "did-you-know", pose: "surprised", templateProps: { text: "Why did Sega save its own reject?" },

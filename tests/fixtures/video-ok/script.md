@@ -4,6 +4,7 @@ Status: draft
 
 ## Hook
 Why did London's great fire spread so fast?
+TitleCard: Why did London's great fire spread so fast?
 
 ## Beats
 ### b1

@@ -1166,6 +1166,10 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
   ],
   "sfx": [
     {
+      "frame": 0,
+      "name": "zoom_swish",
+    },
+    {
       "frame": 3,
       "name": "pop",
     },
@@ -1179,7 +1183,7 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
     },
     {
       "frame": 193,
-      "name": "whoosh",
+      "name": "glide_whoosh",
     },
     {
       "frame": 196,
@@ -1191,7 +1195,7 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
     },
     {
       "frame": 291,
-      "name": "whoosh",
+      "name": "zoom_swish",
     },
     {
       "frame": 294,
@@ -1208,7 +1212,6 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
   ],
   "sfxVolume": 0.5,
   "style": {
-    "mascotColor": "#FF6B4A",
     "musicVolume": 0.12,
     "palette": [
       "#FFD84D",

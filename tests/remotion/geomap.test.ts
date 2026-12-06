@@ -1,11 +1,16 @@
 import { test, expect } from "vitest";
 import {
+  buildProjectedRoute,
+  evaluateGeoMapTimeline,
   interpolateMapCamera,
   isCountryHighlighted,
+  kmToGeoDegrees,
+  layoutPinLabels,
   sampleGreatCircleRoute,
   showPlaceholderMap,
 } from "../../remotion/lib/geoMap.js";
 import { unknownHighlightCountries } from "../../src/script/geoCountries.js";
+import { GeoMapSpecSchema } from "../../src/script/scriptJson.js";
 
 test("interpolateMapCamera flies smoothly from start to destination and holds in staticMode", () => {
   const spec = {
@@ -75,4 +80,92 @@ test("interpolateMapCamera auto-zooms in when two pins are geographically nearby
     ],
   };
   expect(interpolateMapCamera(far, 1, true).zoom).toBeCloseTo(4, 2);
+});
+
+test("buildProjectedRoute hides route before start, splits antimeridian jumps, and computes tangent + midpoint", () => {
+  const pts: [number, number][] = [
+    [100, 300],
+    [300, 300],
+    [500, 300],
+  ];
+  expect(buildProjectedRoute(pts, 0, 1080)).toEqual({
+    pathD: "",
+    head: null,
+    headAngleDeg: 0,
+    midpoint: null,
+  });
+
+  const half = buildProjectedRoute(pts, 0.5, 1080);
+  expect(half.pathD).toContain("M100.0,300.0");
+  expect(half.head?.[0]).toBeCloseTo(300, 1);
+  expect(half.headAngleDeg).toBeCloseTo(0, 1);
+  expect(half.midpoint).toEqual([300, 300]);
+
+  // Antimeridian jump (> 50% viewport width) starts a fresh M subpath instead of drawing a line across the screen
+  const wrapped: [number, number][] = [
+    [980, 400],
+    [1040, 400],
+    [40, 400],
+    [100, 400],
+  ];
+  const fullWrap = buildProjectedRoute(wrapped, 1, 1080);
+  expect(fullWrap.pathD).toContain("M40.0,400.0");
+  expect(fullWrap.pathD).not.toContain("L40.0,400.0");
+});
+
+test("evaluateGeoMapTimeline syncs pins, zones, and route to camera arrival", () => {
+  const start = evaluateGeoMapTimeline(0, 150, 10, true, false);
+  expect(start.routeProgress).toBe(0);
+  expect(start.routeLabelProgress).toBe(0);
+  expect(start.zoneReveal).toBe(0);
+  expect(start.pinStartFrame(0)).toBeGreaterThanOrEqual(50);
+
+  const late = evaluateGeoMapTimeline(0.85, 150, 10, true, false);
+  expect(late.highlightReveal).toBeCloseTo(1, 2);
+  expect(late.routeProgress).toBeCloseTo(1, 2);
+  expect(late.routeLabelProgress).toBeCloseTo(1, 2);
+  expect(late.zoneReveal).toBeCloseTo(1, 2);
+
+  const stat = evaluateGeoMapTimeline(0, 1, 0, true, true);
+  expect(stat.routeProgress).toBe(1);
+  expect(stat.routeLabelProgress).toBe(1);
+  expect(stat.zoneReveal).toBe(1);
+});
+
+test("layoutPinLabels clamps labels inside viewport edges and resolves multi-pin collisions in 9:16 and 16:9", () => {
+  const edge = layoutPinLabels([{ px: 20, py: 500, label: "San Francisco" }], 1080, 1920);
+  const leftEdge = 20 + edge[0]!.labelOffsetX - edge[0]!.labelWidth / 2;
+  expect(leftEdge).toBeGreaterThanOrEqual(24);
+
+  // 3 clustered pins in 16:9 should not stack on identical Y
+  const cluster = layoutPinLabels(
+    [
+      { px: 960, py: 420, label: "City A" },
+      { px: 970, py: 430, label: "City B" },
+      { px: 980, py: 440, label: "City C" },
+    ],
+    1920,
+    1080,
+  );
+  const tops = cluster.map((c, i) => [420, 430, 440][i]! + c.labelRectY);
+  expect(new Set(tops.map(Math.round)).size).toBe(3);
+  for (const t of tops) {
+    expect(t).toBeGreaterThanOrEqual(96);
+    expect(t + 46).toBeLessThanOrEqual(1080 * 0.76 + 1);
+  }
+});
+
+test("isCountryHighlighted supports expanded aliases and GeoMapSpecSchema accepts optional zones", () => {
+  expect(isCountryHighlighted("United Arab Emirates", "784", ["UAE"])).toBe(true);
+  expect(isCountryHighlighted("Russia", "643", ["Russian Federation"])).toBe(true);
+  expect(isCountryHighlighted("Myanmar", "104", ["Burma"])).toBe(true);
+  expect(kmToGeoDegrees(111.32)).toBeCloseTo(1, 2);
+
+  const parsed = GeoMapSpecSchema.parse({
+    to: { lat: 10.3, lon: 123.9, zoom: 7 },
+    zones: [{ lat: 10.3, lon: 123.9, radiusKm: 150, label: "150 km quake zone" }],
+    route: { fromLat: 14.6, fromLon: 121.0, toLat: 10.3, toLon: 123.9, label: "570 km" },
+  });
+  expect(parsed.zones).toHaveLength(1);
+  expect(parsed.route?.label).toBe("570 km");
 });

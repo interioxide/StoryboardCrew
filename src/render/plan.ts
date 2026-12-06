@@ -1,12 +1,14 @@
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
-import { applyHostLook, type HostLook } from "../config/host.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
+import { parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
+import { sfxForCameraMove } from "./sfx.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
 import { paginate } from "./captions.js";
+import { creditFor, showsData } from "./sources.js";
 import { NarrationTooLongError } from "./errors.js";
 import type { OutroStyle, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
 
@@ -56,13 +58,6 @@ function revealFrames(template: string, props: Record<string, unknown>, audioFra
   return raw.map(f => Math.max(0, Math.min(f, durationFrames - 1)));
 }
 
-/** The channel's host for the "host" outro style: facing the viewer, celebrating, wearing its host.json look. */
-function outroHost(host: HostLook): CharacterSpec {
-  const [spec] = applyHostLook([{ role: "narrator", host: true, expression: "happy", action: "celebrate", prop: "none", position: "right" }], host);
-  const { label: _nameTag, ...noTag } = spec!; // the bubble and channel name already say who this is
-  return noTag;
-}
-
 /** The whole render, decided up front. Pure: same inputs, same plan. */
 /** Lead so a word-timed reaction's anticipation reads before the word lands. */
 const REACTION_LEAD_FRAMES = 4;
@@ -90,12 +85,59 @@ export function resolveReactionTimes(
   });
 }
 
-/** Resolves each scene3d shot's, vfx's, and animal reaction's `atWord` to `atPct` at the word's start. */
+type WordTimed = { atPct?: number; atWord?: number };
+type PartAnimateLike = {
+  colorShift?: WordTimed;
+  emissiveShift?: WordTimed;
+  move?: WordTimed;
+  vibrate?: WordTimed;
+};
+
+/** Aligns any `cash-stack` prop missing an explicit `amount` (or `currency`) to the monetary amount in the scene or nearby script text. */
+function alignCashStackProps<T extends ScriptJson["scenes"][number]["scene3d"]>(
+  scene3d: T,
+  scene: ScriptJson["scenes"][number],
+  prevScene: ScriptJson["scenes"][number] | undefined,
+  hookText: string,
+): T {
+  if (!scene3d?.props?.some(p => p.type === "cash-stack" && (p.amount === undefined || p.currency === undefined))) {
+    return scene3d;
+  }
+  const candidates = [
+    scene.narration,
+    ...(scene.onScreenText ?? []),
+    ...(scene.onScreen?.map(o => o.text) ?? []),
+    prevScene?.narration ?? "",
+    ...(prevScene?.onScreenText ?? []),
+    hookText,
+  ];
+  let inferred: { currency: string; amount: number } | undefined;
+  for (const text of candidates) {
+    inferred = parseCashAmountFromText(text);
+    if (inferred) break;
+  }
+  if (!inferred) return scene3d;
+  return {
+    ...scene3d,
+    props: scene3d.props.map(p =>
+      p.type !== "cash-stack"
+        ? p
+        : {
+            ...p,
+            currency: p.currency ?? inferred!.currency,
+            amount: p.amount ?? inferred!.amount,
+          }
+    ),
+  };
+}
+
+/** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
 export function resolveShotTimes<
   T extends {
-    shots?: { atPct?: number; atWord?: number }[];
-    vfx?: { atPct?: number; atWord?: number }[];
-    animals?: { reactions?: { atPct?: number; atWord?: number }[] }[];
+    shots?: WordTimed[];
+    vfx?: WordTimed[];
+    animals?: { reactions?: WordTimed[] }[];
+    setPieces?: { parts: { animate?: PartAnimateLike }[] }[];
   },
 >(
   scene3d: T,
@@ -103,34 +145,40 @@ export function resolveShotTimes<
   durationFrames: number,
   fps: number,
 ): T {
+  const hasAnimWord = (an: PartAnimateLike | undefined) =>
+    Boolean(
+      an &&
+      (an.colorShift?.atWord !== undefined ||
+        an.emissiveShift?.atWord !== undefined ||
+        an.move?.atWord !== undefined ||
+        an.vibrate?.atWord !== undefined),
+    );
   const hasShotWords = Boolean(scene3d.shots?.some(s => s.atWord !== undefined));
   const hasVfxWords = Boolean(scene3d.vfx?.some(v => v.atWord !== undefined));
   const hasAnimalWords = Boolean(scene3d.animals?.some(a => a.reactions?.some(r => r.atWord !== undefined)));
-  if (!hasShotWords && !hasVfxWords && !hasAnimalWords) return scene3d;
+  const hasSetPieceWords = Boolean(scene3d.setPieces?.some(sp => sp.parts.some(pt => hasAnimWord(pt.animate))));
+  if (!hasShotWords && !hasVfxWords && !hasAnimalWords && !hasSetPieceWords) return scene3d;
   const wordToPct = (atWord: number): number => {
     if (words.length === 0) return 0;
     const w = words[Math.min(atWord, words.length - 1)]!;
     const f = (w.startMs / 1000) * fps;
     return Math.max(0, Math.min(1, f / Math.max(1, durationFrames - 1)));
   };
+  const resolveTimed = <U extends WordTimed>(item: U | undefined): U | undefined => {
+    if (!item || item.atWord === undefined) return item;
+    const { atWord, ...rest } = item;
+    return { ...rest, atPct: wordToPct(atWord) } as U;
+  };
   return {
     ...scene3d,
     ...(hasShotWords && scene3d.shots
       ? {
-          shots: scene3d.shots.map(sh => {
-            if (sh.atWord === undefined) return sh;
-            const { atWord, ...rest } = sh;
-            return { ...rest, atPct: wordToPct(atWord) };
-          }),
+          shots: scene3d.shots.map(sh => resolveTimed(sh)!),
         }
       : {}),
     ...(hasVfxWords && scene3d.vfx
       ? {
-          vfx: scene3d.vfx.map(v => {
-            if (v.atWord === undefined) return v;
-            const { atWord, ...rest } = v;
-            return { ...rest, atPct: wordToPct(atWord) };
-          }),
+          vfx: scene3d.vfx.map(v => resolveTimed(v)!),
         }
       : {}),
     ...(hasAnimalWords && scene3d.animals
@@ -139,16 +187,50 @@ export function resolveShotTimes<
             if (!a.reactions?.some(r => r.atWord !== undefined)) return a;
             return {
               ...a,
-              reactions: a.reactions.map(r => {
-                if (r.atWord === undefined) return r;
-                const { atWord, ...rest } = r;
-                return { ...rest, atPct: wordToPct(atWord) };
+              reactions: a.reactions.map(r => resolveTimed(r)!),
+            };
+          }),
+        }
+      : {}),
+    ...(hasSetPieceWords && scene3d.setPieces
+      ? {
+          setPieces: scene3d.setPieces.map(sp => {
+            if (!sp.parts.some(pt => hasAnimWord(pt.animate))) return sp;
+            return {
+              ...sp,
+              parts: sp.parts.map(pt => {
+                if (!hasAnimWord(pt.animate) || !pt.animate) return pt;
+                return {
+                  ...pt,
+                  animate: {
+                    ...pt.animate,
+                    ...(pt.animate.colorShift ? { colorShift: resolveTimed(pt.animate.colorShift) } : {}),
+                    ...(pt.animate.emissiveShift ? { emissiveShift: resolveTimed(pt.animate.emissiveShift) } : {}),
+                    ...(pt.animate.move ? { move: resolveTimed(pt.animate.move) } : {}),
+                    ...(pt.animate.vibrate ? { vibrate: resolveTimed(pt.animate.vibrate) } : {}),
+                  },
+                };
               }),
             };
           }),
         }
       : {}),
   };
+}
+
+/** The "Source: …" credit for a scene that shows data (override, else publishers of its sources); none when disabled or already labelled. */
+function sceneCredit(s: ScriptJson["scenes"][number], cfg?: { enabled: boolean; label: string }): { sourceCredit?: string } {
+  if (!cfg?.enabled || s.role === "outro" || !showsData(s.template, s.onScreen)) return {};
+  if (s.onScreen?.some(o => o.kind === "label" && /^\s*source/i.test(o.text))) return {};
+  const credit = s.sourceCredit !== undefined ? s.sourceCredit : creditFor(s.sources ?? []);
+  return credit ? { sourceCredit: `${cfg.label}: ${credit}` } : {};
+}
+
+/** Scene-local frame where word `atWord` starts (0 when absent or there are no timings). */
+function wordFrame(words: SceneAudio["words"], atWord: number | undefined, durationFrames: number): number {
+  if (atWord === undefined || words.length === 0) return 0;
+  const w = words[Math.min(atWord, words.length - 1)]!;
+  return Math.max(0, Math.min(Math.round((w.startMs / 1000) * FORMAT.fps), durationFrames - 1));
 }
 
 export function buildPlan(
@@ -159,8 +241,9 @@ export function buildPlan(
   assets: Record<string, string> = {},
   followText: string | null = null,
   styleBible?: StyleBible,
-  host: HostLook = {},
   outro?: { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean },
+  cta?: { commentLabel: string },
+  sourceCredit?: { enabled: boolean; label: string },
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -207,14 +290,45 @@ export function buildPlan(
       ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
-      ...(s.scene3d ? { scene3d: resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps) } : {}),
-      characters: resolveReactionTimes(applyHostLook(s.characters ?? [], host), a.words, durationFrames, FORMAT.fps),
+      ...(s.scene3d ? {
+        scene3d: alignCashStackProps(
+          resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps),
+          s,
+          script.scenes[i - 1],
+          script.hook.text,
+        ),
+      } : {}),
+      characters: resolveReactionTimes(s.characters ?? [], a.words, durationFrames, FORMAT.fps),
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.transition ? { transition: s.transition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
       ...(s.rehook ? { rehook: true } : {}),
+      ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
+      ...(s.cta ? { cta: s.cta } : {}),
+      ...(s.chapter ? { chapter: s.chapter } : {}),
+      ...sceneCredit(s, sourceCredit),
     };
-    if (i > 0) sfx.push({ name: "whoosh", frame: Math.max(0, start - sfxLead) });
+    const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
+    if (i > 0) {
+      sfx.push({ name: entryCamSfx ?? "whoosh", frame: Math.max(0, start - sfxLead) });
+    } else if (entryCamSfx) {
+      sfx.push({ name: entryCamSfx, frame: 0 });
+    }
+    const lastCamFrame = () => {
+      for (let k = sfx.length - 1; k >= 0; k--) {
+        const n = sfx[k]!.name;
+        if (n === "whoosh" || n === "whip_whoosh" || n === "zoom_punch" || n === "zoom_swish" || n === "glide_whoosh" || n === "impact" || n === "riser") {
+          return sfx[k]!.frame;
+        }
+      }
+      return -999;
+    };
+    for (const sh of plan.scene3d?.shots ?? []) {
+      const shotSfx = sfxForCameraMove(sh.camera);
+      if (!shotSfx || sh.atPct === undefined) continue;
+      const f = Math.max(0, start + Math.round(sh.atPct * Math.max(1, durationFrames - 1)) - sfxLead);
+      if (Math.abs(f - lastCamFrame()) > 5) sfx.push({ name: shotSfx, frame: f });
+    }
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
     (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));
     for (const c of parsedTags.cues) {
@@ -254,7 +368,8 @@ export function buildPlan(
     : undefined;
 
   const lastScene = scenes.at(-1)!;
-  const followBadge = loops && followText
+  // A payoff ending stops on the last shot: no follow badge.
+  const followBadge = loops && followText && script.ending !== "payoff"
     ? { startFrame: Math.max(lastScene.startFrame, start - FOLLOW_BADGE_FRAMES), text: followText }
     : undefined;
 
@@ -265,8 +380,12 @@ export function buildPlan(
     layout: layoutFor(script.format, styleBible),
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),
-    ...(followText ? { channelName: followText } : {}),
-    ...(outro ? { outro: { ...outro, host: outroHost(host) } } : {}),
+    ...(followText && !script.hideOutroLogo ? { channelName: followText } : {}),
+    ...(script.hideWatermark || script.overlays === "captions-only" ? { hideWatermark: true } : {}),
+    ...(script.overlays === "captions-only" ? { captionsOnly: true } : {}),
+    ...(script.hideOutroLogo ? { hideOutroLogo: true } : {}),
+    ...(outro ? { outro } : {}),
+    ...(cta && scenes.some(s => s.cta === "comment") ? { commentLabel: cta.commentLabel } : {}),
     presentation: script.presentation ?? "cinematic",
     ...(styleBible ? { styleBible } : {}),
     scenes,

@@ -19,7 +19,7 @@ const loadWith = (raw: unknown) => {
 test("default style values match the spec", () => {
   expect(DEFAULT_STYLE).toEqual({
     palette: ["#FFD84D", "#7FD1FF", "#FF9EC7", "#9EE493", "#FFB86B", "#C7A6FF"],
-    mascotColor: "#FF6B4A", textColor: "#FFFFFF", textOutline: "#1D1D1F",
+    textColor: "#FFFFFF", textOutline: "#1D1D1F",
     musicVolume: 0.12, sfxVolume: 0.5,
   });
 });
@@ -33,7 +33,7 @@ test("partial style keeps given fields and defaults the rest", () => {
 });
 test.each([
   [{ palette: [] }, /style\.palette/],
-  [{ mascotColor: "red" }, /style\.mascotColor/],
+  [{ textColor: "red" }, /style\.textColor/],
   [{ sfxVolume: 1.5 }, /style\.sfxVolume/],
 ])("rejects bad style %j", (style, path) => {
   expect(() => loadWith({ ...baseChannel(), style })).toThrow(path);

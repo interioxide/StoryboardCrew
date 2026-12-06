@@ -9,7 +9,6 @@ export const LAYOUT_9x16: PlanLayout = {
   headline: { top: 220, left: 60, width: 960, height: 220 },
   stage: { top: 280, left: 0, width: 1080, height: 1060 },
   content: { top: 260, left: 80, width: 920, height: 660 },
-  mascot: { left: 690, top: 840, size: 330 },
   captions: { top: 1330, left: 60, right: 140, height: 260 },
   scrim: false,
 };
@@ -35,7 +34,6 @@ export function layoutFor(format: VideoFormat, styleBible?: StyleBible): PlanLay
     headline: { top: band[0], left, width: contentW, height: band[1] - band[0] },
     stage: fs.stage,
     content: { ...c, height: Math.max(0, Math.min(c.top + c.height, scrimTop) - c.top) },
-    mascot: fs.mascot ?? LANDSCAPE_DEFAULTS.mascot!,
     captions: { top: capTop, left, right: left, height: capH },
     scrim: true,
   };

@@ -47,25 +47,35 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` and a `titles.md` without a `Chosen:` line → step 6b (ask for the title)
   - `script.json` with `metadata` → step 7 (validate)
-- Otherwise the arguments are the topic (optionally including `--fiction`, `--channel <id>`, `--voice <engine>:<id>`, `--format 9:16` or `--format 16:9`, `--duration <seconds>`, and `--host` to enable the optional cartoon host character).
+- Otherwise the arguments are the topic (optionally including `--fiction`, `--channel <id>`, `--voice <engine>:<id>`, `--format 9:16` or `--format 16:9`, and `--duration <seconds>`).
   - **Always ask which channel first:** unless `--channel <id>` was passed or only one folder exists under `channels/`, ask with `AskUserQuestion` / `ask_question`: **"Which channel is this video for?"** One option per folder in `channels/` (each holds a `channel.json`), labelled `<channel.name> — <English|Tagalog> (<id>)` from that file's `channel.name` and `channel.language`; the default from `channels/index.json` goes first, marked `(Default)`. Asked on every new video.
   - **Then ask for the voice:** unless `--voice <engine>:<id>` was passed, ask **"Which voice should narrate this video?"** with the same interactive prompt. First option: `(Recommended) <voice.id> — channel default (<engine>)` from the chosen channel's `channel.json` `voice`; then one option per entry in its `voiceOptions` (if any); "Other" takes a free-text `<engine>:<id>[@<speed>]` (engine `kokoro` | `edge-tts` | `elevenlabs`). Warn if the pick doesn't fit the channel's language (Kokoro is English only) and that `elevenlabs` is paid and needs `ELEVENLABS_API_KEY` in `.env`. If the owner keeps the default, don't pass `--voice`.
-  - **Then ask for story type, aspect ratio, duration, and host:** Unless `--fiction` / `--format` were explicitly passed, use `ask_question` / `AskUserQuestion` to ask:
+  - **Then ask for story type, aspect ratio, duration, and style:** Unless `--fiction` / `--format` were explicitly passed, use `ask_question` / `AskUserQuestion` to ask:
     - Story type (skipped on `--resume` or when `--fiction` was passed): `(Recommended) Documentary — fact-checked history/explainer` vs `Fiction — AI-created original story (no web research/sources)`
     - Aspect ratio: `(Recommended) 9:16 — vertical Short` vs `16:9 — landscape (YouTube long-form)` (skipped on `--resume` or when `--format` was passed).
     - Target duration:
-      - For `9:16`: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s or 120s — Extended Short` vs `180s — 3-min Deep Dive` *(or custom seconds via Other)*
+      - For `9:16`: `(Recommended) 60s — Standard Short` vs `30s — Quick Short` vs `90s or 120s — Extended Short` vs `180s, 240s or 300s — Long-form Reel (3–5 min, chapters)` *(or custom seconds via Other, up to 360s)*
       - For `16:9`: `(Recommended) 180s — 3-min Explainer` vs `60s — 1-min Video` vs `90s or 120s — 90-sec / 2-min Video` vs `300s — 5-min Deep Dive` *(or custom seconds via Other; `targetDurationSeconds` is required for 16:9)*
       - Copy these option labels **verbatim**. Never shorten `90s or 120s` to `90s`: the owner must see that 120s exists.
       - The prompt allows at most 4 options, so 90s and 120s share one. If the owner picks it, ask a follow-up **"Which length?"**: `90s` vs `120s — 2 minutes` (for 9:16 add to the 120s description that only Instagram Reels takes up to 90s, so 120s won't fit Shorts, TikTok or Reels).
-    - Cartoon host: `(Recommended) No — cinematic Three.js visuals only` vs `Yes — include cartoon puppet host`
+      - If the owner picks the long-form option, ask a follow-up **"Which length?"**: `180s — 3 minutes` vs `240s — 4 minutes` vs `300s — 5 minutes` (add to the descriptions: for Facebook Reels, YouTube and TikTok long uploads; too long for Instagram Reels and YouTube Shorts).
+      - Any duration ≥ the style bible's `pacing.long_form_from_s` (default 120 s) is **long-form**: the scriptwriter splits it into chapters with a re-hook every 45–60 s.
+    - Story structure (documentary only; skip for fiction):
+      - `(Recommended) Follow my story idea — keep the exact topic and natural story flow provided`
+      - `Auto — the researcher picks the best template`
+      - `How it works — explainer` (what it is, how it works step by step, the numbers, what it means for us)
+      - `List / Versus / Mystery / Then-vs-Now` (if picked, ask a follow-up **"Which template?"**: `Top-N list` vs `X vs Y` vs `Mystery` vs `Then vs Now`)
+      Pass the pick to `new-video` as `--structure story|explainer|top-n|versus|mystery|then-vs-now`; for Auto pass nothing.
     - Narration / storytelling style:
       - `(Recommended) Narrative Storytelling / Kwentuhan` — character-driven story arc (setup → conflict → turning point → payoff) with warm natural flow and `[pause]` beats
       - `Documentary Chronicle` — calm, authoritative historical storytelling with clear dates and cause-and-effect
       - `Suspense / Mystery` — opens with a puzzle or shocking event, builds tension with `[riser]` & `[silence]` before the reveal
       - `Fast-Paced Explainer / Trivia` — punchy, high-energy facts and quick transitions
+    - On-screen information sources (documentary only; skip for fiction):
+      - `(Recommended) Hide — clean cinematic frame (sources still appear in upload.txt description)`
+      - `Show — display "Source: ..." badge on data scenes`
     Wait for their selection before proceeding.
-  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`, and append `Host: yes` only if the owner chose to include the cartoon host). If it fails, show the error and stop.
+  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; append `Overlays: captions-only` only if the owner asks for nothing but captions on screen, and `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `overlays` / `ending` apply). If it fails, show the error and stop.
 - **The channel and format follow the video:** `--resume <slug>` reads `Channel: <id>` and `Format:` (`16:9` or absent = `9:16`) from `brief.md` and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id. Validate, measure-hook, render and QA read the channel, format, and voice from the video themselves.
 - At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
@@ -73,7 +83,15 @@ Tell the owner the slug and format (`9:16` or `16:9`) in one line.
 
 ## 1. Research (Documentary) — or Skip to Story Creation (Fiction)
 - **If `brief.md` has `Mode: fiction`:** skip `researcher` and `fetch-refs` completely; go straight to Step 2 where `scriptwriter` creates `story.md` (original characters, setting, plot arc, twist, visual cues) and `script.md`.
-- **Otherwise (Documentary):** Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<channel>/<slug>/brief.md and write videos/<channel>/<slug>/research.md." Report its one-line angle to the owner.
+- **Otherwise (Documentary):** Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<channel>/<slug>/brief.md and write videos/<channel>/<slug>/research.md." Report its angle candidates and the covered angle to the owner (and its recommended structure when the brief has no `Structure:`; if the owner chose Auto, append `Structure: <recommended>` to `brief.md` so the scriptwriter and auditor follow it).
+- **Owner picks the angle:** read `## Angle candidates` in research.md and ask with `ask_question` / `AskUserQuestion` (header `Angle`):
+  - One option per candidate (`A1`, `A2`, `A3`, label ≤ 5 words, description = the angle sentence, its first viewer question and its score), the researcher's recommended one first with `(Recommended)`.
+  - A 4th option: `Keep original topic` — description = `Stick with the exact topic provided in brief.md: "<topic>"`.
+  - Say in the question what the **covered angle** is, so the owner sees what the video goes past.
+  - If the owner picks the recommended one, go on.
+  - If the owner picks `A2` or `A3`, send the researcher: "Switch to <A2|A3> in videos/<channel>/<slug>/research.md: rewrite `## Angle`, and update `## Facts` and `## Hook ideas` for it (open new sources if needed)."
+  - If the owner picks `Keep original topic`, send the researcher: "Keep the exact original topic from brief.md as the angle in videos/<channel>/<slug>/research.md: add it as A4 (with 3–5 viewer questions and scores), switch `## Angle` to it, and update `## Facts` and `## Hook ideas` to focus directly on that exact topic (open new sources if needed)."
+  - If the owner types their own angle under Other, send that instead ("Add it as A4, score it, and switch to it").
 
 Then run `npm run -s fetch-refs -- videos/<channel>/<slug>`. It downloads the reference photo of every real person listed under `## Reference images` in `research.md` into `videos/<channel>/<slug>/refs/`, so the art-director and scene-director style real people from their photo, never from memory.
 - **Exit 0:** go on.

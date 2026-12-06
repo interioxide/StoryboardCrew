@@ -15,8 +15,21 @@ const PUNCH_WORDS = new Set([
 
 const cleanWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+const MONTH_WORD = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\.?$/i;
+
+/** Penalty for breaking between a month name and its day number (e.g. "December" | "25"). */
+function dateBreakPenalty(words: string[], splitAt: number): number {
+  const prev = words[splitAt - 1];
+  const next = words[splitAt];
+  if (prev && next && MONTH_WORD.test(prev) && /^\d/.test(next)) return 500;
+  return 0;
+}
+
 /** Splits a thumbnail headline (1–10 words) into 1, 2, or 3 visually balanced lines. */
 export function splitThumbnailLines(text: string): string[][] {
+  if (text.includes("\n")) {
+    return text.split("\n").map(l => l.trim().split(/\s+/).filter(Boolean)).filter(l => l.length > 0);
+  }
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length <= 1) return words.length ? [words] : [];
   const totalChars = words.join(" ").length;
@@ -32,7 +45,7 @@ export function splitThumbnailLines(text: string): string[][] {
         const l3 = words.slice(j).join(" ").length;
         const maxL = Math.max(l1, l2, l3);
         const minL = Math.min(l1, l2, l3);
-        const score = maxL * 10 + (maxL - minL);
+        const score = maxL * 10 + (maxL - minL) + dateBreakPenalty(words, i) + dateBreakPenalty(words, j);
         if (score < bestScore) {
           bestScore = score;
           bestI = i;
@@ -44,13 +57,13 @@ export function splitThumbnailLines(text: string): string[][] {
   }
 
   // Pick the split point that minimizes the longer line's character length
-  // (preferring a slightly shorter top line on ties for pyramid framing).
+  // (preferring a slightly shorter top line on ties for pyramid framing, never breaking month + day).
   let bestIdx = 1;
   let bestScore = Infinity;
   for (let i = 1; i < words.length; i++) {
     const top = words.slice(0, i).join(" ").length;
     const bot = words.slice(i).join(" ").length;
-    const score = Math.max(top, bot) * 10 + (top > bot ? 2 : 0) + Math.abs(top - bot);
+    const score = Math.max(top, bot) * 10 + (top > bot ? 2 : 0) + Math.abs(top - bot) + dateBreakPenalty(words, i);
     if (score < bestScore) {
       bestScore = score;
       bestIdx = i;

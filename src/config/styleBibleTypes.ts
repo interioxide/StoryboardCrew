@@ -22,11 +22,20 @@ const landscapeOverride = z.object({
   headline_band: z.object({ y: range2 }).partial(),
   stage: region.partial(),
   content: region.partial(),
-  mascot: z.object({ left: z.number(), top: z.number(), size: z.number().positive() }).partial(),
   hook_max_seconds: z.number().positive(),
 }).partial();
 
-export const StyleBibleSchema = z.object({
+/** Older style bibles wrote animation timing at 24 fps under `timing_frames_at_24fps`; read them as `timing_frames` (canvas.fps 24). */
+function legacyTiming(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const r = raw as Record<string, unknown>;
+  if (r.timing_frames !== undefined || r.timing_frames_at_24fps === undefined) return raw;
+  const { timing_frames_at_24fps, ...rest } = r;
+  const canvas = (rest.canvas && typeof rest.canvas === "object" ? rest.canvas : {}) as Record<string, unknown>;
+  return { ...rest, canvas: { ...canvas, fps: 24 }, timing_frames: timing_frames_at_24fps };
+}
+
+export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   canvas: z.object({
     width: z.number().int().positive(),
     height: z.number().int().positive(),
@@ -40,7 +49,6 @@ export const StyleBibleSchema = z.object({
     left: z.number().min(0).max(0.5).optional(),
   }),
   character: z.object({
-    host_enabled_by_default: z.boolean().default(false),
     palette: z.object({
       main: nonPureHex,
       secondary: nonPureHex,
@@ -51,9 +59,9 @@ export const StyleBibleSchema = z.object({
     line_weight_px: z.object({ outer: z.number().positive(), inner: z.number().positive() }),
     shadow: z.object({ blend: z.enum(["multiply", "normal"]), opacity: z.number().min(0).max(1) }),
     light_direction: z.enum(["top_left", "top_right", "top"]),
-    signature_element: z.string().min(1),
   }),
-  timing_frames_at_24fps: z.object({
+  /** Animation timing in frames at `canvas.fps` (scaled to the render fps by framesAtFps). */
+  timing_frames: z.object({
     anticipation: range2,
     action: range2,
     overshoot_settle: range2,
@@ -73,7 +81,22 @@ export const StyleBibleSchema = z.object({
     secondary_lag_frames: z.number().int().min(1).max(6).default(3),
   }),
   camera: z.object({
-    max_shakes_or_whips_per_10s: z.number().int().positive().default(2),
+    max_shakes_or_whips_per_10s: z.number().int().min(0).default(1),
+    /** Narrow the 3D lens on emphasised words (a small punch-in). Off: the camera keeps its steady move. */
+    emphasis_punch: z.boolean().default(false),
+    /** Push-in speed as subject growth per second: [steady, payoff]. */
+    push_speed_pct_per_s: range2.default([8, 20]),
+    /** Camera height (world units) for eye-level moves; a standing character's chest is about 1.7. */
+    eye_level_height: z.number().min(0.9).max(3.5).default(1.7),
+    /** Degrees added to the lens field of view of character shots (a wider lens). */
+    fov_widen_deg: z.number().min(0).max(20).default(8),
+    /** Most distinct camera moves one video should use. */
+    max_move_kinds_per_video: z.number().int().positive().default(6),
+    /** Moves kept for real impacts only (warned when used). */
+    impact_moves: z.array(z.string()).default([
+      "crash-zoom", "snap-zoom", "zoom-out-shock", "dolly-zoom", "impact-shake",
+      "whip-pan", "whip-pan-right", "reaction-whip", "dutch-push",
+    ]),
     zoom_punch_scale: range2.default([1.05, 1.1]),
     dutch_tilt_deg: range2.default([5, 15]),
     shake_frames: range2.default([3, 6]),
@@ -85,6 +108,16 @@ export const StyleBibleSchema = z.object({
     rehook_at_pct: range2,
     short_target_s: range2,
     words_per_second: range2,
+    /** Videos at least this long (Duration: in brief.md) are long-form: chapters and periodic re-hooks. */
+    long_form_from_s: z.number().positive().default(120),
+    /** Long-form: a new chapter (re-hook) should start within this many seconds of the last one. */
+    rehook_every_s: range2.default([45, 60]),
+    /** Average shot length across the video (3D shots: scene starts plus in-scene cuts). */
+    shot_avg_s: range2.default([2.5, 3.5]),
+    /** Longest one shot may run; shots over 3 s must keep the camera moving. */
+    shot_max_s: z.number().positive().default(13),
+    /** Scene transitions other than a hard cut (dissolve counts) allowed in one video. */
+    max_soft_transitions: z.number().int().min(0).default(2),
   }),
   captions: z.object({
     font: z.string().min(1),
@@ -147,6 +180,6 @@ export const StyleBibleSchema = z.object({
     max_flashes_per_second: z.number().positive(),
     min_caption_contrast_ratio: z.number().positive().default(4.5),
   }),
-});
+}));
 
 export type StyleBible = z.infer<typeof StyleBibleSchema>;

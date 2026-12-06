@@ -41,7 +41,7 @@ test("no hard-coded channel identity", () => {
   const files = [...agents.map(a => `.claude/agents/${a}.md`), ...entryPoints, SKILL, "AGENTS.md"];
   for (const f of files) {
     const t = read(f);
-    for (const s of [ch.channel.name, ch.mascot.name, ch.channel.tagline, ch.channel.outroLine, ...ch.mascot.catchphrases])
+    for (const s of [ch.channel.name, ch.channel.tagline, ch.channel.outroLine, ...ch.narrator.catchphrases])
       expect(t, `${f} contains "${s}"`).not.toContain(s);
   }
 });
@@ -110,9 +110,10 @@ test("scene-director documents unified Three.js scene3d, setPieces, follow-actor
   expect(skill).not.toContain("illustrator.md");
 });
 
-test("scriptwriter always writes a dedicated Follow outro scene for every video", () => {
+test("scriptwriter writes a dedicated Follow outro scene unless the video ends on the payoff", () => {
   const t = read(".claude/agents/scriptwriter.md");
-  expect(t).toMatch(/always end with `## Outro`/i);
+  expect(t).toMatch(/end with a dedicated `## Outro`/i);
+  expect(t).toMatch(/`Ending: payoff`[^\n]*write \*\*no\*\* `## Outro`/);
   expect(t).not.toMatch(/omit `## Outro` by default/i);
   expect(read(".claude/agents/scene-director.md")).toContain("Dedicated Follow Outro Scene");
 });
@@ -144,7 +145,7 @@ test("CLAUDE.md, AGENTS.md, specialist agents, commands, and supporting docs sta
     const fm = frontmatter(t);
     expect(fm.name).toBe(a);
     expect(fm.description?.length ?? 0).toBeGreaterThan(20);
-    for (const s of [ch.channel.name, ch.mascot.name, ch.channel.tagline, ch.channel.outroLine, ...ch.mascot.catchphrases])
+    for (const s of [ch.channel.name, ch.channel.tagline, ch.channel.outroLine, ...ch.narrator.catchphrases])
       expect(t, `${a} contains "${s}"`).not.toContain(s);
   }
   for (const c of commands) {
@@ -213,7 +214,7 @@ test("/make-video and /new-short pick the channel", () => {
   }
   expect(read(SKILL)).toContain("Channel: <id>");
   expect(read(".claude/agents/scene-director.md")).toContain('"channel": "<id>"');
-  expect(read(".claude/agents/scene-director.md")).toContain('"host": true');
+  expect(read(".claude/agents/scene-director.md")).not.toContain('"host": true');
 });
 
 test("every coordinator subagent prompt names the video's channel", () => {
@@ -249,7 +250,7 @@ test("make-video asks for the voice with the channel default recommended", () =>
 
 test("new-channel asks for the outro style and follow label", () => {
   const t = read(NEW_CHANNEL_SKILL);
-  for (const s of ['"pill"', '"logo"', '"host"', "followLabel"]) expect(t).toContain(s);
+  for (const s of ['"pill"', '"logo"', "followLabel"]) expect(t).toContain(s);
 });
 
 const REMOVE_CHANNEL_SKILL = ".agents/skills/remove-channel/SKILL.md";
@@ -353,4 +354,21 @@ test("make-video runs the historical audit before the contact-sheet review", () 
   expect(t.indexOf("4c. Historical Audit")).toBeLessThan(t.indexOf("## 5. Contact-Sheet"));
   expect(read(".claude/commands/new-short.md")).toContain("visual-auditor");
   expect(read(".claude/commands/visual-audit.md")).toContain(".claude/agents/visual-auditor.md");
+});
+
+test("make-video angle selection lets the owner keep the original topic", () => {
+  const t = read(SKILL);
+  expect(t).toContain("Keep original topic");
+  expect(t).toMatch(/Keep the exact original topic from brief\.md/);
+  expect(t).toContain("Follow my story idea");
+  expect(t).toContain("--structure story|explainer|top-n|versus|mystery|then-vs-now");
+});
+
+test("scriptwriter and script-auditor enforce plain-language anti-jargon rules", () => {
+  const sw = read(".claude/agents/scriptwriter.md");
+  expect(sw).toMatch(/Anti-Jargon Rule/i);
+  expect(sw).toMatch(/One-term cap per beat/i);
+  const sa = read(".claude/agents/script-auditor.md");
+  expect(sa).toMatch(/Low-Jargon/i);
+  expect(sa).toContain("Technical jargon / plain language:");
 });

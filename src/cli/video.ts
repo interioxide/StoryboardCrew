@@ -9,11 +9,10 @@ import { ScriptJsonSchema } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { createSynthesizer, type Synthesizer } from "../tts/synthesize.js";
 import type { PronunciationMap } from "../tts/pronunciation.js";
-import type { HostLook } from "../config/host.js";
 import { type ChannelBundle, loadVideoChannel } from "../config/channels.js";
 import { wavSeconds } from "../tts/duration.js";
 import { validateScriptJsonFile } from "./validate.js";
-import { DRAWABLE_POSES } from "../../remotion/mascot/poses.js";
+import { DRAWABLE_POSES } from "../../remotion/lib/poses.js";
 import { formatAttributionBlock, loadLicenseLedger } from "../assets/licenses.js";
 import { RenderFailedError, RenderInputError, ToolUnavailableError } from "../render/errors.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
@@ -27,10 +26,10 @@ import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
 import { buildHeadAccentBob, expressionToMouthSet, fallbackPrestonBlair, postProcessMouthCues, runRhubarbCli } from "../render/rhubarb.js";
 import { FORMAT } from "../render/format.js";
 import { renderVideo, type RenderOpts } from "../render/remotion.js";
-import { checkOutput, loudnorm, probe, twoPassLoudnorm, uploadText } from "../render/finish.js";
+import { checkOutput, loudnorm, probe, twoPassLoudnorm, uploadText, chaptersBlock } from "../render/finish.js";
 import type { MouthShape, RenderPlan, SfxName } from "../render/types.js";
 
-/** Mouth values for a voice file; [] if it can't be read (the mascot then follows word timing). */
+/** Mouth values for a voice file; [] if it can't be read (characters then follow word timing). */
 function mouthFromWav(path: string): number[] {
   try {
     const pcm = readPcm16(readFileSync(path));
@@ -55,8 +54,8 @@ async function prestonBlairForScene(
     return postProcessMouthCues(rawCues, {
       fps: FORMAT.fps,
       totalFrames,
-      mouthMinHoldFrames: framesAtFps(styleBible.timing_frames_at_24fps.mouth_min_hold, FORMAT.fps),
-      lipsyncLeadFrames: framesAtFps(styleBible.timing_frames_at_24fps.lipsync_lead, FORMAT.fps),
+      mouthMinHoldFrames: framesAtFps(styleBible.timing_frames.mouth_min_hold, FORMAT.fps, styleBible.canvas.fps),
+      lipsyncLeadFrames: framesAtFps(styleBible.timing_frames.lipsync_lead, FORMAT.fps, styleBible.canvas.fps),
       emotionalSet: expressionToMouthSet(expression),
     });
   } catch {
@@ -69,8 +68,8 @@ export type VideoDeps = {
   err: (s: string) => void;
   channel: () => ChannelConfig;
   styleBible?: () => StyleBible;
-  /** The video's channel: id for the log, host look, logo and pronunciation. */
-  channelInfo?: { id: string; host: HostLook; logoPath: string | null; pronunciation: PronunciationMap };
+  /** The video's channel: id for the log, logo and pronunciation. */
+  channelInfo?: { id: string; logoPath: string | null; pronunciation: PronunciationMap };
   validate: (path: string) => string[];
   synth: (voice: ChannelConfig["voice"]) => Synthesizer;
   run: Run;
@@ -123,9 +122,9 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const styleBible = deps.styleBible ? deps.styleBible() : undefined;
     const pronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
     const drawable = new Set<string>(DRAWABLE_POSES);
-    for (const pose of new Set([...channel.mascot.poses, ...script.scenes.map(s => s.pose)]))
+    for (const pose of new Set([...channel.narrator.poses, ...script.scenes.map(s => s.pose)]))
       if (!drawable.has(pose))
-        throw new RenderInputError(`pose '${pose}' isn't drawn by the mascot; drawable: ${DRAWABLE_POSES.join(", ")}`);
+        throw new RenderInputError(`pose '${pose}' isn't supported; drawable: ${DRAWABLE_POSES.join(", ")}`);
 
     // 2. voice (with pronunciation dictionary + broadcast voice chain when enabled in style_bible.yaml)
     const voiceChain = styleBible?.render_flags.voice_chain_enabled
@@ -221,7 +220,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         }
       }
     }
-    const plan = buildPlan(script, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, deps.channelInfo?.host, { ...channel.outro, tagline: channel.channel.tagline });
+    // Per-video overlays / ending override the channel's (channel.json overlays, ending).
+    const plan = buildPlan({ ...script, overlays: script.overlays ?? channel.overlays, ending: script.ending ?? channel.ending }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled });
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {
@@ -231,7 +231,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         if (script.metadata.thumbnailLogoPosition) plan.thumbnailLogoPosition = script.metadata.thumbnailLogoPosition;
       }
     }
-    const channelLogoPath = deps.channelInfo?.logoPath;
+    const channelLogoPath = script.hideWatermark && script.hideOutroLogo ? null : deps.channelInfo?.logoPath;
     if (channelLogoPath && existsSync(channelLogoPath)) {
       copyFileSync(channelLogoPath, join(pub, "logo.png"));
       plan.channelLogo = "logo.png";
@@ -287,7 +287,10 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     ];
     const ledger = styleBible ? loadLicenseLedger() : [];
     const attributionBlock = ledger.length ? formatAttributionBlock(usedAssets, ledger) : "";
-    writeFileSync(upload, uploadText(script.metadata, attributionBlock, script.topic));
+    const hookProps = (script.scenes[0]?.templateProps ?? {}) as Record<string, unknown>;
+    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? script.topic;
+    const chapters = chaptersBlock(plan.scenes, plan.fps, introTitle, plan.durationFrames);
+    writeFileSync(upload, uploadText(script.metadata, attributionBlock, script.topic, chapters));
     log("");
     log(`Done: ${final}`);
     log(`  thumbnail  ${thumb}`);
@@ -337,7 +340,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     err: console.error,
     channel: () => b.channel,
     styleBible: () => b.styleBible,
-    channelInfo: { id: b.id, host: b.host, logoPath: b.logoPath, pronunciation: b.pronunciation },
+    channelInfo: { id: b.id, logoPath: b.logoPath, pronunciation: b.pronunciation },
     validate: validateScriptJsonFile,
     synth: voice => createSynthesizer(voice),
     run: runCommand,

@@ -1,6 +1,5 @@
 import React from "react";
 import { Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Character } from "../characters/Character";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { followLabel, resolveOutroStyle } from "../lib/outro";
 import { CAPTION_FONT, layoutOf } from "../theme";
@@ -8,7 +7,7 @@ import type { Region } from "../../src/render/types.js";
 import { abs, Card, Content, FitText, frameOf, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
 import { ctaTextRegion } from "./boxes";
 
-type Colors = { offWhite: string; highlight: string; strokeCol: string; accentBtn: string };
+export type Colors = { offWhite: string; highlight: string; strokeCol: string; accentBtn: string };
 /** The frame the outro lays out in: its template boxes, whether it is 16:9, and the text scale. */
 type Frame = { b: Record<string, Region>; wide: boolean; s: number };
 
@@ -31,7 +30,7 @@ const Dim: React.FC<{ at: number }> = ({ at }) => {
 };
 
 /** The "+ <label>" follow button with pop-in, pulse, expanding ring and sheen sweep. */
-const FollowPill: React.FC<{ label: string; at: number; scale?: number; c: Colors }> = ({ label, at, scale = 1, c }) => {
+export const FollowPill: React.FC<{ label: string; at: number; scale?: number; c: Colors }> = ({ label, at, scale = 1, c }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const btnPop = spring({ frame: Math.max(0, frame - (at + 4)), fps, config: { damping: 13, stiffness: 340, mass: 0.6 } });
@@ -201,98 +200,6 @@ const LogoOutro: React.FC<TemplateProps & { at: number; label: string; c: Colors
   );
 };
 
-/** 16:9 "host" outro: speech bubble and follow pill in the left two thirds, the host standing in the right third. */
-const WideHostOutro: React.FC<TemplateProps & { at: number; label: string; text: string; c: Colors; f: Frame; bubble: number }> = ({ scene, plan, at, label, text, c, f, bubble }) => {
-  const frame = useCurrentFrame();
-  const { s } = f;
-  const t = f.b.text!, h = f.b.host!;
-  const size = Math.min(480 * s, h.width * 0.95, (h.height / 1.28) * 0.95);
-  return (
-    <>
-      <Dim at={at} />
-      <div style={{ ...abs(t), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 48 * s, pointerEvents: "none" }}>
-        <div style={{ position: "relative", width: 760 * s, opacity: Math.min(1, bubble * 2), transform: `scale(${(0.6 + 0.4 * bubble).toFixed(4)})`, transformOrigin: "85% 100%" }}>
-          <div style={{ background: c.offWhite, border: `${7 * s}px solid ${INK}`, borderRadius: 48 * s, padding: `${34 * s}px ${40 * s}px`, boxShadow: `0 ${10 * s}px 0 ${INK}`, fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: 60 * s, lineHeight: 1.1, color: INK, textAlign: "center" }}>
-            {text}
-          </div>
-          <div style={{ position: "absolute", right: -40 * s, bottom: 40 * s, width: 0, height: 0, borderTop: `${26 * s}px solid transparent`, borderBottom: `${26 * s}px solid transparent`, borderLeft: `${48 * s}px solid ${INK}` }} />
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18 * s }}>
-          <FollowPill label={label} at={at + 10} scale={0.86 * s} c={c} />
-          {plan.channelName && <OutlinedText text={plan.channelName} size={42 * s} c={c} opacity={Math.min(1, Math.max(0, (frame - (at + 14)) / 6))} />}
-        </div>
-      </div>
-      <div style={{ position: "absolute", top: h.top + h.height - size * 1.28, left: h.left + (h.width - size) / 2, width: size, height: size * 1.28, pointerEvents: "none" }}>
-        <Character spec={plan.outro!.host!} frame={scene.startFrame + frame} sceneFrame={frame} enterAt={at} size={size} />
-      </div>
-    </>
-  );
-};
-
-/** "host" style: the channel's host bounces in on the right and celebrates next to a speech bubble with the outro line. */
-const HostOutro: React.FC<TemplateProps & { at: number; label: string; text: string; c: Colors; f: Frame }> = ({ scene, plan, at, label, text, c, f }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const bubble = spring({ frame: Math.max(0, frame - (at + 6)), fps, config: { damping: 12, stiffness: 300, mass: 0.6 } });
-  if (f.wide) return <WideHostOutro scene={scene} plan={plan} at={at} label={label} text={text} c={c} f={f} bubble={bubble} />;
-  return (
-    <>
-      <Dim at={at} />
-      {/* Speech bubble, upper left, tail pointing down-right at the host */}
-      <div
-        style={{
-          position: "absolute",
-          top: 420,
-          left: 60,
-          width: 520,
-          opacity: Math.min(1, bubble * 2),
-          transform: `scale(${(0.6 + 0.4 * bubble).toFixed(4)})`,
-          transformOrigin: "85% 100%",
-          pointerEvents: "none",
-        }}
-      >
-        <div
-          style={{
-            background: c.offWhite,
-            border: `7px solid ${INK}`,
-            borderRadius: 48,
-            padding: "34px 40px",
-            boxShadow: `0 10px 0 ${INK}`,
-            fontFamily: CAPTION_FONT,
-            fontWeight: 900,
-            fontSize: 60,
-            lineHeight: 1.1,
-            color: INK,
-            textAlign: "center",
-          }}
-        >
-          {text}
-        </div>
-        <div
-          style={{
-            position: "absolute",
-            right: 70,
-            bottom: -44,
-            width: 0,
-            height: 0,
-            borderLeft: "26px solid transparent",
-            borderRight: "26px solid transparent",
-            borderTop: `48px solid ${INK}`,
-          }}
-        />
-      </div>
-      {/* The channel's host puppet (host.json look) */}
-      <div style={{ position: "absolute", top: 560, left: 520, width: 480, height: 620, pointerEvents: "none" }}>
-        <Character spec={plan.outro!.host!} frame={scene.startFrame + frame} sceneFrame={frame} enterAt={at} size={480} />
-      </div>
-      <div style={{ position: "absolute", top: 870, left: 60, width: 520, display: "flex", flexDirection: "column", alignItems: "center", gap: 18, pointerEvents: "none" }}>
-        <FollowPill label={label} at={at + 10} scale={0.86} c={c} />
-        {plan.channelName && <OutlinedText text={plan.channelName} size={42} c={c} opacity={Math.min(1, Math.max(0, (frame - (at + 14)) / 6))} />}
-      </div>
-    </>
-  );
-};
-
 /** Cinematic closing scene (9:16, or rearranged for 16:9) styled from the channel's style_bible.yaml (channels/<id>/); layout from channel.json `outro.style`. */
 export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   const frame = useCurrentFrame();
@@ -312,7 +219,6 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   const f: Frame = { b: boxes, wide, s };
   const style = resolveOutroStyle(plan);
   if (style === "logo") return <LogoOutro scene={scene} plan={plan} at={at} label={label} c={c} f={f} />;
-  if (style === "host") return <HostOutro scene={scene} plan={plan} at={at} label={label} text={rawText} c={c} f={f} />;
 
   if (hasVisual(scene)) {
     const btnPop = spring({ frame: Math.max(0, frame - (at + 4)), fps, config: { damping: 13, stiffness: 340, mass: 0.6 } });
@@ -329,11 +235,11 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
         <div style={{ ...(wide ? abs(ctaTextRegion(layoutOf(plan), scene.characters.length > 0)) : { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }), display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22, pointerEvents: "none" }}>
           {wide && showLine && <OutlinedText text={rawText} size={56} c={c} opacity={Math.min(1, Math.max(0, (frame - at) / 5))} />}
           <FollowPill label={label} at={at} c={c} />
-          {plan.channelLogo ? (
+          {!plan.hideOutroLogo && (plan.channelLogo ? (
             <ChannelLogo src={plan.channelLogo} visible={frame >= at + 7} scale={0.9 + 0.1 * btnPop} />
           ) : (
             plan.channelName && <OutlinedText text={plan.channelName} size={52} c={c} opacity={frame < at + 7 ? 0 : Math.min(1, btnPop * 2.5)} scale={0.9 + 0.1 * btnPop} />
-          )}
+          ))}
         </div>
       </>
     );

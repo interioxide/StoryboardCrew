@@ -11,7 +11,66 @@ const CURRENCY_NAME: Record<string, [string, string]> = {
   "¥": ["yen", "yen"],
   php: ["peso", "pesos"],
   usd: ["dollar", "dollars"],
+  eur: ["euro", "euros"],
+  gbp: ["pound", "pounds"],
+  jpy: ["yen", "yen"],
 };
+
+const ORDINALS_1_TO_31 = [
+  "", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+  "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth",
+  "twenty first", "twenty second", "twenty third", "twenty fourth", "twenty fifth", "twenty sixth", "twenty seventh", "twenty eighth", "twenty ninth", "thirtieth",
+  "thirty first",
+];
+
+const MONTH_TO_EN: Record<string, string> = {
+  january: "January", enero: "January",
+  february: "February", pebrero: "February",
+  march: "March", marso: "March",
+  april: "April", abril: "April",
+  may: "May", mayo: "May",
+  june: "June", hunyo: "June",
+  july: "July", hulyo: "July",
+  august: "August", agosto: "August",
+  september: "September", setyembre: "September",
+  october: "October", oktubre: "October",
+  november: "November", nobyembre: "November",
+  december: "December", disyembre: "December",
+};
+
+const TAGALOG_MONTH_TO_EN: Record<string, string> = {
+  enero: "January",
+  pebrero: "February",
+  marso: "March",
+  abril: "April",
+  mayo: "May",
+  hunyo: "June",
+  hulyo: "July",
+  agosto: "August",
+  setyembre: "September",
+  oktubre: "October",
+  nobyembre: "November",
+  disyembre: "December",
+};
+
+const TAGALOG_MONTH_RE = new RegExp(`\\b(${Object.keys(TAGALOG_MONTH_TO_EN).join("|")})\\b`, "gi");
+
+const MONTH_BY_NUM = [
+  "", "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+const DECADE_PLURAL: Record<number, string> = {
+  0: "hundreds", 20: "twenties", 30: "thirties", 40: "forties",
+  50: "fifties", 60: "sixties", 70: "seventies", 80: "eighties", 90: "nineties",
+};
+
+const MONTH_RE_PART = Object.keys(MONTH_TO_EN).join("|");
+
+/** Spell a numeric string digit-by-digit in English ("7653" -> "seven six five three", "11211" -> "one one two one one"). */
+export function spellDigits(digits: string): string {
+  return [...digits.replace(/\D/g, "")].map(d => ONES[Number(d)]!).join(" ");
+}
 
 const SCALE_WORD: Record<string, string> = {
   thousand: "thousand",
@@ -118,9 +177,81 @@ const TOKEN_NUM_RE = /(^|[\s(["'“‘—–*-])([$€£₱¥]?(?:\d{1,3}(?:,\d{
  * while leaving written scripts & captions numeric.
  */
 export function expandNumbersForTts(text: string): string {
-  // Handle "$5 million" / "₱130 billion" / "₱130 bilyon" / "PHP 1.5 billion" so currency lands after the scale ("one hundred thirty billion pesos")
+  // 1. Republic Act numbers are pronounced digit-by-digit in English:
+  //    "Republic Act 123" -> "Republic Act one two three"
+  //    "Republic Act No. 7653 at 11211" -> "Republic Act number seven six five three at one one two one one"
+  //    "R.A. 7653" / "RA 11211" -> "R A seven six five three" / "R A one one two one one"
   let out = text.replace(
-    /([$€£₱¥]|\b(?:PHP|USD)\s+)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s+(thousand|libo|million|milyon|billion|bilyon|trillion|trilyon)\b/gi,
+    /\b(Republic\s+Act|R\.?A\.?)(\s+No\.?)?\s+(\d+)(?:(\s+(?:at|and|&)\s+|\s*,\s*)(\d+))?\b/gi,
+    (_m, rawPrefix: string, rawNo: string | undefined, firstNum: string, sep: string | undefined, secondNum: string | undefined) => {
+      const prefix = /^r/i.test(rawPrefix) && rawPrefix.length <= 4 ? "R A" : "Republic Act";
+      const noPart = rawNo ? " number" : "";
+      const firstSpoken = spellDigits(firstNum);
+      const secondPart = sep && secondNum ? `${sep}${spellDigits(secondNum)}` : "";
+      return `${prefix}${noPart} ${firstSpoken}${secondPart}`;
+    },
+  );
+
+  // 2. Dates in English:
+  //    - ISO dates: "2008-11-14" -> "November fourteenth, two thousand eight"
+  out = out.replace(
+    /\b((?:1[1-9]|20)\d{2})-(\d{2})-(\d{2})\b/g,
+    (m, y: string, mo: string, d: string) => {
+      const mNum = Number(mo);
+      const dNum = Number(d);
+      if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return m;
+      return `${MONTH_BY_NUM[mNum]!} ${ORDINALS_1_TO_31[dNum]!}, ${numberToWords(y).join(" ")}`;
+    },
+  );
+  //    - Decades: "1920s" -> "nineteen twenties", "2000s" -> "two thousands"
+  out = out.replace(
+    /\b((?:1[1-9]|20)\d)0s\b/g,
+    (m, prefix: string) => {
+      const yr = Number(`${prefix}0`);
+      const cent = Math.floor(yr / 100);
+      const dec = yr % 100;
+      if (yr === 2000) return "two thousands";
+      const decWord = DECADE_PLURAL[dec];
+      return decWord ? `${cardinal(cent).join(" ")} ${decWord}` : m;
+    },
+  );
+  //    - Year ranges: "1942–1945" / "1942-1945" -> "nineteen forty two to nineteen forty five"
+  out = out.replace(
+    /\b((?:1[1-9]|20)\d{2})\s*[–-]\s*((?:1[1-9]|20)\d{2})\b/g,
+    (_m, y1: string, y2: string) => `${numberToWords(y1).join(" ")} to ${numberToWords(y2).join(" ")}`,
+  );
+  //    - Day-first dates: "12 June 1898" / "12 Hunyo 1898" -> "June twelfth, eighteen ninety eight"
+  out = out.replace(
+    new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_RE_PART})\\s+((?:1[1-9]|20)\\d{2})\\b`, "gi"),
+    (m, rawDay: string, rawMonth: string, year: string) => {
+      const day = Number(rawDay);
+      if (day < 1 || day > 31) return m;
+      const monthEn = MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth;
+      return `${monthEn} ${ORDINALS_1_TO_31[day]!}, ${numberToWords(year).join(" ")}`;
+    },
+  );
+  //    - Month + Day (+ optional Year): "June 12, 1898" / "Enero 15, 2009" -> "June twelfth, eighteen ninety eight"
+  out = out.replace(
+    new RegExp(`\\b(${MONTH_RE_PART})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=\\s*,|\\s+(?:1[1-9]|20)\\d{2}\\b|$|[\\s.,!?;:])`, "gi"),
+    (m, rawMonth: string, rawDay: string) => {
+      const day = Number(rawDay);
+      if (day < 1 || day > 31) return m;
+      const monthEn = MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth;
+      return `${monthEn} ${ORDINALS_1_TO_31[day]!}`;
+    },
+  );
+  //    - Month + Year (without day): "Nobyembre 2008" / "November 2008" -> "November two thousand eight"
+  out = out.replace(
+    new RegExp(`\\b(${MONTH_RE_PART})\\s+((?:1[1-9]|20)\\d{2})\\b`, "gi"),
+    (_m, rawMonth: string, year: string) => `${MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth} ${numberToWords(year).join(" ")}`,
+  );
+  //    - Any remaining standalone Tagalog month names -> English ("mula Enero hanggang Marso" -> "mula January hanggang March")
+  out = out.replace(TAGALOG_MONTH_RE, (m) => TAGALOG_MONTH_TO_EN[m.toLowerCase()] ?? m);
+
+  // 3. Numeric monetary figures in English:
+  //    "$5 million" / "₱130 billion" / "₱130 bilyon" / "PHP 1.5 billion" -> "one hundred thirty billion pesos"
+  out = out.replace(
+    /([$€£₱¥]|\b(?:PHP|USD|EUR|GBP|JPY)\s+)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s+(thousand|libo|million|milyon|billion|bilyon|trillion|trilyon)\b/gi,
     (_m, rawCurr: string, intPart: string, frac: string | undefined, rawScale: string) => {
       const base = numberToWords(frac ? `${intPart}.${frac}` : intPart);
       const currKey = rawCurr.trim().toLowerCase();
@@ -130,16 +261,36 @@ export function expandNumbersForTts(text: string): string {
       return `${base.join(" ")} ${scale} ${currWords[1]}`;
     },
   );
-  // Handle "PHP 1,000" / "USD 500" without a scale word
+  //    "PHP 1,000" / "USD 500" / "EUR 200" without a scale word
   out = out.replace(
-    /\b(PHP|USD)\s+(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?([KMBT])?\b/gi,
+    /\b(PHP|USD|EUR|GBP|JPY)\s+(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?([KMBT])?\b/gi,
     (_m, rawCurr: string, intPart: string, frac: string | undefined, mag: string | undefined) => {
-      const sym = rawCurr.toLowerCase() === "php" ? "₱" : "$";
+      const symMap: Record<string, string> = { php: "₱", usd: "$", eur: "€", gbp: "£", jpy: "¥" };
+      const sym = symMap[rawCurr.toLowerCase()] ?? "$";
       const words = numberToWords(`${sym}${intPart}${frac ? `.${frac}` : ""}${mag ?? ""}`);
       return words.length ? words.join(" ") : _m;
     },
   );
-  // Handle spaced percentages & Tagalog percentage words ("15.5 %", "15.5 porsyento", "15 porsiyento")
+  //    Numeric + Tagalog "piso" -> English "peso"/"pesos" ("75 piso" -> "seventy five pesos")
+  out = out.replace(
+    /\b(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s+piso\b/gi,
+    (_m, intPart: string, frac: string | undefined) => {
+      const words = numberToWords(`₱${intPart}${frac ? `.${frac}` : ""}`);
+      return words.length ? words.join(" ") : _m;
+    },
+  );
+
+  // 4. Numeric percentages in English:
+  //    Percentage ranges: "2–4%" / "2-4%" -> "two to four percent"
+  out = out.replace(
+    /(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*[–-]\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*(?:%|\b(?:percent|porsyento|porsiyento)\b)/gi,
+    (_m, i1: string, f1: string | undefined, i2: string, f2: string | undefined) => {
+      const w1 = numberToWords(f1 ? `${i1}.${f1}` : i1);
+      const w2 = numberToWords(f2 ? `${i2}.${f2}` : i2);
+      return w1.length && w2.length ? `${w1.join(" ")} to ${w2.join(" ")} percent` : _m;
+    },
+  );
+  //    Spaced percentages & Tagalog percentage words ("15.5 %", "15.5 porsyento", "15 porsiyento")
   out = out.replace(
     /(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s*(?:%|\b(?:porsyento|porsiyento)\b)/gi,
     (_m, intPart: string, frac: string | undefined) => {
@@ -147,7 +298,8 @@ export function expandNumbersForTts(text: string): string {
       return words.length ? words.join(" ") : _m;
     },
   );
-  // Handle Tagalog scale words after plain numbers ("17.54 milyon" -> "seventeen point five four million")
+
+  // 5. Tagalog scale words after plain numbers ("17.54 milyon" -> "seventeen point five four million")
   out = out.replace(
     /(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?\s+(libo|milyon|bilyon|trilyon)\b/gi,
     (_m, intPart: string, frac: string | undefined, rawScale: string) => {

@@ -1,0 +1,261 @@
+import type { DressingItemSpec, Prop3dSpec, Scene3dSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
+
+/** Oriented 2D bounding box in the XZ ground plane. */
+export interface ObstacleOBB {
+  name: string;
+  cx: number;
+  cz: number;
+  /** Half-width along local X. */
+  hx: number;
+  /** Half-depth along local Z. */
+  hz: number;
+  /** Y-axis rotation in radians (Three.js convention: +rotY rotates +X toward -Z). */
+  rotY: number;
+}
+
+/**
+ * Ground-level [widthX, heightY, depthZ] footprints for solid built-in 3D props.
+ * Props absent from this map (e.g. sky vehicles, flags, flat islands/paddies, bridges) are non-blocking.
+ */
+export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number, number, number]>> = {
+  jeepney: [4.8, 2.2, 1.85],
+  bus: [5.4, 2.6, 2.0],
+  train: [6.4, 2.8, 2.1],
+  tank: [3.8, 1.9, 2.3],
+  desk: [1.7, 0.9, 0.9],
+  tree: [0.9, 3.0, 0.9],
+  house: [3.2, 2.8, 2.8],
+  building: [3.4, 5.0, 3.4],
+  tower: [2.2, 6.0, 2.2],
+  factory: [4.4, 3.4, 3.2],
+  "colonial-palace": [5.2, 4.0, 3.4],
+  castle: [4.8, 4.4, 4.2],
+  monument: [1.8, 3.6, 1.8],
+  merlion: [2.0, 3.2, 2.2],
+  sarcophagus: [2.4, 1.1, 1.1],
+  "papal-throne": [1.8, 2.6, 1.5],
+  candelabra: [0.7, 1.8, 0.7],
+  "cash-stack": [1.0, 0.7, 0.7],
+  "server-rack": [1.1, 2.2, 0.95],
+  ship: [4.6, 2.6, 2.0],
+  "fishing-boat": [3.2, 1.4, 1.4],
+  "wooden-skiff": [2.8, 1.0, 1.2],
+  warship: [5.4, 2.8, 2.1],
+  trophy: [0.8, 1.2, 0.8],
+  "port-crane": [2.6, 5.0, 2.4],
+};
+
+/** Rotate a 2D vector (x, z) by Three.js Y-rotation angle `rotY`. */
+function rotXZ(x: number, z: number, rotY: number): [number, number] {
+  if (!rotY) return [x, z];
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  // Three.js rotation around +Y: x' = x*cos + z*sin, z' = -x*sin + z*cos
+  return [x * c + z * s, -x * s + z * c];
+}
+
+/** Inverse rotate (world -> local) by -rotY. */
+function invRotXZ(x: number, z: number, rotY: number): [number, number] {
+  return rotXZ(x, z, -rotY);
+}
+
+/** Collect solid ground-level XZ obstacles from a Scene3D spec (props, setPieces, floor dressing). */
+export function collectSceneObstacles(
+  scene: Scene3dSpec,
+  pct = 0,
+  dressingFootprints?: Partial<Record<DressingItemSpec["kind"], readonly [number, number, number]>>,
+  wallDressing?: ReadonlySet<string>,
+): ObstacleOBB[] {
+  const out: ObstacleOBB[] = [];
+
+  // 1. Built-in 3D props
+  for (const prop of scene.props ?? []) {
+    const fp = PROP_FOOTPRINT[prop.type];
+    if (!fp) continue;
+    const sc = prop.scale ?? 1;
+    const [w, , d] = fp;
+    // Jeepney chassis is slightly forward-biased (+0.25 local X)
+    const localOffX = prop.type === "jeepney" ? 0.25 * sc : 0;
+    const [ox, oz] = rotXZ(localOffX, 0, prop.rotY ?? 0);
+    out.push({
+      name: prop.type,
+      cx: prop.x + ox,
+      cz: prop.z + oz,
+      hx: (w * sc) / 2,
+      hz: (d * sc) / 2,
+      rotY: prop.rotY ?? 0,
+    });
+  }
+
+  // 2. Composable 3D setPieces (ground-level solid parts only)
+  for (const piece of scene.setPieces ?? []) {
+    if (piece.revealAtPct !== undefined && pct < piece.revealAtPct) continue;
+    if (piece.hideAtPct !== undefined && pct >= piece.hideAtPct) continue;
+    addSetPieceObstacles(piece, out);
+  }
+
+  // 3. Floor dressing
+  if (dressingFootprints) {
+    for (const d of scene.dressing ?? []) {
+      if (wallDressing?.has(d.kind)) continue;
+      const fp = dressingFootprints[d.kind];
+      if (!fp) continue;
+      if (d.pos[1] >= 1.5) continue;
+      const sc = d.scale ?? 1;
+      out.push({
+        name: d.kind,
+        cx: d.pos[0],
+        cz: d.pos[2],
+        hx: (fp[0] * sc) / 2,
+        hz: (fp[2] * sc) / 2,
+        rotY: d.rotY ?? 0,
+      });
+    }
+  }
+
+  return out;
+}
+
+function addSetPieceObstacles(piece: SetPieceSpec, out: ObstacleOBB[]): void {
+  const sc = Math.max(0.01, piece.scale ?? 1);
+  const pieceRotY = piece.rotY ?? 0;
+  const [bx, by, bz] = piece.pos;
+
+  for (const part of piece.parts) {
+    // Skip transparent water/glass sheets, thin wires, or flat floor decals
+    if (part.material === "water") continue;
+    const [w, h, d] = part.size;
+    if (h * sc < 0.08 || Math.max(w, d) * sc < 0.14) continue;
+    // Skip overhead roofs/canopies/bulbs well above character head height
+    const minY = by + (part.pos[1] - h / 2) * sc;
+    const maxY = by + (part.pos[1] + h / 2) * sc;
+    if (minY >= 1.75 || maxY <= 0.06) continue;
+
+    const sides = part.mirrorX ? [1, -1] : [1];
+    const count = part.repeat?.count ?? 1;
+    const [sx, , sz] = part.repeat?.step ?? [0, 0, 0];
+    const stepRotY = part.repeat?.stepRotY ?? 0;
+
+    for (const side of sides) {
+      for (let ri = 0; ri < count; ri++) {
+        const lx = side * (part.pos[0] + ri * sx) * sc;
+        const lz = (part.pos[2] + ri * sz) * sc;
+        const [wx, wz] = rotXZ(lx, lz, pieceRotY);
+        const totalRotY = pieceRotY + side * ((part.rotY ?? 0) + ri * stepRotY);
+        out.push({
+          name: piece.name,
+          cx: bx + wx,
+          cz: bz + wz,
+          hx: (w * sc) / 2,
+          hz: (d * sc) / 2,
+          rotY: totalRotY,
+        });
+      }
+    }
+  }
+}
+
+/** Character shoulder/arm half-width in world units + clearance margin so torso, arms, and feet never clip solid props. */
+export const CHARACTER_OBSTACLE_RADIUS = 0.66;
+
+/** True when (x, z) penetrates any obstacle OBB inflated by `bodyRadius`. */
+export function isPointColliding(
+  x: number,
+  z: number,
+  obstacles: ReadonlyArray<ObstacleOBB>,
+  bodyRadius = CHARACTER_OBSTACLE_RADIUS,
+): boolean {
+  for (const ob of obstacles) {
+    const [lx, lz] = invRotXZ(x - ob.cx, z - ob.cz, ob.rotY);
+    if (Math.abs(lx) < ob.hx + bodyRadius && Math.abs(lz) < ob.hz + bodyRadius) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Push standing/walking characters cleanly outside any solid 3D prop, setPiece, or floor dressing OBB.
+ * When a character is pinched between two close obstacles (e.g. vehicle + trash-can), falls back to a
+ * deterministic nearest-free-spot search (favoring foreground +Z) so characters NEVER stay pinned inside geometry.
+ */
+export function resolveCharacterObstacles<T extends { x: number; y: number; z: number; action: string }>(
+  states: ReadonlyArray<T>,
+  obstacles: ReadonlyArray<ObstacleOBB>,
+  bodyRadius = CHARACTER_OBSTACLE_RADIUS,
+): T[] {
+  if (states.length === 0 || obstacles.length === 0) return states.map(s => ({ ...s }));
+
+  const resolved = states.map(s => ({ ...s }));
+
+  for (let i = 0; i < resolved.length; i++) {
+    const st = resolved[i]!;
+    // Carried or elevated characters (e.g. perched high above ground) aren't blocked by floor props
+    if (st.action === "carried" || st.y > 1.2) continue;
+
+    if (!isPointColliding(st.x, st.z, obstacles, bodyRadius)) continue;
+
+    const origX = st.x;
+    const origZ = st.z;
+
+    // Stage 1: Fast local push-out (up to 4 passes)
+    for (let pass = 0; pass < 4; pass++) {
+      let moved = false;
+      for (const ob of obstacles) {
+        const [lx, lz] = invRotXZ(st.x - ob.cx, st.z - ob.cz, ob.rotY);
+        const limX = ob.hx + bodyRadius;
+        const limZ = ob.hz + bodyRadius;
+        if (Math.abs(lx) >= limX || Math.abs(lz) >= limZ) continue;
+
+        const penX = limX - Math.abs(lx);
+        const penZ = limZ - Math.abs(lz);
+        const EPS = 0.05;
+        let pushLx = 0;
+        let pushLz = 0;
+        if (penZ <= penX + 0.18) {
+          const signZ = lz >= -0.05 ? 1 : -1;
+          pushLz = signZ * (penZ + EPS);
+        } else {
+          const signX = lx >= 0 ? 1 : -1;
+          pushLx = signX * (penX + EPS);
+        }
+        const [wx, wz] = rotXZ(pushLx, pushLz, ob.rotY);
+        st.x += wx;
+        st.z += wz;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+
+    // Stage 2: If still colliding (pinched between 2+ tight obstacles), find the nearest guaranteed-free spot
+    if (isPointColliding(st.x, st.z, obstacles, bodyRadius)) {
+      let bestX = st.x;
+      let bestZ = st.z;
+      let bestScore = Infinity;
+
+      for (let ring = 1; ring <= 16; ring++) {
+        const r = ring * 0.35;
+        for (let k = 0; k < 16; k++) {
+          const ang = (k * Math.PI * 2) / 16;
+          const cx = origX + Math.cos(ang) * r;
+          const cz = origZ + Math.sin(ang) * r;
+          if (isPointColliding(cx, cz, obstacles, bodyRadius)) continue;
+          // Prefer stepping slightly forward (+Z, toward camera/foreground) rather than behind opaque walls (-Z)
+          const behindPenalty = cz < origZ ? (origZ - cz) * 0.45 : 0;
+          const score = r + behindPenalty;
+          if (score < bestScore) {
+            bestScore = score;
+            bestX = cx;
+            bestZ = cz;
+          }
+        }
+        if (bestScore < Infinity) break;
+      }
+
+      st.x = bestX;
+      st.z = bestZ;
+    }
+  }
+
+  return resolved;
+}

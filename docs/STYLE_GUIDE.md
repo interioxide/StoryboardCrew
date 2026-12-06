@@ -21,14 +21,18 @@ Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/
 ## 3. Motion & Easing
 - **Do:** Use `ease_in`, `ease_out`, `ease_in_out`, `back`, `elastic`, or `bounce` (`remotion/lib/easing.ts`). Move heads, hands, and props along gentle arcs (`arcPoint`).
 - **Don't:** **Linear motion is banned** unless explicitly flagged `{ mechanical: true }` (e.g., spinning gears or conveyor belts).
-- **Timing Rhythm (at 24 fps, scaled automatically to 30 fps):**
-  - Anticipation: `3–6f` · Action: `2–6f` · Overshoot/settle: `4–8f` · Text pop: `7f` (`0 → 110% → 100%`) · Transitions: `≤ 10f`.
+- **Timing Rhythm (`timing_frames`, at 30 fps = `canvas.fps`; older bibles with `timing_frames_at_24fps` still load as 24 fps):**
+  - Anticipation: `4–8f` · Action: `3–8f` · Overshoot/settle: `5–10f` · Text pop: `9f` (`0 → 110% → 100%`) · Transitions: `≤ 12f`.
 - **Alive Layer:** When the optional host appears, blinks (`2–5s` + 15% double blink), breathing (`1.5% / 3.5s`), eye darts (`1.5–4s`), moving holds (`max_static_s = 1.0s`), and 2–3 frame secondary-chain lag are always on unless `[freeze]`.
 
 ## 4. Pacing & Camera
 - Visual change every **1.5–3.0 s** (cut, camera move, reveal, or caption beat).
 - Motion active on **Frame 1** of the hook (`≤ 2 s`); include a mid-video **re-hook at 40–55%**.
-- **Camera Rate Limit:** Maximum **2** `shake` or `whip_pan` moves per 10 seconds (`rateLimitCameraEvents`).
+- **Shots (reference camera style):** shots average **2.5–3.5 s** (`pacing.shot_avg_s`); one moving shot may run up to **13 s** (`shot_max_s`) while characters act in it; a static shot never runs past 3 s. About **6** camera moves per video (`camera.max_move_kinds_per_video`): ground follow, drone glide, slow push-in, slow orbit, pull-back, prop close-up.
+- **Push speed:** push-ins grow the subject **8 %/s** steadily; the final reveal push **20 %/s** (`camera.push_speed_pct_per_s`, `"pushSpeed": "payoff"`).
+- **Low, wide camera:** eye-level moves sit at chest height (`camera.eye_level_height`, 1.7) with a lens **8°** wider (`camera.fov_widen_deg`). No lens punch-in on stressed words (`camera.emphasis_punch: false`).
+- **Cuts:** hard cuts by default; at most **2** soft transitions per video (`pacing.max_soft_transitions`), dissolves for time or place jumps.
+- **Camera Rate Limit:** Maximum **1** `shake` or `whip_pan` per 10 seconds, on real impacts only (`camera.max_shakes_or_whips_per_10s`, `rateLimitCameraEvents`); `camera.impact_moves` are warned on.
 - **Accessibility:** Maximum **3** flashes per second (`maxFlashesInAnySecond`).
 
 ## 5. Captions & Audio

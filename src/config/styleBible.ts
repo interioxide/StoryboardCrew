@@ -35,9 +35,9 @@ export function loadStyleBible(path: string, bypassCache = false): StyleBible {
   return r.data;
 }
 
-/** Convert a 24fps frame count from the style bible to any target export fps (e.g. 30fps). */
-export function framesAtFps(framesAt24: number, targetFps: number, baseFps = 24): number {
-  return Math.max(1, Math.round((framesAt24 * targetFps) / baseFps));
+/** Convert a style-bible frame count (written at `baseFps`, the bible's canvas.fps) to any target fps. */
+export function framesAtFps(frames: number, targetFps: number, baseFps = 30): number {
+  return Math.max(1, Math.round((frames * targetFps) / baseFps));
 }
 
 /** Pixel boundaries of the UI-free safe content box derived from style_bible.yaml. */
@@ -58,7 +58,6 @@ export type FormatStyle = {
   headline_band: { y: [number, number] };
   stage: Region;
   content?: Region;
-  mascot?: { left: number; top: number; size: number };
   hook_max_seconds: number;
 };
 
@@ -70,8 +69,6 @@ export const LANDSCAPE_DEFAULTS: FormatStyle = {
   captions: { position_y_pct: 0.86, band_height_px: 130 },
   headline_band: { y: [60, 220] },
   stage: { top: 0, left: 0, width: 1920, height: 1080 },
-  // 300 px mascot, 20 px above the caption band
-  mascot: { left: 1450, top: 544, size: 300 },
   hook_max_seconds: 5,
 };
 
@@ -97,7 +94,6 @@ export function formatStyle(sb: StyleBible, f: VideoFormat): FormatStyle {
     headline_band: { y: o.headline_band?.y ?? d.headline_band.y },
     stage: { ...d.stage, ...o.stage },
     ...(o.content ? { content: { top: 0, left: 0, width: 0, height: 0, ...o.content } } : {}),
-    mascot: { ...d.mascot!, ...o.mascot },
     hook_max_seconds: o.hook_max_seconds ?? d.hook_max_seconds,
   };
 }

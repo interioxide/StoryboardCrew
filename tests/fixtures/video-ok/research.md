@@ -1,5 +1,35 @@
 # Research: The Great Fire of London
 
+## Angle candidates
+Covered angle: A fire started in a bakery in 1666 and burned much of London.
+
+### A1: A hesitant Lord Mayor and a timber city turned a bakery fire into a four-day disaster. (recommended)
+Lens: root cause
+Questions:
+- Why did one bakery fire spread so fast?
+- Why didn't anyone stop it early?
+- How much of the city did it destroy?
+Scores: Curiosity 5, Audience 4, Information 5, Freshness 4 = 18
+Why: Everyone knows the fire; few know it was stoppable.
+
+### A2: The fire's official death toll was tiny, and historians doubt it.
+Lens: then-vs-now/myth
+Questions:
+- How many people really died?
+- Why was the count so low?
+- What do historians think now?
+Scores: Curiosity 4, Audience 3, Information 2, Freshness 5 = 14
+Why: Strong twist, but sources disagree and can't pay it off.
+
+### A3: 13,200 homes burned, and London rebuilt in brick.
+Lens: price/scale
+Questions:
+- How many homes were lost?
+- What did it cost to rebuild?
+- What changed in how London was built?
+Scores: Curiosity 3, Audience 3, Information 4, Freshness 2 = 12
+Why: Solid numbers, but close to the covered angle.
+
 ## Angle
 The fire was not unstoppable: a hesitant Lord Mayor and a timber city turned a bakery fire into a four-day disaster.
 

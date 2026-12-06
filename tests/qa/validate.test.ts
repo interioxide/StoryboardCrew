@@ -34,7 +34,7 @@ function sampleInputs() {
       { id: "s2", role: "body", template: "stat-pop", pose: "talking", templateProps: {}, bgColor: "#222", startFrame: 75, durationFrames: 825, audioSrc: "voice/s2.wav", audioFrames: 800, words: [], pages: Array.from({ length: 12 }, (_, i) => ({ startMs: i * 2200, endMs: (i + 1) * 2200, words: [{ text: "word", startMs: i * 2200, endMs: i * 2200 + 300 }] })), revealFrames: [3], mouth: [], scene3d: { ground: { kind: "cobble" }, lighting: "day", camera: "orbit-left", props: [], setPieces: [] }, characters: [], rehook: true },
     ],
     sfx: [], music: null, sfxVolume: 0.5,
-    style: { palette: ["#FFD84D"], mascotColor: "#FF6B4A", textColor: "#F7F4EC", textOutline: "#121318", musicVolume: 0.12, sfxVolume: 0.5 },
+    style: { palette: ["#FFD84D"], textColor: "#F7F4EC", textOutline: "#121318", musicVolume: 0.12, sfxVolume: 0.5 },
     thumbnailText: "SELF HEALING?", tightenedPercent: 0,
   };
   return {

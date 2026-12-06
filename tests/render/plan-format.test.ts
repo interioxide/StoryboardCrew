@@ -42,7 +42,6 @@ test("landscape layout is pinned", () => {
     headline: { top: 60, left: 77, width: 1766, height: 160 },
     stage: { top: 0, left: 0, width: 1920, height: 1080 },
     content: { top: 54, left: 77, width: 1766, height: 745 },
-    mascot: { left: 1450, top: 544, size: 300 },
     captions: { top: 864, left: 77, right: 77, height: 130 },
     scrim: true,
   });

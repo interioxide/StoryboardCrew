@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { evaluateActor3d } from "../../remotion/lib/actor3d.js";
-import { camera3dPose } from "../../remotion/lib/camera3d.js";
-import type { CharacterSpec } from "../../src/script/scriptJson.js";
+import { activeShot, camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
+import { Camera3dSchema, Scene3dSchema, type CharacterSpec, type Scene3dSpec } from "../../src/script/scriptJson.js";
 
 const baseChar: CharacterSpec = {
   id: "hero",
@@ -444,4 +444,110 @@ test("drone aerial camera presets produce high-altitude flight paths and pass sc
   expect(rv0.pos[1]).toBeGreaterThan(15);
   expect(rv1.pos[1]).toBeLessThan(rv0.pos[1] - 4);
   expect(rv1.lookAt[1]).toBeLessThan(rv0.lookAt[1] - 3);
+});
+
+test("cinematic macro, speed-ramp, window, and abyss cameras behave as designed", () => {
+  const cams = [
+    "ground-skim",
+    "macro-prop-orbit",
+    "fly-in-arrive",
+    "window-push-through",
+    "abyss-tilt-down",
+  ] as const;
+
+  for (const cam of cams) {
+    expect(Camera3dSchema.safeParse(cam).success).toBe(true);
+    for (const orientation of ["portrait", "landscape"] as const) {
+      for (const frame of [0, 45, 90]) {
+        const pose = camera3dPose(cam, frame, 91, 0, {
+          orientation,
+          targetPos: [0.5, 0, -1],
+          focusPoint: [0.8, 0.5, -0.4],
+          focusSize: 1.0,
+          focusRotY: 0,
+          minDistance: 6,
+          handheld: 0,
+        });
+        expect(pose.pos.every(Number.isFinite)).toBe(true);
+        expect(pose.lookAt.every(Number.isFinite)).toBe(true);
+        expect(Number.isFinite(pose.fov)).toBe(true);
+        expect(Number.isFinite(pose.roll)).toBe(true);
+      }
+    }
+  }
+
+  // ground-skim stays inches off the ground and glides forward along the focus ray
+  const gs0 = camera3dPose("ground-skim", 0, 91, 0, { focusPoint: [0, 0.4, -1], handheld: 0 });
+  const gs1 = camera3dPose("ground-skim", 90, 91, 0, { focusPoint: [0, 0.4, -1], handheld: 0 });
+  expect(gs0.pos[1]).toBeLessThan(0.7);
+  expect(gs1.pos[1]).toBeLessThan(0.7);
+  expect(gs1.pos[2]).toBeLessThan(gs0.pos[2] - 3.5);
+
+  // macro-prop-orbit sweeps horizontally around focusPoint and pushes slightly closer
+  const mp0 = camera3dPose("macro-prop-orbit", 0, 91, 0, { focusPoint: [1, 0.8, -0.5], focusSize: 0.9, handheld: 0 });
+  const mp1 = camera3dPose("macro-prop-orbit", 90, 91, 0, { focusPoint: [1, 0.8, -0.5], focusSize: 0.9, handheld: 0 });
+  expect(mp0.pos[0]).toBeLessThan(1);
+  expect(mp1.pos[0]).toBeGreaterThan(1);
+  expect(mp0.lookAt).toEqual([1, 0.8, -0.5]);
+
+  // fly-in-arrive uses exponential speed-ramp (>60% of z-travel in first 35% of frames) and narrows FOV
+  const fi0 = camera3dPose("fly-in-arrive", 0, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const fiEarly = camera3dPose("fly-in-arrive", 32, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const fi1 = camera3dPose("fly-in-arrive", 90, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const totalDz = fi0.pos[2] - fi1.pos[2];
+  const earlyDz = fi0.pos[2] - fiEarly.pos[2];
+  expect(earlyDz / totalDz).toBeGreaterThan(0.65);
+  expect(fi1.fov).toBeLessThan(fi0.fov - 8);
+
+  // window-push-through advances linearly forward into interior framing
+  const wp0 = camera3dPose("window-push-through", 0, 91, 0, { targetPos: [0, 0, -1], handheld: 0 });
+  const wp1 = camera3dPose("window-push-through", 90, 91, 0, { targetPos: [0, 0, -1], handheld: 0 });
+  expect(wp1.pos[2]).toBeLessThan(wp0.pos[2] - 4.5);
+
+  // abyss-tilt-down holds until p=0.35 then tilts lookAt.y steeply downward
+  const ab0 = camera3dPose("abyss-tilt-down", 0, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const abHold = camera3dPose("abyss-tilt-down", 25, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const ab1 = camera3dPose("abyss-tilt-down", 90, 91, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  expect(abHold.lookAt[1]).toBeCloseTo(ab0.lookAt[1], 3);
+  expect(ab1.lookAt[1]).toBeLessThan(ab0.lookAt[1] - 5);
+});
+
+test("setPieceFocus computes world-space bounds and activeShot propagates focusSetPiece", () => {
+  const parsed = Scene3dSchema.parse({
+    camera: "ground-skim",
+    focusSetPiece: "hero-rail",
+    shots: [
+      { atPct: 0.5, camera: "macro-prop-orbit", focusSetPiece: "golden-coin" },
+    ],
+    setPieces: [
+      {
+        name: "hero-rail",
+        pos: [1, 0, -2],
+        parts: [{ shape: "box", size: [0.4, 0.3, 4.0], pos: [0, 0.15, 0], color: "#888888" }],
+      },
+      {
+        name: "golden-coin",
+        pos: [-1, 0.5, 0],
+        scale: 2,
+        rotY: Math.PI / 2,
+        parts: [{ shape: "cylinder", size: [0.6, 0.1, 0.6], pos: [0, 0.5, 0], color: "#E5A932" }],
+      },
+    ],
+  }) as Scene3dSpec;
+
+  const railFocus = setPieceFocus(parsed.setPieces, "hero-rail");
+  expect(railFocus).toBeDefined();
+  expect(railFocus!.point[0]).toBeCloseTo(1, 3);
+  expect(railFocus!.point[1]).toBeCloseTo(0.15, 3);
+  expect(railFocus!.point[2]).toBeCloseTo(-2, 3);
+  expect(railFocus!.size).toBeCloseTo(4.0, 3);
+
+  const coinFocus = setPieceFocus(parsed.setPieces, "golden-coin");
+  expect(coinFocus).toBeDefined();
+  expect(coinFocus!.point[1]).toBeCloseTo(1.5, 3);
+  expect(coinFocus!.rotY).toBeCloseTo(Math.PI / 2, 3);
+  expect(setPieceFocus(parsed.setPieces, "missing")).toBeUndefined();
+
+  expect(activeShot(parsed, 0.1).focusSetPiece).toBe("hero-rail");
+  expect(activeShot(parsed, 0.7).focusSetPiece).toBe("golden-coin");
 });

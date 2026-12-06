@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration } from "../../src/script/checks.js";
+import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration, scriptClarityWarnings } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
@@ -85,6 +85,44 @@ test("merging two beats into one scene is fine", () => {
     j.scenes[2].sources = [...j.scenes[2].sources, ...j.scenes[3].sources];
     j.scenes.splice(3, 1);
   })).toEqual([]);
+});
+
+test("scriptClarityWarnings flags run-on sentences, multi-date cramming, dense beats, and meta-filler", () => {
+  const clean = draftMd();
+  expect(scriptClarityWarnings(clean)).toEqual([]);
+
+  const noisy: ParsedScript = {
+    ...clean,
+    beats: [
+      {
+        id: "b1",
+        text: "Here's the crazy part: in 221 AD, after March 25 and before 274 AD, Emperor Aurelian created a huge solar festival in Rome that nobody really expected to collide with early Christian calendar math so quickly across the entire Mediterranean world.",
+        sources: ["https://example.com"],
+      },
+    ],
+  };
+  const warns = scriptClarityWarnings(noisy);
+  expect(warns.some(w => /word sentence/i.test(w))).toBe(true);
+  expect(warns.some(w => /dates\/years/i.test(w))).toBe(true);
+  expect(warns.some(w => /meta-filler/i.test(w))).toBe(true);
+});
+test("scriptClarityWarnings flags technical jargon and acronym cramming", () => {
+  const clean = draftMd();
+  const jargony: ParsedScript = {
+    ...clean,
+    hook: "How quantitative easing changed the world.",
+    beats: [
+      {
+        id: "b1",
+        text: "The central bank shifted monetary policy overnight. Meanwhile the IMF, WTO, and ECB argued over rules.",
+        sources: ["https://example.com"],
+      },
+    ],
+  };
+  const warns = scriptClarityWarnings(jargony);
+  expect(warns.some(w => /hook uses technical\/academic jargon.*quantitative easing/i.test(w))).toBe(true);
+  expect(warns.some(w => /beat b1 uses technical\/academic jargon.*monetary policy/i.test(w))).toBe(true);
+  expect(warns.some(w => /packs 3 acronyms/i.test(w))).toBe(true);
 });
 test("unknown template fails", () => has(jsonErrs(j => { j.scenes[1].template = "spinning-globe"; }), /spinning-globe/));
 test("unknown pose fails", () => has(jsonErrs(j => { j.scenes[1].pose = "dancing"; }), /dancing/));
@@ -246,16 +284,47 @@ test("prop-ecu needs focusDressing pointing at a dressing item", () => {
   expect(jsonErrs(j => set(j, { focusDressing: 0 })).filter(e => /focusDressing/.test(e))).toEqual([]);
 });
 
-test("sceneWarnings flags a 3D scene that holds one shot for more than 3 s", async () => {
+test("sceneWarnings: a long shot is fine while the camera moves; a static one over 3 s and one past shot_max_s are flagged", async () => {
   const { sceneWarnings } = await import("../../src/script/checks.js");
   const j = okJson();
   const s = j.scenes.find((x: any) => x.role === "body");
-  s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in" };
+  const mine = (w: string[]) => w.filter(m => m.startsWith(`scene ${s.id}:`) && /shot \d/.test(m));
+  s.scene3d = { enclosure: { type: "open" }, lighting: "day", camera: "dolly-in" };
   s.narration = Array.from({ length: 18 }, (_, i) => `word${i}`).join(" "); // 18 words / 3 wps = 6 s
-  const w = sceneWarnings(j, { wordsPerSecond: 3 });
-  expect(w).toContainEqual(`scene ${s.id}: 6.0s with no shot change (target ≤ 3s)`);
-  s.narration = "one two three four five six"; // 2 s
-  expect(sceneWarnings(j, { wordsPerSecond: 3 }).filter(m => m.startsWith(`scene ${s.id}:`) && /shot change/.test(m))).toEqual([]);
+  expect(mine(sceneWarnings(j, { wordsPerSecond: 3 }))).toEqual([]);
+  s.scene3d.camera = "static";
+  expect(mine(sceneWarnings(j, { wordsPerSecond: 3 }))).toEqual([
+    `scene ${s.id}: shot 0 holds a static camera for 6.0s; a shot over 3s needs a moving camera (dolly-in, orbit, follow-actor)`,
+  ]);
+  s.scene3d.camera = "dolly-in";
+  s.narration = Array.from({ length: 45 }, (_, i) => `w${i}`).join(" "); // 15 s
+  expect(mine(sceneWarnings(j, { wordsPerSecond: 3 }))).toEqual([`scene ${s.id}: shot 0 runs 15.0s (max 13s); add a cut`]);
+});
+
+test("sceneWarnings: average shot length, camera move kinds, impact moves and soft transitions", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const bodies = j.scenes.filter((x: any) => x.role === "body");
+  const video = (w: string[]) => w.filter(m => m.startsWith("video:"));
+  for (const b of bodies) {
+    b.narration = Array.from({ length: 9 }, (_, i) => `w${i}`).join(" "); // 3 s each
+    b.scene3d = { enclosure: { type: "open" }, lighting: "day", camera: "dolly-in" };
+    delete b.transition;
+  }
+  const pacing = { shot_avg_s: [2.5, 3.5] as [number, number], shot_max_s: 13, max_soft_transitions: 1 };
+  const camera = { max_move_kinds_per_video: 2, impact_moves: ["crash-zoom"] };
+  bodies[0].scene3d.shots = [{ atWord: 1, camera: "orbit-left" }, { atWord: 2, camera: "crash-zoom" }, { atWord: 3, camera: "two-shot" }, { atWord: 4, camera: "follow-actor" }];
+  bodies[0].transition = "light_leak";
+  bodies[1].transition = "iris";
+  const w = sceneWarnings(j, { wordsPerSecond: 3, pacing, camera });
+  expect(w).toContainEqual(`scene ${bodies[0].id}: camera crash-zoom is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
+  expect(video(w).some(m => /different camera moves .*keep to 2 or fewer/.test(m))).toBe(true);
+  expect(video(w).some(m => /2 soft transitions .*at most 1 dissolves/.test(m))).toBe(true);
+  bodies[1].transition = "smash_cut";
+  expect(video(sceneWarnings(j, { wordsPerSecond: 3, pacing, camera })).some(m => /soft transitions/.test(m))).toBe(false);
+  // Many tiny shots: the average drops below the range.
+  for (const b of bodies) b.scene3d.shots = [{ atWord: 2, camera: "dolly-in" }, { atWord: 4, camera: "dolly-in" }, { atWord: 6, camera: "dolly-in" }];
+  expect(video(sceneWarnings(j, { wordsPerSecond: 3, pacing, camera })).some(m => /shots average \d\.\ds \(target 2\.5–3\.5s\); use fewer cuts/.test(m))).toBe(true);
 });
 
 test("sceneWarnings flags wide orbits in single-wall indoor sets", async () => {
@@ -296,16 +365,16 @@ test("sceneWarnings flags cramped character spacing in orbit camera scenes", asy
   expect(sceneWarnings(j).filter(w => w.includes("orbit camera with"))).toEqual([]);
 });
 
-test("the shot-length warning measures the longest shot once a scene has cuts", async () => {
+test("the shot-length rules measure each shot once a scene has cuts", async () => {
   const { sceneWarnings } = await import("../../src/script/checks.js");
   const j = okJson();
   const s = j.scenes.find((x: any) => x.role === "body");
   s.narration = Array.from({ length: 18 }, (_, i) => `w${i}`).join(" "); // 6 s at 3 wps
-  const shotWarn = () => sceneWarnings(j, { wordsPerSecond: 3 }).filter(m => m.startsWith(`scene ${s.id}:`) && /shot change/.test(m));
+  const shotWarn = () => sceneWarnings(j, { wordsPerSecond: 3 }).filter(m => m.startsWith(`scene ${s.id}:`) && /shot \d/.test(m));
   s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", shots: [{ atPct: 0.5, camera: "static" }] };
   expect(shotWarn()).toEqual([]);
-  s.scene3d.shots = [{ atWord: 3, camera: "static" }]; // cut at 1 s → second shot 5 s
-  expect(shotWarn()).toEqual([`scene ${s.id}: 5.0s with no shot change (target ≤ 3s)`]);
+  s.scene3d.shots = [{ atWord: 3, camera: "static" }]; // cut at 1 s → static second shot runs 5 s
+  expect(shotWarn()).toEqual([`scene ${s.id}: shot 1 holds a static camera for 5.0s; a shot over 3s needs a moving camera (dolly-in, orbit, follow-actor)`]);
 });
 
 test("a shot's followTarget must name a character in the scene", () => {
@@ -390,4 +459,24 @@ test("modular scene3d accepts ground, water, enclosure, backdrop, weather, envPa
       })),
     };
   })).toEqual([]);
+});
+
+test("scriptClarityWarnings flags run-on sentences, multi-date cramming, dense beats, and meta-filler", () => {
+  const clean = draftMd();
+  expect(scriptClarityWarnings(clean)).toEqual([]);
+
+  const noisy: ParsedScript = {
+    ...clean,
+    beats: [
+      {
+        id: "b1",
+        text: "Here's the crazy part: in 221 AD, after March 25 and before 274 AD, Emperor Aurelian created a huge solar festival in Rome that nobody really expected to collide with early Christian calendar math so quickly across the entire Mediterranean world.",
+        sources: ["https://example.com"],
+      },
+    ],
+  };
+  const warns = scriptClarityWarnings(noisy);
+  expect(warns.some(w => /word sentence/i.test(w))).toBe(true);
+  expect(warns.some(w => /dates\/years/i.test(w))).toBe(true);
+  expect(warns.some(w => /meta-filler/i.test(w))).toBe(true);
 });

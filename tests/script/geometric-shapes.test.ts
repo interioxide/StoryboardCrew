@@ -72,8 +72,34 @@ describe("2D character geometric shape engine", () => {
 });
 
 describe("3D SetPiece geometric shape & material engine", () => {
-  it("supports all 21 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
-    expect(SET_PIECE_SHAPES).toHaveLength(21);
+  it("supports all 23 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
+    expect(SET_PIECE_SHAPES).toHaveLength(23);
+
+    const bspSeal = SetPiecePartSchema.parse({
+      shape: "seal",
+      size: [0.92, 0.92, 0.08],
+      pos: [0, 2.95, 0.26],
+      color: "#E9C46A",
+      material: "metal",
+      sealMotif: "bsp",
+      sealAccent: "#1B365D",
+      text: "BANGKO SENTRAL NG PILIPINAS",
+      sealSubtitle: "1993",
+    });
+    expect(bspSeal.sealMotif).toBe("bsp");
+    expect(bspSeal.sealAccent).toBe("#1B365D");
+
+    const romanCoin = SetPiecePartSchema.parse({
+      shape: "coin",
+      size: [1.18, 1.18, 0.12],
+      pos: [0, 1.85, 0],
+      color: "#D9A438",
+      material: "metal",
+      coinMotif: "sol-invictus",
+      text: "SOLI INVICTO COMITI",
+      inkOutline: false,
+    });
+    expect(romanCoin.coinMotif).toBe("sol-invictus");
 
     const roundedCrate = SetPiecePartSchema.parse({
       shape: "rounded-box",
@@ -180,8 +206,8 @@ describe("3D SetPiece geometric shape & material engine", () => {
     expect(pikeRow.repeat?.count).toBe(5);
   });
 
-  it("validates all 11 3D VFX kinds including modular particles and musical-notes, resolves vfx.atWord to atPct, and supports lightning/sparks in scene.fx", () => {
-    expect(VFX_3D_KINDS).toHaveLength(11);
+  it("validates all 15 3D VFX kinds including modular particles, musical-notes, mushroom-cloud, ground-cracks, debris-burst, and smoke-trails, resolves vfx.atWord to atPct, and supports lightning/sparks in scene.fx", () => {
+    expect(VFX_3D_KINDS).toHaveLength(15);
     for (const kind of VFX_3D_KINDS) {
       const parsed = Vfx3dSchema.parse({ kind, pos: [1.5, 0.8, -2.0], atWord: 2, scale: 1.2 });
       expect(parsed.kind).toBe(kind);

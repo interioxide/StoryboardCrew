@@ -10,7 +10,7 @@ const range = z
 
 const text = z.string().trim().min(1);
 
-export const OUTRO_STYLES = ["pill", "logo", "host"] as const;
+export const OUTRO_STYLES = ["pill", "logo"] as const;
 
 export const VOICE_ENGINES = ["kokoro", "edge-tts", "elevenlabs"] as const;
 
@@ -34,11 +34,9 @@ export const ChannelSchema = z.object({
     outroLine: text,
     hashtagsAlways: z.array(z.string().regex(/^#\S+$/, "hashtags must start with # and have no spaces")),
   }),
-  mascot: z.object({
-    name: text,
+  narrator: z.object({
     personality: text,
     speakingStyle: text,
-    narration: z.enum(["in-character", "narrator"]),
     catchphrases: z.array(text),
     avoid: z.array(text),
     poses: z.array(text).min(1),
@@ -52,8 +50,47 @@ export const ChannelSchema = z.object({
     narrationMaxSeconds: z.number().positive(),
     words: range,
   }),
+  /**
+   * Whose everyday life the stories are told through: the researcher converts foreign amounts into
+   * this currency and finds local comparisons; the scriptwriter adds a "what this means for us" beat.
+   */
+  audienceLens: z
+    .object({
+      /** The audience's home country or region, e.g. "Philippines". */
+      region: text,
+      currency: z.object({
+        /** ISO 4217 code, e.g. "PHP". */
+        code: z.string().regex(/^[A-Z]{3}$/, "currency code must be 3 capital letters (ISO 4217)"),
+        /** Symbol written in scripts, e.g. "₱". */
+        symbol: text,
+      }),
+      /** Everyday things to compare big numbers against (the researcher looks up current prices). */
+      everydayComparisons: z.array(text).default([]),
+    })
+    .optional(),
+  /** Calls to action the scriptwriter builds into the narration (a `Cta: comment` beat). */
+  cta: z
+    .object({
+      /** Long-form: one beat that asks viewers a question to answer in the comments. */
+      commentPrompt: z.boolean().default(true),
+      /** Words on the comment card drawn over a comment beat, in the channel's language. */
+      commentLabel: text.default("Comment below"),
+    })
+    .prefault({}),
+  /** Small "Source: <publisher>" credit drawn on scenes that show data (charts, number cards, number pops). Hidden by default. */
+  sourceCredit: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** The word before the publisher, in the channel's language. */
+      label: text.default("Source"),
+    })
+    .prefault({}),
   style: StyleSchema.prefault({}),
-  /** The closing scene's look: "pill" (big + Follow pill), "logo" (logo reveal), "host" (the channel's host waves goodbye). */
+  /** On-screen layers: "full" (title card, on-screen items, source line, watermark) or "captions-only" (only the captions over the picture). */
+  overlays: z.enum(["full", "captions-only"]).default("full"),
+  /** How a 9:16 video ends: "outro" (spoken outro over the follow card) or "payoff" (end on the last payoff shot: no outro, no card). 16:9 always uses "outro". */
+  ending: z.enum(["outro", "payoff"]).default("outro"),
+  /** The closing scene's look: "pill" (big + Follow pill) or "logo" (logo reveal). */
   outro: z
     .object({
       style: z.enum(OUTRO_STYLES).default("pill"),

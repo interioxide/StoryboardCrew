@@ -29,11 +29,11 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
   const b = loadVideoChannel(dir);
   const ch = b.channel;
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
-  const plan = buildPlan(script, ch.style, audio, null, {}, ch.channel.name, b.styleBible, b.host, { ...ch.outro, tagline: ch.channel.tagline });
+  const plan = buildPlan({ ...script, overlays: script.overlays ?? ch.overlays, ending: script.ending ?? ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled });
 
   const pubDir = join(stillsDir, "_public");
   mkdirSync(pubDir, { recursive: true });
-  if (b.logoPath && existsSync(b.logoPath)) {
+  if (!(script.hideWatermark && script.hideOutroLogo) && b.logoPath && existsSync(b.logoPath)) {
     copyFileSync(b.logoPath, join(pubDir, "logo.png"));
     plan.channelLogo = "logo.png";
   }

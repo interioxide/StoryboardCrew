@@ -42,13 +42,22 @@ export type Camera3dOptions = {
   focusRotY?: number;
   /** Optional 0..1 decaying impact jolt triggered by 3D VFX bursts (explosion, lightning, shockwave). */
   impactJolt?: number;
+  /** Push-in moves (dolly-in, low-angle-push, close-up-push) grow the subject by this fraction per second at a steady speed. Unset: the fixed eased travel. */
+  pushRate?: number;
+  /** Eye-level moves keep the lens at or below this height (a low camera). */
+  eyeLevel?: number;
+  /** Degrees added to the lens of character shots (not exact or aerial cameras). */
+  fovWiden?: number;
 };
 
 /** Eye height of a standing 2D character (hips 0.92 + head 1.1 + eyes 0.46). */
 export const EYE_HEIGHT = 2.45;
 
 /** Cameras with exact framing: no portrait pull-back, shot scaling or portrait look offset. */
-const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>(["pov", "top-down", "foreground-ots", "prop-ecu"]);
+const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "pov", "top-down", "foreground-ots", "prop-ecu",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
+]);
 
 /** High-altitude aerial cameras that preserve wide establishing framing instead of tight character auto-framing. */
 const AERIAL_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -66,6 +75,24 @@ const smootherstep = (t: number) => {
 };
 /** Strong S-curve ease-in-out with minimal linear carry so camera accelerates and settles instead of sliding linearly. */
 const cinemaGlide = (p: number) => 0.12 * clamp01(p) + 0.88 * smootherstep(p);
+/** Near-constant speed with soft ends, for long steady pushes. */
+const steadyGlide = (p: number) => 0.75 * clamp01(p) + 0.25 * smootherstep(p);
+/**
+ * Camera-to-subject distance along a push: the subject grows by `rate` per second (linear in size), from `d0`.
+ * Travel = d0 − d0 / (1 + rate × seconds), covered with a steady ease.
+ */
+function pushDistance(d0: number, p: number, seconds: number, rate: number): number {
+  const growth = Math.min(3, 1 + Math.max(0, rate) * Math.max(0, seconds));
+  return d0 - (d0 - d0 / growth) * steadyGlide(p);
+}
+/** Moves held at eye level when `eyeLevel` is set (moves with their own deliberate height are left alone). */
+const EYE_LEVEL = new Set<Scene3dSpec["camera"]>([
+  "dolly-in", "static", "two-shot", "follow-actor", "chase-actor", "side-track",
+  "pan-left", "pan-right", "orbit-left", "orbit-right", "arc-push",
+]);
+
+/** Exponential speed-ramp arrival: covers ~75% of travel quickly, then smoothly brakes into the hero frame. */
+const speedRamp = (p: number) => 1 - Math.pow(1 - clamp01(p), 3.4);
 
 const SHOT_ADJUST: Record<NonNullable<Scene3dSpec["shot"]>, { distScale: number; fovDelta: number }> = {
   ECU: { distScale: 0.58, fovDelta: -10 },
@@ -174,13 +201,15 @@ export function camera3dPose(
   let fov = 46;
   let roll = 0;
   const [cx, , cz] = opts.subject ?? [0, 0, -0.5];
+  const shotSeconds = Math.max(1, durationFrames - 1) / fps;
+  const push = opts.pushRate !== undefined ? (d0: number) => pushDistance(d0, p, shotSeconds, opts.pushRate!) : undefined;
   const deg = Math.PI / 180;
   /** Camera on a circle around the subject: yaw 0 = in front (+z). */
   const around = (yaw: number, r: number, h: number): [number, number, number] => [cx + Math.sin(yaw) * r, h, cz + Math.cos(yaw) * r];
 
   switch (camera) {
     case "dolly-in":
-      pos = [0, 3.05 - glide * 0.15, 15.2 - glide * 3.0];
+      pos = [0, 3.05 - glide * 0.15, push !== undefined ? -0.5 + push(15.7) : 15.2 - glide * 3.0];
       lookAt = [0, 2.0, -0.5];
       fov = 46;
       break;
@@ -368,7 +397,7 @@ export function camera3dPose(
       roll = 0.014 * Math.sin(p * Math.PI);
       break;
     case "low-angle-push":
-      pos = [0, 1.48, 13.8 - glide * 2.6];
+      pos = [0, 1.48, push !== undefined ? -0.5 + push(14.3) : 13.8 - glide * 2.6];
       lookAt = [0, 2.55, -0.5];
       fov = 46;
       break;
@@ -427,7 +456,7 @@ export function camera3dPose(
       fov = 46;
       break;
     case "close-up-push":
-      pos = [tx + 0.3 - glide * 0.3, ty + 2.35, tz + 8.8 - glide * 1.4];
+      pos = [tx + 0.3 - glide * 0.3, ty + 2.35, tz + (push !== undefined ? push(8.8) : 8.8 - glide * 1.4)];
       lookAt = [tx, ty + 1.95, tz];
       fov = 40;
       break;
@@ -481,6 +510,73 @@ export function camera3dPose(
       fov = 30;
       break;
     }
+    case "ground-skim": {
+      // Ultra-low rail/floor-skimming dolly inches off the ground looking straight into a hero prop or actor.
+      const f = opts.focusPoint ?? (opts.targetPos ? [opts.targetPos[0], 0.38, opts.targetPos[2]] : [0, 0.38, -1.5]);
+      const ry = opts.focusRotY ?? 0;
+      const dist = (portrait ? 7.6 : 6.4) - glide * 3.6;
+      const camY = Math.max(0.32, Math.min(0.68, f[1] * 0.72));
+      pos = [f[0] + Math.sin(ry) * dist, camY, f[2] + Math.cos(ry) * dist];
+      lookAt = [f[0], Math.max(0.3, f[1]), f[2]];
+      fov = 50 - glide * 4;
+      roll = Math.sin(p * Math.PI) * 0.015;
+      break;
+    }
+    case "macro-prop-orbit": {
+      // Aspect-aware hero-object orbit around a named setPiece (coin, codex lectern, calendar tablet, sundial).
+      const f = opts.focusPoint ?? [0, 1.0, 0];
+      const fitMult = portrait ? 2.65 : 1.75;
+      const baseDist = Math.max(2.6, (opts.focusSize ?? 0.9) * fitMult);
+      const d = baseDist * (1.06 - glide * 0.14);
+      const yaw = (opts.focusRotY ?? 0) - 0.32 + glide * 0.64;
+      const camY = Math.max(0.65, f[1] + baseDist * 0.22);
+      pos = [f[0] + Math.sin(yaw) * d, camY, f[2] + Math.cos(yaw) * d];
+      lookAt = f;
+      fov = 40;
+      roll = 0.014 * Math.sin(p * Math.PI);
+      break;
+    }
+    case "projectile-track": {
+      // Tight high-speed side/front chase cam locked to a moving setPiece (bullet-cam, rolling bomb, burning fuse).
+      const f = opts.focusPoint ?? [0, 0.9, 0];
+      const ry = opts.focusRotY ?? 0;
+      const dist = Math.max(1.8, (opts.focusSize ?? 0.7) * (portrait ? 2.4 : 1.75));
+      const sideAngle = ry + 0.58 - glide * 0.32;
+      const camY = Math.max(0.35, f[1] + 0.28 - glide * 0.12);
+      pos = [f[0] + Math.sin(sideAngle) * dist, camY, f[2] + Math.cos(sideAngle) * dist];
+      lookAt = [f[0] + Math.sin(ry) * 0.35, f[1], f[2] + Math.cos(ry) * 0.35];
+      fov = 52 - glide * 4;
+      roll = -0.045 * Math.sin(p * Math.PI);
+      break;
+    }
+    case "fly-in-arrive": {
+      // Speed-ramped aerial rush that accelerates across the scene and smoothly brakes into hero MS framing.
+      const ramp = speedRamp(p);
+      const [ax, , az] = opts.targetPos ?? opts.subject ?? [0, 0, 0];
+      pos = [ax - 1.2 * (1 - ramp), 6.4 - ramp * 3.85, az + 24.0 - ramp * 16.2];
+      lookAt = [ax, 1.45 + ramp * 0.55, az];
+      fov = 56 - ramp * 12;
+      roll = (1 - ramp) * -0.028;
+      break;
+    }
+    case "window-push-through": {
+      // Pushes smoothly from exterior framing straight through an opening/window into an interior hero close-up.
+      const push = 0.25 * clamp01(p) + 0.75 * smootherstep(p);
+      const [ax, , az] = opts.targetPos ?? opts.subject ?? [0, 0, 0];
+      pos = [ax, 2.25 - push * 0.2, az + 8.5 - push * 5.4];
+      lookAt = [ax, 1.95, az];
+      fov = 48 - push * 8;
+      break;
+    }
+    case "abyss-tilt-down": {
+      // Holds on a perched/elevated subject, then tilts steeply downward to reveal vertical depth below.
+      const tilt = p < 0.35 ? 0 : smootherstep((p - 0.35) / 0.65);
+      const [ax, , az] = opts.targetPos ?? opts.subject ?? [0, 0, 0];
+      pos = [ax + 2.2 - tilt * 0.8, 3.2 + tilt * 1.4, az + 5.8 - tilt * 2.2];
+      lookAt = [ax, 2.0 - tilt * 6.5, az - tilt * 2.5];
+      fov = 48 + tilt * 6;
+      break;
+    }
     case "static":
     default:
       pos = [0, 3.0, 14.2];
@@ -492,6 +588,10 @@ export function camera3dPose(
   // Apply portrait framing pullback + optional cinematic shot framing scale along the view ray.
   const exact = EXACT_CAMERAS.has(camera);
   const aerial = AERIAL_CAMERAS.has(camera);
+  // Low camera: eye-level moves sit at chest height and look slightly up at the characters.
+  if (opts.eyeLevel !== undefined && EYE_LEVEL.has(camera) && pos[1] > opts.eyeLevel) pos = [pos[0], opts.eyeLevel, pos[2]];
+  // Wider lens on character shots (the framing below moves the camera in to keep the shot size).
+  if (opts.fovWiden && !exact && !aerial) fov += opts.fovWiden;
   const shotAdj = opts.shot && !exact ? SHOT_ADJUST[opts.shot] : { distScale: 1, fovDelta: 0 };
   const combinedDist = exact ? 1 : portraitDistScale * shotAdj.distScale;
   if (portraitLookYOffset !== 0 && !aerial && !exact) {
@@ -602,6 +702,10 @@ export type ActiveShot = {
   camera: Scene3dSpec["camera"];
   shot?: Scene3dSpec["shot"];
   followTarget?: string;
+  focusSetPiece?: string;
+  pushSpeed?: "steady" | "payoff";
+  /** Smooth virtual-drone swoop from the previous shot's camera pose instead of a hard cut. */
+  smooth?: boolean;
   /** 0 = the opening shot (scene3d.camera); 1.. = scene3d.shots[index - 1]. */
   index: number;
   startPct: number;
@@ -609,17 +713,95 @@ export type ActiveShot = {
 };
 
 /**
+ * Computes world-space framing center, size, and facing for a named `setPieces` entry
+ * (used by `macro-prop-orbit` and `ground-skim`).
+ */
+export function setPieceFocus(
+  setPieces: Scene3dSpec["setPieces"] | undefined,
+  name: string | undefined,
+  tSec = 0,
+): { point: [number, number, number]; size: number; rotY: number } | undefined {
+  if (!name || !setPieces?.length) return undefined;
+  const piece = setPieces.find(sp => sp.name === name);
+  if (!piece) return undefined;
+  const sc = piece.scale ?? 1;
+  let ry = piece.rotY ?? 0;
+  let baseX = piece.pos[0];
+  let baseY = piece.pos[1];
+  let baseZ = piece.pos[2];
+  if (piece.anim && piece.anim.kind !== "none" && tSec > 0) {
+    const amp = piece.anim.amp ?? 0.35;
+    const freq = piece.anim.freq ?? 1.2;
+    const phase = piece.anim.phase ?? 0;
+    const w = tSec * freq * Math.PI * 2 + phase;
+    if (piece.anim.kind === "bob") {
+      baseY += Math.sin(w) * amp;
+    } else if (piece.anim.kind === "orbit") {
+      const rad = piece.anim.radius ?? 1.8;
+      const ang = tSec * freq + phase;
+      baseX += Math.cos(ang) * rad;
+      baseZ += Math.sin(ang) * rad * 0.72;
+      ry = Math.atan2(-Math.sin(ang) * rad, Math.cos(ang) * rad * 0.72);
+    } else if (piece.anim.kind === "flyby") {
+      baseX += Math.sin(ry) * tSec * (amp * 3 + 1.2);
+      baseZ += Math.cos(ry) * tSec * (amp * 3 + 1.2);
+      baseY += Math.sin(w) * 0.12;
+    }
+  }
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (const part of piece.parts) {
+    const [px, py, pz] = part.pos ?? [0, 0, 0];
+    const [sx, sy, sz] = part.size ?? [1, 1, 1];
+    minX = Math.min(minX, px - sx / 2);
+    maxX = Math.max(maxX, px + sx / 2);
+    // Lathe geometries grow upward from y = 0 (not centered at ±sy/2); all other primitives are centered on pos.
+    if (part.shape === "lathe") {
+      const topY = part.points?.length ? Math.max(...part.points.map(pt => pt[1])) : sy;
+      minY = Math.min(minY, py);
+      maxY = Math.max(maxY, py + Math.max(sy, topY));
+    } else {
+      minY = Math.min(minY, py - sy / 2);
+      maxY = Math.max(maxY, py + sy / 2);
+    }
+    minZ = Math.min(minZ, pz - sz / 2);
+    maxZ = Math.max(maxZ, pz + sz / 2);
+  }
+  // An exploded piece is framed at its fully exploded size (the top part rises 1.5 × spread).
+  if (piece.explode) maxY += 1.5 * (piece.explode.spread ?? 1);
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+  const spanZ = maxZ - minZ;
+  const lx = ((minX + maxX) / 2) * sc;
+  // For tall pedestal/lectern/stele structures, bias aim slightly toward the upper hero area (62% height) so tops aren't cropped.
+  const yBias = !piece.explode && spanY > Math.max(spanX, spanZ) * 1.1 ? 0.62 : 0.5;
+  const ly = (minY + spanY * yBias) * sc;
+  const lz = ((minZ + maxZ) / 2) * sc;
+  const cos = Math.cos(ry);
+  const sin = Math.sin(ry);
+  const wx = baseX + lx * cos + lz * sin;
+  const wy = baseY + ly;
+  const wz = baseZ - lx * sin + lz * cos;
+  const size = Math.max(0.6, Math.max(spanX, spanY, spanZ) * sc);
+  return { point: [wx, wy, wz], size, rotY: ry };
+}
+
+/**
  * The shot in effect at scene progress `pct`: the opening `camera` until the first cut, then each of
  * `shots` (sorted by atPct; atWord is resolved to atPct by the render plan, unresolved counts as 0).
  */
-export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "shots">, pct: number): ActiveShot {
+export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed">, pct: number): ActiveShot {
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
       followTarget: c.followTarget ?? scene3d.followTarget,
+      focusSetPiece: c.focusSetPiece ?? scene3d.focusSetPiece,
+      pushSpeed: c.pushSpeed,
+      smooth: c.smooth,
       index: i + 1,
       startPct: c.atPct,
       endPct: cuts[i + 1]?.atPct ?? 1,
@@ -628,6 +810,50 @@ export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "follo
   let cur = segs[0]!;
   for (const s of segs) if (pct >= s.startPct) cur = s;
   return cur;
+}
+
+/** Returns the shot immediately preceding `activeIndex` (used for smooth virtual-drone swoops). */
+export function previousShot(
+  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed">,
+  activeIndex: number,
+): ActiveShot | undefined {
+  if (activeIndex <= 0) return undefined;
+  const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
+  const segs: ActiveShot[] = [
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    ...cuts.map((c, i) => ({
+      camera: c.camera,
+      shot: c.shot,
+      followTarget: c.followTarget ?? scene3d.followTarget,
+      focusSetPiece: c.focusSetPiece ?? scene3d.focusSetPiece,
+      pushSpeed: c.pushSpeed,
+      smooth: c.smooth,
+      index: i + 1,
+      startPct: c.atPct,
+      endPct: cuts[i + 1]?.atPct ?? 1,
+    })),
+  ];
+  return segs[activeIndex - 1];
+}
+
+/**
+ * Exponential swoop interpolation between two 3D camera poses (`t` in 0..1),
+ * adding a subtle dynamic banking roll at the mid-swoop peak for a continuous virtual-drone feel.
+ */
+export function blendCameraPoses(from: Camera3dPose, to: Camera3dPose, t: number): Camera3dPose {
+  const u = clamp01(t);
+  const e = u === 0 ? 0 : u === 1 ? 1 : u < 0.5 ? Math.pow(2, 20 * u - 10) / 2 : (2 - Math.pow(2, -20 * u + 10)) / 2;
+  const mix = (a: number, b: number) => a + (b - a) * e;
+  const dx = to.pos[0] - from.pos[0];
+  const bankSign = Math.abs(dx) > 0.25 ? Math.sign(dx) : 0;
+  const swoopBank = bankSign * Math.sin(u * Math.PI) * 0.045;
+  return {
+    pos: [mix(from.pos[0], to.pos[0]), mix(from.pos[1], to.pos[1]), mix(from.pos[2], to.pos[2])],
+    lookAt: [mix(from.lookAt[0], to.lookAt[0]), mix(from.lookAt[1], to.lookAt[1]), mix(from.lookAt[2], to.lookAt[2])],
+    fov: mix(from.fov, to.fov),
+    roll: mix(from.roll, to.roll) + swoopBank,
+    up: [mix(from.up[0], to.up[0]), mix(from.up[1], to.up[1]), mix(from.up[2], to.up[2])],
+  };
 }
 
 /** Side (sign of the 2D cross product, in xz) of point p relative to the line a→b. */

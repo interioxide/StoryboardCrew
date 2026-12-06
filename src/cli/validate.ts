@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, parseBriefDuration, parseBriefMode, sceneWarnings, thumbnailWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -23,6 +23,16 @@ function read(path: string): string {
 function readBriefDuration(dir: string): number | undefined {
   const briefPath = join(dir, "brief.md");
   return existsSync(briefPath) ? parseBriefDuration(readFileSync(briefPath, "utf8")) : undefined;
+}
+
+function readBriefEnding(dir: string): "outro" | "payoff" | undefined {
+  const briefPath = join(dir, "brief.md");
+  return existsSync(briefPath) ? parseBriefEnding(readFileSync(briefPath, "utf8")) : undefined;
+}
+
+function readBriefOverlays(dir: string): "full" | "captions-only" | undefined {
+  const briefPath = join(dir, "brief.md");
+  return existsSync(briefPath) ? parseBriefOverlays(readFileSync(briefPath, "utf8")) : undefined;
 }
 
 function readBriefMode(dir: string): VideoMode | undefined {
@@ -91,6 +101,14 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   consistency.push(...formatConsistencyErrors(scriptFormat, briefFormat(dir)));
   consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
+  const rawEnding = (json as { ending?: unknown } | null)?.ending;
+  const ending = rawEnding === "payoff" || rawEnding === "outro" ? rawEnding : (readBriefEnding(dir) ?? bundle.channel.ending);
+  const scenesRaw = (json as { scenes?: { role?: unknown }[] } | null)?.scenes;
+  consistency.push(...endingErrors(ending, {
+    format: scriptFormat,
+    mdHasOutro: Boolean(scriptMd.outro),
+    jsonHasOutro: Array.isArray(scenesRaw) && scenesRaw.some(s => s?.role === "outro"),
+  }));
   return [...consistency, ...checkScriptJson(json, {
     channel: bundle.channel,
     styleBible: bundle.styleBible,
@@ -108,6 +126,8 @@ function tagalogTexts(md: ParsedScript | null, json: unknown): [string, string][
   const texts: [string, string][] = [];
   if (md) {
     texts.push(["hook", md.hook], ...md.beats.map(b => [`beat ${b.id}`, b.text] as [string, string]));
+    if (md.titleCard) texts.push(["TitleCard", md.titleCard]);
+    for (const b of md.beats) for (const it of b.onScreen ?? []) texts.push([`OnScreen (beat ${b.id})`, it.text]);
     if (md.outro) texts.push(["outro", md.outro]);
   }
   const j = json as { scenes?: { id?: string; onScreenText?: unknown }[]; metadata?: Record<string, unknown> } | null;
@@ -136,19 +156,32 @@ export function main(argv: string[], deps: ValidateDeps): number {
       const researchMd = mode === "fiction"
         ? (existsSync(researchPath) ? read(researchPath) : "")
         : read(researchPath);
-      errs = checkScriptMd(parseScriptMd(read(path)), {
+      const md = parseScriptMd(read(path));
+      errs = endingErrors(readBriefEnding(dir) ?? channel.ending, { format: briefFormat(dir), mdHasOutro: Boolean(md.outro) });
+      errs.push(...checkScriptMd(md, {
         channel,
         researchMd,
         mode,
         targetDurationSeconds: readBriefDuration(dir),
         format: briefFormat(dir),
         styleBible,
-      });
+      }));
     } else {
       errs = validateScriptJsonFile(path, deps.channelsRoot);
     }
     const mdPath = join(dir, "script.md");
     const parsedMdForWarnings = existsSync(mdPath) ? (() => { try { return parseScriptMd(read(mdPath)); } catch { return null; } })() : null;
+    if (parsedMdForWarnings) {
+      for (const w of scriptClarityWarnings(parsedMdForWarnings)) deps.log(`warn clarity: ${w}`);
+      for (const w of longFormWarnings(parsedMdForWarnings, { targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn long-form: ${w}`);
+      for (const w of hookDnaWarnings(parsedMdForWarnings)) deps.log(`warn hook: ${w}`);
+      for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible, overlays: readBriefOverlays(dir) ?? channel.overlays })) deps.log(`warn script: ${w}`);
+    }
+    const researchPath = join(dir, "research.md");
+    if (mode === "documentary" && existsSync(researchPath))
+      for (const w of researchAngleWarnings(read(researchPath))) deps.log(`warn research: ${w}`);
+    const briefPath = join(dir, "brief.md");
+    for (const w of briefStructureWarnings(existsSync(briefPath) ? readFileSync(briefPath, "utf8") : undefined)) deps.log(`warn brief: ${w}`);
     if (channel.channel.language === "tl") {
       const jsonPath = join(dir, "script.json");
       const json = path.endsWith(".json") && existsSync(jsonPath) ? (() => { try { return JSON.parse(read(jsonPath)); } catch { return null; } })() : null;
@@ -164,7 +197,10 @@ export function main(argv: string[], deps: ValidateDeps): number {
       // Non-blocking staging problems (scene-director should fix before render).
       if (json) {
         const [lo, hi] = styleBible?.pacing.words_per_second ?? [2.5, 3.0];
-        for (const w of sceneWarnings(json, { wordsPerSecond: (lo + hi) / 2 })) deps.log(`warn scene: ${w}`);
+        for (const w of sceneWarnings(json, {
+          wordsPerSecond: (lo + hi) / 2,
+          ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera } : {}),
+        })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
       }
     }

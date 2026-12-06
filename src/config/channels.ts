@@ -5,7 +5,6 @@ import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciatio
 import { CHANNEL_ID_RE, type VideoFormat } from "../script/scriptJson.js";
 import { type ChannelConfig, VOICE_ENGINES, type Voice, loadChannel } from "./channel.js";
 import { ConfigError } from "./errors.js";
-import { type HostLook, loadHostLook } from "./host.js";
 import { readJsonWith } from "./readJson.js";
 import { type StyleBible, loadStyleBible } from "./styleBible.js";
 
@@ -27,7 +26,6 @@ export type ChannelBundle = {
   channel: ChannelConfig;
   styleBible: StyleBible;
   pronunciation: PronunciationMap;
-  host: HostLook;
   logoPath: string | null;
 };
 
@@ -106,7 +104,7 @@ export function assertChannelExists(id: string, root = CHANNELS_DIR): void {
   if (!ids.includes(id)) throw new ConfigError(`channel "${id}" not found (channels: ${ids.join(", ")})`);
 }
 
-/** Loads and validates every file of one channel. Optional: logo.png, host.json, pronunciation.yaml. */
+/** Loads and validates every file of one channel. Optional: logo.png, pronunciation.yaml. */
 export function loadChannelBundle(id: string, root = CHANNELS_DIR): ChannelBundle {
   assertChannelExists(id, root);
   const dir = join(root, id);
@@ -117,7 +115,6 @@ export function loadChannelBundle(id: string, root = CHANNELS_DIR): ChannelBundl
     channel: loadChannel(join(dir, "channel.json")),
     styleBible: loadStyleBible(join(dir, "style_bible.yaml")),
     pronunciation: loadPronunciationMap(join(dir, "pronunciation.yaml")),
-    host: loadHostLook(join(dir, "host.json")),
     logoPath: existsSync(logo) ? resolve(logo) : null,
   };
 }

@@ -2,10 +2,9 @@ import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 
 /** Browser/Remotion-safe fallback matching the channel's style_bible.yaml (channels/<id>/) (used if a legacy RenderPlan omits styleBible). */
 export const DEFAULT_STYLE_BIBLE: StyleBible = {
-  canvas: { width: 1080, height: 1920, fps: 24, short_fps_export: 30 },
+  canvas: { width: 1080, height: 1920, fps: 30, short_fps_export: 30 },
   safe_zones: { bottom: 0.2, right: 0.12, top: 0.08 },
   character: {
-    host_enabled_by_default: false,
     palette: {
       main: "#2A9D8F",
       secondary: "#E9C46A",
@@ -16,17 +15,16 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     line_weight_px: { outer: 7, inner: 3.5 },
     shadow: { blend: "multiply", opacity: 0.2 },
     light_direction: "top_left",
-    signature_element: "TODO(Mac)",
   },
-  timing_frames_at_24fps: {
-    anticipation: [3, 6],
-    action: [2, 6],
-    overshoot_settle: [4, 8],
-    min_readable_hold: 8,
-    text_pop: 7,
-    mouth_min_hold: 2,
+  timing_frames: {
+    anticipation: [4, 8],
+    action: [3, 8],
+    overshoot_settle: [5, 10],
+    min_readable_hold: 10,
+    text_pop: 9,
+    mouth_min_hold: 3,
     lipsync_lead: 1,
-    transition_max: 10,
+    transition_max: 12,
   },
   alive_layer: {
     blink_interval_s: [2, 5],
@@ -38,7 +36,16 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     secondary_lag_frames: 3,
   },
   camera: {
-    max_shakes_or_whips_per_10s: 2,
+    max_shakes_or_whips_per_10s: 1,
+    emphasis_punch: false,
+    push_speed_pct_per_s: [8, 20],
+    eye_level_height: 1.7,
+    fov_widen_deg: 8,
+    max_move_kinds_per_video: 6,
+    impact_moves: [
+      "crash-zoom", "snap-zoom", "zoom-out-shock", "dolly-zoom", "impact-shake",
+      "whip-pan", "whip-pan-right", "reaction-whip", "dutch-push",
+    ],
     zoom_punch_scale: [1.05, 1.1],
     dutch_tilt_deg: [5, 15],
     shake_frames: [3, 6],
@@ -50,6 +57,11 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     rehook_at_pct: [40, 55],
     short_target_s: [20, 45],
     words_per_second: [2.5, 3.0],
+    long_form_from_s: 120,
+    rehook_every_s: [45, 60],
+    shot_avg_s: [2.5, 3.5],
+    shot_max_s: 13,
+    max_soft_transitions: 2,
   },
   captions: {
     font: "Montserrat Black",
@@ -103,6 +115,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
   },
 };
 
-export function scaleFrames24(framesAt24: number, fps: number): number {
-  return Math.max(1, Math.round((framesAt24 * fps) / 24));
+/** Convert a style-bible frame count (written at the bible's canvas.fps) to the render fps. */
+export function scaleFrames(frames: number, fps: number, baseFps: number): number {
+  return Math.max(1, Math.round((frames * fps) / baseFps));
 }

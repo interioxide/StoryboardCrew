@@ -94,7 +94,7 @@ export const Card: React.FC<{ children: React.ReactNode; style?: React.CSSProper
   </div>
 );
 
-/** The content area: upper part of the frame, leaving room for the mascot and captions. */
+/** The content area: upper part of the frame, leaving room for captions. */
 export const Content: React.FC<{ children: React.ReactNode; justify?: React.CSSProperties["justifyContent"]; region?: Region }> = ({ children, justify = "center", region }) => {
   const c = region ?? LAYOUT.content;
   return (

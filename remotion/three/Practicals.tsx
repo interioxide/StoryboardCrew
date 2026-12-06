@@ -88,10 +88,27 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[] }> = ({ pra
         case "flashlight":
           return <Flashlight key={i} p={p} color={color} k={k} />;
         case "window": {
-          const target = p.target ?? [0, 0, 0];
+          const target = p.target ?? [p.pos[0], 0, p.pos[2] + 3.2];
+          const from = new THREE.Vector3(...p.pos);
+          const to = new THREE.Vector3(...target);
+          const len = Math.max(0.5, from.distanceTo(to));
+          const mid = from.clone().add(to).multiplyScalar(0.5);
+          const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), from.clone().sub(to).normalize());
           return (
             <group key={i}>
               <directionalLight position={p.pos} color={color} intensity={0.9 * k} target-position={target} />
+              {/* Diagonal volumetric sunbeam / god-ray shaft from window into room */}
+              <mesh position={[mid.x, mid.y, mid.z]} quaternion={q}>
+                <cylinderGeometry args={[0.45, 1.35, len, 12, 1, true]} />
+                <meshBasicMaterial
+                  color={color}
+                  transparent
+                  opacity={Math.min(0.16, 0.09 * k)}
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                  side={THREE.DoubleSide}
+                />
+              </mesh>
               <Glow pos={p.pos} color={color} size={2.8} opacity={0.38} />
             </group>
           );

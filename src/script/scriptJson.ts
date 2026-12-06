@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CTA_KINDS, ON_SCREEN_KINDS } from "./markup.js";
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a hex color like #1D1D1F");
 
@@ -24,13 +25,15 @@ export const ActorActionSchema = z.enum([
   "seated_slumped", "carried", "lying",
   "sword_swing", "aim_weapon", "block_shield", "charge", "throw",
   "kneel", "bow_respect", "wave", "clap",
+  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "shake_panic", "hold_sign_up",
+  "hands_on_hips", "faceplant", "dive_cover", "sip_cup", "quick_draw", "finger_wag",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
 export const CharacterFxSchema = z.enum([
   "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
   "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines", "face_flush",
-  "musical_notes",
+  "musical_notes", "steam_ears", "rage_purple", "eye_glint", "rage_glow",
 ]);
 
 /** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
@@ -120,7 +123,10 @@ export const CharacterAppearanceSchema = z.object({
   hairStyle: z.object({
     style: z.enum([
       "short", "long", "topknot", "braid", "curly", "bob", "slick",
-      "bald", "tonsure", "ponytail", "wavy", "spiky",
+      "bald", "tonsure", "ponytail", "wavy", "spiky", "bun", "pigtails",
+      "long-layered", "half-up", "pixie", "side-braid",
+      "pompadour", "side-part", "buzz", "afro",
+      "side-swept", "curtains",
     ]),
     color: hexColor.optional(),
     length: z.number().min(0.5).max(1.8).optional(),
@@ -130,6 +136,7 @@ export const CharacterAppearanceSchema = z.object({
       "none", "morion", "kabuto", "salakot", "conical-hat", "jingasa", "headband", "putong", "turban",
       "crown", "tiara", "mitre", "hood", "tricorne", "top-hat", "beret", "cap",
       "helmet", "wide-brim", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
+      "headscarf", "hijab",
     ]),
     color: hexColor.optional(),
     trimColor: hexColor.optional(),
@@ -140,6 +147,8 @@ export const CharacterAppearanceSchema = z.object({
     facialHair: z.enum(["none", "mustache", "drooping-mustache", "beard", "goatee", "full-beard", "long-beard", "stubble"]).optional(),
     facialHairColor: hexColor.optional(),
     eyeShape: z.enum(["round", "almond", "hooded", "wide"]).optional(),
+    eyelashes: z.boolean().optional(),
+    lipColor: hexColor.optional(),
     brows: z.enum(["normal", "thick", "arched", "stern"]).optional(),
     ageLines: z.enum(["none", "light", "deep"]).optional(),
     eyewear: z.enum(["none", "round", "square", "monocle", "sunglasses", "cyber-visor"]).optional(),
@@ -148,6 +157,7 @@ export const CharacterAppearanceSchema = z.object({
     style: z.enum([
       "tunic", "cuirass", "samurai-do", "kimono", "hanfu", "doublet", "robe", "baro", "coat",
       "shirt", "vest", "toga", "uniform-jacket", "hoodie", "blazer", "spacesuit", "exo-suit",
+      "blouse", "dress", "filipiniana",
     ]),
     color: hexColor,
     secondaryColor: hexColor.optional(),
@@ -158,7 +168,7 @@ export const CharacterAppearanceSchema = z.object({
   }).optional(),
   lowerClothing: z.object({
     style: z.enum([
-      "trousers", "breeches", "hakama", "bahag", "robe-skirt", "sarong", "shorts",
+      "trousers", "breeches", "hakama", "bahag", "robe-skirt", "sarong", "skirt", "shorts",
       "armor-tassets", "leggings", "exo-greaves",
     ]),
     color: hexColor,
@@ -230,11 +240,9 @@ export const CharacterSpecSchema = z.object({
   z: z.number().min(-12).max(12).optional(),
   /** Optional 3D movement waypoints across the scene. */
   choreography: z.array(ActorChoreography3dBeatSchema).max(8).optional(),
-  /** Optional timed mid-scene expression/action switches. */
-  reactions: z.array(ActorReactionBeatSchema).max(4).optional(),
-  /** Marks the channel's host; channels/<id>/host.json fills in its look. */
-  host: z.boolean().optional(),
-  /** Explicitly opt in/out of narrator lip-sync. Defaults to true only for host or narrator role. */
+  /** Optional timed mid-scene expression/action switches (up to 6 chained micro-reactions). */
+  reactions: z.array(ActorReactionBeatSchema).max(6).optional(),
+  /** Explicitly opt in/out of narrator lip-sync. Defaults to true only for narrator role. */
   speaking: z.boolean().optional(),
   palette: z.object({
     skin: hexColor.optional(),
@@ -249,9 +257,18 @@ export const FlagSpecSchema = z.object({
   layout: z.enum([
     "horizontal-stripes", "vertical-stripes", "saltire", "cross", "canton", "solid", "nobori-vertical",
   ]),
-  colors: z.array(hexColor).min(1).max(3),
+  colors: z.array(hexColor).min(1).max(7),
   emblem: z.enum(["none", "sun", "crescent", "circle", "diamond", "star", "ragged-saltire"]).optional(),
   emblemColor: hexColor.optional(),
+  /** Optional hoist-side triangle overlay (e.g. Zimbabwe, Cuba, Bahamas, Palestine, Sudan). */
+  hoistTriangle: z.object({
+    color: hexColor,
+    borderColor: hexColor.optional(),
+    emblem: z.enum(["none", "star", "sun", "circle", "crescent"]).optional(),
+    emblemColor: hexColor.optional(),
+  }).optional(),
+  /** Optional arc of N stars across the center band (e.g. Venezuela = 8). */
+  starArcCount: z.number().int().min(3).max(12).optional(),
   /** "pole" (default grounded waving flagpole) or "wall" (flat hanging interior tapestry/banner). */
   mounted: z.enum(["pole", "wall"]).optional(),
 });
@@ -274,6 +291,12 @@ export const Prop3dSchema = z.object({
   flagSpec: FlagSpecSchema.optional(),
   /** Local .glb model id in assets/models/<model>.glb (required when type === "model"). */
   model: z.string().regex(MODEL_ID_RE, "model id must be alphanumeric/dash/dot").optional(),
+  /** Currency symbol for type === "cash-stack" matching the story (e.g. "₱", "$", "€", "₽", "¥", "£"). */
+  currency: z.string().trim().min(1).max(6).optional(),
+  /** Optional banknote denomination printed on type === "cash-stack" (e.g. "1000", "100", "500"). */
+  denomination: z.string().trim().min(1).max(8).optional(),
+  /** Optional total monetary amount for type === "cash-stack" aligned to the script (e.g. 400000 for ₱400,000). */
+  amount: z.number().positive().optional(),
   x: z.number().min(-16).max(16),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
@@ -286,8 +309,40 @@ export const Prop3dSchema = z.object({
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal",
 ] as const;
+
+export const SetPiecePartAnimateSchema = z.object({
+  /** Smoothly shifts the part's base color toward `to` starting at `atPct`/`atWord` (e.g. cold steel → hot glow). */
+  colorShift: z.object({
+    to: hexColor,
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+    durationPct: z.number().min(0.02).max(1).optional(),
+  }).optional(),
+  /** Smoothly ramps emissive glow toward `to` starting at `atPct`/`atWord`. */
+  emissiveShift: z.object({
+    to: hexColor,
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+    durationPct: z.number().min(0.02).max(1).optional(),
+    intensity: z.number().min(0).max(2.5).optional(),
+  }).optional(),
+  /** Slides the part by local `delta` [dx, dy, dz] starting at `atPct`/`atWord` (e.g. closing rail gap, sliding caliper, falling coin). */
+  move: z.object({
+    delta: z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12), z.number().min(-12).max(12)]),
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+    durationPct: z.number().min(0.02).max(1).optional(),
+  }).optional(),
+  /** High-frequency tremor/vibration starting at `atPct`/`atWord` (e.g. groaning steel, rattling car, quake). */
+  vibrate: z.object({
+    amp: z.number().min(0.005).max(0.5),
+    freq: z.number().min(2).max(60).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+  }).optional(),
+});
 
 export const SetPiecePartSchema = z.object({
   shape: z.enum(SET_PIECE_SHAPES),
@@ -322,8 +377,18 @@ export const SetPiecePartSchema = z.object({
     freq: z.number().min(0.1).max(12),
     phase: z.number().min(-6.3).max(6.3).optional(),
   }).optional(),
-  /** Optional short label rendered on "sign" parts. */
+  /** Optional story-timed part animations (color/emissive heat shift, sliding delta, vibration). */
+  animate: SetPiecePartAnimateSchema.optional(),
+  /** Optional short label rendered on "sign" parts (or curved rim legend on "coin" and "seal" parts). */
   text: z.string().max(40).optional(),
+  /** Optional embossed relief motif rendered on "coin" parts. */
+  coinMotif: z.enum(["sol-invictus", "chi-rho", "generic"]).optional(),
+  /** Optional illustrated heraldic motif rendered on "seal" parts (government, central bank, court, organization seals). */
+  sealMotif: z.enum(["bsp", "eagle", "scales", "globe", "star-wreath", "bank"]).optional(),
+  /** Optional official ring/enamel accent hex color for "seal" parts (defaults to "#1B365D"). */
+  sealAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
+  sealSubtitle: z.string().max(24).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
   points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
@@ -360,6 +425,15 @@ export const SetPieceSchema = z.object({
   revealAtPct: z.number().min(0).max(1).optional(),
   /** Optional scene progress (0..1) when this set piece disappears (e.g. an old building replaced by a new one). */
   hideAtPct: z.number().min(0).max(1).optional(),
+  /**
+   * Exploded view: at `atPct` the parts fly apart from the piece's centre (by `spread` world units),
+   * hold for `holdS` seconds so each part reads, then fly back together.
+   */
+  explode: z.object({
+    atPct: z.number().min(0).max(1),
+    spread: z.number().min(0.2).max(4).default(1),
+    holdS: z.number().min(0.3).max(6).default(1.5),
+  }).optional(),
   parts: z.array(SetPiecePartSchema).min(1).max(12),
 });
 
@@ -454,6 +528,7 @@ export const Camera3dSchema = z.enum([
   "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
   "snap-zoom", "crash-zoom", "zoom-out-shock", "dolly-zoom",
   "whip-pan", "whip-pan-right", "reaction-whip", "impact-shake",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
   "static",
 ]);
 
@@ -464,6 +539,12 @@ export const Shot3dSchema = z.object({
   camera: Camera3dSchema,
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
   followTarget: z.string().min(1).max(32).optional(),
+  /** Named setPiece to frame (used by macro-prop-orbit and ground-skim). */
+  focusSetPiece: z.string().min(1).max(48).optional(),
+  /** Push-in speed for dolly-in / low-angle-push / close-up-push: "steady" (default) or "payoff" (the final reveal push). */
+  pushSpeed: z.enum(["steady", "payoff"]).optional(),
+  /** Continuous virtual-drone swoop: smoothly glide from the previous shot's camera pose instead of hard-cutting. */
+  smooth: z.boolean().optional(),
 }).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
   message: "a shot needs exactly one of atPct or atWord",
 });
@@ -490,6 +571,8 @@ export const EnclosureModuleSchema = z.object({
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
   windows: z.enum(["none", "stained-glass", "tall", "shuttered"]).default("none"),
   ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
+  /** Optional cross-section cutaway diorama ("underground" adds soil strata + recessed bunker/tunnel slice). */
+  cutaway: z.enum(["none", "underground"]).optional(),
 });
 
 export const BackdropModuleSchema = z.enum([
@@ -524,6 +607,7 @@ export const EnvPaletteSchema = z.object({
 export const VFX_3D_KINDS = [
   "explosion", "splash", "lightning", "sparks", "fire", "smoke",
   "muzzle-flash", "shockwave", "confetti", "particles", "musical-notes",
+  "mushroom-cloud", "ground-cracks", "debris-burst", "smoke-trails",
 ] as const;
 
 /** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
@@ -559,12 +643,18 @@ export const Scene3dSchema = z.object({
   backdrop: BackdropModuleSchema.optional(),
   weather: WeatherModuleSchema.optional(),
   lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
+  /** Optional ending lighting mood for smooth in-scene time-of-day sweeps (e.g. day -> night -> golden). */
+  lightingTo: z.enum(["day", "golden", "night", "dramatic", "noir"]).optional(),
   camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
   focusDressing: z.number().int().min(0).max(15).optional(),
+  /** For cameras "macro-prop-orbit" / "ground-skim": name of a `setPieces` item to frame. */
+  focusSetPiece: z.string().min(1).max(48).optional(),
   /** Optional cinematic framing scale (tightens/widens lens FOV & distance). */
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
-  /** Up to 4 cuts after the opening shot (`camera`/`shot`/`followTarget`); a new shot every 2–3 s. */
+  /** Push-in speed of the opening shot: "steady" (default) or "payoff" (the final reveal push). */
+  pushSpeed: z.enum(["steady", "payoff"]).optional(),
+  /** Up to 4 cuts after the opening shot (`camera`/`shot`/`followTarget`). Shots average about 3 s; a long shot is fine while the camera moves. */
   shots: z.array(Shot3dSchema).max(4).optional(),
   /** Character id or role to track or frame (used by follow-actor, chase-actor, over-the-shoulder, close-up-push, side-track, etc.). */
   followTarget: z.string().min(1).max(32).optional(),
@@ -604,6 +694,14 @@ export const GeoMapPinSchema = z.object({
   color: hexColor.optional(),
 });
 
+export const GeoMapZoneSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  radiusKm: z.number().min(5).max(5000),
+  label: z.string().min(1).max(36).optional(),
+  color: hexColor.optional(),
+});
+
 export const GeoMapSpecSchema = z.object({
   from: z.object({
     lat: z.number().min(-90).max(90),
@@ -617,6 +715,7 @@ export const GeoMapSpecSchema = z.object({
   }),
   highlightCountries: z.array(z.string().min(1)).max(12).optional(),
   pins: z.array(GeoMapPinSchema).max(6).optional(),
+  zones: z.array(GeoMapZoneSchema).max(4).optional(),
   route: z.object({
     fromLat: z.number().min(-90).max(90),
     fromLon: z.number().min(-180).max(180),
@@ -641,6 +740,10 @@ export const SceneSchema = z.object({
   template: z.string().min(1),
   pose: z.string().min(1),
   onScreenText: z.array(z.string()),
+  /** Scripted on-screen text copied from script.md `OnScreen:` lines (kind + exact text), optionally timed to a spoken word. */
+  onScreen: z
+    .array(z.object({ kind: z.enum(ON_SCREEN_KINDS), text: z.string().trim().min(1), atWord: z.number().int().min(0).optional() }))
+    .optional(),
   templateProps: z.record(z.string(), z.unknown()),
   sources: z.array(z.string()).optional(),
   geoMap: GeoMapSpecSchema.optional(),
@@ -648,8 +751,9 @@ export const SceneSchema = z.object({
   characters: z.array(CharacterSpecSchema).max(32).optional(),
   camera: Camera2dSpecSchema.optional(),
   transition: z.enum([
-    "match_cut", "character_wipe", "zoom_through", "shape_morph", "iris",
-    "dissolve", "fade", "smash_cut", "whip_pan", "object_wipe", "light_leak", "luma_fade", "cut_on_action",
+    "match_cut", "match_dissolve", "speed_zoom", "character_wipe", "zoom_through", "shape_morph", "iris",
+    "dissolve", "fade", "smash_cut", "whip_pan", "whip_swoop", "sky_vault", "object_wipe", "light_leak", "luma_fade", "cut_on_action",
+    "slide_left", "slide_right", "slide_up", "slide_down",
   ]).optional(),
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
@@ -658,6 +762,12 @@ export const SceneSchema = z.object({
   ])).optional(),
   cutout: CutoutSpecSchema.optional(),
   rehook: z.boolean().optional(),
+  /** This scene speaks a script.md `Cta:` beat: draws the follow or comment card over it. */
+  cta: z.enum(CTA_KINDS).optional(),
+  /** On-screen source credit for a data scene, e.g. "World Bank, 2024"; default: publishers from `sources`. "" hides it. */
+  sourceCredit: z.string().trim().max(60).optional(),
+  /** Long-form: this scene opens a script.md chapter (its `Chapter:` title); becomes a timestamp in upload.txt. */
+  chapter: z.string().trim().min(1).max(80).optional(),
   /** Word index (tags not counted) where the template card, its pop, `[reveal]` ding and scene fx land; default: the scene start. */
   revealAtWord: z.number().int().min(0).optional(),
 });
@@ -677,6 +787,16 @@ export const ScriptJsonSchema = z.object({
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
   presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),
+  /** Per-video override: omit the top-right channel watermark on hook/body scenes when true. */
+  hideWatermark: z.boolean().optional(),
+  /** Per-video override: omit the channel logo and fallback channel name in the outro scene when true. */
+  hideOutroLogo: z.boolean().optional(),
+  /** Per-video override of channel.json `overlays`: "captions-only" draws only the captions over the picture. */
+  overlays: z.enum(["full", "captions-only"]).optional(),
+  /** Per-video override of channel.json `ending`: "payoff" ends on the last payoff shot (no outro scene, no follow card). */
+  ending: z.enum(["outro", "payoff"]).optional(),
+  /** Per-video override of channel.json `sourceCredit.enabled`: true shows on-screen "Source: ..." badges on data scenes (hidden by default). */
+  showSourceCredit: z.boolean().optional(),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),
@@ -703,6 +823,7 @@ export type ActorAction = z.infer<typeof ActorActionSchema>;
 export type ActorReactionBeat = z.infer<typeof ActorReactionBeatSchema>;
 export type ActorChoreography3dBeat = z.infer<typeof ActorChoreography3dBeatSchema>;
 export type GeoMapPinSpec = z.infer<typeof GeoMapPinSchema>;
+export type GeoMapZoneSpec = z.infer<typeof GeoMapZoneSchema>;
 export type GeoMapSpec = z.infer<typeof GeoMapSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type SetPiecePartSpec = z.infer<typeof SetPiecePartSchema>;
