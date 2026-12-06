@@ -16,7 +16,9 @@ The hook is the first **1–3 seconds** (ideally **≤ 2 seconds**) of a Short. 
 
 ---
 
-## The 15 Hook Formulas
+## The 16 Hook Formulas
+
+**Default: 16. The Strange Act** (the reference hook DNA). Use it whenever the story has a person who did something; pick another formula only when it has none.
 
 ### 1. The Myth-Buster
 **Template:** "You've been lied to about ___" / "___ isn't what you think"
@@ -250,6 +252,47 @@ The hook is the first **1–3 seconds** (ideally **≤ 2 seconds**) of a Short. 
 
 ---
 
+### 16. The Strange Act (reference hook DNA, default)
+**Template:** "<Someone> <did a strange, concrete act>." → b1: "<visible twist or result>. You see, / because …"
+
+**Source:** measured on 10 Shorts from Ricks Clips (the reference channel, 1–15M views each), frame by frame over the first 7 seconds.
+
+**Why it works:** the viewer sees a person do something odd and needs to know *why*. The hook gives the what, never the why.
+
+**Examples (pattern only; write your own from research.md):**
+- "A miner loaded his shotgun with gold dust and blasted it into the rock." (salting a mine)
+- "Guards painted a prison cell bright pink, using one exact mix." (pink cell)
+- "He bored 82 holes through a wooden cart." → b1: "Because an army was marching on his fort." (Strange Act + Number)
+- "He dug his way out of his prison cell." → b1: "But the tunnel came up inside a bank vault." (twist shown)
+- "If you plant a tree next to an empty road, drivers hit it." ("If you" variant)
+- "Binaril niya ng ginto ang pader ng minahan." (Tagalog)
+
+**The exact DNA (all 10 reference hooks follow it):**
+
+| # | Rule | Measured in the reference |
+|---|---|---|
+| 1 | **Open mid-act, with no setup.** First words: a person + a past-tense verb ("He…", "They…"), or "If you" + an act. No question, no "did you know", no date or place first. | 10 of 10 (8 "He/They…", 2 "If you…") |
+| 2 | **Frame 0 shows the verb.** The person is already doing the act at 0.0 s, in a medium shot. | 10 of 10 |
+| 3 | **The act is odd on purpose.** It makes the viewer ask "why would anyone do that?" | 10 of 10 |
+| 4 | **The twist lands by 2–4.5 s** and is *shown*: a crash, a reveal, a "but / yet / and it cost him everything". | 10 of 10 |
+| 5 | **Give the what, never the why.** The reason is held for the body. The title asks "Why…/How…"; the hook never answers it. | 10 of 10 |
+| 6 | **Pivot word to the story** at 2.4–4.5 s: "You see," (or "because"). Tagalog: "Kasi," / "Pero" / "Ang totoo,". | "You see," 5 of 10, "because" 2 of 10 |
+| 7 | **Exact details:** a precise count or measure (82 holes, 10,000 samurai, one pint into a gallon), never round or vague. | most hooks |
+| 8 | **Short:** the act line is ≤ 12 words in ≤ 3 s (the hook); the twist is the first sentence of `b1`. | act + twist ≈ 8–14 words in 2.5–4 s |
+| 9 | **Clean screen:** word-by-word captions from frame 0; no title card, headline, logo or text in the hook. | 10 of 10 |
+| 10 | **Story-time voice:** told like an anecdote about one person, never as a lesson or list. | 10 of 10 |
+
+**Staging (scene-director):**
+- 0.0 s: the actor is already doing the hook's verb in a medium shot (no aerial or wide opening, no empty set).
+- About 0.9–1.5 s (by 2.5 s at most): cut to the act's result or a wider shot of its consequence.
+- 2–4.5 s: the twist is visible on screen while `b1` says it.
+
+**In script.md:** `## Hook` holds the act line; `### b1` opens with the twist, then the pivot word, within its first 30 words.
+
+> **Warning:** The act must be real and in research.md: who did it, what they did, the exact numbers. No invented people.
+
+---
+
 ## The Title Card (every hook)
 
 Every hook comes with a **title card**: 3–8 big words on screen during the hook that restate the topic as a question or bold claim, so muted viewers get it too (Core Element 7). Write it in `script.md` as a `TitleCard:` line inside `## Hook`; it is not spoken.
@@ -263,6 +306,7 @@ TitleCard: The World Is Running Out of Sand?
 - It appears **over the moving opening shot**, never as a separate still screen before the action.
 - It matches the hook's promise; it never adds a second, different question.
 - `npm run validate` rejects a title card over 8 words and warns when it is missing.
+- **Captions-only videos (`Overlays: captions-only`) have no title card**, matching the reference hook DNA (rule 9); validate does not ask for one.
 
 ---
 
@@ -275,6 +319,7 @@ The strongest hooks stack two formulas:
 | Myth + Shocking Past | "Black Friday wasn't named by shops. Angry cops named it." |
 | Discovery + Comparison | "Scientists found a comet flying *over* our Solar System." |
 | "You" + Number | "Text Voyager 1 today, and you'll wait 2 days for a reply." |
+| Strange Act + Number | "He drilled 82 holes in a cart." |
 
 ---
 
@@ -298,6 +343,7 @@ The strongest hooks stack two formulas:
 
 ## Hook Checklist (use for every Short)
 
+- [ ] Strange Act DNA: a person doing an odd, concrete act; frame 0 shows the verb; twist shown by 4.5 s; "You see," / "because" pivot in b1 (or a reason why the story has no actor)
 - [ ] Under 12 words (hard validator limit: ≤ 12 words)
 - [ ] Spoken in 1.0–3.0 seconds (ideally ≤ 2.0 seconds, measured with Kokoro)
 - [ ] A `TitleCard:` of 3–8 words that matches the hook

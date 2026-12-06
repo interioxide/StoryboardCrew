@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, endingErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -28,6 +28,11 @@ function readBriefDuration(dir: string): number | undefined {
 function readBriefEnding(dir: string): "outro" | "payoff" | undefined {
   const briefPath = join(dir, "brief.md");
   return existsSync(briefPath) ? parseBriefEnding(readFileSync(briefPath, "utf8")) : undefined;
+}
+
+function readBriefOverlays(dir: string): "full" | "captions-only" | undefined {
+  const briefPath = join(dir, "brief.md");
+  return existsSync(briefPath) ? parseBriefOverlays(readFileSync(briefPath, "utf8")) : undefined;
 }
 
 function readBriefMode(dir: string): VideoMode | undefined {
@@ -169,7 +174,8 @@ export function main(argv: string[], deps: ValidateDeps): number {
     if (parsedMdForWarnings) {
       for (const w of scriptClarityWarnings(parsedMdForWarnings)) deps.log(`warn clarity: ${w}`);
       for (const w of longFormWarnings(parsedMdForWarnings, { targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn long-form: ${w}`);
-      for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn script: ${w}`);
+      for (const w of hookDnaWarnings(parsedMdForWarnings)) deps.log(`warn hook: ${w}`);
+      for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible, overlays: readBriefOverlays(dir) ?? channel.overlays })) deps.log(`warn script: ${w}`);
     }
     const researchPath = join(dir, "research.md");
     if (mode === "documentary" && existsSync(researchPath))

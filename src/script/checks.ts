@@ -180,10 +180,11 @@ export function scriptMarkupErrors(s: ParsedScript): string[] {
  */
 export function scriptMarkupWarnings(
   s: ParsedScript,
-  ctx: { channel: ChannelConfig; targetDurationSeconds?: number; styleBible?: StyleBible },
+  ctx: { channel: ChannelConfig; targetDurationSeconds?: number; styleBible?: StyleBible; overlays?: "full" | "captions-only" },
 ): string[] {
   const out: string[] = [];
-  if (!s.titleCard) out.push(`hook has no "TitleCard:" line (3–${MAX_TITLE_CARD_WORDS} big words shown over the hook; see docs/HOOK_FORMULA.md)`);
+  // A captions-only video shows no title card, like the reference hook DNA.
+  if (!s.titleCard && ctx.overlays !== "captions-only") out.push(`hook has no "TitleCard:" line (3–${MAX_TITLE_CARD_WORDS} big words shown over the hook; see docs/HOOK_FORMULA.md)`);
   const digits = (t: string) => t.replace(/,/g, "");
   for (const b of s.beats) {
     for (const it of b.onScreen ?? []) {
@@ -626,6 +627,8 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 
 /** A shot longer than this must keep the camera moving (a held static frame reads as dead air). */
 const STATIC_SHOT_MAX_S = 3;
+/** Hook DNA: the opening shot of the act holds about 0.9–1.5 s; past this the hook needs a cut. */
+const HOOK_FIRST_SHOT_MAX_S = 2.5;
 /** Scene transitions that are hard cuts (everything else counts as a soft transition). */
 const HARD_CUT_TRANSITIONS = new Set(["match_cut", "cut_on_action", "smash_cut"]);
 /** Defaults matching style_bible.yaml pacing / camera (used when validate passes no style bible). */
@@ -676,6 +679,16 @@ export function sceneWarnings(
         if (WIDE_ORBITS.has(cam)) out.push(`scene ${s.id}: camera ${cam} shows the open sides of the indoor room enclosure; use it outdoors or pick orbit-left/orbit-right/arc-push`);
         if (DRONE_CAMERAS.has(cam)) out.push(`scene ${s.id}: aerial camera ${cam} rises above the indoor room enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
       }
+    }
+    if (s.role === "hook" && s.scene3d) {
+      // Reference hook DNA: frame 0 shows a person mid-act in a medium shot, then cuts to the result.
+      const secs = parseTaggedNarration(s.narration).words.length / wps;
+      if (!(s.characters?.length)) out.push(`scene ${s.id} (hook): no one is on screen; the hook DNA opens on a person already doing the act`);
+      if (DRONE_CAMERAS.has(s.scene3d.camera) || s.scene3d.shot === "WIDE")
+        out.push(`scene ${s.id} (hook): opens wide or aerial; open on a medium shot of the act and cut wide for its result`);
+      const firstCut = (s.scene3d.shots ?? []).map(sh => sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps).sort((a, b) => a - b)[0] ?? secs;
+      if (firstCut > HOOK_FIRST_SHOT_MAX_S)
+        out.push(`scene ${s.id} (hook): first shot runs ${firstCut.toFixed(1)}s; cut by ${HOOK_FIRST_SHOT_MAX_S}s to the act's result (hook DNA)`);
     }
     if (s.scene3d) {
       // Reference pacing: shots average ~3 s; a long shot is fine while the camera moves and characters act.
@@ -821,6 +834,28 @@ const ACRONYM_TOKEN_RE = /\b[A-Z]{3,5}\b/g;
 const COMMON_ACRONYMS = new Set(["BCE", "USA", "CEO", "VIP", "DNA", "GPS", "ATM", "SOS"]);
 
 /** Non-blocking readability & spoken-clarity warnings for script.md (run-on sentences, multi-date cramming, dense beats, AI filler, technical jargon). */
+/** Words that pivot from the twist to the why ("You see," / "because"), English and Tagalog. */
+const HOOK_PIVOT_RE = /\b(you see|because|but|yet|turns out|kasi|dahil|pero|ngunit|subalit|alam mo|ang totoo)\b/i;
+const HOOK_PIVOT_WORDS = 30;
+
+/**
+ * Non-blocking reference hook DNA (docs/HOOK_FORMULA.md → 16. The Strange Act):
+ * the hook states an act, not a question, and b1 lands the twist and pivots to the why early.
+ */
+export function hookDnaWarnings(s: ParsedScript): string[] {
+  const out: string[] = [];
+  const hook = parseTaggedNarration(s.hook).spokenText.trim();
+  if (/\?\s*$/.test(hook))
+    out.push("hook asks a question; the reference hook DNA states a strange act someone did (docs/HOOK_FORMULA.md → 16. The Strange Act)");
+  const b1 = s.beats[0];
+  if (b1) {
+    const opening = words(parseTaggedNarration(b1.text).spokenText).slice(0, HOOK_PIVOT_WORDS).join(" ");
+    if (!HOOK_PIVOT_RE.test(opening))
+      out.push(`beat ${b1.id}: land the twist and pivot to the why ("You see," / "because" / "Kasi" / "Pero") within its first ${HOOK_PIVOT_WORDS} words (hook DNA)`);
+  }
+  return out;
+}
+
 export function scriptClarityWarnings(s: ParsedScript): string[] {
   const out: string[] = [];
   const hookClean = parseTaggedNarration(s.hook).spokenText;

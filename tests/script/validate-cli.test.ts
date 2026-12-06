@@ -19,8 +19,14 @@ const run = (path: string) => {
   return { code, out, err };
 };
 
+// The fixture's question hook breaks the reference hook DNA: advisory warnings, validation still passes.
+const HOOK_DNA_WARNINGS = [
+  "warn hook: hook asks a question; the reference hook DNA states a strange act someone did (docs/HOOK_FORMULA.md → 16. The Strange Act)",
+  'warn hook: beat b1: land the twist and pivot to the why ("You see," / "because" / "Kasi" / "Pero") within its first 30 words (hook DNA)',
+];
+
 test("validates a draft script.md", () => {
-  expect(run(join(copyFixture(false), "script.md"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", "OK"] });
+  expect(run(join(copyFixture(false), "script.md"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", ...HOOK_DNA_WARNINGS, "OK"] });
 });
 test("validates script.json against approved script.md", () => {
   // Shot-length warnings are advisory: printed, but validation still passes.
@@ -28,6 +34,9 @@ test("validates script.json against approved script.md", () => {
     code: 0,
     out: [
       "channel: wizzy-en",
+      ...HOOK_DNA_WARNINGS,
+      "warn scene: scene s1 (hook): no one is on screen; the hook DNA opens on a person already doing the act",
+      "warn scene: scene s1 (hook): first shot runs 2.9s; cut by 2.5s to the act's result (hook DNA)",
       "warn scene: video: shots average 6.5s (target 2.5–3.5s); add cuts",
       "OK",
     ],
