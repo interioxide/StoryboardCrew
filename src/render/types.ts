@@ -73,17 +73,6 @@ export type ScenePlan = {
   chapter?: string;
   /** "Source: Britannica" credit drawn on a data scene (already includes the label word). */
   sourceCredit?: string;
-  /** Full-frame insert shots, each from its scene-local frame for its duration. */
-  inserts?: InsertPlan[];
-};
-
-export type InsertPlan = {
-  kind: "phone" | "document" | "sign" | "ledger" | "clock" | "counter" | "photo";
-  title: string;
-  lines: string[];
-  accent?: string;
-  frame: number;
-  durationFrames: number;
 };
 
 export type PlanStyle = {

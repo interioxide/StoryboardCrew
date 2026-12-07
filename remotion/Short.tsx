@@ -17,8 +17,6 @@ import { evaluateCamera } from "./lib/camera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames } from "./lib/styleBible";
 import { layoutOf } from "./theme";
-import { InsertShot } from "./inserts/InsertShot";
-import { activeInsert } from "./lib/inserts";
 import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
 
 /** Transitions drawn entirely by the stage cross-fade (no overlay graphic). */
@@ -138,11 +136,6 @@ const SceneView: React.FC<{
     </>
   );
 
-  // Show-the-word insert: the scene blurs and dims behind a full-frame object (reference depth-of-field insert).
-  const insertNow = activeInsert(scene.inserts, frame);
-  const insertBlur = insertNow ? insertNow.env.amount : 0;
-  const pal = bible.character.palette;
-
   const stageTransitionStyle =
     enter && frame < enter.frames
       ? sceneTransitionStyle(enter.kind, "in", frame / enter.frames, width, height)
@@ -155,19 +148,7 @@ const SceneView: React.FC<{
     <AbsoluteFill>
       {/* Only the visual stage transforms during moving transitions; logo & captions stay rock-steady above it. */}
       <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle }}>
-        <div style={{ position: "absolute", inset: 0, ...(insertBlur > 0.01 ? { filter: `blur(${(insertBlur * width / 90).toFixed(2)}px) brightness(${(1 - insertBlur * 0.28).toFixed(3)})` } : {}) }}>
-          {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
-        </div>
-        {insertNow && (
-          <InsertShot
-            ins={insertNow.ins}
-            env={insertNow.env}
-            width={width}
-            height={height}
-            maxBottom={layout.captions.top}
-            palette={{ line: pal.line, paper: pal.off_white, accent: pal.accent, main: pal.main }}
-          />
-        )}
+        {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
         {layout.scrim && !cinematic && !plan.captionsOnly && scene.role !== "outro" && (
           <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
         )}

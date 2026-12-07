@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { billboardYaw, evaluateActor3d, evaluateActorPose, shouldCharacterLipSync } from "../../remotion/lib/actor3d.js";
+import { billboardYaw, evaluateActor3d, evaluateActorPose, isSeatedAction, shouldCharacterLipSync } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
 
 test("billboardYaw rotates only horizontally toward the camera and stays finite directly beneath crane shots", () => {
@@ -632,4 +632,31 @@ test("physical acting poses (crouch_inspect, seated_perch, seated_lounge, work_t
   // New comic emotion FX validate cleanly
   expect(CharacterFxSchema.safeParse("steam_ears").success).toBe(true);
   expect(CharacterFxSchema.safeParse("rage_purple").success).toBe(true);
+});
+
+test("seated acting poses (sit_idle, sit_talk, sit_type, sit_write, sit_read, sit_shocked) render bent knees and distinct animations", async () => {
+  const { ActorActionSchema } = await import("../../src/script/scriptJson.js");
+  const sitActions = ["sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked"] as const;
+  for (const act of sitActions) {
+    expect(ActorActionSchema.safeParse(act).success).toBe(true);
+    expect(isSeatedAction(act)).toBe(true);
+    const st = evaluateActor3d({ role: "worker", expression: "neutral", action: act, prop: "none", position: "center" }, 30, 90, 30);
+    const pose = evaluateActorPose(st, 1.0, false, undefined, 1, undefined, { actorId: `sit_${act}` });
+    expect(pose.kneeLRot).toBeLessThan(-0.5);
+    expect(pose.kneeRRot).toBeLessThan(-0.5);
+    expect(pose.bodyOffsetY).toBeLessThan(-0.1);
+  }
+  expect(isSeatedAction("standing")).toBe(false);
+
+  // sit_type alternates hands over time
+  const stType = evaluateActor3d({ role: "worker", expression: "determined", action: "sit_type", prop: "none", position: "center" }, 30, 90, 30);
+  const pTypeA = evaluateActorPose(stType, 0.1, false, undefined, 1, undefined, { actorId: "coder" });
+  const pTypeB = evaluateActorPose(stType, 0.32, false, undefined, 1, undefined, { actorId: "coder" });
+  expect(pTypeA.armLRot).not.toBeCloseTo(pTypeB.armLRot, 2);
+
+  // sit_shocked raises both arms in alarm
+  const stShock = evaluateActor3d({ role: "worker", expression: "shocked", action: "sit_shocked", prop: "none", position: "center" }, 30, 90, 30);
+  const pShock = evaluateActorPose(stShock, 0.5, false, undefined, 1, undefined, { actorId: "analyst" });
+  expect(pShock.armLRot).toBeLessThan(-0.9);
+  expect(pShock.armRRot).toBeGreaterThan(0.9);
 });

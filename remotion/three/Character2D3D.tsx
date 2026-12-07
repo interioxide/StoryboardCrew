@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { aimGunPropTransform, billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
+import { aimGunPropTransform, billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, isSeatedAction, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
 import { hoseLimbPoints } from "../lib/hoseLimb";
@@ -887,7 +887,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const leftWristRot = hasLeftGrip ? handWristAlignRot(-armLTotal + leftGrip.rotZ + pose.propLagRot * 0.85) : 0;
 
   const isHorizontal = state.action === "carried" || state.action === "lying";
-  const isSeated = state.action === "seated_slumped" || state.action === "seated_perch" || state.action === "seated_lounge" || state.action === "feet_on_desk" || state.action === "spin_chair";
+  const isSeated = isSeatedAction(state.action);
+  const useFrontSeatedLegs = isSeated && state.action !== "feet_on_desk" && state.action !== "seated_perch";
   // Paper-cutout chair spin: the figure turns edge-on and flips through, ~1.3 turns per second.
   const spinScaleX = state.action === "spin_chair" ? (Math.abs(Math.cos((sceneFrame / Math.max(1, fps)) * 8.2)) < 0.12 ? 0.12 : Math.cos((sceneFrame / Math.max(1, fps)) * 8.2)) : 1;
   const baseElevation = spec.y ?? 0;
@@ -897,9 +898,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       ? baseElevation + 1.12
       : state.action === "lying"
         ? baseElevation + 0.34
-        : isSeated
-          ? baseElevation + 0.2
-          : baseElevation + state.y;
+        : useFrontSeatedLegs
+          ? baseElevation
+          : isSeated
+            ? baseElevation + 0.2
+            : baseElevation + state.y;
   // Carried bodies render slightly forward (+Z) so they sit in the carriers' arms, never behind their chests
   const poseZOffset = state.action === "carried" ? 0.14 : 0;
 
@@ -932,9 +935,70 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       {/* Y-axis billboarded 2D articulated rig — supports upright, seated_slumped, carried, and lying physical poses */}
       <group position={[0, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[pose.squashX * spinScaleX, pose.breathScaleY * body.height * pose.squashY, 1]}>
         <group position={isHorizontal ? [1.15, 0, 0] : [0, 0, 0]} rotation={isHorizontal ? [0, 0, Math.PI / 2] : [0, 0, 0]}>
-        {/* Legs — positioned cleanly forward (+Z) when seated so shoes stay clear of throne/chair bases, while torso (z=0.125) stays well in front of skirt (z<=0.066) with zero Z-fighting */}
-        <group position={[0, isSeated ? -0.12 : 0, isSeated ? 0.05 : 0]} scale={[1, isSeated ? 0.9 : Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}>
-          {([[-0.2 * bodySX + 0.06 * turn, pose.legLRot, pose.kneeLRot], [0.2 * bodySX + 0.06 * turn, pose.legRRot, pose.kneeRRot]] as const).map(([hx, rot, knee]) => {
+        {/* Legs — foreshortened forward-knee illustration when seated on a chair, or articulated HoseLimb legs when standing/perching */}
+        <group
+          position={[0, useFrontSeatedLegs ? 0 : isSeated ? -0.12 : 0, useFrontSeatedLegs ? 0 : isSeated ? 0.05 : 0]}
+          scale={[1, useFrontSeatedLegs ? 1 : isSeated ? 0.9 : Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}
+        >
+          {useFrontSeatedLegs ? (
+            <>
+              {!(isPapal || isClergy || isRoyal || hideLegsForDynamicLower) && (
+                <>
+                  {/* Seated pelvis/thigh base resting solidly on the chair seat */}
+                  <Flat2DPart w={0.56 * bodySX} h={0.22} r={0.09} color={trouserColor} position={[0.04 * turn, 0.67, 0.01]} />
+                  {([-1, 1] as const).map((side) => {
+                    const kx = side * 0.24 * bodySX + 0.05 * turn;
+                    const kneeY = state.action === "sit_shocked" ? 0.67 : 0.63;
+                    return (
+                      <group key={side}>
+                        {/* Vertical shin dropping cleanly from knee down to grounded shoe */}
+                        <Flat2DPart w={0.165} h={0.48} r={0.07} color={trouserColor} position={[kx, 0.35, 0.025]} />
+                        {/* Under-knee crease shadow separating bent thigh from vertical shin */}
+                        <Flat2DPart w={0.18} h={0.04} r={0.02} color={INK} outline={false} castShadow={false} position={[kx, kneeY - 0.105, 0.048]} />
+                        {/* Foreshortened forward-facing knee oval overlapping lap & shin */}
+                        <Flat2DPart w={0.23} h={0.21} r={0.1} color={trouserColor} position={[kx, kneeY, 0.062]} />
+                      </group>
+                    );
+                  })}
+                </>
+              )}
+              {([-1, 1] as const).map((side) => {
+                const fx = side * 0.24 * bodySX + 0.05 * turn + side * 0.015;
+                const fy = 0.075;
+                const shoeZ = 0.075;
+                return (
+                  <group key={side}>
+                    {fwStyle === "barefoot" ? (
+                      <group position={[fx, fy, shoeZ]}>
+                        <Flat2DPart w={0.26} h={0.11} r={0.05} color={skin} />
+                        <Flat2DPart w={0.03} h={0.05} r={0.01} color={INK} outline={false} castShadow={false} position={[0.06, -0.01, 0.008]} />
+                      </group>
+                    ) : fwStyle === "sandals" || fwStyle === "waraji" ? (
+                      <group position={[fx, fy, shoeZ]}>
+                        <Flat2DPart w={0.27} h={0.12} r={0.05} color={skin} />
+                        <Flat2DPart w={0.28} h={0.045} r={0.018} color={shoeColor} outline={false} castShadow={false} position={[0, -0.04, 0.006]} />
+                        <Flat2DPart w={0.2} h={0.032} r={0.012} color={shoeColor} outline={false} castShadow={false} position={[0.02, 0.01, 0.008]} />
+                      </group>
+                    ) : fwStyle === "boots" || fwStyle === "combat-boots" || fwStyle === "greaves" ? (
+                      <group position={[fx, fy + 0.02, shoeZ]}>
+                        <Flat2DPart w={0.28} h={0.2} r={0.06} color={shoeColor} />
+                        <Flat2DPart w={0.27} h={0.04} r={0.015} color="#111827" outline={false} castShadow={false} position={[0, -0.075, 0.008]} />
+                      </group>
+                    ) : fwStyle === "sneakers" ? (
+                      <group position={[fx, fy + 0.01, shoeZ]}>
+                        <Flat2DPart w={0.29} h={0.14} r={0.06} color={shoeColor} />
+                        <Flat2DPart w={0.28} h={0.04} r={0.015} color="#F8FAFC" outline={false} castShadow={false} position={[0, -0.045, 0.008]} />
+                        <Flat2DPart w={0.12} h={0.026} r={0.01} color="#F8FAFC" outline={false} castShadow={false} position={[0.01, 0.01, 0.008]} rotationZ={-0.2} />
+                      </group>
+                    ) : (
+                      <Flat2DPart w={0.27} h={0.13} r={0.06} color={shoeColor} position={[fx, fy, shoeZ]} />
+                    )}
+                  </group>
+                );
+              })}
+            </>
+          ) : (
+          ([[-0.2 * bodySX + 0.06 * turn, pose.legLRot, pose.kneeLRot], [0.2 * bodySX + 0.06 * turn, pose.legRRot, pose.kneeRRot]] as const).map(([hx, rot, knee]) => {
             const foot = limbEnd([hx, 0.92], rot, knee, 0.42, 0.42);
             const hideLegsUnderRobe = isPapal || isClergy || (isSeated && isRoyal) || hideLegsForDynamicLower;
             const shoeZ = isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : -0.01;
@@ -987,7 +1051,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 )}
               </group>
             );
-          })}
+          })
+          )}
           {ap?.lowerClothing && isSeated && (
             <DynamicLowerClothingLayer lower={ap.lowerClothing} torsoW={body.torsoW} isSeated={isSeated} />
           )}
@@ -1017,8 +1082,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           </group>
         )}
 
-        {/* Upper body pivoted at hips (stays cleanly 0.06+ units in front of seated skirt/legs so hip/knee/skirt never Z-fight) */}
-        <group position={[0, Math.max(0.64, 0.92 + pose.bodyOffsetY), isSeated ? 0.125 : 0]} rotation={[0, 0, pose.torsoTiltZ]}>
+        {/* Upper body pivoted at hips (sits cleanly behind forward seated knees at z=0.062 while arms at +0.068/+0.085 sit in front of knees) */}
+        <group position={[0, Math.max(0.64, 0.92 + pose.bodyOffsetY), useFrontSeatedLegs ? 0.035 : isSeated ? 0.125 : 0]} rotation={[0, 0, pose.torsoTiltZ]}>
           {/* Left arm — curved hose sleeve + optional left-arm accents + hand + optional offhand shield/prop (z = +0.068) */}
           <HoseLimb root={[-shoulderX + shoulderShift, 0.82 + pose.shoulderLift]} upperRot={pose.armLRot} lowerRot={pose.elbowLRot} upperLen={0.34} lowerLen={0.38} width={0.14} color={sleeveColor} z={0.068} />
           <group position={[-shoulderX + shoulderShift, 0.82 + pose.shoulderLift, 0.074]} rotation={[0, 0, pose.armLRot]}>

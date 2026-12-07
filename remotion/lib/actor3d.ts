@@ -1137,6 +1137,85 @@ function postureForAction(
       // Seated, arms out, spinning on an office chair (the turn itself is drawn by Character2D3D).
       return { bodyOffsetY: -0.22, torsoTiltZ: Math.sin(tSec * 7) * 0.06, armL: -1.25, elbowL: -0.2, armR: 1.25, elbowR: 0.2, headTilt: 0.12 };
     }
+    case "sit_idle": {
+      // Seated upright on a chair/bench/stool: relaxed hands resting inward on lap/thighs.
+      return {
+        bodyOffsetY: -0.18 + aperiodicWave(pTime * 1.0) * 0.006 * gScale,
+        torsoTiltZ: sway * 0.03,
+        armL: -0.24 + sway * 0.03,
+        elbowL: 1.05,
+        armR: 0.24 - sway * 0.03,
+        elbowR: -1.05,
+        headTilt: sway * 0.04 + habit.headCock,
+      };
+    }
+    case "sit_talk": {
+      // Seated conversational gesturing in front of chest (press conference, interview, courtroom).
+      const g1 = Math.sin(tSec * 4.4);
+      const g2 = Math.cos(tSec * 3.1);
+      return {
+        bodyOffsetY: -0.17 + Math.abs(g1) * 0.01,
+        torsoTiltZ: (-0.04 + g2 * 0.035) * d,
+        armL: -0.42 + g1 * 0.12,
+        elbowL: 1.72 + g2 * 0.25,
+        armR: 0.42 - g2 * 0.12,
+        elbowR: -1.72 - g1 * 0.25,
+        headTilt: g1 * 0.055 - 0.02 * d,
+      };
+    }
+    case "sit_type": {
+      // Seated at a desk/computer leaning slightly forward, rapid alternating hands typing inward.
+      const tap = Math.sin(tSec * 14.5);
+      const bob = Math.sin(tSec * 3.6);
+      return {
+        bodyOffsetY: -0.18 + bob * 0.008,
+        torsoTiltZ: -0.08 * d + bob * 0.02,
+        armL: -0.32 + tap * 0.06,
+        elbowL: 1.42 + tap * 0.16,
+        armR: 0.32 - tap * 0.06,
+        elbowR: -1.42 + tap * 0.16,
+        headTilt: -0.1 * d + bob * 0.03,
+      };
+    }
+    case "sit_write": {
+      // Seated at a desk writing/signing: left hand steadies paper inward, right hand scribes inward.
+      const stroke = Math.sin(tSec * 8.2);
+      return {
+        bodyOffsetY: -0.18,
+        torsoTiltZ: -0.1 * d + stroke * 0.015,
+        armL: -0.30,
+        elbowL: 1.35,
+        armR: 0.34 + stroke * 0.10,
+        elbowR: -1.45 + stroke * 0.22,
+        headTilt: -0.13 * d + stroke * 0.025,
+      };
+    }
+    case "sit_read": {
+      // Seated holding/inspecting a book, document, or phone in front of the chest.
+      const scan = Math.sin(tSec * 2.4);
+      return {
+        bodyOffsetY: -0.18,
+        torsoTiltZ: -0.05 * d + sway * 0.02,
+        armL: -0.38,
+        elbowL: 1.85,
+        armR: 0.38,
+        elbowR: -1.85,
+        headTilt: -0.12 * d + scan * 0.055,
+      };
+    }
+    case "sit_shocked": {
+      // Seated sudden recoil: torso jolts back, both hands fly up beside head in alarm.
+      const jolt = Math.sin(tSec * 16) * 0.04;
+      return {
+        bodyOffsetY: -0.16 + Math.abs(jolt) * 0.35,
+        torsoTiltZ: (0.14 + jolt) * d,
+        armL: -1.1 + jolt,
+        elbowL: -1.7,
+        armR: 1.1 - jolt,
+        elbowR: 1.7,
+        headTilt: 0.1 * d - jolt,
+      };
+    }
     case "faceplant": {
       // Comic 90-degree prone splat flat on the ground with splayed limbs.
       return {
@@ -1559,10 +1638,21 @@ export function computeSocialContext(
   return out;
 }
 
+/** All seated actions (used by Character2D3D and pose math as a single source of truth). */
+export const SEATED_ACTIONS: ReadonlySet<ActorAction> = new Set<ActorAction>([
+  "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
+  "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
+]);
+
+export function isSeatedAction(action: ActorAction): boolean {
+  return SEATED_ACTIONS.has(action);
+}
+
 /** Precision hand-contact actions whose joint angles should not receive extra emphasis arm offsets. */
 const PRECISION_ARM_ACTIONS = new Set<ActorAction>([
   "clap", "arms_crossed", "facepalm", "salute", "pray", "oath", "carry", "carried", "lying", "seated_slumped", "collapse",
   "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "hold_sign_up", "feet_on_desk", "tumble", "spin_chair",
+  "sit_type", "sit_write", "sit_read", "sit_shocked",
 ]);
 
 /** Evaluates grounded, story-driven body language and facial expression for Character2D3D. */
@@ -1819,6 +1909,23 @@ export function evaluateActorPose(
     legRRot = 0.18;
     kneeLRot = -0.72;
     kneeRRot = -0.32;
+  } else if (state.action === "sit_shocked") {
+    legLRot = 0.62;
+    legRRot = 0.56;
+    kneeLRot = -0.98;
+    kneeRRot = -0.94;
+  } else if (
+    state.action === "sit_idle" ||
+    state.action === "sit_talk" ||
+    state.action === "sit_type" ||
+    state.action === "sit_write" ||
+    state.action === "sit_read"
+  ) {
+    const shift = Math.sin(tSec * 1.4) * 0.03;
+    legLRot = 0.48 + shift;
+    legRRot = 0.42 - shift;
+    kneeLRot = -0.92;
+    kneeRRot = -0.88;
   }
 
   // Dynamic camera-space arm-reach anti-collision clamp: keeps outstretched arms and held props

@@ -29,6 +29,8 @@ export const ActorActionSchema = z.enum([
   "hands_on_hips", "faceplant", "dive_cover", "sip_cup", "quick_draw", "finger_wag",
   /** Reference DNA full-body actions: boss feet up on the desk, comic head-over-heels roll, office-chair spin. */
   "feet_on_desk", "tumble", "spin_chair",
+  /** Seated acting poses for desks, computers, classrooms, courtrooms, cafés, and press tables. */
+  "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -656,27 +658,6 @@ export const Vfx3dSchema = z.object({
   glow: z.boolean().optional(),
 });
 
-/** In-world information display: facts and numbers shown inside the set instead of over it (reference DNA). */
-export const InfoBoardSchema = z.object({
-  variant: z.enum(["board", "screen", "billboard", "tag", "gauge"]).default("board"),
-  /** Headline, big and readable (a number, a warning, a place name). */
-  title: z.string().trim().min(1).max(32),
-  /** Up to 4 short lines under the title. */
-  lines: z.array(z.string().trim().min(1).max(36)).max(4).optional(),
-  pos: z.tuple([z.number().min(-20).max(20), z.number().min(-2).max(12), z.number().min(-20).max(20)]),
-  rotY: z.number().min(-6.3).max(6.3).optional(),
-  scale: z.number().min(0.3).max(4).optional(),
-  /** Board/panel color. */
-  color: hexColor.optional(),
-  /** Title/needle accent color. */
-  accent: hexColor.optional(),
-  /** Gauge needle position 0..1 (variant "gauge"). */
-  value: z.number().min(0).max(1).optional(),
-  /** Word index where the board lights up / its text appears (resolved to atPct by the plan). */
-  atWord: z.number().int().min(0).optional(),
-  atPct: z.number().min(0).max(1).optional(),
-});
-
 /** A block of simple instanced background figures (audience, rally, stadium, market crowd). */
 export const CrowdSchema = z.object({
   /** World [x, z] of the block's front-centre. */
@@ -742,8 +723,6 @@ export const Scene3dSchema = z.object({
     /** World speed while slowed (default 0.3). */
     rate: z.number().min(0.05).max(0.9).optional(),
   }).optional(),
-  /** Up to 4 in-world info displays (boards, screens, billboards, price tags, gauges) carrying the scene's facts. */
-  infoBoards: z.array(InfoBoardSchema).max(4).optional(),
   /** Up to 10 world-space 3D visual effects (explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti). */
   vfx: z.array(Vfx3dSchema).max(10).optional(),
   accentColor: hexColor.optional(),
@@ -805,12 +784,6 @@ export const CutoutSpecSchema = z.object({
   caption: z.string().optional(),
 });
 
-export const INSERT_KINDS = ["phone", "document", "sign", "ledger", "clock", "counter", "photo"] as const;
-
-/**
- * A full-frame insert shot ("show the word"): an illustrated object filling the frame over the blurred scene,
- * landing on the spoken word (phone screen, document, sign, ledger, clock, counter, photo).
- */
 /** One reaction for a whole group of characters on a word (the room gasps, everyone turns). Expanded per character by the plan. */
 export const GroupReactionSchema = z.object({
   atWord: z.number().int().min(0),
@@ -820,20 +793,6 @@ export const GroupReactionSchema = z.object({
   expression: ActorExpressionSchema.optional(),
   fx: CharacterFxSchema.optional(),
   lookAt: LookAtSchema.optional(),
-});
-
-export const InsertSchema = z.object({
-  /** 0-based narration word index (tags excluded) where the insert lands. */
-  atWord: z.number().int().min(0),
-  kind: z.enum(INSERT_KINDS),
-  /** Headline on the object: app/screen title, document heading, sign text, clock time "3:00", counter value "₱400,000". */
-  title: z.string().trim().min(1).max(40),
-  /** Up to 6 short lines (messages, rows, clauses, caption). Ledger rows may end with " | STATUS". */
-  lines: z.array(z.string().trim().min(1).max(44)).max(6).optional(),
-  /** Seconds on screen (default 1.2). */
-  holdS: z.number().min(0.5).max(3).optional(),
-  /** Accent color (stamp, highlight, screen header). */
-  accent: hexColor.optional(),
 });
 
 export const SceneSchema = z.object({
@@ -879,8 +838,6 @@ export const SceneSchema = z.object({
   revealAtWord: z.number().int().min(0).optional(),
   /** Up to 4 crowd-wide reactions (the room reacts together on a word). */
   groupReactions: z.array(GroupReactionSchema).max(4).optional(),
-  /** Up to 3 full-frame insert shots that show a spoken noun as an object (reference DNA "show the word"). */
-  inserts: z.array(InsertSchema).max(3).optional(),
 });
 
 export type VideoFormat = "short-9x16" | "landscape-16x9";
@@ -949,8 +906,6 @@ export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
 export type Vfx3dSpec = z.infer<typeof Vfx3dSchema>;
-export type InfoBoardSpec = z.infer<typeof InfoBoardSchema>;
 export type CrowdSpec = z.infer<typeof CrowdSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
-export type InsertSpec = z.infer<typeof InsertSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

@@ -110,13 +110,9 @@ Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the
 `"explode": { "atPct": 0.4, "spread": 1, "holdS": 1.5 }` on a set piece makes its parts fly apart from the piece's centre at `atPct` of the scene (0.5 s), hold for `holdS` seconds, and fly back together (0.5 s). Build the object from its real parts (up to 12) and frame it with `macro-prop-orbit` + `focusSetPiece`.
 Use `"atWord": 6` instead of `atPct` to land it on a spoken word.
 
-### Insert shots (`inserts`)
+### Character acting & seated poses (`characters[].action`)
 
-A scene may hold up to 3 `inserts`: `{ "atWord": 7, "kind": "phone"|"document"|"sign"|"ledger"|"clock"|"counter"|"photo", "title": "...", "lines": ["..."], "holdS": 1.2, "accent"?: "#RRGGBB" }`. From that word, an illustrated object fills the frame for `holdS` seconds (0.5–3) over the blurred, dimmed scene, above the caption band. `clock` reads its time from `title` (`"3:00"`); ledger lines may end with `" | STATUS"` for a stamped tag; `counter` shows `title` as a glowing figure.
-
-### In-world info displays (`scene3d.infoBoards`)
-
-Up to 4 `{ "variant": "board"|"screen"|"billboard"|"tag"|"gauge", "title", "lines"?, "pos": [x, y, z], "rotY"?, "scale"?, "color"?, "accent"?, "value"? (gauge needle 0..1), "atWord"? }`. The text is painted on the object inside the set; a screen glows and lights up at `atWord`.
+In addition to standing actions, characters at desks, computers, tables, classrooms, courtrooms, or press benches should use seated acting poses: `sit_idle`, `sit_talk`, `sit_type`, `sit_write`, `sit_read`, `sit_shocked` (plus `seated_perch`, `seated_lounge`, `feet_on_desk`, `spin_chair`, `seated_slumped`), with a `chair`/`armchair`/`bench` dressing item behind them.
 
 ### Transitions
 

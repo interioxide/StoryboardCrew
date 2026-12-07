@@ -16,7 +16,6 @@ import { Animals3D } from "./Animals3D";
 import { evaluateAnimal3d } from "../lib/animal3d";
 import { Vfx3D } from "./Vfx3D";
 import { Practicals } from "./Practicals";
-import { InfoBoards3D } from "./InfoBoards3D";
 import { PostFx } from "./PostFx";
 import { dofParams } from "../lib/postfx";
 import { slowmoFrame } from "../lib/slowmo";
@@ -193,14 +192,17 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
           })()
         : undefined;
+    // Indoor rooms never use WIDE-angle framing (WIDE is reserved for outdoor environments).
+    const isIndoor = scene3d.enclosure?.type === "room";
+    const effectiveShot = isIndoor && sh.shot === "WIDE" ? "MS" : sh.shot;
     // Frame the characters: CU/ECU with an explicit followTarget frames only that one; an MS with a
     // followTarget frames the target plus whoever stands within MS_NEIGHBOUR_RADIUS of it (not the whole crowd).
-    const closeShot = sh.shot === "CU" || sh.shot === "ECU";
+    const closeShot = effectiveShot === "CU" || effectiveShot === "ECU";
     const targetIdx = target ? characters.indexOf(target) : -1;
     const targetState = targetIdx >= 0 ? states[targetIdx] : undefined;
     const framed = closeShot && sh.followTarget && target
       ? states.filter((_, i) => characters[i] === target)
-      : sh.shot === "MS" && sh.followTarget && targetState
+      : effectiveShot === "MS" && sh.followTarget && targetState
         ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= MS_NEIGHBOUR_RADIUS)
         : states;
     // A close-up frames the face, which sits at one end of a carried or lying body.
@@ -228,7 +230,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st))) } : {}),
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
       ...((scene3d.enclosure?.type === "room" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
-      shot: sh.shot,
+      shot: effectiveShot,
       handheld: staticMode ? 0 : scene3d.handheld,
       punch: staticMode || cameraStyle?.emphasisPunch === false ? 0 : emphasisPunch(sf, emphasisFrames),
       ...(cameraStyle ? {
@@ -362,16 +364,6 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (
           <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} />
-        )}
-        {scene3d.infoBoards && scene3d.infoBoards.length > 0 && (
-          <InfoBoards3D
-            boards={scene3d.infoBoards}
-            scenePct={scenePct}
-            durationFrames={durationFrames}
-            fps={fps}
-            setPieces={scene3d.setPieces}
-            characterFootprints={actorStates.map(st => [st.x, st.z] as const)}
-          />
         )}
         {scene3d.vfx && scene3d.vfx.length > 0 && (
           <Vfx3D vfx={scene3d.vfx} frame={worldFrame} durationFrames={durationFrames} />

@@ -630,7 +630,7 @@ const STATIC_SHOT_MAX_S = 3;
 /** Hook DNA: the opening shot of the act holds about 0.9–1.5 s; past this the hook needs a cut. */
 const HOOK_FIRST_SHOT_MAX_S = 2.5;
 /** Showy scene changes (capped per video by style_bible transitions.max_showy); dissolves and cuts are not showy. */
-/** Fewest set items (setPieces, props, dressing, practicals, animals, info boards) a non-ECU 3D scene should have. */
+/** Fewest set items (setPieces, props, dressing, practicals, animals) a non-ECU 3D scene should have. */
 const DEFAULT_MIN_SET_ITEMS = 8;
 
 export const SHOWY_TRANSITIONS = new Set([
@@ -692,13 +692,24 @@ export function sceneWarnings(
       const flights = [{ camera: s.scene3d.camera, flyTo: s.scene3d.flyTo, label: "opening shot" }, ...(s.scene3d.shots ?? []).map((sh, k) => ({ camera: sh.camera, flyTo: sh.flyTo, label: `shot ${k + 1}` }))];
       for (const f of flights)
         if (f.camera === "fly-between" && !f.flyTo) out.push(`scene ${s.id}: ${f.label} uses fly-between with no flyTo; set flyTo [x, z] to the second location`);
+      if (s.scene3d.enclosure?.type === "room") {
+        const allShots = [
+          { shot: s.scene3d.shot, label: "opening shot" },
+          ...(s.scene3d.shots ?? []).map((sh, k) => ({ shot: sh.shot, label: `shot ${k + 1}` })),
+        ];
+        for (const sh of allShots) {
+          if (sh.shot === "WIDE") {
+            out.push(`scene ${s.id}: ${sh.label} uses WIDE inside an indoor room; WIDE is only allowed for outdoor environments (use MS, CU, or ECU indoors)`);
+          }
+        }
+      }
     }
     if (s.role !== "outro" && s.scene3d) {
       const sc = s.scene3d;
       const minItems = ctx.staging?.min_set_items ?? DEFAULT_MIN_SET_ITEMS;
-      const items = sc.setPieces.length + sc.props.length + (sc.dressing?.length ?? 0) + (sc.practicals?.length ?? 0) + (sc.animals?.length ?? 0) + (sc.infoBoards?.length ?? 0);
+      const items = sc.setPieces.length + sc.props.length + (sc.dressing?.length ?? 0) + (sc.practicals?.length ?? 0) + (sc.animals?.length ?? 0);
       if (sc.shot !== "ECU" && items < minItems)
-        out.push(`scene ${s.id}: sparse set (${items} items; at least ${minItems}): dress it like a lived-in place (setPieces, dressing, props, practicals, one story sign or info board)`);
+        out.push(`scene ${s.id}: sparse set (${items} items; at least ${minItems}): dress it like a lived-in place (setPieces, dressing, props, practicals, animals)`);
       const chars = s.characters ?? [];
       const secs = parseTaggedNarration(s.narration).words.length / wps;
       if (/["\u201C\u201D]/.test(s.narration) && chars.length > 0 && !chars.some(ch => ch.speaking))
@@ -774,10 +785,16 @@ export function sceneWarnings(
       ...propsAsPieces(s.scene3d?.props ?? []),
     ];
     if (pieces.length) {
+      const SEATED_SET = new Set([
+        "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
+        "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
+      ]);
+      const SEAT_RE = /\b(chair|armchair|bench|sofa|stool|throne|couch|seat)\b/i;
       for (const ch of s.characters ?? []) {
+        const isSeated = ch.action ? SEATED_SET.has(ch.action) : false;
         for (const [x, z] of groundPoints(ch)) {
           const hit = setPieceAt(pieces, x, z);
-          if (hit) {
+          if (hit && !(isSeated && SEAT_RE.test(hit))) {
             out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
             break;
           }
@@ -800,35 +817,6 @@ export function sceneWarnings(
         if (bodyDist < 0.95 || headDist < 0.7) {
           out.push(`scene ${s.id}: animal "${an.id ?? an.species}" overlaps character "${ch.id ?? ch.role}"`);
           break;
-        }
-      }
-    }
-    // Warn if an infoBoard overlaps a solid setPiece or sits below head height behind a character
-    for (const ib of s.scene3d?.infoBoards ?? []) {
-      if (ib.variant === "tag") continue;
-      const sc = ib.scale ?? 1;
-      const faceW = (ib.variant === "billboard" ? 4.8 : ib.variant === "board" ? 2.4 : ib.variant === "screen" ? 2.2 : 1.3) * sc;
-      const halfW = (Math.abs(faceW * Math.cos(ib.rotY ?? 0)) + 0.12) * 0.5;
-      const lift = ib.variant === "billboard" ? 2.2 : ib.variant === "board" && ib.pos[1] < 0.5 ? 0.9 : 0;
-      const bottomY = ib.pos[1] + lift;
-      if (pieces.length) {
-        const hitLeft = setPieceAt(s.scene3d?.setPieces ?? [], ib.pos[0] - halfW * 0.85, ib.pos[2]);
-        const hitMid = setPieceAt(s.scene3d?.setPieces ?? [], ib.pos[0], ib.pos[2]);
-        const hitRight = setPieceAt(s.scene3d?.setPieces ?? [], ib.pos[0] + halfW * 0.85, ib.pos[2]);
-        const hit = hitLeft ?? hitMid ?? hitRight;
-        if (hit) {
-          out.push(`scene ${s.id}: infoBoard "${ib.title}" overlaps set piece "${hit}"`);
-        }
-      }
-      if (bottomY < 2.4) {
-        for (const ch of s.characters ?? []) {
-          const pts = groundPoints(ch);
-          if (pts.length === 0) continue;
-          const [cx, cz] = pts[0]!;
-          if (Math.abs(cx - ib.pos[0]) < halfW + 0.5 && cz >= ib.pos[2] - 0.8 && cz <= ib.pos[2] + 2.8) {
-            out.push(`scene ${s.id}: infoBoard "${ib.title}" (y=${bottomY.toFixed(2)}) sits below head height behind "${ch.id ?? ch.role}"`);
-            break;
-          }
         }
       }
     }

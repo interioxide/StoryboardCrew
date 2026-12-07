@@ -158,7 +158,7 @@ function alignCashStackProps<T extends ScriptJson["scenes"][number]["scene3d"]>(
 
 /** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
 /**
- * Converts every remaining `atWord` inside a scene3d spec (info boards, slow motion, explode, flips, crowd cheers...)
+ * Converts every remaining `atWord` inside a scene3d spec (slow motion, explode, flips, crowd cheers...)
  * into `atPct` of the scene, the same way resolveShotTimes does for shots and vfx.
  */
 export function resolveWordTimesDeep<T>(value: T, words: { startMs: number }[], durationFrames: number, fps: number): T {
@@ -356,19 +356,6 @@ export function buildPlan(
       ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
       ...(s.cta ? { cta: s.cta } : {}),
       ...(s.chapter ? { chapter: s.chapter } : {}),
-      ...(s.inserts?.length ? {
-        inserts: s.inserts.map(ins => {
-          const frame = wordFrame(a.words, ins.atWord, durationFrames);
-          return {
-            kind: ins.kind,
-            title: ins.title,
-            lines: ins.lines ?? [],
-            ...(ins.accent ? { accent: ins.accent } : {}),
-            frame,
-            durationFrames: Math.max(8, Math.min(durationFrames - frame, Math.round((ins.holdS ?? 1.2) * FORMAT.fps))),
-          };
-        }),
-      } : {}),
       ...sceneCredit(s, sourceCredit),
     };
     const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);

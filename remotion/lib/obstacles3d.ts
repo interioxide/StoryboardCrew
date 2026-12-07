@@ -188,12 +188,22 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
 
   const resolved = states.map(s => ({ ...s }));
 
+  const SEATED_ACTIONS = new Set([
+    "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
+    "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
+  ]);
+  const SEAT_OBSTACLE_RE = /\b(chair|armchair|bench|sofa|stool|throne|couch|seat)\b/i;
+
   for (let i = 0; i < resolved.length; i++) {
     const st = resolved[i]!;
     // Carried or elevated characters (e.g. perched high above ground) aren't blocked by floor props
     if (st.action === "carried" || st.y > 1.2) continue;
+    // Seated characters are meant to sit ON their chair/bench/sofa — don't push them out of it
+    const activeObstacles = SEATED_ACTIONS.has(st.action)
+      ? obstacles.filter(ob => !SEAT_OBSTACLE_RE.test(ob.name))
+      : obstacles;
 
-    if (!isPointColliding(st.x, st.z, obstacles, bodyRadius)) continue;
+    if (!isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) continue;
 
     const origX = st.x;
     const origZ = st.z;
@@ -201,7 +211,7 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     // Stage 1: Fast local push-out (up to 4 passes)
     for (let pass = 0; pass < 4; pass++) {
       let moved = false;
-      for (const ob of obstacles) {
+      for (const ob of activeObstacles) {
         const [lx, lz] = invRotXZ(st.x - ob.cx, st.z - ob.cz, ob.rotY);
         const limX = ob.hx + bodyRadius;
         const limZ = ob.hz + bodyRadius;
@@ -228,7 +238,7 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     }
 
     // Stage 2: If still colliding (pinched between 2+ tight obstacles), find the nearest guaranteed-free spot
-    if (isPointColliding(st.x, st.z, obstacles, bodyRadius)) {
+    if (isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) {
       let bestX = st.x;
       let bestZ = st.z;
       let bestScore = Infinity;
@@ -239,7 +249,7 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
           const ang = (k * Math.PI * 2) / 16;
           const cx = origX + Math.cos(ang) * r;
           const cz = origZ + Math.sin(ang) * r;
-          if (isPointColliding(cx, cz, obstacles, bodyRadius)) continue;
+          if (isPointColliding(cx, cz, activeObstacles, bodyRadius)) continue;
           // Prefer stepping slightly forward (+Z, toward camera/foreground) rather than behind opaque walls (-Z)
           const behindPenalty = cz < origZ ? (origZ - cz) * 0.45 : 0;
           const score = r + behindPenalty;

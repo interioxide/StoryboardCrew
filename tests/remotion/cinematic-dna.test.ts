@@ -84,35 +84,6 @@ describe("camera-carried transitions and fly-between", () => {
   });
 });
 
-import { activeInsert, clockAngles, insertEnvelope } from "../../remotion/lib/inserts.js";
-import { InsertSchema } from "../../src/script/scriptJson.js";
-
-describe("insert shots", () => {
-  it("envelope eases in, holds and eases out", () => {
-    const ins = { frame: 10, durationFrames: 30 };
-    expect(insertEnvelope(ins, 9).amount).toBe(0);
-    expect(insertEnvelope(ins, 10).amount).toBeGreaterThan(0.3);
-    expect(insertEnvelope(ins, 25).amount).toBe(1);
-    expect(insertEnvelope(ins, 39).amount).toBeLessThan(0.6);
-    expect(insertEnvelope(ins, 40).amount).toBe(0);
-  });
-  it("activeInsert picks the latest started insert", () => {
-    const a = { kind: "phone" as const, title: "Inbox", lines: [], frame: 0, durationFrames: 40 };
-    const b = { kind: "clock" as const, title: "3:00", lines: [], frame: 20, durationFrames: 40 };
-    expect(activeInsert([a, b], 25)?.ins).toBe(b);
-    expect(activeInsert([a, b], 5)?.ins).toBe(a);
-    expect(activeInsert([a, b], 80)).toBeNull();
-  });
-  it("clockAngles reads H:MM", () => {
-    expect(clockAngles("3:00")).toEqual({ hour: 90, minute: 0 });
-    expect(clockAngles("no time")).toBeNull();
-  });
-  it("schema accepts an insert", () => {
-    expect(InsertSchema.safeParse({ atWord: 3, kind: "ledger", title: "Contract", lines: ["Cleaner | SIGNED"] }).success).toBe(true);
-    expect(InsertSchema.safeParse({ atWord: 3, kind: "tv", title: "x" }).success).toBe(false);
-  });
-});
-
 import { expandGroupReactions } from "../../src/render/plan.js";
 
 describe("group reactions", () => {
