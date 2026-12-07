@@ -4,7 +4,8 @@ import { alignWords } from "./align.js";
 import { WHISPER, type Transcribe } from "./whisper.js";
 import type { SceneAudio, WordTiming } from "./types.js";
 
-type Cached = { key: string; words: WordTiming[]; matchRatio: number };
+/** heard: Whisper's raw transcript (QA checks it for dates the voice localized). */
+type Cached = { key: string; words: WordTiming[]; matchRatio: number; heard?: string };
 export type TimingItem = { id: string; narration: string; wav16k: string; audioSeconds: number; key: string };
 export type TimingOpts = { dir: string; transcribe: Transcribe; force: boolean; log: (s: string) => void };
 
@@ -19,7 +20,7 @@ export async function sceneTimings(items: TimingItem[], o: TimingOpts): Promise<
     if (o.force || !c || c.key !== key) {
       const heard = await o.transcribe(resolve(it.wav16k));
       const r = alignWords(it.narration, heard, it.audioSeconds * 1000);
-      c = { key, ...r };
+      c = { key, ...r, heard: heard.map(w => w.text).join(" ") };
       cache[it.id] = c;
       mkdirSync(o.dir, { recursive: true });
       writeFileSync(path, JSON.stringify(cache, null, 2));

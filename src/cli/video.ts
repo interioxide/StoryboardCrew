@@ -17,6 +17,7 @@ import { formatAttributionBlock, loadLicenseLedger } from "../assets/licenses.js
 import { RenderFailedError, RenderInputError, ToolUnavailableError } from "../render/errors.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 import { planVoices, synthesizeScenes } from "../render/voice.js";
+import { stripEnglishMarks } from "../render/numbers.js";
 import { createWhisperTranscribe, ensureWhisper, type Transcribe } from "../render/whisper.js";
 import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
@@ -142,13 +143,15 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       dir: r, voice: channel.voice, synth: deps.synth(channel.voice), run: deps.run, seconds: deps.seconds, force, log,
       ...(pronunciation ? { pronunciation } : {}),
       ...(voiceChain ? { voiceChain } : {}),
+      // A Tagalog ElevenLabs voice reads "March twenty twenty five" as "Marso dalawang libo...": voice dates as English pieces.
+      ...(channel.voice.engine === "elevenlabs" && channel.channel.language === "tl" ? { englishDates: true } : {}),
     };
     if (channel.voice.engine === "elevenlabs") {
       const toVoice = planVoices(script.scenes, voiceOpts).filter(v => v.action === "synthesize");
       if (toVoice.length) {
         const chars = toVoice.reduce((n, v) => n + v.chars, 0);
         log(`ElevenLabs credits: ${toVoice.length} scene(s), ${chars} characters to voice (other scenes reuse their audio):`);
-        for (const v of toVoice) log(`  - ${v.id} (${v.chars} chars): ${v.text}`);
+        for (const v of toVoice) log(`  - ${v.id} (${v.chars} chars): ${stripEnglishMarks(v.text)}`);
         if (!flags.has("--spend-credits")) {
           deps.err(`not spent: re-run with --spend-credits to voice ${toVoice.length === 1 ? "it" : "them"}`);
           return NEEDS_CREDITS;
@@ -287,10 +290,12 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     ];
     const ledger = styleBible ? loadLicenseLedger() : [];
     const attributionBlock = ledger.length ? formatAttributionBlock(usedAssets, ledger) : "";
+    const briefPath = join(dir, "brief.md");
+    const hideNames = existsSync(briefPath) && /^Names:\s*hide-all\b/im.test(readFileSync(briefPath, "utf8"));
     const hookProps = (script.scenes[0]?.templateProps ?? {}) as Record<string, unknown>;
-    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? script.topic;
+    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? (hideNames ? script.metadata.title : script.topic);
     const chapters = chaptersBlock(plan.scenes, plan.fps, introTitle, plan.durationFrames);
-    writeFileSync(upload, uploadText(script.metadata, attributionBlock, script.topic, chapters));
+    writeFileSync(upload, uploadText(script.metadata, attributionBlock, hideNames ? undefined : script.topic, chapters));
     log("");
     log(`Done: ${final}`);
     log(`  thumbnail  ${thumb}`);
