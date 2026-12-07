@@ -92,6 +92,52 @@ export async function detectSilenceGaps(run: Run, mediaPath: string, minDuration
   return gaps;
 }
 
+/**
+ * Frozen-picture ranges (seconds): stretches of at least `minDurationS` where the downscaled picture does not change.
+ * Downscaling first ignores film grain, so only a still camera and still subjects count as frozen.
+ */
+export async function detectFrozenRanges(run: Run, mp4: string, minDurationS = 0.2): Promise<{ start: number; end: number; duration: number }[]> {
+  const r = await tool(run, "ffmpeg", [
+    "-v", "info", "-i", mp4, "-an", "-vf", `scale=72:128,freezedetect=n=-50dB:d=${minDurationS.toFixed(2)}`, "-f", "null", "-",
+  ]);
+  return parseFreezeDetect(r.stderr);
+}
+
+/** Parses ffmpeg freezedetect log lines into ranges. */
+export function parseFreezeDetect(stderr: string): { start: number; end: number; duration: number }[] {
+  const out: { start: number; end: number; duration: number }[] = [];
+  let start: number | null = null;
+  for (const line of stderr.split("\n")) {
+    const ms = line.match(/freeze_start:\s*([0-9.]+)/);
+    if (ms) start = Number(ms[1]);
+    const md = line.match(/freeze_duration:\s*([0-9.]+)/);
+    const me = line.match(/freeze_end:\s*([0-9.]+)/);
+    if (md && start !== null) {
+      const duration = Number(md[1]);
+      out.push({ start, end: start + duration, duration });
+      start = null;
+    } else if (me && start !== null) {
+      const end = Number(me[1]);
+      out.push({ start, end, duration: end - start });
+      start = null;
+    }
+  }
+  return out;
+}
+
+/** Share (0..100) of the video that is frozen, ignoring frozen time inside `excluded` ranges (e.g. the outro card). */
+export function frozenPct(ranges: { start: number; end: number }[], durationS: number, excluded: [number, number][] = []): number {
+  if (durationS <= 0) return 0;
+  let total = 0;
+  for (const r of ranges) {
+    let d = r.end - r.start;
+    for (const [a, b] of excluded) d -= Math.max(0, Math.min(r.end, b) - Math.max(r.start, a));
+    total += Math.max(0, d);
+  }
+  const counted = durationS - excluded.reduce((s, [a, b]) => s + Math.max(0, b - a), 0);
+  return counted <= 0 ? 0 : (total / counted) * 100;
+}
+
 export async function probe(run: Run, mp4: string): Promise<Probe> {
   const r = await tool(run, "ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", mp4]);
   const j = JSON.parse(r.stdout ?? "{}") as {

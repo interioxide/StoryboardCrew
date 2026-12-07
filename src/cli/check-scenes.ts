@@ -29,11 +29,11 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
   const b = loadVideoChannel(dir);
   const ch = b.channel;
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
-  const plan = buildPlan({ ...script, overlays: script.overlays ?? ch.overlays, ending: script.ending ?? ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled });
+  const plan = buildPlan({ ...script, overlays: script.overlays ?? ch.overlays, ending: script.ending ?? ch.ending, hideWatermark: script.hideWatermark ?? ch.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? ch.hideOutroLogo }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled });
 
   const pubDir = join(stillsDir, "_public");
   mkdirSync(pubDir, { recursive: true });
-  if (!(script.hideWatermark && script.hideOutroLogo) && b.logoPath && existsSync(b.logoPath)) {
+  if (!((script.hideWatermark ?? ch.hideWatermark) && (script.hideOutroLogo ?? ch.hideOutroLogo)) && b.logoPath && existsSync(b.logoPath)) {
     copyFileSync(b.logoPath, join(pubDir, "logo.png"));
     plan.channelLogo = "logo.png";
   }

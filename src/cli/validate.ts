@@ -199,7 +199,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
         const [lo, hi] = styleBible?.pacing.words_per_second ?? [2.5, 3.0];
         for (const w of sceneWarnings(json, {
           wordsPerSecond: (lo + hi) / 2,
-          ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera } : {}),
+          ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera, transitions: styleBible.transitions, staging: styleBible.staging } : {}),
         })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
       }

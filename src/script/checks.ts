@@ -629,8 +629,14 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 const STATIC_SHOT_MAX_S = 3;
 /** Hook DNA: the opening shot of the act holds about 0.9–1.5 s; past this the hook needs a cut. */
 const HOOK_FIRST_SHOT_MAX_S = 2.5;
-/** Scene transitions that are hard cuts (everything else counts as a soft transition). */
-const HARD_CUT_TRANSITIONS = new Set(["match_cut", "cut_on_action", "smash_cut"]);
+/** Showy scene changes (capped per video by style_bible transitions.max_showy); dissolves and cuts are not showy. */
+/** Fewest set items (setPieces, props, dressing, practicals, animals, info boards) a non-ECU 3D scene should have. */
+const DEFAULT_MIN_SET_ITEMS = 8;
+
+export const SHOWY_TRANSITIONS = new Set([
+  "whip_swoop", "sky_vault", "whip_pan", "speed_zoom", "slide_left", "slide_right", "slide_up", "slide_down",
+  "character_wipe", "object_wipe", "shape_morph", "iris", "zoom_through", "light_leak",
+]);
 /** Defaults matching style_bible.yaml pacing / camera (used when validate passes no style bible). */
 const DEFAULT_SHOT_PACING = { shot_avg_s: [2.5, 3.5] as [number, number], shot_max_s: 13, max_soft_transitions: 2 };
 const DEFAULT_CAMERA_RULES = {
@@ -638,7 +644,7 @@ const DEFAULT_CAMERA_RULES = {
   impact_moves: ["crash-zoom", "snap-zoom", "zoom-out-shock", "dolly-zoom", "impact-shake", "whip-pan", "whip-pan-right", "reaction-whip", "dutch-push"],
 };
 const WIDE_ORBITS = new Set(["orbit-around", "orbit-reveal", "spiral-crane"]);
-const DRONE_CAMERAS = new Set(["drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal"]);
+const DRONE_CAMERAS = new Set(["drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "fly-between"]);
 const ORBIT_CAMERAS = new Set([
   "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "arc-push", "spiral-crane", "drone-orbit",
 ]);
@@ -651,6 +657,8 @@ export function sceneWarnings(
     wordsPerSecond?: number;
     pacing?: { shot_avg_s: [number, number]; shot_max_s: number; max_soft_transitions: number };
     camera?: { max_move_kinds_per_video: number; impact_moves: string[] };
+    transitions?: { max_showy: number };
+    staging?: { min_set_items: number };
   } = {},
 ): string[] {
   const wps = ctx.wordsPerSecond ?? 2.75;
@@ -665,7 +673,7 @@ export function sceneWarnings(
   const moveKinds = new Set<string>();
   const softTransitions: string[] = [];
   for (const s of parsed.data.scenes) {
-    if (s.role !== "outro" && s.transition && !HARD_CUT_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
+    if (s.role !== "outro" && s.transition && SHOWY_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
     if (s.role !== "outro" && !s.scene3d) {
       // A map or template scene is one shot.
       shotCount += 1;
@@ -679,6 +687,27 @@ export function sceneWarnings(
         if (WIDE_ORBITS.has(cam)) out.push(`scene ${s.id}: camera ${cam} shows the open sides of the indoor room enclosure; use it outdoors or pick orbit-left/orbit-right/arc-push`);
         if (DRONE_CAMERAS.has(cam)) out.push(`scene ${s.id}: aerial camera ${cam} rises above the indoor room enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
       }
+    }
+    if (s.scene3d) {
+      const flights = [{ camera: s.scene3d.camera, flyTo: s.scene3d.flyTo, label: "opening shot" }, ...(s.scene3d.shots ?? []).map((sh, k) => ({ camera: sh.camera, flyTo: sh.flyTo, label: `shot ${k + 1}` }))];
+      for (const f of flights)
+        if (f.camera === "fly-between" && !f.flyTo) out.push(`scene ${s.id}: ${f.label} uses fly-between with no flyTo; set flyTo [x, z] to the second location`);
+    }
+    if (s.role !== "outro" && s.scene3d) {
+      const sc = s.scene3d;
+      const minItems = ctx.staging?.min_set_items ?? DEFAULT_MIN_SET_ITEMS;
+      const items = sc.setPieces.length + sc.props.length + (sc.dressing?.length ?? 0) + (sc.practicals?.length ?? 0) + (sc.animals?.length ?? 0) + (sc.infoBoards?.length ?? 0);
+      if (sc.shot !== "ECU" && items < minItems)
+        out.push(`scene ${s.id}: sparse set (${items} items; at least ${minItems}): dress it like a lived-in place (setPieces, dressing, props, practicals, one story sign or info board)`);
+      const chars = s.characters ?? [];
+      const secs = parseTaggedNarration(s.narration).words.length / wps;
+      if (/["\u201C\u201D]/.test(s.narration) && chars.length > 0 && !chars.some(ch => ch.speaking))
+        out.push(`scene ${s.id}: the narration quotes someone but no character has "speaking": true; give the quoted person the lip-sync`);
+      if (chars.length > 0 && secs > 3 && !chars.some(ch => ch.reactions?.length) && !(s.groupReactions?.length))
+        out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no character reactions; add reactions or groupReactions on the key words so the cast acts the line`);
+      for (const ch of chars)
+        if (ch.action === "lying" && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))
+          out.push(`scene ${s.id}: "${ch.id ?? ch.role}" is lying with no bed dressing and no y; set y to the top of the bunk/table it lies on, or it lies on the floor`);
     }
     if (s.role === "hook" && s.scene3d) {
       // Reference hook DNA: frame 0 shows a person mid-act in a medium shot, then cuts to the result.
@@ -774,6 +803,35 @@ export function sceneWarnings(
         }
       }
     }
+    // Warn if an infoBoard overlaps a solid setPiece or sits below head height behind a character
+    for (const ib of s.scene3d?.infoBoards ?? []) {
+      if (ib.variant === "tag") continue;
+      const sc = ib.scale ?? 1;
+      const faceW = (ib.variant === "billboard" ? 4.8 : ib.variant === "board" ? 2.4 : ib.variant === "screen" ? 2.2 : 1.3) * sc;
+      const halfW = (Math.abs(faceW * Math.cos(ib.rotY ?? 0)) + 0.12) * 0.5;
+      const lift = ib.variant === "billboard" ? 2.2 : ib.variant === "board" && ib.pos[1] < 0.5 ? 0.9 : 0;
+      const bottomY = ib.pos[1] + lift;
+      if (pieces.length) {
+        const hitLeft = setPieceAt(s.scene3d?.setPieces ?? [], ib.pos[0] - halfW * 0.85, ib.pos[2]);
+        const hitMid = setPieceAt(s.scene3d?.setPieces ?? [], ib.pos[0], ib.pos[2]);
+        const hitRight = setPieceAt(s.scene3d?.setPieces ?? [], ib.pos[0] + halfW * 0.85, ib.pos[2]);
+        const hit = hitLeft ?? hitMid ?? hitRight;
+        if (hit) {
+          out.push(`scene ${s.id}: infoBoard "${ib.title}" overlaps set piece "${hit}"`);
+        }
+      }
+      if (bottomY < 2.4) {
+        for (const ch of s.characters ?? []) {
+          const pts = groundPoints(ch);
+          if (pts.length === 0) continue;
+          const [cx, cz] = pts[0]!;
+          if (Math.abs(cx - ib.pos[0]) < halfW + 0.5 && cz >= ib.pos[2] - 0.8 && cz <= ib.pos[2] + 2.8) {
+            out.push(`scene ${s.id}: infoBoard "${ib.title}" (y=${bottomY.toFixed(2)}) sits below head height behind "${ch.id ?? ch.role}"`);
+            break;
+          }
+        }
+      }
+    }
   }
   out.push(...shoutWarnings(parsed.data.scenes));
   if (shotCount >= 3) {
@@ -784,8 +842,9 @@ export function sceneWarnings(
   }
   if (moveKinds.size > camRules.max_move_kinds_per_video)
     out.push(`video: ${moveKinds.size} different camera moves (${[...moveKinds].join(", ")}); keep to ${camRules.max_move_kinds_per_video} or fewer`);
-  if (softTransitions.length > pacing.max_soft_transitions)
-    out.push(`video: ${softTransitions.length} soft transitions (${softTransitions.join(", ")}); use hard cuts, with at most ${pacing.max_soft_transitions} dissolves for time or place jumps`);
+  const maxShowy = ctx.transitions?.max_showy ?? 2;
+  if (softTransitions.length > maxShowy)
+    out.push(`video: ${softTransitions.length} showy transitions (${softTransitions.join(", ")}); keep at most ${maxShowy} and let the rest use the quick dissolve default (or camera_carry / a hard cut)`);
   return out;
 }
 

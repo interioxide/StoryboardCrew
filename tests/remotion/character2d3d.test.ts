@@ -377,6 +377,13 @@ test("computeNeighborClearance separates overlapping billboard planes and damps 
   const freePose = evaluateActorPose(st, 1.0, false, undefined, 1);
   const crampedPose = evaluateActorPose(st, 1.0, false, undefined, 1, { gapL: Infinity, gapR: 0.95 });
   expect(crampedPose.armRRot).toBeLessThan(freePose.armRRot - 0.5);
+
+  // Two-shot at gap = 1.70: reaching arm stops cleanly before the midpoint (0.85u) so hands never penetrate neighbor's body
+  const handOverSpec = { role: "leader", expression: "neutral", action: "hand_over", prop: "document", position: "left" } as CharacterSpec;
+  const handOverSt = evaluateActor3d(handOverSpec, 30, 90, 30);
+  const safePose = evaluateActorPose(handOverSt, 1.0, false, undefined, 1, { gapL: Infinity, gapR: 1.7 }, { rightProp: "document" });
+  const reachX = 0.38 + 0.34 * Math.sin(Math.max(0, safePose.armRRot)) + 0.38 * Math.sin(Math.max(0, safePose.armRRot + safePose.elbowRRot));
+  expect(reachX).toBeLessThan(0.85);
 });
 
 test("seeded actorPersonality eliminates clone lockstep between identical characters with different actorIds", async () => {

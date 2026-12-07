@@ -649,20 +649,110 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
 const AerialCommunity3D: React.FC<{
   era?: Scene3dSpec["era"];
   backdrop?: Scene3dSpec["backdrop"];
+  groundKind?: string;
   lighting: Scene3dSpec["lighting"];
   waterLayout: string;
   flora?: string;
   cityFacadeA: THREE.CanvasTexture;
   cityFacadeB: THREE.CanvasTexture;
   frame: number;
-}> = ({ era, backdrop, lighting, waterLayout, flora, cityFacadeA, cityFacadeB, frame }) => {
+}> = ({ era, backdrop, groundKind = "grass", lighting, waterLayout, flora, cityFacadeA, cityFacadeB, frame }) => {
   if (waterLayout === "full") return null;
   const isNight = lighting === "night" || lighting === "noir";
   const winCol = isNight ? "#FDE68A" : "#334155";
   const isPreColonial = era === "ancient" || era === "medieval";
   const isColonial = era === "renaissance" || era === "early-modern";
-  const isProvincial = !isPreColonial && !isColonial && (backdrop === "mountains" || backdrop === "forest" || backdrop === "palms");
+  const isNaturalGround = groundKind === "dirt" || groundKind === "grass" || groundKind === "sand";
+  const isWilderness =
+    isNaturalGround &&
+    (backdrop === "forest" ||
+      backdrop === "palms" ||
+      (backdrop === "mountains" && (flora === "tropical" || flora === "pine" || flora === "temperate")));
+  const isProvincial = !isWilderness && !isPreColonial && !isColonial && (backdrop === "mountains" || backdrop === "forest" || backdrop === "palms");
   const hasFrontWater = waterLayout === "river-bank" || waterLayout === "ocean-front";
+
+  // 0. Natural wilderness / jungle / forest / mountain terrain (dense foliage, palms/trees, mossy boulders, fallen logs — fills foreground & sides without spawning modern houses)
+  if (isWilderness) {
+    const isTropical = flora === "tropical" || backdrop === "palms";
+    const flankTrees: Array<[number, number, number]> = [
+      [-6.8, -11.5, 1.15], [-10.8, -9.2, 1.25], [-7.2, -5.8, 1.05], [-11.5, -3.5, 1.18],
+      [-6.5, 0.8, 1.0], [-10.2, 3.8, 1.15], [-6.8, 6.2, 1.05], [-10.8, 8.8, 1.12],
+      [6.8, -11.2, 1.18], [10.8, -8.8, 1.22], [7.2, -5.5, 1.08], [11.4, -3.2, 1.15],
+      [6.6, 1.0, 1.02], [10.4, 4.0, 1.12], [6.8, 6.5, 1.05], [10.6, 9.0, 1.14],
+      [-3.4, -12.6, 1.1], [0.2, -13.2, 1.15], [3.8, -12.4, 1.08],
+    ];
+    // Low foreground & midground bushes/boulders that fill empty ground in drone/high-angle views without blocking the hero clearing
+    const bushes: Array<[number, number, number, string]> = [
+      // Foreground belt (z = +3.8..+10.5) — low foliage so hero stays 100% clear
+      [-4.6, 4.4, 1.15, "#2E6A36"], [-2.1, 5.2, 0.92, "#387B3E"], [0.4, 5.8, 0.88, "#2A5E31"], [2.6, 5.0, 0.95, "#3E8443"], [4.8, 4.3, 1.18, "#2F6C37"],
+      [-5.8, 7.2, 1.32, "#275B2E"], [-3.1, 7.8, 1.08, "#3B7E40"], [-0.5, 8.2, 1.02, "#2E6A36"], [2.2, 7.6, 1.10, "#35763B"], [5.2, 7.0, 1.28, "#295E30"],
+      [-4.2, 10.2, 1.25, "#2D6634"], [-1.2, 10.6, 1.12, "#387B3E"], [1.8, 10.4, 1.18, "#2C6333"], [4.6, 9.8, 1.30, "#34743A"],
+      // Mid-side & rear undergrowth
+      [-5.6, -2.4, 1.22, "#2E6A36"], [-8.4, -1.2, 1.35, "#25572C"], [-5.4, -7.8, 1.25, "#34743A"],
+      [5.6, -2.2, 1.20, "#2D6634"], [8.6, -1.0, 1.32, "#275B2E"], [5.5, -7.6, 1.28, "#35763B"],
+      [-1.8, -10.8, 1.22, "#2C6333"], [2.0, -10.6, 1.25, "#34743A"],
+    ];
+    const boulders: Array<[number, number, number]> = [
+      [-3.6, 6.4, 0.82], [1.4, 6.8, 0.72], [3.9, 6.1, 0.88],
+      [-2.4, 9.1, 0.92], [3.1, 8.9, 0.85], [-6.4, 3.2, 1.05], [6.2, 3.5, 0.98],
+    ];
+    return (
+      <group>
+        {flankTrees.map(([tx, tz, sc], i) => (
+          isTropical && i % 2 === 0 ? (
+            <CoconutPalm3D key={`wt${i}`} position={[tx, 0, tz]} lean={tx < 0 ? 1 : -1} scale={sc} frame={frame} phase={i * 0.9} />
+          ) : (
+            <DeciduousTree3D key={`wt${i}`} position={[tx, 0, tz]} scale={sc} />
+          )
+        ))}
+        {!hasFrontWater && bushes.map(([bx, bz, sc, col], i) => (
+          <group key={`wb${i}`} position={[bx, 0, bz]} scale={[sc, sc * 0.72, sc]}>
+            <Inked>
+              <mesh position={[0, 0.42, 0]} scale={[1.25, 0.78, 1.05]}>
+                <dodecahedronGeometry args={[0.68, 1]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={col} />
+              </mesh>
+            </Inked>
+            <mesh position={[0.42, 0.30, 0.18]} scale={[0.95, 0.72, 0.9]}>
+              <dodecahedronGeometry args={[0.46, 0]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#458F48" />
+            </mesh>
+          </group>
+        ))}
+        {!hasFrontWater && boulders.map(([rx, rz, sc], i) => (
+          <group key={`wr${i}`} position={[rx, 0, rz]} rotation={[0, i * 1.1, 0]} scale={[sc, sc * 0.65, sc]}>
+            <Inked>
+              <mesh position={[0, 0.34, 0]} scale={[1.2, 0.75, 0.95]}>
+                <dodecahedronGeometry args={[0.58, 0]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#6C7268" : "#5D655B"} />
+              </mesh>
+            </Inked>
+          </group>
+        ))}
+        {/* Fallen mossy logs breaking up foreground dirt */}
+        {!hasFrontWater && (
+          <>
+            <group position={[-1.6, 0.18, 6.9]} rotation={[0, 0.35, Math.PI / 2]}>
+              <Inked>
+                <mesh>
+                  <cylinderGeometry args={[0.16, 0.20, 2.2, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#5C4430" />
+                </mesh>
+              </Inked>
+            </group>
+            <group position={[2.8, 0.16, 9.2]} rotation={[0, -0.42, Math.PI / 2]}>
+              <Inked>
+                <mesh>
+                  <cylinderGeometry args={[0.14, 0.18, 1.9, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#4F3B2A" />
+                </mesh>
+              </Inked>
+            </group>
+          </>
+        )}
+      </group>
+    );
+  }
 
   // 1. Pre-colonial / ancient coastal or riverine village community (stilt nipa huts, footpaths, palms)
   if (isPreColonial) {
@@ -835,6 +925,28 @@ const AerialCommunity3D: React.FC<{
         {([-6.6, 6.6, -13.8, 13.8] as const).map((tx, i) => (
           <CoconutPalm3D key={i} position={[tx, 0, -6.0 + (i % 2) * 4.5]} lean={tx < 0 ? 1 : -1} scale={1.0} frame={frame} phase={i * 1.2} />
         ))}
+        {/* Foreground roadside greenery & flanking houses so wide aerial shots never leave empty foreground ground */}
+        {!hasFrontWater && (
+          <>
+            {([-8.2, 8.2] as const).map((fx, i) => (
+              <group key={`pf${i}`} position={[fx, 0, 6.8]} rotation={[0, fx < 0 ? 0.25 : -0.25, 0]}>
+                <InkBox size={[2.5, 1.9, 2.0]} position={[0, 0.95, 0]} color={i === 0 ? "#DDD2BE" : "#D3DCE0"} castShadow={false} />
+                <Inked>
+                  <mesh position={[0, 2.45, 0]} rotation={[0, Math.PI / 4, 0]}>
+                    <coneGeometry args={[2.1, 1.0, 4]} />
+                    <meshToonMaterial gradientMap={toonGradient(3)} color={i === 0 ? "#8D5643" : "#3F6882"} />
+                  </mesh>
+                </Inked>
+              </group>
+            ))}
+            {([-4.4, -1.6, 1.8, 4.5, -3.2, 0.2, 3.4] as const).map((bx, i) => (
+              <mesh key={`pb${i}`} position={[bx, 0.34, i < 4 ? 5.8 + (i % 2) * 0.8 : 8.8 + (i % 2) * 0.6]} scale={[1.2, 0.72, 1.0]}>
+                <dodecahedronGeometry args={[0.58, 0]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#38783E" : "#2D6433"} />
+              </mesh>
+            ))}
+          </>
+        )}
       </group>
     );
   }
@@ -845,10 +957,12 @@ const AerialCommunity3D: React.FC<{
     [-13.8, -8.2, 3.8, 7.2, 3.2, "#B0BCC8", "#C84337"],
     [-9.2, -3.4, 3.4, 4.4, 2.8, "#D4C6B2", "#D97706"],
     [-13.2, 1.4, 3.6, 5.2, 3.0, "#BCC6D0", "#2563EB"],
+    [-9.6, 6.8, 3.4, 3.8, 2.8, "#CBD4DD", "#2A9D8F"],
     [9.4, -12.6, 3.6, 6.2, 3.0, "#C0CAD4", "#C84337"],
     [13.8, -8.0, 3.8, 7.6, 3.2, "#A8B5C2", "#2A9D8F"],
     [9.2, -3.2, 3.4, 4.6, 2.8, "#D6C8B4", "#2563EB"],
     [13.2, 1.6, 3.6, 5.0, 3.0, "#B8C3CE", "#D97706"],
+    [9.6, 6.8, 3.4, 4.0, 2.8, "#C6CFD8", "#D97706"],
   ];
   const rearTowers: Array<[number, number, number, number]> = [
     [-14.5, -18.2, 3.4, 10.2],
@@ -1378,6 +1492,7 @@ export const Environment3D: React.FC<{
         <AerialCommunity3D
           era={era}
           backdrop={backdrop}
+          groundKind={groundKind}
           lighting={lighting}
           waterLayout={waterLayout}
           flora={envPalette?.flora}

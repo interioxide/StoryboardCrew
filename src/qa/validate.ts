@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, safeZonePixels } from "../config/styleBible.js";
 import { checkAssetsLicensed, loadLicenseLedger, type LicenseEntry } from "../assets/licenses.js";
-import { detectSilenceGaps, measureLoudness, probe, type LoudnessStats, type Probe } from "../render/finish.js";
+import { detectFrozenRanges, detectSilenceGaps, frozenPct, measureLoudness, probe, type LoudnessStats, type Probe } from "../render/finish.js";
 import type { Run } from "../render/ffmpeg.js";
 import type { RenderPlan } from "../render/types.js";
 import type { ScriptJson } from "../script/scriptJson.js";
@@ -53,6 +53,8 @@ export type QaInputs = {
   script: ScriptJson;
   ledger: LicenseEntry[];
   uploadTxt?: string;
+  /** Frozen-picture ranges from ffmpeg freezedetect (seconds); omitted = not measured. */
+  frozenRanges?: { start: number; end: number; duration: number }[];
 };
 
 /** Pure deterministic QA evaluator (fully unit-testable without spawning FFmpeg). */
@@ -151,6 +153,20 @@ export function evaluateQa(inp: QaInputs): QaReport {
     status: longestGapS <= maxVisualStretchS + 0.5 ? "PASS" : "FAIL",
     detail: `Longest stretch without visual change: ${longestGapS.toFixed(2)}s (limit ≤ ${maxVisualStretchS}s)`,
   });
+
+  if (inp.frozenRanges) {
+    // The outro card is meant to hold still; only the story counts.
+    const outro = plan.scenes.find(sc => sc.role === "outro");
+    const excluded: [number, number][] = outro ? [[outro.startFrame / plan.fps, (outro.startFrame + outro.durationFrames) / plan.fps]] : [];
+    const pct = frozenPct(inp.frozenRanges, p.durationSeconds, excluded);
+    const limit = b.pacing.max_static_frame_pct ?? 5;
+    checks.push({
+      category: "Pacing",
+      name: "Never-Still Frame",
+      status: pct <= limit ? "PASS" : "FAIL",
+      detail: `${pct.toFixed(1)}% of story frames frozen (limit ≤ ${limit}%)`,
+    });
+  }
 
   const hookScene = plan.scenes[0];
   const hookHasFrame1Motion = Boolean(
@@ -312,10 +328,11 @@ export async function runQaGate(
   const videoPath = isMp4 ? targetPath : existsSync(defaultMp4) ? defaultMp4 : join(videoDir, `${script.slug}.mp4`);
   if (!existsSync(videoPath)) throw new Error(`Rendered MP4 not found at ${videoPath}`);
 
-  const [p, loudness, silenceGaps] = await Promise.all([
+  const [p, loudness, silenceGaps, frozenRanges] = await Promise.all([
     probe(run, videoPath),
     measureLoudness(run, videoPath, styleBible.audio.integrated_lufs, styleBible.audio.true_peak_dbtp),
     detectSilenceGaps(run, videoPath, styleBible.audio.max_silence_gap_s + 0.05),
+    detectFrozenRanges(run, videoPath),
   ]);
   const uploadPath = join(videoDir, "upload.txt");
   const uploadTxt = existsSync(uploadPath) ? readFileSync(uploadPath, "utf8") : undefined;
@@ -332,6 +349,7 @@ export async function runQaGate(
     script,
     ledger,
     uploadTxt,
+    frozenRanges,
   });
 
   const md = formatQaReportMarkdown(report);

@@ -217,6 +217,46 @@ const ACTIVE_READ_ACTIONS = new Set<ActorAction>([
   "presenting", "present", "read", "inspect",
 ]);
 
+const AIM_GUN_ACTIONS = new Set<ActorAction>(["aim_weapon", "quick_draw"]);
+const AIM_GUN_STYLES = new Set(["musket", "matchlock", "laser-tool"]);
+
+/**
+ * Levels firearms (`musket`, `matchlock`, `laser-tool`) horizontally toward the target
+ * during `aim_weapon` / `quick_draw` so characters never aim upward into their own face.
+ */
+export function aimGunPropTransform(
+  style: string | undefined,
+  action: ActorAction,
+  armRTotal: number,
+  reachDir: number,
+): { active: boolean; rotZ: number; scaleX: number; dx: number; dy: number } {
+  if (!style || !AIM_GUN_ACTIONS.has(action) || !AIM_GUN_STYLES.has(style)) {
+    return { active: false, rotZ: 0, scaleX: 1, dx: 0, dy: 0 };
+  }
+  const dir = reachDir < 0 ? -1 : 1;
+  // musket/matchlock mesh has -0.55 rad baked in from +Y; laser-tool has 0.
+  const bakedTilt = style === "laser-tool" ? 0 : 0.55;
+  const worldTargetRot = dir > 0 ? -(Math.PI / 2 - bakedTilt) : (Math.PI / 2 - bakedTilt);
+  // Shift rifle purely horizontally backward in world space so:
+  // - Buttstock (-0.40) tucks solidly into the shooter's chest/shoulder (x ≈ +0.08)
+  // - Trigger/receiver (-0.08) sits dead-center in the back hand across the chest (x ≈ +0.40)
+  // - Wooden forend (+0.36) sits dead-center in the front hand (x ≈ +0.88)
+  // - Steel barrel (+0.36..+1.00) extends cleanly forward past the front hand
+  const worldShiftX = -0.44 * dir;
+  const worldShiftY = 0.02;
+  const c = Math.cos(worldTargetRot);
+  const s = Math.sin(worldTargetRot);
+  const dx = worldShiftX * c + worldShiftY * s;
+  const dy = -worldShiftX * s + worldShiftY * c;
+  return {
+    active: true,
+    rotZ: -armRTotal + worldTargetRot,
+    scaleX: dir,
+    dx,
+    dy,
+  };
+}
+
 /**
  * Ergonomic grip transform for a held item based on forearm angle (`armTotalRot`, where 0 = hanging straight down):
  * - Handled tools/weapons (`gavel`, `katana`, `baton`, etc.) angle outward (~−1.15 rad from local +Y) so they
@@ -890,15 +930,18 @@ function postureForAction(
       };
     }
     case "aim_weapon": {
-      // Two-handed matchlock / musket / bow aim with subtle breath steadiness
-      const recoil = Math.sin(actionT * 2.2) * 0.03;
+      // Shoulder-fired two-handed rifle aim:
+      // - Back arm (armL) reaches level across chest to grip the trigger/stock (x ≈ +0.36, y ≈ 0.78)
+      // - Front arm (armR) bends slightly at elbow to cradle the wooden forend (x ≈ +0.92, y ≈ 0.78)
+      const firePhase = (actionT % 1.0) / 1.0;
+      const recoil = firePhase < 0.14 ? Math.sin((firePhase / 0.14) * Math.PI) * -0.09 : Math.sin(actionT * 2.4) * 0.012;
       return {
         bodyOffsetY: -0.04,
-        torsoTiltZ: -0.12 * d,
-        armL: 0.92 * d,
-        elbowL: 0.42 * d,
-        armR: (1.18 + recoil) * d,
-        elbowR: 0.22 * d,
+        torsoTiltZ: (-0.05 + recoil * 0.3) * d,
+        armL: (1.46 + recoil * 0.5) * d,
+        elbowL: 0.08 * d,
+        armR: (1.28 + recoil) * d,
+        elbowR: 0.28 * d,
         headTilt: -0.08 * d,
       };
     }
@@ -1080,6 +1123,19 @@ function postureForAction(
         elbowR: 1.35,
         headTilt: -0.04 * d + habit.headCock,
       };
+    }
+    case "feet_on_desk": {
+      // Boss pose: leaned far back, hands laced behind the head, heels up on the desk.
+      return { bodyOffsetY: -0.2, torsoTiltZ: 0.3 * d, armL: -2.5, elbowL: -1.9, armR: 2.5, elbowR: 1.9, headTilt: 0.1 + sway * 0.05 };
+    }
+    case "tumble": {
+      // Comic head-over-heels roll: the whole body cartwheels about once every 0.6 s.
+      const spin = (tSec * 10.5) % (Math.PI * 2);
+      return { bodyOffsetY: -0.35 + Math.abs(Math.sin(spin / 2)) * 0.25, torsoTiltZ: spin * d, armL: -1.6, elbowL: -1.2, armR: 1.6, elbowR: 1.2, headTilt: -0.2 };
+    }
+    case "spin_chair": {
+      // Seated, arms out, spinning on an office chair (the turn itself is drawn by Character2D3D).
+      return { bodyOffsetY: -0.22, torsoTiltZ: Math.sin(tSec * 7) * 0.06, armL: -1.25, elbowL: -0.2, armR: 1.25, elbowR: 0.2, headTilt: 0.12 };
     }
     case "faceplant": {
       // Comic 90-degree prone splat flat on the ground with splayed limbs.
@@ -1506,7 +1562,7 @@ export function computeSocialContext(
 /** Precision hand-contact actions whose joint angles should not receive extra emphasis arm offsets. */
 const PRECISION_ARM_ACTIONS = new Set<ActorAction>([
   "clap", "arms_crossed", "facepalm", "salute", "pray", "oath", "carry", "carried", "lying", "seated_slumped", "collapse",
-  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "hold_sign_up",
+  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "hold_sign_up", "feet_on_desk", "tumble", "spin_chair",
 ]);
 
 /** Evaluates grounded, story-driven body language and facial expression for Character2D3D. */
@@ -1743,6 +1799,21 @@ export function evaluateActorPose(
     legRRot = 0.18 - dangle;
     kneeLRot = -0.45;
     kneeRRot = -0.45;
+  } else if (state.action === "feet_on_desk") {
+    legLRot = 1.35 * reachDir;
+    legRRot = 1.25 * reachDir;
+    kneeLRot = -0.1;
+    kneeRRot = -0.15;
+  } else if (state.action === "tumble") {
+    legLRot = 0.9;
+    legRRot = -0.6;
+    kneeLRot = -1.2;
+    kneeRRot = -0.9;
+  } else if (state.action === "spin_chair") {
+    legLRot = 0.5;
+    legRRot = 0.42;
+    kneeLRot = -0.9;
+    kneeRRot = -0.85;
   } else if (state.action === "seated_lounge") {
     legLRot = 0.42;
     legRRot = 0.18;
@@ -1750,29 +1821,41 @@ export function evaluateActorPose(
     kneeRRot = -0.32;
   }
 
-  // Dynamic camera-space arm-reach damping: when an orbit camera compresses spacing between
-  // neighboring characters, smoothly tuck any arm stretching outward into the neighbor's torso.
+  // Dynamic camera-space arm-reach anti-collision clamp: keeps outstretched arms and held props
+  // strictly inside the open midpoint gap between neighboring characters so limbs never penetrate
+  // another character's arm or torso (even when both neighbors reach toward each other at once).
   if (clearance && state.action !== "carry" && state.action !== "carried" && state.action !== "lying") {
+    const UPPER_LEN = 0.34;
+    const LOWER_LEN = 0.38;
+    const SHOULDER_HALF = 0.38;
     const gapL = clearance.gapL;
-    if (gapL !== undefined && gapL < 1.65) {
-      const t = clamp01((gapL - 0.85) / 0.8);
-      if (armLRot < -0.22) armLRot = lerp(-0.22, armLRot, t);
-      const foreL = armLRot + elbowLRot;
-      if (foreL < -0.35) {
-        const clampedForeL = lerp(-0.35, foreL, t);
-        elbowLRot = clampedForeL - armLRot;
+    if (gapL !== undefined && gapL < 2.45) {
+      const maxReachL = Math.max(0.08, gapL * 0.45 - SHOULDER_HALF);
+      const curReachL =
+        (armLRot < 0 ? UPPER_LEN * Math.sin(Math.min(Math.PI / 2, -armLRot)) : 0) +
+        (armLRot + elbowLRot < 0 ? LOWER_LEN * Math.sin(Math.min(Math.PI / 2, -(armLRot + elbowLRot))) : 0);
+      if (curReachL > maxReachL) {
+        const ratio = clamp01(maxReachL / (UPPER_LEN + LOWER_LEN));
+        const maxAngle = Math.asin(Math.min(0.98, ratio));
+        if (armLRot < -maxAngle * 0.82) armLRot = -maxAngle * 0.82;
+        const foreL = armLRot + elbowLRot;
+        if (foreL < -maxAngle) elbowLRot = -maxAngle - armLRot;
       }
     }
     const gapR = clearance.gapR;
-    if (gapR !== undefined && gapR < 1.65) {
-      const t = clamp01((gapR - 0.85) / 0.8);
-      if (armRRot > 0.18) armRRot = lerp(0.18, armRRot, t);
-      const foreR = armRRot + elbowRRot;
-      // When holding a prop with a bent elbow, preserve the natural elbow bend instead of flattening into a stiff straight arm.
-      const maxForeR = rightProp && elbowRRot > 0.5 ? 0.95 : 0.35;
-      if (foreR > maxForeR) {
-        const clampedForeR = lerp(maxForeR, foreR, t);
-        elbowRRot = clampedForeR - armRRot;
+    if (gapR !== undefined && gapR < 2.45) {
+      // Extra margin when holding a flat prop (document/scroll/tablet) so the prop edge stays clear of the neighbor's chest.
+      const propMargin = rightProp && rightProp !== "none" ? 0.08 : 0;
+      const maxReachR = Math.max(0.08, gapR * 0.45 - SHOULDER_HALF - propMargin);
+      const curReachR =
+        (armRRot > 0 ? UPPER_LEN * Math.sin(Math.min(Math.PI / 2, armRRot)) : 0) +
+        (armRRot + elbowRRot > 0 ? LOWER_LEN * Math.sin(Math.min(Math.PI / 2, armRRot + elbowRRot)) : 0);
+      if (curReachR > maxReachR) {
+        const ratio = clamp01(maxReachR / (UPPER_LEN + LOWER_LEN));
+        const maxAngle = Math.asin(Math.min(0.98, ratio));
+        if (armRRot > maxAngle * 0.82) armRRot = maxAngle * 0.82;
+        const foreR = armRRot + elbowRRot;
+        if (foreR > maxAngle) elbowRRot = maxAngle - armRRot;
       }
     }
   }

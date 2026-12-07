@@ -37,7 +37,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
   },
   camera: {
     max_shakes_or_whips_per_10s: 1,
-    emphasis_punch: false,
+    emphasis_punch: true,
     push_speed_pct_per_s: [8, 20],
     eye_level_height: 1.7,
     fov_widen_deg: 8,
@@ -50,6 +50,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     dutch_tilt_deg: [5, 15],
     shake_frames: [3, 6],
     parallax_layers: [0.2, 0.5, 0.8, 1.0, 1.25],
+    min_drift_pct_per_s: 2.5,
   },
   pacing: {
     visual_change_every_s: [1.5, 3],
@@ -62,7 +63,10 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     shot_avg_s: [2.5, 3.5],
     shot_max_s: 13,
     max_soft_transitions: 2,
+    max_static_frame_pct: 5,
   },
+  transitions: { default: "quick_dissolve", max_showy: 2 },
+  staging: { min_set_items: 8 },
   captions: {
     font: "Montserrat Black",
     max_words_on_screen: 5,
@@ -95,6 +99,12 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     rhubarb_lipsync: true,
     voice_chain_enabled: true,
     two_pass_loudnorm: true,
+    depth_of_field: true,
+    dof_strength: 1,
+    bloom: true,
+    bloom_strength: 0.12,
+    bloom_threshold: 0.97,
+    practical_glow: 0.3,
   },
   export: {
     video_codec: "h264",

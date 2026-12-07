@@ -19,6 +19,8 @@ export type FxName =
   | "sparks";
 
 export type TransitionName =
+  | "quick_dissolve"
+  | "camera_carry"
   | "match_cut"
   | "match_dissolve"
   | "speed_zoom"

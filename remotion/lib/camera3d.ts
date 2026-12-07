@@ -48,13 +48,33 @@ export type Camera3dOptions = {
   eyeLevel?: number;
   /** Degrees added to the lens of character shots (not exact or aerial cameras). */
   fovWiden?: number;
+  /** For "fly-between": world [x, z] the flight lands on. */
+  flyTo?: [number, number];
+  /** Never-still frame: the lens creeps toward its lookAt by this fraction of the distance per second (0.015 = 1.5%/s). */
+  minDrift?: number;
 };
+
+/**
+ * Camera-carried scene change: signed travel (world units along the view direction) for the outgoing ("out",
+ * surging forward with acceleration) or incoming ("in", arriving from behind and braking) camera at `progress` 0..1.
+ */
+export function carryShift(role: "in" | "out", progress: number, distance = 3.2): number {
+  const p = clamp01(progress);
+  return role === "out" ? distance * p * p : -distance * (1 - p) * (1 - p);
+}
+
+/** Distance scale after `seconds` of never-still creep at `rate` per second (capped so a long shot never ends inside the subject). */
+export function driftScale(rate: number | undefined, seconds: number): number {
+  if (!rate || rate <= 0 || seconds <= 0) return 1;
+  return Math.max(0.75, 1 - rate * seconds);
+}
 
 /** Eye height of a standing 2D character (hips 0.92 + head 1.1 + eyes 0.46). */
 export const EYE_HEIGHT = 2.45;
 
 /** Cameras with exact framing: no portrait pull-back, shot scaling or portrait look offset. */
 const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "fly-between",
   "pov", "top-down", "foreground-ots", "prop-ecu",
   "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
 ]);
@@ -74,7 +94,7 @@ const smootherstep = (t: number) => {
   return x * x * x * (x * (x * 6 - 15) + 10);
 };
 /** Strong S-curve ease-in-out with minimal linear carry so camera accelerates and settles instead of sliding linearly. */
-const cinemaGlide = (p: number) => 0.12 * clamp01(p) + 0.88 * smootherstep(p);
+const cinemaGlide = (p: number) => 0.3 * clamp01(p) + 0.7 * smootherstep(p);
 /** Near-constant speed with soft ends, for long steady pushes. */
 const steadyGlide = (p: number) => 0.75 * clamp01(p) + 0.25 * smootherstep(p);
 /**
@@ -396,6 +416,28 @@ export function camera3dPose(
       fov = 52 - glide * 4;
       roll = 0.014 * Math.sin(p * Math.PI);
       break;
+    case "aerial-dive": {
+      // Fast cinematic POV dive from an airborne focusSetPiece (airplane/helicopter/bird) down onto the target actor:
+      // plunges exponentially in the first 42% of the shot, then settles into a smooth hero push-in.
+      const u = clamp01(p / 0.42);
+      const dive = u === 0 ? 0 : u === 1 ? 1 : u < 0.5 ? Math.pow(2, 12 * u - 6) / 2 : (2 - Math.pow(2, -12 * u + 6)) / 2;
+      const settle = clamp01((p - 0.42) / 0.58);
+      const startX = opts?.focusPoint ? opts.focusPoint[0] - 0.6 : tx - 2.4;
+      const startY = opts?.focusPoint ? opts.focusPoint[1] + 1.2 : ty + 12.2;
+      const startZ = opts?.focusPoint ? opts.focusPoint[2] + 3.2 : tz + 14.5;
+      const endX = tx;
+      const endY = ty + 2.35 - settle * 0.15;
+      const endZ = tz + 7.2 - settle * 1.1;
+      pos = [
+        startX + (endX - startX) * dive,
+        startY + (endY - startY) * dive,
+        startZ + (endZ - startZ) * dive,
+      ];
+      lookAt = [tx, ty + 1.45, tz];
+      fov = 60 - dive * 14 - settle * 1.5;
+      roll = u < 1 ? 0.042 * Math.sin(u * Math.PI) : 0;
+      break;
+    }
     case "low-angle-push":
       pos = [0, 1.48, push !== undefined ? -0.5 + push(14.3) : 13.8 - glide * 2.6];
       lookAt = [0, 2.55, -0.5];
@@ -577,6 +619,21 @@ export function camera3dPose(
       fov = 48 + tilt * 6;
       break;
     }
+    case "fly-between": {
+      // Reference "one-take" flight: lift off the subject, arc high over the set, land framing the destination.
+      const [fx, fz] = opts.flyTo ?? [cx + 8, cz - 6];
+      const g = cinemaGlide(p);
+      const arc = Math.sin(p * Math.PI);
+      const bx = cx + (fx - cx) * g;
+      const bz = cz + (fz - cz) * g;
+      pos = [bx, 3.0 + arc * 6.5, bz + 10.5 + arc * 3.0];
+      // Look slightly ahead along the path so the move reads as travelling, not panning.
+      const lead = Math.min(1, g + 0.12);
+      lookAt = [cx + (fx - cx) * lead, 1.9 - arc * 0.6, cz + (fz - cz) * lead];
+      fov = 48 + arc * 6;
+      roll = -0.03 * arc * Math.sign(fx - cx || 1);
+      break;
+    }
     case "static":
     default:
       pos = [0, 3.0, 14.2];
@@ -655,6 +712,16 @@ export function camera3dPose(
     }
   }
 
+  // Never-still frame: a slow constant creep toward the subject, so a move never settles into a frozen hold.
+  const creep = driftScale(opts.minDrift, tSec);
+  if (creep !== 1) {
+    pos = [
+      lookAt[0] + (pos[0] - lookAt[0]) * creep,
+      Math.max(0.6, lookAt[1] + (pos[1] - lookAt[1]) * creep),
+      lookAt[2] + (pos[2] - lookAt[2]) * creep,
+    ];
+  }
+
   // Never put the lens behind an indoor back wall or outside left/right return walls (x = ±13).
   if (opts.backWallZ !== undefined) {
     const lim = opts.backWallZ + 0.9;
@@ -700,6 +767,7 @@ export function camera3dPose(
 
 export type ActiveShot = {
   camera: Scene3dSpec["camera"];
+  flyTo?: [number, number];
   shot?: Scene3dSpec["shot"];
   followTarget?: string;
   focusSetPiece?: string;
@@ -791,10 +859,10 @@ export function setPieceFocus(
  * The shot in effect at scene progress `pct`: the opening `camera` until the first cut, then each of
  * `shots` (sorted by atPct; atWord is resolved to atPct by the render plan, unresolved counts as 0).
  */
-export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed">, pct: number): ActiveShot {
+export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed" | "flyTo">, pct: number): ActiveShot {
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
@@ -802,6 +870,7 @@ export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "follo
       focusSetPiece: c.focusSetPiece ?? scene3d.focusSetPiece,
       pushSpeed: c.pushSpeed,
       smooth: c.smooth,
+      ...(c.flyTo ? { flyTo: c.flyTo } : {}),
       index: i + 1,
       startPct: c.atPct,
       endPct: cuts[i + 1]?.atPct ?? 1,
@@ -814,13 +883,13 @@ export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "follo
 
 /** Returns the shot immediately preceding `activeIndex` (used for smooth virtual-drone swoops). */
 export function previousShot(
-  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed">,
+  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed" | "flyTo">,
   activeIndex: number,
 ): ActiveShot | undefined {
   if (activeIndex <= 0) return undefined;
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
@@ -828,12 +897,29 @@ export function previousShot(
       focusSetPiece: c.focusSetPiece ?? scene3d.focusSetPiece,
       pushSpeed: c.pushSpeed,
       smooth: c.smooth,
+      ...(c.flyTo ? { flyTo: c.flyTo } : {}),
       index: i + 1,
       startPct: c.atPct,
       endPct: cuts[i + 1]?.atPct ?? 1,
     })),
   ];
   return segs[activeIndex - 1];
+}
+
+const HARD_CUT_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "crash-zoom",
+  "snap-zoom",
+  "zoom-out-shock",
+  "impact-shake",
+]);
+
+/**
+ * RicksClips3000 virtual-drone swoop default: mid-scene shots automatically glide smoothly
+ * from the previous shot's pose unless `smooth: false` is set or the shot is an instant shock cut.
+ */
+export function shouldSmoothSwoop(camera: Scene3dSpec["camera"], smooth?: boolean): boolean {
+  if (smooth !== undefined) return smooth;
+  return !HARD_CUT_CAMERAS.has(camera);
 }
 
 /**

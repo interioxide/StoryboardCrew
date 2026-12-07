@@ -31,7 +31,11 @@ Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/
 - **Shots (reference camera style):** shots average **2.5–3.5 s** (`pacing.shot_avg_s`); one moving shot may run up to **13 s** (`shot_max_s`) while characters act in it; a static shot never runs past 3 s. About **6** camera moves per video (`camera.max_move_kinds_per_video`): ground follow, drone glide, slow push-in, slow orbit, pull-back, prop close-up.
 - **Push speed:** push-ins grow the subject **8 %/s** steadily; the final reveal push **20 %/s** (`camera.push_speed_pct_per_s`, `"pushSpeed": "payoff"`).
 - **Low, wide camera:** eye-level moves sit at chest height (`camera.eye_level_height`, 1.7) with a lens **8°** wider (`camera.fov_widen_deg`). No lens punch-in on stressed words (`camera.emphasis_punch: false`).
-- **Cuts:** hard cuts by default; at most **2** soft transitions per video (`pacing.max_soft_transitions`), dissolves for time or place jumps.
+- **Cuts:** a **5-frame quick dissolve** by default (`transitions.default: quick_dissolve`); `camera_carry` (camera-carried move under an 8-frame blur dissolve) between places; hard cuts only for shocks; at most **2** showy transitions per video (`transitions.max_showy`).
+- **Never-still frame:** every camera creeps **2.5 %/s** of its distance even on a hold (`camera.min_drift_pct_per_s`); QA fails above **5 %** frozen frames (`pacing.max_static_frame_pct`, ffmpeg freezedetect).
+- **Depth & glow:** depth of field on close-ups and inserts (`render_flags.depth_of_field`, `dof_strength`), a subtle bloom only on real light sources (`bloom`, `bloom_strength` 0.12, `bloom_threshold` 0.97, so white cloth, flags and paper never glow); practical-light halos, beams and light pools at 30 % strength (`practical_glow` 0.3). Keep glow low: the owner found the brighter look too glowy. Set `depth_of_field`/`bloom` to `false` on slow machines.
+- **Show the word:** key nouns get an insert shot (`inserts`) or a close-up on their word; facts sit on in-world displays (`scene3d.infoBoards`) because channels default to `overlays: captions-only`.
+- **Sets:** at least **8** set items in every non-ECU 3D scene (`staging.min_set_items`).
 - **Camera Rate Limit:** Maximum **1** `shake` or `whip_pan` per 10 seconds, on real impacts only (`camera.max_shakes_or_whips_per_10s`, `rateLimitCameraEvents`); `camera.impact_moves` are warned on.
 - **Accessibility:** Maximum **3** flashes per second (`maxFlashesInAnySecond`).
 

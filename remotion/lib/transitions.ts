@@ -26,6 +26,8 @@ type SceneTiming = { startFrame: number; durationFrames: number; transition?: st
 /** Base overlap durations at 30 fps for all true overlapping / moving transitions. Hard cuts return 0. */
 const BASE_OVERLAP_30FPS: Record<string, number> = {
   dissolve: DISSOLVE_FRAMES,
+  quick_dissolve: 5,
+  camera_carry: 8,
   match_dissolve: 11,
   speed_zoom: 8,
   iris: 12,
@@ -239,7 +241,13 @@ export function sceneTransitionStyle(
       transformOrigin: "center center",
     };
   }
-  if (kind === "dissolve" || kind === "luma_fade" || kind === "light_leak") {
+  if (kind === "camera_carry") {
+    // The 3D cameras do the travel (Scene3D carry); the stage only cross-fades with a motion-blur peak.
+    const blur = Math.sin(p * Math.PI) * 3.5;
+    if (role === "out") return blur > 0.2 ? { opacity: 1, filter: `blur(${blur.toFixed(2)}px)` } : { opacity: 1 };
+    return { opacity: e, ...(blur > 0.2 ? { filter: `blur(${blur.toFixed(2)}px)` } : {}) };
+  }
+  if (kind === "dissolve" || kind === "quick_dissolve" || kind === "luma_fade" || kind === "light_leak") {
     if (role === "out") return { opacity: 1 };
     const bright = kind === "luma_fade" ? 1 + Math.sin(p * Math.PI) * 0.35 : 1;
     return {

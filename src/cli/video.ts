@@ -221,7 +221,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       }
     }
     // Per-video overlays / ending override the channel's (channel.json overlays, ending).
-    const plan = buildPlan({ ...script, overlays: script.overlays ?? channel.overlays, ending: script.ending ?? channel.ending }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled });
+    const plan = buildPlan({ ...script, overlays: script.overlays ?? channel.overlays, ending: script.ending ?? channel.ending, hideWatermark: script.hideWatermark ?? channel.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? channel.hideOutroLogo }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled });
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {
@@ -231,7 +231,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         if (script.metadata.thumbnailLogoPosition) plan.thumbnailLogoPosition = script.metadata.thumbnailLogoPosition;
       }
     }
-    const channelLogoPath = script.hideWatermark && script.hideOutroLogo ? null : deps.channelInfo?.logoPath;
+    const channelLogoPath = (script.hideWatermark ?? channel.hideWatermark) && (script.hideOutroLogo ?? channel.hideOutroLogo) ? null : deps.channelInfo?.logoPath;
     if (channelLogoPath && existsSync(channelLogoPath)) {
       copyFileSync(channelLogoPath, join(pub, "logo.png"));
       plan.channelLogo = "logo.png";

@@ -8,7 +8,7 @@ test("loads channels/wizzy-en/style_bible.yaml as single source of truth", () =>
   const b = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
   expect(b.canvas).toEqual({ width: 1080, height: 1920, fps: 30, short_fps_export: 30 });
   expect(b.timing_frames.transition_max).toBe(12);
-  expect(b.camera).toMatchObject({ max_shakes_or_whips_per_10s: 1, emphasis_punch: false, push_speed_pct_per_s: [8, 20], eye_level_height: 1.7, fov_widen_deg: 8, max_move_kinds_per_video: 6 });
+  expect(b.camera).toMatchObject({ max_shakes_or_whips_per_10s: 1, emphasis_punch: true, push_speed_pct_per_s: [8, 20], eye_level_height: 1.7, fov_widen_deg: 8, max_move_kinds_per_video: 6 });
   expect(b.pacing).toMatchObject({ shot_avg_s: [2.5, 3.5], shot_max_s: 13, max_soft_transitions: 2 });
   expect(b.safe_zones).toEqual({ bottom: 0.2, right: 0.12, top: 0.08 });
   expect(b.captions.font).toBe("Montserrat Black");

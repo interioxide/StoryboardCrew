@@ -60,7 +60,7 @@ export type ScenePlan = {
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
   camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
   /** Optional transition capped at transition_max frames. */
-  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "whip_swoop" | "sky_vault" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down";
+  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "whip_swoop" | "sky_vault" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down" | "quick_dissolve" | "camera_carry";
   /** Optional FX overlays triggered on scene reveal. */
   fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
   /** True if this scene is a mid-video re-hook beat. */
@@ -73,6 +73,17 @@ export type ScenePlan = {
   chapter?: string;
   /** "Source: Britannica" credit drawn on a data scene (already includes the label word). */
   sourceCredit?: string;
+  /** Full-frame insert shots, each from its scene-local frame for its duration. */
+  inserts?: InsertPlan[];
+};
+
+export type InsertPlan = {
+  kind: "phone" | "document" | "sign" | "ledger" | "clock" | "counter" | "photo";
+  title: string;
+  lines: string[];
+  accent?: string;
+  frame: number;
+  durationFrames: number;
 };
 
 export type PlanStyle = {
@@ -119,7 +130,7 @@ export type RenderPlan = {
   channelLogo?: string;
   /** Per-video override: omit the top-right channel watermark on hook/body scenes. */
   hideWatermark?: boolean;
-  /** Overlays "captions-only": no title card, on-screen items, source line or watermark; only captions over the picture. */
+  /** Overlays "captions-only": no title card, on-screen items or source line; only captions (and the watermark) over the picture. */
   captionsOnly?: boolean;
   /** Per-video override: omit the channel logo and fallback channel name in the outro scene. */
   hideOutroLogo?: boolean;

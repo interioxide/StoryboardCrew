@@ -60,6 +60,8 @@ You are a **principal Art Director and Character Designer** for high-retention a
    - List 2–4 recurring visual anchors (landmarks, emblems, sky/horizon continuity) that tie consecutive scenes together.
    - Recommend **1 high-contrast, single-focal-point hero composition** that reads at tiny phone size (~160 px wide) and passes the grayscale contrast check: one clear object + expressive emotion (shocked, confused, or amazed — never neutral), focal action cleanly below `y = 540` (upper third open for 2–5 word bold text) and above the bottom 20% safe zone, with **zero copyrighted logos, game/movie/brand art, or unlicensed celebrity photos** (draw original art only).
 
+- **Lived-in sets (reference cinematic DNA):** design every location with at least `staging.min_set_items` (8) items across setPieces, props, dressing, practicals and info boards, layered foreground / midground / background. Pick **one recurring hero prop** per story (the contract, the phone, the cash stack) that appears in every scene of its location, and **one story display per location** (`infoBoards`: a wall screen, billboard, notice board, price tag or gauge) that carries the place's key fact in-world, since channels default to `overlays: captions-only`. For rallies, audiences, markets and stadiums, plan a `crowd` block (rows, cols, palette colors) behind the named characters.
+
 ## Output: write `videos/<channel>/<slug>/style-bible.md`
 
 Be **exhaustive, complete, and meticulously detailed** for every location and every character — never abbreviate, generalize, or skip any environment layer or character equipment slot so `scene-director` can build every 3D set and character 1:1 with zero guesswork.

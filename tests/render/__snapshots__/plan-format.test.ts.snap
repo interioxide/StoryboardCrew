@@ -363,6 +363,7 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
       "templateProps": {
         "place": "Pudding Lane, London",
       },
+      "transition": "quick_dissolve",
       "words": [
         {
           "endMs": 130,
@@ -642,6 +643,7 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
           "Strong east wind",
         ],
       },
+      "transition": "quick_dissolve",
       "words": [
         {
           "endMs": 158,
@@ -945,6 +947,7 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
         "label": "homes lost",
         "value": "13,200",
       },
+      "transition": "quick_dissolve",
       "words": [
         {
           "endMs": 125,
@@ -1130,6 +1133,7 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
       "templateProps": {
         "text": "Follow for one more fact tomorrow.",
       },
+      "transition": "quick_dissolve",
       "words": [
         {
           "endMs": 500,

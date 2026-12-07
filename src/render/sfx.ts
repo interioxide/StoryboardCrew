@@ -52,7 +52,7 @@ const ZOOM_SWISH_CAMERAS = new Set([
 ]);
 const GLIDE_CAMERAS = new Set([
   "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "fly-over",
-  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "aerial-dive",
   "crane-up", "crane-down", "pedestal-up", "spiral-crane",
   "tilt-up-reveal", "tilt-down-reveal", "abyss-tilt-down",
   "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor",

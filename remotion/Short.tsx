@@ -17,7 +17,12 @@ import { evaluateCamera } from "./lib/camera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames } from "./lib/styleBible";
 import { layoutOf } from "./theme";
+import { InsertShot } from "./inserts/InsertShot";
+import { activeInsert } from "./lib/inserts";
 import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
+
+/** Transitions drawn entirely by the stage cross-fade (no overlay graphic). */
+const PURE_DISSOLVES = new Set(["dissolve", "quick_dissolve", "camera_carry"]);
 
 const SceneView: React.FC<{
   scene: ScenePlan;
@@ -80,11 +85,25 @@ const SceneView: React.FC<{
           talking={speakingNow}
           mouthShape={mouthShape}
           sceneId={scene.id}
+          {...(enter?.kind === "camera_carry" && frame < enter.frames
+            ? { carry: { role: "in" as const, progress: frame / enter.frames } }
+            : exit?.kind === "camera_carry" && frame >= exit.startAt
+              ? { carry: { role: "out" as const, progress: (frame - exit.startAt) / exit.frames } }
+              : {})}
           cameraStyle={{
             pushSpeedPctPerS: bible.camera.push_speed_pct_per_s,
             eyeLevelHeight: bible.camera.eye_level_height,
             fovWidenDeg: bible.camera.fov_widen_deg,
             emphasisPunch: bible.camera.emphasis_punch,
+            minDriftPctPerS: bible.camera.min_drift_pct_per_s ?? 2.5,
+          }}
+          postFx={{
+            depthOfField: bible.render_flags.depth_of_field ?? true,
+            dofStrength: bible.render_flags.dof_strength ?? 1,
+            bloom: bible.render_flags.bloom ?? true,
+            bloomStrength: bible.render_flags.bloom_strength ?? 0.12,
+            bloomThreshold: bible.render_flags.bloom_threshold ?? 0.97,
+            practicalGlow: bible.render_flags.practical_glow ?? 0.3,
           }}
           emphasisFrames={(scene.emphasisWordIndices ?? []).flatMap(i => {
             const w = scene.words[i];
@@ -119,6 +138,11 @@ const SceneView: React.FC<{
     </>
   );
 
+  // Show-the-word insert: the scene blurs and dims behind a full-frame object (reference depth-of-field insert).
+  const insertNow = activeInsert(scene.inserts, frame);
+  const insertBlur = insertNow ? insertNow.env.amount : 0;
+  const pal = bible.character.palette;
+
   const stageTransitionStyle =
     enter && frame < enter.frames
       ? sceneTransitionStyle(enter.kind, "in", frame / enter.frames, width, height)
@@ -131,7 +155,19 @@ const SceneView: React.FC<{
     <AbsoluteFill>
       {/* Only the visual stage transforms during moving transitions; logo & captions stay rock-steady above it. */}
       <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle }}>
-        {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
+        <div style={{ position: "absolute", inset: 0, ...(insertBlur > 0.01 ? { filter: `blur(${(insertBlur * width / 90).toFixed(2)}px) brightness(${(1 - insertBlur * 0.28).toFixed(3)})` } : {}) }}>
+          {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
+        </div>
+        {insertNow && (
+          <InsertShot
+            ins={insertNow.ins}
+            env={insertNow.env}
+            width={width}
+            height={height}
+            maxBottom={layout.captions.top}
+            palette={{ line: pal.line, paper: pal.off_white, accent: pal.accent, main: pal.main }}
+          />
+        )}
         {layout.scrim && !cinematic && !plan.captionsOnly && scene.role !== "outro" && (
           <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
         )}
@@ -142,7 +178,7 @@ const SceneView: React.FC<{
           )
         ))}
       </AbsoluteFill>
-      {scene.transition && scene.transition !== "dissolve" && !isOpeningScene && (
+      {scene.transition && !PURE_DISSOLVES.has(scene.transition) && !isOpeningScene && (
         <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={accentDur} sceneId={scene.id} />
       )}
       {plan.channelLogo && !plan.hideWatermark && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
@@ -150,7 +186,7 @@ const SceneView: React.FC<{
           src={staticFile(plan.channelLogo)}
           style={{
             position: "absolute",
-            top: layout.orientation === "landscape" ? 32 : 42,
+            top: layout.orientation === "landscape" ? 32 : 80,
             right: 28,
             width: layout.orientation === "landscape" ? "18%" : "30%",
             height: "auto",

@@ -1925,12 +1925,18 @@ export const DynamicAccessoriesLayer: React.FC<{
 /** Dynamic weapon or held prop in the character's right hand. */
 export const DynamicWeaponLayer: React.FC<{
   weapon: NonNullable<CharacterAppearanceSpec["weaponOrProp"]>;
-}> = ({ weapon }) => {
+  isAiming?: boolean;
+  frame?: number;
+  fps?: number;
+}> = ({ weapon, isAiming = false, frame = 0, fps = 30 }) => {
   const s = weapon.style;
   if (s === "none") return null;
   const col = weapon.color ?? "#CBD5E1";
   const accent = weapon.accentColor ?? "#8B5E3C";
   const sc = weapon.scale ?? 1;
+  const fireCycle = ((frame / Math.max(1, fps)) % 1.0);
+  const flashVisible = isAiming && fireCycle < 0.13;
+  const flashScale = flashVisible ? Math.sin((fireCycle / 0.13) * Math.PI) : 0;
 
   return (
     <group scale={[sc, sc, 1]}>
@@ -1978,8 +1984,44 @@ export const DynamicWeaponLayer: React.FC<{
       {(s === "matchlock" || s === "musket") && (
         <group position={[0.02, 0.08, 0]} rotation={[0, 0, -0.55]}>
           <Shape2DPart shape={makeMusketStockShape()} color={accent} position={[0, 0.02, 0]} outlineScale={[1.18, 1.05]} />
-          <Flat2DPart w={0.052} h={0.82} r={0.018} color={col} position={[0.01, 0.42, 0.005]} />
-          <Flat2DPart w={0.09} h={0.045} r={0.015} color="#E6B84C" outline={false} position={[-0.03, -0.04, 0.008]} />
+          <Flat2DPart w={0.054} h={0.96} r={0.018} color={col} position={[0.01, 0.49, 0.005]} />
+          {/* Trigger guard + bolt receiver + front sight post */}
+          <Flat2DPart w={0.085} h={0.045} r={0.015} color="#333842" outline={false} position={[0.045, -0.08, 0.008]} />
+          <Flat2DPart w={0.065} h={0.14} r={0.016} color="#4A525E" outline={false} position={[0.005, 0.05, 0.009]} />
+          <Flat2DPart w={0.04} h={0.055} r={0.01} color="#262A30" outline={false} position={[-0.022, 0.93, 0.008]} />
+          {/* Muzzle flash + drifting gunsmoke puffs locked to the exact barrel tip during aim_weapon */}
+          {isAiming && (
+            <group position={[0.01, 0.99, 0.014]}>
+              {flashVisible && (
+                <group scale={[flashScale, flashScale, 1]}>
+                  <mesh position={[0, 0.11, 0.004]}>
+                    <circleGeometry args={[0.16, 8]} />
+                    <meshBasicMaterial color="#FF7A2F" transparent opacity={0.92} side={THREE.DoubleSide} />
+                  </mesh>
+                  <mesh position={[0, 0.09, 0.008]}>
+                    <circleGeometry args={[0.095, 8]} />
+                    <meshBasicMaterial color="#FFF3A1" side={THREE.DoubleSide} />
+                  </mesh>
+                  <Flat2DPart w={0.05} h={0.28} r={0.02} color="#FFE14D" outline={false} position={[0, 0.14, 0.006]} />
+                  <Flat2DPart w={0.04} h={0.22} r={0.018} color="#FF9E3D" outline={false} position={[-0.06, 0.11, 0.005]} rotationZ={0.55} />
+                  <Flat2DPart w={0.04} h={0.22} r={0.018} color="#FF9E3D" outline={false} position={[0.06, 0.11, 0.005]} rotationZ={-0.55} />
+                </group>
+              )}
+              {[0, 0.25, 0.5, 0.75].map((phaseOff, i) => {
+                const p = (fireCycle + phaseOff) % 1.0;
+                const radius = 0.055 + p * 0.16;
+                const opacity = Math.max(0, (1 - p) * 0.62);
+                const driftFwd = 0.06 + p * 0.58;
+                const driftSide = (i % 2 === 0 ? -1 : 1) * (0.04 + p * 0.12);
+                return (
+                  <mesh key={i} position={[driftSide, driftFwd, 0.002 - i * 0.0005]}>
+                    <circleGeometry args={[radius, 12]} />
+                    <meshBasicMaterial color={i % 2 === 0 ? "#E2E8F0" : "#CBD5E1"} transparent opacity={opacity} side={THREE.DoubleSide} depthWrite={false} />
+                  </mesh>
+                );
+              })}
+            </group>
+          )}
         </group>
       )}
       {s === "bow" && (

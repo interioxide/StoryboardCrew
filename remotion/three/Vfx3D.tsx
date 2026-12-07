@@ -16,6 +16,7 @@ function defaultDurationPct(spec: Vfx3dSpec): number {
   if (spec.kind === "ground-cracks") return 0.85;
   if (spec.kind === "debris-burst") return 0.38;
   if (spec.kind === "smoke-trails") return 0.55;
+  if (spec.kind === "money-burst") return 0.5;
   return SUSTAINED_KINDS.has(spec.kind) ? 1.0 : 0.24;
 }
 
@@ -295,6 +296,35 @@ const SingleVfx3D: React.FC<{
           </group>
         );
       })()}
+
+      {spec.kind === "money-burst" && (
+        <group>
+          {Array.from({ length: 22 }, (_, i) => {
+            // Each bill launches up and out on its own arc, then flutters down tumbling (gravity + drag sway).
+            const ang = (i * 2.399) % (Math.PI * 2);
+            const speed = 1.1 + ((i * 0.37) % 0.9);
+            const t = localP * 1.6;
+            const rise = Math.min(t, 0.35);
+            const fall = Math.max(0, t - 0.35);
+            const x = Math.cos(ang) * speed * (rise * 2 + fall * 0.6) + Math.sin(frame * 0.18 + i) * 0.12 * fall * 3;
+            const z = Math.sin(ang) * speed * 0.6 * (rise * 2 + fall * 0.6);
+            const y = 0.2 + rise * 7 - rise * rise * 6 - fall * 1.7;
+            const green = i % 3 === 0 ? "#3E8E4E" : i % 3 === 1 ? "#5FB36A" : "#2F7A41";
+            return (
+              <group key={i} position={[x, Math.max(-0.2, y), z]} rotation={[frame * 0.21 + i, frame * 0.13 + i * 0.5, Math.sin(frame * 0.17 + i) * 0.9]}>
+                <mesh>
+                  <planeGeometry args={[0.32, 0.15]} />
+                  <meshBasicMaterial color={col ?? green} side={THREE.DoubleSide} transparent opacity={fade} />
+                </mesh>
+                <mesh position={[0, 0, 0.002]}>
+                  <ringGeometry args={[0.03, 0.045, 12]} />
+                  <meshBasicMaterial color="#E8F5E0" side={THREE.DoubleSide} transparent opacity={fade} />
+                </mesh>
+              </group>
+            );
+          })}
+        </group>
+      )}
 
       {spec.kind === "confetti" && (
         <group>

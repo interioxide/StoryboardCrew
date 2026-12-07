@@ -553,9 +553,9 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
   const osc = part.oscillate
     ? Math.sin(tSec * part.oscillate.freq * Math.PI * 2 + (part.oscillate.phase ?? 0)) * part.oscillate.amp
     : 0;
-  const rx = (part.rotX ?? 0) + (part.oscillate?.axis === "x" ? osc : 0);
-  const ry = (part.rotY ?? 0) + (part.oscillate?.axis === "y" ? osc : 0);
-  const rz = (part.rotZ ?? 0) + (part.oscillate?.axis === "z" ? osc : 0);
+  const rx = (part.rotX ?? 0) + (part.oscillate?.axis === "x" ? osc : 0) + anim.rotation[0];
+  const ry = (part.rotY ?? 0) + (part.oscillate?.axis === "y" ? osc : 0) + anim.rotation[1];
+  const rz = (part.rotZ ?? 0) + (part.oscillate?.axis === "z" ? osc : 0) + anim.rotation[2];
   const [pvx, pvy, pvz] = part.pivot ?? [0, 0, 0];
 
   return (
@@ -649,7 +649,7 @@ export const SetPieces: React.FC<{
           >
             {(() => {
               const ex = piece.explode;
-              const amount = ex ? explodeAmount(tSec, (ex.atPct * Math.max(1, durationFrames - 1)) / Math.max(1, fps), ex.holdS ?? 1.5) : 0;
+              const amount = ex ? explodeAmount(tSec, ((ex.atPct ?? 0) * Math.max(1, durationFrames - 1)) / Math.max(1, fps), ex.holdS ?? 1.5) : 0;
               const offs = explodeOffsets(piece.parts, amount, ex?.spread ?? 1);
               return piece.parts.map((part, pi) => (
                 amount > 0 ? (

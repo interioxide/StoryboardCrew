@@ -27,6 +27,8 @@ export const ActorActionSchema = z.enum([
   "kneel", "bow_respect", "wave", "clap",
   "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "shake_panic", "hold_sign_up",
   "hands_on_hips", "faceplant", "dive_cover", "sip_cup", "quick_draw", "finger_wag",
+  /** Reference DNA full-body actions: boss feet up on the desk, comic head-over-heels roll, office-chair spin. */
+  "feet_on_desk", "tumble", "spin_chair",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -342,6 +344,16 @@ export const SetPiecePartAnimateSchema = z.object({
     atPct: z.number().min(0).max(1).optional(),
     atWord: z.number().int().min(0).optional(),
   }).optional(),
+  /** Physical flip/tumble: the part spins `turns` times around `axis` (a coin toss, a flipped table, a tossed phone). */
+  flip: z.object({
+    axis: z.enum(["x", "y", "z"]).default("x"),
+    turns: z.number().min(0.25).max(8).default(1),
+    /** Arc height while flipping (world units, default 0.6). */
+    hop: z.number().min(0).max(4).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    atWord: z.number().int().min(0).optional(),
+    durationPct: z.number().min(0.02).max(1).optional(),
+  }).optional(),
 });
 
 export const SetPiecePartSchema = z.object({
@@ -430,7 +442,9 @@ export const SetPieceSchema = z.object({
    * hold for `holdS` seconds so each part reads, then fly back together.
    */
   explode: z.object({
-    atPct: z.number().min(0).max(1),
+    atPct: z.number().min(0).max(1).optional(),
+    /** Or: narration word index the parts fly apart on (resolved to atPct by the plan). */
+    atWord: z.number().int().min(0).optional(),
     spread: z.number().min(0.2).max(4).default(1),
     holdS: z.number().min(0.3).max(6).default(1.5),
   }).optional(),
@@ -528,7 +542,9 @@ export const Camera3dSchema = z.enum([
   "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
   "snap-zoom", "crash-zoom", "zoom-out-shock", "dolly-zoom",
   "whip-pan", "whip-pan-right", "reaction-whip", "impact-shake",
-  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "window-push-through", "abyss-tilt-down",
+  /** One continuous flight: rises off the current subject, travels over the set and lands framing `flyTo` (reference DNA). */
+  "fly-between",
   "static",
 ]);
 
@@ -545,6 +561,8 @@ export const Shot3dSchema = z.object({
   pushSpeed: z.enum(["steady", "payoff"]).optional(),
   /** Continuous virtual-drone swoop: smoothly glide from the previous shot's camera pose instead of hard-cutting. */
   smooth: z.boolean().optional(),
+  /** For camera "fly-between": world [x, z] the camera flies to and lands on (a second location in the same set). */
+  flyTo: z.tuple([z.number().min(-20).max(20), z.number().min(-20).max(20)]).optional(),
 }).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
   message: "a shot needs exactly one of atPct or atWord",
 });
@@ -608,6 +626,8 @@ export const VFX_3D_KINDS = [
   "explosion", "splash", "lightning", "sparks", "fire", "smoke",
   "muzzle-flash", "shockwave", "confetti", "particles", "musical-notes",
   "mushroom-cloud", "ground-cracks", "debris-burst", "smoke-trails",
+  /** Banknotes burst up and flutter down (a payout, a bribe, a jackpot). */
+  "money-burst",
 ] as const;
 
 /** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
@@ -636,6 +656,43 @@ export const Vfx3dSchema = z.object({
   glow: z.boolean().optional(),
 });
 
+/** In-world information display: facts and numbers shown inside the set instead of over it (reference DNA). */
+export const InfoBoardSchema = z.object({
+  variant: z.enum(["board", "screen", "billboard", "tag", "gauge"]).default("board"),
+  /** Headline, big and readable (a number, a warning, a place name). */
+  title: z.string().trim().min(1).max(32),
+  /** Up to 4 short lines under the title. */
+  lines: z.array(z.string().trim().min(1).max(36)).max(4).optional(),
+  pos: z.tuple([z.number().min(-20).max(20), z.number().min(-2).max(12), z.number().min(-20).max(20)]),
+  rotY: z.number().min(-6.3).max(6.3).optional(),
+  scale: z.number().min(0.3).max(4).optional(),
+  /** Board/panel color. */
+  color: hexColor.optional(),
+  /** Title/needle accent color. */
+  accent: hexColor.optional(),
+  /** Gauge needle position 0..1 (variant "gauge"). */
+  value: z.number().min(0).max(1).optional(),
+  /** Word index where the board lights up / its text appears (resolved to atPct by the plan). */
+  atWord: z.number().int().min(0).optional(),
+  atPct: z.number().min(0).max(1).optional(),
+});
+
+/** A block of simple instanced background figures (audience, rally, stadium, market crowd). */
+export const CrowdSchema = z.object({
+  /** World [x, z] of the block's front-centre. */
+  pos: z.tuple([z.number().min(-20).max(20), z.number().min(-20).max(20)]),
+  rotY: z.number().min(-6.3).max(6.3).optional(),
+  rows: z.number().int().min(1).max(8).optional(),
+  cols: z.number().int().min(1).max(14).optional(),
+  /** Gap between figures in world units (default 0.85). */
+  spacing: z.number().min(0.5).max(2).optional(),
+  /** Clothing colors cycled across the crowd. */
+  colors: z.array(hexColor).min(1).max(8).optional(),
+  /** Word the crowd starts cheering (jumping, arms up); resolved to cheerAtPct by the plan. */
+  cheerAtWord: z.number().int().min(0).optional(),
+  cheerAtPct: z.number().min(0).max(1).optional(),
+});
+
 export const Scene3dSchema = z.object({
   ground: GroundModuleSchema.optional(),
   water: WaterModuleSchema.optional(),
@@ -654,6 +711,8 @@ export const Scene3dSchema = z.object({
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
   /** Push-in speed of the opening shot: "steady" (default) or "payoff" (the final reveal push). */
   pushSpeed: z.enum(["steady", "payoff"]).optional(),
+  /** For camera "fly-between": world [x, z] the camera flies to and lands on (a second location in the same set). */
+  flyTo: z.tuple([z.number().min(-20).max(20), z.number().min(-20).max(20)]).optional(),
   /** Up to 4 cuts after the opening shot (`camera`/`shot`/`followTarget`). Shots average about 3 s; a long shot is fine while the camera moves. */
   shots: z.array(Shot3dSchema).max(4).optional(),
   /** Character id or role to track or frame (used by follow-actor, chase-actor, over-the-shoulder, close-up-push, side-track, etc.). */
@@ -672,6 +731,19 @@ export const Scene3dSchema = z.object({
   practicals: z.array(PracticalLightSchema).max(4).optional(),
   /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
   dressing: z.array(DressingItemSchema).max(16).optional(),
+  /** Up to 3 instanced background crowds. */
+  crowd: z.array(CrowdSchema).max(3).optional(),
+  /** Slow motion: the 3D world (characters, props, set pieces, VFX) slows to `rate` on a word, then ramps back; camera and voice keep real time. */
+  slowmo: z.object({
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    /** Scene fraction the world stays slowed (default 0.25). */
+    durationPct: z.number().min(0.05).max(0.6).optional(),
+    /** World speed while slowed (default 0.3). */
+    rate: z.number().min(0.05).max(0.9).optional(),
+  }).optional(),
+  /** Up to 4 in-world info displays (boards, screens, billboards, price tags, gauges) carrying the scene's facts. */
+  infoBoards: z.array(InfoBoardSchema).max(4).optional(),
   /** Up to 10 world-space 3D visual effects (explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti). */
   vfx: z.array(Vfx3dSchema).max(10).optional(),
   accentColor: hexColor.optional(),
@@ -733,6 +805,37 @@ export const CutoutSpecSchema = z.object({
   caption: z.string().optional(),
 });
 
+export const INSERT_KINDS = ["phone", "document", "sign", "ledger", "clock", "counter", "photo"] as const;
+
+/**
+ * A full-frame insert shot ("show the word"): an illustrated object filling the frame over the blurred scene,
+ * landing on the spoken word (phone screen, document, sign, ledger, clock, counter, photo).
+ */
+/** One reaction for a whole group of characters on a word (the room gasps, everyone turns). Expanded per character by the plan. */
+export const GroupReactionSchema = z.object({
+  atWord: z.number().int().min(0),
+  /** "extras" = everyone except speaking characters; "all" = every character in the scene. */
+  who: z.enum(["extras", "all"]).default("extras"),
+  action: ActorActionSchema.optional(),
+  expression: ActorExpressionSchema.optional(),
+  fx: CharacterFxSchema.optional(),
+  lookAt: LookAtSchema.optional(),
+});
+
+export const InsertSchema = z.object({
+  /** 0-based narration word index (tags excluded) where the insert lands. */
+  atWord: z.number().int().min(0),
+  kind: z.enum(INSERT_KINDS),
+  /** Headline on the object: app/screen title, document heading, sign text, clock time "3:00", counter value "₱400,000". */
+  title: z.string().trim().min(1).max(40),
+  /** Up to 6 short lines (messages, rows, clauses, caption). Ledger rows may end with " | STATUS". */
+  lines: z.array(z.string().trim().min(1).max(44)).max(6).optional(),
+  /** Seconds on screen (default 1.2). */
+  holdS: z.number().min(0.5).max(3).optional(),
+  /** Accent color (stamp, highlight, screen header). */
+  accent: hexColor.optional(),
+});
+
 export const SceneSchema = z.object({
   id: z.string().min(1),
   role: z.enum(["hook", "body", "outro"]),
@@ -754,6 +857,10 @@ export const SceneSchema = z.object({
     "match_cut", "match_dissolve", "speed_zoom", "character_wipe", "zoom_through", "shape_morph", "iris",
     "dissolve", "fade", "smash_cut", "whip_pan", "whip_swoop", "sky_vault", "object_wipe", "light_leak", "luma_fade", "cut_on_action",
     "slide_left", "slide_right", "slide_up", "slide_down",
+    /** 5-frame dissolve: the default scene change (style_bible transitions.default). */
+    "quick_dissolve",
+    /** The outgoing 3D camera surges forward and the incoming one arrives moving, over a quick dissolve (a camera-carried change). */
+    "camera_carry",
   ]).optional(),
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
@@ -770,6 +877,10 @@ export const SceneSchema = z.object({
   chapter: z.string().trim().min(1).max(80).optional(),
   /** Word index (tags not counted) where the template card, its pop, `[reveal]` ding and scene fx land; default: the scene start. */
   revealAtWord: z.number().int().min(0).optional(),
+  /** Up to 4 crowd-wide reactions (the room reacts together on a word). */
+  groupReactions: z.array(GroupReactionSchema).max(4).optional(),
+  /** Up to 3 full-frame insert shots that show a spoken noun as an object (reference DNA "show the word"). */
+  inserts: z.array(InsertSchema).max(3).optional(),
 });
 
 export type VideoFormat = "short-9x16" | "landscape-16x9";
@@ -787,9 +898,9 @@ export const ScriptJsonSchema = z.object({
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
   presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),
-  /** Per-video override: omit the top-right channel watermark on hook/body scenes when true. */
+  /** Per-video override of channel.json `hideWatermark` (default false): omit the top-right channel watermark on hook/body scenes when true. */
   hideWatermark: z.boolean().optional(),
-  /** Per-video override: omit the channel logo and fallback channel name in the outro scene when true. */
+  /** Per-video override of channel.json `hideOutroLogo` (default false): omit the channel logo and fallback channel name in the outro scene when true. */
   hideOutroLogo: z.boolean().optional(),
   /** Per-video override of channel.json `overlays`: "captions-only" draws only the captions over the picture. */
   overlays: z.enum(["full", "captions-only"]).optional(),
@@ -838,5 +949,8 @@ export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
 export type Vfx3dSpec = z.infer<typeof Vfx3dSchema>;
+export type InfoBoardSpec = z.infer<typeof InfoBoardSchema>;
+export type CrowdSpec = z.infer<typeof CrowdSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
+export type InsertSpec = z.infer<typeof InsertSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

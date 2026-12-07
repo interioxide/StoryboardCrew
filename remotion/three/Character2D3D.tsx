@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
+import { aimGunPropTransform, billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
 import { hoseLimbPoints } from "../lib/hoseLimb";
@@ -848,10 +848,37 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     : UPRIGHT_LEGACY_PROPS.has(spec.prop);
   const armRTotal = pose.torsoTiltZ + pose.armRRot + pose.elbowRRot;
   const armLTotal = pose.torsoTiltZ + pose.armLRot + pose.elbowLRot;
-  const rightGrip = heldPropGripTransform(rightPropStyle, armRTotal);
+  const aimGun = aimGunPropTransform(rightPropStyle, state.action, armRTotal, reachDir);
+  const rightGrip = aimGun.active
+    ? { dx: aimGun.dx, dy: aimGun.dy, rotZ: 0, pinch: false }
+    : heldPropGripTransform(rightPropStyle, armRTotal);
   const leftGrip = heldPropGripTransform(leftPropStyle, armLTotal);
-  const bladeClearance = propClearanceAngle(rightPropStyle, clearance?.gapR);
-  const propCounterRot = (keepPropUpright ? -armRTotal : 0) + rightGrip.rotZ + bladeClearance;
+  const bladeClearance = aimGun.active ? 0 : propClearanceAngle(rightPropStyle, clearance?.gapR);
+  // Dead/lying characters rest long weapons cleanly parallel to the ground instead of jutting upright in the air.
+  const LONG_WEAPON_STYLES = new Set(["musket", "matchlock", "katana", "rapier", "kampilan", "kris", "spear", "pike", "halberd"]);
+  const isLongWeapon = Boolean(rightPropStyle && LONG_WEAPON_STYLES.has(rightPropStyle));
+  const isGunStyle = rightPropStyle === "musket" || rightPropStyle === "matchlock";
+  const isDeadLongWeapon = isDead && isLongWeapon;
+  // Ceremonial / surrender weapon safety:
+  // - salute: hold rifle/sword cleanly vertical ("present arms") instead of slicing across the throat
+  // - bow_respect: lower weapon respectfully downward at the side
+  // - hand_over: present weapon flat/horizontally toward the recipient
+  const ceremonialWeaponRot = !isLongWeapon || aimGun.active || isDead
+    ? null
+    : state.action === "salute"
+      ? -armRTotal + (isGunStyle ? 0.55 : 0)
+      : state.action === "bow_respect"
+        ? -armRTotal + Math.PI + (isGunStyle ? 0.55 : 0)
+        : state.action === "hand_over"
+          ? -armRTotal + (reachDir >= 0 ? -(Math.PI / 2 - (isGunStyle ? 0.55 : 0)) : (Math.PI / 2 + (isGunStyle ? 0.55 : 0)))
+          : null;
+  const propCounterRot = aimGun.active
+    ? aimGun.rotZ
+    : isDeadLongWeapon
+      ? -armRTotal + 0.55
+      : ceremonialWeaponRot !== null
+        ? ceremonialWeaponRot
+        : (keepPropUpright ? -armRTotal : 0) + rightGrip.rotZ + bladeClearance;
   const rightPropZ = heldPropLocalZ(rightPropStyle);
   const leftPropZ = heldPropLocalZ(leftPropStyle);
   const hasRightGrip = Boolean(rightPropStyle && rightPropStyle !== "none" && rightPropZ < 0 && pose.handR !== "point");
@@ -860,7 +887,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const leftWristRot = hasLeftGrip ? handWristAlignRot(-armLTotal + leftGrip.rotZ + pose.propLagRot * 0.85) : 0;
 
   const isHorizontal = state.action === "carried" || state.action === "lying";
-  const isSeated = state.action === "seated_slumped" || state.action === "seated_perch" || state.action === "seated_lounge";
+  const isSeated = state.action === "seated_slumped" || state.action === "seated_perch" || state.action === "seated_lounge" || state.action === "feet_on_desk" || state.action === "spin_chair";
+  // Paper-cutout chair spin: the figure turns edge-on and flips through, ~1.3 turns per second.
+  const spinScaleX = state.action === "spin_chair" ? (Math.abs(Math.cos((sceneFrame / Math.max(1, fps)) * 8.2)) < 0.12 ? 0.12 : Math.cos((sceneFrame / Math.max(1, fps)) * 8.2)) : 1;
   const baseElevation = spec.y ?? 0;
   const poseY = lieFlat
     ? lieHeight + 0.06
@@ -901,7 +930,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       )}
 
       {/* Y-axis billboarded 2D articulated rig — supports upright, seated_slumped, carried, and lying physical poses */}
-      <group position={[0, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[pose.squashX, pose.breathScaleY * body.height * pose.squashY, 1]}>
+      <group position={[0, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[pose.squashX * spinScaleX, pose.breathScaleY * body.height * pose.squashY, 1]}>
         <group position={isHorizontal ? [1.15, 0, 0] : [0, 0, 0]} rotation={isHorizontal ? [0, 0, Math.PI / 2] : [0, 0, 0]}>
         {/* Legs — positioned cleanly forward (+Z) when seated so shoes stay clear of throne/chair bases, while torso (z=0.125) stays well in front of skirt (z<=0.066) with zero Z-fighting */}
         <group position={[0, isSeated ? -0.12 : 0, isSeated ? 0.05 : 0]} scale={[1, isSeated ? 0.9 : Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}>
@@ -1143,9 +1172,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 side="right"
               />
             )}
-            <group position={[0, HAND_GRIP_OFFSET_Y, rightPropZ]} rotation={[0, 0, propCounterRot + pose.propLagRot]}>
-              <group position={[rightGrip.dx, rightGrip.dy, 0]}>
-                {ap?.weaponOrProp ? <DynamicWeaponLayer weapon={ap.weaponOrProp} /> : <HeldProp2D prop={spec.prop} />}
+            <group position={[0, HAND_GRIP_OFFSET_Y, aimGun.active ? -0.002 : rightPropZ]} rotation={[0, 0, propCounterRot + pose.propLagRot]}>
+              <group position={[rightGrip.dx, rightGrip.dy, 0]} scale={[aimGun.scaleX, 1, 1]}>
+                {ap?.weaponOrProp ? <DynamicWeaponLayer weapon={ap.weaponOrProp} isAiming={aimGun.active} frame={frame} fps={fps} /> : <HeldProp2D prop={spec.prop} />}
               </group>
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
             </group>
@@ -1340,9 +1369,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {([-body.eyeSpacing, body.eyeSpacing] as const).map(ex => {
               if (isDead) {
                 return (
-                  <group key={ex} position={[ex, 0.46, 0.018]}>
-                    <Flat2DPart w={0.15} h={0.028} r={0.014} color={INK} outline={false} castShadow={false} position={[0, 0, 0.008]} rotationZ={Math.PI / 4} />
-                    <Flat2DPart w={0.15} h={0.028} r={0.014} color={INK} outline={false} castShadow={false} position={[0, 0, 0.01]} rotationZ={-Math.PI / 4} />
+                  <group key={ex} position={[ex, 0.46, 0.022]}>
+                    <Flat2DPart w={0.185} h={0.042} r={0.02} color={INK} outline={false} castShadow={false} position={[0, 0, 0.008]} rotationZ={Math.PI / 4} />
+                    <Flat2DPart w={0.185} h={0.042} r={0.02} color={INK} outline={false} castShadow={false} position={[0, 0, 0.012]} rotationZ={-Math.PI / 4} />
                   </group>
                 );
               }

@@ -38,7 +38,8 @@ Available tags (18 presets):
 - **9:16 Vertical (default):** omit `Format:` in `brief.md` (`"format": "short-9x16"` in `script.json`), hook measured `1.0–3.0 s`.
 - **16:9 Landscape:** `Format: 16:9` in `brief.md` (`"format": "landscape-16x9"` in `script.json`), hook up to `5.0 s` (from style bible `formats.landscape-16x9.hook_max_seconds`), `targetDurationSeconds` required, and always ends with `## Outro`.
 - **Long-form (either format):** `Duration:` at or above the style bible's `pacing.long_form_from_s` (default `120s`). The body is split into chapters of `pacing.rehook_every_s` (default 45–60 s); the beat that opens a chapter carries a `Chapter: <title>` line (not spoken, like `Sources:`) and opens with a re-hook. `npm run validate` prints `warn long-form:` when chapters are missing or one runs too long.
-- **Overlays:** optional `Overlays: captions-only` in `brief.md` (`"overlays": "captions-only"` in `script.json`; channel default `channel.json` `overlays`, `"full"`) draws only the captions over the picture: no title card, on-screen items, source line or watermark.
+- **Overlays:** optional `Overlays: captions-only` in `brief.md` (`"overlays": "captions-only"` in `script.json`; channel default `channel.json` `overlays`, `"full"`) draws only the captions (plus the top-right channel watermark) over the picture: no title card, on-screen items or source line. `"hideWatermark": true` drops the watermark too.
+- **Logos:** `channel.json` `hideWatermark` and `hideOutroLogo` (both default `false`) set whether a channel's videos omit the top-right watermark and the outro-card logo; a `script.json` `"hideWatermark"` / `"hideOutroLogo"` overrides the channel for one video.
 - **Ending:** optional `Ending: payoff` in `brief.md` (`"ending": "payoff"` in `script.json`; channel default `channel.json` `ending`, `"outro"`) ends a 9:16 video on its last payoff shot: no `## Outro`, no outro scene, no follow badge. 16:9 always ends on an outro.
 - **Structure:** optional `Structure: explainer | top-n | versus | mystery | then-vs-now` in `brief.md` (`npm run new-video -- --structure <name>`) picks the scriptwriter's beat template.
 
@@ -107,3 +108,34 @@ Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the
 ### Exploded view (`setPieces[].explode`)
 
 `"explode": { "atPct": 0.4, "spread": 1, "holdS": 1.5 }` on a set piece makes its parts fly apart from the piece's centre at `atPct` of the scene (0.5 s), hold for `holdS` seconds, and fly back together (0.5 s). Build the object from its real parts (up to 12) and frame it with `macro-prop-orbit` + `focusSetPiece`.
+Use `"atWord": 6` instead of `atPct` to land it on a spoken word.
+
+### Insert shots (`inserts`)
+
+A scene may hold up to 3 `inserts`: `{ "atWord": 7, "kind": "phone"|"document"|"sign"|"ledger"|"clock"|"counter"|"photo", "title": "...", "lines": ["..."], "holdS": 1.2, "accent"?: "#RRGGBB" }`. From that word, an illustrated object fills the frame for `holdS` seconds (0.5–3) over the blurred, dimmed scene, above the caption band. `clock` reads its time from `title` (`"3:00"`); ledger lines may end with `" | STATUS"` for a stamped tag; `counter` shows `title` as a glowing figure.
+
+### In-world info displays (`scene3d.infoBoards`)
+
+Up to 4 `{ "variant": "board"|"screen"|"billboard"|"tag"|"gauge", "title", "lines"?, "pos": [x, y, z], "rotY"?, "scale"?, "color"?, "accent"?, "value"? (gauge needle 0..1), "atWord"? }`. The text is painted on the object inside the set; a screen glows and lights up at `atWord`.
+
+### Transitions
+
+With no `transition`, every scene after the first opens with the style bible's `transitions.default` (`quick_dissolve`, 5 frames). `camera_carry` (8 frames) moves the outgoing 3D camera forward and brings the incoming one in from behind. Validation warns past `transitions.max_showy` showy kinds.
+
+### One-take flight (`fly-between` + `flyTo`)
+
+Camera `"fly-between"` with `"flyTo": [x, z]` (on `scene3d` or a shot) rises off the subject, arcs over the set and lands framing `flyTo`. Validation warns when `flyTo` is missing.
+
+### Group reactions (`groupReactions`)
+
+Up to 4 `{ "atWord", "who": "extras"|"all", "action"?, "expression"?, "fx"?, "lookAt"? }` per scene; the plan adds each to every targeted character's `reactions` (`extras` skips `speaking: true` characters; at most 6 beats per character).
+
+### Flips, money and slow motion
+
+- Part `animate.flip`: `{ "axis": "x"|"y"|"z", "turns": 1, "hop"?: 0.6, "atWord"|"atPct", "durationPct"?: 0.18 }` spins the part and hops it back down.
+- VFX `"money-burst"`: banknotes fly up and flutter down.
+- `scene3d.slowmo`: `{ "atWord"|"atPct", "durationPct"?: 0.25, "rate"?: 0.3 }` slows the 3D world (characters, props, set pieces, animals, VFX, crowds), then ramps it back into step over 10 frames. Camera, voice and captions keep real time.
+
+### Crowds (`scene3d.crowd`)
+
+Up to 3 `{ "pos": [x, z], "rows"?: 3, "cols"?: 6, "spacing"?: 0.85, "colors"?, "rotY"?, "cheerAtWord"? }` blocks of simple instanced figures that idle and cheer from `cheerAtWord`.

@@ -25,5 +25,8 @@
     "region": "worldwide (United States first)",
     "currency": { "code": "USD", "symbol": "$" },
     "everydayComparisons": ["a cup of coffee", "a month's rent", "a new smartphone", "an hour at minimum wage"]
-  }
+  },
+  "overlays": "captions-only",
+  "hideWatermark": false,
+  "hideOutroLogo": false
 }

@@ -62,6 +62,31 @@ function revealFrames(template: string, props: Record<string, unknown>, audioFra
 /** Lead so a word-timed reaction's anticipation reads before the word lands. */
 const REACTION_LEAD_FRAMES = 4;
 
+/**
+ * Adds each scene-wide group reaction to every targeted character's own reactions (sorted by word, max 6 each):
+ * "extras" skips characters with `speaking: true`; "all" includes them.
+ */
+export function expandGroupReactions(
+  characters: CharacterSpec[],
+  groups: { atWord: number; who?: "extras" | "all"; action?: CharacterSpec["action"]; expression?: CharacterSpec["expression"]; fx?: CharacterSpec["fx"]; lookAt?: CharacterSpec["lookAt"] }[] | undefined,
+): CharacterSpec[] {
+  if (!groups?.length) return characters;
+  return characters.map(c => {
+    const mine = groups.filter(g => (g.who ?? "extras") === "all" || !c.speaking);
+    if (!mine.length) return c;
+    const added = mine.map(g => ({
+      atWord: g.atWord,
+      ...(g.action ? { action: g.action } : {}),
+      ...(g.expression ? { expression: g.expression } : {}),
+      ...(g.fx ? { fx: g.fx } : {}),
+      ...(g.lookAt ? { lookAt: g.lookAt } : {}),
+    }));
+    const own = c.reactions ?? [];
+    // Keep the character's own beats first when over the cap (the renderer orders beats by time).
+    return { ...c, reactions: [...own, ...added].slice(0, 6) as CharacterSpec["reactions"] };
+  });
+}
+
 /** Resolves every reaction's `atWord` to `atPct` (4 frames before the word's start); atPct beats pass through. */
 export function resolveReactionTimes(
   characters: CharacterSpec[],
@@ -132,6 +157,29 @@ function alignCashStackProps<T extends ScriptJson["scenes"][number]["scene3d"]>(
 }
 
 /** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
+/**
+ * Converts every remaining `atWord` inside a scene3d spec (info boards, slow motion, explode, flips, crowd cheers...)
+ * into `atPct` of the scene, the same way resolveShotTimes does for shots and vfx.
+ */
+export function resolveWordTimesDeep<T>(value: T, words: { startMs: number }[], durationFrames: number, fps: number): T {
+  const wordToPct = (atWord: number): number => {
+    if (words.length === 0) return 0;
+    const w = words[Math.min(atWord, words.length - 1)]!;
+    return Math.max(0, Math.min(1, ((w.startMs / 1000) * fps) / Math.max(1, durationFrames - 1)));
+  };
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!v || typeof v !== "object") return v;
+    const o = v as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(o)) if (k !== "atWord" && k !== "cheerAtWord") out[k] = walk(x);
+    if (typeof o.atWord === "number") out.atPct = wordToPct(o.atWord);
+    if (typeof o.cheerAtWord === "number") out.cheerAtPct = wordToPct(o.cheerAtWord);
+    return out;
+  };
+  return walk(value) as T;
+}
+
 export function resolveShotTimes<
   T extends {
     shots?: WordTimed[];
@@ -261,6 +309,8 @@ export function buildPlan(
   if (loops) tails[tails.length - 1] = Math.min(tails.at(-1)!, LOOP_TAIL);
 
   const sfxLead = styleBible?.audio.sfx_sync_lead_frames ?? 0;
+  /** A scene with no transition gets the style bible default (reference DNA: a quick dissolve), not a hard cut. */
+  const defaultTransition = (styleBible?.transitions?.default ?? "quick_dissolve") as NonNullable<ScenePlan["transition"]>;
   const maxWordsPerPage = Math.min(3, styleBible?.captions.max_words_on_screen ?? 3);
 
   let start = 0;
@@ -292,20 +342,33 @@ export function buildPlan(
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
       ...(s.scene3d ? {
         scene3d: alignCashStackProps(
-          resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps),
+          resolveWordTimesDeep(resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps), a.words, durationFrames, FORMAT.fps),
           s,
           script.scenes[i - 1],
           script.hook.text,
         ),
       } : {}),
-      characters: resolveReactionTimes(s.characters ?? [], a.words, durationFrames, FORMAT.fps),
+      characters: resolveReactionTimes(expandGroupReactions(s.characters ?? [], s.groupReactions), a.words, durationFrames, FORMAT.fps),
       ...(s.camera ? { camera: s.camera } : {}),
-      ...(s.transition ? { transition: s.transition } : {}),
+      ...((s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
       ...(s.rehook ? { rehook: true } : {}),
       ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
       ...(s.cta ? { cta: s.cta } : {}),
       ...(s.chapter ? { chapter: s.chapter } : {}),
+      ...(s.inserts?.length ? {
+        inserts: s.inserts.map(ins => {
+          const frame = wordFrame(a.words, ins.atWord, durationFrames);
+          return {
+            kind: ins.kind,
+            title: ins.title,
+            lines: ins.lines ?? [],
+            ...(ins.accent ? { accent: ins.accent } : {}),
+            frame,
+            durationFrames: Math.max(8, Math.min(durationFrames - frame, Math.round((ins.holdS ?? 1.2) * FORMAT.fps))),
+          };
+        }),
+      } : {}),
       ...sceneCredit(s, sourceCredit),
     };
     const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
@@ -381,7 +444,7 @@ export function buildPlan(
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),
     ...(followText && !script.hideOutroLogo ? { channelName: followText } : {}),
-    ...(script.hideWatermark || script.overlays === "captions-only" ? { hideWatermark: true } : {}),
+    ...(script.hideWatermark ? { hideWatermark: true } : {}),
     ...(script.overlays === "captions-only" ? { captionsOnly: true } : {}),
     ...(script.hideOutroLogo ? { hideOutroLogo: true } : {}),
     ...(outro ? { outro } : {}),
