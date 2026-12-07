@@ -95,13 +95,13 @@ const Board: React.FC<{
           <planeGeometry args={[w, h]} />
           {tex ? (
             screen
-              ? <meshBasicMaterial map={tex} toneMapped={false} color={new THREE.Color(1, 1, 1).multiplyScalar(0.35 + 0.75 * reveal)} />
-              : <meshStandardMaterial map={tex} roughness={0.85} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.12 * reveal} />
+              ? <meshBasicMaterial map={tex} color={new THREE.Color(1, 1, 1).multiplyScalar(0.35 + 0.58 * reveal)} />
+              : <meshBasicMaterial map={tex} color={new THREE.Color(0.92, 0.92, 0.92)} />
           ) : (
             <meshStandardMaterial color={spec.color ?? "#2F4A3A"} />
           )}
         </mesh>
-        {screen && reveal > 0 && <pointLight position={[0, 0, 0.6]} intensity={1.2 * reveal} distance={3.5} color={spec.accent ?? "#4DE1FF"} />}
+        {screen && reveal > 0 && <pointLight position={[0, 0, 0.6]} intensity={0.5 * reveal} distance={3.0} color={spec.accent ?? "#4DE1FF"} />}
         {spec.variant === "tag" && (
           <mesh position={[0, h / 2 + 0.18, 0]}>
             <cylinderGeometry args={[0.006, 0.006, 0.36, 6]} />

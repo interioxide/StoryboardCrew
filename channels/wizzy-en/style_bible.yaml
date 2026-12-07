@@ -118,9 +118,9 @@ render_flags: # CPU-only safety toggles
   depth_of_field: true # background blur behind the framed subject (close-ups strongest)
   dof_strength: 1
   bloom: true # glow on lamps, neon, fire, screens
-  bloom_strength: 0.12 # subtle; owner asked for less glow (2026-12-07)
+  bloom_strength: 0.06 # subtle; reduced so light never washes out readable signs/boards
   bloom_threshold: 0.97 # only real light sources bloom, never white cloth, flags or paper
-  practical_glow: 0.3 # halo/beam/light-pool strength of practical lights (1 = old look)
+  practical_glow: 0.18 # halo/beam/light-pool strength of practical lights (keeps boards legible)
 
 export:
   video_codec: "h264"

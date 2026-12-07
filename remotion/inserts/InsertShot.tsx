@@ -46,6 +46,16 @@ export const InsertShot: React.FC<Props> = ({ ins, env, width, height, maxBottom
   };
   const titleSize = Math.round(objW / (ins.kind === "sign" ? 7 : 11));
   const lineSize = Math.round(objW / 17);
+  const innerW = objW * 0.86;
+  const fitOneLine = (maxSize: number, availPx: number, units: number) =>
+    Math.max(14, Math.round(Math.min(maxSize, availPx / Math.max(1, units))));
+  const docTitleSize = fitOneLine(objW / 13.5, innerW, ins.title.length * 0.78);
+  const maxDocRowUnits = ins.lines.reduce((max, l) => {
+    const [text, status] = l.split("|").map(x => x.trim());
+    const units = text.length * 0.66 + (status ? status.length * 0.78 + 2.6 : 0);
+    return Math.max(max, units);
+  }, 1);
+  const docLineSize = fitOneLine(objW / 21, innerW, maxDocRowUnits);
 
   const body = (() => {
     switch (ins.kind) {
@@ -95,18 +105,21 @@ export const InsertShot: React.FC<Props> = ({ ins, env, width, height, maxBottom
           </svg>
         );
       }
-      case "counter":
+      case "counter": {
+        const counterLineMax = ins.lines.reduce((m, l) => Math.max(m, l.length * 0.66), 1);
+        const counterLineSize = fitOneLine(objW / 20, objW * 0.88, counterLineMax);
         return (
           <div style={{ width: "100%", height: "100%", background: ink, borderRadius: objW * 0.06, border: `${stroke}px solid ${accent}`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: objW * 0.05, boxSizing: "border-box" }}>
-            <div style={{ color: accent, fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: Math.round(Math.min(objW / 5, (objW * 0.8) / Math.max(1, ins.title.length * 0.66))), letterSpacing: objW * 0.005, textShadow: `0 0 ${objW * 0.03}px ${accent}` }}>{ins.title}</div>
-            {ins.lines.map((l, i) => <div key={i} style={{ color: palette.paper, fontFamily: FONT, fontWeight: 800, fontSize: lineSize, marginTop: objW * 0.02, textAlign: "center" }}>{l}</div>)}
+            <div style={{ color: accent, fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: Math.round(Math.min(objW / 5, (objW * 0.8) / Math.max(1, ins.title.length * 0.66))), letterSpacing: objW * 0.005, textShadow: `0 0 ${objW * 0.03}px ${accent}`, whiteSpace: "nowrap" }}>{ins.title}</div>
+            {ins.lines.map((l, i) => <div key={i} style={{ color: palette.paper, fontFamily: FONT, fontWeight: 800, fontSize: counterLineSize, marginTop: objW * 0.02, textAlign: "center", whiteSpace: "nowrap" }}>{l}</div>)}
           </div>
         );
+      }
       case "photo":
         return (
           <div style={{ width: "100%", height: "100%", background: palette.paper, border: `${stroke}px solid ${ink}`, padding: objW * 0.05, paddingBottom: objW * 0.2, boxSizing: "border-box", transform: "rotate(-3deg)", position: "relative" }}>
             <div style={{ width: "100%", height: "100%", border: `${stroke * 0.6}px solid ${ink}`, background: `linear-gradient(180deg, ${palette.main} 0%, ${accent} 140%)` }} />
-            <div style={{ position: "absolute", left: 0, right: 0, bottom: objW * 0.05, textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: lineSize * 1.3, color: ink }}>{ins.title}</div>
+            <div style={{ position: "absolute", left: objW * 0.04, right: objW * 0.04, bottom: objW * 0.05, textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: fitOneLine(lineSize * 1.2, objW * 0.88, ins.title.length * 0.68), color: ink, whiteSpace: "nowrap" }}>{ins.title}</div>
           </div>
         );
       case "ledger":
@@ -114,18 +127,18 @@ export const InsertShot: React.FC<Props> = ({ ins, env, width, height, maxBottom
       default:
         return (
           <div style={{ width: "100%", height: "100%", background: palette.paper, border: `${stroke}px solid ${ink}`, borderRadius: objW * 0.015, padding: objW * 0.07, boxSizing: "border-box", position: "relative", overflow: "hidden" }}>
-            <div style={{ fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: titleSize, color: ink, borderBottom: `${stroke}px solid ${ink}`, paddingBottom: objW * 0.02, marginBottom: objW * 0.04 }}>{ins.title}</div>
+            <div style={{ fontFamily: CAPTION_FONT, fontWeight: 900, fontSize: docTitleSize, color: ink, borderBottom: `${stroke}px solid ${ink}`, paddingBottom: objW * 0.02, marginBottom: objW * 0.04, whiteSpace: "nowrap" }}>{ins.title}</div>
             {ins.lines.map((l, i) => {
               const [text, status] = l.split("|").map(x => x.trim());
               return (
-                <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: FONT, fontWeight: 800, fontSize: lineSize, color: ink, padding: `${objW * 0.018}px 0`, borderBottom: ins.kind === "ledger" ? `${stroke * 0.4}px dashed ${ink}` : undefined }}>
-                  <span>{text}</span>
-                  {status && <span style={{ color: palette.paper, background: accent, border: `${stroke * 0.5}px solid ${ink}`, padding: `0 ${objW * 0.02}px`, fontFamily: CAPTION_FONT, fontWeight: 900, transform: "rotate(-4deg)" }}>{status}</span>}
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: objW * 0.025, fontFamily: FONT, fontWeight: 800, fontSize: docLineSize, color: ink, padding: `${objW * 0.022}px 0`, borderBottom: ins.kind === "ledger" ? `${stroke * 0.4}px dashed ${ink}` : undefined }}>
+                  <span style={{ whiteSpace: "nowrap" }}>{text}</span>
+                  {status && <span style={{ color: palette.paper, background: accent, border: `${stroke * 0.5}px solid ${ink}`, padding: `0 ${objW * 0.02}px`, fontFamily: CAPTION_FONT, fontWeight: 900, transform: "rotate(-4deg)", whiteSpace: "nowrap", flexShrink: 0 }}>{status}</span>}
                 </div>
               );
             })}
             {ins.kind === "document" && ins.lines.length < 5 && Array.from({ length: 5 - ins.lines.length }, (_, i) => (
-              <div key={`f${i}`} style={{ height: lineSize * 0.4, background: "#CFC8B8", margin: `${lineSize * 0.55}px 0`, width: `${88 - i * 9}%`, borderRadius: lineSize * 0.2 }} />
+              <div key={`f${i}`} style={{ height: docLineSize * 0.4, background: "#CFC8B8", margin: `${docLineSize * 0.55}px 0`, width: `${88 - i * 9}%`, borderRadius: docLineSize * 0.2 }} />
             ))}
           </div>
         );

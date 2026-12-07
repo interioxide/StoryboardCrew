@@ -74,7 +74,7 @@ Each role's full instructions live in one file. Those files are the single sourc
     - Person names in narration:
       - `(Recommended) Normal — name people naturally with their role/title`
       - `Reveal at end — withhold the main person's name until the final payoff beat (refer by role in the hook and body)`
-      - `No names (role-only) — never drop personal names anywhere; refer to everyone strictly by role/title`
+      - `No names (role-only) — never drop personal names or specific dates anywhere; refer to everyone strictly by role/title and relative time`
     - On-screen information sources (documentary only; skip for fiction):
       - `(Recommended) Hide — clean cinematic frame (sources still appear in upload.txt description)`
       - `Show — display "Source: ..." badge on data scenes`

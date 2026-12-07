@@ -81,8 +81,8 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: num
         case "lamp":
           return (
             <group key={i}>
-              <pointLight position={p.pos} color={color} intensity={3 * k} distance={7} decay={1.5} />
-              <Glow pos={p.pos} color={color} size={0.7} opacity={0.32 * g} />
+              <pointLight position={p.pos} color={color} intensity={1.4 * k} distance={6} decay={1.6} />
+              <Glow pos={p.pos} color={color} size={0.55} opacity={0.18 * g} />
             </group>
           );
         case "flashlight":
@@ -127,12 +127,8 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: num
         case "screen":
           return (
             <group key={i}>
-              <mesh position={p.pos}>
-                <planeGeometry args={[0.8, 0.5]} />
-                <meshBasicMaterial color={color} />
-              </mesh>
-              <pointLight position={[p.pos[0], p.pos[1], p.pos[2] + 0.4]} color={color} intensity={2 * k} distance={3} decay={1.5} />
-              <Glow pos={p.pos} color={color} size={1.2} opacity={0.55 * g} />
+              <pointLight position={[p.pos[0], p.pos[1], p.pos[2] + 0.4]} color={color} intensity={0.8 * k} distance={2.5} decay={1.6} />
+              <Glow pos={p.pos} color={color} size={0.85} opacity={0.22 * g} />
             </group>
           );
       }

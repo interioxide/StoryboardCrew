@@ -1116,7 +1116,7 @@ export const Environment3D: React.FC<{
       {/* Modular Ground & Water */}
       {waterLayout === "full" ? (
         <Water3D
-          baseY={0}
+          baseY={-0.55}
           shallowColor={shallowWater}
           deepColor={deepWater}
           frame={frame}
