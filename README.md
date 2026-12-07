@@ -4,7 +4,7 @@ An AI video-production studio that turns any topic or story idea into a finished
 
 You give it a topic (or `--fiction` story prompt). A coordinated crew of specialist agents researches verified facts (or crafts an original story), writes a measured hook and narration, audits the script, and stops once for your approval. After approval, the art and scene teams design a locked visual bible and build **100% modular Three.js 3D worlds** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, 21-shape composable `setPieces`, and modular 3D world-space `vfx` including explosions, lightning, fire, splashes, and custom particle emitters), **modular bold-ink 2D articulated characters** (slot-by-slot outfits, headwear, weapons, 24-shape vector `customAccents`, lip-sync, gaze, and combat/dramatic choreography), and **offline `geoMap` world maps**, then independently fact-check every visual detail and review a rendered contact sheet before writing upload metadata.
 
-Then `npm run video` renders the MP4 with voice, word-by-word captions, cinematic camera moves, sound effects, and ducked music — plus a thumbnail and `upload.txt` — and `npm run qa` verifies the final render before you publish.
+Then `npm run video` renders the MP4 with voice, word-by-word captions, cinematic camera moves (quick dissolves, insert close-ups, slow motion, in-world info boards), sound effects, and ducked music — plus a thumbnail and `upload.txt` — and `npm run qa` verifies the final render before you publish.
 
 Everything is free, open source, and runs locally on a CPU: Kokoro TTS (plus optional Edge TTS / ElevenLabs), whisper.cpp, Remotion, Three.js, FFmpeg, and Node. No paid APIs are required and no AI runs at render time. The agents run in the AI coding tool you already use: Claude Code, Antigravity, Codex, Cursor, Gemini CLI, or others.
 
@@ -13,9 +13,9 @@ Everything is free, open source, and runs locally on a CPU: Kokoro TTS (plus opt
 ```
 you: /make-video "the Great Fire of London"
  │
- ├─ choose channel, voice, format (9:16 or 16:9), duration, story mode (documentary or --fiction), style & optional host
- ├─ researcher        one original angle + 5–10 facts with opened source URLs + structured visual cues & reference photos
- │                    (skipped in --fiction mode, where scriptwriter creates story.md)
+ ├─ choose channel, voice, story mode (documentary or --fiction), format (9:16 or 16:9), duration, structure, style & names
+ ├─ researcher        angle candidates + 5–10 facts with opened source URLs + structured visual cues & reference photos
+ │                    (you pick the angle; skipped in --fiction mode, where scriptwriter creates story.md)
  ├─ scriptwriter      a measured 1–3 s hook + narration with inline audio/emphasis tags, validated with the real voice
  ├─ script-auditor    independently audits script.md against research.md for facts, abbreviations, and clarity
  │
@@ -40,30 +40,33 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 
 | File | Written by | What's in it |
 |---|---|---|
-| `brief.md` | `npm run new-video` | topic, date, `Channel:`, optional `Mode: fiction`, `Voice:`, `Format: 16:9`, `Duration: <N>s`, `Style:` and `Host: yes` |
-| `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | documentary angle + sourced facts + structured visual cues, or original story premise, characters, setting & plot arc (`story.md`) |
+| `brief.md` | `npm run new-video` + `/make-video` | topic, date, `Channel:`, and optionally `Mode: fiction`, `Voice:`, `Format: 16:9`, `Duration: <N>s`, `Structure:`, `Style:`, `Names:`, `SourceCredit: show`, `Overlays:`, `Ending:` (see [Brief options](#brief-options)) |
+| `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | angle candidates + sourced facts + structured visual cues, or original story premise, characters, setting & plot arc (`story.md`) |
 | `script.md` | scriptwriter | hook, beats (with sources in documentary mode), outro, measured Checks, `Status: draft/approved` |
+| `script-audit.md` | script-auditor | PASS/FIX on facts, abbreviations and clarity before your approval |
 | `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets |
-| `script.json` | scene-director, art-director, publisher | scenes, 100% modular `scene3d` (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `setPieces`, `vfx`), modular `characters[].appearance`, `geoMap`, and upload metadata |
+| `visual-audit.md` | visual-auditor | PASS/FIX on wardrobe, props, sets, flags, places and era |
+| `titles.md` | publisher | 3 title + thumbnail options and your `Chosen:` pick |
+| `script.json` | scene-director, art-director, publisher | scenes, 100% modular `scene3d` (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `setPieces`, `vfx`, `infoBoards`, `inserts`), modular `characters[].appearance`, `geoMap`, and upload metadata |
 | `qa_report.md` | `npm run qa` | PASS/WARN/FAIL per check and the claims to verify |
 
 ## The crew
 
-Each role is a plain Markdown file in `.claude/agents/`. That's where Claude Code looks for subagents, but every tool reads the same files.
+Each role is a plain Markdown file in `.claude/agents/`. That's the hand-edited source: `npm run sync-agents` generates the copies Antigravity (`.agents/agents/`) and Codex (`.codex/agents/*.toml`) read. Never edit the generated copies; the tests fail while one is stale.
 
 | Role | What it does |
 |---|---|
 | researcher | Finds one specific angle and 5–10 facts, each backed by a page it actually opened |
 | scriptwriter | Writes the hook and narration in the channel's voice, with inline tags for emphasis and pauses, and measures them with the real voice |
 | art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets |
-| scene-director | Storyboards the script into shots: templates, camera moves, on-screen text |
-| animator | Choreographs poses, expressions, anticipation and transitions from the preset library |
+| scene-director | Storyboards the script into shots: 3D worlds, characters, cameras, info boards, inserts, maps and templates |
+| animator | Choreographs camera moves, poses, expressions, anticipation and transitions from the preset library |
 | motion-graphics | Builds maps, timelines, counters, comparisons, cutouts and icons inside the safe zones |
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
 | script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, clear storytelling |
 | visual-auditor | Fact-checks everything on screen (wardrobe, hair, props, sets, locations, map places, flags, era) against `research.md` and sources it opens; also works on videos already made (`/visual-audit videos/<channel>/<slug>`) |
-| publisher | Title, description with sources, hashtags, thumbnail text |
+| publisher | 3 title + thumbnail options, description with sources, hashtags, in the channel's tone and language |
 | qa-reviewer | Runs `npm run qa` and reviews the video like a viewer: hook, dead stretches, loop seam |
 
 The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
@@ -76,8 +79,11 @@ Every video renders through one unified single-pass pipeline (`npm run new-video
 - **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding, full modular `appearance` + 24-shape `customAccents` with arm/hand/head/torso/waist/foot anchors, target-aware directional reaching, weapon swings, combat & social acting poses) acting inside **100% modular 3D environments** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette` + regional `flora`, up to 14 composable 21-shape `setPieces`, `dressing`, `practicals`, world-space `vfx` including explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti, and custom `"particles"` emitters, plus optional local CC0 `.glb` props in `assets/models/`). Fast single-pass CPU-friendly render in Remotion.
 - **Story modes (`--fiction` or documentary):** Supports both fact-checked documentary explainers (default, backed by `research.md` and `visual-auditor`) and **original AI-created fiction** (`--fiction` / `Mode: fiction`, using `story.md` with no web research or source URLs required).
 - **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
+- **Cinematic look:** scenes cut with a 5-frame quick dissolve by default, with insert close-ups (documents, counters, photos, signs), in-world 3D info boards and screens that carry numbers and names, background crowds, slow-motion beats, depth of field, and subtle bloom (kept low so boards and signs stay readable). Tuned per channel in `style_bible.yaml`.
+- **Captions-only overlays:** with `overlays: "captions-only"` (the shipped channel's default), nothing is drawn over the picture except word-by-word captions and the top-right channel watermark; facts live inside the 3D world instead of on title cards.
+- **Endings:** `ending: "outro"` closes on a spoken follow card; `ending: "payoff"` (9:16 only) ends on the last payoff shot with no outro.
 
-The **cartoon host** (a puppet character with expressions, poses and lip sync) is off by default. Turn it on per video with `--host` or by answering "yes" when asked.
+Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
 ## Requirements
 
@@ -86,7 +92,7 @@ The **cartoon host** (a puppet character with expressions, poses and lip sync) i
 - Git
 - About 100 MB of disk for the Kokoro voice model. It downloads automatically on first use into `.cache/`.
 - For rendering: about 400 MB of disk for whisper.cpp, its model and Remotion's headless browser. whisper.cpp is compiled on macOS (Xcode command line tools) and Linux (`build-essential`); Windows downloads prebuilt binaries.
-- Optional: [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on your `PATH` for more accurate host lip sync (there's a built-in fallback)
+- Optional: [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on your `PATH` for more accurate character lip sync (there's a built-in fallback)
 - An AI coding tool with **file access, shell access and web search** (see [Using it with your AI tool](#using-it-with-your-ai-tool))
 
 ## Setup
@@ -157,7 +163,7 @@ If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permi
 
 ### Optional extras (all systems)
 
-- **Rhubarb Lip Sync**, for more accurate lip sync on the cartoon host: download the release for your system from [GitHub](https://github.com/DanielSWolf/rhubarb-lip-sync/releases), unzip it, and put the `rhubarb` executable on your `PATH`. Without it, a built-in fallback is used.
+- **Rhubarb Lip Sync**, for more accurate lip sync on speaking characters (`render_flags.rhubarb_lipsync`): download the release for your system from [GitHub](https://github.com/DanielSWolf/rhubarb-lip-sync/releases), unzip it, and put the `rhubarb` executable on your `PATH`. Without it, a built-in fallback is used.
 
 ### Environment variables (`.env`)
 
@@ -174,7 +180,7 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    ```
    /make-video "why the Titanic sank"
    ```
-   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, and whether to include the cartoon host, then researches the topic, writes the script and **stops for your approval**. Reply `approve`, or say what to change.
+   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), then documentary or fiction, the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, structure, style and how to handle names. It researches the topic, asks you to **pick an angle**, writes and audits the script, and **stops for your approval**. Reply `approve`, or say what to change.
 3. **Let it finish:** after approval the crew plans the 3D scenes and characters and writes the upload text. You **pick the title** from 3 title + thumbnail options (or type your own), then it validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
@@ -191,46 +197,58 @@ Each channel's own files control everything: mainly `channels/<id>/channel.json`
 
 ### `channels/<id>/channel.json`: who you are
 
-Your channel, mascot and voice. The project ships with one channel, `wizzy-en` (`Wizzy Knows`, host `Pip`), so edit it or make your own with `/new-channel` before your first real video.
+Your channel, narrator and voice. The project ships with one channel, `wizzy-en` (`Wizzy Knows`), so edit it or make your own with `/new-channel` before your first real video.
 
 ```jsonc
 {
   "channel": {
-    "name": "Curious Bits",                   // used in descriptions and tone
+    "name": "Curious Bits",                   // used in descriptions, watermark and tone
     "tagline": "Small facts, big stories",
     "audience": "curious teens and adults, 13+",  // sets the research and writing level
+    "language": "en",                         // "en" or "tl" (Tagalog)
     "outroLine": "Follow for one more fact tomorrow.", // spoken on the outro scene and ends the description
-    "hashtagsAlways": ["#shorts", "#history"], // added to every video
-    "language": "en"                          // "en" or "tl" (Tagalog)
+    "hashtagsAlways": ["#shorts", "#history"] // added to every video
   },
-  "mascot": {
-    "name": "Pip",
-    "personality": "an excitable know-it-all kid who loves surprising adults",
+  "narrator": {                               // the off-screen storyteller's voice and manner
+    "personality": "a curious, sharp documentary storyteller",
     "speakingStyle": "short punchy sentences, playful, never sarcastic",
-    "narration": "in-character",              // or "narrator": neutral voice-over
-    "catchphrases": ["Wait, it gets better."],// at most one per video, optional
+    "catchphrases": ["Wait, it gets better."],// at most one per video
     "avoid": ["slang that dates fast", "talking down to the viewer"],
     "poses": ["idle", "talking", "pointing", "surprised"]
   },
-  "voice": { "engine": "kokoro", "id": "af_heart", "speed": 1.0 }, // "kokoro" (local), "edge-tts", or "elevenlabs"
-  "voiceOptions": [],                        // other voices /make-video offers per video (optional)
-  "outro": { "style": "pill", "followLabel": "Follow" }, // closing scene: "pill", "logo" or "host"
+  "voice": { "engine": "kokoro", "id": "am_fenrir", "speed": 1.0 }, // "kokoro" (local), "edge-tts", or "elevenlabs"
+  "voiceOptions": [],                         // other voices /make-video offers per video (optional)
   "limits": {
     "hookSeconds": [1.0, 3.0],
     "narrationMaxSeconds": 58,                // 2 s under the 60 s Shorts limit
     "words": [75, 150]
-  }
+  },
+
+  // Everything below is optional; these are the defaults unless noted.
+  "audienceLens": {                           // whose everyday life the story is told through (no default)
+    "region": "Philippines",
+    "currency": { "code": "PHP", "symbol": "₱" }, // foreign amounts get converted to this
+    "everydayComparisons": ["a kilo of rice", "a jeepney fare"]
+  },
+  "cta": { "commentPrompt": true, "commentLabel": "Comment below" }, // a beat asking viewers to comment
+  "sourceCredit": { "enabled": false, "label": "Source" }, // small on-screen "Source: …" on data scenes
+  "overlays": "full",                         // or "captions-only": only captions + watermark over the picture
+  "ending": "outro",                          // or "payoff": end on the last shot, no outro (9:16 only)
+  "hideWatermark": false,                     // true hides the top-right channel watermark
+  "hideOutroLogo": false,                     // true hides the logo and name on the outro card
+  "outro": { "style": "pill", "followLabel": "Follow", "showLine": true } // closing scene: "pill" or "logo"
 }
 ```
 
-A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option: expected one of "in-character"|"narrator"`.
+`overlays`, `ending`, `hideWatermark` and `hideOutroLogo` are channel defaults: the same keys in a video's `script.json` (or `Overlays:` / `Ending:` in its `brief.md`) override them for that video.
+
+A typo fails loudly with the field path, e.g. `voice.engine: Invalid option: expected one of "kokoro"|"edge-tts"|"elevenlabs"`.
 
 **Colors and mix levels:** Add a `"style"` section to `channels/<id>/channel.json`. Every field is optional, and these are the defaults:
 
 ```jsonc
 "style": {
   "palette": ["#FFD84D", "#7FD1FF", "#FF9EC7", "#9EE493", "#FFB86B", "#C7A6FF"], // scene backgrounds, in order
-  "mascotColor": "#FF6B4A",
   "textColor": "#FFFFFF",
   "textOutline": "#1D1D1F",
   "musicVolume": 0.12,   // 0 turns music off
@@ -238,7 +256,24 @@ A typo fails loudly with the field path, e.g. `mascot.narration: Invalid option:
 }
 ```
 
-The optional cartoon host is drawn in code (`remotion/characters/`) from `host.json` and lip-synced to the voice. Scene templates live in `remotion/templates/`.
+Scene templates live in `remotion/templates/`; the 3D worlds and characters in `remotion/three/`.
+
+### Brief options
+
+`/make-video` asks for these and writes them into the video's `brief.md`. Leave a line out to use the default.
+
+| Line | Values | Default |
+|---|---|---|
+| `Mode:` | `fiction` (original story, no web research or sources) | documentary |
+| `Voice:` | `<engine>:<id>[@<speed>]` | the channel's `voice` |
+| `Format:` | `16:9` | 9:16 |
+| `Duration:` | `<N>s`, 10–3600 | 60 s |
+| `Structure:` | `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story` | picked by the scriptwriter |
+| `Style:` | `narrative`, `documentary`, `suspense`, `explainer` | — |
+| `Names:` | `reveal-at-end` (main person named only in the payoff), `hide-all` (no personal names **or calendar dates/years** in the script, on screen, or in the upload text; roles and relative time instead) | names used normally |
+| `SourceCredit:` | `show` | hidden |
+| `Overlays:` | `full`, `captions-only` | the channel's `overlays` |
+| `Ending:` | `payoff`, `outro` | the channel's `ending` |
 
 ### Channels
 
@@ -246,15 +281,14 @@ You can run several channels from one project, for example one in English and on
 
 ```
 channels/index.json           { "default": "wizzy-en" }: the channel used when a video names none
-channels/<id>/channel.json    identity, mascot, voice, limits, outro (below)
+channels/<id>/channel.json    identity, narrator, voice, limits, overlays, ending, outro (below)
 channels/<id>/style_bible.yaml  colors, safe zones, timings, audio levels
 channels/<id>/pronunciation.yaml  how the voice should say tricky words (optional)
-channels/<id>/host.json       the host puppet's look for this channel: label, costume, palette (optional)
 channels/<id>/logo.png        watermark and logo outro (optional)
 ```
 
 - **Make or remove one:**
-  - `/new-channel` asks for everything (language, voice engine, outro style, logo, host look) and checks the result with `npm run validate-channel`.
+  - `/new-channel` asks for everything (language, voice engine, outro style, logo) and checks the result with `npm run validate-channel`.
   - `/remove-channel <id>` first runs `npm run channel-usage -- <id>` to list the videos and `assets/LICENSES.csv` rows that use it. It won't remove the default channel, and it always keeps the channel's videos.
 - **Videos are filed by channel:** each video lives in `videos/<channel>/<slug>/` and records its channel (`Channel:` in `brief.md`, `"channel"` in `script.json`).
   - `validate`, `measure-hook`, `video`, `check-scenes` and `qa` all follow that, with no extra flags.
@@ -266,11 +300,11 @@ channels/<id>/logo.png        watermark and logo outro (optional)
   "voiceOptions": [{ "engine": "edge-tts", "id": "fil-PH-BlessicaNeural", "speed": 1.0 }]
   ```
   The pick is saved in `brief.md` as `Voice: <engine>:<id>[@<speed>]`, for example `Voice: edge-tts:fil-PH-BlessicaNeural`, and every command uses it for that video.
-- **Closing scene:** `"outro": { "style": "pill" | "logo" | "host", "followLabel": "Follow" }`.
+- **Closing scene:** `"outro": { "style": "pill" | "logo", "followLabel": "Follow", "showLine": true }`.
   - `pill` is the default.
   - `logo` needs the channel's `logo.png`.
-  - `host` uses its `host.json` look.
   - `followLabel` is the button's word in the channel's language, e.g. `"I-follow"`.
+  - `showLine: false` keeps the outro line spoken but off screen.
 
 ### Real people: drawn from photos
 
@@ -297,6 +331,8 @@ On these channels `npm run validate` also prints `warn tagalog:` lines for the m
 - a bare `Like, Share and Follow`
 
 The warnings never fail validation; the agents fix them before handing off. Use Edge TTS (`fil-PH-AngeloNeural`, `fil-PH-BlessicaNeural`) or ElevenLabs `eleven_multilingual_v2` for Tagalog, because Kokoro speaks English only.
+
+**Dates are said in English.** Tagalog scripts write calendar dates in English (`July 30, 1907`). On ElevenLabs, each date is voiced as its own English request and joined back into the line, so the Tagalog voice can't translate it. `npm run qa` warns **Dates Spoken in English** when whisper still hears a Tagalog month or year.
 
 ### Using ElevenLabs TTS (optional)
 
@@ -339,9 +375,9 @@ Related presets live next to it:
 
 | File | What's in it |
 |---|---|
-| `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_document`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact` |
-| `config/expressions.yaml`, `config/poses.yaml` | the host's expressions and poses |
-| `config/rig.json` | the host's puppet rig and costume slots (check with `npm run validate-rig`) |
+| `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `data-chart`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact` |
+| `config/expressions.yaml`, `config/poses.yaml` | character expressions and poses |
+| `config/rig.json` | the puppet rig and era costume slots (check with `npm run validate-rig`) |
 | `channels/<id>/pronunciation.yaml` | how the voice should say names and tricky words |
 
 More detail: `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md` (inline script tags), `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.
@@ -361,18 +397,20 @@ Tools that can start subagents run each role as a subagent. Tools that can't pla
 ```
 /make-video "the Great Fire of London"           # research → approved script → script.json
 /make-video --resume the-great-fire-of-london
-/new-short "the Great Fire of London" [--host]   # the full studio pipeline through render and QA
-/render videos/<channel>/<slug>/script.json                # validate, render, then QA
-/qa videos/<channel>/<slug>                                # QA an existing render
+/new-short "the Great Fire of London"            # the full studio pipeline through render and QA
+/render videos/<channel>/<slug>/script.json      # validate, render, then QA
+/qa videos/<channel>/<slug>                      # QA an existing render
+/visual-audit videos/<channel>/<slug>            # fact-check what's on screen
 /add-asset <path>                                # import a CC0/PD/CC-BY asset and log its license
-/new-costume <era>                               # design a new era costume for the host
+/new-costume <era>                               # design a new era costume slot for the rig
+/new-channel, /remove-channel <id>               # manage channels
 ```
 
 The roles are real Claude Code subagents (`.claude/agents/`) and the commands live in `.claude/commands/`. Restart Claude Code after cloning so it picks them up.
 
 ### Codex
 
-Codex reads `AGENTS.md` and loads project skills from `.agents/skills/`. Open the repo and ask:
+Codex reads `AGENTS.md`, loads project skills from `.agents/skills/`, and runs the roles as custom agents from `.codex/agents/` (named with underscores, e.g. `visual_auditor`). Open the repo and ask:
 
 ```
 Use the make-video skill to make a video about the Great Fire of London.
@@ -383,7 +421,7 @@ The researcher needs **web search**, so make sure it's enabled in your Codex set
 
 ### Antigravity
 
-Antigravity reads `AGENTS.md`, loads skills from `.agents/skills/`, and has a workflow at `.agents/workflows/make-video.md`:
+Antigravity reads `AGENTS.md`, loads skills from `.agents/skills/` and roles from `.agents/agents/`, and has a workflow for every command in `.agents/workflows/` (e.g. `make-video.md`):
 
 ```
 /make-video
@@ -415,15 +453,16 @@ If the hook is still over 3 seconds after the scriptwriter's tries, approval is 
 ```
 npm run video -- videos/<channel>/<slug>/script.json            # render
 npm run video -- --preview videos/<channel>/<slug>/script.json  # open it in Remotion Studio to scrub through first
+npm run video -- --draft videos/<channel>/<slug>/script.json    # quick 720p draft (<slug>-draft.mp4)
 npm run video -- --force videos/<channel>/<slug>/script.json    # redo the voice and timings too
 ```
 
 It runs six steps and prints each one:
 
 1. **check**: runs the same checks as `npm run validate`, so a script that doesn't validate never renders.
-2. **voice**: Kokoro (or Edge TTS / ElevenLabs, if configured) reads each scene with your channel's voice, numbers are spelled out for speech, the voice goes through an EQ/compressor chain, and silence at the start and end of each clip is trimmed.
+2. **voice**: Kokoro (or Edge TTS / ElevenLabs, if configured) reads each scene with the video's voice, numbers are spelled out for speech (dates in English on Tagalog channels), names follow `pronunciation.yaml`, the voice goes through an EQ/compressor chain, and silence at the start and end of each clip is trimmed.
 3. **timings**: whisper.cpp times every spoken word, and the script's own words are matched to them, so captions show your text, not whisper's spelling.
-4. **plan**: works out every scene's length, captions, sound effects and music. 60 s is a hard limit: if the video would run over, the pauses between scenes get shorter. It only refuses if the narration alone is over 60 s.
+4. **plan**: works out every scene's length, captions, sound effects and music. The target duration (60 s unless `Duration:` says otherwise) is a hard limit: if the video would run over, the pauses between scenes get shorter. It only refuses if the narration alone is over the limit.
 5. **render**: Remotion renders each scene's Three.js set and composes it with the captions, camera moves and effects into the MP4 and the thumbnail.
 6. **finish**: FFmpeg levels the loudness to −14 LUFS in two passes and the output is checked (`1080×1920` for 9:16 or `1920×1080` for 16:9, one audio track).
 
@@ -435,14 +474,17 @@ You get, in `videos/<channel>/<slug>/`:
 |---|---|
 | `<slug>.mp4` (`<slug>-draft.mp4` for a draft) | the video: 1080×1920 (9:16) or 1920×1080 (16:9), 30 fps, voice, word-by-word captions, sound effects, music |
 | `thumbnail.png` | 1080×1920 (9:16) or 1280×720 (16:9) image: the hero scene still plus the publisher's thumbnail text |
-| `upload.txt` | title, description with sources and hashtags, ready to paste |
+| `upload.txt` | title, description with sources (and chapter timestamps on 16:9) and hashtags, ready to paste |
 | `render/` | working files and caches (not committed). Change only style, music or templates and the next render skips the voice and timing steps. |
 
 A 55 s Short renders in about a minute on an M1. After `npm run setup-render`, nothing needs the internet.
 
-### The follow outro
+### Endings and the watermark
 
-Every script ends with a short spoken outro (`channel.outroLine`) on its own scene: the line as a headline and a big **FOLLOW** button. In 3D videos that scene is rendered in 3D too, back in the hook's setting with the hero waving, so the ending matches the rest of the video. `channel.outroLine` also ends the description. (If a script has no outro, a small **+ Follow** badge with the channel name shows over the last 1.5 s instead.)
+- **`ending: "outro"`** (default): the script ends with a short spoken outro (`channel.outroLine`) on its own scene: the line as a headline and a big **Follow** button (or the logo, with `outro.style: "logo"`), rendered in 3D back in the hook's setting. 16:9 videos always use this.
+- **`ending: "payoff"`** (9:16 only): no outro scene; the video ends on the last payoff shot.
+- `channel.outroLine` ends the description either way.
+- The channel watermark sits top right on every hook and body scene, also with captions-only overlays. Hide it with `hideWatermark: true`, and the outro's logo and name with `hideOutroLogo: true` (in `channel.json`, or per video in `script.json`).
 
 ### 3D scenes are checked before they render
 
@@ -470,7 +512,7 @@ Music is ducked under the voice automatically.
 | 0 | rendered |
 | 1 | the render or the output check failed (including narration over 60 s) |
 | 2 | a tool is unavailable: Kokoro, FFmpeg, whisper.cpp or Remotion's browser. Run `npm run setup-render`. |
-| 3 | bad input: `script.json` doesn't validate, bad config, a pose the mascot can't draw, or a missing file |
+| 3 | bad input: `script.json` doesn't validate, bad config, an unsupported pose, or a missing file |
 | 4 | the ElevenLabs voice would spend credits: it lists the scenes and characters. Re-run with `--spend-credits` to voice them |
 
 ## The QA gate
@@ -481,7 +523,7 @@ A rendered video isn't done until it passes:
 npm run qa -- videos/<channel>/<slug>          # or a specific .mp4
 ```
 
-It writes `qa_report.md` (to `videos/<channel>/<slug>/` and `out/<slug>/`) with PASS, WARN or FAIL for: duration, resolution, frame rate and codec, integrated loudness and true peak, silence gaps, speaking rate, a moving first frame for the hook, a mid-video re-hook, visual change cadence, moving holds, caption and UI clearance, caption length and contrast, flash frequency, and the asset license ledger. Exit 0 means passed, 1 means a check failed.
+It writes `qa_report.md` (to `videos/<channel>/<slug>/` and `out/<slug>/`) with PASS, WARN or FAIL for: duration, resolution, frame rate and codec, integrated loudness and true peak, silence gaps, speaking rate, a moving first frame for the hook, no fully still frames, a mid-video re-hook, visual change cadence, moving holds, caption and UI clearance, caption length and contrast, flash frequency, dates spoken in English (Tagalog channels), and the asset license ledger and attributions. Exit 0 means passed, 1 means a check failed.
 
 ## Assets and licenses
 
@@ -497,7 +539,7 @@ The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--duration <seconds>]` | Creates `videos/<channel>/<slug>/brief.md` (default documentary, default channel, and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--fiction` sets `Mode: fiction` (skips web research/sources); `--duration` (10–3600 s) sets a target length other than the 60 s default. |
+| `npm run new-video -- "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--duration <seconds>] [--structure <name>]` | Creates `videos/<channel>/<slug>/brief.md` (default documentary, default channel, and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--fiction` sets `Mode: fiction` (skips web research/sources); `--duration` (10–3600 s) sets a target length other than the 60 s default; `--structure` is one of `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story`. |
 | `npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>] "<hook text>"` | Speaks the text with that channel's (or voice's) voice and prints its length in seconds. Durations are cached in `.cache/measure.json`, so re-measuring unchanged text is free |
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
@@ -507,14 +549,16 @@ The agents run most of these; you can too.
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
 | `npm run video -- videos/<channel>/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
 | `npm run video -- --preview …` | Opens the video in Remotion Studio to scrub through instead of rendering |
+| `npm run video -- --draft …` | Renders a quick 720p `<slug>-draft.mp4` |
 | `npm run video -- --force …` | Re-does the voice and timings instead of reusing the cache |
 | `npm run video -- --spend-credits …` | Allows an ElevenLabs voice to voice the changed scenes (see exit 4) |
 | `npm run video -- --thumbnail-only …` | Renders only `thumbnail.png` |
 | `npm run qa -- videos/<channel>/<slug>` | The QA gate; writes `qa_report.md` |
 | `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
-| `npm run validate-rig [config/rig.json]` | Checks the host rig, expressions and poses |
+| `npm run validate-rig [config/rig.json]` | Checks the puppet rig, expressions and poses |
 | `npm run validate-channel [-- <id>]` | Checks every channel's files (or one) and the default in `channels/index.json` |
 | `npm run channel-usage -- <id>` | Lists the videos and license rows that use a channel. Exit 0: safe to remove, 2: it is the default |
+| `npm run sync-agents` | Regenerates the Antigravity (`.agents/`) and Codex (`.codex/`) copies of `.claude/agents/` and `.claude/commands/` |
 | `npm test` / `npm run typecheck` | Unit tests and type checks. `KOKORO_E2E=1 npm test` also runs the real voice; `RENDER_E2E=1 npm test` also renders for real. |
 
 A video's commands use the channel recorded in that video: `script.json`, then `brief.md`, then its `videos/<channel>/` folder, then the default in `channels/index.json`.
@@ -523,15 +567,15 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 
 | Command | What it does |
 |---|---|
-| `/make-video "<topic>" [--fiction]` | Research (or original `story.md` in `--fiction` mode) → script → your approval → title pick → validated `script.json` (asks channel, voice, story mode, aspect ratio, duration and host; offers 3 title + thumbnail options) |
+| `/make-video "<topic>" [--fiction]` | Research (or original `story.md` in `--fiction` mode) → angle pick → script → audit → your approval → title pick → validated `script.json` (asks channel, voice, story mode, aspect ratio, duration, structure, style and names; offers 3 title + thumbnail options) |
 | `/make-video --resume <slug>` | Continues an interrupted video from its files (finds it under `videos/*/<slug>/`) |
-| `/new-short "<topic>" [--host]` | The full pipeline including render and QA |
+| `/new-short "<topic>" [--channel <id>]` | The full pipeline including render and QA |
 | `/visual-audit videos/<channel>/<slug>` | Fact-checks wardrobe, props, sets, locations, flags and era on a video (new or already made) |
 | `/render videos/<channel>/<slug>/script.json` | Validate, render, then run QA |
 | `/qa videos/<channel>/<slug>` | QA an existing render and review it like a viewer |
 | `/add-asset <path>` | Asks for license details, imports the asset and logs it |
-| `/new-costume <era>` | Designs a new era costume for the host and registers it in the rig |
-| `/new-channel [<id>]` | Creates `channels/<id>/` with its own identity, voice (Kokoro, Edge TTS or ElevenLabs), style bible, outro and host look |
+| `/new-costume <era>` | Designs a new era-accurate costume slot and registers it in the rig |
+| `/new-channel [<id>]` | Creates `channels/<id>/` with its own identity, voice (Kokoro, Edge TTS or ElevenLabs), style bible, logo and outro |
 | `/remove-channel <id>` | Checks what uses the channel, asks you to confirm, deletes it, and keeps its videos |
 
 `measure-hook` exit codes are what the scriptwriter uses to decide what to do:
@@ -552,7 +596,7 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 - The scene narration matches the approved `script.md` word for word.
 - Templates and poses exist in config, and each scene's `templateProps` has what its template needs (for example 2–4 `bullets`).
 - `scene3d` era, time-of-day, and physical staging checks: bans anachronistic props/attire/backdrops/surfaces (e.g. `asphalt` or `skyline` in pre-1900 eras), enforces corpse/carrier/seated physics and character spacing, and validates all modular `setPieces`, `appearance`, and `vfx` fields.
-- The title is at most 70 characters, there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 5 words and doesn't repeat the title, and the description has a `Sources:` list.
+- The title is at most 70 characters (100 on 16:9), there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 5 words and doesn't repeat the title, and in documentary mode the description has a `Sources:` list.
 - The channel is consistent: `script.json` `"channel"` matches `brief.md` `Channel:`, the video sits in that channel's `videos/<channel>/` folder, and the channel exists.
 - On Tagalog channels, `warn tagalog:` lines flag grammar slips (see [Tagalog channels](#tagalog-channels)). They don't fail validation.
 
@@ -560,24 +604,25 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 
 ```
 AGENTS.md, CLAUDE.md                 rules for every AI coding tool
-.agents/skills/*/SKILL.md            make-video (the coordinator), new-channel, remove-channel (shared by all tools)
-.agents/workflows/make-video.md      Antigravity /make-video
-.claude/agents/*.md                  the crew's role instructions (shared by all tools)
-.claude/commands/*.md                Claude Code slash commands
-channels/<id>/                       one folder per channel: channel.json, style_bible.yaml, pronunciation.yaml, host.json, logo.png
+.claude/agents/*.md                  the crew's role instructions (hand-edited source)
+.claude/commands/*.md                Claude Code slash commands (hand-edited source)
+.agents/skills/*/SKILL.md            make-video (the coordinator) and every other command, shared by all tools
+.agents/agents/, .agents/workflows/  Antigravity copies of the roles and commands (generated by sync-agents)
+.codex/agents/*.toml                 Codex copies of the roles (generated by sync-agents)
+channels/<id>/                       one folder per channel: channel.json, style_bible.yaml, pronunciation.yaml, logo.png
 channels/index.json                  the default channel
 config/                              shared engine: rig, poses, expressions, templates
-src/                                 CLIs (src/cli/), script checks, TTS, rig, render steps (src/render/), QA (src/qa/)
-remotion/                            the video: scenes, templates, captions, host, FX, camera, 3D compositing, thumbnail
+src/                                 CLIs (src/cli/), script checks, TTS, render steps (src/render/), QA (src/qa/)
+remotion/                            the video: 3D worlds and characters (three/), maps, inserts, templates, captions, FX, thumbnail
 assets/                              LICENSES.csv, music/, sfx/, fonts
 tests/                               vitest suite + fixtures
 videos/<channel>/<slug>/             one folder per video, filed by channel (not committed by default)
-docs/                                style, script syntax, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
+docs/                                style, script syntax, hook formula, angle and thumbnail guides, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
 ```
 
 ## Tips
 
-- **Hooks:** the `af_heart` voice is slowish, so aim for about 6–7 words. "Why did London burn?" is 1.9 s, while "Why did London's great fire spread so fast?" is 3.25 s and too long.
+- **Hooks:** follow `docs/HOOK_FORMULA.md` (the default is formula 16, "The Strange Act"). Keep them to about 6–7 words: with Kokoro's `af_heart`, "Why did London burn?" is 1.9 s, while "Why did London's great fire spread so fast?" is 3.25 s and too long.
 - **Originality matters for monetization.** The researcher picks one specific angle per video, and the scriptwriter reads your last 3 scripts so openings don't repeat.
 - **Batch:** make several `script.json` files in one sitting, then render later.
 - **Preview first:** `--preview` is the quickest way to check a video before rendering it.
@@ -599,7 +644,7 @@ docs/                                style, script syntax, character bible, asse
 | `channel "x" not found` (exit 3) | The video names a channel that doesn't exist (maybe removed). Move the folder to `videos/<other>/`, and set `Channel:` in `brief.md` and `"channel"` (and `"voice"`) in `script.json`. |
 | `video folder is under videos/a/ but its channel is b` | Move the folder to `videos/b/`, or change its `Channel:`. |
 | `npm run video` exits 4 | The ElevenLabs voice would spend credits. Check the listed scenes and re-run with `--spend-credits`. |
-| `pose 'x' isn't drawn by the mascot` (exit 3) | `mascot.poses` in `channel.json` lists a pose the code mascot doesn't have. Use idle, talking, pointing or surprised. |
+| `pose 'x' isn't supported` (exit 3) | `narrator.poses` in `channel.json` or a scene's `pose` names a pose that can't be drawn. The message lists the drawable ones. |
 
 ## Licenses
 
