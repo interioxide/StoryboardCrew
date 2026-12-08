@@ -6,6 +6,8 @@ import { Inked } from "./Inked";
 import { getOrganicTexture } from "./Animals3D";
 import { getCoinTextures } from "./coinTextures";
 import { getSealTexture } from "./sealTextures";
+import { getScreenTexture } from "./screenTextures";
+import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
 import { evaluateSetPiecePartAnimate } from "../lib/setPieceAnim";
@@ -78,6 +80,8 @@ const matTexCache = new Map<string, THREE.CanvasTexture>();
 
 function getProceduralMaterialTex(kind: NonNullable<SetPiecePartSpec["material"]>, color: string): THREE.CanvasTexture | null {
   if (kind === "fur" || kind === "feather" || kind === "scales") return getOrganicTexture(kind, color);
+  if (kind === "tissue") return getTissueTexture(color);
+  if (kind === "membrane") return getMembraneTexture(color);
   if (kind === "matte" || kind === "water" || typeof document === "undefined") return null;
   const key = `${kind}:${color}`;
   const hit = matTexCache.get(key);
@@ -294,7 +298,7 @@ function makeStairsGeo(w: number, h: number, d: number, steps = 5): THREE.Extrud
 const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number }> = ({ part, pct, tSec }) => {
   const [w, h, d] = part.size;
   const matKind = part.material ?? "matte";
-  const opacity = part.opacity ?? (matKind === "glass" ? 0.42 : matKind === "water" ? 0.72 : 1);
+  const opacity = part.opacity ?? (matKind === "glass" || matKind === "membrane" ? 0.42 : matKind === "water" ? 0.72 : 1);
   const isTransparent = opacity < 0.99;
   const outline = part.inkOutline !== false && !isTransparent;
 
@@ -309,6 +313,21 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
   const sealTex = useMemo(
     () => (part.shape === "seal" ? getSealTexture(part.sealMotif ?? "eagle", part.color, part.sealAccent ?? "#1B365D", part.text ?? "", part.sealSubtitle ?? "") : null),
     [part.shape, part.sealMotif, part.color, part.sealAccent, part.text, part.sealSubtitle],
+  );
+  const screenLinesKey = part.screenLines?.join("||") ?? "";
+  const screenTex = useMemo(
+    () =>
+      part.shape === "screen"
+        ? getScreenTexture(
+            part.screenMotif ?? "terminal",
+            part.color,
+            part.screenAccent ?? part.emissive ?? "#2A9D8F",
+            part.text ?? "",
+            part.screenLines ?? [],
+            w / Math.max(0.05, h),
+          )
+        : null,
+    [part.shape, part.screenMotif, part.color, part.screenAccent, part.emissive, part.text, screenLinesKey, w, h],
   );
   const matTex = useMemo(
     () => getProceduralMaterialTex(matKind, part.color),
@@ -361,6 +380,19 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
       opacity,
       ...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity } : {}),
     };
+    if (matKind === "membrane") {
+      return (
+        <meshStandardMaterial
+          {...common}
+          roughness={0.22}
+          metalness={0.05}
+          emissive={anim.emissive ?? part.color}
+          emissiveIntensity={anim.emissive ? anim.emissiveIntensity : 0.24}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
+      );
+    }
     if (matKind === "metal" || matKind === "glass" || matKind === "water") {
       return (
         <meshStandardMaterial
@@ -471,6 +503,23 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
             renderMaterial()
           )}
         </mesh>
+      )}
+
+      {part.shape === "screen" && (
+        <group>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[w, h, Math.max(0.02, d)]} />
+            <meshStandardMaterial color="#1B1F26" roughness={0.75} metalness={0.15} />
+          </mesh>
+          <mesh position={[0, 0, Math.max(0.02, d) / 2 + 0.004]}>
+            <planeGeometry args={[w * 0.96, h * 0.94]} />
+            {screenTex ? (
+              <meshBasicMaterial map={screenTex} toneMapped={false} />
+            ) : (
+              renderMaterial()
+            )}
+          </mesh>
+        </group>
       )}
 
       {part.shape === "coin" && (

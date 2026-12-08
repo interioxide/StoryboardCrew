@@ -95,7 +95,7 @@ export function getSkyGradientTexture(zenith: string, horizon: string, nadir: st
   });
 }
 
-export type GroundKind = "asphalt" | "water" | "wood" | "tile" | "cobble" | "sand" | "grass" | "dirt";
+export type GroundKind = "asphalt" | "water" | "wood" | "tile" | "cobble" | "sand" | "grass" | "dirt" | "tissue";
 
 /** Real-world metres covered by one ground texture tile (wood: 8 planks of 0.25 m). */
 export const GROUND_TILE_METRES: Record<GroundKind, number> = {
@@ -107,6 +107,7 @@ export const GROUND_TILE_METRES: Record<GroundKind, number> = {
   sand: 3.5,
   grass: 3.0,
   dirt: 3.0,
+  tissue: 2.6,
 };
 
 const groundCache = new Map<string, { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture | null }>();
@@ -248,6 +249,39 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
         ctx.lineTo(bx - 4, by - 11);
         ctx.moveTo(bx, by);
         ctx.lineTo(bx + 4, by - 10);
+        ctx.stroke();
+      }
+      return;
+    }
+
+    if (kind === "tissue") {
+      // Organic cellular / mucosal surface with soft rounded cushions and fine capillaries
+      for (let i = 0; i < 32; i++) {
+        const cx = hash2(i, 61) * w;
+        const cy = hash2(i, 62) * h;
+        const r = 18 + hash2(i, 63) * 28;
+        const grad = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+        grad.addColorStop(0, "rgba(255,240,245,0.18)");
+        grad.addColorStop(0.65, "rgba(255,210,220,0.03)");
+        grad.addColorStop(1, "rgba(65,12,24,0.20)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = "rgba(85,14,28,0.18)";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      for (let i = 0; i < 12; i++) {
+        const sx = hash2(i, 64) * w;
+        const sy = hash2(i, 65) * h;
+        const mx = sx + (hash2(i, 66) - 0.5) * 80;
+        const my = sy + (hash2(i, 67) - 0.5) * 80;
+        const ex = mx + (hash2(i, 68) - 0.5) * 60;
+        const ey = my + (hash2(i, 69) - 0.5) * 60;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(mx, my, ex, ey);
         ctx.stroke();
       }
       return;

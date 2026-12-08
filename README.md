@@ -60,8 +60,6 @@ Each role is a plain Markdown file in `.claude/agents/`. That's the hand-edited 
 | scriptwriter | Writes the hook and narration in the channel's voice, with inline tags for emphasis and pauses, and measures them with the real voice |
 | art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets |
 | scene-director | Storyboards the script into shots: 3D worlds, characters, cameras, info boards, inserts, maps and templates |
-| animator | Choreographs camera moves, poses, expressions, anticipation and transitions from the preset library |
-| motion-graphics | Builds maps, timelines, counters, comparisons, cutouts and icons inside the safe zones |
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
 | script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, clear storytelling |
@@ -80,7 +78,7 @@ Every video renders through one unified single-pass pipeline (`npm run new-video
 - **Story modes (`--fiction` or documentary):** Supports both fact-checked documentary explainers (default, backed by `research.md` and `visual-auditor`) and **original AI-created fiction** (`--fiction` / `Mode: fiction`, using `story.md` with no web research or source URLs required).
 - **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
 - **Cinematic look:** scenes cut with a 5-frame quick dissolve by default, with insert close-ups (documents, counters, photos, signs), in-world 3D info boards and screens that carry numbers and names, background crowds, slow-motion beats, depth of field, and subtle bloom (kept low so boards and signs stay readable). Tuned per channel in `style_bible.yaml`.
-- **Captions-only overlays:** with `overlays: "captions-only"` (the shipped channel's default), nothing is drawn over the picture except word-by-word captions and the top-right channel watermark; facts live inside the 3D world instead of on title cards.
+- **Captions-only overlays:** with `overlays: "captions-only"` (the default for every video; `"full"` is chosen per video), nothing is drawn over the picture except word-by-word captions and the top-right channel watermark; facts live inside the 3D world instead of on title cards.
 - **Endings:** `ending: "outro"` closes on a spoken follow card; `ending: "payoff"` (9:16 only) ends on the last payoff shot with no outro.
 
 Videos are told by an off-screen narrator; there is no on-screen mascot or host.
@@ -189,7 +187,7 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    ```
 5. **Post it:** upload `videos/<channel>/<slug>/<slug>.mp4` with `thumbnail.png`, and paste the title, description and hashtags from `upload.txt`.
 
-In Claude Code, `/new-short "<topic>"` runs all of this end to end, including the render and QA. Interrupted? Run `/make-video --resume <slug>`.
+In Claude Code, start every new video with `/make-video "<topic>"`, then `/render` it. Interrupted? Run `/make-video --resume <slug>`.
 
 ## Configuration
 
@@ -232,7 +230,6 @@ Your channel, narrator and voice. The project ships with one channel, `wizzy-en`
   },
   "cta": { "commentPrompt": true, "commentLabel": "Comment below" }, // a beat asking viewers to comment
   "sourceCredit": { "enabled": false, "label": "Source" }, // small on-screen "Source: …" on data scenes
-  "overlays": "full",                         // or "captions-only": only captions + watermark over the picture
   "ending": "outro",                          // or "payoff": end on the last shot, no outro (9:16 only)
   "hideWatermark": false,                     // true hides the top-right channel watermark
   "hideOutroLogo": false,                     // true hides the logo and name on the outro card
@@ -240,7 +237,7 @@ Your channel, narrator and voice. The project ships with one channel, `wizzy-en`
 }
 ```
 
-`overlays`, `ending`, `hideWatermark` and `hideOutroLogo` are channel defaults: the same keys in a video's `script.json` (or `Overlays:` / `Ending:` in its `brief.md`) override them for that video.
+`ending`, `hideWatermark` and `hideOutroLogo` are channel defaults: the same keys in a video's `script.json` (or `Ending:` in its `brief.md`) override them for that video. Overlays are not a channel setting: each video picks its own.
 
 A typo fails loudly with the field path, e.g. `voice.engine: Invalid option: expected one of "kokoro"|"edge-tts"|"elevenlabs"`.
 
@@ -272,7 +269,7 @@ Scene templates live in `remotion/templates/`; the 3D worlds and characters in `
 | `Style:` | `narrative`, `documentary`, `suspense`, `explainer` | — |
 | `Names:` | `reveal-at-end` (main person named only in the payoff), `hide-all` (no personal names **or calendar dates/years** in the script, on screen, or in the upload text; roles and relative time instead) | names used normally |
 | `SourceCredit:` | `show` | hidden |
-| `Overlays:` | `full`, `captions-only` | the channel's `overlays` |
+| `Overlays:` | `full`, `captions-only` | `captions-only` |
 | `Ending:` | `payoff`, `outro` | the channel's `ending` |
 
 ### Channels
@@ -281,7 +278,7 @@ You can run several channels from one project, for example one in English and on
 
 ```
 channels/index.json           { "default": "wizzy-en" }: the channel used when a video names none
-channels/<id>/channel.json    identity, narrator, voice, limits, overlays, ending, outro (below)
+channels/<id>/channel.json    identity, narrator, voice, limits, ending, outro (below)
 channels/<id>/style_bible.yaml  colors, safe zones, timings, audio levels
 channels/<id>/pronunciation.yaml  how the voice should say tricky words (optional)
 channels/<id>/logo.png        watermark and logo outro (optional)
@@ -397,7 +394,6 @@ Tools that can start subagents run each role as a subagent. Tools that can't pla
 ```
 /make-video "the Great Fire of London"           # research → approved script → script.json
 /make-video --resume the-great-fire-of-london
-/new-short "the Great Fire of London"            # the full studio pipeline through render and QA
 /render videos/<channel>/<slug>/script.json      # validate, render, then QA
 /qa videos/<channel>/<slug>                      # QA an existing render
 /visual-audit videos/<channel>/<slug>            # fact-check what's on screen
@@ -569,7 +565,6 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 |---|---|
 | `/make-video "<topic>" [--fiction]` | Research (or original `story.md` in `--fiction` mode) → angle pick → script → audit → your approval → title pick → validated `script.json` (asks channel, voice, story mode, aspect ratio, duration, structure, style and names; offers 3 title + thumbnail options) |
 | `/make-video --resume <slug>` | Continues an interrupted video from its files (finds it under `videos/*/<slug>/`) |
-| `/new-short "<topic>" [--channel <id>]` | The full pipeline including render and QA |
 | `/visual-audit videos/<channel>/<slug>` | Fact-checks wardrobe, props, sets, locations, flags and era on a video (new or already made) |
 | `/render videos/<channel>/<slug>/script.json` | Validate, render, then run QA |
 | `/qa videos/<channel>/<slug>` | QA an existing render and review it like a viewer |

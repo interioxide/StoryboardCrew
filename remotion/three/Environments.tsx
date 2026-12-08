@@ -14,6 +14,7 @@ import {
 import { blendLightMood, moodFor } from "../lib/lighting";
 import { Inked } from "./Inked";
 import { Water3D } from "./Water3D";
+import { getFluidDomeTexture, getTissueTexture } from "./bioMaterials";
 
 const INK = "#1D1D1F";
 
@@ -172,6 +173,8 @@ const GROUND_TEXTURE_KIND: Record<NonNullable<Scene3dSpec["ground"]>["kind"], Gr
   sand: "sand",
   grass: "grass",
   dirt: "dirt",
+  tissue: "tissue",
+  none: "cobble",
 };
 
 const GROUND_DEFAULT_COLOR: Record<NonNullable<Scene3dSpec["ground"]>["kind"], string> = {
@@ -182,6 +185,100 @@ const GROUND_DEFAULT_COLOR: Record<NonNullable<Scene3dSpec["ground"]>["kind"], s
   sand: "#D8B982",
   grass: "#4A7C59",
   dirt: "#7A5C3E",
+  tissue: "#B84A5E",
+  none: "#0B1E33",
+};
+
+/**
+ * Organic tubular blood vessel / airway tunnel along the Z axis with soft muscular ridges
+ * and a gentle deterministic heartbeat pulse.
+ */
+const VesselTunnel3D: React.FC<{
+  radius: number;
+  wallColor: string;
+  trimColor: string;
+  pulseRate: number;
+  frame: number;
+}> = ({ radius, wallColor, trimColor, pulseRate, frame }) => {
+  const wallTex = useMemo(() => getTissueTexture(wallColor, [6, 10]), [wallColor]);
+  // Double-beat systolic/diastolic cardiac pulse (~72 bpm at 30fps when pulseRate = 1)
+  const beatPhase = (frame / 30) * 1.2 * pulseRate * Math.PI * 2;
+  const pulse =
+    pulseRate <= 0
+      ? 1
+      : 1 + 0.032 * Math.max(0, Math.sin(beatPhase)) + 0.016 * Math.max(0, Math.sin(beatPhase * 2 - 0.9));
+  const r = radius * pulse;
+  const ringZs = [-22, -16, -10, -4, 2, 8, 14];
+  return (
+    <group position={[0, 1.5, -2]}>
+      {/* Main organic vessel lumen wall (BackSide shaded cylinder oriented along Z) */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+        <cylinderGeometry args={[r, r, 48, 28, 1, true]} />
+        <meshToonMaterial
+          gradientMap={toonGradient(3)}
+          color={wallTex ? "#FFFFFF" : wallColor}
+          map={wallTex ?? undefined}
+          side={THREE.BackSide}
+        />
+      </mesh>
+      {/* Subtle organic muscular ridges lining the interior wall */}
+      {ringZs.map((rz, i) => {
+        const localPulse =
+          pulseRate <= 0 ? 1 : 1 + 0.025 * Math.sin(beatPhase - i * 0.45);
+        return (
+          <mesh key={i} position={[0, 0, rz]} scale={[localPulse, localPulse, 1]}>
+            <torusGeometry args={[r * 0.965, 0.24, 10, 28]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={trimColor} />
+          </mesh>
+        );
+      })}
+      {/* Soft warm interior glow down the tunnel */}
+      <pointLight position={[0, 0.4, -8]} intensity={0.9} distance={24} color="#FFD6D6" />
+      <pointLight position={[0, 0.2, 4]} intensity={0.65} distance={18} color="#FFE8E0" />
+    </group>
+  );
+};
+
+/**
+ * Suspended 3D microscopic particles (plasma motes, nutrients, bokeh bubbles)
+ * drifting gently with deterministic flow.
+ */
+const MicroParticles3D: React.FC<{
+  frame: number;
+  color: string;
+  accent: string;
+  dense?: boolean;
+  flowStream?: boolean;
+}> = ({ frame, color, accent, dense = false, flowStream = false }) => {
+  const count = dense ? 30 : 16;
+  return (
+    <group>
+      {Array.from({ length: count }, (_, i) => {
+        const baseX = (((i * 3.71 + 1.3) % 11) - 5.5);
+        const baseY = (((i * 2.39 + 0.7) % 6.6) - 1.2);
+        const baseZ = (((i * 4.13 + 2.1) % 18) - 12);
+        const speed = 0.045 + (i % 4) * 0.02;
+        const x = baseX + Math.sin(frame * speed + i * 1.4) * 0.65;
+        const y = baseY + Math.cos(frame * speed * 0.85 + i * 2.1) * 0.5;
+        const z = flowStream
+          ? ((((baseZ + frame * (0.085 + (i % 3) * 0.025)) + 14) % 22) - 14)
+          : baseZ + Math.sin(frame * speed * 0.6 + i) * 0.45;
+        const r = 0.045 + (i % 5) * 0.025;
+        const isRing = i % 5 === 0;
+        const col = i % 3 === 0 ? accent : color;
+        return (
+          <mesh key={i} position={[x, y, z]} rotation={[frame * 0.01 + i, frame * 0.015, 0]}>
+            {isRing ? (
+              <torusGeometry args={[r * 1.5, r * 0.38, 6, 12]} />
+            ) : (
+              <sphereGeometry args={[r, 8, 6]} />
+            )}
+            <meshBasicMaterial color={col} transparent opacity={0.34 + (i % 3) * 0.12} depthWrite={false} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
 };
 
 /** Helper: box mesh with optional procedural texture and a cartoon ink silhouette + crease lines. */
@@ -1051,23 +1148,30 @@ export const Environment3D: React.FC<{
   const cloudDrift = (frame * 0.012) % 18;
   const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
   const isRoom = enclosure?.type === "room" || (enclosure === undefined && Boolean(envPalette?.wallColor));
-  const isOutdoor = !isRoom;
+  const isFluid = enclosure?.type === "fluid";
+  const isVessel = enclosure?.type === "vessel";
+  const isMicro = isFluid || isVessel || groundSpec?.kind === "none" || groundSpec?.kind === "tissue";
+  const isOutdoor = !isRoom && !isFluid && !isVessel;
 
-  const skyZenith = envPalette?.skyTop ?? mood.skyZenith;
-  const skyHorizon = envPalette?.skyBottom ?? mood.skyHorizon;
-  const fogColor = envPalette?.fogColor ?? mood.fog;
+  const skyZenith = envPalette?.skyTop ?? (isFluid ? "#0A1E36" : isVessel ? "#3A0A14" : mood.skyZenith);
+  const skyHorizon = envPalette?.skyBottom ?? (isFluid ? "#133B5C" : isVessel ? "#5C1220" : mood.skyHorizon);
+  const fogColor = envPalette?.fogColor ?? (isFluid ? "#102E4A" : isVessel ? "#4A0D1A" : mood.fog);
 
-  const rawGroundKind = groundSpec?.kind ?? "cobble";
+  const rawGroundKind = groundSpec?.kind ?? (isFluid || isVessel ? "none" : "cobble");
+  const hideGround = rawGroundKind === "none" || isFluid || isVessel;
   const groundKind = GROUND_TEXTURE_KIND[rawGroundKind];
   const groundColor = envPalette?.groundColor ?? groundSpec?.color ?? GROUND_DEFAULT_COLOR[rawGroundKind];
   const groundAccent = envPalette?.groundAccent ?? groundSpec?.accent ?? "#4A433B";
-  const waterLayout = water?.layout ?? (envPalette?.waterColor && isOutdoor ? "horizon" : "none");
+  const waterLayout = isMicro ? "none" : (water?.layout ?? (envPalette?.waterColor && isOutdoor ? "horizon" : "none"));
   const shallowWater = envPalette?.waterColor ?? water?.shallowColor ?? "#1E88A8";
   const deepWater = water?.deepColor ?? groundAccent ?? (lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388");
 
   const skyTex = useMemo(
-    () => getSkyGradientTexture(skyZenith, skyHorizon, groundColor),
-    [skyZenith, skyHorizon, groundColor],
+    () =>
+      isMicro
+        ? (getFluidDomeTexture(skyZenith, skyHorizon, fogColor) ?? getSkyGradientTexture(skyZenith, skyHorizon, fogColor))
+        : getSkyGradientTexture(skyZenith, skyHorizon, groundColor),
+    [isMicro, skyZenith, skyHorizon, fogColor, groundColor],
   );
   const groundTex = useMemo(
     () => getGroundTextures(waterLayout === "full" ? "water" : groundKind, groundColor, [96, 96]),
@@ -1084,7 +1188,7 @@ export const Environment3D: React.FC<{
     <>
       <MoodEnvironment envIntensity={mood.envIntensity} exposure={mood.exposure} />
       <color attach="background" args={[skyHorizon]} />
-      <fog attach="fog" args={aerialInfrastructure ? [fogColor, 26, 66] : [fogColor, 16, 46]} />
+      <fog attach="fog" args={isMicro ? [fogColor, 6, 26] : aerialInfrastructure ? [fogColor, 26, 66] : [fogColor, 16, 46]} />
 
       {/* Smooth illustrated sky gradient dome */}
       <mesh scale={[-1, 1, 1]}>
@@ -1114,7 +1218,7 @@ export const Environment3D: React.FC<{
       {accentColor && <pointLight position={[0, 5.5, 4]} intensity={0.85} distance={18} color={accentColor} />}
 
       {/* Modular Ground & Water */}
-      {waterLayout === "full" ? (
+      {hideGround ? null : waterLayout === "full" ? (
         <Water3D
           baseY={-0.55}
           shallowColor={shallowWater}
@@ -1235,9 +1339,9 @@ export const Environment3D: React.FC<{
         </>
       )}
 
-      {/* Outdoor Sky & Clouds */}
-      {isOutdoor && <CelestialSky lighting={lighting} frame={frame} />}
-      {isOutdoor && (
+      {/* Outdoor Sky & Clouds (suppressed in groundless microscopic fluid/vessel scenes) */}
+      {isOutdoor && !isMicro && <CelestialSky lighting={lighting} frame={frame} />}
+      {isOutdoor && !isMicro && (
         <group position={[-9 + cloudDrift, 10.2, -18]}>
           {[-7, 1.5, 9.5].map((cx, i) => (
             <group key={i} position={[cx, (i % 2) * 0.8, -i * 2]} scale={[1.25, 0.58, 0.7]}>
@@ -1249,6 +1353,17 @@ export const Environment3D: React.FC<{
             </group>
           ))}
         </group>
+      )}
+
+      {/* Organic Blood Vessel / Airway Tunnel Enclosure */}
+      {isVessel && (
+        <VesselTunnel3D
+          radius={enclosure?.radius ?? 6.5}
+          wallColor={enclosure?.wallColor ?? envPalette?.wallColor ?? "#8F1D2C"}
+          trimColor={enclosure?.trimColor ?? "#B93245"}
+          pulseRate={enclosure?.pulseRate ?? 1}
+          frame={frame}
+        />
       )}
 
       {/* Modular Indoor Room Enclosure */}
@@ -1488,7 +1603,7 @@ export const Environment3D: React.FC<{
           )}
         </group>
       )}
-      {isOutdoor && aerialInfrastructure && (
+      {isOutdoor && !isMicro && aerialInfrastructure && (
         <AerialCommunity3D
           era={era}
           backdrop={backdrop}
@@ -1594,6 +1709,15 @@ export const Environment3D: React.FC<{
           <planeGeometry args={[28, 16]} />
           <meshBasicMaterial color={fogColor} transparent opacity={0.28} depthWrite={false} />
         </mesh>
+      )}
+      {(weather === "micro-particles" || ((isFluid || isVessel) && weather !== "none")) && (
+        <MicroParticles3D
+          frame={frame}
+          color={isVessel ? "#FDE2E4" : "#BAE6FD"}
+          accent={accentColor ?? (isVessel ? "#FB7185" : "#38BDF8")}
+          dense={weather === "micro-particles"}
+          flowStream={isVessel}
+        />
       )}
     </>
   );

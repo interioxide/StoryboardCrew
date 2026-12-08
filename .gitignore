@@ -16,6 +16,7 @@ videos/
 
 # custom channels (keep only wizzy-en and index.json tracked)
 channels/*/
+!channels/kahit-ano-tl/
 !channels/wizzy-en/
 
 # render pipeline assets

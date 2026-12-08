@@ -86,8 +86,6 @@ export const ChannelSchema = z.object({
     })
     .prefault({}),
   style: StyleSchema.prefault({}),
-  /** On-screen layers: "full" (title card, on-screen items, source line, watermark) or "captions-only" (only the captions over the picture). */
-  overlays: z.enum(["full", "captions-only"]).default("full"),
   /** Channel default for script.json `hideWatermark`: true omits the top-right channel watermark on hook/body scenes. */
   hideWatermark: z.boolean().default(false),
   /** Channel default for script.json `hideOutroLogo`: true omits the channel logo and name on the outro card. */

@@ -13,7 +13,7 @@ Canonical instructions for every AI coding agent working in this repo (Claude Co
 - **Interactive choices:** Whenever asking the owner to choose between options (channel, voice, 9:16 vs 16:9, script approval, next steps), always use the interactive multiple-choice prompt (`ask_question` / `AskUserQuestion`) when available.
 
 ## Making a Video & Agent Roster
-Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/skills/new-channel/SKILL.md`** / **`.agents/skills/remove-channel/SKILL.md`** to add or remove a channel (or commands `/make-video`, `/new-short`, `/render`, `/qa`, `/visual-audit`, `/add-asset`, `/new-costume`, `/new-channel`, `/remove-channel`). Each channel lives in `channels/<id>/` (own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`; default in `channels/index.json`); a video records its channel and every command follows it.
+Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/skills/new-channel/SKILL.md`** / **`.agents/skills/remove-channel/SKILL.md`** to add or remove a channel (or commands `/make-video`, `/render`, `/qa`, `/visual-audit`, `/add-asset`, `/new-costume`, `/new-channel`, `/remove-channel`). Each channel lives in `channels/<id>/` (own `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`; default in `channels/index.json`); a video records its channel and every command follows it.
 
 | Role | Studio Skill Set | Instructions (single source of truth) |
 |---|---|---|
@@ -22,8 +22,6 @@ Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/s
 | script-auditor | Independent Script Fact, Abbreviation & Clarity Auditor | `.claude/agents/script-auditor.md` |
 | art-director | Art Director + Character Designer (`style-bible.md`, 3D mood & 2D character sheets) | `.claude/agents/art-director.md` |
 | scene-director | Storyboard & Three.js 3D/2D Choreography Director (`scene3d` + `geoMap`) | `.claude/agents/scene-director.md` |
-| animator | 2D Timeline & Character Motion Specialist (presets only) | `.claude/agents/animator.md` |
-| motion-graphics | Maps, Timelines, Counters, Cutouts, Captions & Icons | `.claude/agents/motion-graphics.md` |
 | audio-engineer | TTS Profile, Pronunciation, Voice Chain, SFX, Music & Mastering | `.claude/agents/audio-engineer.md` |
 | visual-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags; new or already-made videos) | `.claude/agents/visual-auditor.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` |

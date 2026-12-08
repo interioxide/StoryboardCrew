@@ -32,6 +32,7 @@ const BASE_OVERLAP_30FPS: Record<string, number> = {
   speed_zoom: 8,
   iris: 12,
   zoom_through: 10,
+  micro_dive: 14,
   character_wipe: 10,
   object_wipe: 10,
   shape_morph: 10,
@@ -177,6 +178,31 @@ export function sceneTransitionStyle(
   if (kind === "slide_down") {
     const ty = role === "out" ? e * height : -(1 - e) * (height - 2);
     return { transform: `translate3d(0, ${ty.toFixed(2)}px, 0)` };
+  }
+  if (kind === "micro_dive") {
+    // Macro-to-micro dive: outgoing scene surges deep into the focal point while the incoming
+    // microscopic world expands out of a circular microscope aperture.
+    const blur = Math.sin(p * Math.PI) * 6.0;
+    if (role === "out") {
+      const surge = p * p * (2 - p); // accelerating plunge
+      const sc = 1 + surge * 1.35;
+      const bright = 1 + Math.sin(p * Math.PI) * 0.25;
+      return {
+        transform: `scale(${sc.toFixed(4)})`,
+        transformOrigin: "center center",
+        opacity: 1,
+        filter: `${blur > 0.2 ? `blur(${blur.toFixed(2)}px) ` : ""}brightness(${bright.toFixed(3)})`,
+      };
+    }
+    const radiusPct = (Math.pow(p, 0.72) * 135).toFixed(2);
+    const sc = 0.62 + e * 0.38;
+    return {
+      transform: `scale(${sc.toFixed(4)})`,
+      transformOrigin: "center center",
+      clipPath: `circle(${radiusPct}% at 50% 50%)`,
+      opacity: Math.min(1, p * 2.4),
+      ...(blur > 0.2 ? { filter: `blur(${blur.toFixed(2)}px)` } : {}),
+    };
   }
   if (kind === "zoom_through") {
     const blur = Math.sin(p * Math.PI) * 4.5;

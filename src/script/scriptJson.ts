@@ -302,6 +302,12 @@ export const FlagSpecSchema = z.object({
 
 export const MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]*$/i;
 
+export const BIO_PROP_TYPES = [
+  "red-blood-cell", "white-blood-cell", "virus", "bacteria", "dna-helix", "neuron", "cell",
+  "body-silhouette", "organ-heart", "organ-lungs", "organ-brain", "organ-digestive",
+] as const;
+export type BioPropType = (typeof BIO_PROP_TYPES)[number];
+
 export const Prop3dSchema = z.object({
   type: z.enum([
     "building", "house", "tower", "server-rack", "microchip", "cash-stack",
@@ -310,6 +316,7 @@ export const Prop3dSchema = z.object({
     "train", "bus", "jeepney", "tank",
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
     "sarcophagus", "candelabra", "wooden-skiff", "papal-throne",
+    ...BIO_PROP_TYPES,
     "flag", "model",
   ]),
   /** Country, state, or historical empire id when type === "flag" (e.g. "singapore", "philippines", "rome", "uk"). */
@@ -324,6 +331,8 @@ export const Prop3dSchema = z.object({
   denomination: z.string().trim().min(1).max(8).optional(),
   /** Optional total monetary amount for type === "cash-stack" aligned to the script (e.g. 400000 for ₱400,000). */
   amount: z.number().positive().optional(),
+  /** Optional highlighted internal organ when type === "body-silhouette". */
+  highlightOrgan: z.enum(["none", "heart", "lungs", "brain", "digestive"]).optional(),
   x: z.number().min(-16).max(16),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
@@ -333,10 +342,12 @@ export const Prop3dSchema = z.object({
   color: hexColor.optional(),
 });
 
+export const DEFAULT_OVERLAYS = "captions-only";
+
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen",
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({
@@ -402,7 +413,7 @@ export const SetPiecePartSchema = z.object({
   steps: z.number().int().min(2).max(16).optional(),
   color: hexColor,
   emissive: hexColor.optional(),
-  material: z.enum(["matte", "wood", "stone", "metal", "glass", "fabric", "thatch", "water", "fur", "feather", "scales"]).optional(),
+  material: z.enum(["matte", "wood", "stone", "metal", "glass", "fabric", "thatch", "water", "fur", "feather", "scales", "membrane", "tissue"]).optional(),
   opacity: z.number().min(0.1).max(1).optional(),
   inkOutline: z.boolean().default(true).optional(),
   /** Optional local hinge/pivot offset [x, y, z] applied before rotation & oscillate animation. */
@@ -426,6 +437,12 @@ export const SetPiecePartSchema = z.object({
   sealAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
   sealSubtitle: z.string().max(24).optional(),
+  /** Optional UI layout motif rendered on "screen" parts (computer monitors, wall displays, terminals). */
+  screenMotif: z.enum(["terminal", "email", "alert", "code"]).optional(),
+  /** Optional story-specific lines rendered inside a "screen" part (up to 6 crisp lines). */
+  screenLines: z.array(z.string().max(48)).max(6).optional(),
+  /** Optional highlight/banner accent hex color for "screen" parts. */
+  screenAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
   points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
@@ -603,7 +620,7 @@ export const Shot3dSchema = z.object({
 });
 
 export const GroundModuleSchema = z.object({
-  kind: z.enum(["asphalt", "cobble", "wood", "tile", "sand", "grass", "dirt"]).default("cobble"),
+  kind: z.enum(["asphalt", "cobble", "wood", "tile", "sand", "grass", "dirt", "tissue", "none"]).default("cobble"),
   color: hexColor.optional(),
   accent: hexColor.optional(),
   /** Renders a crisp non-tiled city street strip (single dashed centerline, shoulder lines, concrete curbs) over the ground. */
@@ -618,7 +635,7 @@ export const WaterModuleSchema = z.object({
 });
 
 export const EnclosureModuleSchema = z.object({
-  type: z.enum(["open", "room"]).default("open"),
+  type: z.enum(["open", "room", "fluid", "vessel"]).default("open"),
   wallColor: hexColor.optional(),
   trimColor: hexColor.optional(),
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
@@ -626,13 +643,17 @@ export const EnclosureModuleSchema = z.object({
   ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
   /** Optional cross-section cutaway diorama ("underground" adds soil strata + recessed bunker/tunnel slice). */
   cutaway: z.enum(["none", "underground"]).optional(),
+  /** For enclosure.type === "vessel": tunnel inner radius in world units (default 6.5). */
+  radius: z.number().min(3).max(12).optional(),
+  /** For enclosure.type === "vessel": heartbeat wall pulse speed multiplier (0 = still, 1 = default ~72 bpm). */
+  pulseRate: z.number().min(0).max(3).optional(),
 });
 
 export const BackdropModuleSchema = z.enum([
   "none", "mountains", "skyline", "town", "forest", "palms", "crystals",
 ]);
 
-export const WeatherModuleSchema = z.enum(["none", "rain", "snow", "ash", "mist"]);
+export const WeatherModuleSchema = z.enum(["none", "rain", "snow", "ash", "mist", "micro-particles"]);
 
 export const SCENE_ERAS = [
   "ancient", "medieval", "renaissance", "early-modern", "vintage", "modern", "futuristic",
@@ -749,6 +770,18 @@ export const DocRevealSchema = z.object({
 });
 export type DocRevealSpec = z.infer<typeof DocRevealSchema>;
 
+/** 3D world-space callout pointer line + phone-readable pill label anchored to an organelle, cell, or anatomical structure. */
+export const Callout3dSchema = z.object({
+  target: worldVec3,
+  label: z.string().trim().min(1).max(24),
+  sublabel: z.string().trim().min(1).max(32).optional(),
+  side: z.enum(["auto", "left", "right"]).default("auto").optional(),
+  color: hexColor.optional(),
+  atWord: z.number().int().min(0).optional(),
+  atPct: z.number().min(0).max(1).optional(),
+});
+export type Callout3dSpec = z.infer<typeof Callout3dSchema>;
+
 export const Scene3dSchema = z.object({
   ground: GroundModuleSchema.optional(),
   water: WaterModuleSchema.optional(),
@@ -802,6 +835,8 @@ export const Scene3dSchema = z.object({
   vfx: z.array(Vfx3dSchema).max(10).optional(),
   /** Zoom-to-read document beat: a legible in-world document filling the frame above the captions. */
   docReveal: DocRevealSchema.optional(),
+  /** Up to 4 world-space 3D callout pointer lines & organelle/anatomy labels. */
+  callouts: z.array(Callout3dSchema).max(4).optional(),
   accentColor: hexColor.optional(),
   /** Optional dynamic environment palette overrides (sky, ground, fog, walls, water) for any era or region. */
   envPalette: EnvPaletteSchema.optional(),
@@ -897,6 +932,8 @@ export const SceneSchema = z.object({
     "quick_dissolve",
     /** The outgoing 3D camera surges forward and the incoming one arrives moving, over a quick dissolve (a camera-carried change). */
     "camera_carry",
+    /** Macro-to-micro dive: outgoing scene surges into the focal point with a brief microscope lens bloom while the incoming microscopic world expands out. */
+    "micro_dive",
   ]).optional(),
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
@@ -936,7 +973,7 @@ export const ScriptJsonSchema = z.object({
   hideWatermark: z.boolean().optional(),
   /** Per-video override of channel.json `hideOutroLogo` (default false): omit the channel logo and fallback channel name in the outro scene when true. */
   hideOutroLogo: z.boolean().optional(),
-  /** Per-video override of channel.json `overlays`: "captions-only" draws only the captions over the picture. */
+  /** Set per video, never by the channel (absent = DEFAULT_OVERLAYS): "captions-only" draws only the captions over the picture. */
   overlays: z.enum(["full", "captions-only"]).optional(),
   /** Per-video override of channel.json `ending`: "payoff" ends on the last payoff shot (no outro scene, no follow card). */
   ending: z.enum(["outro", "payoff"]).optional(),

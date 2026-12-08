@@ -72,8 +72,21 @@ describe("2D character geometric shape engine", () => {
 });
 
 describe("3D SetPiece geometric shape & material engine", () => {
-  it("supports all 23 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
-    expect(SET_PIECE_SHAPES).toHaveLength(23);
+  it("supports all 24 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
+    expect(SET_PIECE_SHAPES).toHaveLength(24);
+
+    const crtScreen = SetPiecePartSchema.parse({
+      shape: "screen",
+      size: [0.46, 0.36, 0.03],
+      pos: [0, 0.33, 0.19],
+      color: "#F5F3EE",
+      screenMotif: "email",
+      screenAccent: "#D62828",
+      text: "ILOVEYOU",
+      screenLines: ["LOVE-LETTER.TXT.vbs", "TO: ALL CONTACTS"],
+    });
+    expect(crtScreen.screenMotif).toBe("email");
+    expect(crtScreen.screenLines).toHaveLength(2);
 
     const bspSeal = SetPiecePartSchema.parse({
       shape: "seal",

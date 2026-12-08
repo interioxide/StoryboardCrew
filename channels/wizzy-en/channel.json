@@ -31,7 +31,6 @@
     "followLabel": "Follow",
     "showLine": false
   },
-  "overlays": "captions-only",
   "hideWatermark": false,
   "hideOutroLogo": false
 }

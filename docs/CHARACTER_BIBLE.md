@@ -1,6 +1,6 @@
 # Character Bible (Optional Cartoon Host)
 
-> **Optional by default:** The cartoon host character is **only applied when explicitly requested** during `/make-video` or `/new-short` (`character.host_enabled_by_default: false` in `channels/<id>/style_bible.yaml`). When disabled, scenes rely purely on full-bleed editorial 2D/3D visual storytelling.
+> **Optional by default:** The cartoon host character is **only applied when explicitly requested** during `/make-video` (`character.host_enabled_by_default: false` in `channels/<id>/style_bible.yaml`). When disabled, scenes rely purely on full-bleed editorial 2D/3D visual storytelling.
 
 ## Identity
 - **Host Name:** `TODO(Mac)` *(stored in `channels/<id>/channel.json`, never hardcoded in agent prompts)*

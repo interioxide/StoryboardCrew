@@ -3,7 +3,7 @@ import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
 import { showsData } from "../render/sources.js";
 import { type ParsedScript, type OnScreenKind, CTA_KINDS, ON_SCREEN_KINDS, narrationParts, computeNarrationHash } from "./scriptMd.js";
-import { ScriptJsonSchema, type ScriptJson, type VideoFormat, type VideoMode } from "./scriptJson.js";
+import { BIO_PROP_TYPES, ScriptJsonSchema, type Scene3dSpec, type ScriptJson, type VideoFormat, type VideoMode } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
@@ -26,6 +26,15 @@ export const MAX_THUMBNAIL_WORDS = 5;
 
 const HOOK_KILLER_RE =
   /^(?:hi\b|hello\b|hey\s+(?:guys|everyone|there|folks)\b|welcome\b|today\s+(?:we(?:'ll| will|'re going to)|i(?:'m going to|'ll))\b|in\s+this\s+video\b|did\s+you\s+know\b|ever\s+wonder(?:ed)?\b|have\s+you\s+(?:ever\s+)?heard\b)/i;
+
+const BIO_PROP_SET = new Set<string>(BIO_PROP_TYPES);
+
+/** True when a 3D scene is set in a microscopic or internal-body world. */
+export function isMicroscopicScene(sc: Scene3dSpec): boolean {
+  if (sc.enclosure?.type === "fluid" || sc.enclosure?.type === "vessel") return true;
+  if (sc.ground?.kind === "none" || sc.ground?.kind === "tissue") return true;
+  return sc.props.some(p => BIO_PROP_SET.has(p.type));
+}
 
 export function isQuestion(text: string): boolean {
   return /\?$/.test(text.trim().replace(/["'”’»)\]\s]+$/u, ""));
@@ -76,7 +85,7 @@ export function parseBriefEnding(brief: string): "outro" | "payoff" | undefined 
   return m ? (m[1]!.toLowerCase() as "outro" | "payoff") : undefined;
 }
 
-/** brief.md `Overlays: full|captions-only` (absent = follow channel.json). */
+/** brief.md `Overlays: full|captions-only` (absent = captions-only). */
 export function parseBriefOverlays(brief: string): "full" | "captions-only" | undefined {
   const m = /^Overlays:\s*(full|captions-only)\s*$/im.exec(brief);
   return m ? (m[1]!.toLowerCase() as "full" | "captions-only") : undefined;
@@ -775,6 +784,12 @@ export function sceneWarnings(
         if (DRONE_CAMERAS.has(cam)) out.push(`scene ${s.id}: aerial camera ${cam} rises above the indoor room enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
       }
     }
+    if (s.scene3d && s.scene3d.enclosure?.type === "vessel") {
+      const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
+      for (const cam of cams) {
+        if (DRONE_CAMERAS.has(cam)) out.push(`scene ${s.id}: aerial camera ${cam} rises outside the vessel tunnel; pick dolly-in, orbit-left, macro-prop-orbit, or object-dive`);
+      }
+    }
     if (s.scene3d) {
       const flights = [{ camera: s.scene3d.camera, flyTo: s.scene3d.flyTo, label: "opening shot" }, ...(s.scene3d.shots ?? []).map((sh, k) => ({ camera: sh.camera, flyTo: sh.flyTo, label: `shot ${k + 1}` }))];
       for (const f of flights)
@@ -810,7 +825,8 @@ export function sceneWarnings(
     if (s.role === "hook" && s.scene3d) {
       // Reference hook DNA: frame 0 shows a person mid-act in a medium shot, then cuts to the result.
       const secs = parseTaggedNarration(s.narration).words.length / wps;
-      if (!(s.characters?.length)) out.push(`scene ${s.id} (hook): no one is on screen; the hook DNA opens on a person already doing the act`);
+      const hasBioFocus = isMicroscopicScene(s.scene3d) && (s.scene3d.props.length > 0 || s.scene3d.setPieces.length > 0);
+      if (!(s.characters?.length) && !hasBioFocus) out.push(`scene ${s.id} (hook): no one is on screen; the hook DNA opens on a person already doing the act`);
       if (DRONE_CAMERAS.has(s.scene3d.camera) || s.scene3d.shot === "WIDE")
         out.push(`scene ${s.id} (hook): opens wide or aerial; open on a medium shot of the act and cut wide for its result`);
       const firstCut = (s.scene3d.shots ?? []).map(sh => sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps).sort((a, b) => a - b)[0] ?? secs;

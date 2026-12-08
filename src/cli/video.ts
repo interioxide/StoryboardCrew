@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { ConfigError } from "../config/errors.js";
 import type { ChannelConfig } from "../config/channel.js";
 import { framesAtFps, type StyleBible } from "../config/styleBible.js";
-import { ScriptJsonSchema } from "../script/scriptJson.js";
+import { DEFAULT_OVERLAYS, ScriptJsonSchema } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { createSynthesizer, type Synthesizer } from "../tts/synthesize.js";
 import type { PronunciationMap } from "../tts/pronunciation.js";
@@ -223,8 +223,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         }
       }
     }
-    // Per-video overlays / ending override the channel's (channel.json overlays, ending).
-    const plan = buildPlan({ ...script, overlays: script.overlays ?? channel.overlays, ending: script.ending ?? channel.ending, hideWatermark: script.hideWatermark ?? channel.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? channel.hideOutroLogo }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled });
+    // Overlays are per video only; a per-video ending overrides the channel's (channel.json ending).
+    const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? channel.ending, hideWatermark: script.hideWatermark ?? channel.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? channel.hideOutroLogo }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled });
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {

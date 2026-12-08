@@ -65,7 +65,7 @@ export type ScenePlan = {
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
   camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
   /** Optional transition capped at transition_max frames. */
-  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "whip_swoop" | "sky_vault" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down" | "quick_dissolve" | "camera_carry";
+  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "micro_dive" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "whip_swoop" | "sky_vault" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down" | "quick_dissolve" | "camera_carry";
   /** Optional FX overlays triggered on scene reveal. */
   fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
   /** True if this scene is a mid-video re-hook beat. */

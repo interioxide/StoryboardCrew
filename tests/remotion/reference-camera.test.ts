@@ -1,3 +1,4 @@
+import { DEFAULT_OVERLAYS } from "../../src/script/scriptJson.js";
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { activeShot, camera3dPose } from "../../remotion/lib/camera3d.js";
@@ -93,9 +94,10 @@ test("captions-only keeps the watermark and marks the plan; a payoff ending has 
   expect(planOf({ ...noOutro, ending: "payoff" }).followBadge).toBeUndefined();
 });
 
-test("channels default to captions-only overlays (reference DNA) and an outro ending; briefs can override", () => {
+test("overlays are per video (captions-only by default, no channel setting); channels default to an outro ending", () => {
   const ch = loadChannel("channels/wizzy-en/channel.json");
-  expect(ch.overlays).toBe("captions-only");
+  expect(ch).not.toHaveProperty("overlays");
+  expect(DEFAULT_OVERLAYS).toBe("captions-only");
   expect(ch.ending).toBe("outro");
   expect(parseBriefEnding("Topic: x\nEnding: payoff\n")).toBe("payoff");
   expect(parseBriefOverlays("Overlays: captions-only")).toBe("captions-only");

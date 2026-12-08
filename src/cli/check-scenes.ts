@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadVideoChannel, resolveChannelId } from "../config/channels.js";
-import { ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
+import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { checkEraAndTime } from "../script/era.js";
 import { buildPlan } from "../render/plan.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
@@ -29,7 +29,7 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
   const b = loadVideoChannel(dir);
   const ch = b.channel;
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
-  const plan = buildPlan({ ...script, overlays: script.overlays ?? ch.overlays, ending: script.ending ?? ch.ending, hideWatermark: script.hideWatermark ?? ch.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? ch.hideOutroLogo }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled });
+  const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? ch.ending, hideWatermark: script.hideWatermark ?? ch.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? ch.hideOutroLogo }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled });
 
   const pubDir = join(stillsDir, "_public");
   mkdirSync(pubDir, { recursive: true });

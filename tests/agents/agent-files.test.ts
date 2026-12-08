@@ -130,8 +130,8 @@ test("coordinator and AGENTS.md use interactive multiple-choice prompts when ask
 });
 test("CLAUDE.md, AGENTS.md, specialist agents, commands, and supporting docs stay in sync", () => {
   const ch = loadChannel("channels/wizzy-en/channel.json");
-  const extraAgents = ["animator", "motion-graphics", "audio-engineer", "qa-reviewer"];
-  const commands = ["new-short", "render", "qa", "add-asset", "new-costume"];
+  const extraAgents = ["audio-engineer", "qa-reviewer"];
+  const commands = ["render", "qa", "add-asset", "new-costume"];
   const docs = ["docs/HOOK_FORMULA.md", "docs/THUMBNAIL_GUIDE.md", "docs/CHARACTER_BIBLE.md", "docs/SCRIPT_SYNTAX.md", "docs/STYLE_GUIDE.md", "docs/ASSET_PIPELINE.md"];
 
   expect(read("CLAUDE.md")).toContain("AGENTS.md");
@@ -207,8 +207,8 @@ test("the Antigravity make-video workflow asks which channel", () => {
   expect(read(".agents/workflows/make-video.md")).toContain("Which channel");
 });
 
-test("/make-video and /new-short pick the channel", () => {
-  for (const f of [".claude/commands/make-video.md", ".claude/commands/new-short.md", SKILL]) {
+test("/make-video picks the channel", () => {
+  for (const f of [".claude/commands/make-video.md", SKILL]) {
     expect(read(f), f).toContain("--channel");
     expect(read(f), f).toContain("Which channel");
   }
@@ -326,7 +326,6 @@ test.each([
   "art-director",
   "scene-director",
   "scene-reviewer",
-  "motion-graphics",
   "qa-reviewer",
   "publisher",
 ])("%s carries 16:9 frame rules", a => {
@@ -352,7 +351,6 @@ test("make-video runs the historical audit before the contact-sheet review", () 
   expect(t).toContain("visual-audit.md");
   expect(t.indexOf("4c. Historical Audit")).toBeGreaterThan(-1);
   expect(t.indexOf("4c. Historical Audit")).toBeLessThan(t.indexOf("## 5. Contact-Sheet"));
-  expect(read(".claude/commands/new-short.md")).toContain("visual-auditor");
   expect(read(".claude/commands/visual-audit.md")).toContain(".claude/agents/visual-auditor.md");
 });
 
@@ -382,4 +380,19 @@ test("scriptwriter and script-auditor enforce strict chronology and ban skip-bri
   expect(sa).toMatch(/Strict Chronological Accuracy Gate/i);
   expect(sa).toMatch(/skip-bridging/i);
   expect(sa).toContain("Chronological order & causal accuracy:");
+});
+
+test("make-video asks for overlays per video, captions-only first, and scene-director copies either value", () => {
+  const skill = read(".agents/skills/make-video/SKILL.md");
+  expect(skill).toContain("(Recommended) Captions only");
+  expect(skill).toContain("Full overlays");
+  expect(skill).toContain("always append `Overlays: <captions-only|full>`");
+  expect(read(".claude/agents/scene-director.md")).toContain("(`captions-only` or `full`)");
+});
+
+test("make-video runs the audio-engineer before validating", () => {
+  const t = read(SKILL);
+  expect(t.indexOf("6c. Audio check")).toBeGreaterThan(-1);
+  expect(t.indexOf("6c. Audio check")).toBeLessThan(t.indexOf("## 7. Validate"));
+  expect(read(".claude/commands/make-video.md")).toContain("`audio-engineer`");
 });

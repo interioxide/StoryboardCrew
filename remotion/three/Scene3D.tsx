@@ -27,6 +27,7 @@ import { DRESSING_FOOTPRINT, layoutDressing, surfaceHeightAt, WALL_DRESSING } fr
 /** An MS on a followTarget frames characters within this many world units of it. */
 const MS_NEIGHBOUR_RADIUS = 2.5;
 import { Character2D3D } from "./Character2D3D";
+import { CalloutOverlay3D } from "./CalloutOverlay3D";
 import { DocReveal3D, docLook, docTint } from "./Document3D";
 import { docStateAt, docTimeline, holderHandPoint, pushedPose, READ_DISTANCE, type DocRevealConfig } from "../lib/docReveal";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
@@ -456,7 +457,12 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             reachDir = gaze[0] < actorStates[i].x ? -1 : 1;
           }
           const isSpeaker = shouldCharacterLipSync(c);
-          return (
+          const isFloatingWorld =
+            scene3d.enclosure?.type === "fluid" ||
+            scene3d.enclosure?.type === "vessel" ||
+            scene3d.ground?.kind === "none";
+          const floatY = isFloatingWorld ? Math.sin(worldFrame * 0.055 + i * 1.7) * 0.14 : 0;
+          const charNode = (
             <Character2D3D
               actorId={actorKey(c, i)}
               gaze={gaze}
@@ -484,6 +490,13 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               } : {})}
             />
           );
+          return isFloatingWorld ? (
+            <group key={`float-${c.id ?? c.role}-${c.position}-${i}`} position={[0, floatY, 0]}>
+              {charNode}
+            </group>
+          ) : (
+            charNode
+          );
         })}
       </ThreeCanvas>
       {/* Per-mood colour grade (multiply at night, soft-light by day) */}
@@ -497,6 +510,16 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           mixBlendMode: grade.blend,
         }}
       />
+      {scene3d.callouts && scene3d.callouts.length > 0 && (
+        <CalloutOverlay3D
+          callouts={scene3d.callouts}
+          pose={pose}
+          width={width}
+          height={height}
+          scenePct={scenePct}
+          frame={sceneFrame}
+        />
+      )}
       {/* Screen-space kinetic speed lines & crisp 2-frame impact flash */}
       <ScreenMotionFx
         width={width}

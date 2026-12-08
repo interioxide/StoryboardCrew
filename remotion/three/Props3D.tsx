@@ -12,6 +12,7 @@ import { Flag3D } from "./Flag3D";
 import { banknoteEdgeTexture, banknoteFaceTexture, currencyStrapTexture, currencyThemeFor } from "./cashTextures";
 import { computeCashStackLayout } from "../lib/cashStack";
 import { ExtraProp3D } from "./ExtraProps3D";
+import { BioProp3D, isBioProp } from "./BioProps3D";
 
 const INK = "#1D1D1F";
 
@@ -310,6 +311,7 @@ const SingleProp: React.FC<{
 
   // Airborne hover & gentle banking for aircraft & satellites.
   const isAirborne = prop.type === "airplane" || prop.type === "fighter-jet" || prop.type === "helicopter" || prop.type === "satellite";
+  const isBio = isBioProp(prop.type);
   const airHoverY = isAirborne ? (prop.type === "satellite" ? 4.4 : 3.6) + Math.sin(tSec * 2.1 + prop.x) * 0.16 : 0;
   const airBank = isAirborne ? Math.sin(tSec * 1.4 + prop.z) * 0.08 : 0;
   const baseY = isBoat ? (prop.y ?? -0.52) + (wave?.y ?? 0) * waveScale : (prop.y ?? 0) + airHoverY;
@@ -929,6 +931,9 @@ const SingleProp: React.FC<{
         <ExtraProp3D prop={prop} tSec={tSec} />
       </Inked>
 
+      {/* Microscopic & internal-body biological 3D props (manage their own inked cores + translucent membranes) */}
+      {isBio && <BioProp3D prop={prop} tSec={tSec} />}
+
       {/* Translucent un-inked spouting water stream + foam spray for Merlion */}
       {prop.type === "merlion" && merlionWaterGeo && (
         <group position={[0.88, 3.11, 0]}>
@@ -954,8 +959,8 @@ const SingleProp: React.FC<{
         </group>
       )}
 
-      {/* Ground shadow ring (omitted for floating boats, airborne craft, and elevated tabletop props) */}
-      {!isBoat && !isAirborne && !(prop.y && prop.y > 0.05) && (
+      {/* Ground shadow ring (omitted for floating boats, airborne craft, bio props, and elevated tabletop props) */}
+      {!isBoat && !isAirborne && !isBio && !(prop.y && prop.y > 0.05) && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
           <circleGeometry args={[prop.type === "cash-stack" ? 0.55 : 1.15, 20]} />
           <meshBasicMaterial color={INK} transparent opacity={0.14} depthWrite={false} />
