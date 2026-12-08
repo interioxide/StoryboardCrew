@@ -840,6 +840,38 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
         </group>
       );
     }
+    case "zzz": {
+      // Soft floating Zzz sleep marks drifting gently upward from the sleeper's head
+      const zs = [
+        { phase: 0.0, size: 0.2, color: "#E0F2FE" },
+        { phase: 0.34, size: 0.25, color: "#BAE6FD" },
+        { phase: 0.68, size: 0.3, color: "#F7F4EC" },
+      ];
+      return (
+        <group position={[0, 0, Z + 0.015]}>
+          {zs.map((z, i) => {
+            const cycle = ((frame * 0.016 + z.phase) % 1);
+            const zx = 0.28 + Math.sin(cycle * Math.PI * 2 + i) * 0.1 + cycle * 0.26;
+            const zy = 0.56 + cycle * 0.78;
+            const op = cycle < 0.16 ? cycle / 0.16 : cycle > 0.75 ? (1 - cycle) / 0.25 : 1;
+            const sc = 0.65 + cycle * 0.55;
+            const rot = Math.sin(cycle * Math.PI * 2 + i) * 0.14 - 0.12;
+            return (
+              <mesh key={i} position={[zx, zy, i * 0.004]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
+                <planeGeometry args={[z.size, z.size]} />
+                <meshBasicMaterial
+                  map={glyphTexture("Z", z.color)}
+                  transparent
+                  opacity={Math.max(0, Math.min(1, op))}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
+              </mesh>
+            );
+          })}
+        </group>
+      );
+    }
     case "question_mark":
     case "lightbulb":
     case "sparkles": {

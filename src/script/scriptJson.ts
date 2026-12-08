@@ -33,13 +33,26 @@ export const ActorActionSchema = z.enum([
   "feet_on_desk", "tumble", "spin_chair",
   /** Seated acting poses for desks, computers, classrooms, courtrooms, cafés, and press tables. */
   "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
+  "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
+  /** Horizontal bed/floor sleeping pose. */
+  "sleeping",
+  /** Diplomacy, conflict & interpersonal actions. */
+  "handshake", "surrender", "argue", "shove", "pat_shoulder", "beckon", "cover_ears", "cover_eyes",
+  /** Media, courtroom & modern tech actions. */
+  "phone_call", "scroll_phone", "podium_speech", "gavel_bang", "megaphone_shout", "take_photo",
+  /** Science, espionage & discovery actions. */
+  "binoculars", "telescope_look", "eavesdrop", "pour_flask", "read_map", "steal_grab",
+  /** Travel, labor & exploration actions. */
+  "steer_wheel", "ride_mount", "march", "dig_shovel", "climb_ladder", "swim_stroke",
+  /** Social toast, approval/verdict, comedy & high-retention reaction actions. */
+  "toast_drink", "thumbs_up", "thumbs_down", "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
 export const CharacterFxSchema = z.enum([
   "tears", "sweat_drop", "anger_vein", "blush", "question_mark",
   "exclamation", "lightbulb", "sparkles", "gloom_lines", "shock_lines", "face_flush",
-  "musical_notes", "steam_ears", "rage_purple", "eye_glint", "rage_glow",
+  "musical_notes", "steam_ears", "rage_purple", "eye_glint", "rage_glow", "zzz",
 ]);
 
 /** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
@@ -557,6 +570,12 @@ export const Camera3dSchema = z.enum([
   "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "window-push-through", "abyss-tilt-down",
   /** Cinematic dive onto the story's object: focusSetPiece / focusDressing (or the followTarget without one). */
   "object-dive",
+  /** Pure overhead vertical plunge onto a desk, map, bed, or floor subject. */
+  "top-down-plunge",
+  /** Banked spiraling plunge down onto a dramatic reveal or impact beat. */
+  "corkscrew-dive",
+  /** Sweeping dive toward a subject that banks past them to reveal what is behind them. */
+  "dive-past",
   /** One continuous flight: rises off the current subject, travels over the set and lands framing `flyTo` (reference DNA). */
   "fly-between",
   "static",

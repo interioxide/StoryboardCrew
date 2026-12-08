@@ -804,7 +804,7 @@ export function sceneWarnings(
       if (chars.length > 0 && secs > 3 && !chars.some(ch => ch.reactions?.length) && !(s.groupReactions?.length))
         out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no character reactions; add reactions or groupReactions on the key words so the cast acts the line`);
       for (const ch of chars)
-        if (ch.action === "lying" && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))
+        if ((ch.action === "lying" || ch.action === "sleeping") && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" is lying with no bed dressing and no y; set y to the top of the bunk/table it lies on, or it lies on the floor`);
     }
     if (s.role === "hook" && s.scene3d) {
@@ -872,7 +872,7 @@ export function sceneWarnings(
       // Orbit cameras compress apparent horizontal spacing; warn if standing characters are packed < 2.4u apart.
       const sceneCams = [s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)];
       if (sceneCams.some(c => ORBIT_CAMERAS.has(c)) && (s.characters?.length ?? 0) >= 2) {
-        const standing = (s.characters ?? []).filter(ch => ch.action !== "carried" && ch.action !== "lying" && ch.action !== "carry");
+        const standing = (s.characters ?? []).filter(ch => ch.action !== "carried" && ch.action !== "lying" && ch.action !== "sleeping" && ch.action !== "carry");
         for (let i = 0; i < standing.length; i++) {
           for (let j = i + 1; j < standing.length; j++) {
             const a = standing[i]!;
@@ -896,6 +896,7 @@ export function sceneWarnings(
       const SEATED_SET = new Set([
         "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
         "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
+        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
       ]);
       const SEAT_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation)/i;
       for (const ch of s.characters ?? []) {
@@ -914,6 +915,7 @@ export function sceneWarnings(
       const SITTING = new Set([
         "seated_slumped", "seated_lounge", "feet_on_desk", "spin_chair",
         "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
+        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
       ]);
       const SEAT_NAME = /(chair|bench|sofa|stool|throne|couch|seat|pew|bed)/i;
       const seats = [

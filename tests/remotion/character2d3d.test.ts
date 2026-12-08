@@ -788,3 +788,114 @@ test("4-direction character profile layouts (front, 3/4 & side left/right, back)
   });
   expect(evaluateActor3d(climbSpec, 45, 90, 30).facing).toBe("back");
 });
+
+test("all 36 scenario character actions validate, animate smoothly, and honor seated/cinematic physics", async () => {
+  const { ActorActionSchema } = await import("../../src/script/scriptJson.js");
+  const allNewActions = [
+    // Diplomacy, Conflict & Interpersonal
+    "handshake", "surrender", "argue", "shove", "pat_shoulder", "beckon", "cover_ears", "cover_eyes",
+    // Media, Courtroom & Modern Tech
+    "phone_call", "scroll_phone", "podium_speech", "gavel_bang", "megaphone_shout", "take_photo",
+    // Science, Espionage & Discovery
+    "binoculars", "telescope_look", "eavesdrop", "pour_flask", "read_map", "steal_grab",
+    // Travel, Labor & Exploration
+    "steer_wheel", "ride_mount", "march", "dig_shovel", "climb_ladder", "swim_stroke",
+    // Seated & Social
+    "sit_raise_hand", "sit_cheer", "sit_sleep", "toast_drink",
+    // Comedy & High-Retention
+    "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
+  ] as const;
+
+  const standingSt = evaluateActor3d({ role: "citizen", expression: "neutral", action: "standing", prop: "none", position: "center" }, 24, 90, 30);
+  const standingPose = evaluateActorPose(standingSt, 0.8, false, undefined, 1, undefined, { actorId: "ref" });
+
+  for (const act of allNewActions) {
+    expect(ActorActionSchema.safeParse(act).success).toBe(true);
+    const stA = evaluateActor3d({ role: "citizen", expression: "neutral", action: act, prop: "none", position: "center" }, 12, 90, 30);
+    const stB = evaluateActor3d({ role: "citizen", expression: "neutral", action: act, prop: "none", position: "center" }, 36, 90, 30);
+    const poseA = evaluateActorPose(stA, 0.4, false, undefined, 1, undefined, { actorId: `act_${act}` });
+    const poseB = evaluateActorPose(stB, 1.2, false, undefined, 1, undefined, { actorId: `act_${act}` });
+
+    // Every joint must remain finite and well-behaved
+    for (const p of [poseA, poseB]) {
+      expect(Number.isFinite(p.bodyOffsetY)).toBe(true);
+      expect(Number.isFinite(p.torsoTiltZ)).toBe(true);
+      expect(Number.isFinite(p.armLRot)).toBe(true);
+      expect(Number.isFinite(p.elbowLRot)).toBe(true);
+      expect(Number.isFinite(p.armRRot)).toBe(true);
+      expect(Number.isFinite(p.elbowRRot)).toBe(true);
+      expect(Number.isFinite(p.legLRot)).toBe(true);
+      expect(Number.isFinite(p.kneeLRot)).toBe(true);
+      expect(Number.isFinite(p.headTiltZ)).toBe(true);
+    }
+
+    // Distinct silhouette from plain standing
+    const diffFromStanding =
+      Math.abs(poseB.armLRot - standingPose.armLRot) +
+      Math.abs(poseB.armRRot - standingPose.armRRot) +
+      Math.abs(poseB.elbowLRot - standingPose.elbowLRot) +
+      Math.abs(poseB.elbowRRot - standingPose.elbowRRot) +
+      Math.abs(poseB.bodyOffsetY - standingPose.bodyOffsetY);
+    expect(diffFromStanding).toBeGreaterThan(0.25);
+  }
+
+  // New seated actions have bent seated knees and sit_sleep closes eyes
+  for (const sitAct of ["sit_raise_hand", "sit_cheer", "sit_sleep"] as const) {
+    expect(isSeatedAction(sitAct)).toBe(true);
+    const st = evaluateActor3d({ role: "worker", expression: "neutral", action: sitAct, prop: "none", position: "center" }, 30, 90, 30);
+    const pose = evaluateActorPose(st, 1.0, false, undefined, 1, undefined, { actorId: sitAct });
+    expect(pose.kneeLRot).toBeLessThan(-0.5);
+    expect(pose.kneeRRot).toBeLessThan(-0.5);
+    expect(pose.bodyOffsetY).toBeLessThan(-0.1);
+    if (sitAct === "sit_sleep") {
+      expect(pose.eyeHeight).toBeLessThanOrEqual(0.05);
+    }
+    if (sitAct === "sit_raise_hand") {
+      expect(pose.armRRot).toBeGreaterThan(2.0);
+    }
+  }
+
+  // Cinematic multi-stage beats: faint drops smoothly; double_take snaps headShakeX; gavel_bang compresses on impact
+  const faintStart = evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "surprised", action: "faint", prop: "none", position: "center" }, 6, 90, 30), 0.2, false);
+  const faintEnd = evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "surprised", action: "faint", prop: "none", position: "center" }, 42, 90, 30), 1.4, false);
+  expect(faintEnd.bodyOffsetY).toBeLessThan(faintStart.bodyOffsetY - 0.4);
+  expect(faintEnd.eyeHeight).toBeLessThanOrEqual(0.05);
+
+  const dtBefore = evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "curious", action: "double_take", prop: "none", position: "center" }, 6, 90, 30), 0.2, false);
+  const dtAfter = evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "shocked", action: "double_take", prop: "none", position: "center" }, 18, 90, 30), 0.6, false);
+  expect(dtBefore.headShakeX).toBeLessThan(0);
+  expect(dtAfter.headShakeX).toBeGreaterThan(0);
+
+  // Side-profile locomotion actions switch cleanly when facing left/right
+  for (const loco of ["march", "swim_stroke", "climb_ladder", "dig_shovel", "steal_grab", "shove"] as const) {
+    expect(resolveCharacterProfileLayout("right", "stand", loco).mode).toBe("side");
+  }
+
+  // Sleeping actions (horizontal `sleeping`, desk nap `sleep_desk`) + `zzz` FX
+  const { CharacterFxSchema } = await import("../../src/script/scriptJson.js");
+  expect(ActorActionSchema.safeParse("sleeping").success).toBe(true);
+  expect(ActorActionSchema.safeParse("sleep_desk").success).toBe(true);
+  expect(CharacterFxSchema.safeParse("zzz").success).toBe(true);
+  expect(isSeatedAction("sleep_desk")).toBe(true);
+  expect(isSeatedAction("sleeping")).toBe(false);
+
+  const sleepPose = evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "neutral", action: "sleeping", prop: "none", position: "center" }, 30, 90, 30), 1.0, false);
+  expect(sleepPose.eyeHeight).toBeLessThanOrEqual(0.05);
+  expect(sleepPose.kneeLRot).toBeLessThan(-0.1);
+  expect(sleepPose.armRRot).toBeGreaterThan(1.0);
+
+  const deskSleepPose = evaluateActorPose(evaluateActor3d({ role: "worker", expression: "neutral", action: "sleep_desk", prop: "none", position: "center" }, 30, 90, 30), 1.0, false);
+  expect(deskSleepPose.eyeHeight).toBeLessThanOrEqual(0.05);
+  expect(deskSleepPose.kneeLRot).toBeLessThan(-0.5);
+  expect(deskSleepPose.bodyOffsetY).toBeLessThan(-0.2);
+
+  // Thumbs up & thumbs down approval/verdict gestures
+  expect(ActorActionSchema.safeParse("thumbs_up").success).toBe(true);
+  expect(ActorActionSchema.safeParse("thumbs_down").success).toBe(true);
+  const tuPose = evaluateActorPose(evaluateActor3d({ role: "leader", expression: "happy", action: "thumbs_up", prop: "none", position: "center" }, 24, 90, 30), 0.8, false);
+  const tdPose = evaluateActorPose(evaluateActor3d({ role: "leader", expression: "angry", action: "thumbs_down", prop: "none", position: "center" }, 24, 90, 30), 0.8, false);
+  expect(tuPose.handR).toBe("thumbs_up");
+  expect(tuPose.handRState.shape).toBe("thumbs_up");
+  expect(tdPose.handR).toBe("thumbs_down");
+  expect(tdPose.handRState.shape).toBe("thumbs_down");
+});

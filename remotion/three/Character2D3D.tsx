@@ -68,9 +68,12 @@ const handTexCache = new Map<string, THREE.CanvasTexture>();
 const FIST_ACTIONS = new Set([
   "protest", "slam_desk", "celebrate", "celebrating", "charge", "pulling",
   "arrest", "sword_swing", "aim_weapon", "block_shield", "row", "carry",
+  "gavel_bang", "megaphone_shout", "steer_wheel", "ride_mount", "dig_shovel",
+  "climb_ladder", "sit_cheer", "pour_flask", "toast_drink", "binoculars",
+  "telescope_look", "phone_call", "mic_drop",
 ]);
 
-type HandTexShape = "open" | "point" | "fist" | "grip-back" | "grip-front" | "pinch-thumb" | "top-carry";
+type HandTexShape = "open" | "point" | "fist" | "thumbs_up" | "thumbs_down" | "grip-back" | "grip-front" | "pinch-thumb" | "top-carry";
 
 /**
  * Crisp bold-ink illustrated cartoon hand with distinct front (palm) and back (dorsum) art,
@@ -210,6 +213,31 @@ function cartoonHandTexture(
         drawCapsule(116, 75, 18, 23, -0.1, color, 9.5);
         drawCapsule(45, 70, 21, 38, -0.52, color, 10);
       }
+    } else if (shape === "thumbs_up" || shape === "thumbs_down") {
+      // Bold-ink curled 4-finger fist with a crisp extended thumb pointing perpendicular to the forearm:
+      // unmirrored +X maps to world UP on an extended right arm (thumbs_up); -X maps to world DOWN (thumbs_down).
+      const thumbDir = shape === "thumbs_up" ? 1 : -1;
+      // Extended thumb capsule
+      drawCapsule(80 + thumbDir * 44, 62, 54, 24, thumbDir * -0.14, color, 10.5);
+      // Fist palm base
+      ctx.beginPath();
+      ctx.roundRect(46, 36, 68, 66, [24, 24, 26, 26]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      // Seamless bridge into thumb base
+      ctx.beginPath();
+      ctx.arc(80 + thumbDir * 24, 64, 15, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      // 4 stacked curled fingers on the front of the fist
+      const fX = 80 - thumbDir * 14;
+      drawCapsule(fX, 46, 40, 17, 0, color, 8.5);
+      drawCapsule(fX, 62, 42, 17, 0, color, 8.5);
+      drawCapsule(fX, 78, 40, 17, 0, color, 8.5);
+      drawCapsule(fX, 92, 34, 15, 0, color, 8.5);
     } else if (shape === "pinch-thumb") {
       // Palm-connected thumb pinching cleanly onto the front margin of a flat document/book/phone
       drawCapsule(48, 66, 24, 30, 0.1, color, 10);
@@ -968,6 +996,167 @@ const HeldProp2D: React.FC<{ prop: CharacterSpec["prop"]; heldDoc?: Character2D3
   );
 };
 
+/**
+ * Contextual, realistic 2D illustrated props rendered automatically for scenario actions
+ * (phone, camera, binoculars, spyglass, flask, goblet, shovel, microphone, banknotes, map)
+ * whenever the character has no explicit `weaponOrProp`/`prop` or `offhand` override.
+ */
+const ActionContextualProp2D: React.FC<{
+  action: Actor3dState["action"];
+  side: "left" | "right";
+  actionElapsedSec: number;
+  hidden?: boolean;
+}> = ({ action, side, actionElapsedSec, hidden }) => {
+  if (hidden) return null;
+  if (side === "right") {
+    if (action === "phone_call") {
+      return (
+        <group position={[0.02, 0.06, 0]} rotation={[0, 0, -0.14]}>
+          <Flat2DPart w={0.14} h={0.26} r={0.03} color="#1E293B" />
+          <Flat2DPart w={0.105} h={0.205} r={0.018} color="#38BDF8" outline={false} position={[0, 0.005, 0.008]} />
+          <Flat2DPart w={0.045} h={0.012} r={0.006} color="#94A3B8" outline={false} position={[0, 0.112, 0.01]} />
+        </group>
+      );
+    }
+    if (action === "binoculars") {
+      return (
+        <group position={[-0.08, 0.06, 0.01]}>
+          <Flat2DPart w={0.14} h={0.16} r={0.04} color="#334155" position={[-0.08, 0, 0]} />
+          <Flat2DPart w={0.14} h={0.16} r={0.04} color="#334155" position={[0.08, 0, 0]} />
+          <Flat2DPart w={0.1} h={0.06} r={0.02} color="#B45309" outline={false} position={[0, 0.01, 0.006]} />
+          <Flat2DPart w={0.08} h={0.08} r={0.04} color="#7DD3FC" outline={false} position={[-0.08, 0, 0.01]} />
+          <Flat2DPart w={0.08} h={0.08} r={0.04} color="#7DD3FC" outline={false} position={[0.08, 0, 0.01]} />
+        </group>
+      );
+    }
+    if (action === "telescope_look") {
+      return (
+        <group position={[0.08, 0.08, 0.01]} rotation={[0, 0, -0.1]}>
+          <Flat2DPart w={0.54} h={0.1} r={0.03} color="#D4A438" />
+          <Flat2DPart w={0.22} h={0.115} r={0.025} color="#7C4A22" outline={false} position={[-0.1, 0, 0.006]} />
+          <Flat2DPart w={0.08} h={0.135} r={0.025} color="#B45309" position={[0.25, 0, 0.008]} />
+          <Flat2DPart w={0.03} h={0.105} r={0.015} color="#BAE6FD" outline={false} position={[0.285, 0, 0.012]} />
+        </group>
+      );
+    }
+    if (action === "take_photo") {
+      const flash = (actionElapsedSec % 1.8) < 0.14;
+      return (
+        <group position={[-0.06, 0.06, 0.015]}>
+          <Flat2DPart w={0.32} h={0.2} r={0.04} color="#1E293B" />
+          <Flat2DPart w={0.12} h={0.06} r={0.02} color="#334155" position={[-0.02, 0.11, -0.004]} />
+          <Flat2DPart w={0.14} h={0.14} r={0.07} color="#94A3B8" position={[0.01, -0.01, 0.008]} />
+          <Flat2DPart w={0.09} h={0.09} r={0.045} color="#0F172A" outline={false} position={[0.01, -0.01, 0.014]} />
+          <Flat2DPart w={0.03} h={0.03} r={0.015} color="#7DD3FC" outline={false} position={[0.03, 0.01, 0.018]} />
+          {flash && (
+            <Flat2DPart w={0.22} h={0.22} r={0.11} color="#FEF08A" outline={false} castShadow={false} position={[0.1, 0.08, 0.024]} />
+          )}
+        </group>
+      );
+    }
+    if (action === "pour_flask") {
+      return (
+        <group position={[0.02, 0.1, 0]} rotation={[0, 0, 0.55]}>
+          <Flat2DPart w={0.075} h={0.18} r={0.02} color="#E0F2FE" position={[0, 0.12, 0]} />
+          <Flat2DPart w={0.22} h={0.2} r={0.08} color="#E0F2FE" position={[0, -0.02, 0.004]} />
+          <Flat2DPart w={0.17} h={0.11} r={0.045} color="#10B981" outline={false} position={[0, -0.055, 0.01]} />
+        </group>
+      );
+    }
+    if (action === "toast_drink") {
+      return (
+        <group position={[0.01, 0.14, 0]}>
+          <Flat2DPart w={0.14} h={0.035} r={0.015} color="#CBD5E1" position={[0, -0.14, 0]} />
+          <Flat2DPart w={0.04} h={0.16} r={0.015} color="#E2E8F0" position={[0, -0.05, 0]} />
+          <Flat2DPart w={0.18} h={0.2} r={0.06} color="#F8FAFC" position={[0, 0.09, 0.004]} />
+          <Flat2DPart w={0.135} h={0.11} r={0.035} color="#F59E0B" outline={false} position={[0, 0.06, 0.01]} />
+        </group>
+      );
+    }
+    if (action === "dig_shovel") {
+      return (
+        <group position={[0.02, -0.12, 0]} rotation={[0, 0, -0.22]}>
+          <Flat2DPart w={0.065} h={1.08} r={0.02} color="#8D5524" position={[0, 0.08, 0]} />
+          <Flat2DPart w={0.16} h={0.055} r={0.02} color="#5C3A21" position={[0, 0.62, 0.004]} />
+          <Flat2DPart w={0.24} h={0.3} r={0.06} color="#64748B" position={[0, -0.52, 0.006]} />
+          <Flat2DPart w={0.16} h={0.18} r={0.03} color="#94A3B8" outline={false} position={[0.01, -0.5, 0.01]} />
+        </group>
+      );
+    }
+    if (action === "mic_drop") {
+      const tDrop = Math.max(0, actionElapsedSec - 0.38);
+      const dropY = -Math.min(1.35, 0.5 * 4.8 * tDrop * tDrop);
+      const dropRot = Math.min(1.35, tDrop * 2.2);
+      return (
+        <group position={[0.02, 0.1 + dropY, 0.01]} rotation={[0, 0, dropRot]}>
+          <Flat2DPart w={0.07} h={0.26} r={0.025} color="#1E293B" position={[0, -0.05, 0]} />
+          <Flat2DPart w={0.082} h={0.03} r={0.01} color="#CBD5E1" outline={false} position={[0, 0.05, 0.006]} />
+          <Flat2DPart w={0.14} h={0.15} r={0.07} color="#94A3B8" position={[0, 0.14, 0.008]} />
+        </group>
+      );
+    }
+    if (action === "gavel_bang") {
+      return (
+        <group position={[0, 0.14, 0]}>
+          <Flat2DPart w={0.08} h={0.42} r={0.02} color="#8D5524" />
+          <Flat2DPart w={0.3} h={0.14} r={0.03} color="#5C3A21" position={[0, 0.18, 0.012]} />
+        </group>
+      );
+    }
+    if (action === "megaphone_shout") {
+      return (
+        <group position={[0.02, 0.14, 0]}>
+          <Flat2DPart w={0.07} h={0.18} r={0.025} color="#334155" position={[-0.02, -0.14, -0.004]} />
+          <Flat2DPart w={0.36} h={0.22} r={0.04} color="#EF4444" />
+          <Flat2DPart w={0.12} h={0.24} r={0.03} color="#F7F4EC" position={[0.16, 0, 0.012]} />
+        </group>
+      );
+    }
+    return null;
+  }
+
+  // Left-hand contextual props
+  if (action === "scroll_phone") {
+    return (
+      <group position={[0.04, 0.06, 0.01]} rotation={[0, 0, 0.18]}>
+        <Flat2DPart w={0.145} h={0.26} r={0.03} color="#1E293B" />
+        <Flat2DPart w={0.11} h={0.205} r={0.018} color="#E0F2FE" outline={false} position={[0, 0.005, 0.008]} />
+        <Flat2DPart w={0.075} h={0.02} r={0.008} color="#38BDF8" outline={false} position={[0, 0.045, 0.012]} />
+        <Flat2DPart w={0.06} h={0.018} r={0.008} color="#94A3B8" outline={false} position={[-0.008, 0.005, 0.012]} />
+      </group>
+    );
+  }
+  if (action === "pour_flask") {
+    return (
+      <group position={[0.04, 0.06, 0.01]}>
+        <Flat2DPart w={0.2} h={0.24} r={0.03} color="#E0F2FE" />
+        <Flat2DPart w={0.155} h={0.12} r={0.02} color="#38BDF8" outline={false} position={[0, -0.04, 0.008]} />
+      </group>
+    );
+  }
+  if (action === "count_money") {
+    return (
+      <group position={[0.06, 0.04, 0.01]} rotation={[0, 0, 0.12]}>
+        <Flat2DPart w={0.34} h={0.2} r={0.03} color="#16A34A" position={[-0.02, -0.02, -0.004]} />
+        <Flat2DPart w={0.34} h={0.2} r={0.03} color="#22C55E" />
+        <Flat2DPart w={0.08} h={0.21} r={0.01} color="#FACC15" outline={false} position={[0, 0, 0.01]} />
+      </group>
+    );
+  }
+  if (action === "read_map") {
+    return (
+      <group position={[0.24, 0.1, 0.012]} rotation={[0, 0, 0.04]}>
+        <Flat2DPart w={0.62} h={0.44} r={0.03} color="#F5E6C8" />
+        <Flat2DPart w={0.018} h={0.42} r={0.005} color="#D4B895" outline={false} position={[-0.14, 0, 0.006]} />
+        <Flat2DPart w={0.018} h={0.42} r={0.005} color="#D4B895" outline={false} position={[0.14, 0, 0.006]} />
+        <Flat2DPart w={0.22} h={0.14} r={0.05} color="#A7C4A0" outline={false} position={[-0.06, 0.05, 0.008]} />
+        <Flat2DPart w={0.16} h={0.12} r={0.04} color="#C4A484" outline={false} position={[0.12, -0.06, 0.008]} />
+      </group>
+    );
+  }
+  return null;
+};
+
 export type Character2D3DProps = {
   spec: CharacterSpec;
   /** Stable per-character key (actorKey); offsets the blink cycle. */
@@ -1170,7 +1359,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         : (keepPropUpright ? -armRTotal : 0) + rightGrip.rotZ + bladeClearance;
   const rightPropZ = heldPropLocalZ(rightPropStyle);
   const leftPropZ = heldPropLocalZ(leftPropStyle);
-  const hasRightGrip = Boolean(!hideHeldProp && rightPropStyle && rightPropStyle !== "none" && rightPropZ < 0 && pose.handR !== "point");
+  const hasRightGrip = Boolean(!hideHeldProp && rightPropStyle && rightPropStyle !== "none" && rightPropZ < 0 && pose.handR !== "point" && pose.handR !== "thumbs_up" && pose.handR !== "thumbs_down");
   const hasLeftGrip = Boolean(leftPropStyle && leftPropStyle !== "none" && leftPropZ < 0);
   const rightWristRot = hasRightGrip
     ? handWristAlignRot(rightGrip.grip === "pinch" ? -armRTotal : propCounterRot + pose.propLagRot)
@@ -1181,7 +1370,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const rightGripFrontShape: HandTexShape = rightGrip.grip === "pinch" ? "pinch-thumb" : rightGrip.grip === "top-carry" ? "top-carry" : "grip-front";
   const leftGripFrontShape: HandTexShape = leftGrip.grip === "pinch" ? "pinch-thumb" : leftGrip.grip === "top-carry" ? "top-carry" : "grip-front";
 
-  const isHorizontal = state.action === "carried" || state.action === "lying";
+  const isHorizontal = state.action === "carried" || state.action === "lying" || state.action === "sleeping";
   const isSeated = isSeatedAction(state.action);
   const useFrontSeatedLegs = isSeated && state.action !== "feet_on_desk" && state.action !== "seated_perch";
   const seatedLegs = seatedLegLayout(pose.breathScaleY * body.height * pose.squashY, state.action);
@@ -1192,7 +1381,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     ? lieHeight + 0.06
     : state.action === "carried"
       ? baseElevation + 1.12
-      : state.action === "lying"
+      : state.action === "lying" || state.action === "sleeping"
         ? baseElevation + 0.34
         : useFrontSeatedLegs
           ? baseElevation
@@ -1208,7 +1397,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     <ShadingContext.Provider value={shading}>
     <group position={[state.x + depthDx, 0, state.z + depthDz]}>
       {/* Subtle grounded shoe contact shadow — or animated surface water ripples when swimming */}
-      {state.moveMode === "swim" ? (
+      {state.moveMode === "swim" || state.action === "swim_stroke" ? (
         <group position={[0, 0.04, 0]}>
           {[0, 1].map(ri => {
             const p = ((tSec * 0.9 + ri * 0.5) % 1);
@@ -1425,7 +1614,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             )}
             <group position={[0, HAND_GRIP_OFFSET_Y, leftPropZ]} rotation={[0, 0, -armLTotal + leftGrip.rotZ + pose.propLagRot * 0.85]}>
               <group position={[leftGrip.dx, leftGrip.dy, 0]}>
-                {ap?.offhand && <DynamicOffhandLayer offhand={ap.offhand} />}
+                {ap?.offhand && ap.offhand.style !== "none"
+                  ? <DynamicOffhandLayer offhand={ap.offhand} />
+                  : <ActionContextualProp2D action={state.action} side="left" actionElapsedSec={state.actionElapsedSec} hidden={hideHeldProp} />}
               </group>
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-hand" z={0.022} />
             </group>
@@ -1572,8 +1763,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             ) : (
               <CartoonHand2D
                 shape={
-                  pose.handR === "point"
-                    ? "point"
+                  pose.handR === "point" || pose.handR === "thumbs_up" || pose.handR === "thumbs_down"
+                    ? pose.handR
                     : !hideHeldProp && ((ap?.weaponOrProp && ap.weaponOrProp.style !== "none") || (spec.prop && spec.prop !== "none"))
                       ? "fist"
                       : pose.handRState.shape
@@ -1586,7 +1777,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             )}
             <group position={[0, HAND_GRIP_OFFSET_Y, aimGun.active ? -0.002 : rightPropZ]} rotation={[0, 0, propCounterRot + pose.propLagRot]}>
               <group position={[rightGrip.dx, rightGrip.dy, 0]} scale={[aimGun.scaleX, 1, 1]}>
-                {ap?.weaponOrProp && ap.weaponOrProp.style !== "none" ? <DynamicWeaponLayer weapon={ap.weaponOrProp} isAiming={aimGun.active} frame={frame} fps={fps} /> : <HeldProp2D prop={spec.prop} {...(heldDoc ? { heldDoc } : {})} hidden={hideHeldProp} />}
+                {ap?.weaponOrProp && ap.weaponOrProp.style !== "none"
+                  ? <DynamicWeaponLayer weapon={ap.weaponOrProp} isAiming={aimGun.active} frame={frame} fps={fps} />
+                  : spec.prop && spec.prop !== "none"
+                    ? <HeldProp2D prop={spec.prop} {...(heldDoc ? { heldDoc } : {})} hidden={hideHeldProp} />
+                    : <ActionContextualProp2D action={state.action} side="right" actionElapsedSec={state.actionElapsedSec} hidden={hideHeldProp} />}
               </group>
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
             </group>
@@ -2090,7 +2285,17 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 />
               </mesh>
             )}
-            <FaceFx3D fx={state.fx ?? (state.expression === "crying" ? "tears" : undefined)} frame={frame} />
+            <FaceFx3D
+              fx={
+                state.fx ??
+                (state.expression === "crying"
+                  ? "tears"
+                  : state.action === "sleeping" || state.action === "sleep_desk" || state.action === "sit_sleep"
+                    ? "zzz"
+                    : undefined)
+              }
+              frame={frame}
+            />
           </group>
         </group>
         </group>

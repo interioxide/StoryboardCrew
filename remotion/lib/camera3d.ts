@@ -79,7 +79,7 @@ const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-between",
   "pov", "top-down", "foreground-ots", "prop-ecu",
   "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
-  "object-dive",
+  "object-dive", "top-down-plunge", "corkscrew-dive", "dive-past",
 ]);
 
 /** High-altitude aerial cameras that preserve wide establishing framing instead of tight character auto-framing. */
@@ -724,6 +724,72 @@ export function camera3dPose(
       roll = dv.roll;
       break;
     }
+    case "top-down-plunge": {
+      // Pure overhead vertical drop straight down onto a desk, map, bed (`sleeping`), or floor subject.
+      const indoor = opts.backWallZ !== undefined;
+      const [fx, fy, fz] = opts.focusPoint ?? [tx, ty + 0.55, tz];
+      const { m } = objectDiveTiming(p);
+      const tail = p > OBJECT_DIVE_PLUNGE ? (p - OBJECT_DIVE_PLUNGE) / (1 - OBJECT_DIVE_PLUNGE) : 0;
+      const startY = fy + (indoor ? 6.8 : 13.4);
+      const endY = fy + (portrait ? 3.3 : 2.65) - tail * 0.22;
+      // Keep a tiny +Z offset so the overhead lookAt up-vector stays rock-solid with zero gimbal flip.
+      const zOff = 0.65 - m * 0.25;
+      pos = [fx, startY + (endY - startY) * m, fz + zOff];
+      lookAt = [fx, fy, fz];
+      fov = 54 - m * 10 - tail * 1.2;
+      roll = 0;
+      break;
+    }
+    case "corkscrew-dive": {
+      // Banked spiraling plunge down onto a dramatic reveal or impact beat.
+      const indoor = opts.backWallZ !== undefined;
+      const [fx, fy, fz] = opts.focusPoint ?? [tx, ty + 1.65, tz];
+      const { m, speed } = objectDiveTiming(p);
+      const tail = p > OBJECT_DIVE_PLUNGE ? (p - OBJECT_DIVE_PLUNGE) / (1 - OBJECT_DIVE_PLUNGE) : 0;
+      const startR = indoor ? 8.8 : 13.2;
+      const endR = (portrait ? 5.6 : 4.6) - tail * 0.35;
+      const startY = fy + (indoor ? 5.2 : 9.6);
+      const endY = fy + 0.55;
+      const angle = -Math.PI * 1.15 * (1 - m) + tail * 0.14;
+      const r = startR + (endR - startR) * m;
+      pos = [
+        fx + Math.sin(angle) * r,
+        startY + (endY - startY) * m,
+        fz + Math.cos(angle) * r,
+      ];
+      lookAt = [fx, fy, fz];
+      fov = 58 - m * 13 - tail * 1.5;
+      roll = 0.14 * speed;
+      break;
+    }
+    case "dive-past": {
+      // Sweeping fly-by dive toward the foreground subject that banks cleanly past them to reveal what lies behind.
+      const indoor = opts.backWallZ !== undefined;
+      const [fx, fy, fz] = opts.focusPoint ?? [tx, ty + 1.6, tz];
+      const g = cinemaGlide(p);
+      const past = smootherstep(clamp01((p - 0.38) / 0.62));
+      const startY = fy + (indoor ? 4.4 : 7.6);
+      const passX = fx + 2.45;
+      const startX = fx - 4.6;
+      const startZ = fz + (indoor ? 9.5 : 13.8);
+      const endZ = fz - (indoor ? 2.4 : 4.2);
+      // Cubic Bézier-like lateral swoop: curves cleanly around the subject's flank without clipping through them.
+      const flank = Math.sin(g * Math.PI) * 1.85;
+      pos = [
+        startX + (passX - startX) * g + flank,
+        startY + (fy + 0.45 - startY) * smootherstep(clamp01(p / 0.72)),
+        startZ + (endZ - startZ) * g,
+      ];
+      // Gaze locks onto the subject during the plunge, then hands off smoothly to the background reveal behind them.
+      lookAt = [
+        fx + past * 0.6,
+        fy + 0.15 - past * 0.1,
+        fz - past * (indoor ? 5.2 : 8.5),
+      ];
+      fov = 56 - Math.sin(p * Math.PI) * 7 - past * 2;
+      roll = -0.085 * Math.sin(p * Math.PI);
+      break;
+    }
     case "fly-in-arrive": {
       // Speed-ramped aerial rush that accelerates across the scene and smoothly brakes into hero MS framing.
       const ramp = speedRamp(p);
@@ -871,7 +937,9 @@ export function camera3dPose(
 
   // Subtle deterministic organic handheld camera breathing (gimbal-stabilized body float).
   // A dive is a stabilised flight: only a trace of handheld float.
-  const handheldAmt = (opts.handheld ?? (camera === "static" ? 0 : 0.35)) * (camera === "object-dive" ? 0.3 : 1);
+  const isStabilizedDive =
+    camera === "object-dive" || camera === "top-down-plunge" || camera === "corkscrew-dive" || camera === "dive-past";
+  const handheldAmt = (opts.handheld ?? (camera === "static" ? 0 : 0.35)) * (isStabilizedDive ? 0.3 : 1);
   if (handheldAmt > 0) {
     const tH = tSec + seedPhase(opts.seed);
     const hx = (Math.sin(tH * 0.73) * 0.08 + Math.cos(tH * 1.31) * 0.04) * handheldAmt;

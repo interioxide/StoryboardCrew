@@ -143,7 +143,9 @@ Zoom in on a document so the viewer can read it (reference Short `jpFJ8Z_F-qU`).
 
 ### Character acting & seated poses (`characters[].action`)
 
-In addition to standing actions, characters at desks, computers, tables, classrooms, courtrooms, or press benches should use seated acting poses: `sit_idle`, `sit_talk`, `sit_type`, `sit_write`, `sit_read`, `sit_shocked` (plus `seated_perch`, `seated_lounge`, `feet_on_desk`, `spin_chair`, `seated_slumped`), with a `chair`/`armchair`/`bench` dressing item behind them. Give the sitter the chair's `x` and a `z` 0.21 in front of its centre (chair z −0.36 → sitter z −0.15): validation warns when the seat would cover their legs, and about a sitting character with no chair, armchair, sofa, bed, bench, stool or throne under them.
+In addition to standing actions, characters at desks, computers, tables, classrooms, courtrooms, or press benches should use seated acting poses: `sit_idle`, `sit_talk`, `sit_type`, `sit_write`, `sit_read`, `sit_shocked`, `sit_raise_hand`, `sit_cheer`, `sit_sleep`, `sleep_desk` (plus `seated_perch`, `seated_lounge`, `feet_on_desk`, `spin_chair`, `seated_slumped`), with a `chair`/`armchair`/`bench` dressing item behind them. Give the sitter the chair's `x` and a `z` 0.21 in front of its centre (chair z −0.36 → sitter z −0.15): validation warns when the seat would cover their legs, and about a sitting character with no chair, armchair, sofa, bed, bench, stool or throne under them.
+
+Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`).
 
 ### Physical set layout (`dressing`)
 
@@ -158,9 +160,9 @@ Rugs never collide, and wall items stay on walls. `npm run validate` prints each
 
 With no `transition`, every scene after the first opens with the style bible's `transitions.default` (`quick_dissolve`, 5 frames). `camera_carry` (8 frames) moves the outgoing 3D camera forward and brings the incoming one in from behind. Validation warns past `transitions.max_showy` showy kinds.
 
-### Dive to the story's object (`object-dive`)
+### Dive to the story's object (`object-dive` & dive variants)
 
-Camera `"object-dive"` plunges onto the object the narration is about. Name it with `focusSetPiece` (a `setPieces[].name`) or `focusDressing` (an index into `dressing`); without either it dives onto the `followTarget` character.
+Camera `"object-dive"` plunges onto the object the narration is about. Name it with `focusSetPiece` (a `setPieces[].name`) or `focusDressing` (an index into `dressing`); without either it dives onto the `followTarget` character. Additional dive presets: `"top-down-plunge"` (pure overhead vertical drop onto a desk, map, bed, or floor subject), `"corkscrew-dive"` (banked spiraling plunge onto a reveal/impact beat), and `"dive-past"` (sweeping dive that banks past a foreground subject to reveal what lies behind).
 
 ```json
 "scene3d": {
