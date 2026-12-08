@@ -141,4 +141,19 @@ describe("3D character-vs-object collision avoidance (obstacles3d)", () => {
     expect(seated!.x).toBeCloseTo(-0.22, 5);
     expect(seated!.z).toBeCloseTo(-0.15, 5);
   });
+
+  it("ignores flat floor rugs and tabletop dressing so seated characters stay squarely on their chair", () => {
+    const scene = makeScene({
+      dressing: [
+        { kind: "chair", pos: [0, 0, -0.65], scale: 1 },
+        { kind: "rug", pos: [0, 0.01, 0.4], scale: 1 },
+        { kind: "lamp", pos: [-0.85, 0.82, 0.45], scale: 1 },
+      ],
+    });
+    const obstacles = collectSceneObstacles(scene, 0, { chair: [0.8, 1.4, 0.8], rug: [3.0, 0.02, 2.0], lamp: [0.6, 0.7, 0.6] });
+    expect(obstacles.some(o => o.name === "rug" || o.name === "lamp")).toBe(false);
+    const [seated] = resolveCharacterObstacles([makeActor(0, -0.44, { action: "sit_idle" })], obstacles);
+    expect(seated!.x).toBeCloseTo(0, 5);
+    expect(seated!.z).toBeCloseTo(-0.44, 5);
+  });
 });

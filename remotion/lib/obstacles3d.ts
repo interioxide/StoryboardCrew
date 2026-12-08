@@ -100,8 +100,9 @@ export function collectSceneObstacles(
       if (wallDressing?.has(d.kind)) continue;
       const fp = dressingFootprints[d.kind];
       if (!fp) continue;
-      if (d.pos[1] >= 1.5) continue;
       const sc = d.scale ?? 1;
+      // Skip flat floor coverings (rugs) and tabletop/elevated items resting on furniture
+      if (fp[1] * sc < 0.08 || d.pos[1] >= 0.65) continue;
       out.push({
         name: d.kind,
         cx: d.pos[0],
