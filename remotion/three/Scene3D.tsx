@@ -438,6 +438,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           const social = socialContexts[i];
           const baseGaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
           const gaze = !actorStates[i].lookAt && social?.reactiveGaze ? social.reactiveGaze : baseGaze;
+          const hasExplicitSideFacing = actorStates[i].facing === "left" || actorStates[i].facing === "right";
           let reachDir: -1 | 1 = actorStates[i].facing === "left" ? -1 : 1;
           if (actorStates[i].action === "carry") {
             let nearestDx: number | undefined;
@@ -448,10 +449,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             }
             if (nearestDx !== undefined) {
               reachDir = nearestDx < 0 ? -1 : 1;
-            } else if (gaze !== "camera") {
+            } else if (!hasExplicitSideFacing && gaze !== "camera") {
               reachDir = gaze[0] < actorStates[i].x ? -1 : 1;
             }
-          } else if (gaze !== "camera" && Math.abs(gaze[0] - actorStates[i].x) > 0.15) {
+          } else if (!hasExplicitSideFacing && gaze !== "camera" && Math.abs(gaze[0] - actorStates[i].x) > 0.15) {
             reachDir = gaze[0] < actorStates[i].x ? -1 : 1;
           }
           const isSpeaker = shouldCharacterLipSync(c);

@@ -1,12 +1,213 @@
 import type { ActorAction, ActorExpression, CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 
+export type CharacterProfileView = "front" | "left" | "right" | "back";
+export type CharacterProfileMode = "front" | "three-quarter" | "side" | "back";
+
+export type CharacterProfileLayout = {
+  view: CharacterProfileView;
+  mode: CharacterProfileMode;
+  /** Horizontal facing direction: -1 = left, 0 = front/back, +1 = right. */
+  dir: -1 | 0 | 1;
+  /** True when character faces away from the camera (hide face & front clothing, show back hair/nape). */
+  isBack: boolean;
+  /** True when character is in pure side profile (locomotion while facing left/right). */
+  isSide: boolean;
+  /** True when character is in 3/4 profile (standing/talking/acting while facing left/right). */
+  isThreeQuarter: boolean;
+  /** Torso horizontal width scale. */
+  torsoScaleX: number;
+  /** Head horizontal width scale. */
+  headScaleX: number;
+  /** Horizontal shift of facial features in head local space. */
+  faceShiftX: number;
+  /** Left/right shoulder X multipliers relative to `shoulderX`. */
+  leftShoulderXScale: number;
+  rightShoulderXScale: number;
+  /** Left/right arm Z depth relative to torso (0). Negative = behind torso. */
+  leftArmZ: number;
+  rightArmZ: number;
+  /** Left/right hip X offsets and leg Z depths. */
+  leftLegX: number;
+  leftLegZ: number;
+  rightLegX: number;
+  rightLegZ: number;
+  /** Foot toe direction: -1 left, 0 back (heel), +1 right. */
+  footDir: -1 | 0 | 1;
+  /** Visible ears. */
+  showLeftEar: boolean;
+  showRightEar: boolean;
+  /** Visible eyes (both in front & 3/4; leading eye only in pure side; none in back). */
+  showLeftEye: boolean;
+  showRightEye: boolean;
+  /** Whether front torso details (lapels, ties, plackets, pockets) should render. */
+  showFrontTorsoDetails: boolean;
+  /** Horizontal shift of front torso details toward the facing edge in 3/4 and side views. */
+  torsoDetailShiftX: number;
+  /** Default dorsal back-of-hand override when facing away from camera. */
+  forceBackHands: boolean;
+  /** Whether held props sit behind the torso in back view. */
+  heldPropBehindTorso: boolean;
+};
+
+const SIDE_PROFILE_LOCOMOTION_ACTIONS = new Set<ActorAction>([
+  "running", "run_panic", "charge", "sneak", "dive_cover", "tumble", "row", "pulling", "falling",
+]);
+
+/**
+ * Pure 4-direction profile layout solver (`front`, `left`, `right`, `back`).
+ * - Standing/talking in `left`/`right` uses a 3/4-angled profile so both eyes remain expressive.
+ * - Walking/sprinting/hopping/sneaking/charging in `left`/`right` uses a full side profile with stacked limbs and a single profile eye.
+ * - `back` hides facial features and front torso trim, flips arms/props behind the back silhouette, and forces dorsal back-of-hand art.
+ */
+export function resolveCharacterProfileLayout(
+  facing: CharacterProfileView,
+  moveMode: Actor3dState["moveMode"] = "stand",
+  action: ActorAction = "standing",
+): CharacterProfileLayout {
+  if (facing === "front") {
+    return {
+      view: "front",
+      mode: "front",
+      dir: 0,
+      isBack: false,
+      isSide: false,
+      isThreeQuarter: false,
+      torsoScaleX: 1,
+      headScaleX: 1,
+      faceShiftX: 0,
+      leftShoulderXScale: -1,
+      rightShoulderXScale: 1,
+      leftArmZ: 0.068,
+      rightArmZ: 0.085,
+      leftLegX: -0.2,
+      leftLegZ: -0.02,
+      rightLegX: 0.2,
+      rightLegZ: -0.02,
+      footDir: 1,
+      showLeftEar: true,
+      showRightEar: true,
+      showLeftEye: true,
+      showRightEye: true,
+      showFrontTorsoDetails: true,
+      torsoDetailShiftX: 0,
+      forceBackHands: false,
+      heldPropBehindTorso: false,
+    };
+  }
+
+  if (facing === "back") {
+    return {
+      view: "back",
+      mode: "back",
+      dir: 0,
+      isBack: true,
+      isSide: false,
+      isThreeQuarter: false,
+      torsoScaleX: 1,
+      headScaleX: 1,
+      faceShiftX: 0,
+      leftShoulderXScale: -1,
+      rightShoulderXScale: 1,
+      leftArmZ: -0.048,
+      rightArmZ: -0.048,
+      leftLegX: -0.2,
+      leftLegZ: -0.02,
+      rightLegX: 0.2,
+      rightLegZ: -0.02,
+      footDir: 0,
+      showLeftEar: true,
+      showRightEar: true,
+      showLeftEye: false,
+      showRightEye: false,
+      showFrontTorsoDetails: false,
+      torsoDetailShiftX: 0,
+      forceBackHands: true,
+      heldPropBehindTorso: true,
+    };
+  }
+
+  const dir: -1 | 1 = facing === "right" ? 1 : -1;
+  const isSide =
+    moveMode === "walk" ||
+    moveMode === "sprint" ||
+    moveMode === "hop" ||
+    moveMode === "swim" ||
+    moveMode === "climb" ||
+    moveMode === "fall" ||
+    SIDE_PROFILE_LOCOMOTION_ACTIONS.has(action);
+
+  if (isSide) {
+    // Full side profile: narrow torso, stacked near/far limbs, single leading eye, trailing ear.
+    const isRight = dir === 1;
+    return {
+      view: facing,
+      mode: "side",
+      dir,
+      isBack: false,
+      isSide: true,
+      isThreeQuarter: false,
+      torsoScaleX: 0.66,
+      headScaleX: 0.88,
+      faceShiftX: dir * 0.19,
+      leftShoulderXScale: isRight ? -0.18 : -0.16,
+      rightShoulderXScale: isRight ? 0.16 : 0.18,
+      leftArmZ: isRight ? 0.078 : -0.055,
+      rightArmZ: isRight ? -0.055 : 0.078,
+      leftLegX: isRight ? -0.04 : 0.04,
+      leftLegZ: isRight ? -0.018 : -0.044,
+      rightLegX: isRight ? 0.04 : -0.04,
+      rightLegZ: isRight ? -0.044 : -0.018,
+      footDir: dir,
+      showLeftEar: isRight,
+      showRightEar: !isRight,
+      showLeftEye: !isRight,
+      showRightEye: isRight,
+      showFrontTorsoDetails: true,
+      torsoDetailShiftX: dir * 0.07,
+      forceBackHands: false,
+      heldPropBehindTorso: false,
+    };
+  }
+
+  // 3/4-angled profile: standing/talking — both eyes stay expressive while silhouette clearly turns left or right.
+  const isRight = dir === 1;
+  return {
+    view: facing,
+    mode: "three-quarter",
+    dir,
+    isBack: false,
+    isSide: false,
+    isThreeQuarter: true,
+    torsoScaleX: 0.84,
+    headScaleX: 0.94,
+    faceShiftX: dir * 0.1,
+    leftShoulderXScale: isRight ? -0.8 : -0.64,
+    rightShoulderXScale: isRight ? 0.64 : 0.8,
+    leftArmZ: isRight ? 0.076 : -0.042,
+    rightArmZ: isRight ? -0.042 : 0.076,
+    leftLegX: isRight ? -0.16 : -0.13,
+    leftLegZ: isRight ? -0.018 : -0.042,
+    rightLegX: isRight ? 0.13 : 0.16,
+    rightLegZ: isRight ? -0.042 : -0.018,
+    footDir: dir,
+    showLeftEar: isRight,
+    showRightEar: !isRight,
+    showLeftEye: true,
+    showRightEye: true,
+    showFrontTorsoDetails: true,
+    torsoDetailShiftX: dir * 0.05,
+    forceBackHands: false,
+    heldPropBehindTorso: false,
+  };
+}
+
 export type Actor3dState = {
   x: number;
   y: number;
   z: number;
   moveMode: "stand" | "walk" | "sprint" | "hop" | "swim" | "sit" | "climb" | "fall";
   stridePhase: number;
-  facing: "left" | "right" | "front";
+  facing: CharacterProfileView;
   expression: ActorExpression;
   /** Expression before the latest expression reaction (eases into `expression`). */
   prevExpression: ActorExpression;
@@ -63,6 +264,10 @@ export type ActorPose2D3D = {
   turn: number;
   /** Right-hand shape for readable gestures. */
   handR: "fist" | "point" | "open";
+  /** Full anatomical left-hand state (shape, front/back facing, thumb orientation). */
+  handL: HandState;
+  /** Full anatomical right-hand state (shape, front/back facing, thumb orientation). */
+  handRState: HandState;
   /** Whole-body bend (−0.25..0.25): the torso top shifts sideways by lineOfAction × 0.6. */
   lineOfAction: number;
   /** Shoulder rise (+) on shrug/shock or drop (−) on sad/collapse. */
@@ -257,30 +462,75 @@ export function aimGunPropTransform(
   };
 }
 
+export type HandShape = "fist" | "point" | "open";
+export type HandFacing = "front" | "back";
+export type HandState = { shape: HandShape; facing: HandFacing; flipThumb: boolean };
+export type PropGripKind = "power" | "pinch" | "top-carry" | "none";
+
+const BACK_HAND_ACTIONS = new Set<ActorAction>([
+  "sit_type", "sit_write", "sit_idle", "slam_desk", "hands_on_hips", "arms_crossed",
+  "write", "work_tool", "carry", "pulling", "sneak", "dive_cover", "row", "crouch_inspect",
+]);
+
+const FIST_HAND_ACTIONS = new Set<ActorAction>([
+  "arrest", "sword_swing", "aim_weapon", "block_shield", "row", "carry", "slam_desk", "pulling", "work_tool",
+]);
+
 /**
- * Ergonomic grip transform for a held item based on forearm angle (`armTotalRot`, where 0 = hanging straight down):
- * - Handled tools/weapons (`gavel`, `katana`, `baton`, etc.) angle outward (~−1.15 rad from local +Y) so they
+ * Evaluates anatomical hand shape, front (palm) vs. back (dorsum) facing, and medial thumb orientation
+ * for either arm based on the active action and total forearm angle.
+ */
+export function evaluateHandState(
+  action: ActorAction,
+  side: "left" | "right",
+  armTotalRot: number,
+  handShapeOverride?: HandShape,
+): HandState {
+  const shape: HandShape = handShapeOverride
+    ?? (side === "right" && HAND_POINT.has(action)
+      ? "point"
+      : FIST_HAND_ACTIONS.has(action)
+        ? "fist"
+        : HAND_OPEN.has(action)
+          ? "open"
+          : "open");
+  const facing: HandFacing = BACK_HAND_ACTIONS.has(action) ? "back" : "front";
+  // When a forearm bends inward across the torso/desk, flip the thumb to stay on the anatomical top/inner side.
+  const inward = side === "left" ? armTotalRot > 0.55 : armTotalRot < -0.55;
+  return { shape, facing, flipThumb: inward };
+}
+
+/**
+ * Ergonomic grip transform for a held item based on forearm angle (`armTotalRot`, where 0 = hanging straight down)
+ * and arm side (`"left"` | `"right"`):
+ * - Handled tools/weapons (`gavel`, `katana`, `baton`, etc.) angle outward (`±1.15 rad` mirrored per side) so they
  *   extend naturally out from the fist instead of pointing backward up the character's own sleeve.
  * - Handheld upright items (`document`, `scroll`, `book`, `tablet`, etc.) hang downward by their top edge when
  *   the arm hangs down at the side (`cos(armTotalRot) ≥ 0.75`), and flip upright above the fist when raised/presented.
+ * - Heavy hanging items (`briefcase`, `lantern`, `astrolabe`) use a `"top-carry"` back-of-hand knuckle grip.
  */
 export function heldPropGripTransform(
   style: string | undefined,
   armTotalRot: number,
-): { dx: number; dy: number; rotZ: number; pinch: boolean } {
-  if (!style || style === "none") return { dx: 0, dy: 0, rotZ: 0, pinch: false };
+  side: "left" | "right" = "right",
+): { dx: number; dy: number; rotZ: number; pinch: boolean; grip: PropGripKind } {
+  if (!style || style === "none") return { dx: 0, dy: 0, rotZ: 0, pinch: false, grip: "none" };
+  const sideSign = side === "left" ? -1 : 1;
   if (HANDLED_TOOL_ITEMS.has(style)) {
-    return { dx: 0, dy: 0, rotZ: -1.15, pinch: false };
+    return { dx: 0, dy: 0, rotZ: -1.15 * sideSign, pinch: false, grip: "power" };
+  }
+  if (HEAVY_HANG_ITEMS.has(style)) {
+    return { dx: 0, dy: 0, rotZ: 0, pinch: false, grip: "top-carry" };
   }
   if (CARRY_FLIP_ITEMS.has(style)) {
     // Shift flat items outward so the hand pinches the inner margin instead of poking through the center of the page/screen.
-    const edgeDx = style === "smartphone" ? 0.05 : style === "chip" ? 0.08 : 0.11;
+    const edgeDx = (style === "smartphone" ? 0.05 : style === "chip" ? 0.08 : 0.11) * sideSign;
     // 0 when arm hangs down (cos ≥ 0.75, |angle| ≤ 41°) -> hold by upper-inner margin;
     // 1 when arm is raised/extended (cos ≤ 0.25, |angle| ≥ 75°) -> hold upright by lower-inner margin.
     const armUp = clamp01((0.75 - Math.cos(armTotalRot)) / 0.5);
-    return { dx: edgeDx, dy: (armUp - 1) * 0.22, rotZ: 0, pinch: true };
+    return { dx: edgeDx, dy: (armUp - 1) * 0.22, rotZ: 0, pinch: true, grip: "pinch" };
   }
-  return { dx: 0, dy: 0, rotZ: 0, pinch: false };
+  return { dx: 0, dy: 0, rotZ: 0, pinch: false, grip: "power" };
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -325,7 +575,7 @@ function evaluateActor3dCore(
   let y = 0;
   let z = startZ;
   let moveMode: Actor3dState["moveMode"] = "stand";
-  let facing: Actor3dState["facing"] = spec.flipX ? "left" : "front";
+  let facing: Actor3dState["facing"] = spec.facing ?? (spec.flipX ? "left" : "front");
 
   let fallLocalT = pct;
   const waypoints = spec.choreography;
@@ -361,7 +611,13 @@ function evaluateActor3dCore(
           const moving = Math.hypot(b.x - a.x, b.z - a.z) > 0.05;
           moveMode = (mode === "sit" || mode === "swim" || mode === "climb" || mode === "fall") ? mode : (moving ? mode : "stand");
           if (b.facing) facing = b.facing;
-          else if (Math.abs(b.x - a.x) > 0.08) facing = b.x > a.x ? "right" : "left";
+          else if (mode === "climb" && !spec.facing) {
+            facing = "back";
+          } else if (Math.abs(b.z - a.z) > Math.abs(b.x - a.x) * 1.3 && Math.abs(b.z - a.z) > 0.25) {
+            facing = b.z < a.z ? "back" : "front";
+          } else if (Math.abs(b.x - a.x) > 0.08) {
+            facing = b.x > a.x ? "right" : "left";
+          }
           break;
         }
       }
@@ -402,6 +658,7 @@ function evaluateActor3dCore(
         }
         if (r.fx) fx = r.fx;
         if (r.lookAt) lookAt = r.lookAt;
+        if (r.facing) facing = r.facing;
         if (r.action && r.action !== action) {
           prevAction = action;
           action = r.action;
@@ -429,7 +686,11 @@ function evaluateActor3dCore(
   if (!hasWaypoints && (action === "running" || action === "run_panic")) {
     moveMode = "sprint";
     const elapsedSec = Math.max(0, (pct - Math.max(0, runStartPct)) * sceneDurSec);
-    const fleeDir: -1 | 1 = spec.flipX ? -1 : startX < 0 ? -1 : 1;
+    const fleeDir: -1 | 1 =
+      spec.facing === "left" ? -1
+        : spec.facing === "right" ? 1
+          : spec.flipX ? -1
+            : startX < 0 ? -1 : 1;
     const speed = action === "run_panic" ? 3.2 : 2.5;
     x = startX + fleeDir * speed * elapsedSec;
     facing = fleeDir > 0 ? "right" : "left";
@@ -479,11 +740,11 @@ const SNAPPY_EXPRESSIONS = new Set<ActorExpression>([
   "shocked", "scared", "angry", "smug", "laughing", "grin",
 ]);
 
-/** Target turn for a facing/move: profile-leaning while walking sideways, three-quarter when standing sideways. */
+/** Target turn for a facing/move: profile-leaning while walking sideways, three-quarter when standing sideways, 0 for front/back. */
 function turnTarget(st: Pick<Actor3dState, "facing" | "moveMode">): number {
-  if (st.facing === "front") return 0;
+  if (st.facing === "front" || st.facing === "back") return 0;
   const sign = st.facing === "right" ? 1 : -1;
-  return sign * (st.moveMode === "walk" || st.moveMode === "sprint" ? 0.85 : 0.4);
+  return sign * (st.moveMode === "walk" || st.moveMode === "sprint" || st.moveMode === "hop" ? 0.85 : 0.4);
 }
 
 /** Position, locomotion, facing, expression and action of one character at a scene frame. */
@@ -2192,6 +2453,13 @@ export function evaluateActorPose(
     bodyLagY,
     turn: state.turn,
     handR: HAND_POINT.has(state.action) ? "point" : HAND_OPEN.has(state.action) ? "open" : "fist",
+    handL: evaluateHandState(state.action, "left", torsoTiltZ + armLRot + elbowLRot),
+    handRState: evaluateHandState(
+      state.action,
+      "right",
+      torsoTiltZ + armRRot + elbowRRot,
+      HAND_POINT.has(state.action) ? "point" : HAND_OPEN.has(state.action) ? "open" : "fist",
+    ),
   };
 }
 

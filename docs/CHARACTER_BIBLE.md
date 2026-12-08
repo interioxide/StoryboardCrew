@@ -45,3 +45,12 @@ front of the thigh and the top of the shin (with a soft fold shade under it), ne
 `seated_perch` sitter's dangling legs also hang in front of the seat. The layout lives in `seatedLegLayout`
 (`remotion/lib/actor3d.ts`) and is matched to the `chair` seat height; place the sitter at the chair's `x` and 0.21 in
 front of its `z` (validation warns otherwise).
+
+## 4-Direction Profile Views (`front`, `left`, `right`, `back`)
+
+Characters support four canonical facing profiles via `facing` (on the character spec, `reactions[]`, or `choreography[]`), solved purely in `resolveCharacterProfileLayout` (`remotion/lib/actor3d.ts`):
+
+- **`front`** (default): symmetrical full-front rig with both ears, both eyes, and front torso trim.
+- **`left` / `right` (3/4 standing & talking)**: narrowed torso (`0.84×`), trailing ear visible, both eyes expressive with subtle perspective narrowing on the far eye, near arm/leg layered in front of torso and far arm/leg behind, directional shoes.
+- **`left` / `right` (full side while walking/sprinting/hopping/sneaking/charging)**: narrow torso (`0.66×`), stacked limbs with near/far depth separation, single leading eye, projecting profile nose silhouette, and centered-back near ear.
+- **`back`**: hides facial features and front torso trim (lapels, ties, plackets), renders full back-of-head hair/ponytail/bun coverage, back collar yoke, dorsal back-of-hand defaults, heel-view footwear, and rear-layered capes/accents.

@@ -45,6 +45,10 @@ export const CharacterFxSchema = z.enum([
 /** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
 export const LookAtSchema = z.union([z.literal("camera"), z.literal("speaker"), z.string().min(1).max(32)]);
 
+/** Character facing profile in the 2D billboard plane (front, left/right 3/4 or side profile, or back). */
+export const CharacterFacingSchema = z.enum(["front", "left", "right", "back"]);
+export type CharacterFacing = z.infer<typeof CharacterFacingSchema>;
+
 export const ActorReactionBeatSchema = z.object({
   /** Scene progress fraction (0..1) where the character switches action/expression to match the storyline. */
   atPct: z.number().min(0).max(1).optional(),
@@ -56,6 +60,8 @@ export const ActorReactionBeatSchema = z.object({
   fx: CharacterFxSchema.optional(),
   /** Gaze target from this beat on. */
   lookAt: LookAtSchema.optional(),
+  /** Profile facing direction from this beat on (e.g. "back" -> "front" dramatic reveal). */
+  facing: CharacterFacingSchema.optional(),
 }).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
   message: "a reaction needs exactly one of atPct or atWord",
 });
@@ -70,7 +76,7 @@ export const ActorChoreography3dBeatSchema = z.object({
   /** Travel cadence between the previous waypoint and this waypoint. */
   mode: z.enum(["stand", "walk", "sprint", "hop", "swim", "sit", "climb", "fall"]).default("walk").optional(),
   /** Character facing direction in 2D plane. */
-  facing: z.enum(["left", "right", "front"]).optional(),
+  facing: CharacterFacingSchema.optional(),
 });
 
 export const CharacterAccessorySchema = z.object({
@@ -226,6 +232,8 @@ export const CharacterSpecSchema = z.object({
   build: z.enum(["slim", "average", "stocky", "tall", "short"]).optional(),
   /** Gaze target; default: the nearest other character (or the camera when alone or speaking). */
   lookAt: LookAtSchema.optional(),
+  /** Initial character profile facing ("front" | "left" | "right" | "back"). Defaults to "front" (or "left" if flipX is true). */
+  facing: CharacterFacingSchema.optional(),
   flipX: z.boolean().optional(),
   costume: z.enum([
     "none", "casual", "tunic", "toga", "suit", "labcoat", "armor", "uniform",

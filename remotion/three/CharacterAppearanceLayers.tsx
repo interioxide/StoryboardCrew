@@ -5,6 +5,7 @@ import type {
   CharacterAppearanceSpec,
   CharacterCustomAccentSpec,
 } from "../../src/script/scriptJson.js";
+import type { CharacterProfileView } from "../lib/actor3d";
 import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
 import { getBadgeTexture } from "./sealTextures";
 
@@ -751,14 +752,49 @@ export const DynamicHairLayer: React.FC<{
   fallbackColor: string;
   /** When true, suppresses tall above-crown volume (buns, topknots, spikes, pompadour/afro dome) so hair frames the face naturally under a hat without poking through the top. */
   underHat?: boolean;
-}> = ({ hairStyle, fallbackColor, underHat = false }) => {
+  /** Active 4-direction profile view ("front" | "left" | "right" | "back"). */
+  view?: CharacterProfileView;
+}> = ({ hairStyle, fallbackColor, underHat = false, view = "front" }) => {
   const col = hairStyle.color ?? fallbackColor;
   const len = hairStyle.length ?? 1;
   const s = hairStyle.style;
   if (s === "bald") return null;
 
+  if (view === "back") {
+    const isLongBack =
+      s === "long" || s === "long-layered" || s === "half-up" || s === "wavy" ||
+      s === "braid" || s === "side-braid" || s === "pigtails";
+    const isMediumBack = s === "bob" || s === "curly" || s === "afro";
+    const hasRearBun = s === "bun" || s === "topknot";
+    const hasRearPonytail = s === "ponytail";
+    const capH = isLongBack ? 0.74 : isMediumBack ? 0.88 : s === "buzz" ? 0.62 : 0.72;
+    return (
+      <group position={[0, 0.78, 0.024]}>
+        {isLongBack && (
+          <Shape2DPart shape={makeLongFlowingHairShape(len * 1.04, s === "long-layered" || s === "wavy")} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, 0.004]} />
+        )}
+        <Flat2DPart w={s === "afro" ? 1.06 : 0.86} h={capH} r={0.36} color={col} position={[0, -0.26, 0.008]} />
+        {!underHat && hasRearBun && (
+          <Flat2DPart
+            w={0.32}
+            h={0.28}
+            r={0.14}
+            color={col}
+            position={[0, s === "bun" ? -0.36 : 0.16, 0.014]}
+          />
+        )}
+        {!underHat && hasRearPonytail && (
+          <group position={[0, -0.24, 0.014]}>
+            <Flat2DPart w={0.14} h={0.08} r={0.04} color="#C83E2B" outline={false} castShadow={false} position={[0, 0.06, 0.004]} />
+            <Flat2DPart w={0.24} h={0.54 * len} r={0.11} color={col} position={[0, -0.22 * len, 0]} />
+          </group>
+        )}
+      </group>
+    );
+  }
+
   return (
-    <group position={[0, 0.78, 0.024]}>
+    <group position={[0, 0.78, 0.024]} scale={[view === "left" ? -1 : 1, 1, 1]}>
       {s === "long" && (
         <>
           <Shape2DPart shape={makeLongFlowingHairShape(len, false)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
@@ -1000,7 +1036,9 @@ export const DynamicHairLayer: React.FC<{
 export const DynamicHeadwearLayer: React.FC<{
   headwear: NonNullable<CharacterAppearanceSpec["headwear"]>;
   fallbackColor: string;
-}> = ({ headwear, fallbackColor }) => {
+  /** Active 4-direction profile view ("front" | "left" | "right" | "back"). */
+  view?: CharacterProfileView;
+}> = ({ headwear, fallbackColor, view = "front" }) => {
   const s = headwear.style;
   if (s === "none") return null;
   const col = headwear.color ?? fallbackColor;
@@ -1014,8 +1052,17 @@ export const DynamicHeadwearLayer: React.FC<{
   const kabutoHorn = useMemo(() => makeCrescentHornShape(), []);
   const kabutoShikoro = useMemo(() => makeKabutoShikoroShape(), []);
 
+  if (view === "back" && (s === "cap" || s === "visor-helmet" || s === "cyber-visor")) {
+    return (
+      <group position={[0, 0.78, 0.04]}>
+        <Flat2DPart w={0.86} h={0.34} r={0.17} color={col} position={[0, 0.04, 0.008]} />
+        <Flat2DPart w={0.28} h={0.07} r={0.03} color={trim} outline={false} castShadow={false} position={[0, -0.08, 0.014]} />
+      </group>
+    );
+  }
+
   return (
-    <group position={[0, 0.78, 0.04]}>
+    <group position={[0, 0.78, 0.04]} scale={[view === "left" ? -1 : 1, 1, 1]}>
       {s === "morion" && (
         <>
           {/* True 16th-c. Spanish steel morion: plume + crescent comb crest + domed skull + swept boat-brim (non-overlapping Z planes, all ahead of hair) */}
@@ -1396,13 +1443,14 @@ const Cuirass2DPart: React.FC<{
 export const DynamicUpperClothingLayer: React.FC<{
   upper: NonNullable<CharacterAppearanceSpec["upperClothing"]>;
   torsoW: number;
-}> = ({ upper, torsoW }) => {
+  view?: CharacterProfileView;
+}> = ({ upper, torsoW, view = "front" }) => {
   const s = upper.style;
   const sec = upper.secondaryColor ?? "#D8D2C5";
   const trim = upper.trimColor ?? "#E6B84C";
 
   return (
-    <group position={[0, 0, 0.008]}>
+    <group position={[0, 0, 0.008]} scale={[view === "left" ? -1 : 1, 1, 1]}>
       {s === "cuirass" && <Cuirass2DPart torsoW={torsoW} color={upper.color} trim={trim} />}
       {s === "samurai-do" && (
         <>
@@ -1592,7 +1640,8 @@ function makeCapeShape(torsoW: number): THREE.Shape {
 export const DynamicOuterwearLayer: React.FC<{
   outerwear: NonNullable<CharacterAppearanceSpec["outerwear"]>;
   torsoW: number;
-}> = ({ outerwear, torsoW }) => {
+  view?: CharacterProfileView;
+}> = ({ outerwear, torsoW, view = "front" }) => {
   const s = outerwear.style;
   if (s === "none") return null;
   const col = outerwear.color;
@@ -1600,9 +1649,9 @@ export const DynamicOuterwearLayer: React.FC<{
   const capeShape = useMemo(() => makeCapeShape(torsoW), [torsoW]);
 
   return (
-    <group>
+    <group scale={[view === "left" ? -1 : 1, 1, 1]}>
       {s === "cape" && (
-        <group position={[0, 0, -0.055]}>
+        <group position={[0, 0, view === "back" ? 0.026 : -0.055]}>
           <Shape2DPart shape={capeShape} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0, 0]} />
           {/* Subtle vertical fabric drape folds near the outer flare */}
           <mesh position={[-torsoW * 0.62, -0.36, 0.006]} rotation={[0, 0, -0.14]}>
@@ -1861,10 +1910,11 @@ export const DynamicLowerClothingLayer: React.FC<{
 export const DynamicAccessoriesLayer: React.FC<{
   accessories: CharacterAccessorySpec[];
   torsoW: number;
-}> = ({ accessories, torsoW }) => {
+  view?: CharacterProfileView;
+}> = ({ accessories, torsoW, view = "front" }) => {
   if (!accessories.length) return null;
   return (
-    <group position={[0, 0, 0.044]}>
+    <group position={[0, 0, 0.044]} scale={[view === "left" ? -1 : 1, 1, 1]}>
       {accessories.map((acc, idx) => {
         const col = acc.color ?? "#E6B84C";
         const accent = acc.accentColor ?? "#C83E2B";

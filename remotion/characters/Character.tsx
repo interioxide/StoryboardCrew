@@ -125,15 +125,14 @@ function renderMouthShape(shape: MouthShape | undefined, expression: CharacterSp
 
   switch (expression) {
     case "grin":
-      // Toothy closed-jaw grin: D-shaped smile, upper/lower teeth, curved bite line, tooth gaps, corner dimples.
+      // Clean expressive cartoon grin: uniform bold-ink D-smile, soft upper-lip shade, subtle bite seam, 3 light tooth hints, tucked dimples.
       return (
         <g>
           <path d="M91,109 Q110,114 129,109 Q125,133 110,133 Q95,133 91,109 Z" fill={OFF_WHITE} stroke={INK} strokeWidth={4.5} strokeLinejoin="round" />
-          <path d="M93,111 Q110,116 127,111" stroke="#E4DCCD" strokeWidth={3} fill="none" strokeLinecap="round" />
-          <path d="M93,119 Q110,126 127,119" stroke={INK} strokeWidth={2.6} fill="none" strokeLinecap="round" />
-          <path d="M101,113 L101,121 M110,114 L110,122.5 M119,113 L119,121" stroke="#BDB3A3" strokeWidth={1.6} strokeLinecap="round" />
-          <path d="M105,124 L105,130 M115,124 L115,130" stroke="#BDB3A3" strokeWidth={1.6} strokeLinecap="round" />
-          <path d="M87,106 Q86,110 88,113 M133,106 Q134,110 132,113" stroke={INK} strokeWidth={3} fill="none" strokeLinecap="round" />
+          <path d="M93,111.5 Q110,116 127,111.5" stroke="#EAE2D3" strokeWidth={2.8} fill="none" strokeLinecap="round" />
+          <path d="M95,121 Q110,126 125,121" stroke="#4A4540" strokeWidth={1.9} fill="none" strokeLinecap="round" />
+          <path d="M103,114 L103,121.5 M110,115 L110,122.5 M117,114 L117,121.5" stroke="#D2C9B8" strokeWidth={1.3} strokeLinecap="round" />
+          <path d="M88.5,107 Q87.5,110 89,112.5 M131.5,107 Q132.5,110 131,112.5" stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />
         </g>
       );
     case "happy":
@@ -289,8 +288,10 @@ function renderFace(
           <circle cx={125 + dartX} cy={91 + dartY} r={4} fill={INK} />
           <path d="M86,99 Q95,90 104,99 L104,101 L86,101 Z" fill={skinColor} />
           <path d="M116,99 Q125,90 134,99 L134,101 L116,101 Z" fill={skinColor} />
-          <path d="M87,98.5 Q95,91 103,98.5" stroke={INK} strokeWidth={3.5} fill="none" strokeLinecap="round" />
-          <path d="M117,98.5 Q125,91 133,98.5" stroke={INK} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+          <path d="M87,98.5 Q95,91 103,98.5" stroke={INK} strokeWidth={3.2} fill="none" strokeLinecap="round" />
+          <path d="M117,98.5 Q125,91 133,98.5" stroke={INK} strokeWidth={3.2} fill="none" strokeLinecap="round" />
+          <ellipse cx={89} cy={104} rx={5.5} ry={3.2} fill="#E89286" opacity={0.34} />
+          <ellipse cx={131} cy={104} rx={5.5} ry={3.2} fill="#E89286" opacity={0.34} />
         </>
       ) : expression === "laughing" ? (
         <>
