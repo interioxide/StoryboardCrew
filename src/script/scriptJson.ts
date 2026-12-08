@@ -11,6 +11,8 @@ export const ActorExpressionSchema = z.enum([
   "curious", "shocked", "mind_blown", "thinking", "smug", "laughing",
   "disgusted", "scared", "terrified", "sad", "crying", "suspicious", "sleepy", "excited", "deadpan",
   "eyes_closed", "dead", "shouting",
+  /** Wide closed-jaw smile showing both rows of teeth, cheeks squinting the eyes (cocky / cheeky / delighted). */
+  "grin",
 ]);
 
 export const ActorActionSchema = z.enum([
@@ -545,6 +547,8 @@ export const Camera3dSchema = z.enum([
   "snap-zoom", "crash-zoom", "zoom-out-shock", "dolly-zoom",
   "whip-pan", "whip-pan-right", "reaction-whip", "impact-shake",
   "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "window-push-through", "abyss-tilt-down",
+  /** Cinematic dive onto the story's object: focusSetPiece / focusDressing (or the followTarget without one). */
+  "object-dive",
   /** One continuous flight: rises off the current subject, travels over the set and lands framing `flyTo` (reference DNA). */
   "fly-between",
   "static",
@@ -557,8 +561,10 @@ export const Shot3dSchema = z.object({
   camera: Camera3dSchema,
   shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
   followTarget: z.string().min(1).max(32).optional(),
-  /** Named setPiece to frame (used by macro-prop-orbit and ground-skim). */
+  /** Named setPiece to frame (used by macro-prop-orbit, ground-skim and object-dive). */
   focusSetPiece: z.string().min(1).max(48).optional(),
+  /** Index into `dressing` of the item to frame (prop-ecu, object-dive). */
+  focusDressing: z.number().int().min(0).max(15).optional(),
   /** Push-in speed for dolly-in / low-angle-push / close-up-push: "steady" (default) or "payoff" (the final reveal push). */
   pushSpeed: z.enum(["steady", "payoff"]).optional(),
   /** Continuous virtual-drone swoop: smoothly glide from the previous shot's camera pose instead of hard-cutting. */
@@ -674,6 +680,48 @@ export const CrowdSchema = z.object({
   cheerAtPct: z.number().min(0).max(1).optional(),
 });
 
+/** Styles of the "zoom in so the viewer can read it" document beat (reference Short jpFJ8Z_F-qU). */
+export const DOC_REVEAL_STYLES = ["push-read", "raise-unroll", "quill-macro"] as const;
+export const DOC_KINDS = ["scroll", "paper", "letter", "newspaper", "contract", "ledger", "telegram", "phone", "id-card", "receipt"] as const;
+
+/** A word-timed beat inside a document reveal (resolved from atWord to atPct at plan time). */
+const docTimed = {
+  atWord: z.number().int().min(0).optional(),
+  atPct: z.number().min(0).max(1).optional(),
+};
+
+/**
+ * In-world document the camera reads: a real 3D paper/scroll with legible text that fills the frame
+ * above the captions, lines written on the words that say them, and an optional stamp slam.
+ */
+export const DocRevealSchema = z.object({
+  ...docTimed,
+  style: z.enum(DOC_REVEAL_STYLES).default("push-read"),
+  /** Character id/role holding the document (raise/push start from their hand); omitted = no holder. */
+  holder: z.string().min(1).max(32).optional(),
+  kind: z.enum(DOC_KINDS).default("paper"),
+  title: z.string().min(1).max(28),
+  /** Small set-in-type line under the title (texture, not read aloud). */
+  smallPrint: z.string().min(1).max(60).optional(),
+  /**
+   * Up to 4 big key lines, each optionally appearing on its word; `hand` = handwritten.
+   * On a `phone` each line is a chat bubble that pops in; `me: true` = sent by the holder (right, blue).
+   */
+  lines: z.array(z.object({
+    ...docTimed,
+    text: z.string().min(1).max(28),
+    hand: z.boolean().optional(),
+    me: z.boolean().optional(),
+  })).min(1).max(4),
+  /** Rubber/wax stamp that slams onto the paper on its word. */
+  stamp: z.object({ ...docTimed, text: z.string().min(1).max(14), color: hexColor.optional() }).optional(),
+  /** Crossed-out text with its correction (e.g. "40 coins" -> "400 coins!"). */
+  strike: z.object({ text: z.string().min(1).max(24), replace: z.string().min(1).max(24).optional() }).optional(),
+  /** Seconds the document holds readable after it lands (at least the reading time; 0.8-4). */
+  holdS: z.number().min(0.8).max(4).optional(),
+});
+export type DocRevealSpec = z.infer<typeof DocRevealSchema>;
+
 export const Scene3dSchema = z.object({
   ground: GroundModuleSchema.optional(),
   water: WaterModuleSchema.optional(),
@@ -725,6 +773,8 @@ export const Scene3dSchema = z.object({
   }).optional(),
   /** Up to 10 world-space 3D visual effects (explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti). */
   vfx: z.array(Vfx3dSchema).max(10).optional(),
+  /** Zoom-to-read document beat: a legible in-world document filling the frame above the captions. */
+  docReveal: DocRevealSchema.optional(),
   accentColor: hexColor.optional(),
   /** Optional dynamic environment palette overrides (sky, ground, fog, walls, water) for any era or region. */
   envPalette: EnvPaletteSchema.optional(),

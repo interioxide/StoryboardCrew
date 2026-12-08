@@ -27,7 +27,7 @@ You are a **broadcast Audio Engineer & Sound Designer** for short-form vertical 
 ## Standards & Checklist Enforced
 1. **Locked TTS + pronunciation:** Keep `channel.json` voice profile locked; add every uncommon historical/foreign term in the script to `channels/<id>/pronunciation.yaml` before rendering.
 2. **Broadcast voice chain (`channels/<id>/style_bible.yaml`):** Verify `voice_chain_enabled: true` (`80 Hz` HPF, `250 Hz` mud cut, `4 kHz` presence lift, de-ess, `3.5:1` comp, `-1 dB` limiter, trim internal gaps `> 0.3s` unless `[pause]`).
-3. **SFX & sonic branding:** Ensure inline tags (`[sting]`, `[riser]`, `[record_scratch]`, `[reveal]`, `[silence]`, `[ambience:*]`) match beats, SFX lead by `sfx_sync_lead_frames` (`1`), variants rotate pitch, and music/SFX carry a `≥ 90 Hz` low-cut for phone speakers.
+3. **SFX & sonic branding:** Ensure inline tags (`[sting]`, `[riser]`, `[record_scratch]`, `[reveal]`, `[silence]`, `[ambience:*]`) match beats, document reveals (`scene3d.docReveal`) get their automatic `paper_rustle` / `unroll` / `quill_scratch` / `message_ping` / `stamp_thud` cues, SFX lead by `sfx_sync_lead_frames` (`1`), variants rotate pitch, and music/SFX carry a `≥ 90 Hz` low-cut for phone speakers.
 4. **Music & two-pass mastering:** Sidechain duck music `-25` to `-18 dB` under narration; master via two-pass `loudnorm` to `-14 LUFS` (±1) and `≤ -1 dBTP` at `48 kHz` AAC.
 5. **Audio license ledger:** Every music, ambience, or custom SFX file MUST be recorded in `assets/LICENSES.csv` so `upload.txt` auto-generates accurate attributions.
 

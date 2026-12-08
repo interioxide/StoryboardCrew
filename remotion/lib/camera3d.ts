@@ -46,12 +46,14 @@ export type Camera3dOptions = {
   pushRate?: number;
   /** Eye-level moves keep the lens at or below this height (a low camera). */
   eyeLevel?: number;
-  /** Degrees added to the lens of character shots (not exact or aerial cameras). */
+  /** Degrees added to the lens of outdoor character shots (disabled indoors and on exact/aerial cameras). */
   fovWiden?: number;
   /** For "fly-between": world [x, z] the flight lands on. */
   flyTo?: [number, number];
   /** Never-still frame: the lens creeps toward its lookAt by this fraction of the distance per second (0.015 = 1.5%/s). */
   minDrift?: number;
+  /** For "object-dive" as a mid-scene cut: the previous shot's last pose, so the dive takes off from it without a jump. */
+  diveFrom?: Pick<Camera3dPose, "pos" | "lookAt" | "fov" | "roll">;
 };
 
 /**
@@ -77,6 +79,7 @@ const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-between",
   "pov", "top-down", "foreground-ots", "prop-ecu",
   "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
+  "object-dive",
 ]);
 
 /** High-altitude aerial cameras that preserve wide establishing framing instead of tight character auto-framing. */
@@ -97,6 +100,121 @@ const smootherstep = (t: number) => {
 const cinemaGlide = (p: number) => 0.3 * clamp01(p) + 0.7 * smootherstep(p);
 /** Near-constant speed with soft ends, for long steady pushes. */
 const steadyGlide = (p: number) => 0.75 * clamp01(p) + 0.25 * smootherstep(p);
+
+/** CSS-style cubic-bezier easing (x1, y1, x2, y2): time 0..1 -> progress 0..1, solved by Newton then bisection. */
+function cubicBezierEase(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
+  const bx = (u: number) => 3 * x1 * u * (1 - u) * (1 - u) + 3 * x2 * u * u * (1 - u) + u * u * u;
+  const by = (u: number) => 3 * y1 * u * (1 - u) * (1 - u) + 3 * y2 * u * u * (1 - u) + u * u * u;
+  const dbx = (u: number) => 3 * x1 * (1 - u) * (1 - u) + 6 * (x2 - x1) * u * (1 - u) + 3 * (1 - x2) * u * u;
+  return (t: number) => {
+    const x = clamp01(t);
+    if (x === 0 || x === 1) return x;
+    let u = x;
+    for (let i = 0; i < 8; i++) {
+      const d = dbx(u);
+      if (Math.abs(d) < 1e-6) break;
+      u = clamp01(u - (bx(u) - x) / d);
+    }
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 30 && Math.abs(bx(u) - x) > 1e-6; i++) {
+      if (bx(u) < x) lo = u;
+      else hi = u;
+      u = (lo + hi) / 2;
+    }
+    return by(u);
+  };
+}
+
+/** Share of an object-dive shot the plunge takes; the rest is a slow settling push on the object. */
+export const OBJECT_DIVE_PLUNGE = 0.78;
+/** Gentle lift-off, a long accelerating plunge and a soft feathered brake (no linear slide, no hard stop). */
+const objectDiveEase = cubicBezierEase(0.58, 0, 0.14, 1);
+let diveSpeedPeak = 0;
+
+/**
+ * Object-dive timing at shot progress `p`: `m` 0..1 along the flight path and `speed` 0..1 (relative to the
+ * fastest moment). Both are continuous, so the lens, speed lines and blur all breathe with the same motion.
+ */
+export function objectDiveTiming(p: number): { m: number; speed: number } {
+  if (!diveSpeedPeak) {
+    for (let i = 1; i < 400; i++) diveSpeedPeak = Math.max(diveSpeedPeak, (objectDiveEase((i + 1) / 400) - objectDiveEase((i - 1) / 400)) * 200);
+  }
+  const u = clamp01(p / OBJECT_DIVE_PLUNGE);
+  const h = 0.004;
+  const v = u >= 1 ? 0 : (objectDiveEase(Math.min(1, u + h)) - objectDiveEase(Math.max(0, u - h))) / (Math.min(1, u + h) - Math.max(0, u - h));
+  return { m: objectDiveEase(u), speed: Math.max(0, Math.min(1, v / diveSpeedPeak)) };
+}
+
+type V3 = [number, number, number];
+const v3add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const v3sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const v3mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const v3lerp = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const bezier3 = (a: V3, b: V3, c: V3, d: V3, t: number): V3 => {
+  const u = 1 - t;
+  return [0, 1, 2].map(i => u * u * u * a[i]! + 3 * u * u * t * b[i]! + 3 * u * t * t * c[i]! + t * t * t * d[i]!) as V3;
+};
+
+/**
+ * Object dive flight: from high above the set (or from the previous shot's lens) along one cubic Bézier arc that
+ * floats, plunges steeply and pulls out level in front of the object, ending sized to it. Pure; exported for tests.
+ */
+export function objectDivePose(
+  p: number,
+  focus: { point: V3; size: number; rotY: number },
+  o: { portrait: boolean; landscape: boolean; indoor: boolean; subject: V3; shot?: Scene3dSpec["shot"]; from?: Camera3dOptions["diveFrom"]; fovAdjust: number },
+): { pos: V3; lookAt: V3; fov: number; roll: number } {
+  const { m, speed } = objectDiveTiming(p);
+  const f = focus.point;
+  const size = Math.max(0.3, focus.size);
+  const endFov = 38;
+  // Landing distance: the object fills ~70 % of a portrait frame's width (55 % of a landscape frame's height).
+  const tanHalf = Math.tan(((endFov + o.fovAdjust) * Math.PI) / 360);
+  const fit = o.portrait ? size / (0.7 * 2 * tanHalf * (9 / 16)) : size / (0.55 * 2 * tanHalf);
+  const shotK = o.shot === "ECU" ? 0.7 : o.shot === "CU" ? 0.85 : o.shot === "WIDE" ? 1.45 : 1;
+  // Small tabletop objects land from higher up, looking down over chair backs and desk edges in front of them.
+  const small = clamp01((1.2 - size) / 0.8);
+  const d = Math.max(1.1 + small * 0.5, fit * shotK);
+  const front: V3 = [Math.sin(focus.rotY), 0, Math.cos(focus.rotY)];
+  const el = 0.32 + small * 0.62;
+  const E: V3 = v3add(f, v3add(v3mul(front, d * Math.cos(el)), [0, d * Math.sin(el), 0]));
+  let S: V3, L0: V3, fov0: number, roll0: number;
+  if (o.from) {
+    S = o.from.pos as V3;
+    L0 = o.from.lookAt as V3;
+    fov0 = o.from.fov - o.fovAdjust;
+    roll0 = o.from.roll;
+  } else {
+    // High and off to one side, looking across the set toward the object: an establishing view to dive out of.
+    const yaw0 = focus.rotY + 0.5;
+    const back = o.indoor ? d * 1.6 + 4.2 : d * 2.2 + 9.5;
+    const h = o.indoor ? 3.4 + size * 0.6 : 7.5 + size * 1.4;
+    S = [f[0] + Math.sin(yaw0) * back, f[1] + h, f[2] + Math.cos(yaw0) * back];
+    L0 = [(f[0] + o.subject[0]) / 2, Math.max(0, f[1] - 0.9), (f[2] + o.subject[2]) / 2];
+    fov0 = 54;
+    roll0 = 0;
+  }
+  const span = Math.hypot(...v3sub(E, S)) || 1;
+  const toward = v3mul(v3sub(E, S), 1 / span);
+  // C1 floats forward (rising first when taking off from an eye-level shot); C2 sits above the landing so the
+  // last stretch is a steep plunge that pulls out level in front of the object.
+  const C1: V3 = v3add(v3add(S, v3mul(toward, span * 0.22)), [0, o.from ? Math.max(1.2, span * 0.18) : span * 0.05, 0]);
+  const C2: V3 = v3add(E, v3add(v3mul(front, d * 0.7), [0, d * 0.9 + span * 0.22, 0]));
+  let pos = bezier3(S, C1, C2, E, m);
+  // After the plunge the lens keeps creeping in (7 %) so the landing never freezes.
+  const creep = 1 - 0.07 * smootherstep((p - 0.5) / 0.5);
+  pos = v3add(f, v3mul(v3sub(pos, f), creep));
+  pos = [pos[0], Math.max(0.4, pos[1]), pos[2]];
+  const aim = smootherstep(clamp01(m / 0.6));
+  const lookAt = v3lerp(L0, f, aim);
+  // The lens narrows on its own gentle S-curve (softer than the flight) and opens a touch with speed (the rush).
+  const lens = smootherstep(clamp01(p / OBJECT_DIVE_PLUNGE));
+  const fov = fov0 + (endFov - fov0) * lens + 3 * speed * (1 - m);
+  // Bank into the arc's side; it rises and falls with the speed, so it never snaps.
+  const side = Math.sign((S[0] - f[0]) * front[2] - (S[2] - f[2]) * front[0]) || 1;
+  const roll = roll0 * (1 - m) + 0.05 * speed * side;
+  return { pos, lookAt, fov, roll };
+}
 /**
  * Camera-to-subject distance along a push: the subject grows by `rate` per second (linear in size), from `d0`.
  * Travel = d0 − d0 / (1 + rate × seconds), covered with a steady ease.
@@ -591,6 +709,21 @@ export function camera3dPose(
       roll = -0.045 * Math.sin(p * Math.PI);
       break;
     }
+    case "object-dive": {
+      // Dive to the story's object (a named setPiece / dressing item), or onto the followTarget without one.
+      const focus = opts.focusPoint
+        ? { point: opts.focusPoint, size: opts.focusSize ?? 1, rotY: opts.focusRotY ?? 0 }
+        : { point: [tx, ty + 1.7, tz] as [number, number, number], size: 2.6, rotY: 0 };
+      const dv = objectDivePose(p, focus, {
+        portrait, landscape, indoor: opts.backWallZ !== undefined, subject: [cx, 0, cz], shot: opts.shot, fovAdjust,
+        ...(opts.diveFrom ? { from: opts.diveFrom } : {}),
+      });
+      pos = dv.pos;
+      lookAt = dv.lookAt;
+      fov = dv.fov;
+      roll = dv.roll;
+      break;
+    }
     case "fly-in-arrive": {
       // Speed-ramped aerial rush that accelerates across the scene and smoothly brakes into hero MS framing.
       const ramp = speedRamp(p);
@@ -647,8 +780,9 @@ export function camera3dPose(
   const aerial = AERIAL_CAMERAS.has(camera);
   // Low camera: eye-level moves sit at chest height and look slightly up at the characters.
   if (opts.eyeLevel !== undefined && EYE_LEVEL.has(camera) && pos[1] > opts.eyeLevel) pos = [pos[0], opts.eyeLevel, pos[2]];
-  // Wider lens on character shots (the framing below moves the camera in to keep the shot size).
-  if (opts.fovWiden && !exact && !aerial) fov += opts.fovWiden;
+  // Wider lens on outdoor character shots only (indoor rooms keep a normal, flatter focal length).
+  const indoor = opts.backWallZ !== undefined;
+  if (opts.fovWiden && !exact && !aerial && !indoor) fov += opts.fovWiden;
   const shotAdj = opts.shot && !exact ? SHOT_ADJUST[opts.shot] : { distScale: 1, fovDelta: 0 };
   const combinedDist = exact ? 1 : portraitDistScale * shotAdj.distScale;
   if (portraitLookYOffset !== 0 && !aerial && !exact) {
@@ -736,7 +870,8 @@ export function camera3dPose(
   }
 
   // Subtle deterministic organic handheld camera breathing (gimbal-stabilized body float).
-  const handheldAmt = opts.handheld ?? (camera === "static" ? 0 : 0.35);
+  // A dive is a stabilised flight: only a trace of handheld float.
+  const handheldAmt = (opts.handheld ?? (camera === "static" ? 0 : 0.35)) * (camera === "object-dive" ? 0.3 : 1);
   if (handheldAmt > 0) {
     const tH = tSec + seedPhase(opts.seed);
     const hx = (Math.sin(tH * 0.73) * 0.08 + Math.cos(tH * 1.31) * 0.04) * handheldAmt;
@@ -771,6 +906,8 @@ export type ActiveShot = {
   shot?: Scene3dSpec["shot"];
   followTarget?: string;
   focusSetPiece?: string;
+  /** Index into `dressing` of the item framed (prop-ecu, object-dive). */
+  focusDressing?: number;
   pushSpeed?: "steady" | "payoff";
   /** Smooth virtual-drone swoop from the previous shot's camera pose instead of a hard cut. */
   smooth?: boolean;
@@ -859,15 +996,18 @@ export function setPieceFocus(
  * The shot in effect at scene progress `pct`: the opening `camera` until the first cut, then each of
  * `shots` (sorted by atPct; atWord is resolved to atPct by the render plan, unresolved counts as 0).
  */
-export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed" | "flyTo">, pct: number): ActiveShot {
+export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">, pct: number): ActiveShot {
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}), pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
       followTarget: c.followTarget ?? scene3d.followTarget,
-      focusSetPiece: c.focusSetPiece ?? scene3d.focusSetPiece,
+      // A cut that names its own object frames only that; otherwise it inherits the scene's.
+      ...(c.focusSetPiece !== undefined || c.focusDressing !== undefined
+        ? { focusSetPiece: c.focusSetPiece, ...(c.focusDressing !== undefined ? { focusDressing: c.focusDressing } : {}) }
+        : { focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}) }),
       pushSpeed: c.pushSpeed,
       smooth: c.smooth,
       ...(c.flyTo ? { flyTo: c.flyTo } : {}),
@@ -883,18 +1023,21 @@ export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "follo
 
 /** Returns the shot immediately preceding `activeIndex` (used for smooth virtual-drone swoops). */
 export function previousShot(
-  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "shots" | "pushSpeed" | "flyTo">,
+  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">,
   activeIndex: number,
 ): ActiveShot | undefined {
   if (activeIndex <= 0) return undefined;
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}), pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
       followTarget: c.followTarget ?? scene3d.followTarget,
-      focusSetPiece: c.focusSetPiece ?? scene3d.focusSetPiece,
+      // A cut that names its own object frames only that; otherwise it inherits the scene's.
+      ...(c.focusSetPiece !== undefined || c.focusDressing !== undefined
+        ? { focusSetPiece: c.focusSetPiece, ...(c.focusDressing !== undefined ? { focusDressing: c.focusDressing } : {}) }
+        : { focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}) }),
       pushSpeed: c.pushSpeed,
       smooth: c.smooth,
       ...(c.flyTo ? { flyTo: c.flyTo } : {}),

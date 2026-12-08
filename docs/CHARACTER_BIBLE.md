@@ -21,7 +21,7 @@
 - **Core Flaw:** Gets overly excited about tiny weird details and occasionally over-dramatizes mundane objects (which makes deadpan punchlines land harder).
 - **Relationship to Viewer:** Conspiratorial friend leaning in (`[whisper]`, `[point_viewer]`), never a lecturing professor.
 - **Catchphrase (use sparingly — 0–1× per video):** `TODO(Mac)` *(configured in `channels/<id>/channel.json`)*
-- **Signature Gesture:** `point_up` or `think_chin` right before a twist, snapping into `mind_blown` or `smug` on the payoff.
+- **Signature Gesture:** `point_up` or `think_chin` right before a twist, snapping into `mind_blown`, `smug` or a toothy `grin` on the payoff.
 
 ## Humor Style & Recurring Gags
 - **Humor Style:** Dry visual irony — saying a calm line while the background or prop escalates absurdly; fast `[record_scratch]` cuts on broken assumptions.
@@ -36,3 +36,12 @@
 ## Costume & Representation Standards
 - Era accessories (`helmet`, `toga`, `crown`, `explorer_hat`, `labcoat`, `armor`) attach via `config/rig.json` `costumes` slots without erasing the host's base silhouette.
 - **Zero stereotypes:** Costumes must reflect authentic historical artifacts from `research.md` (`## Visual cues`) and never use reductive caricatures.
+
+## Seated legs
+
+A sitter facing the camera is drawn like a real person on a chair: the thighs lie flat along the seat from the hips to
+the knees, and the shins hang from the knees in front of the seat's front edge down to the shoes. The knee is the
+front of the thigh and the top of the shin (with a soft fold shade under it), never a separate round cap. A
+`seated_perch` sitter's dangling legs also hang in front of the seat. The layout lives in `seatedLegLayout`
+(`remotion/lib/actor3d.ts`) and is matched to the `chair` seat height; place the sitter at the chair's `x` and 0.21 in
+front of its `z` (validation warns otherwise).

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { actorKey, computeNeighborClearance, computeSocialContext, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
 import { collectSceneObstacles, resolveCharacterObstacles } from "../lib/obstacles3d";
-import { activeShot, blendCameraPoses, carryShift, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot } from "../lib/camera3d";
+import { activeShot, blendCameraPoses, carryShift, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, objectDiveTiming, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "../lib/camera3d";
 import { ScreenMotionFx } from "../fx/ScreenMotionFx";
 import { screenDiveBlurPx } from "../lib/screenMotion";
 import { Environment3D } from "./Environments";
@@ -22,18 +22,29 @@ import { slowmoFrame } from "../lib/slowmo";
 import { Crowd3D } from "./Crowd3D";
 import { Dressing } from "./dressing";
 import { blendLightMood, moodFor } from "../lib/lighting";
-import { DRESSING_FOOTPRINT, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
+import { DRESSING_FOOTPRINT, layoutDressing, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
 
 /** An MS on a followTarget frames characters within this many world units of it. */
 const MS_NEIGHBOUR_RADIUS = 2.5;
 import { Character2D3D } from "./Character2D3D";
+import { DocReveal3D, docLook, docTint } from "./Document3D";
+import { docStateAt, docTimeline, holderHandPoint, pushedPose, READ_DISTANCE, type DocRevealConfig } from "../lib/docReveal";
+import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
+import { LAYOUT } from "../theme";
+
+/** Document-reveal settings when the caller passes none (9:16 caption band). */
+const DEFAULT_DOC_CFG: DocRevealConfig = {
+  ...DEFAULT_STYLE_BIBLE.document_reveal,
+  captionTopPct: LAYOUT.captions.top / DEFAULT_STYLE_BIBLE.canvas.height,
+  safeTopPct: DEFAULT_STYLE_BIBLE.safe_zones.top,
+};
 
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
 const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
   "fly-between",
   "top-down", "birds-eye", "prop-ecu", "pov",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
-  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "abyss-tilt-down",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "abyss-tilt-down", "object-dive",
 ]);
 
 /** High-altitude aerial/drone cameras that populate surrounding terrain/community so wide frames never show empty ground. */
@@ -51,6 +62,7 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "side-track",
   "close-up-push",
   "aerial-dive",
+  "object-dive",
   "two-shot",
   "pov",
   "top-down",
@@ -121,12 +133,22 @@ export type Scene3DProps = {
   };
   /** Cinematic post FX from style_bible render_flags (depth of field, bloom); omitted = off. */
   postFx?: { depthOfField: boolean; dofStrength: number; bloom: boolean; bloomStrength: number; bloomThreshold?: number; practicalGlow?: number };
+  /** Zoom-to-read document settings (style bible document_reveal + the caption band and top UI band). */
+  docRevealStyle?: DocRevealConfig;
 };
+
+/** The scene with its dressing laid out physically and seated characters carried with moved furniture (layoutDressing). */
+export function withResolvedDressing(scene3d: Scene3dSpec, characters: CharacterSpec[]): { scene3d: Scene3dSpec; characters: CharacterSpec[] } {
+  if (!scene3d.dressing?.length) return { scene3d, characters };
+  return layoutDressing(scene3d, characters, collectSceneObstacles({ ...scene3d, dressing: [] }, 0));
+}
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 export const Scene3D: React.FC<Scene3DProps> = ({
-  scene3d, characters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, postFx,
+  scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, postFx, docRevealStyle,
 }) => {
+  // Physical set layout: furniture never interpenetrates (or sinks into set pieces/props), and what rests on it sits on top.
+  const { scene3d, characters } = useMemo(() => withResolvedDressing(authoredScene3d, authoredCharacters), [authoredScene3d, authoredCharacters]);
   const rawFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const sceneFrame = staticMode ? Math.max(revealAt + 20, 30) : rawFrame;
@@ -147,8 +169,26 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     sceneObstacles,
   );
 
+  // Zoom-to-read document beat: timeline, holder, and the holder raising it (raise-unroll).
+  const docSpec = staticMode ? undefined : scene3d.docReveal;
+  const docCfg = docRevealStyle ?? DEFAULT_DOC_CFG;
+  const docTl = docSpec ? docTimeline(docSpec, durationFrames, fps, docCfg) : undefined;
+  const docState = docSpec && docTl ? docStateAt(docTl, docSpec, sceneFrame, fps) : undefined;
+  const docHolderIdx = docSpec?.holder ? characters.findIndex(c => c.id === docSpec.holder || c.role === docSpec.holder) : -1;
+  if (docSpec?.style === "raise-unroll" && docTl && docHolderIdx >= 0) {
+    const raiseF = docTl.startF - 8;
+    if (sceneFrame >= raiseF && sceneFrame < docTl.endF) {
+      const st = actorStates[docHolderIdx]!;
+      const t = Math.min(1, (sceneFrame - raiseF) / 8);
+      actorStates[docHolderIdx] = { ...st, prevAction: st.action, action: "hold_sign_up", actionBlend: t, actionT: t, bodyBlend: t };
+    }
+  }
+  const docHand = docHolderIdx >= 0
+    ? holderHandPoint(actorStates[docHolderIdx]!, characters[docHolderIdx]!.y, actorStates[docHolderIdx]!.facing === "left" ? -1 : 1, docSpec?.style === "raise-unroll")
+    : undefined;
+
   /** Camera pose for one shot at a scene frame; characters run on the scene clock, the move on the shot's. */
-  const shotPose = (sh: ActiveShot, sf: number) => {
+  const shotPose = (sh: ActiveShot, sf: number): { pose: Camera3dPose; target: CharacterSpec | undefined; subject: [number, number, number] | undefined; impactJolt: number } => {
     const startF = Math.round(sh.startPct * (durationFrames - 1));
     const endF = Math.round(sh.endPct * (durationFrames - 1));
     const states = sf === sceneFrame
@@ -181,8 +221,8 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       }
     }
     // prop-ecu frames a dressing item; macro-prop-orbit / ground-skim / projectile-track can frame a named setPiece.
-    const focusItem = sh.camera === "prop-ecu" && scene3d.focusDressing !== undefined ? scene3d.dressing?.[scene3d.focusDressing] : undefined;
-    const focus = (sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive") && sh.focusSetPiece
+    const focusItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusDressing !== undefined ? scene3d.dressing?.[sh.focusDressing] : undefined;
+    const focus = (sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
       ? setPieceFocus(scene3d.setPieces, sh.focusSetPiece, sf / Math.max(1, fps))
       : focusItem
         ? (() => {
@@ -222,6 +262,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           return Math.max(maxJ, Math.exp(-dt * 7.5) * Math.min(1, (v.scale ?? 1) * 0.85));
         }, 0)
       : 0;
+    // A dive cut mid-scene takes off from where the previous shot's lens ended (one unbroken flight).
+    const prevShot = sh.camera === "object-dive" && sh.index > 0 ? previousShot(scene3d, sh.index) : undefined;
+    const diveFrom = prevShot && !staticMode ? shotPose(prevShot, Math.max(0, startF - 1)).pose : undefined;
     const pose = camera3dPose(sh.camera, Math.max(0, sf - startF), Math.max(2, endF - startF + 1), revealAt, {
       orientation,
       targetPos,
@@ -236,13 +279,14 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       ...(cameraStyle ? {
         pushRate: cameraStyle.pushSpeedPctPerS[sh.pushSpeed === "payoff" ? 1 : 0] / 100,
         eyeLevel: cameraStyle.eyeLevelHeight,
-        fovWiden: cameraStyle.fovWidenDeg,
+        fovWiden: isIndoor ? 0 : cameraStyle.fovWidenDeg,
         ...(cameraStyle.minDriftPctPerS ? { minDrift: cameraStyle.minDriftPctPerS / 100 } : {}),
       } : {}),
       impactJolt,
       fps,
       ...(sh.flyTo ? { flyTo: sh.flyTo } : {}),
       ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
+      ...(diveFrom ? { diveFrom } : {}),
     });
     return { pose, target, subject: fit?.subject, impactJolt };
   };
@@ -277,7 +321,8 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const shotStartF = Math.round(active.startPct * (durationFrames - 1));
   const shotEndF = Math.round(active.endPct * (durationFrames - 1));
   const shotProgress = shotEndF <= shotStartF ? 0 : Math.max(0, Math.min(1, (sceneFrame - shotStartF) / (shotEndF - shotStartF)));
-  if (shouldSmoothSwoop(active.camera, active.smooth) && active.index > 0 && !staticMode) {
+  // An object dive already takes off from the previous lens, so it needs no extra swoop blend.
+  if (shouldSmoothSwoop(active.camera, active.smooth) && active.index > 0 && !staticMode && active.camera !== "object-dive") {
     const swoopFrames = Math.max(8, Math.round(fps * 0.45));
     const elapsedInShot = sceneFrame - shotStartF;
     if (elapsedInShot >= 0 && elapsedInShot < swoopFrames) {
@@ -299,6 +344,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     const ux = (dx / len) * shift, uy = (dy / len) * shift, uz = (dz / len) * shift;
     pose = { ...pose, pos: [pose.pos[0] + ux, pose.pos[1] + uy, pose.pos[2] + uz], lookAt: [pose.lookAt[0] + ux, pose.lookAt[1] + uy, pose.lookAt[2] + uz] };
   }
+  // push-read: the camera eases in toward the paper in the holder's hand, and back out as it leaves.
+  if (docSpec?.style === "push-read" && docState?.active && docHand) {
+    pose = pushedPose(pose, docHand, docState.push * (1 - docState.out));
+  }
+  const docReading = Boolean(docState?.active && docState.lift > 0.35 && docState.out < 0.6);
   const povHidden = active.camera === "pov" && !staticMode ? targetChar : undefined;
   const lieFlat = active.camera === "top-down" && !staticMode;
 
@@ -309,7 +359,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         ? "sepia(0.12) contrast(1.02) saturate(0.92)"
         : undefined;
 
-  const diveBlurPx = staticMode ? 0 : screenDiveBlurPx(active.camera, shotProgress);
+  const diveBlurPx = staticMode ? 0 : screenDiveBlurPx(active.camera, shotProgress, active.camera === "object-dive" ? objectDiveTiming(shotProgress).speed : 0);
   const stageFilter = [eraFilter, diveBlurPx > 0.15 ? `blur(${diveBlurPx.toFixed(2)}px)` : undefined].filter(Boolean).join(" ") || undefined;
 
   const hasAerialShot =
@@ -326,8 +376,8 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         <CameraRig pose={pose} />
         {postFx && !staticMode && (postFx.depthOfField || postFx.bloom) && (
           <PostFx
-            focusDistance={Math.hypot(pose.lookAt[0] - pose.pos[0], pose.lookAt[1] - pose.pos[1], pose.lookAt[2] - pose.pos[2])}
-            dof={postFx.depthOfField ? dofParams(active.shot, active.camera, postFx.dofStrength) : { enabled: false, aperture: 0, maxblur: 0 }}
+            focusDistance={docReading ? (docSpec?.style === "quill-macro" ? 0.75 : READ_DISTANCE) : Math.hypot(pose.lookAt[0] - pose.pos[0], pose.lookAt[1] - pose.pos[1], pose.lookAt[2] - pose.pos[2])}
+            dof={postFx.depthOfField ? dofParams(docReading ? "ECU" : active.shot, docReading ? "prop-ecu" : active.camera, postFx.dofStrength) : { enabled: false, aperture: 0, maxblur: 0 }}
             bloomStrength={postFx.bloom ? postFx.bloomStrength : 0}
             bloomThreshold={postFx.bloomThreshold ?? 0.97}
           />
@@ -367,6 +417,21 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         )}
         {scene3d.vfx && scene3d.vfx.length > 0 && (
           <Vfx3D vfx={scene3d.vfx} frame={worldFrame} durationFrames={durationFrames} />
+        )}
+        {docSpec && docTl && docState?.active && (
+          <DocReveal3D
+            spec={docSpec}
+            timeline={docTl}
+            state={docState}
+            pose={pose}
+            aspect={width / height}
+            cfg={docCfg}
+            {...(docHand ? { hand: docHand } : {})}
+            look={docLook(docSpec, scene3d.era, docCfg)}
+            tint={docTint(scene3d.lighting)}
+            frame={sceneFrame}
+            fps={fps}
+          />
         )}
         {characters.map((c, i) => {
           if (c === povHidden) return null;
@@ -412,6 +477,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               revealAt={revealAt}
               talking={isSpeaker ? talking : false}
               mouthShape={isSpeaker ? mouthShape : undefined}
+              {...(i === docHolderIdx && docSpec ? {
+                heldDoc: { spec: docSpec, look: docLook(docSpec, scene3d.era, docCfg), tint: docTint(scene3d.lighting) },
+                hideHeldProp: Boolean(docState?.active && (docSpec.style !== "push-read" || docState.lift > 0)),
+              } : {})}
             />
           );
         })}

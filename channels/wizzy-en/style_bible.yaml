@@ -62,6 +62,23 @@ camera:
   parallax_layers: [0.2, 0.5, 0.8, 1.0, 1.25]
   min_drift_pct_per_s: 2.5 # never-still frame: every shot creeps toward its subject at least this fast
 
+document_reveal: # zoom-to-read document beat (scene3d.docReveal), reference Short jpFJ8Z_F-qU
+  fill_width: 0.82 # fraction of frame width the document fills when read
+  center_y: 0.40 # document centre, fraction of frame height (stays above the caption band)
+  push_s: 1.0 # push-read: camera push toward the holder before the paper lifts
+  lift_s: 0.45 # hand -> read pose travel
+  unroll_s: 0.5 # raise-unroll: scroll unroll time
+  min_hold_s: 1.2
+  read_wps: 3.5 # reading speed that sizes the hold
+  max_lines: 4
+  max_line_chars: 22
+  min_text_height_pct: 3.2 # smallest key-line height on screen (% of frame height)
+  paper: "#EFE1C4" # parchment (ancient -> early-modern)
+  paper_modern: "#F4F1E8" # vintage / modern / futuristic paper
+  ink: "#2B1D12"
+  stamp: "#B91C1C"
+  max_per_video: 2 # keep it special
+
 pacing:
   visual_change_every_s: [1.5, 3]
   hook_s: 2

@@ -2,9 +2,13 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { aimGunPropTransform, billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, isSeatedAction, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
+import { GRIN_MOUTH_H, aimGunPropTransform, billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, isSeatedAction, seatedLegLayout, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
+import { useDocTextures } from "./Document3D";
+import type { DocLook } from "../lib/docTexture";
+import { DOC_ASPECT } from "../lib/docReveal";
+import type { DocRevealSpec } from "../../src/script/scriptJson.js";
 import { hoseLimbPoints } from "../lib/hoseLimb";
 import { ribbonStripGeometry } from "./ribbonCache";
 import {
@@ -448,8 +452,152 @@ function makeLowerLipShape(w: number, curve: number): THREE.Shape {
   return s;
 }
 
+/** A skin-coloured face patch lit exactly like the face parts (Flat2DPart's material), from any geometry. */
+const SkinPatch: React.FC<{ geometry: THREE.BufferGeometry; color: string; position: [number, number, number]; scale: [number, number, number] }> = ({ geometry, color, position, scale }) => {
+  const shading = React.useContext(ShadingContext);
+  const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
+  return (
+    <mesh geometry={geometry} position={position} scale={scale}>
+      <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} metalness={0.02} side={THREE.DoubleSide} />
+    </mesh>
+  );
+};
+
+const cheekCache = new Map<number, THREE.ShapeGeometry>();
+/** Cached cheek patch (unit width) at a depth rounded to 1/1000, with the squint crease's 0.035 rise. */
+function cheekGeometry(depth: number): THREE.ShapeGeometry {
+  const key = Math.round(depth * 1000);
+  let g = cheekCache.get(key);
+  if (!g) {
+    g = new THREE.ShapeGeometry(makeCheekShape(0.035, key / 1000));
+    cheekCache.set(key, g);
+  }
+  return g;
+}
+
+/** Cheek pushed up under a squinting eye: unit width (scale x per eye); `arch` = top-centre rise, `depth` below (head units). */
+function makeCheekShape(arch: number, depth: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.5, -depth);
+  s.lineTo(0.5, -depth);
+  s.lineTo(0.5, 0);
+  s.quadraticCurveTo(0, arch * 2, -0.5, 0);
+  s.closePath();
+  return s;
+}
+
+/**
+ * Grin mouth outline in mouth-local units: corners raised, a gently smiling top lip line and a deep rounded
+ * lower bowl (the classic cartoon "D" grin). Returns the top and bottom edge heights at x.
+ */
+export function grinEdges(w: number, h: number): { hw: number; cornerY: number; top: (x: number) => number; bottom: (x: number) => number } {
+  const hw = w / 2;
+  const cornerY = h * 0.3;
+  const topCtrl = h * 0.14;
+  const botCtrl = -h * 1.5;
+  const q = (ctrl: number) => (x: number) => {
+    const t = Math.max(0, Math.min(1, (x / hw + 1) / 2));
+    return (1 - t) * (1 - t) * cornerY + 2 * t * (1 - t) * ctrl + t * t * cornerY;
+  };
+  return { hw, cornerY, top: q(topCtrl), bottom: q(botCtrl) };
+}
+
+/** Closed shape between two edge functions across [-hw, hw] (sampled, so any pair of curves works). */
+function bandShape(hw: number, upper: (x: number) => number, lower: (x: number) => number, n = 18): THREE.Shape {
+  const s = new THREE.Shape();
+  for (let i = 0; i <= n; i++) {
+    const x = -hw + (2 * hw * i) / n;
+    if (i === 0) s.moveTo(x, upper(x));
+    else s.lineTo(x, upper(x));
+  }
+  for (let i = n; i >= 0; i--) {
+    const x = -hw + (2 * hw * i) / n;
+    s.lineTo(x, lower(x));
+  }
+  s.closePath();
+  return s;
+}
+
+const TEETH = "#FBF8F1";
+const TEETH_SHADE = "#E4DCCD";
+const TOOTH_GAP = "#BDB3A3";
+const MOUTH_DARK = "#5E1A1A";
+
+/**
+ * Toothy grin: ink-outlined "D" smile with upper and lower rows of teeth, a curved bite line, soft gum-line
+ * shading, tooth gaps that follow the curve, and dimple creases at the corners. `part` (0..~0.034) opens the
+ * jaw on talking syllables, showing the dark mouth between the rows.
+ */
+const GrinMouth2D: React.FC<{ w: number; h: number; part: number; outline: string }> = ({ w, h, part, outline }) => {
+  const geos = useMemo(() => {
+    const e = grinEdges(w, h);
+    const pad = 0.016;
+    const o = grinEdges(w + pad * 2, h + pad * 2);
+    const bite = (x: number) => e.top(x) + (e.bottom(x) - e.top(x)) * 0.47;
+    const upperLow = (x: number) => Math.min(e.top(x), bite(x) + part / 2);
+    const lowerTop = (x: number) => Math.max(e.bottom(x), bite(x) - part / 2);
+    const shade = (x: number) => e.top(x) - Math.min(0.016, (e.top(x) - e.bottom(x)) * 0.18);
+    const g = (s: THREE.Shape) => new THREE.ShapeGeometry(s);
+    return {
+      e,
+      outline: g(bandShape(o.hw, x => o.top(x) + pad * 0.2, x => o.bottom(x) + pad * 0.6)),
+      inside: g(bandShape(e.hw, e.top, e.bottom)),
+      upper: g(bandShape(e.hw, e.top, upperLow)),
+      lower: g(bandShape(e.hw, lowerTop, e.bottom)),
+      gum: g(bandShape(e.hw * 0.96, e.top, shade)),
+      bite: part < 0.004 ? g(bandShape(e.hw * 0.97, x => bite(x) + 0.0055, x => bite(x) - 0.0055)) : null,
+      bitePt: bite,
+      upperLow,
+      lowerTop,
+    };
+  }, [w, h, part]);
+  const { e } = geos;
+  // Tooth gaps: four in the upper row, three staggered in the lower row (shorter toward the corners).
+  const upperGaps = [-0.62, -0.22, 0.22, 0.62].map(f => f * e.hw);
+  const lowerGaps = [-0.44, 0, 0.44].map(f => f * e.hw);
+  const dimple = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(0.062, 0.03, 0.014)), []);
+  return (
+    <group position={[0, 0.2, 0.024]}>
+      <mesh geometry={geos.outline} position={[0, 0, -0.003]}>
+        <meshBasicMaterial color={outline} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={geos.inside} position={[0, 0, -0.002]}>
+        <meshBasicMaterial color={MOUTH_DARK} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={geos.upper}>
+        <meshBasicMaterial color={TEETH} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={geos.lower}>
+        <meshBasicMaterial color={TEETH} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={geos.gum} position={[0, 0, 0.001]}>
+        <meshBasicMaterial color={TEETH_SHADE} side={THREE.DoubleSide} />
+      </mesh>
+      {geos.bite && (
+        <mesh geometry={geos.bite} position={[0, 0, 0.002]}>
+          <meshBasicMaterial color={outline} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      {upperGaps.map(x => {
+        const top = e.top(x) - 0.004, bot = geos.upperLow(x) + 0.004;
+        return top - bot > 0.008 ? <Flat2DPart key={`u${x}`} w={0.007} h={top - bot} r={0.003} color={TOOTH_GAP} outline={false} castShadow={false} position={[x, (top + bot) / 2, 0.003]} /> : null;
+      })}
+      {lowerGaps.map(x => {
+        const top = geos.lowerTop(x) - 0.004, bot = e.bottom(x) + 0.006;
+        return top - bot > 0.008 ? <Flat2DPart key={`l${x}`} w={0.007} h={top - bot} r={0.003} color={TOOTH_GAP} outline={false} castShadow={false} position={[x, (top + bot) / 2, 0.003]} /> : null;
+      })}
+      {/* Dimple creases just outside the raised corners */}
+      {[-1, 1].map(side => (
+        <mesh key={side} geometry={dimple} position={[side * (e.hw + 0.03), e.cornerY - 0.004, 0.002]} rotation={[0, 0, side * 1.25]}>
+          <meshBasicMaterial color={outline} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+    </group>
+  );
+};
+
 const CurvedMouth2D: React.FC<{
-  mood: "neutral" | "smile" | "frown" | "open" | "grit";
+  mood: "neutral" | "smile" | "frown" | "open" | "grit" | "grin";
   w: number;
   h: number;
   open: boolean;
@@ -464,6 +612,10 @@ const CurvedMouth2D: React.FC<{
   const upperLipGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeUpperLipShape(w * 0.95, curve)) : null), [sculptedLips, w, curve]);
   const lowerLipGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeLowerLipShape(w * 0.95, curve)) : null), [sculptedLips, w, curve]);
   const creaseGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeCurvedMouthShape(w * 0.9, curve * 0.9, 0.011)) : null), [sculptedLips, w, curve]);
+
+  if (mood === "grin") {
+    return <GrinMouth2D w={w} h={Math.min(h, GRIN_MOUTH_H)} part={Math.max(0, h - GRIN_MOUTH_H)} outline={lipColor && sculptedLips ? shadeHex(lipColor, 0.55) : INK} />;
+  }
 
   if (mood === "grit") {
     // Signature RicksClips3000 clenched grit-teeth grid mouth for anger, fear, and physical strain.
@@ -574,7 +726,52 @@ const CurvedMouth2D: React.FC<{
   );
 };
 
-const HeldProp2D: React.FC<{ prop: CharacterSpec["prop"] }> = ({ prop }) => {
+/** Held document/scroll showing the scene's real document (same texture the camera reads later). */
+const HeldDocument: React.FC<{ doc: NonNullable<Character2D3DProps["heldDoc"]>; prop: "document" | "scroll" }> = ({ doc, prop }) => {
+  const tex = useDocTextures(doc.spec, doc.look);
+  const kind = doc.spec.kind;
+  const aspect = DOC_ASPECT[kind];
+  if (kind === "phone" || kind === "id-card" || kind === "receipt") {
+    // Hand-sized objects: a phone (dark body around the lit screen), a card, a curling receipt.
+    const w = kind === "phone" ? 0.15 : kind === "id-card" ? 0.24 : 0.2;
+    const h = w / aspect;
+    const phone = kind === "phone";
+    return (
+      <group position={[0.03, 0.04 + h / 2, 0]} rotation={[0, 0, phone ? -0.05 : -0.1]}>
+        <Flat2DPart w={phone ? w + 0.03 : w} h={phone ? h + 0.05 : h} r={phone ? 0.035 : 0.018} color={phone ? "#1E2128" : "#F7F4EC"} />
+        {tex && (
+          <mesh position={[0, 0, 0.012]}>
+            <planeGeometry args={[w * (phone ? 1 : 0.97), h * (phone ? 1 : 0.97)]} />
+            <meshBasicMaterial map={tex.full} color={phone ? "#E9E9E9" : doc.tint} toneMapped={false} transparent alphaTest={0.5} />
+          </mesh>
+        )}
+      </group>
+    );
+  }
+  const w = prop === "scroll" ? 0.36 : 0.34;
+  const h = w / aspect;
+  return (
+    <group position={[0.03, 0.06 + h / 2, 0]} rotation={[0, 0, -0.08]}>
+      <Flat2DPart w={w} h={h} r={0.01} color="#F7F4EC" />
+      {tex && (
+        <mesh position={[0, 0, 0.012]}>
+          <planeGeometry args={[w * 0.97, h * 0.97]} />
+          <meshBasicMaterial map={tex.full} color={doc.tint} toneMapped={false} />
+        </mesh>
+      )}
+      {prop === "scroll" && (
+        <>
+          <Flat2DPart w={w + 0.06} h={0.06} r={0.03} color="#D9C398" position={[0, h / 2, 0.016]} />
+          <Flat2DPart w={w + 0.06} h={0.06} r={0.03} color="#D9C398" position={[0, -h / 2, 0.016]} />
+        </>
+      )}
+    </group>
+  );
+};
+
+const HeldProp2D: React.FC<{ prop: CharacterSpec["prop"]; heldDoc?: Character2D3DProps["heldDoc"]; hidden?: boolean }> = ({ prop, heldDoc, hidden }) => {
+  if (hidden) return null;
+  if (heldDoc && (prop === "document" || prop === "scroll")) return <HeldDocument doc={heldDoc} prop={prop} />;
   if (prop === "none") return null;
   if (prop === "bandage") {
     // Clean, non-graphic white cloth hand wrap (zero blood/gore — policy-safe historical shorthand).
@@ -719,11 +916,15 @@ export type Character2D3DProps = {
   social?: ActorSocialContext;
   /** Obstacle-resolved actor state from Scene3D (prevents clipping through 3D props, setPieces, and dressing). */
   resolvedState?: Actor3dState;
+  /** The scene's zoom-to-read document, drawn on this character's held document/scroll. */
+  heldDoc?: { spec: DocRevealSpec; look: DocLook; tint: string };
+  /** Hide the held prop (the document has left the hand for the read pose). */
+  hideHeldProp?: boolean;
 };
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState,
+  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
@@ -731,10 +932,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const isDead = state.expression === "dead";
   const isLaughing = state.expression === "laughing";
   const laughEyeGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(0.145, 0.065, 0.028)), []);
+  /** Upward-arched lower-lid crease of the grin squint (unit width 0.15, scaled per eye). */
+  const grinLidGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(0.15, 0.07, 0.02)), []);
   const tSec = isDead ? 0 : frame / Math.max(1, fps);
   const keyId = actorId ?? spec.id ?? spec.role;
   const ap = spec.appearance;
-  const rightPropStyle = ap?.weaponOrProp ? ap.weaponOrProp.style : spec.prop;
+  const rightPropStyle = ap?.weaponOrProp && ap.weaponOrProp.style !== "none" ? ap.weaponOrProp.style : spec.prop;
   const leftPropStyle = ap?.offhand?.style;
   const pose = evaluateActorPose(state, tSec, talking && !isDead, mouthShape, reachDir, clearance, {
     actorId: keyId,
@@ -889,6 +1092,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const isHorizontal = state.action === "carried" || state.action === "lying";
   const isSeated = isSeatedAction(state.action);
   const useFrontSeatedLegs = isSeated && state.action !== "feet_on_desk" && state.action !== "seated_perch";
+  const seatedLegs = seatedLegLayout(pose.breathScaleY * body.height * pose.squashY, state.action);
   // Paper-cutout chair spin: the figure turns edge-on and flips through, ~1.3 turns per second.
   const spinScaleX = state.action === "spin_chair" ? (Math.abs(Math.cos((sceneFrame / Math.max(1, fps)) * 8.2)) < 0.12 ? 0.12 : Math.cos((sceneFrame / Math.max(1, fps)) * 8.2)) : 1;
   const baseElevation = spec.y ?? 0;
@@ -937,26 +1141,29 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         <group position={isHorizontal ? [1.15, 0, 0] : [0, 0, 0]} rotation={isHorizontal ? [0, 0, Math.PI / 2] : [0, 0, 0]}>
         {/* Legs — foreshortened forward-knee illustration when seated on a chair, or articulated HoseLimb legs when standing/perching */}
         <group
-          position={[0, useFrontSeatedLegs ? 0 : isSeated ? -0.12 : 0, useFrontSeatedLegs ? 0 : isSeated ? 0.05 : 0]}
+          position={[0, useFrontSeatedLegs ? 0 : isSeated ? -0.12 : 0, useFrontSeatedLegs ? 0 : state.action === "seated_perch" ? seatedLegs.kneeZ : isSeated ? 0.05 : 0]}
           scale={[1, useFrontSeatedLegs ? 1 : isSeated ? 0.9 : Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}
         >
           {useFrontSeatedLegs ? (
             <>
               {!(isPapal || isClergy || isRoyal || hideLegsForDynamicLower) && (
                 <>
-                  {/* Seated pelvis/thigh base resting solidly on the chair seat */}
+                  {/* Seated pelvis resting on the chair seat (inside it from the front; the thighs carry the legs forward) */}
                   <Flat2DPart w={0.56 * bodySX} h={0.22} r={0.09} color={trouserColor} position={[0.04 * turn, 0.67, 0.01]} />
                   {([-1, 1] as const).map((side) => {
                     const kx = side * 0.24 * bodySX + 0.05 * turn;
-                    const kneeY = state.action === "sit_shocked" ? 0.67 : 0.63;
+                    const L = seatedLegs;
+                    const shinH = L.shinTop - L.shinBottom;
                     return (
                       <group key={side}>
-                        {/* Vertical shin dropping cleanly from knee down to grounded shoe */}
-                        <Flat2DPart w={0.165} h={0.48} r={0.07} color={trouserColor} position={[kx, 0.35, 0.025]} />
-                        {/* Under-knee crease shadow separating bent thigh from vertical shin */}
-                        <Flat2DPart w={0.18} h={0.04} r={0.02} color={INK} outline={false} castShadow={false} position={[kx, kneeY - 0.105, 0.048]} />
-                        {/* Foreshortened forward-facing knee oval overlapping lap & shin */}
-                        <Flat2DPart w={0.23} h={0.21} r={0.1} color={trouserColor} position={[kx, kneeY, 0.062]} />
+                        {/* Thigh lying flat along the seat, hips → knee; its rounded front end is the knee */}
+                        <group position={[kx, L.thighY, L.kneeZ / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+                          <Flat2DPart w={L.thighW} h={L.kneeZ + 0.04} r={0.07} color={trouserColor} castShadow={false} />
+                        </group>
+                        {/* Shin hanging from the knee in front of the seat edge down to the shoe */}
+                        <Flat2DPart w={L.shinW} h={shinH} r={0.06} color={trouserColor} position={[kx, L.shinBottom + shinH / 2, L.kneeZ]} />
+                        {/* Soft fold shade just under the knee (no ink line, so the knee never reads as a ball) */}
+                        <Flat2DPart w={L.shinW - 0.03} h={0.05} r={0.025} color={shadeHex(trouserColor, 0.82)} outline={false} castShadow={false} position={[kx, L.shinTop - 0.06, L.kneeZ + 0.004]} />
                       </group>
                     );
                   })}
@@ -964,8 +1171,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               )}
               {([-1, 1] as const).map((side) => {
                 const fx = side * 0.24 * bodySX + 0.05 * turn + side * 0.015;
-                const fy = 0.075;
-                const shoeZ = 0.075;
+                const fy = seatedLegs.shoeY;
+                // Shoes sit under the knees; robed sitters (no drawn legs) keep them tucked at the hem.
+                const shoeZ = isPapal || isClergy || isRoyal || hideLegsForDynamicLower ? 0.075 : seatedLegs.shoeZ;
                 return (
                   <group key={side}>
                     {fwStyle === "barefoot" ? (
@@ -1239,7 +1447,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             )}
             <group position={[0, HAND_GRIP_OFFSET_Y, aimGun.active ? -0.002 : rightPropZ]} rotation={[0, 0, propCounterRot + pose.propLagRot]}>
               <group position={[rightGrip.dx, rightGrip.dy, 0]} scale={[aimGun.scaleX, 1, 1]}>
-                {ap?.weaponOrProp ? <DynamicWeaponLayer weapon={ap.weaponOrProp} isAiming={aimGun.active} frame={frame} fps={fps} /> : <HeldProp2D prop={spec.prop} />}
+                {ap?.weaponOrProp && ap.weaponOrProp.style !== "none" ? <DynamicWeaponLayer weapon={ap.weaponOrProp} isAiming={aimGun.active} frame={frame} fps={fps} /> : <HeldProp2D prop={spec.prop} {...(heldDoc ? { heldDoc } : {})} hidden={hideHeldProp} />}
               </group>
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
             </group>
@@ -1469,7 +1677,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const tremorX = isTerrified ? Math.sin(frame * 1.9 + ex * 5) * 0.008 : 0;
               const tremorY = isTerrified ? Math.cos(frame * 2.3 + ex * 3) * 0.006 : 0;
               const isHalfLidded = state.expression === "deadpan" || state.expression === "smug";
-              const baseLidFrac = blink ? 0 : wideEye ? 0.05 : isHalfLidded ? 0.4 : pose.browTilt > 0.1 ? 0.34 : 0.22;
+              // Grin: cheeks push the lower lids up into a happy squint (pupils still show).
+              const grinSquint = state.expression === "grin" && !blink ? Math.min(1, state.expressionBlend * 1.4) : 0;
+              const baseLidFrac = blink ? 0 : wideEye ? 0.05 : isHalfLidded ? 0.4 : grinSquint > 0 ? 0.12 : pose.browTilt > 0.1 ? 0.34 : 0.22;
               const lidFrac = blink ? 0 : Math.max(0, Math.min(0.48, baseLidFrac + lidBonus));
               const lidH = sclH * lidFrac;
               return (
@@ -1482,6 +1692,22 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   {isCrying && !blink && (
                     <Flat2DPart w={sclW * 0.85} h={0.028} r={0.014} color="#BAE6FD" outline={false} castShadow={false} position={[0, -sclH * 0.36, 0.009]} />
                   )}
+                  {grinSquint > 0 && (() => {
+                    // The cheek covers the bottom of the eye and its ink outline; the arched crease becomes the eye's lower edge.
+                    // Tight patch: from the crease down to just past the eye's ink outline (OUTLINE_PAD), no wider.
+                    const lowH = sclH * 0.36 * grinSquint;
+                    const creaseW = sclW + 0.03;
+                    const creaseY = -sclH / 2 + lowH;
+                    const depth = lowH + OUTLINE_PAD + 0.006;
+                    return (
+                      <>
+                        <SkinPatch geometry={cheekGeometry(depth)} color={skin} position={[0, creaseY, 0.01]} scale={[sclW + OUTLINE_PAD * 2 + 0.008, 1, 1]} />
+                        <mesh geometry={grinLidGeo} position={[0, creaseY, 0.012]} scale={[creaseW / 0.15, 1, 1]}>
+                          <meshBasicMaterial color={INK} side={THREE.DoubleSide} />
+                        </mesh>
+                      </>
+                    );
+                  })()}
                   {lidH > 0.01 && (
                     <>
                       <Flat2DPart w={sclW + 0.02} h={lidH} r={0.015} color={skin} outline={false} castShadow={false} position={[0, sclH / 2 - lidH / 2 + 0.01, 0.01]} />

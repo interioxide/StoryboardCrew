@@ -1,6 +1,7 @@
 import React from "react";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import { screenImpactFlashOpacity, screenSpeedLinesIntensity } from "../lib/screenMotion";
+import { objectDiveTiming } from "../lib/camera3d";
 
 /**
  * Zero-GPU-overhead SVG/CSS screen-space kinetic overlay:
@@ -18,7 +19,8 @@ export const ScreenMotionFx: React.FC<{
 }> = ({ width, height, frame, camera, shotProgress, impactJolt, staticMode = false }) => {
   if (staticMode) return null;
 
-  const speedIntensity = screenSpeedLinesIntensity(camera, shotProgress, impactJolt);
+  const diveSpeed = camera === "object-dive" ? objectDiveTiming(shotProgress).speed : 0;
+  const speedIntensity = screenSpeedLinesIntensity(camera, shotProgress, impactJolt, diveSpeed);
   const flashOpacity = screenImpactFlashOpacity(impactJolt);
 
   if (speedIntensity <= 0.02 && flashOpacity <= 0.01) return null;

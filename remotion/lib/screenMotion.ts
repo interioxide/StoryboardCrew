@@ -10,6 +10,7 @@ const HIGH_VELOCITY_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-in-arrive",
   "aerial-dive",
   "projectile-track",
+  "object-dive",
 ]);
 
 /**
@@ -20,6 +21,8 @@ export function screenSpeedLinesIntensity(
   camera: Scene3dSpec["camera"],
   shotProgress: number,
   impactJolt: number,
+  /** For "object-dive": the flight's speed 0..1 at this moment (objectDiveTiming in camera3d). */
+  diveSpeed = 0,
 ): number {
   let camIntensity = 0;
   if (HIGH_VELOCITY_CAMERAS.has(camera)) {
@@ -30,6 +33,9 @@ export function screenSpeedLinesIntensity(
       camIntensity = p < 0.35 ? Math.sin((p / 0.35) * Math.PI) * 0.65 : 0;
     } else if (camera === "aerial-dive") {
       camIntensity = p < 0.44 ? Math.sin((p / 0.44) * Math.PI) * 0.78 : 0;
+    } else if (camera === "object-dive") {
+      // Soft speed lines only through the fastest part of the plunge (they follow the flight's own speed).
+      camIntensity = diveSpeed > 0.45 ? ((diveSpeed - 0.45) / 0.55) * 0.42 : 0;
     } else if (camera === "projectile-track") {
       camIntensity = 0.52;
     } else {
@@ -45,9 +51,18 @@ export function screenSpeedLinesIntensity(
  * aerial dives (`aerial-dive`, `fly-in-arrive`). Peaks mid-dive and settles to 0
  * before landing on the hero so the character is razor-sharp.
  */
-export function screenDiveBlurPx(camera: Scene3dSpec["camera"], shotProgress: number): number {
-  if (camera !== "aerial-dive" && camera !== "fly-in-arrive") return 0;
+export function screenDiveBlurPx(
+  camera: Scene3dSpec["camera"],
+  shotProgress: number,
+  /** For "object-dive": the flight's speed 0..1 at this moment (objectDiveTiming in camera3d). */
+  diveSpeed = 0,
+): number {
   const p = Math.max(0, Math.min(1, shotProgress));
+  if (camera === "object-dive") {
+    // Light motion blur that rises and falls with the plunge's speed (0 at rest, so the landing is sharp).
+    return diveSpeed > 0.35 ? Math.pow((diveSpeed - 0.35) / 0.65, 1.5) * 3.2 : 0;
+  }
+  if (camera !== "aerial-dive" && camera !== "fly-in-arrive") return 0;
   if (camera === "aerial-dive") {
     if (p <= 0.04 || p >= 0.44) return 0;
     const u = (p - 0.04) / 0.40;

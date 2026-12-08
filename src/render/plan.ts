@@ -4,6 +4,7 @@ import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
 import { parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
+import { docTimeline } from "../../remotion/lib/docReveal.js";
 import { sfxForCameraMove } from "./sfx.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
@@ -154,6 +155,26 @@ function alignCashStackProps<T extends ScriptJson["scenes"][number]["scene3d"]>(
           }
     ),
   };
+}
+
+/** Fallback document-reveal timings when no style bible is loaded (matches the channel defaults). */
+const DEFAULT_DOC_REVEAL: StyleBible["document_reveal"] = {
+  fill_width: 0.82, center_y: 0.4, push_s: 1.0, lift_s: 0.45, unroll_s: 0.5, min_hold_s: 1.2, read_wps: 3.5,
+  max_lines: 4, max_line_chars: 22, min_text_height_pct: 3.2,
+  paper: "#EFE1C4", paper_modern: "#F4F1E8", ink: "#2B1D12", stamp: "#B91C1C", max_per_video: 2,
+};
+
+/** The document's holder carries it: a holder with no document/scroll prop gets the one matching the paper. */
+export function giveDocumentToHolder(characters: CharacterSpec[], doc: { holder?: string; kind: string } | undefined): CharacterSpec[] {
+  if (!doc?.holder) return characters;
+  const i = characters.findIndex(c => c.id === doc.holder || c.role === doc.holder);
+  if (i < 0) return characters;
+  const c = characters[i]!;
+  const weapon = c.appearance?.weaponOrProp;
+  if (c.prop === "document" || c.prop === "scroll" || (weapon && weapon.style !== "none")) return characters;
+  const out = characters.slice();
+  out[i] = { ...c, prop: doc.kind === "scroll" ? "scroll" : "document" };
+  return out;
 }
 
 /** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
@@ -348,7 +369,10 @@ export function buildPlan(
           script.hook.text,
         ),
       } : {}),
-      characters: resolveReactionTimes(expandGroupReactions(s.characters ?? [], s.groupReactions), a.words, durationFrames, FORMAT.fps),
+      characters: giveDocumentToHolder(
+        resolveReactionTimes(expandGroupReactions(s.characters ?? [], s.groupReactions), a.words, durationFrames, FORMAT.fps),
+        s.scene3d?.docReveal,
+      ),
       ...(s.camera ? { camera: s.camera } : {}),
       ...((s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
@@ -378,6 +402,21 @@ export function buildPlan(
       if (!shotSfx || sh.atPct === undefined) continue;
       const f = Math.max(0, start + Math.round(sh.atPct * Math.max(1, durationFrames - 1)) - sfxLead);
       if (Math.abs(f - lastCamFrame()) > 5) sfx.push({ name: shotSfx, frame: f });
+    }
+    // Document reveal: rustle as the paper lifts, unroll, quill scratch per written line, stamp thud.
+    const doc = plan.scene3d?.docReveal;
+    if (doc) {
+      const dr = styleBible?.document_reveal ?? DEFAULT_DOC_REVEAL;
+      const tl = docTimeline(doc, durationFrames, FORMAT.fps, { ...dr, captionTopPct: 0, safeTopPct: 0 });
+      const at = (f: number) => Math.max(0, start + f - sfxLead);
+      const phone = doc.kind === "phone";
+      if (doc.style !== "quill-macro" && !phone) sfx.push({ name: "paper_rustle", frame: at(tl.pushEndF) });
+      if (doc.style === "raise-unroll" && doc.kind === "scroll") sfx.push({ name: "unroll", frame: at(tl.landF) });
+      tl.lines.forEach((l, li) => {
+        if (phone) sfx.push({ name: "message_ping", frame: at(l.startF) });
+        else if (l.endF > l.startF && (doc.lines[li]?.hand ?? doc.style === "quill-macro")) sfx.push({ name: "quill_scratch", frame: at(l.startF) });
+      });
+      if (tl.stampF !== undefined) sfx.push({ name: "stamp_thud", frame: at(tl.stampF) });
     }
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
     (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));

@@ -3,6 +3,7 @@ import "@fontsource/nunito/800.css";
 import "@fontsource/nunito/900.css";
 import "@fontsource/montserrat/800.css";
 import "@fontsource/montserrat/900.css";
+import { loadDocFonts } from "./lib/docTexture";
 
 export const FONT = "Nunito, 'Arial Rounded MT Bold', sans-serif";
 export const FONT_FAMILY = "Nunito";
@@ -15,6 +16,8 @@ export const fontsReady: Promise<void> = Promise.all([
   document.fonts.load(`800 80px ${FONT_FAMILY}`),
   document.fonts.load(`900 60px ${CAPTION_FONT_FAMILY}`),
   document.fonts.load(`800 60px ${CAPTION_FONT_FAMILY}`),
+  // Document-reveal fonts load up front: a 3D canvas frame is drawn before a late font could arrive.
+  loadDocFonts(),
 ]).then(() => undefined, () => undefined);
 
 /** A lighter tint of a hex color, for soft shapes. */

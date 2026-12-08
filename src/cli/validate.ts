@@ -5,7 +5,7 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -202,6 +202,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
           ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera, transitions: styleBible.transitions, staging: styleBible.staging } : {}),
         })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
+        for (const w of docRevealWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
       }
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }

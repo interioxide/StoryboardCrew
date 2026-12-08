@@ -1,4 +1,4 @@
-import type { DressingItemSpec, DressingKind } from "../../src/script/scriptJson.js";
+import type { CharacterSpec, DressingItemSpec, DressingKind, Scene3dSpec } from "../../src/script/scriptJson.js";
 
 /** [width, height, depth] in world units at character scale (1 m ≈ 1.5 units). */
 export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> = {
@@ -52,4 +52,193 @@ export function surfaceHeightAt(items: Pick<DressingItemSpec, "kind" | "pos" | "
     if (Math.abs(lx) <= (w * sc) / 2 && Math.abs(lz) <= (dd * sc) / 2) top = Math.max(top, d.pos[1] + h * sc);
   }
   return top;
+}
+
+/** Ground footprint of an immovable obstacle (set-piece part, built-in prop) the layout keeps dressing out of. */
+export type FixedFootprint = { name: string; cx: number; cz: number; hx: number; hz: number; rotY: number };
+
+/** One automatic layout correction (reported by validation so the author can fix the script). */
+export type DressingMove = { index: number; kind: DressingKind; dx: number; dy: number; dz: number; reason: string };
+
+/** Items lower than this off the floor stand on it; higher non-wall items rest on furniture. */
+const FLOOR_Y = 0.3;
+/** Clear space left between two pieces of furniture after separating them. */
+const FURNITURE_GAP = 0.06;
+/** Furniture with a top that small things rest on. */
+const SURFACES = new Set<DressingKind>(["desk", "counter", "nightstand", "crate", "bed", "bookshelf", "fridge", "trash-can"]);
+/** Wall-type items that may also stand propped on a surface (a note on a desk); other wall items stay on walls. */
+const PROPPABLE_WALL = new Set<DressingKind>(["sticky-note"]);
+/** Flat floor coverings: furniture stands on them, they never collide. */
+const FLAT = new Set<DressingKind>(["rug"]);
+
+type Box = { cx: number; cz: number; hx: number; hz: number; rotY: number };
+
+function boxOf(d: Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">): Box {
+  const [w, , dd] = DRESSING_FOOTPRINT[d.kind];
+  const sc = d.scale ?? 1;
+  return { cx: d.pos[0], cz: d.pos[2], hx: (w * sc) / 2, hz: (dd * sc) / 2, rotY: d.rotY ?? 0 };
+}
+
+/** Local X and Z axes of a footprint in world XZ (Three.js Y rotation). */
+function axesOf(b: Box): [[number, number], [number, number]] {
+  const c = Math.cos(b.rotY), s = Math.sin(b.rotY);
+  return [[c, -s], [s, c]];
+}
+
+/**
+ * Separating-axis test of two oriented footprints. Returns the shortest push [x, z] that moves `b` clear of `a`
+ * (plus `gap`), or null when they do not overlap.
+ */
+export function footprintPush(a: Box, b: Box, gap = FURNITURE_GAP): [number, number] | null {
+  const axes = [...axesOf(a), ...axesOf(b)];
+  const [ax, az] = axesOf(a);
+  const [bx, bz] = axesOf(b);
+  const d: [number, number] = [b.cx - a.cx, b.cz - a.cz];
+  let best = Infinity;
+  let push: [number, number] = [0, 0];
+  for (const n of axes) {
+    const dot = (v: [number, number]) => v[0] * n[0] + v[1] * n[1];
+    const ra = a.hx * Math.abs(dot(ax)) + a.hz * Math.abs(dot(az));
+    const rb = b.hx * Math.abs(dot(bx)) + b.hz * Math.abs(dot(bz));
+    const sep = dot(d);
+    const overlap = ra + rb - Math.abs(sep);
+    if (overlap <= 0) return null;
+    if (overlap < best) {
+      best = overlap;
+      const sign = sep >= 0 ? 1 : -1;
+      push = [n[0] * sign * (overlap + gap), n[1] * sign * (overlap + gap)];
+    }
+  }
+  return push;
+}
+
+/** True when ground point (x, z) lies inside footprint `b` (shrunk by `inset`). */
+function inside(b: Box, x: number, z: number, inset = 0): boolean {
+  const a = -b.rotY;
+  const rx = x - b.cx, rz = z - b.cz;
+  const lx = rx * Math.cos(a) + rz * Math.sin(a);
+  const lz = -rx * Math.sin(a) + rz * Math.cos(a);
+  return Math.abs(lx) <= b.hx - inset && Math.abs(lz) <= b.hz - inset;
+}
+
+/** True when ground point (x, z) is on floor furniture item `d` (a character sitting or standing on it). */
+export function dressingCovers(d: Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">, x: number, z: number): boolean {
+  return isFloorFurniture(d) && inside(boxOf(d), x, z);
+}
+
+/** Furniture standing on the floor (collides), as opposed to wall items, rugs and things resting on furniture. */
+function isFloorFurniture(d: Pick<DressingItemSpec, "kind" | "pos">): boolean {
+  return !WALL_DRESSING.has(d.kind) && !FLAT.has(d.kind) && d.pos[1] < FLOOR_Y;
+}
+
+/**
+ * Physical layout pass for set dressing (pure, idempotent):
+ * 1. Floor furniture never interpenetrates: overlapping pairs are pushed apart along the shortest axis (the smaller
+ *    piece moves; later items move on ties), and furniture is pushed out of fixed obstacles (set pieces, props).
+ * 2. Items resting on furniture (a mug, a table lamp, a note propped on a desk) travel with it, then sit exactly on
+ *    its top instead of floating above it or sinking into it.
+ */
+export function resolveDressingLayout<T extends Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">>(
+  items: readonly T[],
+  fixed: readonly FixedFootprint[] = [],
+): { items: T[]; moves: DressingMove[] } {
+  const out = items.map(d => ({ ...d, pos: [...d.pos] as [number, number, number] }));
+  const moved = new Map<number, { dx: number; dy: number; dz: number; reason: string }>();
+  const note = (i: number, dx: number, dy: number, dz: number, reason: string) => {
+    const m = moved.get(i) ?? { dx: 0, dy: 0, dz: 0, reason };
+    moved.set(i, { dx: m.dx + dx, dy: m.dy + dy, dz: m.dz + dz, reason: m.reason });
+  };
+  const floor = out.map((d, i) => (isFloorFurniture(d) ? i : -1)).filter(i => i >= 0);
+  // What rests on each piece of furniture (decided once, from the authored layout).
+  const restsOn = new Map<number, number>();
+  out.forEach((d, i) => {
+    if (isFloorFurniture(d) || FLAT.has(d.kind) || d.pos[1] < FLOOR_Y) return;
+    if (WALL_DRESSING.has(d.kind) && !PROPPABLE_WALL.has(d.kind)) return;
+    // The surface it sits on is the one whose top is nearest its base (within 0.35).
+    let best = -1, bestGap = 0.35;
+    for (const f of floor) {
+      const fd = out[f]!;
+      if (!SURFACES.has(fd.kind)) continue;
+      const top = fd.pos[1] + DRESSING_FOOTPRINT[fd.kind][1] * (fd.scale ?? 1);
+      const bottom = WALL_DRESSING.has(d.kind) ? d.pos[1] - (DRESSING_FOOTPRINT[d.kind][1] * (d.scale ?? 1)) / 2 : d.pos[1];
+      const gap = Math.abs(bottom - top);
+      if (inside(boxOf(fd), d.pos[0], d.pos[2]) && gap < bestGap) {
+        best = f;
+        bestGap = gap;
+      }
+    }
+    if (best >= 0) restsOn.set(i, best);
+  });
+  const shift = (i: number, dx: number, dz: number, reason: string) => {
+    out[i]!.pos = [out[i]!.pos[0] + dx, out[i]!.pos[1], out[i]!.pos[2] + dz];
+    note(i, dx, 0, dz, reason);
+    for (const [child, parent] of restsOn) {
+      if (parent !== i) continue;
+      out[child]!.pos = [out[child]!.pos[0] + dx, out[child]!.pos[1], out[child]!.pos[2] + dz];
+      note(child, dx, 0, dz, `carried with the ${out[i]!.kind}`);
+    }
+  };
+  const area = (i: number) => { const b = boxOf(out[i]!); return b.hx * b.hz; };
+  for (let pass = 0; pass < 12; pass++) {
+    let changed = false;
+    for (const i of floor) {
+      for (const f of fixed) {
+        const p = footprintPush(f, boxOf(out[i]!));
+        if (p) {
+          shift(i, p[0], p[1], `overlapped ${f.name}`);
+          changed = true;
+        }
+      }
+    }
+    for (let x = 0; x < floor.length; x++) {
+      for (let y = x + 1; y < floor.length; y++) {
+        const i = floor[x]!, j = floor[y]!;
+        // The smaller piece moves (a chair off a desk, not the desk off the chair); on a tie the later one.
+        const [still, mover] = area(j) <= area(i) ? [i, j] : [j, i];
+        const p = footprintPush(boxOf(out[still]!), boxOf(out[mover]!));
+        if (p) {
+          shift(mover, p[0], p[1], `overlapped the ${out[still]!.kind}`);
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+  // Seat resting items exactly on their furniture's top.
+  for (const [child, parent] of restsOn) {
+    const fd = out[parent]!;
+    const d = out[child]!;
+    const top = fd.pos[1] + DRESSING_FOOTPRINT[fd.kind][1] * (fd.scale ?? 1);
+    const y = WALL_DRESSING.has(d.kind) ? top + (DRESSING_FOOTPRINT[d.kind][1] * (d.scale ?? 1)) / 2 : top;
+    if (Math.abs(y - d.pos[1]) > 0.005) {
+      note(child, 0, y - d.pos[1], 0, `set on the ${fd.kind}'s top`);
+      d.pos = [d.pos[0], y, d.pos[2]];
+    }
+  }
+  const moves = [...moved.entries()]
+    .filter(([, m]) => Math.hypot(m.dx, m.dy, m.dz) > 0.005)
+    .map(([index, m]) => ({ index, kind: out[index]!.kind, ...m }));
+  return { items: out as T[], moves };
+}
+
+/**
+ * A scene with its dressing laid out physically (resolveDressingLayout against `fixed` set pieces/props), and each
+ * character standing or sitting on a piece that moved carried with it. Returns the same objects when nothing collides.
+ */
+export function layoutDressing(
+  scene3d: Scene3dSpec,
+  characters: CharacterSpec[],
+  fixed: readonly FixedFootprint[],
+): { scene3d: Scene3dSpec; characters: CharacterSpec[] } {
+  const authored = scene3d.dressing ?? [];
+  if (!authored.length) return { scene3d, characters };
+  const { items, moves } = resolveDressingLayout(authored, fixed);
+  if (!moves.length) return { scene3d, characters };
+  const carried = characters.map(c => {
+    if (c.x === undefined || c.choreography?.length) return c;
+    const z = c.z ?? 2.2;
+    const hit = moves.find(m => m.dy === 0 && dressingCovers(authored[m.index]!, c.x!, z));
+    return hit ? { ...c, x: c.x + hit.dx, z: z + hit.dz } : c;
+  });
+  return { scene3d: { ...scene3d, dressing: items }, characters: carried };
 }

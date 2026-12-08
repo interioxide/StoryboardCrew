@@ -121,4 +121,24 @@ describe("3D character-vs-object collision avoidance (obstacles3d)", () => {
     // Should step forward (+Z) out of the narrow alley rather than staying trapped inside the jeepney
     expect(resolved!.z).toBeGreaterThan(-2.0);
   });
+
+  it("keeps seated characters on their chair and tucked up to their desk (never pushed behind the chair)", () => {
+    const scene = makeScene({
+      setPieces: [
+        {
+          name: "office_desk",
+          pos: [0.05, 0, 0.42],
+          parts: [
+            { shape: "rounded-box", size: [2.2, 0.09, 0.86], pos: [0, 0.78, 0], color: "#7A4E32" },
+            { shape: "box", size: [0.42, 0.74, 0.8], pos: [0.82, 0.37, 0], mirrorX: true, color: "#694128" },
+          ],
+        },
+      ],
+      dressing: [{ kind: "chair", pos: [-0.22, 0, -0.36], scale: 1 }],
+    });
+    const obstacles = collectSceneObstacles(scene, 0, { chair: [0.8, 1.4, 0.8] });
+    const [seated] = resolveCharacterObstacles([makeActor(-0.22, -0.15, { action: "sit_type" })], obstacles);
+    expect(seated!.x).toBeCloseTo(-0.22, 5);
+    expect(seated!.z).toBeCloseTo(-0.15, 5);
+  });
 });

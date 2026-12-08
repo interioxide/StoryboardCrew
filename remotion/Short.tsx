@@ -103,6 +103,11 @@ const SceneView: React.FC<{
             bloomThreshold: bible.render_flags.bloom_threshold ?? 0.97,
             practicalGlow: bible.render_flags.practical_glow ?? 0.3,
           }}
+          docRevealStyle={{
+            ...(bible.document_reveal ?? DEFAULT_STYLE_BIBLE.document_reveal),
+            captionTopPct: layout.captions.top / height,
+            safeTopPct: bible.safe_zones.top,
+          }}
           emphasisFrames={(scene.emphasisWordIndices ?? []).flatMap(i => {
             const w = scene.words[i];
             return w ? [Math.round((w.startMs / 1000) * fps)] : [];

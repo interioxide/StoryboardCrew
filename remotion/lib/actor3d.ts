@@ -56,7 +56,7 @@ export type ActorPose2D3D = {
   mouthWidth: number;
   mouthHeight: number;
   mouthOpen: boolean;
-  mouthMood: "neutral" | "smile" | "frown" | "open" | "grit";
+  mouthMood: "neutral" | "smile" | "frown" | "open" | "grit" | "grin";
   /** Subtle head scale pulse (1.0..1.08) on sudden expression changes. */
   headPopScale: number;
   /** −1 profile left … 0 front … +1 profile right. */
@@ -466,12 +466,17 @@ function evaluateActor3dCore(
 
 export const TURN_EASE_FRAMES = 6;
 
+/** Grin mouth size (head units) and how far the jaw parts on open syllables. */
+export const GRIN_MOUTH_W = 0.27;
+export const GRIN_MOUTH_H = 0.118;
+export const GRIN_MAX_PART = 0.034;
+
 const SNAPPY_ACTIONS = new Set<ActorAction>([
   "slam_desk", "celebrate", "celebrating", "throw", "sword_swing",
   "block_shield", "charge", "shake_panic", "run_panic", "protest",
 ]);
 const SNAPPY_EXPRESSIONS = new Set<ActorExpression>([
-  "shocked", "scared", "angry", "smug", "laughing",
+  "shocked", "scared", "angry", "smug", "laughing", "grin",
 ]);
 
 /** Target turn for a facing/move: profile-leaning while walking sideways, three-quarter when standing sideways. */
@@ -651,6 +656,7 @@ export function emotionPhysics(exp: ActorExpression): EmotionPhysics {
     case "excited":
       return { bounceAmp: 0.026, bounceFreq: 5.2, torsoLean: -0.05, headDroop: 0.045, shoulderDelta: 0.026, breathMult: 1.18, gestureEnergy: 1.24, tremorAmp: 0, rageVibAmp: 0 };
     case "happy":
+    case "grin":
     case "laughing":
       return { bounceAmp: 0.018, bounceFreq: 4.6, torsoLean: -0.032, headDroop: 0.032, shoulderDelta: 0.018, breathMult: 1.12, gestureEnergy: 1.2, tremorAmp: 0, rageVibAmp: 0 };
     case "angry":
@@ -1415,7 +1421,8 @@ function faceFor(e: ActorExpression): Face {
     case "laughing":
     case "excited":
     case "smug":
-      f.browLiftY = 0.02;
+    case "grin":
+      f.browLiftY = e === "grin" ? 0.03 : 0.02;
       if (e === "smug") f.browAsym = 0.85;
       break;
     case "sleepy":
@@ -1440,6 +1447,9 @@ function faceFor(e: ActorExpression): Face {
     Object.assign(f, { mouthWidth: 0.21, mouthHeight: 0.095, mouthOpen: true, mouthMood: "frown" });
   } else if (e === "surprised" || e === "shocked" || e === "mind_blown") {
     Object.assign(f, { mouthWidth: 0.13, mouthHeight: 0.085, mouthOpen: true, mouthMood: "open" });
+  } else if (e === "grin") {
+    // Closed-jaw toothy grin: both rows of teeth behind a wide smile (teeth part only while talking).
+    Object.assign(f, { mouthWidth: GRIN_MOUTH_W, mouthHeight: GRIN_MOUTH_H, mouthOpen: false, mouthMood: "grin" });
   } else if (e === "laughing" || e === "excited" || e === "happy" || e === "smug") {
     const big = e === "laughing" || e === "excited";
     Object.assign(f, { mouthWidth: 0.22, mouthHeight: big ? 0.065 : 0.036, mouthOpen: big, mouthMood: "smile" });
@@ -2037,6 +2047,14 @@ export function evaluateActorPose(
     mouthOpen = fm.mouthOpen;
     mouthMood = fm.mouthMood;
   }
+  // Grin: the teeth stay on screen while talking; syllables part the jaw instead of replacing the smile.
+  if (state.expression === "grin" && eb >= 0.5) {
+    const parted = talking && mouthOpen ? Math.max(0, Math.min(1, (mouthHeight - 0.035) / 0.07)) : 0;
+    mouthWidth = GRIN_MOUTH_W - parted * 0.02;
+    mouthHeight = GRIN_MOUTH_H + parted * GRIN_MAX_PART;
+    mouthOpen = parted > 0;
+    mouthMood = "grin";
+  }
   // Shouting: a wide, jaw-dropping yell that pulses in bursts (two-syllable rhythm), eased in with the reaction.
   if (!talking && state.expression === "shouting" && eb >= 0.5) {
     const yell = 0.5 + 0.5 * Math.sin(tSec * 13) * Math.cos(tSec * 3.1);
@@ -2309,4 +2327,42 @@ export function headPoint(spec: { y?: number }, state: { x: number; y: number; z
     headHeight(spec, state),
     state.z + (state.action === "carried" ? 0.14 : 0),
   ];
+}
+
+/** World height of the `chair` dressing's seat top (seat box at 0.7, 0.1 thick). */
+export const CHAIR_SEAT_TOP = 0.75;
+
+/**
+ * Seated front-facing legs, in rig units (rig y × body height ≈ world y): the thighs lie flat along the seat from the
+ * hips to the knees, and the shins hang from the knees in front of the seat's front edge down to the shoes. The knee
+ * is the front of the thigh and the top of the shin, not a separate round cap.
+ */
+export function seatedLegLayout(bodyHeight: number, action?: string): {
+  /** Rig y of the thigh tops (on the seat). */
+  thighY: number;
+  /** Forward (local +z) reach of the knees from the body plane. */
+  kneeZ: number;
+  thighW: number;
+  shinW: number;
+  /** Rig y of the shin's top (the knee) and bottom (above the shoe). */
+  shinTop: number;
+  shinBottom: number;
+  /** Shoe centre height and forward offset. */
+  shoeY: number;
+  shoeZ: number;
+} {
+  const h = Math.max(0.5, bodyHeight);
+  // A startled sitter jerks the knees up a little off the seat.
+  const lift = action === "sit_shocked" ? 0.04 : 0;
+  const thighY = (CHAIR_SEAT_TOP + 0.025) / h + lift;
+  return {
+    thighY,
+    kneeZ: 0.36,
+    thighW: 0.2,
+    shinW: 0.165,
+    shinTop: thighY + 0.02,
+    shinBottom: 0.1,
+    shoeY: 0.075,
+    shoeZ: 0.4,
+  };
 }

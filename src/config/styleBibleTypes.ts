@@ -104,6 +104,48 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     /** Never-still frame: every 3D shot creeps toward its subject by at least this % of the distance per second. 0 = off. */
     min_drift_pct_per_s: z.number().min(0).max(10).default(2.5),
   }),
+  /** Zoom-to-read document beat (scene3d.docReveal): size, placement and timing of the read pose. */
+  document_reveal: z.object({
+    /** Fraction of the frame width the document fills at the read pose. */
+    fill_width: z.number().min(0.4).max(0.95).default(0.82),
+    /** Document centre as a fraction of frame height from the top (kept above the caption band). */
+    center_y: z.number().min(0.2).max(0.6).default(0.4),
+    /** Seconds the camera pushes toward the holder before the paper lifts (push-read). */
+    push_s: z.number().min(0.2).max(3).default(1.0),
+    /** Seconds the document travels from the hand to the read pose. */
+    lift_s: z.number().min(0.15).max(1.5).default(0.45),
+    /** Seconds a scroll takes to unroll (raise-unroll). */
+    unroll_s: z.number().min(0.15).max(1.5).default(0.5),
+    min_hold_s: z.number().min(0.5).max(4).default(1.2),
+    /** Reading speed used to size the hold (words per second). */
+    read_wps: z.number().min(1).max(6).default(3.5),
+    max_lines: z.number().int().min(1).max(4).default(4),
+    max_line_chars: z.number().int().min(8).max(28).default(22),
+    /** Smallest key-line text height on screen, % of frame height. */
+    min_text_height_pct: z.number().min(1).max(8).default(3.2),
+    paper: hex.default("#EFE1C4"),
+    /** Paper of modern/vintage/futuristic documents. */
+    paper_modern: hex.default("#F4F1E8"),
+    ink: hex.default("#2B1D12"),
+    stamp: hex.default("#B91C1C"),
+    max_per_video: z.number().int().min(0).max(6).default(2),
+  }).default({
+    fill_width: 0.82,
+    center_y: 0.4,
+    push_s: 1.0,
+    lift_s: 0.45,
+    unroll_s: 0.5,
+    min_hold_s: 1.2,
+    read_wps: 3.5,
+    max_lines: 4,
+    max_line_chars: 22,
+    min_text_height_pct: 3.2,
+    paper: "#EFE1C4",
+    paper_modern: "#F4F1E8",
+    ink: "#2B1D12",
+    stamp: "#B91C1C",
+    max_per_video: 2,
+  }),
   pacing: z.object({
     visual_change_every_s: range2,
     hook_s: z.number().positive(),

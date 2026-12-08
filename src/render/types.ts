@@ -21,7 +21,12 @@ export type StudioSfxName =
   | "whip_whoosh"
   | "zoom_punch"
   | "zoom_swish"
-  | "glide_whoosh";
+  | "glide_whoosh"
+  | "paper_rustle"
+  | "unroll"
+  | "stamp_thud"
+  | "quill_scratch"
+  | "message_ping";
 
 export type ScenePlan = {
   id: string;

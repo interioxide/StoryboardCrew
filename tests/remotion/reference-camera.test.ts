@@ -39,6 +39,10 @@ test("eye-level moves sit at the low camera height; the wider lens adds to chara
   const ecu = camera3dPose("prop-ecu", 0, 60, 0, { fovWiden: 8, handheld: 0, focusPoint: [0, 1, 0], focusSize: 1 });
   const ecuBase = camera3dPose("prop-ecu", 0, 60, 0, { handheld: 0, focusPoint: [0, 1, 0], focusSize: 1 });
   expect(ecu.fov).toBeCloseTo(ecuBase.fov, 5);
+  // Indoor rooms (backWallZ set) do not get the wide-angle lens widening.
+  const indoorWide = camera3dPose("dolly-in", 0, 60, 0, { fovWiden: 8, backWallZ: -8.5, handheld: 0 });
+  const indoorBase = camera3dPose("dolly-in", 0, 60, 0, { backWallZ: -8.5, handheld: 0 });
+  expect(indoorWide.fov).toBeCloseTo(indoorBase.fov, 5);
 });
 
 test("pushSpeed rides on the active shot", () => {

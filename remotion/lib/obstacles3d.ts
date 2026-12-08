@@ -192,15 +192,16 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
     "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
   ]);
-  const SEAT_OBSTACLE_RE = /\b(chair|armchair|bench|sofa|stool|throne|couch|seat)\b/i;
+  const SEAT_OR_DESK_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation|crt|monitor|keyboard|modem|tower)/i;
 
   for (let i = 0; i < resolved.length; i++) {
     const st = resolved[i]!;
     // Carried or elevated characters (e.g. perched high above ground) aren't blocked by floor props
     if (st.action === "carried" || st.y > 1.2) continue;
-    // Seated characters are meant to sit ON their chair/bench/sofa — don't push them out of it
+    // Seated characters sit ON chairs/benches and tuck their knees right up to desks/tables/consoles —
+    // never push them backward behind their own chair backrest to clear a desk OBB.
     const activeObstacles = SEATED_ACTIONS.has(st.action)
-      ? obstacles.filter(ob => !SEAT_OBSTACLE_RE.test(ob.name))
+      ? obstacles.filter(ob => !SEAT_OR_DESK_OBSTACLE_RE.test(ob.name))
       : obstacles;
 
     if (!isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) continue;

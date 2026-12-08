@@ -3,16 +3,18 @@ import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
 import { showsData } from "../render/sources.js";
 import { type ParsedScript, type OnScreenKind, CTA_KINDS, ON_SCREEN_KINDS, narrationParts, computeNarrationHash } from "./scriptMd.js";
-import { ScriptJsonSchema, type VideoFormat, type VideoMode } from "./scriptJson.js";
+import { ScriptJsonSchema, type ScriptJson, type VideoFormat, type VideoMode } from "./scriptJson.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { parseTaggedNarration } from "./tags.js";
+import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac } from "../../remotion/lib/docReveal.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
 import { SLOT_X } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
-import { DRESSING_FOOTPRINT, WALL_DRESSING } from "../../remotion/lib/dressing.js";
+import { DRESSING_FOOTPRINT, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
+import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -392,10 +394,14 @@ export function checkScriptJson(
           }
         }
       }
-      if (s.scene3d.camera === "prop-ecu" || s.scene3d.shots?.some(sh => sh.camera === "prop-ecu")) {
-        const fd = s.scene3d.focusDressing;
-        if (fd === undefined) errs.push(`scene ${s.id}: camera prop-ecu needs focusDressing (index into dressing)`);
-        else if (!s.scene3d.dressing?.[fd]) errs.push(`scene ${s.id}: focusDressing ${fd} is not a dressing item`);
+      // prop-ecu needs a dressing item; every focusDressing (scene or cut) must name a real one.
+      const ecuShots = [
+        ...(s.scene3d.camera === "prop-ecu" ? [s.scene3d.focusDressing] : []),
+        ...(s.scene3d.shots ?? []).filter(sh => sh.camera === "prop-ecu").map(sh => sh.focusDressing ?? s.scene3d!.focusDressing),
+      ];
+      if (ecuShots.some(fd => fd === undefined)) errs.push(`scene ${s.id}: camera prop-ecu needs focusDressing (index into dressing)`);
+      for (const fd of new Set([s.scene3d.focusDressing, ...(s.scene3d.shots ?? []).map(sh => sh.focusDressing)])) {
+        if (fd !== undefined && !s.scene3d.dressing?.[fd]) errs.push(`scene ${s.id}: focusDressing ${fd} is not a dressing item`);
       }
       (s.scene3d.shots ?? []).forEach((sh, k) => {
         if (sh.followTarget && !(s.characters ?? []).some(c => c.id === sh.followTarget || c.role === sh.followTarget)) {
@@ -510,6 +516,71 @@ export function checkScriptJson(
   }
   if (!isFiction && !/^Sources:/m.test(m.description)) errs.push('metadata.description needs a "Sources:" list');
 
+  errs.push(...docRevealErrors(d, ctx.styleBible));
+  return errs;
+}
+
+/** Style guideline (non-blocking): only a couple of document reveals per video, so the beat stays special. */
+export function docRevealWarnings(d: { scenes?: { scene3d?: { docReveal?: unknown } }[] }, styleBible?: StyleBible): string[] {
+  const max = styleBible?.document_reveal?.max_per_video ?? DOC_DEFAULTS.max_per_video;
+  const n = (d.scenes ?? []).filter(s => s.scene3d?.docReveal).length;
+  return n > max ? [`${n} scenes use scene3d.docReveal; keep it to ${max} per video so it stays special`] : [];
+}
+
+const DOC_DEFAULTS = { fill_width: 0.82, max_lines: 4, max_line_chars: 22, min_text_height_pct: 3.2, max_per_video: 2 };
+
+/**
+ * Zoom-to-read documents must be readable on a phone: few short lines, text tall enough at the read pose,
+ * a real holder, word timings in order and inside the narration, and only a couple per video.
+ */
+export function docRevealErrors(
+  d: Pick<ScriptJson, "format" | "scenes">,
+  styleBible?: StyleBible,
+): string[] {
+  const errs: string[] = [];
+  const cfg = { ...DOC_DEFAULTS, ...(styleBible?.document_reveal ?? {}) };
+  const docs = d.scenes.filter(s => s.scene3d?.docReveal);
+  const landscape = d.format === "landscape-16x9";
+  const frameAspect = landscape ? 16 / 9 : 9 / 16;
+  // Space between the top UI band and the caption band (captions sit above the bottom safe zone).
+  const safeTop = (styleBible?.safe_zones.top ?? 0.08) + 0.015;
+  const captionTop = 1 - (styleBible?.safe_zones.bottom ?? 0.2) - 0.1 - 0.015;
+  for (const s of docs) {
+    const doc = s.scene3d!.docReveal!;
+    const where = `scene ${s.id}: docReveal`;
+    const nWords = words(parseTaggedNarration(s.narration).spokenText).length;
+    if (doc.holder && !(s.characters ?? []).some(c => c.id === doc.holder || c.role === doc.holder)) {
+      errs.push(`${where} holder "${doc.holder}" is not a character in this scene`);
+    }
+    if (doc.style === "raise-unroll" && !doc.holder) errs.push(`${where} style raise-unroll needs a holder (the character who raises it)`);
+    if (doc.style === "quill-macro" && (DEVICE_KINDS.has(doc.kind) || doc.kind === "receipt")) {
+      errs.push(`${where} a ${doc.kind} is not written by hand; use style push-read or raise-unroll`);
+    }
+    if (doc.kind === "phone" && (doc.stamp || doc.strike)) errs.push(`${where} a phone has no stamp or strike-through; put it in a message line`);
+    if (doc.kind === "id-card" && doc.strike) errs.push(`${where} an id-card has no strike-through; use a stamp such as "VOID"`);
+    if (doc.kind !== "phone" && doc.lines.some(l => l.me)) errs.push(`${where} "me" only applies to phone messages`);
+    if (doc.lines.length > cfg.max_lines) errs.push(`${where} has ${doc.lines.length} lines; at most ${cfg.max_lines} so it reads at a glance`);
+    doc.lines.forEach((l, k) => {
+      if (l.text.length > cfg.max_line_chars) errs.push(`${where} line ${k + 1} "${l.text}" is ${l.text.length} characters; at most ${cfg.max_line_chars}`);
+    });
+    const timed: [string, number | undefined][] = [["the beat", doc.atWord], ...doc.lines.map((l, k) => [`line ${k + 1}`, l.atWord] as [string, number | undefined]), ["the stamp", doc.stamp?.atWord]];
+    for (const [what, w] of timed) {
+      if (w !== undefined && w >= nWords) errs.push(`${where} ${what} atWord ${w} is past the narration (${nWords} words)`);
+    }
+    const lineWords = doc.lines.map(l => l.atWord).filter((w): w is number => w !== undefined);
+    if (lineWords.some((w, k) => k > 0 && w < lineWords[k - 1]!)) errs.push(`${where} line atWord values must go in reading order`);
+    if (doc.atWord !== undefined && lineWords.some(w => w < doc.atWord!)) errs.push(`${where} a line is timed before the document appears (atWord ${doc.atWord})`);
+    // Legibility at the read pose: paper fills fill_width, shrunk to fit between the UI band and the captions.
+    const paperAspect = DOC_ASPECT[doc.kind];
+    let widthFrac = cfg.fill_width;
+    const tall = 1 / paperAspect + DOC_FRAME_EXTRA[doc.kind];
+    const room = captionTop - safeTop;
+    if (widthFrac * frameAspect * tall > room) widthFrac = room / (frameAspect * tall);
+    const textPct = lineFontFrac(doc, paperAspect) * widthFrac * frameAspect * 100;
+    if (textPct < cfg.min_text_height_pct) {
+      errs.push(`${where} key lines would be ${textPct.toFixed(1)}% of the frame height (minimum ${cfg.min_text_height_pct}%); shorten the longest line`);
+    }
+  }
   return errs;
 }
 
@@ -556,6 +627,22 @@ function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null
     }
   }
   return null;
+}
+
+/** How far in front of a chair's centre its sitter sits (the seat's front half, back rest behind them). */
+const SEAT_FRONT = 0.21;
+
+/** True when ground point (x, z) is within `margin` of any part of `piece` (at any height). */
+function footprintHit(piece: SetPieceSpec, x: number, z: number, margin: number): boolean {
+  const sc = piece.scale ?? 1;
+  let [lx, lz] = rotate(x - piece.pos[0], z - piece.pos[2], -(piece.rotY ?? 0));
+  lx /= sc;
+  lz /= sc;
+  return piece.parts.some(part => {
+    const [w, , d] = part.size;
+    const [px, pz] = rotate(lx - part.pos[0], lz - part.pos[2], -(part.rotY ?? 0));
+    return Math.abs(px) < w / 2 + margin / sc && Math.abs(pz) < d / 2 + margin / sc;
+  });
 }
 
 /** Ground-level footprints for solid built-in 3D props so the same "stands inside" check applies. */
@@ -750,6 +837,27 @@ export function sceneWarnings(
           if (impactMoves.has(sh.camera)) out.push(`scene ${s.id}: camera ${sh.camera} is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
         }
       });
+      // Furniture that overlaps (or sinks into a set piece) is pushed apart at render; say where so the script matches.
+      if (s.scene3d.dressing?.length) {
+        const fixed = collectSceneObstacles({ ...s.scene3d, dressing: [] }, 0);
+        const { items, moves } = resolveDressingLayout(s.scene3d.dressing, fixed);
+        for (const m of moves) {
+          const p = items[m.index]!.pos.map(v => Math.round(v * 100) / 100);
+          out.push(`scene ${s.id}: dressing ${m.index} "${m.kind}" ${m.reason}; it renders at pos [${p.join(", ")}], so set that in the script`);
+        }
+      }
+      // An object dive should land on the thing the narration names; without one it dives onto the followTarget.
+      const dives = [
+        ...(s.scene3d.camera === "object-dive" ? [{ k: "opening shot", sp: s.scene3d.focusSetPiece, fd: s.scene3d.focusDressing }] : []),
+        ...(s.scene3d.shots ?? []).flatMap((sh, k) => sh.camera === "object-dive"
+          ? [{ k: `shot ${k}`, sp: sh.focusSetPiece ?? (sh.focusDressing === undefined ? s.scene3d!.focusSetPiece : undefined), fd: sh.focusDressing ?? (sh.focusSetPiece === undefined ? s.scene3d!.focusDressing : undefined) }]
+          : []),
+      ];
+      for (const dv of dives) {
+        if (dv.sp === undefined && dv.fd === undefined) {
+          out.push(`scene ${s.id}: object-dive (${dv.k}) has no focusSetPiece or focusDressing, so it dives onto the followTarget; name the object the narration is about`);
+        }
+      }
       // Warn if focusSetPiece references a name not present in scene3d.setPieces.
       const pieceNames = new Set((s.scene3d.setPieces ?? []).map(sp => sp.name));
       const focusNames = [
@@ -789,7 +897,7 @@ export function sceneWarnings(
         "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
         "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
       ]);
-      const SEAT_RE = /\b(chair|armchair|bench|sofa|stool|throne|couch|seat)\b/i;
+      const SEAT_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation)/i;
       for (const ch of s.characters ?? []) {
         const isSeated = ch.action ? SEATED_SET.has(ch.action) : false;
         for (const [x, z] of groundPoints(ch)) {
@@ -798,6 +906,33 @@ export function sceneWarnings(
             out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
             break;
           }
+        }
+      }
+    }
+    // A sitting pose needs something to sit on: a chair, armchair, sofa, bed, bench, stool or throne under the character.
+    {
+      const SITTING = new Set([
+        "seated_slumped", "seated_lounge", "feet_on_desk", "spin_chair",
+        "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
+      ]);
+      const SEAT_NAME = /(chair|bench|sofa|stool|throne|couch|seat|pew|bed)/i;
+      const seats = [
+        ...(s.scene3d?.setPieces ?? []).filter(p => SEAT_NAME.test(p.name)),
+        ...dressingAsPieces((s.scene3d?.dressing ?? []).filter(d => d.kind === "chair" || d.kind === "armchair" || d.kind === "sofa" || d.kind === "bed")),
+        ...propsAsPieces((s.scene3d?.props ?? []).filter(p => p.type === "papal-throne")),
+      ];
+      for (const ch of s.characters ?? []) {
+        if (!ch.action || !SITTING.has(ch.action) || ch.y !== undefined || ch.choreography?.length) continue;
+        const x = ch.x ?? SLOT_X[ch.position];
+        const z = ch.z ?? 2.2;
+        if (!seats.some(p => footprintHit(p, x, z, 0.35))) {
+          out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" sits (${ch.action}) at (${x}, ${z}) with no chair, sofa, bench or throne under them; put a seat at their spot or move them onto one`);
+          continue;
+        }
+        // On an unturned chair the sitter sits on the seat's front, 0.21 ahead of its centre, so the seat never covers their legs.
+        const chair = (s.scene3d?.dressing ?? []).find(d => d.kind === "chair" && !d.rotY && Math.abs(d.pos[0] - x) <= 0.45 && Math.abs(d.pos[2] - z) <= 0.6);
+        if (chair && z < chair.pos[2] + SEAT_FRONT - 0.08) {
+          out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" sits behind the front of the chair at z ${chair.pos[2]}, so the seat covers their legs; set their z to ${(chair.pos[2] + SEAT_FRONT).toFixed(2)}`);
         }
       }
     }

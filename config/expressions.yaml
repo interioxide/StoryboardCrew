@@ -56,6 +56,12 @@ expressions:
     lids: { upper: 0.0, lower: 0.45 }
     mouth_set: talk_happy
     fx: tears
+  grin:
+    brows: high_happy
+    eyes: happy_squint # open eyes, cheeks push the lower lids up
+    lids: { upper: 0.1, lower: 0.42 }
+    mouth_set: talk_happy # teeth stay visible; syllables part the jaw
+    fx: null
   disgusted:
     brows: scrunched
     eyes: squint
