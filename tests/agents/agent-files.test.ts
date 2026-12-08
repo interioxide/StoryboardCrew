@@ -372,3 +372,14 @@ test("scriptwriter and script-auditor enforce plain-language anti-jargon rules",
   expect(sa).toMatch(/Low-Jargon/i);
   expect(sa).toContain("Technical jargon / plain language:");
 });
+
+test("scriptwriter and script-auditor enforce strict chronology and ban skip-bridging", () => {
+  const sw = read(".claude/agents/scriptwriter.md");
+  expect(sw).toMatch(/Strict Chronological Accuracy Rule/i);
+  expect(sw).toMatch(/Zero Skip-Bridging/i);
+  expect(sw).toMatch(/hollow transition fillers/i);
+  const sa = read(".claude/agents/script-auditor.md");
+  expect(sa).toMatch(/Strict Chronological Accuracy Gate/i);
+  expect(sa).toMatch(/skip-bridging/i);
+  expect(sa).toContain("Chronological order & causal accuracy:");
+});
