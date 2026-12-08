@@ -15,6 +15,9 @@ import { blendLightMood, moodFor } from "../lib/lighting";
 import { Inked } from "./Inked";
 import { Water3D } from "./Water3D";
 import { getFluidDomeTexture, getTissueTexture } from "./bioMaterials";
+import { getSpaceDomeTexture } from "./spaceMaterials";
+import { getGodRayTexture, getUnderwaterDomeTexture } from "./underwaterMaterials";
+import { AircraftInterior3D, BusInterior3D, CarInterior3D, Cockpit3D, TrainInterior3D } from "./VehicleInteriors3D";
 
 const INK = "#1D1D1F";
 
@@ -174,6 +177,7 @@ const GROUND_TEXTURE_KIND: Record<NonNullable<Scene3dSpec["ground"]>["kind"], Gr
   grass: "grass",
   dirt: "dirt",
   tissue: "tissue",
+  seabed: "seabed",
   none: "cobble",
 };
 
@@ -186,7 +190,70 @@ const GROUND_DEFAULT_COLOR: Record<NonNullable<Scene3dSpec["ground"]>["kind"], s
   grass: "#4A7C59",
   dirt: "#7A5C3E",
   tissue: "#B84A5E",
+  seabed: "#4B8699",
   none: "#0B1E33",
+};
+
+/** Volumetric-style sunlit ocean god-rays filtering down from the surface above. */
+const UnderwaterGodRays3D: React.FC<{ frame: number; color: string }> = ({ frame, color }) => {
+  const rayTex = useMemo(() => getGodRayTexture(color), [color]);
+  if (!rayTex) return null;
+  const shafts: Array<[number, number, number, number]> = [
+    [-4.8, -5.5, 2.8, 0.22],
+    [-1.6, -7.2, 3.6, 0.16],
+    [1.8, -6.0, 3.1, 0.2],
+    [4.9, -7.8, 2.9, 0.15],
+  ];
+  return (
+    <group>
+      {shafts.map(([sx, sz, sw, rotZ], i) => {
+        const sway = Math.sin(frame * 0.025 + i * 1.6) * 0.35;
+        const pulse = 0.24 + 0.1 * Math.sin(frame * 0.04 + i * 2.1);
+        return (
+          <mesh key={i} position={[sx + sway, 6.2, sz]} rotation={[0, 0, -rotZ]}>
+            <planeGeometry args={[sw, 15]} />
+            <meshBasicMaterial
+              map={rayTex}
+              transparent
+              opacity={pulse}
+              blending={THREE.AdditiveBlending}
+              side={THREE.DoubleSide}
+              depthWrite={false}
+            />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+};
+
+/** Rising translucent 3D air bubbles and drifting marine snow / plankton. */
+const Bubbles3D: React.FC<{ frame: number; dense?: boolean }> = ({ frame, dense = false }) => {
+  const count = dense ? 34 : 18;
+  return (
+    <group>
+      {Array.from({ length: count }, (_, i) => {
+        const baseX = (((i * 3.83 + 1.1) % 12) - 6);
+        const baseZ = (((i * 4.21 + 1.7) % 14) - 11);
+        const speed = 0.032 + (i % 5) * 0.014;
+        const y = ((frame * speed + i * 0.95) % 8.4) - 0.2;
+        const x = baseX + Math.sin(frame * 0.06 + i * 1.7) * 0.28;
+        const r = 0.025 + (i % 5) * 0.016;
+        const isBubble = i % 2 === 0;
+        return (
+          <mesh key={i} position={[x, y, baseZ]}>
+            <sphereGeometry args={[r, 8, 6]} />
+            <meshBasicMaterial
+              color={isBubble ? "#E0F2FE" : "#BAE6FD"}
+              transparent
+              opacity={isBubble ? 0.45 : 0.26}
+              depthWrite={false}
+            />
+          </mesh>
+        );
+      })}
+    </group>
+  );
 };
 
 /**
@@ -235,6 +302,61 @@ const VesselTunnel3D: React.FC<{
       {/* Soft warm interior glow down the tunnel */}
       <pointLight position={[0, 0.4, -8]} intensity={0.9} distance={24} color="#FFD6D6" />
       <pointLight position={[0, 0.2, 4]} intensity={0.65} distance={18} color="#FFE8E0" />
+    </group>
+  );
+};
+
+/**
+ * 360° twinkling 3D starfield & cosmic dust field for outer-space scenes.
+ */
+const SpaceStarfield3D: React.FC<{ frame: number }> = ({ frame }) => {
+  return (
+    <group>
+      {Array.from({ length: 48 }, (_, i) => {
+        const theta = ((i * 2.39996) % (Math.PI * 2));
+        const phi = Math.acos(1 - 2 * (((i + 0.5) / 48)));
+        const r = 22 + (i % 5) * 4.5;
+        const x = r * Math.sin(phi) * Math.cos(theta);
+        const y = r * Math.cos(phi);
+        const z = r * Math.sin(phi) * Math.sin(theta);
+        const twinkle = 0.45 + 0.5 * Math.sin(frame * (0.06 + (i % 4) * 0.02) + i * 1.9);
+        const sr = 0.055 + (i % 3) * 0.03;
+        const col = i % 7 === 0 ? "#BAE6FD" : i % 11 === 0 ? "#FEF08A" : i % 13 === 0 ? "#FBCFE8" : "#F8FAFC";
+        return (
+          <mesh key={i} position={[x, y, z]}>
+            <sphereGeometry args={[sr, 6, 6]} />
+            <meshBasicMaterial color={col} transparent opacity={twinkle} fog={false} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+};
+
+/**
+ * Drifting 3D cosmic dust & stardust streaks for outer-space depth parallax.
+ */
+const SpaceDust3D: React.FC<{ frame: number; accent: string }> = ({ frame, accent }) => {
+  return (
+    <group>
+      {Array.from({ length: 34 }, (_, i) => {
+        const baseX = (((i * 4.17 + 1.1) % 14) - 7);
+        const baseY = (((i * 2.83 + 0.5) % 8) - 1.5);
+        const baseZ = (((i * 3.91 + 2.3) % 16) - 14);
+        const speed = 0.035 + (i % 4) * 0.015;
+        const x = baseX + Math.sin(frame * speed + i * 1.3) * 0.45;
+        const y = baseY + Math.cos(frame * speed * 0.75 + i * 2.1) * 0.35;
+        // Keep cosmic dust comfortably in midground/background (z <= -0.8) so it never turns into giant near-lens polygons
+        const z = ((((baseZ + frame * (0.04 + (i % 3) * 0.015)) + 16) % 15) - 16);
+        const r = 0.014 + (i % 4) * 0.008;
+        const col = i % 5 === 0 ? accent : i % 3 === 0 ? "#E0F2FE" : "#F8FAFC";
+        return (
+          <mesh key={i} position={[x, y, z]}>
+            <sphereGeometry args={[r, 6, 6]} />
+            <meshBasicMaterial color={col} transparent opacity={0.42 + (i % 3) * 0.16} depthWrite={false} />
+          </mesh>
+        );
+      })}
     </group>
   );
 };
@@ -1150,28 +1272,41 @@ export const Environment3D: React.FC<{
   const isRoom = enclosure?.type === "room" || (enclosure === undefined && Boolean(envPalette?.wallColor));
   const isFluid = enclosure?.type === "fluid";
   const isVessel = enclosure?.type === "vessel";
+  const isSpace = enclosure?.type === "space";
+  const isUnderwater = enclosure?.type === "underwater" || groundSpec?.kind === "seabed";
+  const isCarInterior = enclosure?.type === "car-interior";
+  const isAircraftInterior = enclosure?.type === "aircraft-interior";
+  const isCockpit = enclosure?.type === "cockpit";
+  const isTrainInterior = enclosure?.type === "train-interior";
+  const isBusInterior = enclosure?.type === "bus-interior";
+  const isVehicleInterior = isCarInterior || isAircraftInterior || isCockpit || isTrainInterior || isBusInterior;
+  const isAbyss = isUnderwater && (lighting === "night" || lighting === "noir");
   const isMicro = isFluid || isVessel || groundSpec?.kind === "none" || groundSpec?.kind === "tissue";
-  const isOutdoor = !isRoom && !isFluid && !isVessel;
+  const isOutdoor = !isRoom && !isFluid && !isVessel && !isSpace && !isUnderwater && !isVehicleInterior;
 
-  const skyZenith = envPalette?.skyTop ?? (isFluid ? "#0A1E36" : isVessel ? "#3A0A14" : mood.skyZenith);
-  const skyHorizon = envPalette?.skyBottom ?? (isFluid ? "#133B5C" : isVessel ? "#5C1220" : mood.skyHorizon);
-  const fogColor = envPalette?.fogColor ?? (isFluid ? "#102E4A" : isVessel ? "#4A0D1A" : mood.fog);
+  const skyZenith = envPalette?.skyTop ?? (isSpace ? "#030712" : isUnderwater ? (isAbyss ? "#020A17" : "#1CA3C8") : isFluid ? "#0A1E36" : isVessel ? "#3A0A14" : mood.skyZenith);
+  const skyHorizon = envPalette?.skyBottom ?? (isSpace ? "#0F172A" : isUnderwater ? (isAbyss ? "#031224" : "#0A4C6E") : isFluid ? "#133B5C" : isVessel ? "#5C1220" : mood.skyHorizon);
+  const fogColor = envPalette?.fogColor ?? (isSpace ? "#050A18" : isUnderwater ? (isAbyss ? "#020B18" : "#083C5A") : isFluid ? "#102E4A" : isVessel ? "#4A0D1A" : mood.fog);
 
-  const rawGroundKind = groundSpec?.kind ?? (isFluid || isVessel ? "none" : "cobble");
-  const hideGround = rawGroundKind === "none" || isFluid || isVessel;
+  const rawGroundKind = groundSpec?.kind ?? (isFluid || isVessel || isSpace || isVehicleInterior ? "none" : isUnderwater ? "seabed" : "cobble");
+  const hideGround = rawGroundKind === "none" || isFluid || isVessel || isSpace || isVehicleInterior;
   const groundKind = GROUND_TEXTURE_KIND[rawGroundKind];
-  const groundColor = envPalette?.groundColor ?? groundSpec?.color ?? GROUND_DEFAULT_COLOR[rawGroundKind];
+  const groundColor = envPalette?.groundColor ?? groundSpec?.color ?? (isAbyss && rawGroundKind === "seabed" ? "#1E293B" : GROUND_DEFAULT_COLOR[rawGroundKind]);
   const groundAccent = envPalette?.groundAccent ?? groundSpec?.accent ?? "#4A433B";
-  const waterLayout = isMicro ? "none" : (water?.layout ?? (envPalette?.waterColor && isOutdoor ? "horizon" : "none"));
+  const waterLayout = isMicro || isSpace || isUnderwater ? "none" : (water?.layout ?? (envPalette?.waterColor && isOutdoor ? "horizon" : "none"));
   const shallowWater = envPalette?.waterColor ?? water?.shallowColor ?? "#1E88A8";
   const deepWater = water?.deepColor ?? groundAccent ?? (lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388");
 
   const skyTex = useMemo(
     () =>
-      isMicro
-        ? (getFluidDomeTexture(skyZenith, skyHorizon, fogColor) ?? getSkyGradientTexture(skyZenith, skyHorizon, fogColor))
-        : getSkyGradientTexture(skyZenith, skyHorizon, groundColor),
-    [isMicro, skyZenith, skyHorizon, fogColor, groundColor],
+      isSpace
+        ? (getSpaceDomeTexture(skyZenith, skyHorizon, accentColor ?? "#A855F7") ?? getSkyGradientTexture(skyZenith, skyHorizon, fogColor))
+        : isUnderwater
+          ? (getUnderwaterDomeTexture(skyZenith, skyHorizon, fogColor) ?? getSkyGradientTexture(skyZenith, skyHorizon, fogColor))
+          : isMicro
+            ? (getFluidDomeTexture(skyZenith, skyHorizon, fogColor) ?? getSkyGradientTexture(skyZenith, skyHorizon, fogColor))
+            : getSkyGradientTexture(skyZenith, skyHorizon, groundColor),
+    [isSpace, isUnderwater, isMicro, skyZenith, skyHorizon, fogColor, groundColor, accentColor],
   );
   const groundTex = useMemo(
     () => getGroundTextures(waterLayout === "full" ? "water" : groundKind, groundColor, [96, 96]),
@@ -1188,7 +1323,7 @@ export const Environment3D: React.FC<{
     <>
       <MoodEnvironment envIntensity={mood.envIntensity} exposure={mood.exposure} />
       <color attach="background" args={[skyHorizon]} />
-      <fog attach="fog" args={isMicro ? [fogColor, 6, 26] : aerialInfrastructure ? [fogColor, 26, 66] : [fogColor, 16, 46]} />
+      <fog attach="fog" args={isSpace ? [fogColor, 32, 90] : isUnderwater ? [fogColor, 7, 28] : isMicro ? [fogColor, 6, 26] : aerialInfrastructure ? [fogColor, 26, 66] : [fogColor, 16, 46]} />
 
       {/* Smooth illustrated sky gradient dome */}
       <mesh scale={[-1, 1, 1]}>
@@ -1355,6 +1490,12 @@ export const Environment3D: React.FC<{
         </group>
       )}
 
+      {/* 360° Twinkling 3D Starfield for Outer Space */}
+      {isSpace && <SpaceStarfield3D frame={frame} />}
+
+      {/* Sunlit Volumetric God-Rays for Shallow / Mid Underwater Scenes */}
+      {isUnderwater && !isAbyss && <UnderwaterGodRays3D frame={frame} color={accentColor ?? "#7DD3FC"} />}
+
       {/* Organic Blood Vessel / Airway Tunnel Enclosure */}
       {isVessel && (
         <VesselTunnel3D
@@ -1362,6 +1503,47 @@ export const Environment3D: React.FC<{
           wallColor={enclosure?.wallColor ?? envPalette?.wallColor ?? "#8F1D2C"}
           trimColor={enclosure?.trimColor ?? "#B93245"}
           pulseRate={enclosure?.pulseRate ?? 1}
+          frame={frame}
+        />
+      )}
+
+      {/* In-Car, Aircraft Passenger Cabin & Flight-Deck Cockpit Enclosures */}
+      {isCarInterior && (
+        <CarInterior3D
+          lighting={lighting}
+          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+          trimColor={enclosure?.trimColor}
+          frame={frame}
+        />
+      )}
+      {isAircraftInterior && (
+        <AircraftInterior3D
+          lighting={lighting}
+          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+          trimColor={enclosure?.trimColor}
+          frame={frame}
+        />
+      )}
+      {isCockpit && (
+        <Cockpit3D
+          lighting={lighting}
+          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+          frame={frame}
+        />
+      )}
+      {isTrainInterior && (
+        <TrainInterior3D
+          lighting={lighting}
+          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+          trimColor={enclosure?.trimColor}
+          frame={frame}
+        />
+      )}
+      {isBusInterior && (
+        <BusInterior3D
+          lighting={lighting}
+          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+          trimColor={enclosure?.trimColor}
           frame={frame}
         />
       )}
@@ -1709,6 +1891,12 @@ export const Environment3D: React.FC<{
           <planeGeometry args={[28, 16]} />
           <meshBasicMaterial color={fogColor} transparent opacity={0.28} depthWrite={false} />
         </mesh>
+      )}
+      {(weather === "bubbles" || (isUnderwater && weather !== "none" && weather !== "micro-particles")) && (
+        <Bubbles3D frame={frame} dense={weather === "bubbles"} />
+      )}
+      {(weather === "space-dust" || (isSpace && weather !== "none" && weather !== "micro-particles")) && (
+        <SpaceDust3D frame={frame} accent={accentColor ?? "#38BDF8"} />
       )}
       {(weather === "micro-particles" || ((isFluid || isVessel) && weather !== "none")) && (
         <MicroParticles3D

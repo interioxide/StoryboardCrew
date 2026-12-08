@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main as newVideoMain } from "../../src/cli/new-video.js";
-import { BIO_PROP_TYPES, ScriptJsonSchema } from "../../src/script/scriptJson.js";
-import { checkScriptJson, isMicroscopicScene, sceneWarnings } from "../../src/script/checks.js";
+import { BIO_PROP_TYPES, SPACE_PROP_TYPES, UNDERWATER_PROP_TYPES, ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import { checkScriptJson, isMicroscopicScene, isSpaceScene, isUnderwaterScene, sceneWarnings } from "../../src/script/checks.js";
 import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
 import { layoutCallouts3d, projectWorldPoint } from "../../remotion/lib/callouts3d.js";
 import { sceneTransitionStyle, transitionFrames } from "../../remotion/lib/transitions.js";
@@ -249,4 +249,84 @@ test("anatomy silhouette, organ props, micro_dive transition, and 3D world-space
   );
   expect(placed).toHaveLength(2);
   expect(Math.abs(placed[1]!.boxY - placed[0]!.boxY)).toBeGreaterThanOrEqual(100);
+});
+
+test("outer-space schema: space enclosure, space-dust weather, all 9 cosmic props, and pure cosmic hooks", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].characters = [];
+  j.scenes[0].scene3d = {
+    enclosure: { type: "space" },
+    weather: "space-dust",
+    lighting: "dramatic",
+    camera: "orbit-left",
+    shots: [{ atPct: 0.4, camera: "dolly-in" }],
+    props: SPACE_PROP_TYPES.map((type, i) => ({
+      type,
+      ...(type === "planet" ? { planetStyle: "ringed" as const, hasRing: true } : {}),
+      x: i - 4,
+      y: 0.5,
+      z: -3 - i * 0.4,
+      scale: 1,
+    })),
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  const sc0 = parsed.data!.scenes[0]!.scene3d!;
+  expect(isSpaceScene(sc0)).toBe(true);
+  expect(collectSceneObstacles({ ...sc0, setPieces: [] }, 0)).toEqual([]);
+  const warnings = sceneWarnings(j);
+  expect(warnings.some(w => w.includes("no one is on screen"))).toBe(false);
+});
+
+test("underwater schema: underwater enclosure, seabed ground, bubbles weather, all 10 marine props, and pure marine hooks", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].characters = [];
+  j.scenes[0].scene3d = {
+    enclosure: { type: "underwater" },
+    ground: { kind: "seabed" },
+    weather: "bubbles",
+    lighting: "day",
+    camera: "orbit-left",
+    shots: [{ atPct: 0.4, camera: "dolly-in" }],
+    props: UNDERWATER_PROP_TYPES.map((type, i) => ({
+      type,
+      x: i - 5,
+      y: 0,
+      z: -3 - i * 0.4,
+      scale: 1,
+    })),
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  const sc0 = parsed.data!.scenes[0]!.scene3d!;
+  expect(isUnderwaterScene(sc0)).toBe(true);
+  expect(collectSceneObstacles({ ...sc0, setPieces: [] }, 0)).toEqual([]);
+  const warnings = sceneWarnings(j);
+  expect(warnings.some(w => w.includes("no one is on screen"))).toBe(false);
+});
+
+test("vehicle interior enclosures: car-interior, aircraft-interior, cockpit, train-interior, and bus-interior parse cleanly, enforce CU/ECU framing, and warn on aerial drone cameras", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  for (const type of ["car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior"] as const) {
+    const j = structuredClone(base);
+    j.scenes[0].scene3d = {
+      enclosure: { type },
+      lighting: "night",
+      camera: "orbit-left",
+      shot: "CU",
+    };
+    const parsed = ScriptJsonSchema.safeParse(j);
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+    expect(sceneWarnings(j).some(w => w.includes("close-up camera angle"))).toBe(false);
+
+    j.scenes[0].scene3d.shot = "MS";
+    expect(sceneWarnings(j).some(w => w.includes("close-up camera angle"))).toBe(true);
+
+    j.scenes[0].scene3d.shot = "CU";
+    j.scenes[0].scene3d.camera = "drone-pull-away";
+    const badWarnings = sceneWarnings(j);
+    expect(badWarnings.some(w => w.includes(type))).toBe(true);
+  }
 });

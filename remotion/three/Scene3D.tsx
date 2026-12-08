@@ -233,9 +233,15 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
           })()
         : undefined;
-    // Indoor rooms never use WIDE-angle framing (WIDE is reserved for outdoor environments).
-    const isIndoor = scene3d.enclosure?.type === "room";
-    const effectiveShot = isIndoor && sh.shot === "WIDE" ? "MS" : sh.shot;
+    // Indoor rooms never use WIDE-angle framing; vehicle interiors always enforce intimate CU/ECU framing.
+    const encType = scene3d.enclosure?.type;
+    const isVehicleInterior = encType === "car-interior" || encType === "aircraft-interior" || encType === "cockpit" || encType === "train-interior" || encType === "bus-interior";
+    const isIndoor = encType === "room" || isVehicleInterior;
+    const effectiveShot = isVehicleInterior
+      ? (sh.shot === "ECU" ? "ECU" : "CU")
+      : isIndoor && sh.shot === "WIDE"
+        ? "MS"
+        : sh.shot;
     // Frame the characters: CU/ECU with an explicit followTarget frames only that one; an MS with a
     // followTarget frames the target plus whoever stands within MS_NEIGHBOUR_RADIUS of it (not the whole crowd).
     const closeShot = effectiveShot === "CU" || effectiveShot === "ECU";
@@ -252,7 +258,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       const h = headPoint(characters[states.indexOf(st)]!, st);
       return [h[0], 0, h[2]];
     };
-    const fit = framed.length ? frameSubjects(framed.map(framePt), width / height) : undefined;
+    const rawFit = framed.length ? frameSubjects(framed.map(framePt), width / height) : undefined;
+    // Keep the camera physically inside cozy car/aircraft/cockpit cabins instead of pulling back wide.
+    const fit = rawFit && isVehicleInterior
+      ? { subject: rawFit.subject, minDistance: Math.min(rawFit.minDistance, effectiveShot === "ECU" ? 3.2 : 4.4) }
+      : rawFit;
     // Compute automatic cinematic impact jolt from any active 3D explosion, lightning, shockwave, mushroom-cloud, or ground-cracks VFX.
     const impactJolt = !staticMode && scene3d.vfx?.length
       ? scene3d.vfx.reduce((maxJ, v) => {
@@ -460,6 +470,8 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           const isFloatingWorld =
             scene3d.enclosure?.type === "fluid" ||
             scene3d.enclosure?.type === "vessel" ||
+            scene3d.enclosure?.type === "space" ||
+            scene3d.enclosure?.type === "underwater" ||
             scene3d.ground?.kind === "none";
           const floatY = isFloatingWorld ? Math.sin(worldFrame * 0.055 + i * 1.7) * 0.14 : 0;
           const charNode = (

@@ -95,7 +95,7 @@ export function getSkyGradientTexture(zenith: string, horizon: string, nadir: st
   });
 }
 
-export type GroundKind = "asphalt" | "water" | "wood" | "tile" | "cobble" | "sand" | "grass" | "dirt" | "tissue";
+export type GroundKind = "asphalt" | "water" | "wood" | "tile" | "cobble" | "sand" | "grass" | "dirt" | "tissue" | "seabed";
 
 /** Real-world metres covered by one ground texture tile (wood: 8 planks of 0.25 m). */
 export const GROUND_TILE_METRES: Record<GroundKind, number> = {
@@ -108,6 +108,7 @@ export const GROUND_TILE_METRES: Record<GroundKind, number> = {
   grass: 3.0,
   dirt: 3.0,
   tissue: 2.6,
+  seabed: 3.6,
 };
 
 const groundCache = new Map<string, { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture | null }>();
@@ -250,6 +251,48 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
         ctx.moveTo(bx, by);
         ctx.lineTo(bx + 4, by - 10);
         ctx.stroke();
+      }
+      return;
+    }
+
+    if (kind === "seabed") {
+      // Soft undulating sandy ocean floor ripples
+      for (let y = 12; y < h; y += 26) {
+        ctx.strokeStyle = "rgba(8,32,52,0.14)";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(w * 0.3, y - 8, w * 0.7, y + 8, w, y);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(186,230,253,0.10)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, y + 4);
+        ctx.bezierCurveTo(w * 0.3, y - 4, w * 0.7, y + 12, w, y + 4);
+        ctx.stroke();
+      }
+      // Soft dappled underwater caustic light patches (no hard circle outlines)
+      for (let i = 0; i < 24; i++) {
+        const cx = hash2(i, 71) * w;
+        const cy = hash2(i, 72) * h;
+        const r = 18 + hash2(i, 73) * 30;
+        const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+        grad.addColorStop(0, "rgba(186,230,253,0.16)");
+        grad.addColorStop(0.6, "rgba(125,211,252,0.06)");
+        grad.addColorStop(1, "rgba(125,211,252,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Fine seabed pebbles & shell grit
+      for (let i = 0; i < 75; i++) {
+        const px = hash2(i, 76) * w;
+        const py = hash2(i, 77) * h;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(224,242,254,0.16)" : "rgba(12,38,60,0.18)";
+        ctx.beginPath();
+        ctx.arc(px, py, 1.4 + hash2(i, 78) * 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
       return;
     }

@@ -308,6 +308,17 @@ export const BIO_PROP_TYPES = [
 ] as const;
 export type BioPropType = (typeof BIO_PROP_TYPES)[number];
 
+export const SPACE_PROP_TYPES = [
+  "planet", "sun", "moon", "black-hole", "asteroid", "comet", "nebula-cloud", "spaceship", "space-station",
+] as const;
+export type SpacePropType = (typeof SPACE_PROP_TYPES)[number];
+
+export const UNDERWATER_PROP_TYPES = [
+  "jellyfish", "octopus", "sea-turtle", "manta-ray", "anglerfish",
+  "submarine", "coral-reef", "kelp-forest", "shipwreck", "hydrothermal-vent",
+] as const;
+export type UnderwaterPropType = (typeof UNDERWATER_PROP_TYPES)[number];
+
 export const Prop3dSchema = z.object({
   type: z.enum([
     "building", "house", "tower", "server-rack", "microchip", "cash-stack",
@@ -317,6 +328,8 @@ export const Prop3dSchema = z.object({
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
     "sarcophagus", "candelabra", "wooden-skiff", "papal-throne",
     ...BIO_PROP_TYPES,
+    ...SPACE_PROP_TYPES,
+    ...UNDERWATER_PROP_TYPES,
     "flag", "model",
   ]),
   /** Country, state, or historical empire id when type === "flag" (e.g. "singapore", "philippines", "rome", "uk"). */
@@ -333,6 +346,10 @@ export const Prop3dSchema = z.object({
   amount: z.number().positive().optional(),
   /** Optional highlighted internal organ when type === "body-silhouette". */
   highlightOrgan: z.enum(["none", "heart", "lungs", "brain", "digestive"]).optional(),
+  /** Optional planetary surface/type preset when type === "planet". */
+  planetStyle: z.enum(["earth", "mars", "gas-giant", "ice", "ringed", "exoplanet"]).optional(),
+  /** Optional planetary ring override when type === "planet". */
+  hasRing: z.boolean().optional(),
   x: z.number().min(-16).max(16),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
@@ -620,7 +637,7 @@ export const Shot3dSchema = z.object({
 });
 
 export const GroundModuleSchema = z.object({
-  kind: z.enum(["asphalt", "cobble", "wood", "tile", "sand", "grass", "dirt", "tissue", "none"]).default("cobble"),
+  kind: z.enum(["asphalt", "cobble", "wood", "tile", "sand", "grass", "dirt", "tissue", "seabed", "none"]).default("cobble"),
   color: hexColor.optional(),
   accent: hexColor.optional(),
   /** Renders a crisp non-tiled city street strip (single dashed centerline, shoulder lines, concrete curbs) over the ground. */
@@ -635,7 +652,7 @@ export const WaterModuleSchema = z.object({
 });
 
 export const EnclosureModuleSchema = z.object({
-  type: z.enum(["open", "room", "fluid", "vessel"]).default("open"),
+  type: z.enum(["open", "room", "fluid", "vessel", "space", "underwater", "car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior"]).default("open"),
   wallColor: hexColor.optional(),
   trimColor: hexColor.optional(),
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
@@ -653,7 +670,7 @@ export const BackdropModuleSchema = z.enum([
   "none", "mountains", "skyline", "town", "forest", "palms", "crystals",
 ]);
 
-export const WeatherModuleSchema = z.enum(["none", "rain", "snow", "ash", "mist", "micro-particles"]);
+export const WeatherModuleSchema = z.enum(["none", "rain", "snow", "ash", "mist", "micro-particles", "space-dust", "bubbles"]);
 
 export const SCENE_ERAS = [
   "ancient", "medieval", "renaissance", "early-modern", "vintage", "modern", "futuristic",
