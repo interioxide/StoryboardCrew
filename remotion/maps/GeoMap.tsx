@@ -312,7 +312,12 @@ export const GeoMap: React.FC<GeoMapProps> = ({
                     />
                   )}
                   <circle cx={centerXY[0]} cy={centerXY[1]} r={6} fill={zoneColor} stroke="#1D1D1F" strokeWidth={2.5} />
-                  {zone.label && timeline.zoneReveal > 0.5 && (
+                  {zone.label &&
+                    timeline.zoneReveal > 0.5 &&
+                    centerXY[0] >= -40 &&
+                    centerXY[0] <= width + 40 &&
+                    centerXY[1] >= -40 &&
+                    centerXY[1] <= height + 40 && (
                     <g opacity={Math.min(1, (timeline.zoneReveal - 0.5) * 2)}>
                       <rect
                         x={labelX - labelW / 2}
@@ -427,12 +432,16 @@ export const GeoMap: React.FC<GeoMapProps> = ({
                 />
               </g>
             )}
-            {/* Route label pill at midpoint */}
+            {/* Route label pill anchored to on-screen midpoint (never detached off-screen) */}
             {spec.route?.label && routeGeom.midpoint && timeline.routeLabelProgress > 0.02 && (() => {
+              const [rawMx, rawMy] = routeGeom.midpoint;
+              if (rawMx < -60 || rawMx > width + 60 || rawMy < -60 || rawMy > height + 60) {
+                return null;
+              }
               const lbl = spec.route.label;
               const pillW = Math.max(140, lbl.length * 15 + 38);
-              const mx = Math.max(24 + pillW / 2, Math.min(width - 24 - pillW / 2, routeGeom.midpoint[0]));
-              const my = Math.max(115, Math.min(height * 0.72, routeGeom.midpoint[1] - 32));
+              const mx = Math.max(24 + pillW / 2, Math.min(width - 24 - pillW / 2, rawMx));
+              const my = Math.max(115, Math.min(height * 0.72, rawMy - 32));
               const s = 0.8 + 0.2 * timeline.routeLabelProgress;
               return (
                 <g
@@ -469,6 +478,7 @@ export const GeoMap: React.FC<GeoMapProps> = ({
         {/* Spring-bouncing location pins + pulse rings (synced to camera landing + viewport-safe labels) */}
         {projectedPins.map(({ pin, idx, px, py }, arrIdx) => {
           const layout = pinLayouts[arrIdx]!;
+          if (!layout.visible) return null;
           const pinStart = timeline.pinStartFrame(idx);
           const pop = staticMode
             ? 1

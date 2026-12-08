@@ -1,0 +1,155 @@
+# Single Source of Truth — 2D Art Direction, Motion, Captions & Audio Standards
+# Code and agents MUST read from this file instead of hardcoding colors, timings, or audio levels.
+
+canvas:
+  width: 1080
+  height: 1920
+  fps: 30 # animation timing below is written at this fps
+  short_fps_export: 30
+
+safe_zones: # fractions of the 9:16 frame covered by Shorts/Reels/TikTok UI overlays
+  bottom: 0.20
+  right: 0.12
+  top: 0.08
+
+character:
+  palette: # no pure #000000 or #FFFFFF — rich off-black ink & warm off-white highlights
+    main: "#2A9D8F"       # primary brand color
+    secondary: "#E9C46A"  # TODO(Mac): confirm secondary warm accent color
+    accent: "#FF6B4A"     # TODO(Mac): confirm high-energy pop accent color
+    line: "#1D1D1F"
+    off_white: "#F7F4EC"
+  line_weight_px:
+    outer: 7
+    inner: 3.5
+  shadow:
+    blend: multiply
+    opacity: 0.2
+  light_direction: top_left
+
+timing_frames: # frames at canvas.fps (30)
+  anticipation: [4, 8]
+  action: [3, 8]
+  overshoot_settle: [5, 10]
+  min_readable_hold: 10
+  text_pop: 9 # scale 0 -> 110% -> 100%
+  mouth_min_hold: 3
+  lipsync_lead: 1 # mouth leads audio by 1-2 frames
+  transition_max: 12
+
+alive_layer:
+  blink_interval_s: [2, 5]
+  blink_frames: 5
+  double_blink_chance: 0.15
+  breathing:
+    scale_pct: 1.5
+    cycle_s: 3.5
+  eye_dart_interval_s: [1.5, 4]
+  max_static_s: 1.0
+  secondary_lag_frames: 3
+
+camera:
+  max_shakes_or_whips_per_10s: 1 # real impacts only
+  emphasis_punch: true # subtle RicksClips-style lens zoom-punch on stressed words
+  push_speed_pct_per_s: [8, 20] # subject growth per second: steady push, payoff push
+  eye_level_height: 1.7 # low camera: a standing character's chest
+  fov_widen_deg: 8 # wider lens on character shots
+  max_move_kinds_per_video: 6
+  impact_moves: [crash-zoom, snap-zoom, zoom-out-shock, dolly-zoom, impact-shake, whip-pan, whip-pan-right, reaction-whip, dutch-push]
+  zoom_punch_scale: [1.05, 1.10]
+  dutch_tilt_deg: [5, 15]
+  shake_frames: [3, 6]
+  parallax_layers: [0.2, 0.5, 0.8, 1.0, 1.25]
+  min_drift_pct_per_s: 2.5 # never-still frame: every shot creeps toward its subject at least this fast
+
+document_reveal: # zoom-to-read document beat (scene3d.docReveal), reference Short jpFJ8Z_F-qU
+  fill_width: 0.82 # fraction of frame width the document fills when read
+  center_y: 0.40 # document centre, fraction of frame height (stays above the caption band)
+  push_s: 1.0 # push-read: camera push toward the holder before the paper lifts
+  lift_s: 0.45 # hand -> read pose travel
+  unroll_s: 0.5 # raise-unroll: scroll unroll time
+  min_hold_s: 1.2
+  read_wps: 3.5 # reading speed that sizes the hold
+  max_lines: 4
+  max_line_chars: 22
+  min_text_height_pct: 3.2 # smallest key-line height on screen (% of frame height)
+  paper: "#EFE1C4" # parchment (ancient -> early-modern)
+  paper_modern: "#F4F1E8" # vintage / modern / futuristic paper
+  ink: "#2B1D12"
+  stamp: "#B91C1C"
+  max_per_video: 2 # keep it special
+
+pacing:
+  visual_change_every_s: [1.5, 3]
+  hook_s: 2
+  rehook_at_pct: [40, 55]
+  short_target_s: [20, 45]
+  words_per_second: [2.5, 3.0]
+  long_form_from_s: 120 # Duration at or above this = long-form (chapters + re-hooks)
+  rehook_every_s: [45, 60]
+  shot_avg_s: [2.5, 3.5] # average shot length across the video
+  shot_max_s: 13 # a long shot is fine while the camera moves and characters act
+  max_soft_transitions: 2 # transitions other than a hard cut (dissolves for time/place jumps) # long-form: start a new chapter (re-hook) this often
+  max_static_frame_pct: 5 # QA fails above this share of frozen frames
+
+transitions:
+  default: quick_dissolve # 5-frame dissolve between scenes (RicksClips 20-Short review, 2026-12-07)
+  max_showy: 2 # whips, sky vault, slides, wipes, iris, speed zoom per video
+
+staging:
+  min_set_items: 8 # lived-in sets: set pieces + dressing + props + practicals + animals + crowds per scene
+
+captions:
+  font: "Montserrat Black" # Google Fonts, OFL free (@fontsource/montserrat)
+  max_words_on_screen: 5
+  position_y_pct: 0.62 # mid-screen, strictly above bottom safe zone
+  stroke_px: 8
+  text_color: "#F7F4EC"
+  stroke_color: "#121318"
+  highlight_color: "#FFE14D" # TODO(Mac): confirm caption highlight accent hex
+
+audio:
+  sample_rate: 48000
+  integrated_lufs: -14
+  true_peak_dbtp: -1
+  voice_highpass_hz: 80
+  voice_mud_cut_hz: 250
+  voice_mud_cut_db: -2.5
+  voice_presence_hz: 4000
+  voice_presence_db: 2.5
+  voice_comp_ratio: 3.5
+  music_under_voice_db: [-25, -18]
+  sfx_lowcut_hz: 90
+  max_silence_gap_s: 0.3
+  sfx_sync_lead_frames: 1
+  sfx_variants_per_category: 4
+  voice_profile_note: "TODO(Mac): lock final voice choice in channels/wizzy-en/channel.json (currently Kokoro am_fenrir @ 1.0x)"
+
+render_flags: # CPU-only safety toggles
+  film_grain_overlay: true
+  grain_opacity: 0.035 # 3-5% subtle paper/film grain
+  motion_blur_whip: true
+  rhubarb_lipsync: true # falls back to deterministic Preston Blair mapper if rhubarb CLI not installed
+  voice_chain_enabled: true
+  two_pass_loudnorm: true
+  depth_of_field: true # background blur behind the framed subject (close-ups strongest)
+  dof_strength: 1
+  bloom: true # glow on lamps, neon, fire, screens
+  bloom_strength: 0.06 # subtle; reduced so light never washes out readable signs/boards
+  bloom_threshold: 0.97 # only real light sources bloom, never white cloth, flags or paper
+  practical_glow: 0.18 # halo/beam/light-pool strength of practical lights (keeps boards legible)
+
+export:
+  video_codec: "h264"
+  video_profile: "high"
+  video_bitrate_mbps: [15, 25]
+  audio_codec: "aac"
+  audio_bitrate_kbps: 192
+  platforms:
+    youtube_shorts: { max_seconds: 59, aspect: "9:16" }
+    instagram_reels: { max_seconds: 90, aspect: "9:16" }
+    tiktok: { max_seconds: 60, aspect: "9:16" }
+
+accessibility:
+  max_flashes_per_second: 3
+  min_caption_contrast_ratio: 4.5

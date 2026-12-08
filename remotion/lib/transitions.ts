@@ -26,10 +26,13 @@ type SceneTiming = { startFrame: number; durationFrames: number; transition?: st
 /** Base overlap durations at 30 fps for all true overlapping / moving transitions. Hard cuts return 0. */
 const BASE_OVERLAP_30FPS: Record<string, number> = {
   dissolve: DISSOLVE_FRAMES,
+  quick_dissolve: 5,
+  camera_carry: 8,
   match_dissolve: 11,
   speed_zoom: 8,
   iris: 12,
   zoom_through: 10,
+  micro_dive: 14,
   character_wipe: 10,
   object_wipe: 10,
   shape_morph: 10,
@@ -176,6 +179,31 @@ export function sceneTransitionStyle(
     const ty = role === "out" ? e * height : -(1 - e) * (height - 2);
     return { transform: `translate3d(0, ${ty.toFixed(2)}px, 0)` };
   }
+  if (kind === "micro_dive") {
+    // Macro-to-micro dive: outgoing scene surges deep into the focal point while the incoming
+    // microscopic world expands out of a circular microscope aperture.
+    const blur = Math.sin(p * Math.PI) * 6.0;
+    if (role === "out") {
+      const surge = p * p * (2 - p); // accelerating plunge
+      const sc = 1 + surge * 1.35;
+      const bright = 1 + Math.sin(p * Math.PI) * 0.25;
+      return {
+        transform: `scale(${sc.toFixed(4)})`,
+        transformOrigin: "center center",
+        opacity: 1,
+        filter: `${blur > 0.2 ? `blur(${blur.toFixed(2)}px) ` : ""}brightness(${bright.toFixed(3)})`,
+      };
+    }
+    const radiusPct = (Math.pow(p, 0.72) * 135).toFixed(2);
+    const sc = 0.62 + e * 0.38;
+    return {
+      transform: `scale(${sc.toFixed(4)})`,
+      transformOrigin: "center center",
+      clipPath: `circle(${radiusPct}% at 50% 50%)`,
+      opacity: Math.min(1, p * 2.4),
+      ...(blur > 0.2 ? { filter: `blur(${blur.toFixed(2)}px)` } : {}),
+    };
+  }
   if (kind === "zoom_through") {
     const blur = Math.sin(p * Math.PI) * 4.5;
     if (role === "out") {
@@ -239,7 +267,13 @@ export function sceneTransitionStyle(
       transformOrigin: "center center",
     };
   }
-  if (kind === "dissolve" || kind === "luma_fade" || kind === "light_leak") {
+  if (kind === "camera_carry") {
+    // The 3D cameras do the travel (Scene3D carry); the stage only cross-fades with a motion-blur peak.
+    const blur = Math.sin(p * Math.PI) * 3.5;
+    if (role === "out") return blur > 0.2 ? { opacity: 1, filter: `blur(${blur.toFixed(2)}px)` } : { opacity: 1 };
+    return { opacity: e, ...(blur > 0.2 ? { filter: `blur(${blur.toFixed(2)}px)` } : {}) };
+  }
+  if (kind === "dissolve" || kind === "quick_dissolve" || kind === "luma_fade" || kind === "light_leak") {
     if (role === "out") return { opacity: 1 };
     const bright = kind === "luma_fade" ? 1 + Math.sin(p * Math.PI) * 0.35 : 1;
     return {

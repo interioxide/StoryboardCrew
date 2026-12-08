@@ -4,6 +4,7 @@ import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
 import { parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
+import { docTimeline } from "../../remotion/lib/docReveal.js";
 import { sfxForCameraMove } from "./sfx.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
@@ -61,6 +62,31 @@ function revealFrames(template: string, props: Record<string, unknown>, audioFra
 /** The whole render, decided up front. Pure: same inputs, same plan. */
 /** Lead so a word-timed reaction's anticipation reads before the word lands. */
 const REACTION_LEAD_FRAMES = 4;
+
+/**
+ * Adds each scene-wide group reaction to every targeted character's own reactions (sorted by word, max 6 each):
+ * "extras" skips characters with `speaking: true`; "all" includes them.
+ */
+export function expandGroupReactions(
+  characters: CharacterSpec[],
+  groups: { atWord: number; who?: "extras" | "all"; action?: CharacterSpec["action"]; expression?: CharacterSpec["expression"]; fx?: CharacterSpec["fx"]; lookAt?: CharacterSpec["lookAt"] }[] | undefined,
+): CharacterSpec[] {
+  if (!groups?.length) return characters;
+  return characters.map(c => {
+    const mine = groups.filter(g => (g.who ?? "extras") === "all" || !c.speaking);
+    if (!mine.length) return c;
+    const added = mine.map(g => ({
+      atWord: g.atWord,
+      ...(g.action ? { action: g.action } : {}),
+      ...(g.expression ? { expression: g.expression } : {}),
+      ...(g.fx ? { fx: g.fx } : {}),
+      ...(g.lookAt ? { lookAt: g.lookAt } : {}),
+    }));
+    const own = c.reactions ?? [];
+    // Keep the character's own beats first when over the cap (the renderer orders beats by time).
+    return { ...c, reactions: [...own, ...added].slice(0, 6) as CharacterSpec["reactions"] };
+  });
+}
 
 /** Resolves every reaction's `atWord` to `atPct` (4 frames before the word's start); atPct beats pass through. */
 export function resolveReactionTimes(
@@ -131,7 +157,50 @@ function alignCashStackProps<T extends ScriptJson["scenes"][number]["scene3d"]>(
   };
 }
 
+/** Fallback document-reveal timings when no style bible is loaded (matches the channel defaults). */
+const DEFAULT_DOC_REVEAL: StyleBible["document_reveal"] = {
+  fill_width: 0.82, center_y: 0.4, push_s: 1.0, lift_s: 0.45, unroll_s: 0.5, min_hold_s: 1.2, read_wps: 3.5,
+  max_lines: 4, max_line_chars: 22, min_text_height_pct: 3.2,
+  paper: "#EFE1C4", paper_modern: "#F4F1E8", ink: "#2B1D12", stamp: "#B91C1C", max_per_video: 2,
+};
+
+/** The document's holder carries it: a holder with no document/scroll prop gets the one matching the paper. */
+export function giveDocumentToHolder(characters: CharacterSpec[], doc: { holder?: string; kind: string } | undefined): CharacterSpec[] {
+  if (!doc?.holder) return characters;
+  const i = characters.findIndex(c => c.id === doc.holder || c.role === doc.holder);
+  if (i < 0) return characters;
+  const c = characters[i]!;
+  const weapon = c.appearance?.weaponOrProp;
+  if (c.prop === "document" || c.prop === "scroll" || (weapon && weapon.style !== "none")) return characters;
+  const out = characters.slice();
+  out[i] = { ...c, prop: doc.kind === "scroll" ? "scroll" : "document" };
+  return out;
+}
+
 /** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
+/**
+ * Converts every remaining `atWord` inside a scene3d spec (slow motion, explode, flips, crowd cheers...)
+ * into `atPct` of the scene, the same way resolveShotTimes does for shots and vfx.
+ */
+export function resolveWordTimesDeep<T>(value: T, words: { startMs: number }[], durationFrames: number, fps: number): T {
+  const wordToPct = (atWord: number): number => {
+    if (words.length === 0) return 0;
+    const w = words[Math.min(atWord, words.length - 1)]!;
+    return Math.max(0, Math.min(1, ((w.startMs / 1000) * fps) / Math.max(1, durationFrames - 1)));
+  };
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!v || typeof v !== "object") return v;
+    const o = v as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(o)) if (k !== "atWord" && k !== "cheerAtWord") out[k] = walk(x);
+    if (typeof o.atWord === "number") out.atPct = wordToPct(o.atWord);
+    if (typeof o.cheerAtWord === "number") out.cheerAtPct = wordToPct(o.cheerAtWord);
+    return out;
+  };
+  return walk(value) as T;
+}
+
 export function resolveShotTimes<
   T extends {
     shots?: WordTimed[];
@@ -261,6 +330,8 @@ export function buildPlan(
   if (loops) tails[tails.length - 1] = Math.min(tails.at(-1)!, LOOP_TAIL);
 
   const sfxLead = styleBible?.audio.sfx_sync_lead_frames ?? 0;
+  /** A scene with no transition gets the style bible default (reference DNA: a quick dissolve), not a hard cut. */
+  const defaultTransition = (styleBible?.transitions?.default ?? "quick_dissolve") as NonNullable<ScenePlan["transition"]>;
   const maxWordsPerPage = Math.min(3, styleBible?.captions.max_words_on_screen ?? 3);
 
   let start = 0;
@@ -292,15 +363,18 @@ export function buildPlan(
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
       ...(s.scene3d ? {
         scene3d: alignCashStackProps(
-          resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps),
+          resolveWordTimesDeep(resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps), a.words, durationFrames, FORMAT.fps),
           s,
           script.scenes[i - 1],
           script.hook.text,
         ),
       } : {}),
-      characters: resolveReactionTimes(s.characters ?? [], a.words, durationFrames, FORMAT.fps),
+      characters: giveDocumentToHolder(
+        resolveReactionTimes(expandGroupReactions(s.characters ?? [], s.groupReactions), a.words, durationFrames, FORMAT.fps),
+        s.scene3d?.docReveal,
+      ),
       ...(s.camera ? { camera: s.camera } : {}),
-      ...(s.transition ? { transition: s.transition } : {}),
+      ...((s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
       ...(s.rehook ? { rehook: true } : {}),
       ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
@@ -328,6 +402,21 @@ export function buildPlan(
       if (!shotSfx || sh.atPct === undefined) continue;
       const f = Math.max(0, start + Math.round(sh.atPct * Math.max(1, durationFrames - 1)) - sfxLead);
       if (Math.abs(f - lastCamFrame()) > 5) sfx.push({ name: shotSfx, frame: f });
+    }
+    // Document reveal: rustle as the paper lifts, unroll, quill scratch per written line, stamp thud.
+    const doc = plan.scene3d?.docReveal;
+    if (doc) {
+      const dr = styleBible?.document_reveal ?? DEFAULT_DOC_REVEAL;
+      const tl = docTimeline(doc, durationFrames, FORMAT.fps, { ...dr, captionTopPct: 0, safeTopPct: 0 });
+      const at = (f: number) => Math.max(0, start + f - sfxLead);
+      const phone = doc.kind === "phone";
+      if (doc.style !== "quill-macro" && !phone) sfx.push({ name: "paper_rustle", frame: at(tl.pushEndF) });
+      if (doc.style === "raise-unroll" && doc.kind === "scroll") sfx.push({ name: "unroll", frame: at(tl.landF) });
+      tl.lines.forEach((l, li) => {
+        if (phone) sfx.push({ name: "message_ping", frame: at(l.startF) });
+        else if (l.endF > l.startF && (doc.lines[li]?.hand ?? doc.style === "quill-macro")) sfx.push({ name: "quill_scratch", frame: at(l.startF) });
+      });
+      if (tl.stampF !== undefined) sfx.push({ name: "stamp_thud", frame: at(tl.stampF) });
     }
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
     (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));
@@ -381,7 +470,7 @@ export function buildPlan(
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),
     ...(followText && !script.hideOutroLogo ? { channelName: followText } : {}),
-    ...(script.hideWatermark || script.overlays === "captions-only" ? { hideWatermark: true } : {}),
+    ...(script.hideWatermark ? { hideWatermark: true } : {}),
     ...(script.overlays === "captions-only" ? { captionsOnly: true } : {}),
     ...(script.hideOutroLogo ? { hideOutroLogo: true } : {}),
     ...(outro ? { outro } : {}),

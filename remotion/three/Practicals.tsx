@@ -37,7 +37,7 @@ const Glow: React.FC<{ pos: [number, number, number]; color: string; size: numbe
   </sprite>
 );
 
-const Flashlight: React.FC<{ p: PracticalLightSpec; color: string; k: number }> = ({ p, color, k }) => {
+const Flashlight: React.FC<{ p: PracticalLightSpec; color: string; k: number; g: number }> = ({ p, color, k, g }) => {
   const target = p.target ?? [p.pos[0], 0, p.pos[2] - 2];
   const aim = useMemo(() => {
     const o = new THREE.Object3D();
@@ -59,20 +59,20 @@ const Flashlight: React.FC<{ p: PracticalLightSpec; color: string; k: number }> 
       <spotLight position={p.pos} target={aim} color={color} intensity={6 * k} distance={14} angle={0.35} penumbra={0.6} decay={1.4} castShadow />
       <mesh position={beam.mid} quaternion={beam.q}>
         <coneGeometry args={[beam.radius, beam.len, 24, 1, true]} />
-        <meshBasicMaterial color={color} transparent opacity={0.12} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={color} transparent opacity={0.12 * g} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
-      <Glow pos={p.pos} color={color} size={0.7} />
-      {/* Pool of light where the beam lands */}
-      <mesh position={[target[0], target[1] + 0.03, target[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+      <Glow pos={p.pos} color={color} size={0.7} opacity={0.85 * g} />
+      {/* Pool of light where the beam lands: only on the ground; aimed at a person it would float as a disc. */}
+      {target[1] < 0.35 && <mesh position={[target[0], target[1] + 0.03, target[2]]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[Math.max(0.6, beam.radius * 1.1), 40]} />
-        <meshBasicMaterial map={getGlowTexture()} color={color} transparent opacity={0.6 * Math.min(1.5, k)} blending={THREE.AdditiveBlending} depthWrite={false} />
-      </mesh>
+        <meshBasicMaterial map={getGlowTexture()} color={color} transparent opacity={0.6 * Math.min(1.5, k) * g} blending={THREE.AdditiveBlending} depthWrite={false} />
+      </mesh>}
     </>
   );
 };
 
 /** Visible practical lights: each is a real light plus an additive glow (and a beam for flashlights). */
-export const Practicals: React.FC<{ practicals: PracticalLightSpec[] }> = ({ practicals }) => (
+export const Practicals: React.FC<{ practicals: PracticalLightSpec[]; glow?: number }> = ({ practicals, glow: g = 1 }) => (
   <>
     {practicals.map((p, i) => {
       const color = p.color ?? DEFAULT_COLOR[p.type];
@@ -81,12 +81,12 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[] }> = ({ pra
         case "lamp":
           return (
             <group key={i}>
-              <pointLight position={p.pos} color={color} intensity={3 * k} distance={7} decay={1.5} />
-              <Glow pos={p.pos} color={color} size={0.7} opacity={0.32} />
+              <pointLight position={p.pos} color={color} intensity={1.4 * k} distance={6} decay={1.6} />
+              <Glow pos={p.pos} color={color} size={0.55} opacity={0.18 * g} />
             </group>
           );
         case "flashlight":
-          return <Flashlight key={i} p={p} color={color} k={k} />;
+          return <Flashlight key={i} p={p} color={color} k={k} g={g} />;
         case "window": {
           const target = p.target ?? [p.pos[0], 0, p.pos[2] + 3.2];
           const from = new THREE.Vector3(...p.pos);
@@ -103,13 +103,13 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[] }> = ({ pra
                 <meshBasicMaterial
                   color={color}
                   transparent
-                  opacity={Math.min(0.16, 0.09 * k)}
+                  opacity={Math.min(0.16, 0.09 * k) * g}
                   blending={THREE.AdditiveBlending}
                   depthWrite={false}
                   side={THREE.DoubleSide}
                 />
               </mesh>
-              <Glow pos={p.pos} color={color} size={2.8} opacity={0.38} />
+              <Glow pos={p.pos} color={color} size={2.8} opacity={0.38 * g} />
             </group>
           );
         }
@@ -121,18 +121,14 @@ export const Practicals: React.FC<{ practicals: PracticalLightSpec[] }> = ({ pra
                 <meshBasicMaterial color={color} />
               </mesh>
               <pointLight position={[p.pos[0], 0.15, p.pos[2] + 0.2]} color={color} intensity={2 * k} distance={3} decay={1.5} />
-              <Glow pos={[p.pos[0], 0.12, p.pos[2] + 0.05]} color={color} size={1.2} opacity={0.6} />
+              <Glow pos={[p.pos[0], 0.12, p.pos[2] + 0.05]} color={color} size={1.2} opacity={0.6 * g} />
             </group>
           );
         case "screen":
           return (
             <group key={i}>
-              <mesh position={p.pos}>
-                <planeGeometry args={[0.8, 0.5]} />
-                <meshBasicMaterial color={color} />
-              </mesh>
-              <pointLight position={[p.pos[0], p.pos[1], p.pos[2] + 0.4]} color={color} intensity={2 * k} distance={3} decay={1.5} />
-              <Glow pos={p.pos} color={color} size={1.2} opacity={0.55} />
+              <pointLight position={[p.pos[0], p.pos[1], p.pos[2] + 0.4]} color={color} intensity={0.8 * k} distance={2.5} decay={1.6} />
+              <Glow pos={p.pos} color={color} size={0.85} opacity={0.22 * g} />
             </group>
           );
       }

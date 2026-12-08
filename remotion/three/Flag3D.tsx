@@ -607,7 +607,7 @@ export const Flag3D: React.FC<{
         </mesh>
         {/* Flat interior tapestry */}
         <mesh geometry={clothGeo} position={[0, 0, 0]} castShadow>
-          <meshStandardMaterial map={map} emissive="#FFFFFF" emissiveMap={map} emissiveIntensity={0.22} roughness={0.85} side={THREE.DoubleSide} />
+          <meshStandardMaterial map={map} roughness={0.85} side={THREE.DoubleSide} />
         </mesh>
       </group>
     );
@@ -639,7 +639,7 @@ export const Flag3D: React.FC<{
       </mesh>
       {/* Waving flag cloth */}
       <mesh geometry={clothGeo} position={[0.04, isNobori ? 3.28 : 3.75, 0]} castShadow>
-        <meshStandardMaterial map={map} emissive="#FFFFFF" emissiveMap={map} emissiveIntensity={0.22} roughness={0.8} side={THREE.DoubleSide} />
+        <meshStandardMaterial map={map} roughness={0.8} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );

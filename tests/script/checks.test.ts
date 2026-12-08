@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration, scriptClarityWarnings } from "../../src/script/checks.js";
+import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration, scriptClarityWarnings, sceneWarnings } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
@@ -319,9 +319,9 @@ test("sceneWarnings: average shot length, camera move kinds, impact moves and so
   const w = sceneWarnings(j, { wordsPerSecond: 3, pacing, camera });
   expect(w).toContainEqual(`scene ${bodies[0].id}: camera crash-zoom is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
   expect(video(w).some(m => /different camera moves .*keep to 2 or fewer/.test(m))).toBe(true);
-  expect(video(w).some(m => /2 soft transitions .*at most 1 dissolves/.test(m))).toBe(true);
-  bodies[1].transition = "smash_cut";
-  expect(video(sceneWarnings(j, { wordsPerSecond: 3, pacing, camera })).some(m => /soft transitions/.test(m))).toBe(false);
+  expect(video(sceneWarnings(j, { wordsPerSecond: 3, pacing, camera, transitions: { max_showy: 1 } })).some(m => /2 showy transitions .*keep at most 1/.test(m))).toBe(true);
+  bodies[1].transition = "quick_dissolve";
+  expect(video(sceneWarnings(j, { wordsPerSecond: 3, pacing, camera, transitions: { max_showy: 1 } })).some(m => /showy transitions/.test(m))).toBe(false);
   // Many tiny shots: the average drops below the range.
   for (const b of bodies) b.scene3d.shots = [{ atWord: 2, camera: "dolly-in" }, { atWord: 4, camera: "dolly-in" }, { atWord: 6, camera: "dolly-in" }];
   expect(video(sceneWarnings(j, { wordsPerSecond: 3, pacing, camera })).some(m => /shots average \d\.\ds \(target 2\.5–3\.5s\); use fewer cuts/.test(m))).toBe(true);
@@ -479,4 +479,24 @@ test("scriptClarityWarnings flags run-on sentences, multi-date cramming, dense b
   expect(warns.some(w => /word sentence/i.test(w))).toBe(true);
   expect(warns.some(w => /dates\/years/i.test(w))).toBe(true);
   expect(warns.some(w => /meta-filler/i.test(w))).toBe(true);
+});
+
+test("sceneWarnings flags WIDE shots inside indoor rooms and allows WIDE outdoors", () => {
+  const indoorWide = okJson();
+  indoorWide.scenes[1].scene3d = {
+    ...(indoorWide.scenes[1].scene3d ?? { lighting: "day", era: "modern", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    enclosure: { type: "room", archStyle: "none", windows: "none", ceiling: "flat" },
+    shot: "WIDE",
+  };
+  const indoorWarns = sceneWarnings(indoorWide);
+  expect(indoorWarns.some((w: string) => /WIDE inside an indoor room/i.test(w))).toBe(true);
+
+  const outdoorWide = okJson();
+  outdoorWide.scenes[1].scene3d = {
+    ...(outdoorWide.scenes[1].scene3d ?? { lighting: "day", era: "modern", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    enclosure: { type: "open", archStyle: "none", windows: "none", ceiling: "none" },
+    shot: "WIDE",
+  };
+  const outdoorWarns = sceneWarnings(outdoorWide);
+  expect(outdoorWarns.some((w: string) => /WIDE inside an indoor room/i.test(w))).toBe(false);
 });

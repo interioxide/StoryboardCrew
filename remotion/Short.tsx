@@ -19,6 +19,9 @@ import { DEFAULT_STYLE_BIBLE, scaleFrames } from "./lib/styleBible";
 import { layoutOf } from "./theme";
 import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
 
+/** Transitions drawn entirely by the stage cross-fade (no overlay graphic). */
+const PURE_DISSOLVES = new Set(["dissolve", "quick_dissolve", "camera_carry"]);
+
 const SceneView: React.FC<{
   scene: ScenePlan;
   plan: RenderPlan;
@@ -80,11 +83,30 @@ const SceneView: React.FC<{
           talking={speakingNow}
           mouthShape={mouthShape}
           sceneId={scene.id}
+          {...(enter?.kind === "camera_carry" && frame < enter.frames
+            ? { carry: { role: "in" as const, progress: frame / enter.frames } }
+            : exit?.kind === "camera_carry" && frame >= exit.startAt
+              ? { carry: { role: "out" as const, progress: (frame - exit.startAt) / exit.frames } }
+              : {})}
           cameraStyle={{
             pushSpeedPctPerS: bible.camera.push_speed_pct_per_s,
             eyeLevelHeight: bible.camera.eye_level_height,
             fovWidenDeg: bible.camera.fov_widen_deg,
             emphasisPunch: bible.camera.emphasis_punch,
+            minDriftPctPerS: bible.camera.min_drift_pct_per_s ?? 2.5,
+          }}
+          postFx={{
+            depthOfField: bible.render_flags.depth_of_field ?? true,
+            dofStrength: bible.render_flags.dof_strength ?? 1,
+            bloom: bible.render_flags.bloom ?? true,
+            bloomStrength: bible.render_flags.bloom_strength ?? 0.12,
+            bloomThreshold: bible.render_flags.bloom_threshold ?? 0.97,
+            practicalGlow: bible.render_flags.practical_glow ?? 0.3,
+          }}
+          docRevealStyle={{
+            ...(bible.document_reveal ?? DEFAULT_STYLE_BIBLE.document_reveal),
+            captionTopPct: layout.captions.top / height,
+            safeTopPct: bible.safe_zones.top,
           }}
           emphasisFrames={(scene.emphasisWordIndices ?? []).flatMap(i => {
             const w = scene.words[i];
@@ -142,7 +164,7 @@ const SceneView: React.FC<{
           )
         ))}
       </AbsoluteFill>
-      {scene.transition && scene.transition !== "dissolve" && !isOpeningScene && (
+      {scene.transition && !PURE_DISSOLVES.has(scene.transition) && !isOpeningScene && (
         <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={accentDur} sceneId={scene.id} />
       )}
       {plan.channelLogo && !plan.hideWatermark && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
@@ -150,7 +172,7 @@ const SceneView: React.FC<{
           src={staticFile(plan.channelLogo)}
           style={{
             position: "absolute",
-            top: layout.orientation === "landscape" ? 32 : 42,
+            top: layout.orientation === "landscape" ? 32 : 80,
             right: 28,
             width: layout.orientation === "landscape" ? "18%" : "30%",
             height: "auto",

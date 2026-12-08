@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { evaluateActor3d, evaluateActorPose, snappyActingBlend } from "../../remotion/lib/actor3d.js";
+import { aimGunPropTransform, evaluateActor3d, evaluateActorPose, snappyActingBlend } from "../../remotion/lib/actor3d.js";
 import { computeCashStackLayout, parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
-import { activeShot, blendCameraPoses, camera3dPose, previousShot, setPieceFocus, type Camera3dPose } from "../../remotion/lib/camera3d.js";
+import { activeShot, blendCameraPoses, camera3dPose, previousShot, setPieceFocus, shouldSmoothSwoop, type Camera3dPose } from "../../remotion/lib/camera3d.js";
 import { blendLightMood, moodFor } from "../../remotion/lib/lighting.js";
 import { sceneTransitionStyle, transitionFrames } from "../../remotion/lib/transitions.js";
-import { screenImpactFlashOpacity, screenSpeedLinesIntensity } from "../../remotion/lib/screenMotion.js";
+import { screenDiveBlurPx, screenImpactFlashOpacity, screenSpeedLinesIntensity } from "../../remotion/lib/screenMotion.js";
 import { ActorActionSchema, CharacterFxSchema, CharacterSpecSchema, Prop3dSchema, Scene3dSchema, SceneSchema, Shot3dSchema, Vfx3dSchema } from "../../src/script/scriptJson.js";
 
 describe("RicksClips3000 Phase 1 DNA upgrades", () => {
@@ -48,6 +48,16 @@ describe("RicksClips3000 Phase 1 DNA upgrades", () => {
     const prev = previousShot(spec, cur.index);
     expect(prev?.index).toBe(0);
     expect(prev?.camera).toBe("dolly-in");
+  });
+
+  it("shouldSmoothSwoop enables smooth virtual-drone swoops by default except for instant shock cuts", () => {
+    expect(shouldSmoothSwoop("orbit-right")).toBe(true);
+    expect(shouldSmoothSwoop("dolly-in")).toBe(true);
+    expect(shouldSmoothSwoop("spiral-crane")).toBe(true);
+    expect(shouldSmoothSwoop("orbit-right", false)).toBe(false);
+    expect(shouldSmoothSwoop("crash-zoom")).toBe(false);
+    expect(shouldSmoothSwoop("impact-shake")).toBe(false);
+    expect(shouldSmoothSwoop("crash-zoom", true)).toBe(true);
   });
 
   it("screenSpeedLinesIntensity and screenImpactFlashOpacity respond to whip cameras and high impact jolts", () => {
@@ -94,6 +104,24 @@ describe("RicksClips3000 Phase 1 DNA upgrades", () => {
     expect(String(inMid.transform)).toContain("translate3d(0,");
   });
 
+  it("aerial-dive camera starts at airborne focusPoint (airplane POV) and dives smoothly onto target actor", () => {
+    const startPose = camera3dPose("aerial-dive", 0, 90, 0, {
+      focusPoint: [-2, 9.2, 6.5],
+      targetPos: [0, 0, 0.2],
+    });
+    const endPose = camera3dPose("aerial-dive", 89, 90, 0, {
+      focusPoint: [-2, 9.2, 6.5],
+      targetPos: [0, 0, 0.2],
+    });
+    expect(startPose.pos[1]).toBeGreaterThan(9.5);
+    expect(endPose.pos[1]).toBeLessThan(3.0);
+    expect(endPose.lookAt[0]).toBeCloseTo(0, 3);
+    expect(screenSpeedLinesIntensity("aerial-dive", 0.22, 0)).toBeGreaterThan(0.5);
+    expect(screenDiveBlurPx("aerial-dive", 0.24)).toBeGreaterThan(5.0);
+    expect(screenDiveBlurPx("aerial-dive", 0.55)).toBe(0);
+    expect(screenDiveBlurPx("dolly-in", 0.24)).toBe(0);
+  });
+
   it("projectile-track camera follows animated flyby setPiece over time and activates speed lines", () => {
     const pieces = [{
       name: "bullet",
@@ -128,6 +156,22 @@ describe("RicksClips3000 Phase 1 DNA upgrades", () => {
     });
     expect(s3.props[0]?.currency).toBe("₱");
     expect(s3.props[0]?.denomination).toBe("1000");
+  });
+
+  it("levels firearms horizontally in aim_weapon / quick_draw for both right and left facing targets", () => {
+    const rightAim = aimGunPropTransform("musket", "aim_weapon", 1.5, 1);
+    expect(rightAim.active).toBe(true);
+    expect(rightAim.scaleX).toBe(1);
+    // World barrel angle = armRTotal + rotZ - 0.55 == -PI/2 (horizontal right)
+    expect(1.5 + rightAim.rotZ - 0.55).toBeCloseTo(-Math.PI / 2, 4);
+
+    const leftAim = aimGunPropTransform("musket", "aim_weapon", -1.5, -1);
+    expect(leftAim.active).toBe(true);
+    expect(leftAim.scaleX).toBe(-1);
+    // Mirrored world barrel angle = armRTotal + rotZ + 0.55 == +PI/2 (horizontal left)
+    expect(-1.5 + leftAim.rotZ + 0.55).toBeCloseTo(Math.PI / 2, 4);
+
+    expect(aimGunPropTransform("musket", "standing", 0, 1).active).toBe(false);
   });
 
   it("validates 6 new RicksClips3000 scene actions and up to 6 chained reactions", () => {

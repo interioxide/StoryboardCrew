@@ -169,3 +169,42 @@ test("isCountryHighlighted supports expanded aliases and GeoMapSpecSchema accept
   expect(parsed.zones).toHaveLength(1);
   expect(parsed.route?.label).toBe("570 km");
 });
+
+test("layoutPinLabels marks off-screen pins invisible instead of clamping labels onto unrelated countries", () => {
+  const res = layoutPinLabels(
+    [
+      { px: 420, py: 520, label: "The Hague" },
+      { px: 2150, py: 1180, label: "Maynila" },
+    ],
+    1080,
+    1920,
+  );
+  expect(res[0]!.visible).toBe(true);
+  expect(res[1]!.visible).toBe(false);
+  // Off-screen pin must not be pulled inward by viewport clamping
+  expect(res[1]!.labelOffsetX).toBe(0);
+});
+
+test("resolveMapDestination auto-fits long-haul intercontinental routes so both pins stay on-screen", () => {
+  const spec = {
+    from: { lat: 14.5995, lon: 120.9842, zoom: 1.6 },
+    to: { lat: 52.0705, lon: 4.3007, zoom: 3.0 },
+    pins: [
+      { label: "Maynila", lat: 14.5995, lon: 120.9842 },
+      { label: "The Hague · Nov 2026", lat: 52.0705, lon: 4.3007 },
+    ],
+    route: {
+      fromLat: 14.5995,
+      fromLon: 120.9842,
+      toLat: 52.0705,
+      toLon: 4.3007,
+      label: "Maynila → The Hague · Nov 2026",
+    },
+  };
+  const end = interpolateMapCamera(spec, 1, true, { width: 1080, height: 1920 });
+  // Must zoom out from 3.0 and center between Manila (121°E) and The Hague (4.3°E)
+  expect(end.zoom).toBeLessThan(2.0);
+  expect(end.zoom).toBeGreaterThan(1.0);
+  expect(end.lon).toBeGreaterThan(50);
+  expect(end.lon).toBeLessThan(75);
+});

@@ -6,7 +6,7 @@ import type { Scene } from "../script/scriptJson.js";
 import { ELEVENLABS_DEFAULT_MODEL, MODEL_ID, TtsUnavailableError, type Synthesizer } from "../tts/synthesize.js";
 import { applyPronunciation, type PronunciationMap } from "../tts/pronunciation.js";
 import { parseTaggedNarration } from "../script/tags.js";
-import { expandNumbersForTts } from "./numbers.js";
+import { expandNumbersForTts, stripEnglishMarks } from "./numbers.js";
 import { ToolUnavailableError } from "./errors.js";
 import { processVoice, to16kMono, trimSilence, type Run, type VoiceChainOpts } from "./ffmpeg.js";
 
@@ -43,6 +43,8 @@ export type VoiceOpts = {
   log: (s: string) => void;
   pronunciation?: PronunciationMap;
   voiceChain?: VoiceChainOpts;
+  /** Mark month dates for English (Tagalog channel on ElevenLabs): only lines with a date get a new synthKey. */
+  englishDates?: boolean;
 };
 
 const asTool = (e: unknown, what: string) =>
@@ -67,7 +69,7 @@ export function planVoices(scenes: Scene[], o: VoiceOpts): VoicePlanItem[] {
   const chainTag = o.voiceChain ? JSON.stringify(o.voiceChain) : "";
   return scenes.map(s => {
     const parsed = parseTaggedNarration(s.narration);
-    const expanded = expandNumbersForTts(parsed.spokenText);
+    const expanded = expandNumbersForTts(parsed.spokenText, { markEnglishDates: o.englishDates ?? false });
     const text = applyPronunciation(expanded, o.pronunciation ?? {});
     const rawKey = synthKey(o.voice, text);
     const key = outKey(rawKey, chainTag);
@@ -81,7 +83,7 @@ export function planVoices(scenes: Scene[], o: VoiceOpts): VoicePlanItem[] {
       : entry.out === key && existsSync(p.wav) && existsSync(p.wav16k)
         ? "reuse"
         : entry.raw === rawKey && existsSync(p.raw) ? "reprocess" : "synthesize";
-    return { id: s.id, action, text, chars: text.length, rawKey, key, hasPause: parsed.hasPause };
+    return { id: s.id, action, text, chars: stripEnglishMarks(text).length, rawKey, key, hasPause: parsed.hasPause };
   });
 }
 

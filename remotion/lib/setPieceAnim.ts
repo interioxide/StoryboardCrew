@@ -33,6 +33,7 @@ export function evaluateSetPiecePartAnimate(
   emissive?: string;
   emissiveIntensity: number;
   offset: [number, number, number];
+  rotation: [number, number, number];
 } {
   const an = part.animate;
   let color = part.color;
@@ -80,5 +81,19 @@ export function evaluateSetPiecePartAnimate(
     dz += Math.sin(tSec * freq * 0.87 + 1.1) * amp * 0.4;
   }
 
-  return { color, colorShifted, emissive, emissiveIntensity, offset: [dx, dy, dz] };
+  const rot: [number, number, number] = [0, 0, 0];
+  if (an?.flip) {
+    const start = an.flip.atPct ?? 0;
+    const dur = an.flip.durationPct ?? 0.18;
+    const raw = Math.max(0, Math.min(1, (pct - start) / Math.max(0.001, dur)));
+    if (raw > 0) {
+      // Fast launch, gentle landing; the hop is a parabola so it lands back where it started.
+      const u = 1 - Math.pow(1 - raw, 2);
+      const angle = u * (an.flip.turns ?? 1) * Math.PI * 2;
+      rot[an.flip.axis === "y" ? 1 : an.flip.axis === "z" ? 2 : 0] = angle;
+      dy += 4 * (an.flip.hop ?? 0.6) * raw * (1 - raw);
+    }
+  }
+
+  return { color, colorShifted, emissive, emissiveIntensity, offset: [dx, dy, dz], rotation: rot };
 }

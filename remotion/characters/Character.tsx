@@ -85,6 +85,18 @@ function renderHair(role: CharacterSpec["role"], hair: string, accent: string, c
 }
 
 function renderMouthShape(shape: MouthShape | undefined, expression: CharacterSpec["expression"]) {
+  // A grinning speaker keeps the teeth: open syllables part the jaw (dark gap between the rows).
+  if (expression === "grin" && shape && shape !== "X" && shape !== "A") {
+    const gap = shape === "D" ? 7 : shape === "C" || shape === "E" ? 5 : 3;
+    return (
+      <g>
+        <path d={`M91,109 Q110,114 129,109 Q125,${133 + gap} 110,${133 + gap} Q95,${133 + gap} 91,109 Z`} fill="#5E1A1A" stroke={INK} strokeWidth={4.5} strokeLinejoin="round" />
+        <path d="M92,110 Q110,115 128,110 Q126,117 110,119 Q94,117 92,110 Z" fill={OFF_WHITE} />
+        <path d={`M96,${123 + gap} Q110,${119 + gap} 124,${123 + gap} Q120,${131 + gap} 110,${131 + gap} Q100,${131 + gap} 96,${123 + gap} Z`} fill={OFF_WHITE} />
+        <path d="M87,106 Q86,110 88,113 M133,106 Q134,110 132,113" stroke={INK} strokeWidth={3} fill="none" strokeLinecap="round" />
+      </g>
+    );
+  }
   if (shape && shape !== "X") {
     switch (shape) {
       case "A":
@@ -112,6 +124,17 @@ function renderMouthShape(shape: MouthShape | undefined, expression: CharacterSp
   }
 
   switch (expression) {
+    case "grin":
+      // Clean expressive cartoon grin: uniform bold-ink D-smile, soft upper-lip shade, subtle bite seam, 3 light tooth hints, tucked dimples.
+      return (
+        <g>
+          <path d="M91,109 Q110,114 129,109 Q125,133 110,133 Q95,133 91,109 Z" fill={OFF_WHITE} stroke={INK} strokeWidth={4.5} strokeLinejoin="round" />
+          <path d="M93,111.5 Q110,116 127,111.5" stroke="#EAE2D3" strokeWidth={2.8} fill="none" strokeLinecap="round" />
+          <path d="M95,121 Q110,126 125,121" stroke="#4A4540" strokeWidth={1.9} fill="none" strokeLinecap="round" />
+          <path d="M103,114 L103,121.5 M110,115 L110,122.5 M117,114 L117,121.5" stroke="#D2C9B8" strokeWidth={1.3} strokeLinecap="round" />
+          <path d="M88.5,107 Q87.5,110 89,112.5 M131.5,107 Q132.5,110 131,112.5" stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+        </g>
+      );
     case "happy":
     case "laughing":
     case "excited":
@@ -212,6 +235,7 @@ function renderFace(
   mouthShape?: MouthShape,
   facialHair?: CharacterSpec["facialHair"],
   hairColor = "#2A2420",
+  skinColor = "#F2C6A0",
 ) {
   const closed = blinkAmount > 0.65;
   const browY = expression === "surprised" || expression === "shocked" || expression === "mind_blown"
@@ -254,6 +278,20 @@ function renderFace(
         <>
           <path d="M88,85 L102,99 M102,85 L88,99" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
           <path d="M118,85 L132,99 M132,85 L118,99" stroke={INK} strokeWidth={5} fill="none" strokeLinecap="round" />
+        </>
+      ) : expression === "grin" ? (
+        <>
+          {/* Happy squint: open eyes with cheeks pushing the lower lids up */}
+          <ellipse cx={95} cy={92} rx={8} ry={6.5} fill={OFF_WHITE} stroke={INK} strokeWidth={3} />
+          <ellipse cx={125} cy={92} rx={8} ry={6.5} fill={OFF_WHITE} stroke={INK} strokeWidth={3} />
+          <circle cx={95 + dartX} cy={91 + dartY} r={4} fill={INK} />
+          <circle cx={125 + dartX} cy={91 + dartY} r={4} fill={INK} />
+          <path d="M86,99 Q95,90 104,99 L104,101 L86,101 Z" fill={skinColor} />
+          <path d="M116,99 Q125,90 134,99 L134,101 L116,101 Z" fill={skinColor} />
+          <path d="M87,98.5 Q95,91 103,98.5" stroke={INK} strokeWidth={3.2} fill="none" strokeLinecap="round" />
+          <path d="M117,98.5 Q125,91 133,98.5" stroke={INK} strokeWidth={3.2} fill="none" strokeLinecap="round" />
+          <ellipse cx={89} cy={104} rx={5.5} ry={3.2} fill="#E89286" opacity={0.34} />
+          <ellipse cx={131} cy={104} rx={5.5} ry={3.2} fill="#E89286" opacity={0.34} />
         </>
       ) : expression === "laughing" ? (
         <>
@@ -458,7 +496,7 @@ export const Character: React.FC<CharacterProps> = ({
               <line x1={108} y1={92} x2={112} y2={92} />
             </g>
           )}
-          {renderFace(spec.expression, alive.blinkAmount, alive.eyeDartX, alive.eyeDartY, mouthShape, spec.facialHair, hair)}
+          {renderFace(spec.expression, alive.blinkAmount, alive.eyeDartX, alive.eyeDartY, mouthShape, spec.facialHair, hair, skin)}
           {renderFxOverlay(spec.fx)}
         </g>
 

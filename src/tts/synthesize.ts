@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { promisify } from "node:util";
 import type { ChannelConfig } from "../config/channel.js";
+import { stripEnglishMarks } from "../render/numbers.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -25,7 +26,7 @@ export function createKokoroSynthesizer(voice: ChannelConfig["voice"]): Synthesi
     async toWav(text, outPath) {
       try {
         const tts = await load();
-        const audio = await tts.generate(text, { voice: voice.id, speed: voice.speed });
+        const audio = await tts.generate(stripEnglishMarks(text), { voice: voice.id, speed: voice.speed });
         await audio.save(outPath);
       } catch (e) {
         model = undefined;
@@ -47,7 +48,7 @@ export function createEdgeSynthesizer(voice: ChannelConfig["voice"]): Synthesize
         const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
         tts = new MsEdgeTTS();
         await tts.setMetadata(voice.id, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-        const { audioStream } = tts.toStream(text, { rate });
+        const { audioStream } = tts.toStream(stripEnglishMarks(text), { rate });
         const chunks: Buffer[] = [];
         for await (const chunk of audioStream) chunks.push(Buffer.from(chunk));
         writeFileSync(mp3Path, Buffer.concat(chunks));
@@ -68,6 +69,29 @@ export type ElevenLabsDeps = {
   apiKey?: string;
   fetchImpl?: typeof fetch;
   toWavFromMp3?: (mp3Path: string, wavPath: string) => Promise<void>;
+  /** Joins WAV pieces (same format) into one WAV, in order. */
+  concatWavs?: (parts: string[], outPath: string) => Promise<void>;
+};
+
+/** Splits text on ⟦English⟧ marks into ordered pieces; joining punctuation (", ") at a piece's edges is dropped. */
+export function splitEnglishPieces(text: string): { text: string; english: boolean }[] {
+  const out: { text: string; english: boolean }[] = [];
+  for (const [i, part] of text.split(/[⟦⟧]/).entries()) {
+    const t = part.replace(/^[\s,;:]+/, "").replace(/[\s,;:]+$/, "");
+    if (/[\p{L}\p{N}]/u.test(t)) out.push({ text: t, english: i % 2 === 1 });
+  }
+  return out;
+}
+
+/** Silence trimmed off each piece's ends, then a short breath between pieces so the joined line flows. */
+const PIECE_GAP_S = 0.08;
+const TRIM = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.02";
+const defaultConcatWavs = async (parts: string[], outPath: string) => {
+  const inputs = parts.flatMap(p => ["-i", p]);
+  const trims = parts.map((_, i) =>
+    `[${i}:a]${TRIM},areverse,${TRIM},areverse${i < parts.length - 1 ? `,apad=pad_dur=${PIECE_GAP_S}` : ""}[p${i}]`);
+  const filter = `${trims.join(";")};${parts.map((_, i) => `[p${i}]`).join("")}concat=n=${parts.length}:v=0:a=1[a]`;
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", ...inputs, "-filter_complex", filter, "-map", "[a]", "-c:a", "pcm_s16le", outPath]);
 };
 
 /** ElevenLabs neural TTS via REST API (requires ELEVENLABS_API_KEY env var). */
@@ -79,8 +103,10 @@ export function createElevenLabsSynthesizer(voice: ChannelConfig["voice"], deps:
       await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", mp3Path, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", wavPath]);
     });
 
-  return {
-    async toWav(text, outPath) {
+  const concat = deps.concatWavs ?? defaultConcatWavs;
+
+  /** One TTS request. language "en" pins English; if the model rejects language_code, it is retried without it. */
+  async function voicePiece(text: string, outPath: string, language?: "en"): Promise<void> {
       const apiKey = (deps.apiKey ?? process.env.ELEVENLABS_API_KEY)?.trim();
       if (!apiKey) {
         throw new TtsUnavailableError("ELEVENLABS_API_KEY is not set in environment");
@@ -89,7 +115,7 @@ export function createElevenLabsSynthesizer(voice: ChannelConfig["voice"], deps:
       try {
         const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.id)}?output_format=mp3_44100_128`;
         const speed = Math.max(0.7, Math.min(1.2, voice.speed));
-        const res = await fetchFn(url, {
+        const post = (lang?: "en") => fetchFn(url, {
           method: "POST",
           headers: {
             "xi-api-key": apiKey,
@@ -99,6 +125,7 @@ export function createElevenLabsSynthesizer(voice: ChannelConfig["voice"], deps:
           body: JSON.stringify({
             text,
             model_id: voice.modelId ?? ELEVENLABS_DEFAULT_MODEL,
+            ...(lang ? { language_code: lang } : {}),
             voice_settings: {
               stability: voice.stability ?? 0.5,
               similarity_boost: voice.similarityBoost ?? 0.75,
@@ -106,6 +133,12 @@ export function createElevenLabsSynthesizer(voice: ChannelConfig["voice"], deps:
             },
           }),
         });
+        let res = await post(language);
+        if (!res.ok && language && res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 429) {
+          const detail = await res.text().catch(() => "");
+          if (/language/i.test(detail)) res = await post();
+          else throw new TtsUnavailableError(`ElevenLabs API error (${res.status}): ${detail.slice(0, 240) || res.statusText}`);
+        }
         if (!res.ok) {
           const detail = (await res.text().catch(() => "")).slice(0, 240);
           throw new TtsUnavailableError(`ElevenLabs API error (${res.status}): ${detail || res.statusText}`);
@@ -118,6 +151,24 @@ export function createElevenLabsSynthesizer(voice: ChannelConfig["voice"], deps:
         throw new TtsUnavailableError((e as Error).message ?? String(e));
       } finally {
         try { rmSync(mp3Path, { force: true }); } catch {}
+      }
+  }
+
+  return {
+    async toWav(text, outPath) {
+      const pieces = splitEnglishPieces(text);
+      if (!/[⟦⟧]/.test(text) || pieces.length === 0) return voicePiece(stripEnglishMarks(text), outPath);
+      if (pieces.length === 1) return voicePiece(pieces[0]!.text, outPath, pieces[0]!.english ? "en" : undefined);
+      const parts = pieces.map((_, i) => `${outPath}.part${i}.wav`);
+      try {
+        for (const [i, p] of pieces.entries()) await voicePiece(p.text, parts[i]!, p.english ? "en" : undefined);
+        try {
+          await concat(parts, outPath);
+        } catch (e) {
+          throw new TtsUnavailableError(`joining voice pieces failed: ${(e as Error).message ?? String(e)}`);
+        }
+      } finally {
+        for (const p of parts) try { rmSync(p, { force: true }); } catch {}
       }
     },
   };

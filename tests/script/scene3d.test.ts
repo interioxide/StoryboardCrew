@@ -3,8 +3,11 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main as newVideoMain } from "../../src/cli/new-video.js";
-import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
-import { checkScriptJson } from "../../src/script/checks.js";
+import { BIO_PROP_TYPES, SPACE_PROP_TYPES, UNDERWATER_PROP_TYPES, ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import { checkScriptJson, isMicroscopicScene, isSpaceScene, isUnderwaterScene, sceneWarnings } from "../../src/script/checks.js";
+import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
+import { layoutCallouts3d, projectWorldPoint } from "../../remotion/lib/callouts3d.js";
+import { sceneTransitionStyle, transitionFrames } from "../../remotion/lib/transitions.js";
 import { parseScriptMd } from "../../src/script/scriptMd.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
@@ -132,4 +135,198 @@ test("scene3d.shots: up to 4, each with exactly one of atPct/atWord", () => {
   expect(withShots(Array.from({ length: 5 }, (_, i) => ({ atPct: i / 5, camera: "static" })))).toBe(false);
   expect(withShots([{ camera: "static" }])).toBe(false);
   expect(withShots([{ atPct: 0.5, atWord: 2, camera: "static" }])).toBe(false);
+});
+
+test("microscopic & internal-body schema: fluid/vessel enclosures, tissue/none grounds, micro-particles, bio props, and organic materials", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].scene3d = {
+    enclosure: { type: "vessel", wallColor: "#8F1D2C", trimColor: "#B93245", radius: 6, pulseRate: 1.2 },
+    ground: { kind: "none" },
+    weather: "micro-particles",
+    lighting: "dramatic",
+    camera: "dolly-in",
+    props: BIO_PROP_TYPES.map((type, i) => ({ type, x: i - 3, y: 0.5, z: -2 - i * 0.4, scale: 1 })),
+    setPieces: [
+      {
+        name: "organelle-pod",
+        pos: [0, 1.2, -3],
+        parts: [
+          { shape: "sphere", size: [1.4, 1.4, 1.4], pos: [0, 0, 0], color: "#38BDF8", material: "membrane" },
+          { shape: "capsule", size: [0.4, 0.8, 0.4], pos: [0.3, 0, 0], color: "#B84A5E", material: "tissue" },
+        ],
+      },
+    ],
+  };
+  j.scenes[0].characters = [];
+  j.scenes[1].scene3d = {
+    enclosure: { type: "fluid" },
+    ground: { kind: "tissue", color: "#B84A5E" },
+    weather: "micro-particles",
+    lighting: "day",
+    camera: "orbit-left",
+    props: [{ type: "cell", x: 0, z: -2, scale: 1.2 }],
+  };
+
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  const sc0 = parsed.data!.scenes[0]!.scene3d!;
+  expect(isMicroscopicScene(sc0)).toBe(true);
+  // Bio props should be non-blocking in ground obstacle collection
+  expect(collectSceneObstacles({ ...sc0, setPieces: [] }, 0)).toEqual([]);
+});
+
+test("sceneWarnings allows pure bio hooks without characters and warns on aerial drone cameras inside a vessel", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].characters = [];
+  j.scenes[0].scene3d = {
+    enclosure: { type: "vessel", radius: 6, pulseRate: 1 },
+    weather: "micro-particles",
+    lighting: "dramatic",
+    camera: "dolly-in",
+    shots: [{ atPct: 0.4, camera: "orbit-left" }],
+    props: [
+      { type: "red-blood-cell", x: -1.5, z: -2, scale: 1 },
+      { type: "virus", x: 0.4, z: -2.5, scale: 1.1 },
+    ],
+  };
+  const okWarnings = sceneWarnings(j);
+  expect(okWarnings.some(w => w.includes("no one is on screen"))).toBe(false);
+  expect(okWarnings.some(w => w.includes("vessel tunnel"))).toBe(false);
+
+  j.scenes[0].scene3d.camera = "drone-pull-away";
+  const badWarnings = sceneWarnings(j);
+  expect(badWarnings.some(w => w.includes("vessel tunnel"))).toBe(true);
+});
+
+test("anatomy silhouette, organ props, micro_dive transition, and 3D world-space callout layout", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].scene3d = {
+    enclosure: { type: "fluid" },
+    lighting: "day",
+    camera: "dolly-in",
+    props: [
+      { type: "body-silhouette", highlightOrgan: "heart", x: 0, z: -2, scale: 1 },
+      { type: "organ-heart", x: -2, z: -3, scale: 1 },
+      { type: "organ-lungs", x: 2, z: -3, scale: 1 },
+      { type: "organ-brain", x: -1, z: -4, scale: 1 },
+      { type: "organ-digestive", x: 1, z: -4, scale: 1 },
+    ],
+    callouts: [
+      { target: [0.1, 2.2, -2], label: "Heart", sublabel: "Pumps oxygenated blood", side: "right", color: "#EF4444", atWord: 2 },
+      { target: [0.0, 2.3, -2], label: "Lungs", side: "right", color: "#FB7185", atPct: 0.1 },
+    ],
+  };
+  j.scenes[1].transition = "micro_dive";
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+
+  // micro_dive overlap & styles
+  expect(transitionFrames("micro_dive", 30)).toBe(14);
+  const outStyle = sceneTransitionStyle("micro_dive", "out", 0.5, 1080, 1920);
+  const inStyle = sceneTransitionStyle("micro_dive", "in", 0.5, 1080, 1920);
+  expect(outStyle.transform).toContain("scale(");
+  expect(inStyle.clipPath).toContain("circle(");
+
+  // 3D callout projection + anti-overlap on same side
+  const pose = { pos: [0, 1.8, 5] as [number, number, number], lookAt: [0, 1.8, -2] as [number, number, number], up: [0, 1, 0] as [number, number, number], fov: 42, roll: 0 };
+  const centerPt = projectWorldPoint([0, 1.8, -2], pose, 1080, 1920);
+  expect(centerPt).not.toBeNull();
+  expect(centerPt!.x).toBeCloseTo(540, 0);
+  expect(centerPt!.y).toBeCloseTo(960, 0);
+
+  const placed = layoutCallouts3d(
+    [
+      { target: [0.1, 2.2, -2], label: "Heart", side: "right", atPct: 0 },
+      { target: [0.1, 2.25, -2], label: "Aorta", side: "right", atPct: 0 },
+    ],
+    pose,
+    1080,
+    1920,
+    0.5,
+  );
+  expect(placed).toHaveLength(2);
+  expect(Math.abs(placed[1]!.boxY - placed[0]!.boxY)).toBeGreaterThanOrEqual(100);
+});
+
+test("outer-space schema: space enclosure, space-dust weather, all 9 cosmic props, and pure cosmic hooks", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].characters = [];
+  j.scenes[0].scene3d = {
+    enclosure: { type: "space" },
+    weather: "space-dust",
+    lighting: "dramatic",
+    camera: "orbit-left",
+    shots: [{ atPct: 0.4, camera: "dolly-in" }],
+    props: SPACE_PROP_TYPES.map((type, i) => ({
+      type,
+      ...(type === "planet" ? { planetStyle: "ringed" as const, hasRing: true } : {}),
+      x: i - 4,
+      y: 0.5,
+      z: -3 - i * 0.4,
+      scale: 1,
+    })),
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  const sc0 = parsed.data!.scenes[0]!.scene3d!;
+  expect(isSpaceScene(sc0)).toBe(true);
+  expect(collectSceneObstacles({ ...sc0, setPieces: [] }, 0)).toEqual([]);
+  const warnings = sceneWarnings(j);
+  expect(warnings.some(w => w.includes("no one is on screen"))).toBe(false);
+});
+
+test("underwater schema: underwater enclosure, seabed ground, bubbles weather, all 10 marine props, and pure marine hooks", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].characters = [];
+  j.scenes[0].scene3d = {
+    enclosure: { type: "underwater" },
+    ground: { kind: "seabed" },
+    weather: "bubbles",
+    lighting: "day",
+    camera: "orbit-left",
+    shots: [{ atPct: 0.4, camera: "dolly-in" }],
+    props: UNDERWATER_PROP_TYPES.map((type, i) => ({
+      type,
+      x: i - 5,
+      y: 0,
+      z: -3 - i * 0.4,
+      scale: 1,
+    })),
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  const sc0 = parsed.data!.scenes[0]!.scene3d!;
+  expect(isUnderwaterScene(sc0)).toBe(true);
+  expect(collectSceneObstacles({ ...sc0, setPieces: [] }, 0)).toEqual([]);
+  const warnings = sceneWarnings(j);
+  expect(warnings.some(w => w.includes("no one is on screen"))).toBe(false);
+});
+
+test("vehicle interior enclosures: car-interior, aircraft-interior, cockpit, train-interior, and bus-interior parse cleanly, enforce CU/ECU framing, and warn on aerial drone cameras", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  for (const type of ["car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior"] as const) {
+    const j = structuredClone(base);
+    j.scenes[0].scene3d = {
+      enclosure: { type },
+      lighting: "night",
+      camera: "orbit-left",
+      shot: "CU",
+    };
+    const parsed = ScriptJsonSchema.safeParse(j);
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+    expect(sceneWarnings(j).some(w => w.includes("close-up camera angle"))).toBe(false);
+
+    j.scenes[0].scene3d.shot = "MS";
+    expect(sceneWarnings(j).some(w => w.includes("close-up camera angle"))).toBe(true);
+
+    j.scenes[0].scene3d.shot = "CU";
+    j.scenes[0].scene3d.camera = "drone-pull-away";
+    const badWarnings = sceneWarnings(j);
+    expect(badWarnings.some(w => w.includes(type))).toBe(true);
+  }
 });

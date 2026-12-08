@@ -1,3 +1,4 @@
+import { DEFAULT_OVERLAYS } from "../../src/script/scriptJson.js";
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { activeShot, camera3dPose } from "../../remotion/lib/camera3d.js";
@@ -6,7 +7,7 @@ import { buildPlan } from "../../src/render/plan.js";
 import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
 import { ScriptJsonSchema, SetPieceSchema, Shot3dSchema } from "../../src/script/scriptJson.js";
-import { loadChannel } from "../../src/config/channel.js";
+import { ChannelSchema, loadChannel } from "../../src/config/channel.js";
 import { endingErrors, parseBriefEnding, parseBriefOverlays } from "../../src/script/checks.js";
 
 const dist = (p: { pos: number[]; lookAt: number[] }) =>
@@ -39,6 +40,10 @@ test("eye-level moves sit at the low camera height; the wider lens adds to chara
   const ecu = camera3dPose("prop-ecu", 0, 60, 0, { fovWiden: 8, handheld: 0, focusPoint: [0, 1, 0], focusSize: 1 });
   const ecuBase = camera3dPose("prop-ecu", 0, 60, 0, { handheld: 0, focusPoint: [0, 1, 0], focusSize: 1 });
   expect(ecu.fov).toBeCloseTo(ecuBase.fov, 5);
+  // Indoor rooms (backWallZ set) do not get the wide-angle lens widening.
+  const indoorWide = camera3dPose("dolly-in", 0, 60, 0, { fovWiden: 8, backWallZ: -8.5, handheld: 0 });
+  const indoorBase = camera3dPose("dolly-in", 0, 60, 0, { backWallZ: -8.5, handheld: 0 });
+  expect(indoorWide.fov).toBeCloseTo(indoorBase.fov, 5);
 });
 
 test("pushSpeed rides on the active shot", () => {
@@ -78,23 +83,40 @@ const planOf = (extra: object) => {
   return buildPlan(script, DEFAULT_STYLE, audio, null, {}, "Wizzy");
 };
 
-test("captions-only drops the watermark and marks the plan; a payoff ending has no follow badge", () => {
+test("captions-only keeps the watermark and marks the plan; a payoff ending has no follow badge", () => {
   expect(planOf({}).captionsOnly).toBeUndefined();
   const co = planOf({ overlays: "captions-only" });
   expect(co.captionsOnly).toBe(true);
-  expect(co.hideWatermark).toBe(true);
+  expect(co.hideWatermark).toBeUndefined();
+  expect(planOf({ overlays: "captions-only", hideWatermark: true }).hideWatermark).toBe(true);
   const noOutro = { scenes: raw().scenes.filter((s: { role: string }) => s.role !== "outro") };
   expect(planOf(noOutro).followBadge).toBeDefined();
   expect(planOf({ ...noOutro, ending: "payoff" }).followBadge).toBeUndefined();
 });
 
-test("channels default to full overlays and an outro ending; briefs can override", () => {
+test("overlays are per video (captions-only by default, no channel setting); channels default to an outro ending", () => {
   const ch = loadChannel("channels/wizzy-en/channel.json");
-  expect(ch.overlays).toBe("full");
+  expect(ch).not.toHaveProperty("overlays");
+  expect(DEFAULT_OVERLAYS).toBe("captions-only");
   expect(ch.ending).toBe("outro");
   expect(parseBriefEnding("Topic: x\nEnding: payoff\n")).toBe("payoff");
   expect(parseBriefOverlays("Overlays: captions-only")).toBe("captions-only");
   expect(parseBriefEnding("Topic: x")).toBeUndefined();
+});
+
+test("channels set hideWatermark / hideOutroLogo (default false); a script overrides them", () => {
+  for (const id of ["wizzy-en", "kahit-ano-tl"]) {
+    const ch = loadChannel(`channels/${id}/channel.json`);
+    expect(ch.hideWatermark).toBe(false);
+    expect(ch.hideOutroLogo).toBe(false);
+  }
+  const raw = JSON.parse(readFileSync("channels/wizzy-en/channel.json", "utf8"));
+  delete raw.hideWatermark; delete raw.hideOutroLogo;
+  const parsed = ChannelSchema.parse(raw);
+  expect(parsed.hideWatermark).toBe(false);
+  expect(parsed.hideOutroLogo).toBe(false);
+  expect(planOf({ hideWatermark: false }).hideWatermark).toBeUndefined();
+  expect(planOf({ hideWatermark: true, hideOutroLogo: true })).toMatchObject({ hideWatermark: true, hideOutroLogo: true });
 });
 
 test("a payoff ending has no outro; 16:9 always needs one", () => {

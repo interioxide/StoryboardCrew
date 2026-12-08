@@ -1,0 +1,57 @@
+{
+  "channel": {
+    "name": "Kahit Ano",
+    "tagline": "Kahit anong kwento, may matututunan ka.",
+    "audience": "curious Filipino teens and adults, 13+",
+    "language": "tl",
+    "outroLine": "I-like, i-share at i-follow para sa iba pang kuwento.",
+    "hashtagsAlways": ["#shorts", "#alammoba"]
+  },
+  "narrator": {
+    "personality": "a curious, energetic documentary storyteller",
+    "speakingStyle": "short punchy Taglish sentences, playful, like kwentuhan with friends, never sarcastic",
+    "catchphrases": ["Teka, mas malupit pa 'to."],
+    "avoid": ["slang that dates fast", "talking down to the viewer"],
+    "poses": ["idle", "talking", "pointing", "surprised"]
+  },
+  "voice": {
+    "engine": "elevenlabs",
+    "id": "rVz5W5gAIQHsFZox2HtT",
+    "speed": 1.2,
+    "modelId": "eleven_v4"
+  },
+  "voiceOptions": [
+    {
+      "engine": "edge-tts",
+      "id": "fil-PH-AngeloNeural",
+      "speed": 1.1
+    },
+    {
+      "engine": "edge-tts",
+      "id": "fil-PH-BlessicaNeural",
+      "speed": 1.1
+    }
+  ],
+  "limits": {
+    "hookSeconds": [1.0, 4.5],
+    "narrationMaxSeconds": 58,
+    "words": [75, 150]
+  },
+  "cta": {
+    "commentPrompt": true,
+    "commentLabel": "I-comment mo sa baba"
+  },
+  "sourceCredit": { "enabled": false, "label": "Source" },
+  "audienceLens": {
+    "region": "Philippines",
+    "currency": { "code": "PHP", "symbol": "₱" },
+    "everydayComparisons": ["isang kilong bigas", "pamasahe sa jeep", "minimum na sahod sa isang araw", "isang tasa ng kape sa coffee shop"]
+  },
+  "outro": {
+    "style": "pill",
+    "followLabel": "I-follow",
+    "showLine": false
+  },
+  "hideWatermark": false,
+  "hideOutroLogo": false
+}

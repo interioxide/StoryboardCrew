@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Make one explainer video for this channel using the unified Three.js (2D articulated characters in 3D environments) + offline geoMap pipeline. Coordinates researcher, scriptwriter, script-auditor, art-director, scene-director, visual-auditor, scene-reviewer, and publisher, stops once for script approval, and ends with a validated videos/<channel>/<slug>/script.json for `npm run video`.
+description: Make one explainer video for this channel using the unified Three.js (2D articulated characters in 3D environments) + offline geoMap pipeline. Coordinates researcher, scriptwriter, script-auditor, art-director, scene-director, visual-auditor, scene-reviewer, publisher, and audio-engineer, stops once for script approval, and ends with a validated videos/<channel>/<slug>/script.json for `npm run video`.
 ---
 
 # make-video
@@ -23,6 +23,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 | visual-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags) | `.claude/agents/visual-auditor.md` | `visual-audit.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` | `render/review/review.md` |
 | publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` | `script.json` (`metadata`) + `titles.md` |
+| audio-engineer | Audio Engineer & Sound Designer | `.claude/agents/audio-engineer.md` | `channels/<id>/pronunciation.yaml`, `assets/LICENSES.csv` |
 
 *(Three.js 3D rendering, 2D articulated character rigs, `geoMap`, Motion Graphics, and Video Editing are deterministic code in `remotion/` and `src/render/` — executed by `npm run video` with zero AI at render time.)*
 
@@ -46,7 +47,7 @@ Each role's full instructions live in one file. Those files are the single sourc
   - `script.json` without `render/review/review.md` → step 5 (contact-sheet review)
   - `script.json` without `metadata` → step 6 (publisher)
   - `script.json` with `metadata` and a `titles.md` without a `Chosen:` line → step 6b (ask for the title)
-  - `script.json` with `metadata` → step 7 (validate)
+  - `script.json` with `metadata` → step 6c (audio check), then step 7 (validate)
 - Otherwise the arguments are the topic (optionally including `--fiction`, `--channel <id>`, `--voice <engine>:<id>`, `--format 9:16` or `--format 16:9`, and `--duration <seconds>`).
   - **Always ask which channel first:** unless `--channel <id>` was passed or only one folder exists under `channels/`, ask with `AskUserQuestion` / `ask_question`: **"Which channel is this video for?"** One option per folder in `channels/` (each holds a `channel.json`), labelled `<channel.name> — <English|Tagalog> (<id>)` from that file's `channel.name` and `channel.language`; the default from `channels/index.json` goes first, marked `(Default)`. Asked on every new video.
   - **Then ask for the voice:** unless `--voice <engine>:<id>` was passed, ask **"Which voice should narrate this video?"** with the same interactive prompt. First option: `(Recommended) <voice.id> — channel default (<engine>)` from the chosen channel's `channel.json` `voice`; then one option per entry in its `voiceOptions` (if any); "Other" takes a free-text `<engine>:<id>[@<speed>]` (engine `kokoro` | `edge-tts` | `elevenlabs`). Warn if the pick doesn't fit the channel's language (Kokoro is English only) and that `elevenlabs` is paid and needs `ELEVENLABS_API_KEY` in `.env`. If the owner keeps the default, don't pass `--voice`.
@@ -71,11 +72,18 @@ Each role's full instructions live in one file. Those files are the single sourc
       - `Documentary Chronicle` — calm, authoritative historical storytelling with clear dates and cause-and-effect
       - `Suspense / Mystery` — opens with a puzzle or shocking event, builds tension with `[riser]` & `[silence]` before the reveal
       - `Fast-Paced Explainer / Trivia` — punchy, high-energy facts and quick transitions
+    - Person names in narration:
+      - `(Recommended) Normal — name people naturally with their role/title`
+      - `Reveal at end — withhold the main person's name until the final payoff beat (refer by role in the hook and body)`
+      - `No names (role-only) — never drop personal names or specific dates anywhere; refer to everyone strictly by role/title and relative time`
     - On-screen information sources (documentary only; skip for fiction):
       - `(Recommended) Hide — clean cinematic frame (sources still appear in upload.txt description)`
       - `Show — display "Source: ..." badge on data scenes`
+    - On-screen overlays (header `Overlays`; asked on every new video, documentary and fiction). Offer both options, `captions-only` first as the default (overlays are set per video only; channels have no overlay setting):
+      - `(Recommended) Captions only — captions, watermark and the outro card; facts are shown inside the scene`
+      - `Full overlays — adds title cards, charts (bar/line/pie/donut), big-number stats, timelines, comparisons, map pins, pop-up keywords, labels and source lines`
     Wait for their selection before proceeding.
-  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; append `Overlays: captions-only` only if the owner asks for nothing but captions on screen, and `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `overlays` / `ending` apply). If it fails, show the error and stop.
+  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; append `Names: <reveal-at-end|hide-all>` only when not Normal — `normal` is the default; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; always append `Overlays: <captions-only|full>` with the owner's pick; append `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `ending` applies). If it fails, show the error and stop.
 - **The channel and format follow the video:** `--resume <slug>` reads `Channel: <id>` and `Format:` (`16:9` or absent = `9:16`) from `brief.md` and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id. Validate, measure-hook, render and QA read the channel, format, and voice from the video themselves.
 - At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
@@ -142,6 +150,7 @@ After approval, the narration is frozen.
   - **Option 2 or 3:** copy that line's title and thumbnail text exactly into `metadata.title` and `metadata.thumbnailText` in `script.json`.
   - **Their own title:** put it in `metadata.title` word for word. Then run the **publisher** role with "Slug: <slug>. Channel: <id> (channels/<id>/). The owner chose their own title: \"<title>\". Keep it word for word; update only metadata.thumbnailText to tease it."
 - Then append `Chosen: <1|2|3|own>` as the last line of `titles.md`.
+- **6c. Audio check (before any voice is recorded for the render):** run the **audio-engineer** role (`.claude/agents/audio-engineer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Check videos/<channel>/<slug>/script.json: add every name, place and foreign term the voice could mispronounce to channels/<id>/pronunciation.yaml, and report any missing audio license. Don't change narration or the voice." Tell the owner the pronunciation entries it added.
 
 ## 7. Validate
 Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.

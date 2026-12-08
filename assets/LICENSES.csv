@@ -4,3 +4,6 @@ config/rig.json,https://creativecommons.org/publicdomain/zero/1.0/,CC0-1.0,Proce
 @fontsource/nunito,https://fonts.google.com/specimen/Nunito,OFL-1.1,Nunito font by Vernon Adams (SIL OFL 1.1)
 .cache/sfx/*,https://ffmpeg.org/,CC0-1.0,Procedural FFmpeg lavfi SFX (public domain / no attribution required)
 world-atlas,https://github.com/topojson/world-atlas,CC0-1.0,Natural Earth world country boundaries via world-atlas (Public Domain / ISC)
+@fontsource/im-fell-english,https://fonts.google.com/specimen/IM+Fell+English,OFL-1.1,IM Fell English font by Igino Marini (SIL OFL 1.1)
+@fontsource/caveat,https://fonts.google.com/specimen/Caveat,OFL-1.1,Caveat font by Impallari Type (SIL OFL 1.1)
+@fontsource/courier-prime,https://fonts.google.com/specimen/Courier+Prime,OFL-1.1,Courier Prime font by Alan Dague-Greene (SIL OFL 1.1)

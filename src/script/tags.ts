@@ -5,7 +5,7 @@
 
 export const EXPRESSION_TAGS = new Set([
   "neutral", "curious", "shocked", "mind_blown", "thinking", "smug", "laughing",
-  "disgusted", "scared", "angry", "sad", "suspicious", "sleepy", "excited", "deadpan",
+  "disgusted", "scared", "angry", "sad", "suspicious", "sleepy", "excited", "deadpan", "grin",
 ]);
 
 export const POSE_TAGS = new Set([

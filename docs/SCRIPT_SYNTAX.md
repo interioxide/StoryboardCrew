@@ -12,7 +12,7 @@ Obviously, the Romans *loved* this—until it *backfired*.
 
 ## Expression Tags (`config/expressions.yaml`)
 Available tags (15 presets):
-`[neutral]`, `[curious]`, `[shocked]`, `[mind_blown]`, `[thinking]`, `[smug]`, `[laughing]`, `[disgusted]`, `[scared]`, `[angry]`, `[sad]`, `[suspicious]`, `[sleepy]`, `[excited]`, `[deadpan]`
+`[neutral]`, `[curious]`, `[shocked]`, `[mind_blown]`, `[thinking]`, `[smug]`, `[laughing]`, `[disgusted]`, `[scared]`, `[angry]`, `[sad]`, `[suspicious]`, `[sleepy]`, `[excited]`, `[deadpan]`, `[grin]`
 
 Each expression automatically selects the matching Preston Blair emotional mouth set (`talk_neutral`, `talk_happy`, `talk_angry`, `talk_scared`) and optional face FX overlay.
 
@@ -38,7 +38,8 @@ Available tags (18 presets):
 - **9:16 Vertical (default):** omit `Format:` in `brief.md` (`"format": "short-9x16"` in `script.json`), hook measured `1.0–3.0 s`.
 - **16:9 Landscape:** `Format: 16:9` in `brief.md` (`"format": "landscape-16x9"` in `script.json`), hook up to `5.0 s` (from style bible `formats.landscape-16x9.hook_max_seconds`), `targetDurationSeconds` required, and always ends with `## Outro`.
 - **Long-form (either format):** `Duration:` at or above the style bible's `pacing.long_form_from_s` (default `120s`). The body is split into chapters of `pacing.rehook_every_s` (default 45–60 s); the beat that opens a chapter carries a `Chapter: <title>` line (not spoken, like `Sources:`) and opens with a re-hook. `npm run validate` prints `warn long-form:` when chapters are missing or one runs too long.
-- **Overlays:** optional `Overlays: captions-only` in `brief.md` (`"overlays": "captions-only"` in `script.json`; channel default `channel.json` `overlays`, `"full"`) draws only the captions over the picture: no title card, on-screen items, source line or watermark.
+- **Overlays:** set per video with `Overlays: captions-only|full` in `brief.md` (`"overlays"` in `script.json`); channels have no setting. The default, `captions-only`, draws only the captions (plus the top-right channel watermark) over the picture: no title card, on-screen items or source line. `"hideWatermark": true` drops the watermark too.
+- **Logos:** `channel.json` `hideWatermark` and `hideOutroLogo` (both default `false`) set whether a channel's videos omit the top-right watermark and the outro-card logo; a `script.json` `"hideWatermark"` / `"hideOutroLogo"` overrides the channel for one video.
 - **Ending:** optional `Ending: payoff` in `brief.md` (`"ending": "payoff"` in `script.json`; channel default `channel.json` `ending`, `"outro"`) ends a 9:16 video on its last payoff shot: no `## Outro`, no outro scene, no follow badge. 16:9 always ends on an outro.
 - **Structure:** optional `Structure: explainer | top-n | versus | mystery | then-vs-now` in `brief.md` (`npm run new-video -- --structure <name>`) picks the scriptwriter's beat template.
 
@@ -107,3 +108,89 @@ Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the
 ### Exploded view (`setPieces[].explode`)
 
 `"explode": { "atPct": 0.4, "spread": 1, "holdS": 1.5 }` on a set piece makes its parts fly apart from the piece's centre at `atPct` of the scene (0.5 s), hold for `holdS` seconds, and fly back together (0.5 s). Build the object from its real parts (up to 12) and frame it with `macro-prop-orbit` + `focusSetPiece`.
+Use `"atWord": 6` instead of `atPct` to land it on a spoken word.
+
+### Document reveal (`scene3d.docReveal`)
+
+Zoom in on a document so the viewer can read it (reference Short `jpFJ8Z_F-qU`). One per scene, at most `document_reveal.max_per_video` (2) per video.
+
+```json
+"docReveal": {
+  "atWord": 6,
+  "style": "push-read",
+  "holder": "knight",
+  "kind": "scroll",
+  "title": "Pardon",
+  "smallPrint": "absolves the bearer of the sin of",
+  "lines": [{ "text": "One Crime", "atWord": 8, "hand": true }, { "text": "Next Week", "atWord": 11, "hand": true }],
+  "stamp": { "text": "FORGIVEN", "atWord": 14 },
+  "strike": { "text": "40 coins", "replace": "400 coins!" },
+  "holdS": 1.6
+}
+```
+
+- `style`: `push-read` (the camera pushes toward the paper in the holder's hand, then the paper lifts to face the lens), `raise-unroll` (the holder raises a scroll that flies to the lens and unrolls; needs `holder`), `quill-macro` (a low close-up of a quill writing the lines on paper at a grazing angle, background blurred; in `vintage`, `modern` and `futuristic` scenes the quill is a ballpoint pen).
+- `kind`: `scroll` | `paper` | `letter` | `newspaper` | `contract` | `ledger` | `telegram` | `phone` | `id-card` | `receipt`.
+  - Paper by era: ancient to early-modern get parchment, period type and a boxed drop cap; `vintage` gets white paper and typewriter type; `modern` and `futuristic` get white paper in clean print (Montserrat). Telegrams stay typewritten in every era.
+  - `phone`: a phone in the hand; the camera reads its chat screen. `title` is the contact's name, `smallPrint` their status (`"online"`), and each line is a chat bubble that pops in on its word with a ping; `"me": true` puts the bubble on the right in blue (sent by the holder). No `stamp` or `strike`. Bubbles hold about 15 characters.
+  - `id-card`: an ID, licence or badge with a coloured header band (`title`, e.g. `"Driver License"`), a photo silhouette, the key lines beside it (`smallPrint` = the card number) and a chip. A `stamp` such as `"VOID"` lands under the lines. No `strike`.
+  - `receipt`: a till receipt with a torn foot, typewritten: shop name (`title`), date line (`smallPrint`), the key lines between dashed rules, then the struck figure, the stamp (e.g. `"PAID"`), item rows and a barcode.
+  - `phone`, `id-card` and `receipt` cannot use `quill-macro` (they are not written by hand).
+- `lines`: 1–4 key lines of at most 22 characters (`document_reveal.max_line_chars`). A line with `atWord` inks on that word; lines without it are already printed (written one after another in `quill-macro`). `hand: true` writes the line in handwriting.
+- `holder` gets a `document`/`scroll` prop automatically and shows the same document in the hand. The paper holds until it has been on screen long enough to read (`read_wps`, `min_hold_s`, or `holdS`), then drops out of frame.
+- Sounds are added automatically: a paper rustle as it lifts, an unroll, a quill scratch per handwritten line, a message ping per phone bubble, and a stamp thud.
+- `npm run validate` checks the holder, the line count and length, that the text is at least `min_text_height_pct` of the frame height, and that the word timings are in order and inside the narration.
+
+### Character acting & seated poses (`characters[].action`)
+
+In addition to standing actions, characters at desks, computers, tables, classrooms, courtrooms, or press benches should use seated acting poses: `sit_idle`, `sit_talk`, `sit_type`, `sit_write`, `sit_read`, `sit_shocked`, `sit_raise_hand`, `sit_cheer`, `sit_sleep`, `sleep_desk` (plus `seated_perch`, `seated_lounge`, `feet_on_desk`, `spin_chair`, `seated_slumped`), with a `chair`/`armchair`/`bench` dressing item behind them. Give the sitter the chair's `x` and a `z` 0.21 in front of its centre (chair z −0.36 → sitter z −0.15): validation warns when the seat would cover their legs, and about a sitting character with no chair, armchair, sofa, bed, bench, stool or throne under them.
+
+Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`).
+
+### Physical set layout (`dressing`)
+
+Set dressing is solid. Before rendering, a layout pass:
+- pushes overlapping floor furniture apart along the shortest direction (the smaller piece moves; a chair moves off a desk, not the desk off the chair), and out of set pieces and built-in props;
+- carries what rests on a moved piece (a mug, a lamp, a propped `sticky-note` on a desk, crate or counter) and sets it exactly on the surface's top;
+- moves a character standing or sitting on a moved piece with it.
+
+Rugs never collide, and wall items stay on walls. `npm run validate` prints each correction as `dressing <i> "<kind>" … renders at pos [x, y, z]`; copy those positions into the script so it matches the render.
+
+### Transitions
+
+With no `transition`, every scene after the first opens with the style bible's `transitions.default` (`quick_dissolve`, 5 frames). `camera_carry` (8 frames) moves the outgoing 3D camera forward and brings the incoming one in from behind. Validation warns past `transitions.max_showy` showy kinds.
+
+### Dive to the story's object (`object-dive` & dive variants)
+
+Camera `"object-dive"` plunges onto the object the narration is about. Name it with `focusSetPiece` (a `setPieces[].name`) or `focusDressing` (an index into `dressing`); without either it dives onto the `followTarget` character. Additional dive presets: `"top-down-plunge"` (pure overhead vertical drop onto a desk, map, bed, or floor subject), `"corkscrew-dive"` (banked spiraling plunge onto a reveal/impact beat), and `"dive-past"` (sweeping dive that banks past a foreground subject to reveal what lies behind).
+
+```json
+"scene3d": {
+  "camera": "dolly-in", "followTarget": "mia",
+  "shots": [{ "atWord": 7, "camera": "object-dive", "focusDressing": 2 }]
+}
+```
+
+- **As the opening shot** it starts high above the set, looking across it, then dives.
+- **As a cut** (`shots[]` with `atWord`) it takes off from exactly where the previous shot's lens was, rises a little, and dives: one unbroken flight, no jump. Time `atWord` to the word that names the object.
+- The flight is one curved path: a gentle lift-off, a long accelerating plunge (light speed lines and motion blur only at its fastest), and a feathered landing in front of the object, sized to it, that keeps creeping in so it never freezes. The lens narrows on its own softer curve and the camera banks slightly into the arc.
+- Small tabletop objects (a mug, a phone, a coin) land from higher up, looking down over what stands in front of them; big ones (a chest, a ship) land lower and wider. `shot` tightens (`CU`, `ECU`) or widens (`WIDE`) the landing.
+- A cut may name its own object; otherwise it uses the scene's `focusSetPiece` / `focusDressing`. Validation warns when a dive has no object and errors on a `focusDressing` index that isn't a dressing item.
+
+### One-take flight (`fly-between` + `flyTo`)
+
+Camera `"fly-between"` with `"flyTo": [x, z]` (on `scene3d` or a shot) rises off the subject, arcs over the set and lands framing `flyTo`. Validation warns when `flyTo` is missing.
+
+### Group reactions (`groupReactions`)
+
+Up to 4 `{ "atWord", "who": "extras"|"all", "action"?, "expression"?, "fx"?, "lookAt"? }` per scene; the plan adds each to every targeted character's `reactions` (`extras` skips `speaking: true` characters; at most 6 beats per character).
+
+### Flips, money and slow motion
+
+- Part `animate.flip`: `{ "axis": "x"|"y"|"z", "turns": 1, "hop"?: 0.6, "atWord"|"atPct", "durationPct"?: 0.18 }` spins the part and hops it back down.
+- VFX `"money-burst"`: banknotes fly up and flutter down.
+- `scene3d.slowmo`: `{ "atWord"|"atPct", "durationPct"?: 0.25, "rate"?: 0.3 }` slows the 3D world (characters, props, set pieces, animals, VFX, crowds), then ramps it back into step over 10 frames. Camera, voice and captions keep real time.
+
+### Crowds (`scene3d.crowd`)
+
+Up to 3 `{ "pos": [x, z], "rows"?: 3, "cols"?: 6, "spacing"?: 0.85, "colors"?, "rotY"?, "cheerAtWord"? }` blocks of simple instanced figures that idle and cheer from `cheerAtWord`.

@@ -5,9 +5,9 @@ import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChan
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
-import type { VideoFormat, VideoMode } from "../script/scriptJson.js";
+import { DEFAULT_OVERLAYS, type VideoFormat, type VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
@@ -175,7 +175,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
       for (const w of scriptClarityWarnings(parsedMdForWarnings)) deps.log(`warn clarity: ${w}`);
       for (const w of longFormWarnings(parsedMdForWarnings, { targetDurationSeconds: readBriefDuration(dir), styleBible })) deps.log(`warn long-form: ${w}`);
       for (const w of hookDnaWarnings(parsedMdForWarnings)) deps.log(`warn hook: ${w}`);
-      for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible, overlays: readBriefOverlays(dir) ?? channel.overlays })) deps.log(`warn script: ${w}`);
+      for (const w of scriptMarkupWarnings(parsedMdForWarnings, { channel, targetDurationSeconds: readBriefDuration(dir), styleBible, overlays: readBriefOverlays(dir) ?? DEFAULT_OVERLAYS })) deps.log(`warn script: ${w}`);
     }
     const researchPath = join(dir, "research.md");
     if (mode === "documentary" && existsSync(researchPath))
@@ -199,9 +199,10 @@ export function main(argv: string[], deps: ValidateDeps): number {
         const [lo, hi] = styleBible?.pacing.words_per_second ?? [2.5, 3.0];
         for (const w of sceneWarnings(json, {
           wordsPerSecond: (lo + hi) / 2,
-          ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera } : {}),
+          ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera, transitions: styleBible.transitions, staging: styleBible.staging } : {}),
         })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
+        for (const w of docRevealWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
       }
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }

@@ -176,7 +176,19 @@ const TOKEN_NUM_RE = /(^|[\s(["'“‘—–*-])([$€£₱¥]?(?:\d{1,3}(?:,\d{
  * "$700" -> "seven hundred dollars", "₱130 billion" -> "one hundred thirty billion pesos", "15.5%" -> "fifteen point five percent"),
  * while leaving written scripts & captions numeric.
  */
-export function expandNumbersForTts(text: string): string {
+/** Wraps a date that must be spoken in English (see `markEnglishDates`). The ElevenLabs synthesizer voices it as its own English request. */
+export const EN_OPEN = "⟦";
+export const EN_CLOSE = "⟧";
+export const stripEnglishMarks = (text: string): string => text.replace(/[⟦⟧]/g, "");
+
+export type ExpandOpts = {
+  /** Wrap month dates ("March 2025", "March 5, 2025", "5 March 2025", "2025-03-05") in EN_OPEN/EN_CLOSE so a Tagalog voice
+   * can't localize them ("Marso dalawang libo...") — the text is otherwise identical. */
+  markEnglishDates?: boolean;
+};
+
+export function expandNumbersForTts(text: string, opts: ExpandOpts = {}): string {
+  const en = (s: string) => (opts.markEnglishDates ? `${EN_OPEN}${s}${EN_CLOSE}` : s);
   // 1. Republic Act numbers are pronounced digit-by-digit in English:
   //    "Republic Act 123" -> "Republic Act one two three"
   //    "Republic Act No. 7653 at 11211" -> "Republic Act number seven six five three at one one two one one"
@@ -200,7 +212,7 @@ export function expandNumbersForTts(text: string): string {
       const mNum = Number(mo);
       const dNum = Number(d);
       if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return m;
-      return `${MONTH_BY_NUM[mNum]!} ${ORDINALS_1_TO_31[dNum]!}, ${numberToWords(y).join(" ")}`;
+      return en(`${MONTH_BY_NUM[mNum]!} ${ORDINALS_1_TO_31[dNum]!}, ${numberToWords(y).join(" ")}`);
     },
   );
   //    - Decades: "1920s" -> "nineteen twenties", "2000s" -> "two thousands"
@@ -227,9 +239,20 @@ export function expandNumbersForTts(text: string): string {
       const day = Number(rawDay);
       if (day < 1 || day > 31) return m;
       const monthEn = MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth;
-      return `${monthEn} ${ORDINALS_1_TO_31[day]!}, ${numberToWords(year).join(" ")}`;
+      return en(`${monthEn} ${ORDINALS_1_TO_31[day]!}, ${numberToWords(year).join(" ")}`);
     },
   );
+  //    - Month + Day + Year as one marked span (same words as the two rules below): "March 5, 2025" -> "March fifth, twenty twenty five"
+  if (opts.markEnglishDates) {
+    out = out.replace(
+      new RegExp(`\\b(${MONTH_RE_PART})\\s+(\\d{1,2})(?:st|nd|rd|th)?(,?)\\s+((?:1[1-9]|20)\\d{2})\\b`, "gi"),
+      (m, rawMonth: string, rawDay: string, comma: string, year: string) => {
+        const day = Number(rawDay);
+        if (day < 1 || day > 31) return m;
+        return en(`${MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth} ${ORDINALS_1_TO_31[day]!}${comma} ${numberToWords(year).join(" ")}`);
+      },
+    );
+  }
   //    - Month + Day (+ optional Year): "June 12, 1898" / "Enero 15, 2009" -> "June twelfth, eighteen ninety eight"
   out = out.replace(
     new RegExp(`\\b(${MONTH_RE_PART})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=\\s*,|\\s+(?:1[1-9]|20)\\d{2}\\b|$|[\\s.,!?;:])`, "gi"),
@@ -237,13 +260,13 @@ export function expandNumbersForTts(text: string): string {
       const day = Number(rawDay);
       if (day < 1 || day > 31) return m;
       const monthEn = MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth;
-      return `${monthEn} ${ORDINALS_1_TO_31[day]!}`;
+      return en(`${monthEn} ${ORDINALS_1_TO_31[day]!}`);
     },
   );
   //    - Month + Year (without day): "Nobyembre 2008" / "November 2008" -> "November two thousand eight"
   out = out.replace(
     new RegExp(`\\b(${MONTH_RE_PART})\\s+((?:1[1-9]|20)\\d{2})\\b`, "gi"),
-    (_m, rawMonth: string, year: string) => `${MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth} ${numberToWords(year).join(" ")}`,
+    (_m, rawMonth: string, year: string) => en(`${MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth} ${numberToWords(year).join(" ")}`),
   );
   //    - Any remaining standalone Tagalog month names -> English ("mula Enero hanggang Marso" -> "mula January hanggang March")
   out = out.replace(TAGALOG_MONTH_RE, (m) => TAGALOG_MONTH_TO_EN[m.toLowerCase()] ?? m);

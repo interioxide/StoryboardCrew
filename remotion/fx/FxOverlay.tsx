@@ -19,11 +19,14 @@ export type FxName =
   | "sparks";
 
 export type TransitionName =
+  | "quick_dissolve"
+  | "camera_carry"
   | "match_cut"
   | "match_dissolve"
   | "speed_zoom"
   | "character_wipe"
   | "zoom_through"
+  | "micro_dive"
   | "shape_morph"
   | "iris"
   | "dissolve"
@@ -227,6 +230,27 @@ export const TransitionOverlay: React.FC<FrameSize & {
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: op }}>
         <circle cx={width / 2} cy={height / 2} r={r} fill="none" stroke={color} strokeWidth={10} />
       </svg>
+    );
+  }
+  if (kind === "micro_dive") {
+    // Expanding microscope aperture ring + radial lens vignette during macro-to-micro dive
+    const maxDim = Math.max(width, height);
+    const r = Math.pow(p, 0.72) * 1.15 * maxDim;
+    const op = Math.sin(Math.min(1, p) * Math.PI);
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none", opacity: op }}>
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "radial-gradient(circle, rgba(56,189,248,0) 32%, rgba(15,23,42,0.45) 100%)",
+          }}
+        />
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0 }}>
+          <circle cx={width / 2} cy={height / 2} r={r} fill="none" stroke="#38BDF8" strokeWidth={6} opacity={0.85} />
+          <circle cx={width / 2} cy={height / 2} r={r * 0.96} fill="none" stroke="#F8FAFC" strokeWidth={2} strokeDasharray="16 14" opacity={0.65} />
+        </svg>
+      </AbsoluteFill>
     );
   }
   if (kind === "zoom_through") {

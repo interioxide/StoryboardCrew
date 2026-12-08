@@ -232,6 +232,7 @@ describe("dynamic character appearance, flagSpec, and envPalette", () => {
 
     const groundKinds = Scene3dSchema.shape.ground.unwrap().shape.kind.unwrap().options;
     for (const kind of groundKinds) {
+      if (kind === "none") continue;
       expect(envSrc).toContain(`${kind}: "${kind}"`);
       expect(texSrc).toContain(`${kind}:`);
     }

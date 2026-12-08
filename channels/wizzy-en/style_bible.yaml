@@ -50,7 +50,7 @@ alive_layer:
 
 camera:
   max_shakes_or_whips_per_10s: 1 # real impacts only
-  emphasis_punch: false # no lens punch-in on stressed words; the camera keeps its steady move
+  emphasis_punch: true # subtle RicksClips-style lens zoom-punch on stressed words
   push_speed_pct_per_s: [8, 20] # subject growth per second: steady push, payoff push
   eye_level_height: 1.7 # low camera: a standing character's chest
   fov_widen_deg: 8 # wider lens on character shots
@@ -60,6 +60,24 @@ camera:
   dutch_tilt_deg: [5, 15]
   shake_frames: [3, 6]
   parallax_layers: [0.2, 0.5, 0.8, 1.0, 1.25]
+  min_drift_pct_per_s: 2.5 # never-still frame: every shot creeps toward its subject at least this fast
+
+document_reveal: # zoom-to-read document beat (scene3d.docReveal), reference Short jpFJ8Z_F-qU
+  fill_width: 0.82 # fraction of frame width the document fills when read
+  center_y: 0.40 # document centre, fraction of frame height (stays above the caption band)
+  push_s: 1.0 # push-read: camera push toward the holder before the paper lifts
+  lift_s: 0.45 # hand -> read pose travel
+  unroll_s: 0.5 # raise-unroll: scroll unroll time
+  min_hold_s: 1.2
+  read_wps: 3.5 # reading speed that sizes the hold
+  max_lines: 4
+  max_line_chars: 22
+  min_text_height_pct: 3.2 # smallest key-line height on screen (% of frame height)
+  paper: "#EFE1C4" # parchment (ancient -> early-modern)
+  paper_modern: "#F4F1E8" # vintage / modern / futuristic paper
+  ink: "#2B1D12"
+  stamp: "#B91C1C"
+  max_per_video: 2 # keep it special
 
 pacing:
   visual_change_every_s: [1.5, 3]
@@ -72,6 +90,14 @@ pacing:
   shot_avg_s: [2.5, 3.5] # average shot length across the video
   shot_max_s: 13 # a long shot is fine while the camera moves and characters act
   max_soft_transitions: 2 # transitions other than a hard cut (dissolves for time/place jumps) # long-form: start a new chapter (re-hook) this often
+  max_static_frame_pct: 5 # QA fails above this share of frozen frames
+
+transitions:
+  default: quick_dissolve # 5-frame dissolve between scenes (RicksClips 20-Short review, 2026-12-07)
+  max_showy: 2 # whips, sky vault, slides, wipes, iris, speed zoom per video
+
+staging:
+  min_set_items: 8 # lived-in sets: set pieces + dressing + props + practicals + animals + crowds per scene
 
 captions:
   font: "Montserrat Black" # Google Fonts, OFL free (@fontsource/montserrat)
@@ -106,6 +132,12 @@ render_flags: # CPU-only safety toggles
   rhubarb_lipsync: true # falls back to deterministic Preston Blair mapper if rhubarb CLI not installed
   voice_chain_enabled: true
   two_pass_loudnorm: true
+  depth_of_field: true # background blur behind the framed subject (close-ups strongest)
+  dof_strength: 1
+  bloom: true # glow on lamps, neon, fire, screens
+  bloom_strength: 0.06 # subtle; reduced so light never washes out readable signs/boards
+  bloom_threshold: 0.97 # only real light sources bloom, never white cloth, flags or paper
+  practical_glow: 0.18 # halo/beam/light-pool strength of practical lights (keeps boards legible)
 
 export:
   video_codec: "h264"

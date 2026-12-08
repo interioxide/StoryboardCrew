@@ -3,11 +3,12 @@ import { basename, dirname, join } from "node:path";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, safeZonePixels } from "../config/styleBible.js";
 import { checkAssetsLicensed, loadLicenseLedger, type LicenseEntry } from "../assets/licenses.js";
-import { detectSilenceGaps, measureLoudness, probe, type LoudnessStats, type Probe } from "../render/finish.js";
+import { detectFrozenRanges, detectSilenceGaps, frozenPct, measureLoudness, probe, type LoudnessStats, type Probe } from "../render/finish.js";
 import type { Run } from "../render/ffmpeg.js";
 import type { RenderPlan } from "../render/types.js";
 import type { ScriptJson } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
+import { EN_OPEN, expandNumbersForTts } from "../render/numbers.js";
 import { maxFlashesInAnySecond } from "../../remotion/lib/camera.js";
 
 export type QaCheck = {
@@ -53,7 +54,24 @@ export type QaInputs = {
   script: ScriptJson;
   ledger: LicenseEntry[];
   uploadTxt?: string;
+  /** Frozen-picture ranges from ffmpeg freezedetect (seconds); omitted = not measured. */
+  frozenRanges?: { start: number; end: number; duration: number }[];
+  /** Whisper's transcript per scene id (render/timings.json `heard`); omitted = not measured. */
+  heard?: Record<string, string>;
 };
+
+/** Tagalog month names and year words as Whisper spells them when a voice localizes an English date. */
+const LOCALIZED_DATE_RE =
+  /\b(enn?ero|pebrero|marso|mars|abril|mayo|hunyo|hulyo|agosto|set[iy]embre|o[ck]tubre|n[ou]b[iy]embre|dis[iy]embre|lib[ou][t']?|dalawang\s+libo)\b/i;
+
+/** Scenes whose narration has a month date but whose voice said it in Tagalog ("Marso dalawang libo..."). */
+export function localizedDateScenes(script: ScriptJson, heard: Record<string, string>): string[] {
+  return script.scenes
+    .filter(s => heard[s.id] !== undefined)
+    .filter(s => expandNumbersForTts(parseTaggedNarration(s.narration).spokenText, { markEnglishDates: true }).includes(EN_OPEN))
+    .filter(s => LOCALIZED_DATE_RE.test(heard[s.id]!))
+    .map(s => s.id);
+}
 
 /** Pure deterministic QA evaluator (fully unit-testable without spawning FFmpeg). */
 export function evaluateQa(inp: QaInputs): QaReport {
@@ -151,6 +169,20 @@ export function evaluateQa(inp: QaInputs): QaReport {
     status: longestGapS <= maxVisualStretchS + 0.5 ? "PASS" : "FAIL",
     detail: `Longest stretch without visual change: ${longestGapS.toFixed(2)}s (limit ≤ ${maxVisualStretchS}s)`,
   });
+
+  if (inp.frozenRanges) {
+    // The outro card is meant to hold still; only the story counts.
+    const outro = plan.scenes.find(sc => sc.role === "outro");
+    const excluded: [number, number][] = outro ? [[outro.startFrame / plan.fps, (outro.startFrame + outro.durationFrames) / plan.fps]] : [];
+    const pct = frozenPct(inp.frozenRanges, p.durationSeconds, excluded);
+    const limit = b.pacing.max_static_frame_pct ?? 5;
+    checks.push({
+      category: "Pacing",
+      name: "Never-Still Frame",
+      status: pct <= limit ? "PASS" : "FAIL",
+      detail: `${pct.toFixed(1)}% of story frames frozen (limit ≤ ${limit}%)`,
+    });
+  }
 
   const hookScene = plan.scenes[0];
   const hookHasFrame1Motion = Boolean(
@@ -250,6 +282,24 @@ export function evaluateQa(inp: QaInputs): QaReport {
     detail: licErrs.length === 0 ? `${referencedAssets.length} asset(s) verified in assets/LICENSES.csv` : licErrs.join("; "),
   });
 
+  // 8b. Dates the voice localized (a Tagalog voice reading "March 2025" as "Marso dalawang libo...")
+  if (inp.heard) {
+    const dated = script.scenes.filter(s =>
+      inp.heard![s.id] !== undefined &&
+      expandNumbersForTts(parseTaggedNarration(s.narration).spokenText, { markEnglishDates: true }).includes(EN_OPEN));
+    if (dated.length) {
+      const bad = localizedDateScenes(script, inp.heard);
+      checks.push({
+        category: "Audio",
+        name: "Dates Spoken in English",
+        status: bad.length ? "WARN" : "PASS",
+        detail: bad.length
+          ? `${bad.join(", ")}: the voice seems to say the date in Tagalog (heard: "${bad.map(id => inp.heard![id]).join(" / ").slice(0, 200)}"); re-voice these scenes`
+          : `${dated.length} scene(s) with dates; months and years heard in English`,
+      });
+    }
+  }
+
   // 9. Script words/sec + factual claims list
   const totalWords = script.scenes.reduce((n, s) => n + parseTaggedNarration(s.narration).words.length, 0);
   const wps = p.durationSeconds > 0 ? totalWords / p.durationSeconds : 0;
@@ -312,14 +362,20 @@ export async function runQaGate(
   const videoPath = isMp4 ? targetPath : existsSync(defaultMp4) ? defaultMp4 : join(videoDir, `${script.slug}.mp4`);
   if (!existsSync(videoPath)) throw new Error(`Rendered MP4 not found at ${videoPath}`);
 
-  const [p, loudness, silenceGaps] = await Promise.all([
+  const [p, loudness, silenceGaps, frozenRanges] = await Promise.all([
     probe(run, videoPath),
     measureLoudness(run, videoPath, styleBible.audio.integrated_lufs, styleBible.audio.true_peak_dbtp),
     detectSilenceGaps(run, videoPath, styleBible.audio.max_silence_gap_s + 0.05),
+    detectFrozenRanges(run, videoPath),
   ]);
   const uploadPath = join(videoDir, "upload.txt");
   const uploadTxt = existsSync(uploadPath) ? readFileSync(uploadPath, "utf8") : undefined;
   const ledger = loadLicenseLedger(ledgerPath);
+  const timingsPath = join(videoDir, "render", "timings.json");
+  const heard = existsSync(timingsPath)
+    ? Object.fromEntries(Object.entries(JSON.parse(readFileSync(timingsPath, "utf8")) as Record<string, { heard?: string }>)
+        .filter(([, t]) => typeof t.heard === "string").map(([id, t]) => [id, t.heard!]))
+    : undefined;
 
   const report = evaluateQa({
     slug: script.slug || basename(videoDir),
@@ -332,6 +388,8 @@ export async function runQaGate(
     script,
     ledger,
     uploadTxt,
+    frozenRanges,
+    ...(heard ? { heard } : {}),
   });
 
   const md = formatQaReportMarkdown(report);

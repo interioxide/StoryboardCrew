@@ -18,5 +18,7 @@ test("wood tiles are 2 m (8 planks of 0.25 m) and every ground kind has a tile s
     sand: 3.5,
     grass: 3.0,
     dirt: 3.0,
+    tissue: 2.6,
+    seabed: 3.6,
   });
 });

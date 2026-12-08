@@ -86,8 +86,10 @@ export const ChannelSchema = z.object({
     })
     .prefault({}),
   style: StyleSchema.prefault({}),
-  /** On-screen layers: "full" (title card, on-screen items, source line, watermark) or "captions-only" (only the captions over the picture). */
-  overlays: z.enum(["full", "captions-only"]).default("full"),
+  /** Channel default for script.json `hideWatermark`: true omits the top-right channel watermark on hook/body scenes. */
+  hideWatermark: z.boolean().default(false),
+  /** Channel default for script.json `hideOutroLogo`: true omits the channel logo and name on the outro card. */
+  hideOutroLogo: z.boolean().default(false),
   /** How a 9:16 video ends: "outro" (spoken outro over the follow card) or "payoff" (end on the last payoff shot: no outro, no card). 16:9 always uses "outro". */
   ending: z.enum(["outro", "payoff"]).default("outro"),
   /** The closing scene's look: "pill" (big + Follow pill) or "logo" (logo reveal). */

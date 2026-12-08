@@ -32,6 +32,7 @@ const VALID_SHAPES = new Set<MouthShape>(["A", "B", "C", "D", "E", "F", "G", "H"
 export function expressionToMouthSet(expression?: string): EmotionalMouthSet {
   switch (expression) {
     case "happy":
+    case "grin":
     case "laughing":
     case "smug":
     case "excited":

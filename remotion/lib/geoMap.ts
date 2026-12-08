@@ -106,6 +106,13 @@ const MERCATOR_BASE_SCALE = 260;
 const MIN_PIN_SEP_PX = 300;
 const MAX_PIN_SPAN_PX = 640;
 const MAX_AUTO_ZOOM = 360;
+const MIN_AUTO_FIT_ZOOM = 0.75;
+
+const clampLat = (lat: number) => Math.max(-82, Math.min(82, lat));
+const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (clampLat(lat) * Math.PI) / 360));
+const invMercatorY = (y: number) => ((2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180) / Math.PI;
+const shortestDeltaLon = (lon: number, refLon: number) => ((((lon - refLon + 540) % 360) + 360) % 360) - 180;
+const wrapLon = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 
 /** Base Mercator scale tuned for both 9:16 (1080x1920) and 16:9 (1920x1080) canvases. */
 export function mercatorBaseScale(viewport?: MapViewport): number {
@@ -116,8 +123,11 @@ export function mercatorBaseScale(viewport?: MapViewport): number {
 
 /**
  * Computes the effective destination camera for a geoMap.
- * When 2+ pins are geographically close (would collide at the authored zoom),
- * automatically zooms in tightly around the pins so every pin and label stays readable.
+ * - When 2+ pins are geographically close (would collide at the authored zoom),
+ *   automatically zooms in tightly around the pins so every pin and label stays readable.
+ * - When a route or 2+ pins would fall outside the destination viewport at the authored zoom,
+ *   automatically zooms out and centers on their Mercator bounding box so every pin and
+ *   route endpoint stays accurately on-screen instead of clamping labels onto the wrong region.
  */
 export function resolveMapDestination(
   spec: GeoMapSpec,
@@ -174,6 +184,71 @@ export function resolveMapDestination(
     }
   }
 
+  // Ensure multi-pin / route endpoints actually fit inside the destination viewport
+  const fitPoints: { lon: number; lat: number }[] = [];
+  for (const p of spec.pins ?? []) fitPoints.push({ lon: p.lon, lat: p.lat });
+  if (spec.route) {
+    fitPoints.push({ lon: spec.route.fromLon, lat: spec.route.fromLat });
+    fitPoints.push({ lon: spec.route.toLon, lat: spec.route.toLat });
+    // Include great-circle midpoint so high-latitude route arcs stay in frame too
+    const [midLon, midLat] = geoInterpolate(
+      [spec.route.fromLon, spec.route.fromLat],
+      [spec.route.toLon, spec.route.toLat],
+    )(0.5);
+    fitPoints.push({ lon: midLon, lat: midLat });
+  }
+
+  if (fitPoints.length >= 2) {
+    const vpW = viewport?.width ?? 1080;
+    const vpH = viewport?.height ?? 1920;
+    const isWide = vpW > vpH;
+    const focalY = isWide ? vpH * 0.48 : vpH * 0.44;
+    const baseScale = mercatorBaseScale(viewport);
+    const currScale = baseScale * zoom;
+    const currCenterY = mercatorY(lat);
+
+    const padLeft = vpW * 0.1;
+    const padRight = vpW * 0.9;
+    const padTop = vpH * 0.12;
+    const padBottom = isWide ? vpH * 0.78 : vpH * 0.72;
+
+    const anyOutOfView = fitPoints.some(pt => {
+      const px = vpW / 2 + (shortestDeltaLon(pt.lon, lon) * Math.PI) / 180 * currScale;
+      const py = focalY - (mercatorY(pt.lat) - currCenterY) * currScale;
+      return px < padLeft || px > padRight || py < padTop || py > padBottom;
+    });
+
+    if (anyOutOfView) {
+      const refLon = fitPoints[0]!.lon;
+      let minU = Infinity;
+      let maxU = -Infinity;
+      let minMy = Infinity;
+      let maxMy = -Infinity;
+      for (const pt of fitPoints) {
+        const u = refLon + shortestDeltaLon(pt.lon, refLon);
+        const my = mercatorY(pt.lat);
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+        if (my < minMy) minMy = my;
+        if (my > maxMy) maxMy = my;
+      }
+      const spanLonRad = ((maxU - minU) * Math.PI) / 180;
+      const spanMy = maxMy - minMy;
+      const availW = vpW * 0.72;
+      const availH = isWide ? vpH * 0.56 : vpH * 0.46;
+      const fitScale = Math.min(
+        spanLonRad > 1e-6 ? availW / spanLonRad : Infinity,
+        spanMy > 1e-6 ? availH / spanMy : Infinity,
+      );
+      if (Number.isFinite(fitScale)) {
+        const fitZoom = Math.max(MIN_AUTO_FIT_ZOOM, fitScale / baseScale);
+        zoom = Math.min(zoom, fitZoom);
+        lon = wrapLon((minU + maxU) / 2);
+        lat = clampLat(invMercatorY((minMy + maxMy) / 2));
+      }
+    }
+  }
+
   return { lon, lat, zoom };
 }
 
@@ -187,8 +262,8 @@ export function interpolateMapCamera(
   const to = resolveMapDestination(spec, viewport);
   if (staticMode || !spec.from) return to;
   const from = { lon: spec.from.lon, lat: spec.from.lat, zoom: spec.from.zoom ?? 1.4 };
-  // Land crisply within the first 50% of the scene so pins, routes, and labels have clear hold time
-  const landAt = 0.5;
+  // Fly smoothly across most of the scene and finish with a steady push-in hold so frames never go static
+  const landAt = 0.72;
   const t = easeInOutCubic(Math.min(1, progress / landAt));
   const interp = geoInterpolate([from.lon, from.lat], [to.lon, to.lat]);
   const [lon, lat] = interp(t);
@@ -198,7 +273,7 @@ export function interpolateMapCamera(
       ? from.zoom * Math.pow(ratio, t)
       : from.zoom + (to.zoom - from.zoom) * t;
   const holdFrac = Math.max(0, (progress - landAt) / (1 - landAt));
-  const drift = ratio > 2.5 ? baseZoom * 0.025 * holdFrac : 0.09 * holdFrac;
+  const drift = Math.max(0.28, baseZoom * 0.14) * holdFrac;
   return { lon, lat, zoom: baseZoom + drift };
 }
 
@@ -336,11 +411,14 @@ export type PinLayoutResult = {
   /** Vertical text baseline-Y relative to `py` */
   labelTextY: number;
   labelWidth: number;
+  /** False when the pin's geographic coordinate is off-screen (never detach a label onto another country) */
+  visible: boolean;
 };
 
 /**
- * Places pin label pills above or below each pin while clamping them inside horizontal margins,
+ * Places pin label pills above or below each on-screen pin while clamping them inside horizontal margins,
  * keeping them clear of bottom captions, and resolving multi-pin (3+) overlaps cleanly.
+ * Off-screen pins are marked `visible: false` so their labels never teleport onto unrelated countries.
  */
 export function layoutPinLabels(
   pins: PinLayoutInput[],
@@ -352,6 +430,9 @@ export function layoutPinLabels(
   const bottomSafe = height > width ? height * 0.72 : height * 0.76;
   const pillH = 46;
   const gap = 10;
+  const offscreenPadX = 32;
+  const offscreenPadTop = 40;
+  const offscreenPadBottom = 64;
 
   const placed: {
     cx: number;
@@ -359,8 +440,17 @@ export function layoutPinLabels(
     w: number;
     px: number;
     py: number;
+    visible: boolean;
   }[] = pins.map(p => {
     const w = Math.max(120, p.label.length * 19 + 40);
+    const visible =
+      p.px >= -offscreenPadX &&
+      p.px <= width + offscreenPadX &&
+      p.py >= -offscreenPadTop &&
+      p.py <= height + offscreenPadBottom;
+    if (!visible) {
+      return { cx: p.px, top: p.py - 122, w, px: p.px, py: p.py, visible: false };
+    }
     const minCx = marginX + w / 2;
     const maxCx = Math.max(minCx, width - marginX - w / 2);
     const cx = Math.max(minCx, Math.min(maxCx, p.px));
@@ -368,13 +458,15 @@ export function layoutPinLabels(
     let top = p.py - 122;
     if (top < topSafe) top = p.py + 18;
     if (top + pillH > bottomSafe) top = Math.max(topSafe, bottomSafe - pillH);
-    return { cx, top, w, px: p.px, py: p.py };
+    return { cx, top, w, px: p.px, py: p.py, visible: true };
   });
 
-  // Resolve overlaps iteratively across all pin pairs (handles 3+ clustered pins)
+  // Resolve overlaps iteratively across visible pin pairs only (handles 3+ clustered pins)
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < placed.length; i++) {
+      if (!placed[i]!.visible) continue;
       for (let j = i + 1; j < placed.length; j++) {
+        if (!placed[j]!.visible) continue;
         const a = placed[i]!;
         const b = placed[j]!;
         const horizOverlap = Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 + 12;
@@ -403,6 +495,7 @@ export function layoutPinLabels(
     labelRectY: p.top - p.py,
     labelTextY: p.top - p.py + 31,
     labelWidth: p.w,
+    visible: p.visible,
   }));
 }
 

@@ -16,7 +16,12 @@ export type ExtendedSfxName =
   | "whip_whoosh"
   | "zoom_punch"
   | "zoom_swish"
-  | "glide_whoosh";
+  | "glide_whoosh"
+  | "paper_rustle"
+  | "unroll"
+  | "stamp_thud"
+  | "quill_scratch"
+  | "message_ping";
 
 /** lavfi recipes: short, deterministic, phone-speaker highpass >= 90 Hz, no licensing. */
 const RECIPES: Record<SfxName, string[]> = {
@@ -38,6 +43,12 @@ const EXTENDED_RECIPES: Record<Exclude<ExtendedSfxName, SfxName>, string[]> = {
   zoom_punch: ["-f", "lavfi", "-i", "sine=frequency=135:duration=0.22", "-f", "lavfi", "-i", "anoisesrc=d=0.22:c=pink:a=0.5:s=29", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.006,afade=t=out:st=0.03:d=0.19,volume=0.85[a0];[1:a]highpass=f=500,lowpass=f=3200,afade=t=in:d=0.02,afade=t=out:st=0.06:d=0.16,volume=0.55[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0"],
   zoom_swish: ["-f", "lavfi", "-i", "anoisesrc=d=0.34:c=pink:a=0.5:s=31", "-af", "highpass=f=350,lowpass=f=2600,afade=t=in:d=0.12,afade=t=out:st=0.16:d=0.18,volume=0.55"],
   glide_whoosh: ["-f", "lavfi", "-i", "anoisesrc=d=0.46:c=pink:a=0.45:s=37", "-af", "highpass=f=240,lowpass=f=1800,afade=t=in:d=0.18,afade=t=out:st=0.22:d=0.24,volume=0.5"],
+  // Document reveal: paper lifted/landing, scroll unrolling, stamp slam, quill writing.
+  paper_rustle: ["-f", "lavfi", "-i", "anoisesrc=d=0.32:c=white:a=0.5:s=41", "-af", "highpass=f=900,lowpass=f=7000,tremolo=f=26:d=0.75,afade=t=in:d=0.02,afade=t=out:st=0.18:d=0.14,volume=0.6"],
+  unroll: ["-f", "lavfi", "-i", "anoisesrc=d=0.5:c=pink:a=0.5:s=43", "-af", "highpass=f=300,lowpass=f=2600,tremolo=f=13:d=0.55,afade=t=in:d=0.05,afade=t=out:st=0.32:d=0.18,volume=0.6"],
+  stamp_thud: ["-f", "lavfi", "-i", "sine=frequency=96:duration=0.2", "-f", "lavfi", "-i", "anoisesrc=d=0.05:c=white:a=0.6:s=47", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.003,afade=t=out:st=0.02:d=0.18,volume=0.95[a0];[1:a]highpass=f=1200,afade=t=out:st=0.005:d=0.045,volume=0.6[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0"],
+  message_ping: ["-f", "lavfi", "-i", "sine=frequency=1320:duration=0.09", "-f", "lavfi", "-i", "sine=frequency=1760:duration=0.16", "-filter_complex", "[0:a]afade=t=in:d=0.004,afade=t=out:st=0.05:d=0.04,volume=0.32[a0];[1:a]adelay=70,afade=t=in:st=0.07:d=0.004,afade=t=out:st=0.12:d=0.11,volume=0.3[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0"],
+  quill_scratch: ["-f", "lavfi", "-i", "anoisesrc=d=0.6:c=white:a=0.4:s=53", "-af", "bandpass=f=4200:width_type=q:w=1.2,tremolo=f=11:d=0.8,afade=t=in:d=0.03,afade=t=out:st=0.45:d=0.15,volume=0.45"],
 };
 
 const WHIP_CAMERAS = new Set([
@@ -52,7 +63,7 @@ const ZOOM_SWISH_CAMERAS = new Set([
 ]);
 const GLIDE_CAMERAS = new Set([
   "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "fly-over",
-  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "aerial-dive", "object-dive",
   "crane-up", "crane-down", "pedestal-up", "spiral-crane",
   "tilt-up-reveal", "tilt-down-reveal", "abyss-tilt-down",
   "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor",

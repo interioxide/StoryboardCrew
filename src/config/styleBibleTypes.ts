@@ -83,7 +83,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   camera: z.object({
     max_shakes_or_whips_per_10s: z.number().int().min(0).default(1),
     /** Narrow the 3D lens on emphasised words (a small punch-in). Off: the camera keeps its steady move. */
-    emphasis_punch: z.boolean().default(false),
+    emphasis_punch: z.boolean().default(true),
     /** Push-in speed as subject growth per second: [steady, payoff]. */
     push_speed_pct_per_s: range2.default([8, 20]),
     /** Camera height (world units) for eye-level moves; a standing character's chest is about 1.7. */
@@ -101,6 +101,50 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     dutch_tilt_deg: range2.default([5, 15]),
     shake_frames: range2.default([3, 6]),
     parallax_layers: z.array(z.number().positive()).min(3).max(5).default([0.2, 0.5, 0.8, 1.0, 1.25]),
+    /** Never-still frame: every 3D shot creeps toward its subject by at least this % of the distance per second. 0 = off. */
+    min_drift_pct_per_s: z.number().min(0).max(10).default(2.5),
+  }),
+  /** Zoom-to-read document beat (scene3d.docReveal): size, placement and timing of the read pose. */
+  document_reveal: z.object({
+    /** Fraction of the frame width the document fills at the read pose. */
+    fill_width: z.number().min(0.4).max(0.95).default(0.82),
+    /** Document centre as a fraction of frame height from the top (kept above the caption band). */
+    center_y: z.number().min(0.2).max(0.6).default(0.4),
+    /** Seconds the camera pushes toward the holder before the paper lifts (push-read). */
+    push_s: z.number().min(0.2).max(3).default(1.0),
+    /** Seconds the document travels from the hand to the read pose. */
+    lift_s: z.number().min(0.15).max(1.5).default(0.45),
+    /** Seconds a scroll takes to unroll (raise-unroll). */
+    unroll_s: z.number().min(0.15).max(1.5).default(0.5),
+    min_hold_s: z.number().min(0.5).max(4).default(1.2),
+    /** Reading speed used to size the hold (words per second). */
+    read_wps: z.number().min(1).max(6).default(3.5),
+    max_lines: z.number().int().min(1).max(4).default(4),
+    max_line_chars: z.number().int().min(8).max(28).default(22),
+    /** Smallest key-line text height on screen, % of frame height. */
+    min_text_height_pct: z.number().min(1).max(8).default(3.2),
+    paper: hex.default("#EFE1C4"),
+    /** Paper of modern/vintage/futuristic documents. */
+    paper_modern: hex.default("#F4F1E8"),
+    ink: hex.default("#2B1D12"),
+    stamp: hex.default("#B91C1C"),
+    max_per_video: z.number().int().min(0).max(6).default(2),
+  }).default({
+    fill_width: 0.82,
+    center_y: 0.4,
+    push_s: 1.0,
+    lift_s: 0.45,
+    unroll_s: 0.5,
+    min_hold_s: 1.2,
+    read_wps: 3.5,
+    max_lines: 4,
+    max_line_chars: 22,
+    min_text_height_pct: 3.2,
+    paper: "#EFE1C4",
+    paper_modern: "#F4F1E8",
+    ink: "#2B1D12",
+    stamp: "#B91C1C",
+    max_per_video: 2,
   }),
   pacing: z.object({
     visual_change_every_s: range2,
@@ -118,7 +162,21 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     shot_max_s: z.number().positive().default(13),
     /** Scene transitions other than a hard cut (dissolve counts) allowed in one video. */
     max_soft_transitions: z.number().int().min(0).default(2),
+    /** QA fails when more than this % of frames are static (no visible change between frames). */
+    max_static_frame_pct: z.number().min(0).max(100).default(5),
   }),
+  /** Scene-to-scene transitions. */
+  transitions: z.object({
+    /** Used for every scene (after the first) that sets no `transition`. */
+    default: z.string().min(1).default("quick_dissolve"),
+    /** Showy transitions (whips, sky vault, slides, wipes, iris, speed zoom) allowed in one video. */
+    max_showy: z.number().int().min(0).default(2),
+  }).default({ default: "quick_dissolve", max_showy: 2 }),
+  /** Set density and staging. */
+  staging: z.object({
+    /** A non-close-up 3D scene should hold at least this many set pieces, dressing, props, practicals, animals and crowds. */
+    min_set_items: z.number().int().min(0).default(8),
+  }).default({ min_set_items: 8 }),
   captions: z.object({
     font: z.string().min(1),
     max_words_on_screen: z.number().int().min(1).max(8),
@@ -152,6 +210,17 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     rhubarb_lipsync: z.boolean().default(true),
     voice_chain_enabled: z.boolean().default(true),
     two_pass_loudnorm: z.boolean().default(true),
+    /** Depth-of-field blur behind the framed subject (strong on close-ups, off on wides). */
+    depth_of_field: z.boolean().default(true),
+    /** Background blur strength (1 = reference look). */
+    dof_strength: z.number().min(0).max(3).default(1),
+    /** Glow around bright practicals (lamps, neon, fire, screens). */
+    bloom: z.boolean().default(true),
+    bloom_strength: z.number().min(0).max(3).default(0.12),
+    /** Brightness (0..1) a pixel must pass to bloom; high keeps white cloth, flags and paper from glowing. */
+    bloom_threshold: z.number().min(0).max(1).default(0.97),
+    /** Multiplier on practical-light halos, beams and light pools (1 = original look). */
+    practical_glow: z.number().min(0).max(2).default(0.3),
   }).default({
     film_grain_overlay: true,
     grain_opacity: 0.035,
@@ -159,6 +228,12 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     rhubarb_lipsync: true,
     voice_chain_enabled: true,
     two_pass_loudnorm: true,
+    depth_of_field: true,
+    dof_strength: 1,
+    bloom: true,
+    bloom_strength: 0.12,
+    bloom_threshold: 0.97,
+    practical_glow: 0.3,
   }),
   export: z.object({
     video_codec: z.literal("h264").default("h264"),

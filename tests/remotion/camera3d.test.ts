@@ -551,3 +551,46 @@ test("setPieceFocus computes world-space bounds and activeShot propagates focusS
   expect(activeShot(parsed, 0.1).focusSetPiece).toBe("hero-rail");
   expect(activeShot(parsed, 0.7).focusSetPiece).toBe("golden-coin");
 });
+
+test("top-down-plunge, corkscrew-dive, and dive-past validate and follow smooth cinematic dive paths", async () => {
+  const { Camera3dSchema } = await import("../../src/script/scriptJson.js");
+  for (const cam of ["top-down-plunge", "corkscrew-dive", "dive-past"] as const) {
+    expect(Camera3dSchema.safeParse(cam).success).toBe(true);
+    for (const frame of [0, 30, 60, 90]) {
+      const pose = camera3dPose(cam, frame, 91, 0, {
+        orientation: "portrait",
+        focusPoint: [1, 0.8, -1],
+        handheld: 0,
+      });
+      expect(pose.pos.every(Number.isFinite)).toBe(true);
+      expect(pose.lookAt.every(Number.isFinite)).toBe(true);
+      expect(Number.isFinite(pose.fov)).toBe(true);
+      expect(Number.isFinite(pose.roll)).toBe(true);
+    }
+  }
+
+  // top-down-plunge drops straight down overhead with tightening FOV and zero roll
+  const tdp0 = camera3dPose("top-down-plunge", 0, 91, 0, { focusPoint: [0, 0.8, 0], handheld: 0 });
+  const tdp1 = camera3dPose("top-down-plunge", 90, 91, 0, { focusPoint: [0, 0.8, 0], handheld: 0 });
+  expect(tdp0.pos[1]).toBeGreaterThan(12);
+  expect(tdp1.pos[1]).toBeLessThan(tdp0.pos[1] - 8);
+  expect(tdp1.fov).toBeLessThan(tdp0.fov - 8);
+  expect(tdp1.roll).toBe(0);
+
+  // corkscrew-dive descends while spiraling around the subject with banked roll at peak speed
+  const cs0 = camera3dPose("corkscrew-dive", 0, 91, 0, { focusPoint: [0, 1.5, 0], handheld: 0 });
+  const csMid = camera3dPose("corkscrew-dive", 27, 91, 0, { focusPoint: [0, 1.5, 0], handheld: 0 });
+  const cs1 = camera3dPose("corkscrew-dive", 90, 91, 0, { focusPoint: [0, 1.5, 0], handheld: 0 });
+  expect(cs1.pos[1]).toBeLessThan(cs0.pos[1] - 7);
+  expect(Math.hypot(cs1.pos[0], cs1.pos[2])).toBeLessThan(Math.hypot(cs0.pos[0], cs0.pos[2]) - 5);
+  expect(Math.abs(csMid.roll)).toBeGreaterThan(0.05);
+
+  // dive-past swoops from high front-left past the subject to reveal deeper -Z background
+  const dp0 = camera3dPose("dive-past", 0, 91, 0, { focusPoint: [0, 1.6, 0], handheld: 0 });
+  const dpMid = camera3dPose("dive-past", 45, 91, 0, { focusPoint: [0, 1.6, 0], handheld: 0 });
+  const dp1 = camera3dPose("dive-past", 90, 91, 0, { focusPoint: [0, 1.6, 0], handheld: 0 });
+  expect(dp0.pos[2]).toBeGreaterThan(10);
+  expect(dp1.pos[2]).toBeLessThan(0);
+  expect(dp1.lookAt[2]).toBeLessThan(dp0.lookAt[2] - 4);
+  expect(Math.abs(dpMid.roll)).toBeGreaterThan(0.04);
+});
