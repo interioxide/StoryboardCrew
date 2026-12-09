@@ -237,6 +237,8 @@ export type Actor3dState = {
 
 export type ActorPose2D3D = {
   bodyOffsetY: number;
+  /** Smooth lateral hip weight-shift offset (used by realistic dance step-sway). */
+  hipShiftX: number;
   torsoTiltZ: number;
   armLRot: number;
   elbowLRot: number;
@@ -980,6 +982,58 @@ function blendEmotionPhysics(a: EmotionPhysics, b: EmotionPhysics, t: number): E
   };
 }
 
+/**
+ * Realistic, smooth C1/C∞ dance kinematics solver:
+ * - Lateral hip weight-shift (`hipShiftX`) + double-frequency plié bounce (`bodyOffsetY`)
+ * - Alternating grounded step-touch legs & outward knee bends (never rigid vertical sticks)
+ * - Phase-lagged opposing arms & flowing elbow follow-through (no windshield-wiper lockstep)
+ * - Per-character phase & energy offset so group dancers groove together organically.
+ */
+function computeDanceKinematics(tSec: number, personality: ActorPersonality) {
+  const phase = tSec * Math.PI * 1.45 + personality.phaseOffset * 0.55;
+  const amp = 0.88 + (personality.energyScale - 0.85) * 0.42;
+
+  const sway = Math.sin(phase);
+  const plie = Math.pow(Math.cos(phase), 2);
+  const hipShiftX = sway * 0.12 * amp;
+  const bodyOffsetY = (-0.044 * plie + 0.01 * (1 - plie)) * amp;
+  const torsoTiltZ = (-sway * 0.088 + Math.sin(phase - 0.5) * 0.022) * amp;
+
+  const liftL = Math.pow(Math.max(0, sway), 1.4);
+  const liftR = Math.pow(Math.max(0, -sway), 1.4);
+  const baseBend = 0.09 + 0.09 * plie;
+
+  const legLRot = -(baseBend + liftL * 0.22) * amp;
+  const kneeLRot = (baseBend * 1.15 + liftL * 0.44) * amp;
+  const legRRot = (baseBend + liftR * 0.22) * amp;
+  const kneeRRot = -(baseBend * 1.15 + liftR * 0.44) * amp;
+
+  const armWave = Math.sin(phase - 0.48);
+  const armL = -0.56 - Math.max(0, armWave) * 0.44 + Math.max(0, -armWave) * 0.2;
+  const armR = 0.56 + Math.max(0, -armWave) * 0.44 - Math.max(0, armWave) * 0.2;
+
+  const elbowWave = Math.sin(phase - 1.05);
+  const elbowL = (-0.54 - elbowWave * 0.28) * amp;
+  const elbowR = (0.54 - elbowWave * 0.28) * amp;
+  const headTilt = (sway * 0.055 + Math.sin(phase - 0.78) * 0.03) * amp;
+
+  return {
+    hipShiftX,
+    bodyOffsetY,
+    torsoTiltZ,
+    armL,
+    elbowL,
+    armR,
+    elbowR,
+    headTilt,
+    legLRot,
+    kneeLRot,
+    legRRot,
+    kneeRRot,
+    plie,
+  };
+}
+
 function postureForAction(
   action: ActorAction,
   tSec: number,
@@ -1404,6 +1458,18 @@ function postureForAction(
         armR: 0.56 + saw * 0.34,
         elbowR: 0.62 - saw * 0.26,
         headTilt: -0.18 + saw * 0.04,
+      };
+    }
+    case "dance": {
+      const dk = computeDanceKinematics(tSec, personality);
+      return {
+        bodyOffsetY: dk.bodyOffsetY,
+        torsoTiltZ: dk.torsoTiltZ,
+        armL: dk.armL,
+        elbowL: dk.elbowL,
+        armR: dk.armR,
+        elbowR: dk.elbowR,
+        headTilt: dk.headTilt,
       };
     }
     case "shake_panic": {
@@ -2604,7 +2670,7 @@ export function isSeatedAction(action: ActorAction): boolean {
 /** Precision hand-contact actions whose joint angles should not receive extra emphasis arm offsets. */
 const PRECISION_ARM_ACTIONS = new Set<ActorAction>([
   "clap", "arms_crossed", "facepalm", "salute", "pray", "oath", "carry", "carried", "lying", "sleeping", "seated_slumped", "collapse",
-  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "hold_sign_up", "feet_on_desk", "tumble", "spin_chair",
+  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "hold_sign_up", "dance", "feet_on_desk", "tumble", "spin_chair",
   "sit_type", "sit_write", "sit_read", "sit_shocked",
   "handshake", "cover_ears", "cover_eyes", "phone_call", "scroll_phone", "podium_speech", "gavel_bang", "take_photo",
   "binoculars", "telescope_look", "eavesdrop", "pour_flask", "read_map", "steer_wheel", "ride_mount",
@@ -2926,6 +2992,18 @@ export function evaluateActorPose(
     legRRot = -0.36;
     kneeLRot = -1.15;
     kneeRRot = -1.22;
+  } else if (state.action === "dance") {
+    const dk = computeDanceKinematics(tSec, personality);
+    legLRot = lerp(legLRot, dk.legLRot, b);
+    kneeLRot = lerp(kneeLRot, dk.kneeLRot, b);
+    legRRot = lerp(legRRot, dk.legRRot, b);
+    kneeRRot = lerp(kneeRRot, dk.kneeRRot, b);
+  } else if (state.prevAction === "dance" && b < 1) {
+    const dk = computeDanceKinematics(tSec, personality);
+    legLRot = lerp(dk.legLRot, legLRot, b);
+    kneeLRot = lerp(dk.kneeLRot, kneeLRot, b);
+    legRRot = lerp(dk.legRRot, legRRot, b);
+    kneeRRot = lerp(dk.kneeRRot, kneeRRot, b);
   } else if (state.action === "faint") {
     const drop = smoothstep(clamp01((state.actionElapsedSec - 0.55) / 0.65));
     legLRot = -0.05 + drop * 0.38;
@@ -3141,6 +3219,10 @@ export function evaluateActorPose(
     if (state.action === "sit_cheer") {
       squashDelta += Math.abs(Math.sin(tSec * 7.6)) * 0.055;
     }
+    if (state.action === "dance") {
+      const dk = computeDanceKinematics(tSec, personality);
+      squashDelta += (0.5 - dk.plie) * 0.042 * b;
+    }
     if ((state.action === "shocked" || state.action === "gasp") && state.actionElapsedSec < 0.32) {
       squashDelta += 0.12 * Math.sin((state.actionElapsedSec / 0.32) * Math.PI);
     }
@@ -3180,8 +3262,17 @@ export function evaluateActorPose(
       ? Math.sin(state.stridePhase - 0.55) * (state.moveMode === "sprint" ? 0.26 : 0.16)
       : aperiodicWave(pTime * 1.45 - 0.45) * 0.05) + armDeltaLag) * weightScale + emphasisWrist;
 
+  const danceHip = (state.action === "dance" || state.prevAction === "dance")
+    ? lerp(
+        state.prevAction === "dance" ? computeDanceKinematics(tSec, personality).hipShiftX : 0,
+        state.action === "dance" ? computeDanceKinematics(tSec, personality).hipShiftX : 0,
+        b,
+      )
+    : 0;
+
   return {
     bodyOffsetY,
+    hipShiftX: danceHip,
     torsoTiltZ,
     armLRot,
     elbowLRot,

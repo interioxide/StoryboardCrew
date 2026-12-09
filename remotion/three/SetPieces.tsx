@@ -7,6 +7,8 @@ import { getOrganicTexture } from "./Animals3D";
 import { getCoinTextures } from "./coinTextures";
 import { getSealTexture } from "./sealTextures";
 import { getScreenTexture } from "./screenTextures";
+import { Shoe3D } from "./Shoe3D";
+import { Drum3D } from "./Drum3D";
 import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
@@ -586,6 +588,18 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
             <meshBasicMaterial map={sealTex ?? undefined} transparent={false} />
           </mesh>
         </group>
+      )}
+
+      {part.shape === "shoe" && (
+        <Shoe3D
+          size={[w, h, d]}
+          color={anim.color}
+          buckleSide={part.pos[0] < 0 ? -1 : 1}
+        />
+      )}
+
+      {part.shape === "drum" && (
+        <Drum3D size={[w, h, d]} color={anim.color} />
       )}
     </>
   );

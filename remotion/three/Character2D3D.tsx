@@ -1411,14 +1411,14 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           })}
         </group>
       ) : (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[pose.hipShiftX, 0.012, 0]} receiveShadow>
           <circleGeometry args={[isHorizontal ? 0.85 : 0.42, 20]} />
           <meshBasicMaterial color="#0F172A" transparent opacity={state.action === "carried" ? 0.09 : 0.14} depthWrite={false} />
         </mesh>
       )}
 
       {/* Y-axis billboarded 2D articulated rig — supports upright, seated_slumped, carried, and lying physical poses */}
-      <group position={[0, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[pose.squashX * spinScaleX, pose.breathScaleY * body.height * pose.squashY, 1]}>
+      <group position={[pose.hipShiftX, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[pose.squashX * spinScaleX, pose.breathScaleY * body.height * pose.squashY, 1]}>
         <group position={isHorizontal ? [1.15, 0, 0] : [0, 0, 0]} rotation={isHorizontal ? [0, 0, Math.PI / 2] : [0, 0, 0]}>
         {/* Legs — foreshortened forward-knee illustration when seated on a chair, or articulated HoseLimb legs when standing/perching */}
         <group
@@ -1486,7 +1486,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                         <Flat2DPart w={0.12} h={0.026} r={0.01} color="#F8FAFC" outline={false} castShadow={false} position={[0.01, 0.01, 0.008]} rotationZ={-0.2} />
                       </group>
                     ) : (
-                      <Flat2DPart w={0.27} h={0.13} r={0.06} color={shoeColor} />
+                      <group>
+                        <Flat2DPart w={0.28} h={0.13} r={0.055} color={shoeColor} />
+                        <Flat2DPart w={0.27} h={0.032} r={0.012} color="#111827" outline={false} castShadow={false} position={[0, -0.048, 0.006]} />
+                        <Flat2DPart w={0.09} h={0.045} r={0.012} color="#111827" outline={false} castShadow={false} position={[-0.085, -0.052, 0.006]} />
+                        <Flat2DPart w={0.08} h={0.024} r={0.01} color="#FFFFFF" outline={false} castShadow={false} position={[0.075, 0.02, 0.008]} />
+                      </group>
                     )}
                   </group>
                 );
@@ -1550,9 +1555,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   </group>
                 ) : (
                   <group position={[0, 0.02, 0]}>
-                    {/* Standard dress shoes ("shoes") */}
-                    <Flat2DPart w={0.28} h={0.14} r={0.06} color={shoeColor} />
-                    <Flat2DPart w={0.26} h={0.032} r={0.012} color="#111827" outline={false} castShadow={false} position={[0, -0.05, 0.006]} />
+                    {/* Standard dress shoes ("shoes") with dark sole, heel step, and leather toe highlight */}
+                    <Flat2DPart w={0.29} h={0.14} r={0.058} color={shoeColor} />
+                    <Flat2DPart w={0.12} h={0.055} r={0.025} color={shoeColor} outline={false} castShadow={false} position={[-0.06, 0.045, 0.002]} />
+                    <Flat2DPart w={0.28} h={0.034} r={0.012} color="#111827" outline={false} castShadow={false} position={[0, -0.05, 0.006]} />
+                    <Flat2DPart w={0.09} h={0.046} r={0.012} color="#111827" outline={false} castShadow={false} position={[-0.09, -0.055, 0.006]} />
+                    <Flat2DPart w={0.09} h={0.024} r={0.01} color="#FFFFFF" outline={false} castShadow={false} position={[0.08, 0.022, 0.008]} />
                   </group>
                 )}
                 {isPapal && (

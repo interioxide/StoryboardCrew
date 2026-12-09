@@ -16,6 +16,8 @@ import { BioProp3D, isBioProp } from "./BioProps3D";
 import { SpaceProp3D, isSpaceProp } from "./SpaceProps3D";
 import { UnderwaterProp3D, isSeabedProp, isUnderwaterProp } from "./UnderwaterProps3D";
 import { Desk3D } from "./Desk3D";
+import { ShoesPair3D } from "./Shoe3D";
+import { Drum3D } from "./Drum3D";
 
 const INK = "#1D1D1F";
 
@@ -737,6 +739,18 @@ const SingleProp: React.FC<{
             deskStyle={prop.deskStyle}
             hasComputer={prop.hasComputer}
           />
+        )}
+
+        {/* Sculpted pair of 3D leather shoes (any color, e.g. red shoes, dress shoes, slippers) */}
+        {prop.type === "shoes" && (
+          <ShoesPair3D color={c ?? "#C8242B"} />
+        )}
+
+        {/* Sculpted 3D rope-laced wooden drum with counter-hoops, skin head, and drumsticks */}
+        {prop.type === "drum" && (
+          <group position={[0, 0.28, 0]}>
+            <Drum3D size={[0.68, 0.56, 0.68]} color={c ?? "#9E5C2A"} />
+          </group>
         )}
 
         {/* Sculpted illustrated tree with flared roots, forked branches, and lush layered foliage canopy */}

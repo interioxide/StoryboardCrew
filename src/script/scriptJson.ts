@@ -29,6 +29,8 @@ export const ActorActionSchema = z.enum([
   "kneel", "bow_respect", "wave", "clap",
   "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "shake_panic", "hold_sign_up",
   "hands_on_hips", "faceplant", "dive_cover", "sip_cup", "quick_draw", "finger_wag",
+  /** Smooth, flowing dance sway (never use shake_panic or hop-mode for dancing). */
+  "dance",
   /** Reference DNA full-body actions: boss feet up on the desk, comic head-over-heels roll, office-chair spin. */
   "feet_on_desk", "tumble", "spin_chair",
   /** Seated acting poses for desks, computers, classrooms, courtrooms, cafés, and press tables. */
@@ -216,6 +218,7 @@ export const CharacterAppearanceSchema = z.object({
       "baton", "halberd", "dagger", "scroll", "book", "crozier", "scepter",
       "lantern", "astrolabe", "quill", "briefcase", "document", "gavel",
       "smartphone", "laptop", "tablet", "laser-tool", "hologram-pad",
+      "violin", "drum", "lute", "guitar", "flute", "trumpet", "tambourine",
     ]),
     color: hexColor.optional(),
     accentColor: hexColor.optional(),
@@ -326,7 +329,7 @@ export const Prop3dSchema = z.object({
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
     "train", "bus", "jeepney", "tank",
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
-    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne",
+    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum",
     ...BIO_PROP_TYPES,
     ...SPACE_PROP_TYPES,
     ...UNDERWATER_PROP_TYPES,
@@ -368,7 +371,7 @@ export const DEFAULT_OVERLAYS = "captions-only";
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "shoe", "drum",
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({

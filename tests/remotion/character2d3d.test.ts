@@ -899,3 +899,35 @@ test("all 36 scenario character actions validate, animate smoothly, and honor se
   expect(tdPose.handR).toBe("thumbs_down");
   expect(tdPose.handRState.shape).toBe("thumbs_down");
 });
+
+test("dance action is smooth: valid schema, low-amplitude, no high-frequency jitter", async () => {
+  const { ActorActionSchema } = await import("../../src/script/scriptJson.js");
+  expect(ActorActionSchema.safeParse("dance").success).toBe(true);
+  const st = evaluateActor3d({ role: "citizen", expression: "happy", action: "dance", prop: "none", position: "center" }, 30, 90, 30);
+  let maxTilt = 0, maxStep = 0, maxLegStep = 0, maxHip = 0;
+  let minLegL = Infinity, maxLegL = -Infinity;
+  let prevTilt: number | null = null, prevLegL: number | null = null;
+  for (let i = 0; i < 90; i++) {
+    const pose = evaluateActorPose(st, i / 30, false, undefined, 1, undefined, { actorId: "dn1" });
+    expect(Number.isFinite(pose.bodyOffsetY)).toBe(true);
+    expect(Number.isFinite(pose.hipShiftX)).toBe(true);
+    maxTilt = Math.max(maxTilt, Math.abs(pose.torsoTiltZ));
+    maxHip = Math.max(maxHip, Math.abs(pose.hipShiftX));
+    minLegL = Math.min(minLegL, pose.legLRot);
+    maxLegL = Math.max(maxLegL, pose.legLRot);
+    if (prevTilt !== null) maxStep = Math.max(maxStep, Math.abs(pose.torsoTiltZ - prevTilt));
+    if (prevLegL !== null) maxLegStep = Math.max(maxLegStep, Math.abs(pose.legLRot - prevLegL));
+    prevTilt = pose.torsoTiltZ;
+    prevLegL = pose.legLRot;
+  }
+  expect(maxTilt).toBeLessThan(0.15);
+  expect(maxStep).toBeLessThan(0.03); // frame-to-frame torso change stays gentle
+  expect(maxLegStep).toBeLessThan(0.05); // smooth alternating leg step-touch, zero snaps
+  expect(maxLegL - minLegL).toBeGreaterThan(0.12); // legs actively step/bend instead of frozen sticks
+  expect(maxHip).toBeGreaterThan(0.08); // visible smooth lateral hip weight shift
+
+  // Two dancers with different actorIds groove organically out of clone lockstep
+  const p1 = evaluateActorPose(st, 0.5, false, undefined, 1, undefined, { actorId: "dancer_woman" });
+  const p2 = evaluateActorPose(st, 0.5, false, undefined, 1, undefined, { actorId: "dancer_man" });
+  expect(Math.abs(p1.hipShiftX - p2.hipShiftX)).toBeGreaterThan(0.01);
+});

@@ -361,6 +361,43 @@ function makeHalberdHeadShape(): THREE.Shape {
   return s;
 }
 
+/** Hourglass figure-8 violin/fiddle wooden body with pinched C-bout waist. */
+function makeViolinBodyShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.22);
+  s.bezierCurveTo(0.14, -0.22, 0.16, -0.07, 0.085, -0.02);
+  s.bezierCurveTo(0.055, 0.0, 0.055, 0.04, 0.08, 0.06);
+  s.bezierCurveTo(0.13, 0.10, 0.12, 0.21, 0, 0.21);
+  s.bezierCurveTo(-0.12, 0.21, -0.13, 0.10, -0.08, 0.06);
+  s.bezierCurveTo(-0.055, 0.04, -0.055, 0.0, -0.085, -0.02);
+  s.bezierCurveTo(-0.16, -0.07, -0.14, -0.22, 0, -0.22);
+  return s;
+}
+
+/** Pear-shaped Renaissance/medieval lute soundbox. */
+function makeLuteBodyShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.23);
+  s.bezierCurveTo(0.19, -0.23, 0.21, -0.04, 0.12, 0.10);
+  s.bezierCurveTo(0.07, 0.18, 0.03, 0.22, 0, 0.22);
+  s.bezierCurveTo(-0.03, 0.22, -0.07, 0.18, -0.12, 0.10);
+  s.bezierCurveTo(-0.21, -0.04, -0.19, -0.23, 0, -0.23);
+  return s;
+}
+
+/** Classic waisted acoustic guitar body. */
+function makeGuitarBodyShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.26);
+  s.bezierCurveTo(0.19, -0.26, 0.21, -0.08, 0.11, -0.01);
+  s.bezierCurveTo(0.08, 0.02, 0.08, 0.06, 0.11, 0.09);
+  s.bezierCurveTo(0.16, 0.14, 0.15, 0.24, 0, 0.24);
+  s.bezierCurveTo(-0.15, 0.24, -0.16, 0.14, -0.11, 0.09);
+  s.bezierCurveTo(-0.08, 0.06, -0.08, 0.02, -0.11, -0.01);
+  s.bezierCurveTo(-0.21, -0.08, -0.19, -0.26, 0, -0.26);
+  return s;
+}
+
 function makeBowStaveShape(): THREE.Shape {
   // Graceful recurve wooden bow stave
   const s = new THREE.Shape();
@@ -2181,6 +2218,114 @@ export const DynamicWeaponLayer: React.FC<{
       )}
       {s === "quill" && (
         <Flat2DPart w={0.08} h={0.36} r={0.04} color={accent} position={[0, 0.12, 0]} />
+      )}
+      {s === "violin" && (
+        <group position={[0.02, 0.16, 0]} rotation={[0, 0, -0.32]}>
+          {/* Hourglass wooden violin/fiddle body */}
+          <Shape2DPart shape={makeViolinBodyShape()} color={col} outlineScale={[1.1, 1.06]} />
+          {/* Ebony fingerboard neck + pegbox scroll + tuning pegs */}
+          <Flat2DPart w={0.055} h={0.34} r={0.015} color="#26201D" position={[0, 0.31, 0.004]} />
+          <Flat2DPart w={0.085} h={0.09} r={0.035} color={accent} position={[0, 0.49, 0.004]} />
+          <Flat2DPart w={0.14} h={0.018} r={0.006} color="#1E1918" outline={false} position={[0, 0.48, 0.007]} />
+          <Flat2DPart w={0.13} h={0.018} r={0.006} color="#1E1918" outline={false} position={[0, 0.44, 0.007]} />
+          {/* Twin dark f-holes, wooden bridge, ebony tailpiece & chinrest */}
+          <Flat2DPart w={0.018} h={0.1} r={0.008} color="#261812" outline={false} position={[-0.058, -0.02, 0.006]} rotationZ={0.14} />
+          <Flat2DPart w={0.018} h={0.1} r={0.008} color="#261812" outline={false} position={[0.058, -0.02, 0.006]} rotationZ={-0.14} />
+          <Flat2DPart w={0.085} h={0.022} r={0.008} color="#F3E2C1" outline={false} position={[0, -0.04, 0.008]} />
+          <Flat2DPart w={0.055} h={0.11} r={0.016} color="#1E1918" outline={false} position={[0, -0.14, 0.007]} />
+          <Flat2DPart w={0.095} h={0.065} r={0.03} color="#26201D" outline={false} position={[-0.065, -0.17, 0.008]} />
+          {/* Fine strings */}
+          <Flat2DPart w={0.024} h={0.52} r={0.004} color="#E2E8F0" outline={false} position={[0, 0.14, 0.01]} />
+          {/* Crossed horsehair violin bow */}
+          <group position={[0.04, -0.01, 0.016]} rotation={[0, 0, -1.25]}>
+            <Flat2DPart w={0.022} h={0.68} r={0.008} color="#78350F" />
+            <Flat2DPart w={0.01} h={0.62} r={0.004} color="#F8FAFC" outline={false} position={[0.016, 0, 0.003]} />
+            <Flat2DPart w={0.032} h={0.06} r={0.008} color="#1E1918" outline={false} position={[0.008, -0.3, 0.004]} />
+          </group>
+        </group>
+      )}
+      {s === "drum" && (
+        <group position={[0.04, 0.08, 0]}>
+          {/* Wooden hand/parade snare drum shell */}
+          <Flat2DPart w={0.44} h={0.28} r={0.04} color={col} />
+          {/* Top & bottom wooden counter-hoops + pale calfskin drumhead */}
+          <Flat2DPart w={0.47} h={0.055} r={0.02} color={accent} position={[0, 0.125, 0.005]} />
+          <Flat2DPart w={0.47} h={0.055} r={0.02} color={accent} position={[0, -0.125, 0.005]} />
+          <Flat2DPart w={0.41} h={0.045} r={0.02} color="#F2E6CC" outline={false} position={[0, 0.155, 0.003]} />
+          {/* Crisscross rope tension lacing across the barrel */}
+          {[-0.14, -0.05, 0.05, 0.14].map((rx, i) => (
+            <React.Fragment key={i}>
+              <Flat2DPart w={0.018} h={0.22} r={0.006} color="#E6D5B0" outline={false} position={[rx, 0, 0.007]} rotationZ={0.34} />
+              <Flat2DPart w={0.018} h={0.22} r={0.006} color="#E6D5B0" outline={false} position={[rx, 0, 0.007]} rotationZ={-0.34} />
+            </React.Fragment>
+          ))}
+          {/* Twin wooden drumsticks poised above the drumhead */}
+          <group position={[-0.08, 0.24, 0.012]} rotation={[0, 0, -0.68]}>
+            <Flat2DPart w={0.024} h={0.38} r={0.01} color="#D8B884" />
+            <Flat2DPart w={0.042} h={0.042} r={0.02} color="#F5E6C8" outline={false} position={[0, 0.19, 0.003]} />
+          </group>
+          <group position={[0.09, 0.24, 0.012]} rotation={[0, 0, 0.68]}>
+            <Flat2DPart w={0.024} h={0.38} r={0.01} color="#D8B884" />
+            <Flat2DPart w={0.042} h={0.042} r={0.02} color="#F5E6C8" outline={false} position={[0, 0.19, 0.003]} />
+          </group>
+        </group>
+      )}
+      {(s === "lute" || s === "guitar") && (
+        <group position={[0.02, 0.14, 0]} rotation={[0, 0, -0.45]}>
+          <Shape2DPart
+            shape={s === "lute" ? makeLuteBodyShape() : makeGuitarBodyShape()}
+            color={col}
+            outlineScale={[1.09, 1.06]}
+          />
+          {/* Rosette ring + dark soundhole */}
+          <Flat2DPart w={0.14} h={0.14} r={0.07} color="#E6C994" outline={false} position={[0, 0.01, 0.005]} />
+          <Flat2DPart w={0.105} h={0.105} r={0.052} color="#1E1714" outline={false} position={[0, 0.01, 0.007]} />
+          {/* Bridge + fretted neck + headstock */}
+          <Flat2DPart w={0.13} h={0.034} r={0.01} color="#26201D" outline={false} position={[0, -0.12, 0.007]} />
+          <Flat2DPart w={0.062} h={0.44} r={0.014} color={accent} position={[0, 0.36, 0.004]} />
+          <Flat2DPart w={0.095} h={0.11} r={0.022} color="#26201D" position={[0, 0.59, 0.005]} />
+          <Flat2DPart w={0.028} h={0.62} r={0.004} color="#E2E8F0" outline={false} position={[0, 0.2, 0.009]} />
+        </group>
+      )}
+      {s === "flute" && (
+        <group position={[0.06, 0.12, 0]} rotation={[0, 0, -1.25]}>
+          <Flat2DPart w={0.044} h={0.64} r={0.02} color={col} />
+          <Flat2DPart w={0.054} h={0.03} r={0.01} color="#E6B84C" outline={false} position={[0, 0.22, 0.004]} />
+          <Flat2DPart w={0.054} h={0.03} r={0.01} color="#E6B84C" outline={false} position={[0, -0.24, 0.004]} />
+          {[-0.14, -0.06, 0.02, 0.1].map((hy, i) => (
+            <Flat2DPart key={i} w={0.022} h={0.022} r={0.011} color="#1E1918" outline={false} position={[0, hy, 0.006]} />
+          ))}
+        </group>
+      )}
+      {s === "trumpet" && (
+        <group position={[0.04, 0.14, 0]} rotation={[0, 0, -1.25]}>
+          {/* Brass tubing + valve loop + flared conical bell */}
+          <Flat2DPart w={0.046} h={0.52} r={0.018} color="#E2B248" />
+          <Flat2DPart w={0.11} h={0.18} r={0.04} color="#C89328" position={[0.045, -0.02, -0.003]} />
+          <Flat2DPart w={0.19} h={0.12} r={0.045} color="#F3CB64" position={[0, 0.28, 0.004]} />
+          <Flat2DPart w={0.14} h={0.045} r={0.02} color="#8C5E14" outline={false} position={[0, 0.32, 0.007]} />
+        </group>
+      )}
+      {s === "tambourine" && (
+        <group position={[0.03, 0.14, 0]}>
+          <Flat2DPart w={0.34} h={0.34} r={0.17} color={accent} />
+          <Flat2DPart w={0.26} h={0.26} r={0.13} color="#F5EBD4" outline={false} position={[0, 0, 0.005]} />
+          {[0, 1, 2, 3, 4, 5].map(i => {
+            const ang = (i * Math.PI) / 3;
+            return (
+              <Flat2DPart
+                key={i}
+                w={0.055}
+                h={0.035}
+                r={0.015}
+                color="#F3CB64"
+                outline={false}
+                position={[Math.cos(ang) * 0.15, Math.sin(ang) * 0.15, 0.008]}
+                rotationZ={ang}
+              />
+            );
+          })}
+        </group>
       )}
     </group>
   );
