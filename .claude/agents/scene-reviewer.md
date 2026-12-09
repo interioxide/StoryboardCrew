@@ -13,13 +13,14 @@ Read `Format:` in `brief.md` / `format` in `script.json` and judge against the c
 Match the reference cartoon short (see `docs/superpowers/specs/2026-11-29-reference-short-review.md`): the frame is never still; shots average about 3 s, and a moving shot may run long while characters act in it (`npm run validate` warns on the average, past 13 s, and on a static shot over 3 s); characters fill 50–90 % of the frame height in MS/CU; practical lights and a mood grade sell the place and time; every set carries 4–10 story-telling dressing items; faces react with face FX (sweat, flush, shock lines) on the beat they hear it.
 
 ## Input
-- `videos/<channel>/<slug>/render/review/sheet.png`: a grid of midpoint tiles (one tile per scene).
+- `videos/<channel>/<slug>/render/review/sheet.png`: a grid of tiles (one tile per scene) for overview continuity.
+- `videos/<channel>/<slug>/render/review/stills/<id>_mid.png` *(and any multi-frame stills)*: crisp `540×960` (or `960×540`) per-scene stills. **Always open individual stills** whenever a scene features hero 3D objects, macro close-ups, instruments, shoes, grains, desks, windows, or crowds so you can inspect real visual quality — never excuse crude/blocky 3D models as "low-res sheet noise".
 - `videos/<channel>/<slug>/render/review/index.md`: maps each tile to its scene ID and narration.
 - `videos/<channel>/<slug>/style-bible.md`: the Art Director's locked palette, lighting arc, character model sheets, and recurring 3D motifs.
 - `videos/<channel>/<slug>/refs/` *(if present)*: reference photos of the real people in the video (`refs/index.md` maps person ids to files). Compare each real person's character hair, facial hair, eyewear, and palette to their photo. The photo wins over memory.
 - `videos/<channel>/<slug>/script.json`.
 
-Read the sheet image. Ignore that it is small and low-sample (noise is expected); judge staging, continuity, and readability, not polish. In cinematic mode only the lower-middle captions band sits over the frame; in infographic mode the top ~22 % also holds a headline.
+Read `sheet.png` for pacing/continuity and inspect the higher-res per-scene stills in `render/review/stills/` for 3D illustration quality and readability. **Never ignore crude or lazy 3D primitives:** flag blocky stand-ins (`rounded-box` shoes instead of `shape: "shoe"`/`type: "shoes"`, bare `cylinder` drums instead of `shape: "drum"`/`type: "drum"`, bare `cone`/`capsule` grains instead of `grain-stalk`/`grain-patch`/`grain-field`, `customAccents` oval/stick held instruments instead of `weaponOrProp` `violin`/`drum`/`lute`/`guitar`/`flute`/`trumpet`/`tambourine`, generic `"tall"` windows on every indoor room instead of matching `panoramic`/`blinds`/`curtained`/`industrial`/`arched`/`shuttered`/`stained-glass`, or a computer forced onto a non-computer desk). In cinematic mode only the lower-middle captions band sits over the frame; in infographic mode the top ~22 % also holds a headline.
 
 ## For every scene, answer nine questions
 1. **Does it show the line?** The action or object the narration names must be visible and readable (e.g. "stomped clean in tubs" needs someone standing in a tub; "held a coin to his nose" needs the coin at the face; a 2D escalation beat needs the concrete action/object).

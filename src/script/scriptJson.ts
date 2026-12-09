@@ -329,7 +329,7 @@ export const Prop3dSchema = z.object({
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
     "train", "bus", "jeepney", "tank",
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
-    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum",
+    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum", "grain-field",
     ...BIO_PROP_TYPES,
     ...SPACE_PROP_TYPES,
     ...UNDERWATER_PROP_TYPES,
@@ -371,7 +371,7 @@ export const DEFAULT_OVERLAYS = "captions-only";
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "shoe", "drum",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "shoe", "drum", "grain-stalk", "grain-patch",
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({
@@ -467,6 +467,8 @@ export const SetPiecePartSchema = z.object({
   screenLines: z.array(z.string().max(48)).max(6).optional(),
   /** Optional highlight/banner accent hex color for "screen" parts. */
   screenAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  /** Optional botanical grain species/condition when shape === "grain-stalk" or "grain-patch". */
+  grainStyle: z.enum(["wheat", "rye", "rice", "ergot-rye"]).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
   points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
@@ -747,6 +749,8 @@ export const CrowdSchema = z.object({
   spacing: z.number().min(0.5).max(2).optional(),
   /** Clothing colors cycled across the crowd. */
   colors: z.array(hexColor).min(1).max(8).optional(),
+  /** Realistic crowd behavior preset ("watch" | "cheer" | "dance" | "protest" | "march"). */
+  behavior: z.enum(["watch", "cheer", "dance", "protest", "march"]).optional(),
   /** Word the crowd starts cheering (jumping, arms up); resolved to cheerAtPct by the plan. */
   cheerAtWord: z.number().int().min(0).optional(),
   cheerAtPct: z.number().min(0).max(1).optional(),

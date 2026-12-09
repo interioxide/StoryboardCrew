@@ -9,6 +9,7 @@ import { getSealTexture } from "./sealTextures";
 import { getScreenTexture } from "./screenTextures";
 import { Shoe3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
+import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
 import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
@@ -600,6 +601,14 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
       {part.shape === "drum" && (
         <Drum3D size={[w, h, d]} color={anim.color} />
+      )}
+
+      {part.shape === "grain-stalk" && (
+        <GrainStalk3D size={[w, h, d]} color={anim.color} grainStyle={part.grainStyle} />
+      )}
+
+      {part.shape === "grain-patch" && (
+        <GrainPatch3D size={[w, h, d]} color={anim.color} grainStyle={part.grainStyle} frame={tSec * 30} />
       )}
     </>
   );

@@ -28,7 +28,13 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
   await ensureBrowser();
   const b = loadVideoChannel(dir);
   const ch = b.channel;
-  const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 2.5, words: [] }));
+  const audio = script.scenes.map(s => {
+    const rawWords = s.narration.replace(/\[[^\]]+\]/g, " ").trim().split(/\s+/).filter(Boolean);
+    const audioSeconds = Math.max(2.5, rawWords.length / 2.8);
+    const stepMs = rawWords.length > 0 ? (audioSeconds * 1000) / rawWords.length : 0;
+    const words = rawWords.map((text, wi) => ({ text, startMs: Math.round(wi * stepMs), endMs: Math.round((wi + 1) * stepMs) }));
+    return { id: s.id, audioSeconds, words };
+  });
   const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? ch.ending, hideWatermark: script.hideWatermark ?? ch.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? ch.hideOutroLogo }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled });
 
   const pubDir = join(stillsDir, "_public");
@@ -57,7 +63,7 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
     const frames = stillFrames(s, fractions);
     for (let k = 0; k < frames.length; k++) {
       const outPng = join(stillsDir, fractions.length === 1 && fractions[0] === 0.5 ? `${s.id}_mid.png` : `${s.id}_${Math.round(fractions[k]! * 100)}.png`);
-      await renderStill({ composition: comp, serveUrl, frame: frames[k]!, output: outPng, inputProps, scale: 0.25 });
+      await renderStill({ composition: comp, serveUrl, frame: frames[k]!, output: outPng, inputProps, scale: 0.5 });
       outFiles.push(outPng);
     }
   }
@@ -141,11 +147,13 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
       layout.push(`${(idx % cols) * tw}_${Math.floor(idx / cols) * th}`);
     });
     const out = join(reviewDir, "sheet.png");
+    const scaleFilters = stills.map((_, idx) => `[${idx}:v]scale=${tw}:${th}[s${idx}]`).join(";");
+    const stackInputs = stills.map((_, idx) => `[s${idx}]`).join("");
     const res = await deps.run("ffmpeg", [
       "-v", "error", "-y", ...inputs,
       ...(stills.length > 1
-        ? ["-filter_complex", `xstack=inputs=${stills.length}:layout=${layout.join("|")}:fill=black`]
-        : []),
+        ? ["-filter_complex", `${scaleFilters};${stackInputs}xstack=inputs=${stills.length}:layout=${layout.join("|")}:fill=black`]
+        : ["-vf", `scale=${tw}:${th}`]),
       "-frames:v", "1", "-update", "1", out,
     ]);
     if (res.code !== 0) { deps.log(`sheet: ffmpeg failed: ${res.stderr.slice(-300)}`); return 1; }

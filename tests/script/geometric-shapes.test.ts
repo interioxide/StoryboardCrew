@@ -72,10 +72,12 @@ describe("2D character geometric shape engine", () => {
 });
 
 describe("3D SetPiece geometric shape & material engine", () => {
-  it("supports all 26 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
-    expect(SET_PIECE_SHAPES).toHaveLength(26);
+  it("supports all 28 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
+    expect(SET_PIECE_SHAPES).toHaveLength(28);
     expect(SET_PIECE_SHAPES).toContain("shoe");
     expect(SET_PIECE_SHAPES).toContain("drum");
+    expect(SET_PIECE_SHAPES).toContain("grain-stalk");
+    expect(SET_PIECE_SHAPES).toContain("grain-patch");
 
     const crtScreen = SetPiecePartSchema.parse({
       shape: "screen",

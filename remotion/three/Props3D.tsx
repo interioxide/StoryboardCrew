@@ -18,6 +18,7 @@ import { UnderwaterProp3D, isSeabedProp, isUnderwaterProp } from "./UnderwaterPr
 import { Desk3D } from "./Desk3D";
 import { ShoesPair3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
+import { GrainPatch3D } from "./Grain3D";
 
 const INK = "#1D1D1F";
 
@@ -751,6 +752,11 @@ const SingleProp: React.FC<{
           <group position={[0, 0.28, 0]}>
             <Drum3D size={[0.68, 0.56, 0.68]} color={c ?? "#9E5C2A"} />
           </group>
+        )}
+
+        {/* Lush swaying 3D botanical grain/wheat/rye field patch */}
+        {prop.type === "grain-field" && (
+          <GrainPatch3D size={[4.2, 1.25, 2.2]} color={c ?? "#D2AE50"} frame={frame} />
         )}
 
         {/* Sculpted illustrated tree with flared roots, forked branches, and lush layered foliage canopy */}

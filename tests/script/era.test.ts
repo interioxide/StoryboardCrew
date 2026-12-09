@@ -235,6 +235,27 @@ describe("checkEraAndTime", () => {
     expect(checkEraAndTime(modern)).toEqual([]);
   });
 
+  test("rejects lazy primitive stand-ins for shoes, drums, grains, and held instruments", () => {
+    const s = baseScript();
+    s.scenes[0]!.scene3d!.setPieces = [
+      { name: "red-shoes", pos: [0, 0, -2], parts: [{ shape: "rounded-box", size: [0.12, 0.1, 0.3], pos: [0, 0, 0], color: "#C8242B" }] },
+      { name: "stage-drum", pos: [1, 0, -2], parts: [{ shape: "cylinder", size: [0.6, 0.5, 0.6], pos: [0, 0.25, 0], color: "#A8672F" }] },
+      { name: "rye-field", pos: [-1, 0, -2], parts: [{ shape: "cone", size: [0.12, 1.3, 0.12], pos: [0, 0.65, 0], color: "#C9B15E" }] },
+    ];
+    const errs = checkEraAndTime(s);
+    expect(errs.some(e => e.includes('use shape "shoe"'))).toBe(true);
+    expect(errs.some(e => e.includes('use shape "drum"'))).toBe(true);
+    expect(errs.some(e => e.includes('use shape "grain-stalk"'))).toBe(true);
+
+    // Sculpted replacements pass cleanly
+    s.scenes[0]!.scene3d!.setPieces = [
+      { name: "red-shoes", pos: [0, 0, -2], parts: [{ shape: "shoe", size: [0.15, 0.16, 0.36], pos: [0, 0, 0], color: "#C8242B" }] },
+      { name: "stage-drum", pos: [1, 0, -2], parts: [{ shape: "drum", size: [0.68, 0.56, 0.68], pos: [0, 0.28, 0], color: "#A8672F" }] },
+      { name: "rye-field", pos: [-1, 0, -2], parts: [{ shape: "grain-patch", grainStyle: "ergot-rye", size: [4, 1.3, 2], pos: [0, 0, 0], color: "#C9B15E" }] },
+    ];
+    expect(checkEraAndTime(s)).toEqual([]);
+  });
+
   test("rejects direct time-of-day lighting contradictions", () => {
     const night = baseScript();
     night.scenes[0]!.narration = "At midnight in 897, they crept into the crypt.";

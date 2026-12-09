@@ -529,6 +529,35 @@ export function checkEraAndTime(script: ScriptJson): string[] {
           }
         }
       }
+      // 8a. Reject faking held instruments/tools with bare oval+strip customAccents on hands when weaponOrProp is "none"
+      const handAccents = (ch.appearance?.customAccents ?? []).filter(a => a.anchor === "left-hand" || a.anchor === "right-hand");
+      if (
+        (ch.appearance?.weaponOrProp?.style ?? "none") === "none" &&
+        handAccents.length >= 2 &&
+        handAccents.every(a => a.shape === "oval" || a.shape === "strip")
+      ) {
+        errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" fakes a held object with hand oval/strip customAccents — use a sculpted appearance.weaponOrProp (e.g. "violin", "drum", "lute", "guitar", "flute", "trumpet", "scroll", "book")`);
+      }
+    }
+
+    // 8b. Reject lazy primitive stand-ins for objects that have dedicated sculpted 3D shapes
+    for (const sp of s3.setPieces ?? []) {
+      const shapes = new Set(sp.parts.map(p => p.shape));
+      if (/\b(shoe|shoes|boot|boots|slipper|slippers)\b/i.test(sp.name) && !shapes.has("shoe") && sp.parts.some(p => p.shape === "rounded-box" || p.shape === "box")) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" uses box primitives for shoes — use shape "shoe" or prop type "shoes"`);
+      }
+      if (/\bdrum\b/i.test(sp.name) && !shapes.has("drum") && sp.parts.every(p => p.shape === "cylinder" || p.shape === "box")) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" uses bare cylinder primitives for a drum — use shape "drum" or prop type "drum"`);
+      }
+      if (
+        /\b(rye|wheat|grain|barley|oat)(?:-|\b)/i.test(sp.name) &&
+        !/(sack|cart|bin|barn|granary|bag)/i.test(sp.name) &&
+        !shapes.has("grain-stalk") &&
+        !shapes.has("grain-patch") &&
+        sp.parts.every(p => p.shape === "cone" || p.shape === "capsule" || p.shape === "cylinder")
+      ) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" uses bare cone/capsule primitives for grain — use shape "grain-stalk", "grain-patch", or prop type "grain-field"`);
+      }
     }
   }
 
