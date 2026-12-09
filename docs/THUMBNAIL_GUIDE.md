@@ -6,8 +6,8 @@ A thumbnail + title pair has **under 1 second** to earn a click, usually at tiny
 
 ## The 6 Golden Rules
 
-1. **2–4 short words, ≤ 20 characters target** (hard validator limit: **≤ 5 words**; `npm run validate` warns above **22 characters** because long words shrink the font in `Thumbnail.tsx`).
-2. **Never use generic clichés.** Ban topic-blind filler like `"WAIT, WHAT?!"`, `"NO WAY"`, `"IT'S A LIE"`, `"NOBODY KNEW"`, or `"THE REAL REASON"`. Every cover headline must contain **one concrete story anchor** (a specific contrast, number, place, or twist).
+1. **5–10 punchy story words, ≤ 60 characters target** (hard validator limit: **≤ 10 words**; `npm run validate` warns above **60 characters** so `remotion/Thumbnail.tsx` keeps the 2–3 balanced lines bold and scannable on phones).
+2. **Never use generic clichés.** Ban topic-blind filler like `"WAIT, WHAT?!"`, `"NO WAY"`, `"IT'S A LIE"`, `"NOBODY KNEW"`, or `"THE REAL REASON"`. Every thumbnail hook must carry **the story's exact concrete action, conflict, contrast, or number** so a viewer immediately sees what the story is about.
 3. **Open a curiosity gap — don't spoil the payoff.** Neither the title nor the thumbnail should give away the full twist; together they create tension that only watching resolves.
 4. **Front-load the title (first 40–45 characters).** Mobile feeds truncate long titles with `...` — put the strongest hook, conflict, or number at the very start.
 5. **One clear focal moment at Frame 30 (1.0 s).** `remotion/Thumbnail.tsx` snapshots `heroSceneId` at **frame 30 (1.0 s)** in `staticMode` and tightens `WIDE` shots to `MS`. Pick a scene whose key emotion and hero prop are **already visible at 1.0 s** (not hidden behind a late `revealAtPct` or late `atWord` reaction).
@@ -20,39 +20,40 @@ A thumbnail + title pair has **under 1 second** to earn a click, usually at tiny
 The **title** frames the stakes or mystery (without giving away the twist). The **thumbnail** delivers the visual/emotional double-take using a **concrete story anchor** — never repeating the title verbatim.
 
 ### English Examples
-| Topic | Thumbnail Text (≤ 20 chars) | Title (Curiosity Gap, Front-Loaded) |
+| Topic | Thumbnail Hook Text (5–10 words, ≤ 60 chars) | Title (Curiosity Gap, Front-Loaded) |
 |---|---|---|
-| Christmas Truce 1914 | **SOCCER IN WAR?!** | Why 100,000 Enemies Stopped Fighting on Christmas |
-| Black Friday | **NOT ABOUT SHOPPING** | The Dark Origin Behind "Black Friday" |
-| Voyager 1 | **1 DAY PER SIGNAL** | Why Talking to Voyager 1 Now Takes 24 Hours |
-| Macy's Balloons | **LET THEM FLY?!** | Why Macy's Stopped Releasing Its Parade Balloons |
-| Four-Color Map | **ONLY 4 COLORS?!** | The Map Puzzle That Stumped Math for 124 Years |
-| Cleopatra | **CLOSER TO IPHONES** | Why Cleopatra's Timeline Breaks Your Brain |
+| Christmas Truce 1914 | **100,000 Enemies Dropped Their Guns for Christmas** | Why Soldiers Stopped Fighting on Christmas Eve 1914 |
+| Black Friday | **Black Friday Was Never Named After Holiday Shopping** | The Dark Origin Behind "Black Friday" |
+| Voyager 1 | **One Message to This Probe Takes 24 Hours** | Why Talking to Voyager 1 Now Takes a Full Day |
+| Macy's Balloons | **Why Macy's Used to Let Giant Balloons Fly Away** | The Wild Reason Macy's Stopped Releasing Parade Balloons |
+| Four-Color Map | **It Took 124 Years to Prove You Need 4 Colors** | The Simple Map Puzzle That Stumped Math for a Century |
+| Cleopatra | **Cleopatra Lived Closer to iPhones Than the Pyramids** | Why Cleopatra's Timeline Breaks Your Brain |
 
-### Tagalog / Taglish Examples *(keep words short so fonts stay huge!)*
-| Topic | Thumbnail Text (≤ 20 chars) | Title (Curiosity Gap, Front-Loaded) |
+### Tagalog / Taglish Examples *(5–10 punchy spoken words, ≤ 60 chars)*
+| Topic | Thumbnail Hook Text (5–10 words, ≤ 60 chars) | Title (Curiosity Gap, Front-Loaded) |
 |---|---|---|
-| Christmas Truce 1914 | **PASKO SA GYERA?!** | Paano Pinatigil ng Pasko ang Digmaan Noong 1914? |
-| Christmas Truce 1914 | **SUWAY SA HENERAL** | 100,000 Sundalo ang Tumigil sa Gyera Noong Pasko |
-| Historical Myth | **HINDI TOTOO 'TO?!** | Ang Pinakamalaking Mito Tungkol sa [Paksa] |
-| Big Number | **124 TAON BAGO ALAM** | Bakit 124 Taon Bago Nasagot ang Simpleng Tanong? |
+| Christmas Truce 1914 | **Sinuway ng 100,000 Sundalo ang Heneral Para Mag-Pasko** | Paano Pinatigil ng Pasko ang Digmaan Noong 1914? |
+| Christmas Truce 1914 | **Naglaro ng Soccer ang Magkaaway sa Gitna ng Gyera** | Ang Totoong Kwento ng Christmas Truce Noong 1914 |
+| Historical Myth | **Hindi Totoong Galing sa Sale ang Black Friday** | Ang Madilim na Pinagmulan ng "Black Friday" |
+| Big Number | **124 Taon Bago Nasagot ang 4-Color Map Puzzle** | Bakit 124 Taon Bago Nasagot ang Simpleng Tanong na Ito? |
 
-> **Tagalog tip:** Tagalog words are longer on average than English words (`pakikipagkaibigan`, `nagkamayan`, `magkaaway`). Prefer punchy 2–3 word phrases (`PASKO SA GYERA?!`, `SUWAY SA HENERAL`, `TUMIGIL ANG BARIL`) so the font stays massive at phone size.
+> **Tagalog tip:** Keep every word concrete and spoken (`sinuway`, `naglaro`, `tumigil ang barilan`). Aim for 5–9 crisp words (under ~55–60 characters) so the auto-wrapped 2–3 lines stay huge at phone size.
 
 ---
 
-## Story-Specific Thumbnail Formulas
+## Story-Specific Thumbnail Hook Formulas (5–10 Words)
 
-Always plug in a **concrete detail from the video** — never generic filler:
+Pull the **exact strange act, turning point, human defiance, or surprising number** straight from `script.md` — never generic filler:
 
-| Formula | Good (Story-Specific) | Bad (Generic Filler — Avoid) |
+| Formula | Good (Story-Anchored, 5–10 Words) | Bad (Generic Filler — Avoid) |
 |---|---|---|
-| **Visual paradox** | `PASKO SA GYERA?!` · `SOCCER IN WAR?!` | `WAIT, WHAT?!` · `NO WAY!` |
-| **Impossible number** | `100,000 SUWAY` · `124 YEARS` · `3 HEARTS` | `SO MANY!` · `CRAZY NUMBER` |
-| **Specific myth-bust** | `HINDI LANG FOOTBALL` · `NOT ABOUT MONEY` | `IT'S A LIE` · `FAKE NEWS` |
-| **Shocking contrast** | `DAY > YEAR?!` · `CLOSER TO IPHONES` | `MIND BLOWN` · `UNBELIEVABLE` |
-| **Defiance / stakes** | `SUWAY SA HENERAL` · `BANNED IN 1915` | `NOBODY KNEW` · `THE REAL REASON` |
-| **Focused question** | `BAKIT TUMIGIL?` · `WHY YELLOW?` | `DID YOU KNOW?` · `GUESS WHY?` |
+| **The Strange Act** | `He Drilled 82 Holes Through a Wooden Cart` · `Binaril Niya ng Ginto ang Pader ng Minahan` | `WAIT, WHAT?!` · `NO WAY!` |
+| **Visual paradox** | `100,000 Enemies Dropped Their Guns for Christmas` · `Naglaro ng Soccer ang Magkaaway sa Gyera` | `YOU WON'T BELIEVE THIS` |
+| **Impossible number** | `It Took 124 Years to Solve a 4-Color Map` · `124 Taon Bago Nasagot ang Simpleng Puzzle` | `SO MANY!` · `CRAZY NUMBER` |
+| **Specific myth-bust** | `Black Friday Was Never Named After Holiday Shopping` · `Hindi Totoong Galing sa Sale ang Black Friday` | `IT'S A LIE` · `FAKE NEWS` |
+| **Shocking contrast** | `Cleopatra Lived Closer to iPhones Than the Pyramids` · `Mas Malapit si Cleopatra sa iPhone Kaysa Pyramids` | `MIND BLOWN` · `UNBELIEVABLE` |
+| **Defiance / stakes** | `They Disobeyed Their Generals to Play Soccer in War` · `Sinuway ng mga Sundalo ang Heneral Noong Pasko` | `NOBODY KNEW` · `THE REAL REASON` |
+| **Focused story question** | `Why Did Macy's Let Giant Balloons Fly Away?` · `Bakit Pinapalaya Dati ng Macy's ang Higanteng Lobo?` | `DID YOU KNOW?` · `GUESS WHY?` |
 
 ---
 
@@ -62,7 +63,7 @@ Always plug in a **concrete detail from the video** — never generic filler:
 ```
 ┌─────────────────────────┐
 │   (top 8% clear)        │
-│    BIG TEXT (2–4 w)     │  ← upper third (y ≈ 175–505), ≤ 20 chars
+│    BIG TEXT (5–10 w)    │  ← upper third (y ≈ 175–505), 2–3 lines, ≤ 60 chars
 │                         │
 │   [FOCAL SUBJECT /      │  ← middle: clear emotion + hero prop
 │    REACTING CHARACTER]  │    (already visible at frame 30 / 1.0 s)
@@ -75,7 +76,7 @@ Always plug in a **concrete detail from the video** — never generic filler:
 ### `16:9` Landscape Long-Form (`1280 × 720`, `ThumbnailWide` composition)
 ```
 ┌───────────────────────────────────────────┐
-│         BIG TEXT (2–4 words, ≤ 20 ch)     │  ← top band (y ≈ 42–262)
+│       BIG TEXT (5–10 words, ≤ 60 ch)      │  ← top band (y ≈ 42–262), 2–3 lines
 │                                           │
 │    [REACTING CHARACTER]     [HERO PROP]   │  ← center-left / center-right
 │                                           │
@@ -87,7 +88,7 @@ Always plug in a **concrete detail from the video** — never generic filler:
 
 ## Rendering & Typography (Automatic in `remotion/Thumbnail.tsx`)
 
-- **Typography:** Rendered automatically using the channel's locked display font (`FONT` in `remotion/theme.ts`, bold weight `900`), uppercase, auto-split into 1–2 balanced lines.
+- **Typography:** Rendered automatically using the channel's locked display font (`FONT` in `remotion/theme.ts`, bold weight `900`), uppercase, auto-split into 1–3 balanced lines (6+ words and > 30 chars automatically balance across 3 lines).
 - **Colors:** Warm off-white (`#F7F4EC`) with thick dark ink stroke (`#1D1D1F`) + drop shadow; the punch word or number is automatically highlighted in bright yellow/gold (`#FFE14D`).
 - **Hero Frame:** Captured from `heroSceneId` at **frame 30 (1.0 s)** with subtle contrast/saturation lift (`contrast(1.09) saturate(1.18)`). `WIDE` shots with characters automatically tighten to `MS`.
 - **Contrast check:** View the rendered `thumbnail.png` in grayscale at ~160 px width. If the headline and focal silhouette don't pop immediately, shorten the text or pick a cleaner `heroSceneId`.
@@ -117,7 +118,7 @@ Always plug in a **concrete detail from the video** — never generic filler:
 
 ## Thumbnail Checklist (use for every video)
 
-- [ ] **2–4 short words, ≤ 20 characters** (hard validator limit: ≤ 5 words; warning > 22 chars)
+- [ ] **5–10 punchy story words, ≤ 60 characters** (hard validator limit: ≤ 10 words; warning > 60 chars)
 - [ ] **Concrete story anchor** — zero generic filler (`WAIT, WHAT?!`, `NO WAY`, `NOBODY KNEW`, `IT'S A LIE`)
 - [ ] **Curiosity gap without spoilers** — title and thumbnail complement each other without repeating verbatim
 - [ ] **Title front-loaded** — strongest hook in the first 40–45 characters

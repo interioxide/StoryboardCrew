@@ -242,3 +242,67 @@ export function layoutDressing(
   });
   return { scene3d: { ...scene3d, dressing: items }, characters: carried };
 }
+
+/**
+ * True when a non-flat dressing item's 3D bounding box intersects the camera-to-target sightline
+ * corridor `camPos -> lookAt` (for `t` in `[0, maxT]`, expanded by `pad` around the ray).
+ * Used to keep foreground obstacles (trash cans, plants, chairs, etc.) from blocking object showcase shots.
+ */
+export function dressingBlocksSightline(
+  d: Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">,
+  camPos: readonly [number, number, number],
+  lookAt: readonly [number, number, number],
+  pad = 0.42,
+  maxT = 0.88,
+): boolean {
+  if (FLAT.has(d.kind)) return false;
+  const [w, h, dd] = DRESSING_FOOTPRINT[d.kind];
+  const sc = d.scale ?? 1;
+  const rotY = d.rotY ?? 0;
+  const c = Math.abs(Math.cos(rotY)), s = Math.abs(Math.sin(rotY));
+  const rx = ((c * w + s * dd) * sc) / 2 + pad;
+  const rz = ((s * w + c * dd) * sc) / 2 + pad;
+  const minX = d.pos[0] - rx, maxX = d.pos[0] + rx;
+  const minZ = d.pos[2] - rz, maxZ = d.pos[2] + rz;
+  const minY = (WALL_DRESSING.has(d.kind) ? d.pos[1] - (h * sc) / 2 : d.pos[1]) - pad * 0.5;
+  const maxY = (WALL_DRESSING.has(d.kind) ? d.pos[1] + (h * sc) / 2 : d.pos[1] + h * sc) + pad * 0.5;
+
+  let tMin = 0;
+  let tMax = maxT;
+  const mins = [minX, minY, minZ];
+  const maxs = [maxX, maxY, maxZ];
+  for (let axis = 0; axis < 3; axis++) {
+    const o = camPos[axis]!;
+    const dir = lookAt[axis]! - o;
+    const lo = mins[axis]!, hi = maxs[axis]!;
+    if (Math.abs(dir) < 1e-6) {
+      if (o < lo || o > hi) return false;
+    } else {
+      let t1 = (lo - o) / dir;
+      let t2 = (hi - o) / dir;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return false;
+    }
+  }
+  return tMax >= 0 && tMin <= maxT;
+}
+
+/**
+ * Indices of dressing items that block any camera sightline during an object-showcase shot.
+ * Never hides the showcased `focusDressing` item itself or flat floor coverings (`rug`).
+ */
+export function hiddenShowcaseDressingIndices(
+  items: readonly Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">[],
+  sightlines: readonly { pos: readonly [number, number, number]; lookAt: readonly [number, number, number] }[],
+  focusDressing?: number,
+): Set<number> {
+  const hidden = new Set<number>();
+  if (!items.length || !sightlines.length) return hidden;
+  items.forEach((d, i) => {
+    if (i === focusDressing) return;
+    if (sightlines.some(s => dressingBlocksSightline(d, s.pos, s.lookAt))) hidden.add(i);
+  });
+  return hidden;
+}

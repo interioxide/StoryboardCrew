@@ -53,6 +53,7 @@ Sources: https://example.org/report
 ## Lines That Are Not Spoken (`script.md`)
 Like `Sources:` and `Chapter:`, these lines are left out of the narration, its timing and its hash:
 - `TitleCard: <3–8 words>` inside `## Hook` — the big text shown over the hook (see `docs/HOOK_FORMULA.md`). The hook scene's headline must show it word for word.
+- `Direction: <cue>` in a beat (optional) — non-spoken cinematic note for `scene-director` and `audio-engineer` (mood, camera/visual focus, ironic contrast, or sound intent).
 - `OnScreen: <kind>: <text>` in a beat (0–3 per beat) — scripted on-screen text the scene-director copies into that scene's `onScreen`:
   - `pop` — keyword, name or number said in the beat (≤ 6 words)
   - `label` — honesty or credit label such as `Illustration` or `Source: <publisher>` (≤ 8 words)

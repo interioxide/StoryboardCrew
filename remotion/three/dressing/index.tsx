@@ -17,9 +17,10 @@ export const DRESSING_COMPONENTS: Record<DressingKind, React.FC<KindProps>> = {
 };
 
 /** Story set dressing: each item ink-outlined and toon-shaded at character scale. */
-export const Dressing: React.FC<{ items: DressingItemSpec[] }> = ({ items }) => (
+export const Dressing: React.FC<{ items: DressingItemSpec[]; hiddenIndices?: ReadonlySet<number> }> = ({ items, hiddenIndices }) => (
   <>
     {items.map((d, i) => {
+      if (hiddenIndices?.has(i)) return null;
       const K = DRESSING_COMPONENTS[d.kind];
       const sc = d.scale ?? 1;
       const thin = d.kind === "rug" || d.kind === "sticky-note" || d.kind === "mug";

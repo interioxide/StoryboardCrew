@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { footprintPush, layoutDressing, resolveDressingLayout } from "../../remotion/lib/dressing.js";
+import { dressingBlocksSightline, footprintPush, hiddenShowcaseDressingIndices, layoutDressing, resolveDressingLayout } from "../../remotion/lib/dressing.js";
 import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
 import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
 import type { DressingItemSpec } from "../../src/script/scriptJson.js";
@@ -90,5 +90,41 @@ describe("layout validation", () => {
     const ok = sceneWarnings(j).join("\n");
     expect(ok).not.toMatch(/dressing 1 "chair"/);
     expect(ok).not.toMatch(/with no chair/);
+  });
+
+  test("showcase sightline culling hides a foreground trash-can blocking a showcased object, keeps clear items & focusDressing", () => {
+    // Exact s4 case: macro-prop-orbit looking from [1.65, 1.02, 2.05] to pillar at [1.65, 0.45, -0.55].
+    const items = [
+      item("trash-can", [1.55, 0, 0.75]), // directly between camera and showcased pillar
+      item("chair", [0, 0, -0.36]),       // off to the side
+      item("plant", [1.65, 0, -2.5]),     // behind the pillar
+      item("rug", [1.65, 0, 0.75]),       // flat floor rug never blocks sightline
+    ];
+    const sightlines = [
+      { pos: [0.85, 1.02, 1.92] as const, lookAt: [1.65, 0.45, -0.55] as const },
+      { pos: [1.65, 1.02, 2.05] as const, lookAt: [1.65, 0.45, -0.55] as const },
+      { pos: [2.45, 1.02, 1.92] as const, lookAt: [1.65, 0.45, -0.55] as const },
+    ];
+    expect(dressingBlocksSightline(items[0]!, sightlines[1]!.pos, sightlines[1]!.lookAt)).toBe(true);
+    expect(dressingBlocksSightline(items[1]!, sightlines[1]!.pos, sightlines[1]!.lookAt)).toBe(false);
+    expect(dressingBlocksSightline(items[2]!, sightlines[1]!.pos, sightlines[1]!.lookAt)).toBe(false);
+    expect(dressingBlocksSightline(items[3]!, sightlines[1]!.pos, sightlines[1]!.lookAt)).toBe(false);
+
+    const hidden = hiddenShowcaseDressingIndices(items, sightlines);
+    expect([...hidden]).toEqual([0]);
+    // Never hides the showcased focusDressing item itself.
+    expect([...hiddenShowcaseDressingIndices(items, sightlines, 0)]).toEqual([]);
+  });
+
+  test("sceneWarnings flags a dressing obstacle blocking a focusSetPiece showcase shot", () => {
+    const j = raw();
+    j.scenes[0].scene3d.camera = "macro-prop-orbit";
+    j.scenes[0].scene3d.focusSetPiece = "pillar";
+    j.scenes[0].scene3d.setPieces = [
+      { name: "pillar", pos: [1.65, 0, -0.55], parts: [{ shape: "cylinder", size: [0.65, 0.9, 0.65], pos: [0, 0.45, 0], color: "#8EB8CC" }] },
+    ];
+    j.scenes[0].scene3d.dressing = [{ kind: "trash-can", pos: [1.55, 0, 0.75] }];
+    const w = sceneWarnings(j).join("\n");
+    expect(w).toMatch(/dressing 0 "trash-can" blocks camera sightline to focusSetPiece "pillar"/);
   });
 });

@@ -13,7 +13,8 @@ import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
 import { SLOT_X } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
-import { DRESSING_FOOTPRINT, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
+import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
+import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
 
 const f1 = (n: number) => n.toFixed(1);
@@ -22,7 +23,7 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
 
 export const MAX_HOOK_WORDS = 12;
-export const MAX_THUMBNAIL_WORDS = 5;
+export const MAX_THUMBNAIL_WORDS = 10;
 
 const HOOK_KILLER_RE =
   /^(?:hi\b|hello\b|hey\s+(?:guys|everyone|there|folks)\b|welcome\b|today\s+(?:we(?:'ll| will|'re going to)|i(?:'m going to|'ll))\b|in\s+this\s+video\b|did\s+you\s+know\b|ever\s+wonder(?:ed)?\b|have\s+you\s+(?:ever\s+)?heard\b)/i;
@@ -911,6 +912,51 @@ export function sceneWarnings(
           out.push(`scene ${s.id}: focusSetPiece "${fn}" does not match any setPieces[].name`);
         }
       }
+      // Warn if a dressing obstacle sits in the camera sightline of an object-showcase shot (runtime hides it automatically).
+      if (s.scene3d.dressing?.length) {
+        const showcaseShots = [
+          { k: "opening shot", camera: s.scene3d.camera, shot: s.scene3d.shot, sp: s.scene3d.focusSetPiece, fd: s.scene3d.focusDressing },
+          ...(s.scene3d.shots ?? []).map((sh, k) => ({
+            k: `shot ${k}`,
+            camera: sh.camera,
+            shot: sh.shot,
+            sp: sh.focusSetPiece ?? (sh.focusDressing === undefined ? s.scene3d!.focusSetPiece : undefined),
+            fd: sh.focusDressing ?? (sh.focusSetPiece === undefined ? s.scene3d!.focusDressing : undefined),
+          })),
+        ].filter(sh => sh.sp !== undefined || sh.fd !== undefined);
+        const orientation = parsed.data.format === "landscape-16x9" ? "landscape" : "portrait";
+        const backWallZ = (s.scene3d.enclosure?.type === "room" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
+        for (const sh of showcaseShots) {
+          const focusItem = sh.fd !== undefined ? s.scene3d.dressing[sh.fd] : undefined;
+          const focus = sh.sp
+            ? setPieceFocus(s.scene3d.setPieces, sh.sp, 0)
+            : focusItem
+              ? (() => {
+                  const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
+                  const sc = focusItem.scale ?? 1;
+                  const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
+                  return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
+                })()
+              : undefined;
+          if (!focus) continue;
+          const sightlines = [0, 50, 100].map(f =>
+            camera3dPose(sh.camera, f, 101, 0.5, {
+              orientation,
+              shot: sh.shot,
+              ...(backWallZ !== undefined ? { backWallZ } : {}),
+              focusPoint: focus.point,
+              focusSize: focus.size,
+              focusRotY: focus.rotY,
+            }),
+          );
+          const blocked = hiddenShowcaseDressingIndices(s.scene3d.dressing, sightlines, sh.fd);
+          for (const idx of blocked) {
+            const d = s.scene3d.dressing[idx]!;
+            const targetName = sh.sp ? `focusSetPiece "${sh.sp}"` : `focusDressing ${sh.fd}`;
+            out.push(`scene ${s.id}: dressing ${idx} "${d.kind}" blocks camera sightline to ${targetName} (${sh.k}); auto-hidden during showcase`);
+          }
+        }
+      }
       // Orbit cameras compress apparent horizontal spacing; warn if standing characters are packed < 2.4u apart.
       const sceneCams = [s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)];
       if (sceneCams.some(c => ORBIT_CAMERAS.has(c)) && (s.characters?.length ?? 0) >= 2) {
@@ -1028,11 +1074,11 @@ export function shoutWarnings(scenes: { id: string; narration: string; character
   return out;
 }
 
-export const MAX_THUMBNAIL_CHARS_WARN = 22;
+export const MAX_THUMBNAIL_CHARS_WARN = 60;
 const GENERIC_THUMBNAIL_RE =
   /^(?:wait,?\s*what|no\s+way|it'?s\s+a\s+lie|nobody\s+knew|the\s+real\s+reason|you\s+won'?t\s+believe|mind\s*blown|shocking\s+truth|did\s+you\s+know|guess\s+why|unbelievable)[?!.\s]*$/i;
 
-/** Non-blocking thumbnail headline warnings: flags > 22 chars (shrinks font on mobile) and generic topic-blind clichés. */
+/** Non-blocking thumbnail headline warnings: flags > 60 chars (shrinks font on mobile) and generic topic-blind clichés. */
 export function thumbnailWarnings(raw: unknown): string[] {
   const meta = (raw as { metadata?: { thumbnailText?: unknown } } | null)?.metadata;
   if (!meta || typeof meta.thumbnailText !== "string") return [];
@@ -1040,7 +1086,7 @@ export function thumbnailWarnings(raw: unknown): string[] {
   if (!text) return [];
   const out: string[] = [];
   if (text.length > MAX_THUMBNAIL_CHARS_WARN) {
-    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for ≤ 20 chars so it stays large on phones; see docs/THUMBNAIL_GUIDE.md)`);
+    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for 5–10 words, ≤ 60 chars so it stays bold and scannable on phones; see docs/THUMBNAIL_GUIDE.md)`);
   }
   if (GENERIC_THUMBNAIL_RE.test(text)) {
     out.push(`thumbnailText "${text}" is a generic filler cliché — anchor it to a specific contrast, number, or twist from the story (see docs/THUMBNAIL_GUIDE.md)`);

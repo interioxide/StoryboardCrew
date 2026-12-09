@@ -17,7 +17,7 @@ Match the reference cartoon short (see `docs/superpowers/specs/2026-11-29-refere
 
 ## Input
 - `videos/<channel>/<slug>/brief.md` — read `Format:` (`Format: 16:9` → write `"format": "landscape-16x9"`; absent or `9:16` → `"format": "short-9x16"`). If `brief.md` specifies `Duration: <N>s`, also write `"targetDurationSeconds": <N>` at the root of `script.json` (required for 16:9 videos). Write `"presentation": "cinematic"` (default full-bleed visuals + clean minimal captions, or `"infographic"` if explicitly requested).
-- `videos/<channel>/<slug>/script.md` — must say `Status: approved`. If it doesn't, stop and report.
+- `videos/<channel>/<slug>/script.md` — must say `Status: approved`. If it doesn't, stop and report. Honor any optional non-spoken `Direction:` cues on beats as cinematic mood, visual focus, or audio intent (never include `Direction:` text in narration).
 - `videos/<channel>/<slug>/style-bible.md` — read the Art Director's locked color palette, lighting arc, recurring 3D motifs, and **Character Model Sheets**. Follow those exact character looks, colors, costumes, hair, facial hair, eyewear, and props across every scene.
 - `videos/<channel>/<slug>/research.md` — read `## Visual cues` (if present) so your 3D environments, `setPieces`, and character outfits match the real history/facts.
 - `config/templates.json` — the only allowed templates and their `propsHint` shapes.

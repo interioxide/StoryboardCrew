@@ -133,7 +133,12 @@ test("banned generic filler hashtag fails", () => has(jsonErrs(j => { j.metadata
 test("duplicate hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#shorts", "#history", "#london", "#London"]; }), /duplicate tag/i));
 test("compound topic-grounded hashtag passes", () => expect(jsonErrs(j => { j.metadata.hashtags = ["#shorts", "#history", "#GreatFireOfLondon", "#PuddingLane"]; })).toEqual([]));
 test("long title fails", () => has(jsonErrs(j => { j.metadata.title = "x".repeat(71); }), /title/));
-test("long thumbnail text fails (>5 words)", () => has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five six"; }), /thumbnail.*limit 5/i));
+test("long thumbnail text fails (>10 words)", () =>
+  has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five six seven eight nine ten eleven"; }), /thumbnail.*limit 10/i));
+test("5–10 word story thumbnail text passes", () => {
+  const errs = jsonErrs(j => { j.metadata.thumbnailText = "Why London Burned for Four Straight Days in 1666"; });
+  expect(errs.filter(e => /thumbnail/i.test(e))).toEqual([]);
+});
 test("thumbnail text repeating title verbatim fails", () => {
   has(jsonErrs(j => { j.metadata.title = "Four Days Burning"; j.metadata.thumbnailText = "Four days burning"; }), /repeat metadata\.title/i);
 });

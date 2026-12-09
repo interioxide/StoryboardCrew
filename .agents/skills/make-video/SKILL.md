@@ -23,7 +23,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 | visual-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags) | `.claude/agents/visual-auditor.md` | `visual-audit.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` | `render/review/review.md` |
 | publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` | `script.json` (`metadata`) + `titles.md` |
-| audio-engineer | Audio Engineer & Sound Designer | `.claude/agents/audio-engineer.md` | `channels/<id>/pronunciation.yaml`, `assets/LICENSES.csv` |
+| audio-engineer | Audio Engineer & Sound Designer | `.claude/agents/audio-engineer.md` | `assets/LICENSES.csv` |
 
 *(Three.js 3D rendering, 2D articulated character rigs, `geoMap`, Motion Graphics, and Video Editing are deterministic code in `remotion/` and `src/render/` — executed by `npm run video` with zero AI at render time.)*
 
@@ -150,7 +150,7 @@ After approval, the narration is frozen.
   - **Option 2 or 3:** copy that line's title and thumbnail text exactly into `metadata.title` and `metadata.thumbnailText` in `script.json`.
   - **Their own title:** put it in `metadata.title` word for word. Then run the **publisher** role with "Slug: <slug>. Channel: <id> (channels/<id>/). The owner chose their own title: \"<title>\". Keep it word for word; update only metadata.thumbnailText to tease it."
 - Then append `Chosen: <1|2|3|own>` as the last line of `titles.md`.
-- **6c. Audio check (before any voice is recorded for the render):** run the **audio-engineer** role (`.claude/agents/audio-engineer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Check videos/<channel>/<slug>/script.json: add every name, place and foreign term the voice could mispronounce to channels/<id>/pronunciation.yaml, and report any missing audio license. Don't change narration or the voice." Tell the owner the pronunciation entries it added.
+- **6c. Audio check (before any voice is recorded for the render):** run the **audio-engineer** role (`.claude/agents/audio-engineer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Check videos/<channel>/<slug>/script.json: verify audio settings/SFX cues and report any missing audio license. Don't edit channels/<id>/pronunciation.yaml (pronunciation entries are added manually by the owner), narration, or the voice."
 
 ## 7. Validate
 Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.

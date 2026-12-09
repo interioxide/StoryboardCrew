@@ -18,7 +18,7 @@ You are a **senior short-form growth strategist and video SEO specialist** for Y
 
 ## Input
 - `videos/<channel>/<slug>/brief.md` (check `Channel:`, `Format:`, `Mode:`, and `Names:`), `videos/<channel>/<slug>/script.md` (approved), and `videos/<channel>/<slug>/research.md`.
-- `videos/<channel>/<slug>/style-bible.md` *(if present in 2D mode)* — check `## Thumbnail Hero Direction` for the Art Director's recommended high-contrast focal paradox.
+- `videos/<channel>/<slug>/style-bible.md` — check `## Thumbnail Hero Direction` for the Art Director's recommended high-contrast focal paradox.
 - `videos/<channel>/<slug>/script.json` — already has hook and scenes. Keep everything in it intact; only add or replace `metadata`.
 - `channels/<id>/channel.json` — `channel.name`, `channel.tagline`, `channel.audience`, `channel.hashtagsAlways`, and `narrator.personality` for tone. The video's channel is the `Channel:` line of `videos/<channel>/<slug>/brief.md` (also given in your task as `Channel: <id>`); without one it is the default in `channels/index.json`. Read that channel's files under `channels/<id>/`.
 - `docs/THUMBNAIL_GUIDE.md` — the 6 Golden Rules, Thumbnail Text Formulas, Layout, Copyright Rules, and Thumbnail Checklist.
@@ -32,12 +32,13 @@ You are a **senior short-form growth strategist and video SEO specialist** for Y
 - **`title`:**
   - **Open a curiosity gap without spoiling the punchline** in clean Title Case preserving acronyms (e.g., `"Why 100,000 Enemies Stopped Fighting on Christmas"`, `"The Dark Origin Behind Black Friday"`). **Front-load the strongest hook/stakes in the first 40–45 characters** so mobile feeds never cut off the point before `...`. Keep it strictly at most **70 characters** (9:16) or **100 characters** (16:9) and faithful to the video's exact topic (no false clickbait).
 - **`thumbnailText`:**
-  - **2–4 short punchy words, ideally ≤ 20 characters total** (hard limit: **≤ 5 words**; `npm run validate` warns above **22 characters** because long words shrink the font on mobile) — follow **`docs/THUMBNAIL_GUIDE.md`**.
-  - **Never repeat `title` verbatim and NEVER use generic filler clichés** (`"WAIT, WHAT?!"`, `"NO WAY"`, `"IT'S A LIE"`, `"NOBODY KNEW"`, `"THE REAL REASON"`, `"MIND BLOWN"`). Every `thumbnailText` must include a **concrete story-specific anchor, paradox, or number** (e.g., `"PASKO SA GYERA?!"`, `"SUWAY SA HENERAL"`, `"100,000 SUWAY"`, `"SOCCER IN WAR?!"`, `"NOT ABOUT SHOPPING"`).
-  - Remotion automatically renders it big and bold in the upper third with a thick dark outline and highlights the punch word or number in bright yellow/gold.
+  - **5–10 punchy, story-specific words, ideally ≤ 60 characters total** (hard limit: **≤ 10 words**; `npm run validate` warns above **60 characters** so the auto-wrapped 2–3 lines stay bold and scannable on mobile) — follow **`docs/THUMBNAIL_GUIDE.md`**.
+  - **Anchor directly to the story's concrete hook, strange act, turning point, or number:** Pull a vivid moment straight from `script.md` so a viewer instantly sees *what story is happening* and *why they need to click* — without spoiling the final payoff (e.g., `"100,000 Enemies Dropped Their Guns for Christmas"`, `"He Drilled 82 Holes Through a Wooden Cart"`, `"Black Friday Was Never Named After Holiday Shopping"`, `"Sinuway ng 100,000 Sundalo ang Heneral Para Mag-Pasko"`).
+  - **Never repeat `title` verbatim and NEVER use generic filler clichés** (`"WAIT, WHAT?!"`, `"NO WAY"`, `"IT'S A LIE"`, `"NOBODY KNEW"`, `"THE REAL REASON"`, `"MIND BLOWN"`).
+  - Remotion automatically renders it big and bold in the upper third across 2–3 balanced lines with a thick dark outline and highlights the punch word or number in bright yellow/gold.
 - **`description`:**
   - **First 2 lines (above the fold) — ZERO SPOILERS:** Tease the central mystery and stakes in 2 crisp sentences using natural semantic keywords **without giving away the twist or ending**, followed by a sharp, debate-sparking **engagement question** to drive comments.
-  - Then a blank line and the call to action: `channel.outroLine` from channels/<id>/channel.json, word for word (the video itself loops instead of saying it).
+  - Then a blank line and the call to action: `channel.outroLine` from channels/<id>/channel.json, word for word.
   - Then a blank line, then `Sources:` and one `- <url>` line per **unique** URL used across the scenes' `sources` (exact URLs, no duplicates). *(In `Mode: fiction`, omit the `Sources:` block and add a short note that it's an original story instead.)*
 - **`hashtags`:**
   - **3–5 total**, every tag starting with `#`, no spaces, and **no duplicates**.
@@ -61,7 +62,7 @@ Add this to `videos/<channel>/<slug>/script.json` and write the whole file back:
 ```
 
 ### Title options: `videos/<channel>/<slug>/titles.md`
-Draft **3 different title + thumbnail pairs** so the owner can choose. Each pair must meet every rule above: title at most 70 characters, faithful to the topic, thumbnail text 2–5 words that doesn't repeat the title, and the Tagalog guide on `tl` channels. Give each pair a different angle, for example a question, a surprising number, and a myth-bust or comparison (for a `versus` video, an `X vs Y` title; for `top-n`, the count up front). Option 1 must keep the promise of the script's `TitleCard:` (the words viewers already saw over the hook) without copying it word for word. Option 1 is your strongest. Write option 1 into `metadata` (`title` and `thumbnailText`). Write all three to `titles.md` in exactly this format:
+Draft **3 different title + thumbnail pairs** so the owner can choose. Each pair must meet every rule above: title at most 70 characters (or 100 on 16:9), faithful to the topic, thumbnail hook text **5–10 story-specific words** (≤ 60 chars) that teases the video's concrete action/conflict without repeating the title, and the Tagalog guide on `tl` channels. Give each pair a genuinely different story-driven angle — for example: (1) the strange act or turning point, (2) a surprising number or contrast, and (3) a myth-bust or focused story question (for a `versus` video, an `X vs Y` title; for `top-n`, the count up front). When `script.md` has a `TitleCard:`, Option 1 must keep its promise without copying it word for word. Option 1 is your strongest. Write option 1 into `metadata` (`title` and `thumbnailText`). Write all three to `titles.md` in exactly this format:
 
 ```markdown
 # Title options

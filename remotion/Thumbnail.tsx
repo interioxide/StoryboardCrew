@@ -11,7 +11,7 @@ import { FONT, FONT_FAMILY } from "./theme";
 
 const THUMB_ACCENT = "#FFE14D";
 
-/** Compact 1–2 line thumbnail headline (2–5 words) with thick outline + accent punch word. */
+/** Bold 1–3 line thumbnail headline (5–10 words) with thick outline + accent punch word. */
 const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string; maxWidth: number; isWide: boolean }> = ({
   text,
   color,
@@ -86,7 +86,7 @@ const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string
   );
 };
 
-/** Full-canvas Three.js / GeoMap thumbnail (9:16 Shorts cover or 16:9 long-form): hero scene + top scrim + bold 2–5 word headline. */
+/** Full-canvas Three.js / GeoMap thumbnail (9:16 Shorts cover or 16:9 long-form): hero scene + top scrim + bold 5–10 word headline. */
 export const Thumbnail: React.FC<RenderPlan> = plan => {
   const { width, height } = useVideoConfig();
   const isWide = width > height;

@@ -22,7 +22,7 @@ import { slowmoFrame } from "../lib/slowmo";
 import { Crowd3D } from "./Crowd3D";
 import { Dressing } from "./dressing";
 import { blendLightMood, moodFor } from "../lib/lighting";
-import { DRESSING_FOOTPRINT, layoutDressing, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
+import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, layoutDressing, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
 
 /** An MS on a followTarget frames characters within this many world units of it. */
 const MS_NEIGHBOUR_RADIUS = 2.5;
@@ -376,6 +376,26 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const hasAerialShot =
     AERIAL_INFRA_CAMERAS.has(scene3d.camera) ||
     (scene3d.shots ?? []).some(sh => AERIAL_INFRA_CAMERAS.has(sh.camera));
+  const isShowcaseShot = Boolean(
+    active.focusSetPiece !== undefined ||
+    active.focusDressing !== undefined ||
+    active.camera === "macro-prop-orbit" ||
+    active.camera === "prop-ecu" ||
+    active.camera === "object-dive" ||
+    docReading,
+  );
+  const hiddenDressing = isShowcaseShot && scene3d.dressing?.length
+    ? (() => {
+        const midF = Math.round((shotStartF + shotEndF) / 2);
+        const sightlines = [
+          pose,
+          shotPose(active, shotStartF).pose,
+          shotPose(active, midF).pose,
+          shotPose(active, shotEndF).pose,
+        ];
+        return hiddenShowcaseDressingIndices(scene3d.dressing, sightlines, active.focusDressing);
+      })()
+    : undefined;
   const clearances = computeNeighborClearance(actorStates, pose.pos, pose.lookAt);
   const socialContexts = staticMode ? [] : computeSocialContext(actorStates, fps);
   const emphasisPulse = staticMode ? 0 : emphasisPunch(sceneFrame, emphasisFrames);
@@ -421,7 +441,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             characterFootprints={actorStates.map(st => [st.x, st.z] as const)}
           />
         )}
-        {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} />}
+        {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} hiddenIndices={hiddenDressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (
           <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} />

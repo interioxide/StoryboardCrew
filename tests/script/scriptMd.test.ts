@@ -48,3 +48,13 @@ test("narrationHash is parsed and matches the computed hash of the fixture", asy
   expect(s.narrationHash).toMatch(/^[0-9a-f]{12}$/);
   expect(s.narrationHash).toBe(computeNarrationHash(s));
 });
+
+test("Direction lines are parsed onto beat.direction and excluded from narration and hash", async () => {
+  const { computeNarrationHash } = await import("../../src/script/scriptMd.js");
+  const base = parseScriptMd(md);
+  const withDir = parseScriptMd(md.replace("### b1\n", "### b1\nDirection: Tense close-up, silence before the spark.\n"));
+  expect(withDir.beats[0]?.direction).toBe("Tense close-up, silence before the spark.");
+  expect(withDir.beats[0]?.text).toBe(base.beats[0]?.text);
+  expect(narrationParts(withDir)).toEqual(narrationParts(base));
+  expect(computeNarrationHash(withDir)).toBe(computeNarrationHash(base));
+});
