@@ -239,6 +239,12 @@ const FLAG_MIN_ERA: Record<string, { minEra: SceneEra; suggestion?: string }> = 
   japan: { minEra: "early-modern" },
 };
 
+const WINDOW_MIN_ERA: Record<string, SceneEra> = {
+  panoramic: "vintage",
+  blinds: "vintage",
+  industrial: "early-modern",
+};
+
 const NIGHT_CUE_RE = /\b(midnight|at night|in the dead of night|under cover of night|pitch[- ]black|moonlit)\b/i;
 const DAY_CUE_RE = /\b(broad daylight|bright sunny|high noon|midday sun|sunny afternoon)\b/i;
 const CEMETERY_CUE_RE = /\b(cemetery|graveyard|dug up|exhumed|burial ground)\b/i;
@@ -368,12 +374,21 @@ export function checkEraAndTime(script: ScriptJson): string[] {
       if (s3.ground?.kind === "asphalt" && rank < ERA_RANK["early-modern"]) {
         errs.push(`scene ${s.id}: scene3d.ground.kind "asphalt" is anachronistic for "${activeEra}" era (use "cobble", "dirt", "sand", "grass", or "wood")`);
       }
+      if (s3.enclosure?.windows) {
+        const minWin = WINDOW_MIN_ERA[s3.enclosure.windows];
+        if (minWin && rank < ERA_RANK[minWin]) {
+          errs.push(`scene ${s.id}: scene3d.enclosure.windows "${s3.enclosure.windows}" is anachronistic for "${activeEra}" era (use "tall", "arched", "shuttered", "stained-glass", or "curtained")`);
+        }
+      }
 
       // 2. Props & historical flags check
       for (const p of s3.props) {
         const minProp = PROP_MIN_ERA[p.type];
         if (minProp && rank < ERA_RANK[minProp]) {
           errs.push(`scene ${s.id}: scene3d prop "${p.type}" is anachronistic for "${activeEra}" era (requires "${minProp}" or later)`);
+        }
+        if (p.type === "desk" && p.hasComputer && rank < ERA_RANK["vintage"]) {
+          errs.push(`scene ${s.id}: desk prop with hasComputer: true is anachronistic for "${activeEra}" era (omit hasComputer or set false before "vintage")`);
         }
         if (p.type === "flag" && p.flag) {
           const fk = p.flag.toLowerCase().trim();

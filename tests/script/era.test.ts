@@ -195,6 +195,46 @@ describe("checkEraAndTime", () => {
     expect(checkEraAndTime(s)).toEqual([]);
   });
 
+  test("enforces historical era compatibility for interior window styles", () => {
+    const medieval = baseScript();
+    medieval.scenes[0]!.scene3d!.enclosure = { type: "room", windows: "panoramic", archStyle: "none", ceiling: "none" };
+    expect(checkEraAndTime(medieval).some(e => e.includes('enclosure.windows "panoramic" is anachronistic'))).toBe(true);
+
+    medieval.scenes[0]!.scene3d!.enclosure = { type: "room", windows: "blinds", archStyle: "none", ceiling: "none" };
+    expect(checkEraAndTime(medieval).some(e => e.includes('enclosure.windows "blinds" is anachronistic'))).toBe(true);
+
+    medieval.scenes[0]!.scene3d!.enclosure = { type: "room", windows: "arched", archStyle: "roman", ceiling: "vaulted" };
+    expect(checkEraAndTime(medieval)).toEqual([]);
+
+    const modern = baseScript();
+    modern.topic = "Modern AI office";
+    modern.scenes[0]!.narration = "In 2025, an office worker looked out over the city.";
+    modern.scenes[0]!.onScreenText = ["2025"];
+    modern.scenes[0]!.scene3d!.era = "modern";
+    modern.scenes[0]!.scene3d!.enclosure = { type: "room", windows: "panoramic", archStyle: "none", ceiling: "flat" };
+    expect(checkEraAndTime(modern)).toEqual([]);
+  });
+
+  test("enforces optional desk computer era check and accepts deskStyle presets", () => {
+    const medieval = baseScript();
+    medieval.scenes[0]!.scene3d!.props = [{ type: "desk", x: 0, z: -2, scale: 1, deskStyle: "conference", hasComputer: true }];
+    expect(checkEraAndTime(medieval).some(e => e.includes("hasComputer: true is anachronistic"))).toBe(true);
+
+    medieval.scenes[0]!.scene3d!.props = [{ type: "desk", x: 0, z: -2, scale: 1, deskStyle: "conference", hasComputer: false }];
+    expect(checkEraAndTime(medieval)).toEqual([]);
+
+    const modern = baseScript();
+    modern.topic = "Modern office meeting";
+    modern.scenes[0]!.narration = "In 2025, an office team reviewed plans at the table.";
+    modern.scenes[0]!.onScreenText = ["2025"];
+    modern.scenes[0]!.scene3d!.era = "modern";
+    modern.scenes[0]!.scene3d!.props = [
+      { type: "desk", x: -2, z: -2, scale: 1, deskStyle: "modern-table" },
+      { type: "desk", x: 2, z: -2, scale: 1, deskStyle: "executive", hasComputer: true },
+    ];
+    expect(checkEraAndTime(modern)).toEqual([]);
+  });
+
   test("rejects direct time-of-day lighting contradictions", () => {
     const night = baseScript();
     night.scenes[0]!.narration = "At midnight in 897, they crept into the crypt.";

@@ -502,3 +502,376 @@ export function getWallPanelTexture(baseColor: string, trimColor: string): THREE
     }
   }, [3, 1]);
 }
+
+export interface WindowPaneTextureOpts {
+  lighting: "day" | "golden" | "night" | "dramatic" | "noir";
+  backdrop?: string;
+  weather?: string;
+  skyTop?: string;
+  skyBottom?: string;
+  variant?: number;
+}
+
+/**
+ * Illustrated exterior-view window glass texture with lighting-aware sky gradient,
+ * clouds/stars/moon, backdrop silhouettes (skyline/mountains/town/forest/palms),
+ * weather effects (rain/snow/mist), recessed shadow vignette, and diagonal glass sheen.
+ */
+export function getWindowPaneTexture(opts: WindowPaneTextureOpts): THREE.CanvasTexture {
+  const {
+    lighting,
+    backdrop = "none",
+    weather = "none",
+    skyTop = "",
+    skyBottom = "",
+    variant = 0,
+  } = opts;
+  const v = ((variant % 5) + 5) % 5;
+  const key = `winpane:${lighting}:${backdrop}:${weather}:${skyTop}:${skyBottom}:${v}`;
+
+  return cachedCanvasTexture(key, 512, 512, (ctx, w, h) => {
+    const isNight = lighting === "night" || lighting === "noir";
+    const isGolden = lighting === "golden";
+    const isDramatic = lighting === "dramatic";
+
+    // 1. Sky gradient
+    const defaultStops: [string, string, string] =
+      lighting === "night"
+        ? ["#070D1F", "#152546", "#233C63"]
+        : lighting === "noir"
+          ? ["#0A0F1C", "#1B263B", "#334155"]
+          : lighting === "golden"
+            ? ["#48538A", "#E98A3E", "#FDE68A"]
+            : lighting === "dramatic"
+              ? ["#1E293B", "#475569", "#C5895A"]
+              : ["#3B82F6", "#7CC4FA", "#E0F2FE"];
+
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, skyTop || defaultStops[0]);
+    grad.addColorStop(0.55, defaultStops[1]);
+    grad.addColorStop(1, skyBottom || defaultStops[2]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Celestial & cloud layer (varied per window index so bays read as one continuous view)
+    if (isNight) {
+      // Twinkling starfield
+      for (let i = 0; i < 22; i++) {
+        const sx = hash2(i + v * 13, 7) * (w - 20) + 10;
+        const sy = hash2(i + v * 13, 19) * (h * 0.58) + 8;
+        const sr = 0.8 + hash2(i, v + 3) * 1.4;
+        ctx.fillStyle = `rgba(241, 245, 249, ${0.45 + hash2(i, 31) * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Glowing crescent moon on one bay
+      if (v === 1 || v === 3) {
+        const mx = v === 1 ? w * 0.68 : w * 0.34;
+        const my = h * 0.24;
+        const glow = ctx.createRadialGradient(mx, my, 4, mx, my, 38);
+        glow.addColorStop(0, "rgba(254, 249, 195, 0.32)");
+        glow.addColorStop(1, "rgba(254, 249, 195, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(mx, my, 38, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#FEF9C3";
+        ctx.beginPath();
+        ctx.arc(mx, my, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = skyTop || defaultStops[0];
+        ctx.beginPath();
+        ctx.arc(mx + 6, my - 3, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Soft golden sun glow on center/side bay
+      if (isGolden && (v === 0 || v === 2)) {
+        const sunX = v === 2 ? w * 0.52 : w * 0.72;
+        const sunY = h * 0.56;
+        const sg = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 72);
+        sg.addColorStop(0, "rgba(255, 251, 235, 0.85)");
+        sg.addColorStop(0.35, "rgba(253, 224, 71, 0.38)");
+        sg.addColorStop(1, "rgba(251, 146, 60, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Soft illustrated clouds
+      const cloudColor = isDramatic
+        ? "rgba(203, 213, 225, 0.32)"
+        : isGolden
+          ? "rgba(254, 240, 199, 0.62)"
+          : "rgba(255, 255, 255, 0.76)";
+      const cloudShift = (v * 57) % w;
+      const drawCloud = (cx: number, cy: number, s: number) => {
+        ctx.fillStyle = cloudColor;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 34 * s, 12 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 18 * s, cy + 3 * s, 20 * s, 9 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 20 * s, cy + 4 * s, 22 * s, 9 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawCloud(((cloudShift + 45) % (w + 60)) - 30, h * (0.22 + (v % 2) * 0.08), 1.0);
+      drawCloud(((cloudShift + 170) % (w + 60)) - 30, h * (0.38 - (v % 3) * 0.04), 0.78);
+    }
+
+    // 3. Exterior backdrop silhouette along the lower third
+    const silFar = isNight ? "#0F172A" : isGolden ? "#6B4258" : isDramatic ? "#334155" : "#7BA3C7";
+    const silNear = isNight ? "#090E1A" : isGolden ? "#4A2C40" : isDramatic ? "#1E293B" : "#567EA3";
+
+    if (backdrop === "skyline") {
+      // Distant high-rise skyline with tiny lit windows
+      const cols = 6;
+      const bw = w / cols;
+      for (let i = 0; i < cols; i++) {
+        const bh = 55 + hash2(i + v * 7, 11) * 78;
+        const bx = i * bw - 2;
+        const by = h - bh;
+        ctx.fillStyle = i % 2 === 0 ? silNear : silFar;
+        ctx.fillRect(bx, by, bw + 4, bh);
+        // Rooftop spire/antenna on tallest towers
+        if (bh > 105) {
+          ctx.fillRect(bx + bw * 0.45, by - 14, 3, 14);
+        }
+        // Lit office windows
+        const winCol = isNight || isGolden || isDramatic ? "rgba(253, 224, 130, 0.78)" : "rgba(224, 242, 254, 0.42)";
+        ctx.fillStyle = winCol;
+        for (let wy = by + 8; wy < h - 8; wy += 10) {
+          for (let wx = bx + 6; wx < bx + bw - 6; wx += 9) {
+            if (hash2(wx + v * 17, wy) > (isNight ? 0.42 : 0.55)) {
+              ctx.fillRect(wx, wy, 4, 5);
+            }
+          }
+        }
+      }
+    } else if (backdrop === "mountains") {
+      // Two layered mountain ridges
+      ctx.fillStyle = silFar;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 32) {
+        const peak = h * 0.64 - Math.abs(Math.sin((x + v * 48) * 0.022)) * 44;
+        ctx.lineTo(x, peak);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = silNear;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 28) {
+        const peak = h * 0.76 - Math.abs(Math.cos((x + v * 64) * 0.028)) * 30;
+        ctx.lineTo(x, peak);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+    } else if (backdrop === "town") {
+      // Historic gabled rooftops + occasional church spire
+      const houses = 5;
+      const hw = w / houses;
+      for (let i = 0; i < houses; i++) {
+        const hx = i * hw;
+        const wallH = 34 + hash2(i + v * 5, 13) * 26;
+        const roofH = 18 + hash2(i + v * 5, 29) * 16;
+        ctx.fillStyle = i % 2 === 0 ? silNear : silFar;
+        ctx.fillRect(hx - 1, h - wallH, hw + 2, wallH);
+        ctx.beginPath();
+        ctx.moveTo(hx - 3, h - wallH);
+        ctx.lineTo(hx + hw * 0.5, h - wallH - roofH);
+        ctx.lineTo(hx + hw + 3, h - wallH);
+        ctx.closePath();
+        ctx.fill();
+        if (isNight || isGolden) {
+          ctx.fillStyle = "rgba(253, 224, 130, 0.72)";
+          ctx.fillRect(hx + hw * 0.38, h - wallH + 10, 6, 8);
+        }
+      }
+    } else if (backdrop === "forest" || backdrop === "palms") {
+      // Organic foliage / treetop silhouettes along lower horizon
+      ctx.fillStyle = isNight ? "#0B1F1A" : isGolden ? "#3D3B30" : "#3E6B52";
+      ctx.fillRect(0, h * 0.82, w, h * 0.18);
+      for (let i = 0; i < 9; i++) {
+        const tx = (i * 32 + v * 19) % (w + 24) - 12;
+        const tr = 18 + hash2(i + v, 41) * 16;
+        ctx.beginPath();
+        ctx.arc(tx, h * 0.82 - tr * 0.35, tr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Soft atmospheric horizon glow band so even "none" backdrop feels grounded
+      const hGrad = ctx.createLinearGradient(0, h * 0.74, 0, h);
+      hGrad.addColorStop(0, "rgba(255,255,255,0)");
+      hGrad.addColorStop(1, isNight ? "rgba(15,23,42,0.48)" : "rgba(255,255,255,0.28)");
+      ctx.fillStyle = hGrad;
+      ctx.fillRect(0, h * 0.74, w, h * 0.26);
+    }
+
+    // 4. Weather effects on the glass
+    if (weather === "rain") {
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.42)";
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 34; i++) {
+        const rx = hash2(i + v * 11, 3) * w;
+        const ry = hash2(i + v * 11, 17) * h;
+        const len = 14 + hash2(i, 23) * 18;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - len * 0.22, ry + len);
+        ctx.stroke();
+      }
+    } else if (weather === "snow") {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      for (let i = 0; i < 30; i++) {
+        const sx = hash2(i + v * 9, 5) * w;
+        const sy = hash2(i + v * 9, 19) * h;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.5 + hash2(i, 7) * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle frosted lower corner glow
+      const frost = ctx.createLinearGradient(0, h * 0.82, 0, h);
+      frost.addColorStop(0, "rgba(255,255,255,0)");
+      frost.addColorStop(1, "rgba(241,245,249,0.52)");
+      ctx.fillStyle = frost;
+      ctx.fillRect(0, h * 0.82, w, h * 0.18);
+    } else if (weather === "mist") {
+      const mist = ctx.createLinearGradient(0, h * 0.45, 0, h);
+      mist.addColorStop(0, "rgba(226,232,240,0)");
+      mist.addColorStop(1, "rgba(226,232,240,0.58)");
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, h * 0.45, w, h * 0.55);
+    }
+
+    // 5. Diagonal illustrated glass reflection streaks
+    ctx.fillStyle = isNight ? "rgba(186, 230, 253, 0.09)" : "rgba(255, 255, 255, 0.22)";
+    ctx.beginPath();
+    ctx.moveTo(w * 0.08, h * 0.88);
+    ctx.lineTo(w * 0.72, h * 0.04);
+    ctx.lineTo(w * 0.88, h * 0.04);
+    ctx.lineTo(w * 0.24, h * 0.88);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = isNight ? "rgba(186, 230, 253, 0.06)" : "rgba(255, 255, 255, 0.14)";
+    ctx.beginPath();
+    ctx.moveTo(w * 0.42, h * 0.96);
+    ctx.lineTo(w * 0.94, h * 0.28);
+    ctx.lineTo(w * 0.99, h * 0.28);
+    ctx.lineTo(w * 0.49, h * 0.96);
+    ctx.closePath();
+    ctx.fill();
+
+    // 6. Soft recessed inner-edge shadow vignette
+    const edge = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.72);
+    edge.addColorStop(0, "rgba(0,0,0,0)");
+    edge.addColorStop(1, "rgba(15,23,42,0.28)");
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+/**
+ * Illustrated stained-glass window texture with jewel-toned leaded mosaic panels,
+ * central gothic medallion rose, and lighting-reactive backlit glow.
+ */
+export function getStainedGlassTexture(
+  lighting: "day" | "golden" | "night" | "dramatic" | "noir",
+  variant = 0,
+): THREE.CanvasTexture {
+  const v = ((variant % 3) + 3) % 3;
+  return cachedCanvasTexture(`stained-glass:${lighting}:${v}`, 512, 512, (ctx, w, h) => {
+    const isNight = lighting === "night" || lighting === "noir";
+    const isGolden = lighting === "golden";
+
+    const palette = isNight
+      ? ["#1E3A8A", "#4C1D95", "#7F1D1D", "#115E59", "#78350F"]
+      : isGolden
+        ? ["#D97706", "#DC2626", "#2563EB", "#F59E0B", "#059669"]
+        : ["#2563EB", "#DC2626", "#EAB308", "#0D9488", "#7C3AED"];
+
+    // Deep base fill
+    ctx.fillStyle = isNight ? "#0F172A" : "#1E293B";
+    ctx.fillRect(0, 0, w, h);
+
+    // Outer jewel border tiles
+    const border = 26;
+    const step = 28;
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        const isEdge = x < border || x >= w - border || y < border || y >= h - border;
+        const idx = (Math.floor(x / step) + Math.floor(y / step) + v) % palette.length;
+        ctx.fillStyle = isEdge ? palette[(idx + 2) % palette.length]! : palette[idx]!;
+        ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      }
+    }
+
+    // Inner vertical lancet panels
+    const panelGrad = ctx.createLinearGradient(0, 0, 0, h);
+    panelGrad.addColorStop(0, isGolden ? "rgba(254, 240, 138, 0.35)" : isNight ? "rgba(96, 165, 250, 0.12)" : "rgba(255, 255, 255, 0.24)");
+    panelGrad.addColorStop(0.5, "rgba(0,0,0,0)");
+    panelGrad.addColorStop(1, "rgba(15, 23, 42, 0.35)");
+    ctx.fillStyle = panelGrad;
+    ctx.fillRect(border, border, w - border * 2, h - border * 2);
+
+    // Central gothic rose medallion
+    const cx = w * 0.5;
+    const cy = h * 0.34;
+    const rOuter = 54;
+    ctx.fillStyle = "#111827";
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter + 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 8 stained-glass petals around the medallion
+    for (let i = 0; i < 8; i++) {
+      const a0 = (i * Math.PI) / 4;
+      const a1 = a0 + Math.PI / 4;
+      ctx.fillStyle = palette[(i + v) % palette.length]!;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, rOuter, a0, a1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
+    // Glowing center jewel
+    ctx.fillStyle = isNight ? "#60A5FA" : "#FDE047";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Lower gothic diamond lancet tracery
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(border, border, w - border * 2, h - border * 2);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, cy + rOuter + 5);
+    ctx.lineTo(w * 0.5, h - border);
+    ctx.moveTo(border, h * 0.68);
+    ctx.lineTo(w - border, h * 0.68);
+    ctx.stroke();
+
+    // Subtle sunlit diagonal sheen
+    ctx.fillStyle = isNight ? "rgba(186, 230, 253, 0.08)" : "rgba(255, 255, 255, 0.2)";
+    ctx.beginPath();
+    ctx.moveTo(w * 0.1, h * 0.85);
+    ctx.lineTo(w * 0.78, h * 0.08);
+    ctx.lineTo(w * 0.9, h * 0.08);
+    ctx.lineTo(w * 0.22, h * 0.85);
+    ctx.closePath();
+    ctx.fill();
+  });
+}

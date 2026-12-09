@@ -350,6 +350,10 @@ export const Prop3dSchema = z.object({
   planetStyle: z.enum(["earth", "mars", "gas-giant", "ice", "ringed", "exoplanet"]).optional(),
   /** Optional planetary ring override when type === "planet". */
   hasRing: z.boolean().optional(),
+  /** Optional computer workstation on type === "desk" (false/omitted = clean desk/table with no computer). */
+  hasComputer: z.boolean().optional(),
+  /** Optional silhouette style for type === "desk" ("executive" | "modern-table" | "study" | "conference"). */
+  deskStyle: z.enum(["executive", "modern-table", "study", "conference"]).optional(),
   x: z.number().min(-16).max(16),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
@@ -656,7 +660,7 @@ export const EnclosureModuleSchema = z.object({
   wallColor: hexColor.optional(),
   trimColor: hexColor.optional(),
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
-  windows: z.enum(["none", "stained-glass", "tall", "shuttered"]).default("none"),
+  windows: z.enum(["none", "stained-glass", "tall", "shuttered", "panoramic", "industrial", "curtained", "blinds", "arched"]).default("none"),
   ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
   /** Optional cross-section cutaway diorama ("underground" adds soil strata + recessed bunker/tunnel slice). */
   cutaway: z.enum(["none", "underground"]).optional(),

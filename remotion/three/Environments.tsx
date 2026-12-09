@@ -18,6 +18,7 @@ import { getFluidDomeTexture, getTissueTexture } from "./bioMaterials";
 import { getSpaceDomeTexture } from "./spaceMaterials";
 import { getGodRayTexture, getUnderwaterDomeTexture } from "./underwaterMaterials";
 import { AircraftInterior3D, BusInterior3D, CarInterior3D, Cockpit3D, TrainInterior3D } from "./VehicleInteriors3D";
+import { InteriorWindows3D } from "./InteriorWindows3D";
 
 const INK = "#1D1D1F";
 
@@ -1586,26 +1587,20 @@ export const Environment3D: React.FC<{
               ))}
             </group>
           )}
-          {enclosure?.windows && enclosure.windows !== "none" && [-6.0, -3.0, 0, 3.0, 6.0].map((wx, i) => (
-            <group key={i} position={[wx, 4.7, 0.32]}>
-              <InkBox
-                size={[enclosure.windows === "shuttered" ? 1.1 : 1.25, enclosure.windows === "tall" ? 3.2 : 2.2, 0.14]}
-                position={[0, 0, 0]}
-                color={wallTrim}
-                castShadow={false}
-              />
-              <mesh position={[0, 0, 0.08]}>
-                <planeGeometry args={[enclosure.windows === "shuttered" ? 0.8 : 0.92, enclosure.windows === "tall" ? 2.8 : 1.85]} />
-                <meshBasicMaterial
-                  color={
-                    enclosure.windows === "stained-glass"
-                      ? (lighting === "night" || lighting === "noir" ? "#1E293B" : lighting === "golden" ? "#F5D08A" : "#38BDF8")
-                      : (lighting === "night" || lighting === "noir" ? "#1E293B" : "#93C5FD")
-                  }
-                />
-              </mesh>
-            </group>
-          ))}
+          {enclosure?.windows && enclosure.windows !== "none" && (
+            <InteriorWindows3D
+              style={enclosure.windows}
+              lighting={lighting}
+              era={era}
+              archStyle={enclosure.archStyle}
+              backdrop={backdrop}
+              weather={weather}
+              wallTrim={wallTrim}
+              accentColor={accentColor}
+              skyTop={envPalette?.skyTop}
+              skyBottom={envPalette?.skyBottom}
+            />
+          )}
           {enclosure?.ceiling === "beamed" && [-6, -2, 2, 6].map((bx, i) => (
             <InkBox key={i} size={[0.45, 0.45, 8]} position={[bx, 8.6, 3.6]} color={wallTrim} castShadow={false} />
           ))}

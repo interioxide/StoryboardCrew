@@ -15,6 +15,7 @@ import { ExtraProp3D } from "./ExtraProps3D";
 import { BioProp3D, isBioProp } from "./BioProps3D";
 import { SpaceProp3D, isSpaceProp } from "./SpaceProps3D";
 import { UnderwaterProp3D, isSeabedProp, isUnderwaterProp } from "./UnderwaterProps3D";
+import { Desk3D } from "./Desk3D";
 
 const INK = "#1D1D1F";
 
@@ -728,55 +729,14 @@ const SingleProp: React.FC<{
           </group>
         )}
 
-        {/* Era-aware desk: vintage ledger + brass banker's lamp in vintage scenes, monitor in modern scenes */}
+        {/* Era-aware illustrated table/desk (computer workstation is optional via prop.hasComputer) */}
         {prop.type === "desk" && (
-          <group>
-            <InkBox size={[2.8, 0.16, 1.3]} position={[0, 1.24, 0]} color={c ?? "#92400E"} />
-            <InkBox size={[0.55, 1.16, 1.12]} position={[-1.02, 0.58, 0]} color="#78350F" />
-            <InkBox size={[0.55, 1.16, 1.12]} position={[1.02, 0.58, 0]} color="#78350F" />
-            <InkBox size={[1.6, 0.85, 0.12]} position={[0, 0.68, -0.45]} color="#6B3A14" />
-            {era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern" ? (
-              <>
-                {/* Historical parchment scroll + wax candle in brass holder */}
-                <mesh position={[-0.45, 1.38, 0.08]} rotation={[0, 0.18, Math.PI / 2]} castShadow>
-                  <cylinderGeometry args={[0.08, 0.08, 0.72, 10]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#EAD9B7" />
-                </mesh>
-                <InkBox size={[0.48, 0.04, 0.62]} position={[0.15, 1.34, 0.1]} color="#F5EBD4" />
-                <mesh position={[0.82, 1.4, -0.15]} castShadow>
-                  <cylinderGeometry args={[0.1, 0.15, 0.16, 10]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#D99B26" />
-                </mesh>
-                <mesh position={[0.82, 1.62, -0.15]} castShadow>
-                  <cylinderGeometry args={[0.05, 0.055, 0.3, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#FFF8E7" />
-                </mesh>
-                <mesh position={[0.82, 1.82, -0.15]}>
-                  <sphereGeometry args={[0.06, 8, 8]} />
-                  <meshBasicMaterial color="#FFD86B" />
-                </mesh>
-              </>
-            ) : era === "vintage" ? (
-              <>
-                {/* Vintage stacked manila case folders + brass banker's lamp */}
-                <InkBox size={[0.56, 0.09, 0.7]} position={[-0.55, 1.36, 0.08]} color="#E6C994" />
-                <InkBox size={[0.52, 0.09, 0.66]} position={[-0.52, 1.45, 0.05]} rotation={[0, 0.14, 0]} color="#F7F4EC" />
-                <mesh position={[0.72, 1.48, -0.18]} castShadow>
-                  <cylinderGeometry args={[0.04, 0.14, 0.34, 10]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#D97706" />
-                </mesh>
-                <InkBox size={[0.42, 0.16, 0.24]} position={[0.72, 1.72, -0.18]} color="#15803D" />
-              </>
-            ) : (
-              <>
-                {/* Modern flat-screen monitor + papers */}
-                <InkBox size={[0.92, 0.6, 0.07]} position={[-0.45, 1.72, -0.15]} color="#1E293B" />
-                <InkBox size={[0.8, 0.48, 0.08]} position={[-0.45, 1.72, -0.14]} color="#38BDF8" castShadow={false} />
-                <InkBox size={[0.16, 0.24, 0.16]} position={[-0.45, 1.4, -0.15]} color="#475569" />
-                <InkBox size={[0.52, 0.1, 0.68]} position={[0.65, 1.37, 0.1]} color="#F7F4EC" />
-              </>
-            )}
-          </group>
+          <Desk3D
+            color={c}
+            era={era}
+            deskStyle={prop.deskStyle}
+            hasComputer={prop.hasComputer}
+          />
         )}
 
         {/* Sculpted illustrated tree with flared roots, forked branches, and lush layered foliage canopy */}
