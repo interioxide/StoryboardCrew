@@ -129,13 +129,14 @@ export function resolveCharacterProfileLayout(
 
   const dir: -1 | 1 = facing === "right" ? 1 : -1;
   const isSide =
-    moveMode === "walk" ||
-    moveMode === "sprint" ||
-    moveMode === "hop" ||
-    moveMode === "swim" ||
-    moveMode === "climb" ||
-    moveMode === "fall" ||
-    SIDE_PROFILE_LOCOMOTION_ACTIONS.has(action);
+    action !== "dance" &&
+    (moveMode === "walk" ||
+      moveMode === "sprint" ||
+      moveMode === "hop" ||
+      moveMode === "swim" ||
+      moveMode === "climb" ||
+      moveMode === "fall" ||
+      SIDE_PROFILE_LOCOMOTION_ACTIONS.has(action));
 
   if (isSide) {
     // Full side profile: narrow torso, stacked near/far limbs, single leading eye, trailing ear.
@@ -990,37 +991,46 @@ function blendEmotionPhysics(a: EmotionPhysics, b: EmotionPhysics, t: number): E
  * - Per-character phase & energy offset so group dancers groove together organically.
  */
 function computeDanceKinematics(tSec: number, personality: ActorPersonality) {
-  const phase = tSec * Math.PI * 1.45 + personality.phaseOffset * 0.55;
-  const amp = 0.88 + (personality.energyScale - 0.85) * 0.42;
+  // ~1.48 s per full left-right groove cycle (~81 BPM) with per-character phase offset
+  const phase = tSec * Math.PI * 1.35 + personality.phaseOffset * 0.55;
+  const amp = 0.9 + (personality.energyScale - 0.85) * 0.36;
+  // Smooth 4-bar musical phrase modulation so dancing evolves organically instead of a rigid 1-bar loop
+  const phrase = 0.5 + 0.5 * Math.sin(phase * 0.25);
 
   const sway = Math.sin(phase);
   const plie = Math.pow(Math.cos(phase), 2);
-  const hipShiftX = sway * 0.12 * amp;
-  const bodyOffsetY = (-0.044 * plie + 0.01 * (1 - plie)) * amp;
-  const torsoTiltZ = (-sway * 0.088 + Math.sin(phase - 0.5) * 0.022) * amp;
+  const hipShiftX = sway * (0.125 + phrase * 0.03) * amp;
+  const bodyOffsetY = (-0.052 * plie + 0.012 * (1 - plie)) * amp;
+  const torsoTiltZ = (-sway * 0.082 + Math.sin(phase - 0.52) * 0.024) * amp;
+  // Subtle 3D body turn into each step so the dancer feels alive and three-dimensional
+  const danceTurn = Math.sin(phase - 0.35) * 0.22 * amp;
 
-  const liftL = Math.pow(Math.max(0, sway), 1.4);
-  const liftR = Math.pow(Math.max(0, -sway), 1.4);
-  const baseBend = 0.09 + 0.09 * plie;
+  // Alternating grounded step-touch legs (C1 smooth unload on opposite foot, continuous soft knee readiness)
+  const liftL = Math.pow(Math.max(0, sway), 1.45);
+  const liftR = Math.pow(Math.max(0, -sway), 1.45);
+  const baseBend = 0.1 + 0.11 * plie;
 
-  const legLRot = -(baseBend + liftL * 0.22) * amp;
-  const kneeLRot = (baseBend * 1.15 + liftL * 0.44) * amp;
-  const legRRot = (baseBend + liftR * 0.22) * amp;
-  const kneeRRot = -(baseBend * 1.15 + liftR * 0.44) * amp;
+  const legLRot = -(baseBend + liftL * 0.24) * amp;
+  const kneeLRot = (baseBend * 1.2 + liftL * 0.48) * amp;
+  const legRRot = (baseBend + liftR * 0.24) * amp;
+  const kneeRRot = -(baseBend * 1.2 + liftR * 0.48) * amp;
 
+  // Graceful C∞ opposing arms with musical phrase elevation + silky elbow follow-through
   const armWave = Math.sin(phase - 0.48);
-  const armL = -0.56 - Math.max(0, armWave) * 0.44 + Math.max(0, -armWave) * 0.2;
-  const armR = 0.56 + Math.max(0, -armWave) * 0.44 - Math.max(0, armWave) * 0.2;
+  const armSpan = (0.34 + phrase * 0.12) * amp;
+  const armL = -0.64 - armWave * armSpan - Math.sin(phase * 2 - 0.9) * 0.04;
+  const armR = 0.64 - armWave * armSpan + Math.sin(phase * 2 - 0.9) * 0.04;
 
-  const elbowWave = Math.sin(phase - 1.05);
-  const elbowL = (-0.54 - elbowWave * 0.28) * amp;
-  const elbowR = (0.54 - elbowWave * 0.28) * amp;
-  const headTilt = (sway * 0.055 + Math.sin(phase - 0.78) * 0.03) * amp;
+  const elbowWave = Math.sin(phase - 1.08);
+  const elbowL = (-0.56 - elbowWave * 0.32) * amp;
+  const elbowR = (0.56 - elbowWave * 0.32) * amp;
+  const headTilt = (sway * 0.052 + Math.sin(phase - 0.82) * 0.032) * amp;
 
   return {
     hipShiftX,
     bodyOffsetY,
     torsoTiltZ,
+    danceTurn,
     armL,
     elbowL,
     armR,
@@ -2703,8 +2713,9 @@ export function evaluateActorPose(
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
+  const isDancing = state.action === "dance";
   const isUpright = state.action !== "carried" && state.action !== "lying" && state.action !== "sleeping" && state.action !== "collapse" && state.action !== "faceplant" && state.expression !== "dead";
-  const emotionBounce = isUpright && em.bounceAmp > 0 ? Math.abs(Math.sin(pTime * em.bounceFreq)) * em.bounceAmp : 0;
+  const emotionBounce = isUpright && !isDancing && em.bounceAmp > 0 ? Math.abs(Math.sin(pTime * em.bounceFreq)) * em.bounceAmp : 0;
   const emphasisPulse = clamp01(context?.emphasisPulse ?? 0);
   const listenerPulse = clamp01(context?.listenerEmphasisPulse ?? 0);
   const social = context?.social;
@@ -2714,10 +2725,10 @@ export function evaluateActorPose(
   // Natural grounded weight-shift & forward lean matching travel direction (left or right).
   const sprintLean = state.moveMode === "sprint" ? -0.09 * travelDir : 0;
   const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
-  const walkRock = state.moveMode === "walk" ? Math.cos(state.stridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(state.stridePhase) * 0.05 : 0;
+  const walkRock = isDancing ? 0 : state.moveMode === "walk" ? Math.cos(state.stridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(state.stridePhase) * 0.05 : 0;
   const rageFxAmp = state.fx === "rage_glow" ? 0.042 : 0;
-  const rageVib = isUpright && (em.rageVibAmp > 0 || rageFxAmp > 0) ? Math.sin(tSec * 32) * Math.max(em.rageVibAmp, rageFxAmp) : 0;
-  const scareTremor = isUpright && em.tremorAmp > 0 ? Math.sin(tSec * 25.5) * em.tremorAmp : 0;
+  const rageVib = isUpright && !isDancing && (em.rageVibAmp > 0 || rageFxAmp > 0) ? Math.sin(tSec * 32) * Math.max(em.rageVibAmp, rageFxAmp) : 0;
+  const scareTremor = isUpright && !isDancing && em.tremorAmp > 0 ? Math.sin(tSec * 25.5) * em.tremorAmp : 0;
   const emotionTorsoLean = isUpright && state.moveMode !== "sprint" && state.moveMode !== "swim" ? em.torsoLean * reachDir : 0;
   const socialLean = isUpright && social ? social.reactiveLean : 0;
   const torsoTiltZ = lerp(pPrev.torsoTiltZ, pCurr.torsoTiltZ, b) + walkRock + sprintLean + swimLean + emotionTorsoLean + socialLean + rageVib;
@@ -3270,6 +3281,15 @@ export function evaluateActorPose(
       )
     : 0;
 
+  const danceTurnOffset = (state.action === "dance" || state.prevAction === "dance")
+    ? lerp(
+        state.prevAction === "dance" ? computeDanceKinematics(tSec, personality).danceTurn : 0,
+        state.action === "dance" ? computeDanceKinematics(tSec, personality).danceTurn : 0,
+        b,
+      )
+    : 0;
+  const effectiveTurn = Math.max(-1, Math.min(1, state.turn + danceTurnOffset));
+
   return {
     bodyOffsetY,
     hipShiftX: danceHip,
@@ -3301,7 +3321,7 @@ export function evaluateActorPose(
     squashY,
     headLagRot,
     bodyLagY,
-    turn: state.turn,
+    turn: effectiveTurn,
     handR: state.action === "thumbs_up"
       ? "thumbs_up"
       : state.action === "thumbs_down"

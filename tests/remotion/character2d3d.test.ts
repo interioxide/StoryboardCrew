@@ -930,4 +930,30 @@ test("dance action is smooth: valid schema, low-amplitude, no high-frequency jit
   const p1 = evaluateActorPose(st, 0.5, false, undefined, 1, undefined, { actorId: "dancer_woman" });
   const p2 = evaluateActorPose(st, 0.5, false, undefined, 1, undefined, { actorId: "dancer_man" });
   expect(Math.abs(p1.hipShiftX - p2.hipShiftX)).toBeGreaterThan(0.01);
+
+  // Even when dancing with terrified expression + walk choreography, dance stays silky smooth (no 25.5Hz shiver or flat side snap)
+  const terrifiedWalkDance = evaluateActor3d(
+    {
+      role: "citizen",
+      expression: "terrified",
+      action: "dance",
+      prop: "none",
+      position: "center",
+      choreography: [
+        { atPct: 0, x: -1, z: 1, mode: "walk" },
+        { atPct: 1, x: 1, z: 1, mode: "walk" },
+      ],
+    },
+    30,
+    90,
+    30,
+  );
+  expect(resolveCharacterProfileLayout(terrifiedWalkDance.facing, terrifiedWalkDance.moveMode, terrifiedWalkDance.action).isSide).toBe(false);
+  let maxArmStep = 0, prevArmL: number | null = null;
+  for (let i = 0; i < 60; i++) {
+    const pose = evaluateActorPose(terrifiedWalkDance, i / 30, false, undefined, 1, undefined, { actorId: "terrified_dancer" });
+    if (prevArmL !== null) maxArmStep = Math.max(maxArmStep, Math.abs(pose.armLRot - prevArmL));
+    prevArmL = pose.armLRot;
+  }
+  expect(maxArmStep).toBeLessThan(0.09); // zero high-frequency scareTremor jitter on arms
 });
