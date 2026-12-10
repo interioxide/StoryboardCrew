@@ -46,6 +46,7 @@ Each generated role starts with a `## Tool limits` list (read, write, shell, web
 - **Owner render & QA commands:** `npm run setup-render` (one time), `npm run video -- videos/<channel>/<slug>/script.json`, `npm run qa -- videos/<channel>/<slug>`.
 - **Tests & typecheck:** Run `npm test` and `npm run typecheck` before committing (`KOKORO_E2E=1 npm test`, `RENDER_E2E=1 npm test`).
 - **Key directories:** `channels/<id>/` (per channel: `channel.json`, `logo.png`, `style_bible.yaml`, `pronunciation.yaml`; default in `channels/index.json`), `config/` (shared engine: `rig.json`, `expressions.yaml`, `poses.yaml`, `templates.json`), `src/` (`cli/`, `config/`, `script/`, `rig/`, `tts/`, `assets/`, `render/`, `qa/`), `remotion/` (browser-pure React video — **only use `import type` from `src/`**), `assets/` (`LICENSES.csv`, `models/`, `music/`, `sfx/`), `openspec/` (specs and change plans), `videos/<channel>/<slug>/` (git-ignored outputs, one folder per channel id).
+- **Before changing code:** read `docs/ARCHITECTURE.md` (how the code fits together and which files to edit) instead of searching the whole repo.
 - **Detailed docs:** `docs/HOOK_FORMULA.md`, `docs/THUMBNAIL_GUIDE.md`, `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`; history only: `docs/AUDIT.md`, `docs/UPGRADE_PLAN.md`.
 
 ## OpenSpec (planning code changes)

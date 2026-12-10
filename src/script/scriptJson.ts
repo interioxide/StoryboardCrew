@@ -372,7 +372,7 @@ export const DEFAULT_OVERLAYS = "captions-only";
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "painting", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({
@@ -468,6 +468,10 @@ export const SetPiecePartSchema = z.object({
   screenLines: z.array(z.string().max(48)).max(6).optional(),
   /** Optional highlight/banner accent hex color for "screen" parts. */
   screenAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  /** Optional illustrated artwork motif rendered on "painting" parts (church frescoes, museum oil paintings, tapestries, portraits). */
+  paintingMotif: z.enum(["medieval-trial", "portrait", "landscape", "religious", "battle", "maritime"]).optional(),
+  /** Optional medium/surface treatment for "painting" parts (default "fresco"). */
+  paintingStyle: z.enum(["fresco", "oil", "tapestry", "icon"]).optional(),
   /** Optional botanical grain species/condition when shape === "grain-stalk" or "grain-patch". */
   grainStyle: z.enum(["wheat", "rye", "rice", "ergot-rye"]).optional(),
   /** Optional creature state when shape === "crocodile" ("alive" default, "dead" closes eyes & mouth and stills motion). */

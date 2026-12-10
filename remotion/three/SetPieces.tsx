@@ -6,6 +6,7 @@ import { Inked } from "./Inked";
 import { getOrganicTexture } from "./Animals3D";
 import { getCoinTextures } from "./coinTextures";
 import { getSealTexture } from "./sealTextures";
+import { getPaintingTexture } from "./paintingTex";
 import { getScreenTexture } from "./screenTextures";
 import { Shoe3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
@@ -333,6 +334,18 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         : null,
     [part.shape, part.screenMotif, part.color, part.screenAccent, part.emissive, part.text, screenLinesKey, w, h],
   );
+  const paintingTex = useMemo(
+    () =>
+      part.shape === "painting"
+        ? getPaintingTexture(
+            part.paintingMotif ?? "landscape",
+            part.paintingStyle ?? "fresco",
+            part.color,
+            part.text ?? "",
+          )
+        : null,
+    [part.shape, part.paintingMotif, part.paintingStyle, part.color, part.text],
+  );
   const matTex = useMemo(
     () => getProceduralMaterialTex(matKind, part.color),
     [matKind, part.color],
@@ -519,6 +532,27 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
             <planeGeometry args={[w * 0.96, h * 0.94]} />
             {screenTex ? (
               <meshBasicMaterial map={screenTex} toneMapped={false} />
+            ) : (
+              renderMaterial()
+            )}
+          </mesh>
+        </group>
+      )}
+
+      {part.shape === "painting" && (
+        <group>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[w, h, Math.max(0.04, d)]} />
+            <meshStandardMaterial
+              color={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? "#9C7B38" : "#8F8575"}
+              roughness={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? 0.38 : 0.88}
+              metalness={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? 0.45 : 0.04}
+            />
+          </mesh>
+          <mesh position={[0, 0, Math.max(0.04, d) / 2 + 0.005]}>
+            <planeGeometry args={[w * 0.94, h * 0.92]} />
+            {paintingTex ? (
+              <meshStandardMaterial map={paintingTex} roughness={part.paintingStyle === "oil" ? 0.42 : 0.92} metalness={0.02} />
             ) : (
               renderMaterial()
             )}

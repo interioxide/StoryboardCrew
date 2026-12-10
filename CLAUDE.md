@@ -20,4 +20,5 @@ Claude Code entry point for this repository. Canonical standards live in **`AGEN
   - `npm run video -- videos/<channel>/<slug>/script.json`
   - `npm run qa -- videos/<channel>/<slug>`
 - **OpenSpec:** plan larger code changes with `/openspec-propose`, then `/openspec-apply-change` after approval. Not for small fixes or videos. Run the CLI as `npm run -s openspec -- <args>` (see `AGENTS.md`).
+- **Before changing code:** read `docs/ARCHITECTURE.md` (how the code fits together and which files to edit) instead of searching the whole repo.
 - **References:** `AGENTS.md`, `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md`, `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.

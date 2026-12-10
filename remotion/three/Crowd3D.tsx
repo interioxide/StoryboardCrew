@@ -4,6 +4,9 @@ import type { CrowdSpec, SceneEra } from "../../src/script/scriptJson.js";
 import { toonGradient } from "./toon";
 
 /** Per-member organic bob and cheer/wave intensity at time `tSec` (starts at `cheerS`): [lift, armsUp 0..1]. */
+/** Uniform scale bringing 3D crowd figures (~1.66u base) up to match 2D Character2D3D height (~2.06u). */
+export const CROWD_CHARACTER_SCALE = 1.24;
+
 export function crowdMotion(i: number, tSec: number, cheerS: number | undefined): [number, number] {
   const phase = (i * 1.6180339) % (Math.PI * 2);
   const idle = Math.sin(tSec * 1.85 + phase) * 0.015;
@@ -136,11 +139,12 @@ const CrowdBlock: React.FC<{ spec: CrowdSpec; tSec: number; cheerS?: number; era
       const r = Math.floor(i / cols);
       const k = i % cols;
 
-      // Natural organic crowd staggering (never a rigid grid)
-      const jitterX = (hash01(i, 1) - 0.5) * 0.24;
-      const jitterZ = (hash01(i, 2) - 0.5) * 0.22;
-      const baseX = (k - (cols - 1) / 2) * spacing + (r % 2 ? spacing * 0.48 : 0) + jitterX;
-      const z = -r * spacing * 0.92 + jitterZ;
+      // Natural organic crowd staggering (never a rigid grid); keep spacing calibrated in world units under CROWD_CHARACTER_SCALE
+      const localSpacing = Math.max(0.62, spacing / CROWD_CHARACTER_SCALE);
+      const jitterX = (hash01(i, 1) - 0.5) * 0.22;
+      const jitterZ = (hash01(i, 2) - 0.5) * 0.2;
+      const baseX = (k - (cols - 1) / 2) * localSpacing + (r % 2 ? localSpacing * 0.48 : 0) + jitterX;
+      const z = -r * localSpacing * 0.92 + jitterZ;
 
       // Realistic adult height & build variation (~1.58–1.86 u)
       const h = 0.88 + hash01(i, 3) * 0.2;
@@ -553,7 +557,11 @@ const CrowdBlock: React.FC<{ spec: CrowdSpec; tSec: number; cheerS?: number; era
   });
 
   return (
-    <group position={[spec.pos[0], 0, spec.pos[1]]} rotation={[0, spec.rotY ?? 0, 0]}>
+    <group
+      position={[spec.pos[0], 0, spec.pos[1]]}
+      rotation={[0, spec.rotY ?? 0, 0]}
+      scale={[CROWD_CHARACTER_SCALE, CROWD_CHARACTER_SCALE, CROWD_CHARACTER_SCALE]}
+    >
       <instancedMesh ref={shadowRef} args={[SHADOW_GEO, undefined, n]}>
         <meshBasicMaterial color="#0F172A" transparent opacity={0.16} depthWrite={false} />
       </instancedMesh>

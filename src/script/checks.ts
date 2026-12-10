@@ -1016,6 +1016,114 @@ export function sceneWarnings(
         }
       }
     }
+    // Check ground animals against thin vertical bars/posts in setPieces (e.g. cage bars cutting through an animal's head/snout).
+    if ((s.scene3d?.animals?.length ?? 0) > 0 && (s.scene3d?.setPieces?.length ?? 0) > 0) {
+      const FLYING_OR_AQUATIC = new Set(["vulture", "eagle", "hawk", "crow", "owl", "seagull", "pigeon", "fish", "whale", "shark"]);
+      const bars: Array<{ name: string; x: number; z: number; r: number }> = [];
+      for (const sp of s.scene3d?.setPieces ?? []) {
+        const spScale = sp.scale ?? 1;
+        const ry = sp.rotY ?? 0;
+        const c = Math.cos(ry);
+        const sn = Math.sin(ry);
+        for (const pt of sp.parts ?? []) {
+          if (pt.shape !== "cylinder" && pt.shape !== "box") continue;
+          const [sx, sy, sz] = pt.size;
+          if (sx > 0.25 || sz > 0.25 || sy < 0.5) continue;
+          const count = pt.repeat?.count ?? 1;
+          const step = pt.repeat?.step ?? [0, 0, 0];
+          const mirrors = pt.mirrorX ? [1, -1] : [1];
+          for (const mx of mirrors) {
+            for (let k = 0; k < count; k++) {
+              const lx = (pt.pos[0] + step[0] * k) * mx * spScale;
+              const lz = (pt.pos[2] + step[2] * k) * spScale;
+              const wx = sp.pos[0] + lx * c + lz * sn;
+              const wz = sp.pos[2] - lx * sn + lz * c;
+              bars.push({ name: sp.name, x: wx, z: wz, r: Math.max(sx, sz) * 0.5 * spScale });
+            }
+          }
+        }
+      }
+      if (bars.length > 0) {
+        for (const a of s.scene3d?.animals ?? []) {
+          if (FLYING_OR_AQUATIC.has(a.species) || a.pos[1] > 1.5) continue;
+          const sc = a.scale ?? 1;
+          const yaw = a.rotY ?? 0;
+          const fx = Math.sin(yaw);
+          const fz = Math.cos(yaw);
+          const samplePts: Array<[number, number, number]> = [
+            [a.pos[0], a.pos[2], 0.22 * sc],
+            [a.pos[0] + fx * 0.48 * sc, a.pos[2] + fz * 0.48 * sc, 0.26 * sc],
+            [a.pos[0] + fx * 0.72 * sc, a.pos[2] + fz * 0.72 * sc, 0.24 * sc],
+          ];
+          let hitName: string | null = null;
+          for (const bar of bars) {
+            for (const [px, pz, rad] of samplePts) {
+              if (Math.hypot(bar.x - px, bar.z - pz) < rad + bar.r) {
+                hitName = bar.name;
+                break;
+              }
+            }
+            if (hitName) break;
+          }
+          if (hitName) {
+            out.push(`scene ${s.id}: animal "${a.id ?? a.species}" clips vertical bar/post in setPiece "${hitName}" (keep animal head/snout ≥ 0.28u clear of cage bars)`);
+          }
+        }
+      }
+      // Check ground animals against solid ground setPieces (cradles, desks, carts, tables) so bodies/snouts never clip into 3D furniture.
+      {
+        const ENCLOSING_OR_FLAT_RE = /(cage|pen|corral|gallows|scaffold|dais|platform|stage|sidewalk|curb|road|bridge|deck|rug|carpet|floor|mural|banner|flag)/i;
+        for (const a of s.scene3d?.animals ?? []) {
+          if (FLYING_OR_AQUATIC.has(a.species) || a.pos[1] > 1.2) continue;
+          const sc = a.scale ?? 1;
+          const yaw = a.rotY ?? 0;
+          const fx = Math.sin(yaw);
+          const fz = Math.cos(yaw);
+          const checkPts: Array<[number, number, number]> = [
+            [a.pos[0], a.pos[2], 0.28 * sc],
+            [a.pos[0] + fx * 0.78 * sc, a.pos[2] + fz * 0.78 * sc, 0.14 * sc],
+          ];
+          for (const sp of s.scene3d?.setPieces ?? []) {
+            if (ENCLOSING_OR_FLAT_RE.test(sp.name)) continue;
+            if (sp.pos[1] > a.pos[1] + 0.9 * sc) continue;
+            if (checkPts.some(([px, pz, rad]) => footprintHit(sp, px, pz, rad))) {
+              out.push(`scene ${s.id}: animal "${a.id ?? a.species}" collides with solid setPiece "${sp.name}" (space animal body and snout clear of 3D furniture)`);
+              break;
+            }
+          }
+        }
+      }
+      // On vertical 9:16, a CU/ECU focused on a setPiece has a narrow horizontal frame (~0.9u half-width) and crops nearby ground animals off-screen.
+      if (parsed.data.format !== "landscape-16x9") {
+        const allShots = [
+          { shot: s.scene3d?.shot, focusSetPiece: s.scene3d?.focusSetPiece },
+          ...(s.scene3d?.shots ?? []).map(sh => ({ shot: sh.shot, focusSetPiece: sh.focusSetPiece })),
+        ];
+        for (const sh of allShots) {
+          if ((sh.shot === "CU" || sh.shot === "ECU") && sh.focusSetPiece) {
+            const target = (s.scene3d?.setPieces ?? []).find(sp => sp.name === sh.focusSetPiece);
+            if (!target) continue;
+            for (const a of s.scene3d?.animals ?? []) {
+              if (FLYING_OR_AQUATIC.has(a.species) || a.pos[1] > 1.5) continue;
+              const dx = Math.abs(a.pos[0] - target.pos[0]);
+              if (dx > 0.85 && dx < 2.2) {
+                out.push(`scene ${s.id}: ${sh.shot} on "${target.name}" crops nearby animal "${a.id ?? a.species}" (${dx.toFixed(2)}u away horizontally on 9:16); use MS or move the animal within 0.8u so both subjects stay in frame`);
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+    // Floor-grounded furniture/architecture setPieces should sit on y ≈ 0 (not float in midair).
+    {
+      const FLOOR_FURNITURE_RE = /(cradle|crib|dais|gallows|cage|desk|table|bench|hearth|cart|house|keep)/i;
+      for (const sp of s.scene3d?.setPieces ?? []) {
+        if (FLOOR_FURNITURE_RE.test(sp.name) && sp.pos[1] > 0.05) {
+          out.push(`scene ${s.id}: setPiece "${sp.name}" floats at y=${sp.pos[1]} (set pos[1] to 0 so floor furniture rests solidly on the ground)`);
+        }
+      }
+    }
     // A sitting pose needs something to sit on: a chair, armchair, sofa, bed, bench, stool or throne under the character.
     {
       const SITTING = new Set([

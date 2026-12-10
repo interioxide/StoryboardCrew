@@ -59,12 +59,12 @@ Each role is a plain Markdown file in `.claude/agents/`. That's the hand-edited 
 | Role | What it does |
 |---|---|
 | researcher | Finds one specific angle and 5–10 facts, each backed by a page it actually opened |
-| scriptwriter | Writes the hook and narration in the channel's voice, with inline tags for emphasis and pauses, and measures them with the real voice |
+| scriptwriter | Writes the hook and narration in the channel's voice with clear, story-first explanations (framing details, motives, artifacts, and visual anchors), inline tags for emphasis/pauses, and real-voice timing checks |
 | art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets. Later fixes whatever the visual-auditor finds |
 | scene-director | Storyboards the script into shots: 3D worlds, characters, crowds, cameras, readable documents, maps and templates. Runs `validate` and fixes its own errors |
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Audio settings, voice chain, sound-effect placement, music ducking, mastering, licenses |
-| script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, clear storytelling |
+| script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, and meticulous story-clarity ("why" logic, artifact purpose, visual alignment) |
 | visual-auditor | Fact-checks everything on screen (wardrobe, hair, props, sets, locations, map places, flags, era) against `research.md` and sources it opens; also works on videos already made (`/visual-audit videos/<channel>/<slug>`) |
 | publisher | 3 title + thumbnail options, description with sources, hashtags, in the channel's tone and language |
 | qa-reviewer | Runs `npm run qa` and reviews the video like a viewer: hook, dead stretches, loop seam |
@@ -81,7 +81,7 @@ Every video renders through one unified single-pass pipeline (`npm run new-video
 - **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
 - **Cinematic look:** scenes cut with a 5-frame quick dissolve by default, with in-world close-ups of the object being named, documents the camera zooms in on so viewers can read them (scrolls, letters, phone chats, IDs, receipts), computer screens, animated background crowds, slow-motion beats, depth of field, and subtle bloom (kept low so boards and signs stay readable). Tuned per channel in `style_bible.yaml`.
 - **Worlds:** outdoor and indoor sets, plus outer space, underwater, inside the body (`fluid`, `vessel`) and vehicle interiors (car, aircraft, cockpit, train, bus), each with matching props and optional 3D callout labels.
-- **Character acting:** four facing directions (front, left, right, back), seated poses, smooth dancing, and dozens of everyday, work and reaction actions. Furniture is solid: overlapping pieces are pushed apart and tabletop items rest on their surface.
+- **Character acting & 3D collision safety:** four facing directions (front, left, right, back), seated poses, smooth dancing, and dozens of everyday, work and reaction actions. Furniture is solid (overlapping pieces are pushed apart and tabletop items rest on their surface), 3D crowds scale to match 2D character height, and ground animals (including dedicated anatomical canine and porcine rigs) automatically avoid colliding with both standing characters and solid 3D `setPieces`, backed by pre-render validator warnings for cage-bar clipping, solid-object collisions, floating furniture, and `9:16` close-up cropping.
 - **Captions-only overlays:** with `overlays: "captions-only"` (the default for every video; `"full"` is chosen per video), nothing is drawn over the picture except word-by-word captions and the top-right channel watermark; facts live inside the 3D world instead of on title cards.
 - **Endings:** `ending: "outro"` closes on a spoken follow card; `ending: "payoff"` (9:16 only) ends on the last payoff shot with no outro.
 
@@ -382,7 +382,7 @@ Related presets live next to it:
 | `config/rig.json` | the 2D character rig (check with `npm run validate-rig`) |
 | `channels/<id>/pronunciation.yaml` | how the voice should say names and tricky words |
 
-More detail: `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md` (inline script tags), `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.
+How the code fits together: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). More detail: `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md` (inline script tags), `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.
 
 ## Using it with your AI tool
 
@@ -648,7 +648,7 @@ assets/                              LICENSES.csv, models/, music/, sfx/
 openspec/                            specs and plans for code changes
 tests/                               vitest suite + fixtures
 videos/<channel>/<slug>/             one folder per video, filed by channel (not committed by default)
-docs/                                style, script syntax, hook formula, angle and thumbnail guides, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
+docs/                                ARCHITECTURE.md (how the code fits together), style, script syntax, hook formula, angle and thumbnail guides, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
 ```
 
 ## Tips

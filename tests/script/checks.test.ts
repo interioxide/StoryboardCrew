@@ -518,3 +518,100 @@ test("sceneWarnings flags WIDE shots inside indoor rooms and allows WIDE outdoor
   const outdoorWarns = sceneWarnings(outdoorWide);
   expect(outdoorWarns.some((w: string) => /WIDE inside an indoor room/i.test(w))).toBe(false);
 });
+
+test("sceneWarnings flags ground animals clipping vertical cage bars/posts in setPieces", () => {
+  const clipped = okJson();
+  clipped.scenes[1].scene3d = {
+    ...(clipped.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    setPieces: [
+      {
+        name: "prison_cage",
+        pos: [0, 0, 0],
+        parts: [
+          { shape: "cylinder", size: [0.04, 1.4, 0.04], pos: [0, 0.7, 0.6], color: "#3A3D42", material: "metal" },
+        ],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0, 0, 0.15], rotY: 0, scale: 1.0, color: "#7A6A5E" },
+    ],
+  };
+  expect(sceneWarnings(clipped).some((w: string) => /clips vertical bar\/post/i.test(w))).toBe(true);
+
+  const clear = okJson();
+  clear.scenes[1].scene3d = {
+    ...(clear.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    setPieces: [
+      {
+        name: "prison_cage",
+        pos: [0, 0, 0],
+        parts: [
+          { shape: "cylinder", size: [0.04, 1.4, 0.04], pos: [-0.65, 0.7, 0.75], color: "#3A3D42", material: "metal" },
+          { shape: "cylinder", size: [0.04, 1.4, 0.04], pos: [0.65, 0.7, 0.75], color: "#3A3D42", material: "metal" },
+        ],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0, 0, -0.05], rotY: 0, scale: 0.95, color: "#7A6A5E" },
+    ],
+  };
+  expect(sceneWarnings(clear).some((w: string) => /clips vertical bar\/post/i.test(w))).toBe(false);
+});
+
+test("sceneWarnings flags floating floor furniture and 9:16 CU cropping nearby animals", () => {
+  const bad = okJson();
+  bad.scenes[1].scene3d = {
+    ...(bad.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "CU", setPieces: [], props: [] }),
+    shot: "CU",
+    focusSetPiece: "oak_cradle",
+    setPieces: [
+      {
+        name: "oak_cradle",
+        pos: [-0.25, 0.2, 0.45],
+        parts: [{ shape: "rounded-box", size: [0.7, 0.4, 0.8], pos: [0, 0.2, 0], color: "#5C4332", material: "wood" }],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0.95, 0, 0.45], rotY: -1.5, scale: 1.0, color: "#7A6A5E" },
+    ],
+  };
+  const warns = sceneWarnings(bad);
+  expect(warns.some((w: string) => /floats at y=/i.test(w))).toBe(true);
+  expect(warns.some((w: string) => /crops nearby animal/i.test(w))).toBe(true);
+});
+
+test("sceneWarnings flags ground animal snout/body colliding with solid 3D setPiece", () => {
+  const colliding = okJson();
+  colliding.scenes[1].scene3d = {
+    ...(colliding.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    shot: "MS",
+    setPieces: [
+      {
+        name: "oak_cradle",
+        pos: [-0.34, 0, -0.35],
+        parts: [{ shape: "rounded-box", size: [0.84, 0.45, 0.84], pos: [0, 0.22, 0], color: "#5C4332", material: "wood" }],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0.34, 0, -0.15], rotY: -1.35, scale: 0.96, color: "#7A6A5E" },
+    ],
+  };
+  expect(sceneWarnings(colliding).some((w: string) => /collides with solid setPiece "oak_cradle"/i.test(w))).toBe(true);
+
+  const clear = okJson();
+  clear.scenes[1].scene3d = {
+    ...(clear.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    shot: "MS",
+    setPieces: [
+      {
+        name: "oak_cradle",
+        pos: [-0.62, 0, -0.35],
+        parts: [{ shape: "rounded-box", size: [0.84, 0.45, 0.84], pos: [0, 0.22, 0], color: "#5C4332", material: "wood" }],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0.76, 0, -0.22], rotY: -1.45, scale: 0.88, color: "#7A6A5E" },
+    ],
+  };
+  expect(sceneWarnings(clear).some((w: string) => /collides with solid setPiece/i.test(w))).toBe(false);
+});

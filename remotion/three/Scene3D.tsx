@@ -12,6 +12,7 @@ import { screenDiveBlurPx } from "../lib/screenMotion";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
+import { extractSolidSetPieceBoxes } from "../lib/animal3d";
 import { Animals3D } from "./Animals3D";
 import { evaluateAnimal3d } from "../lib/animal3d";
 import { Vfx3D } from "./Vfx3D";
@@ -476,6 +477,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             durationFrames={durationFrames}
             fps={fps}
             characterFootprints={actorStates.map(st => [st.x, st.z] as const)}
+            solidObstacles={extractSolidSetPieceBoxes(snappedSetPieces)}
           />
         )}
         {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} />}

@@ -1,0 +1,149 @@
+# Architecture
+
+How the code fits together, and where to change things. For how to *use* the project, see [`README.md`](../README.md).
+
+## The big picture
+
+The project has two halves. **AI roles** plan a video and write files. **Plain code** turns those files into an MP4. No AI runs during a render.
+
+```mermaid
+flowchart LR
+  subgraph plan ["Planning (AI roles)"]
+    R[research.md] --> S[script.md] --> B[style-bible.md] --> J[script.json]
+  end
+  J --> V{validate}
+  C["channels/&lt;id&gt;/"] --> V
+  V --> VO[voice] --> T[word timings] --> P[plan.json]
+  subgraph render ["Rendering (code in src/ and remotion/)"]
+    VO
+    T
+    P --> M[Remotion + Three.js] --> F[FFmpeg]
+  end
+  F --> O["MP4, thumbnail, upload.txt"] --> Q{qa}
+```
+
+Two files hold everything together:
+
+| File | What it is | Defined in |
+|---|---|---|
+| `script.json` | What the video **should** show. Written by AI roles; times are word numbers (`atWord`) or scene fractions (`atPct`) | `src/script/scriptJson.ts` (Zod schema) |
+| `render/plan.json` | What the renderer **will** draw. Made by code; scenes have exact frames | `RenderPlan` in `src/render/types.ts` |
+
+## Folders
+
+| Folder | Job | Runs in |
+|---|---|---|
+| `src/cli/` | One file per `npm run` command. Start reading here | Node |
+| `src/script/` | The `script.json` schema, `script.md` parser and every `validate` rule | Node |
+| `src/config/` | Loads channels, style bibles and templates | Node |
+| `src/tts/` | Voice engines (Kokoro, Edge TTS, ElevenLabs) and pronunciation | Node |
+| `src/render/` | The render steps: voice, timings, plan, sound effects, FFmpeg | Node |
+| `src/qa/` | Checks on the finished video | Node |
+| `src/agents/` | Builds the Antigravity and Codex copies of the roles | Node |
+| `remotion/` | Draws every frame | Browser |
+| `remotion/lib/` | The maths behind the drawing: poses, cameras, layout, transitions | Browser, and some files in Node |
+| `remotion/three/` | The 3D drawing itself | Browser |
+
+### The boundary between `src/` and `remotion/`
+
+- **`remotion/` may only `import type` from `src/`.** It runs in a browser, where Node code can't load.
+- **`src/` may import from `remotion/lib/`,** so checks and rendering share one set of maths. For example, `validate` predicts furniture overlaps with the same `remotion/lib/dressing.ts` the renderer uses.
+- So the `remotion/lib/` files that `src/` uses (`actor3d`, `camera`, `camera3d`, `cashStack`, `docReveal`, `dressing`, `geoMap`, `poses`) must stay free of React and browser code.
+
+## How a video renders
+
+`npm run video` runs `src/cli/video.ts`, which goes through six steps:
+
+| Step | What happens | Main file |
+|---|---|---|
+| 1. check | The same rules as `npm run validate` | `src/cli/validate.ts`, `src/script/checks.ts` |
+| 2. voice | One recording per scene, reused while the text and voice are unchanged | `src/render/voice.ts` |
+| 3. timings | whisper.cpp finds when each word is spoken | `src/render/timings.ts`, `src/render/align.ts` |
+| 4. plan | Turns words into frames; sets scene lengths, captions, sound effects and music | `src/render/plan.ts` |
+| 5. render | Remotion draws the plan | `src/render/remotion.ts` → `remotion/Root.tsx` |
+| 6. finish | Loudness, output checks and `upload.txt` | `src/render/finish.ts` |
+
+**All timing decisions belong in step 4,** never in the drawing code.
+
+`npm run check-scenes` is the quick version: it estimates word timings without recording a voice, then draws still pictures of each scene.
+
+## How a frame is drawn
+
+`remotion/Short.tsx` places each scene on the timeline. A scene draws **one** of three pictures:
+
+| The scene has | Drawn by |
+|---|---|
+| `scene3d` (most scenes) | `remotion/three/Scene3D.tsx` |
+| `geoMap` | `remotion/maps/GeoMap.tsx` |
+| neither | a template from `remotion/templates/` with 2D characters |
+
+Captions, the logo, transitions and film grain go on top.
+
+### Inside a 3D scene
+
+For every frame, `Scene3D.tsx`:
+
+1. **Lays out the set:** separates overlapping furniture (`remotion/lib/dressing.ts`) and puts items on tabletops.
+2. **Places the characters:** works out where each one is (`evaluateActor3d`) and keeps them out of solid objects (`remotion/lib/obstacles3d.ts`).
+3. **Aims the camera:** picks the current shot (`activeShot`) and works out its position (`camera3dPose`), both in `remotion/lib/camera3d.ts`.
+4. **Draws the world:** environment, props, set pieces, animals, dressing, lights, crowd and effects.
+5. **Draws the characters:** `remotion/three/Character2D3D.tsx`, posed by `evaluateActorPose`.
+6. **Finishes the picture:** focus blur, bloom, colour grade, callouts and vignette.
+
+### Two rules for drawing code
+
+- **Work everything out from the frame number.** Remotion can draw frames in any order, so never use `Math.random()`, the clock or values remembered from an earlier frame. For variety, use a hash of an id, as `actorPersonality` does.
+- **Use the right clock.** `worldFrame` slows down in slow motion (people, props, animals). `sceneFrame` doesn't (the camera).
+
+## Where to change things
+
+Most additions follow the same path: **add it to the schema → draw it → check it → tell the roles.** The last step is `.claude/agents/scene-director.md`, then `npm run sync-agents`. If a role doesn't know about something, it never gets used.
+
+| To add or change | Schema, in `src/script/scriptJson.ts` | Then edit |
+|---|---|---|
+| Character action | `ActorActionSchema` | `postureForAction` in `remotion/lib/actor3d.ts`. Sitting actions also go in `SEATED_ACTIONS` there and in the two seated lists in `src/script/checks.ts` |
+| Facial expression | `ActorExpressionSchema` | `faceFor` and `emotionPhysics` in `remotion/lib/actor3d.ts`; script tags in `src/script/tags.ts` and `config/expressions.yaml` |
+| Face effect (sweat, tears) | `CharacterFxSchema` | `remotion/three/FaceFx3D.tsx` |
+| Clothing or held item | `CharacterAppearanceSchema` | `remotion/three/CharacterAppearanceLayers.tsx` |
+| Prop | `Prop3dSchema` | `remotion/three/Props3D.tsx`; its solid size in `PROP_FOOTPRINT` (`remotion/lib/obstacles3d.ts`) |
+| Set-piece shape | `SET_PIECE_SHAPES` | `remotion/three/SetPieces.tsx` |
+| Furniture or dressing | `DRESSING_KINDS` | `remotion/three/dressing/index.tsx`; its size in `remotion/lib/dressing.ts` |
+| Animal | `ANIMAL_SPECIES`, `ANIMAL_BEHAVIORS` | look in `remotion/three/Animals3D.tsx`, movement in `remotion/lib/animal3d.ts` |
+| Crowd behaviour | `CrowdSchema` | `remotion/three/Crowd3D.tsx` |
+| Camera move | `Camera3dSchema` | `camera3dPose` in `remotion/lib/camera3d.ts`; if it follows a character, `ACTOR_AWARE_CAMERAS` in `remotion/three/Scene3D.tsx`; its sound in `src/render/sfx.ts` |
+| World, ground or weather | `EnclosureModuleSchema`, `GroundModuleSchema`, `WeatherModuleSchema` | `remotion/three/Environments.tsx` |
+| Lighting mood | `lighting` in `Scene3dSchema` | `remotion/lib/lighting.ts` |
+| Explosion, fire and other effects | `VFX_3D_KINDS` | `remotion/three/Vfx3D.tsx` |
+| Readable document | `DocRevealSchema` | `remotion/lib/docReveal.ts` (timing), `remotion/lib/docTexture.ts` (the page), `remotion/three/Document3D.tsx` (3D) |
+| Scene transition | `transition` in `SceneSchema` | `ScenePlan` in `src/render/types.ts`, `remotion/lib/transitions.ts`, `remotion/fx/FxOverlay.tsx` |
+
+Objects that only existed in some eras also need a rule in `src/script/era.ts`.
+
+| To change | Edit |
+|---|---|
+| A `validate` rule | `src/script/checks.ts`: `checkScriptJson` blocks a render, `sceneWarnings` only warns |
+| A QA check | `src/qa/validate.ts` |
+| A colour, speed, size or volume | `channels/<id>/style_bible.yaml` |
+| A new style setting | `src/config/styleBibleTypes.ts`, its fallback in `remotion/lib/styleBible.ts`, then each channel's `style_bible.yaml` |
+| A template | `config/templates.json`, `remotion/templates/index.ts`, `src/render/templateProps.ts` |
+| A sound effect | `src/render/sfx.ts` and `src/render/types.ts` |
+| A voice engine | `src/tts/synthesize.ts` and `src/config/channel.ts` |
+| What an AI role does | `.claude/agents/<role>.md`, then `npm run sync-agents` |
+| The order of the roles | `.agents/skills/make-video/SKILL.md` |
+
+## What gets cached
+
+| What | Where | Redone when |
+|---|---|---|
+| Voice recordings | `videos/<channel>/<slug>/render/` | the narration or voice changes, or with `--force` |
+| Word timings | `render/timings.json` in the video's folder | the recording or narration changes, or with `--force` |
+| Hook measurements | `.cache/measure.json` | the text or voice changes |
+| whisper.cpp and sound effects | `.cache/` | deleted (run `npm run setup-render`) |
+
+`render/plan.json` is rewritten on every render, so never edit it by hand.
+
+## Tests
+
+`tests/` mirrors the code folders. Most tests check the maths in `remotion/lib/` and the rules in `src/script/` without rendering, so `npm test` takes seconds. Real renders run only with `RENDER_E2E=1 npm test`, and real voices with `KOKORO_E2E=1 npm test`.
+
+`tests/agents/` fails when a generated role copy is out of date, or when a file named in this document no longer exists.

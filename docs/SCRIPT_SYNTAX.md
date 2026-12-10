@@ -179,9 +179,10 @@ Use the real shape instead of building it from boxes; validation rejects crude s
 | Grain | `grain-stalk`, `grain-patch` (`grainStyle`: `wheat`, `rye`, `rice`, `ergot-rye`) | `grain-field` |
 | Crocodile | `crocodile` (`creatureState`: `alive`, `resting`, `dead`), `crocodile-skeleton` | `crocodile`, `crocodile-skeleton` |
 | Computer screen | `screen` (`screenMotif`: `generic`, `terminal`, `email`, `alert`, `code`; up to 6 `screenLines`; `screenAccent`) | |
+| Painting / Fresco | `painting` (`paintingMotif`: `medieval-trial`, `portrait`, `landscape`, `religious`, `battle`, `maritime`; `paintingStyle`: `fresco`, `oil`, `tapestry`, `icon`; optional `text` ribbon) | |
 | Desk | | `desk` (`deskStyle`: `executive`, `modern-table`, `study`, `conference`; `hasComputer`, vintage on) |
 
-**Dogs and other animals** (`scene3d.animals`) also take `earStyle`, `collarColor`, `snoutState` (`intact`, `injured`, `healed`), and the behaviours `leap` and `lie_rest`.
+**Dogs, pigs and other animals** (`scene3d.animals`) also take `earStyle`, `collarColor`, `snoutState` (`intact`, `injured`, `healed`), and the behaviours `leap` and `lie_rest`. Dedicated anatomical rigs render canines (`dog`, `wolf`) and pigs (`pig` — sculpted snout/nasal disc, forward-drooping ears, bristly dorsal ridge, cloven trotters, and expressive sclera/pupil eyes). At render time, ground animals automatically keep clear of both standing characters and solid ground `setPieces` (cradles, desks, carts, tables — excluding open cages/platforms/flat rugs). `npm run validate` also warns when an animal clips a vertical cage bar/post or solid `setPiece`, when a `9:16` `CU`/`ECU` on a `setPiece` crops a nearby ground animal off-screen, or when floor furniture floats above `y = 0`.
 
 ### Physical set layout (`dressing`)
 
@@ -229,4 +230,4 @@ Up to 4 `{ "atWord", "who": "extras"|"all", "action"?, "expression"?, "fx"?, "lo
 
 ### Crowds (`scene3d.crowd`)
 
-Up to 3 `{ "pos": [x, z], "rows"?: 3, "cols"?: 6, "spacing"?: 0.85, "colors"?, "rotY"?, "behavior"?, "cheerAtWord"? }` blocks of background people. `behavior` is `watch` (default), `cheer`, `dance`, `protest` or `march`; any crowd cheers from `cheerAtWord`.
+Up to 3 `{ "pos": [x, z], "rows"?: 3, "cols"?: 6, "spacing"?: 0.85, "colors"?, "rotY"?, "behavior"?, "cheerAtWord"? }` blocks of background people, scaled (`1.24×`) to match 2D character height (`~2.06u`) while preserving world-space `spacing`. `behavior` is `watch` (default), `cheer`, `dance`, `protest` or `march`; any crowd cheers from `cheerAtWord`.
