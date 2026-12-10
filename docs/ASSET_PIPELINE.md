@@ -6,7 +6,7 @@ Every non-generated asset in this repository **must** be free/open-source (CC0, 
 ```text
 assets/
 ├── LICENSES.csv           # Mandatory license ledger (file,source_url,license,attribution)
-├── characters/            # CC0 base puppet parts & head angles (head_front, head_34L, head_34R)
+├── characters/            # CC0 2D character parts & head angles (head_front, head_34L, head_34R)
 ├── hands/                 # L/R hand swaps (hand_L_open .. hand_R_facepalm)
 ├── props/<era>/           # Era-specific vector props & public-domain cutouts (e.g. props/rome/)
 ├── models/                # CC0 / CC-BY 3D models (.glb, up to 15 MB)

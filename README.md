@@ -13,7 +13,7 @@ Everything is free, open source, and runs locally on a CPU: Kokoro TTS (plus opt
 ```
 you: /make-video "the Great Fire of London"
  │
- ├─ choose channel, voice, story mode (documentary or --fiction), format (9:16 or 16:9), duration, structure, style & names
+ ├─ choose channel, voice, story mode (documentary or --fiction), format (9:16 or 16:9), duration, structure, style, names, sources & overlays
  ├─ researcher        angle candidates + 5–10 facts with opened source URLs + structured visual cues & reference photos
  │                    (you pick the angle; skipped in --fiction mode, where scriptwriter creates story.md)
  ├─ scriptwriter      a measured 1–3 s hook + narration with inline audio/emphasis tags, validated with the real voice
@@ -22,10 +22,12 @@ you: /make-video "the Great Fire of London"
  ├─ ⏸  YOU APPROVE THE SCRIPT  (or ask for changes; it revises and asks again)
  │
  ├─ art-director      locks 60-30-10 palette, lighting arc, modular 3D location blueprints & slot-by-slot character sheets
- ├─ scene-director    builds modular scene3d worlds, setPieces, 3D vfx, character choreography, cameras, shots & geoMap beats
+ ├─ scene-director    builds modular scene3d worlds, setPieces, 3D vfx, character choreography, cameras, shots & geoMap beats,
+ │                    then validates them and fixes its own errors
  ├─ visual-auditor    fact-checks wardrobe, hair, props, sets, locations, flags, era & VFX (auto-triggers art-director fixes)
  ├─ scene-reviewer    renders and inspects a midpoint contact sheet of every scene against its spoken line
  ├─ publisher         writes 3 title + thumbnail options, description with sources, and hashtags (you pick the title)
+ ├─ audio-engineer    checks audio settings, sound-effect cues and music licenses
  └─ validate          validates schema, timing, era accuracy & staging, routing any issues back to the right agent
  │
  ▼
@@ -58,10 +60,10 @@ Each role is a plain Markdown file in `.claude/agents/`. That's the hand-edited 
 |---|---|
 | researcher | Finds one specific angle and 5–10 facts, each backed by a page it actually opened |
 | scriptwriter | Writes the hook and narration in the channel's voice, with inline tags for emphasis and pauses, and measures them with the real voice |
-| art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets |
-| scene-director | Storyboards the script into shots: 3D worlds, characters, crowds, cameras, readable documents, maps and templates |
+| art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets. Later fixes whatever the visual-auditor finds |
+| scene-director | Storyboards the script into shots: 3D worlds, characters, crowds, cameras, readable documents, maps and templates. Runs `validate` and fixes its own errors |
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
-| audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
+| audio-engineer | Audio settings, voice chain, sound-effect placement, music ducking, mastering, licenses |
 | script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, clear storytelling |
 | visual-auditor | Fact-checks everything on screen (wardrobe, hair, props, sets, locations, map places, flags, era) against `research.md` and sources it opens; also works on videos already made (`/visual-audit videos/<channel>/<slug>`) |
 | publisher | 3 title + thumbnail options, description with sources, hashtags, in the channel's tone and language |
@@ -438,6 +440,13 @@ Read .agents/skills/make-video/SKILL.md and follow it to make a video about the 
 
 It needs to read and write files, run shell commands and search the web.
 
+### Using fewer tokens
+
+- **Start a new session for each video** (in Claude Code, run `/clear`), so old chat isn't carried along.
+- **Ask for small edits.** The roles change only the lines that need it in `script.json` and `style-bible.md`; ask for the same when you request changes yourself.
+- **Keep `script.json` compact.** The scene-director runs `npm run format-script` on every new video; run it yourself on a file that has been spread out again.
+- **Choose the model:** Claude Code's roles use your session's model. Switch with `/model`.
+
 ## Approving the script
 
 The run stops once and shows you the hook, each beat with its sources, the outro, and the measured numbers. Reply:
@@ -549,7 +558,7 @@ The agents run most of these; you can too.
 | `npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>] "<hook text>"` | Speaks the text with that channel's (or voice's) voice and prints its length in seconds. Durations are cached in `.cache/measure.json`, so re-measuring unchanged text is free |
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
-| `npm run validate -- videos/<channel>/<slug>/script.json` | Full checks on the final file against the approved script |
+| `npm run validate -- videos/<channel>/<slug>/script.json` | Full checks against the approved script. Before the publisher adds the upload text, it lists the scene errors plus one `metadata: not written yet` line |
 | `npm run fetch-refs -- videos/<channel>/<slug> [--force]` | Downloads the reference photo of each real person listed under `## Reference images` in `research.md` (Wikipedia page, Commons file or image URL) into `refs/`, so they're drawn from the photo, not from memory. Research time only; the photos are never traced, rendered or committed |
 | `npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet] [--frames 0.15,0.85] [--out <dir>]` | Audits every scene. `--sheet` also makes the review contact sheet (`render/review/sheet.png`); `--frames` picks which moments to still, `--out` where to save them |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |

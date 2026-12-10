@@ -22,7 +22,7 @@ Follow **`.agents/skills/make-video/SKILL.md`** to make a video and **`.agents/s
 | script-auditor | Independent Script Fact, Abbreviation & Clarity Auditor | `.claude/agents/script-auditor.md` |
 | art-director | Art Director + Character Designer (`style-bible.md`, 3D mood & 2D character sheets) | `.claude/agents/art-director.md` |
 | scene-director | Storyboard & Three.js 3D/2D Choreography Director (`scene3d` + `geoMap`) | `.claude/agents/scene-director.md` |
-| audio-engineer | TTS Profile, Pronunciation, Voice Chain, SFX, Music & Mastering | `.claude/agents/audio-engineer.md` |
+| audio-engineer | TTS Profile, Voice Chain, SFX, Music & Mastering | `.claude/agents/audio-engineer.md` |
 | visual-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags; new or already-made videos) | `.claude/agents/visual-auditor.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` |
 | qa-reviewer | Automated QA Runner & Viewer-Eye Critic (reports only) | `.claude/agents/qa-reviewer.md` |
