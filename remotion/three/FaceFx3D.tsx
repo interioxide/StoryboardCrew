@@ -1,7 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
-import { tearEyePositions, type FaceFxProfile } from "../lib/actor3d";
+import { eyeGlintPosition, tearEyePositions, type FaceFxProfile } from "../lib/actor3d";
 
 const INK = "#1D1D1F";
 const Z = 0.06;
@@ -593,13 +593,18 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & Fac
         </mesh>
       );
     }
-    case "blush":
+    case "blush": {
+      if (isBack) return null;
+      if (isSide) {
+        return <Blob pos={[faceShiftX - Math.sign(faceShiftX || 1) * 0.04, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.2, 0.7]} />;
+      }
       return (
         <>
-          <Blob pos={[-0.24, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.4, 0.7]} />
-          <Blob pos={[0.24, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.4, 0.7]} />
+          <Blob pos={[faceShiftX - 0.24, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.4, 0.7]} />
+          <Blob pos={[faceShiftX + 0.24, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.4, 0.7]} />
         </>
       );
+    }
     case "face_flush": {
       // Placed at z = 0.011 directly on the skin (behind eyes, nose, mouth, and hair) for realistic rosy warmth.
       const pulse = 0.48 + 0.14 * (0.5 + 0.5 * Math.sin(frame * 0.28));
@@ -640,6 +645,8 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & Fac
     }
     case "rage_glow": {
       // Glowing crimson rage eyes + curved graphic-novel upper-brow shadow behind eyes (RicksClips3000 rage beat).
+      const eyes = tearEyePositions({ faceShiftX, eyeSpacing, isSide, isBack, showLeftEye, showRightEye });
+      if (eyes.length === 0) return null;
       const pulse = 1 + Math.sin(frame * 0.65) * 0.14;
       return (
         <group>
@@ -654,8 +661,8 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & Fac
               depthWrite={false}
             />
           </mesh>
-          {([-0.17, 0.17] as const).map((ex, i) => (
-            <group key={i} position={[ex, 0.45, Z + 0.02]} scale={[pulse, pulse, 1]}>
+          {eyes.map((eye, i) => (
+            <group key={i} position={[eye.x, 0.46, Z + 0.02]} scale={[pulse, pulse, 1]}>
               <mesh>
                 <circleGeometry args={[0.13, 18]} />
                 <meshBasicMaterial color="#EF4444" transparent opacity={0.42} side={THREE.DoubleSide} depthWrite={false} />
@@ -674,12 +681,14 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & Fac
       );
     }
     case "eye_glint": {
-      // Crisp 4-point cyan/white focus or sniper star glint flashing over the character's eye.
+      // Crisp 4-point cyan/white focus or sniper star glint anchored directly on the character's visible eye.
+      const eye = eyeGlintPosition({ faceShiftX, eyeSpacing, isSide, isBack, showLeftEye, showRightEye });
+      if (!eye) return null;
       const cyc = (frame * 0.08) % 1;
       const sc = 0.65 + Math.sin(cyc * Math.PI) * 0.75;
       const rot = Math.sin(frame * 0.14) * 0.18;
       return (
-        <group position={[-0.17, 0.45, Z + 0.018]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
+        <group position={[eye.x, eye.y, Z + 0.018]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
           <mesh>
             <circleGeometry args={[0.14, 16]} />
             <meshBasicMaterial color="#38BDF8" transparent opacity={0.45} side={THREE.DoubleSide} depthWrite={false} />

@@ -439,6 +439,25 @@ test("tearEyePositions aligns crying tears to exact visible eye coordinates acro
   expect(tearEyePositions({ isBack: true })).toEqual([]);
 });
 
+test("eyeGlintPosition anchors eye_glint on the visible eye (never the ear) across front, 3/4, side, and back profiles", async () => {
+  const { eyeGlintPosition } = await import("../../remotion/lib/actor3d.js");
+  // Front profile: left eye at -eyeSpacing
+  expect(eyeGlintPosition({ faceShiftX: 0, eyeSpacing: 0.17, isSide: false, isBack: false })).toEqual({ x: -0.17, y: 0.46 });
+  // Pure side-right profile (facing right): single eye at +faceShiftX (+0.19), never at -0.17 (the ear)
+  const sideRight = eyeGlintPosition({ faceShiftX: 0.19, eyeSpacing: 0.17, isSide: true, isBack: false, showLeftEye: false, showRightEye: true });
+  expect(sideRight).not.toBeNull();
+  expect(sideRight!.x).toBeCloseTo(0.19);
+  expect(sideRight!.y).toBeCloseTo(0.46);
+  // Pure side-left profile: single eye at -0.19
+  const sideLeft = eyeGlintPosition({ faceShiftX: -0.19, eyeSpacing: 0.17, isSide: true, isBack: false, showLeftEye: true, showRightEye: false });
+  expect(sideLeft!.x).toBeCloseTo(-0.19);
+  // 3/4-right profile: leading right eye
+  const right3Q = eyeGlintPosition({ faceShiftX: 0.1, eyeSpacing: 0.16, isSide: false, isBack: false, showLeftEye: true, showRightEye: true });
+  expect(right3Q!.x).toBeCloseTo(0.26);
+  // Back view: hidden
+  expect(eyeGlintPosition({ isBack: true })).toBeNull();
+});
+
 test("gazeOffset performs crisp 2-frame cartoon saccades with steady holds (not linear drift)", async () => {
   const { gazeOffset } = await import("../../remotion/lib/actor3d.js");
   const samples = Array.from({ length: 180 }, (_, f) => gazeOffset([0, 0, 0], "camera", f / 30, "saccade-hero").x);

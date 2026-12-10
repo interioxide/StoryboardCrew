@@ -70,7 +70,7 @@ export type FaceFxProfile = {
   showRightEye?: boolean;
 };
 
-/** Computes exact head-space eye X coordinates for facial FX (tears, eye glints) matching Character2D3D's profile layout. */
+/** Computes exact head-space eye X coordinates for facial FX (tears, rage glow, eye glints) matching Character2D3D's profile layout. */
 export function tearEyePositions(profile: FaceFxProfile = {}): Array<{ x: number; driftDir: -1 | 1 }> {
   if (profile.isBack) return [];
   const shift = profile.faceShiftX ?? 0;
@@ -82,6 +82,16 @@ export function tearEyePositions(profile: FaceFxProfile = {}): Array<{ x: number
   if (profile.showLeftEye !== false) eyes.push({ x: shift - spacing, driftDir: -1 });
   if (profile.showRightEye !== false) eyes.push({ x: shift + spacing, driftDir: 1 });
   return eyes;
+}
+
+/** Computes the exact head-space coordinates for a single-eye FX (`eye_glint`), aligned to the leading visible eye across front, 3/4, and side profiles (null in back view). */
+export function eyeGlintPosition(profile: FaceFxProfile = {}): { x: number; y: number } | null {
+  const eyes = tearEyePositions(profile);
+  if (eyes.length === 0) return null;
+  if (eyes.length === 1) return { x: eyes[0]!.x, y: 0.46 };
+  const shift = profile.faceShiftX ?? 0;
+  const picked = shift > 0 ? eyes[1]! : eyes[0]!;
+  return { x: picked.x, y: 0.46 };
 }
 
 /**
@@ -1226,11 +1236,11 @@ function postureForAction(
       };
     }
     case "arrest": {
-      // Authoritative arrest / badge-or-warrant thrust forward toward target
+      // Authoritative arrest / collar-or-neck reach forward toward target
       const thrust = 0.5 + 0.5 * Math.sin(actionT * 2.1);
       return d > 0
-        ? { bodyOffsetY: -0.02, torsoTiltZ: -0.1, armL: -0.35, elbowL: 0.6, armR: 1.05 + thrust * 0.28, elbowR: 0.35 - thrust * 0.2, headTilt: -0.04 }
-        : { bodyOffsetY: -0.02, torsoTiltZ: 0.1, armL: -1.05 - thrust * 0.28, elbowL: -0.35 + thrust * 0.2, armR: 0.35, elbowR: -0.6, headTilt: 0.04 };
+        ? { bodyOffsetY: -0.02, torsoTiltZ: -0.1, armL: -0.35, elbowL: 0.6, armR: 1.58 + thrust * 0.18, elbowR: 0.32 - thrust * 0.12, headTilt: -0.04 }
+        : { bodyOffsetY: -0.02, torsoTiltZ: 0.1, armL: -1.58 - thrust * 0.18, elbowL: -0.32 + thrust * 0.12, armR: 0.35, elbowR: -0.6, headTilt: 0.04 };
     }
     case "sign_law": {
       // Signing official legislation synced to actionElapsedSec: writing stroke -> triumphant document lift
@@ -3081,8 +3091,11 @@ export function evaluateActorPose(
 
   // Dynamic camera-space arm-reach anti-collision clamp: keeps outstretched arms and held props
   // strictly inside the open midpoint gap between neighboring characters so limbs never penetrate
-  // another character's arm or torso (even when both neighbors reach toward each other at once).
-  if (clearance && state.action !== "carry" && state.action !== "carried" && state.action !== "lying" && state.action !== "sleeping") {
+  // another character's arm or torso (exempting intentional contact/grab actions like carry, arrest, shove, handshake, pat_shoulder, steal_grab).
+  const isContactAction =
+    state.action === "carry" || state.action === "carried" || state.action === "lying" || state.action === "sleeping" ||
+    state.action === "arrest" || state.action === "shove" || state.action === "pat_shoulder" || state.action === "handshake" || state.action === "steal_grab";
+  if (clearance && !isContactAction) {
     const UPPER_LEN = 0.34;
     const LOWER_LEN = 0.38;
     const SHOULDER_HALF = 0.38;
