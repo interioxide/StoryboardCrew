@@ -45,7 +45,7 @@ export const ActorActionSchema = z.enum([
   /** Science, espionage & discovery actions. */
   "binoculars", "telescope_look", "eavesdrop", "pour_flask", "read_map", "steal_grab",
   /** Travel, labor & exploration actions. */
-  "steer_wheel", "ride_mount", "march", "dig_shovel", "climb_ladder", "swim_stroke",
+  "steer_wheel", "ride_mount", "ride_moto", "march", "dig_shovel", "climb_ladder", "swim_stroke",
   /** Social toast, approval/verdict, comedy & high-retention reaction actions. */
   "toast_drink", "thumbs_up", "thumbs_down", "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
 ]);
@@ -98,6 +98,7 @@ export const CharacterAccessorySchema = z.object({
   style: z.enum([
     "necklace", "pendant", "rosary", "medallion", "earrings", "scarf",
     "brooch", "badge", "epaulettes", "wristband", "gloves", "belt-pouch", "satchel",
+    "face-mask",
   ]),
   color: hexColor.optional(),
   accentColor: hexColor.optional(),
@@ -329,7 +330,7 @@ export const Prop3dSchema = z.object({
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
     "train", "bus", "jeepney", "tank",
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
-    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum", "grain-field",
+    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum", "grain-field", "crocodile", "crocodile-skeleton",
     ...BIO_PROP_TYPES,
     ...SPACE_PROP_TYPES,
     ...UNDERWATER_PROP_TYPES,
@@ -371,7 +372,7 @@ export const DEFAULT_OVERLAYS = "captions-only";
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "shoe", "drum", "grain-stalk", "grain-patch",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({
@@ -462,13 +463,15 @@ export const SetPiecePartSchema = z.object({
   /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
   sealSubtitle: z.string().max(24).optional(),
   /** Optional UI layout motif rendered on "screen" parts (computer monitors, wall displays, terminals). */
-  screenMotif: z.enum(["terminal", "email", "alert", "code"]).optional(),
+  screenMotif: z.enum(["generic", "terminal", "email", "alert", "code"]).optional(),
   /** Optional story-specific lines rendered inside a "screen" part (up to 6 crisp lines). */
   screenLines: z.array(z.string().max(48)).max(6).optional(),
   /** Optional highlight/banner accent hex color for "screen" parts. */
   screenAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** Optional botanical grain species/condition when shape === "grain-stalk" or "grain-patch". */
   grainStyle: z.enum(["wheat", "rye", "rice", "ergot-rye"]).optional(),
+  /** Optional creature state when shape === "crocodile" ("alive" default, "dead" closes eyes & mouth and stills motion). */
+  creatureState: z.enum(["alive", "resting", "dead"]).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
   points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
@@ -528,6 +531,7 @@ export const ANIMAL_SPECIES = [
 export const ANIMAL_BEHAVIORS = [
   "soar_circle", "flap_fly", "glide", "dive", "startle_burst", "perch_idle", "peck",
   "idle_breathe", "sniff_eat", "walk", "trot", "gallop", "sit_pant", "bark_howl", "rear_up", "flee",
+  "leap", "lie_rest",
   "swim_cruise", "school_circle", "dart", "breach_jump",
 ] as const;
 
@@ -564,6 +568,12 @@ export const AnimalSpecSchema = z.object({
   flockSpread: z.number().min(0.4).max(6).optional(),
   /** Optional timed mid-scene behavior transitions (e.g. soar_circle -> startle_burst on a narration word). */
   reactions: z.array(AnimalReactionBeatSchema).max(4).optional(),
+  /** Optional snout/muzzle anatomy state (for canine storytelling, e.g. missing upper snout after injury or healed nostrils). */
+  snoutState: z.enum(["intact", "injured", "healed"]).optional(),
+  /** Optional ear shape override (e.g. perked/semi-erect for Aspins & shepherd mixes vs floppy). */
+  earStyle: z.enum(["floppy", "perked", "semi-erect", "rounded", "broad"]).optional(),
+  /** Optional collar or chest harness accent color. */
+  collarColor: hexColor.optional(),
 });
 
 const worldVec3 = z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(16), z.number().min(-20).max(20)]);

@@ -1,6 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
+import { tearEyePositions, type FaceFxProfile } from "../lib/actor3d";
 
 const INK = "#1D1D1F";
 const Z = 0.06;
@@ -568,7 +569,16 @@ export function musicalNoteTexture(variant: "eighth" | "beamed", color: string):
 }
 
 /** Cartoon face/head effects in head space (head centre at y 0.42, radius ~0.42). */
-export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({ fx, frame }) => {
+export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & FaceFxProfile> = ({
+  fx,
+  frame,
+  faceShiftX = 0,
+  eyeSpacing = 0.17,
+  isSide = false,
+  isBack = false,
+  showLeftEye = true,
+  showRightEye = true,
+}) => {
   if (!fx) return null;
   const bob = Math.sin(frame * 0.25) * 0.03;
   switch (fx) {
@@ -738,48 +748,49 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
       );
     }
     case "tears": {
-      // Animated glossy cartoon teardrops streaming down both cheeks (staggered 2 drops per eye + watery lower-lid pool)
-      const drops = [
-        { side: -1, phase: 0.0, size: 0.14 },
-        { side: -1, phase: 0.52, size: 0.115 },
-        { side: 1, phase: 0.22, size: 0.14 },
-        { side: 1, phase: 0.74, size: 0.115 },
+      // Animated glossy cartoon teardrops anchored directly under each visible eye across front, 3/4, and side profiles
+      const eyes = tearEyePositions({ faceShiftX, eyeSpacing, isSide, isBack, showLeftEye, showRightEye });
+      if (eyes.length === 0) return null;
+      const dropOffsets = [
+        { phase: 0.0, size: 0.125 },
+        { phase: 0.52, size: 0.105 },
       ];
       return (
         <group position={[0, 0, Z + 0.012]}>
-          {/* Glistening tear pools along lower eyelids */}
-          <mesh position={[-0.17, 0.39, 0]}>
-            <planeGeometry args={[0.11, 0.032]} />
-            <meshBasicMaterial color="#BAE6FD" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          <mesh position={[0.17, 0.39, 0]}>
-            <planeGeometry args={[0.11, 0.032]} />
-            <meshBasicMaterial color="#BAE6FD" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          {/* Streaming cartoon teardrops */}
-          {drops.map((d, i) => {
-            const cycle = ((frame * 0.038 + d.phase) % 1);
-            const x = d.side * (0.175 + Math.sin(cycle * Math.PI) * 0.025);
-            const y = 0.38 - cycle * 0.34;
-            const op = cycle < 0.12 ? cycle / 0.12 : cycle > 0.78 ? (1 - cycle) / 0.22 : 1;
-            const stretchY = 1 + Math.sin(cycle * Math.PI) * 0.16;
-            return (
-              <mesh
-                key={i}
-                position={[x, y, 0.004 + i * 0.001]}
-                scale={[1 / Math.sqrt(stretchY), stretchY, 1]}
-              >
-                <planeGeometry args={[d.size, d.size * 1.2]} />
-                <meshBasicMaterial
-                  map={sweatDropTexture()}
-                  transparent
-                  opacity={Math.max(0, Math.min(1, op))}
-                  side={THREE.DoubleSide}
-                  depthWrite={false}
-                />
-              </mesh>
-            );
-          })}
+          {/* Glistening tear pools directly along each visible lower eyelid */}
+          {eyes.map((eye, ei) => (
+            <mesh key={`pool-${ei}`} position={[eye.x, 0.39, 0]}>
+              <planeGeometry args={[isSide ? 0.085 : 0.105, 0.028]} />
+              <meshBasicMaterial color="#BAE6FD" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
+            </mesh>
+          ))}
+          {/* Streaming cartoon teardrops aligned directly beneath each eye */}
+          {eyes.flatMap((eye, ei) =>
+            dropOffsets.map((d, di) => {
+              const idx = ei * 2 + di;
+              const cycle = ((frame * 0.038 + d.phase + ei * 0.22) % 1);
+              const x = eye.x + eye.driftDir * Math.sin(cycle * Math.PI) * 0.018;
+              const y = 0.38 - cycle * 0.30;
+              const op = cycle < 0.12 ? cycle / 0.12 : cycle > 0.78 ? (1 - cycle) / 0.22 : 1;
+              const stretchY = 1 + Math.sin(cycle * Math.PI) * 0.16;
+              return (
+                <mesh
+                  key={idx}
+                  position={[x, y, 0.004 + idx * 0.001]}
+                  scale={[1 / Math.sqrt(stretchY), stretchY, 1]}
+                >
+                  <planeGeometry args={[d.size, d.size * 1.2]} />
+                  <meshBasicMaterial
+                    map={sweatDropTexture()}
+                    transparent
+                    opacity={Math.max(0, Math.min(1, op))}
+                    side={THREE.DoubleSide}
+                    depthWrite={false}
+                  />
+                </mesh>
+              );
+            }),
+          )}
         </group>
       );
     }

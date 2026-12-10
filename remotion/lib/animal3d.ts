@@ -121,7 +121,7 @@ export const ANIMAL_PRESETS: Record<AnimalSpecies, AnimalPreset> = {
     color: "#8C5A34",
     secondaryColor: "#D8BE98",
     beakOrSnoutColor: "#4A2E1A",
-    defaultScale: 0.85,
+    defaultScale: 0.98,
     cadenceHz: 2.2,
     earStyle: "floppy",
     tailStyle: "bushy",
@@ -404,9 +404,14 @@ export function evaluateAnimal3d(
   let yaw = (spec.rotY ?? 0) + (memberOffset?.rotYOffset ?? 0);
   let roll = 0;
 
-  // Natural periodic eye blink (~every 3.6s, brief 0.14s close)
+  // Natural periodic eye blink (~every 3.6s, brief 0.14s close); softly closed during lie_rest
   const blinkCycle = ((tSec + phase * 0.7) % 3.6) / 3.6;
-  const eyeScaleY = blinkCycle > 0.94 ? Math.max(0.08, Math.abs((blinkCycle - 0.97) / 0.03)) : 1;
+  const eyeScaleY =
+    behavior === "lie_rest"
+      ? 0.12
+      : blinkCycle > 0.94
+        ? Math.max(0.08, Math.abs((blinkCycle - 0.97) / 0.03))
+        : 1;
   const breathScaleY = 1 + Math.sin(tSec * 2.4 + phase) * 0.028;
 
   // Defaults
@@ -571,6 +576,32 @@ export function evaluateAnimal3d(
       legFR = -lift * 0.62 - Math.sin(tSec * 7) * 0.18;
       neckPitch = lift * 0.22;
       y += lift * 0.18;
+    } else if (behavior === "leap") {
+      // Heroic mid-air forward leap along a bounded parabolic arc (never runs off-screen)
+      const u = Math.min(1, elapsedSec * 0.95 * speed);
+      const arc = 4 * u * (1 - u);
+      y += arc * 0.52;
+      torsoPitch = -(1 - 2 * u) * 0.36;
+      legFL = -0.95 - arc * 0.22;
+      legFR = -0.82 - arc * 0.22;
+      legRL = 0.85 + arc * 0.2;
+      legRR = 0.78 + arc * 0.2;
+      neckPitch = -0.18 + u * 0.25;
+      earFlop = -0.28;
+      tailWag = Math.sin(tSec * 9 + phase) * 0.14;
+      x += Math.sin(yaw) * u * 0.95;
+      z += Math.cos(yaw) * u * 0.95;
+    } else if (behavior === "lie_rest") {
+      // Peaceful resting / anesthetized posture: legs folded, head relaxed, eyes softly closed
+      torsoPitch = 0.04;
+      legFL = -1.28;
+      legFR = -1.2;
+      legRL = 1.25;
+      legRR = 1.25;
+      neckPitch = 0.22 + Math.sin(tSec * 1.1 + phase) * 0.03;
+      headNod = 0.08;
+      earFlop = 0.14;
+      tailWag = Math.sin(tSec * 1.2 + phase) * 0.04;
     } else {
       // idle_breathe
       neckPitch = Math.sin(tSec * 1.1 + phase) * 0.08;

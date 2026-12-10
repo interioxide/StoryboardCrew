@@ -409,6 +409,36 @@ test("seeded actorPersonality eliminates clone lockstep between identical charac
   expect(poseA.torsoTiltZ !== poseB.torsoTiltZ || poseA.headTiltZ !== poseB.headTiltZ).toBe(true);
 });
 
+test("resolveCharacterProfileLayout keeps both arms in front of the torso during side/3-quarter clapping", async () => {
+  const { resolveCharacterProfileLayout } = await import("../../remotion/lib/actor3d.js");
+  for (const facing of ["left", "right"] as const) {
+    const threeQ = resolveCharacterProfileLayout(facing, "stand", "clap");
+    expect(threeQ.leftArmZ).toBeGreaterThan(0);
+    expect(threeQ.rightArmZ).toBeGreaterThan(0);
+    const side = resolveCharacterProfileLayout(facing, "walk", "clap");
+    expect(side.leftArmZ).toBeGreaterThan(0);
+    expect(side.rightArmZ).toBeGreaterThan(0);
+    const moto = resolveCharacterProfileLayout(facing, "stand", "ride_moto");
+    expect(moto.isSide).toBe(true);
+    expect(moto.hideFarLeg).toBe(true);
+    expect(moto.leftArmZ).toBeGreaterThan(0);
+    expect(moto.rightArmZ).toBeGreaterThan(0);
+  }
+});
+
+test("tearEyePositions aligns crying tears to exact visible eye coordinates across front, 3/4, side, and back profiles", async () => {
+  const { tearEyePositions } = await import("../../remotion/lib/actor3d.js");
+  // 3/4 left profile: both eyes shifted left by faceShiftX (-0.10)
+  const left3Q = tearEyePositions({ faceShiftX: -0.1, eyeSpacing: 0.16, isSide: false, isBack: false, showLeftEye: true, showRightEye: true });
+  expect(left3Q.map(e => Number(e.x.toFixed(2)))).toEqual([-0.26, 0.06]);
+  // Pure side profile: single leading eye at faceShiftX
+  const sideLeft = tearEyePositions({ faceShiftX: -0.19, eyeSpacing: 0.16, isSide: true, isBack: false, showLeftEye: true, showRightEye: false });
+  expect(sideLeft).toHaveLength(1);
+  expect(sideLeft[0]!.x).toBeCloseTo(-0.19);
+  // Back view: no tears rendered on back of head
+  expect(tearEyePositions({ isBack: true })).toEqual([]);
+});
+
 test("gazeOffset performs crisp 2-frame cartoon saccades with steady holds (not linear drift)", async () => {
   const { gazeOffset } = await import("../../remotion/lib/actor3d.js");
   const samples = Array.from({ length: 180 }, (_, f) => gazeOffset([0, 0, 0], "camera", f / 30, "saccade-hero").x);

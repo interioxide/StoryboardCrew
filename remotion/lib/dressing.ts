@@ -54,6 +54,60 @@ export function surfaceHeightAt(items: Pick<DressingItemSpec, "kind" | "pos" | "
   return top;
 }
 
+/** Exact Desk3D tabletop dimensions (matches remotion/three/Desk3D.tsx top slab at y = 1.32). */
+const DESK_PROP_SIZE: readonly [number, number, number] = [2.86, 1.32, 1.34];
+const TABLETOP_DRESSING = new Set<DressingKind>(["desk", "counter", "nightstand"]);
+
+/**
+ * Returns the highest tabletop surface Y covering ground point (x, z) across both `scene3d.props`
+ * (`type === "desk"`, top at `1.32 * scale`) and tabletop `scene3d.dressing` (`desk`, `table`,
+ * `counter`, `nightstand`), or `0` if none covers (x, z).
+ */
+export function tabletopSurfaceAt(
+  props: ReadonlyArray<{ type: string; x: number; y?: number; z: number; rotY?: number; scale?: number }>,
+  dressing: ReadonlyArray<Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">>,
+  x: number,
+  z: number,
+): number {
+  let top = 0;
+  for (const p of props) {
+    if (p.type !== "desk") continue;
+    const [w, h, dd] = DESK_PROP_SIZE;
+    const sc = p.scale ?? 1;
+    const a = -(p.rotY ?? 0);
+    const rx = x - p.x;
+    const rz = z - p.z;
+    const lx = rx * Math.cos(a) + rz * Math.sin(a);
+    const lz = -rx * Math.sin(a) + rz * Math.cos(a);
+    if (Math.abs(lx) <= (w * sc) / 2 && Math.abs(lz) <= (dd * sc) / 2) {
+      top = Math.max(top, (p.y ?? 0) + h * sc);
+    }
+  }
+  for (const d of dressing) {
+    if (!TABLETOP_DRESSING.has(d.kind)) continue;
+    const [w, h, dd] = DRESSING_FOOTPRINT[d.kind];
+    const sc = d.scale ?? 1;
+    const a = -(d.rotY ?? 0);
+    const rx = x - d.pos[0];
+    const rz = z - d.pos[2];
+    const lx = rx * Math.cos(a) + rz * Math.sin(a);
+    const lz = -rx * Math.sin(a) + rz * Math.cos(a);
+    if (Math.abs(lx) <= (w * sc) / 2 && Math.abs(lz) <= (dd * sc) / 2) {
+      top = Math.max(top, d.pos[1] + h * sc);
+    }
+  }
+  return top;
+}
+
+/**
+ * Prevents tabletop objects (monitors, lamps, cash stacks, mugs, etc.) from sinking into a desk/table.
+ * Floor-level items (`y <= 0.35`, e.g. chairs tucked beneath a desk) stay on the floor.
+ */
+export function snapToTabletopY(y: number, surfaceY: number): number {
+  if (surfaceY > 0 && y > 0.35 && y < surfaceY) return surfaceY;
+  return y;
+}
+
 /** Ground footprint of an immovable obstacle (set-piece part, built-in prop) the layout keeps dressing out of. */
 export type FixedFootprint = { name: string; cx: number; cz: number; hx: number; hz: number; rotY: number };
 

@@ -35,7 +35,7 @@
   "limits": {
     "hookSeconds": [1.0, 4.5],
     "narrationMaxSeconds": 58,
-    "words": [75, 150]
+    "words": [70, 120]
   },
   "cta": {
     "commentPrompt": true,

@@ -10,6 +10,7 @@ import { getScreenTexture } from "./screenTextures";
 import { Shoe3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
 import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
+import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
 import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
@@ -322,7 +323,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     () =>
       part.shape === "screen"
         ? getScreenTexture(
-            part.screenMotif ?? "terminal",
+            part.screenMotif ?? "generic",
             part.color,
             part.screenAccent ?? part.emissive ?? "#2A9D8F",
             part.text ?? "",
@@ -339,7 +340,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
   const customGeo = useMemo(() => {
     const bevelOpt = part.bevel
-      ? { bevelEnabled: true, bevelThickness: part.bevel, bevelSize: part.bevel, bevelSegments: 2 }
+      ? { bevelEnabled: true, bevelThickness: part.bevel, bevelSize: part.bevel, bevelSegments: 4 }
       : { bevelEnabled: false };
     if (part.shape === "rounded-box") return makeRoundedBoxGeo(w, h, d, part.bevel ?? 0.08);
     if (part.shape === "wedge") return makeWedgeGeo(w, h, d);
@@ -609,6 +610,14 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
       {part.shape === "grain-patch" && (
         <GrainPatch3D size={[w, h, d]} color={anim.color} grainStyle={part.grainStyle} frame={tSec * 30} />
+      )}
+
+      {part.shape === "crocodile" && (
+        <Crocodile3D size={[w, h, d]} color={anim.color} frame={tSec * 30} creatureState={part.creatureState} />
+      )}
+
+      {part.shape === "crocodile-skeleton" && (
+        <CrocodileSkeleton3D size={[w, h, d]} color={anim.color} />
       )}
     </>
   );

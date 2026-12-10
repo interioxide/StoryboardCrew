@@ -255,7 +255,301 @@ const BirdRig: React.FC<{
   );
 };
 
-/** Articulated 4-legged quadruped rig (pig, dog, horse, cow, sheep, wolf, bear, deer, cat, lion, elephant). */
+/** Realistic articulated canine rig (dog, wolf) with anatomical chest/waist, 2-segment bent legs, breed ear styles, optional harness, and snoutState ("intact" | "injured" | "healed"). */
+const CanineRig: React.FC<{
+  preset: AnimalPreset;
+  spec: AnimalSpec;
+  color: string;
+  secondaryColor: string;
+  kin: AnimalKinematicState;
+}> = ({ preset, spec, color, secondaryColor, kin }) => {
+  const furTex = useMemo(() => getOrganicTexture("fur", color), [color]);
+  const earStyle = spec.earStyle ?? preset.earStyle ?? "floppy";
+  const snoutState = spec.snoutState ?? "intact";
+  const creamFur = "#EDE5D2";
+  const innerEar = "#DFC7B8";
+  const tongueColor = "#D97A82";
+  const legH = 0.48;
+  const isResting = kin.behavior === "lie_rest";
+  const isSitting = kin.behavior === "sit_pant";
+  const bodyY = isResting ? 0.22 : isSitting ? 0.56 : legH + 0.16;
+  const bodyLen = 0.88;
+  const bodyR = 0.21;
+
+  return (
+    <group rotation={[kin.torsoPitch, 0, 0]}>
+      {/* Sculpted Anatomical Canine Torso: deep chest + tapered waist/loin + muscular rump + dorsal saddle */}
+      <group position={[0, bodyY, 0]} scale={[1, kin.breathScaleY, 1]}>
+        <Inked thickness={0.022}>
+          {/* Deep ribcage / chest */}
+          <mesh position={[0, 0.01, 0.22]} scale={[0.92, 1.06, 1.15]} castShadow receiveShadow>
+            <sphereGeometry args={[bodyR, 14, 12]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
+          </mesh>
+          {/* Creamy-white chest ruff */}
+          <mesh position={[0, -0.05, 0.34]} scale={[0.74, 0.88, 0.72]} castShadow>
+            <sphereGeometry args={[bodyR * 0.86, 12, 10]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+          </mesh>
+          {/* Tapered waist / abdomen */}
+          <mesh position={[0, 0.02, -0.04]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[bodyR * 0.86, bodyR * 0.72, 0.42, 12]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
+          </mesh>
+          {/* Muscular hindquarters / pelvis */}
+          <mesh position={[0, 0.01, -0.28]} scale={[0.88, 0.94, 1.05]} castShadow receiveShadow>
+            <sphereGeometry args={[bodyR * 0.9, 14, 12]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
+          </mesh>
+          {/* Distinct dark dorsal saddle patch across the back (Aspin / Shepherd-mix coat) */}
+          <mesh position={[0, bodyR * 0.46, -0.04]} scale={[0.86, 0.56, 1.55]} castShadow>
+            <sphereGeometry args={[bodyR * 0.82, 12, 10]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={secondaryColor} />
+          </mesh>
+          {/* Optional Collar & Chest Harness (e.g. Kabang's crimson harness) */}
+          {spec.collarColor && (
+            <group>
+              <mesh position={[0, 0.04, 0.36]} rotation={[0.55, 0, 0]} castShadow>
+                <torusGeometry args={[bodyR * 0.78, 0.026, 8, 18]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={spec.collarColor} />
+              </mesh>
+              <mesh position={[0, 0.01, 0.14]} rotation={[0, 0, 0]} castShadow>
+                <torusGeometry args={[bodyR * 0.96, 0.024, 8, 18]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={spec.collarColor} />
+              </mesh>
+            </group>
+          )}
+        </Inked>
+      </group>
+
+      {/* 2 Front Legs: muscular shoulder + slender forearm + rounded multi-toe paw */}
+      {([
+        { key: "FL", side: 1, rot: kin.legFL },
+        { key: "FR", side: -1, rot: kin.legFR },
+      ] as const).map(leg => (
+        <group
+          key={leg.key}
+          position={[leg.side * bodyR * 0.58, isResting ? 0.14 : legH, bodyLen * 0.3]}
+          rotation={[leg.rot, 0, 0]}
+        >
+          <Inked thickness={0.016}>
+            {/* Upper shoulder */}
+            <mesh position={[0, -legH * 0.24, 0.01]} rotation={[-0.12, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.068, 0.052, legH * 0.48, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+            </mesh>
+            {/* Slender forearm */}
+            <mesh position={[0, -legH * 0.66, 0.03]} rotation={[0.06, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.048, 0.038, legH * 0.46, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+            </mesh>
+            {/* Rounded canine paw */}
+            <mesh position={[0, -legH * 0.92, 0.065]} scale={[1.0, 0.62, 1.38]} castShadow>
+              <sphereGeometry args={[0.052, 10, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+            </mesh>
+          </Inked>
+        </group>
+      ))}
+
+      {/* 2 Hind Legs: muscular thigh + angled canine hock/shin + rounded hind paw */}
+      {([
+        { key: "RL", side: 1, rot: kin.legRL },
+        { key: "RR", side: -1, rot: kin.legRR },
+      ] as const).map(leg => (
+        <group
+          key={leg.key}
+          position={[leg.side * bodyR * 0.56, isResting ? 0.14 : legH, -bodyLen * 0.32]}
+          rotation={[leg.rot, 0, 0]}
+        >
+          <Inked thickness={0.016}>
+            {/* Muscular upper thigh */}
+            <mesh position={[0, -legH * 0.22, -0.02]} rotation={[0.28, 0, 0]} castShadow>
+              <capsuleGeometry args={[0.068, legH * 0.26, 6, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+            </mesh>
+            {/* Angled lower hock / metatarsus */}
+            <mesh position={[0, -legH * 0.65, -0.05]} rotation={[-0.24, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.046, 0.036, legH * 0.48, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+            </mesh>
+            {/* Rounded hind paw */}
+            <mesh position={[0, -legH * 0.92, 0.01]} scale={[1.0, 0.62, 1.35]} castShadow>
+              <sphereGeometry args={[0.05, 10, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+            </mesh>
+          </Inked>
+        </group>
+      ))}
+
+      {/* Articulated Neck + Sculpted Canine Head + Snout State + Expressive Ears + Amber Eyes */}
+      <group position={[0, bodyY + 0.1, bodyLen * 0.42]} rotation={[kin.neckPitch, 0, 0]}>
+        <group rotation={[kin.headNod, 0, 0]}>
+          <Inked thickness={0.02}>
+            {/* Muscular angled neck */}
+            <mesh position={[0, 0.04, 0.02]} rotation={[0.42, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.105, 0.145, 0.28, 12]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+            </mesh>
+            {/* Sculpted canine cranium */}
+            <mesh position={[0, 0.14, 0.15]} scale={[0.96, 0.92, 1.08]} castShadow>
+              <sphereGeometry args={[0.165, 14, 12]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+            </mesh>
+            {/* Subtle cream lower-jaw cheek blend (sleek canine contour, never puffy) */}
+            {([-1, 1] as const).map(s => (
+              <mesh key={s} position={[s * 0.07, 0.085, 0.175]} scale={[0.62, 0.56, 0.88]}>
+                <sphereGeometry args={[0.072, 10, 8]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+              </mesh>
+            ))}
+
+            {/* Snout / Muzzle State: intact vs injured (missing upper snout) vs healed (closed skin flap + 2 nostrils) */}
+            {snoutState === "intact" && (
+              <group position={[0, 0.095, 0.31]}>
+                {/* Tapered upper canine muzzle bridge */}
+                <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2 + 0.08, 0, 0]} castShadow>
+                  <cylinderGeometry args={[0.056, 0.096, 0.21, 12]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+                </mesh>
+                {/* Cream lower jaw / chin */}
+                <mesh position={[0, -0.045, -0.01]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+                  <cylinderGeometry args={[0.044, 0.075, 0.17, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+                </mesh>
+                {/* Sculpted wet canine nose */}
+                <mesh position={[0, 0.036, 0.105]} scale={[1.18, 0.86, 0.92]}>
+                  <sphereGeometry args={[0.038, 10, 8]} />
+                  <meshBasicMaterial color={INK} />
+                </mesh>
+              </group>
+            )}
+
+            {snoutState === "injured" && (
+              <group position={[0, 0.08, 0.26]}>
+                {/* Missing upper snout: blunt sloped face below eyes with tasteful recessed pink-rose wound plane */}
+                <mesh position={[0, 0.015, 0.02]} scale={[0.92, 0.68, 0.35]}>
+                  <sphereGeometry args={[0.085, 10, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#C46A6A" />
+                </mesh>
+                {/* Exposed protruding lower jaw (upper snout sheared off) */}
+                <mesh position={[0, -0.055, 0.06]} rotation={[Math.PI / 2 + 0.12, 0, 0]} castShadow>
+                  <cylinderGeometry args={[0.044, 0.072, 0.16, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+                </mesh>
+                {/* Soft pink tongue resting on lower jaw */}
+                <mesh position={[0, -0.035, 0.11]} scale={[0.72, 0.32, 1.15]}>
+                  <sphereGeometry args={[0.042, 8, 6]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={tongueColor} />
+                </mesh>
+              </group>
+            )}
+
+            {snoutState === "healed" && (
+              <group position={[0, 0.08, 0.26]}>
+                {/* Missing upper snout: smoothly closed tan-furred skin flap (NO prosthetic snout) */}
+                <mesh position={[0, 0.02, 0.025]} scale={[0.96, 0.76, 0.48]} castShadow>
+                  <sphereGeometry args={[0.092, 12, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+                </mesh>
+                {/* Two permanent open nostrils formed by UC Davis surgeons */}
+                {([-0.034, 0.034] as const).map((nx, i) => (
+                  <mesh key={i} position={[nx, 0.028, 0.066]} scale={[0.85, 1.15, 0.5]}>
+                    <sphereGeometry args={[0.016, 8, 6]} />
+                    <meshBasicMaterial color={INK} />
+                  </mesh>
+                ))}
+                {/* Lower jaw + happy pink tongue below */}
+                <mesh position={[0, -0.055, 0.055]} rotation={[Math.PI / 2 + 0.1, 0, 0]} castShadow>
+                  <cylinderGeometry args={[0.044, 0.072, 0.15, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+                </mesh>
+                <mesh position={[0, -0.036, 0.105]} scale={[0.7, 0.3, 1.1]}>
+                  <sphereGeometry args={[0.04, 8, 6]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={tongueColor} />
+                </mesh>
+              </group>
+            )}
+          </Inked>
+
+          {/* Expressive Articulated Canine Ears (rounded-tip dog ear leather — never sharp cat cones) */}
+          {([-1, 1] as const).map(side => (
+            <group
+              key={side}
+              position={[side * 0.145, 0.22, 0.11]}
+              rotation={[
+                earStyle === "floppy" ? 0.26 + kin.earFlop : 0.18 + kin.earFlop * 0.35,
+                side * 0.24,
+                side * (earStyle === "floppy" ? -0.78 - kin.earFlop * 0.45 : -0.56 - kin.earFlop * 0.25),
+              ]}
+            >
+              <Inked thickness={0.015}>
+                {earStyle === "perked" || earStyle === "semi-erect" ? (
+                  <group>
+                    {/* Broad rounded-tip canine ear flap (German Shepherd / Aspin shape, soft rounded tip) */}
+                    <mesh position={[0, 0.065, 0]} scale={[0.92, 1.0, 0.42]} castShadow>
+                      <capsuleGeometry args={[0.056, 0.11, 6, 10]} />
+                      <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+                    </mesh>
+                    {/* Slight soft dog ear-tip fold */}
+                    <mesh position={[side * 0.02, 0.135, 0.018]} rotation={[0.45, 0, side * -0.35]} scale={[0.78, 0.65, 0.38]} castShadow>
+                      <sphereGeometry args={[0.054, 10, 8]} />
+                      <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+                    </mesh>
+                    {/* Pale pink-cream inner ear recess */}
+                    <mesh position={[0, 0.06, 0.018]} scale={[0.56, 0.72, 0.28]}>
+                      <capsuleGeometry args={[0.044, 0.08, 6, 8]} />
+                      <meshToonMaterial gradientMap={toonGradient(3)} color={innerEar} />
+                    </mesh>
+                  </group>
+                ) : (
+                  <mesh position={[0, -0.075, 0.025]} scale={[0.54, 1.25, 0.52]} castShadow>
+                    <capsuleGeometry args={[0.062, 0.11, 6, 10]} />
+                    <meshToonMaterial gradientMap={toonGradient(3)} color={secondaryColor} />
+                  </mesh>
+                )}
+              </Inked>
+            </group>
+          ))}
+
+          {/* Expressive Warm Amber-Brown Canine Eyes with Catchlight */}
+          {([[0.086, 0.18, 0.275], [-0.086, 0.18, 0.275]] as Array<[number, number, number]>).map((pos, i) => (
+            <group key={i} position={pos} scale={[1, kin.eyeScaleY, 1]}>
+              <mesh>
+                <sphereGeometry args={[0.036, 10, 8]} />
+                <meshBasicMaterial color="#6B3E1C" />
+              </mesh>
+              <mesh position={[0, 0, 0.018]}>
+                <sphereGeometry args={[0.024, 10, 8]} />
+                <meshBasicMaterial color={INK} />
+              </mesh>
+              <mesh position={[pos[0] > 0 ? 0.012 : -0.012, 0.012, 0.034]}>
+                <sphereGeometry args={[0.011, 8, 6]} />
+                <meshBasicMaterial color="#FFFFFF" />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      </group>
+
+      {/* Articulated Curved Bushy Canine Tail (dark/tan base + creamy-white upturned tip) */}
+      <group position={[0, bodyY + 0.06, -bodyLen * 0.44]} rotation={[0.35, kin.tailWag, 0]}>
+        <Inked thickness={0.015}>
+          <mesh position={[0, 0.09, -0.11]} rotation={[-0.68, 0, 0]} castShadow>
+            <capsuleGeometry args={[0.048, 0.18, 6, 10]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={secondaryColor} />
+          </mesh>
+          <mesh position={[0, 0.21, -0.2]} rotation={[-0.25, 0, 0]} castShadow>
+            <capsuleGeometry args={[0.038, 0.15, 6, 10]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={creamFur} />
+          </mesh>
+        </Inked>
+      </group>
+    </group>
+  );
+};
+
+/** Articulated 4-legged quadruped rig (pig, horse, cow, sheep, bear, deer, cat, lion, elephant). */
 const QuadrupedRig: React.FC<{
   preset: AnimalPreset;
   color: string;
@@ -564,7 +858,10 @@ export const Animals3D: React.FC<{
                 {preset.archetype === "bird" && (
                   <BirdRig preset={preset} color={color} secondaryColor={secondaryColor} kin={kin} />
                 )}
-                {preset.archetype === "quadruped" && (
+                {preset.archetype === "quadruped" && (spec.species === "dog" || spec.species === "wolf") && (
+                  <CanineRig preset={preset} spec={spec} color={color} secondaryColor={secondaryColor} kin={kin} />
+                )}
+                {preset.archetype === "quadruped" && spec.species !== "dog" && spec.species !== "wolf" && (
                   <QuadrupedRig preset={preset} color={color} secondaryColor={secondaryColor} kin={kin} />
                 )}
                 {preset.archetype === "aquatic" && (

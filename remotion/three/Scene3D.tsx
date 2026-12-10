@@ -22,7 +22,7 @@ import { slowmoFrame } from "../lib/slowmo";
 import { Crowd3D } from "./Crowd3D";
 import { Dressing } from "./dressing";
 import { blendLightMood, moodFor } from "../lib/lighting";
-import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, layoutDressing, surfaceHeightAt, WALL_DRESSING } from "../lib/dressing";
+import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, layoutDressing, snapToTabletopY, surfaceHeightAt, tabletopSurfaceAt, WALL_DRESSING } from "../lib/dressing";
 
 /** An MS on a followTarget frames characters within this many world units of it. */
 const MS_NEIGHBOUR_RADIUS = 2.5;
@@ -401,6 +401,43 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const emphasisPulse = staticMode ? 0 : emphasisPunch(sceneFrame, emphasisFrames);
   const listenerEmphasisPulse = staticMode ? 0 : emphasisPunch(Math.max(0, sceneFrame - 4), emphasisFrames);
 
+  // Auto-snap tabletop props, setPieces, and dressing so nothing is ever submerged inside a Desk3D/tabletop
+  const snappedProps = useMemo(() => {
+    const rawProps = scene3d.props ?? [];
+    const rawDressing = scene3d.dressing ?? [];
+    if (rawProps.length === 0) return rawProps;
+    return rawProps.map(p => {
+      if (p.type === "desk") return p;
+      const top = tabletopSurfaceAt(rawProps, rawDressing, p.x, p.z);
+      const nextY = snapToTabletopY(p.y ?? 0, top);
+      return nextY !== (p.y ?? 0) ? { ...p, y: nextY } : p;
+    });
+  }, [scene3d.props, scene3d.dressing]);
+
+  const snappedSetPieces = useMemo(() => {
+    const rawSets = scene3d.setPieces ?? [];
+    const rawProps = scene3d.props ?? [];
+    const rawDressing = scene3d.dressing ?? [];
+    if (rawSets.length === 0) return rawSets;
+    return rawSets.map(sp => {
+      const top = tabletopSurfaceAt(rawProps, rawDressing, sp.pos[0], sp.pos[2]);
+      const nextY = snapToTabletopY(sp.pos[1], top);
+      return nextY !== sp.pos[1] ? { ...sp, pos: [sp.pos[0], nextY, sp.pos[2]] as [number, number, number] } : sp;
+    });
+  }, [scene3d.setPieces, scene3d.props, scene3d.dressing]);
+
+  const snappedDressing = useMemo(() => {
+    const rawDressing = scene3d.dressing ?? [];
+    const rawProps = scene3d.props ?? [];
+    if (rawDressing.length === 0) return rawDressing;
+    return rawDressing.map(d => {
+      if (WALL_DRESSING.has(d.kind) || d.kind === "desk" || d.kind === "counter" || d.kind === "nightstand") return d;
+      const top = tabletopSurfaceAt(rawProps, rawDressing, d.pos[0], d.pos[2]);
+      const nextY = snapToTabletopY(d.pos[1], top);
+      return nextY !== d.pos[1] ? { ...d, pos: [d.pos[0], nextY, d.pos[2]] as [number, number, number] } : d;
+    });
+  }, [scene3d.dressing, scene3d.props]);
+
   return (
     <div style={{ position: "absolute", inset: 0, filter: stageFilter }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
@@ -428,9 +465,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           aerialInfrastructure={hasAerialShot}
           frame={gFrame}
         />
-        <Props3D props={scene3d.props} frame={worldFrame} fps={fps} revealAt={revealAt} era={scene3d.era} />
-        {scene3d.setPieces && scene3d.setPieces.length > 0 && (
-          <SetPieces setPieces={scene3d.setPieces} frame={worldFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
+        <Props3D props={snappedProps} frame={worldFrame} fps={fps} revealAt={revealAt} era={scene3d.era} />
+        {snappedSetPieces.length > 0 && (
+          <SetPieces setPieces={snappedSetPieces} frame={worldFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
         )}
         {scene3d.animals && scene3d.animals.length > 0 && (
           <Animals3D
@@ -441,7 +478,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             characterFootprints={actorStates.map(st => [st.x, st.z] as const)}
           />
         )}
-        {scene3d.dressing && scene3d.dressing.length > 0 && <Dressing items={scene3d.dressing} hiddenIndices={hiddenDressing} />}
+        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (
           <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} />

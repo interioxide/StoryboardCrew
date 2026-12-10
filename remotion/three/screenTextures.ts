@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export type ScreenMotif = "terminal" | "email" | "alert" | "code";
+export type ScreenMotif = "generic" | "terminal" | "email" | "alert" | "code";
 
 const screenCache = new Map<string, THREE.CanvasTexture>();
 
@@ -44,7 +44,61 @@ export function getScreenTexture(
     const pad = Math.round(w * 0.055);
     const barH = Math.round(h * 0.2);
 
-    if (motif === "email") {
+    if (motif === "generic") {
+      // Clean modern web browser / app window (no warning triangle, no red alert bars)
+      const dark = isDarkHex(bg);
+      ctx.fillStyle = dark ? (bg || "#132232") : (bg || "#F8FAFC");
+      ctx.fillRect(0, 0, w, h);
+
+      // Sleek top window bar with 3 subtle window dots
+      ctx.fillStyle = dark ? "#1E3246" : "#E6ECF2";
+      ctx.fillRect(0, 0, w, barH);
+      const dotR = Math.round(barH * 0.14);
+      const dotY = Math.round(barH * 0.5);
+      (["#E06C75", "#E5C07B", "#98C379"] as const).forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(pad + dotR + i * (dotR * 3), dotY, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Clean title / address pill
+      const pillX = pad + dotR * 10;
+      const pillW = Math.max(80, w - pillX - pad);
+      const pillH = Math.round(barH * 0.58);
+      const pillY = Math.round((barH - pillH) / 2);
+      ctx.fillStyle = dark ? "rgba(255,255,255,0.10)" : "#FFFFFF";
+      ctx.fillRect(pillX, pillY, pillW, pillH);
+      ctx.fillStyle = dark ? "#E2E8F0" : "#334155";
+      ctx.font = `700 ${Math.round(pillH * 0.54)}px sans-serif`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(cleanTitle || "WEB PAGE", pillX + 18, barH / 2 + 1, pillW - 36);
+
+      // Subtle accent underline below top bar
+      ctx.fillStyle = accent || "#2A9D8F";
+      ctx.fillRect(0, barH, w, 6);
+
+      // Clean content rows / cards
+      const bodyTop = barH + 34;
+      const bodyBottom = h - 32;
+      const count = Math.max(1, cleanLines.length);
+      const step = (bodyBottom - bodyTop) / count;
+      const fontPx = Math.min(54, Math.max(28, Math.round(step * 0.5)));
+
+      cleanLines.forEach((line, idx) => {
+        const cy = bodyTop + step * (idx + 0.5);
+        ctx.fillStyle = dark ? "rgba(255,255,255,0.07)" : "#FFFFFF";
+        ctx.fillRect(pad, cy - step * 0.36, w - pad * 2, step * 0.72);
+        ctx.fillStyle = accent || "#2A9D8F";
+        ctx.fillRect(pad, cy - step * 0.36, 10, step * 0.72);
+        ctx.fillStyle = idx === count - 1 ? (dark ? "#FFE14D" : (accent || "#0F766E")) : (dark ? "#F8FAFC" : "#1E293B");
+        ctx.font = `800 ${fontPx}px sans-serif`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(line, pad + 26, cy, w - pad * 2 - 42);
+      });
+    } else if (motif === "email") {
       // Classic retro email client window (Windows 98 / Outlook style)
       ctx.fillStyle = "#F5F3EE";
       ctx.fillRect(0, 0, w, h);

@@ -558,6 +558,19 @@ export function checkEraAndTime(script: ScriptJson): string[] {
       ) {
         errs.push(`scene ${s.id}: setPiece "${sp.name}" uses bare cone/capsule primitives for grain — use shape "grain-stalk", "grain-patch", or prop type "grain-field"`);
       }
+      if (
+        /(croc|crocodile|alligator|caiman|buwaya)/i.test(sp.name) &&
+        !/(skeleton|skull|bone|cage|pen|pond|enclosure|sign|plaque|statue)/i.test(sp.name) &&
+        !shapes.has("crocodile")
+      ) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" fakes a crocodile with generic primitives — use shape "crocodile" or prop type "crocodile"`);
+      }
+      if (
+        /(croc|crocodile|alligator|buwaya).*skeleton|skeleton.*(croc|crocodile|alligator|buwaya)/i.test(sp.name) &&
+        !shapes.has("crocodile-skeleton")
+      ) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" fakes a crocodile skeleton with generic primitives — use shape "crocodile-skeleton" or prop type "crocodile-skeleton"`);
+      }
     }
   }
 

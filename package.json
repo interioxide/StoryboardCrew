@@ -21,6 +21,7 @@
     "add-asset": "tsx src/cli/add-asset.ts",
     "qa": "tsx src/cli/qa.ts",
     "fetch-refs": "tsx src/cli/fetch-refs.ts",
+    "fetch-models": "tsx src/cli/fetch-models.ts",
     "sync-agents": "tsx src/cli/sync-agents.ts"
   },
   "keywords": [],

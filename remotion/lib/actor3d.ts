@@ -47,12 +47,42 @@ export type CharacterProfileLayout = {
   forceBackHands: boolean;
   /** Whether held props sit behind the torso in back view. */
   heldPropBehindTorso: boolean;
+  /** Hide the far leg in side-profile straddling mounts (e.g. motorcycle / horse riding) so the far leg sits behind the vehicle. */
+  hideFarLeg?: boolean;
 };
 
 const SIDE_PROFILE_LOCOMOTION_ACTIONS = new Set<ActorAction>([
   "running", "run_panic", "charge", "sneak", "dive_cover", "tumble", "row", "pulling", "falling",
-  "march", "swim_stroke", "climb_ladder", "dig_shovel", "steal_grab", "shove",
+  "march", "swim_stroke", "climb_ladder", "dig_shovel", "steal_grab", "shove", "ride_moto",
 ]);
+
+/** Two-handed front-of-chest actions whose far arm must render in front of the torso in 3/4 and side profiles (never hidden behind the back). */
+const FRONT_OF_CHEST_TWO_HAND_ACTIONS = new Set<ActorAction>([
+  "clap", "pray", "beg_plead", "count_money", "arms_crossed", "sit_type", "sit_write", "ride_moto",
+]);
+
+export type FaceFxProfile = {
+  faceShiftX?: number;
+  eyeSpacing?: number;
+  isSide?: boolean;
+  isBack?: boolean;
+  showLeftEye?: boolean;
+  showRightEye?: boolean;
+};
+
+/** Computes exact head-space eye X coordinates for facial FX (tears, eye glints) matching Character2D3D's profile layout. */
+export function tearEyePositions(profile: FaceFxProfile = {}): Array<{ x: number; driftDir: -1 | 1 }> {
+  if (profile.isBack) return [];
+  const shift = profile.faceShiftX ?? 0;
+  const spacing = profile.eyeSpacing ?? 0.17;
+  if (profile.isSide) {
+    return [{ x: shift, driftDir: shift >= 0 ? 1 : -1 }];
+  }
+  const eyes: Array<{ x: number; driftDir: -1 | 1 }> = [];
+  if (profile.showLeftEye !== false) eyes.push({ x: shift - spacing, driftDir: -1 });
+  if (profile.showRightEye !== false) eyes.push({ x: shift + spacing, driftDir: 1 });
+  return eyes;
+}
 
 /**
  * Pure 4-direction profile layout solver (`front`, `left`, `right`, `back`).
@@ -138,6 +168,8 @@ export function resolveCharacterProfileLayout(
       moveMode === "fall" ||
       SIDE_PROFILE_LOCOMOTION_ACTIONS.has(action));
 
+  const bothArmsFront = FRONT_OF_CHEST_TWO_HAND_ACTIONS.has(action);
+
   if (isSide) {
     // Full side profile: narrow torso, stacked near/far limbs, single leading eye, trailing ear.
     const isRight = dir === 1;
@@ -153,8 +185,8 @@ export function resolveCharacterProfileLayout(
       faceShiftX: dir * 0.19,
       leftShoulderXScale: isRight ? -0.18 : -0.16,
       rightShoulderXScale: isRight ? 0.16 : 0.18,
-      leftArmZ: isRight ? 0.078 : -0.055,
-      rightArmZ: isRight ? -0.055 : 0.078,
+      leftArmZ: isRight ? 0.078 : bothArmsFront ? 0.062 : -0.055,
+      rightArmZ: isRight ? (bothArmsFront ? 0.062 : -0.055) : 0.078,
       leftLegX: isRight ? -0.04 : 0.04,
       leftLegZ: isRight ? -0.018 : -0.044,
       rightLegX: isRight ? 0.04 : -0.04,
@@ -168,6 +200,7 @@ export function resolveCharacterProfileLayout(
       torsoDetailShiftX: dir * 0.07,
       forceBackHands: false,
       heldPropBehindTorso: false,
+      hideFarLeg: action === "ride_moto" || action === "ride_mount",
     };
   }
 
@@ -185,8 +218,8 @@ export function resolveCharacterProfileLayout(
     faceShiftX: dir * 0.1,
     leftShoulderXScale: isRight ? -0.8 : -0.64,
     rightShoulderXScale: isRight ? 0.64 : 0.8,
-    leftArmZ: isRight ? 0.076 : -0.042,
-    rightArmZ: isRight ? -0.042 : 0.076,
+    leftArmZ: isRight ? 0.076 : bothArmsFront ? 0.062 : -0.042,
+    rightArmZ: isRight ? (bothArmsFront ? 0.062 : -0.042) : 0.076,
     leftLegX: isRight ? -0.16 : -0.13,
     leftLegZ: isRight ? -0.018 : -0.042,
     rightLegX: isRight ? 0.13 : 0.16,
@@ -474,13 +507,13 @@ export type PropGripKind = "power" | "pinch" | "top-carry" | "none";
 const BACK_HAND_ACTIONS = new Set<ActorAction>([
   "sit_type", "sit_write", "sit_idle", "slam_desk", "hands_on_hips", "arms_crossed",
   "write", "work_tool", "carry", "pulling", "sneak", "dive_cover", "row", "crouch_inspect",
-  "steer_wheel", "ride_mount", "dig_shovel", "climb_ladder", "swim_stroke", "podium_speech",
+  "steer_wheel", "ride_mount", "ride_moto", "dig_shovel", "climb_ladder", "swim_stroke", "podium_speech",
   "gavel_bang", "pour_flask", "steal_grab", "cover_ears", "cover_eyes", "wipe_sweat", "sleep_desk",
 ]);
 
 const FIST_HAND_ACTIONS = new Set<ActorAction>([
   "arrest", "sword_swing", "aim_weapon", "block_shield", "row", "carry", "slam_desk", "pulling", "work_tool",
-  "gavel_bang", "megaphone_shout", "steer_wheel", "ride_mount", "dig_shovel", "climb_ladder",
+  "gavel_bang", "megaphone_shout", "steer_wheel", "ride_mount", "ride_moto", "dig_shovel", "climb_ladder",
   "sit_cheer", "pour_flask", "toast_drink", "binoculars", "telescope_look", "phone_call", "mic_drop",
 ]);
 
@@ -2047,6 +2080,21 @@ function postureForAction(
         headTilt: 0.03 - bounce * 0.04,
       };
     }
+    case "ride_moto": {
+      // Realistic side-profile motorcycle riding posture: torso leaned forward into wind, BOTH arms extended forward in facing direction gripping handlebars, subtle engine vibration.
+      const vib = Math.sin(pTime * 18) * 0.01;
+      const steer = Math.sin(pTime * 3.1) * 0.04;
+      const reach = d < 0 ? -1 : 1;
+      return {
+        bodyOffsetY: -0.08 + vib,
+        torsoTiltZ: -0.22 * reach,
+        armL: 1.24 * reach + steer,
+        elbowL: 0.16 * reach,
+        armR: 1.14 * reach + steer,
+        elbowR: 0.12 * reach,
+        headTilt: 0.14 * reach,
+      };
+    }
     case "march": {
       // Crisp, disciplined military parade march with synchronized high arm swing.
       const ph = tSec * 6.8;
@@ -2998,6 +3046,14 @@ export function evaluateActorPose(
     legRRot = -0.28 - bounce;
     kneeLRot = -0.78;
     kneeRRot = -0.78;
+  } else if (state.action === "ride_moto") {
+    // Realistic side-profile straddled motorcycle footpeg stance: near thigh forward-down, knee bent cleanly onto footpeg
+    const dir = state.facing === "left" ? -1 : 1;
+    const vib = Math.sin(tSec * 18) * 0.02;
+    legLRot = 0.92 * dir + vib;
+    legRRot = 0.92 * dir + vib;
+    kneeLRot = -1.12 * dir;
+    kneeRRot = -1.12 * dir;
   } else if (state.action === "beg_plead") {
     legLRot = 0.68;
     legRRot = -0.36;

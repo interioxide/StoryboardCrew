@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { continueRender, delayRender, staticFile } from "remotion";
@@ -19,6 +20,7 @@ import { Desk3D } from "./Desk3D";
 import { ShoesPair3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
 import { GrainPatch3D } from "./Grain3D";
+import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
 
 const INK = "#1D1D1F";
 
@@ -240,33 +242,87 @@ function makeGableRoofGeo(width: number, height: number, depth: number): THREE.E
   return geo;
 }
 
+const glbCache = new Map<string, THREE.Object3D>();
+
+function normalizeGlbScene(raw: THREE.Object3D): THREE.Group {
+  const root = raw.clone(true);
+  root.traverse(obj => {
+    if (obj instanceof THREE.Mesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if ("side" in m) m.side = THREE.DoubleSide;
+        }
+      }
+    }
+  });
+  // Auto-normalize arbitrary GLB export scales (mm/cm/m) to 2.4 world units,
+  // centered on X/Z and grounded cleanly on y = 0.
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  const normScale = 2.4 / maxDim;
+  const wrapper = new THREE.Group();
+  root.scale.multiplyScalar(normScale);
+  root.position.set(
+    -center.x * normScale,
+    -box.min.y * normScale,
+    -center.z * normScale,
+  );
+  wrapper.add(root);
+  return wrapper;
+}
+
 const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
-  const [scene, setScene] = useState<THREE.Object3D | null>(null);
+  const { advance } = useThree();
+  const cached = glbCache.get(modelId);
+  const [scene, setScene] = useState<THREE.Object3D | null>(() => (cached ? cached.clone(true) : null));
+  const [done, setDone] = useState<boolean>(() => Boolean(cached));
+  // Register delayRender synchronously during initial render so Remotion waits
+  // for async GLB loading inside ThreeCanvas before taking the screenshot.
+  const [handle] = useState<number | null>(() => (cached ? null : delayRender(`load glb ${modelId}`)));
+  const releasedRef = React.useRef(false);
+
   useEffect(() => {
-    const handle = delayRender(`load glb ${modelId}`);
+    if (cached) return;
     const loader = new GLTFLoader();
     let active = true;
     loader.load(
       staticFile(`models/${modelId}.glb`),
       gltf => {
         if (!active) return;
-        const root = gltf.scene.clone(true);
-        root.traverse(obj => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
-        setScene(root);
-        continueRender(handle);
+        const normalized = normalizeGlbScene(gltf.scene);
+        glbCache.set(modelId, normalized);
+        setScene(normalized.clone(true));
+        setDone(true);
       },
       undefined,
-      () => {
-        if (active) continueRender(handle);
+      err => {
+        console.error(`[GlbModelProp] Failed to load models/${modelId}.glb:`, err);
+        if (active) setDone(true);
       },
     );
     return () => { active = false; };
-  }, [modelId]);
+  }, [modelId, cached]);
+
+  useEffect(() => {
+    if (!done || handle === null || releasedRef.current) return;
+    releasedRef.current = true;
+    const raf = requestAnimationFrame(() => {
+      // ThreeCanvas uses frameloop="never"; trigger an explicit R3F frame
+      // after <primitive> mounts so WebGL paints the GLB before screenshot.
+      advance(Date.now());
+      continueRender(handle);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [done, scene, handle, advance]);
+
   return scene ? <primitive object={scene} /> : null;
 };
 
@@ -334,8 +390,8 @@ const SingleProp: React.FC<{
       rotation={[wave ? wave.pitch * waveScale : airBank, prop.rotY ?? 0, wave ? wave.roll * waveScale : treeWind]}
       scale={[scale, scale, scale]}
     >
+      {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
       <Inked>
-        {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
         {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} flagSpec={prop.flagSpec} color={c} frame={frame} fps={fps} />}
 
         {/* Architectural mid-rise building with stone lobby base, pilasters, storefront glazing, entrance canopy, cornice & rooftop penthouse */}
@@ -757,6 +813,16 @@ const SingleProp: React.FC<{
         {/* Lush swaying 3D botanical grain/wheat/rye field patch */}
         {prop.type === "grain-field" && (
           <GrainPatch3D size={[4.2, 1.25, 2.2]} color={c ?? "#D2AE50"} frame={frame} />
+        )}
+
+        {/* Realistic sculpted 3D saltwater crocodile */}
+        {prop.type === "crocodile" && (
+          <Crocodile3D size={[1.6, 0.82, 6.4]} color={c ?? "#4A5E35"} frame={frame} />
+        )}
+
+        {/* Museum-grade suspended 3D crocodile skeleton */}
+        {prop.type === "crocodile-skeleton" && (
+          <CrocodileSkeleton3D size={[1.5, 1.2, 6.2]} color={c ?? "#EDE4CE"} />
         )}
 
         {/* Sculpted illustrated tree with flared roots, forked branches, and lush layered foliage canopy */}

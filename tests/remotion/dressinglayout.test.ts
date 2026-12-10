@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dressingBlocksSightline, footprintPush, hiddenShowcaseDressingIndices, layoutDressing, resolveDressingLayout } from "../../remotion/lib/dressing.js";
+import { dressingBlocksSightline, footprintPush, hiddenShowcaseDressingIndices, layoutDressing, resolveDressingLayout, snapToTabletopY, tabletopSurfaceAt } from "../../remotion/lib/dressing.js";
 import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
 import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
 import type { DressingItemSpec } from "../../src/script/scriptJson.js";
@@ -69,6 +69,19 @@ describe("dressing layout", () => {
     const chair = scene3d.dressing![0]!;
     expect(chair.pos[2]).toBeGreaterThan(0.9 - 1e-6);
     expect(characters[0]!.z).toBeCloseTo(chair.pos[2]);
+  });
+
+  test("tabletopSurfaceAt & snapToTabletopY prevent objects from sinking into Desk3D while leaving floor items grounded", () => {
+    const props = [{ type: "desk", x: 0, y: 0, z: 0.55, scale: 1 }];
+    const top = tabletopSurfaceAt(props, [], 0.45, 0.48);
+    expect(top).toBeCloseTo(1.32);
+    // Monitor/mug placed too low (e.g. y = 1.15) snaps flush onto the 1.32 Desk3D tabletop
+    expect(snapToTabletopY(1.15, top)).toBeCloseTo(1.32);
+    expect(snapToTabletopY(0.84, top)).toBeCloseTo(1.32);
+    // Floor-level item (e.g. chair at y = 0) stays on the floor
+    expect(snapToTabletopY(0, top)).toBe(0);
+    // Outside desk footprint returns 0
+    expect(tabletopSurfaceAt(props, [], 3.0, 0.48)).toBe(0);
   });
 });
 

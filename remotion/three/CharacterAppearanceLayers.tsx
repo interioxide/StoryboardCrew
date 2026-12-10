@@ -1943,6 +1943,98 @@ export const DynamicLowerClothingLayer: React.FC<{
   return null;
 };
 
+/** Realistic contoured 2D surgical / face mask with horizontal pleats and elastic ear-loop strings connecting to the ears. */
+export const DynamicFaceMaskLayer: React.FC<{
+  color?: string;
+  strapColor?: string;
+  view?: CharacterProfileView;
+}> = ({ color = "#CFE8EE", strapColor = "#F1F5F9", view = "front" }) => {
+  const isSide = view === "left" || view === "right";
+  const dir = view === "left" ? -1 : 1;
+
+  const maskShape = useMemo(() => {
+    const s = new THREE.Shape();
+    if (isSide) {
+      // Side profile: contoured nose bridge & chin cup on leading edge
+      s.moveTo(0.02, 0.30);
+      s.quadraticCurveTo(0.24, 0.34, 0.43, 0.28);
+      s.quadraticCurveTo(0.45, 0.16, 0.38, 0.08);
+      s.quadraticCurveTo(0.22, 0.04, 0.02, 0.11);
+      s.closePath();
+    } else {
+      // Front view: contoured arched nose-bridge top & curved chin-cup bottom
+      s.moveTo(-0.24, 0.28);
+      s.quadraticCurveTo(0, 0.36, 0.24, 0.28);
+      s.quadraticCurveTo(0.26, 0.18, 0.21, 0.11);
+      s.quadraticCurveTo(0, 0.03, -0.21, 0.11);
+      s.quadraticCurveTo(-0.26, 0.18, -0.24, 0.28);
+      s.closePath();
+    }
+    return s;
+  }, [isSide]);
+
+  const pleatColor = new THREE.Color(color).multiplyScalar(0.8).getStyle();
+  const strap = (x1: number, y1: number, x2: number, y2: number, key: string) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    return (
+      <group key={key} position={[(x1 + x2) / 2, (y1 + y2) / 2, -0.004]} rotation={[0, 0, angle]}>
+        <Flat2DPart w={len} h={0.028} r={0.012} color={INK} outline={false} castShadow={false} position={[0, 0, -0.001]} />
+        <Flat2DPart w={len} h={0.014} r={0.006} color={strapColor} outline={false} castShadow={false} position={[0, 0, 0.001]} />
+      </group>
+    );
+  };
+
+  return (
+    <group position={[0, 0, 0.046]} scale={[isSide ? dir : 1, 1, 1]}>
+      {/* Elastic ear-loop strings connecting mask corners directly to the ears */}
+      {isSide ? (
+        <>
+          {strap(0.03, 0.28, -0.21, 0.43, "s-top")}
+          {strap(0.03, 0.12, -0.21, 0.36, "s-bot")}
+        </>
+      ) : (
+        <>
+          {strap(-0.23, 0.27, -0.40, 0.43, "l-top")}
+          {strap(-0.20, 0.12, -0.40, 0.36, "l-bot")}
+          {strap(0.23, 0.27, 0.40, 0.43, "r-top")}
+          {strap(0.20, 0.12, 0.40, 0.36, "r-bot")}
+        </>
+      )}
+
+      {/* Contoured pleated mask body with bold ink outline */}
+      <Shape2DPart shape={maskShape} color={color} />
+
+      {/* Subtle nose-bridge wire strip */}
+      <Flat2DPart
+        w={isSide ? 0.22 : 0.20}
+        h={0.018}
+        r={0.009}
+        color="#F8FAFC"
+        outline={false}
+        castShadow={false}
+        position={[isSide ? 0.24 : 0, 0.295, 0.006]}
+      />
+
+      {/* Three realistic horizontal pleat folds */}
+      {[0.24, 0.185, 0.13].map((py, i) => (
+        <Flat2DPart
+          key={i}
+          w={isSide ? 0.30 : 0.34 - i * 0.02}
+          h={0.014}
+          r={0.006}
+          color={pleatColor}
+          outline={false}
+          castShadow={false}
+          position={[isSide ? 0.22 : 0, py, 0.006]}
+        />
+      ))}
+    </group>
+  );
+};
+
 /** Dynamic wearable accessories layer (rendered on torso/neck/waist). */
 export const DynamicAccessoriesLayer: React.FC<{
   accessories: CharacterAccessorySpec[];

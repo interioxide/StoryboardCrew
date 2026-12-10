@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { appendLicenseEntry } from "../assets/licenses.js";
 import { validatePresets } from "../rig/validate.js";
 
-const VALID_CATEGORIES = new Set(["characters", "hands", "props", "backgrounds", "fx", "icons", "sfx", "music"]);
+const VALID_CATEGORIES = new Set(["characters", "hands", "props", "models", "backgrounds", "fx", "icons", "sfx", "music"]);
 const SAFE_NAME_RE = /^[a-z0-9][a-z0-9._-]*\.[a-z0-9]+$/i;
 
 function argVal(argv: string[], flag: string): string | undefined {
@@ -20,7 +20,7 @@ const attribution = argVal(process.argv, "--attribution") ?? "";
 
 if (!srcPath || !license || !sourceUrl || !VALID_CATEGORIES.has(category)) {
   console.error(
-    "Usage: npm run add-asset -- <src-file> --category <characters|hands|props|backgrounds|fx|icons|sfx|music> [--era <era>] --license <SPDX> --source <url> [--attribution <text>]",
+    "Usage: npm run add-asset -- <src-file> --category <characters|hands|props|models|backgrounds|fx|icons|sfx|music> [--era <era>] --license <SPDX> --source <url> [--attribution <text>]",
   );
   process.exit(3);
 }

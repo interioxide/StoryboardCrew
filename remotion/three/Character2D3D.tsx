@@ -14,6 +14,7 @@ import { ribbonStripGeometry } from "./ribbonCache";
 import {
   DynamicAccessoriesLayer,
   DynamicCustomAccentsLayer,
+  DynamicFaceMaskLayer,
   DynamicHairLayer,
   DynamicHeadwearLayer,
   DynamicLowerClothingLayer,
@@ -68,7 +69,7 @@ const handTexCache = new Map<string, THREE.CanvasTexture>();
 const FIST_ACTIONS = new Set([
   "protest", "slam_desk", "celebrate", "celebrating", "charge", "pulling",
   "arrest", "sword_swing", "aim_weapon", "block_shield", "row", "carry",
-  "gavel_bang", "megaphone_shout", "steer_wheel", "ride_mount", "dig_shovel",
+  "gavel_bang", "megaphone_shout", "steer_wheel", "ride_mount", "ride_moto", "dig_shovel",
   "climb_ladder", "sit_cheer", "pour_flask", "toast_drink", "binoculars",
   "telescope_look", "phone_call", "mic_drop",
 ]);
@@ -1502,6 +1503,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             [profile.leftLegX, pose.legLRot, pose.kneeLRot, profile.leftLegZ, "L"],
             [profile.rightLegX, pose.legRRot, pose.kneeRRot, profile.rightLegZ, "R"],
           ] as const).map(([hx, rot, knee, legZ, legKey]) => {
+            if (profile.hideFarLeg && ((profile.dir === -1 && legKey === "L") || (profile.dir === 1 && legKey === "R"))) {
+              return null;
+            }
             const foot = limbEnd([hx, 0.92], rot, knee, 0.42, 0.42);
             const hideLegsUnderRobe = isPapal || isClergy || (isSeated && isRoyal) || hideLegsForDynamicLower;
             const shoeZ = isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : legZ + 0.012;
@@ -1901,6 +1905,10 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="behind" z={-0.06} />
                   <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="front" z={0.052} />
                 </group>
+                {!profile.isBack && ap.accessories?.some(a => a.style === "face-mask") && (() => {
+                  const fm = ap.accessories!.find(a => a.style === "face-mask")!;
+                  return <DynamicFaceMaskLayer color={fm.color} strapColor={fm.accentColor} view={profile.view} />;
+                })()}
               </>
             ) : hairStyle !== "bald" && (
               profile.isBack ? (
@@ -2303,6 +2311,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     : undefined)
               }
               frame={frame}
+              faceShiftX={faceShift}
+              eyeSpacing={body.eyeSpacing}
+              isSide={profile.isSide}
+              isBack={profile.isBack}
+              showLeftEye={profile.showLeftEye}
+              showRightEye={profile.showRightEye}
             />
           </group>
         </group>
