@@ -17,11 +17,11 @@ const expectedTools: Record<string, string[]> = {
   researcher: ["WebSearch", "WebFetch", "Read", "Write"],
   scriptwriter: ["Read", "Write", "Glob", "Bash"],
   "script-auditor": ["Read", "Write"],
-  "art-director": ["Read", "Write"],
-  "scene-director": ["Read", "Write"],
+  "art-director": ["Read", "Write", "Edit"],
+  "scene-director": ["Read", "Write", "Edit", "Bash"],
   "visual-auditor": ["WebSearch", "WebFetch", "Read", "Write"],
   "scene-reviewer": ["Read", "Write"],
-  publisher: ["Read", "Write"],
+  publisher: ["Read", "Write", "Edit"],
 };
 
 test.each(agents)("%s has name, description, tools frontmatter", a => {
@@ -31,9 +31,15 @@ test.each(agents)("%s has name, description, tools frontmatter", a => {
   expect(fm.tools.split(/,\s*/).sort()).toEqual([...expectedTools[a]].sort());
 });
 
-test("only the scriptwriter may run shell commands", () => {
-  for (const a of agents.filter(a => a !== "scriptwriter"))
+test("only the scriptwriter and scene-director may run shell commands", () => {
+  for (const a of agents.filter(a => a !== "scriptwriter" && a !== "scene-director"))
     expect(frontmatter(read(`.claude/agents/${a}.md`)).tools).not.toMatch(/Bash/);
+});
+
+test("roles that change script.json patch it instead of rewriting it", () => {
+  for (const a of ["scene-director", "art-director", "publisher"]) expect(read(`.claude/agents/${a}.md`), a).toMatch(/never write (the whole|either) file again/i);
+  const sd = read(".claude/agents/scene-director.md");
+  for (const s of ["npm run -s format-script", "npm run -s validate"]) expect(sd).toContain(s);
 });
 
 test("no hard-coded channel identity", () => {
@@ -131,7 +137,7 @@ test("coordinator and AGENTS.md use interactive multiple-choice prompts when ask
 test("CLAUDE.md, AGENTS.md, specialist agents, commands, and supporting docs stay in sync", () => {
   const ch = loadChannel("channels/wizzy-en/channel.json");
   const extraAgents = ["audio-engineer", "qa-reviewer"];
-  const commands = ["render", "qa", "add-asset", "new-costume"];
+  const commands = ["render", "qa", "add-asset"];
   const docs = ["docs/HOOK_FORMULA.md", "docs/THUMBNAIL_GUIDE.md", "docs/CHARACTER_BIBLE.md", "docs/SCRIPT_SYNTAX.md", "docs/STYLE_GUIDE.md", "docs/ASSET_PIPELINE.md"];
 
   expect(read("CLAUDE.md")).toContain("AGENTS.md");

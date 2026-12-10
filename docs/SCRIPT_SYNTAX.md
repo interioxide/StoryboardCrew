@@ -8,10 +8,9 @@ Wrap 1–2 punch words per sentence in asterisks:
 Obviously, the Romans *loved* this—until it *backfired*.
 ```
 - **Captions:** Highlights the word in `captions.highlight_color` (`#FFE14D`) even before/after active speech.
-- **Host Puppet (when enabled):** Triggers a head-accent bob and gesture pulse synced to the word's Whisper timestamp.
 
 ## Expression Tags (`config/expressions.yaml`)
-Available tags (15 presets):
+Available tags (16 presets):
 `[neutral]`, `[curious]`, `[shocked]`, `[mind_blown]`, `[thinking]`, `[smug]`, `[laughing]`, `[disgusted]`, `[scared]`, `[angry]`, `[sad]`, `[suspicious]`, `[sleepy]`, `[excited]`, `[deadpan]`, `[grin]`
 
 Each expression automatically selects the matching Preston Blair emotional mouth set (`talk_neutral`, `talk_happy`, `talk_angry`, `talk_scared`) and optional face FX overlay.
@@ -32,7 +31,7 @@ Available tags (18 presets):
 | `[ambience:<name>]` | Requests a licensed ambient bed (e.g. `[ambience:market]`, `[ambience:ocean]`) |
 
 ## Motion Control Tags
-- `[freeze]`: Deliberately pauses the host's alive-layer motion for comedic freeze-frame timing (exempt from the QA gate's `max_static_s` check).
+- `[freeze]`: Deliberately pauses the characters' alive-layer motion for comedic freeze-frame timing (exempt from the QA gate's `max_static_s` check).
 
 ## Format & Duration (`brief.md` / `script.json`)
 - **9:16 Vertical (default):** omit `Format:` in `brief.md` (`"format": "short-9x16"` in `script.json`), hook measured `1.0–3.0 s`.
@@ -146,7 +145,43 @@ Zoom in on a document so the viewer can read it (reference Short `jpFJ8Z_F-qU`).
 
 In addition to standing actions, characters at desks, computers, tables, classrooms, courtrooms, or press benches should use seated acting poses: `sit_idle`, `sit_talk`, `sit_type`, `sit_write`, `sit_read`, `sit_shocked`, `sit_raise_hand`, `sit_cheer`, `sit_sleep`, `sleep_desk` (plus `seated_perch`, `seated_lounge`, `feet_on_desk`, `spin_chair`, `seated_slumped`), with a `chair`/`armchair`/`bench` dressing item behind them. Give the sitter the chair's `x` and a `z` 0.21 in front of its centre (chair z −0.36 → sitter z −0.15): validation warns when the seat would cover their legs, and about a sitting character with no chair, armchair, sofa, bed, bench, stool or throne under them.
 
-Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`).
+Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `ride_moto`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`).
+
+**Dancing:** use `dance` (a smooth, flowing sway), with `stand` or slow `walk` choreography. Never use `shake_panic` or `hop`: they look like frantic shaking. Each dancer keeps their own rhythm.
+
+**Facing:** `facing: "front" | "left" | "right" | "back"` on a character, a reaction or a choreography waypoint. A walking character turns the way they move unless it is set. See `docs/CHARACTER_BIBLE.md`.
+
+**Held instruments and masks:** hold instruments with `appearance.weaponOrProp` (`violin`, `drum`, `lute`, `guitar`, `flute`, `trumpet`, `tambourine`); validation rejects ones faked from `customAccents` ovals and strips. Wear a medical mask with `accessories: [{ "style": "face-mask" }]`.
+
+### Worlds (`scene3d.enclosure`)
+
+| `type` | World | Goes with |
+|---|---|---|
+| `open` (default) | outdoors | any `ground` |
+| `room` | indoors; `MS`, `CU` or `ECU` only | `windows`: `none`, `stained-glass`, `tall`, `shuttered`, `arched`, `curtained`, `industrial` (early-modern on), `panoramic`, `blinds` (vintage on) |
+| `car-interior`, `aircraft-interior`, `cockpit`, `train-interior`, `bus-interior` | inside a vehicle; `CU` or `ECU` only | |
+| `space` | outer space | `ground.kind: "none"`, `weather: "space-dust"`; props `planet` (`planetStyle`, `hasRing`), `sun`, `moon`, `black-hole`, `asteroid`, `comet`, `nebula-cloud`, `spaceship`, `space-station` |
+| `underwater` | under the sea | `ground.kind: "seabed"`, `weather: "bubbles"`; props `jellyfish`, `octopus`, `sea-turtle`, `manta-ray`, `anglerfish`, `submarine`, `coral-reef`, `kelp-forest`, `shipwreck`, `hydrothermal-vent` |
+| `fluid`, `vessel` | inside the body (`vessel` is a tunnel: `radius`, `pulseRate`) | `ground.kind: "tissue"` or `"none"`, `weather: "micro-particles"`; props `red-blood-cell`, `white-blood-cell`, `virus`, `bacteria`, `dna-helix`, `neuron`, `cell`, `body-silhouette` (`highlightOrgan`), `organ-heart`, `organ-lungs`, `organ-brain`, `organ-digestive` |
+
+### Callouts (`scene3d.callouts`)
+
+Up to 4 pointer lines with a label, fixed to a point in the world: `{ "target": [x, y, z], "label", "sublabel"?, "side"?: "auto"|"left"|"right", "color"?, "atWord"|"atPct"? }`. Labels hold 24 characters, sublabels 32.
+
+### Sculpted shapes
+
+Use the real shape instead of building it from boxes; validation rejects crude shoes, drums, grain and crocodiles.
+
+| Object | `setPieces` part `shape` | `props` type |
+|---|---|---|
+| Shoes | `shoe` | `shoes` |
+| Drum | `drum` | `drum` |
+| Grain | `grain-stalk`, `grain-patch` (`grainStyle`: `wheat`, `rye`, `rice`, `ergot-rye`) | `grain-field` |
+| Crocodile | `crocodile` (`creatureState`: `alive`, `resting`, `dead`), `crocodile-skeleton` | `crocodile`, `crocodile-skeleton` |
+| Computer screen | `screen` (`screenMotif`: `generic`, `terminal`, `email`, `alert`, `code`; up to 6 `screenLines`; `screenAccent`) | |
+| Desk | | `desk` (`deskStyle`: `executive`, `modern-table`, `study`, `conference`; `hasComputer`, vintage on) |
+
+**Dogs and other animals** (`scene3d.animals`) also take `earStyle`, `collarColor`, `snoutState` (`intact`, `injured`, `healed`), and the behaviours `leap` and `lie_rest`.
 
 ### Physical set layout (`dressing`)
 
@@ -159,7 +194,7 @@ Rugs never collide, and wall items stay on walls. `npm run validate` prints each
 
 ### Transitions
 
-With no `transition`, every scene after the first opens with the style bible's `transitions.default` (`quick_dissolve`, 5 frames). `camera_carry` (8 frames) moves the outgoing 3D camera forward and brings the incoming one in from behind. Validation warns past `transitions.max_showy` showy kinds.
+With no `transition`, every scene after the first opens with the style bible's `transitions.default` (`quick_dissolve`, 5 frames). `micro_dive` (14 frames) plunges from a person or object into a microscopic world. `camera_carry` (8 frames) moves the outgoing 3D camera forward and brings the incoming one in from behind. Validation warns past `transitions.max_showy` showy kinds.
 
 ### Dive to the story's object (`object-dive` & dive variants)
 
@@ -194,4 +229,4 @@ Up to 4 `{ "atWord", "who": "extras"|"all", "action"?, "expression"?, "fx"?, "lo
 
 ### Crowds (`scene3d.crowd`)
 
-Up to 3 `{ "pos": [x, z], "rows"?: 3, "cols"?: 6, "spacing"?: 0.85, "colors"?, "rotY"?, "cheerAtWord"? }` blocks of simple instanced figures that idle and cheer from `cheerAtWord`.
+Up to 3 `{ "pos": [x, z], "rows"?: 3, "cols"?: 6, "spacing"?: 0.85, "colors"?, "rotY"?, "behavior"?, "cheerAtWord"? }` blocks of background people. `behavior` is `watch` (default), `cheer`, `dance`, `protest` or `march`; any crowd cheers from `cheerAtWord`.

@@ -143,6 +143,19 @@ test("thumbnail text repeating title verbatim fails", () => {
   has(jsonErrs(j => { j.metadata.title = "Four Days Burning"; j.metadata.thumbnailText = "Four days burning"; }), /repeat metadata\.title/i);
 });
 test("description without Sources fails", () => has(jsonErrs(j => { j.metadata.description = "No list."; }), /Sources:/));
+test("missing metadata doesn't hide the scene errors", () => {
+  const errs = jsonErrs(j => { delete j.metadata; j.scenes[1].role = "hook"; });
+  has(errs, /metadata: not written yet/);
+  has(errs, /exactly one hook/);
+  expect(errs.filter(e => e.startsWith("metadata."))).toEqual([]);
+});
+test("missing metadata doesn't hide the scene warnings", () => {
+  const j = okJson();
+  const full = sceneWarnings(j, {});
+  delete j.metadata;
+  expect(full.length).toBeGreaterThan(0);
+  expect(sceneWarnings(j, {})).toEqual(full);
+});
 test("missing metadata is a shape error naming the field", () => has(jsonErrs(j => { delete j.metadata; }), /metadata/));
 test("not an object is a shape error", () => {
   has(checkScriptJson("nope", { channel, templates, scriptMd: approvedMd(), researchMd }), /script\.json/);

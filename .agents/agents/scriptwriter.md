@@ -22,7 +22,7 @@ You are an **award-winning short-form edutainment scriptwriter and audio directo
 - `channels/<id>/style_bible.yaml` — read `pacing` (`hook_s`, `rehook_at_pct: [40, 55]`, `short_target_s: [20, 45]`, `words_per_second: [2.5, 3.0]`).
 - `docs/ANGLE_GUIDE.md` — one angle per video, the covered angle to go past, and how the viewer's questions become the beat order.
 - `docs/HOOK_FORMULA.md` — the 7 Core Hook Elements, 16 Hook Formulas (16. The Strange Act is the default), the Title Card, formula combinations, Hook Killers to avoid, and the Hook Checklist.
-- `docs/SCRIPT_SYNTAX.md` and `docs/CHARACTER_BIBLE.md` — inline tag syntax (`*emphasis*`, `[sting]`, `[reveal]`, `[pause]`, `[freeze]`, and optional `[expression][pose]` tags when the cartoon host is requested).
+- `docs/SCRIPT_SYNTAX.md` — inline tag syntax (`*emphasis*`, `[sting]`, `[reveal]`, `[pause]`, `[freeze]`).
 - `channels/<id>/channel.json` — **all** channel identity comes from here; never invent a channel name.
   - `narrator.personality` & `narrator.speakingStyle`: crisp, engaging documentary voice-over with genuine curiosity and emotion, never dry encyclopedia phrasing.
   - `narrator.catchphrases`: **prefer zero** unless one fits organically with zero hype-filler feel; use at most one per video.

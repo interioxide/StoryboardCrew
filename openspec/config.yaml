@@ -1,0 +1,16 @@
+schema: spec-driven
+
+context: |
+  Run the CLI as `npm run -s openspec -- <args>`; `openspec` is a dev dependency, not a global command.
+  Standards live in AGENTS.md and channels/<id>/style_bible.yaml. Link to them; never copy their rules or values into specs.
+  Specs describe the behaviour of the code (script schema, renderer, QA gates, agent workflow), not individual videos.
+  Making a video uses /make-video, not an OpenSpec change. Never put anything from videos/ in a change.
+  Free, OSS and CPU-only: no paid APIs, SaaS, GPU-only steps or render-time network calls.
+
+rules:
+  proposal:
+    - Say whether existing videos would render differently.
+  tasks:
+    - Include a task to update README.md and the matching docs/ file when the change affects something people use.
+    - End with `npm run typecheck` and `npm test`.
+    - Include `npm run sync-agents` when .claude/agents/ or .claude/commands/ changes.

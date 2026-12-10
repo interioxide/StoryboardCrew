@@ -307,6 +307,18 @@ export function checkScriptMd(
   return errs;
 }
 
+/**
+ * script.json has no metadata until the publisher runs. This fills in a stand-in so the scenes can be checked
+ * before then; null when the metadata is already there.
+ */
+export function withStandInMetadata(j: unknown): Record<string, unknown> | null {
+  if (!j || typeof j !== "object" || Array.isArray(j)) return null;
+  const raw = j as Record<string, unknown>;
+  if (raw.metadata !== undefined) return null;
+  const topic = typeof raw.topic === "string" && raw.topic ? raw.topic : "review";
+  return { ...raw, metadata: { title: topic, description: topic, hashtags: [], thumbnailText: topic } };
+}
+
 export function checkScriptJson(
   j: unknown,
   ctx: {
@@ -322,6 +334,12 @@ export function checkScriptJson(
     styleBible?: StyleBible;
   },
 ): string[] {
+  const draft = withStandInMetadata(j);
+  if (draft)
+    return [
+      "script.json: metadata: not written yet (the publisher adds it)",
+      ...checkScriptJson(draft, ctx).filter(e => !e.startsWith("metadata.")),
+    ];
   const parsed = ScriptJsonSchema.safeParse(j);
   if (!parsed.success)
     return parsed.error.issues.map(i => `script.json: ${i.path.join(".") || "(root)"}: ${i.message}`);
@@ -777,7 +795,7 @@ export function sceneWarnings(
   const pacing = ctx.pacing ?? DEFAULT_SHOT_PACING;
   const camRules = ctx.camera ?? DEFAULT_CAMERA_RULES;
   const impactMoves = new Set(camRules.impact_moves);
-  const parsed = ScriptJsonSchema.safeParse(j);
+  const parsed = ScriptJsonSchema.safeParse(withStandInMetadata(j) ?? j);
   if (!parsed.success) return [];
   const out: string[] = [];
   let shotCount = 0;

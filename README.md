@@ -4,7 +4,7 @@ An AI video-production studio that turns any topic or story idea into a finished
 
 You give it a topic (or `--fiction` story prompt). A coordinated crew of specialist agents researches verified facts (or crafts an original story), writes a measured hook and narration, audits the script, and stops once for your approval. After approval, the art and scene teams design a locked visual bible and build **100% modular Three.js 3D worlds** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, 21-shape composable `setPieces`, and modular 3D world-space `vfx` including explosions, lightning, fire, splashes, and custom particle emitters), **modular bold-ink 2D articulated characters** (slot-by-slot outfits, headwear, weapons, 24-shape vector `customAccents`, lip-sync, gaze, and combat/dramatic choreography), and **offline `geoMap` world maps**, then independently fact-check every visual detail and review a rendered contact sheet before writing upload metadata.
 
-Then `npm run video` renders the MP4 with voice, word-by-word captions, cinematic camera moves (quick dissolves, insert close-ups, slow motion, in-world info boards), sound effects, and ducked music — plus a thumbnail and `upload.txt` — and `npm run qa` verifies the final render before you publish.
+Then `npm run video` renders the MP4 with voice, word-by-word captions, cinematic camera moves (quick dissolves, object close-ups, zoom-to-read documents, slow motion), sound effects, and ducked music — plus a thumbnail and `upload.txt` — and `npm run qa` verifies the final render before you publish.
 
 Everything is free, open source, and runs locally on a CPU: Kokoro TTS (plus optional Edge TTS / ElevenLabs), whisper.cpp, Remotion, Three.js, FFmpeg, and Node. No paid APIs are required and no AI runs at render time. The agents run in the AI coding tool you already use: Claude Code, Antigravity, Codex, Cursor, Gemini CLI, or others.
 
@@ -47,7 +47,7 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 | `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets |
 | `visual-audit.md` | visual-auditor | PASS/FIX on wardrobe, props, sets, flags, places and era |
 | `titles.md` | publisher | 3 title + thumbnail options and your `Chosen:` pick |
-| `script.json` | scene-director, art-director, publisher | scenes, 100% modular `scene3d` (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `setPieces`, `vfx`, `infoBoards`, `inserts`), modular `characters[].appearance`, `geoMap`, and upload metadata |
+| `script.json` | scene-director, art-director, publisher | scenes, 100% modular `scene3d` (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `setPieces`, `vfx`, `crowd`, `docReveal`, `callouts`), modular `characters[].appearance`, `geoMap`, and upload metadata |
 | `qa_report.md` | `npm run qa` | PASS/WARN/FAIL per check and the claims to verify |
 
 ## The crew
@@ -59,7 +59,7 @@ Each role is a plain Markdown file in `.claude/agents/`. That's the hand-edited 
 | researcher | Finds one specific angle and 5–10 facts, each backed by a page it actually opened |
 | scriptwriter | Writes the hook and narration in the channel's voice, with inline tags for emphasis and pauses, and measures them with the real voice |
 | art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets |
-| scene-director | Storyboards the script into shots: 3D worlds, characters, cameras, info boards, inserts, maps and templates |
+| scene-director | Storyboards the script into shots: 3D worlds, characters, crowds, cameras, readable documents, maps and templates |
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Pronunciation, voice chain, sound-effect placement, music ducking, mastering, licenses |
 | script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, clear storytelling |
@@ -77,7 +77,9 @@ Every video renders through one unified single-pass pipeline (`npm run new-video
 - **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding, full modular `appearance` + 24-shape `customAccents` with arm/hand/head/torso/waist/foot anchors, target-aware directional reaching, weapon swings, combat & social acting poses) acting inside **100% modular 3D environments** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette` + regional `flora`, up to 14 composable 21-shape `setPieces`, `dressing`, `practicals`, world-space `vfx` including explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti, and custom `"particles"` emitters, plus optional local CC0 `.glb` props in `assets/models/`). Fast single-pass CPU-friendly render in Remotion.
 - **Story modes (`--fiction` or documentary):** Supports both fact-checked documentary explainers (default, backed by `research.md` and `visual-auditor`) and **original AI-created fiction** (`--fiction` / `Mode: fiction`, using `story.md` with no web research or source URLs required).
 - **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
-- **Cinematic look:** scenes cut with a 5-frame quick dissolve by default, with insert close-ups (documents, counters, photos, signs), in-world 3D info boards and screens that carry numbers and names, background crowds, slow-motion beats, depth of field, and subtle bloom (kept low so boards and signs stay readable). Tuned per channel in `style_bible.yaml`.
+- **Cinematic look:** scenes cut with a 5-frame quick dissolve by default, with in-world close-ups of the object being named, documents the camera zooms in on so viewers can read them (scrolls, letters, phone chats, IDs, receipts), computer screens, animated background crowds, slow-motion beats, depth of field, and subtle bloom (kept low so boards and signs stay readable). Tuned per channel in `style_bible.yaml`.
+- **Worlds:** outdoor and indoor sets, plus outer space, underwater, inside the body (`fluid`, `vessel`) and vehicle interiors (car, aircraft, cockpit, train, bus), each with matching props and optional 3D callout labels.
+- **Character acting:** four facing directions (front, left, right, back), seated poses, smooth dancing, and dozens of everyday, work and reaction actions. Furniture is solid: overlapping pieces are pushed apart and tabletop items rest on their surface.
 - **Captions-only overlays:** with `overlays: "captions-only"` (the default for every video; `"full"` is chosen per video), nothing is drawn over the picture except word-by-word captions and the top-right channel watermark; facts live inside the 3D world instead of on title cards.
 - **Endings:** `ending: "outro"` closes on a spoken follow card; `ending: "payoff"` (9:16 only) ends on the last payoff shot with no outro.
 
@@ -85,7 +87,7 @@ Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
 ## Requirements
 
-- Node.js 20+ (built on 24)
+- Node.js 20+ (built on 24; [OpenSpec](#planning-code-changes-openspec) needs 22.20+)
 - FFmpeg, which includes `ffprobe`
 - Git
 - About 100 MB of disk for the Kokoro voice model. It downloads automatically on first use into `.cache/`.
@@ -170,6 +172,7 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
 | Variable | What it's for |
 |---|---|
 | `ELEVENLABS_API_KEY` | Only when `voice.engine` is `"elevenlabs"` |
+| `POLY_PIZZA_API_KEY` | Optional, free: lets `npm run fetch-models` search Poly Pizza as well as the Smithsonian |
 
 ## Quick start: your first video
 
@@ -178,7 +181,7 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    ```
    /make-video "why the Titanic sank"
    ```
-   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), then documentary or fiction, the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, structure, style and how to handle names. It researches the topic, asks you to **pick an angle**, writes and audits the script, and **stops for your approval**. Reply `approve`, or say what to change.
+   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), then documentary or fiction, the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, structure, style, how to handle names, whether to show sources, and the on-screen overlays. It researches the topic, asks you to **pick an angle**, writes and audits the script, and **stops for your approval**. Reply `approve`, or say what to change.
 3. **Let it finish:** after approval the crew plans the 3D scenes and characters and writes the upload text. You **pick the title** from 3 title + thumbnail options (or type your own), then it validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
@@ -195,7 +198,7 @@ Each channel's own files control everything: mainly `channels/<id>/channel.json`
 
 ### `channels/<id>/channel.json`: who you are
 
-Your channel, narrator and voice. The project ships with one channel, `wizzy-en` (`Wizzy Knows`), so edit it or make your own with `/new-channel` before your first real video.
+Your channel, narrator and voice. The project ships with two channels, `wizzy-en` (`Wizzy Knows`, English, the default) and `kahit-ano-tl` (`Kahit Ano`, Tagalog). Edit one or make your own with `/new-channel` before your first real video.
 
 ```jsonc
 {
@@ -291,7 +294,7 @@ channels/<id>/logo.png        watermark and logo outro (optional)
   - `validate`, `measure-hook`, `video`, `check-scenes` and `qa` all follow that, with no extra flags.
   - `validate` reports a video that sits in the wrong channel's folder.
   - A video with no `Channel:` line uses the channel of its folder.
-- **Only `wizzy-en` is tracked in git.** Channels you create are git-ignored (`channels/*/` in `.gitignore`), so your channel identities, voices and API choices stay on your machine.
+- **Only `wizzy-en` and `kahit-ano-tl` are tracked in git.** Other channels you create are git-ignored (`channels/*/` in `.gitignore`), so your channel identities, voices and API choices stay on your machine.
 - **Voice per video:** `/make-video` asks which voice narrates each video and recommends the channel's `voice`. You can offer more in `channel.json`:
   ```jsonc
   "voiceOptions": [{ "engine": "edge-tts", "id": "fil-PH-BlessicaNeural", "speed": 1.0 }]
@@ -374,7 +377,7 @@ Related presets live next to it:
 |---|---|
 | `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `data-chart`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact` |
 | `config/expressions.yaml`, `config/poses.yaml` | character expressions and poses |
-| `config/rig.json` | the puppet rig and era costume slots (check with `npm run validate-rig`) |
+| `config/rig.json` | the 2D character rig (check with `npm run validate-rig`) |
 | `channels/<id>/pronunciation.yaml` | how the voice should say names and tricky words |
 
 More detail: `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md` (inline script tags), `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.
@@ -398,8 +401,8 @@ Tools that can start subagents run each role as a subagent. Tools that can't pla
 /qa videos/<channel>/<slug>                      # QA an existing render
 /visual-audit videos/<channel>/<slug>            # fact-check what's on screen
 /add-asset <path>                                # import a CC0/PD/CC-BY asset and log its license
-/new-costume <era>                               # design a new era costume slot for the rig
 /new-channel, /remove-channel <id>               # manage channels
+/openspec-propose "<idea>"                        # plan a code change (see Planning code changes)
 ```
 
 The roles are real Claude Code subagents (`.claude/agents/`) and the commands live in `.claude/commands/`. Restart Claude Code after cloning so it picks them up.
@@ -484,7 +487,7 @@ A 55 s Short renders in about a minute on an M1. After `npm run setup-render`, n
 
 ### 3D scenes are checked before they render
 
-`npm run validate` checks every scene's `scene3d` before anything renders: characters standing inside furniture or set pieces, close-ups with no subject, cameras that show the open sides of an indoor set, shots held longer than 3 s, and shouting lines with no shouting character.
+`npm run validate` checks every scene's `scene3d` before anything renders: characters standing inside furniture or set pieces, close-ups with no subject, cameras that show the open sides of an indoor set, `WIDE` shots indoors, static shots held longer than 3 s, sitting characters with no seat, overlapping furniture, unreadable documents, and shouting lines with no shouting character. It also rejects crude stand-ins (box shoes, a cylinder drum, cone grain, a box crocodile) when a sculpted version exists.
 
 ```bash
 npm run check-scenes -- videos/<channel>/<slug>/script.json          # audit every scene (no render)
@@ -529,6 +532,13 @@ Every imported asset (characters, props, backgrounds, FX, icons, sound effects, 
 npm run add-asset -- "<path>" --category props --license CC0-1.0 --source <url> [--era <era>] [--attribution "<credit>"]
 ```
 
+**3D models:** `npm run fetch-models` finds a free `.glb` (CC0 or CC-BY, up to 15 MB) on Poly Pizza or the Smithsonian, saves it to `assets/models/` and logs its license. Run it yourself before the scenes are built; nothing is downloaded while rendering, and a model it can't find is drawn with built-in shapes instead.
+
+```bash
+npm run fetch-models -- --query "spanish galleon" --id galleon
+npm run fetch-models -- videos/<channel>/<slug>   # every model under "## Hero 3D Models" in its style-bible.md
+```
+
 ## Commands
 
 The agents run most of these; you can too.
@@ -550,11 +560,14 @@ The agents run most of these; you can too.
 | `npm run video -- --spend-credits …` | Allows an ElevenLabs voice to voice the changed scenes (see exit 4) |
 | `npm run video -- --thumbnail-only …` | Renders only `thumbnail.png` |
 | `npm run qa -- videos/<channel>/<slug>` | The QA gate; writes `qa_report.md` |
-| `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
-| `npm run validate-rig [config/rig.json]` | Checks the puppet rig, expressions and poses |
+| `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `models`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
+| `npm run fetch-models -- <video folder>` or `-- --query "<search>" [--id <name>]` | Downloads free 3D models into `assets/models/` and logs their licenses (see [Assets and licenses](#assets-and-licenses)) |
+| `npm run format-script -- <script.json>` | Rewrites `script.json` in a compact layout, about half the size, so the AI roles use fewer tokens reading it. The content doesn't change |
+| `npm run validate-rig [config/rig.json]` | Checks the 2D character rig, expressions and poses |
 | `npm run validate-channel [-- <id>]` | Checks every channel's files (or one) and the default in `channels/index.json` |
 | `npm run channel-usage -- <id>` | Lists the videos and license rows that use a channel. Exit 0: safe to remove, 2: it is the default |
 | `npm run sync-agents` | Regenerates the Antigravity (`.agents/`) and Codex (`.codex/`) copies of `.claude/agents/` and `.claude/commands/` |
+| `npm run -s openspec -- <command>` | Runs OpenSpec, e.g. `list`, `list --specs`, `validate --all` (see [Planning code changes](#planning-code-changes-openspec)) |
 | `npm test` / `npm run typecheck` | Unit tests and type checks. `KOKORO_E2E=1 npm test` also runs the real voice; `RENDER_E2E=1 npm test` also renders for real. |
 
 A video's commands use the channel recorded in that video: `script.json`, then `brief.md`, then its `videos/<channel>/` folder, then the default in `channels/index.json`.
@@ -563,13 +576,12 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 
 | Command | What it does |
 |---|---|
-| `/make-video "<topic>" [--fiction]` | Research (or original `story.md` in `--fiction` mode) → angle pick → script → audit → your approval → title pick → validated `script.json` (asks channel, voice, story mode, aspect ratio, duration, structure, style and names; offers 3 title + thumbnail options) |
+| `/make-video "<topic>" [--fiction]` | Research (or original `story.md` in `--fiction` mode) → angle pick → script → audit → your approval → title pick → validated `script.json` (asks channel, voice, story mode, aspect ratio, duration, structure, style, names, sources and overlays; offers 3 title + thumbnail options) |
 | `/make-video --resume <slug>` | Continues an interrupted video from its files (finds it under `videos/*/<slug>/`) |
 | `/visual-audit videos/<channel>/<slug>` | Fact-checks wardrobe, props, sets, locations, flags and era on a video (new or already made) |
 | `/render videos/<channel>/<slug>/script.json` | Validate, render, then run QA |
 | `/qa videos/<channel>/<slug>` | QA an existing render and review it like a viewer |
 | `/add-asset <path>` | Asks for license details, imports the asset and logs it |
-| `/new-costume <era>` | Designs a new era-accurate costume slot and registers it in the rig |
 | `/new-channel [<id>]` | Creates `channels/<id>/` with its own identity, voice (Kokoro, Edge TTS or ElevenLabs), style bible, logo and outro |
 | `/remove-channel <id>` | Checks what uses the channel, asks you to confirm, deletes it, and keeps its videos |
 
@@ -591,9 +603,21 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 - The scene narration matches the approved `script.md` word for word.
 - Templates and poses exist in config, and each scene's `templateProps` has what its template needs (for example 2–4 `bullets`).
 - `scene3d` era, time-of-day, and physical staging checks: bans anachronistic props/attire/backdrops/surfaces (e.g. `asphalt` or `skyline` in pre-1900 eras), enforces corpse/carrier/seated physics and character spacing, and validates all modular `setPieces`, `appearance`, and `vfx` fields.
-- The title is at most 70 characters (100 on 16:9), there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 5 words and doesn't repeat the title, and in documentary mode the description has a `Sources:` list.
+- The title is at most 70 characters (100 on 16:9), there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 10 words (with a warning above 60 characters) and doesn't repeat the title, and in documentary mode the description has a `Sources:` list.
 - The channel is consistent: `script.json` `"channel"` matches `brief.md` `Channel:`, the video sits in that channel's `videos/<channel>/` folder, and the channel exists.
 - On Tagalog channels, `warn tagalog:` lines flag grammar slips (see [Tagalog channels](#tagalog-channels)). They don't fail validation.
+
+## Planning code changes (OpenSpec)
+
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) keeps a written plan for larger changes to the code. You don't need it for small fixes, or for making videos. Nothing runs automatically.
+
+| Step | Claude Code / Antigravity | Codex |
+|---|---|---|
+| 1. Write the plan (no code changes) | `/openspec-propose "<idea>"` | `$openspec-propose "<idea>"` |
+| 2. Build it, once you approve the plan | `/openspec-apply-change` | `$openspec-apply-change` |
+| 3. Finish and update the specs | `/openspec-archive-change` | `$openspec-archive-change` |
+
+Specs of how the code behaves now are in `openspec/specs/`, plans in progress in `openspec/changes/`, and settings in `openspec/config.yaml`. It's installed with `npm install`; run the CLI with `npm run -s openspec -- <command>`. After upgrading it, refresh its skills with `npm run -s openspec -- update`.
 
 ## Project layout
 
@@ -601,15 +625,18 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 AGENTS.md, CLAUDE.md                 rules for every AI coding tool
 .claude/agents/*.md                  the crew's role instructions (hand-edited source)
 .claude/commands/*.md                Claude Code slash commands (hand-edited source)
-.agents/skills/*/SKILL.md            make-video (the coordinator) and every other command, shared by all tools
-.agents/agents/, .agents/workflows/  Antigravity copies of the roles and commands (generated by sync-agents)
+.agents/skills/*/SKILL.md            make-video (the coordinator), every other command, and the openspec-* skills
+.agents/agents/                      Antigravity copies of the roles (generated by sync-agents)
+.agents/workflows/                   Antigravity workflows, one per command
+.claude/skills/                      Claude Code links to the openspec-* skills
 .codex/agents/*.toml                 Codex copies of the roles (generated by sync-agents)
 channels/<id>/                       one folder per channel: channel.json, style_bible.yaml, pronunciation.yaml, logo.png
 channels/index.json                  the default channel
 config/                              shared engine: rig, poses, expressions, templates
 src/                                 CLIs (src/cli/), script checks, TTS, render steps (src/render/), QA (src/qa/)
-remotion/                            the video: 3D worlds and characters (three/), maps, inserts, templates, captions, FX, thumbnail
-assets/                              LICENSES.csv, music/, sfx/, fonts
+remotion/                            the video: 3D worlds and characters (three/), maps, templates, captions, FX, thumbnail
+assets/                              LICENSES.csv, models/, music/, sfx/
+openspec/                            specs and plans for code changes
 tests/                               vitest suite + fixtures
 videos/<channel>/<slug>/             one folder per video, filed by channel (not committed by default)
 docs/                                style, script syntax, hook formula, angle and thumbnail guides, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/

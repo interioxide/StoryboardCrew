@@ -128,16 +128,16 @@ After approval, the narration is frozen.
 
 ## 4. Art Direction & Three.js Storyboarding
 - **4a. Art Direction & Character Sheets:** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.md, videos/<channel>/<slug>/research.md (or story.md in fiction mode), and channels/<id>/channel.json. Lock the 3D environment palette, lighting arc, and 2D character design specs in videos/<channel>/<slug>/style-bible.md."
-- **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json (include \"mode\": \"fiction\" and omit body sources when brief.md has Mode: fiction)."
+- **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json (include \"mode\": \"fiction\" and omit body sources when brief.md has Mode: fiction). Then format and validate it yourself, and fix what validate reports."
 - **4c. Historical Audit & Automatic Re-Illustration Loop (Documentary only — skip when `brief.md` has `Mode: fiction`):** Run the **visual-auditor** role (`.claude/agents/visual-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit everything the viewer sees in videos/<channel>/<slug>/script.json and style-bible.md against research.md and sources you open, and write videos/<channel>/<slug>/visual-audit.md."
   - If `visual-audit.md` has `Status: FIX` **or** any fixable `LIMITATION` item (items resolvable via `characters[].appearance`, `flagSpec`, `ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, `setPieces`, or `vfx`), **automatically** run the **art-director** role in **Re-Illustration Mode** (no owner approval needed): "Slug: <slug>. Channel: <id> (channels/<id>/). Re-Illustration Mode: read videos/<channel>/<slug>/visual-audit.md, research.md, style-bible.md, and script.json. Dynamically re-illustrate every WRONG and fixable LIMITATION item by patching `style-bible.md` and the visual fields of `script.json` (`characters[].appearance`, `palette`, `flagSpec`, `ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, `setPieces`, `lighting`, `dressing`, `practicals`, `vfx`) without modifying narration, shots, camera, choreography, sources, or metadata."
-  - Run `npm run -s validate -- videos/<channel>/<slug>/script.json`, then re-run **visual-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
+  - Run `npm run -s validate -- videos/<channel>/<slug>/script.json` (ignore the `metadata` line until step 6; send any other error to the role that owns it), then re-run **visual-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
   - Show the owner any `## Narration / research issues` it lists. The narration stays frozen unless the owner asks to change it (then set `script.md` back to `Status: draft` and return to step 3).
 
 ## 5. Contact-Sheet Visual Review
 1. Run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet` (validates every scene's `scene3d` / `geoMap` and renders a midpoint contact sheet into `render/review/sheet.png`).
 2. Run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<channel>/<slug>/render/review/sheet.png against videos/<channel>/<slug>/style-bible.md and videos/<channel>/<slug>/script.json."
-3. If `render/review/review.md` has FIX scenes, send those notes to the **scene-director** once, then re-run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json`.
+3. If `render/review/review.md` has FIX scenes, send those notes to the **scene-director** once ("Fix only these scenes with small edits; don't rewrite script.json"), then re-run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json`.
 
 ## 6. Upload text and title
 - **6a.** Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Add metadata to videos/<channel>/<slug>/script.json and write 3 title options to videos/<channel>/<slug>/titles.md."
@@ -147,7 +147,7 @@ After approval, the narration is frozen.
   - "Other" lets the owner type their own title.
 - Apply the answer:
   - **Option 1:** nothing to change.
-  - **Option 2 or 3:** copy that line's title and thumbnail text exactly into `metadata.title` and `metadata.thumbnailText` in `script.json`.
+  - **Option 2 or 3:** copy that line's title and thumbnail text exactly into `metadata.title` and `metadata.thumbnailText` in `script.json`, editing only those two lines.
   - **Their own title:** put it in `metadata.title` word for word. Then run the **publisher** role with "Slug: <slug>. Channel: <id> (channels/<id>/). The owner chose their own title: \"<title>\". Keep it word for word; update only metadata.thumbnailText to tease it."
 - Then append `Chosen: <1|2|3|own>` as the last line of `titles.md`.
 - **6c. Audio check (before any voice is recorded for the render):** run the **audio-engineer** role (`.claude/agents/audio-engineer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Check videos/<channel>/<slug>/script.json: verify audio settings/SFX cues and report any missing audio license. Don't edit channels/<id>/pronunciation.yaml (pronunciation entries are added manually by the owner), narration, or the voice."
@@ -158,7 +158,7 @@ Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.
 - Errors: sort each line into the **first** bucket that matches, in this order:
   - Lines starting `script.md:`, `` `hook is … s; limit` `` lines, `scene narration differs from approved script.md`, `not approved`, or problems with the hook text itself → **don't fix silently.** For a hook-length line, tell the owner the hook is over the limit and needs to be shorter. Show the owner the error, set `script.md` back to `Status: draft`, and return to step 3.
   - Lines about `scene`, `scene3d`, `geoMap`, `template`, `pose`, `sources`, `hook scene`, `outro`, `measuredSeconds`, `narrationSeconds`, `model`, or `voice` → send those lines to the **scene-director** to fix.
-  - Lines starting `metadata.` → send to the **publisher**.
+  - Lines starting `metadata.` or `script.json: metadata` → send to the **publisher**.
   - Re-run validate after each fix. Max **2** fix rounds per agent; after that, show the remaining errors to the owner and stop.
 
 ## 8. Done — Interactive Render Prompt

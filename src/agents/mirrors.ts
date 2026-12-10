@@ -49,7 +49,7 @@ export function toolLimits(tools: string[]): string {
     "Claude Code enforces these with `tools:`. In Antigravity, Codex or any other tool, follow them yourself:",
     `- Read files and images: ${yesNo(has("Read"))}`,
     `- Find files by pattern: ${yesNo(has("Glob") || has("Read"))}`,
-    `- Create or change files: ${has("Write") ? "yes, but only the files this role says it writes" : "**no** (report only)"}`,
+    `- Create or change files: ${has("Write") ? `yes, but only the files this role says it writes${has("Edit") ? "; change an existing file with small edits, never by rewriting it whole" : ""}` : "**no** (report only)"}`,
     `- Run shell commands: ${has("Bash") ? "yes, only the commands this role names" : "**no** (reading files with your file tools is fine)"}`,
     `- Search the web and open pages: ${yesNo(has("WebSearch") || has("WebFetch"))}`,
   ].join("\n");

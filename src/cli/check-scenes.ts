@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { withStandInMetadata } from "../script/checks.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { checkEraAndTime } from "../script/era.js";
 import { buildPlan } from "../render/plan.js";
@@ -94,11 +95,7 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   let script: ScriptJson;
   try {
     const raw = JSON.parse(readFileSync(path, "utf8"));
-    if (raw && typeof raw === "object" && raw.metadata === undefined) {
-      const topic = typeof raw.topic === "string" && raw.topic ? raw.topic : "review";
-      raw.metadata = { title: topic, description: topic, hashtags: [], thumbnailText: topic };
-    }
-    script = ScriptJsonSchema.parse(raw);
+    script = ScriptJsonSchema.parse(withStandInMetadata(raw) ?? raw);
   } catch (e) {
     deps.err(`${path}: not a valid script.json (${(e as Error).message.split("\n")[0]})`);
     return 3;
