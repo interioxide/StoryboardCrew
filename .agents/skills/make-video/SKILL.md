@@ -72,10 +72,10 @@ Each role's full instructions live in one file. Those files are the single sourc
       - `Documentary Chronicle` — calm, authoritative historical storytelling with clear dates and cause-and-effect
       - `Suspense / Mystery` — opens with a puzzle or shocking event, builds tension with `[riser]` & `[silence]` before the reveal
       - `Fast-Paced Explainer / Trivia` — punchy, high-energy facts and quick transitions
-    - Person names in narration:
-      - `(Recommended) Normal — name people naturally with their role/title`
-      - `Reveal at end — withhold the main person's name until the final payoff beat (refer by role in the hook and body)`
-      - `No names (role-only) — never drop personal names or specific dates anywhere; refer to everyone strictly by role/title and relative time`
+    - Names and dates (header `Names`):
+      - `(Recommended) Anonymous (no names or dates) — people are called by their role ("the fisherman") and dates become relative ("three years later")`
+      - `Reveal at the end — the main person's name stays hidden until the final payoff beat`
+      - `Show names and dates — people are named naturally with their role/title`
     - On-screen information sources (documentary only; skip for fiction):
       - `(Recommended) Hide — clean cinematic frame (sources still appear in upload.txt description)`
       - `Show — display "Source: ..." badge on data scenes`
@@ -83,7 +83,7 @@ Each role's full instructions live in one file. Those files are the single sourc
       - `(Recommended) Captions only — captions, watermark and the outro card; facts are shown inside the scene`
       - `Full overlays — adds title cards, charts (bar/line/pie/donut), big-number stats, timelines, comparisons, map pins, pop-up keywords, labels and source lines`
     Wait for their selection before proceeding.
-  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; append `Names: <reveal-at-end|hide-all>` only when not Normal — `normal` is the default; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; always append `Overlays: <captions-only|full>` with the owner's pick; append `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `ending` applies). If it fails, show the error and stop.
+  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; `new-video` already writes `Names: hide-all`, the Anonymous default; change that line to `Names: reveal-at-end` or `Names: normal` (Show names and dates) when the owner picks those; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; always append `Overlays: <captions-only|full>` with the owner's pick; append `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `ending` applies). If it fails, show the error and stop.
 - **The channel and format follow the video:** `--resume <slug>` reads `Channel: <id>` and `Format:` (`16:9` or absent = `9:16`) from `brief.md` and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id. Validate, measure-hook, render and QA read the channel, format, and voice from the video themselves.
 - At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 

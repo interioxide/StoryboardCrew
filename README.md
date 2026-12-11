@@ -272,7 +272,7 @@ Scene templates live in `remotion/templates/`; the 3D worlds and characters in `
 | `Duration:` | `<N>s`, 10–3600 | 60 s |
 | `Structure:` | `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story` | picked by the scriptwriter |
 | `Style:` | `narrative`, `documentary`, `suspense`, `explainer` | — |
-| `Names:` | `reveal-at-end` (main person named only in the payoff), `hide-all` (no personal names **or calendar dates/years** in the script, on screen, or in the upload text; roles and relative time instead) | names used normally |
+| `Names:` | `hide-all` (**Anonymous**: no personal names **or calendar dates/years** in the script, on screen, or in the upload text; roles and relative time instead), `reveal-at-end` (main person named only in the payoff), `normal` (names and dates used naturally) | new videos start as `hide-all`; a brief with no `Names:` line is `normal` |
 | `SourceCredit:` | `show` | hidden |
 | `Overlays:` | `full`, `captions-only` | `captions-only` |
 | `Ending:` | `payoff`, `outro` | the channel's `ending` |

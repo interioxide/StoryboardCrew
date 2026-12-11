@@ -108,7 +108,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     (voice !== undefined ? `Voice: ${voice}\n` : "") +
     (format === "16:9" ? "Format: 16:9\n" : "") +
     (structure !== undefined ? `Structure: ${structure}\n` : "");
-  writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\n${channelLine}${durationLine}Date: ${deps.today}\n`);
+  writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\n${channelLine}${durationLine}Date: ${deps.today}\nNames: hide-all\n`);
   deps.log(slug);
   return 0;
 }
