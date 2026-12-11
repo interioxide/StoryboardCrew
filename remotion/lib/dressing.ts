@@ -28,6 +28,7 @@ export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> 
   sign: [1.4, 2.2, 0.15],
   fence: [3.0, 1.4, 0.1],
   bush: [1.5, 1.1, 1.2],
+  flowers: [1.6, 0.72, 1.1],
   car: [4.5, 2.1, 2.4],
   streetlight: [0.4, 6.0, 0.4],
   "trash-can": [0.7, 1.3, 0.7],

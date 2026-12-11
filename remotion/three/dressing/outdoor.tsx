@@ -278,6 +278,190 @@ export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => {
   );
 };
 
+let cachedPetalGeo: THREE.ExtrudeGeometry | null = null;
+function getFlowerPetalGeo(): THREE.ExtrudeGeometry {
+  if (cachedPetalGeo) return cachedPetalGeo;
+  // Sculpted rounded botanical petal tapering cleanly at the stem socket
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.bezierCurveTo(-0.075, 0.04, -0.095, 0.14, 0, 0.19);
+  s.bezierCurveTo(0.095, 0.14, 0.075, 0.04, 0, 0);
+  s.closePath();
+  cachedPetalGeo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.014,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.005,
+    bevelSegments: 1,
+    curveSegments: 8,
+  });
+  cachedPetalGeo.translate(0, 0, -0.007);
+  return cachedPetalGeo;
+}
+
+const FLOWER_STEMS: Array<{
+  pos: [number, number];
+  height: number;
+  lean: [number, number];
+  headTiltX: number;
+  headYaw: number;
+  bloomScale: number;
+  petals: 5 | 6;
+  tone: "dark" | "mid" | "light";
+  phase: number;
+}> = [
+  { pos: [-0.54, 0.14], height: 0.46, lean: [0.10, 0.16], headTiltX: 0.56, headYaw: 0.28, bloomScale: 1.02, petals: 6, tone: "mid", phase: 0.2 },
+  { pos: [-0.26, -0.18], height: 0.62, lean: [-0.08, 0.09], headTiltX: 0.48, headYaw: 0.12, bloomScale: 1.12, petals: 6, tone: "light", phase: 1.1 },
+  { pos: [-0.04, 0.24], height: 0.40, lean: [0.14, 0.03], headTiltX: 0.62, headYaw: -0.08, bloomScale: 0.96, petals: 5, tone: "dark", phase: 2.0 },
+  { pos: [0.12, -0.06], height: 0.66, lean: [-0.04, -0.06], headTiltX: 0.45, headYaw: -0.14, bloomScale: 1.15, petals: 6, tone: "light", phase: 2.9 },
+  { pos: [0.42, 0.18], height: 0.48, lean: [0.12, -0.15], headTiltX: 0.58, headYaw: -0.25, bloomScale: 1.04, petals: 6, tone: "mid", phase: 3.7 },
+  { pos: [0.58, -0.16], height: 0.54, lean: [-0.09, -0.18], headTiltX: 0.50, headYaw: -0.32, bloomScale: 0.98, petals: 5, tone: "dark", phase: 4.5 },
+  { pos: [-0.42, -0.24], height: 0.36, lean: [-0.12, 0.14], headTiltX: 0.54, headYaw: 0.20, bloomScale: 0.88, petals: 5, tone: "mid", phase: 5.3 },
+];
+
+/** Sculpted organic wildflower/garden flower patch with layered petals, leafy stems, buds, and subtle wind sway. */
+export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps = 30 }) => {
+  const petalGeo = getFlowerPetalGeo();
+  const leafGeo = getLeafBladeGeo();
+  const darkPetal = shadeBushHex(color, -22);
+  const lightPetal = shadeBushHex(color, 22);
+  const petalColor = (t: "dark" | "mid" | "light") => (t === "dark" ? darkPetal : t === "light" ? lightPetal : color);
+  const tSec = frame / Math.max(1, fps);
+
+  return (
+    <group>
+      {/* Low mossy/grassy ground mound anchoring the flower patch */}
+      <mesh position={[0, 0.06, 0]} scale={[0.78, 0.14, 0.52]} castShadow receiveShadow>
+        <dodecahedronGeometry args={[0.92, 1]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#4A6242" />
+      </mesh>
+      <mesh position={[-0.32, 0.05, 0.08]} scale={[0.42, 0.11, 0.34]} receiveShadow>
+        <dodecahedronGeometry args={[0.85, 1]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D5436" />
+      </mesh>
+      <mesh position={[0.34, 0.05, -0.06]} scale={[0.40, 0.11, 0.32]} receiveShadow>
+        <dodecahedronGeometry args={[0.85, 1]} />
+        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D5436" />
+      </mesh>
+
+      {/* Grass blades & ground foliage tufts */}
+      {Array.from({ length: 12 }, (_, i) => {
+        const ang = (i / 12) * Math.PI * 2 + 0.18;
+        const rx = 0.52 + (i % 3) * 0.12;
+        const rz = 0.32 + (i % 2) * 0.10;
+        const h = 0.18 + (i % 3) * 0.06;
+        return (
+          <mesh
+            key={`fgrass_${i}`}
+            position={[Math.cos(ang) * rx, h * 0.45, Math.sin(ang) * rz]}
+            rotation={[Math.sin(ang) * 0.38, -ang, -Math.cos(ang) * 0.38]}
+          >
+            <coneGeometry args={[0.026, h, 4]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#4D6D42" : "#3B5634"} />
+          </mesh>
+        );
+      })}
+
+      {/* 7 staggered sculpted flowers with leafy stems, cupped petals, and golden stamen centers */}
+      {FLOWER_STEMS.map((fl, idx) => {
+        const swayZ = Math.sin(tSec * 1.8 + fl.phase) * 0.045;
+        const swayX = Math.cos(tSec * 1.3 + fl.phase) * 0.025;
+        const pCol = petalColor(fl.tone);
+        return (
+          <group
+            key={`bloom_${idx}`}
+            position={[fl.pos[0], 0.04, fl.pos[1]]}
+            rotation={[fl.lean[0] + swayX, 0, fl.lean[1] + swayZ]}
+          >
+            {/* Slim tapered botanical stem */}
+            <mesh position={[0, fl.height / 2, 0]} castShadow>
+              <cylinderGeometry args={[0.016, 0.024, fl.height, 6]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#446B39" />
+            </mesh>
+
+            {/* Paired sculpted leaves along the lower stem */}
+            <mesh
+              geometry={leafGeo}
+              position={[0.01, fl.height * 0.32, 0]}
+              rotation={[0.35, 0.5 + idx * 0.7, -0.78]}
+              scale={[0.36, 0.36, 0.36]}
+              castShadow
+            >
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#4D7841" />
+            </mesh>
+            <mesh
+              geometry={leafGeo}
+              position={[-0.01, fl.height * 0.46, 0]}
+              rotation={[-0.30, -0.8 + idx * 0.6, 0.82]}
+              scale={[0.32, 0.32, 0.32]}
+              castShadow
+            >
+              <meshToonMaterial gradientMap={toonGradient(3)} color="#3D6234" />
+            </mesh>
+
+            {/* Flower head angled slightly forward/upward so petals face the camera cleanly */}
+            <group
+              position={[0, fl.height, 0]}
+              rotation={[fl.headTiltX, fl.headYaw, 0]}
+              scale={[fl.bloomScale, fl.bloomScale, fl.bloomScale]}
+            >
+              {/* Green sepal calyx cup beneath petals */}
+              <mesh position={[0, -0.025, 0]} rotation={[Math.PI, 0, 0]}>
+                <coneGeometry args={[0.055, 0.055, 6]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#3C6133" />
+              </mesh>
+
+              {/* Radial ring of cupped 3D sculpted petals */}
+              {Array.from({ length: fl.petals }, (_, pIdx) => {
+                const a = (pIdx / fl.petals) * Math.PI * 2 + (idx % 2) * 0.25;
+                return (
+                  <group key={`p_${pIdx}`} rotation={[0, a, 0]}>
+                    <mesh
+                      geometry={petalGeo}
+                      position={[0, 0.005, 0.028]}
+                      rotation={[Math.PI / 2 - 0.34, 0, 0]}
+                      castShadow
+                    >
+                      <meshToonMaterial gradientMap={toonGradient(3)} color={pCol} />
+                    </mesh>
+                  </group>
+                );
+              })}
+
+              {/* Golden stamen center dome + warm amber pollen collar */}
+              <mesh position={[0, 0.026, 0]} scale={[1, 0.62, 1]}>
+                <sphereGeometry args={[0.064, 12, 8]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4C438" />
+              </mesh>
+              <mesh position={[0, 0.014, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.062, 0.014, 6, 12]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#C88B22" />
+              </mesh>
+            </group>
+          </group>
+        );
+      })}
+
+      {/* 2 small unopened buds tucked low in the foliage */}
+      {[
+        { pos: [-0.14, 0.04, -0.24] as [number, number, number], h: 0.28, rot: [-0.18, 0, 0.14] as [number, number, number] },
+        { pos: [0.28, 0.04, 0.24] as [number, number, number], h: 0.26, rot: [0.16, 0, -0.18] as [number, number, number] },
+      ].map((b, i) => (
+        <group key={`bud_${i}`} position={b.pos} rotation={b.rot}>
+          <mesh position={[0, b.h / 2, 0]}>
+            <cylinderGeometry args={[0.012, 0.018, b.h, 5]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color="#426737" />
+          </mesh>
+          <mesh position={[0, b.h + 0.03, 0]} scale={[0.75, 1.25, 0.75]}>
+            <sphereGeometry args={[0.042, 8, 6]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={darkPetal} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+};
+
 export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => {
   const bodyGeo = getSedanBodyGeo();
   const glassGeo = getSedanGlassGeo();
