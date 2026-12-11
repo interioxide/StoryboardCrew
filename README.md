@@ -59,12 +59,12 @@ Each role is a plain Markdown file in `.claude/agents/`. That's the hand-edited 
 | Role | What it does |
 |---|---|
 | researcher | Finds one specific angle and 5–10 facts, each backed by a page it actually opened |
-| scriptwriter | Writes the hook and narration in the channel's voice with clear, story-first explanations (framing details, motives, artifacts, and visual anchors), inline tags for emphasis/pauses, and real-voice timing checks |
+| scriptwriter | Writes the hook and narration in the channel's voice, in simple everyday words anyone can follow in one listen, with clear, story-first explanations (framing details, motives, artifacts, and visual anchors), inline tags for emphasis/pauses, and real-voice timing checks |
 | art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets. Later fixes whatever the visual-auditor finds |
 | scene-director | Storyboards the script into shots: 3D worlds, characters, crowds, cameras, readable documents, maps and templates. Runs `validate` and fixes its own errors |
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
 | audio-engineer | Audio settings, voice chain, sound-effect placement, music ducking, mastering, licenses |
-| script-auditor | Checks `script.md` against `research.md` before your approval: facts, explained abbreviations, and meticulous story-clarity ("why" logic, artifact purpose, visual alignment) |
+| script-auditor | Checks `script.md` against `research.md` before your approval: facts, simple wording (a retell test on every beat, with easier replacements suggested), explained abbreviations, and meticulous story-clarity ("why" logic, artifact purpose, visual alignment) |
 | visual-auditor | Fact-checks everything on screen (wardrobe, hair, props, sets, locations, map places, flags, era) against `research.md` and sources it opens; also works on videos already made (`/visual-audit videos/<channel>/<slug>`) |
 | publisher | 3 title + thumbnail options, description with sources, hashtags, in the channel's tone and language |
 | qa-reviewer | Runs `npm run qa` and reviews the video like a viewer: hook, dead stretches, loop seam |

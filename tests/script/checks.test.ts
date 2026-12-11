@@ -124,6 +124,16 @@ test("scriptClarityWarnings flags technical jargon and acronym cramming", () => 
   expect(warns.some(w => /beat b1 uses technical\/academic jargon.*monetary policy/i.test(w))).toBe(true);
   expect(warns.some(w => /packs 3 acronyms/i.test(w))).toBe(true);
 });
+test("scriptClarityWarnings flags number pile-ups, several acronyms and sentences over 20 words", () => {
+  const warn = (...texts: string[]) =>
+    scriptClarityWarnings({ ...draftMd(), hook: "He moved a whole city.", beats: texts.map((text, i) => ({ id: `b${i + 1}`, text, sources: [] })) });
+  expect(warn("Bills rose from ₱15.44 to 15,550.")).toEqual([]);
+  expect(warn("It rose 12% to 21%, then hit 3,110.")).toEqual([expect.stringMatching(/b1 has 3 numbers \(12, 21, 3,110\)/)]);
+  expect(warn("The energy office, or DOE, said so.")).toEqual([]);
+  expect(warn("The office, or DOE, said so.", "A law, or EPIRA, did it.")).toEqual([expect.stringMatching(/2 acronyms \(DOE, EPIRA\)/)]);
+  expect(warn(Array(20).fill("word").join(" ") + ".")).toEqual([]);
+  expect(warn(Array(21).fill("word").join(" ") + ".")).toEqual([expect.stringMatching(/21-word sentence/)]);
+});
 test("unknown template fails", () => has(jsonErrs(j => { j.scenes[1].template = "spinning-globe"; }), /spinning-globe/));
 test("unknown pose fails", () => has(jsonErrs(j => { j.scenes[1].pose = "dancing"; }), /dancing/));
 test("missing #shorts hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#history", "#london", "#fire"]; }), /#shorts/));

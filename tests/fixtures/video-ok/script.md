@@ -16,7 +16,7 @@ A dry summer and a strong east wind pushed the flames from roof to roof across t
 Sources: https://www.britannica.com/event/Great-Fire-of-London
 
 ### b3
-The Lord Mayor was slow to pull down houses as firebreaks, so the fire burned for four days and destroyed over thirteen thousand homes.
+The Lord Mayor was slow to pull down houses as firebreaks. So the fire burned for four days and destroyed over thirteen thousand homes.
 Sources: https://en.wikipedia.org/wiki/Great_Fire_of_London
 
 ## Outro
@@ -26,4 +26,4 @@ Follow for one more fact tomorrow.
 hookSeconds: 2.64
 narrationSeconds: 41.20
 words: 78
-narrationHash: 75431a06d0f7
+narrationHash: 003fe73574b9

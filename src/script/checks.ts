@@ -1275,14 +1275,17 @@ export function thumbnailWarnings(raw: unknown): string[] {
   return out;
 }
 
-export const MAX_SPOKEN_SENTENCE_WORDS = 26;
+export const MAX_SPOKEN_SENTENCE_WORDS = 20;
 export const MAX_BEAT_WORDS_WARN = 45;
+/** More figures than this in one beat is too much to follow by ear (the scriptwriter aims for one, two to compare). */
+export const MAX_BEAT_NUMBERS_WARN = 2;
+const SPOKEN_NUMBER_RE = /\d+(?:[.,:]\d+)*/g;
 const DATE_OR_YEAR_RE =
   /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}|(?:1\d{3}|20\d{2})|\d{1,4}\s*(?:AD|BC|BCE|CE)|taong\s+\d{1,4})\b/gi;
 const META_FILLER_RE =
   /\b(?:here'?s\s+the\s+(?:crazy|wild|insane)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na)\b/i;
 const TECHNICAL_JARGON_RE =
-  /\b(?:socioeconomic|macroeconomic|microeconomic|monetary\s+policy|fiscal\s+(?:policy|deficit|consolidation)|quantitative\s+easing|sovereign\s+default|liquidity\s+crisis|geopolitical|hegemony|jurisprudence|amortization|deflationary|inflationary\s+spiral|status\s+quo|paradigm\s+shift|bureaucratic\s+inertia|oligopolistic|bilateral\s+framework|imprastraktura|kartilya|teologong|inilista\s+kalaunan)\b/i;
+  /\b(?:socioeconomic|macroeconomic|microeconomic|monetary\s+policy|fiscal\s+(?:policy|deficit|consolidation)|quantitative\s+easing|sovereign\s+default|liquidity\s+crisis|geopolitical|hegemony|jurisprudence|amortization|deflationary|inflationary\s+spiral|status\s+quo|paradigm\s+shift|bureaucratic\s+inertia|stakeholders?|retrenchments?|sosyo-?ekonomik\w*|hurisdiksyon|implementasyon|oligopolistic|bilateral\s+framework|imprastraktura|kartilya|teologong|inilista\s+kalaunan)\b/i;
 const ACRONYM_TOKEN_RE = /\b[A-Z]{3,5}\b/g;
 const COMMON_ACRONYMS = new Set(["BCE", "USA", "CEO", "VIP", "DNA", "GPS", "ATM", "SOS"]);
 
@@ -1322,6 +1325,10 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
     if (beatWords > MAX_BEAT_WORDS_WARN) {
       out.push(`beat ${b.id} has ${beatWords} words (aim for ≤ ${MAX_BEAT_WORDS_WARN} words per beat so each scene stays focused on one clear idea)`);
     }
+    const numbers = clean.match(SPOKEN_NUMBER_RE) ?? [];
+    if (numbers.length > MAX_BEAT_NUMBERS_WARN) {
+      out.push(`beat ${b.id} has ${numbers.length} numbers (${numbers.join(", ")}) — keep one, or two to compare; viewers can't hold more in one listen`);
+    }
     const sentences = clean.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
     for (const sent of sentences) {
       const sw = words(sent).length;
@@ -1345,6 +1352,10 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
         out.push(`beat ${b.id} packs ${acronyms.length} acronyms into one sentence (${acronyms.join(", ")}) — use plain words and spread technical labels across beats`);
       }
     }
+  }
+  const names = [...new Set(s.beats.flatMap(b => parseTaggedNarration(b.text).spokenText.match(ACRONYM_TOKEN_RE) ?? []))].filter(tok => !COMMON_ACRONYMS.has(tok));
+  if (names.length > 1) {
+    out.push(`script uses ${names.length} acronyms (${names.join(", ")}) — even explained ones are hard to follow; keep at most one (one per chapter in long-form) and say what the others do in plain words`);
   }
   return out;
 }

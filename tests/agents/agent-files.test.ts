@@ -371,10 +371,13 @@ test("make-video angle selection lets the owner keep the original topic", () => 
 test("scriptwriter and script-auditor enforce plain-language anti-jargon rules", () => {
   const sw = read(".claude/agents/scriptwriter.md");
   expect(sw).toMatch(/Anti-Jargon Rule/i);
-  expect(sw).toMatch(/One-term cap per beat/i);
+  expect(sw).toContain("## Plain Words First");
+  expect(sw).toContain("Dropping the term beats explaining it.");
+  expect(sw).toContain("Retell test");
   const sa = read(".claude/agents/script-auditor.md");
   expect(sa).toMatch(/Low-Jargon/i);
-  expect(sa).toContain("Technical jargon / plain language:");
+  expect(sa).toContain("## Easy-to-Understand Gate");
+  expect(sa).toContain("## Retell test");
 });
 
 test("scriptwriter and script-auditor enforce strict chronology and ban skip-bridging", () => {
