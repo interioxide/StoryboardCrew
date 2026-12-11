@@ -171,7 +171,9 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     default: z.string().min(1).default("quick_dissolve"),
     /** Showy transitions (whips, sky vault, slides, wipes, iris, speed zoom) allowed in one video. */
     max_showy: z.number().int().min(0).default(2),
-  }).default({ default: "quick_dissolve", max_showy: 2 }),
+    /** Emotional transitions (memory fade, color drain, heartbeat…) allowed in one video. */
+    max_emotional: z.number().int().min(0).default(3),
+  }).default({ default: "quick_dissolve", max_showy: 2, max_emotional: 3 }),
   /** Set density and staging. */
   staging: z.object({
     /** A non-close-up 3D scene should hold at least this many set pieces, dressing, props, practicals, animals and crowds. */

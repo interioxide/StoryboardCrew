@@ -48,6 +48,14 @@ export const ActorActionSchema = z.enum([
   "steer_wheel", "ride_mount", "ride_moto", "march", "dig_shovel", "climb_ladder", "swim_stroke",
   /** Social toast, approval/verdict, comedy & high-retention reaction actions. */
   "toast_drink", "thumbs_up", "thumbs_down", "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
+  /** Belly-holding, head-back roar that doubles over into knee slaps; laughing face built in. */
+  "big_laugh",
+  /** Story actions: key-pose acting in remotion/lib/storyActions.ts. */
+  "fan_self", "shock_bill", "empty_pockets", "weep", "hug", "cradle_baby", "point_laugh", "trip_fall",
+  "crawl", "interview_mic", "mano_po", "karaoke_sing", "eat_kamayan", "sign_of_cross", "jeepney_hang", "plant_rice",
+  "carry_on_head", "hammer_forge", "push_cart", "ring_bell", "handcuffed", "dragged_away", "punch", "dodge",
+  "hide_under", "cough_sick", "shiver_cold", "limp", "yawn_stretch", "wake_startled", "selfie", "livestream",
+  "check_watch", "cast_vote", "sit_laugh", "sit_eat", "sit_weep",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -977,7 +985,11 @@ export const SceneSchema = z.object({
     "camera_carry",
     /** Macro-to-micro dive: outgoing scene surges into the focal point with a brief microscope lens bloom while the incoming microscopic world expands out. */
     "micro_dive",
+    /** Emotional transitions (EMOTIONAL_TRANSITIONS in checks.ts): each needs a `transitionReason`. */
+    "memory_fade", "color_drain", "eyelid_close", "shadow_creep", "dawn_rise", "heartbeat", "ink_bleed", "fracture", "time_sweep", "glitch_tear",
   ]).optional(),
+  /** The story moment and feeling that earned this transition, e.g. "she learns her son died". Not shown on screen. */
+  transitionReason: z.string().trim().min(1).max(160).optional(),
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
     "sparkle", "sweat", "heart_pop", "explosion", "splash", "smear_frame", "impact_flash",

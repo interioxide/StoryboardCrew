@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { easeOut } from "../lib/easing";
+import { closure, crackEdges, heartbeatPulse, inkBlotPoints, tearBands } from "../lib/transitions";
 
 export type FxName =
   | "smoke_puff"
@@ -42,7 +43,17 @@ export type TransitionName =
   | "slide_left"
   | "slide_right"
   | "slide_up"
-  | "slide_down";
+  | "slide_down"
+  | "memory_fade"
+  | "color_drain"
+  | "eyelid_close"
+  | "shadow_creep"
+  | "dawn_rise"
+  | "heartbeat"
+  | "ink_bleed"
+  | "fracture"
+  | "time_sweep"
+  | "glitch_tear";
 
 const INK = "#1D1D1F";
 
@@ -204,6 +215,76 @@ export const TransitionOverlay: React.FC<FrameSize & {
   const p = frame / Math.max(1, durationFrames);
 
   const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+
+  if (kind === "eyelid_close") {
+    // Two soft black lids meet over the swap, then open on the next scene
+    const gap = (1 - closure(p)) * height * 0.78;
+    const rx = width * 0.95;
+    const cx = width / 2;
+    const cy = height / 2;
+    const lens = `M ${cx - rx} ${cy} A ${rx} ${Math.max(0.01, gap)} 0 0 1 ${cx + rx} ${cy} A ${rx} ${Math.max(0.01, gap)} 0 0 1 ${cx - rx} ${cy} Z`;
+    return (
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible", filter: "blur(14px)" }}>
+        <path d={`M ${-width} ${-height} H ${2 * width} V ${2 * height} H ${-width} Z ${lens}`} fillRule="evenodd" fill="#050608" />
+      </svg>
+    );
+  }
+  if (kind === "shadow_creep") {
+    // Darkness closes in from the edges, then backs off the next scene
+    const clear = (1 - closure(p)) * 135 - 30;
+    return <AbsoluteFill style={{ pointerEvents: "none", background: `radial-gradient(circle at 50% 46%, rgba(6,7,11,0) ${clear}%, rgba(6,7,11,1) ${clear + 35}%)` }} />;
+  }
+  if (kind === "heartbeat") {
+    // A dark red edge throbs with the two beats (edges only: never a full-frame flash)
+    return <AbsoluteFill style={{ pointerEvents: "none", background: "radial-gradient(circle, rgba(90,8,14,0) 45%, rgba(90,8,14,0.85) 110%)", opacity: Math.min(1, heartbeatPulse(p)) * 0.65 }} />;
+  }
+  if (kind === "ink_bleed") {
+    const pts = inkBlotPoints(p, width, height).map(pt => pt.join(",")).join(" ");
+    return (
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        <polygon points={pts} fill="none" stroke="#0B0C12" strokeWidth={26} strokeLinejoin="round" opacity={0.94} />
+      </svg>
+    );
+  }
+  if (kind === "fracture") {
+    const { left, right } = crackEdges(p, width, height);
+    return (
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        {[left, right].map((edge, i) => {
+          const pts = edge.map(pt => pt.join(",")).join(" ");
+          return (
+            <g key={i} fill="none" strokeLinejoin="miter">
+              <polyline points={pts} stroke="#0B0E14" strokeWidth={12} opacity={0.85} />
+              <polyline points={pts} stroke="#DCE6EE" strokeWidth={4} opacity={0.9} />
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+  if (kind === "time_sweep") {
+    // A clock hand rides the sweeping edge
+    const a = ((e * 376 - 8) * Math.PI) / 180;
+    const r = Math.hypot(width, height) / 2;
+    return (
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        <line x1={width / 2} y1={height / 2} x2={width / 2 + Math.sin(a) * r} y2={height / 2 - Math.cos(a) * r} stroke="#F7F4EC" strokeWidth={5} opacity={Math.sin(p * Math.PI) * 0.7} />
+      </svg>
+    );
+  }
+  if (kind === "glitch_tear") {
+    // Thin cyan and red fringes on each tearing strip
+    return (
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        {tearBands(p, width, height).map((b, i) => b.w > 0 && b.w < width ? (
+          <g key={i}>
+            <rect x={b.w - 10} y={b.y} width={10} height={b.h} fill="#22D3EE" opacity={0.7} />
+            <rect x={b.w} y={b.y} width={10} height={b.h} fill="#E11D48" opacity={0.7} />
+          </g>
+        ) : null)}
+      </svg>
+    );
+  }
 
   if (kind === "match_cut") {
     // Crisp 4-frame brightness settle pulse across the cut (never a no-op)

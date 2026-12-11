@@ -145,7 +145,25 @@ Zoom in on a document so the viewer can read it (reference Short `jpFJ8Z_F-qU`).
 
 In addition to standing actions, characters at desks, computers, tables, classrooms, courtrooms, or press benches should use seated acting poses: `sit_idle`, `sit_talk`, `sit_type`, `sit_write`, `sit_read`, `sit_shocked`, `sit_raise_hand`, `sit_cheer`, `sit_sleep`, `sleep_desk` (plus `seated_perch`, `seated_lounge`, `feet_on_desk`, `spin_chair`, `seated_slumped`), with a `chair`/`armchair`/`bench` dressing item behind them. Give the sitter the chair's `x` and a `z` 0.21 in front of its centre (chair z −0.36 → sitter z −0.15): validation warns when the seat would cover their legs, and about a sitting character with no chair, armchair, sofa, bed, bench, stool or throne under them.
 
-Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `ride_moto`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`).
+Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `ride_moto`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`, `big_laugh`). `big_laugh` is a full-body belly laugh with a 2.8 s cycle (head back holding the belly, then doubled over slapping a knee) and its own laughing face, for standing characters.
+
+### Story actions
+
+Full-body acting with its own legs, face and props. Each one eases in, loops without a seam, and eases out.
+
+| Use | Actions |
+|---|---|
+| Everyday emotion | `fan_self`, `shock_bill`, `empty_pockets`, `weep`, `hug`, `cradle_baby`, `point_laugh`, `trip_fall`, `crawl`, `interview_mic` |
+| Filipino life | `mano_po`, `karaoke_sing`, `eat_kamayan`, `sign_of_cross`, `jeepney_hang` |
+| History and work | `plant_rice`, `carry_on_head`, `hammer_forge`, `push_cart`, `ring_bell` |
+| Crime and conflict | `handcuffed`, `dragged_away`, `punch`, `dodge`, `hide_under` |
+| Body and health | `cough_sick`, `shiver_cold`, `limp`, `yawn_stretch`, `wake_startled` (seated) |
+| Modern life | `selfie`, `livestream`, `check_watch`, `cast_vote` |
+| Seated | `sit_laugh`, `sit_eat`, `sit_weep` |
+
+- `hug`, `mano_po`, `punch`, `interview_mic` and `dragged_away` need a second character within 4 units; the actor moves to the right distance by itself. A lone character gets a warning.
+- A held `prop`, `weaponOrProp` or `offhand` replaces the action's own hand prop.
+- Actions with modern props (`selfie`, `karaoke_sing`, `check_watch` and so on) fail validation in scenes set before their era.
 
 **Dancing:** use `dance` (a smooth, flowing sway), with `stand` or slow `walk` choreography. Never use `shake_panic` or `hop`: they look like frantic shaking. Each dancer keeps their own rhythm.
 
@@ -196,6 +214,27 @@ Rugs never collide, and wall items stay on walls. `npm run validate` prints each
 ### Transitions
 
 With no `transition`, every scene after the first opens with the style bible's `transitions.default` (`quick_dissolve`, 5 frames). `micro_dive` (14 frames) plunges from a person or object into a microscopic world. `camera_carry` (8 frames) moves the outgoing 3D camera forward and brings the incoming one in from behind. Validation warns past `transitions.max_showy` showy kinds.
+
+**Emotional transitions** mark a turn in the story's feeling. The scene that opens on the new feeling sets `transition` plus `transitionReason`, the story moment that earned it (not shown on screen):
+
+```json
+{ "transition": "color_drain", "transitionReason": "the town learns Kabang has died" }
+```
+
+| `transition` | For | Frames |
+|---|---|---|
+| `memory_fade` | Remembering or longing | 16 |
+| `color_drain` | Grief or loss | 18 |
+| `eyelid_close` | Death, sleep or losing consciousness | 16 |
+| `shadow_creep` | Dread or a threat closing in | 20 |
+| `dawn_rise` | Hope or recovery | 15 |
+| `heartbeat` | Panic or suspense | 16 |
+| `ink_bleed` (showy) | A secret, lie or order spreading | 14 |
+| `fracture` (showy) | Betrayal or something breaking for good | 12 |
+| `time_sweep` (showy) | Years passing or a long wait | 15 |
+| `glitch_tear` (showy) | A digital scandal, hack or false image | 10 |
+
+Validation warns when `transitionReason` is missing, when a kind is used twice or sits on the hook or outro, and past `transitions.max_emotional` (3) per video. An overlap never runs longer than a third of the shorter scene.
 
 ### Dive to the story's object (`object-dive` & dive variants)
 

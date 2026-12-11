@@ -20,7 +20,7 @@ import { layoutOf } from "./theme";
 import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
 
 /** Transitions drawn entirely by the stage cross-fade (no overlay graphic). */
-const PURE_DISSOLVES = new Set(["dissolve", "quick_dissolve", "camera_carry"]);
+const PURE_DISSOLVES = new Set(["dissolve", "quick_dissolve", "camera_carry", "memory_fade", "color_drain", "dawn_rise"]);
 
 const SceneView: React.FC<{
   scene: ScenePlan;

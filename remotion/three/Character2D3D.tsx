@@ -4,6 +4,7 @@ import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { GRIN_MOUTH_H, aimGunPropTransform, billboardYaw, bodyProportions, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, resolveCharacterProfileLayout, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, isSeatedAction, seatedLegLayout, type Actor3dState, type ActorSocialContext, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
+import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
 import { useDocTextures } from "./Document3D";
 import type { DocLook } from "../lib/docTexture";
@@ -1203,7 +1204,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const { camera } = useThree();
   const state = resolvedState ?? evaluateActor3d(spec, sceneFrame, durationFrames, fps);
   const isDead = state.expression === "dead";
-  const isLaughing = state.expression === "laughing";
+  const isLaughing = state.expression === "laughing" || state.action === "big_laugh" || state.action === "point_laugh" || state.action === "sit_laugh";
   const laughEyeGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(0.145, 0.065, 0.028)), []);
   /** Upward-arched lower-lid crease of the grin squint (unit width 0.15, scaled per eye). */
   const grinLidGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(0.15, 0.07, 0.02)), []);
@@ -1248,7 +1249,15 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     [state.x, state.y, state.z],
   );
   // 4-direction profile layout (front, 3/4 left/right when standing, full side left/right when moving, back).
-  const profile = resolveCharacterProfileLayout(state.facing, state.moveMode, state.action);
+  const profile = resolveCharacterProfileLayout(
+    // Crawling only reads from the side.
+    state.action === "crawl" && state.facing === "front" ? (reachDir === -1 ? "left" : "right") : state.facing,
+    state.moveMode,
+    state.action,
+  );
+  const handAt = (shoulder: number, upper: number, elbow: number): [number, number] =>
+    limbEnd([shoulder, 0.82 + pose.shoulderLift], upper, elbow, 0.34, 0.38 - HAND_GRIP_OFFSET_Y);
+  const holdsOwnProp = hideHeldProp || Boolean((rightPropStyle && rightPropStyle !== "none") || (leftPropStyle && leftPropStyle !== "none"));
   const turn = profile.isBack ? 0 : Math.max(-0.22, Math.min(0.22, pose.turn * 0.25));
   const facingSign = profile.dir === 0 ? 1 : profile.dir;
   const bodySX = profile.torsoScaleX;
@@ -1420,7 +1429,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
       {/* Y-axis billboarded 2D articulated rig — supports upright, seated_slumped, carried, and lying physical poses */}
       <group position={[pose.hipShiftX, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[pose.squashX * spinScaleX, pose.breathScaleY * body.height * pose.squashY, 1]}>
-        <group position={isHorizontal ? [1.15, 0, 0] : [0, 0, 0]} rotation={isHorizontal ? [0, 0, Math.PI / 2] : [0, 0, 0]}>
+        <StoryGroundProps2D state={state} dir={reachDir} frame={frame} fps={fps} />
+        <group position={isHorizontal ? [1.15, 0, 0] : [0, pose.rootY, 0]} rotation={[0, 0, isHorizontal ? Math.PI / 2 : pose.rootRotZ]}>
         {/* Legs — foreshortened forward-knee illustration when seated on a chair, or articulated HoseLimb legs when standing/perching */}
         <group
           position={[0, useFrontSeatedLegs ? 0 : isSeated ? -0.12 : 0, useFrontSeatedLegs ? 0 : state.action === "seated_perch" ? seatedLegs.kneeZ : isSeated ? 0.05 : 0]}
@@ -1802,6 +1812,15 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             )}
           </group>
 
+          <StoryHandProps2D
+            state={state}
+            dir={reachDir}
+            left={handAt(leftShoulderX, pose.armLRot, pose.elbowLRot)}
+            right={handAt(rightShoulderX, pose.armRRot, pose.elbowRRot)}
+            torsoTilt={pose.torsoTiltZ}
+            held={holdsOwnProp}
+          />
+
           {/* Crisp comic clap-impact radial burst lines synchronized with palm contact */}
           {state.action === "clap" && (() => {
             const { impact } = clapPulse(frame / Math.max(1, fps));
@@ -1828,8 +1847,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           })()}
 
           {/* Head (z = +0.048) */}
-          <group position={[headShift + pose.headShakeX, 1.1, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]} scale={[body.headScale * pose.headPopScale, (body.headScale / body.height) * pose.headPopScale, 1]}>
+          <group position={[headShift + pose.headShakeX + pose.headDx, 1.1 + pose.headDy, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]} scale={[body.headScale * pose.headPopScale, (body.headScale / body.height) * pose.headPopScale, 1]}>
             <group scale={[headSX, 1, 1]}>
+            <StoryHeadProps2D state={state} />
             {/* Ears: both in front/back; trailing near ear in 3/4; centered-back near ear in side profile */}
             {profile.showLeftEar && (
               <group position={[profile.isSide ? -0.22 : -0.41, 0.41, profile.isSide ? 0.016 : -0.014]}>

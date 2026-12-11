@@ -192,7 +192,7 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
   const SEATED_ACTIONS = new Set([
     "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
     "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
-    "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
+    "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
   ]);
   const SEAT_OR_DESK_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation|crt|monitor|keyboard|modem|tower)/i;
 

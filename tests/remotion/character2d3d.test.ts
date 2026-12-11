@@ -838,6 +838,23 @@ test("4-direction character profile layouts (front, 3/4 & side left/right, back)
   expect(evaluateActor3d(climbSpec, 45, 90, 30).facing).toBe("back");
 });
 
+test("big_laugh rocks back holding the belly, doubles over, and laughs whatever the expression", () => {
+  const pose = (sec: number, talking = false) =>
+    evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "neutral", action: "big_laugh", prop: "none", position: "center" }, sec * 30, 180, 30), sec, talking, undefined, 1, undefined, { actorId: "laugher" });
+  const back = pose(0.8);
+  const folded = pose(2);
+  expect(back.torsoTiltZ).toBeGreaterThan(0.1);
+  expect(folded.torsoTiltZ).toBeLessThan(-0.2);
+  expect(folded.bodyOffsetY).toBeLessThan(back.bodyOffsetY);
+  // Both forearms fold in to the belly, then only the right arm leaves it to slap.
+  expect(back.elbowLRot).toBeGreaterThan(1.4);
+  expect(back.elbowRRot).toBeLessThan(-1.4);
+  expect(folded.elbowLRot).toBeGreaterThan(1.4);
+  expect(folded.elbowRRot).toBeGreaterThan(-0.6);
+  expect(back).toMatchObject({ mouthMood: "smile", mouthOpen: true });
+  expect(pose(0.8, true).mouthMood).not.toBe("smile"); // lip-sync wins while speaking
+});
+
 test("all 36 scenario character actions validate, animate smoothly, and honor seated/cinematic physics", async () => {
   const { ActorActionSchema } = await import("../../src/script/scriptJson.js");
   const allNewActions = [

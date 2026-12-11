@@ -821,6 +821,20 @@ const DEFAULT_MIN_SET_ITEMS = 8;
 export const SHOWY_TRANSITIONS = new Set([
   "whip_swoop", "sky_vault", "whip_pan", "speed_zoom", "slide_left", "slide_right", "slide_up", "slide_down",
   "character_wipe", "object_wipe", "shape_morph", "iris", "zoom_through", "light_leak",
+  "ink_bleed", "fracture", "time_sweep", "glitch_tear",
+]);
+/** Transitions that carry one feeling, and the story moment each is for. The scene states that moment in `transitionReason`. */
+export const EMOTIONAL_TRANSITIONS = new Map([
+  ["memory_fade", "remembering or longing"],
+  ["color_drain", "grief or loss"],
+  ["eyelid_close", "death, sleep or losing consciousness"],
+  ["shadow_creep", "dread or a threat closing in"],
+  ["dawn_rise", "hope or recovery"],
+  ["heartbeat", "panic or suspense"],
+  ["ink_bleed", "a secret, lie or order spreading"],
+  ["fracture", "betrayal or something breaking for good"],
+  ["time_sweep", "years passing or a long wait"],
+  ["glitch_tear", "a digital scandal, hack or false image"],
 ]);
 /** Defaults matching style_bible.yaml pacing / camera (used when validate passes no style bible). */
 const DEFAULT_SHOT_PACING = { shot_avg_s: [2.5, 3.5] as [number, number], shot_max_s: 13, max_soft_transitions: 2 };
@@ -842,7 +856,7 @@ export function sceneWarnings(
     wordsPerSecond?: number;
     pacing?: { shot_avg_s: [number, number]; shot_max_s: number; max_soft_transitions: number };
     camera?: { max_move_kinds_per_video: number; impact_moves: string[] };
-    transitions?: { max_showy: number };
+    transitions?: { max_showy: number; max_emotional?: number };
     staging?: { min_set_items: number };
   } = {},
 ): string[] {
@@ -857,8 +871,16 @@ export function sceneWarnings(
   let shotSeconds = 0;
   const moveKinds = new Set<string>();
   const softTransitions: string[] = [];
+  const emotionalTransitions: string[] = [];
   for (const s of parsed.data.scenes) {
     if (s.role !== "outro" && s.transition && SHOWY_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
+    const feeling = s.transition && EMOTIONAL_TRANSITIONS.get(s.transition);
+    if (s.transition && feeling) {
+      if (emotionalTransitions.includes(s.transition)) out.push(`scene ${s.id}: transition ${s.transition} is already used in this video; each emotional transition works once`);
+      emotionalTransitions.push(s.transition);
+      if (!s.transitionReason) out.push(`scene ${s.id}: transition ${s.transition} is for ${feeling}; name that story moment in transitionReason, or remove the transition`);
+      if (s.role === "hook" || s.role === "outro") out.push(`scene ${s.id}: transition ${s.transition} belongs on a body scene where the story's feeling changes, not the ${s.role}`);
+    }
     if (s.role !== "outro" && !s.scene3d) {
       // A map or template scene is one shot.
       shotCount += 1;
@@ -918,6 +940,11 @@ export function sceneWarnings(
         out.push(`scene ${s.id}: the narration quotes someone but no character has "speaking": true; give the quoted person the lip-sync`);
       if (chars.length > 0 && secs > 3 && !chars.some(ch => ch.reactions?.length) && !(s.groupReactions?.length))
         out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no character reactions; add reactions or groupReactions on the key words so the cast acts the line`);
+      for (const ch of chars) {
+        const meets = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a === "hug" || a === "mano_po" || a === "punch" || a === "interview_mic" || a === "dragged_away");
+        if (meets && chars.length < 2)
+          out.push(`scene ${s.id}: "${ch.id ?? ch.role}" uses "${meets}" with no one else in the scene; add the other person`);
+      }
       for (const ch of chars)
         if ((ch.action === "lying" || ch.action === "sleeping") && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" is lying with no bed dressing and no y; set y to the top of the bunk/table it lies on, or it lies on the floor`);
@@ -1057,7 +1084,7 @@ export function sceneWarnings(
       const SEATED_SET = new Set([
         "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
         "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
-        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
+        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
       ]);
       const SEAT_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation)/i;
       for (const ch of s.characters ?? []) {
@@ -1184,7 +1211,7 @@ export function sceneWarnings(
       const SITTING = new Set([
         "seated_slumped", "seated_lounge", "feet_on_desk", "spin_chair",
         "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
-        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
+        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
       ]);
       const SEAT_NAME = /(chair|bench|sofa|stool|throne|couch|seat|pew|bed)/i;
       const seats = [
@@ -1239,6 +1266,9 @@ export function sceneWarnings(
   const maxShowy = ctx.transitions?.max_showy ?? 2;
   if (softTransitions.length > maxShowy)
     out.push(`video: ${softTransitions.length} showy transitions (${softTransitions.join(", ")}); keep at most ${maxShowy} and let the rest use the quick dissolve default (or camera_carry / a hard cut)`);
+  const maxEmotional = ctx.transitions?.max_emotional ?? 3;
+  if (emotionalTransitions.length > maxEmotional)
+    out.push(`video: ${emotionalTransitions.length} emotional transitions (${emotionalTransitions.join(", ")}); keep the ${maxEmotional} strongest feelings and let the rest use the quick dissolve default`);
   return out;
 }
 

@@ -1,7 +1,8 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration, scriptClarityWarnings, sceneWarnings } from "../../src/script/checks.js";
+import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import { EMOTIONAL_TRANSITIONS, checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration, scriptClarityWarnings, sceneWarnings } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
@@ -353,6 +354,31 @@ test("sceneWarnings: average shot length, camera move kinds, impact moves and so
   // Many tiny shots: the average drops below the range.
   for (const b of bodies) b.scene3d.shots = [{ atWord: 2, camera: "dolly-in" }, { atWord: 4, camera: "dolly-in" }, { atWord: 6, camera: "dolly-in" }];
   expect(video(sceneWarnings(j, { wordsPerSecond: 3, pacing, camera })).some(m => /shots average \d\.\ds \(target 2\.5–3\.5s\); use fewer cuts/.test(m))).toBe(true);
+});
+
+test("emotional transitions need a reason, a body scene, one use each, and stay within the limit", () => {
+  const warn = (mut: (body: any[], all: any[]) => void, max_emotional = 3) => {
+    const j = okJson();
+    for (const s of j.scenes) delete s.transition;
+    mut(j.scenes.filter((s: any) => s.role === "body"), j.scenes);
+    return sceneWarnings(j, { wordsPerSecond: 3, transitions: { max_showy: 2, max_emotional } }).filter(w => /emotional|transition/.test(w));
+  };
+  const set = (s: any, transition: string, transitionReason?: string) => Object.assign(s, { transition, ...(transitionReason ? { transitionReason } : {}) });
+  expect(warn(b => set(b[0], "color_drain", "the city learns what it lost"))).toEqual([]);
+  expect(warn(b => set(b[0], "color_drain"))).toEqual([expect.stringMatching(/color_drain is for grief or loss; name that story moment in transitionReason/)]);
+  expect(warn(b => { set(b[0], "heartbeat", "fire nears"); set(b[1], "heartbeat", "fire nears"); })).toEqual([expect.stringMatching(/heartbeat is already used/)]);
+  expect(warn((_, all) => set(all.at(-1), "dawn_rise", "hope"))).toEqual([expect.stringMatching(/not the outro/)]);
+  expect(warn(b => { set(b[0], "heartbeat", "fire nears"); set(b[1], "color_drain", "homes lost"); }, 1)).toEqual([expect.stringMatching(/2 emotional transitions \(heartbeat, color_drain\); keep the 1 /)]);
+});
+
+test("every emotional transition is in the schema and taught to the scene-director", () => {
+  const sd = readFileSync(".claude/agents/scene-director.md", "utf8");
+  for (const kind of EMOTIONAL_TRANSITIONS.keys()) {
+    const j = okJson();
+    j.scenes[1].transition = kind;
+    expect(ScriptJsonSchema.safeParse(j).success, kind).toBe(true);
+    expect(sd).toContain(`| \`${kind}\``);
+  }
 });
 
 test("sceneWarnings flags wide orbits in single-wall indoor sets", async () => {

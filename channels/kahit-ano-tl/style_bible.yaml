@@ -95,6 +95,7 @@ pacing:
 transitions:
   default: quick_dissolve # 5-frame dissolve between scenes (RicksClips 20-Short review, 2026-12-07)
   max_showy: 2 # whips, sky vault, slides, wipes, iris, speed zoom per video
+  max_emotional: 3 # memory fade, color drain, heartbeat and the other emotional transitions per video
 
 staging:
   min_set_items: 8 # lived-in sets: set pieces + dressing + props + practicals + animals + crowds per scene

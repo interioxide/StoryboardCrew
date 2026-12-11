@@ -5,6 +5,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { actorKey, computeNeighborClearance, computeSocialContext, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
+import { meetPartners, nearestPartner, needsPartner } from "../lib/storyActions";
 import { collectSceneObstacles, resolveCharacterObstacles } from "../lib/obstacles3d";
 import { activeShot, blendCameraPoses, carryShift, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, objectDiveTiming, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "../lib/camera3d";
 import { ScreenMotionFx } from "../fx/ScreenMotionFx";
@@ -166,10 +167,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     ? { camera: "static", shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: 1 }
     : activeShot(scene3d, scenePct);
   const sceneObstacles = collectSceneObstacles(scene3d, scenePct, DRESSING_FOOTPRINT, WALL_DRESSING);
-  const actorStates = resolveCharacterObstacles(
+  const actorStates = meetPartners(resolveCharacterObstacles(
     characters.map(c => evaluateActor3d(c, worldFrame, durationFrames, fps)),
     sceneObstacles,
-  );
+  ));
 
   // Zoom-to-read document beat: timeline, holder, and the holder raising it (raise-unroll).
   const docSpec = staticMode ? undefined : scene3d.docReveal;
@@ -195,10 +196,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     const endF = Math.round(sh.endPct * (durationFrames - 1));
     const states = sf === sceneFrame
       ? actorStates
-      : resolveCharacterObstacles(
+      : meetPartners(resolveCharacterObstacles(
           characters.map(c => evaluateActor3d(c, sf, durationFrames, fps)),
           collectSceneObstacles(scene3d, durationFrames <= 1 ? 0 : Math.min(1, sf / (durationFrames - 1)), DRESSING_FOOTPRINT, WALL_DRESSING),
-        );
+        ));
     let targetPos: [number, number, number] | undefined;
     let secondaryPos: [number, number, number] | undefined;
     let target: CharacterSpec | undefined;
@@ -510,7 +511,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           const gaze = !actorStates[i].lookAt && social?.reactiveGaze ? social.reactiveGaze : baseGaze;
           const hasExplicitSideFacing = actorStates[i].facing === "left" || actorStates[i].facing === "right";
           let reachDir: -1 | 1 = actorStates[i].facing === "left" ? -1 : 1;
-          if (actorStates[i].action === "carry") {
+          const partner = needsPartner(actorStates[i].action) ? nearestPartner(i, actorStates) : -1;
+          if (partner >= 0) {
+            reachDir = actorStates[partner]!.x < actorStates[i].x ? -1 : 1;
+          } else if (actorStates[i].action === "carry") {
             let nearestDx: number | undefined;
             for (let j = 0; j < actorStates.length; j++) {
               if (j === i || actorStates[j].action !== "carried") continue;

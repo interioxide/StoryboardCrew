@@ -102,6 +102,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | To add or change | Schema, in `src/script/scriptJson.ts` | Then edit |
 |---|---|---|
 | Character action | `ActorActionSchema` | `postureForAction` in `remotion/lib/actor3d.ts`. Sitting actions also go in `SEATED_ACTIONS` there and in the two seated lists in `src/script/checks.ts` |
+| Story action (key poses, props, two-person moves) | `ActorActionSchema` | `STORY_ACTIONS` in `remotion/lib/storyActions.ts`; props in `remotion/three/StoryProps2D.tsx`; modern ones in `ACTION_MIN_ERA` in `src/script/era.ts` |
 | Facial expression | `ActorExpressionSchema` | `faceFor` and `emotionPhysics` in `remotion/lib/actor3d.ts`; script tags in `src/script/tags.ts` and `config/expressions.yaml` |
 | Face effect (sweat, tears) | `CharacterFxSchema` | `remotion/three/FaceFx3D.tsx` |
 | Clothing or held item | `CharacterAppearanceSchema` | `remotion/three/CharacterAppearanceLayers.tsx` |
@@ -115,7 +116,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | Lighting mood | `lighting` in `Scene3dSchema` | `remotion/lib/lighting.ts` |
 | Explosion, fire and other effects | `VFX_3D_KINDS` | `remotion/three/Vfx3D.tsx` |
 | Readable document | `DocRevealSchema` | `remotion/lib/docReveal.ts` (timing), `remotion/lib/docTexture.ts` (the page), `remotion/three/Document3D.tsx` (3D) |
-| Scene transition | `transition` in `SceneSchema` | `ScenePlan` in `src/render/types.ts`, `remotion/lib/transitions.ts`, `remotion/fx/FxOverlay.tsx` |
+| Scene transition | `transition` in `SceneSchema` | `ScenePlan` in `src/render/types.ts`, `remotion/lib/transitions.ts`, `remotion/fx/FxOverlay.tsx`; if it is showy or emotional, `SHOWY_TRANSITIONS` / `EMOTIONAL_TRANSITIONS` in `src/script/checks.ts` |
 
 Objects that only existed in some eras also need a rule in `src/script/era.ts`.
 

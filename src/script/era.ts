@@ -154,6 +154,17 @@ const CHAR_PROP_MIN_ERA: Partial<Record<CharacterSpec["prop"], SceneEra>> = {
 };
 
 /** Earliest era in which dynamic appearance options are historically accurate. */
+/** Earliest era for actions that come with a modern prop. */
+const ACTION_MIN_ERA: Partial<Record<CharacterSpec["action"], SceneEra>> = {
+  selfie: "modern",
+  livestream: "modern",
+  karaoke_sing: "vintage",
+  interview_mic: "vintage",
+  jeepney_hang: "vintage",
+  check_watch: "vintage",
+  cast_vote: "early-modern",
+};
+
 const APPEARANCE_HEADWEAR_MIN_ERA: Record<string, SceneEra> = {
   cap: "vintage",
   "top-hat": "early-modern",
@@ -438,6 +449,12 @@ export function checkEraAndTime(script: ScriptJson): string[] {
           const minEye = EYEWEAR_MIN_ERA[ch.eyewear];
           if (minEye && rank < ERA_RANK[minEye]) {
             errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" eyewear "${ch.eyewear}" is anachronistic for "${activeEra}" era`);
+          }
+        }
+        for (const action of new Set([ch.action, ...(ch.reactions ?? []).flatMap(r => r.action ?? [])])) {
+          const minAction = ACTION_MIN_ERA[action];
+          if (minAction && rank < ERA_RANK[minAction]) {
+            errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" action "${action}" is anachronistic for "${activeEra}" era`);
           }
         }
         const minCharProp = CHAR_PROP_MIN_ERA[ch.prop];
