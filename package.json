@@ -9,6 +9,7 @@
   "scripts": {
     "test": "vitest run",
     "validate": "tsx src/cli/validate.ts",
+    "format-script": "tsx src/cli/format-script.ts",
     "measure-hook": "tsx src/cli/measure-hook.ts",
     "new-video": "tsx src/cli/new-video.ts",
     "setup-render": "tsx src/cli/setup-render.ts",
@@ -21,7 +22,9 @@
     "add-asset": "tsx src/cli/add-asset.ts",
     "qa": "tsx src/cli/qa.ts",
     "fetch-refs": "tsx src/cli/fetch-refs.ts",
-    "sync-agents": "tsx src/cli/sync-agents.ts"
+    "fetch-models": "tsx src/cli/fetch-models.ts",
+    "sync-agents": "tsx src/cli/sync-agents.ts",
+    "openspec": "OPENSPEC_TELEMETRY=0 openspec"
   },
   "keywords": [],
   "author": "",
@@ -54,6 +57,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fission-ai/openspec": "2.3.0",
     "@types/d3-geo": "^3.1.1",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.10",

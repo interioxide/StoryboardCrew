@@ -1,4 +1,4 @@
-# 18 Host Pose Presets
+# 18 Pose Presets
 # Each pose maps head angle, torso tilt, arm posture, and left/right hand swaps from config/rig.json.
 
 poses:

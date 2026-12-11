@@ -409,6 +409,55 @@ test("seeded actorPersonality eliminates clone lockstep between identical charac
   expect(poseA.torsoTiltZ !== poseB.torsoTiltZ || poseA.headTiltZ !== poseB.headTiltZ).toBe(true);
 });
 
+test("resolveCharacterProfileLayout keeps both arms in front of the torso during side/3-quarter clapping", async () => {
+  const { resolveCharacterProfileLayout } = await import("../../remotion/lib/actor3d.js");
+  for (const facing of ["left", "right"] as const) {
+    const threeQ = resolveCharacterProfileLayout(facing, "stand", "clap");
+    expect(threeQ.leftArmZ).toBeGreaterThan(0);
+    expect(threeQ.rightArmZ).toBeGreaterThan(0);
+    const side = resolveCharacterProfileLayout(facing, "walk", "clap");
+    expect(side.leftArmZ).toBeGreaterThan(0);
+    expect(side.rightArmZ).toBeGreaterThan(0);
+    const moto = resolveCharacterProfileLayout(facing, "stand", "ride_moto");
+    expect(moto.isSide).toBe(true);
+    expect(moto.hideFarLeg).toBe(true);
+    expect(moto.leftArmZ).toBeGreaterThan(0);
+    expect(moto.rightArmZ).toBeGreaterThan(0);
+  }
+});
+
+test("tearEyePositions aligns crying tears to exact visible eye coordinates across front, 3/4, side, and back profiles", async () => {
+  const { tearEyePositions } = await import("../../remotion/lib/actor3d.js");
+  // 3/4 left profile: both eyes shifted left by faceShiftX (-0.10)
+  const left3Q = tearEyePositions({ faceShiftX: -0.1, eyeSpacing: 0.16, isSide: false, isBack: false, showLeftEye: true, showRightEye: true });
+  expect(left3Q.map(e => Number(e.x.toFixed(2)))).toEqual([-0.26, 0.06]);
+  // Pure side profile: single leading eye at faceShiftX
+  const sideLeft = tearEyePositions({ faceShiftX: -0.19, eyeSpacing: 0.16, isSide: true, isBack: false, showLeftEye: true, showRightEye: false });
+  expect(sideLeft).toHaveLength(1);
+  expect(sideLeft[0]!.x).toBeCloseTo(-0.19);
+  // Back view: no tears rendered on back of head
+  expect(tearEyePositions({ isBack: true })).toEqual([]);
+});
+
+test("eyeGlintPosition anchors eye_glint on the visible eye (never the ear) across front, 3/4, side, and back profiles", async () => {
+  const { eyeGlintPosition } = await import("../../remotion/lib/actor3d.js");
+  // Front profile: left eye at -eyeSpacing
+  expect(eyeGlintPosition({ faceShiftX: 0, eyeSpacing: 0.17, isSide: false, isBack: false })).toEqual({ x: -0.17, y: 0.46 });
+  // Pure side-right profile (facing right): single eye at +faceShiftX (+0.19), never at -0.17 (the ear)
+  const sideRight = eyeGlintPosition({ faceShiftX: 0.19, eyeSpacing: 0.17, isSide: true, isBack: false, showLeftEye: false, showRightEye: true });
+  expect(sideRight).not.toBeNull();
+  expect(sideRight!.x).toBeCloseTo(0.19);
+  expect(sideRight!.y).toBeCloseTo(0.46);
+  // Pure side-left profile: single eye at -0.19
+  const sideLeft = eyeGlintPosition({ faceShiftX: -0.19, eyeSpacing: 0.17, isSide: true, isBack: false, showLeftEye: true, showRightEye: false });
+  expect(sideLeft!.x).toBeCloseTo(-0.19);
+  // 3/4-right profile: leading right eye
+  const right3Q = eyeGlintPosition({ faceShiftX: 0.1, eyeSpacing: 0.16, isSide: false, isBack: false, showLeftEye: true, showRightEye: true });
+  expect(right3Q!.x).toBeCloseTo(0.26);
+  // Back view: hidden
+  expect(eyeGlintPosition({ isBack: true })).toBeNull();
+});
+
 test("gazeOffset performs crisp 2-frame cartoon saccades with steady holds (not linear drift)", async () => {
   const { gazeOffset } = await import("../../remotion/lib/actor3d.js");
   const samples = Array.from({ length: 180 }, (_, f) => gazeOffset([0, 0, 0], "camera", f / 30, "saccade-hero").x);
@@ -789,6 +838,23 @@ test("4-direction character profile layouts (front, 3/4 & side left/right, back)
   expect(evaluateActor3d(climbSpec, 45, 90, 30).facing).toBe("back");
 });
 
+test("big_laugh rocks back holding the belly, doubles over, and laughs whatever the expression", () => {
+  const pose = (sec: number, talking = false) =>
+    evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "neutral", action: "big_laugh", prop: "none", position: "center" }, sec * 30, 180, 30), sec, talking, undefined, 1, undefined, { actorId: "laugher" });
+  const back = pose(0.8);
+  const folded = pose(2);
+  expect(back.torsoTiltZ).toBeGreaterThan(0.1);
+  expect(folded.torsoTiltZ).toBeLessThan(-0.2);
+  expect(folded.bodyOffsetY).toBeLessThan(back.bodyOffsetY);
+  // Both forearms fold in to the belly, then only the right arm leaves it to slap.
+  expect(back.elbowLRot).toBeGreaterThan(1.4);
+  expect(back.elbowRRot).toBeLessThan(-1.4);
+  expect(folded.elbowLRot).toBeGreaterThan(1.4);
+  expect(folded.elbowRRot).toBeGreaterThan(-0.6);
+  expect(back).toMatchObject({ mouthMood: "smile", mouthOpen: true });
+  expect(pose(0.8, true).mouthMood).not.toBe("smile"); // lip-sync wins while speaking
+});
+
 test("all 36 scenario character actions validate, animate smoothly, and honor seated/cinematic physics", async () => {
   const { ActorActionSchema } = await import("../../src/script/scriptJson.js");
   const allNewActions = [
@@ -898,4 +964,62 @@ test("all 36 scenario character actions validate, animate smoothly, and honor se
   expect(tuPose.handRState.shape).toBe("thumbs_up");
   expect(tdPose.handR).toBe("thumbs_down");
   expect(tdPose.handRState.shape).toBe("thumbs_down");
+});
+
+test("dance action is smooth: valid schema, low-amplitude, no high-frequency jitter", async () => {
+  const { ActorActionSchema } = await import("../../src/script/scriptJson.js");
+  expect(ActorActionSchema.safeParse("dance").success).toBe(true);
+  const st = evaluateActor3d({ role: "citizen", expression: "happy", action: "dance", prop: "none", position: "center" }, 30, 90, 30);
+  let maxTilt = 0, maxStep = 0, maxLegStep = 0, maxHip = 0;
+  let minLegL = Infinity, maxLegL = -Infinity;
+  let prevTilt: number | null = null, prevLegL: number | null = null;
+  for (let i = 0; i < 90; i++) {
+    const pose = evaluateActorPose(st, i / 30, false, undefined, 1, undefined, { actorId: "dn1" });
+    expect(Number.isFinite(pose.bodyOffsetY)).toBe(true);
+    expect(Number.isFinite(pose.hipShiftX)).toBe(true);
+    maxTilt = Math.max(maxTilt, Math.abs(pose.torsoTiltZ));
+    maxHip = Math.max(maxHip, Math.abs(pose.hipShiftX));
+    minLegL = Math.min(minLegL, pose.legLRot);
+    maxLegL = Math.max(maxLegL, pose.legLRot);
+    if (prevTilt !== null) maxStep = Math.max(maxStep, Math.abs(pose.torsoTiltZ - prevTilt));
+    if (prevLegL !== null) maxLegStep = Math.max(maxLegStep, Math.abs(pose.legLRot - prevLegL));
+    prevTilt = pose.torsoTiltZ;
+    prevLegL = pose.legLRot;
+  }
+  expect(maxTilt).toBeLessThan(0.15);
+  expect(maxStep).toBeLessThan(0.03); // frame-to-frame torso change stays gentle
+  expect(maxLegStep).toBeLessThan(0.05); // smooth alternating leg step-touch, zero snaps
+  expect(maxLegL - minLegL).toBeGreaterThan(0.12); // legs actively step/bend instead of frozen sticks
+  expect(maxHip).toBeGreaterThan(0.08); // visible smooth lateral hip weight shift
+
+  // Two dancers with different actorIds groove organically out of clone lockstep
+  const p1 = evaluateActorPose(st, 0.5, false, undefined, 1, undefined, { actorId: "dancer_woman" });
+  const p2 = evaluateActorPose(st, 0.5, false, undefined, 1, undefined, { actorId: "dancer_man" });
+  expect(Math.abs(p1.hipShiftX - p2.hipShiftX)).toBeGreaterThan(0.01);
+
+  // Even when dancing with terrified expression + walk choreography, dance stays silky smooth (no 25.5Hz shiver or flat side snap)
+  const terrifiedWalkDance = evaluateActor3d(
+    {
+      role: "citizen",
+      expression: "terrified",
+      action: "dance",
+      prop: "none",
+      position: "center",
+      choreography: [
+        { atPct: 0, x: -1, z: 1, mode: "walk" },
+        { atPct: 1, x: 1, z: 1, mode: "walk" },
+      ],
+    },
+    30,
+    90,
+    30,
+  );
+  expect(resolveCharacterProfileLayout(terrifiedWalkDance.facing, terrifiedWalkDance.moveMode, terrifiedWalkDance.action).isSide).toBe(false);
+  let maxArmStep = 0, prevArmL: number | null = null;
+  for (let i = 0; i < 60; i++) {
+    const pose = evaluateActorPose(terrifiedWalkDance, i / 30, false, undefined, 1, undefined, { actorId: "terrified_dancer" });
+    if (prevArmL !== null) maxArmStep = Math.max(maxArmStep, Math.abs(pose.armLRot - prevArmL));
+    prevArmL = pose.armLRot;
+  }
+  expect(maxArmStep).toBeLessThan(0.09); // zero high-frequency scareTremor jitter on arms
 });

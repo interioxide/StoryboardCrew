@@ -4,7 +4,7 @@ Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/
 
 ## 1. Canvas & Safe Zones (9:16 Vertical & 16:9 Landscape)
 - **9:16 Vertical (default, `"short-9x16"`):**
-  - **Canvas:** `1080×1920`, internal animation rhythm `24 fps` exported at `30 fps`.
+  - **Canvas:** `1080×1920`, animated and exported at `30 fps`.
   - **UI Safe Zones:** Never place captions, labels, or focal faces inside the **bottom 20%** (`y > 1536`), **right 12%** (`x > 950`), or **top 8%** (`y < 154`).
   - **Full-Bleed Foreground:** Keep focal action between `y = 340..1300`, **but always continue perspective ground, waves, shadows, or silhouettes down to `y = 1920`** — never leave a flat empty lower-third slab.
 - **16:9 Landscape (`"landscape-16x9"`):**
@@ -23,19 +23,22 @@ Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/
 - **Don't:** **Linear motion is banned** unless explicitly flagged `{ mechanical: true }` (e.g., spinning gears or conveyor belts).
 - **Timing Rhythm (`timing_frames`, at 30 fps = `canvas.fps`; older bibles with `timing_frames_at_24fps` still load as 24 fps):**
   - Anticipation: `4–8f` · Action: `3–8f` · Overshoot/settle: `5–10f` · Text pop: `9f` (`0 → 110% → 100%`) · Transitions: `≤ 12f`.
-- **Alive Layer:** When the optional host appears, blinks (`2–5s` + 15% double blink), breathing (`1.5% / 3.5s`), eye darts (`1.5–4s`), moving holds (`max_static_s = 1.0s`), and 2–3 frame secondary-chain lag are always on unless `[freeze]`.
+- **Alive Layer:** When characters appear, blinks (`2–5s` + 15% double blink), breathing (`1.5% / 3.5s`), eye darts (`1.5–4s`), moving holds (`max_static_s = 1.0s`), and 2–3 frame secondary-chain lag are always on unless `[freeze]`.
+- **Clothes and hair (`acting.cloth_sway`):** skirts, robes, capes, aprons, scarves and long hair trail the character's movement, with a light breeze when the scene has no enclosure. `1` = normal, `0` = off.
 
 ## 4. Pacing & Camera
 - Visual change every **1.5–3.0 s** (cut, camera move, reveal, or caption beat).
 - Motion active on **Frame 1** of the hook (`≤ 2 s`); include a mid-video **re-hook at 40–55%**.
 - **Shots (reference camera style):** shots average **2.5–3.5 s** (`pacing.shot_avg_s`); one moving shot may run up to **13 s** (`shot_max_s`) while characters act in it; a static shot never runs past 3 s. About **6** camera moves per video (`camera.max_move_kinds_per_video`): ground follow, drone glide, slow push-in, slow orbit, pull-back, prop close-up.
 - **Push speed:** push-ins grow the subject **8 %/s** steadily; the final reveal push **20 %/s** (`camera.push_speed_pct_per_s`, `"pushSpeed": "payoff"`).
-- **Low, wide camera (outdoors only for wide lens & `WIDE`):** eye-level moves sit at chest height (`camera.eye_level_height`, 1.7). Both `shot: "WIDE"` and the `+8°` wider lens (`camera.fov_widen_deg`) apply **only to outdoor environments** (`enclosure.type: "open"` or omitted); indoor rooms (`enclosure.type: "room"`) use `MS`, `CU`, or `ECU` with a normal focal length (`fovWiden = 0`, and the renderer clamps indoor `WIDE` to `MS`). No lens punch-in on stressed words (`camera.emphasis_punch: false`).
-- **Cuts:** a **5-frame quick dissolve** by default (`transitions.default: quick_dissolve`); `camera_carry` (camera-carried move under an 8-frame blur dissolve) between places; hard cuts only for shocks; at most **2** showy transitions per video (`transitions.max_showy`).
+- **Low, wide camera (outdoors only for wide lens & `WIDE`):** eye-level moves sit at chest height (`camera.eye_level_height`, 1.7). Both `shot: "WIDE"` and the `+8°` wider lens (`camera.fov_widen_deg`) apply **only to outdoor environments** (`enclosure.type: "open"` or omitted); indoor rooms (`enclosure.type: "room"`) use `MS`, `CU`, or `ECU` with a normal focal length (`fovWiden = 0`, and the renderer clamps indoor `WIDE` to `MS`). Inside vehicles use only `CU` or `ECU`. Stressed words get a subtle lens punch-in (`camera.emphasis_punch: true`).
+- **Cuts:** a **5-frame quick dissolve** by default (`transitions.default: quick_dissolve`); `camera_carry` (camera-carried move under an 8-frame blur dissolve) between places; hard cuts only for shocks; at most **2** showy transitions (`transitions.max_showy`) and **3** emotional ones (`transitions.max_emotional`, such as `memory_fade` or `color_drain`, only where the story's feeling turns) per video.
 - **Never-still frame:** every camera creeps **2.5 %/s** of its distance even on a hold (`camera.min_drift_pct_per_s`); QA fails above **5 %** frozen frames (`pacing.max_static_frame_pct`, ffmpeg freezedetect).
-- **Depth & glow:** depth of field on close-ups (`render_flags.depth_of_field`, `dof_strength`), a subtle bloom only on real light sources (`bloom`, `bloom_strength` 0.12, `bloom_threshold` 0.97, so white cloth, flags and paper never glow); practical-light halos, beams and light pools at 30 % strength (`practical_glow` 0.3). Keep glow low: the owner found the brighter look too glowy. Set `depth_of_field`/`bloom` to `false` on slow machines.
+- **Depth & glow:** depth of field on close-ups (`render_flags.depth_of_field`, `dof_strength`), a subtle bloom only on real light sources (`bloom`, `bloom_strength` 0.06, `bloom_threshold` 0.97, so white cloth, flags and paper never glow); practical-light halos, beams and light pools at 18 % strength (`practical_glow` 0.18). Keep glow low: the owner found the brighter look too glowy. Set `depth_of_field`/`bloom` to `false` on slow machines.
 - **Show the word:** key nouns get an in-world close-up (`prop-ecu` / `macro-prop-orbit`) on their word.
 - **Read the document:** when the story turns on something written (a pardon, letter, law, contract, headline, telegram, text message, ID, receipt), zoom in so the viewer can read it (`scene3d.docReveal`). The document is a real 3D object with legible text, filling about 82 % of the frame width above the captions; key lines ink on the words that say them and a stamp slams on its word. Sizes and timings come from `document_reveal` in the style bible. At most 2 per video.
+- **Dancing:** always the smooth `dance` action, never `shake_panic` or `hop`.
+- **Real shapes:** use the sculpted shoe, drum, grain, crocodile, desk and screen instead of boxes and cylinders (`docs/SCRIPT_SYNTAX.md`).
 - **Sets & Object-to-Action Staging:** at least **8** set items in every non-ECU 3D scene (`staging.min_set_items`). Every action that uses an object (`sit_type`, `sit_write`, `sit_read`, `work_tool`, `slam_desk`, `sign_law`) must have the actual 3D object (desk, computer/CRT, keyboard/mouse, documents, tools) staged directly in front of the character's hands — never behind their back or mimed in thin air.
 - **Camera Rate Limit:** Maximum **1** `shake` or `whip_pan` per 10 seconds, on real impacts only (`camera.max_shakes_or_whips_per_10s`, `rateLimitCameraEvents`); `camera.impact_moves` are warned on.
 - **Accessibility:** Maximum **3** flashes per second (`maxFlashesInAnySecond`).

@@ -48,6 +48,9 @@ alive_layer:
   max_static_s: 1.0
   secondary_lag_frames: 3
 
+acting:
+  cloth_sway: 1 # loose clothes and long hair: 1 = normal, 0 = off
+
 camera:
   max_shakes_or_whips_per_10s: 1 # real impacts only
   emphasis_punch: true # subtle RicksClips-style lens zoom-punch on stressed words
@@ -95,6 +98,7 @@ pacing:
 transitions:
   default: quick_dissolve # 5-frame dissolve between scenes (RicksClips 20-Short review, 2026-12-07)
   max_showy: 2 # whips, sky vault, slides, wipes, iris, speed zoom per video
+  max_emotional: 3 # memory fade, color drain, heartbeat and the other emotional transitions per video
 
 staging:
   min_set_items: 8 # lived-in sets: set pieces + dressing + props + practicals + animals + crowds per scene

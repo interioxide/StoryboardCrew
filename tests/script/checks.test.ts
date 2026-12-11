@@ -1,7 +1,8 @@
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseScriptMd, type ParsedScript } from "../../src/script/scriptMd.js";
-import { checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration, scriptClarityWarnings, sceneWarnings } from "../../src/script/checks.js";
+import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import { EMOTIONAL_TRANSITIONS, checkScriptMd, checkScriptJson, isQuestion, checkHookText, countWords, parseBriefDuration, scriptClarityWarnings, sceneWarnings } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
 import { loadTemplates } from "../../src/config/templates.js";
 import { loadStyleBible } from "../../src/config/styleBible.js";
@@ -124,6 +125,16 @@ test("scriptClarityWarnings flags technical jargon and acronym cramming", () => 
   expect(warns.some(w => /beat b1 uses technical\/academic jargon.*monetary policy/i.test(w))).toBe(true);
   expect(warns.some(w => /packs 3 acronyms/i.test(w))).toBe(true);
 });
+test("scriptClarityWarnings flags number pile-ups, several acronyms and sentences over 20 words", () => {
+  const warn = (...texts: string[]) =>
+    scriptClarityWarnings({ ...draftMd(), hook: "He moved a whole city.", beats: texts.map((text, i) => ({ id: `b${i + 1}`, text, sources: [] })) });
+  expect(warn("Bills rose from ₱15.44 to 15,550.")).toEqual([]);
+  expect(warn("It rose 12% to 21%, then hit 3,110.")).toEqual([expect.stringMatching(/b1 has 3 numbers \(12, 21, 3,110\)/)]);
+  expect(warn("The energy office, or DOE, said so.")).toEqual([]);
+  expect(warn("The office, or DOE, said so.", "A law, or EPIRA, did it.")).toEqual([expect.stringMatching(/2 acronyms \(DOE, EPIRA\)/)]);
+  expect(warn(Array(20).fill("word").join(" ") + ".")).toEqual([]);
+  expect(warn(Array(21).fill("word").join(" ") + ".")).toEqual([expect.stringMatching(/21-word sentence/)]);
+});
 test("unknown template fails", () => has(jsonErrs(j => { j.scenes[1].template = "spinning-globe"; }), /spinning-globe/));
 test("unknown pose fails", () => has(jsonErrs(j => { j.scenes[1].pose = "dancing"; }), /dancing/));
 test("missing #shorts hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#history", "#london", "#fire"]; }), /#shorts/));
@@ -133,11 +144,29 @@ test("banned generic filler hashtag fails", () => has(jsonErrs(j => { j.metadata
 test("duplicate hashtag fails", () => has(jsonErrs(j => { j.metadata.hashtags = ["#shorts", "#history", "#london", "#London"]; }), /duplicate tag/i));
 test("compound topic-grounded hashtag passes", () => expect(jsonErrs(j => { j.metadata.hashtags = ["#shorts", "#history", "#GreatFireOfLondon", "#PuddingLane"]; })).toEqual([]));
 test("long title fails", () => has(jsonErrs(j => { j.metadata.title = "x".repeat(71); }), /title/));
-test("long thumbnail text fails (>5 words)", () => has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five six"; }), /thumbnail.*limit 5/i));
+test("long thumbnail text fails (>10 words)", () =>
+  has(jsonErrs(j => { j.metadata.thumbnailText = "one two three four five six seven eight nine ten eleven"; }), /thumbnail.*limit 10/i));
+test("5–10 word story thumbnail text passes", () => {
+  const errs = jsonErrs(j => { j.metadata.thumbnailText = "Why London Burned for Four Straight Days in 1666"; });
+  expect(errs.filter(e => /thumbnail/i.test(e))).toEqual([]);
+});
 test("thumbnail text repeating title verbatim fails", () => {
   has(jsonErrs(j => { j.metadata.title = "Four Days Burning"; j.metadata.thumbnailText = "Four days burning"; }), /repeat metadata\.title/i);
 });
 test("description without Sources fails", () => has(jsonErrs(j => { j.metadata.description = "No list."; }), /Sources:/));
+test("missing metadata doesn't hide the scene errors", () => {
+  const errs = jsonErrs(j => { delete j.metadata; j.scenes[1].role = "hook"; });
+  has(errs, /metadata: not written yet/);
+  has(errs, /exactly one hook/);
+  expect(errs.filter(e => e.startsWith("metadata."))).toEqual([]);
+});
+test("missing metadata doesn't hide the scene warnings", () => {
+  const j = okJson();
+  const full = sceneWarnings(j, {});
+  delete j.metadata;
+  expect(full.length).toBeGreaterThan(0);
+  expect(sceneWarnings(j, {})).toEqual(full);
+});
 test("missing metadata is a shape error naming the field", () => has(jsonErrs(j => { delete j.metadata; }), /metadata/));
 test("not an object is a shape error", () => {
   has(checkScriptJson("nope", { channel, templates, scriptMd: approvedMd(), researchMd }), /script\.json/);
@@ -327,6 +356,31 @@ test("sceneWarnings: average shot length, camera move kinds, impact moves and so
   expect(video(sceneWarnings(j, { wordsPerSecond: 3, pacing, camera })).some(m => /shots average \d\.\ds \(target 2\.5–3\.5s\); use fewer cuts/.test(m))).toBe(true);
 });
 
+test("emotional transitions need a reason, a body scene, one use each, and stay within the limit", () => {
+  const warn = (mut: (body: any[], all: any[]) => void, max_emotional = 3) => {
+    const j = okJson();
+    for (const s of j.scenes) delete s.transition;
+    mut(j.scenes.filter((s: any) => s.role === "body"), j.scenes);
+    return sceneWarnings(j, { wordsPerSecond: 3, transitions: { max_showy: 2, max_emotional } }).filter(w => /emotional|transition/.test(w));
+  };
+  const set = (s: any, transition: string, transitionReason?: string) => Object.assign(s, { transition, ...(transitionReason ? { transitionReason } : {}) });
+  expect(warn(b => set(b[0], "color_drain", "the city learns what it lost"))).toEqual([]);
+  expect(warn(b => set(b[0], "color_drain"))).toEqual([expect.stringMatching(/color_drain is for grief or loss; name that story moment in transitionReason/)]);
+  expect(warn(b => { set(b[0], "heartbeat", "fire nears"); set(b[1], "heartbeat", "fire nears"); })).toEqual([expect.stringMatching(/heartbeat is already used/)]);
+  expect(warn((_, all) => set(all.at(-1), "dawn_rise", "hope"))).toEqual([expect.stringMatching(/not the outro/)]);
+  expect(warn(b => { set(b[0], "heartbeat", "fire nears"); set(b[1], "color_drain", "homes lost"); }, 1)).toEqual([expect.stringMatching(/2 emotional transitions \(heartbeat, color_drain\); keep the 1 /)]);
+});
+
+test("every emotional transition is in the schema and taught to the scene-director", () => {
+  const sd = readFileSync(".claude/agents/scene-director.md", "utf8");
+  for (const kind of EMOTIONAL_TRANSITIONS.keys()) {
+    const j = okJson();
+    j.scenes[1].transition = kind;
+    expect(ScriptJsonSchema.safeParse(j).success, kind).toBe(true);
+    expect(sd).toContain(`| \`${kind}\``);
+  }
+});
+
 test("sceneWarnings flags wide orbits in single-wall indoor sets", async () => {
   const { sceneWarnings } = await import("../../src/script/checks.js");
   const j = okJson();
@@ -499,4 +553,139 @@ test("sceneWarnings flags WIDE shots inside indoor rooms and allows WIDE outdoor
   };
   const outdoorWarns = sceneWarnings(outdoorWide);
   expect(outdoorWarns.some((w: string) => /WIDE inside an indoor room/i.test(w))).toBe(false);
+});
+
+test("sceneWarnings flags ground animals clipping vertical cage bars/posts in setPieces", () => {
+  const clipped = okJson();
+  clipped.scenes[1].scene3d = {
+    ...(clipped.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    setPieces: [
+      {
+        name: "prison_cage",
+        pos: [0, 0, 0],
+        parts: [
+          { shape: "cylinder", size: [0.04, 1.4, 0.04], pos: [0, 0.7, 0.6], color: "#3A3D42", material: "metal" },
+        ],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0, 0, 0.15], rotY: 0, scale: 1.0, color: "#7A6A5E" },
+    ],
+  };
+  expect(sceneWarnings(clipped).some((w: string) => /clips vertical bar\/post/i.test(w))).toBe(true);
+
+  const clear = okJson();
+  clear.scenes[1].scene3d = {
+    ...(clear.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    setPieces: [
+      {
+        name: "prison_cage",
+        pos: [0, 0, 0],
+        parts: [
+          { shape: "cylinder", size: [0.04, 1.4, 0.04], pos: [-0.65, 0.7, 0.75], color: "#3A3D42", material: "metal" },
+          { shape: "cylinder", size: [0.04, 1.4, 0.04], pos: [0.65, 0.7, 0.75], color: "#3A3D42", material: "metal" },
+        ],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0, 0, -0.05], rotY: 0, scale: 0.95, color: "#7A6A5E" },
+    ],
+  };
+  expect(sceneWarnings(clear).some((w: string) => /clips vertical bar\/post/i.test(w))).toBe(false);
+});
+
+test("sceneWarnings flags floating floor furniture and 9:16 CU cropping nearby animals", () => {
+  const bad = okJson();
+  bad.scenes[1].scene3d = {
+    ...(bad.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "CU", setPieces: [], props: [] }),
+    shot: "CU",
+    focusSetPiece: "oak_cradle",
+    setPieces: [
+      {
+        name: "oak_cradle",
+        pos: [-0.25, 0.2, 0.45],
+        parts: [{ shape: "rounded-box", size: [0.7, 0.4, 0.8], pos: [0, 0.2, 0], color: "#5C4332", material: "wood" }],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0.95, 0, 0.45], rotY: -1.5, scale: 1.0, color: "#7A6A5E" },
+    ],
+  };
+  const warns = sceneWarnings(bad);
+  expect(warns.some((w: string) => /floats at y=/i.test(w))).toBe(true);
+  expect(warns.some((w: string) => /crops nearby animal/i.test(w))).toBe(true);
+});
+
+test("sceneWarnings flags ground animal snout/body colliding with solid 3D setPiece", () => {
+  const colliding = okJson();
+  colliding.scenes[1].scene3d = {
+    ...(colliding.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    shot: "MS",
+    setPieces: [
+      {
+        name: "oak_cradle",
+        pos: [-0.34, 0, -0.35],
+        parts: [{ shape: "rounded-box", size: [0.84, 0.45, 0.84], pos: [0, 0.22, 0], color: "#5C4332", material: "wood" }],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0.34, 0, -0.15], rotY: -1.35, scale: 0.96, color: "#7A6A5E" },
+    ],
+  };
+  expect(sceneWarnings(colliding).some((w: string) => /collides with solid setPiece "oak_cradle"/i.test(w))).toBe(true);
+
+  const clear = okJson();
+  clear.scenes[1].scene3d = {
+    ...(clear.scenes[1].scene3d ?? { lighting: "day", era: "medieval", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    shot: "MS",
+    setPieces: [
+      {
+        name: "oak_cradle",
+        pos: [-0.62, 0, -0.35],
+        parts: [{ shape: "rounded-box", size: [0.84, 0.45, 0.84], pos: [0, 0.22, 0], color: "#5C4332", material: "wood" }],
+      },
+    ],
+    animals: [
+      { id: "sow", species: "pig", pos: [0.76, 0, -0.22], rotY: -1.45, scale: 0.88, color: "#7A6A5E" },
+    ],
+  };
+  expect(sceneWarnings(clear).some((w: string) => /collides with solid setPiece/i.test(w))).toBe(false);
+});
+
+test("checkScriptJson rejects overlapping 3D flag cloths and accepts spaced flags", () => {
+  const crowded = okJson();
+  crowded.scenes[1].scene3d = {
+    ...(crowded.scenes[1].scene3d ?? { lighting: "day", era: "modern", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    props: [
+      { type: "flag", flag: "philippines", x: 0, z: -2, scale: 0.8 },
+      { type: "flag", flag: "singapore", x: 0.7, z: -2, scale: 0.8 },
+    ],
+  };
+  const flagCtx = { channel, templates, scriptMd: approvedMd(), researchMd };
+  expect(checkScriptJson(crowded, flagCtx).some((e: string) => /flag props 0 and 1 overlap/i.test(e))).toBe(true);
+
+  const spaced = okJson();
+  spaced.scenes[1].scene3d = {
+    ...(spaced.scenes[1].scene3d ?? { lighting: "day", era: "modern", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    props: [
+      { type: "flag", flag: "philippines", x: -1.4, z: -2, rotY: 0.25, scale: 0.72 },
+      { type: "flag", flag: "singapore", x: 0.0, z: -2, rotY: 0.25, scale: 0.72 },
+    ],
+  };
+  expect(checkScriptJson(spaced, flagCtx).some((e: string) => /flag props .* overlap/i.test(e))).toBe(false);
+});
+
+test("an action on someone warns when no one can react", () => {
+  const warn = (other: object) => {
+    const j = okJson();
+    j.scenes[1].scene3d = { props: [] };
+    delete j.scenes[1].geoMap;
+    j.scenes[1].characters = [{ id: "a", role: "citizen", x: 0, action: "punch" }, { id: "b", role: "citizen", x: 1.4, ...other }];
+    return sceneWarnings(j).filter(w => /no one reacts/.test(w));
+  };
+  expect(warn({ action: "sit_idle" })).toHaveLength(1);
+  expect(warn({ x: 6 })).toHaveLength(1);
+  expect(warn({})).toEqual([]);
+  expect(warn({ action: "dodge" })).toEqual([]);
+  expect(warn({ action: "sit_idle", react: false })).toEqual([]);
 });

@@ -826,7 +826,7 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
             {
               "endMs": 1375,
               "startMs": 1250,
-              "text": "firebreaks,",
+              "text": "firebreaks.",
             },
           ],
         },
@@ -837,7 +837,7 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
             {
               "endMs": 1500,
               "startMs": 1375,
-              "text": "so",
+              "text": "So",
             },
             {
               "endMs": 1625,
@@ -1002,12 +1002,12 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
         {
           "endMs": 1375,
           "startMs": 1250,
-          "text": "firebreaks,",
+          "text": "firebreaks.",
         },
         {
           "endMs": 1500,
           "startMs": 1375,
-          "text": "so",
+          "text": "So",
         },
         {
           "endMs": 1625,

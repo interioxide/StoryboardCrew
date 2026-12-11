@@ -78,7 +78,7 @@ export function unexplainedAcronyms(fullText: string): string[] {
     seen.add(ac);
     const explained = new RegExp(`(?:\\(${ac}\\)|\\bo\\s+${ac}\\b|\\bor\\s+${ac}\\b|\\bmeaning\\s+${ac}\\b)`, "i").test(fullText);
     if (!explained) {
-      out.push(`acronym "${ac}" is used without spelling out its full meaning on first mention (e.g. "..., o ${ac}") (${GUIDE} §13)`);
+      out.push(`acronym "${ac}" is unexplained: say what it does in plain words instead, or spell out its full meaning on first mention (e.g. "..., o ${ac}") (${GUIDE} §13)`);
     }
   }
   return out;

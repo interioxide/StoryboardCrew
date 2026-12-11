@@ -23,7 +23,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 | visual-auditor | Independent Historical Accuracy Auditor (wardrobe, props, sets, locations, flags) | `.claude/agents/visual-auditor.md` | `visual-audit.md` |
 | scene-reviewer | Visual Contact-Sheet Continuity Reviewer | `.claude/agents/scene-reviewer.md` | `render/review/review.md` |
 | publisher | Growth Strategist & Thumbnail/SEO Specialist | `.claude/agents/publisher.md` | `script.json` (`metadata`) + `titles.md` |
-| audio-engineer | Audio Engineer & Sound Designer | `.claude/agents/audio-engineer.md` | `channels/<id>/pronunciation.yaml`, `assets/LICENSES.csv` |
+| audio-engineer | Audio Engineer & Sound Designer | `.claude/agents/audio-engineer.md` | `assets/LICENSES.csv` |
 
 *(Three.js 3D rendering, 2D articulated character rigs, `geoMap`, Motion Graphics, and Video Editing are deterministic code in `remotion/` and `src/render/` — executed by `npm run video` with zero AI at render time.)*
 
@@ -72,10 +72,10 @@ Each role's full instructions live in one file. Those files are the single sourc
       - `Documentary Chronicle` — calm, authoritative historical storytelling with clear dates and cause-and-effect
       - `Suspense / Mystery` — opens with a puzzle or shocking event, builds tension with `[riser]` & `[silence]` before the reveal
       - `Fast-Paced Explainer / Trivia` — punchy, high-energy facts and quick transitions
-    - Person names in narration:
-      - `(Recommended) Normal — name people naturally with their role/title`
-      - `Reveal at end — withhold the main person's name until the final payoff beat (refer by role in the hook and body)`
-      - `No names (role-only) — never drop personal names or specific dates anywhere; refer to everyone strictly by role/title and relative time`
+    - Names and dates (header `Names`):
+      - `(Recommended) Anonymous (no names or dates) — people are called by their role ("the fisherman") and dates become relative ("three years later")`
+      - `Reveal at the end — the main person's name stays hidden until the final payoff beat`
+      - `Show names and dates — people are named naturally with their role/title`
     - On-screen information sources (documentary only; skip for fiction):
       - `(Recommended) Hide — clean cinematic frame (sources still appear in upload.txt description)`
       - `Show — display "Source: ..." badge on data scenes`
@@ -83,7 +83,7 @@ Each role's full instructions live in one file. Those files are the single sourc
       - `(Recommended) Captions only — captions, watermark and the outro card; facts are shown inside the scene`
       - `Full overlays — adds title cards, charts (bar/line/pie/donut), big-number stats, timelines, comparisons, map pins, pop-up keywords, labels and source lines`
     Wait for their selection before proceeding.
-  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; append `Names: <reveal-at-end|hide-all>` only when not Normal — `normal` is the default; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; always append `Overlays: <captions-only|full>` with the owner's pick; append `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `ending` applies). If it fails, show the error and stop.
+  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; `new-video` already writes `Names: hide-all`, the Anonymous default; change that line to `Names: reveal-at-end` or `Names: normal` (Show names and dates) when the owner picks those; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; always append `Overlays: <captions-only|full>` with the owner's pick; append `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `ending` applies). If it fails, show the error and stop.
 - **The channel and format follow the video:** `--resume <slug>` reads `Channel: <id>` and `Format:` (`16:9` or absent = `9:16`) from `brief.md` and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id. Validate, measure-hook, render and QA read the channel, format, and voice from the video themselves.
 - At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
@@ -93,7 +93,7 @@ Tell the owner the slug and format (`9:16` or `16:9`) in one line.
 - **If `brief.md` has `Mode: fiction`:** skip `researcher` and `fetch-refs` completely; go straight to Step 2 where `scriptwriter` creates `story.md` (original characters, setting, plot arc, twist, visual cues) and `script.md`.
 - **Otherwise (Documentary):** Run the **researcher** role (`.claude/agents/researcher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Research videos/<channel>/<slug>/brief.md and write videos/<channel>/<slug>/research.md." Report its angle candidates and the covered angle to the owner (and its recommended structure when the brief has no `Structure:`; if the owner chose Auto, append `Structure: <recommended>` to `brief.md` so the scriptwriter and auditor follow it).
 - **Owner picks the angle:** read `## Angle candidates` in research.md and ask with `ask_question` / `AskUserQuestion` (header `Angle`):
-  - One option per candidate (`A1`, `A2`, `A3`, label ≤ 5 words, description = the angle sentence, its first viewer question and its score), the researcher's recommended one first with `(Recommended)`.
+  - One option per candidate (`A1`, `A2`, `A3`), the researcher's recommended one first. Label = `<A#>: <angle in ≤ 5 words> (Score: <total>/20 · <strength>)`, then `(Recommended)` on the recommended one, e.g. `A1: His real story (Score: 19/20 · Very strong) (Recommended)`. Strength comes from the total: 18–20 `Very strong`, 15–17 `Strong`, 12–14 `Fair`, below 12 `Weak`. Description = the angle sentence and its first viewer question.
   - A 4th option: `Keep original topic` — description = `Stick with the exact topic provided in brief.md: "<topic>"`.
   - Say in the question what the **covered angle** is, so the owner sees what the video goes past.
   - If the owner picks the recommended one, go on.
@@ -128,16 +128,16 @@ After approval, the narration is frozen.
 
 ## 4. Art Direction & Three.js Storyboarding
 - **4a. Art Direction & Character Sheets:** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.md, videos/<channel>/<slug>/research.md (or story.md in fiction mode), and channels/<id>/channel.json. Lock the 3D environment palette, lighting arc, and 2D character design specs in videos/<channel>/<slug>/style-bible.md."
-- **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json (include \"mode\": \"fiction\" and omit body sources when brief.md has Mode: fiction)."
+- **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json (include \"mode\": \"fiction\" and omit body sources when brief.md has Mode: fiction). Then format and validate it yourself, and fix what validate reports."
 - **4c. Historical Audit & Automatic Re-Illustration Loop (Documentary only — skip when `brief.md` has `Mode: fiction`):** Run the **visual-auditor** role (`.claude/agents/visual-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit everything the viewer sees in videos/<channel>/<slug>/script.json and style-bible.md against research.md and sources you open, and write videos/<channel>/<slug>/visual-audit.md."
   - If `visual-audit.md` has `Status: FIX` **or** any fixable `LIMITATION` item (items resolvable via `characters[].appearance`, `flagSpec`, `ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, `setPieces`, or `vfx`), **automatically** run the **art-director** role in **Re-Illustration Mode** (no owner approval needed): "Slug: <slug>. Channel: <id> (channels/<id>/). Re-Illustration Mode: read videos/<channel>/<slug>/visual-audit.md, research.md, style-bible.md, and script.json. Dynamically re-illustrate every WRONG and fixable LIMITATION item by patching `style-bible.md` and the visual fields of `script.json` (`characters[].appearance`, `palette`, `flagSpec`, `ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, `setPieces`, `lighting`, `dressing`, `practicals`, `vfx`) without modifying narration, shots, camera, choreography, sources, or metadata."
-  - Run `npm run -s validate -- videos/<channel>/<slug>/script.json`, then re-run **visual-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
+  - Run `npm run -s validate -- videos/<channel>/<slug>/script.json` (ignore the `metadata` line until step 6; send any other error to the role that owns it), then re-run **visual-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
   - Show the owner any `## Narration / research issues` it lists. The narration stays frozen unless the owner asks to change it (then set `script.md` back to `Status: draft` and return to step 3).
 
 ## 5. Contact-Sheet Visual Review
 1. Run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet` (validates every scene's `scene3d` / `geoMap` and renders a midpoint contact sheet into `render/review/sheet.png`).
 2. Run the **scene-reviewer** role (`.claude/agents/scene-reviewer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Review videos/<channel>/<slug>/render/review/sheet.png against videos/<channel>/<slug>/style-bible.md and videos/<channel>/<slug>/script.json."
-3. If `render/review/review.md` has FIX scenes, send those notes to the **scene-director** once, then re-run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json`.
+3. If `render/review/review.md` has FIX scenes, send those notes to the **scene-director** once ("Fix only these scenes with small edits; don't rewrite script.json"), then re-run `npm run -s check-scenes -- videos/<channel>/<slug>/script.json`.
 
 ## 6. Upload text and title
 - **6a.** Run the **publisher** role (`.claude/agents/publisher.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Add metadata to videos/<channel>/<slug>/script.json and write 3 title options to videos/<channel>/<slug>/titles.md."
@@ -147,10 +147,10 @@ After approval, the narration is frozen.
   - "Other" lets the owner type their own title.
 - Apply the answer:
   - **Option 1:** nothing to change.
-  - **Option 2 or 3:** copy that line's title and thumbnail text exactly into `metadata.title` and `metadata.thumbnailText` in `script.json`.
+  - **Option 2 or 3:** copy that line's title and thumbnail text exactly into `metadata.title` and `metadata.thumbnailText` in `script.json`, editing only those two lines.
   - **Their own title:** put it in `metadata.title` word for word. Then run the **publisher** role with "Slug: <slug>. Channel: <id> (channels/<id>/). The owner chose their own title: \"<title>\". Keep it word for word; update only metadata.thumbnailText to tease it."
 - Then append `Chosen: <1|2|3|own>` as the last line of `titles.md`.
-- **6c. Audio check (before any voice is recorded for the render):** run the **audio-engineer** role (`.claude/agents/audio-engineer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Check videos/<channel>/<slug>/script.json: add every name, place and foreign term the voice could mispronounce to channels/<id>/pronunciation.yaml, and report any missing audio license. Don't change narration or the voice." Tell the owner the pronunciation entries it added.
+- **6c. Audio check (before any voice is recorded for the render):** run the **audio-engineer** role (`.claude/agents/audio-engineer.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Check videos/<channel>/<slug>/script.json: verify audio settings/SFX cues and report any missing audio license. Don't edit channels/<id>/pronunciation.yaml (pronunciation entries are added manually by the owner), narration, or the voice."
 
 ## 7. Validate
 Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.
@@ -158,7 +158,7 @@ Run `npm run -s validate -- videos/<channel>/<slug>/script.json`.
 - Errors: sort each line into the **first** bucket that matches, in this order:
   - Lines starting `script.md:`, `` `hook is … s; limit` `` lines, `scene narration differs from approved script.md`, `not approved`, or problems with the hook text itself → **don't fix silently.** For a hook-length line, tell the owner the hook is over the limit and needs to be shorter. Show the owner the error, set `script.md` back to `Status: draft`, and return to step 3.
   - Lines about `scene`, `scene3d`, `geoMap`, `template`, `pose`, `sources`, `hook scene`, `outro`, `measuredSeconds`, `narrationSeconds`, `model`, or `voice` → send those lines to the **scene-director** to fix.
-  - Lines starting `metadata.` → send to the **publisher**.
+  - Lines starting `metadata.` or `script.json: metadata` → send to the **publisher**.
   - Re-run validate after each fix. Max **2** fix rounds per agent; after that, show the remaining errors to the owner and stop.
 
 ## 8. Done — Interactive Render Prompt

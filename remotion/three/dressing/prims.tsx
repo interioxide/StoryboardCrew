@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { toonGradient } from "../toon";
 
 export type V3 = [number, number, number];
-export type KindProps = { color?: string; text?: string };
+export type KindProps = { color?: string; text?: string; frame?: number; fps?: number };
 
 const Toon: React.FC<{ color: string; map?: THREE.Texture; emissive?: string }> = ({ color, map, emissive }) => (
   <meshToonMaterial

@@ -11,7 +11,7 @@ The hook is the first **1–3 seconds** (ideally **≤ 2 seconds**) of a Short. 
 3. **A contradiction or myth-bust.** Challenge something people believe.
 4. **A specific, surprising number.** Numbers feel concrete and believable (stick to one number per hook).
 5. **Talk to the viewer as "you."** Make it about them.
-6. **Visual movement in frame 1.** A character reaction (when host or actors are on screen), a zoom, a shake, or active action. Never a still or black opening frame.
+6. **Visual movement in frame 1.** A character reaction (when characters are on screen), a zoom, a shake, or active action. Never a still or black opening frame.
 7. **On-screen text that matches the hook.** 3–6 big, scannable words for people watching with the sound off.
 
 ---

@@ -1,10 +1,15 @@
 import { test, expect } from "vitest";
+import { EMOTIONAL_TRANSITIONS } from "../../src/script/checks.js";
 import {
+  closure,
+  crackEdges,
   DISSOLVE_FRAMES,
+  inkBlotPoints,
   inOwnSpan,
   isOverlappingTransition,
   sceneTransitionStyle,
   sequenceSpans,
+  tearBands,
   transitionFrames,
 } from "../../remotion/lib/transitions.js";
 
@@ -113,4 +118,33 @@ test("match_dissolve and speed_zoom transitions overlap cleanly without alpha bl
     expect(szOutScale).toBeGreaterThanOrEqual(1);
     expect(szInScale).toBeGreaterThanOrEqual(1);
   }
+});
+
+test("every emotional transition overlaps, styles the incoming scene, and never shows black through the outgoing one", () => {
+  for (const kind of EMOTIONAL_TRANSITIONS.keys()) {
+    expect(isOverlappingTransition(kind), kind).toBe(true);
+    for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+      expect(sceneTransitionStyle(kind, "out", p, 1080, 1920).opacity, kind).toBe(1);
+      const scale = Number(/scale\(([\d.]+)\)/.exec(String(sceneTransitionStyle(kind, "in", p, 1080, 1920).transform ?? "scale(1)"))![1]);
+      expect(scale, kind).toBeGreaterThanOrEqual(1);
+    }
+    expect(Object.keys(sceneTransitionStyle(kind, "in", 0.5, 1080, 1920)).length, kind).toBeGreaterThan(0);
+  }
+});
+
+test("emotional reveals cover the whole frame at the end, and lids meet at the midpoint", () => {
+  for (const [w, h] of [[1080, 1920], [1920, 1080]] as const) {
+    const corner = Math.hypot(w, h) / 2;
+    for (const [x, y] of inkBlotPoints(1, w, h)) expect(Math.hypot(x - w / 2, y - h / 2)).toBeGreaterThan(corner);
+    const { left, right } = crackEdges(1, w, h);
+    expect(Math.max(...left.map(p => p[0]))).toBeLessThanOrEqual(0);
+    expect(Math.min(...right.map(p => p[0]))).toBeGreaterThanOrEqual(w);
+    expect(tearBands(1, w, h).every(b => b.w === w)).toBe(true);
+  }
+  expect(closure(0)).toBeCloseTo(0);
+  expect(closure(0.5)).toBeCloseTo(1);
+  expect(closure(1)).toBeCloseTo(0);
+  // Torn strips only grow, so the picture never flickers.
+  const widths = [0, 0.2, 0.4, 0.6, 0.8, 1].map(p => tearBands(p, 1080, 1920).map(b => b.w));
+  for (let i = 1; i < widths.length; i++) widths[i]!.forEach((w, b) => expect(w).toBeGreaterThanOrEqual(widths[i - 1]![b]!));
 });

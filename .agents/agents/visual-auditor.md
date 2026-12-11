@@ -94,7 +94,7 @@ Mode: pre-render | already made
 
 ## Fixes
 - (If PASS: "Every visible item is sourced, verified or plausible, and none is anachronistic or out of place.")
-- (If FIX: one concrete bullet per WRONG or fixable LIMITATION item, naming the owner file and exact modular field, e.g. `script.json` s4 `scene3d.props[2].flagSpec`: modern `"spain"` → Cross of Burgundy `{ layout: "solid", colors: ["#F7F4EC", "#C83E2B"], emblem: "ragged-saltire", emblemColor: "#C83E2B" }`; `script.json` s5 `scene3d.dressing[3]`: remove `floor-lamp`, use a warm lamp practical; `script.json` s2 `characters[0].appearance.headwear`: `{ style: "morion", color: "#6E7B8B", trimColor: "#E6B84C" }`; `script.json` s3 `scene3d.ground.kind`: `"asphalt"` → `"cobble"`. When an item needs bespoke detail beyond a single preset, specify `appearance.customAccents` or a multi-part `setPieces` build — never point to `/new-costume`.)
+- (If FIX: one concrete bullet per WRONG or fixable LIMITATION item, naming the owner file and exact modular field, e.g. `script.json` s4 `scene3d.props[2].flagSpec`: modern `"spain"` → Cross of Burgundy `{ layout: "solid", colors: ["#F7F4EC", "#C83E2B"], emblem: "ragged-saltire", emblemColor: "#C83E2B" }`; `script.json` s5 `scene3d.dressing[3]`: remove `floor-lamp`, use a warm lamp practical; `script.json` s2 `characters[0].appearance.headwear`: `{ style: "morion", color: "#6E7B8B", trimColor: "#E6B84C" }`; `script.json` s3 `scene3d.ground.kind`: `"asphalt"` → `"cobble"`. When an item needs bespoke detail beyond a single preset, specify `appearance.customAccents` or a multi-part `setPieces` build.)
 
 ## Narration / research issues
 - (none, or one bullet per issue with the URL)

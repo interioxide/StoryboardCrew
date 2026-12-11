@@ -29,6 +29,8 @@ export const ActorActionSchema = z.enum([
   "kneel", "bow_respect", "wave", "clap",
   "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "shake_panic", "hold_sign_up",
   "hands_on_hips", "faceplant", "dive_cover", "sip_cup", "quick_draw", "finger_wag",
+  /** Smooth, flowing dance sway (never use shake_panic or hop-mode for dancing). */
+  "dance",
   /** Reference DNA full-body actions: boss feet up on the desk, comic head-over-heels roll, office-chair spin. */
   "feet_on_desk", "tumble", "spin_chair",
   /** Seated acting poses for desks, computers, classrooms, courtrooms, cafés, and press tables. */
@@ -43,9 +45,18 @@ export const ActorActionSchema = z.enum([
   /** Science, espionage & discovery actions. */
   "binoculars", "telescope_look", "eavesdrop", "pour_flask", "read_map", "steal_grab",
   /** Travel, labor & exploration actions. */
-  "steer_wheel", "ride_mount", "march", "dig_shovel", "climb_ladder", "swim_stroke",
+  "steer_wheel", "ride_mount", "ride_moto", "march", "dig_shovel", "climb_ladder", "swim_stroke",
   /** Social toast, approval/verdict, comedy & high-retention reaction actions. */
   "toast_drink", "thumbs_up", "thumbs_down", "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
+  /** Belly-holding, head-back roar that doubles over into knee slaps; laughing face built in. */
+  "big_laugh",
+  /** Story actions: key-pose acting in remotion/lib/storyActions.ts. */
+  "fan_self", "shock_bill", "empty_pockets", "weep", "hug", "cradle_baby", "point_laugh", "trip_fall",
+  "crawl", "interview_mic", "mano_po", "karaoke_sing", "eat_kamayan", "sign_of_cross", "jeepney_hang", "plant_rice",
+  "carry_on_head", "hammer_forge", "push_cart", "ring_bell", "handcuffed", "dragged_away", "punch", "dodge",
+  "hide_under", "cough_sick", "shiver_cold", "limp", "yawn_stretch", "wake_startled", "selfie", "livestream",
+  "check_watch", "cast_vote", "sit_laugh", "sit_eat", "sit_weep",
+  "take_hit", "offer_hand",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -96,6 +107,7 @@ export const CharacterAccessorySchema = z.object({
   style: z.enum([
     "necklace", "pendant", "rosary", "medallion", "earrings", "scarf",
     "brooch", "badge", "epaulettes", "wristband", "gloves", "belt-pouch", "satchel",
+    "face-mask",
   ]),
   color: hexColor.optional(),
   accentColor: hexColor.optional(),
@@ -216,6 +228,7 @@ export const CharacterAppearanceSchema = z.object({
       "baton", "halberd", "dagger", "scroll", "book", "crozier", "scepter",
       "lantern", "astrolabe", "quill", "briefcase", "document", "gavel",
       "smartphone", "laptop", "tablet", "laser-tool", "hologram-pad",
+      "violin", "drum", "lute", "guitar", "flute", "trumpet", "tambourine",
     ]),
     color: hexColor.optional(),
     accentColor: hexColor.optional(),
@@ -265,6 +278,10 @@ export const CharacterSpecSchema = z.object({
   /** Optional vertical elevation (e.g. sitting on a raised throne dais or lying atop a sarcophagus). */
   y: z.number().min(-2).max(6).optional(),
   z: z.number().min(-12).max(12).optional(),
+  /** Carry on as this character (same `id`) ended the previous scene: acting, clothes and held items, plus place and movement between 3D scenes. */
+  continues: z.boolean().optional(),
+  /** false = don't react by themselves when another character punches, hugs or greets them. */
+  react: z.boolean().optional(),
   /** Optional 3D movement waypoints across the scene. */
   choreography: z.array(ActorChoreography3dBeatSchema).max(8).optional(),
   /** Optional timed mid-scene expression/action switches (up to 6 chained micro-reactions). */
@@ -326,7 +343,7 @@ export const Prop3dSchema = z.object({
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
     "train", "bus", "jeepney", "tank",
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
-    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne",
+    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum", "grain-field", "crocodile", "crocodile-skeleton",
     ...BIO_PROP_TYPES,
     ...SPACE_PROP_TYPES,
     ...UNDERWATER_PROP_TYPES,
@@ -350,6 +367,10 @@ export const Prop3dSchema = z.object({
   planetStyle: z.enum(["earth", "mars", "gas-giant", "ice", "ringed", "exoplanet"]).optional(),
   /** Optional planetary ring override when type === "planet". */
   hasRing: z.boolean().optional(),
+  /** Optional computer workstation on type === "desk" (false/omitted = clean desk/table with no computer). */
+  hasComputer: z.boolean().optional(),
+  /** Optional silhouette style for type === "desk" ("executive" | "modern-table" | "study" | "conference"). */
+  deskStyle: z.enum(["executive", "modern-table", "study", "conference"]).optional(),
   x: z.number().min(-16).max(16),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
@@ -364,7 +385,7 @@ export const DEFAULT_OVERLAYS = "captions-only";
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen",
+  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "painting", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({
@@ -455,11 +476,19 @@ export const SetPiecePartSchema = z.object({
   /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
   sealSubtitle: z.string().max(24).optional(),
   /** Optional UI layout motif rendered on "screen" parts (computer monitors, wall displays, terminals). */
-  screenMotif: z.enum(["terminal", "email", "alert", "code"]).optional(),
+  screenMotif: z.enum(["generic", "terminal", "email", "alert", "code"]).optional(),
   /** Optional story-specific lines rendered inside a "screen" part (up to 6 crisp lines). */
   screenLines: z.array(z.string().max(48)).max(6).optional(),
   /** Optional highlight/banner accent hex color for "screen" parts. */
   screenAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  /** Optional illustrated artwork motif rendered on "painting" parts (church frescoes, museum oil paintings, tapestries, portraits). */
+  paintingMotif: z.enum(["medieval-trial", "portrait", "landscape", "religious", "battle", "maritime"]).optional(),
+  /** Optional medium/surface treatment for "painting" parts (default "fresco"). */
+  paintingStyle: z.enum(["fresco", "oil", "tapestry", "icon"]).optional(),
+  /** Optional botanical grain species/condition when shape === "grain-stalk" or "grain-patch". */
+  grainStyle: z.enum(["wheat", "rye", "rice", "ergot-rye"]).optional(),
+  /** Optional creature state when shape === "crocodile" ("alive" default, "dead" closes eyes & mouth and stills motion). */
+  creatureState: z.enum(["alive", "resting", "dead"]).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
   points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
@@ -519,6 +548,7 @@ export const ANIMAL_SPECIES = [
 export const ANIMAL_BEHAVIORS = [
   "soar_circle", "flap_fly", "glide", "dive", "startle_burst", "perch_idle", "peck",
   "idle_breathe", "sniff_eat", "walk", "trot", "gallop", "sit_pant", "bark_howl", "rear_up", "flee",
+  "leap", "lie_rest",
   "swim_cruise", "school_circle", "dart", "breach_jump",
 ] as const;
 
@@ -555,6 +585,12 @@ export const AnimalSpecSchema = z.object({
   flockSpread: z.number().min(0.4).max(6).optional(),
   /** Optional timed mid-scene behavior transitions (e.g. soar_circle -> startle_burst on a narration word). */
   reactions: z.array(AnimalReactionBeatSchema).max(4).optional(),
+  /** Optional snout/muzzle anatomy state (for canine storytelling, e.g. missing upper snout after injury or healed nostrils). */
+  snoutState: z.enum(["intact", "injured", "healed"]).optional(),
+  /** Optional ear shape override (e.g. perked/semi-erect for Aspins & shepherd mixes vs floppy). */
+  earStyle: z.enum(["floppy", "perked", "semi-erect", "rounded", "broad"]).optional(),
+  /** Optional collar or chest harness accent color. */
+  collarColor: hexColor.optional(),
 });
 
 const worldVec3 = z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(16), z.number().min(-20).max(20)]);
@@ -573,7 +609,8 @@ export const PracticalLightSchema = z.object({
 export const DRESSING_KINDS = [
   "sofa", "armchair", "lamp", "floor-lamp", "plant", "poster", "calendar", "wall-phone", "fridge", "counter",
   "bed", "nightstand", "clock", "rug", "window", "door", "desk", "chair", "bookshelf", "tv",
-  "mug", "pumpkin", "sticky-note", "sign", "fence", "bush", "car", "streetlight", "trash-can", "crate",
+  "mug", "pumpkin", "sticky-note", "sign", "fence", "bush", "flowers", "car", "streetlight", "trash-can", "crate",
+  "electric-fan",
 ] as const;
 
 /** One dressing item. `pos` is its base on the floor (wall items: their centre on the wall). */
@@ -656,7 +693,7 @@ export const EnclosureModuleSchema = z.object({
   wallColor: hexColor.optional(),
   trimColor: hexColor.optional(),
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
-  windows: z.enum(["none", "stained-glass", "tall", "shuttered"]).default("none"),
+  windows: z.enum(["none", "stained-glass", "tall", "shuttered", "panoramic", "industrial", "curtained", "blinds", "arched"]).default("none"),
   ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
   /** Optional cross-section cutaway diorama ("underground" adds soil strata + recessed bunker/tunnel slice). */
   cutaway: z.enum(["none", "underground"]).optional(),
@@ -740,6 +777,8 @@ export const CrowdSchema = z.object({
   spacing: z.number().min(0.5).max(2).optional(),
   /** Clothing colors cycled across the crowd. */
   colors: z.array(hexColor).min(1).max(8).optional(),
+  /** Realistic crowd behavior preset ("watch" | "cheer" | "dance" | "protest" | "march"). */
+  behavior: z.enum(["watch", "cheer", "dance", "protest", "march"]).optional(),
   /** Word the crowd starts cheering (jumping, arms up); resolved to cheerAtPct by the plan. */
   cheerAtWord: z.number().int().min(0).optional(),
   cheerAtPct: z.number().min(0).max(1).optional(),
@@ -951,7 +990,13 @@ export const SceneSchema = z.object({
     "camera_carry",
     /** Macro-to-micro dive: outgoing scene surges into the focal point with a brief microscope lens bloom while the incoming microscopic world expands out. */
     "micro_dive",
+    /** Emotional transitions (EMOTIONAL_TRANSITIONS in checks.ts): each needs a `transitionReason`. */
+    "memory_fade", "color_drain", "eyelid_close", "shadow_creep", "dawn_rise", "heartbeat", "ink_bleed", "fracture", "time_sweep", "glitch_tear",
   ]).optional(),
+  /** Play on from the previous scene as one unbroken camera shot (same place, no transition). */
+  continuesShot: z.boolean().optional(),
+  /** The story moment and feeling that earned this transition, e.g. "she learns her son died". Not shown on screen. */
+  transitionReason: z.string().trim().min(1).max(160).optional(),
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
     "sparkle", "sweat", "heart_pop", "explosion", "splash", "smear_frame", "impact_flash",

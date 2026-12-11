@@ -12,9 +12,10 @@ export type OnScreenItem = { kind: OnScreenKind | ""; text: string };
 
 /**
  * chapter: long-form only — this beat opens a new chapter (a re-hook) with this title.
+ * direction: optional non-spoken cinematic note (mood, visual/audio intent) for scene-director & audio-engineer.
  * onScreen: scripted on-screen text for this beat. cta: this beat is a call to action (raw value; checks validate it).
  */
-export type Beat = { id: string; text: string; sources: string[]; chapter?: string; onScreen?: OnScreenItem[]; cta?: string };
+export type Beat = { id: string; text: string; sources: string[]; chapter?: string; direction?: string; onScreen?: OnScreenItem[]; cta?: string };
 export type ParsedScript = {
   topic: string;
   status: "draft" | "approved";
@@ -50,15 +51,18 @@ function parseBeats(body: string): Beat[] {
       const textLines: string[] = [];
       let sources: string[] = [];
       let chapter: string | undefined;
+      let direction: string | undefined;
       let cta: string | undefined;
       const onScreen: OnScreenItem[] = [];
       for (const line of lines.slice(1)) {
         const m = line.match(/^\s*Sources:\s*(.*)$/i);
         const ch = line.match(/^\s*Chapter:\s*(.*)$/i);
+        const dir = line.match(/^\s*Direction:\s*(.*)$/i);
         const os = line.match(/^\s*OnScreen:\s*(.*)$/i);
         const ct = line.match(/^\s*Cta:\s*(.*)$/i);
         if (m) sources = m[1].split(/[,\s]+/).filter(Boolean);
         else if (ch) chapter = clean(ch[1]) || undefined;
+        else if (dir) direction = clean(dir[1]) || undefined;
         else if (os) onScreen.push(parseOnScreen(os[1]));
         else if (ct) cta = clean(ct[1]).toLowerCase() || undefined;
         else textLines.push(line);
@@ -68,6 +72,7 @@ function parseBeats(body: string): Beat[] {
       return {
         id, text, sources,
         ...(chapter ? { chapter } : {}),
+        ...(direction ? { direction } : {}),
         ...(onScreen.length ? { onScreen } : {}),
         ...(cta ? { cta } : {}),
       };

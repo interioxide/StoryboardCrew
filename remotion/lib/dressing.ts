@@ -28,10 +28,12 @@ export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> 
   sign: [1.4, 2.2, 0.15],
   fence: [3.0, 1.4, 0.1],
   bush: [1.5, 1.1, 1.2],
+  flowers: [1.6, 0.72, 1.1],
   car: [4.5, 2.1, 2.4],
   streetlight: [0.4, 6.0, 0.4],
   "trash-can": [0.7, 1.3, 0.7],
   crate: [1.0, 1.0, 1.0],
+  "electric-fan": [0.78, 1.88, 0.65],
 };
 
 /** Wall-mounted kinds: `pos` is their centre on the wall, not a floor base. */
@@ -52,6 +54,60 @@ export function surfaceHeightAt(items: Pick<DressingItemSpec, "kind" | "pos" | "
     if (Math.abs(lx) <= (w * sc) / 2 && Math.abs(lz) <= (dd * sc) / 2) top = Math.max(top, d.pos[1] + h * sc);
   }
   return top;
+}
+
+/** Exact Desk3D tabletop dimensions (matches remotion/three/Desk3D.tsx top slab at y = 1.32). */
+const DESK_PROP_SIZE: readonly [number, number, number] = [2.86, 1.32, 1.34];
+const TABLETOP_DRESSING = new Set<DressingKind>(["desk", "counter", "nightstand"]);
+
+/**
+ * Returns the highest tabletop surface Y covering ground point (x, z) across both `scene3d.props`
+ * (`type === "desk"`, top at `1.32 * scale`) and tabletop `scene3d.dressing` (`desk`, `table`,
+ * `counter`, `nightstand`), or `0` if none covers (x, z).
+ */
+export function tabletopSurfaceAt(
+  props: ReadonlyArray<{ type: string; x: number; y?: number; z: number; rotY?: number; scale?: number }>,
+  dressing: ReadonlyArray<Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">>,
+  x: number,
+  z: number,
+): number {
+  let top = 0;
+  for (const p of props) {
+    if (p.type !== "desk") continue;
+    const [w, h, dd] = DESK_PROP_SIZE;
+    const sc = p.scale ?? 1;
+    const a = -(p.rotY ?? 0);
+    const rx = x - p.x;
+    const rz = z - p.z;
+    const lx = rx * Math.cos(a) + rz * Math.sin(a);
+    const lz = -rx * Math.sin(a) + rz * Math.cos(a);
+    if (Math.abs(lx) <= (w * sc) / 2 && Math.abs(lz) <= (dd * sc) / 2) {
+      top = Math.max(top, (p.y ?? 0) + h * sc);
+    }
+  }
+  for (const d of dressing) {
+    if (!TABLETOP_DRESSING.has(d.kind)) continue;
+    const [w, h, dd] = DRESSING_FOOTPRINT[d.kind];
+    const sc = d.scale ?? 1;
+    const a = -(d.rotY ?? 0);
+    const rx = x - d.pos[0];
+    const rz = z - d.pos[2];
+    const lx = rx * Math.cos(a) + rz * Math.sin(a);
+    const lz = -rx * Math.sin(a) + rz * Math.cos(a);
+    if (Math.abs(lx) <= (w * sc) / 2 && Math.abs(lz) <= (dd * sc) / 2) {
+      top = Math.max(top, d.pos[1] + h * sc);
+    }
+  }
+  return top;
+}
+
+/**
+ * Prevents tabletop objects (monitors, lamps, cash stacks, mugs, etc.) from sinking into a desk/table.
+ * Floor-level items (`y <= 0.35`, e.g. chairs tucked beneath a desk) stay on the floor.
+ */
+export function snapToTabletopY(y: number, surfaceY: number): number {
+  if (surfaceY > 0 && y > 0.35 && y < surfaceY) return surfaceY;
+  return y;
 }
 
 /** Ground footprint of an immovable obstacle (set-piece part, built-in prop) the layout keeps dressing out of. */
@@ -241,4 +297,68 @@ export function layoutDressing(
     return hit ? { ...c, x: c.x + hit.dx, z: z + hit.dz } : c;
   });
   return { scene3d: { ...scene3d, dressing: items }, characters: carried };
+}
+
+/**
+ * True when a non-flat dressing item's 3D bounding box intersects the camera-to-target sightline
+ * corridor `camPos -> lookAt` (for `t` in `[0, maxT]`, expanded by `pad` around the ray).
+ * Used to keep foreground obstacles (trash cans, plants, chairs, etc.) from blocking object showcase shots.
+ */
+export function dressingBlocksSightline(
+  d: Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">,
+  camPos: readonly [number, number, number],
+  lookAt: readonly [number, number, number],
+  pad = 0.42,
+  maxT = 0.88,
+): boolean {
+  if (FLAT.has(d.kind)) return false;
+  const [w, h, dd] = DRESSING_FOOTPRINT[d.kind];
+  const sc = d.scale ?? 1;
+  const rotY = d.rotY ?? 0;
+  const c = Math.abs(Math.cos(rotY)), s = Math.abs(Math.sin(rotY));
+  const rx = ((c * w + s * dd) * sc) / 2 + pad;
+  const rz = ((s * w + c * dd) * sc) / 2 + pad;
+  const minX = d.pos[0] - rx, maxX = d.pos[0] + rx;
+  const minZ = d.pos[2] - rz, maxZ = d.pos[2] + rz;
+  const minY = (WALL_DRESSING.has(d.kind) ? d.pos[1] - (h * sc) / 2 : d.pos[1]) - pad * 0.5;
+  const maxY = (WALL_DRESSING.has(d.kind) ? d.pos[1] + (h * sc) / 2 : d.pos[1] + h * sc) + pad * 0.5;
+
+  let tMin = 0;
+  let tMax = maxT;
+  const mins = [minX, minY, minZ];
+  const maxs = [maxX, maxY, maxZ];
+  for (let axis = 0; axis < 3; axis++) {
+    const o = camPos[axis]!;
+    const dir = lookAt[axis]! - o;
+    const lo = mins[axis]!, hi = maxs[axis]!;
+    if (Math.abs(dir) < 1e-6) {
+      if (o < lo || o > hi) return false;
+    } else {
+      let t1 = (lo - o) / dir;
+      let t2 = (hi - o) / dir;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return false;
+    }
+  }
+  return tMax >= 0 && tMin <= maxT;
+}
+
+/**
+ * Indices of dressing items that block any camera sightline during an object-showcase shot.
+ * Never hides the showcased `focusDressing` item itself or flat floor coverings (`rug`).
+ */
+export function hiddenShowcaseDressingIndices(
+  items: readonly Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">[],
+  sightlines: readonly { pos: readonly [number, number, number]; lookAt: readonly [number, number, number] }[],
+  focusDressing?: number,
+): Set<number> {
+  const hidden = new Set<number>();
+  if (!items.length || !sightlines.length) return hidden;
+  items.forEach((d, i) => {
+    if (i === focusDressing) return;
+    if (sightlines.some(s => dressingBlocksSightline(d, s.pos, s.lookAt))) hidden.add(i);
+  });
+  return hidden;
 }

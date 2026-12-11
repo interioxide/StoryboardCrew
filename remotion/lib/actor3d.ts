@@ -1,4 +1,7 @@
+import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { ActorAction, ActorExpression, CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import { HAND_STEPS, handStep } from "./handPose.ts";
+import { isStoryAction, STORY_ACTIONS, STORY_BLEND_SEC, storyFallen, storyHands, storyPose, type StoryPose } from "./storyActions.ts";
 
 export type CharacterProfileView = "front" | "left" | "right" | "back";
 export type CharacterProfileMode = "front" | "three-quarter" | "side" | "back";
@@ -16,8 +19,6 @@ export type CharacterProfileLayout = {
   isThreeQuarter: boolean;
   /** Torso horizontal width scale. */
   torsoScaleX: number;
-  /** Head horizontal width scale. */
-  headScaleX: number;
   /** Horizontal shift of facial features in head local space. */
   faceShiftX: number;
   /** Left/right shoulder X multipliers relative to `shoulderX`. */
@@ -41,18 +42,58 @@ export type CharacterProfileLayout = {
   showRightEye: boolean;
   /** Whether front torso details (lapels, ties, plackets, pockets) should render. */
   showFrontTorsoDetails: boolean;
-  /** Horizontal shift of front torso details toward the facing edge in 3/4 and side views. */
-  torsoDetailShiftX: number;
   /** Default dorsal back-of-hand override when facing away from camera. */
   forceBackHands: boolean;
   /** Whether held props sit behind the torso in back view. */
   heldPropBehindTorso: boolean;
+  /** Hide the far leg in side-profile straddling mounts (e.g. motorcycle / horse riding) so the far leg sits behind the vehicle. */
+  hideFarLeg?: boolean;
 };
 
 const SIDE_PROFILE_LOCOMOTION_ACTIONS = new Set<ActorAction>([
   "running", "run_panic", "charge", "sneak", "dive_cover", "tumble", "row", "pulling", "falling",
-  "march", "swim_stroke", "climb_ladder", "dig_shovel", "steal_grab", "shove",
+  "march", "swim_stroke", "climb_ladder", "dig_shovel", "steal_grab", "shove", "ride_moto",
+  "crawl", "push_cart", "punch", "trip_fall", "dragged_away", "plant_rice",
 ]);
+
+/** Two-handed front-of-chest actions whose far arm must render in front of the torso in 3/4 and side profiles (never hidden behind the back). */
+const FRONT_OF_CHEST_TWO_HAND_ACTIONS = new Set<ActorAction>([
+  "clap", "pray", "beg_plead", "count_money", "arms_crossed", "sit_type", "sit_write", "ride_moto", "big_laugh",
+  "weep", "sit_weep", "hug", "cradle_baby", "handcuffed", "shiver_cold", "shock_bill", "hide_under", "eat_kamayan", "sit_eat", "mano_po", "sign_of_cross", "ring_bell", "cough_sick", "karaoke_sing", "push_cart", "dragged_away",
+]);
+
+export type FaceFxProfile = {
+  faceShiftX?: number;
+  eyeSpacing?: number;
+  isSide?: boolean;
+  isBack?: boolean;
+  showLeftEye?: boolean;
+  showRightEye?: boolean;
+};
+
+/** Computes exact head-space eye X coordinates for facial FX (tears, rage glow, eye glints) matching Character2D3D's profile layout. */
+export function tearEyePositions(profile: FaceFxProfile = {}): Array<{ x: number; driftDir: -1 | 1 }> {
+  if (profile.isBack) return [];
+  const shift = profile.faceShiftX ?? 0;
+  const spacing = profile.eyeSpacing ?? 0.17;
+  if (profile.isSide) {
+    return [{ x: shift, driftDir: shift >= 0 ? 1 : -1 }];
+  }
+  const eyes: Array<{ x: number; driftDir: -1 | 1 }> = [];
+  if (profile.showLeftEye !== false) eyes.push({ x: shift - spacing, driftDir: -1 });
+  if (profile.showRightEye !== false) eyes.push({ x: shift + spacing, driftDir: 1 });
+  return eyes;
+}
+
+/** Computes the exact head-space coordinates for a single-eye FX (`eye_glint`), aligned to the leading visible eye across front, 3/4, and side profiles (null in back view). */
+export function eyeGlintPosition(profile: FaceFxProfile = {}): { x: number; y: number } | null {
+  const eyes = tearEyePositions(profile);
+  if (eyes.length === 0) return null;
+  if (eyes.length === 1) return { x: eyes[0]!.x, y: 0.46 };
+  const shift = profile.faceShiftX ?? 0;
+  const picked = shift > 0 ? eyes[1]! : eyes[0]!;
+  return { x: picked.x, y: 0.46 };
+}
 
 /**
  * Pure 4-direction profile layout solver (`front`, `left`, `right`, `back`).
@@ -74,7 +115,6 @@ export function resolveCharacterProfileLayout(
       isSide: false,
       isThreeQuarter: false,
       torsoScaleX: 1,
-      headScaleX: 1,
       faceShiftX: 0,
       leftShoulderXScale: -1,
       rightShoulderXScale: 1,
@@ -90,7 +130,6 @@ export function resolveCharacterProfileLayout(
       showLeftEye: true,
       showRightEye: true,
       showFrontTorsoDetails: true,
-      torsoDetailShiftX: 0,
       forceBackHands: false,
       heldPropBehindTorso: false,
     };
@@ -105,7 +144,6 @@ export function resolveCharacterProfileLayout(
       isSide: false,
       isThreeQuarter: false,
       torsoScaleX: 1,
-      headScaleX: 1,
       faceShiftX: 0,
       leftShoulderXScale: -1,
       rightShoulderXScale: 1,
@@ -121,7 +159,6 @@ export function resolveCharacterProfileLayout(
       showLeftEye: false,
       showRightEye: false,
       showFrontTorsoDetails: false,
-      torsoDetailShiftX: 0,
       forceBackHands: true,
       heldPropBehindTorso: true,
     };
@@ -129,13 +166,16 @@ export function resolveCharacterProfileLayout(
 
   const dir: -1 | 1 = facing === "right" ? 1 : -1;
   const isSide =
-    moveMode === "walk" ||
-    moveMode === "sprint" ||
-    moveMode === "hop" ||
-    moveMode === "swim" ||
-    moveMode === "climb" ||
-    moveMode === "fall" ||
-    SIDE_PROFILE_LOCOMOTION_ACTIONS.has(action);
+    action !== "dance" &&
+    (moveMode === "walk" ||
+      moveMode === "sprint" ||
+      moveMode === "hop" ||
+      moveMode === "swim" ||
+      moveMode === "climb" ||
+      moveMode === "fall" ||
+      SIDE_PROFILE_LOCOMOTION_ACTIONS.has(action));
+
+  const bothArmsFront = FRONT_OF_CHEST_TWO_HAND_ACTIONS.has(action);
 
   if (isSide) {
     // Full side profile: narrow torso, stacked near/far limbs, single leading eye, trailing ear.
@@ -148,12 +188,11 @@ export function resolveCharacterProfileLayout(
       isSide: true,
       isThreeQuarter: false,
       torsoScaleX: 0.66,
-      headScaleX: 0.88,
       faceShiftX: dir * 0.19,
       leftShoulderXScale: isRight ? -0.18 : -0.16,
       rightShoulderXScale: isRight ? 0.16 : 0.18,
-      leftArmZ: isRight ? 0.078 : -0.055,
-      rightArmZ: isRight ? -0.055 : 0.078,
+      leftArmZ: isRight ? 0.078 : bothArmsFront ? 0.062 : -0.055,
+      rightArmZ: isRight ? (bothArmsFront ? 0.062 : -0.055) : 0.078,
       leftLegX: isRight ? -0.04 : 0.04,
       leftLegZ: isRight ? -0.018 : -0.044,
       rightLegX: isRight ? 0.04 : -0.04,
@@ -164,9 +203,9 @@ export function resolveCharacterProfileLayout(
       showLeftEye: !isRight,
       showRightEye: isRight,
       showFrontTorsoDetails: true,
-      torsoDetailShiftX: dir * 0.07,
       forceBackHands: false,
       heldPropBehindTorso: false,
+      hideFarLeg: action === "ride_moto" || action === "ride_mount",
     };
   }
 
@@ -180,12 +219,11 @@ export function resolveCharacterProfileLayout(
     isSide: false,
     isThreeQuarter: true,
     torsoScaleX: 0.84,
-    headScaleX: 0.94,
     faceShiftX: dir * 0.1,
     leftShoulderXScale: isRight ? -0.8 : -0.64,
     rightShoulderXScale: isRight ? 0.64 : 0.8,
-    leftArmZ: isRight ? 0.076 : -0.042,
-    rightArmZ: isRight ? -0.042 : 0.076,
+    leftArmZ: isRight ? 0.076 : bothArmsFront ? 0.062 : -0.042,
+    rightArmZ: isRight ? (bothArmsFront ? 0.062 : -0.042) : 0.076,
     leftLegX: isRight ? -0.16 : -0.13,
     leftLegZ: isRight ? -0.018 : -0.042,
     rightLegX: isRight ? 0.13 : 0.16,
@@ -196,7 +234,6 @@ export function resolveCharacterProfileLayout(
     showLeftEye: true,
     showRightEye: true,
     showFrontTorsoDetails: true,
-    torsoDetailShiftX: dir * 0.05,
     forceBackHands: false,
     heldPropBehindTorso: false,
   };
@@ -220,6 +257,8 @@ export type Actor3dState = {
   actionT: number;
   /** Seconds elapsed since the current action began (0 at scene start or at the reaction beat). */
   actionElapsedSec: number;
+  /** Seconds since the previous action began, so it keeps moving from where it was while it blends out. */
+  prevActionElapsedSec?: number;
   /** Gaze target in effect (spec.lookAt, overridden by reactions); undefined = default rule. */
   lookAt?: string;
   action: ActorAction;
@@ -231,12 +270,22 @@ export type Actor3dState = {
   headBlend?: number;
   /** Staggered reaction blend for torso/arms (+4 frames behind eyes/brows). */
   bodyBlend?: number;
+  /** Which way the character acts while reacting to another one (reactToPartners). */
+  partnerDir?: -1 | 1;
   /** Face effect active now (spec.fx, overridden by the latest reaction that sets one). */
   fx: CharacterSpec["fx"];
 };
 
 export type ActorPose2D3D = {
   bodyOffsetY: number;
+  /** Smooth lateral hip weight-shift offset (used by realistic dance step-sway). */
+  hipShiftX: number;
+  /** Whole-body turn around the feet and lift, for falls and crawling (storyActions.ts). */
+  rootRotZ: number;
+  rootY: number;
+  /** Head moved from the neck: a bowed or turning head. */
+  headDx: number;
+  headDy: number;
   torsoTiltZ: number;
   armLRot: number;
   elbowLRot: number;
@@ -269,6 +318,8 @@ export type ActorPose2D3D = {
   handL: HandState;
   /** Full anatomical right-hand state (shape, front/back facing, thumb orientation). */
   handRState: HandState;
+  /** While the fingers change shape: the shapes they come from, and how far along they are (handPose.ts). */
+  handsFrom?: { left: HandShape; right: HandShape; step: number };
   /** Whole-body bend (−0.25..0.25): the torso top shifts sideways by lineOfAction × 0.6. */
   lineOfAction: number;
   /** Shoulder rise (+) on shrug/shock or drop (−) on sad/collapse. */
@@ -471,13 +522,13 @@ export type PropGripKind = "power" | "pinch" | "top-carry" | "none";
 const BACK_HAND_ACTIONS = new Set<ActorAction>([
   "sit_type", "sit_write", "sit_idle", "slam_desk", "hands_on_hips", "arms_crossed",
   "write", "work_tool", "carry", "pulling", "sneak", "dive_cover", "row", "crouch_inspect",
-  "steer_wheel", "ride_mount", "dig_shovel", "climb_ladder", "swim_stroke", "podium_speech",
+  "steer_wheel", "ride_mount", "ride_moto", "dig_shovel", "climb_ladder", "swim_stroke", "podium_speech",
   "gavel_bang", "pour_flask", "steal_grab", "cover_ears", "cover_eyes", "wipe_sweat", "sleep_desk",
 ]);
 
 const FIST_HAND_ACTIONS = new Set<ActorAction>([
   "arrest", "sword_swing", "aim_weapon", "block_shield", "row", "carry", "slam_desk", "pulling", "work_tool",
-  "gavel_bang", "megaphone_shout", "steer_wheel", "ride_mount", "dig_shovel", "climb_ladder",
+  "gavel_bang", "megaphone_shout", "steer_wheel", "ride_mount", "ride_moto", "dig_shovel", "climb_ladder",
   "sit_cheer", "pour_flask", "toast_drink", "binoculars", "telescope_look", "phone_call", "mic_drop",
 ]);
 
@@ -568,9 +619,64 @@ export function billboardYaw(
   return Math.atan2(dx, dz);
 }
 
+/**
+ * Eased 0..1 travel along one waypoint leg. `from` and `to` are the speeds at its ends, as multiples of the leg's
+ * average (0 and 0 = start and stop, like smoothstep); past 3 the curve would overshoot.
+ */
+const legEase = (t: number, from: number, to: number) => {
+  const a = Math.max(0, Math.min(3, from)), b = Math.max(0, Math.min(3, to));
+  return a * (t * t * t - 2 * t * t + t) + t * t * (3 - 2 * t) + b * (t * t * t - t * t);
+};
+
+/** Ways of moving that run through a scene change. */
+export const TRAVEL_MODES = new Set<Actor3dState["moveMode"]>(["walk", "sprint", "hop", "swim"]);
+/** A last waypoint this late in the scene is still being walked to as it ends. */
+const FLOW_AT_PCT = 0.97;
+/** Seconds to pick up or lose speed after a scene change. */
+const SPEED_CHANGE_SEC = 0.5;
+/** Where a character with no directions stops: x, farthest and nearest z. */
+export const STAGE_EDGE = { x: 11, back: -9, front: 4.5 };
+const RUN_SPEED: Partial<Record<ActorAction, number>> = { running: 2.5, run_panic: 3.2 };
+
+/** A character still walking from the last scene with no waypoints: on the same way until told otherwise or at the edge of the stage. */
+function keepGoing(spec: PlannedCharacter, startX: number, startZ: number, tSec: number, endSec: number) {
+  const { vx, vz, mode } = spec.carry!.move!;
+  const speed = Math.hypot(vx, vz) || 1;
+  const dx = vx / speed, dz = vz / speed;
+  const was = spec.carry!.action;
+  // A new action that isn't running stops them when it begins.
+  const stops = (a: ActorAction | undefined) => a !== undefined && !RUN_SPEED[a] && (a !== was || a === "standing");
+  const stopSec = spec.action !== "standing" && stops(spec.action) ? 0
+    : Math.min(Infinity, ...(spec.reactions ?? []).filter(b => stops(b.action)).map(b => (b.atPct ?? 0) * endSec));
+  const goal = spec.action !== was ? RUN_SPEED[spec.action] ?? speed : speed;
+  const run = (t: number) => {
+    const u = Math.max(0, Math.min(SPEED_CHANGE_SEC, t));
+    return speed * t + (goal - speed) * ((u * u) / (2 * SPEED_CHANGE_SEC) + Math.max(0, t - SPEED_CHANGE_SEC));
+  };
+  let d = run(Math.min(tSec, stopSec));
+  let moving = true;
+  if (tSec > stopSec) {
+    const u = Math.min(tSec - stopSec, SPEED_CHANGE_SEC);
+    const at = speed + (goal - speed) * Math.min(1, stopSec / SPEED_CHANGE_SEC);
+    d += at * (u - (u * u) / (2 * SPEED_CHANGE_SEC));
+    moving = u < SPEED_CHANGE_SEC;
+  }
+  const room = Math.min(
+    dx > 1e-6 ? (STAGE_EDGE.x - startX) / dx : dx < -1e-6 ? (-STAGE_EDGE.x - startX) / dx : Infinity,
+    dz > 1e-6 ? (STAGE_EDGE.front - startZ) / dz : dz < -1e-6 ? (STAGE_EDGE.back - startZ) / dz : Infinity,
+  );
+  const slow = Math.min(speed * 0.5, Math.max(0, room) / 2);
+  if (d > room - slow) {
+    d = slow > 0 ? room - slow * Math.exp(-(d - room + slow) / slow) : Math.min(d, 0);
+    if (room - d < 0.05 * Math.max(slow, 1)) moving = false;
+  }
+  const facing: Actor3dState["facing"] = Math.abs(dz) > Math.abs(dx) * 1.3 ? (dz < 0 ? "back" : "front") : dx > 0 ? "right" : "left";
+  return { x: startX + dx * d, z: startZ + dz * d, facing, moveMode: !moving ? "stand" as const : RUN_SPEED[spec.action] ? "sprint" as const : mode };
+}
+
 /** Pure deterministic evaluation of a 2D character's 3D world position, natural stride cycle, and timed reactions. */
 function evaluateActor3dCore(
-  spec: CharacterSpec,
+  spec: PlannedCharacter,
   frame: number,
   durationFrames: number,
   fps: number,
@@ -579,6 +685,8 @@ function evaluateActor3dCore(
   const startZ = spec.z ?? 2.2;
   const pct = durationFrames <= 1 ? 0 : clamp01(frame / (durationFrames - 1));
   const tSec = frame / Math.max(1, fps);
+  const endSec = Math.max(1, durationFrames - 1) / Math.max(1, fps);
+  const move = spec.carry?.move;
 
   let x = startX;
   let y = 0;
@@ -594,13 +702,14 @@ function evaluateActor3dCore(
       ? [{ atPct: 0, x: startX, z: startZ, mode: "stand" as const, facing }, ...sorted]
       : sorted;
 
-    if (pct <= chain[0]!.atPct) {
+    const last = chain[chain.length - 1]!;
+    const flows = Boolean(spec.flowsOut) && chain.length > 1 && last.atPct >= FLOW_AT_PCT && TRAVEL_MODES.has(last.mode ?? "walk");
+    if (pct <= chain[0]!.atPct && !(move && chain.length > 1)) {
       x = chain[0]!.x;
       z = chain[0]!.z;
       moveMode = chain[0]!.mode ?? "stand";
       if (chain[0]!.facing) facing = chain[0]!.facing;
-    } else if (pct >= chain[chain.length - 1]!.atPct) {
-      const last = chain[chain.length - 1]!;
+    } else if (pct >= last.atPct && !flows) {
       x = last.x;
       z = last.z;
       moveMode = "stand";
@@ -609,14 +718,25 @@ function evaluateActor3dCore(
       for (let i = 0; i < chain.length - 1; i++) {
         const a = chain[i]!;
         const b = chain[i + 1]!;
-        if (pct >= a.atPct && pct <= b.atPct) {
+        const isLast = i === chain.length - 2;
+        if (pct >= a.atPct && (pct <= b.atPct || isLast)) {
           const span = Math.max(1e-5, b.atPct - a.atPct);
           const rawT = clamp01((pct - a.atPct) / span);
           fallLocalT = rawT;
           const mode = b.mode ?? "walk";
-          const eased = mode === "stand" ? 1 : smoothstep(rawT);
-          x = a.x + (b.x - a.x) * eased;
-          z = a.z + (b.z - a.z) * eased;
+          // Speed at each end of the leg: carried in from the last scene, or carried out into the next.
+          const along = (from: number, to: number, v: number | undefined) => {
+            if (mode === "stand") return to;
+            const d = to - from;
+            return from + d * legEase(rawT, v !== undefined && Math.abs(d) > 0.05 ? (v * span * endSec) / d : 0, flows && isLast ? 1 : 0);
+          };
+          x = along(a.x, b.x, i === 0 ? move?.vx : undefined);
+          z = along(a.z, b.z, i === 0 ? move?.vz : undefined);
+          if (flows && pct >= b.atPct) {
+            const past = (tSec - b.atPct * endSec) / (span * endSec);
+            x = b.x + (b.x - a.x) * past;
+            z = b.z + (b.z - a.z) * past;
+          }
           const moving = Math.hypot(b.x - a.x, b.z - a.z) > 0.05;
           moveMode = (mode === "sit" || mode === "swim" || mode === "climb" || mode === "fall") ? mode : (moving ? mode : "stand");
           if (b.facing) facing = b.facing;
@@ -633,24 +753,44 @@ function evaluateActor3dCore(
     }
   }
 
-  let expression: ActorExpression = spec.expression;
-  let prevExpression: ActorExpression = spec.expression;
+  if (move && tSec < 0) {
+    x += move.vx * tSec;
+    z += move.vz * tSec;
+  }
+
+  // A character continuing from the previous scene starts in that state; the scene's own state eases in from it.
+  const carry = spec.carry;
+  let expression: ActorExpression = carry?.expression ?? spec.expression;
+  let prevExpression: ActorExpression = expression;
   let expressionBlend = 1;
-  let action: ActorAction = spec.action;
-  let prevAction: ActorAction = spec.action;
+  let action: ActorAction = carry?.action ?? spec.action;
+  let prevAction: ActorAction = action;
   let actionBlend = 1;
   let headBlend = 1;
   let bodyBlend = 1;
   let actionT = 1;
   let actionStartPct = 0;
-  let fx: CharacterSpec["fx"] = spec.fx;
+  let prevStartPct = 0;
+  let fx: CharacterSpec["fx"] = spec.fx ?? carry?.fx;
   let lookAt: string | undefined = spec.lookAt;
-  let runStartPct = spec.action === "running" || spec.action === "run_panic" ? 0 : -1;
+  let runStartPct = action === "running" || action === "run_panic" ? 0 : -1;
   const sceneDurSec = Math.max(0.5, durationFrames / Math.max(1, fps));
 
-  if (spec.reactions && spec.reactions.length > 0) {
+  if (carry) {
+    actionStartPct = -carry.elapsedSec / sceneDurSec;
+    prevStartPct = actionStartPct;
+  }
+  const opening = carry && (spec.action !== "standing" || spec.expression !== "neutral")
+    ? [{
+        atPct: 0,
+        ...(spec.action !== "standing" ? { action: spec.action } : {}),
+        ...(spec.expression !== "neutral" ? { expression: spec.expression } : {}),
+      }]
+    : [];
+  const reactions: NonNullable<CharacterSpec["reactions"]> = [...opening, ...(spec.reactions ?? [])];
+  if (reactions.length > 0) {
     // atWord beats are resolved to atPct by the render plan; an unresolved one starts at 0.
-    const sortedReactions = spec.reactions.map(r => ({ ...r, atPct: r.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
+    const sortedReactions = reactions.map(r => ({ ...r, atPct: r.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
     const defaultSpanPct = Math.min(0.15, 0.28 / sceneDurSec);
     const snappySpanPct = Math.min(0.1, 0.14 / sceneDurSec);
     const headLagPct = 2 / Math.max(1, durationFrames);
@@ -671,15 +811,19 @@ function evaluateActor3dCore(
         if (r.action && r.action !== action) {
           prevAction = action;
           action = r.action;
+          prevStartPct = actionStartPct;
           actionStartPct = r.atPct;
           const isSnappy = SNAPPY_ACTIONS.has(r.action) || (r.expression ? SNAPPY_EXPRESSIONS.has(r.expression) : false);
-          const actSpan = isSnappy ? snappySpanPct : defaultSpanPct;
+          // Story actions, sitting down and standing up ease in and out, without the cartoon wind-up and overshoot.
+          const isStory = isStoryAction(action) || isStoryAction(prevAction) || isChairSeated(action) !== isChairSeated(prevAction);
+          const actSpan = isStory ? Math.min(0.2, STORY_BLEND_SEC / sceneDurSec) : isSnappy ? snappySpanPct : defaultSpanPct;
+          const blend = isStory ? smoothstep : isSnappy ? snappyActingBlend : actingBlend;
           actionT = clamp01((pct - r.atPct) / Math.max(1e-4, actSpan));
-          actionBlend = isSnappy ? snappyActingBlend(actionT) : actingBlend(actionT);
+          actionBlend = blend(actionT);
           const headT = clamp01((pct - r.atPct - headLagPct) / Math.max(1e-4, actSpan));
           const bodyT = clamp01((pct - r.atPct - bodyLagPct) / Math.max(1e-4, actSpan));
-          headBlend = isSnappy ? snappyActingBlend(headT) : actingBlend(headT);
-          bodyBlend = isSnappy ? snappyActingBlend(bodyT) : actingBlend(bodyT);
+          headBlend = blend(headT);
+          bodyBlend = blend(bodyT);
           if (r.action === "running" || r.action === "run_panic" || r.action === "charge") {
             runStartPct = r.atPct;
           }
@@ -688,13 +832,17 @@ function evaluateActor3dCore(
     }
   }
   const actionElapsedSec = Math.max(0, (pct - actionStartPct) * sceneDurSec);
+  const prevActionElapsedSec = Math.max(0, (pct - prevStartPct) * sceneDurSec);
 
   // Global auto-flee / fast sprint when running or run_panic is active without explicit choreography waypoints:
   // move rapidly away from center/danger instead of running in place slowly.
   const hasWaypoints = Boolean(waypoints && waypoints.length > 0);
-  if (!hasWaypoints && (action === "running" || action === "run_panic")) {
+  if (!hasWaypoints && move) {
+    ({ x, z, moveMode, facing } = keepGoing(spec, startX, startZ, spec.flowsOut ? tSec : Math.min(tSec, endSec), endSec));
+  } else if (!hasWaypoints && (action === "running" || action === "run_panic")) {
     moveMode = "sprint";
-    const elapsedSec = Math.max(0, (pct - Math.max(0, runStartPct)) * sceneDurSec);
+    const runPct = spec.flowsOut && durationFrames > 1 ? frame / (durationFrames - 1) : pct;
+    const elapsedSec = Math.max(0, (runPct - Math.max(0, runStartPct)) * sceneDurSec);
     const fleeDir: -1 | 1 =
       spec.facing === "left" ? -1
         : spec.facing === "right" ? 1
@@ -706,24 +854,26 @@ function evaluateActor3dCore(
   }
 
   // Grounded locomotion cadence: walk, sprint, hop, swim, sit, climb, fall.
+  // Steps keep count from scene to scene.
+  const clock = tSec + (carry?.clockSec ?? 0);
   let stridePhase = 0;
   if (moveMode === "walk") {
-    stridePhase = tSec * 5.2;
+    stridePhase = clock * 5.2;
     y = Math.abs(Math.sin(stridePhase)) * 0.06;
   } else if (moveMode === "sprint") {
-    stridePhase = tSec * 13.5;
+    stridePhase = clock * 13.5;
     y = Math.abs(Math.sin(stridePhase)) * 0.15;
   } else if (moveMode === "hop") {
-    stridePhase = tSec * 4.8;
-    const u = (tSec * 2.1) % 1;
+    stridePhase = clock * 4.8;
+    const u = (clock * 2.1) % 1;
     y = 4 * 0.3 * u * (1 - u); // parabolic gravity arc
   } else if (moveMode === "swim") {
-    stridePhase = tSec * 3.8;
-    y = -0.3 + Math.sin(tSec * 2.4) * 0.04;
+    stridePhase = clock * 3.8;
+    y = -0.3 + Math.sin(clock * 2.4) * 0.04;
   } else if (moveMode === "sit") {
     y = -0.24;
   } else if (moveMode === "climb") {
-    stridePhase = tSec * 3.6;
+    stridePhase = clock * 3.6;
     y = Math.sin(stridePhase) * 0.04;
   } else if (moveMode === "fall") {
     // Use waypoint-local progress so mid-scene falls descend smoothly with gravity instead of snapping to y = 0.
@@ -731,7 +881,7 @@ function evaluateActor3dCore(
     y = Math.max(0, 1.35 * (1 - u * u));
   }
 
-  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, headBlend, bodyBlend, actionT, actionElapsedSec, fx, lookAt };
+  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, headBlend, bodyBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt };
 }
 
 export const TURN_EASE_FRAMES = 6;
@@ -744,7 +894,7 @@ export const GRIN_MAX_PART = 0.034;
 const SNAPPY_ACTIONS = new Set<ActorAction>([
   "slam_desk", "celebrate", "celebrating", "throw", "sword_swing",
   "block_shield", "charge", "shake_panic", "run_panic", "protest",
-  "shove", "gavel_bang", "double_take", "mic_drop", "sit_cheer", "surrender", "steal_grab", "thumbs_up", "thumbs_down",
+  "shove", "gavel_bang", "double_take", "mic_drop", "sit_cheer", "surrender", "steal_grab", "thumbs_up", "thumbs_down", "big_laugh",
 ]);
 const SNAPPY_EXPRESSIONS = new Set<ActorExpression>([
   "shocked", "scared", "angry", "smug", "laughing", "grin",
@@ -757,9 +907,31 @@ function turnTarget(st: Pick<Actor3dState, "facing" | "moveMode">): number {
   return sign * (st.moveMode === "walk" || st.moveMode === "sprint" || st.moveMode === "hop" ? 0.85 : 0.4);
 }
 
+/**
+ * The view to draw a character from. Turning passes through the three-quarter view: the front for the first third of a
+ * turn, three-quarter for the middle third, then the view the action calls for. Back views switch at once.
+ */
+export function viewWhileTurning(st: Pick<Actor3dState, "facing" | "moveMode" | "action"> & { turn?: number }): CharacterProfileLayout {
+  const layout = resolveCharacterProfileLayout(st.facing, st.moveMode, st.action);
+  const threeQuarter = (facing: "left" | "right") => {
+    const standing = resolveCharacterProfileLayout(facing, "stand", st.action);
+    return standing.isThreeQuarter ? standing : resolveCharacterProfileLayout(facing, "stand", "standing");
+  };
+  const turn = st.turn ?? turnTarget(st);
+  if (layout.isBack) return layout;
+  if (layout.dir !== 0) {
+    const done = (turn * layout.dir) / Math.abs(turnTarget(st));
+    if (done >= 2 / 3) return layout;
+    if (done >= 1 / 3) return threeQuarter(layout.dir === 1 ? "right" : "left");
+  }
+  // Still leaving the direction faced before.
+  if (Math.abs(turn) > 0.133 && Math.sign(turn) !== layout.dir) return threeQuarter(turn > 0 ? "right" : "left");
+  return resolveCharacterProfileLayout("front", "stand", "standing");
+}
+
 /** Position, locomotion, facing, expression and action of one character at a scene frame. */
 export function evaluateActor3d(
-  spec: CharacterSpec,
+  spec: PlannedCharacter,
   frame: number,
   durationFrames: number,
   fps: number,
@@ -781,6 +953,8 @@ type ActionPosture = {
   armR: number;
   elbowR: number;
   headTilt: number;
+  /** Set for a story action (storyActions.ts): its legs, fall, head shift, eyes and mouth. */
+  story?: StoryPose;
 };
 
 const LINE_OF_ACTION: Partial<Record<ActorAction, number>> = {
@@ -980,6 +1154,67 @@ function blendEmotionPhysics(a: EmotionPhysics, b: EmotionPhysics, t: number): E
   };
 }
 
+/**
+ * Realistic, smooth C1/C∞ dance kinematics solver:
+ * - Lateral hip weight-shift (`hipShiftX`) + double-frequency plié bounce (`bodyOffsetY`)
+ * - Alternating grounded step-touch legs & outward knee bends (never rigid vertical sticks)
+ * - Phase-lagged opposing arms & flowing elbow follow-through (no windshield-wiper lockstep)
+ * - Per-character phase & energy offset so group dancers groove together organically.
+ */
+function computeDanceKinematics(tSec: number, personality: ActorPersonality) {
+  // ~1.48 s per full left-right groove cycle (~81 BPM) with per-character phase offset
+  const phase = tSec * Math.PI * 1.35 + personality.phaseOffset * 0.55;
+  const amp = 0.9 + (personality.energyScale - 0.85) * 0.36;
+  // Smooth 4-bar musical phrase modulation so dancing evolves organically instead of a rigid 1-bar loop
+  const phrase = 0.5 + 0.5 * Math.sin(phase * 0.25);
+
+  const sway = Math.sin(phase);
+  const plie = Math.pow(Math.cos(phase), 2);
+  const hipShiftX = sway * (0.125 + phrase * 0.03) * amp;
+  const bodyOffsetY = (-0.052 * plie + 0.012 * (1 - plie)) * amp;
+  const torsoTiltZ = (-sway * 0.082 + Math.sin(phase - 0.52) * 0.024) * amp;
+  // Subtle 3D body turn into each step so the dancer feels alive and three-dimensional
+  const danceTurn = Math.sin(phase - 0.35) * 0.22 * amp;
+
+  // Alternating grounded step-touch legs (C1 smooth unload on opposite foot, continuous soft knee readiness)
+  const liftL = Math.pow(Math.max(0, sway), 1.45);
+  const liftR = Math.pow(Math.max(0, -sway), 1.45);
+  const baseBend = 0.1 + 0.11 * plie;
+
+  const legLRot = -(baseBend + liftL * 0.24) * amp;
+  const kneeLRot = (baseBend * 1.2 + liftL * 0.48) * amp;
+  const legRRot = (baseBend + liftR * 0.24) * amp;
+  const kneeRRot = -(baseBend * 1.2 + liftR * 0.48) * amp;
+
+  // Graceful C∞ opposing arms with musical phrase elevation + silky elbow follow-through
+  const armWave = Math.sin(phase - 0.48);
+  const armSpan = (0.34 + phrase * 0.12) * amp;
+  const armL = -0.64 - armWave * armSpan - Math.sin(phase * 2 - 0.9) * 0.04;
+  const armR = 0.64 - armWave * armSpan + Math.sin(phase * 2 - 0.9) * 0.04;
+
+  const elbowWave = Math.sin(phase - 1.08);
+  const elbowL = (-0.56 - elbowWave * 0.32) * amp;
+  const elbowR = (0.56 - elbowWave * 0.32) * amp;
+  const headTilt = (sway * 0.052 + Math.sin(phase - 0.82) * 0.032) * amp;
+
+  return {
+    hipShiftX,
+    bodyOffsetY,
+    torsoTiltZ,
+    danceTurn,
+    armL,
+    elbowL,
+    armR,
+    elbowR,
+    headTilt,
+    legLRot,
+    kneeLRot,
+    legRRot,
+    kneeRRot,
+    plie,
+  };
+}
+
 function postureForAction(
   action: ActorAction,
   tSec: number,
@@ -997,6 +1232,9 @@ function postureForAction(
   const gentlePulse = aperiodicWave(pTime * 2.05 + 0.9) * 0.072 * gScale;
   const d = reachDir;
   const actionElapsedSec = actionT;
+
+  const story = storyPose(action, actionElapsedSec, d);
+  if (story) return { ...story, story };
 
   switch (action) {
     case "pointing":
@@ -1129,11 +1367,11 @@ function postureForAction(
       };
     }
     case "arrest": {
-      // Authoritative arrest / badge-or-warrant thrust forward toward target
+      // Authoritative arrest / collar-or-neck reach forward toward target
       const thrust = 0.5 + 0.5 * Math.sin(actionT * 2.1);
       return d > 0
-        ? { bodyOffsetY: -0.02, torsoTiltZ: -0.1, armL: -0.35, elbowL: 0.6, armR: 1.05 + thrust * 0.28, elbowR: 0.35 - thrust * 0.2, headTilt: -0.04 }
-        : { bodyOffsetY: -0.02, torsoTiltZ: 0.1, armL: -1.05 - thrust * 0.28, elbowL: -0.35 + thrust * 0.2, armR: 0.35, elbowR: -0.6, headTilt: 0.04 };
+        ? { bodyOffsetY: -0.02, torsoTiltZ: -0.1, armL: -0.35, elbowL: 0.6, armR: 1.58 + thrust * 0.18, elbowR: 0.32 - thrust * 0.12, headTilt: -0.04 }
+        : { bodyOffsetY: -0.02, torsoTiltZ: 0.1, armL: -1.58 - thrust * 0.18, elbowL: -0.32 + thrust * 0.12, armR: 0.35, elbowR: -0.6, headTilt: 0.04 };
     }
     case "sign_law": {
       // Signing official legislation synced to actionElapsedSec: writing stroke -> triumphant document lift
@@ -1404,6 +1642,18 @@ function postureForAction(
         armR: 0.56 + saw * 0.34,
         elbowR: 0.62 - saw * 0.26,
         headTilt: -0.18 + saw * 0.04,
+      };
+    }
+    case "dance": {
+      const dk = computeDanceKinematics(tSec, personality);
+      return {
+        bodyOffsetY: dk.bodyOffsetY,
+        torsoTiltZ: dk.torsoTiltZ,
+        armL: dk.armL,
+        elbowL: dk.elbowL,
+        armR: dk.armR,
+        elbowR: dk.elbowR,
+        headTilt: dk.headTilt,
       };
     }
     case "shake_panic": {
@@ -1971,6 +2221,21 @@ function postureForAction(
         headTilt: 0.03 - bounce * 0.04,
       };
     }
+    case "ride_moto": {
+      // Realistic side-profile motorcycle riding posture: torso leaned forward into wind, BOTH arms extended forward in facing direction gripping handlebars, subtle engine vibration.
+      const vib = Math.sin(pTime * 18) * 0.01;
+      const steer = Math.sin(pTime * 3.1) * 0.04;
+      const reach = d < 0 ? -1 : 1;
+      return {
+        bodyOffsetY: -0.08 + vib,
+        torsoTiltZ: -0.22 * reach,
+        armL: 1.24 * reach + steer,
+        elbowL: 0.16 * reach,
+        armR: 1.14 * reach + steer,
+        elbowR: 0.12 * reach,
+        headTilt: 0.14 * reach,
+      };
+    }
     case "march": {
       // Crisp, disciplined military parade march with synchronized high arm swing.
       const ph = tSec * 6.8;
@@ -2215,6 +2480,19 @@ function postureForAction(
         headTilt: (0.18 + 0.22 * drop) * d,
       };
     }
+    case "big_laugh": {
+      // Head back, both hands on the belly -> doubled over, slapping a knee -> back up.
+      const { fold, slap, shake } = bigLaughPulse(actionElapsedSec);
+      return {
+        bodyOffsetY: -0.02 + shake * 0.035 - fold * 0.1,
+        torsoTiltZ: (lerp(0.15, -0.34, fold) + shake * 0.03) * d,
+        armL: lerp(-0.52, -0.46, fold) - shake * 0.05,
+        elbowL: 1.62 + shake * 0.08,
+        armR: lerp(0.52 + shake * 0.05, 0.95 - slap * 0.72, fold),
+        elbowR: lerp(-1.62 - shake * 0.08, -0.5 + slap * 0.25, fold),
+        headTilt: (lerp(0.2, -0.16, fold) + (shake - 0.5) * 0.09) * d,
+      };
+    }
     case "standing":
     default: {
       // Aperiodic organic weight shift + timed micro-habits (weight transfer, curious head-cock, hand rest)
@@ -2249,7 +2527,7 @@ const HAND_POINT = new Set<ActorAction>(["pointing", "point_object", "point_view
 const HAND_OPEN = new Set<ActorAction>([
   "present", "presenting", "shrug", "celebrate", "clap",
   "handshake", "surrender", "shove", "pat_shoulder", "beckon", "cover_ears", "cover_eyes",
-  "sit_raise_hand", "wipe_sweat", "beg_plead", "swim_stroke", "faint", "podium_speech",
+  "sit_raise_hand", "wipe_sweat", "beg_plead", "swim_stroke", "faint", "podium_speech", "big_laugh",
 ]);
 
 /**
@@ -2278,6 +2556,17 @@ export function clapPulse(tSec: number): { strike: number; impact: number } {
     ? Math.sin(((phase - 0.17) / 0.17) * Math.PI)
     : 0;
   return { strike, impact };
+}
+
+/**
+ * Big-laugh cycle (2.8 s): `fold` 0 = head thrown back holding the belly, 1 = doubled over;
+ * `slap` 0..1 = the free hand meeting the knee (while folded); `shake` = the "ha-ha-ha" body jolt.
+ */
+export function bigLaughPulse(elapsedSec: number): { fold: number; slap: number; shake: number } {
+  const t = ((elapsedSec % 2.8) + 2.8) % 2.8;
+  const fold = smoothstep(clamp01((t - 1.1) / 0.3)) * (1 - smoothstep(clamp01((t - 2.4) / 0.4)));
+  const slap = fold * Math.pow(Math.abs(Math.sin((t - 1.25) * 7.2)), 3);
+  return { fold, slap, shake: Math.abs(Math.sin(elapsedSec * 15)) };
 }
 
 /**
@@ -2506,7 +2795,7 @@ const HIGH_ENERGY_AGGRESSIVE = new Set<ActorAction>([
 /** High-energy social/presenting actions that draw nearby characters' gaze & sympathetic lean-in/nod. */
 const HIGH_ENERGY_SOCIAL = new Set<ActorAction>([
   "hand_over", "presenting", "present", "celebrate", "celebrating", "sign_law", "oath",
-  "handshake", "toast_drink", "thumbs_up", "podium_speech", "sit_cheer", "mic_drop", "pat_shoulder",
+  "handshake", "toast_drink", "thumbs_up", "podium_speech", "sit_cheer", "mic_drop", "pat_shoulder", "big_laugh",
 ]);
 
 /**
@@ -2594,7 +2883,7 @@ export function computeSocialContext(
 export const SEATED_ACTIONS: ReadonlySet<ActorAction> = new Set<ActorAction>([
   "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
   "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
-  "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
+  "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
 ]);
 
 export function isSeatedAction(action: ActorAction): boolean {
@@ -2604,12 +2893,13 @@ export function isSeatedAction(action: ActorAction): boolean {
 /** Precision hand-contact actions whose joint angles should not receive extra emphasis arm offsets. */
 const PRECISION_ARM_ACTIONS = new Set<ActorAction>([
   "clap", "arms_crossed", "facepalm", "salute", "pray", "oath", "carry", "carried", "lying", "sleeping", "seated_slumped", "collapse",
-  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "hold_sign_up", "feet_on_desk", "tumble", "spin_chair",
+  "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "hold_sign_up", "dance", "feet_on_desk", "tumble", "spin_chair",
   "sit_type", "sit_write", "sit_read", "sit_shocked",
   "handshake", "cover_ears", "cover_eyes", "phone_call", "scroll_phone", "podium_speech", "gavel_bang", "take_photo",
   "binoculars", "telescope_look", "eavesdrop", "pour_flask", "read_map", "steer_wheel", "ride_mount",
   "climb_ladder", "swim_stroke", "sit_raise_hand", "sit_sleep", "sleep_desk", "toast_drink", "thumbs_up", "thumbs_down", "count_money", "wipe_sweat",
-  "beg_plead", "mic_drop", "faint",
+  "beg_plead", "mic_drop", "faint", "big_laugh",
+  ...(Object.keys(STORY_ACTIONS) as ActorAction[]),
 ]);
 
 /** Evaluates grounded, story-driven body language and facial expression for Character2D3D. */
@@ -2632,13 +2922,15 @@ export function evaluateActorPose(
   const strideSwing = state.moveMode === "stand" ? 0 : Math.sin(state.stridePhase) * strideAmp;
   const travelDir: -1 | 1 = state.facing === "left" ? -1 : 1;
 
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, reachDir, tSec, travelDir, personality, em.gestureEnergy, habit);
+  const prevElapsed = state.prevActionElapsedSec ?? tSec;
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit);
   const pCurr = postureForAction(state.action, tSec, strideSwing, reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit);
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
+  const isDancing = state.action === "dance";
   const isUpright = state.action !== "carried" && state.action !== "lying" && state.action !== "sleeping" && state.action !== "collapse" && state.action !== "faceplant" && state.expression !== "dead";
-  const emotionBounce = isUpright && em.bounceAmp > 0 ? Math.abs(Math.sin(pTime * em.bounceFreq)) * em.bounceAmp : 0;
+  const emotionBounce = isUpright && !isDancing && em.bounceAmp > 0 ? Math.abs(Math.sin(pTime * em.bounceFreq)) * em.bounceAmp : 0;
   const emphasisPulse = clamp01(context?.emphasisPulse ?? 0);
   const listenerPulse = clamp01(context?.listenerEmphasisPulse ?? 0);
   const social = context?.social;
@@ -2648,10 +2940,10 @@ export function evaluateActorPose(
   // Natural grounded weight-shift & forward lean matching travel direction (left or right).
   const sprintLean = state.moveMode === "sprint" ? -0.09 * travelDir : 0;
   const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
-  const walkRock = state.moveMode === "walk" ? Math.cos(state.stridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(state.stridePhase) * 0.05 : 0;
+  const walkRock = isDancing ? 0 : state.moveMode === "walk" ? Math.cos(state.stridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(state.stridePhase) * 0.05 : 0;
   const rageFxAmp = state.fx === "rage_glow" ? 0.042 : 0;
-  const rageVib = isUpright && (em.rageVibAmp > 0 || rageFxAmp > 0) ? Math.sin(tSec * 32) * Math.max(em.rageVibAmp, rageFxAmp) : 0;
-  const scareTremor = isUpright && em.tremorAmp > 0 ? Math.sin(tSec * 25.5) * em.tremorAmp : 0;
+  const rageVib = isUpright && !isDancing && (em.rageVibAmp > 0 || rageFxAmp > 0) ? Math.sin(tSec * 32) * Math.max(em.rageVibAmp, rageFxAmp) : 0;
+  const scareTremor = isUpright && !isDancing && em.tremorAmp > 0 ? Math.sin(tSec * 25.5) * em.tremorAmp : 0;
   const emotionTorsoLean = isUpright && state.moveMode !== "sprint" && state.moveMode !== "swim" ? em.torsoLean * reachDir : 0;
   const socialLean = isUpright && social ? social.reactiveLean : 0;
   const torsoTiltZ = lerp(pPrev.torsoTiltZ, pCurr.torsoTiltZ, b) + walkRock + sprintLean + swimLean + emotionTorsoLean + socialLean + rageVib;
@@ -2743,201 +3035,241 @@ export function evaluateActorPose(
     }
   }
 
-  let legLRot = strideSwing;
-  let legRRot = -strideSwing;
-  // Natural asymmetric knee bend: planted leg stays straighter, swinging leg bends cleanly.
-  let kneeLRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -Math.max(0, legLRot) * 0.85 : -0.5 * legLRot;
-  let kneeRRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -Math.max(0, legRRot) * 0.85 : -0.5 * legRRot;
+type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
+  const legsFor = (action: ActorAction, expression: ActorExpression, elapsed: number): Legs => {
+    const storyLegs = storyPose(action, elapsed, reachDir)?.legs;
+    let legLRot = strideSwing;
+    let legRRot = -strideSwing;
+    // Natural asymmetric knee bend: planted leg stays straighter, swinging leg bends cleanly.
+    let kneeLRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -travelDir * Math.max(0, travelDir * legLRot) * 0.85 : -0.5 * legLRot;
+    let kneeRRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -travelDir * Math.max(0, travelDir * legRRot) * 0.85 : -0.5 * legRRot;
 
-  // Grounded leg stance archetypes when standing (eliminates rigid parallel vertical stick legs).
-  if (state.moveMode === "stand" && isUpright) {
-    const isWideBrace =
-      state.action === "hands_on_hips" || state.action === "quick_draw" || state.action === "slam_desk" ||
-      state.action === "protest" || state.action === "block_shield" || state.action === "shake_panic" ||
-      state.action === "argue" || state.action === "megaphone_shout" || state.action === "dig_shovel" ||
-      state.expression === "angry" || state.expression === "shouting";
-    const isLunge =
-      state.action === "charge" || state.action === "sword_swing" || state.action === "throw" || state.action === "finger_wag" ||
-      state.action === "shove" || state.action === "steal_grab";
-    if (isWideBrace) {
-      legLRot = -0.22;
-      legRRot = 0.22;
-      kneeLRot = 0.14;
-      kneeRRot = -0.14;
-    } else if (isLunge) {
-      legLRot = -0.26 * reachDir;
-      legRRot = 0.34 * reachDir;
-      kneeLRot = -0.18 * reachDir;
-      kneeRRot = -0.44 * reachDir;
-    } else {
-      // Relaxed natural contrapposto weight shift
-      legLRot = -0.05;
-      legRRot = 0.08;
-      kneeLRot = 0.02;
-      kneeRRot = -0.09;
+    // Grounded leg stance archetypes when standing (eliminates rigid parallel vertical stick legs).
+    if (state.moveMode === "stand" && isUpright) {
+      const isWideBrace =
+        action === "hands_on_hips" || action === "quick_draw" || action === "slam_desk" ||
+        action === "protest" || action === "block_shield" || action === "shake_panic" ||
+        action === "argue" || action === "megaphone_shout" || action === "dig_shovel" ||
+        expression === "angry" || expression === "shouting";
+      const isLunge =
+        action === "charge" || action === "sword_swing" || action === "throw" || action === "finger_wag" ||
+        action === "shove" || action === "steal_grab";
+      if (isWideBrace) {
+        legLRot = -0.22;
+        legRRot = 0.22;
+        kneeLRot = 0.14;
+        kneeRRot = -0.14;
+      } else if (isLunge) {
+        legLRot = -0.26 * reachDir;
+        legRRot = 0.34 * reachDir;
+        kneeLRot = -0.18 * reachDir;
+        kneeRRot = -0.44 * reachDir;
+      } else {
+        // Relaxed natural contrapposto weight shift
+        legLRot = -0.05;
+        legRRot = 0.08;
+        kneeLRot = 0.02;
+        kneeRRot = -0.09;
+      }
     }
-  }
-  if (isUpright && em.tremorAmp > 0 && state.moveMode === "stand") {
-    kneeLRot += scareTremor * 2.2;
-    kneeRRot -= scareTremor * 2.2;
-  }
+    if (isUpright && em.tremorAmp > 0 && state.moveMode === "stand") {
+      kneeLRot += scareTremor * 2.2;
+      kneeRRot -= scareTremor * 2.2;
+    }
 
-  if (state.moveMode === "swim") {
-    const stroke = Math.sin(state.stridePhase);
-    armLRot = 0.85 + stroke * 0.65;
-    elbowLRot = 0.35 + Math.max(0, -stroke) * 0.45;
-    armRRot = 0.85 - stroke * 0.65;
-    elbowRRot = 0.35 + Math.max(0, stroke) * 0.45;
-    legLRot = -0.35 + Math.sin(state.stridePhase * 1.8) * 0.22;
-    legRRot = -0.35 - Math.sin(state.stridePhase * 1.8) * 0.22;
-    kneeLRot = -0.25;
-    kneeRRot = -0.25;
-  } else if (state.moveMode === "sit") {
-    legLRot = 0.72;
-    legRRot = 0.68;
-    kneeLRot = -0.82;
-    kneeRRot = -0.78;
-  } else if (state.moveMode === "climb") {
-    const cl = Math.sin(state.stridePhase);
-    armLRot = 1.15 + cl * 0.55;
-    elbowLRot = 0.45;
-    armRRot = 1.15 - cl * 0.55;
-    elbowRRot = 0.45;
-    legLRot = 0.25 - cl * 0.35;
-    legRRot = 0.25 + cl * 0.35;
-    kneeLRot = -0.55;
-    kneeRRot = -0.55;
-  } else if (state.moveMode === "fall") {
-    const flail = Math.sin(tSec * 6.5) * 0.28;
-    armLRot = -0.95 + flail;
-    elbowLRot = -0.35;
-    armRRot = 0.95 - flail;
-    elbowRRot = 0.35;
-    legLRot = 0.32;
-    legRRot = -0.28;
-    kneeLRot = -0.45;
-    kneeRRot = -0.45;
-  } else if (state.action === "kneel") {
-    legLRot = 0.65;
-    legRRot = -0.35;
-    kneeLRot = -1.1;
-    kneeRRot = -1.2;
-  } else if (state.action === "crouch_inspect") {
-    legLRot = 0.34;
-    legRRot = -0.22;
-    kneeLRot = -0.58;
-    kneeRRot = -0.54;
-  } else if (state.action === "work_tool") {
-    legLRot = 0.48;
-    legRRot = -0.28;
-    kneeLRot = -0.82;
-    kneeRRot = -0.78;
-  } else if (state.action === "dive_cover") {
-    legLRot = 0.72 * reachDir;
-    legRRot = 0.48 * reachDir;
-    kneeLRot = -1.25;
-    kneeRRot = -1.15;
-  } else if (state.action === "faceplant") {
-    legLRot = -0.18;
-    legRRot = 0.24;
-    kneeLRot = -0.15;
-    kneeRRot = -0.22;
-  } else if (state.action === "seated_perch") {
-    const dangle = Math.sin(tSec * 2.1) * 0.14;
-    legLRot = 0.22 + dangle;
-    legRRot = 0.18 - dangle;
-    kneeLRot = -0.45;
-    kneeRRot = -0.45;
-  } else if (state.action === "feet_on_desk") {
-    legLRot = 1.35 * reachDir;
-    legRRot = 1.25 * reachDir;
-    kneeLRot = -0.1;
-    kneeRRot = -0.15;
-  } else if (state.action === "tumble") {
-    legLRot = 0.9;
-    legRRot = -0.6;
-    kneeLRot = -1.2;
-    kneeRRot = -0.9;
-  } else if (state.action === "spin_chair") {
-    legLRot = 0.5;
-    legRRot = 0.42;
-    kneeLRot = -0.9;
-    kneeRRot = -0.85;
-  } else if (state.action === "seated_lounge") {
-    legLRot = 0.42;
-    legRRot = 0.18;
-    kneeLRot = -0.72;
-    kneeRRot = -0.32;
-  } else if (state.action === "sit_shocked") {
-    legLRot = 0.62;
-    legRRot = 0.56;
-    kneeLRot = -0.98;
-    kneeRRot = -0.94;
-  } else if (
-    state.action === "sit_idle" ||
-    state.action === "sit_talk" ||
-    state.action === "sit_type" ||
-    state.action === "sit_write" ||
-    state.action === "sit_read" ||
-    state.action === "sit_raise_hand" ||
-    state.action === "sit_cheer" ||
-    state.action === "sit_sleep" ||
-    state.action === "sleep_desk"
-  ) {
-    const shift = Math.sin(tSec * 1.4) * 0.03;
-    legLRot = 0.48 + shift;
-    legRRot = 0.42 - shift;
-    kneeLRot = -0.92;
-    kneeRRot = -0.88;
-  } else if (state.action === "sleeping") {
-    // Gently relaxed, slightly bent knees while resting horizontally
-    const breathLeg = Math.sin(tSec * 1.15) * 0.02;
-    legLRot = 0.14 + breathLeg;
-    legRRot = 0.24 - breathLeg;
-    kneeLRot = -0.26;
-    kneeRRot = -0.38;
-  } else if (state.action === "march") {
-    const ph = tSec * 6.8;
-    const sw = Math.sin(ph) * 0.48;
-    legLRot = sw;
-    legRRot = -sw;
-    kneeLRot = -Math.max(0, sw) * 1.15;
-    kneeRRot = -Math.max(0, -sw) * 1.15;
-  } else if (state.action === "swim_stroke") {
-    const kick = Math.sin(tSec * 10.5) * 0.24;
-    legLRot = -0.35 + kick;
-    legRRot = -0.35 - kick;
-    kneeLRot = -0.22;
-    kneeRRot = -0.22;
-  } else if (state.action === "climb_ladder") {
-    const cl = Math.sin(tSec * 5.2);
-    legLRot = 0.28 - cl * 0.36;
-    legRRot = 0.28 + cl * 0.36;
-    kneeLRot = -0.58;
-    kneeRRot = -0.58;
-  } else if (state.action === "ride_mount") {
-    const bounce = Math.abs(Math.sin(tSec * 7.2)) * 0.08;
-    legLRot = 0.42 + bounce;
-    legRRot = -0.28 - bounce;
-    kneeLRot = -0.78;
-    kneeRRot = -0.78;
-  } else if (state.action === "beg_plead") {
-    legLRot = 0.68;
-    legRRot = -0.36;
-    kneeLRot = -1.15;
-    kneeRRot = -1.22;
-  } else if (state.action === "faint") {
-    const drop = smoothstep(clamp01((state.actionElapsedSec - 0.55) / 0.65));
-    legLRot = -0.05 + drop * 0.38;
-    legRRot = 0.08 - drop * 0.24;
-    kneeLRot = -0.04 - drop * 0.72;
-    kneeRRot = -0.09 - drop * 0.58;
-  }
+    if (state.moveMode === "swim") {
+      const stroke = Math.sin(state.stridePhase);
+      armLRot = 0.85 + stroke * 0.65;
+      elbowLRot = 0.35 + Math.max(0, -stroke) * 0.45;
+      armRRot = 0.85 - stroke * 0.65;
+      elbowRRot = 0.35 + Math.max(0, stroke) * 0.45;
+      legLRot = -0.35 + Math.sin(state.stridePhase * 1.8) * 0.22;
+      legRRot = -0.35 - Math.sin(state.stridePhase * 1.8) * 0.22;
+      kneeLRot = -0.25;
+      kneeRRot = -0.25;
+    } else if (state.moveMode === "sit") {
+      legLRot = 0.72;
+      legRRot = 0.68;
+      kneeLRot = -0.82;
+      kneeRRot = -0.78;
+    } else if (state.moveMode === "climb") {
+      const cl = Math.sin(state.stridePhase);
+      armLRot = 1.15 + cl * 0.55;
+      elbowLRot = 0.45;
+      armRRot = 1.15 - cl * 0.55;
+      elbowRRot = 0.45;
+      legLRot = 0.25 - cl * 0.35;
+      legRRot = 0.25 + cl * 0.35;
+      kneeLRot = -0.55;
+      kneeRRot = -0.55;
+    } else if (state.moveMode === "fall") {
+      const flail = Math.sin(tSec * 6.5) * 0.28;
+      armLRot = -0.95 + flail;
+      elbowLRot = -0.35;
+      armRRot = 0.95 - flail;
+      elbowRRot = 0.35;
+      legLRot = 0.32;
+      legRRot = -0.28;
+      kneeLRot = -0.45;
+      kneeRRot = -0.45;
+    } else if (storyLegs) {
+      [legLRot, kneeLRot, legRRot, kneeRRot] = storyLegs;
+    } else if (action === "kneel") {
+      legLRot = 0.65;
+      legRRot = -0.35;
+      kneeLRot = -1.1;
+      kneeRRot = -1.2;
+    } else if (action === "crouch_inspect") {
+      legLRot = 0.34;
+      legRRot = -0.22;
+      kneeLRot = -0.58;
+      kneeRRot = -0.54;
+    } else if (action === "work_tool") {
+      legLRot = 0.48;
+      legRRot = -0.28;
+      kneeLRot = -0.82;
+      kneeRRot = -0.78;
+    } else if (action === "dive_cover") {
+      legLRot = 0.72 * reachDir;
+      legRRot = 0.48 * reachDir;
+      kneeLRot = -1.25;
+      kneeRRot = -1.15;
+    } else if (action === "faceplant") {
+      legLRot = -0.18;
+      legRRot = 0.24;
+      kneeLRot = -0.15;
+      kneeRRot = -0.22;
+    } else if (action === "seated_perch") {
+      const dangle = Math.sin(tSec * 2.1) * 0.14;
+      legLRot = 0.22 + dangle;
+      legRRot = 0.18 - dangle;
+      kneeLRot = -0.45;
+      kneeRRot = -0.45;
+    } else if (action === "feet_on_desk") {
+      legLRot = 1.35 * reachDir;
+      legRRot = 1.25 * reachDir;
+      kneeLRot = -0.1;
+      kneeRRot = -0.15;
+    } else if (action === "tumble") {
+      legLRot = 0.9;
+      legRRot = -0.6;
+      kneeLRot = -1.2;
+      kneeRRot = -0.9;
+    } else if (action === "spin_chair") {
+      legLRot = 0.5;
+      legRRot = 0.42;
+      kneeLRot = -0.9;
+      kneeRRot = -0.85;
+    } else if (action === "seated_lounge") {
+      legLRot = 0.42;
+      legRRot = 0.18;
+      kneeLRot = -0.72;
+      kneeRRot = -0.32;
+    } else if (action === "sit_shocked") {
+      legLRot = 0.62;
+      legRRot = 0.56;
+      kneeLRot = -0.98;
+      kneeRRot = -0.94;
+    } else if (
+      action === "sit_idle" ||
+      action === "sit_talk" ||
+      action === "sit_type" ||
+      action === "sit_write" ||
+      action === "sit_read" ||
+      action === "sit_raise_hand" ||
+      action === "sit_cheer" ||
+      action === "sit_sleep" ||
+      action === "sleep_desk"
+    ) {
+      const shift = Math.sin(tSec * 1.4) * 0.03;
+      legLRot = 0.48 + shift;
+      legRRot = 0.42 - shift;
+      kneeLRot = -0.92;
+      kneeRRot = -0.88;
+    } else if (action === "sleeping") {
+      // Gently relaxed, slightly bent knees while resting horizontally
+      const breathLeg = Math.sin(tSec * 1.15) * 0.02;
+      legLRot = 0.14 + breathLeg;
+      legRRot = 0.24 - breathLeg;
+      kneeLRot = -0.26;
+      kneeRRot = -0.38;
+    } else if (action === "march") {
+      const ph = tSec * 6.8;
+      const sw = Math.sin(ph) * 0.48;
+      legLRot = sw;
+      legRRot = -sw;
+      kneeLRot = -Math.max(0, sw) * 1.15;
+      kneeRRot = -Math.max(0, -sw) * 1.15;
+    } else if (action === "swim_stroke") {
+      const kick = Math.sin(tSec * 10.5) * 0.24;
+      legLRot = -0.35 + kick;
+      legRRot = -0.35 - kick;
+      kneeLRot = -0.22;
+      kneeRRot = -0.22;
+    } else if (action === "climb_ladder") {
+      const cl = Math.sin(tSec * 5.2);
+      legLRot = 0.28 - cl * 0.36;
+      legRRot = 0.28 + cl * 0.36;
+      kneeLRot = -0.58;
+      kneeRRot = -0.58;
+    } else if (action === "ride_mount") {
+      const bounce = Math.abs(Math.sin(tSec * 7.2)) * 0.08;
+      legLRot = 0.42 + bounce;
+      legRRot = -0.28 - bounce;
+      kneeLRot = -0.78;
+      kneeRRot = -0.78;
+    } else if (action === "ride_moto") {
+      // Realistic side-profile straddled motorcycle footpeg stance: near thigh forward-down, knee bent cleanly onto footpeg
+      const dir = state.facing === "left" ? -1 : 1;
+      const vib = Math.sin(tSec * 18) * 0.02;
+      legLRot = 0.92 * dir + vib;
+      legRRot = 0.92 * dir + vib;
+      kneeLRot = -1.12 * dir;
+      kneeRRot = -1.12 * dir;
+    } else if (action === "beg_plead") {
+      legLRot = 0.68;
+      legRRot = -0.36;
+      kneeLRot = -1.15;
+      kneeRRot = -1.22;
+    } else if (action === "dance") {
+      const dk = computeDanceKinematics(tSec, personality);
+      legLRot = dk.legLRot;
+      kneeLRot = dk.kneeLRot;
+      legRRot = dk.legRRot;
+      kneeRRot = dk.kneeRRot;
+    } else if (action === "faint") {
+      const drop = smoothstep(clamp01((elapsed - 0.55) / 0.65));
+      legLRot = -0.05 + drop * 0.38;
+      legRRot = 0.08 - drop * 0.24;
+      kneeLRot = -0.04 - drop * 0.72;
+      kneeRRot = -0.09 - drop * 0.58;
+    } else if (action === "big_laugh") {
+      const { fold } = bigLaughPulse(elapsed);
+      legLRot = lerp(legLRot, 0.22, fold);
+      legRRot = lerp(legRRot, 0.24, fold);
+      kneeLRot = lerp(kneeLRot, -0.42, fold);
+      kneeRRot = lerp(kneeRRot, -0.5, fold);
+    }
+    return { legL: legLRot, kneeL: kneeLRot, legR: legRRot, kneeR: kneeRRot };
+  };
+  const mixLegs = (x: Legs, y: Legs, k: number): Legs => ({
+    legL: lerp(x.legL, y.legL, k), kneeL: lerp(x.kneeL, y.kneeL, k), legR: lerp(x.legR, y.legR, k), kneeR: lerp(x.kneeR, y.kneeR, k),
+  });
+  // Legs ease between the old and new action (and expression) like the arms do, so a change never snaps them.
+  let legs = legsFor(state.action, state.expression, state.actionElapsedSec);
+  if (eb < 1) legs = mixLegs(legsFor(state.action, state.prevExpression, state.actionElapsedSec), legs, eb);
+  if (b !== 1) legs = mixLegs(legsFor(state.prevAction, state.prevExpression, prevElapsed), legs, b);
+  const { legL: legLRot, kneeL: kneeLRot, legR: legRRot, kneeR: kneeRRot } = legs;
 
   // Dynamic camera-space arm-reach anti-collision clamp: keeps outstretched arms and held props
   // strictly inside the open midpoint gap between neighboring characters so limbs never penetrate
-  // another character's arm or torso (even when both neighbors reach toward each other at once).
-  if (clearance && state.action !== "carry" && state.action !== "carried" && state.action !== "lying" && state.action !== "sleeping") {
+  // another character's arm or torso (exempting intentional contact/grab actions like carry, arrest, shove, handshake, pat_shoulder, steal_grab).
+  const isContactAction =
+    state.action === "carry" || state.action === "carried" || state.action === "lying" || state.action === "sleeping" ||
+    state.action === "arrest" || state.action === "shove" || state.action === "pat_shoulder" || state.action === "handshake" || state.action === "steal_grab" ||
+    state.partnerDir !== undefined ||
+    Boolean(STORY_ACTIONS[state.action]?.contact);
+  if (clearance && !isContactAction) {
     const UPPER_LEN = 0.34;
     const LOWER_LEN = 0.38;
     const SHOULDER_HALF = 0.38;
@@ -3027,6 +3359,14 @@ export function evaluateActorPose(
       ? 1 + 0.07 * Math.sin(Math.min(1, hb) * Math.PI)
       : 1;
 
+  // Story-action extras: the fall, head shift and shut eyes ease in and out with the body.
+  const sPrev = pPrev.story;
+  const sCurr = pCurr.story;
+  const bc = clamp01(b);
+  const extra = (pick: (s: StoryPose) => number) => lerp(sPrev ? pick(sPrev) : 0, sCurr ? pick(sCurr) : 0, bc);
+  const eyesShut = extra(s => s.eyesShut);
+  const storyEyeHeight = eyesShut > 0.96 ? 0 : lerp(eyeHeight, 0.012, eyesShut);
+
   // Mouth: strictly closed/expressive unless this character is actually speaking.
   let mouthWidth = 0.2;
   let mouthHeight = 0.024;
@@ -3068,6 +3408,17 @@ export function evaluateActorPose(
     mouthWidth = 0.19 + 0.04 * (1 - Math.abs(yell));
     mouthOpen = true;
     mouthMood = "open";
+  } else if (!talking && state.action === "big_laugh" && b >= 0.5) {
+    // Roaring laugh: a wide smile whose jaw pumps with each "ha"
+    mouthHeight = 0.13 + bigLaughPulse(state.actionElapsedSec).shake * 0.07;
+    mouthWidth = 0.3;
+    mouthOpen = true;
+    mouthMood = "smile";
+  } else if (!talking && sCurr?.mouth && b >= 0.5) {
+    mouthWidth = sCurr.mouth.w;
+    mouthHeight = sCurr.mouth.h;
+    mouthOpen = sCurr.mouth.h > 0.04;
+    mouthMood = sCurr.mouth.mood === "frown" && !mouthOpen ? "frown" : sCurr.mouth.mood;
   } else if (!talking && state.expression === "terrified" && eb >= 0.5) {
     // Terrified: trembling open mouth quiver
     const quiver = Math.sin(tSec * 28) * 0.012;
@@ -3111,7 +3462,7 @@ export function evaluateActorPose(
     if (state.prevExpression !== state.expression && eb > 0 && eb < 1) {
       squashDelta += 0.11 * Math.sin(eb * Math.PI);
     }
-    if (state.prevAction !== state.action && state.actionT > 0 && state.actionT < 1) {
+    if (state.prevAction !== state.action && state.actionT > 0 && state.actionT < 1 && isChairSeated(state.action) === isChairSeated(state.prevAction)) {
       if (state.actionT < 0.25) {
         squashDelta -= 0.08 * Math.sin((state.actionT / 0.25) * Math.PI);
       } else {
@@ -3140,6 +3491,10 @@ export function evaluateActorPose(
     }
     if (state.action === "sit_cheer") {
       squashDelta += Math.abs(Math.sin(tSec * 7.6)) * 0.055;
+    }
+    if (state.action === "dance") {
+      const dk = computeDanceKinematics(tSec, personality);
+      squashDelta += (0.5 - dk.plie) * 0.042 * b;
     }
     if ((state.action === "shocked" || state.action === "gasp") && state.actionElapsedSec < 0.32) {
       squashDelta += 0.12 * Math.sin((state.actionElapsedSec / 0.32) * Math.PI);
@@ -3180,8 +3535,40 @@ export function evaluateActorPose(
       ? Math.sin(state.stridePhase - 0.55) * (state.moveMode === "sprint" ? 0.26 : 0.16)
       : aperiodicWave(pTime * 1.45 - 0.45) * 0.05) + armDeltaLag) * weightScale + emphasisWrist;
 
+  const danceHip = (state.action === "dance" || state.prevAction === "dance")
+    ? lerp(
+        state.prevAction === "dance" ? computeDanceKinematics(tSec, personality).hipShiftX : 0,
+        state.action === "dance" ? computeDanceKinematics(tSec, personality).hipShiftX : 0,
+        b,
+      )
+    : 0;
+
+  const danceTurnOffset = (state.action === "dance" || state.prevAction === "dance")
+    ? lerp(
+        state.prevAction === "dance" ? computeDanceKinematics(tSec, personality).danceTurn : 0,
+        state.action === "dance" ? computeDanceKinematics(tSec, personality).danceTurn : 0,
+        b,
+      )
+    : 0;
+  const effectiveTurn = Math.max(-1, Math.min(1, state.turn + danceTurnOffset));
+
+  const hands = storyHands(state.action, reachDir);
+  const rightShape = (action: ActorAction): HandShape =>
+    storyHands(action, reachDir)?.right ??
+    (action === "thumbs_up" || action === "thumbs_down" ? action : HAND_POINT.has(action) ? "point" : HAND_OPEN.has(action) ? "open" : "fist");
+  // Fingers on their way from the last action's hand shapes.
+  const step = state.prevAction === state.action ? HAND_STEPS : handStep(state.actionElapsedSec);
+  const handsFrom = step < HAND_STEPS
+    ? { left: evaluateHandState(state.prevAction, "left", 0, storyHands(state.prevAction, reachDir)?.left).shape, right: rightShape(state.prevAction), step }
+    : undefined;
+
   return {
     bodyOffsetY,
+    hipShiftX: danceHip + extra(s => s.hipShiftX),
+    rootRotZ: extra(s => s.rootRotZ),
+    rootY: extra(s => s.rootY),
+    headDx: extra(s => s.headDx),
+    headDy: extra(s => s.headDy),
     torsoTiltZ,
     armLRot,
     elbowLRot,
@@ -3197,7 +3584,7 @@ export function evaluateActorPose(
     browTilt,
     browLiftY,
     browAsym,
-    eyeHeight,
+    eyeHeight: storyEyeHeight,
     mouthWidth,
     mouthHeight,
     mouthOpen,
@@ -3210,30 +3597,15 @@ export function evaluateActorPose(
     squashY,
     headLagRot,
     bodyLagY,
-    turn: state.turn,
-    handR: state.action === "thumbs_up"
-      ? "thumbs_up"
-      : state.action === "thumbs_down"
-        ? "thumbs_down"
-        : HAND_POINT.has(state.action)
-          ? "point"
-          : HAND_OPEN.has(state.action)
-            ? "open"
-            : "fist",
-    handL: evaluateHandState(state.action, "left", torsoTiltZ + armLRot + elbowLRot),
+    turn: effectiveTurn,
+    handR: rightShape(state.action),
+    ...(handsFrom ? { handsFrom } : {}),
+    handL: evaluateHandState(state.action, "left", torsoTiltZ + armLRot + elbowLRot, hands?.left),
     handRState: evaluateHandState(
       state.action,
       "right",
       torsoTiltZ + armRRot + elbowRRot,
-      state.action === "thumbs_up"
-        ? "thumbs_up"
-        : state.action === "thumbs_down"
-          ? "thumbs_down"
-          : HAND_POINT.has(state.action)
-            ? "point"
-            : HAND_OPEN.has(state.action)
-              ? "open"
-              : "fist",
+      rightShape(state.action),
     ),
   };
 }
@@ -3352,21 +3724,42 @@ export function bodyProportions(build: Build | undefined, key: string): BodyProp
 }
 
 /** World height of a character's face, for camera headroom: raised (spec.y), jumping (state.y), carried or lying. */
-export function headHeight(spec: { y?: number }, state: { y: number; action?: string }): number {
+type HeadState = { y: number; action?: ActorAction; prevAction?: ActorAction; bodyBlend?: number; actionElapsedSec?: number; prevActionElapsedSec?: number; facing?: string };
+
+/** A head measurement for the current action, eased from the previous one so the camera never jumps. */
+function blendHead(state: HeadState, of: (action: ActorAction | undefined, elapsedSec: number) => number): number {
+  const now = of(state.action, state.actionElapsedSec ?? 0);
+  if (state.prevAction === undefined || state.bodyBlend === undefined || state.prevAction === state.action) return now;
+  return lerp(of(state.prevAction, state.prevActionElapsedSec ?? 0), now, clamp01(state.bodyBlend));
+}
+
+export function headHeight(spec: { y?: number }, state: HeadState): number {
   const base = spec.y ?? 0;
-  if (state.action === "carried") return base + 1.12;
-  if (state.action === "lying" || state.action === "sleeping") return base + 0.34;
-  return base + state.y + 2.5;
+  const standing = base + state.y + 2.5;
+  return blendHead(state, (action, elapsed) => {
+    if (action === "carried") return base + 1.12;
+    if (action === "lying" || action === "sleeping") return base + 0.34;
+    if (action === "crawl") return base + 1.5;
+    if (action === "carry_on_head") return standing + 0.4; // room for the load
+    if (action === "trip_fall") return lerp(standing, base + 1.2, storyFallen(elapsed));
+    return standing;
+  });
 }
 
 /** Horizontal bodies (carried/lying/sleeping) are drawn turned a quarter-turn with the head this far toward -x of the body origin. */
 export const HORIZONTAL_HEAD_DX = -1.35;
 
 /** World position of a character's face for close-up framing; horizontal bodies have it at one end, not above the origin. */
-export function headPoint(spec: { y?: number }, state: { x: number; y: number; z: number; action?: string }): [number, number, number] {
-  const horizontal = state.action === "carried" || state.action === "lying" || state.action === "sleeping";
+export function headPoint(spec: { y?: number }, state: HeadState & { x: number; z: number }): [number, number, number] {
+  const dir = state.facing === "left" ? -1 : 1;
+  const dx = blendHead(state, (action, elapsed) => {
+    if (action === "carried" || action === "lying" || action === "sleeping") return HORIZONTAL_HEAD_DX;
+    if (action === "crawl") return 0.45 * dir;
+    if (action === "trip_fall") return 0.75 * dir * storyFallen(elapsed);
+    return 0;
+  });
   return [
-    state.x + (horizontal ? HORIZONTAL_HEAD_DX : 0),
+    state.x + dx,
     headHeight(spec, state),
     state.z + (state.action === "carried" ? 0.14 : 0),
   ];
@@ -3375,14 +3768,27 @@ export function headPoint(spec: { y?: number }, state: { x: number; y: number; z
 /** World height of the `chair` dressing's seat top (seat box at 0.7, 0.1 thick). */
 export const CHAIR_SEAT_TOP = 0.75;
 
+/** Rig y of a standing leg's hip and knee. */
+const HIP_Y = 0.92;
+const STANDING_KNEE_Y = 0.5;
+
+/** Chair sitting: every seated action but a perch on a ledge and feet up on a desk, whose legs are drawn another way. */
+export const isChairSeated = (action: ActorAction): boolean => isSeatedAction(action) && action !== "feet_on_desk" && action !== "seated_perch";
+
+/** How far into a chair a character is: 0 standing, 1 seated, in between while sitting down or standing up. */
+export function sitAmount(state: Pick<Actor3dState, "action" | "prevAction" | "bodyBlend">): number {
+  return lerp(Number(isChairSeated(state.prevAction)), Number(isChairSeated(state.action)), clamp01(state.bodyBlend ?? 1));
+}
+
 /**
  * Seated front-facing legs, in rig units (rig y × body height ≈ world y): the thighs lie flat along the seat from the
  * hips to the knees, and the shins hang from the knees in front of the seat's front edge down to the shoes. The knee
  * is the front of the thigh and the top of the shin, not a separate round cap.
  */
-export function seatedLegLayout(bodyHeight: number, action?: string): {
-  /** Rig y of the thigh tops (on the seat). */
+export function seatedLegLayout(bodyHeight: number, action?: string, sit = 1): {
+  /** Rig y of the thighs at the hips, and at the knees. Level on the seat; the knees are lower on the way down. */
   thighY: number;
+  kneeY: number;
   /** Forward (local +z) reach of the knees from the body plane. */
   kneeZ: number;
   thighW: number;
@@ -3398,14 +3804,16 @@ export function seatedLegLayout(bodyHeight: number, action?: string): {
   // A startled sitter jerks the knees up a little off the seat.
   const lift = action === "sit_shocked" ? 0.04 : 0;
   const thighY = (CHAIR_SEAT_TOP + 0.025) / h + lift;
+  const from = (standing: number, seated: number) => lerp(standing, seated, sit);
   return {
-    thighY,
-    kneeZ: 0.36,
-    thighW: 0.2,
-    shinW: 0.165,
-    shinTop: thighY + 0.02,
+    thighY: from(HIP_Y, thighY),
+    kneeY: from(STANDING_KNEE_Y, thighY),
+    kneeZ: from(0, 0.36),
+    thighW: from(0.15, 0.2),
+    shinW: from(0.15, 0.165),
+    shinTop: from(STANDING_KNEE_Y + 0.02, thighY + 0.02),
     shinBottom: 0.1,
-    shoeY: 0.075,
-    shoeZ: 0.4,
+    shoeY: from(0.1, 0.075),
+    shoeZ: from(0, 0.4),
   };
 }

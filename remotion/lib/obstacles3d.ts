@@ -175,12 +175,18 @@ export function isPointColliding(
   return false;
 }
 
+const SEATED_ACTIONS = new Set([
+  "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
+  "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
+  "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
+]);
+
 /**
  * Push standing/walking characters cleanly outside any solid 3D prop, setPiece, or floor dressing OBB.
  * When a character is pinched between two close obstacles (e.g. vehicle + trash-can), falls back to a
  * deterministic nearest-free-spot search (favoring foreground +Z) so characters NEVER stay pinned inside geometry.
  */
-export function resolveCharacterObstacles<T extends { x: number; y: number; z: number; action: string }>(
+export function resolveCharacterObstacles<T extends { x: number; y: number; z: number; action: string; prevAction?: string; bodyBlend?: number }>(
   states: ReadonlyArray<T>,
   obstacles: ReadonlyArray<ObstacleOBB>,
   bodyRadius = CHARACTER_OBSTACLE_RADIUS,
@@ -189,11 +195,12 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
 
   const resolved = states.map(s => ({ ...s }));
 
-  const SEATED_ACTIONS = new Set([
-    "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
-    "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
-    "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
-  ]);
+  // Sitting down or standing up: ease between the spot beside the chair and the spot on it.
+  const b = (s: T) => s.bodyBlend ?? 1;
+  const shifting = (s: T) => s.prevAction !== undefined && s.prevAction !== s.action && b(s) < 1 && SEATED_ACTIONS.has(s.action) !== SEATED_ACTIONS.has(s.prevAction);
+  const before = states.some(shifting)
+    ? resolveCharacterObstacles(states.map(s => ({ x: s.x, y: s.y, z: s.z, action: s.prevAction ?? s.action })), obstacles, bodyRadius)
+    : undefined;
   const SEAT_OR_DESK_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation|crt|monitor|keyboard|modem|tower)/i;
 
   for (let i = 0; i < resolved.length; i++) {
@@ -270,5 +277,13 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     }
   }
 
+  if (before) {
+    for (const [i, st] of resolved.entries()) {
+      if (!shifting(states[i]!)) continue;
+      const k = Math.max(0, Math.min(1, b(st)));
+      st.x = before[i]!.x + (st.x - before[i]!.x) * k;
+      st.z = before[i]!.z + (st.z - before[i]!.z) * k;
+    }
+  }
   return resolved;
 }

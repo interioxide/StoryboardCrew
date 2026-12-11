@@ -11,9 +11,12 @@ import { parseTaggedNarration } from "./tags.js";
 import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac } from "../../remotion/lib/docReveal.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
-import { SLOT_X } from "../../remotion/lib/actor3d.js";
+import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
+import { SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
+import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
-import { DRESSING_FOOTPRINT, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
+import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
+import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
 
 const f1 = (n: number) => n.toFixed(1);
@@ -22,7 +25,7 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
 
 export const MAX_HOOK_WORDS = 12;
-export const MAX_THUMBNAIL_WORDS = 5;
+export const MAX_THUMBNAIL_WORDS = 10;
 
 const HOOK_KILLER_RE =
   /^(?:hi\b|hello\b|hey\s+(?:guys|everyone|there|folks)\b|welcome\b|today\s+(?:we(?:'ll| will|'re going to)|i(?:'m going to|'ll))\b|in\s+this\s+video\b|did\s+you\s+know\b|ever\s+wonder(?:ed)?\b|have\s+you\s+(?:ever\s+)?heard\b)/i;
@@ -306,6 +309,18 @@ export function checkScriptMd(
   return errs;
 }
 
+/**
+ * script.json has no metadata until the publisher runs. This fills in a stand-in so the scenes can be checked
+ * before then; null when the metadata is already there.
+ */
+export function withStandInMetadata(j: unknown): Record<string, unknown> | null {
+  if (!j || typeof j !== "object" || Array.isArray(j)) return null;
+  const raw = j as Record<string, unknown>;
+  if (raw.metadata !== undefined) return null;
+  const topic = typeof raw.topic === "string" && raw.topic ? raw.topic : "review";
+  return { ...raw, metadata: { title: topic, description: topic, hashtags: [], thumbnailText: topic } };
+}
+
 export function checkScriptJson(
   j: unknown,
   ctx: {
@@ -321,10 +336,16 @@ export function checkScriptJson(
     styleBible?: StyleBible;
   },
 ): string[] {
+  const draft = withStandInMetadata(j);
+  if (draft)
+    return [
+      "script.json: metadata: not written yet (the publisher adds it)",
+      ...checkScriptJson(draft, ctx).filter(e => !e.startsWith("metadata.")),
+    ];
   const parsed = ScriptJsonSchema.safeParse(j);
   if (!parsed.success)
     return parsed.error.issues.map(i => `script.json: ${i.path.join(".") || "(root)"}: ${i.message}`);
-  const d = parsed.data;
+  const d = withCarriedState(parsed.data);
   const { channel: c, templates, scriptMd: md } = ctx;
   const effectiveMode: VideoMode = d.mode ?? ctx.mode ?? "documentary";
   const isFiction = effectiveMode === "fiction";
@@ -418,6 +439,7 @@ export function checkScriptJson(
           }
         }
       }
+      errs.push(...overlappingFlagErrors(s.id, s.scene3d.props));
       // prop-ecu needs a dressing item; every focusDressing (scene or cut) must name a real one.
       const ecuShots = [
         ...(s.scene3d.camera === "prop-ecu" ? [s.scene3d.focusDressing] : []),
@@ -458,6 +480,7 @@ export function checkScriptJson(
 
   // era & time-of-day consistency (environments, props, dressing, practicals, character attire, lighting)
   errs.push(...checkEraAndTime(d));
+  errs.push(...continuityErrors(d.scenes), ...shotJoinErrors(d.scenes));
 
   // frozen narration
   const fromScenes = norm(d.scenes.map(s => s.narration).join(" "));
@@ -720,6 +743,60 @@ function propsAsPieces(props: Array<{ type: string; x: number; z: number; rotY?:
   return out;
 }
 
+/** Flag cloths extend 1.75 * scale along local +X (0.72 * scale for nobori); reject scenes where two flag cloths clip in 3D. */
+function overlappingFlagErrors(sceneId: string, props: NonNullable<ScriptJson["scenes"][number]["scene3d"]>["props"]): string[] {
+  const flags = props
+    .map((p, idx) => ({ p, idx }))
+    .filter(({ p }) => p.type === "flag" && p.flagSpec?.mounted !== "wall");
+  if (flags.length < 2) return [];
+  const ptSegDist = (px: number, pz: number, ax: number, az: number, bx: number, bz: number) => {
+    const dx = bx - ax, dz = bz - az;
+    const len2 = dx * dx + dz * dz;
+    const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0;
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+  };
+  const segDist = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number) => {
+    const cross = (ux: number, uz: number, vx: number, vz: number) => ux * vz - uz * vx;
+    const d1 = cross(dx - cx, dz - cz, ax - cx, az - cz);
+    const d2 = cross(dx - cx, dz - cz, bx - cx, bz - cz);
+    const d3 = cross(bx - ax, bz - az, cx - ax, cz - az);
+    const d4 = cross(bx - ax, bz - az, dx - ax, dz - az);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+    return Math.min(
+      ptSegDist(ax, az, cx, cz, dx, dz),
+      ptSegDist(bx, bz, cx, cz, dx, dz),
+      ptSegDist(cx, cz, ax, az, bx, bz),
+      ptSegDist(dx, dz, ax, az, bx, bz),
+    );
+  };
+  const spans = flags.map(({ p, idx }) => {
+    const sc = p.scale ?? 1;
+    const isNobori = p.flagSpec?.layout === "nobori-vertical";
+    const w = (isNobori ? 0.72 : 1.75) * sc;
+    const h = (isNobori ? 1.95 : 1.1) * sc;
+    const yMid = (p.y ?? 0) + (isNobori ? 3.28 : 3.75) * sc;
+    const rotY = p.rotY ?? 0;
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    const x0 = p.x + 0.04 * sc * cos, z0 = p.z - 0.04 * sc * sin;
+    const x1 = p.x + (0.04 * sc + w) * cos, z1 = p.z - (0.04 * sc + w) * sin;
+    const wave = (isNobori ? 0.08 : 0.14) * sc;
+    return { idx, x0, z0, x1, z1, yMin: yMid - h / 2, yMax: yMid + h / 2, wave, w };
+  });
+  const errs: string[] = [];
+  for (let i = 0; i < spans.length; i++) {
+    for (let j = i + 1; j < spans.length; j++) {
+      const a = spans[i]!, b = spans[j]!;
+      if (a.yMax < b.yMin || b.yMax < a.yMin) continue;
+      const d = segDist(a.x0, a.z0, a.x1, a.z1, b.x0, b.z0, b.x1, b.z1);
+      if (d < a.wave + b.wave) {
+        const need = (Math.max(a.w, b.w) + 0.12).toFixed(2);
+        errs.push(`scene ${sceneId}: flag props ${a.idx} and ${b.idx} overlap in 3D (cloths clip — space flagpoles ≥ ${need}u apart or reduce scale)`);
+      }
+    }
+  }
+  return errs;
+}
+
 /** Floor dressing as set pieces (one box part each) so the same "stands inside" test applies. */
 function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
   return items
@@ -747,6 +824,20 @@ const DEFAULT_MIN_SET_ITEMS = 8;
 export const SHOWY_TRANSITIONS = new Set([
   "whip_swoop", "sky_vault", "whip_pan", "speed_zoom", "slide_left", "slide_right", "slide_up", "slide_down",
   "character_wipe", "object_wipe", "shape_morph", "iris", "zoom_through", "light_leak",
+  "ink_bleed", "fracture", "time_sweep", "glitch_tear",
+]);
+/** Transitions that carry one feeling, and the story moment each is for. The scene states that moment in `transitionReason`. */
+export const EMOTIONAL_TRANSITIONS = new Map([
+  ["memory_fade", "remembering or longing"],
+  ["color_drain", "grief or loss"],
+  ["eyelid_close", "death, sleep or losing consciousness"],
+  ["shadow_creep", "dread or a threat closing in"],
+  ["dawn_rise", "hope or recovery"],
+  ["heartbeat", "panic or suspense"],
+  ["ink_bleed", "a secret, lie or order spreading"],
+  ["fracture", "betrayal or something breaking for good"],
+  ["time_sweep", "years passing or a long wait"],
+  ["glitch_tear", "a digital scandal, hack or false image"],
 ]);
 /** Defaults matching style_bible.yaml pacing / camera (used when validate passes no style bible). */
 const DEFAULT_SHOT_PACING = { shot_avg_s: [2.5, 3.5] as [number, number], shot_max_s: 13, max_soft_transitions: 2 };
@@ -760,6 +851,14 @@ const ORBIT_CAMERAS = new Set([
   "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "arc-push", "spiral-crane", "drone-orbit",
 ]);
 const MIN_ORBIT_CHAR_GAP = 2.4;
+const spotX = (c: CharacterSpec) => c.x ?? SLOT_X[c.position];
+const spotZ = (c: CharacterSpec) => c.z ?? 2.2;
+/** Reacts by themselves, acts something scripted in answer, or is deliberately left out of it. */
+const canRespond = (c: CharacterSpec) => {
+  if (c.react === false || c.reactions?.some(r => r.action)) return true;
+  const helpless = c.expression === "dead" || c.action === "lying" || c.action === "sleeping" || c.action === "carried" || SEATED_ACTIONS.has(c.action);
+  return !helpless && !c.choreography?.length;
+};
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
 export function sceneWarnings(
@@ -768,7 +867,7 @@ export function sceneWarnings(
     wordsPerSecond?: number;
     pacing?: { shot_avg_s: [number, number]; shot_max_s: number; max_soft_transitions: number };
     camera?: { max_move_kinds_per_video: number; impact_moves: string[] };
-    transitions?: { max_showy: number };
+    transitions?: { max_showy: number; max_emotional?: number };
     staging?: { min_set_items: number };
   } = {},
 ): string[] {
@@ -776,15 +875,29 @@ export function sceneWarnings(
   const pacing = ctx.pacing ?? DEFAULT_SHOT_PACING;
   const camRules = ctx.camera ?? DEFAULT_CAMERA_RULES;
   const impactMoves = new Set(camRules.impact_moves);
-  const parsed = ScriptJsonSchema.safeParse(j);
+  const parsed = ScriptJsonSchema.safeParse(withStandInMetadata(j) ?? j);
   if (!parsed.success) return [];
   const out: string[] = [];
+  out.push(...movementWarnings(parsed.data), ...shotJoinWarnings(parsed.data.scenes));
   let shotCount = 0;
+  /** Seconds the last scene's final shot ran, for a scene that plays on from it (continuesShot). */
+  let lastShotSec = 0;
   let shotSeconds = 0;
   const moveKinds = new Set<string>();
   const softTransitions: string[] = [];
-  for (const s of parsed.data.scenes) {
+  const emotionalTransitions: string[] = [];
+  for (const s of withCarriedState(parsed.data).scenes) {
+    const carried = s.characters?.find(c => c.continues);
+    if (carried && s.transition && TIME_JUMP_TRANSITIONS.has(s.transition))
+      out.push(`scene ${s.id}: "${carried.id ?? carried.role}" continues from the previous scene, but ${s.transition} marks a jump in time; drop continues or use another transition`);
     if (s.role !== "outro" && s.transition && SHOWY_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
+    const feeling = s.transition && EMOTIONAL_TRANSITIONS.get(s.transition);
+    if (s.transition && feeling) {
+      if (emotionalTransitions.includes(s.transition)) out.push(`scene ${s.id}: transition ${s.transition} is already used in this video; each emotional transition works once`);
+      emotionalTransitions.push(s.transition);
+      if (!s.transitionReason) out.push(`scene ${s.id}: transition ${s.transition} is for ${feeling}; name that story moment in transitionReason, or remove the transition`);
+      if (s.role === "hook" || s.role === "outro") out.push(`scene ${s.id}: transition ${s.transition} belongs on a body scene where the story's feeling changes, not the ${s.role}`);
+    }
     if (s.role !== "outro" && !s.scene3d) {
       // A map or template scene is one shot.
       shotCount += 1;
@@ -844,6 +957,15 @@ export function sceneWarnings(
         out.push(`scene ${s.id}: the narration quotes someone but no character has "speaking": true; give the quoted person the lip-sync`);
       if (chars.length > 0 && secs > 3 && !chars.some(ch => ch.reactions?.length) && !(s.groupReactions?.length))
         out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no character reactions; add reactions or groupReactions on the key words so the cast acts the line`);
+      for (const ch of chars) {
+        const meets = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a === "hug" || a === "mano_po" || a === "punch" || a === "interview_mic" || a === "dragged_away");
+        if (meets && chars.length < 2)
+          out.push(`scene ${s.id}: "${ch.id ?? ch.role}" uses "${meets}" with no one else in the scene; add the other person`);
+        const done = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a && PARTNER_REACTION[a]);
+        const others = chars.filter(o => o !== ch);
+        if (done && others.length > 0 && !others.some(o => Math.hypot(spotX(o) - spotX(ch), spotZ(o) - spotZ(ch)) <= PARTNER_REACH && canRespond(o)))
+          out.push(`scene ${s.id}: "${ch.id ?? ch.role}" uses "${done}" but no one reacts (everyone else is busy or more than ${PARTNER_REACH} units away); script a reaction or move someone closer`);
+      }
       for (const ch of chars)
         if ((ch.action === "lying" || ch.action === "sleeping") && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" is lying with no bed dressing and no y; set y to the top of the bunk/table it lies on, or it lies on the floor`);
@@ -867,11 +989,12 @@ export function sceneWarnings(
         ...(s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
       ].sort((a, b) => a.at - b.at);
       if (s.role !== "outro") {
-        shotCount += shotList.length;
+        shotCount += shotList.length - (s.continuesShot ? 1 : 0);
         shotSeconds += secs;
       }
       shotList.forEach((sh, k) => {
-        const len = (shotList[k + 1]?.at ?? secs) - sh.at;
+        const len = (shotList[k + 1]?.at ?? secs) - sh.at + (k === 0 && s.continuesShot ? lastShotSec : 0);
+        if (k === shotList.length - 1) lastShotSec = len;
         if (len > pacing.shot_max_s) out.push(`scene ${s.id}: shot ${k} runs ${len.toFixed(1)}s (max ${pacing.shot_max_s}s); add a cut`);
         else if (len > STATIC_SHOT_MAX_S && sh.camera === "static") out.push(`scene ${s.id}: shot ${k} holds a static camera for ${len.toFixed(1)}s; a shot over ${STATIC_SHOT_MAX_S}s needs a moving camera (dolly-in, orbit, follow-actor)`);
         if (s.role !== "outro") {
@@ -911,6 +1034,51 @@ export function sceneWarnings(
           out.push(`scene ${s.id}: focusSetPiece "${fn}" does not match any setPieces[].name`);
         }
       }
+      // Warn if a dressing obstacle sits in the camera sightline of an object-showcase shot (runtime hides it automatically).
+      if (s.scene3d.dressing?.length) {
+        const showcaseShots = [
+          { k: "opening shot", camera: s.scene3d.camera, shot: s.scene3d.shot, sp: s.scene3d.focusSetPiece, fd: s.scene3d.focusDressing },
+          ...(s.scene3d.shots ?? []).map((sh, k) => ({
+            k: `shot ${k}`,
+            camera: sh.camera,
+            shot: sh.shot,
+            sp: sh.focusSetPiece ?? (sh.focusDressing === undefined ? s.scene3d!.focusSetPiece : undefined),
+            fd: sh.focusDressing ?? (sh.focusSetPiece === undefined ? s.scene3d!.focusDressing : undefined),
+          })),
+        ].filter(sh => sh.sp !== undefined || sh.fd !== undefined);
+        const orientation = parsed.data.format === "landscape-16x9" ? "landscape" : "portrait";
+        const backWallZ = (s.scene3d.enclosure?.type === "room" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
+        for (const sh of showcaseShots) {
+          const focusItem = sh.fd !== undefined ? s.scene3d.dressing[sh.fd] : undefined;
+          const focus = sh.sp
+            ? setPieceFocus(s.scene3d.setPieces, sh.sp, 0)
+            : focusItem
+              ? (() => {
+                  const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
+                  const sc = focusItem.scale ?? 1;
+                  const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
+                  return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
+                })()
+              : undefined;
+          if (!focus) continue;
+          const sightlines = [0, 50, 100].map(f =>
+            camera3dPose(sh.camera, f, 101, 0.5, {
+              orientation,
+              shot: sh.shot,
+              ...(backWallZ !== undefined ? { backWallZ } : {}),
+              focusPoint: focus.point,
+              focusSize: focus.size,
+              focusRotY: focus.rotY,
+            }),
+          );
+          const blocked = hiddenShowcaseDressingIndices(s.scene3d.dressing, sightlines, sh.fd);
+          for (const idx of blocked) {
+            const d = s.scene3d.dressing[idx]!;
+            const targetName = sh.sp ? `focusSetPiece "${sh.sp}"` : `focusDressing ${sh.fd}`;
+            out.push(`scene ${s.id}: dressing ${idx} "${d.kind}" blocks camera sightline to ${targetName} (${sh.k}); auto-hidden during showcase`);
+          }
+        }
+      }
       // Orbit cameras compress apparent horizontal spacing; warn if standing characters are packed < 2.4u apart.
       const sceneCams = [s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)];
       if (sceneCams.some(c => ORBIT_CAMERAS.has(c)) && (s.characters?.length ?? 0) >= 2) {
@@ -938,7 +1106,7 @@ export function sceneWarnings(
       const SEATED_SET = new Set([
         "seated_slumped", "seated_perch", "seated_lounge", "feet_on_desk", "spin_chair",
         "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
-        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
+        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
       ]);
       const SEAT_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation)/i;
       for (const ch of s.characters ?? []) {
@@ -952,12 +1120,120 @@ export function sceneWarnings(
         }
       }
     }
+    // Check ground animals against thin vertical bars/posts in setPieces (e.g. cage bars cutting through an animal's head/snout).
+    if ((s.scene3d?.animals?.length ?? 0) > 0 && (s.scene3d?.setPieces?.length ?? 0) > 0) {
+      const FLYING_OR_AQUATIC = new Set(["vulture", "eagle", "hawk", "crow", "owl", "seagull", "pigeon", "fish", "whale", "shark"]);
+      const bars: Array<{ name: string; x: number; z: number; r: number }> = [];
+      for (const sp of s.scene3d?.setPieces ?? []) {
+        const spScale = sp.scale ?? 1;
+        const ry = sp.rotY ?? 0;
+        const c = Math.cos(ry);
+        const sn = Math.sin(ry);
+        for (const pt of sp.parts ?? []) {
+          if (pt.shape !== "cylinder" && pt.shape !== "box") continue;
+          const [sx, sy, sz] = pt.size;
+          if (sx > 0.25 || sz > 0.25 || sy < 0.5) continue;
+          const count = pt.repeat?.count ?? 1;
+          const step = pt.repeat?.step ?? [0, 0, 0];
+          const mirrors = pt.mirrorX ? [1, -1] : [1];
+          for (const mx of mirrors) {
+            for (let k = 0; k < count; k++) {
+              const lx = (pt.pos[0] + step[0] * k) * mx * spScale;
+              const lz = (pt.pos[2] + step[2] * k) * spScale;
+              const wx = sp.pos[0] + lx * c + lz * sn;
+              const wz = sp.pos[2] - lx * sn + lz * c;
+              bars.push({ name: sp.name, x: wx, z: wz, r: Math.max(sx, sz) * 0.5 * spScale });
+            }
+          }
+        }
+      }
+      if (bars.length > 0) {
+        for (const a of s.scene3d?.animals ?? []) {
+          if (FLYING_OR_AQUATIC.has(a.species) || a.pos[1] > 1.5) continue;
+          const sc = a.scale ?? 1;
+          const yaw = a.rotY ?? 0;
+          const fx = Math.sin(yaw);
+          const fz = Math.cos(yaw);
+          const samplePts: Array<[number, number, number]> = [
+            [a.pos[0], a.pos[2], 0.22 * sc],
+            [a.pos[0] + fx * 0.48 * sc, a.pos[2] + fz * 0.48 * sc, 0.26 * sc],
+            [a.pos[0] + fx * 0.72 * sc, a.pos[2] + fz * 0.72 * sc, 0.24 * sc],
+          ];
+          let hitName: string | null = null;
+          for (const bar of bars) {
+            for (const [px, pz, rad] of samplePts) {
+              if (Math.hypot(bar.x - px, bar.z - pz) < rad + bar.r) {
+                hitName = bar.name;
+                break;
+              }
+            }
+            if (hitName) break;
+          }
+          if (hitName) {
+            out.push(`scene ${s.id}: animal "${a.id ?? a.species}" clips vertical bar/post in setPiece "${hitName}" (keep animal head/snout ≥ 0.28u clear of cage bars)`);
+          }
+        }
+      }
+      // Check ground animals against solid ground setPieces (cradles, desks, carts, tables) so bodies/snouts never clip into 3D furniture.
+      {
+        const ENCLOSING_OR_FLAT_RE = /(cage|pen|corral|gallows|scaffold|dais|platform|stage|sidewalk|curb|road|bridge|deck|rug|carpet|floor|mural|banner|flag)/i;
+        for (const a of s.scene3d?.animals ?? []) {
+          if (FLYING_OR_AQUATIC.has(a.species) || a.pos[1] > 1.2) continue;
+          const sc = a.scale ?? 1;
+          const yaw = a.rotY ?? 0;
+          const fx = Math.sin(yaw);
+          const fz = Math.cos(yaw);
+          const checkPts: Array<[number, number, number]> = [
+            [a.pos[0], a.pos[2], 0.28 * sc],
+            [a.pos[0] + fx * 0.78 * sc, a.pos[2] + fz * 0.78 * sc, 0.14 * sc],
+          ];
+          for (const sp of s.scene3d?.setPieces ?? []) {
+            if (ENCLOSING_OR_FLAT_RE.test(sp.name)) continue;
+            if (sp.pos[1] > a.pos[1] + 0.9 * sc) continue;
+            if (checkPts.some(([px, pz, rad]) => footprintHit(sp, px, pz, rad))) {
+              out.push(`scene ${s.id}: animal "${a.id ?? a.species}" collides with solid setPiece "${sp.name}" (space animal body and snout clear of 3D furniture)`);
+              break;
+            }
+          }
+        }
+      }
+      // On vertical 9:16, a CU/ECU focused on a setPiece has a narrow horizontal frame (~0.9u half-width) and crops nearby ground animals off-screen.
+      if (parsed.data.format !== "landscape-16x9") {
+        const allShots = [
+          { shot: s.scene3d?.shot, focusSetPiece: s.scene3d?.focusSetPiece },
+          ...(s.scene3d?.shots ?? []).map(sh => ({ shot: sh.shot, focusSetPiece: sh.focusSetPiece })),
+        ];
+        for (const sh of allShots) {
+          if ((sh.shot === "CU" || sh.shot === "ECU") && sh.focusSetPiece) {
+            const target = (s.scene3d?.setPieces ?? []).find(sp => sp.name === sh.focusSetPiece);
+            if (!target) continue;
+            for (const a of s.scene3d?.animals ?? []) {
+              if (FLYING_OR_AQUATIC.has(a.species) || a.pos[1] > 1.5) continue;
+              const dx = Math.abs(a.pos[0] - target.pos[0]);
+              if (dx > 0.85 && dx < 2.2) {
+                out.push(`scene ${s.id}: ${sh.shot} on "${target.name}" crops nearby animal "${a.id ?? a.species}" (${dx.toFixed(2)}u away horizontally on 9:16); use MS or move the animal within 0.8u so both subjects stay in frame`);
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+    // Floor-grounded furniture/architecture setPieces should sit on y ≈ 0 (not float in midair).
+    {
+      const FLOOR_FURNITURE_RE = /(cradle|crib|dais|gallows|cage|desk|table|bench|hearth|cart|house|keep)/i;
+      for (const sp of s.scene3d?.setPieces ?? []) {
+        if (FLOOR_FURNITURE_RE.test(sp.name) && sp.pos[1] > 0.05) {
+          out.push(`scene ${s.id}: setPiece "${sp.name}" floats at y=${sp.pos[1]} (set pos[1] to 0 so floor furniture rests solidly on the ground)`);
+        }
+      }
+    }
     // A sitting pose needs something to sit on: a chair, armchair, sofa, bed, bench, stool or throne under the character.
     {
       const SITTING = new Set([
         "seated_slumped", "seated_lounge", "feet_on_desk", "spin_chair",
         "sit_idle", "sit_talk", "sit_type", "sit_write", "sit_read", "sit_shocked",
-        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk",
+        "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
       ]);
       const SEAT_NAME = /(chair|bench|sofa|stool|throne|couch|seat|pew|bed)/i;
       const seats = [
@@ -1012,6 +1288,9 @@ export function sceneWarnings(
   const maxShowy = ctx.transitions?.max_showy ?? 2;
   if (softTransitions.length > maxShowy)
     out.push(`video: ${softTransitions.length} showy transitions (${softTransitions.join(", ")}); keep at most ${maxShowy} and let the rest use the quick dissolve default (or camera_carry / a hard cut)`);
+  const maxEmotional = ctx.transitions?.max_emotional ?? 3;
+  if (emotionalTransitions.length > maxEmotional)
+    out.push(`video: ${emotionalTransitions.length} emotional transitions (${emotionalTransitions.join(", ")}); keep the ${maxEmotional} strongest feelings and let the rest use the quick dissolve default`);
   return out;
 }
 
@@ -1028,11 +1307,11 @@ export function shoutWarnings(scenes: { id: string; narration: string; character
   return out;
 }
 
-export const MAX_THUMBNAIL_CHARS_WARN = 22;
+export const MAX_THUMBNAIL_CHARS_WARN = 60;
 const GENERIC_THUMBNAIL_RE =
   /^(?:wait,?\s*what|no\s+way|it'?s\s+a\s+lie|nobody\s+knew|the\s+real\s+reason|you\s+won'?t\s+believe|mind\s*blown|shocking\s+truth|did\s+you\s+know|guess\s+why|unbelievable)[?!.\s]*$/i;
 
-/** Non-blocking thumbnail headline warnings: flags > 22 chars (shrinks font on mobile) and generic topic-blind clichés. */
+/** Non-blocking thumbnail headline warnings: flags > 60 chars (shrinks font on mobile) and generic topic-blind clichés. */
 export function thumbnailWarnings(raw: unknown): string[] {
   const meta = (raw as { metadata?: { thumbnailText?: unknown } } | null)?.metadata;
   if (!meta || typeof meta.thumbnailText !== "string") return [];
@@ -1040,7 +1319,7 @@ export function thumbnailWarnings(raw: unknown): string[] {
   if (!text) return [];
   const out: string[] = [];
   if (text.length > MAX_THUMBNAIL_CHARS_WARN) {
-    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for ≤ 20 chars so it stays large on phones; see docs/THUMBNAIL_GUIDE.md)`);
+    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for 5–10 words, ≤ 60 chars so it stays bold and scannable on phones; see docs/THUMBNAIL_GUIDE.md)`);
   }
   if (GENERIC_THUMBNAIL_RE.test(text)) {
     out.push(`thumbnailText "${text}" is a generic filler cliché — anchor it to a specific contrast, number, or twist from the story (see docs/THUMBNAIL_GUIDE.md)`);
@@ -1048,14 +1327,17 @@ export function thumbnailWarnings(raw: unknown): string[] {
   return out;
 }
 
-export const MAX_SPOKEN_SENTENCE_WORDS = 26;
+export const MAX_SPOKEN_SENTENCE_WORDS = 20;
 export const MAX_BEAT_WORDS_WARN = 45;
+/** More figures than this in one beat is too much to follow by ear (the scriptwriter aims for one, two to compare). */
+export const MAX_BEAT_NUMBERS_WARN = 2;
+const SPOKEN_NUMBER_RE = /\d+(?:[.,:]\d+)*/g;
 const DATE_OR_YEAR_RE =
   /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}|(?:1\d{3}|20\d{2})|\d{1,4}\s*(?:AD|BC|BCE|CE)|taong\s+\d{1,4})\b/gi;
 const META_FILLER_RE =
   /\b(?:here'?s\s+the\s+(?:crazy|wild|insane)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na)\b/i;
 const TECHNICAL_JARGON_RE =
-  /\b(?:socioeconomic|macroeconomic|microeconomic|monetary\s+policy|fiscal\s+(?:policy|deficit|consolidation)|quantitative\s+easing|sovereign\s+default|liquidity\s+crisis|geopolitical|hegemony|jurisprudence|amortization|deflationary|inflationary\s+spiral|status\s+quo|paradigm\s+shift|bureaucratic\s+inertia|oligopolistic|bilateral\s+framework|imprastraktura|kartilya|teologong|inilista\s+kalaunan)\b/i;
+  /\b(?:socioeconomic|macroeconomic|microeconomic|monetary\s+policy|fiscal\s+(?:policy|deficit|consolidation)|quantitative\s+easing|sovereign\s+default|liquidity\s+crisis|geopolitical|hegemony|jurisprudence|amortization|deflationary|inflationary\s+spiral|status\s+quo|paradigm\s+shift|bureaucratic\s+inertia|stakeholders?|retrenchments?|sosyo-?ekonomik\w*|hurisdiksyon|implementasyon|oligopolistic|bilateral\s+framework|imprastraktura|kartilya|teologong|inilista\s+kalaunan)\b/i;
 const ACRONYM_TOKEN_RE = /\b[A-Z]{3,5}\b/g;
 const COMMON_ACRONYMS = new Set(["BCE", "USA", "CEO", "VIP", "DNA", "GPS", "ATM", "SOS"]);
 
@@ -1095,6 +1377,10 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
     if (beatWords > MAX_BEAT_WORDS_WARN) {
       out.push(`beat ${b.id} has ${beatWords} words (aim for ≤ ${MAX_BEAT_WORDS_WARN} words per beat so each scene stays focused on one clear idea)`);
     }
+    const numbers = clean.match(SPOKEN_NUMBER_RE) ?? [];
+    if (numbers.length > MAX_BEAT_NUMBERS_WARN) {
+      out.push(`beat ${b.id} has ${numbers.length} numbers (${numbers.join(", ")}) — keep one, or two to compare; viewers can't hold more in one listen`);
+    }
     const sentences = clean.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
     for (const sent of sentences) {
       const sw = words(sent).length;
@@ -1118,6 +1404,10 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
         out.push(`beat ${b.id} packs ${acronyms.length} acronyms into one sentence (${acronyms.join(", ")}) — use plain words and spread technical labels across beats`);
       }
     }
+  }
+  const names = [...new Set(s.beats.flatMap(b => parseTaggedNarration(b.text).spokenText.match(ACRONYM_TOKEN_RE) ?? []))].filter(tok => !COMMON_ACRONYMS.has(tok));
+  if (names.length > 1) {
+    out.push(`script uses ${names.length} acronyms (${names.join(", ")}) — even explained ones are hard to follow; keep at most one (one per chapter in long-form) and say what the others do in plain words`);
   }
   return out;
 }

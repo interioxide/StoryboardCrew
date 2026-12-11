@@ -121,7 +121,7 @@ export const ANIMAL_PRESETS: Record<AnimalSpecies, AnimalPreset> = {
     color: "#8C5A34",
     secondaryColor: "#D8BE98",
     beakOrSnoutColor: "#4A2E1A",
-    defaultScale: 0.85,
+    defaultScale: 0.98,
     cadenceHz: 2.2,
     earStyle: "floppy",
     tailStyle: "bushy",
@@ -404,9 +404,14 @@ export function evaluateAnimal3d(
   let yaw = (spec.rotY ?? 0) + (memberOffset?.rotYOffset ?? 0);
   let roll = 0;
 
-  // Natural periodic eye blink (~every 3.6s, brief 0.14s close)
+  // Natural periodic eye blink (~every 3.6s, brief 0.14s close); softly closed during lie_rest
   const blinkCycle = ((tSec + phase * 0.7) % 3.6) / 3.6;
-  const eyeScaleY = blinkCycle > 0.94 ? Math.max(0.08, Math.abs((blinkCycle - 0.97) / 0.03)) : 1;
+  const eyeScaleY =
+    behavior === "lie_rest"
+      ? 0.12
+      : blinkCycle > 0.94
+        ? Math.max(0.08, Math.abs((blinkCycle - 0.97) / 0.03))
+        : 1;
   const breathScaleY = 1 + Math.sin(tSec * 2.4 + phase) * 0.028;
 
   // Defaults
@@ -571,6 +576,32 @@ export function evaluateAnimal3d(
       legFR = -lift * 0.62 - Math.sin(tSec * 7) * 0.18;
       neckPitch = lift * 0.22;
       y += lift * 0.18;
+    } else if (behavior === "leap") {
+      // Heroic mid-air forward leap along a bounded parabolic arc (never runs off-screen)
+      const u = Math.min(1, elapsedSec * 0.95 * speed);
+      const arc = 4 * u * (1 - u);
+      y += arc * 0.52;
+      torsoPitch = -(1 - 2 * u) * 0.36;
+      legFL = -0.95 - arc * 0.22;
+      legFR = -0.82 - arc * 0.22;
+      legRL = 0.85 + arc * 0.2;
+      legRR = 0.78 + arc * 0.2;
+      neckPitch = -0.18 + u * 0.25;
+      earFlop = -0.28;
+      tailWag = Math.sin(tSec * 9 + phase) * 0.14;
+      x += Math.sin(yaw) * u * 0.95;
+      z += Math.cos(yaw) * u * 0.95;
+    } else if (behavior === "lie_rest") {
+      // Peaceful resting / anesthetized posture: legs folded, head relaxed, eyes softly closed
+      torsoPitch = 0.04;
+      legFL = -1.28;
+      legFR = -1.2;
+      legRL = 1.25;
+      legRR = 1.25;
+      neckPitch = 0.22 + Math.sin(tSec * 1.1 + phase) * 0.03;
+      headNod = 0.08;
+      earFlop = 0.14;
+      tailWag = Math.sin(tSec * 1.2 + phase) * 0.04;
     } else {
       // idle_breathe
       neckPitch = Math.sin(tSec * 1.1 + phase) * 0.08;
@@ -696,6 +727,149 @@ export function avoidCharacterCollisions(
           z -= Math.cos(kin.yaw) * push;
         }
       }
+    }
+  }
+
+  return x === kin.x && z === kin.z ? kin : { ...kin, x, z };
+}
+
+/** Ground-level solid 3D obstacle AABB used to prevent animals from clipping into furniture/props. */
+export interface SolidObstacleBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY: number;
+  maxY: number;
+}
+
+const ENCLOSING_OR_FLAT_SETPIECE_RE =
+  /(cage|pen|corral|gallows|scaffold|dais|platform|stage|sidewalk|curb|road|bridge|deck|rug|carpet|floor|mural|banner|flag)/i;
+
+/** Computes world-space ground obstacle AABBs for solid setPieces (excluding cages/platforms/flat rugs/wall banners). */
+export function extractSolidSetPieceBoxes(
+  setPieces: ReadonlyArray<{
+    name: string;
+    pos: readonly [number, number, number];
+    rotY?: number;
+    scale?: number;
+    parts: ReadonlyArray<{
+      pos: readonly [number, number, number];
+      size: readonly [number, number, number];
+      mirrorX?: boolean;
+      repeat?: { count: number; step: readonly [number, number, number] };
+    }>;
+  }>,
+): SolidObstacleBox[] {
+  const boxes: SolidObstacleBox[] = [];
+  for (const sp of setPieces) {
+    if (ENCLOSING_OR_FLAT_SETPIECE_RE.test(sp.name) || sp.parts.length === 0) continue;
+    const sc = sp.scale ?? 1;
+    const ry = sp.rotY ?? 0;
+    const cos = Math.cos(ry);
+    const sin = Math.sin(ry);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (const pt of sp.parts) {
+      const count = pt.repeat?.count ?? 1;
+      const step = pt.repeat?.step ?? [0, 0, 0];
+      const mirrors = pt.mirrorX ? [1, -1] : [1];
+      const hx = Math.abs(pt.size[0]) * 0.5 * sc;
+      const hy = Math.abs(pt.size[1]) * 0.5 * sc;
+      const hz = Math.abs(pt.size[2]) * 0.5 * sc;
+      const rx = hx * Math.abs(cos) + hz * Math.abs(sin);
+      const rz = hx * Math.abs(sin) + hz * Math.abs(cos);
+      for (const mx of mirrors) {
+        for (let k = 0; k < count; k++) {
+          const lx = (pt.pos[0] + step[0] * k) * mx * sc;
+          const ly = (pt.pos[1] + step[1] * k) * sc;
+          const lz = (pt.pos[2] + step[2] * k) * sc;
+          const wx = sp.pos[0] + lx * cos + lz * sin;
+          const wy = sp.pos[1] + ly;
+          const wz = sp.pos[2] - lx * sin + lz * cos;
+          if (wx - rx < minX) minX = wx - rx;
+          if (wx + rx > maxX) maxX = wx + rx;
+          if (wz - rz < minZ) minZ = wz - rz;
+          if (wz + rz > maxZ) maxZ = wz + rz;
+          if (wy - hy < minY) minY = wy - hy;
+          if (wy + hy > maxY) maxY = wy + hy;
+        }
+      }
+    }
+    if (minX < maxX && minZ < maxZ && maxY > 0.14) {
+      boxes.push({ minX, maxX, minZ, maxZ, minY, maxY });
+    }
+  }
+  return boxes;
+}
+
+/**
+ * Prevents ground animals (quadrupeds / perched birds) from clipping their body or snout into
+ * solid 3D setPieces (cradles, desks, carts, tables, walls). Automatically pushes the animal
+ * cleanly outside the obstacle AABB along the shortest separation axis.
+ */
+export function avoidObstacleCollisions(
+  kin: AnimalKinematicState,
+  species: AnimalSpecies,
+  scale: number,
+  obstacles: ReadonlyArray<SolidObstacleBox>,
+): AnimalKinematicState {
+  if (obstacles.length === 0) return kin;
+  const preset = ANIMAL_PRESETS[species];
+  if (preset.archetype === "aquatic" || kin.y > 1.2) return kin;
+
+  const sc = Math.max(0.2, scale);
+  const bodyR = 0.34 * sc;
+  const headReach = 0.86 * sc;
+  const headR = 0.16 * sc;
+  const fx = Math.sin(kin.yaw);
+  const fz = Math.cos(kin.yaw);
+
+  let x = kin.x;
+  let z = kin.z;
+
+  const pushCircleOutOfBox = (px: number, pz: number, r: number, b: SolidObstacleBox): [number, number] => {
+    const cx = Math.max(b.minX, Math.min(px, b.maxX));
+    const cz = Math.max(b.minZ, Math.min(pz, b.maxZ));
+    const dx = px - cx;
+    const dz = pz - cz;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1e-5) {
+      // Point is strictly inside box — push out along the shortest axis to nearest face + r
+      const toLeft = px - b.minX;
+      const toRight = b.maxX - px;
+      const toBack = pz - b.minZ;
+      const toFront = b.maxZ - pz;
+      const m = Math.min(toLeft, toRight, toBack, toFront);
+      if (m === toLeft) return [-(toLeft + r), 0];
+      if (m === toRight) return [toRight + r, 0];
+      if (m === toBack) return [0, -(toBack + r)];
+      return [0, toFront + r];
+    }
+    if (dist < r) {
+      const push = r - dist;
+      return [(dx / dist) * push, (dz / dist) * push];
+    }
+    return [0, 0];
+  };
+
+  for (let pass = 0; pass < 3; pass++) {
+    for (const b of obstacles) {
+      // Skip obstacles strictly below the animal (animal standing on top) or hanging high overhead
+      if (kin.y >= b.maxY - 0.12 || b.minY >= kin.y + 1.15 * sc) continue;
+      // 1. Body center clearance
+      const [bx, bz] = pushCircleOutOfBox(x, z, bodyR, b);
+      x += bx;
+      z += bz;
+      // 2. Forward snout/head clearance
+      const [hx, hz] = pushCircleOutOfBox(x + fx * headReach, z + fz * headReach, headR, b);
+      x += hx;
+      z += hz;
     }
   }
 

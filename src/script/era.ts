@@ -1,3 +1,4 @@
+import { withCarriedState } from "./carryOver.js";
 import type { CharacterSpec, DressingKind, PracticalLightSpec, Prop3dSpec, Scene3dSpec, SceneEra, ScriptJson } from "./scriptJson.js";
 
 /** Chronological ordering of eras for range comparisons. */
@@ -109,6 +110,7 @@ const DRESSING_MIN_ERA: Partial<Record<DressingKind, SceneEra>> = {
   car: "vintage",
   "sticky-note": "vintage",
   "floor-lamp": "vintage",
+  "electric-fan": "vintage",
   "trash-can": "vintage",
   streetlight: "early-modern",
   sofa: "early-modern",
@@ -153,6 +155,17 @@ const CHAR_PROP_MIN_ERA: Partial<Record<CharacterSpec["prop"], SceneEra>> = {
 };
 
 /** Earliest era in which dynamic appearance options are historically accurate. */
+/** Earliest era for actions that come with a modern prop. */
+const ACTION_MIN_ERA: Partial<Record<CharacterSpec["action"], SceneEra>> = {
+  selfie: "modern",
+  livestream: "modern",
+  karaoke_sing: "vintage",
+  interview_mic: "vintage",
+  jeepney_hang: "vintage",
+  check_watch: "vintage",
+  cast_vote: "early-modern",
+};
+
 const APPEARANCE_HEADWEAR_MIN_ERA: Record<string, SceneEra> = {
   cap: "vintage",
   "top-hat": "early-modern",
@@ -239,6 +252,12 @@ const FLAG_MIN_ERA: Record<string, { minEra: SceneEra; suggestion?: string }> = 
   japan: { minEra: "early-modern" },
 };
 
+const WINDOW_MIN_ERA: Record<string, SceneEra> = {
+  panoramic: "vintage",
+  blinds: "vintage",
+  industrial: "early-modern",
+};
+
 const NIGHT_CUE_RE = /\b(midnight|at night|in the dead of night|under cover of night|pitch[- ]black|moonlit)\b/i;
 const DAY_CUE_RE = /\b(broad daylight|bright sunny|high noon|midday sun|sunny afternoon)\b/i;
 const CEMETERY_CUE_RE = /\b(cemetery|graveyard|dug up|exhumed|burial ground)\b/i;
@@ -250,7 +269,8 @@ const RIVER_CUE_RE = /\b(river|tiber|nile|thames|danube|seine|rhine)\b/i;
  * practical lights, character attire, and time-of-day lighting match the
  * historical era and time described by the script.
  */
-export function checkEraAndTime(script: ScriptJson): string[] {
+export function checkEraAndTime(source: ScriptJson): string[] {
+  const script = withCarriedState(source);
   const errs: string[] = [];
 
   // Infer a video-wide historical anchor from the topic + all scenes.
@@ -368,12 +388,21 @@ export function checkEraAndTime(script: ScriptJson): string[] {
       if (s3.ground?.kind === "asphalt" && rank < ERA_RANK["early-modern"]) {
         errs.push(`scene ${s.id}: scene3d.ground.kind "asphalt" is anachronistic for "${activeEra}" era (use "cobble", "dirt", "sand", "grass", or "wood")`);
       }
+      if (s3.enclosure?.windows) {
+        const minWin = WINDOW_MIN_ERA[s3.enclosure.windows];
+        if (minWin && rank < ERA_RANK[minWin]) {
+          errs.push(`scene ${s.id}: scene3d.enclosure.windows "${s3.enclosure.windows}" is anachronistic for "${activeEra}" era (use "tall", "arched", "shuttered", "stained-glass", or "curtained")`);
+        }
+      }
 
       // 2. Props & historical flags check
       for (const p of s3.props) {
         const minProp = PROP_MIN_ERA[p.type];
         if (minProp && rank < ERA_RANK[minProp]) {
           errs.push(`scene ${s.id}: scene3d prop "${p.type}" is anachronistic for "${activeEra}" era (requires "${minProp}" or later)`);
+        }
+        if (p.type === "desk" && p.hasComputer && rank < ERA_RANK["vintage"]) {
+          errs.push(`scene ${s.id}: desk prop with hasComputer: true is anachronistic for "${activeEra}" era (omit hasComputer or set false before "vintage")`);
         }
         if (p.type === "flag" && p.flag) {
           const fk = p.flag.toLowerCase().trim();
@@ -422,6 +451,12 @@ export function checkEraAndTime(script: ScriptJson): string[] {
           const minEye = EYEWEAR_MIN_ERA[ch.eyewear];
           if (minEye && rank < ERA_RANK[minEye]) {
             errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" eyewear "${ch.eyewear}" is anachronistic for "${activeEra}" era`);
+          }
+        }
+        for (const action of new Set([ch.action, ...(ch.reactions ?? []).flatMap(r => r.action ?? [])])) {
+          const minAction = ACTION_MIN_ERA[action];
+          if (minAction && rank < ERA_RANK[minAction]) {
+            errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" action "${action}" is anachronistic for "${activeEra}" era`);
           }
         }
         const minCharProp = CHAR_PROP_MIN_ERA[ch.prop];
@@ -513,6 +548,48 @@ export function checkEraAndTime(script: ScriptJson): string[] {
             }
           }
         }
+      }
+      // 8a. Reject faking held instruments/tools with bare oval+strip customAccents on hands when weaponOrProp is "none"
+      const handAccents = (ch.appearance?.customAccents ?? []).filter(a => a.anchor === "left-hand" || a.anchor === "right-hand");
+      if (
+        (ch.appearance?.weaponOrProp?.style ?? "none") === "none" &&
+        handAccents.length >= 2 &&
+        handAccents.every(a => a.shape === "oval" || a.shape === "strip")
+      ) {
+        errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" fakes a held object with hand oval/strip customAccents — use a sculpted appearance.weaponOrProp (e.g. "violin", "drum", "lute", "guitar", "flute", "trumpet", "scroll", "book")`);
+      }
+    }
+
+    // 8b. Reject lazy primitive stand-ins for objects that have dedicated sculpted 3D shapes
+    for (const sp of s3.setPieces ?? []) {
+      const shapes = new Set(sp.parts.map(p => p.shape));
+      if (/\b(shoe|shoes|boot|boots|slipper|slippers)\b/i.test(sp.name) && !shapes.has("shoe") && sp.parts.some(p => p.shape === "rounded-box" || p.shape === "box")) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" uses box primitives for shoes — use shape "shoe" or prop type "shoes"`);
+      }
+      if (/\bdrum\b/i.test(sp.name) && !shapes.has("drum") && sp.parts.every(p => p.shape === "cylinder" || p.shape === "box")) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" uses bare cylinder primitives for a drum — use shape "drum" or prop type "drum"`);
+      }
+      if (
+        /\b(rye|wheat|grain|barley|oat)(?:-|\b)/i.test(sp.name) &&
+        !/(sack|cart|bin|barn|granary|bag)/i.test(sp.name) &&
+        !shapes.has("grain-stalk") &&
+        !shapes.has("grain-patch") &&
+        sp.parts.every(p => p.shape === "cone" || p.shape === "capsule" || p.shape === "cylinder")
+      ) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" uses bare cone/capsule primitives for grain — use shape "grain-stalk", "grain-patch", or prop type "grain-field"`);
+      }
+      if (
+        /(croc|crocodile|alligator|caiman|buwaya)/i.test(sp.name) &&
+        !/(skeleton|skull|bone|cage|pen|pond|enclosure|sign|plaque|statue)/i.test(sp.name) &&
+        !shapes.has("crocodile")
+      ) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" fakes a crocodile with generic primitives — use shape "crocodile" or prop type "crocodile"`);
+      }
+      if (
+        /(croc|crocodile|alligator|buwaya).*skeleton|skeleton.*(croc|crocodile|alligator|buwaya)/i.test(sp.name) &&
+        !shapes.has("crocodile-skeleton")
+      ) {
+        errs.push(`scene ${s.id}: setPiece "${sp.name}" fakes a crocodile skeleton with generic primitives — use shape "crocodile-skeleton" or prop type "crocodile-skeleton"`);
       }
     }
   }

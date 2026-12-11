@@ -45,6 +45,16 @@ const BASE_OVERLAP_30FPS: Record<string, number> = {
   slide_right: 9,
   slide_up: 9,
   slide_down: 9,
+  memory_fade: 16,
+  color_drain: 18,
+  eyelid_close: 16,
+  shadow_creep: 20,
+  dawn_rise: 15,
+  heartbeat: 16,
+  ink_bleed: 14,
+  fracture: 12,
+  time_sweep: 15,
+  glitch_tear: 10,
 };
 
 /** Single source of truth for transition duration in frames (shared by sequenceSpans and TransitionOverlay). */
@@ -102,6 +112,115 @@ export function inOwnSpan(sceneFrame: number, durationFrames: number): boolean {
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+/** Steady pseudo-random 0..1 for a whole number (the same on every frame). */
+const hash01 = (n: number) => {
+  const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** 0 → 1 → 0 across a transition: how far eyelids or shadows have closed over the picture. */
+export function closure(progress: number): number {
+  return Math.pow(Math.sin(clamp01(progress) * Math.PI), 2);
+}
+
+/** Two quick beats ("lub-dub") in the first two thirds, then nothing while the next scene arrives. */
+export function heartbeatPulse(progress: number): number {
+  const beat = (at: number, size: number) => size * Math.exp(-Math.pow((progress - at) / 0.065, 2));
+  return beat(0.18, 0.75) + beat(0.46, 1);
+}
+
+/** Points of the spreading ink blot (`ink_bleed`), in pixels. Covers the whole frame at progress 1. */
+export function inkBlotPoints(progress: number, width: number, height: number): [number, number][] {
+  const e = easeInOutCubic(clamp01(progress));
+  const reach = Math.hypot(width, height) * 0.5 * 1.35 * e;
+  const count = 72;
+  return Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * Math.PI * 2;
+    const edge = 1 - 0.1 * (Math.sin(a * 5 + 0.8) * 0.5 + 0.5) - 0.07 * (Math.sin(a * 11 + 2.1) * 0.5 + 0.5) - 0.05 * hash01(i);
+    return [width / 2 + Math.cos(a) * reach * edge, height / 2 + Math.sin(a) * reach * edge];
+  });
+}
+
+/** Left and right edges of the jagged crack (`fracture`), in pixels: a hairline first, then it opens past the frame. */
+export function crackEdges(progress: number, width: number, height: number): { left: [number, number][]; right: [number, number][] } {
+  const p = clamp01(progress);
+  const open = width * (0.004 * Math.min(1, p * 4) + 0.9 * easeInOutCubic(clamp01((p - 0.3) / 0.7)));
+  const left: [number, number][] = [];
+  const right: [number, number][] = [];
+  const steps = 10;
+  for (let i = 0; i <= steps; i++) {
+    const x = width * (0.6 - 0.2 * (i / steps) + (hash01(i + 3) - 0.5) * 0.16);
+    const y = (i / steps) * height;
+    left.push([x - open, y]);
+    right.push([x + open, y]);
+  }
+  return { left, right };
+}
+
+/** Horizontal strips of the next scene (`glitch_tear`): each tears in from the left on its own beat. Only ever grows, so nothing flashes. */
+export function tearBands(progress: number, width: number, height: number): { y: number; h: number; w: number }[] {
+  const p = clamp01(progress);
+  const count = 14;
+  return Array.from({ length: count }, (_, i) => ({
+    y: (i / count) * height,
+    h: height / count,
+    w: easeInOutCubic(clamp01((p - hash01(i + 20) * 0.55) / 0.45)) * width,
+  }));
+}
+
+const polygon = (pts: [number, number][]) => `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`;
+const maskOf = (image: string): CSSProperties => ({ maskImage: image, WebkitMaskImage: image });
+
+/** The emotional transitions (EMOTIONAL_TRANSITIONS in src/script/checks.ts); null for any other kind. */
+function emotionalStyle(kind: string, role: "in" | "out", p: number, e: number, width: number, height: number): CSSProperties | null {
+  const out = role === "out";
+  const scaled = (s: number): CSSProperties => ({ transform: `scale(${s.toFixed(4)})`, transformOrigin: "center center" });
+  switch (kind) {
+    case "memory_fade": // now softens into warm, faded film, and the past comes into focus
+      return out
+        ? { opacity: 1, ...scaled(1.02 + e * 0.04), filter: `blur(${(e * 9).toFixed(2)}px) sepia(${(e * 0.6).toFixed(3)})` }
+        : { opacity: e, ...scaled(1.05 - e * 0.05), filter: `blur(${((1 - e) * 7).toFixed(2)}px) sepia(${((1 - e) * 0.65).toFixed(3)})` };
+    case "color_drain": { // the colour leaves the picture, then slowly returns in the next scene
+      const drained = clamp01(p / 0.55);
+      const inP = easeInOutCubic(clamp01((p - 0.4) / 0.6));
+      return out
+        ? { opacity: 1, filter: `grayscale(${drained.toFixed(3)}) brightness(${(1 - drained * 0.3).toFixed(3)})` }
+        : { opacity: inP, filter: `grayscale(${(1 - inP).toFixed(3)}) brightness(${(0.7 + inP * 0.3).toFixed(3)})` };
+    }
+    case "eyelid_close": // the overlay's lids hide the swap at the midpoint
+      return out
+        ? { opacity: 1, ...scaled(1.02), filter: `blur(${(clamp01(p * 2) * 8).toFixed(2)}px)` }
+        : { opacity: p < 0.5 ? 0 : 1, ...scaled(1 + (1 - p) * 0.04), filter: `blur(${(clamp01((1 - p) * 2) * 8).toFixed(2)}px)` };
+    case "shadow_creep": // a slow push while the overlay's dark closes in, swap in full shadow
+      return out ? { opacity: 1, ...scaled(1 + e * 0.12) } : { opacity: p < 0.5 ? 0 : 1, ...scaled(1 + (1 - e) * 0.06) };
+    case "dawn_rise": { // the next scene rises from the bottom like first light
+      if (out) return { opacity: 1 };
+      const top = e * 140 - 40;
+      return { ...maskOf(`linear-gradient(to top, #000 ${top.toFixed(2)}%, transparent ${(top + 40).toFixed(2)}%)`), filter: `sepia(${((1 - e) * 0.25).toFixed(3)})` };
+    }
+    case "heartbeat":
+      return out
+        ? { opacity: 1, ...scaled(1 + heartbeatPulse(p) * 0.07) }
+        : { opacity: easeInOutCubic(clamp01((p - 0.64) / 0.36)), ...scaled(1.06 - e * 0.06) };
+    case "ink_bleed":
+      return out ? { opacity: 1 } : { clipPath: polygon(inkBlotPoints(p, width, height)) };
+    case "fracture": {
+      if (out) return { opacity: 1 };
+      const { left, right } = crackEdges(p, width, height);
+      return { clipPath: polygon([...left, ...right.reverse()]) };
+    }
+    case "time_sweep": {
+      if (out) return { opacity: 1 };
+      const deg = e * 376 - 16;
+      return maskOf(`conic-gradient(from 0deg at 50% 50%, #000 ${deg.toFixed(2)}deg, transparent ${(deg + 16).toFixed(2)}deg)`);
+    }
+    case "glitch_tear":
+      if (out) return { opacity: 1 };
+      return { clipPath: polygon([[0, 0], ...tearBands(p, width, height).flatMap(b => [[b.w, b.y], [b.w, b.y + b.h]] as [number, number][]), [0, height]]) };
+  }
+  return null;
+}
+
 /**
  * Pure CSS transform / clip-path / opacity style for the visual stage of an outgoing ("out") or
  * incoming ("in") scene during an overlapping moving transition (`progress` in 0..1).
@@ -120,6 +239,9 @@ export function sceneTransitionStyle(
 ): CSSProperties {
   const p = clamp01(progress);
   const e = easeInOutCubic(p);
+
+  const emotional = emotionalStyle(kind, role, p, e, width, height);
+  if (emotional) return emotional;
 
   if (kind === "sky_vault") {
     // RicksClips3000 sky-vault transition: rockets vertically up into bright sky/clouds, then dives into next scene.

@@ -1,3 +1,4 @@
+import type { PlannedCharacter } from "../script/carryOver.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
 
@@ -61,11 +62,13 @@ export type ScenePlan = {
   /** Optional Three.js 3D environment + 2D articulated characters scene. */
   scene3d?: Scene3dSpec;
   /** Optional 2D human characters cast in this scene (rendered as 2D Three.js rigs inside scene3d or 2D cast). */
-  characters: CharacterSpec[];
+  characters: PlannedCharacter[];
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
   camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
   /** Optional transition capped at transition_max frames. */
-  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "micro_dive" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "whip_swoop" | "sky_vault" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down" | "quick_dissolve" | "camera_carry";
+  transition?: "match_cut" | "match_dissolve" | "speed_zoom" | "cut_on_action" | "character_wipe" | "zoom_through" | "micro_dive" | "shape_morph" | "iris" | "dissolve" | "fade" | "smash_cut" | "whip_pan" | "whip_swoop" | "sky_vault" | "object_wipe" | "light_leak" | "luma_fade" | "slide_left" | "slide_right" | "slide_up" | "slide_down" | "quick_dissolve" | "camera_carry" | "memory_fade" | "color_drain" | "eyelid_close" | "shadow_creep" | "dawn_rise" | "heartbeat" | "ink_bleed" | "fracture" | "time_sweep" | "glitch_tear";
+  /** Plays on from the scene before as one unbroken camera shot: no cut, transition or whoosh. */
+  continuesShot?: boolean;
   /** Optional FX overlays triggered on scene reveal. */
   fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
   /** True if this scene is a mid-video re-hook beat. */
@@ -137,7 +140,7 @@ export type RenderPlan = {
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
   heroGeoMap?: GeoMapSpec;
-  heroScene3d?: { scene3d: Scene3dSpec; characters: CharacterSpec[]; bgColor: string };
+  heroScene3d?: { scene3d: Scene3dSpec; characters: PlannedCharacter[]; bgColor: string };
   tightenedPercent: number;
 };
 

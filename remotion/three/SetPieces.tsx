@@ -6,7 +6,12 @@ import { Inked } from "./Inked";
 import { getOrganicTexture } from "./Animals3D";
 import { getCoinTextures } from "./coinTextures";
 import { getSealTexture } from "./sealTextures";
+import { getPaintingTexture } from "./paintingTex";
 import { getScreenTexture } from "./screenTextures";
+import { Shoe3D } from "./Shoe3D";
+import { Drum3D } from "./Drum3D";
+import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
+import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
 import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
@@ -319,7 +324,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     () =>
       part.shape === "screen"
         ? getScreenTexture(
-            part.screenMotif ?? "terminal",
+            part.screenMotif ?? "generic",
             part.color,
             part.screenAccent ?? part.emissive ?? "#2A9D8F",
             part.text ?? "",
@@ -329,6 +334,18 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         : null,
     [part.shape, part.screenMotif, part.color, part.screenAccent, part.emissive, part.text, screenLinesKey, w, h],
   );
+  const paintingTex = useMemo(
+    () =>
+      part.shape === "painting"
+        ? getPaintingTexture(
+            part.paintingMotif ?? "landscape",
+            part.paintingStyle ?? "fresco",
+            part.color,
+            part.text ?? "",
+          )
+        : null,
+    [part.shape, part.paintingMotif, part.paintingStyle, part.color, part.text],
+  );
   const matTex = useMemo(
     () => getProceduralMaterialTex(matKind, part.color),
     [matKind, part.color],
@@ -336,7 +353,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
   const customGeo = useMemo(() => {
     const bevelOpt = part.bevel
-      ? { bevelEnabled: true, bevelThickness: part.bevel, bevelSize: part.bevel, bevelSegments: 2 }
+      ? { bevelEnabled: true, bevelThickness: part.bevel, bevelSize: part.bevel, bevelSegments: 4 }
       : { bevelEnabled: false };
     if (part.shape === "rounded-box") return makeRoundedBoxGeo(w, h, d, part.bevel ?? 0.08);
     if (part.shape === "wedge") return makeWedgeGeo(w, h, d);
@@ -522,6 +539,27 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         </group>
       )}
 
+      {part.shape === "painting" && (
+        <group>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[w, h, Math.max(0.04, d)]} />
+            <meshStandardMaterial
+              color={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? "#9C7B38" : "#8F8575"}
+              roughness={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? 0.38 : 0.88}
+              metalness={part.paintingStyle === "oil" || part.paintingStyle === "icon" ? 0.45 : 0.04}
+            />
+          </mesh>
+          <mesh position={[0, 0, Math.max(0.04, d) / 2 + 0.005]}>
+            <planeGeometry args={[w * 0.94, h * 0.92]} />
+            {paintingTex ? (
+              <meshStandardMaterial map={paintingTex} roughness={part.paintingStyle === "oil" ? 0.42 : 0.92} metalness={0.02} />
+            ) : (
+              renderMaterial()
+            )}
+          </mesh>
+        </group>
+      )}
+
       {part.shape === "coin" && (
         <group>
           {/* Smooth 64-segment hammered metallic coin rim */}
@@ -586,6 +624,34 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
             <meshBasicMaterial map={sealTex ?? undefined} transparent={false} />
           </mesh>
         </group>
+      )}
+
+      {part.shape === "shoe" && (
+        <Shoe3D
+          size={[w, h, d]}
+          color={anim.color}
+          buckleSide={part.pos[0] < 0 ? -1 : 1}
+        />
+      )}
+
+      {part.shape === "drum" && (
+        <Drum3D size={[w, h, d]} color={anim.color} />
+      )}
+
+      {part.shape === "grain-stalk" && (
+        <GrainStalk3D size={[w, h, d]} color={anim.color} grainStyle={part.grainStyle} />
+      )}
+
+      {part.shape === "grain-patch" && (
+        <GrainPatch3D size={[w, h, d]} color={anim.color} grainStyle={part.grainStyle} frame={tSec * 30} />
+      )}
+
+      {part.shape === "crocodile" && (
+        <Crocodile3D size={[w, h, d]} color={anim.color} frame={tSec * 30} creatureState={part.creatureState} />
+      )}
+
+      {part.shape === "crocodile-skeleton" && (
+        <CrocodileSkeleton3D size={[w, h, d]} color={anim.color} />
       )}
     </>
   );

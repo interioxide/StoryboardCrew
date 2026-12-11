@@ -101,9 +101,26 @@ export const Nightstand: React.FC<KindProps> = ({ color = WOOD }) => (
 
 export const Desk: React.FC<KindProps> = ({ color = WOOD }) => (
   <group>
-    <Box s={[2.4, 0.12, 1.1]} p={[0, 1.1, 0]} c={color} />
-    <Box s={[0.12, 1.04, 1.0]} p={[-1.1, 0.52, 0]} c={color} />
-    <Box s={[0.7, 1.04, 1.0]} p={[0.8, 0.52, 0]} c={color} />
+    {/* Beveled overhang tabletop + recessed under-apron (top surface flush at y = 1.16) */}
+    <Box s={[2.4, 0.09, 1.1]} p={[0, 1.115, 0]} c={color} />
+    <Box s={[2.28, 0.06, 0.98]} p={[0, 1.04, 0]} c="#7A4E26" />
+    {/* Subtle writing blotter pad on tabletop */}
+    <Box s={[0.92, 0.012, 0.56]} p={[-0.24, 1.165, 0.08]} c="#2B3442" />
+    {/* Left framed trestle legs + lower stretcher rail */}
+    <Box s={[0.09, 1.02, 0.09]} p={[-1.08, 0.51, 0.42]} c={DARK} />
+    <Box s={[0.09, 1.02, 0.09]} p={[-1.08, 0.51, -0.42]} c={DARK} />
+    <Box s={[0.07, 0.07, 0.84]} p={[-1.08, 0.22, 0]} c={DARK} />
+    {/* Back modesty panel */}
+    <Box s={[1.56, 0.52, 0.06]} p={[-0.3, 0.78, -0.42]} c="#7A4E26" />
+    {/* Right 3-drawer cabinet pedestal with recessed drawer fronts & metallic pulls */}
+    <Box s={[0.68, 0.96, 0.96]} p={[0.78, 0.56, 0]} c={color} />
+    <Box s={[0.62, 0.08, 0.88]} p={[0.78, 0.04, 0]} c={DARK} />
+    {[0.26, 0.56, 0.86].map((dy, i) => (
+      <group key={i} position={[0.78, dy, 0]}>
+        <Box s={[0.58, 0.24, 0.04]} p={[0, 0, 0.49]} c="#B8834F" />
+        <Box s={[0.18, 0.032, 0.04]} p={[0, 0.015, 0.52]} c="#CBD5E1" />
+      </group>
+    ))}
   </group>
 );
 

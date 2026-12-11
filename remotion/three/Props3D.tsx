@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { continueRender, delayRender, staticFile } from "remotion";
@@ -15,6 +16,11 @@ import { ExtraProp3D } from "./ExtraProps3D";
 import { BioProp3D, isBioProp } from "./BioProps3D";
 import { SpaceProp3D, isSpaceProp } from "./SpaceProps3D";
 import { UnderwaterProp3D, isSeabedProp, isUnderwaterProp } from "./UnderwaterProps3D";
+import { Desk3D } from "./Desk3D";
+import { ShoesPair3D } from "./Shoe3D";
+import { Drum3D } from "./Drum3D";
+import { GrainPatch3D } from "./Grain3D";
+import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
 
 const INK = "#1D1D1F";
 
@@ -236,33 +242,87 @@ function makeGableRoofGeo(width: number, height: number, depth: number): THREE.E
   return geo;
 }
 
+const glbCache = new Map<string, THREE.Object3D>();
+
+function normalizeGlbScene(raw: THREE.Object3D): THREE.Group {
+  const root = raw.clone(true);
+  root.traverse(obj => {
+    if (obj instanceof THREE.Mesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if ("side" in m) m.side = THREE.DoubleSide;
+        }
+      }
+    }
+  });
+  // Auto-normalize arbitrary GLB export scales (mm/cm/m) to 2.4 world units,
+  // centered on X/Z and grounded cleanly on y = 0.
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  const normScale = 2.4 / maxDim;
+  const wrapper = new THREE.Group();
+  root.scale.multiplyScalar(normScale);
+  root.position.set(
+    -center.x * normScale,
+    -box.min.y * normScale,
+    -center.z * normScale,
+  );
+  wrapper.add(root);
+  return wrapper;
+}
+
 const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
-  const [scene, setScene] = useState<THREE.Object3D | null>(null);
+  const { advance } = useThree();
+  const cached = glbCache.get(modelId);
+  const [scene, setScene] = useState<THREE.Object3D | null>(() => (cached ? cached.clone(true) : null));
+  const [done, setDone] = useState<boolean>(() => Boolean(cached));
+  // Register delayRender synchronously during initial render so Remotion waits
+  // for async GLB loading inside ThreeCanvas before taking the screenshot.
+  const [handle] = useState<number | null>(() => (cached ? null : delayRender(`load glb ${modelId}`)));
+  const releasedRef = React.useRef(false);
+
   useEffect(() => {
-    const handle = delayRender(`load glb ${modelId}`);
+    if (cached) return;
     const loader = new GLTFLoader();
     let active = true;
     loader.load(
       staticFile(`models/${modelId}.glb`),
       gltf => {
         if (!active) return;
-        const root = gltf.scene.clone(true);
-        root.traverse(obj => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
-        setScene(root);
-        continueRender(handle);
+        const normalized = normalizeGlbScene(gltf.scene);
+        glbCache.set(modelId, normalized);
+        setScene(normalized.clone(true));
+        setDone(true);
       },
       undefined,
-      () => {
-        if (active) continueRender(handle);
+      err => {
+        console.error(`[GlbModelProp] Failed to load models/${modelId}.glb:`, err);
+        if (active) setDone(true);
       },
     );
     return () => { active = false; };
-  }, [modelId]);
+  }, [modelId, cached]);
+
+  useEffect(() => {
+    if (!done || handle === null || releasedRef.current) return;
+    releasedRef.current = true;
+    const raf = requestAnimationFrame(() => {
+      // ThreeCanvas uses frameloop="never"; trigger an explicit R3F frame
+      // after <primitive> mounts so WebGL paints the GLB before screenshot.
+      advance(Date.now());
+      continueRender(handle);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [done, scene, handle, advance]);
+
   return scene ? <primitive object={scene} /> : null;
 };
 
@@ -330,8 +390,8 @@ const SingleProp: React.FC<{
       rotation={[wave ? wave.pitch * waveScale : airBank, prop.rotY ?? 0, wave ? wave.roll * waveScale : treeWind]}
       scale={[scale, scale, scale]}
     >
+      {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
       <Inked>
-        {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
         {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} flagSpec={prop.flagSpec} color={c} frame={frame} fps={fps} />}
 
         {/* Architectural mid-rise building with stone lobby base, pilasters, storefront glazing, entrance canopy, cornice & rooftop penthouse */}
@@ -728,55 +788,41 @@ const SingleProp: React.FC<{
           </group>
         )}
 
-        {/* Era-aware desk: vintage ledger + brass banker's lamp in vintage scenes, monitor in modern scenes */}
+        {/* Era-aware illustrated table/desk (computer workstation is optional via prop.hasComputer) */}
         {prop.type === "desk" && (
-          <group>
-            <InkBox size={[2.8, 0.16, 1.3]} position={[0, 1.24, 0]} color={c ?? "#92400E"} />
-            <InkBox size={[0.55, 1.16, 1.12]} position={[-1.02, 0.58, 0]} color="#78350F" />
-            <InkBox size={[0.55, 1.16, 1.12]} position={[1.02, 0.58, 0]} color="#78350F" />
-            <InkBox size={[1.6, 0.85, 0.12]} position={[0, 0.68, -0.45]} color="#6B3A14" />
-            {era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern" ? (
-              <>
-                {/* Historical parchment scroll + wax candle in brass holder */}
-                <mesh position={[-0.45, 1.38, 0.08]} rotation={[0, 0.18, Math.PI / 2]} castShadow>
-                  <cylinderGeometry args={[0.08, 0.08, 0.72, 10]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#EAD9B7" />
-                </mesh>
-                <InkBox size={[0.48, 0.04, 0.62]} position={[0.15, 1.34, 0.1]} color="#F5EBD4" />
-                <mesh position={[0.82, 1.4, -0.15]} castShadow>
-                  <cylinderGeometry args={[0.1, 0.15, 0.16, 10]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#D99B26" />
-                </mesh>
-                <mesh position={[0.82, 1.62, -0.15]} castShadow>
-                  <cylinderGeometry args={[0.05, 0.055, 0.3, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#FFF8E7" />
-                </mesh>
-                <mesh position={[0.82, 1.82, -0.15]}>
-                  <sphereGeometry args={[0.06, 8, 8]} />
-                  <meshBasicMaterial color="#FFD86B" />
-                </mesh>
-              </>
-            ) : era === "vintage" ? (
-              <>
-                {/* Vintage stacked manila case folders + brass banker's lamp */}
-                <InkBox size={[0.56, 0.09, 0.7]} position={[-0.55, 1.36, 0.08]} color="#E6C994" />
-                <InkBox size={[0.52, 0.09, 0.66]} position={[-0.52, 1.45, 0.05]} rotation={[0, 0.14, 0]} color="#F7F4EC" />
-                <mesh position={[0.72, 1.48, -0.18]} castShadow>
-                  <cylinderGeometry args={[0.04, 0.14, 0.34, 10]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#D97706" />
-                </mesh>
-                <InkBox size={[0.42, 0.16, 0.24]} position={[0.72, 1.72, -0.18]} color="#15803D" />
-              </>
-            ) : (
-              <>
-                {/* Modern flat-screen monitor + papers */}
-                <InkBox size={[0.92, 0.6, 0.07]} position={[-0.45, 1.72, -0.15]} color="#1E293B" />
-                <InkBox size={[0.8, 0.48, 0.08]} position={[-0.45, 1.72, -0.14]} color="#38BDF8" castShadow={false} />
-                <InkBox size={[0.16, 0.24, 0.16]} position={[-0.45, 1.4, -0.15]} color="#475569" />
-                <InkBox size={[0.52, 0.1, 0.68]} position={[0.65, 1.37, 0.1]} color="#F7F4EC" />
-              </>
-            )}
+          <Desk3D
+            color={c}
+            era={era}
+            deskStyle={prop.deskStyle}
+            hasComputer={prop.hasComputer}
+          />
+        )}
+
+        {/* Sculpted pair of 3D leather shoes (any color, e.g. red shoes, dress shoes, slippers) */}
+        {prop.type === "shoes" && (
+          <ShoesPair3D color={c ?? "#C8242B"} />
+        )}
+
+        {/* Sculpted 3D rope-laced wooden drum with counter-hoops, skin head, and drumsticks */}
+        {prop.type === "drum" && (
+          <group position={[0, 0.28, 0]}>
+            <Drum3D size={[0.68, 0.56, 0.68]} color={c ?? "#9E5C2A"} />
           </group>
+        )}
+
+        {/* Lush swaying 3D botanical grain/wheat/rye field patch */}
+        {prop.type === "grain-field" && (
+          <GrainPatch3D size={[4.2, 1.25, 2.2]} color={c ?? "#D2AE50"} frame={frame} />
+        )}
+
+        {/* Realistic sculpted 3D saltwater crocodile */}
+        {prop.type === "crocodile" && (
+          <Crocodile3D size={[1.6, 0.82, 6.4]} color={c ?? "#4A5E35"} frame={frame} />
+        )}
+
+        {/* Museum-grade suspended 3D crocodile skeleton */}
+        {prop.type === "crocodile-skeleton" && (
+          <CrocodileSkeleton3D size={[1.5, 1.2, 6.2]} color={c ?? "#EDE4CE"} />
         )}
 
         {/* Sculpted illustrated tree with flared roots, forked branches, and lush layered foliage canopy */}

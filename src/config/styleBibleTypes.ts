@@ -104,6 +104,10 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     /** Never-still frame: every 3D shot creeps toward its subject by at least this % of the distance per second. 0 = off. */
     min_drift_pct_per_s: z.number().min(0).max(10).default(2.5),
   }),
+  acting: z.object({
+    /** How strongly loose clothes and long hair sway. 1 = normal, 0 = off. */
+    cloth_sway: z.number().min(0).max(2).default(1),
+  }).prefault({}),
   /** Zoom-to-read document beat (scene3d.docReveal): size, placement and timing of the read pose. */
   document_reveal: z.object({
     /** Fraction of the frame width the document fills at the read pose. */
@@ -171,7 +175,9 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     default: z.string().min(1).default("quick_dissolve"),
     /** Showy transitions (whips, sky vault, slides, wipes, iris, speed zoom) allowed in one video. */
     max_showy: z.number().int().min(0).default(2),
-  }).default({ default: "quick_dissolve", max_showy: 2 }),
+    /** Emotional transitions (memory fade, color drain, heartbeat…) allowed in one video. */
+    max_emotional: z.number().int().min(0).default(3),
+  }).default({ default: "quick_dissolve", max_showy: 2, max_emotional: 3 }),
   /** Set density and staging. */
   staging: z.object({
     /** A non-close-up 3D scene should hold at least this many set pieces, dressing, props, practicals, animals and crowds. */

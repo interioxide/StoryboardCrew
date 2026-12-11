@@ -78,7 +78,7 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 - Hashtags are one word with no spaces (*#Kasaysayan*, *#AlamMoBa*).
 
 ## 13. Abbreviations, acronyms & complete explanations
-- **Always spell out or explain acronyms on first mention:** Never drop an unfamiliar agency or law acronym (*CPIB*, *PCA*, *PCGG*, *BIR*) without telling the viewer what it means in plain words first (e.g., *Corrupt Practices Investigation Bureau, o CPIB*).
+- **Leave acronyms and official names out first:** say what the agency or law does in everyday words (*ang mga imbestigador ng korapsyon*, not *CPIB*). If the story really needs the name, give its full meaning the first time (*Corrupt Practices Investigation Bureau, o CPIB*), at most one per Short.
 - **No incomplete statements:** When introducing a person, state their role (*umupo bilang Prime Minister si Lee Kuan Yew*); when mentioning a symbol or case, state the *why* (*puting damit bilang simbolo ng malinis na gobyerno*; *inaresto dahil sa pagtanggap ng mamahaling pabor*).
 
 ## 14. Human-Like Spoken Taglish (Zero Robotic or Textbook Tone)

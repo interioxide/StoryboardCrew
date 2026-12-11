@@ -35,6 +35,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     max_static_s: 1.0,
     secondary_lag_frames: 3,
   },
+  acting: { cloth_sway: 1 },
   camera: {
     max_shakes_or_whips_per_10s: 1,
     emphasis_punch: true,
@@ -82,7 +83,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     max_soft_transitions: 2,
     max_static_frame_pct: 5,
   },
-  transitions: { default: "quick_dissolve", max_showy: 2 },
+  transitions: { default: "quick_dissolve", max_showy: 2, max_emotional: 3 },
   staging: { min_set_items: 8 },
   captions: {
     font: "Montserrat Black",

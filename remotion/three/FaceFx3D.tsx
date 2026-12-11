@@ -1,6 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
+import { eyeGlintPosition, tearEyePositions, type FaceFxProfile } from "../lib/actor3d";
 
 const INK = "#1D1D1F";
 const Z = 0.06;
@@ -568,7 +569,16 @@ export function musicalNoteTexture(variant: "eighth" | "beamed", color: string):
 }
 
 /** Cartoon face/head effects in head space (head centre at y 0.42, radius ~0.42). */
-export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({ fx, frame }) => {
+export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & FaceFxProfile> = ({
+  fx,
+  frame,
+  faceShiftX = 0,
+  eyeSpacing = 0.17,
+  isSide = false,
+  isBack = false,
+  showLeftEye = true,
+  showRightEye = true,
+}) => {
   if (!fx) return null;
   const bob = Math.sin(frame * 0.25) * 0.03;
   switch (fx) {
@@ -583,13 +593,18 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
         </mesh>
       );
     }
-    case "blush":
+    case "blush": {
+      if (isBack) return null;
+      if (isSide) {
+        return <Blob pos={[faceShiftX - Math.sign(faceShiftX || 1) * 0.04, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.2, 0.7]} />;
+      }
       return (
         <>
-          <Blob pos={[-0.24, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.4, 0.7]} />
-          <Blob pos={[0.24, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.4, 0.7]} />
+          <Blob pos={[faceShiftX - 0.24, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.4, 0.7]} />
+          <Blob pos={[faceShiftX + 0.24, 0.32]} geo={<circleGeometry args={[0.07, 20]} />} color="#F472B6" opacity={0.55} scale={[1.4, 0.7]} />
         </>
       );
+    }
     case "face_flush": {
       // Placed at z = 0.011 directly on the skin (behind eyes, nose, mouth, and hair) for realistic rosy warmth.
       const pulse = 0.48 + 0.14 * (0.5 + 0.5 * Math.sin(frame * 0.28));
@@ -630,6 +645,8 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
     }
     case "rage_glow": {
       // Glowing crimson rage eyes + curved graphic-novel upper-brow shadow behind eyes (RicksClips3000 rage beat).
+      const eyes = tearEyePositions({ faceShiftX, eyeSpacing, isSide, isBack, showLeftEye, showRightEye });
+      if (eyes.length === 0) return null;
       const pulse = 1 + Math.sin(frame * 0.65) * 0.14;
       return (
         <group>
@@ -644,8 +661,8 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
               depthWrite={false}
             />
           </mesh>
-          {([-0.17, 0.17] as const).map((ex, i) => (
-            <group key={i} position={[ex, 0.45, Z + 0.02]} scale={[pulse, pulse, 1]}>
+          {eyes.map((eye, i) => (
+            <group key={i} position={[eye.x, 0.46, Z + 0.02]} scale={[pulse, pulse, 1]}>
               <mesh>
                 <circleGeometry args={[0.13, 18]} />
                 <meshBasicMaterial color="#EF4444" transparent opacity={0.42} side={THREE.DoubleSide} depthWrite={false} />
@@ -664,12 +681,14 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
       );
     }
     case "eye_glint": {
-      // Crisp 4-point cyan/white focus or sniper star glint flashing over the character's eye.
+      // Crisp 4-point cyan/white focus or sniper star glint anchored directly on the character's visible eye.
+      const eye = eyeGlintPosition({ faceShiftX, eyeSpacing, isSide, isBack, showLeftEye, showRightEye });
+      if (!eye) return null;
       const cyc = (frame * 0.08) % 1;
       const sc = 0.65 + Math.sin(cyc * Math.PI) * 0.75;
       const rot = Math.sin(frame * 0.14) * 0.18;
       return (
-        <group position={[-0.17, 0.45, Z + 0.018]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
+        <group position={[eye.x, eye.y, Z + 0.018]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
           <mesh>
             <circleGeometry args={[0.14, 16]} />
             <meshBasicMaterial color="#38BDF8" transparent opacity={0.45} side={THREE.DoubleSide} depthWrite={false} />
@@ -738,48 +757,49 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number }> = ({
       );
     }
     case "tears": {
-      // Animated glossy cartoon teardrops streaming down both cheeks (staggered 2 drops per eye + watery lower-lid pool)
-      const drops = [
-        { side: -1, phase: 0.0, size: 0.14 },
-        { side: -1, phase: 0.52, size: 0.115 },
-        { side: 1, phase: 0.22, size: 0.14 },
-        { side: 1, phase: 0.74, size: 0.115 },
+      // Animated glossy cartoon teardrops anchored directly under each visible eye across front, 3/4, and side profiles
+      const eyes = tearEyePositions({ faceShiftX, eyeSpacing, isSide, isBack, showLeftEye, showRightEye });
+      if (eyes.length === 0) return null;
+      const dropOffsets = [
+        { phase: 0.0, size: 0.125 },
+        { phase: 0.52, size: 0.105 },
       ];
       return (
         <group position={[0, 0, Z + 0.012]}>
-          {/* Glistening tear pools along lower eyelids */}
-          <mesh position={[-0.17, 0.39, 0]}>
-            <planeGeometry args={[0.11, 0.032]} />
-            <meshBasicMaterial color="#BAE6FD" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          <mesh position={[0.17, 0.39, 0]}>
-            <planeGeometry args={[0.11, 0.032]} />
-            <meshBasicMaterial color="#BAE6FD" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          {/* Streaming cartoon teardrops */}
-          {drops.map((d, i) => {
-            const cycle = ((frame * 0.038 + d.phase) % 1);
-            const x = d.side * (0.175 + Math.sin(cycle * Math.PI) * 0.025);
-            const y = 0.38 - cycle * 0.34;
-            const op = cycle < 0.12 ? cycle / 0.12 : cycle > 0.78 ? (1 - cycle) / 0.22 : 1;
-            const stretchY = 1 + Math.sin(cycle * Math.PI) * 0.16;
-            return (
-              <mesh
-                key={i}
-                position={[x, y, 0.004 + i * 0.001]}
-                scale={[1 / Math.sqrt(stretchY), stretchY, 1]}
-              >
-                <planeGeometry args={[d.size, d.size * 1.2]} />
-                <meshBasicMaterial
-                  map={sweatDropTexture()}
-                  transparent
-                  opacity={Math.max(0, Math.min(1, op))}
-                  side={THREE.DoubleSide}
-                  depthWrite={false}
-                />
-              </mesh>
-            );
-          })}
+          {/* Glistening tear pools directly along each visible lower eyelid */}
+          {eyes.map((eye, ei) => (
+            <mesh key={`pool-${ei}`} position={[eye.x, 0.39, 0]}>
+              <planeGeometry args={[isSide ? 0.085 : 0.105, 0.028]} />
+              <meshBasicMaterial color="#BAE6FD" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
+            </mesh>
+          ))}
+          {/* Streaming cartoon teardrops aligned directly beneath each eye */}
+          {eyes.flatMap((eye, ei) =>
+            dropOffsets.map((d, di) => {
+              const idx = ei * 2 + di;
+              const cycle = ((frame * 0.038 + d.phase + ei * 0.22) % 1);
+              const x = eye.x + eye.driftDir * Math.sin(cycle * Math.PI) * 0.018;
+              const y = 0.38 - cycle * 0.30;
+              const op = cycle < 0.12 ? cycle / 0.12 : cycle > 0.78 ? (1 - cycle) / 0.22 : 1;
+              const stretchY = 1 + Math.sin(cycle * Math.PI) * 0.16;
+              return (
+                <mesh
+                  key={idx}
+                  position={[x, y, 0.004 + idx * 0.001]}
+                  scale={[1 / Math.sqrt(stretchY), stretchY, 1]}
+                >
+                  <planeGeometry args={[d.size, d.size * 1.2]} />
+                  <meshBasicMaterial
+                    map={sweatDropTexture()}
+                    transparent
+                    opacity={Math.max(0, Math.min(1, op))}
+                    side={THREE.DoubleSide}
+                    depthWrite={false}
+                  />
+                </mesh>
+              );
+            }),
+          )}
         </group>
       );
     }

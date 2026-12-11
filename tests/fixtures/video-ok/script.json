@@ -107,7 +107,7 @@
     {
       "id": "s4",
       "role": "body",
-      "narration": "The Lord Mayor was slow to pull down houses as firebreaks, so the fire burned for four days and destroyed over thirteen thousand homes.",
+      "narration": "The Lord Mayor was slow to pull down houses as firebreaks. So the fire burned for four days and destroyed over thirteen thousand homes.",
       "template": "stat-pop",
       "pose": "surprised",
       "onScreenText": [
