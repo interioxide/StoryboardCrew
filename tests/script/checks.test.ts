@@ -615,3 +615,26 @@ test("sceneWarnings flags ground animal snout/body colliding with solid 3D setPi
   };
   expect(sceneWarnings(clear).some((w: string) => /collides with solid setPiece/i.test(w))).toBe(false);
 });
+
+test("checkScriptJson rejects overlapping 3D flag cloths and accepts spaced flags", () => {
+  const crowded = okJson();
+  crowded.scenes[1].scene3d = {
+    ...(crowded.scenes[1].scene3d ?? { lighting: "day", era: "modern", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    props: [
+      { type: "flag", flag: "philippines", x: 0, z: -2, scale: 0.8 },
+      { type: "flag", flag: "singapore", x: 0.7, z: -2, scale: 0.8 },
+    ],
+  };
+  const flagCtx = { channel, templates, scriptMd: approvedMd(), researchMd };
+  expect(checkScriptJson(crowded, flagCtx).some((e: string) => /flag props 0 and 1 overlap/i.test(e))).toBe(true);
+
+  const spaced = okJson();
+  spaced.scenes[1].scene3d = {
+    ...(spaced.scenes[1].scene3d ?? { lighting: "day", era: "modern", camera: "dolly-in", shot: "MS", setPieces: [], props: [] }),
+    props: [
+      { type: "flag", flag: "philippines", x: -1.4, z: -2, rotY: 0.25, scale: 0.72 },
+      { type: "flag", flag: "singapore", x: 0.0, z: -2, rotY: 0.25, scale: 0.72 },
+    ],
+  };
+  expect(checkScriptJson(spaced, flagCtx).some((e: string) => /flag props .* overlap/i.test(e))).toBe(false);
+});

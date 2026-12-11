@@ -437,6 +437,7 @@ export function checkScriptJson(
           }
         }
       }
+      errs.push(...overlappingFlagErrors(s.id, s.scene3d.props));
       // prop-ecu needs a dressing item; every focusDressing (scene or cut) must name a real one.
       const ecuShots = [
         ...(s.scene3d.camera === "prop-ecu" ? [s.scene3d.focusDressing] : []),
@@ -737,6 +738,60 @@ function propsAsPieces(props: Array<{ type: string; x: number; z: number; rotY?:
     });
   }
   return out;
+}
+
+/** Flag cloths extend 1.75 * scale along local +X (0.72 * scale for nobori); reject scenes where two flag cloths clip in 3D. */
+function overlappingFlagErrors(sceneId: string, props: NonNullable<ScriptJson["scenes"][number]["scene3d"]>["props"]): string[] {
+  const flags = props
+    .map((p, idx) => ({ p, idx }))
+    .filter(({ p }) => p.type === "flag" && p.flagSpec?.mounted !== "wall");
+  if (flags.length < 2) return [];
+  const ptSegDist = (px: number, pz: number, ax: number, az: number, bx: number, bz: number) => {
+    const dx = bx - ax, dz = bz - az;
+    const len2 = dx * dx + dz * dz;
+    const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0;
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+  };
+  const segDist = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number) => {
+    const cross = (ux: number, uz: number, vx: number, vz: number) => ux * vz - uz * vx;
+    const d1 = cross(dx - cx, dz - cz, ax - cx, az - cz);
+    const d2 = cross(dx - cx, dz - cz, bx - cx, bz - cz);
+    const d3 = cross(bx - ax, bz - az, cx - ax, cz - az);
+    const d4 = cross(bx - ax, bz - az, dx - ax, dz - az);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+    return Math.min(
+      ptSegDist(ax, az, cx, cz, dx, dz),
+      ptSegDist(bx, bz, cx, cz, dx, dz),
+      ptSegDist(cx, cz, ax, az, bx, bz),
+      ptSegDist(dx, dz, ax, az, bx, bz),
+    );
+  };
+  const spans = flags.map(({ p, idx }) => {
+    const sc = p.scale ?? 1;
+    const isNobori = p.flagSpec?.layout === "nobori-vertical";
+    const w = (isNobori ? 0.72 : 1.75) * sc;
+    const h = (isNobori ? 1.95 : 1.1) * sc;
+    const yMid = (p.y ?? 0) + (isNobori ? 3.28 : 3.75) * sc;
+    const rotY = p.rotY ?? 0;
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    const x0 = p.x + 0.04 * sc * cos, z0 = p.z - 0.04 * sc * sin;
+    const x1 = p.x + (0.04 * sc + w) * cos, z1 = p.z - (0.04 * sc + w) * sin;
+    const wave = (isNobori ? 0.08 : 0.14) * sc;
+    return { idx, x0, z0, x1, z1, yMin: yMid - h / 2, yMax: yMid + h / 2, wave, w };
+  });
+  const errs: string[] = [];
+  for (let i = 0; i < spans.length; i++) {
+    for (let j = i + 1; j < spans.length; j++) {
+      const a = spans[i]!, b = spans[j]!;
+      if (a.yMax < b.yMin || b.yMax < a.yMin) continue;
+      const d = segDist(a.x0, a.z0, a.x1, a.z1, b.x0, b.z0, b.x1, b.z1);
+      if (d < a.wave + b.wave) {
+        const need = (Math.max(a.w, b.w) + 0.12).toFixed(2);
+        errs.push(`scene ${sceneId}: flag props ${a.idx} and ${b.idx} overlap in 3D (cloths clip — space flagpoles ≥ ${need}u apart or reduce scale)`);
+      }
+    }
+  }
+  return errs;
 }
 
 /** Floor dressing as set pieces (one box part each) so the same "stands inside" test applies. */

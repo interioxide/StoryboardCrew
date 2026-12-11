@@ -4,8 +4,9 @@ import { DRESSING_KINDS, ScriptJsonSchema } from "../../src/script/scriptJson.js
 import { DRESSING_FOOTPRINT } from "../../remotion/lib/dressing.js";
 import { sceneWarnings } from "../../src/script/checks.js";
 
-test("the set-dressing kit has exactly 30 kinds, each with a positive footprint", () => {
-  expect(DRESSING_KINDS).toHaveLength(30);
+test("the set-dressing kit has exactly 31 kinds, each with a positive footprint", () => {
+  expect(DRESSING_KINDS).toHaveLength(31);
+  expect(DRESSING_KINDS).toContain("electric-fan");
   for (const k of DRESSING_KINDS) {
     const f = DRESSING_FOOTPRINT[k];
     expect(f, k).toBeDefined();

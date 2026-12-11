@@ -480,7 +480,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             solidObstacles={extractSolidSetPieceBoxes(snappedSetPieces)}
           />
         )}
-        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} />}
+        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (
           <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} />

@@ -109,6 +109,7 @@ const DRESSING_MIN_ERA: Partial<Record<DressingKind, SceneEra>> = {
   car: "vintage",
   "sticky-note": "vintage",
   "floor-lamp": "vintage",
+  "electric-fan": "vintage",
   "trash-can": "vintage",
   streetlight: "early-modern",
   sofa: "early-modern",

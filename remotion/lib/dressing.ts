@@ -32,6 +32,7 @@ export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> 
   streetlight: [0.4, 6.0, 0.4],
   "trash-can": [0.7, 1.3, 0.7],
   crate: [1.0, 1.0, 1.0],
+  "electric-fan": [0.78, 1.88, 0.65],
 };
 
 /** Wall-mounted kinds: `pos` is their centre on the wall, not a floor base. */

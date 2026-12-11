@@ -597,6 +597,7 @@ export const DRESSING_KINDS = [
   "sofa", "armchair", "lamp", "floor-lamp", "plant", "poster", "calendar", "wall-phone", "fridge", "counter",
   "bed", "nightstand", "clock", "rug", "window", "door", "desk", "chair", "bookshelf", "tv",
   "mug", "pumpkin", "sticky-note", "sign", "fence", "bush", "car", "streetlight", "trash-can", "crate",
+  "electric-fan",
 ] as const;
 
 /** One dressing item. `pos` is its base on the floor (wall items: their centre on the wall). */
