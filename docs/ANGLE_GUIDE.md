@@ -35,6 +35,8 @@ Score every candidate 1–5 on each test and write one line of reasoning:
 3. **Information** — is there enough opened, verifiable material to pay the angle off (facts, numbers, visuals)? An angle you cannot source is a fake mystery: score it 1 and drop it.
 4. **Freshness** — how different is it from the covered angle? Ask: *"What can I tell here that the audience hasn't heard yet?"*
 
+The highest possible total is 20: 18–20 is **very strong**, 15–17 **strong**, 12–14 **fair**, below 12 **weak**. The owner sees both when picking, e.g. `Score: 19/20 · Very strong`.
+
 Pick the highest total; break ties with **Information** (never promise what the facts can't pay off).
 
 ## 4. Turn the questions into the beat order

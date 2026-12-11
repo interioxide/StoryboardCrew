@@ -183,7 +183,7 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    ```
    /make-video "why the Titanic sank"
    ```
-   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), then documentary or fiction, the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, structure, style, how to handle names, whether to show sources, and the on-screen overlays. It researches the topic, asks you to **pick an angle**, writes and audits the script, and **stops for your approval**. Reply `approve`, or say what to change.
+   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), then documentary or fiction, the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, structure, style, how to handle names, whether to show sources, and the on-screen overlays. It researches the topic, asks you to **pick an angle** (each shows its score, e.g. `Score: 19/20 · Very strong`), writes and audits the script, and **stops for your approval**. Reply `approve`, or say what to change.
 3. **Let it finish:** after approval the crew plans the 3D scenes and characters and writes the upload text. You **pick the title** from 3 title + thumbnail options (or type your own), then it validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
