@@ -35,6 +35,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     max_static_s: 1.0,
     secondary_lag_frames: 3,
   },
+  acting: { cloth_sway: 1 },
   camera: {
     max_shakes_or_whips_per_10s: 1,
     emphasis_punch: true,

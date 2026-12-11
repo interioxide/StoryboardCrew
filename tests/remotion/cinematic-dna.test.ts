@@ -84,7 +84,7 @@ describe("camera-carried transitions and fly-between", () => {
   });
 });
 
-import { expandGroupReactions } from "../../src/render/plan.js";
+import { expandGroupReactions } from "../../src/script/carryOver.js";
 
 describe("group reactions", () => {
   it("adds the beat to extras only, or to everyone with who: all", () => {

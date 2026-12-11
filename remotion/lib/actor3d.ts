@@ -1,4 +1,6 @@
+import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { ActorAction, ActorExpression, CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import { HAND_STEPS, handStep } from "./handPose.ts";
 import { isStoryAction, STORY_ACTIONS, STORY_BLEND_SEC, storyFallen, storyHands, storyPose, type StoryPose } from "./storyActions.ts";
 
 export type CharacterProfileView = "front" | "left" | "right" | "back";
@@ -17,8 +19,6 @@ export type CharacterProfileLayout = {
   isThreeQuarter: boolean;
   /** Torso horizontal width scale. */
   torsoScaleX: number;
-  /** Head horizontal width scale. */
-  headScaleX: number;
   /** Horizontal shift of facial features in head local space. */
   faceShiftX: number;
   /** Left/right shoulder X multipliers relative to `shoulderX`. */
@@ -42,8 +42,6 @@ export type CharacterProfileLayout = {
   showRightEye: boolean;
   /** Whether front torso details (lapels, ties, plackets, pockets) should render. */
   showFrontTorsoDetails: boolean;
-  /** Horizontal shift of front torso details toward the facing edge in 3/4 and side views. */
-  torsoDetailShiftX: number;
   /** Default dorsal back-of-hand override when facing away from camera. */
   forceBackHands: boolean;
   /** Whether held props sit behind the torso in back view. */
@@ -117,7 +115,6 @@ export function resolveCharacterProfileLayout(
       isSide: false,
       isThreeQuarter: false,
       torsoScaleX: 1,
-      headScaleX: 1,
       faceShiftX: 0,
       leftShoulderXScale: -1,
       rightShoulderXScale: 1,
@@ -133,7 +130,6 @@ export function resolveCharacterProfileLayout(
       showLeftEye: true,
       showRightEye: true,
       showFrontTorsoDetails: true,
-      torsoDetailShiftX: 0,
       forceBackHands: false,
       heldPropBehindTorso: false,
     };
@@ -148,7 +144,6 @@ export function resolveCharacterProfileLayout(
       isSide: false,
       isThreeQuarter: false,
       torsoScaleX: 1,
-      headScaleX: 1,
       faceShiftX: 0,
       leftShoulderXScale: -1,
       rightShoulderXScale: 1,
@@ -164,7 +159,6 @@ export function resolveCharacterProfileLayout(
       showLeftEye: false,
       showRightEye: false,
       showFrontTorsoDetails: false,
-      torsoDetailShiftX: 0,
       forceBackHands: true,
       heldPropBehindTorso: true,
     };
@@ -194,7 +188,6 @@ export function resolveCharacterProfileLayout(
       isSide: true,
       isThreeQuarter: false,
       torsoScaleX: 0.66,
-      headScaleX: 0.88,
       faceShiftX: dir * 0.19,
       leftShoulderXScale: isRight ? -0.18 : -0.16,
       rightShoulderXScale: isRight ? 0.16 : 0.18,
@@ -210,7 +203,6 @@ export function resolveCharacterProfileLayout(
       showLeftEye: !isRight,
       showRightEye: isRight,
       showFrontTorsoDetails: true,
-      torsoDetailShiftX: dir * 0.07,
       forceBackHands: false,
       heldPropBehindTorso: false,
       hideFarLeg: action === "ride_moto" || action === "ride_mount",
@@ -227,7 +219,6 @@ export function resolveCharacterProfileLayout(
     isSide: false,
     isThreeQuarter: true,
     torsoScaleX: 0.84,
-    headScaleX: 0.94,
     faceShiftX: dir * 0.1,
     leftShoulderXScale: isRight ? -0.8 : -0.64,
     rightShoulderXScale: isRight ? 0.64 : 0.8,
@@ -243,7 +234,6 @@ export function resolveCharacterProfileLayout(
     showLeftEye: true,
     showRightEye: true,
     showFrontTorsoDetails: true,
-    torsoDetailShiftX: dir * 0.05,
     forceBackHands: false,
     heldPropBehindTorso: false,
   };
@@ -280,6 +270,8 @@ export type Actor3dState = {
   headBlend?: number;
   /** Staggered reaction blend for torso/arms (+4 frames behind eyes/brows). */
   bodyBlend?: number;
+  /** Which way the character acts while reacting to another one (reactToPartners). */
+  partnerDir?: -1 | 1;
   /** Face effect active now (spec.fx, overridden by the latest reaction that sets one). */
   fx: CharacterSpec["fx"];
 };
@@ -326,6 +318,8 @@ export type ActorPose2D3D = {
   handL: HandState;
   /** Full anatomical right-hand state (shape, front/back facing, thumb orientation). */
   handRState: HandState;
+  /** While the fingers change shape: the shapes they come from, and how far along they are (handPose.ts). */
+  handsFrom?: { left: HandShape; right: HandShape; step: number };
   /** Whole-body bend (−0.25..0.25): the torso top shifts sideways by lineOfAction × 0.6. */
   lineOfAction: number;
   /** Shoulder rise (+) on shrug/shock or drop (−) on sad/collapse. */
@@ -627,7 +621,7 @@ export function billboardYaw(
 
 /** Pure deterministic evaluation of a 2D character's 3D world position, natural stride cycle, and timed reactions. */
 function evaluateActor3dCore(
-  spec: CharacterSpec,
+  spec: PlannedCharacter,
   frame: number,
   durationFrames: number,
   fps: number,
@@ -690,25 +684,39 @@ function evaluateActor3dCore(
     }
   }
 
-  let expression: ActorExpression = spec.expression;
-  let prevExpression: ActorExpression = spec.expression;
+  // A character continuing from the previous scene starts in that state; the scene's own state eases in from it.
+  const carry = spec.carry;
+  let expression: ActorExpression = carry?.expression ?? spec.expression;
+  let prevExpression: ActorExpression = expression;
   let expressionBlend = 1;
-  let action: ActorAction = spec.action;
-  let prevAction: ActorAction = spec.action;
+  let action: ActorAction = carry?.action ?? spec.action;
+  let prevAction: ActorAction = action;
   let actionBlend = 1;
   let headBlend = 1;
   let bodyBlend = 1;
   let actionT = 1;
   let actionStartPct = 0;
   let prevStartPct = 0;
-  let fx: CharacterSpec["fx"] = spec.fx;
+  let fx: CharacterSpec["fx"] = spec.fx ?? carry?.fx;
   let lookAt: string | undefined = spec.lookAt;
-  let runStartPct = spec.action === "running" || spec.action === "run_panic" ? 0 : -1;
+  let runStartPct = action === "running" || action === "run_panic" ? 0 : -1;
   const sceneDurSec = Math.max(0.5, durationFrames / Math.max(1, fps));
 
-  if (spec.reactions && spec.reactions.length > 0) {
+  if (carry) {
+    actionStartPct = -carry.elapsedSec / sceneDurSec;
+    prevStartPct = actionStartPct;
+  }
+  const opening = carry && (spec.action !== "standing" || spec.expression !== "neutral")
+    ? [{
+        atPct: 0,
+        ...(spec.action !== "standing" ? { action: spec.action } : {}),
+        ...(spec.expression !== "neutral" ? { expression: spec.expression } : {}),
+      }]
+    : [];
+  const reactions: NonNullable<CharacterSpec["reactions"]> = [...opening, ...(spec.reactions ?? [])];
+  if (reactions.length > 0) {
     // atWord beats are resolved to atPct by the render plan; an unresolved one starts at 0.
-    const sortedReactions = spec.reactions.map(r => ({ ...r, atPct: r.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
+    const sortedReactions = reactions.map(r => ({ ...r, atPct: r.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
     const defaultSpanPct = Math.min(0.15, 0.28 / sceneDurSec);
     const snappySpanPct = Math.min(0.1, 0.14 / sceneDurSec);
     const headLagPct = 2 / Math.max(1, durationFrames);
@@ -732,8 +740,8 @@ function evaluateActor3dCore(
           prevStartPct = actionStartPct;
           actionStartPct = r.atPct;
           const isSnappy = SNAPPY_ACTIONS.has(r.action) || (r.expression ? SNAPPY_EXPRESSIONS.has(r.expression) : false);
-          // Story actions ease in and out, without the cartoon wind-up and overshoot.
-          const isStory = isStoryAction(action) || isStoryAction(prevAction);
+          // Story actions, sitting down and standing up ease in and out, without the cartoon wind-up and overshoot.
+          const isStory = isStoryAction(action) || isStoryAction(prevAction) || isChairSeated(action) !== isChairSeated(prevAction);
           const actSpan = isStory ? Math.min(0.2, STORY_BLEND_SEC / sceneDurSec) : isSnappy ? snappySpanPct : defaultSpanPct;
           const blend = isStory ? smoothstep : isSnappy ? snappyActingBlend : actingBlend;
           actionT = clamp01((pct - r.atPct) / Math.max(1e-4, actSpan));
@@ -820,9 +828,31 @@ function turnTarget(st: Pick<Actor3dState, "facing" | "moveMode">): number {
   return sign * (st.moveMode === "walk" || st.moveMode === "sprint" || st.moveMode === "hop" ? 0.85 : 0.4);
 }
 
+/**
+ * The view to draw a character from. Turning passes through the three-quarter view: the front for the first third of a
+ * turn, three-quarter for the middle third, then the view the action calls for. Back views switch at once.
+ */
+export function viewWhileTurning(st: Pick<Actor3dState, "facing" | "moveMode" | "action"> & { turn?: number }): CharacterProfileLayout {
+  const layout = resolveCharacterProfileLayout(st.facing, st.moveMode, st.action);
+  const threeQuarter = (facing: "left" | "right") => {
+    const standing = resolveCharacterProfileLayout(facing, "stand", st.action);
+    return standing.isThreeQuarter ? standing : resolveCharacterProfileLayout(facing, "stand", "standing");
+  };
+  const turn = st.turn ?? turnTarget(st);
+  if (layout.isBack) return layout;
+  if (layout.dir !== 0) {
+    const done = (turn * layout.dir) / Math.abs(turnTarget(st));
+    if (done >= 2 / 3) return layout;
+    if (done >= 1 / 3) return threeQuarter(layout.dir === 1 ? "right" : "left");
+  }
+  // Still leaving the direction faced before.
+  if (Math.abs(turn) > 0.133 && Math.sign(turn) !== layout.dir) return threeQuarter(turn > 0 ? "right" : "left");
+  return resolveCharacterProfileLayout("front", "stand", "standing");
+}
+
 /** Position, locomotion, facing, expression and action of one character at a scene frame. */
 export function evaluateActor3d(
-  spec: CharacterSpec,
+  spec: PlannedCharacter,
   frame: number,
   durationFrames: number,
   fps: number,
@@ -2932,8 +2962,8 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     let legLRot = strideSwing;
     let legRRot = -strideSwing;
     // Natural asymmetric knee bend: planted leg stays straighter, swinging leg bends cleanly.
-    let kneeLRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -Math.max(0, legLRot) * 0.85 : -0.5 * legLRot;
-    let kneeRRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -Math.max(0, legRRot) * 0.85 : -0.5 * legRRot;
+    let kneeLRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -travelDir * Math.max(0, travelDir * legLRot) * 0.85 : -0.5 * legLRot;
+    let kneeRRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -travelDir * Math.max(0, travelDir * legRRot) * 0.85 : -0.5 * legRRot;
 
     // Grounded leg stance archetypes when standing (eliminates rigid parallel vertical stick legs).
     if (state.moveMode === "stand" && isUpright) {
@@ -3158,6 +3188,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const isContactAction =
     state.action === "carry" || state.action === "carried" || state.action === "lying" || state.action === "sleeping" ||
     state.action === "arrest" || state.action === "shove" || state.action === "pat_shoulder" || state.action === "handshake" || state.action === "steal_grab" ||
+    state.partnerDir !== undefined ||
     Boolean(STORY_ACTIONS[state.action]?.contact);
   if (clearance && !isContactAction) {
     const UPPER_LEN = 0.34;
@@ -3352,7 +3383,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     if (state.prevExpression !== state.expression && eb > 0 && eb < 1) {
       squashDelta += 0.11 * Math.sin(eb * Math.PI);
     }
-    if (state.prevAction !== state.action && state.actionT > 0 && state.actionT < 1) {
+    if (state.prevAction !== state.action && state.actionT > 0 && state.actionT < 1 && isChairSeated(state.action) === isChairSeated(state.prevAction)) {
       if (state.actionT < 0.25) {
         squashDelta -= 0.08 * Math.sin((state.actionT / 0.25) * Math.PI);
       } else {
@@ -3443,6 +3474,14 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const effectiveTurn = Math.max(-1, Math.min(1, state.turn + danceTurnOffset));
 
   const hands = storyHands(state.action, reachDir);
+  const rightShape = (action: ActorAction): HandShape =>
+    storyHands(action, reachDir)?.right ??
+    (action === "thumbs_up" || action === "thumbs_down" ? action : HAND_POINT.has(action) ? "point" : HAND_OPEN.has(action) ? "open" : "fist");
+  // Fingers on their way from the last action's hand shapes.
+  const step = state.prevAction === state.action ? HAND_STEPS : handStep(state.actionElapsedSec);
+  const handsFrom = step < HAND_STEPS
+    ? { left: evaluateHandState(state.prevAction, "left", 0, storyHands(state.prevAction, reachDir)?.left).shape, right: rightShape(state.prevAction), step }
+    : undefined;
 
   return {
     bodyOffsetY,
@@ -3480,29 +3519,14 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     headLagRot,
     bodyLagY,
     turn: effectiveTurn,
-    handR: hands ? hands.right : state.action === "thumbs_up"
-      ? "thumbs_up"
-      : state.action === "thumbs_down"
-        ? "thumbs_down"
-        : HAND_POINT.has(state.action)
-          ? "point"
-          : HAND_OPEN.has(state.action)
-            ? "open"
-            : "fist",
+    handR: rightShape(state.action),
+    ...(handsFrom ? { handsFrom } : {}),
     handL: evaluateHandState(state.action, "left", torsoTiltZ + armLRot + elbowLRot, hands?.left),
     handRState: evaluateHandState(
       state.action,
       "right",
       torsoTiltZ + armRRot + elbowRRot,
-      hands ? hands.right : state.action === "thumbs_up"
-        ? "thumbs_up"
-        : state.action === "thumbs_down"
-          ? "thumbs_down"
-          : HAND_POINT.has(state.action)
-            ? "point"
-            : HAND_OPEN.has(state.action)
-              ? "open"
-              : "fist",
+      rightShape(state.action),
     ),
   };
 }
@@ -3665,14 +3689,27 @@ export function headPoint(spec: { y?: number }, state: HeadState & { x: number; 
 /** World height of the `chair` dressing's seat top (seat box at 0.7, 0.1 thick). */
 export const CHAIR_SEAT_TOP = 0.75;
 
+/** Rig y of a standing leg's hip and knee. */
+const HIP_Y = 0.92;
+const STANDING_KNEE_Y = 0.5;
+
+/** Chair sitting: every seated action but a perch on a ledge and feet up on a desk, whose legs are drawn another way. */
+export const isChairSeated = (action: ActorAction): boolean => isSeatedAction(action) && action !== "feet_on_desk" && action !== "seated_perch";
+
+/** How far into a chair a character is: 0 standing, 1 seated, in between while sitting down or standing up. */
+export function sitAmount(state: Pick<Actor3dState, "action" | "prevAction" | "bodyBlend">): number {
+  return lerp(Number(isChairSeated(state.prevAction)), Number(isChairSeated(state.action)), clamp01(state.bodyBlend ?? 1));
+}
+
 /**
  * Seated front-facing legs, in rig units (rig y × body height ≈ world y): the thighs lie flat along the seat from the
  * hips to the knees, and the shins hang from the knees in front of the seat's front edge down to the shoes. The knee
  * is the front of the thigh and the top of the shin, not a separate round cap.
  */
-export function seatedLegLayout(bodyHeight: number, action?: string): {
-  /** Rig y of the thigh tops (on the seat). */
+export function seatedLegLayout(bodyHeight: number, action?: string, sit = 1): {
+  /** Rig y of the thighs at the hips, and at the knees. Level on the seat; the knees are lower on the way down. */
   thighY: number;
+  kneeY: number;
   /** Forward (local +z) reach of the knees from the body plane. */
   kneeZ: number;
   thighW: number;
@@ -3688,14 +3725,16 @@ export function seatedLegLayout(bodyHeight: number, action?: string): {
   // A startled sitter jerks the knees up a little off the seat.
   const lift = action === "sit_shocked" ? 0.04 : 0;
   const thighY = (CHAIR_SEAT_TOP + 0.025) / h + lift;
+  const from = (standing: number, seated: number) => lerp(standing, seated, sit);
   return {
-    thighY,
-    kneeZ: 0.36,
-    thighW: 0.2,
-    shinW: 0.165,
-    shinTop: thighY + 0.02,
+    thighY: from(HIP_Y, thighY),
+    kneeY: from(STANDING_KNEE_Y, thighY),
+    kneeZ: from(0, 0.36),
+    thighW: from(0.15, 0.2),
+    shinW: from(0.15, 0.165),
+    shinTop: from(STANDING_KNEE_Y + 0.02, thighY + 0.02),
     shinBottom: 0.1,
-    shoeY: 0.075,
-    shoeZ: 0.4,
+    shoeY: from(0.1, 0.075),
+    shoeZ: from(0, 0.4),
   };
 }

@@ -5,7 +5,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { actorKey, computeNeighborClearance, computeSocialContext, evaluateActor3d, gazeTarget, headHeight, headPoint, shouldCharacterLipSync } from "../lib/actor3d";
-import { meetPartners, nearestPartner, needsPartner } from "../lib/storyActions";
+import { meetPartners, nearestPartner, needsPartner, reactToPartners } from "../lib/storyActions";
 import { collectSceneObstacles, resolveCharacterObstacles } from "../lib/obstacles3d";
 import { activeShot, blendCameraPoses, carryShift, camera3dPose, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, objectDiveTiming, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "../lib/camera3d";
 import { ScreenMotionFx } from "../fx/ScreenMotionFx";
@@ -138,6 +138,8 @@ export type Scene3DProps = {
   postFx?: { depthOfField: boolean; dofStrength: number; bloom: boolean; bloomStrength: number; bloomThreshold?: number; practicalGlow?: number };
   /** Zoom-to-read document settings (style bible document_reveal + the caption band and top UI band). */
   docRevealStyle?: DocRevealConfig;
+  /** How strongly loose clothes and long hair sway (style bible acting.cloth_sway). */
+  clothSway?: number;
 };
 
 /** The scene with its dressing laid out physically and seated characters carried with moved furniture (layoutDressing). */
@@ -148,7 +150,7 @@ export function withResolvedDressing(scene3d: Scene3dSpec, characters: Character
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 export const Scene3D: React.FC<Scene3DProps> = ({
-  scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, postFx, docRevealStyle,
+  scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, postFx, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway,
 }) => {
   // Physical set layout: furniture never interpenetrates (or sinks into set pieces/props), and what rests on it sits on top.
   const { scene3d, characters } = useMemo(() => withResolvedDressing(authoredScene3d, authoredCharacters), [authoredScene3d, authoredCharacters]);
@@ -167,10 +169,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     ? { camera: "static", shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: 1 }
     : activeShot(scene3d, scenePct);
   const sceneObstacles = collectSceneObstacles(scene3d, scenePct, DRESSING_FOOTPRINT, WALL_DRESSING);
-  const actorStates = meetPartners(resolveCharacterObstacles(
+  const actorStates = meetPartners(reactToPartners(resolveCharacterObstacles(
     characters.map(c => evaluateActor3d(c, worldFrame, durationFrames, fps)),
     sceneObstacles,
-  ));
+  ), characters));
 
   // Zoom-to-read document beat: timeline, holder, and the holder raising it (raise-unroll).
   const docSpec = staticMode ? undefined : scene3d.docReveal;
@@ -196,10 +198,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     const endF = Math.round(sh.endPct * (durationFrames - 1));
     const states = sf === sceneFrame
       ? actorStates
-      : meetPartners(resolveCharacterObstacles(
+      : meetPartners(reactToPartners(resolveCharacterObstacles(
           characters.map(c => evaluateActor3d(c, sf, durationFrames, fps)),
           collectSceneObstacles(scene3d, durationFrames <= 1 ? 0 : Math.min(1, sf / (durationFrames - 1)), DRESSING_FOOTPRINT, WALL_DRESSING),
-        ));
+        ), characters));
     let targetPos: [number, number, number] | undefined;
     let secondaryPos: [number, number, number] | undefined;
     let target: CharacterSpec | undefined;
@@ -512,7 +514,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           const hasExplicitSideFacing = actorStates[i].facing === "left" || actorStates[i].facing === "right";
           let reachDir: -1 | 1 = actorStates[i].facing === "left" ? -1 : 1;
           const partner = needsPartner(actorStates[i].action) ? nearestPartner(i, actorStates) : -1;
-          if (partner >= 0) {
+          if (actorStates[i].partnerDir) {
+            reachDir = actorStates[i].partnerDir!;
+          } else if (partner >= 0) {
             reachDir = actorStates[partner]!.x < actorStates[i].x ? -1 : 1;
           } else if (actorStates[i].action === "carry") {
             let nearestDx: number | undefined;
@@ -547,6 +551,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               listenerEmphasisPulse={listenerEmphasisPulse}
               social={social}
               resolvedState={actorStates[i]}
+              cloth={{ strength: clothSway, indoors: Boolean(scene3d.enclosure && scene3d.enclosure.type !== "open") }}
               key={`${c.id ?? c.role}-${c.position}-${i}`}
               spec={c}
               lighting={scene3d.lighting}

@@ -56,6 +56,7 @@ export const ActorActionSchema = z.enum([
   "carry_on_head", "hammer_forge", "push_cart", "ring_bell", "handcuffed", "dragged_away", "punch", "dodge",
   "hide_under", "cough_sick", "shiver_cold", "limp", "yawn_stretch", "wake_startled", "selfie", "livestream",
   "check_watch", "cast_vote", "sit_laugh", "sit_eat", "sit_weep",
+  "take_hit", "offer_hand",
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -277,6 +278,10 @@ export const CharacterSpecSchema = z.object({
   /** Optional vertical elevation (e.g. sitting on a raised throne dais or lying atop a sarcophagus). */
   y: z.number().min(-2).max(6).optional(),
   z: z.number().min(-12).max(12).optional(),
+  /** Start as this character (same `id`) ended the previous scene: same action, expression and face effect. */
+  continues: z.boolean().optional(),
+  /** false = don't react by themselves when another character punches, hugs or greets them. */
+  react: z.boolean().optional(),
   /** Optional 3D movement waypoints across the scene. */
   choreography: z.array(ActorChoreography3dBeatSchema).max(8).optional(),
   /** Optional timed mid-scene expression/action switches (up to 6 chained micro-reactions). */

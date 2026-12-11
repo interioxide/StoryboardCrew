@@ -87,7 +87,7 @@ For every frame, `Scene3D.tsx`:
 2. **Places the characters:** works out where each one is (`evaluateActor3d`) and keeps them out of solid objects (`remotion/lib/obstacles3d.ts`).
 3. **Aims the camera:** picks the current shot (`activeShot`) and works out its position (`camera3dPose`), both in `remotion/lib/camera3d.ts`.
 4. **Draws the world:** environment, props, set pieces, animals, dressing, lights, crowd and effects.
-5. **Draws the characters:** `remotion/three/Character2D3D.tsx`, posed by `evaluateActorPose`.
+5. **Draws the characters:** `remotion/three/Character2D3D.tsx`, posed by `evaluateActorPose`. `viewWhileTurning` picks front, three-quarter, side or back; side-view art is in `remotion/three/ProfileParts.tsx` and `remotion/lib/profileShapes.ts`.
 6. **Finishes the picture:** focus blur, bloom, colour grade, callouts and vignette.
 
 ### Two rules for drawing code
@@ -103,6 +103,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 |---|---|---|
 | Character action | `ActorActionSchema` | `postureForAction` in `remotion/lib/actor3d.ts`. Sitting actions also go in `SEATED_ACTIONS` there and in the two seated lists in `src/script/checks.ts` |
 | Story action (key poses, props, two-person moves) | `ActorActionSchema` | `STORY_ACTIONS` in `remotion/lib/storyActions.ts`; props in `remotion/three/StoryProps2D.tsx`; modern ones in `ACTION_MIN_ERA` in `src/script/era.ts` |
+| Carry-over between scenes | `continues` in `CharacterSpecSchema` | `src/script/carryOver.ts` works out the state for the plan and the checks; `evaluateActor3dCore` in `remotion/lib/actor3d.ts` starts from it |
 | Facial expression | `ActorExpressionSchema` | `faceFor` and `emotionPhysics` in `remotion/lib/actor3d.ts`; script tags in `src/script/tags.ts` and `config/expressions.yaml` |
 | Face effect (sweat, tears) | `CharacterFxSchema` | `remotion/three/FaceFx3D.tsx` |
 | Clothing or held item | `CharacterAppearanceSchema` | `remotion/three/CharacterAppearanceLayers.tsx` |

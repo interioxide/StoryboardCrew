@@ -258,6 +258,19 @@ export const STORY_ACTIONS: Partial<Record<ActorAction, StoryAction>> = {
     mouth: () => soft(0.18),
     contact: true,
   },
+  offer_hand: {
+    // The elder's side of `mano_po`, in step with it.
+    base: { R: [0.48, 0.2], L: [-0.46, 0.15] },
+    keys: [
+      [0.55, { tt: -0.03, h: -0.06, R: [0.78, 0.8], L: [-0.46, 0.15] }],
+      [1.15, { tt: -0.03, h: -0.08, R: [0.68, 1.16], L: [-0.46, 0.15] }],
+      [2, { tt: -0.03, h: -0.08, R: [0.68, 1.16], L: [-0.46, 0.15] }],
+      [2.7, { h: 0.04, R: [0.66, 0.6], L: [-0.46, 0.15] }],
+      [3.2, { R: [0.46, 0.16], L: [-0.46, 0.15] }],
+    ],
+    mouth: () => soft(0.18),
+    contact: true,
+  },
   karaoke_sing: {
     loop: 2.8,
     base: { tt: 0.08, h: 0.1, hip: -0.04, R: [0.24, 1.14], L: [-0.8, 0.72] },
@@ -347,6 +360,19 @@ export const STORY_ACTIONS: Partial<Record<ActorAction, StoryAction>> = {
     ],
     mouth: () => ({ w: 0.2, h: 0.065, mood: "grit" }),
     fist: "both",
+    contact: true,
+  },
+  take_hit: {
+    // Acts toward the one who hits; the blow lands when `punch` and `shove` are at full stretch (0.72 s).
+    loop: 1.9,
+    base: { by: -0.01, R: [0.46, 0.2], L: [-0.46, 0.2], lg: [-0.06, 0.02, 0.08, -0.09] },
+    keys: [
+      [0.7, { by: -0.02, tt: 0.02, R: [0.46, 0.24], L: [-0.46, 0.2], lg: [-0.06, 0.02, 0.08, -0.09] }],
+      [0.92, { by: -0.07, tt: 0.32, h: 0.24, hip: -0.1, R: [0.66, 0.66], L: [-0.72, 0.6], lg: [-0.36, -0.12, 0.26, -0.2], eye: 1 }],
+      [1.08, { by: -0.07, tt: 0.28, h: 0.16, hip: -0.1, R: [0.62, 0.56], L: [-0.68, 0.52], lg: [-0.36, -0.12, 0.26, -0.2], eye: 1 }],
+      [1.45, { by: -0.01, R: [0.46, 0.2], L: [-0.46, 0.2], lg: [-0.06, 0.02, 0.08, -0.09] }],
+    ],
+    mouth: t => { const u = loopT(t, 1.9); return u > 0.72 && u < 1.35 ? { w: 0.2, h: 0.065, mood: "grit" } : undefined; },
     contact: true,
   },
   dodge: {
@@ -541,10 +567,10 @@ export const storyPropAmount = ease;
 
 /** How far apart two characters stand for an action that meets another person. */
 const PARTNER_GAP: Partial<Record<ActorAction, number>> = { hug: 0.72, mano_po: 1.15, punch: 1.35, interview_mic: 1.5, dragged_away: 1.5 };
-const PARTNER_REACH = 4;
+export const PARTNER_REACH = 4;
 const PARTNER_SEC = 0.6;
 
-type Placed = { x: number; y: number; z: number; action: ActorAction; prevAction: ActorAction; actionElapsedSec: number; facing: string };
+type Placed = { x: number; y: number; z: number; action: ActorAction; prevAction: ActorAction; actionElapsedSec: number; facing: string; turn?: number };
 
 /** Index of the closest other character within reach, or -1. */
 export function nearestPartner(i: number, states: ReadonlyArray<Pick<Placed, "x" | "y" | "z">>): number {
@@ -558,6 +584,74 @@ export function nearestPartner(i: number, states: ReadonlyArray<Pick<Placed, "x"
     bestDist = dist;
   }
   return best;
+}
+
+/** What a free character does when one of these is done to them. `cycle` is the action's own loop, when it isn't the reaction's. */
+export const PARTNER_REACTION: Partial<Record<ActorAction, { reaction: ActorAction; cycle?: number }>> = {
+  punch: { reaction: "take_hit" },
+  shove: { reaction: "take_hit", cycle: 1.45 },
+  hug: { reaction: "hug" },
+  handshake: { reaction: "handshake" },
+  mano_po: { reaction: "offer_hand" },
+  dragged_away: { reaction: "pulling" },
+  arrest: { reaction: "surrender" },
+  pat_shoulder: { reaction: "nod" },
+  interview_mic: { reaction: "nod" },
+};
+
+type Reacting = Placed & {
+  moveMode: string;
+  expression: string;
+  actionT: number;
+  actionBlend: number;
+  headBlend?: number;
+  bodyBlend?: number;
+  prevActionElapsedSec?: number;
+  /** Which way the character acts, when they are reacting to someone. */
+  partnerDir?: -1 | 1;
+};
+
+/**
+ * Makes a character who is only standing react to what the nearest character does to them, in time with it.
+ * Anything scripted wins: the reaction eases out before it. A reaction never sets off another.
+ */
+export function reactToPartners<T extends Reacting>(states: ReadonlyArray<T>, cast: ReadonlyArray<{ react?: boolean }>): T[] {
+  return states.map((st, i) => {
+    if (cast[i]?.react === false || st.moveMode !== "stand" || st.expression === "dead") return st;
+    const own = st.action !== "standing";
+    const changed = st.prevAction !== st.action;
+    // Easing out of a scripted action comes first; easing into one takes over from the reaction.
+    const settled = changed ? st.actionElapsedSec - STORY_BLEND_SEC : Infinity;
+    if (own ? !(changed && st.prevAction === "standing" && settled < 0) : settled < 0) return st;
+
+    for (const [j, actor] of states.entries()) {
+      if (j === i) continue;
+      const ending = PARTNER_REACTION[actor.action] === undefined && actor.prevAction !== actor.action && actor.actionElapsedSec < STORY_BLEND_SEC;
+      const done = PARTNER_REACTION[ending ? actor.prevAction : actor.action];
+      if (!done || nearestPartner(j, states) !== i) continue;
+      const sinceStart = ending ? actor.prevActionElapsedSec ?? 0 : actor.actionElapsedSec;
+      const elapsed = done.cycle ? sinceStart % done.cycle : sinceStart;
+      const partnerDir = actor.x < st.x ? -1 : 1;
+      if (own) {
+        const t = clamp(st.actionElapsedSec / STORY_BLEND_SEC, 0, 1);
+        const k = ease(t);
+        return { ...st, actionT: t, actionBlend: k, headBlend: k, bodyBlend: k, prevAction: done.reaction, prevActionElapsedSec: elapsed, partnerDir };
+      }
+      if (ending) {
+        const t = clamp(actor.actionElapsedSec / STORY_BLEND_SEC, 0, 1);
+        const k = ease(t);
+        return { ...st, prevAction: done.reaction, prevActionElapsedSec: elapsed, actionElapsedSec: actor.actionElapsedSec, actionT: t, actionBlend: k, headBlend: k, bodyBlend: k, partnerDir };
+      }
+      const actorChanged = actor.prevAction !== actor.action;
+      const t = !actorChanged && !changed ? 1 : clamp(Math.min(actorChanged ? sinceStart : Infinity, settled) / STORY_BLEND_SEC, 0, 1);
+      const k = ease(t);
+      return {
+        ...st, action: done.reaction, prevAction: t >= 1 && !actorChanged ? done.reaction : "standing", actionElapsedSec: elapsed, prevActionElapsedSec: st.actionElapsedSec,
+        actionT: t, actionBlend: k, headBlend: k, bodyBlend: k, partnerDir,
+      };
+    }
+    return st;
+  });
 }
 
 /** True for actions that meet another character. */
@@ -585,6 +679,7 @@ export function meetPartners<T extends Placed>(states: ReadonlyArray<T>): T[] {
     const from = gapWas === undefined ? ([st.x, st.z] as Point) : placeFor(gapWas, st.prevAction);
     const to = gapNow === undefined ? ([st.x, st.z] as Point) : placeFor(gapNow, st.action);
     const facing = gapNow === undefined || st.facing === "back" ? st.facing : side === -1 ? "right" : "left";
-    return { ...st, facing: facing as T["facing"], x: from[0] + (to[0] - from[0]) * into, z: from[1] + (to[1] - from[1]) * into };
+    const turn = facing === st.facing || facing === "front" ? st.turn : (st.turn ?? 0) * (1 - into) + (facing === "right" ? 0.4 : -0.4) * into;
+    return { ...st, facing: facing as T["facing"], ...(turn !== undefined ? { turn } : {}), x: from[0] + (to[0] - from[0]) * into, z: from[1] + (to[1] - from[1]) * into };
   });
 }

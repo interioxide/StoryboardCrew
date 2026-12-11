@@ -147,6 +147,14 @@ In addition to standing actions, characters at desks, computers, tables, classro
 
 Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `ride_moto`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`, `big_laugh`). `big_laugh` is a full-body belly laugh with a 2.8 s cycle (head back holding the belly, then doubled over slapping a knee) and its own laughing face, for standing characters.
 
+### Carrying a character's state into the next scene (`continues`)
+
+Set `"continues": true` on a character whose `id` was also in the previous scene. They start with the action, expression and face effect they ended that scene with, so someone crying is still crying after the cut and someone who fell is still down.
+
+- Any action, expression or `fx` you set replaces the carried one, easing in from it. `standing` and `neutral` count as not set; to recover, add a reaction to them.
+- Position, clothing and props don't carry over.
+- Validation fails if the character wasn't in the previous scene, and warns after `memory_fade` or `time_sweep`.
+
 ### Story actions
 
 Full-body acting with its own legs, face and props. Each one eases in, loops without a seam, and eases out.
@@ -162,6 +170,19 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 | Seated | `sit_laugh`, `sit_eat`, `sit_weep` |
 
 - `hug`, `mano_po`, `punch`, `interview_mic` and `dragged_away` need a second character within 4 units; the actor moves to the right distance by itself. A lone character gets a warning.
+- The other person reacts by themselves if they are only `standing`:
+
+  | Done to them | They |
+  |---|---|
+  | `punch`, `shove` | `take_hit` |
+  | `hug` | `hug` back |
+  | `handshake` | `handshake` |
+  | `mano_po` | `offer_hand` |
+  | `dragged_away` | `pulling` |
+  | `arrest` | `surrender` |
+  | `pat_shoulder`, `interview_mic` | `nod` |
+
+  Any action you script for them wins, and `"react": false` turns it off. You get a warning when no one can react.
 - A held `prop`, `weaponOrProp` or `offhand` replaces the action's own hand prop.
 - Actions with modern props (`selfie`, `karaoke_sing`, `check_watch` and so on) fail validation in scenes set before their era.
 

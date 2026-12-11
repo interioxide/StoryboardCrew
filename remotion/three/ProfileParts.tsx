@@ -1,0 +1,194 @@
+import React, { useContext, useMemo } from "react";
+import * as THREE from "three";
+import { HEAD_OUTLINES, outline, SIDE_FACE, SIDE_FACIAL_HAIR, SIDE_HATS, sideHair, sideTorso, type ProfileMode, type Pt } from "../lib/profileShapes";
+import { Flat2DPart, INK, OUTLINE_PAD, OUTLINE_Z, ShadingContext, type TorsoVariant } from "./CharacterAppearanceLayers";
+
+/** An even-width ink line around an outline. */
+function inkGeometry(pts: Pt[], pad: number): THREE.BufferGeometry {
+  const n = pts.length;
+  const area = pts.reduce((a, [x, y], i) => a + x * pts[(i + 1) % n]![1] - pts[(i + 1) % n]![0] * y, 0);
+  const out = area > 0 ? 1 : -1;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  pts.forEach(([x, y], i) => {
+    const [ax, ay] = pts[(i + n - 1) % n]!;
+    const [bx, by] = pts[(i + 1) % n]!;
+    const l = Math.hypot(bx - ax, by - ay) || 1;
+    pos.push(x, y, 0, x + (out * (by - ay) * pad) / l, y - (out * (bx - ax) * pad) / l, 0);
+    const j = (i + 1) % n;
+    idx.push(i * 2, i * 2 + 1, j * 2, i * 2 + 1, j * 2 + 1, j * 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** A filled shape with a bold, even ink outline. `pts` must keep its identity between renders. */
+export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [number, number, number]; ink?: number; castShadow?: boolean }> = ({ pts, color, position = [0, 0, 0], ink = OUTLINE_PAD, castShadow = false }) => {
+  const shading = useContext(ShadingContext);
+  const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
+  const geo = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), [pts]);
+  const inkGeo = useMemo(() => (ink > 0 ? inkGeometry(pts, ink) : null), [pts, ink]);
+  return (
+    <group position={position}>
+      {inkGeo && (
+        <mesh geometry={inkGeo} position={[0, 0, OUTLINE_Z]}>
+          <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
+        </mesh>
+      )}
+      <mesh geometry={geo} castShadow={castShadow}>
+        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} metalness={0.02} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+      </mesh>
+    </group>
+  );
+};
+
+/** A part given as a few points, smoothed. */
+export const Smooth: React.FC<{ points: Pt[]; color: string; z?: number; ink?: number }> = ({ points, color, z = 0, ink }) => {
+  const key = JSON.stringify(points);
+  const pts = useMemo(() => outline(points), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <OutlinePart pts={pts} color={color} position={[0, 0, z]} {...(ink !== undefined ? { ink } : {})} />;
+};
+
+/** Head silhouette and ear, facing right. */
+export const ProfileHead: React.FC<{ mode: ProfileMode; skin: string; earShade: string; rimColor: string; rimX: number; earZ: number }> = ({ mode, skin, earShade, rimColor, rimX, earZ }) => (
+  <>
+    {mode === "side" ? (
+      <group position={[SIDE_FACE.ear[0], SIDE_FACE.ear[1], earZ]}>
+        <Flat2DPart w={0.11} h={0.16} r={0.055} color={skin} outlinePad={0.026} castShadow={false} />
+        <Flat2DPart w={0.03} h={0.07} r={0.015} color={earShade} outline={false} castShadow={false} position={[0.008, 0, 0.005]} />
+      </group>
+    ) : (
+      <Flat2DPart w={0.13} h={0.2} r={0.065} color={skin} position={[-0.4, 0.41, -0.014]} />
+    )}
+    <OutlinePart pts={HEAD_OUTLINES[mode]} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
+    <OutlinePart pts={HEAD_OUTLINES[mode]} color={skin} castShadow />
+  </>
+);
+
+/** A nose turned to the right, drawn as a single ink line. */
+const NOSE = new THREE.CatmullRomCurve3([[0, 0.42], [0.03, 0.38], [0.075, 0.325], [0.06, 0.3], [0.01, 0.3]].map(([x, y]) => new THREE.Vector3(x!, y!, 0)));
+export const ThreeQuarterNose: React.FC = () => {
+  const geo = useMemo(() => new THREE.TubeGeometry(NOSE, 20, 0.0105, 5), []);
+  return (
+    <mesh geometry={geo} scale={[1, 1, 0.1]} position={[0.02, 0, 0.016]}>
+      <meshBasicMaterial color={INK} />
+    </mesh>
+  );
+};
+
+/** Hair from the side, facing right (head units). */
+export const SideHairPart: React.FC<{ style: string; len?: number; color: string; underHat?: boolean }> = ({ style, len = 1, color, underHat = false }) => {
+  const hair = sideHair(style, len, underHat);
+  if (!hair) return null;
+  return (
+    <group position={[0, 0, 0.024]}>
+      {hair.back && <Smooth points={hair.back} color={color} z={-0.01} />}
+      {hair.bun && (
+        <>
+          <Flat2DPart w={hair.bun.w} h={hair.bun.h} r={Math.min(hair.bun.w, hair.bun.h) / 2} color={color} castShadow={false} position={[hair.bun.x, hair.bun.y, -0.016]} />
+          {hair.bun.band && <Flat2DPart w={hair.bun.w * 0.8} h={0.05} r={0.02} color={hair.bun.band} outline={false} castShadow={false} position={[hair.bun.x * 0.9, hair.bun.y - hair.bun.h / 2, 0.012]} rotationZ={hair.bun.x < -0.2 ? 0.6 : 0} />}
+        </>
+      )}
+      <Smooth points={hair.cap} color={color} z={0.002} />
+      {hair.fringe && <Smooth points={hair.fringe} color={color} z={0.014} />}
+      {(style === "braid" || style === "side-braid") && [0.05, -0.08, -0.21, -0.34].map((y, i) => (
+        <Flat2DPart key={y} w={0.13} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[-0.38, y * len, 0.004]} rotationZ={i % 2 ? -0.4 : 0.4} />
+      ))}
+    </group>
+  );
+};
+
+/** Beard or mustache from the side, facing right (head units). */
+export const SideFacialHair: React.FC<{ style: string; color: string; dark: string; stubble: string }> = ({ style, color, dark, stubble }) => {
+  if (style === "stubble") return <group position={[0, 0, 0.007]}><Smooth points={SIDE_FACIAL_HAIR.stubble} color={stubble} ink={0} /></group>;
+  const full = style === "beard" || style === "full-beard";
+  return (
+    <group position={[0, 0, 0.014]}>
+      {full && <Smooth points={style === "beard" ? SIDE_FACIAL_HAIR.beard : SIDE_FACIAL_HAIR.full} color={color} ink={0.016} />}
+      {style === "goatee" && <Smooth points={SIDE_FACIAL_HAIR.goatee} color={color} ink={0.016} />}
+      {style === "long-beard" && <Smooth points={SIDE_FACIAL_HAIR.long} color={color} ink={0.02} />}
+      <Smooth points={SIDE_FACIAL_HAIR.mustache} color={full ? dark : color} z={0.004} ink={0.016} />
+    </group>
+  );
+};
+
+/** Hats with a front and a back, from the side, facing right (head units). Returns null for hats that look the same all round. */
+export function sideHat(style: string, color: string, trim: string, crest: string): React.ReactNode | null {
+  switch (style) {
+    case "cap":
+      return (
+        <>
+          <Smooth points={SIDE_HATS.capBill} color={color} />
+          <Smooth points={SIDE_HATS.capDome} color={color} z={0.005} />
+          <Flat2DPart w={0.07} h={0.05} r={0.025} color={trim} castShadow={false} position={[-0.05, 1.04, 0.004]} />
+        </>
+      );
+    case "hood":
+    case "headscarf":
+    case "hijab":
+      return (
+        <>
+          <Smooth points={SIDE_HATS.hood} color={color} />
+          {style !== "hood" && <Flat2DPart w={0.3} h={0.03} r={0.015} color={trim} outline={false} castShadow={false} position={[0.14, 0.76, 0.006]} rotationZ={0.45} />}
+        </>
+      );
+    case "visor-helmet":
+      return (
+        <>
+          <Flat2DPart w={0.98} h={0.62} r={0.3} color={color} position={[-0.04, 0.74, 0.004]} />
+          <Flat2DPart w={0.46} h={0.24} r={0.1} color={trim} position={[0.22, 0.54, 0.016]} />
+        </>
+      );
+    case "cyber-visor":
+      return (
+        <>
+          <Flat2DPart w={0.4} h={0.05} r={0.02} color={trim} outline={false} castShadow={false} position={[-0.1, 0.47, 0.01]} />
+          <Flat2DPart w={0.32} h={0.16} r={0.06} color={trim} position={[0.23, 0.46, 0.02]} />
+        </>
+      );
+    case "kabuto":
+      return (
+        <>
+          <Smooth points={SIDE_HATS.neckGuard} color={color} z={-0.01} />
+          <Smooth points={SIDE_HATS.capDome} color={color} />
+          <Flat2DPart w={0.36} h={0.09} r={0.04} color={color} position={[0.34, 0.71, 0.008]} rotationZ={-0.1} />
+          <Flat2DPart w={0.16} h={0.2} r={0.06} color={color} position={[0.02, 0.66, 0.012]} />
+          <Flat2DPart w={0.07} h={0.07} r={0.035} color={trim} outline={false} position={[0.02, 0.66, 0.016]} />
+          <Flat2DPart w={0.07} h={0.46} r={0.035} color={trim} position={[0.44, 0.98, 0.004]} rotationZ={-0.2} />
+        </>
+      );
+    case "turban":
+      return (
+        <>
+          <Flat2DPart w={0.94} h={0.38} r={0.19} color={color} position={[-0.02, 0.92, 0]} />
+          <Flat2DPart w={0.86} h={0.16} r={0.08} color={color} position={[-0.04, 0.86, 0.005]} rotationZ={0.2} />
+          <Flat2DPart w={0.07} h={0.3} r={0.035} color={crest} position={[0.38, 1.08, 0.004]} rotationZ={-0.1} />
+          <Flat2DPart w={0.1} h={0.16} r={0.05} color={trim} position={[0.38, 0.92, 0.014]} />
+        </>
+      );
+    case "putong":
+    case "headband":
+      return (
+        <>
+          <Flat2DPart w={0.1} h={style === "putong" ? 0.34 : 0.24} r={0.04} color={color} position={[-0.5, 0.62, -0.006]} rotationZ={-0.3} />
+          <Flat2DPart w={0.88} h={style === "putong" ? 0.2 : 0.12} r={0.06} color={color} position={[-0.04, 0.78, 0.006]} rotationZ={0.04} />
+          <Flat2DPart w={0.86} h={0.04} r={0.015} color={trim} outline={false} position={[-0.04, 0.78, 0.01]} rotationZ={0.04} />
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Torso from the side, facing right. */
+export const SideTorsoPart: React.FC<{ torsoW: number; variant: TorsoVariant; color: string; rimColor: string; rimX: number }> = ({ torsoW, variant, color, rimColor, rimX }) => {
+  const pts = useMemo(() => sideTorso(torsoW, variant), [torsoW, variant]);
+  return (
+    <>
+      <OutlinePart pts={pts} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
+      <OutlinePart pts={pts} color={color} castShadow />
+    </>
+  );
+};

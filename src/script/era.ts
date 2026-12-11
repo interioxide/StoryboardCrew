@@ -1,3 +1,4 @@
+import { withCarriedState } from "./carryOver.js";
 import type { CharacterSpec, DressingKind, PracticalLightSpec, Prop3dSpec, Scene3dSpec, SceneEra, ScriptJson } from "./scriptJson.js";
 
 /** Chronological ordering of eras for range comparisons. */
@@ -268,7 +269,8 @@ const RIVER_CUE_RE = /\b(river|tiber|nile|thames|danube|seine|rhine)\b/i;
  * practical lights, character attire, and time-of-day lighting match the
  * historical era and time described by the script.
  */
-export function checkEraAndTime(script: ScriptJson): string[] {
+export function checkEraAndTime(source: ScriptJson): string[] {
+  const script = withCarriedState(source);
   const errs: string[] = [];
 
   // Infer a video-wide historical anchor from the topic + all scenes.

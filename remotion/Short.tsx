@@ -103,6 +103,7 @@ const SceneView: React.FC<{
             bloomThreshold: bible.render_flags.bloom_threshold ?? 0.97,
             practicalGlow: bible.render_flags.practical_glow ?? 0.3,
           }}
+          clothSway={(bible.acting ?? DEFAULT_STYLE_BIBLE.acting).cloth_sway}
           docRevealStyle={{
             ...(bible.document_reveal ?? DEFAULT_STYLE_BIBLE.document_reveal),
             captionTopPct: layout.captions.top / height,

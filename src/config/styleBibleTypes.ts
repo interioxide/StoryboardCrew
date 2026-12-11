@@ -104,6 +104,10 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     /** Never-still frame: every 3D shot creeps toward its subject by at least this % of the distance per second. 0 = off. */
     min_drift_pct_per_s: z.number().min(0).max(10).default(2.5),
   }),
+  acting: z.object({
+    /** How strongly loose clothes and long hair sway. 1 = normal, 0 = off. */
+    cloth_sway: z.number().min(0).max(2).default(1),
+  }).prefault({}),
   /** Zoom-to-read document beat (scene3d.docReveal): size, placement and timing of the read pose. */
   document_reveal: z.object({
     /** Fraction of the frame width the document fills at the read pose. */

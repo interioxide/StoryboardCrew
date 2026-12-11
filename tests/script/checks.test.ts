@@ -674,3 +674,18 @@ test("checkScriptJson rejects overlapping 3D flag cloths and accepts spaced flag
   };
   expect(checkScriptJson(spaced, flagCtx).some((e: string) => /flag props .* overlap/i.test(e))).toBe(false);
 });
+
+test("an action on someone warns when no one can react", () => {
+  const warn = (other: object) => {
+    const j = okJson();
+    j.scenes[1].scene3d = { props: [] };
+    delete j.scenes[1].geoMap;
+    j.scenes[1].characters = [{ id: "a", role: "citizen", x: 0, action: "punch" }, { id: "b", role: "citizen", x: 1.4, ...other }];
+    return sceneWarnings(j).filter(w => /no one reacts/.test(w));
+  };
+  expect(warn({ action: "sit_idle" })).toHaveLength(1);
+  expect(warn({ x: 6 })).toHaveLength(1);
+  expect(warn({})).toEqual([]);
+  expect(warn({ action: "dodge" })).toEqual([]);
+  expect(warn({ action: "sit_idle", react: false })).toEqual([]);
+});

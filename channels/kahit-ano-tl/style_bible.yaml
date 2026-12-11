@@ -48,6 +48,9 @@ alive_layer:
   max_static_s: 1.0
   secondary_lag_frames: 3
 
+acting:
+  cloth_sway: 1 # loose clothes and long hair: 1 = normal, 0 = off
+
 camera:
   max_shakes_or_whips_per_10s: 1 # real impacts only
   emphasis_punch: true # subtle RicksClips-style lens zoom-punch on stressed words

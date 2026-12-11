@@ -1,5 +1,6 @@
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
+import { carryOverCharacters, expandGroupReactions } from "../script/carryOver.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
@@ -62,31 +63,6 @@ function revealFrames(template: string, props: Record<string, unknown>, audioFra
 /** The whole render, decided up front. Pure: same inputs, same plan. */
 /** Lead so a word-timed reaction's anticipation reads before the word lands. */
 const REACTION_LEAD_FRAMES = 4;
-
-/**
- * Adds each scene-wide group reaction to every targeted character's own reactions (sorted by word, max 6 each):
- * "extras" skips characters with `speaking: true`; "all" includes them.
- */
-export function expandGroupReactions(
-  characters: CharacterSpec[],
-  groups: { atWord: number; who?: "extras" | "all"; action?: CharacterSpec["action"]; expression?: CharacterSpec["expression"]; fx?: CharacterSpec["fx"]; lookAt?: CharacterSpec["lookAt"] }[] | undefined,
-): CharacterSpec[] {
-  if (!groups?.length) return characters;
-  return characters.map(c => {
-    const mine = groups.filter(g => (g.who ?? "extras") === "all" || !c.speaking);
-    if (!mine.length) return c;
-    const added = mine.map(g => ({
-      atWord: g.atWord,
-      ...(g.action ? { action: g.action } : {}),
-      ...(g.expression ? { expression: g.expression } : {}),
-      ...(g.fx ? { fx: g.fx } : {}),
-      ...(g.lookAt ? { lookAt: g.lookAt } : {}),
-    }));
-    const own = c.reactions ?? [];
-    // Keep the character's own beats first when over the cap (the renderer orders beats by time).
-    return { ...c, reactions: [...own, ...added].slice(0, 6) as CharacterSpec["reactions"] };
-  });
-}
 
 /** Resolves every reaction's `atWord` to `atPct` (4 frames before the word's start); atPct beats pass through. */
 export function resolveReactionTimes(
@@ -338,6 +314,14 @@ export function buildPlan(
   const sfx: RenderPlan["sfx"] = [];
   const rawCamEvents: { sceneId: string; frame: number; move: NonNullable<ScenePlan["camera"]>["move"] }[] = [];
 
+  // Characters marked `continues` pick up how they ended the previous scene.
+  const cast = carryOverCharacters(script.scenes.map((s, i) => {
+    const { audioSeconds, words } = sceneAudio[i]!;
+    const durationFrames = frames(audioSeconds + tails[i]!);
+    const characters = resolveReactionTimes(expandGroupReactions(s.characters ?? [], s.groupReactions), words, durationFrames, FORMAT.fps);
+    return { characters: giveDocumentToHolder(characters, s.scene3d?.docReveal), durationSec: durationFrames / FORMAT.fps };
+  }));
+
   const scenes: ScenePlan[] = script.scenes.map((s, i) => {
     const a = sceneAudio[i]!;
     const durationFrames = frames(a.audioSeconds + tails[i]!);
@@ -369,10 +353,7 @@ export function buildPlan(
           script.hook.text,
         ),
       } : {}),
-      characters: giveDocumentToHolder(
-        resolveReactionTimes(expandGroupReactions(s.characters ?? [], s.groupReactions), a.words, durationFrames, FORMAT.fps),
-        s.scene3d?.docReveal,
-      ),
+      characters: cast[i]!,
       ...(s.camera ? { camera: s.camera } : {}),
       ...((s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),

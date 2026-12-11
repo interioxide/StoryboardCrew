@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { evaluateActor3d, evaluateActorPose, resolveCharacterProfileLayout } from "../../remotion/lib/actor3d.js";
-import { meetPartners, STORY_ACTIONS, storyPose } from "../../remotion/lib/storyActions.js";
+import { meetPartners, PARTNER_REACTION, reactToPartners, STORY_ACTIONS, storyPose } from "../../remotion/lib/storyActions.js";
 import { type ActorAction, ActorActionSchema, CharacterSpecSchema } from "../../src/script/scriptJson.js";
 
 const ACTIONS = Object.keys(STORY_ACTIONS) as ActorAction[];
@@ -12,7 +12,7 @@ const hands = (p: Arms) => [hand(-0.38, p.armLRot, p.elbowLRot), hand(0.38, p.ar
 const moved = (a: Arms, b: Arms) => Math.max(...hands(a).map((h, i) => Math.hypot(h[0] - hands(b)[i]![0], h[1] - hands(b)[i]![1])));
 
 test("every story action is a valid action", () => {
-  expect(ACTIONS).toHaveLength(37);
+  expect(ACTIONS).toHaveLength(39);
   for (const a of ACTIONS) expect(ActorActionSchema.safeParse(a).success, a).toBe(true);
 });
 
@@ -78,4 +78,52 @@ test("huggers meet in the middle without jumping, and a lone hugger stays put", 
 
 test("crawling is drawn from the side", () => {
   expect(resolveCharacterProfileLayout("right", "stand", "crawl").mode).toBe("side");
+});
+
+const cast = (a: object, b: object) => [{ x: -1, ...a }, { x: 0.7, ...b }].map(c => CharacterSpecSchema.parse({ role: "citizen", z: 1, ...c }));
+const at = (c: ReturnType<typeof cast>, f: number) => reactToPartners(c.map(s => evaluateActor3d(s, f, 300, FPS)), c);
+
+test("each two-person action sets off its reaction in a free character, toward the actor", () => {
+  for (const [action, { reaction }] of Object.entries(PARTNER_REACTION)) {
+    expect(at(cast({ action }, {}), 60)[1], action).toMatchObject({ action: reaction, partnerDir: -1 });
+    expect(at(cast({}, { action }), 60)[0], action).toMatchObject({ action: reaction, partnerDir: 1 });
+  }
+});
+
+test("scripted, busy, distant and opted-out characters don't react", () => {
+  const same = (a: object, b: object) => expect(at(cast(a, b), 60)[1]!.action).toBe(evaluateActor3d(cast(a, b)[1]!, 60, 300, FPS).action);
+  same({ action: "punch" }, { action: "dodge" });
+  same({ action: "punch" }, { react: false });
+  same({ action: "punch" }, { action: "sit_idle" });
+  same({ action: "punch" }, { action: "lying" });
+  same({ action: "punch" }, { expression: "dead" });
+  same({ action: "punch" }, { x: 5 });
+  same({ action: "punch" }, { choreography: [{ atPct: 0, x: 0.7, z: 1 }, { atPct: 1, x: 2.5, z: 1 }] });
+  // Only the nearest one reacts, and a reaction doesn't set off another.
+  const three = [...cast({ action: "hug" }, {}), CharacterSpecSchema.parse({ role: "citizen", x: 2, z: 1 })];
+  expect(reactToPartners(three.map(s => evaluateActor3d(s, 60, 300, FPS)), three).map(s => s.action)).toEqual(["hug", "hug", "standing"]);
+});
+
+test.each(["punch", "shove"])("the recoil follows a %s landing within 0.1 s", action => {
+  const lean = (sec: number) => {
+    const st = at(cast({ action }, {}), Math.round(sec * FPS))[1]!;
+    return Math.abs(evaluateActorPose(st, sec, false, undefined, -1).torsoTiltZ);
+  };
+  expect(lean(0.6)).toBeLessThan(0.1);
+  expect(lean(0.9)).toBeGreaterThan(0.2);
+});
+
+test.each(Object.keys(PARTNER_REACTION))("reacting to %s starts, stops and gives way smoothly", action => {
+  const actor = { action: "standing", reactions: [{ atPct: 0.1, action }, { atPct: 0.6, action: "standing" }, { atPct: 0.75, action }] };
+  const c = cast(actor, { reactions: [{ atPct: 0.9, action: "wave" }] });
+  let prev: ReturnType<typeof evaluateActorPose> | undefined;
+  const seen = new Set<string>();
+  for (let f = 0; f < 300; f++) {
+    const st = at(c, f)[1]!;
+    seen.add(st.action);
+    const pose = evaluateActorPose(st, f / FPS, false, undefined, -1, undefined, { actorId: "a" });
+    if (prev) expect(moved(prev, pose), `frame ${f}`).toBeLessThan(0.3);
+    prev = pose;
+  }
+  expect(seen).toEqual(new Set(["standing", PARTNER_REACTION[action as ActorAction]!.reaction, "wave"]));
 });

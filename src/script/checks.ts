@@ -11,7 +11,9 @@ import { parseTaggedNarration } from "./tags.js";
 import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac } from "../../remotion/lib/docReveal.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
-import { SLOT_X } from "../../remotion/lib/actor3d.js";
+import { continuityErrors, withCarriedState } from "./carryOver.js";
+import { SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
+import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
 import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
 import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
@@ -343,7 +345,7 @@ export function checkScriptJson(
   const parsed = ScriptJsonSchema.safeParse(j);
   if (!parsed.success)
     return parsed.error.issues.map(i => `script.json: ${i.path.join(".") || "(root)"}: ${i.message}`);
-  const d = parsed.data;
+  const d = withCarriedState(parsed.data);
   const { channel: c, templates, scriptMd: md } = ctx;
   const effectiveMode: VideoMode = d.mode ?? ctx.mode ?? "documentary";
   const isFiction = effectiveMode === "fiction";
@@ -478,6 +480,7 @@ export function checkScriptJson(
 
   // era & time-of-day consistency (environments, props, dressing, practicals, character attire, lighting)
   errs.push(...checkEraAndTime(d));
+  errs.push(...continuityErrors(d.scenes));
 
   // frozen narration
   const fromScenes = norm(d.scenes.map(s => s.narration).join(" "));
@@ -836,6 +839,8 @@ export const EMOTIONAL_TRANSITIONS = new Map([
   ["time_sweep", "years passing or a long wait"],
   ["glitch_tear", "a digital scandal, hack or false image"],
 ]);
+/** Transitions that say time has passed, so a character's state should not carry over. */
+const TIME_JUMP_TRANSITIONS = new Set(["memory_fade", "time_sweep"]);
 /** Defaults matching style_bible.yaml pacing / camera (used when validate passes no style bible). */
 const DEFAULT_SHOT_PACING = { shot_avg_s: [2.5, 3.5] as [number, number], shot_max_s: 13, max_soft_transitions: 2 };
 const DEFAULT_CAMERA_RULES = {
@@ -848,6 +853,14 @@ const ORBIT_CAMERAS = new Set([
   "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "arc-push", "spiral-crane", "drone-orbit",
 ]);
 const MIN_ORBIT_CHAR_GAP = 2.4;
+const spotX = (c: CharacterSpec) => c.x ?? SLOT_X[c.position];
+const spotZ = (c: CharacterSpec) => c.z ?? 2.2;
+/** Reacts by themselves, acts something scripted in answer, or is deliberately left out of it. */
+const canRespond = (c: CharacterSpec) => {
+  if (c.react === false || c.reactions?.some(r => r.action)) return true;
+  const helpless = c.expression === "dead" || c.action === "lying" || c.action === "sleeping" || c.action === "carried" || SEATED_ACTIONS.has(c.action);
+  return !helpless && !c.choreography?.length;
+};
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
 export function sceneWarnings(
@@ -872,7 +885,10 @@ export function sceneWarnings(
   const moveKinds = new Set<string>();
   const softTransitions: string[] = [];
   const emotionalTransitions: string[] = [];
-  for (const s of parsed.data.scenes) {
+  for (const s of withCarriedState(parsed.data).scenes) {
+    const carried = s.characters?.find(c => c.continues);
+    if (carried && s.transition && TIME_JUMP_TRANSITIONS.has(s.transition))
+      out.push(`scene ${s.id}: "${carried.id ?? carried.role}" continues from the previous scene, but ${s.transition} marks a jump in time; drop continues or use another transition`);
     if (s.role !== "outro" && s.transition && SHOWY_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
     const feeling = s.transition && EMOTIONAL_TRANSITIONS.get(s.transition);
     if (s.transition && feeling) {
@@ -944,6 +960,10 @@ export function sceneWarnings(
         const meets = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a === "hug" || a === "mano_po" || a === "punch" || a === "interview_mic" || a === "dragged_away");
         if (meets && chars.length < 2)
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" uses "${meets}" with no one else in the scene; add the other person`);
+        const done = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a && PARTNER_REACTION[a]);
+        const others = chars.filter(o => o !== ch);
+        if (done && others.length > 0 && !others.some(o => Math.hypot(spotX(o) - spotX(ch), spotZ(o) - spotZ(ch)) <= PARTNER_REACH && canRespond(o)))
+          out.push(`scene ${s.id}: "${ch.id ?? ch.role}" uses "${done}" but no one reacts (everyone else is busy or more than ${PARTNER_REACH} units away); script a reaction or move someone closer`);
       }
       for (const ch of chars)
         if ((ch.action === "lying" || ch.action === "sleeping") && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))

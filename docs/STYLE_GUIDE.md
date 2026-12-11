@@ -24,6 +24,7 @@ Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/
 - **Timing Rhythm (`timing_frames`, at 30 fps = `canvas.fps`; older bibles with `timing_frames_at_24fps` still load as 24 fps):**
   - Anticipation: `4–8f` · Action: `3–8f` · Overshoot/settle: `5–10f` · Text pop: `9f` (`0 → 110% → 100%`) · Transitions: `≤ 12f`.
 - **Alive Layer:** When characters appear, blinks (`2–5s` + 15% double blink), breathing (`1.5% / 3.5s`), eye darts (`1.5–4s`), moving holds (`max_static_s = 1.0s`), and 2–3 frame secondary-chain lag are always on unless `[freeze]`.
+- **Clothes and hair (`acting.cloth_sway`):** skirts, robes, capes, aprons, scarves and long hair trail the character's movement, with a light breeze when the scene has no enclosure. `1` = normal, `0` = off.
 
 ## 4. Pacing & Camera
 - Visual change every **1.5–3.0 s** (cut, camera move, reveal, or caption beat).

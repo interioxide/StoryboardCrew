@@ -1,3 +1,4 @@
+import type { PlannedCharacter } from "../script/carryOver.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
 
@@ -61,7 +62,7 @@ export type ScenePlan = {
   /** Optional Three.js 3D environment + 2D articulated characters scene. */
   scene3d?: Scene3dSpec;
   /** Optional 2D human characters cast in this scene (rendered as 2D Three.js rigs inside scene3d or 2D cast). */
-  characters: CharacterSpec[];
+  characters: PlannedCharacter[];
   /** Optional 2D camera shot/move spec (rate-limited for shake/whip_pan). */
   camera?: { shot: "ECU" | "CU" | "MS" | "WIDE"; move: "static" | "push_in" | "pull_out" | "zoom_punch" | "whip_pan" | "shake" | "dutch_tilt"; focusX?: number; focusY?: number; tiltDeg?: number };
   /** Optional transition capped at transition_max frames. */
@@ -137,7 +138,7 @@ export type RenderPlan = {
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
   heroGeoMap?: GeoMapSpec;
-  heroScene3d?: { scene3d: Scene3dSpec; characters: CharacterSpec[]; bgColor: string };
+  heroScene3d?: { scene3d: Scene3dSpec; characters: PlannedCharacter[]; bgColor: string };
   tightenedPercent: number;
 };
 
