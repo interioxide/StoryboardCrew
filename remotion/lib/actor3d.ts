@@ -619,6 +619,61 @@ export function billboardYaw(
   return Math.atan2(dx, dz);
 }
 
+/**
+ * Eased 0..1 travel along one waypoint leg. `from` and `to` are the speeds at its ends, as multiples of the leg's
+ * average (0 and 0 = start and stop, like smoothstep); past 3 the curve would overshoot.
+ */
+const legEase = (t: number, from: number, to: number) => {
+  const a = Math.max(0, Math.min(3, from)), b = Math.max(0, Math.min(3, to));
+  return a * (t * t * t - 2 * t * t + t) + t * t * (3 - 2 * t) + b * (t * t * t - t * t);
+};
+
+/** Ways of moving that run through a scene change. */
+export const TRAVEL_MODES = new Set<Actor3dState["moveMode"]>(["walk", "sprint", "hop", "swim"]);
+/** A last waypoint this late in the scene is still being walked to as it ends. */
+const FLOW_AT_PCT = 0.97;
+/** Seconds to pick up or lose speed after a scene change. */
+const SPEED_CHANGE_SEC = 0.5;
+/** Where a character with no directions stops: x, farthest and nearest z. */
+export const STAGE_EDGE = { x: 11, back: -9, front: 4.5 };
+const RUN_SPEED: Partial<Record<ActorAction, number>> = { running: 2.5, run_panic: 3.2 };
+
+/** A character still walking from the last scene with no waypoints: on the same way until told otherwise or at the edge of the stage. */
+function keepGoing(spec: PlannedCharacter, startX: number, startZ: number, tSec: number, endSec: number) {
+  const { vx, vz, mode } = spec.carry!.move!;
+  const speed = Math.hypot(vx, vz) || 1;
+  const dx = vx / speed, dz = vz / speed;
+  const was = spec.carry!.action;
+  // A new action that isn't running stops them when it begins.
+  const stops = (a: ActorAction | undefined) => a !== undefined && !RUN_SPEED[a] && (a !== was || a === "standing");
+  const stopSec = spec.action !== "standing" && stops(spec.action) ? 0
+    : Math.min(Infinity, ...(spec.reactions ?? []).filter(b => stops(b.action)).map(b => (b.atPct ?? 0) * endSec));
+  const goal = spec.action !== was ? RUN_SPEED[spec.action] ?? speed : speed;
+  const run = (t: number) => {
+    const u = Math.max(0, Math.min(SPEED_CHANGE_SEC, t));
+    return speed * t + (goal - speed) * ((u * u) / (2 * SPEED_CHANGE_SEC) + Math.max(0, t - SPEED_CHANGE_SEC));
+  };
+  let d = run(Math.min(tSec, stopSec));
+  let moving = true;
+  if (tSec > stopSec) {
+    const u = Math.min(tSec - stopSec, SPEED_CHANGE_SEC);
+    const at = speed + (goal - speed) * Math.min(1, stopSec / SPEED_CHANGE_SEC);
+    d += at * (u - (u * u) / (2 * SPEED_CHANGE_SEC));
+    moving = u < SPEED_CHANGE_SEC;
+  }
+  const room = Math.min(
+    dx > 1e-6 ? (STAGE_EDGE.x - startX) / dx : dx < -1e-6 ? (-STAGE_EDGE.x - startX) / dx : Infinity,
+    dz > 1e-6 ? (STAGE_EDGE.front - startZ) / dz : dz < -1e-6 ? (STAGE_EDGE.back - startZ) / dz : Infinity,
+  );
+  const slow = Math.min(speed * 0.5, Math.max(0, room) / 2);
+  if (d > room - slow) {
+    d = slow > 0 ? room - slow * Math.exp(-(d - room + slow) / slow) : Math.min(d, 0);
+    if (room - d < 0.05 * Math.max(slow, 1)) moving = false;
+  }
+  const facing: Actor3dState["facing"] = Math.abs(dz) > Math.abs(dx) * 1.3 ? (dz < 0 ? "back" : "front") : dx > 0 ? "right" : "left";
+  return { x: startX + dx * d, z: startZ + dz * d, facing, moveMode: !moving ? "stand" as const : RUN_SPEED[spec.action] ? "sprint" as const : mode };
+}
+
 /** Pure deterministic evaluation of a 2D character's 3D world position, natural stride cycle, and timed reactions. */
 function evaluateActor3dCore(
   spec: PlannedCharacter,
@@ -630,6 +685,8 @@ function evaluateActor3dCore(
   const startZ = spec.z ?? 2.2;
   const pct = durationFrames <= 1 ? 0 : clamp01(frame / (durationFrames - 1));
   const tSec = frame / Math.max(1, fps);
+  const endSec = Math.max(1, durationFrames - 1) / Math.max(1, fps);
+  const move = spec.carry?.move;
 
   let x = startX;
   let y = 0;
@@ -645,13 +702,14 @@ function evaluateActor3dCore(
       ? [{ atPct: 0, x: startX, z: startZ, mode: "stand" as const, facing }, ...sorted]
       : sorted;
 
-    if (pct <= chain[0]!.atPct) {
+    const last = chain[chain.length - 1]!;
+    const flows = Boolean(spec.flowsOut) && chain.length > 1 && last.atPct >= FLOW_AT_PCT && TRAVEL_MODES.has(last.mode ?? "walk");
+    if (pct <= chain[0]!.atPct && !(move && chain.length > 1)) {
       x = chain[0]!.x;
       z = chain[0]!.z;
       moveMode = chain[0]!.mode ?? "stand";
       if (chain[0]!.facing) facing = chain[0]!.facing;
-    } else if (pct >= chain[chain.length - 1]!.atPct) {
-      const last = chain[chain.length - 1]!;
+    } else if (pct >= last.atPct && !flows) {
       x = last.x;
       z = last.z;
       moveMode = "stand";
@@ -660,14 +718,25 @@ function evaluateActor3dCore(
       for (let i = 0; i < chain.length - 1; i++) {
         const a = chain[i]!;
         const b = chain[i + 1]!;
-        if (pct >= a.atPct && pct <= b.atPct) {
+        const isLast = i === chain.length - 2;
+        if (pct >= a.atPct && (pct <= b.atPct || isLast)) {
           const span = Math.max(1e-5, b.atPct - a.atPct);
           const rawT = clamp01((pct - a.atPct) / span);
           fallLocalT = rawT;
           const mode = b.mode ?? "walk";
-          const eased = mode === "stand" ? 1 : smoothstep(rawT);
-          x = a.x + (b.x - a.x) * eased;
-          z = a.z + (b.z - a.z) * eased;
+          // Speed at each end of the leg: carried in from the last scene, or carried out into the next.
+          const along = (from: number, to: number, v: number | undefined) => {
+            if (mode === "stand") return to;
+            const d = to - from;
+            return from + d * legEase(rawT, v !== undefined && Math.abs(d) > 0.05 ? (v * span * endSec) / d : 0, flows && isLast ? 1 : 0);
+          };
+          x = along(a.x, b.x, i === 0 ? move?.vx : undefined);
+          z = along(a.z, b.z, i === 0 ? move?.vz : undefined);
+          if (flows && pct >= b.atPct) {
+            const past = (tSec - b.atPct * endSec) / (span * endSec);
+            x = b.x + (b.x - a.x) * past;
+            z = b.z + (b.z - a.z) * past;
+          }
           const moving = Math.hypot(b.x - a.x, b.z - a.z) > 0.05;
           moveMode = (mode === "sit" || mode === "swim" || mode === "climb" || mode === "fall") ? mode : (moving ? mode : "stand");
           if (b.facing) facing = b.facing;
@@ -682,6 +751,11 @@ function evaluateActor3dCore(
         }
       }
     }
+  }
+
+  if (move && tSec < 0) {
+    x += move.vx * tSec;
+    z += move.vz * tSec;
   }
 
   // A character continuing from the previous scene starts in that state; the scene's own state eases in from it.
@@ -763,9 +837,12 @@ function evaluateActor3dCore(
   // Global auto-flee / fast sprint when running or run_panic is active without explicit choreography waypoints:
   // move rapidly away from center/danger instead of running in place slowly.
   const hasWaypoints = Boolean(waypoints && waypoints.length > 0);
-  if (!hasWaypoints && (action === "running" || action === "run_panic")) {
+  if (!hasWaypoints && move) {
+    ({ x, z, moveMode, facing } = keepGoing(spec, startX, startZ, spec.flowsOut ? tSec : Math.min(tSec, endSec), endSec));
+  } else if (!hasWaypoints && (action === "running" || action === "run_panic")) {
     moveMode = "sprint";
-    const elapsedSec = Math.max(0, (pct - Math.max(0, runStartPct)) * sceneDurSec);
+    const runPct = spec.flowsOut && durationFrames > 1 ? frame / (durationFrames - 1) : pct;
+    const elapsedSec = Math.max(0, (runPct - Math.max(0, runStartPct)) * sceneDurSec);
     const fleeDir: -1 | 1 =
       spec.facing === "left" ? -1
         : spec.facing === "right" ? 1
@@ -777,24 +854,26 @@ function evaluateActor3dCore(
   }
 
   // Grounded locomotion cadence: walk, sprint, hop, swim, sit, climb, fall.
+  // Steps keep count from scene to scene.
+  const clock = tSec + (carry?.clockSec ?? 0);
   let stridePhase = 0;
   if (moveMode === "walk") {
-    stridePhase = tSec * 5.2;
+    stridePhase = clock * 5.2;
     y = Math.abs(Math.sin(stridePhase)) * 0.06;
   } else if (moveMode === "sprint") {
-    stridePhase = tSec * 13.5;
+    stridePhase = clock * 13.5;
     y = Math.abs(Math.sin(stridePhase)) * 0.15;
   } else if (moveMode === "hop") {
-    stridePhase = tSec * 4.8;
-    const u = (tSec * 2.1) % 1;
+    stridePhase = clock * 4.8;
+    const u = (clock * 2.1) % 1;
     y = 4 * 0.3 * u * (1 - u); // parabolic gravity arc
   } else if (moveMode === "swim") {
-    stridePhase = tSec * 3.8;
-    y = -0.3 + Math.sin(tSec * 2.4) * 0.04;
+    stridePhase = clock * 3.8;
+    y = -0.3 + Math.sin(clock * 2.4) * 0.04;
   } else if (moveMode === "sit") {
     y = -0.24;
   } else if (moveMode === "climb") {
-    stridePhase = tSec * 3.6;
+    stridePhase = clock * 3.6;
     y = Math.sin(stridePhase) * 0.04;
   } else if (moveMode === "fall") {
     // Use waypoint-local progress so mid-scene falls descend smoothly with gravity instead of snapping to y = 0.

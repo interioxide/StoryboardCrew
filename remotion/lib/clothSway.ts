@@ -18,7 +18,7 @@ export function clothSway(
   if (strength <= 0) return 0;
   const steps = Math.max(1, Math.round(TRAIL_SEC * fps));
   const at = (f: number) => {
-    const s = evaluateActor3d(spec, Math.max(0, f), durationFrames, fps);
+    const s = evaluateActor3d(spec, spec.carry?.move ? f : Math.max(0, f), durationFrames, fps);
     return s.x * Math.cos(yaw) - s.z * Math.sin(yaw);
   };
   let next = at(frame);
@@ -28,7 +28,7 @@ export function clothSway(
     trail += Math.tanh(((next - before) * fps) / 1.2) / steps;
     next = before;
   }
-  const tSec = frame / fps;
+  const tSec = frame / fps + (spec.carry?.clockSec ?? 0);
   let sway = -trail * 0.13 + Math.abs(trail) * Math.sin(tSec * 9) * 0.03;
   if (!indoors) {
     let phase = 0;

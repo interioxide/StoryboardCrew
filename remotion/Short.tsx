@@ -14,6 +14,7 @@ import { TEMPLATES } from "./templates";
 import { castRegion } from "./templates/boxes";
 import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
 import { evaluateCamera } from "./lib/camera";
+import { cameraStyleOf } from "./lib/sceneCamera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames } from "./lib/styleBible";
 import { layoutOf } from "./theme";
@@ -22,12 +23,21 @@ import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue,
 /** Transitions drawn entirely by the stage cross-fade (no overlay graphic). */
 const PURE_DISSOLVES = new Set(["dissolve", "quick_dissolve", "camera_carry", "memory_fade", "color_drain", "dawn_rise"]);
 
+/** Scene frames where emphasised words start. */
+const emphasisFrames = (scene: ScenePlan, fps: number): number[] =>
+  (scene.emphasisWordIndices ?? []).flatMap(i => {
+    const w = scene.words[i];
+    return w ? [Math.round((w.startMs / 1000) * fps)] : [];
+  });
+
 const SceneView: React.FC<{
   scene: ScenePlan;
   plan: RenderPlan;
   enter: TransitionCue | null;
   exit: ExitTransitionCue | null;
-}> = ({ scene, plan, enter, exit }) => {
+  /** The scene this one plays on from as one shot. */
+  joined?: ScenePlan;
+}> = ({ scene, plan, enter, exit, joined }) => {
   const frame = useCurrentFrame(); // scene-local
   const { fps } = useVideoConfig();
   const Template = TEMPLATES[scene.template];
@@ -88,13 +98,7 @@ const SceneView: React.FC<{
             : exit?.kind === "camera_carry" && frame >= exit.startAt
               ? { carry: { role: "out" as const, progress: (frame - exit.startAt) / exit.frames } }
               : {})}
-          cameraStyle={{
-            pushSpeedPctPerS: bible.camera.push_speed_pct_per_s,
-            eyeLevelHeight: bible.camera.eye_level_height,
-            fovWidenDeg: bible.camera.fov_widen_deg,
-            emphasisPunch: bible.camera.emphasis_punch,
-            minDriftPctPerS: bible.camera.min_drift_pct_per_s ?? 2.5,
-          }}
+          cameraStyle={cameraStyleOf(bible)}
           postFx={{
             depthOfField: bible.render_flags.depth_of_field ?? true,
             dofStrength: bible.render_flags.dof_strength ?? 1,
@@ -109,10 +113,13 @@ const SceneView: React.FC<{
             captionTopPct: layout.captions.top / height,
             safeTopPct: bible.safe_zones.top,
           }}
-          emphasisFrames={(scene.emphasisWordIndices ?? []).flatMap(i => {
-            const w = scene.words[i];
-            return w ? [Math.round((w.startMs / 1000) * fps)] : [];
-          })}
+          emphasisFrames={emphasisFrames(scene, fps)}
+          {...(joined?.scene3d ? {
+            joinFrom: {
+              scene3d: joined.scene3d, characters: joined.characters, durationFrames: joined.durationFrames, sceneId: joined.id,
+              emphasisFrames: emphasisFrames(joined, fps), revealAt: 0,
+            },
+          } : {})}
         />
       ) : scene.geoMap ? (
         <GeoMap
@@ -227,7 +234,7 @@ export const Short: React.FC<RenderPlan> = plan => {
         const span = spans[i]!;
         return (
           <Sequence key={s.id} from={span.from} durationInFrames={span.duration} name={`${s.id} ${s.template}`}>
-            <SceneView scene={s} plan={plan} enter={span.enter} exit={span.exit} />
+            <SceneView scene={s} plan={plan} enter={span.enter} exit={span.exit} {...(s.continuesShot && i > 0 ? { joined: plan.scenes[i - 1]! } : {})} />
             {s.audioSrc && (
               <Sequence durationInFrames={s.durationFrames} layout="none">
                 <Audio src={staticFile(s.audioSrc)} />

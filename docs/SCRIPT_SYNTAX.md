@@ -147,13 +147,22 @@ In addition to standing actions, characters at desks, computers, tables, classro
 
 Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `ride_moto`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`, `big_laugh`). `big_laugh` is a full-body belly laugh with a 2.8 s cycle (head back holding the belly, then doubled over slapping a knee) and its own laughing face, for standing characters.
 
-### Carrying a character's state into the next scene (`continues`)
+### Carrying a character into the next scene (`continues`)
 
 Set `"continues": true` on a character whose `id` was also in the previous scene. They start with the action, expression and face effect they ended that scene with, so someone crying is still crying after the cut and someone who fell is still down.
 
 - Any action, expression or `fx` you set replaces the carried one, easing in from it. `standing` and `neutral` count as not set; to recover, add a reaction to them.
-- Position, clothing and props don't carry over.
-- Validation fails if the character wasn't in the previous scene, and warns after `memory_fade` or `time_sweep`.
+- **Clothes and held items** carry over too. Set one part (a hat, a coat) to change only that; `appearance.weaponOrProp.style: "none"` puts the item down.
+- **Place:** between two 3D scenes in the same place (same `ground`, `water`, `enclosure` and `backdrop`), they start where they ended. Set `x`, `z`, `position` (left or right) or a waypoint at `atPct: 0` to place them yourself.
+- **Movement:** someone still walking, running, hopping or swimming as the scene ends (last waypoint at `atPct: 1`, or `running` with no waypoints) doesn't stop at the cut. They head for the next scene's waypoints. With none, they keep going the same way and stop at the edge of the stage; a new `action`, or a position with no waypoints, stops them.
+- **A new place:** someone walking comes in from the matching side, and people in a chase keep their distance. Someone standing is placed by the scene.
+- `memory_fade` and `time_sweep` jump in time, so place and movement don't carry over them.
+- Validation fails if the character wasn't in the previous scene. It warns about a time jump, a character who jumps or turns back at the cut, and one who reaches the edge of the stage.
+
+```json
+{ "id": "s4", "characters": [{ "id": "thief", "role": "citizen", "choreography": [{ "atPct": 0, "x": -5, "z": 2 }, { "atPct": 1, "x": 3, "z": 2, "mode": "sprint" }] }] },
+{ "id": "s5", "characters": [{ "id": "thief", "role": "citizen", "continues": true }] }
+```
 
 ### Story actions
 
@@ -231,6 +240,14 @@ Set dressing is solid. Before rendering, a layout pass:
 - moves a character standing or sitting on a moved piece with it.
 
 Rugs never collide, and wall items stay on walls. `npm run validate` prints each correction as `dressing <i> "<kind>" … renders at pos [x, y, z]`; copy those positions into the script so it matches the render.
+
+### One unbroken shot over two scenes (`continuesShot`)
+
+Set `"continuesShot": true` on a scene to play it straight on from the one before: no cut, transition or whoosh. The camera starts where it was and eases into the scene's own move over about 0.8 s.
+
+- Both scenes must be 3D and in the same place, and the scene can't set a `transition`; otherwise validation fails.
+- Validation warns about anything that would pop at the join: someone in only one scene, someone not marked `continues`, changed clothes, or different lighting, weather, era, props, furniture, animals or crowds. Copy those fields across unchanged.
+- The two scenes count as one shot for the shot-length limits.
 
 ### Transitions
 

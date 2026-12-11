@@ -278,7 +278,7 @@ export const CharacterSpecSchema = z.object({
   /** Optional vertical elevation (e.g. sitting on a raised throne dais or lying atop a sarcophagus). */
   y: z.number().min(-2).max(6).optional(),
   z: z.number().min(-12).max(12).optional(),
-  /** Start as this character (same `id`) ended the previous scene: same action, expression and face effect. */
+  /** Carry on as this character (same `id`) ended the previous scene: acting, clothes and held items, plus place and movement between 3D scenes. */
   continues: z.boolean().optional(),
   /** false = don't react by themselves when another character punches, hugs or greets them. */
   react: z.boolean().optional(),
@@ -993,6 +993,8 @@ export const SceneSchema = z.object({
     /** Emotional transitions (EMOTIONAL_TRANSITIONS in checks.ts): each needs a `transitionReason`. */
     "memory_fade", "color_drain", "eyelid_close", "shadow_creep", "dawn_rise", "heartbeat", "ink_bleed", "fracture", "time_sweep", "glitch_tear",
   ]).optional(),
+  /** Play on from the previous scene as one unbroken camera shot (same place, no transition). */
+  continuesShot: z.boolean().optional(),
   /** The story moment and feeling that earned this transition, e.g. "she learns her son died". Not shown on screen. */
   transitionReason: z.string().trim().min(1).max(160).optional(),
   fx: z.array(z.enum([

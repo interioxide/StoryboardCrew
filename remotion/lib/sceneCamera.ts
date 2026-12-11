@@ -1,0 +1,333 @@
+import type { PlannedCharacter } from "../../src/script/carryOver.js";
+import type { StyleBible } from "../../src/config/styleBibleTypes.js";
+import type { DocRevealSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import { evaluateActor3d, headHeight, headPoint, type Actor3dState } from "./actor3d.ts";
+import { evaluateAnimal3d } from "./animal3d.ts";
+import { activeShot, blendCameraPoses, camera3dPose, carryShift, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "./camera3d.ts";
+import { docStateAt, docTimeline, holderHandPoint, pushedPose, type DocRevealConfig } from "./docReveal.ts";
+import { DRESSING_FOOTPRINT, WALL_DRESSING } from "./dressing.ts";
+import { slowmoFrame } from "./slowmo.ts";
+import { stageCast } from "./stageCast.ts";
+
+/** Shots exempt from the 180° rule (no meaningful side of the line). */
+const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
+  "fly-between",
+  "top-down", "birds-eye", "prop-ecu", "pov",
+  "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "abyss-tilt-down", "object-dive",
+]);
+
+const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "follow-actor",
+  "chase-actor",
+  "over-the-shoulder",
+  "side-track",
+  "close-up-push",
+  "aerial-dive",
+  "object-dive",
+  "two-shot",
+  "pov",
+  "top-down",
+  "foreground-ots",
+  "dolly-zoom",
+  "crash-zoom",
+  "zoom-out-shock",
+  "reaction-whip",
+  "ground-skim",
+  "fly-in-arrive",
+  "window-push-through",
+  "abyss-tilt-down",
+]);
+
+/** An MS on a followTarget frames characters within this many world units of it. */
+const MS_NEIGHBOUR_RADIUS = 2.5;
+
+/** Camera style from the style bible (push speed, low camera, wider lens, emphasis lens punch). */
+export type CameraStyle = {
+  pushSpeedPctPerS: [number, number];
+  eyeLevelHeight: number;
+  fovWidenDeg: number;
+  emphasisPunch: boolean;
+  /** Never-still creep, % of camera distance per second. */
+  minDriftPctPerS?: number;
+};
+
+export function cameraStyleOf(bible: StyleBible): CameraStyle {
+  return {
+    pushSpeedPctPerS: bible.camera.push_speed_pct_per_s,
+    eyeLevelHeight: bible.camera.eye_level_height,
+    fovWidenDeg: bible.camera.fov_widen_deg,
+    emphasisPunch: bible.camera.emphasis_punch,
+    minDriftPctPerS: bible.camera.min_drift_pct_per_s ?? 2.5,
+  };
+}
+
+/** A scene as its camera sees it. `characters` and `scene3d` have their dressing laid out (withResolvedDressing). */
+export type SceneCameraInput = {
+  scene3d: Scene3dSpec;
+  characters: PlannedCharacter[];
+  durationFrames: number;
+  fps: number;
+  width: number;
+  height: number;
+  revealAt?: number;
+  /** Seeds the handheld drift so scenes don't share one wobble. */
+  sceneId?: string;
+  /** Scene frames where emphasised narration words start (subtle camera punch-in). */
+  emphasisFrames?: number[];
+  cameraStyle?: CameraStyle;
+  staticMode?: boolean;
+  docCfg?: DocRevealConfig;
+  /** Camera-carried scene change: this camera surges out of, or arrives into, the overlap window. */
+  carry?: { role: "in" | "out"; progress: number };
+};
+
+/** Seconds the camera waits on the new place before it settles on someone walking in. */
+const ENTRY_SEC = 1.6;
+
+/** Where the camera frames a character walking into a new place: ahead of them at first, then on them. */
+function aheadOfEntry(st: Actor3dState, c: PlannedCharacter, tSec: number): Actor3dState {
+  const lead = c.carry?.lead;
+  if (!lead || tSec >= ENTRY_SEC) return st;
+  const u = Math.max(0, tSec) / ENTRY_SEC;
+  const left = 1 - u * u * (3 - 2 * u);
+  return { ...st, x: st.x + lead[0] * left, z: st.z + lead[1] * left };
+}
+
+/** The finished camera of a scene at one of its frames, with the cast as drawn. Pure: any scene can ask for any other's. */
+export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
+  const { scene3d, characters, durationFrames, fps, width, height, revealAt = 0, sceneId, emphasisFrames = [], cameraStyle, staticMode = false, docCfg, carry } = input;
+  const worldFrame = staticMode ? sceneFrame : slowmoFrame(sceneFrame, durationFrames, scene3d.slowmo);
+  const orientation = width > height ? "landscape" : "portrait";
+  const scenePct = durationFrames <= 1 ? 0 : Math.min(1, sceneFrame / (durationFrames - 1));
+
+  // The shot in effect: the opening camera, then each timed cut in scene3d.shots.
+  const active: ActiveShot = staticMode
+    ? { camera: "static", shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: 1 }
+    : activeShot(scene3d, scenePct);
+  const actorStates = stageCast(scene3d, characters, worldFrame, scenePct, durationFrames, fps);
+
+  // Zoom-to-read document beat: timeline, holder, and the holder raising it (raise-unroll).
+  const docSpec: DocRevealSpec | undefined = staticMode ? undefined : scene3d.docReveal;
+  const docTl = docSpec && docCfg ? docTimeline(docSpec, durationFrames, fps, docCfg) : undefined;
+  const docState = docSpec && docTl ? docStateAt(docTl, docSpec, sceneFrame, fps) : undefined;
+  const docHolderIdx = docSpec?.holder ? characters.findIndex(c => c.id === docSpec.holder || c.role === docSpec.holder) : -1;
+  if (docSpec?.style === "raise-unroll" && docTl && docHolderIdx >= 0) {
+    const raiseF = docTl.startF - 8;
+    if (sceneFrame >= raiseF && sceneFrame < docTl.endF) {
+      const st = actorStates[docHolderIdx]!;
+      const t = Math.min(1, (sceneFrame - raiseF) / 8);
+      actorStates[docHolderIdx] = { ...st, prevAction: st.action, action: "hold_sign_up", actionBlend: t, actionT: t, bodyBlend: t };
+    }
+  }
+  const docHand = docHolderIdx >= 0
+    ? holderHandPoint(actorStates[docHolderIdx]!, characters[docHolderIdx]!.y, actorStates[docHolderIdx]!.facing === "left" ? -1 : 1, docSpec?.style === "raise-unroll")
+    : undefined;
+
+  const entering = !staticMode && characters.some(c => c.carry?.lead);
+
+  /** Camera pose for one shot at a scene frame; characters run on the scene clock, the move on the shot's. */
+  const shotPose = (sh: ActiveShot, sf: number): { pose: Camera3dPose; target: PlannedCharacter | undefined; subject: [number, number, number] | undefined; impactJolt: number } => {
+    const startF = Math.round(sh.startPct * (durationFrames - 1));
+    const endF = Math.round(sh.endPct * (durationFrames - 1));
+    const drawn = sf === sceneFrame
+      ? actorStates
+      : stageCast(scene3d, characters, sf, durationFrames <= 1 ? 0 : Math.min(1, sf / (durationFrames - 1)), durationFrames, fps);
+    const states = entering ? drawn.map((st, i) => aheadOfEntry(st, characters[i]!, sf / Math.max(1, fps))) : drawn;
+    let targetPos: [number, number, number] | undefined;
+    let secondaryPos: [number, number, number] | undefined;
+    let target: PlannedCharacter | undefined;
+    if (ACTOR_AWARE_CAMERAS.has(sh.camera) || sh.followTarget) {
+      // Allow followTarget to track a first-class articulated animal by id (wildlife/cinematic tracking shots)
+      const animalTarget = sh.followTarget && scene3d.animals
+        ? scene3d.animals.find(a => a.id === sh.followTarget)
+        : undefined;
+      if (animalTarget) {
+        const ak = evaluateAnimal3d(animalTarget, sf, durationFrames, fps);
+        targetPos = [ak.x, ak.y, ak.z];
+      } else {
+        target = sh.followTarget
+          ? characters.find(c => c.id === sh.followTarget || c.role === sh.followTarget) ?? characters[0]
+          : characters[0];
+        if (target) {
+          const st = states[characters.indexOf(target)]!;
+          targetPos = [st.x, st.y, st.z];
+          const oi = characters.findIndex(c => c !== target);
+          if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
+        }
+      }
+    }
+    // prop-ecu frames a dressing item; macro-prop-orbit / ground-skim / projectile-track can frame a named setPiece.
+    const focusItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusDressing !== undefined ? scene3d.dressing?.[sh.focusDressing] : undefined;
+    const focus = (sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
+      ? setPieceFocus(scene3d.setPieces, sh.focusSetPiece, sf / Math.max(1, fps))
+      : focusItem
+        ? (() => {
+            const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
+            const sc = focusItem.scale ?? 1;
+            const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
+            return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
+          })()
+        : undefined;
+    // Indoor rooms never use WIDE-angle framing; vehicle interiors always enforce intimate CU/ECU framing.
+    const encType = scene3d.enclosure?.type;
+    const isVehicleInterior = encType === "car-interior" || encType === "aircraft-interior" || encType === "cockpit" || encType === "train-interior" || encType === "bus-interior";
+    const isIndoor = encType === "room" || isVehicleInterior;
+    const effectiveShot = isVehicleInterior
+      ? (sh.shot === "ECU" ? "ECU" : "CU")
+      : isIndoor && sh.shot === "WIDE"
+        ? "MS"
+        : sh.shot;
+    // Frame the characters: CU/ECU with an explicit followTarget frames only that one; an MS with a
+    // followTarget frames the target plus whoever stands within MS_NEIGHBOUR_RADIUS of it (not the whole crowd).
+    const closeShot = effectiveShot === "CU" || effectiveShot === "ECU";
+    const targetIdx = target ? characters.indexOf(target) : -1;
+    const targetState = targetIdx >= 0 ? states[targetIdx] : undefined;
+    const framed = closeShot && sh.followTarget && target
+      ? states.filter((_, i) => characters[i] === target)
+      : effectiveShot === "MS" && sh.followTarget && targetState
+        ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= MS_NEIGHBOUR_RADIUS)
+        : states;
+    // A close-up frames the face, which sits at one end of a carried or lying body.
+    const framePt = (st: (typeof states)[number]): [number, number, number] => {
+      if (!closeShot) return [st.x, 0, st.z];
+      const h = headPoint(characters[states.indexOf(st)]!, st);
+      return [h[0], 0, h[2]];
+    };
+    const rawFit = framed.length ? frameSubjects(framed.map(framePt), width / height) : undefined;
+    // Keep the camera physically inside cozy car/aircraft/cockpit cabins instead of pulling back wide.
+    const fit = rawFit && isVehicleInterior
+      ? { subject: rawFit.subject, minDistance: Math.min(rawFit.minDistance, effectiveShot === "ECU" ? 3.2 : 4.4) }
+      : rawFit;
+    // Compute automatic cinematic impact jolt from any active 3D explosion, lightning, shockwave, mushroom-cloud, or ground-cracks VFX.
+    const impactJolt = !staticMode && scene3d.vfx?.length
+      ? scene3d.vfx.reduce((maxJ, v) => {
+          if (v.kind !== "explosion" && v.kind !== "lightning" && v.kind !== "shockwave" && v.kind !== "mushroom-cloud" && v.kind !== "ground-cracks") return maxJ;
+          const vStart = Math.round((v.atPct ?? 0) * Math.max(1, durationFrames - 1));
+          const dt = (sf - vStart) / Math.max(1, fps);
+          if (dt < 0 || dt > 0.45) return maxJ;
+          return Math.max(maxJ, Math.exp(-dt * 7.5) * Math.min(1, (v.scale ?? 1) * 0.85));
+        }, 0)
+      : 0;
+    // A dive cut mid-scene takes off from where the previous shot's lens ended (one unbroken flight).
+    const prevShot = sh.camera === "object-dive" && sh.index > 0 ? previousShot(scene3d, sh.index) : undefined;
+    const diveFrom = prevShot && !staticMode ? shotPose(prevShot, Math.max(0, startF - 1)).pose : undefined;
+    const pose = camera3dPose(sh.camera, Math.max(0, sf - startF), Math.max(2, endF - startF + 1), revealAt, {
+      orientation,
+      targetPos,
+      secondaryPos,
+      subject: fit?.subject,
+      ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st))) } : {}),
+      ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
+      ...((scene3d.enclosure?.type === "room" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
+      shot: effectiveShot,
+      handheld: staticMode ? 0 : scene3d.handheld,
+      punch: staticMode || cameraStyle?.emphasisPunch === false ? 0 : emphasisPunch(sf, emphasisFrames),
+      ...(cameraStyle ? {
+        pushRate: cameraStyle.pushSpeedPctPerS[sh.pushSpeed === "payoff" ? 1 : 0] / 100,
+        eyeLevel: cameraStyle.eyeLevelHeight,
+        fovWiden: isIndoor ? 0 : cameraStyle.fovWidenDeg,
+        ...(cameraStyle.minDriftPctPerS ? { minDrift: cameraStyle.minDriftPctPerS / 100 } : {}),
+      } : {}),
+      impactJolt,
+      fps,
+      ...(sh.flyTo ? { flyTo: sh.flyTo } : {}),
+      ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
+      ...(diveFrom ? { diveFrom } : {}),
+    });
+    return { pose, target, subject: fit?.subject, impactJolt };
+  };
+
+  const current = shotPose(active, sceneFrame);
+  let pose = current.pose;
+  const targetChar = current.target;
+  // 180° rule: every cut stays on the opening shot's side of the line through the two main characters.
+  // The decision and the line are fixed at the cut, so the camera never flips mid-shot.
+  if (active.index > 0 && actorStates.length >= 2 && !NO_LINE_RULE.has(active.camera)) {
+    const lineAt = (f: number): [[number, number, number], [number, number, number]] => {
+      const sa = evaluateActor3d(characters[0]!, f, durationFrames, fps);
+      const sb = evaluateActor3d(characters[1]!, f, durationFrames, fps);
+      return [[sa.x, 0, sa.z], [sb.x, 0, sb.z]];
+    };
+    const firstCutF = Math.round(activeShot(scene3d, 0).endPct * (durationFrames - 1));
+    const anchorF = Math.max(0, firstCutF - 1);
+    const [aa, ab] = lineAt(anchorF);
+    const anchorPos = shotPose(activeShot(scene3d, 0), anchorF).pose.pos;
+    const cutF = Math.round(active.startPct * (durationFrames - 1));
+    const [ca, cb] = lineAt(cutF);
+    const startPos = shotPose(active, cutF).pose.pos;
+    const d = lineMirrorDecision({ pos: anchorPos, a: aa, b: ab }, { pos: startPos, a: ca, b: cb });
+    if (d.mirror) {
+      // Mirror the lens, then re-aim at the framing centre (not its reflection) so a third character stays framed.
+      const lookAt = current.subject ? [current.subject[0], pose.lookAt[1], current.subject[2]] as [number, number, number] : mirrorAcrossLine(pose.lookAt, d.a, d.b);
+      pose = { ...pose, pos: mirrorAcrossLine(pose.pos, d.a, d.b), lookAt };
+    }
+  }
+  // Smooth virtual-drone swoop (RicksClips3000 default): mid-scene shots exponentially glide from the
+  // previous shot's end pose unless `smooth: false` is set or the shot is an instant shock cut.
+  const shotStartF = Math.round(active.startPct * (durationFrames - 1));
+  const shotEndF = Math.round(active.endPct * (durationFrames - 1));
+  const shotProgress = shotEndF <= shotStartF ? 0 : Math.max(0, Math.min(1, (sceneFrame - shotStartF) / (shotEndF - shotStartF)));
+  // An object dive already takes off from the previous lens, so it needs no extra swoop blend.
+  if (shouldSmoothSwoop(active.camera, active.smooth) && active.index > 0 && !staticMode && active.camera !== "object-dive") {
+    const swoopFrames = Math.max(8, Math.round(fps * 0.45));
+    const elapsedInShot = sceneFrame - shotStartF;
+    if (elapsedInShot >= 0 && elapsedInShot < swoopFrames) {
+      const prev = previousShot(scene3d, active.index);
+      if (prev) {
+        const prevEndF = Math.max(0, shotStartF - 1);
+        const fromPose = shotPose(prev, prevEndF).pose;
+        pose = blendCameraPoses(fromPose, pose, elapsedInShot / swoopFrames);
+      }
+    }
+  }
+  if (carry && !staticMode) {
+    // Travel along the view direction: the outgoing camera surges forward, the incoming one arrives braking.
+    const shift = carryShift(carry.role, carry.progress);
+    const dx = pose.lookAt[0] - pose.pos[0];
+    const dy = pose.lookAt[1] - pose.pos[1];
+    const dz = pose.lookAt[2] - pose.pos[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ux = (dx / len) * shift, uy = (dy / len) * shift, uz = (dz / len) * shift;
+    pose = { ...pose, pos: [pose.pos[0] + ux, pose.pos[1] + uy, pose.pos[2] + uz], lookAt: [pose.lookAt[0] + ux, pose.lookAt[1] + uy, pose.lookAt[2] + uz] };
+  }
+  // push-read: the camera eases in toward the paper in the holder's hand, and back out as it leaves.
+  if (docSpec?.style === "push-read" && docState?.active && docHand) {
+    pose = pushedPose(pose, docHand, docState.push * (1 - docState.out));
+  }
+  return {
+    pose, active, actorStates, target: targetChar, impactJolt: current.impactJolt, shotPose, shotStartF, shotEndF, shotProgress,
+    doc: { spec: docSpec, timeline: docTl, state: docState, holderIdx: docHolderIdx, hand: docHand },
+  };
+}
+
+/** Seconds a joined shot takes to ease from the last scene's camera into this one's. */
+const JOIN_SEC = 0.8;
+
+const mix3 = (a: Camera3dPose["pos"], b: Camera3dPose["pos"], t: number): Camera3dPose["pos"] =>
+  [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const mixPose = (a: Camera3dPose, b: Camera3dPose, t: number): Camera3dPose => ({
+  pos: mix3(a.pos, b.pos, t), lookAt: mix3(a.lookAt, b.lookAt, t), up: mix3(a.up, b.up, t),
+  fov: a.fov + (b.fov - a.fov) * t, roll: a.roll + (b.roll - a.roll) * t,
+});
+
+/** How far a joined scene has moved from the last scene's camera (0) to its own (1). */
+export function joinProgress(frame: number, durationFrames: number, fps: number): number {
+  const t = Math.max(0, Math.min(1, frame / Math.max(1, Math.min(JOIN_SEC * fps, durationFrames / 2))));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+/** `own` camera at `frame` of a scene that plays on from `previous` as one shot: it keeps that camera's pose and speed, then eases over. */
+export function joinedPose(previous: SceneCameraInput, own: Camera3dPose, frame: number, durationFrames: number, fps: number): Camera3dPose {
+  const t = joinProgress(frame, durationFrames, fps);
+  if (t >= 1) return own;
+  const last = previous.durationFrames - 1;
+  const back = Math.min(3, last);
+  const end = sceneCamera(previous, last).pose;
+  if (back < 1) return mixPose(end, own, t);
+  const before = sceneCamera(previous, last - back).pose;
+  // Frames of travel still to come at the old speed, braking over about half a second.
+  const tau = fps * 0.5;
+  const onward = tau * (1 - Math.exp(-(frame + 1) / tau));
+  return mixPose(mixPose(before, end, 1 + onward / back), own, t);
+}

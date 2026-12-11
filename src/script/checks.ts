@@ -11,7 +11,7 @@ import { parseTaggedNarration } from "./tags.js";
 import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac } from "../../remotion/lib/docReveal.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
-import { continuityErrors, withCarriedState } from "./carryOver.js";
+import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
 import { SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
 import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
@@ -480,7 +480,7 @@ export function checkScriptJson(
 
   // era & time-of-day consistency (environments, props, dressing, practicals, character attire, lighting)
   errs.push(...checkEraAndTime(d));
-  errs.push(...continuityErrors(d.scenes));
+  errs.push(...continuityErrors(d.scenes), ...shotJoinErrors(d.scenes));
 
   // frozen narration
   const fromScenes = norm(d.scenes.map(s => s.narration).join(" "));
@@ -839,8 +839,6 @@ export const EMOTIONAL_TRANSITIONS = new Map([
   ["time_sweep", "years passing or a long wait"],
   ["glitch_tear", "a digital scandal, hack or false image"],
 ]);
-/** Transitions that say time has passed, so a character's state should not carry over. */
-const TIME_JUMP_TRANSITIONS = new Set(["memory_fade", "time_sweep"]);
 /** Defaults matching style_bible.yaml pacing / camera (used when validate passes no style bible). */
 const DEFAULT_SHOT_PACING = { shot_avg_s: [2.5, 3.5] as [number, number], shot_max_s: 13, max_soft_transitions: 2 };
 const DEFAULT_CAMERA_RULES = {
@@ -880,7 +878,10 @@ export function sceneWarnings(
   const parsed = ScriptJsonSchema.safeParse(withStandInMetadata(j) ?? j);
   if (!parsed.success) return [];
   const out: string[] = [];
+  out.push(...movementWarnings(parsed.data), ...shotJoinWarnings(parsed.data.scenes));
   let shotCount = 0;
+  /** Seconds the last scene's final shot ran, for a scene that plays on from it (continuesShot). */
+  let lastShotSec = 0;
   let shotSeconds = 0;
   const moveKinds = new Set<string>();
   const softTransitions: string[] = [];
@@ -988,11 +989,12 @@ export function sceneWarnings(
         ...(s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
       ].sort((a, b) => a.at - b.at);
       if (s.role !== "outro") {
-        shotCount += shotList.length;
+        shotCount += shotList.length - (s.continuesShot ? 1 : 0);
         shotSeconds += secs;
       }
       shotList.forEach((sh, k) => {
-        const len = (shotList[k + 1]?.at ?? secs) - sh.at;
+        const len = (shotList[k + 1]?.at ?? secs) - sh.at + (k === 0 && s.continuesShot ? lastShotSec : 0);
+        if (k === shotList.length - 1) lastShotSec = len;
         if (len > pacing.shot_max_s) out.push(`scene ${s.id}: shot ${k} runs ${len.toFixed(1)}s (max ${pacing.shot_max_s}s); add a cut`);
         else if (len > STATIC_SHOT_MAX_S && sh.camera === "static") out.push(`scene ${s.id}: shot ${k} holds a static camera for ${len.toFixed(1)}s; a shot over ${STATIC_SHOT_MAX_S}s needs a moving camera (dolly-in, orbit, follow-actor)`);
         if (s.role !== "outro") {

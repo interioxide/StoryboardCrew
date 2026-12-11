@@ -85,7 +85,7 @@ For every frame, `Scene3D.tsx`:
 
 1. **Lays out the set:** separates overlapping furniture (`remotion/lib/dressing.ts`) and puts items on tabletops.
 2. **Places the characters:** works out where each one is (`evaluateActor3d`) and keeps them out of solid objects (`remotion/lib/obstacles3d.ts`).
-3. **Aims the camera:** picks the current shot (`activeShot`) and works out its position (`camera3dPose`), both in `remotion/lib/camera3d.ts`.
+3. **Aims the camera:** picks the current shot (`activeShot`) and works out its position (`camera3dPose`), both in `remotion/lib/camera3d.ts`. `sceneCamera` in `remotion/lib/sceneCamera.ts` puts them together, so any scene can ask for another scene's camera.
 4. **Draws the world:** environment, props, set pieces, animals, dressing, lights, crowd and effects.
 5. **Draws the characters:** `remotion/three/Character2D3D.tsx`, posed by `evaluateActorPose`. `viewWhileTurning` picks front, three-quarter, side or back; side-view art is in `remotion/three/ProfileParts.tsx` and `remotion/lib/profileShapes.ts`.
 6. **Finishes the picture:** focus blur, bloom, colour grade, callouts and vignette.
@@ -103,7 +103,8 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 |---|---|---|
 | Character action | `ActorActionSchema` | `postureForAction` in `remotion/lib/actor3d.ts`. Sitting actions also go in `SEATED_ACTIONS` there and in the two seated lists in `src/script/checks.ts` |
 | Story action (key poses, props, two-person moves) | `ActorActionSchema` | `STORY_ACTIONS` in `remotion/lib/storyActions.ts`; props in `remotion/three/StoryProps2D.tsx`; modern ones in `ACTION_MIN_ERA` in `src/script/era.ts` |
-| Carry-over between scenes | `continues` in `CharacterSpecSchema` | `src/script/carryOver.ts` works out the state for the plan and the checks; `evaluateActor3dCore` in `remotion/lib/actor3d.ts` starts from it |
+| Carry-over between scenes | `continues` in `CharacterSpecSchema` | `src/script/carryOver.ts` works out the state, clothes, place and travel for the plan and the checks, from where `stageCast` (`remotion/lib/stageCast.ts`) draws everyone as the last scene ends; `evaluateActor3dCore` in `remotion/lib/actor3d.ts` starts from it |
+| One shot over two scenes | `continuesShot` in `SceneSchema` | `joinedPose` in `remotion/lib/sceneCamera.ts`; checks in `src/script/carryOver.ts` |
 | Facial expression | `ActorExpressionSchema` | `faceFor` and `emotionPhysics` in `remotion/lib/actor3d.ts`; script tags in `src/script/tags.ts` and `config/expressions.yaml` |
 | Face effect (sweat, tears) | `CharacterFxSchema` | `remotion/three/FaceFx3D.tsx` |
 | Clothing or held item | `CharacterAppearanceSchema` | `remotion/three/CharacterAppearanceLayers.tsx` |
@@ -112,7 +113,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | Furniture or dressing | `DRESSING_KINDS` | `remotion/three/dressing/index.tsx`; its size in `remotion/lib/dressing.ts` |
 | Animal | `ANIMAL_SPECIES`, `ANIMAL_BEHAVIORS` | look in `remotion/three/Animals3D.tsx`, movement in `remotion/lib/animal3d.ts` |
 | Crowd behaviour | `CrowdSchema` | `remotion/three/Crowd3D.tsx` |
-| Camera move | `Camera3dSchema` | `camera3dPose` in `remotion/lib/camera3d.ts`; if it follows a character, `ACTOR_AWARE_CAMERAS` in `remotion/three/Scene3D.tsx`; its sound in `src/render/sfx.ts` |
+| Camera move | `Camera3dSchema` | `camera3dPose` in `remotion/lib/camera3d.ts`; if it follows a character, `ACTOR_AWARE_CAMERAS` in `remotion/lib/sceneCamera.ts`; its sound in `src/render/sfx.ts` |
 | World, ground or weather | `EnclosureModuleSchema`, `GroundModuleSchema`, `WeatherModuleSchema` | `remotion/three/Environments.tsx` |
 | Lighting mood | `lighting` in `Scene3dSchema` | `remotion/lib/lighting.ts` |
 | Explosion, fire and other effects | `VFX_3D_KINDS` | `remotion/three/Vfx3D.tsx` |

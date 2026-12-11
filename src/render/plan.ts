@@ -1,5 +1,6 @@
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
+import { cameraStyleOf } from "../../remotion/lib/sceneCamera.js";
 import { carryOverCharacters, expandGroupReactions } from "../script/carryOver.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
@@ -141,7 +142,7 @@ const DEFAULT_DOC_REVEAL: StyleBible["document_reveal"] = {
 };
 
 /** The document's holder carries it: a holder with no document/scroll prop gets the one matching the paper. */
-export function giveDocumentToHolder(characters: CharacterSpec[], doc: { holder?: string; kind: string } | undefined): CharacterSpec[] {
+export function giveDocumentToHolder<T extends CharacterSpec>(characters: T[], doc: { holder?: string; kind: string } | undefined): T[] {
   if (!doc?.holder) return characters;
   const i = characters.findIndex(c => c.id === doc.holder || c.role === doc.holder);
   if (i < 0) return characters;
@@ -315,12 +316,23 @@ export function buildPlan(
   const rawCamEvents: { sceneId: string; frame: number; move: NonNullable<ScenePlan["camera"]>["move"] }[] = [];
 
   // Characters marked `continues` pick up how they ended the previous scene.
+  const scenes3d = script.scenes.map((s, i) => {
+    const { audioSeconds, words } = sceneAudio[i]!;
+    const durationFrames = frames(audioSeconds + tails[i]!);
+    return s.scene3d && alignCashStackProps(
+      resolveWordTimesDeep(resolveShotTimes(s.scene3d, words, durationFrames, FORMAT.fps), words, durationFrames, FORMAT.fps),
+      s,
+      script.scenes[i - 1],
+      script.hook.text,
+    );
+  });
   const cast = carryOverCharacters(script.scenes.map((s, i) => {
     const { audioSeconds, words } = sceneAudio[i]!;
     const durationFrames = frames(audioSeconds + tails[i]!);
     const characters = resolveReactionTimes(expandGroupReactions(s.characters ?? [], s.groupReactions), words, durationFrames, FORMAT.fps);
-    return { characters: giveDocumentToHolder(characters, s.scene3d?.docReveal), durationSec: durationFrames / FORMAT.fps };
-  }));
+    return { characters, durationSec: durationFrames / FORMAT.fps, scene3d: scenes3d[i], transition: s.transition };
+  }), { ...frameFor(script.format), ...(styleBible ? { cameraStyle: cameraStyleOf(styleBible) } : {}) })
+    .map((characters, i) => giveDocumentToHolder(characters, script.scenes[i]!.scene3d?.docReveal));
 
   const scenes: ScenePlan[] = script.scenes.map((s, i) => {
     const a = sceneAudio[i]!;
@@ -345,17 +357,10 @@ export function buildPlan(
       ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
-      ...(s.scene3d ? {
-        scene3d: alignCashStackProps(
-          resolveWordTimesDeep(resolveShotTimes(s.scene3d, a.words, durationFrames, FORMAT.fps), a.words, durationFrames, FORMAT.fps),
-          s,
-          script.scenes[i - 1],
-          script.hook.text,
-        ),
-      } : {}),
+      ...(scenes3d[i] ? { scene3d: scenes3d[i] } : {}),
       characters: cast[i]!,
       ...(s.camera ? { camera: s.camera } : {}),
-      ...((s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
+      ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
       ...(s.rehook ? { rehook: true } : {}),
       ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
@@ -364,7 +369,9 @@ export function buildPlan(
       ...sceneCredit(s, sourceCredit),
     };
     const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
-    if (i > 0) {
+    if (plan.continuesShot) {
+      // One unbroken shot: no sound for a cut that isn't there.
+    } else if (i > 0) {
       sfx.push({ name: entryCamSfx ?? "whoosh", frame: Math.max(0, start - sfxLead) });
     } else if (entryCamSfx) {
       sfx.push({ name: entryCamSfx, frame: 0 });

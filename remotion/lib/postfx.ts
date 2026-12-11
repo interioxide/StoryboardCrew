@@ -17,3 +17,9 @@ export function dofParams(shot: "ECU" | "CU" | "MS" | "WIDE" | undefined, camera
       : { aperture: 0.0009, maxblur: 0.006 };
   return { enabled: true, aperture: base.aperture * strength, maxblur: base.maxblur * Math.min(1.6, strength) };
 }
+
+/** The lens partway (`t` 0..1) from one depth of field to another. */
+export function blendDof(a: DofParams, b: DofParams, t: number): DofParams {
+  const mix = (x: number, y: number) => x + (y - x) * t;
+  return { enabled: a.enabled || b.enabled, aperture: mix(a.aperture, b.aperture), maxblur: mix(a.maxblur, b.maxblur) };
+}
