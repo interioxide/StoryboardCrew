@@ -2,6 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import { Inked } from "../Inked";
 import { toonGradient } from "../toon";
+import { Motorcycle3D, SedanCar3D } from "../Vehicles3D";
 import { Box, Cone, Cyl, Sph, type KindProps } from "./prims";
 
 const DARK = "#2B2D34";
@@ -462,69 +463,9 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
   );
 };
 
-export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => {
-  const bodyGeo = getSedanBodyGeo();
-  const glassGeo = getSedanGlassGeo();
-  const frameGeo = getSedanFrameGeo();
-  return (
-    <group>
-      {/* Sculpted curved & beveled real-world sedan body */}
-      <Inked thickness={0.032}>
-        <mesh geometry={bodyGeo} castShadow receiveShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
-        </mesh>
-      </Inked>
-      {/* Crisp dark window frame + bright tinted side/front/rear greenhouse glass clearly visible outside body */}
-      <mesh geometry={frameGeo}>
-        <meshBasicMaterial color="#1E293B" />
-      </mesh>
-      <mesh geometry={glassGeo}>
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#BAE6FD" />
-      </mesh>
-      {/* Sloped front & rear windshield glass panes */}
-      <Box s={[0.06, 0.72, 1.72]} p={[0.74, 1.44, 0]} c="#BAE6FD" r={[0, 0, 0.78]} />
-      <Box s={[0.06, 0.7, 1.72]} p={[-1.2, 1.45, 0]} c="#BAE6FD" r={[0, 0, -0.78]} />
-      {/* Center B-pillar window divider */}
-      <Box s={[0.12, 0.56, 2.25]} p={[-0.22, 1.42, 0]} c={color} />
-      {/* Chrome front & rear bumpers */}
-      <Box s={[0.18, 0.22, 2.18]} p={[2.32, 0.52, 0]} c="#CBD5E1" />
-      <Box s={[0.18, 0.22, 2.18]} p={[-2.32, 0.52, 0]} c="#CBD5E1" />
-      {/* Front radiator grille + chrome emblem bar */}
-      <Box s={[0.1, 0.3, 0.92]} p={[2.31, 0.82, 0]} c="#1E293B" />
-      <Box s={[0.12, 0.05, 0.84]} p={[2.32, 0.84, 0]} c="#E2E8F0" />
-      {/* Twin glowing headlights + amber turn signals */}
-      {([0.74, -0.74] as const).map((hz, i) => (
-        <group key={`hl-${i}`}>
-          <Box s={[0.12, 0.22, 0.36]} p={[2.3, 0.86, hz]} c="#FFF6C8" emissive="#FFF6C8" />
-          <Box s={[0.12, 0.14, 0.16]} p={[2.28, 0.86, hz > 0 ? 0.96 : -0.96]} c="#F59E0B" />
-        </group>
-      ))}
-      {/* Rear red taillights + license plate */}
-      {([0.74, -0.74] as const).map((tz, i) => (
-        <Box key={`tl-${i}`} s={[0.12, 0.22, 0.36]} p={[-2.3, 0.88, tz]} c="#EF4444" emissive="#DC2626" />
-      ))}
-      <Box s={[0.08, 0.18, 0.48]} p={[-2.31, 0.72, 0]} c="#F8FAFC" />
-      {/* Twin side-view mirrors + chrome door handles */}
-      {([1.14, -1.14] as const).map((mz, i) => (
-        <group key={`sm-${i}`}>
-          <Box s={[0.16, 0.14, 0.22]} p={[0.72, 1.24, mz]} c={color} />
-          <Box s={[0.24, 0.05, 0.06]} p={[-0.02, 0.98, mz > 0 ? 1.07 : -1.07]} c="#CBD5E1" />
-          <Box s={[0.24, 0.05, 0.06]} p={[-0.86, 0.98, mz > 0 ? 1.07 : -1.07]} c="#CBD5E1" />
-        </group>
-      ))}
-      {/* Undercarriage dark rocker skirt */}
-      <Box s={[3.6, 0.14, 1.98]} p={[0, 0.34, 0]} c="#1E293B" />
-      {/* Detailed wheels: rubber tires + alloy chrome rims + center hub */}
-      {[[-1.4, 1.02], [1.4, 1.02], [-1.4, -1.02], [1.4, -1.02]].map(([x, z]) => (
-        <group key={`${x}${z}`} position={[x!, 0.44, z!]}>
-          <Cyl rt={0.44} h={0.32} p={[0, 0, 0]} c={DARK} r={[Math.PI / 2, 0, 0]} seg={18} />
-          <Cyl rt={0.26} h={0.35} p={[0, 0, 0]} c="#CBD5E1" r={[Math.PI / 2, 0, 0]} seg={14} />
-          <Cyl rt={0.1} h={0.37} p={[0, 0, 0]} c="#475569" r={[Math.PI / 2, 0, 0]} seg={10} />
-        </group>
-      ))}
-    </group>
-  );
-};
+export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => <SedanCar3D color={color} />;
+
+export const Motorcycle: React.FC<KindProps> = ({ color = "#DC2626" }) => <Motorcycle3D color={color} />;
 
 export const Streetlight: React.FC<KindProps> = ({ color = DARK }) => (
   <group>

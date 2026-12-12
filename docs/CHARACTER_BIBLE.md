@@ -15,15 +15,29 @@ front of the thigh and the top of the shin (with a soft fold shade under it), ne
 (`remotion/lib/actor3d.ts`) and is matched to the `chair` seat height; place the sitter at the chair's `x` and 0.21 in
 front of its `z` (validation warns otherwise).
 
+## Kneeling legs
+
+The `kneel` action (`kneelAmount`, `kneelSideLegs`, and `kneelLegLayout` in `remotion/lib/actor3d.ts`) lowers the hips
+to `KNEEL_HIP_Y` (`0.52`) without vertical leg squash so both the kneeling knee and the planted front foot rest on the
+ground (`y = 0`) at any body height. In `left` and `right` views, the one-knee kneel mirrors with facing direction, keeps
+both legs visible, and tucks the trailing back shoe toes-down on the floor; in `front` and `back` views, the legs draw
+foreshortened in depth (`+Z` planted leg, grounded kneeling knee with `-Z` tucked back shoe). Transitions into and out of
+`kneel` ease smoothly, and lower garments (robes, skirts, hakama, sarongs) scale cleanly from the kneeling hip so hems
+stay above `y = 0` with shoes tucked neatly beneath full robes.
+
 ## Dancing
 
 The `dance` action (`computeDanceKinematics` in `remotion/lib/actor3d.ts`) steps side to side: hips, legs, arms and torso move in one slow, continuous rhythm, and each character has their own timing. Fear trembling and the flat walking profile are switched off while dancing, so a terrified dancer still moves smoothly. The exact limits are in [`openspec/specs/dance-action/spec.md`](../openspec/specs/dance-action/spec.md).
+
+## Clapping
+
+The `clap` action (`clapPulse`, `clapAmount`, and `clapArmKinematics` in `remotion/lib/actor3d.ts`) solves 2-bone arm IK against the character's actual shoulder width and profile view so palms open cleanly at chest height and meet without crossing or gaps across `slim`, `average`, `stocky`, `tall`, and `short` builds while keeping elbows smooth (`|elbowRot| <= 2.2 rad`). In `front` and `three-quarter` views, elbows bend naturally outward with the clap centerline shifted toward the leading chest edge in three-quarter; in full `side` profile, both arms extend forward in front of the chest. Unobstructed hands render with the dedicated edge-on `"clap"` palm art in `CartoonHand2D` angled upright toward each other, and the synchronized impact burst tracks the hand midpoint (layered behind the torso in `back` view).
 
 ## 4-Direction Profile Views (`front`, `left`, `right`, `back`)
 
 Characters support four canonical facing profiles via `facing` (on the character spec, `reactions[]`, or `choreography[]`), solved purely in `resolveCharacterProfileLayout` (`remotion/lib/actor3d.ts`):
 
-- **`front`** (default): symmetrical full-front rig with both ears, both eyes, and front torso trim.
+- **`front`** (default): symmetrical full-front rig with an anatomical contoured head silhouette (`FRONT_HEAD_OUTLINE` — rounded cranium, subtle cheekbone/temple taper, jawline, and chin), contoured ears, organic layered hair crowns (`FRONT_HAIR_OUTLINES`), both eyes, and front torso trim.
 - **`left` / `right` (three-quarter, standing & talking)**: head turned with the far cheek and nose toward the leading edge, both eyes visible, far ear hidden, narrower torso with its front details slid toward the leading edge, near arm/leg in front and far ones behind.
 - **`left` / `right` (full side while walking/sprinting/hopping/sneaking/charging)**: a true side profile (`remotion/lib/profileShapes.ts`): forehead, nose, lips and chin on the leading edge, rounded skull behind, one eye, ear behind the middle. The torso has a flat back and curved chest; knees bend backward either way.
 - **Drawing rule:** turned heads, torsos, hair, hats and clothes are drawn facing right and mirrored for left, so never add a left-facing flip inside a layer. Clothes drawn for the front wrap onto the turned torso by themselves (`FitContext`); hair, beards and hats with a front and back have their own side art in `remotion/three/ProfileParts.tsx`.

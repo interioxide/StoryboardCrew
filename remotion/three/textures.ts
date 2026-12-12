@@ -463,18 +463,30 @@ export function getFacadeTexture(
         ctx.closePath();
         ctx.fill();
 
-        // Center transom bar + sill
-        ctx.fillStyle = "rgba(29,29,31,0.45)";
+        // Recessed dark window reveal + vertical mullion + transom + sunlit lower sill
+        ctx.fillStyle = "rgba(15,23,42,0.34)";
+        ctx.fillRect(wx - 2, wy - 2, ww + 4, 4);
+        ctx.fillStyle = "rgba(29,29,31,0.48)";
         ctx.fillRect(wx, wy + wh * 0.52, ww, 2);
-        ctx.fillStyle = "rgba(255,255,255,0.22)";
-        ctx.fillRect(wx - 2, wy + wh, ww + 4, 3);
+        ctx.fillRect(wx + ww * 0.5 - 1, wy, 2, wh);
+        // Subtle balcony railing / concrete sill ledge below each window
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(wx - 3, wy + wh, ww + 6, 4);
+        ctx.fillStyle = "rgba(15,23,42,0.22)";
+        ctx.fillRect(wx - 3, wy + wh + 4, ww + 6, 2);
 
         // Crisp dark window frame
-        ctx.strokeStyle = "rgba(29,29,31,0.65)";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(29,29,31,0.68)";
+        ctx.lineWidth = 2.2;
         ctx.strokeRect(wx, wy, ww, wh);
       }
     }
+
+    // Ground-floor commercial plinth & storefront cornice band at the base
+    ctx.fillStyle = "rgba(15,23,42,0.18)";
+    ctx.fillRect(0, h - 22, w, 22);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(0, h - 24, w, 3);
   });
 }
 
