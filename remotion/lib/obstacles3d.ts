@@ -181,6 +181,12 @@ const SEATED_ACTIONS = new Set([
   "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
 ]);
 
+/** Horizontal resting actions that may occupy beds, daybeds, sofas, cots, mats, or sarcophagi. */
+export const LYING_ACTIONS = new Set(["lying", "sleeping"]);
+
+/** Furniture/set-piece names that a lying or sleeping character rests ON TOP OF rather than collides with. */
+export const LYING_SURFACE_OBSTACLE_RE = /(bed|sofa|couch|bench|cot|mat|daybed|stretcher|sarcophagus|mattress|futon|bunk)/i;
+
 /**
  * Push standing/walking characters cleanly outside any solid 3D prop, setPiece, or floor dressing OBB.
  * When a character is pinched between two close obstacles (e.g. vehicle + trash-can), falls back to a
@@ -195,9 +201,14 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
 
   const resolved = states.map(s => ({ ...s }));
 
-  // Sitting down or standing up: ease between the spot beside the chair and the spot on it.
+  // Sitting down / lying down or standing up: ease between the spot beside the furniture and the spot on it.
   const b = (s: T) => s.bodyBlend ?? 1;
-  const shifting = (s: T) => s.prevAction !== undefined && s.prevAction !== s.action && b(s) < 1 && SEATED_ACTIONS.has(s.action) !== SEATED_ACTIONS.has(s.prevAction);
+  const shifting = (s: T) =>
+    s.prevAction !== undefined &&
+    s.prevAction !== s.action &&
+    b(s) < 1 &&
+    (SEATED_ACTIONS.has(s.action) !== SEATED_ACTIONS.has(s.prevAction) ||
+      LYING_ACTIONS.has(s.action) !== LYING_ACTIONS.has(s.prevAction));
   const before = states.some(shifting)
     ? resolveCharacterObstacles(states.map(s => ({ x: s.x, y: s.y, z: s.z, action: s.prevAction ?? s.action })), obstacles, bodyRadius)
     : undefined;
@@ -207,11 +218,13 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     const st = resolved[i]!;
     // Carried or elevated characters (e.g. perched high above ground) aren't blocked by floor props
     if (st.action === "carried" || st.y > 1.2) continue;
-    // Seated characters sit ON chairs/benches and tuck their knees right up to desks/tables/consoles —
-    // never push them backward behind their own chair backrest to clear a desk OBB.
+    // Seated characters sit ON chairs/benches and tuck their knees right up to desks/tables/consoles;
+    // lying/sleeping characters rest ON beds, daybeds, sofas, cots, mats, or sarcophagi.
     const activeObstacles = SEATED_ACTIONS.has(st.action)
       ? obstacles.filter(ob => !SEAT_OR_DESK_OBSTACLE_RE.test(ob.name))
-      : obstacles;
+      : LYING_ACTIONS.has(st.action)
+        ? obstacles.filter(ob => !LYING_SURFACE_OBSTACLE_RE.test(ob.name))
+        : obstacles;
 
     if (!isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) continue;
 

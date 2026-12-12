@@ -1270,7 +1270,8 @@ export const Environment3D: React.FC<{
   const isBusInterior = enclosure?.type === "bus-interior";
   const isVehicleInterior = isCarInterior || isAircraftInterior || isCockpit || isTrainInterior || isBusInterior;
   const isAbyss = isUnderwater && (lighting === "night" || lighting === "noir");
-  const isMicro = isFluid || isVessel || groundSpec?.kind === "none" || groundSpec?.kind === "tissue";
+  // No ground means a microscopic world, unless the whole floor is open sea (`water.layout: "full"`).
+  const isMicro = isFluid || isVessel || (groundSpec?.kind === "none" && water?.layout !== "full") || groundSpec?.kind === "tissue";
   const isOutdoor = !isRoom && !isFluid && !isVessel && !isSpace && !isUnderwater && !isVehicleInterior;
 
   const skyZenith = envPalette?.skyTop ?? (isSpace ? "#030712" : isUnderwater ? (isAbyss ? "#020A17" : "#1CA3C8") : isFluid ? "#0A1E36" : isVessel ? "#3A0A14" : mood.skyZenith);
@@ -1278,7 +1279,9 @@ export const Environment3D: React.FC<{
   const fogColor = envPalette?.fogColor ?? (isSpace ? "#050A18" : isUnderwater ? (isAbyss ? "#020B18" : "#083C5A") : isFluid ? "#102E4A" : isVessel ? "#4A0D1A" : mood.fog);
 
   const rawGroundKind = groundSpec?.kind ?? (isFluid || isVessel || isSpace || isVehicleInterior ? "none" : isUnderwater ? "seabed" : "cobble");
-  const hideGround = rawGroundKind === "none" || isFluid || isVessel || isSpace || isVehicleInterior;
+  // An open sea (`water.layout: "full"`) needs no ground under it: `ground.kind: "none"` still draws the water.
+  const openSea = water?.layout === "full" && !isSpace && !isUnderwater;
+  const hideGround = (rawGroundKind === "none" && !openSea) || isFluid || isVessel || isSpace || isVehicleInterior;
   const groundKind = GROUND_TEXTURE_KIND[rawGroundKind];
   const groundColor = envPalette?.groundColor ?? groundSpec?.color ?? (isAbyss && rawGroundKind === "seabed" ? "#1E293B" : GROUND_DEFAULT_COLOR[rawGroundKind]);
   const groundAccent = envPalette?.groundAccent ?? groundSpec?.accent ?? "#4A433B";

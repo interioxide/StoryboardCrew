@@ -303,6 +303,22 @@ test("sceneWarnings flags a character standing inside a tall set-piece part, and
   expect(w.filter(m => /stands inside/.test(m))).toEqual([`scene ${s.id}: character "inside" stands inside set piece "bench"`]);
 });
 
+test("sceneWarnings allows lying/sleeping characters on a bed while flagging standing characters on it", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = {
+    ground: { kind: "cobble" }, lighting: "day", camera: "static",
+    dressing: [{ kind: "bed", pos: [0, 0, -1] }],
+  };
+  s.characters = [
+    { id: "sleeper", role: "citizen", action: "lying", x: 0, z: -1 },
+    { id: "intruder", role: "citizen", x: 0, z: -1 },
+  ];
+  const w = sceneWarnings(j);
+  expect(w.filter(m => /stands inside/.test(m))).toEqual([`scene ${s.id}: character "intruder" stands inside set piece "bed"`]);
+});
+
 test("prop-ecu needs focusDressing pointing at a dressing item", () => {
   const set = (j: any, extra: object) => {
     const s = j.scenes.find((x: any) => x.role === "body");

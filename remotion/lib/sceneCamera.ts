@@ -1,7 +1,8 @@
 import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 import type { DocRevealSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { evaluateActor3d, headHeight, headPoint, type Actor3dState } from "./actor3d.ts";
+import { bodyProportions, evaluateActor3d, headHeight, headPoint, type Actor3dState } from "./actor3d.ts";
+import { surfaceHeightAt } from "./dressing.ts";
 import { evaluateAnimal3d } from "./animal3d.ts";
 import { activeShot, blendCameraPoses, camera3dPose, carryShift, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "./camera3d.ts";
 import { docStateAt, docTimeline, holderHandPoint, pushedPose, type DocRevealConfig } from "./docReveal.ts";
@@ -189,12 +190,17 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
         ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= MS_NEIGHBOUR_RADIUS)
         : states;
     // A close-up frames the face, which sits at one end of a carried or lying body.
-    const framePt = (st: (typeof states)[number]): [number, number, number] => {
-      if (!closeShot) return [st.x, 0, st.z];
-      const h = headPoint(characters[states.indexOf(st)]!, st);
-      return [h[0], 0, h[2]];
+    const surfY = (st: (typeof states)[number]) => surfaceHeightAt(scene3d.dressing ?? [], st.x, st.z);
+    // A wider shot frames a lying or carried body end to end (head and feet), so neither end is cropped.
+    const framePts = (st: (typeof states)[number]): [number, number, number][] => {
+      const ch = characters[states.indexOf(st)]!;
+      const horizontal = st.action === "lying" || st.action === "sleeping" || st.action === "carried";
+      if (!closeShot && !horizontal) return [[st.x, 0, st.z]];
+      const h = headPoint(ch, st, surfY(st), bodyProportions(ch.build, ch.id ?? ch.role).height);
+      if (closeShot) return [[h[0], 0, h[2]]];
+      return [[h[0], 0, st.z], [2 * st.x - h[0], 0, st.z]];
     };
-    const rawFit = framed.length ? frameSubjects(framed.map(framePt), width / height) : undefined;
+    const rawFit = framed.length ? frameSubjects(framed.flatMap(framePts), width / height) : undefined;
     // Keep the camera physically inside cozy car/aircraft/cockpit cabins instead of pulling back wide.
     const fit = rawFit && isVehicleInterior
       ? { subject: rawFit.subject, minDistance: Math.min(rawFit.minDistance, effectiveShot === "ECU" ? 3.2 : 4.4) }
@@ -217,7 +223,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       targetPos,
       secondaryPos,
       subject: fit?.subject,
-      ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st))) } : {}),
+      ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st, surfY(st)))) } : {}),
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
       ...((scene3d.enclosure?.type === "room" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
       shot: effectiveShot,

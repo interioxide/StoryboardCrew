@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { GRIN_MOUTH_H, KNEEL_HIP_Y, aimGunPropTransform, billboardYaw, bodyProportions, clapAmount, clapArmKinematics, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, resolveCharacterProfileLayout, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandShape, type NeighborClearance } from "../lib/actor3d";
+import { GRIN_MOUTH_H, KNEEL_HIP_Y, aimGunPropTransform, billboardYaw, bodyProportions, clapAmount, clapArmKinematics, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, resolveCharacterProfileLayout, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isActorBlinking, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandShape, type NeighborClearance } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
@@ -1504,7 +1504,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const rightGripFrontShape: HandTexShape = rightGrip.grip === "pinch" ? "pinch-thumb" : rightGrip.grip === "top-carry" ? "top-carry" : "grip-front";
   const leftGripFrontShape: HandTexShape = leftGrip.grip === "pinch" ? "pinch-thumb" : leftGrip.grip === "top-carry" ? "top-carry" : "grip-front";
 
-  const isHorizontal = state.action === "carried" || state.action === "lying" || state.action === "sleeping";
+  const isCarried = state.action === "carried";
+  const lying = isCarried ? 0 : lyingAmount(state);
+  const isHorizontal = isCarried || lying > 0.5;
   // 0 standing … 1 in the chair / kneeling; dedicated layouts also draw the way down and back up.
   const sit = sitAmount(state);
   const kneel = kneelAmount(state);
@@ -1522,19 +1524,28 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   // Paper-cutout chair spin: the figure turns edge-on and flips through, ~1.3 turns per second.
   const spinScaleX = state.action === "spin_chair" ? (Math.abs(Math.cos((sceneFrame / Math.max(1, fps)) * 8.2)) < 0.12 ? 0.12 : Math.cos((sceneFrame / Math.max(1, fps)) * 8.2)) : 1;
   const baseElevation = spec.y ?? 0;
+  const lyingSurfaceY = spec.y !== undefined ? spec.y : lieHeight;
+  const lyingLayout = lyingBodyLayout({ facing: state.facing, bodyHeight: body.height, surfaceY: lyingSurfaceY, lying });
+  const standingPoseY = useFrontSeatedLegs
+    ? baseElevation
+    : isSeated
+      ? baseElevation + 0.2
+      : baseElevation + state.y;
   const poseY = lieFlat
     ? lieHeight + 0.06
-    : state.action === "carried"
+    : isCarried
       ? baseElevation + 1.12
-      : state.action === "lying" || state.action === "sleeping"
-        ? baseElevation + 0.34
-        : useFrontSeatedLegs
-          ? baseElevation
-          : isSeated
-            ? baseElevation + 0.2
-            : baseElevation + state.y;
+      : lying > 0
+        ? standingPoseY + (lyingLayout.poseY - standingPoseY) * lying
+        : standingPoseY;
   // Carried bodies render slightly forward (+Z) so they sit in the carriers' arms, never behind their chests
-  const poseZOffset = state.action === "carried" ? 0.14 : 0;
+  const poseZOffset = isCarried ? 0.14 : 0;
+  const lyingMirrorX = lying > 0 ? lyingLayout.mirrorX : 1;
+  const rigScaleX = pose.squashX * spinScaleX * lyingMirrorX * (1 + (body.height - 1) * lying);
+  const rigScaleY = pose.breathScaleY * pose.squashY * (body.height + (1 - body.height) * lying);
+  const innerPosX = isCarried ? 1.15 : lying > 0 ? lyingLayout.offsetX : 0;
+  const innerPosY = isCarried ? 0 : pose.rootY * (1 - lying);
+  const innerRotZ = isCarried ? Math.PI / 2 : lying > 0 ? lyingLayout.rotZ + pose.rootRotZ * (1 - lying) : pose.rootRotZ;
 
   const [depthDx, depthDz] = clearance?.depthNudge ?? [0, 0];
 
@@ -1555,17 +1566,22 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             );
           })}
         </group>
+      ) : lying > 0 ? (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[pose.hipShiftX, lyingLayout.shadowY, 0]} scale={[lyingLayout.shadowScaleX, lyingLayout.shadowScaleZ, 1]} receiveShadow>
+          <circleGeometry args={[1, 24]} />
+          <meshBasicMaterial color="#0F172A" transparent opacity={0.14} depthWrite={false} />
+        </mesh>
       ) : (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[pose.hipShiftX, 0.012, 0]} receiveShadow>
-          <circleGeometry args={[isHorizontal ? 0.85 : 0.42, 20]} />
-          <meshBasicMaterial color="#0F172A" transparent opacity={state.action === "carried" ? 0.09 : 0.14} depthWrite={false} />
+          <circleGeometry args={[isCarried ? 0.85 : 0.42, 20]} />
+          <meshBasicMaterial color="#0F172A" transparent opacity={isCarried ? 0.09 : 0.14} depthWrite={false} />
         </mesh>
       )}
 
       {/* Y-axis billboarded 2D articulated rig — supports upright, seated_slumped, carried, and lying physical poses */}
-      <group position={[pose.hipShiftX, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[pose.squashX * spinScaleX, pose.breathScaleY * body.height * pose.squashY, 1]}>
+      <group position={[pose.hipShiftX, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[rigScaleX, rigScaleY, 1]}>
         <StoryGroundProps2D state={state} dir={reachDir} frame={frame} fps={fps} />
-        <group position={isHorizontal ? [1.15, 0, 0] : [0, pose.rootY, 0]} rotation={[0, 0, isHorizontal ? Math.PI / 2 : pose.rootRotZ]}>
+        <group position={[innerPosX, innerPosY, 0]} rotation={[0, 0, innerRotZ]}>
         {/* Legs — foreshortened legs when seated or kneeling front/back, or articulated HoseLimb legs when standing/side-kneeling */}
         <group
           position={[0, useFrontSeatedLegs ? 0 : isSeated ? -0.12 : 0, useFrontSeatedLegs ? -0.06 * (1 - sit) : state.action === "seated_perch" ? seatedLegs.kneeZ : isSeated ? 0.05 : 0]}

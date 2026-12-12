@@ -1229,6 +1229,7 @@ function postureForAction(
   personality: ActorPersonality = DEFAULT_PERSONALITY,
   gestureEnergy = 1,
   habit: MicroHabitOffset = { weightShift: 0, headCock: 0, microNod: 0, handAdjustL: 0, handAdjustR: 0 },
+  isDead = false,
 ): ActionPosture {
   const pTime = tSec + personality.phaseOffset;
   const gScale = personality.energyScale * gestureEnergy;
@@ -1292,8 +1293,20 @@ function postureForAction(
     case "seated_slumped":
       return { bodyOffsetY: -0.22, torsoTiltZ: 0.16, armL: -0.35, elbowL: -0.3, armR: 0.35, elbowR: 0.3, headTilt: -0.24 };
     case "carried":
-    case "lying":
       return { bodyOffsetY: 0, torsoTiltZ: 0.04, armL: -0.16, elbowL: -0.1, armR: 0.16, elbowR: 0.1, headTilt: -0.15 };
+    case "lying": {
+      // Relaxed reclined posture on bed/floor: gentle breathing when alive, completely still when dead.
+      const breath = isDead ? 0 : Math.sin(pTime * 1.25);
+      return {
+        bodyOffsetY: breath * 0.01,
+        torsoTiltZ: 0.02 + breath * 0.008,
+        armL: -0.22 + breath * 0.015,
+        elbowL: 0.48,
+        armR: 0.28 - breath * 0.015,
+        elbowR: 0.55,
+        headTilt: -0.08 + breath * 0.012,
+      };
+    }
     case "sleeping": {
       // Horizontal bed/floor sleep: slow deep breathing, right arm curled comfortably near cheek/pillow, left relaxed across chest.
       const breath = Math.sin(pTime * 1.15);
@@ -2934,8 +2947,8 @@ export function evaluateActorPose(
 
   const prevElapsed = state.prevActionElapsedSec ?? tSec;
   const facingDir: -1 | 1 = state.facing === "left" ? -1 : state.facing === "right" ? 1 : reachDir;
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, state.prevAction === "kneel" ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit);
-  const pCurr = postureForAction(state.action, tSec, strideSwing, state.action === "kneel" ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit);
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, state.prevAction === "kneel" ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead");
+  const pCurr = postureForAction(state.action, tSec, strideSwing, state.action === "kneel" ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead");
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
@@ -3199,6 +3212,13 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       legRRot = 0.42 - shift;
       kneeLRot = -0.92;
       kneeRRot = -0.88;
+    } else if (action === "lying") {
+      // Relaxed reclined legs: lower leg rests naturally, upper leg bends gently at the knee; zero motion when dead.
+      const breathLeg = expression === "dead" ? 0 : Math.sin(tSec * 1.25) * 0.012;
+      legLRot = 0.08 + breathLeg;
+      legRRot = 0.22 - breathLeg;
+      kneeLRot = -0.14;
+      kneeRRot = -0.34;
     } else if (action === "sleeping") {
       // Gently relaxed, slightly bent knees while resting horizontally
       const breathLeg = Math.sin(tSec * 1.15) * 0.02;
@@ -3333,13 +3353,17 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const lineOfAction = lerp(LINE_OF_ACTION[state.prevAction] ?? 0, LINE_OF_ACTION[state.action] ?? 0, b);
 
   // Subtle organic breathing (seeded per character & scaled by emotion) and aperiodic head micro-motion.
+  const isDead = state.expression === "dead";
   const isLaughing = state.expression === "laughing";
   const laughBounce = isLaughing ? Math.abs(Math.sin(pTime * 9.5)) : 0;
-  const breathFreq = state.action === "sleeping" ? 1.15 : 1.8 * personality.breathRate * em.breathMult;
-  const breathScaleY = 1 + Math.sin(pTime * breathFreq) * (state.action === "sleeping" ? 0.024 : 0.012) + laughBounce * 0.018;
-  const talkHeadAccent = talking
-    ? aperiodicWave(pTime * 3.8) * 0.028 * personality.energyScale
-    : aperiodicWave(pTime * 0.95 + 0.6) * 0.014 * personality.energyScale;
+  const breathFreq = state.action === "sleeping" ? 1.15 : state.action === "lying" ? 1.25 : 1.8 * personality.breathRate * em.breathMult;
+  const breathAmp = isDead ? 0 : state.action === "sleeping" ? 0.024 : state.action === "lying" ? 0.018 : 0.012;
+  const breathScaleY = 1 + Math.sin(pTime * breathFreq) * breathAmp + laughBounce * 0.018;
+  const talkHeadAccent = isDead
+    ? 0
+    : talking
+      ? aperiodicWave(pTime * 3.8) * 0.028 * personality.energyScale
+      : aperiodicWave(pTime * 0.95 + 0.6) * 0.014 * personality.energyScale;
   const listenerNod = !talking && isUpright ? -listenerPulse * 0.045 : 0;
   const socialNod = isUpright && social ? -social.reactiveNod * 0.042 + social.reactiveFlinch * 0.035 : 0;
   // A small head nod rides every action change, plus emotion chin-up/droop, spine counter-tilt & reactive nods.
@@ -3752,12 +3776,76 @@ function blendHead(state: HeadState, of: (action: ActorAction | undefined, elaps
   return lerp(of(state.prevAction, state.prevActionElapsedSec ?? 0), now, clamp01(state.bodyBlend));
 }
 
-export function headHeight(spec: { y?: number }, state: HeadState): number {
+/** True for horizontal resting actions that lie on a bed or floor surface. */
+export function isLyingAction(action: ActorAction | undefined): boolean {
+  return action === "lying" || action === "sleeping";
+}
+
+/** Midpoint along the vertical rig (y = 0 feet .. 2.50 head) used to center a reclined body on (x, z). */
+export const LYING_CENTER_Y = 1.22;
+/** Vertical offset above a resting surface (floor or mattress top) so the lying back/side silhouette sits flush. */
+export const LYING_BODY_RADIUS = 0.26;
+/** Distance from the centered body origin to the face end of a lying rig at bodyHeight = 1. */
+export const LYING_HEAD_DX = 2.5 - LYING_CENTER_Y; // 1.28
+
+/** How far into a lying/sleeping pose a character is: 0 upright, 1 fully horizontal, blended across reactions. */
+export function lyingAmount(state: Pick<Actor3dState, "action" | "prevAction" | "bodyBlend">): number {
+  return lerp(Number(isLyingAction(state.prevAction)), Number(isLyingAction(state.action)), clamp01(state.bodyBlend ?? 1));
+}
+
+export interface LyingBodyLayout {
+  /** Z-rotation in radians (0 upright → +π/2 horizontal). */
+  rotZ: number;
+  /** Horizontal mirror (+1 for facing right/front with head at -X; -1 for facing left with head at +X, keeping face right-side up). */
+  mirrorX: -1 | 1;
+  /** Local X offset inside the mirrored parent group that centers the horizontal rig on (state.x, state.z). */
+  offsetX: number;
+  /** World Y height of the rig origin while lying on `surfaceY`. */
+  poseY: number;
+  /** World X offset from state.x to the character's head end. */
+  headDx: number;
+  /** Elongated contact shadow X scale (in world units). */
+  shadowScaleX: number;
+  /** Contact shadow Z scale (in world units). */
+  shadowScaleZ: number;
+  /** World Y height of the contact shadow (resting on the surface). */
+  shadowY: number;
+}
+
+/**
+ * Computes centered, facing-aware horizontal transform and shadow geometry for `lying` / `sleeping`.
+ * Rotating +π/2 around Z puts the back/spine down (-Y) and face upward (+Y); mirroring X by -1 for
+ * `facing: "left"` flips head/feet cleanly to +X/-X while keeping the face right-side up (+Y).
+ */
+export function lyingBodyLayout(opts: {
+  facing?: string;
+  bodyHeight?: number;
+  surfaceY?: number;
+  lying?: number;
+}): LyingBodyLayout {
+  const lying = clamp01(opts.lying ?? 1);
+  const bodyHeight = opts.bodyHeight ?? 1;
+  const surfaceY = opts.surfaceY ?? 0;
+  const mirrorX: -1 | 1 = opts.facing === "left" ? -1 : 1;
+  return {
+    rotZ: (Math.PI / 2) * lying,
+    mirrorX,
+    offsetX: LYING_CENTER_Y * lying,
+    poseY: surfaceY + LYING_BODY_RADIUS,
+    headDx: -mirrorX * LYING_HEAD_DX * bodyHeight * lying,
+    shadowScaleX: lerp(0.42, 1.05 * bodyHeight, lying),
+    shadowScaleZ: lerp(0.42, 0.36, lying),
+    shadowY: surfaceY * lying + 0.012,
+  };
+}
+
+export function headHeight(spec: { y?: number }, state: HeadState, surfaceY = 0): number {
   const base = spec.y ?? 0;
+  const lyingBase = spec.y !== undefined ? spec.y : surfaceY;
   const standing = base + state.y + 2.5;
   return blendHead(state, (action, elapsed) => {
     if (action === "carried") return base + 1.12;
-    if (action === "lying" || action === "sleeping") return base + 0.34;
+    if (action === "lying" || action === "sleeping") return lyingBase + LYING_BODY_RADIUS;
     if (action === "crawl") return base + 1.5;
     if (action === "carry_on_head") return standing + 0.4; // room for the load
     if (action === "trip_fall") return lerp(standing, base + 1.2, storyFallen(elapsed));
@@ -3765,21 +3853,28 @@ export function headHeight(spec: { y?: number }, state: HeadState): number {
   });
 }
 
-/** Horizontal bodies (carried/lying/sleeping) are drawn turned a quarter-turn with the head this far toward -x of the body origin. */
+/** Horizontal carried bodies are drawn turned a quarter-turn with the head this far toward -x of the body origin. */
 export const HORIZONTAL_HEAD_DX = -1.35;
 
-/** World position of a character's face for close-up framing; horizontal bodies have it at one end, not above the origin. */
-export function headPoint(spec: { y?: number }, state: HeadState & { x: number; z: number }): [number, number, number] {
+/** World position of a character's face for close-up framing; horizontal bodies have it at their facing-aware head end. */
+export function headPoint(
+  spec: { y?: number },
+  state: HeadState & { x: number; z: number },
+  surfaceY = 0,
+  bodyHeight = 1,
+): [number, number, number] {
   const dir = state.facing === "left" ? -1 : 1;
+  const lyingMirror: -1 | 1 = state.facing === "left" ? -1 : 1;
   const dx = blendHead(state, (action, elapsed) => {
-    if (action === "carried" || action === "lying" || action === "sleeping") return HORIZONTAL_HEAD_DX;
+    if (action === "carried") return HORIZONTAL_HEAD_DX;
+    if (action === "lying" || action === "sleeping") return -lyingMirror * LYING_HEAD_DX * bodyHeight;
     if (action === "crawl") return 0.45 * dir;
     if (action === "trip_fall") return 0.75 * dir * storyFallen(elapsed);
     return 0;
   });
   return [
     state.x + dx,
-    headHeight(spec, state),
+    headHeight(spec, state, surfaceY),
     state.z + (state.action === "carried" ? 0.14 : 0),
   ];
 }

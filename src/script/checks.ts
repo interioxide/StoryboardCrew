@@ -17,7 +17,7 @@ import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
 import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
 import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
-import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
+import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE } from "../../remotion/lib/obstacles3d.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -37,7 +37,7 @@ const UNDERWATER_PROP_SET = new Set<string>(UNDERWATER_PROP_TYPES);
 /** True when a 3D scene is set in a microscopic or internal-body world. */
 export function isMicroscopicScene(sc: Scene3dSpec): boolean {
   if (sc.enclosure?.type === "fluid" || sc.enclosure?.type === "vessel") return true;
-  if (sc.ground?.kind === "none" || sc.ground?.kind === "tissue") return true;
+  if ((sc.ground?.kind === "none" && sc.water?.layout !== "full") || sc.ground?.kind === "tissue") return true;
   return sc.props.some(p => BIO_PROP_SET.has(p.type));
 }
 
@@ -1124,9 +1124,10 @@ export function sceneWarnings(
       const SEAT_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation)/i;
       for (const ch of s.characters ?? []) {
         const isSeated = ch.action ? SEATED_SET.has(ch.action) : false;
+        const isLying = ch.action ? LYING_ACTIONS.has(ch.action) : false;
         for (const [x, z] of groundPoints(ch)) {
           const hit = setPieceAt(pieces, x, z);
-          if (hit && !(isSeated && SEAT_RE.test(hit))) {
+          if (hit && !(isSeated && SEAT_RE.test(hit)) && !(isLying && LYING_SURFACE_OBSTACLE_RE.test(hit))) {
             out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
             break;
           }

@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, computeNeighborClearance, computeSocialContext, gazeTarget, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, computeNeighborClearance, computeSocialContext, gazeTarget, isLyingAction, shouldCharacterLipSync } from "../lib/actor3d";
 import { nearestPartner, needsPartner } from "../lib/storyActions";
 import { type Camera3dPose, emphasisPunch, objectDiveTiming } from "../lib/camera3d";
 import { joinedPose, joinProgress, sceneCamera, type CameraStyle, type SceneCameraInput } from "../lib/sceneCamera";
@@ -319,7 +319,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             scene3d.enclosure?.type === "vessel" ||
             scene3d.enclosure?.type === "space" ||
             scene3d.enclosure?.type === "underwater" ||
-            scene3d.ground?.kind === "none";
+            (scene3d.ground?.kind === "none" && scene3d.water?.layout !== "full");
           const floatY = isFloatingWorld ? Math.sin(worldFrame * 0.055 + i * 1.7) * 0.14 : 0;
           const charNode = (
             <Character2D3D
@@ -336,7 +336,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               spec={c}
               lighting={scene3d.lighting}
               lieFlat={lieFlat}
-              lieHeight={lieFlat ? surfaceHeightAt(scene3d.dressing ?? [], actorStates[i].x, actorStates[i].z) : 0}
+              lieHeight={lieFlat || isLyingAction(actorStates[i].action) || isLyingAction(actorStates[i].prevAction) ? surfaceHeightAt(scene3d.dressing ?? [], actorStates[i].x, actorStates[i].z) : 0}
               frame={gFrame}
               sceneFrame={worldFrame}
               durationFrames={durationFrames}
