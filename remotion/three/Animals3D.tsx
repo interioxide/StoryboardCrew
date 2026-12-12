@@ -223,14 +223,18 @@ const BirdRig: React.FC<{
             <sphereGeometry args={[0.135, 14, 12]} />
             <meshToonMaterial gradientMap={toonGradient(3)} color={secondaryColor} />
           </mesh>
-          {/* Upper beak + hooked tip */}
-          <mesh position={[0, 0.04, 0.28]} rotation={[Math.PI / 2 + 0.18, 0, 0]} castShadow>
-            <coneGeometry args={[0.055, 0.18, 10]} />
+          {/* Upper beak + lower mandible + hooked raptor tip */}
+          <mesh position={[0, 0.048, 0.28]} rotation={[Math.PI / 2 + 0.16, 0, 0]} castShadow>
+            <coneGeometry args={[0.052, 0.19, 10]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={preset.beakOrSnoutColor} />
+          </mesh>
+          <mesh position={[0, 0.012, 0.25]} rotation={[Math.PI / 2 + 0.05, 0, 0]} castShadow>
+            <coneGeometry args={[0.036, 0.14, 8]} />
             <meshToonMaterial gradientMap={toonGradient(3)} color={preset.beakOrSnoutColor} />
           </mesh>
           {preset.beakStyle === "hooked" && (
-            <mesh position={[0, -0.01, 0.35]} rotation={[Math.PI * 0.85, 0, 0]}>
-              <coneGeometry args={[0.032, 0.09, 8]} />
+            <mesh position={[0, -0.008, 0.355]} rotation={[Math.PI * 0.85, 0, 0]}>
+              <coneGeometry args={[0.032, 0.095, 8]} />
               <meshToonMaterial gradientMap={toonGradient(3)} color={preset.beakOrSnoutColor} />
             </mesh>
           )}
@@ -272,12 +276,20 @@ const BirdRig: React.FC<{
         </Inked>
       </group>
 
-      {/* Tucked legs / talons */}
+      {/* Articulated legs + fanned 3-toe talons */}
       {([-0.08, 0.08] as const).map((tx, i) => (
-        <mesh key={i} position={[tx, -0.18, -0.1]} rotation={[-0.75, 0, 0]}>
-          <cylinderGeometry args={[0.022, 0.018, 0.18, 8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={preset.beakOrSnoutColor} />
-        </mesh>
+        <group key={i} position={[tx, -0.18, -0.1]} rotation={[-0.75, 0, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.022, 0.016, 0.18, 8]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={preset.beakOrSnoutColor} />
+          </mesh>
+          {([-0.28, 0, 0.28] as const).map((ang, ti) => (
+            <mesh key={ti} position={[Math.sin(ang) * 0.03, -0.1, 0.035]} rotation={[Math.PI / 2, 0, -ang]}>
+              <coneGeometry args={[0.01, 0.07, 6]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={preset.beakOrSnoutColor} />
+            </mesh>
+          ))}
+        </group>
       ))}
     </group>
   );
@@ -826,33 +838,54 @@ const QuadrupedRig: React.FC<{
 
   return (
     <group rotation={[kin.torsoPitch, 0, 0]}>
-      {/* Sculpted barrel torso + chest + haunch (facing +Z) */}
+      {/* Sculpted 3-part anatomical torso: deep chest/withers + tapered waist + rounded haunches (facing +Z) */}
       <group position={[0, bodyY, 0]} scale={[1, kin.breathScaleY, 1]}>
         <Inked thickness={0.024}>
+          {/* Tapered waist core */}
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
-            <capsuleGeometry args={[bodyR, bodyLen * 0.52, 8, 16]} />
+            <capsuleGeometry args={[bodyR * 0.9, bodyLen * 0.46, 8, 16]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
+          </mesh>
+          {/* Deep muscular chest & withers */}
+          <mesh position={[0, 0.02, bodyLen * 0.24]} scale={[0.96, 1.08, 1.05]} castShadow receiveShadow>
+            <sphereGeometry args={[bodyR * 1.02, 14, 12]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
+          </mesh>
+          {/* Rounded muscular haunches */}
+          <mesh position={[0, 0.01, -bodyLen * 0.24]} scale={[0.94, 1.02, 1.08]} castShadow receiveShadow>
+            <sphereGeometry args={[bodyR * 0.98, 14, 12]} />
             <meshToonMaterial gradientMap={toonGradient(3)} color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
           </mesh>
           {/* Subtle contrasting belly/chest patch */}
-          <mesh position={[0, -bodyR * 0.36, 0.04]} scale={[0.82, 0.65, 1.35]}>
-            <sphereGeometry args={[bodyR * 0.78, 12, 10]} />
+          <mesh position={[0, -bodyR * 0.36, 0.04]} scale={[0.8, 0.62, 1.32]}>
+            <sphereGeometry args={[bodyR * 0.76, 12, 10]} />
             <meshToonMaterial gradientMap={toonGradient(3)} color={secondaryColor} />
           </mesh>
         </Inked>
       </group>
 
-      {/* 4 Independent Articulated 2-Segment Legs with Paws/Hooves */}
+      {/* 4 Articulated 2-Segment Anatomical Legs (muscular upper thigh -> knee/hock joint -> slender lower leg -> rounded hoof/paw grounded at y = 0) */}
       {legSpecs.map(leg => (
         <group key={leg.key} position={leg.pos} rotation={[leg.rot, 0, 0]}>
           <Inked thickness={0.018}>
-            {/* Upper leg / shoulder-thigh */}
-            <mesh position={[0, -legH * 0.45, 0]} castShadow>
-              <cylinderGeometry args={[bodyR * 0.28, bodyR * 0.21, legH * 0.88, 10]} />
+            {/* Muscular upper leg / shoulder-thigh */}
+            <mesh position={[0, -legH * 0.24, 0]} castShadow>
+              <cylinderGeometry args={[bodyR * 0.32, bodyR * 0.21, legH * 0.48, 10]} />
               <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
             </mesh>
-            {/* Paw / Hoof */}
-            <mesh position={[0, -legH * 0.92, 0.025]} castShadow>
-              <boxGeometry args={[bodyR * 0.46, legH * 0.2, bodyR * 0.56]} />
+            {/* Knee / hock joint */}
+            <mesh position={[0, -legH * 0.48, 0.008]} castShadow>
+              <sphereGeometry args={[bodyR * 0.2, 8, 8]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+            </mesh>
+            {/* Slender tapered lower cannon / shin */}
+            <mesh position={[0, -legH * 0.7, 0]} castShadow>
+              <cylinderGeometry args={[bodyR * 0.19, bodyR * 0.15, legH * 0.44, 10]} />
+              <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+            </mesh>
+            {/* Rounded sculpted paw / hoof touching y = 0 cleanly */}
+            <mesh position={[0, -legH * 0.93, 0.022]} scale={[1, 0.65, 1.25]} castShadow>
+              <cylinderGeometry args={[bodyR * 0.18, bodyR * 0.22, legH * 0.22, 10]} />
               <meshToonMaterial gradientMap={toonGradient(3)} color={preset.beakOrSnoutColor} />
             </mesh>
           </Inked>
@@ -897,18 +930,30 @@ const QuadrupedRig: React.FC<{
                 ))}
               </group>
             ) : preset.snoutStyle === "trunk" ? (
-              <mesh position={[0, -0.1, 0.38]} rotation={[0.35, 0, 0]} castShadow>
-                <cylinderGeometry args={[0.09, 0.055, 0.52, 10]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
-              </mesh>
+              <group>
+                {/* Curved 2-segment elephant trunk */}
+                <mesh position={[0, -0.04, 0.36]} rotation={[0.42, 0, 0]} castShadow>
+                  <cylinderGeometry args={[0.09, 0.07, 0.32, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+                </mesh>
+                <mesh position={[0, -0.26, 0.43]} rotation={[0.05, 0, 0]} castShadow>
+                  <cylinderGeometry args={[0.068, 0.045, 0.28, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+                </mesh>
+              </group>
             ) : (
               <group position={[0, 0.04, 0.34]}>
+                {/* Sculpted upper muzzle + lower jaw bridge */}
                 <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-                  <cylinderGeometry args={[0.065, 0.1, preset.snoutStyle === "equine" ? 0.26 : 0.18, 10]} />
+                  <cylinderGeometry args={[0.062, 0.098, preset.snoutStyle === "equine" ? 0.27 : 0.18, 10]} />
                   <meshToonMaterial gradientMap={toonGradient(3)} color={preset.snoutStyle === "canine" ? secondaryColor : color} />
                 </mesh>
+                <mesh position={[0, -0.045, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[0.045, 0.072, preset.snoutStyle === "equine" ? 0.22 : 0.14, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={secondaryColor} />
+                </mesh>
                 {/* Dark wet nose tip */}
-                <mesh position={[0, 0.02, preset.snoutStyle === "equine" ? 0.13 : 0.095]}>
+                <mesh position={[0, 0.02, preset.snoutStyle === "equine" ? 0.135 : 0.095]}>
                   <sphereGeometry args={[0.036, 8, 6]} />
                   <meshBasicMaterial color={INK} />
                 </mesh>
@@ -1018,11 +1063,25 @@ const AquaticRig: React.FC<{
           <sphereGeometry args={[0.28, 12, 10]} />
           <meshToonMaterial gradientMap={toonGradient(3)} color={secondaryColor} />
         </mesh>
-        {/* Dorsal fin */}
-        <mesh position={[0, 0.32, -0.04]} rotation={[-0.38, 0, 0]} castShadow>
-          <coneGeometry args={[0.1, 0.34, 6]} />
+        {/* Tapered hydrodynamic snout/rostrum */}
+        <mesh position={[0, -0.01, 0.4]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <coneGeometry args={[0.16, 0.26, 12]} />
           <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
         </mesh>
+        {/* Sleek blade-profile swept dorsal fin */}
+        <mesh position={[0, 0.31, -0.05]} rotation={[-0.45, 0, 0]} scale={[0.26, 1.08, 1.1]} castShadow>
+          <coneGeometry args={[0.14, 0.36, 8]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+        </mesh>
+        {/* Subtle gill slits along both flanks */}
+        {([-1, 1] as const).map(side =>
+          [0.08, 0.14, 0.2].map((gz, gi) => (
+            <mesh key={`gl-${side}-${gi}`} position={[side * 0.225, 0.0, gz]}>
+              <boxGeometry args={[0.012, 0.12, 0.014]} />
+              <meshBasicMaterial color={INK} />
+            </mesh>
+          )),
+        )}
       </Inked>
 
       {/* Pectoral fins with flutter */}

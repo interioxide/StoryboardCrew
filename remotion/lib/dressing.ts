@@ -1,5 +1,11 @@
 import type { CharacterSpec, DressingItemSpec, DressingKind, Scene3dSpec } from "../../src/script/scriptJson.js";
 
+/** Grounding & dimensional specs for sculpted vehicles (bottom of every tire sits exactly at y = 0). */
+export const VEHICLE_SPECS = {
+  sedan: { wheelRadius: 0.44, wheelCenterY: 0.44, length: 4.64, height: 1.96, width: 2.24 },
+  motorcycle: { wheelRadius: 0.42, wheelCenterY: 0.42, length: 2.55, height: 1.42, width: 0.86 },
+} as const;
+
 /** [width, height, depth] in world units at character scale (1 m ≈ 1.5 units). */
 export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> = {
   sofa: [3.2, 1.3, 1.4],
@@ -29,7 +35,8 @@ export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> 
   fence: [3.0, 1.4, 0.1],
   bush: [1.5, 1.1, 1.2],
   flowers: [1.6, 0.72, 1.1],
-  car: [4.5, 2.1, 2.4],
+  car: [4.64, 1.96, 2.24],
+  motorcycle: [2.55, 1.42, 0.86],
   streetlight: [0.4, 6.0, 0.4],
   "trash-can": [0.7, 1.3, 0.7],
   crate: [1.0, 1.0, 1.0],

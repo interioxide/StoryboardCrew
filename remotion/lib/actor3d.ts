@@ -814,8 +814,12 @@ function evaluateActor3dCore(
           prevStartPct = actionStartPct;
           actionStartPct = r.atPct;
           const isSnappy = SNAPPY_ACTIONS.has(r.action) || (r.expression ? SNAPPY_EXPRESSIONS.has(r.expression) : false);
-          // Story actions, sitting down and standing up ease in and out, without the cartoon wind-up and overshoot.
-          const isStory = isStoryAction(action) || isStoryAction(prevAction) || isChairSeated(action) !== isChairSeated(prevAction);
+          // Story actions, sitting down, standing up, and kneeling ease in and out, without the cartoon wind-up and overshoot.
+          const isStory =
+            isStoryAction(action) ||
+            isStoryAction(prevAction) ||
+            isChairSeated(action) !== isChairSeated(prevAction) ||
+            (action === "kneel") !== (prevAction === "kneel");
           const actSpan = isStory ? Math.min(0.2, STORY_BLEND_SEC / sceneDurSec) : isSnappy ? snappySpanPct : defaultSpanPct;
           const blend = isStory ? smoothstep : isSnappy ? snappyActingBlend : actingBlend;
           actionT = clamp01((pct - r.atPct) / Math.max(1e-4, actSpan));
@@ -1546,13 +1550,13 @@ function postureForAction(
     }
     case "kneel": {
       return {
-        bodyOffsetY: -0.34,
-        torsoTiltZ: -0.08 * d,
-        armL: -0.18,
-        elbowL: 0.55,
-        armR: 0.28,
-        elbowR: 0.65,
-        headTilt: -0.16,
+        bodyOffsetY: -(HIP_Y - KNEEL_HIP_Y),
+        torsoTiltZ: -0.06 * d,
+        armL: d >= 0 ? -0.22 : -0.32,
+        elbowL: d >= 0 ? 0.65 : -0.72,
+        armR: d >= 0 ? 0.32 : 0.22,
+        elbowR: d >= 0 ? 0.72 : -0.65,
+        headTilt: -0.14,
       };
     }
     case "bow_respect": {
@@ -1582,15 +1586,21 @@ function postureForAction(
     case "clap": {
       const { strike } = clapPulse(tSec);
       const sway = Math.sin(tSec * 2.6 * Math.PI);
-      // Forearms angled upward (~48° at impact) so palms meet upright in front of upper chest
-      // without ever crossing wrists on slim, average, or stocky builds.
+      const ck = clapArmKinematics({
+        strike,
+        leftShoulderX: -0.36,
+        rightShoulderX: 0.36,
+        shoulderY: 0.82,
+        facingDir: d,
+        isProfile: false,
+      });
       return {
         bodyOffsetY: -0.012 * strike + 0.02 * (1 - Math.max(0, strike)),
         torsoTiltZ: sway * 0.038,
-        armL: -0.78 + strike * 0.82,
-        elbowL: 2.68 - strike * 0.42,
-        armR: 0.78 - strike * 0.82,
-        elbowR: -2.68 + strike * 0.42,
+        armL: ck.armLRot,
+        elbowL: ck.elbowLRot,
+        armR: ck.armRRot,
+        elbowR: ck.elbowRRot,
         headTilt: 0.045 * Math.max(0, strike) + sway * 0.025,
       };
     }
@@ -2923,8 +2933,9 @@ export function evaluateActorPose(
   const travelDir: -1 | 1 = state.facing === "left" ? -1 : 1;
 
   const prevElapsed = state.prevActionElapsedSec ?? tSec;
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit);
-  const pCurr = postureForAction(state.action, tSec, strideSwing, reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit);
+  const facingDir: -1 | 1 = state.facing === "left" ? -1 : state.facing === "right" ? 1 : reachDir;
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, state.prevAction === "kneel" ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit);
+  const pCurr = postureForAction(state.action, tSec, strideSwing, state.action === "kneel" ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit);
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
@@ -3115,10 +3126,12 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     } else if (storyLegs) {
       [legLRot, kneeLRot, legRRot, kneeRRot] = storyLegs;
     } else if (action === "kneel") {
-      legLRot = 0.65;
-      legRRot = -0.35;
-      kneeLRot = -1.1;
-      kneeRRot = -1.2;
+      const kDir: -1 | 1 = state.facing === "left" ? -1 : state.facing === "right" ? 1 : reachDir;
+      const kl = kneelSideLegs(kDir, 1);
+      legLRot = kl.legLRot;
+      legRRot = kl.legRRot;
+      kneeLRot = kl.kneeLRot;
+      kneeRRot = kl.kneeRRot;
     } else if (action === "crouch_inspect") {
       legLRot = 0.34;
       legRRot = -0.22;
@@ -3462,7 +3475,13 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     if (state.prevExpression !== state.expression && eb > 0 && eb < 1) {
       squashDelta += 0.11 * Math.sin(eb * Math.PI);
     }
-    if (state.prevAction !== state.action && state.actionT > 0 && state.actionT < 1 && isChairSeated(state.action) === isChairSeated(state.prevAction)) {
+    if (
+      state.prevAction !== state.action &&
+      state.actionT > 0 &&
+      state.actionT < 1 &&
+      isChairSeated(state.action) === isChairSeated(state.prevAction) &&
+      (state.action === "kneel") === (state.prevAction === "kneel")
+    ) {
       if (state.actionT < 0.25) {
         squashDelta -= 0.08 * Math.sin((state.actionT / 0.25) * Math.PI);
       } else {
@@ -3768,9 +3787,217 @@ export function headPoint(spec: { y?: number }, state: HeadState & { x: number; 
 /** World height of the `chair` dressing's seat top (seat box at 0.7, 0.1 thick). */
 export const CHAIR_SEAT_TOP = 0.75;
 
-/** Rig y of a standing leg's hip and knee. */
+/** Rig y of a standing leg's hip and knee, and a grounded one-knee kneel's hip. */
 const HIP_Y = 0.92;
 const STANDING_KNEE_Y = 0.5;
+export const KNEEL_HIP_Y = 0.52;
+
+/** How far into a kneel a character is: 0 standing, 1 fully knelt, in between while kneeling down or rising. */
+export function kneelAmount(state: Pick<Actor3dState, "action" | "prevAction" | "bodyBlend">): number {
+  return lerp(Number(state.prevAction === "kneel"), Number(state.action === "kneel"), clamp01(state.bodyBlend ?? 1));
+}
+
+/**
+ * Side and three-quarter one-knee kneel kinematics (exact 0.42/0.42 HoseLimb bone lengths, un-squashed).
+ * Mirrors cleanly by facing direction (`dir`: +1 right, -1 left) so the planted leg is always forward
+ * and the kneeling knee + tucked back foot rest on `y = 0`.
+ */
+export function kneelSideLegs(dir: -1 | 1, kneel = 1): {
+  hipY: number;
+  legLRot: number;
+  kneeLRot: number;
+  legRRot: number;
+  kneeRRot: number;
+  backLeg: "L" | "R";
+  backShoeRotZ: number;
+} {
+  const k = clamp01(kneel);
+  const frontUpper = 1.48 * dir * k;
+  const frontLower = -1.46 * dir * k;
+  const backUpper = -0.14 * dir * k;
+  const backLower = -1.38 * dir * k;
+  const facingRight = dir >= 0;
+  return {
+    hipY: lerp(HIP_Y, KNEEL_HIP_Y, k),
+    legLRot: facingRight ? backUpper : frontUpper,
+    kneeLRot: facingRight ? backLower : frontLower,
+    legRRot: facingRight ? frontUpper : backUpper,
+    kneeRRot: facingRight ? frontLower : backLower,
+    backLeg: facingRight ? "L" : "R",
+    backShoeRotZ: -1.15 * dir * k,
+  };
+}
+
+/**
+ * Front- and back-facing foreshortened one-knee kneel layout in rig units (rig y × body height ≈ world y).
+ * At `kneel = 0` every coordinate matches a standing leg so transitions from standing have zero jump.
+ */
+export function kneelLegLayout(kneel = 1): {
+  hipY: number;
+  thighW: number;
+  shinW: number;
+  frontKneeY: number;
+  frontKneeZ: number;
+  frontShinTop: number;
+  frontShinBottom: number;
+  frontShoeY: number;
+  frontShoeZ: number;
+  backKneeY: number;
+  backKneeZ: number;
+  backShinY: number;
+  backShoeY: number;
+  backShoeZ: number;
+} {
+  const k = clamp01(kneel);
+  const from = (standing: number, knelt: number) => lerp(standing, knelt, k);
+  return {
+    hipY: from(HIP_Y, KNEEL_HIP_Y),
+    thighW: from(0.15, 0.175),
+    shinW: from(0.15, 0.155),
+    frontKneeY: from(STANDING_KNEE_Y, 0.48),
+    frontKneeZ: from(0, 0.3),
+    frontShinTop: from(STANDING_KNEE_Y + 0.02, 0.5),
+    frontShinBottom: 0.08,
+    frontShoeY: from(0.08, 0.075),
+    frontShoeZ: from(0, 0.34),
+    backKneeY: from(STANDING_KNEE_Y, 0.1),
+    backKneeZ: from(0, 0.02),
+    backShinY: 0.085,
+    backShoeY: from(0.08, 0.085),
+    backShoeZ: from(0, -0.22),
+  };
+}
+
+/** Vertical scale applied to lower garments around the hip pivot while kneeling so hems stay above y = 0. */
+export function kneelLowerGarmentScaleY(kneel: number): number {
+  return lerp(1, 0.58, clamp01(kneel));
+}
+
+const ARM_UPPER_LEN = 0.34;
+const ARM_LOWER_LEN = 0.38;
+
+/** Exact 2-bone arm IK in rig angle convention (0 = straight down, +angle = CCW toward +X). */
+function solveArm2Bone(
+  rootX: number,
+  rootY: number,
+  targetX: number,
+  targetY: number,
+  bendSign: -1 | 1,
+): { upperRot: number; elbowRot: number; endX: number; endY: number } {
+  const l1 = ARM_UPPER_LEN;
+  const l2 = ARM_LOWER_LEN;
+  const dx = targetX - rootX;
+  const dy = targetY - rootY;
+  // Minimum distance 0.35 guarantees |elbowRot| <= ~2.13 rad (no pinched rubber-hose hairpin kinks).
+  const minDist = 0.35;
+  const maxDist = l1 + l2 - 0.01;
+  const rawDist = Math.hypot(dx, dy);
+  const dist = Math.max(minDist, Math.min(maxDist, rawDist));
+  const baseAngle = Math.atan2(dx, -dy);
+  const cosBeta = Math.max(-1, Math.min(1, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)));
+  const cosGamma = Math.max(-1, Math.min(1, (dist * dist - l1 * l1 - l2 * l2) / (2 * l1 * l2)));
+  const beta = Math.acos(cosBeta);
+  const gamma = Math.acos(cosGamma);
+  const upperRot = baseAngle - bendSign * beta;
+  const elbowRot = bendSign * gamma;
+  const ex = rootX + l1 * Math.sin(upperRot);
+  const ey = rootY - l1 * Math.cos(upperRot);
+  return {
+    upperRot,
+    elbowRot,
+    endX: ex + l2 * Math.sin(upperRot + elbowRot),
+    endY: ey - l2 * Math.cos(upperRot + elbowRot),
+  };
+}
+
+/** How far into a clap a character is: 0 not clapping, 1 fully clapping, in between during reactions. */
+export function clapAmount(state: Pick<Actor3dState, "action" | "prevAction" | "bodyBlend">): number {
+  return lerp(Number(state.prevAction === "clap"), Number(state.action === "clap"), clamp01(state.bodyBlend ?? 1));
+}
+
+/**
+ * Width- and view-aware 2-bone IK arm kinematics for `clap`.
+ * - Front / back: adapts to actual shoulder width (`child` through `broad`) so palms meet cleanly at `x = 0`
+ *   at strike (`strike = 1`) and open wide at `strike = 0`, with smooth elbows (`|elbowRot| <= 2.15 rad`).
+ * - Side / three-quarter (`isProfile`): extends both arms forward in `facingDir` in front of the chest with a
+ *   natural diagonal-vertical clapping arc and elbows hanging downward, never crossing behind or across the torso.
+ */
+export function clapArmKinematics(opts: {
+  strike: number;
+  leftShoulderX: number;
+  rightShoulderX: number;
+  shoulderY: number;
+  facingDir: -1 | 1;
+  isProfile: boolean;
+}): {
+  armLRot: number;
+  elbowLRot: number;
+  armRRot: number;
+  elbowRRot: number;
+  impactX: number;
+  impactY: number;
+} {
+  const s = Math.max(-0.12, Math.min(1, opts.strike));
+  const { leftShoulderX, rightShoulderX, shoulderY, facingDir, isProfile } = opts;
+  const dir = facingDir >= 0 ? 1 : -1;
+  const isSideProfile = isProfile && Math.abs(rightShoulderX - leftShoulderX) <= 0.25;
+
+  if (!isSideProfile) {
+    // Front, back, and three-quarter views: elbows bend naturally outward/downward (+1 left, -1 right),
+    // shifting the clap centerline slightly toward the leading chest edge in three-quarter view.
+    const midX = (leftShoulderX + rightShoulderX) / 2;
+    const centerShift = isProfile ? dir * 0.08 : 0;
+    const cx = midX + centerShift;
+    const halfSpan = Math.max(Math.abs(leftShoulderX - midX), Math.abs(rightShoulderX - midX));
+    const openHalfX = Math.max(0.28, halfSpan * 0.92);
+    const strikeHalfX = 0.022;
+    const lxTarget = lerp(cx - openHalfX, cx - strikeHalfX, s);
+    const rxTarget = lerp(cx + openHalfX, cx + strikeHalfX, s);
+    const yTarget = lerp(shoulderY - 0.26, shoulderY - (isProfile ? 0.2 : 0.16), s);
+    const left = solveArm2Bone(leftShoulderX, shoulderY, lxTarget, yTarget, 1);
+    const right = solveArm2Bone(rightShoulderX, shoulderY, rxTarget, yTarget, -1);
+    return {
+      armLRot: left.upperRot,
+      elbowLRot: left.elbowRot,
+      armRRot: right.upperRot,
+      elbowRRot: right.elbowRot,
+      impactX: (left.endX + right.endX) / 2,
+      impactY: (left.endY + right.endY) / 2,
+    };
+  }
+
+  // Full side profile (stacked shoulders): both arms extend forward in `dir` in front of the chest
+  // with elbows hanging downward (`bendSign = dir`) and palms opening/closing in a diagonal-vertical arc.
+  const frontShoulderX = dir === 1 ? Math.max(leftShoulderX, rightShoulderX) : Math.min(leftShoulderX, rightShoulderX);
+  const farShoulderX = dir === 1 ? Math.min(leftShoulderX, rightShoulderX) : Math.max(leftShoulderX, rightShoulderX);
+  const strikeX =
+    dir === 1
+      ? Math.min(frontShoulderX + 0.36, farShoulderX + 0.56)
+      : Math.max(frontShoulderX - 0.36, farShoulderX - 0.56);
+  const strikeY = shoulderY - 0.16;
+  const upperOpenX = strikeX - dir * 0.02;
+  const upperOpenY = shoulderY - 0.02;
+  const lowerOpenX = strikeX;
+  const lowerOpenY = shoulderY - 0.31;
+
+  // Left arm takes upper arc when facing right (near arm), right arm takes lower arc; mirrored when facing left.
+  const leftIsUpper = dir === 1;
+  const lxTarget = lerp(leftIsUpper ? upperOpenX : lowerOpenX, strikeX, s);
+  const lyTarget = lerp(leftIsUpper ? upperOpenY : lowerOpenY, strikeY + (leftIsUpper ? 0.015 : -0.015), s);
+  const rxTarget = lerp(leftIsUpper ? lowerOpenX : upperOpenX, strikeX, s);
+  const ryTarget = lerp(leftIsUpper ? lowerOpenY : upperOpenY, strikeY + (leftIsUpper ? -0.015 : 0.015), s);
+
+  const left = solveArm2Bone(leftShoulderX, shoulderY, lxTarget, lyTarget, dir);
+  const right = solveArm2Bone(rightShoulderX, shoulderY, rxTarget, ryTarget, dir);
+  return {
+    armLRot: left.upperRot,
+    elbowLRot: left.elbowRot,
+    armRRot: right.upperRot,
+    elbowRRot: right.elbowRot,
+    impactX: (left.endX + right.endX) / 2,
+    impactY: (left.endY + right.endY) / 2,
+  };
+}
 
 /** Chair sitting: every seated action but a perch on a ledge and feet up on a desk, whose legs are drawn another way. */
 export const isChairSeated = (action: ActorAction): boolean => isSeatedAction(action) && action !== "feet_on_desk" && action !== "seated_perch";

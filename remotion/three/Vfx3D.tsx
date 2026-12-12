@@ -2,7 +2,9 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Vfx3dSpec } from "../../src/script/scriptJson.js";
 import { easeOut } from "../lib/easing";
+import { FLAME_TONGUE_PROFILE, smokePuffOpacity, SPARK_STREAK_PROFILE, TEARDROP_PROFILE, type LathePt } from "../lib/vfxShapes";
 import { musicalNoteTexture } from "./FaceFx3D";
+import { toonGradient } from "./toon";
 
 const SUSTAINED_KINDS = new Set<Vfx3dSpec["kind"]>(["fire", "smoke", "confetti", "musical-notes"]);
 const SUSTAINED_MOTIONS = new Set<NonNullable<Vfx3dSpec["motion"]>>(["rise", "fall", "swirl", "stream"]);
@@ -44,6 +46,19 @@ function makeSparkleStarGeometry(points = 4, outerR = 0.11, innerR = 0.036): THR
 const SPARKLE_STAR_GEO = makeSparkleStarGeometry(4, 0.11, 0.036);
 const SPARKLE_STAR_OUTLINE_GEO = makeSparkleStarGeometry(4, 0.132, 0.048);
 const SPARKLE_STAR_CORE_GEO = makeSparkleStarGeometry(4, 0.055, 0.018);
+
+function makeLathe(pts: LathePt[], segs = 14): THREE.LatheGeometry {
+  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs);
+}
+
+let teardropGeoCache: THREE.LatheGeometry | null = null;
+const getTeardropGeo = () => (teardropGeoCache ??= makeLathe(TEARDROP_PROFILE, 14));
+
+let flameGeoCache: THREE.LatheGeometry | null = null;
+const getFlameTongueGeo = () => (flameGeoCache ??= makeLathe(FLAME_TONGUE_PROFILE, 14));
+
+let streakGeoCache: THREE.LatheGeometry | null = null;
+const getStreakGeo = () => (streakGeoCache ??= makeLathe(SPARK_STREAK_PROFILE, 10));
 
 const SingleVfx3D: React.FC<{
   spec: Vfx3dSpec;
@@ -99,61 +114,116 @@ const SingleVfx3D: React.FC<{
     <group position={spec.pos} scale={[sc, sc, sc]}>
       {spec.kind === "explosion" && (
         <group>
-          {/* Bright fiery core expanding then fading */}
-          <mesh scale={0.35 + e * 1.45}>
-            <dodecahedronGeometry args={[0.72, 1]} />
-            <meshBasicMaterial color={col ?? "#FF6B35"} transparent opacity={fade * 0.95} />
+          {/* Stage 1: Blinding white-yellow flash core */}
+          <mesh scale={0.3 + e * 1.15}>
+            <sphereGeometry args={[0.48, 14, 12]} />
+            <meshBasicMaterial color="#FEF9C3" transparent opacity={Math.max(0, 1 - localP * 1.55)} />
           </mesh>
-          <mesh scale={0.25 + e * 1.0}>
-            <dodecahedronGeometry args={[0.52, 1]} />
-            <meshBasicMaterial color="#FFE14D" transparent opacity={Math.max(0, (1 - localP * 1.35))} />
+          {/* Stage 2: Expanding radial shockwave ring */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} scale={0.35 + e * 2.4}>
+            <ringGeometry args={[0.58, 0.82, 24]} />
+            <meshBasicMaterial color="#FDE68A" transparent opacity={Math.max(0, (1 - localP * 1.2) * 0.72)} side={THREE.DoubleSide} depthWrite={false} />
           </mesh>
-          {/* 6 billowing outer smoke puffs */}
-          {Array.from({ length: 6 }, (_, i) => {
-            const ang = (i / 6) * Math.PI * 2 + index * 0.5;
-            const r = 0.35 + e * 1.35;
-            const py = 0.15 + e * (0.65 + (i % 3) * 0.25);
+          {/* Stage 3: 7 toon-shaded fiery cauliflower lobes */}
+          {Array.from({ length: 7 }, (_, i) => {
+            const ang = (i / 7) * Math.PI * 2 + index * 0.45;
+            const r = (0.2 + e * 0.92) * (0.85 + (i % 3) * 0.14);
+            const py = 0.16 + e * (0.55 + (i % 3) * 0.22);
+            const lobeCol = i % 3 === 0 ? (col ?? "#EA580C") : i % 3 === 1 ? "#F97316" : "#FACC15";
             return (
-              <mesh key={i} position={[Math.cos(ang) * r, py, Math.sin(ang) * r * 0.7]} scale={0.4 + e * 0.75}>
-                <sphereGeometry args={[0.42, 10, 8]} />
-                <meshBasicMaterial color={i % 2 === 0 ? "#475569" : "#CBD5E1"} transparent opacity={fade * 0.78} />
+              <mesh key={`fl-${i}`} position={[Math.cos(ang) * r, py, Math.sin(ang) * r * 0.65]} scale={0.45 + e * 0.88}>
+                <sphereGeometry args={[0.42, 12, 10]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={lobeCol} emissive={lobeCol} emissiveIntensity={0.45} transparent opacity={Math.max(0, (1 - localP * 1.05) * 0.94)} />
               </mesh>
             );
           })}
-          {/* Radial flying hot sparks */}
+          {/* Stage 4: 8 billowing multi-lobe charcoal & ash smoke puffs */}
           {Array.from({ length: 8 }, (_, i) => {
-            const ang = (i / 8) * Math.PI * 2 + 0.3;
-            const dist = 0.4 + e * 2.1;
-            const py = 0.3 + e * 1.1 - localP * localP * 1.2;
+            const ang = (i / 8) * Math.PI * 2 + index * 0.5 + 0.25;
+            const r = 0.4 + e * 1.5;
+            const py = 0.22 + e * (0.85 + (i % 3) * 0.26);
+            const sc = 0.38 + e * 0.85;
+            const puffCol = i % 2 === 0 ? "#475569" : "#94A3B8";
             return (
-              <mesh key={`sp-${i}`} position={[Math.cos(ang) * dist, Math.max(0.05, py), Math.sin(ang) * dist * 0.6]}>
-                <sphereGeometry args={[0.08, 6, 6]} />
-                <meshBasicMaterial color="#FDE047" transparent opacity={fade} />
+              <group key={`sm-${i}`} position={[Math.cos(ang) * r, py, Math.sin(ang) * r * 0.7]} scale={sc}>
+                <mesh>
+                  <sphereGeometry args={[0.38, 12, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={puffCol} transparent opacity={fade * 0.78} depthWrite={false} />
+                </mesh>
+                <mesh position={[0.18, 0.12, 0.06]}>
+                  <sphereGeometry args={[0.26, 10, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" transparent opacity={fade * 0.68} depthWrite={false} />
+                </mesh>
+              </group>
+            );
+          })}
+          {/* Stage 5: 12 velocity-aligned elongated golden spark streaks */}
+          {Array.from({ length: 12 }, (_, i) => {
+            const ang = (i / 12) * Math.PI * 2 + 0.2;
+            const dist = 0.42 + e * (1.85 + (i % 3) * 0.35);
+            const py = 0.3 + e * (1.1 + (i % 2) * 0.3) - localP * localP * 1.25;
+            return (
+              <mesh
+                key={`sp-${i}`}
+                geometry={getStreakGeo()}
+                position={[Math.cos(ang) * dist, Math.max(0.05, py), Math.sin(ang) * dist * 0.6]}
+                rotation={[0, -ang, -Math.PI / 2 + 0.35 - localP * 0.8]}
+                scale={0.85 + (i % 2) * 0.35}
+              >
+                <meshBasicMaterial color={i % 2 === 0 ? "#FEF08A" : "#F59E0B"} transparent opacity={fade} />
               </mesh>
             );
           })}
-          <pointLight intensity={Math.max(0, (1 - localP) * 5)} distance={12} color={col ?? "#FF8C42"} />
+          <pointLight intensity={Math.max(0, (1 - localP) * 5.5)} distance={12} color={col ?? "#FF8C42"} />
         </group>
       )}
 
       {spec.kind === "splash" && (
         <group>
-          {/* Expanding concentric water surface ring */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]} scale={0.4 + e * 1.9}>
-            <ringGeometry args={[0.48, 0.72, 20]} />
-            <meshBasicMaterial color="#E0F2FE" transparent opacity={fade * 0.85} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          {/* 8 parabolic water droplets arcing upward */}
-          {Array.from({ length: 8 }, (_, i) => {
-            const ang = (i / 8) * Math.PI * 2 + index * 0.4;
-            const r = 0.18 + e * (1.1 + (i % 3) * 0.28);
-            const peak = 1.15 + (i % 3) * 0.35;
-            const py = Math.max(0.04, 4 * peak * localP * (1 - localP));
+          {/* Twin concentric expanding water surface ripples */}
+          {[0, 0.16].map((delay, ri) => {
+            const rp = Math.max(0, Math.min(1, (localP - delay) / (1 - delay)));
+            const re = easeOut(rp);
+            if (rp <= 0.01) return null;
             return (
-              <mesh key={i} position={[Math.cos(ang) * r, py, Math.sin(ang) * r * 0.7]} scale={[0.8, 1.35, 0.8]}>
-                <sphereGeometry args={[0.14, 8, 6]} />
-                <meshBasicMaterial color={col ?? (i % 2 === 0 ? "#38BDF8" : "#BAE6FD")} transparent opacity={fade * 0.9} />
+              <mesh key={`rp-${ri}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03 + ri * 0.01, 0]} scale={0.35 + re * (1.95 - ri * 0.35)}>
+                <ringGeometry args={[0.52, 0.72, 24]} />
+                <meshBasicMaterial color={ri === 0 ? "#E0F2FE" : "#7DD3FC"} transparent opacity={(1 - rp) * 0.82} side={THREE.DoubleSide} depthWrite={false} />
               </mesh>
+            );
+          })}
+          {/* Translucent splash crown ring rising from the impact base */}
+          <mesh position={[0, 0.14 + e * 0.22, 0]} scale={[0.55 + e * 0.65, Math.max(0.15, (1 - localP) * 1.15), 0.55 + e * 0.65]}>
+            <cylinderGeometry args={[0.42, 0.24, 0.34, 16, 1, true]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={col ?? "#7DD3FC"} transparent opacity={fade * 0.58} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+          {/* 10 sculpted glossy teardrop water droplets oriented along their parabolic flight arcs */}
+          {Array.from({ length: 10 }, (_, i) => {
+            const ang = (i / 10) * Math.PI * 2 + index * 0.4;
+            const reach = 1.05 + (i % 3) * 0.32;
+            const r = 0.18 + e * reach;
+            const peak = 1.15 + (i % 3) * 0.38;
+            const py = Math.max(0.05, 4 * peak * localP * (1 - localP));
+            // Derivative of parabolic height to tilt teardrop along its trajectory
+            const vy = 4 * peak * (1 - 2 * localP);
+            const tilt = Math.atan2(reach * 0.85, vy);
+            const dropCol = col ?? (i % 2 === 0 ? "#38BDF8" : "#7DD3FC");
+            return (
+              <group
+                key={i}
+                position={[Math.cos(ang) * r, py, Math.sin(ang) * r * 0.7]}
+                rotation={[0, -ang, -tilt]}
+                scale={0.78 + (i % 3) * 0.16}
+              >
+                <mesh geometry={getTeardropGeo()}>
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={dropCol} transparent opacity={fade * 0.92} />
+                </mesh>
+                {/* Crisp white glossy specular glint on droplet cheek */}
+                <mesh position={[0.045, 0.085, 0.05]}>
+                  <sphereGeometry args={[0.032, 8, 6]} />
+                  <meshBasicMaterial color="#FFFFFF" transparent opacity={fade * 0.85} />
+                </mesh>
+              </group>
             );
           })}
         </group>
@@ -190,19 +260,20 @@ const SingleVfx3D: React.FC<{
 
       {spec.kind === "sparks" && (
         <group>
-          {Array.from({ length: 10 }, (_, i) => {
-            const ang = (i / 10) * Math.PI * 2 + index * 0.7;
+          {Array.from({ length: 12 }, (_, i) => {
+            const ang = (i / 12) * Math.PI * 2 + index * 0.7;
             const spd = 0.9 + (i % 4) * 0.35;
-            const dist = e * spd * 1.45;
-            const py = e * (0.7 + (i % 3) * 0.35) - localP * localP * 1.1;
+            const dist = e * spd * 1.5;
+            const py = e * (0.72 + (i % 3) * 0.35) - localP * localP * 1.15;
             return (
               <mesh
                 key={i}
+                geometry={getStreakGeo()}
                 position={[Math.cos(ang) * dist, py, Math.sin(ang) * dist * 0.5]}
-                rotation={[0, 0, ang]}
+                rotation={[0, -ang, -Math.PI / 2 + 0.35 - localP * 0.9]}
+                scale={[0.85, 1.15 * (1 - localP * 0.35), 0.85]}
               >
-                <boxGeometry args={[0.24 * (1 - localP * 0.5), 0.045, 0.045]} />
-                <meshBasicMaterial color={col ?? (i % 2 === 0 ? "#FDE047" : "#F59E0B")} transparent opacity={fade} />
+                <meshBasicMaterial color={col ?? (i % 2 === 0 ? "#FEF08A" : "#F59E0B")} transparent opacity={fade} />
               </mesh>
             );
           })}
@@ -212,51 +283,70 @@ const SingleVfx3D: React.FC<{
 
       {spec.kind === "fire" && (
         <group>
-          {/* Sustained flickering 3-tongue cartoon fire + rising embers */}
+          {/* Layered 3-zone sculpted teardrop flame tongues (deep orange outer -> amber mid -> bright yellow-white core) */}
           {[
-            [0, 0.45, 0, 0.42, 0.95, col ?? "#EA580C", 0],
-            [-0.22, 0.34, 0.08, 0.28, 0.68, "#F97316", 1.3],
-            [0.2, 0.36, -0.06, 0.26, 0.72, "#F59E0B", 2.6],
-            [0, 0.32, 0.08, 0.2, 0.52, "#FDE047", 0.7],
-          ].map(([fx, fy, fz, r, h, c, ph], i) => {
+            [0, 0.0, 0, 1.25, 1.15, col ?? "#DC2626", 0],
+            [-0.2, 0.0, 0.06, 0.88, 0.86, "#EA580C", 1.3],
+            [0.2, 0.0, -0.05, 0.84, 0.9, "#F97316", 2.6],
+            [0, 0.02, 0.07, 0.68, 0.74, "#FACC15", 0.7],
+            [0, 0.04, 0.1, 0.42, 0.48, "#FEF9C3", 1.9],
+          ].map(([fx, fy, fz, scX, scY, c, ph], i) => {
             const pulse = 1 + Math.sin(frame * 0.35 + (ph as number) + index) * 0.14;
-            const sway = Math.sin(frame * 0.22 + (ph as number)) * 0.08;
+            const sway = Math.sin(frame * 0.22 + (ph as number)) * 0.12;
             return (
               <mesh
                 key={i}
-                position={[(fx as number) + sway * 0.4, (fy as number) * pulse, fz as number]}
+                geometry={getFlameTongueGeo()}
+                position={[(fx as number) + sway * 0.25, fy as number, fz as number]}
                 rotation={[0, 0, sway]}
-                scale={[1, pulse, 1]}
+                scale={[scX as number, (scY as number) * pulse, scX as number]}
               >
-                <coneGeometry args={[r as number, h as number, 7]} />
-                <meshBasicMaterial color={c as string} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color={c as string} emissive={c as string} emissiveIntensity={0.55} />
               </mesh>
             );
           })}
-          {[0, 1, 2, 3].map(i => {
-            const ep = ((frame * 0.04 + i * 0.25 + index * 0.17) % 1);
+          {[0, 1, 2, 3, 4].map(i => {
+            const ep = ((frame * 0.04 + i * 0.2 + index * 0.17) % 1);
             return (
-              <mesh key={`em-${i}`} position={[Math.sin(frame * 0.15 + i * 2) * 0.32, 0.5 + ep * 1.4, 0.05]}>
-                <sphereGeometry args={[0.045 * (1 - ep * 0.5), 6, 6]} />
-                <meshBasicMaterial color="#FDE047" transparent opacity={1 - ep} />
+              <mesh
+                key={`em-${i}`}
+                geometry={getStreakGeo()}
+                position={[Math.sin(frame * 0.15 + i * 2) * 0.34, 0.52 + ep * 1.45, 0.05]}
+                scale={0.35 * (1 - ep * 0.4)}
+              >
+                <meshBasicMaterial color="#FEF08A" transparent opacity={1 - ep} />
               </mesh>
             );
           })}
-          <pointLight position={[0, 0.8, 0.4]} intensity={2.2 + Math.sin(frame * 0.4) * 0.4} distance={10} color="#FB923C" />
+          <pointLight position={[0, 0.8, 0.4]} intensity={2.4 + Math.sin(frame * 0.4) * 0.4} distance={10} color="#FB923C" />
         </group>
       )}
 
       {spec.kind === "smoke" && (
         <group>
-          {Array.from({ length: 6 }, (_, i) => {
-            const sp = ((frame * 0.024 + i / 6 + index * 0.13) % 1);
-            const driftX = Math.sin(sp * Math.PI * 2 + i) * 0.28 + sp * 0.4;
-            const scPuff = 0.45 + sp * 1.1;
+          {/* Multi-lobe toon-shaded billowing cumulus smoke puffs with darker underside depth */}
+          {Array.from({ length: 7 }, (_, i) => {
+            const sp = ((frame * 0.022 + i / 7 + index * 0.13) % 1);
+            const driftX = Math.sin(sp * Math.PI * 2 + i) * 0.32 + sp * 0.46;
+            const scPuff = 0.42 + sp * 1.18;
+            const op = smokePuffOpacity(sp, 0.74);
+            const mainCol = col ?? "#CBD5E1";
+            const shadeCol = col ? mainCol : "#94A3B8";
             return (
-              <mesh key={i} position={[driftX, sp * 2.6, (i % 2 === 0 ? 0.1 : -0.1) * sp]} scale={scPuff}>
-                <sphereGeometry args={[0.36, 10, 8]} />
-                <meshBasicMaterial color={col ?? "#CBD5E1"} transparent opacity={(1 - sp) * 0.65} depthWrite={false} />
-              </mesh>
+              <group key={i} position={[driftX, sp * 2.75, (i % 2 === 0 ? 0.12 : -0.12) * sp]} scale={scPuff}>
+                <mesh>
+                  <sphereGeometry args={[0.32, 12, 10]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={mainCol} transparent opacity={op} depthWrite={false} />
+                </mesh>
+                <mesh position={[0.18, 0.08, 0.05]}>
+                  <sphereGeometry args={[0.24, 10, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" transparent opacity={op * 0.9} depthWrite={false} />
+                </mesh>
+                <mesh position={[-0.16, -0.06, -0.04]}>
+                  <sphereGeometry args={[0.25, 10, 8]} />
+                  <meshToonMaterial gradientMap={toonGradient(3)} color={shadeCol} transparent opacity={op * 0.85} depthWrite={false} />
+                </mesh>
+              </group>
             );
           })}
         </group>
@@ -442,6 +532,25 @@ const SingleVfx3D: React.FC<{
                 );
               }
 
+              if (shape === "cone") {
+                return (
+                  <group
+                    key={i}
+                    position={[px, py, pz]}
+                    rotation={motion === "fall" ? [0, 0, 0] : [rx, ry, rz]}
+                    scale={pScale * 0.72}
+                  >
+                    <mesh geometry={getTeardropGeo()}>
+                      <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? c1 : c2} transparent opacity={clampedOp} depthWrite={false} />
+                    </mesh>
+                    <mesh position={[0.04, 0.08, 0.045]}>
+                      <sphereGeometry args={[0.028, 8, 6]} />
+                      <meshBasicMaterial color="#FFFFFF" transparent opacity={clampedOp * 0.8} depthWrite={false} />
+                    </mesh>
+                  </group>
+                );
+              }
+
               return (
                 <mesh
                   key={i}
@@ -450,13 +559,23 @@ const SingleVfx3D: React.FC<{
                   scale={pScale}
                 >
                   {renderGeo()}
-                  <meshBasicMaterial
-                    color={i % 2 === 0 ? c1 : c2}
-                    transparent
-                    opacity={clampedOp}
-                    side={shape === "plane" || shape === "ring" ? THREE.DoubleSide : THREE.FrontSide}
-                    depthWrite={false}
-                  />
+                  {shape === "plane" || shape === "ring" ? (
+                    <meshBasicMaterial
+                      color={i % 2 === 0 ? c1 : c2}
+                      transparent
+                      opacity={clampedOp}
+                      side={THREE.DoubleSide}
+                      depthWrite={false}
+                    />
+                  ) : (
+                    <meshToonMaterial
+                      gradientMap={toonGradient(3)}
+                      color={i % 2 === 0 ? c1 : c2}
+                      transparent
+                      opacity={clampedOp}
+                      depthWrite={false}
+                    />
+                  )}
                 </mesh>
               );
             })}
@@ -661,14 +780,26 @@ const SingleVfx3D: React.FC<{
                     const py = 4 * peakH * segT * (1 - segT * 0.65);
                     const puffR = 0.08 + (1 - s / segs) * 0.14;
                     return (
-                      <mesh key={s} position={[px, py, pz]}>
-                        <sphereGeometry args={[puffR, 7, 6]} />
-                        <meshBasicMaterial
-                          color={s === segs - 1 ? tipCol : trailCol}
-                          transparent
-                          opacity={fade * (s === segs - 1 ? 0.95 : 0.68)}
-                        />
-                      </mesh>
+                      <group key={s} position={[px, py, pz]}>
+                        <mesh>
+                          <sphereGeometry args={[puffR, 10, 8]} />
+                          <meshToonMaterial
+                            gradientMap={toonGradient(3)}
+                            color={s === segs - 1 ? tipCol : trailCol}
+                            emissive={s === segs - 1 ? tipCol : "#000000"}
+                            emissiveIntensity={s === segs - 1 ? 0.6 : 0}
+                            transparent
+                            opacity={fade * (s === segs - 1 ? 0.95 : 0.72)}
+                            depthWrite={false}
+                          />
+                        </mesh>
+                        {s < segs - 1 && (
+                          <mesh position={[puffR * 0.45, puffR * 0.25, 0.02]}>
+                            <sphereGeometry args={[puffR * 0.68, 8, 6]} />
+                            <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" transparent opacity={fade * 0.56} depthWrite={false} />
+                          </mesh>
+                        )}
+                      </group>
                     );
                   })}
                 </group>

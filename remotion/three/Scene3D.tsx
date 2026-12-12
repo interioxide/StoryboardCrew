@@ -45,8 +45,8 @@ const DEFAULT_DOC_CFG: DocRevealConfig = {
 const AERIAL_INFRA_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-between",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
-  "birds-eye", "top-down", "fly-over", "fly-in-arrive", "aerial-dive",
-  "high-angle", "spiral-crane", "crane-up", "crane-down",
+  "birds-eye", "top-down", "top-down-plunge", "fly-over", "fly-in-arrive", "aerial-dive",
+  "high-angle", "spiral-crane", "crane-up", "crane-down", "orbit-reveal", "pull-back-reveal",
 ]);
 
 

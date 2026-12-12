@@ -12,7 +12,9 @@ import {
   type GroundKind,
 } from "./textures";
 import { blendLightMood, moodFor } from "../lib/lighting";
+import { aerialCommunityLayout, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
+import { SedanCar3D } from "./Vehicles3D";
 import { Water3D } from "./Water3D";
 import { getFluidDomeTexture, getTissueTexture } from "./bioMaterials";
 import { getSpaceDomeTexture } from "./spaceMaterials";
@@ -860,11 +862,85 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
   );
 };
 
+/** Realistic procedural residential house with foundation plinth, overhanging eaves, framed windows, porch awning, and doorway. */
+const DetailedHouse3D: React.FC<{
+  b: AerialBuilding;
+  winCol: string;
+}> = ({ b, winCol }) => {
+  const roofH = Math.max(0.85, b.w * 0.36);
+  const cast = !b.isOuterRing;
+  return (
+    <group position={[b.x, 0, b.z]} rotation={[0, b.rotY, 0]}>
+      {/* Concrete foundation plinth */}
+      <InkBox size={[b.w + 0.16, 0.22, b.d + 0.16]} position={[0, 0.11, 0]} color="#64748B" castShadow={false} />
+      {/* Main plastered/painted house body */}
+      <InkBox size={[b.w, b.h, b.d]} position={[0, 0.22 + b.h / 2, 0]} color={b.wallColor} castShadow={cast} />
+      {/* Overhanging roof eave soffit board */}
+      <InkBox size={[b.w + 0.38, 0.12, b.d + 0.38]} position={[0, 0.22 + b.h + 0.04, 0]} color="#334155" castShadow={false} />
+      {/* Pitched overhanging roof */}
+      <Inked>
+        <mesh position={[0, 0.22 + b.h + roofH / 2 + 0.06, 0]} rotation={[0, Math.PI / 4, 0]} castShadow={cast}>
+          <coneGeometry args={[Math.max(b.w, b.d) * 0.84, roofH, 4]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color={b.roofColor} />
+        </mesh>
+      </Inked>
+      {/* Front entry doorway + porch awning + concrete doorstep */}
+      <InkBox size={[0.56, 1.02, 0.08]} position={[0, 0.22 + 0.51, b.d / 2 + 0.04]} color="#4A372B" castShadow={false} />
+      <InkBox size={[0.88, 0.1, 0.42]} position={[0, 0.22 + 1.12, b.d / 2 + 0.2]} rotation={[0.2, 0, 0]} color={b.roofColor} castShadow={false} />
+      <InkBox size={[0.78, 0.12, 0.34]} position={[0, 0.06, b.d / 2 + 0.17]} color="#94A3B8" castShadow={false} />
+      {/* Framed left & right front windows with sunlit sills */}
+      {([-1, 1] as const).map(side => (
+        <group key={side} position={[side * b.w * 0.3, 0.22 + Math.min(b.h * 0.62, 1.35), b.d / 2 + 0.04]}>
+          <InkBox size={[0.56, 0.52, 0.07]} position={[0, 0, 0]} color="#334155" castShadow={false} />
+          <mesh position={[0, 0, 0.042]}>
+            <planeGeometry args={[0.46, 0.42]} />
+            <meshBasicMaterial color={winCol} />
+          </mesh>
+          <InkBox size={[0.64, 0.07, 0.14]} position={[0, -0.28, 0.04]} color="#CBD5E1" castShadow={false} />
+        </group>
+      ))}
+    </group>
+  );
+};
+
+/** Realistic procedural commercial/civic city block with ground storefront, awning, parapet cornice, and rooftop mechanicals. */
+const DetailedCityBlock3D: React.FC<{
+  b: AerialBuilding;
+  facade: THREE.CanvasTexture;
+  winCol: string;
+}> = ({ b, facade, winCol }) => {
+  const cast = !b.isOuterRing;
+  return (
+    <group position={[b.x, 0, b.z]} rotation={[0, b.rotY, 0]}>
+      {/* Main building tower with recessed-window facade texture */}
+      <InkBox size={[b.w, b.h, b.d]} position={[0, b.h / 2, 0]} color={b.wallColor} map={facade} castShadow={cast} />
+      {/* Roof parapet cornice */}
+      <InkBox size={[b.w + 0.24, 0.26, b.d + 0.24]} position={[0, b.h + 0.13, 0]} color="#334155" castShadow={false} />
+      {/* Ground-floor storefront awning & illuminated entry bay */}
+      <InkBox size={[b.w * 0.86, 0.22, 0.44]} position={[0, 1.48, b.d / 2 + 0.2]} rotation={[0.24, 0, 0]} color={b.awningColor} castShadow={false} />
+      <InkBox size={[Math.min(0.92, b.w * 0.28), 1.24, 0.08]} position={[0, 0.62, b.d / 2 + 0.04]} color={winCol} castShadow={false} />
+      {/* Rooftop fixture: HVAC unit, cylindrical water tank, or elevator penthouse */}
+      {b.rooftop === "hvac" && (
+        <InkBox size={[b.w * 0.34, 0.58, b.d * 0.32]} position={[b.w * 0.18, b.h + 0.54, -b.d * 0.12]} color="#64748B" castShadow={false} />
+      )}
+      {b.rooftop === "tank" && (
+        <mesh position={[-b.w * 0.18, b.h + 0.62, -b.d * 0.1]} castShadow={false}>
+          <cylinderGeometry args={[0.38, 0.38, 0.72, 10]} />
+          <meshToonMaterial gradientMap={toonGradient(3)} color="#94A3B8" />
+        </mesh>
+      )}
+      {b.rooftop === "penthouse" && (
+        <InkBox size={[b.w * 0.56, 0.96, b.d * 0.52]} position={[0, b.h + 0.72, 0]} color="#475569" castShadow={false} />
+      )}
+    </group>
+  );
+};
+
 /**
  * Era-aware surrounding 3D community / village / colonial pueblo / city infrastructure
  * rendered automatically for outdoor drone & high-altitude aerial shots so wide frames
- * read as a rich, lived-in place rather than an empty ground plane.
- * Keeps the central hero stage (|x| < 5.8, z ∈ [-7, +5]) completely unobstructed.
+ * never expose empty ground voids or cut road edges.
+ * Keeps the central hero stage (|x| < 5.6, z ∈ [-5.2, +4.8]) completely unobstructed.
  */
 const AerialCommunity3D: React.FC<{
   era?: Scene3dSpec["era"];
@@ -875,8 +951,9 @@ const AerialCommunity3D: React.FC<{
   flora?: string;
   cityFacadeA: THREE.CanvasTexture;
   cityFacadeB: THREE.CanvasTexture;
+  hasGroundRoad?: boolean;
   frame: number;
-}> = ({ era, backdrop, groundKind = "grass", lighting, waterLayout, flora, cityFacadeA, cityFacadeB, frame }) => {
+}> = ({ era, backdrop, groundKind = "grass", lighting, waterLayout, flora, cityFacadeA, cityFacadeB, hasGroundRoad = false, frame }) => {
   if (waterLayout === "full") return null;
   const isNight = lighting === "night" || lighting === "noir";
   const winCol = isNight ? "#FDE68A" : "#334155";
@@ -1093,160 +1170,71 @@ const AerialCommunity3D: React.FC<{
     );
   }
 
-  // 3. Modern provincial barangay / rural town community (highway, colorful provincial houses, covered court)
-  if (isProvincial) {
-    const houses: Array<[number, number, number, string, string]> = [
-      [-8.6, -11.4, 0.15, "#DFD3BF", "#8D5643"],
-      [-12.4, -7.8, 0.3, "#CBD5DC", "#3F6882"],
-      [-8.4, -3.6, 0.1, "#E3CEB0", "#9E5A40"],
-      [-11.8, 1.2, 0.25, "#D6DFD4", "#4D7C5B"],
-      [8.6, -11.2, -0.15, "#E0D4BE", "#8D5643"],
-      [12.4, -7.4, -0.28, "#D4DCE2", "#3B6580"],
-      [8.5, -3.2, -0.12, "#D9C7AE", "#9A4E3B"],
-      [11.8, 1.4, -0.22, "#D4DDD2", "#4F785A"],
-      [-4.6, -13.4, 0.05, "#D8CCB8", "#7E4C3B"],
-      [4.8, -13.6, -0.08, "#CBD4DC", "#3F6882"],
-    ];
-    return (
-      <group>
-        {/* Provincial highway running across the midground-back (full ground span) */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, -8.8]} receiveShadow>
-          <planeGeometry args={[96, 3.2]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#474E57" />
-        </mesh>
-        {Array.from({ length: 25 }, (_, i) => -44 + i * 3.6).map((dx, i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.02, -8.8]}>
-            <planeGeometry args={[1.6, 0.14]} />
-            <meshBasicMaterial color="#F2C94C" />
-          </mesh>
-        ))}
-        {/* Community covered court pavilion on far left */}
-        <group position={[-10.4, 0, -4.6]}>
-          {[-1.8, 1.8].map((px, pi) => (
-            <InkBox key={pi} size={[0.16, 2.4, 0.16]} position={[px, 1.2, 1.1]} color="#5E6A75" castShadow={false} />
-          ))}
-          <InkBox size={[4.2, 0.35, 2.8]} position={[0, 2.55, 0]} color="#2A9D8F" castShadow={false} />
-        </group>
-        {/* Clustered provincial houses */}
-        {houses.map(([hx, hz, rotY, wallC, roofC], i) => (
-          <group key={i} position={[hx, 0, hz]} rotation={[0, rotY, 0]}>
-            <InkBox size={[2.7, 2.0 + (i % 2) * 0.55, 2.1]} position={[0, 1.0 + (i % 2) * 0.275, 0]} color={wallC} castShadow={false} />
-            <InkBox size={[0.55, 0.95, 0.08]} position={[0, 0.48, 1.07]} color="#4A372B" castShadow={false} />
-            <InkBox size={[0.5, 0.48, 0.08]} position={[-0.7, 1.25, 1.07]} color={winCol} castShadow={false} />
-            <InkBox size={[0.5, 0.48, 0.08]} position={[0.7, 1.25, 1.07]} color={winCol} castShadow={false} />
-            <Inked>
-              <mesh position={[0, 2.55 + (i % 2) * 0.55, 0]} rotation={[0, Math.PI / 4, 0]}>
-                <coneGeometry args={[2.25, 1.1, 4]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={roofC} />
-              </mesh>
-            </Inked>
-          </group>
-        ))}
-        {([-6.6, 6.6, -13.8, 13.8] as const).map((tx, i) => (
-          <CoconutPalm3D key={i} position={[tx, 0, -6.0 + (i % 2) * 4.5]} lean={tx < 0 ? 1 : -1} scale={1.0} frame={frame} phase={i * 1.2} />
-        ))}
-        {/* Foreground roadside greenery & flanking houses so wide aerial shots never leave empty foreground ground */}
-        {!hasFrontWater && (
-          <>
-            {([-8.2, 8.2] as const).map((fx, i) => (
-              <group key={`pf${i}`} position={[fx, 0, 6.8]} rotation={[0, fx < 0 ? 0.25 : -0.25, 0]}>
-                <InkBox size={[2.5, 1.9, 2.0]} position={[0, 0.95, 0]} color={i === 0 ? "#DDD2BE" : "#D3DCE0"} castShadow={false} />
-                <Inked>
-                  <mesh position={[0, 2.45, 0]} rotation={[0, Math.PI / 4, 0]}>
-                    <coneGeometry args={[2.1, 1.0, 4]} />
-                    <meshToonMaterial gradientMap={toonGradient(3)} color={i === 0 ? "#8D5643" : "#3F6882"} />
-                  </mesh>
-                </Inked>
-              </group>
-            ))}
-            {([-4.4, -1.6, 1.8, 4.5, -3.2, 0.2, 3.4] as const).map((bx, i) => (
-              <mesh key={`pb${i}`} position={[bx, 0.34, i < 4 ? 5.8 + (i % 2) * 0.8 : 8.8 + (i % 2) * 0.6]} scale={[1.2, 0.72, 1.0]}>
-                <dodecahedronGeometry args={[0.58, 0]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#38783E" : "#2D6433"} />
-              </mesh>
-            ))}
-          </>
-        )}
-      </group>
-    );
-  }
-
-  // 4. Modern / vintage urban city & civic district (road grid, sidewalks, flanking city blocks, rear skyline)
-  const flankBlocks: Array<[number, number, number, number, number, string, string]> = [
-    [-9.4, -12.6, 3.6, 5.8, 3.0, "#C4CDD6", "#2A9D8F"],
-    [-13.8, -8.2, 3.8, 7.2, 3.2, "#B0BCC8", "#C84337"],
-    [-9.2, -3.4, 3.4, 4.4, 2.8, "#D4C6B2", "#D97706"],
-    [-13.2, 1.4, 3.6, 5.2, 3.0, "#BCC6D0", "#2563EB"],
-    [-9.6, 6.8, 3.4, 3.8, 2.8, "#CBD4DD", "#2A9D8F"],
-    [9.4, -12.6, 3.6, 6.2, 3.0, "#C0CAD4", "#C84337"],
-    [13.8, -8.0, 3.8, 7.6, 3.2, "#A8B5C2", "#2A9D8F"],
-    [9.2, -3.2, 3.4, 4.6, 2.8, "#D6C8B4", "#2563EB"],
-    [13.2, 1.6, 3.6, 5.0, 3.0, "#B8C3CE", "#D97706"],
-    [9.6, 6.8, 3.4, 4.0, 2.8, "#C6CFD8", "#D97706"],
-  ];
-  const rearTowers: Array<[number, number, number, number]> = [
-    [-14.5, -18.2, 3.4, 10.2],
-    [-9.6, -18.8, 3.8, 12.6],
-    [-4.6, -18.4, 3.6, 8.8],
-    [0.4, -19.2, 4.0, 11.4],
-    [5.4, -18.4, 3.6, 9.4],
-    [10.2, -18.8, 3.8, 12.2],
-    [15.0, -18.0, 3.4, 9.8],
-  ];
+  // 3 & 4. Multi-ring provincial barangay / colonial town / modern urban city community (horizon-continuous roads, zero empty voids)
+  const communityMode = isProvincial ? "provincial" : "urban";
+  const plan = aerialCommunityLayout({ mode: communityMode, hasFrontWater, hasGroundRoad });
+  const dashCount = Math.floor((ROAD_HORIZON_SPAN - 8) / 3.6);
   return (
     <group>
-      {/* Paved urban cross-avenues & concrete sidewalks (full ground span so drone shots never show cutoffs) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -10.4]} receiveShadow>
-        <planeGeometry args={[96, 3.4]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D444E" />
-      </mesh>
-      {Array.from({ length: 25 }, (_, i) => -44 + i * 3.6).map((dx, i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.02, -10.4]}>
-          <planeGeometry args={[1.6, 0.14]} />
-          <meshBasicMaterial color="#F2C94C" />
-        </mesh>
-      ))}
-      {([-6.6, 6.6] as const).map((rx, i) => (
-        <group key={i}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, 0]} receiveShadow>
-            <planeGeometry args={[2.8, 96]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#3D444E" />
+      {/* Horizon-continuous roads & intersecting cross-avenues (span = ROAD_HORIZON_SPAN so cut ends never show) */}
+      {plan.roads.map((rd, ri) => (
+        <group key={`rd-${ri}`} position={rd.axis === "x" ? [0, 0.015, rd.pos] : [rd.pos, 0.014, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={rd.axis === "x" ? [rd.span, rd.width] : [rd.width, rd.span]} />
+            <meshToonMaterial gradientMap={toonGradient(3)} color={communityMode === "urban" ? "#3D444E" : "#474E57"} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rx + (rx < 0 ? 1.75 : -1.75), 0.017, 0]} receiveShadow>
-            <planeGeometry args={[0.7, 96]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#B8BFC7" />
-          </mesh>
-        </group>
-      ))}
-      {/* Flanking commercial & civic city blocks */}
-      {flankBlocks.map(([bx, bz, bw, bh, bd, wallC, awningC], i) => (
-        <group key={i} position={[bx, 0, bz]}>
-          <InkBox size={[bw, bh, bd]} position={[0, bh / 2, 0]} color={wallC} map={i % 2 === 0 ? cityFacadeA : cityFacadeB} castShadow={false} />
-          <InkBox size={[bw + 0.22, 0.24, bd + 0.22]} position={[0, bh + 0.12, 0]} color="#475569" castShadow={false} />
-          {/* Rooftop mechanical / water tank unit */}
-          <InkBox size={[bw * 0.34, 0.65, bd * 0.34]} position={[bw * 0.18, bh + 0.56, -bd * 0.12]} color="#64748B" castShadow={false} />
-          {/* Ground shopfront awning */}
-          <InkBox size={[bw * 0.84, 0.24, 0.42]} position={[0, 1.4, bd / 2 + 0.18]} rotation={[0.25, 0, 0]} color={awningC} castShadow={false} />
-          <InkBox size={[0.75, 1.15, 0.08]} position={[0, 0.58, bd / 2 + 0.04]} color={winCol} castShadow={false} />
-        </group>
-      ))}
-      {/* Rear metropolitan skyline towers */}
-      {rearTowers.map(([tx, tz, tw, th], i) => (
-        <group key={i} position={[tx, 0, tz]}>
-          <InkBox size={[tw, th, tw * 0.9]} position={[0, th / 2, 0]} color={i % 2 === 0 ? "#475569" : "#334155"} map={i % 2 === 0 ? cityFacadeA : cityFacadeB} castShadow={false} />
-          <InkBox size={[tw + 0.18, 0.24, tw * 0.9 + 0.18]} position={[0, th + 0.12, 0]} color="#1E293B" castShadow={false} />
-          {i % 2 === 1 && (
-            <InkBox size={[tw * 0.6, 1.1, tw * 0.55]} position={[0, th + 0.78, 0]} color="#64748B" castShadow={false} />
+          {rd.dashed && rd.axis === "x" && Array.from({ length: dashCount }, (_, i) => -(rd.span / 2 - 4) + i * 3.6).map((dx, di) => (
+            <mesh key={di} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.006, 0]}>
+              <planeGeometry args={[1.6, 0.14]} />
+              <meshBasicMaterial color="#F2C94C" />
+            </mesh>
+          ))}
+          {communityMode === "urban" && rd.axis === "z" && (
+            <>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rd.width / 2 + 0.35, 0.004, 0]} receiveShadow>
+                <planeGeometry args={[0.7, rd.span]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#B8BFC7" />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-(rd.width / 2 + 0.35), 0.004, 0]} receiveShadow>
+                <planeGeometry args={[0.7, rd.span]} />
+                <meshToonMaterial gradientMap={toonGradient(3)} color="#B8BFC7" />
+              </mesh>
+            </>
           )}
         </group>
       ))}
-      {/* Urban avenue trees */}
-      {([-5.2, 5.2, -5.2, 5.2] as const).map((tx, i) => (
-        flora === "tropical" ? (
-          <CoconutPalm3D key={i} position={[tx, 0, i < 2 ? -8.4 : -1.8]} lean={tx < 0 ? 1 : -1} scale={0.92} frame={frame} phase={i * 1.3} />
+      {/* Multi-ring community houses or commercial/civic city blocks */}
+      {plan.buildings.map((b, i) =>
+        communityMode === "provincial" ? (
+          <DetailedHouse3D key={`b-${i}`} b={b} winCol={winCol} />
         ) : (
-          <DeciduousTree3D key={i} position={[tx, 0, i < 2 ? -8.4 : -1.8]} scale={0.95} />
-        )
+          <DetailedCityBlock3D key={`b-${i}`} b={b} facade={i % 2 === 0 ? cityFacadeA : cityFacadeB} winCol={winCol} />
+        ),
+      )}
+      {/* Community / avenue trees (urban trees sit in concrete sidewalk planter boxes) */}
+      {plan.trees.map((tr, i) => (
+        <group key={`tr-${i}`} position={[tr.x, 0, tr.z]}>
+          {communityMode === "urban" && (
+            <>
+              <InkBox size={[0.88, 0.24, 0.88]} position={[0, 0.12, 0]} color="#94A3B8" castShadow={false} />
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.245, 0]}>
+                <planeGeometry args={[0.72, 0.72]} />
+                <meshBasicMaterial color="#4A372B" />
+              </mesh>
+            </>
+          )}
+          {flora === "tropical" ? (
+            <CoconutPalm3D position={[0, communityMode === "urban" ? 0.2 : 0, 0]} lean={tr.lean} scale={tr.scale} frame={frame} phase={i * 1.1} />
+          ) : (
+            <DeciduousTree3D position={[0, communityMode === "urban" ? 0.2 : 0, 0]} scale={tr.scale} />
+          )}
+        </group>
+      ))}
+      {/* Roadside sculpted sedans along inner avenues (reuses cached SedanCar3D instead of box stubs) */}
+      {plan.parkedCars.map((c, i) => (
+        <group key={`pc-${i}`} position={[c.x, 0, c.z]} rotation={[0, c.rotY, 0]} scale={0.34}>
+          <SedanCar3D color={c.color} />
+        </group>
       ))}
     </group>
   );
@@ -1381,24 +1369,24 @@ export const Environment3D: React.FC<{
             <planeGeometry
               args={
                 waterLayout === "ocean-front" || waterLayout === "river-bank"
-                  ? [96, 56.6]
+                  ? [ROAD_HORIZON_SPAN, 56.6]
                   : waterLayout === "horizon"
-                    ? [96, 56]
-                    : [96, 96]
+                    ? [ROAD_HORIZON_SPAN, 56]
+                    : [ROAD_HORIZON_SPAN, ROAD_HORIZON_SPAN]
               }
             />
             <meshToonMaterial gradientMap={toonGradient(3)} map={groundTex.map} bumpMap={groundTex.bumpMap ?? undefined} bumpScale={bumpScale} />
           </mesh>
-          {/* Optional non-tiled city road strip (single dashed yellow centerline + white shoulders + concrete curbs, full ground span) */}
+          {/* Optional non-tiled city road strip (horizon-continuous dashed yellow centerline + white shoulders + concrete curbs) */}
           {isOutdoor && groundSpec?.road && (
             <group position={[0, 0.012, -1.9]}>
               {/* Dark charcoal road surface */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                <planeGeometry args={[96, 4.0]} />
+                <planeGeometry args={[ROAD_HORIZON_SPAN, 4.0]} />
                 <meshToonMaterial gradientMap={toonGradient(3)} color="#363B44" />
               </mesh>
-              {/* Single dashed golden-yellow centerline */}
-              {Array.from({ length: 45 }, (_, i) => -44 + i * 2.0).map((dx, i) => (
+              {/* Single dashed golden-yellow centerline across the full horizon span */}
+              {Array.from({ length: Math.floor((ROAD_HORIZON_SPAN - 4) / 2.0) }, (_, i) => -(ROAD_HORIZON_SPAN / 2 - 2) + i * 2.0).map((dx, i) => (
                 <mesh key={`rd-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.008, 0]}>
                   <planeGeometry args={[1.0, 0.12]} />
                   <meshBasicMaterial color="#FACC15" />
@@ -1406,16 +1394,16 @@ export const Environment3D: React.FC<{
               ))}
               {/* White shoulder lines */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.72]}>
-                <planeGeometry args={[96, 0.08]} />
+                <planeGeometry args={[ROAD_HORIZON_SPAN, 0.08]} />
                 <meshBasicMaterial color="#F8FAFC" />
               </mesh>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -1.72]}>
-                <planeGeometry args={[96, 0.08]} />
+                <planeGeometry args={[ROAD_HORIZON_SPAN, 0.08]} />
                 <meshBasicMaterial color="#F8FAFC" />
               </mesh>
               {/* Raised concrete sidewalk curbs flanking front & back */}
-              <InkBox size={[96, 0.14, 0.28]} position={[0, 0.06, 2.12]} color="#CBD5E1" castShadow={false} />
-              <InkBox size={[96, 0.14, 0.28]} position={[0, 0.06, -2.12]} color="#CBD5E1" castShadow={false} />
+              <InkBox size={[ROAD_HORIZON_SPAN, 0.14, 0.28]} position={[0, 0.06, 2.12]} color="#CBD5E1" castShadow={false} />
+              <InkBox size={[ROAD_HORIZON_SPAN, 0.14, 0.28]} position={[0, 0.06, -2.12]} color="#CBD5E1" castShadow={false} />
             </group>
           )}
           {waterLayout === "ocean-front" && (
@@ -1790,6 +1778,7 @@ export const Environment3D: React.FC<{
           flora={envPalette?.flora}
           cityFacadeA={cityFacadeA}
           cityFacadeB={cityFacadeB}
+          hasGroundRoad={Boolean(groundSpec?.road)}
           frame={frame}
         />
       )}
