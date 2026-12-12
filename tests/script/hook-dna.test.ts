@@ -35,3 +35,30 @@ test("a captions-only video is not asked for a TitleCard", () => {
   expect(scriptMarkupWarnings(s, { channel }).some(w => /TitleCard/.test(w))).toBe(true);
   expect(scriptMarkupWarnings(s, { channel, overlays: "captions-only" }).some(w => /TitleCard/.test(w))).toBe(false);
 });
+
+test("grab rules: a hook that warms up with a time or setup, or leans on a flat verb, is flagged", () => {
+  const slow = hookDnaWarnings(md("In 1849, a miner fired gold dust into a rock.", "You see, he was selling the mine."));
+  expect(slow.some(w => /warms up with a time, place or setup/.test(w))).toBe(true);
+  const tl = hookDnaWarnings(md("Noong unang panahon, binaril niya ng ginto ang minahan.", "Kasi, ibebenta niya ito."));
+  expect(tl.some(w => /warms up/.test(w))).toBe(true);
+  const flat = hookDnaWarnings(md("He decided to put gold in his shotgun.", "You see, he was selling the mine."));
+  expect(flat.some(w => /flat verb \("decided"\)/.test(w))).toBe(true);
+  expect(hookDnaWarnings(md("He drilled 82 holes in a cart.", "Because an army was coming."))).toEqual([]);
+});
+
+test("grab rules: a hook scene on a static camera with everyone posing is flagged; a working actor passes", () => {
+  const j = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  j.scenes[0].narration = "He drilled 82 holes in a cart.";
+  j.hook.text = j.scenes[0].narration;
+  j.scenes[0].scene3d.camera = "static";
+  j.scenes[0].characters = [{ role: "worker", action: "standing" }];
+  const w = sceneWarnings(j).filter(x => x.includes("(hook)"));
+  expect(w.some(x => /opens on a static camera/.test(x))).toBe(true);
+  expect(w.some(x => /no one is mid-act at frame 0/.test(x))).toBe(true);
+  j.scenes[0].scene3d.camera = "low-angle-push";
+  j.scenes[0].characters = [{ role: "worker", action: "work_tool" }];
+  const ok = sceneWarnings(j).filter(x => x.includes("(hook)"));
+  expect(ok.some(x => /static camera|mid-act at frame 0/.test(x))).toBe(false);
+  j.scenes[0].characters = [{ role: "worker", action: "standing", reactions: [{ atWord: 0, action: "slam_desk" }] }];
+  expect(sceneWarnings(j).some(x => /mid-act at frame 0/.test(x))).toBe(false);
+});

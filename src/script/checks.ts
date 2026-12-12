@@ -817,6 +817,11 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 const STATIC_SHOT_MAX_S = 3;
 /** Hook DNA: the opening shot of the act holds about 0.9–1.5 s; past this the hook needs a cut. */
 const HOOK_FIRST_SHOT_MAX_S = 2.5;
+/** Poses that read as waiting, not doing: a hook actor in one of these at frame 0 is not mid-act. */
+const PASSIVE_HOOK_ACTIONS = new Set<string>([
+  "standing", "thinking", "think_chin", "arms_crossed", "lean", "nod", "head_shake", "sigh", "shrug",
+  "present", "presenting", "wave", "bow_respect", "seated_slumped", "seated_perch", "seated_lounge",
+]);
 /** Showy scene changes (capped per video by style_bible transitions.max_showy); dissolves and cuts are not showy. */
 /** Fewest set items (setPieces, props, dressing, practicals, animals) a non-ECU 3D scene should have. */
 const DEFAULT_MIN_SET_ITEMS = 8;
@@ -980,6 +985,14 @@ export function sceneWarnings(
       const firstCut = (s.scene3d.shots ?? []).map(sh => sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps).sort((a, b) => a - b)[0] ?? secs;
       if (firstCut > HOOK_FIRST_SHOT_MAX_S)
         out.push(`scene ${s.id} (hook): first shot runs ${firstCut.toFixed(1)}s; cut by ${HOOK_FIRST_SHOT_MAX_S}s to the act's result (hook DNA)`);
+      // Grab rules: frame 0 is already moving, and someone is mid-act (not posing) on the first word.
+      if (s.scene3d.camera === "static")
+        out.push(`scene ${s.id} (hook): opens on a static camera; open with a fast push on the act (low-angle-push, close-up-push, follow-actor or snap-zoom) so frame 0 already moves`);
+      const chars = s.characters ?? [];
+      const actsAtStart = (c: CharacterSpec) =>
+        !PASSIVE_HOOK_ACTIONS.has(c.action) || (c.choreography?.length ?? 0) > 0 || (c.reactions ?? []).some(r => r.action && !PASSIVE_HOOK_ACTIONS.has(r.action) && ((r.atWord ?? Infinity) <= 1 || (r.atPct ?? Infinity) <= 0.1));
+      if (chars.length > 0 && !chars.some(actsAtStart))
+        out.push(`scene ${s.id} (hook): no one is mid-act at frame 0 (everyone is ${[...new Set(chars.map(c => c.action))].join("/")}); start the actor at the peak of the hook's verb (a working action, motion path or a reaction on word 0–1)`);
     }
     if (s.scene3d) {
       // Reference pacing: shots average ~3 s; a long shot is fine while the camera moves and characters act.
@@ -1345,16 +1358,28 @@ const COMMON_ACRONYMS = new Set(["BCE", "USA", "CEO", "VIP", "DNA", "GPS", "ATM"
 /** Words that pivot from the twist to the why ("You see," / "because"), English and Tagalog. */
 const HOOK_PIVOT_RE = /\b(you see|because|but|yet|turns out|kasi|dahil|pero|ngunit|subalit|alam mo|ang totoo)\b/i;
 const HOOK_PIVOT_WORDS = 30;
+/** A hook that warms up before the act: a time, place or storybook opener (English and Tagalog). */
+const HOOK_SLOW_START_RE =
+  /^(?:(?:in|by|back\s+in)\s+(?:the\s+)?\d{2,4}s?\b|back\s+in\b|one\s+(?:day|night|morning)\b|once\b|long\s+ago\b|years\s+ago\b|there\s+(?:was|were|lived)\b|meet\b|this\s+is\s+(?:the\s+story|a\s+story)\b|noong\b|isang\s+araw\b|minsan\b|may\s+isang\b|sa\s+taong\b|ito\s+ang\s+kwento\b)/i;
+/** Flat verbs that tell instead of show; the hook's act needs a verb you can picture. */
+const HOOK_WEAK_VERB_RE =
+  /\b(?:was|were|is|are|had|has|did|made|got|went|became|decided|tried|started|began|wanted|naging|nagkaroon|nagpasya|sinubukan|nagsimula|gusto)\b/i;
+const HOOK_WEAK_VERB_WORDS = 5;
 
 /**
  * Non-blocking reference hook DNA (docs/HOOK_FORMULA.md → 16. The Strange Act):
- * the hook states an act, not a question, and b1 lands the twist and pivots to the why early.
+ * the hook states an act, not a question, opens on the act with a vivid verb, and b1 lands the twist and pivots to the why early.
  */
 export function hookDnaWarnings(s: ParsedScript): string[] {
   const out: string[] = [];
   const hook = parseTaggedNarration(s.hook).spokenText.trim();
   if (/\?\s*$/.test(hook))
     out.push("hook asks a question; the reference hook DNA states a strange act someone did (docs/HOOK_FORMULA.md → 16. The Strange Act)");
+  if (HOOK_SLOW_START_RE.test(hook))
+    out.push("hook warms up with a time, place or setup before the act; open on the act itself (docs/HOOK_FORMULA.md → The Grab Rules)");
+  const weak = words(hook).slice(0, HOOK_WEAK_VERB_WORDS).join(" ").match(HOOK_WEAK_VERB_RE);
+  if (weak && !/\?\s*$/.test(hook))
+    out.push(`hook leans on a flat verb ("${weak[0]}"); use a verb you can picture (blasted, buried, drilled, swallowed) (docs/HOOK_FORMULA.md → The Grab Rules)`);
   const b1 = s.beats[0];
   if (b1) {
     const opening = words(parseTaggedNarration(b1.text).spokenText).slice(0, HOOK_PIVOT_WORDS).join(" ");

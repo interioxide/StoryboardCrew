@@ -77,7 +77,9 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
       - `### b1` opens with the **twist or result** the viewer will see (a crash, a reveal, "but / yet / and it cost him everything"), then the **pivot word** "You see," / "because" (Tagalog: "Kasi," / "Pero" / "Ang totoo,") — all within its first 30 words.
       - Give the *what*, never the *why*: the reason stays for the body; the payoff closes it.
       - Story-time voice about one person; every name, act and number comes from research.md.
-      - `npm run validate` warns (`warn hook:`) on a question hook and on a `b1` with no early pivot.
+      - **Grab Rules (`docs/HOOK_FORMULA.md` → The Grab Rules):** the strangest thing in the first 3–5 words; one physical verb you can picture (never *was/had/did/made/got/went/became/decided/tried/started*, Tagalog *naging/nagkaroon/nagpasya/sinubukan/nagsimula*); no warm-up (no date, place, "one day", "there was", "Noong…", "Isang araw…", "May isang…"); stakes in the line (a life, a fortune, a crowd, a broken law); one picture, not two; end on the strange word.
+      - **Pick from three:** draft three act lines from research.md, score each 0–2 on *odd*, *visible*, *stakes* and *fast*, keep the highest (ties → the shorter one), and list all three with their scores in your reply.
+      - `npm run validate` warns (`warn hook:`) on a question hook, a warm-up opener, a flat verb in the first 5 words, and a `b1` with no early pivot.
     - **Otherwise pick the sharpest formula from the 16 Hook Formulas (or stack two):**
       1. **Myth-Buster** (*"Black Friday isn't named after profits."*)
       2. **Shocking Past** (*"Macy's used to let parade balloons fly away on purpose."*)
@@ -234,4 +236,4 @@ Always write `Status: draft`. Only the coordinator sets it to approved.
 
 **After any change to the hook, beats or outro, run step 2 again** before step 3, otherwise validate reports the Checks as stale. This applies to fixes and to owner revisions.
 
-When done, reply with the hook, the measured hook seconds and the total seconds.
+When done, reply with the hook, the other two hook drafts with their scores, the measured hook seconds and the total seconds.
