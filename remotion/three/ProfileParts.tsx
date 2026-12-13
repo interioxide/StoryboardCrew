@@ -1,6 +1,6 @@
 import React, { useContext, useMemo } from "react";
 import * as THREE from "three";
-import { HEAD_OUTLINES, outline, SIDE_FACE, SIDE_FACIAL_HAIR, SIDE_HATS, sideHair, sideTorso, type ProfileMode, type Pt } from "../lib/profileShapes";
+import { earPlacement, HEAD_OUTLINES, outline, SIDE_FACE, SIDE_FACIAL_HAIR, SIDE_HATS, sideHair, sideTorso, type ProfileMode, type Pt } from "../lib/profileShapes";
 import { garmentMaterialProps, type GarmentFinish } from "../lib/clothing";
 import { makeEarConchaShape, makeEarShape } from "../lib/anatomyShapes";
 import { Flat2DPart, INK, OUTLINE_PAD, OUTLINE_Z, ShadingContext, Shape2DPart, type TorsoVariant } from "./CharacterAppearanceLayers";
@@ -59,23 +59,26 @@ const TQ_EAR_SHAPE = makeEarShape(-1, "front");
 const SIDE_CONCHA_SHAPE = makeEarConchaShape(-1);
 
 /** Head silhouette and anatomical contoured ear, facing right. */
-export const ProfileHead: React.FC<{ mode: ProfileMode; skin: string; earShade: string; rimColor: string; rimX: number; earZ: number }> = ({ mode, skin, earShade, rimColor, rimX, earZ }) => (
-  <>
-    {mode === "side" ? (
-      <group position={[SIDE_FACE.ear[0], SIDE_FACE.ear[1], earZ]}>
-        <Shape2DPart shape={SIDE_EAR_SHAPE} color={skin} outlineScale={[1.18, 1.12]} castShadow={false} />
-        <Shape2DPart shape={SIDE_CONCHA_SHAPE} color={earShade} outline={false} castShadow={false} position={[-0.012, 0, 0.005]} />
-      </group>
-    ) : (
-      <group position={[-0.38, 0.41, -0.014]}>
-        <Shape2DPart shape={TQ_EAR_SHAPE} color={skin} outlineScale={[1.2, 1.12]} castShadow={false} />
-        <Shape2DPart shape={SIDE_CONCHA_SHAPE} color={earShade} outline={false} castShadow={false} position={[-0.014, 0, 0.005]} />
-      </group>
-    )}
-    <OutlinePart pts={HEAD_OUTLINES[mode]} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
-    <OutlinePart pts={HEAD_OUTLINES[mode]} color={skin} castShadow />
-  </>
-);
+export const ProfileHead: React.FC<{ mode: ProfileMode; skin: string; earShade: string; rimColor: string; rimX: number; earHidden?: boolean }> = ({ mode, skin, earShade, rimColor, rimX, earHidden = false }) => {
+  const ear = earPlacement(mode, earHidden);
+  return (
+    <>
+      {mode === "side" ? (
+        <group position={[ear.x, ear.y, ear.z]}>
+          <Shape2DPart shape={SIDE_EAR_SHAPE} color={skin} outlineScale={[1.18, 1.12]} castShadow={false} />
+          <Shape2DPart shape={SIDE_CONCHA_SHAPE} color={earShade} outline={false} castShadow={false} position={[-0.012, 0, 0.005]} />
+        </group>
+      ) : (
+        <group position={[ear.x, ear.y, ear.z]}>
+          <Shape2DPart shape={TQ_EAR_SHAPE} color={skin} outlineScale={[1.2, 1.12]} castShadow={false} />
+          <Shape2DPart shape={SIDE_CONCHA_SHAPE} color={earShade} outline={false} castShadow={false} position={[-0.014, 0, 0.005]} />
+        </group>
+      )}
+      <OutlinePart pts={HEAD_OUTLINES[mode]} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
+      <OutlinePart pts={HEAD_OUTLINES[mode]} color={skin} castShadow />
+    </>
+  );
+};
 
 /** A nose turned to the right, drawn as a clean sculpted ink contour + subtle nostril dot. */
 const NOSE = new THREE.CatmullRomCurve3([[0, 0.42], [0.03, 0.38], [0.075, 0.325], [0.06, 0.3], [0.01, 0.3]].map(([x, y]) => new THREE.Vector3(x!, y!, 0)));

@@ -546,8 +546,19 @@ export function aimGunPropTransform(
 }
 
 export type HandShape = "fist" | "point" | "open" | "thumbs_up" | "thumbs_down";
-export type HandFacing = "front" | "back";
+export type HandFacing = "front" | "back" | "side";
 export type HandState = { shape: HandShape; facing: HandFacing; flipThumb: boolean };
+
+/** Resolves the hand render facing from the active body profile (front/back/side/three-quarter) and action hand state. */
+export function resolveHandFacing(
+  profile: Pick<CharacterProfileLayout, "mode" | "isSide" | "forceBackHands">,
+  stateFacing: HandFacing,
+  useClapHands = false,
+): HandFacing {
+  if (profile.forceBackHands) return "back";
+  if ((profile.isSide || profile.mode === "three-quarter") && !useClapHands) return "side";
+  return stateFacing;
+}
 export type PropGripKind = "power" | "pinch" | "top-carry" | "none";
 
 const BACK_HAND_ACTIONS = new Set<ActorAction>([

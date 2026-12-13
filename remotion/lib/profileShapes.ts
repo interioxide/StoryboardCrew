@@ -51,6 +51,41 @@ export const FRONT_HAIR_OUTLINES = {
   ]),
 };
 
+/**
+ * Three-quarter hair crowns (facing right, head-relative local coords centered at y = 0.78).
+ * Keeps the full tapered near-side sideburn (-X) above the ear while pulling the far-side hairline (+X)
+ * snugly onto the far forehead edge above the brow so hair never dangles over the far eye.
+ */
+export const THREE_QUARTER_HAIR_OUTLINES = {
+  short: outline([
+    [-0.41, -0.285], [-0.43, -0.12], [-0.445, 0.06], [-0.34, 0.21], [-0.1, 0.255], [0.14, 0.24], [0.33, 0.165], [0.405, 0.04], [0.39, -0.055],
+    [0.34, -0.065], [0.22, -0.055], [0.08, 0.01], [-0.08, -0.065], [-0.24, -0.055], [-0.36, -0.035], [-0.355, -0.13], [-0.37, -0.27],
+  ]),
+  slick: outline([
+    [-0.405, -0.27], [-0.425, -0.11], [-0.44, 0.07], [-0.31, 0.2], [-0.02, 0.235], [0.26, 0.195], [0.395, 0.06], [0.385, -0.045],
+    [0.335, -0.05], [0.16, 0.025], [-0.06, 0.015], [-0.24, 0.025], [-0.355, -0.02], [-0.35, -0.12], [-0.365, -0.255],
+  ]),
+  longCrown: outline([
+    [-0.445, -0.16], [-0.455, 0.08], [-0.33, 0.22], [-0.02, 0.25], [0.28, 0.215], [0.41, 0.07], [0.395, -0.07],
+    [0.32, -0.04], [0.16, 0.01], [0.0, 0.045], [-0.17, 0.005], [-0.355, -0.04],
+  ]),
+  longBack: outline([
+    [-0.455, 0.1], [-0.495, -0.18], [-0.51, -0.52], [-0.44, -0.78], [-0.22, -0.84], [-0.02, -0.81], [0.18, -0.835], [0.38, -0.77], [0.43, -0.5], [0.415, -0.18], [0.395, 0.08],
+  ]),
+};
+
+/** Geometry-derived horizontal fit for front-drawn hair/headwear placed on a three-quarter cranium. */
+export function hairTransformForProfile(mode: "front" | ProfileMode): { offsetX: number; scaleX: number } {
+  if (mode !== "three-quarter") return { offsetX: 0, scaleX: 1 };
+  const frontE = edgesAt(FRONT_HEAD_OUTLINE, 0.56);
+  const tqE = edgesAt(HEAD_OUTLINES["three-quarter"], 0.56);
+  if (!frontE || !tqE) return { offsetX: -0.018, scaleX: 0.94 };
+  const frontW = frontE[1] - frontE[0];
+  const tqW = tqE[1] - tqE[0];
+  const tqCenter = (tqE[0] + tqE[1]) / 2;
+  return { offsetX: tqCenter, scaleX: Math.min(1, tqW / frontW) };
+}
+
 export const HEAD_OUTLINES: Record<ProfileMode, Pt[]> = {
   side: outline([
     [-0.02, 0.86], [0.2, 0.825], [0.34, 0.72], [0.375, 0.58], [0.348, 0.47], // forehead to the bridge of the nose
@@ -76,6 +111,31 @@ export const SIDE_FACE = {
 
 /** Centre of a side-view mouth of this width, so its front corner stays on the face. */
 export const sideMouthX = (w: number): number => SIDE_FACE.mouthFront[0] - w / 2;
+
+/**
+ * Geometry-driven ear placement derived from each view's exact head silhouette at ear height (y = 0.41).
+ * Guarantees the ear always protrudes cleanly past the head's ink outline in front and three-quarter views
+ * and sits cleanly on the skull in side view, while respecting long over-ear hair (`earHidden`).
+ */
+export function earPlacement(
+  mode: "front" | ProfileMode,
+  earHidden = false,
+): { x: number; y: number; z: number } {
+  if (mode === "side") {
+    return { x: SIDE_FACE.ear[0], y: SIDE_FACE.ear[1], z: earHidden ? 0.006 : 0.034 };
+  }
+  const y = 0.41;
+  const pts = mode === "front" ? FRONT_HEAD_OUTLINE : HEAD_OUTLINES["three-quarter"];
+  const edge = edgesAt(pts, y);
+  const leftEdge = edge ? edge[0] : -0.41;
+  if (mode === "three-quarter") {
+    // Anchor right on the near-side temple/jaw edge so the outer helix protrudes clearly past the ink border
+    // and the concha sits cleanly in front of the skull (tucked behind hair when `earHidden` is true).
+    return { x: leftEdge - 0.008, y, z: earHidden ? -0.014 : 0.018 };
+  }
+  // Front view: symmetric ears anchored just inside the outer edge so the full sculpted ear protrudes on both sides.
+  return { x: leftEdge + 0.004, y, z: -0.014 };
+}
 
 /** Side-view torso: flat back to the left, chest to the right. */
 export function sideTorso(torsoW: number, variant: "athletic" | "feminine" | "stocky"): Pt[] {

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { evaluateActor3d, evaluateActorPose, viewWhileTurning, type Actor3dState } from "../../remotion/lib/actor3d.js";
-import { edgesAt, fitToTorso, HEAD_OUTLINES, SIDE_FACE, sideHair, sideMouthX, sideTorso, type Pt } from "../../remotion/lib/profileShapes.js";
+import { evaluateActor3d, evaluateActorPose, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, type Actor3dState } from "../../remotion/lib/actor3d.js";
+import { earPlacement, edgesAt, fitToTorso, FRONT_HEAD_OUTLINE, hairTransformForProfile, HEAD_OUTLINES, SIDE_FACE, sideHair, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type Pt } from "../../remotion/lib/profileShapes.js";
 import { meetPartners } from "../../remotion/lib/storyActions.js";
 
 const inside = (pts: Pt[], [x, y]: Pt) => {
@@ -97,4 +97,56 @@ test("back views switch at once, and people in a two-person action face each oth
   const at = (x: number) => ({ x, y: 0, z: 0, action: "hug" as const, prevAction: "hug" as const, actionElapsedSec: 2, facing: "front" as Actor3dState["facing"], moveMode: "stand" as const, turn: 0 });
   const [a, b] = meetPartners([at(-1), at(1)]);
   expect([viewWhileTurning(a!).dir, viewWhileTurning(b!).dir]).toEqual([1, -1]);
+});
+
+test("side and three-quarter profiles resolve hands to side view while front and back views keep front/back hands", () => {
+  const sideProfile = resolveCharacterProfileLayout("right", "walk");
+  const threeQuarterProfile = resolveCharacterProfileLayout("right", "stand");
+  const frontProfile = resolveCharacterProfileLayout("front", "stand");
+  const backProfile = resolveCharacterProfileLayout("back", "stand");
+
+  expect(sideProfile.isSide).toBe(true);
+  expect(threeQuarterProfile.mode).toBe("three-quarter");
+  expect(resolveHandFacing(sideProfile, "front", false)).toBe("side");
+  expect(resolveHandFacing(sideProfile, "back", false)).toBe("side");
+  expect(resolveHandFacing(sideProfile, "front", true)).toBe("front");
+  expect(resolveHandFacing(threeQuarterProfile, "front", false)).toBe("side");
+  expect(resolveHandFacing(threeQuarterProfile, "front", true)).toBe("front");
+  expect(resolveHandFacing(frontProfile, "front", false)).toBe("front");
+  expect(resolveHandFacing(frontProfile, "back", false)).toBe("back");
+  expect(resolveHandFacing(backProfile, "front", false)).toBe("back");
+});
+
+test("earPlacement keeps ears visible past the head silhouette in front, three-quarter, and side views", () => {
+  const tqEdge = edgesAt(HEAD_OUTLINES["three-quarter"], 0.41)![0];
+  const tqEar = earPlacement("three-quarter", false);
+  // Outer helix extends ~0.072 left of anchor; must clear the head edge + 0.025 ink border cleanly.
+  expect(tqEar.x - 0.072).toBeLessThan(tqEdge - 0.045);
+  expect(tqEar.z).toBeGreaterThan(0);
+  expect(earPlacement("three-quarter", true).z).toBeLessThan(0);
+
+  const frontEdge = edgesAt(FRONT_HEAD_OUTLINE, 0.41)![0];
+  const frontEar = earPlacement("front", false);
+  expect(frontEar.x - 0.072).toBeLessThan(frontEdge - 0.045);
+
+  const sideEar = earPlacement("side", false);
+  expect(inside(HEAD_OUTLINES.side, [sideEar.x, sideEar.y])).toBe(true);
+  expect(sideEar.z).toBeGreaterThan(0);
+});
+
+test("three-quarter hair fits the turned cranium without dangling over the far eye", () => {
+  const farHeadEdge = edgesAt(HEAD_OUTLINES["three-quarter"], 0.68)![1];
+  for (const pts of [THREE_QUARTER_HAIR_OUTLINES.short, THREE_QUARTER_HAIR_OUTLINES.slick]) {
+    // Near side (-X) retains the tapered sideburn down to the ear
+    const nearMinY = Math.min(...pts.filter(p => p[0] < -0.28).map(p => p[1]));
+    expect(nearMinY).toBeLessThanOrEqual(-0.25);
+    // Far side (+X) stays above the far eyebrow and never overhangs the far forehead edge
+    const farMinY = Math.min(...pts.filter(p => p[0] > 0.28).map(p => p[1]));
+    expect(farMinY).toBeGreaterThanOrEqual(-0.1);
+    const farMaxX = Math.max(...pts.map(p => p[0]));
+    expect(farMaxX).toBeLessThanOrEqual(farHeadEdge + 0.045);
+  }
+  const fit = hairTransformForProfile("three-quarter");
+  expect(fit.offsetX).toBeLessThan(0);
+  expect(fit.scaleX).toBeLessThan(1);
 });

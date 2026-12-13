@@ -7,7 +7,7 @@ import type {
 } from "../../src/script/scriptJson.js";
 import type { CharacterProfileView } from "../lib/actor3d";
 import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
-import { fitToTorso, FRONT_HAIR_OUTLINES, SIDE_CAPE, type Pt, type TorsoFit } from "../lib/profileShapes";
+import { fitToTorso, FRONT_HAIR_OUTLINES, hairTransformForProfile, SIDE_CAPE, THREE_QUARTER_HAIR_OUTLINES, type Pt, type TorsoFit } from "../lib/profileShapes";
 import { beltBuckleWidth, garmentMaterialProps, upperGarmentFinish, type ClothingView, type GarmentFinish } from "../lib/clothing";
 import { OutlinePart, sideHat, SideHairPart, Smooth } from "./ProfileParts";
 import { getBadgeTexture } from "./sealTextures";
@@ -875,9 +875,10 @@ const Hair: React.FC<{
   fallbackColor: string;
   /** When true, suppresses tall above-crown volume (buns, topknots, spikes, pompadour/afro dome) so hair frames the face naturally under a hat without poking through the top. */
   underHat?: boolean;
-  /** "right" draws the side view, "back" the back; the three-quarter view uses the front. */
+  /** "right" draws the side view, "back" the back; set `threeQuarter` for 3/4 view fit. */
   view?: CharacterProfileView;
-}> = ({ hairStyle, fallbackColor, underHat = false, view = "front" }) => {
+  threeQuarter?: boolean;
+}> = ({ hairStyle, fallbackColor, underHat = false, view = "front", threeQuarter = false }) => {
   const col = hairStyle.color ?? fallbackColor;
   const len = hairStyle.length ?? 1;
   const s = hairStyle.style;
@@ -917,8 +918,11 @@ const Hair: React.FC<{
     );
   }
 
+  const hairOutlines = threeQuarter ? THREE_QUARTER_HAIR_OUTLINES : FRONT_HAIR_OUTLINES;
+  const usesDedicatedTQ = threeQuarter && (s === "short" || s === "slick");
+  const tqFit = threeQuarter && !usesDedicatedTQ ? hairTransformForProfile("three-quarter") : { offsetX: 0, scaleX: 1 };
   return (
-    <group position={[0, 0.78, 0.024]}>
+    <group position={[tqFit.offsetX, 0.78, 0.024]} scale={[tqFit.scaleX, 1, 1]}>
       {s === "long" && (
         <>
           <Shape2DPart shape={makeLongFlowingHairShape(len, false)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
@@ -1076,13 +1080,13 @@ const Hair: React.FC<{
       )}
       {s === "short" && (
         <>
-          <OutlinePart pts={FRONT_HAIR_OUTLINES.short} color={col} position={[0, 0.01, 0]} castShadow={false} />
+          <OutlinePart pts={hairOutlines.short} color={col} position={[0, 0.01, 0]} castShadow={false} />
           <Flat2DPart w={0.3} h={0.04} r={0.02} color="#64748B" outline={false} castShadow={false} position={[-0.1, 0.15, 0.008]} rotationZ={0.1} />
         </>
       )}
       {s === "slick" && (
         <>
-          <OutlinePart pts={FRONT_HAIR_OUTLINES.slick} color={col} position={[0, 0.02, 0]} castShadow={false} />
+          <OutlinePart pts={hairOutlines.slick} color={col} position={[0, 0.02, 0]} castShadow={false} />
           <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.14, 0.01]} rotationZ={-0.06} />
         </>
       )}
@@ -1090,7 +1094,7 @@ const Hair: React.FC<{
         <>
           {/* Sculpted swept-up classic/modern pompadour wave + tapered faded sides + sheen */}
           <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, -0.006]} />
-          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, -0.006]} />
+          {!threeQuarter && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, -0.006]} />}
           {!underHat ? (
             <>
               <Shape2DPart shape={POMPADOUR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />

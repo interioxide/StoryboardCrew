@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { GRIN_MOUTH_H, KNEEL_HIP_Y, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, clapAmount, clapArmKinematics, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, resolveCharacterProfileLayout, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
+import { GRIN_MOUTH_H, KNEEL_HIP_Y, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, clapAmount, clapArmKinematics, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
@@ -10,7 +10,7 @@ import { useDocTextures } from "./Document3D";
 import type { DocLook } from "../lib/docTexture";
 import { DOC_ASPECT } from "../lib/docReveal";
 import type { DocRevealSpec } from "../../src/script/scriptJson.js";
-import { FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, hidesEar, sideMouthX, sideTorso, type TorsoFit } from "../lib/profileShapes";
+import { earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, hidesEar, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
 import { OutlinePart, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, ThreeQuarterNose } from "./ProfileParts";
 import { clothSway } from "../lib/clothSway";
 import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
@@ -100,12 +100,13 @@ function cartoonHandTexture(
   shape: HandTexShape,
   color: string,
   side: "left" | "right",
-  facing: "front" | "back" = "front",
+  facing: HandFacing = "front",
   flipThumb = false,
   from?: { shape: HandShape; step: number },
+  sideDir: -1 | 1 = 1,
 ): THREE.CanvasTexture {
   const changing = from && from.shape !== shape && from.step < HAND_STEPS ? from : undefined;
-  const key = `${shape}:${color}:${side}:${facing}:${flipThumb ? 1 : 0}${changing ? `:${changing.shape}${changing.step}` : ""}`;
+  const key = `${shape}:${color}:${side}:${facing}:${facing === "side" ? sideDir : flipThumb ? 1 : 0}${changing ? `:${changing.shape}${changing.step}` : ""}`;
   const hit = handTexCache.get(key);
   if (hit) {
     handTexCache.delete(key);
@@ -119,7 +120,11 @@ function cartoonHandTexture(
   if (ctx) {
     ctx.save();
     const isBack = facing === "back";
-    const mirrorX = (side === "right") !== Boolean(flipThumb) !== (isBack && (shape === "open" || shape === "point" || shape === "fist"));
+    const isSide = facing === "side";
+    // Base side-profile drawing faces -X (thumb forward to the left); mirror when character faces right (sideDir === 1).
+    const mirrorX = isSide
+      ? sideDir === 1
+      : (side === "right") !== Boolean(flipThumb) !== (isBack && (shape === "open" || shape === "point" || shape === "fist"));
     if (mirrorX) {
       ctx.translate(160, 0);
       ctx.scale(-1, 1);
@@ -142,6 +147,11 @@ function cartoonHandTexture(
     };
 
     if (changing) {
+      if (isSide) {
+        ctx.translate(80, 0);
+        ctx.scale(0.76, 1);
+        ctx.translate(-80, 0);
+      }
       const hand = mixHands(changing.shape, shape as HandShape, changing.step);
       const { x, y, w, h } = hand.palm;
       const palm = (inset: number) => {
@@ -160,6 +170,95 @@ function cartoonHandTexture(
       drawCapsule(hand.thumb.x, hand.thumb.y, hand.thumb.w, hand.thumb.h, hand.thumb.rot, color, 10);
       // Hide the ink where the fingers and thumb join an open palm.
       if (!hand.curled) palm(6);
+    } else if (isSide && shape === "open") {
+      // Side-profile relaxed/open hand: thumb on forward edge (-X), curved dorsum on +X, fingers neatly stacked in profile.
+      // Recessed middle/ring finger peeking behind for subtle 3D depth
+      drawCapsule(89, 106, 21, 56, -0.06, color, 9.5);
+      // Main side-profile hand blade (wrist -> curved dorsum -> natural index finger curve -> soft palm heel)
+      ctx.beginPath();
+      ctx.moveTo(64, 28);
+      ctx.quadraticCurveTo(96, 26, 101, 52);
+      ctx.quadraticCurveTo(104, 88, 91, 128);
+      ctx.quadraticCurveTo(79, 139, 67, 127);
+      ctx.quadraticCurveTo(60, 96, 61, 56);
+      ctx.quadraticCurveTo(61, 32, 64, 28);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      // Subtle stacked-finger contour ticks near tips
+      ctx.strokeStyle = "rgba(29,29,31,0.26)";
+      ctx.lineWidth = 4.5;
+      for (const [fx, fy] of [[82, 114], [89, 105]] as const) {
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - 11);
+        ctx.lineTo(fx - 2, fy + 9);
+        ctx.stroke();
+      }
+      // Natural forward-angled opposable thumb along -X edge
+      drawCapsule(52, 74, 21, 44, 0.28, color, 10);
+      // Seamless fill bridge from thumb heel into palm
+      ctx.beginPath();
+      ctx.arc(65, 65, 13, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    } else if (isSide && shape === "point") {
+      // Side-profile pointing hand: extended index finger along -X, compact curled fingers tucked on +X, thumb forward.
+      drawCapsule(68, 112, 22, 66, 0.04, color, 10);
+      // Narrower side-profile palm/back
+      ctx.beginPath();
+      ctx.roundRect(54, 28, 52, 60, [22, 24, 22, 22]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      // Seamless blend into pointing index finger
+      ctx.beginPath();
+      ctx.roundRect(60, 62, 17, 26, 8);
+      ctx.fillStyle = color;
+      ctx.fill();
+      // Compact curled middle/ring fingers tucked behind index
+      drawCapsule(88, 84, 22, 28, -0.05, color, 9.5);
+      drawCapsule(98, 79, 19, 24, -0.1, color, 9);
+      // Tucked forward thumb
+      drawCapsule(54, 70, 20, 36, 0.34, color, 9.5);
+    } else if (isSide && (shape === "thumbs_up" || shape === "thumbs_down")) {
+      // Side-profile thumbs-up / thumbs-down: compact fist with bold extended thumb.
+      const thumbDir = shape === "thumbs_up" ? 1 : -1;
+      drawCapsule(80 + thumbDir * 40, 62, 50, 23, thumbDir * -0.14, color, 10.5);
+      ctx.beginPath();
+      ctx.roundRect(52, 36, 56, 64, [22, 22, 24, 24]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(80 + thumbDir * 20, 64, 14, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      // Stacked side knuckles
+      const fX = 80 - thumbDir * 10;
+      drawCapsule(fX, 49, 32, 16, 0, color, 8.5);
+      drawCapsule(fX, 65, 34, 16, 0, color, 8.5);
+      drawCapsule(fX, 81, 30, 15, 0, color, 8.5);
+    } else if (isSide && shape === "fist") {
+      // Side-profile closed fist: rounded dorsum on +X, curled front fingers on -X, wrapped forward thumb.
+      ctx.beginPath();
+      ctx.roundRect(52, 30, 56, 62, [24, 26, 22, 24]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      // Curled front finger stack in profile
+      drawCapsule(68, 86, 23, 28, 0.06, color, 9.5);
+      drawCapsule(86, 84, 21, 25, -0.06, color, 9.5);
+      // Wrapped thumb resting neatly on the forward -X side
+      drawCapsule(56, 68, 22, 38, 0.24, color, 10);
     } else if (shape === "open") {
       // 4 naturally proportioned fingers (index -> pinky)
       drawCapsule(58, 108, 22, 48, 0.12, color, 10);  // index
@@ -398,14 +497,15 @@ const CartoonHand2D: React.FC<{
   shape: HandTexShape;
   color: string;
   side: "left" | "right";
-  facing?: "front" | "back";
+  facing?: HandFacing;
+  sideDir?: -1 | 1;
   flipThumb?: boolean;
   z?: number;
   rotationZ?: number;
   /** The shape the fingers are changing from, and how far along they are. */
   from?: { shape: HandShape; step: number } | undefined;
-}> = ({ shape, color, side, facing = "front", flipThumb = false, z = 0.004, rotationZ = 0, from }) => {
-  const tex = cartoonHandTexture(shape, color, side, facing, flipThumb, from);
+}> = ({ shape, color, side, facing = "front", sideDir = 1, flipThumb = false, z = 0.004, rotationZ = 0, from }) => {
+  const tex = cartoonHandTexture(shape, color, side, facing, flipThumb, from, sideDir);
   // Pivot at the wrist joint [0, 0] so wrist flexion stays seamlessly connected to the sleeve cuff.
   return (
     <group position={[0, 0, z]} rotation={[0, 0, rotationZ]}>
@@ -2018,7 +2118,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 shape={ap?.offhand && ap.offhand.style !== "none" ? "fist" : useClapHands ? "clap" : pose.handL.shape}
                 color={handColor}
                 side="left"
-                facing={profile.forceBackHands ? "back" : pose.handL.facing}
+                facing={resolveHandFacing(profile, pose.handL.facing, useClapHands)}
+                sideDir={profile.dir === -1 ? -1 : 1}
                 flipThumb={useClapHands ? false : pose.handL.flipThumb}
                 rotationZ={useClapHands ? clapLeftWristRot : pose.wristLagL}
                 from={useClapHands ? undefined : changingFrom(pose.handsFrom, "left", Boolean(ap?.offhand && ap.offhand.style !== "none"))}
@@ -2216,7 +2317,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 }
                 color={handColor}
                 side="right"
-                facing={profile.forceBackHands ? "back" : pose.handRState.facing}
+                facing={resolveHandFacing(profile, pose.handRState.facing, useClapHands)}
+                sideDir={profile.dir === -1 ? -1 : 1}
                 flipThumb={useClapHands ? false : pose.handRState.flipThumb}
                 rotationZ={useClapHands ? clapRightWristRot : pose.wristLagR}
                 from={useClapHands ? undefined : changingFrom(pose.handsFrom, "right", Boolean(rightPropStyle && rightPropStyle !== "none"))}
@@ -2277,17 +2379,21 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <group scale={[flip, 1, 1]}>
             <group>
             {angled && (
-              <ProfileHead mode={hp.isSide ? "side" : "three-quarter"} skin={skin} earShade={shadeHex(skin, 0.72)} rimColor={rim.color} rimX={rimX * flip} earZ={earHidden ? 0.006 : 0.034} />
+              <ProfileHead mode={hp.isSide ? "side" : "three-quarter"} skin={skin} earShade={shadeHex(skin, 0.72)} rimColor={rim.color} rimX={rimX * flip} earHidden={earHidden} />
             )}
             {!angled && (
               <>
                 {/* Anatomical contoured ears with sculpted helix & concha shadow */}
-                {([-1, 1] as const).map(es => (
-                  <group key={es} position={[es * 0.39, 0.41, -0.014]}>
-                    <Shape2DPart shape={es < 0 ? FRONT_EAR_L : FRONT_EAR_R} color={skin} outlineScale={[1.18, 1.12]} castShadow={false} />
-                    <Shape2DPart shape={es < 0 ? FRONT_CONCHA_L : FRONT_CONCHA_R} color={shadeHex(skin, 0.74)} outline={false} castShadow={false} position={[es * 0.012, 0, 0.005]} />
-                  </group>
-                ))}
+                {(() => {
+                  const frontEar = earPlacement("front", earHidden);
+                  const earAbsX = Math.abs(frontEar.x);
+                  return ([-1, 1] as const).map(es => (
+                    <group key={es} position={[es * earAbsX, frontEar.y, frontEar.z]}>
+                      <Shape2DPart shape={es < 0 ? FRONT_EAR_L : FRONT_EAR_R} color={skin} outlineScale={[1.18, 1.12]} castShadow={false} />
+                      <Shape2DPart shape={es < 0 ? FRONT_CONCHA_L : FRONT_CONCHA_R} color={shadeHex(skin, 0.74)} outline={false} castShadow={false} position={[es * 0.012, 0, 0.005]} />
+                    </group>
+                  ));
+                })()}
                 {/* Anatomical front head silhouette (tapered cheekbones, jawline & chin + rim edge + soft cel shadow) */}
                 <OutlinePart pts={FRONT_HEAD_OUTLINE} color={rim.color} ink={0} position={[rimX, 0, -0.012]} />
                 <OutlinePart pts={FRONT_HEAD_OUTLINE} color={skin} castShadow />
@@ -2343,6 +2449,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                           !["none", "headband", "laurel-wreath", "cyber-visor"].includes(ap.headwear.style),
                         )}
                         view={hp.isBack ? "back" : hp.isSide ? "right" : "front"}
+                        threeQuarter={hp.isThreeQuarter}
                         sway={sway * flip}
                       />
                     )}
@@ -2449,20 +2556,20 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   </>
                 ) : hairStyle === "long" ? (
                   <Sway sway={sway * 0.8 * flip} pinY={0.06}>
-                    <OutlinePart pts={FRONT_HAIR_OUTLINES.longBack} color={hairColor} position={[0, 0, -0.085]} />
-                    <OutlinePart pts={FRONT_HAIR_OUTLINES.longCrown} color={hairColor} position={[0, 0.01, 0]} />
+                    <OutlinePart pts={(hp.isThreeQuarter ? THREE_QUARTER_HAIR_OUTLINES : FRONT_HAIR_OUTLINES).longBack} color={hairColor} position={[0, 0, -0.085]} />
+                    <OutlinePart pts={(hp.isThreeQuarter ? THREE_QUARTER_HAIR_OUTLINES : FRONT_HAIR_OUTLINES).longCrown} color={hairColor} position={[0, 0.01, 0]} />
                     <Flat2DPart w={0.32} h={0.045} r={0.022} color={shadeHex(hairColor, 1.28)} outline={false} castShadow={false} position={[-0.08, 0.14, 0.008]} rotationZ={0.08} />
                   </Sway>
                 ) : hairStyle === "slick" ? (
                   <>
                     {/* Organic swept-back statesman crown with integrated tapered sideburns */}
-                    <OutlinePart pts={FRONT_HAIR_OUTLINES.slick} color={hairColor} position={[0, 0.02, 0]} />
+                    <OutlinePart pts={(hp.isThreeQuarter ? THREE_QUARTER_HAIR_OUTLINES : FRONT_HAIR_OUTLINES).slick} color={hairColor} position={[0, 0.02, 0]} />
                     <Flat2DPart w={0.34} h={0.04} r={0.02} color={shadeHex(hairColor, 1.28)} outline={false} castShadow={false} position={[-0.06, 0.14, 0.008]} rotationZ={0.06} />
                   </>
                 ) : (
                   <>
                     {/* Organic contoured short layered hair with natural side-part hairline & integrated sideburns */}
-                    <OutlinePart pts={FRONT_HAIR_OUTLINES.short} color={hairColor} position={[0, 0.01, 0]} />
+                    <OutlinePart pts={(hp.isThreeQuarter ? THREE_QUARTER_HAIR_OUTLINES : FRONT_HAIR_OUTLINES).short} color={hairColor} position={[0, 0.01, 0]} />
                     <Flat2DPart w={0.3} h={0.042} r={0.02} color={shadeHex(hairColor, 1.28)} outline={false} castShadow={false} position={[-0.1, 0.15, 0.008]} rotationZ={0.1} />
                   </>
                 )}
@@ -2526,7 +2633,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const lidH = sclH * lidFrac;
               return (
                 <group key={rawEx} position={[ex, 0.46, 0.018]} scale={[eyePerspectiveX, 1, 1]}>
-                  <Flat2DPart w={sclW} h={sclH} r={Math.min(sclW / 2, sclH / 2)} color="#FFFFFF" castShadow={false} />
+                  <Flat2DPart w={sclW} h={sclH} r={Math.min(sclW / 2, sclH / 2)} color="#FFFFFF" outlinePad={0.011} castShadow={false} />
                   {/* Soft upper-lid shadow across the top of the sclera */}
                   <Flat2DPart w={sclW * 0.94} h={sclH * 0.24} r={0.012} color="#D8DEE9" outline={false} castShadow={false} position={[0, sclH * 0.32, 0.002]} />
                   {!blink && (
@@ -2551,10 +2658,10 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     const lowH = sclH * 0.3 * grinSquint;
                     const creaseW = sclW + 0.022;
                     const creaseY = -sclH / 2 + lowH;
-                    const depth = lowH + OUTLINE_PAD + 0.006;
+                    const depth = lowH + 0.016;
                     return (
                       <>
-                        <SkinPatch geometry={cheekGeometry(depth)} color={skin} position={[0, creaseY, 0.01]} scale={[sclW + OUTLINE_PAD * 2 + 0.008, 1, 1]} />
+                        <SkinPatch geometry={cheekGeometry(depth)} color={skin} position={[0, creaseY, 0.01]} scale={[sclW + 0.028, 1, 1]} />
                         <mesh geometry={grinLidGeo} position={[0, creaseY, 0.012]} scale={[creaseW / 0.15, 1, 1]}>
                           <meshBasicMaterial color={INK} side={THREE.DoubleSide} />
                         </mesh>
@@ -2567,8 +2674,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   })()}
                   {lidH > 0.01 && (
                     <>
-                      <Flat2DPart w={sclW + 0.02} h={lidH} r={0.015} color={skin} outline={false} castShadow={false} position={[0, sclH / 2 - lidH / 2 + 0.01, 0.01]} />
-                      <Flat2DPart w={sclW + 0.015} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[0, sclH / 2 - lidH + 0.006, 0.012]} />
+                      <Flat2DPart w={sclW + 0.012} h={lidH} r={0.015} color={skin} outline={false} castShadow={false} position={[0, sclH / 2 - lidH / 2 + 0.008, 0.01]} />
+                      <Flat2DPart w={sclW + 0.01} h={0.012} r={0.006} color={INK} outline={false} castShadow={false} position={[0, sclH / 2 - lidH + 0.005, 0.012]} />
                       {/* Anatomical upper-eyelid fold crease */}
                       {!blink && (
                         <Shape2DPart shape={EYELID_CREASE} color={shadeHex(skin, 0.74)} outline={false} castShadow={false} position={[0, sclH / 2 - lidH * 0.35 + 0.024, 0.013]} />
