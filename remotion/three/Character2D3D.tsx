@@ -575,65 +575,65 @@ const Footwear2D: React.FC<{
 }> = ({ style, shoeColor, skin, isBack = false, isPapal = false }) => {
   if (isBack) {
     return (
-      <group position={[0, 0.015, 0]}>
+      <group position={[0, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.back} color={style === "barefoot" ? skin : shoeColor} finish={style === "barefoot" ? undefined : "leather"} outlineScale={[1.14, 1.18]} castShadow={false} />
         {style !== "barefoot" && (
-          <Flat2DPart w={0.21} h={0.032} r={0.012} color={style === "sneakers" ? "#F8FAFC" : "#111827"} outline={false} castShadow={false} position={[0, -0.052, 0.006]} />
+          <Flat2DPart w={0.21} h={0.03} r={0.012} color={style === "sneakers" ? "#F8FAFC" : "#111827"} outline={false} castShadow={false} position={[0, -0.054, 0.006]} />
         )}
       </group>
     );
   }
   if (style === "barefoot") {
     return (
-      <group position={[0, 0.015, 0]}>
+      <group position={[0, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.18]} castShadow={false} />
-        <Flat2DPart w={0.026} h={0.038} r={0.01} color={INK} outline={false} castShadow={false} position={[0.085, -0.012, 0.008]} rotationZ={-0.12} />
+        <Flat2DPart w={0.026} h={0.036} r={0.01} color={INK} outline={false} castShadow={false} position={[0.088, -0.02, 0.008]} rotationZ={-0.12} />
       </group>
     );
   }
   if (style === "sandals" || style === "waraji") {
     return (
-      <group position={[0, 0.02, 0]}>
+      <group position={[0, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.18]} castShadow={false} />
-        <Flat2DPart w={0.28} h={0.036} r={0.014} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.01, -0.048, 0.006]} />
-        <Flat2DPart w={0.14} h={0.032} r={0.012} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.025, 0.006, 0.008]} rotationZ={-0.24} />
+        <Flat2DPart w={0.26} h={0.034} r={0.014} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.016, -0.054, 0.006]} />
+        <Flat2DPart w={0.13} h={0.03} r={0.012} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.03, 0.002, 0.008]} rotationZ={-0.24} />
         {style === "waraji" && (
-          <Flat2DPart w={0.14} h={0.028} r={0.01} color={shoeColor} outline={false} castShadow={false} position={[-0.035, 0.068, 0.008]} />
+          <Flat2DPart w={0.13} h={0.026} r={0.01} color={shoeColor} outline={false} castShadow={false} position={[-0.04, 0.06, 0.008]} />
         )}
       </group>
     );
   }
   if (style === "sneakers") {
     return (
-      <group position={[0, 0.02, 0]}>
+      <group position={[0, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.sneakers} color={shoeColor} finish="fabric" outlineScale={[1.09, 1.16]} castShadow={false} />
-        <Flat2DPart w={0.285} h={0.036} r={0.014} color="#F8FAFC" outline={false} castShadow={false} position={[0.01, -0.052, 0.007]} />
-        <Flat2DPart w={0.085} h={0.03} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.105, -0.022, 0.007]} />
-        <Flat2DPart w={0.09} h={0.02} r={0.008} color="#F8FAFC" outline={false} castShadow={false} position={[0.01, 0.014, 0.008]} rotationZ={-0.22} />
+        <Flat2DPart w={0.265} h={0.032} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.016, -0.054, 0.007]} />
+        <Flat2DPart w={0.08} h={0.028} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.108, -0.026, 0.007]} />
+        <Flat2DPart w={0.085} h={0.02} r={0.008} color="#F8FAFC" outline={false} castShadow={false} position={[0.022, 0.012, 0.008]} rotationZ={-0.22} />
       </group>
     );
   }
   if (style === "boots" || style === "combat-boots" || style === "greaves") {
     return (
-      <group position={[0, 0.045, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.boots} color={shoeColor} finish={style === "greaves" ? "metal" : "leather"} outlineScale={[1.1, 1.12]} castShadow={false} />
-        <Flat2DPart w={0.275} h={0.036} r={0.014} color="#111827" outline={false} castShadow={false} position={[0.012, -0.062, 0.007]} />
+      <group position={[0, 0.018, 0]}>
+        <Shape2DPart shape={FOOTWEAR_SHAPES.boots} color={shoeColor} finish={style === "greaves" ? "metal" : "leather"} outlineScale={[1.1, 1.1]} castShadow={false} />
+        <Flat2DPart w={0.265} h={0.032} r={0.012} color="#111827" outline={false} castShadow={false} position={[0.014, -0.054, 0.007]} />
         {style === "greaves" && (
-          <Flat2DPart w={0.15} h={0.04} r={0.014} color="#E6B84C" finish="metal" outline={false} castShadow={false} position={[-0.025, 0.085, 0.008]} />
+          <Flat2DPart w={0.14} h={0.038} r={0.014} color="#E6B84C" finish="metal" outline={false} castShadow={false} position={[-0.042, 0.095, 0.008]} />
         )}
         {style === "combat-boots" && (
-          <Flat2DPart w={0.095} h={0.022} r={0.008} color="#94A3B8" finish="metal" outline={false} castShadow={false} position={[0.015, 0.04, 0.008]} />
+          <Flat2DPart w={0.09} h={0.022} r={0.008} color="#94A3B8" finish="metal" outline={false} castShadow={false} position={[0.008, 0.042, 0.008]} />
         )}
       </group>
     );
   }
   return (
-    <group position={[0, 0.02, 0]}>
+    <group position={[0, 0.018, 0]}>
       <Shape2DPart shape={FOOTWEAR_SHAPES.shoes} color={shoeColor} finish="leather" outlineScale={[1.09, 1.16]} castShadow={false} />
-      <Flat2DPart w={0.28} h={0.028} r={0.01} color="#111827" outline={false} castShadow={false} position={[0.01, -0.056, 0.006]} />
-      <Flat2DPart w={0.085} h={0.022} r={0.009} color="#FFFFFF" outline={false} castShadow={false} position={[0.08, 0.012, 0.008]} rotationZ={-0.18} />
+      <Flat2DPart w={0.265} h={0.026} r={0.01} color="#111827" outline={false} castShadow={false} position={[0.016, -0.056, 0.006]} />
+      <Flat2DPart w={0.08} h={0.02} r={0.009} color="#FFFFFF" outline={false} castShadow={false} position={[0.085, 0.008, 0.008]} rotationZ={-0.18} />
       {isPapal && (
-        <Flat2DPart w={0.065} h={0.045} r={0.014} color="#E6B84C" finish="metal" outline={false} castShadow={false} position={[0.02, 0.024, 0.011]} />
+        <Flat2DPart w={0.065} h={0.045} r={0.014} color="#E6B84C" finish="metal" outline={false} castShadow={false} position={[0.025, 0.022, 0.011]} />
       )}
     </group>
   );
@@ -1009,7 +1009,6 @@ const CurvedMouth2D: React.FC<{
     const isTongue = visemeKind === "tongue";
     const effW = isRound ? Math.min(w, h * 1.45) : w;
     const jawDropY = h > 0.085 ? -(h - 0.085) * 0.35 : 0;
-    const cornerDy = Math.max(-0.014, Math.min(0.014, cornerBias * 0.012));
     return (
       <group position={[0, 0.21 + jawDropY, 0.024]}>
         {lipColor && (
@@ -1056,13 +1055,6 @@ const CurvedMouth2D: React.FC<{
             castShadow={false}
             position={[0, isTongue ? h * 0.02 : -h * 0.25, 0.003]}
           />
-        )}
-        {/* Subtle emotional corner accents preserved during speech */}
-        {!isRound && Math.abs(cornerBias) >= 0.4 && (
-          <>
-            <Flat2DPart w={0.028} h={0.014} r={0.007} color={color} outline={false} castShadow={false} position={[-effW * 0.54, cornerDy, 0.003]} rotationZ={-cornerBias * 0.45} />
-            <Flat2DPart w={0.028} h={0.014} r={0.007} color={color} outline={false} castShadow={false} position={[effW * 0.54, cornerDy, 0.003]} rotationZ={cornerBias * 0.45} />
-          </>
         )}
       </group>
     );
@@ -1732,7 +1724,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const useFrontKneelLegs = !useFrontSeatedLegs && kneel > 0 && (profile.mode === "front" || profile.isBack);
   const useSideKneelLegs = !useFrontSeatedLegs && !useFrontKneelLegs && kneel > 0;
   const isSeated = useFrontSeatedLegs ? sit >= 0.5 : isSeatedAction(state.action) && !isChairSeated(state.action);
-  const seatedLegs = seatedLegLayout(pose.breathScaleY * body.height * pose.squashY, state.action, sit);
+  const seatedLegs = seatedLegLayout(pose.breathScaleY * body.height, state.action, sit);
   const frontKneelLegs = kneelLegLayout(kneel);
   const sideKneelDir: -1 | 1 = profile.dir === -1 ? -1 : profile.dir === 1 ? 1 : reachDir;
   const sideKneel = kneelSideLegs(sideKneelDir, kneel);
@@ -1759,8 +1751,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   // Carried bodies render slightly forward (+Z) so they sit in the carriers' arms, never behind their chests
   const poseZOffset = isCarried ? 0.14 : 0;
   const lyingMirrorX = lying > 0 ? lyingLayout.mirrorX : 1;
-  const rigScaleX = pose.squashX * spinScaleX * lyingMirrorX * (1 + (body.height - 1) * lying);
-  const rigScaleY = pose.squashY * (body.height + (1 - body.height) * lying);
+  const rigScaleX = spinScaleX * lyingMirrorX * (1 + (body.height - 1) * lying);
+  const rigScaleY = body.height + (1 - body.height) * lying;
   const breathLift = !isDead && !isHorizontal ? (pose.breathScaleY - 1) * 0.55 : 0;
   const torsoBreathY = !isDead && !isHorizontal ? pose.breathScaleY : 1;
   const torsoBreathX = 1 / Math.sqrt(Math.max(0.8, torsoBreathY));
@@ -2804,9 +2796,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   lipColor={hasDarkBeard ? skin : customLip}
                   sculptedLips={Boolean(customLip && !hasDarkBeard)}
                 />
-                {/* Subtle natural lower-lip chin shadow on unstyled mouths (layered behind facial hair at z = 0.013) */}
-                {!customLip && !isDead && (!effectiveFacialHair || effectiveFacialHair === "none" || effectiveFacialHair === "mustache") && (
-                  <Flat2DPart w={mouthW * 0.42} h={0.016} r={0.008} color={shadeHex(skin, 0.84)} outline={false} castShadow={false} position={[0, 0.158 - (pose.mouthOpen ? pose.mouthHeight * 0.35 : 0), 0.013]} />
+                {/* Subtle natural lower-lip chin shadow on closed unstyled mouths only (never behind open mouths) */}
+                {!pose.mouthOpen && pose.mouthMood !== "open" && !customLip && !isDead && (!effectiveFacialHair || effectiveFacialHair === "none" || effectiveFacialHair === "mustache") && (
+                  <Flat2DPart w={mouthW * 0.42} h={0.016} r={0.008} color={shadeHex(skin, 0.84)} outline={false} castShadow={false} position={[0, 0.158, 0.013]} />
                 )}
                 </group>
               );

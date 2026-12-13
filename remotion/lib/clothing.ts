@@ -103,7 +103,7 @@ export function footwearHemLayer(fwStyle: string | undefined): {
   if (fwStyle === "barefoot" || fwStyle === "sandals" || fwStyle === "waraji") {
     return { tucked: false, shoeZDelta: 0.012, legDrop: 0 };
   }
-  return { tucked: false, shoeZDelta: 0.004, legDrop: 0.025 };
+  return { tucked: false, shoeZDelta: 0.004, legDrop: 0.01 };
 }
 
 /** Belt buckle width per profile view (edge-on in side view, omitted in back view). */

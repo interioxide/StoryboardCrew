@@ -97,59 +97,59 @@ export type FootwearSilhouetteKind = "shoes" | "sneakers" | "boots" | "barefoot"
 export function makeFootwearShape(kind: FootwearSilhouetteKind): THREE.Shape {
   const s = new THREE.Shape();
   if (kind === "back") {
-    // Clean heel counter view from behind
+    // Clean heel counter view from behind, centered at x = 0, sole at y = -0.068
     s.moveTo(-0.095, 0.055);
     s.quadraticCurveTo(0, 0.072, 0.095, 0.055);
-    s.quadraticCurveTo(0.115, -0.01, 0.105, -0.065);
-    s.lineTo(-0.105, -0.065);
+    s.quadraticCurveTo(0.115, -0.01, 0.105, -0.068);
+    s.lineTo(-0.105, -0.068);
     s.quadraticCurveTo(-0.115, -0.01, -0.095, 0.055);
     s.closePath();
     return s;
   }
   if (kind === "boots") {
-    // Tall contoured boot shaft, ankle curve, rounded toe box, chunky sole
-    s.moveTo(-0.11, 0.135);
-    s.lineTo(0.035, 0.135);
-    s.quadraticCurveTo(0.045, 0.04, 0.095, 0.015);
-    s.bezierCurveTo(0.155, 0.005, 0.165, -0.035, 0.15, -0.075);
-    s.lineTo(-0.125, -0.075);
-    s.quadraticCurveTo(-0.135, -0.02, -0.11, 0.135);
+    // Tall contoured boot shaft centered around ankle x = -0.042, sole grounded at y = -0.068
+    s.moveTo(-0.108, 0.145);
+    s.lineTo(0.024, 0.145);
+    s.quadraticCurveTo(0.036, 0.045, 0.088, 0.018);
+    s.bezierCurveTo(0.148, 0.006, 0.16, -0.032, 0.146, -0.068);
+    s.lineTo(-0.12, -0.068);
+    s.quadraticCurveTo(-0.128, -0.015, -0.108, 0.145);
     s.closePath();
     return s;
   }
   if (kind === "sneakers") {
-    // Athletic curved collar, sloped tongue, rounded toe cap, flat foxing sole
-    s.moveTo(-0.125, 0.055);
-    s.quadraticCurveTo(-0.06, 0.032, -0.015, 0.068);
-    s.bezierCurveTo(0.045, 0.055, 0.11, 0.028, 0.152, 0.002);
-    s.quadraticCurveTo(0.168, -0.028, 0.152, -0.068);
-    s.lineTo(-0.132, -0.068);
-    s.quadraticCurveTo(-0.145, -0.015, -0.125, 0.055);
+    // Athletic curved collar centered around ankle x = -0.042, rounded toe cap, flat foxing sole at y = -0.068
+    s.moveTo(-0.105, 0.055);
+    s.quadraticCurveTo(-0.042, 0.035, 0.012, 0.064);
+    s.bezierCurveTo(0.065, 0.048, 0.115, 0.024, 0.152, -0.002);
+    s.quadraticCurveTo(0.166, -0.03, 0.15, -0.068);
+    s.lineTo(-0.116, -0.068);
+    s.quadraticCurveTo(-0.126, -0.015, -0.105, 0.055);
     s.closePath();
     return s;
   }
   if (kind === "barefoot") {
-    // Arched instep, rounded heel, sculpted toe contour
-    s.moveTo(-0.11, 0.045);
-    s.quadraticCurveTo(-0.035, 0.032, 0.04, 0.018);
-    s.bezierCurveTo(0.1, 0.014, 0.145, -0.005, 0.142, -0.038);
-    s.quadraticCurveTo(0.132, -0.058, 0.05, -0.055);
-    s.quadraticCurveTo(-0.01, -0.042, -0.06, -0.058);
-    s.quadraticCurveTo(-0.125, -0.06, -0.125, -0.01);
-    s.quadraticCurveTo(-0.124, 0.025, -0.11, 0.045);
+    // Arched instep centered around ankle x = -0.042, rounded heel, sculpted toe contour
+    s.moveTo(-0.098, 0.045);
+    s.quadraticCurveTo(-0.025, 0.032, 0.045, 0.018);
+    s.bezierCurveTo(0.102, 0.012, 0.145, -0.008, 0.142, -0.044);
+    s.quadraticCurveTo(0.132, -0.066, 0.052, -0.062);
+    s.quadraticCurveTo(-0.005, -0.05, -0.055, -0.066);
+    s.quadraticCurveTo(-0.112, -0.066, -0.112, -0.015);
+    s.quadraticCurveTo(-0.112, 0.024, -0.098, 0.045);
     s.closePath();
     return s;
   }
-  // Dress shoes: sculpted heel counter, arched vamp, sleek tapered toe box, heel step
-  s.moveTo(-0.122, 0.052);
-  s.quadraticCurveTo(-0.055, 0.025, -0.01, 0.062);
-  s.bezierCurveTo(0.055, 0.046, 0.118, 0.02, 0.156, -0.008);
-  s.quadraticCurveTo(0.168, -0.038, 0.146, -0.066);
-  s.lineTo(-0.02, -0.066);
-  s.lineTo(-0.04, -0.054);
-  s.lineTo(-0.06, -0.068);
-  s.lineTo(-0.13, -0.068);
-  s.quadraticCurveTo(-0.142, -0.012, -0.122, 0.052);
+  // Dress shoes: sculpted heel counter centered around ankle x = -0.042, arched vamp, sleek toe box, sole at y = -0.068
+  s.moveTo(-0.104, 0.052);
+  s.quadraticCurveTo(-0.042, 0.028, 0.012, 0.06);
+  s.bezierCurveTo(0.068, 0.044, 0.12, 0.018, 0.156, -0.01);
+  s.quadraticCurveTo(0.166, -0.038, 0.146, -0.068);
+  s.lineTo(-0.012, -0.068);
+  s.lineTo(-0.032, -0.056);
+  s.lineTo(-0.052, -0.068);
+  s.lineTo(-0.114, -0.068);
+  s.quadraticCurveTo(-0.124, -0.012, -0.104, 0.052);
   s.closePath();
   return s;
 }

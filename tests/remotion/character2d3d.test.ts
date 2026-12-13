@@ -503,7 +503,7 @@ test("emotion-driven body physics measurably differentiates excited, angry, terr
   expect(Math.abs(terrT2.kneeLRot - terrT1.kneeLRot)).toBeGreaterThan(0.01);
 });
 
-test("squash-and-stretch preserves volume (squashX * squashY ≈ 1) and pops on expression/action transitions", () => {
+test("character proportions stay unstretched (squashX === 1, squashY === 1) while knee-dip anticipation and shoulder/torso/head pop drive reactions", () => {
   const spec: CharacterSpec = {
     role: "citizen",
     expression: "neutral",
@@ -514,16 +514,21 @@ test("squash-and-stretch preserves volume (squashX * squashY ≈ 1) and pops on 
   };
   const dur = 91;
   const reactFrame = Math.ceil(0.5 * (dur - 1));
-  let maxStretch = 1;
-  let minSquash = 1;
+  const baseline = evaluateActorPose(evaluateActor3d(spec, reactFrame - 5, dur, 30), (reactFrame - 5) / 30, false, undefined, 1, undefined, { actorId: "pop-hero" });
+  let minBodyOffsetY = baseline.bodyOffsetY;
+  let maxKneeBend = 0;
+  let maxShoulderLift = baseline.shoulderLift;
   for (let f = reactFrame; f <= reactFrame + 12; f++) {
     const p = evaluateActorPose(evaluateActor3d(spec, f, dur, 30), f / 30, false, undefined, 1, undefined, { actorId: "pop-hero" });
-    expect(p.squashX * p.squashY).toBeCloseTo(1, 5);
-    maxStretch = Math.max(maxStretch, p.squashY);
-    minSquash = Math.min(minSquash, p.squashY);
+    expect(p.squashX).toBe(1);
+    expect(p.squashY).toBe(1);
+    minBodyOffsetY = Math.min(minBodyOffsetY, p.bodyOffsetY);
+    maxKneeBend = Math.max(maxKneeBend, Math.abs(p.kneeLRot));
+    maxShoulderLift = Math.max(maxShoulderLift, p.shoulderLift);
   }
-  expect(maxStretch).toBeGreaterThan(1.08);
-  expect(minSquash).toBeLessThanOrEqual(1.0);
+  expect(minBodyOffsetY).toBeLessThan(baseline.bodyOffsetY - 0.015);
+  expect(maxKneeBend).toBeGreaterThan(0.15);
+  expect(maxShoulderLift).toBeGreaterThan(baseline.shoulderLift + 0.02);
 });
 
 test("emphasisPulse and computeSocialContext trigger measurable reactive pose and gaze shifts", async () => {
@@ -542,7 +547,6 @@ test("emphasisPulse and computeSocialContext trigger measurable reactive pose an
   const punchSpeaker = evaluateActorPose(stSpeaker, 1.0, true, undefined, 1, undefined, { actorId: "spk", emphasisPulse: 1 });
   expect(punchSpeaker.browLiftY).toBeGreaterThan(calmSpeaker.browLiftY + 0.01);
   expect(punchSpeaker.armRRot).toBeGreaterThan(calmSpeaker.armRRot + 0.08);
-  expect(punchSpeaker.squashY).toBeGreaterThan(calmSpeaker.squashY + 0.03);
 
   // Listening character nods & lifts brows on delayed listenerEmphasisPulse
   const calmListener = evaluateActorPose(stSpeaker, 1.0, false, undefined, 1, undefined, { actorId: "lst", listenerEmphasisPulse: 0 });
@@ -1045,7 +1049,7 @@ test("Rhubarb visemes map to distinct visemeKind and talking preserves emotional
   expect(pHappyTalk.mouthMood).toBe("smile");
 });
 
-test("cinematic follow-through produces bounded wristLag, turnDipY, footstep squash, and brow emphasis lift", () => {
+test("cinematic follow-through produces bounded wristLag, turnDipY, unstretched walk, and brow emphasis lift", () => {
   const base: CharacterSpec = { role: "citizen", expression: "neutral", action: "standing", prop: "none", position: "center" };
   const stMidTurn = { ...evaluateActor3d(base, 20, 90, 30), turn: 0.45 };
   const pTurn = evaluateActorPose(stMidTurn, 0.5, false);
@@ -1053,8 +1057,8 @@ test("cinematic follow-through produces bounded wristLag, turnDipY, footstep squ
 
   const stWalk = { ...evaluateActor3d(base, 20, 90, 30), moveMode: "walk" as const, stridePhase: Math.PI / 2 };
   const pWalk = evaluateActorPose(stWalk, 0.5, false);
-  expect(pWalk.squashY).toBeLessThan(1);
-  expect(Math.abs(pWalk.squashX * pWalk.squashY - 1)).toBeLessThan(0.02);
+  expect(pWalk.squashY).toBe(1);
+  expect(pWalk.squashX).toBe(1);
   expect(Math.abs(pWalk.wristLagL)).toBeLessThanOrEqual(0.18);
   expect(Math.abs(pWalk.wristLagR)).toBeLessThanOrEqual(0.18);
 

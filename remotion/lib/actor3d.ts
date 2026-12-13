@@ -3581,12 +3581,31 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const socialShoulder = isUpright && social ? social.reactiveFlinch * 0.028 : 0;
   const shoulderLift = baseShoulderLift + (isUpright ? em.shoulderDelta : 0) + socialShoulder + propShoulderDrop;
 
-  // Volume-preserving cartoon squash-and-stretch (squashX * squashY === 1):
-  // crisp elastic pops on expression/action changes, hop landings, shock/slam beats, and emphasis words.
-  let squashDelta = 0;
+  // Whole-rig squash-and-stretch disabled so character proportions (head, face, limbs) stay solid.
+  // Replaced with C^1-smooth grounded knee-bend/hip-dip anticipation (#1) and overlapping shoulder/torso/head pop (#2).
+  const squashY = 1;
+  const squashX = 1;
+
+  // Squared-sine bell: 0 at u<=0 and u>=1, peaks at 1 for u=0.5, with zero velocity at both ends (no sharp corners).
+  const smoothBell = (u: number): number => {
+    if (u <= 0 || u >= 1) return 0;
+    const s = Math.sin(u * Math.PI);
+    return s * s;
+  };
+  // Continuous anticipation-to-pop wave: dips smoothly (-0.35), flows through zero into an accent rise (+0.78), and settles to 0.
+  const actionPopWave = (u: number): number => {
+    if (u <= 0 || u >= 1) return 0;
+    return -0.35 * smoothBell(u / 0.38) + 0.78 * smoothBell((u - 0.24) / 0.76);
+  };
+
+  let kneeDipRaw = 0; // smooth thigh bend angle in radians (derived dipY = 0.84 * (1 - cos(theta)) avoids acos singularity)
+  let accentPop = 0;
+  let headAccentPop = 0; // trails torso/shoulders slightly for overlapping spine-to-neck follow-through
   if (isUpright) {
     if (state.prevExpression !== state.expression && eb > 0 && eb < 1) {
-      squashDelta += 0.11 * Math.sin(eb * Math.PI);
+      const w = 0.55 * smoothBell(eb);
+      accentPop += w;
+      headAccentPop += 0.55 * smoothBell(eb - 0.08);
     }
     if (
       state.prevAction !== state.action &&
@@ -3595,55 +3614,90 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       isChairSeated(state.action) === isChairSeated(state.prevAction) &&
       isKneeling(state.action) === isKneeling(state.prevAction)
     ) {
-      if (state.actionT < 0.25) {
-        squashDelta -= 0.08 * Math.sin((state.actionT / 0.25) * Math.PI);
-      } else {
-        squashDelta += 0.12 * Math.sin(((state.actionT - 0.25) / 0.75) * Math.PI);
-      }
+      kneeDipRaw += 0.24 * smoothBell(state.actionT / 0.42);
+      accentPop += actionPopWave(state.actionT);
+      headAccentPop += actionPopWave(state.actionT - 0.08);
     }
     if (state.moveMode === "hop") {
       const hopU = (((tSec * 2.1) % 1) + 1) % 1;
-      if (hopU < 0.14 || hopU > 0.88) squashDelta -= 0.11;
-      else if (hopU < 0.32) squashDelta += 0.08;
+      // Smooth landing/takeoff cushion centered at hopU = 0/1, smooth lift centered at hopU = 0.25.
+      const landU = hopU > 0.5 ? (hopU - 0.82) / 0.36 : (hopU + 0.18) / 0.36;
+      kneeDipRaw += 0.26 * smoothBell(landU);
+      const liftW = 0.52 * smoothBell((hopU - 0.08) / 0.34);
+      accentPop += liftW;
+      headAccentPop += 0.52 * smoothBell((hopU - 0.14) / 0.34);
     }
     if (state.action === "slam_desk") {
       const cyc = (state.actionElapsedSec % 2.2) / 2.2;
-      if (cyc >= 0.36 && cyc < 0.54) squashDelta -= 0.11;
+      const w = smoothBell((cyc - 0.34) / 0.22);
+      kneeDipRaw += 0.22 * w;
+      accentPop -= 0.4 * w;
+      headAccentPop -= 0.4 * smoothBell((cyc - 0.37) / 0.22);
     }
     if (state.action === "gavel_bang") {
       const cyc = (state.actionElapsedSec % 1.35) / 1.35;
-      if (cyc >= 0.38 && cyc < 0.54) squashDelta -= 0.08;
+      const w = smoothBell((cyc - 0.36) / 0.2);
+      kneeDipRaw += 0.18 * w;
+      accentPop -= 0.3 * w;
+      headAccentPop -= 0.3 * smoothBell((cyc - 0.39) / 0.2);
     }
     if (state.action === "shove") {
       const cyc = (state.actionElapsedSec % 1.45) / 1.45;
-      if (cyc >= 0.26 && cyc < 0.48) squashDelta += 0.08;
+      accentPop += 0.55 * smoothBell((cyc - 0.24) / 0.26);
+      headAccentPop += 0.55 * smoothBell((cyc - 0.28) / 0.26);
     }
-    if (state.action === "double_take" && state.actionElapsedSec >= 0.32 && state.actionElapsedSec < 0.58) {
-      squashDelta += 0.11 * Math.sin(((state.actionElapsedSec - 0.32) / 0.26) * Math.PI);
+    if (state.action === "double_take") {
+      accentPop += 0.75 * smoothBell((state.actionElapsedSec - 0.3) / 0.3);
+      headAccentPop += 0.75 * smoothBell((state.actionElapsedSec - 0.34) / 0.3);
     }
     if (state.action === "sit_cheer") {
-      squashDelta += Math.abs(Math.sin(tSec * 7.6)) * 0.055;
+      const wave = 0.5 - 0.5 * Math.cos(tSec * 15.2);
+      accentPop += wave * 0.45;
+      headAccentPop += (0.5 - 0.5 * Math.cos((tSec - 0.06) * 15.2)) * 0.45;
     }
-    if (state.action === "dance") {
-      const dk = computeDanceKinematics(tSec, personality);
-      squashDelta += (0.5 - dk.plie) * 0.042 * b;
-    }
-    if ((state.action === "shocked" || state.action === "gasp") && state.actionElapsedSec < 0.32) {
-      squashDelta += 0.12 * Math.sin((state.actionElapsedSec / 0.32) * Math.PI);
+    if ((state.action === "shocked" || state.action === "gasp") && state.actionElapsedSec < 0.4) {
+      const w = smoothBell(state.actionElapsedSec / 0.36);
+      kneeDipRaw += 0.2 * w;
+      accentPop += 0.8 * w;
+      headAccentPop += 0.8 * smoothBell((state.actionElapsedSec - 0.04) / 0.36);
     }
     if (talking && emphasisPulse > 0) {
-      squashDelta += 0.05 * emphasisPulse;
+      const eSmooth = smoothstep(clamp01(emphasisPulse));
+      accentPop += 0.45 * eSmooth;
+      headAccentPop += 0.45 * eSmooth;
     }
     if (social && social.reactiveFlinch > 0) {
-      squashDelta -= 0.055 * social.reactiveFlinch;
-    }
-    if (!isDancing && (state.moveMode === "walk" || state.moveMode === "sprint")) {
-      const stepContact = Math.pow(Math.sin(state.stridePhase), 4);
-      squashDelta -= stepContact * (state.moveMode === "sprint" ? 0.032 : 0.018);
+      const fSmooth = smoothstep(clamp01(social.reactiveFlinch));
+      kneeDipRaw += 0.18 * fSmooth;
+      accentPop -= 0.3 * fSmooth;
+      headAccentPop -= 0.3 * fSmooth;
     }
   }
-  const squashY = Math.max(0.86, Math.min(1.15, 1 + squashDelta));
-  const squashX = 1 / squashY;
+  const canKneeDip =
+    isUpright &&
+    !isSeatedAction(state.action) &&
+    !isKneeling(state.action) &&
+    !isDancing &&
+    state.moveMode !== "walk" &&
+    state.moveMode !== "sprint" &&
+    state.action !== "swim_stroke" &&
+    state.action !== "climb_ladder" &&
+    state.action !== "ride_mount" &&
+    state.action !== "ride_moto" &&
+    state.action !== "beg_plead" &&
+    state.action !== "faint" &&
+    state.action !== "big_laugh";
+  const kneeDipTheta = canKneeDip ? Math.min(0.34, Math.max(0, kneeDipRaw)) : 0;
+  // Exact 2-bone symmetric knee-bend IK for equal 0.42 upper/lower leg lengths:
+  // keeps feet locked to the floor while hips dip smoothly by dipY = 0.84 * (1 - cos(theta)).
+  const dipY = 0.84 * (1 - Math.cos(kneeDipTheta));
+  const dipDir = state.facing === "left" ? -1 : 1;
+  const clampedPop = Math.max(-0.6, Math.min(1.0, accentPop));
+  const clampedHeadPop = Math.max(-0.6, Math.min(1.0, headAccentPop));
+  const finalShoulderLift = Math.max(-0.06, Math.min(0.11, shoulderLift + clampedPop * 0.034));
+  const finalTorsoTiltZ = torsoTiltZ + clampedPop * 0.03 * reachDir;
+  const finalHeadTiltZ = headTiltZ + clampedHeadPop * 0.036 * reachDir;
+  const finalHeadDy = extra(s => s.headDy) + Math.max(0, clampedHeadPop) * 0.014;
 
   // Overlapping action / 3-frame (~0.1 s) delayed follow-through lag for hair, headwear, capes, and held props.
   const lagDt = 0.1;
@@ -3707,23 +3761,23 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const shoeRRotZ = isStriding ? -Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
 
   return {
-    bodyOffsetY,
+    bodyOffsetY: bodyOffsetY - dipY,
     hipShiftX: danceHip + extra(s => s.hipShiftX),
     rootRotZ: extra(s => s.rootRotZ),
     rootY: extra(s => s.rootY),
     headDx: extra(s => s.headDx),
-    headDy: extra(s => s.headDy),
-    torsoTiltZ,
+    headDy: finalHeadDy,
+    torsoTiltZ: finalTorsoTiltZ,
     armLRot,
     elbowLRot,
     armRRot,
     elbowRRot,
-    headTiltZ,
+    headTiltZ: finalHeadTiltZ,
     headShakeX,
-    legLRot,
-    kneeLRot,
-    legRRot,
-    kneeRRot,
+    legLRot: legLRot + kneeDipTheta * dipDir,
+    kneeLRot: kneeLRot - 2 * kneeDipTheta * dipDir,
+    legRRot: legRRot + kneeDipTheta * dipDir,
+    kneeRRot: kneeRRot - 2 * kneeDipTheta * dipDir,
     breathScaleY,
     browTilt,
     browLiftY: browLiftY + (isUpright && talking && emphasisPulse > 0 ? emphasisPulse * 0.016 : 0),
@@ -3742,7 +3796,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     turnDipY,
     headPopScale,
     lineOfAction,
-    shoulderLift,
+    shoulderLift: finalShoulderLift,
     propLagRot,
     squashX,
     squashY,
