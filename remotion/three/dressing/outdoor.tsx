@@ -1,7 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { Inked } from "../Inked";
-import { toonGradient } from "../toon";
+import { SurfaceMaterial } from "../materials";
 import { Motorcycle3D, SedanCar3D } from "../Vehicles3D";
 import { Box, Cone, Cyl, Sph, type KindProps } from "./prims";
 
@@ -228,22 +228,22 @@ export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => {
       ].map((st, i) => (
         <mesh key={`stem_${i}`} position={st.pos} rotation={st.rot} castShadow>
           <cylinderGeometry args={[0.025, 0.048, 0.36, 6]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#4A3724" />
+          <SurfaceMaterial kind="foliage" color="#4A3724" />
         </mesh>
       ))}
 
       {/* Leaf-textured organic inner shrub core (gives dense shaded volume) */}
       <mesh position={[0, 0.28, 0]} scale={[0.56, 0.36, 0.50]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.72, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={foliageTex ?? undefined} />
+        <SurfaceMaterial kind="foliage" color="#FFFFFF" map={foliageTex ?? undefined} />
       </mesh>
       <mesh position={[-0.24, 0.24, 0.06]} scale={[0.42, 0.30, 0.38]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.68, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={darkCol} />
+        <SurfaceMaterial kind="foliage" color={darkCol} />
       </mesh>
       <mesh position={[0.24, 0.25, -0.05]} scale={[0.42, 0.30, 0.38]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.68, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={darkCol} />
+        <SurfaceMaterial kind="foliage" color={darkCol} />
       </mesh>
 
       {/* 17 sculpted botanical leaf fronds radiating in 3 layered tiers */}
@@ -257,7 +257,7 @@ export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => {
           castShadow
           receiveShadow
         >
-          <meshToonMaterial gradientMap={toonGradient(3)} color={toneColor(f.tone)} />
+          <SurfaceMaterial kind="foliage" color={toneColor(f.tone)} />
         </mesh>
       ))}
 
@@ -271,7 +271,7 @@ export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => {
             rotation={[Math.sin(ang) * 0.35, -ang, -Math.cos(ang) * 0.35]}
           >
             <coneGeometry args={[0.032, 0.24, 4]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={darkCol} />
+            <SurfaceMaterial kind="foliage" color={darkCol} />
           </mesh>
         );
       })}
@@ -334,15 +334,15 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
       {/* Low mossy/grassy ground mound anchoring the flower patch */}
       <mesh position={[0, 0.06, 0]} scale={[0.78, 0.14, 0.52]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.92, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#4A6242" />
+        <SurfaceMaterial kind="foliage" color="#4A6242" />
       </mesh>
       <mesh position={[-0.32, 0.05, 0.08]} scale={[0.42, 0.11, 0.34]} receiveShadow>
         <dodecahedronGeometry args={[0.85, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D5436" />
+        <SurfaceMaterial kind="foliage" color="#3D5436" />
       </mesh>
       <mesh position={[0.34, 0.05, -0.06]} scale={[0.40, 0.11, 0.32]} receiveShadow>
         <dodecahedronGeometry args={[0.85, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D5436" />
+        <SurfaceMaterial kind="foliage" color="#3D5436" />
       </mesh>
 
       {/* Grass blades & ground foliage tufts */}
@@ -358,7 +358,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
             rotation={[Math.sin(ang) * 0.38, -ang, -Math.cos(ang) * 0.38]}
           >
             <coneGeometry args={[0.026, h, 4]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#4D6D42" : "#3B5634"} />
+            <SurfaceMaterial kind="foliage" color={i % 2 === 0 ? "#4D6D42" : "#3B5634"} />
           </mesh>
         );
       })}
@@ -377,7 +377,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
             {/* Slim tapered botanical stem */}
             <mesh position={[0, fl.height / 2, 0]} castShadow>
               <cylinderGeometry args={[0.016, 0.024, fl.height, 6]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#446B39" />
+              <SurfaceMaterial kind="foliage" color="#446B39" />
             </mesh>
 
             {/* Paired sculpted leaves along the lower stem */}
@@ -388,7 +388,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
               scale={[0.36, 0.36, 0.36]}
               castShadow
             >
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#4D7841" />
+              <SurfaceMaterial kind="foliage" color="#4D7841" />
             </mesh>
             <mesh
               geometry={leafGeo}
@@ -397,7 +397,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
               scale={[0.32, 0.32, 0.32]}
               castShadow
             >
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#3D6234" />
+              <SurfaceMaterial kind="foliage" color="#3D6234" />
             </mesh>
 
             {/* Flower head angled slightly forward/upward so petals face the camera cleanly */}
@@ -409,7 +409,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
               {/* Green sepal calyx cup beneath petals */}
               <mesh position={[0, -0.025, 0]} rotation={[Math.PI, 0, 0]}>
                 <coneGeometry args={[0.055, 0.055, 6]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#3C6133" />
+                <SurfaceMaterial kind="foliage" color="#3C6133" />
               </mesh>
 
               {/* Radial ring of cupped 3D sculpted petals */}
@@ -423,7 +423,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
                       rotation={[Math.PI / 2 - 0.34, 0, 0]}
                       castShadow
                     >
-                      <meshToonMaterial gradientMap={toonGradient(3)} color={pCol} />
+                      <SurfaceMaterial kind="foliage" color={pCol} />
                     </mesh>
                   </group>
                 );
@@ -432,11 +432,11 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
               {/* Golden stamen center dome + warm amber pollen collar */}
               <mesh position={[0, 0.026, 0]} scale={[1, 0.62, 1]}>
                 <sphereGeometry args={[0.064, 12, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4C438" />
+                <SurfaceMaterial kind="foliage" color="#F4C438" />
               </mesh>
               <mesh position={[0, 0.014, 0]} rotation={[Math.PI / 2, 0, 0]}>
                 <torusGeometry args={[0.062, 0.014, 6, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#C88B22" />
+                <SurfaceMaterial kind="foliage" color="#C88B22" />
               </mesh>
             </group>
           </group>
@@ -451,11 +451,11 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
         <group key={`bud_${i}`} position={b.pos} rotation={b.rot}>
           <mesh position={[0, b.h / 2, 0]}>
             <cylinderGeometry args={[0.012, 0.018, b.h, 5]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#426737" />
+            <SurfaceMaterial kind="foliage" color="#426737" />
           </mesh>
           <mesh position={[0, b.h + 0.03, 0]} scale={[0.75, 1.25, 0.75]}>
             <sphereGeometry args={[0.042, 8, 6]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={darkPetal} />
+            <SurfaceMaterial kind="foliage" color={darkPetal} />
           </mesh>
         </group>
       ))}

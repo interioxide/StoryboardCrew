@@ -1,5 +1,7 @@
 import React from "react";
 import type { DressingItemSpec, DressingKind } from "../../../src/script/scriptJson.js";
+import { DRESSING_FOOTPRINT, WALL_DRESSING } from "../../lib/dressing";
+import { ContactShadow } from "../ContactShadow";
 import { Inked } from "../Inked";
 import type { KindProps } from "./prims";
 import { Armchair, Bed, Bookshelf, Chair, Counter, Desk, FloorLamp, Fridge, Lamp, Nightstand, Plant, Rug, Sofa, Tv } from "./furniture";
@@ -31,11 +33,14 @@ export const Dressing: React.FC<{
       const K = DRESSING_COMPONENTS[d.kind];
       const sc = d.scale ?? 1;
       const thin = d.kind === "rug" || d.kind === "sticky-note" || d.kind === "mug" || d.kind === "electric-fan" || d.kind === "flowers";
+      const fp = DRESSING_FOOTPRINT[d.kind] ?? [1.0, 1.0];
+      const grounded = !WALL_DRESSING.has(d.kind) && d.kind !== "rug" && d.kind !== "sticky-note";
       return (
         <group key={`${d.kind}-${i}`} position={d.pos} rotation={[0, d.rotY ?? 0, 0]} scale={[sc, sc, sc]}>
           <Inked thickness={thin ? 0.015 : 0.03}>
             <K color={d.color} text={d.text} frame={frame} fps={fps} />
           </Inked>
+          {grounded && <ContactShadow width={fp[0]} depth={fp[1]} opacity={d.pos[1] > 0.2 ? 0.34 : 0.42} />}
           {d.kind === "streetlight" && <StreetlightLightEffect />}
         </group>
       );

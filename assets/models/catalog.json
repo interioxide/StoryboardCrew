@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "historic-cannon",
+      "category": "history",
+      "tags": [
+        "cannon",
+        "artillery",
+        "battle",
+        "ship"
+      ],
+      "targetHeightM": 1.15,
+      "footprint": [
+        1.05,
+        1.5
+      ],
+      "triCount": 2362,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "kitchen-fridge",
+      "category": "appliance",
+      "tags": [
+        "fridge",
+        "refrigerator",
+        "kitchen",
+        "home"
+      ],
+      "targetHeightM": 2.1,
+      "footprint": [
+        1.0,
+        0.85
+      ],
+      "triCount": 1186,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "modern-laptop",
+      "category": "tech",
+      "tags": [
+        "laptop",
+        "computer",
+        "desk",
+        "office"
+      ],
+      "targetHeightM": 0.32,
+      "footprint": [
+        0.45,
+        0.38
+      ],
+      "triCount": 136,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "table-lamp",
+      "category": "lighting",
+      "tags": [
+        "lamp",
+        "desk",
+        "bedroom",
+        "interior"
+      ],
+      "targetHeightM": 0.55,
+      "footprint": [
+        0.35,
+        0.35
+      ],
+      "triCount": 786,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "treasure-chest",
+      "category": "history",
+      "tags": [
+        "chest",
+        "treasure",
+        "gold",
+        "pirate",
+        "storage"
+      ],
+      "targetHeightM": 0.75,
+      "footprint": [
+        0.85,
+        0.65
+      ],
+      "triCount": 1676,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "wooden-chair",
+      "category": "furniture",
+      "tags": [
+        "chair",
+        "dining",
+        "wood",
+        "interior"
+      ],
+      "targetHeightM": 1.0,
+      "footprint": [
+        0.6,
+        0.6
+      ],
+      "triCount": 2116,
+      "license": "CC0-1.0"
+    }
+  ]
+}

@@ -29,6 +29,8 @@ import { hiddenShowcaseDressingIndices, snapToTabletopY, surfaceHeightAt, tablet
 import { Character2D3D } from "./Character2D3D";
 import { CalloutOverlay3D } from "./CalloutOverlay3D";
 import { DocReveal3D, docLook, docTint } from "./Document3D";
+import { ContactShadow } from "./ContactShadow";
+import { DEFAULT_RENDER_STYLE, RenderStyleProvider, type RenderStyleConfig } from "./RenderStyleContext";
 import { READ_DISTANCE, type DocRevealConfig } from "../lib/docReveal";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { LAYOUT } from "../theme";
@@ -101,6 +103,10 @@ export type Scene3DProps = {
   cameraStyle?: CameraStyle;
   /** Cinematic post FX from style_bible render_flags (depth of field, bloom); omitted = off. */
   postFx?: { depthOfField: boolean; dofStrength: number; bloom: boolean; bloomStrength: number; bloomThreshold?: number; practicalGlow?: number };
+  /** 3D surface shading, outline, and contact-shadow flags from style_bible render_flags. */
+  renderStyle?: RenderStyleConfig;
+  /** Optional catalog sizing metadata (`id -> { targetHeightM }`) for GLB props. */
+  modelCatalog?: Record<string, { targetHeightM: number }>;
   /** Zoom-to-read document settings (style bible document_reveal + the caption band and top UI band). */
   docRevealStyle?: DocRevealConfig;
   /** How strongly loose clothes and long hair sway (style bible acting.cloth_sway). */
@@ -109,7 +115,7 @@ export type Scene3DProps = {
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 export const Scene3D: React.FC<Scene3DProps> = ({
-  scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway,
+  scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway,
 }) => {
   // Physical set layout: furniture never interpenetrates (or sinks into set pieces/props), and what rests on it sits on top.
   const { scene3d, characters } = useMemo(() => withResolvedDressing(authoredScene3d, authoredCharacters), [authoredScene3d, authoredCharacters]);
@@ -225,6 +231,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   return (
     <div style={{ position: "absolute", inset: 0, filter: stageFilter }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
+        <RenderStyleProvider value={renderStyle}>
         <CameraRig pose={pose} />
         {postFx && !staticMode && (postFx.depthOfField || postFx.bloom) && (
           <PostFx
@@ -249,7 +256,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           aerialInfrastructure={hasAerialShot}
           frame={gFrame}
         />
-        <Props3D props={snappedProps} frame={worldFrame} fps={fps} revealAt={revealAt} era={scene3d.era} />
+        <Props3D props={snappedProps} frame={worldFrame} fps={fps} revealAt={revealAt} era={scene3d.era} modelCatalog={modelCatalog} />
         {snappedSetPieces.length > 0 && (
           <SetPieces setPieces={snappedSetPieces} frame={worldFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
         )}
@@ -355,9 +362,15 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               {charNode}
             </group>
           ) : (
-            charNode
+            <group key={`char-wrap-${c.id ?? c.role}-${c.position}-${i}`}>
+              {charNode}
+              {!isLyingAction(actorStates[i].action) && (
+                <ContactShadow width={1.05} depth={0.68} position={[actorStates[i].x, 0.006, actorStates[i].z]} opacity={0.36} />
+              )}
+            </group>
           );
         })}
+        </RenderStyleProvider>
       </ThreeCanvas>
       {/* Per-mood colour grade (multiply at night, soft-light by day) */}
       <div

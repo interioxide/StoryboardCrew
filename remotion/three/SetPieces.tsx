@@ -1,7 +1,10 @@
 import React, { useMemo } from "react";
 import { explodeAmount, explodeOffsets } from "../lib/explode";
 import * as THREE from "three";
-import { toonGradient } from "./toon";
+import { getBeveledBoxGeometry } from "../lib/bevelGeo";
+import { SurfaceMaterial } from "./materials";
+import { useRenderStyle } from "./RenderStyleContext";
+import { ContactShadow } from "./ContactShadow";
 import { Inked } from "./Inked";
 import { getOrganicTexture } from "./Animals3D";
 import { getCoinTextures } from "./coinTextures";
@@ -387,6 +390,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     return null;
   }, [part.shape, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps]);
 
+  const { shadingMode } = useRenderStyle();
   const anim = evaluateSetPiecePartAnimate(part, pct, tSec);
 
   const renderMaterial = () => {
@@ -420,17 +424,20 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         />
       );
     }
-    return <meshToonMaterial gradientMap={toonGradient(3)} {...common} />;
+    return <SurfaceMaterial kind={matKind} {...common} proceduralMaps={!matTex} />;
   };
 
   const body = (
     <>
-      {part.shape === "box" && (
-        <mesh castShadow={!isTransparent} receiveShadow>
-          <boxGeometry args={[w, h, d]} />
-          {renderMaterial()}
-        </mesh>
-      )}
+      {part.shape === "box" && (() => {
+        const useBevel = shadingMode === "pbr" && Math.min(w, h, d) >= 0.04;
+        return (
+          <mesh castShadow={!isTransparent} receiveShadow geometry={useBevel ? getBeveledBoxGeometry(w, h, d) : undefined}>
+            {!useBevel && <boxGeometry args={[w, h, d]} />}
+            {renderMaterial()}
+          </mesh>
+        );
+      })()}
 
       {part.shape === "cylinder" && (
         <mesh castShadow={!isTransparent} receiveShadow>
@@ -515,7 +522,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         <mesh castShadow receiveShadow>
           <boxGeometry args={[w, h, Math.max(0.08, d)]} />
           {signTex ? (
-            <meshToonMaterial gradientMap={toonGradient(3)} map={signTex} />
+            <SurfaceMaterial kind="paper" color="#FFFFFF" map={signTex} proceduralMaps={false} />
           ) : (
             renderMaterial()
           )}
@@ -775,6 +782,26 @@ export const SetPieces: React.FC<{
                   <SetPiecePart key={pi} part={part} pct={pct} tSec={tSec} />
                 )
               ));
+            })()}
+            {piece.pos[1] <= 1.6 && piece.anim?.kind !== "orbit" && piece.anim?.kind !== "flyby" && (() => {
+              let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+              for (const p of piece.parts) {
+                const hw = (p.size[0] ?? 1) / 2;
+                const hd = (p.size[2] ?? 1) / 2;
+                minX = Math.min(minX, p.pos[0] - hw);
+                maxX = Math.max(maxX, p.pos[0] + hw);
+                minZ = Math.min(minZ, p.pos[2] - hd);
+                maxZ = Math.max(maxZ, p.pos[2] + hd);
+              }
+              if (!Number.isFinite(minX)) return null;
+              return (
+                <ContactShadow
+                  width={Math.min(6, Math.max(0.5, maxX - minX))}
+                  depth={Math.min(6, Math.max(0.5, maxZ - minZ))}
+                  position={[(minX + maxX) / 2, 0.005, (minZ + maxZ) / 2]}
+                  opacity={piece.pos[1] > 0.15 ? 0.3 : 0.38}
+                />
+              );
             })()}
           </group>
         );

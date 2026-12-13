@@ -887,3 +887,115 @@ export function getStainedGlassTexture(
     ctx.fill();
   });
 }
+
+const proceduralMapCache = new Map<string, THREE.DataTexture>();
+
+/**
+ * Deterministic surface height/grain sample in [0, 1] for procedural bump and roughness maps.
+ * Works identically in Node and browser without DOM dependencies.
+ */
+export function proceduralSurfaceSample(kind: string, x: number, y: number): number {
+  const n = hash2(x, y);
+  if (kind === "wood") {
+    const grain = 0.5 + 0.32 * Math.sin(y * 0.45 + Math.sin(x * 0.08) * 2.2) + 0.14 * Math.sin(y * 1.35);
+    const seam = y % 32 === 0 ? -0.35 : 0;
+    return Math.max(0, Math.min(1, grain + (n - 0.5) * 0.12 + seam));
+  }
+  if (kind === "stone" || kind === "brick") {
+    const row = Math.floor(y / 16);
+    const shift = (row % 2) * 16;
+    const mortar = y % 16 <= 1 || (x + shift) % 32 <= 1;
+    if (mortar) return 0.18 + n * 0.08;
+    const blockVar = hash2(Math.floor((x + shift) / 32), row) * 0.18;
+    return Math.max(0, Math.min(1, 0.55 + blockVar + (n - 0.5) * 0.24));
+  }
+  if (kind === "fabric" || kind === "cloth" || kind === "thatch") {
+    const warp = Math.sin(x * 1.57) * 0.22;
+    const weft = Math.sin(y * 1.57) * 0.22;
+    return Math.max(0, Math.min(1, 0.55 + warp + weft + (n - 0.5) * 0.14));
+  }
+  if (kind === "metal") {
+    // Subtle anisotropic brushed-metal streaks
+    const streak = hash2(0, y) * 0.22 + (n - 0.5) * 0.06;
+    return Math.max(0, Math.min(1, 0.45 + streak));
+  }
+  if (kind === "plaster" || kind === "paper" || kind === "foliage") {
+    const soft = 0.5 + 0.18 * Math.sin(x * 0.23) * Math.cos(y * 0.23);
+    return Math.max(0, Math.min(1, soft + (n - 0.5) * 0.22));
+  }
+  return 0.5 + (n - 0.5) * 0.1;
+}
+
+const SURFACE_MAP_KINDS = new Set(["wood", "stone", "brick", "fabric", "cloth", "thatch", "metal", "plaster", "paper", "foliage"]);
+
+function buildProceduralDataTexture(cacheKey: string, kind: string, mode: "bump" | "roughness"): THREE.DataTexture {
+  const hit = proceduralMapCache.get(cacheKey);
+  if (hit) return hit;
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const s = proceduralSurfaceSample(kind, x, y);
+      // Roughness map modulates material.roughness (keep near 0.78..1.0 so presets stay predictable)
+      const val = mode === "roughness" ? 0.78 + (1 - s) * 0.22 : s;
+      const byte = Math.max(0, Math.min(255, Math.round(val * 255)));
+      const idx = (y * size + x) * 4;
+      data[idx] = byte;
+      data[idx + 1] = byte;
+      data[idx + 2] = byte;
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  proceduralMapCache.set(cacheKey, tex);
+  return tex;
+}
+
+/** Cached deterministic procedural bump map for core PBR surface kinds (null for smooth/non-textured kinds). */
+export function getSurfaceBumpMap(kind: string): THREE.DataTexture | null {
+  if (!SURFACE_MAP_KINDS.has(kind)) return null;
+  return buildProceduralDataTexture(`bump:${kind}`, kind, "bump");
+}
+
+/** Cached deterministic procedural roughness map for core PBR surface kinds (null for smooth/non-textured kinds). */
+export function getSurfaceRoughnessMap(kind: string): THREE.DataTexture | null {
+  if (!SURFACE_MAP_KINDS.has(kind)) return null;
+  return buildProceduralDataTexture(`rough:${kind}`, kind, "roughness");
+}
+
+let cachedContactShadowTex: THREE.DataTexture | null = null;
+
+/** Deterministic 64x64 radial-gradient alpha texture for grounded contact shadows (zero DOM/network deps). */
+export function getContactShadowTexture(): THREE.DataTexture {
+  if (cachedContactShadowTex) return cachedContactShadowTex;
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  const half = (size - 1) / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x - half) / half;
+      const dy = (y - half) / half;
+      const r = Math.min(1, Math.hypot(dx, dy));
+      const falloff = (1 - r * r) * (1 - r);
+      const alpha = Math.max(0, Math.min(255, Math.round(falloff * 255)));
+      const idx = (y * size + x) * 4;
+      data[idx] = 18;
+      data[idx + 1] = 19;
+      data[idx + 2] = 24;
+      data[idx + 3] = alpha;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  cachedContactShadowTex = tex;
+  return tex;
+}

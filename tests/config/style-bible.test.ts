@@ -53,3 +53,24 @@ test("an older style bible with timing_frames_at_24fps still loads, as 24 fps ti
   expect(b.timing_frames.transition_max).toBe(10);
   expect(framesAtFps(b.timing_frames.transition_max, 30, b.canvas.fps)).toBe(13);
 });
+
+test("3D diorama render_flags default cleanly when omitted and reject invalid enum values", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sb-3d-"));
+  const raw = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
+  const { shading_mode: _s, ink_outlines: _i, contact_shadows: _c, ...legacyFlags } = raw.render_flags;
+
+  const omittedPath = join(dir, "omitted.yaml");
+  writeFileSync(omittedPath, JSON.stringify({ ...raw, render_flags: legacyFlags }));
+  const loaded = loadStyleBible(omittedPath, true);
+  expect(loaded.render_flags.shading_mode).toBe("pbr");
+  expect(loaded.render_flags.ink_outlines).toBe("subtle");
+  expect(loaded.render_flags.contact_shadows).toBe(true);
+
+  const badShadingPath = join(dir, "bad-shading.yaml");
+  writeFileSync(badShadingPath, JSON.stringify({ ...raw, render_flags: { ...raw.render_flags, shading_mode: "raytraced" } }));
+  expect(() => loadStyleBible(badShadingPath, true)).toThrow(/shading_mode/i);
+
+  const badOutlinesPath = join(dir, "bad-outlines.yaml");
+  writeFileSync(badOutlinesPath, JSON.stringify({ ...raw, render_flags: { ...raw.render_flags, ink_outlines: "heavy" } }));
+  expect(() => loadStyleBible(badOutlinesPath, true)).toThrow(/ink_outlines/i);
+});

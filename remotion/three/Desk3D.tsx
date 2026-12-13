@@ -1,8 +1,11 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { SceneEra } from "../../src/script/scriptJson.js";
+import { getBeveledBoxGeometry } from "../lib/bevelGeo";
 import { getScreenTexture } from "./screenTextures";
-import { toonGradient } from "./toon";
+import { ContactShadow } from "./ContactShadow";
+import { useRenderStyle } from "./RenderStyleContext";
+import { SurfaceMaterial, type SurfaceMaterialKind } from "./materials";
 
 export type DeskStyle = "executive" | "modern-table" | "study" | "conference";
 
@@ -34,12 +37,17 @@ const Part: React.FC<{
   pos: [number, number, number];
   rot?: [number, number, number];
   color: string;
-}> = ({ size, pos, rot, color }) => (
-  <mesh position={pos} rotation={rot} castShadow receiveShadow>
-    <boxGeometry args={size} />
-    <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
-  </mesh>
-);
+  kind?: SurfaceMaterialKind;
+}> = ({ size, pos, rot, color, kind = "wood" }) => {
+  const { shadingMode } = useRenderStyle();
+  const useBevel = shadingMode === "pbr" && Math.min(size[0], size[1], size[2]) >= 0.03;
+  return (
+    <mesh position={pos} rotation={rot} geometry={useBevel ? getBeveledBoxGeometry(size[0], size[1], size[2]) : undefined} castShadow receiveShadow>
+      {!useBevel && <boxGeometry args={size} />}
+      <SurfaceMaterial color={color} kind={kind} />
+    </mesh>
+  );
+};
 
 /** 3-drawer cabinet pedestal with recessed drawer fronts, shadow reveals, and metallic pulls. */
 const DrawerPedestal: React.FC<{
@@ -57,7 +65,7 @@ const DrawerPedestal: React.FC<{
     {[0.28, 0.61, 0.94].map((dy, i) => (
       <group key={i} position={[0, dy, 0]}>
         <Part size={[0.52, 0.25, 0.04]} pos={[0, 0, 0.55]} color={drawerColor} />
-        <Part size={[0.16, 0.035, 0.04]} pos={[0, 0.02, 0.585]} color={pullColor} />
+        <Part size={[0.16, 0.035, 0.04]} pos={[0, 0.02, 0.585]} color={pullColor} kind="metal" />
       </group>
     ))}
   </group>
@@ -117,7 +125,7 @@ const ComputerWorkstation: React.FC<{ era?: SceneEra }> = ({ era }) => {
       {/* Ergonomic wireless mouse */}
       <mesh position={[0.42, 0.028, 0.22]} scale={[0.9, 0.5, 1.35]} castShadow>
         <sphereGeometry args={[0.052, 10, 8]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
+        <SurfaceMaterial kind="matte" color="#475569" />
       </mesh>
     </group>
   );
@@ -150,6 +158,7 @@ export const Desk3D: React.FC<Desk3DProps> = ({
 
   return (
     <group>
+      <ContactShadow width={2.9} depth={1.4} opacity={0.44} />
       {/* Beveled tabletop slab + recessed under-apron lip (top surface at y = 1.32) */}
       <Part size={[2.86, 0.11, 1.34]} pos={[0, 1.265, 0]} color={topColor} />
       <Part size={[2.76, 0.07, 1.24]} pos={[0, 1.18, 0]} color={edgeColor} />
@@ -226,17 +235,17 @@ export const Desk3D: React.FC<Desk3DProps> = ({
         <group position={[0, 1.32, 0]}>
           <mesh position={[-0.65, 0.07, 0.08]} rotation={[0, 0.18, Math.PI / 2]} castShadow>
             <cylinderGeometry args={[0.065, 0.065, 0.68, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#EAD9B7" />
+            <SurfaceMaterial kind="matte" color="#EAD9B7" />
           </mesh>
           <Part size={[0.56, 0.025, 0.44]} pos={[0.05, 0.015, 0.1]} color="#F5EBD4" />
           {/* Brass candle holder + wax taper + warm flame */}
           <mesh position={[0.88, 0.07, -0.18]} castShadow>
             <cylinderGeometry args={[0.09, 0.14, 0.14, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={BRASS} />
+            <SurfaceMaterial kind="matte" color={BRASS} />
           </mesh>
           <mesh position={[0.88, 0.28, -0.18]} castShadow>
             <cylinderGeometry args={[0.045, 0.05, 0.28, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FFF8E7" />
+            <SurfaceMaterial kind="matte" color="#FFF8E7" />
           </mesh>
           <mesh position={[0.88, 0.47, -0.18]}>
             <sphereGeometry args={[0.052, 8, 8]} />
@@ -251,7 +260,7 @@ export const Desk3D: React.FC<Desk3DProps> = ({
           <Part size={[0.48, 0.05, 0.62]} pos={[-0.75, 0.075, 0.04]} rot={[0, 0.14, 0]} color="#F7F4EC" />
           <mesh position={[0.82, 0.16, -0.2]} castShadow>
             <cylinderGeometry args={[0.04, 0.13, 0.32, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={BRASS} />
+            <SurfaceMaterial kind="matte" color={BRASS} />
           </mesh>
           <Part size={[0.42, 0.14, 0.22]} pos={[0.82, 0.38, -0.2]} color="#15803D" />
         </group>
@@ -264,11 +273,11 @@ export const Desk3D: React.FC<Desk3DProps> = ({
           {/* Ceramic coffee mug */}
           <mesh position={[0.82, 0.09, 0.12]} castShadow>
             <cylinderGeometry args={[0.075, 0.068, 0.18, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F8FAFC" />
+            <SurfaceMaterial kind="matte" color="#F8FAFC" />
           </mesh>
           <mesh position={[0.9, 0.09, 0.12]}>
             <torusGeometry args={[0.045, 0.015, 6, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F8FAFC" />
+            <SurfaceMaterial kind="matte" color="#F8FAFC" />
           </mesh>
         </group>
       )}

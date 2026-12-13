@@ -1,3 +1,4 @@
+import { loadModelCatalog } from "../assets/modelCatalog.js";
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { cameraStyleOf } from "../../remotion/lib/sceneCamera.js";
@@ -520,6 +521,25 @@ export function buildPlan(
     : undefined;
 
   const frame = frameFor(script.format);
+  const referencedModels = new Set<string>();
+  for (const sc of script.scenes) {
+    for (const p of sc.scene3d?.props ?? []) {
+      if (p.type === "model" && p.model) referencedModels.add(p.model);
+    }
+  }
+  const modelCatalog: Record<string, { targetHeightM: number }> = {};
+  if (referencedModels.size > 0) {
+    try {
+      const cat = loadModelCatalog();
+      for (const entry of cat.models) {
+        if (referencedModels.has(entry.id)) {
+          modelCatalog[entry.id] = { targetHeightM: entry.targetHeightM };
+        }
+      }
+    } catch {
+      // Uncataloged or missing catalog.json falls back cleanly in Props3D
+    }
+  }
   return {
     ...frame,
     format: script.format,
@@ -534,6 +554,7 @@ export function buildPlan(
     ...(cta && scenes.some(s => s.cta === "comment") ? { commentLabel: cta.commentLabel } : {}),
     presentation: script.presentation ?? "cinematic",
     ...(styleBible ? { styleBible } : {}),
+    ...(Object.keys(modelCatalog).length > 0 ? { modelCatalog } : {}),
     scenes,
     sfx,
     music: musicSrc && style.musicVolume > 0 ? { src: musicSrc, volume: style.musicVolume } : null,

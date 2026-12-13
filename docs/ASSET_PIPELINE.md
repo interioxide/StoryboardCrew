@@ -35,12 +35,12 @@ npm run add-asset -- <local-file> \
 ```
 This validates the filename, copies the asset into the canonical folder, appends a row to `assets/LICENSES.csv`, and runs `npm run validate-rig` when modifying `characters` or `hands`.
 
-## Fetching 3D Models
+## Fetching 3D Models & Local Catalog
 ```bash
 npm run fetch-models -- --query "spanish galleon" --id galleon   # one model
 npm run fetch-models -- videos/<channel>/<slug>                  # every model listed in its style-bible.md
 ```
-It searches Poly Pizza (only when `POLY_PIZZA_API_KEY` is set in `.env`; the key is free), then the Smithsonian's CC0 collection. A match is saved as `assets/models/<id>.glb` and logged in `assets/LICENSES.csv`; non-commercial licenses are rejected. Use it in a scene as `{ "type": "model", "model": "<id>" }` in `scene3d.props`.
+It searches Poly Pizza (only when `POLY_PIZZA_API_KEY` is set in `.env`; the key is free), then the Smithsonian's CC0 collection. Every downloaded `.glb` is inspected in Node to reject non-commercial licenses and meshes exceeding the CPU triangle budget (`25,000` triangles). Valid models are saved as `assets/models/<id>.glb`, logged in `assets/LICENSES.csv`, and registered in `assets/models/catalog.json` (with `targetHeightM`, `footprint`, `triCount`, and `license`). At render time, `Props3D` scales cataloged models to `targetHeightM` in world metres and grounds them at `y = 0`. Use any cataloged model in a scene as `{ "type": "model", "model": "<id>" }` in `scene3d.props`.
 
 To list models for a video, add a section to its `style-bible.md`:
 ```text

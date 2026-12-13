@@ -15,7 +15,7 @@ export type LightMood = {
   rim: string;
   rimIntensity: number;
   litWindows: boolean;
-  /** Image-based light (PMREM RoomEnvironment) strength; ≤ 0.25 so toon-shaded worlds keep their bands. */
+  /** Image-based light (PMREM RoomEnvironment) strength; raised in PBR mode for real specular reflections. */
   envIntensity: number;
   /** ACES tone-mapping exposure. */
   exposure: number;
@@ -76,9 +76,22 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
   },
 };
 
-/** Light mood for a scene lighting preset. */
-export function moodFor(lighting: Scene3dSpec["lighting"]): LightMood {
-  return LIGHTING[lighting];
+const PBR_MOOD_OVERRIDES: Record<
+  Scene3dSpec["lighting"],
+  Pick<LightMood, "ambientIntensity" | "keyIntensity" | "fillIntensity" | "rimIntensity" | "envIntensity" | "exposure">
+> = {
+  day: { ambientIntensity: 0.36, keyIntensity: 1.55, fillIntensity: 0.42, rimIntensity: 0.72, envIntensity: 0.75, exposure: 1.04 },
+  golden: { ambientIntensity: 0.34, keyIntensity: 1.65, fillIntensity: 0.44, rimIntensity: 0.92, envIntensity: 0.65, exposure: 1.08 },
+  night: { ambientIntensity: 0.28, keyIntensity: 1.4, fillIntensity: 0.46, rimIntensity: 1.05, envIntensity: 0.38, exposure: 1.15 },
+  dramatic: { ambientIntensity: 0.26, keyIntensity: 1.6, fillIntensity: 0.46, rimIntensity: 1.12, envIntensity: 0.42, exposure: 1.12 },
+  noir: { ambientIntensity: 0.24, keyIntensity: 1.68, fillIntensity: 0.38, rimIntensity: 1.12, envIntensity: 0.35, exposure: 1.12 },
+};
+
+/** Light mood for a scene lighting preset, calibrated for either PBR or legacy toon shading. */
+export function moodFor(lighting: Scene3dSpec["lighting"], shadingMode: "pbr" | "toon" = "toon"): LightMood {
+  const base = LIGHTING[lighting];
+  if (shadingMode !== "pbr") return base;
+  return { ...base, ...PBR_MOOD_OVERRIDES[lighting] };
 }
 
 function parseHex(hex: string): [number, number, number] {
@@ -103,11 +116,12 @@ export function blendLightMood(
   from: Scene3dSpec["lighting"],
   to: Scene3dSpec["lighting"],
   t: number,
+  shadingMode: "pbr" | "toon" = "toon",
 ): LightMood {
-  if (from === to || t <= 0) return LIGHTING[from];
-  if (t >= 1) return LIGHTING[to];
-  const a = LIGHTING[from];
-  const b = LIGHTING[to];
+  if (from === to || t <= 0) return moodFor(from, shadingMode);
+  if (t >= 1) return moodFor(to, shadingMode);
+  const a = moodFor(from, shadingMode);
+  const b = moodFor(to, shadingMode);
   const u = t * t * (3 - 2 * t);
   const mix = (x: number, y: number) => x + (y - x) * u;
   return {

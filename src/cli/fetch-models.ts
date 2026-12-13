@@ -3,9 +3,11 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadDotEnv } from "../config/env.js";
 import { appendLicenseEntry, loadLicenseLedger } from "../assets/licenses.js";
+import { inspectGlbStats, MAX_GLB_TRIANGLES, upsertModelCatalogEntry } from "../assets/modelCatalog.js";
 
 /** Max GLB file size (15 MB) so CPU-only Three.js renders stay fast. */
 export const MAX_GLB_BYTES = 15 * 1024 * 1024;
+export { MAX_GLB_TRIANGLES };
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 
 export type ModelRequest = {
@@ -27,6 +29,8 @@ export type FetchModelsDeps = {
   polyPizzaApiKey?: string;
   modelsDir?: string;
   licensesPath?: string;
+  catalogPath?: string;
+  maxTriangles?: number;
   log?: (msg: string) => void;
   err?: (msg: string) => void;
 };
@@ -260,6 +264,8 @@ export async function fetchSingleModel(
   const fetchImpl = deps.fetchImpl ?? fetch;
   const modelsDir = resolve(deps.modelsDir ?? "assets/models");
   const licensesPath = deps.licensesPath ?? "assets/LICENSES.csv";
+  const catalogPath = deps.catalogPath ?? join(modelsDir, "catalog.json");
+  const maxTriangles = deps.maxTriangles ?? MAX_GLB_TRIANGLES;
   const destPath = join(modelsDir, `${req.id}.glb`);
   const relPath = `assets/models/${req.id}.glb`;
 
@@ -305,6 +311,12 @@ export async function fetchSingleModel(
     return { status: "missed", reason: `invalid or oversized .glb (${buf.byteLength} bytes)` };
   }
 
+  const stats = inspectGlbStats(buf);
+  const measuredTris = stats.valid ? stats.triCount : (candidate.triCount ?? 0);
+  if (measuredTris > maxTriangles) {
+    return { status: "missed", reason: `exceeds CPU triangle budget (${measuredTris} > ${maxTriangles} tris)` };
+  }
+
   mkdirSync(modelsDir, { recursive: true });
   writeFileSync(destPath, buf);
 
@@ -321,6 +333,25 @@ export async function fetchSingleModel(
       licensesPath,
     );
   }
+
+  // Record in assets/models/catalog.json so scene-director and Props3D know its real-world scale and footprint
+  const targetHeightM = stats.bounds && stats.bounds.height >= 0.15 && stats.bounds.height <= 20
+    ? Number(stats.bounds.height.toFixed(2))
+    : 1.5;
+  const aspectW = stats.bounds ? Math.max(0.25, Number(((stats.bounds.width / stats.bounds.height) * targetHeightM).toFixed(2))) : 1.0;
+  const aspectD = stats.bounds ? Math.max(0.25, Number(((stats.bounds.depth / stats.bounds.height) * targetHeightM).toFixed(2))) : 1.0;
+  upsertModelCatalogEntry(
+    {
+      id: req.id,
+      category: "prop",
+      tags: req.query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 6),
+      targetHeightM,
+      footprint: [aspectW, aspectD],
+      triCount: measuredTris,
+      license: candidate.license,
+    },
+    catalogPath,
+  );
 
   return { status: "downloaded", path: relPath, provider: candidate.provider };
 }

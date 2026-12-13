@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { toonGradient } from "./toon";
 import { useThree } from "@react-three/fiber";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
@@ -14,6 +13,8 @@ import {
 import { blendLightMood, moodFor } from "../lib/lighting";
 import { aerialCommunityLayout, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
+import { useRenderStyle } from "./RenderStyleContext";
+import { SurfaceMaterial } from "./materials";
 import { SedanCar3D } from "./Vehicles3D";
 import { Water3D } from "./Water3D";
 import { getFluidDomeTexture, getTissueTexture } from "./bioMaterials";
@@ -284,8 +285,7 @@ const VesselTunnel3D: React.FC<{
       {/* Main organic vessel lumen wall (BackSide shaded cylinder oriented along Z) */}
       <mesh rotation={[Math.PI / 2, 0, 0]} receiveShadow>
         <cylinderGeometry args={[r, r, 48, 28, 1, true]} />
-        <meshToonMaterial
-          gradientMap={toonGradient(3)}
+        <SurfaceMaterial kind="matte"
           color={wallTex ? "#FFFFFF" : wallColor}
           map={wallTex ?? undefined}
           side={THREE.BackSide}
@@ -298,7 +298,7 @@ const VesselTunnel3D: React.FC<{
         return (
           <mesh key={i} position={[0, 0, rz]} scale={[localPulse, localPulse, 1]}>
             <torusGeometry args={[r * 0.965, 0.24, 10, 28]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={trimColor} />
+            <SurfaceMaterial kind="matte" color={trimColor} />
           </mesh>
         );
       })}
@@ -413,13 +413,14 @@ export const InkBox: React.FC<{
   rotation?: [number, number, number];
   color: string;
   map?: THREE.Texture;
+  kind?: import("./materials").SurfaceMaterialKind;
   castShadow?: boolean;
-}> = ({ size, position = [0, 0, 0], rotation = [0, 0, 0], color, map, castShadow = true }) => (
+}> = ({ size, position = [0, 0, 0], rotation = [0, 0, 0], color, map, kind = "matte", castShadow = true }) => (
   <group position={position} rotation={rotation}>
     <Inked>
       <mesh castShadow={castShadow} receiveShadow>
         <boxGeometry args={size} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={map ? "#FFFFFF" : color} map={map} />
+        <SurfaceMaterial color={color} kind={kind} map={map} proceduralMaps={!map} />
       </mesh>
     </Inked>
   </group>
@@ -576,7 +577,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
       <Inked thickness={0.022}>
         {/* Continuous curved, subtly ringed coconut trunk */}
         <mesh geometry={trunk.geo} castShadow receiveShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#7D5029" />
+          <SurfaceMaterial kind="matte" color="#7D5029" />
         </mesh>
 
         {/* Crownshaft + 5 coconuts + 9 continuous arching pinnate fronds */}
@@ -584,7 +585,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
           {/* Fibrous crown heart anchoring all fronds seamlessly */}
           <mesh position={[0, 0.02, 0]} scale={[1, 0.9, 1]} castShadow>
             <sphereGeometry args={[0.22, 10, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#4E381E" />
+            <SurfaceMaterial kind="matte" color="#4E381E" />
           </mesh>
 
           {/* Realistic cluster of 5 coconuts nestled tightly under the fronds */}
@@ -597,7 +598,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
           ].map(([cx, cy, cz, col], ci) => (
             <mesh key={ci} position={[cx as number, cy as number, cz as number]} scale={[0.92, 1.18, 0.92]} castShadow>
               <sphereGeometry args={[0.14, 10, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={col as string} />
+              <SurfaceMaterial kind="matte" color={col as string} />
             </mesh>
           ))}
 
@@ -605,7 +606,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
           {upperFronds.map((a, fi) => (
             <group key={`u-${fi}`} rotation={[0, a, 0]}>
               <mesh geometry={upperFrondGeo} castShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color={fi % 2 === 0 ? "#249944" : "#2EB353"} side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="matte" color={fi % 2 === 0 ? "#249944" : "#2EB353"} side={THREE.DoubleSide} />
               </mesh>
             </group>
           ))}
@@ -614,7 +615,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
           {lowerFronds.map((a, fi) => (
             <group key={`l-${fi}`} position={[0, -0.05, 0]} rotation={[0, a, 0]}>
               <mesh geometry={lowerFrondGeo} castShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color={fi % 2 === 0 ? "#187332" : "#1E843B"} side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="matte" color={fi % 2 === 0 ? "#187332" : "#1E843B"} side={THREE.DoubleSide} />
               </mesh>
             </group>
           ))}
@@ -630,19 +631,19 @@ const PineTree3D: React.FC<{ position: [number, number, number]; scale?: number 
     <Inked thickness={0.025}>
       <mesh position={[0, 0.45, 0]} castShadow>
         <cylinderGeometry args={[0.1, 0.14, 0.9, 8]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#6B4226" />
+        <SurfaceMaterial kind="matte" color="#6B4226" />
       </mesh>
       <mesh position={[0, 1.35, 0]} castShadow>
         <coneGeometry args={[0.82, 1.45, 7]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#14532D" />
+        <SurfaceMaterial kind="matte" color="#14532D" />
       </mesh>
       <mesh position={[0, 2.05, 0]} castShadow>
         <coneGeometry args={[0.66, 1.25, 7]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#166534" />
+        <SurfaceMaterial kind="matte" color="#166534" />
       </mesh>
       <mesh position={[0, 2.68, 0]} castShadow>
         <coneGeometry args={[0.46, 1.0, 7]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#1E824C" />
+        <SurfaceMaterial kind="matte" color="#1E824C" />
       </mesh>
     </Inked>
   </group>
@@ -654,19 +655,19 @@ const DeciduousTree3D: React.FC<{ position: [number, number, number]; scale?: nu
     <Inked thickness={0.025}>
       <mesh position={[0, 0.85, 0]} castShadow>
         <cylinderGeometry args={[0.14, 0.22, 1.7, 8]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#6B4423" />
+        <SurfaceMaterial kind="matte" color="#6B4423" />
       </mesh>
       <mesh position={[0, 2.25, 0]} scale={[1.15, 0.95, 1.0]} castShadow>
         <dodecahedronGeometry args={[0.92, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#2D6A4F" />
+        <SurfaceMaterial kind="matte" color="#2D6A4F" />
       </mesh>
       <mesh position={[-0.58, 1.95, 0.22]} scale={[0.9, 0.82, 0.85]} castShadow>
         <dodecahedronGeometry args={[0.68, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#40916C" />
+        <SurfaceMaterial kind="matte" color="#40916C" />
       </mesh>
       <mesh position={[0.56, 2.05, -0.18]} scale={[0.88, 0.85, 0.88]} castShadow>
         <dodecahedronGeometry args={[0.7, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#52B788" />
+        <SurfaceMaterial kind="matte" color="#52B788" />
       </mesh>
     </Inked>
   </group>
@@ -683,37 +684,37 @@ const Cactus3D: React.FC<{ position: [number, number, number]; scale?: number; r
       {/* Main trunk + rounded cap */}
       <mesh position={[0, 1.15, 0]} castShadow>
         <cylinderGeometry args={[0.17, 0.2, 2.3, 8]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+        <SurfaceMaterial kind="matte" color="#3D7A4D" />
       </mesh>
       <mesh position={[0, 2.3, 0]} castShadow>
         <sphereGeometry args={[0.17, 8, 6]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#478C59" />
+        <SurfaceMaterial kind="matte" color="#478C59" />
       </mesh>
       {/* Left arm */}
       <mesh position={[-0.3, 1.15, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
         <cylinderGeometry args={[0.11, 0.12, 0.42, 7]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+        <SurfaceMaterial kind="matte" color="#3D7A4D" />
       </mesh>
       <mesh position={[-0.48, 1.52, 0]} castShadow>
         <cylinderGeometry args={[0.11, 0.12, 0.78, 7]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+        <SurfaceMaterial kind="matte" color="#3D7A4D" />
       </mesh>
       <mesh position={[-0.48, 1.91, 0]} castShadow>
         <sphereGeometry args={[0.11, 7, 6]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#478C59" />
+        <SurfaceMaterial kind="matte" color="#478C59" />
       </mesh>
       {/* Right arm */}
       <mesh position={[0.28, 1.42, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
         <cylinderGeometry args={[0.1, 0.11, 0.36, 7]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+        <SurfaceMaterial kind="matte" color="#3D7A4D" />
       </mesh>
       <mesh position={[0.44, 1.72, 0]} castShadow>
         <cylinderGeometry args={[0.1, 0.11, 0.62, 7]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D7A4D" />
+        <SurfaceMaterial kind="matte" color="#3D7A4D" />
       </mesh>
       <mesh position={[0.44, 2.03, 0]} castShadow>
         <sphereGeometry args={[0.1, 7, 6]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#478C59" />
+        <SurfaceMaterial kind="matte" color="#478C59" />
       </mesh>
     </Inked>
   </group>
@@ -737,7 +738,7 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
           ].map(([mx, mh, mw, mz], i) => (
             <mesh key={`fr-${i}`} position={[mx!, 0, mz!]} scale={[mw!, mh!, mw! * 0.55]}>
               <sphereGeometry args={[1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? farCol : "#63807A"} />
+              <SurfaceMaterial kind="matte" color={i % 2 === 0 ? farCol : "#63807A"} />
             </mesh>
           ))}
         </group>
@@ -750,7 +751,7 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
           ].map(([mx, mh, mw, mz], i) => (
             <mesh key={`mr-${i}`} position={[mx!, 0, mz!]} scale={[mw!, mh!, mw! * 0.52]}>
               <sphereGeometry args={[1, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={i === 1 ? nearCol : midCol} />
+              <SurfaceMaterial kind="matte" color={i === 1 ? nearCol : midCol} />
             </mesh>
           ))}
         </group>
@@ -771,11 +772,11 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
         <group key={i} position={[mx as number, 0, mz as number]}>
           <mesh position={[0, (mh as number) / 2, 0]} rotation={[0, i * 0.6, 0]}>
             <coneGeometry args={[(mh as number) * 0.68, mh as number, 6]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={col as string} />
+            <SurfaceMaterial kind="matte" color={col as string} />
           </mesh>
           <mesh position={[0, (mh as number) * 0.84, 0]} rotation={[0, i * 0.6, 0]}>
             <coneGeometry args={[(mh as number) * 0.22, (mh as number) * 0.32, 6]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+            <SurfaceMaterial kind="matte" color="#E2E8F0" />
           </mesh>
         </group>
       ))}
@@ -793,25 +794,25 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
             {/* Primary summit peak */}
             <mesh position={[0, m.h / 2, 0]} rotation={[0, m.rot, 0]} castShadow receiveShadow>
               <coneGeometry args={[m.h * 0.56, m.h, 6]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={m.base} />
+              <SurfaceMaterial kind="matte" color={m.base} />
             </mesh>
             {/* Left & right craggy shoulder ridges so silhouette is organic, never a plain cone */}
             <mesh position={[-m.h * 0.28, m.h * 0.31, 0.7]} rotation={[0, m.rot + 0.7, 0.12]} castShadow>
               <coneGeometry args={[m.h * 0.34, m.h * 0.64, 5]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={m.ridge} />
+              <SurfaceMaterial kind="matte" color={m.ridge} />
             </mesh>
             <mesh position={[m.h * 0.26, m.h * 0.27, 0.9]} rotation={[0, m.rot - 0.8, -0.14]} castShadow>
               <coneGeometry args={[m.h * 0.32, m.h * 0.56, 5]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={m.base} />
+              <SurfaceMaterial kind="matte" color={m.base} />
             </mesh>
             {/* Sculpted snowcap + secondary snow drift */}
             <mesh position={[0, m.h * 0.82, 0]} rotation={[0, m.rot, 0]}>
               <coneGeometry args={[m.h * 0.22, m.h * 0.38, 6]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#F8FAFC" />
+              <SurfaceMaterial kind="matte" color="#F8FAFC" />
             </mesh>
             <mesh position={[-m.h * 0.12, m.h * 0.68, 0.45]} rotation={[0, m.rot + 0.5, 0.16]}>
               <coneGeometry args={[m.h * 0.11, m.h * 0.2, 5]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#DBEAFE" />
+              <SurfaceMaterial kind="matte" color="#DBEAFE" />
             </mesh>
           </Inked>
         </group>
@@ -828,7 +829,7 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
       ].map(([hx, hy, hz, rx, ry, col], i) => (
         <mesh key={i} position={[hx as number, hy as number, hz as number]} scale={[rx as number, ry as number, 2.8]} receiveShadow>
           <sphereGeometry args={[1, 16, 12]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={col as string} />
+          <SurfaceMaterial kind="matte" color={col as string} />
         </mesh>
       ))}
     </group>
@@ -851,11 +852,11 @@ const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
     <Inked thickness={0.03}>
       <mesh position={[-4.6, 0.32, -2.4]} scale={[1.1, 0.65, 0.85]} rotation={[0.1, 0.5, 0]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.62, 0]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#64748B" />
+        <SurfaceMaterial kind="matte" color="#64748B" />
       </mesh>
       <mesh position={[4.8, 0.28, -2.8]} scale={[1.0, 0.58, 0.9]} rotation={[-0.1, -0.4, 0.1]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.56, 0]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#5B6B82" />
+        <SurfaceMaterial kind="matte" color="#5B6B82" />
       </mesh>
     </Inked>
   </group>
@@ -881,7 +882,7 @@ const DetailedHouse3D: React.FC<{
       <Inked>
         <mesh position={[0, 0.22 + b.h + roofH / 2 + 0.06, 0]} rotation={[0, Math.PI / 4, 0]} castShadow={cast}>
           <coneGeometry args={[Math.max(b.w, b.d) * 0.84, roofH, 4]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={b.roofColor} />
+          <SurfaceMaterial kind="matte" color={b.roofColor} />
         </mesh>
       </Inked>
       {/* Front entry doorway + porch awning + concrete doorstep */}
@@ -926,7 +927,7 @@ const DetailedCityBlock3D: React.FC<{
       {b.rooftop === "tank" && (
         <mesh position={[-b.w * 0.18, b.h + 0.62, -b.d * 0.1]} castShadow={false}>
           <cylinderGeometry args={[0.38, 0.38, 0.72, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#94A3B8" />
+          <SurfaceMaterial kind="matte" color="#94A3B8" />
         </mesh>
       )}
       {b.rooftop === "penthouse" && (
@@ -1007,12 +1008,12 @@ const AerialCommunity3D: React.FC<{
             <Inked>
               <mesh position={[0, 0.42, 0]} scale={[1.25, 0.78, 1.05]}>
                 <dodecahedronGeometry args={[0.68, 1]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={col} />
+                <SurfaceMaterial kind="matte" color={col} />
               </mesh>
             </Inked>
             <mesh position={[0.42, 0.30, 0.18]} scale={[0.95, 0.72, 0.9]}>
               <dodecahedronGeometry args={[0.46, 0]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#458F48" />
+              <SurfaceMaterial kind="matte" color="#458F48" />
             </mesh>
           </group>
         ))}
@@ -1021,7 +1022,7 @@ const AerialCommunity3D: React.FC<{
             <Inked>
               <mesh position={[0, 0.34, 0]} scale={[1.2, 0.75, 0.95]}>
                 <dodecahedronGeometry args={[0.58, 0]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#6C7268" : "#5D655B"} />
+                <SurfaceMaterial kind="matte" color={i % 2 === 0 ? "#6C7268" : "#5D655B"} />
               </mesh>
             </Inked>
           </group>
@@ -1033,7 +1034,7 @@ const AerialCommunity3D: React.FC<{
               <Inked>
                 <mesh>
                   <cylinderGeometry args={[0.16, 0.20, 2.2, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#5C4430" />
+                  <SurfaceMaterial kind="matte" color="#5C4430" />
                 </mesh>
               </Inked>
             </group>
@@ -1041,7 +1042,7 @@ const AerialCommunity3D: React.FC<{
               <Inked>
                 <mesh>
                   <cylinderGeometry args={[0.14, 0.18, 1.9, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#4F3B2A" />
+                  <SurfaceMaterial kind="matte" color="#4F3B2A" />
                 </mesh>
               </Inked>
             </group>
@@ -1071,7 +1072,7 @@ const AerialCommunity3D: React.FC<{
         {/* Packed-earth village community footpaths (full ground span so drone shots never show cutoffs) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -7.8]} receiveShadow>
           <planeGeometry args={[96, 1.8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#A88254" />
+          <SurfaceMaterial kind="matte" color="#A88254" />
         </mesh>
         {huts.map(([hx, hz, rotY, sc], i) => {
           const wallC = i % 2 === 0 ? "#C49E68" : "#B58E58";
@@ -1086,7 +1087,7 @@ const AerialCommunity3D: React.FC<{
               <Inked>
                 <mesh position={[0, 3.15, 0]} rotation={[0, Math.PI / 4, 0]}>
                   <coneGeometry args={[2.05, 1.55, 4]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={roofC} />
+                  <SurfaceMaterial kind="matte" color={roofC} />
                 </mesh>
               </Inked>
             </group>
@@ -1124,12 +1125,12 @@ const AerialCommunity3D: React.FC<{
         {/* Colonial cobblestone cross-avenues (full ground span so drone shots never show cutoffs) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -9.0]} receiveShadow>
           <planeGeometry args={[96, 2.6]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#847B70" />
+          <SurfaceMaterial kind="matte" color="#847B70" />
         </mesh>
         {([-6.4, 6.4] as const).map((rx, i) => (
           <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, 0]} receiveShadow>
             <planeGeometry args={[2.2, 96]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#847B70" />
+            <SurfaceMaterial kind="matte" color="#847B70" />
           </mesh>
         ))}
         {/* Flanking colonial bahay na bato / stucco town houses */}
@@ -1141,7 +1142,7 @@ const AerialCommunity3D: React.FC<{
             <Inked>
               <mesh position={[0, bh + 0.65, 0]} rotation={[0, Math.PI / 4, 0]}>
                 <coneGeometry args={[bw * 0.82, 1.35, 4]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#A44A36" : "#8F3D2B"} />
+                <SurfaceMaterial kind="matte" color={i % 2 === 0 ? "#A44A36" : "#8F3D2B"} />
               </mesh>
             </Inked>
           </group>
@@ -1155,7 +1156,7 @@ const AerialCommunity3D: React.FC<{
           <Inked>
             <mesh position={[0, 8.26, 0]}>
               <sphereGeometry args={[1.08, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#A44A36" />
+              <SurfaceMaterial kind="matte" color="#A44A36" />
             </mesh>
           </Inked>
         </group>
@@ -1181,7 +1182,7 @@ const AerialCommunity3D: React.FC<{
         <group key={`rd-${ri}`} position={rd.axis === "x" ? [0, 0.015, rd.pos] : [rd.pos, 0.014, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={rd.axis === "x" ? [rd.span, rd.width] : [rd.width, rd.span]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={communityMode === "urban" ? "#3D444E" : "#474E57"} />
+            <SurfaceMaterial kind="matte" color={communityMode === "urban" ? "#3D444E" : "#474E57"} />
           </mesh>
           {rd.dashed && rd.axis === "x" && Array.from({ length: dashCount }, (_, i) => -(rd.span / 2 - 4) + i * 3.6).map((dx, di) => (
             <mesh key={di} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.006, 0]}>
@@ -1193,11 +1194,11 @@ const AerialCommunity3D: React.FC<{
             <>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rd.width / 2 + 0.35, 0.004, 0]} receiveShadow>
                 <planeGeometry args={[0.7, rd.span]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#B8BFC7" />
+                <SurfaceMaterial kind="matte" color="#B8BFC7" />
               </mesh>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-(rd.width / 2 + 0.35), 0.004, 0]} receiveShadow>
                 <planeGeometry args={[0.7, rd.span]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#B8BFC7" />
+                <SurfaceMaterial kind="matte" color="#B8BFC7" />
               </mesh>
             </>
           )}
@@ -1255,7 +1256,8 @@ export const Environment3D: React.FC<{
   aerialInfrastructure?: boolean;
   frame: number;
 }> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, era, accentColor, envPalette, aerialInfrastructure, frame }) => {
-  const mood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct) : moodFor(lighting);
+  const { shadingMode } = useRenderStyle();
+  const mood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct, shadingMode) : moodFor(lighting, shadingMode);
   const cloudDrift = (frame * 0.012) % 18;
   const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
   const isRoom = enclosure?.type === "room" || (enclosure === undefined && Boolean(envPalette?.wallColor));
@@ -1378,7 +1380,14 @@ export const Environment3D: React.FC<{
                     : [ROAD_HORIZON_SPAN, ROAD_HORIZON_SPAN]
               }
             />
-            <meshToonMaterial gradientMap={toonGradient(3)} map={groundTex.map} bumpMap={groundTex.bumpMap ?? undefined} bumpScale={bumpScale} />
+            <SurfaceMaterial
+              color={groundColor}
+              kind={groundKind === "wood" ? "wood" : groundKind === "cobble" || groundKind === "asphalt" ? "stone" : groundKind === "grass" ? "foliage" : "matte"}
+              map={groundTex.map}
+              bumpMap={groundTex.bumpMap ?? undefined}
+              bumpScale={bumpScale}
+              proceduralMaps={false}
+            />
           </mesh>
           {/* Optional non-tiled city road strip (horizon-continuous dashed yellow centerline + white shoulders + concrete curbs) */}
           {isOutdoor && groundSpec?.road && (
@@ -1386,7 +1395,7 @@ export const Environment3D: React.FC<{
               {/* Dark charcoal road surface */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
                 <planeGeometry args={[ROAD_HORIZON_SPAN, 4.0]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#363B44" />
+                <SurfaceMaterial color="#363B44" kind="stone" />
               </mesh>
               {/* Single dashed golden-yellow centerline across the full horizon span */}
               {Array.from({ length: Math.floor((ROAD_HORIZON_SPAN - 4) / 2.0) }, (_, i) => -(ROAD_HORIZON_SPAN / 2 - 2) + i * 2.0).map((dx, i) => (
@@ -1413,7 +1422,7 @@ export const Environment3D: React.FC<{
             <group>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 4.65]} receiveShadow>
                 <planeGeometry args={[96, 1.2]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={groundAccent} />
+                <SurfaceMaterial kind="matte" color={groundAccent} />
               </mesh>
               <group position={[0, 0, 28]}>
                 <Water3D
@@ -1448,7 +1457,7 @@ export const Environment3D: React.FC<{
             <group>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -8.05]} receiveShadow>
                 <planeGeometry args={[96, 0.9]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={groundAccent} />
+                <SurfaceMaterial kind="matte" color={groundAccent} />
               </mesh>
               <group position={[0, 0, -34]}>
                 <Water3D
@@ -1557,7 +1566,7 @@ export const Environment3D: React.FC<{
                   <InkBox size={[0.85, 0.42, 0.85]} position={[0, 0.21, 0]} color={wallTrim} />
                   <mesh position={[0, 3.8, 0]} castShadow receiveShadow>
                     <cylinderGeometry args={[0.28, 0.34, 6.8, 12]} />
-                    <meshToonMaterial gradientMap={toonGradient(3)} color={wallBase} />
+                    <SurfaceMaterial kind="matte" color={wallBase} />
                   </mesh>
                   <InkBox size={[0.9, 0.38, 0.9]} position={[0, 7.25, 0]} color={wallTrim} />
                 </group>
@@ -1565,7 +1574,7 @@ export const Environment3D: React.FC<{
               {enclosure.archStyle === "roman" && [-6.0, -3.0, 0, 3.0, 6.0].map((ax, i) => (
                 <mesh key={i} position={[ax, 6.2, 0.48]}>
                   <torusGeometry args={[1.5, 0.22, 8, 16, Math.PI]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={wallTrim} />
+                  <SurfaceMaterial kind="matte" color={wallTrim} />
                 </mesh>
               ))}
               {enclosure.archStyle === "gothic" && [-6.0, -3.0, 0, 3.0, 6.0].map((ax, i) => (
@@ -1604,7 +1613,7 @@ export const Environment3D: React.FC<{
               {[0.5, 3.2, 5.9, 8.6].map((vz, i) => (
                 <mesh key={i} position={[0, 7.6, vz]} scale={[1, 0.24, 1]}>
                   <torusGeometry args={[12.8, 0.32, 8, 24, Math.PI]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={wallTrim} />
+                  <SurfaceMaterial kind="matte" color={wallTrim} />
                 </mesh>
               ))}
               <InkBox size={[26, 0.36, 10]} position={[0, 10.6, 4.5]} color={wallBase} castShadow={false} />
@@ -1631,7 +1640,7 @@ export const Environment3D: React.FC<{
           {/* Warm subterranean hanging bulb with cord connected to the overhead timber beam */}
           <mesh position={[0, 3.56, -0.4]}>
             <cylinderGeometry args={[0.015, 0.015, 0.36, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#1E293B" />
+            <SurfaceMaterial kind="matte" color="#1E293B" />
           </mesh>
           <mesh position={[0, 3.35, -0.4]}>
             <sphereGeometry args={[0.12, 10, 8]} />
@@ -1722,7 +1731,7 @@ export const Environment3D: React.FC<{
                   <Inked>
                     <mesh position={[0, stiltH + bodyH + 0.78, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
                       <coneGeometry args={[2.05, 1.6, 4]} />
-                      <meshToonMaterial gradientMap={toonGradient(3)} color={thatchC} />
+                      <SurfaceMaterial kind="matte" color={thatchC} />
                     </mesh>
                   </Inked>
                 </group>
@@ -1742,7 +1751,7 @@ export const Environment3D: React.FC<{
                     <Inked>
                       <mesh position={[0, h + 0.2, 0]} castShadow>
                         <sphereGeometry args={[0.92, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-                        <meshToonMaterial gradientMap={toonGradient(3)} color="#E2C7A4" />
+                        <SurfaceMaterial kind="matte" color="#E2C7A4" />
                       </mesh>
                     </Inked>
                   )}
@@ -1762,7 +1771,7 @@ export const Environment3D: React.FC<{
                   <Inked>
                     <mesh position={[0, h + 0.55, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
                       <coneGeometry args={[2.0, 1.15, 4]} />
-                      <meshToonMaterial gradientMap={toonGradient(3)} color={isPreModern ? "#8C3B24" : "#9A3412"} />
+                      <SurfaceMaterial kind="matte" color={isPreModern ? "#8C3B24" : "#9A3412"} />
                     </mesh>
                   </Inked>
                 </group>
@@ -1791,7 +1800,7 @@ export const Environment3D: React.FC<{
             <group key={i} position={[fx as number, (fy as number) + Math.sin(frame * 0.05 + i) * 0.25, -2]}>
               <mesh>
                 <octahedronGeometry args={[1.15, 0]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={col as string} emissive={col as string} emissiveIntensity={0.45} />
+                <SurfaceMaterial kind="matte" color={col as string} emissive={col as string} emissiveIntensity={0.45} />
               </mesh>
             </group>
           ))}
@@ -1830,11 +1839,11 @@ export const Environment3D: React.FC<{
           <Inked thickness={0.03}>
             <mesh position={[-4.5, 0.34, -3.2]} scale={[1.25, 0.65, 0.9]} rotation={[0.1, 0.4, 0]} castShadow receiveShadow>
               <dodecahedronGeometry args={[0.58, 0]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#B88A5E" />
+              <SurfaceMaterial kind="matte" color="#B88A5E" />
             </mesh>
             <mesh position={[4.7, 0.28, -3.6]} scale={[1.05, 0.56, 0.85]} rotation={[-0.08, -0.5, 0.1]} castShadow receiveShadow>
               <dodecahedronGeometry args={[0.52, 0]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#A3744A" />
+              <SurfaceMaterial kind="matte" color="#A3744A" />
             </mesh>
           </Inked>
         </group>

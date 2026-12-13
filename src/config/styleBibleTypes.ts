@@ -227,6 +227,12 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     bloom_threshold: z.number().min(0).max(1).default(0.97),
     /** Multiplier on practical-light halos, beams and light pools (1 = original look). */
     practical_glow: z.number().min(0).max(2).default(0.3),
+    /** 3D surface shading model: "pbr" (stylized PBR diorama) or "toon" (legacy 3-band cel shading). */
+    shading_mode: z.enum(["pbr", "toon"]).default("pbr"),
+    /** 3D world ink outlines: "off", "subtle" (light creases, no heavy hulls), or "toon" (full silhouettes). */
+    ink_outlines: z.enum(["off", "subtle", "toon"]).default("subtle"),
+    /** Lightweight radial contact shadows under grounded furniture, props, set pieces and characters. */
+    contact_shadows: z.boolean().default(true),
   }).default({
     film_grain_overlay: true,
     grain_opacity: 0.035,
@@ -240,6 +246,9 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     bloom_strength: 0.12,
     bloom_threshold: 0.97,
     practical_glow: 0.3,
+    shading_mode: "pbr",
+    ink_outlines: "subtle",
+    contact_shadows: true,
   }),
   export: z.object({
     video_codec: z.literal("h264").default("h264"),

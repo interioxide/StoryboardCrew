@@ -107,6 +107,12 @@ const SceneView: React.FC<{
             bloomThreshold: bible.render_flags.bloom_threshold ?? 0.97,
             practicalGlow: bible.render_flags.practical_glow ?? 0.3,
           }}
+          renderStyle={{
+            shadingMode: bible.render_flags.shading_mode ?? DEFAULT_STYLE_BIBLE.render_flags.shading_mode,
+            inkOutlines: bible.render_flags.ink_outlines ?? DEFAULT_STYLE_BIBLE.render_flags.ink_outlines,
+            contactShadows: bible.render_flags.contact_shadows ?? DEFAULT_STYLE_BIBLE.render_flags.contact_shadows,
+          }}
+          modelCatalog={plan.modelCatalog}
           clothSway={(bible.acting ?? DEFAULT_STYLE_BIBLE.acting).cloth_sway}
           docRevealStyle={{
             ...(bible.document_reveal ?? DEFAULT_STYLE_BIBLE.document_reveal),

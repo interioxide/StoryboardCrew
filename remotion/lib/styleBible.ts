@@ -123,6 +123,9 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     bloom_strength: 0.12,
     bloom_threshold: 0.97,
     practical_glow: 0.3,
+    shading_mode: "pbr",
+    ink_outlines: "subtle",
+    contact_shadows: true,
   },
   export: {
     video_codec: "h264",

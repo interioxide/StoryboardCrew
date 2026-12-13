@@ -5,9 +5,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { continueRender, delayRender, staticFile } from "remotion";
 import type { Prop3dSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
+import { ContactShadow } from "./ContactShadow";
 import { Inked } from "./Inked";
 import { getFacadeTexture } from "./textures";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 import { waterWaveAt } from "./Water3D";
 import { Flag3D } from "./Flag3D";
 import { banknoteEdgeTexture, banknoteFaceTexture, currencyStrapTexture, currencyThemeFor } from "./cashTextures";
@@ -244,7 +245,7 @@ function makeGableRoofGeo(width: number, height: number, depth: number): THREE.E
 
 const glbCache = new Map<string, THREE.Object3D>();
 
-function normalizeGlbScene(raw: THREE.Object3D): THREE.Group {
+function normalizeGlbScene(raw: THREE.Object3D, targetHeightM?: number): THREE.Group {
   const root = raw.clone(true);
   root.traverse(obj => {
     if (obj instanceof THREE.Mesh) {
@@ -254,11 +255,15 @@ function normalizeGlbScene(raw: THREE.Object3D): THREE.Group {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
           if ("side" in m) m.side = THREE.DoubleSide;
+          if (m instanceof THREE.MeshStandardMaterial) {
+            m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 0.85);
+            m.needsUpdate = true;
+          }
         }
       }
     }
   });
-  // Auto-normalize arbitrary GLB export scales (mm/cm/m) to 2.4 world units,
+  // Scale to real-world catalog targetHeightM when available, otherwise normalize largest dimension to 2.4m,
   // centered on X/Z and grounded cleanly on y = 0.
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
@@ -267,7 +272,9 @@ function normalizeGlbScene(raw: THREE.Object3D): THREE.Group {
   box.getSize(size);
   box.getCenter(center);
   const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-  const normScale = 2.4 / maxDim;
+  const normScale = targetHeightM && targetHeightM > 0
+    ? targetHeightM / Math.max(size.y, 0.001)
+    : 2.4 / maxDim;
   const wrapper = new THREE.Group();
   root.scale.multiplyScalar(normScale);
   root.position.set(
@@ -279,9 +286,10 @@ function normalizeGlbScene(raw: THREE.Object3D): THREE.Group {
   return wrapper;
 }
 
-const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
+const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number }> = ({ modelId, targetHeightM }) => {
   const { advance } = useThree();
-  const cached = glbCache.get(modelId);
+  const cacheKey = `${modelId}:${targetHeightM ?? "auto"}`;
+  const cached = glbCache.get(cacheKey);
   const [scene, setScene] = useState<THREE.Object3D | null>(() => (cached ? cached.clone(true) : null));
   const [done, setDone] = useState<boolean>(() => Boolean(cached));
   // Register delayRender synchronously during initial render so Remotion waits
@@ -297,8 +305,8 @@ const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
       staticFile(`models/${modelId}.glb`),
       gltf => {
         if (!active) return;
-        const normalized = normalizeGlbScene(gltf.scene);
-        glbCache.set(modelId, normalized);
+        const normalized = normalizeGlbScene(gltf.scene, targetHeightM);
+        glbCache.set(cacheKey, normalized);
         setScene(normalized.clone(true));
         setDone(true);
       },
@@ -309,7 +317,7 @@ const GlbModelProp: React.FC<{ modelId: string }> = ({ modelId }) => {
       },
     );
     return () => { active = false; };
-  }, [modelId, cached]);
+  }, [modelId, targetHeightM, cacheKey, cached]);
 
   useEffect(() => {
     if (!done || handle === null || releasedRef.current) return;
@@ -331,7 +339,8 @@ const SingleProp: React.FC<{
   frame: number;
   fps: number;
   era?: Scene3dSpec["era"];
-}> = ({ prop, frame, fps, era }) => {
+  targetHeightM?: number;
+}> = ({ prop, frame, fps, era, targetHeightM }) => {
   const scale = Math.max(0.001, prop.scale);
   const c = prop.color;
   const tSec = frame / Math.max(1, fps);
@@ -390,7 +399,7 @@ const SingleProp: React.FC<{
       rotation={[wave ? wave.pitch * waveScale : airBank, prop.rotY ?? 0, wave ? wave.roll * waveScale : treeWind]}
       scale={[scale, scale, scale]}
     >
-      {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} />}
+      {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} targetHeightM={targetHeightM} />}
       <Inked>
         {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} flagSpec={prop.flagSpec} color={c} frame={frame} fps={fps} />}
 
@@ -417,7 +426,7 @@ const SingleProp: React.FC<{
             <InkBox size={[0.56, 0.28, 0.56]} position={[0.52, 3.98, -0.15]} color="#94A3B8" />
             <mesh position={[-0.45, 4.65, -0.22]}>
               <cylinderGeometry args={[0.025, 0.04, 0.7, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#94A3B8" />
+              <SurfaceMaterial kind="matte" color="#94A3B8" />
             </mesh>
           </group>
         )}
@@ -433,7 +442,7 @@ const SingleProp: React.FC<{
             {/* Inked gabled pitched roof with overhanging eaves + ridge beam */}
             <Inked thickness={0.032}>
               <mesh geometry={houseRoofGeo} position={[0, 2.04, 0]} castShadow receiveShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#9A3412" />
+                <SurfaceMaterial kind="matte" color="#9A3412" />
               </mesh>
             </Inked>
             <InkBox size={[0.14, 0.14, 2.54]} position={[0, 3.18, 0]} color="#7C2D12" castShadow={false} />
@@ -483,7 +492,7 @@ const SingleProp: React.FC<{
             {/* Rooftop communications spire + aviation beacon */}
             <mesh position={[0, 7.18, 0]} castShadow>
               <cylinderGeometry args={[0.03, 0.09, 1.1, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#94A3B8" />
+              <SurfaceMaterial kind="matte" color="#94A3B8" />
             </mesh>
             <mesh position={[0, 7.76, 0]}>
               <sphereGeometry args={[0.08, 8, 8]} />
@@ -498,7 +507,7 @@ const SingleProp: React.FC<{
             {[0.9, 1.6, 2.3, 3.0].map(y => (
               <mesh key={y} position={[0, y, 0.63]}>
                 <boxGeometry args={[1.0, 0.14, 0.05]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#76B900" emissive="#76B900" emissiveIntensity={0.9} />
+                <SurfaceMaterial kind="matte" color="#76B900" emissive="#76B900" emissiveIntensity={0.9} />
               </mesh>
             ))}
           </group>
@@ -574,7 +583,7 @@ const SingleProp: React.FC<{
               ].map(([cx, cy, cz, ch], ci) => (
                 <mesh key={`coin-${ci}`} position={[cx!, cy!, cz!]} castShadow>
                   <cylinderGeometry args={[0.09, 0.09, ch!, 16]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#FACC15" />
+                  <SurfaceMaterial kind="matte" color="#FACC15" />
                 </mesh>
               ))}
             </group>
@@ -588,7 +597,7 @@ const SingleProp: React.FC<{
             <group>
               {/* Sweeping carvel-planked Philippine teak galleon hull with high stern sheer & beakhead prow */}
               <mesh geometry={galleonHullGeo} position={[0, 0.05, 0]} castShadow receiveShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#6B4226"} />
+                <SurfaceMaterial kind="matte" color={c ?? "#6B4226"} />
               </mesh>
               {/* Planked wooden waist deck + starboard & port bulwark railings (so characters stand cleanly INSIDE the galleon) */}
               <InkBox size={[1.98, 0.03, 1.38]} position={[0.1, 0.97, 0]} color="#7D5434" castShadow={false} />
@@ -605,11 +614,11 @@ const SingleProp: React.FC<{
                   <InkBox size={[0.18, 0.14, 1.6]} position={[0, 0, 0]} color="#1D1D1F" castShadow={false} />
                   <mesh position={[0, 0, 0.84]} rotation={[Math.PI / 2, 0, 0]}>
                     <cylinderGeometry args={[0.038, 0.046, 0.2, 8]} />
-                    <meshToonMaterial gradientMap={toonGradient(3)} color="#8C6D3B" />
+                    <SurfaceMaterial kind="matte" color="#8C6D3B" />
                   </mesh>
                   <mesh position={[0, 0, -0.84]} rotation={[Math.PI / 2, 0, 0]}>
                     <cylinderGeometry args={[0.038, 0.046, 0.2, 8]} />
-                    <meshToonMaterial gradientMap={toonGradient(3)} color="#8C6D3B" />
+                    <SurfaceMaterial kind="matte" color="#8C6D3B" />
                   </mesh>
                 </group>
               ))}
@@ -620,52 +629,52 @@ const SingleProp: React.FC<{
               {/* Glowing golden stern lantern (farol de popa) */}
               <mesh position={[-2.12, 2.48, 0]} castShadow>
                 <cylinderGeometry args={[0.12, 0.09, 0.34, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#FDE047" emissive="#F59E0B" emissiveIntensity={0.8} />
+                <SurfaceMaterial kind="matte" color="#FDE047" emissive="#F59E0B" emissiveIntensity={0.8} />
               </mesh>
               <mesh position={[-2.12, 2.72, 0]}>
                 <coneGeometry args={[0.14, 0.18, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#B48A3E" />
+                <SurfaceMaterial kind="matte" color="#B48A3E" />
               </mesh>
               {/* Angled Bowsprit + Golden Figurehead + Spritsail */}
               <InkBox size={[0.28, 0.24, 0.22]} position={[2.42, 1.22, 0]} color="#E6B84C" castShadow={false} />
               <mesh position={[2.68, 1.56, 0]} rotation={[0, 0, -1.06]} castShadow>
                 <cylinderGeometry args={[0.04, 0.08, 1.75, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#4A2D18" />
+                <SurfaceMaterial kind="matte" color="#4A2D18" />
               </mesh>
               <mesh geometry={galleonSpritSailGeo} position={[2.75, 1.35, 0]} rotation={[0, -0.5, 0]} castShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#EFE4CC" side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="matte" color="#EFE4CC" side={THREE.DoubleSide} />
               </mesh>
 
               {/* Fore-mast (Palo Trinquete) + wooden yardarms + billowing square course & topsail */}
               <mesh position={[1.15, 2.38, 0]} castShadow>
                 <cylinderGeometry args={[0.05, 0.085, 3.0, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#4A2D18" />
+                <SurfaceMaterial kind="matte" color="#4A2D18" />
               </mesh>
               <InkBox size={[0.08, 0.08, 1.55]} position={[1.15, 2.86, 0]} rotation={[0, -0.58, 0]} color="#3D2412" castShadow={false} />
               <InkBox size={[0.07, 0.07, 1.15]} position={[1.15, 3.6, 0]} rotation={[0, -0.58, 0]} color="#3D2412" castShadow={false} />
               <mesh geometry={galleonTopSailGeo} position={[1.22, 2.48, 0]} rotation={[0, -0.58, 0]} castShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4EBD6" side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="matte" color="#F4EBD6" side={THREE.DoubleSide} />
               </mesh>
               <mesh geometry={galleonTopSailGeo} position={[1.2, 3.3, 0]} rotation={[0, -0.58, 0]} scale={[0.78, 0.72, 1]} castShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#EFE4CC" side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="matte" color="#EFE4CC" side={THREE.DoubleSide} />
               </mesh>
 
               {/* Main-mast (Palo Mayor) — tallest mast, crow's nest, yardarms, Cross of Burgundy mainsail, topsail & crimson pennon */}
               <mesh position={[0.05, 2.88, 0]} castShadow>
                 <cylinderGeometry args={[0.06, 0.1, 4.35, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#4A2D18" />
+                <SurfaceMaterial kind="matte" color="#4A2D18" />
               </mesh>
               <mesh position={[0.05, 3.55, 0]} castShadow>
                 <cylinderGeometry args={[0.26, 0.18, 0.24, 10]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#5B361C" />
+                <SurfaceMaterial kind="matte" color="#5B361C" />
               </mesh>
               <InkBox size={[0.09, 0.09, 2.05]} position={[0.05, 3.16, 0]} rotation={[0, -0.58, 0]} color="#3D2412" castShadow={false} />
               <InkBox size={[0.07, 0.07, 1.45]} position={[0.05, 4.24, 0]} rotation={[0, -0.58, 0]} color="#3D2412" castShadow={false} />
               <mesh geometry={galleonMainSailGeo} position={[0.14, 2.6, 0]} rotation={[0, -0.58, 0]} castShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} map={galleonCrossTex ?? undefined} color="#FFFFFF" side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="matte" map={galleonCrossTex ?? undefined} color="#FFFFFF" side={THREE.DoubleSide} />
               </mesh>
               <mesh geometry={galleonTopSailGeo} position={[0.12, 3.94, 0]} rotation={[0, -0.58, 0]} scale={[0.94, 0.88, 1]} castShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4EBD6" side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="matte" color="#F4EBD6" side={THREE.DoubleSide} />
               </mesh>
               {/* Crimson imperial pennon streaming from mainmast peak */}
               <InkBox size={[0.92, 0.18, 0.03]} position={[-0.42, 4.95, 0]} color="#C83E2B" castShadow={false} />
@@ -673,14 +682,14 @@ const SingleProp: React.FC<{
               {/* Mizzen-mast (Palo de Mesana) atop sterncastle with angled lateen yard & triangular lateen sail */}
               <mesh position={[-1.25, 2.95, 0]} castShadow>
                 <cylinderGeometry args={[0.045, 0.07, 2.15, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#4A2D18" />
+                <SurfaceMaterial kind="matte" color="#4A2D18" />
               </mesh>
               <mesh position={[-1.22, 3.1, 0.05]} rotation={[0, 0, 0.62]} castShadow>
                 <cylinderGeometry args={[0.03, 0.035, 1.95, 6]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#3D2412" />
+                <SurfaceMaterial kind="matte" color="#3D2412" />
               </mesh>
               <mesh geometry={galleonLateenGeo} position={[-1.25, 2.88, 0.06]} castShadow>
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4EBD6" side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="matte" color="#F4EBD6" side={THREE.DoubleSide} />
               </mesh>
 
               {/* Abaca standing rigging stays */}
@@ -695,10 +704,10 @@ const SingleProp: React.FC<{
               {/* Sculpted crimson anti-fouling keel & flared steel cargo hull with crisp ink outlines */}
               <Inked thickness={0.032}>
                 <mesh geometry={shipKeelGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#B91C1C" />
+                  <SurfaceMaterial kind="matte" color="#B91C1C" />
                 </mesh>
                 <mesh geometry={shipHullGeo} position={[0, 0.24, 0]} castShadow receiveShadow>
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#1E293B"} />
+                  <SurfaceMaterial kind="matte" color={c ?? "#1E293B"} />
                 </mesh>
               </Inked>
               {/* Raised forecastle bow mast & deck coaming */}
@@ -725,11 +734,11 @@ const SingleProp: React.FC<{
               <group position={[-1.34, 2.42, 0]} rotation={[0, 0, 0.14]}>
                 <mesh castShadow>
                   <cylinderGeometry args={[0.15, 0.2, 0.76, 12]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#DC2626" />
+                  <SurfaceMaterial kind="matte" color="#DC2626" />
                 </mesh>
                 <mesh position={[0, 0.28, 0]}>
                   <cylinderGeometry args={[0.155, 0.165, 0.18, 12]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#0F172A" />
+                  <SurfaceMaterial kind="matte" color="#0F172A" />
                 </mesh>
               </group>
             </group>
@@ -740,17 +749,17 @@ const SingleProp: React.FC<{
         {prop.type === "fishing-boat" && sampanGeo && (
           <group>
             <mesh geometry={sampanGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
-              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#7C4A22"} />
+              <SurfaceMaterial kind="matte" color={c ?? "#7C4A22"} />
             </mesh>
             {/* Arched woven bamboo canopy roof (half-cylinder) */}
             <mesh position={[-0.25, 0.58, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
               <cylinderGeometry args={[0.56, 0.56, 1.35, 14, 1, false, 0, Math.PI]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#D6B284" side={THREE.DoubleSide} />
+              <SurfaceMaterial kind="matte" color="#D6B284" side={THREE.DoubleSide} />
             </mesh>
             {/* Tapered wooden mast + yardarm */}
             <mesh position={[0.85, 1.25, 0]} castShadow>
               <cylinderGeometry args={[0.04, 0.06, 1.65, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#5C3A21" />
+              <SurfaceMaterial kind="matte" color="#5C3A21" />
             </mesh>
             <InkBox size={[0.06, 0.06, 0.95]} position={[0.85, 1.85, 0]} color="#5C3A21" />
           </group>
@@ -760,11 +769,11 @@ const SingleProp: React.FC<{
           <group>
             <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[2.2, 2.6, 0.7, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#4ADE80"} />
+              <SurfaceMaterial kind="matte" color={c ?? "#4ADE80"} />
             </mesh>
             <mesh position={[0, 1.05, 0]} castShadow>
               <coneGeometry args={[1.1, 1.2, 10]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#16A34A" />
+              <SurfaceMaterial kind="matte" color="#16A34A" />
             </mesh>
           </group>
         )}
@@ -775,15 +784,15 @@ const SingleProp: React.FC<{
             <InkBox size={[1.05, 0.32, 1.05]} position={[0, 0.16, 0]} color="#1E293B" />
             <InkBox size={[0.78, 0.14, 0.78]} position={[0, 0.39, 0]} color="#334155" />
             <mesh geometry={trophyGeo} position={[0, 0.46, 0]} castShadow>
-              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#FACC15"} />
+              <SurfaceMaterial kind="matte" color={c ?? "#FACC15"} />
             </mesh>
             <mesh position={[-0.5, 1.42, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
               <torusGeometry args={[0.24, 0.055, 8, 16, Math.PI]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#EAB308" />
+              <SurfaceMaterial kind="matte" color="#EAB308" />
             </mesh>
             <mesh position={[0.5, 1.42, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
               <torusGeometry args={[0.24, 0.055, 8, 16, Math.PI]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#EAB308" />
+              <SurfaceMaterial kind="matte" color="#EAB308" />
             </mesh>
           </group>
         )}
@@ -831,45 +840,45 @@ const SingleProp: React.FC<{
             {/* Flared root base + tapered trunk */}
             <mesh position={[0, 0.2, 0]} castShadow>
               <cylinderGeometry args={[0.26, 0.44, 0.42, 10]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#6B3A14" />
+              <SurfaceMaterial kind="matte" color="#6B3A14" />
             </mesh>
             <mesh position={[0, 1.05, 0]} castShadow>
               <cylinderGeometry args={[0.16, 0.27, 1.55, 10]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#78350F" />
+              <SurfaceMaterial kind="matte" color="#78350F" />
             </mesh>
             {/* Forked boughs reaching into the canopy */}
             <mesh position={[-0.3, 1.72, 0.04]} rotation={[0, 0, 0.52]} castShadow>
               <cylinderGeometry args={[0.08, 0.13, 0.85, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#78350F" />
+              <SurfaceMaterial kind="matte" color="#78350F" />
             </mesh>
             <mesh position={[0.32, 1.76, -0.05]} rotation={[0, 0, -0.48]} castShadow>
               <cylinderGeometry args={[0.08, 0.13, 0.82, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#78350F" />
+              <SurfaceMaterial kind="matte" color="#78350F" />
             </mesh>
             {/* Lush 7-lobe organic canopy with shadow base, mid canopy, and sunlit crown */}
             <mesh position={[-0.74, 2.15, 0.16]} scale={[1.12, 0.84, 0.96]} castShadow>
               <dodecahedronGeometry args={[0.66, 1]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#14532D" />
+              <SurfaceMaterial kind="matte" color="#14532D" />
             </mesh>
             <mesh position={[0.76, 2.2, -0.14]} scale={[1.1, 0.84, 0.96]} castShadow>
               <dodecahedronGeometry args={[0.68, 1]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#15803D" />
+              <SurfaceMaterial kind="matte" color="#15803D" />
             </mesh>
             <mesh position={[0.0, 2.48, 0.0]} scale={[1.18, 0.92, 1.05]} castShadow>
               <dodecahedronGeometry args={[0.88, 1]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#22C55E"} />
+              <SurfaceMaterial kind="matte" color={c ?? "#22C55E"} />
             </mesh>
             <mesh position={[-0.46, 2.74, -0.18]} scale={[1.05, 0.86, 0.95]} castShadow>
               <dodecahedronGeometry args={[0.62, 1]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#16A34A" />
+              <SurfaceMaterial kind="matte" color="#16A34A" />
             </mesh>
             <mesh position={[0.48, 2.78, 0.2]} scale={[1.05, 0.86, 0.95]} castShadow>
               <dodecahedronGeometry args={[0.6, 1]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#22C55E"} />
+              <SurfaceMaterial kind="matte" color={c ?? "#22C55E"} />
             </mesh>
             <mesh position={[0.06, 3.16, 0.06]} scale={[1.12, 0.78, 1.0]} castShadow>
               <dodecahedronGeometry args={[0.64, 1]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#4ADE80" />
+              <SurfaceMaterial kind="matte" color="#4ADE80" />
             </mesh>
           </group>
         )}
@@ -882,13 +891,13 @@ const SingleProp: React.FC<{
             {[-0.75, 0, 0.75].map((cx, i) => (
               <mesh key={i} position={[cx, 1.9, 0]} castShadow>
                 <cylinderGeometry args={[0.19, 0.22, 2.6, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+                <SurfaceMaterial kind="matte" color={c ?? "#F8FAFC"} />
               </mesh>
             ))}
             <InkBox size={[2.45, 0.32, 1.2]} position={[0, 3.36, 0]} color={c ?? "#F8FAFC"} />
             <mesh position={[0, 3.85, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
               <coneGeometry args={[1.6, 0.72, 4]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" />
+              <SurfaceMaterial kind="matte" color="#CBD5E1" />
             </mesh>
           </group>
         )}
@@ -899,43 +908,43 @@ const SingleProp: React.FC<{
             {/* Marina Bay stepped marble pedestal */}
             <mesh position={[0, 0.18, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[1.38, 1.52, 0.36, 20]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" />
+              <SurfaceMaterial kind="matte" color="#CBD5E1" />
             </mesh>
             <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[1.08, 1.24, 0.34, 20]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+              <SurfaceMaterial kind="matte" color="#E2E8F0" />
             </mesh>
             {/* Sculpted S-curve fish torso & forked tail */}
             <mesh geometry={merlionBodyGeo} position={[0, 0.64, 0]} castShadow receiveShadow>
-              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+              <SurfaceMaterial kind="matte" color={c ?? "#F8FAFC"} />
             </mesh>
             {/* Sculpted lion head & layered flowing mane */}
             <group position={[0.24, 3.22, 0]}>
               {/* Full sculpted lion mane collar framing the head & flowing down the nape */}
               <mesh position={[-0.14, -0.06, 0]} scale={[1.05, 1.18, 1.08]} castShadow>
                 <dodecahedronGeometry args={[0.62, 1]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+                <SurfaceMaterial kind="matte" color="#E2E8F0" />
               </mesh>
               <mesh position={[-0.24, -0.44, 0]} scale={[0.92, 0.95, 1.02]} castShadow>
                 <dodecahedronGeometry args={[0.52, 1]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+                <SurfaceMaterial kind="matte" color="#E2E8F0" />
               </mesh>
               {/* Head cranium */}
               <mesh position={[0.08, 0.04, 0]} castShadow>
                 <sphereGeometry args={[0.45, 16, 14]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+                <SurfaceMaterial kind="matte" color={c ?? "#F8FAFC"} />
               </mesh>
               {/* Rounded lion ears */}
               {[-0.26, 0.26].map((ez, i) => (
                 <mesh key={i} position={[0.04, 0.42, ez]} castShadow>
                   <sphereGeometry args={[0.12, 10, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+                  <SurfaceMaterial kind="matte" color={c ?? "#F8FAFC"} />
                 </mesh>
               ))}
               {/* Projecting lion snout */}
               <mesh position={[0.45, -0.04, 0]} castShadow>
                 <boxGeometry args={[0.42, 0.32, 0.38]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+                <SurfaceMaterial kind="matte" color={c ?? "#F8FAFC"} />
               </mesh>
               {/* Nose & open spouting mouth */}
               <mesh position={[0.67, 0.06, 0]}>
@@ -962,18 +971,18 @@ const SingleProp: React.FC<{
           <group position={[0, 1.6, 0]}>
             <mesh castShadow>
               <cylinderGeometry args={[0.45, 0.56, 2.35, 16]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#F8FAFC"} />
+              <SurfaceMaterial kind="matte" color={c ?? "#F8FAFC"} />
             </mesh>
             <mesh position={[0, 1.65, 0]} castShadow>
               <coneGeometry args={[0.45, 0.95, 16]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#EF4444" />
+              <SurfaceMaterial kind="matte" color="#EF4444" />
             </mesh>
             {[-0.58, 0.58].map((fx, i) => (
               <InkBox key={i} size={[0.38, 0.65, 0.08]} position={[fx, -0.85, 0]} rotation={[0, 0, fx > 0 ? -0.35 : 0.35]} color="#DC2626" />
             ))}
             <mesh position={[0, -1.45, 0]}>
               <coneGeometry args={[0.38, 0.7, 10]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#FACC15" emissive="#F97316" emissiveIntensity={0.9} />
+              <SurfaceMaterial kind="matte" color="#FACC15" emissive="#F97316" emissiveIntensity={0.9} />
             </mesh>
           </group>
         )}
@@ -1016,12 +1025,14 @@ const SingleProp: React.FC<{
         </group>
       )}
 
-      {/* Ground shadow ring (omitted for floating boats, airborne craft, bio/space/swimming props, and elevated tabletop props) */}
-      {!isBoat && !isAirborne && !isBio && !isSpace && (!isUnderwater || isSeabed) && !(prop.y && prop.y > 0.05) && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-          <circleGeometry args={[prop.type === "cash-stack" ? 0.55 : 1.15, 20]} />
-          <meshBasicMaterial color={INK} transparent opacity={0.14} depthWrite={false} />
-        </mesh>
+      {/* Grounded radial contact shadow (omitted for floating boats, airborne craft, bio/space/swimming props) */}
+      {!isBoat && !isAirborne && !isBio && !isSpace && (!isUnderwater || isSeabed) && (
+        <ContactShadow
+          width={prop.type === "cash-stack" ? 0.9 : 1.9}
+          depth={prop.type === "cash-stack" ? 0.9 : 1.9}
+          position={[0, 0.006, 0]}
+          opacity={prop.y && prop.y > 0.05 ? 0.32 : 0.42}
+        />
       )}
     </group>
   );
@@ -1033,10 +1044,18 @@ export const Props3D: React.FC<{
   fps: number;
   revealAt: number;
   era?: Scene3dSpec["era"];
-}> = ({ props, frame, fps, era }) => (
+  modelCatalog?: Record<string, { targetHeightM: number }>;
+}> = ({ props, frame, fps, era, modelCatalog }) => (
   <>
     {props.map((p, i) => (
-      <SingleProp key={`${p.type}-${i}`} prop={p} frame={frame} fps={fps} era={era} />
+      <SingleProp
+        key={`${p.type}-${i}`}
+        prop={p}
+        frame={frame}
+        fps={fps}
+        era={era}
+        targetHeightM={p.type === "model" && p.model ? modelCatalog?.[p.model]?.targetHeightM : undefined}
+      />
     ))}
   </>
 );

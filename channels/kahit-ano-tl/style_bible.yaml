@@ -142,6 +142,9 @@ render_flags: # CPU-only safety toggles
   bloom_strength: 0.06 # subtle; reduced so light never washes out readable signs/boards
   bloom_threshold: 0.97 # only real light sources bloom, never white cloth, flags or paper
   practical_glow: 0.18 # halo/beam/light-pool strength of practical lights (keeps boards legible)
+  shading_mode: pbr # "pbr" (stylized PBR diorama) or "toon" (legacy 3-band cel shading)
+  ink_outlines: subtle # "off", "subtle" (light creases, no heavy hulls), or "toon" (full silhouettes)
+  contact_shadows: true # lightweight radial contact shadows grounding furniture, props and characters
 
 export:
   video_codec: "h264"

@@ -108,7 +108,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | Facial expression | `ActorExpressionSchema` | `faceFor` and `emotionPhysics` in `remotion/lib/actor3d.ts`; script tags in `src/script/tags.ts` and `config/expressions.yaml` |
 | Face effect (sweat, tears) | `CharacterFxSchema` | `remotion/three/FaceFx3D.tsx` |
 | Clothing or held item | `CharacterAppearanceSchema` | `remotion/three/CharacterAppearanceLayers.tsx` |
-| Prop | `Prop3dSchema` | `remotion/three/Props3D.tsx`; its solid size in `PROP_FOOTPRINT` (`remotion/lib/obstacles3d.ts`) |
+| Prop | `Prop3dSchema` | `remotion/three/Props3D.tsx`; its solid size in `PROP_FOOTPRINT` (`remotion/lib/obstacles3d.ts`); local `.glb` models in `assets/models/catalog.json` (`src/assets/modelCatalog.ts`) |
 | Set-piece shape | `SET_PIECE_SHAPES` | `remotion/three/SetPieces.tsx` |
 | Furniture or dressing | `DRESSING_KINDS` | `remotion/three/dressing/index.tsx`; its size in `remotion/lib/dressing.ts` |
 | Animal | `ANIMAL_SPECIES`, `ANIMAL_BEHAVIORS` | look in `remotion/three/Animals3D.tsx`, movement in `remotion/lib/animal3d.ts` |
