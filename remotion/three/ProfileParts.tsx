@@ -1,6 +1,7 @@
 import React, { useContext, useMemo } from "react";
 import * as THREE from "three";
 import { HEAD_OUTLINES, outline, SIDE_FACE, SIDE_FACIAL_HAIR, SIDE_HATS, sideHair, sideTorso, type ProfileMode, type Pt } from "../lib/profileShapes";
+import { garmentMaterialProps, type GarmentFinish } from "../lib/clothing";
 import { Flat2DPart, INK, OUTLINE_PAD, OUTLINE_Z, ShadingContext, type TorsoVariant } from "./CharacterAppearanceLayers";
 
 /** An even-width ink line around an outline. */
@@ -25,8 +26,9 @@ function inkGeometry(pts: Pt[], pad: number): THREE.BufferGeometry {
 }
 
 /** A filled shape with a bold, even ink outline. `pts` must keep its identity between renders. */
-export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [number, number, number]; ink?: number; castShadow?: boolean }> = ({ pts, color, position = [0, 0, 0], ink = OUTLINE_PAD, castShadow = false }) => {
+export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [number, number, number]; ink?: number; castShadow?: boolean; finish?: GarmentFinish }> = ({ pts, color, position = [0, 0, 0], ink = OUTLINE_PAD, castShadow = false, finish }) => {
   const shading = useContext(ShadingContext);
+  const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
   const geo = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), [pts]);
   const inkGeo = useMemo(() => (ink > 0 ? inkGeometry(pts, ink) : null), [pts, ink]);
@@ -38,7 +40,7 @@ export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [numbe
         </mesh>
       )}
       <mesh geometry={geo} castShadow={castShadow}>
-        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} metalness={0.02} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={mat.roughness} metalness={mat.metalness} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
     </group>
   );
@@ -182,13 +184,23 @@ export function sideHat(style: string, color: string, trim: string, crest: strin
   }
 }
 
-/** Torso from the side, facing right. */
-export const SideTorsoPart: React.FC<{ torsoW: number; variant: TorsoVariant; color: string; rimColor: string; rimX: number }> = ({ torsoW, variant, color, rimColor, rimX }) => {
+/** Torso from the side, facing right, with directional back-edge core shadow and soft waist crease. */
+export const SideTorsoPart: React.FC<{ torsoW: number; variant: TorsoVariant; color: string; rimColor: string; rimX: number; finish?: GarmentFinish }> = ({ torsoW, variant, color, rimColor, rimX, finish }) => {
   const pts = useMemo(() => sideTorso(torsoW, variant), [torsoW, variant]);
+  const k = torsoW / 0.88;
   return (
     <>
       <OutlinePart pts={pts} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
-      <OutlinePart pts={pts} color={color} castShadow />
+      <OutlinePart pts={pts} color={color} castShadow finish={finish} />
+      {/* Subtle directional rear-flank core shadow + soft waist fabric fold */}
+      <mesh position={[-0.14 * k, -0.02, 0.002]} castShadow={false}>
+        <planeGeometry args={[0.14 * k, 0.88]} />
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.09} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0.02 * k, -0.18, 0.003]} rotation={[0, 0, -0.08]} castShadow={false}>
+        <planeGeometry args={[0.18 * k, 0.016]} />
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
     </>
   );
 };

@@ -15,6 +15,7 @@ import { OutlinePart, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, 
 import { clothSway } from "../lib/clothSway";
 import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
 import { hoseLimbPoints, type RibbonWidth } from "../lib/hoseLimb";
+import { footwearHemLayer, lowerGarmentScale, sleeveRenderConfig, upperGarmentFinish, type ClothingView, type SleeveRenderConfig } from "../lib/clothing";
 import { ribbonStripGeometry } from "./ribbonCache";
 import {
   DynamicAccessoriesLayer,
@@ -549,7 +550,7 @@ function makeCurvedMouthShape(w: number, curve: number, thickness: number): THRE
   return s;
 }
 
-/** Curved tapered limb: a flat ribbon along a Bézier centreline with joint crease, optional cuff, and ink ribbon behind it. */
+/** Curved tapered limb: a flat ribbon along a Bézier centreline with joint crease, optional cuff, sleeve split, shoulder blend, and ink ribbon behind it. */
 const HoseLimb: React.FC<{
   root: [number, number];
   upperRot: number;
@@ -560,9 +561,15 @@ const HoseLimb: React.FC<{
   color: string;
   z: number;
   cuffColor?: string;
-}> = ({ root, upperRot, lowerRot, upperLen, lowerLen, width, color, z, cuffColor }) => {
+  blendShoulder?: boolean;
+  sleeveSplit?: SleeveRenderConfig["split"];
+}> = ({ root, upperRot, lowerRot, upperLen, lowerLen, width, color, z, cuffColor, blendShoulder = false, sleeveSplit }) => {
   const shading = React.useContext(ShadingContext);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
+  const distalEmissive = useMemo(
+    () => (sleeveSplit ? new THREE.Color(sleeveSplit.distalColor).multiply(new THREE.Color(shading.tint)) : null),
+    [sleeveSplit, shading.tint],
+  );
   // Rebuild only when the pose changes by ≥0.01 rad.
   const r1 = Math.round(upperRot * 100) / 100;
   const r2 = Math.round(lowerRot * 100) / 100;
@@ -573,38 +580,81 @@ const HoseLimb: React.FC<{
   const inkKey = typeof inkW === "number" ? `${inkW}` : inkW.join("-");
   // Shared LRU-cached geometry (disposed on eviction) instead of a new, never-disposed one per pose.
   const key = `${root[0]},${root[1]},${r1},${r2},${upperLen},${lowerLen}`;
-  const pts = () => hoseLimbPoints(root, r1, r2, upperLen, lowerLen);
-  const fillGeo = ribbonStripGeometry(`${key},${wKey}`, pts, width);
+  const fullPts = useMemo(() => hoseLimbPoints(root, r1, r2, upperLen, lowerLen), [root[0], root[1], r1, r2, upperLen, lowerLen]);
+  const pts = () => fullPts;
   const inkGeo = ribbonStripGeometry(`${key},${inkKey}`, pts, inkW);
-  const showCrease = Math.abs(r2) > Math.PI / 4;
+  const startW = typeof width === "number" ? width : width[0];
   const midW = typeof width === "number" ? width : width[1];
   const endW = typeof width === "number" ? width : width[2];
+
+  const splitIdx = sleeveSplit ? Math.max(2, Math.min(fullPts.length - 2, Math.round((fullPts.length - 1) * sleeveSplit.splitAt))) : 0;
+  const splitW = sleeveSplit ? startW + (endW - startW) * sleeveSplit.splitAt : endW;
+  const proxGeo = sleeveSplit
+    ? ribbonStripGeometry(`${key},p${splitIdx},${wKey}`, () => fullPts.slice(0, splitIdx + 1), [startW, (startW + splitW) / 2, splitW])
+    : ribbonStripGeometry(`${key},${wKey}`, pts, width);
+  const distGeo = sleeveSplit
+    ? ribbonStripGeometry(`${key},d${splitIdx},${wKey}`, () => fullPts.slice(splitIdx), [splitW * 0.94, (splitW + endW) / 2, endW])
+    : null;
+
+  const showCrease = Math.abs(r2) > Math.PI / 4;
   const jointX = root[0] + upperLen * Math.sin(r1) * 0.92;
   const jointY = root[1] - upperLen * Math.cos(r1) * 0.92;
   const distalA = r1 + r2;
   const cuffX = root[0] + upperLen * Math.sin(r1) + (lowerLen - 0.04) * Math.sin(distalA);
   const cuffY = root[1] - upperLen * Math.cos(r1) - (lowerLen - 0.04) * Math.cos(distalA);
+  const splitPt = sleeveSplit ? fullPts[splitIdx]! : null;
+  const splitNext = sleeveSplit ? fullPts[Math.min(fullPts.length - 1, splitIdx + 1)]! : null;
+  const splitAngle = splitPt && splitNext ? Math.atan2(splitNext[0] - splitPt[0], -(splitNext[1] - splitPt[1])) : r1;
+
   return (
     <group position={[0, 0, z]}>
       <mesh geometry={inkGeo} position={[0, 0, -0.006]} castShadow={false}>
         <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
       </mesh>
-      <mesh geometry={fillGeo} castShadow>
-        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+      {distGeo && sleeveSplit && distalEmissive && (
+        <mesh geometry={distGeo} position={[0, 0, -0.001]} castShadow>
+          <meshStandardMaterial color={sleeveSplit.distalColor} emissive={distalEmissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+        </mesh>
+      )}
+      <mesh geometry={proxGeo} castShadow>
+        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.86} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
+      {blendShoulder && (
+        <Flat2DPart
+          w={startW * 1.12}
+          h={startW * 0.9}
+          r={startW * 0.45}
+          color={color}
+          outline={false}
+          castShadow={false}
+          position={[root[0], root[1], 0.002]}
+        />
+      )}
+      {splitPt && sleeveSplit && (
+        <Flat2DPart
+          w={splitW + 0.022}
+          h={sleeveSplit.bandHeight}
+          r={0.014}
+          color={sleeveSplit.bandColor}
+          outline={false}
+          castShadow={false}
+          position={[splitPt[0], splitPt[1], 0.004]}
+          rotationZ={splitAngle}
+        />
+      )}
       {showCrease && (
         <Flat2DPart
           w={midW * 0.62}
           h={0.016}
           r={0.008}
-          color={shadeHex(color, 0.72)}
+          color={shadeHex(sleeveSplit && sleeveSplit.splitAt < 0.5 ? sleeveSplit.distalColor : color, 0.72)}
           outline={false}
           castShadow={false}
           position={[jointX, jointY, 0.004]}
           rotationZ={r1 + r2 * 0.5}
         />
       )}
-      {cuffColor && (
+      {!sleeveSplit && cuffColor && (
         <Flat2DPart
           w={endW + 0.018}
           h={0.038}
@@ -1456,6 +1506,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const fwStyle = ap?.footwear?.style ?? "shoes";
   const shoeColor = fwStyle === "barefoot" ? skin : (ap?.footwear?.color ?? (isPapal ? "#9E1B24" : isRoyal ? "#5C2A18" : "#111827"));
   const hideLegsForDynamicLower = Boolean(ap?.lowerClothing && (ap.lowerClothing.style === "hakama" || ap.lowerClothing.style === "robe-skirt" || ap.lowerClothing.style === "sarong"));
+  const clothingView: ClothingView = profile.isBack ? "back" : profile.isSide ? "side" : profile.isThreeQuarter ? "three-quarter" : "front";
+  const upperFinish = ap?.upperClothing ? upperGarmentFinish(ap.upperClothing.style) : "fabric";
+  const sleeveCfg = sleeveRenderConfig(ap?.upperClothing?.sleeves, sleeveColor, skin, shadeHex(sleeveColor, 0.84));
+  const hemLayer = footwearHemLayer(fwStyle);
+  const strideAmt = state.moveMode === "walk" || state.moveMode === "sprint" ? Math.sin(state.stridePhase) * (state.moveMode === "sprint" ? 0.38 : 0.24) : 0;
+  const lowerScale = lowerGarmentScale(clothingView, bodySX, strideAmt);
 
   // Line of action: shear the torso so its top (y ≈ 1.03) shifts by lineOfAction × 0.6; shoulders and head ride along.
   const shearK = (pose.lineOfAction * 0.6) / 1.03;
@@ -1833,7 +1889,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             const legRootY = useSideKneelLegs ? sideKneel.hipY : 0.92;
             const foot = limbEnd([hx, legRootY], rot, knee, 0.42, 0.42);
             const hideLegsUnderRobe = isPapal || isClergy || (isSeated && isRoyal) || hideLegsForDynamicLower;
-            const shoeZ = isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : legZ + 0.012;
+            const shoeZ = isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : legZ + hemLayer.shoeZDelta;
             const isBackKneelShoe = useSideKneelLegs && legKey === sideKneel.backLeg;
             const footOffX = isBackKneelShoe ? sideKneelDir * 0.02 : profile.footDir === 0 ? 0 : profile.footDir * 0.042;
             const shoeFlipX = profile.footDir === -1 ? -1 : 1;
@@ -1848,11 +1904,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     upperRot={rot}
                     lowerRot={knee}
                     upperLen={0.42}
-                    lowerLen={0.42}
-                    width={[0.18, 0.145, 0.112]}
+                    lowerLen={0.42 + (trouserColor === skin ? 0 : hemLayer.legDrop)}
+                    width={hemLayer.tucked ? [0.18, 0.145, 0.1] : [0.18, 0.145, 0.118]}
                     color={trouserColor}
                     z={isSeated ? -0.02 : legZ}
-                    cuffColor={trouserColor === skin ? undefined : shadeHex(trouserColor, 0.82)}
+                    cuffColor={trouserColor === skin || hemLayer.tucked ? undefined : shadeHex(trouserColor, 0.82)}
                   />
                 )}
                 {profile.isBack ? (
@@ -1944,7 +2000,16 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         {ap?.lowerClothing && !isSeated && (
           <group position={[0, hipY, 0]} scale={[1, lowerGarmentScaleY, 1]}>
             <group position={[0, -0.92, 0]}>
-              <DynamicLowerClothingLayer lower={ap.lowerClothing} torsoW={body.torsoW * (profile.isSide ? 0.6 : bodySX)} isSeated={false} sway={sway} sideDir={profile.isSide ? flip : 0} />
+              <DynamicLowerClothingLayer
+                lower={ap.lowerClothing}
+                torsoW={body.torsoW}
+                isSeated={false}
+                sway={sway}
+                sideDir={profile.isSide ? flip : 0}
+                view={clothingView}
+                widthScale={lowerScale.widthScale}
+                strideFlare={lowerScale.strideFlare}
+              />
             </group>
           </group>
         )}
@@ -1958,10 +2023,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             lowerRot={elbowLRot}
             upperLen={0.34}
             lowerLen={0.38}
-            width={[0.165, 0.135, 0.105]}
-            color={sleeveColor}
+            width={sleeveCfg.widths}
+            color={sleeveCfg.proximalColor}
             z={profile.leftArmZ}
-            cuffColor={sleeveColor === skin ? undefined : shadeHex(sleeveColor, 0.84)}
+            cuffColor={sleeveCfg.cuffColor}
+            blendShoulder={sleeveCfg.blendShoulder}
+            sleeveSplit={sleeveCfg.split}
           />
           <group position={[leftShoulderX, shoulderY, profile.leftArmZ + 0.006]} rotation={[0, 0, armLRot]}>
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-arm" z={0.004} />
@@ -1998,9 +2065,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           <group position={[0, 0.5, 0]} scale={[torsoBreathX, torsoBreathY, 1]}>
             <group scale={[flip, 1, 1]}>
             {profile.isSide ? (
-              <SideTorsoPart torsoW={body.torsoW} variant={torsoVariant} color={outfit} rimColor={rim.color} rimX={rimX * flip} />
+              <SideTorsoPart torsoW={body.torsoW} variant={torsoVariant} color={outfit} rimColor={rim.color} rimX={rimX * flip} finish={upperFinish} />
             ) : (
-              <Torso2DPart torsoW={body.torsoW * bodySX} h={1.06} variant={torsoVariant} color={outfit} rimColor={rim.color} rimX={rimX * flip} />
+              <Torso2DPart torsoW={body.torsoW * bodySX} h={1.06} variant={torsoVariant} color={outfit} rimColor={rim.color} rimX={rimX * flip} finish={upperFinish} />
             )}
             <FitContext.Provider value={torsoFit}>
             {profile.showFrontTorsoDetails && (
@@ -2082,7 +2149,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 <Flat2DPart w={0.1} h={0.86} r={0.02} color="#E6B84C" outline={false} position={[0.02, -0.04, 0.015]} rotationZ={-0.32} />
               </>
             )}
-            {ap?.upperClothing && <DynamicUpperClothingLayer upper={ap.upperClothing} torsoW={body.torsoW} />}
+            {ap?.upperClothing && <DynamicUpperClothingLayer upper={ap.upperClothing} torsoW={body.torsoW} view={clothingView} skin={skin} />}
             {ap?.outerwear && (
               <group position={[0, pose.bodyLagY * 0.45, 0]} rotation={[0, 0, pose.headLagRot * 0.55 * flip]}>
                 <DynamicOuterwearLayer outerwear={ap.outerwear} torsoW={body.torsoW} view={profile.view} sway={sway * flip} />
@@ -2091,19 +2158,23 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {ap?.accessories && <DynamicAccessoriesLayer accessories={ap.accessories} torsoW={body.torsoW} view={profile.view} sway={sway * flip} />}
               </group>
             )}
-            {/* Back-of-garment upper yoke & collar seam when facing away from camera */}
+            {/* Back-of-garment upper clothing, outerwear & accessories when facing away from camera */}
             {profile.isBack && (
               <>
-                <Flat2DPart w={body.torsoW * 0.82} h={0.028} r={0.012} color={shadeHex(outfit, 0.72)} outline={false} castShadow={false} position={[0, 0.36, 0.014]} />
-                <Flat2DPart w={0.28} h={0.08} r={0.03} color={shadeHex(outfit, 0.84)} outline={false} castShadow={false} position={[0, 0.48, 0.026]} />
-                {ap?.upperClothing?.beltColor && (
-                  <Flat2DPart w={body.torsoW * 0.96} h={0.085} r={0.02} color={ap.upperClothing.beltColor} outline={false} castShadow={false} position={[0, -0.42, 0.015]} />
+                {ap?.upperClothing ? (
+                  <DynamicUpperClothingLayer upper={ap.upperClothing} torsoW={body.torsoW} view="back" skin={skin} />
+                ) : (
+                  <>
+                    <Flat2DPart w={body.torsoW * 0.82} h={0.028} r={0.012} color={shadeHex(outfit, 0.72)} outline={false} castShadow={false} position={[0, 0.36, 0.014]} />
+                    <Flat2DPart w={0.28} h={0.08} r={0.03} color={shadeHex(outfit, 0.84)} outline={false} castShadow={false} position={[0, 0.48, 0.026]} />
+                  </>
                 )}
-                {ap?.outerwear?.style === "cape" && (
+                {ap?.outerwear && (
                   <group position={[0, pose.bodyLagY * 0.45, 0]} rotation={[0, 0, pose.headLagRot * 0.55]}>
                     <DynamicOuterwearLayer outerwear={ap.outerwear} torsoW={body.torsoW} view="back" sway={sway} />
                   </group>
                 )}
+                {ap?.accessories && <DynamicAccessoriesLayer accessories={ap.accessories} torsoW={body.torsoW} view="back" sway={sway} />}
               </>
             )}
             </FitContext.Provider>
@@ -2141,10 +2212,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             lowerRot={elbowRRot}
             upperLen={0.34}
             lowerLen={0.38}
-            width={[0.165, 0.135, 0.105]}
-            color={sleeveColor}
+            width={sleeveCfg.widths}
+            color={sleeveCfg.proximalColor}
             z={profile.rightArmZ}
-            cuffColor={sleeveColor === skin ? undefined : shadeHex(sleeveColor, 0.84)}
+            cuffColor={sleeveCfg.cuffColor}
+            blendShoulder={sleeveCfg.blendShoulder}
+            sleeveSplit={sleeveCfg.split}
           />
           <group position={[rightShoulderX, shoulderY, profile.rightArmZ + 0.007]} rotation={[0, 0, armRRot]}>
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-arm" z={0.004} />

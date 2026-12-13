@@ -8,6 +8,7 @@ import type {
 import type { CharacterProfileView } from "../lib/actor3d";
 import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
 import { fitToTorso, FRONT_HAIR_OUTLINES, SIDE_CAPE, type Pt, type TorsoFit } from "../lib/profileShapes";
+import { beltBuckleWidth, garmentMaterialProps, upperGarmentFinish, type ClothingView, type GarmentFinish } from "../lib/clothing";
 import { OutlinePart, sideHat, SideHairPart, Smooth } from "./ProfileParts";
 import { getBadgeTexture } from "./sealTextures";
 
@@ -95,7 +96,7 @@ function makeTorsoShadowShape(torsoW: number, h = 1.06, variant: TorsoVariant = 
   return s;
 }
 
-/** Sculpted anatomical 2D torso with uniform ink outline, rim light, and curved directional cel shading. */
+/** Sculpted anatomical 2D torso with uniform ink outline, rim light, directional cel core-shadow, and subtle fabric folds. */
 export const Torso2DPart: React.FC<{
   torsoW: number;
   h?: number;
@@ -104,12 +105,15 @@ export const Torso2DPart: React.FC<{
   rimColor?: string;
   rimX?: number;
   castShadow?: boolean;
-}> = ({ torsoW, h = 1.06, variant = "athletic", color, rimColor, rimX = -0.04, castShadow = true }) => {
+  finish?: GarmentFinish;
+}> = ({ torsoW, h = 1.06, variant = "athletic", color, rimColor, rimX = -0.04, castShadow = true, finish }) => {
   const shading = React.useContext(ShadingContext);
+  const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
   const fillGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShape(torsoW, h, variant, 0), 20), [torsoW, h, variant]);
   const inkGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShape(torsoW, h, variant, OUTLINE_PAD), 20), [torsoW, h, variant]);
   const shadowGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShadowShape(torsoW, h, variant), 16), [torsoW, h, variant]);
+  const shadowSide = rimX > 0 ? -1 : 1;
 
   return (
     <group>
@@ -126,16 +130,29 @@ export const Torso2DPart: React.FC<{
           color={color}
           emissive={emissive}
           emissiveIntensity={shading.emissiveIntensity}
-          roughness={0.78}
-          metalness={0.02}
+          roughness={mat.roughness}
+          metalness={mat.metalness}
           side={THREE.DoubleSide}
           polygonOffset
           polygonOffsetFactor={-2}
           polygonOffsetUnits={-2}
         />
       </mesh>
-      {/* Curved anatomical right-edge cel shadow matching top-left key light */}
-      <mesh geometry={shadowGeo} position={[0, 0, 0.002]} castShadow={false}>
+      {/* Curved anatomical core shadow on the flank opposite the key light */}
+      <mesh geometry={shadowGeo} position={[0, 0, 0.002]} scale={[shadowSide, 1, 1]} castShadow={false}>
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.11} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Soft armpit & waist fabric fold creases */}
+      <mesh position={[-torsoW * 0.28, 0.16, 0.003]} rotation={[0, 0, 0.35]} castShadow={false}>
+        <planeGeometry args={[torsoW * 0.14, 0.014]} />
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.13} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[torsoW * 0.28, 0.16, 0.003]} rotation={[0, 0, -0.35]} castShadow={false}>
+        <planeGeometry args={[torsoW * 0.14, 0.014]} />
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.13} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, -0.22, 0.003]} rotation={[0, 0, 0.04]} castShadow={false}>
+        <planeGeometry args={[torsoW * 0.3, 0.014]} />
         <meshBasicMaterial color="#1D1D1F" transparent opacity={0.11} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
     </group>
@@ -180,7 +197,7 @@ const AtNeck: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   );
 };
 
-const FittedPart: React.FC<{ fit: TorsoFit; shape: THREE.Shape; x: number; y: number; z: number; rot: number; color: string; ink: number; castShadow: boolean }> = ({ fit, shape, x, y, z, rot, color, ink, castShadow }) => {
+const FittedPart: React.FC<{ fit: TorsoFit; shape: THREE.Shape; x: number; y: number; z: number; rot: number; color: string; ink: number; castShadow: boolean; finish?: GarmentFinish }> = ({ fit, shape, x, y, z, rot, color, ink, castShadow, finish }) => {
   const pts = useMemo(() => {
     const raw = shape.getPoints(6).map(p => new THREE.Vector2(p.x, p.y));
     const out: Pt[] = [];
@@ -196,7 +213,7 @@ const FittedPart: React.FC<{ fit: TorsoFit; shape: THREE.Shape; x: number; y: nu
     });
     return out;
   }, [fit, shape, x, y, rot]);
-  return <OutlinePart pts={pts} color={color} position={[0, 0, z]} ink={ink} castShadow={castShadow} />;
+  return <OutlinePart pts={pts} color={color} position={[0, 0, z]} ink={ink} castShadow={castShadow} finish={finish} />;
 };
 
 type Flat2DPartProps = {
@@ -209,6 +226,7 @@ type Flat2DPartProps = {
   outline?: boolean;
   outlinePad?: number;
   castShadow?: boolean;
+  finish?: GarmentFinish;
 };
 
 export const Flat2DPart: React.FC<Flat2DPartProps> = props => {
@@ -216,13 +234,14 @@ export const Flat2DPart: React.FC<Flat2DPartProps> = props => {
   return fit ? <FittedFlat fit={fit} {...props} /> : <PlainFlat {...props} />;
 };
 
-const FittedFlat: React.FC<Flat2DPartProps & { fit: TorsoFit }> = ({ fit, w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad = OUTLINE_PAD, castShadow = true }) => {
+const FittedFlat: React.FC<Flat2DPartProps & { fit: TorsoFit }> = ({ fit, w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad = OUTLINE_PAD, castShadow = true, finish }) => {
   const shape = useMemo(() => makeRoundedRectShape(w, h, r), [w, h, r]);
-  return <FittedPart fit={fit} shape={shape} x={position[0]} y={position[1]} z={position[2]} rot={rotationZ} color={color} ink={outline ? outlinePad : 0} castShadow={castShadow} />;
+  return <FittedPart fit={fit} shape={shape} x={position[0]} y={position[1]} z={position[2]} rot={rotationZ} color={color} ink={outline ? outlinePad : 0} castShadow={castShadow} finish={finish} />;
 };
 
-const PlainFlat: React.FC<Flat2DPartProps> = ({ w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad = OUTLINE_PAD, castShadow = true }) => {
+const PlainFlat: React.FC<Flat2DPartProps> = ({ w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad = OUTLINE_PAD, castShadow = true, finish }) => {
   const shading = React.useContext(ShadingContext);
+  const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
   const fillGeo = useMemo(() => new THREE.ShapeGeometry(makeRoundedRectShape(w, h, r)), [w, h, r]);
   const inkGeo = useMemo(
@@ -241,8 +260,8 @@ const PlainFlat: React.FC<Flat2DPartProps> = ({ w, h, r = 0.08, color, position 
           color={color}
           emissive={emissive}
           emissiveIntensity={shading.emissiveIntensity}
-          roughness={0.78}
-          metalness={0.02}
+          roughness={mat.roughness}
+          metalness={mat.metalness}
           side={THREE.DoubleSide}
           polygonOffset
           polygonOffsetFactor={-2}
@@ -262,17 +281,19 @@ type Shape2DPartProps = {
   outline?: boolean;
   outlineScale?: [number, number];
   castShadow?: boolean;
+  finish?: GarmentFinish;
 };
 
 export const Shape2DPart: React.FC<Shape2DPartProps> = props => {
   const fit = React.useContext(FitContext);
   if (!fit) return <PlainShape {...props} />;
-  const { shape, color, position = [0, 0, 0], rotationZ = 0, outline = true, castShadow = true } = props;
-  return <FittedPart fit={fit} shape={shape} x={position[0]} y={position[1]} z={position[2]} rot={rotationZ} color={color} ink={outline ? OUTLINE_PAD : 0} castShadow={castShadow} />;
+  const { shape, color, position = [0, 0, 0], rotationZ = 0, outline = true, castShadow = true, finish } = props;
+  return <FittedPart fit={fit} shape={shape} x={position[0]} y={position[1]} z={position[2]} rot={rotationZ} color={color} ink={outline ? OUTLINE_PAD : 0} castShadow={castShadow} finish={finish} />;
 };
 
-const PlainShape: React.FC<Shape2DPartProps> = ({ shape, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlineScale = [1.08, 1.12], castShadow = true }) => {
+const PlainShape: React.FC<Shape2DPartProps> = ({ shape, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlineScale = [1.08, 1.12], castShadow = true, finish }) => {
   const shading = React.useContext(ShadingContext);
+  const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
   const geo = useMemo(() => new THREE.ShapeGeometry(shape, 16), [shape]);
   return (
@@ -287,8 +308,8 @@ const PlainShape: React.FC<Shape2DPartProps> = ({ shape, color, position = [0, 0
           color={color}
           emissive={emissive}
           emissiveIntensity={shading.emissiveIntensity}
-          roughness={0.78}
-          metalness={0.02}
+          roughness={mat.roughness}
+          metalness={mat.metalness}
           side={THREE.DoubleSide}
           polygonOffset
           polygonOffsetFactor={-2}
@@ -1553,15 +1574,119 @@ const Cuirass2DPart: React.FC<{
 };
 
 /** Dynamic modular torso upper-clothing overlay (rendered inside torso group at [0, 0, 0.008]). */
+/** Sculpted notched jacket lapel polygon (dir = -1 left lapel, +1 right lapel). */
+function makeNotchedLapelShape(dir: -1 | 1, scaleX = 1): THREE.Shape {
+  const s = new THREE.Shape();
+  const sx = dir * scaleX;
+  s.moveTo(0, 0.24);
+  s.lineTo(sx * 0.12, 0.19);
+  s.lineTo(sx * 0.085, 0.09);
+  s.lineTo(sx * 0.13, 0.04);
+  s.lineTo(sx * 0.03, -0.2);
+  s.lineTo(0, -0.2);
+  s.closePath();
+  return s;
+}
+
+/** Sculpted arched Philippine terno / filipiniana butterfly sleeve silhouette. */
+function makeButterflySleeveShape(dir: -1 | 1): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.14);
+  s.quadraticCurveTo(dir * 0.16, 0.28, dir * 0.28, 0.14);
+  s.quadraticCurveTo(dir * 0.32, -0.02, dir * 0.22, -0.16);
+  s.quadraticCurveTo(dir * 0.1, -0.18, 0, -0.08);
+  s.closePath();
+  return s;
+}
+
+/** Curved U-chain shape for necklaces, pendants, and medallions. */
+function makeNecklaceChainShape(w = 0.34, drop = 0.12): THREE.Shape {
+  const s = new THREE.Shape();
+  const hw = w / 2;
+  const t = 0.018;
+  s.moveTo(-hw, 0.06);
+  s.quadraticCurveTo(0, -drop, hw, 0.06);
+  s.lineTo(hw - t * 0.6, 0.06 - t);
+  s.quadraticCurveTo(0, -drop + t, -hw + t * 0.6, 0.06 - t);
+  s.closePath();
+  return s;
+}
+
 export const DynamicUpperClothingLayer: React.FC<{
   upper: NonNullable<CharacterAppearanceSpec["upperClothing"]>;
   torsoW: number;
-}> = ({ upper, torsoW }) => {
-  const side = React.useContext(FitContext)?.mode === "side";
+  view?: ClothingView;
+  skin?: string;
+}> = ({ upper, torsoW, view = "front", skin }) => {
+  const fit = React.useContext(FitContext);
+  const effectiveView: ClothingView = view === "back" ? "back" : fit?.mode === "side" ? "side" : fit?.mode === "three-quarter" ? "three-quarter" : view;
+  const side = effectiveView === "side";
+  const isBack = effectiveView === "back";
+  const isThreeQuarter = effectiveView === "three-quarter";
   const ruff = useMemo(() => makeRuffCollarShape(), []);
+  const lapelL = useMemo(() => makeNotchedLapelShape(-1, 1), []);
+  const lapelR = useMemo(() => makeNotchedLapelShape(1, isThreeQuarter ? 0.62 : 1), [isThreeQuarter]);
+  const bflyL = useMemo(() => makeButterflySleeveShape(-1), []);
+  const bflyR = useMemo(() => makeButterflySleeveShape(1), []);
   const s = upper.style;
   const sec = upper.secondaryColor ?? "#D8D2C5";
   const trim = upper.trimColor ?? "#E6B84C";
+  const finish = upperGarmentFinish(s);
+  const buckleW = beltBuckleWidth(effectiveView);
+
+  if (isBack) {
+    return (
+      <group position={[0, 0, 0.012]}>
+        {/* Back collar wrap / yoke seam */}
+        <Flat2DPart w={torsoW * 0.8} h={0.024} r={0.01} color={INK} outline={false} castShadow={false} position={[0, 0.35, 0.002]} />
+        {s === "hoodie" && (
+          <>
+            {/* Draped hoodie hood resting over upper back */}
+            <Flat2DPart w={torsoW * 0.72} h={0.3} r={0.14} color={upper.color} finish="fabric" position={[0, 0.36, 0.008]} />
+            <Flat2DPart w={torsoW * 0.56} h={0.14} r={0.07} color={sec} outline={false} finish="fabric" position={[0, 0.32, 0.011]} />
+          </>
+        )}
+        {(s === "blazer" || s === "coat" || s === "uniform-jacket") && (
+          <>
+            {/* Center-back seam & lower tail vent */}
+            <Flat2DPart w={0.016} h={0.74} r={0.008} color={INK} outline={false} castShadow={false} position={[0, -0.02, 0.004]} />
+            <Flat2DPart w={0.04} h={0.22} r={0.01} color={INK} outline={false} castShadow={false} position={[0, -0.38, 0.005]} />
+            <Flat2DPart w={0.32} h={0.09} r={0.03} color={upper.color} finish={finish} position={[0, 0.47, 0.01]} />
+          </>
+        )}
+        {(s === "kimono" || s === "hanfu") && (
+          <>
+            {/* Wide rear obi sash + traditional knotted obi bow */}
+            <Flat2DPart w={torsoW * 0.96} h={0.18} r={0.03} color={upper.beltColor ?? trim} outline={false} finish="silk" position={[0, -0.34, 0.008]} />
+            <Flat2DPart w={0.34} h={0.22} r={0.06} color={upper.beltColor ?? trim} finish="silk" position={[0, -0.32, 0.014]} />
+            <Flat2DPart w={0.12} h={0.12} r={0.04} color={trim} outline={false} finish="silk" position={[0, -0.32, 0.018]} />
+          </>
+        )}
+        {s === "samurai-do" && (
+          <>
+            {([-0.26, -0.08, 0.1, 0.28] as const).map((py, idx) => (
+              <Flat2DPart key={idx} w={torsoW * 0.86} h={0.13} r={0.03} color={idx % 2 === 0 ? upper.color : sec} finish="metal" outlinePad={0.016} position={[0, py, 0.006]} />
+            ))}
+            <Flat2DPart w={0.07} h={0.76} r={0.02} color={trim} outline={false} position={[-0.2, 0.04, 0.012]} />
+            <Flat2DPart w={0.07} h={0.76} r={0.02} color={trim} outline={false} position={[0.2, 0.04, 0.012]} />
+          </>
+        )}
+        {s === "filipiniana" && (
+          <>
+            <Shape2DPart shape={bflyL} color={sec} finish="silk" position={[-torsoW * 0.44, 0.32, -0.004]} />
+            <Shape2DPart shape={bflyR} color={sec} finish="silk" position={[torsoW * 0.44, 0.32, -0.004]} />
+          </>
+        )}
+        {upper.beltColor && (
+          <>
+            <Flat2DPart w={torsoW * 0.96} h={0.1} r={0.025} color={upper.beltColor} outline={false} finish="leather" position={[0, -0.43, 0.008]} />
+            <Flat2DPart w={0.04} h={0.11} r={0.01} color={upper.color} outline={false} position={[-torsoW * 0.24, -0.43, 0.011]} />
+            <Flat2DPart w={0.04} h={0.11} r={0.01} color={upper.color} outline={false} position={[torsoW * 0.24, -0.43, 0.011]} />
+          </>
+        )}
+      </group>
+    );
+  }
 
   return (
     <group position={[0, 0, 0.008]}>
@@ -1576,36 +1701,50 @@ export const DynamicUpperClothingLayer: React.FC<{
               h={0.13}
               r={0.03}
               color={idx % 2 === 0 ? upper.color : sec}
+              finish="metal"
               outlinePad={0.016}
               position={[0, py, 0.005]}
             />
           ))}
           <Flat2DPart w={0.08} h={0.78} r={0.02} color={trim} outline={false} position={[-0.22, 0.04, 0.012]} />
-          <Flat2DPart w={0.08} h={0.78} r={0.02} color={trim} outline={false} position={[0.22, 0.04, 0.012]} />
+          {!side && <Flat2DPart w={0.08} h={0.78} r={0.02} color={trim} outline={false} position={[0.22, 0.04, 0.012]} />}
         </>
       )}
       {s === "doublet" && (
         <>
           {/* Renaissance Spanish/European buttoned doublet with slashed/gold trim */}
-          <Flat2DPart w={0.055} h={0.82} r={0.02} color={trim} outline={false} position={[0, 0.02, 0.006]} />
+          <Flat2DPart w={0.055} h={0.82} r={0.02} color={trim} outline={false} finish="silk" position={[0, 0.02, 0.006]} />
           {([0.28, 0.12, -0.04, -0.2] as const).map((by, idx) => (
-            <Flat2DPart key={idx} w={0.06} h={0.05} r={0.025} color={trim} outline={false} position={[0, by, 0.012]} />
+            <Flat2DPart key={idx} w={0.06} h={0.05} r={0.025} color={trim} outline={false} finish="metal" position={[0, by, 0.012]} />
           ))}
         </>
       )}
       {s === "baro" && (
         <>
           {/* Pre-colonial / traditional Filipino baro with woven chest panel */}
-          <Flat2DPart w={0.28} h={0.68} r={0.03} color={sec} outline={false} position={[0, 0.08, 0.005]} />
-          <Flat2DPart w={0.04} h={0.62} r={0.01} color={trim} outline={false} position={[-0.08, 0.08, 0.009]} />
-          <Flat2DPart w={0.04} h={0.62} r={0.01} color={trim} outline={false} position={[0.08, 0.08, 0.009]} />
+          <Flat2DPart w={0.28} h={0.68} r={0.03} color={sec} outline={false} finish="silk" position={[0, 0.08, 0.005]} />
+          <Flat2DPart w={0.04} h={0.62} r={0.01} color={trim} outline={false} finish="silk" position={[-0.08, 0.08, 0.009]} />
+          {!side && <Flat2DPart w={0.04} h={0.62} r={0.01} color={trim} outline={false} finish="silk" position={[0.08, 0.08, 0.009]} />}
         </>
       )}
       {(s === "coat" || s === "blazer" || s === "uniform-jacket") && (
         <>
-          <Flat2DPart w={0.22} h={0.48} r={0.04} color={sec} outline={false} position={[0, 0.22, 0.004]} />
-          <Flat2DPart w={0.08} h={0.4} r={0.02} color={trim} outline={false} position={[-0.14, 0.22, 0.008]} rotationZ={0.2} />
-          <Flat2DPart w={0.08} h={0.4} r={0.02} color={trim} outline={false} position={[0.14, 0.22, 0.008]} rotationZ={-0.2} />
+          {/* Inner shirt V-opening */}
+          <Flat2DPart w={side ? 0.14 : 0.22} h={0.48} r={0.04} color={sec} outline={false} finish="fabric" position={[0, 0.22, 0.004]} />
+          {/* Sculpted notched lapels + subtle under-lapel shadow (single leading lapel in side view) */}
+          {side ? (
+            <>
+              <Shape2DPart shape={lapelR} color={INK} outline={false} castShadow={false} position={[0.01, 0.22, 0.006]} />
+              <Shape2DPart shape={lapelR} color={trim} outline={false} castShadow={false} finish={finish} position={[0, 0.23, 0.009]} />
+            </>
+          ) : (
+            <>
+              <Shape2DPart shape={lapelL} color={INK} outline={false} castShadow={false} position={[-0.08, 0.21, 0.006]} />
+              <Shape2DPart shape={lapelL} color={trim} outline={false} castShadow={false} finish={finish} position={[-0.07, 0.22, 0.009]} />
+              <Shape2DPart shape={lapelR} color={INK} outline={false} castShadow={false} position={[0.08, 0.21, 0.006]} />
+              <Shape2DPart shape={lapelR} color={trim} outline={false} castShadow={false} finish={finish} position={[0.07, 0.22, 0.009]} />
+            </>
+          )}
         </>
       )}
       {s === "vest" && (
@@ -1642,8 +1781,8 @@ export const DynamicUpperClothingLayer: React.FC<{
       )}
       {s === "tunic" && (
         <>
-          {/* Woven tunic neckline split + embroidered hem trim */}
-          <Flat2DPart w={0.16} h={0.14} r={0.04} color={sec} outline={false} position={[0, 0.4, 0.005]} />
+          {/* Woven tunic true-skin neckline split + embroidered hem trim */}
+          <Flat2DPart w={0.16} h={0.14} r={0.05} color={skin ?? sec} outline={false} position={[0, 0.41, 0.005]} />
           <Flat2DPart w={0.045} h={0.22} r={0.015} color={trim} outline={false} position={[0, 0.28, 0.007]} />
           <Flat2DPart w={torsoW * 0.92} h={0.06} r={0.015} color={trim} outline={false} position={[0, -0.46, 0.006]} />
         </>
@@ -1659,36 +1798,36 @@ export const DynamicUpperClothingLayer: React.FC<{
       )}
       {s === "blouse" && (
         <>
-          {/* Soft rounded scoop/V neckline + delicate placket & collar trim */}
-          <Flat2DPart w={0.24} h={0.14} r={0.07} color={sec} outline={false} position={[0, 0.39, 0.006]} />
+          {/* Soft rounded scoop/V true-skin neckline + delicate placket & collar trim */}
+          <Flat2DPart w={0.24} h={0.14} r={0.07} color={skin ?? sec} outline={false} position={[0, 0.4, 0.006]} />
           <Flat2DPart w={0.035} h={0.68} r={0.015} color={trim} outline={false} position={[0, -0.02, 0.006]} />
           <Flat2DPart w={torsoW * 0.92} h={0.045} r={0.015} color={trim} outline={false} position={[0, -0.44, 0.008]} />
         </>
       )}
       {s === "dress" && (
         <>
-          {/* Seamless bodice + scoop neckline + waist sash accent */}
-          <Flat2DPart w={0.26} h={0.15} r={0.075} color={sec} outline={false} position={[0, 0.38, 0.006]} />
-          <Flat2DPart w={torsoW * 0.96} h={0.1} r={0.03} color={upper.beltColor ?? trim} outline={false} position={[0, -0.34, 0.01]} />
-          <Flat2DPart w={0.12} h={0.08} r={0.04} color={sec} outline={false} position={[0, -0.34, 0.014]} />
+          {/* Seamless bodice + true-skin scoop neckline + waist sash accent */}
+          <Flat2DPart w={0.26} h={0.15} r={0.075} color={skin ?? sec} outline={false} position={[0, 0.39, 0.006]} />
+          <Flat2DPart w={torsoW * 0.96} h={0.1} r={0.03} color={upper.beltColor ?? trim} outline={false} finish="silk" position={[0, -0.34, 0.01]} />
+          <Flat2DPart w={0.12} h={0.08} r={0.04} color={sec} outline={false} finish="silk" position={[0, -0.34, 0.014]} />
         </>
       )}
       {s === "filipiniana" && (
         <>
-          {/* Iconic Philippine butterfly-sleeve terno / baro't saya */}
+          {/* Iconic Philippine sculpted arched butterfly-sleeve terno / baro't saya */}
           {side ? (
-            <Flat2DPart w={0.34} h={0.34} r={0.12} color={sec} position={[-torsoW * 0.32, 0.34, 0.014]} />
+            <Shape2DPart shape={bflyR} color={sec} finish="silk" position={[-torsoW * 0.24, 0.34, 0.014]} />
           ) : (
             <>
-              <Flat2DPart w={0.26} h={0.34} r={0.12} color={sec} position={[-(torsoW * 0.56), 0.34, -0.008]} rotationZ={0.38} />
-              <Flat2DPart w={0.26} h={0.34} r={0.12} color={sec} position={[torsoW * 0.56, 0.34, -0.008]} rotationZ={-0.38} />
+              <Shape2DPart shape={bflyL} color={sec} finish="silk" position={[-torsoW * 0.44, 0.32, -0.008]} />
+              <Shape2DPart shape={bflyR} color={sec} finish="silk" position={[torsoW * 0.44, 0.32, -0.008]} />
             </>
           )}
           {/* Decorative pañuelo / embroidered chest panel */}
-          <Flat2DPart w={0.34} h={0.28} r={0.08} color={sec} outline={false} position={[0, 0.24, 0.006]} />
-          <Flat2DPart w={0.22} h={0.045} r={0.015} color={trim} outline={false} position={[0, 0.26, 0.01]} />
-          <Flat2DPart w={0.16} h={0.04} r={0.015} color={trim} outline={false} position={[0, 0.16, 0.01]} />
-          <Flat2DPart w={torsoW * 0.94} h={0.07} r={0.02} color={upper.beltColor ?? trim} outline={false} position={[0, -0.38, 0.01]} />
+          <Flat2DPart w={0.34} h={0.28} r={0.08} color={sec} outline={false} finish="silk" position={[0, 0.24, 0.006]} />
+          <Flat2DPart w={0.22} h={0.045} r={0.015} color={trim} outline={false} finish="silk" position={[0, 0.26, 0.01]} />
+          <Flat2DPart w={0.16} h={0.04} r={0.015} color={trim} outline={false} finish="silk" position={[0, 0.16, 0.01]} />
+          <Flat2DPart w={torsoW * 0.94} h={0.07} r={0.02} color={upper.beltColor ?? trim} outline={false} finish="silk" position={[0, -0.38, 0.01]} />
         </>
       )}
 
@@ -1707,21 +1846,24 @@ export const DynamicUpperClothingLayer: React.FC<{
       {upper.collar === "y-wrap" && (
         <>
           <Flat2DPart w={0.09} h={0.44} r={0.02} color={trim} outline={false} position={[-0.08, 0.3, 0.022]} rotationZ={0.44} />
-          <Flat2DPart w={0.09} h={0.42} r={0.02} color={sec} outline={false} position={[0.08, 0.3, 0.02]} rotationZ={-0.44} />
+          {!side && <Flat2DPart w={0.09} h={0.42} r={0.02} color={sec} outline={false} position={[0.08, 0.3, 0.02]} rotationZ={-0.44} />}
         </>
       )}
       {upper.collar === "lapel" && (
         <>
-          <Flat2DPart w={0.16} h={0.1} r={0.02} color={sec} outline={false} position={[-0.12, 0.42, 0.02]} rotationZ={-0.28} />
-          <Flat2DPart w={0.16} h={0.1} r={0.02} color={sec} outline={false} position={[0.12, 0.42, 0.02]} rotationZ={0.28} />
+          <Flat2DPart w={0.16} h={0.1} r={0.02} color={sec} outline={false} position={[side ? 0.08 : -0.12, 0.42, 0.02]} rotationZ={side ? 0.24 : -0.28} />
+          {!side && <Flat2DPart w={0.16} h={0.1} r={0.02} color={sec} outline={false} position={[0.12, 0.42, 0.02]} rotationZ={0.28} />}
         </>
       )}
 
-      {/* Belt */}
+      {/* Belt + under-belt shadow + profile-aware buckle */}
       {upper.beltColor && (
         <>
-          <Flat2DPart w={torsoW * 0.96} h={0.1} r={0.025} color={upper.beltColor} outline={false} position={[0, -0.43, 0.01]} />
-          <Flat2DPart w={0.12} h={0.08} r={0.02} color={trim} outline={false} position={[0, -0.43, 0.014]} />
+          <Flat2DPart w={torsoW * 0.96} h={0.03} r={0.01} color={INK} outline={false} castShadow={false} position={[0, -0.48, 0.008]} />
+          <Flat2DPart w={torsoW * 0.96} h={0.1} r={0.025} color={upper.beltColor} outline={false} finish="leather" position={[0, -0.43, 0.01]} />
+          {buckleW > 0 && (
+            <Flat2DPart w={buckleW} h={0.08} r={0.02} color={trim} outline={false} finish="metal" position={[0, -0.43, 0.014]} />
+          )}
         </>
       )}
     </group>
@@ -1813,29 +1955,38 @@ export const DynamicOuterwearLayer: React.FC<{
         </FitContext.Provider>
       )}
       {s === "sash" && (
-        <Flat2DPart w={0.12} h={0.96} r={0.03} color={col} outline={false} position={[0.02, 0, 0.033]} rotationZ={-0.36} />
+        <Flat2DPart w={0.12} h={0.96} r={0.03} color={col} outline={false} finish="silk" position={[view === "back" ? -0.02 : 0.02, 0, view === "back" ? 0.018 : 0.033]} rotationZ={view === "back" ? 0.36 : -0.36} />
       )}
       {s === "bandolier" && (
         <>
-          <Flat2DPart w={0.11} h={0.96} r={0.025} color={col} outline={false} position={[-0.02, 0, 0.033]} rotationZ={0.38} />
-          {([-0.22, -0.04, 0.14] as const).map((py, idx) => (
-            <Flat2DPart key={idx} w={0.07} h={0.1} r={0.02} color={trim} outline={false} position={[py * 0.35, py, 0.035]} />
+          <Flat2DPart w={0.11} h={0.96} r={0.025} color={col} outline={false} finish="leather" position={[view === "back" ? 0.02 : -0.02, 0, view === "back" ? 0.018 : 0.033]} rotationZ={view === "back" ? -0.38 : 0.38} />
+          {view !== "back" && ([-0.22, -0.04, 0.14] as const).map((py, idx) => (
+            <Flat2DPart key={idx} w={0.07} h={0.1} r={0.02} color={trim} outline={false} finish="metal" position={[py * 0.35, py, 0.035]} />
           ))}
         </>
       )}
       {s === "shoulder-mantle" && (
         <>
-          <Flat2DPart w={torsoW * 1.06} h={0.28} r={0.09} color={col} position={[0, 0.36, 0.034]} />
-          <Flat2DPart w={0.12} h={0.12} r={0.06} color={trim} outline={false} position={[0, 0.34, 0.037]} />
+          <Flat2DPart w={torsoW * 1.06} h={0.28} r={0.09} color={col} finish="fabric" position={[0, 0.36, view === "back" ? 0.02 : 0.034]} />
+          {view !== "back" && <Flat2DPart w={0.12} h={0.12} r={0.06} color={trim} outline={false} finish="metal" position={[0, 0.34, 0.037]} />}
         </>
       )}
       {s === "pauldron" && (
         <>
-          <Flat2DPart w={0.28} h={0.22} r={0.09} color={col} position={[side ? -torsoW * 0.32 : -torsoW * 0.48, 0.34, 0.034]} rotationZ={side ? 0 : 0.2} />
-          {!side && <Flat2DPart w={0.28} h={0.22} r={0.09} color={col} position={[torsoW * 0.48, 0.34, 0.034]} rotationZ={-0.2} />}
+          <Flat2DPart w={0.28} h={0.22} r={0.09} color={col} finish="metal" position={[side ? -torsoW * 0.32 : -torsoW * 0.48, 0.34, view === "back" ? 0.02 : 0.034]} rotationZ={side ? 0 : 0.2} />
+          {!side && <Flat2DPart w={0.28} h={0.22} r={0.09} color={col} finish="metal" position={[torsoW * 0.48, 0.34, view === "back" ? 0.02 : 0.034]} rotationZ={-0.2} />}
         </>
       )}
-      {s === "apron" && (
+      {s === "apron" && view === "back" && (
+        <>
+          {/* Crossed rear apron straps + tied waist bow */}
+          <Flat2DPart w={0.06} h={0.54} r={0.02} color={col} outline={false} position={[0, 0.14, 0.018]} rotationZ={0.52} />
+          <Flat2DPart w={0.06} h={0.54} r={0.02} color={col} outline={false} position={[0, 0.14, 0.019]} rotationZ={-0.52} />
+          <Flat2DPart w={torsoW * 0.88} h={0.065} r={0.02} color={trim} outline={false} position={[0, -0.14, 0.02]} />
+          <Flat2DPart w={0.18} h={0.11} r={0.04} color={trim} position={[0, -0.15, 0.022]} />
+        </>
+      )}
+      {s === "apron" && view !== "back" && (
         <>
           {/* Shoulder straps */}
           <Flat2DPart w={0.065} h={0.26} r={0.02} color={col} position={[-torsoW * 0.22, 0.26, 0.025]} />
@@ -1875,8 +2026,15 @@ const LowerClothing: React.FC<{
   isSeated: boolean;
   /** Seen from the side: which way the character faces, so the front of the garment sits on that side. */
   sideDir?: -1 | 0 | 1;
-}> = ({ lower, torsoW, isSeated, sideDir = 0 }) => {
-  const frontX = sideDir * torsoW * 0.26;
+  view?: ClothingView;
+  widthScale?: number;
+  strideFlare?: number;
+}> = ({ lower, torsoW, isSeated, sideDir = 0, view = "front", widthScale = 1, strideFlare = 0 }) => {
+  const isBack = view === "back";
+  const isSide = view === "side";
+  const effW = torsoW * widthScale;
+  const flare = 1 + strideFlare;
+  const frontX = isBack ? 0 : sideDir * effW * 0.26;
   const s = lower.style;
   const trim = lower.trimColor ?? "#E6B84C";
   const garmentH = isSeated ? 0.64 : 0.62;
@@ -1884,8 +2042,8 @@ const LowerClothing: React.FC<{
   const hakamaShape = useMemo(() => {
     const sh = new THREE.Shape();
     const hh = garmentH / 2;
-    const topHalf = torsoW * 0.44;
-    const botHalf = torsoW * 0.64;
+    const topHalf = effW * 0.44;
+    const botHalf = effW * 0.64 * flare;
     sh.moveTo(-topHalf, hh);
     sh.lineTo(topHalf, hh);
     sh.lineTo(botHalf, -hh);
@@ -1895,45 +2053,45 @@ const LowerClothing: React.FC<{
     sh.lineTo(-botHalf, -hh);
     sh.closePath();
     return sh;
-  }, [torsoW, garmentH]);
+  }, [effW, garmentH, flare]);
 
   const robeTrapezoid = useMemo(
-    () => makeTrapezoidShape(torsoW * 0.86, torsoW * 1.16, garmentH),
-    [torsoW, garmentH],
+    () => makeTrapezoidShape(effW * 0.86, effW * 1.16 * flare, garmentH),
+    [effW, garmentH, flare],
   );
 
   const sarongTrapezoid = useMemo(
-    () => makeTrapezoidShape(torsoW * 0.88, torsoW * 1.06, garmentH),
-    [torsoW, garmentH],
+    () => makeTrapezoidShape(effW * 0.88, effW * 1.06 * flare, garmentH),
+    [effW, garmentH, flare],
   );
 
-  // 16th-century Filipino warrior woven loincloth (bahag): wrapped hip band + tapered trapezoid front flap between bare legs
+  // 16th-century Filipino warrior woven loincloth (bahag): wrapped hip band + tapered trapezoid front/rear flaps
   const bahagWaistShape = useMemo(
-    () => makeTrapezoidShape(torsoW * 0.88, torsoW * 0.94, 0.16),
-    [torsoW],
+    () => makeTrapezoidShape(effW * 0.88, effW * 0.94, 0.16),
+    [effW],
   );
   const bahagFlapShape = useMemo(
-    () => makeTrapezoidShape(torsoW * 0.46, torsoW * 0.3, isSeated ? 0.42 : 0.48),
-    [torsoW, isSeated],
+    () => makeTrapezoidShape(effW * 0.46, effW * 0.3, isSeated ? 0.42 : 0.48),
+    [effW, isSeated],
   );
 
   const tassetShape = useMemo(
-    () => makeTrapezoidShape(torsoW * 0.38, torsoW * 0.5, 0.34),
-    [torsoW],
+    () => makeTrapezoidShape(effW * 0.38, effW * 0.5, 0.34),
+    [effW],
   );
 
   if (s === "hakama") {
     return (
       <group position={[0, 0.58, isSeated ? 0.0 : -0.02]}>
         {/* Flared A-line trapezoid pleated hakama with divided center hem */}
-        <Shape2DPart shape={hakamaShape} color={lower.color} outlineScale={[1.07, 1.1]} />
+        <Shape2DPart shape={hakamaShape} color={lower.color} finish="fabric" outlineScale={[1.07, 1.1]} />
         {/* Center division seam + angled vertical pleats (hida) */}
         <Flat2DPart w={0.028} h={garmentH * 0.84} r={0.01} color={INK} outline={false} position={[0, 0.03, 0.01]} />
-        <Flat2DPart w={0.02} h={garmentH * 0.84} r={0.008} color={INK} outline={false} position={[-torsoW * 0.24, 0, 0.01]} rotationZ={-0.13} />
-        <Flat2DPart w={0.02} h={garmentH * 0.84} r={0.008} color={INK} outline={false} position={[torsoW * 0.24, 0, 0.01]} rotationZ={0.13} />
+        <Flat2DPart w={0.02} h={garmentH * 0.84} r={0.008} color={INK} outline={false} position={[-effW * 0.24, 0, 0.01]} rotationZ={-0.13} />
+        <Flat2DPart w={0.02} h={garmentH * 0.84} r={0.008} color={INK} outline={false} position={[effW * 0.24, 0, 0.01]} rotationZ={0.13} />
         {/* Trim bands along left & right flared hems */}
-        <Flat2DPart w={torsoW * 0.52} h={0.048} r={0.015} color={trim} outline={false} position={[-torsoW * 0.31, -garmentH / 2 + 0.055, 0.012]} />
-        <Flat2DPart w={torsoW * 0.52} h={0.048} r={0.015} color={trim} outline={false} position={[torsoW * 0.31, -garmentH / 2 + 0.055, 0.012]} />
+        <Flat2DPart w={effW * 0.52 * flare} h={0.048} r={0.015} color={trim} outline={false} position={[-effW * 0.31, -garmentH / 2 + 0.055, 0.012]} />
+        <Flat2DPart w={effW * 0.52 * flare} h={0.048} r={0.015} color={trim} outline={false} position={[effW * 0.31, -garmentH / 2 + 0.055, 0.012]} />
       </group>
     );
   }
@@ -1941,97 +2099,125 @@ const LowerClothing: React.FC<{
     const flapH = isSeated ? 0.42 : 0.48;
     return (
       <group position={[0, 0.86, isSeated ? 0.012 : -0.004]}>
-        {/* Woven waist wrap band (top edge tucked cleanly behind torso waist at y=0.89 so zero gap) */}
-        <Shape2DPart shape={bahagWaistShape} color={lower.color} outlineScale={[1.08, 1.18]} />
-        <Flat2DPart w={torsoW * 0.86} h={0.035} r={0.01} color={trim} outline={false} position={[0, 0.02, 0.01]} />
-        {/* Tapered trapezoid front woven apron flap hanging cleanly between bare legs */}
-        <group position={[frontX, -0.05 - flapH / 2, 0.008]}>
-          <Shape2DPart shape={bahagFlapShape} color={lower.color} outlineScale={[1.1, 1.09]} />
-          <Flat2DPart w={torsoW * 0.32} h={0.045} r={0.012} color={trim} outline={false} position={[0, -flapH / 2 + 0.08, 0.01]} />
-          <Flat2DPart w={torsoW * 0.29} h={0.024} r={0.008} color="#F7F4EC" outline={false} position={[0, -flapH / 2 + 0.14, 0.01]} />
-        </group>
+        {/* Woven waist wrap band */}
+        <Shape2DPart shape={bahagWaistShape} color={lower.color} finish="fabric" outlineScale={[1.08, 1.18]} />
+        <Flat2DPart w={effW * 0.86} h={0.035} r={0.01} color={trim} outline={false} position={[0, 0.02, 0.01]} />
+        {/* Front flap (front, 3/4, side) */}
+        {!isBack && (
+          <group position={[frontX, -0.05 - flapH / 2, 0.008]}>
+            <Shape2DPart shape={bahagFlapShape} color={lower.color} finish="fabric" outlineScale={[1.1, 1.09]} />
+            <Flat2DPart w={effW * 0.32} h={0.045} r={0.012} color={trim} outline={false} position={[0, -flapH / 2 + 0.08, 0.01]} />
+            <Flat2DPart w={effW * 0.29} h={0.024} r={0.008} color="#F7F4EC" outline={false} position={[0, -flapH / 2 + 0.14, 0.01]} />
+          </group>
+        )}
+        {/* Rear hanging flap (side and back views) */}
+        {(isBack || isSide) && (
+          <group position={[isSide ? -frontX : 0, -0.05 - flapH / 2, isBack ? 0.008 : -0.006]}>
+            <Shape2DPart shape={bahagFlapShape} color={lower.color} finish="fabric" outlineScale={[1.1, 1.09]} />
+            <Flat2DPart w={effW * 0.32} h={0.045} r={0.012} color={trim} outline={false} position={[0, -flapH / 2 + 0.08, 0.01]} />
+          </group>
+        )}
       </group>
     );
   }
   if (s === "robe-skirt") {
     return (
       <group position={[0, 0.58, isSeated ? 0.0 : -0.02]}>
-        <Shape2DPart shape={robeTrapezoid} color={lower.color} outlineScale={[1.07, 1.1]} />
-        <Flat2DPart w={0.018} h={garmentH * 0.82} r={0.008} color={INK} outline={false} position={[-torsoW * 0.2, 0, 0.01]} rotationZ={-0.1} />
-        <Flat2DPart w={0.018} h={garmentH * 0.82} r={0.008} color={INK} outline={false} position={[torsoW * 0.2, 0, 0.01]} rotationZ={0.1} />
-        <Flat2DPart w={torsoW * 1.04} h={0.052} r={0.015} color={trim} outline={false} position={[0, -garmentH / 2 + 0.055, 0.012]} />
+        <Shape2DPart shape={robeTrapezoid} color={lower.color} finish="fabric" outlineScale={[1.07, 1.1]} />
+        <Flat2DPart w={0.018} h={garmentH * 0.82} r={0.008} color={INK} outline={false} position={[-effW * 0.2, 0, 0.01]} rotationZ={-0.1} />
+        <Flat2DPart w={0.018} h={garmentH * 0.82} r={0.008} color={INK} outline={false} position={[effW * 0.2, 0, 0.01]} rotationZ={0.1} />
+        <Flat2DPart w={effW * 1.04 * flare} h={0.052} r={0.015} color={trim} outline={false} position={[0, -garmentH / 2 + 0.055, 0.012]} />
       </group>
     );
   }
   if (s === "sarong") {
     return (
       <group position={[0, 0.58, isSeated ? 0.0 : -0.02]}>
-        <Shape2DPart shape={sarongTrapezoid} color={lower.color} outlineScale={[1.07, 1.1]} />
+        <Shape2DPart shape={sarongTrapezoid} color={lower.color} finish="silk" outlineScale={[1.07, 1.1]} />
         {/* Diagonal wrap overlap fold */}
-        <Flat2DPart w={0.022} h={garmentH * 0.86} r={0.008} color={INK} outline={false} position={[torsoW * 0.12, 0, 0.01]} rotationZ={0.08} />
-        <Flat2DPart w={torsoW * 0.96} h={0.052} r={0.015} color={trim} outline={false} position={[0, -garmentH / 2 + 0.055, 0.012]} />
+        <Flat2DPart w={0.022} h={garmentH * 0.86} r={0.008} color={INK} outline={false} position={[effW * 0.12, 0, 0.01]} rotationZ={0.08} />
+        <Flat2DPart w={effW * 0.96 * flare} h={0.052} r={0.015} color={trim} outline={false} position={[0, -garmentH / 2 + 0.055, 0.012]} />
       </group>
     );
   }
   if (s === "skirt") {
     // Knee-length flared A-line / pleated skirt leaving lower legs and shoes visible below
     const skirtH = isSeated ? 0.42 : 0.48;
-    const skirtShape = makeTrapezoidShape(torsoW * 0.92, torsoW * 1.16, skirtH);
+    const skirtShape = makeTrapezoidShape(effW * 0.92, effW * 1.16 * flare, skirtH);
     return (
       <group position={[0, 0.68, isSeated ? 0.006 : -0.014]}>
-        <Shape2DPart shape={skirtShape} color={lower.color} outlineScale={[1.07, 1.1]} />
-        <Flat2DPart w={0.016} h={skirtH * 0.72} r={0.008} color={INK} outline={false} position={[-torsoW * 0.2, -0.02, 0.01]} rotationZ={-0.12} />
-        <Flat2DPart w={0.016} h={skirtH * 0.72} r={0.008} color={INK} outline={false} position={[torsoW * 0.2, -0.02, 0.01]} rotationZ={0.12} />
-        <Flat2DPart w={torsoW * 1.06} h={0.044} r={0.015} color={trim} outline={false} position={[0, -skirtH / 2 + 0.045, 0.012]} />
+        <Shape2DPart shape={skirtShape} color={lower.color} finish="fabric" outlineScale={[1.07, 1.1]} />
+        <Flat2DPart w={0.016} h={skirtH * 0.72} r={0.008} color={INK} outline={false} position={[-effW * 0.2, -0.02, 0.01]} rotationZ={-0.12} />
+        <Flat2DPart w={0.016} h={skirtH * 0.72} r={0.008} color={INK} outline={false} position={[effW * 0.2, -0.02, 0.01]} rotationZ={0.12} />
+        <Flat2DPart w={effW * 1.06 * flare} h={0.044} r={0.015} color={trim} outline={false} position={[0, -skirtH / 2 + 0.045, 0.012]} />
       </group>
     );
   }
   if (s === "armor-tassets") {
     return (
       <group position={[0, 0.8, -0.008]}>
-        <group position={[-torsoW * 0.24, 0, 0]}>
-          <Shape2DPart shape={tassetShape} color={lower.color} outlineScale={[1.1, 1.12]} />
-          <Flat2DPart w={torsoW * 0.4} h={0.026} r={0.008} color={trim} outline={false} position={[0, -0.06, 0.01]} />
-          <Flat2DPart w={torsoW * 0.44} h={0.026} r={0.008} color={trim} outline={false} position={[0, -0.14, 0.01]} />
+        <group position={[-effW * 0.24, 0, 0]}>
+          <Shape2DPart shape={tassetShape} color={lower.color} finish="metal" outlineScale={[1.1, 1.12]} />
+          <Flat2DPart w={effW * 0.4} h={0.026} r={0.008} color={trim} outline={false} finish="metal" position={[0, -0.06, 0.01]} />
+          <Flat2DPart w={effW * 0.44} h={0.026} r={0.008} color={trim} outline={false} finish="metal" position={[0, -0.14, 0.01]} />
         </group>
-        <group position={[torsoW * 0.24, 0, 0]}>
-          <Shape2DPart shape={tassetShape} color={lower.color} outlineScale={[1.1, 1.12]} />
-          <Flat2DPart w={torsoW * 0.4} h={0.026} r={0.008} color={trim} outline={false} position={[0, -0.06, 0.01]} />
-          <Flat2DPart w={torsoW * 0.44} h={0.026} r={0.008} color={trim} outline={false} position={[0, -0.14, 0.01]} />
-        </group>
+        {!isSide && (
+          <group position={[effW * 0.24, 0, 0]}>
+            <Shape2DPart shape={tassetShape} color={lower.color} finish="metal" outlineScale={[1.1, 1.12]} />
+            <Flat2DPart w={effW * 0.4} h={0.026} r={0.008} color={trim} outline={false} finish="metal" position={[0, -0.06, 0.01]} />
+            <Flat2DPart w={effW * 0.44} h={0.026} r={0.008} color={trim} outline={false} finish="metal" position={[0, -0.14, 0.01]} />
+          </group>
+        )}
       </group>
     );
   }
   if (s === "shorts") {
     const shortsH = isSeated ? 0.34 : 0.36;
-    const shortsShape = makeTrapezoidShape(torsoW * 0.88, torsoW * 0.96, shortsH);
+    const shortsShape = makeTrapezoidShape(effW * 0.88, effW * 0.96, shortsH);
     return (
       <group position={[0, 0.74, isSeated ? 0.006 : -0.014]}>
-        <Shape2DPart shape={shortsShape} color={lower.color} outlineScale={[1.08, 1.12]} />
-        <Flat2DPart w={0.026} h={shortsH * 0.56} r={0.01} color={INK} outline={false} position={[frontX, -0.06, 0.01]} />
-        <Flat2DPart w={torsoW * 0.9} h={0.036} r={0.01} color={trim} outline={false} position={[0, -shortsH / 2 + 0.04, 0.01]} />
+        <Shape2DPart shape={shortsShape} color={lower.color} finish="fabric" outlineScale={[1.08, 1.12]} />
+        {isBack ? (
+          <>
+            {/* Center-back seam + rear pockets */}
+            <Flat2DPart w={0.016} h={shortsH * 0.7} r={0.008} color={INK} outline={false} position={[0, 0, 0.01]} />
+            <Flat2DPart w={effW * 0.24} h={0.08} r={0.02} color={INK} outline={false} position={[-effW * 0.22, 0.02, 0.01]} />
+            <Flat2DPart w={effW * 0.24} h={0.08} r={0.02} color={INK} outline={false} position={[effW * 0.22, 0.02, 0.01]} />
+          </>
+        ) : (
+          <Flat2DPart w={0.026} h={shortsH * 0.56} r={0.01} color={INK} outline={false} position={[frontX, -0.06, 0.01]} />
+        )}
+        <Flat2DPart w={effW * 0.9} h={0.036} r={0.01} color={trim} outline={false} position={[0, -shortsH / 2 + 0.04, 0.01]} />
       </group>
     );
   }
   if (s === "breeches") {
     const breechH = isSeated ? 0.42 : 0.46;
-    const breechShape = makeTrapezoidShape(torsoW * 0.94, torsoW * 0.86, breechH);
+    const breechShape = makeTrapezoidShape(effW * 0.94, effW * 0.86, breechH);
     return (
       <group position={[0, 0.71, isSeated ? 0.006 : -0.014]}>
         {/* Fuller Renaissance / colonial knee-breeches with knee garter bands */}
-        <Shape2DPart shape={breechShape} color={lower.color} outlineScale={[1.08, 1.1]} />
-        <Flat2DPart w={0.026} h={breechH * 0.62} r={0.01} color={INK} outline={false} position={[0, -0.06, 0.01]} />
-        <Flat2DPart w={torsoW * 0.36} h={0.048} r={0.015} color={trim} outline={false} position={[-torsoW * 0.22, -breechH / 2 + 0.04, 0.012]} />
-        <Flat2DPart w={torsoW * 0.36} h={0.048} r={0.015} color={trim} outline={false} position={[torsoW * 0.22, -breechH / 2 + 0.04, 0.012]} />
+        <Shape2DPart shape={breechShape} color={lower.color} finish="fabric" outlineScale={[1.08, 1.1]} />
+        <Flat2DPart w={isBack ? 0.016 : 0.026} h={breechH * 0.62} r={0.01} color={INK} outline={false} position={[isBack ? 0 : frontX, -0.06, 0.01]} />
+        <Flat2DPart w={effW * 0.36} h={0.048} r={0.015} color={trim} outline={false} position={[-effW * 0.22, -breechH / 2 + 0.04, 0.012]} />
+        {!isSide && <Flat2DPart w={effW * 0.36} h={0.048} r={0.015} color={trim} outline={false} position={[effW * 0.22, -breechH / 2 + 0.04, 0.012]} />}
       </group>
     );
   }
   if (s === "trousers") {
     return (
       <group position={[0, 0.88, isSeated ? 0.004 : -0.016]}>
-        {/* Tailored trouser waistband + fly seam */}
-        <Flat2DPart w={torsoW * 0.84} h={0.14} r={0.03} color={lower.color} outline={false} />
-        <Flat2DPart w={0.022} h={0.12} r={0.008} color={INK} outline={false} position={[frontX, -0.02, 0.008]} />
+        {/* Tailored trouser waistband + front fly (or rear pockets in back view) */}
+        <Flat2DPart w={effW * 0.84} h={0.14} r={0.03} color={lower.color} outline={false} finish="fabric" />
+        {isBack ? (
+          <>
+            <Flat2DPart w={0.014} h={0.12} r={0.006} color={INK} outline={false} position={[0, -0.01, 0.008]} />
+            <Flat2DPart w={effW * 0.22} h={0.045} r={0.012} color={INK} outline={false} position={[-effW * 0.2, -0.02, 0.008]} />
+            <Flat2DPart w={effW * 0.22} h={0.045} r={0.012} color={INK} outline={false} position={[effW * 0.2, -0.02, 0.008]} />
+          </>
+        ) : (
+          <Flat2DPart w={0.022} h={0.12} r={0.008} color={INK} outline={false} position={[frontX, -0.02, 0.008]} />
+        )}
       </group>
     );
   }
@@ -2039,8 +2225,8 @@ const LowerClothing: React.FC<{
     return (
       <group position={[0, 0.86, isSeated ? 0.004 : -0.016]}>
         {/* Sleek fitted waistband with athletic side trim */}
-        <Flat2DPart w={torsoW * 0.82} h={0.12} r={0.03} color={lower.color} outline={false} />
-        <Flat2DPart w={torsoW * 0.8} h={0.03} r={0.01} color={trim} outline={false} position={[0, 0.03, 0.008]} />
+        <Flat2DPart w={effW * 0.82} h={0.12} r={0.03} color={lower.color} outline={false} finish="fabric" />
+        <Flat2DPart w={effW * 0.8} h={0.03} r={0.01} color={trim} outline={false} position={[0, 0.03, 0.008]} />
       </group>
     );
   }
@@ -2048,11 +2234,11 @@ const LowerClothing: React.FC<{
     return (
       <group position={[0, 0.68, isSeated ? 0.006 : -0.012]}>
         {/* Segmented sci-fi exo-armor hip & knee plates */}
-        <Flat2DPart w={torsoW * 0.88} h={0.18} r={0.04} color={lower.color} position={[0, 0.16, 0]} />
-        <Flat2DPart w={0.22} h={0.22} r={0.05} color={lower.color} position={[-torsoW * 0.24, -0.14, 0.006]} />
-        <Flat2DPart w={0.22} h={0.22} r={0.05} color={lower.color} position={[torsoW * 0.24, -0.14, 0.006]} />
-        <Flat2DPart w={0.14} h={0.045} r={0.015} color={trim} outline={false} position={[-torsoW * 0.24, -0.14, 0.012]} />
-        <Flat2DPart w={0.14} h={0.045} r={0.015} color={trim} outline={false} position={[torsoW * 0.24, -0.14, 0.012]} />
+        <Flat2DPart w={effW * 0.88} h={0.18} r={0.04} color={lower.color} finish="metal" position={[0, 0.16, 0]} />
+        <Flat2DPart w={0.22} h={0.22} r={0.05} color={lower.color} finish="metal" position={[-effW * 0.24, -0.14, 0.006]} />
+        {!isSide && <Flat2DPart w={0.22} h={0.22} r={0.05} color={lower.color} finish="metal" position={[effW * 0.24, -0.14, 0.006]} />}
+        <Flat2DPart w={0.14} h={0.045} r={0.015} color={trim} outline={false} finish="metal" position={[-effW * 0.24, -0.14, 0.012]} />
+        {!isSide && <Flat2DPart w={0.14} h={0.045} r={0.015} color={trim} outline={false} finish="metal" position={[effW * 0.24, -0.14, 0.012]} />}
       </group>
     );
   }
@@ -2165,9 +2351,11 @@ export const DynamicAccessoriesLayer: React.FC<{
   sway?: number;
 }> = ({ accessories, torsoW, view = "front", sway = 0 }) => {
   const side = React.useContext(FitContext)?.mode === "side";
+  const isBack = view === "back";
+  const chainShape = useMemo(() => makeNecklaceChainShape(0.34, 0.12), []);
   if (!accessories.length) return null;
   return (
-    <group position={[0, 0, 0.044]}>
+    <group position={[0, 0, isBack ? 0.022 : 0.044]}>
       {accessories.map((acc, idx) => {
         const col = acc.color ?? "#E6B84C";
         const accent = acc.accentColor ?? "#C83E2B";
@@ -2177,26 +2365,33 @@ export const DynamicAccessoriesLayer: React.FC<{
           case "pendant":
           case "rosary":
           case "medallion":
+            if (isBack) {
+              return (
+                <Flat2DPart key={idx} w={0.26} h={0.024} r={0.012} color={col} outline={false} finish="metal" position={[0, 0.44, zOff]} />
+              );
+            }
             return (
-              <AtNeck key={idx}><group position={[0, 0.34, zOff]}>
-                <Flat2DPart w={0.32} h={0.05} r={0.025} color={col} outline={false} position={[0, 0.06, 0]} />
-                <Flat2DPart w={acc.style === "medallion" ? 0.14 : 0.1} h={acc.style === "rosary" ? 0.18 : 0.12} r={0.04} color={accent} position={[0, -0.05, 0.004]} />
+              <AtNeck key={idx}><group position={[side ? 0.08 : 0, 0.36, zOff]}>
+                <Shape2DPart shape={chainShape} color={col} outline={false} finish="metal" castShadow={false} position={[0, 0.04, 0]} />
+                <Flat2DPart w={acc.style === "medallion" ? 0.14 : 0.1} h={acc.style === "rosary" ? 0.18 : 0.12} r={0.04} color={accent} finish="metal" position={[0, -0.07, 0.004]} />
               </group></AtNeck>
             );
           case "scarf":
             return (
               <AtNeck key={idx}><group position={[0, 0.44, zOff]}>
-                <Flat2DPart w={0.54} h={0.15} r={0.07} color={col} />
+                <Flat2DPart w={0.54} h={0.15} r={0.07} color={col} finish="fabric" />
                 <Sway sway={sway} pinY={-0.02}>
-                  <Flat2DPart w={0.14} h={0.38} r={0.05} color={col} position={[0.16, -0.2, 0.004]} rotationZ={-0.12} />
+                  <Flat2DPart w={0.14} h={0.38} r={0.05} color={col} finish="fabric" position={[isBack ? -0.14 : 0.16, -0.2, 0.004]} rotationZ={isBack ? 0.12 : -0.12} />
                 </Sway>
               </group></AtNeck>
             );
           case "brooch":
+            if (isBack) return null;
             return (
-              <Flat2DPart key={idx} w={0.11} h={0.11} r={0.055} color={col} position={[-0.18, 0.22, zOff + 0.004]} />
+              <Flat2DPart key={idx} w={0.11} h={0.11} r={0.055} color={col} finish="metal" position={[-0.18, 0.22, zOff + 0.004]} />
             );
           case "badge":
+            if (isBack) return null;
             return (
               <mesh key={idx} position={[side ? 0.1 : -0.12 * (view === "front" ? 1.5 : 1), 0.22, zOff + 0.008]} scale={[view === "left" ? -1 : 1, 1, 1]}>
                 <circleGeometry args={[0.075, 28]} />
@@ -2210,14 +2405,35 @@ export const DynamicAccessoriesLayer: React.FC<{
           case "epaulettes":
             return (
               <group key={idx} position={[0, 0, zOff + 0.004]}>
-                <Flat2DPart w={0.22} h={0.09} r={0.03} color={col} position={[-torsoW * 0.42, side ? 0.36 : 0.44, 0]} />
-                {!side && <Flat2DPart w={0.22} h={0.09} r={0.03} color={col} position={[torsoW * 0.42, 0.44, 0]} />}
+                <Flat2DPart w={0.22} h={0.09} r={0.03} color={col} finish="metal" position={[-torsoW * 0.42, side ? 0.36 : 0.44, 0]} />
+                {!side && <Flat2DPart w={0.22} h={0.09} r={0.03} color={col} finish="metal" position={[torsoW * 0.42, 0.44, 0]} />}
               </group>
             );
           case "belt-pouch":
           case "satchel":
             return (
-              <Flat2DPart key={idx} w={acc.style === "satchel" ? 0.24 : 0.16} h={acc.style === "satchel" ? 0.22 : 0.15} r={0.04} color={col} position={[side ? -torsoW * 0.3 : torsoW * 0.36, -0.44, zOff + 0.004]} />
+              <group key={idx} position={[0, 0, zOff]}>
+                {acc.style === "satchel" && (
+                  <Flat2DPart
+                    w={0.065}
+                    h={0.96}
+                    r={0.02}
+                    color={col}
+                    outline={false}
+                    finish="leather"
+                    position={[0, 0.02, 0.001]}
+                    rotationZ={isBack ? -0.42 : 0.42}
+                  />
+                )}
+                <Flat2DPart
+                  w={acc.style === "satchel" ? 0.24 : 0.16}
+                  h={acc.style === "satchel" ? 0.22 : 0.15}
+                  r={0.04}
+                  color={col}
+                  finish="leather"
+                  position={[side ? -torsoW * 0.3 : isBack ? -torsoW * 0.34 : torsoW * 0.36, -0.44, 0.004]}
+                />
+              </group>
             );
           default:
             return null;
