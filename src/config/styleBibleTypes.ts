@@ -219,12 +219,12 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     /** Depth-of-field blur behind the framed subject (strong on close-ups, off on wides). */
     depth_of_field: z.boolean().default(true),
     /** Background blur strength (1 = reference look). */
-    dof_strength: z.number().min(0).max(3).default(1),
+    dof_strength: z.number().min(0).max(3).default(0.35),
     /** Glow around bright practicals (lamps, neon, fire, screens). */
     bloom: z.boolean().default(true),
-    bloom_strength: z.number().min(0).max(3).default(0.12),
-    /** Brightness (0..1) a pixel must pass to bloom; high keeps white cloth, flags and paper from glowing. */
-    bloom_threshold: z.number().min(0).max(1).default(0.97),
+    bloom_strength: z.number().min(0).max(3).default(0.02),
+    /** Brightness (0..2) a pixel must pass to bloom; >1 keeps white cloth, walls, flags and paper from glowing. */
+    bloom_threshold: z.number().min(0).max(2).default(1.25),
     /** Multiplier on practical-light halos, beams and light pools (1 = original look). */
     practical_glow: z.number().min(0).max(2).default(0.3),
     /** 3D surface shading model: "pbr" (stylized PBR diorama) or "toon" (legacy 3-band cel shading). */
@@ -241,10 +241,10 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     voice_chain_enabled: true,
     two_pass_loudnorm: true,
     depth_of_field: true,
-    dof_strength: 1,
+    dof_strength: 0.35,
     bloom: true,
-    bloom_strength: 0.12,
-    bloom_threshold: 0.97,
+    bloom_strength: 0.02,
+    bloom_threshold: 1.25,
     practical_glow: 0.3,
     shading_mode: "pbr",
     ink_outlines: "subtle",

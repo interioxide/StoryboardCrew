@@ -1023,3 +1023,24 @@ test("dance action is smooth: valid schema, low-amplitude, no high-frequency jit
   }
   expect(maxArmStep).toBeLessThan(0.09); // zero high-frequency scareTremor jitter on arms
 });
+
+test("Rhubarb visemes map to distinct visemeKind and talking preserves emotional mouthCornerBias", () => {
+  const base: CharacterSpec = { role: "citizen", expression: "angry", action: "standing", prop: "none", position: "center" };
+  const stAngry = evaluateActor3d(base, 20, 90, 30);
+  const pD = evaluateActorPose(stAngry, 0.5, true, "D");
+  const pE = evaluateActorPose(stAngry, 0.5, true, "E");
+  const pG = evaluateActorPose(stAngry, 0.5, true, "G");
+  const pH = evaluateActorPose(stAngry, 0.5, true, "H");
+  expect(pD.visemeKind).toBe("wide");
+  expect(pE.visemeKind).toBe("round");
+  expect(pG.visemeKind).toBe("dental");
+  expect(pH.visemeKind).toBe("tongue");
+  expect(pD.mouthCornerBias).toBeLessThan(-0.5);
+  expect(pD.mouthMood).toBe("frown");
+
+  const stHappy = evaluateActor3d({ ...base, expression: "happy" }, 20, 90, 30);
+  const pHappyTalk = evaluateActorPose(stHappy, 0.5, true, "C");
+  expect(pHappyTalk.visemeKind).toBe("parted");
+  expect(pHappyTalk.mouthCornerBias).toBeGreaterThan(0.5);
+  expect(pHappyTalk.mouthMood).toBe("smile");
+});

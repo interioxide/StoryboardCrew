@@ -28,9 +28,21 @@ export function hoseLimbPoints(
   return pts;
 }
 
-/** Closed outline of a constant-width ribbon around a centreline, with round end caps. */
-export function ribbonOutline(pts: [number, number][], width: number, capSegments = 6): [number, number][] {
-  const h = width / 2;
+export type RibbonWidth = number | readonly [number, number, number];
+
+/** Samples proximal-to-distal ribbon half-width at normalized position t in [0, 1]. */
+export function sampleRibbonHalfWidth(width: RibbonWidth, t: number): number {
+  if (typeof width === "number") return width / 2;
+  const [w0, w1, w2] = width;
+  const u = Math.max(0, Math.min(1, t));
+  const full = u <= 0.5
+    ? w0 + (w1 - w0) * (u * 2)
+    : w1 + (w2 - w1) * ((u - 0.5) * 2);
+  return full / 2;
+}
+
+/** Closed outline of a constant or tapered-width ribbon around a centreline, with round end caps. */
+export function ribbonOutline(pts: [number, number][], width: RibbonWidth, capSegments = 6): [number, number][] {
   const n = pts.length;
   const normals = pts.map((p, i) => {
     const a = pts[Math.max(0, i - 1)]!;
@@ -40,9 +52,10 @@ export function ribbonOutline(pts: [number, number][], width: number, capSegment
     const len = Math.hypot(dx, dy) || 1;
     return [-dy / len, dx / len] as [number, number];
   });
-  const left = pts.map((p, i) => [p[0] + normals[i]![0] * h, p[1] + normals[i]![1] * h] as [number, number]);
-  const right = pts.map((p, i) => [p[0] - normals[i]![0] * h, p[1] - normals[i]![1] * h] as [number, number]);
-  const cap = (c: [number, number], nrm: [number, number], from: 1 | -1): [number, number][] => {
+  const halfWidths = pts.map((_, i) => sampleRibbonHalfWidth(width, n > 1 ? i / (n - 1) : 0));
+  const left = pts.map((p, i) => [p[0] + normals[i]![0] * halfWidths[i]!, p[1] + normals[i]![1] * halfWidths[i]!] as [number, number]);
+  const right = pts.map((p, i) => [p[0] - normals[i]![0] * halfWidths[i]!, p[1] - normals[i]![1] * halfWidths[i]!] as [number, number]);
+  const cap = (c: [number, number], nrm: [number, number], h: number, from: 1 | -1): [number, number][] => {
     const start = Math.atan2(nrm[1] * from, nrm[0] * from);
     const out: [number, number][] = [];
     for (let i = 1; i < capSegments; i++) {
@@ -53,8 +66,8 @@ export function ribbonOutline(pts: [number, number][], width: number, capSegment
   };
   return [
     ...left,
-    ...cap(pts[n - 1]!, normals[n - 1]!, 1),
+    ...cap(pts[n - 1]!, normals[n - 1]!, halfWidths[n - 1]!, 1),
     ...right.reverse(),
-    ...cap(pts[0]!, normals[0]!, -1),
+    ...cap(pts[0]!, normals[0]!, halfWidths[0]!, -1),
   ];
 }

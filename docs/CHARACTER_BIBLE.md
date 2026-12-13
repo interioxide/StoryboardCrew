@@ -43,3 +43,9 @@ Characters support four canonical facing profiles via `facing` (on the character
 - **Drawing rule:** turned heads, torsos, hair, hats and clothes are drawn facing right and mirrored for left, so never add a left-facing flip inside a layer. Clothes drawn for the front wrap onto the turned torso by themselves (`FitContext`); hair, beards and hats with a front and back have their own side art in `remotion/three/ProfileParts.tsx`.
 - **Turning:** front to side always passes through three-quarter for a couple of frames (`viewWhileTurning`). Back and lying views switch at once.
 - **`back`**: hides facial features and front torso trim (lapels, ties, plackets), renders full back-of-head hair/ponytail/bun coverage, back collar yoke, dorsal back-of-hand defaults, heel-view footwear, and rear-layered capes/accents.
+
+## Articulation, Facial Acting & Locomotion
+
+- **Tapered limbs & isolated breathing:** `HoseLimb` (`remotion/three/Character2D3D.tsx`, `remotion/lib/hoseLimb.ts`) renders tapered proximal-to-distal arms and legs with subtle elbow/knee fold creases when bent >45° and distal sleeve/trouser cuffs. Breathing (`breathScaleY`) scales only the torso and lifts the shoulders/head without stretching legs or shoes.
+- **Phonetic lip-sync & blinks:** `CurvedMouth2D` renders distinct Rhubarb viseme silhouettes (`B`/`C`/`D` teeth + tongue, `E`/`F` rounded `O`/`U`, `G` dental `F`/`V`, `H` raised tongue `L`) while preserving emotional mouth corners (`mouthCornerBias`) during speech. Blinks ease smoothly along `actorBlinkAmount` (`0..1`) with curved expressive eyebrows.
+- **Grounded stride & snappy timing:** Walking and sprinting cycles apply heel-strike/toe-off shoe pitch (`shoeLRotZ`, `shoeRRotZ`) and double-frequency vertical stride bob (`strideBobY`), while high-energy reactions use anticipation and overshoot (`snappyActingBlend`) with staggered eye → head → torso lead.

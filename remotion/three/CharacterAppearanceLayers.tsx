@@ -7,7 +7,7 @@ import type {
 } from "../../src/script/scriptJson.js";
 import type { CharacterProfileView } from "../lib/actor3d";
 import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
-import { fitToTorso, SIDE_CAPE, type Pt, type TorsoFit } from "../lib/profileShapes";
+import { fitToTorso, FRONT_HAIR_OUTLINES, SIDE_CAPE, type Pt, type TorsoFit } from "../lib/profileShapes";
 import { OutlinePart, sideHat, SideHairPart, Smooth } from "./ProfileParts";
 import { getBadgeTexture } from "./sealTextures";
 
@@ -1055,20 +1055,14 @@ const Hair: React.FC<{
       )}
       {s === "short" && (
         <>
-          <Flat2DPart w={0.86} h={0.31} r={0.14} color={col} position={[0, 0.05, 0]} />
-          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[-0.37, -0.14, -0.006]} />
-          <Flat2DPart w={0.12} h={0.24} r={0.05} color={col} outline={false} position={[0.37, -0.14, -0.006]} />
+          <OutlinePart pts={FRONT_HAIR_OUTLINES.short} color={col} position={[0, 0.01, 0]} castShadow={false} />
+          <Flat2DPart w={0.3} h={0.04} r={0.02} color="#64748B" outline={false} castShadow={false} position={[-0.1, 0.15, 0.008]} rotationZ={0.1} />
         </>
       )}
       {s === "slick" && (
         <>
-          {/* Refined side-parted swept silhouette with tapered temples and subtle sheen */}
-          <Flat2DPart w={0.84} h={0.22} r={0.11} color={col} position={[0, 0.02, 0]} />
-          <Flat2DPart w={0.58} h={0.18} r={0.09} color={col} position={[-0.08, 0.08, 0.006]} rotationZ={-0.06} />
-          <Flat2DPart w={0.24} h={0.12} r={0.06} color={col} outline={false} position={[0.25, 0.05, 0.008]} rotationZ={0.12} />
-          <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.1, 0.01]} rotationZ={-0.06} />
-          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[-0.37, -0.13, -0.006]} />
-          <Flat2DPart w={0.1} h={0.22} r={0.04} color={col} outline={false} position={[0.37, -0.13, -0.006]} />
+          <OutlinePart pts={FRONT_HAIR_OUTLINES.slick} color={col} position={[0, 0.02, 0]} castShadow={false} />
+          <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.14, 0.01]} rotationZ={-0.06} />
         </>
       )}
       {s === "pompadour" && (

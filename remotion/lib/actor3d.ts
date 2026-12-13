@@ -293,6 +293,8 @@ export type Actor3dState = {
   fx: CharacterSpec["fx"];
 };
 
+export type VisemeKind = "closed" | "parted" | "wide" | "round" | "dental" | "tongue";
+
 export type ActorPose2D3D = {
   bodyOffsetY: number;
   /** Smooth lateral hip weight-shift offset (used by realistic dance step-sway). */
@@ -325,6 +327,13 @@ export type ActorPose2D3D = {
   mouthHeight: number;
   mouthOpen: boolean;
   mouthMood: "neutral" | "smile" | "frown" | "open" | "grit" | "grin";
+  /** Phonetic mouth shape kind from Rhubarb (or fallback speech). */
+  visemeKind: VisemeKind;
+  /** Emotional mouth corner curve (-1 frown/scowl .. 0 neutral .. +1 smile), preserved while talking. */
+  mouthCornerBias: number;
+  /** Grounded shoe pitch rotation (heel-strike / toe-off) in radians. */
+  shoeLRotZ: number;
+  shoeRRotZ: number;
   /** Subtle head scale pulse (1.0..1.08) on sudden expression changes. */
   headPopScale: number;
   /** −1 profile left … 0 front … +1 profile right. */
@@ -916,6 +925,7 @@ const SNAPPY_ACTIONS = new Set<ActorAction>([
   "slam_desk", "celebrate", "celebrating", "throw", "sword_swing",
   "block_shield", "charge", "shake_panic", "run_panic", "protest",
   "shove", "gavel_bang", "double_take", "mic_drop", "sit_cheer", "surrender", "steal_grab", "thumbs_up", "thumbs_down", "big_laugh",
+  "shrug", "point_viewer",
 ]);
 const SNAPPY_EXPRESSIONS = new Set<ActorExpression>([
   "shocked", "scared", "angry", "smug", "laughing", "grin",
@@ -1040,23 +1050,39 @@ export function actorPersonality(actorId?: string): ActorPersonality {
 /**
  * Deterministic blink schedule with per-character phase offset and occasional natural double-blink.
  */
-export function isActorBlinking(frame: number, actorId?: string): boolean {
+/** Returns continuous 0..1 eyelid closure for smooth natural blinks (fast close, gentle open). */
+export function actorBlinkAmount(frame: number, actorId?: string): number {
   const key = actorId ?? "default";
   const offset = blinkOffset(key);
   const f = frame + offset;
-  if (f < 40) return false;
+  if (f < 40) return 0;
   const p = actorPersonality(actorId);
+  const evalWindow = (t: number): number => {
+    const dt = f - t;
+    if (dt < 0 || dt > 4) return 0;
+    // Fast 2-frame close (0 -> 0.7 -> 1.0), 1-frame hold, gentler 2-frame open (0.65 -> 0.25)
+    if (dt === 0) return 0.55;
+    if (dt === 1) return 1.0;
+    if (dt === 2) return 0.92;
+    if (dt === 3) return 0.52;
+    return 0.18;
+  };
   let start = 40;
   for (let k = 0; start <= f; k++) {
-    if (f < start + 4) return true;
-    // Occasional natural double-blink ~22–35% of cycles depending on blinkPattern
+    const primary = evalWindow(start);
+    if (primary > 0) return primary;
     const doubleRoll = hashUnit(`${key}:dbl:${k}`);
     if (doubleRoll < 0.18 + p.blinkPattern * 0.16) {
-      if (f >= start + 7 && f < start + 10) return true;
+      const dbl = evalWindow(start + 7);
+      if (dbl > 0) return dbl;
     }
     start += 75 + ((k * 37) % 46);
   }
-  return false;
+  return 0;
+}
+
+export function isActorBlinking(frame: number, actorId?: string): boolean {
+  return actorBlinkAmount(frame, actorId) > 0.5;
 }
 
 /** Prime-ratio layered wave in [-1, 1] — never repeats on a short robotic sine loop. */
@@ -2551,17 +2577,41 @@ function postureForAction(
   }
 }
 
-const RHUBARB_MOUTH: Record<string, { w: number; h: number; open: boolean }> = {
-  X: { w: 0.2, h: 0.024, open: false },
-  A: { w: 0.2, h: 0.028, open: false },
-  B: { w: 0.21, h: 0.055, open: true },
-  C: { w: 0.19, h: 0.082, open: true },
-  D: { w: 0.18, h: 0.105, open: true },
-  E: { w: 0.16, h: 0.075, open: true },
-  F: { w: 0.14, h: 0.065, open: true },
-  G: { w: 0.2, h: 0.05, open: true },
-  H: { w: 0.19, h: 0.065, open: true },
+const RHUBARB_MOUTH: Record<string, { w: number; h: number; open: boolean; kind: VisemeKind }> = {
+  X: { w: 0.2, h: 0.024, open: false, kind: "closed" },
+  A: { w: 0.2, h: 0.028, open: false, kind: "closed" },
+  B: { w: 0.21, h: 0.055, open: true, kind: "parted" },
+  C: { w: 0.19, h: 0.082, open: true, kind: "parted" },
+  D: { w: 0.18, h: 0.105, open: true, kind: "wide" },
+  E: { w: 0.15, h: 0.075, open: true, kind: "round" },
+  F: { w: 0.13, h: 0.068, open: true, kind: "round" },
+  G: { w: 0.2, h: 0.05, open: true, kind: "dental" },
+  H: { w: 0.19, h: 0.065, open: true, kind: "tongue" },
 };
+
+function expressionCornerBias(exp: ActorExpression): number {
+  switch (exp) {
+    case "happy":
+    case "laughing":
+    case "grin":
+    case "excited":
+      return 0.9;
+    case "smug":
+      return 0.5;
+    case "angry":
+    case "shouting":
+    case "disgusted":
+    case "sad":
+    case "crying":
+      return -0.85;
+    case "worried":
+    case "scared":
+    case "terrified":
+      return -0.6;
+    default:
+      return 0;
+  }
+}
 
 const HAND_POINT = new Set<ActorAction>(["pointing", "point_object", "point_viewer", "point_up", "count_fingers"]);
 const HAND_OPEN = new Set<ActorAction>([
@@ -2977,7 +3027,10 @@ export function evaluateActorPose(
   const social = context?.social;
   const emphasisBodyPop = isUpright && talking ? emphasisPulse * 0.018 : 0;
 
-  const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b) + emotionBounce + emphasisBodyPop;
+  const strideBobY = isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint")
+    ? Math.abs(Math.cos(state.stridePhase)) * (state.moveMode === "sprint" ? 0.032 : 0.016)
+    : 0;
+  const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b) + emotionBounce + emphasisBodyPop + strideBobY;
   // Natural grounded weight-shift & forward lean matching travel direction (left or right).
   const sprintLean = state.moveMode === "sprint" ? -0.09 * travelDir : 0;
   const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
@@ -3426,6 +3479,8 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   let mouthHeight = 0.024;
   let mouthOpen = false;
   let mouthMood: ActorPose2D3D["mouthMood"] = "neutral";
+  let visemeKind: VisemeKind = "closed";
+  const mouthCornerBias = lerp(expressionCornerBias(state.prevExpression), expressionCornerBias(state.expression), eb);
 
   if (talking) {
     if (mouthShape && RHUBARB_MOUTH[mouthShape]) {
@@ -3433,19 +3488,26 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       mouthWidth = m.w;
       mouthHeight = m.h;
       mouthOpen = m.open;
+      visemeKind = m.kind;
     } else {
       const talkAmp = 0.5 + 0.5 * Math.sin(tSec * 11.0) * Math.cos(tSec * 4.3);
       mouthHeight = 0.032 + talkAmp * 0.062;
       mouthWidth = mouthHeight > 0.06 ? 0.17 : 0.2;
       mouthOpen = mouthHeight > 0.04;
+      visemeKind = mouthHeight > 0.08 ? "wide" : mouthOpen ? "parted" : "closed";
     }
-    mouthMood = mouthOpen ? "open" : "neutral";
+    if (mouthOpen) {
+      mouthMood = mouthCornerBias >= 0.45 ? "smile" : mouthCornerBias <= -0.45 ? "frown" : "open";
+    } else {
+      mouthMood = mouthCornerBias >= 0.45 ? "smile" : mouthCornerBias <= -0.45 ? "frown" : "neutral";
+    }
   } else {
     const fm = eb >= 0.5 ? fCurr : fPrev;
     mouthWidth = lerp(fPrev.mouthWidth, fCurr.mouthWidth, eb);
     mouthHeight = lerp(fPrev.mouthHeight, fCurr.mouthHeight, eb);
     mouthOpen = fm.mouthOpen;
     mouthMood = fm.mouthMood;
+    visemeKind = mouthOpen ? (mouthHeight > 0.09 ? "wide" : "parted") : "closed";
   }
   // Grin: the teeth stay on screen while talking; syllables part the jaw instead of replacing the smile.
   if (state.expression === "grin" && eb >= 0.5) {
@@ -3622,6 +3684,11 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     ? { left: evaluateHandState(state.prevAction, "left", 0, storyHands(state.prevAction, reachDir)?.left).shape, right: rightShape(state.prevAction), step }
     : undefined;
 
+  const isStriding = isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint");
+  const shoePitchAmp = state.moveMode === "sprint" ? 0.28 : 0.2;
+  const shoeLRotZ = isStriding ? Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
+  const shoeRRotZ = isStriding ? -Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
+
   return {
     bodyOffsetY,
     hipShiftX: danceHip + extra(s => s.hipShiftX),
@@ -3649,6 +3716,10 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     mouthHeight,
     mouthOpen,
     mouthMood,
+    visemeKind,
+    mouthCornerBias,
+    shoeLRotZ,
+    shoeRRotZ,
     headPopScale,
     lineOfAction,
     shoulderLift,

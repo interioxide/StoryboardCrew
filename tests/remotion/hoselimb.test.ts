@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { hoseLimbPoints } from "../../remotion/lib/hoseLimb.js";
+import { hoseLimbPoints, ribbonOutline, sampleRibbonHalfWidth } from "../../remotion/lib/hoseLimb.js";
 import { evaluateActor3d, evaluateActorPose } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
 
@@ -57,4 +57,27 @@ test("ribbonStripGeometry builds valid non-Earcut triangles even on extreme shar
     expect(pos.getZ(i)).toBe(0);
   }
   expect(ribbonStripGeometry("sharp-fold", () => [], 0.224)).toBe(geo);
+});
+
+test("tapered ribbonOutline and ribbonStripGeometry narrow from proximal root to distal end", async () => {
+  expect(sampleRibbonHalfWidth(0.14, 0.25)).toBeCloseTo(0.07, 6);
+  expect(sampleRibbonHalfWidth([0.18, 0.14, 0.1], 0)).toBeCloseTo(0.09, 6);
+  expect(sampleRibbonHalfWidth([0.18, 0.14, 0.1], 0.5)).toBeCloseTo(0.07, 6);
+  expect(sampleRibbonHalfWidth([0.18, 0.14, 0.1], 1)).toBeCloseTo(0.05, 6);
+
+  const pts = hoseLimbPoints([0, 0.8], 0, 0, 0.34, 0.38, 8);
+  const poly = ribbonOutline(pts, [0.18, 0.14, 0.1]);
+  // Root span is ~0.18 while distal end span is ~0.10
+  const maxSpan = Math.max(...poly.map(([x]) => x)) - Math.min(...poly.map(([x]) => x));
+  expect(maxSpan).toBeCloseTo(0.18, 4);
+  const distalXs = poly.filter(([, y]) => y < 0.15).map(([x]) => x);
+  expect(Math.max(...distalXs) - Math.min(...distalXs)).toBeCloseTo(0.1, 2);
+
+  const { ribbonStripGeometry } = await import("../../remotion/three/ribbonCache.js");
+  const geo = ribbonStripGeometry("tapered-arm", () => pts, [0.18, 0.14, 0.1]);
+  const pos = geo.getAttribute("position");
+  expect(pos.count).toBeGreaterThan(40);
+  // First quad root left-right span (vertices 0 and 1) is wider than distal quad span
+  const rootWidth = Math.abs(pos.getX(0) - pos.getX(1));
+  expect(rootWidth).toBeCloseTo(0.18, 4);
 });

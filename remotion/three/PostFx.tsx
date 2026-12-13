@@ -19,7 +19,7 @@ export const PostFx: React.FC<{ focusDistance: number; dof: DofParams; bloomStre
     composer.addPass(new RenderPass(scene, camera));
     const bokeh = new BokehPass(scene, camera, { focus: focusDistance, aperture: dof.aperture, maxblur: dof.maxblur });
     composer.addPass(bokeh);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(size.width, size.height), bloomStrength, 0.3, bloomThreshold);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(size.width, size.height), bloomStrength, 0.15, bloomThreshold);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     return { composer, bokeh, bloom };

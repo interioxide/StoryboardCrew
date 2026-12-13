@@ -127,3 +127,26 @@ test.each(Object.keys(PARTNER_REACTION))("reacting to %s starts, stops and gives
   }
   expect(seen).toEqual(new Set(["standing", PARTNER_REACTION[action as ActorAction]!.reaction, "wave"]));
 });
+
+test("walk and sprint cycles produce opposite shoe pitch rotation and vertical stride bob", () => {
+  const walkState = {
+    ...at(cast({ action: "standing" }, {}), 15)[0]!,
+    moveMode: "walk" as const,
+    stridePhase: Math.PI / 2,
+    facing: "right" as const,
+  };
+  const pWalk = evaluateActorPose(walkState, 0.5, false, undefined, 1, undefined, { actorId: "w" });
+  expect(pWalk.shoeLRotZ).toBeGreaterThan(0.1);
+  expect(pWalk.shoeRRotZ).toBeLessThan(-0.1);
+
+  const midStance = evaluateActorPose({ ...walkState, stridePhase: 0 }, 0.5, false, undefined, 1, undefined, { actorId: "w" });
+  expect(midStance.bodyOffsetY).toBeGreaterThan(pWalk.bodyOffsetY);
+});
+
+test("high-energy snappy actions (shrug, point_viewer) use anticipation and overshoot blending", () => {
+  const spec = { role: "citizen" as const, expression: "neutral" as const, action: "standing" as const, prop: "none" as const, position: "center" as const, reactions: [{ atPct: 0.3, action: "shrug" as const }] };
+  const early = evaluateActor3d(spec, 181, 600, 60);
+  const mid = evaluateActor3d(spec, 185, 600, 60);
+  expect(early.actionBlend).toBeLessThan(0);
+  expect(mid.actionBlend).toBeGreaterThan(1);
+});
