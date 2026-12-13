@@ -334,6 +334,11 @@ export type ActorPose2D3D = {
   /** Grounded shoe pitch rotation (heel-strike / toe-off) in radians. */
   shoeLRotZ: number;
   shoeRRotZ: number;
+  /** Overlapping wrist drag follow-through (rad) behind forearm swing. */
+  wristLagL: number;
+  wristLagR: number;
+  /** Subtle vertical dip when turning through three-quarter profile. */
+  turnDipY: number;
   /** Subtle head scale pulse (1.0..1.08) on sudden expression changes. */
   headPopScale: number;
   /** −1 profile left … 0 front … +1 profile right. */
@@ -3030,7 +3035,11 @@ export function evaluateActorPose(
   const strideBobY = isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint")
     ? Math.abs(Math.cos(state.stridePhase)) * (state.moveMode === "sprint" ? 0.032 : 0.016)
     : 0;
-  const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b) + emotionBounce + emphasisBodyPop + strideBobY;
+  const absTurn = Math.abs(state.turn);
+  const turnDipY = isUpright && absTurn > 0.15 && absTurn < 0.8
+    ? -0.022 * Math.sin(((absTurn - 0.15) / 0.65) * Math.PI)
+    : 0;
+  const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b) + emotionBounce + emphasisBodyPop + strideBobY + turnDipY;
   // Natural grounded weight-shift & forward lean matching travel direction (left or right).
   const sprintLean = state.moveMode === "sprint" ? -0.09 * travelDir : 0;
   const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
@@ -3042,10 +3051,11 @@ export function evaluateActorPose(
   const socialLean = isUpright && social ? social.reactiveLean : 0;
   const torsoTiltZ = lerp(pPrev.torsoTiltZ, pCurr.torsoTiltZ, b) + walkRock + sprintLean + swimLean + emotionTorsoLean + socialLean + rageVib;
 
+  const transitionArc = b > 0.02 && b < 0.98 ? Math.sin(clamp01(b) * Math.PI) : 0;
   let armLRot = lerp(pPrev.armL, pCurr.armL, b);
-  let elbowLRot = lerp(pPrev.elbowL, pCurr.elbowL, b);
+  let elbowLRot = lerp(pPrev.elbowL, pCurr.elbowL, b) + Math.max(-0.14, Math.min(0.14, (pCurr.armL - pPrev.armL) * 0.22 * transitionArc));
   let armRRot = lerp(pPrev.armR, pCurr.armR, b);
-  let elbowRRot = lerp(pPrev.elbowR, pCurr.elbowR, b);
+  let elbowRRot = lerp(pPrev.elbowR, pCurr.elbowR, b) + Math.max(-0.14, Math.min(0.14, (pCurr.armR - pPrev.armR) * 0.22 * transitionArc));
 
   // Prop-aware natural arm & elbow posture on neutral/relaxed/presenting/walking actions
   // (never overrides explicit combat/gesture actions like sword_swing, slam_desk, clap, shrug, or hand_over).
@@ -3627,6 +3637,10 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     if (social && social.reactiveFlinch > 0) {
       squashDelta -= 0.055 * social.reactiveFlinch;
     }
+    if (!isDancing && (state.moveMode === "walk" || state.moveMode === "sprint")) {
+      const stepContact = Math.pow(Math.sin(state.stridePhase), 4);
+      squashDelta -= stepContact * (state.moveMode === "sprint" ? 0.032 : 0.018);
+    }
   }
   const squashY = Math.max(0.86, Math.min(1.15, 1 + squashDelta));
   const squashX = 1 / squashY;
@@ -3684,6 +3698,9 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     ? { left: evaluateHandState(state.prevAction, "left", 0, storyHands(state.prevAction, reachDir)?.left).shape, right: rightShape(state.prevAction), step }
     : undefined;
 
+  const wristLagL = Math.max(-0.18, Math.min(0.18, ((prevPosture.armL + prevPosture.elbowL) - (pCurr.armL + pCurr.elbowL)) * 0.24));
+  const wristLagR = Math.max(-0.18, Math.min(0.18, ((prevPosture.armR + prevPosture.elbowR) - (pCurr.armR + pCurr.elbowR)) * 0.24));
+
   const isStriding = isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint");
   const shoePitchAmp = state.moveMode === "sprint" ? 0.28 : 0.2;
   const shoeLRotZ = isStriding ? Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
@@ -3709,7 +3726,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     kneeRRot,
     breathScaleY,
     browTilt,
-    browLiftY,
+    browLiftY: browLiftY + (isUpright && talking && emphasisPulse > 0 ? emphasisPulse * 0.016 : 0),
     browAsym,
     eyeHeight: storyEyeHeight,
     mouthWidth,
@@ -3720,6 +3737,9 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     mouthCornerBias,
     shoeLRotZ,
     shoeRRotZ,
+    wristLagL,
+    wristLagR,
+    turnDipY,
     headPopScale,
     lineOfAction,
     shoulderLift,

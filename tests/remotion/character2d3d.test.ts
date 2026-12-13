@@ -1044,3 +1044,21 @@ test("Rhubarb visemes map to distinct visemeKind and talking preserves emotional
   expect(pHappyTalk.mouthCornerBias).toBeGreaterThan(0.5);
   expect(pHappyTalk.mouthMood).toBe("smile");
 });
+
+test("cinematic follow-through produces bounded wristLag, turnDipY, footstep squash, and brow emphasis lift", () => {
+  const base: CharacterSpec = { role: "citizen", expression: "neutral", action: "standing", prop: "none", position: "center" };
+  const stMidTurn = { ...evaluateActor3d(base, 20, 90, 30), turn: 0.45 };
+  const pTurn = evaluateActorPose(stMidTurn, 0.5, false);
+  expect(pTurn.turnDipY).toBeLessThan(0);
+
+  const stWalk = { ...evaluateActor3d(base, 20, 90, 30), moveMode: "walk" as const, stridePhase: Math.PI / 2 };
+  const pWalk = evaluateActorPose(stWalk, 0.5, false);
+  expect(pWalk.squashY).toBeLessThan(1);
+  expect(Math.abs(pWalk.squashX * pWalk.squashY - 1)).toBeLessThan(0.02);
+  expect(Math.abs(pWalk.wristLagL)).toBeLessThanOrEqual(0.18);
+  expect(Math.abs(pWalk.wristLagR)).toBeLessThanOrEqual(0.18);
+
+  const pCalm = evaluateActorPose(evaluateActor3d(base, 20, 90, 30), 0.5, true, "C", 1, undefined, { emphasisPulse: 0 });
+  const pEmph = evaluateActorPose(evaluateActor3d(base, 20, 90, 30), 0.5, true, "C", 1, undefined, { emphasisPulse: 1 });
+  expect(pEmph.browLiftY).toBeGreaterThan(pCalm.browLiftY);
+});
