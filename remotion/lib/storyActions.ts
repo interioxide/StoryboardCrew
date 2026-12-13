@@ -201,6 +201,12 @@ export const STORY_ACTIONS: Partial<Record<ActorAction, StoryAction>> = {
     mouth: () => soft(),
     contact: true,
   },
+  kneel_hug: {
+    base: { by: -0.4, tt: -0.12, h: -0.12, R: [1.2, 0.74], L: [0.8, 0.7], eye: 1 },
+    add: t => ({ tt: sin(t * 1.7) * 0.025 }),
+    mouth: () => soft(),
+    contact: true,
+  },
   cradle_baby: {
     base: { h: -0.1, hy: -0.03, R: [0.2, 0.42], L: [-0.22, 0.5] },
     add: t => ({ tt: sin(t * 1.9) * 0.055, hip: sin(t * 1.9) * 0.035, h: sin(t * 1.9 + 0.5) * 0.03 }),
@@ -566,7 +572,7 @@ export const STORY_PROP_SEC = 0.25;
 export const storyPropAmount = ease;
 
 /** How far apart two characters stand for an action that meets another person. */
-const PARTNER_GAP: Partial<Record<ActorAction, number>> = { hug: 0.72, mano_po: 1.15, punch: 1.35, interview_mic: 1.5, dragged_away: 1.5 };
+const PARTNER_GAP: Partial<Record<ActorAction, number>> = { hug: 0.72, kneel_hug: 0.58, mano_po: 1.15, punch: 1.35, interview_mic: 1.5, dragged_away: 1.5 };
 export const PARTNER_REACH = 4;
 const PARTNER_SEC = 0.6;
 
@@ -591,6 +597,7 @@ export const PARTNER_REACTION: Partial<Record<ActorAction, { reaction: ActorActi
   punch: { reaction: "take_hit" },
   shove: { reaction: "take_hit", cycle: 1.45 },
   hug: { reaction: "hug" },
+  kneel_hug: { reaction: "hug" },
   handshake: { reaction: "handshake" },
   mano_po: { reaction: "offer_hand" },
   dragged_away: { reaction: "pulling" },
@@ -674,7 +681,8 @@ export function meetPartners<T extends Placed>(states: ReadonlyArray<T>): T[] {
     const side = st.x <= partner.x ? -1 : 1;
     const placeFor = (gap: number, action: ActorAction): Point => {
       if (action === "hug" && (partner.action === "hug" || partner.prevAction === "hug")) return [(st.x + partner.x) / 2 + (side * gap) / 2, (st.z + partner.z) / 2 + (i < mate ? 0.05 : -0.05)];
-      return [partner.x + side * gap, partner.z];
+      // A kneeling hugger sits just in front, so their arms can pass behind the other person.
+      return [partner.x + side * gap, partner.z + (action === "kneel_hug" ? 0.12 : 0)];
     };
     const from = gapWas === undefined ? ([st.x, st.z] as Point) : placeFor(gapWas, st.prevAction);
     const to = gapNow === undefined ? ([st.x, st.z] as Point) : placeFor(gapNow, st.action);

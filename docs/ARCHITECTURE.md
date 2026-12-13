@@ -118,6 +118,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | Lighting mood | `lighting` in `Scene3dSchema` | `remotion/lib/lighting.ts` |
 | Explosion, fire and other effects | `VFX_3D_KINDS` | `remotion/three/Vfx3D.tsx` |
 | Readable document | `DocRevealSchema` | `remotion/lib/docReveal.ts` (timing), `remotion/lib/docTexture.ts` (the page), `remotion/three/Document3D.tsx` (3D) |
+| Offline map (`geoMap`) | `GeoMapSpecSchema` | `remotion/lib/geoMap.ts` (globe/Mercator camera, tilt, `joinFrom`, factions, polygons, routes, widgets), `remotion/lib/geoPhysical.ts` (oceans/rivers), `src/render/plan.ts` (`geoMapTiming` + map SFX), `remotion/maps/GeoMap.tsx`, `remotion/Short.tsx` (host PiP) |
 | Scene transition | `transition` in `SceneSchema` | `ScenePlan` in `src/render/types.ts`, `remotion/lib/transitions.ts`, `remotion/fx/FxOverlay.tsx`; if it is showy or emotional, `SHOWY_TRANSITIONS` / `EMOTIONAL_TRANSITIONS` in `src/script/checks.ts` |
 
 Objects that only existed in some eras also need a rule in `src/script/era.ts`.

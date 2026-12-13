@@ -428,6 +428,37 @@ export function checkScriptJson(
     for (const name of unknownHighlightCountries(s.geoMap?.highlightCountries ?? [])) {
       errs.push(`scene ${s.id}: geoMap highlight "${name}" not found`);
     }
+    if (s.geoMap?.factions) {
+      for (let fi = 0; fi < s.geoMap.factions.length; fi++) {
+        const faction = s.geoMap.factions[fi]!;
+        for (const name of unknownHighlightCountries(faction.countries)) {
+          errs.push(`scene ${s.id}: geoMap faction[${fi}] country "${name}" not found`);
+        }
+      }
+    }
+    if (s.geoMap?.territories) {
+      for (let ti = 0; ti < s.geoMap.territories.length; ti++) {
+        const terr = s.geoMap.territories[ti]!;
+        const distinct = new Set(terr.points.map(([lon, lat]) => `${lon.toFixed(4)},${lat.toFixed(4)}`));
+        if (distinct.size < 3) {
+          errs.push(`scene ${s.id}: geoMap territory[${ti}] must have at least 3 distinct vertices`);
+        }
+        for (const [lon, lat] of terr.points) {
+          if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
+            errs.push(`scene ${s.id}: geoMap territory[${ti}] has out-of-range coordinate [${lon}, ${lat}]`);
+            break;
+          }
+        }
+      }
+    }
+    if (s.geoMap?.routes) {
+      for (let ri = 0; ri < s.geoMap.routes.length; ri++) {
+        const rt = s.geoMap.routes[ri]!;
+        if (rt.waypoints.length < 2) {
+          errs.push(`scene ${s.id}: geoMap route[${ri}] must have at least 2 waypoints`);
+        }
+      }
+    }
     if (s.scene3d) {
       for (const prop of s.scene3d.props) {
         if (prop.type === "model") {
@@ -963,7 +994,7 @@ export function sceneWarnings(
       if (chars.length > 0 && secs > 3 && !chars.some(ch => ch.reactions?.length) && !(s.groupReactions?.length))
         out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no character reactions; add reactions or groupReactions on the key words so the cast acts the line`);
       for (const ch of chars) {
-        const meets = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a === "hug" || a === "mano_po" || a === "punch" || a === "interview_mic" || a === "dragged_away");
+        const meets = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a === "hug" || a === "kneel_hug" || a === "mano_po" || a === "punch" || a === "interview_mic" || a === "dragged_away");
         if (meets && chars.length < 2)
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" uses "${meets}" with no one else in the scene; add the other person`);
         const done = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a && PARTNER_REACTION[a]);

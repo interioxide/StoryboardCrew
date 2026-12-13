@@ -1,5 +1,71 @@
-import { geoInterpolate } from "d3-geo";
-import type { GeoMapSpec } from "../../src/script/scriptJson.js";
+import { geoArea, geoDistance, geoInterpolate } from "d3-geo";
+import type { GeoMapRouteMarker, GeoMapSpec, GeoMapYearTickerSpec } from "../../src/script/scriptJson.js";
+
+/** Scene-local start frames resolved in `src/render/plan.ts` from optional `atWord` triggers (`null` = use default timeline). */
+export type PlannedGeoMapTiming = {
+  pins: (number | null)[];
+  zones: (number | null)[];
+  routes: (number | null)[];
+  factions: (number | null)[];
+  territories: (number | null)[];
+};
+
+export type NormalizedGeoRoute = {
+  waypoints: [number, number][];
+  color?: string;
+  label?: string;
+  showDistance?: boolean;
+  marker: GeoMapRouteMarker;
+  atWord?: number;
+};
+
+/** Merges legacy singular `spec.route` and `spec.routes` into a uniform multi-waypoint route list. */
+export function normalizeGeoRoutes(spec: GeoMapSpec): NormalizedGeoRoute[] {
+  const out: NormalizedGeoRoute[] = [];
+  if (spec.route) {
+    out.push({
+      waypoints: [
+        [spec.route.fromLon, spec.route.fromLat],
+        [spec.route.toLon, spec.route.toLat],
+      ],
+      ...(spec.route.color ? { color: spec.route.color } : {}),
+      ...(spec.route.label ? { label: spec.route.label } : {}),
+      ...(spec.route.showDistance ? { showDistance: true } : {}),
+      marker: spec.route.marker ?? "arrow",
+      ...(spec.route.atWord !== undefined ? { atWord: spec.route.atWord } : {}),
+    });
+  }
+  for (const r of spec.routes ?? []) {
+    out.push({
+      waypoints: r.waypoints.map(([lon, lat]) => [lon, lat] as [number, number]),
+      ...(r.color ? { color: r.color } : {}),
+      ...(r.label ? { label: r.label } : {}),
+      ...(r.showDistance ? { showDistance: true } : {}),
+      marker: r.marker ?? "arrow",
+      ...(r.atWord !== undefined ? { atWord: r.atWord } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * Normalizes a `[lon, lat][]` polygon ring for `d3-geo`: ensures closure and reverses winding
+ * if spherical area exceeds a hemisphere (`> 2π`), preventing inverted world-filling polygons.
+ */
+export function normalizeGeoPolygonRing(points: readonly [number, number][]): [number, number][] {
+  if (points.length < 3) return points.map(([lon, lat]) => [lon, lat]);
+  const ring: [number, number][] = points.map(([lon, lat]) => [lon, lat]);
+  const first = ring[0]!;
+  const last = ring[ring.length - 1]!;
+  if (Math.abs(first[0] - last[0]) > 1e-6 || Math.abs(first[1] - last[1]) > 1e-6) {
+    ring.push([first[0], first[1]]);
+  }
+  const area = geoArea({ type: "Polygon", coordinates: [ring] });
+  if (area > 2 * Math.PI) {
+    ring.reverse();
+  }
+  return ring;
+}
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const easeInOutCubic = (t: number) => {
@@ -184,18 +250,24 @@ export function resolveMapDestination(
     }
   }
 
-  // Ensure multi-pin / route endpoints actually fit inside the destination viewport
+  // Ensure multi-pin / route endpoints (and territory vertices when no pins/routes) fit inside the destination viewport
   const fitPoints: { lon: number; lat: number }[] = [];
   for (const p of spec.pins ?? []) fitPoints.push({ lon: p.lon, lat: p.lat });
-  if (spec.route) {
-    fitPoints.push({ lon: spec.route.fromLon, lat: spec.route.fromLat });
-    fitPoints.push({ lon: spec.route.toLon, lat: spec.route.toLat });
-    // Include great-circle midpoint so high-latitude route arcs stay in frame too
-    const [midLon, midLat] = geoInterpolate(
-      [spec.route.fromLon, spec.route.fromLat],
-      [spec.route.toLon, spec.route.toLat],
-    )(0.5);
-    fitPoints.push({ lon: midLon, lat: midLat });
+  for (const rt of normalizeGeoRoutes(spec)) {
+    for (let k = 0; k < rt.waypoints.length; k++) {
+      const wp = rt.waypoints[k]!;
+      fitPoints.push({ lon: wp[0], lat: wp[1] });
+      if (k + 1 < rt.waypoints.length) {
+        const next = rt.waypoints[k + 1]!;
+        const [midLon, midLat] = geoInterpolate(wp, next)(0.5);
+        fitPoints.push({ lon: midLon, lat: midLat });
+      }
+    }
+  }
+  if (fitPoints.length < 2 && spec.territories?.length) {
+    for (const t of spec.territories) {
+      for (const [tLon, tLat] of t.points) fitPoints.push({ lon: tLon, lat: tLat });
+    }
   }
 
   if (fitPoints.length >= 2) {
@@ -252,51 +324,163 @@ export function resolveMapDestination(
   return { lon, lat, zoom };
 }
 
-/** Smoothly interpolates geographic camera center (lon, lat) and zoom over normalized scene progress (0..1). */
+export type MapCameraState = {
+  lon: number;
+  lat: number;
+  zoom: number;
+  pitch?: number;
+  bearing?: number;
+};
+
+/** Smoothly interpolates geographic camera center (lon, lat), zoom, and optional pitch/bearing over normalized scene progress (0..1). */
 export function interpolateMapCamera(
   spec: GeoMapSpec,
   progress: number,
   staticMode = false,
   viewport?: MapViewport,
-): { lon: number; lat: number; zoom: number } {
-  const to = resolveMapDestination(spec, viewport);
-  if (staticMode || !spec.from) return to;
-  const from = { lon: spec.from.lon, lat: spec.from.lat, zoom: spec.from.zoom ?? 1.4 };
+  joinFrom?: GeoMapSpec,
+): MapCameraState {
+  const toBase = resolveMapDestination(spec, viewport);
+  const toPitch = spec.to.pitch ?? 0;
+  const toBearing = spec.to.bearing ?? 0;
+  const withTilt = (lon: number, lat: number, zoom: number, pitch: number, bearing: number): MapCameraState => ({
+    lon,
+    lat,
+    zoom,
+    ...(pitch !== 0 ? { pitch } : {}),
+    ...(bearing !== 0 ? { bearing } : {}),
+  });
+
+  if (staticMode) return withTilt(toBase.lon, toBase.lat, toBase.zoom, toPitch, toBearing);
+
+  const effectiveFrom: MapCameraState | null = joinFrom
+    ? interpolateMapCamera(joinFrom, 1, false, viewport)
+    : spec.from
+      ? {
+          lon: spec.from.lon,
+          lat: spec.from.lat,
+          zoom: spec.from.zoom ?? 1.4,
+          pitch: spec.from.pitch ?? 0,
+          bearing: spec.from.bearing ?? 0,
+        }
+      : null;
+
+  if (!effectiveFrom) return withTilt(toBase.lon, toBase.lat, toBase.zoom, toPitch, toBearing);
+
   // Fly smoothly across most of the scene and finish with a steady push-in hold so frames never go static
   const landAt = 0.72;
   const t = easeInOutCubic(Math.min(1, progress / landAt));
-  const interp = geoInterpolate([from.lon, from.lat], [to.lon, to.lat]);
+  const interp = geoInterpolate([effectiveFrom.lon, effectiveFrom.lat], [toBase.lon, toBase.lat]);
   const [lon, lat] = interp(t);
-  const ratio = to.zoom / Math.max(0.1, from.zoom);
+  const ratio = toBase.zoom / Math.max(0.1, effectiveFrom.zoom);
   const baseZoom =
     ratio > 2.5
-      ? from.zoom * Math.pow(ratio, t)
-      : from.zoom + (to.zoom - from.zoom) * t;
+      ? effectiveFrom.zoom * Math.pow(ratio, t)
+      : effectiveFrom.zoom + (toBase.zoom - effectiveFrom.zoom) * t;
   const holdFrac = Math.max(0, (progress - landAt) / (1 - landAt));
   const drift = Math.max(0.28, baseZoom * 0.14) * holdFrac;
-  return { lon, lat, zoom: baseZoom + drift };
+  const fromPitch = effectiveFrom.pitch ?? 0;
+  const fromBearing = effectiveFrom.bearing ?? 0;
+  const pitch = fromPitch + (toPitch - fromPitch) * t;
+  const bearing = fromBearing + (toBearing - fromBearing) * t;
+  return withTilt(lon, lat, baseZoom + drift, pitch, bearing);
+}
+
+/** True when `[lon, lat]` lies on the front-facing hemisphere of an orthographic globe centered at `[centerLon, centerLat]`. */
+export function isGeoPointVisibleOnGlobe(
+  lon: number,
+  lat: number,
+  centerLon: number,
+  centerLat: number,
+): boolean {
+  return geoDistance([lon, lat], [centerLon, centerLat]) < Math.PI / 2 - 0.04;
+}
+
+const EARTH_RADIUS_KM = 6371;
+
+/** Computes total great-circle distance in kilometers along a multi-waypoint route. */
+export function computeRouteDistanceKm(waypoints: readonly [number, number][]): number {
+  let rad = 0;
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    rad += geoDistance(waypoints[i]!, waypoints[i + 1]!);
+  }
+  return rad * EARTH_RADIUS_KM;
+}
+
+/** Formats a kilometer distance for map route pills (e.g. "570 km", "1,420 km"). */
+export function formatDistanceKm(km: number): string {
+  const rounded = km >= 100 ? Math.round(km / 10) * 10 : Math.max(1, Math.round(km));
+  return `${rounded.toLocaleString("en-US")} km`;
+}
+
+const SCALE_STEPS_KM = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+
+/** Computes a cartographic scale bar snapped to clean km steps at the given latitude and projection scale (px per radian). */
+export function computeScaleBar(
+  lat: number,
+  scalePxPerRad: number,
+  targetPx = 150,
+): { km: number; widthPx: number; label: string } {
+  const cosLat = Math.max(0.18, Math.cos((clampLat(lat) * Math.PI) / 180));
+  const kmPerPx = (EARTH_RADIUS_KM * cosLat) / Math.max(1, scalePxPerRad);
+  const rawKm = kmPerPx * targetPx;
+  let best = SCALE_STEPS_KM[0]!;
+  for (const step of SCALE_STEPS_KM) {
+    if (Math.abs(step - rawKm) < Math.abs(best - rawKm)) best = step;
+  }
+  const widthPx = Math.max(48, Math.min(260, best / kmPerPx));
+  return { km: best, widthPx, label: `${best.toLocaleString("en-US")} km` };
+}
+
+/** Evaluates a year ticker string at normalized scene progress (0..1). */
+export function evaluateYearTicker(
+  ticker: GeoMapYearTickerSpec,
+  progress: number,
+  staticMode = false,
+): string {
+  const to = ticker.to ?? ticker.from;
+  const t = staticMode ? 1 : easeInOutCubic(clamp01(progress));
+  const year = Math.round(ticker.from + (to - ticker.from) * t);
+  if (ticker.era) return `${Math.abs(year)} ${ticker.era}`;
+  return year < 0 ? `${Math.abs(year)} BCE` : String(year);
 }
 
 export type GeoMapTimeline = {
-  /** 0..1 reveal intensity for highlighted country glow & labels */
+  /** 0..1 reveal intensity for legacy highlighted country glow & labels */
   highlightReveal: number;
-  /** 0..1 draw-on progress for the great-circle route (strictly 0 before start) */
+  /** 0..1 draw-on progress for route 0 (strictly 0 before start) */
   routeProgress: number;
-  /** 0..1 reveal for the midpoint route label pill */
+  /** 0..1 reveal for route 0 midpoint label pill */
   routeLabelProgress: number;
-  /** 0..1 expansion for radius zones */
+  /** 0..1 expansion for zone 0 */
   zoneReveal: number;
   /** Frame index when pin `idx` starts popping in */
   pinStartFrame: (idx: number) => number;
+  /** 0..1 draw-on progress for route `idx` */
+  routeProgressAt: (idx: number) => number;
+  /** 0..1 reveal for route `idx` midpoint label pill */
+  routeLabelProgressAt: (idx: number) => number;
+  /** 0..1 expansion for zone `idx` */
+  zoneRevealAt: (idx: number) => number;
+  /** 0..1 reveal for faction `factionIdx` (supports sequential country spread) */
+  factionRevealAt: (
+    factionIdx: number,
+    orderIndex?: number,
+    orderTotal?: number,
+    spread?: "simultaneous" | "sequential",
+  ) => number;
+  /** 0..1 reveal for custom territory polygon `idx` */
+  territoryRevealAt: (idx: number) => number;
 };
 
-/** Synchronizes country glow, pin pops, zone rings, and route draw-on with the camera landing. */
+/** Synchronizes country glow, factions, territories, pin pops, zone rings, and routes with camera landing or resolved `atWord` frames. */
 export function evaluateGeoMapTimeline(
   progress: number,
   durationFrames: number,
   revealAt: number,
   hasFrom: boolean,
   staticMode: boolean,
+  timing?: PlannedGeoMapTiming,
 ): GeoMapTimeline {
   if (staticMode || durationFrames <= 1) {
     return {
@@ -305,30 +489,104 @@ export function evaluateGeoMapTimeline(
       routeLabelProgress: 1,
       zoneReveal: 1,
       pinStartFrame: () => 0,
+      routeProgressAt: () => 1,
+      routeLabelProgressAt: () => 1,
+      zoneRevealAt: () => 1,
+      factionRevealAt: () => 1,
+      territoryRevealAt: () => 1,
     };
   }
   const p = clamp01(progress);
-  const highlightReveal = hasFrom
+  const currentFrame = p * (durationFrames - 1);
+  const defaultHighlightReveal = hasFrom
     ? easeOutCubic((p - 0.22) / 0.24)
     : easeOutCubic(p / 0.18);
-  const routeStart = hasFrom ? 0.44 : 0.16;
-  const routeSpan = hasFrom ? 0.34 : 0.46;
-  const routeProgress = p <= routeStart ? 0 : easeInOutCubic((p - routeStart) / routeSpan);
-  const routeLabelProgress = routeProgress < 0.42 ? 0 : easeOutCubic((routeProgress - 0.42) / 0.25);
-  const zoneStart = hasFrom ? 0.36 : 0.14;
-  const zoneReveal = p <= zoneStart ? 0 : easeOutCubic((p - zoneStart) / 0.22);
+
+  const routeStartPct = hasFrom ? 0.44 : 0.16;
+  const routeSpanPct = hasFrom ? 0.34 : 0.46;
+  const routeSpanFrames = Math.max(12, Math.round(durationFrames * routeSpanPct));
+  const routeProgressAt = (idx: number): number => {
+    const startFrame = timing?.routes[idx];
+    if (startFrame !== undefined && startFrame !== null) {
+      if (currentFrame <= startFrame) return 0;
+      const span = Math.max(12, Math.min(routeSpanFrames, durationFrames - 1 - startFrame));
+      return easeInOutCubic((currentFrame - startFrame) / span);
+    }
+    const staggeredStart = Math.min(0.75, routeStartPct + idx * 0.08);
+    return p <= staggeredStart ? 0 : easeInOutCubic((p - staggeredStart) / routeSpanPct);
+  };
+  const routeLabelProgressAt = (idx: number): number => {
+    const rp = routeProgressAt(idx);
+    return rp < 0.42 ? 0 : easeOutCubic((rp - 0.42) / 0.25);
+  };
+
+  const zoneStartPct = hasFrom ? 0.36 : 0.14;
+  const zoneSpanFrames = Math.max(10, Math.round(durationFrames * 0.22));
+  const zoneRevealAt = (idx: number): number => {
+    const startFrame = timing?.zones[idx];
+    if (startFrame !== undefined && startFrame !== null) {
+      if (currentFrame <= startFrame) return 0;
+      return easeOutCubic((currentFrame - startFrame) / zoneSpanFrames);
+    }
+    return p <= zoneStartPct ? 0 : easeOutCubic((p - zoneStartPct) / 0.22);
+  };
+
+  const factionSpanFrames = Math.max(10, Math.round(durationFrames * 0.22));
+  const factionRevealAt = (
+    factionIdx: number,
+    orderIndex = 0,
+    orderTotal = 1,
+    spread: "simultaneous" | "sequential" = "simultaneous",
+  ): number => {
+    const planned = timing?.factions[factionIdx];
+    const baseStartFrame =
+      planned !== undefined && planned !== null
+        ? planned
+        : Math.round((hasFrom ? 0.22 : 0) * (durationFrames - 1));
+    if (spread === "sequential" && orderTotal > 1) {
+      const avail = Math.max(12, Math.round((durationFrames - 1 - baseStartFrame) * 0.72));
+      const step = Math.max(4, Math.min(12, Math.floor(avail / orderTotal)));
+      const itemStart = baseStartFrame + orderIndex * step;
+      if (currentFrame <= itemStart) return 0;
+      return easeOutCubic((currentFrame - itemStart) / Math.max(8, Math.round(step * 1.4)));
+    }
+    if (planned !== undefined && planned !== null) {
+      if (currentFrame <= planned) return 0;
+      return easeOutCubic((currentFrame - planned) / factionSpanFrames);
+    }
+    return defaultHighlightReveal;
+  };
+
+  const territoryRevealAt = (idx: number): number => {
+    const planned = timing?.territories[idx];
+    if (planned !== undefined && planned !== null) {
+      if (currentFrame <= planned) return 0;
+      return easeOutCubic((currentFrame - planned) / factionSpanFrames);
+    }
+    return defaultHighlightReveal;
+  };
 
   const pinBase = hasFrom
     ? Math.max(revealAt + 4, Math.round(durationFrames * 0.38))
     : revealAt + 6;
   const maxPinStart = Math.max(pinBase, Math.round(durationFrames * 0.68));
+  const pinStartFrame = (idx: number): number => {
+    const planned = timing?.pins[idx];
+    if (planned !== undefined && planned !== null) return planned;
+    return Math.min(maxPinStart, pinBase + idx * 7);
+  };
 
   return {
-    highlightReveal,
-    routeProgress,
-    routeLabelProgress,
-    zoneReveal,
-    pinStartFrame: (idx: number) => Math.min(maxPinStart, pinBase + idx * 7),
+    highlightReveal: defaultHighlightReveal,
+    routeProgress: routeProgressAt(0),
+    routeLabelProgress: routeLabelProgressAt(0),
+    zoneReveal: zoneRevealAt(0),
+    pinStartFrame,
+    routeProgressAt,
+    routeLabelProgressAt,
+    zoneRevealAt,
+    factionRevealAt,
+    territoryRevealAt,
   };
 }
 
@@ -532,16 +790,72 @@ export function isCountryHighlighted(
   highlights: string[] | undefined,
 ): boolean {
   if (!highlights?.length) return false;
+  return matchCountryIndex(featureName, featureId, highlights) >= 0;
+}
+
+function matchCountryIndex(
+  featureName: string | undefined,
+  featureId: string | number | undefined,
+  names: string[],
+): number {
   const fName = normName(featureName ?? "");
   const fId = String(featureId ?? "").replace(/^0+/, "");
   const aliases = COUNTRY_ALIASES[fName];
-  for (const h of highlights) {
-    const nh = normName(h);
+  for (let i = 0; i < names.length; i++) {
+    const nh = normName(names[i]!);
     if (!nh) continue;
-    if (nh === fName || (fId && nh.replace(/^0+/, "") === fId)) return true;
-    if (aliases?.includes(nh)) return true;
+    if (nh === fName || (fId && nh.replace(/^0+/, "") === fId)) return i;
+    if (aliases?.includes(nh)) return i;
   }
-  return false;
+  return -1;
+}
+
+export type ResolvedCountryHighlight = {
+  color: string;
+  strokeColor: string;
+  glowColor: string;
+  factionIndex: number | null;
+  orderIndex: number;
+  orderTotal: number;
+  spread: "simultaneous" | "sequential";
+};
+
+/** Resolves a country's highlight styling from `spec.factions` (first match wins) or legacy `spec.highlightCountries`. */
+export function resolveCountryHighlight(
+  featureName: string | undefined,
+  featureId: string | number | undefined,
+  spec: Pick<GeoMapSpec, "factions" | "highlightCountries">,
+  theme: Pick<GeoMapThemePalette, "highlight" | "highlightStroke" | "highlightGlow">,
+): ResolvedCountryHighlight | null {
+  if (spec.factions?.length) {
+    for (let fi = 0; fi < spec.factions.length; fi++) {
+      const f = spec.factions[fi]!;
+      const idx = matchCountryIndex(featureName, featureId, f.countries);
+      if (idx >= 0) {
+        return {
+          color: f.color,
+          strokeColor: theme.highlightStroke,
+          glowColor: f.color,
+          factionIndex: fi,
+          orderIndex: idx,
+          orderTotal: f.countries.length,
+          spread: f.spread ?? "simultaneous",
+        };
+      }
+    }
+  }
+  if (isCountryHighlighted(featureName, featureId, spec.highlightCountries)) {
+    return {
+      color: theme.highlight,
+      strokeColor: theme.highlightStroke,
+      glowColor: theme.highlightGlow,
+      factionIndex: null,
+      orderIndex: 0,
+      orderTotal: 1,
+      spread: "simultaneous",
+    };
+  }
+  return null;
 }
 
 /** Samples `steps + 1` geographic `[lon, lat]` points along the great-circle path between two coordinates. */
@@ -556,6 +870,23 @@ export function sampleGreatCircleRoute(
   const pts: [number, number][] = [];
   for (let i = 0; i <= steps; i++) {
     pts.push(interp(i / steps));
+  }
+  return pts;
+}
+
+/** Samples great-circle arcs across 2 or more `[lon, lat]` waypoints, deduplicating shared vertices. */
+export function sampleMultiWaypointRoute(
+  waypoints: readonly [number, number][],
+  stepsPerSegment = 40,
+): [number, number][] {
+  if (waypoints.length < 2) return [];
+  const pts: [number, number][] = [];
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const a = waypoints[i]!;
+    const b = waypoints[i + 1]!;
+    const seg = sampleGreatCircleRoute(a[0], a[1], b[0], b[1], stepsPerSegment);
+    if (i === 0) pts.push(...seg);
+    else pts.push(...seg.slice(1));
   }
   return pts;
 }

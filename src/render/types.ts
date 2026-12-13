@@ -1,6 +1,7 @@
 import type { PlannedCharacter } from "../script/carryOver.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
+import type { PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
@@ -59,6 +60,8 @@ export type ScenePlan = {
   frozen?: boolean;
   /** Optional offline real-world geographic map (Natural Earth GeoJSON + d3-geo camera fly-in). */
   geoMap?: GeoMapSpec;
+  /** Resolved scene-local start frames for geoMap `atWord` triggers (`null` = default timeline). */
+  geoMapTiming?: PlannedGeoMapTiming;
   /** Optional Three.js 3D environment + 2D articulated characters scene. */
   scene3d?: Scene3dSpec;
   /** Optional 2D human characters cast in this scene (rendered as 2D Three.js rigs inside scene3d or 2D cast). */

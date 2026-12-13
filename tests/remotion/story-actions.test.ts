@@ -12,7 +12,7 @@ const hands = (p: Arms) => [hand(-0.38, p.armLRot, p.elbowLRot), hand(0.38, p.ar
 const moved = (a: Arms, b: Arms) => Math.max(...hands(a).map((h, i) => Math.hypot(h[0] - hands(b)[i]![0], h[1] - hands(b)[i]![1])));
 
 test("every story action is a valid action", () => {
-  expect(ACTIONS).toHaveLength(39);
+  expect(ACTIONS).toHaveLength(40);
   for (const a of ACTIONS) expect(ActorActionSchema.safeParse(a).success, a).toBe(true);
 });
 

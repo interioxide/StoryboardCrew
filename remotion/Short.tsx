@@ -122,12 +122,55 @@ const SceneView: React.FC<{
           } : {})}
         />
       ) : scene.geoMap ? (
-        <GeoMap
-          sceneId={scene.id}
-          spec={scene.geoMap}
-          revealAt={revealAt}
-          durationFrames={scene.durationFrames}
-        />
+        <>
+          <GeoMap
+            sceneId={scene.id}
+            spec={scene.geoMap}
+            timing={scene.geoMapTiming}
+            joinFrom={joined?.geoMap}
+            revealAt={revealAt}
+            durationFrames={scene.durationFrames}
+          />
+          {scene.geoMap.hostOverlay && scene.characters.length > 0 && (() => {
+            const ov = scene.geoMap.hostOverlay!;
+            const isWide = width > height;
+            const pipW = ov.size === "md" ? (isWide ? 320 : 280) : (isWide ? 240 : 210);
+            const pipH = ov.size === "md" ? (isWide ? 320 : 280) : (isWide ? 240 : 210);
+            const marginX = isWide ? 36 : 24;
+            const bottomY = Math.max(24, height - layout.captions.top + 18);
+            const leftX = ov.corner === "bottom-right" ? width - marginX - pipW : marginX;
+            const topY = Math.max(96, height - bottomY - pipH);
+            return (
+              <div
+                style={{
+                  position: "absolute",
+                  left: leftX,
+                  top: topY,
+                  width: pipW,
+                  height: pipH,
+                  borderRadius: 24,
+                  overflow: "hidden",
+                  background: "rgba(15, 22, 38, 0.86)",
+                  border: "4px solid #1D1D1F",
+                  boxShadow: "0 10px 28px rgba(0, 0, 0, 0.45)",
+                  pointerEvents: "none",
+                }}
+              >
+                <CharacterCast
+                  characters={[{ ...scene.characters[0]!, position: "center" }]}
+                  region={{ left: 0, top: 0, width: pipW, height: pipH }}
+                  orientation="landscape"
+                  frame={scene.startFrame + frame}
+                  sceneFrame={frame}
+                  revealAt={revealAt}
+                  mouthShape={mouthShape}
+                  headAccentBob={headAccentBob}
+                  frozen={scene.frozen}
+                />
+              </div>
+            );
+          })()}
+        </>
       ) : (
         <>
           <Background color={scene.bgColor} />

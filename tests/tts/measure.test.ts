@@ -169,8 +169,9 @@ describe("channel resolution", () => {
       });
       return { code, err: err.filter(e => /hook is/.test(e)) };
     };
+    writeFileSync(join(dir, "brief.md"), "Channel: wizzy-en\n");
     expect(await run()).toEqual({ code: EXIT.OUT_OF_RANGE, err: ["hook is 4.50 s; limit 1.0–3.0 s"] });
-    writeFileSync(join(dir, "brief.md"), "Format: 16:9\n");
+    writeFileSync(join(dir, "brief.md"), "Channel: wizzy-en\nFormat: 16:9\n");
     expect(await run()).toEqual({ code: EXIT.OK, err: [] });
   });
   test("unknown --channel is bad input", async () => {

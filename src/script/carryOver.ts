@@ -362,9 +362,23 @@ export function shotJoinErrors(scenes: ScriptJson["scenes"]): string[] {
   for (const [i, s] of scenes.entries()) {
     if (!s.continuesShot) continue;
     const before = scenes[i - 1];
-    if (!before) errs.push(`scene ${s.id}: continuesShot, but this is the first scene`);
-    else if (!before.scene3d || !s.scene3d) errs.push(`scene ${s.id}: continuesShot needs a 3D scene following another one`);
-    else if (!samePlace(before.scene3d, s.scene3d)) errs.push(`scene ${s.id}: continuesShot, but ${before.id} is in a different place (ground, water, enclosure and backdrop must match)`);
+    if (!before) {
+      errs.push(`scene ${s.id}: continuesShot, but this is the first scene`);
+    } else if (before.scene3d && s.scene3d) {
+      if (!samePlace(before.scene3d, s.scene3d)) {
+        errs.push(`scene ${s.id}: continuesShot, but ${before.id} is in a different place (ground, water, enclosure and backdrop must match)`);
+      }
+    } else if (before.geoMap && s.geoMap && !before.scene3d && !s.scene3d) {
+      const pBefore = before.geoMap.projection ?? "mercator";
+      const pNow = s.geoMap.projection ?? "mercator";
+      const tBefore = before.geoMap.theme ?? "vice-twilight";
+      const tNow = s.geoMap.theme ?? "vice-twilight";
+      if (pBefore !== pNow || tBefore !== tNow) {
+        errs.push(`scene ${s.id}: continuesShot geoMap must match ${before.id}'s projection (${pBefore}) and theme (${tBefore})`);
+      }
+    } else {
+      errs.push(`scene ${s.id}: continuesShot needs a 3D scene following another 3D scene, or a geoMap following another geoMap`);
+    }
     if (s.transition) errs.push(`scene ${s.id}: continuesShot has no cut, so it can't have a transition (${s.transition}); remove one`);
   }
   return errs;

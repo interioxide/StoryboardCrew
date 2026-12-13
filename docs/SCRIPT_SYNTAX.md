@@ -110,6 +110,17 @@ Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the
 `"explode": { "atPct": 0.4, "spread": 1, "holdS": 1.5 }` on a set piece makes its parts fly apart from the piece's centre at `atPct` of the scene (0.5 s), hold for `holdS` seconds, and fly back together (0.5 s). Build the object from its real parts (up to 12) and frame it with `macro-prop-orbit` + `focusSetPiece`.
 Use `"atWord": 6` instead of `atPct` to land it on a spoken word.
 
+### Offline geographic maps (`geoMap`)
+
+A scene may set `geoMap` (instead of `scene3d`) to render an offline Natural Earth 50m/10m vector map with `from → to` camera fly-in, `pins`, `zones`, and `theme` (`"vice-twilight" | "editorial-parchment" | "satellite-dark"`):
+- **Projection, 2.5D tilt & continuity:** Set `projection: "globe"` for a shaded 3D orthographic globe, or `pitch` (`0..45`) and `bearing` (`-45..45`) on `from`/`to` for 2.5D tilted Mercator flyovers. Set `continuesShot: true` on consecutive `geoMap` scenes with matching projection and theme to flow seamlessly from the previous scene's final camera pose.
+- **High-res & physical layers:** Set `detail: "high"` for 10m coastlines, `showOceans: true` for italic ocean/sea labels, and `showRivers: true` for curated major world rivers.
+- **Multi-color factions (`factions`):** Up to 6 groups `{ countries, color, label?, spread?: "simultaneous" | "sequential", atWord? }` (takes precedence over legacy `highlightCountries`).
+- **Custom territories (`territories`):** Up to 6 custom polygons `{ points: [[lon, lat], ...], color, borderColor?, label?, atWord? }` (≥3 distinct vertices; winding is auto-normalized).
+- **Multi-waypoint routes (`routes`):** Up to 6 routes `{ waypoints: [[lon, lat], ...], color?, label?, showDistance?, marker?: "arrow" | "ship" | "plane" | "army" | "train" | "dot", atWord? }` (legacy singular `route` remains supported).
+- **Editorial widgets & host PiP:** Set `widgets: { legend?, scaleBar?, yearTicker?: { from, to?, era? } }`, `pin.flag` (ISO-2 badge), and `hostOverlay: { corner: "bottom-left" | "bottom-right", size?: "sm" | "md" }` (mounts the scene's `characters[0]` in a framed lip-synced PiP card).
+- **Word sync & SFX:** Optional `atWord` on pins, zones, routes, factions, and territories resolves to exact scene-local frames in `src/render/plan.ts`. Automatic offline map SFX (fly-in glide, pin pops, route draw, zone ping) are scheduled unless `sfx: false`.
+
 ### Document reveal (`scene3d.docReveal`)
 
 Zoom in on a document so the viewer can read it (reference Short `jpFJ8Z_F-qU`). One per scene, at most `document_reveal.max_per_video` (2) per video.
@@ -170,7 +181,7 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 
 | Use | Actions |
 |---|---|
-| Everyday emotion | `fan_self`, `shock_bill`, `empty_pockets`, `weep`, `hug`, `cradle_baby`, `point_laugh`, `trip_fall`, `crawl`, `interview_mic` |
+| Everyday emotion | `fan_self`, `shock_bill`, `empty_pockets`, `weep`, `hug`, `kneel_hug`, `cradle_baby`, `point_laugh`, `trip_fall`, `crawl`, `interview_mic` |
 | Filipino life | `mano_po`, `karaoke_sing`, `eat_kamayan`, `sign_of_cross`, `jeepney_hang` |
 | History and work | `plant_rice`, `carry_on_head`, `hammer_forge`, `push_cart`, `ring_bell` |
 | Crime and conflict | `handcuffed`, `dragged_away`, `punch`, `dodge`, `hide_under` |

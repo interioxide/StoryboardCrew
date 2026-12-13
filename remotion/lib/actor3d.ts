@@ -59,7 +59,7 @@ const SIDE_PROFILE_LOCOMOTION_ACTIONS = new Set<ActorAction>([
 /** Two-handed front-of-chest actions whose far arm must render in front of the torso in 3/4 and side profiles (never hidden behind the back). */
 const FRONT_OF_CHEST_TWO_HAND_ACTIONS = new Set<ActorAction>([
   "clap", "pray", "beg_plead", "count_money", "arms_crossed", "sit_type", "sit_write", "ride_moto", "big_laugh",
-  "weep", "sit_weep", "hug", "cradle_baby", "handcuffed", "shiver_cold", "shock_bill", "hide_under", "eat_kamayan", "sit_eat", "mano_po", "sign_of_cross", "ring_bell", "cough_sick", "karaoke_sing", "push_cart", "dragged_away",
+  "weep", "sit_weep", "hug", "kneel_hug", "cradle_baby", "handcuffed", "shiver_cold", "shock_bill", "hide_under", "eat_kamayan", "sit_eat", "mano_po", "sign_of_cross", "ring_bell", "cough_sick", "karaoke_sing", "push_cart", "dragged_away",
 ]);
 
 export type FaceFxProfile = {
@@ -101,7 +101,13 @@ export function eyeGlintPosition(profile: FaceFxProfile = {}): { x: number; y: n
  * - Walking/sprinting/hopping/sneaking/charging in `left`/`right` uses a full side profile with stacked limbs and a single profile eye.
  * - `back` hides facial features and front torso trim, flips arms/props behind the back silhouette, and forces dorsal back-of-hand art.
  */
-export function resolveCharacterProfileLayout(
+/** Actions posed on one knee. */
+const isKneeling = (action: ActorAction): boolean => action === "kneel" || action === "kneel_hug";
+
+/** Arm depth for the far arm of a kneeling hug: behind the other person, so it wraps around their back. */
+const HUG_BEHIND_ARM_Z = -0.5;
+
+function profileLayout(
   facing: CharacterProfileView,
   moveMode: Actor3dState["moveMode"] = "stand",
   action: ActorAction = "standing",
@@ -237,6 +243,17 @@ export function resolveCharacterProfileLayout(
     forceBackHands: false,
     heldPropBehindTorso: false,
   };
+}
+
+export function resolveCharacterProfileLayout(
+  facing: CharacterProfileView,
+  moveMode: Actor3dState["moveMode"] = "stand",
+  action: ActorAction = "standing",
+): CharacterProfileLayout {
+  const layout = profileLayout(facing, moveMode, action);
+  if (action !== "kneel_hug" || layout.dir === 0) return layout;
+  // Only the arm on the partner's side wraps behind them. The near arm stays in front of the body, so a hand always shows.
+  return layout.dir === 1 ? { ...layout, rightArmZ: HUG_BEHIND_ARM_Z } : { ...layout, leftArmZ: HUG_BEHIND_ARM_Z };
 }
 
 export type Actor3dState = {
@@ -819,7 +836,7 @@ function evaluateActor3dCore(
             isStoryAction(action) ||
             isStoryAction(prevAction) ||
             isChairSeated(action) !== isChairSeated(prevAction) ||
-            (action === "kneel") !== (prevAction === "kneel");
+            isKneeling(action) !== isKneeling(prevAction);
           const actSpan = isStory ? Math.min(0.2, STORY_BLEND_SEC / sceneDurSec) : isSnappy ? snappySpanPct : defaultSpanPct;
           const blend = isStory ? smoothstep : isSnappy ? snappyActingBlend : actingBlend;
           actionT = clamp01((pct - r.atPct) / Math.max(1e-4, actSpan));
@@ -1308,15 +1325,15 @@ function postureForAction(
       };
     }
     case "sleeping": {
-      // Horizontal bed/floor sleep: slow deep breathing, right arm curled comfortably near cheek/pillow, left relaxed across chest.
+      // Horizontal bed/floor sleep: slow deep breathing, one arm resting along the body, the other relaxed across the chest.
       const breath = Math.sin(pTime * 1.15);
       return {
         bodyOffsetY: breath * 0.014,
         torsoTiltZ: 0.03 + breath * 0.012,
         armL: -0.32 + breath * 0.025,
         elbowL: 1.05,
-        armR: 1.18 - breath * 0.02,
-        elbowR: 1.52,
+        armR: -0.1 - breath * 0.015,
+        elbowR: 0.12,
         headTilt: -0.12 + breath * 0.025,
       };
     }
@@ -2947,8 +2964,8 @@ export function evaluateActorPose(
 
   const prevElapsed = state.prevActionElapsedSec ?? tSec;
   const facingDir: -1 | 1 = state.facing === "left" ? -1 : state.facing === "right" ? 1 : reachDir;
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, state.prevAction === "kneel" ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead");
-  const pCurr = postureForAction(state.action, tSec, strideSwing, state.action === "kneel" ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead");
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead");
+  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead");
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
@@ -3138,7 +3155,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       kneeRRot = -0.45;
     } else if (storyLegs) {
       [legLRot, kneeLRot, legRRot, kneeRRot] = storyLegs;
-    } else if (action === "kneel") {
+    } else if (isKneeling(action)) {
       const kDir: -1 | 1 = state.facing === "left" ? -1 : state.facing === "right" ? 1 : reachDir;
       const kl = kneelSideLegs(kDir, 1);
       legLRot = kl.legLRot;
@@ -3504,7 +3521,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       state.actionT > 0 &&
       state.actionT < 1 &&
       isChairSeated(state.action) === isChairSeated(state.prevAction) &&
-      (state.action === "kneel") === (state.prevAction === "kneel")
+      isKneeling(state.action) === isKneeling(state.prevAction)
     ) {
       if (state.actionT < 0.25) {
         squashDelta -= 0.08 * Math.sin((state.actionT / 0.25) * Math.PI);
@@ -3889,7 +3906,7 @@ export const KNEEL_HIP_Y = 0.52;
 
 /** How far into a kneel a character is: 0 standing, 1 fully knelt, in between while kneeling down or rising. */
 export function kneelAmount(state: Pick<Actor3dState, "action" | "prevAction" | "bodyBlend">): number {
-  return lerp(Number(state.prevAction === "kneel"), Number(state.action === "kneel"), clamp01(state.bodyBlend ?? 1));
+  return lerp(Number(isKneeling(state.prevAction)), Number(isKneeling(state.action)), clamp01(state.bodyBlend ?? 1));
 }
 
 /**

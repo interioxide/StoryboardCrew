@@ -948,7 +948,7 @@ test("all 36 scenario character actions validate, animate smoothly, and honor se
   const sleepPose = evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "neutral", action: "sleeping", prop: "none", position: "center" }, 30, 90, 30), 1.0, false);
   expect(sleepPose.eyeHeight).toBeLessThanOrEqual(0.05);
   expect(sleepPose.kneeLRot).toBeLessThan(-0.1);
-  expect(sleepPose.armRRot).toBeGreaterThan(1.0);
+  expect(Math.abs(sleepPose.armRRot)).toBeLessThan(0.5); // rests along the body, not up in the air
 
   const deskSleepPose = evaluateActorPose(evaluateActor3d({ role: "worker", expression: "neutral", action: "sleep_desk", prop: "none", position: "center" }, 30, 90, 30), 1.0, false);
   expect(deskSleepPose.eyeHeight).toBeLessThanOrEqual(0.05);

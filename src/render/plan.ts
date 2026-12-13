@@ -7,6 +7,7 @@ import type { StyleBible } from "../config/styleBibleTypes.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
 import { parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
 import { docTimeline } from "../../remotion/lib/docReveal.js";
+import { evaluateGeoMapTimeline, normalizeGeoRoutes, type PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
 import { sfxForCameraMove } from "./sfx.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
@@ -343,6 +344,26 @@ export function buildPlan(
       : revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
     const parsedTags = parseTaggedNarration(s.narration);
     if (s.camera) rawCamEvents.push({ sceneId: s.id, frame: start, move: s.camera.move });
+    const optWordFrame = (atWord: number | undefined): number | null =>
+      atWord === undefined ? null : wordFrame(a.words, atWord, durationFrames);
+    const geoMapTiming: PlannedGeoMapTiming | undefined = s.geoMap
+      ? {
+          pins: (s.geoMap.pins ?? []).map(p => optWordFrame(p.atWord)),
+          zones: (s.geoMap.zones ?? []).map(z => optWordFrame(z.atWord)),
+          routes: normalizeGeoRoutes(s.geoMap).map(r => optWordFrame(r.atWord)),
+          factions: (s.geoMap.factions ?? []).map(f => optWordFrame(f.atWord)),
+          territories: (s.geoMap.territories ?? []).map(t => optWordFrame(t.atWord)),
+        }
+      : undefined;
+    const hasGeoMapTiming =
+      geoMapTiming !== undefined &&
+      [
+        ...geoMapTiming.pins,
+        ...geoMapTiming.zones,
+        ...geoMapTiming.routes,
+        ...geoMapTiming.factions,
+        ...geoMapTiming.territories,
+      ].some(f => f !== null);
     const plan: ScenePlan = {
       id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,
       bgColor: style.palette[i % style.palette.length]!,
@@ -357,6 +378,7 @@ export function buildPlan(
       ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
+      ...(hasGeoMapTiming ? { geoMapTiming } : {}),
       ...(scenes3d[i] ? { scene3d: scenes3d[i] } : {}),
       characters: cast[i]!,
       ...(s.camera ? { camera: s.camera } : {}),
@@ -405,6 +427,53 @@ export function buildPlan(
         else if (l.endF > l.startF && (doc.lines[li]?.hand ?? doc.style === "quill-macro")) sfx.push({ name: "quill_scratch", frame: at(l.startF) });
       });
       if (tl.stampF !== undefined) sfx.push({ name: "stamp_thud", frame: at(tl.stampF) });
+    }
+    // GeoMap automatic offline SFX (fly-in glide, pin pops, route draw, zone ping) unless `geoMap.sfx === false`.
+    if (s.geoMap && !s.scene3d && s.geoMap.sfx !== false && geoMapTiming) {
+      const hasFrom = Boolean(s.geoMap.from);
+      const mapAt = (sceneLocalFrame: number) => Math.max(0, start + sceneLocalFrame - sfxLead);
+      if (hasFrom) {
+        const flyFrame = mapAt(0);
+        if (Math.abs(flyFrame - lastCamFrame()) > 5) {
+          sfx.push({ name: "glide_whoosh", frame: flyFrame });
+        }
+      }
+      const mapTl = evaluateGeoMapTimeline(0, durationFrames, reveals[0] ?? 0, hasFrom, false, geoMapTiming);
+      let lastPinF = -999;
+      let pinCues = 0;
+      for (let pi = 0; pi < (s.geoMap.pins ?? []).length && pinCues < 4; pi++) {
+        const pf = mapAt(mapTl.pinStartFrame(pi));
+        if (pf - lastPinF >= 6) {
+          sfx.push({ name: "pop", frame: pf });
+          lastPinF = pf;
+          pinCues++;
+        }
+      }
+      const routes = normalizeGeoRoutes(s.geoMap);
+      let lastRouteF = -999;
+      let routeCues = 0;
+      for (let ri = 0; ri < routes.length && routeCues < 2; ri++) {
+        const planned = geoMapTiming.routes[ri];
+        const defaultF = Math.round(Math.min(0.75, (hasFrom ? 0.44 : 0.16) + ri * 0.08) * Math.max(1, durationFrames - 1));
+        const rf = mapAt(planned ?? defaultF);
+        if (rf - lastRouteF >= 12) {
+          sfx.push({ name: "quill_scratch", frame: rf });
+          lastRouteF = rf;
+          routeCues++;
+        }
+      }
+      let lastZoneF = -999;
+      let zoneCues = 0;
+      for (let zi = 0; zi < (s.geoMap.zones ?? []).length && zoneCues < 2; zi++) {
+        const planned = geoMapTiming.zones[zi];
+        const defaultF = Math.round((hasFrom ? 0.36 : 0.14) * Math.max(1, durationFrames - 1));
+        const zf = mapAt(planned ?? defaultF);
+        if (zf - lastZoneF >= 12) {
+          sfx.push({ name: "message_ping", frame: zf });
+          lastZoneF = zf;
+          zoneCues++;
+        }
+      }
     }
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
     (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));

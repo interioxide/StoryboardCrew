@@ -1,0 +1,40 @@
+# Spec Delta
+
+## Purpose
+
+Defines 3D orthographic globe rendering, 2.5D tilted Mercator flyover camera motion, and seamless camera continuity across consecutive `geoMap` scenes.
+
+## ADDED Requirements
+
+### Requirement: 3D orthographic globe projection mode
+The map explainer SHALL support `projection: "globe"` on `geoMap`, rendering Earth as a shaded 3D orthographic sphere with atmosphere rim, front-hemisphere clipping, and smooth great-circle rotation from `from` to `to`, while keeping `"mercator"` as the default.
+
+#### Scenario: Globe mode clips back-hemisphere geometry and pins
+- **WHEN** a `geoMap` scene sets `projection: "globe"` centered on Europe (`lat: 48, lon: 10`) with a pin in Australia (`lat: -33.8, lon: 151.2`)
+- **THEN** the globe SHALL render the shaded Earth sphere with European landmasses visible and SHALL hide the back-hemisphere Australian pin rather than projecting it onto the front
+
+#### Scenario: Omitting projection preserves flat Mercator rendering
+- **WHEN** a `geoMap` scene omits `projection`
+- **THEN** the renderer SHALL use the existing flat Mercator projection without visual changes
+
+### Requirement: 2.5D tilted perspective flyover on Mercator maps
+The map explainer SHALL support optional `pitch` (`0..45` degrees) and `bearing` (`-45..45` degrees) on `geoMap.from` and `geoMap.to`, smoothly interpolating both angles alongside geographic position and zoom on Mercator maps without exposing blank canvas corners.
+
+#### Scenario: Camera smoothly tilts from flat overview into angled flyover
+- **WHEN** a Mercator `geoMap` sets `from: { lat: 20, lon: 0, zoom: 1.5, pitch: 0, bearing: 0 }` and `to: { lat: 41.9, lon: 12.5, zoom: 5, pitch: 30, bearing: -12 }`
+- **THEN** the camera evaluator SHALL interpolate `pitch` and `bearing` smoothly over the fly-in curve and apply a 2.5D perspective transform to the map stage while keeping the viewport filled
+
+#### Scenario: Out-of-range pitch or bearing fails schema validation
+- **WHEN** a `geoMap` sets `pitch: 65` or `bearing: 90`
+- **THEN** schema validation SHALL reject the script
+
+### Requirement: Seamless continuesShot across consecutive geoMap scenes
+The script validator and renderer SHALL allow `continuesShot: true` on a `geoMap` scene immediately following another `geoMap` scene with matching `projection` and `theme`, starting the second scene's camera from the exact final camera state of the first scene with no cut or transition.
+
+#### Scenario: Two consecutive geoMap scenes join into one unbroken camera move
+- **WHEN** scene `s2` sets `continuesShot: true` with a `geoMap` matching `s1`'s `projection` and `theme`
+- **THEN** validation SHALL pass without error and `s2`'s camera SHALL start at `s1`'s resolved end `(lon, lat, zoom, pitch, bearing)` and fly smoothly to `s2.geoMap.to`
+
+#### Scenario: Mismatched projection or theme on continuesShot fails validation
+- **WHEN** scene `s2` sets `continuesShot: true` with `projection: "globe"` following a `geoMap` scene with `projection: "mercator"`
+- **THEN** validation SHALL report a `continuesShot` mismatch error

@@ -17,7 +17,7 @@ test("new-video creates brief.md without Mode: line in unified single mode", () 
   try {
     const out: string[] = [], err: string[] = [];
     expect(newVideoMain(["Roman Empire"], { root, today: "2026-11-29", log: s => out.push(s), err: s => err.push(s) })).toBe(0);
-    const brief = readFileSync(join(root, "videos/wizzy-en/roman-empire/brief.md"), "utf8");
+    const brief = readFileSync(join(root, "videos/kahit-ano-tl/roman-empire/brief.md"), "utf8");
     expect(brief).toContain("Topic: Roman Empire");
     expect(brief).not.toContain("Mode:");
   } finally {

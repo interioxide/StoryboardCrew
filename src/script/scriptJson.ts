@@ -51,7 +51,7 @@ export const ActorActionSchema = z.enum([
   /** Belly-holding, head-back roar that doubles over into knee slaps; laughing face built in. */
   "big_laugh",
   /** Story actions: key-pose acting in remotion/lib/storyActions.ts. */
-  "fan_self", "shock_bill", "empty_pockets", "weep", "hug", "cradle_baby", "point_laugh", "trip_fall",
+  "fan_self", "shock_bill", "empty_pockets", "weep", "hug", "kneel_hug", "cradle_baby", "point_laugh", "trip_fall",
   "crawl", "interview_mic", "mano_po", "karaoke_sing", "eat_kamayan", "sign_of_cross", "jeepney_hang", "plant_rice",
   "carry_on_head", "hammer_forge", "push_cart", "ring_bell", "handcuffed", "dragged_away", "punch", "dodge",
   "hide_under", "cough_sick", "shiver_cold", "limp", "yawn_stretch", "wake_startled", "selfie", "livestream",
@@ -911,6 +911,8 @@ export const GeoMapPinSchema = z.object({
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
   color: hexColor.optional(),
+  flag: z.string().trim().min(2).max(3).optional(),
+  atWord: z.number().int().min(0).optional(),
 });
 
 export const GeoMapZoneSchema = z.object({
@@ -919,20 +921,81 @@ export const GeoMapZoneSchema = z.object({
   radiusKm: z.number().min(5).max(5000),
   label: z.string().min(1).max(36).optional(),
   color: hexColor.optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GEO_MAP_ROUTE_MARKERS = ["arrow", "ship", "plane", "army", "train", "dot"] as const;
+export const GeoMapRouteMarkerSchema = z.enum(GEO_MAP_ROUTE_MARKERS);
+
+const GeoCoordSchema = z.tuple([
+  z.number().min(-180).max(180),
+  z.number().min(-90).max(90),
+]);
+
+export const GeoMapRouteSchema = z.object({
+  waypoints: z.array(GeoCoordSchema).min(2).max(24),
+  color: hexColor.optional(),
+  label: z.string().max(40).optional(),
+  showDistance: z.boolean().optional(),
+  marker: GeoMapRouteMarkerSchema.optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GeoMapFactionSchema = z.object({
+  countries: z.array(z.string().min(1)).min(1).max(24),
+  color: hexColor,
+  label: z.string().min(1).max(36).optional(),
+  spread: z.enum(["simultaneous", "sequential"]).optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GeoMapTerritorySchema = z.object({
+  points: z.array(GeoCoordSchema).min(3).max(64),
+  color: hexColor,
+  borderColor: hexColor.optional(),
+  label: z.string().min(1).max(36).optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GeoMapYearTickerSchema = z.object({
+  from: z.number().int(),
+  to: z.number().int().optional(),
+  era: z.enum(["BCE", "CE"]).optional(),
+});
+
+export const GeoMapWidgetsSchema = z.object({
+  legend: z.boolean().optional(),
+  scaleBar: z.boolean().optional(),
+  yearTicker: GeoMapYearTickerSchema.optional(),
+});
+
+export const GeoMapHostOverlaySchema = z.object({
+  corner: z.enum(["bottom-left", "bottom-right"]).default("bottom-left"),
+  size: z.enum(["sm", "md"]).optional(),
 });
 
 export const GeoMapSpecSchema = z.object({
+  projection: z.enum(["mercator", "globe"]).optional(),
+  detail: z.enum(["standard", "high"]).optional(),
+  showOceans: z.boolean().optional(),
+  showRivers: z.boolean().optional(),
   from: z.object({
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
     zoom: z.number().min(0.6).max(18).default(1.2),
+    pitch: z.number().min(0).max(45).optional(),
+    bearing: z.number().min(-45).max(45).optional(),
   }).optional(),
   to: z.object({
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
     zoom: z.number().min(0.6).max(18).default(4.5),
+    pitch: z.number().min(0).max(45).optional(),
+    bearing: z.number().min(-45).max(45).optional(),
   }),
   highlightCountries: z.array(z.string().min(1)).max(12).optional(),
+  factions: z.array(GeoMapFactionSchema).max(6).optional(),
+  territories: z.array(GeoMapTerritorySchema).max(6).optional(),
   pins: z.array(GeoMapPinSchema).max(6).optional(),
   zones: z.array(GeoMapZoneSchema).max(4).optional(),
   route: z.object({
@@ -941,7 +1004,15 @@ export const GeoMapSpecSchema = z.object({
     toLat: z.number().min(-90).max(90),
     toLon: z.number().min(-180).max(180),
     label: z.string().max(40).optional(),
+    showDistance: z.boolean().optional(),
+    color: hexColor.optional(),
+    marker: GeoMapRouteMarkerSchema.optional(),
+    atWord: z.number().int().min(0).optional(),
   }).optional(),
+  routes: z.array(GeoMapRouteSchema).max(6).optional(),
+  widgets: GeoMapWidgetsSchema.optional(),
+  hostOverlay: GeoMapHostOverlaySchema.optional(),
+  sfx: z.boolean().optional(),
   theme: z.enum(["editorial-parchment", "vice-twilight", "satellite-dark"]).default("vice-twilight").optional(),
 });
 
@@ -1068,6 +1139,13 @@ export type ActorReactionBeat = z.infer<typeof ActorReactionBeatSchema>;
 export type ActorChoreography3dBeat = z.infer<typeof ActorChoreography3dBeatSchema>;
 export type GeoMapPinSpec = z.infer<typeof GeoMapPinSchema>;
 export type GeoMapZoneSpec = z.infer<typeof GeoMapZoneSchema>;
+export type GeoMapRouteMarker = (typeof GEO_MAP_ROUTE_MARKERS)[number];
+export type GeoMapRouteSpec = z.infer<typeof GeoMapRouteSchema>;
+export type GeoMapFactionSpec = z.infer<typeof GeoMapFactionSchema>;
+export type GeoMapTerritorySpec = z.infer<typeof GeoMapTerritorySchema>;
+export type GeoMapYearTickerSpec = z.infer<typeof GeoMapYearTickerSchema>;
+export type GeoMapWidgetsSpec = z.infer<typeof GeoMapWidgetsSchema>;
+export type GeoMapHostOverlaySpec = z.infer<typeof GeoMapHostOverlaySchema>;
 export type GeoMapSpec = z.infer<typeof GeoMapSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type SetPiecePartSpec = z.infer<typeof SetPiecePartSchema>;

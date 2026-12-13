@@ -15,7 +15,11 @@ const fixture = () => {
   // the CLI requires an approved script.md, as after the owner's approval
   const md = join(d, "script.md");
   writeFileSync(md, readFileSync(md, "utf8").replace("Status: draft", "Status: approved"));
-  return join(d, "script.json");
+  const p = join(d, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.channel = "wizzy-en";
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  return p;
 };
 
 const PROBE = JSON.stringify({ streams: [{ codec_type: "video", width: 1080, height: 1920 }, { codec_type: "audio" }], format: { duration: "31.5" } });
