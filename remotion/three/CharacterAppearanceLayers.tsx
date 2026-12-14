@@ -2349,6 +2349,120 @@ export const DynamicFaceMaskLayer: React.FC<{
   );
 };
 
+/**
+ * Full-width wrapped cloth blindfold anchored to the character's head.
+ * Covers edge-to-edge across the entire upper face (x ∈ [-0.435, 0.435], y ∈ [0.33, 0.61])
+ * in front/3/4 views, wraps continuously from brow to skull-back with a tied knot and tails
+ * in side profile, and shows the tied knot at the rear in back view.
+ */
+export const DynamicBlindfoldLayer: React.FC<{
+  color?: string;
+  accentColor?: string;
+  view?: CharacterProfileView;
+}> = ({ color = "#F2EFE6", accentColor, view = "front" }) => {
+  const isSide = view === "right";
+  const isBack = view === "back";
+
+  const bandShape = useMemo(() => {
+    const s = new THREE.Shape();
+    if (isSide) {
+      // Wraps continuously from the front brow/nose bridge (+0.41) around to the back of the skull (-0.445)
+      s.moveTo(-0.445, 0.56);
+      s.quadraticCurveTo(0.0, 0.61, 0.395, 0.58);
+      s.quadraticCurveTo(0.425, 0.46, 0.405, 0.35);
+      s.quadraticCurveTo(0.0, 0.33, -0.445, 0.39);
+      s.quadraticCurveTo(-0.465, 0.475, -0.445, 0.56);
+      s.closePath();
+    } else if (isBack) {
+      // Full-width wrap across the back of the cranium
+      s.moveTo(-0.435, 0.57);
+      s.quadraticCurveTo(0, 0.59, 0.435, 0.57);
+      s.quadraticCurveTo(0.45, 0.47, 0.435, 0.37);
+      s.quadraticCurveTo(0, 0.35, -0.435, 0.37);
+      s.quadraticCurveTo(-0.45, 0.47, -0.435, 0.57);
+      s.closePath();
+    } else {
+      // Front & three-quarter: full edge-to-edge wrap past the ±0.41 head silhouette, covering brows & eyes completely
+      s.moveTo(-0.435, 0.59);
+      s.quadraticCurveTo(0, 0.625, 0.435, 0.59);
+      s.quadraticCurveTo(0.455, 0.47, 0.43, 0.345);
+      s.quadraticCurveTo(0, 0.315, -0.43, 0.345);
+      s.quadraticCurveTo(-0.455, 0.47, -0.435, 0.59);
+      s.closePath();
+    }
+    return s;
+  }, [isSide, isBack]);
+
+  const foldColor = accentColor ?? new THREE.Color(color).multiplyScalar(0.82).getStyle();
+  const knotShade = new THREE.Color(color).multiplyScalar(0.9).getStyle();
+
+  return (
+    <group position={[0, 0, isBack ? 0.036 : 0.056]}>
+      {/* Subtle cloth knot tails peeking behind the temple in front view */}
+      {!isSide && !isBack && (
+        <group position={[-0.43, 0.45, -0.068]}>
+          <Flat2DPart w={0.11} h={0.055} r={0.022} color={knotShade} position={[-0.03, 0.02, 0]} rotationZ={0.35} />
+          <Flat2DPart w={0.13} h={0.05} r={0.02} color={color} position={[-0.04, -0.035, 0.002]} rotationZ={-0.42} />
+        </group>
+      )}
+
+      {/* Soft cast shadow underneath the cloth band on the cheeks */}
+      {!isBack && (
+        <Flat2DPart
+          w={isSide ? 0.78 : 0.80}
+          h={0.024}
+          r={0.012}
+          color={INK}
+          outline={false}
+          castShadow={false}
+          position={[isSide ? -0.01 : 0, 0.325, -0.004]}
+        />
+      )}
+
+      {/* Contoured full-width blindfold cloth body with bold ink outline */}
+      <Shape2DPart shape={bandShape} color={color} />
+
+      {/* Realistic fabric tension creases across the cloth */}
+      <Flat2DPart
+        w={isSide ? 0.72 : 0.76}
+        h={0.015}
+        r={0.007}
+        color={foldColor}
+        outline={false}
+        castShadow={false}
+        position={[isSide ? -0.02 : 0, 0.515, 0.005]}
+      />
+      <Flat2DPart
+        w={isSide ? 0.68 : 0.74}
+        h={0.014}
+        r={0.007}
+        color={foldColor}
+        outline={false}
+        castShadow={false}
+        position={[isSide ? -0.01 : 0, 0.415, 0.005]}
+      />
+
+      {/* Tied knot + draped tails at back of head in side profile */}
+      {isSide && (
+        <group position={[-0.46, 0.47, 0.004]}>
+          <Flat2DPart w={0.17} h={0.058} r={0.022} color={knotShade} position={[-0.07, -0.05, -0.003]} rotationZ={0.62} />
+          <Flat2DPart w={0.15} h={0.055} r={0.022} color={color} position={[-0.08, -0.01, -0.001]} rotationZ={0.22} />
+          <Flat2DPart w={0.095} h={0.095} r={0.045} color={color} position={[0, 0, 0.002]} />
+        </group>
+      )}
+
+      {/* Centered tied knot + draped tails in back view */}
+      {isBack && (
+        <group position={[0, 0.47, 0.006]}>
+          <Flat2DPart w={0.07} h={0.2} r={0.024} color={knotShade} position={[-0.055, -0.09, -0.002]} rotationZ={-0.32} />
+          <Flat2DPart w={0.07} h={0.22} r={0.024} color={color} position={[0.055, -0.1, -0.001]} rotationZ={0.28} />
+          <Flat2DPart w={0.13} h={0.11} r={0.05} color={color} position={[0, 0, 0.002]} />
+        </group>
+      )}
+    </group>
+  );
+};
+
 /** Dynamic wearable accessories layer (rendered on torso/neck/waist). */
 export const DynamicAccessoriesLayer: React.FC<{
   accessories: CharacterAccessorySpec[];

@@ -859,6 +859,11 @@ const SingleProp: React.FC<{
             era={era}
             deskStyle={prop.deskStyle}
             hasComputer={prop.hasComputer}
+            screenMotif={prop.screenMotif}
+            screenSubject={prop.screenSubject}
+            screenTitle={prop.screenTitle}
+            screenLines={prop.screenLines}
+            screenAccent={prop.screenAccent}
           />
         )}
 

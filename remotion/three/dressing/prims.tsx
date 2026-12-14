@@ -4,8 +4,19 @@ import { getBeveledBoxGeometry } from "../../lib/bevelGeo";
 import { SurfaceMaterial, type SurfaceMaterialKind } from "../materials";
 import { useRenderStyle } from "../RenderStyleContext";
 
+import type { ScreenMotif, ScreenSubject } from "../screenTextures";
+
 export type V3 = [number, number, number];
-export type KindProps = { color?: string; text?: string; frame?: number; fps?: number };
+export type KindProps = {
+  color?: string;
+  text?: string;
+  frame?: number;
+  fps?: number;
+  screenMotif?: ScreenMotif;
+  screenSubject?: ScreenSubject;
+  screenLines?: string[];
+  screenAccent?: string;
+};
 
 const Surface: React.FC<{ color: string; kind?: SurfaceMaterialKind; map?: THREE.Texture; emissive?: string; flatSign?: boolean }> = ({
   color, kind = "matte", map, emissive, flatSign = false,

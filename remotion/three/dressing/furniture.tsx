@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Box, Cyl, Sph, Cone, type KindProps } from "./prims";
+import { getScreenTexture } from "../screenTextures";
 
 const WOOD = "#8B5A2B";
 const DARK = "#2B2D34";
@@ -149,12 +150,38 @@ export const Bookshelf: React.FC<KindProps> = ({ color = WOOD }) => {
   );
 };
 
-export const Tv: React.FC<KindProps> = ({ color = DARK }) => (
-  <group>
-    <Box s={[1.6, 0.95, 0.12]} p={[0, 0.48, 0]} c={color} />
-    <Box s={[1.45, 0.8, 0.02]} p={[0, 0.48, 0.07]} c="#5BC0EB" emissive="#5BC0EB" />
-  </group>
-);
+export const Tv: React.FC<KindProps> = ({
+  color = DARK,
+  text,
+  screenMotif = "tv-news",
+  screenSubject = "auto",
+  screenLines,
+  screenAccent = "#DC2626",
+}) => {
+  const linesKey = screenLines?.join("||") ?? "";
+  const screenTex = useMemo(
+    () =>
+      getScreenTexture(
+        screenMotif,
+        "#132232",
+        screenAccent,
+        text ?? "NEWS",
+        screenLines?.length ? screenLines : ["SPECIAL REPORT"],
+        1.45 / 0.8,
+        screenSubject,
+      ),
+    [screenMotif, screenSubject, screenAccent, text, linesKey],
+  );
+  return (
+    <group>
+      <Box s={[1.6, 0.95, 0.12]} p={[0, 0.48, 0]} c={color} />
+      <mesh position={[0, 0.48, 0.068]}>
+        <planeGeometry args={[1.45, 0.8]} />
+        <meshBasicMaterial map={screenTex} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+};
 
 export const Rug: React.FC<KindProps> = ({ color = "#E9D8B4" }) => (
   <group>

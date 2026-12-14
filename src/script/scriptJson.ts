@@ -105,6 +105,16 @@ export const ActorChoreography3dBeatSchema = z.object({
 
 export const BADGE_SHAPES = ["round", "shield", "star", "ribbon-medal", "id-card", "lapel-pin"] as const;
 export const BADGE_MOTIFS = ["star", "eagle", "scales", "cross", "sun", "crown", "stripes", "press", "medical"] as const;
+export const SCREEN_MOTIFS = [
+  "generic", "terminal", "email", "alert", "code",
+  "tv-news", "tv-bw", "chart", "radar", "cctv", "medical", "social",
+] as const;
+
+export const SCREEN_SUBJECTS = [
+  "auto", "anchor", "firing-squad", "courtroom", "raid", "crowd",
+  "protest", "city", "ship", "rocket", "factory", "hospital", "map",
+] as const;
+
 export const SEAL_MOTIFS = [
   "bsp", "eagle", "scales", "globe", "star-wreath", "bank",
   "crown", "cross-keys", "shield", "sun-rays", "torch", "anchor", "wax",
@@ -114,7 +124,7 @@ export const CharacterAccessorySchema = z.object({
   style: z.enum([
     "necklace", "pendant", "rosary", "medallion", "earrings", "scarf",
     "brooch", "badge", "epaulettes", "wristband", "gloves", "belt-pouch", "satchel",
-    "face-mask",
+    "face-mask", "blindfold",
   ]),
   color: hexColor.optional(),
   accentColor: hexColor.optional(),
@@ -380,6 +390,16 @@ export const Prop3dSchema = z.object({
   hasRing: z.boolean().optional(),
   /** Optional computer workstation on type === "desk" (false/omitted = clean desk/table with no computer). */
   hasComputer: z.boolean().optional(),
+  /** Optional story-driven monitor motif when type === "desk" and hasComputer is true. */
+  screenMotif: z.enum(SCREEN_MOTIFS).optional(),
+  /** Optional illustrated subject for TV/monitor screens when type === "desk" and hasComputer is true. */
+  screenSubject: z.enum(SCREEN_SUBJECTS).optional(),
+  /** Optional monitor header title when type === "desk" and hasComputer is true. */
+  screenTitle: z.string().max(32).optional(),
+  /** Optional story-specific screen lines when type === "desk" and hasComputer is true. */
+  screenLines: z.array(z.string().max(48)).max(6).optional(),
+  /** Optional monitor highlight accent hex when type === "desk" and hasComputer is true. */
+  screenAccent: hexColor.optional(),
   /** Optional silhouette style for type === "desk" ("executive" | "modern-table" | "study" | "conference"). */
   deskStyle: z.enum(["executive", "modern-table", "study", "conference"]).optional(),
   x: z.number().min(-16).max(16),
@@ -514,8 +534,10 @@ export const SetPiecePartSchema = z.object({
   sealAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
   sealSubtitle: z.string().max(24).optional(),
-  /** Optional UI layout motif rendered on "screen" parts (computer monitors, wall displays, terminals). */
-  screenMotif: z.enum(["generic", "terminal", "email", "alert", "code"]).optional(),
+  /** Optional UI/broadcast motif rendered on "screen" parts (TVs, computer monitors, wall displays, terminals). */
+  screenMotif: z.enum(SCREEN_MOTIFS).optional(),
+  /** Optional illustrated broadcast/feed subject for "screen" parts ("auto" infers from title/screenLines). */
+  screenSubject: z.enum(SCREEN_SUBJECTS).optional(),
   /** Optional story-specific lines rendered inside a "screen" part (up to 6 crisp lines). */
   screenLines: z.array(z.string().max(48)).max(6).optional(),
   /** Optional highlight/banner accent hex color for "screen" parts. */
@@ -661,8 +683,16 @@ export const DressingItemSchema = z.object({
   rotY: z.number().min(-6.3).max(6.3).optional(),
   scale: z.number().min(0.3).max(3).optional(),
   color: hexColor.optional(),
-  /** Text on sticky-note, sign, poster or clock. */
+  /** Text on sticky-note, sign, poster, clock, or tv header. */
   text: z.string().max(24).optional(),
+  /** Optional story-driven screen motif when kind === "tv". */
+  screenMotif: z.enum(SCREEN_MOTIFS).optional(),
+  /** Optional illustrated broadcast subject when kind === "tv". */
+  screenSubject: z.enum(SCREEN_SUBJECTS).optional(),
+  /** Optional story-specific lower-third / readout lines when kind === "tv". */
+  screenLines: z.array(z.string().max(48)).max(6).optional(),
+  /** Optional screen accent hex color when kind === "tv". */
+  screenAccent: hexColor.optional(),
   /** Real-world habitat validation mode: "logical" (default) or "free" for surreal/metaphorical placement. */
   placement: z.enum(["logical", "free"]).optional(),
 });

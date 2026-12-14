@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { SceneEra } from "../../src/script/scriptJson.js";
 import { getBeveledBoxGeometry } from "../lib/bevelGeo";
-import { getScreenTexture } from "./screenTextures";
+import { getScreenTexture, type ScreenMotif, type ScreenSubject } from "./screenTextures";
 import { ContactShadow } from "./ContactShadow";
 import { useRenderStyle } from "./RenderStyleContext";
 import { SurfaceMaterial, type SurfaceMaterialKind } from "./materials";
@@ -14,6 +14,11 @@ interface Desk3DProps {
   era?: SceneEra;
   deskStyle?: DeskStyle;
   hasComputer?: boolean;
+  screenMotif?: ScreenMotif;
+  screenSubject?: ScreenSubject;
+  screenTitle?: string;
+  screenLines?: string[];
+  screenAccent?: string;
 }
 
 const METAL_DARK = "#262B36";
@@ -72,19 +77,28 @@ const DrawerPedestal: React.FC<{
 );
 
 /** Optional desktop computer workstation (modern widescreen or vintage CRT). */
-const ComputerWorkstation: React.FC<{ era?: SceneEra }> = ({ era }) => {
+const ComputerWorkstation: React.FC<{
+  era?: SceneEra;
+  screenMotif?: ScreenMotif;
+  screenSubject?: ScreenSubject;
+  screenTitle?: string;
+  screenLines?: string[];
+  screenAccent?: string;
+}> = ({ era, screenMotif, screenSubject, screenTitle, screenLines, screenAccent }) => {
   const isVintage = era === "vintage";
+  const linesKey = screenLines?.join("||") ?? "";
   const screenTex = useMemo(
     () =>
       getScreenTexture(
-        isVintage ? "terminal" : "code",
+        screenMotif ?? (isVintage ? "terminal" : "code"),
         isVintage ? "#0B1F14" : "#0F172A",
-        isVintage ? "#4ADE80" : "#38BDF8",
-        isVintage ? "SYSTEM TERMINAL" : "WORKSPACE",
-        isVintage ? ["> READY_", "> LOAD RECORD", "> OK"] : ["DASHBOARD // LIVE", "ACTIVE SESSION", "SYNC: COMPLETE"],
+        screenAccent ?? (isVintage ? "#4ADE80" : "#38BDF8"),
+        screenTitle ?? (isVintage ? "SYSTEM TERMINAL" : "WORKSPACE"),
+        screenLines?.length ? screenLines : (isVintage ? ["> READY_", "> LOAD RECORD", "> OK"] : ["DASHBOARD // LIVE", "ACTIVE SESSION", "SYNC: COMPLETE"]),
         isVintage ? 1.25 : 1.65,
+        screenSubject,
       ),
-    [isVintage],
+    [isVintage, screenMotif, screenSubject, screenTitle, linesKey, screenAccent],
   );
 
   if (isVintage) {
@@ -141,6 +155,11 @@ export const Desk3D: React.FC<Desk3DProps> = ({
   era,
   deskStyle,
   hasComputer = false,
+  screenMotif,
+  screenSubject,
+  screenTitle,
+  screenLines,
+  screenAccent,
 }) => {
   const isHistorical = era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern";
   const isVintage = era === "vintage";
@@ -229,7 +248,14 @@ export const Desk3D: React.FC<Desk3DProps> = ({
 
       {/* Optional computer workstation — ONLY when storyline sets hasComputer: true */}
       {hasComputer ? (
-        <ComputerWorkstation era={era} />
+        <ComputerWorkstation
+          era={era}
+          screenMotif={screenMotif}
+          screenSubject={screenSubject}
+          screenTitle={screenTitle}
+          screenLines={screenLines}
+          screenAccent={screenAccent}
+        />
       ) : isHistorical ? (
         /* Historical desk surface: parchment scroll, open folio, brass inkwell & warm candle */
         <group position={[0, 1.32, 0]}>

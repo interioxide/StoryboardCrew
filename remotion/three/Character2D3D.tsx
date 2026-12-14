@@ -22,6 +22,7 @@ import {
   DynamicAccessoriesLayer,
   FitContext,
   makeTorsoShape,
+  DynamicBlindfoldLayer,
   DynamicCustomAccentsLayer,
   DynamicFaceMaskLayer,
   DynamicHairLayer,
@@ -2618,6 +2619,10 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 {!profile.isBack && ap.accessories?.some(a => a.style === "face-mask") && (() => {
                   const fm = ap.accessories!.find(a => a.style === "face-mask")!;
                   return <group position={[hp.isSide ? 0 : hp.faceShiftX, 0, 0]}><DynamicFaceMaskLayer color={fm.color} strapColor={fm.accentColor} view={hp.isSide ? "right" : "front"} /></group>;
+                })()}
+                {ap.accessories?.some(a => a.style === "blindfold") && (() => {
+                  const bf = ap.accessories!.find(a => a.style === "blindfold")!;
+                  return <DynamicBlindfoldLayer color={bf.color} accentColor={bf.accentColor} view={hp.isBack ? "back" : hp.isSide ? "right" : "front"} />;
                 })()}
               </>
             ) : hairStyle !== "bald" && (

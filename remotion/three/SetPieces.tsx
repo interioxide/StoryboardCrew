@@ -348,9 +348,10 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
             part.text ?? "",
             part.screenLines ?? [],
             w / Math.max(0.05, h),
+            part.screenSubject,
           )
         : null,
-    [part.shape, part.screenMotif, part.color, part.screenAccent, part.emissive, part.text, screenLinesKey, w, h],
+    [part.shape, part.screenMotif, part.screenSubject, part.color, part.screenAccent, part.emissive, part.text, screenLinesKey, w, h],
   );
   const paintingTex = useMemo(
     () =>

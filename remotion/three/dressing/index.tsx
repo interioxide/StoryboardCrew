@@ -38,7 +38,16 @@ export const Dressing: React.FC<{
       return (
         <group key={`${d.kind}-${i}`} position={d.pos} rotation={[0, d.rotY ?? 0, 0]} scale={[sc, sc, sc]}>
           <Inked thickness={thin ? 0.015 : 0.03}>
-            <K color={d.color} text={d.text} frame={frame} fps={fps} />
+            <K
+              color={d.color}
+              text={d.text}
+              frame={frame}
+              fps={fps}
+              screenMotif={d.screenMotif}
+              screenSubject={d.screenSubject}
+              screenLines={d.screenLines}
+              screenAccent={d.screenAccent}
+            />
           </Inked>
           {grounded && <ContactShadow width={fp[0]} depth={fp[1]} opacity={d.pos[1] > 0.2 ? 0.34 : 0.42} />}
           {d.kind === "streetlight" && <StreetlightLightEffect />}

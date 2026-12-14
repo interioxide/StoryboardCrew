@@ -210,7 +210,7 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 
 **Facing:** `facing: "front" | "left" | "right" | "back"` on a character, a reaction or a choreography waypoint. A walking character turns the way they move unless it is set. See `docs/CHARACTER_BIBLE.md`.
 
-**Held instruments and masks:** hold instruments with `appearance.weaponOrProp` (`violin`, `drum`, `lute`, `guitar`, `flute`, `trumpet`, `tambourine`); validation rejects ones faked from `customAccents` ovals and strips. Wear a medical mask with `accessories: [{ "style": "face-mask" }]`.
+**Held instruments, masks, and blindfolds:** hold instruments with `appearance.weaponOrProp` (`violin`, `drum`, `lute`, `guitar`, `flute`, `trumpet`, `tambourine`); validation rejects ones faked from `customAccents` ovals and strips. Wear a medical mask with `accessories: [{ "style": "face-mask" }]` and a full-width wrapped blindfold with `accessories: [{ "style": "blindfold" }]`.
 
 ### Worlds (`scene3d.enclosure`)
 
@@ -237,7 +237,7 @@ Use the real shape instead of building it from boxes; validation rejects crude s
 | Drum | `drum` | `drum` |
 | Grain | `grain-stalk`, `grain-patch` (`grainStyle`: `wheat`, `rye`, `rice`, `ergot-rye`) | `grain-field` |
 | Crocodile | `crocodile` (`creatureState`: `alive`, `resting`, `dead`), `crocodile-skeleton` | `crocodile`, `crocodile-skeleton` |
-| Computer screen | `screen` (`screenMotif`: `generic`, `terminal`, `email`, `alert`, `code`; up to 6 `screenLines`; `screenAccent`) | |
+| TV / Computer screen | `screen` (`screenMotif`: `tv-news`, `tv-bw`, `chart`, `radar`, `cctv`, `medical`, `social`, `generic`, `terminal`, `email`, `alert`, `code`; `screenSubject`: `auto`, `anchor`, `firing-squad`, `courtroom`, `raid`, `crowd`, `protest`, `city`, `ship`, `rocket`, `factory`, `hospital`, `map`; up to 6 `screenLines`; `screenAccent`) | Also supported on `desk` props (`hasComputer: true`) and `tv` dressing |
 | Painting / Fresco | `painting` (`paintingMotif`: `medieval-trial`, `portrait`, `landscape`, `religious`, `battle`, `maritime`; `paintingStyle`: `fresco`, `oil`, `tapestry`, `icon`; optional `text` ribbon) | |
 | Official / Wax Seal | `seal` (`sealMotif`: `bsp`, `eagle`, `scales`, `globe`, `star-wreath`, `bank`, `crown`, `cross-keys`, `shield`, `sun-rays`, `torch`, `anchor`, `wax`; `text` top legend, `sealSubtitle` bottom legend, `sealAccent` ring color — PBR-lit embossed relief + 3D bezel) | |
 | Desk | | `desk` (`deskStyle`: `executive`, `modern-table`, `study`, `conference`; `hasComputer`, vintage on) |
