@@ -45,6 +45,38 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
 
 **Retell test (before you hand off):** for each beat, write in your head what a friend would repeat after one listen. If that takes a term, a name or a number they would forget, or if they would ask *"ano 'yon?"* / *"what's that?"*, rewrite the beat.
 
+## No Filler, Full Story (applies to every sentence)
+The word budget is small. Every word spent on filler is a word taken from the story. **Cut filler, then spend the freed words on the *how* and *why* of the story.** Fewer facts told fully always beat more facts told thinly.
+
+**Filler: cut every one of these.**
+| Kind | Examples (EN / TL) | Instead |
+|---|---|---|
+| Hype / meta talk about the story | *"Here's the crazy part"*, *"This is where it gets wild"*, *"But wait, there's more"*, *"You won't believe"*, *"Grabe 'to"*, *"Ito na ang matindi"* | Just say the crazy part. |
+| Throat-clearing openers | *"So basically"*, *"Let me explain"*, *"Let's dive in"*, *"Ganito kasi 'yan"*, *"Ang kwento ay ganito"* | Start with who did what. |
+| Empty intensifiers | *"truly incredible"*, *"absolutely shocking"*, *"very, very important"*, *"sobrang nakakagulat talaga"* | A concrete detail that *shows* why it shocks (a number, an act, a cost). |
+| Vague summary lines | *"And that changed everything"*, *"Things got complicated"*, *"History was made"*, *"Nagbago ang lahat"* | Say *what* changed, for *whom*, and *how*. |
+| Repeating a beat | Restating the hook or the previous beat in new words | Move the story forward instead. |
+| Hollow bridges | *"Then…"*, *"Next…"*, *"Later…"*, *"Sumunod…"*, *"Pagkatapos…"* covering a missing step | Name the real trigger (see **Mandatory Beat-to-Beat Bridge Rule**). |
+| Generic morals | *"It just goes to show…"*, *"The lesson here is simple"*, *"Kaya tandaan natin…"* | A takeaway built from this story's facts. |
+| Rhetorical questions with no answer | *"Isn't that amazing?"*, *"Can you imagine?"*, *"'Di ba nakakagulat?"* | Use a question only when the next sentence answers it, or it is the hook's open loop. |
+| Padding to hit a word count | Extra adjectives, *"actually"*, *"really"*, *"talaga"*, *"lang naman"* | Leave the script short, or add a real *how/why* detail from research.md. |
+
+A short human reaction (*"Pero teka…"*, *"Here's the catch."*) is allowed **only** when the very next sentence delivers the catch. Never two in one Short.
+
+**Full story: tell each beat in depth.** Every body beat must carry, in plain words:
+1. **A scene the viewer can picture:** who, where, doing what physical thing.
+2. **The why:** the human reason behind the act (fear, money, pride, a rule, a deadline).
+3. **The result:** what it caused, which sets up the next beat.
+
+A beat that has only one of the three is a summary, not a story: rewrite it or merge it with its neighbour. When a beat needs more room to explain the *how*, **cut a whole fact elsewhere** rather than compressing this one.
+
+| Thin (summary + filler) | Full (scene + why + result) |
+|---|---|
+| *"The plan was truly genius, and it changed everything."* | *"He hid the gold inside bags of rice. Guards checked for metal, not food. So the trucks rolled through untouched."* |
+| *"Grabe ang nangyari. Nagkagulo ang buong bayan."* | *"Tumaas nang doble ang presyo ng bigas sa loob ng isang linggo. Hindi na kaya ng mga nanay. Kaya sila mismo ang pumunta sa munisipyo."* |
+
+**Delete test (before you hand off):** read each sentence and ask *"if I delete this, does the viewer lose a fact, a reason, or a picture?"* If not, delete it. Then ask of each beat *"would the viewer know what happened, why, and what it caused?"* If not, add the missing part from research.md.
+
 ## Structure, Length & Audience Lens
 - **Short vs long-form:** a video is **long-form** when `brief.md` has `Duration:` ≥ the style bible's `pacing.long_form_from_s` (default 120 s); otherwise it is a Short and everything below about chapters is skipped.
 - **Long-form chapters (2–6 min):** split the body into chapters of `pacing.rehook_every_s` (default 45–60 s ≈ 120–170 words). Put `Chapter: <short title>` on its own line in the beat that opens each chapter (the first chapter usually opens at `b1` or `b2`). **Open every chapter with a re-hook** — a fresh question, a surprising number, a contrast, or a "but here's the catch" turn — so a viewer who just arrived is pulled in again. Close each chapter on a small payoff that leads into the next one. Keep beats at ≤ 45 words as usual; a chapter is several beats. `npm run validate` prints `warn long-form:` when chapters are missing or one runs past ~75 s: fix every one.
@@ -126,7 +158,7 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
   - **Wide-Audience Plain English & Personal `"You"` Stakes:**
     - **Human-Like, Realistic Spoken Voice (Zero Robotic/Teleprompter Tone):** Write the way a smart, warm human storyteller talks to one friend across a table — **never** like a Wikipedia summary, a PowerPoint bullet list, or a stiff news teleprompter.
       - **Ban clipped telegraphic fragments:** Never compress sentences by dropping natural verbs, articles, or connectors (bad: *"May ₱1 milyon ka bukas: bayad utang, puno cart, walang kaba."* / *"Target: 2%–4% inflation."* → good: *"Isipin mo na lang, paggising mo bukas, may isang milyong piso ka na sa kamay. Bayad na lahat ng utang mo, puno ang grocery cart, at sa wakas, hindi ka na kinakabahan sa bayarin."*).
-      - **Vary sentence rhythm like real human speech:** Mix warm, flowing conversational sentences with short, genuine human reactions (*"Ang sarap pakinggan, 'di ba?"*, *"Pero teka..."*, *"Ang problema..."*, *"Sounds great, right?"*, *"Here's the catch."*).
+      - **Vary sentence rhythm like real human speech:** Mix warm, flowing conversational sentences with short, genuine human reactions (*"Pero teka..."*, *"Ang problema..."*, *"Here's the catch."*) — only when the next sentence delivers the turn (see **No Filler, Full Story**).
       - **Use everyday spoken words & natural contractions:** Prefer what people actually say out loud (`'di ba`, `'yan`, `'to`, `'yung`, `don't`, `that's`, `it's`, `nag-print` over stiff `nag-imprenta`, `kariton` over archaic `kartilya`, `kalsada at pabrika` over stiff `imprastraktura`).
       - **Spoken-aloud test:** Mentally read every single beat out loud. If any line sounds stiff, compressed, or like a textbook fact-dump, rewrite it until it breathes like real human conversation.
     - **Ban AI-sounding meta-commentary filler:** Never write self-hyping transition clichés like *"I love this twist"*, *"Here's the crazy part"*, *"Even X changes"*, *"Fun fact"*, or *"Believe it or not"*. Stay 100% inside the story world so every sentence carries real stakes or action.
@@ -232,7 +264,7 @@ Always write `Status: draft`. Only the coordinator sets it to approved.
    - exit code 2: Kokoro or ffprobe is unavailable. **Do not rewrite anything.** Stop and report the error message.
    - exit code 3: a config or input problem (e.g. `channels/<id>/channel.json is invalid`, a malformed script.md). **Do not rewrite the hook.** If it's your script.md, fix the format; if it's a config file, stop and report the message.
 2. Write `script.md`, then `npm run -s measure-hook -- --full videos/<channel>/<slug>/script.md`. It prints four lines: `hookSeconds`, `narrationSeconds`, `words` and `narrationHash:`. Copy all four into `## Checks` exactly as printed. If it says the narration is too long, cut words and measure again.
-3. `npm run -s validate -- videos/<channel>/<slug>/script.md`. Fix every reported problem and run it again until it prints `OK`.
+3. `npm run -s validate -- videos/<channel>/<slug>/script.md`. Fix every reported problem and run it again until it prints `OK`. Every `warn clarity: … filler` line is a sentence to cut or replace with a concrete detail.
 
 **After any change to the hook, beats or outro, run step 2 again** before step 3, otherwise validate reports the Checks as stale. This applies to fixes and to owner revisions.
 

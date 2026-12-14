@@ -107,6 +107,23 @@ test("scriptClarityWarnings flags run-on sentences, multi-date cramming, dense b
   expect(warns.some(w => /dates\/years/i.test(w))).toBe(true);
   expect(warns.some(w => /meta-filler/i.test(w))).toBe(true);
 });
+test("scriptClarityWarnings flags hype filler and vague summary lines in English and Tagalog", () => {
+  const clean = draftMd();
+  const filler: ParsedScript = {
+    ...clean,
+    beats: [
+      { id: "b1", text: "This is where it gets wild. He sold the farm.", sources: ["https://example.com"] },
+      { id: "b2", text: "And that changed everything.", sources: ["https://example.com"] },
+      { id: "b3", text: "Nagbago ang lahat sa bayan.", sources: ["https://example.com"] },
+      { id: "b4", text: "He hid the gold in rice bags, so the guards missed it.", sources: ["https://example.com"] },
+    ],
+  };
+  const warns = scriptClarityWarnings(filler);
+  expect(warns.some(w => /b1 uses meta-filler "This is where it gets wild"/.test(w))).toBe(true);
+  expect(warns.some(w => /b2 uses vague filler/.test(w))).toBe(true);
+  expect(warns.some(w => /b3 uses vague filler/.test(w))).toBe(true);
+  expect(warns.some(w => /beat b4/.test(w))).toBe(false);
+});
 test("scriptClarityWarnings flags technical jargon and acronym cramming", () => {
   const clean = draftMd();
   const jargony: ParsedScript = {

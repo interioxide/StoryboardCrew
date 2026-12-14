@@ -1391,7 +1391,10 @@ const SPOKEN_NUMBER_RE = /\d+(?:[.,:]\d+)*/g;
 const DATE_OR_YEAR_RE =
   /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}|(?:1\d{3}|20\d{2})|\d{1,4}\s*(?:AD|BC|BCE|CE)|taong\s+\d{1,4})\b/gi;
 const META_FILLER_RE =
-  /\b(?:here'?s\s+the\s+(?:crazy|wild|insane)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na)\b/i;
+  /\b(?:here'?s\s+the\s+(?:crazy|wild|insane|best|craziest|wildest)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na|this\s+is\s+where\s+(?:it|things)\s+gets?\s+(?:wild|crazy|interesting|good)|but\s+wait,?\s+there'?s\s+more|you\s+won'?t\s+believe|let'?s\s+dive\s+in|let\s+me\s+explain|so\s+basically|ito\s+na\s+ang\s+matindi|grabe\s+'?(?:to|ito))\b/i;
+/** Vague summary lines and generic morals that tell the viewer something happened instead of showing what. */
+const VAGUE_FILLER_RE =
+  /\b(?:(?:and\s+)?(?:that|it|this)\s+changed\s+everything|things\s+got\s+(?:complicated|messy|worse)|history\s+was\s+made|it\s+just\s+goes\s+to\s+show|the\s+lesson\s+here\s+is|isn'?t\s+that\s+(?:amazing|crazy|incredible)|can\s+you\s+imagine|nagbago\s+ang\s+lahat|kaya\s+tandaan\s+natin)\b/i;
 const TECHNICAL_JARGON_RE =
   /\b(?:socioeconomic|macroeconomic|microeconomic|monetary\s+policy|fiscal\s+(?:policy|deficit|consolidation)|quantitative\s+easing|sovereign\s+default|liquidity\s+crisis|geopolitical|hegemony|jurisprudence|amortization|deflationary|inflationary\s+spiral|status\s+quo|paradigm\s+shift|bureaucratic\s+inertia|stakeholders?|retrenchments?|sosyo-?ekonomik\w*|hurisdiksyon|implementasyon|oligopolistic|bilateral\s+framework|imprastraktura|kartilya|teologong|inilista\s+kalaunan)\b/i;
 const ACRONYM_TOKEN_RE = /\b[A-Z]{3,5}\b/g;
@@ -1462,6 +1465,10 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
       const filler = sent.match(META_FILLER_RE);
       if (filler) {
         out.push(`beat ${b.id} uses meta-filler "${filler[0]}" — stay inside the story instead of hyping it`);
+      }
+      const vague = sent.match(VAGUE_FILLER_RE);
+      if (vague) {
+        out.push(`beat ${b.id} uses vague filler "${vague[0]}" — say what changed, for whom and how, with a concrete detail from research.md`);
       }
       const jargon = sent.match(TECHNICAL_JARGON_RE);
       if (jargon) {

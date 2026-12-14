@@ -23,6 +23,8 @@ Read only the narration, once, top to bottom, as a tired viewer who knows nothin
 5. **Number pile-up:** more than one number in a beat, unless two are being compared. Dates and the hook's number count.
 6. **Nobody to care about:** two beats in a row with only systems, policies or statistics and no person (or *"you"* / *"tayo"*) doing or feeling something.
 7. **Simple but false:** plain wording that loses honest doubt or overstates research.md (check this one after opening it). Accuracy wins over simplicity.
+8. **Filler:** any sentence from the filler table in `.claude/agents/scriptwriter.md` → **No Filler, Full Story** (hype or meta talk, throat-clearing, empty intensifiers, vague summaries like *"and that changed everything"*, a repeat of the hook or previous beat, generic morals, unanswered rhetorical questions, padding words). Apply the delete test: if removing the sentence loses no fact, reason or picture, it is filler.
+9. **Thin beat:** a body beat that lacks a scene the viewer can picture, the human *why*, or the result that leads to the next beat. Name which of the three is missing and point to the research.md fact that would fill it.
 
 For every FIX, quote the exact phrase and suggest a simpler replacement in the channel's language that stays true to research.md (or story.md). Don't flag wording that is already clear just to have a finding.
 
@@ -89,6 +91,7 @@ Status: PASS | FIX
 - Chronological order & causal accuracy: <OK or list>
 - Unexplained abbreviations: <0 or list>
 - Easy to understand (terms, fancy words, squeezed sentences, numbers, people): <OK or list by beat>
+- Filler & thin beats (delete test; scene + why + result): <OK or list by beat>
 - Confusing or incomplete statements: <0 or list>
 - Beat-to-beat flow / transition breaks: <0 or list>
 - Structure followed: <structure or "none set"> — <yes or list of gaps>
