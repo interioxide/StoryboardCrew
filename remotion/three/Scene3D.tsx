@@ -269,7 +269,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         <CameraRig pose={pose} />
         {postFx && !staticMode && (postFx.depthOfField || postFx.bloom || (postFx.ambientOcclusion && renderStyle.shadingMode === "pbr")) && (
           <PostFx
-            focusDistance={docReading ? (docSpec?.style === "quill-macro" ? 0.75 : READ_DISTANCE) : Math.hypot(pose.lookAt[0] - pose.pos[0], pose.lookAt[1] - pose.pos[1], pose.lookAt[2] - pose.pos[2])}
+            focusDistance={
+              docReading
+                ? (docSpec?.style === "quill-macro" ? 0.75 : READ_DISTANCE)
+                : (pose.focusDistance ?? Math.hypot(pose.lookAt[0] - pose.pos[0], pose.lookAt[1] - pose.pos[1], pose.lookAt[2] - pose.pos[2]))
+            }
             dof={dof}
             bloomStrength={postFx.bloom ? postFx.bloomStrength : 0}
             bloomThreshold={postFx.bloomThreshold ?? 0.97}

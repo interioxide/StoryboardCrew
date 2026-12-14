@@ -8,7 +8,7 @@ import { ContactShadow } from "./ContactShadow";
 import { Inked } from "./Inked";
 import { getOrganicTexture } from "./Animals3D";
 import { getCoinTextures } from "./coinTextures";
-import { getSealTexture } from "./sealTextures";
+import { getSealBumpTexture, getSealTexture } from "./sealTextures";
 import { getPaintingTexture } from "./paintingTex";
 import { getScreenTexture } from "./screenTextures";
 import { Shoe3D } from "./Shoe3D";
@@ -318,9 +318,14 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     () => (part.shape === "coin" ? getCoinTextures(part.coinMotif ?? "generic", part.color, part.text) : null),
     [part.shape, part.coinMotif, part.color, part.text],
   );
+  const { shadingMode } = useRenderStyle();
   const sealTex = useMemo(
     () => (part.shape === "seal" ? getSealTexture(part.sealMotif ?? "eagle", part.color, part.sealAccent ?? "#1B365D", part.text ?? "", part.sealSubtitle ?? "") : null),
     [part.shape, part.sealMotif, part.color, part.sealAccent, part.text, part.sealSubtitle],
+  );
+  const sealBumpTex = useMemo(
+    () => (part.shape === "seal" && shadingMode === "pbr" ? getSealBumpTexture(part.sealMotif ?? "eagle", part.text ?? "", part.sealSubtitle ?? "") : null),
+    [part.shape, shadingMode, part.sealMotif, part.text, part.sealSubtitle],
   );
   const screenLinesKey = part.screenLines?.join("||") ?? "";
   const screenTex = useMemo(
@@ -390,7 +395,6 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     return null;
   }, [part.shape, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps]);
 
-  const { shadingMode } = useRenderStyle();
   const anim = evaluateSetPiecePartAnimate(part, pct, tSec);
 
   const renderMaterial = () => {
@@ -608,30 +612,64 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         </group>
       )}
 
-      {part.shape === "seal" && (
-        <group>
-          {/* Smooth 64-segment metallic gold seal bezel rim */}
-          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[w / 2, w / 2, Math.max(0.05, d), 64, 1, true]} />
-            <meshStandardMaterial
-              color={anim.color}
-              roughness={0.32}
-              metalness={0.78}
-              {...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity * 0.4 } : {})}
-            />
-          </mesh>
-          {/* Front illustrated heraldic seal face (+Z) */}
-          <mesh position={[0, 0, Math.max(0.05, d) / 2 + 0.002]} castShadow receiveShadow>
-            <circleGeometry args={[w / 2, 64]} />
-            <meshBasicMaterial map={sealTex ?? undefined} transparent={false} />
-          </mesh>
-          {/* Back illustrated heraldic seal face (-Z) */}
-          <mesh position={[0, 0, -Math.max(0.05, d) / 2 - 0.002]} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
-            <circleGeometry args={[w / 2, 64]} />
-            <meshBasicMaterial map={sealTex ?? undefined} transparent={false} />
-          </mesh>
-        </group>
-      )}
+      {part.shape === "seal" && (() => {
+        const isWax = part.sealMotif === "wax";
+        const sealDepth = Math.max(0.05, d);
+        const rimTube = Math.min(0.04, Math.max(0.012, w * 0.022));
+        const faceMat = shadingMode === "pbr" ? (
+          <meshPhysicalMaterial
+            map={sealTex ?? undefined}
+            bumpMap={sealBumpTex ?? undefined}
+            bumpScale={isWax ? 0.05 : 0.035}
+            metalness={isWax ? 0.04 : 0.52}
+            roughness={isWax ? 0.48 : 0.32}
+            clearcoat={isWax ? 0.28 : 0.65}
+            clearcoatRoughness={isWax ? 0.35 : 0.18}
+            envMapIntensity={isWax ? 0.65 : 1.15}
+            {...(isWax ? { transparent: true, alphaTest: 0.1 } : {})}
+          />
+        ) : (
+          <meshBasicMaterial map={sealTex ?? undefined} transparent={isWax} {...(isWax ? { alphaTest: 0.1 } : {})} />
+        );
+        return (
+          <group>
+            {/* Smooth 64-segment metallic gold or matte-wax seal edge */}
+            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[w / 2, w / 2, sealDepth, 64, 1, true]} />
+              <meshStandardMaterial
+                color={isWax && anim.color === "#E9C46A" ? "#7F1D1D" : anim.color}
+                roughness={isWax ? 0.52 : 0.3}
+                metalness={isWax ? 0.04 : 0.8}
+                envMapIntensity={isWax ? 0.6 : 1.2}
+                {...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity * 0.4 } : {})}
+              />
+            </mesh>
+            {/* Sculpted 3D metallic torus bezel rings framing front & back faces */}
+            {!isWax && (
+              <>
+                <mesh position={[0, 0, sealDepth / 2]} castShadow receiveShadow>
+                  <torusGeometry args={[w / 2 - rimTube * 0.3, rimTube, 12, 64]} />
+                  <meshPhysicalMaterial color={anim.color} metalness={0.82} roughness={0.26} clearcoat={0.5} clearcoatRoughness={0.18} envMapIntensity={1.25} />
+                </mesh>
+                <mesh position={[0, 0, -sealDepth / 2]} castShadow receiveShadow>
+                  <torusGeometry args={[w / 2 - rimTube * 0.3, rimTube, 12, 64]} />
+                  <meshPhysicalMaterial color={anim.color} metalness={0.82} roughness={0.26} clearcoat={0.5} clearcoatRoughness={0.18} envMapIntensity={1.25} />
+                </mesh>
+              </>
+            )}
+            {/* Front illustrated heraldic seal face (+Z) */}
+            <mesh position={[0, 0, sealDepth / 2 + 0.002]} castShadow receiveShadow>
+              <circleGeometry args={[w / 2, 64]} />
+              {faceMat}
+            </mesh>
+            {/* Back illustrated heraldic seal face (-Z) */}
+            <mesh position={[0, 0, -sealDepth / 2 - 0.002]} rotation={[0, Math.PI, 0]} castShadow receiveShadow>
+              <circleGeometry args={[w / 2, 64]} />
+              {faceMat}
+            </mesh>
+          </group>
+        );
+      })()}
 
       {part.shape === "shoe" && (
         <Shoe3D

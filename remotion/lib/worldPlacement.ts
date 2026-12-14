@@ -138,7 +138,7 @@ export type WorldZones = {
 };
 
 /** Compute the active spatial zones (water, land, walls, decks) for a 3D scene. */
-export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" | "water" | "envPalette" | "props">): WorldZones {
+export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" | "water" | "envPalette" | "props" | "setPieces">): WorldZones {
   const enc = scene3d.enclosure?.type;
   const isRoom = enc === "room" || (scene3d.enclosure === undefined && Boolean(scene3d.envPalette?.wallColor));
   const isFluid = enc === "fluid";
@@ -191,6 +191,39 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
     });
   }
 
+  const DECK_SET_PIECE_RE = /(deck|pier|dock|platform|bridge|barge|raft|hull|ship|boat|destroyer|carrier|island|isle|jetty|wharf|gangplank)/i;
+  for (const sp of scene3d.setPieces ?? []) {
+    if (!DECK_SET_PIECE_RE.test(sp.name ?? "")) continue;
+    const sc = sp.scale ?? 1;
+    let maxHalfW = 0;
+    let maxHalfD = 0;
+    let topY = -Infinity;
+    for (const pt of sp.parts ?? []) {
+      const w = (pt.size?.[0] ?? 0) * sc;
+      const h = (pt.size?.[1] ?? 0) * sc;
+      const d = (pt.size?.[2] ?? 0) * sc;
+      // Only treat wide horizontal deck/platform slabs as walkable decks (not tall superstructures/cabins)
+      if (w < 1.5 || d < 1.5 || h > 1.35) continue;
+      const partTop = sp.pos[1] + (pt.pos?.[1] ?? 0) * sc + h / 2;
+      if (partTop >= -0.15 && partTop <= 1.35) {
+        maxHalfW = Math.max(maxHalfW, Math.abs(pt.pos?.[0] ?? 0) * sc + w / 2);
+        maxHalfD = Math.max(maxHalfD, Math.abs(pt.pos?.[2] ?? 0) * sc + d / 2);
+        topY = Math.max(topY, partTop);
+      }
+    }
+    if (maxHalfW > 0 && maxHalfD > 0 && Number.isFinite(topY)) {
+      decks.push({
+        x: sp.pos[0],
+        z: sp.pos[2],
+        halfW: maxHalfW,
+        halfD: maxHalfD,
+        rotY: sp.rotY ?? 0,
+        deckY: Math.max(0, topY),
+        kind: sp.name ?? "deck",
+      });
+    }
+  }
+
   return {
     isRoom,
     isVehicleInterior,
@@ -205,9 +238,9 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
   };
 }
 
-/** Highest walkable ship/boat/island deck height covering `(x, z)`, or `0` if none covers it. */
-export function deckHeightAt(zones: Pick<WorldZones, "decks">, x: number, z: number): number {
-  let top = 0;
+/** Highest walkable ship/boat/island/platform deck height covering `(x, z)`, or `undefined` if none covers it. */
+export function deckSupportAt(zones: Pick<WorldZones, "decks">, x: number, z: number): number | undefined {
+  let top: number | undefined;
   for (const d of zones.decks) {
     const a = -d.rotY;
     const rx = x - d.x;
@@ -215,10 +248,15 @@ export function deckHeightAt(zones: Pick<WorldZones, "decks">, x: number, z: num
     const lx = rx * Math.cos(a) + rz * Math.sin(a);
     const lz = -rx * Math.sin(a) + rz * Math.cos(a);
     if (Math.abs(lx) <= d.halfW && Math.abs(lz) <= d.halfD) {
-      top = Math.max(top, d.deckY);
+      top = top === undefined ? d.deckY : Math.max(top, d.deckY);
     }
   }
   return top;
+}
+
+/** Highest walkable ship/boat/island deck height covering `(x, z)`, or `0` if none covers it. */
+export function deckHeightAt(zones: Pick<WorldZones, "decks">, x: number, z: number): number {
+  return deckSupportAt(zones, x, z) ?? 0;
 }
 
 /**
@@ -316,7 +354,7 @@ export function validateWorldPlacement(
         errors.push(`scene ${sceneId}: outdoor prop ${label} cannot be placed inside an indoor room enclosure`);
       } else if (zones.isUnderwater || zones.isSpace) {
         errors.push(`scene ${sceneId}: land prop ${label} cannot be placed in an underwater or space world`);
-      } else if (zones.isPointInWater(px, pz) && deckHeightAt(zones, px, pz) === 0) {
+      } else if (zones.isPointInWater(px, pz) && deckSupportAt(zones, px, pz) === undefined) {
         errors.push(`scene ${sceneId}: land prop ${label} at (${px}, ${pz}) is inside the water zone (${zones.waterLayout}); move it onto land or an island/deck`);
       }
     }
@@ -334,11 +372,11 @@ export function validateWorldPlacement(
     } else if (domain === "land-vehicle" || domain === "outdoor-land") {
       if (zones.isRoom || zones.isVehicleInterior) {
         errors.push(`scene ${sceneId}: outdoor dressing "${d.kind}" cannot be placed inside a room enclosure`);
-      } else if (zones.isPointInWater(dx, dz) && deckHeightAt(zones, dx, dz) === 0) {
+      } else if (zones.isPointInWater(dx, dz) && deckSupportAt(zones, dx, dz) === undefined) {
         errors.push(`scene ${sceneId}: land dressing "${d.kind}" at (${dx}, ${dz}) is inside the water zone (${zones.waterLayout}); move it onto land`);
       }
     } else if (domain === "indoor-floor") {
-      if (zones.isPointInWater(dx, dz) && deckHeightAt(zones, dx, dz) === 0) {
+      if (zones.isPointInWater(dx, dz) && deckSupportAt(zones, dx, dz) === undefined) {
         errors.push(`scene ${sceneId}: indoor furniture "${d.kind}" at (${dx}, ${dz}) is inside the water zone (${zones.waterLayout})`);
       } else if (zones.isOutdoor) {
         warnings.push(`scene ${sceneId}: indoor furniture "${d.kind}" is placed in an outdoor scene; add enclosure: { type: "room" } or set placement: "free" if intentional`);
@@ -359,7 +397,7 @@ export function validateWorldPlacement(
     } else if (domain === "land-actor") {
       if (zones.isUnderwater || zones.isSpace) {
         errors.push(`scene ${sceneId}: land animal "${a.species}" cannot be placed in an underwater or space world`);
-      } else if (zones.isPointInWater(ax, az) && deckHeightAt(zones, ax, az) === 0) {
+      } else if (zones.isPointInWater(ax, az) && deckSupportAt(zones, ax, az) === undefined) {
         errors.push(`scene ${sceneId}: land animal "${a.species}" at (${ax}, ${az}) is standing in water with no ship deck or island beneath it`);
       }
     }
@@ -369,7 +407,7 @@ export function validateWorldPlacement(
   if (zones.isOutdoor && zones.waterLayout !== "none") {
     for (const ch of characters) {
       const [cx, cz] = characterPos(ch);
-      if (zones.isPointInWater(cx, cz) && deckHeightAt(zones, cx, cz) === 0 && ch.y === undefined) {
+      if (zones.isPointInWater(cx, cz) && deckSupportAt(zones, cx, cz) === undefined && ch.y === undefined) {
         errors.push(`scene ${sceneId}: character "${ch.id ?? ch.role}" at (${cx}, ${cz}) is standing on water (${zones.waterLayout}) with no ship, boat, or island beneath them`);
       }
     }

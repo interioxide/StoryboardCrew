@@ -103,6 +103,13 @@ export const ActorChoreography3dBeatSchema = z.object({
   facing: CharacterFacingSchema.optional(),
 });
 
+export const BADGE_SHAPES = ["round", "shield", "star", "ribbon-medal", "id-card", "lapel-pin"] as const;
+export const BADGE_MOTIFS = ["star", "eagle", "scales", "cross", "sun", "crown", "stripes", "press", "medical"] as const;
+export const SEAL_MOTIFS = [
+  "bsp", "eagle", "scales", "globe", "star-wreath", "bank",
+  "crown", "cross-keys", "shield", "sun-rays", "torch", "anchor", "wax",
+] as const;
+
 export const CharacterAccessorySchema = z.object({
   style: z.enum([
     "necklace", "pendant", "rosary", "medallion", "earrings", "scarf",
@@ -111,6 +118,10 @@ export const CharacterAccessorySchema = z.object({
   ]),
   color: hexColor.optional(),
   accentColor: hexColor.optional(),
+  /** Optional silhouette shape when style === "badge" (defaults to "round"). */
+  badgeShape: z.enum(BADGE_SHAPES).optional(),
+  /** Optional inner emblem motif when style === "badge" (defaults to "star"). */
+  badgeMotif: z.enum(BADGE_MOTIFS).optional(),
 });
 
 export const SHAPE_2D_KINDS = [
@@ -471,8 +482,8 @@ export const SetPiecePartSchema = z.object({
   text: z.string().max(40).optional(),
   /** Optional embossed relief motif rendered on "coin" parts. */
   coinMotif: z.enum(["sol-invictus", "chi-rho", "generic"]).optional(),
-  /** Optional illustrated heraldic motif rendered on "seal" parts (government, central bank, court, organization seals). */
-  sealMotif: z.enum(["bsp", "eagle", "scales", "globe", "star-wreath", "bank"]).optional(),
+  /** Optional illustrated heraldic motif rendered on "seal" parts (government, central bank, court, organization, or wax seals). */
+  sealMotif: z.enum(SEAL_MOTIFS).optional(),
   /** Optional official ring/enamel accent hex color for "seal" parts (defaults to "#1B365D"). */
   sealAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
@@ -655,6 +666,12 @@ export const Camera3dSchema = z.enum([
   "dive-past",
   /** One continuous flight: rises off the current subject, travels over the set and lands framing `flyTo` (reference DNA). */
   "fly-between",
+  /** Holds a two-layer foreground/background frame while smoothly pulling DoF focus from primary to secondary subject. */
+  "rack-focus",
+  /** Starts low on hands/object and glides smoothly upward while pushing in to reveal the hero's face. */
+  "hero-reveal",
+  /** Prestige-documentary gentle 20° horizontal arc combined with a steady push-in and feathered settle. */
+  "dolly-arc-settle",
   "static",
 ]);
 

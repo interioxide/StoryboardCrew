@@ -12,9 +12,10 @@ const AERIAL = new Set([
 export function dofParams(shot: "ECU" | "CU" | "MS" | "WIDE" | undefined, camera: string, strength: number): DofParams {
   if (strength <= 0 || AERIAL.has(camera) || shot === "WIDE") return { enabled: false, aperture: 0, maxblur: 0 };
   const macro = camera === "macro-prop-orbit" || camera === "prop-ecu" || camera === "ground-skim";
-  const base = shot === "ECU" || macro ? { aperture: 0.0026, maxblur: 0.016 }
-    : shot === "CU" || camera === "close-up-push" ? { aperture: 0.0018, maxblur: 0.012 }
-      : { aperture: 0.0009, maxblur: 0.006 };
+  const base = camera === "rack-focus" ? { aperture: 0.0024, maxblur: 0.015 }
+    : shot === "ECU" || macro ? { aperture: 0.0026, maxblur: 0.016 }
+      : shot === "CU" || camera === "close-up-push" ? { aperture: 0.0018, maxblur: 0.012 }
+        : { aperture: 0.0009, maxblur: 0.006 };
   return { enabled: true, aperture: base.aperture * strength, maxblur: base.maxblur * Math.min(1.6, strength) };
 }
 

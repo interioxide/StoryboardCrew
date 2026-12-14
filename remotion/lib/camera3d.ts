@@ -8,6 +8,8 @@ export type Camera3dPose = {
   roll: number;
   /** Camera up vector; [0,0,-1] for straight-down shots so screen-up is world -z. */
   up: [number, number, number];
+  /** Optional explicit DoF focus distance (e.g. smooth rack-focus pulls); defaults to |lookAt - pos|. */
+  focusDistance?: number;
 };
 
 export type Camera3dOptions = {
@@ -54,6 +56,8 @@ export type Camera3dOptions = {
   minDrift?: number;
   /** For "object-dive" as a mid-scene cut: the previous shot's last pose, so the dive takes off from it without a jump. */
   diveFrom?: Pick<Camera3dPose, "pos" | "lookAt" | "fov" | "roll">;
+  /** Optional character facing direction (-1 left, +1 right) for clamped Rule-of-Thirds looking room on single-character MS/CU shots. */
+  facingSign?: -1 | 0 | 1;
 };
 
 /**
@@ -833,6 +837,41 @@ export function camera3dPose(
       roll = -0.03 * arc * Math.sign(fx - cx || 1);
       break;
     }
+    case "rack-focus": {
+      // Holds a composed foreground/background two-layer frame while DoF focus pulls from primary to secondary subject.
+      const [ax, ay, az] = opts.targetPos ?? [cx - 0.9, 0, cz + 0.8];
+      const [bx, by, bz] = opts.secondaryPos ?? [cx + 1.1, 0, cz - 2.6];
+      const midX = ax * 0.45 + bx * 0.55;
+      const midZ = az * 0.45 + bz * 0.55;
+      const drift = cinemaGlide(p);
+      pos = [ax - 1.35 + drift * 0.25, Math.max(ay, by) + 1.85, Math.max(az, bz) + 5.2 - drift * 0.25];
+      lookAt = [midX, Math.max(ay, by) + 1.85, midZ];
+      fov = 40;
+      break;
+    }
+    case "hero-reveal": {
+      // Starts low on hands/object and glides smoothly upward while pushing in onto the hero's face.
+      const g = cinemaGlide(p);
+      const [ax, ay, az] = opts.targetPos ?? opts.subject ?? [cx, 0, cz];
+      const faceY = opts.headY ?? (ay + 2.05);
+      pos = [ax + 0.65 * (1 - g), ay + 0.85 + g * (faceY - ay - 0.95), az + 6.8 - g * 1.15];
+      lookAt = [ax, ay + 1.0 + g * (faceY - ay - 1.0), az];
+      fov = 46 - g * 5;
+      break;
+    }
+    case "dolly-arc-settle": {
+      // Prestige-documentary gentle ~20° horizontal arc + steady push-in with feathered settle.
+      const g = cinemaGlide(p);
+      const peak = Math.sin(p * Math.PI);
+      const [ax, ay, az] = opts.targetPos ?? opts.subject ?? [cx, 0, cz];
+      const ang = -0.18 + g * 0.36;
+      const rad = 7.4 - g * 1.65;
+      pos = [ax + Math.sin(ang) * rad, ay + 2.05 - g * 0.1, az + Math.cos(ang) * rad];
+      lookAt = [ax, ay + 1.9, az];
+      fov = 45 - g * 3 + peak * 0.9;
+      roll = -0.015 * peak;
+      break;
+    }
     case "static":
     default:
       pos = [0, 3.0, 14.2];
@@ -935,17 +974,56 @@ export function camera3dPose(
     }
   }
 
-  // Subtle deterministic organic handheld camera breathing (gimbal-stabilized body float).
-  // A dive is a stabilised flight: only a trace of handheld float.
+  // Subtle speed-coupled roll banking & FoV breathing on lateral orbits and tracking shots.
+  const lateralSpeed = Math.sin(p * Math.PI);
+  if (camera === "orbit-left" || camera === "orbit-right" || camera === "arc-push") {
+    const dir = camera === "orbit-left" ? 1 : -1;
+    roll += dir * 0.014 * lateralSpeed;
+    fov += 1.0 * lateralSpeed;
+  } else if (camera === "side-track" || camera === "chase-actor") {
+    roll += -0.012 * lateralSpeed;
+    fov += 0.9 * lateralSpeed;
+  }
+
+  // Clamped Rule-of-Thirds looking room on single-character MS/CU shots so subjects look into open frame space.
+  if (
+    opts.facingSign &&
+    !exact &&
+    !aerial &&
+    (opts.shot === "MS" || opts.shot === "CU") &&
+    camera !== "two-shot" &&
+    camera !== "over-the-shoulder" &&
+    camera !== "rack-focus"
+  ) {
+    const noseRoom = opts.facingSign * (portrait ? 0.18 : 0.36);
+    lookAt = [lookAt[0] + noseRoom, lookAt[1], lookAt[2]];
+  }
+
+  // Deterministic 3-octave angular + translational handheld operator breathing (gimbal-stabilized body float).
+  // A dive is a stabilised flight: only a trace of handheld float; ECU/CU stay calmer than action tracking.
   const isStabilizedDive =
-    camera === "object-dive" || camera === "top-down-plunge" || camera === "corkscrew-dive" || camera === "dive-past";
-  const handheldAmt = (opts.handheld ?? (camera === "static" ? 0 : 0.35)) * (isStabilizedDive ? 0.3 : 1);
+    camera === "object-dive" || camera === "top-down-plunge" || camera === "corkscrew-dive" || camera === "dive-past" || camera === "aerial-dive";
+  const shotHandheldScale =
+    opts.shot === "ECU"
+      ? 0.55
+      : opts.shot === "CU" || camera === "rack-focus"
+        ? 0.72
+        : camera === "chase-actor" || camera === "follow-actor"
+          ? 1.25
+          : 1.0;
+  const handheldAmt = (opts.handheld ?? (camera === "static" ? 0 : 0.35)) * (isStabilizedDive ? 0.3 : shotHandheldScale);
   if (handheldAmt > 0) {
     const tH = tSec + seedPhase(opts.seed);
-    const hx = (Math.sin(tH * 0.73) * 0.08 + Math.cos(tH * 1.31) * 0.04) * handheldAmt;
-    const hy = (Math.sin(tH * 0.97 + 1.1) * 0.06 + Math.cos(tH * 0.47) * 0.035) * handheldAmt;
-    const hRoll = Math.sin(tH * 0.61 + 0.5) * 0.005 * handheldAmt;
+    const camDist = Math.max(1.5, Math.hypot(pos[0] - lookAt[0], pos[1] - lookAt[1], pos[2] - lookAt[2]));
+    // 3 incommensurate frequency octaves: slow breath (~0.26 Hz), shoulder sway (~0.79 Hz), subtle step (~2.15 Hz)
+    const hx = (Math.sin(tH * 1.63) * 0.055 + Math.cos(tH * 4.96) * 0.028 + Math.sin(tH * 13.5 + 0.7) * 0.008) * handheldAmt;
+    const hy = (Math.sin(tH * 1.91 + 1.1) * 0.045 + Math.cos(tH * 4.41) * 0.022 + Math.cos(tH * 12.8 + 0.3) * 0.007) * handheldAmt;
+    const aimScale = isStabilizedDive ? 0 : handheldAmt * camDist;
+    const yawAim = (Math.sin(tH * 1.49 + 0.4) * 0.0042 + Math.cos(tH * 4.72) * 0.0018) * aimScale;
+    const pitchAim = (Math.cos(tH * 1.77 + 0.9) * 0.0034 + Math.sin(tH * 5.13) * 0.0014) * aimScale;
+    const hRoll = (Math.sin(tH * 1.37 + 0.5) * 0.0045 + Math.cos(tH * 4.21) * 0.0018) * handheldAmt;
     pos = [pos[0] + hx, pos[1] + hy, pos[2]];
+    lookAt = [lookAt[0] + yawAim, lookAt[1] + pitchAim, lookAt[2]];
     roll += hRoll;
   }
 
@@ -959,12 +1037,24 @@ export function camera3dPose(
     roll += Math.sin(tSec * 57 + 0.3) * 0.03 * jolt;
   }
 
+  // Optional explicit DoF focus distance for motivated rack-focus pulls
+  let focusDistance: number | undefined;
+  if (camera === "rack-focus") {
+    const p1 = opts.targetPos ?? [cx - 0.9, 1.8, cz + 0.8];
+    const p2 = opts.secondaryPos ?? [cx + 1.1, 1.8, cz - 2.6];
+    const d1 = Math.hypot(p1[0] - pos[0], (p1[1] + 1.6) - pos[1], p1[2] - pos[2]);
+    const d2 = Math.hypot(p2[0] - pos[0], (p2[1] + 1.6) - pos[1], p2[2] - pos[2]);
+    const pull = smootherstep(clamp01((p - 0.18) / 0.6));
+    focusDistance = d1 + (d2 - d1) * pull;
+  }
+
   return {
     pos,
     lookAt,
     fov: Math.max(24, Math.min(72, fov + fovAdjust)) * (1 - 0.07 * Math.max(0, Math.min(1, opts.punch ?? 0))),
     roll,
     up: camera === "top-down" ? [0, 0, -1] : [0, 1, 0],
+    ...(focusDistance !== undefined ? { focusDistance } : {}),
   };
 }
 
@@ -1133,23 +1223,64 @@ export function shouldSmoothSwoop(camera: Scene3dSpec["camera"], smooth?: boolea
   return !HARD_CUT_CAMERAS.has(camera);
 }
 
+/** Cinema swoop ease: symmetric S-curve (`e(0.5) = 0.5`) with energetic mid-swoop and silky feathered settle. */
+const swoopBezierEase = cubicBezierEase(0.76, 0, 0.24, 1);
+
 /**
- * Exponential swoop interpolation between two 3D camera poses (`t` in 0..1),
- * adding a subtle dynamic banking roll at the mid-swoop peak for a continuous virtual-drone feel.
+ * Curved Bézier swoop interpolation between two 3D camera poses (`t` in 0..1),
+ * adding gentle arc clearance, velocity-coupled lateral banking, and smooth DoF focus pull.
  */
 export function blendCameraPoses(from: Camera3dPose, to: Camera3dPose, t: number): Camera3dPose {
   const u = clamp01(t);
-  const e = u === 0 ? 0 : u === 1 ? 1 : u < 0.5 ? Math.pow(2, 20 * u - 10) / 2 : (2 - Math.pow(2, -20 * u + 10)) / 2;
+  if (u <= 0) return from;
+  if (u >= 1) return to;
+  const e = swoopBezierEase(u);
   const mix = (a: number, b: number) => a + (b - a) * e;
   const dx = to.pos[0] - from.pos[0];
+  const dy = to.pos[1] - from.pos[1];
+  const dz = to.pos[2] - from.pos[2];
+  const span = Math.hypot(dx, dy, dz);
+
+  // Quadratic Bézier midpoint control point with subtle vertical lift & outward clearance
+  const midLook: V3 = [
+    (from.lookAt[0] + to.lookAt[0]) * 0.5,
+    (from.lookAt[1] + to.lookAt[1]) * 0.5,
+    (from.lookAt[2] + to.lookAt[2]) * 0.5,
+  ];
+  const straightMid: V3 = [
+    (from.pos[0] + to.pos[0]) * 0.5,
+    (from.pos[1] + to.pos[1]) * 0.5,
+    (from.pos[2] + to.pos[2]) * 0.5,
+  ];
+  const lift = Math.min(0.85, span * 0.12);
+  const outX = straightMid[0] - midLook[0];
+  const outZ = straightMid[2] - midLook[2];
+  const outLen = Math.hypot(outX, outZ) || 1;
+  const bow = span > 1.2 ? Math.min(0.65, span * 0.08) : 0;
+  const ctrl: V3 = [
+    straightMid[0] + (outX / outLen) * bow,
+    straightMid[1] + lift,
+    straightMid[2] + (outZ / outLen) * bow,
+  ];
+  const inv = 1 - e;
+  const pos: V3 = [
+    inv * inv * from.pos[0] + 2 * inv * e * ctrl[0] + e * e * to.pos[0],
+    inv * inv * from.pos[1] + 2 * inv * e * ctrl[1] + e * e * to.pos[1],
+    inv * inv * from.pos[2] + 2 * inv * e * ctrl[2] + e * e * to.pos[2],
+  ];
+  const lookAt: V3 = [mix(from.lookAt[0], to.lookAt[0]), mix(from.lookAt[1], to.lookAt[1]), mix(from.lookAt[2], to.lookAt[2])];
   const bankSign = Math.abs(dx) > 0.25 ? Math.sign(dx) : 0;
-  const swoopBank = bankSign * Math.sin(u * Math.PI) * 0.045;
+  const swoopBank = bankSign * Math.sin(u * Math.PI) * 0.036;
+  const fromFocus = from.focusDistance ?? Math.hypot(from.lookAt[0] - from.pos[0], from.lookAt[1] - from.pos[1], from.lookAt[2] - from.pos[2]);
+  const toFocus = to.focusDistance ?? Math.hypot(to.lookAt[0] - to.pos[0], to.lookAt[1] - to.pos[1], to.lookAt[2] - to.pos[2]);
+  const focusDistance = fromFocus + (toFocus - fromFocus) * smootherstep(u);
   return {
-    pos: [mix(from.pos[0], to.pos[0]), mix(from.pos[1], to.pos[1]), mix(from.pos[2], to.pos[2])],
-    lookAt: [mix(from.lookAt[0], to.lookAt[0]), mix(from.lookAt[1], to.lookAt[1]), mix(from.lookAt[2], to.lookAt[2])],
+    pos,
+    lookAt,
     fov: mix(from.fov, to.fov),
     roll: mix(from.roll, to.roll) + swoopBank,
     up: [mix(from.up[0], to.up[0]), mix(from.up[1], to.up[1]), mix(from.up[2], to.up[2])],
+    focusDistance,
   };
 }
 

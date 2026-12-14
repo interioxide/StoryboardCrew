@@ -239,6 +239,7 @@ Use the real shape instead of building it from boxes; validation rejects crude s
 | Crocodile | `crocodile` (`creatureState`: `alive`, `resting`, `dead`), `crocodile-skeleton` | `crocodile`, `crocodile-skeleton` |
 | Computer screen | `screen` (`screenMotif`: `generic`, `terminal`, `email`, `alert`, `code`; up to 6 `screenLines`; `screenAccent`) | |
 | Painting / Fresco | `painting` (`paintingMotif`: `medieval-trial`, `portrait`, `landscape`, `religious`, `battle`, `maritime`; `paintingStyle`: `fresco`, `oil`, `tapestry`, `icon`; optional `text` ribbon) | |
+| Official / Wax Seal | `seal` (`sealMotif`: `bsp`, `eagle`, `scales`, `globe`, `star-wreath`, `bank`, `crown`, `cross-keys`, `shield`, `sun-rays`, `torch`, `anchor`, `wax`; `text` top legend, `sealSubtitle` bottom legend, `sealAccent` ring color — PBR-lit embossed relief + 3D bezel) | |
 | Desk | | `desk` (`deskStyle`: `executive`, `modern-table`, `study`, `conference`; `hasComputer`, vintage on) |
 
 **Dogs, pigs and other animals** (`scene3d.animals`) also take `earStyle`, `collarColor`, `snoutState` (`intact`, `injured`, `healed`), and the behaviours `leap` and `lie_rest`. Dedicated anatomical rigs render canines (`dog`, `wolf`) and pigs (`pig` — sculpted snout/nasal disc, forward-drooping ears, bristly dorsal ridge, cloven trotters, and expressive sclera/pupil eyes). At render time, ground animals automatically keep clear of both standing characters and solid ground `setPieces` (cradles, desks, carts, tables — excluding open cages/platforms/flat rugs). `npm run validate` also warns when an animal clips a vertical cage bar/post or solid `setPiece`, when a `9:16` `CU`/`ECU` on a `setPiece` crops a nearby ground animal off-screen, or when floor furniture floats above `y = 0`.
@@ -305,9 +306,9 @@ Camera `"object-dive"` plunges onto the object the narration is about. Name it w
 - Small tabletop objects (a mug, a phone, a coin) land from higher up, looking down over what stands in front of them; big ones (a chest, a ship) land lower and wider. `shot` tightens (`CU`, `ECU`) or widens (`WIDE`) the landing.
 - A cut may name its own object; otherwise it uses the scene's `focusSetPiece` / `focusDressing`. Validation warns when a dive has no object and errors on a `focusDressing` index that isn't a dressing item.
 
-### One-take flight (`fly-between` + `flyTo`)
+### One-take flight (`fly-between` + `flyTo`) & cinema moves
 
-Camera `"fly-between"` with `"flyTo": [x, z]` (on `scene3d` or a shot) rises off the subject, arcs over the set and lands framing `flyTo`. Validation warns when `flyTo` is missing.
+Camera `"fly-between"` with `"flyTo": [x, z]` (on `scene3d` or a shot) rises off the subject, arcs over the set and lands framing `flyTo`. Validation warns when `flyTo` is missing. Additional documentary cinema moves include `"rack-focus"` (holds a two-layer foreground/background frame while smoothly pulling DoF focus from primary to secondary subject), `"hero-reveal"` (glides up from low framing while pushing in onto the hero's face), and `"dolly-arc-settle"` (gentle 20° horizontal arc combined with a steady push-in and feathered settle). Actor-tracking moves automatically apply deterministic follow inertia and lead room, mid-scene swoops travel along curved Bézier arcs with subtle banking and DoF focus pulls, and single-character `MS`/`CU` shots add safe Rule-of-Thirds looking room.
 
 ### Group reactions (`groupReactions`)
 

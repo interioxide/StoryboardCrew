@@ -11,6 +11,7 @@ import { fitToTorso, FRONT_HAIR_OUTLINES, hairTransformForProfile, SIDE_CAPE, TH
 import { beltBuckleWidth, garmentMaterialProps, upperGarmentFinish, type ClothingView, type GarmentFinish } from "../lib/clothing";
 import { OutlinePart, sideHat, SideHairPart, Smooth } from "./ProfileParts";
 import { getBadgeTexture } from "./sealTextures";
+import { badgePlaneSize } from "../lib/badgesSeals";
 
 export const INK = "#1D1D1F";
 export const OUTLINE_PAD = 0.042;
@@ -2395,18 +2396,23 @@ export const DynamicAccessoriesLayer: React.FC<{
             return (
               <Flat2DPart key={idx} w={0.11} h={0.11} r={0.055} color={col} finish="metal" position={[-0.18, 0.22, zOff + 0.004]} />
             );
-          case "badge":
+          case "badge": {
             if (isBack) return null;
+            const shape = acc.badgeShape ?? "round";
+            const motif = acc.badgeMotif ?? "star";
+            const [bw, bh] = badgePlaneSize(shape);
             return (
               <mesh key={idx} position={[side ? 0.1 : -0.12 * (view === "front" ? 1.5 : 1), 0.22, zOff + 0.008]} scale={[view === "left" ? -1 : 1, 1, 1]}>
-                <circleGeometry args={[0.075, 28]} />
+                <planeGeometry args={[bw, bh]} />
                 <meshBasicMaterial
-                  map={getBadgeTexture(col, acc.accentColor ?? "#1B365D")}
+                  map={getBadgeTexture(col, acc.accentColor ?? "#1B365D", shape, motif)}
                   transparent
+                  alphaTest={0.08}
                   side={THREE.DoubleSide}
                 />
               </mesh>
             );
+          }
           case "epaulettes":
             return (
               <group key={idx} position={[0, 0, zOff + 0.004]}>

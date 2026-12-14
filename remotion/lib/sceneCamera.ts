@@ -38,7 +38,57 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-in-arrive",
   "window-push-through",
   "abyss-tilt-down",
+  "rack-focus",
+  "hero-reveal",
+  "dolly-arc-settle",
 ]);
+
+/** Actor-tracking cameras that receive deterministic damped follow inertia and velocity lead room. */
+const DAMPED_TRACK_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "follow-actor",
+  "chase-actor",
+  "side-track",
+  "over-the-shoulder",
+  "close-up-push",
+]);
+
+const FOLLOW_LAG_OFFSETS = [0, -2, -5, -9] as const;
+const FOLLOW_LAG_WEIGHTS = [0.42, 0.3, 0.18, 0.1] as const;
+
+/**
+ * Stateless spring-damped follow position with velocity lead room: samples a short trailing window
+ * so moving characters have smooth camera inertia and open space ahead, 100% deterministic per frame.
+ */
+export function dampedTargetPos(
+  sampleAt: (frame: number) => [number, number, number],
+  frame: number,
+  maxFrame: number,
+  orientation: "portrait" | "landscape",
+): [number, number, number] {
+  let sx = 0, sy = 0, sz = 0;
+  for (let i = 0; i < FOLLOW_LAG_OFFSETS.length; i++) {
+    const f = Math.max(0, Math.min(maxFrame, frame + FOLLOW_LAG_OFFSETS[i]!));
+    const [x, y, z] = sampleAt(f);
+    const w = FOLLOW_LAG_WEIGHTS[i]!;
+    sx += x * w;
+    sy += y * w;
+    sz += z * w;
+  }
+  const fPrev = Math.max(0, frame - 3);
+  const fNext = Math.min(maxFrame, frame + 3);
+  if (fNext > fPrev) {
+    const [px, , pz] = sampleAt(fPrev);
+    const [nx, , nz] = sampleAt(fNext);
+    const maxLead = orientation === "portrait" ? 0.45 : 0.75;
+    const vx = (nx - px) * 0.45;
+    const vz = (nz - pz) * 0.3;
+    const vLen = Math.hypot(vx, vz);
+    const leadScale = vLen > maxLead ? maxLead / vLen : 1;
+    sx += vx * leadScale;
+    sz += vz * leadScale;
+  }
+  return [sx, sy, sz];
+}
 
 /** An MS on a followTarget frames characters within this many world units of it. */
 const MS_NEIGHBOUR_RADIUS = 2.5;
@@ -151,8 +201,26 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
           ? characters.find(c => c.id === sh.followTarget || c.role === sh.followTarget) ?? characters[0]
           : characters[0];
         if (target) {
-          const st = states[characters.indexOf(target)]!;
-          targetPos = [st.x, st.y, st.z];
+          const tIdx = characters.indexOf(target);
+          const st = states[tIdx]!;
+          const isMovingActor =
+            !staticMode &&
+            DAMPED_TRACK_CAMERAS.has(sh.camera) &&
+            (Boolean(target.choreography?.length) || st.action === "running" || st.action === "march" || st.action === "limp");
+          if (isMovingActor) {
+            targetPos = dampedTargetPos(
+              sampleF => {
+                const raw = evaluateActor3d(target!, sampleF, durationFrames, fps);
+                const resolved = entering ? aheadOfEntry(raw, target!, sampleF / Math.max(1, fps)) : raw;
+                return [resolved.x, resolved.y, resolved.z];
+              },
+              sf,
+              Math.max(0, durationFrames - 1),
+              orientation,
+            );
+          } else {
+            targetPos = [st.x, st.y, st.z];
+          }
           const oi = characters.findIndex(c => c !== target);
           if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
         }
@@ -240,6 +308,16 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       ...(sh.flyTo ? { flyTo: sh.flyTo } : {}),
       ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
       ...(diveFrom ? { diveFrom } : {}),
+      ...(framed.length === 1 && !staticMode
+        ? {
+            facingSign:
+              framed[0]!.facing === "left"
+                ? (-1 as const)
+                : framed[0]!.facing === "right"
+                  ? (1 as const)
+                  : (0 as const),
+          }
+        : {}),
     });
     return { pose, target, subject: fit?.subject, impactJolt };
   };
