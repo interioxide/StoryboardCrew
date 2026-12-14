@@ -128,6 +128,11 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     contact_shadows: true,
     ambient_occlusion: false,
     ao_intensity: 0.45,
+    world_uv_scale: true,
+    camera_relative_rim: true,
+    glb_harmonize: true,
+    architectural_trim: true,
+    surface_wear: 0.65,
   },
   export: {
     video_codec: "h264",

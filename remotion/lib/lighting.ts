@@ -74,6 +74,56 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
     envIntensity: 0.14, exposure: 1.1,
     grade: { color: "#26324A", opacity: 0.3, blend: "multiply" },
   },
+  overcast: {
+    skyZenith: "#94A3B8", skyHorizon: "#CBD5E1", fog: "#CBD5E1", cloudTint: "#E2E8F0",
+    ambient: "#E2E8F0", ambientIntensity: 0.85,
+    key: "#F1F5F9", keyIntensity: 1.05, keyPos: [6, 15, 7],
+    fill: "#CBD5E1", fillIntensity: 0.62,
+    rim: "#E2E8F0", rimIntensity: 0.42,
+    litWindows: false,
+    envIntensity: 0.28, exposure: 1.0,
+    grade: { color: "#94A3B8", opacity: 0.09, blend: "soft-light" },
+  },
+  candlelit: {
+    skyZenith: "#140D0B", skyHorizon: "#2B1912", fog: "#1E120D", cloudTint: "#6B4E3D",
+    ambient: "#93A8C7", ambientIntensity: 0.44,
+    key: "#FFBA6B", keyIntensity: 1.55, keyPos: [7, 6.5, 6.5],
+    fill: "#4B6584", fillIntensity: 0.42,
+    rim: "#F59E0B", rimIntensity: 1.05,
+    litWindows: true,
+    envIntensity: 0.18, exposure: 1.12,
+    grade: { color: "#D97706", opacity: 0.16, blend: "soft-light" },
+  },
+  storm: {
+    skyZenith: "#1E293B", skyHorizon: "#475569", fog: "#334155", cloudTint: "#64748B",
+    ambient: "#94A3B8", ambientIntensity: 0.6,
+    key: "#BAE6FD", keyIntensity: 1.32, keyPos: [-9, 12, 8],
+    fill: "#64748B", fillIntensity: 0.52,
+    rim: "#7DD3FC", rimIntensity: 0.92,
+    litWindows: true,
+    envIntensity: 0.18, exposure: 1.08,
+    grade: { color: "#334155", opacity: 0.22, blend: "multiply" },
+  },
+  clinical: {
+    skyZenith: "#E0F2FE", skyHorizon: "#F8FAFC", fog: "#F1F5F9", cloudTint: "#FFFFFF",
+    ambient: "#F8FAFC", ambientIntensity: 0.88,
+    key: "#FFFFFF", keyIntensity: 1.28, keyPos: [4, 16, 6],
+    fill: "#BAE6FD", fillIntensity: 0.6,
+    rim: "#E0F2FE", rimIntensity: 0.5,
+    litWindows: false,
+    envIntensity: 0.3, exposure: 1.02,
+    grade: { color: "#E0F2FE", opacity: 0.06, blend: "soft-light" },
+  },
+  sunset: {
+    skyZenith: "#7C3AED", skyHorizon: "#FB7185", fog: "#FDBA74", cloudTint: "#FED7AA",
+    ambient: "#FDE68A", ambientIntensity: 0.68,
+    key: "#FB923C", keyIntensity: 1.52, keyPos: [13, 6.5, 6.5],
+    fill: "#A78BFA", fillIntensity: 0.48,
+    rim: "#FDE047", rimIntensity: 0.92,
+    litWindows: true,
+    envIntensity: 0.22, exposure: 1.06,
+    grade: { color: "#FB7185", opacity: 0.16, blend: "soft-light" },
+  },
 };
 
 const PBR_MOOD_OVERRIDES: Record<
@@ -87,6 +137,11 @@ const PBR_MOOD_OVERRIDES: Record<
   night: { ambientIntensity: 0.22, keyIntensity: 1.62, fillIntensity: 0.38, rimIntensity: 1.18, envIntensity: 0.5, exposure: 1.14, gradeOpacity: 0.1 },
   dramatic: { ambientIntensity: 0.2, keyIntensity: 1.8, fillIntensity: 0.36, rimIntensity: 1.24, envIntensity: 0.54, exposure: 1.12, gradeOpacity: 0.09 },
   noir: { ambientIntensity: 0.18, keyIntensity: 1.88, fillIntensity: 0.3, rimIntensity: 1.26, envIntensity: 0.48, exposure: 1.12, gradeOpacity: 0.1 },
+  overcast: { ambientIntensity: 0.44, keyIntensity: 1.28, fillIntensity: 0.48, rimIntensity: 0.62, envIntensity: 0.9, exposure: 1.02, gradeOpacity: 0.05 },
+  candlelit: { ambientIntensity: 0.16, keyIntensity: 1.92, fillIntensity: 0.26, rimIntensity: 1.22, envIntensity: 0.46, exposure: 1.14, gradeOpacity: 0.08 },
+  storm: { ambientIntensity: 0.24, keyIntensity: 1.64, fillIntensity: 0.4, rimIntensity: 1.12, envIntensity: 0.58, exposure: 1.08, gradeOpacity: 0.1 },
+  clinical: { ambientIntensity: 0.42, keyIntensity: 1.56, fillIntensity: 0.46, rimIntensity: 0.72, envIntensity: 0.92, exposure: 1.04, gradeOpacity: 0.04 },
+  sunset: { ambientIntensity: 0.26, keyIntensity: 1.86, fillIntensity: 0.36, rimIntensity: 1.16, envIntensity: 0.72, exposure: 1.08, gradeOpacity: 0.09 },
 };
 
 /** Light mood for a scene lighting preset, calibrated for either PBR or legacy toon shading. */
@@ -223,10 +278,60 @@ export function rimLight(
   facingSign: 1 | -1,
 ): { side: 1 | -1; color: string; width: number } {
   const keySide = keyPosX >= 0 ? 1 : -1;
-  const dark = lighting === "night" || lighting === "dramatic" || lighting === "noir";
+  const dark =
+    lighting === "night" ||
+    lighting === "dramatic" ||
+    lighting === "noir" ||
+    lighting === "candlelit" ||
+    lighting === "storm";
   return {
     side: (-keySide * facingSign) as 1 | -1,
     color: LIGHTING[lighting].rim,
     width: dark ? 0.035 : 0.02,
   };
+}
+
+/**
+ * Converts spherical key light angles (azimuthDeg in -180..180 where 0 = +Z front, +90 = +X right;
+ * elevationDeg in 5..85) into a 3D world position at distance `radius` from origin.
+ */
+export function keyDirectionFromAngles(
+  azimuthDeg: number,
+  elevationDeg: number,
+  radius = 18,
+): [number, number, number] {
+  const az = (azimuthDeg * Math.PI) / 180;
+  const el = (Math.max(5, Math.min(85, elevationDeg)) * Math.PI) / 180;
+  const horiz = radius * Math.cos(el);
+  return [
+    Math.sin(az) * horiz,
+    radius * Math.sin(el),
+    Math.cos(az) * horiz,
+  ];
+}
+
+/**
+ * Computes a rim directional light position behind the framed subject relative to the active camera
+ * (offset ~24 deg laterally so silhouettes separate crisply on orbits and reverse angles).
+ */
+export function cameraRelativeRimPos(
+  camPos: readonly [number, number, number],
+  lookAt: readonly [number, number, number],
+  distance = 13,
+  elevation = 7.5,
+): [number, number, number] {
+  const dx = lookAt[0] - camPos[0];
+  const dz = lookAt[2] - camPos[2];
+  const len = Math.hypot(dx, dz);
+  if (len < 1e-4) return [0, elevation, -distance];
+  // Forward horizontal direction from camera through subject -> places rim behind subject
+  const fx = dx / len;
+  const fz = dz / len;
+  // Rotate slightly (~24 deg) for sculptural 3/4 rim separation
+  const angle = 0.42;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const rx = fx * cos - fz * sin;
+  const rz = fx * sin + fz * cos;
+  return [lookAt[0] + rx * distance, elevation, lookAt[2] + rz * distance];
 }

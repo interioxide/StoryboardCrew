@@ -237,6 +237,16 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     ambient_occlusion: z.boolean().default(false),
     /** Crevice occlusion strength when ambient_occlusion is enabled (0..1.5). */
     ao_intensity: z.number().min(0).max(1.5).default(0.45),
+    /** Scale procedural UVs by physical world dimensions in meters so textures never stretch. */
+    world_uv_scale: z.boolean().default(true),
+    /** Orient 3D rim light opposite the active camera view direction for consistent edge separation. */
+    camera_relative_rim: z.boolean().default(true),
+    /** Harmonize imported CC0 .glb roughness/metalness into the stylized-PBR range. */
+    glb_harmonize: z.boolean().default(true),
+    /** Automatically add proportional baseboards, crown molding, and casing to procedural rooms. */
+    architectural_trim: z.boolean().default(true),
+    /** Strength of era-driven surface wear/patina on procedural materials (0 = clean, 1 = standard). */
+    surface_wear: z.number().min(0).max(1).default(0.65),
   }).default({
     film_grain_overlay: true,
     grain_opacity: 0.035,
@@ -255,6 +265,11 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     contact_shadows: true,
     ambient_occlusion: false,
     ao_intensity: 0.45,
+    world_uv_scale: true,
+    camera_relative_rim: true,
+    glb_harmonize: true,
+    architectural_trim: true,
+    surface_wear: 0.65,
   }),
   export: z.object({
     video_codec: z.literal("h264").default("h264"),

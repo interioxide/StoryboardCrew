@@ -8,8 +8,10 @@ import { InkBox } from "./Environments";
 import { ContactShadow } from "./ContactShadow";
 import { Inked } from "./Inked";
 import { buildFoliageCanopyData, buildSculptedIslandData, type TerrainMeshData } from "../lib/terrain3d";
-import { getBuildingWallTexture, getFacadeTexture, getRoofTexture } from "./textures";
+import { getBuildingWallTexture, getFacadeTexture, getRoofTexture, getSurfaceRoughnessMap } from "./textures";
 import { SurfaceMaterial } from "./materials";
+import { harmonizeGlbMaterial } from "../lib/materials";
+import { useRenderStyle } from "./RenderStyleContext";
 import { waterWaveAt } from "./Water3D";
 import { Flag3D } from "./Flag3D";
 import { banknoteEdgeTexture, banknoteFaceTexture, currencyStrapTexture, currencyThemeFor } from "./cashTextures";
@@ -261,8 +263,9 @@ function cachedPropMeshGeo(key: string, build: () => TerrainMeshData): THREE.Buf
 
 const glbCache = new Map<string, THREE.Object3D>();
 
-function normalizeGlbScene(raw: THREE.Object3D, targetHeightM?: number): THREE.Group {
+function normalizeGlbScene(raw: THREE.Object3D, targetHeightM?: number, harmonize = true): THREE.Group {
   const root = raw.clone(true);
+  const microRough = harmonize ? getSurfaceRoughnessMap("plaster") : null;
   root.traverse(obj => {
     if (obj instanceof THREE.Mesh) {
       obj.castShadow = true;
@@ -272,8 +275,12 @@ function normalizeGlbScene(raw: THREE.Object3D, targetHeightM?: number): THREE.G
         for (const m of mats) {
           if ("side" in m) m.side = THREE.DoubleSide;
           if (m instanceof THREE.MeshStandardMaterial) {
-            m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 0.85);
-            m.needsUpdate = true;
+            if (harmonize) {
+              harmonizeGlbMaterial(m, microRough);
+            } else {
+              m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 0.85);
+              m.needsUpdate = true;
+            }
           }
         }
       }
@@ -302,9 +309,11 @@ function normalizeGlbScene(raw: THREE.Object3D, targetHeightM?: number): THREE.G
   return wrapper;
 }
 
-const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number }> = ({ modelId, targetHeightM }) => {
+export const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number }> = ({ modelId, targetHeightM }) => {
   const { advance } = useThree();
-  const cacheKey = `${modelId}:${targetHeightM ?? "auto"}`;
+  const { glbHarmonize } = useRenderStyle();
+  const harmonize = glbHarmonize ?? true;
+  const cacheKey = `${modelId}:${targetHeightM ?? "auto"}:h${harmonize ? 1 : 0}`;
   const cached = glbCache.get(cacheKey);
   const [scene, setScene] = useState<THREE.Object3D | null>(() => (cached ? cached.clone(true) : null));
   const [done, setDone] = useState<boolean>(() => Boolean(cached));
@@ -321,7 +330,7 @@ const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number }> = ({ m
       staticFile(`models/${modelId}.glb`),
       gltf => {
         if (!active) return;
-        const normalized = normalizeGlbScene(gltf.scene, targetHeightM);
+        const normalized = normalizeGlbScene(gltf.scene, targetHeightM, harmonize);
         glbCache.set(cacheKey, normalized);
         setScene(normalized.clone(true));
         setDone(true);
@@ -333,7 +342,7 @@ const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number }> = ({ m
       },
     );
     return () => { active = false; };
-  }, [modelId, targetHeightM, cacheKey, cached]);
+  }, [modelId, targetHeightM, harmonize, cacheKey, cached]);
 
   useEffect(() => {
     if (!done || handle === null || releasedRef.current) return;

@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { MATERIAL_PRESETS, materialPresetFor, usesPhysicalMaterial, type SurfaceMaterialKind } from "../../remotion/lib/materials.js";
+import {
+  applyFinishToPreset,
+  MATERIAL_PRESETS,
+  materialPresetFor,
+  resolveSurfaceFinish,
+  usesPhysicalMaterial,
+  type SurfaceMaterialKind,
+} from "../../remotion/lib/materials.js";
 
 describe("remotion/lib/materials", () => {
   test("every SurfaceMaterialKind resolves a valid PBR preset including new world kinds", () => {
@@ -33,5 +40,29 @@ describe("remotion/lib/materials", () => {
     expect(usesPhysicalMaterial(materialPresetFor("glass"))).toBe(true);
     expect(usesPhysicalMaterial(materialPresetFor("snow"))).toBe(true);
     expect(usesPhysicalMaterial(materialPresetFor("rock"))).toBe(false);
+  });
+
+  test("resolveSurfaceFinish derives wet from outdoor rain, aged/worn from historic eras, and respects explicit overrides", () => {
+    expect(resolveSurfaceFinish({ kind: "stone", weatherKind: "rain", enclosureType: "open" })).toBe("wet");
+    // Indoor rooms stay dry even if weather is rain
+    expect(resolveSurfaceFinish({ kind: "stone", weatherKind: "rain", enclosureType: "room", era: "modern" })).toBe("clean");
+    // Historic eras default to aged / worn
+    expect(resolveSurfaceFinish({ kind: "wood", era: "ancient", surfaceWear: 0.65 })).toBe("aged");
+    expect(resolveSurfaceFinish({ kind: "brick", era: "medieval", surfaceWear: 0.3 })).toBe("worn");
+    expect(resolveSurfaceFinish({ kind: "wood", era: "early-modern", surfaceWear: 0.65 })).toBe("worn");
+    expect(resolveSurfaceFinish({ kind: "wood", era: "ancient", surfaceWear: 0 })).toBe("clean");
+    // Explicit finish always wins
+    expect(resolveSurfaceFinish({ kind: "stone", weatherKind: "rain", era: "ancient", explicitFinish: "clean" })).toBe("clean");
+  });
+
+  test("applyFinishToPreset lowers roughness and adds clearcoat for wet, raises relief for aged/worn", () => {
+    const base = materialPresetFor("stone");
+    const wet = applyFinishToPreset(base, "stone", "wet");
+    const aged = applyFinishToPreset(base, "stone", "aged");
+    expect(wet.roughness).toBeLessThan(base.roughness);
+    expect(wet.clearcoat).toBeGreaterThan(0);
+    expect(usesPhysicalMaterial(wet)).toBe(true);
+    expect(aged.roughness).toBeGreaterThan(base.roughness);
+    expect(aged.normalScale ?? 0).toBeGreaterThan(base.normalScale ?? 0);
   });
 });

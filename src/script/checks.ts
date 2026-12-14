@@ -496,6 +496,9 @@ export function checkScriptJson(
           errs.push(`scene ${s.id}: followTarget "${target}" does not match any character id or role in this scene`);
         }
       }
+      if (s.scene3d.enclosure?.type === "prison" && s.scene3d.enclosure.ceiling === "none") {
+        errs.push(`scene ${s.id}: prison enclosure must have a ceiling ("flat", "vaulted", or "beamed"), never "none"`);
+      }
       errs.push(...validateWorldPlacement(s.id, s.scene3d, s.characters ?? [], ctx.modelDomains).errors);
     }
     if (s.characters?.length) {
@@ -917,11 +920,18 @@ export function sceneWarnings(
     }
     if (s.role !== "outro" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
       out.push(`scene ${s.id}: shows data but has no sources to credit on screen; add "sourceCredit" (e.g. "World Bank, 2024")`);
-    if (s.scene3d && (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "car-interior" || s.scene3d.enclosure?.type === "aircraft-interior" || s.scene3d.enclosure?.type === "cockpit" || s.scene3d.enclosure?.type === "train-interior" || s.scene3d.enclosure?.type === "bus-interior")) {
+    if (s.scene3d && (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || s.scene3d.enclosure?.type === "car-interior" || s.scene3d.enclosure?.type === "aircraft-interior" || s.scene3d.enclosure?.type === "cockpit" || s.scene3d.enclosure?.type === "train-interior" || s.scene3d.enclosure?.type === "bus-interior")) {
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
       for (const cam of cams) {
         if (WIDE_ORBITS.has(cam)) out.push(`scene ${s.id}: camera ${cam} shows the open sides of the indoor ${s.scene3d.enclosure.type} enclosure; use it outdoors or pick orbit-left/orbit-right/arc-push`);
         if (DRONE_CAMERAS.has(cam)) out.push(`scene ${s.id}: aerial camera ${cam} rises above the indoor ${s.scene3d.enclosure.type} enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
+      }
+    }
+    if (s.scene3d) {
+      const hasPrisonSetPiece = s.scene3d.setPieces.some(sp => /jail|prison|cell_bars|cell_front_bars|dungeon_cell/i.test(sp.name));
+      const hasPrisonRoomCue = s.scene3d.enclosure?.type === "room" && /\b(in prison|in jail|behind bars|prison cell|jail cell|dungeon|nakulong|sa loob ng kulungan|bilangguan)\b/i.test(s.narration);
+      if ((hasPrisonSetPiece || hasPrisonRoomCue) && s.scene3d.enclosure?.type !== "prison") {
+        out.push(`scene ${s.id}: prison scene should use enclosure.type: "prison" with a ceiling ("flat", "vaulted", or "beamed") so the cell has a seamless ceiling and no open edges`);
       }
     }
     if (s.scene3d && s.scene3d.enclosure?.type === "vessel") {
@@ -934,14 +944,14 @@ export function sceneWarnings(
       const flights = [{ camera: s.scene3d.camera, flyTo: s.scene3d.flyTo, label: "opening shot" }, ...(s.scene3d.shots ?? []).map((sh, k) => ({ camera: sh.camera, flyTo: sh.flyTo, label: `shot ${k + 1}` }))];
       for (const f of flights)
         if (f.camera === "fly-between" && !f.flyTo) out.push(`scene ${s.id}: ${f.label} uses fly-between with no flyTo; set flyTo [x, z] to the second location`);
-      if (s.scene3d.enclosure?.type === "room") {
+      if (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison") {
         const allShots = [
           { shot: s.scene3d.shot, label: "opening shot" },
           ...(s.scene3d.shots ?? []).map((sh, k) => ({ shot: sh.shot, label: `shot ${k + 1}` })),
         ];
         for (const sh of allShots) {
           if (sh.shot === "WIDE") {
-            out.push(`scene ${s.id}: ${sh.label} uses WIDE inside an indoor room; WIDE is only allowed for outdoor environments (use MS, CU, or ECU indoors)`);
+            out.push(`scene ${s.id}: ${sh.label} uses WIDE inside an indoor ${s.scene3d.enclosure.type}; WIDE is only allowed for outdoor environments (use MS, CU, or ECU indoors)`);
           }
         }
       }
@@ -1067,7 +1077,7 @@ export function sceneWarnings(
           })),
         ].filter(sh => sh.sp !== undefined || sh.fd !== undefined);
         const orientation = parsed.data.format === "landscape-16x9" ? "landscape" : "portrait";
-        const backWallZ = (s.scene3d.enclosure?.type === "room" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
+        const backWallZ = (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
         for (const sh of showcaseShots) {
           const focusItem = sh.fd !== undefined ? s.scene3d.dressing[sh.fd] : undefined;
           const focus = sh.sp
@@ -1102,7 +1112,7 @@ export function sceneWarnings(
       // Warn if a tall prop, dressing item, or setPiece sits in the camera sightline to any foreground/speaking character.
       if ((s.characters?.length ?? 0) > 0 && ((s.scene3d.props?.length ?? 0) > 0 || (s.scene3d.dressing?.length ?? 0) > 0 || (s.scene3d.setPieces?.length ?? 0) > 0)) {
         const orientation = parsed.data.format === "landscape-16x9" ? "landscape" : "portrait";
-        const backWallZ = (s.scene3d.enclosure?.type === "room" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
+        const backWallZ = (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
         const shotsToCheck = [
           { k: "opening shot", camera: s.scene3d.camera, shot: s.scene3d.shot, followTarget: s.scene3d.followTarget, focusSetPiece: s.scene3d.focusSetPiece, focusDressing: s.scene3d.focusDressing },
           ...(s.scene3d.shots ?? []).map((sh, k) => ({

@@ -2,6 +2,15 @@ import React, { useMemo } from "react";
 import { explodeAmount, explodeOffsets } from "../lib/explode";
 import * as THREE from "three";
 import { getBeveledBoxGeometry } from "../lib/bevelGeo";
+import {
+  getBeveledGableRoofGeometry,
+  getBeveledStairsGeometry,
+  getChamferedConeGeometry,
+  getChamferedCylinderGeometry,
+} from "../lib/geo/chamfer";
+import { getLathePresetGeometry } from "../lib/geo/latheProfiles";
+import { getOrganicMeshGeometry } from "../lib/geo/organic";
+import { scaleBoxUvs } from "../lib/geo/uv";
 import { SurfaceMaterial } from "./materials";
 import { useRenderStyle } from "./RenderStyleContext";
 import { ContactShadow } from "./ContactShadow";
@@ -328,7 +337,8 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     () => (part.shape === "coin" ? getCoinTextures(part.coinMotif ?? "generic", part.color, part.text) : null),
     [part.shape, part.coinMotif, part.color, part.text],
   );
-  const { shadingMode } = useRenderStyle();
+  const { shadingMode, worldUvScale } = useRenderStyle();
+  const useWorldUv = worldUvScale ?? true;
   const sealTex = useMemo(
     () => (part.shape === "seal" ? getSealTexture(part.sealMotif ?? "eagle", part.color, part.sealAccent ?? "#1B365D", part.text ?? "", part.sealSubtitle ?? "") : null),
     [part.shape, part.sealMotif, part.color, part.sealAccent, part.text, part.sealSubtitle],
@@ -374,18 +384,28 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     const bevelOpt = part.bevel
       ? { bevelEnabled: true, bevelThickness: part.bevel, bevelSize: part.bevel, bevelSegments: 4 }
       : { bevelEnabled: false };
-    if (part.shape === "rounded-box") return makeRoundedBoxGeo(w, h, d, part.bevel ?? 0.08);
+    if (part.organicPreset) {
+      return getOrganicMeshGeometry(part.organicPreset, [w, h, d], Math.round((part.pos[0] * 13 + part.pos[2] * 31) * 10));
+    }
+    if (part.shape === "rounded-box") {
+      return getBeveledBoxGeometry(w, h, d, part.bevel ?? 0.05, useWorldUv);
+    }
     if (part.shape === "wedge") return makeWedgeGeo(w, h, d);
-    if (part.shape === "gable-roof") return makeGableRoofGeo(w, h, d);
+    if (part.shape === "gable-roof") {
+      return shadingMode === "pbr" ? getBeveledGableRoofGeometry(w, h, d, useWorldUv) : makeGableRoofGeo(w, h, d);
+    }
     if (part.shape === "hip-roof") return makeHipRoofGeo(w, h, d, part.topScale ?? 0.55);
     if (part.shape === "curved-roof") return makeCurvedRoofGeo(w, h, d);
-    if (part.shape === "stairs") return makeStairsGeo(w, h, d, part.steps ?? 5);
+    if (part.shape === "stairs") {
+      return shadingMode === "pbr" ? getBeveledStairsGeometry(w, h, d, part.steps ?? 5, useWorldUv) : makeStairsGeo(w, h, d, part.steps ?? 5);
+    }
     if (part.shape === "prism" && part.points && part.points.length >= 3) {
       const s = new THREE.Shape();
       part.points.forEach(([px, py], i) => (i === 0 ? s.moveTo(px, py) : s.lineTo(px, py)));
       s.closePath();
       const geo = new THREE.ExtrudeGeometry(s, { depth: d, ...bevelOpt });
       geo.translate(0, 0, -d / 2);
+      if (useWorldUv) scaleBoxUvs(geo, 1.0);
       return geo;
     }
     if (part.shape === "extrude-path" && part.path) {
@@ -393,7 +413,11 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
       if (!s) return null;
       const geo = new THREE.ExtrudeGeometry(s, { depth: d, ...bevelOpt });
       geo.translate(0, 0, -d / 2);
+      if (useWorldUv) scaleBoxUvs(geo, 1.0);
       return geo;
+    }
+    if (part.shape === "lathe" && part.lathePreset) {
+      return getLathePresetGeometry(part.lathePreset, w / 2, h);
     }
     if (part.shape === "lathe" && part.points && part.points.length >= 3) {
       const pts = part.points.map(([r, y]) => new THREE.Vector2(Math.max(0, r), y));
@@ -404,13 +428,14 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
       return new THREE.TubeGeometry(curve, 24, Math.max(0.02, w / 2), 10, false);
     }
     return null;
-  }, [part.shape, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps]);
+  }, [part.shape, part.organicPreset, part.lathePreset, part.pos, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps, shadingMode, useWorldUv]);
 
   const anim = evaluateSetPiecePartAnimate(part, pct, tSec);
 
   const renderMaterial = () => {
     const common = {
       color: anim.colorShifted ? anim.color : matTex ? "#FFFFFF" : anim.color,
+      finish: part.finish,
       map: anim.colorShifted ? undefined : (matTex ?? undefined),
       transparent: isTransparent,
       opacity,
@@ -442,29 +467,49 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
   const body = (
     <>
-      {part.shape === "box" && (() => {
+      {part.organicPreset && customGeo && (
+        <mesh geometry={customGeo} castShadow={!isTransparent} receiveShadow>
+          {renderMaterial()}
+        </mesh>
+      )}
+
+      {!part.organicPreset && part.shape === "box" && (() => {
         const useBevel = shadingMode === "pbr" && Math.min(w, h, d) >= 0.04;
         return (
-          <mesh castShadow={!isTransparent} receiveShadow geometry={useBevel ? getBeveledBoxGeometry(w, h, d) : undefined}>
+          <mesh castShadow={!isTransparent} receiveShadow geometry={useBevel ? getBeveledBoxGeometry(w, h, d, 0.032, useWorldUv) : undefined}>
             {!useBevel && <boxGeometry args={[w, h, d]} />}
             {renderMaterial()}
           </mesh>
         );
       })()}
 
-      {part.shape === "cylinder" && (
-        <mesh castShadow={!isTransparent} receiveShadow>
-          <cylinderGeometry args={[(w / 2) * (part.topScale ?? 1), w / 2, h, 20]} />
-          {renderMaterial()}
-        </mesh>
-      )}
+      {!part.organicPreset && part.shape === "cylinder" && (() => {
+        const useChamfer = shadingMode === "pbr" && Math.min(w, h) >= 0.05;
+        return (
+          <mesh
+            castShadow={!isTransparent}
+            receiveShadow
+            geometry={useChamfer ? getChamferedCylinderGeometry((w / 2) * (part.topScale ?? 1), w / 2, h, 20) : undefined}
+          >
+            {!useChamfer && <cylinderGeometry args={[(w / 2) * (part.topScale ?? 1), w / 2, h, 20]} />}
+            {renderMaterial()}
+          </mesh>
+        );
+      })()}
 
-      {part.shape === "cone" && (
-        <mesh castShadow={!isTransparent} receiveShadow>
-          <coneGeometry args={[w / 2, h, 16]} />
-          {renderMaterial()}
-        </mesh>
-      )}
+      {!part.organicPreset && part.shape === "cone" && (() => {
+        const useChamfer = shadingMode === "pbr" && Math.min(w, h) >= 0.06;
+        return (
+          <mesh
+            castShadow={!isTransparent}
+            receiveShadow
+            geometry={useChamfer ? getChamferedConeGeometry(w / 2, h, 18) : undefined}
+          >
+            {!useChamfer && <coneGeometry args={[w / 2, h, 16]} />}
+            {renderMaterial()}
+          </mesh>
+        );
+      })()}
 
       {part.shape === "pyramid" && (
         <mesh castShadow={!isTransparent} receiveShadow rotation={[0, Math.PI / 4, 0]}>

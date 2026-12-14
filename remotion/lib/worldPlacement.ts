@@ -140,7 +140,7 @@ export type WorldZones = {
 /** Compute the active spatial zones (water, land, walls, decks) for a 3D scene. */
 export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" | "water" | "envPalette" | "props" | "setPieces">): WorldZones {
   const enc = scene3d.enclosure?.type;
-  const isRoom = enc === "room" || (scene3d.enclosure === undefined && Boolean(scene3d.envPalette?.wallColor));
+  const isRoom = enc === "room" || enc === "prison" || (scene3d.enclosure === undefined && Boolean(scene3d.envPalette?.wallColor));
   const isFluid = enc === "fluid";
   const isVessel = enc === "vessel";
   const isSpace = enc === "space";

@@ -799,7 +799,7 @@ export function getWallPanelTexture(baseColor: string, trimColor: string): THREE
 }
 
 export interface WindowPaneTextureOpts {
-  lighting: "day" | "golden" | "night" | "dramatic" | "noir";
+  lighting: string;
   backdrop?: string;
   weather?: string;
   skyTop?: string;
@@ -1077,13 +1077,13 @@ export function getWindowPaneTexture(opts: WindowPaneTextureOpts): THREE.CanvasT
  * central gothic medallion rose, and lighting-reactive backlit glow.
  */
 export function getStainedGlassTexture(
-  lighting: "day" | "golden" | "night" | "dramatic" | "noir",
+  lighting: string,
   variant = 0,
 ): THREE.CanvasTexture {
   const v = ((variant % 3) + 3) % 3;
   return cachedCanvasTexture(`stained-glass:${lighting}:${v}`, 512, 512, (ctx, w, h) => {
-    const isNight = lighting === "night" || lighting === "noir";
-    const isGolden = lighting === "golden";
+    const isNight = lighting === "night" || lighting === "noir" || lighting === "candlelit" || lighting === "storm";
+    const isGolden = lighting === "golden" || lighting === "sunset";
 
     const palette = isNight
       ? ["#1E3A8A", "#4C1D95", "#7F1D1D", "#115E59", "#78350F"]
@@ -1347,6 +1347,111 @@ export function getSurfaceRoughnessMap(kind: string): THREE.DataTexture | null {
   return buildProceduralDataTexture(`rough:${kind}`, kind, "roughness");
 }
 
+export type ProceduralPbrSet = {
+  /** Neutral white-centered albedo modulation map (multiplies material.color for tonal & crevice depth). */
+  map: THREE.DataTexture;
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.DataTexture;
+  aoMap: THREE.DataTexture;
+};
+
+const pbrSetCache = new Map<string, ProceduralPbrSet>();
+
+/**
+ * Single-pass cached procedural PBR texture bundle: evaluates the 256x256 surface heightfield once
+ * per (kind, finish) and builds synchronized albedo-variation, normal, roughness, and AO DataTextures.
+ */
+export function getSurfacePbrSet(
+  kind: string,
+  finish: "clean" | "worn" | "aged" | "wet" = "clean",
+): ProceduralPbrSet | null {
+  if (!SURFACE_MAP_KINDS.has(kind)) return null;
+  const key = `pbrset:${kind}:${finish}`;
+  const hit = pbrSetCache.get(key);
+  if (hit) return hit;
+
+  const size = 256;
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      heights[y * size + x] = proceduralSurfaceSample(kind, x, y, size);
+    }
+  }
+
+  const normalStrengthBase =
+    kind === "rock" || kind === "bark" || kind === "brick" || kind === "roof-tile"
+      ? 2.6
+      : kind === "paper" || kind === "metal"
+        ? 1.1
+        : 1.9;
+  const normalStrength =
+    finish === "aged" ? normalStrengthBase * 1.2 : finish === "worn" ? normalStrengthBase * 1.1 : normalStrengthBase;
+  const normalRGBA = heightfieldToNormalRGBA(heights, size, size, normalStrength);
+
+  const albedoData = new Uint8Array(size * size * 4);
+  const roughData = new Uint8Array(size * size * 4);
+  const aoData = new Uint8Array(size * size * 4);
+
+  const albedoDarken = finish === "wet" ? 0.84 : finish === "aged" ? 0.91 : finish === "worn" ? 0.95 : 1.0;
+  const contrast = finish === "aged" ? 0.24 : finish === "worn" ? 0.19 : 0.14;
+
+  for (let i = 0; i < size * size; i++) {
+    const h = heights[i]!;
+    const idx = i * 4;
+
+    // Neutral-centered tonal variation with darkened heightfield valleys (crevices/grooves/grain)
+    const tonal = Math.max(0.62, Math.min(1.0, (0.94 + (h - 0.5) * contrast * 2) * albedoDarken));
+    // Subtle warm/cool shift across ridges vs. recesses for illustrated richness
+    const warmR = Math.min(1, tonal * (1 + (h - 0.5) * 0.04));
+    const warmG = tonal;
+    const warmB = Math.min(1, tonal * (1 - (h - 0.5) * 0.04));
+    albedoData[idx] = Math.round(warmR * 255);
+    albedoData[idx + 1] = Math.round(warmG * 255);
+    albedoData[idx + 2] = Math.round(warmB * 255);
+    albedoData[idx + 3] = 255;
+
+    // Roughness modulation (wet increases contrast between glossy flats and rougher crevices)
+    const rVal =
+      finish === "wet"
+        ? 0.52 + (1 - h) * 0.44
+        : finish === "aged"
+          ? 0.72 + (1 - h) * 0.28
+          : 0.76 + (1 - h) * 0.24;
+    const rByte = Math.max(0, Math.min(255, Math.round(rVal * 255)));
+    roughData[idx] = roughData[idx + 1] = roughData[idx + 2] = rByte;
+    roughData[idx + 3] = 255;
+
+    // Micro-AO map: recesses darken subtly while ridges stay 1.0
+    const aoVal = Math.max(0.55, Math.min(1.0, 0.72 + h * 0.28));
+    const aoByte = Math.round(aoVal * 255);
+    aoData[idx] = aoData[idx + 1] = aoData[idx + 2] = aoByte;
+    aoData[idx + 3] = 255;
+  }
+
+  const makeTex = (data: Uint8Array, srgb: boolean): THREE.DataTexture => {
+    const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 1);
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 4;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const bundle: ProceduralPbrSet = {
+    map: makeTex(albedoData, true),
+    normalMap: makeTex(normalRGBA, false),
+    roughnessMap: makeTex(roughData, false),
+    aoMap: makeTex(aoData, false),
+  };
+  pbrSetCache.set(key, bundle);
+  return bundle;
+}
+
 let cachedContactShadowTex: THREE.DataTexture | null = null;
 
 /** Deterministic 64x64 radial-gradient alpha texture for grounded contact shadows (zero DOM/network deps). */
@@ -1374,5 +1479,41 @@ export function getContactShadowTexture(): THREE.DataTexture {
   tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   cachedContactShadowTex = tex;
+  return tex;
+}
+
+let cachedRectContactShadowTex: THREE.DataTexture | null = null;
+
+/** Deterministic 64x64 rounded-rectangle SDF alpha texture for rectangular furniture/prop contact shadows. */
+export function getRectContactShadowTexture(): THREE.DataTexture {
+  if (cachedRectContactShadowTex) return cachedRectContactShadowTex;
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  const half = (size - 1) / 2;
+  const innerHalf = 0.62;
+  const cornerR = 0.16;
+  const feather = 0.22;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const px = Math.abs((x - half) / half);
+      const py = Math.abs((y - half) / half);
+      const qx = Math.max(0, px - (innerHalf - cornerR));
+      const qy = Math.max(0, py - (innerHalf - cornerR));
+      const dist = Math.hypot(qx, qy) - cornerR;
+      const t = Math.max(0, Math.min(1, dist / feather));
+      const falloff = (1 - t * t) * (1 - t);
+      const alpha = Math.max(0, Math.min(255, Math.round(falloff * 255)));
+      const idx = (y * size + x) * 4;
+      data[idx] = 18;
+      data[idx + 1] = 19;
+      data[idx + 2] = 24;
+      data[idx + 3] = alpha;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  cachedRectContactShadowTex = tex;
   return tex;
 }

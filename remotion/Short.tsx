@@ -113,6 +113,11 @@ const SceneView: React.FC<{
             shadingMode: bible.render_flags.shading_mode ?? DEFAULT_STYLE_BIBLE.render_flags.shading_mode,
             inkOutlines: bible.render_flags.ink_outlines ?? DEFAULT_STYLE_BIBLE.render_flags.ink_outlines,
             contactShadows: bible.render_flags.contact_shadows ?? DEFAULT_STYLE_BIBLE.render_flags.contact_shadows,
+            worldUvScale: bible.render_flags.world_uv_scale ?? DEFAULT_STYLE_BIBLE.render_flags.world_uv_scale,
+            cameraRelativeRim: bible.render_flags.camera_relative_rim ?? DEFAULT_STYLE_BIBLE.render_flags.camera_relative_rim,
+            glbHarmonize: bible.render_flags.glb_harmonize ?? DEFAULT_STYLE_BIBLE.render_flags.glb_harmonize,
+            architecturalTrim: bible.render_flags.architectural_trim ?? DEFAULT_STYLE_BIBLE.render_flags.architectural_trim,
+            surfaceWear: bible.render_flags.surface_wear ?? DEFAULT_STYLE_BIBLE.render_flags.surface_wear,
           }}
           modelCatalog={plan.modelCatalog}
           clothSway={(bible.acting ?? DEFAULT_STYLE_BIBLE.acting).cloth_sway}

@@ -426,7 +426,7 @@ export function checkEraAndTime(source: ScriptJson): string[] {
         if (minDress && rank < ERA_RANK[minDress]) {
           errs.push(`scene ${s.id}: scene3d dressing "${d.kind}" is anachronistic for "${activeEra}" era (requires "${minDress}" or later)`);
         }
-        if (s3.enclosure?.type === "room" && s3.enclosure.windows && s3.enclosure.windows !== "none" && d.kind === "window") {
+        if ((s3.enclosure?.type === "room" || s3.enclosure?.type === "prison") && s3.enclosure.windows && s3.enclosure.windows !== "none" && d.kind === "window") {
           errs.push(`scene ${s.id}: redundant "window" dressing when enclosure.windows is already "${s3.enclosure.windows}"`);
         }
       }

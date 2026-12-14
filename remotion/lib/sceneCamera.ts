@@ -241,7 +241,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
     // Indoor rooms never use WIDE-angle framing; vehicle interiors always enforce intimate CU/ECU framing.
     const encType = scene3d.enclosure?.type;
     const isVehicleInterior = encType === "car-interior" || encType === "aircraft-interior" || encType === "cockpit" || encType === "train-interior" || encType === "bus-interior";
-    const isIndoor = encType === "room" || isVehicleInterior;
+    const isIndoor = encType === "room" || encType === "prison" || isVehicleInterior;
     const effectiveShot = isVehicleInterior
       ? (sh.shot === "ECU" ? "ECU" : "CU")
       : isIndoor && sh.shot === "WIDE"
@@ -293,7 +293,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       subject: fit?.subject,
       ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st, surfY(st)))) } : {}),
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
-      ...((scene3d.enclosure?.type === "room" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
+      ...((scene3d.enclosure?.type === "room" || scene3d.enclosure?.type === "prison" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
       shot: effectiveShot,
       handheld: staticMode ? 0 : scene3d.handheld,
       punch: staticMode || cameraStyle?.emphasisPunch === false ? 0 : emphasisPunch(sf, emphasisFrames),

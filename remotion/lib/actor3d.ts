@@ -3829,6 +3829,11 @@ const CHARACTER_SHADING: Record<Scene3dSpec["lighting"], { emissiveIntensity: nu
   night: { emissiveIntensity: 0.08, tint: "#C7D6F5" },
   dramatic: { emissiveIntensity: 0.1, tint: "#F5C7D0" },
   noir: { emissiveIntensity: 0.08, tint: "#DCE3EE" },
+  overcast: { emissiveIntensity: 0.11, tint: "#EEF2F7" },
+  candlelit: { emissiveIntensity: 0.1, tint: "#FFD7A8" },
+  storm: { emissiveIntensity: 0.09, tint: "#CBD5E1" },
+  clinical: { emissiveIntensity: 0.13, tint: "#F5FAFF" },
+  sunset: { emissiveIntensity: 0.12, tint: "#FFD6B8" },
 };
 
 /** Self-light for flat 2D character parts: low enough that the scene's mood light still shapes them. */

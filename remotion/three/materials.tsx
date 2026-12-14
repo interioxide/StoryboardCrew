@@ -1,15 +1,33 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { materialPresetFor, usesPhysicalMaterial, type SurfaceMaterialKind } from "../lib/materials";
+import {
+  applyFinishToPreset,
+  materialPresetFor,
+  resolveSurfaceFinish,
+  usesPhysicalMaterial,
+  type SurfaceFinish,
+  type SurfaceMaterialKind,
+} from "../lib/materials";
 import { useRenderStyle } from "./RenderStyleContext";
-import { getSurfaceBumpMap, getSurfaceNormalMap, getSurfaceRoughnessMap } from "./textures";
+import { getSurfaceBumpMap, getSurfacePbrSet } from "./textures";
 import { toonGradient } from "./toon";
 
-export { MATERIAL_PRESETS, materialPresetFor, usesPhysicalMaterial, type SurfaceMaterialKind, type PbrPreset } from "../lib/materials";
+export {
+  MATERIAL_PRESETS,
+  applyFinishToPreset,
+  materialPresetFor,
+  resolveSurfaceFinish,
+  usesPhysicalMaterial,
+  type SurfaceFinish,
+  type SurfaceMaterialKind,
+  type PbrPreset,
+} from "../lib/materials";
 
 export type SurfaceMaterialProps = {
   color: string;
   kind?: SurfaceMaterialKind;
+  /** Optional explicit surface finish; auto-resolved from scene era/weather when omitted. */
+  finish?: SurfaceFinish;
   map?: THREE.Texture | null;
   normalMap?: THREE.Texture | null;
   normalScale?: number;
@@ -25,18 +43,22 @@ export type SurfaceMaterialProps = {
   side?: THREE.Side;
   depthWrite?: boolean;
   vertexColors?: boolean;
-  /** Disable automatic procedural normal/bump/roughness maps (e.g. for crisp signage or screens). */
+  /** True when vertex colors carry monochrome AO (preserves `color` instead of forcing white). */
+  aoVertexColors?: boolean;
+  /** Disable automatic procedural albedo/normal/bump/roughness maps (e.g. for crisp signage or screens). */
   proceduralMaps?: boolean;
 };
 
 /**
  * Unified 3D surface material: renders physically-based `meshStandardMaterial` / `meshPhysicalMaterial`
- * with per-kind roughness/metalness and cached procedural tangent-space normal + roughness maps in `"pbr"` mode,
- * or falls back to legacy 3-band `meshToonMaterial` in `"toon"` mode.
+ * with per-kind finish-modulated roughness/metalness and synchronized procedural albedo-variation,
+ * tangent-space normal, roughness, and AO maps in `"pbr"` mode, or falls back to 3-band
+ * `meshToonMaterial` in `"toon"` mode.
  */
 export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   color,
   kind = "matte",
+  finish,
   map,
   normalMap,
   normalScale,
@@ -52,19 +74,39 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   side,
   depthWrite,
   vertexColors,
+  aoVertexColors,
   proceduralMaps = true,
 }) => {
-  const { shadingMode } = useRenderStyle();
-  const baseColor = map || vertexColors ? "#FFFFFF" : color;
+  const { shadingMode, sceneEra, weatherKind, enclosureType, surfaceWear } = useRenderStyle();
 
-  const preset = materialPresetFor(kind);
+  const resolvedFinish = resolveSurfaceFinish({
+    kind,
+    explicitFinish: finish,
+    era: sceneEra,
+    weatherKind,
+    enclosureType,
+    surfaceWear,
+  });
+  const preset = applyFinishToPreset(materialPresetFor(kind), kind, resolvedFinish);
+
+  const pbrSet =
+    shadingMode === "pbr" && proceduralMaps
+      ? getSurfacePbrSet(kind, resolvedFinish)
+      : null;
+
+  // Custom diffuse maps or colored vertexColors bake their own albedo; procedural neutral albedo & aoVertexColors multiply `color`.
+  const useCustomMap = Boolean(map);
+  const resolvedMap = map ?? (pbrSet && !vertexColors ? pbrSet.map : null);
+  const baseColor = useCustomMap || (vertexColors && !aoVertexColors) ? "#FFFFFF" : color;
+  const useVertexColors = Boolean(vertexColors || aoVertexColors);
+
   const autoNormal =
     normalMap ??
-    (shadingMode === "pbr" && !bumpMap && proceduralMaps && (preset.normalScale ?? 0) > 0
-      ? getSurfaceNormalMap(kind)
+    (shadingMode === "pbr" && !bumpMap && pbrSet && (preset.normalScale ?? 0) > 0
+      ? pbrSet.normalMap
       : null);
   const autoBump = autoNormal ? null : (bumpMap ?? (proceduralMaps ? getSurfaceBumpMap(kind) : null));
-  const autoRough = roughnessMap ?? (proceduralMaps ? getSurfaceRoughnessMap(kind) : null);
+  const autoRough = roughnessMap ?? (pbrSet ? pbrSet.roughnessMap : null);
   const resolvedNormalScale = normalScale ?? preset.normalScale ?? 0.5;
   const normalScaleVec = useMemo(
     () => new THREE.Vector2(resolvedNormalScale, resolvedNormalScale),
@@ -83,7 +125,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         {...(opacity !== undefined ? { opacity } : {})}
         {...(side !== undefined ? { side } : {})}
         {...(depthWrite !== undefined ? { depthWrite } : {})}
-        {...(vertexColors ? { vertexColors: true } : {})}
+        {...(useVertexColors ? { vertexColors: true } : {})}
       />
     );
   }
@@ -98,7 +140,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         {...(preset.clearcoat !== undefined ? { clearcoat: preset.clearcoat, clearcoatRoughness: preset.clearcoatRoughness ?? 0.15 } : {})}
         {...(preset.sheen !== undefined ? { sheen: preset.sheen, sheenRoughness: preset.sheenRoughness ?? 0.75, sheenColor: "#F8FAFC" } : {})}
         {...(preset.ior !== undefined ? { ior: preset.ior } : {})}
-        {...(map ? { map } : {})}
+        {...(resolvedMap ? { map: resolvedMap } : {})}
         {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
         {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
         {...(autoRough ? { roughnessMap: autoRough } : {})}
@@ -107,7 +149,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         {...(opacity !== undefined ? { opacity } : {})}
         {...(side !== undefined ? { side } : {})}
         {...(depthWrite !== undefined ? { depthWrite } : {})}
-        {...(vertexColors ? { vertexColors: true } : {})}
+        {...(useVertexColors ? { vertexColors: true } : {})}
       />
     );
   }
@@ -118,7 +160,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
       roughness={roughness ?? preset.roughness}
       metalness={metalness ?? preset.metalness}
       envMapIntensity={preset.envMapIntensity}
-      {...(map ? { map } : {})}
+      {...(resolvedMap ? { map: resolvedMap } : {})}
       {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
       {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
       {...(autoRough ? { roughnessMap: autoRough } : {})}
@@ -127,7 +169,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
       {...(opacity !== undefined ? { opacity } : {})}
       {...(side !== undefined ? { side } : {})}
       {...(depthWrite !== undefined ? { depthWrite } : {})}
-      {...(vertexColors ? { vertexColors: true } : {})}
+      {...(useVertexColors ? { vertexColors: true } : {})}
     />
   );
 };

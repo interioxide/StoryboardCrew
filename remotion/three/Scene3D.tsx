@@ -265,7 +265,14 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   return (
     <div style={{ position: "absolute", inset: 0, filter: stageFilter }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
-        <RenderStyleProvider value={renderStyle}>
+        <RenderStyleProvider
+          value={{
+            ...renderStyle,
+            sceneEra: scene3d.era,
+            weatherKind: scene3d.weather,
+            enclosureType: scene3d.enclosure?.type,
+          }}
+        >
         <CameraRig pose={pose} />
         {postFx && !staticMode && (postFx.depthOfField || postFx.bloom || (postFx.ambientOcclusion && renderStyle.shadingMode === "pbr")) && (
           <PostFx
@@ -290,6 +297,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           lighting={scene3d.lighting}
           lightingTo={scene3d.lightingTo}
           lightingPct={scenePct}
+          keyAzimuth={scene3d.keyAzimuth}
+          keyElevation={scene3d.keyElevation}
+          cameraPos={pose.pos}
+          practicalGlow={postFx?.practicalGlow}
           era={scene3d.era}
           accentColor={scene3d.accentColor}
           envPalette={scene3d.envPalette}
@@ -312,7 +323,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             solidObstacles={extractSolidSetPieceBoxes(snappedSetPieces)}
           />
         )}
-        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} />}
+        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} modelCatalog={modelCatalog} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (
           <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} />

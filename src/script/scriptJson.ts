@@ -415,6 +415,21 @@ export const Prop3dSchema = z.object({
 
 export const DEFAULT_OVERLAYS = "captions-only";
 
+export const SURFACE_FINISHES = ["clean", "worn", "aged", "wet"] as const;
+export type SurfaceFinish = (typeof SURFACE_FINISHES)[number];
+
+export const LATHE_PRESETS = [
+  "vase", "amphora", "bottle", "chalice", "column", "turned-leg", "lamp-shade", "bowl", "barrel",
+] as const;
+export type LathePreset = (typeof LATHE_PRESETS)[number];
+
+export const ORGANIC_PRESETS = ["cushion", "sack", "boulder", "foliage-clump"] as const;
+export type OrganicPreset = (typeof ORGANIC_PRESETS)[number];
+
+export const LIGHTING_MOODS = [
+  "day", "golden", "night", "dramatic", "noir", "overcast", "candlelit", "storm", "clinical", "sunset",
+] as const;
+
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
@@ -512,6 +527,12 @@ export const SetPiecePartSchema = z.object({
     "tissue",
   ]).optional(),
   opacity: z.number().min(0.1).max(1).optional(),
+  /** Optional surface finish override ("clean" | "worn" | "aged" | "wet"); auto-derived from scene era/weather when omitted. */
+  finish: z.enum(SURFACE_FINISHES).optional(),
+  /** Named real-world revolved silhouette when shape === "lathe". */
+  lathePreset: z.enum(LATHE_PRESETS).optional(),
+  /** Optional seeded organic sculpted displacement preset (cushion, sack, boulder, foliage-clump). */
+  organicPreset: z.enum(ORGANIC_PRESETS).optional(),
   inkOutline: z.boolean().default(true).optional(),
   /** Optional local hinge/pivot offset [x, y, z] applied before rotation & oscillate animation. */
   pivot: z.tuple([z.number().min(-8).max(8), z.number().min(-8).max(8), z.number().min(-8).max(8)]).optional(),
@@ -768,7 +789,7 @@ export const WaterModuleSchema = z.object({
 });
 
 export const EnclosureModuleSchema = z.object({
-  type: z.enum(["open", "room", "fluid", "vessel", "space", "underwater", "car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior"]).default("open"),
+  type: z.enum(["open", "room", "prison", "fluid", "vessel", "space", "underwater", "car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior"]).default("open"),
   wallColor: hexColor.optional(),
   trimColor: hexColor.optional(),
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
@@ -930,9 +951,13 @@ export const Scene3dSchema = z.object({
   enclosure: EnclosureModuleSchema.optional(),
   backdrop: BackdropModuleSchema.optional(),
   weather: WeatherModuleSchema.optional(),
-  lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
+  lighting: z.enum(LIGHTING_MOODS).default("day"),
   /** Optional ending lighting mood for smooth in-scene time-of-day sweeps (e.g. day -> night -> golden). */
-  lightingTo: z.enum(["day", "golden", "night", "dramatic", "noir"]).optional(),
+  lightingTo: z.enum(LIGHTING_MOODS).optional(),
+  /** Optional horizontal azimuth override (degrees, -180..180) for the key directional light and PMREM hotspot. */
+  keyAzimuth: z.number().min(-180).max(180).optional(),
+  /** Optional vertical elevation override (degrees, 5..85) for the key directional light and PMREM hotspot. */
+  keyElevation: z.number().min(5).max(85).optional(),
   camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
   focusDressing: z.number().int().min(0).max(15).optional(),

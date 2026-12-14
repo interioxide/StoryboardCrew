@@ -8,7 +8,7 @@ export type InteriorWindowStyle = NonNullable<NonNullable<Scene3dSpec["enclosure
 
 interface InteriorWindowsProps {
   style: Exclude<InteriorWindowStyle, "none">;
-  lighting: "day" | "golden" | "night" | "dramatic" | "noir";
+  lighting: Scene3dSpec["lighting"];
   era?: SceneEra;
   archStyle?: "none" | "roman" | "gothic" | "columns";
   backdrop?: string;

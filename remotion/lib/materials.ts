@@ -83,3 +83,109 @@ export function materialPresetFor(kind: SurfaceMaterialKind = "matte"): PbrPrese
 export function usesPhysicalMaterial(preset: PbrPreset): boolean {
   return Boolean((preset.clearcoat && preset.clearcoat > 0) || (preset.sheen && preset.sheen > 0));
 }
+
+export type SurfaceFinish = "clean" | "worn" | "aged" | "wet";
+
+const WEATHERABLE_KINDS = new Set<SurfaceMaterialKind>([
+  "wood", "stone", "brick", "metal", "plaster", "stucco", "rock", "bark",
+  "roof-tile", "asphalt", "thatch", "fabric", "cloth", "paper", "sand", "ceramic",
+]);
+
+const POROUS_WET_KINDS = new Set<SurfaceMaterialKind>([
+  "wood", "stone", "brick", "rock", "bark", "roof-tile", "asphalt", "stucco",
+  "plaster", "sand", "fabric", "cloth", "thatch", "foliage", "matte",
+]);
+
+/**
+ * Resolves the effective surface finish from explicit part override, active scene weather/enclosure,
+ * historical era, and channel `surface_wear` intensity.
+ */
+export function resolveSurfaceFinish(opts: {
+  kind: SurfaceMaterialKind;
+  explicitFinish?: SurfaceFinish;
+  era?: string;
+  weatherKind?: string;
+  enclosureType?: string;
+  surfaceWear?: number;
+}): SurfaceFinish {
+  if (opts.explicitFinish) return opts.explicitFinish;
+  const isOutdoor =
+    opts.enclosureType !== "room" &&
+    opts.enclosureType !== "prison" &&
+    opts.enclosureType !== "space" &&
+    opts.enclosureType !== "underwater";
+  if (isOutdoor && opts.weatherKind === "rain" && POROUS_WET_KINDS.has(opts.kind)) {
+    return "wet";
+  }
+  const wear = opts.surfaceWear ?? 0.65;
+  if (wear <= 0.05 || !WEATHERABLE_KINDS.has(opts.kind)) return "clean";
+  if (opts.era === "ancient" || opts.era === "medieval") return wear >= 0.45 ? "aged" : "worn";
+  if (opts.era === "renaissance" || opts.era === "early-modern" || opts.era === "vintage") return "worn";
+  return "clean";
+}
+
+/** Modulates a PBR preset by surface finish (wet lowers roughness + adds clearcoat; worn/aged increase tactile relief). */
+export function applyFinishToPreset(preset: PbrPreset, kind: SurfaceMaterialKind, finish: SurfaceFinish): PbrPreset {
+  if (finish === "clean") return preset;
+  if (finish === "wet") {
+    return {
+      ...preset,
+      roughness: Math.max(0.12, preset.roughness * 0.46),
+      envMapIntensity: Math.min(1.5, preset.envMapIntensity * 1.25),
+      clearcoat: Math.max(preset.clearcoat ?? 0, kind === "water" ? 0.85 : 0.55),
+      clearcoatRoughness: Math.min(preset.clearcoatRoughness ?? 0.25, 0.14),
+    };
+  }
+  if (finish === "worn") {
+    return {
+      ...preset,
+      roughness: Math.min(0.96, preset.roughness + 0.06),
+      normalScale: preset.normalScale ? Math.min(1.0, preset.normalScale * 1.12) : preset.normalScale,
+      bumpScale: preset.bumpScale * 1.1,
+    };
+  }
+  // aged
+  return {
+    ...preset,
+    roughness: Math.min(0.98, preset.roughness + 0.11),
+    normalScale: preset.normalScale ? Math.min(1.15, preset.normalScale * 1.24) : preset.normalScale,
+    bumpScale: preset.bumpScale * 1.2,
+    envMapIntensity: Math.max(0.35, preset.envMapIntensity * 0.88),
+  };
+}
+
+/**
+ * Harmonizes an imported CC0 .glb material into the stylized-PBR range so external models match
+ * procedural sets (clamping mirror-like or chalky roughness on non-glass materials and attaching
+ * optional micro-roughness when untextured).
+ */
+export function harmonizeGlbMaterial(
+  mat: {
+    transparent?: boolean;
+    opacity?: number;
+    roughness?: number;
+    metalness?: number;
+    envMapIntensity?: number;
+    roughnessMap?: unknown;
+    map?: unknown;
+    needsUpdate?: boolean;
+  },
+  microRoughnessMap?: unknown,
+): void {
+  const isGlass = Boolean(mat.transparent && (mat.opacity ?? 1) < 0.85);
+  if (typeof mat.envMapIntensity === "number" || mat.envMapIntensity === undefined) {
+    mat.envMapIntensity = Math.max(mat.envMapIntensity ?? 1, isGlass ? 1.2 : 0.85);
+  }
+  if (!isGlass) {
+    if (typeof mat.roughness === "number") {
+      mat.roughness = Math.max(0.22, Math.min(0.94, mat.roughness));
+    }
+    if (typeof mat.metalness === "number") {
+      mat.metalness = Math.max(0, Math.min(0.88, mat.metalness));
+    }
+    if (!mat.roughnessMap && !mat.map && microRoughnessMap) {
+      mat.roughnessMap = microRoughnessMap;
+    }
+  }
+  mat.needsUpdate = true;
+}

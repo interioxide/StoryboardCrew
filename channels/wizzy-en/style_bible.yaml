@@ -147,6 +147,11 @@ render_flags: # CPU-only safety toggles
   contact_shadows: true # lightweight radial contact shadows grounding furniture, props and characters
   ambient_occlusion: false # opt-in half-res screen-space crevice AO (GTAO); off by default for fast CPU renders
   ao_intensity: 0.45 # crevice darkening strength when ambient_occlusion is true (0..1.5)
+  world_uv_scale: true # scale procedural UVs by physical dimensions in meters
+  camera_relative_rim: true # keep rim light opposite camera view direction on orbits/reverse shots
+  glb_harmonize: true # clamp imported CC0 .glb roughness/metalness into stylized-PBR range
+  architectural_trim: true # auto-add baseboards, crown molding and casings to procedural rooms
+  surface_wear: 0.65 # era-driven patina/wear strength on procedural PBR materials (0..1)
 
 export:
   video_codec: "h264"

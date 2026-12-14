@@ -20,10 +20,12 @@ import {
   type RidgeStyle,
   type TerrainMeshData,
 } from "../lib/terrain3d";
-import { blendLightMood, moodFor, shadowFrustumFor, type LightMood } from "../lib/lighting";
+import { blendLightMood, cameraRelativeRimPos, keyDirectionFromAngles, moodFor, shadowFrustumFor, type LightMood } from "../lib/lighting";
 import { WATER_LAYOUT_METRICS } from "../lib/worldPlacement";
 import { aerialCommunityLayout, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
+import { getAoWallPlaneGeometry } from "../lib/geo/vertexAo";
+import { buildRoomTrimSpecs } from "../lib/geo/trim";
 import { useRenderStyle } from "./RenderStyleContext";
 import { SurfaceMaterial } from "./materials";
 import { SedanCar3D } from "./Vehicles3D";
@@ -33,6 +35,7 @@ import { getSpaceDomeTexture } from "./spaceMaterials";
 import { getGodRayTexture, getUnderwaterDomeTexture } from "./underwaterMaterials";
 import { AircraftInterior3D, BusInterior3D, CarInterior3D, Cockpit3D, TrainInterior3D } from "./VehicleInteriors3D";
 import { InteriorWindows3D } from "./InteriorWindows3D";
+import { LightShafts3D } from "./LightShafts3D";
 
 const INK = "#1D1D1F";
 
@@ -118,8 +121,8 @@ const NIGHT_STARS: Array<[number, number, number, number]> = Array.from({ length
 
 /** Illustrated 3D sun (day/golden) or cratered moon + twinkling stars (night/noir) for outdoor skies. */
 const CelestialSky: React.FC<{ lighting: Scene3dSpec["lighting"]; frame: number }> = ({ lighting, frame }) => {
-  if (lighting === "day" || lighting === "golden") {
-    const isGolden = lighting === "golden";
+  if (lighting === "day" || lighting === "golden" || lighting === "sunset") {
+    const isGolden = lighting === "golden" || lighting === "sunset";
     const pos: [number, number, number] = isGolden ? [9.2, 10.4, -27] : [10.4, 13.6, -27];
     const discRadius = isGolden ? 1.7 : 1.4;
     const haloSize = isGolden ? 9.4 : 7.6;
@@ -1518,6 +1521,10 @@ export const Environment3D: React.FC<{
   lighting: Scene3dSpec["lighting"];
   lightingTo?: Scene3dSpec["lighting"];
   lightingPct?: number;
+  keyAzimuth?: number;
+  keyElevation?: number;
+  cameraPos?: readonly [number, number, number];
+  practicalGlow?: number;
   era?: Scene3dSpec["era"];
   accentColor?: string;
   envPalette?: Scene3dSpec["envPalette"];
@@ -1525,12 +1532,17 @@ export const Environment3D: React.FC<{
   isShowcaseShot?: boolean;
   focusPoint?: readonly [number, number, number];
   frame: number;
-}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, focusPoint, frame }) => {
-  const { shadingMode } = useRenderStyle();
-  const mood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct, shadingMode) : moodFor(lighting, shadingMode);
+}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, focusPoint, frame }) => {
+  const { shadingMode, cameraRelativeRim, architecturalTrim } = useRenderStyle();
+  const baseMood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct, shadingMode) : moodFor(lighting, shadingMode);
+  const hasKeyOverride = keyAzimuth !== undefined || keyElevation !== undefined;
+  const mood: LightMood = hasKeyOverride
+    ? { ...baseMood, keyPos: keyDirectionFromAngles(keyAzimuth ?? 32, keyElevation ?? 48, 18) }
+    : baseMood;
   const cloudDrift = (frame * 0.012) % 18;
   const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
-  const isRoom = enclosure?.type === "room" || (enclosure === undefined && Boolean(envPalette?.wallColor));
+  const isPrison = enclosure?.type === "prison";
+  const isRoom = enclosure?.type === "room" || isPrison || (enclosure === undefined && Boolean(envPalette?.wallColor));
   const isFluid = enclosure?.type === "fluid";
   const isVessel = enclosure?.type === "vessel";
   const isSpace = enclosure?.type === "space";
@@ -1591,7 +1603,8 @@ export const Environment3D: React.FC<{
         ? "indoor"
         : "outdoor";
   const pctBucket = lightingTo ? Math.round(Math.max(0, Math.min(1, lightingPct)) * 4) : 0;
-  const envCacheKey = `${shadingMode}|${envRigKind}|${lighting}|${lightingTo ?? ""}|${pctBucket}|${skyZenith}|${skyHorizon}|${groundColor}`;
+  const keyOverrideTag = hasKeyOverride ? `|k${Math.round(keyAzimuth ?? 32)}:${Math.round(keyElevation ?? 48)}` : "";
+  const envCacheKey = `${shadingMode}|${envRigKind}|${lighting}|${lightingTo ?? ""}|${pctBucket}|${skyZenith}|${skyHorizon}|${groundColor}${keyOverrideTag}`;
 
   const shadowFrustum = shadowFrustumFor({
     isShowcase: isShowcaseShot,
@@ -1616,6 +1629,12 @@ export const Environment3D: React.FC<{
     shadingMode === "pbr" && (isRoom || isVehicleInterior)
       ? mood.ambientIntensity * 0.82
       : mood.ambientIntensity;
+  const rimPos: [number, number, number] =
+    (cameraRelativeRim ?? true) && cameraPos
+      ? cameraRelativeRimPos(cameraPos, focusPoint ?? [0, 1, 0], 13, 7.5)
+      : [0, 7.5, -12];
+  void practicalGlow;
+  void architecturalTrim;
 
   return (
     <>
@@ -1657,7 +1676,7 @@ export const Environment3D: React.FC<{
         shadow-camera-bottom={-shadowFrustum.halfSize}
       />
       <directionalLight position={[-10, 8, 4]} intensity={mood.fillIntensity} color={mood.fill} />
-      <directionalLight position={[0, 7.5, -12]} intensity={mood.rimIntensity} color={mood.rim} />
+      <directionalLight position={rimPos} intensity={mood.rimIntensity} color={mood.rim} />
       {shadingMode === "pbr" && isShowcaseShot && (
         <directionalLight
           position={[-rawKeyPos[0] * 0.65, 5.5, -rawKeyPos[2] * 0.7]}
@@ -1939,12 +1958,29 @@ export const Environment3D: React.FC<{
       {isRoom && (
         <group position={[0, 0, -8.5]}>
           {/* Back wall + left & right return walls so wide/angled cameras never see sky */}
-          <InkBox size={[26, 9.6, 0.5]} position={[0, 4.8, 0]} color={wallBase} map={wallTex} castShadow={false} />
-          <InkBox size={[26, 0.3, 0.68]} position={[0, 0.15, 0.08]} color={wallTrim} castShadow={false} />
-          <InkBox size={[0.5, 9.6, 18.5]} position={[-13, 4.8, 9]} color={wallBase} map={wallTex} castShadow={false} />
-          <InkBox size={[0.68, 0.3, 18.5]} position={[-12.92, 0.15, 9]} color={wallTrim} castShadow={false} />
-          <InkBox size={[0.5, 9.6, 18.5]} position={[13, 4.8, 9]} color={wallBase} map={wallTex} castShadow={false} />
-          <InkBox size={[0.68, 0.3, 18.5]} position={[12.92, 0.15, 9]} color={wallTrim} castShadow={false} />
+          <InkBox size={[26, 9.6, 0.5]} position={[0, 4.8, 0]} color={wallBase} kind={isPrison ? "stone" : "plaster"} map={isPrison ? undefined : wallTex} castShadow={false} />
+          {shadingMode === "pbr" && (
+            <>
+              {/* Zero-cost baked floor/ceiling/corner vertex AO overlays */}
+              <mesh position={[0, 4.8, 0.255]} geometry={getAoWallPlaneGeometry(26, 9.6, isPrison ? 0.34 : 0.22, isPrison ? 0.24 : 0.12, isPrison ? 0.22 : 0.12)} receiveShadow>
+                <SurfaceMaterial color={wallBase} kind={isPrison ? "stone" : "plaster"} aoVertexColors transparent opacity={isPrison ? 0.55 : 0.42} />
+              </mesh>
+              <mesh position={[-12.745, 4.8, 9]} rotation={[0, Math.PI / 2, 0]} geometry={getAoWallPlaneGeometry(18.5, 9.6, isPrison ? 0.34 : 0.22, isPrison ? 0.24 : 0.12, isPrison ? 0.22 : 0.12)} receiveShadow>
+                <SurfaceMaterial color={wallBase} kind={isPrison ? "stone" : "plaster"} aoVertexColors transparent opacity={isPrison ? 0.55 : 0.42} />
+              </mesh>
+              <mesh position={[12.745, 4.8, 9]} rotation={[0, -Math.PI / 2, 0]} geometry={getAoWallPlaneGeometry(18.5, 9.6, isPrison ? 0.34 : 0.22, isPrison ? 0.24 : 0.12, isPrison ? 0.22 : 0.12)} receiveShadow>
+                <SurfaceMaterial color={wallBase} kind={isPrison ? "stone" : "plaster"} aoVertexColors transparent opacity={isPrison ? 0.55 : 0.42} />
+              </mesh>
+            </>
+          )}
+          <InkBox size={[26, 0.3, 0.68]} position={[0, 0.15, 0.08]} color={wallTrim} kind={isPrison ? "stone" : "wood"} castShadow={false} />
+          <InkBox size={[0.5, 9.6, 18.5]} position={[-13, 4.8, 9]} color={wallBase} kind={isPrison ? "stone" : "plaster"} map={isPrison ? undefined : wallTex} castShadow={false} />
+          <InkBox size={[0.68, 0.3, 18.5]} position={[-12.92, 0.15, 9]} color={wallTrim} kind={isPrison ? "stone" : "wood"} castShadow={false} />
+          <InkBox size={[0.5, 9.6, 18.5]} position={[13, 4.8, 9]} color={wallBase} kind={isPrison ? "stone" : "plaster"} map={isPrison ? undefined : wallTex} castShadow={false} />
+          <InkBox size={[0.68, 0.3, 18.5]} position={[12.92, 0.15, 9]} color={wallTrim} kind={isPrison ? "stone" : "wood"} castShadow={false} />
+          {!isPrison && buildRoomTrimSpecs({ enabled: architecturalTrim ?? true, era }).map((strip, idx) => (
+            <InkBox key={`trim-${idx}`} size={strip.size} position={strip.pos} color={wallTrim} kind={strip.kind} castShadow={false} />
+          ))}
           {(enclosure?.archStyle === "columns" || enclosure?.archStyle === "roman" || enclosure?.archStyle === "gothic") && (
             <group>
               {[-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((cx, i) => (
@@ -1974,24 +2010,32 @@ export const Environment3D: React.FC<{
             </group>
           )}
           {enclosure?.windows && enclosure.windows !== "none" && (
-            <InteriorWindows3D
-              style={enclosure.windows}
-              lighting={lighting}
-              era={era}
-              archStyle={enclosure.archStyle}
-              backdrop={backdrop}
-              weather={weather}
-              wallTrim={wallTrim}
-              accentColor={accentColor}
-              skyTop={envPalette?.skyTop}
-              skyBottom={envPalette?.skyBottom}
-            />
+            <>
+              <InteriorWindows3D
+                style={enclosure.windows}
+                lighting={lighting}
+                era={era}
+                archStyle={enclosure.archStyle}
+                backdrop={backdrop}
+                weather={weather}
+                wallTrim={wallTrim}
+                accentColor={accentColor}
+                skyTop={envPalette?.skyTop}
+                skyBottom={envPalette?.skyBottom}
+              />
+              <LightShafts3D
+                mode="window-sunbeam"
+                lighting={lighting}
+                practicalGlow={practicalGlow}
+                frame={frame}
+              />
+            </>
           )}
           {enclosure?.ceiling === "beamed" && [-6, -2, 2, 6].map((bx, i) => (
             <InkBox key={i} size={[0.45, 0.45, 8]} position={[bx, 8.6, 3.6]} color={wallTrim} castShadow={false} />
           ))}
           {enclosure?.ceiling === "flat" && (
-            <InkBox size={[26, 0.4, 9]} position={[0, 9.2, 4]} color={wallTrim} castShadow={false} />
+            <InkBox size={[26, 0.4, 18.5]} position={[0, 9.2, 9]} color={wallTrim} kind={isPrison ? "stone" : "plaster"} castShadow={false} />
           )}
           {enclosure?.ceiling === "vaulted" && (
             <group>

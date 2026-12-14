@@ -1,4 +1,5 @@
 import React, { createContext, useContext } from "react";
+import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 
 export type ShadingMode = "pbr" | "toon";
 export type InkOutlineMode = "off" | "subtle" | "toon";
@@ -7,12 +8,26 @@ export type RenderStyleConfig = {
   shadingMode: ShadingMode;
   inkOutlines: InkOutlineMode;
   contactShadows: boolean;
+  worldUvScale?: boolean;
+  cameraRelativeRim?: boolean;
+  glbHarmonize?: boolean;
+  architecturalTrim?: boolean;
+  surfaceWear?: number;
+  /** Dynamic scene context propagated by Scene3D so nested surfaces auto-resolve era/weather finishes. */
+  sceneEra?: Scene3dSpec["era"];
+  weatherKind?: Scene3dSpec["weather"];
+  enclosureType?: NonNullable<Scene3dSpec["enclosure"]>["type"];
 };
 
 export const DEFAULT_RENDER_STYLE: RenderStyleConfig = {
   shadingMode: "pbr",
   inkOutlines: "subtle",
   contactShadows: true,
+  worldUvScale: true,
+  cameraRelativeRim: true,
+  glbHarmonize: true,
+  architecturalTrim: true,
+  surfaceWear: 0.65,
 };
 
 const RenderStyleContext = createContext<RenderStyleConfig>(DEFAULT_RENDER_STYLE);

@@ -355,3 +355,33 @@ test("SetPiecePartSpec accepts expanded PBR world material kinds", () => {
   const parsed = ScriptJsonSchema.safeParse(j);
   expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
 });
+
+test("prison enclosure: parses cleanly, enforces ceiling (never none), and warns when prison scenes use generic room", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].scene3d = {
+    enclosure: { type: "prison", wallColor: "#6C665C", trimColor: "#48443D", ceiling: "flat" },
+    lighting: "noir",
+    camera: "dolly-in",
+    shot: "MS",
+    setPieces: [
+      {
+        name: "cell_front_bars",
+        pos: [0, 0, 1],
+        parts: [{ shape: "cylinder", size: [0.05, 5.4, 0.05], pos: [0, 2.7, 0], color: "#3A3D42", material: "metal" }],
+      },
+    ],
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  expect(sceneWarnings(j).some(w => w.includes('enclosure.type: "prison"'))).toBe(false);
+
+  // WIDE shot inside prison warns just like indoor rooms
+  j.scenes[0].scene3d.shot = "WIDE";
+  expect(sceneWarnings(j).some(w => w.includes("WIDE inside an indoor prison"))).toBe(true);
+
+  // Prison scene using generic room enclosure triggers prison rule warning
+  j.scenes[0].scene3d.shot = "MS";
+  j.scenes[0].scene3d.enclosure = { type: "room", wallColor: "#6C665C", ceiling: "flat" };
+  expect(sceneWarnings(j).some(w => w.includes('enclosure.type: "prison"'))).toBe(true);
+});

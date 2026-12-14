@@ -1,11 +1,12 @@
 import React from "react";
 import { useRenderStyle } from "./RenderStyleContext";
-import { getContactShadowTexture } from "./textures";
+import { getContactShadowTexture, getRectContactShadowTexture } from "./textures";
 
-export { getContactShadowTexture } from "./textures";
+export { getContactShadowTexture, getRectContactShadowTexture } from "./textures";
 
 /**
  * Lightweight 2-triangle grounded contact-shadow decal placed slightly above a floor or tabletop.
+ * Supports both `"round"` (organic props/characters) and `"rect"` (desks, crates, buildings) footprints.
  * Automatically disabled when `style_bible.yaml` sets `render_flags.contact_shadows: false`.
  */
 export const ContactShadow: React.FC<{
@@ -13,10 +14,12 @@ export const ContactShadow: React.FC<{
   depth: number;
   position?: [number, number, number];
   opacity?: number;
-}> = ({ width, depth, position = [0, 0.005, 0], opacity = 0.42 }) => {
+  shape?: "round" | "rect";
+}> = ({ width, depth, position = [0, 0.005, 0], opacity = 0.42, shape = "round" }) => {
   const { contactShadows } = useRenderStyle();
   if (!contactShadows) return null;
-  const tex = getContactShadowTexture();
+  const tex = shape === "rect" ? getRectContactShadowTexture() : getContactShadowTexture();
+  const pad = shape === "rect" ? 1.18 : 1.25;
   return (
     <mesh
       position={position}
@@ -24,7 +27,7 @@ export const ContactShadow: React.FC<{
       renderOrder={1}
       userData={{ ink: false }}
     >
-      <planeGeometry args={[Math.max(0.25, width * 1.25), Math.max(0.25, depth * 1.25)]} />
+      <planeGeometry args={[Math.max(0.25, width * pad), Math.max(0.25, depth * pad)]} />
       <meshBasicMaterial
         map={tex}
         transparent
