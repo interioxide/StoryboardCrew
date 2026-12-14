@@ -789,7 +789,10 @@ export const Vfx3dSchema = z.object({
   glow: z.boolean().optional(),
 });
 
-/** A block of simple instanced background figures (audience, rally, stadium, market crowd). */
+export const CROWD_BEHAVIORS = ["watch", "cheer", "dance", "protest", "march", "sit", "stroll", "panic"] as const;
+export const CROWD_PROPS = ["none", "auto", "signs", "flags", "phones", "umbrellas", "torches"] as const;
+
+/** A block of instanced 3D background figures (audience, rally, stadium, market, or street crowd). */
 export const CrowdSchema = z.object({
   /** World [x, z] of the block's front-centre. */
   pos: z.tuple([z.number().min(-20).max(20), z.number().min(-20).max(20)]),
@@ -800,8 +803,12 @@ export const CrowdSchema = z.object({
   spacing: z.number().min(0.5).max(2).optional(),
   /** Clothing colors cycled across the crowd. */
   colors: z.array(hexColor).min(1).max(8).optional(),
-  /** Realistic crowd behavior preset ("watch" | "cheer" | "dance" | "protest" | "march"). */
-  behavior: z.enum(["watch", "cheer", "dance", "protest", "march"]).optional(),
+  /** Crowd behavior preset ("watch" | "cheer" | "dance" | "protest" | "march" | "sit" | "stroll" | "panic"). */
+  behavior: z.enum(CROWD_BEHAVIORS).optional(),
+  /** Handheld crowd props ("none" | "auto" | "signs" | "flags" | "phones" | "umbrellas" | "torches"). Defaults to "auto". */
+  props: z.enum(CROWD_PROPS).optional(),
+  /** Optional world-space [x, z] focal point that crowd members naturally turn their heads toward. */
+  lookAt: z.tuple([z.number().min(-25).max(25), z.number().min(-25).max(25)]).optional(),
   /** Word the crowd starts cheering (jumping, arms up); resolved to cheerAtPct by the plan. */
   cheerAtWord: z.number().int().min(0).optional(),
   cheerAtPct: z.number().min(0).max(1).optional(),
@@ -1185,6 +1192,8 @@ export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
 export type Vfx3dSpec = z.infer<typeof Vfx3dSchema>;
+export type CrowdBehavior = (typeof CROWD_BEHAVIORS)[number];
+export type CrowdPropKind = (typeof CROWD_PROPS)[number];
 export type CrowdSpec = z.infer<typeof CrowdSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

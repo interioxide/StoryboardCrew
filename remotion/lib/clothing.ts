@@ -98,12 +98,13 @@ export function footwearHemLayer(fwStyle: string | undefined): {
   legDrop: number;
 } {
   if (fwStyle === "boots" || fwStyle === "combat-boots" || fwStyle === "greaves") {
-    return { tucked: true, shoeZDelta: 0.016, legDrop: 0 };
+    return { tucked: true, shoeZDelta: 0.022, legDrop: 0 };
   }
   if (fwStyle === "barefoot" || fwStyle === "sandals" || fwStyle === "waraji") {
-    return { tucked: false, shoeZDelta: 0.012, legDrop: 0 };
+    return { tucked: false, shoeZDelta: 0.014, legDrop: 0 };
   }
-  return { tucked: false, shoeZDelta: 0.004, legDrop: 0.01 };
+  // Keep shoeZDelta > HoseLimb cuff (0.004) + |OUTLINE_Z| (0.004) so shoe fill/outline never Z-fight the leg cuff
+  return { tucked: false, shoeZDelta: 0.012, legDrop: 0.01 };
 }
 
 /** Belt buckle width per profile view (edge-on in side view, omitted in back view). */

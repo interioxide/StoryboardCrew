@@ -46,4 +46,5 @@ Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/
 
 ## 5. Captions & Audio
 - **Captions:** `Montserrat Black` (free Google Font), `≤ 5` words on screen, mid-screen (`y = 62%`), `8px` dark stroke, `*keyword*` + active-word highlight in `#FFE14D`.
+- **Outro CTA:** Smooth ~72% dark-opacity backdrop with edge vignette and warm radial spotlight behind the CTA and channel logo, paired with illustrated Like/Share/Bell micro-badges, a 3D-gloss Follow pill with animated pointer tap and dual click-burst shockwaves, a glowing channel logo halo, and deterministic kinetic VFX (subtle rotating rays, twinkling 4-point sparkles, drifting light motes) styled exclusively from `channels/<id>/style_bible.yaml` and `channels/<id>/channel.json`.
 - **Audio:** Locked TTS profile + `channels/<id>/pronunciation.yaml`, broadcast voice chain (`80 Hz` HPF, `250 Hz` mud cut, `4 kHz` presence lift, de-ess, `3.5:1` comp, limiter, silence gap trim `> 0.3s`), SFX `1` frame early with `≥ 90 Hz` low-cut & variant pitch rotation, sidechain music ducking (`-25` to `-18 dB`), two-pass `loudnorm` to **`-14 LUFS` / `-1 dBTP` @ `48 kHz`**.

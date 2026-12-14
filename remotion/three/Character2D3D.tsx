@@ -826,9 +826,9 @@ const Footwear2D: React.FC<{
     return (
       <group position={[0, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.sneakers} color={shoeColor} finish="fabric" outlineScale={[1.09, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
-        <Flat2DPart w={0.265} h={0.032} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.016, -0.054, 0.007]} />
-        <Flat2DPart w={0.08} h={0.028} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.108, -0.026, 0.007]} />
-        <Flat2DPart w={0.085} h={0.02} r={0.008} color="#F8FAFC" outline={false} castShadow={false} position={[0.022, 0.012, 0.008]} rotationZ={-0.22} />
+        <Flat2DPart w={0.265} h={0.032} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.016, -0.054, 0.005]} />
+        <Flat2DPart w={0.08} h={0.028} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.108, -0.026, 0.008]} />
+        <Flat2DPart w={0.085} h={0.02} r={0.008} color="#F8FAFC" outline={false} castShadow={false} position={[0.022, 0.012, 0.011]} rotationZ={-0.22} />
       </group>
     );
   }
@@ -913,8 +913,9 @@ const HoseLimb: React.FC<{
     : null;
 
   const showCrease = Math.abs(r2) > Math.PI / 4;
-  const jointX = root[0] + upperLen * Math.sin(r1) * 0.92;
-  const jointY = root[1] - upperLen * Math.cos(r1) * 0.92;
+  const midCurvePt = fullPts[Math.floor(fullPts.length / 2)]!;
+  const jointX = midCurvePt[0];
+  const jointY = midCurvePt[1];
   const distalA = r1 + r2;
   const cuffInset = wristJoin ? 0.02 : 0.04;
   const cuffX = root[0] + upperLen * Math.sin(r1) + (lowerLen - cuffInset) * Math.sin(distalA);
@@ -931,7 +932,7 @@ const HoseLimb: React.FC<{
         <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
       </mesh>
       {distGeo && sleeveSplit && distalEmissive && (
-        <mesh geometry={distGeo} position={[0, 0, -0.001]} castShadow>
+        <mesh geometry={distGeo} position={[0, 0, -0.0025]} castShadow>
           <meshStandardMaterial color={sleeveSplit.distalColor} emissive={distalEmissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
       )}
@@ -963,9 +964,9 @@ const HoseLimb: React.FC<{
       )}
       {showCrease && (
         <Flat2DPart
-          w={midW * 0.62}
-          h={0.016}
-          r={0.008}
+          w={midW * 0.52}
+          h={0.015}
+          r={0.0075}
           color={shadeHex(sleeveSplit && sleeveSplit.splitAt < 0.5 ? sleeveSplit.distalColor : color, 0.72)}
           outline={false}
           castShadow={false}

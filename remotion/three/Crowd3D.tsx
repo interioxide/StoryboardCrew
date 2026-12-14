@@ -1,83 +1,242 @@
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { CrowdSpec, SceneEra } from "../../src/script/scriptJson.js";
+import {
+  CROWD_CHARACTER_SCALE,
+  crowdMemberTraits,
+  crowdMotion,
+  evaluateCrowdMember,
+  shadeHex,
+  type Vec3,
+} from "../lib/crowd3d";
+import { useRenderStyle } from "./RenderStyleContext";
 import { toonGradient } from "./toon";
 
-/** Per-member organic bob and cheer/wave intensity at time `tSec` (starts at `cheerS`): [lift, armsUp 0..1]. */
-/** Uniform scale bringing 3D crowd figures (~1.66u base) up to match 2D Character2D3D height (~2.06u). */
-export const CROWD_CHARACTER_SCALE = 1.24;
+export { CROWD_CHARACTER_SCALE, crowdMotion };
 
-export function crowdMotion(i: number, tSec: number, cheerS: number | undefined): [number, number] {
-  const phase = (i * 1.6180339) % (Math.PI * 2);
-  const idle = Math.sin(tSec * 1.85 + phase) * 0.015;
-  if (cheerS === undefined) return [idle, 0];
-  // Staggered human reaction delay (0..0.38s) so crowd members don't snap up on the exact same frame
-  const stagger = (i * 0.137) % 0.38;
-  const elapsed = tSec - (cheerS + stagger);
-  if (elapsed <= 0) return [idle, 0];
-  const k = Math.min(1, elapsed / 0.34);
-  const smoothK = k * k * (3 - 2 * k);
-  const bounce = Math.pow(Math.sin(elapsed * 2.7 + phase), 2) * 0.08 * smoothK;
-  return [idle + bounce, smoothK];
+// --- Sculpted, low-poly procedural instanced geometries (CPU-friendly, zero external assets) ---
+
+function makeLathe(points: Array<[number, number]>, segments = 12): THREE.LatheGeometry {
+  return new THREE.LatheGeometry(
+    points.map(([r, y]) => new THREE.Vector2(r, y)),
+    segments,
+  );
 }
 
-// Shared lightweight instanced geometries (CPU-friendly: ~16 draw calls per crowd block regardless of crowd size)
-const LEG_GEO = new THREE.CapsuleGeometry(0.078, 0.54, 3, 8);
-const SKIRT_GEO = new THREE.CylinderGeometry(0.185, 0.30, 0.66, 12);
-const SHOE_GEO = new THREE.BoxGeometry(0.135, 0.085, 0.24);
-const TORSO_GEO = new THREE.CylinderGeometry(0.19, 0.225, 0.58, 10);
-const BELT_GEO = new THREE.CylinderGeometry(0.224, 0.228, 0.08, 10);
-const COLLAR_GEO = new THREE.TorusGeometry(0.125, 0.032, 6, 12);
+// Anatomical tapered torso: waist -> ribcage -> broad chest -> sloped shoulders
+const TORSO_GEO = makeLathe(
+  [
+    [0.165, -0.29],
+    [0.188, -0.22],
+    [0.178, -0.08],
+    [0.215, 0.08],
+    [0.225, 0.21],
+    [0.185, 0.28],
+    [0.09, 0.3],
+  ],
+  12,
+);
+
+// Layered outerwear shell (jackets, vests, cloaks)
+const OUTERWEAR_GEO = makeLathe(
+  [
+    [0.195, -0.32],
+    [0.212, -0.18],
+    [0.205, -0.02],
+    [0.236, 0.14],
+    [0.24, 0.23],
+    [0.195, 0.285],
+    [0.105, 0.305],
+  ],
+  12,
+);
+
+// Front apron / shawl / lapel panel
+const PANEL_GEO = new THREE.BoxGeometry(0.16, 0.36, 0.035);
+const TIE_GEO = new THREE.ConeGeometry(0.032, 0.22, 4);
+TIE_GEO.rotateX(Math.PI);
+
+// Draped flared skirt / robe
+const SKIRT_GEO = makeLathe(
+  [
+    [0.315, -0.34],
+    [0.285, -0.16],
+    [0.235, 0.06],
+    [0.198, 0.22],
+    [0.182, 0.33],
+  ],
+  14,
+);
+
+const BELT_GEO = new THREE.CylinderGeometry(0.196, 0.202, 0.075, 12);
+const COLLAR_GEO = new THREE.TorusGeometry(0.118, 0.032, 6, 12);
 COLLAR_GEO.rotateX(Math.PI / 2);
 
-const NECK_GEO = new THREE.CylinderGeometry(0.064, 0.072, 0.11, 8);
-const HEAD_GEO = new THREE.SphereGeometry(0.18, 12, 10);
-const HAIR_GEO = new THREE.SphereGeometry(0.196, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
-const LONG_HAIR_GEO = new THREE.CapsuleGeometry(0.135, 0.28, 3, 8);
-const BEARD_GEO = new THREE.SphereGeometry(0.145, 10, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
-const HAT_CROWN_GEO = new THREE.CylinderGeometry(0.175, 0.205, 0.15, 12);
-const HAT_BRIM_GEO = new THREE.CylinderGeometry(0.32, 0.33, 0.032, 14);
+// Two-segment articulated leg parts (unit-normalized height ~1.0 so we scale Y to exact joint distance)
+const THIGH_GEO = new THREE.CapsuleGeometry(0.078, 0.84, 3, 8);
+const CALF_GEO = new THREE.CapsuleGeometry(0.062, 0.86, 3, 8);
 
-const EYE_GEO = new THREE.SphereGeometry(0.02, 6, 6);
-const BROW_GEO = new THREE.BoxGeometry(0.048, 0.013, 0.014);
-const MOUTH_GEO = new THREE.SphereGeometry(0.026, 8, 6);
+// Rounded shoe (capsule toe + heel, lying along +Z)
+const SHOE_GEO = new THREE.CapsuleGeometry(0.048, 0.13, 3, 8);
+SHOE_GEO.rotateX(Math.PI / 2);
 
-const UPPER_ARM_GEO = new THREE.CapsuleGeometry(0.056, 0.22, 3, 8);
-const FOREARM_GEO = new THREE.CapsuleGeometry(0.05, 0.20, 3, 8);
-const HAND_GEO = new THREE.SphereGeometry(0.054, 8, 6);
-const SHADOW_GEO = new THREE.CircleGeometry(0.33, 14);
+const NECK_GEO = new THREE.CylinderGeometry(0.06, 0.072, 0.12, 8);
+
+// Sculpted oval head with jaw/chin taper and fuller cranium
+const HEAD_GEO = makeLathe(
+  [
+    [0.001, -0.185],
+    [0.088, -0.165],
+    [0.135, -0.11],
+    [0.162, -0.02],
+    [0.172, 0.06],
+    [0.158, 0.135],
+    [0.105, 0.178],
+    [0.001, 0.192],
+  ],
+  14,
+);
+
+const NOSE_GEO = new THREE.ConeGeometry(0.022, 0.056, 6);
+NOSE_GEO.rotateX(Math.PI * 0.42);
+const EAR_GEO = new THREE.SphereGeometry(0.032, 8, 6);
+
+// Hair & facial hair parts
+const HAIR_CAP_GEO = new THREE.SphereGeometry(0.186, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6);
+const HAIR_CURLY_GEO = new THREE.DodecahedronGeometry(0.198, 1);
+const HAIR_BANGS_GEO = new THREE.CapsuleGeometry(0.036, 0.13, 3, 8);
+HAIR_BANGS_GEO.rotateZ(Math.PI / 2);
+const HAIR_BACK_GEO = new THREE.CapsuleGeometry(0.13, 0.28, 3, 8);
+const HAIR_PONY_GEO = new THREE.CapsuleGeometry(0.055, 0.18, 3, 8);
+const MUSTACHE_GEO = new THREE.CapsuleGeometry(0.013, 0.052, 3, 6);
+MUSTACHE_GEO.rotateZ(Math.PI / 2);
+const BEARD_GEO = new THREE.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.54);
+
+// Headwear parts (crown, full brim, forward baseball-cap visor)
+const HAT_CROWN_GEO = new THREE.CylinderGeometry(0.165, 0.196, 0.145, 12);
+const HAT_BRIM_GEO = new THREE.CylinderGeometry(0.305, 0.315, 0.028, 14);
+const CAP_VISOR_GEO = new THREE.CylinderGeometry(0.17, 0.18, 0.02, 10, 1, false, -Math.PI * 0.42, Math.PI * 0.84);
+
+// Expressive facial features
+const EYE_SCLERA_GEO = new THREE.SphereGeometry(0.024, 8, 6);
+const EYE_IRIS_GEO = new THREE.SphereGeometry(0.015, 8, 6);
+const BROW_GEO = new THREE.CapsuleGeometry(0.0085, 0.036, 3, 6);
+BROW_GEO.rotateZ(Math.PI / 2);
+const MOUTH_GEO = new THREE.CapsuleGeometry(0.014, 0.032, 3, 6);
+MOUTH_GEO.rotateZ(Math.PI / 2);
+const GLASSES_LENS_GEO = new THREE.TorusGeometry(0.033, 0.005, 6, 12);
+
+// Two-segment articulated arms (unit-normalized height ~1.0)
+const UPPER_ARM_GEO = new THREE.CapsuleGeometry(0.055, 0.86, 3, 8);
+const FOREARM_GEO = new THREE.CapsuleGeometry(0.047, 0.86, 3, 8);
+const HAND_GEO = new THREE.SphereGeometry(0.048, 8, 6);
+
+// Handheld crowd props (pole/shaft + placard/flag/phone/umbrella/torch head)
+const PROP_POLE_GEO = new THREE.CylinderGeometry(0.016, 0.018, 0.72, 6);
+const PROP_HEAD_GEO = new THREE.BoxGeometry(0.42, 0.3, 0.028);
+const UMBRELLA_CANOPY_GEO = new THREE.ConeGeometry(0.44, 0.18, 10);
+
+const SHADOW_GEO = new THREE.CircleGeometry(0.34, 14);
 SHADOW_GEO.rotateX(-Math.PI / 2);
 
-const SKINS = ["#F1C9A5", "#E2B48A", "#D19E72", "#B88257", "#8E5E3E"];
-const HAIRS = ["#261C15", "#4A3222", "#6E4A2E", "#1E222B", "#8C6A4A", "#A6A198", "#7D3C22"];
-const TROUSERS = ["#3B3530", "#4A4640", "#2F3542", "#5C4B3B", "#3A443D", "#4F3F36"];
-const COLLAR_COLORS = ["#F2EAD8", "#E4D9BF", "#D8CBB0", "#CBD5E1", "#E6C994"];
-const BELT_COLORS = ["#3B2618", "#4A3222", "#26201D", "#6B4423", "#2B3442"];
-const HISTORICAL_HATS = ["#E8DFC8", "#D8CBB0", "#6E4A2E", "#5C4B3B", "#4A5D4E", "#7C3E24", "#8C7B5E"];
-const MODERN_HATS = ["#1E293B", "#334155", "#7F1D1D", "#1E3A5F", "#3F6212", "#475569"];
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
-function hash01(i: number, salt: number): number {
-  const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
-  return v - Math.floor(v);
-}
+type CrowdMatKind = "cloth" | "skin" | "hair" | "leather" | "sclera" | "iris" | "mouth" | "glasses" | "propHead";
 
-function shadeHex(hex: string, delta: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const n = parseInt(m[1]!, 16);
-  const clamp = (v: number) => Math.max(0, Math.min(255, v + delta));
-  const r = clamp((n >> 16) & 255);
-  const g = clamp((n >> 8) & 255);
-  const b = clamp(n & 255);
-  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+const CrowdMaterial: React.FC<{
+  kind: CrowdMatKind;
+  shadingMode: "pbr" | "toon";
+  grad: THREE.DataTexture;
+}> = ({ kind, shadingMode, grad }) => {
+  if (kind === "sclera") {
+    return shadingMode === "pbr" ? (
+      <meshStandardMaterial color="#F8FAFC" roughness={0.28} metalness={0} envMapIntensity={0.6} />
+    ) : (
+      <meshBasicMaterial color="#F8FAFC" />
+    );
+  }
+  if (kind === "iris") {
+    return shadingMode === "pbr" ? (
+      <meshStandardMaterial color="#18181B" roughness={0.18} metalness={0.05} envMapIntensity={0.85} />
+    ) : (
+      <meshBasicMaterial color="#18181B" />
+    );
+  }
+  if (kind === "mouth") {
+    return shadingMode === "pbr" ? (
+      <meshStandardMaterial color="#5E2B2A" roughness={0.72} metalness={0} />
+    ) : (
+      <meshBasicMaterial color="#5E2B2A" />
+    );
+  }
+  if (kind === "glasses") {
+    return shadingMode === "pbr" ? (
+      <meshStandardMaterial color="#1E293B" roughness={0.32} metalness={0.55} envMapIntensity={0.9} />
+    ) : (
+      <meshBasicMaterial color="#1E293B" />
+    );
+  }
+
+  // Colored InstancedMesh materials MUST keep base color="#FFFFFF" so instanceColor is not darkened
+  if (shadingMode === "toon") {
+    return <meshToonMaterial color="#FFFFFF" gradientMap={grad} />;
+  }
+
+  if (kind === "cloth") {
+    return (
+      <meshPhysicalMaterial
+        color="#FFFFFF"
+        roughness={0.9}
+        metalness={0}
+        sheen={0.42}
+        sheenRoughness={0.78}
+        sheenColor="#F8FAFC"
+        envMapIntensity={0.48}
+      />
+    );
+  }
+  if (kind === "skin") {
+    return <meshStandardMaterial color="#FFFFFF" roughness={0.68} metalness={0} envMapIntensity={0.55} />;
+  }
+  if (kind === "hair") {
+    return <meshStandardMaterial color="#FFFFFF" roughness={0.52} metalness={0.05} envMapIntensity={0.65} />;
+  }
+  if (kind === "propHead") {
+    return <meshStandardMaterial color="#FFFFFF" roughness={0.55} metalness={0.08} envMapIntensity={0.75} />;
+  }
+  // leather / shoes / belts / poles
+  return <meshStandardMaterial color="#FFFFFF" roughness={0.46} metalness={0.08} envMapIntensity={0.75} />;
+};
+
+/** Helper to orient a unit-Y bone mesh cleanly from `a` to `b` with zero joint gap. */
+function composeBone(
+  a: Vec3,
+  b: Vec3,
+  radiusScale: number,
+  outMatrix: THREE.Matrix4,
+  tmpDir: THREE.Vector3,
+  tmpPos: THREE.Vector3,
+  tmpQuat: THREE.Quaternion,
+  tmpScale: THREE.Vector3,
+): void {
+  tmpDir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = tmpDir.length();
+  if (len < 1e-4) {
+    outMatrix.compose(tmpPos.set(a[0], -10, a[2]), tmpQuat.identity(), tmpScale.set(0, 0, 0));
+    return;
+  }
+  tmpDir.divideScalar(len);
+  tmpQuat.setFromUnitVectors(UP_AXIS, tmpDir);
+  tmpPos.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5);
+  outMatrix.compose(tmpPos, tmpQuat, tmpScale.set(radiusScale, len, radiusScale));
 }
 
 /**
- * Illustrated cel-shaded 3D background crowd with realistic human proportions, era-accurate clothing
- * (tunics, waist belts, collars/scarves, mixed trousers & flared skirts/robes, grounded shoes),
- * varied hairstyles + long hair + beards + era headwear (headscarves, berets, wide-brim hats, caps),
- * expressive faces (eyes, brows, animated mouths), and 2-joint bent-elbow arms performing diverse
- * human actions (watching, hands-on-hips, folded arms, pointing, clapping, fist-pumping, waving, dancing).
+ * Realistic instanced 3D background crowd with sculpted anatomy, PBR/toon shading,
+ * era-accurate layered clothing, varied hair & headwear, expressive blinking faces,
+ * 2-segment knee-and-elbow limbs, focal lookAt tracking, and optional handheld props.
  */
 const CrowdBlock: React.FC<{ spec: CrowdSpec; tSec: number; cheerS?: number; era?: SceneEra }> = ({
   spec,
@@ -85,470 +244,512 @@ const CrowdBlock: React.FC<{ spec: CrowdSpec; tSec: number; cheerS?: number; era
   cheerS,
   era,
 }) => {
+  const { shadingMode } = useRenderStyle();
   const rows = spec.rows ?? 3;
   const cols = spec.cols ?? 6;
   const n = rows * cols;
-  const spacing = spec.spacing ?? 0.85;
   const behavior = spec.behavior ?? "watch";
-  const isHistorical = era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern";
 
   const shadowRef = useRef<THREE.InstancedMesh>(null);
-  const legRef = useRef<THREE.InstancedMesh>(null);
+  const thighRef = useRef<THREE.InstancedMesh>(null);
+  const calfRef = useRef<THREE.InstancedMesh>(null);
   const skirtRef = useRef<THREE.InstancedMesh>(null);
   const shoeRef = useRef<THREE.InstancedMesh>(null);
   const torsoRef = useRef<THREE.InstancedMesh>(null);
+  const outerwearRef = useRef<THREE.InstancedMesh>(null);
+  const panelRef = useRef<THREE.InstancedMesh>(null);
+  const tieRef = useRef<THREE.InstancedMesh>(null);
   const beltRef = useRef<THREE.InstancedMesh>(null);
   const collarRef = useRef<THREE.InstancedMesh>(null);
   const neckRef = useRef<THREE.InstancedMesh>(null);
   const headRef = useRef<THREE.InstancedMesh>(null);
-  const hairRef = useRef<THREE.InstancedMesh>(null);
-  const longHairRef = useRef<THREE.InstancedMesh>(null);
+  const noseRef = useRef<THREE.InstancedMesh>(null);
+  const earRef = useRef<THREE.InstancedMesh>(null);
+  const hairCapRef = useRef<THREE.InstancedMesh>(null);
+  const hairCurlyRef = useRef<THREE.InstancedMesh>(null);
+  const hairBangsRef = useRef<THREE.InstancedMesh>(null);
+  const hairBackRef = useRef<THREE.InstancedMesh>(null);
+  const hairPonyRef = useRef<THREE.InstancedMesh>(null);
+  const mustacheRef = useRef<THREE.InstancedMesh>(null);
   const beardRef = useRef<THREE.InstancedMesh>(null);
   const hatCrownRef = useRef<THREE.InstancedMesh>(null);
   const hatBrimRef = useRef<THREE.InstancedMesh>(null);
-  const eyeRef = useRef<THREE.InstancedMesh>(null);
+  const capVisorRef = useRef<THREE.InstancedMesh>(null);
+  const scleraRef = useRef<THREE.InstancedMesh>(null);
+  const irisRef = useRef<THREE.InstancedMesh>(null);
   const browRef = useRef<THREE.InstancedMesh>(null);
   const mouthRef = useRef<THREE.InstancedMesh>(null);
+  const glassesRef = useRef<THREE.InstancedMesh>(null);
   const upperArmRef = useRef<THREE.InstancedMesh>(null);
-  const forearmRef = useRef<THREE.InstancedMesh>(null);
+  const forearmClothRef = useRef<THREE.InstancedMesh>(null);
+  const forearmSkinRef = useRef<THREE.InstancedMesh>(null);
   const handRef = useRef<THREE.InstancedMesh>(null);
+  const propPoleRef = useRef<THREE.InstancedMesh>(null);
+  const propHeadRef = useRef<THREE.InstancedMesh>(null);
+  const umbrellaRef = useRef<THREE.InstancedMesh>(null);
 
-  const colors = useMemo(
-    () => (spec.colors?.length ? spec.colors : ["#9A4A3C", "#3F6E8C", "#C9A13B", "#4E7A4A", "#6B4E7A", "#B06A3A"]),
-    [spec.colors],
-  );
   const grad = useMemo(() => toonGradient(3), []);
+
+  const traitsList = useMemo(
+    () =>
+      Array.from({ length: n }, (_, i) =>
+        crowdMemberTraits(i, {
+          ...(spec.colors ? { colors: spec.colors } : {}),
+          ...(era ? { era } : {}),
+          behavior,
+          ...(spec.props ? { props: spec.props } : {}),
+        }),
+      ),
+    [n, spec.colors, era, behavior, spec.props],
+  );
 
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const qYaw = new THREE.Quaternion();
+    const qPitch = new THREE.Quaternion();
     const qTilt = new THREE.Quaternion();
-    const qArm = new THREE.Quaternion();
     const s = new THREE.Vector3();
     const pos = new THREE.Vector3();
+    const dir = new THREE.Vector3();
     const zeroScale = new THREE.Vector3(0, 0, 0);
     const c = new THREE.Color();
-    const upAxis = new THREE.Vector3(0, 1, 0);
-    const xAxis = new THREE.Vector3(1, 0, 0);
-    const zAxis = new THREE.Vector3(0, 0, 1);
 
-    const hatPalette = isHistorical ? HISTORICAL_HATS : MODERN_HATS;
+    const hide = (mesh: THREE.InstancedMesh | null, idx: number) => {
+      if (!mesh) return;
+      m.compose(pos.set(0, -10, 0), q.identity(), zeroScale);
+      mesh.setMatrixAt(idx, m);
+    };
 
     for (let i = 0; i < n; i++) {
-      const r = Math.floor(i / cols);
-      const k = i % cols;
-
-      // Natural organic crowd staggering (never a rigid grid); keep spacing calibrated in world units under CROWD_CHARACTER_SCALE
-      const localSpacing = Math.max(0.62, spacing / CROWD_CHARACTER_SCALE);
-      const jitterX = (hash01(i, 1) - 0.5) * 0.22;
-      const jitterZ = (hash01(i, 2) - 0.5) * 0.2;
-      const baseX = (k - (cols - 1) / 2) * localSpacing + (r % 2 ? localSpacing * 0.48 : 0) + jitterX;
-      const z = -r * localSpacing * 0.92 + jitterZ;
-
-      // Realistic adult height & build variation (~1.58–1.86 u)
-      const h = 0.88 + hash01(i, 3) * 0.2;
-      const widthScale = 0.88 + hash01(i, 4) * 0.24;
-      const phase = (i * 1.6180339) % (Math.PI * 2);
-      const archetype = i % 5;
-
-      // Demographics & wardrobe traits (deterministic per member)
-      const wearsSkirt = hash01(i, 11) < (isHistorical ? 0.46 : 0.34);
-      const hasLongHair = wearsSkirt ? hash01(i, 12) < 0.78 : hash01(i, 12) < 0.16;
-      const hasBeard = !wearsSkirt && hash01(i, 13) < (isHistorical ? 0.42 : 0.22);
-      const hatRoll = hash01(i, 14);
-      const hatChance = isHistorical ? 0.48 : 0.26;
-      const hasHat = hatRoll < hatChance;
-      // 0 = headscarf/wimple or beanie, 1 = beret/cap, 2 = wide-brim hat/fedora
-      const hatKind = Math.floor(hash01(i, 15) * 3);
-
-      const outfitColor = colors[i % colors.length]!;
-      const skirtColor = hash01(i, 16) < 0.55 ? shadeHex(outfitColor, -18) : TROUSERS[i % TROUSERS.length]!;
-      const skinColor = SKINS[Math.floor(hash01(i, 6) * SKINS.length)]!;
-      const hairColor = HAIRS[Math.floor(hash01(i, 7) * HAIRS.length)]!;
-      const trouserColor = TROUSERS[Math.floor(hash01(i, 8) * TROUSERS.length)]!;
-      const collarColor = COLLAR_COLORS[i % COLLAR_COLORS.length]!;
-      const beltColor = BELT_COLORS[i % BELT_COLORS.length]!;
-      const hatColor = hatPalette[Math.floor(hash01(i, 17) * hatPalette.length)]!;
-
-      // Behavior & motion blend
-      const [baseLift, cheerK] = crowdMotion(i, tSec, cheerS);
-      const isDancing = behavior === "dance";
-      const isCheering = behavior === "cheer" || behavior === "protest";
-      const isMarching = behavior === "march";
-      const energy = isCheering ? 1 : cheerK;
-
-      // Dance groove vs cheer bounce vs watch/march
-      const dancePhase = tSec * Math.PI * 1.45 + phase;
-      const danceSway = isDancing ? Math.sin(dancePhase) : 0;
-      const dancePlie = isDancing ? Math.pow(Math.cos(dancePhase), 2) : 0;
-
-      const hipShiftX = isDancing ? danceSway * 0.11 : 0;
-      const x = baseX + hipShiftX;
-      const lift = isDancing
-        ? -0.042 * dancePlie + 0.012
-        : isMarching
-          ? Math.abs(Math.sin(tSec * 5.2 + phase * 0.25)) * 0.045
-          : baseLift + (isCheering ? Math.pow(Math.sin(tSec * 2.7 + phase), 2) * 0.07 : 0);
-
-      const swayZ = isDancing
-        ? -danceSway * 0.095
-        : Math.sin(tSec * 1.55 + phase) * (0.028 + energy * 0.045);
-
-      const baseYaw = (hash01(i, 5) - 0.5) * 0.44 + Math.sin(tSec * 0.85 + phase) * 0.1;
-      const cosB = Math.cos(baseYaw);
-      const sinB = Math.sin(baseYaw);
+      const tr = traitsList[i]!;
+      const pose = evaluateCrowdMember(i, spec, tr, tSec, cheerS);
+      const h = tr.heightScale;
+      const w = tr.widthScale;
 
       // 1. Grounded contact shadow disc
-      m.compose(pos.set(x, 0.015, z), q.identity(), s.set(widthScale, 1, 0.84));
+      m.compose(pos.set(pose.x, 0.015, pose.z), q.identity(), s.set(w * (pose.isSeated ? 1.1 : 1), 1, 0.86));
       shadowRef.current?.setMatrixAt(i, m);
 
-      // 2. Grounded legs / flared skirt + shoes
-      const hipY = 0.74 * h + lift * 0.7;
-      qYaw.setFromAxisAngle(upAxis, baseYaw);
-
-      if (wearsSkirt) {
-        qTilt.setFromAxisAngle(zAxis, swayZ * 0.55);
+      // 2. Two-segment articulated legs (thigh + calf) or draped skirt + rounded shoes
+      qYaw.setFromAxisAngle(UP_AXIS, pose.hipYaw);
+      if (tr.wearsSkirt && !pose.isSeated) {
+        qTilt.setFromAxisAngle(Z_AXIS, pose.torsoSwayZ * 0.55);
         q.copy(qYaw).multiply(qTilt);
-        m.compose(pos.set(x, 0.43 * h + lift * 0.35, z), q, s.set(widthScale, h, 0.88));
+        m.compose(pos.set(pose.x, pose.hipY - 0.31 * h, pose.z), q, s.set(w, h, 0.9));
         skirtRef.current?.setMatrixAt(i, m);
-        skirtRef.current?.setColorAt(i, c.set(skirtColor));
+        skirtRef.current?.setColorAt(i, c.set(tr.skirtColor));
+      } else if (tr.wearsSkirt && pose.isSeated) {
+        qPitch.setFromAxisAngle(X_AXIS, 0.55);
+        q.copy(qYaw).multiply(qPitch);
+        m.compose(pos.set(pose.x + Math.sin(pose.hipYaw) * 0.12, pose.hipY - 0.12 * h, pose.z + Math.cos(pose.hipYaw) * 0.12), q, s.set(w * 1.05, h * 0.72, 0.92));
+        skirtRef.current?.setMatrixAt(i, m);
+        skirtRef.current?.setColorAt(i, c.set(tr.skirtColor));
       } else {
-        m.compose(pos.set(x, -10, z), q.identity(), zeroScale);
-        skirtRef.current?.setMatrixAt(i, m);
+        hide(skirtRef.current, i);
       }
 
-      for (const side of [-1, 1] as const) {
-        const idx2 = i * 2 + (side > 0 ? 1 : 0);
-        const legOffX = side * 0.11 * widthScale;
-        const lx = x + legOffX * cosB;
-        const lz = z - legOffX * sinB;
+      for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+        const idx2 = i * 2 + sideIdx;
+        const leg = pose.legs[sideIdx]!;
 
-        const stride = isMarching
-          ? Math.sin(tSec * 5.2 + phase * 0.25) * 0.26 * side
-          : isDancing
-            ? Math.max(0, side * danceSway) * 0.22 * side
-            : 0;
-
-        if (wearsSkirt) {
-          m.compose(pos.set(lx, -10, lz), q.identity(), zeroScale);
-          legRef.current?.setMatrixAt(idx2, m);
+        if (tr.wearsSkirt && !pose.isSeated) {
+          hide(thighRef.current, idx2);
+          hide(calfRef.current, idx2);
         } else {
-          const legRotZ = side * 0.045 - swayZ * 0.35;
-          qTilt.setFromAxisAngle(zAxis, legRotZ);
-          qArm.setFromAxisAngle(xAxis, stride);
-          q.copy(qYaw).multiply(qTilt).multiply(qArm);
-          m.compose(pos.set(lx, 0.39 * h + lift * 0.3, lz), q, s.set(1, h, 1));
-          legRef.current?.setMatrixAt(idx2, m);
-          legRef.current?.setColorAt(idx2, c.set(trouserColor));
+          composeBone(leg.hip, leg.knee, w * 0.96, m, dir, pos, q, s);
+          thighRef.current?.setMatrixAt(idx2, m);
+          thighRef.current?.setColorAt(idx2, c.set(tr.wearsSkirt ? tr.skirtColor : tr.trouserColor));
+
+          composeBone(leg.knee, leg.ankle, w * 0.92, m, dir, pos, q, s);
+          calfRef.current?.setMatrixAt(idx2, m);
+          calfRef.current?.setColorAt(idx2, c.set(tr.wearsSkirt ? tr.skinColor : shadeHex(tr.trouserColor, -8)));
         }
 
-        // Grounded shoe peeking below trousers or skirt hem
-        const footLift = isDancing ? Math.max(0, side * danceSway) * 0.035 : isMarching ? Math.max(0, stride) * 0.08 : 0;
-        m.compose(pos.set(lx + sinB * 0.045, 0.044 + footLift, lz + cosB * 0.045), qYaw, s.set(1, 1, 1));
+        // Rounded shoe with foot pitch
+        qPitch.setFromAxisAngle(X_AXIS, leg.footPitch);
+        q.copy(qYaw).multiply(qPitch);
+        m.compose(pos.set(leg.shoePos[0], leg.shoePos[1], leg.shoePos[2]), q, s.set(1.05, 0.88, 1.05));
         shoeRef.current?.setMatrixAt(idx2, m);
-        shoeRef.current?.setColorAt(idx2, c.set("#1F1B1A"));
+        shoeRef.current?.setColorAt(idx2, c.set(tr.shoeColor));
       }
 
-      // 3. Sculpted tapered torso + waist belt + collar/scarf
-      const torsoY = hipY + 0.29 * h;
-      qTilt.setFromAxisAngle(zAxis, swayZ);
-      q.copy(qYaw).multiply(qTilt);
+      // 3. Sculpted torso + outerwear / apron / tie / belt / collar
+      qYaw.setFromAxisAngle(UP_AXIS, pose.shoulderYaw);
+      qPitch.setFromAxisAngle(X_AXIS, pose.torsoLeanX);
+      qTilt.setFromAxisAngle(Z_AXIS, pose.torsoSwayZ);
+      q.copy(qYaw).multiply(qPitch).multiply(qTilt);
 
-      m.compose(pos.set(x, torsoY, z), q, s.set(widthScale, h, 0.84));
+      const cosSh = Math.cos(pose.shoulderYaw);
+      const sinSh = Math.sin(pose.shoulderYaw);
+
+      m.compose(pos.set(pose.x, pose.torsoY, pose.z), q, s.set(w * pose.breathScale, h, 0.84 * pose.breathScale));
       torsoRef.current?.setMatrixAt(i, m);
-      torsoRef.current?.setColorAt(i, c.set(outfitColor));
+      torsoRef.current?.setColorAt(i, c.set(tr.outfitColor));
 
-      m.compose(pos.set(x + Math.sin(swayZ) * 0.02, hipY + 0.04 * h, z), q, s.set(widthScale * 1.03, h, 0.87));
+      // Outerwear shell (jacket / vest / cloak / shawl)
+      if (tr.outerwear === "jacket" || tr.outerwear === "vest" || tr.outerwear === "cloak") {
+        const shellH = tr.outerwear === "vest" ? h * 0.86 : tr.outerwear === "cloak" ? h * 1.08 : h * 0.98;
+        m.compose(
+          pos.set(pose.x - sinSh * 0.012, pose.torsoY - (tr.outerwear === "cloak" ? 0.02 * h : 0), pose.z - cosSh * 0.012),
+          q,
+          s.set(w * 1.05 * pose.breathScale, shellH, 0.88 * pose.breathScale),
+        );
+        outerwearRef.current?.setMatrixAt(i, m);
+        outerwearRef.current?.setColorAt(i, c.set(tr.outerwearColor));
+      } else {
+        hide(outerwearRef.current, i);
+      }
+
+      // Front panel (apron or draped shawl)
+      if (tr.outerwear === "apron" || tr.outerwear === "shawl") {
+        const panelY = tr.outerwear === "apron" ? pose.hipY + 0.08 * h : pose.shoulderY - 0.06 * h;
+        const panelZ = 0.19 * pose.breathScale;
+        m.compose(
+          pos.set(pose.x + sinSh * panelZ, panelY, pose.z + cosSh * panelZ),
+          q,
+          s.set(tr.outerwear === "shawl" ? w * 2.1 : w * 1.15, tr.outerwear === "shawl" ? h * 0.55 : h * 1.05, 1),
+        );
+        panelRef.current?.setMatrixAt(i, m);
+        panelRef.current?.setColorAt(i, c.set(tr.outerwearColor));
+      } else {
+        hide(panelRef.current, i);
+      }
+
+      // Necktie (vintage/modern)
+      if (tr.collarStyle === "tie") {
+        const tieZ = 0.195 * pose.breathScale;
+        m.compose(pos.set(pose.x + sinSh * tieZ, pose.torsoY + 0.1 * h, pose.z + cosSh * tieZ), q, s.set(1, h, 0.6));
+        tieRef.current?.setMatrixAt(i, m);
+        tieRef.current?.setColorAt(i, c.set(shadeHex(tr.collarColor, -65)));
+      } else {
+        hide(tieRef.current, i);
+      }
+
+      // Waist belt
+      m.compose(pos.set(pose.x + Math.sin(pose.torsoSwayZ) * 0.02, pose.hipY + 0.035 * h, pose.z), q, s.set(w * 1.03, h, 0.88));
       beltRef.current?.setMatrixAt(i, m);
-      beltRef.current?.setColorAt(i, c.set(beltColor));
+      beltRef.current?.setColorAt(i, c.set(tr.beltColor));
 
-      const shoulderY = hipY + 0.56 * h;
-      m.compose(pos.set(x - Math.sin(swayZ) * 0.16 * h, shoulderY - 0.015 * h, z), q, s.set(widthScale, 1, 0.92));
+      // Collar / scarf
+      const collarScale = tr.collarStyle === "scarf" ? 1.22 : tr.collarStyle === "collared" ? 1.06 : 0.92;
+      m.compose(
+        pos.set(pose.x - Math.sin(pose.torsoSwayZ) * 0.16 * h, pose.shoulderY - 0.015 * h, pose.z),
+        q,
+        s.set(w * collarScale, tr.collarStyle === "scarf" ? 1.45 : 1, 0.94 * collarScale),
+      );
       collarRef.current?.setMatrixAt(i, m);
-      collarRef.current?.setColorAt(i, c.set(collarColor));
+      collarRef.current?.setColorAt(i, c.set(tr.collarColor));
 
-      // 4. Neck, oval head, layered hair, beard, era headwear & expressive face
-      const headX = x - Math.sin(swayZ) * 0.28 * h;
-      const headY = shoulderY + 0.21 * h;
-
-      m.compose(pos.set(x - Math.sin(swayZ) * 0.18 * h, shoulderY + 0.045 * h, z), q, s.set(1, h, 1));
+      // 4. Neck, sculpted head, nose, ears, hair, facial hair, headwear, blinking eyes, brows, mouth, glasses
+      m.compose(pos.set(pose.neckPos[0], pose.neckPos[1], pose.neckPos[2]), q, s.set(1, h, 1));
       neckRef.current?.setMatrixAt(i, m);
-      neckRef.current?.setColorAt(i, c.set(skinColor));
+      neckRef.current?.setColorAt(i, c.set(tr.skinColor));
 
-      const headYaw = baseYaw + Math.sin(tSec * 1.15 + phase * 1.7) * 0.14;
-      const headTiltZ = isDancing ? danceSway * 0.065 : -swayZ * 0.45;
-      qYaw.setFromAxisAngle(upAxis, headYaw);
-      qTilt.setFromAxisAngle(zAxis, headTiltZ);
-      q.copy(qYaw).multiply(qTilt);
+      qYaw.setFromAxisAngle(UP_AXIS, pose.headYaw);
+      qPitch.setFromAxisAngle(X_AXIS, pose.headPitch);
+      qTilt.setFromAxisAngle(Z_AXIS, pose.headTiltZ);
+      q.copy(qYaw).multiply(qPitch).multiply(qTilt);
 
-      const cosH = Math.cos(headYaw);
-      const sinH = Math.sin(headYaw);
+      const cosH = Math.cos(pose.headYaw);
+      const sinH = Math.sin(pose.headYaw);
+      const [hx, hy, hz] = pose.headPos;
 
-      m.compose(pos.set(headX, headY, z), q, s.set(0.92, 1.04, 0.94));
+      const headLocalToWorld = (lx: number, ly: number, lz: number): Vec3 => [
+        hx + lx * cosH + lz * sinH,
+        hy + ly,
+        hz - lx * sinH + lz * cosH,
+      ];
+
+      m.compose(pos.set(hx, hy, hz), q, s.set(0.96, 1.02, 0.96));
       headRef.current?.setMatrixAt(i, m);
-      headRef.current?.setColorAt(i, c.set(skinColor));
+      headRef.current?.setColorAt(i, c.set(tr.skinColor));
 
-      // Hair crown cap
-      const hairScaleY = 0.96 + hash01(i, 9) * 0.22;
-      const hairScaleX = 0.96 + hash01(i, 10) * 0.14;
-      m.compose(pos.set(headX - sinH * 0.014, headY + 0.026, z - cosH * 0.014), q, s.set(hairScaleX, hairScaleY, 1.03));
-      hairRef.current?.setMatrixAt(i, m);
-      hairRef.current?.setColorAt(i, c.set(hairColor));
+      // Sculpted nose
+      const [nx, ny, nz] = headLocalToWorld(0, -0.008, 0.168);
+      m.compose(pos.set(nx, ny, nz), q, s.set(1, 1, 1));
+      noseRef.current?.setMatrixAt(i, m);
+      noseRef.current?.setColorAt(i, c.set(shadeHex(tr.skinColor, -8)));
 
-      // Optional long back-hair drape
-      if (hasLongHair) {
-        m.compose(pos.set(headX - sinH * 0.09, headY - 0.12, z - cosH * 0.09), q, s.set(1.18, 1.05, 0.72));
-        longHairRef.current?.setMatrixAt(i, m);
-        longHairRef.current?.setColorAt(i, c.set(hairColor));
-      } else {
-        m.compose(pos.set(headX, -10, z), q.identity(), zeroScale);
-        longHairRef.current?.setMatrixAt(i, m);
-      }
-
-      // Optional beard on male crowd members
-      if (hasBeard) {
-        m.compose(pos.set(headX + sinH * 0.045, headY - 0.04, z + cosH * 0.045), q, s.set(0.95, 1.05, 0.92));
-        beardRef.current?.setMatrixAt(i, m);
-        beardRef.current?.setColorAt(i, c.set(hairColor));
-      } else {
-        m.compose(pos.set(headX, -10, z), q.identity(), zeroScale);
-        beardRef.current?.setMatrixAt(i, m);
-      }
-
-      // Era-accurate headwear (headscarf/cap/beret/wide-brim hat)
-      if (hasHat) {
-        if (hatKind === 0) {
-          // Headscarf / wimple (historical) or snug beanie (modern)
-          m.compose(pos.set(headX - sinH * 0.02, headY + 0.075, z - cosH * 0.02), q, s.set(1.06, 0.95, 1.08));
-          hatCrownRef.current?.setMatrixAt(i, m);
-          hatCrownRef.current?.setColorAt(i, c.set(hatColor));
-          m.compose(pos.set(headX, -10, z), q.identity(), zeroScale);
-          hatBrimRef.current?.setMatrixAt(i, m);
-        } else if (hatKind === 1) {
-          // Soft beret / newsboy cap
-          m.compose(pos.set(headX, headY + 0.135, z), q, s.set(1.18, 0.62, 1.12));
-          hatCrownRef.current?.setMatrixAt(i, m);
-          hatCrownRef.current?.setColorAt(i, c.set(hatColor));
-          m.compose(pos.set(headX + sinH * 0.05, headY + 0.105, z + cosH * 0.05), q, s.set(0.75, 0.85, 0.78));
-          hatBrimRef.current?.setMatrixAt(i, m);
-          hatBrimRef.current?.setColorAt(i, c.set(shadeHex(hatColor, -18)));
-        } else {
-          // Wide-brim straw/felt hat or fedora
-          m.compose(pos.set(headX, headY + 0.165, z), q, s.set(0.95, 1.05, 0.95));
-          hatCrownRef.current?.setMatrixAt(i, m);
-          hatCrownRef.current?.setColorAt(i, c.set(hatColor));
-          m.compose(pos.set(headX, headY + 0.105, z), q, s.set(1.06, 1.0, 1.06));
-          hatBrimRef.current?.setMatrixAt(i, m);
-          hatBrimRef.current?.setColorAt(i, c.set(shadeHex(hatColor, -14)));
-        }
-      } else {
-        m.compose(pos.set(headX, -10, z), q.identity(), zeroScale);
-        hatCrownRef.current?.setMatrixAt(i, m);
-        hatBrimRef.current?.setMatrixAt(i, m);
-      }
-
-      // Expressive face: eyes, reacting brows, and animated mouth
-      const browLift = energy * 0.014 + (isDancing ? 0.006 : 0);
+      // Ears (left & right)
       for (const side of [-1, 1] as const) {
         const idx2 = i * 2 + (side > 0 ? 1 : 0);
-        const exLocal = side * 0.058;
-        const ezLocal = 0.164;
-        const ex = headX + exLocal * cosH + ezLocal * sinH;
-        const ez = z - exLocal * sinH + ezLocal * cosH;
-
-        m.compose(pos.set(ex, headY + 0.015, ez), q, s.set(1, 1, 1));
-        eyeRef.current?.setMatrixAt(idx2, m);
-
-        m.compose(pos.set(ex, headY + 0.055 + browLift, ez + cosH * 0.004), q, s.set(1, 1, 1));
-        browRef.current?.setMatrixAt(idx2, m);
-        browRef.current?.setColorAt(idx2, c.set(hairColor));
+        const [ex, ey, ez] = headLocalToWorld(side * 0.162, 0.004, -0.005);
+        m.compose(pos.set(ex, ey, ez), q, s.set(0.55, 1.15, 0.78));
+        earRef.current?.setMatrixAt(idx2, m);
+        earRef.current?.setColorAt(idx2, c.set(shadeHex(tr.skinColor, -6)));
       }
 
-      const mouthOpen = energy > 0.25 ? 0.8 + Math.abs(Math.sin(tSec * 5.5 + phase)) * 0.7 : isDancing ? 0.65 : 0.38;
-      const mx = headX + 0.162 * sinH;
-      const mz = z + 0.162 * cosH;
-      m.compose(pos.set(mx, headY - 0.056, mz), q, s.set(1.15, mouthOpen, 0.6));
+      // Hair crown cap (hidden when bald)
+      if (tr.hairStyle !== "bald") {
+        const [hcx, hcy, hcz] = headLocalToWorld(0, 0.025, -0.012);
+        const capW = tr.hairStyle === "bob" ? 1.08 : 1.0;
+        const capH = tr.hairStyle === "curly" ? 1.12 : 1.02;
+        m.compose(pos.set(hcx, hcy, hcz), q, s.set(capW, capH, 1.02));
+        hairCapRef.current?.setMatrixAt(i, m);
+        hairCapRef.current?.setColorAt(i, c.set(tr.hairColor));
+      } else {
+        hide(hairCapRef.current, i);
+      }
+
+      // Curly / wavy hair volume
+      if (tr.hasCurlyVolume && tr.hatKind === "none") {
+        const [vx, vy, vz] = headLocalToWorld(0, 0.055, -0.025);
+        m.compose(pos.set(vx, vy, vz), q, s.set(1.06, 0.94, 1.02));
+        hairCurlyRef.current?.setMatrixAt(i, m);
+        hairCurlyRef.current?.setColorAt(i, c.set(tr.hairColor));
+      } else {
+        hide(hairCurlyRef.current, i);
+      }
+
+      // Bangs / fringe
+      if (tr.hasBangs) {
+        const [bx, by, bz] = headLocalToWorld(0, 0.095, 0.125);
+        m.compose(pos.set(bx, by, bz), q, s.set(1.05, 0.9, 0.72));
+        hairBangsRef.current?.setMatrixAt(i, m);
+        hairBangsRef.current?.setColorAt(i, c.set(tr.hairColor));
+      } else {
+        hide(hairBangsRef.current, i);
+      }
+
+      // Long / bob back drape
+      if (tr.hasLongBack) {
+        const [lx, ly, lz] = headLocalToWorld(0, tr.hairStyle === "bob" ? -0.06 : -0.125, -0.092);
+        m.compose(pos.set(lx, ly, lz), q, s.set(1.18, tr.hairStyle === "bob" ? 0.68 : 1.08, 0.72));
+        hairBackRef.current?.setMatrixAt(i, m);
+        hairBackRef.current?.setColorAt(i, c.set(tr.hairColor));
+      } else {
+        hide(hairBackRef.current, i);
+      }
+
+      // Ponytail or bun
+      if (tr.hasPonytail || tr.hasBun) {
+        const [px, py, pz] = headLocalToWorld(0, tr.hasBun ? 0.115 : -0.02, tr.hasBun ? -0.145 : -0.175);
+        m.compose(pos.set(px, py, pz), q, s.set(tr.hasBun ? 1.35 : 0.95, tr.hasBun ? 0.52 : 1.05, tr.hasBun ? 1.35 : 0.95));
+        hairPonyRef.current?.setMatrixAt(i, m);
+        hairPonyRef.current?.setColorAt(i, c.set(tr.hairColor));
+      } else {
+        hide(hairPonyRef.current, i);
+      }
+
+      // Mustache & beard
+      if (tr.hasMustache) {
+        const [mx, my, mz] = headLocalToWorld(0, -0.042, 0.156);
+        m.compose(pos.set(mx, my, mz), q, s.set(1.05, 0.9, 0.75));
+        mustacheRef.current?.setMatrixAt(i, m);
+        mustacheRef.current?.setColorAt(i, c.set(tr.hairColor));
+      } else {
+        hide(mustacheRef.current, i);
+      }
+
+      if (tr.hasBeard) {
+        const [bx, by, bz] = headLocalToWorld(0, -0.042, 0.042);
+        m.compose(pos.set(bx, by, bz), q, s.set(0.94, 1.04, 0.92));
+        beardRef.current?.setMatrixAt(i, m);
+        beardRef.current?.setColorAt(i, c.set(tr.hairColor));
+      } else {
+        hide(beardRef.current, i);
+      }
+
+      // Era-matched headwear (headscarf, hood, beret, wide-brim, fedora, baseball cap)
+      if (tr.hatKind !== "none") {
+        if (tr.hatKind === "headscarf" || tr.hatKind === "hood") {
+          const [cx, cy, cz] = headLocalToWorld(0, 0.068, -0.024);
+          m.compose(pos.set(cx, cy, cz), q, s.set(1.08, tr.hatKind === "hood" ? 1.15 : 0.96, 1.1));
+          hatCrownRef.current?.setMatrixAt(i, m);
+          hatCrownRef.current?.setColorAt(i, c.set(tr.hatColor));
+          hide(hatBrimRef.current, i);
+          hide(capVisorRef.current, i);
+        } else if (tr.hatKind === "beret") {
+          const [cx, cy, cz] = headLocalToWorld(0.012, 0.132, -0.01);
+          m.compose(pos.set(cx, cy, cz), q, s.set(1.2, 0.58, 1.14));
+          hatCrownRef.current?.setMatrixAt(i, m);
+          hatCrownRef.current?.setColorAt(i, c.set(tr.hatColor));
+          hide(hatBrimRef.current, i);
+          hide(capVisorRef.current, i);
+        } else if (tr.hatKind === "cap") {
+          const [cx, cy, cz] = headLocalToWorld(0, 0.11, -0.008);
+          m.compose(pos.set(cx, cy, cz), q, s.set(0.98, 0.78, 1.0));
+          hatCrownRef.current?.setMatrixAt(i, m);
+          hatCrownRef.current?.setColorAt(i, c.set(tr.hatColor));
+          hide(hatBrimRef.current, i);
+          const [vx, vy, vz] = headLocalToWorld(0, 0.072, 0.092);
+          m.compose(pos.set(vx, vy, vz), q, s.set(1.02, 1.0, 1.15));
+          capVisorRef.current?.setMatrixAt(i, m);
+          capVisorRef.current?.setColorAt(i, c.set(shadeHex(tr.hatColor, -22)));
+        } else {
+          // wide-brim or fedora
+          const isFedora = tr.hatKind === "fedora";
+          const [cx, cy, cz] = headLocalToWorld(0, 0.158, 0);
+          m.compose(pos.set(cx, cy, cz), q, s.set(isFedora ? 0.9 : 0.96, isFedora ? 0.92 : 1.02, isFedora ? 0.94 : 0.96));
+          hatCrownRef.current?.setMatrixAt(i, m);
+          hatCrownRef.current?.setColorAt(i, c.set(tr.hatColor));
+          const [bx, by, bz] = headLocalToWorld(0, 0.102, 0);
+          m.compose(pos.set(bx, by, bz), q, s.set(isFedora ? 0.88 : 1.08, 1.0, isFedora ? 0.92 : 1.08));
+          hatBrimRef.current?.setMatrixAt(i, m);
+          hatBrimRef.current?.setColorAt(i, c.set(shadeHex(tr.hatColor, -16)));
+          hide(capVisorRef.current, i);
+        }
+      } else {
+        hide(hatCrownRef.current, i);
+        hide(hatBrimRef.current, i);
+        hide(capVisorRef.current, i);
+      }
+
+      // Expressive face: sclera + iris with blinking, angled brows, mouth, optional glasses
+      const eyeOpenY = Math.max(0.08, 1 - pose.face.blink * 0.92);
+      for (const side of [-1, 1] as const) {
+        const idx2 = i * 2 + (side > 0 ? 1 : 0);
+        const [sx, sy, sz] = headLocalToWorld(side * 0.056, 0.018, 0.154);
+        m.compose(pos.set(sx, sy, sz), q, s.set(1.05, eyeOpenY, 0.55));
+        scleraRef.current?.setMatrixAt(idx2, m);
+
+        const [ix, iy, iz] = headLocalToWorld(side * 0.056, 0.018, 0.167);
+        m.compose(pos.set(ix, iy, iz), q, s.set(0.95, eyeOpenY, 0.65));
+        irisRef.current?.setMatrixAt(idx2, m);
+
+        const [bx, by, bz] = headLocalToWorld(side * 0.056, 0.056 + pose.face.browLift, 0.158);
+        qTilt.setFromAxisAngle(Z_AXIS, side * pose.face.browTilt);
+        const qBrow = q.clone().multiply(qTilt);
+        m.compose(pos.set(bx, by, bz), qBrow, s.set(1, 1, 0.9));
+        browRef.current?.setMatrixAt(idx2, m);
+        browRef.current?.setColorAt(idx2, c.set(tr.hairColor));
+
+        if (tr.hasGlasses) {
+          const [gx, gy, gz] = headLocalToWorld(side * 0.056, 0.018, 0.174);
+          m.compose(pos.set(gx, gy, gz), q, s.set(1, 0.88, 1));
+          glassesRef.current?.setMatrixAt(idx2, m);
+        } else {
+          hide(glassesRef.current, idx2);
+        }
+      }
+
+      const [mox, moy, moz] = headLocalToWorld(0, -0.068, 0.154);
+      m.compose(pos.set(mox, moy, moz), q, s.set(pose.face.mouthWidth, pose.face.mouthOpen, 0.6));
       mouthRef.current?.setMatrixAt(i, m);
 
-      // 5. Two-joint articulated arms (upper arm + forearm + skin hand) with diverse realistic actions
-      const upperLen = 0.27 * h;
-      const foreLen = 0.25 * h;
-      qYaw.setFromAxisAngle(upAxis, baseYaw);
+      // 5. Two-segment articulated arms (upper arm + clothed/skin forearm + hand)
+      const sleeveColor = tr.outerwear === "jacket" || tr.outerwear === "cloak" ? tr.outerwearColor : tr.outfitColor;
+      const exposesForearm = tr.sleeveStyle === "short" || tr.sleeveStyle === "rolled";
 
-      for (const side of [-1, 1] as const) {
-        const idx2 = i * 2 + (side > 0 ? 1 : 0);
+      for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+        const idx2 = i * 2 + sideIdx;
+        const arm = pose.arms[sideIdx]!;
 
-        // Compute upper-arm Z angle (0 = down, +side*pi = straight up), elbow bend Z, and forward pitch X
-        let upperZ = side * 0.14;
-        let elbowZ = -side * 0.18;
-        let fwdX = 0.08;
+        composeBone(arm.shoulder, arm.elbow, w * 0.92, m, dir, pos, q, s);
+        upperArmRef.current?.setMatrixAt(idx2, m);
+        upperArmRef.current?.setColorAt(idx2, c.set(sleeveColor));
 
-        if (isDancing) {
-          // Graceful opposing phase-lagged dance arms with bent elbows
-          const armWave = Math.sin(dancePhase - 0.45);
-          const liftAmt = side < 0 ? Math.max(0, armWave) : Math.max(0, -armWave);
-          const lowAmt = side < 0 ? Math.max(0, -armWave) : Math.max(0, armWave);
-          upperZ = side * (0.48 + liftAmt * 0.78 - lowAmt * 0.18);
-          elbowZ = side * (0.58 + Math.sin(dancePhase - 1.0) * 0.26);
-          fwdX = 0.28 + liftAmt * 0.18;
-        } else if (energy > 0.05) {
-          if (archetype === 1) {
-            // Rhythmic clapping in front of chest!
-            const clap = Math.abs(Math.sin(tSec * 5.6 + phase));
-            upperZ = side * (0.38 + (1 - energy) * -0.2);
-            elbowZ = -side * (1.15 - clap * 0.42) * energy;
-            fwdX = 0.68 * energy;
-          } else if (archetype === 2 || behavior === "protest") {
-            // Single-arm fist pump (right arm pumping high, left on hip)
-            const pump = Math.sin(tSec * 5.2 + phase) * 0.22;
-            if (side > 0) {
-              upperZ = side * (2.35 + pump) * energy + side * 0.15 * (1 - energy);
-              elbowZ = -side * 0.35 * energy;
-              fwdX = 0.25 * energy;
-            } else {
-              upperZ = side * 0.52;
-              elbowZ = -side * 1.15;
-              fwdX = 0.08;
-            }
-          } else if (archetype === 4) {
-            // Pointing excitedly toward center action + other arm gesturing
-            if (side > 0) {
-              upperZ = side * (1.28 + Math.sin(tSec * 3.5 + phase) * 0.12) * energy;
-              elbowZ = -side * 0.12;
-              fwdX = 0.65 * energy;
-            } else {
-              upperZ = side * (0.55 + Math.sin(tSec * 3.2 + phase) * 0.18);
-              elbowZ = -side * 0.65;
-              fwdX = 0.22;
-            }
-          } else {
-            // Enthusiastic double-arm wave with soft bent elbows
-            const wave = Math.sin(tSec * 4.5 + phase + (side > 0 ? 0 : 1.05)) * 0.26;
-            upperZ = side * (0.16 + energy * (2.22 + wave));
-            elbowZ = -side * (0.28 + Math.cos(tSec * 4.5 + phase) * 0.18) * energy;
-            fwdX = 0.22 * energy;
-          }
-        } else if (isMarching) {
-          const swing = Math.sin(tSec * 5.2 + phase * 0.25) * 0.45 * side;
-          upperZ = side * 0.12;
-          elbowZ = -side * 0.22;
-          fwdX = 0.15 + swing;
+        if (exposesForearm) {
+          hide(forearmClothRef.current, idx2);
+          composeBone(arm.elbow, arm.wrist, w * 0.88, m, dir, pos, q, s);
+          forearmSkinRef.current?.setMatrixAt(idx2, m);
+          forearmSkinRef.current?.setColorAt(idx2, c.set(tr.skinColor));
         } else {
-          // Realistic idle spectator stances (no robotic identical hanging arms!)
-          const idleBreath = Math.sin(tSec * 1.85 + phase) * 0.05;
-          if (archetype === 1) {
-            // Hands on hips
-            upperZ = side * (0.54 + idleBreath);
-            elbowZ = -side * 1.18;
-            fwdX = 0.06;
-          } else if (archetype === 2) {
-            // Folded/crossed arms in front
-            upperZ = side * 0.24;
-            elbowZ = -side * 1.32;
-            fwdX = 0.34;
-          } else if (archetype === 3 && side > 0) {
-            // Curious onlooker pointing slightly forward
-            upperZ = side * (0.82 + idleBreath * 1.4);
-            elbowZ = -side * 0.28;
-            fwdX = 0.48;
-          } else if (archetype === 4 && side > 0) {
-            // Hand raised near chin thinking/watching
-            upperZ = side * 0.32;
-            elbowZ = -side * 1.95;
-            fwdX = 0.42;
-          } else {
-            // Relaxed natural standing arms
-            upperZ = side * (0.16 + idleBreath);
-            elbowZ = -side * 0.2;
-            fwdX = 0.08 + idleBreath;
-          }
+          hide(forearmSkinRef.current, idx2);
+          composeBone(arm.elbow, arm.wrist, w * 0.9, m, dir, pos, q, s);
+          forearmClothRef.current?.setMatrixAt(idx2, m);
+          forearmClothRef.current?.setColorAt(idx2, c.set(shadeHex(sleeveColor, 10)));
         }
 
-        // Shoulder world position
-        const shLocalX = side * (0.215 * widthScale);
-        const shX = x - Math.sin(swayZ) * 0.22 * h + shLocalX * cosB;
-        const shY = shoulderY - 0.03 * h;
-        const shZ = z - shLocalX * sinB;
-
-        // Upper arm vector (starts pointing down [0, -1, 0], rotated by upperZ around Z and fwdX around X)
-        const uLocalX = Math.sin(upperZ);
-        const uLocalY = -Math.cos(upperZ) * Math.cos(fwdX);
-        const uLocalZ = Math.cos(upperZ) * Math.sin(fwdX);
-
-        const uWorldX = uLocalX * cosB + uLocalZ * sinB;
-        const uWorldY = uLocalY;
-        const uWorldZ = -uLocalX * sinB + uLocalZ * cosB;
-
-        const elbowX = shX + uWorldX * upperLen;
-        const elbowY = shY + uWorldY * upperLen;
-        const elbowZPos = shZ + uWorldZ * upperLen;
-
-        qTilt.setFromAxisAngle(zAxis, upperZ);
-        qArm.setFromAxisAngle(xAxis, -fwdX);
-        q.copy(qYaw).multiply(qArm).multiply(qTilt);
-        m.compose(
-          pos.set((shX + elbowX) * 0.5, (shY + elbowY) * 0.5, (shZ + elbowZPos) * 0.5),
-          q,
-          s.set(1, h, 1),
-        );
-        upperArmRef.current?.setMatrixAt(idx2, m);
-        upperArmRef.current?.setColorAt(idx2, c.set(outfitColor));
-
-        // Forearm vector (adds elbowZ bend + slightly more forward reach)
-        const fAngleZ = upperZ + elbowZ;
-        const fAngleX = fwdX + 0.18;
-        const fLocalX = Math.sin(fAngleZ);
-        const fLocalY = -Math.cos(fAngleZ) * Math.cos(fAngleX);
-        const fLocalZ = Math.cos(fAngleZ) * Math.sin(fAngleX);
-
-        const fWorldX = fLocalX * cosB + fLocalZ * sinB;
-        const fWorldY = fLocalY;
-        const fWorldZ = -fLocalX * sinB + fLocalZ * cosB;
-
-        const wristX = elbowX + fWorldX * foreLen;
-        const wristY = elbowY + fWorldY * foreLen;
-        const wristZ = elbowZPos + fWorldZ * foreLen;
-
-        qTilt.setFromAxisAngle(zAxis, fAngleZ);
-        qArm.setFromAxisAngle(xAxis, -fAngleX);
-        q.copy(qYaw).multiply(qArm).multiply(qTilt);
-        m.compose(
-          pos.set((elbowX + wristX) * 0.5, (elbowY + wristY) * 0.5, (elbowZPos + wristZ) * 0.5),
-          q,
-          s.set(1, h, 1),
-        );
-        forearmRef.current?.setMatrixAt(idx2, m);
-        forearmRef.current?.setColorAt(idx2, c.set(shadeHex(outfitColor, 10)));
-
-        // Skin-toned hand at wrist tip
-        m.compose(pos.set(wristX, wristY, wristZ), q, s.set(1, 1, 1));
+        m.compose(pos.set(arm.wrist[0], arm.wrist[1], arm.wrist[2]), q, s.set(0.95, 1.05, 0.88));
         handRef.current?.setMatrixAt(idx2, m);
-        handRef.current?.setColorAt(idx2, c.set(skinColor));
+        handRef.current?.setColorAt(idx2, c.set(tr.skinColor));
+      }
+
+      // 6. Optional handheld crowd prop attached cleanly to right wrist
+      if (tr.heldProp !== "none") {
+        const rw = pose.arms[1].wrist;
+        qYaw.setFromAxisAngle(UP_AXIS, pose.shoulderYaw);
+        if (tr.heldProp === "phone") {
+          hide(propPoleRef.current, i);
+          hide(umbrellaRef.current, i);
+          qPitch.setFromAxisAngle(X_AXIS, -0.22);
+          q.copy(qYaw).multiply(qPitch);
+          m.compose(pos.set(rw[0], rw[1] + 0.06, rw[2]), q, s.set(0.22, 0.44, 0.65));
+          propHeadRef.current?.setMatrixAt(i, m);
+          propHeadRef.current?.setColorAt(i, c.set("#93C5FD"));
+        } else if (tr.heldProp === "umbrella") {
+          m.compose(pos.set(rw[0], rw[1] + 0.34, rw[2]), qYaw, s.set(0.8, 1.05, 0.8));
+          propPoleRef.current?.setMatrixAt(i, m);
+          propPoleRef.current?.setColorAt(i, c.set("#334155"));
+          m.compose(pos.set(rw[0], rw[1] + 0.72, rw[2]), qYaw, s.set(1.0, 1.0, 1.0));
+          umbrellaRef.current?.setMatrixAt(i, m);
+          umbrellaRef.current?.setColorAt(i, c.set(tr.propColor));
+          hide(propHeadRef.current, i);
+        } else if (tr.heldProp === "torch") {
+          m.compose(pos.set(rw[0], rw[1] + 0.22, rw[2]), qYaw, s.set(1.15, 0.68, 1.15));
+          propPoleRef.current?.setMatrixAt(i, m);
+          propPoleRef.current?.setColorAt(i, c.set("#5C3A21"));
+          const flicker = 0.9 + Math.sin(tSec * 14 + tr.phase) * 0.14;
+          m.compose(pos.set(rw[0], rw[1] + 0.48, rw[2]), qYaw, s.set(0.26 * flicker, 0.48 * flicker, 3.5 * flicker));
+          propHeadRef.current?.setMatrixAt(i, m);
+          propHeadRef.current?.setColorAt(i, c.set("#FF9F1C"));
+          hide(umbrellaRef.current, i);
+        } else {
+          // sign or flag
+          const isFlag = tr.heldProp === "flag";
+          m.compose(pos.set(rw[0], rw[1] + 0.34, rw[2]), qYaw, s.set(1, 1.05, 1));
+          propPoleRef.current?.setMatrixAt(i, m);
+          propPoleRef.current?.setColorAt(i, c.set("#785A3A"));
+          const flutter = isFlag ? Math.sin(tSec * 6.5 + tr.phase) * 0.18 : 0;
+          qTilt.setFromAxisAngle(UP_AXIS, pose.shoulderYaw + flutter);
+          const offX = isFlag ? Math.cos(pose.shoulderYaw) * 0.2 : 0;
+          const offZ = isFlag ? -Math.sin(pose.shoulderYaw) * 0.2 : 0;
+          m.compose(
+            pos.set(rw[0] + offX, rw[1] + (isFlag ? 0.56 : 0.62), rw[2] + offZ),
+            qTilt,
+            s.set(isFlag ? 1.0 : 1.18, isFlag ? 0.85 : 0.95, 1),
+          );
+          propHeadRef.current?.setMatrixAt(i, m);
+          propHeadRef.current?.setColorAt(i, c.set(isFlag ? tr.propColor : "#F1ECE1"));
+          hide(umbrellaRef.current, i);
+        }
+      } else {
+        hide(propPoleRef.current, i);
+        hide(propHeadRef.current, i);
+        hide(umbrellaRef.current, i);
       }
     }
 
     for (const ref of [
       shadowRef,
-      legRef,
+      thighRef,
+      calfRef,
       skirtRef,
       shoeRef,
       torsoRef,
+      outerwearRef,
+      panelRef,
+      tieRef,
       beltRef,
       collarRef,
       neckRef,
       headRef,
-      hairRef,
-      longHairRef,
+      noseRef,
+      earRef,
+      hairCapRef,
+      hairCurlyRef,
+      hairBangsRef,
+      hairBackRef,
+      hairPonyRef,
+      mustacheRef,
       beardRef,
       hatCrownRef,
       hatBrimRef,
-      eyeRef,
+      capVisorRef,
+      scleraRef,
+      irisRef,
       browRef,
       mouthRef,
+      glassesRef,
       upperArmRef,
-      forearmRef,
+      forearmClothRef,
+      forearmSkinRef,
       handRef,
+      propPoleRef,
+      propHeadRef,
+      umbrellaRef,
     ]) {
       if (!ref.current) continue;
       ref.current.instanceMatrix.needsUpdate = true;
@@ -563,70 +764,121 @@ const CrowdBlock: React.FC<{ spec: CrowdSpec; tSec: number; cheerS?: number; era
       scale={[CROWD_CHARACTER_SCALE, CROWD_CHARACTER_SCALE, CROWD_CHARACTER_SCALE]}
     >
       <instancedMesh ref={shadowRef} args={[SHADOW_GEO, undefined, n]}>
-        <meshBasicMaterial color="#0F172A" transparent opacity={0.16} depthWrite={false} />
+        <meshBasicMaterial color="#0F172A" transparent opacity={0.18} depthWrite={false} />
       </instancedMesh>
-      <instancedMesh ref={legRef} args={[LEG_GEO, undefined, n * 2]} castShadow receiveShadow>
-        <meshToonMaterial gradientMap={grad} />
+      <instancedMesh ref={thighRef} args={[THIGH_GEO, undefined, n * 2]} castShadow receiveShadow>
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={calfRef} args={[CALF_GEO, undefined, n * 2]} castShadow receiveShadow>
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={skirtRef} args={[SKIRT_GEO, undefined, n]} castShadow receiveShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={shoeRef} args={[SHOE_GEO, undefined, n * 2]} receiveShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="leather" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={torsoRef} args={[TORSO_GEO, undefined, n]} castShadow receiveShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={outerwearRef} args={[OUTERWEAR_GEO, undefined, n]} castShadow receiveShadow>
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={panelRef} args={[PANEL_GEO, undefined, n]} receiveShadow>
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={tieRef} args={[TIE_GEO, undefined, n]}>
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={beltRef} args={[BELT_GEO, undefined, n]}>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="leather" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={collarRef} args={[COLLAR_GEO, undefined, n]}>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={neckRef} args={[NECK_GEO, undefined, n]}>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="skin" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={headRef} args={[HEAD_GEO, undefined, n]} castShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="skin" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
-      <instancedMesh ref={hairRef} args={[HAIR_GEO, undefined, n]} castShadow>
-        <meshToonMaterial gradientMap={grad} />
+      <instancedMesh ref={noseRef} args={[NOSE_GEO, undefined, n]}>
+        <CrowdMaterial kind="skin" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
-      <instancedMesh ref={longHairRef} args={[LONG_HAIR_GEO, undefined, n]} castShadow>
-        <meshToonMaterial gradientMap={grad} />
+      <instancedMesh ref={earRef} args={[EAR_GEO, undefined, n * 2]}>
+        <CrowdMaterial kind="skin" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={hairCapRef} args={[HAIR_CAP_GEO, undefined, n]} castShadow>
+        <CrowdMaterial kind="hair" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={hairCurlyRef} args={[HAIR_CURLY_GEO, undefined, n]} castShadow>
+        <CrowdMaterial kind="hair" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={hairBangsRef} args={[HAIR_BANGS_GEO, undefined, n]}>
+        <CrowdMaterial kind="hair" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={hairBackRef} args={[HAIR_BACK_GEO, undefined, n]} castShadow>
+        <CrowdMaterial kind="hair" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={hairPonyRef} args={[HAIR_PONY_GEO, undefined, n]} castShadow>
+        <CrowdMaterial kind="hair" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={mustacheRef} args={[MUSTACHE_GEO, undefined, n]}>
+        <CrowdMaterial kind="hair" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={beardRef} args={[BEARD_GEO, undefined, n]}>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="hair" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={hatCrownRef} args={[HAT_CROWN_GEO, undefined, n]} castShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={hatBrimRef} args={[HAT_BRIM_GEO, undefined, n]} castShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
-      <instancedMesh ref={eyeRef} args={[EYE_GEO, undefined, n * 2]}>
-        <meshBasicMaterial color="#1D1D1F" />
+      <instancedMesh ref={capVisorRef} args={[CAP_VISOR_GEO, undefined, n]}>
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={scleraRef} args={[EYE_SCLERA_GEO, undefined, n * 2]}>
+        <CrowdMaterial kind="sclera" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={irisRef} args={[EYE_IRIS_GEO, undefined, n * 2]}>
+        <CrowdMaterial kind="iris" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={browRef} args={[BROW_GEO, undefined, n * 2]}>
-        <meshBasicMaterial />
+        <CrowdMaterial kind="hair" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={mouthRef} args={[MOUTH_GEO, undefined, n]}>
-        <meshBasicMaterial color="#5B2A29" />
+        <CrowdMaterial kind="mouth" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={glassesRef} args={[GLASSES_LENS_GEO, undefined, n * 2]}>
+        <CrowdMaterial kind="glasses" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={upperArmRef} args={[UPPER_ARM_GEO, undefined, n * 2]} castShadow>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
-      <instancedMesh ref={forearmRef} args={[FOREARM_GEO, undefined, n * 2]} castShadow>
-        <meshToonMaterial gradientMap={grad} />
+      <instancedMesh ref={forearmClothRef} args={[FOREARM_GEO, undefined, n * 2]} castShadow>
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={forearmSkinRef} args={[FOREARM_GEO, undefined, n * 2]} castShadow>
+        <CrowdMaterial kind="skin" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
       <instancedMesh ref={handRef} args={[HAND_GEO, undefined, n * 2]}>
-        <meshToonMaterial gradientMap={grad} />
+        <CrowdMaterial kind="skin" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={propPoleRef} args={[PROP_POLE_GEO, undefined, n]} castShadow>
+        <CrowdMaterial kind="leather" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={propHeadRef} args={[PROP_HEAD_GEO, undefined, n]} castShadow>
+        <CrowdMaterial kind="propHead" shadingMode={shadingMode} grad={grad} />
+      </instancedMesh>
+      <instancedMesh ref={umbrellaRef} args={[UMBRELLA_CANOPY_GEO, undefined, n]} castShadow>
+        <CrowdMaterial kind="cloth" shadingMode={shadingMode} grad={grad} />
       </instancedMesh>
     </group>
   );
 };
 
-/** Background crowds (stadium, rally, market, audience) as illustrated cel-shaded instanced figures. */
+/** Background crowds (stadium, rally, market, audience) as realistic instanced 3D figures. */
 export const Crowd3D: React.FC<{
   crowds: CrowdSpec[];
   frame: number;
@@ -640,7 +892,7 @@ export const Crowd3D: React.FC<{
         key={i}
         spec={c}
         tSec={frame / Math.max(1, fps)}
-        era={era}
+        {...(era ? { era } : {})}
         {...(c.cheerAtPct !== undefined ? { cheerS: (c.cheerAtPct * Math.max(1, durationFrames - 1)) / Math.max(1, fps) } : {})}
       />
     ))}

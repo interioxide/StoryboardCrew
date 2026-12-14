@@ -67,9 +67,15 @@ describe("2D character clothing finishes, sleeves, and multi-view proportions", 
 
     const boots = footwearHemLayer("boots");
     const shoes = footwearHemLayer("shoes");
+    const sneakers = footwearHemLayer("sneakers");
     expect(boots.tucked).toBe(true);
     expect(boots.shoeZDelta).toBeGreaterThan(shoes.shoeZDelta);
     expect(shoes.tucked).toBe(false);
     expect(shoes.legDrop).toBeGreaterThan(0);
+    // Regression: every footwear style must clear HoseLimb cuff (+0.004) + |OUTLINE_Z| (0.004) to prevent Z-fighting
+    for (const style of ["shoes", "sneakers", "boots", "combat-boots", "greaves", "barefoot", "sandals", "waraji"]) {
+      expect(footwearHemLayer(style).shoeZDelta).toBeGreaterThan(0.008);
+    }
+    expect(sneakers.shoeZDelta).toBe(shoes.shoeZDelta);
   });
 });

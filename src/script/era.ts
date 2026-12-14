@@ -395,6 +395,11 @@ export function checkEraAndTime(source: ScriptJson): string[] {
           errs.push(`scene ${s.id}: scene3d.enclosure.windows "${s3.enclosure.windows}" is anachronistic for "${activeEra}" era (use "tall", "arched", "shuttered", "stained-glass", or "curtained")`);
         }
       }
+      for (const cr of s3.crowd ?? []) {
+        if (cr.props === "phones" && rank < ERA_RANK.modern) {
+          errs.push(`scene ${s.id}: scene3d.crowd props "phones" is anachronistic for "${activeEra}" era (use "none", "auto", "signs", "flags", "umbrellas", or "torches")`);
+        }
+      }
 
       // 2. Props & historical flags check
       for (const p of s3.props) {

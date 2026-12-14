@@ -112,7 +112,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | Set-piece shape | `SET_PIECE_SHAPES` | `remotion/three/SetPieces.tsx` |
 | Furniture or dressing | `DRESSING_KINDS` | `remotion/three/dressing/index.tsx`; its size in `remotion/lib/dressing.ts` |
 | Animal | `ANIMAL_SPECIES`, `ANIMAL_BEHAVIORS` | look in `remotion/three/Animals3D.tsx`, movement in `remotion/lib/animal3d.ts` |
-| Crowd behaviour | `CrowdSchema` | `remotion/three/Crowd3D.tsx` |
+| Crowd behaviour | `CrowdSchema` | traits, kinematics & lookAt in `remotion/lib/crowd3d.ts`, instanced PBR/toon rendering in `remotion/three/Crowd3D.tsx`, era prop check in `src/script/era.ts` |
 | Camera move | `Camera3dSchema` | `camera3dPose` & `blendCameraPoses` in `remotion/lib/camera3d.ts` (curved Bézier swoops, 3-octave angular handheld, `rack-focus`/`hero-reveal`/`dolly-arc-settle`); `dampedTargetPos` & `ACTOR_AWARE_CAMERAS` in `remotion/lib/sceneCamera.ts`; its sound in `src/render/sfx.ts` |
 | World, ground or weather | `EnclosureModuleSchema`, `GroundModuleSchema`, `WeatherModuleSchema` | `remotion/three/Environments.tsx` |
 | Lighting mood & shadows | `lighting` in `Scene3dSchema` | `remotion/lib/lighting.ts` (mood presets, PBR overrides, `shadowFrustumFor`), `remotion/three/Environments.tsx` (mood-aware PMREM IBL & light rig), `remotion/three/PostFx.tsx` (opt-in `GTAOPass`) |
