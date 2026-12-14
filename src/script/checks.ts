@@ -1376,8 +1376,10 @@ export function shoutWarnings(scenes: { id: string; narration: string; character
 export const MAX_THUMBNAIL_CHARS_WARN = 60;
 const GENERIC_THUMBNAIL_RE =
   /^(?:wait,?\s*what|no\s+way|it'?s\s+a\s+lie|nobody\s+knew|the\s+real\s+reason|you\s+won'?t\s+believe|mind\s*blown|shocking\s+truth|did\s+you\s+know|guess\s+why|unbelievable)[?!.\s]*$/i;
+const THUMBNAIL_FILLER_RE =
+  /\b(?:did\s+you\s+know|here'?s\s+why|this\s+is\s+why|the\s+story\s+of|the\s+truth\s+about|ever\s+wondered|you\s+won'?t\s+believe|believe\s+it\s+or\s+not|alam\s+mo\s+ba|ito\s+ang\s+dahilan|ang\s+kwento\s+ng|hindi\s+mo\s+aakalain|totoo\s+pala|grabe\s+'?(?:to|ito))\b/i;
 
-/** Non-blocking thumbnail headline warnings: flags > 60 chars (shrinks font on mobile) and generic topic-blind clichés. */
+/** Non-blocking thumbnail headline warnings: flags > 60 chars (shrinks font on mobile), generic clichés, and throat-clearing filler. */
 export function thumbnailWarnings(raw: unknown): string[] {
   const meta = (raw as { metadata?: { thumbnailText?: unknown } } | null)?.metadata;
   if (!meta || typeof meta.thumbnailText !== "string") return [];
@@ -1385,10 +1387,12 @@ export function thumbnailWarnings(raw: unknown): string[] {
   if (!text) return [];
   const out: string[] = [];
   if (text.length > MAX_THUMBNAIL_CHARS_WARN) {
-    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for 5–10 words, ≤ 60 chars so it stays bold and scannable on phones; see docs/THUMBNAIL_GUIDE.md)`);
+    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for 4–8 tight words, ≤ 60 chars so it stays bold and scannable on phones; see docs/THUMBNAIL_GUIDE.md)`);
   }
   if (GENERIC_THUMBNAIL_RE.test(text)) {
     out.push(`thumbnailText "${text}" is a generic filler cliché — anchor it to a specific contrast, number, or twist from the story (see docs/THUMBNAIL_GUIDE.md)`);
+  } else if (THUMBNAIL_FILLER_RE.test(text)) {
+    out.push(`thumbnailText "${text}" contains throat-clearing filler — cut the lead-in and start directly on the concrete subject, action, or number (see docs/THUMBNAIL_GUIDE.md)`);
   }
   return out;
 }

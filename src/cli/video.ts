@@ -285,7 +285,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const usedAssets = [
       ...(track ? [`assets/music/${track}`] : []),
       ...(script.scenes.some(s => (s.characters?.length ?? 0) > 0) ? ["config/rig.json"] : []),
-      "@fontsource/montserrat",
+      "@fontsource/poppins",
       ".cache/sfx/pop.wav",
     ];
     const ledger = styleBible ? loadLicenseLedger() : [];

@@ -372,7 +372,7 @@ Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in
 
 ### `channels/<id>/style_bible.yaml`: how it looks and sounds
 
-The single source of truth for the house style: canvas, safe zones (where platform buttons cover the frame), camera presets, pacing (a visual change every 1.5–3 s, a re-hook at 40–55 %), captions (Montserrat Black, at most 5 words on screen), audio levels (−14 LUFS), CPU-safety `render_flags` and accessibility limits. The QA gate checks videos against the same file.
+The single source of truth for the house style: canvas, safe zones (where platform buttons cover the frame), camera presets, pacing (a visual change every 1.5–3 s, a re-hook at 40–55 %), captions (Poppins Black, at most 5 words on screen), audio levels (−14 LUFS), CPU-safety `render_flags` and accessibility limits. The QA gate checks videos against the same file.
 
 Related presets live next to it:
 
@@ -680,4 +680,4 @@ docs/                                ARCHITECTURE.md (how the code fits together
 
 ## Licenses
 
-Kokoro (Apache 2.0), whisper.cpp (MIT), FFmpeg (LGPL/GPL), Rhubarb Lip Sync (MIT), Montserrat and Nunito fonts (SIL OFL), React, Three.js, zod and vitest (MIT). **Remotion** has its own license: free for individuals and companies of up to 3 people (which covers a solo channel); bigger companies need a company license. Every other asset you add is tracked in `assets/LICENSES.csv`.
+Kokoro (Apache 2.0), whisper.cpp (MIT), FFmpeg (LGPL/GPL), Rhubarb Lip Sync (MIT), Oswald, Poppins, Montserrat and Nunito fonts (SIL OFL), React, Three.js, zod and vitest (MIT). **Remotion** has its own license: free for individuals and companies of up to 3 people (which covers a solo channel); bigger companies need a company license. Every other asset you add is tracked in `assets/LICENSES.csv`.

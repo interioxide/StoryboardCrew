@@ -86,7 +86,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
   transitions: { default: "quick_dissolve", max_showy: 2, max_emotional: 3 },
   staging: { min_set_items: 8 },
   captions: {
-    font: "Montserrat Black",
+    font: "Poppins Black",
     max_words_on_screen: 5,
     position_y_pct: 0.62,
     stroke_px: 8,

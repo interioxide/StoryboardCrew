@@ -104,7 +104,7 @@ staging:
   min_set_items: 8 # lived-in sets: set pieces + dressing + props + practicals + animals + crowds per scene
 
 captions:
-  font: "Montserrat Black" # Google Fonts, OFL free (@fontsource/montserrat)
+  font: "Poppins Black" # Google Fonts, OFL free (@fontsource/poppins)
   max_words_on_screen: 5
   position_y_pct: 0.62 # mid-screen, strictly above bottom safe zone
   stroke_px: 8

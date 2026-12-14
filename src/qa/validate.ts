@@ -266,7 +266,7 @@ export function evaluateQa(inp: QaInputs): QaReport {
   });
 
   // 8. Licensing
-  const referencedAssets: string[] = ["@fontsource/montserrat", ".cache/sfx/pop.wav"];
+  const referencedAssets: string[] = ["@fontsource/poppins", ".cache/sfx/pop.wav"];
   if (plan.music) referencedAssets.push(`assets/${plan.music.src}`);
   if (script.scenes.some(s => (s.characters?.length ?? 0) > 0)) referencedAssets.push("config/rig.json");
   for (const s of script.scenes) {

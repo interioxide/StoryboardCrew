@@ -51,7 +51,7 @@ export const HeadlineScrim: React.FC<{ band: PlanLayout["headline"]; ink: string
   );
 };
 
-/** Word-by-word captions driven by the channel's style_bible.yaml (channels/<id>/) (Montserrat Black, safe-zoned, *keyword* highlight). */
+/** Word-by-word captions driven by the channel's style_bible.yaml (channels/<id>/) (Poppins Black, safe-zoned, *keyword* highlight). */
 export const Captions: React.FC<{
   scene: ScenePlan;
   style: PlanStyle;

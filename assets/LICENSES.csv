@@ -1,6 +1,8 @@
 file,source_url,license,attribution
 config/rig.json,https://creativecommons.org/publicdomain/zero/1.0/,CC0-1.0,Procedural 2D puppet rig specification (CC0-1.0)
 @fontsource/montserrat,https://fonts.google.com/specimen/Montserrat,OFL-1.1,Montserrat font by Julieta Ulanovsky (SIL OFL 1.1)
+@fontsource/poppins,https://fonts.google.com/specimen/Poppins,OFL-1.1,Poppins font by Indian Type Foundry (SIL OFL 1.1)
+@fontsource/oswald,https://fonts.google.com/specimen/Oswald,OFL-1.1,Oswald font by Vernon Adams (SIL OFL 1.1)
 @fontsource/nunito,https://fonts.google.com/specimen/Nunito,OFL-1.1,Nunito font by Vernon Adams (SIL OFL 1.1)
 .cache/sfx/*,https://ffmpeg.org/,CC0-1.0,Procedural FFmpeg lavfi SFX (public domain / no attribution required)
 world-atlas,https://github.com/topojson/world-atlas,CC0-1.0,Natural Earth world country boundaries via world-atlas (Public Domain / ISC)

@@ -6,8 +6,8 @@ A thumbnail + title pair has **under 1 second** to earn a click, usually at tiny
 
 ## The 6 Golden Rules
 
-1. **5–10 punchy story words, ≤ 60 characters target** (hard validator limit: **≤ 10 words**; `npm run validate` warns above **60 characters** so `remotion/Thumbnail.tsx` keeps the 2–3 balanced lines bold and scannable on phones).
-2. **Never use generic clichés.** Ban topic-blind filler like `"WAIT, WHAT?!"`, `"NO WAY"`, `"IT'S A LIE"`, `"NOBODY KNEW"`, or `"THE REAL REASON"`. Every thumbnail hook must carry **the story's exact concrete action, conflict, contrast, or number** so a viewer immediately sees what the story is about.
+1. **4–8 tight, topic-focused words (≤ 55–60 characters target)** (hard validator limit: **≤ 10 words**; `npm run validate` warns above **60 characters** so `remotion/Thumbnail.tsx` keeps the 2–3 balanced lines bold and scannable on phones). Every word must earn its pixels.
+2. **Zero filler, throat-clearing, or vague pronouns.** Ban both generic clichés (`"WAIT, WHAT?!"`, `"NO WAY"`, `"IT'S A LIE"`, `"NOBODY KNEW"`, `"THE REAL REASON"`, `"GRABE"`) AND throat-clearing lead-ins (`"Did you know…"`, `"Here's why…"`, `"The story of…"`, `"Alam mo ba…"`, `"Ito ang dahilan…"`, `"Hindi mo aakalain…"`). Replace vague pronouns (`"They"`, `"Sila"`, `"This"`, `"Ito"`) with the concrete actor, object, place, or number from the story so a viewer immediately knows what the video is about.
 3. **Open a curiosity gap — don't spoil the payoff.** Neither the title nor the thumbnail should give away the full twist; together they create tension that only watching resolves.
 4. **Front-load the title (first 40–45 characters).** Mobile feeds truncate long titles with `...` — put the strongest hook, conflict, or number at the very start.
 5. **One clear focal moment at Frame 30 (1.0 s).** `remotion/Thumbnail.tsx` snapshots `heroSceneId` at **frame 30 (1.0 s)** in `staticMode` and tightens `WIDE` shots to `MS`. Pick a scene whose key emotion and hero prop are **already visible at 1.0 s** (not hidden behind a late `revealAtPct` or late `atWord` reaction).
@@ -88,7 +88,7 @@ Pull the **exact strange act, turning point, human defiance, or surprising numbe
 
 ## Rendering & Typography (Automatic in `remotion/Thumbnail.tsx`)
 
-- **Typography:** Rendered automatically using the channel's locked display font (`FONT` in `remotion/theme.ts`, bold weight `900`), uppercase, auto-split into 1–3 balanced lines (6+ words and > 30 chars automatically balance across 3 lines).
+- **Typography:** Rendered automatically using **Oswald Bold** (`THUMBNAIL_FONT` in `remotion/theme.ts`, weight `700`), uppercase, auto-split into 1–3 balanced lines (6+ words and > 30 chars automatically balance across 3 lines).
 - **Colors:** Warm off-white (`#F7F4EC`) with thick dark ink stroke (`#1D1D1F`) + drop shadow; the punch word or number is automatically highlighted in bright yellow/gold (`#FFE14D`).
 - **Hero Frame:** Captured from `heroSceneId` at **frame 30 (1.0 s)** with subtle contrast/saturation lift (`contrast(1.09) saturate(1.18)`). `WIDE` shots with characters automatically tighten to `MS`.
 - **Contrast check:** View the rendered `thumbnail.png` in grayscale at ~160 px width. If the headline and focal silhouette don't pop immediately, shorten the text or pick a cleaner `heroSceneId`.
