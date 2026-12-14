@@ -2,7 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import type { Prop3dSpec } from "../../src/script/scriptJson.js";
 import { Inked } from "./Inked";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 
 let cachedBodyShellGeo: THREE.ExtrudeGeometry | null = null;
 /**
@@ -143,41 +143,41 @@ const HeartModel: React.FC<{ color?: string; tSec: number; seed: number; glow?: 
         {/* Main muscular ventricular body (slightly tilted left apex) */}
         <mesh position={[0.04, -0.06, 0]} rotation={[0, 0, -0.26]} scale={[0.92, 1.15, 0.82]} castShadow>
           <sphereGeometry args={[0.52, 18, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={heartCol} emissive={heartCol} emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color={heartCol} emissive={heartCol} emissiveIntensity={emInt} />
         </mesh>
         {/* Lower pointed apex */}
         <mesh position={[0.2, -0.5, 0.02]} rotation={[0, 0, -0.34]} castShadow>
           <coneGeometry args={[0.38, 0.56, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={heartCol} emissive={heartCol} emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color={heartCol} emissive={heartCol} emissiveIntensity={emInt} />
         </mesh>
         {/* Right & Left Atria */}
         <mesh position={[-0.28, 0.24, 0.06]}>
           <sphereGeometry args={[0.26, 12, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#B91C1C" emissive={heartCol} emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color="#B91C1C" emissive={heartCol} emissiveIntensity={emInt} />
         </mesh>
         <mesh position={[0.24, 0.28, -0.04]}>
           <sphereGeometry args={[0.24, 12, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#EF4444" emissive={heartCol} emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color="#EF4444" emissive={heartCol} emissiveIntensity={emInt} />
         </mesh>
         {/* Aortic Arch + 3 superior branches */}
         <mesh geometry={getAortaGeo()}>
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#EF4444" emissive="#EF4444" emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color="#EF4444" emissive="#EF4444" emissiveIntensity={emInt} />
         </mesh>
         {[-0.14, -0.02, 0.1].map((bx, i) => (
           <mesh key={i} position={[bx, 0.96, -0.01]} rotation={[0, 0, -bx * 0.6]}>
             <cylinderGeometry args={[0.036, 0.044, 0.22, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#EF4444" />
+            <SurfaceMaterial kind="tissue" color="#EF4444" />
           </mesh>
         ))}
         {/* Superior Vena Cava (blue deoxygenated blood) */}
         <mesh position={[-0.36, 0.58, -0.02]} rotation={[0, 0, 0.1]}>
           <cylinderGeometry args={[0.095, 0.11, 0.62, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#2563EB" />
+          <SurfaceMaterial kind="tissue" color="#2563EB" />
         </mesh>
         {/* Pulmonary artery curving forward */}
         <mesh position={[0.02, 0.44, 0.22]} rotation={[0.25, 0, 0.62]}>
           <cylinderGeometry args={[0.08, 0.095, 0.54, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#3B82F6" />
+          <SurfaceMaterial kind="tissue" color="#3B82F6" />
         </mesh>
       </Inked>
     </group>
@@ -194,42 +194,42 @@ const LungsModel: React.FC<{ color?: string; tSec: number; seed: number; glow?: 
         {/* Trachea with cartilage rings */}
         <mesh position={[0, 0.62, 0]}>
           <cylinderGeometry args={[0.11, 0.12, 0.72, 12]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FDE2E4" />
+          <SurfaceMaterial kind="tissue" color="#FDE2E4" />
         </mesh>
         {[0.4, 0.54, 0.68, 0.82].map((ry, i) => (
           <mesh key={i} position={[0, ry, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <torusGeometry args={[0.12, 0.024, 6, 14]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FCA5A5" />
+            <SurfaceMaterial kind="tissue" color="#FCA5A5" />
           </mesh>
         ))}
         {/* Primary bronchi */}
         <mesh position={[-0.22, 0.24, 0]} rotation={[0, 0, 0.65]}>
           <cylinderGeometry args={[0.075, 0.085, 0.42, 8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FDE2E4" />
+          <SurfaceMaterial kind="tissue" color="#FDE2E4" />
         </mesh>
         <mesh position={[0.22, 0.24, 0]} rotation={[0, 0, -0.65]}>
           <cylinderGeometry args={[0.075, 0.085, 0.42, 8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FDE2E4" />
+          <SurfaceMaterial kind="tissue" color="#FDE2E4" />
         </mesh>
         {/* Left & Right lung lobes (breathing scale) */}
         <group scale={[breath, 1 + (breath - 1) * 0.5, breath]}>
           {/* Right lung (viewer left) */}
           <mesh position={[-0.48, -0.06, 0]} rotation={[0, 0, 0.12]} scale={[0.78, 1.32, 0.72]} castShadow>
             <sphereGeometry args={[0.48, 16, 14]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={lungCol} emissive={lungCol} emissiveIntensity={emInt} />
+            <SurfaceMaterial kind="tissue" color={lungCol} emissive={lungCol} emissiveIntensity={emInt} />
           </mesh>
           <mesh position={[-0.56, -0.44, 0.02]} rotation={[0, 0, 0.08]} scale={[0.92, 0.58, 0.7]}>
             <sphereGeometry args={[0.42, 14, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F43F5E" emissive={lungCol} emissiveIntensity={emInt} />
+            <SurfaceMaterial kind="tissue" color="#F43F5E" emissive={lungCol} emissiveIntensity={emInt} />
           </mesh>
           {/* Left lung (viewer right, slightly narrower for cardiac notch) */}
           <mesh position={[0.48, -0.06, 0]} rotation={[0, 0, -0.12]} scale={[0.74, 1.3, 0.72]} castShadow>
             <sphereGeometry args={[0.47, 16, 14]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={lungCol} emissive={lungCol} emissiveIntensity={emInt} />
+            <SurfaceMaterial kind="tissue" color={lungCol} emissive={lungCol} emissiveIntensity={emInt} />
           </mesh>
           <mesh position={[0.56, -0.44, 0.02]} rotation={[0, 0, -0.08]} scale={[0.88, 0.56, 0.7]}>
             <sphereGeometry args={[0.4, 14, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F43F5E" emissive={lungCol} emissiveIntensity={emInt} />
+            <SurfaceMaterial kind="tissue" color="#F43F5E" emissive={lungCol} emissiveIntensity={emInt} />
           </mesh>
         </group>
       </Inked>
@@ -254,34 +254,34 @@ const BrainModel: React.FC<{ color?: string; tSec: number; seed: number; glow?: 
         {/* Left & Right Cerebral Hemispheres */}
         <mesh position={[-0.25, 0.14, 0]} scale={[0.86, 0.92, 1.18]} castShadow>
           <sphereGeometry args={[0.46, 16, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={brainCol} emissive={brainCol} emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color={brainCol} emissive={brainCol} emissiveIntensity={emInt} />
         </mesh>
         <mesh position={[0.25, 0.14, 0]} scale={[0.86, 0.92, 1.18]} castShadow>
           <sphereGeometry args={[0.46, 16, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={brainCol} emissive={brainCol} emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color={brainCol} emissive={brainCol} emissiveIntensity={emInt} />
         </mesh>
         {/* Stylized cortical gyri folds */}
         {[-0.32, 0.32].map((hx, side) => (
           <group key={side}>
             <mesh position={[hx, 0.32, 0.14]} rotation={[0.4, side === 0 ? 0.4 : -0.4, 0]}>
               <torusGeometry args={[0.16, 0.065, 8, 14, Math.PI * 1.1]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#F472B6" />
+              <SurfaceMaterial kind="tissue" color="#F472B6" />
             </mesh>
             <mesh position={[hx * 1.1, 0.08, 0.24]} rotation={[0.2, side === 0 ? 0.6 : -0.6, 0.3]}>
               <torusGeometry args={[0.15, 0.06, 8, 14, Math.PI]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#F472B6" />
+              <SurfaceMaterial kind="tissue" color="#F472B6" />
             </mesh>
           </group>
         ))}
         {/* Cerebellum tucked under rear */}
         <mesh position={[0, -0.26, -0.28]} scale={[1.15, 0.72, 0.85]}>
           <sphereGeometry args={[0.28, 12, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#EC4899" />
+          <SurfaceMaterial kind="tissue" color="#EC4899" />
         </mesh>
         {/* Brainstem */}
         <mesh position={[0, -0.52, -0.08]} rotation={[0.2, 0, 0]}>
           <cylinderGeometry args={[0.11, 0.085, 0.48, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FBCFE8" />
+          <SurfaceMaterial kind="tissue" color="#FBCFE8" />
         </mesh>
       </Inked>
       {/* Firing synapse sparks across cortex */}
@@ -310,20 +310,20 @@ const DigestiveModel: React.FC<{ color?: string; tSec: number; seed: number; glo
         {/* Esophagus */}
         <mesh position={[0.04, 0.86, 0]}>
           <cylinderGeometry args={[0.075, 0.085, 0.56, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FDBA74" />
+          <SurfaceMaterial kind="tissue" color="#FDBA74" />
         </mesh>
         {/* Curved J-shaped stomach */}
         <mesh position={[0.24, 0.44, 0.06]} rotation={[0, 0, -0.42]} scale={[1.18, 0.82, 0.78]} castShadow>
           <sphereGeometry args={[0.34, 16, 12]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={stomachCol} emissive={stomachCol} emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color={stomachCol} emissive={stomachCol} emissiveIntensity={emInt} />
         </mesh>
         {/* Small intestine coil */}
         <mesh geometry={getSmallIntestineGeo()}>
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FDBA74" emissive={stomachCol} emissiveIntensity={emInt * 0.6} />
+          <SurfaceMaterial kind="tissue" color="#FDBA74" emissive={stomachCol} emissiveIntensity={emInt * 0.6} />
         </mesh>
         {/* Large intestine / colon frame */}
         <mesh geometry={getColonGeo()}>
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#EA580C" emissive={stomachCol} emissiveIntensity={emInt} />
+          <SurfaceMaterial kind="tissue" color="#EA580C" emissive={stomachCol} emissiveIntensity={emInt} />
         </mesh>
       </Inked>
     </group>

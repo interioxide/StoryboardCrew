@@ -7,8 +7,8 @@ import { useRenderStyle } from "../RenderStyleContext";
 export type V3 = [number, number, number];
 export type KindProps = { color?: string; text?: string; frame?: number; fps?: number };
 
-const Surface: React.FC<{ color: string; kind?: SurfaceMaterialKind; map?: THREE.Texture; emissive?: string }> = ({
-  color, kind = "matte", map, emissive,
+const Surface: React.FC<{ color: string; kind?: SurfaceMaterialKind; map?: THREE.Texture; emissive?: string; flatSign?: boolean }> = ({
+  color, kind = "matte", map, emissive, flatSign = false,
 }) => (
   <SurfaceMaterial
     color={color}
@@ -16,7 +16,7 @@ const Surface: React.FC<{ color: string; kind?: SurfaceMaterialKind; map?: THREE
     map={map}
     emissive={emissive}
     emissiveIntensity={emissive ? 0.8 : undefined}
-    proceduralMaps={!map}
+    proceduralMaps={!flatSign && (!map || kind !== "matte")}
   />
 );
 

@@ -125,7 +125,7 @@ const ComputerWorkstation: React.FC<{ era?: SceneEra }> = ({ era }) => {
       {/* Ergonomic wireless mouse */}
       <mesh position={[0.42, 0.028, 0.22]} scale={[0.9, 0.5, 1.35]} castShadow>
         <sphereGeometry args={[0.052, 10, 8]} />
-        <SurfaceMaterial kind="matte" color="#475569" />
+        <SurfaceMaterial kind="metal" color="#475569" />
       </mesh>
     </group>
   );
@@ -245,7 +245,7 @@ export const Desk3D: React.FC<Desk3DProps> = ({
           </mesh>
           <mesh position={[0.88, 0.28, -0.18]} castShadow receiveShadow>
             <cylinderGeometry args={[0.045, 0.05, 0.28, 8]} />
-            <SurfaceMaterial kind="matte" color="#FFF8E7" />
+            <SurfaceMaterial kind="paper" color="#FFF8E7" />
           </mesh>
           <mesh position={[0.88, 0.47, -0.18]}>
             <sphereGeometry args={[0.052, 8, 8]} />

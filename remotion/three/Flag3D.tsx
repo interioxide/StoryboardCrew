@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { FlagSpec } from "../../src/script/scriptJson.js";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 
 const flagTexCache = new Map<string, THREE.CanvasTexture>();
 
@@ -638,11 +638,11 @@ export const Flag3D: React.FC<{
         {/* Horizontal brass/timber hanging rod */}
         <mesh position={[0, clothH / 2 + 0.06, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.045, 0.045, rodW, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#B48A3E" />
+          <SurfaceMaterial kind="metal" color="#B48A3E" />
         </mesh>
         {/* Flat interior tapestry */}
         <mesh geometry={clothGeo} position={[0, 0, 0]} castShadow>
-          <meshStandardMaterial map={map} roughness={0.85} side={THREE.DoubleSide} />
+          <SurfaceMaterial kind="fabric" color="#FFFFFF" map={map} side={THREE.DoubleSide} />
         </mesh>
       </group>
     );
@@ -653,28 +653,28 @@ export const Flag3D: React.FC<{
       {/* Pedestal base */}
       <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.24, 0.3, 0.24, 12]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
+        <SurfaceMaterial kind="stone" color="#475569" />
       </mesh>
       {/* Tall flagpole */}
       <mesh position={[0, 2.25, 0]} castShadow>
         <cylinderGeometry args={[0.045, 0.055, 4.3, 10]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={isNobori ? "#6B4226" : "#CBD5E1"} />
+        <SurfaceMaterial kind={isNobori ? "wood" : "metal"} color={isNobori ? "#6B4226" : "#CBD5E1"} />
       </mesh>
       {isNobori && (
         /* Horizontal bamboo top crossbar for vertical Sengoku nobori banner */
         <mesh position={[0.4, 4.28, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.03, 0.03, 0.82, 8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#6B4226" />
+          <SurfaceMaterial kind="wood" color="#6B4226" />
         </mesh>
       )}
       {/* Golden finial sphere */}
       <mesh position={[0, 4.46, 0]} castShadow>
         <sphereGeometry args={[0.1, 12, 10]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#F4B942" />
+        <SurfaceMaterial kind="metal" color="#F4B942" />
       </mesh>
       {/* Waving flag cloth */}
       <mesh geometry={clothGeo} position={[0.04, isNobori ? 3.28 : 3.75, 0]} castShadow>
-        <meshStandardMaterial map={map} roughness={0.8} side={THREE.DoubleSide} />
+        <SurfaceMaterial kind="fabric" color="#FFFFFF" map={map} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );

@@ -16,6 +16,7 @@ import { Drum3D } from "./Drum3D";
 import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
 import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
 import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
+import { getBuildingWallTexture, getRoofTexture } from "./textures";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
 import { evaluateSetPiecePartAnimate } from "../lib/setPieceAnim";
@@ -90,7 +91,25 @@ function getProceduralMaterialTex(kind: NonNullable<SetPiecePartSpec["material"]
   if (kind === "fur" || kind === "feather" || kind === "scales") return getOrganicTexture(kind, color);
   if (kind === "tissue") return getTissueTexture(color);
   if (kind === "membrane") return getMembraneTexture(color);
-  if (kind === "matte" || kind === "water" || typeof document === "undefined") return null;
+  if (typeof document === "undefined") return null;
+  if (kind === "roof-tile") return getRoofTexture("tile", color);
+  if (kind === "thatch") return getRoofTexture("thatch", color);
+  if (kind === "brick") return getBuildingWallTexture("brick", color);
+  if (kind === "stucco" || kind === "plaster") return getBuildingWallTexture("stucco", color);
+  if (
+    kind === "matte" ||
+    kind === "water" ||
+    kind === "rock" ||
+    kind === "bark" ||
+    kind === "asphalt" ||
+    kind === "snow" ||
+    kind === "sand" ||
+    kind === "foliage" ||
+    kind === "ceramic" ||
+    kind === "plastic"
+  ) {
+    return null;
+  }
   const key = `${kind}:${color}`;
   const hit = matTexCache.get(key);
   if (hit) return hit;
@@ -110,15 +129,6 @@ function getProceduralMaterialTex(kind: NonNullable<SetPiecePartSpec["material"]
     for (let y = 0; y < size; y += 24) ctx.fillRect(0, y, size, 2);
     ctx.fillStyle = "rgba(255,255,255,0.08)";
     for (let y = 6; y < size; y += 24) ctx.fillRect(0, y, size, 3);
-  } else if (kind === "thatch") {
-    ctx.strokeStyle = "rgba(29,29,31,0.22)";
-    ctx.lineWidth = 2;
-    for (let y = 0; y < size; y += 16) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
-      for (let x = (y % 32) / 2; x < size; x += 12) {
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 4, y + 14); ctx.stroke();
-      }
-    }
   } else if (kind === "stone") {
     ctx.strokeStyle = "rgba(29,29,31,0.18)";
     ctx.lineWidth = 3;
@@ -407,10 +417,9 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     };
     if (matKind === "membrane") {
       return (
-        <meshStandardMaterial
+        <SurfaceMaterial
+          kind="membrane"
           {...common}
-          roughness={0.22}
-          metalness={0.05}
           emissive={anim.emissive ?? part.color}
           emissiveIntensity={anim.emissive ? anim.emissiveIntensity : 0.24}
           depthWrite={false}
@@ -420,15 +429,14 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     }
     if (matKind === "metal" || matKind === "glass" || matKind === "water") {
       return (
-        <meshStandardMaterial
+        <SurfaceMaterial
+          kind={matKind}
           {...common}
-          roughness={matKind === "glass" ? 0.12 : matKind === "water" ? 0.2 : 0.35}
-          metalness={matKind === "metal" ? 0.72 : matKind === "glass" ? 0.1 : 0.05}
           side={isTransparent ? THREE.DoubleSide : THREE.FrontSide}
         />
       );
     }
-    return <SurfaceMaterial kind={matKind} {...common} proceduralMaps={!matTex} />;
+    return <SurfaceMaterial kind={matKind} {...common} proceduralMaps={true} />;
   };
 
   const body = (

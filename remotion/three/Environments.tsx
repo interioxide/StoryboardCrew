@@ -3,12 +3,23 @@ import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import {
+  getBuildingWallTexture,
   getFacadeTexture,
   getGroundTextures,
+  getRoofTexture,
   getSkyGradientTexture,
+  getValleyMistTexture,
   getWallPanelTexture,
   type GroundKind,
 } from "./textures";
+import {
+  buildBoulderData,
+  buildFoliageCanopyData,
+  buildMountainRidgeData,
+  buildPineTierData,
+  type RidgeStyle,
+  type TerrainMeshData,
+} from "../lib/terrain3d";
 import { blendLightMood, moodFor, shadowFrustumFor, type LightMood } from "../lib/lighting";
 import { WATER_LAYOUT_METRICS } from "../lib/worldPlacement";
 import { aerialCommunityLayout, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
@@ -285,7 +296,7 @@ const VesselTunnel3D: React.FC<{
       {/* Main organic vessel lumen wall (BackSide shaded cylinder oriented along Z) */}
       <mesh rotation={[Math.PI / 2, 0, 0]} receiveShadow>
         <cylinderGeometry args={[r, r, 48, 28, 1, true]} />
-        <SurfaceMaterial kind="matte"
+        <SurfaceMaterial kind="tissue"
           color={wallTex ? "#FFFFFF" : wallColor}
           map={wallTex ?? undefined}
           side={THREE.BackSide}
@@ -298,7 +309,7 @@ const VesselTunnel3D: React.FC<{
         return (
           <mesh key={i} position={[0, 0, rz]} scale={[localPulse, localPulse, 1]}>
             <torusGeometry args={[r * 0.965, 0.24, 10, 28]} />
-            <SurfaceMaterial kind="matte" color={trimColor} />
+            <SurfaceMaterial kind="tissue" color={trimColor} />
           </mesh>
         );
       })}
@@ -669,7 +680,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
       <Inked thickness={0.022}>
         {/* Continuous curved, subtly ringed coconut trunk */}
         <mesh geometry={trunk.geo} castShadow receiveShadow>
-          <SurfaceMaterial kind="matte" color="#7D5029" />
+          <SurfaceMaterial kind="bark" color="#7D5029" />
         </mesh>
 
         {/* Crownshaft + 5 coconuts + 9 continuous arching pinnate fronds */}
@@ -677,7 +688,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
           {/* Fibrous crown heart anchoring all fronds seamlessly */}
           <mesh position={[0, 0.02, 0]} scale={[1, 0.9, 1]} castShadow>
             <sphereGeometry args={[0.22, 10, 8]} />
-            <SurfaceMaterial kind="matte" color="#4E381E" />
+            <SurfaceMaterial kind="bark" color="#4E381E" />
           </mesh>
 
           {/* Realistic cluster of 5 coconuts nestled tightly under the fronds */}
@@ -690,7 +701,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
           ].map(([cx, cy, cz, col], ci) => (
             <mesh key={ci} position={[cx as number, cy as number, cz as number]} scale={[0.92, 1.18, 0.92]} castShadow>
               <sphereGeometry args={[0.14, 10, 8]} />
-              <SurfaceMaterial kind="matte" color={col as string} />
+              <SurfaceMaterial kind="bark" color={col as string} />
             </mesh>
           ))}
 
@@ -698,7 +709,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
           {upperFronds.map((a, fi) => (
             <group key={`u-${fi}`} rotation={[0, a, 0]}>
               <mesh geometry={upperFrondGeo} castShadow>
-                <SurfaceMaterial kind="matte" color={fi % 2 === 0 ? "#249944" : "#2EB353"} side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="foliage" color={fi % 2 === 0 ? "#249944" : "#2EB353"} side={THREE.DoubleSide} />
               </mesh>
             </group>
           ))}
@@ -707,7 +718,7 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
           {lowerFronds.map((a, fi) => (
             <group key={`l-${fi}`} position={[0, -0.05, 0]} rotation={[0, a, 0]}>
               <mesh geometry={lowerFrondGeo} castShadow>
-                <SurfaceMaterial kind="matte" color={fi % 2 === 0 ? "#187332" : "#1E843B"} side={THREE.DoubleSide} />
+                <SurfaceMaterial kind="foliage" color={fi % 2 === 0 ? "#187332" : "#1E843B"} side={THREE.DoubleSide} />
               </mesh>
             </group>
           ))}
@@ -717,53 +728,57 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
   );
 };
 
-/** Layered illustrated 3D alpine pine tree for mountain foothills. */
-const PineTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => (
-  <group position={position} scale={[scale, scale, scale]}>
-    <Inked thickness={0.025}>
-      <mesh position={[0, 0.45, 0]} castShadow>
-        <cylinderGeometry args={[0.1, 0.14, 0.9, 8]} />
-        <SurfaceMaterial kind="matte" color="#6B4226" />
-      </mesh>
-      <mesh position={[0, 1.35, 0]} castShadow>
-        <coneGeometry args={[0.82, 1.45, 7]} />
-        <SurfaceMaterial kind="matte" color="#14532D" />
-      </mesh>
-      <mesh position={[0, 2.05, 0]} castShadow>
-        <coneGeometry args={[0.66, 1.25, 7]} />
-        <SurfaceMaterial kind="matte" color="#166534" />
-      </mesh>
-      <mesh position={[0, 2.68, 0]} castShadow>
-        <coneGeometry args={[0.46, 1.0, 7]} />
-        <SurfaceMaterial kind="matte" color="#1E824C" />
-      </mesh>
-    </Inked>
-  </group>
-);
+/** Layered sculpted 3D alpine pine tree with bark trunk and scalloped evergreen bough tiers. */
+const PineTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => {
+  const tier1 = useMemo(() => toBufferGeometry("pine-t1", () => buildPineTierData({ radius: 0.88, height: 1.45, baseHex: "#14532D", tipHex: "#247A43", seed: 11 })), []);
+  const tier2 = useMemo(() => toBufferGeometry("pine-t2", () => buildPineTierData({ radius: 0.7, height: 1.25, baseHex: "#166534", tipHex: "#2B8A4E", seed: 23 })), []);
+  const tier3 = useMemo(() => toBufferGeometry("pine-t3", () => buildPineTierData({ radius: 0.5, height: 1.0, baseHex: "#1E824C", tipHex: "#3AA364", seed: 37 })), []);
+  return (
+    <group position={position} scale={[scale, scale, scale]}>
+      <Inked thickness={0.025}>
+        <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.1, 0.16, 0.92, 10]} />
+          <SurfaceMaterial kind="bark" color="#6B4226" />
+        </mesh>
+        <mesh geometry={tier1} position={[0, 1.35, 0]} castShadow receiveShadow>
+          <SurfaceMaterial kind="foliage" color="#FFFFFF" vertexColors />
+        </mesh>
+        <mesh geometry={tier2} position={[0, 2.05, 0]} castShadow receiveShadow>
+          <SurfaceMaterial kind="foliage" color="#FFFFFF" vertexColors />
+        </mesh>
+        <mesh geometry={tier3} position={[0, 2.68, 0]} castShadow receiveShadow>
+          <SurfaceMaterial kind="foliage" color="#FFFFFF" vertexColors />
+        </mesh>
+      </Inked>
+    </group>
+  );
+};
 
-/** Broadleaf deciduous tree for temperate outdoor scenes. */
-const DeciduousTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => (
-  <group position={position} scale={[scale, scale, scale]}>
-    <Inked thickness={0.025}>
-      <mesh position={[0, 0.85, 0]} castShadow>
-        <cylinderGeometry args={[0.14, 0.22, 1.7, 8]} />
-        <SurfaceMaterial kind="matte" color="#6B4423" />
-      </mesh>
-      <mesh position={[0, 2.25, 0]} scale={[1.15, 0.95, 1.0]} castShadow>
-        <dodecahedronGeometry args={[0.92, 1]} />
-        <SurfaceMaterial kind="matte" color="#2D6A4F" />
-      </mesh>
-      <mesh position={[-0.58, 1.95, 0.22]} scale={[0.9, 0.82, 0.85]} castShadow>
-        <dodecahedronGeometry args={[0.68, 1]} />
-        <SurfaceMaterial kind="matte" color="#40916C" />
-      </mesh>
-      <mesh position={[0.56, 2.05, -0.18]} scale={[0.88, 0.85, 0.88]} castShadow>
-        <dodecahedronGeometry args={[0.7, 1]} />
-        <SurfaceMaterial kind="matte" color="#52B788" />
-      </mesh>
-    </Inked>
-  </group>
-);
+/** Broadleaf deciduous tree with bark trunk and noise-displaced vertex-AO foliage clusters. */
+const DeciduousTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => {
+  const crownMain = useMemo(() => toBufferGeometry("decid-main", () => buildFoliageCanopyData({ radius: 0.94, baseHex: "#2D6A4F", tipHex: "#52B788", shadowHex: "#153828", seed: 17 })), []);
+  const crownLeft = useMemo(() => toBufferGeometry("decid-left", () => buildFoliageCanopyData({ radius: 0.7, baseHex: "#3B8662", tipHex: "#65C48D", shadowHex: "#1B4732", seed: 29 })), []);
+  const crownRight = useMemo(() => toBufferGeometry("decid-right", () => buildFoliageCanopyData({ radius: 0.72, baseHex: "#40916C", tipHex: "#74C69D", shadowHex: "#1E4D36", seed: 43 })), []);
+  return (
+    <group position={position} scale={[scale, scale, scale]}>
+      <Inked thickness={0.025}>
+        <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.14, 0.24, 1.72, 10]} />
+          <SurfaceMaterial kind="bark" color="#6B4423" />
+        </mesh>
+        <mesh geometry={crownMain} position={[0, 2.28, 0]} scale={[1.15, 0.96, 1.0]} castShadow receiveShadow>
+          <SurfaceMaterial kind="foliage" color="#FFFFFF" vertexColors />
+        </mesh>
+        <mesh geometry={crownLeft} position={[-0.58, 1.98, 0.22]} scale={[0.92, 0.84, 0.88]} castShadow receiveShadow>
+          <SurfaceMaterial kind="foliage" color="#FFFFFF" vertexColors />
+        </mesh>
+        <mesh geometry={crownRight} position={[0.56, 2.08, -0.18]} scale={[0.9, 0.86, 0.9]} castShadow receiveShadow>
+          <SurfaceMaterial kind="foliage" color="#FFFFFF" vertexColors />
+        </mesh>
+      </Inked>
+    </group>
+  );
+};
 
 /** Illustrated saguaro cactus for arid / desert scenes. */
 const Cactus3D: React.FC<{ position: [number, number, number]; scale?: number; rotY?: number }> = ({
@@ -776,221 +791,376 @@ const Cactus3D: React.FC<{ position: [number, number, number]; scale?: number; r
       {/* Main trunk + rounded cap */}
       <mesh position={[0, 1.15, 0]} castShadow>
         <cylinderGeometry args={[0.17, 0.2, 2.3, 8]} />
-        <SurfaceMaterial kind="matte" color="#3D7A4D" />
+        <SurfaceMaterial kind="foliage" color="#3D7A4D" />
       </mesh>
       <mesh position={[0, 2.3, 0]} castShadow>
         <sphereGeometry args={[0.17, 8, 6]} />
-        <SurfaceMaterial kind="matte" color="#478C59" />
+        <SurfaceMaterial kind="foliage" color="#478C59" />
       </mesh>
       {/* Left arm */}
       <mesh position={[-0.3, 1.15, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
         <cylinderGeometry args={[0.11, 0.12, 0.42, 7]} />
-        <SurfaceMaterial kind="matte" color="#3D7A4D" />
+        <SurfaceMaterial kind="foliage" color="#3D7A4D" />
       </mesh>
       <mesh position={[-0.48, 1.52, 0]} castShadow>
         <cylinderGeometry args={[0.11, 0.12, 0.78, 7]} />
-        <SurfaceMaterial kind="matte" color="#3D7A4D" />
+        <SurfaceMaterial kind="foliage" color="#3D7A4D" />
       </mesh>
       <mesh position={[-0.48, 1.91, 0]} castShadow>
         <sphereGeometry args={[0.11, 7, 6]} />
-        <SurfaceMaterial kind="matte" color="#478C59" />
+        <SurfaceMaterial kind="foliage" color="#478C59" />
       </mesh>
       {/* Right arm */}
       <mesh position={[0.28, 1.42, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
         <cylinderGeometry args={[0.1, 0.11, 0.36, 7]} />
-        <SurfaceMaterial kind="matte" color="#3D7A4D" />
+        <SurfaceMaterial kind="foliage" color="#3D7A4D" />
       </mesh>
       <mesh position={[0.44, 1.72, 0]} castShadow>
         <cylinderGeometry args={[0.1, 0.11, 0.62, 7]} />
-        <SurfaceMaterial kind="matte" color="#3D7A4D" />
+        <SurfaceMaterial kind="foliage" color="#3D7A4D" />
       </mesh>
       <mesh position={[0.44, 2.03, 0]} castShadow>
         <sphereGeometry args={[0.1, 7, 6]} />
-        <SurfaceMaterial kind="matte" color="#478C59" />
+        <SurfaceMaterial kind="foliage" color="#478C59" />
       </mesh>
     </Inked>
   </group>
 );
 
-/** Illustrated 3D mountain range: regional silhouettes (forested rounded ridges for temperate/tropical, flat mesas for arid, snow-capped alpine peaks for pine/default). */
-const MountainRange3D: React.FC<{ flora?: string }> = ({ flora }) => {
-  if (flora === "temperate" || flora === "tropical") {
-    const farCol = flora === "tropical" ? "#4F7A68" : "#5A7670";
-    const midCol = flora === "tropical" ? "#3E6B52" : "#4A6B5D";
-    const nearCol = flora === "tropical" ? "#2F5B42" : "#3B5C4E";
-    return (
-      <group>
-        {/* Far misty forested ridges */}
-        <group position={[0, 0, -23]}>
-          {[
-            [-13, 7.2, 7.8, -2],
-            [-4.5, 9.0, 9.2, -3],
-            [4.8, 8.4, 8.6, -2.5],
-            [13.5, 7.6, 8.0, -2],
-          ].map(([mx, mh, mw, mz], i) => (
-            <mesh key={`fr-${i}`} position={[mx!, 0, mz!]} scale={[mw!, mh!, mw! * 0.55]}>
-              <sphereGeometry args={[1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-              <SurfaceMaterial kind="matte" color={i % 2 === 0 ? farCol : "#63807A"} />
-            </mesh>
-          ))}
-        </group>
-        {/* Mid-ground rounded green Korean/tropical mountain slopes */}
-        <group position={[0, 0, -15]}>
-          {[
-            [-8.4, 6.2, 6.8, -1.2],
-            [0.2, 7.8, 7.6, -2.4],
-            [8.6, 6.6, 7.0, -1.4],
-          ].map(([mx, mh, mw, mz], i) => (
-            <mesh key={`mr-${i}`} position={[mx!, 0, mz!]} scale={[mw!, mh!, mw! * 0.52]}>
-              <sphereGeometry args={[1, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-              <SurfaceMaterial kind="matte" color={i === 1 ? nearCol : midCol} />
-            </mesh>
-          ))}
-        </group>
-      </group>
-    );
-  }
-  return (
-  <group>
-    {/* 1. Far misty atmospheric ridge for horizon depth */}
-    <group position={[0, 0, -24]}>
-      {[
-        [-14, 9.5, -2, "#64748B"],
-        [-6.5, 11.2, -3, "#6E8199"],
-        [2.5, 10.6, -2.5, "#64748B"],
-        [10.5, 11.8, -3, "#6E8199"],
-        [16.5, 8.8, -1.5, "#64748B"],
-      ].map(([mx, mh, mz, col], i) => (
-        <group key={i} position={[mx as number, 0, mz as number]}>
-          <mesh position={[0, (mh as number) / 2, 0]} rotation={[0, i * 0.6, 0]}>
-            <coneGeometry args={[(mh as number) * 0.68, mh as number, 6]} />
-            <SurfaceMaterial kind="matte" color={col as string} />
-          </mesh>
-          <mesh position={[0, (mh as number) * 0.84, 0]} rotation={[0, i * 0.6, 0]}>
-            <coneGeometry args={[(mh as number) * 0.22, (mh as number) * 0.32, 6]} />
-            <SurfaceMaterial kind="matte" color="#E2E8F0" />
-          </mesh>
-        </group>
-      ))}
-    </group>
+const terrainGeoCache = new Map<string, THREE.BufferGeometry>();
 
-    {/* 2. Hero sculpted snow-capped alpine peaks with craggy flanking shoulders */}
-    <group position={[0, 0, -15]}>
-      {[
-        { x: -7.8, h: 9.2, z: -1.6, base: "#475569", ridge: "#5B6B82", rot: 0.35 },
-        { x: 0.2, h: 12.6, z: -3.2, base: "#3E4C63", ridge: "#54657E", rot: 0.15 },
-        { x: 8.2, h: 9.8, z: -1.8, base: "#475569", ridge: "#5B6B82", rot: -0.4 },
-      ].map((m, i) => (
-        <group key={i} position={[m.x, 0, m.z]}>
-          <Inked thickness={0.055}>
-            {/* Primary summit peak */}
-            <mesh position={[0, m.h / 2, 0]} rotation={[0, m.rot, 0]} castShadow receiveShadow>
-              <coneGeometry args={[m.h * 0.56, m.h, 6]} />
-              <SurfaceMaterial kind="matte" color={m.base} />
+function toBufferGeometry(cacheKey: string, build: () => TerrainMeshData): THREE.BufferGeometry {
+  const hit = terrainGeoCache.get(cacheKey);
+  if (hit) return hit;
+  const data = build();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(data.normals, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(data.colors, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(data.uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
+  terrainGeoCache.set(cacheKey, geo);
+  return geo;
+}
+
+/** Sculpted 3D mountain range built from noise-displaced heightfield ridges, slope/elevation vertex shading, and valley mist. */
+const MountainRange3D: React.FC<{ flora?: string; fogColor?: string; frame?: number }> = ({
+  flora,
+  fogColor = "#B8C8D8",
+  frame = 0,
+}) => {
+  const style: RidgeStyle =
+    flora === "tropical"
+      ? "tropical"
+      : flora === "temperate"
+        ? "temperate"
+        : flora === "arid"
+          ? "arid"
+          : "alpine";
+
+  const farGeo = useMemo(
+    () =>
+      toBufferGeometry(`mtn-far:${style}:${fogColor}`, () =>
+        buildMountainRidgeData({
+          width: 48,
+          depth: 11,
+          maxHeight: style === "alpine" ? 13.5 : 9.8,
+          segsX: 44,
+          segsZ: 12,
+          seed: 31,
+          style,
+          hazeAmount: 0.42,
+          hazeColor: fogColor,
+        }),
+      ),
+    [style, fogColor],
+  );
+
+  const heroGeo = useMemo(
+    () =>
+      toBufferGeometry(`mtn-hero:${style}:${fogColor}`, () =>
+        buildMountainRidgeData({
+          width: 38,
+          depth: 9.5,
+          maxHeight: style === "alpine" ? 12.2 : 8.2,
+          segsX: 48,
+          segsZ: 14,
+          seed: 17,
+          style,
+          hazeAmount: 0.12,
+          hazeColor: fogColor,
+        }),
+      ),
+    [style, fogColor],
+  );
+
+  const foothillGeo = useMemo(
+    () =>
+      toBufferGeometry(`mtn-foot:${style}:${fogColor}`, () =>
+        buildMountainRidgeData({
+          width: 32,
+          depth: 7.2,
+          maxHeight: style === "arid" ? 3.2 : 3.6,
+          segsX: 36,
+          segsZ: 10,
+          seed: 53,
+          style: style === "arid" ? "arid" : style === "tropical" ? "tropical" : "temperate",
+          hazeAmount: 0.04,
+          hazeColor: fogColor,
+        }),
+      ),
+    [style, fogColor],
+  );
+
+  const mistTex = useMemo(() => getValleyMistTexture(fogColor), [fogColor]);
+  const mistDrift = Math.sin(frame * 0.008) * 1.4;
+  const surfaceKind = style === "temperate" || style === "tropical" ? "foliage" : "rock";
+
+  return (
+    <group>
+      {/* 1. Far misty atmospheric ridge band */}
+      <mesh geometry={farGeo} position={[0, 0, -25.5]}>
+        <SurfaceMaterial kind={surfaceKind} color="#FFFFFF" vertexColors normalScale={0.45} />
+      </mesh>
+
+      {/* 2. Mid-valley translucent atmospheric mist ribbon */}
+      <mesh position={[mistDrift, 2.8, -20.5]}>
+        <planeGeometry args={[42, 5.2]} />
+        <meshBasicMaterial map={mistTex} transparent opacity={0.48} depthWrite={false} />
+      </mesh>
+
+      {/* 3. Hero sculpted mountain ridge with slope/elevation vertex shading & rock relief */}
+      <mesh geometry={heroGeo} position={[0, 0, -16.8]} receiveShadow>
+        <SurfaceMaterial kind={surfaceKind} color="#FFFFFF" vertexColors normalScale={0.78} />
+      </mesh>
+
+      {/* 4. Low valley mist ribbon separating peaks from foreground foothills */}
+      <mesh position={[-mistDrift * 0.8, 1.85, -13.2]}>
+        <planeGeometry args={[36, 3.6]} />
+        <meshBasicMaterial map={mistTex} transparent opacity={0.34} depthWrite={false} />
+      </mesh>
+
+      {/* 5. Rolling foothills anchoring the range into the valley */}
+      <mesh geometry={foothillGeo} position={[0, -0.08, -11.4]} receiveShadow>
+        <SurfaceMaterial kind={style === "arid" ? "rock" : "foliage"} color="#FFFFFF" vertexColors normalScale={0.5} />
+      </mesh>
+
+      {/* 6. Regional evergreen pines & foreground alpine boulders framing valley edges */}
+      {style === "alpine" && (
+        <>
+          {[
+            [-6.4, 0, -7.8, 1.18],
+            [-5.1, 0, -6.2, 0.92],
+            [-7.6, 0, -9.2, 1.32],
+            [-3.8, 0, -8.8, 0.85],
+            [4.2, 0, -8.6, 0.9],
+            [5.4, 0, -6.4, 1.05],
+            [6.8, 0, -8.0, 1.24],
+            [7.9, 0, -9.5, 1.12],
+          ].map(([tx, ty, tz, sc], i) => (
+            <PineTree3D key={i} position={[tx!, ty!, tz!]} scale={sc!} />
+          ))}
+          <Inked thickness={0.03}>
+            <mesh
+              geometry={toBufferGeometry("mtn-boulder-a", () => buildBoulderData({ radius: 0.68, rockHex: "#64748B", mossHex: "#3E6B47", seed: 19 }))}
+              position={[-4.6, 0.3, -2.4]}
+              scale={[1.1, 0.72, 0.88]}
+              rotation={[0.08, 0.5, 0]}
+              castShadow
+              receiveShadow
+            >
+              <SurfaceMaterial kind="rock" color="#FFFFFF" vertexColors />
             </mesh>
-            {/* Left & right craggy shoulder ridges so silhouette is organic, never a plain cone */}
-            <mesh position={[-m.h * 0.28, m.h * 0.31, 0.7]} rotation={[0, m.rot + 0.7, 0.12]} castShadow>
-              <coneGeometry args={[m.h * 0.34, m.h * 0.64, 5]} />
-              <SurfaceMaterial kind="matte" color={m.ridge} />
-            </mesh>
-            <mesh position={[m.h * 0.26, m.h * 0.27, 0.9]} rotation={[0, m.rot - 0.8, -0.14]} castShadow>
-              <coneGeometry args={[m.h * 0.32, m.h * 0.56, 5]} />
-              <SurfaceMaterial kind="matte" color={m.base} />
-            </mesh>
-            {/* Sculpted snowcap + secondary snow drift */}
-            <mesh position={[0, m.h * 0.82, 0]} rotation={[0, m.rot, 0]}>
-              <coneGeometry args={[m.h * 0.22, m.h * 0.38, 6]} />
-              <SurfaceMaterial kind="matte" color="#F8FAFC" />
-            </mesh>
-            <mesh position={[-m.h * 0.12, m.h * 0.68, 0.45]} rotation={[0, m.rot + 0.5, 0.16]}>
-              <coneGeometry args={[m.h * 0.11, m.h * 0.2, 5]} />
-              <SurfaceMaterial kind="matte" color="#DBEAFE" />
+            <mesh
+              geometry={toBufferGeometry("mtn-boulder-b", () => buildBoulderData({ radius: 0.62, rockHex: "#5B6B82", mossHex: "#3A6444", seed: 47 }))}
+              position={[4.8, 0.26, -2.8]}
+              scale={[1.0, 0.64, 0.9]}
+              rotation={[-0.08, -0.4, 0.08]}
+              castShadow
+              receiveShadow
+            >
+              <SurfaceMaterial kind="rock" color="#FFFFFF" vertexColors />
             </mesh>
           </Inked>
-        </group>
-      ))}
+        </>
+      )}
     </group>
-
-    {/* 3. Rolling emerald foothills anchoring the mountain range to the valley */}
-    <group position={[0, -0.8, -11]}>
-      {[
-        [-8.5, 0, 0, 5.2, 2.6, "#2F6642"],
-        [-2.2, 0, -0.8, 5.8, 2.2, "#3E7B52"],
-        [4.2, 0, -0.4, 5.4, 2.5, "#2F6642"],
-        [9.6, 0, 0.2, 4.8, 2.3, "#3E7B52"],
-      ].map(([hx, hy, hz, rx, ry, col], i) => (
-        <mesh key={i} position={[hx as number, hy as number, hz as number]} scale={[rx as number, ry as number, 2.8]} receiveShadow>
-          <sphereGeometry args={[1, 16, 12]} />
-          <SurfaceMaterial kind="matte" color={col as string} />
-        </mesh>
-      ))}
-    </group>
-
-    {/* 4. Evergreen pine clusters & rocky boulders framing left/right valley edges */}
-    {[
-      [-6.4, 0, -7.8, 1.18],
-      [-5.1, 0, -6.2, 0.92],
-      [-7.6, 0, -9.2, 1.32],
-      [-3.8, 0, -8.8, 0.85],
-      [4.2, 0, -8.6, 0.9],
-      [5.4, 0, -6.4, 1.05],
-      [6.8, 0, -8.0, 1.24],
-      [7.9, 0, -9.5, 1.12],
-    ].map(([tx, ty, tz, sc], i) => (
-      <PineTree3D key={i} position={[tx!, ty!, tz!]} scale={sc!} />
-    ))}
-
-    {/* Foreground alpine boulders on outer edges (keeps center stage clear) */}
-    <Inked thickness={0.03}>
-      <mesh position={[-4.6, 0.32, -2.4]} scale={[1.1, 0.65, 0.85]} rotation={[0.1, 0.5, 0]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.62, 0]} />
-        <SurfaceMaterial kind="matte" color="#64748B" />
-      </mesh>
-      <mesh position={[4.8, 0.28, -2.8]} scale={[1.0, 0.58, 0.9]} rotation={[-0.1, -0.4, 0.1]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.56, 0]} />
-        <SurfaceMaterial kind="matte" color="#5B6B82" />
-      </mesh>
-    </Inked>
-  </group>
   );
 };
 
-/** Realistic procedural residential house with foundation plinth, overhanging eaves, framed windows, porch awning, and doorway. */
+/** Mood-lit sculpted flat-bottomed cumulus cloud cluster (reacts to key/fill lighting; un-inked in PBR mode). */
+const cloudPuffGeoCache = new Map<string, THREE.BufferGeometry>();
+
+function getCloudPuffGeo(topHex: string, bottomHex: string): THREE.BufferGeometry {
+  const key = `${topHex}:${bottomHex}`;
+  const hit = cloudPuffGeoCache.get(key);
+  if (hit) return hit;
+  const geo = new THREE.SphereGeometry(1, 14, 10);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const cols = new Float32Array(pos.count * 3);
+  const topCol = new THREE.Color(topHex);
+  const botCol = new THREE.Color(bottomHex);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    // Slightly flatten bottom hemisphere for realistic cumulus cloud base
+    if (y < 0) pos.setY(i, y * 0.58);
+    const t = Math.max(0, Math.min(1, (y + 0.65) / 1.55));
+    tmp.copy(botCol).lerp(topCol, t * t * (3 - 2 * t));
+    cols[i * 3] = tmp.r;
+    cols[i * 3 + 1] = tmp.g;
+    cols[i * 3 + 2] = tmp.b;
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  cloudPuffGeoCache.set(key, geo);
+  return geo;
+}
+
+const CLOUD_PUFFS: Array<[number, number, number, number, number, number]> = [
+  [0.0, 0.28, 0.0, 1.25, 0.96, 0.92],
+  [-0.95, 0.06, 0.12, 0.94, 0.72, 0.78],
+  [0.98, 0.1, -0.08, 0.98, 0.76, 0.8],
+  [-1.72, -0.14, 0.04, 0.68, 0.52, 0.64],
+  [1.76, -0.12, 0.06, 0.72, 0.54, 0.66],
+  [-0.45, 0.58, -0.14, 0.78, 0.66, 0.68],
+  [0.52, 0.52, 0.14, 0.74, 0.62, 0.68],
+  [-0.12, -0.08, 0.42, 0.88, 0.58, 0.62],
+  [0.34, -0.06, -0.38, 0.84, 0.56, 0.62],
+];
+
+const CumulusCloud3D: React.FC<{
+  position: [number, number, number];
+  scale?: [number, number, number];
+  topColor: string;
+  bottomColor: string;
+  opacity?: number;
+}> = ({ position, scale = [1.2, 0.72, 0.8], topColor, bottomColor, opacity = 0.92 }) => {
+  const { shadingMode } = useRenderStyle();
+  const puffGeo = useMemo(() => getCloudPuffGeo(topColor, bottomColor), [topColor, bottomColor]);
+  const body = (
+    <group position={position} scale={scale}>
+      {CLOUD_PUFFS.map(([px, py, pz, sx, sy, sz], idx) => (
+        <mesh key={idx} geometry={puffGeo} position={[px, py, pz]} scale={[sx, sy, sz]}>
+          {shadingMode === "pbr" ? (
+            <meshStandardMaterial
+              vertexColors
+              roughness={0.96}
+              metalness={0}
+              envMapIntensity={0.35}
+              transparent={opacity < 0.99}
+              opacity={opacity}
+            />
+          ) : (
+            <meshBasicMaterial vertexColors transparent opacity={opacity * 0.9} />
+          )}
+        </mesh>
+      ))}
+    </group>
+  );
+  return shadingMode === "pbr" ? body : <Inked thickness={0.04} creases={false}>{body}</Inked>;
+};
+
+const houseRoofCache = new Map<string, THREE.ExtrudeGeometry>();
+
+/** Cached pitched gable roof geometry (base at y = 0, peak at y = h, centered on X/Z). */
+function getPitchedGableRoofGeo(w: number, h: number, d: number): THREE.ExtrudeGeometry {
+  const key = `${w.toFixed(2)}:${h.toFixed(2)}:${d.toFixed(2)}`;
+  const hit = houseRoofCache.get(key);
+  if (hit) return hit;
+  const hw = w / 2;
+  const s = new THREE.Shape();
+  s.moveTo(-hw, 0);
+  s.lineTo(0, h);
+  s.lineTo(hw, 0);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+  geo.translate(0, 0, -d / 2);
+  houseRoofCache.set(key, geo);
+  return geo;
+}
+
+/** Recessed exterior architectural window with frame, reflective PBR glass, cross muntins, sill, and mood-reactive interior glow. */
+const Window3D: React.FC<{
+  position: [number, number, number];
+  width?: number;
+  height?: number;
+  lit: boolean;
+  frameColor?: string;
+}> = ({ position, width = 0.56, height = 0.52, lit, frameColor = "#334155" }) => (
+  <group position={position}>
+    <InkBox size={[width, height, 0.08]} position={[0, 0, 0]} color={frameColor} kind="wood" castShadow={false} />
+    {/* Dark interior recess or warm lit room backing */}
+    <mesh position={[0, 0, 0.036]}>
+      <planeGeometry args={[width - 0.1, height - 0.1]} />
+      {lit ? (
+        <meshStandardMaterial color="#FDE68A" emissive="#F59E0B" emissiveIntensity={0.85} roughness={0.6} />
+      ) : (
+        <meshStandardMaterial color="#182230" roughness={0.9} />
+      )}
+    </mesh>
+    {/* Reflective outer glass pane */}
+    <mesh position={[0, 0, 0.044]}>
+      <planeGeometry args={[width - 0.1, height - 0.1]} />
+      <SurfaceMaterial
+        kind="glass"
+        color={lit ? "#FEF3C7" : "#93C5FD"}
+        transparent
+        opacity={lit ? 0.34 : 0.48}
+        proceduralMaps={false}
+      />
+    </mesh>
+    {/* Cross muntins */}
+    <mesh position={[0, 0, 0.048]}>
+      <boxGeometry args={[width - 0.08, 0.028, 0.014]} />
+      <SurfaceMaterial kind="wood" color={frameColor} proceduralMaps={false} />
+    </mesh>
+    <mesh position={[0, 0, 0.048]}>
+      <boxGeometry args={[0.028, height - 0.08, 0.014]} />
+      <SurfaceMaterial kind="wood" color={frameColor} proceduralMaps={false} />
+    </mesh>
+    {/* Sunlit stone window sill */}
+    <InkBox size={[width + 0.08, 0.07, 0.14]} position={[0, -height / 2 - 0.02, 0.04]} color="#CBD5E1" kind="stone" castShadow={false} />
+  </group>
+);
+
+/** Realistic procedural residential house with stone foundation, stucco walls, tiled pitched gable roof, reflective windows, porch awning, and doorway. */
 const DetailedHouse3D: React.FC<{
   b: AerialBuilding;
-  winCol: string;
-}> = ({ b, winCol }) => {
-  const roofH = Math.max(0.85, b.w * 0.36);
+  isNight: boolean;
+}> = ({ b, isNight }) => {
+  const roofH = Math.max(0.85, b.w * 0.38);
   const cast = !b.isOuterRing;
+  const roofGeo = useMemo(() => getPitchedGableRoofGeo(b.w + 0.44, roofH, b.d + 0.42), [b.w, roofH, b.d]);
+  const wallTex = useMemo(() => getBuildingWallTexture("stucco", b.wallColor), [b.wallColor]);
+  const roofTex = useMemo(() => getRoofTexture("tile", b.roofColor), [b.roofColor]);
   return (
     <group position={[b.x, 0, b.z]} rotation={[0, b.rotY, 0]}>
-      {/* Concrete foundation plinth */}
-      <InkBox size={[b.w + 0.16, 0.22, b.d + 0.16]} position={[0, 0.11, 0]} color="#64748B" castShadow={false} />
-      {/* Main plastered/painted house body */}
-      <InkBox size={[b.w, b.h, b.d]} position={[0, 0.22 + b.h / 2, 0]} color={b.wallColor} castShadow={cast} />
+      {/* Stone foundation plinth */}
+      <InkBox size={[b.w + 0.16, 0.22, b.d + 0.16]} position={[0, 0.11, 0]} color="#64748B" kind="stone" castShadow={false} />
+      {/* Main textured plastered/stucco house body */}
+      <InkBox size={[b.w, b.h, b.d]} position={[0, 0.22 + b.h / 2, 0]} color={b.wallColor} map={wallTex} kind="stucco" castShadow={cast} />
       {/* Overhanging roof eave soffit board */}
-      <InkBox size={[b.w + 0.38, 0.12, b.d + 0.38]} position={[0, 0.22 + b.h + 0.04, 0]} color="#334155" castShadow={false} />
-      {/* Pitched overhanging roof */}
+      <InkBox size={[b.w + 0.44, 0.1, b.d + 0.42]} position={[0, 0.22 + b.h + 0.03, 0]} color="#334155" kind="wood" castShadow={false} />
+      {/* Pitched gabled roof with procedural tile texture + ridge beam */}
       <Inked>
-        <mesh position={[0, 0.22 + b.h + roofH / 2 + 0.06, 0]} rotation={[0, Math.PI / 4, 0]} castShadow={cast}>
-          <coneGeometry args={[Math.max(b.w, b.d) * 0.84, roofH, 4]} />
-          <SurfaceMaterial kind="matte" color={b.roofColor} />
+        <mesh geometry={roofGeo} position={[0, 0.22 + b.h + 0.06, 0]} castShadow={cast} receiveShadow>
+          <SurfaceMaterial kind="roof-tile" color={b.roofColor} map={roofTex} />
         </mesh>
       </Inked>
-      {/* Front entry doorway + porch awning + concrete doorstep */}
-      <InkBox size={[0.56, 1.02, 0.08]} position={[0, 0.22 + 0.51, b.d / 2 + 0.04]} color="#4A372B" castShadow={false} />
-      <InkBox size={[0.88, 0.1, 0.42]} position={[0, 0.22 + 1.12, b.d / 2 + 0.2]} rotation={[0.2, 0, 0]} color={b.roofColor} castShadow={false} />
-      <InkBox size={[0.78, 0.12, 0.34]} position={[0, 0.06, b.d / 2 + 0.17]} color="#94A3B8" castShadow={false} />
-      {/* Framed left & right front windows with sunlit sills */}
+      <InkBox size={[0.14, 0.12, b.d + 0.46]} position={[0, 0.22 + b.h + roofH + 0.06, 0]} color="#475569" kind="stone" castShadow={false} />
+      {/* Front entry wooden doorway + porch awning + concrete doorstep */}
+      <InkBox size={[0.56, 1.02, 0.08]} position={[0, 0.22 + 0.51, b.d / 2 + 0.04]} color="#5C3A21" kind="wood" castShadow={false} />
+      <InkBox size={[0.88, 0.1, 0.42]} position={[0, 0.22 + 1.12, b.d / 2 + 0.2]} rotation={[0.2, 0, 0]} color={b.roofColor} kind="roof-tile" castShadow={false} />
+      <InkBox size={[0.78, 0.12, 0.34]} position={[0, 0.06, b.d / 2 + 0.17]} color="#94A3B8" kind="stone" castShadow={false} />
+      {/* Framed left & right recessed reflective front windows */}
       {([-1, 1] as const).map(side => (
-        <group key={side} position={[side * b.w * 0.3, 0.22 + Math.min(b.h * 0.62, 1.35), b.d / 2 + 0.04]}>
-          <InkBox size={[0.56, 0.52, 0.07]} position={[0, 0, 0]} color="#334155" castShadow={false} />
-          <mesh position={[0, 0, 0.042]}>
-            <planeGeometry args={[0.46, 0.42]} />
-            <meshBasicMaterial color={winCol} />
-          </mesh>
-          <InkBox size={[0.64, 0.07, 0.14]} position={[0, -0.28, 0.04]} color="#CBD5E1" castShadow={false} />
-        </group>
+        <Window3D
+          key={side}
+          position={[side * b.w * 0.3, 0.22 + Math.min(b.h * 0.62, 1.35), b.d / 2 + 0.04]}
+          lit={isNight}
+        />
       ))}
     </group>
   );
@@ -1019,7 +1189,7 @@ const DetailedCityBlock3D: React.FC<{
       {b.rooftop === "tank" && (
         <mesh position={[-b.w * 0.18, b.h + 0.62, -b.d * 0.1]} castShadow={false}>
           <cylinderGeometry args={[0.38, 0.38, 0.72, 10]} />
-          <SurfaceMaterial kind="matte" color="#94A3B8" />
+          <SurfaceMaterial kind="metal" color="#94A3B8" />
         </mesh>
       )}
       {b.rooftop === "penthouse" && (
@@ -1098,23 +1268,27 @@ const AerialCommunity3D: React.FC<{
         {!hasFrontWater && bushes.map(([bx, bz, sc, col], i) => (
           <group key={`wb${i}`} position={[bx, 0, bz]} scale={[sc, sc * 0.72, sc]}>
             <Inked>
-              <mesh position={[0, 0.42, 0]} scale={[1.25, 0.78, 1.05]}>
-                <dodecahedronGeometry args={[0.68, 1]} />
-                <SurfaceMaterial kind="matte" color={col} />
+              <mesh
+                geometry={toBufferGeometry(`wbush:${col}`, () => buildFoliageCanopyData({ radius: 0.7, baseHex: col, tipHex: "#57A659", shadowHex: "#173D1D", seed: 15 }))}
+                position={[0, 0.42, 0]}
+                scale={[1.25, 0.78, 1.05]}
+                receiveShadow
+              >
+                <SurfaceMaterial kind="foliage" color="#FFFFFF" vertexColors />
               </mesh>
             </Inked>
-            <mesh position={[0.42, 0.30, 0.18]} scale={[0.95, 0.72, 0.9]}>
-              <dodecahedronGeometry args={[0.46, 0]} />
-              <SurfaceMaterial kind="matte" color="#458F48" />
-            </mesh>
           </group>
         ))}
         {!hasFrontWater && boulders.map(([rx, rz, sc], i) => (
           <group key={`wr${i}`} position={[rx, 0, rz]} rotation={[0, i * 1.1, 0]} scale={[sc, sc * 0.65, sc]}>
             <Inked>
-              <mesh position={[0, 0.34, 0]} scale={[1.2, 0.75, 0.95]}>
-                <dodecahedronGeometry args={[0.58, 0]} />
-                <SurfaceMaterial kind="matte" color={i % 2 === 0 ? "#6C7268" : "#5D655B"} />
+              <mesh
+                geometry={toBufferGeometry(`wrock:${i % 2}`, () => buildBoulderData({ radius: 0.62, rockHex: i % 2 === 0 ? "#6C7268" : "#5D655B", mossHex: "#3C6E3B", seed: 23 + (i % 2) * 19 }))}
+                position={[0, 0.34, 0]}
+                scale={[1.2, 0.78, 0.95]}
+                receiveShadow
+              >
+                <SurfaceMaterial kind="rock" color="#FFFFFF" vertexColors />
               </mesh>
             </Inked>
           </group>
@@ -1126,7 +1300,7 @@ const AerialCommunity3D: React.FC<{
               <Inked>
                 <mesh>
                   <cylinderGeometry args={[0.16, 0.20, 2.2, 8]} />
-                  <SurfaceMaterial kind="matte" color="#5C4430" />
+                  <SurfaceMaterial kind="bark" color="#5C4430" />
                 </mesh>
               </Inked>
             </group>
@@ -1134,7 +1308,7 @@ const AerialCommunity3D: React.FC<{
               <Inked>
                 <mesh>
                   <cylinderGeometry args={[0.14, 0.18, 1.9, 8]} />
-                  <SurfaceMaterial kind="matte" color="#4F3B2A" />
+                  <SurfaceMaterial kind="bark" color="#4F3B2A" />
                 </mesh>
               </Inked>
             </group>
@@ -1164,7 +1338,7 @@ const AerialCommunity3D: React.FC<{
         {/* Packed-earth village community footpaths (full ground span so drone shots never show cutoffs) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -7.8]} receiveShadow>
           <planeGeometry args={[96, 1.8]} />
-          <SurfaceMaterial kind="matte" color="#A88254" />
+          <SurfaceMaterial kind="rock" color="#A88254" />
         </mesh>
         {huts.map(([hx, hz, rotY, sc], i) => {
           const wallC = i % 2 === 0 ? "#C49E68" : "#B58E58";
@@ -1172,14 +1346,13 @@ const AerialCommunity3D: React.FC<{
           return (
             <group key={i} position={[hx, 0, hz]} rotation={[0, rotY, 0]} scale={[sc, sc, sc]}>
               {[-0.85, 0.85].map((sx, si) => (
-                <InkBox key={si} size={[0.14, 0.95, 0.14]} position={[sx, 0.48, 0.65]} color="#5C3D28" castShadow={false} />
+                <InkBox key={si} size={[0.14, 0.95, 0.14]} position={[sx, 0.48, 0.65]} color="#5C3D28" kind="wood" castShadow={false} />
               ))}
-              <InkBox size={[2.2, 1.55, 1.8]} position={[0, 1.72, 0]} color={wallC} castShadow={false} />
-              <InkBox size={[0.52, 0.9, 0.08]} position={[0, 1.4, 0.92]} color="#3E2A1A" castShadow={false} />
+              <InkBox size={[2.2, 1.55, 1.8]} position={[0, 1.72, 0]} color={wallC} map={getBuildingWallTexture("bamboo", wallC)} kind="wood" castShadow={false} />
+              <InkBox size={[0.52, 0.9, 0.08]} position={[0, 1.4, 0.92]} color="#3E2A1A" kind="wood" castShadow={false} />
               <Inked>
-                <mesh position={[0, 3.15, 0]} rotation={[0, Math.PI / 4, 0]}>
-                  <coneGeometry args={[2.05, 1.55, 4]} />
-                  <SurfaceMaterial kind="matte" color={roofC} />
+                <mesh geometry={getPitchedGableRoofGeo(2.65, 1.5, 2.25)} position={[0, 2.48, 0]}>
+                  <SurfaceMaterial kind="thatch" color={roofC} map={getRoofTexture("thatch", roofC)} />
                 </mesh>
               </Inked>
             </group>
@@ -1217,28 +1390,30 @@ const AerialCommunity3D: React.FC<{
         {/* Colonial cobblestone cross-avenues (full ground span so drone shots never show cutoffs) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -9.0]} receiveShadow>
           <planeGeometry args={[96, 2.6]} />
-          <SurfaceMaterial kind="matte" color="#847B70" />
+          <SurfaceMaterial kind="stone" color="#847B70" />
         </mesh>
         {([-6.4, 6.4] as const).map((rx, i) => (
           <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.014, 0]} receiveShadow>
             <planeGeometry args={[2.2, 96]} />
-            <SurfaceMaterial kind="matte" color="#847B70" />
+            <SurfaceMaterial kind="stone" color="#847B70" />
           </mesh>
         ))}
         {/* Flanking colonial bahay na bato / stucco town houses */}
-        {blocks.map(([bx, bz, bw, bh, stoneC, woodC], i) => (
-          <group key={i} position={[bx, 0, bz]}>
-            <InkBox size={[bw, bh * 0.48, 2.4]} position={[0, bh * 0.24, 0]} color={stoneC} castShadow={false} />
-            <InkBox size={[bw + 0.24, bh * 0.52, 2.65]} position={[0, bh * 0.74, 0]} color={woodC} castShadow={false} />
-            <InkBox size={[bw * 0.72, 0.75, 0.08]} position={[0, bh * 0.76, 1.35]} color="#EFE6D5" castShadow={false} />
-            <Inked>
-              <mesh position={[0, bh + 0.65, 0]} rotation={[0, Math.PI / 4, 0]}>
-                <coneGeometry args={[bw * 0.82, 1.35, 4]} />
-                <SurfaceMaterial kind="matte" color={i % 2 === 0 ? "#A44A36" : "#8F3D2B"} />
-              </mesh>
-            </Inked>
-          </group>
-        ))}
+        {blocks.map(([bx, bz, bw, bh, stoneC, woodC], i) => {
+          const roofC = i % 2 === 0 ? "#A44A36" : "#8F3D2B";
+          return (
+            <group key={i} position={[bx, 0, bz]}>
+              <InkBox size={[bw, bh * 0.48, 2.4]} position={[0, bh * 0.24, 0]} color={stoneC} map={getBuildingWallTexture("stucco", stoneC)} kind="stone" castShadow={false} />
+              <InkBox size={[bw + 0.24, bh * 0.52, 2.65]} position={[0, bh * 0.74, 0]} color={woodC} map={getBuildingWallTexture("siding", woodC)} kind="wood" castShadow={false} />
+              <InkBox size={[bw * 0.72, 0.75, 0.08]} position={[0, bh * 0.76, 1.35]} color="#EFE6D5" kind="glass" castShadow={false} />
+              <Inked>
+                <mesh geometry={getPitchedGableRoofGeo(bw + 0.52, 1.35, 3.0)} position={[0, bh, 0]}>
+                  <SurfaceMaterial kind="roof-tile" color={roofC} map={getRoofTexture("tile", roofC)} />
+                </mesh>
+              </Inked>
+            </group>
+          );
+        })}
         {/* Historic pueblo church belfry silhouette on far left */}
         <group position={[-11.2, 0, -14.5]}>
           <InkBox size={[2.6, 6.4, 2.6]} position={[0, 3.2, 0]} color="#D8C7A8" castShadow={false} />
@@ -1248,7 +1423,7 @@ const AerialCommunity3D: React.FC<{
           <Inked>
             <mesh position={[0, 8.26, 0]}>
               <sphereGeometry args={[1.08, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-              <SurfaceMaterial kind="matte" color="#A44A36" />
+              <SurfaceMaterial kind="roof-tile" color="#A44A36" />
             </mesh>
           </Inked>
         </group>
@@ -1275,7 +1450,7 @@ const AerialCommunity3D: React.FC<{
         <group key={`rd-${ri}`} position={rd.axis === "x" ? [rd.centerOffset ?? 0, 0.015, rd.pos] : [rd.pos, 0.014, rd.centerOffset ?? 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={rd.axis === "x" ? [rd.span, rd.width] : [rd.width, rd.span]} />
-            <SurfaceMaterial kind="matte" color={communityMode === "urban" ? "#3D444E" : "#474E57"} />
+            <SurfaceMaterial kind="asphalt" color={communityMode === "urban" ? "#3D444E" : "#474E57"} />
           </mesh>
           {rd.dashed && rd.axis === "x" && Array.from({ length: dashCount }, (_, i) => -(rd.span / 2 - 4) + i * 3.6).map((dx, di) => (
             <mesh key={di} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.006, 0]}>
@@ -1287,11 +1462,11 @@ const AerialCommunity3D: React.FC<{
             <>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rd.width / 2 + 0.35, 0.004, 0]} receiveShadow>
                 <planeGeometry args={[0.7, rd.span]} />
-                <SurfaceMaterial kind="matte" color="#B8BFC7" />
+                <SurfaceMaterial kind="stone" color="#B8BFC7" />
               </mesh>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-(rd.width / 2 + 0.35), 0.004, 0]} receiveShadow>
                 <planeGeometry args={[0.7, rd.span]} />
-                <SurfaceMaterial kind="matte" color="#B8BFC7" />
+                <SurfaceMaterial kind="stone" color="#B8BFC7" />
               </mesh>
             </>
           )}
@@ -1300,7 +1475,7 @@ const AerialCommunity3D: React.FC<{
       {/* Multi-ring community houses or commercial/civic city blocks */}
       {plan.buildings.map((b, i) =>
         communityMode === "provincial" ? (
-          <DetailedHouse3D key={`b-${i}`} b={b} winCol={winCol} />
+          <DetailedHouse3D key={`b-${i}`} b={b} isNight={isNight} />
         ) : (
           <DetailedCityBlock3D key={`b-${i}`} b={b} facade={i % 2 === 0 ? cityFacadeA : cityFacadeB} winCol={winCol} />
         ),
@@ -1528,47 +1703,76 @@ export const Environment3D: React.FC<{
             />
             <SurfaceMaterial
               color={groundColor}
-              kind={groundKind === "wood" ? "wood" : groundKind === "cobble" || groundKind === "asphalt" ? "stone" : groundKind === "grass" ? "foliage" : "matte"}
+              kind={
+                groundKind === "wood"
+                  ? "wood"
+                  : groundKind === "cobble"
+                    ? "stone"
+                    : groundKind === "asphalt"
+                      ? "asphalt"
+                      : groundKind === "sand" || groundKind === "seabed"
+                        ? "sand"
+                        : groundKind === "grass"
+                          ? "foliage"
+                          : groundKind === "dirt"
+                            ? "rock"
+                            : "matte"
+              }
               map={groundTex.map}
-              bumpMap={groundTex.bumpMap ?? undefined}
+              normalMap={groundTex.normalMap ?? undefined}
+              normalScale={groundKind === "wood" || groundKind === "cobble" ? 0.65 : groundKind === "asphalt" ? 0.55 : 0.45}
+              bumpMap={groundTex.normalMap ? undefined : (groundTex.bumpMap ?? undefined)}
               bumpScale={bumpScale}
+              roughnessMap={groundTex.roughnessMap ?? undefined}
               proceduralMaps={false}
             />
           </mesh>
-          {/* Optional non-tiled city road strip (horizon-continuous dashed yellow centerline + white shoulders + concrete curbs) */}
-          {isOutdoor && groundSpec?.road && (
-            <group position={[0, 0.012, -1.9]}>
-              {/* Dark charcoal road surface */}
-              <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                <planeGeometry args={[ROAD_HORIZON_SPAN, 4.0]} />
-                <SurfaceMaterial color="#363B44" kind="stone" />
-              </mesh>
-              {/* Single dashed golden-yellow centerline across the full horizon span */}
-              {Array.from({ length: Math.floor((ROAD_HORIZON_SPAN - 4) / 2.0) }, (_, i) => -(ROAD_HORIZON_SPAN / 2 - 2) + i * 2.0).map((dx, i) => (
-                <mesh key={`rd-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.008, 0]}>
-                  <planeGeometry args={[1.0, 0.12]} />
-                  <meshBasicMaterial color="#FACC15" />
+          {/* Optional non-tiled city road strip (horizon-continuous weathered asphalt + dashed yellow centerline + concrete curbs) */}
+          {isOutdoor && groundSpec?.road && (() => {
+            const roadTex = getGroundTextures("asphalt", "#363B44", [ROAD_HORIZON_SPAN, 4.0]);
+            return (
+              <group position={[0, 0.012, -1.9]}>
+                {/* Weathered charcoal asphalt road surface with normal & roughness relief */}
+                <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+                  <planeGeometry args={[ROAD_HORIZON_SPAN, 4.0]} />
+                  <SurfaceMaterial
+                    color="#363B44"
+                    kind="asphalt"
+                    map={roadTex.map}
+                    normalMap={roadTex.normalMap ?? undefined}
+                    normalScale={0.55}
+                    roughnessMap={roadTex.roughnessMap ?? undefined}
+                    proceduralMaps={false}
+                  />
                 </mesh>
-              ))}
-              {/* White shoulder lines */}
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.72]}>
-                <planeGeometry args={[ROAD_HORIZON_SPAN, 0.08]} />
-                <meshBasicMaterial color="#F8FAFC" />
-              </mesh>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -1.72]}>
-                <planeGeometry args={[ROAD_HORIZON_SPAN, 0.08]} />
-                <meshBasicMaterial color="#F8FAFC" />
-              </mesh>
-              {/* Raised concrete sidewalk curbs flanking front & back */}
-              <InkBox size={[ROAD_HORIZON_SPAN, 0.14, 0.28]} position={[0, 0.06, 2.12]} color="#CBD5E1" castShadow={false} />
-              <InkBox size={[ROAD_HORIZON_SPAN, 0.14, 0.28]} position={[0, 0.06, -2.12]} color="#CBD5E1" castShadow={false} />
-            </group>
-          )}
+                {/* Single dashed golden-yellow centerline across the full horizon span */}
+                {Array.from({ length: Math.floor((ROAD_HORIZON_SPAN - 4) / 2.0) }, (_, i) => -(ROAD_HORIZON_SPAN / 2 - 2) + i * 2.0).map((dx, i) => (
+                  <mesh key={`rd-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[dx, 0.008, 0]}>
+                    <planeGeometry args={[1.0, 0.12]} />
+                    <meshBasicMaterial color="#FACC15" />
+                  </mesh>
+                ))}
+                {/* White shoulder lines */}
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.72]}>
+                  <planeGeometry args={[ROAD_HORIZON_SPAN, 0.08]} />
+                  <meshBasicMaterial color="#F8FAFC" />
+                </mesh>
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -1.72]}>
+                  <planeGeometry args={[ROAD_HORIZON_SPAN, 0.08]} />
+                  <meshBasicMaterial color="#F8FAFC" />
+                </mesh>
+                {/* Raised textured concrete sidewalk curbs flanking front & back */}
+                <InkBox size={[ROAD_HORIZON_SPAN, 0.14, 0.28]} position={[0, 0.06, 2.12]} color="#CBD5E1" kind="stone" castShadow={false} />
+                <InkBox size={[ROAD_HORIZON_SPAN, 0.14, 0.28]} position={[0, 0.06, -2.12]} color="#CBD5E1" kind="stone" castShadow={false} />
+              </group>
+            );
+          })()}
           {waterLayout === "ocean-front" && (
             <group>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, WATER_LAYOUT_METRICS["ocean-front"].shoreZ]} receiveShadow>
-                <planeGeometry args={[96, 1.2]} />
-                <SurfaceMaterial kind="matte" color={groundAccent} />
+              {/* Wet darkened coastal sand / stone shore apron */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.008, WATER_LAYOUT_METRICS["ocean-front"].shoreZ]} receiveShadow>
+                <planeGeometry args={[96, 1.8]} />
+                <SurfaceMaterial kind="sand" color={groundAccent} roughness={0.42} />
               </mesh>
               <group position={[0, 0, 28]}>
                 <Water3D
@@ -1576,6 +1780,7 @@ export const Environment3D: React.FC<{
                   shallowColor={shallowWater}
                   deepColor={deepWater}
                   frame={frame}
+                  mode="ocean"
                   amp={water?.waveAmp ?? 0.05}
                   foamZ={-23.2}
                   foamWidth={64}
@@ -1585,13 +1790,40 @@ export const Environment3D: React.FC<{
           )}
           {waterLayout === "river-bank" && (
             <group>
-              <InkBox size={[96, 0.36, 0.5]} position={[0, -0.14, WATER_LAYOUT_METRICS["river-bank"].shoreZ]} color={groundAccent} castShadow={false} />
+              {/* Sloped natural river embankment with earth/grass slope, river stones, and swaying reeds */}
+              <mesh
+                rotation={[-0.42, 0, 0]}
+                position={[0, -0.22, WATER_LAYOUT_METRICS["river-bank"].shoreZ + 0.18]}
+                receiveShadow
+              >
+                <planeGeometry args={[96, 1.35]} />
+                <SurfaceMaterial kind="rock" color={groundAccent} />
+              </mesh>
+              {[-6.2, -4.1, -1.8, 0.9, 3.2, 5.6, -8.5, 8.2].map((rx, ri) => (
+                <group key={`rb-s-${ri}`} position={[rx, -0.14, WATER_LAYOUT_METRICS["river-bank"].shoreZ + 0.12 + (ri % 3) * 0.08]}>
+                  <mesh scale={[0.42 + (ri % 3) * 0.12, 0.22, 0.32]} rotation={[0, ri * 0.9, 0]} receiveShadow>
+                    <dodecahedronGeometry args={[0.45, 1]} />
+                    <SurfaceMaterial kind="rock" color={ri % 2 === 0 ? "#6B7280" : "#5B6470"} />
+                  </mesh>
+                  {ri % 2 === 0 && (
+                    <group position={[0.32, 0.08, -0.18]} rotation={[0, ri * 0.5, Math.sin(frame * 0.04 + ri) * 0.08]}>
+                      {[-0.08, 0, 0.09].map((dx, di) => (
+                        <mesh key={di} position={[dx, 0.26, di * 0.04]} rotation={[0, 0, (di - 1) * 0.16]}>
+                          <cylinderGeometry args={[0.012, 0.025, 0.56 + di * 0.08, 5]} />
+                          <SurfaceMaterial kind="foliage" color={di === 1 ? "#3F7D3E" : "#2D6A35"} />
+                        </mesh>
+                      ))}
+                    </group>
+                  )}
+                </group>
+              ))}
               <group position={[0, 0, 28]}>
                 <Water3D
                   baseY={WATER_LAYOUT_METRICS["river-bank"].waterY}
                   shallowColor={shallowWater}
                   deepColor={deepWater}
                   frame={frame}
+                  mode="river"
                   amp={water?.waveAmp ?? 0.045}
                   foamZ={-23.0}
                   foamWidth={64}
@@ -1602,8 +1834,8 @@ export const Environment3D: React.FC<{
           {waterLayout === "horizon" && (
             <group>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, WATER_LAYOUT_METRICS.horizon.shoreZ]} receiveShadow>
-                <planeGeometry args={[96, 0.9]} />
-                <SurfaceMaterial kind="matte" color={groundAccent} />
+                <planeGeometry args={[96, 1.3]} />
+                <SurfaceMaterial kind="sand" color={groundAccent} roughness={0.48} />
               </mesh>
               <group position={[0, 0, -34]}>
                 <Water3D
@@ -1611,6 +1843,7 @@ export const Environment3D: React.FC<{
                   shallowColor={shallowWater}
                   deepColor={deepWater}
                   frame={frame}
+                  mode="ocean"
                   amp={water?.waveAmp ?? 0.04}
                   foamZ={25.8}
                   foamWidth={64}
@@ -1621,18 +1854,25 @@ export const Environment3D: React.FC<{
         </>
       )}
 
-      {/* Outdoor Sky & Clouds (suppressed in groundless microscopic fluid/vessel scenes) */}
+      {/* Outdoor Sky & Sculpted Mood-Lit Clouds (suppressed in groundless microscopic fluid/vessel scenes) */}
       {isOutdoor && !isMicro && <CelestialSky lighting={lighting} frame={frame} />}
       {isOutdoor && !isMicro && (
-        <group position={[-9 + cloudDrift, 10.2, -18]}>
-          {[-7, 1.5, 9.5].map((cx, i) => (
-            <group key={i} position={[cx, (i % 2) * 0.8, -i * 2]} scale={[1.25, 0.58, 0.7]}>
-              <Inked thickness={0.05} creases={false}>
-                <mesh><sphereGeometry args={[1.2, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.82} /></mesh>
-                <mesh position={[1.15, -0.18, 0]}><sphereGeometry args={[0.92, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.78} /></mesh>
-                <mesh position={[-1.08, -0.22, 0]}><sphereGeometry args={[0.88, 12, 10]} /><meshBasicMaterial color={mood.cloudTint} transparent opacity={0.78} /></mesh>
-              </Inked>
-            </group>
+        <group position={[-9 + cloudDrift, 10.4, -19]}>
+          {[
+            { x: -8.5, y: 0.4, z: -2.0, s: [1.35, 0.72, 0.85] as [number, number, number], op: 0.92 },
+            { x: 0.8, y: 1.15, z: -4.2, s: [1.55, 0.78, 0.9] as [number, number, number], op: 0.88 },
+            { x: 9.8, y: 0.25, z: -2.6, s: [1.25, 0.68, 0.8] as [number, number, number], op: 0.9 },
+            { x: -3.2, y: 2.1, z: -8.5, s: [1.8, 0.62, 0.75] as [number, number, number], op: 0.68 },
+            { x: 6.4, y: 2.35, z: -9.4, s: [1.65, 0.58, 0.72] as [number, number, number], op: 0.64 },
+          ].map((cl, i) => (
+            <CumulusCloud3D
+              key={i}
+              position={[cl.x, cl.y, cl.z]}
+              scale={cl.s}
+              topColor={mood.cloudTint}
+              bottomColor={lighting === "night" || lighting === "noir" ? "#1E293B" : lighting === "golden" ? "#9A7A8C" : mood.fill}
+              opacity={cl.op}
+            />
           ))}
         </group>
       )}
@@ -1712,7 +1952,7 @@ export const Environment3D: React.FC<{
                   <InkBox size={[0.85, 0.42, 0.85]} position={[0, 0.21, 0]} color={wallTrim} />
                   <mesh position={[0, 3.8, 0]} castShadow receiveShadow>
                     <cylinderGeometry args={[0.28, 0.34, 6.8, 12]} />
-                    <SurfaceMaterial kind="matte" color={wallBase} />
+                    <SurfaceMaterial kind="stone" color={wallBase} />
                   </mesh>
                   <InkBox size={[0.9, 0.38, 0.9]} position={[0, 7.25, 0]} color={wallTrim} />
                 </group>
@@ -1720,7 +1960,7 @@ export const Environment3D: React.FC<{
               {enclosure.archStyle === "roman" && [-6.0, -3.0, 0, 3.0, 6.0].map((ax, i) => (
                 <mesh key={i} position={[ax, 6.2, 0.48]}>
                   <torusGeometry args={[1.5, 0.22, 8, 16, Math.PI]} />
-                  <SurfaceMaterial kind="matte" color={wallTrim} />
+                  <SurfaceMaterial kind="stone" color={wallTrim} />
                 </mesh>
               ))}
               {enclosure.archStyle === "gothic" && [-6.0, -3.0, 0, 3.0, 6.0].map((ax, i) => (
@@ -1759,7 +1999,7 @@ export const Environment3D: React.FC<{
               {[0.5, 3.2, 5.9, 8.6].map((vz, i) => (
                 <mesh key={i} position={[0, 7.6, vz]} scale={[1, 0.24, 1]}>
                   <torusGeometry args={[12.8, 0.32, 8, 24, Math.PI]} />
-                  <SurfaceMaterial kind="matte" color={wallTrim} />
+                  <SurfaceMaterial kind="stone" color={wallTrim} />
                 </mesh>
               ))}
               <InkBox size={[26, 0.36, 10]} position={[0, 10.6, 4.5]} color={wallBase} castShadow={false} />
@@ -1786,7 +2026,7 @@ export const Environment3D: React.FC<{
           {/* Warm subterranean hanging bulb with cord connected to the overhead timber beam */}
           <mesh position={[0, 3.56, -0.4]}>
             <cylinderGeometry args={[0.015, 0.015, 0.36, 8]} />
-            <SurfaceMaterial kind="matte" color="#1E293B" />
+            <SurfaceMaterial kind="metal" color="#1E293B" />
           </mesh>
           <mesh position={[0, 3.35, -0.4]}>
             <sphereGeometry args={[0.12, 10, 8]} />
@@ -1797,7 +2037,7 @@ export const Environment3D: React.FC<{
       )}
 
       {/* Modular Outdoor Backdrops */}
-      {isOutdoor && backdrop === "mountains" && <MountainRange3D flora={envPalette?.flora} />}
+      {isOutdoor && backdrop === "mountains" && <MountainRange3D flora={envPalette?.flora} fogColor={fogColor} frame={frame} />}
       {isOutdoor && backdrop === "skyline" && (
         <group position={[0, 0, -11]}>
           {[
@@ -1836,68 +2076,72 @@ export const Environment3D: React.FC<{
       {isOutdoor && backdrop === "town" && (
         <group position={[0, 0, -10]}>
           {!isPreModern ? (
-            /* Vintage / modern urban town street with mid-rise concrete/stucco shopfronts, awnings, and lit windows */
+            /* Vintage / modern urban town street with textured stucco/brick shopfronts, awnings, and reflective windows */
             [-6.6, -3.4, -0.2, 3.0, 6.2].map((x, i) => {
               const h = 3.2 + (i % 3) * 0.85;
               const wallC = ["#D6C7B2", "#C4B299", "#B8C2CC", "#D2BEA6", "#C8B8A4"][i]!;
               const awningC = ["#B83B2E", "#2563EB", "#2A9D8F", "#D97706", "#334155"][i]!;
-              const winCol = lighting === "night" || lighting === "noir" ? "#FDE68A" : "#334155";
+              const isLit = lighting === "night" || lighting === "noir" || lighting === "golden";
+              const wallTex = getBuildingWallTexture(i % 2 === 0 ? "stucco" : "brick", wallC);
               return (
                 <group key={i} position={[x, 0, -(i % 2) * 1.1]}>
-                  <InkBox size={[2.6, h, 2.1]} position={[0, h / 2, 0]} color={wallC} />
+                  <InkBox size={[2.6, h, 2.1]} position={[0, h / 2, 0]} color={wallC} map={wallTex} kind={i % 2 === 0 ? "stucco" : "brick"} />
                   {/* Roof parapet & cornice */}
-                  <InkBox size={[2.76, 0.22, 2.26]} position={[0, h + 0.11, 0]} color="#475569" />
-                  {/* Ground shopfront doorway + colored awning */}
-                  <InkBox size={[0.72, 1.15, 0.08]} position={[0, 0.58, 1.07]} color="#1E293B" castShadow={false} />
-                  <InkBox size={[2.3, 0.26, 0.42]} position={[0, 1.38, 1.18]} rotation={[0.25, 0, 0]} color={awningC} castShadow={false} />
-                  {/* Upper story twin windows */}
+                  <InkBox size={[2.76, 0.22, 2.26]} position={[0, h + 0.11, 0]} color="#475569" kind="stone" />
+                  {/* Ground shopfront doorway + colored fabric awning */}
+                  <InkBox size={[0.72, 1.15, 0.08]} position={[0, 0.58, 1.07]} color="#1E293B" kind="wood" castShadow={false} />
+                  <InkBox size={[2.3, 0.26, 0.42]} position={[0, 1.38, 1.18]} rotation={[0.25, 0, 0]} color={awningC} kind="fabric" castShadow={false} />
+                  {/* Upper story twin recessed reflective windows */}
                   {([-0.62, 0.62] as const).map((wx, wi) => (
-                    <InkBox key={wi} size={[0.48, 0.62, 0.08]} position={[wx, h - 0.85, 1.07]} color={winCol} castShadow={false} />
+                    <Window3D key={wi} position={[wx, h - 0.85, 1.07]} width={0.5} height={0.62} lit={isLit} />
                   ))}
                 </group>
               );
             })
           ) : envPalette?.flora === "tropical" ? (
-            /* Tropical coastal stilt nipa / bamboo huts */
+            /* Tropical coastal stilt nipa / woven-bamboo huts */
             [-6.4, -3.2, 0.0, 3.2, 6.2].map((x, i) => {
               const stiltH = 0.85 + (i % 2) * 0.2;
               const bodyH = 1.65 + (i % 3) * 0.25;
               const wallC = ["#C6A97A", "#B89868", "#C2A170", "#B59464", "#CAAE80"][i]!;
               const thatchC = i % 2 === 0 ? "#7C582B" : "#6B4A22";
+              const wallTex = getBuildingWallTexture("bamboo", wallC);
+              const roofTex = getRoofTexture("thatch", thatchC);
+              const gableGeo = getPitchedGableRoofGeo(2.85, 1.55, 2.35);
               return (
                 <group key={i} position={[x, 0, -(i % 2) * 1.1]}>
                   {/* Bamboo stilts */}
                   {[-0.95, 0.95].map((sx, si) => (
-                    <InkBox key={si} size={[0.16, stiltH, 0.16]} position={[sx, stiltH / 2, 0.75]} color="#6E4A24" castShadow={false} />
+                    <InkBox key={si} size={[0.16, stiltH, 0.16]} position={[sx, stiltH / 2, 0.75]} color="#6E4A24" kind="wood" castShadow={false} />
                   ))}
                   {/* Woven bamboo body + doorway */}
-                  <InkBox size={[2.25, bodyH, 1.8]} position={[0, stiltH + bodyH / 2, 0]} color={wallC} />
-                  <InkBox size={[0.56, 0.95, 0.08]} position={[0, stiltH + 0.48, 0.92]} color="#3E2A1A" castShadow={false} />
-                  {/* Steeply pitched nipa thatch roof */}
+                  <InkBox size={[2.25, bodyH, 1.8]} position={[0, stiltH + bodyH / 2, 0]} color={wallC} map={wallTex} kind="wood" />
+                  <InkBox size={[0.56, 0.95, 0.08]} position={[0, stiltH + 0.48, 0.92]} color="#3E2A1A" kind="wood" castShadow={false} />
+                  {/* Steeply pitched nipa thatch gable roof */}
                   <Inked>
-                    <mesh position={[0, stiltH + bodyH + 0.78, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-                      <coneGeometry args={[2.05, 1.6, 4]} />
-                      <SurfaceMaterial kind="matte" color={thatchC} />
+                    <mesh geometry={gableGeo} position={[0, stiltH + bodyH - 0.04, 0]} castShadow receiveShadow>
+                      <SurfaceMaterial kind="thatch" color={thatchC} map={roofTex} />
                     </mesh>
                   </Inked>
                 </group>
               );
             })
           ) : envPalette?.flora === "arid" ? (
-            /* Arid mudbrick / adobe town with flat parapets and domes */
+            /* Arid mudbrick / adobe town with weathered plaster walls, flat parapets, and domes */
             [-6.6, -3.4, -0.2, 3.0, 6.0].map((x, i) => {
               const h = 2.4 + (i % 3) * 0.65;
               const c = ["#D4B48C", "#C7A277", "#BA9368", "#D9BC96", "#C29C72"][i]!;
+              const wallTex = getBuildingWallTexture("adobe", c);
               return (
                 <group key={i} position={[x, 0, -(i % 2) * 1.2]}>
-                  <InkBox size={[2.5, h, 2.1]} position={[0, h / 2, 0]} color={c} />
-                  <InkBox size={[2.62, 0.24, 2.22]} position={[0, h + 0.12, 0]} color="#A88258" castShadow={false} />
-                  <InkBox size={[0.58, 1.1, 0.08]} position={[0, 0.55, 1.07]} color="#3B291E" castShadow={false} />
+                  <InkBox size={[2.5, h, 2.1]} position={[0, h / 2, 0]} color={c} map={wallTex} kind="stucco" />
+                  <InkBox size={[2.62, 0.24, 2.22]} position={[0, h + 0.12, 0]} color="#A88258" kind="stucco" castShadow={false} />
+                  <InkBox size={[0.58, 1.1, 0.08]} position={[0, 0.55, 1.07]} color="#3B291E" kind="wood" castShadow={false} />
                   {i % 2 === 1 && (
                     <Inked>
                       <mesh position={[0, h + 0.2, 0]} castShadow>
-                        <sphereGeometry args={[0.92, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-                        <SurfaceMaterial kind="matte" color="#E2C7A4" />
+                        <sphereGeometry args={[0.92, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+                        <SurfaceMaterial kind="stucco" color="#E2C7A4" />
                       </mesh>
                     </Inked>
                   )}
@@ -1905,19 +2149,23 @@ export const Environment3D: React.FC<{
               );
             })
           ) : (
-            /* Temperate / European stone & stucco town with pitched tile roofs */
+            /* Temperate / European stone & stucco town with tiled pitched gable roofs */
             [-6.6, -3.5, -0.4, 2.8, 5.8].map((x, i) => {
               const h = 2.6 + (i % 3) * 0.65;
               const c = ["#BFA98B", "#B39B7D", "#A68E72", "#C4B094", "#AE9678"][i]!;
+              const roofC = isPreModern ? "#8C3B24" : "#9A3412";
+              const wallTex = getBuildingWallTexture("stucco", c);
+              const roofTex = getRoofTexture("tile", roofC);
+              const gableGeo = getPitchedGableRoofGeo(2.92, 1.2, 2.48);
+              const isLit = lighting === "night" || lighting === "noir" || lighting === "golden";
               return (
                 <group key={i} position={[x, 0, -(i % 2) * 1.2]}>
-                  <InkBox size={[2.5, h, 2.1]} position={[0, h / 2, 0]} color={c} />
-                  <InkBox size={[0.62, 1.15, 0.08]} position={[0, 0.58, 1.07]} color="#4A372B" castShadow={false} />
-                  <InkBox size={[0.42, 0.52, 0.08]} position={[0, h - 0.85, 1.07]} color={lighting === "night" || lighting === "noir" ? "#D99B38" : "#3E3228"} castShadow={false} />
+                  <InkBox size={[2.5, h, 2.1]} position={[0, h / 2, 0]} color={c} map={wallTex} kind="stucco" />
+                  <InkBox size={[0.62, 1.15, 0.08]} position={[0, 0.58, 1.07]} color="#4A372B" kind="wood" castShadow={false} />
+                  <Window3D position={[0, h - 0.85, 1.07]} width={0.48} height={0.54} lit={isLit} />
                   <Inked>
-                    <mesh position={[0, h + 0.55, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-                      <coneGeometry args={[2.0, 1.15, 4]} />
-                      <SurfaceMaterial kind="matte" color={isPreModern ? "#8C3B24" : "#9A3412"} />
+                    <mesh geometry={gableGeo} position={[0, h - 0.04, 0]} castShadow receiveShadow>
+                      <SurfaceMaterial kind="roof-tile" color={roofC} map={roofTex} />
                     </mesh>
                   </Inked>
                 </group>
@@ -1946,7 +2194,7 @@ export const Environment3D: React.FC<{
             <group key={i} position={[fx as number, (fy as number) + Math.sin(frame * 0.05 + i) * 0.25, -2]}>
               <mesh>
                 <octahedronGeometry args={[1.15, 0]} />
-                <SurfaceMaterial kind="matte" color={col as string} emissive={col as string} emissiveIntensity={0.45} />
+                <SurfaceMaterial kind="glass" color={col as string} emissive={col as string} emissiveIntensity={0.45} />
               </mesh>
             </group>
           ))}
@@ -1983,13 +2231,25 @@ export const Environment3D: React.FC<{
           <Cactus3D position={[-2.8, 0, -9.4]} scale={0.92} rotY={0.7} />
           <Cactus3D position={[3.2, 0, -9.6]} scale={0.96} rotY={-0.2} />
           <Inked thickness={0.03}>
-            <mesh position={[-4.5, 0.34, -3.2]} scale={[1.25, 0.65, 0.9]} rotation={[0.1, 0.4, 0]} castShadow receiveShadow>
-              <dodecahedronGeometry args={[0.58, 0]} />
-              <SurfaceMaterial kind="matte" color="#B88A5E" />
+            <mesh
+              geometry={toBufferGeometry("arid-boulder-a", () => buildBoulderData({ radius: 0.62, rockHex: "#B88A5E", mossHex: "#D4AF82", seed: 51 }))}
+              position={[-4.5, 0.32, -3.2]}
+              scale={[1.25, 0.68, 0.9]}
+              rotation={[0.08, 0.4, 0]}
+              castShadow
+              receiveShadow
+            >
+              <SurfaceMaterial kind="rock" color="#FFFFFF" vertexColors />
             </mesh>
-            <mesh position={[4.7, 0.28, -3.6]} scale={[1.05, 0.56, 0.85]} rotation={[-0.08, -0.5, 0.1]} castShadow receiveShadow>
-              <dodecahedronGeometry args={[0.52, 0]} />
-              <SurfaceMaterial kind="matte" color="#A3744A" />
+            <mesh
+              geometry={toBufferGeometry("arid-boulder-b", () => buildBoulderData({ radius: 0.56, rockHex: "#A3744A", mossHex: "#C79C6E", seed: 67 }))}
+              position={[4.7, 0.28, -3.6]}
+              scale={[1.05, 0.6, 0.85]}
+              rotation={[-0.08, -0.5, 0.08]}
+              castShadow
+              receiveShadow
+            >
+              <SurfaceMaterial kind="rock" color="#FFFFFF" vertexColors />
             </mesh>
           </Inked>
         </group>

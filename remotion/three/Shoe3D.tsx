@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 
 let cachedUpperGeo: THREE.ExtrudeGeometry | null = null;
 let cachedSoleGeo: THREE.ExtrudeGeometry | null = null;
@@ -99,11 +99,11 @@ export const Shoe3D: React.FC<{
     <group scale={size}>
       {/* Sculpted curved leather upper */}
       <mesh geometry={upperGeo} castShadow receiveShadow>
-        <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+        <SurfaceMaterial kind="plastic" color={color} roughness={0.42} />
       </mesh>
       {/* Dark leather sole + raised block heel + stitched welt overhang */}
       <mesh geometry={soleGeo} castShadow receiveShadow>
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#1E1918" />
+        <SurfaceMaterial kind="rock" color="#1E1918" roughness={0.85} />
       </mesh>
       {/* Recessed dark interior ankle opening so the shoe reads as hollow/wearable */}
       <mesh position={[0, 0.23, -0.15]} rotation={[0.12, 0, 0]} scale={[0.33, 0.11, 0.25]}>
@@ -113,12 +113,12 @@ export const Shoe3D: React.FC<{
       {/* Instep strap curving across the vamp */}
       <mesh position={[0, 0.22, 0.04]} rotation={[0.35, 0, 0]}>
         <boxGeometry args={[0.92, 0.11, 0.12]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={strapColor} />
+        <SurfaceMaterial kind="plastic" color={strapColor} roughness={0.45} />
       </mesh>
       {/* Small brass side buckle */}
       <mesh position={[buckleSide * 0.48, 0.20, 0.04]} rotation={[0, Math.PI / 2, 0]}>
         <torusGeometry args={[0.068, 0.022, 6, 12]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#E2B248" />
+        <SurfaceMaterial kind="metal" color="#E2B248" />
       </mesh>
       {/* Subtle polished leather sheen on rounded toe-cap */}
       <mesh position={[0, 0.01, 0.32]} rotation={[0.32, 0, 0]} scale={[0.26, 0.05, 0.14]}>

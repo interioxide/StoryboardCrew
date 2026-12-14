@@ -1,8 +1,8 @@
-import React from "react";
+import React, { useMemo } from "react";
 import * as THREE from "three";
 import { materialPresetFor, usesPhysicalMaterial, type SurfaceMaterialKind } from "../lib/materials";
 import { useRenderStyle } from "./RenderStyleContext";
-import { getSurfaceBumpMap, getSurfaceRoughnessMap } from "./textures";
+import { getSurfaceBumpMap, getSurfaceNormalMap, getSurfaceRoughnessMap } from "./textures";
 import { toonGradient } from "./toon";
 
 export { MATERIAL_PRESETS, materialPresetFor, usesPhysicalMaterial, type SurfaceMaterialKind, type PbrPreset } from "../lib/materials";
@@ -11,6 +11,8 @@ export type SurfaceMaterialProps = {
   color: string;
   kind?: SurfaceMaterialKind;
   map?: THREE.Texture | null;
+  normalMap?: THREE.Texture | null;
+  normalScale?: number;
   bumpMap?: THREE.Texture | null;
   bumpScale?: number;
   roughnessMap?: THREE.Texture | null;
@@ -22,19 +24,22 @@ export type SurfaceMaterialProps = {
   opacity?: number;
   side?: THREE.Side;
   depthWrite?: boolean;
-  /** Disable automatic procedural bump/roughness maps (e.g. for crisp signage or screens). */
+  vertexColors?: boolean;
+  /** Disable automatic procedural normal/bump/roughness maps (e.g. for crisp signage or screens). */
   proceduralMaps?: boolean;
 };
 
 /**
- * Unified 3D surface material: renders physically-based `meshStandardMaterial` with per-kind
- * roughness/metalness and cached procedural bump/roughness maps in `"pbr"` mode, or falls back
- * to legacy 3-band `meshToonMaterial` in `"toon"` mode.
+ * Unified 3D surface material: renders physically-based `meshStandardMaterial` / `meshPhysicalMaterial`
+ * with per-kind roughness/metalness and cached procedural tangent-space normal + roughness maps in `"pbr"` mode,
+ * or falls back to legacy 3-band `meshToonMaterial` in `"toon"` mode.
  */
 export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   color,
   kind = "matte",
   map,
+  normalMap,
+  normalScale,
   bumpMap,
   bumpScale,
   roughnessMap,
@@ -46,10 +51,25 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   opacity,
   side,
   depthWrite,
+  vertexColors,
   proceduralMaps = true,
 }) => {
   const { shadingMode } = useRenderStyle();
-  const baseColor = map ? "#FFFFFF" : color;
+  const baseColor = map || vertexColors ? "#FFFFFF" : color;
+
+  const preset = materialPresetFor(kind);
+  const autoNormal =
+    normalMap ??
+    (shadingMode === "pbr" && !bumpMap && proceduralMaps && (preset.normalScale ?? 0) > 0
+      ? getSurfaceNormalMap(kind)
+      : null);
+  const autoBump = autoNormal ? null : (bumpMap ?? (proceduralMaps ? getSurfaceBumpMap(kind) : null));
+  const autoRough = roughnessMap ?? (proceduralMaps ? getSurfaceRoughnessMap(kind) : null);
+  const resolvedNormalScale = normalScale ?? preset.normalScale ?? 0.5;
+  const normalScaleVec = useMemo(
+    () => new THREE.Vector2(resolvedNormalScale, resolvedNormalScale),
+    [resolvedNormalScale],
+  );
 
   if (shadingMode === "toon" && kind !== "metal" && kind !== "glass" && kind !== "water" && kind !== "membrane") {
     return (
@@ -63,13 +83,10 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         {...(opacity !== undefined ? { opacity } : {})}
         {...(side !== undefined ? { side } : {})}
         {...(depthWrite !== undefined ? { depthWrite } : {})}
+        {...(vertexColors ? { vertexColors: true } : {})}
       />
     );
   }
-
-  const preset = materialPresetFor(kind);
-  const autoBump = bumpMap ?? (proceduralMaps ? getSurfaceBumpMap(kind) : null);
-  const autoRough = roughnessMap ?? (proceduralMaps ? getSurfaceRoughnessMap(kind) : null);
 
   if (shadingMode === "pbr" && usesPhysicalMaterial(preset)) {
     return (
@@ -82,6 +99,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         {...(preset.sheen !== undefined ? { sheen: preset.sheen, sheenRoughness: preset.sheenRoughness ?? 0.75, sheenColor: "#F8FAFC" } : {})}
         {...(preset.ior !== undefined ? { ior: preset.ior } : {})}
         {...(map ? { map } : {})}
+        {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
         {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
         {...(autoRough ? { roughnessMap: autoRough } : {})}
         {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8 } : {})}
@@ -89,6 +107,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         {...(opacity !== undefined ? { opacity } : {})}
         {...(side !== undefined ? { side } : {})}
         {...(depthWrite !== undefined ? { depthWrite } : {})}
+        {...(vertexColors ? { vertexColors: true } : {})}
       />
     );
   }
@@ -100,6 +119,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
       metalness={metalness ?? preset.metalness}
       envMapIntensity={preset.envMapIntensity}
       {...(map ? { map } : {})}
+      {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
       {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
       {...(autoRough ? { roughnessMap: autoRough } : {})}
       {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8 } : {})}
@@ -107,6 +127,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
       {...(opacity !== undefined ? { opacity } : {})}
       {...(side !== undefined ? { side } : {})}
       {...(depthWrite !== undefined ? { depthWrite } : {})}
+      {...(vertexColors ? { vertexColors: true } : {})}
     />
   );
 };

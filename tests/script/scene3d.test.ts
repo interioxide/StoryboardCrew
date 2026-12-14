@@ -330,3 +330,28 @@ test("vehicle interior enclosures: car-interior, aircraft-interior, cockpit, tra
     expect(badWarnings.some(w => w.includes(type))).toBe(true);
   }
 });
+
+test("SetPiecePartSpec accepts expanded PBR world material kinds", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  const newMaterials = ["brick", "plaster", "stucco", "rock", "bark", "roof-tile", "asphalt", "snow", "sand", "foliage", "ceramic", "plastic"] as const;
+  j.scenes[0].scene3d = {
+    lighting: "day",
+    camera: "dolly-in",
+    setPieces: [
+      {
+        name: "pbr-wall-test",
+        pos: [0, 0, -3],
+        parts: newMaterials.map((mat, i) => ({
+          shape: "box",
+          size: [0.5, 0.5, 0.5],
+          pos: [i * 0.6 - 3, 0.25, 0],
+          color: "#9A7B5C",
+          material: mat,
+        })),
+      },
+    ],
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+});

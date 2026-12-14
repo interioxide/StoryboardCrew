@@ -2,7 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import { VEHICLE_SPECS } from "../lib/dressing";
 import { Inked } from "./Inked";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 import { Box, Cyl, Sph } from "./dressing/prims";
 
 const DARK = "#2B2D34";
@@ -72,7 +72,7 @@ export const SedanCar3D: React.FC<{ color?: string }> = ({ color = "#E74C3C" }) 
       {/* Sculpted curved & beveled sedan body */}
       <Inked thickness={0.03}>
         <mesh geometry={bodyGeo} castShadow receiveShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+          <SurfaceMaterial kind="metal" color={color} roughness={0.28} />
         </mesh>
       </Inked>
       {/* Window trim frame + tinted cabin glass */}
@@ -80,7 +80,7 @@ export const SedanCar3D: React.FC<{ color?: string }> = ({ color = "#E74C3C" }) 
         <meshBasicMaterial color="#1E293B" />
       </mesh>
       <mesh geometry={glassGeo}>
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#BAE6FD" />
+        <SurfaceMaterial kind="glass" color="#BAE6FD" />
       </mesh>
       {/* Sloped front & rear windshield panes + windshield wipers */}
       <Box s={[0.06, 0.72, 1.72]} p={[0.74, 1.44, 0]} c="#BAE6FD" r={[0, 0, 0.78]} />

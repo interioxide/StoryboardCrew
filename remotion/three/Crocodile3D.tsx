@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 
 function shadeHex(hex: string, delta: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -454,34 +454,34 @@ export const Crocodile3D: React.FC<{
         {/* Heavy broad barrel abdomen (1-ton apex predator bulk) */}
         <mesh position={[0, 0.41, 0]} scale={[1.48, 0.74, 2.48]} castShadow receiveShadow>
           <sphereGeometry args={[0.5, 24, 18]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={skinTex ?? undefined} />
+          <SurfaceMaterial kind="scales" color="#FFFFFF" map={skinTex ?? undefined} />
         </mesh>
         {/* Broad muscular pectoral chest */}
         <mesh position={[0, 0.42, 0.92]} scale={[1.22, 0.66, 1.14]} castShadow receiveShadow>
           <sphereGeometry args={[0.5, 18, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={skinTex ?? undefined} />
+          <SurfaceMaterial kind="scales" color="#FFFFFF" map={skinTex ?? undefined} />
         </mesh>
         {/* Heavy pelvic haunches */}
         <mesh position={[0, 0.39, -0.94]} scale={[1.16, 0.64, 1.08]} castShadow receiveShadow>
           <sphereGeometry args={[0.5, 18, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={skinTex ?? undefined} />
+          <SurfaceMaterial kind="scales" color="#FFFFFF" map={skinTex ?? undefined} />
         </mesh>
         {/* Cream/tan ribbed ventral underbelly */}
         <mesh position={[0, 0.24, 0.04]} scale={[1.28, 0.38, 2.42]} receiveShadow>
           <sphereGeometry args={[0.5, 18, 12]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={bellyTex ?? undefined} />
+          <SurfaceMaterial kind="scales" color="#FFFFFF" map={bellyTex ?? undefined} />
         </mesh>
         {/* Darker olive-charcoal dorsal armor saddle */}
         <mesh position={[0, 0.62, -0.02]} scale={[1.02, 0.28, 2.14]} castShadow>
           <sphereGeometry args={[0.5, 18, 12]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={darkOlive} />
+          <SurfaceMaterial kind="scales" color={darkOlive} />
         </mesh>
 
         {/* 4-row armored dorsal osteoderm scutes */}
         {dorsalScutes.map((sc, i) => (
           <mesh key={i} position={[sc.x, sc.y, sc.z]} scale={[sc.s, sc.s, sc.s]} castShadow>
             <coneGeometry args={[0.082, 0.125, 4]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={scuteHex} />
+            <SurfaceMaterial kind="scales" color={scuteHex} />
           </mesh>
         ))}
       </group>
@@ -489,19 +489,19 @@ export const Crocodile3D: React.FC<{
       {/* === 2. THICK MUSCULAR NECK & NUCHAL ARMOR SHIELD === */}
       <mesh position={[0, 0.42, 1.30]} scale={[0.96, 0.54, 0.86]} castShadow receiveShadow>
         <sphereGeometry args={[0.5, 16, 12]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={skinTex ?? undefined} />
+        <SurfaceMaterial kind="scales" color="#FFFFFF" map={skinTex ?? undefined} />
       </mesh>
       {/* Cream throat pouch */}
       <mesh position={[0, 0.25, 1.34]} scale={[0.78, 0.26, 0.78]}>
         <sphereGeometry args={[0.5, 14, 10]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={bellyTex ?? undefined} />
+        <SurfaceMaterial kind="scales" color="#FFFFFF" map={bellyTex ?? undefined} />
       </mesh>
       {/* 2x2 Nuchal armor shield behind skull */}
       {([-0.17, 0.17] as const).map(nx =>
         ([1.18, 1.38] as const).map(nz => (
           <mesh key={`${nx}_${nz}`} position={[nx, 0.66, nz]} castShadow>
             <coneGeometry args={[0.08, 0.115, 4]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={scuteHex} />
+            <SurfaceMaterial kind="scales" color={scuteHex} />
           </mesh>
         )),
       )}
@@ -510,14 +510,14 @@ export const Crocodile3D: React.FC<{
       <group>
         {/* Seamless lofted 3D cranium + orbital drop + festooned rostrum + bulbous nose */}
         <mesh geometry={upperHeadGeo} castShadow receiveShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={skinTex ?? undefined} side={THREE.DoubleSide} />
+          <SurfaceMaterial kind="scales" color="#FFFFFF" map={skinTex ?? undefined} side={THREE.DoubleSide} />
         </mesh>
 
         {/* Twin preorbital bony ridges converging down the snout (signature C. porosus trait) */}
         {([-1, 1] as const).map(side => (
           <mesh key={side} position={[side * 0.135, 0.54, 2.22]} rotation={[0.14, side * -0.15, 0]} scale={[0.095, 0.075, 0.78]} castShadow>
             <sphereGeometry args={[0.5, 10, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={scuteHex} />
+            <SurfaceMaterial kind="scales" color={scuteHex} />
           </mesh>
         ))}
 
@@ -527,14 +527,14 @@ export const Crocodile3D: React.FC<{
             {/* Sculpted scaly brow turret */}
             <mesh position={[0, 0.02, 0]} scale={[0.24, 0.18, 0.32]} castShadow>
               <sphereGeometry args={[0.5, 14, 10]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={darkOlive} />
+              <SurfaceMaterial kind="scales" color={darkOlive} />
             </mesh>
             {isDead ? (
               <>
                 {/* Closed scaly eyelid */}
                 <mesh position={[side * 0.072, 0.006, 0.040]} scale={[0.14, 0.13, 0.17]}>
                   <sphereGeometry args={[0.5, 12, 10]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={legHex} />
+                  <SurfaceMaterial kind="scales" color={legHex} />
                 </mesh>
                 {/* Dark closed-eye crease line */}
                 <mesh position={[side * 0.132, 0.002, 0.052]} rotation={[0, side * 0.28, 0]}>
@@ -547,7 +547,7 @@ export const Crocodile3D: React.FC<{
                 {/* Dark orbital rim */}
                 <mesh position={[side * 0.055, 0.005, 0.035]} scale={[0.15, 0.15, 0.18]}>
                   <sphereGeometry args={[0.5, 12, 10]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#1E2616" />
+                  <SurfaceMaterial kind="scales" color="#1E2616" />
                 </mesh>
                 {/* Amber-gold predator eyeball */}
                 <mesh position={[side * 0.075, 0.008, 0.042]}>
@@ -572,7 +572,7 @@ export const Crocodile3D: React.FC<{
         {/* Raised terminal nostril dome + twin dark crescent nostril slits */}
         <mesh position={[0, 0.495, 2.82]} scale={[0.26, 0.11, 0.22]} castShadow>
           <sphereGeometry args={[0.5, 12, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={darkOlive} />
+          <SurfaceMaterial kind="scales" color={darkOlive} />
         </mesh>
         {([-1, 1] as const).map(side => (
           <mesh key={side} position={[side * 0.06, 0.535, 2.84]} scale={[0.048, 0.028, 0.058]}>
@@ -585,27 +585,27 @@ export const Crocodile3D: React.FC<{
         {upperTeeth.map((th, i) => (
           <mesh key={i} position={[th.x, th.y, th.z]} rotation={[Math.PI, 0, 0]} castShadow>
             <coneGeometry args={[0.030, th.h, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F5F0DF" />
+            <SurfaceMaterial kind="scales" color="#F5F0DF" />
           </mesh>
         ))}
 
         {/* Articulated lofted lower mandible (hinged at jaw joint, closed tight when dead) */}
         <group position={[0, isDead ? 0.275 : 0.24, 1.58]} rotation={[jawOpen, 0, 0]}>
           <mesh geometry={lowerMandibleGeo} castShadow receiveShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={bellyTex ?? undefined} side={THREE.DoubleSide} />
+            <SurfaceMaterial kind="scales" color="#FFFFFF" map={bellyTex ?? undefined} side={THREE.DoubleSide} />
           </mesh>
           {/* Fleshy dusty-rose inner mouth & tongue (hidden when mouth is closed) */}
           {!isDead && (
             <mesh position={[0, 0.045, 0.62]} scale={[0.38, 0.085, 0.86]}>
               <sphereGeometry args={[0.5, 12, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#B05860" />
+              <SurfaceMaterial kind="scales" color="#B05860" />
             </mesh>
           )}
           {/* Lower upturned teeth */}
           {lowerTeeth.map((th, i) => (
             <mesh key={i} position={[th.x, th.y, th.z]} castShadow>
               <coneGeometry args={[0.026, th.h, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#EFE8D4" />
+              <SurfaceMaterial kind="scales" color="#EFE8D4" />
             </mesh>
           ))}
         </group>
@@ -618,25 +618,25 @@ export const Crocodile3D: React.FC<{
           <group position={[side * 0.58, 0.30, 0.80]}>
             <mesh position={[side * 0.18, -0.03, 0.02]} rotation={[0.15, side * -0.25, side * 1.18]} castShadow>
               <capsuleGeometry args={[0.145, 0.32, 8, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={legHex} />
+              <SurfaceMaterial kind="scales" color={legHex} />
             </mesh>
             <mesh position={[side * 0.37, -0.14, 0.15]} rotation={[0.42, 0, side * 0.32]} castShadow>
               <capsuleGeometry args={[0.115, 0.25, 8, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={footHex} />
+              <SurfaceMaterial kind="scales" color={footHex} />
             </mesh>
             <mesh position={[side * 0.43, -0.24, 0.28]} scale={[0.32, 0.10, 0.34]} castShadow receiveShadow>
               <sphereGeometry args={[0.5, 12, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={footHex} />
+              <SurfaceMaterial kind="scales" color={footHex} />
             </mesh>
             {[-0.36, -0.12, 0.12, 0.36].map((ang, ti) => (
               <group key={ti} position={[side * 0.43, -0.255, 0.31]} rotation={[0, side * 0.2 + ang, 0]}>
                 <mesh position={[0, 0, 0.15]} rotation={[Math.PI / 2, 0, 0]} castShadow>
                   <capsuleGeometry args={[0.027, 0.10, 6, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={footHex} />
+                  <SurfaceMaterial kind="scales" color={footHex} />
                 </mesh>
                 <mesh position={[0, -0.008, 0.25]} rotation={[1.75, 0, 0]}>
                   <coneGeometry args={[0.022, 0.095, 6]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#D6CCB2" />
+                  <SurfaceMaterial kind="scales" color="#D6CCB2" />
                 </mesh>
               </group>
             ))}
@@ -646,25 +646,25 @@ export const Crocodile3D: React.FC<{
           <group position={[side * 0.56, 0.30, -0.82]}>
             <mesh position={[side * 0.20, -0.03, -0.04]} rotation={[-0.18, side * 0.28, side * 1.12]} castShadow>
               <capsuleGeometry args={[0.18, 0.36, 8, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={legHex} />
+              <SurfaceMaterial kind="scales" color={legHex} />
             </mesh>
             <mesh position={[side * 0.39, -0.15, 0.09]} rotation={[0.45, 0, side * 0.25]} castShadow>
               <capsuleGeometry args={[0.135, 0.29, 8, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={footHex} />
+              <SurfaceMaterial kind="scales" color={footHex} />
             </mesh>
             <mesh position={[side * 0.45, -0.24, 0.25]} scale={[0.36, 0.105, 0.42]} castShadow receiveShadow>
               <sphereGeometry args={[0.5, 12, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={footHex} />
+              <SurfaceMaterial kind="scales" color={footHex} />
             </mesh>
             {[-0.32, -0.10, 0.12, 0.34].map((ang, ti) => (
               <group key={ti} position={[side * 0.45, -0.255, 0.29]} rotation={[0, side * 0.18 + ang, 0]}>
                 <mesh position={[0, 0, 0.18]} rotation={[Math.PI / 2, 0, 0]} castShadow>
                   <capsuleGeometry args={[0.032, 0.12, 6, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={footHex} />
+                  <SurfaceMaterial kind="scales" color={footHex} />
                 </mesh>
                 <mesh position={[0, -0.008, 0.29]} rotation={[1.75, 0, 0]}>
                   <coneGeometry args={[0.026, 0.105, 6]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#D6CCB2" />
+                  <SurfaceMaterial kind="scales" color="#D6CCB2" />
                 </mesh>
               </group>
             ))}
@@ -677,13 +677,13 @@ export const Crocodile3D: React.FC<{
         {/* Segment 1: heavy muscular tail base */}
         <mesh position={[0, 0, -0.42]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.05, 1.0, 0.80]} castShadow receiveShadow>
           <cylinderGeometry args={[0.35, 0.48, 0.88, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={skinTex ?? undefined} />
+          <SurfaceMaterial kind="scales" color="#FFFFFF" map={skinTex ?? undefined} />
         </mesh>
         {([0, 1, 2] as const).map(i =>
           ([-1, 1] as const).map(side => (
             <mesh key={`t1_${i}_${side}`} position={[side * (0.15 - i * 0.025), 0.32 - i * 0.02, -0.14 - i * 0.27]} castShadow>
               <coneGeometry args={[0.065, 0.15, 4]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={scuteHex} />
+              <SurfaceMaterial kind="scales" color={scuteHex} />
             </mesh>
           )),
         )}
@@ -692,12 +692,12 @@ export const Crocodile3D: React.FC<{
         <group position={[0, -0.02, -0.82]} rotation={[0, tailYaw2, 0]}>
           <mesh position={[0, 0, -0.38]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.88, 1.0, 0.90]} castShadow receiveShadow>
             <cylinderGeometry args={[0.24, 0.35, 0.82, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={darkOlive} />
+            <SurfaceMaterial kind="scales" color={darkOlive} />
           </mesh>
           {([0, 1, 2] as const).map(i => (
             <mesh key={`t2_${i}`} position={[0, 0.28 - i * 0.02, -0.14 - i * 0.25]} scale={[0.6, 1, 1.2]} castShadow>
               <coneGeometry args={[0.068, 0.20, 4]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={scuteHex} />
+              <SurfaceMaterial kind="scales" color={scuteHex} />
             </mesh>
           ))}
 
@@ -705,12 +705,12 @@ export const Crocodile3D: React.FC<{
           <group position={[0, -0.04, -0.76]} rotation={[0, tailYaw3, 0]}>
             <mesh position={[0, 0, -0.36]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.65, 1.0, 1.0]} castShadow>
               <cylinderGeometry args={[0.13, 0.24, 0.76, 10]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={skinTex ?? undefined} />
+              <SurfaceMaterial kind="scales" color="#FFFFFF" map={skinTex ?? undefined} />
             </mesh>
             {([0, 1, 2] as const).map(i => (
               <mesh key={`t3_${i}`} position={[0, 0.20 - i * 0.025, -0.12 - i * 0.23]} scale={[0.5, 1, 1.1]} castShadow>
                 <coneGeometry args={[0.056, 0.18, 4]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={scuteHex} />
+                <SurfaceMaterial kind="scales" color={scuteHex} />
               </mesh>
             ))}
 
@@ -718,12 +718,12 @@ export const Crocodile3D: React.FC<{
             <group position={[0, -0.03, -0.70]} rotation={[0, tailYaw4, 0]}>
               <mesh position={[0, 0, -0.32]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.55, 1.0, 1.0]} castShadow>
                 <cylinderGeometry args={[0.03, 0.13, 0.68, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={darkOlive} />
+                <SurfaceMaterial kind="scales" color={darkOlive} />
               </mesh>
               {([0, 1] as const).map(i => (
                 <mesh key={`t4_${i}`} position={[0, 0.11 - i * 0.035, -0.14 - i * 0.21]} scale={[0.45, 1, 1.0]}>
                   <coneGeometry args={[0.04, 0.11, 4]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={scuteHex} />
+                  <SurfaceMaterial kind="scales" color={scuteHex} />
                 </mesh>
               ))}
             </group>
@@ -851,25 +851,25 @@ export const CrocodileSkeleton3D: React.FC<{
     <group scale={scaleVec}>
       {/* === 1. ARTICULATED S-CURVED VERTEBRAL COLUMN === */}
       <mesh geometry={spineTubeGeo} castShadow>
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+        <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
       </mesh>
       {vertebrae.map((v, i) => (
         <group key={i} position={v.pos} scale={[v.scale, v.scale, v.scale]}>
           {/* Vertebral centrum ring */}
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.068, 0.068, 0.09, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+            <SurfaceMaterial kind="stone" color={boneShade} />
           </mesh>
           {/* Dorsal neural spine */}
           <mesh position={[0, 0.11, 0]} rotation={[-0.22, 0, 0]} castShadow>
             <boxGeometry args={[0.032, 0.17, 0.065]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+            <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
           </mesh>
           {/* Caudal chevron bones underneath the tail */}
           {v.u > 0.58 && v.u < 0.92 && (
             <mesh position={[0, -0.09, -0.02]} rotation={[0.35, 0, 0]}>
               <boxGeometry args={[0.022, 0.13, 0.032]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+              <SurfaceMaterial kind="stone" color={boneShade} />
             </mesh>
           )}
         </group>
@@ -879,27 +879,27 @@ export const CrocodileSkeleton3D: React.FC<{
       {ribGeos.map((r, i) => (
         <group key={i}>
           <mesh geometry={r.left} castShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+            <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
           </mesh>
           <mesh geometry={r.right} castShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+            <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
           </mesh>
         </group>
       ))}
       <mesh geometry={sternumGeo}>
-        <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+        <SurfaceMaterial kind="stone" color={boneShade} />
       </mesh>
 
       {/* === 3. REALISTIC MUSEUM CROCODILE SKULL === */}
       <group position={[0, 0.06, 1.85]}>
         {/* Sculpted upper cranium & rostrum */}
         <mesh geometry={skullGeo} position={[0, 0.04, 0.08]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+          <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
         </mesh>
         {/* Cranial table & quadrate back of skull */}
         <mesh position={[0, 0.09, 0.02]} scale={[0.56, 0.22, 0.42]} castShadow>
           <sphereGeometry args={[0.5, 14, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+          <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
         </mesh>
         {/* Recessed dark orbital eye sockets */}
         {([-1, 1] as const).map(side => (
@@ -924,14 +924,14 @@ export const CrocodileSkeleton3D: React.FC<{
         {skullTeeth.map((th, i) => (
           <mesh key={`ut_${i}`} position={[th.x, -0.04, th.z + 0.06]} rotation={[Math.PI, 0, 0]}>
             <coneGeometry args={[0.024, th.h, 7]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F8F4E8" />
+            <SurfaceMaterial kind="stone" color="#F8F4E8" />
           </mesh>
         ))}
 
         {/* Articulated lower jawbone (slightly agape) + mandibular fenestra */}
         <group position={[0, -0.07, 0.04]} rotation={[0.18, 0, 0]}>
           <mesh geometry={lowerJawGeo} position={[0, -0.04, 0.04]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+            <SurfaceMaterial kind="stone" color={boneShade} />
           </mesh>
           {/* External mandibular fenestrae on rear jaw sides */}
           {([-1, 1] as const).map(side => (
@@ -944,7 +944,7 @@ export const CrocodileSkeleton3D: React.FC<{
           {skullTeeth.slice(0, 10).map((th, i) => (
             <mesh key={`lt_${i}`} position={[th.x * 0.86, 0.03, th.z + 0.04]}>
               <coneGeometry args={[0.020, th.h * 0.85, 7]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#F5EFE0" />
+              <SurfaceMaterial kind="stone" color="#F5EFE0" />
             </mesh>
           ))}
         </group>
@@ -957,29 +957,29 @@ export const CrocodileSkeleton3D: React.FC<{
             {/* Scapula blade hugging the spine/ribcage */}
             <mesh position={[side * 0.16, -0.08, 0]} rotation={[0, 0, side * 0.45]} castShadow>
               <boxGeometry args={[0.06, 0.30, 0.12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+              <SurfaceMaterial kind="stone" color={boneShade} />
             </mesh>
             {/* Humerus connected directly to glenoid socket */}
             <group position={[side * 0.24, -0.18, 0.02]} rotation={[0.25, side * -0.15, side * 0.65]}>
               <mesh position={[0, -0.15, 0]} castShadow>
                 <capsuleGeometry args={[0.042, 0.24, 6, 10]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+                <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
               </mesh>
               {/* Elbow -> paired radius & ulna */}
               <group position={[0, -0.30, 0]} rotation={[-0.65, 0, side * -0.35]}>
                 <mesh position={[0.022, -0.13, 0]} castShadow>
                   <capsuleGeometry args={[0.024, 0.22, 6, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+                  <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
                 </mesh>
                 <mesh position={[-0.022, -0.13, 0]} castShadow>
                   <capsuleGeometry args={[0.022, 0.22, 6, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+                  <SurfaceMaterial kind="stone" color={boneShade} />
                 </mesh>
                 {/* Splayed metacarpals / phalanges */}
                 {[-0.3, -0.1, 0.1, 0.3].map((ang, fi) => (
                   <mesh key={fi} position={[Math.sin(ang) * 0.07, -0.29, Math.cos(ang) * 0.03]} rotation={[0.4, 0, -ang]}>
                     <capsuleGeometry args={[0.014, 0.09, 4, 6]} />
-                    <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+                    <SurfaceMaterial kind="stone" color={boneShade} />
                   </mesh>
                 ))}
               </group>
@@ -993,7 +993,7 @@ export const CrocodileSkeleton3D: React.FC<{
         {/* Sacral pelvic bridge fused directly to spine */}
         <mesh position={[0, -0.04, 0]} castShadow>
           <boxGeometry args={[0.42, 0.12, 0.24]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+          <SurfaceMaterial kind="stone" color={boneShade} />
         </mesh>
         {([-1, 1] as const).map(side => (
           <group key={`hind_${side}`}>
@@ -1001,23 +1001,23 @@ export const CrocodileSkeleton3D: React.FC<{
             <group position={[side * 0.22, -0.10, -0.02]} rotation={[-0.25, side * 0.15, side * 0.55]}>
               <mesh position={[0, -0.17, 0]} castShadow>
                 <capsuleGeometry args={[0.048, 0.28, 6, 10]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+                <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
               </mesh>
               {/* Knee -> paired tibia & fibula */}
               <group position={[0, -0.34, 0]} rotation={[0.55, 0, side * -0.28]}>
                 <mesh position={[0.024, -0.15, 0]} castShadow>
                   <capsuleGeometry args={[0.028, 0.25, 6, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={boneTex ?? undefined} />
+                  <SurfaceMaterial kind="stone" color="#FFFFFF" map={boneTex ?? undefined} />
                 </mesh>
                 <mesh position={[-0.024, -0.15, 0]} castShadow>
                   <capsuleGeometry args={[0.022, 0.25, 6, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+                  <SurfaceMaterial kind="stone" color={boneShade} />
                 </mesh>
                 {/* Splayed metatarsals / phalanges */}
                 {[-0.28, -0.09, 0.10, 0.28].map((ang, fi) => (
                   <mesh key={fi} position={[Math.sin(ang) * 0.08, -0.33, Math.cos(ang) * 0.04]} rotation={[-0.35, 0, -ang]}>
                     <capsuleGeometry args={[0.015, 0.11, 4, 6]} />
-                    <meshToonMaterial gradientMap={toonGradient(3)} color={boneShade} />
+                    <SurfaceMaterial kind="stone" color={boneShade} />
                   </mesh>
                 ))}
               </group>

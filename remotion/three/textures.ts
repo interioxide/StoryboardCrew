@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { heightfieldToNormalRGBA, tileFbm2D, tileRidged2D, tileWorley2D } from "../lib/noise.ts";
 
 const texCache = new Map<string, THREE.CanvasTexture>();
 
@@ -81,17 +82,78 @@ function hash2(x: number, y: number): number {
   return n - Math.floor(n);
 }
 
-/** Smooth illustrated vertical sky gradient dome texture. */
+/** Smooth illustrated vertical sky gradient dome texture with horizon Mie glow and subtle high-altitude cirrus streaks. */
 export function getSkyGradientTexture(zenith: string, horizon: string, nadir: string): THREE.CanvasTexture {
-  return cachedCanvasTexture(`sky:${zenith}:${horizon}:${nadir}`, 32, 256, (ctx, w, h) => {
+  return cachedCanvasTexture(`sky:${zenith}:${horizon}:${nadir}`, 256, 256, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0.0, zenith);
-    grad.addColorStop(0.42, zenith);
-    grad.addColorStop(0.56, horizon);
+    grad.addColorStop(0.36, zenith);
+    grad.addColorStop(0.51, horizon);
+    grad.addColorStop(0.57, horizon);
     grad.addColorStop(0.68, nadir);
     grad.addColorStop(1.0, nadir);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
+
+    // Subtle atmospheric horizon Mie scatter band
+    const mie = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.58);
+    mie.addColorStop(0, "rgba(255,255,255,0)");
+    mie.addColorStop(0.55, "rgba(255,250,240,0.16)");
+    mie.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = mie;
+    ctx.fillRect(0, h * 0.42, w, h * 0.16);
+
+    // Delicate wispy high-altitude cirrus streaks in the upper sky dome (y: 12%..44%)
+    for (let i = 0; i < 22; i++) {
+      const cx = hash2(i, 91) * w;
+      const cy = h * (0.14 + hash2(i, 92) * 0.28);
+      const cw = 34 + hash2(i, 93) * 68;
+      const ch = 4 + hash2(i, 94) * 8;
+      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, cw * 0.5);
+      g.addColorStop(0, "rgba(255,255,255,0.11)");
+      g.addColorStop(0.6, "rgba(255,255,255,0.04)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, ch / Math.max(4, cw * 0.5));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, cw * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  });
+}
+
+/** Soft translucent horizontal mist ribbon texture for atmospheric mountain valleys. */
+export function getValleyMistTexture(tint = "#E2E8F0"): THREE.CanvasTexture {
+  return cachedCanvasTexture(`valley-mist:${tint}`, 256, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const base = new THREE.Color(tint);
+    const r = Math.round(base.r * 255);
+    const g = Math.round(base.g * 255);
+    const b = Math.round(base.b * 255);
+    const vGrad = ctx.createLinearGradient(0, 0, 0, h);
+    vGrad.addColorStop(0, `rgba(${r},${g},${b},0)`);
+    vGrad.addColorStop(0.45, `rgba(${r},${g},${b},0.34)`);
+    vGrad.addColorStop(0.75, `rgba(${r},${g},${b},0.22)`);
+    vGrad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = vGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Soft rolling mist puffs
+    for (let i = 0; i < 14; i++) {
+      const px = hash2(i, 101) * w;
+      const py = h * (0.35 + hash2(i, 102) * 0.35);
+      const pr = 26 + hash2(i, 103) * 34;
+      const pg = ctx.createRadialGradient(px, py, 2, px, py, pr);
+      pg.addColorStop(0, `rgba(${r},${g},${b},0.24)`);
+      pg.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   });
 }
 
@@ -111,18 +173,82 @@ export const GROUND_TILE_METRES: Record<GroundKind, number> = {
   seabed: 3.6,
 };
 
-const groundCache = new Map<string, { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture | null }>();
+/** Tangent-space normal map derived from a colour canvas's luminance heightfield. */
+function canvasToNormalTexture(src: HTMLCanvasElement, strength: number, repeat?: [number, number]): THREE.DataTexture {
+  const w = src.width;
+  const h = src.height;
+  const ctx = src.getContext("2d");
+  const heights = new Float32Array(w * h);
+  if (ctx) {
+    const img = ctx.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < w * h; i++) {
+      const r = img[i * 4]! / 255;
+      const g = img[i * 4 + 1]! / 255;
+      const b = img[i * 4 + 2]! / 255;
+      heights[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+    }
+  } else {
+    heights.fill(0.5);
+  }
+  const rgba = heightfieldToNormalRGBA(heights, w, h, strength);
+  const tex = new THREE.DataTexture(rgba, w, h, THREE.RGBAFormat);
+  if (repeat) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat[0], repeat[1]);
+  }
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
 
-/** World-scaled 512px ground texture plus a matching bump map (none for water) covering `planeSize` metres. */
-export function getGroundTextures(kind: GroundKind, baseColor: string, planeSize: [number, number]): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture | null } {
+const groundCache = new Map<
+  string,
+  {
+    map: THREE.CanvasTexture;
+    bumpMap: THREE.CanvasTexture | null;
+    normalMap: THREE.DataTexture | null;
+    roughnessMap: THREE.DataTexture | null;
+  }
+>();
+
+/** World-scaled 512px ground texture plus paired tangent-space normal, roughness, and legacy bump maps covering `planeSize` metres. */
+export function getGroundTextures(
+  kind: GroundKind,
+  baseColor: string,
+  planeSize: [number, number],
+): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture | null;
+  normalMap: THREE.DataTexture | null;
+  roughnessMap: THREE.DataTexture | null;
+} {
   const repeat = worldRepeat(planeSize, GROUND_TILE_METRES[kind]);
   const key = `${kind}:${baseColor}:${repeat.join("x")}`;
   const hit = groundCache.get(key);
   if (hit) return hit;
   const canvas = drawCanvas(512, (ctx, w, h) => drawGround(ctx, w, h, kind, baseColor));
+  const normalStrength = kind === "cobble" || kind === "wood" ? 2.4 : kind === "asphalt" || kind === "dirt" ? 1.8 : 1.4;
+  const roughKind =
+    kind === "wood"
+      ? "wood"
+      : kind === "cobble"
+        ? "stone"
+        : kind === "asphalt"
+          ? "asphalt"
+          : kind === "sand" || kind === "seabed"
+            ? "sand"
+            : kind === "grass"
+              ? "foliage"
+              : "rock";
   const out = {
     map: toTexture(canvas, true, repeat),
     bumpMap: kind === "water" ? null : toTexture(greyscale(canvas), false, repeat),
+    normalMap: kind === "water" ? null : canvasToNormalTexture(canvas, normalStrength, repeat),
+    roughnessMap: kind === "water" ? null : getSurfaceRoughnessMap(roughKind),
   };
   groundCache.set(key, out);
   return out;
@@ -202,6 +328,19 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
     }
 
     if (kind === "sand") {
+      // Low-frequency wind-drift tonal patches to break up tiling
+      for (let i = 0; i < 14; i++) {
+        const cx = hash2(i, 27) * w;
+        const cy = hash2(i, 28) * h;
+        const r = 36 + hash2(i, 29) * 52;
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        g.addColorStop(0, i % 2 === 0 ? "rgba(255,248,225,0.12)" : "rgba(135,96,48,0.11)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
       // Soft wind-blown sand ripples + subtle warm grain
       ctx.strokeStyle = "rgba(255,250,235,0.22)";
       ctx.lineWidth = 5;
@@ -219,37 +358,40 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
         ctx.bezierCurveTo(w * 0.28, y - 8, w * 0.68, y + 8, w, y);
         ctx.stroke();
       }
-      for (let i = 0; i < 160; i++) {
+      for (let i = 0; i < 220; i++) {
         const px = hash2(i, 31) * w;
         const py = hash2(i, 32) * h;
-        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.12)" : "rgba(110,75,35,0.12)";
-        ctx.fillRect(px, py, 3, 3);
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.14)" : "rgba(110,75,35,0.14)";
+        ctx.fillRect(px, py, 2.5, 2.5);
       }
       return;
     }
 
     if (kind === "grass") {
-      // Soft meadow tonal patches + illustrated grass blade tufts
-      for (let i = 0; i < 18; i++) {
+      // Soft meadow tonal patches + multi-scale organic variation
+      for (let i = 0; i < 24; i++) {
         const cx = hash2(i, 41) * w;
         const cy = hash2(i, 42) * h;
-        const r = 34 + hash2(i, 43) * 44;
-        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,220,0.08)" : "rgba(15,50,25,0.09)";
+        const r = 30 + hash2(i, 43) * 52;
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        g.addColorStop(0, i % 3 === 0 ? "rgba(235,255,190,0.12)" : i % 3 === 1 ? "rgba(15,50,25,0.12)" : "rgba(130,115,65,0.08)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.2;
       ctx.lineCap = "round";
-      for (let i = 0; i < 70; i++) {
+      for (let i = 0; i < 110; i++) {
         const bx = hash2(i, 44) * w;
         const by = hash2(i, 45) * h;
-        ctx.strokeStyle = i % 3 === 0 ? "rgba(230,255,190,0.24)" : "rgba(15,45,20,0.22)";
+        ctx.strokeStyle = i % 3 === 0 ? "rgba(230,255,190,0.24)" : "rgba(15,45,20,0.24)";
         ctx.beginPath();
         ctx.moveTo(bx, by);
-        ctx.lineTo(bx - 4, by - 11);
+        ctx.lineTo(bx - 3.5, by - 10);
         ctx.moveTo(bx, by);
-        ctx.lineTo(bx + 4, by - 10);
+        ctx.lineTo(bx + 3.5, by - 9);
         ctx.stroke();
       }
       return;
@@ -394,6 +536,147 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
       ctx.stroke();
     }
   }
+}
+
+/** Procedural roof texture (overlapping clay tiles, weathered wood shingles, or layered nipa thatch). */
+export function getRoofTexture(
+  style: "tile" | "shingle" | "thatch",
+  baseColor: string,
+): THREE.CanvasTexture {
+  return cachedCanvasTexture(
+    `roof:${style}:${baseColor}`,
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = baseColor;
+      ctx.fillRect(0, 0, w, h);
+
+      if (style === "tile") {
+        const rowH = 32;
+        const colW = 32;
+        for (let r = 0; r < h / rowH; r++) {
+          const y = r * rowH;
+          for (let c = 0; c < w / colW; c++) {
+            const x = c * colW;
+            const tint = (hash2(c + 3, r + 7) - 0.5) * 0.16;
+            ctx.fillStyle = tint > 0 ? `rgba(255,245,230,${tint})` : `rgba(20,10,5,${-tint})`;
+            ctx.fillRect(x, y, colW, rowH);
+            // Curved barrel highlight
+            const g = ctx.createLinearGradient(x, y, x + colW, y);
+            g.addColorStop(0, "rgba(0,0,0,0.22)");
+            g.addColorStop(0.45, "rgba(255,255,255,0.14)");
+            g.addColorStop(1, "rgba(0,0,0,0.22)");
+            ctx.fillStyle = g;
+            ctx.fillRect(x, y, colW, rowH);
+          }
+          // Row overlap shadow lip
+          ctx.fillStyle = "rgba(15,10,8,0.32)";
+          ctx.fillRect(0, y + rowH - 5, w, 5);
+        }
+      } else if (style === "shingle") {
+        const rowH = 28;
+        const colW = 42;
+        for (let r = 0; r < Math.ceil(h / rowH); r++) {
+          const y = r * rowH;
+          const off = (r % 2) * (colW * 0.5);
+          for (let c = -1; c <= w / colW + 1; c++) {
+            const x = c * colW + off;
+            const tint = (hash2(c + 11, r + 13) - 0.5) * 0.18;
+            ctx.fillStyle = tint > 0 ? `rgba(255,250,240,${tint})` : `rgba(15,15,20,${-tint})`;
+            ctx.fillRect(x + 1, y + 1, colW - 2, rowH - 2);
+            ctx.strokeStyle = "rgba(15,15,20,0.26)";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 1, y + 1, colW - 2, rowH - 2);
+          }
+          ctx.fillStyle = "rgba(10,12,18,0.24)";
+          ctx.fillRect(0, y + rowH - 3, w, 3);
+        }
+      } else {
+        // Layered nipa / straw thatch tiers
+        for (let y = 0; y < h; y += 22) {
+          ctx.fillStyle = "rgba(25,16,8,0.24)";
+          ctx.fillRect(0, y + 18, w, 4);
+          ctx.lineWidth = 2;
+          for (let x = 0; x < w; x += 6) {
+            const jitter = (hash2(x, y) - 0.5) * 4;
+            ctx.strokeStyle = x % 12 === 0 ? "rgba(255,240,200,0.16)" : "rgba(35,20,10,0.26)";
+            ctx.beginPath();
+            ctx.moveTo(x + jitter, y);
+            ctx.lineTo(x + jitter * 0.5 + 2, y + 21);
+            ctx.stroke();
+          }
+        }
+      }
+    },
+    [2, 2],
+  );
+}
+
+/** Procedural architectural exterior wall texture with weathering and subtle bottom foundation AO. */
+export function getBuildingWallTexture(
+  style: "stucco" | "brick" | "siding" | "bamboo" | "adobe",
+  baseColor: string,
+): THREE.CanvasTexture {
+  return cachedCanvasTexture(`bwall:${style}:${baseColor}`, 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = baseColor;
+    ctx.fillRect(0, 0, w, h);
+
+    if (style === "brick") {
+      const rowH = 18;
+      const colW = 42;
+      for (let r = 0; r < Math.ceil(h / rowH); r++) {
+        const y = r * rowH;
+        const off = (r % 2) * (colW / 2);
+        for (let c = -1; c <= w / colW + 1; c++) {
+          const x = c * colW + off;
+          const tint = (hash2(c + 5, r + 9) - 0.5) * 0.16;
+          ctx.fillStyle = tint > 0 ? `rgba(255,240,220,${tint})` : `rgba(25,10,5,${-tint})`;
+          ctx.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
+        }
+        ctx.fillStyle = "rgba(230,222,208,0.28)";
+        ctx.fillRect(0, y, w, 2);
+      }
+    } else if (style === "siding") {
+      for (let y = 0; y < h; y += 22) {
+        const g = ctx.createLinearGradient(0, y, 0, y + 22);
+        g.addColorStop(0, "rgba(255,255,255,0.08)");
+        g.addColorStop(0.82, "rgba(0,0,0,0)");
+        g.addColorStop(1, "rgba(15,23,42,0.24)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y, w, 22);
+      }
+    } else if (style === "bamboo") {
+      // Woven sawali / bamboo strips
+      for (let y = 0; y < h; y += 16) {
+        for (let x = 0; x < w; x += 16) {
+          const alt = ((x / 16) + (y / 16)) % 2 === 0;
+          ctx.fillStyle = alt ? "rgba(255,245,215,0.12)" : "rgba(45,28,12,0.16)";
+          ctx.fillRect(x + 1, y + 1, 14, 14);
+        }
+      }
+    } else {
+      // Stucco / adobe mottled plaster trowel patches
+      for (let i = 0; i < 48; i++) {
+        const px = hash2(i, 121) * w;
+        const py = hash2(i, 122) * h;
+        const pr = 18 + hash2(i, 123) * 34;
+        const g = ctx.createRadialGradient(px, py, 2, px, py, pr);
+        g.addColorStop(0, i % 2 === 0 ? "rgba(255,250,240,0.11)" : "rgba(45,32,20,0.09)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Subtle ground-contact weathering / ambient occlusion at base of wall
+    const baseAo = ctx.createLinearGradient(0, h * 0.72, 0, h);
+    baseAo.addColorStop(0, "rgba(20,18,16,0)");
+    baseAo.addColorStop(1, "rgba(20,18,16,0.26)");
+    ctx.fillStyle = baseAo;
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+  });
 }
 
 /** Procedural illustrated building facade with curtain-wall mullions, glass reflections, sills, and cornice lines. */
@@ -891,71 +1174,165 @@ export function getStainedGlassTexture(
 const proceduralMapCache = new Map<string, THREE.DataTexture>();
 
 /**
- * Deterministic surface height/grain sample in [0, 1] for procedural bump and roughness maps.
+ * Deterministic tileable surface height/grain sample in [0, 1] for procedural normal, bump, and roughness maps.
  * Works identically in Node and browser without DOM dependencies.
  */
-export function proceduralSurfaceSample(kind: string, x: number, y: number): number {
-  const n = hash2(x, y);
+export function proceduralSurfaceSample(kind: string, x: number, y: number, size = 256): number {
+  const u = (x / size) * 8;
+  const v = (y / size) * 8;
   if (kind === "wood") {
-    const grain = 0.5 + 0.32 * Math.sin(y * 0.45 + Math.sin(x * 0.08) * 2.2) + 0.14 * Math.sin(y * 1.35);
-    const seam = y % 32 === 0 ? -0.35 : 0;
-    return Math.max(0, Math.min(1, grain + (n - 0.5) * 0.12 + seam));
+    const warp = tileFbm2D(u * 0.5, v * 0.5, 4, 4, 3, 11) * 2.2;
+    const rings = 0.5 + 0.34 * Math.sin((v * 3.2 + warp) * Math.PI) + 0.12 * tileFbm2D(u * 2, v * 0.5, 16, 4, 3, 19);
+    const seam = y % Math.max(16, Math.round(size / 8)) <= 1 ? -0.38 : 0;
+    return Math.max(0, Math.min(1, rings + seam));
+  }
+  if (kind === "bark") {
+    const furrow = tileRidged2D(u * 2.5, v * 0.45, 20, 4, 4, 31);
+    const fine = tileFbm2D(u * 2, v * 1.5, 16, 12, 3, 37);
+    return Math.max(0, Math.min(1, furrow * 0.72 + fine * 0.28));
+  }
+  if (kind === "rock") {
+    const strata = tileRidged2D(u * 0.75, v * 1.5, 6, 12, 4, 43);
+    const crag = tileWorley2D(u * 1.0, v * 1.0, 8, 8, 47);
+    const grit = tileFbm2D(u * 2, v * 2, 16, 16, 3, 53);
+    return Math.max(0, Math.min(1, strata * 0.5 + (1 - crag) * 0.28 + grit * 0.22));
   }
   if (kind === "stone" || kind === "brick") {
-    const row = Math.floor(y / 16);
-    const shift = (row % 2) * 16;
-    const mortar = y % 16 <= 1 || (x + shift) % 32 <= 1;
-    if (mortar) return 0.18 + n * 0.08;
-    const blockVar = hash2(Math.floor((x + shift) / 32), row) * 0.18;
-    return Math.max(0, Math.min(1, 0.55 + blockVar + (n - 0.5) * 0.24));
+    const rowH = Math.max(12, Math.round(size / (kind === "brick" ? 10 : 8)));
+    const colW = Math.max(20, Math.round(size / (kind === "brick" ? 5 : 4)));
+    const row = Math.floor(y / rowH);
+    const shift = (row % 2) * Math.floor(colW / 2);
+    const mortar = y % rowH <= 2 || (x + shift) % colW <= 2;
+    if (mortar) return 0.14 + tileFbm2D(u * 2, v * 2, 16, 16, 2, 61) * 0.1;
+    const blockVar = hash2(Math.floor(((x + shift) % size) / colW), row) * 0.16;
+    const grain = tileFbm2D(u * 2, v * 2, 16, 16, 3, 67);
+    return Math.max(0, Math.min(1, 0.48 + blockVar + (grain - 0.5) * 0.36));
+  }
+  if (kind === "roof-tile") {
+    const rowH = Math.max(16, Math.round(size / 8));
+    const colW = Math.max(16, Math.round(size / 8));
+    const ly = (y % rowH) / rowH;
+    const lx = (x % colW) / colW;
+    // Overlapping Spanish/terracotta barrel curve + lower lip shadow step
+    const arch = Math.sin(lx * Math.PI);
+    const overlap = ly < 0.14 ? 0.18 : 0.45 + ly * 0.28;
+    const clay = tileFbm2D(u * 2, v * 2, 16, 16, 2, 73) * 0.12;
+    return Math.max(0, Math.min(1, overlap + arch * 0.26 + clay));
+  }
+  if (kind === "stucco" || kind === "plaster") {
+    const trowel = tileFbm2D(u * 1.25, v * 1.25, 10, 10, 4, 83);
+    const pits = tileWorley2D(u * 2.5, v * 2.5, 20, 20, 89);
+    return Math.max(0, Math.min(1, trowel * 0.78 + pits * 0.22));
+  }
+  if (kind === "asphalt") {
+    const agg = tileWorley2D(u * 3, v * 3, 24, 24, 97);
+    const wear = tileFbm2D(u * 1.5, v * 1.5, 12, 12, 4, 101);
+    return Math.max(0, Math.min(1, (1 - agg) * 0.45 + wear * 0.55));
+  }
+  if (kind === "sand") {
+    const ripple = 0.5 + 0.32 * Math.sin(v * Math.PI * 2 + tileFbm2D(u * 0.5, v * 0.5, 4, 4, 2, 107) * 2.2);
+    const grains = tileFbm2D(u * 3, v * 3, 24, 24, 2, 109) * 0.22;
+    return Math.max(0, Math.min(1, ripple * 0.78 + grains));
+  }
+  if (kind === "snow") {
+    const drift = tileFbm2D(u * 0.75, v * 0.75, 6, 6, 3, 113);
+    const sparkle = tileFbm2D(u * 3, v * 3, 24, 24, 2, 127) * 0.16;
+    return Math.max(0, Math.min(1, 0.42 + drift * 0.42 + sparkle));
   }
   if (kind === "fabric" || kind === "cloth" || kind === "thatch") {
-    const warp = Math.sin(x * 1.57) * 0.22;
-    const weft = Math.sin(y * 1.57) * 0.22;
-    return Math.max(0, Math.min(1, 0.55 + warp + weft + (n - 0.5) * 0.14));
+    if (kind === "thatch") {
+      const reeds = tileRidged2D(u * 3, v * 0.75, 24, 6, 3, 131);
+      const tier = (y % Math.max(20, Math.round(size / 6))) < 3 ? -0.25 : 0;
+      return Math.max(0, Math.min(1, reeds * 0.85 + 0.1 + tier));
+    }
+    const warp = Math.sin(x * 1.1) * 0.2;
+    const weft = Math.sin(y * 1.1) * 0.2;
+    const grain = tileFbm2D(u * 2, v * 2, 16, 16, 2, 137) * 0.16;
+    return Math.max(0, Math.min(1, 0.5 + warp + weft + grain));
   }
   if (kind === "metal") {
-    // Subtle anisotropic brushed-metal streaks
-    const streak = hash2(0, y) * 0.22 + (n - 0.5) * 0.06;
-    return Math.max(0, Math.min(1, 0.45 + streak));
+    const streak = hash2(0, y) * 0.2 + tileFbm2D(u * 0.5, v * 3, 4, 24, 2, 149) * 0.22;
+    return Math.max(0, Math.min(1, 0.42 + streak));
   }
-  if (kind === "plaster" || kind === "paper" || kind === "foliage") {
-    const soft = 0.5 + 0.18 * Math.sin(x * 0.23) * Math.cos(y * 0.23);
-    return Math.max(0, Math.min(1, soft + (n - 0.5) * 0.22));
+  if (kind === "foliage") {
+    const leaves = 1 - tileWorley2D(u * 2, v * 2, 16, 16, 151);
+    const clump = tileFbm2D(u * 1, v * 1, 8, 8, 3, 157);
+    return Math.max(0, Math.min(1, leaves * 0.55 + clump * 0.45));
   }
-  return 0.5 + (n - 0.5) * 0.1;
+  if (kind === "paper") {
+    const soft = tileFbm2D(u * 1.5, v * 1.5, 12, 12, 3, 163);
+    return Math.max(0, Math.min(1, 0.35 + soft * 0.3));
+  }
+  return 0.5 + (hash2(x, y) - 0.5) * 0.1;
 }
 
-const SURFACE_MAP_KINDS = new Set(["wood", "stone", "brick", "fabric", "cloth", "thatch", "metal", "plaster", "paper", "foliage"]);
+const SURFACE_MAP_KINDS = new Set([
+  "wood",
+  "stone",
+  "brick",
+  "fabric",
+  "cloth",
+  "thatch",
+  "metal",
+  "plaster",
+  "paper",
+  "foliage",
+  "rock",
+  "bark",
+  "roof-tile",
+  "stucco",
+  "asphalt",
+  "snow",
+  "sand",
+]);
 
-function buildProceduralDataTexture(cacheKey: string, kind: string, mode: "bump" | "roughness"): THREE.DataTexture {
+function buildProceduralDataTexture(cacheKey: string, kind: string, mode: "bump" | "roughness" | "normal"): THREE.DataTexture {
   const hit = proceduralMapCache.get(cacheKey);
   if (hit) return hit;
-  const size = 128;
-  const data = new Uint8Array(size * size * 4);
+  const size = 256;
+  const heights = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const s = proceduralSurfaceSample(kind, x, y);
-      // Roughness map modulates material.roughness (keep near 0.78..1.0 so presets stay predictable)
-      const val = mode === "roughness" ? 0.78 + (1 - s) * 0.22 : s;
+      heights[y * size + x] = proceduralSurfaceSample(kind, x, y, size);
+    }
+  }
+
+  let data: Uint8Array;
+  if (mode === "normal") {
+    const strength = kind === "rock" || kind === "bark" || kind === "brick" || kind === "roof-tile" ? 2.6 : kind === "paper" || kind === "metal" ? 1.1 : 1.9;
+    data = heightfieldToNormalRGBA(heights, size, size, strength);
+  } else {
+    data = new Uint8Array(size * size * 4);
+    for (let i = 0; i < size * size; i++) {
+      const s = heights[i]!;
+      // Roughness map modulates material.roughness (keep near 0.76..1.0 so presets stay predictable)
+      const val = mode === "roughness" ? 0.76 + (1 - s) * 0.24 : s;
       const byte = Math.max(0, Math.min(255, Math.round(val * 255)));
-      const idx = (y * size + x) * 4;
+      const idx = i * 4;
       data[idx] = byte;
       data[idx + 1] = byte;
       data[idx + 2] = byte;
       data[idx + 3] = 255;
     }
   }
+
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(2, 2);
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
   tex.generateMipmaps = true;
   tex.needsUpdate = true;
   proceduralMapCache.set(cacheKey, tex);
   return tex;
+}
+
+/** Cached deterministic procedural tangent-space normal map for core PBR surface kinds. */
+export function getSurfaceNormalMap(kind: string): THREE.DataTexture | null {
+  if (!SURFACE_MAP_KINDS.has(kind)) return null;
+  return buildProceduralDataTexture(`normal:${kind}`, kind, "normal");
 }
 
 /** Cached deterministic procedural bump map for core PBR surface kinds (null for smooth/non-textured kinds). */
