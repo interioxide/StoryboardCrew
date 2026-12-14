@@ -937,8 +937,8 @@ function evaluateActor3dCore(
     stridePhase = clock * 5.2;
     y = Math.abs(Math.sin(stridePhase)) * 0.06;
   } else if (moveMode === "sprint") {
-    stridePhase = clock * 13.5;
-    y = Math.abs(Math.sin(stridePhase)) * 0.15;
+    stridePhase = clock * 9.2;
+    y = 0.5 * (1 - Math.cos(2 * stridePhase)) * 0.085;
   } else if (moveMode === "hop") {
     stridePhase = clock * 4.8;
     const u = (clock * 2.1) % 1;
@@ -1368,7 +1368,15 @@ function postureForAction(
     case "hold_prop":
       return { bodyOffsetY: 0, torsoTiltZ: -0.02, armL: -0.14 - strideSwing * 0.4, elbowL: 0.15, armR: 0.35 + sway * 0.3, elbowR: 0.82, headTilt: 0 };
     case "running":
-      return { bodyOffsetY: -0.04, torsoTiltZ: -0.2 * travelDir, armL: -strideSwing * 1.25 - 0.22, elbowL: 0.9, armR: strideSwing * 1.25 + 0.22, elbowR: 0.9, headTilt: -0.07 * travelDir };
+      return {
+        bodyOffsetY: -0.04,
+        torsoTiltZ: -0.18 * travelDir,
+        armL: -strideSwing * 1.45,
+        elbowL: 1.05 * travelDir,
+        armR: strideSwing * 1.45,
+        elbowR: 1.05 * travelDir,
+        headTilt: -0.06 * travelDir,
+      };
     case "run_panic": {
       const frantic = Math.sin(tSec * 13.5) * 0.24;
       return { bodyOffsetY: -0.05, torsoTiltZ: -0.24 * travelDir, armL: -1.55 - frantic, elbowL: -0.75, armR: 1.55 + frantic, elbowR: 0.75, headTilt: 0.09 * travelDir };
@@ -3054,7 +3062,7 @@ export function evaluateActorPose(
   const em = blendEmotionPhysics(emotionPhysics(state.prevExpression), emotionPhysics(state.expression), eb);
   const habit = microHabit(tSec, personality, context?.actorId);
 
-  const strideAmp = state.moveMode === "sprint" ? 0.38 : state.moveMode === "walk" ? 0.24 : state.moveMode === "hop" ? 0.2 : 0;
+  const strideAmp = state.moveMode === "sprint" ? 0.62 : state.moveMode === "walk" ? 0.24 : state.moveMode === "hop" ? 0.2 : 0;
   const strideSwing = state.moveMode === "stand" ? 0 : Math.sin(state.stridePhase) * strideAmp;
   const travelDir: -1 | 1 = state.facing === "left" ? -1 : 1;
 
@@ -3074,7 +3082,7 @@ export function evaluateActorPose(
   const emphasisBodyPop = isUpright && talking ? emphasisPulse * 0.018 : 0;
 
   const strideBobY = isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint")
-    ? Math.abs(Math.cos(state.stridePhase)) * (state.moveMode === "sprint" ? 0.032 : 0.016)
+    ? 0.5 * (1 + Math.cos(2 * state.stridePhase)) * (state.moveMode === "sprint" ? 0.022 : 0.016)
     : 0;
   const absTurn = Math.abs(state.turn);
   const turnDipY = isUpright && absTurn > 0.15 && absTurn < 0.8
@@ -3185,9 +3193,19 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     const storyLegs = storyPose(action, elapsed, reachDir)?.legs;
     let legLRot = strideSwing;
     let legRRot = -strideSwing;
-    // Natural asymmetric knee bend: planted leg stays straighter, swinging leg bends cleanly.
-    let kneeLRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -travelDir * Math.max(0, travelDir * legLRot) * 0.85 : -0.5 * legLRot;
-    let kneeRRot = state.moveMode === "walk" || state.moveMode === "sprint" ? -travelDir * Math.max(0, travelDir * legRRot) * 0.85 : -0.5 * legRRot;
+    // Smooth C∞ asymmetric knee bend: sprint folds smoothly through push-off/recovery and knee drive with no hard corner.
+    let kneeLRot =
+      state.moveMode === "sprint"
+        ? -travelDir * (0.18 + 0.68 * (0.5 - 0.5 * Math.cos(state.stridePhase - 0.55 * travelDir)))
+        : state.moveMode === "walk"
+          ? -travelDir * Math.max(0, travelDir * legLRot) * 0.85
+          : -0.5 * legLRot;
+    let kneeRRot =
+      state.moveMode === "sprint"
+        ? -travelDir * (0.18 + 0.68 * (0.5 - 0.5 * Math.cos(state.stridePhase + Math.PI - 0.55 * travelDir)))
+        : state.moveMode === "walk"
+          ? -travelDir * Math.max(0, travelDir * legRRot) * 0.85
+          : -0.5 * legRRot;
 
     // Grounded leg stance archetypes when standing (eliminates rigid parallel vertical stick legs).
     if (state.moveMode === "stand" && isUpright) {
@@ -3745,7 +3763,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const prevTSec = Math.max(0, tSec - lagDt);
   const prevActionElapsed = Math.max(0, state.actionElapsedSec - lagDt);
   const prevStridePhase = state.moveMode === "sprint"
-    ? state.stridePhase - 13.5 * lagDt
+    ? state.stridePhase - 9.2 * lagDt
     : state.moveMode === "walk"
       ? state.stridePhase - 5.2 * lagDt
       : state.stridePhase - 4.8 * lagDt;
