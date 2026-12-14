@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import {
   getFacadeTexture,
@@ -10,7 +9,8 @@ import {
   getWallPanelTexture,
   type GroundKind,
 } from "./textures";
-import { blendLightMood, moodFor } from "../lib/lighting";
+import { blendLightMood, moodFor, shadowFrustumFor, type LightMood } from "../lib/lighting";
+import { WATER_LAYOUT_METRICS } from "../lib/worldPlacement";
 import { aerialCommunityLayout, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
 import { useRenderStyle } from "./RenderStyleContext";
@@ -426,23 +426,115 @@ export const InkBox: React.FC<{
   </group>
 );
 
-/** Offline image-based light (PMREM of three's built-in RoomEnvironment) plus per-mood ACES exposure. */
-const MoodEnvironment: React.FC<{ envIntensity: number; exposure: number }> = ({ envIntensity, exposure }) => {
+type EnvRigKind = "outdoor" | "indoor" | "space" | "underwater";
+
+const pmremCacheByGl = new WeakMap<THREE.WebGLRenderer, Map<string, THREE.Texture>>();
+
+/**
+ * Builds an offline, deterministic procedural environment scene tailored to the active lighting mood
+ * and enclosure type, then bakes it to a PMREM cube map cached per WebGLRenderer.
+ */
+function getProceduralPmrem(
+  gl: THREE.WebGLRenderer,
+  cacheKey: string,
+  kind: EnvRigKind,
+  mood: LightMood,
+  skyZenith: string,
+  skyHorizon: string,
+  groundColor: string,
+): THREE.Texture {
+  let cache = pmremCacheByGl.get(gl);
+  if (!cache) {
+    cache = new Map();
+    pmremCacheByGl.set(gl, cache);
+  }
+  const hit = cache.get(cacheKey);
+  if (hit) return hit;
+
+  const envScene = new THREE.Scene();
+  const disposables: Array<{ dispose(): void }> = [];
+  const addCard = (
+    pos: [number, number, number],
+    size: [number, number],
+    hex: string,
+    mult: number,
+  ) => {
+    const geo = new THREE.PlaneGeometry(size[0], size[1]);
+    const col = new THREE.Color(hex).multiplyScalar(mult);
+    const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.lookAt(0, 0, 0);
+    envScene.add(mesh);
+    disposables.push(geo, mat);
+  };
+
+  // Surround dome with mood sky/ground gradient
+  const domeGeo = new THREE.SphereGeometry(20, 20, 14);
+  const domeTex = getSkyGradientTexture(skyZenith, skyHorizon, groundColor);
+  const domeMat = new THREE.MeshBasicMaterial({
+    map: domeTex,
+    side: THREE.BackSide,
+    color: kind === "indoor" ? "#7A746C" : "#FFFFFF",
+  });
+  envScene.add(new THREE.Mesh(domeGeo, domeMat));
+  disposables.push(domeGeo, domeMat);
+
+  const keyDir = new THREE.Vector3(...mood.keyPos).normalize();
+  if (kind === "indoor") {
+    // Warm ceiling bounce + window key cards + cool opposite fill bounce
+    addCard([0, 9, 0], [12, 12], mood.ambient, 0.85);
+    addCard([0, -6, 0], [14, 14], groundColor, 0.45);
+    addCard([keyDir.x * 9, Math.max(2.5, keyDir.y * 7), keyDir.z * 9], [4.5, 5.5], mood.key, 2.3);
+    addCard([-keyDir.x * 9, 3.2, -keyDir.z * 8], [5.5, 4.0], mood.fill, 0.95);
+    addCard([0, 4.5, -10], [6.0, 3.2], mood.rim, 1.15);
+  } else if (kind === "space") {
+    addCard([keyDir.x * 11, keyDir.y * 11, keyDir.z * 11], [3.2, 3.2], mood.key, 3.0);
+    addCard([-keyDir.x * 10, -2, -keyDir.z * 10], [7, 5], mood.fill, 0.7);
+    addCard([0, 6, -11], [6, 3], mood.rim, 1.2);
+  } else if (kind === "underwater") {
+    addCard([0, 10, 0], [11, 11], "#7DD3FC", 2.0);
+    addCard([keyDir.x * 9, 6, keyDir.z * 9], [5, 5], mood.key, 1.4);
+    addCard([0, -8, 0], [14, 14], groundColor, 0.4);
+  } else {
+    // Outdoor: bright sun/moon key hotspot + opposite sky fill + back rim card + ground bounce
+    addCard([keyDir.x * 11, Math.max(3, keyDir.y * 11), keyDir.z * 11], [4.2, 4.2], mood.key, 2.8);
+    addCard([-keyDir.x * 10, 5.5, -keyDir.z * 8], [8, 5], mood.fill, 1.0);
+    addCard([0, 5.5, -11], [7, 3.5], mood.rim, 1.35);
+    addCard([0, -8, 0], [16, 16], groundColor, 0.55);
+  }
+
+  const pmrem = new THREE.PMREMGenerator(gl);
+  const tex = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+  for (const d of disposables) d.dispose();
+
+  cache.set(cacheKey, tex);
+  return tex;
+}
+
+/** Offline mood- & enclosure-aware image-based light (PMREM) plus per-mood ACES exposure. */
+const MoodEnvironment: React.FC<{
+  cacheKey: string;
+  kind: EnvRigKind;
+  mood: LightMood;
+  skyZenith: string;
+  skyHorizon: string;
+  groundColor: string;
+}> = ({ cacheKey, kind, mood, skyZenith, skyHorizon, groundColor }) => {
   const { gl, scene } = useThree();
-  const envTex = useMemo(() => {
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const room = new RoomEnvironment();
-    const tex = pmrem.fromScene(room, 0.04).texture;
-    pmrem.dispose();
-    return tex;
-  }, [gl]);
+  const envTex = useMemo(
+    () => getProceduralPmrem(gl, cacheKey, kind, mood, skyZenith, skyHorizon, groundColor),
+    // cacheKey captures quantized mood + kind + sky/ground colors deterministically
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gl, cacheKey],
+  );
   gl.toneMapping = THREE.ACESFilmicToneMapping;
-  gl.toneMappingExposure = exposure;
+  gl.toneMappingExposure = mood.exposure;
   scene.environment = envTex;
-  scene.environmentIntensity = envIntensity;
+  scene.environmentIntensity = mood.envIntensity;
   useEffect(() => () => {
     if (scene.environment === envTex) scene.environment = null;
-    envTex.dispose();
   }, [scene, envTex]);
   return null;
 };
@@ -1173,13 +1265,14 @@ const AerialCommunity3D: React.FC<{
 
   // 3 & 4. Multi-ring provincial barangay / colonial town / modern urban city community (horizon-continuous roads, zero empty voids)
   const communityMode = isProvincial ? "provincial" : "urban";
-  const plan = aerialCommunityLayout({ mode: communityMode, hasFrontWater, hasGroundRoad });
+  const hasBackWater = waterLayout === "horizon";
+  const plan = aerialCommunityLayout({ mode: communityMode, hasFrontWater, hasBackWater, hasGroundRoad });
   const dashCount = Math.floor((ROAD_HORIZON_SPAN - 8) / 3.6);
   return (
     <group>
       {/* Horizon-continuous roads & intersecting cross-avenues (span = ROAD_HORIZON_SPAN so cut ends never show) */}
       {plan.roads.map((rd, ri) => (
-        <group key={`rd-${ri}`} position={rd.axis === "x" ? [0, 0.015, rd.pos] : [rd.pos, 0.014, 0]}>
+        <group key={`rd-${ri}`} position={rd.axis === "x" ? [rd.centerOffset ?? 0, 0.015, rd.pos] : [rd.pos, 0.014, rd.centerOffset ?? 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={rd.axis === "x" ? [rd.span, rd.width] : [rd.width, rd.span]} />
             <SurfaceMaterial kind="matte" color={communityMode === "urban" ? "#3D444E" : "#474E57"} />
@@ -1254,8 +1347,10 @@ export const Environment3D: React.FC<{
   accentColor?: string;
   envPalette?: Scene3dSpec["envPalette"];
   aerialInfrastructure?: boolean;
+  isShowcaseShot?: boolean;
+  focusPoint?: readonly [number, number, number];
   frame: number;
-}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, era, accentColor, envPalette, aerialInfrastructure, frame }) => {
+}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, focusPoint, frame }) => {
   const { shadingMode } = useRenderStyle();
   const mood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct, shadingMode) : moodFor(lighting, shadingMode);
   const cloudDrift = (frame * 0.012) % 18;
@@ -1313,9 +1408,50 @@ export const Environment3D: React.FC<{
   const wallTrim = enclosure?.trimColor ?? groundAccent ?? accentColor ?? "#4A433B";
   const wallTex = useMemo(() => getWallPanelTexture(wallBase, wallTrim), [wallBase, wallTrim]);
 
+  const envRigKind: EnvRigKind = isSpace
+    ? "space"
+    : isUnderwater || isMicro
+      ? "underwater"
+      : isRoom || isVehicleInterior
+        ? "indoor"
+        : "outdoor";
+  const pctBucket = lightingTo ? Math.round(Math.max(0, Math.min(1, lightingPct)) * 4) : 0;
+  const envCacheKey = `${shadingMode}|${envRigKind}|${lighting}|${lightingTo ?? ""}|${pctBucket}|${skyZenith}|${skyHorizon}|${groundColor}`;
+
+  const shadowFrustum = shadowFrustumFor({
+    isShowcase: isShowcaseShot,
+    isRoom: isRoom || isVehicleInterior,
+    isAerial: aerialInfrastructure,
+    focusPoint,
+  });
+  const keyTarget = useMemo(() => new THREE.Object3D(), []);
+  keyTarget.position.set(shadowFrustum.center[0], shadowFrustum.center[1], shadowFrustum.center[2]);
+  keyTarget.updateMatrixWorld();
+
+  const rawKeyPos: [number, number, number] =
+    shadingMode === "pbr" && (isRoom || isVehicleInterior)
+      ? [mood.keyPos[0] * 0.9, Math.min(mood.keyPos[1], 10), Math.max(mood.keyPos[2], 6)]
+      : mood.keyPos;
+  const keyPos: [number, number, number] = [
+    rawKeyPos[0] + shadowFrustum.center[0],
+    rawKeyPos[1],
+    rawKeyPos[2] + shadowFrustum.center[2],
+  ];
+  const hemiIntensity =
+    shadingMode === "pbr" && (isRoom || isVehicleInterior)
+      ? mood.ambientIntensity * 0.82
+      : mood.ambientIntensity;
+
   return (
     <>
-      <MoodEnvironment envIntensity={mood.envIntensity} exposure={mood.exposure} />
+      <MoodEnvironment
+        cacheKey={envCacheKey}
+        kind={envRigKind}
+        mood={mood}
+        skyZenith={skyZenith}
+        skyHorizon={skyHorizon}
+        groundColor={groundColor}
+      />
       <color attach="background" args={[skyHorizon]} />
       <fog attach="fog" args={isSpace ? [fogColor, 32, 90] : isUnderwater ? [fogColor, 7, 28] : isMicro ? [fogColor, 6, 26] : aerialInfrastructure ? [fogColor, 26, 66] : [fogColor, 16, 46]} />
 
@@ -1325,31 +1461,41 @@ export const Environment3D: React.FC<{
         <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} fog={false} />
       </mesh>
 
-      <hemisphereLight args={[mood.ambient, groundColor, mood.ambientIntensity]} />
+      <hemisphereLight args={[mood.ambient, groundColor, hemiIntensity]} />
+      <primitive object={keyTarget} />
       <directionalLight
-        position={mood.keyPos}
+        position={keyPos}
+        target={keyTarget}
         intensity={mood.keyIntensity}
         color={mood.key}
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
-        shadow-camera-near={1}
-        shadow-camera-far={48}
-        shadow-camera-left={-18}
-        shadow-camera-right={18}
-        shadow-camera-top={18}
-        shadow-camera-bottom={-18}
+        shadow-bias={shadowFrustum.bias}
+        shadow-normalBias={shadowFrustum.normalBias}
+        shadow-radius={shadowFrustum.radius}
+        shadow-camera-near={shadowFrustum.near}
+        shadow-camera-far={shadowFrustum.far}
+        shadow-camera-left={-shadowFrustum.halfSize}
+        shadow-camera-right={shadowFrustum.halfSize}
+        shadow-camera-top={shadowFrustum.halfSize}
+        shadow-camera-bottom={-shadowFrustum.halfSize}
       />
       <directionalLight position={[-10, 8, 4]} intensity={mood.fillIntensity} color={mood.fill} />
       <directionalLight position={[0, 7.5, -12]} intensity={mood.rimIntensity} color={mood.rim} />
+      {shadingMode === "pbr" && isShowcaseShot && (
+        <directionalLight
+          position={[-rawKeyPos[0] * 0.65, 5.5, -rawKeyPos[2] * 0.7]}
+          intensity={0.55}
+          color={mood.rim}
+        />
+      )}
       {accentColor && <pointLight position={[0, 5.5, 4]} intensity={0.85} distance={18} color={accentColor} />}
 
       {/* Modular Ground & Water */}
       {hideGround ? null : waterLayout === "full" ? (
         <Water3D
-          baseY={-0.55}
+          baseY={WATER_LAYOUT_METRICS.full.waterY}
           shallowColor={shallowWater}
           deepColor={deepWater}
           frame={frame}
@@ -1420,13 +1566,13 @@ export const Environment3D: React.FC<{
           )}
           {waterLayout === "ocean-front" && (
             <group>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 4.65]} receiveShadow>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, WATER_LAYOUT_METRICS["ocean-front"].shoreZ]} receiveShadow>
                 <planeGeometry args={[96, 1.2]} />
                 <SurfaceMaterial kind="matte" color={groundAccent} />
               </mesh>
               <group position={[0, 0, 28]}>
                 <Water3D
-                  baseY={-0.16}
+                  baseY={WATER_LAYOUT_METRICS["ocean-front"].waterY}
                   shallowColor={shallowWater}
                   deepColor={deepWater}
                   frame={frame}
@@ -1439,10 +1585,10 @@ export const Environment3D: React.FC<{
           )}
           {waterLayout === "river-bank" && (
             <group>
-              <InkBox size={[96, 0.36, 0.5]} position={[0, -0.14, 4.72]} color={groundAccent} castShadow={false} />
+              <InkBox size={[96, 0.36, 0.5]} position={[0, -0.14, WATER_LAYOUT_METRICS["river-bank"].shoreZ]} color={groundAccent} castShadow={false} />
               <group position={[0, 0, 28]}>
                 <Water3D
-                  baseY={-0.22}
+                  baseY={WATER_LAYOUT_METRICS["river-bank"].waterY}
                   shallowColor={shallowWater}
                   deepColor={deepWater}
                   frame={frame}
@@ -1455,13 +1601,13 @@ export const Environment3D: React.FC<{
           )}
           {waterLayout === "horizon" && (
             <group>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -8.05]} receiveShadow>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, WATER_LAYOUT_METRICS.horizon.shoreZ]} receiveShadow>
                 <planeGeometry args={[96, 0.9]} />
                 <SurfaceMaterial kind="matte" color={groundAccent} />
               </mesh>
               <group position={[0, 0, -34]}>
                 <Water3D
-                  baseY={-0.12}
+                  baseY={WATER_LAYOUT_METRICS.horizon.waterY}
                   shallowColor={shallowWater}
                   deepColor={deepWater}
                   frame={frame}

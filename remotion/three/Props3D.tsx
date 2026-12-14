@@ -752,14 +752,14 @@ const SingleProp: React.FC<{
               <SurfaceMaterial kind="matte" color={c ?? "#7C4A22"} />
             </mesh>
             {/* Arched woven bamboo canopy roof (half-cylinder) */}
-            <mesh position={[-0.25, 0.58, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <mesh position={[-0.25, 0.58, 0]} rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
               <cylinderGeometry args={[0.56, 0.56, 1.35, 14, 1, false, 0, Math.PI]} />
-              <SurfaceMaterial kind="matte" color="#D6B284" side={THREE.DoubleSide} />
+              <SurfaceMaterial kind="thatch" color="#D6B284" side={THREE.DoubleSide} />
             </mesh>
             {/* Tapered wooden mast + yardarm */}
-            <mesh position={[0.85, 1.25, 0]} castShadow>
+            <mesh position={[0.85, 1.25, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[0.04, 0.06, 1.65, 8]} />
-              <SurfaceMaterial kind="matte" color="#5C3A21" />
+              <SurfaceMaterial kind="wood" color="#5C3A21" />
             </mesh>
             <InkBox size={[0.06, 0.06, 0.95]} position={[0.85, 1.85, 0]} color="#5C3A21" />
           </group>
@@ -771,9 +771,9 @@ const SingleProp: React.FC<{
               <cylinderGeometry args={[2.2, 2.6, 0.7, 12]} />
               <SurfaceMaterial kind="matte" color={c ?? "#4ADE80"} />
             </mesh>
-            <mesh position={[0, 1.05, 0]} castShadow>
+            <mesh position={[0, 1.05, 0]} castShadow receiveShadow>
               <coneGeometry args={[1.1, 1.2, 10]} />
-              <SurfaceMaterial kind="matte" color="#16A34A" />
+              <SurfaceMaterial kind="foliage" color="#16A34A" />
             </mesh>
           </group>
         )}
@@ -783,16 +783,16 @@ const SingleProp: React.FC<{
           <group>
             <InkBox size={[1.05, 0.32, 1.05]} position={[0, 0.16, 0]} color="#1E293B" />
             <InkBox size={[0.78, 0.14, 0.78]} position={[0, 0.39, 0]} color="#334155" />
-            <mesh geometry={trophyGeo} position={[0, 0.46, 0]} castShadow>
-              <SurfaceMaterial kind="matte" color={c ?? "#FACC15"} />
+            <mesh geometry={trophyGeo} position={[0, 0.46, 0]} castShadow receiveShadow>
+              <SurfaceMaterial kind="metal" color={c ?? "#FACC15"} />
             </mesh>
-            <mesh position={[-0.5, 1.42, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <mesh position={[-0.5, 1.42, 0]} rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
               <torusGeometry args={[0.24, 0.055, 8, 16, Math.PI]} />
-              <SurfaceMaterial kind="matte" color="#EAB308" />
+              <SurfaceMaterial kind="metal" color="#EAB308" />
             </mesh>
-            <mesh position={[0.5, 1.42, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
+            <mesh position={[0.5, 1.42, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow receiveShadow>
               <torusGeometry args={[0.24, 0.055, 8, 16, Math.PI]} />
-              <SurfaceMaterial kind="matte" color="#EAB308" />
+              <SurfaceMaterial kind="metal" color="#EAB308" />
             </mesh>
           </group>
         )}
@@ -1045,17 +1045,20 @@ export const Props3D: React.FC<{
   revealAt: number;
   era?: Scene3dSpec["era"];
   modelCatalog?: Record<string, { targetHeightM: number }>;
-}> = ({ props, frame, fps, era, modelCatalog }) => (
+  hiddenIndices?: ReadonlySet<number>;
+}> = ({ props, frame, fps, era, modelCatalog, hiddenIndices }) => (
   <>
-    {props.map((p, i) => (
-      <SingleProp
-        key={`${p.type}-${i}`}
-        prop={p}
-        frame={frame}
-        fps={fps}
-        era={era}
-        targetHeightM={p.type === "model" && p.model ? modelCatalog?.[p.model]?.targetHeightM : undefined}
-      />
-    ))}
+    {props.map((p, i) =>
+      hiddenIndices?.has(i) ? null : (
+        <SingleProp
+          key={`${p.type}-${i}`}
+          prop={p}
+          frame={frame}
+          fps={fps}
+          era={era}
+          targetHeightM={p.type === "model" && p.model ? modelCatalog?.[p.model]?.targetHeightM : undefined}
+        />
+      ),
+    )}
   </>
 );

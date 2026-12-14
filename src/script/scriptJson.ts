@@ -66,7 +66,7 @@ export const CharacterFxSchema = z.enum([
   "musical_notes", "steam_ears", "rage_purple", "eye_glint", "rage_glow", "zzz",
 ]);
 
-/** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
+/** Where a character looks: "camera", "speaker", or another character's id. */
 export const LookAtSchema = z.union([z.literal("camera"), z.literal("speaker"), z.string().min(1).max(32)]);
 
 /** Character facing profile in the 2D billboard plane (front, left/right 3/4 or side profile, or back). */
@@ -286,7 +286,7 @@ export const CharacterSpecSchema = z.object({
   choreography: z.array(ActorChoreography3dBeatSchema).max(8).optional(),
   /** Optional timed mid-scene expression/action switches (up to 6 chained micro-reactions). */
   reactions: z.array(ActorReactionBeatSchema).max(6).optional(),
-  /** Explicitly opt in/out of narrator lip-sync. Defaults to true only for narrator role. */
+  /** Legacy field (character lip-sync is disabled project-wide). */
   speaking: z.boolean().optional(),
   palette: z.object({
     skin: hexColor.optional(),
@@ -378,6 +378,8 @@ export const Prop3dSchema = z.object({
   rotY: z.number().min(-6.3).max(6.3).optional(),
   scale: z.number().min(0.2).max(5).default(1),
   color: hexColor.optional(),
+  /** Real-world habitat validation mode: "logical" (default) or "free" for surreal/metaphorical placement. */
+  placement: z.enum(["logical", "free"]).optional(),
 });
 
 export const DEFAULT_OVERLAYS = "captions-only";
@@ -591,6 +593,8 @@ export const AnimalSpecSchema = z.object({
   earStyle: z.enum(["floppy", "perked", "semi-erect", "rounded", "broad"]).optional(),
   /** Optional collar or chest harness accent color. */
   collarColor: hexColor.optional(),
+  /** Real-world habitat validation mode: "logical" (default) or "free" for surreal/metaphorical placement. */
+  placement: z.enum(["logical", "free"]).optional(),
 });
 
 const worldVec3 = z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(16), z.number().min(-20).max(20)]);
@@ -622,6 +626,8 @@ export const DressingItemSchema = z.object({
   color: hexColor.optional(),
   /** Text on sticky-note, sign, poster or clock. */
   text: z.string().max(24).optional(),
+  /** Real-world habitat validation mode: "logical" (default) or "free" for surreal/metaphorical placement. */
+  placement: z.enum(["logical", "free"]).optional(),
 });
 
 export const Camera3dSchema = z.enum([
@@ -896,6 +902,8 @@ export const Scene3dSchema = z.object({
   accentColor: hexColor.optional(),
   /** Optional dynamic environment palette overrides (sky, ground, fog, walls, water) for any era or region. */
   envPalette: EnvPaletteSchema.optional(),
+  /** Real-world habitat validation mode for the whole scene: "logical" (default) or "free" for surreal/metaphorical visuals. */
+  placement: z.enum(["logical", "free"]).optional(),
 });
 
 export const Camera2dSpecSchema = z.object({

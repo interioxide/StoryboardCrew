@@ -145,6 +145,8 @@ render_flags: # CPU-only safety toggles
   shading_mode: pbr # "pbr" (stylized PBR diorama) or "toon" (legacy 3-band cel shading)
   ink_outlines: subtle # "off", "subtle" (light creases, no heavy hulls), or "toon" (full silhouettes)
   contact_shadows: true # lightweight radial contact shadows grounding furniture, props and characters
+  ambient_occlusion: false # opt-in half-res screen-space crevice AO (GTAO); off by default for fast CPU renders
+  ao_intensity: 0.45 # crevice darkening strength when ambient_occlusion is true (0..1.5)
 
 export:
   video_codec: "h264"

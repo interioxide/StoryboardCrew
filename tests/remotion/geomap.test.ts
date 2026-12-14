@@ -2,7 +2,9 @@ import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   GEO_MAP_THEMES,
+  boxesOverlap,
   buildProjectedRoute,
+  collectPinObstacleBoxes,
   computeRouteDistanceKm,
   computeScaleBar,
   evaluateGeoMapTimeline,
@@ -15,6 +17,7 @@ import {
   layoutPinLabels,
   normalizeGeoPolygonRing,
   normalizeGeoRoutes,
+  placeNonOverlappingLabel,
   resolveCountryHighlight,
   sampleGreatCircleRoute,
   sampleMultiWaypointRoute,
@@ -559,4 +562,23 @@ test("globe visibility, route distance, scale bar, year ticker, and physical geo
       expect(lat).toBeLessThanOrEqual(90);
     }
   }
+});
+
+test("collectPinObstacleBoxes and placeNonOverlappingLabel keep zone/route/country labels clear of pins", () => {
+  const pins = [{ px: 760, py: 900, label: "Korea" }];
+  const layouts = layoutPinLabels(pins, 1080, 1920);
+  const obstacles = collectPinObstacleBoxes(pins, layouts);
+  // Emits both teardrop body and label pill for each visible pin
+  expect(obstacles).toHaveLength(2);
+
+  // Zone anchored right above Seoul (like 38th parallel) must not collide with the Korea pin body or pill
+  const placed = placeNonOverlappingLabel(760, 860, 240, 36, obstacles, 1080, 1920, false);
+  expect(placed).not.toBeNull();
+  for (const obs of obstacles) {
+    expect(boxesOverlap(placed!.box, obs, 4)).toBe(false);
+  }
+  // Country label sitting right behind the pin label pill is detected as overlapping
+  const pill = obstacles[1]!;
+  const countryBox = { minX: pill.minX - 20, minY: pill.minY + 4, maxX: pill.maxX + 20, maxY: pill.maxY - 4 };
+  expect(boxesOverlap(countryBox, pill, 10)).toBe(true);
 });

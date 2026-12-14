@@ -17,7 +17,9 @@ import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
 import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
 import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
-import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE } from "../../remotion/lib/obstacles3d.js";
+import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, PROP_FOOTPRINT } from "../../remotion/lib/obstacles3d.js";
+import { findCharacterSightlineBlockers } from "../../remotion/lib/sightline.js";
+import { validateWorldPlacement, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -331,6 +333,8 @@ export function checkScriptJson(
     mode?: VideoMode;
     /** Checks whether a local .glb model exists at assets/models/<id>.glb and is licensed in assets/LICENSES.csv. */
     checkModel?: (modelId: string) => string | null;
+    /** Optional map of GLB model id -> habitat PlacementDomain (from assets/models/catalog.json). */
+    modelDomains?: Record<string, PlacementDomain>;
     targetDurationSeconds?: number;
     /** The channel's style bible (16:9 hook limit); built-in 16:9 defaults when absent. */
     styleBible?: StyleBible;
@@ -492,6 +496,7 @@ export function checkScriptJson(
           errs.push(`scene ${s.id}: followTarget "${target}" does not match any character id or role in this scene`);
         }
       }
+      errs.push(...validateWorldPlacement(s.id, s.scene3d, s.characters ?? [], ctx.modelDomains).errors);
     }
     if (s.characters?.length) {
       const seenPos = new Set<string>();
@@ -723,39 +728,10 @@ function footprintHit(piece: SetPieceSpec, x: number, z: number, margin: number)
   });
 }
 
-/** Ground-level footprints for solid built-in 3D props so the same "stands inside" check applies. */
-const PROP_FOOTPRINT: Record<string, readonly [number, number, number]> = {
-  jeepney: [4.8, 2.2, 1.85],
-  bus: [5.4, 2.6, 2.0],
-  train: [6.4, 2.8, 2.1],
-  tank: [3.8, 1.9, 2.3],
-  desk: [1.7, 0.9, 0.9],
-  tree: [0.9, 3.0, 0.9],
-  house: [3.2, 2.8, 2.8],
-  building: [3.4, 5.0, 3.4],
-  tower: [2.2, 6.0, 2.2],
-  factory: [4.4, 3.4, 3.2],
-  "colonial-palace": [5.2, 4.0, 3.4],
-  castle: [4.8, 4.4, 4.2],
-  monument: [1.8, 3.6, 1.8],
-  merlion: [2.0, 3.2, 2.2],
-  sarcophagus: [2.4, 1.1, 1.1],
-  "papal-throne": [1.8, 2.6, 1.5],
-  candelabra: [0.7, 1.8, 0.7],
-  "cash-stack": [1.0, 0.7, 0.7],
-  "server-rack": [1.1, 2.2, 0.95],
-  ship: [4.6, 2.6, 2.0],
-  "fishing-boat": [3.2, 1.4, 1.4],
-  "wooden-skiff": [2.8, 1.0, 1.2],
-  warship: [5.4, 2.8, 2.1],
-  trophy: [0.8, 1.2, 0.8],
-  "port-crane": [2.6, 5.0, 2.4],
-};
-
 function propsAsPieces(props: Array<{ type: string; x: number; z: number; rotY?: number; scale?: number }>): SetPieceSpec[] {
   const out: SetPieceSpec[] = [];
   for (const p of props) {
-    const fp = PROP_FOOTPRINT[p.type];
+    const fp = PROP_FOOTPRINT[p.type as keyof typeof PROP_FOOTPRINT];
     if (!fp) continue;
     const sc = p.scale ?? 1;
     const [w, h, dd] = fp;
@@ -989,8 +965,6 @@ export function sceneWarnings(
         out.push(`scene ${s.id}: sparse set (${items} items; at least ${minItems}): dress it like a lived-in place (setPieces, dressing, props, practicals, animals)`);
       const chars = s.characters ?? [];
       const secs = parseTaggedNarration(s.narration).words.length / wps;
-      if (/["\u201C\u201D]/.test(s.narration) && chars.length > 0 && !chars.some(ch => ch.speaking))
-        out.push(`scene ${s.id}: the narration quotes someone but no character has "speaking": true; give the quoted person the lip-sync`);
       if (chars.length > 0 && secs > 3 && !chars.some(ch => ch.reactions?.length) && !(s.groupReactions?.length))
         out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no character reactions; add reactions or groupReactions on the key words so the cast acts the line`);
       for (const ch of chars) {
@@ -1005,6 +979,8 @@ export function sceneWarnings(
       for (const ch of chars)
         if ((ch.action === "lying" || ch.action === "sleeping") && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" is lying with no bed dressing and no y; set y to the top of the bunk/table it lies on, or it lies on the floor`);
+      // Advisory real-world placement warnings (blocking habitat errors run in checkScriptJson)
+      out.push(...validateWorldPlacement(s.id, sc, chars).warnings);
     }
     if (s.role === "hook" && s.scene3d) {
       // Reference hook DNA: frame 0 shows a person mid-act in a medium shot, then cuts to the result.
@@ -1120,6 +1096,41 @@ export function sceneWarnings(
             const d = s.scene3d.dressing[idx]!;
             const targetName = sh.sp ? `focusSetPiece "${sh.sp}"` : `focusDressing ${sh.fd}`;
             out.push(`scene ${s.id}: dressing ${idx} "${d.kind}" blocks camera sightline to ${targetName} (${sh.k}); auto-hidden during showcase`);
+          }
+        }
+      }
+      // Warn if a tall prop, dressing item, or setPiece sits in the camera sightline to any foreground/speaking character.
+      if ((s.characters?.length ?? 0) > 0 && ((s.scene3d.props?.length ?? 0) > 0 || (s.scene3d.dressing?.length ?? 0) > 0 || (s.scene3d.setPieces?.length ?? 0) > 0)) {
+        const orientation = parsed.data.format === "landscape-16x9" ? "landscape" : "portrait";
+        const backWallZ = (s.scene3d.enclosure?.type === "room" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
+        const shotsToCheck = [
+          { k: "opening shot", camera: s.scene3d.camera, shot: s.scene3d.shot, followTarget: s.scene3d.followTarget, focusSetPiece: s.scene3d.focusSetPiece, focusDressing: s.scene3d.focusDressing },
+          ...(s.scene3d.shots ?? []).map((sh, k) => ({
+            k: `shot ${k}`,
+            camera: sh.camera,
+            shot: sh.shot,
+            followTarget: sh.followTarget ?? s.scene3d!.followTarget,
+            focusSetPiece: sh.focusSetPiece,
+            focusDressing: sh.focusDressing,
+          })),
+        ];
+        const allChars = s.characters ?? [];
+        for (const sh of shotsToCheck) {
+          const targetCh = sh.followTarget ? allChars.find(c => c.id === sh.followTarget) : allChars[0];
+          const targetPt = targetCh ? groundPoints(targetCh)[0] : undefined;
+          const camPose = camera3dPose(sh.camera, 50, 101, 0.5, {
+            orientation,
+            shot: sh.shot,
+            ...(backWallZ !== undefined ? { backWallZ } : {}),
+            ...(targetPt ? { targetPoint: [targetPt[0], 0, targetPt[1]] as [number, number, number] } : {}),
+          });
+          const charSightlines = allChars.flatMap(ch => {
+            const pt = groundPoints(ch)[0];
+            if (!pt) return [];
+            return [{ charId: ch.id ?? ch.role, camPos: camPose.pos, target: [pt[0], 1.25, pt[1]] as const }];
+          });
+          for (const b of findCharacterSightlineBlockers(s.scene3d, charSightlines, sh.focusSetPiece, sh.focusDressing)) {
+            out.push(`scene ${s.id}: ${b.blocker} blocks camera sightline to character "${b.charId}" (${sh.k})`);
           }
         }
       }

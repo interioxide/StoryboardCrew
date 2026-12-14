@@ -757,6 +757,124 @@ export function layoutPinLabels(
   }));
 }
 
+export type ScreenBox = {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+};
+
+/** Returns true when two screen-space axis-aligned boxes overlap (expanded by `pad` px). */
+export function boxesOverlap(a: ScreenBox, b: ScreenBox, pad = 0): boolean {
+  return (
+    a.minX < b.maxX + pad &&
+    a.maxX + pad > b.minX &&
+    a.minY < b.maxY + pad &&
+    a.maxY + pad > b.minY
+  );
+}
+
+/**
+ * Returns screen-space obstacle boxes for every visible pin's teardrop body AND its label pill
+ * so zone labels, route labels, country labels, and ocean labels never collide with pins.
+ */
+export function collectPinObstacleBoxes(
+  pins: ReadonlyArray<{ px: number; py: number }>,
+  layouts: ReadonlyArray<PinLayoutResult>,
+): ScreenBox[] {
+  const boxes: ScreenBox[] = [];
+  for (let i = 0; i < pins.length; i++) {
+    const p = pins[i];
+    const l = layouts[i];
+    if (!p || !l || !l.visible) continue;
+    // Pin teardrop body (from tip at y=py up to crown at y=py-80, plus ground shadow)
+    boxes.push({
+      minX: p.px - 32,
+      minY: p.py - 84,
+      maxX: p.px + 32,
+      maxY: p.py + 10,
+    });
+    // Pin label pill
+    const pillCx = p.px + l.labelOffsetX;
+    const pillTop = p.py + l.labelRectY;
+    boxes.push({
+      minX: pillCx - l.labelWidth / 2,
+      minY: pillTop,
+      maxX: pillCx + l.labelWidth / 2,
+      maxY: pillTop + 46,
+    });
+  }
+  return boxes;
+}
+
+/**
+ * Places a centered label box (`boxW × boxH`) near `(anchorX, anchorY)` while staying inside the
+ * viewport safe area and avoiding every box in `obstacles`. Returns `null` if no clean slot exists.
+ */
+export function placeNonOverlappingLabel(
+  anchorX: number,
+  anchorY: number,
+  boxW: number,
+  boxH: number,
+  obstacles: ReadonlyArray<ScreenBox>,
+  width: number,
+  height: number,
+  preferAbove = false,
+): { cx: number; cy: number; box: ScreenBox } | null {
+  const marginX = 24;
+  const topSafe = 96;
+  const bottomSafe = height > width ? height * 0.72 : height * 0.76;
+  const minCx = marginX + boxW / 2;
+  const maxCx = Math.max(minCx, width - marginX - boxW / 2);
+  const minCy = topSafe + boxH / 2;
+  const maxCy = Math.max(minCy, bottomSafe - boxH / 2);
+  const clampX = (x: number) => Math.max(minCx, Math.min(maxCx, x));
+  const clampY = (y: number) => Math.max(minCy, Math.min(maxCy, y));
+  const pad = 8;
+
+  const baseCx = clampX(anchorX);
+  const candidates: Array<[number, number]> = preferAbove
+    ? [
+        [baseCx, clampY(anchorY - 32)],
+        [baseCx, clampY(anchorY + 34)],
+        [baseCx, clampY(anchorY + 64)],
+        [baseCx, clampY(anchorY - 96)],
+        [baseCx, clampY(anchorY - 148)],
+      ]
+    : [
+        [baseCx, clampY(anchorY + 28)],
+        [baseCx, clampY(anchorY + 56)],
+        [baseCx, clampY(anchorY + 86)],
+        [baseCx, clampY(anchorY - 40)],
+        [baseCx, clampY(anchorY - 104)],
+        [baseCx, clampY(anchorY - 154)],
+      ];
+
+  // Add obstacle-edge nudges for any obstacle currently near the anchor
+  for (const obs of obstacles) {
+    if (Math.abs((obs.minX + obs.maxX) / 2 - baseCx) < (obs.maxX - obs.minX) / 2 + boxW / 2 + 24) {
+      candidates.push([baseCx, clampY(obs.maxY + pad + boxH / 2 + 2)]);
+      candidates.push([baseCx, clampY(obs.minY - pad - boxH / 2 - 2)]);
+    }
+  }
+  // Horizontal left/right fallbacks
+  candidates.push([clampX(anchorX - boxW / 2 - 48), clampY(anchorY)]);
+  candidates.push([clampX(anchorX + boxW / 2 + 48), clampY(anchorY)]);
+
+  for (const [cx, cy] of candidates) {
+    const box: ScreenBox = {
+      minX: cx - boxW / 2,
+      minY: cy - boxH / 2,
+      maxX: cx + boxW / 2,
+      maxY: cy + boxH / 2,
+    };
+    if (!obstacles.some(obs => boxesOverlap(box, obs, pad))) {
+      return { cx, cy, box };
+    }
+  }
+  return null;
+}
+
 /** Converts a radius in kilometers to angular degrees on Earth's surface (for `d3.geoCircle`). */
 export function kmToGeoDegrees(radiusKm: number): number {
   return Math.max(0.05, Math.min(89, radiusKm / 111.32));

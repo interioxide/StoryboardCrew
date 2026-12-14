@@ -75,7 +75,25 @@ const SpectacleLens2D: React.FC<{
 };
 
 const handTexCache = new Map<string, THREE.CanvasTexture>();
-const HAND_TEX_MAX = 240;
+const HAND_TEX_MAX = 320;
+const HAND_CANVAS_SIZE = 224;
+const HAND_CANVAS_PAD = 32;
+const HAND_PLANE_SIZE = 0.35; // 0.35 / 224 === 0.25 / 160 === 0.0015625 world units per px
+const HAND_PX_TO_WORLD = HAND_PLANE_SIZE / HAND_CANVAS_SIZE;
+let handSrcCanvas: HTMLCanvasElement | null = null;
+let handHaloCanvas: HTMLCanvasElement | null = null;
+const HAND_INK = "#070709"; // Darker than INK (#1D1D1F) so lit meshStandardMaterial matches unlit HoseLimb ink luminance.
+
+function getScratchCanvas(slot: "src" | "halo"): HTMLCanvasElement {
+  let c = slot === "src" ? handSrcCanvas : handHaloCanvas;
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = c.height = HAND_CANVAS_SIZE;
+    if (slot === "src") handSrcCanvas = c;
+    else handHaloCanvas = c;
+  }
+  return c;
+}
 
 const FIST_ACTIONS = new Set([
   "protest", "slam_desk", "celebrate", "celebrating", "charge", "pulling",
@@ -89,9 +107,10 @@ type HandTexShape = "open" | "point" | "fist" | "clap" | "thumbs_up" | "thumbs_d
 
 /**
  * Crisp bold-ink illustrated cartoon hand with distinct front (palm) and back (dorsum) art,
- * anatomical arm mirroring, inward-forearm thumb orientation, and ergonomic object grips.
+ * anatomical arm mirroring, inward-forearm thumb orientation, ergonomic object grips,
+ * uniform outer silhouette ink matching `HoseLimb`, and a pivot-centered wrist joint.
  *
- * Coordinate orientation in local forearm space (wrist at top `-Y` = finger direction):
+ * Coordinate orientation in local forearm space (wrist pivot `[0, 0]` at logical `(80, 48)`, `-Y` = finger direction):
  * - Base (unmirrored) drawing places the thumb on `-X` (left of canvas) and pinky on `+X`.
  * - Mirroring flips for `side === "right"` and toggles when `flipThumb` is true (forearm bent inward)
  *   or when `facing === "back"` (dorsum facing viewer flips thumb to the medial/inner edge).
@@ -104,9 +123,15 @@ function cartoonHandTexture(
   flipThumb = false,
   from?: { shape: HandShape; step: number },
   sideDir: -1 | 1 = 1,
+  wristWidth = 0.104,
+  bareWrist = false,
 ): THREE.CanvasTexture {
   const changing = from && from.shape !== shape && from.step < HAND_STEPS ? from : undefined;
-  const key = `${shape}:${color}:${side}:${facing}:${facing === "side" ? sideDir : flipThumb ? 1 : 0}${changing ? `:${changing.shape}${changing.step}` : ""}`;
+  // Quantize wrist width to 4px buckets so the texture cache stays compact.
+  const wristPx = Math.max(48, Math.min(84, Math.round(wristWidth / HAND_PX_TO_WORLD / 4) * 4));
+  const isOverlayLayer = shape === "grip-front" || shape === "pinch-thumb";
+  const seamlessWrist = bareWrist && !isOverlayLayer;
+  const key = `${shape}:${color}:${side}:${facing}:${facing === "side" ? sideDir : flipThumb ? 1 : 0}:w${wristPx}:b${seamlessWrist ? 1 : 0}${changing ? `:${changing.shape}${changing.step}` : ""}`;
   const hit = handTexCache.get(key);
   if (hit) {
     handTexCache.delete(key);
@@ -115,9 +140,12 @@ function cartoonHandTexture(
   }
 
   const c = document.createElement("canvas");
-  c.width = c.height = 160;
-  const ctx = c.getContext("2d");
-  if (ctx) {
+  c.width = c.height = HAND_CANVAS_SIZE;
+  const outCtx = c.getContext("2d");
+  const src = getScratchCanvas("src");
+  const ctx = src.getContext("2d");
+  if (ctx && outCtx) {
+    ctx.clearRect(0, 0, HAND_CANVAS_SIZE, HAND_CANVAS_SIZE);
     ctx.save();
     const isBack = facing === "back";
     const isSide = facing === "side";
@@ -126,13 +154,14 @@ function cartoonHandTexture(
       ? sideDir === 1
       : (side === "right") !== Boolean(flipThumb) !== (isBack && (shape === "open" || shape === "point" || shape === "fist"));
     if (mirrorX) {
-      ctx.translate(160, 0);
+      ctx.translate(HAND_CANVAS_SIZE, 0);
       ctx.scale(-1, 1);
     }
+    ctx.translate(HAND_CANVAS_PAD, HAND_CANVAS_PAD);
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    const drawCapsule = (x: number, y: number, w: number, h: number, rot = 0, fill = color, lineW = 11) => {
+    const drawCapsule = (x: number, y: number, w: number, h: number, rot = 0, fill = color, lineW = 10) => {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rot);
@@ -141,15 +170,45 @@ function cartoonHandTexture(
       ctx.fillStyle = fill;
       ctx.fill();
       ctx.lineWidth = lineW;
-      ctx.strokeStyle = INK;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
       ctx.restore();
+    };
+
+    // Pivot-centered wrist collar starting cleanly at the wrist joint (y = 48, slight tuck to y = 42 when bare)
+    // so rotating the hand around [0, 0] never swings a neck sideways out of the forearm.
+    const drawWristBridge = (mode: "front" | "side" = "front", botY = 60) => {
+      const cx = 80;
+      const topY = seamlessWrist ? 42 : 45;
+      const topW = mode === "side" ? Math.max(46, Math.round(wristPx * 0.86)) : wristPx;
+      const botW = mode === "side" ? Math.max(48, Math.round(wristPx * 0.9)) : Math.max(wristPx + 4, 68);
+      const tHalf = topW / 2;
+      const bHalf = botW / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - tHalf, topY);
+      ctx.quadraticCurveTo(cx - tHalf, (topY + botY) * 0.55, cx - bHalf, botY);
+      ctx.lineTo(cx + bHalf, botY);
+      ctx.quadraticCurveTo(cx + tHalf, (topY + botY) * 0.55, cx + tHalf, topY);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 12;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = HAND_INK;
+      ctx.beginPath();
+      ctx.moveTo(cx - tHalf, topY);
+      ctx.quadraticCurveTo(cx - tHalf, (topY + botY) * 0.55, cx - bHalf, botY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + tHalf, topY);
+      ctx.quadraticCurveTo(cx + tHalf, (topY + botY) * 0.55, cx + bHalf, botY);
+      ctx.stroke();
     };
 
     if (changing) {
       if (isSide) {
         ctx.translate(80, 0);
-        ctx.scale(0.76, 1);
+        ctx.scale(0.82, 1);
         ctx.translate(-80, 0);
       }
       const hand = mixHands(changing.shape, shape as HandShape, changing.step);
@@ -160,305 +219,304 @@ function cartoonHandTexture(
         ctx.fillStyle = color;
         ctx.fill();
       };
-      const fingers = () => hand.fingers.forEach(p => drawCapsule(p.x, p.y, p.w, p.h, p.rot, color, 10));
+      const fingers = () => hand.fingers.forEach(p => drawCapsule(p.x, p.y, p.w, p.h, p.rot, color, 9.5));
       if (!hand.curled) fingers();
       palm(0);
-      ctx.lineWidth = 11;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
       if (hand.curled) fingers();
-      drawCapsule(hand.thumb.x, hand.thumb.y, hand.thumb.w, hand.thumb.h, hand.thumb.rot, color, 10);
+      drawCapsule(hand.thumb.x, hand.thumb.y, hand.thumb.w, hand.thumb.h, hand.thumb.rot, color, 9.5);
       // Hide the ink where the fingers and thumb join an open palm.
       if (!hand.curled) palm(6);
+      drawWristBridge(isSide ? "side" : "front", 58);
     } else if (isSide && shape === "open") {
       // Side-profile relaxed/open hand: thumb on forward edge (-X), curved dorsum on +X, fingers neatly stacked in profile.
       // Recessed middle/ring finger peeking behind for subtle 3D depth
-      drawCapsule(89, 106, 21, 56, -0.06, color, 9.5);
+      drawCapsule(89, 108, 21, 56, -0.06, color, 9.5);
       // Main side-profile hand blade (wrist -> curved dorsum -> natural index finger curve -> soft palm heel)
       ctx.beginPath();
-      ctx.moveTo(64, 28);
-      ctx.quadraticCurveTo(96, 26, 101, 52);
-      ctx.quadraticCurveTo(104, 88, 91, 128);
-      ctx.quadraticCurveTo(79, 139, 67, 127);
-      ctx.quadraticCurveTo(60, 96, 61, 56);
-      ctx.quadraticCurveTo(61, 32, 64, 28);
+      ctx.moveTo(57, 42);
+      ctx.quadraticCurveTo(100, 38, 104, 62);
+      ctx.quadraticCurveTo(105, 92, 91, 130);
+      ctx.quadraticCurveTo(79, 140, 67, 128);
+      ctx.quadraticCurveTo(58, 98, 57, 62);
+      ctx.quadraticCurveTo(56, 46, 57, 42);
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 10.5;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
+      drawWristBridge("side", 58);
       // Subtle stacked-finger contour ticks near tips
       ctx.strokeStyle = "rgba(29,29,31,0.26)";
       ctx.lineWidth = 4.5;
-      for (const [fx, fy] of [[82, 114], [89, 105]] as const) {
+      for (const [fx, fy] of [[82, 115], [89, 106]] as const) {
         ctx.beginPath();
         ctx.moveTo(fx, fy - 11);
         ctx.lineTo(fx - 2, fy + 9);
         ctx.stroke();
       }
       // Natural forward-angled opposable thumb along -X edge
-      drawCapsule(52, 74, 21, 44, 0.28, color, 10);
+      drawCapsule(51, 76, 21, 44, 0.28, color, 9.5);
       // Seamless fill bridge from thumb heel into palm
       ctx.beginPath();
-      ctx.arc(65, 65, 13, 0, Math.PI * 2);
+      ctx.arc(64, 67, 13, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
     } else if (isSide && shape === "point") {
       // Side-profile pointing hand: extended index finger along -X, compact curled fingers tucked on +X, thumb forward.
-      drawCapsule(68, 112, 22, 66, 0.04, color, 10);
-      // Narrower side-profile palm/back
+      drawCapsule(68, 112, 22, 66, 0.04, color, 9.5);
+      // Narrower side-profile palm/back aligned to wrist pivot
       ctx.beginPath();
-      ctx.roundRect(54, 28, 52, 60, [22, 24, 22, 22]);
+      ctx.roundRect(53, 38, 54, 54, [22, 24, 22, 22]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 10.5;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
       // Seamless blend into pointing index finger
       ctx.beginPath();
-      ctx.roundRect(60, 62, 17, 26, 8);
+      ctx.roundRect(60, 66, 17, 26, 8);
       ctx.fillStyle = color;
       ctx.fill();
+      drawWristBridge("side", 58);
       // Compact curled middle/ring fingers tucked behind index
-      drawCapsule(88, 84, 22, 28, -0.05, color, 9.5);
-      drawCapsule(98, 79, 19, 24, -0.1, color, 9);
+      drawCapsule(88, 86, 22, 28, -0.05, color, 9.5);
+      drawCapsule(98, 81, 19, 24, -0.1, color, 9);
       // Tucked forward thumb
-      drawCapsule(54, 70, 20, 36, 0.34, color, 9.5);
+      drawCapsule(53, 72, 20, 36, 0.34, color, 9.5);
     } else if (isSide && (shape === "thumbs_up" || shape === "thumbs_down")) {
       // Side-profile thumbs-up / thumbs-down: compact fist with bold extended thumb.
       const thumbDir = shape === "thumbs_up" ? 1 : -1;
-      drawCapsule(80 + thumbDir * 40, 62, 50, 23, thumbDir * -0.14, color, 10.5);
+      drawCapsule(80 + thumbDir * 40, 66, 50, 23, thumbDir * -0.14, color, 10);
       ctx.beginPath();
-      ctx.roundRect(52, 36, 56, 64, [22, 22, 24, 24]);
+      ctx.roundRect(52, 40, 56, 60, [22, 22, 24, 24]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 10.5;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
+      drawWristBridge("side", 58);
       ctx.beginPath();
-      ctx.arc(80 + thumbDir * 20, 64, 14, 0, Math.PI * 2);
+      ctx.arc(80 + thumbDir * 20, 68, 14, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
       // Stacked side knuckles
       const fX = 80 - thumbDir * 10;
-      drawCapsule(fX, 49, 32, 16, 0, color, 8.5);
-      drawCapsule(fX, 65, 34, 16, 0, color, 8.5);
-      drawCapsule(fX, 81, 30, 15, 0, color, 8.5);
+      drawCapsule(fX, 53, 32, 16, 0, color, 8.5);
+      drawCapsule(fX, 69, 34, 16, 0, color, 8.5);
+      drawCapsule(fX, 85, 30, 15, 0, color, 8.5);
     } else if (isSide && shape === "fist") {
       // Side-profile closed fist: rounded dorsum on +X, curled front fingers on -X, wrapped forward thumb.
       ctx.beginPath();
-      ctx.roundRect(52, 30, 56, 62, [24, 26, 22, 24]);
+      ctx.roundRect(52, 38, 56, 56, [24, 26, 22, 24]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 10.5;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
+      drawWristBridge("side", 58);
       // Curled front finger stack in profile
-      drawCapsule(68, 86, 23, 28, 0.06, color, 9.5);
-      drawCapsule(86, 84, 21, 25, -0.06, color, 9.5);
+      drawCapsule(68, 88, 23, 28, 0.06, color, 9.5);
+      drawCapsule(86, 86, 21, 25, -0.06, color, 9.5);
       // Wrapped thumb resting neatly on the forward -X side
-      drawCapsule(56, 68, 22, 38, 0.24, color, 10);
+      drawCapsule(56, 70, 22, 38, 0.24, color, 9.5);
     } else if (shape === "open") {
       // 4 naturally proportioned fingers (index -> pinky)
-      drawCapsule(58, 108, 22, 48, 0.12, color, 10);  // index
-      drawCapsule(78, 114, 22, 54, 0.02, color, 10);  // middle
-      drawCapsule(97, 110, 21, 48, -0.08, color, 10); // ring
-      drawCapsule(114, 99, 19, 38, -0.2, color, 10);  // pinky
+      drawCapsule(58, 109, 22, 48, 0.12, color, 9.5);  // index
+      drawCapsule(78, 115, 22, 54, 0.02, color, 9.5);  // middle
+      drawCapsule(97, 111, 21, 48, -0.08, color, 9.5); // ring
+      drawCapsule(114, 100, 19, 38, -0.2, color, 9.5); // pinky
 
-      // Rounded palm / dorsum aligned cleanly to wrist at top
+      // Rounded palm / dorsum aligned cleanly to wrist pivot
       ctx.beginPath();
-      ctx.roundRect(44, 26, 78, 66, [28, 28, 30, 30]);
+      ctx.roundRect(42, 38, 78, 56, [26, 26, 28, 28]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 11;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
 
       // Seamless fill bridge across knuckles
       ctx.beginPath();
-      ctx.roundRect(51, 52, 65, 36, 15);
+      ctx.roundRect(49, 58, 65, 34, 15);
       ctx.fillStyle = color;
       ctx.fill();
+      drawWristBridge("front", 60);
 
       if (isBack) {
         // Back of hand (dorsum): thumb tucked slightly behind the inner edge + subtle knuckle contour ticks
-        drawCapsule(37, 72, 20, 38, 0.42, color, 10);
+        drawCapsule(37, 74, 20, 38, 0.42, color, 9.5);
         ctx.beginPath();
-        ctx.arc(50, 68, 12, 0, Math.PI * 2);
+        ctx.arc(50, 70, 12, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
         ctx.strokeStyle = "rgba(29,29,31,0.22)";
         ctx.lineWidth = 4.5;
-        for (const [kx, ky] of [[60, 86], [79, 88], [97, 86], [112, 81]] as const) {
+        for (const [kx, ky] of [[60, 88], [79, 90], [97, 88], [112, 83]] as const) {
           ctx.beginPath();
           ctx.arc(kx, ky, 7, Math.PI * 1.1, Math.PI * 1.9);
           ctx.stroke();
         }
       } else {
         // Front of hand (palm): opposable thumb angled out + subtle palm crease
-        drawCapsule(34, 68, 22, 42, 0.58, color, 10);
+        drawCapsule(34, 70, 22, 42, 0.58, color, 9.5);
         ctx.beginPath();
-        ctx.arc(49, 64, 13, 0, Math.PI * 2);
+        ctx.arc(49, 66, 13, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(79, 68, 18, 0.35, 1.85);
+        ctx.arc(79, 71, 17, 0.35, 1.85);
         ctx.lineWidth = 5;
         ctx.strokeStyle = "rgba(29,29,31,0.26)";
         ctx.stroke();
       }
     } else if (shape === "clap") {
       // Edge-on clapping palm: fingers held neatly together in a sleek side-edge silhouette
-      // with the flat palm surface on -X (facing the opposite hand) and thumb tucked along the inner ridge.
-      // Slightly offset background finger edge peeking behind for 3D depth
-      drawCapsule(86, 98, 22, 62, -0.05, color, 9.5);
-      // Main stacked fingers blade (held together, flat palm on -X, curved back on +X)
+      drawCapsule(86, 100, 22, 62, -0.05, color, 9.5);
       ctx.beginPath();
-      ctx.moveTo(64, 30);
-      ctx.quadraticCurveTo(96, 28, 102, 54);
-      ctx.quadraticCurveTo(106, 92, 92, 130);
-      ctx.quadraticCurveTo(80, 140, 68, 128);
-      ctx.quadraticCurveTo(60, 96, 60, 56);
-      ctx.quadraticCurveTo(60, 32, 64, 30);
+      ctx.moveTo(57, 42);
+      ctx.quadraticCurveTo(100, 38, 104, 62);
+      ctx.quadraticCurveTo(106, 94, 92, 131);
+      ctx.quadraticCurveTo(80, 141, 68, 129);
+      ctx.quadraticCurveTo(58, 98, 57, 62);
+      ctx.quadraticCurveTo(56, 46, 57, 42);
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 10.5;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
+      drawWristBridge("side", 58);
       // Subtle finger-tip separation ticks along the outer edge
       ctx.strokeStyle = "rgba(29,29,31,0.28)";
       ctx.lineWidth = 4.5;
-      for (const [fx, fy] of [[84, 114], [90, 104]] as const) {
+      for (const [fx, fy] of [[84, 115], [90, 105]] as const) {
         ctx.beginPath();
         ctx.moveTo(fx, fy - 12);
         ctx.lineTo(fx - 3, fy + 10);
         ctx.stroke();
       }
       // Opposable thumb angled neatly along the inner palm edge (-X)
-      drawCapsule(52, 74, 21, 44, 0.26, color, 10);
-      // Seamless fill bridge from thumb base into palm heel
+      drawCapsule(51, 76, 21, 44, 0.26, color, 9.5);
       ctx.beginPath();
-      ctx.arc(64, 66, 13, 0, Math.PI * 2);
+      ctx.arc(64, 68, 13, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
     } else if (shape === "point") {
       // Extended pointing index finger + 3 curled fingers
-      drawCapsule(62, 112, 23, 66, 0.04, color, 10);
+      drawCapsule(62, 113, 23, 66, 0.04, color, 9.5);
 
       // Palm / dorsum
       ctx.beginPath();
-      ctx.roundRect(44, 26, 76, 60, [26, 26, 28, 28]);
+      ctx.roundRect(42, 38, 76, 52, [24, 24, 26, 26]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 11;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
 
       // Seamless blend into pointing index finger
       ctx.beginPath();
-      ctx.roundRect(53, 62, 18, 26, 8);
+      ctx.roundRect(53, 66, 18, 26, 8);
       ctx.fillStyle = color;
       ctx.fill();
+      drawWristBridge("front", 58);
 
       if (isBack) {
-        // Back of pointing hand: smooth dorsum over tucked fingers + subtle knuckle ridge
         ctx.beginPath();
-        ctx.roundRect(76, 68, 44, 24, 11);
+        ctx.roundRect(76, 70, 44, 24, 11);
         ctx.fillStyle = color;
         ctx.fill();
         ctx.lineWidth = 9.5;
-        ctx.strokeStyle = INK;
+        ctx.strokeStyle = HAND_INK;
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(60, 78);
-        ctx.lineTo(112, 74);
+        ctx.moveTo(60, 80);
+        ctx.lineTo(112, 76);
         ctx.lineWidth = 4.5;
         ctx.strokeStyle = "rgba(29,29,31,0.22)";
         ctx.stroke();
       } else {
-        // Front of pointing hand: 3 curled fingers + tucked thumb
-        drawCapsule(84, 83, 21, 29, 0, color, 9.5);
-        drawCapsule(101, 80, 20, 27, -0.05, color, 9.5);
-        drawCapsule(116, 75, 18, 23, -0.1, color, 9.5);
-        drawCapsule(45, 70, 21, 38, -0.52, color, 10);
+        drawCapsule(84, 85, 21, 29, 0, color, 9.5);
+        drawCapsule(101, 82, 20, 27, -0.05, color, 9.5);
+        drawCapsule(116, 77, 18, 23, -0.1, color, 9.5);
+        drawCapsule(45, 72, 21, 38, -0.52, color, 9.5);
       }
     } else if (shape === "thumbs_up" || shape === "thumbs_down") {
-      // Bold-ink curled 4-finger fist with a crisp extended thumb pointing perpendicular to the forearm:
-      // unmirrored +X maps to world UP on an extended right arm (thumbs_up); -X maps to world DOWN (thumbs_down).
       const thumbDir = shape === "thumbs_up" ? 1 : -1;
-      // Extended thumb capsule
-      drawCapsule(80 + thumbDir * 44, 62, 54, 24, thumbDir * -0.14, color, 10.5);
-      // Fist palm base
+      drawCapsule(80 + thumbDir * 44, 66, 54, 24, thumbDir * -0.14, color, 10);
       ctx.beginPath();
-      ctx.roundRect(46, 36, 68, 66, [24, 24, 26, 26]);
+      ctx.roundRect(46, 40, 68, 60, [24, 24, 26, 26]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 11;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
-      // Seamless bridge into thumb base
+      drawWristBridge("front", 60);
       ctx.beginPath();
-      ctx.arc(80 + thumbDir * 24, 64, 15, 0, Math.PI * 2);
+      ctx.arc(80 + thumbDir * 24, 68, 15, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
-      // 4 stacked curled fingers on the front of the fist
       const fX = 80 - thumbDir * 14;
-      drawCapsule(fX, 46, 40, 17, 0, color, 8.5);
-      drawCapsule(fX, 62, 42, 17, 0, color, 8.5);
-      drawCapsule(fX, 78, 40, 17, 0, color, 8.5);
-      drawCapsule(fX, 92, 34, 15, 0, color, 8.5);
+      drawCapsule(fX, 50, 40, 17, 0, color, 8.5);
+      drawCapsule(fX, 66, 42, 17, 0, color, 8.5);
+      drawCapsule(fX, 82, 40, 17, 0, color, 8.5);
+      drawCapsule(fX, 95, 34, 15, 0, color, 8.5);
     } else if (shape === "pinch-thumb") {
       // Palm-connected thumb pinching cleanly onto the front margin of a flat document/book/phone
-      drawCapsule(48, 66, 24, 30, 0.1, color, 10);
-      drawCapsule(68, 70, 42, 21, 0.14, color, 10);
+      drawCapsule(48, 68, 24, 30, 0.1, color, 9.5);
+      drawCapsule(68, 72, 42, 21, 0.14, color, 9.5);
       ctx.beginPath();
-      ctx.arc(54, 68, 11, 0, Math.PI * 2);
+      ctx.arc(54, 70, 11, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
     } else if (shape === "top-carry") {
       // Back-of-hand knuckles wrapping cleanly OVER a top handle (briefcase, lantern, astrolabe)
       ctx.beginPath();
-      ctx.roundRect(42, 28, 78, 52, [24, 24, 18, 18]);
+      ctx.roundRect(42, 38, 78, 48, [24, 24, 18, 18]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 10.5;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
-      // Four curled dorsal knuckles gripping over the handle
-      drawCapsule(54, 82, 21, 28, 0, color, 9.5);
-      drawCapsule(73, 84, 21, 30, 0, color, 9.5);
-      drawCapsule(92, 83, 21, 28, 0, color, 9.5);
-      drawCapsule(109, 78, 19, 24, -0.08, color, 9.5);
+      drawWristBridge("front", 58);
+      drawCapsule(54, 84, 21, 28, 0, color, 9.5);
+      drawCapsule(73, 86, 21, 30, 0, color, 9.5);
+      drawCapsule(92, 85, 21, 28, 0, color, 9.5);
+      drawCapsule(109, 80, 19, 24, -0.08, color, 9.5);
     } else if (shape === "grip-back") {
       // Back palm + wrist heel supporting the held object from behind (z = -0.010)
       ctx.beginPath();
-      ctx.roundRect(42, 28, 80, 68, [28, 28, 28, 28]);
+      ctx.roundRect(41, 38, 78, 58, [26, 26, 28, 28]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 11;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
+      drawWristBridge("front", 60);
     } else if (shape === "grip-front") {
       // Front curled fingers + wrapped thumb gripping OVER the handle (z = +0.006)
       drawCapsule(56, 86, 21, 30, 0, color, 9.5);
       drawCapsule(75, 88, 21, 32, 0, color, 9.5);
       drawCapsule(93, 87, 21, 30, 0, color, 9.5);
       drawCapsule(109, 82, 19, 26, -0.08, color, 9.5);
-      drawCapsule(60, 66, 44, 21, 0.14, color, 10);
+      drawCapsule(60, 68, 44, 21, 0.14, color, 9.5);
     } else if (isBack) {
       // Back of fist (dorsum): compact rounded hand with smooth back + subtle knuckle ridges
       ctx.beginPath();
-      ctx.roundRect(42, 28, 80, 66, [28, 28, 24, 24]);
+      ctx.roundRect(41, 38, 78, 56, [26, 26, 24, 24]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 11;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
+      drawWristBridge("front", 60);
       ctx.strokeStyle = "rgba(29,29,31,0.24)";
       ctx.lineWidth = 4.5;
-      for (const [kx, ky] of [[56, 80], [74, 82], [92, 81], [108, 76]] as const) {
+      for (const [kx, ky] of [[56, 82], [74, 84], [92, 83], [108, 78]] as const) {
         ctx.beginPath();
         ctx.arc(kx, ky, 7, Math.PI * 1.1, Math.PI * 1.9);
         ctx.stroke();
@@ -466,20 +524,67 @@ function cartoonHandTexture(
     } else {
       // Front of fist: compact rounded fist with 4 curled fingers + wrapped thumb from -X side
       ctx.beginPath();
-      ctx.roundRect(42, 30, 80, 64, [28, 28, 26, 26]);
+      ctx.roundRect(41, 38, 78, 56, [26, 26, 26, 26]);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = 11;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
       ctx.stroke();
+      drawWristBridge("front", 60);
 
       drawCapsule(55, 86, 21, 30, 0, color, 9.5);
       drawCapsule(74, 88, 21, 32, 0, color, 9.5);
       drawCapsule(92, 87, 21, 30, 0, color, 9.5);
       drawCapsule(109, 82, 19, 26, -0.08, color, 9.5);
-      drawCapsule(60, 68, 44, 21, 0.12, color, 10);
+      drawCapsule(60, 69, 44, 21, 0.12, color, 9.5);
     }
     ctx.restore();
+
+    // Pass 1: Build a bold outer ink silhouette halo matching HoseLimb's outline weight without thickening interior finger lines.
+    const halo = getScratchCanvas("halo");
+    const hCtx = halo.getContext("2d");
+    if (hCtx) {
+      hCtx.clearRect(0, 0, HAND_CANVAS_SIZE, HAND_CANVAS_SIZE);
+      hCtx.globalCompositeOperation = "source-over";
+      const haloR = isOverlayLayer ? 7 : 10;
+      const haloSteps = 16;
+      for (let i = 0; i < haloSteps; i++) {
+        const a = (i / haloSteps) * Math.PI * 2;
+        hCtx.drawImage(src, Math.cos(a) * haloR, Math.sin(a) * haloR);
+      }
+      hCtx.globalCompositeOperation = "source-in";
+      hCtx.fillStyle = HAND_INK;
+      hCtx.fillRect(0, 0, HAND_CANVAS_SIZE, HAND_CANVAS_SIZE);
+      hCtx.globalCompositeOperation = "source-over";
+      outCtx.drawImage(halo, 0, 0);
+    }
+
+    // Pass 2: Composite the crisp interior hand art over the bold silhouette halo.
+    outCtx.drawImage(src, 0, 0);
+
+    // Pass 3: For bare-skin wrists (sleeveless / short / rolled), place an un-inked circular skin blend cap
+    // centered on the wrist pivot (80, 48) so the forearm flows into the palm with zero ink seam across the wrist
+    // and stays concentric under wrist flexion.
+    if (seamlessWrist) {
+      const cx = HAND_CANVAS_PAD + 80;
+      const cy = HAND_CANVAS_PAD + 48;
+      const r = wristPx / 2;
+      // Clear any top-of-wrist halo ink protruding above the pivot line inside the forearm width.
+      outCtx.save();
+      outCtx.globalCompositeOperation = "destination-out";
+      outCtx.beginPath();
+      outCtx.rect(cx - r - 2, 0, (r + 2) * 2, cy - 2);
+      outCtx.fill();
+      outCtx.restore();
+
+      // Fill a clean skin bridge centered at the wrist pivot so bare forearm skin blends seamlessly into the palm.
+      outCtx.save();
+      outCtx.fillStyle = color;
+      outCtx.beginPath();
+      outCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      outCtx.fill();
+      outCtx.restore();
+    }
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -502,16 +607,30 @@ const CartoonHand2D: React.FC<{
   flipThumb?: boolean;
   z?: number;
   rotationZ?: number;
+  wristWidth?: number;
+  bareWrist?: boolean;
   /** The shape the fingers are changing from, and how far along they are. */
   from?: { shape: HandShape; step: number } | undefined;
-}> = ({ shape, color, side, facing = "front", sideDir = 1, flipThumb = false, z = 0.004, rotationZ = 0, from }) => {
-  const tex = cartoonHandTexture(shape, color, side, facing, flipThumb, from, sideDir);
-  // Pivot at the wrist joint [0, 0] so wrist flexion stays seamlessly connected to the sleeve cuff.
+}> = ({ shape, color, side, facing = "front", sideDir = 1, flipThumb = false, z = 0.004, rotationZ = 0, wristWidth = 0.104, bareWrist = false, from }) => {
+  const shading = React.useContext(ShadingContext);
+  const tex = cartoonHandTexture(shape, color, side, facing, flipThumb, from, sideDir, wristWidth, bareWrist);
+  // Pivot at the wrist joint [0, 0] so wrist flexion stays seamlessly connected to the forearm/cuff.
   return (
     <group position={[0, 0, z]} rotation={[0, 0, rotationZ]}>
       <mesh position={[0, -0.05, 0]}>
-        <planeGeometry args={[0.25, 0.25]} />
-        <meshBasicMaterial map={tex} transparent side={THREE.DoubleSide} depthWrite={false} />
+        <planeGeometry args={[HAND_PLANE_SIZE, HAND_PLANE_SIZE]} />
+        <meshStandardMaterial
+          map={tex}
+          emissiveMap={tex}
+          emissive={shading.tint}
+          emissiveIntensity={shading.emissiveIntensity}
+          roughness={0.78}
+          metalness={0.02}
+          transparent
+          alphaTest={0.04}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
       </mesh>
     </group>
   );
@@ -676,7 +795,7 @@ const Footwear2D: React.FC<{
   if (isBack) {
     return (
       <group position={[0, 0.018, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.back} color={style === "barefoot" ? skin : shoeColor} finish={style === "barefoot" ? undefined : "leather"} outlineScale={[1.14, 1.18]} castShadow={false} />
+        <Shape2DPart shape={FOOTWEAR_SHAPES.back} color={style === "barefoot" ? skin : shoeColor} finish={style === "barefoot" ? undefined : "leather"} outlineScale={[1.14, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
         {style !== "barefoot" && (
           <Flat2DPart w={0.21} h={0.03} r={0.012} color={style === "sneakers" ? "#F8FAFC" : "#111827"} outline={false} castShadow={false} position={[0, -0.054, 0.006]} />
         )}
@@ -686,7 +805,7 @@ const Footwear2D: React.FC<{
   if (style === "barefoot") {
     return (
       <group position={[0, 0.018, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.18]} castShadow={false} />
+        <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.08]} outlineOffset={[0, 0.0053]} castShadow={false} />
         <Flat2DPart w={0.026} h={0.036} r={0.01} color={INK} outline={false} castShadow={false} position={[0.088, -0.02, 0.008]} rotationZ={-0.12} />
       </group>
     );
@@ -694,7 +813,7 @@ const Footwear2D: React.FC<{
   if (style === "sandals" || style === "waraji") {
     return (
       <group position={[0, 0.018, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.18]} castShadow={false} />
+        <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.08]} outlineOffset={[0, 0.0053]} castShadow={false} />
         <Flat2DPart w={0.26} h={0.034} r={0.014} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.016, -0.054, 0.006]} />
         <Flat2DPart w={0.13} h={0.03} r={0.012} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.03, 0.002, 0.008]} rotationZ={-0.24} />
         {style === "waraji" && (
@@ -706,7 +825,7 @@ const Footwear2D: React.FC<{
   if (style === "sneakers") {
     return (
       <group position={[0, 0.018, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.sneakers} color={shoeColor} finish="fabric" outlineScale={[1.09, 1.16]} castShadow={false} />
+        <Shape2DPart shape={FOOTWEAR_SHAPES.sneakers} color={shoeColor} finish="fabric" outlineScale={[1.09, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
         <Flat2DPart w={0.265} h={0.032} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.016, -0.054, 0.007]} />
         <Flat2DPart w={0.08} h={0.028} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.108, -0.026, 0.007]} />
         <Flat2DPart w={0.085} h={0.02} r={0.008} color="#F8FAFC" outline={false} castShadow={false} position={[0.022, 0.012, 0.008]} rotationZ={-0.22} />
@@ -716,7 +835,7 @@ const Footwear2D: React.FC<{
   if (style === "boots" || style === "combat-boots" || style === "greaves") {
     return (
       <group position={[0, 0.018, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.boots} color={shoeColor} finish={style === "greaves" ? "metal" : "leather"} outlineScale={[1.1, 1.1]} castShadow={false} />
+        <Shape2DPart shape={FOOTWEAR_SHAPES.boots} color={shoeColor} finish={style === "greaves" ? "metal" : "leather"} outlineScale={[1.1, 1.05]} outlineOffset={[0, 0.0034]} castShadow={false} />
         <Flat2DPart w={0.265} h={0.032} r={0.012} color="#111827" outline={false} castShadow={false} position={[0.014, -0.054, 0.007]} />
         {style === "greaves" && (
           <Flat2DPart w={0.14} h={0.038} r={0.014} color="#E6B84C" finish="metal" outline={false} castShadow={false} position={[-0.042, 0.095, 0.008]} />
@@ -729,7 +848,7 @@ const Footwear2D: React.FC<{
   }
   return (
     <group position={[0, 0.018, 0]}>
-      <Shape2DPart shape={FOOTWEAR_SHAPES.shoes} color={shoeColor} finish="leather" outlineScale={[1.09, 1.16]} castShadow={false} />
+      <Shape2DPart shape={FOOTWEAR_SHAPES.shoes} color={shoeColor} finish="leather" outlineScale={[1.09, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
       <Flat2DPart w={0.265} h={0.026} r={0.01} color="#111827" outline={false} castShadow={false} position={[0.016, -0.056, 0.006]} />
       <Flat2DPart w={0.08} h={0.02} r={0.009} color="#FFFFFF" outline={false} castShadow={false} position={[0.085, 0.008, 0.008]} rotationZ={-0.18} />
       {isPapal && (
@@ -752,7 +871,11 @@ const HoseLimb: React.FC<{
   cuffColor?: string;
   blendShoulder?: boolean;
   sleeveSplit?: SleeveRenderConfig["split"];
-}> = ({ root, upperRot, lowerRot, upperLen, lowerLen, width, color, z, cuffColor, blendShoulder = false, sleeveSplit }) => {
+  /** Terminates the distal end cleanly at the wrist pivot (no protruding round ink cap into the palm). */
+  wristJoin?: boolean;
+  /** Terminates the distal end flat (no protruding round cap below ankle/footwear). */
+  flatDistal?: boolean;
+}> = ({ root, upperRot, lowerRot, upperLen, lowerLen, width, color, z, cuffColor, blendShoulder = false, sleeveSplit, wristJoin = false, flatDistal = false }) => {
   const shading = React.useContext(ShadingContext);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
   const distalEmissive = useMemo(
@@ -763,15 +886,19 @@ const HoseLimb: React.FC<{
   const r1 = Math.round(upperRot * 100) / 100;
   const r2 = Math.round(lowerRot * 100) / 100;
   const wKey = typeof width === "number" ? `${width}` : width.join("-");
+  const distalInkPad = wristJoin ? OUTLINE_PAD * 1.45 : OUTLINE_PAD * 2;
   const inkW: RibbonWidth = typeof width === "number"
-    ? width + OUTLINE_PAD * 2
-    : [width[0] + OUTLINE_PAD * 2, width[1] + OUTLINE_PAD * 2, width[2] + OUTLINE_PAD * 2];
+    ? (wristJoin ? [width + OUTLINE_PAD * 2, width + OUTLINE_PAD * 2, width + distalInkPad] : width + OUTLINE_PAD * 2)
+    : [width[0] + OUTLINE_PAD * 2, width[1] + OUTLINE_PAD * 2, width[2] + distalInkPad];
   const inkKey = typeof inkW === "number" ? `${inkW}` : inkW.join("-");
   // Shared LRU-cached geometry (disposed on eviction) instead of a new, never-disposed one per pose.
   const key = `${root[0]},${root[1]},${r1},${r2},${upperLen},${lowerLen}`;
   const fullPts = useMemo(() => hoseLimbPoints(root, r1, r2, upperLen, lowerLen), [root[0], root[1], r1, r2, upperLen, lowerLen]);
   const pts = () => fullPts;
-  const inkGeo = ribbonStripGeometry(`${key},${inkKey}`, pts, inkW);
+  const useFlatDistal = wristJoin || flatDistal;
+  const distalCap = useFlatDistal ? "flat" : "round";
+  const capTag = useFlatDistal ? ",f" : "";
+  const inkGeo = ribbonStripGeometry(`${key},${inkKey}${capTag}`, pts, inkW, 8, distalCap);
   const startW = typeof width === "number" ? width : width[0];
   const midW = typeof width === "number" ? width : width[1];
   const endW = typeof width === "number" ? width : width[2];
@@ -780,17 +907,20 @@ const HoseLimb: React.FC<{
   const splitW = sleeveSplit ? startW + (endW - startW) * sleeveSplit.splitAt : endW;
   const proxGeo = sleeveSplit
     ? ribbonStripGeometry(`${key},p${splitIdx},${wKey}`, () => fullPts.slice(0, splitIdx + 1), [startW, (startW + splitW) / 2, splitW])
-    : ribbonStripGeometry(`${key},${wKey}`, pts, width);
+    : ribbonStripGeometry(`${key},${wKey}${capTag}`, pts, width, 8, distalCap);
   const distGeo = sleeveSplit
-    ? ribbonStripGeometry(`${key},d${splitIdx},${wKey}`, () => fullPts.slice(splitIdx), [splitW * 0.94, (splitW + endW) / 2, endW])
+    ? ribbonStripGeometry(`${key},d${splitIdx},${wKey}${capTag}`, () => fullPts.slice(splitIdx), [splitW * 0.94, (splitW + endW) / 2, endW], 8, distalCap)
     : null;
 
   const showCrease = Math.abs(r2) > Math.PI / 4;
   const jointX = root[0] + upperLen * Math.sin(r1) * 0.92;
   const jointY = root[1] - upperLen * Math.cos(r1) * 0.92;
   const distalA = r1 + r2;
-  const cuffX = root[0] + upperLen * Math.sin(r1) + (lowerLen - 0.04) * Math.sin(distalA);
-  const cuffY = root[1] - upperLen * Math.cos(r1) - (lowerLen - 0.04) * Math.cos(distalA);
+  const cuffInset = wristJoin ? 0.02 : 0.04;
+  const cuffX = root[0] + upperLen * Math.sin(r1) + (lowerLen - cuffInset) * Math.sin(distalA);
+  const cuffY = root[1] - upperLen * Math.cos(r1) - (lowerLen - cuffInset) * Math.cos(distalA);
+  const cuffRimX = root[0] + upperLen * Math.sin(r1) + (lowerLen - 0.002) * Math.sin(distalA);
+  const cuffRimY = root[1] - upperLen * Math.cos(r1) - (lowerLen - 0.002) * Math.cos(distalA);
   const splitPt = sleeveSplit ? fullPts[splitIdx]! : null;
   const splitNext = sleeveSplit ? fullPts[Math.min(fullPts.length - 1, splitIdx + 1)]! : null;
   const splitAngle = splitPt && splitNext ? Math.atan2(splitNext[0] - splitPt[0], -(splitNext[1] - splitPt[1])) : r1;
@@ -844,16 +974,30 @@ const HoseLimb: React.FC<{
         />
       )}
       {!sleeveSplit && cuffColor && (
-        <Flat2DPart
-          w={endW + 0.018}
-          h={0.038}
-          r={0.012}
-          color={cuffColor}
-          outline={false}
-          castShadow={false}
-          position={[cuffX, cuffY, 0.003]}
-          rotationZ={distalA}
-        />
+        <>
+          <Flat2DPart
+            w={endW + 0.022}
+            h={0.042}
+            r={0.012}
+            color={cuffColor}
+            outline={false}
+            castShadow={false}
+            position={[cuffX, cuffY, 0.004]}
+            rotationZ={distalA}
+          />
+          {wristJoin && (
+            <Flat2DPart
+              w={endW + OUTLINE_PAD * 1.4}
+              h={0.018}
+              r={0.008}
+              color={INK}
+              outline={false}
+              castShadow={false}
+              position={[cuffRimX, cuffRimY, 0.005]}
+              rotationZ={distalA}
+            />
+          )}
+        </>
       )}
     </group>
   );
@@ -1697,6 +1841,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const scaleWidths = (w: RibbonWidth): RibbonWidth =>
     typeof w === "number" ? w * limbScale : [w[0] * limbScale, w[1] * limbScale, w[2] * limbScale];
   const armWidths = scaleWidths(sleeveCfg.widths);
+  const armDistalW = typeof armWidths === "number" ? armWidths : armWidths[2];
+  const handWristWidth = Math.min(armDistalW, 0.112 * limbScale);
+  const bareWrist = (Boolean(sleeveCfg.split) || sleeveCfg.proximalColor === skin) && handColor === skin;
   const legWidths = scaleWidths(hemLayer.tucked ? [0.18, 0.145, 0.1] : [0.18, 0.145, 0.118]);
   const pelvisShape = useMemo(() => makePelvisBridgeShape(0.62 * bodySX), [bodySX]);
 
@@ -2026,6 +2173,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     color={trouserColor}
                     z={isSeated ? -0.02 : legZ}
                     cuffColor={trouserColor === skin || hemLayer.tucked ? undefined : shadeHex(trouserColor, 0.82)}
+                    flatDistal
                   />
                 )}
                 {profile.isBack ? (
@@ -2106,13 +2254,14 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             cuffColor={sleeveCfg.cuffColor}
             blendShoulder={sleeveCfg.blendShoulder}
             sleeveSplit={sleeveCfg.split}
+            wristJoin
           />
           <group position={[leftShoulderX, shoulderY, profile.leftArmZ + 0.006]} rotation={[0, 0, armLRot]}>
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-arm" z={0.004} />
           </group>
           <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0.38), profile.leftArmZ + 0.01]} rotation={[0, 0, armLRot + elbowLRot]}>
             {hasLeftGrip ? (
-              <CartoonHand2D shape="grip-back" color={handColor} side="left" z={-0.01} rotationZ={leftWristRot} />
+              <CartoonHand2D shape="grip-back" color={handColor} side="left" z={-0.01} rotationZ={leftWristRot} wristWidth={handWristWidth} bareWrist={bareWrist} />
             ) : (
               <CartoonHand2D
                 shape={ap?.offhand && ap.offhand.style !== "none" ? "fist" : useClapHands ? "clap" : pose.handL.shape}
@@ -2122,6 +2271,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 sideDir={profile.dir === -1 ? -1 : 1}
                 flipThumb={useClapHands ? false : pose.handL.flipThumb}
                 rotationZ={useClapHands ? clapLeftWristRot : pose.wristLagL}
+                wristWidth={handWristWidth}
+                bareWrist={bareWrist}
                 from={useClapHands ? undefined : changingFrom(pose.handsFrom, "left", Boolean(ap?.offhand && ap.offhand.style !== "none"))}
               />
             )}
@@ -2134,7 +2285,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-hand" z={0.022} />
             </group>
             {hasLeftGrip && (
-              <CartoonHand2D shape={leftGripFrontShape} color={handColor} side="left" z={0.006} rotationZ={leftWristRot} />
+              <CartoonHand2D shape={leftGripFrontShape} color={handColor} side="left" z={0.006} rotationZ={leftWristRot} wristWidth={handWristWidth} />
             )}
           </group>
 
@@ -2297,13 +2448,14 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             cuffColor={sleeveCfg.cuffColor}
             blendShoulder={sleeveCfg.blendShoulder}
             sleeveSplit={sleeveCfg.split}
+            wristJoin
           />
           <group position={[rightShoulderX, shoulderY, profile.rightArmZ + 0.007]} rotation={[0, 0, armRRot]}>
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-arm" z={0.004} />
           </group>
           <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38), profile.rightArmZ + 0.015]} rotation={[0, 0, armRRot + elbowRRot]}>
             {hasRightGrip ? (
-              <CartoonHand2D shape="grip-back" color={handColor} side="right" z={-0.01} rotationZ={rightWristRot} />
+              <CartoonHand2D shape="grip-back" color={handColor} side="right" z={-0.01} rotationZ={rightWristRot} wristWidth={handWristWidth} bareWrist={bareWrist} />
             ) : (
               <CartoonHand2D
                 shape={
@@ -2321,6 +2473,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 sideDir={profile.dir === -1 ? -1 : 1}
                 flipThumb={useClapHands ? false : pose.handRState.flipThumb}
                 rotationZ={useClapHands ? clapRightWristRot : pose.wristLagR}
+                wristWidth={handWristWidth}
+                bareWrist={bareWrist}
                 from={useClapHands ? undefined : changingFrom(pose.handsFrom, "right", Boolean(rightPropStyle && rightPropStyle !== "none"))}
               />
             )}
@@ -2335,7 +2489,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
             </group>
             {hasRightGrip && (
-              <CartoonHand2D shape={rightGripFrontShape} color={handColor} side="right" z={0.006} rotationZ={rightWristRot} />
+              <CartoonHand2D shape={rightGripFrontShape} color={handColor} side="right" z={0.006} rotationZ={rightWristRot} wristWidth={handWristWidth} />
             )}
           </group>
 

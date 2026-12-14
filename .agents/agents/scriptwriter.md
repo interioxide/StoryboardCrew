@@ -65,10 +65,10 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
   - **`versus` — A vs B:** hook on the head-to-head question → the stakes of the comparison → round by round on the same criteria in the same order (price, size, history, quality…), always A first then B → a clear, fair verdict backed by research.md (or *"it depends on…"* when the facts are split) → what it means for the audience.
   - **`mystery` — theory or unexplained case:** hook on the anomaly → what people claim → the evidence for → the evidence against → what is actually known (cite the strongest sources) → an honest conclusion; never present a theory as fact, and say clearly what is disputed.
   - **`then-vs-now` — price or life across time:** hook on the most shocking then-vs-now contrast → one beat (or chapter) per era in order, each with the same measure (e.g. what one bill buys) → why it changed (inflation, policy, technology), explained in plain words → what it means for the viewer today.
-- **Audience lens (`audienceLens` in channel.json):** tell the story through the audience's everyday life:
+- **Audience lens (`audienceLens` in channel.json):** make foreign numbers relatable for the channel's audience:
   - Convert every foreign money amount into the lens currency **using only the conversion and rate given in research.md** (never your own rate), written as numeric figures with the lens symbol (e.g. `₱4.2 billion`, `$70 million`). Keep the original amount too when it matters (*"$70 million, o mga ₱4 bilyon"*).
   - Make one big number concrete with an `everydayComparisons` item that research.md priced (*"katumbas ng … kilong bigas"* / *"that's … cups of coffee"*).
-  - Include one **"what this means for us"** beat (or chapter in long-form) that links the topic to life in `audienceLens.region` — a price people pay, a job, a law, a local place — using only facts from research.md. If research.md has no local fact, skip it rather than invent one.
+  - **Do NOT force a regional/country tie-in** (e.g. adding a Philippines or US beat) unless the topic itself is directly about that country.
 
 ## Storytelling & Retention Craft
 - **Narration Style (`Style:` in `brief.md`, default `narrative`):** Shape the entire script's narrative voice, structure, and performance tags (`docs/SCRIPT_SYNTAX.md`) to match the chosen style:
@@ -164,7 +164,7 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
 - **Write for the eye too (Cinematic Show-Don't-Tell & Visual/Audio Intent):**
   - Anchor every beat on **sensory, filmable details** — concrete drawable nouns, light/weather/scale, physical actions, contrasts, or numbers (e.g., a burning bakery, a pitch-black tunnel, a five-million-dollar check) rather than abstract filler.
   - **Show, don't over-tell:** Trust the 3D scene to show visual context instead of redundantly narrating what the viewer is already seeing, while still keeping facts, subjects, and unfamiliar terms crystal-clear on first listen.
-  - **Weave in cinematic peaks:** Where `research.md` (or `story.md`) has a crisp real quote, use a short spoken quote so `scene-director` can lip-sync a character (`"speaking": true`); where the story turns on something written (a letter, decree, receipt, text message, ID), phrase the key line cleanly so `scene-director` can trigger a readable `docReveal`.
+  - **Weave in cinematic peaks:** Where `research.md` (or `story.md`) has a crisp real quote, use a short spoken quote so `scene-director` can stage a strong character reaction beat; where the story turns on something written (a letter, decree, receipt, text message, ID), phrase the key line cleanly so `scene-director` can trigger a readable `docReveal`.
   - **Optional `Direction:` cue (non-spoken):** On key beats, you may add a single `Direction: <mood / camera / sound intent>` line (left out of TTS and `narrationHash`, like `Sources:`) to pass dramatic timing, ironic visual contrast, or emotional shifts to `scene-director` and `audio-engineer`.
 - **Fact, clarity & zero-confusion hardening:**
   - Every beat uses **only** verified facts from `research.md`, and lists the exact URLs it relies on. Never invent details, guess numbers, or cite a URL that isn't in `research.md`. Respect `## Conflicts` so outdated or disputed figures never leak into narration.

@@ -80,6 +80,41 @@ function drawFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, id:
     drawStar(ctx, w * 0.06, h * 0.14, h * 0.045, h * 0.018);
     drawStar(ctx, w * 0.06, h * 0.86, h * 0.045, h * 0.018);
     drawStar(ctx, w * 0.33, h * 0.5, h * 0.045, h * 0.018);
+  } else if (key === "taiwan" || key === "roc" || key === "tw") {
+    // Republic of China (Taiwan): red field, upper-left navy canton (1/4 area), centered 12-ray white sun
+    ctx.fillStyle = "#C83E3B";
+    ctx.fillRect(0, 0, w, h);
+    const cw = w * 0.5;
+    const ch = h * 0.5;
+    ctx.fillStyle = "#1A356B";
+    ctx.fillRect(0, 0, cw, ch);
+    const sx = cw * 0.5;
+    const sy = ch * 0.5;
+    const outerR = ch * 0.375;
+    const innerR = ch * 0.21;
+    // 12 triangular sun rays
+    ctx.fillStyle = "#F7F4EC";
+    ctx.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12 - Math.PI / 2;
+      const r = i % 2 === 0 ? outerR : innerR * 0.92;
+      const px = sx + Math.cos(a) * r;
+      const py = sy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // Blue ring separating disc and rays
+    ctx.fillStyle = "#1A356B";
+    ctx.beginPath();
+    ctx.arc(sx, sy, ch * 0.215, 0, Math.PI * 2);
+    ctx.fill();
+    // White central sun disc
+    ctx.fillStyle = "#F7F4EC";
+    ctx.beginPath();
+    ctx.arc(sx, sy, ch * 0.185, 0, Math.PI * 2);
+    ctx.fill();
   } else if (key === "uk" || key === "british-empire" || key === "britain") {
     ctx.fillStyle = "#012169";
     ctx.fillRect(0, 0, w, h);

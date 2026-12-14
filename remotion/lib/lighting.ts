@@ -78,20 +78,84 @@ export const LIGHTING: Record<Scene3dSpec["lighting"], LightMood> = {
 
 const PBR_MOOD_OVERRIDES: Record<
   Scene3dSpec["lighting"],
-  Pick<LightMood, "ambientIntensity" | "keyIntensity" | "fillIntensity" | "rimIntensity" | "envIntensity" | "exposure">
+  Pick<LightMood, "ambientIntensity" | "keyIntensity" | "fillIntensity" | "rimIntensity" | "envIntensity" | "exposure"> & {
+    gradeOpacity: number;
+  }
 > = {
-  day: { ambientIntensity: 0.36, keyIntensity: 1.55, fillIntensity: 0.42, rimIntensity: 0.72, envIntensity: 0.75, exposure: 1.04 },
-  golden: { ambientIntensity: 0.34, keyIntensity: 1.65, fillIntensity: 0.44, rimIntensity: 0.92, envIntensity: 0.65, exposure: 1.08 },
-  night: { ambientIntensity: 0.28, keyIntensity: 1.4, fillIntensity: 0.46, rimIntensity: 1.05, envIntensity: 0.38, exposure: 1.15 },
-  dramatic: { ambientIntensity: 0.26, keyIntensity: 1.6, fillIntensity: 0.46, rimIntensity: 1.12, envIntensity: 0.42, exposure: 1.12 },
-  noir: { ambientIntensity: 0.24, keyIntensity: 1.68, fillIntensity: 0.38, rimIntensity: 1.12, envIntensity: 0.35, exposure: 1.12 },
+  day: { ambientIntensity: 0.3, keyIntensity: 1.72, fillIntensity: 0.34, rimIntensity: 0.88, envIntensity: 0.85, exposure: 1.04, gradeOpacity: 0.06 },
+  golden: { ambientIntensity: 0.28, keyIntensity: 1.84, fillIntensity: 0.36, rimIntensity: 1.05, envIntensity: 0.78, exposure: 1.06, gradeOpacity: 0.1 },
+  night: { ambientIntensity: 0.22, keyIntensity: 1.62, fillIntensity: 0.38, rimIntensity: 1.18, envIntensity: 0.5, exposure: 1.14, gradeOpacity: 0.1 },
+  dramatic: { ambientIntensity: 0.2, keyIntensity: 1.8, fillIntensity: 0.36, rimIntensity: 1.24, envIntensity: 0.54, exposure: 1.12, gradeOpacity: 0.09 },
+  noir: { ambientIntensity: 0.18, keyIntensity: 1.88, fillIntensity: 0.3, rimIntensity: 1.26, envIntensity: 0.48, exposure: 1.12, gradeOpacity: 0.1 },
 };
 
 /** Light mood for a scene lighting preset, calibrated for either PBR or legacy toon shading. */
 export function moodFor(lighting: Scene3dSpec["lighting"], shadingMode: "pbr" | "toon" = "toon"): LightMood {
   const base = LIGHTING[lighting];
   if (shadingMode !== "pbr") return base;
-  return { ...base, ...PBR_MOOD_OVERRIDES[lighting] };
+  const { gradeOpacity, ...rest } = PBR_MOOD_OVERRIDES[lighting];
+  return {
+    ...base,
+    ...rest,
+    grade: { ...base.grade, opacity: gradeOpacity },
+  };
+}
+
+export type ShadowFrustum = {
+  halfSize: number;
+  near: number;
+  far: number;
+  bias: number;
+  normalBias: number;
+  radius: number;
+  center: [number, number, number];
+};
+
+/**
+ * Computes a shot- and world-scaled directional shadow camera frustum so close-up showcase
+ * and indoor scenes get crisp high-density shadows without peter-panning, while aerial shots
+ * cover the wider landscape. Showcase focus centers are snapped to a 0.25m grid to avoid shimmer.
+ */
+export function shadowFrustumFor(opts: {
+  isShowcase?: boolean;
+  isRoom?: boolean;
+  isAerial?: boolean;
+  focusPoint?: readonly [number, number, number];
+}): ShadowFrustum {
+  if (opts.isShowcase) {
+    const snap = (v: number) => Math.max(-8, Math.min(8, Math.round(v * 4) / 4));
+    const cx = opts.focusPoint ? snap(opts.focusPoint[0]) : 0;
+    const cz = opts.focusPoint ? snap(opts.focusPoint[2]) : 0;
+    return {
+      halfSize: 5,
+      near: 0.5,
+      far: 28,
+      bias: -0.00025,
+      normalBias: 0.008,
+      radius: 2.5,
+      center: [cx, 0, cz],
+    };
+  }
+  if (opts.isAerial) {
+    return {
+      halfSize: 18,
+      near: 1,
+      far: 52,
+      bias: -0.0004,
+      normalBias: 0.02,
+      radius: 2.5,
+      center: [0, 0, 0],
+    };
+  }
+  return {
+    halfSize: opts.isRoom ? 8.5 : 9.5,
+    near: 1,
+    far: 36,
+    bias: -0.0003,
+    normalBias: 0.012,
+    radius: 3.0,
+    center: [0, 0, 0],
+  };
 }
 
 function parseHex(hex: string): [number, number, number] {

@@ -247,7 +247,7 @@ export function getScreenTexture(
       ctx.font = `900 ${Math.round(barH * 0.48)}px monospace`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(cleanTitle || (motif === "code" ? "SCRIPT.VBS" : "TERMINAL"), pad, barH / 2 + 2, w - pad * 2);
+      ctx.fillText(cleanTitle || (motif === "code" ? "SYSTEM" : "TERMINAL"), pad, barH / 2 + 2, w - pad * 2);
 
       // Terminal / code lines
       const bodyTop = barH + 30;

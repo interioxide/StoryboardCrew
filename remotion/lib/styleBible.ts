@@ -126,6 +126,8 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     shading_mode: "pbr",
     ink_outlines: "subtle",
     contact_shadows: true,
+    ambient_occlusion: false,
+    ao_intensity: 0.45,
   },
   export: {
     video_codec: "h264",

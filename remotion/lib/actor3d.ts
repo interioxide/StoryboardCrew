@@ -640,14 +640,11 @@ const smoothstep = (t: number) => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
- * Determines whether a character should lip-sync to the narration audio.
- * Story characters are silent by default; only host, narrator role, or characters
- * explicitly marked `speaking: true` lip-sync.
+ * Character lip-sync is disabled project-wide: story characters act silently via expressions,
+ * poses, and reactions instead of lip-syncing to narrator voiceover.
  */
-export function shouldCharacterLipSync(spec: Pick<CharacterSpec, "role" | "speaking">): boolean {
-  if (spec.speaking === true) return true;
-  if (spec.speaking === false) return false;
-  return spec.role === "narrator";
+export function shouldCharacterLipSync(_spec: Pick<CharacterSpec, "role" | "speaking">): boolean {
+  return false;
 }
 
 /** Pure Y-axis cylindrical billboard yaw so 2D characters face the camera horizontally without tilting backward on crane shots. */

@@ -280,6 +280,7 @@ type Shape2DPartProps = {
   rotationZ?: number;
   outline?: boolean;
   outlineScale?: [number, number];
+  outlineOffset?: [number, number];
   castShadow?: boolean;
   finish?: GarmentFinish;
 };
@@ -291,7 +292,7 @@ export const Shape2DPart: React.FC<Shape2DPartProps> = props => {
   return <FittedPart fit={fit} shape={shape} x={position[0]} y={position[1]} z={position[2]} rot={rotationZ} color={color} ink={outline ? OUTLINE_PAD : 0} castShadow={castShadow} finish={finish} />;
 };
 
-const PlainShape: React.FC<Shape2DPartProps> = ({ shape, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlineScale = [1.08, 1.12], castShadow = true, finish }) => {
+const PlainShape: React.FC<Shape2DPartProps> = ({ shape, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlineScale = [1.08, 1.12], outlineOffset = [0, 0], castShadow = true, finish }) => {
   const shading = React.useContext(ShadingContext);
   const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
@@ -299,7 +300,7 @@ const PlainShape: React.FC<Shape2DPartProps> = ({ shape, color, position = [0, 0
   return (
     <group position={position} rotation={[0, 0, rotationZ]}>
       {outline && (
-        <mesh geometry={geo} position={[0, 0, OUTLINE_Z]} scale={[outlineScale[0], outlineScale[1], 1]} castShadow={false}>
+        <mesh geometry={geo} position={[outlineOffset[0], outlineOffset[1], OUTLINE_Z]} scale={[outlineScale[0], outlineScale[1], 1]} castShadow={false}>
           <meshBasicMaterial color={INK} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={2} polygonOffsetUnits={2} />
         </mesh>
       )}

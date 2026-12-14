@@ -40,6 +40,7 @@ export function ribbonStripGeometry(
   buildPts: () => [number, number][],
   width: CacheRibbonWidth,
   capSegments = 8,
+  distalCap: "round" | "flat" = "round",
 ): THREE.BufferGeometry {
   const hit = cache.get(key);
   if (hit) {
@@ -91,7 +92,9 @@ export function ribbonStripGeometry(
   };
   if (n > 0) {
     addDisk(pts[0]![0], pts[0]![1], halfWidths[0]!);
-    addDisk(pts[n - 1]![0], pts[n - 1]![1], halfWidths[n - 1]!);
+    if (distalCap === "round") {
+      addDisk(pts[n - 1]![0], pts[n - 1]![1], halfWidths[n - 1]!);
+    }
   }
 
   const geo = new THREE.BufferGeometry();

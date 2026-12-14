@@ -705,3 +705,36 @@ test("an action on someone warns when no one can react", () => {
   expect(warn({ action: "dodge" })).toEqual([]);
   expect(warn({ action: "sit_idle", react: false })).toEqual([]);
 });
+
+test("checkScriptJson enforces real-world habitat placement with ship-deck support and placement: 'free' override", () => {
+  const ctx = { channel, templates, scriptMd: approvedMd(), researchMd };
+
+  const beached = okJson();
+  delete beached.scenes[1].geoMap;
+  beached.scenes[1].scene3d = {
+    ground: { kind: "grass" },
+    lighting: "day",
+    props: [{ type: "ship", x: 0, z: 0, scale: 1 }],
+  };
+  expect(checkScriptJson(beached, ctx).some((e: string) => /watercraft "ship".*has no water/i.test(e))).toBe(true);
+
+  const surreal = okJson();
+  delete surreal.scenes[1].geoMap;
+  surreal.scenes[1].scene3d = {
+    ground: { kind: "sand" },
+    lighting: "day",
+    props: [{ type: "ship", x: 0, z: 0, scale: 1, placement: "free" }],
+  };
+  expect(checkScriptJson(surreal, ctx).some((e: string) => /watercraft/i.test(e))).toBe(false);
+
+  const openSeaSailor = okJson();
+  delete openSeaSailor.scenes[1].geoMap;
+  openSeaSailor.scenes[1].scene3d = {
+    water: { layout: "full" },
+    ground: { kind: "none" },
+    lighting: "day",
+    props: [{ type: "ship", x: 0, z: 0, scale: 1 }],
+  };
+  openSeaSailor.scenes[1].characters = [{ id: "sailor", role: "soldier", x: 0, z: 0, action: "binoculars" }];
+  expect(checkScriptJson(openSeaSailor, ctx).some((e: string) => /standing on water/i.test(e))).toBe(false);
+});

@@ -681,33 +681,7 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & Fac
       );
     }
     case "eye_glint": {
-      // Crisp 4-point cyan/white focus or sniper star glint anchored directly on the character's visible eye.
-      const eye = eyeGlintPosition({ faceShiftX, eyeSpacing, isSide, isBack, showLeftEye, showRightEye });
-      if (!eye) return null;
-      const cyc = (frame * 0.08) % 1;
-      const sc = 0.65 + Math.sin(cyc * Math.PI) * 0.75;
-      const rot = Math.sin(frame * 0.14) * 0.18;
-      return (
-        <group position={[eye.x, eye.y, Z + 0.018]} rotation={[0, 0, rot]} scale={[sc, sc, 1]}>
-          <mesh>
-            <circleGeometry args={[0.14, 16]} />
-            <meshBasicMaterial color="#38BDF8" transparent opacity={0.45} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          {/* Horizontal & vertical tapered star rays */}
-          <mesh position={[0, 0, 0.002]}>
-            <planeGeometry args={[0.42, 0.042]} />
-            <meshBasicMaterial color="#E0F2FE" transparent opacity={0.95} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          <mesh position={[0, 0, 0.002]}>
-            <planeGeometry args={[0.042, 0.42]} />
-            <meshBasicMaterial color="#E0F2FE" transparent opacity={0.95} side={THREE.DoubleSide} depthWrite={false} />
-          </mesh>
-          <mesh position={[0, 0, 0.004]}>
-            <circleGeometry args={[0.052, 12]} />
-            <meshBasicMaterial color="#FFFFFF" side={THREE.DoubleSide} />
-          </mesh>
-        </group>
-      );
+      return null;
     }
     case "steam_ears": {
       // Twin animated white cartoon steam clouds puffing out left and right from the temples.

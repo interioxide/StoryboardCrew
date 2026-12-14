@@ -65,7 +65,6 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
    - **Long-form** (`Duration:` ≥ the style bible's `pacing.long_form_from_s`, default 120 s): every chapter opens with a real re-hook (question, number, contrast or twist — not a plain continuation), each chapter stays on one idea, and no chapter is a fact dump. Flag a chapter whose opening beat would not pull in a viewer who just arrived.
    - **Currency conversions:** every converted amount matches a conversion and rate in research.md's `## Audience lens` (same rate across the whole script; then-money vs inflation-adjusted is said when it matters). A conversion that isn't in research.md, or uses a different rate, is `FIX`.
    - **Everyday comparisons** use a price research.md recorded; the arithmetic is right (recompute it).
-   - **"What this means for us"** beat exists when research.md has a local link, and it uses only that sourced link (no invented local angle).
 7. **Title Card, On-Screen Text & Calls to Action:**
    - **TitleCard** (in `## Hook`): required when `Overlays: full` is set (3–8 words, matches the hook's promise, adds no second question or claim the video doesn't pay off); omit/do not flag when `Overlays: captions-only` (the default).
    - **`OnScreen:` lines:** **banned** — if `script.md` contains any `OnScreen:` line, mark `FIX` and have the scriptwriter remove it.

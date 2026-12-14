@@ -208,6 +208,7 @@ const APPEARANCE_OFFHAND_MIN_ERA: Record<string, SceneEra> = {
 export const BUILTIN_FLAG_IDS = new Set([
   "singapore", "sg",
   "philippines", "ph",
+  "taiwan", "roc", "tw",
   "south-korea", "korea", "kr",
   "uk", "british-empire", "britain",
   "usa", "us",

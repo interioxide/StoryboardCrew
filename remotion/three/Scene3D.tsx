@@ -25,6 +25,7 @@ import { Crowd3D } from "./Crowd3D";
 import { Dressing } from "./dressing";
 import { blendLightMood, moodFor } from "../lib/lighting";
 import { hiddenShowcaseDressingIndices, snapToTabletopY, surfaceHeightAt, tabletopSurfaceAt, WALL_DRESSING } from "../lib/dressing";
+import { hiddenOccludingDressingIndices, hiddenOccludingPropIndices } from "../lib/sightline";
 
 import { Character2D3D } from "./Character2D3D";
 import { CalloutOverlay3D } from "./CalloutOverlay3D";
@@ -101,8 +102,17 @@ export type Scene3DProps = {
   joinFrom?: Omit<SceneCameraInput, "fps" | "width" | "height" | "cameraStyle" | "docCfg">;
   /** Camera style from the style bible (push speed, low camera, wider lens, emphasis lens punch). */
   cameraStyle?: CameraStyle;
-  /** Cinematic post FX from style_bible render_flags (depth of field, bloom); omitted = off. */
-  postFx?: { depthOfField: boolean; dofStrength: number; bloom: boolean; bloomStrength: number; bloomThreshold?: number; practicalGlow?: number };
+  /** Cinematic post FX from style_bible render_flags (depth of field, bloom, optional GTAO); omitted = off. */
+  postFx?: {
+    depthOfField: boolean;
+    dofStrength: number;
+    bloom: boolean;
+    bloomStrength: number;
+    bloomThreshold?: number;
+    practicalGlow?: number;
+    ambientOcclusion?: boolean;
+    aoIntensity?: number;
+  };
   /** 3D surface shading, outline, and contact-shadow flags from style_bible render_flags. */
   renderStyle?: RenderStyleConfig;
   /** Optional catalog sizing metadata (`id -> { targetHeightM }`) for GLB props. */
@@ -127,7 +137,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const gFrame = staticMode ? 30 : globalFrame - (sceneFrame - worldFrame);
   const orientation = width > height ? "landscape" : "portrait";
   const scenePct = durationFrames <= 1 ? 0 : Math.min(1, sceneFrame / (durationFrames - 1));
-  const grade = (scene3d.lightingTo ? blendLightMood(scene3d.lighting, scene3d.lightingTo, scenePct) : moodFor(scene3d.lighting)).grade;
+  const grade = (
+    scene3d.lightingTo
+      ? blendLightMood(scene3d.lighting, scene3d.lightingTo, scenePct, renderStyle.shadingMode)
+      : moodFor(scene3d.lighting, renderStyle.shadingMode)
+  ).grade;
 
   const docCfg = docRevealStyle ?? DEFAULT_DOC_CFG;
   // The camera, the cast as drawn, and any document close-up.
@@ -174,23 +188,6 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     active.camera === "object-dive" ||
     docReading,
   );
-  const hiddenDressing = isShowcaseShot && scene3d.dressing?.length
-    ? (() => {
-        const midF = Math.round((shotStartF + shotEndF) / 2);
-        const sightlines = [
-          pose,
-          shotPose(active, shotStartF).pose,
-          shotPose(active, midF).pose,
-          shotPose(active, shotEndF).pose,
-        ];
-        return hiddenShowcaseDressingIndices(scene3d.dressing, sightlines, active.focusDressing);
-      })()
-    : undefined;
-  const clearances = computeNeighborClearance(actorStates, pose.pos, pose.lookAt);
-  const socialContexts = staticMode ? [] : computeSocialContext(actorStates, fps);
-  const emphasisPulse = staticMode ? 0 : emphasisPunch(sceneFrame, emphasisFrames);
-  const listenerEmphasisPulse = staticMode ? 0 : emphasisPunch(Math.max(0, sceneFrame - 4), emphasisFrames);
-
   // Auto-snap tabletop props, setPieces, and dressing so nothing is ever submerged inside a Desk3D/tabletop
   const snappedProps = useMemo(() => {
     const rawProps = scene3d.props ?? [];
@@ -228,17 +225,56 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     });
   }, [scene3d.dressing, scene3d.props]);
 
+  const charSightlines = actorStates.flatMap((st, i) => {
+    const ch = characters[i];
+    const charId = ch?.id ?? ch?.role ?? String(i);
+    if (ch && ch === povHidden) return [];
+    return [{
+      charId,
+      camPos: pose.pos,
+      target: [st.x, 1.25, st.z] as const,
+    }];
+  });
+
+  const showcaseHiddenDressing = isShowcaseShot && snappedDressing.length
+    ? (() => {
+        const midF = Math.round((shotStartF + shotEndF) / 2);
+        const sightlines = [
+          pose,
+          shotPose(active, shotStartF).pose,
+          shotPose(active, midF).pose,
+          shotPose(active, shotEndF).pose,
+        ];
+        return hiddenShowcaseDressingIndices(snappedDressing, sightlines, active.focusDressing);
+      })()
+    : undefined;
+  const charHiddenDressing = snappedDressing.length && charSightlines.length
+    ? hiddenOccludingDressingIndices(snappedDressing, charSightlines, active.focusDressing)
+    : undefined;
+  const hiddenDressing = showcaseHiddenDressing || charHiddenDressing
+    ? new Set<number>([...(showcaseHiddenDressing ?? []), ...(charHiddenDressing ?? [])])
+    : undefined;
+  const hiddenProps = snappedProps.length && charSightlines.length
+    ? hiddenOccludingPropIndices(snappedProps, charSightlines)
+    : undefined;
+  const clearances = computeNeighborClearance(actorStates, pose.pos, pose.lookAt);
+  const socialContexts = staticMode ? [] : computeSocialContext(actorStates, fps);
+  const emphasisPulse = staticMode ? 0 : emphasisPunch(sceneFrame, emphasisFrames);
+  const listenerEmphasisPulse = staticMode ? 0 : emphasisPunch(Math.max(0, sceneFrame - 4), emphasisFrames);
+
   return (
     <div style={{ position: "absolute", inset: 0, filter: stageFilter }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
         <RenderStyleProvider value={renderStyle}>
         <CameraRig pose={pose} />
-        {postFx && !staticMode && (postFx.depthOfField || postFx.bloom) && (
+        {postFx && !staticMode && (postFx.depthOfField || postFx.bloom || (postFx.ambientOcclusion && renderStyle.shadingMode === "pbr")) && (
           <PostFx
             focusDistance={docReading ? (docSpec?.style === "quill-macro" ? 0.75 : READ_DISTANCE) : Math.hypot(pose.lookAt[0] - pose.pos[0], pose.lookAt[1] - pose.pos[1], pose.lookAt[2] - pose.pos[2])}
             dof={dof}
             bloomStrength={postFx.bloom ? postFx.bloomStrength : 0}
             bloomThreshold={postFx.bloomThreshold ?? 0.97}
+            ambientOcclusion={Boolean(postFx.ambientOcclusion && renderStyle.shadingMode === "pbr")}
+            aoIntensity={postFx.aoIntensity ?? 0.45}
           />
         )}
         <Environment3D
@@ -254,9 +290,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           accentColor={scene3d.accentColor}
           envPalette={scene3d.envPalette}
           aerialInfrastructure={hasAerialShot}
+          isShowcaseShot={isShowcaseShot}
+          focusPoint={pose.lookAt}
           frame={gFrame}
         />
-        <Props3D props={snappedProps} frame={worldFrame} fps={fps} revealAt={revealAt} era={scene3d.era} modelCatalog={modelCatalog} />
+        <Props3D props={snappedProps} hiddenIndices={hiddenProps} frame={worldFrame} fps={fps} revealAt={revealAt} era={scene3d.era} modelCatalog={modelCatalog} />
         {snappedSetPieces.length > 0 && (
           <SetPieces setPieces={snappedSetPieces} frame={worldFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
         )}

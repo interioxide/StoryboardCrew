@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getBeveledBoxGeometry } from "../../remotion/lib/bevelGeo.js";
-import { MATERIAL_PRESETS, materialPresetFor } from "../../remotion/lib/materials.js";
+import { MATERIAL_PRESETS, materialPresetFor, usesPhysicalMaterial } from "../../remotion/lib/materials.js";
 import { getContactShadowTexture, getSurfaceBumpMap, getSurfaceRoughnessMap, proceduralSurfaceSample } from "../../remotion/three/textures.js";
 
 describe("PBR surface material presets", () => {
@@ -23,6 +23,25 @@ describe("PBR surface material presets", () => {
   test("falls back to matte preset when kind is omitted or unknown", () => {
     expect(materialPresetFor()).toEqual(MATERIAL_PRESETS.matte);
     expect(materialPresetFor("unknown" as never)).toEqual(MATERIAL_PRESETS.matte);
+  });
+
+  test("physical clearcoat and sheen accents apply selectively to glazed/reflective and textile kinds", () => {
+    for (const kind of ["ceramic", "glass", "water", "plastic", "metal"] as const) {
+      const p = materialPresetFor(kind);
+      expect(usesPhysicalMaterial(p)).toBe(true);
+      expect(p.clearcoat).toBeGreaterThan(0);
+      expect(p.sheen).toBeUndefined();
+    }
+    for (const kind of ["fabric", "cloth", "fur"] as const) {
+      const p = materialPresetFor(kind);
+      expect(usesPhysicalMaterial(p)).toBe(true);
+      expect(p.sheen).toBeGreaterThan(0);
+      expect(p.clearcoat).toBeUndefined();
+    }
+    for (const kind of ["matte", "stone", "brick", "plaster", "wood", "paper"] as const) {
+      const p = materialPresetFor(kind);
+      expect(usesPhysicalMaterial(p)).toBe(false);
+    }
   });
 
   test("procedural bump and roughness maps are deterministic, cached, and skipped for glass/matte", () => {

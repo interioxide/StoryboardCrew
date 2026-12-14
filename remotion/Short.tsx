@@ -106,6 +106,8 @@ const SceneView: React.FC<{
             bloomStrength: bible.render_flags.bloom_strength ?? 0.12,
             bloomThreshold: bible.render_flags.bloom_threshold ?? 0.97,
             practicalGlow: bible.render_flags.practical_glow ?? 0.3,
+            ambientOcclusion: bible.render_flags.ambient_occlusion ?? false,
+            aoIntensity: bible.render_flags.ao_intensity ?? 0.45,
           }}
           renderStyle={{
             shadingMode: bible.render_flags.shading_mode ?? DEFAULT_STYLE_BIBLE.render_flags.shading_mode,

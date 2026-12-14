@@ -233,6 +233,10 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     ink_outlines: z.enum(["off", "subtle", "toon"]).default("subtle"),
     /** Lightweight radial contact shadows under grounded furniture, props, set pieces and characters. */
     contact_shadows: z.boolean().default(true),
+    /** Opt-in screen-space crevice ambient occlusion (half-res GTAO; off by default for CPU render speed). */
+    ambient_occlusion: z.boolean().default(false),
+    /** Crevice occlusion strength when ambient_occlusion is enabled (0..1.5). */
+    ao_intensity: z.number().min(0).max(1.5).default(0.45),
   }).default({
     film_grain_overlay: true,
     grain_opacity: 0.035,
@@ -249,6 +253,8 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     shading_mode: "pbr",
     ink_outlines: "subtle",
     contact_shadows: true,
+    ambient_occlusion: false,
+    ao_intensity: 0.45,
   }),
   export: z.object({
     video_codec: z.literal("h264").default("h264"),

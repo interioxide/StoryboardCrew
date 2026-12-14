@@ -37,6 +37,7 @@ export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number
   candelabra: [0.7, 1.8, 0.7],
   "cash-stack": [1.0, 0.7, 0.7],
   "server-rack": [1.1, 2.2, 0.95],
+  microchip: [2.2, 2.6, 0.4],
   ship: [4.6, 2.6, 2.0],
   "fishing-boat": [3.2, 1.4, 1.4],
   "wooden-skiff": [2.8, 1.0, 1.2],
@@ -213,18 +214,23 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     ? resolveCharacterObstacles(states.map(s => ({ x: s.x, y: s.y, z: s.z, action: s.prevAction ?? s.action })), obstacles, bodyRadius)
     : undefined;
   const SEAT_OR_DESK_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation|crt|monitor|keyboard|modem|tower)/i;
+  const WATERCRAFT_OBSTACLE_RE = /^(ship|warship|fishing-boat|wooden-skiff|boat)$/i;
 
   for (let i = 0; i < resolved.length; i++) {
     const st = resolved[i]!;
     // Carried or elevated characters (e.g. perched high above ground) aren't blocked by floor props
     if (st.action === "carried" || st.y > 1.2) continue;
     // Seated characters sit ON chairs/benches and tuck their knees right up to desks/tables/consoles;
-    // lying/sleeping characters rest ON beds, daybeds, sofas, cots, mats, or sarcophagi.
-    const activeObstacles = SEATED_ACTIONS.has(st.action)
+    // lying/sleeping characters rest ON beds, daybeds, sofas, cots, mats, or sarcophagi;
+    // characters elevated onto a vessel deck stand ON the ship rather than being pushed off into the sea.
+    const baseObstacles = SEATED_ACTIONS.has(st.action)
       ? obstacles.filter(ob => !SEAT_OR_DESK_OBSTACLE_RE.test(ob.name))
       : LYING_ACTIONS.has(st.action)
         ? obstacles.filter(ob => !LYING_SURFACE_OBSTACLE_RE.test(ob.name))
         : obstacles;
+    const activeObstacles = st.y > 0.15
+      ? baseObstacles.filter(ob => !WATERCRAFT_OBSTACLE_RE.test(ob.name))
+      : baseObstacles;
 
     if (!isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) continue;
 

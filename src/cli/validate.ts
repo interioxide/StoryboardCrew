@@ -4,6 +4,8 @@ import { pathToFileURL } from "node:url";
 import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
+import { loadModelCatalog } from "../assets/modelCatalog.js";
+import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
@@ -109,6 +111,10 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     mdHasOutro: Boolean(scriptMd.outro),
     jsonHasOutro: Array.isArray(scenesRaw) && scenesRaw.some(s => s?.role === "outro"),
   }));
+  const modelDomains: Record<string, PlacementDomain> = {};
+  for (const m of loadModelCatalog().models) {
+    if (m.domain) modelDomains[m.id] = m.domain;
+  }
   return [...consistency, ...checkScriptJson(json, {
     channel: bundle.channel,
     styleBible: bundle.styleBible,
@@ -117,6 +123,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     researchMd,
     mode: effectiveMode,
     checkModel,
+    modelDomains,
     targetDurationSeconds: readBriefDuration(dir),
   })];
 }

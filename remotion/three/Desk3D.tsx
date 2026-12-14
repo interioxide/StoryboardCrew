@@ -233,17 +233,17 @@ export const Desk3D: React.FC<Desk3DProps> = ({
       ) : isHistorical ? (
         /* Historical desk surface: parchment scroll, open folio, brass inkwell & warm candle */
         <group position={[0, 1.32, 0]}>
-          <mesh position={[-0.65, 0.07, 0.08]} rotation={[0, 0.18, Math.PI / 2]} castShadow>
+          <mesh position={[-0.65, 0.07, 0.08]} rotation={[0, 0.18, Math.PI / 2]} castShadow receiveShadow>
             <cylinderGeometry args={[0.065, 0.065, 0.68, 10]} />
-            <SurfaceMaterial kind="matte" color="#EAD9B7" />
+            <SurfaceMaterial kind="paper" color="#EAD9B7" />
           </mesh>
           <Part size={[0.56, 0.025, 0.44]} pos={[0.05, 0.015, 0.1]} color="#F5EBD4" />
           {/* Brass candle holder + wax taper + warm flame */}
-          <mesh position={[0.88, 0.07, -0.18]} castShadow>
+          <mesh position={[0.88, 0.07, -0.18]} castShadow receiveShadow>
             <cylinderGeometry args={[0.09, 0.14, 0.14, 10]} />
-            <SurfaceMaterial kind="matte" color={BRASS} />
+            <SurfaceMaterial kind="metal" color={BRASS} />
           </mesh>
-          <mesh position={[0.88, 0.28, -0.18]} castShadow>
+          <mesh position={[0.88, 0.28, -0.18]} castShadow receiveShadow>
             <cylinderGeometry args={[0.045, 0.05, 0.28, 8]} />
             <SurfaceMaterial kind="matte" color="#FFF8E7" />
           </mesh>
@@ -258,9 +258,9 @@ export const Desk3D: React.FC<Desk3DProps> = ({
           <Part size={[1.05, 0.012, 0.62]} pos={[-0.1, 0.006, 0.08]} color="#1E3A2F" />
           <Part size={[0.52, 0.05, 0.66]} pos={[-0.78, 0.025, 0.06]} color="#E6C994" />
           <Part size={[0.48, 0.05, 0.62]} pos={[-0.75, 0.075, 0.04]} rot={[0, 0.14, 0]} color="#F7F4EC" />
-          <mesh position={[0.82, 0.16, -0.2]} castShadow>
+          <mesh position={[0.82, 0.16, -0.2]} castShadow receiveShadow>
             <cylinderGeometry args={[0.04, 0.13, 0.32, 10]} />
-            <SurfaceMaterial kind="matte" color={BRASS} />
+            <SurfaceMaterial kind="metal" color={BRASS} />
           </mesh>
           <Part size={[0.42, 0.14, 0.22]} pos={[0.82, 0.38, -0.2]} color="#15803D" />
         </group>
@@ -271,13 +271,13 @@ export const Desk3D: React.FC<Desk3DProps> = ({
           <Part size={[0.44, 0.035, 0.58]} pos={[-0.86, 0.018, 0.08]} color="#E2E8F0" />
           <Part size={[0.4, 0.03, 0.54]} pos={[-0.84, 0.048, 0.06]} rot={[0, 0.1, 0]} color="#F8FAFC" />
           {/* Ceramic coffee mug */}
-          <mesh position={[0.82, 0.09, 0.12]} castShadow>
+          <mesh position={[0.82, 0.09, 0.12]} castShadow receiveShadow>
             <cylinderGeometry args={[0.075, 0.068, 0.18, 12]} />
-            <SurfaceMaterial kind="matte" color="#F8FAFC" />
+            <SurfaceMaterial kind="ceramic" color="#F8FAFC" />
           </mesh>
-          <mesh position={[0.9, 0.09, 0.12]}>
+          <mesh position={[0.9, 0.09, 0.12]} receiveShadow>
             <torusGeometry args={[0.045, 0.015, 6, 12]} />
-            <SurfaceMaterial kind="matte" color="#F8FAFC" />
+            <SurfaceMaterial kind="ceramic" color="#F8FAFC" />
           </mesh>
         </group>
       )}

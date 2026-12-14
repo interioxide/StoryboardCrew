@@ -8,7 +8,9 @@ import countriesTopo10m from "world-atlas/countries-10m.json";
 import type { GeoMapRouteMarker, GeoMapSpec } from "../../src/script/scriptJson.js";
 import {
   GEO_MAP_THEMES,
+  boxesOverlap,
   buildProjectedRoute,
+  collectPinObstacleBoxes,
   computeRouteDistanceKm,
   computeScaleBar,
   evaluateGeoMapTimeline,
@@ -21,10 +23,12 @@ import {
   mercatorBaseScale,
   normalizeGeoPolygonRing,
   normalizeGeoRoutes,
+  placeNonOverlappingLabel,
   resolveCountryHighlight,
   sampleMultiWaypointRoute,
   type PlannedGeoMapTiming,
   type ResolvedCountryHighlight,
+  type ScreenBox,
 } from "../lib/geoMap";
 import { WORLD_OCEANS, WORLD_RIVERS } from "../lib/geoPhysical";
 import { CAPTION_FONT } from "../theme";
@@ -392,8 +396,10 @@ export const GeoMap: React.FC<GeoMapProps> = ({
     width,
     height,
   );
+  const pinObstacles = collectPinObstacleBoxes(projectedPins, pinLayouts);
+  const occupiedLabelBoxes: ScreenBox[] = [...pinObstacles];
 
-  // Ocean & sea labels (filtered by zoom, hemisphere, safe margins, and pin clearance)
+  // Ocean & sea labels (filtered by zoom, hemisphere, safe margins, and pin/label clearance)
   const oceanLabels = spec.showOceans
     ? WORLD_OCEANS.map((o, idx) => {
         if (cam.zoom < o.minZoom) return null;
@@ -401,7 +407,9 @@ export const GeoMap: React.FC<GeoMapProps> = ({
         const xy = projection([o.lon, o.lat]);
         if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return null;
         if (xy[0] < 90 || xy[0] > width - 90 || xy[1] < 120 || xy[1] > height * 0.74) return null;
-        if (projectedPins.some(p => Math.hypot(p.px - xy[0], p.py - xy[1]) < 110)) return null;
+        const oceanW = o.name.length * 14 + 24;
+        const oceanBox: ScreenBox = { minX: xy[0] - oceanW / 2, minY: xy[1] - 14, maxX: xy[0] + oceanW / 2, maxY: xy[1] + 14 };
+        if (pinObstacles.some(obs => boxesOverlap(oceanBox, obs, 14))) return null;
         return { key: `oc-${idx}`, name: o.name, x: xy[0], y: xy[1] };
       }).filter((o): o is NonNullable<typeof o> => o !== null)
     : [];
@@ -716,8 +724,16 @@ export const GeoMap: React.FC<GeoMapProps> = ({
                 .radius(kmToGeoDegrees(zone.radiusKm) * (0.35 + pulse * 0.72))();
               const pulseD = pathGen(pulseCircle);
               const labelW = zone.label ? Math.max(132, zone.label.length * 14 + 34) : 0;
-              const labelX = Math.max(24 + labelW / 2, Math.min(width - 24 - labelW / 2, centerXY[0]));
-              const labelY = Math.max(110, Math.min(height * 0.72, centerXY[1] + 28));
+              const zonePlaced =
+                zone.label &&
+                zReveal > 0.5 &&
+                centerXY[0] >= -40 &&
+                centerXY[0] <= width + 40 &&
+                centerXY[1] >= -40 &&
+                centerXY[1] <= height + 40
+                  ? placeNonOverlappingLabel(centerXY[0], centerXY[1], labelW, 36, occupiedLabelBoxes, width, height, false)
+                  : null;
+              if (zonePlaced) occupiedLabelBoxes.push(zonePlaced.box);
 
               return (
                 <g key={`zone-${idx}`}>
@@ -740,16 +756,11 @@ export const GeoMap: React.FC<GeoMapProps> = ({
                     />
                   )}
                   <circle cx={centerXY[0]} cy={centerXY[1]} r={6} fill={zoneColor} stroke="#1D1D1F" strokeWidth={2.5} />
-                  {zone.label &&
-                    zReveal > 0.5 &&
-                    centerXY[0] >= -40 &&
-                    centerXY[0] <= width + 40 &&
-                    centerXY[1] >= -40 &&
-                    centerXY[1] <= height + 40 && (
+                  {zone.label && zonePlaced && (
                     <g opacity={Math.min(1, (zReveal - 0.5) * 2)}>
                       <rect
-                        x={labelX - labelW / 2}
-                        y={labelY - 18}
+                        x={zonePlaced.cx - labelW / 2}
+                        y={zonePlaced.cy - 18}
                         width={labelW}
                         height={36}
                         rx={10}
@@ -758,8 +769,8 @@ export const GeoMap: React.FC<GeoMapProps> = ({
                         strokeWidth={2.5}
                       />
                       <text
-                        x={labelX}
-                        y={labelY + 7}
+                        x={zonePlaced.cx}
+                        y={zonePlaced.cy + 7}
                         textAnchor="middle"
                         fill={theme.labelText}
                         fontFamily={CAPTION_FONT}
@@ -784,10 +795,16 @@ export const GeoMap: React.FC<GeoMapProps> = ({
               const [cx, cy] = c.centroid;
               if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
               if (cx < 60 || cx > width - 60 || cy < 110 || cy > height * 0.74) return null;
-              // Skip if a pin sits right on top of this centroid
-              const collidesPin = projectedPins.some(p => Math.hypot(p.px - cx, p.py - cy) < 92);
-              if (collidesPin) return null;
               const fontSize = Math.max(18, Math.min(28, Math.round(c.spanPx * 0.11)));
+              const labelW = c.name.length * (fontSize * 0.68 + 2.2) + 16;
+              const countryBox: ScreenBox = {
+                minX: cx - labelW / 2,
+                minY: cy - fontSize * 0.65,
+                maxX: cx + labelW / 2,
+                maxY: cy + fontSize * 0.65,
+              };
+              // Skip if any pin body, pin label pill, or zone label overlaps this country label
+              if (occupiedLabelBoxes.some(obs => boxesOverlap(countryBox, obs, 10))) return null;
               return (
                 <text
                   key={`clbl-${c.key}`}
@@ -862,8 +879,11 @@ export const GeoMap: React.FC<GeoMapProps> = ({
                 }
                 const lbl = route.label;
                 const pillW = Math.max(140, lbl.length * 15 + 38);
-                const mx = Math.max(24 + pillW / 2, Math.min(width - 24 - pillW / 2, rawMx));
-                const my = Math.max(115, Math.min(height * 0.72, rawMy - 32));
+                const routePlaced = placeNonOverlappingLabel(rawMx, rawMy, pillW, 42, occupiedLabelBoxes, width, height, true);
+                if (!routePlaced) return null;
+                occupiedLabelBoxes.push(routePlaced.box);
+                const mx = routePlaced.cx;
+                const my = routePlaced.cy;
                 const s = 0.8 + 0.2 * labelProgress;
                 return (
                   <g

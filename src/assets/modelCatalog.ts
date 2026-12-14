@@ -19,6 +19,11 @@ export const ModelCatalogEntrySchema = z.object({
   /** Measured triangle count of the .glb mesh. */
   triCount: z.number().int().nonnegative(),
   license: CommercialLicenseSchema,
+  /** Optional real-world habitat domain (e.g. "water-surface", "land-vehicle", "outdoor-land") for placement validation. */
+  domain: z.enum([
+    "water-surface", "underwater", "airborne", "space", "land-vehicle",
+    "outdoor-land", "island", "indoor-floor", "wall-mounted", "land-actor", "any",
+  ]).optional(),
 });
 
 export type ModelCatalogEntry = z.infer<typeof ModelCatalogEntrySchema>;

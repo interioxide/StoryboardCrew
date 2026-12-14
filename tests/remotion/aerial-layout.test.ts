@@ -43,10 +43,20 @@ describe("horizon-continuous roads and aerial community fill", () => {
     });
   }
 
-  test("hasFrontWater keeps foreground water clear of buildings", () => {
-    const plan = aerialCommunityLayout({ mode: "urban", hasFrontWater: true });
-    for (const b of plan.buildings) {
-      expect(b.z).toBeLessThanOrEqual(4.2);
+  test("hasFrontWater keeps foreground water clear of buildings and roads", () => {
+    for (const mode of ["urban", "provincial", "colonial", "village"] as const) {
+      const plan = aerialCommunityLayout({ mode, hasFrontWater: true });
+      for (const b of plan.buildings) {
+        expect(b.z).toBeLessThanOrEqual(4.2);
+      }
+      for (const rd of plan.roads) {
+        if (rd.axis === "x") {
+          expect(rd.pos).toBeLessThanOrEqual(4.2);
+        } else {
+          const frontZ = (rd.centerOffset ?? 0) + rd.span / 2;
+          expect(frontZ).toBeLessThanOrEqual(4.21);
+        }
+      }
     }
   });
 

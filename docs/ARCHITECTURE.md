@@ -108,14 +108,14 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | Facial expression | `ActorExpressionSchema` | `faceFor` and `emotionPhysics` in `remotion/lib/actor3d.ts`; script tags in `src/script/tags.ts` and `config/expressions.yaml` |
 | Face effect (sweat, tears) | `CharacterFxSchema` | `remotion/three/FaceFx3D.tsx` |
 | Clothing or held item | `CharacterAppearanceSchema` | `remotion/three/CharacterAppearanceLayers.tsx` |
-| Prop | `Prop3dSchema` | `remotion/three/Props3D.tsx`; its solid size in `PROP_FOOTPRINT` (`remotion/lib/obstacles3d.ts`); local `.glb` models in `assets/models/catalog.json` (`src/assets/modelCatalog.ts`) |
+| Prop | `Prop3dSchema` | `remotion/three/Props3D.tsx`; its solid size in `PROP_FOOTPRINT` (`remotion/lib/obstacles3d.ts`); its habitat domain in `remotion/lib/worldPlacement.ts`; local `.glb` models in `assets/models/catalog.json` (`src/assets/modelCatalog.ts`) |
 | Set-piece shape | `SET_PIECE_SHAPES` | `remotion/three/SetPieces.tsx` |
 | Furniture or dressing | `DRESSING_KINDS` | `remotion/three/dressing/index.tsx`; its size in `remotion/lib/dressing.ts` |
 | Animal | `ANIMAL_SPECIES`, `ANIMAL_BEHAVIORS` | look in `remotion/three/Animals3D.tsx`, movement in `remotion/lib/animal3d.ts` |
 | Crowd behaviour | `CrowdSchema` | `remotion/three/Crowd3D.tsx` |
 | Camera move | `Camera3dSchema` | `camera3dPose` in `remotion/lib/camera3d.ts`; if it follows a character, `ACTOR_AWARE_CAMERAS` in `remotion/lib/sceneCamera.ts`; its sound in `src/render/sfx.ts` |
 | World, ground or weather | `EnclosureModuleSchema`, `GroundModuleSchema`, `WeatherModuleSchema` | `remotion/three/Environments.tsx` |
-| Lighting mood | `lighting` in `Scene3dSchema` | `remotion/lib/lighting.ts` |
+| Lighting mood & shadows | `lighting` in `Scene3dSchema` | `remotion/lib/lighting.ts` (mood presets, PBR overrides, `shadowFrustumFor`), `remotion/three/Environments.tsx` (mood-aware PMREM IBL & light rig), `remotion/three/PostFx.tsx` (opt-in `GTAOPass`) |
 | Explosion, fire and other effects | `VFX_3D_KINDS` | `remotion/three/Vfx3D.tsx` |
 | Readable document | `DocRevealSchema` | `remotion/lib/docReveal.ts` (timing), `remotion/lib/docTexture.ts` (the page), `remotion/three/Document3D.tsx` (3D) |
 | Offline map (`geoMap`) | `GeoMapSpecSchema` | `remotion/lib/geoMap.ts` (globe/Mercator camera, tilt, `joinFrom`, factions, polygons, routes, widgets), `remotion/lib/geoPhysical.ts` (oceans/rivers), `src/render/plan.ts` (`geoMapTiming` + map SFX), `remotion/maps/GeoMap.tsx`, `remotion/Short.tsx` (host PiP) |

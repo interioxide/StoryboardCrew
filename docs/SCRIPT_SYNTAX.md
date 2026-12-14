@@ -243,11 +243,14 @@ Use the real shape instead of building it from boxes; validation rejects crude s
 
 **Dogs, pigs and other animals** (`scene3d.animals`) also take `earStyle`, `collarColor`, `snoutState` (`intact`, `injured`, `healed`), and the behaviours `leap` and `lie_rest`. Dedicated anatomical rigs render canines (`dog`, `wolf`) and pigs (`pig` — sculpted snout/nasal disc, forward-drooping ears, bristly dorsal ridge, cloven trotters, and expressive sclera/pupil eyes). At render time, ground animals automatically keep clear of both standing characters and solid ground `setPieces` (cradles, desks, carts, tables — excluding open cages/platforms/flat rugs). `npm run validate` also warns when an animal clips a vertical cage bar/post or solid `setPiece`, when a `9:16` `CU`/`ECU` on a `setPiece` crops a nearby ground animal off-screen, or when floor furniture floats above `y = 0`.
 
-### Physical set layout (`dressing`)
+### Physical set layout (`dressing`) & real-world habitat placement
 
 Set dressing is solid. Before rendering, a layout pass:
 - pushes overlapping floor furniture apart along the shortest direction (the smaller piece moves; a chair moves off a desk, not the desk off the chair), and out of set pieces and built-in props;
 - carries what rests on a moved piece (a mug, a lamp, a propped `sticky-note` on a desk, crate or counter) and sets it exactly on the surface's top;
+- grounds watercraft (`ship`, `warship`, `boat`, `fishing-boat`, `wooden-skiff`) to the active water layout's waterline, elevates characters and deck props positioned within a vessel or island footprint onto `deckY`, and snaps indoor wall-mounted dressing flush against room walls.
+
+`npm run validate` rejects physically impossible placements (ships with no water or on land, land vehicles/buildings/unsupported characters inside water, underwater/space objects in mismatched worlds, wall-mounted dressing with no room enclosure). Add `"placement": "free"` on `scene3d` or on an individual prop, dressing item, or animal when an intentionally surreal or metaphorical placement is desired.
 - moves a character standing or sitting on a moved piece with it.
 
 Rugs never collide, and wall items stay on walls. `npm run validate` prints each correction as `dressing <i> "<kind>" … renders at pos [x, y, z]`; copy those positions into the script so it matches the render.

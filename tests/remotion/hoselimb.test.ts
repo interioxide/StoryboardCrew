@@ -81,3 +81,21 @@ test("tapered ribbonOutline and ribbonStripGeometry narrow from proximal root to
   const rootWidth = Math.abs(pos.getX(0) - pos.getX(1));
   expect(rootWidth).toBeCloseTo(0.18, 4);
 });
+
+test("ribbonStripGeometry flat distalCap terminates cleanly at the wrist without a protruding round disk", async () => {
+  const { ribbonStripGeometry } = await import("../../remotion/three/ribbonCache.js");
+  const pts = hoseLimbPoints([0, 0.8], 0, 0, 0.34, 0.38, 8);
+  const wristY = pts.at(-1)![1]; // 0.08
+  const roundGeo = ribbonStripGeometry("cap-round-test", () => pts, [0.16, 0.13, 0.1], 8, "round");
+  const flatGeo = ribbonStripGeometry("cap-flat-test", () => pts, [0.16, 0.13, 0.1], 8, "flat");
+  const minY = (geo: typeof roundGeo) => {
+    const p = geo.getAttribute("position");
+    let m = Infinity;
+    for (let i = 0; i < p.count; i++) m = Math.min(m, p.getY(i));
+    return m;
+  };
+  // Round cap protrudes past wristY by endW/2 (0.05); flat cap stops cleanly at wristY.
+  expect(minY(roundGeo)).toBeLessThan(wristY - 0.04);
+  expect(minY(flatGeo)).toBeCloseTo(wristY, 5);
+  expect(flatGeo.getAttribute("position").count).toBeLessThan(roundGeo.getAttribute("position").count);
+});

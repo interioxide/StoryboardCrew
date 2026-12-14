@@ -1,11 +1,11 @@
 import React from "react";
 import * as THREE from "three";
-import { materialPresetFor, type SurfaceMaterialKind } from "../lib/materials";
+import { materialPresetFor, usesPhysicalMaterial, type SurfaceMaterialKind } from "../lib/materials";
 import { useRenderStyle } from "./RenderStyleContext";
 import { getSurfaceBumpMap, getSurfaceRoughnessMap } from "./textures";
 import { toonGradient } from "./toon";
 
-export { MATERIAL_PRESETS, materialPresetFor, type SurfaceMaterialKind, type PbrPreset } from "../lib/materials";
+export { MATERIAL_PRESETS, materialPresetFor, usesPhysicalMaterial, type SurfaceMaterialKind, type PbrPreset } from "../lib/materials";
 
 export type SurfaceMaterialProps = {
   color: string;
@@ -70,6 +70,28 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   const preset = materialPresetFor(kind);
   const autoBump = bumpMap ?? (proceduralMaps ? getSurfaceBumpMap(kind) : null);
   const autoRough = roughnessMap ?? (proceduralMaps ? getSurfaceRoughnessMap(kind) : null);
+
+  if (shadingMode === "pbr" && usesPhysicalMaterial(preset)) {
+    return (
+      <meshPhysicalMaterial
+        color={baseColor}
+        roughness={roughness ?? preset.roughness}
+        metalness={metalness ?? preset.metalness}
+        envMapIntensity={preset.envMapIntensity}
+        {...(preset.clearcoat !== undefined ? { clearcoat: preset.clearcoat, clearcoatRoughness: preset.clearcoatRoughness ?? 0.15 } : {})}
+        {...(preset.sheen !== undefined ? { sheen: preset.sheen, sheenRoughness: preset.sheenRoughness ?? 0.75, sheenColor: "#F8FAFC" } : {})}
+        {...(preset.ior !== undefined ? { ior: preset.ior } : {})}
+        {...(map ? { map } : {})}
+        {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
+        {...(autoRough ? { roughnessMap: autoRough } : {})}
+        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8 } : {})}
+        {...(transparent !== undefined ? { transparent } : {})}
+        {...(opacity !== undefined ? { opacity } : {})}
+        {...(side !== undefined ? { side } : {})}
+        {...(depthWrite !== undefined ? { depthWrite } : {})}
+      />
+    );
+  }
 
   return (
     <meshStandardMaterial

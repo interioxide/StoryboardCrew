@@ -10,11 +10,12 @@ test("billboardYaw rotates only horizontally toward the camera and stays finite 
   expect(billboardYaw([0, 15, 0], [0, 0, 0])).toBe(0);
 });
 
-test("shouldCharacterLipSync keeps story characters silent by default and allows narrator/host/speaking", () => {
+test("shouldCharacterLipSync disables character lip-sync project-wide across all roles", () => {
   expect(shouldCharacterLipSync({ role: "citizen" })).toBe(false);
   expect(shouldCharacterLipSync({ role: "executive" })).toBe(false);
-  expect(shouldCharacterLipSync({ role: "narrator" })).toBe(true);
-  expect(shouldCharacterLipSync({ role: "executive", speaking: true })).toBe(true);
+  expect(shouldCharacterLipSync({ role: "narrator" })).toBe(false);
+  expect(shouldCharacterLipSync({ role: "executive", speaking: true })).toBe(false);
+  expect(shouldCharacterLipSync({ role: "narrator", speaking: true })).toBe(false);
   expect(shouldCharacterLipSync({ role: "narrator", speaking: false })).toBe(false);
 });
 
@@ -139,7 +140,7 @@ test("gazeOffset moves the pupils toward the target and stays near centre for th
   expect(Math.abs(far.y)).toBeLessThanOrEqual(0.02 + 1e-9);
 });
 
-test("gazeTarget: default looks at the nearest other character; alone or speaking looks at camera; ids and speaker resolve", async () => {
+test("gazeTarget: default looks at the nearest other character; alone looks at camera; ids resolve", async () => {
   const { gazeTarget, EYE_HEIGHT_2D } = await import("../../remotion/lib/actor3d.js");
   const chars = [
     { id: "a", role: "citizen" },
@@ -148,9 +149,9 @@ test("gazeTarget: default looks at the nearest other character; alone or speakin
   ] as unknown as CharacterSpec[];
   const pos: [number, number][] = [[0, 0], [1, 0], [5, 0]];
   expect(gazeTarget(0, chars, pos, [undefined, undefined, undefined])).toEqual([1, EYE_HEIGHT_2D, 0]);
-  expect(gazeTarget(2, chars, pos, [undefined, undefined, undefined])).toBe("camera"); // narrator lip-syncs
+  expect(gazeTarget(2, chars, pos, [undefined, undefined, undefined])).toEqual([1, EYE_HEIGHT_2D, 0]); // no character lip-syncs
   expect(gazeTarget(0, chars.slice(0, 1), pos, [undefined])).toBe("camera");
-  expect(gazeTarget(0, chars, pos, ["speaker", undefined, undefined])).toEqual([5, EYE_HEIGHT_2D, 0]);
+  expect(gazeTarget(0, chars, pos, ["speaker", undefined, undefined])).toBe("camera");
   expect(gazeTarget(1, chars, pos, [undefined, "a", undefined])).toEqual([0, EYE_HEIGHT_2D, 0]);
   expect(gazeTarget(1, chars, pos, [undefined, "camera", undefined])).toBe("camera");
   expect(gazeTarget(1, chars, pos, [undefined, "nobody", undefined])).toBe("camera");

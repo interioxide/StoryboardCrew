@@ -27,6 +27,8 @@ export type AerialRoad = {
   width: number;
   span: number;
   dashed: boolean;
+  /** Optional center offset along the road's span axis (used to terminate north-south roads at the shoreline when hasFrontWater is true). */
+  centerOffset?: number;
 };
 
 export type AerialBuilding = {
@@ -119,19 +121,31 @@ const CAR_COLORS = ["#DC2626", "#2563EB", "#F8FAFC", "#475569", "#D97706", "#16A
 export function aerialCommunityLayout(opts: {
   mode: AerialCommunityMode;
   hasFrontWater?: boolean;
+  hasBackWater?: boolean;
   hasGroundRoad?: boolean;
 }): AerialCommunityPlan {
-  const { mode, hasFrontWater = false, hasGroundRoad = false } = opts;
+  const { mode, hasFrontWater = false, hasBackWater = false, hasGroundRoad = false } = opts;
   const buildings: AerialBuilding[] = [];
   const trees: AerialTree[] = [];
   const parkedCars: AerialParkedCar[] = [];
 
   if (mode === "urban") {
-    const roadZs = [-28, -10.4, 11.2];
+    const roadZs = [-28, -10.4, 11.2].filter(z => !(hasFrontWater && z > 4.2) && !(hasBackWater && z < -7.5));
     const roadXs = [-24, -7.2, 7.2, 24];
+    const zMin = hasBackWater ? -7.5 : -ROAD_HORIZON_SPAN / 2;
+    const zMax = hasFrontWater ? 4.2 : ROAD_HORIZON_SPAN / 2;
+    const zSpan = zMax - zMin;
+    const zCenterOffset = (zMin + zMax) / 2;
     const roads: AerialRoad[] = [
       ...roadZs.map(z => ({ axis: "x" as const, pos: z, width: 3.4, span: ROAD_HORIZON_SPAN, dashed: true })),
-      ...roadXs.map(x => ({ axis: "z" as const, pos: x, width: 3.0, span: ROAD_HORIZON_SPAN, dashed: false })),
+      ...roadXs.map(x => ({
+        axis: "z" as const,
+        pos: x,
+        width: 3.0,
+        span: zSpan,
+        dashed: false,
+        ...(hasFrontWater || hasBackWater ? { centerOffset: zCenterOffset } : {}),
+      })),
     ];
 
     // Multi-ring city block grid covering [-44..44] X and [-44..22] Z
@@ -141,6 +155,7 @@ export function aerialCommunityLayout(opts: {
     for (let zi = 0; zi < zRows.length; zi++) {
       const z = zRows[zi]!;
       if (hasFrontWater && z > 4.2) continue;
+      if (hasBackWater && z < -7.5) continue;
       for (let xi = 0; xi < xCols.length; xi++) {
         const x = xCols[xi]!;
         const r = hashInt(xi + 11, zi + 29);
@@ -177,6 +192,7 @@ export function aerialCommunityLayout(opts: {
     for (const tx of [-21.2, -9.4, -5.2, 5.2, 9.4, 21.2]) {
       for (const tz of [-24.6, -14.2, -6.6, 2.6, 7.6, 14.4]) {
         if (hasFrontWater && tz > 4) continue;
+        if (hasBackWater && tz < -7.5) continue;
         if (isInsideStageClearance(tx, tz, 0.7, 0.7)) continue;
         if (isInsideRoadCorridor(tx, tz, 0.55, 0.55, roads, hasGroundRoad)) continue;
         if (overlapsBuilding(tx, tz)) continue;
@@ -194,6 +210,7 @@ export function aerialCommunityLayout(opts: {
       [14.0, -11.4, Math.PI, 5],
     ] as const) {
       if (hasFrontWater && cz > 4) continue;
+      if (hasBackWater && cz < -7.5) continue;
       if (hasGroundRoad && Math.abs(cz - GROUND_ROAD_Z) < GROUND_ROAD_HALF_W + 0.4) continue;
       parkedCars.push({ x: cx, z: cz, rotY, color: CAR_COLORS[ci % CAR_COLORS.length]! });
     }
@@ -202,8 +219,12 @@ export function aerialCommunityLayout(opts: {
   }
 
   // Provincial, colonial, or village community: clustered residential lots along continuous roads/lanes
-  const roadZs = [-9.6, 12.4];
+  const roadZs = [-9.6, 12.4].filter(z => !(hasFrontWater && z > 4.2) && !(hasBackWater && z < -7.5));
   const roadXs = [-20, 20];
+  const zMin = hasBackWater ? -7.5 : -ROAD_HORIZON_SPAN / 2;
+  const zMax = hasFrontWater ? 4.2 : ROAD_HORIZON_SPAN / 2;
+  const zSpan = zMax - zMin;
+  const zCenterOffset = (zMin + zMax) / 2;
   const roads: AerialRoad[] = [
     ...roadZs.map(z => ({
       axis: "x" as const,
@@ -216,8 +237,9 @@ export function aerialCommunityLayout(opts: {
       axis: "z" as const,
       pos: x,
       width: mode === "village" ? 2.2 : 2.8,
-      span: ROAD_HORIZON_SPAN,
+      span: zSpan,
       dashed: false,
+      ...(hasFrontWater || hasBackWater ? { centerOffset: zCenterOffset } : {}),
     })),
   ];
 
@@ -229,6 +251,7 @@ export function aerialCommunityLayout(opts: {
   for (let zi = 0; zi < zRows.length; zi++) {
     const zBase = zRows[zi]!;
     if (hasFrontWater && zBase > 4.2) continue;
+    if (hasBackWater && zBase < -7.5) continue;
     for (let xi = 0; xi < xCols.length; xi++) {
       const xBase = xCols[xi]!;
       const jx = (hashInt(xi + 5, zi + 17) - 0.5) * 1.4;
@@ -264,6 +287,7 @@ export function aerialCommunityLayout(opts: {
     [-6.2, -13.2, 8], [6.2, -13.2, 9],
   ] as const) {
     if (hasFrontWater && tz > 4) continue;
+    if (hasBackWater && tz < -7.5) continue;
     if (isInsideRoadCorridor(tx, tz, 0.55, 0.55, roads, hasGroundRoad)) continue;
     trees.push({ x: tx, z: tz, scale: 0.92 + (si % 3) * 0.1, lean: tx < 0 ? 1 : -1 });
   }
