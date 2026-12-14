@@ -9,6 +9,7 @@ import {
   getChamferedCylinderGeometry,
 } from "../lib/geo/chamfer";
 import { getLathePresetGeometry } from "../lib/geo/latheProfiles";
+import { computeTabletopSetPieceLifts } from "../lib/setPieceGround";
 import { getOrganicMeshGeometry } from "../lib/geo/organic";
 import { scaleBoxUvs } from "../lib/geo/uv";
 import { SurfaceMaterial } from "./materials";
@@ -24,6 +25,8 @@ import { Shoe3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
 import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
 import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
+import { SmallObjects3D } from "./SmallObjects3D";
+import { isSmallObjectShape } from "../lib/smallObjects";
 import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
 import { getBuildingWallTexture, getRoofTexture } from "./textures";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
@@ -741,6 +744,19 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         <GrainStalk3D size={[w, h, d]} color={anim.color} grainStyle={part.grainStyle} />
       )}
 
+      {isSmallObjectShape(part.shape) && (
+        <SmallObjects3D
+          shape={part.shape}
+          size={[w, h, d]}
+          color={anim.color}
+          secondaryColor={part.secondaryColor}
+          labelText={part.text}
+          material={part.material}
+          finish={part.finish}
+          inkOutline={part.inkOutline !== false}
+        />
+      )}
+
       {part.shape === "grain-patch" && (
         <GrainPatch3D size={[w, h, d]} color={anim.color} grainStyle={part.grainStyle} frame={tSec * 30} />
       )}
@@ -802,6 +818,7 @@ export const SetPieces: React.FC<{
 }> = ({ setPieces, frame, durationFrames = 1, fps }) => {
   const pct = durationFrames > 1 ? frame / (durationFrames - 1) : 0;
   const tSec = frame / Math.max(1, fps);
+  const tabletopLifts = useMemo(() => computeTabletopSetPieceLifts(setPieces), [setPieces]);
   return (
     <>
       {setPieces.map((piece, i) => {
@@ -818,6 +835,7 @@ export const SetPieces: React.FC<{
         }
 
         let [x, y, z] = piece.pos;
+        y += tabletopLifts[i] ?? 0;
         let rx = piece.rotX ?? 0;
         let ry = piece.rotY ?? 0;
         let rz = piece.rotZ ?? 0;

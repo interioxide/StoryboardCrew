@@ -20,6 +20,7 @@ import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, PROP_FOOTPRINT } from "../../remotion/lib/obstacles3d.js";
 import { findCharacterSightlineBlockers } from "../../remotion/lib/sightline.js";
 import { validateWorldPlacement, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
+import { computeTabletopSetPieceLifts } from "../../remotion/lib/setPieceGround.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -1291,6 +1292,16 @@ export function sceneWarnings(
       for (const sp of s.scene3d?.setPieces ?? []) {
         if (FLOOR_FURNITURE_RE.test(sp.name) && sp.pos[1] > 0.05) {
           out.push(`scene ${s.id}: setPiece "${sp.name}" floats at y=${sp.pos[1]} (set pos[1] to 0 so floor furniture rests solidly on the ground)`);
+        }
+      }
+      // Warn when a centered tabletop vessel dips > 4cm below a supporting table/bench slab (auto-seated at render).
+      const setPieces = s.scene3d?.setPieces ?? [];
+      if (setPieces.length >= 2) {
+        const lifts = computeTabletopSetPieceLifts(setPieces);
+        for (let i = 0; i < lifts.length; i++) {
+          if ((lifts[i] ?? 0) > 0.04) {
+            out.push(`scene ${s.id}: setPiece "${setPieces[i]!.name}" dips ${(lifts[i]!).toFixed(2)}u below its supporting tabletop (auto-seated at render; use a grounded small-object shape or raise part pos[1])`);
+          }
         }
       }
     }

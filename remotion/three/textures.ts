@@ -1263,6 +1263,59 @@ export function proceduralSurfaceSample(kind: string, x: number, y: number, size
     const soft = tileFbm2D(u * 1.5, v * 1.5, 12, 12, 3, 163);
     return Math.max(0, Math.min(1, 0.35 + soft * 0.3));
   }
+  if (kind === "terracotta") {
+    // Unglazed wheel-thrown clay: subtle horizontal wheel rings + fine mineral grit
+    const rings = 0.5 + 0.16 * Math.sin(v * Math.PI * 5 + tileFbm2D(u * 0.5, v * 0.5, 4, 4, 2, 173) * 1.2);
+    const grit = tileFbm2D(u * 3, v * 3, 24, 24, 3, 179) * 0.24;
+    const pores = tileWorley2D(u * 3.5, v * 3.5, 28, 28, 181) * 0.14;
+    return Math.max(0, Math.min(1, rings * 0.68 + grit + pores));
+  }
+  if (kind === "ceramic-glazed") {
+    // Smooth glazed porcelain with subtle kiln micro-undulation
+    const glaze = tileFbm2D(u * 0.75, v * 0.75, 6, 6, 2, 191);
+    const speckle = tileFbm2D(u * 4, v * 4, 32, 32, 2, 193) * 0.08;
+    return Math.max(0, Math.min(1, 0.44 + glaze * 0.14 + speckle));
+  }
+  if (kind === "wicker") {
+    // Woven rattan/bamboo basket weave: alternating over-under strips with crevice AO
+    const cell = Math.max(12, Math.round(size / 12));
+    const gx = Math.floor(x / cell);
+    const gy = Math.floor(y / cell);
+    const lx = (x % cell) / cell;
+    const ly = (y % cell) / cell;
+    const horiz = (gx + gy) % 2 === 0;
+    const arch = horiz ? Math.sin(lx * Math.PI) * (0.65 + 0.35 * Math.sin(ly * Math.PI)) : Math.sin(ly * Math.PI) * (0.65 + 0.35 * Math.sin(lx * Math.PI));
+    const fiber = tileFbm2D(u * 2.5, v * 2.5, 20, 20, 2, 197) * 0.14;
+    return Math.max(0, Math.min(1, 0.16 + arch * 0.72 + fiber));
+  }
+  if (kind === "food-grain") {
+    // Steamed rice / fine grains: tight Worley cellular pellets with rounded glossy crowns
+    const grains = 1 - tileWorley2D(u * 3.5, v * 3.5, 28, 28, 199);
+    const clump = tileFbm2D(u * 1.5, v * 1.5, 12, 12, 2, 211) * 0.2;
+    return Math.max(0, Math.min(1, Math.pow(grains, 0.75) * 0.78 + clump));
+  }
+  if (kind === "food-baked") {
+    // Baked bread/cookie crust: porous cellular bubbles + toasted surface variation
+    const crumb = tileWorley2D(u * 3, v * 3, 24, 24, 223);
+    const crust = tileFbm2D(u * 2, v * 2, 16, 16, 4, 227);
+    return Math.max(0, Math.min(1, crust * 0.62 + crumb * 0.38));
+  }
+  if (kind === "food-fruit") {
+    // Organic fruit peel: fine botanical pores and subtle longitudinal fibers
+    const fibers = tileFbm2D(u * 0.75, v * 2.5, 6, 20, 3, 229);
+    const pores = tileWorley2D(u * 4, v * 4, 32, 32, 233) * 0.18;
+    return Math.max(0, Math.min(1, 0.38 + fibers * 0.42 + pores));
+  }
+  if (kind === "food-sauce") {
+    // Thick glossy sauce/ketchup: smooth organic surface ripples
+    const ripple = tileFbm2D(u * 1.25, v * 1.25, 10, 10, 3, 239);
+    return Math.max(0, Math.min(1, 0.42 + ripple * 0.24));
+  }
+  if (kind === "brushed-metal") {
+    // Fine horizontal directional brush streaks for stainless cutlery and cookware
+    const streak = hash2(0, y) * 0.24 + tileFbm2D(u * 0.35, v * 4, 4, 32, 2, 241) * 0.22;
+    return Math.max(0, Math.min(1, 0.4 + streak));
+  }
   return 0.5 + (hash2(x, y) - 0.5) * 0.1;
 }
 
@@ -1284,6 +1337,14 @@ const SURFACE_MAP_KINDS = new Set([
   "asphalt",
   "snow",
   "sand",
+  "terracotta",
+  "ceramic-glazed",
+  "wicker",
+  "food-grain",
+  "food-baked",
+  "food-fruit",
+  "food-sauce",
+  "brushed-metal",
 ]);
 
 function buildProceduralDataTexture(cacheKey: string, kind: string, mode: "bump" | "roughness" | "normal"): THREE.DataTexture {
@@ -1299,7 +1360,12 @@ function buildProceduralDataTexture(cacheKey: string, kind: string, mode: "bump"
 
   let data: Uint8Array;
   if (mode === "normal") {
-    const strength = kind === "rock" || kind === "bark" || kind === "brick" || kind === "roof-tile" ? 2.6 : kind === "paper" || kind === "metal" ? 1.1 : 1.9;
+    const strength =
+      kind === "rock" || kind === "bark" || kind === "brick" || kind === "roof-tile" || kind === "wicker"
+        ? 2.6
+        : kind === "paper" || kind === "metal" || kind === "brushed-metal" || kind === "ceramic-glazed" || kind === "food-sauce"
+          ? 1.1
+          : 1.9;
     data = heightfieldToNormalRGBA(heights, size, size, strength);
   } else {
     data = new Uint8Array(size * size * 4);

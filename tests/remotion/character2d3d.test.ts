@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { billboardYaw, evaluateActor3d, evaluateActorPose, evaluateHandState, heldPropGripTransform, isSeatedAction, resolveCharacterProfileLayout, shouldCharacterLipSync } from "../../remotion/lib/actor3d.js";
+import { billboardYaw, contextualToolTipDir, evaluateActor3d, evaluateActorPose, evaluateHandState, heldPropGripTransform, isSeatedAction, isSideViewAction, resolveCharacterProfileLayout, shouldCharacterLipSync } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
 
 test("billboardYaw rotates only horizontally toward the camera and stays finite directly beneath crane shots", () => {
@@ -1066,4 +1066,51 @@ test("cinematic follow-through produces bounded wristLag, turnDipY, unstretched 
   const pCalm = evaluateActorPose(evaluateActor3d(base, 20, 90, 30), 0.5, true, "C", 1, undefined, { emphasisPulse: 0 });
   const pEmph = evaluateActorPose(evaluateActor3d(base, 20, 90, 30), 0.5, true, "C", 1, undefined, { emphasisPulse: 1 });
   expect(pEmph.browLiftY).toBeGreaterThan(pCalm.browLiftY);
+});
+
+test("side-view work/manual actions enforce side profile, forward two-hand reach, and keep excited/grin expressions", () => {
+  const sideWorkActions = [
+    "work_tool", "dig_shovel", "pour_flask", "crouch_inspect",
+    "push_cart", "pulling", "row", "plant_rice", "hammer_forge", "crawl",
+  ] as const;
+
+  for (const act of sideWorkActions) {
+    expect(isSideViewAction(act)).toBe(true);
+    const rightLayout = resolveCharacterProfileLayout("right", "stand", act);
+    expect(rightLayout.isSide).toBe(true);
+    if (act !== "crawl" && act !== "plant_rice") {
+      expect(rightLayout.leftArmZ).toBeGreaterThan(0);
+      expect(rightLayout.rightArmZ).toBeGreaterThan(0);
+    }
+  }
+
+  for (const act of ["work_tool", "dig_shovel", "pour_flask", "crouch_inspect"] as const) {
+    const stRight = evaluateActor3d({ role: "scientist", expression: "determined", action: act, prop: "none", position: "center", facing: "right" }, 30, 90, 30);
+    const pRight = evaluateActorPose(stRight, 0.5, false);
+    expect(pRight.armLRot).toBeGreaterThan(0);
+    expect(pRight.armRRot).toBeGreaterThan(0);
+
+    const stLeft = evaluateActor3d({ role: "scientist", expression: "determined", action: act, prop: "none", position: "center", facing: "left" }, 30, 90, 30);
+    const pLeft = evaluateActorPose(stLeft, 0.5, false);
+    expect(pLeft.armLRot).toBeLessThan(0);
+    expect(pLeft.armRRot).toBeLessThan(0);
+  }
+
+  // work_tool keeps expression-appropriate mouth instead of forcing a grit-teeth strain mouth (closed on determined)
+  for (const exp of ["excited", "determined"] as const) {
+    const stWork = evaluateActor3d({ role: "scientist", expression: exp, action: "work_tool", prop: "none", position: "center" }, 30, 90, 30);
+    const pWork = evaluateActorPose(stWork, 0.5, false);
+    expect(pWork.mouthMood).not.toBe("grit");
+    if (exp === "determined") expect(pWork.mouthOpen).toBe(false);
+  }
+
+  // work_tool mallet head points FORWARD in the facing direction (never backward into the chest) for both right and left facing
+  for (const [facing, dir] of [["right", 1], ["left", -1]] as const) {
+    const st = evaluateActor3d({ role: "scientist", expression: "determined", action: "work_tool", prop: "none", position: "center", facing }, 30, 90, 30);
+    const p = evaluateActorPose(st, 0.5, false);
+    const armRTotal = p.torsoTiltZ + p.armRRot + p.elbowRRot;
+    const [tipX, tipY] = contextualToolTipDir(armRTotal, "work_tool", dir);
+    expect(tipX * dir).toBeGreaterThan(0);
+    expect(tipY).toBeGreaterThan(0);
+  }
 });

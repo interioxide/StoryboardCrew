@@ -25,7 +25,15 @@ export type SurfaceMaterialKind =
   | "stucco"
   | "asphalt"
   | "snow"
-  | "sand";
+  | "sand"
+  | "terracotta"
+  | "ceramic-glazed"
+  | "wicker"
+  | "food-grain"
+  | "food-baked"
+  | "food-fruit"
+  | "food-sauce"
+  | "brushed-metal";
 
 export type PbrPreset = {
   roughness: number;
@@ -73,6 +81,14 @@ export const MATERIAL_PRESETS: Record<SurfaceMaterialKind, PbrPreset> = {
   asphalt: { roughness: 0.86, metalness: 0.02, bumpScale: 0.045, normalScale: 0.62, envMapIntensity: 0.55 },
   snow: { roughness: 0.72, metalness: 0.0, bumpScale: 0.025, normalScale: 0.35, envMapIntensity: 0.85, sheen: 0.3, sheenRoughness: 0.6 },
   sand: { roughness: 0.88, metalness: 0.0, bumpScale: 0.04, normalScale: 0.52, envMapIntensity: 0.6 },
+  terracotta: { roughness: 0.82, metalness: 0.02, bumpScale: 0.04, normalScale: 0.58, envMapIntensity: 0.55 },
+  "ceramic-glazed": { roughness: 0.18, metalness: 0.04, bumpScale: 0.008, normalScale: 0.16, envMapIntensity: 1.25, clearcoat: 0.85, clearcoatRoughness: 0.1, ior: 1.52 },
+  wicker: { roughness: 0.84, metalness: 0.0, bumpScale: 0.055, normalScale: 0.72, envMapIntensity: 0.52 },
+  "food-grain": { roughness: 0.76, metalness: 0.0, bumpScale: 0.04, normalScale: 0.62, envMapIntensity: 0.65 },
+  "food-baked": { roughness: 0.82, metalness: 0.0, bumpScale: 0.048, normalScale: 0.68, envMapIntensity: 0.5 },
+  "food-fruit": { roughness: 0.48, metalness: 0.01, bumpScale: 0.022, normalScale: 0.36, envMapIntensity: 0.85, clearcoat: 0.2, clearcoatRoughness: 0.38 },
+  "food-sauce": { roughness: 0.16, metalness: 0.03, bumpScale: 0.012, normalScale: 0.24, envMapIntensity: 1.2, clearcoat: 0.8, clearcoatRoughness: 0.12, ior: 1.38 },
+  "brushed-metal": { roughness: 0.26, metalness: 0.85, bumpScale: 0.015, normalScale: 0.28, envMapIntensity: 1.35, clearcoat: 0.18, clearcoatRoughness: 0.22 },
 };
 
 export function materialPresetFor(kind: SurfaceMaterialKind = "matte"): PbrPreset {
@@ -89,11 +105,13 @@ export type SurfaceFinish = "clean" | "worn" | "aged" | "wet";
 const WEATHERABLE_KINDS = new Set<SurfaceMaterialKind>([
   "wood", "stone", "brick", "metal", "plaster", "stucco", "rock", "bark",
   "roof-tile", "asphalt", "thatch", "fabric", "cloth", "paper", "sand", "ceramic",
+  "terracotta", "wicker", "brushed-metal",
 ]);
 
 const POROUS_WET_KINDS = new Set<SurfaceMaterialKind>([
   "wood", "stone", "brick", "rock", "bark", "roof-tile", "asphalt", "stucco",
   "plaster", "sand", "fabric", "cloth", "thatch", "foliage", "matte",
+  "terracotta", "wicker",
 ]);
 
 /**

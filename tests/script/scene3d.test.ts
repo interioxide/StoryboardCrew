@@ -385,3 +385,30 @@ test("prison enclosure: parses cleanly, enforces ceiling (never none), and warns
   j.scenes[0].scene3d.enclosure = { type: "room", wallColor: "#6C665C", ceiling: "flat" };
   expect(sceneWarnings(j).some(w => w.includes('enclosure.type: "prison"'))).toBe(true);
 });
+
+test("ScriptJsonSchema parses new small-object shapes, culinary lathe/organic presets, and PBR food materials", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].scene3d = {
+    enclosure: { type: "room" },
+    lighting: "day",
+    camera: "dolly-in",
+    setPieces: [
+      {
+        name: "culinary_table_test",
+        pos: [0, 0.85, 0],
+        parts: [
+          { shape: "lathe", lathePreset: "plate", size: [0.32, 0.04, 0.32], pos: [0, 0, 0], color: "#F2EDE2", material: "ceramic-glazed" },
+          { shape: "sphere", organicPreset: "food-mound", size: [0.18, 0.09, 0.18], pos: [0, 0.04, 0], color: "#F7F4EC", material: "food-grain" },
+          { shape: "food-banana-bunch", size: [0.28, 0.18, 0.22], pos: [-0.3, 0, 0], color: "#E9B949", secondaryColor: "#5B7A3E", material: "food-fruit" },
+          { shape: "utensil-spoon", size: [0.05, 0.02, 0.22], pos: [0.24, 0, 0], color: "#CBD5E1", material: "brushed-metal" },
+          { shape: "bottle-labeled", size: [0.14, 0.36, 0.14], pos: [0.4, 0, 0], color: "#D62828", secondaryColor: "#F4EFE4", material: "food-sauce" },
+          { shape: "cookware-pot", size: [0.36, 0.28, 0.36], pos: [-0.5, 0, 0], color: "#A85A3B", material: "terracotta" },
+          { shape: "woven-tray", size: [0.42, 0.06, 0.42], pos: [0, 0, -0.35], color: "#C4A26B", material: "wicker" },
+        ],
+      },
+    ],
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+});

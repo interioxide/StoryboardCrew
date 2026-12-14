@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { GRIN_MOUTH_H, KNEEL_HIP_Y, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, clapAmount, clapArmKinematics, clapPulse, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
+import { GRIN_MOUTH_H, KNEEL_HIP_Y, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, clapAmount, clapArmKinematics, clapPulse, contextualToolGripRot, EYE_HEIGHT_2D, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, isLyingAction, isSideViewAction, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
@@ -10,7 +10,7 @@ import { useDocTextures } from "./Document3D";
 import type { DocLook } from "../lib/docTexture";
 import { DOC_ASPECT } from "../lib/docReveal";
 import type { DocRevealSpec } from "../../src/script/scriptJson.js";
-import { earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, hidesEar, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
+import { earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, hidesEar, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
 import { OutlinePart, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, ThreeQuarterNose } from "./ProfileParts";
 import { clothSway } from "../lib/clothSway";
 import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
@@ -1032,6 +1032,29 @@ function shadeHex(hex: string, factor: number): string {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
+/** Builds a closed Three.js shape from polygon points (used for asymmetric side-profile lips). */
+function makePolyShape(pts: ReadonlyArray<readonly [number, number]>): THREE.Shape {
+  const s = new THREE.Shape();
+  if (pts.length === 0) return s;
+  s.moveTo(pts[0]![0], pts[0]![1]);
+  for (let i = 1; i < pts.length; i++) s.lineTo(pts[i]![0], pts[i]![1]);
+  s.closePath();
+  return s;
+}
+
+/** Side-profile open mouth cavity (facing +X right): tapers back to the corner at -X, opens wider at the front lip edge +X. */
+function makeSideOpenMouthShape(w: number, h: number): THREE.Shape {
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const s = new THREE.Shape();
+  s.moveTo(-hw * 0.85, 0);
+  s.quadraticCurveTo(hw * 0.2, hh * 0.95, hw * 0.98, hh * 0.85);
+  s.quadraticCurveTo(hw * 1.08, 0, hw * 0.94, -hh * 0.88);
+  s.quadraticCurveTo(hw * 0.15, -hh * 0.95, -hw * 0.85, 0);
+  s.closePath();
+  return s;
+}
+
 /** Sculpted upper cartoon lip with a subtle cupid's-bow dip in the center. */
 function makeUpperLipShape(w: number, curve: number): THREE.Shape {
   const hw = w * 0.5;
@@ -1220,13 +1243,27 @@ const CurvedMouth2D: React.FC<{
   lipColor?: string;
   /** True when lipColor is an intentional styled lip tint (renders sculpted cupid's-bow + lower lip). */
   sculptedLips?: boolean;
-}> = ({ mood, w, h, open, visemeKind = "parted", cornerBias = 0, color = INK, lipColor, sculptedLips = false }) => {
+  /** True in full side profile so lips render asymmetrically at the leading face edge (+X) instead of front-view cupid's-bow. */
+  isSide?: boolean;
+}> = ({ mood, w, h, open, visemeKind = "parted", cornerBias = 0, color = INK, lipColor, sculptedLips = false, isSide = false }) => {
   const smileGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(w, -0.055, 0.028)), [w]);
   const frownGeo = useMemo(() => new THREE.ShapeGeometry(makeCurvedMouthShape(w, 0.05, 0.028)), [w]);
   const curve = mood === "smile" ? -0.048 : mood === "frown" ? 0.042 : 0;
-  const upperLipGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeUpperLipShape(w * 0.95, curve)) : null), [sculptedLips, w, curve]);
-  const lowerLipGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeLowerLipShape(w * 0.95, curve)) : null), [sculptedLips, w, curve]);
-  const creaseGeo = useMemo(() => (sculptedLips ? new THREE.ShapeGeometry(makeCurvedMouthShape(w * 0.9, curve * 0.9, 0.011)) : null), [sculptedLips, w, curve]);
+  const sideLips = useMemo(() => (isSide && sculptedLips ? sideLipContours(w * 0.96, curve) : null), [isSide, sculptedLips, w, curve]);
+  const upperLipGeo = useMemo(
+    () => (sculptedLips ? new THREE.ShapeGeometry(sideLips ? makePolyShape(sideLips.upper) : makeUpperLipShape(w * 0.95, curve)) : null),
+    [sculptedLips, sideLips, w, curve],
+  );
+  const lowerLipGeo = useMemo(
+    () => (sculptedLips ? new THREE.ShapeGeometry(sideLips ? makePolyShape(sideLips.lower) : makeLowerLipShape(w * 0.95, curve)) : null),
+    [sculptedLips, sideLips, w, curve],
+  );
+  const creaseGeo = useMemo(
+    () => (sculptedLips ? new THREE.ShapeGeometry(sideLips ? makePolyShape(sideLips.crease) : makeCurvedMouthShape(w * 0.9, curve * 0.9, 0.011)) : null),
+    [sculptedLips, sideLips, w, curve],
+  );
+  const sideOpenGeo = useMemo(() => (isSide && (mood === "open" || open) ? new THREE.ShapeGeometry(makeSideOpenMouthShape(w, h)) : null), [isSide, mood, open, w, h]);
+  const sideOpenRimGeo = useMemo(() => (isSide && sculptedLips && (mood === "open" || open) ? new THREE.ShapeGeometry(makeSideOpenMouthShape(w + 0.048, h + 0.044)) : null), [isSide, sculptedLips, mood, open, w, h]);
 
   if (mood === "grin") {
     return <GrinMouth2D w={w} h={Math.min(h, GRIN_MOUTH_H)} part={Math.max(0, h - GRIN_MOUTH_H)} outline={lipColor && sculptedLips ? shadeHex(lipColor, 0.55) : INK} />;
@@ -1255,6 +1292,47 @@ const CurvedMouth2D: React.FC<{
     const isTongue = visemeKind === "tongue";
     const effW = isRound ? Math.min(w, h * 1.45) : w;
     const jawDropY = h > 0.085 ? -(h - 0.085) * 0.35 : 0;
+    if (isSide && sideOpenGeo) {
+      return (
+        <group position={[0, 0.21 + jawDropY, 0.024]}>
+          {lipColor && sideOpenRimGeo && (
+            <>
+              <mesh geometry={sideOpenRimGeo} position={[0.004, 0, -0.004]} scale={[1.08, 1.12, 1]}>
+                <meshBasicMaterial color={INK} side={THREE.DoubleSide} />
+              </mesh>
+              <mesh geometry={sideOpenRimGeo} position={[0.004, 0, -0.002]}>
+                <meshBasicMaterial color={lipColor} side={THREE.DoubleSide} />
+              </mesh>
+            </>
+          )}
+          <mesh geometry={sideOpenGeo} position={[0, 0, 0]}>
+            <meshBasicMaterial color={MOUTH_DARK} side={THREE.DoubleSide} />
+          </mesh>
+          {!isRound && h >= 0.045 && (
+            <Flat2DPart
+              w={effW * 0.44}
+              h={Math.min(0.03, h * 0.34)}
+              r={0.009}
+              color={TEETH}
+              outline={false}
+              castShadow={false}
+              position={[effW * 0.18, h * 0.22, 0.002]}
+            />
+          )}
+          {!isRound && (isTongue || h >= 0.068) && (
+            <Flat2DPart
+              w={effW * 0.4}
+              h={Math.min(0.03, h * 0.32)}
+              r={0.012}
+              color={TONGUE_PINK}
+              outline={false}
+              castShadow={false}
+              position={[effW * 0.14, -h * 0.22, 0.003]}
+            />
+          )}
+        </group>
+      );
+    }
     return (
       <group position={[0, 0.21 + jawDropY, 0.024]}>
         {lipColor && (
@@ -1328,7 +1406,15 @@ const CurvedMouth2D: React.FC<{
           <meshBasicMaterial color={creaseCol} side={THREE.DoubleSide} />
         </mesh>
         {/* Subtle cartoon lip sheen highlight on lower lip */}
-        <Flat2DPart w={w * 0.22} h={0.01} r={0.005} color="#FFF1F2" outline={false} castShadow={false} position={[0.01, curve * 0.65 - 0.02, 0.003]} />
+        <Flat2DPart
+          w={w * (isSide ? 0.18 : 0.22)}
+          h={0.01}
+          r={0.005}
+          color="#FFF1F2"
+          outline={false}
+          castShadow={false}
+          position={[sideLips ? sideLips.highlight[0] : 0.01, sideLips ? sideLips.highlight[1] : curve * 0.65 - 0.02, 0.003]}
+        />
       </group>
     );
   }
@@ -1527,8 +1613,9 @@ const ActionContextualProp2D: React.FC<{
   action: Actor3dState["action"];
   side: "left" | "right";
   actionElapsedSec: number;
+  facingDir?: -1 | 1;
   hidden?: boolean;
-}> = ({ action, side, actionElapsedSec, hidden }) => {
+}> = ({ action, side, actionElapsedSec, facingDir = 1, hidden }) => {
   if (hidden) return null;
   if (side === "right") {
     if (action === "phone_call") {
@@ -1595,6 +1682,16 @@ const ActionContextualProp2D: React.FC<{
         </group>
       );
     }
+    if (action === "work_tool") {
+      return (
+        <group position={[0, 0, -0.004]} rotation={[0, 0, contextualToolGripRot("work_tool", facingDir)]}>
+          {/* Handle extends from grip inside fist (y=0) outward to mallet head (y=+0.34) */}
+          <Flat2DPart w={0.072} h={0.42} r={0.02} color="#8D5524" position={[0, 0.16, 0]} />
+          <Flat2DPart w={0.28} h={0.14} r={0.03} color="#475569" position={[0, 0.36, 0.006]} />
+          <Flat2DPart w={0.2} h={0.038} r={0.012} color="#94A3B8" outline={false} position={[0, 0.395, 0.012]} />
+        </group>
+      );
+    }
     if (action === "dig_shovel") {
       return (
         <group position={[0.02, -0.12, 0]} rotation={[0, 0, -0.22]}>
@@ -1619,9 +1716,9 @@ const ActionContextualProp2D: React.FC<{
     }
     if (action === "gavel_bang") {
       return (
-        <group position={[0, 0.14, 0]}>
-          <Flat2DPart w={0.08} h={0.42} r={0.02} color="#8D5524" />
-          <Flat2DPart w={0.3} h={0.14} r={0.03} color="#5C3A21" position={[0, 0.18, 0.012]} />
+        <group position={[0, 0, -0.004]} rotation={[0, 0, contextualToolGripRot("gavel_bang", facingDir)]}>
+          <Flat2DPart w={0.075} h={0.4} r={0.02} color="#8D5524" position={[0, 0.15, 0]} />
+          <Flat2DPart w={0.28} h={0.14} r={0.03} color="#5C3A21" position={[0, 0.34, 0.008]} />
         </group>
       );
     }
@@ -1776,12 +1873,16 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     : 0;
   // 4-direction profile layout (front, 3/4 left/right when standing, full side left/right when moving, back).
   const profile =
-    // Crawling only reads from the side.
-    state.action === "crawl" && state.facing === "front"
-      ? resolveCharacterProfileLayout(reachDir === -1 ? "left" : "right", state.moveMode, state.action)
-      : lieFlat
-        ? resolveCharacterProfileLayout(state.facing, state.moveMode, state.action)
-        : viewWhileTurning(state);
+    // Lying/sleeping always renders in right-side profile internally (back at -X -> -Y on mattress, face at +X -> +Y upward);
+    // lyingLayout.mirrorX flips head/feet horizontally for facing === "left" while keeping face pointing upward.
+    isLyingAction(state.action) && !lieFlat
+      ? resolveCharacterProfileLayout("right", state.moveMode, state.action)
+      : // Side-view work, manual-labor, and crawl actions only read clearly from the side.
+        isSideViewAction(state.action) && state.facing === "front"
+        ? resolveCharacterProfileLayout(reachDir === -1 ? "left" : "right", state.moveMode, state.action)
+        : lieFlat
+          ? resolveCharacterProfileLayout(state.facing, state.moveMode, state.action)
+          : viewWhileTurning(state);
   // Heads, torsos and clothes seen from an angle are drawn facing right, then mirrored for left.
   const flip = profile.dir === -1 ? -1 : 1;
   const hp = flip === -1 ? resolveCharacterProfileLayout("right", profile.isSide ? "walk" : "stand") : profile;
@@ -2486,7 +2587,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   ? <DynamicWeaponLayer weapon={ap.weaponOrProp} isAiming={aimGun.active} frame={frame} fps={fps} />
                   : spec.prop && spec.prop !== "none"
                     ? <HeldProp2D prop={spec.prop} {...(heldDoc ? { heldDoc } : {})} hidden={hideHeldProp} />
-                    : <ActionContextualProp2D action={state.action} side="right" actionElapsedSec={state.actionElapsedSec} hidden={hideHeldProp} />}
+                    : <ActionContextualProp2D action={state.action} side="right" actionElapsedSec={state.actionElapsedSec} facingDir={facingSign} hidden={hideHeldProp} />}
               </group>
               <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-hand" z={0.02} />
             </group>
@@ -3062,6 +3163,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   color={hasDarkBeard ? skin : customLip ?? INK}
                   lipColor={hasDarkBeard ? skin : customLip}
                   sculptedLips={Boolean(customLip && !hasDarkBeard)}
+                  isSide={hp.isSide}
                 />
                 {/* Subtle natural lower-lip chin shadow on closed unstyled mouths only (never behind open mouths) */}
                 {!pose.mouthOpen && pose.mouthMood !== "open" && !customLip && !isDead && (!effectiveFacialHair || effectiveFacialHair === "none" || effectiveFacialHair === "mustache") && (

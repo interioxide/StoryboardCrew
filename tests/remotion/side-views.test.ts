@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { evaluateActor3d, evaluateActorPose, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, type Actor3dState } from "../../remotion/lib/actor3d.js";
-import { earPlacement, edgesAt, fitToTorso, FRONT_HEAD_OUTLINE, hairTransformForProfile, HEAD_OUTLINES, SIDE_FACE, sideHair, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type Pt } from "../../remotion/lib/profileShapes.js";
+import { earPlacement, edgesAt, fitToTorso, FRONT_HEAD_OUTLINE, hairTransformForProfile, HEAD_OUTLINES, SIDE_FACE, sideHair, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type Pt } from "../../remotion/lib/profileShapes.js";
 import { meetPartners } from "../../remotion/lib/storyActions.js";
 
 const inside = (pts: Pt[], [x, y]: Pt) => {
@@ -149,4 +149,21 @@ test("three-quarter hair fits the turned cranium without dangling over the far e
   const fit = hairTransformForProfile("three-quarter");
   expect(fit.offsetX).toBeLessThan(0);
   expect(fit.scaleX).toBeLessThan(1);
+});
+
+test("sideLipContours builds asymmetric side-profile lips protruding toward the leading edge (+X)", () => {
+  const neutral = sideLipContours(0.18, 0);
+  const smile = sideLipContours(0.18, -0.048);
+  const frown = sideLipContours(0.18, 0.042);
+
+  // Leading upper/lower lip peak protrudes past +w/2 (+X) while inner corner stays at -w/2
+  const maxUpperX = Math.max(...neutral.upper.map(p => p[0]));
+  const minUpperX = Math.min(...neutral.upper.map(p => p[0]));
+  expect(maxUpperX).toBeGreaterThan(0.09);
+  expect(minUpperX).toBeCloseTo(-0.09);
+  expect(neutral.highlight[0]).toBeGreaterThan(0);
+
+  // Smile lifts the inner mouth corner; frown drops it
+  expect(smile.upper[0]![1]).toBeGreaterThan(neutral.upper[0]![1]);
+  expect(frown.upper[0]![1]).toBeLessThan(neutral.upper[0]![1]);
 });

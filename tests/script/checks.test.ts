@@ -755,3 +755,29 @@ test("checkScriptJson enforces real-world habitat placement with ship-deck suppo
   openSeaSailor.scenes[1].characters = [{ id: "sailor", role: "soldier", x: 0, z: 0, action: "binoculars" }];
   expect(checkScriptJson(openSeaSailor, ctx).some((e: string) => /standing on water/i.test(e))).toBe(false);
 });
+
+test("sceneWarnings flags centered tabletop vessels dipping below a table and stays clean for grounded small objects", () => {
+  const dipped = okJson();
+  delete dipped.scenes[1].geoMap;
+  dipped.scenes[1].scene3d = {
+    enclosure: { type: "room" },
+    lighting: "day",
+    setPieces: [
+      { name: "dining_table", pos: [0, 0, 0.5], parts: [{ shape: "rounded-box", size: [2.2, 0.1, 1.0], pos: [0, 0.85, 0], color: "#7A5638" }] },
+      { name: "submerged_bottle", pos: [0, 0.9, 0.5], parts: [{ shape: "lathe", lathePreset: "bottle", size: [0.16, 0.44, 0.16], pos: [0, 0, 0], color: "#D62828" }] },
+    ],
+  };
+  expect(sceneWarnings(dipped).some((w: string) => /submerged_bottle.*below its supporting tabletop/i.test(w))).toBe(true);
+
+  const grounded = okJson();
+  delete grounded.scenes[1].geoMap;
+  grounded.scenes[1].scene3d = {
+    enclosure: { type: "room" },
+    lighting: "day",
+    setPieces: [
+      { name: "dining_table", pos: [0, 0, 0.5], parts: [{ shape: "rounded-box", size: [2.2, 0.1, 1.0], pos: [0, 0.85, 0], color: "#7A5638" }] },
+      { name: "grounded_bottle", pos: [0, 0.9, 0.5], parts: [{ shape: "bottle-labeled", size: [0.16, 0.44, 0.16], pos: [0, 0, 0], color: "#D62828" }] },
+    ],
+  };
+  expect(sceneWarnings(grounded).some((w: string) => /grounded_bottle.*below its supporting tabletop/i.test(w))).toBe(false);
+});

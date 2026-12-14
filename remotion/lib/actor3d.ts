@@ -54,12 +54,24 @@ const SIDE_PROFILE_LOCOMOTION_ACTIONS = new Set<ActorAction>([
   "running", "run_panic", "charge", "sneak", "dive_cover", "tumble", "row", "pulling", "falling",
   "march", "swim_stroke", "climb_ladder", "dig_shovel", "steal_grab", "shove", "ride_moto",
   "crawl", "push_cart", "punch", "trip_fall", "dragged_away", "plant_rice",
+  "work_tool", "pour_flask", "crouch_inspect", "hammer_forge", "lying", "sleeping",
 ]);
+
+/** Actions whose silhouette and hand motion only read clearly in side profile (auto-turned to side view even when facing is "front"). */
+export const SIDE_VIEW_REQUIRED_ACTIONS: ReadonlySet<ActorAction> = new Set<ActorAction>([
+  "crawl", "work_tool", "dig_shovel", "pour_flask", "crouch_inspect",
+  "push_cart", "pulling", "row", "plant_rice", "hammer_forge", "lying", "sleeping",
+]);
+
+export function isSideViewAction(action: ActorAction): boolean {
+  return SIDE_VIEW_REQUIRED_ACTIONS.has(action);
+}
 
 /** Two-handed front-of-chest actions whose far arm must render in front of the torso in 3/4 and side profiles (never hidden behind the back). */
 const FRONT_OF_CHEST_TWO_HAND_ACTIONS = new Set<ActorAction>([
   "clap", "pray", "beg_plead", "count_money", "arms_crossed", "sit_type", "sit_write", "ride_moto", "big_laugh",
   "weep", "sit_weep", "hug", "kneel_hug", "cradle_baby", "handcuffed", "shiver_cold", "shock_bill", "hide_under", "eat_kamayan", "sit_eat", "mano_po", "sign_of_cross", "ring_bell", "cough_sick", "karaoke_sing", "push_cart", "dragged_away",
+  "work_tool", "dig_shovel", "pour_flask", "crouch_inspect", "pulling", "row", "hammer_forge", "lying", "sleeping",
 ]);
 
 export type FaceFxProfile = {
@@ -243,6 +255,27 @@ function profileLayout(
     forceBackHands: false,
     heldPropBehindTorso: false,
   };
+}
+
+/**
+ * Forearm-local Z rotation for contextual handheld striking tools (`work_tool` mallet, `gavel_bang` gavel)
+ * so the handle butt sits inside the fist and the head extends FORWARD & UPWARD in the facing direction
+ * (never pointing backward into the character's chest or forearm).
+ */
+export function contextualToolGripRot(action: ActorAction, facingDir: -1 | 1): number {
+  if (action === "work_tool") return -facingDir * 1.72;
+  if (action === "gavel_bang") return -facingDir * 1.55;
+  return 0;
+}
+
+/**
+ * Pure 2D forward-kinematics helper returning the world-space tip direction `[dx, dy]` of a contextual tool
+ * whose head sits at local `+Y` inside the rotated forearm group.
+ */
+export function contextualToolTipDir(armTotalRot: number, action: ActorAction, facingDir: -1 | 1): [number, number] {
+  const total = armTotalRot + contextualToolGripRot(action, facingDir);
+  // Local (0, +1) rotated by `total` around Z -> (-sin(total), cos(total))
+  return [-Math.sin(total), Math.cos(total)];
 }
 
 export function resolveCharacterProfileLayout(
@@ -1351,29 +1384,29 @@ function postureForAction(
     case "carried":
       return { bodyOffsetY: 0, torsoTiltZ: 0.04, armL: -0.16, elbowL: -0.1, armR: 0.16, elbowR: 0.1, headTilt: -0.15 };
     case "lying": {
-      // Relaxed reclined posture on bed/floor: gentle breathing when alive, completely still when dead.
+      // Side-view supine reclined posture on bed/floor: arms rest on body (+X = up off mattress), gentle breathing when alive, still when dead.
       const breath = isDead ? 0 : Math.sin(pTime * 1.25);
       return {
         bodyOffsetY: breath * 0.01,
         torsoTiltZ: 0.02 + breath * 0.008,
-        armL: -0.22 + breath * 0.015,
-        elbowL: 0.48,
-        armR: 0.28 - breath * 0.015,
-        elbowR: 0.55,
-        headTilt: -0.08 + breath * 0.012,
+        armL: 0.14 + breath * 0.012,
+        elbowL: 0.36,
+        armR: 0.24 - breath * 0.012,
+        elbowR: 0.48,
+        headTilt: -0.06 + breath * 0.012,
       };
     }
     case "sleeping": {
-      // Horizontal bed/floor sleep: slow deep breathing, one arm resting along the body, the other relaxed across the chest.
+      // Side-view horizontal sleep: slow deep breathing, arms resting naturally over chest/body (+X = up off mattress).
       const breath = Math.sin(pTime * 1.15);
       return {
         bodyOffsetY: breath * 0.014,
         torsoTiltZ: 0.03 + breath * 0.012,
-        armL: -0.32 + breath * 0.025,
-        elbowL: 1.05,
-        armR: -0.1 - breath * 0.015,
-        elbowR: 0.12,
-        headTilt: -0.12 + breath * 0.025,
+        armL: 0.26 + breath * 0.02,
+        elbowL: 0.72,
+        armR: 0.10 - breath * 0.012,
+        elbowR: 0.22,
+        headTilt: -0.10 + breath * 0.02,
       };
     }
     case "sleep_desk": {
@@ -1674,16 +1707,16 @@ function postureForAction(
       };
     }
     case "crouch_inspect": {
-      // Grounded, natural crouch examining an object/scroll/desk in front — subtle torso lean so waist stays attached.
+      // Side-view grounded crouch examining an object/scroll/desk in front with forward-reaching hands.
       const scan = Math.sin(tSec * 2.4);
       return {
         bodyOffsetY: -0.14 + Math.sin(tSec * 2.0) * 0.012,
-        torsoTiltZ: -0.11 * d,
-        armL: -0.22,
-        elbowL: 0.72,
-        armR: 0.42 + scan * 0.07,
-        elbowR: -0.88 + scan * 0.05,
-        headTilt: -0.07 * d + Math.sin(tSec * 1.8) * 0.025,
+        torsoTiltZ: -0.14 * d,
+        armL: 0.28 * d,
+        elbowL: 0.55 * d,
+        armR: (0.64 + scan * 0.08) * d,
+        elbowR: (0.48 + scan * 0.06) * d,
+        headTilt: (-0.10 + Math.sin(tSec * 1.8) * 0.025) * d,
       };
     }
     case "seated_perch": {
@@ -1711,16 +1744,16 @@ function postureForAction(
       };
     }
     case "work_tool": {
-      // Rhythmic two-handed back-and-forth sawing/hammering/carving cycle.
-      const saw = Math.sin(tSec * 9.5);
+      // Side-view two-handed bench/tool work: stabilizing hand holds workpiece forward, dominant hand swings tool forward & down.
+      const saw = Math.sin(tSec * 7.5);
       return {
-        bodyOffsetY: -0.24 + Math.abs(saw) * 0.03,
-        torsoTiltZ: (-0.36 - saw * 0.08) * d,
-        armL: -0.42 + saw * 0.28,
-        elbowL: 0.55 - saw * 0.22,
-        armR: 0.56 + saw * 0.34,
-        elbowR: 0.62 - saw * 0.26,
-        headTilt: -0.18 + saw * 0.04,
+        bodyOffsetY: -0.10 + Math.abs(saw) * 0.02,
+        torsoTiltZ: (-0.20 - saw * 0.04) * d,
+        armL: (0.48 + saw * 0.06) * d,
+        elbowL: (0.60 - saw * 0.04) * d,
+        armR: (0.72 + saw * 0.22) * d,
+        elbowR: (0.68 + saw * 0.22) * d,
+        headTilt: (-0.18 + saw * 0.03) * d,
       };
     }
     case "dance": {
@@ -2220,16 +2253,16 @@ function postureForAction(
           };
     }
     case "pour_flask": {
-      // Careful chemistry/alchemy pour: left hand holds receiving beaker, right hand tilts flask smoothly.
+      // Side-view chemistry/alchemy pour: forward lower hand holds receiving beaker, upper hand smoothly tilts flask.
       const pour = smoothstep(0.5 + 0.5 * Math.sin(pTime * 1.8));
       return {
         bodyOffsetY: -0.03,
-        torsoTiltZ: -0.08 * d + sway * 0.15,
-        armL: -0.44,
-        elbowL: 1.32,
-        armR: 0.62 + pour * 0.24,
-        elbowR: -1.18 - pour * 0.42,
-        headTilt: -0.14 * d + pour * 0.04,
+        torsoTiltZ: -0.10 * d + sway * 0.15,
+        armL: 0.44 * d,
+        elbowL: 0.88 * d,
+        armR: (0.86 + pour * 0.18) * d,
+        elbowR: (0.52 + pour * 0.24) * d,
+        headTilt: (-0.14 + pour * 0.04) * d,
       };
     }
     case "read_map": {
@@ -2330,7 +2363,7 @@ function postureForAction(
       };
     }
     case "dig_shovel": {
-      // Two-handed digging cycle: lift/load -> downward plunge -> scoop & toss arc.
+      // Side-view two-handed digging cycle: both hands grip shovel shaft forward for plunge -> scoop & toss arc.
       const cyc = (actionElapsedSec % 1.8) / 1.8;
       const plunge = cyc < 0.32
         ? smoothstep(cyc / 0.32)
@@ -2341,10 +2374,10 @@ function postureForAction(
       return {
         bodyOffsetY: -0.14 - plunge * 0.06 + lift * 0.05,
         torsoTiltZ: (-0.24 * plunge + 0.12 * lift) * d,
-        armL: -0.48 + plunge * 0.38 - lift * 0.55,
-        elbowL: 0.72 + plunge * 0.25,
-        armR: 0.42 - plunge * 0.28 + lift * 0.65,
-        elbowR: -0.68 - plunge * 0.25,
+        armL: (0.42 + plunge * 0.26 - lift * 0.32) * d,
+        elbowL: (0.58 + plunge * 0.16) * d,
+        armR: (0.72 + plunge * 0.22 - lift * 0.42) * d,
+        elbowR: (0.48 - plunge * 0.18) * d,
         headTilt: -0.18 * plunge * d,
       };
     }
@@ -3027,8 +3060,8 @@ export function evaluateActorPose(
 
   const prevElapsed = state.prevActionElapsedSec ?? tSec;
   const facingDir: -1 | 1 = state.facing === "left" ? -1 : state.facing === "right" ? 1 : reachDir;
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead");
-  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead");
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) || isSideViewAction(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead");
+  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) || isSideViewAction(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead");
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
@@ -3239,10 +3272,10 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       kneeLRot = -0.58;
       kneeRRot = -0.54;
     } else if (action === "work_tool") {
-      legLRot = 0.48;
-      legRRot = -0.28;
-      kneeLRot = -0.82;
-      kneeRRot = -0.78;
+      legLRot = 0.24 * facingDir;
+      legRRot = -0.18 * facingDir;
+      kneeLRot = -0.34;
+      kneeRRot = -0.30;
     } else if (action === "dive_cover") {
       legLRot = 0.72 * reachDir;
       legRRot = 0.48 * reachDir;
@@ -3567,7 +3600,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     mouthWidth = 0.21;
     mouthOpen = true;
     mouthMood = "frown";
-  } else if (!talking && (state.action === "work_tool" || state.action === "pulling" || state.action === "shake_panic" || state.action === "shove" || state.action === "dig_shovel") && state.expression !== "happy" && state.expression !== "laughing" && state.expression !== "sad" && state.expression !== "worried" && state.expression !== "crying") {
+  } else if (!talking && (state.action === "pulling" || state.action === "shake_panic" || state.action === "shove" || state.action === "dig_shovel") && state.expression !== "happy" && state.expression !== "laughing" && state.expression !== "excited" && state.expression !== "grin" && state.expression !== "sad" && state.expression !== "worried" && state.expression !== "crying") {
     // Physical strain grit-teeth grid mouth
     mouthWidth = 0.21;
     mouthHeight = 0.072;

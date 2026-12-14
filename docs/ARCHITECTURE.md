@@ -109,7 +109,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | Face effect (sweat, tears) | `CharacterFxSchema` | `remotion/three/FaceFx3D.tsx` |
 | Clothing or held item | `CharacterAppearanceSchema` | `remotion/three/CharacterAppearanceLayers.tsx` |
 | Prop | `Prop3dSchema` | `remotion/three/Props3D.tsx`; its solid size in `PROP_FOOTPRINT` (`remotion/lib/obstacles3d.ts`); its habitat domain in `remotion/lib/worldPlacement.ts`; local `.glb` models in `assets/models/catalog.json` (`src/assets/modelCatalog.ts`) |
-| Set-piece shape | `SET_PIECE_SHAPES` | `remotion/three/SetPieces.tsx`, `remotion/lib/geo/chamfer.ts`, `remotion/lib/geo/latheProfiles.ts`, `remotion/lib/geo/organic.ts`, `remotion/lib/geo/uv.ts` |
+| Set-piece shape | `SET_PIECE_SHAPES` | `remotion/three/SetPieces.tsx`, `remotion/three/SmallObjects3D.tsx` (foods, utensils, cookware & small tabletop props), `remotion/lib/smallObjects.ts`, `remotion/lib/setPieceGround.ts` (auto tabletop seating), `remotion/lib/geo/chamfer.ts`, `remotion/lib/geo/latheProfiles.ts`, `remotion/lib/geo/organic.ts`, `remotion/lib/geo/uv.ts` |
 | Furniture or dressing | `DRESSING_KINDS` | `remotion/three/dressing/index.tsx`, `remotion/lib/modelMatch.ts` (semantic `.glb` auto-upgrade); its size in `remotion/lib/dressing.ts` |
 | Animal | `ANIMAL_SPECIES`, `ANIMAL_BEHAVIORS` | look in `remotion/three/Animals3D.tsx`, movement in `remotion/lib/animal3d.ts` |
 | Crowd behaviour | `CrowdSchema` | traits, kinematics & lookAt in `remotion/lib/crowd3d.ts`, instanced PBR/toon rendering in `remotion/three/Crowd3D.tsx`, era prop check in `src/script/era.ts` |

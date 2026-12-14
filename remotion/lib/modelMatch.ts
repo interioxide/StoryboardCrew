@@ -11,6 +11,19 @@ const SEMANTIC_MODEL_IDS: Record<string, string> = {
   cannon: "historic-cannon",
   chest: "treasure-chest",
   "treasure-chest": "treasure-chest",
+  "utensil-spoon": "metal-spoon",
+  "utensil-fork": "metal-fork",
+  "utensil-knife": "kitchen-knife",
+  "utensil-ladle": "soup-ladle",
+  "utensil-chopsticks": "wooden-chopsticks",
+  "food-banana-bunch": "banana-bunch",
+  "food-plate-meal": "plated-meal",
+  "cookware-pot": "clay-pot",
+  "tableware-mug": "ceramic-mug",
+  "bottle-labeled": "glass-bottle",
+  "dropper-vial": "dropper-vial",
+  "mortar-pestle": "mortar-pestle",
+  "woven-tray": "woven-tray",
 };
 
 /**

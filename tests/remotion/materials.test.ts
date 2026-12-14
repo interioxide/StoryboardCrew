@@ -65,4 +65,24 @@ describe("remotion/lib/materials", () => {
     expect(aged.roughness).toBeGreaterThan(base.roughness);
     expect(aged.normalScale ?? 0).toBeGreaterThan(base.normalScale ?? 0);
   });
+
+  test("culinary and small-object PBR surface kinds have realistic roughness/clearcoat/metalness bounds", () => {
+    const kinds: SurfaceMaterialKind[] = [
+      "terracotta", "ceramic-glazed", "wicker", "food-grain", "food-baked", "food-fruit", "food-sauce", "brushed-metal",
+    ];
+    for (const kind of kinds) {
+      const p = materialPresetFor(kind);
+      expect(p.roughness).toBeGreaterThanOrEqual(0);
+      expect(p.roughness).toBeLessThanOrEqual(1);
+      expect(p.normalScale ?? 0).toBeGreaterThan(0);
+    }
+    // Glossy glaze & sauce use low roughness + clearcoat; matte baked/terracotta stay rough
+    expect(materialPresetFor("ceramic-glazed").roughness).toBeLessThan(0.25);
+    expect(usesPhysicalMaterial(materialPresetFor("ceramic-glazed"))).toBe(true);
+    expect(materialPresetFor("food-sauce").roughness).toBeLessThan(0.25);
+    expect(usesPhysicalMaterial(materialPresetFor("food-sauce"))).toBe(true);
+    expect(materialPresetFor("terracotta").roughness).toBeGreaterThan(0.75);
+    expect(materialPresetFor("food-baked").roughness).toBeGreaterThan(0.75);
+    expect(materialPresetFor("brushed-metal").metalness).toBeGreaterThan(0.8);
+  });
 });

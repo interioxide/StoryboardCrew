@@ -244,3 +244,46 @@ export const SIDE_HATS: Record<"hood" | "capDome" | "capBill" | "neckGuard", Pt[
 
 /** A cape hanging down the back (torso units, for a torso of width 0.88). */
 export const SIDE_CAPE: Pt[] = [[0.06, 0.53], [-0.16, 0.56], [-0.34, 0.4], [-0.42, 0.1], [-0.5, -0.4], [-0.64, -0.94], [-0.48, -1.0], [-0.34, -0.95], [-0.18, -1.0], [-0.06, -0.9], [0.0, -0.2], [0.04, 0.3]];
+
+export type SideLipContours = {
+  upper: Pt[];
+  lower: Pt[];
+  crease: Pt[];
+  highlight: Pt;
+};
+
+/**
+ * Asymmetric side-profile lip contours (mouth-local space, facing +X right).
+ * `-hw` sits at the inner mouth corner; `+hw` protrudes slightly at the leading profile edge (`SIDE_FACE.mouthFront`).
+ */
+export function sideLipContours(w: number, curve: number): SideLipContours {
+  const hw = w * 0.5;
+  const cornerY = -curve * 0.45;
+  return {
+    upper: [
+      [-hw, cornerY],
+      [hw * 0.25, cornerY * 0.35 + 0.022],
+      [hw * 0.82, 0.036],
+      [hw * 1.08, 0.012],
+      [hw, 0],
+      [0, cornerY * 0.35],
+    ],
+    lower: [
+      [-hw * 0.86, cornerY * 0.85],
+      [0, cornerY * 0.35],
+      [hw, 0],
+      [hw * 1.04, -0.018],
+      [hw * 0.62, -0.042],
+      [0, cornerY * 0.25 - 0.03],
+    ],
+    crease: [
+      [-hw, cornerY + 0.005],
+      [0, cornerY * 0.35 + 0.005],
+      [hw, 0.004],
+      [hw, -0.004],
+      [0, cornerY * 0.35 - 0.005],
+      [-hw, cornerY - 0.005],
+    ],
+    highlight: [hw * 0.52, -0.02],
+  };
+}

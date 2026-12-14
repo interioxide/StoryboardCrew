@@ -30,7 +30,10 @@ test("wood tiles are 2 m (8 planks of 0.25 m) and every ground kind has a tile s
 });
 
 test("procedural normal and roughness maps generate and cache for expanded PBR kinds", () => {
-  const kinds = ["wood", "stone", "brick", "rock", "bark", "roof-tile", "stucco", "asphalt", "snow", "sand", "foliage", "thatch"];
+  const kinds = [
+    "wood", "stone", "brick", "rock", "bark", "roof-tile", "stucco", "asphalt", "snow", "sand", "foliage", "thatch",
+    "terracotta", "ceramic-glazed", "wicker", "food-grain", "food-baked", "food-fruit", "food-sauce", "brushed-metal",
+  ];
   for (const k of kinds) {
     const sample = proceduralSurfaceSample(k, 37, 81, 256);
     expect(sample).toBeGreaterThanOrEqual(0);

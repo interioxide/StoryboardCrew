@@ -420,11 +420,22 @@ export type SurfaceFinish = (typeof SURFACE_FINISHES)[number];
 
 export const LATHE_PRESETS = [
   "vase", "amphora", "bottle", "chalice", "column", "turned-leg", "lamp-shade", "bowl", "barrel",
+  "plate", "cup", "jar", "pot", "flask", "mortar", "pestle",
 ] as const;
 export type LathePreset = (typeof LATHE_PRESETS)[number];
 
-export const ORGANIC_PRESETS = ["cushion", "sack", "boulder", "foliage-clump"] as const;
+export const ORGANIC_PRESETS = [
+  "cushion", "sack", "boulder", "foliage-clump",
+  "fruit-curved", "food-mound", "loaf", "pastry",
+] as const;
 export type OrganicPreset = (typeof ORGANIC_PRESETS)[number];
+
+export const SMALL_OBJECT_SHAPES = [
+  "utensil-spoon", "utensil-fork", "utensil-knife", "utensil-ladle", "utensil-chopsticks",
+  "food-banana-bunch", "food-plate-meal",
+  "cookware-pot", "tableware-mug", "bottle-labeled", "dropper-vial", "mortar-pestle", "woven-tray",
+] as const;
+export type SmallObjectShape = (typeof SMALL_OBJECT_SHAPES)[number];
 
 export const LIGHTING_MOODS = [
   "day", "golden", "night", "dramatic", "noir", "overcast", "candlelit", "storm", "clinical", "sunset",
@@ -434,6 +445,7 @@ export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
   "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "painting", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
+  ...SMALL_OBJECT_SHAPES,
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({
@@ -498,6 +510,7 @@ export const SetPiecePartSchema = z.object({
   /** Number of treads when shape === "stairs" (default 5). */
   steps: z.number().int().min(2).max(16).optional(),
   color: hexColor,
+  secondaryColor: hexColor.optional(),
   emissive: hexColor.optional(),
   material: z.enum([
     "matte",
@@ -511,6 +524,14 @@ export const SetPiecePartSchema = z.object({
     "stucco",
     "plastic",
     "ceramic",
+    "ceramic-glazed",
+    "terracotta",
+    "wicker",
+    "brushed-metal",
+    "food-grain",
+    "food-baked",
+    "food-fruit",
+    "food-sauce",
     "foliage",
     "thatch",
     "water",

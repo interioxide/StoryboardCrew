@@ -4,11 +4,13 @@ import {
   headHeight,
   headPoint,
   isLyingAction,
+  isSideViewAction,
   LYING_BODY_RADIUS,
   LYING_CENTER_Y,
   LYING_HEAD_DX,
   lyingAmount,
   lyingBodyLayout,
+  resolveCharacterProfileLayout,
   type Actor3dState,
 } from "../../remotion/lib/actor3d.js";
 import { collectSceneObstacles, resolveCharacterObstacles } from "../../remotion/lib/obstacles3d.js";
@@ -128,4 +130,19 @@ test("resolveCharacterObstacles keeps lying/sleeping characters on a bed while p
   // Standing character is pushed outside the bed footprint
   const standingDist = Math.hypot(resolved[2]!.x, resolved[2]!.z + 1);
   expect(standingDist).toBeGreaterThan(1.5);
+});
+
+test("lying and sleeping use full side profile with both arms resting above the mattress", () => {
+  for (const act of ["lying", "sleeping"] as const) {
+    expect(isSideViewAction(act)).toBe(true);
+    const layout = resolveCharacterProfileLayout("right", "stand", act);
+    expect(layout.isSide).toBe(true);
+    expect(layout.leftArmZ).toBeGreaterThan(0);
+    expect(layout.rightArmZ).toBeGreaterThan(0);
+
+    const pose = evaluateActorPose(makeLyingState({ action: act, prevAction: act }), 0.5, false);
+    // +X local maps to +Y (upward off the bed) under +π/2 rotZ, so positive arm angles keep arms on/above the body.
+    expect(pose.armLRot).toBeGreaterThan(0);
+    expect(pose.armRRot).toBeGreaterThan(0);
+  }
 });
