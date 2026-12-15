@@ -150,6 +150,18 @@ export type WorldZones = {
   isPointInWater: (x: number, z: number) => boolean;
 };
 
+/**
+ * True when world-space `z` lies inside the active water zone (expanded landward by `margin`
+ * so land-rooted trees, bushes, and huts never wade into or straddle the shoreline).
+ */
+export function isZInWater(waterLayout: WaterLayoutKind | string, z: number, margin = 0): boolean {
+  if (waterLayout === "full") return true;
+  if (waterLayout === "ocean-front") return z >= WATER_LAYOUT_METRICS["ocean-front"].waterMinZ - margin;
+  if (waterLayout === "river-bank") return z >= WATER_LAYOUT_METRICS["river-bank"].waterMinZ - margin;
+  if (waterLayout === "horizon") return z <= WATER_LAYOUT_METRICS.horizon.waterMaxZ + margin;
+  return false;
+}
+
 /** Compute the active spatial zones (water, land, walls, decks) for a 3D scene. */
 export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" | "water" | "envPalette" | "props" | "setPieces"> & { era?: Scene3dSpec["era"] }): WorldZones {
   const enc = scene3d.enclosure?.type;
@@ -179,13 +191,7 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
             ? WATER_LAYOUT_METRICS.horizon.waterY
             : 0;
 
-  const isPointInWater = (_x: number, z: number): boolean => {
-    if (waterLayout === "full") return true;
-    if (waterLayout === "ocean-front") return z >= WATER_LAYOUT_METRICS["ocean-front"].waterMinZ;
-    if (waterLayout === "river-bank") return z >= WATER_LAYOUT_METRICS["river-bank"].waterMinZ;
-    if (waterLayout === "horizon") return z <= WATER_LAYOUT_METRICS.horizon.waterMaxZ;
-    return false;
-  };
+  const isPointInWater = (_x: number, z: number): boolean => isZInWater(waterLayout, z);
 
   const decks: DeckSupport[] = [];
   for (const p of scene3d.props ?? []) {
@@ -414,13 +420,24 @@ export function validateWorldPlacement(
         errors.push(`scene ${sceneId}: "island" at z=${pz} must sit inside a water zone (set water.layout to "horizon", "ocean-front", "river-bank", or "full")`);
       }
     } else if (domain === "land-vehicle" || domain === "outdoor-land") {
+      const margin = pr.type === "tree" ? 0.5 : 0;
       if (zones.isRoom || zones.isVehicleInterior) {
         errors.push(`scene ${sceneId}: outdoor prop ${label} cannot be placed inside an indoor room enclosure`);
       } else if (zones.isUnderwater || zones.isSpace) {
         errors.push(`scene ${sceneId}: land prop ${label} cannot be placed in an underwater or space world`);
-      } else if (zones.isPointInWater(px, pz) && deckSupportAt(zones, px, pz) === undefined) {
+      } else if (isZInWater(zones.waterLayout, pz, margin) && deckSupportAt(zones, px, pz) === undefined) {
         errors.push(`scene ${sceneId}: land prop ${label} at (${px}, ${pz}) is inside the water zone (${zones.waterLayout}); move it onto land or an island/deck`);
       }
+    }
+  }
+
+  // 1b. Tree/foliage setPieces must not sit in water without an island/deck
+  const TREE_SET_PIECE_RE = /(^|_|-|\b)(tree|palm|pine|oak|cypress|willow|bamboo|bush|hedge|forest)($|_|-|\b)/i;
+  for (const sp of scene3d.setPieces ?? []) {
+    if (!TREE_SET_PIECE_RE.test(sp.name ?? "")) continue;
+    const [sx, , sz] = sp.pos;
+    if (isZInWater(zones.waterLayout, sz, 0.5) && deckSupportAt(zones, sx, sz) === undefined) {
+      errors.push(`scene ${sceneId}: tree/foliage setPiece "${sp.name}" at (${sx}, ${sz}) is inside the water zone (${zones.waterLayout}); move it onto land or an island`);
     }
   }
 

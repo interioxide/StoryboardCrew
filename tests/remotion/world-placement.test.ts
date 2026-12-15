@@ -3,6 +3,7 @@ import {
   animalDomain,
   deckHeightAt,
   dressingDomain,
+  isZInWater,
   propDomain,
   ROOM_WALL_BOUNDS,
   snapWallDressingPos,
@@ -162,5 +163,35 @@ describe("worldPlacement — spatial zones, domains, and validation", () => {
 
     const paddler = { role: "citizen", prop: "none", position: "center", action: "row", expression: "neutral", x: 4, z: 0 } as CharacterSpec;
     expect(validateWorldPlacement("s11", boardingScene, [paddler]).errors).toEqual([]);
+  });
+
+  test("rejects trees and foliage setPieces in water or on the shoreline margin", () => {
+    expect(isZInWater("full", 0)).toBe(true);
+    expect(isZInWater("horizon", -9.6, 0.5)).toBe(true);
+    expect(isZInWater("horizon", -7.8, 0.5)).toBe(true);
+    expect(isZInWater("horizon", -5.8, 0.5)).toBe(false);
+    expect(isZInWater("ocean-front", 4.3, 0.5)).toBe(true);
+    expect(isZInWater("ocean-front", 3.5, 0.5)).toBe(false);
+
+    const treeInWater = baseScene({
+      water: { layout: "horizon", waveAmp: 0.05 },
+      props: [{ type: "tree", x: -3, z: -9.0, scale: 1 }],
+      setPieces: [
+        {
+          name: "coastal_palm_cluster",
+          pos: [3, 0, -7.8],
+          parts: [{ shape: "cone", size: [0.5, 1, 0.5], pos: [0, 0.5, 0], color: "#2F7D42" }],
+        },
+      ] as never,
+    });
+    const res = validateWorldPlacement("s12", treeInWater, []);
+    expect(res.errors.some(e => e.includes('land prop "tree"'))).toBe(true);
+    expect(res.errors.some(e => e.includes('tree/foliage setPiece "coastal_palm_cluster"'))).toBe(true);
+
+    const treeOnLand = baseScene({
+      water: { layout: "horizon", waveAmp: 0.05 },
+      props: [{ type: "tree", x: -3, z: -4.0, scale: 1 }],
+    });
+    expect(validateWorldPlacement("s13", treeOnLand, []).errors).toEqual([]);
   });
 });

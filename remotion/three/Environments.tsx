@@ -21,7 +21,9 @@ import {
   type TerrainMeshData,
 } from "../lib/terrain3d";
 import { blendLightMood, cameraRelativeRimPos, keyDirectionFromAngles, moodFor, shadowFrustumFor, type LightMood } from "../lib/lighting";
-import { WATER_LAYOUT_METRICS } from "../lib/worldPlacement";
+import { isZInWater, WATER_LAYOUT_METRICS } from "../lib/worldPlacement";
+
+const SHORELINE_TREE_MARGIN = 0.5;
 import { aerialCommunityLayout, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
 import { getAoWallPlaneGeometry } from "../lib/geo/vertexAo";
@@ -847,10 +849,11 @@ function toBufferGeometry(cacheKey: string, build: () => TerrainMeshData): THREE
 }
 
 /** Sculpted 3D mountain range built from noise-displaced heightfield ridges, slope/elevation vertex shading, and valley mist. */
-const MountainRange3D: React.FC<{ flora?: string; fogColor?: string; frame?: number }> = ({
+const MountainRange3D: React.FC<{ flora?: string; fogColor?: string; frame?: number; waterLayout?: string }> = ({
   flora,
   fogColor = "#B8C8D8",
   frame = 0,
+  waterLayout = "none",
 }) => {
   const style: RidgeStyle =
     flora === "tropical"
@@ -949,7 +952,7 @@ const MountainRange3D: React.FC<{ flora?: string; fogColor?: string; frame?: num
       </mesh>
 
       {/* 6. Regional evergreen pines & foreground alpine boulders framing valley edges */}
-      {style === "alpine" && (
+      {style === "alpine" && waterLayout !== "full" && (
         <>
           {[
             [-6.4, 0, -7.8, 1.18],
@@ -960,9 +963,11 @@ const MountainRange3D: React.FC<{ flora?: string; fogColor?: string; frame?: num
             [5.4, 0, -6.4, 1.05],
             [6.8, 0, -8.0, 1.24],
             [7.9, 0, -9.5, 1.12],
-          ].map(([tx, ty, tz, sc], i) => (
-            <PineTree3D key={i} position={[tx!, ty!, tz!]} scale={sc!} />
-          ))}
+          ]
+            .filter(([, , tz]) => !isZInWater(waterLayout, tz!, SHORELINE_TREE_MARGIN))
+            .map(([tx, ty, tz, sc], i) => (
+              <PineTree3D key={i} position={[tx!, ty!, tz!]} scale={sc!} />
+            ))}
           <Inked thickness={0.03}>
             <mesh
               geometry={toBufferGeometry("mtn-boulder-a", () => buildBoulderData({ radius: 0.68, rockHex: "#64748B", mossHex: "#3E6B47", seed: 19 }))}
@@ -1261,14 +1266,18 @@ const AerialCommunity3D: React.FC<{
     ];
     return (
       <group>
-        {flankTrees.map(([tx, tz, sc], i) => (
-          isTropical && i % 2 === 0 ? (
-            <CoconutPalm3D key={`wt${i}`} position={[tx, 0, tz]} lean={tx < 0 ? 1 : -1} scale={sc} frame={frame} phase={i * 0.9} />
-          ) : (
-            <DeciduousTree3D key={`wt${i}`} position={[tx, 0, tz]} scale={sc} />
-          )
-        ))}
-        {!hasFrontWater && bushes.map(([bx, bz, sc, col], i) => (
+        {flankTrees
+          .filter(([, tz]) => !isZInWater(waterLayout, tz, SHORELINE_TREE_MARGIN))
+          .map(([tx, tz, sc], i) => (
+            isTropical && i % 2 === 0 ? (
+              <CoconutPalm3D key={`wt${i}`} position={[tx, 0, tz]} lean={tx < 0 ? 1 : -1} scale={sc} frame={frame} phase={i * 0.9} />
+            ) : (
+              <DeciduousTree3D key={`wt${i}`} position={[tx, 0, tz]} scale={sc} />
+            )
+          ))}
+        {!hasFrontWater && bushes
+          .filter(([, bz]) => !isZInWater(waterLayout, bz, SHORELINE_TREE_MARGIN))
+          .map(([bx, bz, sc, col], i) => (
           <group key={`wb${i}`} position={[bx, 0, bz]} scale={[sc, sc * 0.72, sc]}>
             <Inked>
               <mesh
@@ -1282,7 +1291,9 @@ const AerialCommunity3D: React.FC<{
             </Inked>
           </group>
         ))}
-        {!hasFrontWater && boulders.map(([rx, rz, sc], i) => (
+        {!hasFrontWater && boulders
+          .filter(([, rz]) => !isZInWater(waterLayout, rz, SHORELINE_TREE_MARGIN))
+          .map(([rx, rz, sc], i) => (
           <group key={`wr${i}`} position={[rx, 0, rz]} rotation={[0, i * 1.1, 0]} scale={[sc, sc * 0.65, sc]}>
             <Inked>
               <mesh
@@ -1362,13 +1373,15 @@ const AerialCommunity3D: React.FC<{
           );
         })}
         {/* Surrounding village palms / trees */}
-        {([-10.2, -6.8, 6.8, 10.4, -13.6, 13.6] as const).map((tx, i) => (
-          flora === "tropical" || backdrop === "palms" ? (
-            <CoconutPalm3D key={i} position={[tx, 0, -9.2 + (i % 3) * 3.4]} lean={tx < 0 ? 1 : -1} scale={0.95 + (i % 2) * 0.14} frame={frame} phase={i * 1.1} />
+        {([-10.2, -6.8, 6.8, 10.4, -13.6, 13.6] as const).map((tx, i) => {
+          const tz = -9.2 + (i % 3) * 3.4;
+          if (isZInWater(waterLayout, tz, SHORELINE_TREE_MARGIN)) return null;
+          return flora === "tropical" || backdrop === "palms" ? (
+            <CoconutPalm3D key={i} position={[tx, 0, tz]} lean={tx < 0 ? 1 : -1} scale={0.95 + (i % 2) * 0.14} frame={frame} phase={i * 1.1} />
           ) : (
-            <DeciduousTree3D key={i} position={[tx, 0, -9.2 + (i % 3) * 3.4]} scale={1.0} />
-          )
-        ))}
+            <DeciduousTree3D key={i} position={[tx, 0, tz]} scale={1.0} />
+          );
+        })}
       </group>
     );
   }
@@ -2097,7 +2110,7 @@ export const Environment3D: React.FC<{
       )}
 
       {/* Modular Outdoor Backdrops */}
-      {isOutdoor && backdrop === "mountains" && <MountainRange3D flora={envPalette?.flora} fogColor={fogColor} frame={frame} />}
+      {isOutdoor && backdrop === "mountains" && <MountainRange3D flora={envPalette?.flora} fogColor={fogColor} frame={frame} waterLayout={waterLayout} />}
       {isOutdoor && backdrop === "skyline" && (
         <group position={[0, 0, -11]}>
           {[
@@ -2262,34 +2275,58 @@ export const Environment3D: React.FC<{
       )}
       {isOutdoor && (backdrop === "palms" || envPalette?.flora === "tropical") && (
         <group>
-          <CoconutPalm3D position={[-5.4, 0, -5.8]} lean={1} scale={1.08} frame={frame} phase={0.4} />
-          <CoconutPalm3D position={[5.6, 0, -6.0]} lean={-1} scale={1.02} frame={frame} phase={1.9} />
-          <CoconutPalm3D position={[-2.9, 0, -9.8]} lean={1} scale={0.94} frame={frame} phase={3.1} />
-          <CoconutPalm3D position={[3.2, 0, -9.6]} lean={-1} scale={0.96} frame={frame} phase={4.6} />
+          {([
+            [-5.4, -5.8, 1, 1.08, 0.4],
+            [5.6, -6.0, -1, 1.02, 1.9],
+            [-2.9, -9.8, 1, 0.94, 3.1],
+            [3.2, -9.6, -1, 0.96, 4.6],
+          ] as const)
+            .filter(([, pz]) => !isZInWater(waterLayout, pz, SHORELINE_TREE_MARGIN))
+            .map(([px, pz, lean, sc, phase], i) => (
+              <CoconutPalm3D key={i} position={[px, 0, pz]} lean={lean} scale={sc} frame={frame} phase={phase} />
+            ))}
         </group>
       )}
       {isOutdoor && (backdrop === "forest" || envPalette?.flora === "pine") && backdrop !== "mountains" && (
         <group>
-          <PineTree3D position={[-5.4, 0, -6.2]} scale={1.15} />
-          <PineTree3D position={[5.6, 0, -6.4]} scale={1.1} />
-          <PineTree3D position={[-3.0, 0, -9.6]} scale={1.0} />
-          <PineTree3D position={[3.2, 0, -9.8]} scale={1.05} />
+          {([
+            [-5.4, -6.2, 1.15],
+            [5.6, -6.4, 1.1],
+            [-3.0, -9.6, 1.0],
+            [3.2, -9.8, 1.05],
+          ] as const)
+            .filter(([, pz]) => !isZInWater(waterLayout, pz, SHORELINE_TREE_MARGIN))
+            .map(([px, pz, sc], i) => (
+              <PineTree3D key={i} position={[px, 0, pz]} scale={sc} />
+            ))}
         </group>
       )}
       {isOutdoor && envPalette?.flora === "temperate" && backdrop !== "mountains" && (
         <group>
-          <DeciduousTree3D position={[-5.4, 0, -6.0]} scale={1.12} />
-          <DeciduousTree3D position={[5.6, 0, -6.2]} scale={1.08} />
-          <DeciduousTree3D position={[-3.1, 0, -9.5]} scale={0.96} />
-          <DeciduousTree3D position={[3.3, 0, -9.7]} scale={1.02} />
+          {([
+            [-5.4, -6.0, 1.12],
+            [5.6, -6.2, 1.08],
+            [-3.1, -9.5, 0.96],
+            [3.3, -9.7, 1.02],
+          ] as const)
+            .filter(([, pz]) => !isZInWater(waterLayout, pz, SHORELINE_TREE_MARGIN))
+            .map(([px, pz, sc], i) => (
+              <DeciduousTree3D key={i} position={[px, 0, pz]} scale={sc} />
+            ))}
         </group>
       )}
       {isOutdoor && envPalette?.flora === "arid" && (
         <group>
-          <Cactus3D position={[-5.2, 0, -5.8]} scale={1.08} rotY={0.3} />
-          <Cactus3D position={[5.4, 0, -6.2]} scale={1.02} rotY={-0.45} />
-          <Cactus3D position={[-2.8, 0, -9.4]} scale={0.92} rotY={0.7} />
-          <Cactus3D position={[3.2, 0, -9.6]} scale={0.96} rotY={-0.2} />
+          {([
+            [-5.2, -5.8, 1.08, 0.3],
+            [5.4, -6.2, 1.02, -0.45],
+            [-2.8, -9.4, 0.92, 0.7],
+            [3.2, -9.6, 0.96, -0.2],
+          ] as const)
+            .filter(([, pz]) => !isZInWater(waterLayout, pz, SHORELINE_TREE_MARGIN))
+            .map(([px, pz, sc, rotY], i) => (
+              <Cactus3D key={i} position={[px, 0, pz]} scale={sc} rotY={rotY} />
+            ))}
           <Inked thickness={0.03}>
             <mesh
               geometry={toBufferGeometry("arid-boulder-a", () => buildBoulderData({ radius: 0.62, rockHex: "#B88A5E", mossHex: "#D4AF82", seed: 51 }))}
