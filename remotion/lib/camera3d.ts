@@ -81,8 +81,9 @@ export const EYE_HEIGHT = 2.45;
 /** Cameras with exact framing: no portrait pull-back, shot scaling or portrait look offset. */
 const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-between",
+  "focus-shift",
   "pov", "top-down", "foreground-ots", "prop-ecu",
-  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
   "object-dive", "top-down-plunge", "corkscrew-dive", "dive-past",
 ]);
 
@@ -701,6 +702,27 @@ export function camera3dPose(
       roll = 0.014 * Math.sin(p * Math.PI);
       break;
     }
+    case "follow-projectile": {
+      // Cinematic war-film projectile chase cam riding alongside/behind a flying arrow, bullet, or cannonball.
+      const f = opts.focusPoint ?? [0, 1.4, 0];
+      const ry = opts.focusRotY ?? 0;
+      const trailDist = portrait ? 2.6 : 2.1;
+      const sideDist = portrait ? 1.55 : 1.35;
+      const fx = Math.sin(ry);
+      const fz = Math.cos(ry);
+      // Right perpendicular to velocity tangent
+      const rx = fz;
+      const rz = -fx;
+      pos = [
+        f[0] - fx * trailDist + rx * sideDist,
+        Math.max(0.45, f[1] + 0.55),
+        f[2] - fz * trailDist + rz * sideDist,
+      ];
+      lookAt = [f[0] + fx * 1.1, Math.max(0.25, f[1] - 0.05), f[2] + fz * 1.1];
+      fov = 48 - glide * 4;
+      roll = -0.05 * Math.sin(p * Math.PI);
+      break;
+    }
     case "projectile-track": {
       // Tight high-speed side/front chase cam locked to a moving setPiece (bullet-cam, rolling bomb, burning fuse).
       const f = opts.focusPoint ?? [0, 0.9, 0];
@@ -873,6 +895,66 @@ export function camera3dPose(
       roll = -0.015 * peak;
       break;
     }
+    case "whip-push-in": {
+      // Rapid accordion push-in over the first ~42% of the shot with easeOutBack settle, clamped safely away from the subject.
+      const u = clamp01(p / 0.42);
+      const c1 = 1.35;
+      const c3 = c1 + 1;
+      const back = 1 + c3 * (u - 1) ** 3 + c1 * (u - 1) ** 2;
+      const k = Math.min(1.06, Math.max(0, back));
+      const [ax, ay, az] = opts.targetPos ?? opts.focusPoint ?? opts.subject ?? [cx, 0, cz];
+      const targetY = opts.headY !== undefined ? opts.headY - 0.18 : ay + 1.85;
+      const startZ = az + 11.4;
+      const endZ = az + 4.9;
+      const z = Math.max(az + 3.6, startZ + (endZ - startZ) * k);
+      pos = [ax + (1 - clamp01(u)) * 0.45, targetY + 0.35 * (1 - clamp01(u)), z];
+      lookAt = [ax, targetY, az];
+      fov = Math.max(32, 50 - k * 11);
+      roll = -0.018 * Math.sin(u * Math.PI);
+      break;
+    }
+    case "whip-pull-out": {
+      // Smooth continuous accordion pull-out from tight framing back to an establishing wide frame.
+      const u = clamp01(p);
+      const k = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+      const [ax, ay, az] = opts.targetPos ?? opts.focusPoint ?? opts.subject ?? [cx, 0, cz];
+      const targetY = opts.headY !== undefined ? opts.headY - 0.18 : ay + 1.85;
+      pos = [ax - k * 0.4, targetY + k * 1.15, az + 5.0 + k * 7.8];
+      lookAt = [ax, targetY + k * 0.15, az];
+      fov = 39 + k * 11;
+      roll = 0.014 * Math.sin(u * Math.PI);
+      break;
+    }
+    case "portal-push-through": {
+      // Monotonic forward push physically through a doorway / portal-doors plane.
+      const u = clamp01(p);
+      const push = 0.2 * u + 0.8 * (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
+      const [ax, ay, az] = opts.focusPoint ?? opts.targetPos ?? opts.subject ?? [cx, 0, cz];
+      const doorY = ay + 2.05;
+      pos = [ax, doorY + 0.25 * (1 - push), az + 9.2 - push * 11.6];
+      lookAt = [ax, doorY - 0.05, az - 4.5 - push * 3.5];
+      fov = 48 - push * 7;
+      break;
+    }
+    case "focus-shift": {
+      // Smoothly transfers camera focus & DoF across a scene or wide battlefield from targetPos -> secondaryPos.
+      const [ax, ay, az] = opts.targetPos ?? opts.subject ?? [cx - 6, 0, cz];
+      const [bx, by, bz] = opts.secondaryPos ?? [cx + 6, 0, cz];
+      const g = cinemaGlide(p);
+      const arc = Math.sin(p * Math.PI);
+      const dist = Math.hypot(bx - ax, bz - az);
+      const lx = ax + (bx - ax) * g;
+      const ly = ay + (by - ay) * g + 1.85;
+      const lz = az + (bz - az) * g;
+      const baseBack = opts.orientation === "portrait" ? 8.6 : 7.0;
+      const midLift = Math.min(6.5, dist * 0.14) * arc;
+      const midBack = Math.min(6.0, dist * 0.14) * arc;
+      pos = [lx, ly + 0.45 + midLift, lz + baseBack + midBack];
+      lookAt = [lx, ly, lz];
+      fov = 45 + arc * Math.min(8, dist * 0.2);
+      roll = -0.028 * arc * Math.sign(bx - ax || 1);
+      break;
+    }
     case "static":
     default:
       pos = [0, 3.0, 14.2];
@@ -913,7 +995,7 @@ export function camera3dPose(
     const tanV = Math.tan(vfov / 2);
     // Reference path: the same move without framing, at mid-scene. One constant scale/offset keeps the move's motion.
     const ref = camera3dPose(camera, Math.round((durationFrames - 1) / 2), durationFrames, _revealAt, {
-      ...opts, minDistance: undefined, handheld: 0, backWallZ: undefined,
+      ...opts, minDistance: undefined, handheld: 0, backWallZ: undefined, facingSign: 0,
     });
     const refLen = Math.hypot(ref.pos[0] - ref.lookAt[0], ref.pos[1] - ref.lookAt[1], ref.pos[2] - ref.lookAt[2]) || 1;
     const sizeKey = opts.shot ?? DEFAULT_SHOT[camera];
@@ -1065,9 +1147,13 @@ export type ActiveShot = {
   shot?: Scene3dSpec["shot"];
   frameScale?: Scene3dSpec["frameScale"];
   followTarget?: string;
+  focusTo?: Scene3dSpec["focusTo"];
+  followProjectile?: string;
   focusSetPiece?: string;
   /** Index into `dressing` of the item framed (prop-ecu, object-dive). */
   focusDressing?: number;
+  /** Index into `props` of the item framed (prop-ecu, object-dive). */
+  focusProp?: number;
   pushSpeed?: "steady" | "payoff";
   /** Smooth virtual-drone swoop from the previous shot's camera pose instead of a hard cut. */
   smooth?: boolean;
@@ -1156,19 +1242,22 @@ export function setPieceFocus(
  * The shot in effect at scene progress `pct`: the opening `camera` until the first cut, then each of
  * `shots` (sorted by atPct; atWord is resolved to atPct by the render plan, unresolved counts as 0).
  */
-export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "frameScale" | "followTarget" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">, pct: number): ActiveShot {
+export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "frameScale" | "followTarget" | "focusTo" | "followProjectile" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">, pct: number): ActiveShot {
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, frameScale: scene3d.frameScale, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}), pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, frameScale: scene3d.frameScale, followTarget: scene3d.followTarget, ...(scene3d.focusTo !== undefined ? { focusTo: scene3d.focusTo } : {}), ...(scene3d.followProjectile ? { followProjectile: scene3d.followProjectile } : {}), focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}), pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
       frameScale: c.frameScale ?? scene3d.frameScale,
       followTarget: c.followTarget ?? scene3d.followTarget,
+      ...((c.focusTo ?? scene3d.focusTo) !== undefined ? { focusTo: c.focusTo ?? scene3d.focusTo } : {}),
+      ...((c.followProjectile ?? scene3d.followProjectile) ? { followProjectile: c.followProjectile ?? scene3d.followProjectile } : {}),
       // A cut that names its own object frames only that; otherwise it inherits the scene's.
       ...(c.focusSetPiece !== undefined || c.focusDressing !== undefined
         ? { focusSetPiece: c.focusSetPiece, ...(c.focusDressing !== undefined ? { focusDressing: c.focusDressing } : {}) }
         : { focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}) }),
+      ...(c.focusProp !== undefined ? { focusProp: c.focusProp } : {}),
       pushSpeed: c.pushSpeed,
       smooth: c.smooth,
       ...(c.flyTo ? { flyTo: c.flyTo } : {}),
@@ -1184,21 +1273,23 @@ export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "frame
 
 /** Returns the shot immediately preceding `activeIndex` (used for smooth virtual-drone swoops). */
 export function previousShot(
-  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "frameScale" | "followTarget" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">,
+  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "frameScale" | "followTarget" | "followProjectile" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">,
   activeIndex: number,
 ): ActiveShot | undefined {
   if (activeIndex <= 0) return undefined;
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}), pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, ...(scene3d.followProjectile ? { followProjectile: scene3d.followProjectile } : {}), focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}), pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
       followTarget: c.followTarget ?? scene3d.followTarget,
+      ...((c.followProjectile ?? scene3d.followProjectile) ? { followProjectile: c.followProjectile ?? scene3d.followProjectile } : {}),
       // A cut that names its own object frames only that; otherwise it inherits the scene's.
       ...(c.focusSetPiece !== undefined || c.focusDressing !== undefined
         ? { focusSetPiece: c.focusSetPiece, ...(c.focusDressing !== undefined ? { focusDressing: c.focusDressing } : {}) }
         : { focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}) }),
+      ...(c.focusProp !== undefined ? { focusProp: c.focusProp } : {}),
       pushSpeed: c.pushSpeed,
       smooth: c.smooth,
       ...(c.flyTo ? { flyTo: c.flyTo } : {}),

@@ -4,7 +4,9 @@ import {
   beltBuckleWidth,
   footwearHemLayer,
   garmentMaterialProps,
+  lowerGarmentKinematics,
   lowerGarmentScale,
+  resolveHairUnderHeadwear,
   sleeveRenderConfig,
   upperGarmentFinish,
 } from "../../remotion/lib/clothing.js";
@@ -77,5 +79,63 @@ describe("2D character clothing finishes, sleeves, and multi-view proportions", 
       expect(footwearHemLayer(style).shoeZDelta).toBeGreaterThan(0.008);
     }
     expect(sneakers.shoeZDelta).toBe(shoes.shoeZDelta);
+  });
+
+  test("resolveHairUnderHeadwear keeps hair visible under helmets while suppressing full cloth enclosures", () => {
+    for (const helmet of ["helmet", "kabuto", "visor-helmet", "morion", "roman-galea", "viking-helmet"]) {
+      const res = resolveHairUnderHeadwear("long", helmet);
+      expect(res.renderHair, helmet).toBe(true);
+      expect(res.underHat, helmet).toBe(true);
+      expect(res.underHelmet, helmet).toBe(true);
+    }
+
+    for (const enclosure of ["hood", "headscarf", "hijab"]) {
+      const res = resolveHairUnderHeadwear("long", enclosure);
+      expect(res.renderHair, enclosure).toBe(false);
+    }
+
+    expect(resolveHairUnderHeadwear("long", "headband")).toEqual({
+      renderHair: true,
+      underHat: false,
+      underHelmet: false,
+    });
+    expect(resolveHairUnderHeadwear("bald", "helmet").renderHair).toBe(false);
+    expect(resolveHairUnderHeadwear(undefined, "helmet").renderHair).toBe(false);
+  });
+
+  test("lowerGarmentKinematics tracks articulated leg swing, knees, shins, and running stride flare", () => {
+    const idle = lowerGarmentKinematics({
+      leftHipX: -0.2,
+      rightHipX: 0.2,
+      leftLegRot: 0,
+      rightLegRot: 0,
+      leftKneeRot: 0,
+      rightKneeRot: 0,
+    });
+    expect(idle.leftLegRot).toBe(0);
+    expect(idle.rightLegRot).toBe(0);
+    expect(idle.skirtFlare).toBe(0);
+    expect(idle.skirtTiltRot).toBe(0);
+    expect(idle.leftKneePos[0]).toBeCloseTo(-0.2, 5);
+    expect(idle.leftKneePos[1]).toBeCloseTo(0.5, 5);
+
+    const running = lowerGarmentKinematics({
+      leftHipX: -0.18,
+      rightHipX: 0.18,
+      leftLegRot: 0.72,
+      rightLegRot: -0.64,
+      leftKneeRot: -0.45,
+      rightKneeRot: -0.55,
+    }, 0.68);
+    expect(running.leftLegRot).toBeCloseTo(0.72, 5);
+    expect(running.rightLegRot).toBeCloseTo(-0.64, 5);
+    expect(running.leftShinRot).toBeCloseTo(0.72 - 0.45, 5);
+    expect(running.rightShinRot).toBeCloseTo(-0.64 - 0.55, 5);
+    expect(running.leftKneePos[0]).toBeCloseTo(-0.18 + 0.42 * Math.sin(0.72), 5);
+    expect(running.leftKneePos[1]).toBeCloseTo(0.92 - 0.42 * Math.cos(0.72), 5);
+    expect(running.rightKneePos[0]).toBeCloseTo(0.18 + 0.42 * Math.sin(-0.64), 5);
+    expect(running.skirtFlare).toBeGreaterThan(0.5);
+    expect(running.skirtFlare).toBeLessThanOrEqual(0.85);
+    expect(Math.abs(running.flapSwingRot)).toBeGreaterThan(0.1);
   });
 });

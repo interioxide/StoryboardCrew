@@ -9,6 +9,7 @@ import { CallToAction } from "./CallToAction";
 import { Timeline } from "./Timeline";
 import { MapPin } from "./MapPin";
 import { DidYouKnow } from "./DidYouKnow";
+import { WhiteboardSketch } from "./WhiteboardSketch";
 import {
   FullCutaway,
   HostPlusMap,
@@ -35,4 +36,5 @@ export const TEMPLATES: Record<string, React.FC<TemplateProps>> = {
   full_cutaway: FullCutaway,
   size_comparison: SizeComparison,
   myth_vs_fact: MythVsFact,
+  "whiteboard-sketch": WhiteboardSketch,
 };

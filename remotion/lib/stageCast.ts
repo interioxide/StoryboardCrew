@@ -6,6 +6,7 @@ import { collectSceneObstacles, resolveCharacterObstacles } from "./obstacles3d.
 import { meetPartners, reactToPartners } from "./storyActions.ts";
 import { deckHeightAt, propDomain, snapWallDressingPos, worldZonesFor } from "./worldPlacement.ts";
 import { resolveFlagCollisions } from "./flagClearance.ts";
+import { syncArchers } from "./archery.ts";
 
 /**
  * The scene with its dressing laid out physically, seated characters carried with moved furniture
@@ -93,8 +94,8 @@ export function stageCast(
   durationFrames: number,
   fps: number,
 ): Actor3dState[] {
-  return meetPartners(reactToPartners(resolveCharacterObstacles(
+  return syncArchers(meetPartners(reactToPartners(resolveCharacterObstacles(
     characters.map(c => evaluateActor3d(c, frame, durationFrames, fps)),
     collectSceneObstacles(scene3d, scenePct, DRESSING_FOOTPRINT, WALL_DRESSING),
-  ), characters));
+  ), characters)), scene3d, scenePct, durationFrames, fps);
 }

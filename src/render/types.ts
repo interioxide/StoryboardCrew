@@ -73,7 +73,9 @@ export type ScenePlan = {
   /** Plays on from the scene before as one unbroken camera shot: no cut, transition or whoosh. */
   continuesShot?: boolean;
   /** Optional FX overlays triggered on scene reveal. */
-  fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
+  fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks" | "comic_burst")[];
+  /** Optional opt-in retro CRT broadcast overlay for this scene (composited beneath captions). */
+  crt?: boolean;
   /** True if this scene is a mid-video re-hook beat. */
   rehook?: boolean;
   /** Scripted on-screen text (script.md `OnScreen:`), each with the scene-local frame it appears on. */

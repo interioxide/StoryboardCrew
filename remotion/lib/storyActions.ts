@@ -1,4 +1,5 @@
 import type { ActorAction } from "../../src/script/scriptJson.js";
+import { solveTwoBoneIK } from "./ik2d.ts";
 
 /**
  * Story actions: full-body acting written as key poses (docs/SCRIPT_SYNTAX.md → Story actions).
@@ -88,17 +89,16 @@ const loopT = (t: number, loop: number) => ((t % loop) + loop) % loop;
 export function reachRight([x, y]: Point): Point {
   const dx = x - SHOULDER[0];
   const dy = y - SHOULDER[1];
-  const dist = clamp(Math.hypot(dx, dy), 0.1, UPPER + FORE - 0.004);
-  const toHand = Math.atan2(dx, -dy);
-  const bend = Math.acos(clamp((dist * dist - UPPER * UPPER - FORE * FORE) / (2 * UPPER * FORE), -1, 1));
-  const solve = (e: number): Point => {
-    let a = toHand - Math.atan2(FORE * sin(e), UPPER + FORE * cos(e));
-    while (a > PI) a -= 2 * PI;
-    while (a < -PI) a += 2 * PI;
-    return [a, e];
+  // A hand almost on the shoulder keeps a short minimum reach (the shared solver clamps the rest).
+  const raw = Math.hypot(dx, dy);
+  const scale = raw > 1e-9 && raw < 0.1 ? 0.1 / raw : 1;
+  const target: Point = [SHOULDER[0] + dx * scale, SHOULDER[1] + dy * scale];
+  const solve = (pole: 1 | -1): Point => {
+    const s = solveTwoBoneIK(SHOULDER, target, UPPER, FORE, pole);
+    return [s.upperRot, s.lowerRot];
   };
-  const bent = solve(bend);
-  const folded = solve(-bend);
+  const bent = solve(1);
+  const folded = solve(-1);
   if (sin(bent[0]) < sin(folded[0])) return folded;
   // A hand raised in front of the body folds up across the chest rather than swinging out to the side.
   return x < INWARD_X ? [bent[0], bent[1] - 2 * PI] : bent;
@@ -211,6 +211,14 @@ export const STORY_ACTIONS: Partial<Record<ActorAction, StoryAction>> = {
     base: { h: -0.1, hy: -0.03, R: [0.2, 0.42], L: [-0.22, 0.5] },
     add: t => ({ tt: sin(t * 1.9) * 0.055, hip: sin(t * 1.9) * 0.035, h: sin(t * 1.9 + 0.5) * 0.03 }),
     mouth: () => soft(0.18),
+  },
+  // One arm cradles the infant against the chest (head in the crook of the elbow); the other hand grips a weapon
+  // out at the side, ready to defend. Pair with `appearance.weaponHand: "left"` and a spear or sword.
+  cradle_baby_guard: {
+    base: { h: -0.04, hy: -0.02, R: [0.1, 0.5], aL: [-0.45, -0.85] },
+    add: t => ({ tt: sin(t * 1.6) * 0.03, h: sin(t * 1.6 + 0.6) * 0.025, armL: sin(t * 1.6 + 1.1) * 0.03 }),
+    mouth: () => soft(0.12),
+    fist: "L",
   },
   point_laugh: {
     loop: 3,
@@ -493,8 +501,23 @@ export const STORY_ACTIONS: Partial<Record<ActorAction, StoryAction>> = {
   sit_weep: { seated: true, base: { by: -0.23, tt: -0.1, h: -0.08, hy: -0.12, R: [0.17, 1.42], L: [-0.17, 1.42], eye: 1 }, add: sob, mouth: sobMouth },
 };
 
-const TRACKS = new Map<ActorAction, [number, Frame][]>(
-  (Object.entries(STORY_ACTIONS) as [ActorAction, StoryAction][]).map(([name, a]) => {
+/**
+ * The same story action with its arms swapped round, for a character whose weapon is in the right hand
+ * (`appearance.weaponOrProp` with the default `weaponHand`): the free left arm does the action's holding.
+ */
+export const STORY_ACTIONS_WEAPON_RIGHT: Partial<Record<ActorAction, StoryAction>> = {
+  // The infant against the chest in the left arm; the right arm braces the spear or sword forward, toward the
+  // threat, between the attacker and the baby (the weapon itself is angled forward by the renderer).
+  cradle_baby_guard: {
+    base: { h: -0.04, hy: -0.02, L: [-0.02, 0.48], aR: [1.15, 0.45] },
+    add: t => ({ tt: sin(t * 1.6) * 0.03, h: sin(t * 1.6 + 0.6) * 0.025, armR: sin(t * 1.6 + 1.1) * 0.03 }),
+    mouth: () => soft(0.12),
+    fist: "R",
+  },
+};
+
+const buildTracks = (defs: Partial<Record<ActorAction, StoryAction>>) => new Map<ActorAction, [number, Frame][]>(
+  (Object.entries(defs) as [ActorAction, StoryAction][]).map(([name, a]) => {
     const keys: [number, Key][] = [[0, a.base], ...(a.keys ?? [])];
     if (a.loop !== undefined) keys.push([a.loop, a.base]);
     // Legs named in one key pose but not another rest at the standing stance there.
@@ -502,13 +525,16 @@ const TRACKS = new Map<ActorAction, [number, Frame][]>(
     return [name, keys.map(([t, k]) => [t, frameOf(anyLegs && !k.lg ? { ...k, lg: [-0.05, 0.02, 0.08, -0.09] } : k)])];
   }),
 );
+const TRACKS = buildTracks(STORY_ACTIONS);
+const TRACKS_WEAPON_RIGHT = buildTracks(STORY_ACTIONS_WEAPON_RIGHT);
 
 export const isStoryAction = (action: ActorAction): boolean => action in STORY_ACTIONS;
 
 /** The pose of a story action `t` seconds after it began, acting toward `dir` (1 right, -1 left); undefined for any other action. */
-export function storyPose(action: ActorAction, t: number, dir: -1 | 1): StoryPose | undefined {
-  const def = STORY_ACTIONS[action];
-  const track = TRACKS.get(action);
+export function storyPose(action: ActorAction, t: number, dir: -1 | 1, weaponRight = false): StoryPose | undefined {
+  const swapped = weaponRight && STORY_ACTIONS_WEAPON_RIGHT[action] !== undefined;
+  const def = swapped ? STORY_ACTIONS_WEAPON_RIGHT[action] : STORY_ACTIONS[action];
+  const track = swapped ? TRACKS_WEAPON_RIGHT.get(action) : TRACKS.get(action);
   if (!def || !track) return undefined;
   const time = Math.max(0, t);
   const u = def.loop !== undefined ? loopT(time, def.loop) : time;
@@ -538,6 +564,20 @@ export function storyPose(action: ActorAction, t: number, dir: -1 | 1): StoryPos
   const mouth = def.mouth?.(time);
   if (mouth) base.mouth = mouth;
   if (dir === 1 || def.mirror === false) return base;
+  if (swapped) {
+    // The weapon stays in the right hand when acting toward the left: only the guarding right arm and the
+    // body lean turn round; the left arm keeps holding at the chest.
+    return {
+      ...base,
+      torsoTiltZ: -base.torsoTiltZ,
+      headTilt: -base.headTilt,
+      armR: -base.armR,
+      elbowR: -base.elbowR,
+      rootRotZ: -base.rootRotZ,
+      hipShiftX: -base.hipShiftX,
+      headDx: -base.headDx,
+    };
+  }
   return {
     ...base,
     torsoTiltZ: -base.torsoTiltZ,
@@ -554,11 +594,12 @@ export function storyPose(action: ActorAction, t: number, dir: -1 | 1): StoryPos
 }
 
 /** Hand shapes for a story action on the screen-left and screen-right hands. */
-export function storyHands(action: ActorAction, dir: -1 | 1): { left: "fist" | "open" | "point"; right: "fist" | "open" | "point" } | undefined {
-  const def = STORY_ACTIONS[action];
+export function storyHands(action: ActorAction, dir: -1 | 1, weaponRight = false): { left: "fist" | "open" | "point"; right: "fist" | "open" | "point" } | undefined {
+  const def = (weaponRight ? STORY_ACTIONS_WEAPON_RIGHT[action] : undefined) ?? STORY_ACTIONS[action];
   if (!def) return undefined;
   const acting = def.point ? "point" : def.fist === "both" || def.fist === "R" ? "fist" : "open";
   const other = def.fist === "both" || def.fist === "L" ? "fist" : "open";
+  if (weaponRight && STORY_ACTIONS_WEAPON_RIGHT[action]) return { left: other, right: acting };
   return dir === 1 || def.mirror === false ? { left: other, right: acting } : { left: acting, right: other };
 }
 
@@ -688,6 +729,7 @@ export function meetPartners<T extends Placed>(states: ReadonlyArray<T>): T[] {
     const to = gapNow === undefined ? ([st.x, st.z] as Point) : placeFor(gapNow, st.action);
     const facing = gapNow === undefined || st.facing === "back" ? st.facing : side === -1 ? "right" : "left";
     const turn = facing === st.facing || facing === "front" ? st.turn : (st.turn ?? 0) * (1 - into) + (facing === "right" ? 0.4 : -0.4) * into;
-    return { ...st, facing: facing as T["facing"], ...(turn !== undefined ? { turn } : {}), x: from[0] + (to[0] - from[0]) * into, z: from[1] + (to[1] - from[1]) * into };
+    const facingYaw = facing === st.facing ? (st as { facingYaw?: number }).facingYaw : (facing === "right" ? Math.PI / 2 : -Math.PI / 2) * into;
+    return { ...st, facing: facing as T["facing"], ...(turn !== undefined ? { turn } : {}), ...(facingYaw !== undefined ? { facingYaw } : {}), x: from[0] + (to[0] - from[0]) * into, z: from[1] + (to[1] - from[1]) * into };
   });
 }

@@ -30,6 +30,7 @@ import { getAoWallPlaneGeometry } from "../lib/geo/vertexAo";
 import { buildRoomTrimSpecs } from "../lib/geo/trim";
 import { useRenderStyle } from "./RenderStyleContext";
 import { SurfaceMaterial } from "./materials";
+import { Shrub3D } from "./Shrub3D";
 import { SedanCar3D } from "./Vehicles3D";
 import { Water3D } from "./Water3D";
 import { getFluidDomeTexture, getTissueTexture } from "./bioMaterials";
@@ -1278,17 +1279,8 @@ const AerialCommunity3D: React.FC<{
         {!hasFrontWater && bushes
           .filter(([, bz]) => !isZInWater(waterLayout, bz, SHORELINE_TREE_MARGIN))
           .map(([bx, bz, sc, col], i) => (
-          <group key={`wb${i}`} position={[bx, 0, bz]} scale={[sc, sc * 0.72, sc]}>
-            <Inked>
-              <mesh
-                geometry={toBufferGeometry(`wbush:${col}`, () => buildFoliageCanopyData({ radius: 0.7, baseHex: col, tipHex: "#57A659", shadowHex: "#173D1D", seed: 15 }))}
-                position={[0, 0.42, 0]}
-                scale={[1.25, 0.78, 1.05]}
-                receiveShadow
-              >
-                <SurfaceMaterial kind="foliage" color="#FFFFFF" vertexColors />
-              </mesh>
-            </Inked>
+          <group key={`wb${i}`} position={[bx, 0, bz]} rotation={[0, i * 1.37, 0]} scale={[sc, sc * 0.82, sc]}>
+            <Shrub3D color={col} seed={15 + (i % 4)} />
           </group>
         ))}
         {!hasFrontWater && boulders
@@ -1678,9 +1670,9 @@ export const Environment3D: React.FC<{
         }
       />
 
-      {/* Smooth illustrated sky gradient dome */}
-      <mesh scale={[-1, 1, 1]}>
-        <sphereGeometry args={[monumentalRadius >= 5 ? 140 : 55, 24, 16]} />
+      {/* Smooth illustrated sky gradient dome (always centered on camera and inside camera.far so its outer edge is never clipped) */}
+      <mesh position={[cameraPos?.[0] ?? 0, 0, cameraPos?.[2] ?? 0]} scale={[-1, 1, 1]}>
+        <sphereGeometry args={[120, 24, 16]} />
         <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} fog={false} />
       </mesh>
 
@@ -1743,10 +1735,10 @@ export const Environment3D: React.FC<{
             <planeGeometry
               args={
                 waterLayout === "ocean-front" || waterLayout === "river-bank"
-                  ? [ROAD_HORIZON_SPAN, 56.6]
+                  ? [Math.max(ROAD_HORIZON_SPAN, 240), 120]
                   : waterLayout === "horizon"
-                    ? [ROAD_HORIZON_SPAN, 56]
-                    : [ROAD_HORIZON_SPAN, ROAD_HORIZON_SPAN]
+                    ? [Math.max(ROAD_HORIZON_SPAN, 240), 120]
+                    : [Math.max(ROAD_HORIZON_SPAN, 240), Math.max(ROAD_HORIZON_SPAN, 240)]
               }
             />
             <SurfaceMaterial

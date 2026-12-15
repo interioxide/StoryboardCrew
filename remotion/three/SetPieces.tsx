@@ -33,6 +33,7 @@ import { getBuildingWallTexture, getRoofTexture } from "./textures";
 import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { parsePath2D } from "../lib/shape2d";
 import { evaluateSetPiecePartAnimate } from "../lib/setPieceAnim";
+import { portalDoorAngleRad } from "../lib/portalDoors";
 
 const INK = "#1D1D1F";
 
@@ -778,6 +779,61 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
       {part.shape === "crocodile-skeleton" && (
         <CrocodileSkeleton3D size={[w, h, d]} color={anim.color} />
       )}
+
+      {part.shape === "portal-doors" && (() => {
+        const frameThick = Math.max(0.14, Math.min(w, h) * 0.09);
+        const innerW = Math.max(0.4, w - frameThick * 2);
+        const innerH = Math.max(0.6, h - frameThick);
+        const leafW = innerW / 2 - 0.02;
+        const leafD = Math.max(0.08, d * 0.45);
+        const hingeAng = portalDoorAngleRad(pct, {
+          openAtPct: part.openAtPct,
+          openDurationPct: part.openDurationPct,
+          openAngleDeg: part.openAngleDeg,
+        });
+        const frameColor = part.secondaryColor ?? "#5C544B";
+        const leafColor = anim.color;
+        const accentColor = "#C99A49";
+        return (
+          <group>
+            {/* Left & right stone/wood jambs + top lintel */}
+            <mesh position={[-w / 2 + frameThick / 2, 0, 0]} castShadow receiveShadow>
+              <boxGeometry args={[frameThick, h, d]} />
+              <SurfaceMaterial color={frameColor} kind="stone" />
+            </mesh>
+            <mesh position={[w / 2 - frameThick / 2, 0, 0]} castShadow receiveShadow>
+              <boxGeometry args={[frameThick, h, d]} />
+              <SurfaceMaterial color={frameColor} kind="stone" />
+            </mesh>
+            <mesh position={[0, h / 2 - frameThick / 2, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w + frameThick * 0.4, frameThick, d * 1.15]} />
+              <SurfaceMaterial color={frameColor} kind="stone" />
+            </mesh>
+            {/* Left hinged door leaf */}
+            <group position={[-innerW / 2, -frameThick / 2, 0]} rotation={[0, -hingeAng, 0]}>
+              <mesh position={[leafW / 2, 0, 0]} castShadow receiveShadow>
+                <boxGeometry args={[leafW, innerH, leafD]} />
+                <SurfaceMaterial color={leafColor} kind={part.material ?? "wood"} />
+              </mesh>
+              <mesh position={[leafW * 0.82, 0, leafD / 2 + 0.03]} castShadow>
+                <torusGeometry args={[Math.min(0.11, leafW * 0.14), 0.022, 8, 16]} />
+                <SurfaceMaterial color={accentColor} kind="metal" />
+              </mesh>
+            </group>
+            {/* Right hinged door leaf */}
+            <group position={[innerW / 2, -frameThick / 2, 0]} rotation={[0, hingeAng, 0]}>
+              <mesh position={[-leafW / 2, 0, 0]} castShadow receiveShadow>
+                <boxGeometry args={[leafW, innerH, leafD]} />
+                <SurfaceMaterial color={leafColor} kind={part.material ?? "wood"} />
+              </mesh>
+              <mesh position={[-leafW * 0.82, 0, leafD / 2 + 0.03]} castShadow>
+                <torusGeometry args={[Math.min(0.11, leafW * 0.14), 0.022, 8, 16]} />
+                <SurfaceMaterial color={accentColor} kind="metal" />
+              </mesh>
+            </group>
+          </group>
+        );
+      })()}
     </>
   );
 

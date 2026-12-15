@@ -693,3 +693,26 @@ test("maritime ocean routing keeps ship routes in open water and never cuts acro
   });
   expect(normalizeGeoRoutes(planeSpec)[0]!.waypoints).toHaveLength(2);
 });
+
+test("every geoMap theme resolves to a full globe3d palette, and paper-atlas keeps its own colours", async () => {
+  const { resolveGlobePalette, parseMapColor } = await import("../../remotion/lib/geoMap.js");
+  const keys = ["paperLand", "shelfShallow", "shelfDeep", "reliefLight", "reliefShadow", "rim"] as const;
+  for (const [name, theme] of Object.entries(GEO_MAP_THEMES)) {
+    const p = resolveGlobePalette(theme);
+    for (const k of keys) {
+      expect(typeof p[k], `${name}.${k}`).toBe("string");
+      expect(parseMapColor(p[k]), `${name}.${k} parses`).not.toEqual([128, 128, 128]);
+    }
+    // relief light is brighter than relief shadow on every theme
+    const lum = (c: string) => parseMapColor(c).reduce((a, b) => a + b, 0);
+    expect(lum(p.reliefLight)).toBeGreaterThan(lum(p.reliefShadow));
+  }
+  const paper = resolveGlobePalette(GEO_MAP_THEMES["paper-atlas"]);
+  expect(paper.paperLand).toBe(GEO_MAP_THEMES["paper-atlas"].paperLand);
+  // derived land is lifted clear of the derived shelf colour on every older theme
+  for (const name of ["vice-twilight", "satellite-dark", "editorial-parchment"] as const) {
+    const p = resolveGlobePalette(GEO_MAP_THEMES[name]);
+    const lum = (c: string) => parseMapColor(c).reduce((a, b) => a + b, 0);
+    expect(Math.abs(lum(p.paperLand) - lum(p.shelfShallow)), name).toBeGreaterThan(60);
+  }
+});

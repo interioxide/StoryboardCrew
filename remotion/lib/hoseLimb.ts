@@ -1,6 +1,24 @@
 /**
+ * How a limb's centreline is drawn. "two-bone" (default) bends through the elbow/knee;
+ * "continuous" draws one smooth ink stroke from root to hand that sags downward by `sag`
+ * (actor-local units, clamped to [0, ¼ of the limb length]) instead of kinking at the joint.
+ */
+export type InkPath = {
+  mode: "two-bone" | "continuous";
+  sag?: number;
+  /** 0..1 blend from the jointed curve (0) to the continuous stroke (1); default 1. Lets arms ease into the curve. */
+  mix?: number;
+};
+
+/** Midpoint sag actually used for a continuous ink path: clamped to [0, 0.25 × total limb length]. */
+export function clampInkSag(sag: number | undefined, upperLen: number, lowerLen: number): number {
+  return Math.max(0, Math.min(0.25 * (upperLen + lowerLen), sag ?? 0));
+}
+
+/**
  * Rubber-hose limb centreline: a quadratic Bézier from the root (shoulder/hip) to the end effector
- * (hand/foot), using the elbow/knee from two-bone forward kinematics as the control point.
+ * (hand/foot), using the elbow/knee from two-bone forward kinematics as the control point
+ * (or, with a continuous ink path, the sagging root→hand midpoint).
  * Angles follow the rig: 0 hangs straight down (-y); positive rotates counter-clockwise.
  */
 export function hoseLimbPoints(
@@ -10,10 +28,16 @@ export function hoseLimbPoints(
   upperLen: number,
   lowerLen: number,
   segments = 12,
+  inkPath?: InkPath,
 ): [number, number][] {
-  const elbow: [number, number] = [root[0] + upperLen * Math.sin(upperRot), root[1] - upperLen * Math.cos(upperRot)];
+  const knee: [number, number] = [root[0] + upperLen * Math.sin(upperRot), root[1] - upperLen * Math.cos(upperRot)];
   const a = upperRot + lowerRot;
-  const end: [number, number] = [elbow[0] + lowerLen * Math.sin(a), elbow[1] - lowerLen * Math.cos(a)];
+  const end: [number, number] = [knee[0] + lowerLen * Math.sin(a), knee[1] - lowerLen * Math.cos(a)];
+  // In a quadratic Bézier the curve's midpoint sits halfway between the chord midpoint and the
+  // control point, so the control point drops 2 × sag to make the stroke sag by exactly `sag`.
+  const mix = inkPath?.mode === "continuous" ? Math.max(0, Math.min(1, inkPath.mix ?? 1)) : 0;
+  const sagged: [number, number] = [(root[0] + end[0]) / 2, (root[1] + end[1]) / 2 - 2 * clampInkSag(inkPath?.sag, upperLen, lowerLen)];
+  const elbow: [number, number] = mix > 0 ? [knee[0] + (sagged[0] - knee[0]) * mix, knee[1] + (sagged[1] - knee[1]) * mix] : knee;
   const pts: [number, number][] = [];
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;

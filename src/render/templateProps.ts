@@ -46,6 +46,10 @@ export const TEMPLATE_PROPS: Record<string, z.ZodType> = {
       values: z.array(z.number().finite()).min(2).max(6),
     })).min(1).max(3),
   }),
+  "whiteboard-sketch": z.object({
+    title: str.optional(),
+    items: z.array(str).min(1).max(5),
+  }),
 };
 
 /** Messages like "templateProps.bullets: Too small: …". Unknown templates return [] (reported elsewhere). */

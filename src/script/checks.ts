@@ -19,9 +19,12 @@ import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayou
 import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, PROP_FOOTPRINT } from "../../remotion/lib/obstacles3d.js";
 import { findCharacterSightlineBlockers } from "../../remotion/lib/sightline.js";
-import { validateWorldPlacement, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
+import { isWalkableDeckPart, validateWorldPlacement, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { findFlagCollisions } from "../../remotion/lib/flagClearance.js";
+import { VOLLEY_REACH as ARCHER_VOLLEY_REACH } from "../../remotion/lib/archery.js";
 import { computeTabletopSetPieceLifts } from "../../remotion/lib/setPieceGround.js";
+import { applyBattlefieldStandoff, factionCentroid } from "../../remotion/lib/battlefield.js";
+import { checkJointContinuity } from "../../remotion/lib/rigContinuity.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -431,6 +434,9 @@ export function checkScriptJson(
     if (s.role !== "outro" && !s.scene3d && !s.geoMap) {
       errs.push(`scene ${s.id}: must include scene3d or geoMap`);
     }
+    if (s.geoMap?.renderer === "globe3d" && s.geoMap.projection === "mercator") {
+      errs.push(`scene ${s.id}: geoMap renderer "globe3d" draws a globe, so it can't use projection "mercator"; remove projection or use renderer "svg"`);
+    }
     for (const name of unknownHighlightCountries(s.geoMap?.highlightCountries ?? [])) {
       errs.push(`scene ${s.id}: geoMap highlight "${name}" not found`);
     }
@@ -480,11 +486,14 @@ export function checkScriptJson(
       // prop-ecu needs a dressing item; every focusDressing (scene or cut) must name a real one.
       const ecuShots = [
         ...(s.scene3d.camera === "prop-ecu" ? [s.scene3d.focusDressing] : []),
-        ...(s.scene3d.shots ?? []).filter(sh => sh.camera === "prop-ecu").map(sh => sh.focusDressing ?? s.scene3d!.focusDressing),
+        ...(s.scene3d.shots ?? []).filter(sh => sh.camera === "prop-ecu").map(sh => sh.focusProp ?? sh.focusDressing ?? s.scene3d!.focusDressing),
       ];
-      if (ecuShots.some(fd => fd === undefined)) errs.push(`scene ${s.id}: camera prop-ecu needs focusDressing (index into dressing)`);
+      if (ecuShots.some(fd => fd === undefined)) errs.push(`scene ${s.id}: camera prop-ecu needs focusDressing (index into dressing) or, on a cut, focusProp (index into props)`);
       for (const fd of new Set([s.scene3d.focusDressing, ...(s.scene3d.shots ?? []).map(sh => sh.focusDressing)])) {
         if (fd !== undefined && !s.scene3d.dressing?.[fd]) errs.push(`scene ${s.id}: focusDressing ${fd} is not a dressing item`);
+      }
+      for (const fp of new Set((s.scene3d.shots ?? []).map(sh => sh.focusProp))) {
+        if (fp !== undefined && !s.scene3d.props?.[fp]) errs.push(`scene ${s.id}: focusProp ${fp} is not a prop`);
       }
       (s.scene3d.shots ?? []).forEach((sh, k) => {
         if (sh.followTarget && !(s.characters ?? []).some(c => c.id === sh.followTarget || c.role === sh.followTarget)) {
@@ -705,6 +714,8 @@ function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null
     lx /= sc;
     lz /= sc;
     for (const part of piece.parts) {
+      // Standing on a pier/deck/raft slab is standing on the ground, not inside it.
+      if (isWalkableDeckPart(piece, part)) continue;
       const [w, h, d] = part.size;
       const top = piece.pos[1] + (part.pos[1] + h / 2) * sc;
       const bottom = piece.pos[1] + (part.pos[1] - h / 2) * sc;
@@ -878,6 +889,21 @@ const canRespond = (c: CharacterSpec) => {
 };
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
+const BATTLE_COMBAT_ACTIONS = new Set([
+  "charge", "sword_swing", "block_shield", "cavalry_charge", "mounted_archery", "draw_bow", "loose_arrow", "aim_weapon",
+]);
+
+/** Detects battle/war scenes from active combat actions, mounted cavalry, or ballistic projectiles. */
+export function isBattleScene(scene: ScriptJson["scenes"][number]): boolean {
+  if (!scene.scene3d) return false;
+  if ((scene.scene3d.projectiles?.length ?? 0) > 0) return true;
+  const chars = scene.characters ?? [];
+  return chars.some(ch => {
+    const acts = [ch.action, ...(ch.reactions ?? []).map(r => r.action)];
+    return Boolean(ch.mount) || acts.some(a => a !== undefined && BATTLE_COMBAT_ACTIONS.has(a));
+  });
+}
+
 export function sceneWarnings(
   j: unknown,
   ctx: {
@@ -886,6 +912,7 @@ export function sceneWarnings(
     camera?: { max_move_kinds_per_video: number; impact_moves: string[] };
     transitions?: { max_showy: number; max_emotional?: number };
     staging?: { min_set_items: number };
+    maxStaticSec?: number;
   } = {},
 ): string[] {
   const wps = ctx.wordsPerSecond ?? 2.75;
@@ -935,6 +962,27 @@ export function sceneWarnings(
       if ((hasPrisonSetPiece || hasPrisonRoomCue) && s.scene3d.enclosure?.type !== "prison") {
         out.push(`scene ${s.id}: prison scene should use enclosure.type: "prison" with a ceiling ("flat", "vaulted", or "beamed") so the cell has a seamless ceiling and no open edges`);
       }
+      const maxStaticSec = ctx.maxStaticSec ?? 3;
+      const estSec = parseTaggedNarration(s.narration).words.length / wps;
+      const hasCharMotion = Boolean(s.characters?.some(c =>
+        (c.choreography && c.choreography.length > 1) ||
+        (c.motionSegments && c.motionSegments.length > 0) ||
+        (c.handTargets && c.handTargets.length > 0) ||
+        (c.reactions && c.reactions.length > 0) ||
+        c.eyeGlance !== undefined,
+      ));
+      const hasPortalDoors = s.scene3d.setPieces.some(sp => sp.parts.some(pt => pt.shape === "portal-doors"));
+      if (
+        s.role !== "outro" &&
+        s.scene3d.camera === "static" &&
+        !(s.scene3d.shots && s.scene3d.shots.length > 0) &&
+        !hasCharMotion &&
+        !s.scene3d.lightingWave &&
+        !hasPortalDoors &&
+        estSec > maxStaticSec
+      ) {
+        out.push(`scene ${s.id}: static camera holds ~${estSec.toFixed(1)}s (> ${maxStaticSec}s) with no shot cuts, character motion, lightingWave, or animated portal-doors; add a camera move, mid-scene shot, or visual progression`);
+      }
     }
     if (s.scene3d && s.scene3d.enclosure?.type === "vessel") {
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
@@ -979,6 +1027,7 @@ export function sceneWarnings(
       const secs = parseTaggedNarration(s.narration).words.length / wps;
       if (chars.length > 0 && secs > 3 && !chars.some(ch => ch.reactions?.length) && !(s.groupReactions?.length))
         out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no character reactions; add reactions or groupReactions on the key words so the cast acts the line`);
+      out.push(...authoredArmSnapWarnings(s.id, chars, secs, parseTaggedNarration(s.narration).words.length));
       for (const ch of chars) {
         const meets = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a === "hug" || a === "kneel_hug" || a === "mano_po" || a === "punch" || a === "interview_mic" || a === "dragged_away");
         if (meets && chars.length < 2)
@@ -991,6 +1040,36 @@ export function sceneWarnings(
       for (const ch of chars)
         if ((ch.action === "lying" || ch.action === "sleeping") && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" is lying with no bed dressing and no y; set y to the top of the bunk/table it lies on, or it lies on the floor`);
+      // Archers shoot from the aim: anyone holding a bow near an arrow volley's launch must be drawing or loosing it
+      // (draw_bow / loose_arrow are then timed to the volley and turned side-on to the target automatically).
+      for (const p of sc.projectiles ?? []) {
+        if (p.kind !== "arrow" && p.kind !== "bolt") continue;
+        for (const ch of chars) {
+          const holdsBow = ch.appearance?.weaponOrProp?.style === "bow";
+          if (!holdsBow || ch.action === "draw_bow" || ch.action === "loose_arrow" || ch.action === "mounted_archery") continue;
+          if (Math.hypot(spotX(ch) - p.from[0], spotZ(ch) - p.from[2]) > ARCHER_VOLLEY_REACH) continue;
+          out.push(`scene ${s.id}: archer "${ch.id ?? ch.role}" holds a bow next to the "${p.id ?? p.kind}" volley but is not shooting; give them action "draw_bow" or "loose_arrow" so they aim and release with it`);
+        }
+      }
+      // Battle / war scene density: ensure non-close-up combat scenes stage realistic armies rather than sparse 1-on-1 duels
+      if (isBattleScene(s) && sc.shot !== "CU" && sc.shot !== "ECU") {
+        if (chars.length < 3) {
+          out.push(`scene ${s.id}: battle scene has only ${chars.length} foreground character(s); stage at least 3 2D combatants so it reads like a real battle`);
+        }
+        if (!(sc.crowd && sc.crowd.length > 0)) {
+          out.push(`scene ${s.id}: battle scene has no background crowd formation; add at least one scene3d.crowd block to depict the wider army`);
+        }
+        const stagedBf = applyBattlefieldStandoff(sc, chars);
+        const allyC = factionCentroid(stagedBf.scene3d, stagedBf.characters, "ally");
+        const enemyC = factionCentroid(stagedBf.scene3d, stagedBf.characters, "enemy");
+        const hasMelee = chars.some(c => c.action === "sword_swing" || c.action === "block_shield" || c.action === "shove" || c.action === "punch");
+        if (allyC && enemyC && !hasMelee) {
+          const sep = Math.hypot(enemyC[0] - allyC[0], enemyC[2] - allyC[2]);
+          if (sep < 12) {
+            out.push(`scene ${s.id}: opposing "ally" and "enemy" armies are only ${sep.toFixed(1)}u apart (< 12u); add scene3d.battlefield: { separation: 24 } or wider x/z standoff distance`);
+          }
+        }
+      }
       // Advisory real-world placement warnings (blocking habitat errors run in checkScriptJson)
       out.push(...validateWorldPlacement(s.id, sc, chars).warnings);
     }
@@ -1046,7 +1125,7 @@ export function sceneWarnings(
       // An object dive should land on the thing the narration names; without one it dives onto the followTarget.
       const dives = [
         ...(s.scene3d.camera === "object-dive" ? [{ k: "opening shot", sp: s.scene3d.focusSetPiece, fd: s.scene3d.focusDressing }] : []),
-        ...(s.scene3d.shots ?? []).flatMap((sh, k) => sh.camera === "object-dive"
+        ...(s.scene3d.shots ?? []).flatMap((sh, k) => sh.camera === "object-dive" && sh.focusProp === undefined
           ? [{ k: `shot ${k}`, sp: sh.focusSetPiece ?? (sh.focusDressing === undefined ? s.scene3d!.focusSetPiece : undefined), fd: sh.focusDressing ?? (sh.focusSetPiece === undefined ? s.scene3d!.focusDressing : undefined) }]
           : []),
       ];
@@ -1530,6 +1609,29 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
   const names = [...new Set(s.beats.flatMap(b => parseTaggedNarration(b.text).spokenText.match(ACRONYM_TOKEN_RE) ?? []))].filter(tok => !COMMON_ACRONYMS.has(tok));
   if (names.length > 1) {
     out.push(`script uses ${names.length} acronyms (${names.join(", ")}) — even explained ones are hard to follow; keep at most one (one per chapter in long-form) and say what the others do in plain words`);
+  }
+  return out;
+}
+
+/**
+ * Plays each character that has authored arm moves (motionSegments / handTargets) through the scene
+ * at 30 fps and warns where a joint jumps more than half its bone length in one frame.
+ * atWord hand targets are placed by word position (the render plan uses real word timings).
+ */
+function authoredArmSnapWarnings(sceneId: string, chars: readonly CharacterSpec[], secs: number, wordCount: number): string[] {
+  const out: string[] = [];
+  const fps = 30;
+  const durationFrames = Math.max(2, Math.round(Math.max(1, secs) * fps));
+  for (const ch of chars) {
+    if (!ch.motionSegments?.length && !ch.handTargets?.length) continue;
+    const handTargets = ch.handTargets?.map(t => ({ ...t, atPct: t.atPct ?? (wordCount > 0 ? Math.min(1, (t.atWord ?? 0) / wordCount) : 0) }));
+    const v = checkJointContinuity(ch, durationFrames, fps, handTargets ? { handTargets } : {});
+    if (!v.length) continue;
+    const worst = v.reduce((a, b) => (b.ratio > a.ratio ? b : a));
+    out.push(
+      `scene ${sceneId}: "${ch.id ?? ch.role}" ${worst.joint} snaps ${worst.ratio.toFixed(2)}× its bone length in one frame at ~${(worst.frame / fps).toFixed(2)}s; ` +
+        `give that motionSegment / handTarget more time or a gentler ease (inOutCubic, smooth)`,
+    );
   }
   return out;
 }

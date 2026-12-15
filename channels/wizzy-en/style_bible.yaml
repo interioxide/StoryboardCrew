@@ -152,6 +152,7 @@ render_flags: # CPU-only safety toggles
   glb_harmonize: true # clamp imported CC0 .glb roughness/metalness into stylized-PBR range
   architectural_trim: true # auto-add baseboards, crown molding and casings to procedural rooms
   surface_wear: 0.65 # era-driven patina/wear strength on procedural PBR materials (0..1)
+  crt_finish: false # opt-in retro CRT broadcast overlay (scanlines, chromatic edge tint, bezel, cut twitch)
 
 export:
   video_codec: "h264"

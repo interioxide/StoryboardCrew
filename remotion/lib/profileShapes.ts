@@ -5,7 +5,7 @@ import * as THREE from "three";
  * the left view is a mirror image. Head units: 0 = the neck, about 0.86 = the crown. Torso units: 0 = the middle of the torso.
  */
 export type Pt = [number, number];
-export type ProfileMode = "side" | "three-quarter";
+export type ProfileMode = "side" | "three-quarter" | "back-three-quarter";
 
 /** A smooth closed outline through the given points. */
 export function outline(points: Pt[], perPoint = 6): Pt[] {
@@ -74,11 +74,33 @@ export const THREE_QUARTER_HAIR_OUTLINES = {
   ]),
 };
 
-/** Geometry-derived horizontal fit for front-drawn hair/headwear placed on a three-quarter cranium. */
+/**
+ * Back-three-quarter hair crowns (facing away-right, head-relative local coords centered at y = 0.78).
+ * Full rear cranium and nape coverage sweeping across the back of the skull (-X) with a clean taper on the far cheek (+X).
+ */
+export const BACK_THREE_QUARTER_HAIR_OUTLINES = {
+  short: outline([
+    [-0.415, -0.34], [-0.43, -0.14], [-0.435, 0.06], [-0.33, 0.21], [-0.08, 0.255], [0.16, 0.235], [0.33, 0.145], [0.375, 0.01], [0.34, -0.15],
+    [0.24, -0.28], [0.06, -0.35], [-0.14, -0.36], [-0.31, -0.35],
+  ]),
+  slick: outline([
+    [-0.41, -0.32], [-0.425, -0.12], [-0.43, 0.07], [-0.3, 0.2], [-0.02, 0.235], [0.22, 0.19], [0.355, 0.06], [0.33, -0.12],
+    [0.2, -0.26], [0.02, -0.33], [-0.18, -0.34], [-0.33, -0.33],
+  ]),
+  longCrown: outline([
+    [-0.44, -0.22], [-0.45, 0.06], [-0.32, 0.22], [-0.02, 0.25], [0.24, 0.205], [0.37, 0.06], [0.35, -0.16],
+    [0.22, -0.28], [0.0, -0.32], [-0.24, -0.3],
+  ]),
+  longBack: outline([
+    [-0.445, 0.1], [-0.485, -0.18], [-0.5, -0.52], [-0.43, -0.78], [-0.22, -0.84], [-0.02, -0.81], [0.16, -0.83], [0.33, -0.76], [0.375, -0.48], [0.365, -0.18], [0.35, 0.08],
+  ]),
+};
+
+/** Geometry-derived horizontal fit for front-drawn hair/headwear placed on a three-quarter or back-three-quarter cranium. */
 export function hairTransformForProfile(mode: "front" | ProfileMode): { offsetX: number; scaleX: number } {
-  if (mode !== "three-quarter") return { offsetX: 0, scaleX: 1 };
+  if (mode !== "three-quarter" && mode !== "back-three-quarter") return { offsetX: 0, scaleX: 1 };
   const frontE = edgesAt(FRONT_HEAD_OUTLINE, 0.56);
-  const tqE = edgesAt(HEAD_OUTLINES["three-quarter"], 0.56);
+  const tqE = edgesAt(HEAD_OUTLINES[mode], 0.56);
   if (!frontE || !tqE) return { offsetX: -0.018, scaleX: 0.94 };
   const frontW = frontE[1] - frontE[0];
   const tqW = tqE[1] - tqE[0];
@@ -98,6 +120,11 @@ export const HEAD_OUTLINES: Record<ProfileMode, Pt[]> = {
     [0, 0.862], [0.25, 0.822], [0.372, 0.67], [0.388, 0.55], [0.362, 0.45], // brow to the far eye socket
     [0.392, 0.32], [0.338, 0.14], [0.21, 0.0], [0.055, -0.025], // far cheek & tapered jaw to chin
     [-0.175, 0.008], [-0.335, 0.135], [-0.41, 0.36], [-0.398, 0.6], [-0.258, 0.8],
+  ]),
+  "back-three-quarter": outline([
+    [-0.02, 0.862], [0.22, 0.82], [0.345, 0.68], [0.37, 0.52], // far crown & brow silhouette
+    [0.355, 0.34], [0.305, 0.16], [0.19, 0.02], [0.03, -0.02], // far cheek & jaw turning away
+    [-0.16, 0.005], [-0.325, 0.125], [-0.405, 0.34], [-0.412, 0.56], [-0.355, 0.74], [-0.21, 0.835], // full near rear skull & nape
   ]),
 };
 
@@ -125,10 +152,10 @@ export function earPlacement(
     return { x: SIDE_FACE.ear[0], y: SIDE_FACE.ear[1], z: earHidden ? 0.006 : 0.034 };
   }
   const y = 0.41;
-  const pts = mode === "front" ? FRONT_HEAD_OUTLINE : HEAD_OUTLINES["three-quarter"];
+  const pts = mode === "front" ? FRONT_HEAD_OUTLINE : HEAD_OUTLINES[mode];
   const edge = edgesAt(pts, y);
   const leftEdge = edge ? edge[0] : -0.41;
-  if (mode === "three-quarter") {
+  if (mode === "three-quarter" || mode === "back-three-quarter") {
     // Anchor right on the near-side temple/jaw edge so the outer helix protrudes clearly past the ink border
     // and the concha sits cleanly in front of the skull (tucked behind hair when `earHidden` is true).
     return { x: leftEdge - 0.008, y, z: earHidden ? -0.014 : 0.018 };
@@ -156,7 +183,7 @@ export function fitToTorso(fit: TorsoFit, x: number, y: number): Pt {
   const half = fit.frontW / 2;
   const edges = edgesAt(fit.pts, Math.max(-0.5, Math.min(0.5, y))) ?? [-half, half];
   const u = Math.max(-1, Math.min(1, x / half));
-  const front = fit.mode === "side" ? 0.5 : 0.24;
+  const front = fit.mode === "side" ? 0.5 : fit.mode === "back-three-quarter" ? -0.22 : 0.24;
   const f = u <= 0 ? -1 + (u + 1) * (1 + front) : front + u * (1 - front);
   const mid = (edges[0] + edges[1]) / 2;
   return [mid + (f * (edges[1] - edges[0])) / 2 + (Math.abs(x) > half ? (x - u * half) * 0.4 : 0), y];

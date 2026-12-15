@@ -79,7 +79,7 @@ describe("CrowdSchema", () => {
   });
 
   test("rejects out-of-range lookAt coordinates and unknown props", () => {
-    expect(() => CrowdSchema.parse({ pos: [0, -3], lookAt: [30, 0] })).toThrow();
+    expect(() => CrowdSchema.parse({ pos: [0, -3], lookAt: [80, 0] })).toThrow();
     expect(() => CrowdSchema.parse({ pos: [0, -3], props: "lasers" })).toThrow();
   });
 });

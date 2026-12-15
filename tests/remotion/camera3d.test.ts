@@ -38,7 +38,7 @@ test("evaluateActor3d interpolates 3D waypoints, hop bounce, and timed reactions
   expect(mid.z).toBeCloseTo(0, 1);
   expect(mid.moveMode).toBe("hop");
   expect(mid.y).toBeGreaterThanOrEqual(0);
-  expect(mid.facing).toBe("right");
+  expect(mid.facing).toBe("back-right");
   expect(mid.expression).toBe("shocked");
   expect(mid.action).toBe("gasp");
 
@@ -379,6 +379,11 @@ test("expanded cinematic 3D camera moves (dolly-zoom, tilts, crane-down, pedesta
   const rw1 = camera3dPose("reaction-whip", 80, 91, 0, { targetPos: [-3, 0, 0], secondaryPos: [3, 0, 0], handheld: 0 });
   expect(rw0.lookAt[0]).toBeCloseTo(-3, 1);
   expect(rw1.lookAt[0]).toBeCloseTo(3, 1);
+
+  // follow-projectile tracks focusPoint along velocity yaw with look-ahead
+  const fp = camera3dPose("follow-projectile", 30, 90, 0, { focusPoint: [1.5, 2.2, -1], focusRotY: Math.PI / 2, handheld: 0 });
+  expect(fp.lookAt[0]).toBeGreaterThan(1.5);
+  expect(fp.pos[0]).toBeLessThan(1.5);
 });
 
 test("an ECU dolly-in ends with the whole face centred and in frame, even on a raised character", async () => {
@@ -651,4 +656,67 @@ test("rack-focus, hero-reveal, dolly-arc-settle, and Rule-of-Thirds looking room
   const leftFace = camera3dPose("dolly-in", 30, 90, 0, { shot: "CU", orientation: "portrait", facingSign: -1, handheld: 0 });
   const rightFace = camera3dPose("dolly-in", 30, 90, 0, { shot: "CU", orientation: "portrait", facingSign: 1, handheld: 0 });
   expect(rightFace.lookAt[0] - leftFace.lookAt[0]).toBeCloseTo(0.36, 3);
+});
+
+test("whip-push-in, whip-pull-out, and portal-push-through validate, clamp safely, and progress monotonically", () => {
+  for (const cam of ["whip-push-in", "whip-pull-out", "portal-push-through"] as const) {
+    expect(Camera3dSchema.safeParse(cam).success).toBe(true);
+    for (const orientation of ["portrait", "landscape"] as const) {
+      const a = camera3dPose(cam, 30, 90, 0, { orientation, targetPos: [0, 0, 0], handheld: 0 });
+      const b = camera3dPose(cam, 30, 90, 0, { orientation, targetPos: [0, 0, 0], handheld: 0 });
+      expect(a).toEqual(b);
+      expect(a.pos.every(Number.isFinite)).toBe(true);
+      expect(a.lookAt.every(Number.isFinite)).toBe(true);
+    }
+  }
+
+  // whip-push-in snaps close early and respects indoor backWallZ
+  const wp0 = camera3dPose("whip-push-in", 0, 90, 0, { targetPos: [0, 0, 0], handheld: 0, backWallZ: -6 });
+  const wpMid = camera3dPose("whip-push-in", 40, 90, 0, { targetPos: [0, 0, 0], handheld: 0, backWallZ: -6 });
+  expect(wpMid.pos[2]).toBeLessThan(wp0.pos[2] - 4);
+  expect(wpMid.pos[2]).toBeGreaterThan(-5.4);
+  expect(wpMid.fov).toBeLessThan(wp0.fov - 6);
+
+  // whip-pull-out moves back and widens FOV
+  const po0 = camera3dPose("whip-pull-out", 0, 90, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  const po1 = camera3dPose("whip-pull-out", 89, 90, 0, { targetPos: [0, 0, 0], handheld: 0 });
+  expect(po1.pos[2]).toBeGreaterThan(po0.pos[2] + 5);
+  expect(po1.fov).toBeGreaterThan(po0.fov + 6);
+
+  // portal-push-through advances monotonically through z = 0
+  const pp0 = camera3dPose("portal-push-through", 0, 90, 0, { focusPoint: [0, 0, 0], handheld: 0 });
+  const ppMid = camera3dPose("portal-push-through", 45, 90, 0, { focusPoint: [0, 0, 0], handheld: 0 });
+  const pp1 = camera3dPose("portal-push-through", 89, 90, 0, { focusPoint: [0, 0, 0], handheld: 0 });
+  expect(pp0.pos[2]).toBeGreaterThan(ppMid.pos[2]);
+  expect(ppMid.pos[2]).toBeGreaterThan(pp1.pos[2]);
+  expect(pp0.pos[2]).toBeGreaterThan(0);
+  expect(pp1.pos[2]).toBeLessThan(0);
+});
+
+test("focus-shift smoothly transfers camera focus across a 30u battlefield and tracks live moving targets", () => {
+  expect(Camera3dSchema.safeParse("focus-shift").success).toBe(true);
+  const f0 = camera3dPose("focus-shift", 0, 91, 0, {
+    orientation: "portrait",
+    targetPos: [-15, 0, 0],
+    secondaryPos: [15, 0, 0],
+    handheld: 0,
+  });
+  const fMid = camera3dPose("focus-shift", 45, 91, 0, {
+    orientation: "portrait",
+    targetPos: [-15, 0, 0],
+    secondaryPos: [15, 0, 0],
+    handheld: 0,
+  });
+  const f1 = camera3dPose("focus-shift", 90, 91, 0, {
+    orientation: "portrait",
+    targetPos: [-15, 0, 0],
+    secondaryPos: [15, 0, 0],
+    handheld: 0,
+  });
+  expect(f0.lookAt[0]).toBeCloseTo(-15, 2);
+  expect(fMid.lookAt[0]).toBeCloseTo(0, 1);
+  expect(fMid.pos[1]).toBeGreaterThan(f0.pos[1] + 2);
+  expect(Math.abs(fMid.roll)).toBeGreaterThan(0.01);
+  expect(f1.lookAt[0]).toBeCloseTo(15, 2);
+  expect(camera3dPose("focus-shift", 45, 91, 0, { orientation: "portrait", targetPos: [-15, 0, 0], secondaryPos: [15, 0, 0], handheld: 0 })).toEqual(fMid);
 });

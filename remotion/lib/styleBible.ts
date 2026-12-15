@@ -133,6 +133,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     glb_harmonize: true,
     architectural_trim: true,
     surface_wear: 0.65,
+    crt_finish: false,
   },
   export: {
     video_codec: "h264",

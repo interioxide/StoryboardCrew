@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { evaluateActor3d, evaluateActorPose, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, type Actor3dState } from "../../remotion/lib/actor3d.js";
+import { bodyProportions, evaluateActor3d, evaluateActorPose, profileShoulderY, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, type Actor3dState } from "../../remotion/lib/actor3d.js";
 import { earPlacement, edgesAt, fitToTorso, FRONT_HEAD_OUTLINE, hairTransformForProfile, HEAD_OUTLINES, SIDE_FACE, sideHair, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type Pt } from "../../remotion/lib/profileShapes.js";
 import { meetPartners } from "../../remotion/lib/storyActions.js";
 
@@ -99,6 +99,47 @@ test("back views switch at once, and people in a two-person action face each oth
   expect([viewWhileTurning(a!).dir, viewWhileTurning(b!).dir]).toEqual([1, -1]);
 });
 
+test("side-view shoulder sockets sit centered inside the upper torso deltoid and mirror cleanly left vs right", () => {
+  const sy = profileShoulderY(true);
+  expect(sy).toBeLessThan(profileShoulderY(false));
+  const torsoLocalY = sy - 0.5;
+  const pRight = resolveCharacterProfileLayout("right", "walk", "standing");
+  const pLeft = resolveCharacterProfileLayout("left", "walk", "standing");
+  expect(pRight.leftShoulderXScale).toBeCloseTo(-pLeft.rightShoulderXScale, 5);
+  expect(pRight.rightShoulderXScale).toBeCloseTo(-pLeft.leftShoulderXScale, 5);
+
+  for (const variant of ["athletic", "feminine", "stocky"] as const) {
+    const body = bodyProportions(variant === "stocky" ? "stocky" : variant === "feminine" ? "slim" : "average", "test");
+    const pts = sideTorso(body.torsoW, variant);
+    const [backEdge, chestEdge] = edgesAt(pts, torsoLocalY)!;
+    const shoulderEdge = variant === "feminine" ? 0.49 : variant === "stocky" ? 0.56 : 0.54;
+    const sx = body.torsoW * shoulderEdge * pRight.torsoScaleX;
+    const nearX = sx * pRight.leftShoulderXScale;
+    const farX = sx * pRight.rightShoulderXScale;
+    // Both shoulder sockets must sit comfortably inside the upper torso (never off the rear spine or front chest)
+    expect(nearX, `${variant} nearX`).toBeGreaterThan(backEdge + 0.12);
+    expect(nearX, `${variant} nearX`).toBeLessThan(chestEdge - 0.12);
+    expect(farX, `${variant} farX`).toBeGreaterThan(backEdge + 0.12);
+    expect(farX, `${variant} farX`).toBeLessThan(chestEdge - 0.12);
+  }
+});
+
+test("side-view walking/sprinting always keeps the far arm behind the torso even during two-handed reactions", () => {
+  for (const mode of ["walk", "sprint"] as const) {
+    for (const action of ["beg_plead", "gasp", "pray", "cradle_baby"] as const) {
+      const right = resolveCharacterProfileLayout("right", mode, action);
+      expect(right.isSide).toBe(true);
+      expect(right.leftArmZ, `right ${mode} ${action}`).toBeGreaterThan(0);
+      expect(right.rightArmZ, `right ${mode} ${action}`).toBeLessThan(0);
+
+      const left = resolveCharacterProfileLayout("left", mode, action);
+      expect(left.isSide).toBe(true);
+      expect(left.rightArmZ, `left ${mode} ${action}`).toBeGreaterThan(0);
+      expect(left.leftArmZ, `left ${mode} ${action}`).toBeLessThan(0);
+    }
+  }
+});
+
 test("side and three-quarter profiles resolve hands to side view while front and back views keep front/back hands", () => {
   const sideProfile = resolveCharacterProfileLayout("right", "walk");
   const threeQuarterProfile = resolveCharacterProfileLayout("right", "stand");
@@ -166,4 +207,33 @@ test("sideLipContours builds asymmetric side-profile lips protruding toward the 
   // Smile lifts the inner mouth corner; frown drops it
   expect(smile.upper[0]![1]).toBeGreaterThan(neutral.upper[0]![1]);
   expect(frown.upper[0]![1]).toBeLessThan(neutral.upper[0]![1]);
+});
+
+test("mounted riders always lock into side-profile straddling stirrup legs regardless of upper-body action or speed", () => {
+  for (const facing of ["right", "left"] as const) {
+    for (const action of ["cavalry_charge", "sword_swing", "standing", "pointing"] as const) {
+      const spec = {
+        role: "soldier",
+        expression: "determined",
+        action,
+        prop: "none",
+        position: "center",
+        facing,
+        mount: { species: "horse", color: "#E8E2D5" },
+      } as never;
+      const st = evaluateActor3d(spec, 18, 90, 30);
+      expect(st.mounted).toBe(true);
+      const pv = viewWhileTurning(st);
+      expect(pv.mode).toBe("side");
+      expect(pv.hideFarLeg).toBe(true);
+      // Near leg must sit well outside the horse's barrel (+Z), far leg behind (-Z)
+      const nearZ = facing === "right" ? pv.leftLegZ : pv.rightLegZ;
+      expect(nearZ).toBeGreaterThanOrEqual(0.35);
+
+      const pose = evaluateActorPose(st, 0.6, false, "rider-test");
+      const dir = facing === "right" ? 1 : -1;
+      expect(pose.legLRot * dir).toBeGreaterThan(0.65);
+      expect(pose.kneeLRot * dir).toBeLessThan(-0.9);
+    }
+  }
 });

@@ -2,21 +2,143 @@ import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { ActorAction, ActorExpression, CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { HAND_STEPS, handStep } from "./handPose.ts";
 import { isStoryAction, STORY_ACTIONS, STORY_BLEND_SEC, storyFallen, storyHands, storyPose, type StoryPose } from "./storyActions.ts";
+import { forwardTwoBone, solveTwoBoneIK, type Vec2 } from "./ik2d.ts";
+import { applyHandTargets, autoInkMix, clampArmEnvelope, DEFAULT_ARM_ENVELOPE, sampleActionSegments, type ActionSegment, type HandTargetSpec } from "./motionClip.ts";
 
-export type CharacterProfileView = "front" | "left" | "right" | "back";
-export type CharacterProfileMode = "front" | "three-quarter" | "side" | "back";
+/** Leg rig, matching the HoseLimb legs in Character2D3D: hips at 0.92, thigh and shin 0.42 each. */
+export const LEG_HIP_Y = 0.92;
+export const THIGH_LEN = 0.42;
+export const SHIN_LEN = 0.42;
+/** Character-local height of a foot standing on the floor (a straight leg hanging from the hip). */
+export const FOOT_GROUND_Y = LEG_HIP_Y - THIGH_LEN - SHIN_LEN;
+/** Seconds a walk, sprint or hop takes to reach full stride from standing (and to settle back). */
+export const GAIT_RAMP_SEC = 0.15;
+/** A walk keeps the knees soft: the hips settle this far below a straight leg, so the floor stays in reach. */
+export const WALK_HIP_SETTLE = 0.008;
+/** How much further the hips sink at the contact pose of a walk (legs spread). */
+export const WALK_HIP_DIP = 0.034;
+/** The walking swing foot rises this many times its posed height above the planted foot (a clear step arc). */
+export const WALK_SWING_GAIN = 3;
+
+export type LegAngles = { legL: number; kneeL: number; legR: number; kneeR: number };
+
+/**
+ * Grounded foot-plant IK for locomotion. `bodyY` is the character's vertical bob (Actor3dState.y).
+ * - walk: the lower foot is planted exactly on the floor; the other follows a lifted swing arc above it.
+ * - sprint / hop: feet never sink through the floor and plant on touchdown; airborne tucks are kept.
+ * Knees keep the bend side of the incoming pose (backward relative to travel for walk/sprint).
+ * Bone lengths are preserved by the analytical 2-bone solver.
+ */
+export function groundLocomotionLegs(legs: LegAngles, moveMode: string, bodyY: number, travelDir: -1 | 1): LegAngles {
+  if (moveMode !== "walk" && moveMode !== "sprint" && moveMode !== "hop") return legs;
+  const root: Vec2 = [0, LEG_HIP_Y];
+  const ground = FOOT_GROUND_Y - bodyY;
+  const fkL = forwardTwoBone(root, legs.legL, legs.kneeL, THIGH_LEN, SHIN_LEN).end;
+  const fkR = forwardTwoBone(root, legs.legR, legs.kneeR, THIGH_LEN, SHIN_LEN).end;
+  let tyL: number;
+  let tyR: number;
+  if (moveMode === "walk") {
+    const low = Math.min(fkL[1], fkR[1]);
+    tyL = ground + (fkL[1] - low) * WALK_SWING_GAIN;
+    tyR = ground + (fkR[1] - low) * WALK_SWING_GAIN;
+  } else {
+    tyL = Math.max(fkL[1], ground);
+    tyR = Math.max(fkR[1], ground);
+    if (tyL === fkL[1] && tyR === fkR[1]) return legs; // both feet airborne: keep the tuck as posed
+  }
+  const pole = (knee: number): 1 | -1 => (moveMode === "hop" && knee !== 0 ? (knee > 0 ? 1 : -1) : travelDir === 1 ? -1 : 1);
+  const l = solveTwoBoneIK(root, [fkL[0], tyL], THIGH_LEN, SHIN_LEN, pole(legs.kneeL));
+  const r = solveTwoBoneIK(root, [fkR[0], tyR], THIGH_LEN, SHIN_LEN, pole(legs.kneeR));
+  return { legL: l.upperRot, kneeL: l.lowerRot, legR: r.upperRot, kneeR: r.lowerRot };
+}
+
+export type CharacterProfileView =
+  | "front"
+  | "front-left"
+  | "left"
+  | "back-left"
+  | "back"
+  | "back-right"
+  | "right"
+  | "front-right";
+export type CharacterProfileMode = "front" | "three-quarter" | "side" | "back-three-quarter" | "back";
+
+export const EIGHT_WAY_FACINGS: readonly CharacterProfileView[] = [
+  "front",
+  "front-right",
+  "right",
+  "back-right",
+  "back",
+  "back-left",
+  "left",
+  "front-left",
+] as const;
+
+/** Wraps an angle in radians to (-PI, PI]. */
+export function wrapPi(angle: number): number {
+  let a = (angle + Math.PI) % (2 * Math.PI);
+  if (a <= 0) a += 2 * Math.PI;
+  return a - Math.PI;
+}
+
+/**
+ * Converts a canonical 8-way facing into a right-handed world heading yaw in radians (`atan2(dx, dz)`):
+ * `front` = 0 (+Z), `right` = +PI/2 (+X), `back` = PI (-Z), `left` = -PI/2 (-X).
+ */
+export function facingToYaw(facing: CharacterProfileView): number {
+  switch (facing) {
+    case "front": return 0;
+    case "front-right": return Math.PI / 4;
+    case "right": return Math.PI / 2;
+    case "back-right": return (3 * Math.PI) / 4;
+    case "back": return Math.PI;
+    case "back-left": return -(3 * Math.PI) / 4;
+    case "left": return -Math.PI / 2;
+    case "front-left": return -Math.PI / 4;
+  }
+}
+
+/** Quantizes a world or camera-relative yaw (`atan2(dx, dz)`) into the nearest of the 8 compass facings. */
+export function yawToFacing(yaw: number): CharacterProfileView {
+  const step = Math.PI / 4;
+  const idx = ((Math.round(wrapPi(yaw) / step) % 8) + 8) % 8;
+  return EIGHT_WAY_FACINGS[idx]!;
+}
+
+/** Horizontal leaning sign for any 8-way facing: -1 left-leaning, +1 right-leaning, 0 front/back. */
+export function facingHorizontalDir(facing: CharacterProfileView | string | undefined): -1 | 0 | 1 {
+  if (facing === "left" || facing === "front-left" || facing === "back-left") return -1;
+  if (facing === "right" || facing === "front-right" || facing === "back-right") return 1;
+  return 0;
+}
+
+/**
+ * Resolves the visible 1-of-8 character direction from a world-space facing (or yaw) and the active 3D camera yaw
+ * (`billboardYaw(camPos, charPos)`). When `facingMode === "screen"`, ignores `cameraYaw`.
+ */
+export function resolveCameraRelativeFacing(
+  worldFacing: CharacterProfileView | number,
+  cameraYaw: number,
+  facingMode: "world" | "screen" = "world",
+): CharacterProfileView {
+  const worldYaw = typeof worldFacing === "number" ? worldFacing : facingToYaw(worldFacing);
+  if (facingMode === "screen") return yawToFacing(worldYaw);
+  return yawToFacing(wrapPi(worldYaw - cameraYaw));
+}
 
 export type CharacterProfileLayout = {
   view: CharacterProfileView;
   mode: CharacterProfileMode;
   /** Horizontal facing direction: -1 = left, 0 = front/back, +1 = right. */
   dir: -1 | 0 | 1;
-  /** True when character faces away from the camera (hide face & front clothing, show back hair/nape). */
+  /** True when character faces away from the camera (back or back-three-quarter: hide face & front clothing, show back hair/nape). */
   isBack: boolean;
-  /** True when character is in pure side profile (locomotion while facing left/right). */
+  /** True when character is in pure side profile (locomotion, mounted, or camera-relative side angle). */
   isSide: boolean;
-  /** True when character is in 3/4 profile (standing/talking/acting while facing left/right). */
+  /** True when character is in front 3/4 profile (`front-left`/`front-right` or standing cardinal `left`/`right`). */
   isThreeQuarter: boolean;
+  /** True when character is in back 3/4 profile (`back-left`/`back-right`). */
+  isBackThreeQuarter: boolean;
   /** Torso horizontal width scale. */
   torsoScaleX: number;
   /** Horizontal shift of facial features in head local space. */
@@ -55,12 +177,15 @@ const SIDE_PROFILE_LOCOMOTION_ACTIONS = new Set<ActorAction>([
   "march", "swim_stroke", "climb_ladder", "dig_shovel", "steal_grab", "shove", "ride_moto",
   "crawl", "push_cart", "punch", "trip_fall", "dragged_away", "plant_rice",
   "work_tool", "pour_flask", "crouch_inspect", "hammer_forge", "lying", "sleeping",
+  "draw_bow", "loose_arrow",
 ]);
 
 /** Actions whose silhouette and hand motion only read clearly in side profile (auto-turned to side view even when facing is "front"). */
 export const SIDE_VIEW_REQUIRED_ACTIONS: ReadonlySet<ActorAction> = new Set<ActorAction>([
   "crawl", "work_tool", "dig_shovel", "pour_flask", "crouch_inspect",
   "push_cart", "pulling", "row", "plant_rice", "hammer_forge", "lying", "sleeping",
+  // A drawn bow only reads side-on: bow arm out toward the target, string hand at the cheek.
+  "draw_bow", "loose_arrow",
 ]);
 
 export function isSideViewAction(action: ActorAction): boolean {
@@ -70,7 +195,7 @@ export function isSideViewAction(action: ActorAction): boolean {
 /** Two-handed front-of-chest actions whose far arm must render in front of the torso in 3/4 and side profiles (never hidden behind the back). */
 const FRONT_OF_CHEST_TWO_HAND_ACTIONS = new Set<ActorAction>([
   "clap", "pray", "beg_plead", "count_money", "arms_crossed", "sit_type", "sit_write", "ride_moto", "big_laugh",
-  "weep", "sit_weep", "hug", "kneel_hug", "cradle_baby", "handcuffed", "shiver_cold", "shock_bill", "hide_under", "eat_kamayan", "sit_eat", "mano_po", "sign_of_cross", "ring_bell", "cough_sick", "karaoke_sing", "push_cart", "dragged_away",
+  "weep", "sit_weep", "hug", "kneel_hug", "cradle_baby", "cradle_baby_guard", "handcuffed", "shiver_cold", "shock_bill", "hide_under", "eat_kamayan", "sit_eat", "mano_po", "sign_of_cross", "ring_bell", "cough_sick", "karaoke_sing", "push_cart", "dragged_away",
   "work_tool", "dig_shovel", "pour_flask", "crouch_inspect", "pulling", "row", "hammer_forge", "lying", "sleeping",
 ]);
 
@@ -119,12 +244,20 @@ const isKneeling = (action: ActorAction): boolean => action === "kneel" || actio
 /** Arm depth for the far arm of a kneeling hug: behind the other person, so it wraps around their back. */
 const HUG_BEHIND_ARM_Z = -0.5;
 
+/** True whenever a character is riding a horse/mount (either via `spec.mount` or a mounted action). */
+export function isMountedRider(action: ActorAction, mounted?: boolean): boolean {
+  return Boolean(mounted) || action === "ride_mount" || action === "cavalry_charge" || action === "mounted_archery";
+}
+
 function profileLayout(
   facing: CharacterProfileView,
   moveMode: Actor3dState["moveMode"] = "stand",
   action: ActorAction = "standing",
+  mounted = false,
+  forceExactView = false,
 ): CharacterProfileLayout {
-  if (facing === "front") {
+  const riding = isMountedRider(action, mounted);
+  if (facing === "front" && !riding) {
     return {
       view: "front",
       mode: "front",
@@ -132,6 +265,7 @@ function profileLayout(
       isBack: false,
       isSide: false,
       isThreeQuarter: false,
+      isBackThreeQuarter: false,
       torsoScaleX: 1,
       faceShiftX: 0,
       leftShoulderXScale: -1,
@@ -161,6 +295,7 @@ function profileLayout(
       isBack: true,
       isSide: false,
       isThreeQuarter: false,
+      isBackThreeQuarter: false,
       torsoScaleX: 1,
       faceShiftX: 0,
       leftShoulderXScale: -1,
@@ -182,22 +317,62 @@ function profileLayout(
     };
   }
 
-  const dir: -1 | 1 = facing === "right" ? 1 : -1;
+  if (facing === "back-left" || facing === "back-right") {
+    const dir: -1 | 1 = facing === "back-left" ? -1 : 1;
+    const isRight = dir === 1;
+    return {
+      view: facing,
+      mode: "back-three-quarter",
+      dir,
+      isBack: true,
+      isSide: false,
+      isThreeQuarter: false,
+      isBackThreeQuarter: true,
+      torsoScaleX: 0.82,
+      faceShiftX: 0,
+      leftShoulderXScale: isRight ? -0.78 : -0.62,
+      rightShoulderXScale: isRight ? 0.62 : 0.78,
+      leftArmZ: isRight ? 0.042 : -0.058,
+      rightArmZ: isRight ? -0.058 : 0.042,
+      leftLegX: isRight ? -0.15 : -0.12,
+      leftLegZ: isRight ? -0.016 : -0.042,
+      rightLegX: isRight ? 0.12 : 0.15,
+      rightLegZ: isRight ? -0.042 : -0.016,
+      footDir: dir,
+      showLeftEar: isRight,
+      showRightEar: !isRight,
+      showLeftEye: false,
+      showRightEye: false,
+      showFrontTorsoDetails: false,
+      forceBackHands: true,
+      heldPropBehindTorso: true,
+    };
+  }
+
+  const isExplicitFrontDiagonal = facing === "front-left" || facing === "front-right";
+  const dir: -1 | 1 = facingHorizontalDir(facing) === -1 ? -1 : 1;
   const isSide =
-    action !== "dance" &&
-    (moveMode === "walk" ||
-      moveMode === "sprint" ||
-      moveMode === "hop" ||
-      moveMode === "swim" ||
-      moveMode === "climb" ||
-      moveMode === "fall" ||
-      SIDE_PROFILE_LOCOMOTION_ACTIONS.has(action));
+    riding ||
+    (!isExplicitFrontDiagonal &&
+      (forceExactView ||
+        (action !== "dance" &&
+          (moveMode === "walk" ||
+            moveMode === "sprint" ||
+            moveMode === "hop" ||
+            moveMode === "swim" ||
+            moveMode === "climb" ||
+            moveMode === "fall" ||
+            SIDE_PROFILE_LOCOMOTION_ACTIONS.has(action)))));
 
   const bothArmsFront = FRONT_OF_CHEST_TWO_HAND_ACTIONS.has(action);
 
   if (isSide) {
     // Full side profile: narrow torso, stacked near/far limbs, single leading eye, trailing ear.
+    // During side-view locomotion (walk/sprint), always keep the far arm behind the torso so opposite-swinging
+    // arms never cross on top of the chest and visually fuse together.
     const isRight = dir === 1;
+    const isMovingSide = moveMode === "walk" || moveMode === "sprint";
+    const farArmFront = bothArmsFront && !isMovingSide;
     return {
       view: facing,
       mode: "side",
@@ -205,16 +380,19 @@ function profileLayout(
       isBack: false,
       isSide: true,
       isThreeQuarter: false,
+      isBackThreeQuarter: false,
       torsoScaleX: 0.66,
       faceShiftX: dir * 0.19,
-      leftShoulderXScale: isRight ? -0.18 : -0.16,
-      rightShoulderXScale: isRight ? 0.16 : 0.18,
-      leftArmZ: isRight ? 0.078 : bothArmsFront ? 0.062 : -0.055,
-      rightArmZ: isRight ? (bothArmsFront ? 0.062 : -0.055) : 0.078,
+      // Center the near shoulder on the upper-torso deltoid axis (0) and tuck the far shoulder slightly forward (+0.06 * dir)
+      // so arms never hang off the rear spine or sprout detached from the front chest edge.
+      leftShoulderXScale: isRight ? 0 : -0.06,
+      rightShoulderXScale: isRight ? 0.06 : 0,
+      leftArmZ: isRight ? 0.078 : farArmFront ? 0.056 : -0.055,
+      rightArmZ: isRight ? (farArmFront ? 0.056 : -0.055) : 0.078,
       leftLegX: isRight ? -0.04 : 0.04,
-      leftLegZ: isRight ? -0.018 : -0.044,
+      leftLegZ: riding ? (isRight ? 0.38 : -0.38) : (isRight ? -0.018 : -0.044),
       rightLegX: isRight ? 0.04 : -0.04,
-      rightLegZ: isRight ? -0.044 : -0.018,
+      rightLegZ: riding ? (isRight ? -0.38 : 0.38) : (isRight ? -0.044 : -0.018),
       footDir: dir,
       showLeftEar: isRight,
       showRightEar: !isRight,
@@ -223,11 +401,11 @@ function profileLayout(
       showFrontTorsoDetails: true,
       forceBackHands: false,
       heldPropBehindTorso: false,
-      hideFarLeg: action === "ride_moto" || action === "ride_mount",
+      hideFarLeg: riding || action === "ride_moto",
     };
   }
 
-  // 3/4-angled profile: standing/talking — both eyes stay expressive while silhouette clearly turns left or right.
+  // 3/4-angled profile: standing/talking or explicit front-left/front-right — both eyes stay expressive while silhouette clearly turns left or right.
   const isRight = dir === 1;
   return {
     view: facing,
@@ -236,6 +414,7 @@ function profileLayout(
     isBack: false,
     isSide: false,
     isThreeQuarter: true,
+    isBackThreeQuarter: false,
     torsoScaleX: 0.84,
     faceShiftX: dir * 0.1,
     leftShoulderXScale: isRight ? -0.8 : -0.64,
@@ -282,11 +461,22 @@ export function resolveCharacterProfileLayout(
   facing: CharacterProfileView,
   moveMode: Actor3dState["moveMode"] = "stand",
   action: ActorAction = "standing",
+  mounted = false,
+  forceExactView = false,
 ): CharacterProfileLayout {
-  const layout = profileLayout(facing, moveMode, action);
+  const layout = profileLayout(facing, moveMode, action, mounted, forceExactView);
   if (action !== "kneel_hug" || layout.dir === 0) return layout;
   // Only the arm on the partner's side wraps behind them. The near arm stays in front of the body, so a hand always shows.
   return layout.dir === 1 ? { ...layout, rightArmZ: HUG_BEHIND_ARM_Z } : { ...layout, leftArmZ: HUG_BEHIND_ARM_Z };
+}
+
+/**
+ * Hip-local Y anchor for the shoulder socket.
+ * In full side profile, the deltoid sits cleanly below the trapezius/neck slope (`0.76`, i.e. torso-local `+0.26`),
+ * preventing the shoulder cap from poking into the neck or chin. Front/3/4/back views align to the outer shoulder corner (`0.82`).
+ */
+export function profileShoulderY(isSide: boolean): number {
+  return isSide ? 0.76 : 0.82;
 }
 
 export type Actor3dState = {
@@ -295,6 +485,8 @@ export type Actor3dState = {
   z: number;
   moveMode: "stand" | "walk" | "sprint" | "hop" | "swim" | "sit" | "climb" | "fall";
   stridePhase: number;
+  /** 0..1 how far into its stride a walk / sprint / hop is: eases in from standing and out to a stop (default 1). */
+  gait?: number;
   facing: CharacterProfileView;
   expression: ActorExpression;
   /** Expression before the latest expression reaction (eases into `expression`). */
@@ -303,6 +495,8 @@ export type Actor3dState = {
   expressionBlend: number;
   /** −1 profile left … 0 front … +1 profile right, eased over TURN_EASE_FRAMES. */
   turn: number;
+  /** Smoothed world-space heading yaw in radians (`atan2(dx, dz)`), eased circularly over TURN_EASE_FRAMES. */
+  facingYaw?: number;
   /** Raw 0..1 progress through the latest action change (drives the head nod). */
   actionT: number;
   /** Seconds elapsed since the current action began (0 at scene start or at the reaction beat). */
@@ -311,6 +505,8 @@ export type Actor3dState = {
   prevActionElapsedSec?: number;
   /** Gaze target in effect (spec.lookAt, overridden by reactions); undefined = default rule. */
   lookAt?: string;
+  /** True when the character has a `mount` (e.g. riding a horse) so legs stay permanently in astride stirrup posture. */
+  mounted?: boolean;
   action: ActorAction;
   /** Previous action before the most recent reaction beat (for smooth pose blending). */
   prevAction: ActorAction;
@@ -398,6 +594,9 @@ export type ActorPose2D3D = {
   headLagRot: number;
   /** Delayed vertical follow-through offset for hair, headwear, and capes. */
   bodyLagY: number;
+  /** 0..1 mix of the left/right arm toward one continuous curved ink stroke (motionClip.autoInkMix). */
+  armInkMixL: number;
+  armInkMixR: number;
 };
 
 export type ActorPersonality = {
@@ -437,6 +636,12 @@ export type ActorPoseContext = {
   rightProp?: string;
   /** Active left-hand offhand style for defensive/torch arm posture. */
   leftProp?: string;
+  /** Scene fraction 0..1 (needed for motionSegments and handTargets). */
+  scenePct?: number;
+  /** Authored eased arm performance (CharacterSpec.motionSegments). */
+  motionSegments?: readonly ActionSegment[];
+  /** Authored 2-bone IK hand reaches, already resolved to atPct (CharacterSpec.handTargets). */
+  handTargets?: readonly HandTargetSpec[];
 };
 
 export const SLOT_X: Record<CharacterSpec["position"], number> = {
@@ -522,6 +727,45 @@ export function propClearanceAngle(style: string | undefined, gapR: number | und
   if (gapR === undefined || gapR >= 1.85) return 0;
   const t = clamp01((1.85 - gapR) / 0.85);
   return 0.30 * t;
+}
+
+/** Front-view head silhouette in rig units at headScale 1 (see FRONT_HEAD_OUTLINE): half-width and its vertical span above the head origin. */
+export const HEAD_HALF_W = 0.41;
+export const HEAD_SPAN_Y: readonly [number, number] = [-0.02, 0.86];
+/** Largest lean (rad) a staff is given to clear its holder's face. */
+export const STAFF_FACE_MAX_LEAN = 0.6;
+
+/**
+ * Leans an upright staff weapon (spear, pike, halberd, crozier, scepter, sign) away from its holder's own face.
+ * Whenever the grip sits near the body's centre (crossed arms, hands on hips, a salute, a two-hand hold), a straight-up
+ * shaft would run through the face; this returns the extra rotation (rad, +Z = top leans toward −x) that tilts the
+ * shaft's upper part just past the face on the grip's side, or 0 when the shaft already clears it or points down.
+ * All points are in the character's rig space; `shaftRot` is the shaft's current rotation from vertical.
+ */
+export function staffFaceClearance(
+  style: string | undefined,
+  grip: readonly [number, number],
+  shaftRot: number,
+  head: { x: number; y: number; scale: number },
+  side: 1 | -1,
+  margin = 0.07,
+): number {
+  if (!style || !VERTICAL_STAFF_ITEMS.has(style)) return 0;
+  if (Math.cos(shaftRot) < 0.35) return 0; // held flat or pointing down: nothing rises past the face
+  const halfW = HEAD_HALF_W * head.scale + margin;
+  const faceBottom = head.y + HEAD_SPAN_Y[0] * head.scale;
+  const faceTop = head.y + HEAD_SPAN_Y[1] * head.scale;
+  const [gx, gy] = grip;
+  if (gy >= faceTop) return 0;
+  // Leaning outward moves the shaft further out as it rises, so the binding point is the lowest face height the shaft reaches.
+  const y0 = Math.max(faceBottom, gy + 0.08);
+  const xAt = (rot: number, y: number) => gx - (y - gy) * Math.tan(rot);
+  const s = Math.abs(gx - head.x) > 0.02 ? (Math.sign(gx - head.x) as 1 | -1) : side;
+  const clears = (rot: number) => [y0, (y0 + faceTop) / 2, faceTop].every(y => s * (xAt(rot, y) - head.x) >= halfW || y < gy);
+  if (clears(shaftRot)) return 0;
+  const want = Math.atan((gx - (head.x + s * halfW)) / (y0 - gy));
+  const target = Math.max(-STAFF_FACE_MAX_LEAN, Math.min(STAFF_FACE_MAX_LEAN, want));
+  return target - shaftRot;
 }
 
 /** Clamps wrist flexion rotation toward a held handle axis so curled fingers align without breaking the wrist. */
@@ -708,7 +952,102 @@ const FLOW_AT_PCT = 0.97;
 const SPEED_CHANGE_SEC = 0.5;
 /** Where a character with no directions stops: x, farthest and nearest z. */
 export const STAGE_EDGE = { x: 11, back: -9, front: 4.5 };
-const RUN_SPEED: Partial<Record<ActorAction, number>> = { running: 2.5, run_panic: 3.2 };
+const RUN_SPEED: Partial<Record<ActorAction, number>> = { running: 2.5, run_panic: 3.2, charge: 3.8, cavalry_charge: 5.8 };
+
+export type LocomotionProfile = {
+  mode: Actor3dState["moveMode"];
+  cruiseSpeed: number;
+  accelSec: number;
+  /** Max in-scene travel distance (u) when no explicit `moveTo`, `choreography`, or `flowsOut` is set. */
+  maxAutoTravel: number;
+};
+
+/** Realistic world-space travel speed (u/s, 1u ≈ 1m) and acceleration ramp for every moving 2D action. */
+export const LOCOMOTION_PROFILE: Partial<Record<ActorAction, LocomotionProfile>> = {
+  sneak: { mode: "walk", cruiseSpeed: 0.9, accelSec: 0.45, maxAutoTravel: 4.0 },
+  limp: { mode: "walk", cruiseSpeed: 0.95, accelSec: 0.45, maxAutoTravel: 4.0 },
+  crawl: { mode: "walk", cruiseSpeed: 0.65, accelSec: 0.45, maxAutoTravel: 3.0 },
+  push_cart: { mode: "walk", cruiseSpeed: 1.35, accelSec: 0.45, maxAutoTravel: 5.0 },
+  march: { mode: "walk", cruiseSpeed: 1.65, accelSec: 0.4, maxAutoTravel: 5.5 },
+  pulling: { mode: "walk", cruiseSpeed: 1.15, accelSec: 0.45, maxAutoTravel: 4.5 },
+  row: { mode: "walk", cruiseSpeed: 1.35, accelSec: 0.45, maxAutoTravel: 5.5 },
+  swim_stroke: { mode: "swim", cruiseSpeed: 1.25, accelSec: 0.45, maxAutoTravel: 5.5 },
+  running: { mode: "sprint", cruiseSpeed: 2.5, accelSec: 0.5, maxAutoTravel: 18.0 },
+  run_panic: { mode: "sprint", cruiseSpeed: 3.2, accelSec: 0.45, maxAutoTravel: 22.0 },
+  charge: { mode: "sprint", cruiseSpeed: 3.8, accelSec: 0.5, maxAutoTravel: 7.0 },
+  ride_mount: { mode: "walk", cruiseSpeed: 2.8, accelSec: 0.55, maxAutoTravel: 8.5 },
+  cavalry_charge: { mode: "sprint", cruiseSpeed: 5.8, accelSec: 0.65, maxAutoTravel: 10.0 },
+  ride_moto: { mode: "sprint", cruiseSpeed: 5.6, accelSec: 0.65, maxAutoTravel: 12.0 },
+};
+
+/** Deterministic trapezoidal (accelerate → cruise → decelerate) displacement & instantaneous speed. */
+export function trapezoidalDisplacement(
+  elapsedSec: number,
+  totalSec: number,
+  cruiseSpeed: number,
+  accelSec: number,
+  decelSec: number,
+): { distance: number; speed: number; speedRatio: number } {
+  const allowCarry = decelSec <= 0;
+  const t = allowCarry ? Math.max(0, elapsedSec) : Math.max(0, Math.min(totalSec, elapsedSec));
+  if (t <= 0 || totalSec <= 1e-5 || cruiseSpeed <= 0) return { distance: 0, speed: 0, speedRatio: 0 };
+  const ta = Math.max(0, Math.min(accelSec, totalSec * 0.45));
+  const td = Math.max(0, Math.min(decelSec, totalSec - ta));
+  const tc = Math.max(0, totalSec - ta - td);
+  const vPeak = cruiseSpeed;
+  let distance = 0;
+  let speed = 0;
+  if (ta > 1e-5 && t < ta) {
+    const a = vPeak / ta;
+    distance = 0.5 * a * t * t;
+    speed = a * t;
+  } else if (allowCarry || t <= ta + tc) {
+    distance = 0.5 * vPeak * ta + vPeak * (t - ta);
+    speed = vPeak;
+  } else {
+    const dt = t - (ta + tc);
+    const dRem = Math.max(1e-5, td);
+    const dec = vPeak / dRem;
+    distance = 0.5 * vPeak * ta + vPeak * tc + vPeak * dt - 0.5 * dec * dt * dt;
+    speed = Math.max(0, vPeak - dec * dt);
+  }
+  return { distance, speed, speedRatio: vPeak > 1e-5 ? clamp01(speed / vPeak) : 0 };
+}
+
+/** Normalized [0..1] Point-A-to-Point-B ease with explicit acceleration & deceleration fractions. */
+export function pointToPointEase(u: number, accelFrac = 0.22, decelFrac = 0.22): { progress: number; speedRatio: number } {
+  const t = clamp01(u);
+  const a = Math.max(0, Math.min(0.45, accelFrac));
+  const d = Math.max(0, Math.min(0.45, decelFrac));
+  const totalArea = 1 - 0.5 * a - 0.5 * d;
+  if (totalArea <= 1e-5) return { progress: smoothstep(t), speedRatio: Math.sin(t * Math.PI) };
+  const v = 1 / totalArea;
+  const res = trapezoidalDisplacement(t, 1, v, a, d);
+  return { progress: clamp01(res.distance), speedRatio: res.speedRatio < 1e-9 ? 0 : res.speedRatio };
+}
+
+/** Unit (hx, hz) travel heading from an 8-way facing string or flipX fallback. */
+export function facingHeadingXZ(
+  facing: CharacterSpec["facing"] | undefined,
+  flipX?: boolean,
+  startX = 0,
+): [number, number] {
+  const diag = Math.SQRT1_2;
+  switch (facing) {
+    case "right": return [1, 0];
+    case "left": return [-1, 0];
+    case "front-right": return [diag, diag * 0.45];
+    case "front-left": return [-diag, diag * 0.45];
+    case "back-right": return [diag, -diag * 0.45];
+    case "back-left": return [-diag, -diag * 0.45];
+    case "back": return [0, -1];
+    case "front": return [0, 1];
+    default: {
+      const dir = flipX ? -1 : startX < 0 ? -1 : 1;
+      return [dir, 0];
+    }
+  }
+}
 
 /** A character still walking from the last scene with no waypoints: on the same way until told otherwise or at the edge of the stage. */
 function keepGoing(spec: PlannedCharacter, startX: number, startZ: number, tSec: number, endSec: number) {
@@ -742,7 +1081,7 @@ function keepGoing(spec: PlannedCharacter, startX: number, startZ: number, tSec:
     d = slow > 0 ? room - slow * Math.exp(-(d - room + slow) / slow) : Math.min(d, 0);
     if (room - d < 0.05 * Math.max(slow, 1)) moving = false;
   }
-  const facing: Actor3dState["facing"] = Math.abs(dz) > Math.abs(dx) * 1.3 ? (dz < 0 ? "back" : "front") : dx > 0 ? "right" : "left";
+  const facing: Actor3dState["facing"] = yawToFacing(Math.atan2(dx, dz));
   return { x: startX + dx * d, z: startZ + dz * d, facing, moveMode: !moving ? "stand" as const : RUN_SPEED[spec.action] ? "sprint" as const : mode };
 }
 
@@ -767,6 +1106,7 @@ function evaluateActor3dCore(
   let facing: Actor3dState["facing"] = spec.facing ?? (spec.flipX ? "left" : "front");
 
   let fallLocalT = pct;
+  let gait = 1;
   const waypoints = spec.choreography;
   if (waypoints && waypoints.length > 0) {
     const sorted = [...waypoints].sort((a, b) => a.atPct - b.atPct);
@@ -811,13 +1151,20 @@ function evaluateActor3dCore(
           }
           const moving = Math.hypot(b.x - a.x, b.z - a.z) > 0.05;
           moveMode = (mode === "sit" || mode === "swim" || mode === "climb" || mode === "fall") ? mode : (moving ? mode : "stand");
+          if (moveMode === "walk" || moveMode === "sprint" || moveMode === "hop") {
+            // Ease into stride when starting from a standstill and out of it when stopping, never mid-journey.
+            const prev = i > 0 ? chain[i - 1]! : undefined;
+            const startsFromRest = i === 0 ? !move : !(TRAVEL_MODES.has(a.mode ?? "walk") && prev !== undefined && Math.hypot(a.x - prev.x, a.z - prev.z) > 0.05);
+            const next = chain[i + 2];
+            const stopsHere = !(flows && isLast) && !(next && TRAVEL_MODES.has(next.mode ?? "walk") && Math.hypot(next.x - b.x, next.z - b.z) > 0.05);
+            const ramp = (sec: number) => smoothstep(clamp01(sec / GAIT_RAMP_SEC));
+            gait = (startsFromRest ? ramp((pct - a.atPct) * endSec) : 1) * (stopsHere ? ramp((b.atPct - pct) * endSec) : 1);
+          }
           if (b.facing) facing = b.facing;
           else if (mode === "climb" && !spec.facing) {
             facing = "back";
-          } else if (Math.abs(b.z - a.z) > Math.abs(b.x - a.x) * 1.3 && Math.abs(b.z - a.z) > 0.25) {
-            facing = b.z < a.z ? "back" : "front";
-          } else if (Math.abs(b.x - a.x) > 0.08) {
-            facing = b.x > a.x ? "right" : "left";
+          } else if (Math.hypot(b.x - a.x, b.z - a.z) > 0.08) {
+            facing = yawToFacing(Math.atan2(b.x - a.x, b.z - a.z));
           }
           break;
         }
@@ -845,7 +1192,7 @@ function evaluateActor3dCore(
   let prevStartPct = 0;
   let fx: CharacterSpec["fx"] = spec.fx ?? carry?.fx;
   let lookAt: string | undefined = spec.lookAt;
-  let runStartPct = action === "running" || action === "run_panic" ? 0 : -1;
+  let runStartPct = LOCOMOTION_PROFILE[action] ? 0 : -1;
   const sceneDurSec = Math.max(0.5, durationFrames / Math.max(1, fps));
 
   if (carry) {
@@ -900,7 +1247,7 @@ function evaluateActor3dCore(
           const bodyT = clamp01((pct - r.atPct - bodyLagPct) / Math.max(1e-4, actSpan));
           headBlend = blend(headT);
           bodyBlend = blend(bodyT);
-          if (r.action === "running" || r.action === "run_panic" || r.action === "charge") {
+          if (LOCOMOTION_PROFILE[r.action]) {
             runStartPct = r.atPct;
           }
         }
@@ -910,23 +1257,42 @@ function evaluateActor3dCore(
   const actionElapsedSec = Math.max(0, (pct - actionStartPct) * sceneDurSec);
   const prevActionElapsedSec = Math.max(0, (pct - prevStartPct) * sceneDurSec);
 
-  // Global auto-flee / fast sprint when running or run_panic is active without explicit choreography waypoints:
-  // move rapidly away from center/danger instead of running in place slowly.
+  // Point-A-to-Point-B locomotion: explicit `moveTo` shorthand OR automatic accelerated travel for every moving action.
   const hasWaypoints = Boolean(waypoints && waypoints.length > 0);
-  if (!hasWaypoints && move) {
+  const locoProf = LOCOMOTION_PROFILE[action];
+  if (!hasWaypoints && spec.moveTo) {
+    const [destX, destZ] = spec.moveTo;
+    const dx = destX - startX;
+    const dz = destZ - startZ;
+    const dist = Math.hypot(dx, dz);
+    const movePct = spec.flowsOut && durationFrames > 1 ? frame / (durationFrames - 1) : pct;
+    const { progress, speedRatio } = pointToPointEase(movePct, 0.22, spec.flowsOut ? 0 : 0.22);
+    x = startX + dx * progress;
+    z = startZ + dz * progress;
+    if (dist > 0.05) {
+      moveMode = locoProf?.mode ?? "walk";
+      gait = Math.max(0.08, speedRatio);
+      if (!spec.facing) facing = yawToFacing(Math.atan2(dx, dz));
+    }
+  } else if (!hasWaypoints && move) {
     ({ x, z, moveMode, facing } = keepGoing(spec, startX, startZ, spec.flowsOut ? tSec : Math.min(tSec, endSec), endSec));
-  } else if (!hasWaypoints && (action === "running" || action === "run_panic")) {
-    moveMode = "sprint";
+  } else if (!hasWaypoints && locoProf) {
+    if (!isStoryAction(action)) moveMode = locoProf.mode;
     const runPct = spec.flowsOut && durationFrames > 1 ? frame / (durationFrames - 1) : pct;
-    const elapsedSec = Math.max(0, (runPct - Math.max(0, runStartPct)) * sceneDurSec);
-    const fleeDir: -1 | 1 =
-      spec.facing === "left" ? -1
-        : spec.facing === "right" ? 1
-          : spec.flipX ? -1
-            : startX < 0 ? -1 : 1;
-    const speed = action === "run_panic" ? 3.2 : 2.5;
-    x = startX + fleeDir * speed * elapsedSec;
-    facing = fleeDir > 0 ? "right" : "left";
+    const startPct = Math.max(0, runStartPct);
+    const totalMoveSec = Math.max(0.25, (1 - startPct) * sceneDurSec);
+    const elapsedSec = Math.max(0, (runPct - startPct) * sceneDurSec);
+    const decelSec = spec.flowsOut ? 0 : Math.min(0.45, totalMoveSec * 0.22);
+    const maxDist = spec.flowsOut ? Infinity : locoProf.maxAutoTravel;
+    const rawTotalDist = trapezoidalDisplacement(totalMoveSec, totalMoveSec, locoProf.cruiseSpeed, locoProf.accelSec, decelSec).distance;
+    const speedScale = rawTotalDist > maxDist && rawTotalDist > 1e-4 ? maxDist / rawTotalDist : 1;
+    const disp = trapezoidalDisplacement(elapsedSec, totalMoveSec, locoProf.cruiseSpeed * speedScale, locoProf.accelSec, decelSec);
+    const [hx, hz] = facingHeadingXZ(spec.facing, spec.flipX, startX);
+    const hLen = Math.hypot(hx, hz) || 1;
+    x = Math.max(-58, Math.min(58, startX + (hx / hLen) * disp.distance));
+    z = Math.max(-58, Math.min(58, startZ + (hz / hLen) * disp.distance));
+    gait = Math.max(0.08, disp.speedRatio);
+    if (!spec.facing && !isStoryAction(action)) facing = yawToFacing(Math.atan2(hx, hz));
   }
 
   // Grounded locomotion cadence: walk, sprint, hop, swim, sit, climb, fall.
@@ -935,7 +1301,9 @@ function evaluateActor3dCore(
   let stridePhase = 0;
   if (moveMode === "walk") {
     stridePhase = clock * 5.2;
-    y = Math.abs(Math.sin(stridePhase)) * 0.06;
+    // The hips ride lowest when the legs are spread (contact) and highest as they pass, so a
+    // planted foot can always reach the floor (groundLocomotionLegs).
+    y = -(WALK_HIP_SETTLE + WALK_HIP_DIP * Math.abs(Math.sin(stridePhase)));
   } else if (moveMode === "sprint") {
     stridePhase = clock * 9.2;
     y = 0.5 * (1 - Math.cos(2 * stridePhase)) * 0.085;
@@ -956,8 +1324,10 @@ function evaluateActor3dCore(
     const u = clamp01(fallLocalT * 1.15);
     y = Math.max(0, 1.35 * (1 - u * u));
   }
+  // Starting or stopping: the bounce grows and settles with the stride.
+  if (gait < 1 && (moveMode === "walk" || moveMode === "sprint" || moveMode === "hop")) y *= gait;
 
-  return { x, y, z, moveMode, stridePhase, facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, headBlend, bodyBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt };
+  return { x, y, z, moveMode, stridePhase, ...(gait < 1 ? { gait } : {}), facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, headBlend, bodyBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt, mounted: Boolean(spec.mount) };
 }
 
 export const TURN_EASE_FRAMES = 6;
@@ -979,17 +1349,40 @@ const SNAPPY_EXPRESSIONS = new Set<ActorExpression>([
 
 /** Target turn for a facing/move: profile-leaning while walking sideways, three-quarter when standing sideways, 0 for front/back. */
 function turnTarget(st: Pick<Actor3dState, "facing" | "moveMode">): number {
-  if (st.facing === "front" || st.facing === "back") return 0;
-  const sign = st.facing === "right" ? 1 : -1;
+  const sign = facingHorizontalDir(st.facing);
+  if (sign === 0) return 0;
+  if (st.facing === "front-left" || st.facing === "front-right" || st.facing === "back-left" || st.facing === "back-right") {
+    return sign * 0.4;
+  }
   return sign * (st.moveMode === "walk" || st.moveMode === "sprint" || st.moveMode === "hop" ? 0.85 : 0.4);
 }
 
 /**
- * The view to draw a character from. Turning passes through the three-quarter view: the front for the first third of a
- * turn, three-quarter for the middle third, then the view the action calls for. Back views switch at once.
+ * The view to draw a character from.
+ * - Uses circularly smoothed `facingYaw` (when available) minus `cameraYaw` (when `facingMode !== "screen"`) so
+ *   both character turns and 3D camera orbits step smoothly through all 8 compass octants.
+ * - Preserves legacy 4-way synthetic callers that omit `facingYaw` and pass `turn` directly.
  */
-export function viewWhileTurning(st: Pick<Actor3dState, "facing" | "moveMode" | "action"> & { turn?: number }): CharacterProfileLayout {
-  const layout = resolveCharacterProfileLayout(st.facing, st.moveMode, st.action);
+export function viewWhileTurning(
+  st: Pick<Actor3dState, "facing" | "moveMode" | "action"> & { turn?: number; facingYaw?: number; mounted?: boolean },
+  cameraYaw = 0,
+  facingMode: "world" | "screen" = "world",
+): CharacterProfileLayout {
+  if (isMountedRider(st.action, st.mounted)) {
+    const view = facingMode === "screen" ? st.facing : resolveCameraRelativeFacing(st.facingYaw ?? st.facing, cameraYaw, facingMode);
+    return resolveCharacterProfileLayout(view, st.moveMode, st.action, true);
+  }
+  const hasCameraAngle = facingMode === "world" && Math.abs(wrapPi(cameraYaw)) > Math.PI / 8;
+  if (st.facingYaw !== undefined || hasCameraAngle) {
+    const worldYaw = st.facingYaw ?? facingToYaw(st.facing);
+    const relYaw = facingMode === "screen" ? worldYaw : wrapPi(worldYaw - cameraYaw);
+    const view = yawToFacing(relYaw);
+    // When an orbiting/angled camera places the character at a ~90° side angle, render true side profile even if standing.
+    const forceExactSide = hasCameraAngle && (view === "left" || view === "right");
+    return resolveCharacterProfileLayout(view, st.moveMode, st.action, Boolean(st.mounted), forceExactSide);
+  }
+  // Legacy synthetic-state path (no facingYaw, head-on camera).
+  const layout = resolveCharacterProfileLayout(st.facing, st.moveMode, st.action, Boolean(st.mounted));
   const threeQuarter = (facing: "left" | "right") => {
     const standing = resolveCharacterProfileLayout(facing, "stand", st.action);
     return standing.isThreeQuarter ? standing : resolveCharacterProfileLayout(facing, "stand", "standing");
@@ -997,7 +1390,8 @@ export function viewWhileTurning(st: Pick<Actor3dState, "facing" | "moveMode" | 
   const turn = st.turn ?? turnTarget(st);
   if (layout.isBack) return layout;
   if (layout.dir !== 0) {
-    const done = (turn * layout.dir) / Math.abs(turnTarget(st));
+    const targetMag = Math.abs(turnTarget(st));
+    const done = targetMag > 1e-6 ? (turn * layout.dir) / targetMag : 1;
     if (done >= 2 / 3) return layout;
     if (done >= 1 / 3) return threeQuarter(layout.dir === 1 ? "right" : "left");
   }
@@ -1014,12 +1408,36 @@ export function evaluateActor3d(
   fps: number,
 ): Actor3dState {
   const st = evaluateActor3dCore(spec, frame, durationFrames, fps);
-  // Box-filter the turn target over the last TURN_EASE_FRAMES frames: a linear ease, pure in frame.
+  // Box-filter the turn target AND circularly average world facing yaw over the last TURN_EASE_FRAMES frames:
+  // pure in frame, shortest-arc around 360°, deterministic clockwise tie-breaker on exact 180° flips.
   let sum = turnTarget(st);
+  const y0 = facingToYaw(st.facing);
+  let sumSin = Math.sin(y0);
+  let sumCos = Math.cos(y0);
+  let oldestYaw = y0;
   for (let k = 1; k < TURN_EASE_FRAMES; k++) {
-    sum += turnTarget(evaluateActor3dCore(spec, Math.max(0, frame - k), durationFrames, fps));
+    const prev = evaluateActor3dCore(spec, Math.max(0, frame - k), durationFrames, fps);
+    sum += turnTarget(prev);
+    const yk = facingToYaw(prev.facing);
+    sumSin += Math.sin(yk);
+    sumCos += Math.cos(yk);
+    if (k === TURN_EASE_FRAMES - 1) oldestYaw = yk;
   }
-  return { ...st, turn: sum / TURN_EASE_FRAMES };
+  let facingYaw: number;
+  // Exact 180° flip (e.g. front -> back): interpolate linearly clockwise through +PI/4, +PI/2, +3PI/4.
+  const delta180 = Math.abs(Math.abs(wrapPi(y0 - oldestYaw)) - Math.PI) < 1e-4;
+  if (delta180) {
+    let curCount = 0;
+    for (let k = 0; k < TURN_EASE_FRAMES; k++) {
+      const pk = evaluateActor3dCore(spec, Math.max(0, frame - k), durationFrames, fps);
+      if (pk.facing === st.facing) curCount++;
+    }
+    const frac = curCount / TURN_EASE_FRAMES;
+    facingYaw = wrapPi(oldestYaw + Math.PI * frac);
+  } else {
+    facingYaw = Math.hypot(sumSin, sumCos) < 1e-6 ? y0 : Math.atan2(sumSin, sumCos);
+  }
+  return { ...st, turn: sum / TURN_EASE_FRAMES, facingYaw };
 }
 
 type ActionPosture = {
@@ -1319,6 +1737,7 @@ function postureForAction(
   gestureEnergy = 1,
   habit: MicroHabitOffset = { weightShift: 0, headCock: 0, microNod: 0, handAdjustL: 0, handAdjustR: 0 },
   isDead = false,
+  weaponRight = false,
 ): ActionPosture {
   const pTime = tSec + personality.phaseOffset;
   const gScale = personality.energyScale * gestureEnergy;
@@ -1327,7 +1746,7 @@ function postureForAction(
   const d = reachDir;
   const actionElapsedSec = actionT;
 
-  const story = storyPose(action, actionElapsedSec, d);
+  const story = storyPose(action, actionElapsedSec, d, weaponRight);
   if (story) return { ...story, story };
 
   switch (action) {
@@ -1777,14 +2196,14 @@ function postureForAction(
       };
     }
     case "shake_panic": {
-      // High-frequency whole-body rattle/vibration (rattling train car, tremor, or comic panic).
-      const vib = Math.sin(tSec * 38);
+      // Subtle nervous shiver/tremor without exaggerated cartoon convulsion.
+      const vib = Math.sin(tSec * 16);
       return {
-        bodyOffsetY: vib * 0.035,
-        torsoTiltZ: vib * 0.09,
-        armL: -0.82 + vib * 0.08,
-        elbowL: -1.1,
-        armR: 0.82 - vib * 0.08,
+        bodyOffsetY: vib * 0.012,
+        torsoTiltZ: vib * 0.025,
+        armL: -0.78 + vib * 0.03,
+        elbowL: -1.05,
+        armR: 0.78 - vib * 0.03,
         elbowR: 1.1,
         headTilt: -vib * 0.08,
       };
@@ -2340,6 +2759,63 @@ function postureForAction(
         elbowR: -1.15 + bounce * 0.12,
         headTilt: 0.03 - bounce * 0.04,
       };
+    }
+    case "cavalry_charge": {
+      // Forward warhorse gallop lean: rein hand low forward, spear/sword arm thrusting forward in charge direction.
+      const bounce = Math.abs(Math.sin(pTime * 10.5));
+      const reach = d < 0 ? -1 : 1;
+      return {
+        bodyOffsetY: -0.1 + bounce * 0.06,
+        torsoTiltZ: (-0.2 + bounce * 0.05) * reach,
+        armL: reach > 0 ? 0.55 : -0.95,
+        elbowL: reach > 0 ? 0.55 : -0.35,
+        armR: reach > 0 ? 1.18 + bounce * 0.08 : -0.55,
+        elbowR: reach > 0 ? 0.25 : -0.55,
+        headTilt: 0.08 * reach,
+      };
+    }
+    case "mounted_archery":
+    case "draw_bow": {
+      // Archer at full draw: bow arm pushed out and raised for a volley's arc, string hand anchored at the cheek.
+      const isMounted = action === "mounted_archery";
+      const bounce = isMounted ? Math.abs(Math.sin(pTime * 9.2)) * 0.045 : 0;
+      const draw = smoothstep(clamp01(actionElapsedSec / 0.35));
+      const tremor = Math.sin(pTime * 22) * 0.015 * draw;
+      const reach = d < 0 ? -1 : 1;
+      // The bow stays in the right hand both ways (held weapons live there); the left hand draws the string.
+      return {
+        bodyOffsetY: (isMounted ? -0.1 : -0.03) + bounce,
+        torsoTiltZ: reach * (0.06 - draw * 0.04),
+        armL: 0.6 + draw * 0.6 + tremor,
+        elbowL: 1.45 + draw * 0.45,
+        armR: reach * (1.62 + draw * 0.23) + tremor,
+        elbowR: reach * 0.05,
+        headTilt: -0.05 * reach,
+      };
+    }
+    case "loose_arrow": {
+      // The release: from full draw the string hand flies back past the ear while the bow arm holds its follow-through.
+      const snap = smoothstep(clamp01(actionElapsedSec / 0.16));
+      const reach = d < 0 ? -1 : 1;
+      return reach > 0
+        ? {
+            bodyOffsetY: -0.02,
+            torsoTiltZ: 0.02 + snap * 0.05,
+            armL: 1.2 - snap * 1.9,
+            elbowL: 1.9 - snap * 1.15,
+            armR: 1.85 + snap * 0.08,
+            elbowR: 0.05,
+            headTilt: -0.04,
+          }
+        : {
+            bodyOffsetY: -0.02,
+            torsoTiltZ: -0.02 - snap * 0.05,
+            armL: 1.2 + snap * 0.4,
+            elbowL: 1.9 - snap * 0.9,
+            armR: -1.85 - snap * 0.08,
+            elbowR: -0.05,
+            headTilt: 0.04,
+          };
     }
     case "ride_moto": {
       // Realistic side-profile motorcycle riding posture: torso leaned forward into wind, BOTH arms extended forward in facing direction gripping handlebars, subtle engine vibration.
@@ -3062,14 +3538,18 @@ export function evaluateActorPose(
   const em = blendEmotionPhysics(emotionPhysics(state.prevExpression), emotionPhysics(state.expression), eb);
   const habit = microHabit(tSec, personality, context?.actorId);
 
-  const strideAmp = state.moveMode === "sprint" ? 0.62 : state.moveMode === "walk" ? 0.24 : state.moveMode === "hop" ? 0.2 : 0;
+  const gait = state.gait ?? 1;
+  const strideAmp = (state.moveMode === "sprint" ? 0.62 : state.moveMode === "walk" ? 0.24 : state.moveMode === "hop" ? 0.2 : 0) * gait;
   const strideSwing = state.moveMode === "stand" ? 0 : Math.sin(state.stridePhase) * strideAmp;
-  const travelDir: -1 | 1 = state.facing === "left" ? -1 : 1;
+  const travelDir: -1 | 1 = facingHorizontalDir(state.facing) === -1 ? -1 : 1;
 
   const prevElapsed = state.prevActionElapsedSec ?? tSec;
-  const facingDir: -1 | 1 = state.facing === "left" ? -1 : state.facing === "right" ? 1 : reachDir;
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) || isSideViewAction(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead");
-  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) || isSideViewAction(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead");
+  const hDir = facingHorizontalDir(state.facing);
+  const facingDir: -1 | 1 = hDir !== 0 ? hDir : reachDir;
+  // A weapon in the right hand swaps the arms of actions that hold something (cradle_baby_guard): the left arm holds.
+  const weaponRight = Boolean(context?.rightProp && context.rightProp !== "none");
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) || isSideViewAction(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead", weaponRight);
+  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) || isSideViewAction(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead", weaponRight);
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
@@ -3089,8 +3569,8 @@ export function evaluateActorPose(
     ? -0.022 * Math.sin(((absTurn - 0.15) / 0.65) * Math.PI)
     : 0;
   const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b) + emotionBounce + emphasisBodyPop + strideBobY + turnDipY;
-  // Natural grounded weight-shift & forward lean matching travel direction (left or right).
-  const sprintLean = state.moveMode === "sprint" ? -0.09 * travelDir : 0;
+  // Natural grounded weight-shift & athletic forward lean matching travel direction (left or right).
+  const sprintLean = state.moveMode === "sprint" ? -0.16 * travelDir : 0;
   const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
   const walkRock = isDancing ? 0 : state.moveMode === "walk" ? Math.cos(state.stridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(state.stridePhase) * 0.05 : 0;
   const rageFxAmp = state.fx === "rage_glow" ? 0.042 : 0;
@@ -3193,16 +3673,16 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     const storyLegs = storyPose(action, elapsed, reachDir)?.legs;
     let legLRot = strideSwing;
     let legRRot = -strideSwing;
-    // Smooth C∞ asymmetric knee bend: sprint folds smoothly through push-off/recovery and knee drive with no hard corner.
+    // Smooth C∞ asymmetric knee bend: sprint folds smoothly through push-off/recovery with high trailing heel-kick.
     let kneeLRot =
       state.moveMode === "sprint"
-        ? -travelDir * (0.18 + 0.68 * (0.5 - 0.5 * Math.cos(state.stridePhase - 0.55 * travelDir)))
+        ? -travelDir * gait * (0.22 + 0.78 * (0.5 - 0.5 * Math.cos(state.stridePhase - 0.55 * travelDir)))
         : state.moveMode === "walk"
           ? -travelDir * Math.max(0, travelDir * legLRot) * 0.85
           : -0.5 * legLRot;
     let kneeRRot =
       state.moveMode === "sprint"
-        ? -travelDir * (0.18 + 0.68 * (0.5 - 0.5 * Math.cos(state.stridePhase + Math.PI - 0.55 * travelDir)))
+        ? -travelDir * gait * (0.22 + 0.78 * (0.5 - 0.5 * Math.cos(state.stridePhase + Math.PI - 0.55 * travelDir)))
         : state.moveMode === "walk"
           ? -travelDir * Math.max(0, travelDir * legRRot) * 0.85
           : -0.5 * legRRot;
@@ -3278,7 +3758,8 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     } else if (storyLegs) {
       [legLRot, kneeLRot, legRRot, kneeRRot] = storyLegs;
     } else if (isKneeling(action)) {
-      const kDir: -1 | 1 = state.facing === "left" ? -1 : state.facing === "right" ? 1 : reachDir;
+      const khDir = facingHorizontalDir(state.facing);
+      const kDir: -1 | 1 = khDir !== 0 ? khDir : reachDir;
       const kl = kneelSideLegs(kDir, 1);
       legLRot = kl.legLRot;
       legRRot = kl.legRRot;
@@ -3384,15 +3865,18 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       legRRot = 0.28 + cl * 0.36;
       kneeLRot = -0.58;
       kneeRRot = -0.58;
-    } else if (action === "ride_mount") {
-      const bounce = Math.abs(Math.sin(tSec * 7.2)) * 0.08;
-      legLRot = 0.42 + bounce;
-      legRRot = -0.28 - bounce;
-      kneeLRot = -0.78;
-      kneeRRot = -0.78;
+    } else if (action === "ride_mount" || action === "cavalry_charge" || action === "mounted_archery") {
+      // Realistic seated-in-stirrups riding posture: thigh angled forward-down along horse's barrel,
+      // knee bent back-down so shin & boot hang cleanly in the stirrup.
+      const dir = facingHorizontalDir(state.facing) === -1 ? -1 : 1;
+      const bounce = Math.abs(Math.sin(tSec * (action === "cavalry_charge" ? 10.5 : 7.2))) * 0.06;
+      legLRot = (0.74 + bounce) * dir;
+      legRRot = (0.74 + bounce) * dir;
+      kneeLRot = (-0.98 - bounce * 0.4) * dir;
+      kneeRRot = (-0.98 - bounce * 0.4) * dir;
     } else if (action === "ride_moto") {
       // Realistic side-profile straddled motorcycle footpeg stance: near thigh forward-down, knee bent cleanly onto footpeg
-      const dir = state.facing === "left" ? -1 : 1;
+      const dir = facingHorizontalDir(state.facing) === -1 ? -1 : 1;
       const vib = Math.sin(tSec * 18) * 0.02;
       legLRot = 0.92 * dir + vib;
       legRRot = 0.92 * dir + vib;
@@ -3431,6 +3915,8 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   let legs = legsFor(state.action, state.expression, state.actionElapsedSec);
   if (eb < 1) legs = mixLegs(legsFor(state.action, state.prevExpression, state.actionElapsedSec), legs, eb);
   if (b !== 1) legs = mixLegs(legsFor(state.prevAction, state.prevExpression, prevElapsed), legs, b);
+  // Locomotion plants the feet on the floor with 2-bone IK (no foot skate, float or sink).
+  if (isUpright && !state.mounted) legs = groundLocomotionLegs(legs, state.moveMode, state.y, travelDir);
   const { legL: legLRot, kneeL: kneeLRot, legR: legRRot, kneeR: kneeRRot } = legs;
 
   // Dynamic camera-space arm-reach anti-collision clamp: keeps outstretched arms and held props
@@ -3440,7 +3926,11 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     state.action === "carry" || state.action === "carried" || state.action === "lying" || state.action === "sleeping" ||
     state.action === "arrest" || state.action === "shove" || state.action === "pat_shoulder" || state.action === "handshake" || state.action === "steal_grab" ||
     state.partnerDir !== undefined ||
-    Boolean(STORY_ACTIONS[state.action]?.contact);
+    Boolean(STORY_ACTIONS[state.action]?.contact) ||
+    // An archer's bow arm must reach out to aim; folding it to dodge a neighbour leaves them limp-armed.
+    state.action === "draw_bow" || state.action === "loose_arrow" || state.action === "mounted_archery" ||
+    // Likewise the weapon arm guarding a cradled baby.
+    state.action === "cradle_baby_guard";
   if (clearance && !isContactAction) {
     const UPPER_LEN = 0.34;
     const LOWER_LEN = 0.38;
@@ -3474,6 +3964,33 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
         const foreR = armRRot + elbowRRot;
         if (foreR > maxAngle) elbowRRot = maxAngle - armRRot;
       }
+    }
+  }
+
+  // Authored arm performance: eased key-pose segments, then timed 2-bone IK hand reaches, kept
+  // inside the anatomical joint envelope. Runs after the neighbour clamp: like handshake or
+  // hand_over, an authored offer/receive/reach is meant to reach the other person.
+  let armInkMixL = 0;
+  let armInkMixR = 0;
+  const scenePct = context?.scenePct;
+  if (scenePct !== undefined && isUpright) {
+    const segs = context?.motionSegments;
+    if (segs?.length) {
+      const l = sampleActionSegments(segs, scenePct, "left", [armLRot, elbowLRot]);
+      if (l) {
+        [armLRot, elbowLRot] = clampArmEnvelope(l[0], l[1], DEFAULT_ARM_ENVELOPE, "left");
+        armInkMixL = autoInkMix(segs, "left", armLRot);
+      }
+      const r = sampleActionSegments(segs, scenePct, "right", [armRRot, elbowRRot]);
+      if (r) {
+        [armRRot, elbowRRot] = clampArmEnvelope(r[0], r[1], DEFAULT_ARM_ENVELOPE, "right");
+        armInkMixR = autoInkMix(segs, "right", armRRot);
+      }
+    }
+    const targets = context?.handTargets;
+    if (targets?.length) {
+      [armLRot, elbowLRot] = applyHandTargets(targets, scenePct, "left", [armLRot, elbowLRot], reachDir);
+      [armRRot, elbowRRot] = applyHandTargets(targets, scenePct, "right", [armRRot, elbowRRot], reachDir);
     }
   }
 
@@ -3734,6 +4251,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   }
   const canKneeDip =
     isUpright &&
+    !state.mounted &&
     !isSeatedAction(state.action) &&
     !isKneeling(state.action) &&
     !isDancing &&
@@ -3742,6 +4260,8 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     state.action !== "swim_stroke" &&
     state.action !== "climb_ladder" &&
     state.action !== "ride_mount" &&
+    state.action !== "cavalry_charge" &&
+    state.action !== "mounted_archery" &&
     state.action !== "ride_moto" &&
     state.action !== "beg_plead" &&
     state.action !== "faint" &&
@@ -3750,7 +4270,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   // Exact 2-bone symmetric knee-bend IK for equal 0.42 upper/lower leg lengths:
   // keeps feet locked to the floor while hips dip smoothly by dipY = 0.84 * (1 - cos(theta)).
   const dipY = 0.84 * (1 - Math.cos(kneeDipTheta));
-  const dipDir = state.facing === "left" ? -1 : 1;
+  const dipDir = facingHorizontalDir(state.facing) === -1 ? -1 : 1;
   const clampedPop = Math.max(-0.6, Math.min(1.0, accentPop));
   const clampedHeadPop = Math.max(-0.6, Math.min(1.0, headAccentPop));
   const finalShoulderLift = Math.max(-0.06, Math.min(0.11, shoulderLift + clampedPop * 0.034));
@@ -3768,7 +4288,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       ? state.stridePhase - 5.2 * lagDt
       : state.stridePhase - 4.8 * lagDt;
   const prevStrideSwing = state.moveMode === "stand" ? 0 : Math.sin(prevStridePhase) * strideAmp;
-  const prevPosture = postureForAction(state.action, prevTSec, prevStrideSwing, reachDir, prevActionElapsed, travelDir, personality, em.gestureEnergy, habit);
+  const prevPosture = postureForAction(state.action, prevTSec, prevStrideSwing, reachDir, prevActionElapsed, travelDir, personality, em.gestureEnergy, habit, false, weaponRight);
   const prevWalkRock = state.moveMode === "walk" ? Math.cos(prevStridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(prevStridePhase) * 0.05 : 0;
   const prevHeadTotal = prevPosture.torsoTiltZ + prevWalkRock + prevPosture.headTilt;
   const currHeadTotal = pCurr.torsoTiltZ + walkRock + pCurr.headTilt;
@@ -3801,23 +4321,43 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     : 0;
   const effectiveTurn = Math.max(-1, Math.min(1, state.turn + danceTurnOffset));
 
-  const hands = storyHands(state.action, reachDir);
+  const hands = storyHands(state.action, reachDir, weaponRight);
   const rightShape = (action: ActorAction): HandShape =>
-    storyHands(action, reachDir)?.right ??
+    storyHands(action, reachDir, weaponRight)?.right ??
     (action === "thumbs_up" || action === "thumbs_down" ? action : HAND_POINT.has(action) ? "point" : HAND_OPEN.has(action) ? "open" : "fist");
   // Fingers on their way from the last action's hand shapes.
   const step = state.prevAction === state.action ? HAND_STEPS : handStep(state.actionElapsedSec);
   const handsFrom = step < HAND_STEPS
-    ? { left: evaluateHandState(state.prevAction, "left", 0, storyHands(state.prevAction, reachDir)?.left).shape, right: rightShape(state.prevAction), step }
+    ? { left: evaluateHandState(state.prevAction, "left", 0, storyHands(state.prevAction, reachDir, weaponRight)?.left).shape, right: rightShape(state.prevAction), step }
     : undefined;
 
   const wristLagL = Math.max(-0.18, Math.min(0.18, ((prevPosture.armL + prevPosture.elbowL) - (pCurr.armL + pCurr.elbowL)) * 0.24));
   const wristLagR = Math.max(-0.18, Math.min(0.18, ((prevPosture.armR + prevPosture.elbowR) - (pCurr.armR + pCurr.elbowR)) * 0.24));
 
-  const isStriding = isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint");
+  const mountedNow = isMountedRider(state.action, state.mounted);
+  const isStriding = !mountedNow && isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint");
   const shoePitchAmp = state.moveMode === "sprint" ? 0.28 : 0.2;
-  const shoeLRotZ = isStriding ? Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
-  const shoeRRotZ = isStriding ? -Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
+  let shoeLRotZ = isStriding ? Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
+  let shoeRRotZ = isStriding ? -Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
+
+  let finalLegLRot = legLRot + kneeDipTheta * dipDir;
+  let finalLegRRot = legRRot + kneeDipTheta * dipDir;
+  let finalKneeLRot = kneeLRot - 2 * kneeDipTheta * dipDir;
+  let finalKneeRRot = kneeRRot - 2 * kneeDipTheta * dipDir;
+
+  if (mountedNow) {
+    // Permanent mounted-rider leg lock: regardless of upper-body action (sword_swing, draw_bow, pointing, shouting)
+    // or gallop moveMode, the rider's legs always stay seated astride in stirrup posture along the horse's flank.
+    const dir = facingHorizontalDir(state.facing) === -1 ? -1 : 1;
+    const rideFreq = state.moveMode === "sprint" || state.action === "cavalry_charge" ? 10.5 : 7.2;
+    const bounce = Math.abs(Math.sin(tSec * rideFreq)) * 0.05;
+    finalLegLRot = (0.72 + bounce) * dir;
+    finalLegRRot = (0.72 + bounce) * dir;
+    finalKneeLRot = (-1.02 - bounce * 0.35) * dir;
+    finalKneeRRot = (-1.02 - bounce * 0.35) * dir;
+    shoeLRotZ = -0.14 * dir;
+    shoeRRotZ = -0.14 * dir;
+  }
 
   return {
     bodyOffsetY: bodyOffsetY - dipY,
@@ -3833,10 +4373,10 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     elbowRRot,
     headTiltZ: finalHeadTiltZ,
     headShakeX,
-    legLRot: legLRot + kneeDipTheta * dipDir,
-    kneeLRot: kneeLRot - 2 * kneeDipTheta * dipDir,
-    legRRot: legRRot + kneeDipTheta * dipDir,
-    kneeRRot: kneeRRot - 2 * kneeDipTheta * dipDir,
+    legLRot: finalLegLRot,
+    kneeLRot: finalKneeLRot,
+    legRRot: finalLegRRot,
+    kneeRRot: finalKneeRRot,
     breathScaleY,
     browTilt,
     browLiftY: browLiftY + (isUpright && talking && emphasisPulse > 0 ? emphasisPulse * 0.016 : 0),
@@ -3861,6 +4401,8 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     squashY,
     headLagRot,
     bodyLagY,
+    armInkMixL,
+    armInkMixR,
     turn: effectiveTurn,
     handR: rightShape(state.action),
     ...(handsFrom ? { handsFrom } : {}),
@@ -3930,6 +4472,49 @@ export function gazeOffset(
   return { x: clamp(dx * 0.015 + sx, GAZE_MAX_X), y: clamp(dy * 0.01 + sy, GAZE_MAX_Y) };
 }
 
+export type EyeGlanceSpec = {
+  direction?: "left" | "right" | "up" | "down" | "target";
+  targetPos?: readonly [number, number, number];
+  atPct?: number;
+  durationSec?: number;
+};
+
+/**
+ * Deterministic close-up eye-glance micro-acting offset (clamped inside sclera bounds).
+ * Smoothly ramps in (20%), holds (60%), and ramps out (20%) with zero head drift.
+ */
+export function eyeGlanceOffset(
+  glance: EyeGlanceSpec | undefined,
+  actorPos: readonly [number, number, number],
+  yaw: number,
+  frame: number,
+  durationFrames: number,
+  fps: number,
+): { x: number; y: number } {
+  if (!glance) return { x: 0, y: 0 };
+  const startF = (glance.atPct ?? 0.25) * Math.max(1, durationFrames - 1);
+  const durF = Math.max(3, (glance.durationSec ?? 0.9) * Math.max(1, fps));
+  const u = (frame - startF) / durF;
+  if (u <= 0 || u >= 1) return { x: 0, y: 0 };
+  const env = u < 0.2 ? smoothstep(u / 0.2) : u > 0.8 ? smoothstep((1 - u) / 0.2) : 1;
+  let tx = 0;
+  let ty = 0;
+  const dir = glance.direction ?? "right";
+  if (dir === "left") tx = -GAZE_MAX_X * 0.9;
+  else if (dir === "right") tx = GAZE_MAX_X * 0.9;
+  else if (dir === "up") ty = GAZE_MAX_Y * 0.9;
+  else if (dir === "down") ty = -GAZE_MAX_Y * 0.9;
+  else if (dir === "target" && glance.targetPos) {
+    const dx = glance.targetPos[0] - actorPos[0];
+    const dz = glance.targetPos[2] - actorPos[2];
+    const localX = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    const localY = glance.targetPos[1] - (actorPos[1] + EYE_HEIGHT_2D);
+    tx = Math.max(-GAZE_MAX_X, Math.min(GAZE_MAX_X, localX * 0.018));
+    ty = Math.max(-GAZE_MAX_Y, Math.min(GAZE_MAX_Y, localY * 0.012));
+  }
+  return { x: tx * env, y: ty * env };
+}
+
 /** Eye height of a standing 2D character rig (hips 0.92 + head 1.1 + eyes 0.46). */
 export const EYE_HEIGHT_2D = 2.48;
 
@@ -3969,17 +4554,25 @@ export function gazeTarget(
 }
 
 export type Build = NonNullable<CharacterSpec["build"]>;
-export type BodyProportions = { height: number; torsoW: number; headScale: number; eyeSpacing: number };
+/** `height` stretches the body vertically; `size` scales the whole figure evenly from the feet (children). */
+export type BodyProportions = { height: number; torsoW: number; headScale: number; eyeSpacing: number; size: number };
 
 const BUILDS: Record<Build, BodyProportions> = {
-  slim: { height: 1.0, torsoW: 0.76, headScale: 0.78, eyeSpacing: 0.16 },
-  average: { height: 1.0, torsoW: 0.88, headScale: 0.78, eyeSpacing: 0.16 },
-  stocky: { height: 0.96, torsoW: 1.04, headScale: 0.80, eyeSpacing: 0.17 },
-  tall: { height: 1.1, torsoW: 0.84, headScale: 0.76, eyeSpacing: 0.16 },
-  short: { height: 0.88, torsoW: 0.9, headScale: 0.81, eyeSpacing: 0.15 },
+  slim: { height: 1.0, torsoW: 0.76, headScale: 0.78, eyeSpacing: 0.16, size: 1 },
+  average: { height: 1.0, torsoW: 0.88, headScale: 0.78, eyeSpacing: 0.16, size: 1 },
+  stocky: { height: 0.96, torsoW: 1.04, headScale: 0.80, eyeSpacing: 0.17, size: 1 },
+  tall: { height: 1.1, torsoW: 0.84, headScale: 0.76, eyeSpacing: 0.16, size: 1 },
+  short: { height: 0.88, torsoW: 0.9, headScale: 0.81, eyeSpacing: 0.15, size: 1 },
+  // A child: about two-thirds adult height overall, with a head ~20% larger for its body and a slimmer torso.
+  child: { height: 0.94, torsoW: 0.82, headScale: 0.95, eyeSpacing: 0.17, size: 0.66 },
 };
 
 /** Body proportions for a build; with no build, average plus deterministic per-key jitter. */
+/** Overall standing height multiplier (vertical stretch × uniform size), for cameras and head placement. */
+export function bodyHeightScale(b: BodyProportions): number {
+  return b.height * b.size;
+}
+
 export function bodyProportions(build: Build | undefined, key: string): BodyProportions {
   if (build) return { ...BUILDS[build] };
   const j = (salt: string) => (blinkOffset(`${key}:${salt}`) / 89) * 2 - 1; // −1..1
@@ -3989,6 +4582,7 @@ export function bodyProportions(build: Build | undefined, key: string): BodyProp
     torsoW: avg.torsoW + 0.05 * j("w"),
     headScale: avg.headScale,
     eyeSpacing: avg.eyeSpacing + 0.012 * j("e"),
+    size: 1,
   };
 }
 
@@ -4052,7 +4646,7 @@ export function lyingBodyLayout(opts: {
   const lying = clamp01(opts.lying ?? 1);
   const bodyHeight = opts.bodyHeight ?? 1;
   const surfaceY = opts.surfaceY ?? 0;
-  const mirrorX: -1 | 1 = opts.facing === "left" ? -1 : 1;
+  const mirrorX: -1 | 1 = facingHorizontalDir(opts.facing) === -1 ? -1 : 1;
   return {
     rotZ: (Math.PI / 2) * lying,
     mirrorX,
@@ -4089,8 +4683,8 @@ export function headPoint(
   surfaceY = 0,
   bodyHeight = 1,
 ): [number, number, number] {
-  const dir = state.facing === "left" ? -1 : 1;
-  const lyingMirror: -1 | 1 = state.facing === "left" ? -1 : 1;
+  const dir = facingHorizontalDir(state.facing) === -1 ? -1 : 1;
+  const lyingMirror: -1 | 1 = facingHorizontalDir(state.facing) === -1 ? -1 : 1;
   const dx = blendHead(state, (action, elapsed) => {
     if (action === "carried") return HORIZONTAL_HEAD_DX;
     if (action === "lying" || action === "sleeping") return -lyingMirror * LYING_HEAD_DX * bodyHeight;

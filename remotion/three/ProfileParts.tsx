@@ -193,6 +193,37 @@ export function sideHat(style: string, color: string, trim: string, crest: strin
           <Flat2DPart w={0.86} h={0.04} r={0.015} color={trim} outline={false} position={[-0.04, 0.78, 0.01]} rotationZ={0.04} />
         </>
       );
+    case "helmet":
+      return (
+        <>
+          <Smooth points={SIDE_HATS.neckGuard} color={color} z={-0.01} />
+          <Smooth points={SIDE_HATS.capDome} color={color} z={0.004} />
+          <Flat2DPart w={0.86} h={0.05} r={0.02} color={trim} outline={false} castShadow={false} position={[0.02, 0.75, 0.01]} />
+          <Flat2DPart w={0.22} h={0.04} r={0.02} color="#F8FAFC" outline={false} castShadow={false} position={[0.08, 0.96, 0.01]} rotationZ={-0.22} />
+        </>
+      );
+    case "chinese-general-helmet":
+      return (
+        <>
+          {/* Flowing white/colored horsehair plume sweeping back from the crown finial */}
+          <Flat2DPart w={0.46} h={0.24} r={0.12} color={crest} position={[-0.32, 1.12, -0.024]} rotationZ={0.34} />
+          <Flat2DPart w={0.32} h={0.62} r={0.14} color={crest} position={[-0.56, 0.78, -0.028]} rotationZ={0.24} />
+          {/* Flared lamellar neck-guard sweeping down the back of the head (face stays 100% unobstructed) */}
+          <Smooth points={SIDE_HATS.neckGuard} color={color} z={-0.012} />
+          <Flat2DPart w={0.32} h={0.04} r={0.015} color={trim} outline={false} castShadow={false} position={[-0.38, 0.34, -0.006]} rotationZ={0.14} />
+          {/* Engraved silver-steel dome & top golden finial spire */}
+          <Smooth points={SIDE_HATS.capDome} color={color} z={0.004} />
+          <Flat2DPart w={0.15} h={0.2} r={0.05} color={trim} position={[-0.02, 1.12, 0.006]} />
+          {/* Near-side cheek/ear guard sitting cleanly behind the jawline (never over eyes/nose/mouth) */}
+          <Flat2DPart w={0.22} h={0.38} r={0.06} color={color} position={[-0.14, 0.54, 0.009]} rotationZ={-0.12} />
+          <Flat2DPart w={0.18} h={0.035} r={0.015} color={trim} outline={false} castShadow={false} position={[-0.16, 0.37, 0.013]} rotationZ={-0.12} />
+          {/* Forward-sweeping winged brow-crest & gold brow band + front medallion */}
+          <Flat2DPart w={0.16} h={0.46} r={0.04} color={color} position={[0.3, 1.04, 0.012]} rotationZ={-0.28} />
+          <Flat2DPart w={0.06} h={0.38} r={0.02} color={trim} outline={false} castShadow={false} position={[0.31, 1.04, 0.016]} rotationZ={-0.28} />
+          <Flat2DPart w={0.84} h={0.075} r={0.03} color={trim} position={[0.04, 0.77, 0.014]} />
+          <Flat2DPart w={0.14} h={0.16} r={0.05} color={trim} position={[0.38, 0.87, 0.018]} />
+        </>
+      );
     default:
       return null;
   }

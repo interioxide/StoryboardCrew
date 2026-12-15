@@ -335,3 +335,40 @@ export function cameraRelativeRimPos(
   const rz = fx * sin + fz * cos;
   return [lookAt[0] + rx * distance, elevation, lookAt[2] + rz * distance];
 }
+
+export type LightingWaveSpec = {
+  toMood: Scene3dSpec["lighting"];
+  origin?: readonly [number, number, number];
+  atPct?: number;
+  durationSec?: number;
+};
+
+export type LightingWaveState = {
+  active: boolean;
+  progress: number;
+  ringRadius: number;
+  ringOpacity: number;
+};
+
+/**
+ * Deterministic scene-level radial lighting wave progress and expanding illumination ring parameters.
+ * Computed purely from frame number so frames can render in any order.
+ */
+export function lightingWaveProgress(
+  wave: LightingWaveSpec | undefined,
+  frame: number,
+  durationFrames: number,
+  fps: number,
+): LightingWaveState {
+  if (!wave) return { active: false, progress: 0, ringRadius: 0, ringOpacity: 0 };
+  const startFrame = (wave.atPct ?? 0.25) * Math.max(1, durationFrames - 1);
+  const durFrames = Math.max(2, (wave.durationSec ?? 1.2) * Math.max(1, fps));
+  const raw = (frame - startFrame) / durFrames;
+  if (raw <= 0) return { active: false, progress: 0, ringRadius: 0, ringOpacity: 0 };
+  const u = Math.min(1, raw);
+  const progress = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+  const active = u > 0 && u < 1;
+  const ringRadius = 0.6 + progress * 16;
+  const ringOpacity = active ? Math.sin(u * Math.PI) * 0.42 : 0;
+  return { active, progress, ringRadius, ringOpacity };
+}

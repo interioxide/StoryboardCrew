@@ -102,6 +102,22 @@ const PROP_MIN_ERA: Partial<Record<Prop3dSpec["type"], SceneEra>> = {
   trophy: "early-modern",
 };
 
+/** Earliest era in which a cataloged 3D GLB model prop is historically accurate. */
+const MODEL_MIN_ERA: Record<string, SceneEra> = {
+  cellphone: "modern",
+  "modern-laptop": "vintage",
+  "kitchen-fridge": "vintage",
+  "sedan-car": "vintage",
+  "modern-house": "vintage",
+  "cruise-ship": "vintage",
+  "container-ship": "vintage",
+  battleship: "vintage",
+  yacht: "vintage",
+  "modern-rifle": "vintage",
+  pistol: "vintage",
+  "old-rifle": "early-modern",
+};
+
 /** Earliest era in which a set-dressing item is historically accurate. */
 const DRESSING_MIN_ERA: Partial<Record<DressingKind, SceneEra>> = {
   tv: "vintage",
@@ -399,6 +415,21 @@ export function checkEraAndTime(source: ScriptJson): string[] {
         if (cr.props === "phones" && rank < ERA_RANK.modern) {
           errs.push(`scene ${s.id}: scene3d.crowd props "phones" is anachronistic for "${activeEra}" era (use "none", "auto", "signs", "flags", "umbrellas", or "torches")`);
         }
+        const w = cr.wardrobe;
+        if (w) {
+          if (w.gear === "phone" && rank < ERA_RANK.modern) {
+            errs.push(`scene ${s.id}: scene3d.crowd wardrobe gear "phone" is anachronistic for "${activeEra}" era`);
+          }
+          if (w.gear === "rifle" && rank < ERA_RANK["vintage"]) {
+            errs.push(`scene ${s.id}: scene3d.crowd wardrobe gear "rifle" is anachronistic for "${activeEra}" era`);
+          }
+          if (w.gear === "musket" && rank < ERA_RANK["renaissance"]) {
+            errs.push(`scene ${s.id}: scene3d.crowd wardrobe gear "musket" is anachronistic for "${activeEra}" era`);
+          }
+          if (w.headwear === "helmet-modern" && rank < ERA_RANK["vintage"]) {
+            errs.push(`scene ${s.id}: scene3d.crowd wardrobe headwear "helmet-modern" is anachronistic for "${activeEra}" era`);
+          }
+        }
       }
 
       // 2. Props & historical flags check
@@ -406,6 +437,12 @@ export function checkEraAndTime(source: ScriptJson): string[] {
         const minProp = PROP_MIN_ERA[p.type];
         if (minProp && rank < ERA_RANK[minProp]) {
           errs.push(`scene ${s.id}: scene3d prop "${p.type}" is anachronistic for "${activeEra}" era (requires "${minProp}" or later)`);
+        }
+        if (p.type === "model" && p.model) {
+          const minModel = MODEL_MIN_ERA[p.model];
+          if (minModel && rank < ERA_RANK[minModel]) {
+            errs.push(`scene ${s.id}: scene3d model "${p.model}" is anachronistic for "${activeEra}" era (requires "${minModel}" or later)`);
+          }
         }
         if (p.type === "desk" && p.hasComputer && rank < ERA_RANK["vintage"]) {
           errs.push(`scene ${s.id}: desk prop with hasComputer: true is anachronistic for "${activeEra}" era (omit hasComputer or set false before "vintage")`);
@@ -508,6 +545,16 @@ export function checkEraAndTime(source: ScriptJson): string[] {
               errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" appearance.offhand "${ap.offhand.style}" is anachronistic for "${activeEra}" era`);
             }
           }
+        }
+      }
+      const PROJ_MIN_ERA: Record<string, SceneEra> = {
+        bullet: "early-modern",
+        cannonball: "medieval",
+      };
+      for (const proj of s3.projectiles ?? []) {
+        const minEra = PROJ_MIN_ERA[proj.kind];
+        if (minEra && rank < ERA_RANK[minEra]) {
+          errs.push(`scene ${s.id}: projectile "${proj.kind}" is anachronistic for "${activeEra}" era (requires "${minEra}"+)`);
         }
       }
     }

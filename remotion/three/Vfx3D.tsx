@@ -6,7 +6,7 @@ import { FLAME_TONGUE_PROFILE, smokePuffOpacity, SPARK_STREAK_PROFILE, TEARDROP_
 import { musicalNoteTexture } from "./FaceFx3D";
 import { toonGradient } from "./toon";
 
-const SUSTAINED_KINDS = new Set<Vfx3dSpec["kind"]>(["fire", "smoke", "confetti", "musical-notes"]);
+const SUSTAINED_KINDS = new Set<Vfx3dSpec["kind"]>(["fire", "smoke", "confetti", "musical-notes", "dust-cloud", "ember-haze"]);
 const SUSTAINED_MOTIONS = new Set<NonNullable<Vfx3dSpec["motion"]>>(["rise", "fall", "swirl", "stream"]);
 
 function defaultDurationPct(spec: Vfx3dSpec): number {
@@ -803,6 +803,84 @@ const SingleVfx3D: React.FC<{
                     );
                   })}
                 </group>
+              );
+            })}
+          </group>
+        );
+      })()}
+
+      {spec.kind === "dust-cloud" && (() => {
+        const dustCol = col ?? "#B89B72";
+        const shadowCol = spec.secondaryColor ?? "#8C7250";
+        const spread = spec.spread ?? 2.2;
+        const lobes = 10;
+        return (
+          <group>
+            {Array.from({ length: lobes }, (_, i) => {
+              const phase = (localP * 1.45 + i / lobes) % 1;
+              const angle = (i / lobes) * Math.PI * 2 + index * 0.7;
+              const dist = (0.25 + phase * 0.95) * spread * (0.65 + (i % 3) * 0.18);
+              const px = Math.cos(angle) * dist + phase * 0.6;
+              const pz = Math.sin(angle) * dist * 0.55;
+              const py = 0.16 + phase * 1.15;
+              const rad = (0.34 + phase * 0.62) * (0.85 + (i % 2) * 0.25);
+              const op = Math.sin(phase * Math.PI) * 0.44 * fade;
+              return (
+                <mesh key={`dust-${i}`} position={[px, py, pz]}>
+                  <sphereGeometry args={[rad, 10, 8]} />
+                  <meshToonMaterial
+                    gradientMap={toonGradient(3)}
+                    color={i % 3 === 0 ? shadowCol : dustCol}
+                    transparent
+                    opacity={op}
+                    depthWrite={false}
+                  />
+                </mesh>
+              );
+            })}
+          </group>
+        );
+      })()}
+
+      {spec.kind === "ember-haze" && (() => {
+        const emberCol = col ?? "#F97316";
+        const brightCol = spec.secondaryColor ?? "#FDE68A";
+        const spread = spec.spread ?? 3.6;
+        const streakGeo = getStreakGeo();
+        const embers = 14;
+        const hazes = 5;
+        return (
+          <group>
+            {Array.from({ length: hazes }, (_, i) => {
+              const phase = (localP * 0.65 + i / hazes) % 1;
+              const hx = (i - (hazes - 1) / 2) * (spread * 0.42) + Math.sin(phase * Math.PI * 2 + i) * 0.55;
+              const hy = 0.75 + phase * 1.5;
+              const hz = ((i % 2) - 0.5) * 1.4;
+              const op = Math.sin(phase * Math.PI) * 0.18 * fade;
+              return (
+                <mesh key={`haze-${i}`} position={[hx, hy, hz]} scale={[1.8, 0.7, 1.1]}>
+                  <sphereGeometry args={[0.95, 10, 8]} />
+                  <meshBasicMaterial color="#7C5E44" transparent opacity={op} depthWrite={false} />
+                </mesh>
+              );
+            })}
+            {Array.from({ length: embers }, (_, i) => {
+              const phase = (localP * 1.35 + (i * 0.37) % 1) % 1;
+              const seed = i * 2.13 + index * 1.1;
+              const ex = Math.sin(seed) * spread * 0.75 + phase * 1.2;
+              const ey = 0.25 + phase * 3.4;
+              const ez = Math.cos(seed * 1.3) * spread * 0.45;
+              const op = Math.sin(phase * Math.PI) * 0.92 * fade;
+              return (
+                <mesh
+                  key={`emb-${i}`}
+                  geometry={streakGeo}
+                  position={[ex, ey, ez]}
+                  rotation={[0, 0, -0.35 + Math.sin(seed) * 0.2]}
+                  scale={[0.38, 0.65, 0.38]}
+                >
+                  <meshBasicMaterial color={i % 3 === 0 ? brightCol : emberCol} transparent opacity={op} depthWrite={false} />
+                </mesh>
               );
             })}
           </group>

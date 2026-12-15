@@ -1,5 +1,6 @@
 import type { DressingItemSpec, Prop3dSpec, Scene3dSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
 import { VEHICLE_SCALE_TABLE } from "./vehicleScale.ts";
+import { isWalkableDeckPart } from "./worldPlacement.ts";
 
 /** Oriented 2D bounding box in the XZ ground plane. */
 export interface ObstacleOBB {
@@ -129,6 +130,8 @@ function addSetPieceObstacles(piece: SetPieceSpec, out: ObstacleOBB[]): void {
   for (const part of piece.parts) {
     // Skip transparent water/glass sheets, thin wires, or flat floor decals
     if (part.material === "water") continue;
+    // A pier/deck/raft slab is ground to stand on (deck zones lift people onto it), not a wall to push them off.
+    if (isWalkableDeckPart(piece, part)) continue;
     const [w, h, d] = part.size;
     if (h * sc < 0.08 || Math.max(w, d) * sc < 0.14) continue;
     // Skip overhead roofs/canopies/bulbs well above character head height

@@ -14,26 +14,30 @@ In side profile, upper garments and collars (`blazer`, `coat`, `uniform-jacket`,
 - **THEN** only the leading chest lapel and collar edge render along the front torso contour without a doubled rear lapel
 
 ### Requirement: Back-view upper clothing, outerwear, and accessories
-In `back` view, upper garments, outerwear, and accessories MUST render authentic rear details instead of disappearing into a blank torso: draped hood for `hoodie`, center-back seam/vent for `blazer`/`coat`, rear obi bow for `kimono`/`hanfu`, crossed back straps/tie for `apron`, diagonal rear wrap for `sash`/`bandolier`, rear wrap/tail for `scarf`, crossbody strap for `satchel`, shoulder pads for `epaulettes`, and sculpted butterfly sleeves for `filipiniana`.
+In `back` and `back-three-quarter` (`back-left`/`back-right`) views, upper garments, outerwear, and accessories MUST render authentic rear details instead of a blank torso: draped `hoodie` hood, center-back `blazer`/`coat` vent, `kimono`/`hanfu` obi bow, `apron` back straps, `sash`/`bandolier` rear wrap, `scarf` tail, `satchel` crossbody strap, `epaulettes` pads, and `filipiniana` butterfly sleeves, shifted toward the turned spine in `back-three-quarter`.
 
 #### Scenario: Character turning to back view retains garment identity
 - **WHEN** a character wearing a `hoodie`, `kimono`, `blazer`, `filipiniana`, `apron`, `scarf`, or `satchel` renders in `back` view
 - **THEN** the rear garment features (hood, obi bow, center-back vent, butterfly sleeves, straps, scarf wrap, or epaulettes) render cleanly on the back torso
 
+#### Scenario: Character in back-three-quarter view shows turned rear garment details
+- **WHEN** a character wearing a `hoodie`, `kimono`, `blazer`, `apron`, `scarf`, or `satchel` renders in `back-left` or `back-right` view
+- **THEN** the rear garment features render on the narrowed three-quarter back torso without leaking front lapels or chest buttons
+
 ### Requirement: Profile-aware lower clothing silhouettes and rear details
-Lower garments (`skirt`, `hakama`, `robe-skirt`, `sarong`, `shorts`, `breeches`, `trousers`, `bahag`) MUST scale width to match turned torso depth in `three-quarter` and `side` views, flare subtly with walking stride, replace front fly seams with rear seams/pockets in `back` view, and render the rear hanging flap of `bahag` in `side` and `back` views.
+Lower garments (`skirt`, `hakama`, `robe-skirt`, `sarong`, `shorts`, `breeches`, `trousers`, `bahag`) MUST scale width to match turned torso depth in `three-quarter`, `back-three-quarter`, and `side` views, flare subtly with walking stride, replace front fly seams with rear seams/pockets in `back` and `back-three-quarter` views, and render the rear hanging flap of `bahag` in `side`, `back-three-quarter`, and `back` views.
 
 #### Scenario: Walking sideways in a skirt or hakama stays proportional
 - **WHEN** a character wearing a `skirt`, `hakama`, or `robe-skirt` walks in `left` or `right` side profile
 - **THEN** the lower garment narrows to match side torso depth and flares slightly with stride rather than protruding at full front width
 
 #### Scenario: Back view trousers and bahag show rear construction
-- **WHEN** a character wearing `trousers`, `shorts`, or `bahag` renders in `back` view
+- **WHEN** a character wearing `trousers`, `shorts`, or `bahag` renders in `back` or `back-three-quarter` view
 - **THEN** trousers and shorts show rear pockets or center-back seam instead of a front fly, and `bahag` renders its rear hanging flap
 
 ### Requirement: Profile-accurate belts and curved accessories
-Belts MUST narrow their buckle to an edge-on profile in `side` view and omit the front buckle in `back` view; `necklace`/`pendant`/`rosary`/`medallion` MUST drape as a curved chain around the neck, and `satchel` MUST connect to the shoulder via a crossbody strap.
+Belts MUST narrow their buckle to an edge-on profile in `side` view and omit the front buckle in `back` and `back-three-quarter` views; `necklace`/`pendant`/`rosary`/`medallion` MUST drape as a curved chain around the neck, and `satchel` MUST connect to the shoulder via a crossbody strap.
 
 #### Scenario: Belt buckle and satchel adapt to profile view
-- **WHEN** a character wearing a belt and `satchel` renders in `front`, `side`, and `back` views
-- **THEN** the belt buckle narrows edge-on in `side` view and is omitted in `back` view, while the `satchel` displays a continuous crossbody strap across front, side, and back
+- **WHEN** a character wearing a belt and `satchel` renders in `front`, `front-right`, `right`, `back-right`, and `back` views
+- **THEN** the belt buckle narrows edge-on in `right` side view and is omitted in `back-right` and `back` views, while the `satchel` displays a continuous crossbody strap across all views

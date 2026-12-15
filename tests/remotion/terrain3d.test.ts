@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   buildBoulderData,
   buildFoliageCanopyData,
+  buildShrubData,
+  SHRUB_SIZE,
   buildMountainRidgeData,
   buildPineTierData,
   buildSculptedIslandData,
@@ -60,6 +62,68 @@ describe("remotion/lib/terrain3d", () => {
       expect(a.colors).toEqual(b.colors);
       expect(a.triangleCount).toBeGreaterThan(200);
     }
+  });
+
+  test("closed puff meshes (canopy, boulder) face outward so back-face culling keeps their outer shell", () => {
+    const meshes = [
+      buildFoliageCanopyData({ radius: 0.9, baseHex: "#2D6A4F" }),
+      buildBoulderData({ radius: 0.6, rockHex: "#64748B", mossHex: "#3F6F3E" }),
+    ];
+    for (const m of meshes) {
+      let outward = 0;
+      let inward = 0;
+      for (let t = 0; t < m.indices.length; t += 3) {
+        const [ia, ib, ic] = [m.indices[t]!, m.indices[t + 1]!, m.indices[t + 2]!];
+        const p = (i: number) => [m.positions[i * 3]!, m.positions[i * 3 + 1]!, m.positions[i * 3 + 2]!];
+        const [a, b, c] = [p(ia), p(ib), p(ic)];
+        const u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
+        const v = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
+        const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+        if (Math.hypot(n[0]!, n[1]!, n[2]!) < 1e-6) continue; // zero-area pole triangle
+        const centroid = [(a[0]! + b[0]! + c[0]!) / 3, (a[1]! + b[1]! + c[1]!) / 3, (a[2]! + b[2]! + c[2]!) / 3];
+        const dot = n[0]! * centroid[0]! + n[1]! * centroid[1]! + n[2]! * centroid[2]!;
+        if (dot > 1e-9) outward++;
+        else if (dot < -1e-9) inward++; // ~0 = edge-on sliver at the pole, harmless
+      }
+      expect(inward).toBe(0);
+      expect(outward).toBeGreaterThan(60);
+      // Smoothed vertex normals at the crown point up, not into the mesh
+      let topIdx = 0;
+      for (let i = 0; i < m.positions.length / 3; i++) if (m.positions[i * 3 + 1]! > m.positions[topIdx * 3 + 1]!) topIdx = i;
+      expect(m.normals[topIdx * 3 + 1]!).toBeGreaterThan(0.5);
+    }
+  });
+
+  test("shrub: leafy multi-lobe crown on the ground, outward-facing, deterministic and varied", () => {
+    const a = buildShrubData({ baseHex: "#2E6A36", seed: 3 });
+    const b = buildShrubData({ baseHex: "#2E6A36", seed: 3 });
+    const c = buildShrubData({ baseHex: "#2E6A36", seed: 4 });
+    expect(a.positions).toEqual(b.positions);
+    expect(a.positions).not.toEqual(c.positions);
+    let minY = Infinity, maxY = -Infinity, maxR = 0;
+    for (let i = 0; i < a.positions.length; i += 3) {
+      minY = Math.min(minY, a.positions[i + 1]!);
+      maxY = Math.max(maxY, a.positions[i + 1]!);
+      maxR = Math.max(maxR, Math.hypot(a.positions[i]!, a.positions[i + 2]!));
+      expect(Math.hypot(a.normals[i]!, a.normals[i + 1]!, a.normals[i + 2]!)).toBeCloseTo(1, 2);
+    }
+    expect(minY).toBeGreaterThanOrEqual(0); // never sinks into the ground
+    expect(maxY).toBeGreaterThan(SHRUB_SIZE.height * 0.75);
+    expect(maxY).toBeLessThan(SHRUB_SIZE.height * 1.35);
+    expect(maxR * 2).toBeGreaterThan(SHRUB_SIZE.width * 0.7);
+    expect(maxR * 2).toBeLessThan(SHRUB_SIZE.width * 1.3);
+    // Lit crown is lighter than the shaded base
+    const lum = (i: number) => a.colors[i * 3]! + a.colors[i * 3 + 1]! + a.colors[i * 3 + 2]!;
+    let top = 0, bottom = 0;
+    for (let i = 0; i < a.positions.length / 3; i++) {
+      if (a.positions[i * 3 + 1]! > maxY - 0.08) top = Math.max(top, lum(i));
+      if (a.positions[i * 3 + 1]! < 0.08) bottom = Math.max(bottom, lum(i));
+    }
+    expect(top).toBeGreaterThan(bottom);
+    // Lobe shells face outward from their own centres (checked on the crown's top vertex normal)
+    let topIdx = 0;
+    for (let i = 0; i < a.positions.length / 3; i++) if (a.positions[i * 3 + 1]! > a.positions[topIdx * 3 + 1]!) topIdx = i;
+    expect(a.normals[topIdx * 3 + 1]!).toBeGreaterThan(0.3);
   });
 
   test("foliage canopy, pine tier, boulder, and island builders produce valid meshes with vertex shading", () => {

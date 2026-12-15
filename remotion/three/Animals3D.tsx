@@ -1,9 +1,10 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { AnimalSpec } from "../../src/script/scriptJson.js";
-import { ANIMAL_PRESETS, avoidCharacterCollisions, avoidObstacleCollisions, evaluateAnimal3d, expandAnimalFlock, type AnimalKinematicState, type AnimalPreset, type SolidObstacleBox } from "../lib/animal3d";
+import { ANIMAL_PRESETS, avoidCharacterCollisions, avoidObstacleCollisions, equineGaitKinematics, evaluateAnimal3d, expandAnimalFlock, type AnimalKinematicState, type AnimalPreset, type EquineGaitKinematics, type SolidObstacleBox } from "../lib/animal3d";
 import { Inked } from "./Inked";
 import { SurfaceMaterial } from "./materials";
+import { AnimatedGlbHorse } from "./AnimatedGlbHorse";
 
 const INK = "#1D1D1F";
 
@@ -815,7 +816,244 @@ const PorcineRig: React.FC<{
   );
 };
 
-/** Articulated 4-legged quadruped rig (horse, cow, sheep, bear, deer, cat, lion, elephant). */
+/**
+ * Dedicated anatomical 3D equine rig for `species: "horse"` and mounted cavalry.
+ * Features a tall arched muscular neck, dorsal flowing horsehair mane + forelock (never a lion ruff),
+ * elongated sloped equine head with sculpted muzzle/nostrils/jaw, slender 3-segment hoofed legs grounded at y = 0,
+ * flowing horsehair tail, and optional warhorse tack (`saddle`, `bridle`, `bardingColor`).
+ */
+export const EquineRig: React.FC<{
+  color: string;
+  secondaryColor: string;
+  kin?: AnimalKinematicState;
+  gaitOverride?: EquineGaitKinematics;
+  tack?: boolean;
+  saddleColor?: string;
+  bardingColor?: string;
+}> = ({
+  color,
+  secondaryColor,
+  kin,
+  gaitOverride,
+  tack = false,
+  saddleColor = "#5C3A24",
+  bardingColor,
+}) => {
+  const furTex = useMemo(() => getOrganicTexture("fur", color), [color]);
+  const legH = 0.56;
+  const bodyY = legH + 0.17;
+  const bodyLen = 0.94;
+  const bodyR = 0.21;
+  const hoofColor = "#1F1D1B";
+  const maneColor = secondaryColor;
+
+  const legFL = gaitOverride ? gaitOverride.legFL : (kin?.legFL ?? 0);
+  const legFR = gaitOverride ? gaitOverride.legFR : (kin?.legFR ?? 0);
+  const legRL = gaitOverride ? gaitOverride.legRL : (kin?.legRL ?? 0);
+  const legRR = gaitOverride ? gaitOverride.legRR : (kin?.legRR ?? 0);
+  const torsoPitch = gaitOverride ? gaitOverride.torsoPitch : (kin?.torsoPitch ?? 0);
+  const neckPitch = gaitOverride ? gaitOverride.neckPitch : (kin?.neckPitch ?? 0);
+  const headNod = gaitOverride ? gaitOverride.headNod : (kin?.headNod ?? 0);
+  const tailSway = gaitOverride ? gaitOverride.tailSway : (kin?.tailWag ?? 0);
+  const bounceY = gaitOverride ? gaitOverride.bounceY : 0;
+  const breathScaleY = kin?.breathScaleY ?? 1;
+
+  const legSpecs: Array<{ key: string; pos: [number, number, number]; rot: number; isFront: boolean }> = [
+    { key: "FL", pos: [bodyR * 0.56, legH, bodyLen * 0.34], rot: legFL, isFront: true },
+    { key: "FR", pos: [-bodyR * 0.56, legH, bodyLen * 0.34], rot: legFR, isFront: true },
+    { key: "RL", pos: [bodyR * 0.56, legH, -bodyLen * 0.34], rot: legRL, isFront: false },
+    { key: "RR", pos: [-bodyR * 0.56, legH, -bodyLen * 0.34], rot: legRR, isFront: false },
+  ];
+
+  return (
+    <group position={[0, bounceY, 0]} rotation={[torsoPitch, 0, 0]}>
+      {/* Sculpted equine torso: deep barrel chest + withers + muscular hindquarters (facing +Z) */}
+      <group position={[0, bodyY, 0]} scale={[1, breathScaleY, 1]}>
+        <Inked thickness={0.022}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+            <capsuleGeometry args={[bodyR * 0.92, bodyLen * 0.48, 8, 16]} />
+            <SurfaceMaterial kind="fur" color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
+          </mesh>
+          <mesh position={[0, 0.035, bodyLen * 0.25]} scale={[0.92, 1.12, 1.06]} castShadow receiveShadow>
+            <sphereGeometry args={[bodyR * 1.02, 14, 12]} />
+            <SurfaceMaterial kind="fur" color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
+          </mesh>
+          <mesh position={[0, 0.02, -bodyLen * 0.26]} scale={[0.94, 1.04, 1.1]} castShadow receiveShadow>
+            <sphereGeometry args={[bodyR * 0.98, 14, 12]} />
+            <SurfaceMaterial kind="fur" color={furTex ? "#FFFFFF" : color} map={furTex ?? undefined} />
+          </mesh>
+        </Inked>
+
+        {bardingColor && (
+          <Inked thickness={0.016}>
+            <mesh position={[0, -0.04, 0.02]} scale={[1.05, 0.92, 1.04]} castShadow>
+              <boxGeometry args={[bodyR * 2.02, bodyR * 1.25, bodyLen * 0.86]} />
+              <SurfaceMaterial kind="fabric" color={bardingColor} />
+            </mesh>
+          </Inked>
+        )}
+
+        {tack && (
+          <group position={[0, bodyR * 0.72, -0.02]}>
+            <Inked thickness={0.015}>
+              <mesh position={[0, -0.02, 0]} castShadow>
+                <boxGeometry args={[bodyR * 1.85, 0.06, 0.46]} />
+                <SurfaceMaterial kind="fabric" color={bardingColor ?? "#8C221E"} />
+              </mesh>
+              <mesh position={[0, 0.03, 0]} castShadow>
+                <boxGeometry args={[bodyR * 1.45, 0.07, 0.36]} />
+                <SurfaceMaterial kind="wood" color={saddleColor} />
+              </mesh>
+              <mesh position={[0, 0.08, 0.14]} castShadow>
+                <boxGeometry args={[bodyR * 1.1, 0.09, 0.08]} />
+                <SurfaceMaterial kind="wood" color={saddleColor} />
+              </mesh>
+              <mesh position={[0, 0.09, -0.15]} castShadow>
+                <boxGeometry args={[bodyR * 1.2, 0.11, 0.08]} />
+                <SurfaceMaterial kind="wood" color={saddleColor} />
+              </mesh>
+              {([-1, 1] as const).map(side => (
+                <mesh key={side} position={[side * bodyR * 0.96, -0.18, 0.02]}>
+                  <boxGeometry args={[0.025, 0.34, 0.035]} />
+                  <SurfaceMaterial kind="wood" color={saddleColor} />
+                </mesh>
+              ))}
+            </Inked>
+          </group>
+        )}
+      </group>
+
+      {legSpecs.map(leg => {
+        const lowerBend = leg.isFront ? Math.max(0, -leg.rot * 0.45) : Math.max(0, leg.rot * 0.35);
+        return (
+          <group key={leg.key} position={leg.pos} rotation={[leg.rot, 0, 0]}>
+            <Inked thickness={0.016}>
+              <mesh position={[0, -legH * 0.22, 0]} castShadow>
+                <cylinderGeometry args={[bodyR * 0.32, bodyR * 0.18, legH * 0.44, 10]} />
+                <SurfaceMaterial kind="fur" color={color} />
+              </mesh>
+              <group position={[0, -legH * 0.44, 0]} rotation={[lowerBend, 0, 0]}>
+                <mesh castShadow>
+                  <sphereGeometry args={[bodyR * 0.17, 8, 8]} />
+                  <SurfaceMaterial kind="fur" color={color} />
+                </mesh>
+                <mesh position={[0, -legH * 0.24, 0]} castShadow>
+                  <cylinderGeometry args={[bodyR * 0.145, bodyR * 0.12, legH * 0.42, 10]} />
+                  <SurfaceMaterial kind="fur" color={color} />
+                </mesh>
+                <mesh position={[0, -legH * 0.45, -0.008]}>
+                  <sphereGeometry args={[bodyR * 0.135, 8, 6]} />
+                  <SurfaceMaterial kind="fur" color={color} />
+                </mesh>
+                <mesh position={[0, -legH * 0.52, 0.018]} scale={[1, 0.72, 1.28]} castShadow>
+                  <cylinderGeometry args={[bodyR * 0.13, bodyR * 0.18, legH * 0.16, 10]} />
+                  <SurfaceMaterial kind="wood" color={hoofColor} />
+                </mesh>
+              </group>
+            </Inked>
+          </group>
+        );
+      })}
+
+      {/* Tall Arched Muscular Equine Neck + Flowing Dorsal Mane + Sculpted Equine Head */}
+      <group position={[0, bodyY + 0.08, bodyLen * 0.36]} rotation={[neckPitch, 0, 0]}>
+        <Inked thickness={0.02}>
+          <mesh position={[0, 0.16, 0.1]} rotation={[0.52, 0, 0]} castShadow>
+            <cylinderGeometry args={[bodyR * 0.46, bodyR * 0.7, 0.38, 12]} />
+            <SurfaceMaterial kind="fur" color={color} />
+          </mesh>
+          <mesh position={[0, 0.35, 0.19]} rotation={[0.78, 0, 0]} castShadow>
+            <cylinderGeometry args={[bodyR * 0.38, bodyR * 0.48, 0.24, 12]} />
+            <SurfaceMaterial kind="fur" color={color} />
+          </mesh>
+          {[
+            [0.08, -0.02, 0.16],
+            [0.2, 0.04, 0.18],
+            [0.32, 0.1, 0.17],
+            [0.42, 0.15, 0.14],
+          ].map(([my, mz, mh], idx) => (
+            <mesh key={idx} position={[0, my, mz]} rotation={[-0.45, 0, 0]} scale={[0.45, 1, 1]} castShadow>
+              <coneGeometry args={[0.075, mh, 6]} />
+              <SurfaceMaterial kind="fur" color={maneColor} />
+            </mesh>
+          ))}
+        </Inked>
+
+        <group position={[0, 0.43, 0.24]} rotation={[0.38 + headNod, 0, 0]}>
+          <Inked thickness={0.018}>
+            <mesh position={[0, 0.02, 0.02]} scale={[0.78, 0.92, 1.15]} castShadow>
+              <sphereGeometry args={[bodyR * 0.62, 12, 10]} />
+              <SurfaceMaterial kind="fur" color={color} />
+            </mesh>
+            <mesh position={[0, -0.03, 0.19]} rotation={[Math.PI / 2 + 0.14, 0, 0]} scale={[0.76, 1, 0.92]} castShadow>
+              <cylinderGeometry args={[0.056, 0.095, 0.28, 10]} />
+              <SurfaceMaterial kind="fur" color={color} />
+            </mesh>
+            <mesh position={[0, -0.05, 0.32]} scale={[0.85, 0.82, 0.85]} castShadow>
+              <sphereGeometry args={[0.064, 10, 8]} />
+              <SurfaceMaterial kind="fur" color={maneColor} />
+            </mesh>
+            <mesh position={[0, 0.11, 0.07]} rotation={[0.75, 0, 0]} scale={[0.55, 1, 0.6]}>
+              <coneGeometry args={[0.048, 0.12, 6]} />
+              <SurfaceMaterial kind="fur" color={maneColor} />
+            </mesh>
+            {([-1, 1] as const).map(side => (
+              <mesh key={side} position={[side * 0.065, 0.14, -0.02]} rotation={[0.18, 0, -side * 0.18]} scale={[0.6, 1, 0.5]} castShadow>
+                <coneGeometry args={[0.045, 0.14, 6]} />
+                <SurfaceMaterial kind="fur" color={color} />
+              </mesh>
+            ))}
+          </Inked>
+          {([-0.028, 0.028] as const).map((nx, i) => (
+            <mesh key={i} position={[nx, -0.045, 0.365]}>
+              <sphereGeometry args={[0.012, 6, 6]} />
+              <meshBasicMaterial color={INK} />
+            </mesh>
+          ))}
+          {([-1, 1] as const).map(side => (
+            <group key={side} position={[side * 0.092, 0.035, 0.085]}>
+              <mesh>
+                <sphereGeometry args={[0.024, 8, 8]} />
+                <meshBasicMaterial color={INK} />
+              </mesh>
+              <mesh position={[side * 0.014, 0.008, 0.012]}>
+                <sphereGeometry args={[0.008, 6, 6]} />
+                <meshBasicMaterial color="#F8FAFC" />
+              </mesh>
+            </group>
+          ))}
+          {tack && (
+            <group>
+              <mesh position={[0, -0.035, 0.25]} rotation={[0.14, 0, 0]}>
+                <torusGeometry args={[0.068, 0.01, 6, 14]} />
+                <SurfaceMaterial kind="wood" color={saddleColor} />
+              </mesh>
+              <mesh position={[0, 0.04, 0.08]} rotation={[0.4, 0, 0]}>
+                <torusGeometry args={[0.095, 0.01, 6, 14]} />
+                <SurfaceMaterial kind="wood" color={saddleColor} />
+              </mesh>
+            </group>
+          )}
+        </group>
+      </group>
+
+      <group position={[0, bodyY + 0.04, -bodyLen * 0.44]} rotation={[-0.35 + Math.abs(tailSway) * 0.35, tailSway, 0]}>
+        <Inked thickness={0.016}>
+          <mesh position={[0, -0.14, -0.06]} rotation={[-0.35, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.038, 0.062, 0.28, 8]} />
+            <SurfaceMaterial kind="fur" color={maneColor} />
+          </mesh>
+          <mesh position={[0, -0.34, -0.12]} rotation={[-0.18, 0, 0]} castShadow>
+            <coneGeometry args={[0.068, 0.32, 8]} />
+            <SurfaceMaterial kind="fur" color={maneColor} />
+          </mesh>
+        </Inked>
+      </group>
+    </group>
+  );
+};
+
+/** Articulated 4-legged quadruped rig (cow, sheep, bear, deer, cat, lion, elephant). */
 const QuadrupedRig: React.FC<{
   preset: AnimalPreset;
   color: string;
@@ -1174,13 +1412,31 @@ export const Animals3D: React.FC<{
                 {preset.archetype === "bird" && (
                   <BirdRig preset={preset} color={color} secondaryColor={secondaryColor} kin={kin} />
                 )}
+                {preset.archetype === "quadruped" && spec.species === "horse" && (
+                  <AnimatedGlbHorse
+                    color={color}
+                    secondaryColor={secondaryColor}
+                    behavior={spec.behavior ?? "stand"}
+                    tSec={frame / Math.max(1, fps)}
+                    phaseOffset={member.index * 0.41}
+                    gaitOverride={equineGaitKinematics(spec.behavior ?? "stand", frame / fps, member.index * 1.1)}
+                    fallback={
+                      <EquineRig
+                        color={color}
+                        secondaryColor={secondaryColor}
+                        kin={kin}
+                        gaitOverride={equineGaitKinematics(spec.behavior ?? "stand", frame / fps, member.index * 1.1)}
+                      />
+                    }
+                  />
+                )}
                 {preset.archetype === "quadruped" && (spec.species === "dog" || spec.species === "wolf") && (
                   <CanineRig preset={preset} spec={spec} color={color} secondaryColor={secondaryColor} kin={kin} />
                 )}
                 {preset.archetype === "quadruped" && spec.species === "pig" && (
                   <PorcineRig preset={preset} color={color} secondaryColor={secondaryColor} kin={kin} />
                 )}
-                {preset.archetype === "quadruped" && spec.species !== "dog" && spec.species !== "wolf" && spec.species !== "pig" && (
+                {preset.archetype === "quadruped" && spec.species !== "horse" && spec.species !== "dog" && spec.species !== "wolf" && spec.species !== "pig" && (
                   <QuadrupedRig preset={preset} color={color} secondaryColor={secondaryColor} kin={kin} />
                 )}
                 {preset.archetype === "aquatic" && (

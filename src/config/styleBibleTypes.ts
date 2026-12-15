@@ -247,6 +247,8 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     architectural_trim: z.boolean().default(true),
     /** Strength of era-driven surface wear/patina on procedural materials (0 = clean, 1 = standard). */
     surface_wear: z.number().min(0).max(1).default(0.65),
+    /** Opt-in retro CRT broadcast overlay (scanlines, chromatic edge tint, curved bezel, cut sync twitch). */
+    crt_finish: z.boolean().default(false),
   }).default({
     film_grain_overlay: true,
     grain_opacity: 0.035,
@@ -270,6 +272,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     glb_harmonize: true,
     architectural_trim: true,
     surface_wear: 0.65,
+    crt_finish: false,
   }),
   export: z.object({
     video_codec: z.literal("h264").default("h264"),

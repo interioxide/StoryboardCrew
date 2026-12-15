@@ -163,7 +163,84 @@ function normalizeGlbScene(raw: THREE.Object3D, targetHeightM?: number, harmoniz
   return wrapper;
 }
 
-export const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number }> = ({ modelId, targetHeightM }) => {
+const screenTexCache = new Map<string, THREE.Texture>();
+
+const ModelScreenOverlay: React.FC<{ scene: THREE.Object3D; imageFile: string }> = ({ scene, imageFile }) => {
+  const { advance } = useThree();
+  const cached = screenTexCache.get(imageFile);
+  const [tex, setTex] = useState<THREE.Texture | null>(() => cached ?? null);
+  const [done, setDone] = useState<boolean>(() => Boolean(cached));
+  const [handle] = useState<number | null>(() => (cached ? null : delayRender(`load screen image ${imageFile}`)));
+  const releasedRef = React.useRef(false);
+
+  useEffect(() => {
+    if (cached) return;
+    let active = true;
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      staticFile(`images/${imageFile}`),
+      loaded => {
+        if (!active) return;
+        loaded.colorSpace = THREE.SRGBColorSpace;
+        loaded.needsUpdate = true;
+        screenTexCache.set(imageFile, loaded);
+        setTex(loaded);
+        setDone(true);
+      },
+      undefined,
+      err => {
+        console.error(`[ModelScreenOverlay] Failed to load images/${imageFile}:`, err);
+        if (active) setDone(true);
+      },
+    );
+    return () => { active = false; };
+  }, [imageFile, cached]);
+
+  useEffect(() => {
+    if (!done || handle === null || releasedRef.current) return;
+    releasedRef.current = true;
+    const raf = requestAnimationFrame(() => {
+      advance(Date.now());
+      continueRender(handle);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [done, tex, handle, advance]);
+
+  const screenPlacement = useMemo(() => {
+    scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(scene);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    // Flat-lying device (e.g. cellphone.glb): screen is the +Y face.
+    if (size.y < Math.min(size.x, size.z) * 0.4) {
+      return {
+        pos: [center.x, box.max.y + 0.0012, center.z] as [number, number, number],
+        rot: [-Math.PI / 2, 0, 0] as [number, number, number],
+        w: size.x * 0.78,
+        h: size.z * 0.84,
+      };
+    }
+    // Upright screen device: screen is the +Z face.
+    return {
+      pos: [center.x, center.y, box.max.z + 0.0012] as [number, number, number],
+      rot: [0, 0, 0] as [number, number, number],
+      w: size.x * 0.84,
+      h: size.y * 0.82,
+    };
+  }, [scene]);
+
+  if (!tex) return null;
+  return (
+    <mesh position={screenPlacement.pos} rotation={screenPlacement.rot}>
+      <planeGeometry args={[screenPlacement.w, screenPlacement.h]} />
+      <meshBasicMaterial map={tex} toneMapped={false} side={THREE.DoubleSide} />
+    </mesh>
+  );
+};
+
+export const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number; screenImage?: string }> = ({ modelId, targetHeightM, screenImage }) => {
   const { advance } = useThree();
   const { glbHarmonize } = useRenderStyle();
   const harmonize = glbHarmonize ?? true;
@@ -210,7 +287,12 @@ export const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number }>
     return () => cancelAnimationFrame(raf);
   }, [done, scene, handle, advance]);
 
-  return scene ? <primitive object={scene} /> : null;
+  return scene ? (
+    <group>
+      <primitive object={scene} />
+      {screenImage && <ModelScreenOverlay scene={scene} imageFile={screenImage} />}
+    </group>
+  ) : null;
 };
 
 const SingleProp: React.FC<{
@@ -253,10 +335,14 @@ const SingleProp: React.FC<{
   return (
     <group
       position={[prop.x, baseY, prop.z]}
-      rotation={[wave ? wave.pitch * waveScale : airBank, prop.rotY ?? 0, wave ? wave.roll * waveScale : treeWind]}
+      rotation={[
+        (prop.rotX ?? 0) + (wave ? wave.pitch * waveScale : airBank),
+        prop.rotY ?? 0,
+        (prop.rotZ ?? 0) + (wave ? wave.roll * waveScale : treeWind),
+      ]}
       scale={[scale, scale, scale]}
     >
-      {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} targetHeightM={targetHeightM} />}
+      {prop.type === "model" && prop.model && <GlbModelProp modelId={prop.model} targetHeightM={targetHeightM} screenImage={prop.screenImage} />}
       <Inked>
         {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} flagSpec={prop.flagSpec} color={c} frame={frame} fps={fps} />}
 
@@ -461,8 +547,29 @@ const SingleProp: React.FC<{
           );
         })()}
 
-        {/* Lofted 3D watercraft props (wooden-skiff, fishing-boat, historic/modern ship, warship) */}
-        {isBoat && <Watercraft3D prop={prop} isHistoricEra={isHistoricEra} />}
+        {/* Sculpted GLB car prop */}
+        {prop.type === "car" && (
+          <group rotation={[0, Math.PI / 2, 0]}>
+            <GlbModelProp modelId="sedan-car" targetHeightM={1.55} />
+          </group>
+        )}
+
+        {/* Lofted 3D watercraft props (wooden-skiff, ship, warship use local Poly Pizza GLBs; fishing-boat uses procedural Watercraft3D) */}
+        {isBoat && (
+          prop.type === "wooden-skiff" ? (
+            <group rotation={[0, Math.PI / 2, 0]}>
+              <GlbModelProp modelId="wooden-boat" targetHeightM={0.82} />
+            </group>
+          ) : prop.type === "ship" ? (
+            <group rotation={[0, Math.PI / 2, 0]}>
+              <GlbModelProp modelId={isHistoricEra ? "sail-ship" : "cruise-ship"} targetHeightM={isHistoricEra ? 6.2 : 6.8} />
+            </group>
+          ) : prop.type === "warship" ? (
+            <GlbModelProp modelId={isHistoricEra ? "galleon-ship" : "battleship"} targetHeightM={isHistoricEra ? 7.2 : 5.8} />
+          ) : (
+            <Watercraft3D prop={prop} isHistoricEra={isHistoricEra} />
+          )
+        )}
 
         {prop.type === "island" && (
           <group>
@@ -751,8 +858,8 @@ const SingleProp: React.FC<{
         </group>
       )}
 
-      {/* Grounded radial contact shadow (omitted for floating boats, airborne craft, bio/space/swimming props) */}
-      {!isBoat && !isAirborne && !isBio && !isSpace && (!isUnderwater || isSeabed) && (
+      {/* Grounded radial contact shadow (omitted for floating/held props, boats, airborne craft, bio/space/swimming props) */}
+      {!isBoat && !isAirborne && !isBio && !isSpace && (!isUnderwater || isSeabed) && !(prop.y && prop.y > 0.35 && prop.rotX) && (
         <ContactShadow
           width={prop.type === "cash-stack" ? 0.9 : 1.9}
           depth={prop.type === "cash-stack" ? 0.9 : 1.9}

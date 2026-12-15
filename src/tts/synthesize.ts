@@ -97,10 +97,13 @@ const defaultConcatWavs = async (parts: string[], outPath: string) => {
 /** ElevenLabs neural TTS via REST API (requires ELEVENLABS_API_KEY env var). */
 export function createElevenLabsSynthesizer(voice: ChannelConfig["voice"], deps: ElevenLabsDeps = {}): Synthesizer {
   const fetchFn = deps.fetchImpl ?? fetch;
+  const apiSpeed = Math.max(0.7, Math.min(1.2, voice.speed));
+  const extraTempo = Math.abs(voice.speed - apiSpeed) > 1e-4 ? voice.speed / apiSpeed : 1;
   const convert =
     deps.toWavFromMp3 ??
     (async (mp3Path: string, wavPath: string) => {
-      await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", mp3Path, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", wavPath]);
+      const afArgs = extraTempo !== 1 ? ["-af", `atempo=${extraTempo.toFixed(6)}`] : [];
+      await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", mp3Path, ...afArgs, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", wavPath]);
     });
 
   const concat = deps.concatWavs ?? defaultConcatWavs;

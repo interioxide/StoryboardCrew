@@ -346,6 +346,15 @@ test("prop-ecu needs focusDressing pointing at a dressing item", () => {
   expect(jsonErrs(j => set(j, { focusDressing: 0 })).filter(e => /focusDressing/.test(e))).toEqual([]);
 });
 
+test("a prop-ecu cut can frame a prop with focusProp, which must name a real prop", () => {
+  const set = (j: any, focusProp: number) => {
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", props: [{ type: "trophy", x: 0, z: 0 }], shots: [{ atPct: 0.5, camera: "prop-ecu", focusProp }] };
+  };
+  expect(jsonErrs(j => set(j, 0)).filter(e => /prop-ecu|focusProp/.test(e))).toEqual([]);
+  has(jsonErrs(j => set(j, 4)), /focusProp 4 is not a prop/);
+});
+
 test("sceneWarnings: a long shot is fine while the camera moves; a static one over 3 s and one past shot_max_s are flagged", async () => {
   const { sceneWarnings } = await import("../../src/script/checks.js");
   const j = okJson();
@@ -815,4 +824,69 @@ test("sceneWarnings flags square box-built watercraft platforms and stays clean 
     ],
   };
   expect(sceneWarnings(curvedHull).some((w: string) => /flat box primitives/i.test(w))).toBe(false);
+});
+
+test("sceneWarnings flags an authored arm move that snaps, and passes a calm one", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const make = (ease: string, end: number) => {
+    const j = okJson();
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.scene3d = { ground: { kind: "cobble" }, lighting: "day", camera: "static", setPieces: [] };
+    s.characters = [{ id: "ana", role: "citizen", motionSegments: [{ arm: "left", pose: "offer", start: 0.2, end, ease }] }];
+    return { w: sceneWarnings(j), id: s.id };
+  };
+  const snappy = make("outElastic", 0.25);
+  expect(snappy.w.filter(m => m.includes("snaps"))).toEqual([expect.stringMatching(new RegExp(`^scene ${snappy.id}: "ana" (elbow|wrist)L snaps`))]);
+  expect(make("inOutCubic", 0.6).w.filter(m => m.includes("snaps"))).toEqual([]);
+});
+
+test("geoMap globe3d with projection mercator fails", () => has(jsonErrs(j => {
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.geoMap = { renderer: "globe3d", projection: "mercator", to: { lat: 26.6, lon: 56.4, zoom: 6 } };
+}), /renderer "globe3d" draws a globe, so it can't use projection "mercator"/));
+
+test("continuesShot across geoMap renderers fails; two globe3d scenes join (globe3d counts as a globe)", async () => {
+  const { shotJoinErrors } = await import("../../src/script/carryOver.js");
+  const map = (id: string, geoMap: object, continuesShot?: boolean) => ({ id, geoMap, ...(continuesShot ? { continuesShot } : {}) });
+  const svgToGlobe = shotJoinErrors([
+    map("s1", { projection: "globe", to: { lat: 20, lon: 40, zoom: 1 } }),
+    map("s2", { renderer: "globe3d", to: { lat: 26.6, lon: 56.4, zoom: 6 } }, true),
+  ] as any);
+  expect(svgToGlobe).toEqual([expect.stringMatching(/^scene s2: continuesShot geoMap must use s1's renderer \(svg\), not globe3d/)]);
+  const globeToGlobe = shotJoinErrors([
+    map("s1", { renderer: "globe3d", to: { lat: 20, lon: 40, zoom: 1 } }),
+    map("s2", { renderer: "globe3d", projection: "globe", to: { lat: 26.6, lon: 56.4, zoom: 6 } }, true),
+  ] as any);
+  expect(globeToGlobe).toEqual([]);
+});
+
+test("sceneWarnings flags an archer holding a bow next to an arrow volley without shooting", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = {
+    ground: { kind: "dirt" }, lighting: "day", camera: "static",
+    projectiles: [{ id: "volley", kind: "arrow", from: [-2, 1.7, 0], to: [4, 0.2, 0], atPct: 0.5, count: 6 }],
+  };
+  const bow = { weaponOrProp: { style: "bow" } };
+  s.characters = [
+    { id: "idle_archer", role: "soldier", x: -2, z: 0, appearance: bow },
+    { id: "shooting_archer", role: "soldier", action: "draw_bow", x: -2.6, z: 0.4, appearance: bow },
+    { id: "far_archer", role: "soldier", x: 9, z: 0, appearance: bow },
+  ];
+  const w = sceneWarnings(j).filter(m => /not shooting/.test(m));
+  expect(w).toHaveLength(1);
+  expect(w[0]).toMatch(/"idle_archer"/);
+});
+
+test("sceneWarnings lets people stand on a pier deck", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = {
+    ground: { kind: "wood" }, lighting: "day", camera: "static",
+    setPieces: [{ name: "stone_jetty_pier", pos: [0, 0, 0], parts: [{ shape: "box", size: [2.2, 0.24, 2.4], pos: [0, 0.12, 0], color: "#8A7A66" }] }],
+  };
+  s.characters = [{ id: "on_pier", role: "citizen", x: 0, z: 0.3 }];
+  expect(sceneWarnings(j).filter(m => /stands inside/.test(m))).toEqual([]);
 });

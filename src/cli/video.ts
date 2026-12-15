@@ -212,15 +212,41 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const sfx = await deps.sfx();
     mkdirSync(join(pub, "sfx"), { recursive: true });
     for (const [name, file] of Object.entries(sfx)) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
+    const autoModels = new Set<string>();
+    const screenImages = new Set<string>();
     for (const s of script.scenes) {
+      const isHistoric =
+        s.scene3d?.era === "ancient" ||
+        s.scene3d?.era === "medieval" ||
+        s.scene3d?.era === "renaissance" ||
+        s.scene3d?.era === "early-modern";
       for (const prop of s.scene3d?.props ?? []) {
-        if (prop.type === "model" && prop.model) {
-          const src = join("assets/models", `${prop.model}.glb`);
-          if (existsSync(src)) {
-            mkdirSync(join(pub, "models"), { recursive: true });
-            copyFileSync(src, join(pub, "models", `${prop.model}.glb`));
-          }
-        }
+        if (prop.type === "model" && prop.model) autoModels.add(prop.model);
+        if (prop.screenImage) screenImages.add(prop.screenImage);
+        if (prop.type === "wooden-skiff") autoModels.add("wooden-boat");
+        if (prop.type === "car") autoModels.add("sedan-car");
+        if (prop.type === "ship") autoModels.add(isHistoric ? "sail-ship" : "cruise-ship");
+        if (prop.type === "warship") autoModels.add(isHistoric ? "galleon-ship" : "battleship");
+      }
+      if (
+        (s.characters ?? []).some(c => Boolean(c.mount)) ||
+        (s.scene3d?.animals ?? []).some(a => a.species === "horse")
+      ) {
+        autoModels.add("horse-animated");
+      }
+    }
+    for (const modelId of autoModels) {
+      const src = join("assets/models", `${modelId}.glb`);
+      if (existsSync(src)) {
+        mkdirSync(join(pub, "models"), { recursive: true });
+        copyFileSync(src, join(pub, "models", `${modelId}.glb`));
+      }
+    }
+    for (const imgFile of screenImages) {
+      const src = join("assets/images", imgFile);
+      if (existsSync(src)) {
+        mkdirSync(join(pub, "images"), { recursive: true });
+        copyFileSync(src, join(pub, "images", imgFile));
       }
     }
     // Overlays are per video only; a per-video ending overrides the channel's (channel.json ending).

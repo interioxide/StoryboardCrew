@@ -77,7 +77,7 @@ function carriedLook(before: CharacterSpec, c: CharacterSpec): Partial<Character
   const palette = { ...before.palette, ...c.palette };
   const prop = c.prop !== "none" || c.appearance?.weaponOrProp ? c.prop : before.prop;
   const look: Partial<CharacterSpec> = { prop };
-  for (const k of ["build", "costume", "hair", "facialHair", "age", "eyewear"] as const) {
+  for (const k of ["build", "costume", "hair", "facialHair", "age", "eyewear", "facingMode"] as const) {
     const v = c[k] ?? before[k];
     if (v !== undefined) Object.assign(look, { [k]: v });
   }
@@ -291,7 +291,7 @@ export function withCarriedState<T extends Estimated>(script: T): T {
         const from = planned.carry;
         if (!from) return c;
         const kept: Partial<CharacterSpec> = {};
-        for (const key of [...LOOK_KEYS, "x", "y", "z", "facing"] as const)
+        for (const key of [...LOOK_KEYS, "x", "y", "z", "facing", "facingMode"] as const)
           if (planned[key] !== undefined) Object.assign(kept, { [key]: planned[key] });
         const fx = c.fx ?? from.fx;
         return {
@@ -369,11 +369,16 @@ export function shotJoinErrors(scenes: ScriptJson["scenes"]): string[] {
         errs.push(`scene ${s.id}: continuesShot, but ${before.id} is in a different place (ground, water, enclosure and backdrop must match)`);
       }
     } else if (before.geoMap && s.geoMap && !before.scene3d && !s.scene3d) {
-      const pBefore = before.geoMap.projection ?? "mercator";
-      const pNow = s.geoMap.projection ?? "mercator";
+      const rBefore = before.geoMap.renderer ?? "svg";
+      const rNow = s.geoMap.renderer ?? "svg";
+      // A globe3d map is always a globe, whatever projection says.
+      const pBefore = rBefore === "globe3d" ? "globe" : (before.geoMap.projection ?? "mercator");
+      const pNow = rNow === "globe3d" ? "globe" : (s.geoMap.projection ?? "mercator");
       const tBefore = before.geoMap.theme ?? "vice-twilight";
       const tNow = s.geoMap.theme ?? "vice-twilight";
-      if (pBefore !== pNow || tBefore !== tNow) {
+      if (rBefore !== rNow) {
+        errs.push(`scene ${s.id}: continuesShot geoMap must use ${before.id}'s renderer (${rBefore}), not ${rNow}`);
+      } else if (pBefore !== pNow || tBefore !== tNow) {
         errs.push(`scene ${s.id}: continuesShot geoMap must match ${before.id}'s projection (${pBefore}) and theme (${tBefore})`);
       }
     } else {

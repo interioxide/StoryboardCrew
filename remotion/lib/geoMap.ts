@@ -100,7 +100,17 @@ export type GeoMapThemePalette = {
   countryLabelHalo: string;
   insetBg: string;
   insetBorder: string;
+  /** Optional globe3d colours; `resolveGlobePalette` derives any that are missing from the fields above. */
+  paperLand?: string;
+  shelfShallow?: string;
+  shelfDeep?: string;
+  reliefLight?: string;
+  reliefShadow?: string;
+  rim?: string;
 };
+
+/** A theme with every globe3d colour filled in. */
+export type GlobeThemePalette = GeoMapThemePalette & Required<Pick<GeoMapThemePalette, "paperLand" | "shelfShallow" | "shelfDeep" | "reliefLight" | "reliefShadow" | "rim">>;
 
 export const GEO_MAP_THEMES: Record<NonNullable<GeoMapSpec["theme"]>, GeoMapThemePalette> = {
   "vice-twilight": {
@@ -169,7 +179,71 @@ export const GEO_MAP_THEMES: Record<NonNullable<GeoMapSpec["theme"]>, GeoMapThem
     insetBg: "rgba(8, 18, 30, 0.88)",
     insetBorder: "rgba(42, 179, 172, 0.45)",
   },
+  /** Engraved atlas: ochre paper land on a slate sea, gold / cyan / vermilion accents, cream labels. */
+  "paper-atlas": {
+    oceanTop: "#1B2A33",
+    oceanBottom: "#2B4150",
+    oceanSpotlight: "rgba(233, 216, 172, 0.10)",
+    graticule: "rgba(233, 222, 196, 0.16)",
+    land: "#B49A6C",
+    landStroke: "#4A3824",
+    landShadow: "rgba(16, 22, 26, 0.55)",
+    coastGlow: "rgba(240, 228, 196, 0.22)",
+    highlight: "#F2BE2E",
+    highlightStroke: "#FFF1C9",
+    highlightGlow: "rgba(224, 178, 60, 0.34)",
+    route: "#E2492F",
+    pinDefault: "#E0B23C",
+    zoneDefault: "#3FC1C9",
+    labelBg: "rgba(24, 32, 38, 0.92)",
+    labelText: "#F4EBD6",
+    countryLabel: "#F4EBD6",
+    countryLabelHalo: "rgba(20, 28, 34, 0.9)",
+    insetBg: "rgba(22, 30, 36, 0.9)",
+    insetBorder: "rgba(224, 178, 60, 0.5)",
+    paperLand: "#BCA06E",
+    shelfShallow: "#6F8E93",
+    shelfDeep: "#1F313C",
+    reliefLight: "#F2E2B8",
+    reliefShadow: "#6B5233",
+    rim: "rgba(236, 226, 200, 0.55)",
+  },
 };
+
+const HEX6 = /^#([0-9a-f]{6})$/i;
+const RGBA = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i;
+
+/** Parses "#RRGGBB" or "rgb(a)(…)" into 0..255 RGB (alpha dropped); unknown strings fall back to grey. */
+export function parseMapColor(c: string): [number, number, number] {
+  const h = HEX6.exec(c.trim());
+  if (h) { const n = parseInt(h[1]!, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  const m = RGBA.exec(c.trim());
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return [128, 128, 128];
+}
+
+const toHex = ([r, g, b]: readonly number[]) =>
+  "#" + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v!))).toString(16).padStart(2, "0")).join("").toUpperCase();
+
+/** Mixes two map colours in sRGB; t = 0 gives a, t = 1 gives b. */
+export function mixMapColor(a: string, b: string, t: number): string {
+  const x = parseMapColor(a), y = parseMapColor(b);
+  return toHex(x.map((v, i) => v + (y[i]! - v) * t));
+}
+
+/** Fills the globe3d colours of a theme: older themes derive them from their land, ocean and glow colours. */
+export function resolveGlobePalette(theme: GeoMapThemePalette): GlobeThemePalette {
+  return {
+    ...theme,
+    // Lifted a little: on the lit globe, land must stand clear of the shelf colour next to it.
+    paperLand: theme.paperLand ?? mixMapColor(theme.land, "#FFFFFF", 0.16),
+    shelfShallow: theme.shelfShallow ?? mixMapColor(theme.oceanBottom, theme.land, 0.2),
+    shelfDeep: theme.shelfDeep ?? theme.oceanTop,
+    reliefLight: theme.reliefLight ?? mixMapColor(theme.land, "#FFFFFF", 0.35),
+    reliefShadow: theme.reliefShadow ?? mixMapColor(theme.land, "#000000", 0.45),
+    rim: theme.rim ?? theme.coastGlow,
+  };
+}
 
 export type MapViewport = { width: number; height: number };
 
@@ -190,6 +264,14 @@ export function mercatorBaseScale(viewport?: MapViewport): number {
   if (!viewport) return MERCATOR_BASE_SCALE;
   const minDim = Math.min(viewport.width, viewport.height);
   return Math.max(180, (MERCATOR_BASE_SCALE * minDim) / 1080);
+}
+
+/** The spec the camera logic reads: a `renderer: "globe3d"` map is always a globe, whatever `projection` says. */
+export function cameraGeoMapSpec(spec: GeoMapSpec): GeoMapSpec;
+export function cameraGeoMapSpec(spec: GeoMapSpec | undefined): GeoMapSpec | undefined;
+export function cameraGeoMapSpec(spec: GeoMapSpec | undefined): GeoMapSpec | undefined {
+  if (!spec || spec.renderer !== "globe3d" || spec.projection === "globe") return spec;
+  return { ...spec, projection: "globe" };
 }
 
 /**

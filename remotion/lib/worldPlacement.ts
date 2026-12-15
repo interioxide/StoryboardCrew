@@ -4,6 +4,7 @@ import type {
   DressingKind,
   Prop3dSpec,
   Scene3dSpec,
+  SetPieceSpec,
   WaterModuleSpec,
 } from "../../src/script/scriptJson.js";
 import { getVehicleScale } from "./vehicleScale.ts";
@@ -162,6 +163,31 @@ export function isZInWater(waterLayout: WaterLayoutKind | string, z: number, mar
   return false;
 }
 
+const DECK_SET_PIECE_RE = /(deck|pier|dock|platform|bridge|barge|raft|hull|ship|boat|destroyer|carrier|island|isle|jetty|wharf|gangplank|boarding)/i;
+const GANGPLANK_RE = /(gangplank|boarding)/i;
+
+/** A set piece people can stand on: named like a deck, pier, jetty or boat, or built around a boat hull. */
+export function isDeckSetPiece(sp: Pick<SetPieceSpec, "name" | "parts">): boolean {
+  return (sp.parts ?? []).some(pt => pt.shape === "boat-hull") || DECK_SET_PIECE_RE.test(sp.name ?? "");
+}
+
+/**
+ * A part of a deck set piece that forms its walking surface: a wide, low slab (or a gangplank ramp).
+ * People stand on top of it, so it lifts them (deck zones) instead of pushing them away (obstacles).
+ */
+export function isWalkableDeckPart(sp: Pick<SetPieceSpec, "name" | "parts" | "pos" | "scale">, pt: SetPieceSpec["parts"][number]): boolean {
+  if (pt.shape === "boat-hull" || !isDeckSetPiece(sp)) return false;
+  const sc = sp.scale ?? 1;
+  const w = (pt.size?.[0] ?? 0) * sc;
+  const h = (pt.size?.[1] ?? 0) * sc;
+  const d = (pt.size?.[2] ?? 0) * sc;
+  // Allow narrower gangplank ramps (width/depth >= 0.55u), otherwise require wide horizontal deck slabs
+  const minSpan = GANGPLANK_RE.test(sp.name ?? "") ? 0.55 : 1.5;
+  if (w < minSpan || d < minSpan || h > 1.35) return false;
+  const partTop = sp.pos[1] + (pt.pos?.[1] ?? 0) * sc + h / 2;
+  return partTop >= -0.15 && partTop <= 1.35;
+}
+
 /** Compute the active spatial zones (water, land, walls, decks) for a 3D scene. */
 export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" | "water" | "envPalette" | "props" | "setPieces"> & { era?: Scene3dSpec["era"] }): WorldZones {
   const enc = scene3d.enclosure?.type;
@@ -242,13 +268,10 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
     }
   }
 
-  const DECK_SET_PIECE_RE = /(deck|pier|dock|platform|bridge|barge|raft|hull|ship|boat|destroyer|carrier|island|isle|jetty|wharf|gangplank|boarding)/i;
-  const GANGPLANK_RE = /(gangplank|boarding)/i;
   for (const sp of scene3d.setPieces ?? []) {
     const hasBoatHullPart = (sp.parts ?? []).some(pt => pt.shape === "boat-hull");
-    if (!hasBoatHullPart && !DECK_SET_PIECE_RE.test(sp.name ?? "")) continue;
+    if (!isDeckSetPiece(sp)) continue;
     const sc = sp.scale ?? 1;
-    const isGangplankSetPiece = GANGPLANK_RE.test(sp.name ?? "");
     let maxHalfW = 0;
     let maxHalfD = 0;
     let topY = -Infinity;
@@ -264,11 +287,8 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
         topY = Math.max(topY, cockpitY);
         continue;
       }
-      // Allow narrower gangplank ramps (width/depth >= 0.55u), otherwise require wide horizontal deck slabs
-      const minSpan = isGangplankSetPiece ? 0.55 : 1.5;
-      if (w < minSpan || d < minSpan || h > 1.35) continue;
-      const partTop = sp.pos[1] + (pt.pos?.[1] ?? 0) * sc + h / 2;
-      if (partTop >= -0.15 && partTop <= 1.35) {
+      if (isWalkableDeckPart(sp, pt)) {
+        const partTop = sp.pos[1] + (pt.pos?.[1] ?? 0) * sc + h / 2;
         maxHalfW = Math.max(maxHalfW, Math.abs(pt.pos?.[0] ?? 0) * sc + w / 2);
         maxHalfD = Math.max(maxHalfD, Math.abs(pt.pos?.[2] ?? 0) * sc + d / 2);
         topY = Math.max(topY, partTop);

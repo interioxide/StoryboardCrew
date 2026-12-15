@@ -19,11 +19,15 @@ A character walking, running or doing another side-on action to the left or righ
 - **THEN** the head and body outline mirror the right-facing ones
 
 ### Requirement: Standing sideways shows a three-quarter view
-A character standing or talking while facing left or right SHALL be drawn at a three-quarter angle with both eyes visible.
+A character standing or talking while facing `front-left` or `front-right`—or facing cardinal `left` or `right` without a side-view locomotion/work action—SHALL be drawn at a front three-quarter angle with both eyes visible.
 
 #### Scenario: Two people talking
 - **WHEN** two standing characters face each other
 - **THEN** each shows both eyes, with the nose, mouth and far cheek turned toward the other
+
+#### Scenario: Standing at an explicit front-diagonal facing
+- **WHEN** a standing character has resolved view `front-left` or `front-right`
+- **THEN** the character renders in front three-quarter view with both eyes visible and facial features shifted toward the facing side
 
 ### Requirement: The character stays recognisable
 A character SHALL keep the same head size, skin, hair, clothes and line thickness in every view.
@@ -55,26 +59,41 @@ In the side and three-quarter views, clothes SHALL stay within the body outline 
 - **THEN** the belt ends at the edges of the waist
 
 ### Requirement: Limbs move correctly from the side
-In the side view, the near arm and leg SHALL draw in front of the body and the far ones behind it, joined at the shoulder and hip. While walking or running, knees SHALL bend backward and toes SHALL point forward.
+In the side view, the near arm and leg SHALL draw in front of the body and the far ones behind it, joined at the shoulder and hip. While walking or running, knees SHALL bend backward and toes SHALL point forward, and near and far arms SHALL stay visually separated so they never fuse across the torso.
 
 #### Scenario: Walking either way
 - **WHEN** a character walks left or right
 - **THEN** no knee bends toward the direction of travel
 
 #### Scenario: Two-handed actions
-- **WHEN** a character does a two-handed action in front of the chest
-- **THEN** both hands stay visible
+- **WHEN** a stationary character does a two-handed action in front of the chest
+- **THEN** both hands stay visible with clear depth separation between the near and far sleeves
+
+#### Scenario: Walking or running during a two-handed reaction keeps far arm behind torso
+- **WHEN** a character in full side view is walking or sprinting (`moveMode` is `"walk"` or `"sprint"`) while performing a two-handed action (such as `beg_plead` or `gasp`)
+- **THEN** the far arm renders behind the torso (`z < 0`) with subtle depth shading while the near arm renders in front of the torso (`z > 0`), preventing the two sleeves from visually connecting or fusing on the chest
 
 ### Requirement: Turns pass through the three-quarter view
-When a character turns between front and side, the renderer SHALL show the three-quarter view in between, and the same frame SHALL look the same whatever order frames are rendered in.
+When a character turns between non-adjacent directions on the 8-way compass, the renderer SHALL step through intermediate three-quarter views (`front-left`/`front-right` or `back-left`/`back-right`) along the shortest angular path, and the same frame SHALL look the same whatever order frames are rendered in.
 
 #### Scenario: Starting to walk
 - **WHEN** a character facing front starts walking right
-- **THEN** the three-quarter view shows for at least one frame before the side view
+- **THEN** the front three-quarter view (`front-right`) shows for at least one frame before the side view (`right`)
+
+#### Scenario: Turning from side to back
+- **WHEN** a character facing `right` turns to `back`
+- **THEN** the back three-quarter view (`back-right`) shows for at least one frame before settling on `back`
 
 ### Requirement: Front and back views are unchanged
-Characters drawn from the front or back SHALL look exactly as before this change, except while turning.
+Characters whose resolved camera-relative view is `front` or `back` (including front-facing head-on scenes and `facingMode: "screen"` characters who do not turn) SHALL look the same as before this change, except while turning or when viewed from an oblique 3D camera angle in `facingMode: "world"`.
 
 #### Scenario: A front-facing scene
-- **WHEN** a scene has only front-facing characters who don't turn
+- **WHEN** a scene has only front-facing characters viewed head-on from `+Z` who do not turn
 - **THEN** its frames are identical to before
+
+### Requirement: Side-view far-limb depth shading and shoulder socket containment
+In full side profile, the far arm and far leg SHALL receive subtle depth darkening relative to the near limbs, and both shoulder sockets SHALL remain centered within the upper side-torso deltoid below the neck slope with closed shoulder-cap outlines.
+
+#### Scenario: Matching-color sleeves remain distinguishable in side profile
+- **WHEN** a character with bright or white sleeves walks in full side profile
+- **THEN** the near sleeve renders at full color with a closed rounded shoulder outline centered on the torso deltoid, and the far sleeve renders behind the torso slightly darkened so the two arms read cleanly as separate limbs

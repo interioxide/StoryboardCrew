@@ -99,3 +99,27 @@ test("ribbonStripGeometry flat distalCap terminates cleanly at the wrist without
   expect(minY(flatGeo)).toBeCloseTo(wristY, 5);
   expect(flatGeo.getAttribute("position").count).toBeLessThan(roundGeo.getAttribute("position").count);
 });
+
+test("a continuous ink path keeps the exact root and hand, and sags by the clamped amount", async () => {
+  const { clampInkSag } = await import("../../remotion/lib/hoseLimb.js");
+  const root: [number, number] = [0.38, 0.82];
+  // Arm held straight out sideways: the two-bone chord is horizontal.
+  const two = hoseLimbPoints(root, Math.PI / 2, 0, 0.34, 0.38, 12);
+  const cont = hoseLimbPoints(root, Math.PI / 2, 0, 0.34, 0.38, 12, { mode: "continuous", sag: 0.12 });
+  expect(cont[0]).toEqual(root);
+  expect(cont.at(-1)![0]).toBeCloseTo(two.at(-1)![0], 12);
+  expect(cont.at(-1)![1]).toBeCloseTo(two.at(-1)![1], 12);
+  // Midpoint of the stroke (t = 0.5) sits exactly `sag` below the chord midpoint.
+  const chordMidY = (root[1] + two.at(-1)![1]) / 2;
+  expect(cont[6]![1]).toBeCloseTo(chordMidY - 0.12, 12);
+  expect(Math.min(...cont.map(p => p[1]))).toBeGreaterThanOrEqual(chordMidY - 0.12 - 1e-12);
+  // Oversized sag clamps to a quarter of the limb length; negative sag clamps to 0.
+  expect(clampInkSag(9, 0.34, 0.38)).toBeCloseTo(0.25 * 0.72, 12);
+  expect(clampInkSag(-1, 0.34, 0.38)).toBe(0);
+  const huge = hoseLimbPoints(root, Math.PI / 2, 0, 0.34, 0.38, 12, { mode: "continuous", sag: 9 });
+  expect(huge[6]![1]).toBeCloseTo(chordMidY - 0.25 * 0.72, 12);
+  // "two-bone" mode and no ink path are identical.
+  expect(hoseLimbPoints(root, 0.6, 0.9, 0.34, 0.38, 12, { mode: "two-bone", sag: 0.2 })).toEqual(hoseLimbPoints(root, 0.6, 0.9, 0.34, 0.38, 12));
+  // The ribbon around a continuous stroke keeps its taper (same outline length as two-bone).
+  expect(ribbonOutline(cont, [0.1, 0.08, 0.06]).length).toBe(ribbonOutline(two, [0.1, 0.08, 0.06]).length);
+});

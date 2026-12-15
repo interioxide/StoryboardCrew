@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, computeNeighborClearance, computeSocialContext, gazeTarget, isLyingAction, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, computeNeighborClearance, computeSocialContext, facingHorizontalDir, gazeTarget, isLyingAction, shouldCharacterLipSync } from "../lib/actor3d";
 import { nearestPartner, needsPartner } from "../lib/storyActions";
 import { type Camera3dPose, emphasisPunch, objectDiveTiming } from "../lib/camera3d";
 import { joinedPose, joinProgress, sceneCamera, type CameraStyle, type SceneCameraInput } from "../lib/sceneCamera";
@@ -14,9 +14,11 @@ import { screenDiveBlurPx } from "../lib/screenMotion";
 import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
-import { extractSolidSetPieceBoxes } from "../lib/animal3d";
+import { ANIMAL_PRESETS, equineGaitKinematics, extractSolidSetPieceBoxes, mountRiderTransform } from "../lib/animal3d";
 import { getVehicleScale } from "../lib/vehicleScale";
-import { Animals3D } from "./Animals3D";
+import { Animals3D, EquineRig } from "./Animals3D";
+import { AnimatedGlbHorse } from "./AnimatedGlbHorse";
+import { Projectiles3D } from "./Projectiles3D";
 import { Vfx3D } from "./Vfx3D";
 import { Practicals } from "./Practicals";
 import { PostFx } from "./PostFx";
@@ -24,7 +26,9 @@ import { blendDof, dofParams, type DofParams } from "../lib/postfx";
 import { slowmoFrame } from "../lib/slowmo";
 import { Crowd3D } from "./Crowd3D";
 import { Dressing } from "./dressing";
-import { blendLightMood, moodFor } from "../lib/lighting";
+import { blendLightMood, lightingWaveProgress, moodFor } from "../lib/lighting";
+import { applyBattlefieldStandoff, battlefieldExtent } from "../lib/battlefield";
+import { leadProjectileTargets } from "../lib/projectileLead";
 import { hiddenShowcaseDressingIndices, snapToTabletopY, surfaceHeightAt, tabletopSurfaceAt, WALL_DRESSING } from "../lib/dressing";
 import { hiddenOccludingDressingIndices, hiddenOccludingPropIndices } from "../lib/sightline";
 
@@ -128,8 +132,14 @@ export type Scene3DProps = {
 export const Scene3D: React.FC<Scene3DProps> = ({
   scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway,
 }) => {
-  // Physical set layout: furniture never interpenetrates (or sinks into set pieces/props), and what rests on it sits on top.
-  const { scene3d, characters } = useMemo(() => withResolvedDressing(authoredScene3d, authoredCharacters), [authoredScene3d, authoredCharacters]);
+  // Physical set layout: apply optional battlefield standoff spacing, then resolve furniture & tabletops.
+  const { scene3d, characters } = useMemo(() => {
+    const staged = applyBattlefieldStandoff(authoredScene3d, authoredCharacters);
+    // Volleys aimed at a fleeing/charging crowd or rider land where that target is at impact time.
+    const projectiles = leadProjectileTargets(staged.scene3d.projectiles, staged.scene3d.crowd, staged.characters);
+    const led = projectiles ? { ...staged.scene3d, projectiles } : staged.scene3d;
+    return withResolvedDressing(led, staged.characters);
+  }, [authoredScene3d, authoredCharacters]);
   const rawFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const sceneFrame = staticMode ? Math.max(revealAt + 20, 30) : rawFrame;
@@ -138,9 +148,12 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const gFrame = staticMode ? 30 : globalFrame - (sceneFrame - worldFrame);
   const orientation = width > height ? "landscape" : "portrait";
   const scenePct = durationFrames <= 1 ? 0 : Math.min(1, sceneFrame / (durationFrames - 1));
+  const lightWave = lightingWaveProgress(scene3d.lightingWave, worldFrame, durationFrames, fps);
+  const activeLightingTo = scene3d.lightingWave?.toMood ?? scene3d.lightingTo;
+  const activeLightingPct = scene3d.lightingWave ? lightWave.progress : scenePct;
   const grade = (
-    scene3d.lightingTo
-      ? blendLightMood(scene3d.lighting, scene3d.lightingTo, scenePct, renderStyle.shadingMode)
+    activeLightingTo
+      ? blendLightMood(scene3d.lighting, activeLightingTo, activeLightingPct, renderStyle.shadingMode)
       : moodFor(scene3d.lighting, renderStyle.shadingMode)
   ).grade;
 
@@ -272,7 +285,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
       }, 0),
     [scene3d.props, scene3d.era],
   );
-  const cameraFar = monumentalRadius >= 5 ? Math.max(180, monumentalRadius * 14) : 120;
+  const cameraFar = Math.max(260, monumentalRadius >= 5 ? monumentalRadius * 14 : 260);
 
   return (
     <div style={{ position: "absolute", inset: 0, filter: stageFilter }}>
@@ -307,8 +320,8 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           backdrop={scene3d.backdrop}
           weather={scene3d.weather}
           lighting={scene3d.lighting}
-          lightingTo={scene3d.lightingTo}
-          lightingPct={scenePct}
+          lightingTo={activeLightingTo}
+          lightingPct={activeLightingPct}
           keyAzimuth={scene3d.keyAzimuth}
           keyElevation={scene3d.keyElevation}
           cameraPos={pose.pos}
@@ -318,7 +331,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           envPalette={scene3d.envPalette}
           aerialInfrastructure={hasAerialShot}
           isShowcaseShot={isShowcaseShot}
-          monumentalRadius={monumentalRadius}
+          monumentalRadius={Math.max(monumentalRadius, battlefieldExtent(scene3d, characters) > 16 ? battlefieldExtent(scene3d, characters) * 0.55 : 0)}
           focusPoint={pose.lookAt}
           frame={gFrame}
         />
@@ -339,10 +352,25 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} modelCatalog={modelCatalog} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (
-          <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} />
+          <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} lighting={scene3d.lighting} />
         )}
         {scene3d.vfx && scene3d.vfx.length > 0 && (
           <Vfx3D vfx={scene3d.vfx} frame={worldFrame} durationFrames={durationFrames} />
+        )}
+        {scene3d.lightingWave && lightWave.ringOpacity > 0.01 && (
+          <mesh
+            position={scene3d.lightingWave.origin ?? [0, 1.2, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <ringGeometry args={[Math.max(0.2, lightWave.ringRadius - 0.85), lightWave.ringRadius, 48]} />
+            <meshBasicMaterial
+              color={moodFor(scene3d.lightingWave.toMood, renderStyle.shadingMode).key}
+              transparent
+              opacity={lightWave.ringOpacity}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
         )}
         {docSpec && docTl && docState?.active && (
           <DocReveal3D
@@ -364,8 +392,9 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           const social = socialContexts[i];
           const baseGaze = gazeTarget(i, characters, actorStates.map(st => [st.x, st.z] as [number, number]), actorStates.map(st => st.lookAt));
           const gaze = !actorStates[i].lookAt && social?.reactiveGaze ? social.reactiveGaze : baseGaze;
-          const hasExplicitSideFacing = actorStates[i].facing === "left" || actorStates[i].facing === "right";
-          let reachDir: -1 | 1 = actorStates[i].facing === "left" ? -1 : 1;
+          const actorHDir = facingHorizontalDir(actorStates[i].facing);
+          const hasExplicitSideFacing = actorHDir !== 0;
+          let reachDir: -1 | 1 = actorHDir === -1 ? -1 : 1;
           const partner = needsPartner(actorStates[i].action) ? nearestPartner(i, actorStates) : -1;
           if (actorStates[i].partnerDir) {
             reachDir = actorStates[i].partnerDir!;
@@ -423,6 +452,66 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               } : {})}
             />
           );
+          if (c.mount) {
+            const horseScale = (c.mount.scale ?? 1) * ANIMAL_PRESETS.horse.defaultScale;
+            const phaseOffset = (i + 1) * 1.37 + (c.id ? c.id.charCodeAt(0) * 0.13 : 0);
+            const isGalloping =
+              actorStates[i].moveMode === "sprint" ||
+              actorStates[i].action === "cavalry_charge" ||
+              actorStates[i].action === "charge";
+            const gaitBehavior = isGalloping ? "gallop" : actorStates[i].moveMode === "walk" ? "trot" : "stand";
+            const gait = equineGaitKinematics(gaitBehavior, worldFrame / fps, phaseOffset);
+            const mountFacing: -1 | 1 = facingHorizontalDir(actorStates[i].facing) === -1 ? -1 : 1;
+            const mt = mountRiderTransform(horseScale, gait, mountFacing);
+            const dustPulse = isGalloping ? Math.max(0, Math.sin((worldFrame / fps) * 10.5 + phaseOffset)) : 0;
+            return (
+              <group key={`cavalry-${c.id ?? c.role}-${c.position}-${i}`}>
+                <group
+                  position={[actorStates[i].x, actorStates[i].y, actorStates[i].z]}
+                  rotation={[0, mt.horseYaw, 0]}
+                  scale={[horseScale, horseScale, horseScale]}
+                >
+                  <AnimatedGlbHorse
+                    color={c.mount.color ?? ANIMAL_PRESETS.horse.color}
+                    secondaryColor={c.mount.secondaryColor ?? ANIMAL_PRESETS.horse.secondaryColor}
+                    behavior={gaitBehavior}
+                    tSec={worldFrame / Math.max(1, fps)}
+                    phaseOffset={phaseOffset * 0.25}
+                    gaitOverride={gait}
+                    tack={c.mount.tack ?? true}
+                    saddleColor={c.mount.saddleColor}
+                    bardingColor={c.mount.bardingColor}
+                    fallback={
+                      <EquineRig
+                        color={c.mount.color ?? ANIMAL_PRESETS.horse.color}
+                        secondaryColor={c.mount.secondaryColor ?? ANIMAL_PRESETS.horse.secondaryColor}
+                        gaitOverride={gait}
+                        tack={c.mount.tack ?? true}
+                        saddleColor={c.mount.saddleColor}
+                        bardingColor={c.mount.bardingColor}
+                      />
+                    }
+                  />
+                </group>
+                <group position={[0, mt.riderOffsetY, 0]}>
+                  {charNode}
+                </group>
+                {dustPulse > 0.35 && (
+                  <mesh position={[actorStates[i].x - mountFacing * 0.55, 0.14 + dustPulse * 0.12, actorStates[i].z]} scale={[0.24 + dustPulse * 0.2, 0.14 + dustPulse * 0.1, 0.24 + dustPulse * 0.2]}>
+                    <sphereGeometry args={[1, 8, 6]} />
+                    <meshBasicMaterial color="#C8B8A2" transparent opacity={(1 - dustPulse) * 0.55} depthWrite={false} />
+                  </mesh>
+                )}
+                <ContactShadow width={1.85} depth={0.95} position={[actorStates[i].x, 0.006, actorStates[i].z]} opacity={0.4} />
+              </group>
+            );
+          }
+          const isSprinting =
+            actorStates[i].moveMode === "sprint" ||
+            actorStates[i].action === "charge" ||
+            actorStates[i].action === "run_panic";
+          const sprintDust = isSprinting ? Math.max(0, Math.sin(actorStates[i].stridePhase * 2)) : 0;
+          const sprintDir = facingHorizontalDir(actorStates[i].facing) === -1 ? -1 : 1;
           return isFloatingWorld ? (
             <group key={`float-${c.id ?? c.role}-${c.position}-${i}`} position={[0, floatY, 0]}>
               {charNode}
@@ -430,12 +519,21 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           ) : (
             <group key={`char-wrap-${c.id ?? c.role}-${c.position}-${i}`}>
               {charNode}
+              {sprintDust > 0.45 && (
+                <mesh position={[actorStates[i].x - sprintDir * 0.28, 0.09 + sprintDust * 0.08, actorStates[i].z]} scale={[0.16 + sprintDust * 0.12, 0.1 + sprintDust * 0.06, 0.16 + sprintDust * 0.12]}>
+                  <sphereGeometry args={[1, 7, 5]} />
+                  <meshBasicMaterial color="#C8B8A2" transparent opacity={(1 - sprintDust) * 0.5} depthWrite={false} />
+                </mesh>
+              )}
               {!isLyingAction(actorStates[i].action) && (
                 <ContactShadow width={1.05} depth={0.68} position={[actorStates[i].x, 0.006, actorStates[i].z]} opacity={0.36} />
               )}
             </group>
           );
         })}
+        {scene3d.projectiles && scene3d.projectiles.length > 0 && (
+          <Projectiles3D projectiles={scene3d.projectiles} scenePct={scenePct} />
+        )}
         </RenderStyleProvider>
       </ThreeCanvas>
       {/* Per-mood colour grade (multiply at night, soft-light by day) */}

@@ -74,18 +74,39 @@ export function resolveReactionTimes(
   durationFrames: number,
   fps: number,
 ): CharacterSpec[] {
+  const toPct = (atWord: number): number => {
+    if (words.length === 0) return 0;
+    const w = words[Math.min(atWord, words.length - 1)]!;
+    const f = (w.startMs / 1000) * fps - REACTION_LEAD_FRAMES;
+    return Math.max(0, Math.min(1, f / Math.max(1, durationFrames - 1)));
+  };
   return characters.map(c => {
-    if (!c.reactions?.some(r => r.atWord !== undefined)) return c;
+    const reactionWords = Boolean(c.reactions?.some(r => r.atWord !== undefined));
+    const handWords = Boolean(c.handTargets?.some(t => t.atWord !== undefined));
+    const glanceWord = c.eyeGlance?.atWord !== undefined;
+    if (!reactionWords && !handWords && !glanceWord) return c;
     return {
       ...c,
-      reactions: c.reactions.map(r => {
-        if (r.atWord === undefined) return r;
-        const { atWord, ...rest } = r;
-        if (words.length === 0) return { ...rest, atPct: 0 };
-        const w = words[Math.min(atWord, words.length - 1)]!;
-        const f = (w.startMs / 1000) * fps - REACTION_LEAD_FRAMES;
-        return { ...rest, atPct: Math.max(0, Math.min(1, f / Math.max(1, durationFrames - 1))) };
-      }),
+      ...(reactionWords ? {
+        reactions: c.reactions!.map(r => {
+          if (r.atWord === undefined) return r;
+          const { atWord, ...rest } = r;
+          return { ...rest, atPct: toPct(atWord) };
+        }),
+      } : {}),
+      ...(handWords ? {
+        handTargets: c.handTargets!.map(t => {
+          if (t.atWord === undefined) return t;
+          const { atWord, ...rest } = t;
+          return { ...rest, atPct: toPct(atWord) };
+        }),
+      } : {}),
+      ...(glanceWord ? {
+        eyeGlance: (() => {
+          const { atWord, ...rest } = c.eyeGlance!;
+          return { ...rest, atPct: toPct(atWord!) };
+        })(),
+      } : {}),
     };
   });
 }
@@ -184,6 +205,7 @@ export function resolveShotTimes<
   T extends {
     shots?: WordTimed[];
     vfx?: WordTimed[];
+    projectiles?: WordTimed[];
     animals?: { reactions?: WordTimed[] }[];
     setPieces?: { parts: { animate?: PartAnimateLike }[] }[];
   },
@@ -203,9 +225,10 @@ export function resolveShotTimes<
     );
   const hasShotWords = Boolean(scene3d.shots?.some(s => s.atWord !== undefined));
   const hasVfxWords = Boolean(scene3d.vfx?.some(v => v.atWord !== undefined));
+  const hasProjWords = Boolean(scene3d.projectiles?.some(p => p.atWord !== undefined));
   const hasAnimalWords = Boolean(scene3d.animals?.some(a => a.reactions?.some(r => r.atWord !== undefined)));
   const hasSetPieceWords = Boolean(scene3d.setPieces?.some(sp => sp.parts.some(pt => hasAnimWord(pt.animate))));
-  if (!hasShotWords && !hasVfxWords && !hasAnimalWords && !hasSetPieceWords) return scene3d;
+  if (!hasShotWords && !hasVfxWords && !hasProjWords && !hasAnimalWords && !hasSetPieceWords) return scene3d;
   const wordToPct = (atWord: number): number => {
     if (words.length === 0) return 0;
     const w = words[Math.min(atWord, words.length - 1)]!;
@@ -227,6 +250,11 @@ export function resolveShotTimes<
     ...(hasVfxWords && scene3d.vfx
       ? {
           vfx: scene3d.vfx.map(v => resolveTimed(v)!),
+        }
+      : {}),
+    ...(hasProjWords && scene3d.projectiles
+      ? {
+          projectiles: scene3d.projectiles.map(p => resolveTimed(p)!),
         }
       : {}),
     ...(hasAnimalWords && scene3d.animals
@@ -385,6 +413,7 @@ export function buildPlan(
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
+      ...(s.crt !== undefined ? { crt: s.crt } : {}),
       ...(s.rehook ? { rehook: true } : {}),
       ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
       ...(s.cta ? { cta: s.cta } : {}),
@@ -413,6 +442,11 @@ export function buildPlan(
       if (!shotSfx || sh.atPct === undefined) continue;
       const f = Math.max(0, start + Math.round(sh.atPct * Math.max(1, durationFrames - 1)) - sfxLead);
       if (Math.abs(f - lastCamFrame()) > 5) sfx.push({ name: shotSfx, frame: f });
+    }
+    for (const proj of plan.scene3d?.projectiles ?? []) {
+      const f = Math.max(0, start + Math.round((proj.atPct ?? 0.15) * Math.max(1, durationFrames - 1)) - sfxLead);
+      const cue = proj.kind === "cannonball" ? "stamp_thud" : proj.kind === "bullet" ? "pop" : "whoosh";
+      sfx.push({ name: cue, frame: f });
     }
     // Document reveal: rustle as the paper lifts, unroll, quill scratch per written line, stamp thud.
     const doc = plan.scene3d?.docReveal;

@@ -2,10 +2,15 @@ import { describe, expect, test } from "vitest";
 import {
   CROWD_CHARACTER_SCALE,
   MAX_NECK_YAW,
+  classifyHumanBoneRegion,
   crowdBlinkAmount,
+  crowdCapeSwayAngle,
   crowdMemberTraits,
   crowdMotion,
   evaluateCrowdMember,
+  evaluateCrowdOrigin,
+  resolveCrowdMemberWardrobe,
+  selectHumanClipName,
   type Vec3,
 } from "../../remotion/lib/crowd3d.js";
 import type { CrowdSpec } from "../../src/script/scriptJson.js";
@@ -173,5 +178,88 @@ describe("evaluateCrowdMember kinematics & lookAt", () => {
     evaluateCrowdMember(5, spec, traits, 9.99, 1.0);
     const p2 = evaluateCrowdMember(5, spec, traits, 2.34, 1.0);
     expect(p1).toEqual(p2);
+  });
+
+  test("classifies human GLB bones into clothing regions and maps behaviors to animation clips", () => {
+    expect(classifyHumanBoneRegion("Head", "long")).toBe("skin");
+    expect(classifyHumanBoneRegion("LeftHand", "long")).toBe("skin");
+    expect(classifyHumanBoneRegion("LeftForeArm", "long")).toBe("outfit");
+    expect(classifyHumanBoneRegion("LeftForeArm", "short")).toBe("skin");
+    expect(classifyHumanBoneRegion("Spine2", "short")).toBe("outfit");
+    expect(classifyHumanBoneRegion("LeftUpLeg", "long")).toBe("trouser");
+    expect(classifyHumanBoneRegion("RightFoot", "long")).toBe("shoe");
+
+    const clips = [
+      "Human Armature|Idle",
+      "Human Armature|Walk",
+      "Human Armature|Run",
+      "Human Armature|Jump",
+      "Human Armature|Punch",
+      "Human Armature|Working",
+    ];
+    expect(selectHumanClipName("panic", clips)).toBe("Human Armature|Run");
+    expect(selectHumanClipName("march", clips)).toBe("Human Armature|Walk");
+    expect(selectHumanClipName("stand", clips, true)).toBe("Human Armature|Jump");
+    expect(selectHumanClipName("work", clips)).toBe("Human Armature|Working");
+    expect(selectHumanClipName("stand", clips, false)).toBe("Human Armature|Idle");
+  });
+
+  test("resolves explicit faction wardrobes, era defaults, commander-only capes, and deterministic cape sway", () => {
+    const spec: CrowdSpec = {
+      pos: [0, -4],
+      rows: 2,
+      cols: 5,
+      behavior: "march",
+      colors: ["#E8E2D5", "#B82925"],
+      wardrobe: {
+        clothing: "armor-lamellar",
+        headwear: "helmet-chinese",
+        cape: "commander-only",
+        capeColor: "#EAE5DA",
+        footwear: "greaves",
+        gear: "spear",
+        shield: "round",
+        shieldColor: "#8C221E",
+        accessories: ["pauldrons", "belt-plaque", "sash"],
+        trimColor: "#C9A962",
+      },
+    };
+    const t0 = crowdMemberTraits(0, { colors: spec.colors, era: "ancient", behavior: "march" });
+    const t2 = crowdMemberTraits(2, { colors: spec.colors, era: "ancient", behavior: "march" });
+    const w0 = resolveCrowdMemberWardrobe(0, spec, "ancient", t0);
+    const w2 = resolveCrowdMemberWardrobe(2, spec, "ancient", t2);
+    expect(w0.clothing).toBe("armor-lamellar");
+    expect(w0.headwear).toBe("helmet-chinese");
+    expect(w0.cape).toBe("long");
+    expect(w2.cape).toBe("none");
+    expect(w0.footwear).toBe("greaves");
+    expect(w0.gear).toBe("spear");
+    expect(w0.shield).toBe("round");
+    expect(w0.accessories).toEqual(["pauldrons", "belt-plaque", "sash"]);
+
+    // Bow gear disables shield automatically so archers hold bows with both hands clear
+    const bowSpec: CrowdSpec = { ...spec, wardrobe: { ...spec.wardrobe, gear: "bow", shield: "auto" } };
+    expect(resolveCrowdMemberWardrobe(1, bowSpec, "ancient", t2).shield).toBe("none");
+
+    // Cape sway is deterministic and stronger when running/panicking than idle
+    const swayIdle = crowdCapeSwayAngle(1.2, 0.5, "watch");
+    const swayPanic = crowdCapeSwayAngle(1.2, 0.5, "panic");
+    expect(swayIdle).toBeCloseTo(crowdCapeSwayAngle(1.2, 0.5, "watch"), 6);
+    expect(swayPanic).toBeGreaterThan(swayIdle);
+  });
+
+  test("evaluateCrowdOrigin advances smoothly from pos to moveTo and auto-orients along travel heading", () => {
+    const moving: CrowdSpec = { pos: [22, -2], moveTo: [8, -2], behavior: "march" };
+    const start = evaluateCrowdOrigin(moving, 0, 91);
+    const mid = evaluateCrowdOrigin(moving, 45, 91);
+    const end = evaluateCrowdOrigin(moving, 90, 91);
+    expect(start.x).toBeCloseTo(22, 4);
+    expect(mid.x).toBeCloseTo(15, 2);
+    expect(end.x).toBeCloseTo(8, 4);
+    expect(start.rotY).toBeCloseTo(-Math.PI / 2, 4);
+
+    // Without moveTo, crowd stays fixed at pos with its explicit or default rotY
+    const still: CrowdSpec = { pos: [4, -5], rotY: 0.4 };
+    expect(evaluateCrowdOrigin(still, 45, 90)).toEqual({ x: 4, z: -5, rotY: 0.4 });
   });
 });

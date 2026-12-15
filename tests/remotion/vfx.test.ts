@@ -5,6 +5,7 @@ import {
   TEARDROP_PROFILE,
   smokePuffOpacity,
 } from "../../remotion/lib/vfxShapes.js";
+import { DressingItemSchema, Prop3dSchema, SetPieceSchema, Vfx3dSchema } from "../../src/script/scriptJson.js";
 
 describe("sculpted VFX lathe profiles and smoke opacity easing", () => {
   test("teardrop profile starts closed at bulbous base and tapers smoothly to a pointed tip", () => {
@@ -28,5 +29,14 @@ describe("sculpted VFX lathe profiles and smoke opacity easing", () => {
     expect(smokePuffOpacity(0)).toBe(0);
     expect(smokePuffOpacity(0.2)).toBeGreaterThan(0.45);
     expect(smokePuffOpacity(1)).toBe(0);
+  });
+
+  test("battlefield dust-cloud and ember-haze VFX and ±60u staging bounds parse cleanly", () => {
+    expect(Vfx3dSchema.parse({ kind: "dust-cloud", pos: [28, 0, -4], scale: 1.8 }).kind).toBe("dust-cloud");
+    expect(Vfx3dSchema.parse({ kind: "ember-haze", pos: [-24, 0.5, 6] }).kind).toBe("ember-haze");
+    expect(Prop3dSchema.parse({ type: "flag", x: 28, z: -6 }).x).toBe(28);
+    expect(SetPieceSchema.parse({ name: "far_fort", pos: [30, 0, -5], parts: [{ shape: "box", size: [1, 1, 1], pos: [0, 0.5, 0], color: "#554433" }] }).pos[0]).toBe(30);
+    expect(DressingItemSchema.parse({ kind: "crate", pos: [26, 0, 2] }).pos[0]).toBe(26);
+    expect(() => Vfx3dSchema.parse({ kind: "dust-cloud", pos: [75, 0, 0] })).toThrow();
   });
 });

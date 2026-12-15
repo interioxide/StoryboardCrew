@@ -4,6 +4,7 @@ import { Inked } from "../Inked";
 import { SurfaceMaterial } from "../materials";
 import { Motorcycle3D, SedanCar3D } from "../Vehicles3D";
 import { Box, Cone, Cyl, Sph, type KindProps } from "./prims";
+import { Shrub3D } from "../Shrub3D";
 
 const DARK = "#2B2D34";
 
@@ -138,146 +139,12 @@ function getLeafBladeGeo(): THREE.ExtrudeGeometry {
   return cachedLeafBladeGeo;
 }
 
-const bushTexCache = new Map<string, THREE.CanvasTexture>();
-function getBushFoliageTex(baseHex: string): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const cached = bushTexCache.get(baseHex);
-  if (cached) return cached;
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  const dark = shadeBushHex(baseHex, -32);
-  const mid = baseHex;
-  const light = shadeBushHex(baseHex, 26);
-  ctx.fillStyle = dark;
-  ctx.fillRect(0, 0, size, size);
-
-  // Dense overlapping organic leaf silhouettes
-  for (let i = 0; i < 110; i++) {
-    const x = (i * 67) % size;
-    const y = (i * 43) % size;
-    const ang = ((i * 53) % 360) * (Math.PI / 180);
-    const rx = 10 + (i % 4) * 4;
-    const ry = 5 + (i % 3) * 2.5;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    ctx.fillStyle = i % 5 === 0 ? light : i % 2 === 0 ? mid : dark;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  bushTexCache.set(baseHex, tex);
-  return tex;
-}
-
-const BUSH_FRONDS: Array<{
-  pos: [number, number, number];
-  rot: [number, number, number];
-  scale: number;
-  tone: "dark" | "mid" | "light";
-}> = [
-  // Lower outer ring radiating over the ground
-  { pos: [-0.24, 0.14, 0.18], rot: [1.08, -0.75, 0.15], scale: 1.05, tone: "dark" },
-  { pos: [0.22, 0.14, 0.20], rot: [1.05, 0.68, -0.12], scale: 1.02, tone: "dark" },
-  { pos: [-0.30, 0.16, -0.14], rot: [-1.04, -2.35, 0.1], scale: 1.08, tone: "dark" },
-  { pos: [0.28, 0.15, -0.18], rot: [-1.06, 2.25, -0.1], scale: 1.00, tone: "dark" },
-  { pos: [0.02, 0.14, 0.28], rot: [1.15, 0.08, 0], scale: 1.04, tone: "dark" },
-  { pos: [-0.04, 0.15, -0.26], rot: [-1.12, 3.05, 0], scale: 1.00, tone: "dark" },
-  // Mid-tier fuller leaf clusters
-  { pos: [-0.20, 0.30, 0.12], rot: [0.72, -0.95, 0.18], scale: 0.96, tone: "mid" },
-  { pos: [0.22, 0.32, 0.10], rot: [0.74, 0.92, -0.14], scale: 0.94, tone: "mid" },
-  { pos: [-0.18, 0.30, -0.16], rot: [-0.70, -2.15, 0.12], scale: 0.95, tone: "mid" },
-  { pos: [0.20, 0.31, -0.15], rot: [-0.72, 2.10, -0.12], scale: 0.92, tone: "mid" },
-  { pos: [0.0, 0.32, 0.20], rot: [0.78, -0.12, 0.05], scale: 0.98, tone: "mid" },
-  { pos: [-0.34, 0.24, 0.02], rot: [0.85, -1.55, 0.1], scale: 0.92, tone: "mid" },
-  { pos: [0.34, 0.25, -0.02], rot: [0.82, 1.58, -0.1], scale: 0.90, tone: "mid" },
-  // Sunlit crown leaf tips
-  { pos: [-0.10, 0.46, 0.06], rot: [0.42, -0.65, 0.12], scale: 0.80, tone: "light" },
-  { pos: [0.12, 0.45, 0.04], rot: [0.45, 0.72, -0.12], scale: 0.78, tone: "light" },
-  { pos: [-0.04, 0.48, -0.08], rot: [-0.42, 2.95, 0.08], scale: 0.76, tone: "light" },
-  { pos: [0.04, 0.52, 0.01], rot: [0.22, 0.25, -0.06], scale: 0.72, tone: "light" },
-];
-
-export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => {
-  const leafGeo = getLeafBladeGeo();
-  const foliageTex = getBushFoliageTex(color);
-  const darkCol = shadeBushHex(color, -28);
-  const lightCol = shadeBushHex(color, 24);
-  const toneColor = (t: "dark" | "mid" | "light") => (t === "dark" ? darkCol : t === "light" ? lightCol : color);
-
-  return (
-    <group>
-      {/* Woody branching stems grounding the shrub into the soil */}
-      {[
-        { pos: [-0.08, 0.16, 0.04] as [number, number, number], rot: [0.22, 0, 0.35] as [number, number, number] },
-        { pos: [0.09, 0.17, -0.03] as [number, number, number], rot: [-0.18, 0, -0.32] as [number, number, number] },
-        { pos: [0.0, 0.18, -0.06] as [number, number, number], rot: [-0.28, 0, 0.08] as [number, number, number] },
-      ].map((st, i) => (
-        <mesh key={`stem_${i}`} position={st.pos} rotation={st.rot} castShadow>
-          <cylinderGeometry args={[0.025, 0.048, 0.36, 6]} />
-          <SurfaceMaterial kind="foliage" color="#4A3724" />
-        </mesh>
-      ))}
-
-      {/* Leaf-textured organic inner shrub core (gives dense shaded volume) */}
-      <mesh position={[0, 0.28, 0]} scale={[0.56, 0.36, 0.50]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.72, 1]} />
-        <SurfaceMaterial kind="foliage" color="#FFFFFF" map={foliageTex ?? undefined} />
-      </mesh>
-      <mesh position={[-0.24, 0.24, 0.06]} scale={[0.42, 0.30, 0.38]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.68, 1]} />
-        <SurfaceMaterial kind="foliage" color={darkCol} />
-      </mesh>
-      <mesh position={[0.24, 0.25, -0.05]} scale={[0.42, 0.30, 0.38]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.68, 1]} />
-        <SurfaceMaterial kind="foliage" color={darkCol} />
-      </mesh>
-
-      {/* 17 sculpted botanical leaf fronds radiating in 3 layered tiers */}
-      {BUSH_FRONDS.map((f, i) => (
-        <mesh
-          key={`frond_${i}`}
-          geometry={leafGeo}
-          position={f.pos}
-          rotation={f.rot}
-          scale={[f.scale, f.scale, f.scale]}
-          castShadow
-          receiveShadow
-        >
-          <SurfaceMaterial kind="foliage" color={toneColor(f.tone)} />
-        </mesh>
-      ))}
-
-      {/* Subtle riverbank grass blades around the shrub base */}
-      {[0, 1, 2, 3, 4, 5].map(i => {
-        const ang = (i / 6) * Math.PI * 2 + 0.3;
-        return (
-          <mesh
-            key={`grass_${i}`}
-            position={[Math.cos(ang) * 0.46, 0.10, Math.sin(ang) * 0.42]}
-            rotation={[Math.sin(ang) * 0.35, -ang, -Math.cos(ang) * 0.35]}
-          >
-            <coneGeometry args={[0.032, 0.24, 4]} />
-            <SurfaceMaterial kind="foliage" color={darkCol} />
-          </mesh>
-        );
-      })}
-    </group>
-  );
-};
+/** Garden / roadside shrub: the engine's shared realistic shrub at dressing size (~0.9 wide). */
+export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => (
+  <group scale={[0.62, 0.66, 0.62]}>
+    <Shrub3D color={color} seed={3} lobes={5} leaves={80} />
+  </group>
+);
 
 let cachedPetalGeo: THREE.ExtrudeGeometry | null = null;
 function getFlowerPetalGeo(): THREE.ExtrudeGeometry {

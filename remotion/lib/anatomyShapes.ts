@@ -156,10 +156,11 @@ export function makeFootwearShape(kind: FootwearSilhouetteKind): THREE.Shape {
 
 /** Returns build-aware limb thickness multiplier so arms & legs match torso build proportions. */
 export function buildLimbScale(
-  build: "slim" | "average" | "stocky" | "tall" | "short" | undefined,
+  build: "slim" | "average" | "stocky" | "tall" | "short" | "child" | undefined,
   isFeminine = false,
 ): number {
   if (build === "stocky") return 1.15;
+  if (build === "child") return 0.92;
   if (build === "slim") return 0.86;
   if (isFeminine) return 0.92;
   return 1.0;

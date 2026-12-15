@@ -4,6 +4,7 @@ import { measureText } from "@remotion/layout-utils";
 import type { RenderPlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { GeoMap } from "./maps/GeoMap";
+import { Globe3D } from "./maps/Globe3D";
 import { Scene3D } from "./three/Scene3D";
 import { fitFontSize } from "./lib/fit";
 import { pickThumbnailAccentIndex, splitThumbnailLines } from "./lib/thumbnail";
@@ -118,7 +119,9 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
             staticMode
           />
         ) : heroGeo ? (
-          <GeoMap sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
+          heroGeo.renderer === "globe3d"
+            ? <Globe3D sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
+            : <GeoMap sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
         ) : (
           <Background color={plan.style.palette[0] ?? "#1B263B"} />
         )}

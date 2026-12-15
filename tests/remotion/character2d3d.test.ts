@@ -60,12 +60,17 @@ test("evaluateActor3d keeps walk bounce grounded and calm", () => {
       { atPct: 1, x: 3, z: 2, mode: "walk" },
     ],
   };
-  let maxY = 0;
+  // The walk bob is a hip dip at the contact pose (never a lift off the floor), so planted feet can reach the ground.
+  let maxY = -Infinity;
+  let minY = Infinity;
   for (let f = 0; f <= 90; f++) {
-    maxY = Math.max(maxY, evaluateActor3d(walker, f, 91, 30).y);
+    const y = evaluateActor3d(walker, f, 91, 30).y;
+    maxY = Math.max(maxY, y);
+    minY = Math.min(minY, y);
   }
-  expect(maxY).toBeGreaterThan(0);
-  expect(maxY).toBeLessThanOrEqual(0.065);
+  expect(maxY).toBeLessThanOrEqual(0);
+  expect(maxY - minY).toBeGreaterThan(0.02);
+  expect(minY).toBeGreaterThanOrEqual(-0.045);
 });
 
 test("characterShading glows less in dark moods so characters take the scene's light", async () => {
@@ -176,9 +181,15 @@ test("hand shapes: point for pointing actions, open for presenting/shrug, fist o
 });
 
 test("bodyProportions: explicit builds differ; unset builds jitter per key within bounds", async () => {
-  const { bodyProportions } = await import("../../remotion/lib/actor3d.js");
+  const { bodyProportions, bodyHeightScale } = await import("../../remotion/lib/actor3d.js");
   expect(bodyProportions("tall", "a").height).toBeGreaterThan(bodyProportions("short", "a").height);
-  expect(bodyProportions("stocky", "a")).toEqual({ height: 0.96, torsoW: 1.04, headScale: 0.80, eyeSpacing: 0.17 });
+  expect(bodyProportions("stocky", "a")).toEqual({ height: 0.96, torsoW: 1.04, headScale: 0.80, eyeSpacing: 0.17, size: 1 });
+  // A child is shrunk evenly to about two-thirds adult height, with a head that is large for its body.
+  const kid = bodyProportions("child", "a");
+  const adult = bodyProportions("average", "a");
+  expect(bodyHeightScale(kid)).toBeGreaterThan(0.55);
+  expect(bodyHeightScale(kid)).toBeLessThan(0.7);
+  expect(kid.headScale / kid.height).toBeGreaterThan((adult.headScale / adult.height) * 1.15);
   const a = bodyProportions(undefined, "a");
   const b = bodyProportions(undefined, "b");
   expect(a.height !== b.height || a.torsoW !== b.torsoW).toBe(true);
@@ -417,8 +428,14 @@ test("resolveCharacterProfileLayout keeps both arms in front of the torso during
     expect(threeQ.leftArmZ).toBeGreaterThan(0);
     expect(threeQ.rightArmZ).toBeGreaterThan(0);
     const side = resolveCharacterProfileLayout(facing, "walk", "clap");
-    expect(side.leftArmZ).toBeGreaterThan(0);
-    expect(side.rightArmZ).toBeGreaterThan(0);
+    // During side-view locomotion, keep near arm in front and far arm behind torso so opposite-swinging sleeves never fuse
+    if (facing === "right") {
+      expect(side.leftArmZ).toBeGreaterThan(0);
+      expect(side.rightArmZ).toBeLessThan(0);
+    } else {
+      expect(side.rightArmZ).toBeGreaterThan(0);
+      expect(side.leftArmZ).toBeLessThan(0);
+    }
     const moto = resolveCharacterProfileLayout(facing, "stand", "ride_moto");
     expect(moto.isSide).toBe(true);
     expect(moto.hideFarLeg).toBe(true);

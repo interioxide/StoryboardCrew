@@ -27,6 +27,9 @@ import {
   resolveCountryHighlight,
   sampleMultiWaypointRoute,
   shouldFollowRoute,
+  type BuiltRoute,
+  type GeoMapThemePalette,
+  type PinLayoutResult,
   type PlannedGeoMapTiming,
   type ResolvedCountryHighlight,
   type ScreenBox,
@@ -457,32 +460,10 @@ export const GeoMap: React.FC<GeoMapProps> = ({
       }
     : undefined;
 
-  // Editorial widget data (legend, scale bar, year ticker)
-  const legendItems = spec.widgets?.legend
-    ? [
-        ...(spec.factions ?? []).filter(f => Boolean(f.label)).map(f => ({ label: f.label!, color: f.color })),
-        ...(spec.territories ?? []).filter(t => Boolean(t.label)).map(t => ({ label: t.label!, color: t.color })),
-      ]
-    : [];
-  const scaleBar = spec.widgets?.scaleBar ? computeScaleBar(cam.lat, scale, isWide ? 160 : 130) : null;
-  const yearLabel = spec.widgets?.yearTicker ? evaluateYearTicker(spec.widgets.yearTicker, progress, staticMode) : null;
-  const hostCorner = spec.hostOverlay?.corner;
-  const hudBottomY = isWide ? height - 150 : height * 0.72;
   const isParchment = spec.theme === "editorial-parchment";
 
   // Highlight glow pulse once landed
   const highlightPulse = staticMode ? 0.5 : 0.5 + 0.5 * Math.sin(frame * 0.14);
-
-  // World-locator inset geometry (shown when zoomed in enough that viewers benefit from global context)
-  const showInset = cam.zoom >= 3.2;
-  const insetScale = isWide ? 1.08 : 0.92;
-  const insetW = INSET_BASE_W * insetScale;
-  const insetH = INSET_BASE_H * insetScale;
-  const insetX = width - insetW - (isWide ? 42 : 28);
-  const insetY = isWide ? 36 : 124;
-  const insetCenter = INSET_PROJECTION([cam.lon, cam.lat]);
-  const insetBoxW = Math.max(12, Math.min(INSET_BASE_W * 0.72, (INSET_BASE_W / cam.zoom) * (isWide ? 1.15 : 0.72)));
-  const insetBoxH = Math.max(10, Math.min(INSET_BASE_H * 0.72, (INSET_BASE_H / cam.zoom) * (isWide ? 0.72 : 1.05)));
 
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: theme.oceanTop }}>
@@ -759,29 +740,15 @@ export const GeoMap: React.FC<GeoMapProps> = ({
                   )}
                   <circle cx={centerXY[0]} cy={centerXY[1]} r={6} fill={zoneColor} stroke="#1D1D1F" strokeWidth={2.5} />
                   {zone.label && zonePlaced && (
-                    <g opacity={Math.min(1, (zReveal - 0.5) * 2)}>
-                      <rect
-                        x={zonePlaced.cx - labelW / 2}
-                        y={zonePlaced.cy - 18}
-                        width={labelW}
-                        height={36}
-                        rx={10}
-                        fill={theme.labelBg}
-                        stroke={zoneColor}
-                        strokeWidth={2.5}
-                      />
-                      <text
-                        x={zonePlaced.cx}
-                        y={zonePlaced.cy + 7}
-                        textAnchor="middle"
-                        fill={theme.labelText}
-                        fontFamily={CAPTION_FONT}
-                        fontWeight={800}
-                        fontSize={20}
-                      >
-                        {zone.label}
-                      </text>
-                    </g>
+                    <MapZoneLabel
+                      cx={zonePlaced.cx}
+                      cy={zonePlaced.cy}
+                      labelW={labelW}
+                      label={zone.label}
+                      color={zoneColor}
+                      opacity={Math.min(1, (zReveal - 0.5) * 2)}
+                      theme={theme}
+                    />
                   )}
                 </g>
               );
@@ -808,24 +775,15 @@ export const GeoMap: React.FC<GeoMapProps> = ({
               // Skip if any pin body, pin label pill, or zone label overlaps this country label
               if (occupiedLabelBoxes.some(obs => boxesOverlap(countryBox, obs, 10))) return null;
               return (
-                <text
+                <MapCountryName
                   key={`clbl-${c.key}`}
                   x={cx}
-                  y={cy + fontSize * 0.35}
-                  textAnchor="middle"
-                  fill={theme.countryLabel}
-                  stroke={theme.countryLabelHalo}
-                  strokeWidth={6}
-                  paintOrder="stroke"
-                  strokeLinejoin="round"
-                  fontFamily={CAPTION_FONT}
-                  fontWeight={900}
+                  y={cy}
                   fontSize={fontSize}
-                  letterSpacing={2.2}
+                  name={c.name}
                   opacity={Math.min(1, (c.reveal - 0.15) / 0.55)}
-                >
-                  {c.name.toUpperCase()}
-                </text>
+                  theme={theme}
+                />
               );
             })}
           </g>
@@ -834,8 +792,181 @@ export const GeoMap: React.FC<GeoMapProps> = ({
         {/* Animated great-circle routes (multi-waypoint, per-route colors, travel markers, midpoint labels) */}
         {builtRoutes.map(({ idx, route, geom, color, labelProgress }) => {
           if (!geom.pathD) return null;
+          const label = placeRouteLabel(route.label, geom.midpoint, labelProgress, occupiedLabelBoxes, width, height);
           return (
-            <g key={`route-${idx}`}>
+            <MapRouteGlyph
+              key={`route-${idx}`}
+              geom={geom}
+              marker={route.marker}
+              color={color}
+              dashOffset={dashOffset}
+              label={label}
+              labelProgress={labelProgress}
+              theme={theme}
+            />
+          );
+        })}
+
+        {/* Spring-bouncing location pins + pulse rings (synced to camera landing + viewport-safe labels) */}
+        {projectedPins.map(({ pin, idx, px, py }, arrIdx) => {
+          const layout = pinLayouts[arrIdx]!;
+          if (!layout.visible) return null;
+          return (
+            <MapPinMarker
+              key={`${pin.label}-${idx}`}
+              pin={pin}
+              idx={idx}
+              px={px}
+              py={py}
+              layout={layout}
+              pinStart={timeline.pinStartFrame(idx)}
+              staticMode={staticMode}
+              theme={theme}
+            />
+          );
+        })}
+
+        {isGlobe && (
+          <circle cx={width / 2} cy={focalY} r={globeRadius} fill={`url(#${safeId}-globe-shade)`} pointerEvents="none" />
+        )}
+        </g>
+
+        {/* Subtle editorial vignette */}
+        <rect x={0} y={0} width={width} height={height} fill={`url(#${safeId}-vignette)`} />
+      </svg>
+      </div>
+
+      <GeoMapHud
+        spec={spec}
+        theme={theme}
+        cam={cam}
+        scalePxPerRad={scale}
+        progress={progress}
+        staticMode={staticMode}
+        safeId={safeId}
+        showInsetMap={!isGlobe}
+      />
+    </AbsoluteFill>
+  );
+};
+
+/** A location pin with its pulse ring, drop-in spring and pill label, drawn at screen point (px, py). Shared by GeoMap and Globe3D. */
+export const MapPinMarker: React.FC<{
+  pin: NonNullable<GeoMapSpec["pins"]>[number];
+  idx: number;
+  px: number;
+  py: number;
+  layout: PinLayoutResult;
+  pinStart: number;
+  staticMode: boolean;
+  theme: GeoMapThemePalette;
+}> = ({ pin, idx, px, py, layout, pinStart, staticMode, theme }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const pop = staticMode
+    ? 1
+    : frame < pinStart
+      ? 0
+      : spring({ frame: frame - pinStart, fps, config: { damping: 12, stiffness: 280, mass: 0.7 } });
+  const pulsePhase = staticMode ? 0.35 : ((frame + idx * 14) % 42) / 42;
+  const pinColor = pin.color ?? theme.pinDefault;
+  const dropY = (1 - pop) * -80;
+
+  return (
+    <g
+      transform={`translate(${px.toFixed(1)}, ${py.toFixed(1)})`}
+      opacity={pop > 0.02 ? 1 : 0}
+    >
+      {/* Expanding radar pulse ring */}
+      <circle
+        cx={0}
+        cy={0}
+        r={14 + pulsePhase * 42}
+        fill="none"
+        stroke={pinColor}
+        strokeWidth={4}
+        opacity={(1 - pulsePhase) * 0.75}
+      />
+      {/* Ground shadow */}
+      <ellipse cx={0} cy={4} rx={16 * pop} ry={6 * pop} fill="rgba(0,0,0,0.42)" />
+      {/* Pin body */}
+      <g transform={`translate(0, ${dropY.toFixed(1)}) scale(${pop.toFixed(3)})`}>
+        <path
+          d="M0 0 C-18 -24 -28 -36 -28 -52 A28 28 0 1 1 28 -52 C28 -36 18 -24 0 0 Z"
+          fill={pinColor}
+          stroke="#1D1D1F"
+          strokeWidth={5}
+          strokeLinejoin="round"
+        />
+        <circle cx={0} cy={-52} r={10} fill="#F7F4EC" stroke="#1D1D1F" strokeWidth={3.5} />
+        {/* Crisp viewport-clamped pill label (with optional mini flag badge) */}
+        <g transform={`translate(${layout.labelOffsetX.toFixed(1)}, 0)`}>
+          <rect
+            x={-layout.labelWidth / 2}
+            y={layout.labelRectY}
+            width={layout.labelWidth}
+            height={46}
+            rx={12}
+            fill={theme.labelBg}
+            stroke={pinColor}
+            strokeWidth={3.5}
+          />
+          {pin.flag && (
+            <MiniFlagBadge
+              code={pin.flag}
+              x={-layout.labelWidth / 2 + 12}
+              y={layout.labelRectY + 14}
+            />
+          )}
+          <text
+            x={pin.flag ? 16 : 0}
+            y={layout.labelTextY}
+            textAnchor="middle"
+            fill={theme.labelText}
+            fontFamily={CAPTION_FONT}
+            fontWeight={900}
+            fontSize={26}
+          >
+            {pin.label}
+          </text>
+        </g>
+      </g>
+    </g>
+  );
+};
+
+export type PlacedRouteLabel = { text: string; cx: number; cy: number; pillW: number };
+
+/** Places a route's label pill near its on-screen midpoint, clear of `occupied` boxes (and reserves its box). */
+export function placeRouteLabel(
+  text: string | undefined,
+  midpoint: [number, number] | null | undefined,
+  labelProgress: number,
+  occupied: ScreenBox[],
+  width: number,
+  height: number,
+): PlacedRouteLabel | null {
+  if (!text || !midpoint || labelProgress <= 0.02) return null;
+  const [rawMx, rawMy] = midpoint;
+  if (rawMx < -60 || rawMx > width + 60 || rawMy < -60 || rawMy > height + 60) return null;
+  const pillW = Math.max(140, text.length * 15 + 38);
+  const placed = placeNonOverlappingLabel(rawMx, rawMy, pillW, 42, occupied, width, height, true);
+  if (!placed) return null;
+  occupied.push(placed.box);
+  return { text, cx: placed.cx, cy: placed.cy, pillW };
+}
+
+/** A projected route: shadow, ink backing, flowing dashed ribbon, head marker and label pill. Shared by GeoMap and Globe3D. */
+export const MapRouteGlyph: React.FC<{
+  geom: BuiltRoute;
+  marker: GeoMapRouteMarker;
+  color: string;
+  dashOffset: number;
+  label: PlacedRouteLabel | null;
+  labelProgress: number;
+  theme: GeoMapThemePalette;
+}> = ({ geom, marker, color, dashOffset, label, labelProgress, theme }) => (
+    <g>
               {/* Lifted offset shadow */}
               <path
                 d={geom.pathD}
@@ -870,32 +1001,18 @@ export const GeoMap: React.FC<GeoMapProps> = ({
               {/* Travel marker at animated route head */}
               {geom.head && (
                 <g transform={`translate(${geom.head[0].toFixed(1)}, ${geom.head[1].toFixed(1)})`}>
-                  <RouteHeadMarker marker={route.marker} color={color} angleDeg={geom.headAngleDeg} />
+                  <RouteHeadMarker marker={marker} color={color} angleDeg={geom.headAngleDeg} />
                 </g>
               )}
-              {/* Route label pill anchored to on-screen midpoint */}
-              {route.label && geom.midpoint && labelProgress > 0.02 && (() => {
-                const [rawMx, rawMy] = geom.midpoint;
-                if (rawMx < -60 || rawMx > width + 60 || rawMy < -60 || rawMy > height + 60) {
-                  return null;
-                }
-                const lbl = route.label;
-                const pillW = Math.max(140, lbl.length * 15 + 38);
-                const routePlaced = placeNonOverlappingLabel(rawMx, rawMy, pillW, 42, occupiedLabelBoxes, width, height, true);
-                if (!routePlaced) return null;
-                occupiedLabelBoxes.push(routePlaced.box);
-                const mx = routePlaced.cx;
-                const my = routePlaced.cy;
-                const s = 0.8 + 0.2 * labelProgress;
-                return (
+              {label && (
                   <g
-                    transform={`translate(${mx.toFixed(1)}, ${my.toFixed(1)}) scale(${s.toFixed(3)})`}
+                    transform={`translate(${label.cx.toFixed(1)}, ${label.cy.toFixed(1)}) scale(${(0.8 + 0.2 * labelProgress).toFixed(3)})`}
                     opacity={labelProgress}
                   >
                     <rect
-                      x={-pillW / 2}
+                      x={-label.pillW / 2}
                       y={-21}
-                      width={pillW}
+                      width={label.pillW}
                       height={42}
                       rx={12}
                       fill={theme.labelBg}
@@ -911,103 +1028,53 @@ export const GeoMap: React.FC<GeoMapProps> = ({
                       fontWeight={900}
                       fontSize={22}
                     >
-                      {lbl}
+                      {label.text}
                     </text>
                   </g>
-                );
-              })()}
-            </g>
-          );
-        })}
+              )}
+    </g>
+);
 
-        {/* Spring-bouncing location pins + pulse rings (synced to camera landing + viewport-safe labels) */}
-        {projectedPins.map(({ pin, idx, px, py }, arrIdx) => {
-          const layout = pinLayouts[arrIdx]!;
-          if (!layout.visible) return null;
-          const pinStart = timeline.pinStartFrame(idx);
-          const pop = staticMode
-            ? 1
-            : frame < pinStart
-              ? 0
-              : spring({ frame: frame - pinStart, fps, config: { damping: 12, stiffness: 280, mass: 0.7 } });
-          const pulsePhase = staticMode ? 0.35 : ((frame + idx * 14) % 42) / 42;
-          const pinColor = pin.color ?? theme.pinDefault;
-          const dropY = (1 - pop) * -80;
+/** The un-tilted screen-space HUD over a map: year ticker, legend, scale bar and world-locator inset. Shared by GeoMap and Globe3D. */
+export const GeoMapHud: React.FC<{
+  spec: GeoMapSpec;
+  theme: GeoMapThemePalette;
+  cam: { lon: number; lat: number; zoom: number };
+  /** Pixels per radian along the map's x axis at the equator (computeScaleBar's input). */
+  scalePxPerRad: number;
+  progress: number;
+  staticMode: boolean;
+  safeId: string;
+  showInsetMap: boolean;
+}> = ({ spec, theme, cam, scalePxPerRad, progress, staticMode, safeId, showInsetMap }) => {
+  const { width, height } = useVideoConfig();
+  const isWide = width > height;
+  const scale = scalePxPerRad;
+  // Editorial widget data (legend, scale bar, year ticker)
+  const legendItems = spec.widgets?.legend
+    ? [
+        ...(spec.factions ?? []).filter(f => Boolean(f.label)).map(f => ({ label: f.label!, color: f.color })),
+        ...(spec.territories ?? []).filter(t => Boolean(t.label)).map(t => ({ label: t.label!, color: t.color })),
+      ]
+    : [];
+  const scaleBar = spec.widgets?.scaleBar ? computeScaleBar(cam.lat, scale, isWide ? 160 : 130) : null;
+  const yearLabel = spec.widgets?.yearTicker ? evaluateYearTicker(spec.widgets.yearTicker, progress, staticMode) : null;
+  const hostCorner = spec.hostOverlay?.corner;
+  const hudBottomY = isWide ? height - 150 : height * 0.72;
 
-          return (
-            <g
-              key={`${pin.label}-${idx}`}
-              transform={`translate(${px.toFixed(1)}, ${py.toFixed(1)})`}
-              opacity={pop > 0.02 ? 1 : 0}
-            >
-              {/* Expanding radar pulse ring */}
-              <circle
-                cx={0}
-                cy={0}
-                r={14 + pulsePhase * 42}
-                fill="none"
-                stroke={pinColor}
-                strokeWidth={4}
-                opacity={(1 - pulsePhase) * 0.75}
-              />
-              {/* Ground shadow */}
-              <ellipse cx={0} cy={4} rx={16 * pop} ry={6 * pop} fill="rgba(0,0,0,0.42)" />
-              {/* Pin body */}
-              <g transform={`translate(0, ${dropY.toFixed(1)}) scale(${pop.toFixed(3)})`}>
-                <path
-                  d="M0 0 C-18 -24 -28 -36 -28 -52 A28 28 0 1 1 28 -52 C28 -36 18 -24 0 0 Z"
-                  fill={pinColor}
-                  stroke="#1D1D1F"
-                  strokeWidth={5}
-                  strokeLinejoin="round"
-                />
-                <circle cx={0} cy={-52} r={10} fill="#F7F4EC" stroke="#1D1D1F" strokeWidth={3.5} />
-                {/* Crisp viewport-clamped pill label (with optional mini flag badge) */}
-                <g transform={`translate(${layout.labelOffsetX.toFixed(1)}, 0)`}>
-                  <rect
-                    x={-layout.labelWidth / 2}
-                    y={layout.labelRectY}
-                    width={layout.labelWidth}
-                    height={46}
-                    rx={12}
-                    fill={theme.labelBg}
-                    stroke={pinColor}
-                    strokeWidth={3.5}
-                  />
-                  {pin.flag && (
-                    <MiniFlagBadge
-                      code={pin.flag}
-                      x={-layout.labelWidth / 2 + 12}
-                      y={layout.labelRectY + 14}
-                    />
-                  )}
-                  <text
-                    x={pin.flag ? 16 : 0}
-                    y={layout.labelTextY}
-                    textAnchor="middle"
-                    fill={theme.labelText}
-                    fontFamily={CAPTION_FONT}
-                    fontWeight={900}
-                    fontSize={26}
-                  >
-                    {pin.label}
-                  </text>
-                </g>
-              </g>
-            </g>
-          );
-        })}
+  // World-locator inset geometry (shown when zoomed in enough that viewers benefit from global context)
+  const showInset = cam.zoom >= 3.2;
+  const insetScale = isWide ? 1.08 : 0.92;
+  const insetW = INSET_BASE_W * insetScale;
+  const insetH = INSET_BASE_H * insetScale;
+  const insetX = width - insetW - (isWide ? 42 : 28);
+  const insetY = isWide ? 36 : 124;
+  const insetCenter = INSET_PROJECTION([cam.lon, cam.lat]);
+  const insetBoxW = Math.max(12, Math.min(INSET_BASE_W * 0.72, (INSET_BASE_W / cam.zoom) * (isWide ? 1.15 : 0.72)));
+  const insetBoxH = Math.max(10, Math.min(INSET_BASE_H * 0.72, (INSET_BASE_H / cam.zoom) * (isWide ? 0.72 : 1.05)));
 
-        {isGlobe && (
-          <circle cx={width / 2} cy={focalY} r={globeRadius} fill={`url(#${safeId}-globe-shade)`} pointerEvents="none" />
-        )}
-        </g>
-
-        {/* Subtle editorial vignette */}
-        <rect x={0} y={0} width={width} height={height} fill={`url(#${safeId}-vignette)`} />
-      </svg>
-      </div>
-
+  return (
+    <>
       {/* Un-tilted screen-space HUD overlay: world-locator inset, year ticker, legend & scale bar */}
       <svg
         width={width}
@@ -1104,7 +1171,7 @@ export const GeoMap: React.FC<GeoMapProps> = ({
         })()}
 
         {/* Mini world-locator inset (top-right when zoomed in on Mercator) */}
-        {!isGlobe && showInset && (
+        {showInsetMap && showInset && (
           <g transform={`translate(${insetX.toFixed(1)}, ${insetY.toFixed(1)}) scale(${insetScale.toFixed(3)})`}>
             <rect
               x={0}
@@ -1152,6 +1219,54 @@ export const GeoMap: React.FC<GeoMapProps> = ({
           </g>
         )}
       </svg>
-    </AbsoluteFill>
+    </>
   );
 };
+
+/** An uppercase cartographic country name centred on (x, y). Shared by GeoMap and Globe3D. */
+export const MapCountryName: React.FC<{ x: number; y: number; fontSize: number; name: string; opacity: number; theme: GeoMapThemePalette }> = ({ x, y, fontSize, name, opacity, theme }) => (
+  <text
+    x={x}
+    y={y + fontSize * 0.35}
+    textAnchor="middle"
+    fill={theme.countryLabel}
+    stroke={theme.countryLabelHalo}
+    strokeWidth={6}
+    paintOrder="stroke"
+    strokeLinejoin="round"
+    fontFamily={CAPTION_FONT}
+    fontWeight={900}
+    fontSize={fontSize}
+    letterSpacing={2.2}
+    opacity={opacity}
+  >
+    {name.toUpperCase()}
+  </text>
+);
+
+/** A zone's label pill centred on (cx, cy). Shared by GeoMap and Globe3D. */
+export const MapZoneLabel: React.FC<{ cx: number; cy: number; labelW: number; label: string; color: string; opacity: number; theme: GeoMapThemePalette }> = ({ cx, cy, labelW, label, color, opacity, theme }) => (
+  <g opacity={opacity}>
+    <rect
+      x={cx - labelW / 2}
+      y={cy - 18}
+      width={labelW}
+      height={36}
+      rx={10}
+      fill={theme.labelBg}
+      stroke={color}
+      strokeWidth={2.5}
+    />
+    <text
+      x={cx}
+      y={cy + 7}
+      textAnchor="middle"
+      fill={theme.labelText}
+      fontFamily={CAPTION_FONT}
+      fontWeight={800}
+      fontSize={20}
+    >
+      {label}
+    </text>
+  </g>
+);

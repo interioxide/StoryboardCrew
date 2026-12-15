@@ -1,4 +1,32 @@
 import type { CrowdBehavior, CrowdPropKind, CrowdSpec, SceneEra } from "../../src/script/scriptJson.js";
+import { pointToPointEase } from "./actor3d.ts";
+
+/**
+ * Evaluates a crowd block's world-space [x, z] origin and Y-rotation for the current frame.
+ * When `spec.moveTo` is set, smoothly accelerates from `spec.pos` to `spec.moveTo` over the scene
+ * and auto-orients along the travel heading when `spec.rotY` is omitted.
+ */
+export function evaluateCrowdOrigin(
+  spec: Pick<CrowdSpec, "pos" | "moveTo" | "rotY">,
+  frame: number,
+  durationFrames: number,
+): { x: number; z: number; rotY: number } {
+  const [sx, sz] = spec.pos;
+  if (!spec.moveTo) {
+    return { x: sx, z: sz, rotY: spec.rotY ?? 0 };
+  }
+  const [tx, tz] = spec.moveTo;
+  const pct = Math.max(0, Math.min(1, frame / Math.max(1, durationFrames - 1)));
+  const { progress: u } = pointToPointEase(pct);
+  const dx = tx - sx;
+  const dz = tz - sz;
+  const rotY = spec.rotY !== undefined
+    ? spec.rotY
+    : Math.hypot(dx, dz) > 0.05
+      ? Math.atan2(dx, dz)
+      : 0;
+  return { x: sx + dx * u, z: sz + dz * u, rotY };
+}
 
 /** Uniform scale bringing 3D crowd figures (~1.66u base) up to match 2D Character2D3D height (~2.06u). */
 export const CROWD_CHARACTER_SCALE = 1.24;
@@ -814,4 +842,273 @@ export function evaluateCrowdMember(
     arms,
     face,
   };
+}
+
+export type HumanBoneRegion = "skin" | "outfit" | "trouser" | "shoe";
+
+/**
+ * Classifies a Quaternius `Animated Human` skeleton bone name into a dynamic coloring region
+ * so each crowd member gets distinct skin, tunic/armor, sleeve, trouser/robe, and footwear colors.
+ */
+export function classifyHumanBoneRegion(boneName: string, sleeveStyle: CrowdSleeveStyle): HumanBoneRegion {
+  const n = boneName.toLowerCase();
+  if (n.includes("foot") || n.includes("toe")) return "shoe";
+  if (n.includes("upleg") || n.includes("leg") || n === "hips") return "trouser";
+  if (n.includes("head") || n.includes("neck") || n.includes("hand") || n.includes("thumb") || n.includes("index")) {
+    return "skin";
+  }
+  if (n.includes("forearm")) {
+    return sleeveStyle === "long" ? "outfit" : "skin";
+  }
+  return "outfit";
+}
+
+/**
+ * Picks the best matching skeletal animation clip in Quaternius's `human-animated.glb`
+ * for a crowd behavior + cheer state.
+ */
+export function selectHumanClipName(
+  behavior: string | undefined,
+  availableNames: string[],
+  isCheering = false,
+): string | null {
+  if (availableNames.length === 0) return null;
+  const b = (behavior ?? "idle").toLowerCase();
+  let preferred: string[];
+  if (b === "panic" || b === "flee" || b === "run" || b === "charge") {
+    preferred = ["Human Armature|Run", "Run"];
+  } else if (b === "walk" || b === "march" || b === "stroll" || b === "patrol" || b === "commute") {
+    preferred = ["Human Armature|Walk", "Walk"];
+  } else if (isCheering || b === "cheer" || b === "protest" || b === "dance" || b === "celebrate") {
+    preferred = ["Human Armature|Jump", "Human Armature|Punch", "Jump", "Punch"];
+  } else if (b === "fight" || b === "attack") {
+    preferred = ["Human Armature|Punch", "Punch"];
+  } else if (b === "work" || b === "busy" || b === "market") {
+    preferred = ["Human Armature|Working", "Working"];
+  } else {
+    preferred = ["Human Armature|Idle", "Idle"];
+  }
+  for (const name of preferred) {
+    if (availableNames.includes(name)) return name;
+  }
+  for (const name of preferred) {
+    const lower = name.toLowerCase();
+    const hit = availableNames.find(n => n.toLowerCase().endsWith(lower));
+    if (hit) return hit;
+  }
+  return availableNames[0] ?? null;
+}
+
+export type ResolvedCrowdClothing =
+  | "civilian"
+  | "tunic"
+  | "robe"
+  | "armor-lamellar"
+  | "armor-plate"
+  | "armor-roman"
+  | "uniform"
+  | "suit"
+  | "workwear";
+
+export type ResolvedCrowdHeadwear =
+  | "none"
+  | "helmet-chinese"
+  | "helmet-roman"
+  | "helmet-medieval"
+  | "helmet-modern"
+  | "conical-hat"
+  | "turban"
+  | "headscarf"
+  | "hood"
+  | "cap"
+  | "fedora"
+  | "beret";
+
+export type ResolvedCrowdCape = "none" | "short" | "long";
+export type ResolvedCrowdFootwear = "shoes" | "boots" | "greaves" | "sandals";
+export type ResolvedCrowdGear =
+  | "none"
+  | "spear"
+  | "halberd"
+  | "sword"
+  | "bow"
+  | "musket"
+  | "rifle"
+  | "flag"
+  | "torch"
+  | "sign"
+  | "phone"
+  | "umbrella"
+  | "tool";
+export type ResolvedCrowdShield = "none" | "round" | "kite" | "scutum" | "buckler";
+export type CrowdAccessoryKind =
+  | "pauldrons"
+  | "belt-plaque"
+  | "sash"
+  | "quiver"
+  | "scabbard"
+  | "backpack"
+  | "lantern"
+  | "glasses"
+  | "shoulder-pad";
+
+export interface ResolvedCrowdWardrobe {
+  clothing: ResolvedCrowdClothing;
+  headwear: ResolvedCrowdHeadwear;
+  cape: ResolvedCrowdCape;
+  capeColor: string;
+  footwear: ResolvedCrowdFootwear;
+  gear: ResolvedCrowdGear;
+  shield: ResolvedCrowdShield;
+  shieldColor: string;
+  trimColor: string;
+  accessories: CrowdAccessoryKind[];
+  isArmored: boolean;
+}
+
+/**
+ * Deterministically resolves a single crowd member's full sculpted 3D wardrobe, headwear, cape,
+ * footwear, handheld gear, shield, and accessories from `spec.wardrobe`, `era`, `behavior`, and `traits`.
+ */
+export function resolveCrowdMemberWardrobe(
+  memberIndex: number,
+  spec: CrowdSpec,
+  era: SceneEra | undefined,
+  traits: CrowdMemberTraits,
+): ResolvedCrowdWardrobe {
+  const w = spec.wardrobe;
+  const behavior = spec.behavior ?? "watch";
+  const isAncientOrMedieval = era === "ancient" || era === "medieval";
+  const isCombatBehavior = behavior === "march" || behavior === "panic" || behavior === "protest";
+  const isCommander = memberIndex === 0 || (memberIndex % 7 === 0 && (spec.cols ?? 6) >= 4);
+
+  // 1. Clothing
+  let clothing: ResolvedCrowdClothing = w?.clothing ?? (
+    isAncientOrMedieval
+      ? (isCombatBehavior ? "armor-lamellar" : traits.wearsSkirt ? "robe" : "tunic")
+      : era === "renaissance" || era === "early-modern"
+        ? (isCombatBehavior ? "uniform" : "tunic")
+        : "civilian"
+  );
+  const isArmored =
+    clothing === "armor-lamellar" ||
+    clothing === "armor-plate" ||
+    clothing === "armor-roman";
+
+  // 2. Headwear
+  let headwear: ResolvedCrowdHeadwear;
+  if (w?.headwear && w.headwear !== "auto") {
+    headwear = w.headwear;
+  } else if (isArmored) {
+    headwear =
+      clothing === "armor-roman"
+        ? "helmet-roman"
+        : clothing === "armor-plate"
+          ? "helmet-medieval"
+          : "helmet-chinese";
+  } else if (traits.hatKind === "wide-brim") {
+    headwear = isAncientOrMedieval ? "conical-hat" : "fedora";
+  } else if (traits.hatKind === "none") {
+    headwear = "none";
+  } else {
+    headwear = traits.hatKind;
+  }
+
+  // 3. Cape
+  let cape: ResolvedCrowdCape = "none";
+  if (w?.cape === "short" || w?.cape === "long") {
+    cape = w.cape;
+  } else if (w?.cape === "commander-only") {
+    cape = isCommander ? "long" : "none";
+  } else if (!w?.cape || w.cape === "auto") {
+    if (traits.outerwear === "cloak") cape = "long";
+    else if (traits.outerwear === "shawl") cape = "short";
+    else if (isArmored && isCommander) cape = "long";
+  }
+
+  // 4. Footwear
+  let footwear: ResolvedCrowdFootwear;
+  if (w?.footwear && w.footwear !== "auto") {
+    footwear = w.footwear;
+  } else if (isArmored) {
+    footwear = clothing === "armor-roman" ? "sandals" : "greaves";
+  } else if (isAncientOrMedieval) {
+    footwear = crowdHash01(memberIndex, 83) < 0.55 ? "boots" : "sandals";
+  } else {
+    footwear = crowdHash01(memberIndex, 83) < 0.35 ? "boots" : "shoes";
+  }
+
+  // 5. Handheld primary gear (RightHand)
+  let gear: ResolvedCrowdGear;
+  if (w?.gear && w.gear !== "auto") {
+    gear = w.gear;
+  } else if (isArmored) {
+    const r = crowdHash01(memberIndex, 67);
+    if (r < 0.55) gear = "spear";
+    else if (r < 0.78) gear = "halberd";
+    else if (r < 0.92) gear = "sword";
+    else gear = "flag";
+  } else if (traits.heldProp !== "none") {
+    gear = traits.heldProp;
+  } else {
+    gear = "none";
+  }
+
+  // 6. Shield (LeftForeArm)
+  let shield: ResolvedCrowdShield = "none";
+  if (w?.shield && w.shield !== "auto") {
+    shield = w.shield;
+  } else if (w?.shield === "auto" || (!w?.shield && isArmored && gear !== "bow" && gear !== "flag" && gear !== "musket" && gear !== "rifle")) {
+    if (clothing === "armor-roman") shield = "scutum";
+    else if (clothing === "armor-plate") shield = "kite";
+    else shield = crowdHash01(memberIndex, 73) < 0.65 ? "round" : "none";
+  }
+  if (gear === "bow" || gear === "musket" || gear === "rifle") {
+    shield = "none";
+  }
+
+  // 7. Accessories
+  const accSet = new Set<CrowdAccessoryKind>(w?.accessories ?? []);
+  if (!w?.accessories) {
+    if (isArmored) {
+      accSet.add("pauldrons");
+      if (isCommander || crowdHash01(memberIndex, 97) < 0.45) accSet.add("belt-plaque");
+      if (clothing === "armor-lamellar") accSet.add("sash");
+    }
+    if (gear === "bow") accSet.add("quiver");
+    if (gear === "sword") accSet.add("scabbard");
+    if (traits.hasGlasses && !isAncientOrMedieval) accSet.add("glasses");
+  }
+
+  const trimColor = w?.trimColor ?? (isArmored ? "#C9A962" : traits.collarColor);
+  const capeColor = w?.capeColor ?? (isArmored ? shadeHex(traits.outfitColor, -12) : traits.outerwearColor);
+  const shieldColor = w?.shieldColor ?? shadeHex(traits.outfitColor, -18);
+
+  return {
+    clothing,
+    headwear,
+    cape,
+    capeColor,
+    footwear,
+    gear,
+    shield,
+    shieldColor,
+    trimColor,
+    accessories: Array.from(accSet),
+    isArmored,
+  };
+}
+
+/**
+ * Deterministic cape pitch angle (radians, positive = billowing back away from torso)
+ * driven by frame time, per-member phase, and crowd locomotion behavior.
+ */
+export function crowdCapeSwayAngle(tSec: number, phase: number, behavior: string | undefined): number {
+  const b = (behavior ?? "watch").toLowerCase();
+  const isFast = b === "panic" || b === "flee" || b === "run";
+  const isMoving = isFast || b === "march" || b === "stroll" || b === "walk";
+  const baseLift = isFast ? 0.34 : isMoving ? 0.18 : 0.08;
+  const amp = isFast ? 0.16 : isMoving ? 0.09 : 0.045;
+  const freq = isFast ? 7.4 : isMoving ? 4.2 : 1.9;
+  return baseLift + Math.sin(tSec * freq + phase) * amp;
 }

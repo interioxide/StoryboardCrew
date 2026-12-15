@@ -305,16 +305,236 @@ export function buildFoliageCanopyData(opts: {
       const b = a + 1;
       const c = a + (segsU + 1);
       const d = c + 1;
+      // Counter-clockwise seen from outside (theta runs x→z), so normals face out and
+      // back-face culling keeps the outer shell instead of showing a hollow inside.
       indices[ptr++] = a;
-      indices[ptr++] = c;
-      indices[ptr++] = b;
       indices[ptr++] = b;
       indices[ptr++] = c;
+      indices[ptr++] = b;
       indices[ptr++] = d;
+      indices[ptr++] = c;
     }
   }
 
   const normals = computeVertexNormals(positions, indices);
+  return { positions, normals, colors, uvs, indices, triangleCount: indices.length / 3 };
+}
+
+export type ShrubOptions = {
+  /** Mid foliage colour (from the scene palette or dressing colour). */
+  baseHex: string;
+  /** Sun-lit leaf tip colour; defaults to a lighter, warmer shade of `baseHex`. */
+  tipHex?: string;
+  /** Shaded inner-core colour; defaults to a darker shade of `baseHex`. */
+  shadowHex?: string;
+  seed?: number;
+  /** Leafy lobes making up the crown (3-7). */
+  lobes?: number;
+  /** Individual leaf cards breaking up the silhouette. */
+  leaves?: number;
+};
+
+/** Approximate outer size of `buildShrubData` at scale 1, in world units. */
+export const SHRUB_SIZE = { width: 1.5, height: 0.9 } as const;
+
+function shadeRgb(rgb: Rgb, amount: number): Rgb {
+  // amount > 0 lightens toward a warm sun-lit yellow-green, < 0 darkens toward a cool shade
+  return amount >= 0
+    ? lerpRgb(rgb, [0.78, 0.86, 0.48], amount)
+    : lerpRgb(rgb, [0.03, 0.08, 0.05], -amount);
+}
+
+function seededRandom(seed: number): () => number {
+  let s = (Math.floor(seed) * 2654435761) >>> 0 || 1;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * Realistic low shrub: several overlapping noise-displaced leafy lobes plus a fringe of
+ * leaf cards that break up the outline, with height/core ambient occlusion, a sun-lit crown
+ * and per-lobe colour variation. Normals are softened toward the crown centre so the whole
+ * shrub shades as one volume. Base sits on y = 0, about `SHRUB_SIZE` at scale 1.
+ * Every surface faces outward (leaf cards are two-sided), so back-face culling is safe.
+ */
+export function buildShrubData(opts: ShrubOptions): TerrainMeshData {
+  const seed = opts.seed ?? 7;
+  const rand = seededRandom(seed * 97 + 13);
+  const base = hexToRgb(opts.baseHex);
+  const tip = opts.tipHex ? hexToRgb(opts.tipHex) : shadeRgb(base, 0.42);
+  const shadow = opts.shadowHex ? hexToRgb(opts.shadowHex) : shadeRgb(base, -0.62);
+  const lobeCount = Math.max(3, Math.min(7, Math.round(opts.lobes ?? 5)));
+  const leafCount = Math.max(0, Math.min(220, Math.round(opts.leaves ?? 90)));
+  const H = SHRUB_SIZE.height;
+  const crown: [number, number, number] = [0, H * 0.4, 0];
+
+  type Lobe = { c: [number, number, number]; r: number; tint: number };
+  const lobes: Lobe[] = [{ c: [0, H * 0.47, 0], r: 0.4, tint: 0.06 }];
+  const ringPhase = rand() * Math.PI * 2;
+  for (let i = 1; i < lobeCount; i++) {
+    const ang = ringPhase + (i / (lobeCount - 1)) * Math.PI * 2 + (rand() - 0.5) * 0.7;
+    const dist = 0.3 + rand() * 0.1;
+    const r = 0.25 + rand() * 0.09;
+    lobes.push({
+      c: [Math.cos(ang) * dist, r * 0.78 + rand() * 0.06, Math.sin(ang) * dist * 0.82],
+      r,
+      tint: (rand() - 0.5) * 0.2,
+    });
+  }
+
+  const segsU = 16;
+  const segsV = 11;
+  const lobeVerts = (segsU + 1) * (segsV + 1);
+  const totalVerts = lobes.length * lobeVerts + leafCount * 4;
+  const totalIdx = lobes.length * segsU * segsV * 6 + leafCount * 12;
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+  const indices = new Uint32Array(totalIdx);
+  const clumpNoise = new Float32Array(lobes.length * lobeVerts);
+  let vp = 0;
+  let ip = 0;
+
+  const colourAt = (y: number, ny: number, coreT: number, clump: number, tint: number): Rgb => {
+    // Height + facing + clump AO: shaded underside and core, sun-lit upper leaf clumps
+    const ao = 0.34 * smoothstep(0.02, H, y) + 0.3 * (ny * 0.5 + 0.5) + 0.22 * clump + 0.14 * coreT;
+    let col = lerpRgb(shadow, base, smoothstep(0.18, 0.62, ao));
+    col = lerpRgb(col, tip, smoothstep(0.64, 0.98, ao) * 0.7);
+    return shadeRgb(col, tint);
+  };
+
+  // 1. Leafy lobes
+  for (let li = 0; li < lobes.length; li++) {
+    const lobe = lobes[li]!;
+    const start = vp;
+    const lobeSeed = seed * 31 + li * 17;
+    for (let iv = 0; iv <= segsV; iv++) {
+      const v = iv / segsV;
+      const phi = v * Math.PI;
+      for (let iu = 0; iu <= segsU; iu++) {
+        const u = iu / segsU;
+        const theta = u * Math.PI * 2;
+        const dx = Math.sin(phi) * Math.cos(theta);
+        const dy = Math.cos(phi);
+        const dz = Math.sin(phi) * Math.sin(theta);
+        // Two noise scales: broad lumps + small leaf clumps for a bumpy, leafy outline
+        const broad = tileFbm2D(u * 4, v * 3, 4, 3, 2, lobeSeed);
+        const clump = tileFbm2D(u * 10, v * 6, 10, 6, 2, lobeSeed + 5);
+        const rr = lobe.r * (0.8 + broad * 0.22 + clump * 0.2);
+        const vi = start + iv * (segsU + 1) + iu;
+        positions[vi * 3] = lobe.c[0] + dx * rr;
+        positions[vi * 3 + 1] = Math.max(0.03, lobe.c[1] + dy * rr * 0.86);
+        positions[vi * 3 + 2] = lobe.c[2] + dz * rr;
+        uvs[vi * 2] = u * 2;
+        uvs[vi * 2 + 1] = v * 2;
+        clumpNoise[vi] = clump;
+      }
+    }
+    for (let iv = 0; iv < segsV; iv++) {
+      for (let iu = 0; iu < segsU; iu++) {
+        const a = start + iv * (segsU + 1) + iu;
+        const b = a + 1;
+        const c = a + (segsU + 1);
+        const d = c + 1;
+        indices[ip++] = a; indices[ip++] = b; indices[ip++] = c;
+        indices[ip++] = b; indices[ip++] = d; indices[ip++] = c;
+      }
+    }
+    vp += lobeVerts;
+  }
+
+  const lobeNormals = computeVertexNormals(positions.slice(0, vp * 3), indices.slice(0, ip));
+  for (let vi = 0; vi < vp; vi++) {
+    const y = positions[vi * 3 + 1]!;
+    // Soften toward the crown direction so overlapping lobes shade as one volume
+    let rx = positions[vi * 3]! - crown[0];
+    let ry = y - crown[1];
+    let rz = positions[vi * 3 + 2]! - crown[2];
+    const rl = Math.hypot(rx, ry, rz) || 1;
+    rx /= rl; ry /= rl; rz /= rl;
+    let nx = lobeNormals[vi * 3]! * 0.45 + rx * 0.55;
+    let ny = lobeNormals[vi * 3 + 1]! * 0.45 + ry * 0.55;
+    let nz = lobeNormals[vi * 3 + 2]! * 0.45 + rz * 0.55;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    normals[vi * 3] = nx;
+    normals[vi * 3 + 1] = ny;
+    normals[vi * 3 + 2] = nz;
+    const lobe = lobes[Math.floor(vi / lobeVerts)]!;
+    const col = colourAt(y, ny, smoothstep(0.15, 0.75, rl), clumpNoise[vi]!, lobe.tint);
+    colors[vi * 3] = col[0];
+    colors[vi * 3 + 1] = col[1];
+    colors[vi * 3 + 2] = col[2];
+  }
+
+  // 2. Leaf-card fringe sprouting from the upper lobe surfaces (two-sided diamonds)
+  for (let k = 0; k < leafCount; k++) {
+    const lobe = lobes[Math.floor(rand() * lobes.length)]!;
+    const theta = rand() * Math.PI * 2;
+    const cy = Math.max(-1, Math.min(1, -0.25 + rand() * 1.2)); // mostly upper hemisphere
+    const s = Math.sqrt(Math.max(0, 1 - cy * cy));
+    const dir: [number, number, number] = [s * Math.cos(theta), cy, s * Math.sin(theta)];
+    const p: [number, number, number] = [
+      lobe.c[0] + dir[0] * lobe.r * 0.92,
+      Math.max(0.05, lobe.c[1] + dir[1] * lobe.r * 0.8),
+      lobe.c[2] + dir[2] * lobe.r * 0.92,
+    ];
+    // Leaf axis points outward and a little up, twisted along the tangent
+    const tx = -Math.sin(theta);
+    const tz = Math.cos(theta);
+    const twist = (rand() - 0.5) * 1.4;
+    let ax = dir[0] * 0.75 + tx * twist * 0.5;
+    let ay = dir[1] * 0.75 + 0.3;
+    let az = dir[2] * 0.75 + tz * twist * 0.5;
+    const al = Math.hypot(ax, ay, az) || 1;
+    ax /= al; ay /= al; az /= al;
+    let sx = ay * dir[2] - az * dir[1];
+    let sy = az * dir[0] - ax * dir[2];
+    let sz = ax * dir[1] - ay * dir[0];
+    const sl = Math.hypot(sx, sy, sz);
+    if (sl < 1e-4) { sx = tx; sy = 0; sz = tz; } else { sx /= sl; sy /= sl; sz /= sl; }
+    const len = 0.1 + rand() * 0.08;
+    const half = 0.035 + rand() * 0.02;
+    const mid: [number, number, number] = [p[0] + ax * len * 0.45, p[1] + ay * len * 0.45, p[2] + az * len * 0.45];
+    const quad: Array<[number, number, number]> = [
+      [p[0] - ax * 0.02, p[1] - ay * 0.02, p[2] - az * 0.02],
+      [mid[0] + sx * half, mid[1] + sy * half, mid[2] + sz * half],
+      [p[0] + ax * len, p[1] + ay * len, p[2] + az * len],
+      [mid[0] - sx * half, mid[1] - sy * half, mid[2] - sz * half],
+    ];
+    const col = colourAt(p[1], dir[1], 0.8, 0.2 + rand() * 0.55, lobe.tint + (rand() - 0.5) * 0.18);
+    let nx = p[0] - crown[0];
+    let ny = p[1] - crown[1];
+    let nz = p[2] - crown[2];
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    const v0 = vp;
+    for (let q = 0; q < 4; q++) {
+      const vi = vp++;
+      positions[vi * 3] = quad[q]![0];
+      positions[vi * 3 + 1] = Math.max(0.03, quad[q]![1]);
+      positions[vi * 3 + 2] = quad[q]![2];
+      normals[vi * 3] = nx;
+      normals[vi * 3 + 1] = ny;
+      normals[vi * 3 + 2] = nz;
+      colors[vi * 3] = col[0];
+      colors[vi * 3 + 1] = col[1];
+      colors[vi * 3 + 2] = col[2];
+      uvs[vi * 2] = q === 1 ? 1 : q === 3 ? 0 : 0.5;
+      uvs[vi * 2 + 1] = q === 0 ? 0 : q === 2 ? 1 : 0.5;
+    }
+    // Front and back faces so the card reads from either side
+    indices[ip++] = v0; indices[ip++] = v0 + 1; indices[ip++] = v0 + 2;
+    indices[ip++] = v0; indices[ip++] = v0 + 2; indices[ip++] = v0 + 3;
+    indices[ip++] = v0; indices[ip++] = v0 + 2; indices[ip++] = v0 + 1;
+    indices[ip++] = v0; indices[ip++] = v0 + 3; indices[ip++] = v0 + 2;
+  }
+
   return { positions, normals, colors, uvs, indices, triangleCount: indices.length / 3 };
 }
 
@@ -436,12 +656,14 @@ export function buildBoulderData(opts: {
       const b = a + 1;
       const c = a + (segsU + 1);
       const d = c + 1;
+      // Counter-clockwise seen from outside (theta runs x→z), so normals face out and
+      // back-face culling keeps the outer shell instead of showing a hollow inside.
       indices[ptr++] = a;
-      indices[ptr++] = c;
-      indices[ptr++] = b;
       indices[ptr++] = b;
       indices[ptr++] = c;
+      indices[ptr++] = b;
       indices[ptr++] = d;
+      indices[ptr++] = c;
     }
   }
 

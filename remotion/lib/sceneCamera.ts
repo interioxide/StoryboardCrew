@@ -1,23 +1,26 @@
 import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 import type { DocRevealSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { bodyProportions, evaluateActor3d, headHeight, headPoint, type Actor3dState } from "./actor3d.ts";
+import { bodyHeightScale, bodyProportions, evaluateActor3d, facingHorizontalDir, headHeight, headPoint, type Actor3dState } from "./actor3d.ts";
 import { surfaceHeightAt } from "./dressing.ts";
 import { evaluateAnimal3d } from "./animal3d.ts";
+import { evaluateProjectile } from "./projectiles.ts";
 import { activeShot, blendCameraPoses, camera3dPose, carryShift, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "./camera3d.ts";
 import { docStateAt, docTimeline, holderHandPoint, pushedPose, type DocRevealConfig } from "./docReveal.ts";
 import { DRESSING_FOOTPRINT, WALL_DRESSING } from "./dressing.ts";
 import { slowmoFrame } from "./slowmo.ts";
 import { stageCast } from "./stageCast.ts";
+import { factionCentroid } from "./battlefield.ts";
 import { getVehicleScale, type VehicleScaleSpec } from "./vehicleScale.ts";
 import { WATER_LAYOUT_METRICS } from "./worldPlacement.ts";
 
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
 const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
   "fly-between",
+  "focus-shift",
   "top-down", "birds-eye", "prop-ecu", "pov",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
-  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "abyss-tilt-down", "object-dive",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "fly-in-arrive", "aerial-dive", "abyss-tilt-down", "object-dive",
 ]);
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -43,6 +46,10 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "rack-focus",
   "hero-reveal",
   "dolly-arc-settle",
+  "whip-push-in",
+  "whip-pull-out",
+  "portal-push-through",
+  "focus-shift",
 ]);
 
 const MONUMENTAL_AUTO_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -222,13 +229,29 @@ export function dampedTargetPos(
   if (fNext > fPrev) {
     const [px, , pz] = sampleAt(fPrev);
     const [nx, , nz] = sampleAt(fNext);
-    const maxLead = orientation === "portrait" ? 0.45 : 0.75;
-    const vx = (nx - px) * 0.45;
-    const vz = (nz - pz) * 0.3;
+    const maxLead = orientation === "portrait" ? 0.55 : 0.88;
+    const vx = (nx - px) * 0.5;
+    const vz = (nz - pz) * 0.36;
     const vLen = Math.hypot(vx, vz);
     const leadScale = vLen > maxLead ? maxLead / vLen : 1;
     sx += vx * leadScale;
     sz += vz * leadScale;
+    // Inertial follow-through when a fast runner decelerates/stops: sample 8 frames earlier and blend residual glide
+    const fPast = Math.max(0, frame - 8);
+    if (fPast < fPrev) {
+      const [ox, , oz] = sampleAt(fPast);
+      const pastVx = (px - ox) / Math.max(1, fPrev - fPast);
+      const pastVz = (pz - oz) / Math.max(1, fPrev - fPast);
+      const curVx = (nx - px) / Math.max(1, fNext - fPrev);
+      const curVz = (nz - pz) / Math.max(1, fNext - fPrev);
+      const pastSpeed = Math.hypot(pastVx, pastVz);
+      const curSpeed = Math.hypot(curVx, curVz);
+      if (pastSpeed > 0.04 && curSpeed < pastSpeed * 0.5) {
+        const carry = Math.min(0.28, (pastSpeed - curSpeed) * 2.2);
+        sx += (pastVx / pastSpeed) * carry;
+        sz += (pastVz / pastSpeed) * carry;
+      }
+    }
   }
   return [sx, sy, sz];
 }
@@ -368,10 +391,54 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
           if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
         }
       }
+      // Explicit `focusTo` overrides secondaryPos for `focus-shift`: supports [x,y,z], faction ("ally"|"enemy"), or live character id/role.
+      if (sh.focusTo !== undefined) {
+        if (Array.isArray(sh.focusTo)) {
+          secondaryPos = sh.focusTo;
+        } else if (sh.focusTo === "ally" || sh.focusTo === "enemy") {
+          const liveChars = characters.map((c, idx) => ({ ...c, x: states[idx]!.x, y: states[idx]!.y, z: states[idx]!.z }));
+          const fc = factionCentroid(scene3d, liveChars, sh.focusTo);
+          if (fc) secondaryPos = fc;
+        } else {
+          const fi = characters.findIndex(c => c.id === sh.focusTo || c.role === sh.focusTo);
+          if (fi >= 0) secondaryPos = [states[fi]!.x, states[fi]!.y, states[fi]!.z];
+        }
+      }
     }
+    // Projectile tracking: resolve active ballistic projectile by id (or first projectile for follow-projectile)
+    const trackedProj = (sh.camera === "follow-projectile" || sh.followProjectile) && scene3d.projectiles?.length
+      ? (sh.followProjectile ? scene3d.projectiles.find(p => p.id === sh.followProjectile) : scene3d.projectiles[0])
+      : undefined;
+    const projFocus = trackedProj
+      ? (() => {
+          const st = evaluateProjectile(trackedProj, sf / Math.max(1, durationFrames - 1), 0);
+          return { point: st.pos, size: 0.7, rotY: st.yaw };
+        })()
+      : undefined;
     // prop-ecu frames a dressing item; macro-prop-orbit / ground-skim / projectile-track can frame a named setPiece.
     const focusItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusDressing !== undefined ? scene3d.dressing?.[sh.focusDressing] : undefined;
-    const focus = (sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
+    // A placed prop (e.g. a phone held up to show its screen): frame its centre at a size from its scale.
+    const focusPropItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusProp !== undefined ? scene3d.props?.[sh.focusProp] : undefined;
+    const propFocus = focusPropItem
+      ? (() => {
+          // Size the shot so the prop (about 0.3 units per unit of scale) fills ~78% of the narrower
+          // side of the frame: prop-ecu stands back 1.2 × size with a 30° vertical field of view.
+          const extent = Math.max(0.08, 0.3 * Math.max(0.001, focusPropItem.scale));
+          const tanV = Math.tan((30 * Math.PI) / 360);
+          const tanNarrow = Math.min(tanV, tanV * (width / Math.max(1, height)));
+          const dist = extent / 0.78 / (2 * tanNarrow);
+          return {
+            point: [focusPropItem.x, focusPropItem.y ?? extent / 2, focusPropItem.z] as [number, number, number],
+            size: Math.min(8, dist / 1.2),
+            rotY: focusPropItem.rotY ?? 0,
+          };
+        })()
+      : undefined;
+    const focus = projFocus
+      ? projFocus
+      : propFocus
+      ? propFocus
+      : (sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
       ? setPieceFocus(scene3d.setPieces, sh.focusSetPiece, sf / Math.max(1, fps))
       : focusItem
         ? (() => {
@@ -399,7 +466,9 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       ? states.filter((_, i) => characters[i] === target)
       : effectiveShot === "MS" && sh.followTarget && targetState
         ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= MS_NEIGHBOUR_RADIUS)
-        : states;
+        : sh.followTarget && targetState
+          ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= 12)
+          : states;
     // A close-up frames the face, which sits at one end of a carried or lying body.
     const surfY = (st: (typeof states)[number]) => surfaceHeightAt(scene3d.dressing ?? [], st.x, st.z);
     // A wider shot frames a lying or carried body end to end (head and feet), so neither end is cropped.
@@ -407,7 +476,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       const ch = characters[states.indexOf(st)]!;
       const horizontal = st.action === "lying" || st.action === "sleeping" || st.action === "carried";
       if (!closeShot && !horizontal) return [[st.x, 0, st.z]];
-      const h = headPoint(ch, st, surfY(st), bodyProportions(ch.build, ch.id ?? ch.role).height);
+      const h = headPoint(ch, st, surfY(st), bodyHeightScale(bodyProportions(ch.build, ch.id ?? ch.role)));
       if (closeShot) return [[h[0], 0, h[2]]];
       return [[h[0], 0, st.z], [2 * st.x - h[0], 0, st.z]];
     };
@@ -453,12 +522,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       ...(diveFrom ? { diveFrom } : {}),
       ...(framed.length === 1 && !staticMode
         ? {
-            facingSign:
-              framed[0]!.facing === "left"
-                ? (-1 as const)
-                : framed[0]!.facing === "right"
-                  ? (1 as const)
-                  : (0 as const),
+            facingSign: facingHorizontalDir(framed[0]!.facing),
           }
         : {}),
     });

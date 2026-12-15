@@ -9,10 +9,12 @@ import { OnScreenLayer } from "./OnScreenLayer";
 import { followLabel, resolveOutroStyle } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
 import { GeoMap } from "./maps/GeoMap";
+import { Globe3D } from "./maps/Globe3D";
 import { Scene3D } from "./three/Scene3D";
 import { TEMPLATES } from "./templates";
 import { castRegion } from "./templates/boxes";
 import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
+import { CrtOverlay, crtSyncTwitchPx } from "./fx/CrtOverlay";
 import { evaluateCamera } from "./lib/camera";
 import { cameraStyleOf } from "./lib/sceneCamera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
@@ -136,14 +138,19 @@ const SceneView: React.FC<{
         />
       ) : scene.geoMap ? (
         <>
-          <GeoMap
-            sceneId={scene.id}
-            spec={scene.geoMap}
-            timing={scene.geoMapTiming}
-            joinFrom={joined?.geoMap}
-            revealAt={revealAt}
-            durationFrames={scene.durationFrames}
-          />
+          {(() => {
+            const MapRenderer = scene.geoMap.renderer === "globe3d" ? Globe3D : GeoMap;
+            return (
+              <MapRenderer
+                sceneId={scene.id}
+                spec={scene.geoMap}
+                timing={scene.geoMapTiming}
+                joinFrom={joined?.geoMap}
+                revealAt={revealAt}
+                durationFrames={scene.durationFrames}
+              />
+            );
+          })()}
           {scene.geoMap.hostOverlay && scene.characters.length > 0 && (() => {
             const ov = scene.geoMap.hostOverlay!;
             const isWide = width > height;
@@ -213,10 +220,13 @@ const SceneView: React.FC<{
         : undefined;
   const accentDur = enter ? enter.frames : transDur;
 
+  const crtActive = scene.crt ?? (bible.render_flags.crt_finish ?? false);
+  const crtTwitch = crtActive && !isOpeningScene ? crtSyncTwitchPx(frame) : 0;
+
   return (
     <AbsoluteFill>
       {/* Only the visual stage transforms during moving transitions; logo & captions stay rock-steady above it. */}
-      <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle }}>
+      <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle, ...(crtTwitch ? { transform: `${stageTransitionStyle?.transform ?? ""} translateX(${crtTwitch}px)`.trim() } : {}) }}>
         {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
         {layout.scrim && !cinematic && !plan.captionsOnly && scene.role !== "outro" && (
           <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
@@ -227,6 +237,7 @@ const SceneView: React.FC<{
             <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
           )
         ))}
+        {crtActive && <CrtOverlay width={width} height={height} />}
       </AbsoluteFill>
       {scene.transition && !PURE_DISSOLVES.has(scene.transition) && !isOpeningScene && (
         <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={accentDur} sceneId={scene.id} />
