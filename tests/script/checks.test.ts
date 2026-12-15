@@ -781,3 +781,38 @@ test("sceneWarnings flags centered tabletop vessels dipping below a table and st
   };
   expect(sceneWarnings(grounded).some((w: string) => /grounded_bottle.*below its supporting tabletop/i.test(w))).toBe(false);
 });
+
+test("sceneWarnings flags square box-built watercraft platforms and stays clean for curved boat-hull setPieces", () => {
+  const boxDeck = okJson();
+  delete boxDeck.scenes[1].geoMap;
+  boxDeck.scenes[1].scene3d = {
+    water: { layout: "full" },
+    lighting: "day",
+    setPieces: [
+      {
+        name: "trinidad_deck_hull",
+        pos: [0, 0, 0],
+        parts: [
+          { shape: "rounded-box", size: [4.6, 0.28, 3.6], pos: [0, -0.14, 0], color: "#8A6140" },
+          { shape: "rounded-box", size: [4.7, 0.95, 3.7], pos: [0, -0.68, 0], color: "#5C3D28" },
+        ],
+      },
+    ],
+  };
+  expect(sceneWarnings(boxDeck).some((w: string) => /trinidad_deck_hull.*flat box primitives/i.test(w))).toBe(true);
+
+  const curvedHull = okJson();
+  delete curvedHull.scenes[1].geoMap;
+  curvedHull.scenes[1].scene3d = {
+    water: { layout: "full" },
+    lighting: "day",
+    setPieces: [
+      {
+        name: "trinidad_deck_hull",
+        pos: [0, 0, 0],
+        parts: [{ shape: "boat-hull", hullStyle: "galleon", size: [16.5, 3.8, 5.2], pos: [0, 0, 0], color: "#6B4226" }],
+      },
+    ],
+  };
+  expect(sceneWarnings(curvedHull).some((w: string) => /flat box primitives/i.test(w))).toBe(false);
+});

@@ -20,6 +20,7 @@ import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, PROP_FOOTPRINT } from "../../remotion/lib/obstacles3d.js";
 import { findCharacterSightlineBlockers } from "../../remotion/lib/sightline.js";
 import { validateWorldPlacement, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
+import { findFlagCollisions } from "../../remotion/lib/flagClearance.js";
 import { computeTabletopSetPieceLifts } from "../../remotion/lib/setPieceGround.js";
 
 const f1 = (n: number) => n.toFixed(1);
@@ -1064,6 +1065,27 @@ export function sceneWarnings(
         if (!pieceNames.has(fn)) {
           out.push(`scene ${s.id}: focusSetPiece "${fn}" does not match any setPieces[].name`);
         }
+      }
+      // Warn against building flat square box/rounded-box boat or ship platforms instead of using real curved watercraft.
+      const WATERCRAFT_PLATFORM_RE = /(^|_|-|\b)(hull|deck|boat|ship|canoe|skiff|raft|carrack|galleon|vessel)($|_|-|\b)/i;
+      for (const sp of s.scene3d.setPieces ?? []) {
+        if (!WATERCRAFT_PLATFORM_RE.test(sp.name ?? "")) continue;
+        const parts = sp.parts ?? [];
+        if (parts.length === 0) continue;
+        const hasCurvedHull = parts.some(pt => pt.shape === "boat-hull");
+        if (hasCurvedHull) continue;
+        const structural = parts.filter(pt => pt.shape !== "cylinder" && pt.shape !== "torus" && pt.shape !== "sphere");
+        if (structural.length > 0 && structural.every(pt => pt.shape === "box" || pt.shape === "rounded-box")) {
+          out.push(
+            `scene ${s.id}: setPiece "${sp.name}" builds a boat/ship hull or deck from flat box primitives; use a real-scale "ship"/"wooden-skiff" prop or a curved "boat-hull" shape instead`,
+          );
+        }
+      }
+      // Warn if a standalone flag prop collides with ship sails/masts, tall solid props/setPieces, or characters.
+      for (const issue of findFlagCollisions(s.scene3d.props, s.scene3d.setPieces, s.characters, s.scene3d.era)) {
+        out.push(
+          `scene ${s.id}: flag prop ${issue.flagIdx} collides with ${issue.obstacleLabel} (auto-nudged at render; move the flagpole clear or omit redundant deck flags on rigged ships)`,
+        );
       }
       // Warn if a dressing obstacle sits in the camera sightline of an object-showcase shot (runtime hides it automatically).
       if (s.scene3d.dressing?.length) {

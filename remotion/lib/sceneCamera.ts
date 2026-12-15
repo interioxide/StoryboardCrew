@@ -9,6 +9,8 @@ import { docStateAt, docTimeline, holderHandPoint, pushedPose, type DocRevealCon
 import { DRESSING_FOOTPRINT, WALL_DRESSING } from "./dressing.ts";
 import { slowmoFrame } from "./slowmo.ts";
 import { stageCast } from "./stageCast.ts";
+import { getVehicleScale, type VehicleScaleSpec } from "./vehicleScale.ts";
+import { WATER_LAYOUT_METRICS } from "./worldPlacement.ts";
 
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
 const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
@@ -42,6 +44,147 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "hero-reveal",
   "dolly-arc-settle",
 ]);
+
+const MONUMENTAL_AUTO_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "drone-reveal",
+  "hero-reveal",
+  "drone-orbit",
+  "drone-pull-away",
+]);
+
+export interface HeroMonumentalProp {
+  type: string;
+  x: number;
+  z: number;
+  baseY: number;
+  rotY: number;
+  scale: number;
+  spec: VehicleScaleSpec;
+  center: [number, number, number];
+  radius: number;
+}
+
+/** Finds the primary monumental real-scale vessel/aircraft/vehicle (`scaled boundingRadius >= 5u`) in the active staging zone. */
+export function findHeroMonumentalProp(
+  scene3d: Pick<Scene3dSpec, "props" | "era" | "water">,
+  charPositions: readonly { x: number; z: number }[] = [],
+  includeBackground = false,
+): HeroMonumentalProp | null {
+  const props = scene3d.props ?? [];
+  if (!props.length) return null;
+  const waterLayout = scene3d.water?.layout ?? "none";
+  const waterY =
+    waterLayout === "full"
+      ? WATER_LAYOUT_METRICS.full.waterY
+      : waterLayout === "ocean-front"
+        ? WATER_LAYOUT_METRICS["ocean-front"].waterY
+        : waterLayout === "river-bank"
+          ? WATER_LAYOUT_METRICS["river-bank"].waterY
+          : waterLayout === "horizon"
+            ? WATER_LAYOUT_METRICS.horizon.waterY
+            : 0;
+  const hasChars = charPositions.length > 0;
+  const charCx = hasChars ? charPositions.reduce((s, p) => s + p.x, 0) / charPositions.length : 0;
+  const charCz = hasChars ? charPositions.reduce((s, p) => s + p.z, 0) / charPositions.length : 0;
+
+  let best: HeroMonumentalProp | null = null;
+  for (const p of props) {
+    const spec = getVehicleScale(p.type, scene3d.era);
+    if (!spec) continue;
+    const sc = p.scale ?? 1;
+    const radius = spec.boundingRadius * sc;
+    if (radius < 5.0) continue;
+    if (!includeBackground && hasChars) {
+      const distFromChars = Math.hypot(p.x - charCx, p.z - charCz);
+      if (distFromChars > 12 && p.z < -10) continue;
+    }
+    const isWater = p.type === "ship" || p.type === "warship" || p.type === "fishing-boat" || p.type === "wooden-skiff";
+    const baseY = p.y ?? (isWater ? waterY : 0);
+    const center: [number, number, number] = [p.x, baseY + spec.totalHeight * sc * 0.42, p.z];
+    if (!best || radius > best.radius) {
+      best = { type: p.type, x: p.x, z: p.z, baseY, rotY: p.rotY ?? 0, scale: sc, spec, center, radius };
+    }
+  }
+  return best;
+}
+
+/** Solves a cinematic bounding-sphere camera pose for a monumental real-scale vessel/aircraft/vehicle. */
+export function computeMonumentalCameraPose(
+  hero: HeroMonumentalProp,
+  camera: Scene3dSpec["camera"],
+  aspect: number,
+  shotProgress: number,
+  staticMode: boolean,
+): Camera3dPose {
+  const p = staticMode ? 0.5 : Math.max(0, Math.min(1, shotProgress));
+  const fov = aspect < 1 ? 50 : 44;
+  const vHalf = Math.tan((fov * Math.PI) / 360);
+  const hHalf = vHalf * Math.max(0.45, aspect);
+  const baseDist = Math.max(10, Math.min(68, Math.max(hero.radius / vHalf, hero.radius / hHalf) * 1.16));
+
+  const isAerial = camera === "drone-reveal" || camera === "drone-orbit" || camera === "drone-pull-away";
+  const azimuth = isAerial
+    ? hero.rotY + 0.45 + p * 0.42
+    : hero.rotY + 0.56 + (camera === "orbit-left" ? -p * 0.28 : p * 0.22);
+  const distFactor = camera === "drone-pull-away" ? 0.92 + p * 0.24 : 1.06 - p * 0.1;
+  const dist = baseDist * distFactor;
+  const elev = isAerial
+    ? Math.max(4.5, hero.radius * (0.72 - p * 0.12))
+    : Math.max(1.9, hero.radius * 0.26);
+
+  const pos: [number, number, number] = [
+    hero.center[0] + Math.sin(azimuth) * dist,
+    hero.baseY + elev,
+    hero.center[2] + Math.cos(azimuth) * dist,
+  ];
+  return { pos, lookAt: hero.center, fov, roll: 0, up: [0, 1, 0] };
+}
+
+/** Ensures on-board character cameras stay clear of solid real-scale ship/warship hull walls and gunwales. */
+export function applyVesselHullClearance(
+  pose: Camera3dPose,
+  scene3d: Pick<Scene3dSpec, "props" | "era" | "water">,
+): Camera3dPose {
+  const props = scene3d.props ?? [];
+  if (!props.length) return pose;
+  const waterLayout = scene3d.water?.layout ?? "none";
+  const waterY =
+    waterLayout === "full"
+      ? WATER_LAYOUT_METRICS.full.waterY
+      : waterLayout === "ocean-front"
+        ? WATER_LAYOUT_METRICS["ocean-front"].waterY
+        : waterLayout === "river-bank"
+          ? WATER_LAYOUT_METRICS["river-bank"].waterY
+          : waterLayout === "horizon"
+            ? WATER_LAYOUT_METRICS.horizon.waterY
+            : 0;
+
+  let [px, py, pz] = pose.pos;
+  let adjusted = false;
+  for (const p of props) {
+    if (p.type !== "ship" && p.type !== "warship") continue;
+    const spec = getVehicleScale(p.type, scene3d.era);
+    if (!spec || spec.deckHalfX <= 0) continue;
+    const sc = p.scale ?? 1;
+    const rot = p.rotY ?? 0;
+    const dx = px - p.x;
+    const dz = pz - p.z;
+    const cosR = Math.cos(rot);
+    const sinR = Math.sin(rot);
+    const lx = dx * cosR - dz * sinR;
+    const lz = dx * sinR + dz * cosR;
+    const halfL = spec.length * sc * 0.54;
+    const halfW = spec.width * sc * 0.56;
+    const baseY = p.y ?? waterY;
+    const deckTop = baseY + spec.deckY * sc;
+    const minClearY = deckTop + 1.55;
+    if (Math.abs(lx) <= halfL && Math.abs(lz) <= halfW && py < minClearY) {
+      py = minClearY;
+      adjusted = true;
+    }
+  }
+  return adjusted ? { ...pose, pos: [px, py, pz] } : pose;
+}
 
 /** Actor-tracking cameras that receive deterministic damped follow inertia and velocity lead room. */
 const DAMPED_TRACK_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -319,7 +462,20 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
           }
         : {}),
     });
-    return { pose, target, subject: fit?.subject, impactJolt };
+    // Scale-aware monumental vessel/aircraft establishing framing vs hull-safe on-board character framing.
+    const explicitVessel = sh.shot === "ESTAB" || sh.frameScale === "vessel";
+    const explicitChars = sh.frameScale === "characters" || closeShot || effectiveShot === "MS" || Boolean(sh.followTarget);
+    const autoVessel = (sh.frameScale ?? "auto") === "auto" && !explicitChars && (effectiveShot === "WIDE" || MONUMENTAL_AUTO_CAMERAS.has(sh.camera));
+    const heroMonumental = !isIndoor && (explicitVessel || autoVessel)
+      ? findHeroMonumentalProp(scene3d, states, explicitVessel)
+      : null;
+    if (heroMonumental) {
+      const sp = endF <= startF ? 0 : Math.max(0, Math.min(1, (sf - startF) / (endF - startF)));
+      const vesselPose = computeMonumentalCameraPose(heroMonumental, sh.camera, width / height, sp, staticMode);
+      return { pose: vesselPose, target, subject: heroMonumental.center, impactJolt };
+    }
+    const clearedPose = applyVesselHullClearance(pose, scene3d);
+    return { pose: clearedPose, target, subject: fit?.subject, impactJolt };
   };
 
   const current = shotPose(active, sceneFrame);

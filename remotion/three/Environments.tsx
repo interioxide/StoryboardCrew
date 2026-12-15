@@ -1530,9 +1530,10 @@ export const Environment3D: React.FC<{
   envPalette?: Scene3dSpec["envPalette"];
   aerialInfrastructure?: boolean;
   isShowcaseShot?: boolean;
+  monumentalRadius?: number;
   focusPoint?: readonly [number, number, number];
   frame: number;
-}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, focusPoint, frame }) => {
+}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, monumentalRadius = 0, focusPoint, frame }) => {
   const { shadingMode, cameraRelativeRim, architecturalTrim } = useRenderStyle();
   const baseMood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct, shadingMode) : moodFor(lighting, shadingMode);
   const hasKeyOverride = keyAzimuth !== undefined || keyElevation !== undefined;
@@ -1647,11 +1648,26 @@ export const Environment3D: React.FC<{
         groundColor={groundColor}
       />
       <color attach="background" args={[skyHorizon]} />
-      <fog attach="fog" args={isSpace ? [fogColor, 32, 90] : isUnderwater ? [fogColor, 7, 28] : isMicro ? [fogColor, 6, 26] : aerialInfrastructure ? [fogColor, 26, 66] : [fogColor, 16, 46]} />
+      <fog
+        attach="fog"
+        args={
+          isSpace
+            ? [fogColor, 32, 90]
+            : isUnderwater
+              ? [fogColor, 7, 28]
+              : isMicro
+                ? [fogColor, 6, 26]
+                : monumentalRadius >= 5
+                  ? [fogColor, Math.max(26, monumentalRadius * 3.5), Math.max(82, monumentalRadius * 9.5)]
+                  : aerialInfrastructure
+                    ? [fogColor, 26, 66]
+                    : [fogColor, 16, 46]
+        }
+      />
 
       {/* Smooth illustrated sky gradient dome */}
       <mesh scale={[-1, 1, 1]}>
-        <sphereGeometry args={[55, 24, 16]} />
+        <sphereGeometry args={[monumentalRadius >= 5 ? 140 : 55, 24, 16]} />
         <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} fog={false} />
       </mesh>
 
@@ -1669,11 +1685,11 @@ export const Environment3D: React.FC<{
         shadow-normalBias={shadowFrustum.normalBias}
         shadow-radius={shadowFrustum.radius}
         shadow-camera-near={shadowFrustum.near}
-        shadow-camera-far={shadowFrustum.far}
-        shadow-camera-left={-shadowFrustum.halfSize}
-        shadow-camera-right={shadowFrustum.halfSize}
-        shadow-camera-top={shadowFrustum.halfSize}
-        shadow-camera-bottom={-shadowFrustum.halfSize}
+        shadow-camera-far={monumentalRadius >= 5 ? Math.max(shadowFrustum.far, monumentalRadius * 4.5) : shadowFrustum.far}
+        shadow-camera-left={-(monumentalRadius >= 5 ? Math.max(shadowFrustum.halfSize, monumentalRadius * 1.6) : shadowFrustum.halfSize)}
+        shadow-camera-right={monumentalRadius >= 5 ? Math.max(shadowFrustum.halfSize, monumentalRadius * 1.6) : shadowFrustum.halfSize}
+        shadow-camera-top={monumentalRadius >= 5 ? Math.max(shadowFrustum.halfSize, monumentalRadius * 1.6) : shadowFrustum.halfSize}
+        shadow-camera-bottom={-(monumentalRadius >= 5 ? Math.max(shadowFrustum.halfSize, monumentalRadius * 1.6) : shadowFrustum.halfSize)}
       />
       <directionalLight position={[-10, 8, 4]} intensity={mood.fillIntensity} color={mood.fill} />
       <directionalLight position={rimPos} intensity={mood.rimIntensity} color={mood.rim} />

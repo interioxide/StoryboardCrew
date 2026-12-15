@@ -1,5 +1,6 @@
 import { geoArea, geoDistance, geoInterpolate } from "d3-geo";
 import type { GeoMapRouteMarker, GeoMapSpec, GeoMapYearTickerSpec } from "../../src/script/scriptJson.js";
+import { routeShipOverOcean } from "./geoMaritime.ts";
 
 /** Scene-local start frames resolved in `src/render/plan.ts` from optional `atWord` triggers (`null` = use default timeline). */
 export type PlannedGeoMapTiming = {
@@ -19,29 +20,33 @@ export type NormalizedGeoRoute = {
   atWord?: number;
 };
 
-/** Merges legacy singular `spec.route` and `spec.routes` into a uniform multi-waypoint route list. */
+/** Merges legacy singular `spec.route` and `spec.routes` into a uniform multi-waypoint route list (routing `marker: "ship"` legs over open ocean). */
 export function normalizeGeoRoutes(spec: GeoMapSpec): NormalizedGeoRoute[] {
   const out: NormalizedGeoRoute[] = [];
   if (spec.route) {
+    const marker = spec.route.marker ?? "arrow";
+    const rawPts: [number, number][] = [
+      [spec.route.fromLon, spec.route.fromLat],
+      [spec.route.toLon, spec.route.toLat],
+    ];
     out.push({
-      waypoints: [
-        [spec.route.fromLon, spec.route.fromLat],
-        [spec.route.toLon, spec.route.toLat],
-      ],
+      waypoints: marker === "ship" ? routeShipOverOcean(rawPts) : rawPts,
       ...(spec.route.color ? { color: spec.route.color } : {}),
       ...(spec.route.label ? { label: spec.route.label } : {}),
       ...(spec.route.showDistance ? { showDistance: true } : {}),
-      marker: spec.route.marker ?? "arrow",
+      marker,
       ...(spec.route.atWord !== undefined ? { atWord: spec.route.atWord } : {}),
     });
   }
   for (const r of spec.routes ?? []) {
+    const marker = r.marker ?? "arrow";
+    const rawPts: [number, number][] = r.waypoints.map(([lon, lat]) => [lon, lat] as [number, number]);
     out.push({
-      waypoints: r.waypoints.map(([lon, lat]) => [lon, lat] as [number, number]),
+      waypoints: marker === "ship" ? routeShipOverOcean(rawPts) : rawPts,
       ...(r.color ? { color: r.color } : {}),
       ...(r.label ? { label: r.label } : {}),
       ...(r.showDistance ? { showDistance: true } : {}),
-      marker: r.marker ?? "arrow",
+      marker,
       ...(r.atWord !== undefined ? { atWord: r.atWord } : {}),
     });
   }
@@ -332,6 +337,110 @@ export type MapCameraState = {
   bearing?: number;
 };
 
+/** Total cumulative spherical arc length (in radians) along a multi-waypoint route. */
+export function geoRouteArcRad(waypoints: readonly [number, number][]): number {
+  let total = 0;
+  for (let i = 0; i + 1 < waypoints.length; i++) {
+    total += geoDistance(waypoints[i]!, waypoints[i + 1]!);
+  }
+  return total;
+}
+
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+
+/**
+ * Samples a corner-smoothed point `[lon, lat]` along a multi-waypoint great-circle route at normalized
+ * arc-length `u ∈ [0, 1]`. Uses 3D unit-vector Gaussian smoothing on S² so Pacific antimeridian (±180°)
+ * crossings and sharp waypoint bends glide smoothly while pinning `u=0` and `u=1` to exact endpoints.
+ */
+export function sampleSmoothedRouteGeo(
+  waypoints: readonly [number, number][],
+  u: number,
+): [number, number] {
+  const n = waypoints.length;
+  if (n === 0) return [0, 0];
+  if (n === 1) return [waypoints[0]![0], waypoints[0]![1]];
+  const tClamped = clamp01(u);
+  if (tClamped <= 0) return [waypoints[0]![0], waypoints[0]![1]];
+  if (tClamped >= 1) return [waypoints[n - 1]![0], waypoints[n - 1]![1]];
+
+  const cum: number[] = [0];
+  for (let i = 0; i < n - 1; i++) {
+    cum.push(cum[i]! + geoDistance(waypoints[i]!, waypoints[i + 1]!));
+  }
+  const total = cum[n - 1]!;
+  if (total < 1e-6) return [waypoints[0]![0], waypoints[0]![1]];
+
+  const rawAt = (s: number): [number, number] => {
+    const target = clamp01(s) * total;
+    for (let i = 0; i < n - 1; i++) {
+      const a = cum[i]!;
+      const b = cum[i + 1]!;
+      if (target <= b || i === n - 2) {
+        const seg = b - a;
+        const localT = seg > 1e-9 ? clamp01((target - a) / seg) : 0;
+        const [lon, lat] = geoInterpolate(waypoints[i]!, waypoints[i + 1]!)(localT);
+        return [lon, lat];
+      }
+    }
+    return [waypoints[n - 1]![0], waypoints[n - 1]![1]];
+  };
+
+  // Taper smoothing window smoothly to 0 at endpoints so u=0 and u=1 converge exactly
+  const edgeTaper = Math.min(1, Math.min(tClamped, 1 - tClamped) * 8);
+  const win = 0.06 * edgeTaper;
+  if (win < 1e-4) return rawAt(tClamped);
+
+  const offsets = [-2, -1, 0, 1, 2];
+  const weights = [0.12, 0.22, 0.32, 0.22, 0.12];
+  let vx = 0;
+  let vy = 0;
+  let vz = 0;
+  for (let k = 0; k < offsets.length; k++) {
+    const [lon, lat] = rawAt(tClamped + offsets[k]! * win);
+    const phi = lat * DEG2RAD;
+    const lam = lon * DEG2RAD;
+    const w = weights[k]!;
+    vx += w * Math.cos(phi) * Math.cos(lam);
+    vy += w * Math.cos(phi) * Math.sin(lam);
+    vz += w * Math.sin(phi);
+  }
+  const mag = Math.hypot(vx, vy, vz);
+  if (mag < 1e-9) return rawAt(tClamped);
+  const outLat = Math.asin(Math.max(-1, Math.min(1, vz / mag))) * RAD2DEG;
+  const outLon = Math.atan2(vy, vx) * RAD2DEG;
+  return [outLon, outLat];
+}
+
+/**
+ * Determines whether the map camera should smoothly follow `routes[0]` along its tracking line.
+ * Triggers automatically (`followRoute: "auto"` / omitted) when pins/waypoints are too far apart
+ * to frame comfortably in one view (> 60° spherical arc, multi-hemisphere wrap, or Mercator squeeze).
+ */
+export function shouldFollowRoute(spec: GeoMapSpec, viewport?: MapViewport): boolean {
+  const routes = normalizeGeoRoutes(spec);
+  const primary = routes[0];
+  if (!primary || primary.waypoints.length < 2) return false;
+  if (spec.followRoute === false) return false;
+  if (spec.followRoute === true) return true;
+
+  const arc = geoRouteArcRad(primary.waypoints);
+  if (arc > Math.PI / 3) return true; // > 60° (~6,670 km)
+
+  if (spec.projection === "globe") {
+    const startPt: [number, number] = spec.from ? [spec.from.lon, spec.from.lat] : primary.waypoints[0]!;
+    const endPt: [number, number] = [spec.to.lon, spec.to.lat];
+    const mid = geoInterpolate(startPt, endPt)(0.5);
+    if (primary.waypoints.some(wp => geoDistance(wp, mid) > 0.96)) return true;
+  } else {
+    const requestedZoom = spec.to.zoom ?? 4.5;
+    const fitted = resolveMapDestination(spec, viewport);
+    if (fitted.zoom < requestedZoom * 0.65) return true;
+  }
+  return false;
+}
+
 /** Smoothly interpolates geographic camera center (lon, lat), zoom, and optional pitch/bearing over normalized scene progress (0..1). */
 export function interpolateMapCamera(
   spec: GeoMapSpec,
@@ -339,8 +448,16 @@ export function interpolateMapCamera(
   staticMode = false,
   viewport?: MapViewport,
   joinFrom?: GeoMapSpec,
+  routeProgress?: number,
 ): MapCameraState {
-  const toBase = resolveMapDestination(spec, viewport);
+  const follow = !staticMode && shouldFollowRoute(spec, viewport);
+  const toBase = follow
+    ? {
+        lon: spec.to.lon,
+        lat: spec.to.lat,
+        zoom: spec.to.zoom ?? (spec.projection === "globe" ? 1.5 : 4.5),
+      }
+    : resolveMapDestination(spec, viewport);
   const toPitch = spec.to.pitch ?? 0;
   const toBearing = spec.to.bearing ?? 0;
   const withTilt = (lon: number, lat: number, zoom: number, pitch: number, bearing: number): MapCameraState => ({
@@ -364,6 +481,41 @@ export function interpolateMapCamera(
           bearing: spec.from.bearing ?? 0,
         }
       : null;
+
+  if (follow) {
+    const primary = normalizeGeoRoutes(spec)[0]!;
+    const wps = primary.waypoints;
+    const startLon = effectiveFrom?.lon ?? wps[0]![0];
+    const startLat = effectiveFrom?.lat ?? wps[0]![1];
+    const startZoom = effectiveFrom?.zoom ?? (spec.projection === "globe" ? 1.6 : Math.min(toBase.zoom, 3.2));
+    const fromPitch = effectiveFrom?.pitch ?? 0;
+    const fromBearing = effectiveFrom?.bearing ?? 0;
+
+    // Synchronize with routeProgress when supplied by GeoMap timeline; otherwise use smooth scene curve
+    const rp = routeProgress !== undefined
+      ? clamp01(routeProgress)
+      : easeInOutCubic(clamp01((progress - 0.1) / 0.72));
+
+    let lon: number;
+    let lat: number;
+    if (rp <= 0) {
+      const preT = easeInOutCubic(Math.min(1, progress * 3.0));
+      [lon, lat] = geoInterpolate([startLon, startLat], wps[0]!)(preT);
+    } else {
+      // Gentle forward lead (+0.03 tapering to 0 at arrival) keeps upcoming coastline & pins nicely framed
+      const leadU = Math.min(1, rp + 0.03 * (1 - rp));
+      [lon, lat] = sampleSmoothedRouteGeo(wps, leadU);
+    }
+
+    const zoomBlend = startZoom + (toBase.zoom - startZoom) * rp;
+    const midBreathe = Math.sin(Math.PI * rp) * zoomBlend * 0.05;
+    const holdFrac = rp >= 0.999 ? Math.max(0, (progress - 0.86) / 0.14) : 0;
+    const holdDrift = Math.max(0.08, zoomBlend * 0.05) * holdFrac;
+    const zoom = Math.max(0.6, zoomBlend - midBreathe + holdDrift);
+    const pitch = fromPitch + (toPitch - fromPitch) * rp;
+    const bearing = fromBearing + (toBearing - fromBearing) * rp;
+    return withTilt(lon, lat, zoom, pitch, bearing);
+  }
 
   if (!effectiveFrom) return withTilt(toBase.lon, toBase.lat, toBase.zoom, toPitch, toBearing);
 
@@ -481,6 +633,7 @@ export function evaluateGeoMapTimeline(
   hasFrom: boolean,
   staticMode: boolean,
   timing?: PlannedGeoMapTiming,
+  followRoute = false,
 ): GeoMapTimeline {
   if (staticMode || durationFrames <= 1) {
     return {
@@ -502,14 +655,16 @@ export function evaluateGeoMapTimeline(
     ? easeOutCubic((p - 0.22) / 0.24)
     : easeOutCubic(p / 0.18);
 
-  const routeStartPct = hasFrom ? 0.44 : 0.16;
-  const routeSpanPct = hasFrom ? 0.34 : 0.46;
+  const routeStartPct = followRoute ? 0.06 : hasFrom ? 0.44 : 0.16;
+  const routeSpanPct = followRoute ? 0.80 : hasFrom ? 0.34 : 0.46;
   const routeSpanFrames = Math.max(12, Math.round(durationFrames * routeSpanPct));
   const routeProgressAt = (idx: number): number => {
     const startFrame = timing?.routes[idx];
     if (startFrame !== undefined && startFrame !== null) {
       if (currentFrame <= startFrame) return 0;
-      const span = Math.max(12, Math.min(routeSpanFrames, durationFrames - 1 - startFrame));
+      const endMargin = followRoute ? Math.round(durationFrames * 0.08) : 0;
+      const avail = Math.max(12, durationFrames - 1 - endMargin - startFrame);
+      const span = followRoute ? avail : Math.max(12, Math.min(routeSpanFrames, avail));
       return easeInOutCubic((currentFrame - startFrame) / span);
     }
     const staggeredStart = Math.min(0.75, routeStartPct + idx * 0.08);
@@ -602,11 +757,12 @@ export type BuiltRoute = {
 };
 
 /**
- * Builds an antimeridian-safe SVG path, smoothly interpolated head coordinate + tangent angle,
- * and midpoint from projected `[x, y]` route points. Returns empty when `drawProgress <= 0`.
+ * Builds an antimeridian- and globe-horizon-safe SVG path, smoothly interpolated head coordinate +
+ * tangent angle, and midpoint from projected `([x, y] | null)[]` route points (`null` marks points
+ * clipped behind a 3D globe so the SVG lifts the pen with `M` instead of drawing a chord).
  */
 export function buildProjectedRoute(
-  projectedPoints: [number, number][],
+  projectedPoints: ([number, number] | null)[],
   drawProgress: number,
   viewportWidth: number,
 ): BuiltRoute {
@@ -619,40 +775,73 @@ export function buildProjectedRoute(
   const wholeIdx = Math.min(maxIdx - 1, Math.floor(exactPos));
   const frac = exactPos - wholeIdx;
 
-  const visible: [number, number][] = projectedPoints.slice(0, wholeIdx + 1);
-  const a = projectedPoints[wholeIdx]!;
-  const b = projectedPoints[wholeIdx + 1]!;
-  const wrapThreshold = viewportWidth * 0.5;
-  const head: [number, number] =
-    Math.abs(b[0] - a[0]) > wrapThreshold
-      ? a
-      : [a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac];
-  if (frac > 1e-4) visible.push(head);
-  if (visible.length < 2) {
+  const visible: ([number, number] | null)[] = projectedPoints.slice(0, wholeIdx + 1);
+  const a = projectedPoints[wholeIdx] ?? null;
+  const b = projectedPoints[wholeIdx + 1] ?? null;
+  const wrapThreshold = viewportWidth * 0.45;
+  let head: [number, number] | null = null;
+  if (a && b) {
+    head =
+      Math.abs(b[0] - a[0]) > wrapThreshold
+        ? a
+        : [a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac];
+  } else if (a && frac < 0.5) {
+    head = a;
+  } else if (b && frac >= 0.5) {
+    head = b;
+  }
+  if (frac > 1e-4 && head) visible.push(head);
+
+  let pathD = "";
+  let prevVis: [number, number] | null = null;
+  let drawnSegments = 0;
+  for (let i = 0; i < visible.length; i++) {
+    const curr = visible[i] ?? null;
+    if (!curr) {
+      prevVis = null;
+      continue;
+    }
+    if (!prevVis || Math.abs(curr[0] - prevVis[0]) > wrapThreshold || Math.abs(curr[1] - prevVis[1]) > wrapThreshold) {
+      pathD += `${pathD ? " " : ""}M${curr[0].toFixed(1)},${curr[1].toFixed(1)}`;
+    } else {
+      pathD += ` L${curr[0].toFixed(1)},${curr[1].toFixed(1)}`;
+      drawnSegments++;
+    }
+    prevVis = curr;
+  }
+  if (drawnSegments === 0 && !head) {
     return { pathD: "", head: null, headAngleDeg: 0, midpoint: null };
   }
 
-  let pathD = `M${visible[0]![0].toFixed(1)},${visible[0]![1].toFixed(1)}`;
-  for (let i = 1; i < visible.length; i++) {
-    const prev = visible[i - 1]!;
-    const curr = visible[i]!;
-    const cmd = Math.abs(curr[0] - prev[0]) > wrapThreshold ? "M" : "L";
-    pathD += ` ${cmd}${curr[0].toFixed(1)},${curr[1].toFixed(1)}`;
-  }
-
   // Tangent angle at the head for rotating the directional chevron
-  let dx = head[0] - a[0];
-  let dy = head[1] - a[1];
-  if (Math.hypot(dx, dy) < 0.5 && wholeIdx > 0) {
-    const prev = projectedPoints[wholeIdx - 1]!;
-    dx = a[0] - prev[0];
-    dy = a[1] - prev[1];
+  let dx = 0;
+  let dy = 0;
+  if (head && a && Math.hypot(head[0] - a[0], head[1] - a[1]) >= 0.5) {
+    dx = head[0] - a[0];
+    dy = head[1] - a[1];
+  } else if (head) {
+    for (let k = wholeIdx; k >= 0; k--) {
+      const p = projectedPoints[k];
+      if (p && Math.hypot(head[0] - p[0], head[1] - p[1]) >= 0.5) {
+        dx = head[0] - p[0];
+        dy = head[1] - p[1];
+        break;
+      }
+    }
   }
   const headAngleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
   const midIdx = Math.floor(projectedPoints.length / 2);
-  const midpoint = projectedPoints[midIdx] ?? null;
+  let midpoint: [number, number] | null = projectedPoints[midIdx] ?? null;
+  if (!midpoint) {
+    for (let d = 1; d < projectedPoints.length; d++) {
+      const p1 = projectedPoints[midIdx + d];
+      const p2 = projectedPoints[midIdx - d];
+      if (p1) { midpoint = p1; break; }
+      if (p2) { midpoint = p2; break; }
+    }
+  }
 
-  return { pathD, head, headAngleDeg, midpoint };
+  return { pathD: drawnSegments > 0 ? pathD : "", head, headAngleDeg, midpoint };
 }
 
 export type PinLayoutInput = {

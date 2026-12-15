@@ -402,6 +402,10 @@ export const Prop3dSchema = z.object({
   screenAccent: hexColor.optional(),
   /** Optional silhouette style for type === "desk" ("executive" | "modern-table" | "study" | "conference"). */
   deskStyle: z.enum(["executive", "modern-table", "study", "conference"]).optional(),
+  /** Optional boarding structure on type === "ship" or "warship" ("gangplank" | "ladder" | "none"). */
+  boarding: z.enum(["gangplank", "ladder", "none"]).optional(),
+  /** Optional hull side for boarding structures ("starboard" = +Z, "port" = -Z). */
+  boardingSide: z.enum(["starboard", "port"]).optional(),
   x: z.number().min(-16).max(16),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
@@ -424,6 +428,11 @@ export const LATHE_PRESETS = [
 ] as const;
 export type LathePreset = (typeof LATHE_PRESETS)[number];
 
+export const HULL_STYLES = [
+  "skiff", "dugout", "sampan", "galleon", "junk", "cargo", "warship",
+] as const;
+export type HullStyle = (typeof HULL_STYLES)[number];
+
 export const ORGANIC_PRESETS = [
   "cushion", "sack", "boulder", "foliage-clump",
   "fruit-curved", "food-mound", "loaf", "pastry",
@@ -444,7 +453,7 @@ export const LIGHTING_MOODS = [
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "painting", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
+  "torus", "prism", "extrude-path", "lathe", "tube", "boat-hull", "coin", "seal", "screen", "painting", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
   ...SMALL_OBJECT_SHAPES,
 ] as const;
 
@@ -552,6 +561,10 @@ export const SetPiecePartSchema = z.object({
   finish: z.enum(SURFACE_FINISHES).optional(),
   /** Named real-world revolved silhouette when shape === "lathe". */
   lathePreset: z.enum(LATHE_PRESETS).optional(),
+  /** Optional hull silhouette preset when shape === "boat-hull" (default "skiff"). */
+  hullStyle: z.enum(HULL_STYLES).optional(),
+  /** Optional hollow cockpit override when shape === "boat-hull" (defaults per hullStyle). */
+  hollow: z.boolean().optional(),
   /** Optional seeded organic sculpted displacement preset (cushion, sack, boulder, foliage-clump). */
   organicPreset: z.enum(ORGANIC_PRESETS).optional(),
   inkOutline: z.boolean().default(true).optional(),
@@ -778,7 +791,9 @@ export const Shot3dSchema = z.object({
   atPct: z.number().min(0).max(1).optional(),
   atWord: z.number().int().min(0).optional(),
   camera: Camera3dSchema,
-  shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
+  shot: z.enum(["ECU", "CU", "MS", "WIDE", "ESTAB"]).optional(),
+  /** Framing priority when monumental real-scale vessels/vehicles are present: "auto" (default), "vessel", or "characters". */
+  frameScale: z.enum(["auto", "vessel", "characters"]).optional(),
   followTarget: z.string().min(1).max(32).optional(),
   /** Named setPiece to frame (used by macro-prop-orbit, ground-skim and object-dive). */
   focusSetPiece: z.string().min(1).max(48).optional(),
@@ -984,8 +999,10 @@ export const Scene3dSchema = z.object({
   focusDressing: z.number().int().min(0).max(15).optional(),
   /** For cameras "macro-prop-orbit" / "ground-skim": name of a `setPieces` item to frame. */
   focusSetPiece: z.string().min(1).max(48).optional(),
-  /** Optional cinematic framing scale (tightens/widens lens FOV & distance). */
-  shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
+  /** Optional cinematic framing scale (tightens/widens lens FOV & distance; "ESTAB" frames monumental ships/aircraft). */
+  shot: z.enum(["ECU", "CU", "MS", "WIDE", "ESTAB"]).optional(),
+  /** Framing priority when monumental real-scale vessels/vehicles are present: "auto" (default), "vessel", or "characters". */
+  frameScale: z.enum(["auto", "vessel", "characters"]).optional(),
   /** Push-in speed of the opening shot: "steady" (default) or "payoff" (the final reveal push). */
   pushSpeed: z.enum(["steady", "payoff"]).optional(),
   /** For camera "fly-between": world [x, z] the camera flies to and lands on (a second location in the same set). */
@@ -1110,6 +1127,8 @@ export const GeoMapHostOverlaySchema = z.object({
 
 export const GeoMapSpecSchema = z.object({
   projection: z.enum(["mercator", "globe"]).optional(),
+  /** Smoothly track the camera along the primary route when pins/waypoints are far apart ("auto" | true | false). */
+  followRoute: z.union([z.literal("auto"), z.boolean()]).optional(),
   detail: z.enum(["standard", "high"]).optional(),
   showOceans: z.boolean().optional(),
   showRivers: z.boolean().optional(),

@@ -10,6 +10,7 @@ import {
   evaluateGeoMapTimeline,
   evaluateYearTicker,
   formatDistanceKm,
+  geoRouteArcRad,
   interpolateMapCamera,
   isCountryHighlighted,
   isGeoPointVisibleOnGlobe,
@@ -21,9 +22,12 @@ import {
   resolveCountryHighlight,
   sampleGreatCircleRoute,
   sampleMultiWaypointRoute,
+  sampleSmoothedRouteGeo,
+  shouldFollowRoute,
   showPlaceholderMap,
 } from "../../remotion/lib/geoMap.js";
 import { WORLD_OCEANS, WORLD_RIVERS } from "../../remotion/lib/geoPhysical.js";
+import { MARITIME_EDGES, MARITIME_NODES, isPointOnLand, routeShipOverOcean, segmentCrossesLand } from "../../remotion/lib/geoMaritime.js";
 import { unknownHighlightCountries } from "../../src/script/geoCountries.js";
 import { GeoMapSpecSchema, ScriptJsonSchema } from "../../src/script/scriptJson.js";
 import { checkScriptJson } from "../../src/script/checks.js";
@@ -581,4 +585,111 @@ test("collectPinObstacleBoxes and placeNonOverlappingLabel keep zone/route/count
   const pill = obstacles[1]!;
   const countryBox = { minX: pill.minX - 20, minY: pill.minY + 4, maxX: pill.maxX + 20, maxY: pill.maxY - 4 };
   expect(boxesOverlap(countryBox, pill, 10)).toBe(true);
+});
+
+test("smooth route-following camera tracks distant/multi-hemisphere routes across antimeridian and honors opt-out", () => {
+  const circumnavSpec = GeoMapSpecSchema.parse({
+    projection: "globe",
+    from: { lat: 2.2, lon: 102.25, zoom: 1.8 },
+    to: { lat: 9.91, lon: 125.07, zoom: 1.65 },
+    routes: [
+      {
+        waypoints: [
+          [102.25, 2.19],   // Malacca
+          [18.42, -33.92],  // Cape of Good Hope
+          [-5.98, 37.39],   // Seville / Europa
+          [-70.9, -53.2],   // Strait of Magellan
+          [-150.0, -10.0],  // Mid-Pacific (crosses antimeridian to Philippines)
+          [125.07, 9.91],   // Limasawa / Asya
+        ],
+        marker: "ship",
+      },
+    ],
+  });
+
+  // Auto-activates because cumulative spherical arc >> 60°
+  expect(geoRouteArcRad(circumnavSpec.routes![0]!.waypoints)).toBeGreaterThan(Math.PI);
+  expect(shouldFollowRoute(circumnavSpec)).toBe(true);
+
+  // Mid-route camera rotates into Europe/Atlantic hemisphere instead of staying stuck in Southeast Asia
+  const midCam = interpolateMapCamera(circumnavSpec, 0.5, false, { width: 1080, height: 1920 }, undefined, 0.42);
+  expect(isGeoPointVisibleOnGlobe(-5.98, 37.39, midCam.lon, midCam.lat)).toBe(true);
+
+  // Smooth non-jerky angular steps across the entire journey including Pacific antimeridian (±180°) crossing
+  let prev = sampleSmoothedRouteGeo(circumnavSpec.routes![0]!.waypoints, 0);
+  expect(prev[0]).toBeCloseTo(102.25, 2);
+  expect(prev[1]).toBeCloseTo(2.19, 2);
+  for (let i = 1; i <= 40; i++) {
+    const curr = sampleSmoothedRouteGeo(circumnavSpec.routes![0]!.waypoints, i / 40);
+    expect(Number.isFinite(curr[0])).toBe(true);
+    expect(Number.isFinite(curr[1])).toBe(true);
+    // Max spherical step per 2.5% increment stays bounded (no 180°/360° jump at antimeridian)
+    const stepDeg = Math.hypot(
+      ((curr[0] - prev[0] + 540) % 360) - 180,
+      curr[1] - prev[1],
+    );
+    expect(stepDeg).toBeLessThan(28);
+    prev = curr;
+  }
+  expect(prev[0]).toBeCloseTo(125.07, 2);
+  expect(prev[1]).toBeCloseTo(9.91, 2);
+
+  // Opt-out (followRoute: false) and short local routes preserve direct from -> to behavior
+  expect(shouldFollowRoute({ ...circumnavSpec, followRoute: false })).toBe(false);
+  const shortLocal = GeoMapSpecSchema.parse({
+    projection: "globe",
+    from: { lat: 14.5, lon: 121.0, zoom: 3 },
+    to: { lat: 10.3, lon: 123.9, zoom: 5 },
+    routes: [{ waypoints: [[121.0, 14.5], [123.9, 10.3]] }],
+  });
+  expect(shouldFollowRoute(shortLocal)).toBe(false);
+
+  // Back-hemisphere null gaps in buildProjectedRoute must emit pen-up M (never a glitchy chord across the globe)
+  const gapped = buildProjectedRoute([[100, 400], [160, 420], null, null, [920, 430], [960, 410]], 1, 1080);
+  expect(gapped.pathD.match(/\bM/g)?.length).toBe(2);
+  expect(gapped.head).toEqual([960, 410]);
+
+  // Route-following timeline stretches smoothly across ~80% of the scene (not compressed into 34%)
+  const tlFollow = evaluateGeoMapTimeline(0.5, 101, 0, true, false, undefined, true);
+  expect(tlFollow.routeProgressAt(0)).toBeGreaterThan(0.45);
+  expect(tlFollow.routeProgressAt(0)).toBeLessThan(0.85);
+});
+
+test("world-atlas country features get 100% unique index-prefixed React keys (prevents globe DOM orphaning)", () => {
+  const topo = JSON.parse(readFileSync("node_modules/world-atlas/countries-50m.json", "utf8"));
+  const geoms = topo.objects.countries.geometries as Array<{ id?: string | number }>;
+  const keys = geoms.map((g, idx) => `${idx}-${String(g.id ?? "x")}`);
+  expect(new Set(keys).size).toBe(geoms.length);
+});
+
+test("maritime ocean routing keeps ship routes in open water and never cuts across continents", () => {
+  // Every canonical sea-lane node and edge must stay over water
+  for (const [id, [lon, lat]] of Object.entries(MARITIME_NODES)) {
+    expect(isPointOnLand(lon, lat), `MARITIME_NODES.${id} should be over water`).toBe(false);
+  }
+  for (const [u, v] of MARITIME_EDGES) {
+    expect(segmentCrossesLand(MARITIME_NODES[u]!, MARITIME_NODES[v]!), `edge ${u} -> ${v} crosses land`).toBe(false);
+  }
+
+  // A sparse ship route cutting across Africa & South America automatically detours over open oceans
+  const sparse: [number, number][] = [
+    [102.25, 2.19],   // Malacca
+    [18.42, -33.92],  // Cape of Good Hope
+    [-5.98, 37.39],   // Seville
+    [-70.9, -53.2],   // Strait of Magellan
+    [125.07, 9.91],   // Limasawa / Philippines
+  ];
+  const oceanRoute = routeShipOverOcean(sparse);
+  expect(oceanRoute.length).toBeGreaterThan(sparse.length);
+  // None of the interior sea-lane legs between ocean nodes cross continental land
+  for (let i = 1; i + 1 < oceanRoute.length - 1; i++) {
+    expect(segmentCrossesLand(oceanRoute[i]!, oceanRoute[i + 1]!), `ocean leg ${i} crosses land`).toBe(false);
+  }
+
+  // Non-ship routes (e.g. plane) remain direct great-circle arcs
+  const planeSpec = GeoMapSpecSchema.parse({
+    to: { lat: 37.39, lon: -5.98, zoom: 2 },
+    routes: [{ waypoints: [[18.42, -33.92], [-5.98, 37.39]], marker: "plane" }],
+  });
+  expect(normalizeGeoRoutes(planeSpec)[0]!.waypoints).toHaveLength(2);
 });

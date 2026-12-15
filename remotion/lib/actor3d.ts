@@ -3972,11 +3972,11 @@ export type Build = NonNullable<CharacterSpec["build"]>;
 export type BodyProportions = { height: number; torsoW: number; headScale: number; eyeSpacing: number };
 
 const BUILDS: Record<Build, BodyProportions> = {
-  slim: { height: 1.0, torsoW: 0.76, headScale: 1.0, eyeSpacing: 0.16 },
-  average: { height: 1.0, torsoW: 0.88, headScale: 1.0, eyeSpacing: 0.16 },
-  stocky: { height: 0.96, torsoW: 1.04, headScale: 1.02, eyeSpacing: 0.17 },
-  tall: { height: 1.1, torsoW: 0.84, headScale: 0.98, eyeSpacing: 0.16 },
-  short: { height: 0.88, torsoW: 0.9, headScale: 1.04, eyeSpacing: 0.15 },
+  slim: { height: 1.0, torsoW: 0.76, headScale: 0.78, eyeSpacing: 0.16 },
+  average: { height: 1.0, torsoW: 0.88, headScale: 0.78, eyeSpacing: 0.16 },
+  stocky: { height: 0.96, torsoW: 1.04, headScale: 0.80, eyeSpacing: 0.17 },
+  tall: { height: 1.1, torsoW: 0.84, headScale: 0.76, eyeSpacing: 0.16 },
+  short: { height: 0.88, torsoW: 0.9, headScale: 0.81, eyeSpacing: 0.15 },
 };
 
 /** Body proportions for a build; with no build, average plus deterministic per-key jitter. */

@@ -15,6 +15,7 @@ import { Environment3D } from "./Environments";
 import { Props3D } from "./Props3D";
 import { SetPieces } from "./SetPieces";
 import { extractSolidSetPieceBoxes } from "../lib/animal3d";
+import { getVehicleScale } from "../lib/vehicleScale";
 import { Animals3D } from "./Animals3D";
 import { Vfx3D } from "./Vfx3D";
 import { Practicals } from "./Practicals";
@@ -262,9 +263,20 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const emphasisPulse = staticMode ? 0 : emphasisPunch(sceneFrame, emphasisFrames);
   const listenerEmphasisPulse = staticMode ? 0 : emphasisPunch(Math.max(0, sceneFrame - 4), emphasisFrames);
 
+  const monumentalRadius = useMemo(
+    () =>
+      (scene3d.props ?? []).reduce((maxR, p) => {
+        const spec = getVehicleScale(p.type, scene3d.era);
+        if (!spec) return maxR;
+        return Math.max(maxR, spec.boundingRadius * (p.scale ?? 1));
+      }, 0),
+    [scene3d.props, scene3d.era],
+  );
+  const cameraFar = monumentalRadius >= 5 ? Math.max(180, monumentalRadius * 14) : 120;
+
   return (
     <div style={{ position: "absolute", inset: 0, filter: stageFilter }}>
-      <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov }}>
+      <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: pose.pos, fov: pose.fov, far: cameraFar }}>
         <RenderStyleProvider
           value={{
             ...renderStyle,
@@ -306,6 +318,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           envPalette={scene3d.envPalette}
           aerialInfrastructure={hasAerialShot}
           isShowcaseShot={isShowcaseShot}
+          monumentalRadius={monumentalRadius}
           focusPoint={pose.lookAt}
           frame={gFrame}
         />

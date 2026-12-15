@@ -6,6 +6,7 @@ import type {
   Scene3dSpec,
   WaterModuleSpec,
 } from "../../src/script/scriptJson.js";
+import { getVehicleScale } from "./vehicleScale.ts";
 
 export type WaterLayoutKind = NonNullable<WaterModuleSpec["layout"]>;
 
@@ -111,17 +112,29 @@ export type DeckSupport = {
   halfD: number;
   rotY: number;
   deckY: number;
+  /** Optional sloped ramp axis in local deck coordinates ("x" = -halfW..+halfW, "z" = -halfD..+halfD). */
+  slopeAxis?: "x" | "z";
+  /** Elevation at the negative end of `slopeAxis` (local -halfW or -halfD). */
+  deckYStart?: number;
+  /** Elevation at the positive end of `slopeAxis` (local +halfW or +halfD). */
+  deckYEnd?: number;
   kind: string;
 };
 
-/** Conservative walkable deck footprint `[halfW, halfD, deckY]` at scale 1 for vessels and islands. */
-const DECK_SPECS: Record<string, readonly [number, number, number]> = {
-  ship: [1.85, 0.9, 0.96],
-  warship: [2.2, 0.95, 0.95],
-  boat: [1.1, 0.55, 0.45],
-  "fishing-boat": [1.25, 0.55, 0.35],
-  "wooden-skiff": [1.0, 0.48, 0.32],
+/** Conservative walkable deck footprint `[halfW, halfD, deckY]` at scale 1 for non-vehicle terrain supports (islands). */
+const TERRAIN_DECK_SPECS: Record<string, readonly [number, number, number]> = {
   island: [2.1, 2.1, 0.7],
+};
+
+/** Interior cockpit/deck floor fraction per `boat-hull` hullStyle (matches `remotion/lib/geo/hull.ts`). */
+const BOAT_HULL_FLOOR_FRAC: Record<string, number> = {
+  skiff: 0.333,
+  dugout: 0.28,
+  sampan: 0.321,
+  galleon: 0.492,
+  junk: 0.54,
+  cargo: 0.88,
+  warship: 0.88,
 };
 
 export type WorldZones = {
@@ -138,7 +151,7 @@ export type WorldZones = {
 };
 
 /** Compute the active spatial zones (water, land, walls, decks) for a 3D scene. */
-export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" | "water" | "envPalette" | "props" | "setPieces">): WorldZones {
+export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" | "water" | "envPalette" | "props" | "setPieces"> & { era?: Scene3dSpec["era"] }): WorldZones {
   const enc = scene3d.enclosure?.type;
   const isRoom = enc === "room" || enc === "prison" || (scene3d.enclosure === undefined && Boolean(scene3d.envPalette?.wallColor));
   const isFluid = enc === "fluid";
@@ -176,25 +189,60 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
 
   const decks: DeckSupport[] = [];
   for (const p of scene3d.props ?? []) {
-    const spec = DECK_SPECS[p.type];
-    if (!spec) continue;
+    const vSpec = getVehicleScale(p.type, scene3d.era);
+    const tSpec = TERRAIN_DECK_SPECS[p.type];
+    const halfW = vSpec && vSpec.deckHalfX > 0 ? vSpec.deckHalfX : tSpec ? tSpec[0] : 0;
+    const halfD = vSpec && vSpec.deckHalfZ > 0 ? vSpec.deckHalfZ : tSpec ? tSpec[1] : 0;
+    const deckH = vSpec && vSpec.deckHalfX > 0 ? vSpec.deckY : tSpec ? tSpec[2] : 0;
+    if (halfW <= 0 || halfD <= 0) continue;
     const sc = p.scale ?? 1;
     const baseY = p.y ?? (p.type === "island" ? 0 : waterY);
     decks.push({
       x: p.x,
       z: p.z,
-      halfW: spec[0] * sc,
-      halfD: spec[1] * sc,
+      halfW: halfW * sc,
+      halfD: halfD * sc,
       rotY: p.rotY ?? 0,
-      deckY: baseY + spec[2] * sc,
+      deckY: baseY + deckH * sc,
       kind: p.type,
     });
+    // Register sloped walkable boarding gangplank when boarding === "gangplank" on ship/warship
+    if ((p.type === "ship" || p.type === "warship") && p.boarding === "gangplank" && vSpec) {
+      const sideSign = p.boardingSide === "port" ? -1 : 1;
+      const run = Math.max(2.6, vSpec.deckY * 1.65) * sc;
+      const hullEdge = vSpec.width * 0.45 * sc;
+      const localX = (p.type === "warship" ? -4.2 : 0.2) * sc;
+      const localZ = sideSign * (hullEdge + run * 0.5);
+      const rot = p.rotY ?? 0;
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
+      const gx = p.x + localX * cosR + localZ * sinR;
+      const gz = p.z - localX * sinR + localZ * cosR;
+      const topY = baseY + deckH * sc;
+      const shoreY = Math.max(0, baseY);
+      decks.push({
+        x: gx,
+        z: gz,
+        halfW: 0.52 * sc,
+        halfD: run * 0.5,
+        rotY: rot,
+        deckY: (topY + shoreY) * 0.5,
+        slopeAxis: "z",
+        // On starboard (+Z), -halfD touches hull (topY) and +halfD touches shore (shoreY); mirrored on port (-Z)
+        deckYStart: sideSign > 0 ? topY : shoreY,
+        deckYEnd: sideSign > 0 ? shoreY : topY,
+        kind: `${p.type}-gangplank`,
+      });
+    }
   }
 
-  const DECK_SET_PIECE_RE = /(deck|pier|dock|platform|bridge|barge|raft|hull|ship|boat|destroyer|carrier|island|isle|jetty|wharf|gangplank)/i;
+  const DECK_SET_PIECE_RE = /(deck|pier|dock|platform|bridge|barge|raft|hull|ship|boat|destroyer|carrier|island|isle|jetty|wharf|gangplank|boarding)/i;
+  const GANGPLANK_RE = /(gangplank|boarding)/i;
   for (const sp of scene3d.setPieces ?? []) {
-    if (!DECK_SET_PIECE_RE.test(sp.name ?? "")) continue;
+    const hasBoatHullPart = (sp.parts ?? []).some(pt => pt.shape === "boat-hull");
+    if (!hasBoatHullPart && !DECK_SET_PIECE_RE.test(sp.name ?? "")) continue;
     const sc = sp.scale ?? 1;
+    const isGangplankSetPiece = GANGPLANK_RE.test(sp.name ?? "");
     let maxHalfW = 0;
     let maxHalfD = 0;
     let topY = -Infinity;
@@ -202,8 +250,17 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
       const w = (pt.size?.[0] ?? 0) * sc;
       const h = (pt.size?.[1] ?? 0) * sc;
       const d = (pt.size?.[2] ?? 0) * sc;
-      // Only treat wide horizontal deck/platform slabs as walkable decks (not tall superstructures/cabins)
-      if (w < 1.5 || d < 1.5 || h > 1.35) continue;
+      if (pt.shape === "boat-hull") {
+        const floorFrac = BOAT_HULL_FLOOR_FRAC[pt.hullStyle ?? "skiff"] ?? 0.333;
+        const cockpitY = sp.pos[1] + (pt.pos?.[1] ?? 0) * sc + h * floorFrac;
+        maxHalfW = Math.max(maxHalfW, Math.abs(pt.pos?.[0] ?? 0) * sc + w * 0.42);
+        maxHalfD = Math.max(maxHalfD, Math.abs(pt.pos?.[2] ?? 0) * sc + d * 0.42);
+        topY = Math.max(topY, cockpitY);
+        continue;
+      }
+      // Allow narrower gangplank ramps (width/depth >= 0.55u), otherwise require wide horizontal deck slabs
+      const minSpan = isGangplankSetPiece ? 0.55 : 1.5;
+      if (w < minSpan || d < minSpan || h > 1.35) continue;
       const partTop = sp.pos[1] + (pt.pos?.[1] ?? 0) * sc + h / 2;
       if (partTop >= -0.15 && partTop <= 1.35) {
         maxHalfW = Math.max(maxHalfW, Math.abs(pt.pos?.[0] ?? 0) * sc + w / 2);
@@ -218,8 +275,8 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
         halfW: maxHalfW,
         halfD: maxHalfD,
         rotY: sp.rotY ?? 0,
-        deckY: Math.max(0, topY),
-        kind: sp.name ?? "deck",
+        deckY: hasBoatHullPart ? topY : Math.max(0, topY),
+        kind: sp.name ?? (hasBoatHullPart ? "boat-hull" : "deck"),
       });
     }
   }
@@ -248,7 +305,14 @@ export function deckSupportAt(zones: Pick<WorldZones, "decks">, x: number, z: nu
     const lx = rx * Math.cos(a) + rz * Math.sin(a);
     const lz = -rx * Math.sin(a) + rz * Math.cos(a);
     if (Math.abs(lx) <= d.halfW && Math.abs(lz) <= d.halfD) {
-      top = top === undefined ? d.deckY : Math.max(top, d.deckY);
+      let y = d.deckY;
+      if (d.slopeAxis && d.deckYStart !== undefined && d.deckYEnd !== undefined) {
+        const span = d.slopeAxis === "x" ? d.halfW : d.halfD;
+        const coord = d.slopeAxis === "x" ? lx : lz;
+        const t = span > 1e-5 ? Math.max(0, Math.min(1, (coord + span) / (2 * span))) : 0.5;
+        y = d.deckYStart + (d.deckYEnd - d.deckYStart) * t;
+      }
+      top = top === undefined ? y : Math.max(top, y);
     }
   }
   return top;

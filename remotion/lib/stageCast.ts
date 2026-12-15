@@ -5,6 +5,7 @@ import { DRESSING_FOOTPRINT, layoutDressing, WALL_DRESSING } from "./dressing.ts
 import { collectSceneObstacles, resolveCharacterObstacles } from "./obstacles3d.ts";
 import { meetPartners, reactToPartners } from "./storyActions.ts";
 import { deckHeightAt, propDomain, snapWallDressingPos, worldZonesFor } from "./worldPlacement.ts";
+import { resolveFlagCollisions } from "./flagClearance.ts";
 
 /**
  * The scene with its dressing laid out physically, seated characters carried with moved furniture
@@ -37,6 +38,10 @@ export function withResolvedDressing(scene3d: Scene3dSpec, characters: PlannedCh
     return p;
   });
 
+  // 1b. Deterministically nudge any flag props that clip into ship sails/masts, tall props/setPieces, or characters.
+  const clearProps = resolveFlagCollisions(groundedProps, base.scene3d.setPieces, base.characters, zones, base.scene3d.era);
+  if (clearProps !== groundedProps) propsChanged = true;
+
   // 2. Snap indoor wall-mounted dressing flush to room wall planes so frames never float.
   let dressingChanged = false;
   const groundedDressing = base.scene3d.dressing?.map(d => {
@@ -53,7 +58,7 @@ export function withResolvedDressing(scene3d: Scene3dSpec, characters: PlannedCh
     propsChanged || dressingChanged
       ? {
           ...base.scene3d,
-          ...(propsChanged ? { props: groundedProps } : {}),
+          ...(propsChanged ? { props: clearProps } : {}),
           ...(dressingChanged && groundedDressing ? { dressing: groundedDressing } : {}),
         }
       : base.scene3d;

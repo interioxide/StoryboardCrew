@@ -241,6 +241,7 @@ const SHOT_ADJUST: Record<NonNullable<Scene3dSpec["shot"]>, { distScale: number;
   CU: { distScale: 0.74, fovDelta: -6 },
   MS: { distScale: 0.9, fovDelta: -2 },
   WIDE: { distScale: 1.18, fovDelta: 4 },
+  ESTAB: { distScale: 1.65, fovDelta: 6 },
 };
 
 /** Shot sizing when framing characters: `size` world units fill `frac` of the frame height. */
@@ -1062,6 +1063,7 @@ export type ActiveShot = {
   camera: Scene3dSpec["camera"];
   flyTo?: [number, number];
   shot?: Scene3dSpec["shot"];
+  frameScale?: Scene3dSpec["frameScale"];
   followTarget?: string;
   focusSetPiece?: string;
   /** Index into `dressing` of the item framed (prop-ecu, object-dive). */
@@ -1154,13 +1156,14 @@ export function setPieceFocus(
  * The shot in effect at scene progress `pct`: the opening `camera` until the first cut, then each of
  * `shots` (sorted by atPct; atWord is resolved to atPct by the render plan, unresolved counts as 0).
  */
-export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">, pct: number): ActiveShot {
+export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "frameScale" | "followTarget" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">, pct: number): ActiveShot {
   const cuts = [...(scene3d.shots ?? [])].map(s => ({ ...s, atPct: s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct);
   const segs: ActiveShot[] = [
-    { camera: scene3d.camera, shot: scene3d.shot, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}), pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
+    { camera: scene3d.camera, shot: scene3d.shot, frameScale: scene3d.frameScale, followTarget: scene3d.followTarget, focusSetPiece: scene3d.focusSetPiece, ...(scene3d.focusDressing !== undefined ? { focusDressing: scene3d.focusDressing } : {}), pushSpeed: scene3d.pushSpeed, ...(scene3d.flyTo ? { flyTo: scene3d.flyTo } : {}), index: 0, startPct: 0, endPct: cuts[0]?.atPct ?? 1 },
     ...cuts.map((c, i) => ({
       camera: c.camera,
       shot: c.shot,
+      frameScale: c.frameScale ?? scene3d.frameScale,
       followTarget: c.followTarget ?? scene3d.followTarget,
       // A cut that names its own object frames only that; otherwise it inherits the scene's.
       ...(c.focusSetPiece !== undefined || c.focusDressing !== undefined
@@ -1181,7 +1184,7 @@ export function activeShot(scene3d: Pick<Scene3dSpec, "camera" | "shot" | "follo
 
 /** Returns the shot immediately preceding `activeIndex` (used for smooth virtual-drone swoops). */
 export function previousShot(
-  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "followTarget" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">,
+  scene3d: Pick<Scene3dSpec, "camera" | "shot" | "frameScale" | "followTarget" | "focusSetPiece" | "focusDressing" | "shots" | "pushSpeed" | "flyTo">,
   activeIndex: number,
 ): ActiveShot | undefined {
   if (activeIndex <= 0) return undefined;

@@ -9,6 +9,7 @@ import {
   getChamferedCylinderGeometry,
 } from "../lib/geo/chamfer";
 import { getLathePresetGeometry } from "../lib/geo/latheProfiles";
+import { getBoatHullGeometry } from "../lib/geo/hull";
 import { computeTabletopSetPieceLifts } from "../lib/setPieceGround";
 import { getOrganicMeshGeometry } from "../lib/geo/organic";
 import { scaleBoxUvs } from "../lib/geo/uv";
@@ -430,8 +431,17 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
       const curve = new THREE.CatmullRomCurve3(part.points3d.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
       return new THREE.TubeGeometry(curve, 24, Math.max(0.02, w / 2), 10, false);
     }
+    if (part.shape === "boat-hull") {
+      return getBoatHullGeometry({
+        style: part.hullStyle ?? "skiff",
+        length: w,
+        height: h,
+        beam: d,
+        hollow: part.hollow,
+      });
+    }
     return null;
-  }, [part.shape, part.organicPreset, part.lathePreset, part.pos, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps, shadingMode, useWorldUv]);
+  }, [part.shape, part.organicPreset, part.lathePreset, part.hullStyle, part.hollow, part.pos, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps, shadingMode, useWorldUv]);
 
   const anim = evaluateSetPiecePartAnimate(part, pct, tSec);
 
@@ -556,7 +566,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         </mesh>
       )}
 
-      {(part.shape === "rounded-box" || part.shape === "wedge" || part.shape === "gable-roof" || part.shape === "hip-roof" || part.shape === "curved-roof" || part.shape === "stairs" || part.shape === "prism" || part.shape === "extrude-path" || part.shape === "lathe" || part.shape === "tube") && customGeo && (
+      {(part.shape === "rounded-box" || part.shape === "wedge" || part.shape === "gable-roof" || part.shape === "hip-roof" || part.shape === "curved-roof" || part.shape === "stairs" || part.shape === "prism" || part.shape === "extrude-path" || part.shape === "lathe" || part.shape === "tube" || part.shape === "boat-hull") && customGeo && (
         <mesh geometry={customGeo} castShadow={!isTransparent} receiveShadow>
           {renderMaterial()}
         </mesh>

@@ -139,4 +139,28 @@ describe("worldPlacement — spatial zones, domains, and validation", () => {
     const roomRes = withResolvedDressing(roomScene, []);
     expect(roomRes.scene3d.dressing![0]!.pos[2]).toBeCloseTo(ROOM_WALL_BOUNDS.backZ + 0.06, 4);
   });
+
+  test("interpolates sloped ship gangplanks and grounds hollow boat-hull cockpits", () => {
+    const boardingScene = baseScene({
+      water: { layout: "full", waveAmp: 0.05 },
+      props: [{ type: "ship", x: 0, y: 0, z: 0, scale: 1, boarding: "gangplank", boardingSide: "starboard" }],
+      setPieces: [
+        {
+          name: "visayan_boloto",
+          pos: [4, -0.55, 0],
+          parts: [{ shape: "boat-hull", hullStyle: "dugout", size: [3.0, 0.45, 0.72], pos: [0, 0, 0], color: "#7A5033" }],
+        },
+      ] as never,
+    });
+    const zones = worldZonesFor(boardingScene);
+    const yNearHull = deckHeightAt(zones, 0.2, 2.7);
+    const yMidRamp = deckHeightAt(zones, 0.2, 4.6);
+    const yNearShore = deckHeightAt(zones, 0.2, 6.4);
+    expect(yNearHull).toBeGreaterThan(yMidRamp);
+    expect(yMidRamp).toBeGreaterThan(yNearShore);
+    expect(yNearShore).toBeLessThan(0.25);
+
+    const paddler = { role: "citizen", prop: "none", position: "center", action: "row", expression: "neutral", x: 4, z: 0 } as CharacterSpec;
+    expect(validateWorldPlacement("s11", boardingScene, [paddler]).errors).toEqual([]);
+  });
 });

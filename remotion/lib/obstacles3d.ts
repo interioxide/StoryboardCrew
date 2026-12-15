@@ -1,4 +1,5 @@
 import type { DressingItemSpec, Prop3dSpec, Scene3dSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
+import { VEHICLE_SCALE_TABLE } from "./vehicleScale.ts";
 
 /** Oriented 2D bounding box in the XZ ground plane. */
 export interface ObstacleOBB {
@@ -18,10 +19,10 @@ export interface ObstacleOBB {
  * Props absent from this map (e.g. sky vehicles, flags, flat islands/paddies, bridges) are non-blocking.
  */
 export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number, number, number]>> = {
-  jeepney: [4.8, 2.2, 1.85],
-  bus: [5.4, 2.6, 2.0],
-  train: [6.4, 2.8, 2.1],
-  tank: [3.8, 1.9, 2.3],
+  jeepney: [VEHICLE_SCALE_TABLE.jeepney.length, VEHICLE_SCALE_TABLE.jeepney.height, VEHICLE_SCALE_TABLE.jeepney.width],
+  bus: [VEHICLE_SCALE_TABLE.bus.length, VEHICLE_SCALE_TABLE.bus.height, VEHICLE_SCALE_TABLE.bus.width],
+  train: [VEHICLE_SCALE_TABLE.train.length, VEHICLE_SCALE_TABLE.train.height, VEHICLE_SCALE_TABLE.train.width],
+  tank: [VEHICLE_SCALE_TABLE.tank.length, VEHICLE_SCALE_TABLE.tank.height, VEHICLE_SCALE_TABLE.tank.width],
   desk: [1.7, 0.9, 0.9],
   tree: [0.9, 3.0, 0.9],
   house: [3.2, 2.8, 2.8],
@@ -38,10 +39,10 @@ export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number
   "cash-stack": [1.0, 0.7, 0.7],
   "server-rack": [1.1, 2.2, 0.95],
   microchip: [2.2, 2.6, 0.4],
-  ship: [4.6, 2.6, 2.0],
-  "fishing-boat": [3.2, 1.4, 1.4],
-  "wooden-skiff": [2.8, 1.0, 1.2],
-  warship: [5.4, 2.8, 2.1],
+  ship: [VEHICLE_SCALE_TABLE["ship-historic"].length, VEHICLE_SCALE_TABLE["ship-historic"].height, VEHICLE_SCALE_TABLE["ship-historic"].width],
+  "fishing-boat": [VEHICLE_SCALE_TABLE["fishing-boat"].length, VEHICLE_SCALE_TABLE["fishing-boat"].height, VEHICLE_SCALE_TABLE["fishing-boat"].width],
+  "wooden-skiff": [VEHICLE_SCALE_TABLE["wooden-skiff"].length, VEHICLE_SCALE_TABLE["wooden-skiff"].height, VEHICLE_SCALE_TABLE["wooden-skiff"].width],
+  warship: [VEHICLE_SCALE_TABLE.warship.length, VEHICLE_SCALE_TABLE.warship.height, VEHICLE_SCALE_TABLE.warship.width],
   trophy: [0.8, 1.2, 0.8],
   "port-crane": [2.6, 5.0, 2.4],
 };
@@ -71,6 +72,8 @@ export function collectSceneObstacles(
 
   // 1. Built-in 3D props
   for (const prop of scene.props ?? []) {
+    // Walkable/boardable watercraft hold characters on their deck or inside their cockpit — never push sailors off.
+    if (prop.type === "ship" || prop.type === "warship" || prop.type === "fishing-boat" || prop.type === "wooden-skiff") continue;
     const fp = PROP_FOOTPRINT[prop.type];
     if (!fp) continue;
     const sc = prop.scale ?? 1;

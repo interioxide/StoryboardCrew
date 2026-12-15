@@ -26,6 +26,7 @@ import {
   placeNonOverlappingLabel,
   resolveCountryHighlight,
   sampleMultiWaypointRoute,
+  shouldFollowRoute,
   type PlannedGeoMapTiming,
   type ResolvedCountryHighlight,
   type ScreenBox,
@@ -67,7 +68,7 @@ const INSET_PROJECTION = geoEquirectangular()
   .translate([INSET_BASE_W / 2, INSET_BASE_H / 2 + 4]);
 const INSET_PATH_GEN = geoPath(INSET_PROJECTION);
 const WORLD_INSET_FEATURES = WORLD_COUNTRIES_50M.map((f, idx) => ({
-  key: String(f.id ?? idx),
+  key: `${idx}-${String(f.id ?? "x")}`,
   id: f.id,
   name: f.properties?.name,
   d: INSET_PATH_GEN(f) ?? "",
@@ -261,7 +262,7 @@ export const GeoMap: React.FC<GeoMapProps> = ({
   const { fps, width, height } = useVideoConfig();
   const progress = staticMode || durationFrames <= 1 ? 1 : frame / (durationFrames - 1);
   const viewport = { width, height };
-  const cam = interpolateMapCamera(spec, progress, staticMode, viewport, joinFrom);
+  const followRoute = !staticMode && shouldFollowRoute(spec, viewport);
   const timeline = evaluateGeoMapTimeline(
     progress,
     durationFrames,
@@ -269,7 +270,9 @@ export const GeoMap: React.FC<GeoMapProps> = ({
     Boolean(spec.from || joinFrom),
     staticMode,
     timing,
+    followRoute,
   );
+  const cam = interpolateMapCamera(spec, progress, staticMode, viewport, joinFrom, timeline.routeProgressAt(0));
   const theme = GEO_MAP_THEMES[spec.theme ?? "vice-twilight"];
   const safeId = sceneId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const isWide = width > height;
@@ -311,7 +314,7 @@ export const GeoMap: React.FC<GeoMapProps> = ({
     const f = countries[idx]!;
     const d = pathGen(f);
     if (!d) continue;
-    const key = String(f.id ?? idx);
+    const key = `${idx}-${String(f.id ?? "x")}`;
     const hl = resolveCountryHighlight(f.properties?.name, f.id, spec, theme);
     if (hl) {
       const centroid = pathGen.centroid(f);
@@ -421,12 +424,12 @@ export const GeoMap: React.FC<GeoMapProps> = ({
     [normalizedRoutes],
   );
   const builtRoutes = normalizedRoutes.map((route, idx) => {
-    const pts = (sampledRoutes[idx] ?? []).filter(
-      pt => !isGlobe || isGeoPointVisibleOnGlobe(pt[0], pt[1], cam.lon, cam.lat),
-    );
-    const projected = pts
-      .map(pt => projection(pt))
-      .filter((xy): xy is [number, number] => Boolean(xy && Number.isFinite(xy[0]) && Number.isFinite(xy[1])));
+    // Preserve full-route index alignment by mapping back-hemisphere globe points to null (lifting pen with M)
+    const projected: ([number, number] | null)[] = (sampledRoutes[idx] ?? []).map(pt => {
+      if (isGlobe && !isGeoPointVisibleOnGlobe(pt[0], pt[1], cam.lon, cam.lat)) return null;
+      const xy = projection(pt);
+      return xy && Number.isFinite(xy[0]) && Number.isFinite(xy[1]) ? xy : null;
+    });
     const geom = buildProjectedRoute(projected, timeline.routeProgressAt(idx), width);
     const effectiveLabel =
       route.label ?? (route.showDistance ? formatDistanceKm(computeRouteDistanceKm(route.waypoints)) : undefined);
@@ -547,11 +550,11 @@ export const GeoMap: React.FC<GeoMapProps> = ({
           <rect x={0} y={0} width={width} height={height} fill={`url(#${safeId}-finegrid)`} />
         )}
 
-        {/* Tactile landmass drop shadow + coastal outer glow (fast 2-pass SVG) */}
+        {/* Tactile landmass drop shadow + coastal outer glow (compound single-path SVG passes — zero per-country DOM churn) */}
         <g transform="translate(5, 7)" opacity={0.9}>
-          {basePaths.map(p => (
-            <path key={`sh-${p.key}`} d={p.d} fill={theme.landShadow} />
-          ))}
+          {basePaths.length > 0 && (
+            <path d={basePaths.map(p => p.d).join(" ")} fill={theme.landShadow} />
+          )}
           {highlightedCountries.map(p => (
             <path key={`sh-hl-${p.key}`} d={p.d} fill={theme.landShadow} />
           ))}
@@ -559,16 +562,15 @@ export const GeoMap: React.FC<GeoMapProps> = ({
 
         {/* Base world landmasses with subtle coastline halo */}
         <g>
-          {basePaths.map(p => (
+          {basePaths.length > 0 && (
             <path
-              key={`cg-${p.key}`}
-              d={p.d}
+              d={basePaths.map(p => p.d).join(" ")}
               fill="none"
               stroke={theme.coastGlow}
               strokeWidth={6}
               strokeLinejoin="round"
             />
-          ))}
+          )}
           {basePaths.map(p => (
             <path
               key={p.key}

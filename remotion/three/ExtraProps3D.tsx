@@ -4,6 +4,7 @@ import type { Prop3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
 import { Inked } from "./Inked";
 import { SurfaceMaterial } from "./materials";
+import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
 import { Car } from "./dressing/outdoor";
 
 const DARK = "#1E293B";
@@ -48,22 +49,6 @@ function makeSweptWingGeo(span: number, rootChord: number, tipChord: number, swe
   return geo;
 }
 
-/** Pointed naval destroyer hull extruded vertically. */
-function makeWarshipHullGeo(len: number, beam: number, height: number): THREE.ExtrudeGeometry {
-  const hl = len / 2;
-  const hb = beam / 2;
-  const s = new THREE.Shape();
-  s.moveTo(-hl, -hb * 0.72);
-  s.lineTo(hl * 0.28, -hb);
-  s.lineTo(hl, 0);
-  s.lineTo(hl * 0.28, hb);
-  s.lineTo(-hl, hb * 0.72);
-  s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth: height, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
-
 /** Sculpted Air/Space, Land Transport, History/Landmarks, and Military 3D props. */
 export const ExtraProp3D: React.FC<{
   prop: Prop3dSpec;
@@ -74,14 +59,13 @@ export const ExtraProp3D: React.FC<{
   const airlinerWingGeo = useMemo(() => (prop.type === "airplane" ? makeSweptWingGeo(4.4, 0.95, 0.36, 1.05, 0.08) : null), [prop.type]);
   const airlinerTailGeo = useMemo(() => (prop.type === "airplane" ? makeSweptWingGeo(1.6, 0.52, 0.22, 0.38, 0.06) : null), [prop.type]);
   const fighterWingGeo = useMemo(() => (prop.type === "fighter-jet" ? makeSweptWingGeo(3.2, 1.8, 0.28, 1.35, 0.06) : null), [prop.type]);
-  const warshipHullGeo = useMemo(() => (prop.type === "warship" ? makeWarshipHullGeo(4.8, 1.08, 0.62) : null), [prop.type]);
 
   /* ─────────────────────────── AIR & SPACE ─────────────────────────── */
   if (prop.type === "airplane" && airlinerWingGeo && airlinerTailGeo) {
     const bodyCol = c ?? "#F8FAFC";
     const livery = "#2563EB";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.airplane.renderScale}>
         {/* Sculpted cylindrical fuselage + rounded aerodynamic radome nose + tapered tailcone (facing +X) */}
         <Inked thickness={0.028}>
           <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
@@ -146,7 +130,7 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "helicopter") {
     const rotorSpin = tSec * 22;
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.helicopter.renderScale}>
         {/* Rounded cockpit cabin */}
         <mesh position={[0.35, 0.48, 0]} scale={[1.35, 0.92, 0.92]} castShadow>
           <sphereGeometry args={[0.65, 16, 12]} />
@@ -213,7 +197,7 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "train") {
     const trainGeo = getBulletTrainGeo();
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.train.renderScale}>
         {/* Sleek aerodynamic bullet-nose high-speed railcar (KTX / Shinkansen silhouette) */}
         <Inked thickness={0.032}>
           <mesh geometry={trainGeo} castShadow receiveShadow>
@@ -262,7 +246,7 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "bus") {
     const busCol = c ?? "#F59E0B";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.bus.renderScale}>
         {/* Main sculpted coach body + beveled roof cap + lower chrome trim */}
         <InkBox size={[4.3, 1.56, 1.5]} position={[0, 1.08, 0]} color={busCol} />
         <InkBox size={[4.1, 0.18, 1.38]} position={[0, 1.92, 0]} color="#F8FAFC" />
@@ -307,7 +291,7 @@ export const ExtraProp3D: React.FC<{
     const chrome = "#E2E8F0";
     const stainless = "#CBD5E1";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.jeepney.renderScale}>
         {/* Undercarriage chassis + rear mudflaps */}
         <InkBox size={[4.3, 0.16, 1.44]} position={[0.15, 0.44, 0]} color="#1E293B" />
         {([-0.74, 0.74] as const).map((mz, i) => (
@@ -629,7 +613,7 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "tank") {
     const olive = c ?? "#4D5D3B";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.tank.renderScale}>
         {/* Armored caterpillar tracks */}
         {[-0.78, 0.78].map((tz, i) => (
           <InkBox key={i} size={[2.95, 0.56, 0.42]} position={[0, 0.28, tz]} color="#1F2937" />
@@ -649,7 +633,7 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "fighter-jet" && fighterWingGeo) {
     const grey = c ?? "#64748B";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE["fighter-jet"].renderScale}>
         {/* Sleek supersonic fuselage + sharp nosecone */}
         <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.24, 0.28, 3.0, 12]} />
@@ -676,30 +660,6 @@ export const ExtraProp3D: React.FC<{
         <mesh position={[-1.72, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
           <coneGeometry args={[0.18, 0.56, 10]} />
           <meshBasicMaterial color="#F97316" />
-        </mesh>
-      </group>
-    );
-  }
-
-  if (prop.type === "warship" && warshipHullGeo) {
-    const naval = c ?? "#64748B";
-    return (
-      <group>
-        <mesh geometry={warshipHullGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
-          <SurfaceMaterial kind="metal" color={naval} roughness={0.5} />
-        </mesh>
-        {/* Tiered naval bridge & radar mast */}
-        <InkBox size={[1.45, 0.72, 0.76]} position={[-0.25, 0.96, 0]} color="#94A3B8" />
-        <InkBox size={[0.85, 0.52, 0.62]} position={[-0.15, 1.56, 0]} color="#CBD5E1" />
-        <mesh position={[-0.15, 2.25, 0]}>
-          <cylinderGeometry args={[0.04, 0.07, 0.95, 8]} />
-          <SurfaceMaterial kind="metal" color="#475569" />
-        </mesh>
-        {/* Forward naval deck gun turret */}
-        <InkBox size={[0.52, 0.32, 0.44]} position={[1.18, 0.78, 0]} color="#475569" />
-        <mesh position={[1.65, 0.84, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.04, 0.05, 0.72, 8]} />
-          <SurfaceMaterial kind="plastic" color={DARK} roughness={0.78} />
         </mesh>
       </group>
     );
@@ -788,26 +748,6 @@ export const ExtraProp3D: React.FC<{
             <InkBox size={[0.55, 0.55, 1.76]} position={[0.9, -0.1, 0]} rotation={[0, 0, -0.45]} color="#9E8C73" />
           </group>
         ))}
-      </group>
-    );
-  }
-
-  if (prop.type === "wooden-skiff") {
-    const wood = c ?? "#7A5230";
-    return (
-      <group>
-        {/* Clinker-built medieval wooden hull */}
-        <InkBox size={[2.6, 0.36, 0.95]} position={[0, 0.2, 0]} color={wood} />
-        <InkBox size={[0.55, 0.36, 0.65]} position={[1.45, 0.24, 0]} rotation={[0, 0, 0.25]} color="#684324" />
-        <InkBox size={[0.55, 0.36, 0.65]} position={[-1.45, 0.24, 0]} rotation={[0, 0, -0.25]} color="#684324" />
-        {/* Wooden rowing benches */}
-        <InkBox size={[0.26, 0.08, 0.88]} position={[-0.45, 0.42, 0]} color="#9C6B3F" />
-        <InkBox size={[0.26, 0.08, 0.88]} position={[0.45, 0.42, 0]} color="#9C6B3F" />
-        {/* Resting wooden oars */}
-        <mesh position={[0.1, 0.49, 0.25]} rotation={[0, 0.12, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.03, 0.03, 2.2, 8]} />
-          <SurfaceMaterial kind="wood" color="#B68754" />
-        </mesh>
       </group>
     );
   }

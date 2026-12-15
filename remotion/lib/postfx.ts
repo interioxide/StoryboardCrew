@@ -9,8 +9,8 @@ const AERIAL = new Set([
  * Reference DOF: strong background blur on close-ups and inserts, gentle on medium shots, none on wides and aerials.
  * `strength` is style_bible render_flags.dof_strength (1 = reference look).
  */
-export function dofParams(shot: "ECU" | "CU" | "MS" | "WIDE" | undefined, camera: string, strength: number): DofParams {
-  if (strength <= 0 || AERIAL.has(camera) || shot === "WIDE") return { enabled: false, aperture: 0, maxblur: 0 };
+export function dofParams(shot: "ECU" | "CU" | "MS" | "WIDE" | "ESTAB" | undefined, camera: string, strength: number): DofParams {
+  if (strength <= 0 || AERIAL.has(camera) || shot === "WIDE" || shot === "ESTAB") return { enabled: false, aperture: 0, maxblur: 0 };
   const macro = camera === "macro-prop-orbit" || camera === "prop-ecu" || camera === "ground-skim";
   const base = camera === "rack-focus" ? { aperture: 0.0024, maxblur: 0.015 }
     : shot === "ECU" || macro ? { aperture: 0.0026, maxblur: 0.016 }

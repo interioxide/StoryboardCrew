@@ -72,8 +72,9 @@ describe("2D character geometric shape engine", () => {
 });
 
 describe("3D SetPiece geometric shape & material engine", () => {
-  it("supports all 44 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
-    expect(SET_PIECE_SHAPES).toHaveLength(44);
+  it("supports all 45 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
+    expect(SET_PIECE_SHAPES).toHaveLength(45);
+    expect(SET_PIECE_SHAPES).toContain("boat-hull");
     expect(SET_PIECE_SHAPES).toContain("painting");
     expect(SET_PIECE_SHAPES).toContain("shoe");
     expect(SET_PIECE_SHAPES).toContain("drum");
