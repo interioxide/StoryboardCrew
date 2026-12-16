@@ -3353,8 +3353,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 hexLuminance(facialHairColor) < 0.25;
               const customLip = ap?.facialFeatures?.lipColor;
               const mouthW = hp.isSide ? Math.min(0.2, pose.mouthWidth * 0.72) : pose.mouthWidth;
+              const sideOpenEdgePush = hp.isSide && (pose.mouthOpen || pose.mouthMood === "open") ? 0.014 : 0;
               return (
-                <group position={[hp.isSide ? sideMouthX(Math.max(0.16, mouthW)) - faceShift : 0, 0, 0]}>
+                <group position={[hp.isSide ? sideMouthX(mouthW) + sideOpenEdgePush - faceShift : 0, 0, 0]}>
                 <CurvedMouth2D
                   mood={pose.mouthMood}
                   w={mouthW}

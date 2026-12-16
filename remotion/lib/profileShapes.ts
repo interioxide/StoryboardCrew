@@ -132,8 +132,8 @@ export const HEAD_OUTLINES: Record<ProfileMode, Pt[]> = {
 export const SIDE_FACE = {
   eye: [0.2, 0.46] as Pt,
   ear: [-0.1, 0.4] as Pt,
-  /** The front corner of the mouth; a mouth of any width ends here. */
-  mouthFront: [0.355, 0.21] as Pt,
+  /** The front corner of the mouth; anchored right at the lip-parting edge of HEAD_OUTLINES.side (x ≈ 0.375). */
+  mouthFront: [0.373, 0.21] as Pt,
 };
 
 /** Centre of a side-view mouth of this width, so its front corner stays on the face. */

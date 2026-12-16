@@ -12,11 +12,15 @@ const leading = (pts: Pt[], lo: number, hi: number) => Math.max(...pts.filter(p 
 test("the side-view face sits inside the head, with nose and chin on the leading edge", () => {
   const head = HEAD_OUTLINES.side;
   for (const p of [SIDE_FACE.eye, SIDE_FACE.ear]) expect(inside(head, p)).toBe(true);
-  for (const w of [0.12, 0.16, 0.2]) {
+  for (const w of [0.08, 0.12, 0.16, 0.2]) {
     const x = sideMouthX(w);
     expect(inside(head, [x - w / 2, 0.21])).toBe(true);
     expect(inside(head, [x + w / 2, 0.21])).toBe(true);
+    expect(x + w / 2).toBeCloseTo(SIDE_FACE.mouthFront[0], 5);
   }
+  // Side-view mouth front corner must sit flush at the lip-parting edge (within 0.005u), never floating back on the cheek
+  const lipEdgeX = edgesAt(head, SIDE_FACE.mouthFront[1])![1];
+  expect(lipEdgeX - SIDE_FACE.mouthFront[0]).toBeLessThanOrEqual(0.005);
   expect(SIDE_FACE.ear[0]).toBeLessThan(0);
   const nose = leading(head, 0.3, 0.36);
   expect(nose).toBe(Math.max(...head.map(p => p[0])));
