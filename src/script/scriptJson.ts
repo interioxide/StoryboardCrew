@@ -1259,6 +1259,8 @@ export const Scene3dSchema = z.object({
   focusDressing: z.number().int().min(0).max(15).optional(),
   /** For cameras "macro-prop-orbit" / "ground-skim": name of a `setPieces` item to frame. */
   focusSetPiece: z.string().min(1).max(48).optional(),
+  /** Automatically insert a smooth word-timed zoom-in when narration names a staged object (default true; set false to disable). */
+  autoObjectZoom: z.boolean().optional(),
   /** Optional cinematic framing scale (tightens/widens lens FOV & distance; "ESTAB" frames monumental ships/aircraft). */
   shot: z.enum(["ECU", "CU", "MS", "WIDE", "ESTAB"]).optional(),
   /** Framing priority when monumental real-scale vessels/vehicles are present: "auto" (default), "vessel", or "characters". */

@@ -10,6 +10,7 @@ import { parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
 import { docTimeline } from "../../remotion/lib/docReveal.js";
 import { evaluateGeoMapTimeline, normalizeGeoRoutes, type PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
 import { sfxForCameraMove } from "./sfx.js";
+import { injectAutoObjectZoom } from "./autoObjectZoom.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
 import { paginate } from "./captions.js";
@@ -350,7 +351,17 @@ export function buildPlan(
     const { audioSeconds, words } = sceneAudio[i]!;
     const durationFrames = frames(audioSeconds + tails[i]!);
     return s.scene3d && alignCashStackProps(
-      resolveWordTimesDeep(resolveShotTimes(s.scene3d, words, durationFrames, FORMAT.fps), words, durationFrames, FORMAT.fps),
+      resolveWordTimesDeep(
+        resolveShotTimes(
+          injectAutoObjectZoom(s.scene3d, s.narration, s.role, words),
+          words,
+          durationFrames,
+          FORMAT.fps,
+        ),
+        words,
+        durationFrames,
+        FORMAT.fps,
+      ),
       s,
       script.scenes[i - 1],
       script.hook.text,

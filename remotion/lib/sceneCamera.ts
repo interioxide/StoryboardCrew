@@ -424,6 +424,16 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
     const focusPropItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusProp !== undefined ? scene3d.props?.[sh.focusProp] : undefined;
     const propFocus = focusPropItem
       ? (() => {
+          const vehicleSpec = getVehicleScale(focusPropItem.type);
+          if (vehicleSpec) {
+            const sc = focusPropItem.scale ?? 1;
+            const extent = Math.max(vehicleSpec.length, vehicleSpec.height) * sc * 0.52;
+            return {
+              point: [focusPropItem.x, (focusPropItem.y ?? 0) + vehicleSpec.height * sc * 0.45, focusPropItem.z] as [number, number, number],
+              size: Math.max(2.2, Math.min(18, extent)),
+              rotY: focusPropItem.rotY ?? 0,
+            };
+          }
           // Size the shot so the prop (about 0.3 units per unit of scale) fills ~78% of the narrower
           // side of the frame: prop-ecu stands back 1.2 × size with a 30° vertical field of view.
           const extent = Math.max(0.08, 0.3 * Math.max(0.001, focusPropItem.scale));
@@ -441,7 +451,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       ? projFocus
       : propFocus
       ? propFocus
-      : (sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
+      : (sh.camera === "prop-ecu" || sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
       ? setPieceFocus(scene3d.setPieces, sh.focusSetPiece, sf / Math.max(1, fps))
       : focusItem
         ? (() => {
