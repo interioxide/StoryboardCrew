@@ -6,6 +6,7 @@ import { ComparisonSplit, ThenVsNow } from "./Split";
 import { StatPop } from "./StatPop";
 import { DataChart } from "./DataChart";
 import { CallToAction } from "./CallToAction";
+import { Shoutout } from "./Shoutout";
 import { Timeline } from "./Timeline";
 import { MapPin } from "./MapPin";
 import { DidYouKnow } from "./DidYouKnow";
@@ -37,4 +38,5 @@ export const TEMPLATES: Record<string, React.FC<TemplateProps>> = {
   size_comparison: SizeComparison,
   myth_vs_fact: MythVsFact,
   "whiteboard-sketch": WhiteboardSketch,
+  shoutout: Shoutout,
 };

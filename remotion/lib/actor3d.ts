@@ -237,7 +237,7 @@ export function isSideViewAction(action: ActorAction): boolean {
 /** Two-handed front-of-chest actions whose far arm must render in front of the torso in 3/4 and side profiles (never hidden behind the back). */
 const FRONT_OF_CHEST_TWO_HAND_ACTIONS = new Set<ActorAction>([
   "clap", "pray", "beg_plead", "count_money", "arms_crossed", "sit_type", "sit_write", "ride_moto", "big_laugh",
-  "weep", "sit_weep", "hug", "kneel_hug", "cradle_baby", "cradle_baby_guard", "handcuffed", "shiver_cold", "shock_bill", "hide_under", "eat_kamayan", "sit_eat", "mano_po", "sign_of_cross", "ring_bell", "cough_sick", "karaoke_sing", "push_cart", "dragged_away",
+  "weep", "sit_weep", "hug", "kneel_hug", "cradle_baby", "cradle_baby_guard", "handcuffed", "shiver_cold", "shock_bill", "hide_under", "eat_kamayan", "eat_fruit", "sit_eat", "mano_po", "sign_of_cross", "ring_bell", "cough_sick", "karaoke_sing", "push_cart", "dragged_away",
   "work_tool", "dig_shovel", "pour_flask", "crouch_inspect", "pulling", "row", "hammer_forge", "lying", "sleeping",
 ]);
 
@@ -577,6 +577,10 @@ export type Actor3dState = {
   prevActionElapsedSec?: number;
   /** Gaze target in effect (spec.lookAt, overridden by reactions); undefined = default rule. */
   lookAt?: string;
+  /** 0..1 airborne jump pose blend on altitude `hop` legs (smooth launch/flight/landing). */
+  jumpPhase?: number;
+  /** 0..1 takeoff anticipation crouch right before launching into a jump. */
+  jumpCrouch?: number;
   /** True when the character has a `mount` (e.g. riding a horse) so legs stay permanently in astride stirrup posture. */
   mounted?: boolean;
   action: ActorAction;
@@ -754,7 +758,7 @@ const CARRY_FLIP_ITEMS = new Set([
 ]);
 
 const VERTICAL_STAFF_ITEMS = new Set([
-  "spear", "pike", "halberd", "crozier", "scepter", "sign",
+  "spear", "pike", "halberd", "crozier", "staff", "scepter", "sign",
 ]);
 
 const HEAVY_HANG_ITEMS = new Set([
@@ -770,7 +774,7 @@ const SHIELD_OFFHAND_ITEMS = new Set([
 ]);
 
 const LONG_BLADE_OR_STAFF_ITEMS = new Set([
-  "katana", "kampilan", "kris", "rapier", "spear", "pike", "halberd", "crozier", "scepter",
+  "katana", "kampilan", "kris", "rapier", "spear", "pike", "halberd", "crozier", "staff", "scepter",
 ]);
 
 const HEAVY_WEIGHT_ITEMS = new Set([
@@ -1170,12 +1174,16 @@ function evaluateActor3dCore(
 
   let x = startX;
   let y = 0;
+  let choreoY = 0;
   let z = startZ;
   let moveMode: Actor3dState["moveMode"] = "stand";
   let facing: Actor3dState["facing"] = spec.facing ?? (spec.flipX ? "left" : "front");
 
   let fallLocalT = pct;
   let gait = 1;
+  let jumpAirborne = false;
+  let jumpPhase = 0;
+  let jumpCrouch = 0;
   const waypoints = spec.choreography;
   if (waypoints && waypoints.length > 0) {
     const sorted = [...waypoints].sort((a, b) => a.atPct - b.atPct);
@@ -1187,11 +1195,13 @@ function evaluateActor3dCore(
     const flows = Boolean(spec.flowsOut) && chain.length > 1 && last.atPct >= FLOW_AT_PCT && TRAVEL_MODES.has(last.mode ?? "walk");
     if (pct <= chain[0]!.atPct && !(move && chain.length > 1)) {
       x = chain[0]!.x;
+      choreoY = chain[0]!.y ?? 0;
       z = chain[0]!.z;
       moveMode = chain[0]!.mode ?? "stand";
       if (chain[0]!.facing) facing = chain[0]!.facing;
     } else if (pct >= last.atPct && !flows) {
       x = last.x;
+      choreoY = last.y ?? 0;
       z = last.z;
       moveMode = "stand";
       if (last.facing) facing = last.facing;
@@ -1212,13 +1222,43 @@ function evaluateActor3dCore(
             return from + d * legEase(rawT, v !== undefined && Math.abs(d) > 0.05 ? (v * span * endSec) / d : 0, flows && isLast ? 1 : 0);
           };
           x = along(a.x, b.x, i === 0 ? move?.vx : undefined);
+          choreoY = along(a.y ?? 0, b.y ?? 0, undefined);
           z = along(a.z, b.z, i === 0 ? move?.vz : undefined);
+          const ay = a.y ?? 0;
+          const by = b.y ?? 0;
+          if (mode === "hop" && (ay > 0.05 || by > 0.05)) {
+            jumpAirborne = true;
+            if (ay <= 0.05 && by > 0.35) {
+              // Ground takeoff: brief anticipation crouch (0..18%), then explosive smooth ease-out launch with parabolic lift.
+              const crouchFrac = 0.18;
+              if (rawT < crouchFrac) {
+                jumpCrouch = Math.sin((rawT / crouchFrac) * Math.PI);
+                x = a.x;
+                z = a.z;
+                choreoY = 0;
+                jumpPhase = 0;
+              } else {
+                const launchT = clamp01((rawT - crouchFrac) / (1 - crouchFrac));
+                const easePos = 1 - Math.pow(1 - launchT, 2.0);
+                const easeAlt = 1 - Math.pow(1 - launchT, 2.3);
+                x = a.x + (b.x - a.x) * easePos;
+                z = a.z + (b.z - a.z) * easePos;
+                choreoY = ay + (by - ay) * easeAlt + Math.sin(launchT * Math.PI) * 0.35;
+                jumpPhase = smoothstep(clamp01(launchT / 0.28));
+              }
+            } else {
+              // Mid-air soar or landing descent: smooth continuous parabolic arc without repetitive ground-hop bounces.
+              choreoY = along(ay, by, undefined) + Math.sin(rawT * Math.PI) * 0.28;
+              jumpPhase = by <= 0.05 ? 1 - smoothstep(clamp01((rawT - 0.72) / 0.28)) : 1;
+            }
+          }
           if (flows && pct >= b.atPct) {
             const past = (tSec - b.atPct * endSec) / (span * endSec);
             x = b.x + (b.x - a.x) * past;
+            choreoY = (b.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * past;
             z = b.z + (b.z - a.z) * past;
           }
-          const moving = Math.hypot(b.x - a.x, b.z - a.z) > 0.05;
+          const moving = Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z) > 0.05;
           moveMode = (mode === "sit" || mode === "swim" || mode === "climb" || mode === "fall") ? mode : (moving ? mode : "stand");
           if (moveMode === "walk" || moveMode === "sprint" || moveMode === "hop") {
             // Ease into stride when starting from a standstill and out of it when stopping, never mid-journey.
@@ -1229,8 +1269,12 @@ function evaluateActor3dCore(
             const ramp = (sec: number) => smoothstep(clamp01(sec / GAIT_RAMP_SEC));
             gait = (startsFromRest ? ramp((pct - a.atPct) * endSec) : 1) * (stopsHere ? ramp((b.atPct - pct) * endSec) : 1);
           }
-          if (b.facing) facing = b.facing;
-          else if (mode === "climb" && !spec.facing) {
+          if (!moving && mode === "stand") {
+            // Hold the starting waypoint's facing during a stationary stand leg; don't prematurely snap to b.facing.
+            if (a.facing) facing = a.facing;
+          } else if (b.facing) {
+            facing = b.facing;
+          } else if (mode === "climb" && !spec.facing) {
             facing = "back";
           } else if (Math.hypot(b.x - a.x, b.z - a.z) > 0.08) {
             facing = yawToFacing(Math.atan2(b.x - a.x, b.z - a.z));
@@ -1378,8 +1422,12 @@ function evaluateActor3dCore(
     y = 0.5 * (1 - Math.cos(2 * stridePhase)) * 0.085;
   } else if (moveMode === "hop") {
     stridePhase = clock * 4.8;
-    const u = (clock * 2.1) % 1;
-    y = 4 * 0.3 * u * (1 - u); // parabolic gravity arc
+    if (jumpAirborne) {
+      y = jumpCrouch > 0 ? -0.14 * jumpCrouch : 0;
+    } else {
+      const u = (clock * 2.1) % 1;
+      y = 4 * 0.3 * u * (1 - u); // parabolic gravity arc
+    }
   } else if (moveMode === "swim") {
     stridePhase = clock * 3.8;
     y = -0.3 + Math.sin(clock * 2.4) * 0.04;
@@ -1394,9 +1442,16 @@ function evaluateActor3dCore(
     y = Math.max(0, 1.35 * (1 - u * u));
   }
   // Starting or stopping: the bounce grows and settles with the stride.
-  if (gait < 1 && (moveMode === "walk" || moveMode === "sprint" || moveMode === "hop")) y *= gait;
+  if (gait < 1 && !jumpAirborne && (moveMode === "walk" || moveMode === "sprint" || moveMode === "hop")) y *= gait;
+  y += choreoY;
 
-  return { x, y, z, moveMode, stridePhase, ...(gait < 1 ? { gait } : {}), facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, headBlend, bodyBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt, mounted: Boolean(spec.mount) };
+  return {
+    x, y, z, moveMode, stridePhase,
+    ...(gait < 1 ? { gait } : {}),
+    ...(jumpPhase > 0 ? { jumpPhase } : {}),
+    ...(jumpCrouch > 0 ? { jumpCrouch } : {}),
+    facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, headBlend, bodyBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt, mounted: Boolean(spec.mount),
+  };
 }
 
 export const TURN_EASE_FRAMES = 6;
@@ -4010,8 +4065,19 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   let legs = legsFor(state.action, state.expression, state.actionElapsedSec);
   if (eb < 1) legs = mixLegs(legsFor(state.action, state.prevExpression, state.actionElapsedSec), legs, eb);
   if (b !== 1) legs = mixLegs(legsFor(state.prevAction, state.prevExpression, prevElapsed), legs, b);
-  // Locomotion plants the feet on the floor with 2-bone IK (no foot skate, float or sink).
-  if (isUpright && !state.mounted) legs = groundLocomotionLegs(legs, state.moveMode, state.y, travelDir);
+  // Airborne jump pose: athletic lead-knee tuck & trailing leg extension with smooth mid-flight wind sway.
+  const jumpAir = state.jumpPhase ?? 0;
+  if (jumpAir > 0.01 && isUpright && !state.mounted) {
+    const glide = Math.sin(tSec * 4.2) * 0.09;
+    const glideTrail = Math.sin(tSec * 4.2 - 0.9) * 0.08;
+    const leadRight = travelDir === 1;
+    const jumpLegs: Legs = leadRight
+      ? { legL: -0.58 + glideTrail, kneeL: -0.34 + glideTrail * 0.4, legR: 0.78 - glide, kneeR: -1.08 + glide * 0.5 }
+      : { legL: -0.78 + glide, kneeL: 1.08 - glide * 0.5, legR: 0.58 - glideTrail, kneeR: 0.34 - glideTrail * 0.4 };
+    legs = mixLegs(legs, jumpLegs, jumpAir);
+  }
+  // Locomotion plants the feet on the floor with 2-bone IK (no foot skate, float or sink); skip when airborne.
+  if (isUpright && !state.mounted && jumpAir <= 0.2) legs = groundLocomotionLegs(legs, state.moveMode, state.y, travelDir);
   const { legL: legLRot, kneeL: kneeLRot, legR: legRRot, kneeR: kneeRRot } = legs;
 
   // Dynamic camera-space arm-reach anti-collision clamp: keeps outstretched arms and held props
@@ -4289,7 +4355,11 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       accentPop += actionPopWave(state.actionT);
       headAccentPop += actionPopWave(state.actionT - 0.08);
     }
-    if (state.moveMode === "hop") {
+    if (state.jumpCrouch && state.jumpCrouch > 0) {
+      kneeDipRaw += state.jumpCrouch * 0.36;
+      accentPop -= state.jumpCrouch * 0.28;
+    }
+    if (state.moveMode === "hop" && (state.jumpPhase ?? 0) <= 0.25 && !(state.jumpCrouch && state.jumpCrouch > 0)) {
       const hopU = (((tSec * 2.1) % 1) + 1) % 1;
       // Smooth landing/takeoff cushion centered at hopU = 0/1, smooth lift centered at hopU = 0.25.
       const landU = hopU > 0.5 ? (hopU - 0.82) / 0.36 : (hopU + 0.18) / 0.36;

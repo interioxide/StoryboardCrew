@@ -66,6 +66,114 @@ function isDarkHex(hex: string): boolean {
   return (0.299 * r + 0.587 * g + 0.114 * b) < 135;
 }
 
+function makeTalismanTexture(bg: string, ink: string, text?: string): THREE.CanvasTexture {
+  const w = 384;
+  const h = 896;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    // Warm aged golden mulberry-paper base (no waffle/fabric grid)
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, bg || "#F5D061");
+    grad.addColorStop(0.5, "#EFC146");
+    grad.addColorStop(1, "#DFA62C");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle organic mulberry-paper fibers & aged edge vignette
+    ctx.strokeStyle = "rgba(130, 82, 18, 0.08)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 42; i++) {
+      const fy = (i * 23) % h;
+      ctx.beginPath();
+      ctx.moveTo(0, fy);
+      ctx.bezierCurveTo(w * 0.3, fy + ((i % 3) - 1) * 8, w * 0.7, fy - ((i % 3) - 1) * 8, w, fy + 3);
+      ctx.stroke();
+    }
+    const edgeGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.25, w * 0.5, h * 0.5, h * 0.58);
+    edgeGrad.addColorStop(0, "rgba(0,0,0,0)");
+    edgeGrad.addColorStop(1, "rgba(92, 52, 10, 0.24)");
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Traditional crimson double-line talisman border + corner fretwork
+    const red = ink || "#A61C1C";
+    ctx.strokeStyle = red;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(24, 26, w - 48, h - 52);
+    ctx.lineWidth = 4;
+    ctx.strokeRect(40, 42, w - 80, h - 84);
+
+    // Decorative corner brackets
+    const cs = 26;
+    for (const [cx, cy, sx, sy] of [
+      [40, 42, 1, 1],
+      [w - 40, 42, -1, 1],
+      [40, h - 42, 1, -1],
+      [w - 40, h - 42, -1, -1],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + sy * cs);
+      ctx.lineTo(cx + sx * cs, cy + sy * cs);
+      ctx.lineTo(cx + sx * cs, cy);
+      ctx.stroke();
+    }
+
+    // Ornate sacred cloud/lotus header motif (top of talisman)
+    ctx.fillStyle = red;
+    ctx.beginPath();
+    ctx.arc(w * 0.5, 92, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5 - 88, 108);
+    ctx.quadraticCurveTo(w * 0.5 - 48, 70, w * 0.5, 92);
+    ctx.quadraticCurveTo(w * 0.5 + 48, 70, w * 0.5 + 88, 108);
+    ctx.stroke();
+
+    // Vertical crimson brush calligraphy: authentic Six-Syllable Buddhist Mantra ("唵嘛呢叭咪吽")
+    const chars = (text && text.trim().length > 0 ? text.trim() : "唵嘛呢叭咪吽").split("");
+    ctx.fillStyle = red;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const startY = 186;
+    const endY = 735;
+    const step = chars.length > 1 ? (endY - startY) / (chars.length - 1) : 0;
+    const fontSize = Math.min(92, Math.max(54, Math.floor(540 / Math.max(4, chars.length))));
+    ctx.font = `900 ${fontSize}px "Songti SC", "STSong", "Noto Serif CJK SC", "Hiragino Mincho ProN", serif`;
+    chars.forEach((ch, idx) => {
+      const cy = chars.length === 1 ? (startY + endY) * 0.5 : startY + idx * step;
+      // Subtle brush shadow for ink depth
+      ctx.fillStyle = "rgba(80, 12, 12, 0.22)";
+      ctx.fillText(ch, w * 0.5 + 2, cy + 2);
+      ctx.fillStyle = red;
+      ctx.fillText(ch, w * 0.5, cy);
+    });
+
+    // Vermilion square Buddhist seal stamp (yinzhang) at bottom
+    const stampSize = 68;
+    const sx = w * 0.5 - stampSize / 2;
+    const sy = h - 122;
+    ctx.fillStyle = "#B8221D";
+    ctx.fillRect(sx, sy, stampSize, stampSize);
+    ctx.strokeStyle = "#F5D061";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(sx + 7, sy + 7, stampSize - 14, stampSize - 14);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, sy + 12);
+    ctx.lineTo(w * 0.5, sy + stampSize - 12);
+    ctx.moveTo(sx + 12, sy + stampSize * 0.5);
+    ctx.lineTo(sx + stampSize - 12, sy + stampSize * 0.5);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function makeSignTexture(text: string, bg: string): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 768;
@@ -338,6 +446,10 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     () => (part.shape === "sign" && part.text ? makeSignTexture(part.text, part.color) : null),
     [part.shape, part.text, part.color],
   );
+  const talismanTex = useMemo(
+    () => (part.shape === "talisman" ? makeTalismanTexture(part.color, part.secondaryColor ?? "#A61C1C", part.text) : null),
+    [part.shape, part.color, part.secondaryColor, part.text],
+  );
   const coinTex = useMemo(
     () => (part.shape === "coin" ? getCoinTextures(part.coinMotif ?? "generic", part.color, part.text) : null),
     [part.shape, part.coinMotif, part.color, part.text],
@@ -562,7 +674,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
       {part.shape === "ring" && (
         <mesh castShadow={!isTransparent} receiveShadow>
-          <cylinderGeometry args={[w / 2, w / 2, Math.max(0.04, d), 24]} />
+          <torusGeometry args={[Math.max(0.05, w / 2), Math.max(0.02, Math.min(h / 2, w * 0.2)), 14, 32]} />
           {renderMaterial()}
         </mesh>
       )}
@@ -599,6 +711,24 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
             renderMaterial()
           )}
         </mesh>
+      )}
+
+      {part.shape === "talisman" && (
+        <group>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[w, h, Math.max(0.025, d)]} />
+            {talismanTex ? (
+              <SurfaceMaterial kind="paper" color="#FFFFFF" map={talismanTex} proceduralMaps={false} />
+            ) : (
+              renderMaterial()
+            )}
+          </mesh>
+          {/* Small crimson wax/wooden seal pin at the top of the talisman */}
+          <mesh position={[0, h * 0.48, Math.max(0.025, d) * 0.5 + 0.01]} castShadow>
+            <boxGeometry args={[w * 0.28, h * 0.045, 0.03]} />
+            <meshStandardMaterial color="#8F2620" roughness={0.65} metalness={0.1} />
+          </mesh>
+        </group>
       )}
 
       {part.shape === "screen" && (
@@ -875,13 +1005,22 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
   );
 };
 
+export interface AttachedActorTransform {
+  x: number;
+  y: number;
+  z: number;
+  jumpCrouch?: number;
+  jumpPhase?: number;
+}
+
 export const SetPieces: React.FC<{
   setPieces: SetPieceSpec[];
   frame: number;
   durationFrames?: number;
   fps: number;
   revealAt: number;
-}> = ({ setPieces, frame, durationFrames = 1, fps }) => {
+  actorPositions?: ReadonlyMap<string, AttachedActorTransform>;
+}> = ({ setPieces, frame, durationFrames = 1, fps, actorPositions }) => {
   const pct = durationFrames > 1 ? frame / (durationFrames - 1) : 0;
   const tSec = frame / Math.max(1, fps);
   const tabletopLifts = useMemo(() => computeTabletopSetPieceLifts(setPieces), [setPieces]);
@@ -901,10 +1040,25 @@ export const SetPieces: React.FC<{
         }
 
         let [x, y, z] = piece.pos;
-        y += tabletopLifts[i] ?? 0;
+        const attached = piece.attachTo ? actorPositions?.get(piece.attachTo) : undefined;
         let rx = piece.rotX ?? 0;
         let ry = piece.rotY ?? 0;
         let rz = piece.rotZ ?? 0;
+        if (attached) {
+          x += attached.x;
+          y += attached.y;
+          z += attached.z;
+          // Physics-aware compression under takeoff crouch weight and subtle forward aerodynamic bank in flight.
+          if (attached.jumpCrouch && attached.jumpCrouch > 0) {
+            y -= attached.jumpCrouch * 0.12;
+            sy *= 1 - attached.jumpCrouch * 0.18;
+          }
+          if (attached.jumpPhase && attached.jumpPhase > 0) {
+            rz -= attached.jumpPhase * 0.08;
+          }
+        } else {
+          y += tabletopLifts[i] ?? 0;
+        }
 
         if (piece.anim && piece.anim.kind !== "none") {
           const amp = piece.anim.amp ?? 0.25;

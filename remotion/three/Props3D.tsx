@@ -876,13 +876,14 @@ export const Props3D: React.FC<{
   frame: number;
   fps: number;
   revealAt: number;
+  scenePct?: number;
   era?: Scene3dSpec["era"];
   modelCatalog?: Record<string, { targetHeightM: number }>;
   hiddenIndices?: ReadonlySet<number>;
-}> = ({ props, frame, fps, era, modelCatalog, hiddenIndices }) => (
+}> = ({ props, frame, fps, scenePct, era, modelCatalog, hiddenIndices }) => (
   <>
     {props.map((p, i) =>
-      hiddenIndices?.has(i) ? null : (
+      hiddenIndices?.has(i) || (p.revealAtPct !== undefined && scenePct !== undefined && scenePct < p.revealAtPct) ? null : (
         <SingleProp
           key={`${p.type}-${i}`}
           prop={p}

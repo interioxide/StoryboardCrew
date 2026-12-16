@@ -33,9 +33,9 @@ The `dance` action (`computeDanceKinematics` in `remotion/lib/actor3d.ts`) steps
 
 The `clap` action (`clapPulse`, `clapAmount`, and `clapArmKinematics` in `remotion/lib/actor3d.ts`) solves 2-bone arm IK against the character's actual shoulder width and profile view so palms open cleanly at chest height and meet without crossing or gaps across `slim`, `average`, `stocky`, `tall`, and `short` builds while keeping elbows smooth (`|elbowRot| <= 2.2 rad`). In `front` and `three-quarter` views, elbows bend naturally outward with the clap centerline shifted toward the leading chest edge in three-quarter; in full `side` profile, both arms extend forward in front of the chest. Unobstructed hands render with the dedicated edge-on `"clap"` palm art in `CartoonHand2D` angled upright toward each other, and the synchronized impact burst tracks the hand midpoint (layered behind the torso in `back` view).
 
-## 4-Direction Profile Views (`front`, `left`, `right`, `back`)
+## 16-Way Facing & Profile Views
 
-Characters support four canonical facing profiles via `facing` (on the character spec, `reactions[]`, or `choreography[]`), solved purely in `resolveCharacterProfileLayout` (`remotion/lib/actor3d.ts`):
+Characters support 16 facing directions (22.5° steps, listed in `docs/SCRIPT_SYNTAX.md`) built from four canonical profiles (`front`, `left`, `right`, `back`) plus in-between views, set via `facing` (on the character spec, `reactions[]`, or `choreography[]`), solved purely in `resolveCharacterProfileLayout` (`remotion/lib/actor3d.ts`):
 
 - **`front`** (default): symmetrical full-front rig with an anatomical contoured head silhouette (`FRONT_HEAD_OUTLINE` — rounded cranium, subtle cheekbone/temple taper, jawline, and chin), contoured ears, organic layered hair crowns (`FRONT_HAIR_OUTLINES`), both eyes, and front torso trim.
 - **`left` / `right` (three-quarter, standing & talking)**: head turned with the far cheek and nose toward the leading edge, both eyes visible, far ear hidden, narrower torso with its front details slid toward the leading edge, near arm/leg in front and far ones behind.

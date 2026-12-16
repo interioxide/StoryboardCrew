@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
@@ -20,6 +20,7 @@ import { Animals3D, EquineRig } from "./Animals3D";
 import { AnimatedGlbHorse } from "./AnimatedGlbHorse";
 import { Projectiles3D } from "./Projectiles3D";
 import { Vfx3D } from "./Vfx3D";
+import { collectJumpDustVfx } from "../lib/jumpDust";
 import { Practicals } from "./Practicals";
 import { PostFx } from "./PostFx";
 import { blendDof, dofParams, type DofParams } from "../lib/postfx";
@@ -41,6 +42,58 @@ import { DEFAULT_RENDER_STYLE, RenderStyleProvider, type RenderStyleConfig } fro
 import { READ_DISTANCE, type DocRevealConfig } from "../lib/docReveal";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { LAYOUT } from "../theme";
+
+/** Applies a target opacity to every mesh in a subtree, restoring original flags once solid. */
+const OpacityLayer: React.FC<{ opacity: number; offset?: [number, number, number]; children: React.ReactNode }> = ({ opacity, offset = [0, 0, 0], children }) => {
+  const ref = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    const g = ref.current;
+    if (!g) return;
+    const isFading = opacity < 0.999;
+    g.traverse((obj: THREE.Object3D) => {
+      const m = obj as THREE.Mesh;
+      if (!m.isMesh || !m.material) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        if (mat.userData.__emergeOrigOpacity === undefined) {
+          mat.userData.__emergeOrigOpacity = mat.opacity;
+          mat.userData.__emergeOrigTransparent = mat.transparent;
+        }
+        const origOpacity = mat.userData.__emergeOrigOpacity as number;
+        const origTransparent = mat.userData.__emergeOrigTransparent as boolean;
+        if (isFading) {
+          mat.transparent = true;
+          mat.opacity = origOpacity * opacity;
+        } else {
+          mat.transparent = origTransparent;
+          mat.opacity = origOpacity;
+        }
+        mat.needsUpdate = true;
+      }
+    });
+  });
+  return <group ref={ref} position={offset}>{children}</group>;
+};
+
+/** Gradually fades & motion-blurs a character while emerging (multi-tap soft-focus ghost blur while transparent, razor-sharp solid once opacity === 1). */
+const EmergeGroup: React.FC<{ opacity: number; children: React.ReactNode }> = ({ opacity, children }) => {
+  if (opacity >= 0.999) {
+    return <OpacityLayer opacity={1}>{children}</OpacityLayer>;
+  }
+  // Blur radius peaks right as the clone rips out of the body and tightens to 0 as it solidifies
+  const blurSpread = (1 - opacity) * 0.16;
+  const tapOpacity = Math.max(0.08, opacity * 0.24);
+  const coreOpacity = Math.max(0.16, opacity * 0.45);
+  return (
+    <group>
+      <OpacityLayer opacity={tapOpacity} offset={[-blurSpread, 0.015 * (1 - opacity), -0.025]}>{children}</OpacityLayer>
+      <OpacityLayer opacity={tapOpacity} offset={[-blurSpread * 0.5, -0.015 * (1 - opacity), -0.015]}>{children}</OpacityLayer>
+      <OpacityLayer opacity={coreOpacity} offset={[0, 0, 0]}>{children}</OpacityLayer>
+      <OpacityLayer opacity={tapOpacity} offset={[blurSpread * 0.5, 0.015 * (1 - opacity), -0.015]}>{children}</OpacityLayer>
+      <OpacityLayer opacity={tapOpacity} offset={[blurSpread, -0.015 * (1 - opacity), -0.025]}>{children}</OpacityLayer>
+    </group>
+  );
+};
 
 /** Document-reveal settings when the caller passes none (9:16 caption band). */
 const DEFAULT_DOC_CFG: DocRevealConfig = {
@@ -336,10 +389,18 @@ export const Scene3D: React.FC<Scene3DProps> = ({
           focusPoint={pose.lookAt}
           frame={gFrame}
         />
-        <Props3D props={snappedProps} hiddenIndices={hiddenProps} frame={worldFrame} fps={fps} revealAt={revealAt} era={scene3d.era} modelCatalog={modelCatalog} />
-        {snappedSetPieces.length > 0 && (
-          <SetPieces setPieces={snappedSetPieces} frame={worldFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} />
-        )}
+        <Props3D props={snappedProps} hiddenIndices={hiddenProps} frame={worldFrame} fps={fps} revealAt={revealAt} scenePct={worldFrame / Math.max(1, durationFrames)} era={scene3d.era} modelCatalog={modelCatalog} />
+        {snappedSetPieces.length > 0 && (() => {
+          const actorPositions = new Map<string, { x: number; y: number; z: number; jumpCrouch?: number; jumpPhase?: number }>();
+          characters.forEach((c, ci) => {
+            const st = actorStates[ci];
+            if (!st) return;
+            const tr = { x: st.x, y: st.y, z: st.z, jumpCrouch: st.jumpCrouch, jumpPhase: st.jumpPhase };
+            if (c.id) actorPositions.set(c.id, tr);
+            if (!actorPositions.has(c.role)) actorPositions.set(c.role, tr);
+          });
+          return <SetPieces setPieces={snappedSetPieces} frame={worldFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} actorPositions={actorPositions} />;
+        })()}
         {scene3d.animals && scene3d.animals.length > 0 && (
           <Animals3D
             animals={scene3d.animals}
@@ -355,9 +416,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {scene3d.crowd && scene3d.crowd.length > 0 && (
           <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} lighting={scene3d.lighting} decks={worldZonesFor(scene3d).decks} />
         )}
-        {scene3d.vfx && scene3d.vfx.length > 0 && (
-          <Vfx3D vfx={scene3d.vfx} frame={worldFrame} durationFrames={durationFrames} />
-        )}
+        {(() => {
+          const autoJumpDust = collectJumpDustVfx(characters, scene3d.ground?.color);
+          const allVfx = autoJumpDust.length > 0 ? [...(scene3d.vfx ?? []), ...autoJumpDust] : (scene3d.vfx ?? []);
+          return allVfx.length > 0 ? <Vfx3D vfx={allVfx} frame={worldFrame} durationFrames={durationFrames} /> : null;
+        })()}
         {scene3d.lightingWave && lightWave.ringOpacity > 0.01 && (
           <mesh
             position={scene3d.lightingWave.origin ?? [0, 1.2, 0]}
@@ -424,7 +487,18 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             scene3d.enclosure?.type === "underwater" ||
             (scene3d.ground?.kind === "none" && scene3d.water?.layout !== "full");
           const floatY = isFloatingWorld ? Math.sin(worldFrame * 0.055 + i * 1.7) * 0.14 : 0;
-          const charNode = (
+          // Optional gradual emergence (hidden before startPct, translucent until endPct, solid opaque after)
+          const scenePct = worldFrame / Math.max(1, durationFrames);
+          let emergeOpacity = 1;
+          if (c.emerge) {
+            if (scenePct < c.emerge.startPct) return null;
+            if (scenePct < c.emerge.endPct) {
+              const t = (scenePct - c.emerge.startPct) / Math.max(0.001, c.emerge.endPct - c.emerge.startPct);
+              const initOp = c.emerge.initialOpacity ?? 0.3;
+              emergeOpacity = initOp + (1 - initOp) * t;
+            }
+          }
+          const rawCharNode = (
             <Character2D3D
               actorId={actorKey(c, i)}
               gaze={gaze}
@@ -453,6 +527,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               } : {})}
             />
           );
+          const charNode = c.emerge ? <EmergeGroup opacity={emergeOpacity}>{rawCharNode}</EmergeGroup> : rawCharNode;
           if (c.mount) {
             const horseScale = (c.mount.scale ?? 1) * ANIMAL_PRESETS.horse.defaultScale;
             const phaseOffset = (i + 1) * 1.37 + (c.id ? c.id.charCodeAt(0) * 0.13 : 0);
@@ -527,7 +602,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
                 </mesh>
               )}
               {!isLyingAction(actorStates[i].action) && (
-                <ContactShadow width={1.05} depth={0.68} position={[actorStates[i].x, 0.006, actorStates[i].z]} opacity={0.36} />
+                <ContactShadow width={1.05} depth={0.68} position={[actorStates[i].x, 0.006, actorStates[i].z]} opacity={0.36 * emergeOpacity} />
               )}
             </group>
           );

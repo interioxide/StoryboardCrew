@@ -2892,6 +2892,17 @@ export const DynamicWeaponLayer: React.FC<{
           <Flat2DPart w={0.09} h={0.07} r={0.03} color="#E6B84C" position={[0, 0.26, 0.004]} />
         </group>
       )}
+      {s === "staff" && (
+        <group position={[0, 0.14, 0]}>
+          {/* Long crimson-iron / wood Bo staff shaft */}
+          <Flat2DPart w={0.068} h={1.72} r={0.03} color={col} />
+          {/* Gleaming gold end hoops at both ends + decorative rings */}
+          <Flat2DPart w={0.088} h={0.18} r={0.025} color={accent} position={[0, 0.77, 0.004]} />
+          <Flat2DPart w={0.088} h={0.18} r={0.025} color={accent} position={[0, -0.77, 0.004]} />
+          <Flat2DPart w={0.082} h={0.055} r={0.02} color={accent} position={[0, 0.62, 0.005]} />
+          <Flat2DPart w={0.082} h={0.055} r={0.02} color={accent} position={[0, -0.62, 0.005]} />
+        </group>
+      )}
       {s === "dagger" && (
         <group position={[0, 0.12, 0]}>
           <Flat2DPart w={0.05} h={0.36} r={0.02} color={col} position={[0, 0.14, 0]} />

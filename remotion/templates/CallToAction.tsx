@@ -30,7 +30,7 @@ function hexAlpha(hex: string, alpha: number): string {
  * Smooth dark opacity backdrop (~72% peak dim) with deep edge vignette and warm radial spotlight
  * so the closing CTA and channel logo pop cleanly over any 3D or 2D background.
  */
-const OutroBackdrop: React.FC<{ at: number; c: Colors }> = ({ at, c }) => {
+export const OutroBackdrop: React.FC<{ at: number; c: Colors }> = ({ at, c }) => {
   const frame = useCurrentFrame();
   const dimAlpha = outroBackdropOpacity(frame, at);
   const norm = Math.min(1, dimAlpha / 0.72);
@@ -70,7 +70,7 @@ const OutroBackdrop: React.FC<{ at: number; c: Colors }> = ({ at, c }) => {
  * Deterministic festive kinetic VFX behind and around the CTA:
  * subtle rotating radial light rays, twinkling 4-point sparkles, and drifting bokeh/confetti motes.
  */
-const OutroVfxLayer: React.FC<{ at: number; wide: boolean; c: Colors }> = ({ at, wide, c }) => {
+export const OutroVfxLayer: React.FC<{ at: number; wide: boolean; c: Colors }> = ({ at, wide, c }) => {
   const frame = useCurrentFrame();
   const vfx = outroVfxParticles(frame, at, wide);
   const raySize = wide ? 1500 : 1400;
@@ -426,7 +426,7 @@ export const FollowPill: React.FC<{ label: string; at: number; scale?: number; c
 };
 
 /** Outlined bold text used for the channel name and tagline. */
-const OutlinedText: React.FC<{ text: string; size: number; c: Colors; opacity: number; scale?: number }> = ({ text, size, c, opacity, scale = 1 }) => (
+export const OutlinedText: React.FC<{ text: string; size: number; c: Colors; opacity: number; scale?: number }> = ({ text, size, c, opacity, scale = 1 }) => (
   <div
     style={{
       opacity,

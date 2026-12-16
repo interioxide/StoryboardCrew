@@ -63,7 +63,7 @@ export const ProfileHead: React.FC<{ mode: ProfileMode; skin: string; earShade: 
   const ear = earPlacement(mode, earHidden);
   return (
     <>
-      {mode === "side" ? (
+      {!earHidden && (mode === "side" ? (
         <group position={[ear.x, ear.y, ear.z]}>
           <Shape2DPart shape={SIDE_EAR_SHAPE} color={skin} outlineScale={[1.18, 1.12]} castShadow={false} />
           <Shape2DPart shape={SIDE_CONCHA_SHAPE} color={earShade} outline={false} castShadow={false} position={[-0.012, 0, 0.005]} />
@@ -73,7 +73,7 @@ export const ProfileHead: React.FC<{ mode: ProfileMode; skin: string; earShade: 
           <Shape2DPart shape={TQ_EAR_SHAPE} color={skin} outlineScale={[1.2, 1.12]} castShadow={false} />
           <Shape2DPart shape={SIDE_CONCHA_SHAPE} color={earShade} outline={false} castShadow={false} position={[-0.014, 0, 0.005]} />
         </group>
-      )}
+      ))}
       <OutlinePart pts={HEAD_OUTLINES[mode]} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
       <OutlinePart pts={HEAD_OUTLINES[mode]} color={skin} castShadow />
     </>

@@ -54,7 +54,7 @@ export const ActorActionSchema = z.enum([
   "big_laugh",
   /** Story actions: key-pose acting in remotion/lib/storyActions.ts. */
   "fan_self", "shock_bill", "empty_pockets", "weep", "hug", "kneel_hug", "cradle_baby", "cradle_baby_guard", "point_laugh", "trip_fall",
-  "crawl", "interview_mic", "mano_po", "karaoke_sing", "eat_kamayan", "sign_of_cross", "jeepney_hang", "plant_rice",
+  "crawl", "interview_mic", "mano_po", "karaoke_sing", "eat_kamayan", "eat_fruit", "sign_of_cross", "jeepney_hang", "plant_rice",
   "carry_on_head", "hammer_forge", "push_cart", "ring_bell", "handcuffed", "dragged_away", "punch", "dodge",
   "hide_under", "cough_sick", "shiver_cold", "limp", "yawn_stretch", "wake_startled", "selfie", "livestream",
   "check_watch", "cast_vote", "sit_laugh", "sit_eat", "sit_weep",
@@ -92,7 +92,7 @@ export const CharacterFacingSchema = z.enum([
 ]);
 export type CharacterFacing = z.infer<typeof CharacterFacingSchema>;
 
-/** Whether a character's facing is interpreted in 3D world space (auto-switching 8-way with camera orbit) or locked to the 2D screen plane. */
+/** Whether a character's facing is interpreted in 3D world space (auto-switching 16-way with camera orbit) or locked to the 2D screen plane. */
 export const CharacterFacingModeSchema = z.enum(["world", "screen"]);
 export type CharacterFacingMode = z.infer<typeof CharacterFacingModeSchema>;
 
@@ -118,6 +118,8 @@ export const ActorChoreography3dBeatSchema = z.object({
   atPct: z.number().min(0).max(1),
   /** World X coordinate (-60..60). */
   x: z.number().min(-60).max(60),
+  /** Optional world Y altitude (0 = ground; positive = airborne leap/flight). */
+  y: z.number().min(-4).max(30).optional(),
   /** World Z coordinate (-60..60). */
   z: z.number().min(-60).max(60),
   /** Travel cadence between the previous waypoint and this waypoint. */
@@ -224,6 +226,8 @@ export const CharacterAppearanceSchema = z.object({
     crestColor: hexColor.optional(),
   }).optional(),
   facialFeatures: z.object({
+    species: z.enum(["human", "monkey"]).optional(),
+    muzzleColor: hexColor.optional(),
     skinTone: hexColor.optional(),
     facialHair: z.enum(["none", "mustache", "drooping-mustache", "beard", "goatee", "full-beard", "long-beard", "stubble"]).optional(),
     facialHairColor: hexColor.optional(),
@@ -271,7 +275,7 @@ export const CharacterAppearanceSchema = z.object({
   weaponOrProp: z.object({
     style: z.enum([
       "none", "katana", "rapier", "kampilan", "kris", "pike", "spear", "matchlock", "musket", "bow",
-      "baton", "halberd", "dagger", "scroll", "book", "crozier", "scepter",
+      "baton", "staff", "halberd", "dagger", "scroll", "book", "crozier", "scepter",
       "lantern", "astrolabe", "quill", "briefcase", "document", "gavel",
       "smartphone", "laptop", "tablet", "laser-tool", "hologram-pad",
       "violin", "drum", "lute", "guitar", "flute", "trumpet", "tambourine",
@@ -344,9 +348,9 @@ export const CharacterSpecSchema = z.object({
   build: z.enum(["slim", "average", "stocky", "tall", "short", "child"]).optional(),
   /** Gaze target; default: the nearest other character (or the camera when alone or speaking). */
   lookAt: LookAtSchema.optional(),
-  /** Initial 8-way character facing ("front" | "front-left" | "left" | "back-left" | "back" | "back-right" | "right" | "front-right"). Defaults to "front" (or "left" if flipX is true). */
+  /** Initial 16-way character facing (22.5° steps; see CharacterFacingSchema). Defaults to "front" (or "left" if flipX is true). */
   facing: CharacterFacingSchema.optional(),
-  /** "world" (default): auto-resolves 1-of-8 view relative to the 3D camera angle. "screen": locks facing to the 2D billboard plane. */
+  /** "world" (default): auto-resolves 1-of-16 view relative to the 3D camera angle. "screen": locks facing to the 2D billboard plane. */
   facingMode: CharacterFacingModeSchema.optional(),
   flipX: z.boolean().optional(),
   costume: z.enum([
@@ -376,6 +380,12 @@ export const CharacterSpecSchema = z.object({
   react: z.boolean().optional(),
   /** Optional 3D movement waypoints across the scene. */
   choreography: z.array(ActorChoreography3dBeatSchema).max(8).optional(),
+  /** Optional gradual materialize/fade-in (e.g. a clone emerging from another character's body). */
+  emerge: z.object({
+    startPct: z.number().min(0).max(1),
+    endPct: z.number().min(0).max(1),
+    initialOpacity: z.number().min(0.05).max(0.95).optional(),
+  }).refine(e => e.endPct > e.startPct, { message: "emerge: endPct must be greater than startPct" }).optional(),
   /** Optional timed mid-scene expression/action switches (up to 6 chained micro-reactions). */
   reactions: z.array(ActorReactionBeatSchema).max(6).optional(),
   /** Optional targeted close-up eye-glance micro-acting cue (shifts pupils without moving head). */
@@ -510,6 +520,8 @@ export const Prop3dSchema = z.object({
   rotZ: z.number().min(-6.3).max(6.3).optional(),
   /** Optional local image file in assets/images/<file> displayed on a 3D model's screen surface (e.g. cellphone.glb). */
   screenImage: z.string().regex(/^[a-zA-Z0-9._-]+$/, "screenImage must be a safe filename").optional(),
+  /** Optional scene progress (0..1) when this prop appears (hidden before this). */
+  revealAtPct: z.number().min(0).max(1).optional(),
   scale: z.number().min(0.2).max(5).default(1),
   color: hexColor.optional(),
   /** Real-world habitat validation mode: "logical" (default) or "free" for surreal/metaphorical placement. */
@@ -552,7 +564,7 @@ export const LIGHTING_MOODS = [
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "boat-hull", "portal-doors", "coin", "seal", "screen", "painting", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
+  "torus", "prism", "extrude-path", "lathe", "tube", "boat-hull", "portal-doors", "coin", "seal", "screen", "painting", "talisman", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
   ...SMALL_OBJECT_SHAPES,
 ] as const;
 
@@ -746,6 +758,10 @@ export const SetPieceSchema = z.object({
   revealAtPct: z.number().min(0).max(1).optional(),
   /** Optional scene progress (0..1) when this set piece disappears (e.g. an old building replaced by a new one). */
   hideAtPct: z.number().min(0).max(1).optional(),
+  /** Optional character id or role this set piece rides/follows in 3D space (e.g. a flying cloud under a leaping character; `pos` becomes a local offset). */
+  attachTo: z.string().min(1).max(40).optional(),
+  /** True for hollow chambers, furnaces, cages, or front bars/grates that characters are intentionally staged inside/behind (never ejects characters). */
+  hollow: z.boolean().optional(),
   /**
    * Exploded view: at `atPct` the parts fly apart from the piece's centre (by `spread` world units),
    * hold for `holdS` seconds so each part reads, then fly back together.
@@ -864,7 +880,7 @@ export const Camera3dSchema = z.enum([
   "low-angle-push", "high-angle", "birds-eye",
   "crane-up", "crane-down", "pedestal-up",
   "tilt-up-reveal", "tilt-down-reveal",
-  "follow-actor", "chase-actor",
+  "follow-actor", "chase-actor", "front-follow", "orbit-follow",
   "over-the-shoulder", "side-track", "dutch-push",
   "pan-left", "pan-right", "close-up-push", "two-shot",
   "pov", "top-down", "foreground-ots", "prop-ecu",
@@ -1467,7 +1483,7 @@ export const GroupReactionSchema = z.object({
 
 export const SceneSchema = z.object({
   id: z.string().min(1),
-  role: z.enum(["hook", "body", "outro"]),
+  role: z.enum(["hook", "body", "shoutout", "outro"]),
   narration: z.string().min(1),
   template: z.string().min(1),
   pose: z.string().min(1),

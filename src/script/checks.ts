@@ -432,7 +432,10 @@ export function checkScriptJson(
       if (s.role === "body" && !(s.sources?.length) && !isCtaScene(s.narration)) errs.push(`scene ${s.id} (body) has no sources`);
       errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd ?? ""));
     }
-    if (s.role !== "outro" && !s.scene3d && !s.geoMap) {
+    if (s.role === "shoutout" && s.template !== "shoutout") {
+      errs.push(`scene ${s.id} (shoutout): must use template "shoutout"`);
+    }
+    if (s.role !== "outro" && s.role !== "shoutout" && !s.scene3d && !s.geoMap) {
       errs.push(`scene ${s.id}: must include scene3d or geoMap`);
     }
     if (s.geoMap?.renderer === "globe3d" && s.geoMap.projection === "mercator") {
@@ -1139,20 +1142,20 @@ export function sceneWarnings(
     const carried = s.characters?.find(c => c.continues);
     if (carried && s.transition && TIME_JUMP_TRANSITIONS.has(s.transition))
       out.push(`scene ${s.id}: "${carried.id ?? carried.role}" continues from the previous scene, but ${s.transition} marks a jump in time; drop continues or use another transition`);
-    if (s.role !== "outro" && s.transition && SHOWY_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
+    if (s.role !== "outro" && s.role !== "shoutout" && s.transition && SHOWY_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
     const feeling = s.transition && EMOTIONAL_TRANSITIONS.get(s.transition);
     if (s.transition && feeling) {
       if (emotionalTransitions.includes(s.transition)) out.push(`scene ${s.id}: transition ${s.transition} is already used in this video; each emotional transition works once`);
       emotionalTransitions.push(s.transition);
       if (!s.transitionReason) out.push(`scene ${s.id}: transition ${s.transition} is for ${feeling}; name that story moment in transitionReason, or remove the transition`);
-      if (s.role === "hook" || s.role === "outro") out.push(`scene ${s.id}: transition ${s.transition} belongs on a body scene where the story's feeling changes, not the ${s.role}`);
+      if (s.role === "hook" || s.role === "outro" || s.role === "shoutout") out.push(`scene ${s.id}: transition ${s.transition} belongs on a body scene where the story's feeling changes, not the ${s.role}`);
     }
-    if (s.role !== "outro" && !s.scene3d) {
+    if (s.role !== "outro" && s.role !== "shoutout" && !s.scene3d) {
       // A map or template scene is one shot.
       shotCount += 1;
       shotSeconds += parseTaggedNarration(s.narration).words.length / wps;
     }
-    if (s.role !== "outro" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
+    if (s.role !== "outro" && s.role !== "shoutout" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
       out.push(`scene ${s.id}: shows data but has no sources to credit on screen; add "sourceCredit" (e.g. "World Bank, 2024")`);
     if (s.scene3d && (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || s.scene3d.enclosure?.type === "car-interior" || s.scene3d.enclosure?.type === "aircraft-interior" || s.scene3d.enclosure?.type === "cockpit" || s.scene3d.enclosure?.type === "train-interior" || s.scene3d.enclosure?.type === "bus-interior")) {
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
@@ -1167,6 +1170,27 @@ export function sceneWarnings(
       if ((hasPrisonSetPiece || hasPrisonRoomCue) && s.scene3d.enclosure?.type !== "prison") {
         out.push(`scene ${s.id}: prison scene should use enclosure.type: "prison" with a ceiling ("flat", "vaulted", or "beamed") so the cell has a seamless ceiling and no open edges`);
       }
+      const hasContainerImprisonCue = /\b(furnace|pugon|cauldron|cage|kiln|oven|coffin|sealed inside|locked inside|trapped inside|ikinulong sa)\b/i.test(s.narration);
+      if (hasContainerImprisonCue) {
+        const hasVisibleContainment = s.scene3d.setPieces.some(sp => /bars|grate|cage|cutaway|window/i.test(sp.name));
+        const solidShell = s.scene3d.setPieces.find(sp =>
+          /furnace|pugon|cauldron|kiln|oven|coffin|pot/i.test(sp.name) &&
+          sp.parts.some(pt => pt.shape === "lathe" && (pt.lathePreset === "pot" || pt.lathePreset === "jar" || pt.lathePreset === "vase" || pt.lathePreset === "barrel")),
+        );
+        if (solidShell && !hasVisibleContainment) {
+          out.push(`scene ${s.id}: narration depicts imprisonment inside "${solidShell.name}", but it uses a solid opaque shell with no bars/grate/cutaway — build a cutaway/grated chamber so the prisoner is visibly trapped behind bars and bursts out on the escape word`);
+        }
+      }
+      const hasEatCue = /\b(ate|eats|eating|devoured|bit into|kinain|kumain|kinakain)\b/i.test(s.narration);
+      if (hasEatCue && (s.characters?.length ?? 0) > 0) {
+        const EAT_ACTIONS = new Set(["eat_fruit", "eat_kamayan", "sit_eat"]);
+        const hasEatAction = (s.characters ?? []).some(ch =>
+          EAT_ACTIONS.has(ch.action) || (ch.reactions ?? []).some(r => r.action && EAT_ACTIONS.has(r.action)),
+        );
+        if (!hasEatAction) {
+          out.push(`scene ${s.id}: narration says a character ate/consumed food or fruit, but no character performs eat_fruit, eat_kamayan, or sit_eat — stage an opening MS/CU eating beat before cutting to the next action`);
+        }
+      }
       const maxStaticSec = ctx.maxStaticSec ?? 3;
       const estSec = parseTaggedNarration(s.narration).words.length / wps;
       const hasCharMotion = Boolean(s.characters?.some(c =>
@@ -1179,6 +1203,7 @@ export function sceneWarnings(
       const hasPortalDoors = s.scene3d.setPieces.some(sp => sp.parts.some(pt => pt.shape === "portal-doors"));
       if (
         s.role !== "outro" &&
+        s.role !== "shoutout" &&
         s.scene3d.camera === "static" &&
         !(s.scene3d.shots && s.scene3d.shots.length > 0) &&
         !hasCharMotion &&
@@ -1222,7 +1247,7 @@ export function sceneWarnings(
         }
       }
     }
-    if (s.role !== "outro" && s.scene3d) {
+    if (s.role !== "outro" && s.role !== "shoutout" && s.scene3d) {
       const sc = s.scene3d;
       const minItems = ctx.staging?.min_set_items ?? DEFAULT_MIN_SET_ITEMS;
       const items = sc.setPieces.length + sc.props.length + (sc.dressing?.length ?? 0) + (sc.practicals?.length ?? 0) + (sc.animals?.length ?? 0);
@@ -1304,7 +1329,7 @@ export function sceneWarnings(
         { camera: s.scene3d.camera, at: 0 },
         ...(s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
       ].sort((a, b) => a.at - b.at);
-      if (s.role !== "outro") {
+      if (s.role !== "outro" && s.role !== "shoutout") {
         shotCount += shotList.length - (s.continuesShot ? 1 : 0);
         shotSeconds += secs;
       }
@@ -1313,7 +1338,7 @@ export function sceneWarnings(
         if (k === shotList.length - 1) lastShotSec = len;
         if (len > pacing.shot_max_s) out.push(`scene ${s.id}: shot ${k} runs ${len.toFixed(1)}s (max ${pacing.shot_max_s}s); add a cut`);
         else if (len > STATIC_SHOT_MAX_S && sh.camera === "static") out.push(`scene ${s.id}: shot ${k} holds a static camera for ${len.toFixed(1)}s; a shot over ${STATIC_SHOT_MAX_S}s needs a moving camera (dolly-in, orbit, follow-actor)`);
-        if (s.role !== "outro") {
+        if (s.role !== "outro" && s.role !== "shoutout") {
           moveKinds.add(sh.camera);
           if (impactMoves.has(sh.camera)) out.push(`scene ${s.id}: camera ${sh.camera} is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
         }

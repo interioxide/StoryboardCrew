@@ -48,7 +48,7 @@ Two files hold everything together:
 
 - **`remotion/` may only `import type` from `src/`.** It runs in a browser, where Node code can't load.
 - **`src/` may import from `remotion/lib/`,** so checks and rendering share one set of maths. For example, `validate` predicts furniture overlaps with the same `remotion/lib/dressing.ts` the renderer uses.
-- So the `remotion/lib/` files that `src/` uses (`actor3d`, `camera`, `camera3d`, `cashStack`, `docReveal`, `dressing`, `geoMap`, `ik2d`, `motionClip`, `poses`, `rigContinuity`) must stay free of React and browser code.
+- So the `remotion/lib/` files that `src/` uses (`actor3d`, `camera`, `camera3d`, `cashStack`, `docReveal`, `dressing`, `geoMap`, `ik2d`, `motionClip`, `poses`, `rigContinuity`, `shoutout`) must stay free of React and browser code.
 
 ## How a video renders
 

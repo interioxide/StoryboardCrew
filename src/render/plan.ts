@@ -18,8 +18,8 @@ import { creditFor, showsData } from "./sources.js";
 import { NarrationTooLongError } from "./errors.js";
 import type { OutroStyle, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
 
-const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, outro: 0.8 };
-const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, outro: 0.3 };
+const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, shoutout: 0.35, outro: 0.8 };
+const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, shoutout: 0.15, outro: 0.3 };
 const REVEAL_AT = 3;
 /** Looping ending (no outro scene): seconds after the last word before the video restarts at the hook. */
 export const LOOP_TAIL = 0.1;
@@ -297,7 +297,7 @@ export function resolveShotTimes<
 
 /** The "Source: …" credit for a scene that shows data (override, else publishers of its sources); none when disabled or already labelled. */
 function sceneCredit(s: ScriptJson["scenes"][number], cfg?: { enabled: boolean; label: string }): { sourceCredit?: string } {
-  if (!cfg?.enabled || s.role === "outro" || !showsData(s.template, s.onScreen)) return {};
+  if (!cfg?.enabled || s.role === "outro" || s.role === "shoutout" || !showsData(s.template, s.onScreen)) return {};
   if (s.onScreen?.some(o => o.kind === "label" && /^\s*source/i.test(o.text))) return {};
   const credit = s.sourceCredit !== undefined ? s.sourceCredit : creditFor(s.sources ?? []);
   return credit ? { sourceCredit: `${cfg.label}: ${credit}` } : {};

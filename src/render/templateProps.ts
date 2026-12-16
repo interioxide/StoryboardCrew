@@ -50,6 +50,15 @@ export const TEMPLATE_PROPS: Record<string, z.ZodType> = {
     title: str.optional(),
     items: z.array(str).min(1).max(5),
   }),
+  shoutout: z
+    .object({
+      image: str.optional(),
+      images: z.array(str).min(1).optional(),
+      title: str.optional(),
+    })
+    .refine(v => Boolean(v.image) || Boolean(v.images && v.images.length > 0), {
+      message: "shoutout requires image or non-empty images[]",
+    }),
 };
 
 /** Messages like "templateProps.bullets: Too small: …". Unknown templates return [] (reported elsewhere). */

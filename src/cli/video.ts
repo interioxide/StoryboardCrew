@@ -23,6 +23,7 @@ import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
 import { ensureExtendedSfx, type ExtendedSfxName } from "../render/sfx.js";
 import { buildPlan } from "../render/plan.js";
+import { stageShoutoutImages } from "../render/shoutoutAssets.js";
 import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
 import { buildHeadAccentBob, expressionToMouthSet, fallbackPrestonBlair, postProcessMouthCues, runRhubarbCli } from "../render/rhubarb.js";
 import { FORMAT } from "../render/format.js";
@@ -265,6 +266,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       copyFileSync(channelLogoPath, join(pub, "logo.png"));
       plan.channelLogo = "logo.png";
     }
+    stageShoutoutImages(plan, dir, pub);
     const planPath = join(r, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan, null, 2));
     log(`plan: ${plan.scenes.length} scenes, ${(plan.durationFrames / plan.fps).toFixed(1)} s`);

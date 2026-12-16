@@ -42,6 +42,8 @@ export type Camera3dOptions = {
   focusSize?: number;
   /** Facing (rotY) of the framed item; the camera sits in front of it. */
   focusRotY?: number;
+  /** True when focusing on a flat-lying tabletop screen prop (e.g. phone lying flat with rotX ≈ 0) so prop-ecu looks down onto the screen. */
+  focusFlatTopDown?: boolean;
   /** Optional 0..1 decaying impact jolt triggered by 3D VFX bursts (explosion, lightning, shockwave). */
   impactJolt?: number;
   /** Push-in moves (dolly-in, low-angle-push, close-up-push) grow the subject by this fraction per second at a steady speed. Unset: the fixed eased travel. */
@@ -230,7 +232,7 @@ function pushDistance(d0: number, p: number, seconds: number, rate: number): num
 }
 /** Moves held at eye level when `eyeLevel` is set (moves with their own deliberate height are left alone). */
 const EYE_LEVEL = new Set<Scene3dSpec["camera"]>([
-  "dolly-in", "static", "two-shot", "follow-actor", "chase-actor", "side-track",
+  "dolly-in", "static", "two-shot", "follow-actor", "chase-actor", "front-follow", "orbit-follow", "side-track",
   "pan-left", "pan-right", "orbit-left", "orbit-right", "arc-push",
 ]);
 
@@ -256,14 +258,14 @@ const SHOT_FIT: Partial<Record<NonNullable<Scene3dSpec["shot"]>, { size: number;
 const DEFAULT_SHOT: Partial<Record<Scene3dSpec["camera"], NonNullable<Scene3dSpec["shot"]>>> = {
   "dolly-in": "MS", static: "MS", "low-angle-push": "MS", "dutch-push": "MS",
   "orbit-left": "MS", "orbit-right": "MS", "orbit-around": "MS", "orbit-reveal": "MS", "arc-push": "MS",
-  "pan-left": "MS", "pan-right": "MS", "follow-actor": "MS", "chase-actor": "MS", "side-track": "MS",
+  "pan-left": "MS", "pan-right": "MS", "follow-actor": "MS", "chase-actor": "MS", "front-follow": "MS", "orbit-follow": "MS", "side-track": "MS",
   "two-shot": "MS", "over-the-shoulder": "MS", "close-up-push": "CU",
   "tilt-up-reveal": "MS", "tilt-down-reveal": "MS", "pedestal-up": "MS", "impact-shake": "MS",
   "whip-pan-right": "MS", "reaction-whip": "MS",
 };
 /** Moves whose lookAt follows the actors each frame. */
 const TRACKING = new Set<Scene3dSpec["camera"]>([
-  "follow-actor", "chase-actor", "side-track", "close-up-push", "two-shot",
+  "follow-actor", "chase-actor", "front-follow", "orbit-follow", "side-track", "close-up-push", "two-shot",
   "dolly-zoom", "crash-zoom", "zoom-out-shock", "reaction-whip",
 ]);
 /** Moves composed off-centre or whipping between two actors on purpose. */
@@ -627,6 +629,27 @@ export function camera3dPose(
       lookAt = [tx, ty + 1.85, tz - 1.6];
       fov = 48;
       break;
+    case "front-follow": {
+      // Hero lead camera flying ahead of the moving/airborne actor, looking straight back at their face.
+      const lead = opts.facingSign ?? 1;
+      pos = [tx + lead * (5.6 - glide * 0.9), ty + 1.95 + glide * 0.15, tz + 3.1 - glide * 0.5];
+      lookAt = [tx, ty + 1.85, tz];
+      fov = 40 - glide * 2.5;
+      roll = -lead * 0.014 * Math.sin(p * Math.PI);
+      break;
+    }
+    case "orbit-follow": {
+      // Silky-smooth orbital camera tracking a moving/flying actor: glides from side-3/4 across their front face into a heroic fly-past.
+      const lead = opts.facingSign ?? 1;
+      const g = cinemaGlide(p);
+      const ang = lead * (-0.32 + g * 1.75); // ~-18° -> +82° smooth orbit around moving subject
+      const rad = 7.6 - g * 2.1;
+      pos = [tx + Math.sin(ang) * rad, ty + 2.0 + Math.sin(g * Math.PI) * 0.55, tz + Math.cos(ang) * rad];
+      lookAt = [tx, ty + 1.85, tz];
+      fov = 43 - g * 3.5;
+      roll = -lead * 0.02 * Math.sin(g * Math.PI);
+      break;
+    }
     case "over-the-shoulder": {
       const side = sx >= tx ? -1 : 1;
       pos = [tx + side * 2.8, ty + 2.75, tz + 6.8 - glide * 0.8];
@@ -706,7 +729,9 @@ export function camera3dPose(
       const dist = Math.max(1.1, (opts.focusSize ?? 0.3) * 1.2);
       const ry = opts.focusRotY ?? 0;
       const d = dist * (1 - glide * 0.06);
-      pos = [f[0] + Math.sin(ry) * d * 0.97, f[1] + d * 0.24, f[2] + Math.cos(ry) * d * 0.97];
+      const horiz = opts.focusFlatTopDown ? 0.42 : 0.97;
+      const elev = opts.focusFlatTopDown ? 0.9 : 0.24;
+      pos = [f[0] + Math.sin(ry) * d * horiz, f[1] + d * elev, f[2] + Math.cos(ry) * d * horiz];
       lookAt = f;
       fov = 30;
       break;
@@ -1126,7 +1151,7 @@ export function camera3dPose(
       ? 0.55
       : opts.shot === "CU" || camera === "rack-focus"
         ? 0.72
-        : camera === "chase-actor" || camera === "follow-actor"
+        : camera === "chase-actor" || camera === "follow-actor" || camera === "front-follow" || camera === "orbit-follow"
           ? 1.25
           : 1.0;
   const handheldAmt = (opts.handheld ?? (camera === "static" ? 0 : 0.35)) * (isStabilizedDive ? 0.3 : shotHandheldScale);

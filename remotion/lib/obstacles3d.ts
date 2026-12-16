@@ -99,6 +99,7 @@ export function collectSceneObstacles(
   for (const piece of scene.setPieces ?? []) {
     if (piece.revealAtPct !== undefined && pct < piece.revealAtPct) continue;
     if (piece.hideAtPct !== undefined && pct >= piece.hideAtPct) continue;
+    if (piece.hollow || piece.attachTo || /bars|grate|cage/i.test(piece.name)) continue;
     addSetPieceObstacles(piece, out);
   }
 

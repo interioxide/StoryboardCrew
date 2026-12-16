@@ -183,6 +183,7 @@ A beat that has only one of the three is a summary, not a story: rewrite it or m
   - **Comment beat (`Cta: comment`)** when `cta.commentPrompt` is true: one concrete question the viewer can answer in a few words (an opinion, a guess, a personal experience), placed after the final payoff and before `## Outro` — never a generic *"comment below"*.
   - Comment CTA beats need no `Sources:` line and count toward the word budget. In a Short, a comment question is optional and only if it costs ≤ 2 s.
   - **Closing takeaway:** before the comment beat (or the outro in a Short), give one beat with the storyteller's honest takeaway — what the facts add up to for the viewer — built only from research.md and respectful to everyone involved (no mocking, no partisan cheerleading).
+- **Manual-only Shoutout (`## Shoutout`):** **Never** add a `## Shoutout` section on your own. Only write `## Shoutout` (spoken shoutout script, no `Sources:` line) when the owner explicitly asks for a shoutout in their prompt.
 - **Tell the chosen angle, not the event (`docs/ANGLE_GUIDE.md`):** read `## Angle` and the matching candidate in `## Angle candidates` in research.md. The hook raises that candidate's first question (or states its surprising claim); each beat answers one of its **Questions** and raises the next, in the listed order; the final body beat pays off the deepest one. Use the news facts (what happened, when) only as quick setup — never let the script turn back into the **covered angle** summary. Every listed question gets an answer.
 - **Write for the eye too (Cinematic Show-Don't-Tell & Visual/Audio Intent):**
   - Anchor every beat on **sensory, filmable details** — concrete drawable nouns, light/weather/scale, physical actions, contrasts, or numbers (e.g., a burning bakery, a pitch-black tunnel, a five-million-dollar check) rather than abstract filler.
@@ -245,6 +246,9 @@ Sources: <url>
 ### b4
 Cta: comment
 <long-form only: one concrete question for the audience before Outro, no Sources line>
+
+## Shoutout
+<ONLY when explicitly requested by the owner via prompt — spoken shoutout line, no Sources line; omit by default>
 
 ## Outro
 <channel.outroLine or a close variant>

@@ -98,6 +98,26 @@ const PropsFor: React.FC<{ action: ActorAction; amount: number; t: number; dir: 
       </group>
     );
   }
+  if (action === "eat_fruit") {
+    const u = t % 2.6;
+    const bitten = u > 0.95;
+    return (
+      <>
+        {at([acting[0], acting[1] + 0.02], (
+          <group>
+            {/* Lush round peach / forbidden fruit cradled directly in the acting hand */}
+            <Flat2DPart w={0.3} h={0.28} r={0.14} color="#FF9E8A" />
+            <Flat2DPart w={0.15} h={0.15} r={0.075} color="#FFE4A8" outline={false} position={[-0.04, 0.03, 0.008]} />
+            <Flat2DPart w={0.12} h={0.06} r={0.03} color="#4CAF50" position={[0.05, 0.145, 0.01]} rotationZ={0.38} />
+            {bitten && (
+              <Flat2DPart w={0.12} h={0.12} r={0.06} color="#FFF4D6" outline={false} position={[0.085, 0.02, 0.012]} />
+            )}
+          </group>
+        ), 0.13)}
+        <FoodResidue2D origin={acting} dir={dir} t={t} crumbColor="#FFE4A8" juiceColor="#FF7B5C" />
+      </>
+    );
+  }
   if (held) return null;
   switch (action) {
     case "fan_self":
@@ -162,6 +182,7 @@ const PropsFor: React.FC<{ action: ActorAction; amount: number; t: number; dir: 
             const bite = storyPropAmount((u - 0.35) / 0.2) * (1 - storyPropAmount((u - 1.1) / 0.2));
             return bite > 0.01 ? at([acting[0], acting[1] + 0.05], <group scale={[bite, bite, 1]}><Flat2DPart w={0.1} h={0.09} r={0.04} color="#FFFDF5" /></group>, 0.14) : null;
           })()}
+          <FoodResidue2D origin={acting} dir={dir} t={t} crumbColor="#FFFDF5" juiceColor="#D9A438" />
         </>
       );
     case "plant_rice":
@@ -216,6 +237,36 @@ function phases(s: Blend): { action: ActorAction; amount: number; t: number }[] 
 }
 
 /** Hand-held props of a story action (upper-body space). */
+/** Deterministic animated food residue (crumbs & juice flecks) bursting and falling with gravity on every bite. */
+const FoodResidue2D: React.FC<{ origin: [number, number]; dir: -1 | 1; t: number; crumbColor: string; juiceColor: string }> = ({ origin, dir, t, crumbColor, juiceColor }) => {
+  const u = t % 2.6;
+  const dt = u - 0.88;
+  if (dt <= 0 || dt > 0.95) return null;
+  const fade = Math.max(0, 1 - dt / 0.95);
+  const specks = [
+    { vx: 0.24, vy: 0.22, r: 0.036, col: crumbColor },
+    { vx: -0.18, vy: 0.26, r: 0.03, col: juiceColor },
+    { vx: 0.34, vy: 0.12, r: 0.028, col: juiceColor },
+    { vx: -0.08, vy: 0.3, r: 0.032, col: crumbColor },
+    { vx: 0.14, vy: 0.16, r: 0.026, col: crumbColor },
+    { vx: -0.26, vy: 0.14, r: 0.024, col: juiceColor },
+  ];
+  return (
+    <group position={[origin[0] + dir * 0.05, origin[1] + 0.06, 0.18]}>
+      {specks.map((sp, i) => {
+        const px = sp.vx * dir * dt;
+        const py = sp.vy * dt - 0.5 * 1.15 * dt * dt;
+        const sc = Math.max(0.01, fade);
+        return (
+          <group key={i} position={[px, py, 0]} scale={[sc, sc, 1]}>
+            <Flat2DPart w={sp.r} h={sp.r} r={sp.r * 0.5} color={sp.col} outline={false} castShadow={false} />
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
 export const StoryHandProps2D: React.FC<{ state: Blend; dir: -1 | 1; left: Point; right: Point; torsoTilt: number; held: boolean; weaponRight?: boolean }> = ({ state, dir, left, right, torsoTilt, held, weaponRight = false }) => (
   <>
     {phases(state).map(p => (

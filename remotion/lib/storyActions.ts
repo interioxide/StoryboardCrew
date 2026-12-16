@@ -293,6 +293,7 @@ export const STORY_ACTIONS: Partial<Record<ActorAction, StoryAction>> = {
     fist: "R",
   },
   eat_kamayan: { ...eat, base: { L: [-0.16, 0.5], R: [0.02, 0.64], h: -0.05, hy: -0.03 } },
+  eat_fruit: { ...eat, base: { L: [-0.26, 0.42], R: [0.16, 0.72], h: -0.04, hy: -0.02 }, fist: "R" },
   sign_of_cross: {
     // The figure's own right hand (screen left): forehead, chest, left shoulder, right shoulder, then folded.
     loop: 5.2,

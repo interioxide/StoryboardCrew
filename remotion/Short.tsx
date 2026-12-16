@@ -49,10 +49,11 @@ const SceneView: React.FC<{
   const { width, height } = plan;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
-  // Captions-only: the closing scene keeps its card; no other template draws.
-  const showTemplate = Boolean(Template) && (!plan.captionsOnly || scene.role === "outro") && (
+  const isDedicatedCard = scene.role === "outro" || scene.role === "shoutout";
+  // Captions-only: closing/shoutout cards keep their template; no other template draws.
+  const showTemplate = Boolean(Template) && (!plan.captionsOnly || isDedicatedCard) && (
     !cinematic
-    || scene.role === "outro"
+    || isDedicatedCard
     || scene.role === "hook"
     || scene.template === "data-chart"
     || scene.template.startsWith("host_plus_")
@@ -228,7 +229,7 @@ const SceneView: React.FC<{
       {/* Only the visual stage transforms during moving transitions; logo & captions stay rock-steady above it. */}
       <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle, ...(crtTwitch ? { transform: `${stageTransitionStyle?.transform ?? ""} translateX(${crtTwitch}px)`.trim() } : {}) }}>
         {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
-        {layout.scrim && !cinematic && !plan.captionsOnly && scene.role !== "outro" && (
+        {layout.scrim && !cinematic && !plan.captionsOnly && !isDedicatedCard && (
           <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
         )}
         {showTemplate && Template && <Template scene={scene} plan={plan} />}
@@ -242,7 +243,7 @@ const SceneView: React.FC<{
       {scene.transition && !PURE_DISSOLVES.has(scene.transition) && !isOpeningScene && (
         <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={accentDur} sceneId={scene.id} />
       )}
-      {plan.channelLogo && !plan.hideWatermark && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
+      {plan.channelLogo && !plan.hideWatermark && !isDedicatedCard && inOwnSpan(frame, scene.durationFrames) && (
         <Img
           src={staticFile(plan.channelLogo)}
           style={{
@@ -256,15 +257,15 @@ const SceneView: React.FC<{
           }}
         />
       )}
-      {scene.role !== "outro" && !plan.captionsOnly && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
-      {layout.scrim && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
+      {!isDedicatedCard && !plan.captionsOnly && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
+      {layout.scrim && !isDedicatedCard && inOwnSpan(frame, scene.durationFrames) && (
         <CaptionScrim
           band={layout.captions}
           ink={bible.captions.stroke_color}
           opacity={scrimOpacity}
         />
       )}
-      {scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
+      {!isDedicatedCard && inOwnSpan(frame, scene.durationFrames) && (
         <Captions
           scene={scene}
           style={plan.style}

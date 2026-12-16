@@ -67,7 +67,7 @@ const GLIDE_CAMERAS = new Set([
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "aerial-dive", "object-dive",
   "crane-up", "crane-down", "pedestal-up", "spiral-crane",
   "tilt-up-reveal", "tilt-down-reveal", "abyss-tilt-down",
-  "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor", "focus-shift",
+  "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor", "front-follow", "orbit-follow", "focus-shift",
 ]);
 const IMPACT_CAMERAS = new Set(["impact-shake", "shake"]);
 const RISER_CAMERAS = new Set(["dolly-zoom"]);

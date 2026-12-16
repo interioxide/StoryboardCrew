@@ -17,6 +17,8 @@ import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
 import { hoseLimbPoints, type InkPath, type RibbonWidth } from "../lib/hoseLimb";
 import { AUTO_INK_SAG } from "../lib/motionClip";
 import { footwearHemLayer, lowerGarmentScale, resolveHairUnderHeadwear, sleeveRenderConfig, upperGarmentFinish, type ClothingView, type LowerLegPose, type SleeveRenderConfig } from "../lib/clothing";
+import { FOOTWEAR_ANKLE_OFFSET_X, resolveFootwearFlipX, resolveFootwearRotZ } from "../lib/footwear";
+import { resolveMonkeyHead16Way } from "../lib/monkeyFace";
 import { buildLimbScale, makeEarConchaShape, makeEarShape, makeEyelidCreaseShape, makeFootwearShape, makeFrontNoseBridgeShape, makePelvisBridgeShape, makeTaperedBrowShape } from "../lib/anatomyShapes";
 import { ribbonStripGeometry } from "./ribbonCache";
 import {
@@ -772,12 +774,63 @@ function makeCurvedMouthShape(w: number, curve: number, thickness: number): THRE
   return s;
 }
 
+function makeMonkeyFaceMaskShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  // Realistic sculpted simian heart/widow's-peak face mask: crisp brow arches, softer temple pinch, full rounded muzzle
+  s.moveTo(0, 0.555);
+  // Right brow arch curving cleanly over the eye socket
+  s.bezierCurveTo(0.095, 0.675, 0.285, 0.685, 0.335, 0.545);
+  // Natural zygomatic/temple contour
+  s.bezierCurveTo(0.355, 0.465, 0.315, 0.405, 0.295, 0.365);
+  // Fuller, rounder simian muzzle & cheek pads
+  s.bezierCurveTo(0.385, 0.305, 0.39, 0.165, 0.285, 0.068);
+  // Contoured simian chin
+  s.bezierCurveTo(0.195, 0.012, 0.085, 0.004, 0, 0.004);
+  // Mirror left half
+  s.bezierCurveTo(-0.085, 0.004, -0.195, 0.012, -0.285, 0.068);
+  s.bezierCurveTo(-0.39, 0.165, -0.385, 0.305, -0.295, 0.365);
+  s.bezierCurveTo(-0.315, 0.405, -0.355, 0.465, -0.335, 0.545);
+  s.bezierCurveTo(-0.285, 0.685, -0.095, 0.675, 0, 0.555);
+  s.closePath();
+  return s;
+}
+
+function makeMonkeyProfileSnoutShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  // Protruding curved simian muzzle/snout for 3/4 and side views (replaces pointy human nose with authentic primate snout)
+  s.moveTo(0.12, 0.42);
+  s.bezierCurveTo(0.24, 0.40, 0.34, 0.35, 0.36, 0.27);
+  s.bezierCurveTo(0.38, 0.18, 0.33, 0.09, 0.21, 0.04);
+  s.bezierCurveTo(0.11, 0.01, 0.02, 0.03, -0.04, 0.12);
+  s.bezierCurveTo(-0.06, 0.24, 0.0, 0.38, 0.12, 0.42);
+  s.closePath();
+  return s;
+}
+
+function makeMonkeyCheekTuftShape(side: -1 | 1): THREE.Shape {
+  const s = new THREE.Shape();
+  // Soft curved layered simian cheek fur tufts (organic curves instead of rigid triangles)
+  s.moveTo(side * 0.32, 0.39);
+  s.quadraticCurveTo(side * 0.44, 0.38, side * 0.485, 0.34);
+  s.quadraticCurveTo(side * 0.44, 0.31, side * 0.41, 0.285);
+  s.quadraticCurveTo(side * 0.48, 0.265, side * 0.505, 0.22);
+  s.quadraticCurveTo(side * 0.44, 0.20, side * 0.39, 0.185);
+  s.quadraticCurveTo(side * 0.44, 0.15, side * 0.42, 0.115);
+  s.quadraticCurveTo(side * 0.35, 0.115, side * 0.28, 0.13);
+  s.closePath();
+  return s;
+}
+
 const FRONT_EAR_L = makeEarShape(-1, "front");
 const FRONT_EAR_R = makeEarShape(1, "front");
 const FRONT_CONCHA_L = makeEarConchaShape(-1);
 const FRONT_CONCHA_R = makeEarConchaShape(1);
 const FRONT_NOSE_BRIDGE = makeFrontNoseBridgeShape();
 const EYELID_CREASE = makeEyelidCreaseShape(0.145, 0.022);
+const MONKEY_FACE_MASK = makeMonkeyFaceMaskShape();
+const MONKEY_PROFILE_SNOUT = makeMonkeyProfileSnoutShape();
+const MONKEY_CHEEK_TUFT_L = makeMonkeyCheekTuftShape(-1);
+const MONKEY_CHEEK_TUFT_R = makeMonkeyCheekTuftShape(1);
 const FOOTWEAR_SHAPES = {
   shoes: makeFootwearShape("shoes"),
   sneakers: makeFootwearShape("sneakers"),
@@ -806,7 +859,7 @@ const Footwear2D: React.FC<{
   }
   if (style === "barefoot") {
     return (
-      <group position={[0, 0.018, 0]}>
+      <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.08]} outlineOffset={[0, 0.0053]} castShadow={false} />
         <Flat2DPart w={0.026} h={0.036} r={0.01} color={INK} outline={false} castShadow={false} position={[0.088, -0.02, 0.008]} rotationZ={-0.12} />
       </group>
@@ -814,7 +867,7 @@ const Footwear2D: React.FC<{
   }
   if (style === "sandals" || style === "waraji") {
     return (
-      <group position={[0, 0.018, 0]}>
+      <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.08]} outlineOffset={[0, 0.0053]} castShadow={false} />
         <Flat2DPart w={0.26} h={0.034} r={0.014} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.016, -0.054, 0.006]} />
         <Flat2DPart w={0.13} h={0.03} r={0.012} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.03, 0.002, 0.008]} rotationZ={-0.24} />
@@ -826,7 +879,7 @@ const Footwear2D: React.FC<{
   }
   if (style === "sneakers") {
     return (
-      <group position={[0, 0.018, 0]}>
+      <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.sneakers} color={shoeColor} finish="fabric" outlineScale={[1.09, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
         <Flat2DPart w={0.265} h={0.032} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.016, -0.054, 0.005]} />
         <Flat2DPart w={0.08} h={0.028} r={0.012} color="#F8FAFC" outline={false} castShadow={false} position={[0.108, -0.026, 0.008]} />
@@ -836,7 +889,7 @@ const Footwear2D: React.FC<{
   }
   if (style === "boots" || style === "combat-boots" || style === "greaves") {
     return (
-      <group position={[0, 0.018, 0]}>
+      <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.boots} color={shoeColor} finish={style === "greaves" ? "metal" : "leather"} outlineScale={[1.1, 1.05]} outlineOffset={[0, 0.0034]} castShadow={false} />
         <Flat2DPart w={0.265} h={0.032} r={0.012} color="#111827" outline={false} castShadow={false} position={[0.014, -0.054, 0.007]} />
         {style === "greaves" && (
@@ -849,7 +902,7 @@ const Footwear2D: React.FC<{
     );
   }
   return (
-    <group position={[0, 0.018, 0]}>
+    <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
       <Shape2DPart shape={FOOTWEAR_SHAPES.shoes} color={shoeColor} finish="leather" outlineScale={[1.09, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
       <Flat2DPart w={0.265} h={0.026} r={0.01} color="#111827" outline={false} castShadow={false} position={[0.016, -0.056, 0.006]} />
       <Flat2DPart w={0.08} h={0.02} r={0.009} color="#FFFFFF" outline={false} castShadow={false} position={[0.085, 0.008, 0.008]} rotationZ={-0.18} />
@@ -1930,6 +1983,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const base = ROLE_COLORS[spec.role];
   const baseSkin = ap?.facialFeatures?.skinTone ?? spec.palette?.skin ?? base.skin;
   const skin = state.fx === "rage_purple" ? "#8B3FBF" : baseSkin;
+  const isMonkey = ap?.facialFeatures?.species === "monkey";
+  const muzzleColor = ap?.facialFeatures?.muzzleColor ?? "#F4CFA0";
+  const faceSkin = isMonkey ? muzzleColor : skin;
   const hairColor = ap?.hairStyle?.color ?? spec.palette?.hair ?? base.hair;
   const outfit = ap?.upperClothing?.color ?? spec.palette?.outfit ?? base.outfit;
   const isJacketUpper = Boolean(
@@ -1984,6 +2040,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         )
       : profile;
   const angled = profile.isSide || profile.isThreeQuarter || profile.isBackThreeQuarter;
+  const monkey16 = isMonkey ? resolveMonkeyHead16Way(profile.view) : null;
   const headCover = ap?.headwear?.style ?? "none";
   const earHidden =
     ["hood", "headscarf", "hijab", "visor-helmet"].includes(headCover) ||
@@ -2121,11 +2178,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const isThrusting = state.action === "charge" || state.action === "sword_swing" || state.action === "throw";
   const UPRIGHT_WEAPONS = new Set([
     "scroll", "document", "book", "lantern", "astrolabe", "briefcase", "smartphone", "tablet", "laptop", "hologram-pad",
-    "crozier", "scepter",
+    "crozier", "staff", "scepter",
     ...(isThrusting ? [] : ["spear", "pike", "halberd"]),
   ]);
   const UPRIGHT_LEGACY_PROPS = new Set([
-    "briefcase", "money", "document", "chart", "chip", "sign", "scroll", "bandage", "crozier", "scepter",
+    "briefcase", "money", "document", "chart", "chip", "sign", "scroll", "bandage", "crozier", "staff", "scepter",
   ]);
   const keepPropUpright = ap?.weaponOrProp
     ? UPRIGHT_WEAPONS.has(ap.weaponOrProp.style)
@@ -2344,7 +2401,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 const fy = seatedLegs.shoeY;
                 // Shoes sit under the knees; robed sitters (no drawn legs) keep them tucked at the hem.
                 const shoeZ = isPapal || isClergy || isRoyal || hideLegsForDynamicLower ? 0.075 * sit : seatedLegs.shoeZ;
-                const shoeFlipX = profile.footDir === -1 ? -1 : 1;
+                const shoeFlipX = resolveFootwearFlipX(profile.footDir, side === -1 ? "L" : "R");
                 return (
                   <group key={side} scale={[shoeFlipX, 1, 1]} position={[fx, fy, shoeZ]}>
                     <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isBack={profile.isBack} isPapal={isPapal} />
@@ -2397,7 +2454,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 [-0.2 * bodySX + 0.04 * turn, frontKneelLegs.frontShoeY, isPapal || isClergy || isRoyal || hideLegsForDynamicLower ? 0.08 * kneel : frontKneelLegs.frontShoeZ, "front"],
                 [0.2 * bodySX + 0.04 * turn, frontKneelLegs.backShoeY, isPapal || isClergy || isRoyal || hideLegsForDynamicLower ? -0.1 * kneel : frontKneelLegs.backShoeZ, "back"],
               ] as const).map(([fx, fy, fz, key]) => {
-                const shoeFlipX = profile.footDir === -1 ? -1 : 1;
+                const shoeFlipX = resolveFootwearFlipX(profile.footDir, key === "front" ? "L" : "R");
                 const showBackShoe = profile.isBack || key === "back";
                 return (
                   <group key={key} scale={[shoeFlipX, 1, 1]} position={[fx, fy, fz]}>
@@ -2420,9 +2477,13 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             const hideLegsUnderRobe = !isMountedChar && (isPapal || isClergy || (isSeated && isRoyal) || hideLegsForDynamicLower);
             const shoeZ = isMountedChar ? legZ + 0.015 : isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : legZ + hemLayer.shoeZDelta;
             const isBackKneelShoe = useSideKneelLegs && legKey === sideKneel.backLeg;
-            const footOffX = isBackKneelShoe ? sideKneelDir * 0.02 : profile.footDir === 0 ? 0 : profile.footDir * 0.042;
-            const shoeFlipX = profile.footDir === -1 ? -1 : 1;
-            const shoeRotZ = isBackKneelShoe && !hideLegsUnderRobe ? sideKneel.backShoeRotZ : (legKey === "L" ? pose.shoeLRotZ : pose.shoeRRotZ);
+            // Footwear2D pivots at its exact ankle joint (0, 0), so no manual footOffX hack is needed.
+            const footOffX = isBackKneelShoe ? -sideKneelDir * 0.02 : 0;
+            const shoeFlipX = resolveFootwearFlipX(profile.footDir, legKey);
+            const baseShoeRotZ = legKey === "L" ? pose.shoeLRotZ : pose.shoeRRotZ;
+            const shoeRotZ = isBackKneelShoe && !hideLegsUnderRobe
+              ? sideKneel.backShoeRotZ
+              : resolveFootwearRotZ(rot + knee, baseShoeRotZ, state.jumpPhase ?? 0);
             const shoePosX = hideLegsUnderRobe && useSideKneelLegs ? hx + (isBackKneelShoe ? -sideKneelDir * 0.14 : sideKneelDir * 0.16) : foot[0] + footOffX;
             const shoePosY = hideLegsUnderRobe && useSideKneelLegs ? 0.075 : foot[1] + (isBackKneelShoe ? 0.02 : 0);
             return (
@@ -2702,9 +2763,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <group scale={[bodySX, 1, 1]}>
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="behind" z={-0.055} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="back" z={profile.isBack ? 0.028 : -0.065} />
-            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" z={0.052} />
+            <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" zLayer="behind" z={profile.isBack ? 0.052 : -0.055} />
             {profile.showFrontTorsoDetails && (
-              <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="front" z={0.06} />
+              <>
+                <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" zLayer="front" z={0.052} />
+                <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="front" z={0.06} />
+              </>
             )}
             </group>
             <group scale={[flip, 1, 1]}>
@@ -2772,7 +2836,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             )}
             <group position={[0, HAND_GRIP_OFFSET_Y, aimGun.active ? -0.002 : rightPropZ]} rotation={[0, 0, propCounterRot + pose.propLagRot + staffLean]}>
               <group position={[rightGrip.dx, rightGrip.dy, 0]} scale={[aimGun.scaleX * bowMirror, 1, 1]}>
-                {!weaponLeft && ap?.weaponOrProp && ap.weaponOrProp.style !== "none"
+                {!weaponLeft && ap?.weaponOrProp && ap.weaponOrProp.style !== "none" && state.action !== "eat_fruit" && state.action !== "eat_kamayan" && state.action !== "sit_eat"
                   ? <DynamicWeaponLayer weapon={ap.weaponOrProp} isAiming={aimGun.active} frame={frame} fps={fps} {...(bowNock ? { bowNock } : {})} />
                   : spec.prop && spec.prop !== "none"
                     ? <HeldProp2D prop={spec.prop} {...(heldDoc ? { heldDoc } : {})} hidden={hideHeldProp} />
@@ -2826,12 +2890,45 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <group scale={[flip, 1, 1]}>
             <group>
             {angled && (
-              <ProfileHead mode={hp.isSide ? "side" : hp.isBackThreeQuarter ? "back-three-quarter" : "three-quarter"} skin={skin} earShade={shadeHex(skin, 0.72)} rimColor={rim.color} rimX={rimX * flip} earHidden={earHidden} />
+              <>
+                <ProfileHead mode={hp.isSide ? "side" : hp.isBackThreeQuarter ? "back-three-quarter" : "three-quarter"} skin={skin} earShade={shadeHex(skin, 0.72)} rimColor={rim.color} rimX={rimX * flip} earHidden={earHidden || isMonkey} />
+                {isMonkey && monkey16 && !earHidden && (
+                  <>
+                    {/* 16-way sculpted cupped monkey ear on near side */}
+                    <group position={[monkey16.nearEar.x, monkey16.nearEar.y, monkey16.nearEar.z]} scale={[monkey16.nearEar.scaleX, 1, 1]} rotation={[0, 0, 0.08]}>
+                      <Flat2DPart w={0.23} h={0.26} r={0.115} color={skin} outlinePad={0.016} castShadow={false} />
+                      <Flat2DPart w={0.148} h={0.175} r={0.074} color={muzzleColor} outline={false} castShadow={false} position={[0.012, -0.004, 0.004]} />
+                      <Flat2DPart w={0.082} h={0.095} r={0.041} color={shadeHex(muzzleColor, 0.76)} outline={false} castShadow={false} position={[0.018, -0.01, 0.006]} />
+                    </group>
+                    {/* 16-way far-side monkey ear peeking out smoothly across front/3/4/back octants */}
+                    {monkey16.farEar.visible && (
+                      <group position={[monkey16.farEar.x, monkey16.farEar.y, monkey16.farEar.z]} scale={[monkey16.farEar.scaleX, 1, 1]} rotation={[0, 0, -0.08]}>
+                        <Flat2DPart w={0.22} h={0.25} r={0.11} color={skin} outlinePad={0.015} castShadow={false} />
+                        <Flat2DPart w={0.135} h={0.16} r={0.068} color={muzzleColor} outline={false} castShadow={false} position={[-0.01, -0.004, 0.004]} />
+                      </group>
+                    )}
+                    {/* 16-way curved simian cheek fur tufts */}
+                    {monkey16.showNearTuft && (
+                      <group scale={[monkey16.tuftScaleX, 1, 1]}>
+                        <Shape2DPart shape={MONKEY_CHEEK_TUFT_L} color={skin} outlineScale={[1.08, 1.08]} castShadow={false} position={[0.02, 0, -0.004]} />
+                      </group>
+                    )}
+                  </>
+                )}
+              </>
             )}
             {!angled && (
               <>
-                {/* Anatomical contoured ears with sculpted helix & concha shadow */}
-                {(() => {
+                {/* Anatomical contoured ears (or prominent rounded monkey ears when species === "monkey") */}
+                {isMonkey ? (
+                  ([-1, 1] as const).map(es => (
+                    <group key={es} position={[es * 0.455, 0.435, -0.008]}>
+                      <Flat2DPart w={0.24} h={0.26} r={0.12} color={skin} outlinePad={0.016} castShadow={false} />
+                      <Flat2DPart w={0.15} h={0.17} r={0.075} color={muzzleColor} outline={false} castShadow={false} position={[-es * 0.01, -0.006, 0.004]} />
+                      <Flat2DPart w={0.075} h={0.085} r={0.038} color={shadeHex(muzzleColor, 0.78)} outline={false} castShadow={false} position={[-es * 0.018, -0.008, 0.006]} />
+                    </group>
+                  ))
+                ) : (() => {
                   const frontEar = earPlacement("front", earHidden);
                   const earAbsX = Math.abs(frontEar.x);
                   return ([-1, 1] as const).map(es => (
@@ -2841,6 +2938,13 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     </group>
                   ));
                 })()}
+                {/* Fluffy simian cheek fur tufts */}
+                {isMonkey && (
+                  <>
+                    <Shape2DPart shape={MONKEY_CHEEK_TUFT_L} color={skin} outlineScale={[1.08, 1.08]} castShadow={false} position={[0, 0, -0.004]} />
+                    <Shape2DPart shape={MONKEY_CHEEK_TUFT_R} color={skin} outlineScale={[1.08, 1.08]} castShadow={false} position={[0, 0, -0.004]} />
+                  </>
+                )}
                 {/* Anatomical front head silhouette (tapered cheekbones, jawline & chin + rim edge + soft cel shadow) */}
                 <OutlinePart pts={FRONT_HEAD_OUTLINE} color={rim.color} ink={0} position={[rimX, 0, -0.012]} />
                 <OutlinePart pts={FRONT_HEAD_OUTLINE} color={skin} castShadow />
@@ -3046,6 +3150,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
             {!hp.isBack && (
             <group position={[faceShift, 0, 0]}>
+            {/* 16-way monkey heart/widow's-peak face mask (strictly centered in faceShift space behind eyes/nose/mouth) */}
+            {isMonkey && monkey16 && monkey16.showFaceMask && (
+              <group position={[monkey16.maskOffsetX, 0, 0.008]} scale={[monkey16.maskScaleX, 1, 1]}>
+                <Shape2DPart shape={MONKEY_FACE_MASK} color={muzzleColor} outlineScale={[1.045, 1.035]} castShadow={false} />
+              </group>
+            )}
             {/* Eyes + natural upper eyelids (X X when dead, ^ ^ arched happy eyes when laughing, cleanly shut line when eyes_closed) */}
             {([-body.eyeSpacing, body.eyeSpacing] as const).filter(rawEx => (rawEx < 0 ? hp.showLeftEye : hp.showRightEye)).map(rawEx => {
               const ex = hp.isSide ? 0 : rawEx;
@@ -3102,7 +3212,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   {!blink && (
                     <>
                       {/* Subtle iris ring + dark inner pupil */}
-                      <Flat2DPart w={pupW * 1.18} h={pupH * 1.18} r={Math.min(pupW, pupH) * 0.59} color="#3B2F2F" outline={false} castShadow={false} position={[g.x + tremorX, g.y + tremorY, 0.003]} />
+                      <Flat2DPart w={pupW * 1.18} h={pupH * 1.18} r={Math.min(pupW, pupH) * 0.59} color={isMonkey ? "#E9A825" : "#3B2F2F"} outline={false} castShadow={false} position={[g.x + tremorX, g.y + tremorY, 0.003]} />
                       <Flat2DPart w={pupW * 0.84} h={pupH * 0.84} r={Math.min(pupW, pupH) * 0.42} color={INK} outline={false} castShadow={false} position={[g.x + tremorX, g.y + tremorY, 0.0045]} />
                     </>
                   )}
@@ -3124,7 +3234,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     const depth = lowH + 0.016;
                     return (
                       <>
-                        <SkinPatch geometry={cheekGeometry(depth)} color={skin} position={[0, creaseY, 0.01]} scale={[sclW + 0.028, 1, 1]} />
+                        <SkinPatch geometry={cheekGeometry(depth)} color={faceSkin} position={[0, creaseY, 0.01]} scale={[sclW + 0.028, 1, 1]} />
                         <mesh geometry={grinLidGeo} position={[0, creaseY, 0.012]} scale={[creaseW / 0.15, 1, 1]}>
                           <meshBasicMaterial color={INK} side={THREE.DoubleSide} />
                         </mesh>
@@ -3137,11 +3247,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   })()}
                   {lidH > 0.01 && (
                     <>
-                      <Flat2DPart w={sclW + 0.012} h={lidH} r={0.015} color={skin} outline={false} castShadow={false} position={[0, sclH / 2 - lidH / 2 + 0.008, 0.01]} />
+                      <Flat2DPart w={sclW + 0.012} h={lidH} r={0.015} color={faceSkin} outline={false} castShadow={false} position={[0, sclH / 2 - lidH / 2 + 0.008, 0.01]} />
                       <Flat2DPart w={sclW + 0.01} h={0.012} r={0.006} color={INK} outline={false} castShadow={false} position={[0, sclH / 2 - lidH + 0.005, 0.012]} />
                       {/* Anatomical upper-eyelid fold crease */}
                       {!blink && (
-                        <Shape2DPart shape={EYELID_CREASE} color={shadeHex(skin, 0.74)} outline={false} castShadow={false} position={[0, sclH / 2 - lidH * 0.35 + 0.024, 0.013]} />
+                        <Shape2DPart shape={EYELID_CREASE} color={shadeHex(faceSkin, 0.74)} outline={false} castShadow={false} position={[0, sclH / 2 - lidH * 0.35 + 0.024, 0.013]} />
                       )}
                     </>
                   )}
@@ -3169,14 +3279,38 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               );
             })}
 
-            {/* Sculpted front nose bridge + tip shadow (omitted in pure side profile where projecting nose reads on head edge) */}
-            {hp.isThreeQuarter && <ThreeQuarterNose />}
-            {!angled && (
-              <group position={[0, 0.345, 0.016]}>
-                <Shape2DPart shape={FRONT_NOSE_BRIDGE} color={shadeHex(skin, 0.78)} outline={false} castShadow={false} position={[0, 0, -0.001]} />
-                <Flat2DPart w={0.016} h={0.068} r={0.008} color={INK} outline={false} castShadow={false} position={[0.006, 0.006, 0.001]} rotationZ={0.14} />
-                <Flat2DPart w={0.036} h={0.012} r={0.006} color={shadeHex(skin, 0.68)} outline={false} castShadow={false} position={[0.003, -0.036, 0.001]} />
-              </group>
+            {/* Sculpted front nose bridge + tip shadow (or 16-way upturned simian snout + almond nostrils when species === "monkey") */}
+            {isMonkey && monkey16 ? (
+              monkey16.noseMode !== "none" && (
+                <group position={[monkey16.noseMode === "side" ? 0.08 : 0, 0.34, 0.016]}>
+                  {monkey16.noseMode === "side" ? (
+                    <>
+                      {/* Side-profile upturned monkey nose pad + single side nostril */}
+                      <Flat2DPart w={0.08} h={0.044} r={0.022} color={shadeHex(faceSkin, 0.84)} outline={false} castShadow={false} position={[0, 0, -0.001]} />
+                      <Flat2DPart w={0.036} h={0.02} r={0.01} color={INK} outline={false} castShadow={false} position={[0.01, 0.002, 0.002]} rotationZ={-0.32} />
+                    </>
+                  ) : (
+                    <>
+                      {/* Front & 3/4 broad upturned simian snout bridge, twin angled almond nostrils & philtrum */}
+                      <Flat2DPart w={0.13} h={0.052} r={0.026} color={shadeHex(faceSkin, 0.84)} outline={false} castShadow={false} position={[0, -0.002, -0.001]} />
+                      <Flat2DPart w={0.042} h={0.022} r={0.011} color={INK} outline={false} castShadow={false} position={[-0.036, 0.004, 0.002]} rotationZ={0.44} />
+                      <Flat2DPart w={0.042} h={0.022} r={0.011} color={INK} outline={false} castShadow={false} position={[0.036, 0.004, 0.002]} rotationZ={-0.44} />
+                      <Flat2DPart w={0.012} h={0.036} r={0.006} color={shadeHex(faceSkin, 0.72)} outline={false} castShadow={false} position={[0, -0.034, 0.001]} />
+                    </>
+                  )}
+                </group>
+              )
+            ) : (
+              <>
+                {hp.isThreeQuarter && <ThreeQuarterNose />}
+                {!angled && (
+                  <group position={[0, 0.345, 0.016]}>
+                    <Shape2DPart shape={FRONT_NOSE_BRIDGE} color={shadeHex(skin, 0.78)} outline={false} castShadow={false} position={[0, 0, -0.001]} />
+                    <Flat2DPart w={0.016} h={0.068} r={0.008} color={INK} outline={false} castShadow={false} position={[0.006, 0.006, 0.001]} rotationZ={0.14} />
+                    <Flat2DPart w={0.036} h={0.012} r={0.006} color={shadeHex(skin, 0.68)} outline={false} castShadow={false} position={[0.003, -0.036, 0.001]} />
+                  </group>
+                )}
+              </>
             )}
 
             {/* Anatomically Tapered Expressive Brows (supports per-character brow style: normal | thick | arched | stern) */}

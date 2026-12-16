@@ -8,7 +8,7 @@ export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] 
 export type MouthShape = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "X";
 export type EmotionalMouthSet = "talk_neutral" | "talk_happy" | "talk_angry" | "talk_scared";
 
-export type Role = "hook" | "body" | "outro";
+export type Role = "hook" | "body" | "shoutout" | "outro";
 export type SfxName = "pop" | "whoosh" | "blip";
 export type StudioSfxName =
   | SfxName

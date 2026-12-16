@@ -26,6 +26,8 @@ const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",
   "chase-actor",
+  "front-follow",
+  "orbit-follow",
   "over-the-shoulder",
   "side-track",
   "raking-bow",
@@ -200,6 +202,8 @@ export function applyVesselHullClearance(
 const DAMPED_TRACK_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",
   "chase-actor",
+  "front-follow",
+  "orbit-follow",
   "side-track",
   "over-the-shoulder",
   "close-up-push",
@@ -444,6 +448,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
             point: [focusPropItem.x, focusPropItem.y ?? extent / 2, focusPropItem.z] as [number, number, number],
             size: Math.min(8, dist / 1.2),
             rotY: focusPropItem.rotY ?? 0,
+            flatTopDown: Boolean(focusPropItem.screenImage && Math.abs(focusPropItem.rotX ?? 0) < 0.35),
           };
         })()
       : undefined;
@@ -533,7 +538,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       impactJolt,
       fps,
       ...(sh.flyTo ? { flyTo: sh.flyTo } : {}),
-      ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
+      ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY, focusFlatTopDown: Boolean("flatTopDown" in focus && focus.flatTopDown) } : {}),
       ...(diveFrom ? { diveFrom } : {}),
       ...(framed.length === 1 && !staticMode
         ? {

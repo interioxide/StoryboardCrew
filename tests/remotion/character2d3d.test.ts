@@ -1,4 +1,5 @@
 import { test, expect } from "vitest";
+import { collectJumpDustVfx } from "../../remotion/lib/jumpDust.js";
 import { billboardYaw, contextualToolTipDir, evaluateActor3d, evaluateActorPose, evaluateHandState, heldPropGripTransform, isSeatedAction, isSideViewAction, resolveCharacterProfileLayout, shouldCharacterLipSync } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
 
@@ -1129,5 +1130,67 @@ test("side-view work/manual actions enforce side profile, forward two-hand reach
     const [tipX, tipY] = contextualToolTipDir(armRTotal, "work_tool", dir);
     expect(tipX * dir).toBeGreaterThan(0);
     expect(tipY).toBeGreaterThan(0);
+  }
+});
+
+test("stationary stand choreography holds a.facing instead of prematurely snapping to b.facing, and hop legs interpolate y altitude", () => {
+  const spec = {
+    role: "leader" as const,
+    expression: "excited" as const,
+    action: "celebrating" as const,
+    prop: "none" as const,
+    position: "center" as const,
+    x: 0.05,
+    z: 0.1,
+    facing: "front" as const,
+    choreography: [
+      { atPct: 0, x: 0.05, y: 0, z: 0.1, mode: "stand" as const, facing: "front" as const },
+      { atPct: 0.72, x: 0.05, y: 0, z: 0.1, mode: "stand" as const, facing: "right" as const },
+      { atPct: 0.85, x: 4, y: 4, z: -3, mode: "hop" as const, facing: "right" as const },
+      { atPct: 1, x: 10, y: 6, z: -8, mode: "hop" as const, facing: "right" as const },
+    ],
+  };
+  // Mid-hold at 40%: must still face "front" and stay on the ground (y === 0)
+  const midHold = evaluateActor3d(spec, 40, 100, 30);
+  expect(midHold.facing).toBe("front");
+  expect(midHold.y).toBe(0);
+  // Takeoff anticipation crouch right after 72% (e.g. frame 73 -> rawT ~ 0.08): dips smoothly before launch
+  const crouch = evaluateActor3d(spec, 73, 100, 30);
+  expect(crouch.jumpCrouch ?? 0).toBeGreaterThan(0.2);
+  // Mid-leap at 85%: turns "right", rises into the air (y >= 4), and enters athletic airborne jump pose
+  const midLeap = evaluateActor3d(spec, 85, 100, 30);
+  expect(midLeap.facing).toBe("right");
+  expect(midLeap.y).toBeGreaterThanOrEqual(4);
+  expect(midLeap.jumpPhase ?? 0).toBeGreaterThan(0.8);
+  const leapPose = evaluateActorPose(midLeap, 2.8, false);
+  expect(leapPose.legRRot).toBeGreaterThan(0.4);
+  expect(leapPose.legLRot).toBeLessThan(-0.3);
+});
+
+test("collectJumpDustVfx emits automatic takeoff and landing dust clouds for jumping characters", () => {
+  const dust = collectJumpDustVfx([
+    {
+      x: 0.05,
+      z: 0.1,
+      choreography: [
+        { atPct: 0, x: 0.05, y: 0, z: 0.1, mode: "stand" },
+        { atPct: 0.5, x: 0.05, y: 0, z: 0.1, mode: "stand" },
+        { atPct: 0.75, x: 4, y: 3.5, z: -2, mode: "hop" },
+        { atPct: 1, x: 8, y: 0, z: -4, mode: "hop" },
+      ],
+    },
+  ], "#4E6B47");
+  expect(dust).toHaveLength(2);
+  expect(dust[0]).toMatchObject({ kind: "dust-cloud", pos: [0.05, 0.08, 0.1] });
+  expect(dust[1]).toMatchObject({ kind: "dust-cloud", pos: [8, 0.08, -4] });
+});
+
+test("eating and hand-prop actions keep BOTH arms in front of the torso in 3/4 views so props never float detached", () => {
+  for (const act of ["eat_fruit", "eat_kamayan", "sit_eat", "karaoke_sing", "ring_bell"] as const) {
+    for (const facing of ["front-right", "front-left"] as const) {
+      const layout = resolveCharacterProfileLayout(facing, "stand", act);
+      expect(layout.leftArmZ).toBeGreaterThan(0);
+      expect(layout.rightArmZ).toBeGreaterThan(0);
+    }
   }
 });

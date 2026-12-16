@@ -6,6 +6,7 @@ import { withStandInMetadata } from "../script/checks.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { checkEraAndTime } from "../script/era.js";
 import { buildPlan } from "../render/plan.js";
+import { stageShoutoutImages } from "../render/shoutoutAssets.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 
 export type CheckScenesDeps = {
@@ -44,6 +45,7 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
     copyFileSync(b.logoPath, join(pubDir, "logo.png"));
     plan.channelLogo = "logo.png";
   }
+  stageShoutoutImages(plan, dir, pubDir);
   const autoModels = new Set<string>();
   for (const s of script.scenes) {
     const isHistoric =
