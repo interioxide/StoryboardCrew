@@ -1280,17 +1280,19 @@ const CurvedMouth2D: React.FC<{
   }
 
   if (mood === "grit") {
-    // Signature RicksClips3000 clenched grit-teeth grid mouth for anger, fear, and physical strain.
-    const gh = Math.max(0.068, h);
-    const gw = Math.max(0.2, w);
+    // Realistic clenched-teeth reaction for anger, battle strain, and tension (thin lip rim, soft tooth-gap shading, no heavy black fence bars).
+    const gh = Math.max(0.064, h);
+    const gw = Math.max(0.19, w);
     return (
       <group position={[0, 0.21, 0.024]}>
-        <Flat2DPart w={gw} h={gh} r={gh * 0.36} color="#F8FAFC" outline outlinePad={0.016} castShadow={false} />
-        {/* Horizontal bite seam */}
-        <Flat2DPart w={gw * 0.92} h={0.01} r={0.004} color={INK} outline={false} castShadow={false} position={[0, 0, 0.004]} />
-        {/* Three vertical tooth dividers */}
-        {[-gw * 0.24, 0, gw * 0.24].map((tx, ti) => (
-          <Flat2DPart key={ti} w={0.01} h={gh * 0.88} r={0.004} color={INK} outline={false} castShadow={false} position={[tx, 0, 0.004]} />
+        <Flat2DPart w={gw} h={gh} r={gh * 0.42} color={TEETH} outline outlinePad={0.01} castShadow={false} />
+        {/* Subtle upper gum shadow */}
+        <Flat2DPart w={gw * 0.92} h={gh * 0.22} r={gh * 0.1} color={TEETH_SHADE} outline={false} castShadow={false} position={[0, gh * 0.32, 0.002]} />
+        {/* Clean bite seam */}
+        <Flat2DPart w={gw * 0.9} h={0.007} r={0.003} color={BITE_LINE} outline={false} castShadow={false} position={[0, 0, 0.004]} />
+        {/* Subtle vertical tooth hints in soft shadow tone */}
+        {[-gw * 0.25, 0, gw * 0.25].map((tx, ti) => (
+          <Flat2DPart key={ti} w={0.006} h={gh * 0.78} r={0.003} color={TOOTH_GAP} outline={false} castShadow={false} position={[tx, 0, 0.004]} />
         ))}
       </group>
     );
@@ -1305,39 +1307,64 @@ const CurvedMouth2D: React.FC<{
     if (isSide && sideOpenGeo) {
       return (
         <group position={[0, 0.21 + jawDropY, 0.024]}>
+          {/* Crisp thin profile lip rim */}
+          <mesh geometry={sideOpenGeo} position={[0.003, 0, -0.003]} scale={[1.07, 1.1, 1]}>
+            <meshBasicMaterial color={lipColor && sculptedLips ? shadeHex(lipColor, 0.55) : INK} side={THREE.DoubleSide} />
+          </mesh>
           {lipColor && sideOpenRimGeo && (
-            <>
-              <mesh geometry={sideOpenRimGeo} position={[0.004, 0, -0.004]} scale={[1.08, 1.12, 1]}>
-                <meshBasicMaterial color={INK} side={THREE.DoubleSide} />
-              </mesh>
-              <mesh geometry={sideOpenRimGeo} position={[0.004, 0, -0.002]}>
-                <meshBasicMaterial color={lipColor} side={THREE.DoubleSide} />
-              </mesh>
-            </>
+            <mesh geometry={sideOpenRimGeo} position={[0.004, 0, -0.002]}>
+              <meshBasicMaterial color={lipColor} side={THREE.DoubleSide} />
+            </mesh>
           )}
+          {/* Deep oral cavity */}
           <mesh geometry={sideOpenGeo} position={[0, 0, 0]}>
             <meshBasicMaterial color={MOUTH_DARK} side={THREE.DoubleSide} />
           </mesh>
-          {!isRound && h >= 0.045 && (
+          {/* Upper tooth row + subtle upper gum shadow in side profile */}
+          {!isRound && h >= 0.042 && (
+            <>
+              <Flat2DPart
+                w={effW * 0.46}
+                h={Math.min(0.032, h * 0.32)}
+                r={0.009}
+                color={TEETH}
+                outline={false}
+                castShadow={false}
+                position={[effW * 0.17, h * 0.24, 0.002]}
+              />
+              <Flat2DPart
+                w={effW * 0.42}
+                h={Math.min(0.012, h * 0.12)}
+                r={0.005}
+                color={TEETH_SHADE}
+                outline={false}
+                castShadow={false}
+                position={[effW * 0.17, h * 0.34, 0.003]}
+              />
+            </>
+          )}
+          {/* Lower tooth hint on wide shouts/gasps in side profile */}
+          {!isRound && h >= 0.1 && (
             <Flat2DPart
-              w={effW * 0.44}
-              h={Math.min(0.03, h * 0.34)}
-              r={0.009}
+              w={effW * 0.34}
+              h={Math.min(0.02, h * 0.18)}
+              r={0.007}
               color={TEETH}
               outline={false}
               castShadow={false}
-              position={[effW * 0.18, h * 0.22, 0.002]}
+              position={[effW * 0.18, -h * 0.34, 0.002]}
             />
           )}
-          {!isRound && (isTongue || h >= 0.068) && (
+          {/* Anatomical curved inner tongue */}
+          {!isRound && (isTongue || h >= 0.062) && (
             <Flat2DPart
-              w={effW * 0.4}
-              h={Math.min(0.03, h * 0.32)}
-              r={0.012}
+              w={effW * 0.44}
+              h={Math.min(0.036, h * 0.34)}
+              r={0.015}
               color={TONGUE_PINK}
               outline={false}
               castShadow={false}
-              position={[effW * 0.14, -h * 0.22, 0.003]}
+              position={[effW * 0.11, -h * 0.22, 0.003]}
             />
           )}
         </group>
@@ -1345,14 +1372,24 @@ const CurvedMouth2D: React.FC<{
     }
     return (
       <group position={[0, 0.21 + jawDropY, 0.024]}>
+        {/* Thin outer lip contour for clean animated expression */}
+        <Flat2DPart
+          w={effW + 0.02}
+          h={h + 0.02}
+          r={Math.min(effW + 0.02, h + 0.02) * (isRound ? 0.49 : 0.43)}
+          color={lipColor && sculptedLips ? shadeHex(lipColor, 0.55) : INK}
+          outline={false}
+          castShadow={false}
+          position={[0, 0, -0.003]}
+        />
         {lipColor && (
           <Flat2DPart
-            w={effW + (sculptedLips ? 0.048 : 0.036)}
-            h={h + (sculptedLips ? 0.046 : 0.036)}
-            r={Math.min(effW + 0.048, h + 0.046) * 0.48}
+            w={effW + (sculptedLips ? 0.044 : 0.032)}
+            h={h + (sculptedLips ? 0.04 : 0.03)}
+            r={Math.min(effW + 0.044, h + 0.04) * 0.48}
             color={lipColor}
             outline={sculptedLips}
-            outlinePad={0.012}
+            outlinePad={0.009}
             castShadow={false}
             position={[0, 0, -0.002]}
           />
@@ -1366,28 +1403,51 @@ const CurvedMouth2D: React.FC<{
           castShadow={false}
           position={[0, 0, 0]}
         />
-        {/* Upper teeth row for parted/wide, dental (F/V), and tongue (L) visemes */}
-        {!isRound && h >= 0.045 && (
+        {/* Upper teeth row + upper gum shadow for realistic front/3-4 open mouth */}
+        {!isRound && h >= 0.042 && (
+          <>
+            <Flat2DPart
+              w={effW * (isDental ? 0.86 : 0.8)}
+              h={Math.min(0.034, h * (isDental ? 0.46 : 0.3))}
+              r={0.011}
+              color={TEETH}
+              outline={false}
+              castShadow={false}
+              position={[0, h * (isDental ? 0.18 : 0.28), 0.002]}
+            />
+            <Flat2DPart
+              w={effW * 0.74}
+              h={Math.min(0.012, h * 0.11)}
+              r={0.005}
+              color={TEETH_SHADE}
+              outline={false}
+              castShadow={false}
+              position={[0, h * (isDental ? 0.28 : 0.38), 0.003]}
+            />
+          </>
+        )}
+        {/* Lower teeth hint on wide shouts/screams */}
+        {!isRound && h >= 0.105 && (
           <Flat2DPart
-            w={effW * (isDental ? 0.86 : 0.78)}
-            h={Math.min(0.032, h * (isDental ? 0.48 : 0.32))}
-            r={0.01}
+            w={effW * 0.64}
+            h={Math.min(0.022, h * 0.18)}
+            r={0.008}
             color={TEETH}
             outline={false}
             castShadow={false}
-            position={[0, h * (isDental ? 0.18 : 0.28), 0.002]}
+            position={[0, -h * 0.36, 0.002]}
           />
         )}
         {/* Pink tongue pad: raised behind teeth for 'L' (tongue), or resting low in wide open vowels */}
-        {!isRound && (isTongue || h >= 0.068) && (
+        {!isRound && (isTongue || h >= 0.062) && (
           <Flat2DPart
             w={effW * (isTongue ? 0.56 : 0.62)}
-            h={Math.min(0.034, h * (isTongue ? 0.42 : 0.34))}
-            r={0.014}
+            h={Math.min(0.036, h * (isTongue ? 0.42 : 0.34))}
+            r={0.015}
             color={TONGUE_PINK}
             outline={false}
             castShadow={false}
-            position={[0, isTongue ? h * 0.02 : -h * 0.25, 0.003]}
+            position={[0, isTongue ? h * 0.02 : -h * 0.24, 0.003]}
           />
         )}
       </group>

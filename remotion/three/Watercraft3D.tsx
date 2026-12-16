@@ -9,7 +9,7 @@ import {
   sampleHullBeam,
   sampleHullSheer,
 } from "../lib/geo/hull";
-import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
+import { computeOarTransform, VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
 import { SurfaceMaterial, type SurfaceMaterialKind } from "./materials";
 
 const DARK = "#22262E";
@@ -257,6 +257,9 @@ export const Watercraft3D: React.FC<{
   const galleonSpec = VEHICLE_SCALE_TABLE["ship-historic"];
   const cargoSpec = VEHICLE_SCALE_TABLE["ship-modern"];
   const warshipSpec = VEHICLE_SCALE_TABLE["warship"];
+  const turtleSpec = VEHICLE_SCALE_TABLE["turtle-ship"];
+  const panokseonSpec = VEHICLE_SCALE_TABLE["panokseon"];
+  const atakebuneSpec = VEHICLE_SCALE_TABLE["atakebune"];
 
   // Cached real-scale lofted hull geometries (1u ≈ 1m)
   const skiffHullGeo = useMemo(
@@ -282,6 +285,26 @@ export const Watercraft3D: React.FC<{
   const warshipHullGeo = useMemo(
     () => (prop.type === "warship" ? getBoatHullGeometry({ style: "warship", length: warshipSpec.length, height: warshipSpec.height, beam: warshipSpec.width, hollow: false }) : null),
     [prop.type, warshipSpec],
+  );
+  const turtleHullGeo = useMemo(
+    () => (prop.type === "turtle-ship" ? getBoatHullGeometry({ style: "junk", length: turtleSpec.length, height: turtleSpec.height, beam: turtleSpec.width, hollow: false }) : null),
+    [prop.type, turtleSpec],
+  );
+  const panokseonHullGeo = useMemo(
+    () => (prop.type === "panokseon" ? getBoatHullGeometry({ style: "junk", length: panokseonSpec.length, height: panokseonSpec.height, beam: panokseonSpec.width, hollow: false }) : null),
+    [prop.type, panokseonSpec],
+  );
+  const atakebuneHullGeo = useMemo(
+    () => (prop.type === "atakebune" ? getBoatHullGeometry({ style: "galleon", length: atakebuneSpec.length, height: atakebuneSpec.height, beam: atakebuneSpec.width, hollow: false }) : null),
+    [prop.type, atakebuneSpec],
+  );
+  const eastAsianSailGeo = useMemo(
+    () => (prop.type === "turtle-ship" || prop.type === "panokseon" || prop.type === "atakebune" ? makeBillowingSailGeo(4.8, 3.6) : null),
+    [prop.type],
+  );
+  const eastAsianForeSailGeo = useMemo(
+    () => (prop.type === "turtle-ship" || prop.type === "panokseon" ? makeBillowingSailGeo(3.6, 2.7) : null),
+    [prop.type],
   );
 
   // Historic galleon real-scale sails & rigging (spaced clear of the central waist deck)
@@ -657,6 +680,361 @@ export const Watercraft3D: React.FC<{
             deckY={deckY}
             xPos={-4.2}
           />
+        )}
+      </group>
+    );
+  }
+
+  /* ─────────────────────────── JOSEON TURTLE SHIP / GEOBUKSEON (22.0u × 6.4u) ─────────────────────────── */
+  if (prop.type === "turtle-ship" && turtleHullGeo) {
+    const { length: L, height: H, width: B, deckY } = turtleSpec;
+    const wood = c ?? "#7B5332";
+    const darkWood = "#4D321B";
+    const plankRoof = "#6B492B";
+    const railPort = getHullContourRailGeo("junk", L, H, B, -1, 0.92, 0.98, 0.08, 0.04, 0.96);
+    const railStbd = getHullContourRailGeo("junk", L, H, B, 1, 0.92, 0.98, 0.08, 0.04, 0.96);
+    const cannonXs = Array.from({ length: 11 }, (_, i) => -6.5 + i * 1.3);
+    const oarXs = Array.from({ length: 10 }, (_, i) => -6.0 + i * 1.32);
+    const spikeXs = Array.from({ length: 11 }, (_, i) => -6.2 + i * 1.24);
+    return (
+      <group>
+        {/* Broad flat-bottomed Joseon wooden hull (natural pine planks, no iron cladding) */}
+        <mesh geometry={turtleHullGeo} position={[0, 0, 0]} castShadow receiveShadow>
+          <SurfaceMaterial kind="wood" color={wood} />
+        </mesh>
+        <mesh geometry={railPort} castShadow>
+          <SurfaceMaterial kind="wood" color={darkWood} />
+        </mesh>
+        <mesh geometry={railStbd} castShadow>
+          <SurfaceMaterial kind="wood" color={darkWood} />
+        </mesh>
+        {/* Wooden bulwark side walls enclosing the central fighting deck */}
+        {([-1, 1] as const).map((side) => (
+          <HullBox
+            key={`bulwark-${side}`}
+            size={[14.4, 1.35, 0.22]}
+            position={[0, deckY + 0.65, side * (B * 0.44)]}
+            color="#6E4A2C"
+            kind="wood"
+          />
+        ))}
+        {/* Curved wooden plank turtle roof over central deck (non-ironclad timber planks + iron boarding spikes + fore/aft bulkheads so roof reads solidly from every 3/4 & bow angle) */}
+        <HullBox size={[14.4, 0.3, 1.45]} position={[0, deckY + 2.32, 0]} color={darkWood} kind="wood" />
+        {/* Fore & aft wooden gable bulkheads closing the arched turtle roof */}
+        <HullBox size={[0.26, 1.65, B * 0.78]} position={[7.05, deckY + 1.45, 0]} color="#5C3D24" kind="wood" />
+        <HullBox size={[0.26, 1.65, B * 0.78]} position={[-7.05, deckY + 1.45, 0]} color="#5C3D24" kind="wood" />
+        {([-1, 1] as const).map((side) => (
+          <group key={`roof-slope-${side}`}>
+            <HullBox
+              size={[14.4, 0.28, 2.7]}
+              position={[0, deckY + 1.78, side * 1.68]}
+              rotation={[side * 0.46, 0, 0]}
+              color={plankRoof}
+              kind="wood"
+            />
+            {/* Cross timber ribs along the plank roof */}
+            {([-6.2, -3.1, 0, 3.1, 6.2] as const).map((rx, ri) => (
+              <HullBox
+                key={`rib-${ri}`}
+                size={[0.22, 0.34, 2.76]}
+                position={[rx, deckY + 1.84, side * 1.68]}
+                rotation={[side * 0.46, 0, 0]}
+                color={darkWood}
+                kind="wood"
+                castShadow={false}
+              />
+            ))}
+            {/* Rows of crisp iron anti-boarding spikes across both plank roof slopes */}
+            {spikeXs.map((sx, si) => (
+              <group key={`sp-${si}`}>
+                <mesh position={[sx, deckY + 2.28, side * 1.08]} rotation={[side * 0.36, 0, 0]} castShadow={false}>
+                  <coneGeometry args={[0.075, 0.48, 5]} />
+                  <SurfaceMaterial kind="metal" color="#374151" roughness={0.5} />
+                </mesh>
+                <mesh position={[sx + 0.4, deckY + 1.82, side * 2.06]} rotation={[side * 0.52, 0, 0]} castShadow={false}>
+                  <coneGeometry args={[0.075, 0.48, 5]} />
+                  <SurfaceMaterial kind="metal" color="#374151" roughness={0.5} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        ))}
+        {/* 11 cannon ports per side with protruding bronze chongtong barrels */}
+        {cannonXs.map((gx, gi) => {
+          const z = B * 0.455;
+          return (
+            <group key={`gun-${gi}`} position={[gx, deckY + 0.72, 0]}>
+              <HullBox size={[0.38, 0.34, 0.14]} position={[0, 0, z]} color="#1D1D1F" kind="matte" castShadow={false} />
+              <HullBox size={[0.38, 0.34, 0.14]} position={[0, 0, -z]} color="#1D1D1F" kind="matte" castShadow={false} />
+              <mesh position={[0, 0, z + 0.24]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.075, 0.095, 0.52, 8]} />
+                <SurfaceMaterial kind="metal" color="#786342" />
+              </mesh>
+              <mesh position={[0, 0, -(z + 0.24)]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.075, 0.095, 0.52, 8]} />
+                <SurfaceMaterial kind="metal" color="#786342" />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* 10 wooden oars per side: physically anchored through dark hull oar-ports with flat paddles dipping into the sea */}
+        {oarXs.map((ox, oi) => {
+          const hullZ = sampleHullBeam("junk", L, B, ox, 0.62);
+          const yIn = deckY - 0.24;
+          const yOut = -0.3;
+          return (
+            <group key={`oar-${oi}`} position={[ox, 0, 0]}>
+              {([-1, 1] as const).map((side) => {
+                const oar = computeOarTransform(hullZ, yIn, yOut, side, 2.35);
+                return (
+                  <group key={`oar-s-${side}`}>
+                    <HullBox size={[0.24, 0.22, 0.16]} position={[0, yIn, oar.portZ]} color="#1D1D1F" kind="matte" castShadow={false} />
+                    <mesh position={[0, oar.midY, oar.midZ]} rotation={[oar.rotX, 0, 0]} castShadow={false}>
+                      <cylinderGeometry args={[0.055, 0.068, oar.length, 6]} />
+                      <SurfaceMaterial kind="wood" color="#9E774E" />
+                    </mesh>
+                    <HullBox size={[0.16, 0.55, 0.05]} position={[0, yOut + 0.15, oar.zOut - side * 0.18]} rotation={[oar.rotX, 0, 0]} color="#8C6239" kind="wood" castShadow={false} />
+                  </group>
+                );
+              })}
+            </group>
+          );
+        })}
+        {/* Carved wooden Dragon Head at the bow (+X) with recessed cannon mouth */}
+        <group position={[10.3, deckY + 1.05, 0]}>
+          <HullBox size={[1.15, 1.55, 0.95]} position={[0, 0, 0]} rotation={[0, 0, -0.26]} color="#5E3D22" kind="wood" />
+          <HullBox size={[1.45, 0.92, 1.08]} position={[0.85, 0.72, 0]} color="#4B311B" kind="wood" />
+          {/* Dragon snout & dark cannon bore inside open jaws */}
+          <HullBox size={[0.85, 0.34, 0.84]} position={[1.55, 0.92, 0]} color="#3F2715" kind="wood" />
+          <HullBox size={[0.78, 0.26, 0.76]} position={[1.5, 0.42, 0]} color="#3F2715" kind="wood" />
+          <mesh position={[1.52, 0.68, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.14, 0.16, 0.42, 8]} />
+            <SurfaceMaterial kind="metal" color="#1C1917" />
+          </mesh>
+          {/* Fierce golden eyes & swept horns */}
+          {([-1, 1] as const).map((side) => (
+            <group key={`eye-${side}`}>
+              <mesh position={[0.92, 0.98, side * 0.56]}>
+                <sphereGeometry args={[0.11, 8, 8]} />
+                <SurfaceMaterial kind="metal" color="#EAB308" />
+              </mesh>
+              <mesh position={[0.45, 1.38, side * 0.42]} rotation={[side * 0.35, 0, 0.55]}>
+                <coneGeometry args={[0.09, 0.72, 6]} />
+                <SurfaceMaterial kind="wood" color="#C89B4F" />
+              </mesh>
+            </group>
+          ))}
+        </group>
+        {/* Two wooden masts + battened tan Joseon matting sails + solid indigo swallowtail pennants */}
+        <mesh position={[3.8, deckY + 4.4, 0]} castShadow>
+          <cylinderGeometry args={[0.11, 0.19, 6.8, 8]} />
+          <SurfaceMaterial kind="wood" color={darkWood} />
+        </mesh>
+        {eastAsianForeSailGeo && (
+          <mesh geometry={eastAsianForeSailGeo} position={[4.05, deckY + 5.1, 0]} rotation={[0, -0.35, 0]} castShadow>
+            <SurfaceMaterial kind="fabric" color="#DFCFAF" side={THREE.DoubleSide} />
+          </mesh>
+        )}
+        <mesh position={[-2.6, deckY + 5.2, 0]} castShadow>
+          <cylinderGeometry args={[0.14, 0.22, 8.2, 8]} />
+          <SurfaceMaterial kind="wood" color={darkWood} />
+        </mesh>
+        {eastAsianSailGeo && (
+          <mesh geometry={eastAsianSailGeo} position={[-2.35, deckY + 6.0, 0]} rotation={[0, -0.35, 0]} castShadow>
+            <SurfaceMaterial kind="fabric" color="#E4D5B7" side={THREE.DoubleSide} />
+          </mesh>
+        )}
+        {/* Solid indigo Joseon naval pennants at mastheads */}
+        <HullBox size={[1.8, 0.42, 0.05]} position={[-3.5, deckY + 8.8, 0]} color="#2F5D8A" kind="fabric" castShadow={false} />
+        <HullBox size={[1.35, 0.34, 0.05]} position={[3.1, deckY + 7.4, 0]} color="#2F5D8A" kind="fabric" castShadow={false} />
+        {boarding !== "none" && (
+          <VesselBoardingFitting mode={boarding} side={boardingSide} style="junk" length={L} height={H} beam={B} deckY={deckY} xPos={0.2} />
+        )}
+      </group>
+    );
+  }
+
+  /* ─────────────────────────── JOSEON PANOKSEON FLAGSHIP (24.0u × 7.2u) ─────────────────────────── */
+  if (prop.type === "panokseon" && panokseonHullGeo) {
+    const { length: L, height: H, width: B, deckY } = panokseonSpec;
+    const wood = c ?? "#7F5835";
+    const darkWood = "#4D321B";
+    const railPort = getHullContourRailGeo("junk", L, H, B, -1, 0.94, 0.98, 0.085, 0.04, 0.96);
+    const railStbd = getHullContourRailGeo("junk", L, H, B, 1, 0.94, 0.98, 0.085, 0.04, 0.96);
+    const cannonXs = Array.from({ length: 10 }, (_, i) => -6.8 + i * 1.52);
+    const oarXs = Array.from({ length: 10 }, (_, i) => -6.6 + i * 1.46);
+    return (
+      <group>
+        {/* Broad flat-bottomed Joseon hull */}
+        <mesh geometry={panokseonHullGeo} position={[0, 0, 0]} castShadow receiveShadow>
+          <SurfaceMaterial kind="wood" color={wood} />
+        </mesh>
+        <mesh geometry={railPort} castShadow>
+          <SurfaceMaterial kind="wood" color={darkWood} />
+        </mesh>
+        <mesh geometry={railStbd} castShadow>
+          <SurfaceMaterial kind="wood" color={darkWood} />
+        </mesh>
+        {/* Walkable planked upper fighting deck + protective waist-high wooden bulwark walls */}
+        <HullBox size={[18.0, 0.16, B * 0.84]} position={[0, deckY - 0.08, 0]} color="#8C643F" kind="wood" castShadow={false} />
+        {([-1, 1] as const).map((side) => (
+          <group key={`p-bulwark-${side}`}>
+            <HullBox size={[17.8, 1.05, 0.22]} position={[0, deckY + 0.52, side * (B * 0.43)]} color="#6D492A" kind="wood" />
+            <HullBox size={[18.0, 0.16, 0.3]} position={[0, deckY + 1.08, side * (B * 0.43)]} color={darkWood} kind="wood" castShadow={false} />
+          </group>
+        ))}
+        {/* Fore & aft transverse bulwarks */}
+        <HullBox size={[0.24, 1.05, B * 0.78]} position={[8.9, deckY + 0.52, 0]} color="#6D492A" kind="wood" />
+        <HullBox size={[0.24, 1.05, B * 0.78]} position={[-8.9, deckY + 0.52, 0]} color="#6D492A" kind="wood" />
+        {/* 10 cannon ports per side with bronze chongtong barrels */}
+        {cannonXs.map((gx, gi) => {
+          const z = B * 0.445;
+          return (
+            <group key={`pgun-${gi}`} position={[gx, deckY + 0.56, 0]}>
+              <HullBox size={[0.36, 0.32, 0.12]} position={[0, 0, z]} color="#1D1D1F" kind="matte" castShadow={false} />
+              <HullBox size={[0.36, 0.32, 0.12]} position={[0, 0, -z]} color="#1D1D1F" kind="matte" castShadow={false} />
+              <mesh position={[0, 0, z + 0.22]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.075, 0.095, 0.5, 8]} />
+                <SurfaceMaterial kind="metal" color="#786342" />
+              </mesh>
+              <mesh position={[0, 0, -(z + 0.22)]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.075, 0.095, 0.5, 8]} />
+                <SurfaceMaterial kind="metal" color="#786342" />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* 10 lower-deck oars per side: physically anchored through dark hull oar-ports with flat paddles dipping into the sea */}
+        {oarXs.map((ox, oi) => {
+          const hullZ = sampleHullBeam("junk", L, B, ox, 0.62);
+          const yIn = deckY - 0.36;
+          const yOut = -0.3;
+          return (
+            <group key={`poar-${oi}`} position={[ox, 0, 0]}>
+              {([-1, 1] as const).map((side) => {
+                const oar = computeOarTransform(hullZ, yIn, yOut, side, 2.45);
+                return (
+                  <group key={`poar-s-${side}`}>
+                    <HullBox size={[0.26, 0.24, 0.16]} position={[0, yIn, oar.portZ]} color="#1D1D1F" kind="matte" castShadow={false} />
+                    <mesh position={[0, oar.midY, oar.midZ]} rotation={[oar.rotX, 0, 0]} castShadow={false}>
+                      <cylinderGeometry args={[0.056, 0.072, oar.length, 6]} />
+                      <SurfaceMaterial kind="wood" color="#9E774E" />
+                    </mesh>
+                    <HullBox size={[0.17, 0.58, 0.05]} position={[0, yOut + 0.16, oar.zOut - side * 0.18]} rotation={[oar.rotX, 0, 0]} color="#8C6239" kind="wood" castShadow={false} />
+                  </group>
+                );
+              })}
+            </group>
+          );
+        })}
+        {/* Roofed Joseon command pavilion (jangdae) positioned aft so central fighting deck stays open */}
+        <group position={[-6.0, deckY, 0]}>
+          {([
+            [-1.35, -1.55],
+            [-1.35, 1.55],
+            [1.35, -1.55],
+            [1.35, 1.55],
+          ] as const).map(([px, pz], pi) => (
+            <mesh key={`jp-${pi}`} position={[px, 1.45, pz]} castShadow>
+              <cylinderGeometry args={[0.1, 0.12, 2.9, 8]} />
+              <SurfaceMaterial kind="wood" color="#8E2F25" />
+            </mesh>
+          ))}
+          {/* Curved dark-tile giwa roof over the command pavilion */}
+          <HullBox size={[3.6, 0.24, 4.1]} position={[0, 2.98, 0]} color="#353B42" kind="stone" />
+          <HullBox size={[2.7, 0.36, 3.1]} position={[0, 3.26, 0]} color="#2B3036" kind="stone" />
+          <HullBox size={[1.8, 0.22, 0.26]} position={[0, 3.52, 0]} color="#1F2429" kind="stone" castShadow={false} />
+        </group>
+        {/* Two wooden masts (fore & main) with sails raised high above head level */}
+        <mesh position={[6.2, deckY + 4.8, 0]} castShadow>
+          <cylinderGeometry args={[0.12, 0.2, 8.0, 8]} />
+          <SurfaceMaterial kind="wood" color={darkWood} />
+        </mesh>
+        {eastAsianForeSailGeo && (
+          <mesh geometry={eastAsianForeSailGeo} position={[6.45, deckY + 6.4, 0]} rotation={[0, -0.35, 0]} castShadow>
+            <SurfaceMaterial kind="fabric" color="#DFCFAF" side={THREE.DoubleSide} />
+          </mesh>
+        )}
+        <mesh position={[-2.2, deckY + 5.6, 0]} castShadow>
+          <cylinderGeometry args={[0.15, 0.24, 9.4, 8]} />
+          <SurfaceMaterial kind="wood" color={darkWood} />
+        </mesh>
+        {eastAsianSailGeo && (
+          <mesh geometry={eastAsianSailGeo} position={[-1.95, deckY + 7.2, 0]} rotation={[0, -0.35, 0]} castShadow>
+            <SurfaceMaterial kind="fabric" color="#E4D5B7" side={THREE.DoubleSide} />
+          </mesh>
+        )}
+        {/* Solid indigo Joseon naval pennants */}
+        <HullBox size={[2.0, 0.46, 0.05]} position={[-3.2, deckY + 9.9, 0]} color="#2F5D8A" kind="fabric" castShadow={false} />
+        <HullBox size={[1.4, 0.34, 0.05]} position={[5.5, deckY + 8.5, 0]} color="#2F5D8A" kind="fabric" castShadow={false} />
+        {boarding !== "none" && (
+          <VesselBoardingFitting mode={boarding} side={boardingSide} style="junk" length={L} height={H} beam={B} deckY={deckY} xPos={0.5} />
+        )}
+      </group>
+    );
+  }
+
+  /* ─────────────────────────── SENGOKU JAPANESE ATAKEBUNE (20.0u × 5.8u) ─────────────────────────── */
+  if (prop.type === "atakebune" && atakebuneHullGeo) {
+    const { length: L, height: H, width: B, deckY } = atakebuneSpec;
+    const hullDark = c ?? "#363230";
+    const curtainRust = "#9E3629";
+    const oarXs = Array.from({ length: 8 }, (_, i) => -5.2 + i * 1.48);
+    return (
+      <group>
+        {/* Dark charcoal-stained pointed-prow Japanese warship hull */}
+        <mesh geometry={atakebuneHullGeo} position={[0, 0, 0]} castShadow receiveShadow>
+          <SurfaceMaterial kind="wood" color={hullDark} />
+        </mesh>
+        {/* Box-like wooden castle superstructure (yagura) with arquebus firing slits */}
+        <HullBox size={[10.8, 2.05, B * 0.78]} position={[-0.8, deckY + 1.0, 0]} color="#2B2826" kind="wood" />
+        <HullBox size={[6.6, 1.35, B * 0.56]} position={[-1.6, deckY + 2.65, 0]} color="#23201F" kind="wood" />
+        <HullBox size={[7.2, 0.24, B * 0.64]} position={[-1.6, deckY + 3.42, 0]} color="#1C1A19" kind="stone" />
+        {/* Rust-red battle curtains (jinmaku) draped along port & starboard */}
+        {([-1, 1] as const).map((side) => (
+          <group key={`jinmaku-${side}`}>
+            <HullBox size={[11.2, 0.85, 0.1]} position={[-0.6, deckY + 0.78, side * (B * 0.42)]} color={curtainRust} kind="fabric" castShadow={false} />
+            <HullBox size={[11.2, 0.16, 0.12]} position={[-0.6, deckY + 1.15, side * (B * 0.42)]} color="#1E1B1A" kind="fabric" castShadow={false} />
+          </group>
+        ))}
+        {/* 8 oars per side: physically anchored through hull oar-ports with flat paddles dipping into the sea */}
+        {oarXs.map((ox, oi) => {
+          const hullZ = sampleHullBeam("galleon", L, B, ox, 0.62);
+          const yIn = deckY - 0.28;
+          const yOut = -0.3;
+          return (
+            <group key={`aoar-${oi}`} position={[ox, 0, 0]}>
+              {([-1, 1] as const).map((side) => {
+                const oar = computeOarTransform(hullZ, yIn, yOut, side, 2.25);
+                return (
+                  <group key={`aoar-s-${side}`}>
+                    <HullBox size={[0.24, 0.22, 0.16]} position={[0, yIn, oar.portZ]} color="#161413" kind="matte" castShadow={false} />
+                    <mesh position={[0, oar.midY, oar.midZ]} rotation={[oar.rotX, 0, 0]} castShadow={false}>
+                      <cylinderGeometry args={[0.052, 0.066, oar.length, 6]} />
+                      <SurfaceMaterial kind="wood" color="#6E5239" />
+                    </mesh>
+                    <HullBox size={[0.16, 0.52, 0.05]} position={[0, yOut + 0.14, oar.zOut - side * 0.16]} rotation={[oar.rotX, 0, 0]} color="#5A402A" kind="wood" castShadow={false} />
+                  </group>
+                );
+              })}
+            </group>
+          );
+        })}
+        {/* Single central mast + wide rectangular white/rust square sail + rust nobori pennant */}
+        <mesh position={[1.4, deckY + 4.8, 0]} castShadow>
+          <cylinderGeometry args={[0.13, 0.21, 8.2, 8]} />
+          <SurfaceMaterial kind="wood" color="#262220" />
+        </mesh>
+        {eastAsianSailGeo && (
+          <mesh geometry={eastAsianSailGeo} position={[1.65, deckY + 5.9, 0]} rotation={[0, -0.3, 0]} castShadow>
+            <SurfaceMaterial kind="fabric" color="#EFE7DA" side={THREE.DoubleSide} />
+          </mesh>
+        )}
+        {/* Rust accent stripe across sail & masthead pennant */}
+        <HullBox size={[0.12, 0.72, 4.7]} position={[1.72, deckY + 5.9, 0]} rotation={[0, -0.3, 0]} color={curtainRust} kind="fabric" castShadow={false} />
+        <HullBox size={[1.7, 0.44, 0.05]} position={[0.5, deckY + 8.7, 0]} color={curtainRust} kind="fabric" castShadow={false} />
+        {boarding !== "none" && (
+          <VesselBoardingFitting mode={boarding} side={boardingSide} style="galleon" length={L} height={H} beam={B} deckY={deckY} xPos={1.0} />
         )}
       </group>
     );

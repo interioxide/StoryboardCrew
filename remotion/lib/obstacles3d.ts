@@ -44,6 +44,9 @@ export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number
   "fishing-boat": [VEHICLE_SCALE_TABLE["fishing-boat"].length, VEHICLE_SCALE_TABLE["fishing-boat"].height, VEHICLE_SCALE_TABLE["fishing-boat"].width],
   "wooden-skiff": [VEHICLE_SCALE_TABLE["wooden-skiff"].length, VEHICLE_SCALE_TABLE["wooden-skiff"].height, VEHICLE_SCALE_TABLE["wooden-skiff"].width],
   warship: [VEHICLE_SCALE_TABLE.warship.length, VEHICLE_SCALE_TABLE.warship.height, VEHICLE_SCALE_TABLE.warship.width],
+  "turtle-ship": [VEHICLE_SCALE_TABLE["turtle-ship"].length, VEHICLE_SCALE_TABLE["turtle-ship"].height, VEHICLE_SCALE_TABLE["turtle-ship"].width],
+  panokseon: [VEHICLE_SCALE_TABLE.panokseon.length, VEHICLE_SCALE_TABLE.panokseon.height, VEHICLE_SCALE_TABLE.panokseon.width],
+  atakebune: [VEHICLE_SCALE_TABLE.atakebune.length, VEHICLE_SCALE_TABLE.atakebune.height, VEHICLE_SCALE_TABLE.atakebune.width],
   trophy: [0.8, 1.2, 0.8],
   "port-crane": [2.6, 5.0, 2.4],
 };
@@ -74,7 +77,7 @@ export function collectSceneObstacles(
   // 1. Built-in 3D props
   for (const prop of scene.props ?? []) {
     // Walkable/boardable watercraft hold characters on their deck or inside their cockpit — never push sailors off.
-    if (prop.type === "ship" || prop.type === "warship" || prop.type === "fishing-boat" || prop.type === "wooden-skiff") continue;
+    if (prop.type === "ship" || prop.type === "warship" || prop.type === "turtle-ship" || prop.type === "panokseon" || prop.type === "atakebune" || prop.type === "fishing-boat" || prop.type === "wooden-skiff") continue;
     const fp = PROP_FOOTPRINT[prop.type];
     if (!fp) continue;
     const sc = prop.scale ?? 1;
@@ -220,7 +223,7 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     ? resolveCharacterObstacles(states.map(s => ({ x: s.x, y: s.y, z: s.z, action: s.prevAction ?? s.action })), obstacles, bodyRadius)
     : undefined;
   const SEAT_OR_DESK_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation|crt|monitor|keyboard|modem|tower)/i;
-  const WATERCRAFT_OBSTACLE_RE = /^(ship|warship|fishing-boat|wooden-skiff|boat)$/i;
+  const WATERCRAFT_OBSTACLE_RE = /^(ship|warship|turtle-ship|panokseon|atakebune|fishing-boat|wooden-skiff|boat)$/i;
 
   for (let i = 0; i < resolved.length; i++) {
     const st = resolved[i]!;

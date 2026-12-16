@@ -49,7 +49,7 @@ export type PlacementDomain =
   | "land-actor"
   | "any";
 
-const WATER_SURFACE_PROPS = new Set<string>(["ship", "warship", "boat", "fishing-boat", "wooden-skiff"]);
+const WATER_SURFACE_PROPS = new Set<string>(["ship", "warship", "turtle-ship", "panokseon", "atakebune", "boat", "fishing-boat", "wooden-skiff"]);
 const UNDERWATER_ONLY_PROPS = new Set<string>([
   "jellyfish", "octopus", "sea-turtle", "manta-ray", "anglerfish",
   "coral-reef", "kelp-forest", "shipwreck", "hydrothermal-vent",
@@ -136,6 +136,24 @@ const BOAT_HULL_FLOOR_FRAC: Record<string, number> = {
   junk: 0.54,
   cargo: 0.88,
   warship: 0.88,
+  "turtle-ship": 0.9,
+  panokseon: 0.9,
+  atakebune: 0.88,
+};
+
+export type SolidVolume = {
+  /** World-space origin of the vessel/structure. */
+  x: number;
+  z: number;
+  rotY: number;
+  /** Local-space solid AABB relative to vessel origin (already scaled by prop.scale). */
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+  label: string;
 };
 
 export type WorldZones = {
@@ -148,6 +166,7 @@ export type WorldZones = {
   waterLayout: WaterLayoutKind;
   waterY: number;
   decks: DeckSupport[];
+  solidVolumes: SolidVolume[];
   isPointInWater: (x: number, z: number) => boolean;
 };
 
@@ -220,15 +239,57 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
   const isPointInWater = (_x: number, z: number): boolean => isZInWater(waterLayout, z);
 
   const decks: DeckSupport[] = [];
+  const solidVolumes: SolidVolume[] = [];
   for (const p of scene3d.props ?? []) {
     const vSpec = getVehicleScale(p.type, scene3d.era);
     const tSpec = TERRAIN_DECK_SPECS[p.type];
+    const sc = p.scale ?? 1;
+    const baseY = p.y ?? (p.type === "island" ? 0 : waterY);
+    // Register permanent non-walkable vessel superstructures (sloped roofs, castles, pavilions)
+    if (p.type === "turtle-ship") {
+      solidVolumes.push({
+        x: p.x,
+        z: p.z,
+        rotY: p.rotY ?? 0,
+        minX: -7.2 * sc,
+        maxX: 7.2 * sc,
+        minY: baseY + 1.8 * sc,
+        maxY: baseY + 4.7 * sc,
+        minZ: -3.0 * sc,
+        maxZ: 3.0 * sc,
+        label: "turtle-ship permanent roof",
+      });
+    } else if (p.type === "atakebune") {
+      solidVolumes.push({
+        x: p.x,
+        z: p.z,
+        rotY: p.rotY ?? 0,
+        minX: -6.2 * sc,
+        maxX: 4.6 * sc,
+        minY: baseY + 2.1 * sc,
+        maxY: baseY + 5.6 * sc,
+        minZ: -2.3 * sc,
+        maxZ: 2.3 * sc,
+        label: "atakebune castle",
+      });
+    } else if (p.type === "panokseon") {
+      solidVolumes.push({
+        x: p.x,
+        z: p.z,
+        rotY: p.rotY ?? 0,
+        minX: -7.8 * sc,
+        maxX: -4.2 * sc,
+        minY: baseY + 2.4 * sc,
+        maxY: baseY + 5.9 * sc,
+        minZ: -2.0 * sc,
+        maxZ: 2.0 * sc,
+        label: "panokseon command pavilion",
+      });
+    }
     const halfW = vSpec && vSpec.deckHalfX > 0 ? vSpec.deckHalfX : tSpec ? tSpec[0] : 0;
     const halfD = vSpec && vSpec.deckHalfZ > 0 ? vSpec.deckHalfZ : tSpec ? tSpec[1] : 0;
     const deckH = vSpec && vSpec.deckHalfX > 0 ? vSpec.deckY : tSpec ? tSpec[2] : 0;
     if (halfW <= 0 || halfD <= 0) continue;
-    const sc = p.scale ?? 1;
-    const baseY = p.y ?? (p.type === "island" ? 0 : waterY);
     decks.push({
       x: p.x,
       z: p.z,
@@ -239,7 +300,7 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
       kind: p.type,
     });
     // Register sloped walkable boarding gangplank when boarding === "gangplank" on ship/warship
-    if ((p.type === "ship" || p.type === "warship") && p.boarding === "gangplank" && vSpec) {
+    if ((p.type === "ship" || p.type === "warship" || p.type === "turtle-ship" || p.type === "panokseon" || p.type === "atakebune") && p.boarding === "gangplank" && vSpec) {
       const sideSign = p.boardingSide === "port" ? -1 : 1;
       const run = Math.max(2.6, vSpec.deckY * 1.65) * sc;
       const hullEdge = vSpec.width * 0.45 * sc;
@@ -317,8 +378,32 @@ export function worldZonesFor(scene3d: Pick<Scene3dSpec, "enclosure" | "ground" 
     waterLayout,
     waterY,
     decks,
+    solidVolumes,
     isPointInWater,
   };
+}
+
+/** Returns the label of the first permanent solid roof/superstructure intersecting a character at `(x, y, z)`, or `undefined`. */
+export function solidVolumeAt(
+  zones: Pick<WorldZones, "solidVolumes">,
+  x: number,
+  y: number,
+  z: number,
+  charHeight = 1.75,
+): string | undefined {
+  const charTop = y + charHeight;
+  for (const v of zones.solidVolumes) {
+    if (charTop <= v.minY || y >= v.maxY) continue;
+    const a = -v.rotY;
+    const rx = x - v.x;
+    const rz = z - v.z;
+    const lx = rx * Math.cos(a) + rz * Math.sin(a);
+    const lz = -rx * Math.sin(a) + rz * Math.cos(a);
+    if (lx >= v.minX && lx <= v.maxX && lz >= v.minZ && lz <= v.maxZ) {
+      return v.label;
+    }
+  }
+  return undefined;
 }
 
 /** Highest walkable ship/boat/island/platform deck height covering `(x, z)`, or `undefined` if none covers it. */

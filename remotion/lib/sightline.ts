@@ -65,7 +65,7 @@ export function rayHitsAabb(
 /** World-space AABB for a solid built-in 3D prop (with `PROP_FOOTPRINT`). */
 export function propAabb(prop: Pick<Prop3dSpec, "type" | "x" | "y" | "z" | "rotY" | "scale">): Aabb3D | undefined {
   // Never hide walkable/boardable watercraft that characters stand on or sit inside.
-  if (prop.type === "ship" || prop.type === "warship" || prop.type === "fishing-boat" || prop.type === "wooden-skiff") return undefined;
+  if (prop.type === "ship" || prop.type === "warship" || prop.type === "turtle-ship" || prop.type === "panokseon" || prop.type === "atakebune" || prop.type === "fishing-boat" || prop.type === "wooden-skiff") return undefined;
   const fp = PROP_FOOTPRINT[prop.type];
   if (!fp) return undefined;
   const sc = prop.scale ?? 1;

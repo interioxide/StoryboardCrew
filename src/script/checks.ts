@@ -11,6 +11,7 @@ import { parseTaggedNarration } from "./tags.js";
 import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac } from "../../remotion/lib/docReveal.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
+import { checkHistoricalAttire } from "./attireRules.js";
 import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
 import { SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
 import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions.js";
@@ -19,7 +20,7 @@ import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayou
 import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, PROP_FOOTPRINT } from "../../remotion/lib/obstacles3d.js";
 import { findCharacterSightlineBlockers } from "../../remotion/lib/sightline.js";
-import { isWalkableDeckPart, validateWorldPlacement, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
+import { deckSupportAt, isWalkableDeckPart, solidVolumeAt, validateWorldPlacement, worldZonesFor, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { findFlagCollisions } from "../../remotion/lib/flagClearance.js";
 import { VOLLEY_REACH as ARCHER_VOLLEY_REACH } from "../../remotion/lib/archery.js";
 import { computeTabletopSetPieceLifts } from "../../remotion/lib/setPieceGround.js";
@@ -510,7 +511,184 @@ export function checkScriptJson(
       if (s.scene3d.enclosure?.type === "prison" && s.scene3d.enclosure.ceiling === "none") {
         errs.push(`scene ${s.id}: prison enclosure must have a ceiling ("flat", "vaulted", or "beamed"), never "none"`);
       }
-      errs.push(...validateWorldPlacement(s.id, s.scene3d, s.characters ?? [], ctx.modelDomains).errors);
+      // Hard-fail historical object, watercraft scale, architecture, and battle staging rules
+      const WATERCRAFT_PROP_TYPES = new Set(["ship", "warship", "turtle-ship", "panokseon", "atakebune", "fishing-boat", "wooden-skiff"]);
+      const watercraftProps = (s.scene3d.props ?? []).filter(p => WATERCRAFT_PROP_TYPES.has(p.type));
+      const hasWater = s.scene3d.water?.layout && s.scene3d.water.layout !== "none";
+      if (hasWater && watercraftProps.length === 0) {
+        const handBuiltShip = (s.scene3d.setPieces ?? []).find(sp =>
+          /(flagship|panokseon|geobukseon|turtle[_-]?ship|atakebune|warship|galleon|frigate|ship[_-]?hull|battleship)/i.test(sp.name),
+        );
+        if (handBuiltShip) {
+          errs.push(`scene ${s.id}: hand-built ship setPiece "${handBuiltShip.name}" cannot replace real-scale Watercraft3D props (causes toy-raft scale); use scene3d.props with type "panokseon", "turtle-ship", "atakebune", "ship", "warship", "fishing-boat", or "wooden-skiff"`);
+        }
+      }
+      for (const wp of watercraftProps) {
+        if (wp.scale !== undefined && wp.scale < 0.35 && wp.z > -20) {
+          errs.push(`scene ${s.id}: foreground watercraft "${wp.type}" has scale ${wp.scale} (< 0.35), making it look like a toy; keep foreground ships near real-life scale (0.7–1.2)`);
+        }
+        // Physics: ships cannot sit on/inside mountain backdrops
+        if (s.scene3d.backdrop === "mountains") {
+          const mtnCutoffZ = s.scene3d.water?.layout === "full" ? -82 : -11.5;
+          if (wp.z <= mtnCutoffZ) {
+            errs.push(`scene ${s.id}: watercraft "${wp.type}" at z=${wp.z} collides with mountain backdrop (starts at z<=${mtnCutoffZ}); keep open-sea ships in front of the mountain horizon`);
+          }
+        }
+      }
+      // Physics: prevent unintended solid hull-to-hull ship intersections (allow explicit boarding/ramming)
+      const LARGE_SHIPS = new Set(["ship", "warship", "turtle-ship", "panokseon", "atakebune"]);
+      const largeShips = watercraftProps.filter(p => LARGE_SHIPS.has(p.type));
+      for (let ai = 0; ai < largeShips.length; ai++) {
+        for (let bi = ai + 1; bi < largeShips.length; bi++) {
+          const a = largeShips[ai]!;
+          const b = largeShips[bi]!;
+          if ((a.boarding && a.boarding !== "none") || (b.boarding && b.boarding !== "none")) continue;
+          const dist = Math.hypot(a.x - b.x, a.z - b.z);
+          if (dist < 3.5) {
+            errs.push(`scene ${s.id}: watercraft "${a.type}" and "${b.type}" hulls physically intersect (${dist.toFixed(1)}u apart); separate them or set boarding: "gangplank" for intentional boarding`);
+          }
+        }
+      }
+      // Physics: validate on the EXACT post-battlefield-standoff coordinates rendered by Scene3D
+      const stagedPhys = applyBattlefieldStandoff(s.scene3d, s.characters ?? []);
+      const physScene = stagedPhys.scene3d;
+      const physChars = stagedPhys.characters;
+      const sceneZones = worldZonesFor(physScene);
+      if (sceneZones.decks.length > 0 || sceneZones.solidVolumes.length > 0) {
+        for (const ch of physChars) {
+          if (ch.x !== undefined && ch.z !== undefined) {
+            const deckY = deckSupportAt(sceneZones, ch.x, ch.z);
+            const cy = ch.y ?? deckY ?? 0;
+            if (ch.y !== undefined && deckY !== undefined && ch.y < deckY - 0.35) {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" at y=${ch.y} is submerged inside ship/platform deck (deckY=${deckY.toFixed(2)}); raise y to >= ${deckY.toFixed(2)}`);
+            }
+            const solidHit = solidVolumeAt(sceneZones, ch.x, cy, ch.z);
+            if (solidHit && physScene.placement !== "free") {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" at (${ch.x}, ${cy.toFixed(2)}, ${ch.z}) clips through "${solidHit}"; stage on an open walkable deck or boarding gangplank`);
+            }
+          }
+        }
+        for (let ci = 0; ci < (physScene.crowd ?? []).length; ci++) {
+          const cr = physScene.crowd![ci]!;
+          const rows = cr.rows ?? 2;
+          const cols = cr.cols ?? 4;
+          const spacing = cr.spacing ?? 0.9;
+          const rotY = cr.rotY ?? 0;
+          const cosR = Math.cos(rotY);
+          const sinR = Math.sin(rotY);
+          const count = Math.min(rows * cols, 18);
+          for (let idx = 0; idx < count; idx++) {
+            const row = Math.floor(idx / cols);
+            const col = idx % cols;
+            const lx = (col - (cols - 1) / 2) * spacing;
+            const lz = -row * spacing * 1.15;
+            const wx = cr.pos[0] + lx * cosR + lz * sinR;
+            const wz = cr.pos[1] - lx * sinR + lz * cosR;
+            const deckY = deckSupportAt(sceneZones, wx, wz);
+            if (cr.y !== undefined && deckY !== undefined && cr.y < deckY - 0.35) {
+              errs.push(`scene ${s.id}: crowd[${ci}] at y=${cr.y} is submerged inside ship/platform deck (deckY=${deckY.toFixed(2)}); raise y to >= ${deckY.toFixed(2)}`);
+              break;
+            }
+            if (physScene.placement !== "free" && sceneZones.isPointInWater(wx, wz) && deckY === undefined) {
+              errs.push(`scene ${s.id}: crowd[${ci}] member overhangs open water at (${wx.toFixed(1)}, ${wz.toFixed(1)}) outside any walkable ship deck; tighten cols/spacing or move crowd inside the vessel deck`);
+              break;
+            }
+            const wy = deckY !== undefined ? Math.max(deckY, cr.y ?? deckY) : (cr.y ?? 0);
+            const solidHit = solidVolumeAt(sceneZones, wx, wy, wz);
+            if (solidHit && physScene.placement !== "free") {
+              errs.push(`scene ${s.id}: crowd[${ci}] clips through "${solidHit}" at (${wx.toFixed(1)}, ${wy.toFixed(2)}, ${wz.toFixed(1)}); move crowd onto an open walkable deck`);
+              break;
+            }
+          }
+        }
+      }
+      // Opposing & allied army density + combat kinematics on non-CU battlefield scenes
+      if (s.scene3d.battlefield && s.scene3d.shot !== "CU" && s.scene3d.shot !== "ECU") {
+        const allyCrowds = (s.scene3d.crowd ?? []).filter(c => c.faction === "ally").length;
+        const enemyCrowds = (s.scene3d.crowd ?? []).filter(c => c.faction === "enemy").length;
+        if (allyCrowds < 1 || enemyCrowds < 1) {
+          errs.push(`scene ${s.id}: battlefield scene must stage BOTH "ally" and "enemy" crowd formations (found ally=${allyCrowds}, enemy=${enemyCrowds}) so opposing armies are visibly represented`);
+        }
+        const hasVfx = (s.scene3d.vfx?.length ?? 0) >= 1;
+        const hasProjectiles = (s.scene3d.projectiles?.length ?? 0) >= 1;
+        const hasCloseMelee = (s.characters ?? []).some(ch => ch.action === "sword_swing" || ch.action === "charge");
+        if (!hasVfx || (!hasProjectiles && !hasCloseMelee)) {
+          errs.push(`scene ${s.id}: active battlefield scene requires combat VFX and ballistic projectiles (or close melee combat)`);
+        }
+        // Cinematic battle VFX rule: require layered VFX (>=3) with atmosphere (ember-haze/dust-cloud/smoke) + water droplets (splash) on sea
+        const vfxList = physScene.vfx ?? [];
+        const hasAtmo = vfxList.some(v => v.kind === "ember-haze" || v.kind === "dust-cloud" || v.kind === "smoke");
+        if (vfxList.length < 3 || !hasAtmo) {
+          errs.push(`scene ${s.id}: active battlefield scene needs layered cinematic VFX (>=3 entries including smoke/ember-haze/dust-cloud)`);
+        }
+        if (hasWater && !vfxList.some(v => v.kind === "splash")) {
+          errs.push(`scene ${s.id}: naval battlefield scene on water needs "splash" water-droplet VFX around hulls/impacts`);
+        }
+        // Unmanned ghost-ship check: foreground/midground open-deck battle ships (z > -24) must have crew onboard
+        if (physScene.water?.layout === "full") {
+          const OPEN_DECK_SHIPS = new Set(["panokseon", "atakebune", "ship", "warship"]);
+          for (const sp of physScene.props ?? []) {
+            if (!OPEN_DECK_SHIPS.has(sp.type) || sp.z <= -24) continue;
+            const singleZone = worldZonesFor({ ...physScene, props: [sp], setPieces: [] });
+            const hasCharOnDeck = physChars.some(ch => ch.x !== undefined && ch.z !== undefined && deckSupportAt(singleZone, ch.x, ch.z) !== undefined);
+            const hasCrowdOnDeck = (physScene.crowd ?? []).some(cr => deckSupportAt(singleZone, cr.pos[0], cr.pos[1]) !== undefined);
+            if (!hasCharOnDeck && !hasCrowdOnDeck) {
+              errs.push(`scene ${s.id}: foreground/midground warship "${sp.type}" at (${sp.x}, ${sp.z}) has zero crew onboard; stage characters or a crowd formation on its deck`);
+            }
+          }
+        }
+        // Combat posture rule: soldiers/combatants and battle crowds cannot stand relaxed/idle during active battle
+        const RELAXED_BATTLE_ACTIONS = new Set(["standing", "idle", "thinking", "nod", "wave", "hands_on_hips", "sit_talk", "sit_idle", "read", "whisper"]);
+        for (const ch of physChars) {
+          if (ch.faction === "ally" || ch.faction === "enemy" || ch.role === "soldier") {
+            const act = ch.action ?? "standing";
+            if (RELAXED_BATTLE_ACTIONS.has(act)) {
+              errs.push(`scene ${s.id}: combatant "${ch.id ?? ch.role}" uses relaxed action "${act}" during an active battle; use a combat posture (draw_bow, aim_weapon, sword_swing, charge, pointing, dive_cover, celebrating, work_tool)`);
+            }
+          }
+        }
+        const RELAXED_CROWD_BEHAVIORS = new Set(["watch", "sit", "stroll", "dance"]);
+        for (let ci = 0; ci < (physScene.crowd ?? []).length; ci++) {
+          const cr = physScene.crowd![ci]!;
+          const crBeh = cr.behavior ?? "watch";
+          if (RELAXED_CROWD_BEHAVIORS.has(crBeh)) {
+            errs.push(`scene ${s.id}: crowd[${ci}] uses relaxed behavior "${crBeh}" during an active battle; set behavior to "archery", "battle", "march", "panic", or "cheer" with wardrobe.gear weapons`);
+          }
+        }
+      }
+      const activeSceneEra = s.scene3d.era;
+      const isHistoricalEra = activeSceneEra === "ancient" || activeSceneEra === "medieval" || activeSceneEra === "renaissance" || activeSceneEra === "early-modern";
+      const eastAsianCtx = /(joseon|korea|korean|yi sun|china|chinese|han dynasty|three kingdoms|ming|tang|qing|japan|japanese|samurai|shogun|sengoku|edo|hanok|pagoda)/i.test(
+        `${d.topic} ${s.narration} ${(s.scene3d.setPieces ?? []).map(sp => sp.name).join(" ")}`,
+      );
+      if (
+        isHistoricalEra &&
+        eastAsianCtx &&
+        s.scene3d.enclosure?.type === "room" &&
+        (s.scene3d.enclosure.windows === "tall" || s.scene3d.enclosure.windows === "panoramic" || s.scene3d.enclosure.windows === "blinds" || s.scene3d.enclosure.windows === "industrial")
+      ) {
+        errs.push(`scene ${s.id}: enclosure.windows "${s.scene3d.enclosure.windows}" renders Western/modern glass panes in an East Asian historical room; use windows: "lattice" (hanji/shoji paper screens) or "none"`);
+      }
+      // Dead/killed/died character X-X eyes rule
+      if (/\b(patay|namatay|nasawi|dead|died|killed|corpse|slain|pagkamatay)\b/i.test(s.narration)) {
+        for (const ch of physChars) {
+          if ((ch.action === "lying" || ch.action === "seated_slumped") && ch.expression !== "dead") {
+            errs.push(`scene ${s.id}: dead/fallen character "${ch.id ?? ch.role}" must use expression "dead" (X X eyes) rather than "${ch.expression ?? "neutral"}"`);
+          }
+        }
+      }
+      // Research-backed historical attire rules (headwear, upper/lower garments, capes/outerwear, footwear, accessories)
+      errs.push(...checkHistoricalAttire(s.id, activeSceneEra, `${d.topic} ${s.narration}`, physChars));
+      if (s.scene3d.battlefield) {
+        const hasBattleElements =
+          (s.scene3d.crowd?.length ?? 0) > 0 ||
+          (s.scene3d.projectiles?.length ?? 0) > 0 ||
+          watercraftProps.length >= 2;
+        if (!hasBattleElements) {
+          errs.push(`scene ${s.id}: battlefield scene has no opposing crowd, projectiles, or multi-vessel fleet props — add crowd formations, ballistic projectiles, or ≥2 ships so the battle reads at real scale`);
+        }
+      }
+      errs.push(...validateWorldPlacement(s.id, physScene, physChars, ctx.modelDomains).errors);
     }
     if (s.characters?.length) {
       const seenPos = new Set<string>();
@@ -525,6 +703,31 @@ export function checkScriptJson(
           seenId.add(ch.id);
         }
       }
+    }
+  }
+
+  // Movie-like cinematography & lighting-arc gates (whole-video checks)
+  const FLAT_BROADSIDE_CAMS = new Set(["dolly-in", "dolly-out", "low-angle-push", "pull-back-reveal", "follow-actor", "static"]);
+  const body3d = d.scenes.filter(s => s.role === "body" && s.scene3d);
+  let flatOutdoorStreak: string[] = [];
+  for (const s of body3d) {
+    const s3 = s.scene3d!;
+    const isOutdoor = !s3.enclosure || s3.enclosure.type === "open";
+    const allCams = [s3.camera, ...(s3.shots ?? []).map(sh => sh.camera)];
+    const isFlatOnly = isOutdoor && allCams.every(cam => FLAT_BROADSIDE_CAMS.has(cam));
+    if (isFlatOnly) {
+      flatOutdoorStreak.push(s.id);
+      if (flatOutdoorStreak.length === 3) {
+        errs.push(`scenes ${flatOutdoorStreak.join(", ")}: 3+ consecutive outdoor scenes use only flat broadside cameras; intercut 3/4 diagonal/raking/tracking moves (raking-bow, diagonal-sweep, deck-tracking, orbit-left, whip-push-in)`);
+      }
+    } else {
+      flatOutdoorStreak = [];
+    }
+  }
+  if (d.presentation === "cinematic" && body3d.length >= 6) {
+    const moods = new Set(body3d.map(s => s.scene3d!.lighting));
+    if (moods.size < 2) {
+      errs.push(`video: cinematic presentation with ${body3d.length} body scenes uses only one lighting mood ("${[...moods][0]}"); add at least 2 distinct lighting moods for a visual story arc`);
     }
   }
 
@@ -745,8 +948,10 @@ function footprintHit(piece: SetPieceSpec, x: number, z: number, margin: number)
 }
 
 function propsAsPieces(props: Array<{ type: string; x: number; z: number; rotY?: number; scale?: number }>): SetPieceSpec[] {
+  const WALKABLE_WATERCRAFT = new Set(["ship", "warship", "turtle-ship", "panokseon", "atakebune", "fishing-boat", "wooden-skiff"]);
   const out: SetPieceSpec[] = [];
   for (const p of props) {
+    if (WALKABLE_WATERCRAFT.has(p.type)) continue;
     const fp = PROP_FOOTPRINT[p.type as keyof typeof PROP_FOOTPRINT];
     if (!fp) continue;
     const sc = p.scale ?? 1;

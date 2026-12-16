@@ -71,16 +71,24 @@ export const CharacterFxSchema = z.enum([
 /** Where a character looks: "camera", "speaker", or another character's id. */
 export const LookAtSchema = z.union([z.literal("camera"), z.literal("speaker"), z.string().min(1).max(32)]);
 
-/** 8-way character facing direction (world compass heading by default, or 2D screen plane when facingMode is "screen"). */
+/** 16-way character facing direction (22.5° increments; world compass heading by default, or 2D screen plane when facingMode is "screen"). */
 export const CharacterFacingSchema = z.enum([
   "front",
-  "front-left",
-  "left",
-  "back-left",
-  "back",
-  "back-right",
-  "right",
+  "front-front-right",
   "front-right",
+  "right-front-right",
+  "right",
+  "right-back-right",
+  "back-right",
+  "back-back-right",
+  "back",
+  "back-back-left",
+  "back-left",
+  "left-back-left",
+  "left",
+  "left-front-left",
+  "front-left",
+  "front-front-left",
 ]);
 export type CharacterFacing = z.infer<typeof CharacterFacingSchema>;
 
@@ -208,7 +216,7 @@ export const CharacterAppearanceSchema = z.object({
     style: z.enum([
       "none", "morion", "kabuto", "salakot", "conical-hat", "jingasa", "headband", "putong", "turban",
       "crown", "tiara", "mitre", "hood", "tricorne", "top-hat", "beret", "cap",
-      "helmet", "chinese-general-helmet", "wide-brim", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
+      "helmet", "chinese-general-helmet", "wide-brim", "gat", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
       "headscarf", "hijab",
     ]),
     color: hexColor.optional(),
@@ -447,7 +455,7 @@ export type UnderwaterPropType = (typeof UNDERWATER_PROP_TYPES)[number];
 export const Prop3dSchema = z.object({
   type: z.enum([
     "building", "house", "tower", "server-rack", "microchip", "cash-stack",
-    "ship", "fishing-boat", "warship", "island", "trophy", "desk", "tree", "monument", "merlion",
+    "ship", "fishing-boat", "warship", "turtle-ship", "panokseon", "atakebune", "island", "trophy", "desk", "tree", "monument", "merlion",
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
     "train", "bus", "car", "jeepney", "tank",
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
@@ -863,6 +871,7 @@ export const Camera3dSchema = z.enum([
   "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
   "snap-zoom", "crash-zoom", "zoom-out-shock", "dolly-zoom",
   "whip-pan", "whip-pan-right", "reaction-whip", "impact-shake",
+  "raking-bow", "diagonal-sweep", "deck-tracking",
   "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "fly-in-arrive", "aerial-dive", "window-push-through", "abyss-tilt-down",
   /** Cinematic dive onto the story's object: focusSetPiece / focusDressing (or the followTarget without one). */
   "object-dive",
@@ -948,7 +957,7 @@ export const EnclosureModuleSchema = z.object({
   wallColor: hexColor.optional(),
   trimColor: hexColor.optional(),
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
-  windows: z.enum(["none", "stained-glass", "tall", "shuttered", "panoramic", "industrial", "curtained", "blinds", "arched"]).default("none"),
+  windows: z.enum(["none", "stained-glass", "tall", "shuttered", "panoramic", "industrial", "curtained", "blinds", "arched", "lattice"]).default("none"),
   ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
   /** Optional cross-section cutaway diorama ("underground" adds soil strata + recessed bunker/tunnel slice). */
   cutaway: z.enum(["none", "underground"]).optional(),
@@ -1025,7 +1034,7 @@ export const Vfx3dSchema = z.object({
   glow: z.boolean().optional(),
 });
 
-export const CROWD_BEHAVIORS = ["watch", "cheer", "dance", "protest", "march", "sit", "stroll", "panic"] as const;
+export const CROWD_BEHAVIORS = ["watch", "cheer", "dance", "protest", "march", "sit", "stroll", "panic", "battle", "archery"] as const;
 export const CROWD_PROPS = ["none", "auto", "signs", "flags", "phones", "umbrellas", "torches"] as const;
 
 export const CROWD_CLOTHING_STYLES = [
@@ -1110,6 +1119,8 @@ export type CrowdWardrobeSpec = z.infer<typeof CrowdWardrobeSchema>;
 export const CrowdSchema = z.object({
   /** World [x, z] of the block's front-centre. */
   pos: z.tuple([z.number().min(-60).max(60), z.number().min(-60).max(60)]),
+  /** Optional world Y elevation (auto-seated onto ship/platform deckY when omitted). */
+  y: z.number().min(-4).max(20).optional(),
   /** Optional world [x, z] destination for advancing/retreating crowd formations with smooth acceleration. */
   moveTo: z.tuple([z.number().min(-60).max(60), z.number().min(-60).max(60)]).optional(),
   /** Optional battlefield side ("ally" | "enemy") used with scene3d.battlefield standoff spacing & focus-shift. */
@@ -1287,7 +1298,7 @@ export const Scene3dSchema = z.object({
   /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
   dressing: z.array(DressingItemSchema).max(16).optional(),
   /** Up to 3 instanced background crowds. */
-  crowd: z.array(CrowdSchema).max(3).optional(),
+  crowd: z.array(CrowdSchema).max(6).optional(),
   /** Slow motion: the 3D world (characters, props, set pieces, VFX) slows to `rate` on a word, then ramps back; camera and voice keep real time. */
   slowmo: z.object({
     atWord: z.number().int().min(0).optional(),

@@ -365,7 +365,7 @@ export function checkEraAndTime(source: ScriptJson): string[] {
     if (
       s3.water?.layout === "horizon" &&
       s3.backdrop === "town" &&
-      s3.props.some(p => p.type === "ship" || p.type === "warship" || p.type === "fishing-boat")
+      s3.props.some(p => p.type === "ship" || p.type === "warship" || p.type === "turtle-ship" || p.type === "panokseon" || p.type === "atakebune" || p.type === "fishing-boat")
     ) {
       errs.push(`scene ${s.id}: backdrop "town" places houses in the open ocean behind the ship when water.layout is "horizon" — use backdrop "none" or "mountains"`);
     }

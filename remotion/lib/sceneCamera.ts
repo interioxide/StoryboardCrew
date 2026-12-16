@@ -28,6 +28,9 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "chase-actor",
   "over-the-shoulder",
   "side-track",
+  "raking-bow",
+  "diagonal-sweep",
+  "deck-tracking",
   "close-up-push",
   "aerial-dive",
   "object-dive",
@@ -507,7 +510,9 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
       ...((scene3d.enclosure?.type === "room" || scene3d.enclosure?.type === "prison" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
       shot: effectiveShot,
-      handheld: staticMode ? 0 : scene3d.handheld,
+      handheld: staticMode
+        ? 0
+        : (scene3d.handheld ?? (scene3d.battlefield || scene3d.vfx?.some(v => v.kind === "explosion" || v.kind === "muzzle-flash") ? 0.85 : undefined)),
       punch: staticMode || cameraStyle?.emphasisPunch === false ? 0 : emphasisPunch(sf, emphasisFrames),
       ...(cameraStyle ? {
         pushRate: cameraStyle.pushSpeedPctPerS[sh.pushSpeed === "payoff" ? 1 : 0] / 100,

@@ -1,4 +1,5 @@
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import { deckSupportAt, worldZonesFor } from "./worldPlacement.ts";
 
 type Positioned = { x?: number; z?: number; faction?: "ally" | "enemy"; moveTo?: [number, number]; choreography?: { atPct: number; x: number; z: number }[] };
 
@@ -45,6 +46,12 @@ export function applyBattlefieldStandoff<T extends CharacterSpec & Positioned>(
   const bf = scene3d.battlefield;
   if (!bf) return { scene3d, characters: [...characters] };
 
+  // Naval/ship-deck battles: never detach deck-bound crews/characters from their vessels into open water.
+  const zones = worldZonesFor(scene3d);
+  if (zones.waterLayout === "full" && zones.decks.length > 0) {
+    return { scene3d, characters: [...characters] };
+  }
+
   const ally = factionCentroid(scene3d, characters, "ally");
   const enemy = factionCentroid(scene3d, characters, "enemy");
   if (!ally || !enemy) return { scene3d, characters: [...characters] };
@@ -66,6 +73,7 @@ export function applyBattlefieldStandoff<T extends CharacterSpec & Positioned>(
     if (delta === 0) return c;
     const baseX = slotX(c);
     const baseZ = c.z ?? 0;
+    if (zones.decks.length > 0 && deckSupportAt(zones, baseX, baseZ) !== undefined) return c;
     return {
       ...c,
       x: axis === "x" ? clampCoord(baseX + delta) : baseX,
@@ -89,6 +97,7 @@ export function applyBattlefieldStandoff<T extends CharacterSpec & Positioned>(
   const nextCrowd = scene3d.crowd?.map(cr => {
     const delta = shiftFor(cr.faction);
     if (delta === 0) return cr;
+    if (zones.decks.length > 0 && deckSupportAt(zones, cr.pos[0], cr.pos[1]) !== undefined) return cr;
     return {
       ...cr,
       pos: [

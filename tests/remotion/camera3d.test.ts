@@ -38,7 +38,7 @@ test("evaluateActor3d interpolates 3D waypoints, hop bounce, and timed reactions
   expect(mid.z).toBeCloseTo(0, 1);
   expect(mid.moveMode).toBe("hop");
   expect(mid.y).toBeGreaterThanOrEqual(0);
-  expect(mid.facing).toBe("back-right");
+  expect(mid.facing).toBe("right-back-right");
   expect(mid.expression).toBe("shocked");
   expect(mid.action).toBe("gasp");
 

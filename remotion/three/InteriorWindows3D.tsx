@@ -106,7 +106,7 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
   skyTop,
   skyBottom,
 }) => {
-  const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
+  const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern";
   const isModern = era === "modern" || era === "futuristic";
   const hasColonade = archStyle !== "none";
 
@@ -124,7 +124,7 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
   const bayXs = useMemo(() => {
     if (style === "panoramic") return [-6.5, 0, 6.5];
     if (style === "industrial") return [-6.2, 0, 6.2];
-    if (style === "curtained" || style === "blinds" || style === "shuttered") {
+    if (style === "curtained" || style === "blinds" || style === "shuttered" || style === "lattice") {
       return hasColonade ? [-6.0, -3.0, 0, 3.0, 6.0] : [-5.5, 0, 5.5];
     }
     // "tall", "stained-glass", "arched" align with Roman/Gothic/column bays
@@ -155,6 +155,42 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
     <group>
       {bayXs.map((wx, i) => {
         const tex = textures[i]!;
+
+        if (style === "lattice") {
+          // Traditional East Asian hanji/shoji translucent paper-and-wood lattice screens (no Western glass)
+          const w = 2.35;
+          const h = 4.2;
+          const paperCol =
+            lighting === "night" || lighting === "noir"
+              ? "#B8A682"
+              : lighting === "sunset" || lighting === "golden" || lighting === "dramatic"
+                ? "#F2DEC0"
+                : "#EFE6D2";
+          const timber = "#4E3422";
+          return (
+            <group key={i} position={[wx, 3.6, 0.27]}>
+              {/* Translucent rice-paper backing panel */}
+              <mesh position={[0, 0, 0.04]}>
+                <planeGeometry args={[w, h]} />
+                <meshStandardMaterial color={paperCol} emissive={paperCol} emissiveIntensity={lighting === "night" ? 0.14 : 0.28} roughness={0.92} />
+              </mesh>
+              {/* Outer dark-timber screen frame */}
+              <FrameBox size={[w + 0.18, 0.14, 0.14]} position={[0, h / 2 + 0.05, 0.07]} color={timber} />
+              <FrameBox size={[w + 0.18, 0.14, 0.14]} position={[0, -h / 2 - 0.05, 0.07]} color={timber} />
+              <FrameBox size={[0.14, h + 0.18, 0.14]} position={[-w / 2 - 0.05, 0, 0.07]} color={timber} />
+              <FrameBox size={[0.14, h + 0.18, 0.14]} position={[w / 2 + 0.05, 0, 0.07]} color={timber} />
+              {/* Lower wooden kickboard (gungpan) */}
+              <FrameBox size={[w, 0.85, 0.09]} position={[0, -h / 2 + 0.42, 0.07]} color={wallTrim} />
+              {/* Fine wooden lattice grid (salmun) */}
+              {[-0.78, -0.26, 0.26, 0.78].map((lx, li) => (
+                <FrameBox key={`lv-${li}`} size={[0.045, h - 0.85, 0.08]} position={[lx, 0.42, 0.08]} color={timber} />
+              ))}
+              {[-0.95, -0.35, 0.25, 0.85, 1.45].map((ly, li) => (
+                <FrameBox key={`lh-${li}`} size={[w, 0.045, 0.08]} position={[0, ly, 0.08]} color={timber} />
+              ))}
+            </group>
+          );
+        }
 
         if (style === "panoramic") {
           // Wide modern floor-to-ceiling / corporate office curtain-wall bays

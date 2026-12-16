@@ -54,14 +54,41 @@ export function groundLocomotionLegs(legs: LegAngles, moveMode: string, bodyY: n
 
 export type CharacterProfileView =
   | "front"
-  | "front-left"
-  | "left"
-  | "back-left"
-  | "back"
-  | "back-right"
+  | "front-front-right"
+  | "front-right"
+  | "right-front-right"
   | "right"
-  | "front-right";
+  | "right-back-right"
+  | "back-right"
+  | "back-back-right"
+  | "back"
+  | "back-back-left"
+  | "back-left"
+  | "left-back-left"
+  | "left"
+  | "left-front-left"
+  | "front-left"
+  | "front-front-left";
 export type CharacterProfileMode = "front" | "three-quarter" | "side" | "back-three-quarter" | "back";
+
+export const SIXTEEN_WAY_FACINGS: readonly CharacterProfileView[] = [
+  "front",
+  "front-front-right",
+  "front-right",
+  "right-front-right",
+  "right",
+  "right-back-right",
+  "back-right",
+  "back-back-right",
+  "back",
+  "back-back-left",
+  "back-left",
+  "left-back-left",
+  "left",
+  "left-front-left",
+  "front-left",
+  "front-front-left",
+] as const;
 
 export const EIGHT_WAY_FACINGS: readonly CharacterProfileView[] = [
   "front",
@@ -82,33 +109,48 @@ export function wrapPi(angle: number): number {
 }
 
 /**
- * Converts a canonical 8-way facing into a right-handed world heading yaw in radians (`atan2(dx, dz)`):
- * `front` = 0 (+Z), `right` = +PI/2 (+X), `back` = PI (-Z), `left` = -PI/2 (-X).
+ * Converts a canonical 16-way facing into a right-handed world heading yaw in radians (`atan2(dx, dz)`):
+ * `front` = 0 (+Z), `right` = +PI/2 (+X), `back` = PI (-Z), `left` = -PI/2 (-X), in 22.5° (PI/8) steps.
  */
 export function facingToYaw(facing: CharacterProfileView): number {
+  const step = Math.PI / 8;
   switch (facing) {
     case "front": return 0;
-    case "front-right": return Math.PI / 4;
-    case "right": return Math.PI / 2;
-    case "back-right": return (3 * Math.PI) / 4;
+    case "front-front-right": return step;
+    case "front-right": return 2 * step;
+    case "right-front-right": return 3 * step;
+    case "right": return 4 * step;
+    case "right-back-right": return 5 * step;
+    case "back-right": return 6 * step;
+    case "back-back-right": return 7 * step;
     case "back": return Math.PI;
-    case "back-left": return -(3 * Math.PI) / 4;
-    case "left": return -Math.PI / 2;
-    case "front-left": return -Math.PI / 4;
+    case "back-back-left": return -7 * step;
+    case "back-left": return -6 * step;
+    case "left-back-left": return -5 * step;
+    case "left": return -4 * step;
+    case "left-front-left": return -3 * step;
+    case "front-left": return -2 * step;
+    case "front-front-left": return -step;
   }
 }
 
-/** Quantizes a world or camera-relative yaw (`atan2(dx, dz)`) into the nearest of the 8 compass facings. */
+/** Quantizes a world or camera-relative yaw (`atan2(dx, dz)`) into the nearest of the 16 compass facings (22.5° sectors). */
 export function yawToFacing(yaw: number): CharacterProfileView {
-  const step = Math.PI / 4;
-  const idx = ((Math.round(wrapPi(yaw) / step) % 8) + 8) % 8;
-  return EIGHT_WAY_FACINGS[idx]!;
+  const step = Math.PI / 8;
+  const idx = ((Math.round(wrapPi(yaw) / step) % 16) + 16) % 16;
+  return SIXTEEN_WAY_FACINGS[idx]!;
 }
 
-/** Horizontal leaning sign for any 8-way facing: -1 left-leaning, +1 right-leaning, 0 front/back. */
+/** Exact visual yaw magnitude in degrees (0..180 in 22.5° steps) for parametric 16-way rendering. */
+export function facingVisualYawDeg(facing: CharacterProfileView): number {
+  return Math.round((Math.abs(facingToYaw(facing)) * 180) / Math.PI * 10) / 10;
+}
+
+/** Horizontal leaning sign for any 16-way facing: -1 left-leaning, +1 right-leaning, 0 front/back. */
 export function facingHorizontalDir(facing: CharacterProfileView | string | undefined): -1 | 0 | 1 {
-  if (facing === "left" || facing === "front-left" || facing === "back-left") return -1;
-  if (facing === "right" || facing === "front-right" || facing === "back-right") return 1;
+  if (!facing || facing === "front" || facing === "back") return 0;
+  if (facing.includes("left")) return -1;
+  if (facing.includes("right")) return 1;
   return 0;
 }
 
@@ -317,9 +359,25 @@ function profileLayout(
     };
   }
 
-  if (facing === "back-left" || facing === "back-right") {
-    const dir: -1 | 1 = facing === "back-left" ? -1 : 1;
+  const isBackQuarter =
+    facing === "back-left" ||
+    facing === "back-right" ||
+    facing === "back-back-left" ||
+    facing === "back-back-right" ||
+    facing === "left-back-left" ||
+    facing === "right-back-right";
+
+  if (isBackQuarter) {
+    const dir: -1 | 1 = facingHorizontalDir(facing) === -1 ? -1 : 1;
     const isRight = dir === 1;
+    // Parametric graduation across 112.5° (steep back-side), 135° (back-3/4), and 157.5° (slight back)
+    const isSlightBack = facing === "back-back-left" || facing === "back-back-right";
+    const isSteepBack = facing === "left-back-left" || facing === "right-back-right";
+    const torsoScaleX = isSlightBack ? 0.91 : isSteepBack ? 0.74 : 0.82;
+    const nearShoulder = isSlightBack ? 0.88 : isSteepBack ? 0.48 : 0.78;
+    const farShoulder = isSlightBack ? 0.8 : isSteepBack ? 0.34 : 0.62;
+    const nearLeg = isSlightBack ? 0.18 : isSteepBack ? 0.1 : 0.15;
+    const farLeg = isSlightBack ? 0.16 : isSteepBack ? 0.08 : 0.12;
     return {
       view: facing,
       mode: "back-three-quarter",
@@ -328,19 +386,19 @@ function profileLayout(
       isSide: false,
       isThreeQuarter: false,
       isBackThreeQuarter: true,
-      torsoScaleX: 0.82,
+      torsoScaleX,
       faceShiftX: 0,
-      leftShoulderXScale: isRight ? -0.78 : -0.62,
-      rightShoulderXScale: isRight ? 0.62 : 0.78,
+      leftShoulderXScale: isRight ? -nearShoulder : -farShoulder,
+      rightShoulderXScale: isRight ? farShoulder : nearShoulder,
       leftArmZ: isRight ? 0.042 : -0.058,
       rightArmZ: isRight ? -0.058 : 0.042,
-      leftLegX: isRight ? -0.15 : -0.12,
+      leftLegX: isRight ? -nearLeg : -farLeg,
       leftLegZ: isRight ? -0.016 : -0.042,
-      rightLegX: isRight ? 0.12 : 0.15,
+      rightLegX: isRight ? farLeg : nearLeg,
       rightLegZ: isRight ? -0.042 : -0.016,
       footDir: dir,
-      showLeftEar: isRight,
-      showRightEar: !isRight,
+      showLeftEar: isRight || isSlightBack,
+      showRightEar: !isRight || isSlightBack,
       showLeftEye: false,
       showRightEye: false,
       showFrontTorsoDetails: false,
@@ -349,7 +407,13 @@ function profileLayout(
     };
   }
 
-  const isExplicitFrontDiagonal = facing === "front-left" || facing === "front-right";
+  const isExplicitFrontDiagonal =
+    facing === "front-left" ||
+    facing === "front-right" ||
+    facing === "front-front-left" ||
+    facing === "front-front-right" ||
+    facing === "left-front-left" ||
+    facing === "right-front-right";
   const dir: -1 | 1 = facingHorizontalDir(facing) === -1 ? -1 : 1;
   const isSide =
     riding ||
@@ -405,8 +469,16 @@ function profileLayout(
     };
   }
 
-  // 3/4-angled profile: standing/talking or explicit front-left/front-right — both eyes stay expressive while silhouette clearly turns left or right.
+  // 16-way graduated front 3/4 profile: 22.5° (slight), 45° (classic 3/4), and 67.5° (steep approaching side)
   const isRight = dir === 1;
+  const isSlightFront = facing === "front-front-left" || facing === "front-front-right";
+  const isSteepFront = facing === "left-front-left" || facing === "right-front-right";
+  const torsoScaleX = isSlightFront ? 0.93 : isSteepFront ? 0.74 : 0.84;
+  const faceShiftX = dir * (isSlightFront ? 0.052 : isSteepFront ? 0.148 : 0.1);
+  const nearShoulder = isSlightFront ? 0.92 : isSteepFront ? 0.46 : 0.8;
+  const farShoulder = isSlightFront ? 0.84 : isSteepFront ? 0.32 : 0.64;
+  const nearLeg = isSlightFront ? 0.185 : isSteepFront ? 0.1 : 0.16;
+  const farLeg = isSlightFront ? 0.17 : isSteepFront ? 0.08 : 0.13;
   return {
     view: facing,
     mode: "three-quarter",
@@ -415,19 +487,19 @@ function profileLayout(
     isSide: false,
     isThreeQuarter: true,
     isBackThreeQuarter: false,
-    torsoScaleX: 0.84,
-    faceShiftX: dir * 0.1,
-    leftShoulderXScale: isRight ? -0.8 : -0.64,
-    rightShoulderXScale: isRight ? 0.64 : 0.8,
+    torsoScaleX,
+    faceShiftX,
+    leftShoulderXScale: isRight ? -nearShoulder : -farShoulder,
+    rightShoulderXScale: isRight ? farShoulder : nearShoulder,
     leftArmZ: isRight ? 0.076 : bothArmsFront ? 0.062 : -0.042,
     rightArmZ: isRight ? (bothArmsFront ? 0.062 : -0.042) : 0.076,
-    leftLegX: isRight ? -0.16 : -0.13,
+    leftLegX: isRight ? -nearLeg : -farLeg,
     leftLegZ: isRight ? -0.018 : -0.042,
-    rightLegX: isRight ? 0.13 : 0.16,
+    rightLegX: isRight ? farLeg : nearLeg,
     rightLegZ: isRight ? -0.042 : -0.018,
     footDir: dir,
-    showLeftEar: isRight,
-    showRightEar: !isRight,
+    showLeftEar: isRight || isSlightFront,
+    showRightEar: !isRight || isSlightFront,
     showLeftEye: true,
     showRightEye: true,
     showFrontTorsoDetails: true,
@@ -1026,27 +1098,24 @@ export function pointToPointEase(u: number, accelFrac = 0.22, decelFrac = 0.22):
   return { progress: clamp01(res.distance), speedRatio: res.speedRatio < 1e-9 ? 0 : res.speedRatio };
 }
 
-/** Unit (hx, hz) travel heading from an 8-way facing string or flipX fallback. */
+/** Unit (hx, hz) travel heading from a 16-way facing string or flipX fallback. */
 export function facingHeadingXZ(
   facing: CharacterSpec["facing"] | undefined,
   flipX?: boolean,
   startX = 0,
 ): [number, number] {
-  const diag = Math.SQRT1_2;
-  switch (facing) {
-    case "right": return [1, 0];
-    case "left": return [-1, 0];
-    case "front-right": return [diag, diag * 0.45];
-    case "front-left": return [-diag, diag * 0.45];
-    case "back-right": return [diag, -diag * 0.45];
-    case "back-left": return [-diag, -diag * 0.45];
-    case "back": return [0, -1];
-    case "front": return [0, 1];
-    default: {
-      const dir = flipX ? -1 : startX < 0 ? -1 : 1;
-      return [dir, 0];
+  if (facing) {
+    const yaw = facingToYaw(facing);
+    const hx = Math.sin(yaw);
+    const hz = Math.cos(yaw);
+    // Keep slight Z foreshortening on non-cardinal angles for balanced 2.5D stage depth
+    if (facing === "front" || facing === "back" || facing === "left" || facing === "right") {
+      return [Math.abs(hx) < 1e-6 ? 0 : Math.sign(hx), Math.abs(hz) < 1e-6 ? 0 : Math.sign(hz)];
     }
+    return [hx, hz * 0.55];
   }
+  const dir = flipX ? -1 : startX < 0 ? -1 : 1;
+  return [dir, 0];
 }
 
 /** A character still walking from the last scene with no waypoints: on the same way until told otherwise or at the edge of the stage. */
@@ -1351,7 +1420,7 @@ const SNAPPY_EXPRESSIONS = new Set<ActorExpression>([
 function turnTarget(st: Pick<Actor3dState, "facing" | "moveMode">): number {
   const sign = facingHorizontalDir(st.facing);
   if (sign === 0) return 0;
-  if (st.facing === "front-left" || st.facing === "front-right" || st.facing === "back-left" || st.facing === "back-right") {
+  if (st.facing !== "left" && st.facing !== "right") {
     return sign * 0.4;
   }
   return sign * (st.moveMode === "walk" || st.moveMode === "sprint" || st.moveMode === "hop" ? 0.85 : 0.4);
@@ -1372,14 +1441,40 @@ export function viewWhileTurning(
     const view = facingMode === "screen" ? st.facing : resolveCameraRelativeFacing(st.facingYaw ?? st.facing, cameraYaw, facingMode);
     return resolveCharacterProfileLayout(view, st.moveMode, st.action, true);
   }
-  const hasCameraAngle = facingMode === "world" && Math.abs(wrapPi(cameraYaw)) > Math.PI / 8;
+  const hasCameraAngle = facingMode === "world" && Math.abs(wrapPi(cameraYaw)) > Math.PI / 16;
   if (st.facingYaw !== undefined || hasCameraAngle) {
     const worldYaw = st.facingYaw ?? facingToYaw(st.facing);
     const relYaw = facingMode === "screen" ? worldYaw : wrapPi(worldYaw - cameraYaw);
     const view = yawToFacing(relYaw);
     // When an orbiting/angled camera places the character at a ~90° side angle, render true side profile even if standing.
     const forceExactSide = hasCameraAngle && (view === "left" || view === "right");
-    return resolveCharacterProfileLayout(view, st.moveMode, st.action, Boolean(st.mounted), forceExactSide);
+    const primary = resolveCharacterProfileLayout(view, st.moveMode, st.action, Boolean(st.mounted), forceExactSide);
+    // Smoothly interpolate continuous 2D silhouette parameters across adjacent 22.5° sectors as the camera moves.
+    const step = Math.PI / 8;
+    const fIdx = (((relYaw / step) % 16) + 16) % 16;
+    const loIdx = Math.floor(fIdx) % 16;
+    const hiIdx = (loIdx + 1) % 16;
+    const frac = fIdx - Math.floor(fIdx);
+    const smoothT = frac * frac * (3 - 2 * frac);
+    if (smoothT > 0.001 && smoothT < 0.999) {
+      const loView = SIXTEEN_WAY_FACINGS[loIdx]!;
+      const hiView = SIXTEEN_WAY_FACINGS[hiIdx]!;
+      const lo = resolveCharacterProfileLayout(loView, st.moveMode, st.action, Boolean(st.mounted), hasCameraAngle && (loView === "left" || loView === "right"));
+      const hi = resolveCharacterProfileLayout(hiView, st.moveMode, st.action, Boolean(st.mounted), hasCameraAngle && (hiView === "left" || hiView === "right"));
+      if (lo.isBack === hi.isBack && lo.isSide === hi.isSide && lo.dir === hi.dir) {
+        const lerp = (a: number, b: number) => +(a + (b - a) * smoothT).toFixed(4);
+        return {
+          ...primary,
+          torsoScaleX: lerp(lo.torsoScaleX, hi.torsoScaleX),
+          faceShiftX: lerp(lo.faceShiftX, hi.faceShiftX),
+          leftShoulderXScale: lerp(lo.leftShoulderXScale, hi.leftShoulderXScale),
+          rightShoulderXScale: lerp(lo.rightShoulderXScale, hi.rightShoulderXScale),
+          leftLegX: lerp(lo.leftLegX, hi.leftLegX),
+          rightLegX: lerp(lo.rightLegX, hi.rightLegX),
+        };
+      }
+    }
+    return primary;
   }
   // Legacy synthetic-state path (no facingYaw, head-on camera).
   const layout = resolveCharacterProfileLayout(st.facing, st.moveMode, st.action, Boolean(st.mounted));

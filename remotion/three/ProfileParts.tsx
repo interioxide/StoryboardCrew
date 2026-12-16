@@ -120,12 +120,13 @@ export const SideHairPart: React.FC<{ style: string; len?: number; color: string
 export const SideFacialHair: React.FC<{ style: string; color: string; dark: string; stubble: string }> = ({ style, color, dark, stubble }) => {
   if (style === "stubble") return <group position={[0, 0, 0.007]}><Smooth points={SIDE_FACIAL_HAIR.stubble} color={stubble} ink={0} /></group>;
   const full = style === "beard" || style === "full-beard";
+  const drooping = style === "drooping-mustache" || style === "long-beard";
   return (
     <group position={[0, 0, 0.014]}>
       {full && <Smooth points={style === "beard" ? SIDE_FACIAL_HAIR.beard : SIDE_FACIAL_HAIR.full} color={color} ink={0.016} />}
       {style === "goatee" && <Smooth points={SIDE_FACIAL_HAIR.goatee} color={color} ink={0.016} />}
       {style === "long-beard" && <Smooth points={SIDE_FACIAL_HAIR.long} color={color} ink={0.02} />}
-      <Smooth points={SIDE_FACIAL_HAIR.mustache} color={full ? dark : color} z={0.004} ink={0.016} />
+      <Smooth points={drooping ? SIDE_FACIAL_HAIR.drooping : SIDE_FACIAL_HAIR.mustache} color={full ? dark : color} z={0.004} ink={0.016} />
     </group>
   );
 };

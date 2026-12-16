@@ -17,7 +17,8 @@ import { getBadgeTexture } from "./sealTextures";
 import { badgePlaneSize } from "../lib/badgesSeals";
 
 export const INK = "#1D1D1F";
-export const OUTLINE_PAD = 0.042;
+/** Uniform outline thickness around every 2D character body/garment part (sleek, refined movie-like line weight). */
+export const OUTLINE_PAD = 0.025;
 /** Z offset of a 2D part's ink silhouette behind its fill. Keep sibling outlined layers spaced by > |OUTLINE_Z| to prevent Z-fighting. */
 export const OUTLINE_Z = -0.004;
 
@@ -35,10 +36,10 @@ export function makeTorsoShape(
 ): THREE.Shape {
   const hh = h / 2 + pad;
   const neckW = torsoW * (variant === "feminine" ? 0.16 : 0.19) + pad * 0.6;
-  const shoulderW = torsoW * (variant === "feminine" ? 0.49 : variant === "stocky" ? 0.56 : 0.54) + pad;
-  const chestW = torsoW * (variant === "feminine" ? 0.47 : variant === "stocky" ? 0.55 : 0.51) + pad;
-  const waistW = torsoW * (variant === "feminine" ? 0.37 : variant === "stocky" ? 0.52 : 0.44) + pad;
-  const hipW = torsoW * (variant === "feminine" ? 0.50 : variant === "stocky" ? 0.53 : 0.48) + pad;
+  const shoulderW = torsoW * (variant === "feminine" ? 0.48 : variant === "stocky" ? 0.56 : 0.55) + pad;
+  const chestW = torsoW * (variant === "feminine" ? 0.46 : variant === "stocky" ? 0.54 : 0.50) + pad;
+  const waistW = torsoW * (variant === "feminine" ? 0.35 : variant === "stocky" ? 0.50 : 0.41) + pad;
+  const hipW = torsoW * (variant === "feminine" ? 0.49 : variant === "stocky" ? 0.52 : 0.46) + pad;
 
   const yTop = hh;
   const yShoulder = h * 0.37 + pad * 0.5;
@@ -1325,6 +1326,26 @@ export const DynamicHeadwearLayer: React.FC<{
           <Flat2DPart w={0.96} h={0.036} r={0.018} color={trim} outline={false} position={[0, 0.04, 0.01]} />
           <Flat2DPart w={0.14} h={0.14} r={0.07} color={crest} position={[-0.26, 0.12, 0.014]} />
           <Flat2DPart w={0.06} h={0.06} r={0.03} color={trim} outline={false} position={[-0.26, 0.12, 0.018]} />
+        </>
+      )}
+      {s === "gat" && (
+        <>
+          {/* Authentic Joseon Korean gat (heungnip): flat-topped cylindrical horsehair crown (jeong), wide flat brim (yangtae), manggeon brow band, and signature chin string (gatkkeun) tied under the chin */}
+          <Flat2DPart w={0.56} h={0.44} r={0.03} color={col} position={[0, 0.25, 0]} />
+          {/* Subtle translucent horsehair weave sheen on the cylindrical crown */}
+          <Flat2DPart w={0.04} h={0.36} r={0.015} color="#4B5563" outline={false} position={[-0.14, 0.26, 0.004]} />
+          <Flat2DPart w={0.03} h={0.36} r={0.015} color="#374151" outline={false} position={[0.12, 0.26, 0.004]} />
+          {/* Wide, flat circular brim (yangtae) */}
+          <Flat2DPart w={1.36} h={0.072} r={0.036} color={col} position={[0, 0.03, 0.009]} />
+          {/* Manggeon headband under the brim */}
+          <Flat2DPart w={0.62} h={0.05} r={0.015} color="#18181B" outline={false} position={[0, -0.02, 0.007]} />
+          {/* Signature gatkkeun chin strings framing the outer cheeks cleanly down to meet under the chin (never crossing eyes) */}
+          <Flat2DPart w={0.024} h={0.76} r={0.012} color={col} outline={false} position={[-0.31, -0.37, 0.014]} rotationZ={0.18} />
+          <Flat2DPart w={0.024} h={0.76} r={0.012} color={col} outline={false} position={[0.31, -0.37, 0.014]} rotationZ={-0.18} />
+          {/* Chin-tie knot + ornamental hanging gatkkeun cord/beads below the chin */}
+          <Flat2DPart w={0.075} h={0.055} r={0.025} color={trim} position={[0, -0.76, 0.016]} />
+          <Flat2DPart w={0.028} h={0.26} r={0.014} color={trim} outline={false} position={[-0.045, -0.9, 0.015]} rotationZ={0.12} />
+          <Flat2DPart w={0.028} h={0.26} r={0.014} color={trim} outline={false} position={[0.045, -0.9, 0.015]} rotationZ={-0.12} />
         </>
       )}
       {(s === "wide-brim" || s === "feathered-hat") && (

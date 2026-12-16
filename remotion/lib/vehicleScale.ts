@@ -21,6 +21,8 @@ export interface VehicleScaleSpec {
   readonly deckHalfX: number;
   /** Playable deck half-width along local Z (0 for non-walkable vehicles). */
   readonly deckHalfZ: number;
+  /** True when the central hull is permanently enclosed by a non-walkable roof (e.g., Joseon turtle ship). */
+  readonly roofEnclosed?: boolean;
   /** Approximate 3D bounding sphere radius at `scale = 1`. */
   readonly boundingRadius: number;
   /** True when the vessel/vehicle is monumental (`boundingRadius >= 5u`) and merits cinematic establishing framing. */
@@ -29,7 +31,7 @@ export interface VehicleScaleSpec {
   readonly renderScale: number;
 }
 
-const HISTORIC_SHIP_ERAS = new Set(["ancient", "medieval", "renaissance"]);
+const HISTORIC_SHIP_ERAS = new Set(["ancient", "medieval", "renaissance", "early-modern"]);
 
 export function isHistoricShipEra(era?: string): boolean {
   return era !== undefined && HISTORIC_SHIP_ERAS.has(era);
@@ -107,6 +109,37 @@ export const VEHICLE_SCALE_TABLE = {
     totalHeight: 9.2,
     deckY: 2.18,
     deckHalfX: 8.2,
+    deckHalfZ: 2.05,
+    renderScale: 1,
+  }),
+  "turtle-ship": makeSpec({
+    length: 22.0,
+    width: 6.4,
+    height: 3.4,
+    totalHeight: 11.2,
+    deckY: 2.05,
+    deckHalfX: 0,
+    deckHalfZ: 0,
+    roofEnclosed: true,
+    renderScale: 1,
+  }),
+  "panokseon": makeSpec({
+    length: 24.0,
+    width: 7.2,
+    height: 3.6,
+    totalHeight: 12.0,
+    deckY: 2.38,
+    deckHalfX: 8.2,
+    deckHalfZ: 2.35,
+    renderScale: 1,
+  }),
+  "atakebune": makeSpec({
+    length: 20.0,
+    width: 5.8,
+    height: 3.4,
+    totalHeight: 10.8,
+    deckY: 2.12,
+    deckHalfX: 7.8,
     deckHalfZ: 2.05,
     renderScale: 1,
   }),
@@ -225,4 +258,45 @@ export function isMonumentalProp(prop: { type: string; scale?: number }, era?: s
   if (!spec) return false;
   const sc = prop.scale ?? 1;
   return spec.boundingRadius * sc >= 5.0;
+}
+
+/**
+ * Computes exact 3D transform for an oared warship paddle so its upper inboard butt
+ * penetrates `0.55u` inside the hull oar-port (`hullZ`) and its lower outboard blade
+ * dips cleanly into the water (`yOut`). Verified against Three.js +X right-hand rotation.
+ */
+export function computeOarTransform(
+  hullZ: number,
+  yIn: number,
+  yOut: number,
+  side: -1 | 1,
+  outboardReach = 2.45,
+): {
+  midY: number;
+  midZ: number;
+  length: number;
+  rotX: number;
+  zIn: number;
+  zOut: number;
+  portZ: number;
+} {
+  const zInMag = Math.max(0.15, hullZ - 0.55);
+  const zOutMag = hullZ + outboardReach;
+  const zIn = side * zInMag;
+  const zOut = side * zOutMag;
+  const dy = yIn - yOut;
+  const dz = zOutMag - zInMag;
+  const length = Math.hypot(dz, dy);
+  // Three.js +X rotation: y' = y*cos(a) - z*sin(a), z' = y*sin(a) + z*cos(a).
+  // With a = -side * atan2(dz, dy), local +Y (top) maps to (yIn, zIn) INSIDE hull and local -Y (bottom) maps to (yOut, zOut) in water.
+  const rotX = -side * Math.atan2(dz, dy);
+  return {
+    midY: (yIn + yOut) * 0.5,
+    midZ: (zIn + zOut) * 0.5,
+    length,
+    rotX,
+    zIn,
+    zOut,
+    portZ: side * hullZ,
+  };
 }

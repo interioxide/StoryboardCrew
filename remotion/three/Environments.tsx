@@ -923,8 +923,13 @@ const MountainRange3D: React.FC<{ flora?: string; fogColor?: string; frame?: num
   const mistDrift = Math.sin(frame * 0.008) * 1.4;
   const surfaceKind = style === "temperate" || style === "tropical" ? "foliage" : "rock";
 
+  const isOpenSea = waterLayout === "full";
+
   return (
-    <group>
+    <group
+      position={isOpenSea ? [0, -0.5, -88] : [0, 0, 0]}
+      scale={isOpenSea ? [3.4, 2.3, 2.2] : [1, 1, 1]}
+    >
       {/* 1. Far misty atmospheric ridge band */}
       <mesh geometry={farGeo} position={[0, 0, -25.5]}>
         <SurfaceMaterial kind={surfaceKind} color="#FFFFFF" vertexColors normalScale={0.45} />
@@ -947,10 +952,12 @@ const MountainRange3D: React.FC<{ flora?: string; fogColor?: string; frame?: num
         <meshBasicMaterial map={mistTex} transparent opacity={0.34} depthWrite={false} />
       </mesh>
 
-      {/* 5. Rolling foothills anchoring the range into the valley */}
-      <mesh geometry={foothillGeo} position={[0, -0.08, -11.4]} receiveShadow>
-        <SurfaceMaterial kind={style === "arid" ? "rock" : "foliage"} color="#FFFFFF" vertexColors normalScale={0.5} />
-      </mesh>
+      {/* 5. Rolling foothills anchoring the range into the valley (omitted on open sea so ships never collide with close hills) */}
+      {!isOpenSea && (
+        <mesh geometry={foothillGeo} position={[0, -0.08, -11.4]} receiveShadow>
+          <SurfaceMaterial kind={style === "arid" ? "rock" : "foliage"} color="#FFFFFF" vertexColors normalScale={0.5} />
+        </mesh>
+      )}
 
       {/* 6. Regional evergreen pines & foreground alpine boulders framing valley edges */}
       {style === "alpine" && waterLayout !== "full" && (
@@ -2009,7 +2016,10 @@ export const Environment3D: React.FC<{
                   <InkBox size={[0.85, 0.42, 0.85]} position={[0, 0.21, 0]} color={wallTrim} />
                   <mesh position={[0, 3.8, 0]} castShadow receiveShadow>
                     <cylinderGeometry args={[0.28, 0.34, 6.8, 12]} />
-                    <SurfaceMaterial kind="stone" color={wallBase} />
+                    <SurfaceMaterial
+                      kind={enclosure.windows === "lattice" ? "wood" : "stone"}
+                      color={enclosure.windows === "lattice" ? wallTrim : wallBase}
+                    />
                   </mesh>
                   <InkBox size={[0.9, 0.38, 0.9]} position={[0, 7.25, 0]} color={wallTrim} />
                 </group>

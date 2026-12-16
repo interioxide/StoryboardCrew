@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { getVehicleScale, isMonumentalProp, VEHICLE_SCALE_TABLE } from "../../remotion/lib/vehicleScale.ts";
+import { computeOarTransform, getVehicleScale, isMonumentalProp, VEHICLE_SCALE_TABLE } from "../../remotion/lib/vehicleScale.ts";
 
 describe("real-life vehicle and vessel scale registry", () => {
   it("defines realistic human-relative dimensions (1u ≈ 1m) for watercraft, land vehicles, and aircraft", () => {
     const galleon = getVehicleScale("ship", "renaissance");
+    const earlyModernShip = getVehicleScale("ship", "early-modern");
+    const turtleShip = getVehicleScale("turtle-ship", "early-modern");
+    const panokseon = getVehicleScale("panokseon", "early-modern");
+    const atakebune = getVehicleScale("atakebune", "early-modern");
     const cargo = getVehicleScale("ship", "modern");
     const warship = getVehicleScale("warship");
     const skiff = getVehicleScale("wooden-skiff");
@@ -18,6 +22,15 @@ describe("real-life vehicle and vessel scale registry", () => {
     expect(galleon!.deckHalfX).toBeGreaterThanOrEqual(4.5);
     expect(galleon!.deckHalfZ).toBeGreaterThanOrEqual(2.0);
     expect(galleon!.monumental).toBe(true);
+    expect(earlyModernShip!.length).toBe(galleon!.length);
+    expect(turtleShip!.length).toBeGreaterThanOrEqual(20);
+    expect(turtleShip!.monumental).toBe(true);
+    expect(turtleShip!.roofEnclosed).toBe(true);
+    expect(turtleShip!.deckHalfX).toBe(0);
+    expect(panokseon!.length).toBeGreaterThanOrEqual(22);
+    expect(panokseon!.monumental).toBe(true);
+    expect(atakebune!.length).toBeGreaterThanOrEqual(18);
+    expect(atakebune!.monumental).toBe(true);
 
     expect(cargo!.length).toBeGreaterThanOrEqual(18);
     expect(warship!.length).toBeGreaterThanOrEqual(18);
@@ -49,6 +62,23 @@ describe("real-life vehicle and vessel scale registry", () => {
       expect(spec.boundingRadius, key).toBeGreaterThan(0);
       expect(spec.renderScale, key).toBeGreaterThan(0);
       expect(spec.totalHeight, key).toBeGreaterThanOrEqual(spec.height);
+    }
+  });
+
+  it("anchors warship oars with upper butt inside the hull wall and lower blade outboard in water", () => {
+    for (const side of [-1, 1] as const) {
+      const hullZ = 3.2;
+      const oar = computeOarTransform(hullZ, 2.0, -0.3, side, 2.4);
+      // Verify Three.js +X rotation maps local +Y (top) inside hull and local -Y (bottom) outboard in water
+      const half = oar.length * 0.5;
+      const topY = oar.midY + half * Math.cos(oar.rotX);
+      const topZ = oar.midZ + half * Math.sin(oar.rotX);
+      const botY = oar.midY - half * Math.cos(oar.rotX);
+      const botZ = oar.midZ - half * Math.sin(oar.rotX);
+      expect(topY).toBeCloseTo(2.0, 4);
+      expect(Math.abs(topZ)).toBeLessThan(hullZ);
+      expect(botY).toBeCloseTo(-0.3, 4);
+      expect(Math.abs(botZ)).toBeGreaterThan(hullZ + 2.0);
     }
   });
 });

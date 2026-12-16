@@ -4,6 +4,7 @@ import type { Vfx3dSpec } from "../../src/script/scriptJson.js";
 import { easeOut } from "../lib/easing";
 import { FLAME_TONGUE_PROFILE, smokePuffOpacity, SPARK_STREAK_PROFILE, TEARDROP_PROFILE, type LathePt } from "../lib/vfxShapes";
 import { musicalNoteTexture } from "./FaceFx3D";
+import { computeFireLightFlicker, getFireHaloTexture, getFlameTexture, getSmokeWispTexture } from "./fireTextures";
 import { toonGradient } from "./toon";
 
 const SUSTAINED_KINDS = new Set<Vfx3dSpec["kind"]>(["fire", "smoke", "confetti", "musical-notes", "dust-cloud", "ember-haze"]);
@@ -281,46 +282,130 @@ const SingleVfx3D: React.FC<{
         </group>
       )}
 
-      {spec.kind === "fire" && (
-        <group>
-          {/* Layered 3-zone sculpted teardrop flame tongues (deep orange outer -> amber mid -> bright yellow-white core) */}
-          {[
-            [0, 0.0, 0, 1.25, 1.15, col ?? "#DC2626", 0],
-            [-0.2, 0.0, 0.06, 0.88, 0.86, "#EA580C", 1.3],
-            [0.2, 0.0, -0.05, 0.84, 0.9, "#F97316", 2.6],
-            [0, 0.02, 0.07, 0.68, 0.74, "#FACC15", 0.7],
-            [0, 0.04, 0.1, 0.42, 0.48, "#FEF9C3", 1.9],
-          ].map(([fx, fy, fz, scX, scY, c, ph], i) => {
-            const pulse = 1 + Math.sin(frame * 0.35 + (ph as number) + index) * 0.14;
-            const sway = Math.sin(frame * 0.22 + (ph as number)) * 0.12;
-            return (
-              <mesh
-                key={i}
-                geometry={getFlameTongueGeo()}
-                position={[(fx as number) + sway * 0.25, fy as number, fz as number]}
-                rotation={[0, 0, sway]}
-                scale={[scX as number, (scY as number) * pulse, scX as number]}
-              >
-                <meshToonMaterial gradientMap={toonGradient(3)} color={c as string} emissive={c as string} emissiveIntensity={0.55} />
+      {spec.kind === "fire" && (() => {
+        const flicker = computeFireLightFlicker(frame, index, sc);
+        const haloTex = getFireHaloTexture(col);
+        const darkSmokeTex = getSmokeWispTexture(true);
+        const outerPlumes: Array<[number, number, number, number, number, number, 0 | 1 | 2, number]> = [
+          // [x, y, z, rotY, width, height, variant, phase]
+          [0, 0.72, 0, 0.0, 1.55, 1.85, 0, 0.0],
+          [0, 0.70, 0, Math.PI / 3, 1.48, 1.78, 1, 1.1],
+          [0, 0.70, 0, (Math.PI * 2) / 3, 1.45, 1.75, 2, 2.2],
+          [-0.28, 0.56, 0.14, 0.25, 1.05, 1.32, 1, 0.7],
+          [0.30, 0.54, -0.10, -0.35, 1.02, 1.28, 2, 1.8],
+        ];
+        const innerCores: Array<[number, number, number, number, number, 0 | 1 | 2, number]> = [
+          [0, 0.54, 0.04, 0.12, 0.96, 0, 0.4],
+          [0, 0.52, -0.02, Math.PI / 2 + 0.12, 0.92, 1, 1.6],
+        ];
+        return (
+          <group>
+            {/* Soft warm atmospheric heat-bloom halo behind the flames */}
+            {[0, Math.PI / 2].map((ry, hi) => (
+              <mesh key={`halo-${hi}`} position={[0, 0.62, 0]} rotation={[0, ry, 0]}>
+                <planeGeometry args={[2.3, 2.3]} />
+                <meshBasicMaterial
+                  map={haloTex}
+                  transparent
+                  opacity={0.55 + Math.sin(frame * 0.42 + index + hi) * 0.12}
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                  side={THREE.DoubleSide}
+                />
               </mesh>
-            );
-          })}
-          {[0, 1, 2, 3, 4].map(i => {
-            const ep = ((frame * 0.04 + i * 0.2 + index * 0.17) % 1);
-            return (
-              <mesh
-                key={`em-${i}`}
-                geometry={getStreakGeo()}
-                position={[Math.sin(frame * 0.15 + i * 2) * 0.34, 0.52 + ep * 1.45, 0.05]}
-                scale={0.35 * (1 - ep * 0.4)}
-              >
-                <meshBasicMaterial color="#FEF08A" transparent opacity={1 - ep} />
-              </mesh>
-            );
-          })}
-          <pointLight position={[0, 0.8, 0.4]} intensity={2.4 + Math.sin(frame * 0.4) * 0.4} distance={10} color="#FB923C" />
-        </group>
-      )}
+            ))}
+
+            {/* Volumetric crossed organic textured flame plumes */}
+            {outerPlumes.map(([fx, fy, fz, ry, pw, ph, variant, phase], i) => {
+              const pulseY = 1 + Math.sin(frame * 0.42 + phase + index * 1.3) * 0.14 + Math.sin(frame * 0.89 + phase) * 0.05;
+              const pulseX = 1 + Math.cos(frame * 0.31 + phase) * 0.08;
+              const sway = Math.sin(frame * 0.27 + phase + index) * 0.11;
+              return (
+                <mesh
+                  key={`fl-${i}`}
+                  position={[fx + sway * 0.18, fy * (0.94 + pulseY * 0.06), fz]}
+                  rotation={[0, ry, sway]}
+                  scale={[pulseX, pulseY, 1]}
+                >
+                  <planeGeometry args={[pw, ph]} />
+                  <meshBasicMaterial
+                    map={getFlameTexture(variant, col)}
+                    transparent
+                    opacity={0.95}
+                    depthWrite={false}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+              );
+            })}
+
+            {/* Additive incandescent white-gold core tongues */}
+            {innerCores.map(([fx, fy, fz, ry, sz, variant, phase], i) => {
+              const pulse = 1 + Math.sin(frame * 0.58 + phase + index) * 0.16;
+              return (
+                <mesh
+                  key={`core-${i}`}
+                  position={[fx, fy, fz]}
+                  rotation={[0, ry, Math.sin(frame * 0.35 + phase) * 0.08]}
+                  scale={[sz, sz * 1.18 * pulse, 1]}
+                >
+                  <planeGeometry args={[1.0, 1.25]} />
+                  <meshBasicMaterial
+                    map={getFlameTexture(variant)}
+                    transparent
+                    opacity={0.78}
+                    blending={THREE.AdditiveBlending}
+                    depthWrite={false}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+              );
+            })}
+
+            {/* Rising dark charcoal combustion smoke wisps above the flame tips */}
+            {[0, 1, 2, 3].map(i => {
+              const sp = (frame * 0.024 + i * 0.25 + index * 0.19) % 1;
+              const wx = Math.sin(sp * Math.PI * 2 + i * 1.7 + index) * 0.32 + sp * 0.28;
+              const wy = 1.25 + sp * 1.65;
+              const wScale = 0.72 + sp * 1.25;
+              const wOp = Math.sin(sp * Math.PI) * 0.52;
+              return (
+                <mesh key={`fsmoke-${i}`} position={[wx, wy, (i % 2 === 0 ? 0.1 : -0.1) * sp]} rotation={[0, (i * Math.PI) / 4, sp * 0.5]} scale={wScale}>
+                  <planeGeometry args={[1.1, 1.1]} />
+                  <meshBasicMaterial map={darkSmokeTex} transparent opacity={wOp} depthWrite={false} side={THREE.DoubleSide} />
+                </mesh>
+              );
+            })}
+
+            {/* Rising glowing ember sparks */}
+            {[0, 1, 2, 3, 4, 5, 6, 7].map(i => {
+              const ep = (frame * 0.045 + i * 0.125 + index * 0.17) % 1;
+              const ang = i * 1.1 + index;
+              const rad = 0.18 + Math.sin(frame * 0.18 + i * 2.1) * 0.34;
+              return (
+                <mesh
+                  key={`em-${i}`}
+                  geometry={getStreakGeo()}
+                  position={[Math.cos(ang) * rad, 0.55 + ep * 1.85, Math.sin(ang) * rad * 0.55]}
+                  scale={0.28 * (1 - ep * 0.45)}
+                >
+                  <meshBasicMaterial
+                    color={i % 2 === 0 ? "#FEF08A" : "#FB923C"}
+                    transparent
+                    opacity={(1 - ep) * 0.95}
+                    blending={THREE.AdditiveBlending}
+                    depthWrite={false}
+                  />
+                </mesh>
+              );
+            })}
+
+            {/* Dual flickering firelights casting warm orange & hot gold illumination onto nearby ships/decks/water */}
+            <pointLight position={[0, 0.95, 0.45]} intensity={flicker.primaryIntensity} distance={flicker.distance} decay={1.6} color="#FF7A1A" />
+            <pointLight position={[0, 0.55, 0.25]} intensity={flicker.coreIntensity} distance={flicker.distance * 0.55} decay={1.8} color="#FDE047" />
+          </group>
+        );
+      })()}
 
       {spec.kind === "smoke" && (
         <group>

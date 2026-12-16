@@ -315,7 +315,7 @@ const SingleProp: React.FC<{
   // Real buoyancy physics for water vessels (sample the same wave field as Water3D).
   // When prop.y is explicitly set (e.g. a hero galleon aligned so characters stand on its waist deck),
   // honour prop.y and damp rocking to a gentle swell so characters never clip through the deck.
-  const isBoat = prop.type === "ship" || prop.type === "fishing-boat" || prop.type === "wooden-skiff" || prop.type === "warship";
+  const isBoat = prop.type === "ship" || prop.type === "fishing-boat" || prop.type === "wooden-skiff" || prop.type === "warship" || prop.type === "turtle-ship" || prop.type === "panokseon" || prop.type === "atakebune";
   const wave = isBoat ? waterWaveAt(prop.x, prop.z, tSec, 0.09) : null;
   const waveScale = isBoat && prop.y !== undefined ? 0.12 : 1;
 

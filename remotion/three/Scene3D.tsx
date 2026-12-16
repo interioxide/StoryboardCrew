@@ -24,6 +24,7 @@ import { Practicals } from "./Practicals";
 import { PostFx } from "./PostFx";
 import { blendDof, dofParams, type DofParams } from "../lib/postfx";
 import { slowmoFrame } from "../lib/slowmo";
+import { worldZonesFor } from "../lib/worldPlacement";
 import { Crowd3D } from "./Crowd3D";
 import { Dressing } from "./dressing";
 import { blendLightMood, lightingWaveProgress, moodFor } from "../lib/lighting";
@@ -352,7 +353,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} modelCatalog={modelCatalog} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (
-          <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} lighting={scene3d.lighting} />
+          <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} lighting={scene3d.lighting} decks={worldZonesFor(scene3d).decks} />
         )}
         {scene3d.vfx && scene3d.vfx.length > 0 && (
           <Vfx3D vfx={scene3d.vfx} frame={worldFrame} durationFrames={durationFrames} />

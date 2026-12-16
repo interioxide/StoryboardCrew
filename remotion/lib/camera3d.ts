@@ -501,6 +501,41 @@ export function camera3dPose(
       lookAt = [cx, 2.0, cz];
       fov = 44;
       break;
+    case "raking-bow": {
+      // Dramatic 3/4 bow-quarter low angle (54° → 34° diagonal) sweeping inward across the prow/deck — eliminates flat broadside staging.
+      const g = cinemaGlide(p);
+      const [ax, ay, az] = opts.targetPos ?? opts.subject ?? [cx, 0, cz];
+      const ang = (54 - g * 20) * deg;
+      const rad = 11.8 - g * 3.4;
+      pos = [ax + Math.sin(ang) * rad, ay + 1.55 + g * 0.85, az + Math.cos(ang) * rad];
+      lookAt = [ax - 1.2 * (1 - g), ay + 2.15, az - 0.8];
+      fov = 44 - g * 4;
+      roll = -0.016 * Math.sin(p * Math.PI);
+      break;
+    }
+    case "diagonal-sweep": {
+      // Sweeping diagonal cinema crane (-52° → +22°) with elevation dip for deep parallax across fleets, armies, or architecture.
+      const g = cinemaGlide(p);
+      const [ax, ay, az] = opts.targetPos ?? opts.subject ?? [cx, 0, cz];
+      const ang = (-52 + g * 74) * deg;
+      const rad = 14.5 - g * 3.5;
+      pos = [ax + Math.sin(ang) * rad, ay + 7.2 - g * 3.2, az + Math.cos(ang) * rad];
+      lookAt = [ax, ay + 1.9, az - 1.4];
+      fov = 47 - g * 3;
+      roll = 0.018 * Math.sin(p * Math.PI);
+      break;
+    }
+    case "deck-tracking": {
+      // Longitudinal 3/4 deck/action track (64° → 46° quarter angle looking down the length of the ship/action toward the opponent ahead).
+      const g = cinemaGlide(p);
+      const [ax, ay, az] = opts.targetPos ?? opts.subject ?? [cx, 0, cz];
+      const ang = (-64 + g * 18) * deg;
+      const rad = 8.4 - g * 1.9;
+      pos = [ax + Math.sin(ang) * rad, ay + 2.35 + g * 0.45, az + Math.cos(ang) * rad];
+      lookAt = [ax + 2.4, ay + 1.9, az - 1.8];
+      fov = 43 - g * 3;
+      break;
+    }
     case "spiral-crane":
       pos = around((-60 + glide * 120) * deg, 9 + glide * 3, 1.4 + glide * 6.1);
       lookAt = [cx, 1.9 - glide * 0.7, cz];

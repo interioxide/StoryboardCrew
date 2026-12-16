@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import type { CharacterSpec, CrowdSpec, Scene3dSpec, SceneEra } from "../../src/script/scriptJson.js";
 import { evaluateActor3d } from "../lib/actor3d";
+import { deckSupportAt, type DeckSupport } from "../lib/worldPlacement";
 import {
   CROWD_CHARACTER_SCALE,
   crowdMemberTraits,
@@ -23,6 +24,10 @@ function mapCrowdAction(
 ): CharacterSpec["action"] {
   if (cheering) return "celebrate";
   switch (behavior) {
+    case "archery":
+      return "draw_bow";
+    case "battle":
+      return "aim_weapon";
     case "march":
       return "march";
     case "panic":
@@ -208,7 +213,8 @@ const Crowd2DBlock: React.FC<{
   fps: number;
   era?: SceneEra;
   lighting?: Scene3dSpec["lighting"];
-}> = ({ blockIdx, spec, frame, durationFrames, fps, era, lighting }) => {
+  decks?: DeckSupport[];
+}> = ({ blockIdx, spec, frame, durationFrames, fps, era, lighting, decks }) => {
   const rows = spec.rows ?? 3;
   const cols = spec.cols ?? 6;
   const count = Math.min(Math.max(1, rows * cols), MAX_2D_CROWD_MEMBERS);
@@ -259,11 +265,14 @@ const Crowd2DBlock: React.FC<{
       {members.map(({ idx, lx, lz, charSpec }) => {
         const wx = origin.x + lx * cosR + lz * sinR;
         const wz = origin.z - lx * sinR + lz * cosR;
+        const deckY = decks && decks.length > 0 ? deckSupportAt({ decks }, wx, wz) : undefined;
+        const wy = deckY !== undefined ? Math.max(deckY, spec.y ?? deckY) : (spec.y ?? 0);
         const staggeredFrame = frame + (idx * 7) % 23;
         const baseState = evaluateActor3d(charSpec, staggeredFrame, durationFrames, fps);
         const resolvedState = {
           ...baseState,
           x: wx,
+          y: wy,
           z: wz,
         };
         return (
@@ -293,7 +302,8 @@ export const Crowd3D: React.FC<{
   fps: number;
   era?: SceneEra;
   lighting?: Scene3dSpec["lighting"];
-}> = ({ crowds, frame, durationFrames, fps, era, lighting }) => (
+  decks?: DeckSupport[];
+}> = ({ crowds, frame, durationFrames, fps, era, lighting, decks }) => (
   <>
     {crowds.map((c, i) => (
       <Crowd2DBlock
@@ -305,6 +315,7 @@ export const Crowd3D: React.FC<{
         fps={fps}
         {...(era ? { era } : {})}
         {...(lighting ? { lighting } : {})}
+        {...(decks ? { decks } : {})}
       />
     ))}
   </>
