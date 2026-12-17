@@ -264,13 +264,14 @@ export function makeFootwearShape(kind: FootwearSilhouetteKind): THREE.Shape {
     return s;
   }
   if (kind === "boots") {
-    // Tall contoured boot shaft centered around ankle x = -0.042, sole grounded at y = -0.068
-    s.moveTo(-0.108, 0.145);
-    s.lineTo(0.024, 0.145);
-    s.quadraticCurveTo(0.036, 0.045, 0.088, 0.018);
+    // Boot FOOT only (heel counter, instep, toe) centered around ankle x = -0.042, sole grounded at y = -0.068.
+    // The tall shaft is a separate shin-aligned piece (`makeBootShaftShape`) so the ankle can articulate.
+    s.moveTo(-0.112, 0.064);
+    s.quadraticCurveTo(-0.042, 0.078, 0.022, 0.056);
+    s.quadraticCurveTo(0.05, 0.032, 0.088, 0.018);
     s.bezierCurveTo(0.148, 0.006, 0.16, -0.032, 0.146, -0.068);
     s.lineTo(-0.12, -0.068);
-    s.quadraticCurveTo(-0.128, -0.015, -0.108, 0.145);
+    s.quadraticCurveTo(-0.128, -0.015, -0.112, 0.064);
     s.closePath();
     return s;
   }
@@ -336,6 +337,26 @@ export function makeFootwearShape(kind: FootwearSilhouetteKind): THREE.Shape {
   s.lineTo(-0.052, -0.068);
   s.lineTo(-0.114, -0.068);
   s.quadraticCurveTo(-0.124, -0.012, -0.104, 0.052);
+  s.closePath();
+  return s;
+}
+
+/** Boot shaft top height above the ankle joint (ankle-frame units). */
+export const BOOT_SHAFT_TOP = 0.17;
+
+/**
+ * Shin-aligned boot shaft in ANKLE space: the ankle joint is at (0, 0) and the shaft points up (+Y) along the shin.
+ * Its bottom is a semicircle hugging the ankle, so the joint stays seamless at any shaft rotation against the planted foot.
+ */
+export function makeBootShaftShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  const r = 0.06;
+  const cy = 0.012;
+  s.moveTo(-0.074, BOOT_SHAFT_TOP);
+  s.lineTo(0.074, BOOT_SHAFT_TOP);
+  s.quadraticCurveTo(0.07, 0.07, r, cy);
+  s.absarc(0, cy, r, 0, Math.PI, true);
+  s.quadraticCurveTo(-0.07, 0.07, -0.074, BOOT_SHAFT_TOP);
   s.closePath();
   return s;
 }

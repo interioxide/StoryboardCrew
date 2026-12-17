@@ -9,6 +9,8 @@ import {
   makeEyeScleraShape,
   makeFaceCoreShadowShape,
   makeFootwearShape,
+  makeBootShaftShape,
+  BOOT_SHAFT_TOP,
   makeFrontNoseBridgeShape,
   makeFrontNoseShapes,
   makeLowerLipShadowShape,
@@ -85,8 +87,15 @@ describe("pure 2D anatomy and footwear shape builders", () => {
       expect(b.height, style).toBeGreaterThan(0.08);
       heights[style] = b.height;
     }
-    expect(heights.boots!).toBeGreaterThan(heights.shoes! * 1.3);
+    expect(heights.boots!).toBeGreaterThanOrEqual(heights.shoes!);
     expect(heights.sneakers!).toBeGreaterThan(heights.barefoot!);
+    // The tall boot shaft is a separate shin-aligned piece pivoting on the ankle at (0, 0)
+    const shaft = shapeBounds(makeBootShaftShape());
+    expect(shaft.height).toBeGreaterThan(heights.shoes! * 1.3);
+    expect(shaft.maxY).toBeCloseTo(BOOT_SHAFT_TOP, 3);
+    expect(Math.abs(shaft.minX + shaft.maxX)).toBeLessThan(0.002);
+    // Rounded bottom stays above the sole (ankle-frame sole ≈ -0.05) so it never pokes under the foot
+    expect(shaft.minY).toBeGreaterThan(-0.05);
   });
 
   test("buildLimbScale differentiates stocky, slim, feminine, and average builds", () => {

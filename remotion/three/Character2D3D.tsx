@@ -17,9 +17,9 @@ import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
 import { hoseLimbPoints, type InkPath, type RibbonWidth } from "../lib/hoseLimb";
 import { AUTO_INK_SAG } from "../lib/motionClip";
 import { footwearHemLayer, lowerGarmentScale, resolveHairUnderHeadwear, sleeveRenderConfig, upperGarmentFinish, type ClothingView, type LowerLegPose, type SleeveRenderConfig } from "../lib/clothing";
-import { FOOTWEAR_ANKLE_OFFSET_X, resolveFootwearFlipX, resolveFootwearRotZ } from "../lib/footwear";
+import { FOOTWEAR_ANKLE_OFFSET_X, footwearShaftRotZ, hasBootShaft, resolveFootwearFlipX, resolveFootwearRotZ } from "../lib/footwear";
 import { resolveMonkeyHead16Way } from "../lib/monkeyFace";
-import { buildLimbScale, makeBlinkArcShape, makeEarConchaShape, makeEarShape, makeEyelidCreaseShape, makeEyeScleraShape, makeFaceCoreShadowShape, makeFootwearShape, makeFrontNoseShapes, makeLowerLipShadowShape, makeOpenMouthContours, makePelvisBridgeShape, makeTaperedBrowShape, makeUpperLashArcShape, type EyeShapeKind, type NoseShapeKind } from "../lib/anatomyShapes";
+import { BOOT_SHAFT_TOP, buildLimbScale, makeBootShaftShape, makeBlinkArcShape, makeEarConchaShape, makeEarShape, makeEyelidCreaseShape, makeEyeScleraShape, makeFaceCoreShadowShape, makeFootwearShape, makeFrontNoseShapes, makeLowerLipShadowShape, makeOpenMouthContours, makePelvisBridgeShape, makeTaperedBrowShape, makeUpperLashArcShape, type EyeShapeKind, type NoseShapeKind } from "../lib/anatomyShapes";
 import { ribbonStripGeometry } from "./ribbonCache";
 import {
   DynamicAccessoriesLayer,
@@ -928,6 +928,22 @@ const FOOTWEAR_SHAPES = {
   "barefoot-back": makeFootwearShape("barefoot-back"),
   back: makeFootwearShape("back"),
 };
+const BOOT_SHAFT_SHAPE = makeBootShaftShape();
+
+/**
+ * Shin-aligned boot shaft pivoting on the ankle joint at (0, 0). Drawn at the same depth as the boot foot so both
+ * ink outlines sit behind both fills: the shaft and foot read as one seamless boot at every ankle bend.
+ */
+const BootShaft2D: React.FC<{ style: string; shoeColor: string; rotZ: number; widthScale: number }> = ({ style, shoeColor, rotZ, widthScale }) => (
+  <group rotation={[0, 0, rotZ]} scale={[widthScale, 1, 1]}>
+    <Shape2DPart shape={BOOT_SHAFT_SHAPE} color={shoeColor} finish={style === "greaves" ? "metal" : "leather"} outlineScale={[1.14, 1.05]} outlineOffset={[0, -0.003]} castShadow={false} />
+    {/* Turned-down top rim so the boot's opening reads clearly against the trouser */}
+    <Flat2DPart w={0.156} h={0.026} r={0.01} color={shadeHex(shoeColor, 0.8)} outline={false} castShadow={false} position={[0, BOOT_SHAFT_TOP - 0.012, 0.006]} />
+    {style === "greaves" && (
+      <Flat2DPart w={0.14} h={0.038} r={0.014} color="#E6B84C" finish="metal" outline={false} castShadow={false} position={[0, 0.095, 0.008]} />
+    )}
+  </group>
+);
 
 /** Sculpted anatomical vector footwear & bare-foot component across front, 3/4, side, and back views. */
 const Footwear2D: React.FC<{
@@ -938,9 +954,16 @@ const Footwear2D: React.FC<{
   isFront?: boolean;
   bareShin?: boolean;
   isPapal?: boolean;
-}> = ({ style, shoeColor, skin, isBack = false, isFront = false, bareShin = false, isPapal = false }) => {
+  /** Ankle bend: boot-shaft rotation in this component's local frame (see `footwearShaftRotZ`). */
+  shaftRotZ?: number;
+  /** Build-aware limb width so the boot shaft always covers the shin. */
+  shaftWidthScale?: number;
+}> = ({ style, shoeColor, skin, isBack = false, isFront = false, bareShin = false, isPapal = false, shaftRotZ = 0, shaftWidthScale = 1 }) => {
   const skinShade = shadeHex(skin, 0.78);
   const skinCrease = shadeHex(skin, 0.54);
+  const shaft = hasBootShaft(style) ? (
+    <BootShaft2D style={style} shoeColor={shoeColor} rotZ={shaftRotZ} widthScale={shaftWidthScale} />
+  ) : null;
   if (isBack) {
     if (style === "barefoot") {
       return (
@@ -955,10 +978,13 @@ const Footwear2D: React.FC<{
       );
     }
     return (
-      <group position={[0, 0.018, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.back} color={shoeColor} finish="leather" outlineScale={[1.14, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
-        <Flat2DPart w={0.21} h={0.03} r={0.012} color={style === "sneakers" ? "#F8FAFC" : "#111827"} outline={false} castShadow={false} position={[0, -0.054, 0.006]} />
-      </group>
+      <>
+        {shaft}
+        <group position={[0, 0.018, 0]}>
+          <Shape2DPart shape={FOOTWEAR_SHAPES.back} color={shoeColor} finish="leather" outlineScale={[1.14, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
+          <Flat2DPart w={0.21} h={0.03} r={0.012} color={style === "sneakers" ? "#F8FAFC" : "#111827"} outline={false} castShadow={false} position={[0, -0.054, 0.006]} />
+        </group>
+      </>
     );
   }
   if (style === "barefoot") {
@@ -1018,16 +1044,16 @@ const Footwear2D: React.FC<{
   }
   if (style === "boots" || style === "combat-boots" || style === "greaves") {
     return (
-      <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.boots} color={shoeColor} finish={style === "greaves" ? "metal" : "leather"} outlineScale={[1.1, 1.05]} outlineOffset={[0, 0.0034]} castShadow={false} />
-        <Flat2DPart w={0.265} h={0.032} r={0.012} color="#111827" outline={false} castShadow={false} position={[0.014, -0.054, 0.007]} />
-        {style === "greaves" && (
-          <Flat2DPart w={0.14} h={0.038} r={0.014} color="#E6B84C" finish="metal" outline={false} castShadow={false} position={[-0.042, 0.095, 0.008]} />
-        )}
-        {style === "combat-boots" && (
-          <Flat2DPart w={0.09} h={0.022} r={0.008} color="#94A3B8" finish="metal" outline={false} castShadow={false} position={[0.008, 0.042, 0.008]} />
-        )}
-      </group>
+      <>
+        {shaft}
+        <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
+          <Shape2DPart shape={FOOTWEAR_SHAPES.boots} color={shoeColor} finish={style === "greaves" ? "metal" : "leather"} outlineScale={[1.1, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
+          <Flat2DPart w={0.265} h={0.032} r={0.012} color="#111827" outline={false} castShadow={false} position={[0.014, -0.054, 0.007]} />
+          {style === "combat-boots" && (
+            <Flat2DPart w={0.09} h={0.022} r={0.008} color="#94A3B8" finish="metal" outline={false} castShadow={false} position={[0.008, 0.042, 0.008]} />
+          )}
+        </group>
+      </>
     );
   }
   return (
@@ -2636,11 +2662,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 )}
                 {profile.isBack ? (
                   <group position={[foot[0], foot[1] + 0.02, shoeZ]}>
-                    <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isBack bareShin={trouserColor === skin} />
+                    <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isBack bareShin={trouserColor === skin} shaftRotZ={footwearShaftRotZ(rot + knee)} shaftWidthScale={limbScale} />
                   </group>
                 ) : (
                   <group position={[shoePosX, shoePosY, shoeZ]} rotation={[0, 0, shoeRotZ]} scale={[shoeFlipX, 1, 1]}>
-                    <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isFront={profile.footDir === 0} bareShin={trouserColor === skin} isPapal={isPapal} />
+                    <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isFront={profile.footDir === 0} bareShin={trouserColor === skin} isPapal={isPapal} shaftRotZ={hideLegsUnderRobe ? 0 : footwearShaftRotZ(rot + knee, shoeRotZ, shoeFlipX)} shaftWidthScale={limbScale} />
                   </group>
                 )}
               </group>

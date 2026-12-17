@@ -31,6 +31,27 @@ export function resolveFootwearFlipX(footDir: -1 | 0 | 1, legSide: "L" | "R"): -
  * - Grounded (`jumpPhase === 0`): keeps `baseRotZ` (flat sole or stride heel-toe pitch), adding only a subtle
  *   clamped relief when the shin angles steeply past `0.42 rad` so tall boot shafts don't kink off the leg.
  */
+/** Footwear styles drawn with a tall shaft that must articulate with the shin at the ankle. */
+const SHAFT_STYLES = new Set(["boots", "combat-boots", "greaves"]);
+
+export function hasBootShaft(style: string | undefined): boolean {
+  return style !== undefined && SHAFT_STYLES.has(style);
+}
+
+/** Max bend (radians) between the planted foot and the shin-aligned boot shaft. */
+export const MAX_ANKLE_BEND = 0.95;
+
+/**
+ * Articulated ankle joint: rotation of a boot shaft, in the footwear group's local frame (after the group's own
+ * `rotation.z = shoeRotZ` and `scale.x = flipX`), so the shaft runs along the shin while the foot stays planted.
+ * The shaft shape is built pointing up (+Y) from the ankle at (0, 0); the shin's ankle→knee direction is
+ * `(0, 1)` rotated by `shinAngle` (rig convention: CCW positive), so locally it is `flipX × (shinAngle − shoeRotZ)`.
+ * Clamped to `±MAX_ANKLE_BEND` so extreme poses never fold the boot in half.
+ */
+export function footwearShaftRotZ(shinAngle: number, shoeRotZ = 0, flipX: -1 | 1 = 1): number {
+  return clamp(flipX * (shinAngle - shoeRotZ), -MAX_ANKLE_BEND, MAX_ANKLE_BEND);
+}
+
 export function resolveFootwearRotZ(shinAngle: number, baseRotZ: number, jumpPhase = 0): number {
   const air = clamp(jumpPhase, 0, 1);
   let grounded = baseRotZ;
