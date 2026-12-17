@@ -212,6 +212,14 @@ export type CharacterProfileLayout = {
   heldPropBehindTorso: boolean;
   /** Hide the far leg in side-profile straddling mounts (e.g. motorcycle / horse riding) so the far leg sits behind the vehicle. */
   hideFarLeg?: boolean;
+  /** Continuous camera-relative yaw in radians (-PI..PI; 0 = front, +PI/2 = right, -PI/2 = left, ±PI = back). */
+  relYaw?: number;
+  /** Smooth 0..1 horizontal perspective scale for the far eye as the head turns toward side profile. */
+  farEyeScaleX?: number;
+  /** Smooth 0..1 horizontal scale for the receding ear before it tucks behind the skull edge. */
+  recedingEarScaleX?: number;
+  /** Subtle depth darkening multiplier (0.89..1.0) for the far arm and leg in 3/4 and side views. */
+  farLimbShade?: number;
 };
 
 const SIDE_PROFILE_LOCOMOTION_ACTIONS = new Set<ActorAction>([
@@ -899,7 +907,7 @@ export function aimGunPropTransform(
 }
 
 export type HandShape = "fist" | "point" | "open" | "thumbs_up" | "thumbs_down";
-export type HandFacing = "front" | "back" | "side";
+export type HandFacing = "front" | "three-quarter" | "back" | "side";
 export type HandState = { shape: HandShape; facing: HandFacing; flipThumb: boolean };
 
 /** Resolves the hand render facing from the active body profile (front/back/side/three-quarter) and action hand state. */
@@ -909,7 +917,8 @@ export function resolveHandFacing(
   useClapHands = false,
 ): HandFacing {
   if (profile.forceBackHands) return "back";
-  if ((profile.isSide || profile.mode === "three-quarter") && !useClapHands) return "side";
+  if (profile.isSide && !useClapHands) return "side";
+  if (profile.mode === "three-quarter" && !useClapHands) return "three-quarter";
   return stateFacing;
 }
 export type PropGripKind = "power" | "pinch" | "top-carry" | "none";
@@ -1481,10 +1490,26 @@ function turnTarget(st: Pick<Actor3dState, "facing" | "moveMode">): number {
   return sign * (st.moveMode === "walk" || st.moveMode === "sprint" || st.moveMode === "hop" ? 0.85 : 0.4);
 }
 
+/** Pure smoothstep helper on [edge0, edge1]. */
+function smoothstepRange(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0 || 1)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Bounded vertical facial-feature parallax offset (head-local units) derived from the 3D camera's
+ * elevation pitch angle relative to the character's head. Positive pitch (high camera looking down)
+ * shifts facial features subtly downward; negative pitch (low-angle hero shot) shifts them subtly upward.
+ */
+export function cameraPitchParallaxY(cameraPitchRad: number): number {
+  const clamped = Math.max(-0.55, Math.min(0.55, cameraPitchRad));
+  return +(-clamped * 0.048).toFixed(4);
+}
+
 /**
  * The view to draw a character from.
  * - Uses circularly smoothed `facingYaw` (when available) minus `cameraYaw` (when `facingMode !== "screen"`) so
- *   both character turns and 3D camera orbits step smoothly through all 8 compass octants.
+ *   both character turns and 3D camera orbits interpolate continuously across all 360° with zero sector-boundary snaps.
  * - Preserves legacy 4-way synthetic callers that omit `facingYaw` and pass `turn` directly.
  */
 export function viewWhileTurning(
@@ -1493,10 +1518,19 @@ export function viewWhileTurning(
   facingMode: "world" | "screen" = "world",
 ): CharacterProfileLayout {
   if (isMountedRider(st.action, st.mounted)) {
-    const view = facingMode === "screen" ? st.facing : resolveCameraRelativeFacing(st.facingYaw ?? st.facing, cameraYaw, facingMode);
-    return resolveCharacterProfileLayout(view, st.moveMode, st.action, true);
+    const worldYaw = st.facingYaw ?? facingToYaw(st.facing);
+    const relYaw = facingMode === "screen" ? worldYaw : wrapPi(worldYaw - cameraYaw);
+    const view = facingMode === "screen" ? st.facing : yawToFacing(relYaw);
+    const mountedLayout = resolveCharacterProfileLayout(view, st.moveMode, st.action, true);
+    return {
+      ...mountedLayout,
+      relYaw,
+      farEyeScaleX: mountedLayout.isSide ? 0 : 0.84,
+      recedingEarScaleX: mountedLayout.isSide ? 0 : 1,
+      farLimbShade: +(1 - 0.11 * Math.abs(Math.sin(relYaw))).toFixed(4),
+    };
   }
-  const hasCameraAngle = facingMode === "world" && Math.abs(wrapPi(cameraYaw)) > Math.PI / 16;
+  const hasCameraAngle = facingMode === "world" && Math.abs(wrapPi(cameraYaw)) > 1e-4;
   if (st.facingYaw !== undefined || hasCameraAngle) {
     const worldYaw = st.facingYaw ?? facingToYaw(st.facing);
     const relYaw = facingMode === "screen" ? worldYaw : wrapPi(worldYaw - cameraYaw);
@@ -1504,32 +1538,65 @@ export function viewWhileTurning(
     // When an orbiting/angled camera places the character at a ~90° side angle, render true side profile even if standing.
     const forceExactSide = hasCameraAngle && (view === "left" || view === "right");
     const primary = resolveCharacterProfileLayout(view, st.moveMode, st.action, Boolean(st.mounted), forceExactSide);
-    // Smoothly interpolate continuous 2D silhouette parameters across adjacent 22.5° sectors as the camera moves.
-    const step = Math.PI / 8;
-    const fIdx = (((relYaw / step) % 16) + 16) % 16;
-    const loIdx = Math.floor(fIdx) % 16;
-    const hiIdx = (loIdx + 1) % 16;
-    const frac = fIdx - Math.floor(fIdx);
-    const smoothT = frac * frac * (3 - 2 * frac);
-    if (smoothT > 0.001 && smoothT < 0.999) {
-      const loView = SIXTEEN_WAY_FACINGS[loIdx]!;
-      const hiView = SIXTEEN_WAY_FACINGS[hiIdx]!;
-      const lo = resolveCharacterProfileLayout(loView, st.moveMode, st.action, Boolean(st.mounted), hasCameraAngle && (loView === "left" || loView === "right"));
-      const hi = resolveCharacterProfileLayout(hiView, st.moveMode, st.action, Boolean(st.mounted), hasCameraAngle && (hiView === "left" || hiView === "right"));
-      if (lo.isBack === hi.isBack && lo.isSide === hi.isSide && lo.dir === hi.dir) {
-        const lerp = (a: number, b: number) => +(a + (b - a) * smoothT).toFixed(4);
-        return {
-          ...primary,
-          torsoScaleX: lerp(lo.torsoScaleX, hi.torsoScaleX),
-          faceShiftX: lerp(lo.faceShiftX, hi.faceShiftX),
-          leftShoulderXScale: lerp(lo.leftShoulderXScale, hi.leftShoulderXScale),
-          rightShoulderXScale: lerp(lo.rightShoulderXScale, hi.rightShoulderXScale),
-          leftLegX: lerp(lo.leftLegX, hi.leftLegX),
-          rightLegX: lerp(lo.rightLegX, hi.rightLegX),
-        };
-      }
+
+    // Continuous 360° trigonometric silhouette parameters: C¹ smooth across 0° (front), ±90° (side), and ±180° (back).
+    const absYaw = Math.abs(relYaw);
+    const sinYaw = Math.sin(relYaw);
+    const absSin = Math.abs(sinYaw);
+    const cosYaw = Math.cos(relYaw);
+    const absCos = Math.abs(cosYaw);
+    const round4 = (n: number) => +n.toFixed(4);
+
+    const torsoScaleX = round4(1 - 0.34 * Math.pow(absSin, 1.35));
+    const faceShiftX = primary.isBack ? 0 : round4(0.19 * sinYaw);
+    const leftShoulderXScale = round4(-absCos + (sinYaw < 0 ? 0.06 * sinYaw * (1 - absCos) : 0));
+    const rightShoulderXScale = round4(absCos + (sinYaw > 0 ? 0.06 * sinYaw * (1 - absCos) : 0));
+    const legHalf = 0.04 + 0.16 * absCos;
+    const leftLegX = round4(-legHalf);
+    const rightLegX = round4(legHalf);
+
+    // Smooth near/far limb Z depth ordering across the full 360° orbit.
+    const bothArmsFront = FRONT_OF_CHEST_TWO_HAND_ACTIONS.has(st.action);
+    const isMovingSide = primary.isSide && (st.moveMode === "walk" || st.moveMode === "sprint");
+    const baseArmZ = 0.048 * cosYaw;
+    const sideArmZ = 0.066 * sinYaw;
+    let leftArmZ = round4(Math.max(-0.058, Math.min(0.078, baseArmZ + sideArmZ)));
+    let rightArmZ = round4(Math.max(-0.058, Math.min(0.078, baseArmZ - sideArmZ)));
+    if (bothArmsFront && !isMovingSide && cosYaw >= -0.05) {
+      leftArmZ = Math.max(leftArmZ, 0.056);
+      rightArmZ = Math.max(rightArmZ, 0.056);
     }
-    return primary;
+    if (st.action === "kneel_hug" && primary.dir !== 0) {
+      if (primary.dir === 1) rightArmZ = HUG_BEHIND_ARM_Z;
+      else leftArmZ = HUG_BEHIND_ARM_Z;
+    }
+    const legDiffZ = 0.013 * sinYaw;
+    const leftLegZ = round4(-0.031 + legDiffZ);
+    const rightLegZ = round4(-0.031 - legDiffZ);
+
+    // Smoothly compress far eye and receding ear toward zero before their silhouette-edge hide boundary.
+    const farEyeScaleX = round4(1 - smoothstepRange(0.22, 1.38, absYaw));
+    const distFromFrontOrBack = Math.min(absYaw, Math.PI - absYaw);
+    const recedingEarScaleX = round4(1 - smoothstepRange(0.18, 0.72, distFromFrontOrBack));
+    const farLimbShade = round4(1 - 0.11 * absSin);
+
+    return {
+      ...primary,
+      relYaw,
+      torsoScaleX,
+      faceShiftX,
+      leftShoulderXScale,
+      rightShoulderXScale,
+      leftArmZ,
+      rightArmZ,
+      leftLegX,
+      leftLegZ,
+      rightLegX,
+      rightLegZ,
+      farEyeScaleX,
+      recedingEarScaleX,
+      farLimbShade,
+    };
   }
   // Legacy synthetic-state path (no facingYaw, head-on camera).
   const layout = resolveCharacterProfileLayout(st.facing, st.moveMode, st.action, Boolean(st.mounted));

@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { staffFaceClearance, GRIN_MOUTH_H, KNEEL_HIP_Y, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, clapAmount, clapArmKinematics, clapPulse, contextualToolGripRot, EYE_HEIGHT_2D, eyeGlanceOffset, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, isLyingAction, isSideViewAction, profileShoulderY, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
+import { staffFaceClearance, GRIN_MOUTH_H, KNEEL_HIP_Y, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, cameraPitchParallaxY, clapAmount, clapArmKinematics, clapPulse, contextualToolGripRot, EYE_HEIGHT_2D, eyeGlanceOffset, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, isLyingAction, isSideViewAction, profileShoulderY, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
@@ -10,7 +10,7 @@ import { useDocTextures } from "./Document3D";
 import type { DocLook } from "../lib/docTexture";
 import { DOC_ASPECT } from "../lib/docReveal";
 import type { DocRevealSpec } from "../../src/script/scriptJson.js";
-import { BACK_THREE_QUARTER_HAIR_OUTLINES, earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, hidesEar, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
+import { BACK_THREE_QUARTER_HAIR_OUTLINES, earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, hidesEar, morphHeadOutline, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
 import { OutlinePart, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, ThreeQuarterNose } from "./ProfileParts";
 import { clothSway } from "../lib/clothSway";
 import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
@@ -19,7 +19,7 @@ import { AUTO_INK_SAG } from "../lib/motionClip";
 import { footwearHemLayer, lowerGarmentScale, resolveHairUnderHeadwear, sleeveRenderConfig, upperGarmentFinish, type ClothingView, type LowerLegPose, type SleeveRenderConfig } from "../lib/clothing";
 import { FOOTWEAR_ANKLE_OFFSET_X, resolveFootwearFlipX, resolveFootwearRotZ } from "../lib/footwear";
 import { resolveMonkeyHead16Way } from "../lib/monkeyFace";
-import { buildLimbScale, makeEarConchaShape, makeEarShape, makeEyelidCreaseShape, makeFootwearShape, makeFrontNoseBridgeShape, makePelvisBridgeShape, makeTaperedBrowShape } from "../lib/anatomyShapes";
+import { buildLimbScale, makeBlinkArcShape, makeEarConchaShape, makeEarShape, makeEyelidCreaseShape, makeEyeScleraShape, makeFaceCoreShadowShape, makeFootwearShape, makeFrontNoseShapes, makeLowerLipShadowShape, makeOpenMouthContours, makePelvisBridgeShape, makeTaperedBrowShape, makeUpperLashArcShape, type EyeShapeKind, type NoseShapeKind } from "../lib/anatomyShapes";
 import { ribbonStripGeometry } from "./ribbonCache";
 import {
   DynamicAccessoriesLayer,
@@ -79,7 +79,7 @@ const SpectacleLens2D: React.FC<{
 };
 
 const handTexCache = new Map<string, THREE.CanvasTexture>();
-const HAND_TEX_MAX = 320;
+const HAND_TEX_MAX = 400;
 const HAND_CANVAS_SIZE = 224;
 const HAND_CANVAS_PAD = 32;
 const HAND_PLANE_SIZE = 0.35; // 0.35 / 224 === 0.25 / 160 === 0.0015625 world units per px
@@ -135,7 +135,8 @@ function cartoonHandTexture(
   const wristPx = Math.max(48, Math.min(84, Math.round(wristWidth / HAND_PX_TO_WORLD / 4) * 4));
   const isOverlayLayer = shape === "grip-front" || shape === "pinch-thumb";
   const seamlessWrist = bareWrist && !isOverlayLayer;
-  const key = `${shape}:${color}:${side}:${facing}:${facing === "side" ? sideDir : flipThumb ? 1 : 0}:w${wristPx}:b${seamlessWrist ? 1 : 0}${changing ? `:${changing.shape}${changing.step}` : ""}`;
+  const usesSideDir = facing === "side" || facing === "three-quarter";
+  const key = `${shape}:${color}:${side}:${facing}:${usesSideDir ? sideDir : flipThumb ? 1 : 0}:w${wristPx}:b${seamlessWrist ? 1 : 0}${changing ? `:${changing.shape}${changing.step}` : ""}`;
   const hit = handTexCache.get(key);
   if (hit) {
     handTexCache.delete(key);
@@ -153,8 +154,9 @@ function cartoonHandTexture(
     ctx.save();
     const isBack = facing === "back";
     const isSide = facing === "side";
-    // Base side-profile drawing faces -X (thumb forward to the left); mirror when character faces right (sideDir === 1).
-    const mirrorX = isSide
+    const isThreeQuarter = facing === "three-quarter";
+    // Base side/3-4 profile drawing faces -X (thumb forward to the left); mirror when character faces right (sideDir === 1).
+    const mirrorX = isSide || isThreeQuarter
       ? sideDir === 1
       : (side === "right") !== Boolean(flipThumb) !== (isBack && (shape === "open" || shape === "point" || shape === "fist"));
     if (mirrorX) {
@@ -165,18 +167,58 @@ function cartoonHandTexture(
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    const drawCapsule = (x: number, y: number, w: number, h: number, rot = 0, fill = color, lineW = 10) => {
+    // Tapered organic finger (slightly narrower at fingertip, fine interior crease stroke — bold outer silhouette comes from Pass 1 halo).
+    const drawCapsule = (x: number, y: number, w: number, h: number, rot = 0, fill = color, lineW = 5) => {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rot);
+      const rBase = w * 0.5;
+      const rTip = w * 0.42;
+      const halfH = h * 0.5;
       ctx.beginPath();
-      ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) / 2);
+      ctx.moveTo(-rBase, -halfH + rBase);
+      ctx.quadraticCurveTo(-rBase, -halfH, 0, -halfH);
+      ctx.quadraticCurveTo(rBase, -halfH, rBase, -halfH + rBase);
+      ctx.lineTo(rTip, halfH - rTip);
+      ctx.quadraticCurveTo(rTip, halfH, 0, halfH);
+      ctx.quadraticCurveTo(-rTip, halfH, -rTip, halfH - rTip);
+      ctx.closePath();
       ctx.fillStyle = fill;
       ctx.fill();
-      ctx.lineWidth = lineW;
+      ctx.lineWidth = Math.min(lineW, 5.2);
       ctx.strokeStyle = HAND_INK;
       ctx.stroke();
       ctx.restore();
+    };
+
+    // Sculpted Bézier palm contour (slimmer wrist, curved thenar thumb-pad, angled knuckle ridge) + soft cel-shading wash.
+    const drawSculptedPalm = (x: number, y: number, w: number, h: number, shaded = true) => {
+      const l = x;
+      const r = x + w;
+      const t = y;
+      const b = y + h;
+      const midX = x + w * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(l + w * 0.14, t);
+      ctx.quadraticCurveTo(midX, t - 4, r - w * 0.14, t);
+      ctx.bezierCurveTo(r + 3, t + h * 0.25, r + 4, b - h * 0.28, r - w * 0.08, b - 4);
+      ctx.quadraticCurveTo(midX, b + 5, l + w * 0.12, b - 2);
+      ctx.bezierCurveTo(l - 5, b - h * 0.26, l - 4, t + h * 0.28, l + w * 0.14, t);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = HAND_INK;
+      ctx.stroke();
+      if (shaded) {
+        // Subtle baked palm-hollow / edge cel-shading
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(midX + w * 0.06, y + h * 0.54, w * 0.26, h * 0.24, 0.12, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(29,29,31,0.09)";
+        ctx.fill();
+        ctx.restore();
+      }
     };
 
     // Pivot-centered wrist collar starting cleanly at the wrist joint (y = 48, slight tuck to y = 42 when bare)
@@ -327,21 +369,59 @@ function cartoonHandTexture(
       drawCapsule(86, 86, 21, 25, -0.06, color, 9.5);
       // Wrapped thumb resting neatly on the forward -X side
       drawCapsule(56, 70, 22, 38, 0.24, color, 9.5);
+    } else if (isThreeQuarter && (shape === "open" || shape === "point" || shape === "fist")) {
+      // Dedicated three-quarter hand silhouette: foreshortened angled palm, staggered tapered fingers, forward thumb, baked shading.
+      if (shape === "open") {
+        drawCapsule(104, 102, 18, 42, -0.16, color, 4.5); // far pinky
+        drawCapsule(92, 112, 20, 49, -0.07, color, 4.5);  // ring
+        drawCapsule(77, 115, 21, 54, 0.02, color, 4.5);   // middle
+        drawCapsule(62, 109, 21, 49, 0.1, color, 4.5);    // leading index
+        drawSculptedPalm(47, 38, 66, 56, true);
+        // Seamless knuckle blend bridge
+        ctx.beginPath();
+        ctx.roundRect(53, 58, 54, 34, 15);
+        ctx.fillStyle = color;
+        ctx.fill();
+        drawWristBridge("front", 59);
+        drawCapsule(44, 73, 21, 42, 0.42, color, 4.8);
+        ctx.beginPath();
+        ctx.arc(58, 68, 13, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        // Soft thenar palm crease
+        ctx.beginPath();
+        ctx.arc(76, 72, 15, 0.4, 1.85);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(29,29,31,0.22)";
+        ctx.stroke();
+      } else if (shape === "point") {
+        drawCapsule(64, 113, 22, 66, 0.05, color, 4.8);
+        drawSculptedPalm(48, 38, 64, 54, true);
+        ctx.beginPath();
+        ctx.roundRect(56, 66, 17, 26, 8);
+        ctx.fillStyle = color;
+        ctx.fill();
+        drawWristBridge("front", 58);
+        drawCapsule(86, 86, 20, 28, -0.04, color, 4.5);
+        drawCapsule(100, 82, 19, 24, -0.1, color, 4.5);
+        drawCapsule(48, 72, 20, 38, 0.36, color, 4.8);
+      } else {
+        drawSculptedPalm(48, 38, 64, 56, true);
+        drawWristBridge("front", 59);
+        drawCapsule(62, 87, 21, 29, 0.04, color, 4.5);
+        drawCapsule(79, 88, 21, 30, 0, color, 4.5);
+        drawCapsule(95, 85, 19, 27, -0.08, color, 4.5);
+        drawCapsule(54, 70, 34, 20, 0.18, color, 4.8);
+      }
     } else if (shape === "open") {
-      // 4 naturally proportioned fingers (index -> pinky)
-      drawCapsule(58, 109, 22, 48, 0.12, color, 9.5);  // index
-      drawCapsule(78, 115, 22, 54, 0.02, color, 9.5);  // middle
-      drawCapsule(97, 111, 21, 48, -0.08, color, 9.5); // ring
-      drawCapsule(114, 100, 19, 38, -0.2, color, 9.5); // pinky
+      // 4 naturally proportioned tapered fingers (index -> pinky)
+      drawCapsule(58, 109, 22, 48, 0.12, color, 4.6);  // index
+      drawCapsule(78, 115, 22, 54, 0.02, color, 4.6);  // middle
+      drawCapsule(97, 111, 21, 48, -0.08, color, 4.6); // ring
+      drawCapsule(114, 100, 19, 38, -0.2, color, 4.6); // pinky
 
-      // Rounded palm / dorsum aligned cleanly to wrist pivot
-      ctx.beginPath();
-      ctx.roundRect(42, 38, 78, 56, [26, 26, 28, 28]);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.lineWidth = 10;
-      ctx.strokeStyle = HAND_INK;
-      ctx.stroke();
+      // Sculpted Bézier palm / dorsum aligned cleanly to wrist pivot
+      drawSculptedPalm(42, 38, 78, 56, !isBack);
 
       // Seamless fill bridge across knuckles
       ctx.beginPath();
@@ -761,15 +841,16 @@ const ROLE_COLORS: Record<CharacterSpec["role"], { skin: string; hair: string; o
   narrator: { skin: "#F2C6A0", hair: "#3E2723", outfit: "#2A9D8F" },
 };
 
-/** Curved smile or frown mouth shape so characters look expressive instead of flat bars. */
+/** Tapered curved smile or frown mouth shape (fuller at center, finely pointed at corners). */
 function makeCurvedMouthShape(w: number, curve: number, thickness: number): THREE.Shape {
   const hw = w / 2;
   const ht = thickness / 2;
+  const endHt = Math.min(ht * 0.28, 0.0045);
   const s = new THREE.Shape();
-  s.moveTo(-hw, ht);
-  s.quadraticCurveTo(0, curve + ht, hw, ht);
-  s.lineTo(hw, -ht);
-  s.quadraticCurveTo(0, curve - ht, -hw, -ht);
+  s.moveTo(-hw, endHt);
+  s.quadraticCurveTo(0, curve + ht, hw, endHt);
+  s.lineTo(hw, -endHt);
+  s.quadraticCurveTo(0, curve - ht, -hw, -endHt);
   s.closePath();
   return s;
 }
@@ -825,7 +906,14 @@ const FRONT_EAR_L = makeEarShape(-1, "front");
 const FRONT_EAR_R = makeEarShape(1, "front");
 const FRONT_CONCHA_L = makeEarConchaShape(-1);
 const FRONT_CONCHA_R = makeEarConchaShape(1);
-const FRONT_NOSE_BRIDGE = makeFrontNoseBridgeShape();
+const FRONT_NOSE_SHAPES: Record<NoseShapeKind, ReturnType<typeof makeFrontNoseShapes>> = {
+  straight: makeFrontNoseShapes("straight"),
+  button: makeFrontNoseShapes("button"),
+  aquiline: makeFrontNoseShapes("aquiline"),
+  broad: makeFrontNoseShapes("broad"),
+};
+const FACE_CORE_SHADOW_GEO = new THREE.ShapeGeometry(makeFaceCoreShadowShape(), 16);
+const BLINK_ARC_SHAPE = makeBlinkArcShape(0.148, 0.024, 0.017);
 const EYELID_CREASE = makeEyelidCreaseShape(0.145, 0.022);
 const MONKEY_FACE_MASK = makeMonkeyFaceMaskShape();
 const MONKEY_PROFILE_SNOUT = makeMonkeyProfileSnoutShape();
@@ -836,6 +924,8 @@ const FOOTWEAR_SHAPES = {
   sneakers: makeFootwearShape("sneakers"),
   boots: makeFootwearShape("boots"),
   barefoot: makeFootwearShape("barefoot"),
+  "barefoot-front": makeFootwearShape("barefoot-front"),
+  "barefoot-back": makeFootwearShape("barefoot-back"),
   back: makeFootwearShape("back"),
 };
 
@@ -845,23 +935,59 @@ const Footwear2D: React.FC<{
   shoeColor: string;
   skin: string;
   isBack?: boolean;
+  isFront?: boolean;
+  bareShin?: boolean;
   isPapal?: boolean;
-}> = ({ style, shoeColor, skin, isBack = false, isPapal = false }) => {
+}> = ({ style, shoeColor, skin, isBack = false, isFront = false, bareShin = false, isPapal = false }) => {
+  const skinShade = shadeHex(skin, 0.78);
+  const skinCrease = shadeHex(skin, 0.54);
   if (isBack) {
+    if (style === "barefoot") {
+      return (
+        <group position={[0, 0.018, 0]}>
+          <Shape2DPart shape={FOOTWEAR_SHAPES["barefoot-back"]} color={skin} outlineScale={[1.12, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
+          {/* Subtle Achilles tendon vertical contour */}
+          <Flat2DPart w={0.014} h={0.055} r={0.007} color={skinShade} outline={false} castShadow={false} position={[0, 0.012, 0.005]} />
+          {bareShin && (
+            <Flat2DPart w={0.118} h={0.036} r={0.016} color={skin} outline={false} castShadow={false} position={[0, 0.052, 0.006]} />
+          )}
+        </group>
+      );
+    }
     return (
       <group position={[0, 0.018, 0]}>
-        <Shape2DPart shape={FOOTWEAR_SHAPES.back} color={style === "barefoot" ? skin : shoeColor} finish={style === "barefoot" ? undefined : "leather"} outlineScale={[1.14, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
-        {style !== "barefoot" && (
-          <Flat2DPart w={0.21} h={0.03} r={0.012} color={style === "sneakers" ? "#F8FAFC" : "#111827"} outline={false} castShadow={false} position={[0, -0.054, 0.006]} />
-        )}
+        <Shape2DPart shape={FOOTWEAR_SHAPES.back} color={shoeColor} finish="leather" outlineScale={[1.14, 1.08]} outlineOffset={[0, 0.0054]} castShadow={false} />
+        <Flat2DPart w={0.21} h={0.03} r={0.012} color={style === "sneakers" ? "#F8FAFC" : "#111827"} outline={false} castShadow={false} position={[0, -0.054, 0.006]} />
       </group>
     );
   }
   if (style === "barefoot") {
+    if (isFront) {
+      return (
+        <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
+          <Shape2DPart shape={FOOTWEAR_SHAPES["barefoot-front"]} color={skin} outlineScale={[1.1, 1.08]} outlineOffset={[0, 0.0053]} castShadow={false} />
+          {/* Delicate inter-toe crease ticks separating big toe through pinky */}
+          {([-0.052, -0.008, 0.032, 0.068] as const).map((tx, ti) => (
+            <Flat2DPart key={ti} w={0.008} h={0.024 - ti * 0.003} r={0.004} color={skinCrease} outline={false} castShadow={false} position={[tx, -0.052 + ti * 0.003, 0.007]} rotationZ={-0.08 * ti} />
+          ))}
+          {/* Subtle dorsal forefoot shadow */}
+          <Flat2DPart w={0.12} h={0.016} r={0.008} color={skinShade} outline={false} castShadow={false} position={[-0.01, -0.015, 0.005]} />
+          {bareShin && (
+            <Flat2DPart w={0.1} h={0.034} r={0.016} color={skin} outline={false} castShadow={false} position={[-FOOTWEAR_ANKLE_OFFSET_X, 0.048, 0.008]} />
+          )}
+        </group>
+      );
+    }
     return (
       <group position={[FOOTWEAR_ANKLE_OFFSET_X, 0.018, 0]}>
         <Shape2DPart shape={FOOTWEAR_SHAPES.barefoot} color={skin} outlineScale={[1.1, 1.08]} outlineOffset={[0, 0.0053]} castShadow={false} />
-        <Flat2DPart w={0.026} h={0.036} r={0.01} color={INK} outline={false} castShadow={false} position={[0.088, -0.02, 0.008]} rotationZ={-0.12} />
+        {/* Soft plantar arch shadow + delicate toe-separation crease (replaces solid black toe block) */}
+        <Flat2DPart w={0.072} h={0.015} r={0.007} color={skinShade} outline={false} castShadow={false} position={[-0.004, -0.05, 0.005]} rotationZ={0.06} />
+        <Flat2DPart w={0.008} h={0.022} r={0.004} color={skinCrease} outline={false} castShadow={false} position={[0.106, -0.034, 0.007]} rotationZ={-0.2} />
+        <Flat2DPart w={0.007} h={0.017} r={0.0035} color={skinCrease} outline={false} castShadow={false} position={[0.086, -0.038, 0.007]} rotationZ={-0.14} />
+        {bareShin && (
+          <Flat2DPart w={0.104} h={0.034} r={0.016} color={skin} outline={false} castShadow={false} position={[-FOOTWEAR_ANKLE_OFFSET_X, 0.048, 0.008]} />
+        )}
       </group>
     );
   }
@@ -873,6 +999,9 @@ const Footwear2D: React.FC<{
         <Flat2DPart w={0.13} h={0.03} r={0.012} color={shoeColor} finish="leather" outline={false} castShadow={false} position={[0.03, 0.002, 0.008]} rotationZ={-0.24} />
         {style === "waraji" && (
           <Flat2DPart w={0.13} h={0.026} r={0.01} color={shoeColor} outline={false} castShadow={false} position={[-0.04, 0.06, 0.008]} />
+        )}
+        {bareShin && (
+          <Flat2DPart w={0.102} h={0.032} r={0.015} color={skin} outline={false} castShadow={false} position={[-FOOTWEAR_ANKLE_OFFSET_X, 0.048, 0.007]} />
         )}
       </group>
     );
@@ -1423,67 +1552,60 @@ const CurvedMouth2D: React.FC<{
         </group>
       );
     }
+    const contours = makeOpenMouthContours(effW, h, isRound);
     return (
       <group position={[0, 0.21 + jawDropY, 0.024]}>
-        {/* Thin outer lip contour for clean animated expression */}
-        <Flat2DPart
-          w={effW + 0.02}
-          h={h + 0.02}
-          r={Math.min(effW + 0.02, h + 0.02) * (isRound ? 0.49 : 0.43)}
+        {/* Thin organic outer lip contour */}
+        <Shape2DPart
+          shape={contours.rim}
           color={lipColor && sculptedLips ? shadeHex(lipColor, 0.55) : INK}
           outline={false}
           castShadow={false}
           position={[0, 0, -0.003]}
         />
         {lipColor && (
-          <Flat2DPart
-            w={effW + (sculptedLips ? 0.044 : 0.032)}
-            h={h + (sculptedLips ? 0.04 : 0.03)}
-            r={Math.min(effW + 0.044, h + 0.04) * 0.48}
+          <Shape2DPart
+            shape={makeOpenMouthContours(effW + (sculptedLips ? 0.044 : 0.032), h + (sculptedLips ? 0.04 : 0.03), isRound).cavity}
             color={lipColor}
             outline={sculptedLips}
-            outlinePad={0.009}
+            outlineScale={[1.08, 1.1]}
             castShadow={false}
             position={[0, 0, -0.002]}
           />
         )}
-        <Flat2DPart
-          w={effW}
-          h={h}
-          r={isRound ? Math.min(effW, h) * 0.49 : Math.min(effW, h) * 0.42}
+        <Shape2DPart
+          shape={contours.cavity}
           color={MOUTH_DARK}
           outline={false}
           castShadow={false}
           position={[0, 0, 0]}
         />
-        {/* Upper teeth row + upper gum shadow for realistic front/3-4 open mouth */}
+        {/* Fitted curved upper teeth row + upper gum shadow */}
         {!isRound && h >= 0.042 && (
           <>
-            <Flat2DPart
-              w={effW * (isDental ? 0.86 : 0.8)}
-              h={Math.min(0.034, h * (isDental ? 0.46 : 0.3))}
-              r={0.011}
+            <Shape2DPart
+              shape={contours.upperTeeth}
               color={TEETH}
               outline={false}
               castShadow={false}
-              position={[0, h * (isDental ? 0.18 : 0.28), 0.002]}
+              position={[0, isDental ? -h * 0.06 : 0, 0.002]}
             />
             <Flat2DPart
-              w={effW * 0.74}
-              h={Math.min(0.012, h * 0.11)}
+              w={effW * 0.68}
+              h={Math.min(0.011, h * 0.1)}
               r={0.005}
               color={TEETH_SHADE}
               outline={false}
               castShadow={false}
-              position={[0, h * (isDental ? 0.28 : 0.38), 0.003]}
+              position={[0, h * (isDental ? 0.28 : 0.36), 0.003]}
             />
           </>
         )}
         {/* Lower teeth hint on wide shouts/screams */}
         {!isRound && h >= 0.105 && (
           <Flat2DPart
-            w={effW * 0.64}
-            h={Math.min(0.022, h * 0.18)}
+            w={effW * 0.56}
+            h={Math.min(0.02, h * 0.16)}
             r={0.008}
             color={TEETH}
             outline={false}
@@ -1491,16 +1613,14 @@ const CurvedMouth2D: React.FC<{
             position={[0, -h * 0.36, 0.002]}
           />
         )}
-        {/* Pink tongue pad: raised behind teeth for 'L' (tongue), or resting low in wide open vowels */}
+        {/* Fitted curved pink tongue pad */}
         {!isRound && (isTongue || h >= 0.062) && (
-          <Flat2DPart
-            w={effW * (isTongue ? 0.56 : 0.62)}
-            h={Math.min(0.036, h * (isTongue ? 0.42 : 0.34))}
-            r={0.015}
+          <Shape2DPart
+            shape={contours.tongue}
             color={TONGUE_PINK}
             outline={false}
             castShadow={false}
-            position={[0, isTongue ? h * 0.02 : -h * 0.24, 0.003]}
+            position={[0, isTongue ? h * 0.18 : 0, 0.003]}
           />
         )}
       </group>
@@ -2031,14 +2151,24 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const flip = profile.dir === -1 ? -1 : 1;
   const hp =
     flip === -1
-      ? resolveCharacterProfileLayout(
-          profile.isBackThreeQuarter ? "back-right" : "right",
-          profile.isSide ? "walk" : "stand",
-          state.action,
-          Boolean(state.mounted),
-          profile.isSide,
-        )
+      ? {
+          ...resolveCharacterProfileLayout(
+            profile.isBackThreeQuarter ? "back-right" : "right",
+            profile.isSide ? "walk" : "stand",
+            state.action,
+            Boolean(state.mounted),
+            profile.isSide,
+          ),
+          faceShiftX: Math.abs(profile.faceShiftX),
+          relYaw: profile.relYaw,
+          farEyeScaleX: profile.farEyeScaleX,
+          recedingEarScaleX: profile.recedingEarScaleX,
+          farLimbShade: profile.farLimbShade,
+        }
       : profile;
+  const absYawRad = profile.relYaw !== undefined ? Math.abs(profile.relYaw) : undefined;
+  const camHorizDist = Math.max(0.25, Math.hypot(camera.position.x - state.x, camera.position.z - state.z));
+  const faceShiftY = cameraPitchParallaxY(Math.atan2(camera.position.y - (state.y + EYE_HEIGHT_2D), camHorizDist));
   const angled = profile.isSide || profile.isThreeQuarter || profile.isBackThreeQuarter;
   const monkey16 = isMonkey ? resolveMonkeyHead16Way(profile.view) : null;
   const headCover = ap?.headwear?.style ?? "none";
@@ -2486,6 +2616,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               : resolveFootwearRotZ(rot + knee, baseShoeRotZ, state.jumpPhase ?? 0);
             const shoePosX = hideLegsUnderRobe && useSideKneelLegs ? hx + (isBackKneelShoe ? -sideKneelDir * 0.14 : sideKneelDir * 0.16) : foot[0] + footOffX;
             const shoePosY = hideLegsUnderRobe && useSideKneelLegs ? 0.075 : foot[1] + (isBackKneelShoe ? 0.02 : 0);
+            const farLimbK = profile.farLimbShade ?? (profile.isSide ? 0.9 : profile.isThreeQuarter || profile.isBackThreeQuarter ? 0.92 : 1);
+            const isFarLeg = (profile.dir === 1 && legKey === "R") || (profile.dir === -1 && legKey === "L");
             return (
               <group key={legKey}>
                 {!hideLegsUnderRobe && (
@@ -2496,7 +2628,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     upperLen={0.42}
                     lowerLen={0.42 + (trouserColor === skin ? 0 : hemLayer.legDrop)}
                     width={legWidths}
-                    color={profile.isSide && ((profile.dir === 1 && legKey === "R") || (profile.dir === -1 && legKey === "L")) ? shadeHex(trouserColor, 0.9) : trouserColor}
+                    color={isFarLeg && farLimbK < 0.995 ? shadeHex(trouserColor, farLimbK) : trouserColor}
                     z={isSeated ? -0.02 : legZ}
                     cuffColor={trouserColor === skin || hemLayer.tucked ? undefined : shadeHex(trouserColor, 0.82)}
                     flatDistal
@@ -2504,11 +2636,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 )}
                 {profile.isBack ? (
                   <group position={[foot[0], foot[1] + 0.02, shoeZ]}>
-                    <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isBack />
+                    <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isBack bareShin={trouserColor === skin} />
                   </group>
                 ) : (
                   <group position={[shoePosX, shoePosY, shoeZ]} rotation={[0, 0, shoeRotZ]} scale={[shoeFlipX, 1, 1]}>
-                    <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isPapal={isPapal} />
+                    <Footwear2D style={fwStyle} shoeColor={shoeColor} skin={skin} isFront={profile.footDir === 0} bareShin={trouserColor === skin} isPapal={isPapal} />
                   </group>
                 )}
               </group>
@@ -2599,7 +2731,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             lowerLen={0.38}
             width={armWidths}
             inkPath={leftArmInk}
-            color={leftSleeveColor}
+            color={profile.dir === -1 && (profile.farLimbShade ?? 1) < 0.995 ? shadeHex(leftSleeveColor, profile.farLimbShade ?? 0.92) : leftSleeveColor}
             z={profile.leftArmZ}
             cuffColor={sleeveCfg.cuffColor}
             blendShoulder={sleeveCfg.blendShoulder && !profile.isSide}
@@ -2648,7 +2780,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {profile.isSide ? (
               <SideTorsoPart torsoW={body.torsoW} variant={torsoVariant} color={outfit} rimColor={rim.color} rimX={rimX * flip} finish={upperFinish} />
             ) : (
-              <Torso2DPart torsoW={body.torsoW * bodySX} h={1.06} variant={torsoVariant} color={outfit} rimColor={rim.color} rimX={rimX * flip} finish={upperFinish} />
+              <Torso2DPart torsoW={body.torsoW * bodySX} h={1.06} variant={torsoVariant} color={outfit} rimColor={rim.color} rimX={rimX * flip} finish={upperFinish} armLiftL={armLRot} armLiftR={armRRot} />
             )}
             <FitContext.Provider value={torsoFit}>
             {profile.showFrontTorsoDetails && (
@@ -2799,7 +2931,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             lowerLen={0.38}
             width={armWidths}
             inkPath={rightArmInk}
-            color={rightSleeveColor}
+            color={profile.dir === 1 && (profile.farLimbShade ?? 1) < 0.995 ? shadeHex(rightSleeveColor, profile.farLimbShade ?? 0.92) : rightSleeveColor}
             z={profile.rightArmZ}
             cuffColor={sleeveCfg.cuffColor}
             blendShoulder={sleeveCfg.blendShoulder && !profile.isSide}
@@ -2891,7 +3023,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             <group>
             {angled && (
               <>
-                <ProfileHead mode={hp.isSide ? "side" : hp.isBackThreeQuarter ? "back-three-quarter" : "three-quarter"} skin={skin} earShade={shadeHex(skin, 0.72)} rimColor={rim.color} rimX={rimX * flip} earHidden={earHidden || isMonkey} />
+                <ProfileHead mode={hp.isSide ? "side" : hp.isBackThreeQuarter ? "back-three-quarter" : "three-quarter"} skin={skin} earShade={shadeHex(skin, 0.72)} rimColor={rim.color} rimX={rimX * flip} earHidden={earHidden || isMonkey} absYawRad={absYawRad} />
                 {isMonkey && monkey16 && !earHidden && (
                   <>
                     {/* 16-way sculpted cupped monkey ear on near side */}
@@ -2929,14 +3061,22 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     </group>
                   ))
                 ) : (() => {
-                  const frontEar = earPlacement("front", earHidden);
+                  const headPts = absYawRad !== undefined && absYawRad > 0.02 ? morphHeadOutline(absYawRad) : FRONT_HEAD_OUTLINE;
+                  const frontEar = earPlacement("front", earHidden, headPts);
                   const earAbsX = Math.abs(frontEar.x);
-                  return ([-1, 1] as const).map(es => (
-                    <group key={es} position={[es * earAbsX, frontEar.y, frontEar.z]}>
-                      <Shape2DPart shape={es < 0 ? FRONT_EAR_L : FRONT_EAR_R} color={skin} outlineScale={[1.18, 1.12]} castShadow={false} />
-                      <Shape2DPart shape={es < 0 ? FRONT_CONCHA_L : FRONT_CONCHA_R} color={shadeHex(skin, 0.74)} outline={false} castShadow={false} position={[es * 0.012, 0, 0.005]} />
-                    </group>
-                  ));
+                  const recScale = profile.recedingEarScaleX ?? 1;
+                  const yawDir = profile.relYaw !== undefined && Math.abs(profile.relYaw) > 0.02 ? Math.sign(profile.relYaw) : 0;
+                  return ([-1, 1] as const).map(es => {
+                    const isReceding = yawDir !== 0 && es === yawDir;
+                    const sx = isReceding ? recScale : 1;
+                    if (sx <= 0.04) return null;
+                    return (
+                      <group key={es} position={[es * earAbsX, frontEar.y, frontEar.z]} scale={[sx, 1, 1]}>
+                        <Shape2DPart shape={es < 0 ? FRONT_EAR_L : FRONT_EAR_R} color={skin} outlineScale={[1.18, 1.12]} castShadow={false} />
+                        <Shape2DPart shape={es < 0 ? FRONT_CONCHA_L : FRONT_CONCHA_R} color={shadeHex(skin, 0.74)} outline={false} castShadow={false} position={[es * 0.012, 0, 0.005]} />
+                      </group>
+                    );
+                  });
                 })()}
                 {/* Fluffy simian cheek fur tufts */}
                 {isMonkey && (
@@ -2946,8 +3086,21 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   </>
                 )}
                 {/* Anatomical front head silhouette (tapered cheekbones, jawline & chin + rim edge + soft cel shadow) */}
-                <OutlinePart pts={FRONT_HEAD_OUTLINE} color={rim.color} ink={0} position={[rimX, 0, -0.012]} />
-                <OutlinePart pts={FRONT_HEAD_OUTLINE} color={skin} castShadow />
+                {(() => {
+                  const frontPts = absYawRad !== undefined && absYawRad > 0.02 ? morphHeadOutline(absYawRad) : FRONT_HEAD_OUTLINE;
+                  const faceShadowSide = rimX > 0 ? -1 : 1;
+                  return (
+                    <>
+                      <OutlinePart pts={frontPts} color={rim.color} ink={0} position={[rimX, 0, -0.012]} />
+                      <OutlinePart pts={frontPts} color={skin} castShadow />
+                      {!isMonkey && !hp.isBack && (
+                        <mesh geometry={FACE_CORE_SHADOW_GEO} position={[0, 0, 0.004]} scale={[faceShadowSide, 1, 1]} castShadow={false}>
+                          <meshBasicMaterial color={shadeHex(skin, 0.65)} transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
+                        </mesh>
+                      )}
+                    </>
+                  );
+                })()}
                 <mesh position={[0.13, 0.21, 0.002]} rotation={[0, 0, -0.52]}>
                   <circleGeometry args={[0.21, 14, 0, Math.PI]} />
                   <meshBasicMaterial color="#1D1D1F" transparent opacity={0.075} depthWrite={false} />
@@ -2997,6 +3150,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                         underHat={hairVis.underHat}
                         view={hp.isBack ? "back" : hp.isSide ? "right" : "front"}
                         threeQuarter={hp.isThreeQuarter}
+                        absYawRad={absYawRad}
                         sway={sway * flip}
                       />
                     )}
@@ -3149,7 +3303,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             </group>
 
             {!hp.isBack && (
-            <group position={[faceShift, 0, 0]}>
+            <group position={[faceShift, faceShiftY, 0]}>
             {/* 16-way monkey heart/widow's-peak face mask (strictly centered in faceShift space behind eyes/nose/mouth) */}
             {isMonkey && monkey16 && monkey16.showFaceMask && (
               <group position={[monkey16.maskOffsetX, 0, 0.008]} scale={[monkey16.maskScaleX, 1, 1]}>
@@ -3160,7 +3314,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {([-body.eyeSpacing, body.eyeSpacing] as const).filter(rawEx => (rawEx < 0 ? hp.showLeftEye : hp.showRightEye)).map(rawEx => {
               const ex = hp.isSide ? 0 : rawEx;
               const isFarThreeQuarterEye = hp.isThreeQuarter && ((hp.dir === 1 && rawEx > 0) || (hp.dir === -1 && rawEx < 0));
-              const eyePerspectiveX = isFarThreeQuarterEye ? 0.84 : 1;
+              const eyePerspectiveX = isFarThreeQuarterEye ? (profile.farEyeScaleX ?? 0.84) : 1;
+              if (eyePerspectiveX <= 0.04) return null;
               if (isDead) {
                 return (
                   <group key={ex} position={[ex, 0.46, 0.022]}>
@@ -3180,18 +3335,21 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               }
               if (eyesClosed) {
                 return (
-                  <group key={ex} position={[ex, 0.46, 0.018]}>
-                    <Flat2DPart w={0.145} h={0.022} r={0.011} color={INK} outline={false} castShadow={false} position={[0, -0.01, 0.008]} />
+                  <group key={ex} position={[ex, 0.455, 0.02]} scale={[eyePerspectiveX, 1, 1]}>
+                    <Shape2DPart shape={BLINK_ARC_SHAPE} color={INK} outline={false} castShadow={false} />
                   </group>
                 );
               }
-              const eyeShape = spec.appearance?.facialFeatures?.eyeShape ?? "round";
-              const sclW = eyeShape === "almond" ? 0.15 : eyeShape === "hooded" || eyeShape === "wide" ? 0.138 : 0.13;
+              const eyeShape: EyeShapeKind = spec.appearance?.facialFeatures?.eyeShape ?? "round";
+              const eyeSide: -1 | 1 = rawEx < 0 ? -1 : 1;
+              const sclW = eyeShape === "almond" ? 0.152 : eyeShape === "hooded" || eyeShape === "wide" ? 0.14 : 0.132;
               const sclHScale = eyeShape === "almond" ? 0.84 : eyeShape === "hooded" ? 0.88 : eyeShape === "wide" ? 1.14 : 1.0;
               const lidBonus = eyeShape === "hooded" ? 0.14 : eyeShape === "almond" ? 0.06 : eyeShape === "wide" ? -0.08 : 0;
               const isTerrified = state.expression === "terrified";
               const isCrying = state.expression === "crying";
               const sclH = (pose.eyeHeight + 0.025) * sclHScale;
+              const scleraShape = makeEyeScleraShape(sclW, sclH, eyeShape, eyeSide);
+              const upperLashShape = makeUpperLashArcShape(sclW, sclH * (eyeShape === "hooded" ? 0.36 : 0.48), 0.015);
               const pupW = isTerrified ? 0.044 : 0.072;
               const pupH = isTerrified ? 0.044 : Math.max(0.04, pose.eyeHeight * 0.78 * Math.min(1, sclHScale));
               const wideEye = state.expression === "shocked" || state.expression === "surprised" || state.expression === "scared" || state.expression === "mind_blown" || isTerrified;
@@ -3204,17 +3362,24 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const restLidFrac = Math.max(0, Math.min(0.48, baseLidFrac + lidBonus));
               const lidFrac = Math.max(restLidFrac, blinkAmt);
               const lidH = sclH * lidFrac;
+              const irisColor = isMonkey ? "#E9A825" : "#3B2F2F";
+              const irisHighlight = isMonkey ? "#FDE68A" : "#6B564E";
               return (
                 <group key={rawEx} position={[ex, 0.46, 0.018]} scale={[eyePerspectiveX, 1, 1]}>
-                  <Flat2DPart w={sclW} h={sclH} r={Math.min(sclW / 2, sclH / 2)} color="#FFFFFF" outlinePad={0.011} castShadow={false} />
+                  <Shape2DPart shape={scleraShape} color="#FFFFFF" outlineScale={[1.15, 1.15]} castShadow={false} />
                   {/* Soft upper-lid shadow across the top of the sclera */}
-                  <Flat2DPart w={sclW * 0.94} h={sclH * 0.24} r={0.012} color="#D8DEE9" outline={false} castShadow={false} position={[0, sclH * 0.32, 0.002]} />
+                  <Flat2DPart w={sclW * 0.86} h={sclH * 0.2} r={0.012} color="#D8DEE9" outline={false} castShadow={false} position={[0, sclH * 0.3, 0.002]} />
                   {!blink && (
                     <>
-                      {/* Subtle iris ring + dark inner pupil */}
-                      <Flat2DPart w={pupW * 1.18} h={pupH * 1.18} r={Math.min(pupW, pupH) * 0.59} color={isMonkey ? "#E9A825" : "#3B2F2F"} outline={false} castShadow={false} position={[g.x + tremorX, g.y + tremorY, 0.003]} />
+                      {/* Subtle iris ring + lower iris highlight crescent + dark inner pupil */}
+                      <Flat2DPart w={pupW * 1.18} h={pupH * 1.18} r={Math.min(pupW, pupH) * 0.59} color={irisColor} outline={false} castShadow={false} position={[g.x + tremorX, g.y + tremorY, 0.003]} />
+                      <Flat2DPart w={pupW * 0.72} h={pupH * 0.32} r={Math.min(pupW, pupH) * 0.16} color={irisHighlight} outline={false} castShadow={false} position={[g.x + tremorX, g.y + tremorY - pupH * 0.32, 0.0038]} />
                       <Flat2DPart w={pupW * 0.84} h={pupH * 0.84} r={Math.min(pupW, pupH) * 0.42} color={INK} outline={false} castShadow={false} position={[g.x + tremorX, g.y + tremorY, 0.0045]} />
                     </>
+                  )}
+                  {/* Tapered curved upper lash line */}
+                  {!blink && (
+                    <Shape2DPart shape={upperLashShape} color={INK} outline={false} castShadow={false} position={[0, 0.004, 0.009]} />
                   )}
                   {!blink && pose.eyeHeight >= 0.08 && (
                     <>
@@ -3300,18 +3465,23 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   )}
                 </group>
               )
-            ) : (
-              <>
-                {hp.isThreeQuarter && <ThreeQuarterNose />}
-                {!angled && (
-                  <group position={[0, 0.345, 0.016]}>
-                    <Shape2DPart shape={FRONT_NOSE_BRIDGE} color={shadeHex(skin, 0.78)} outline={false} castShadow={false} position={[0, 0, -0.001]} />
-                    <Flat2DPart w={0.016} h={0.068} r={0.008} color={INK} outline={false} castShadow={false} position={[0.006, 0.006, 0.001]} rotationZ={0.14} />
-                    <Flat2DPart w={0.036} h={0.012} r={0.006} color={shadeHex(skin, 0.68)} outline={false} castShadow={false} position={[0.003, -0.036, 0.001]} />
-                  </group>
-                )}
-              </>
-            )}
+            ) : (() => {
+              const noseShape: NoseShapeKind = spec.appearance?.facialFeatures?.noseShape ?? "straight";
+              const frontNose = FRONT_NOSE_SHAPES[noseShape];
+              return (
+                <>
+                  {hp.isThreeQuarter && <ThreeQuarterNose absYawRad={absYawRad} noseShape={noseShape} />}
+                  {!angled && (
+                    <group position={[0, 0.345, 0.016]}>
+                      <Shape2DPart shape={frontNose.bridge} color={shadeHex(skin, 0.78)} outline={false} castShadow={false} position={[0, 0, -0.001]} />
+                      <Shape2DPart shape={frontNose.tipArc} color={INK} outline={false} castShadow={false} position={[0, 0, 0.001]} />
+                      <Flat2DPart w={0.013} h={0.008} r={0.004} color={shadeHex(skin, 0.56)} outline={false} castShadow={false} position={[-frontNose.nostrilSpan, -0.028, 0.0015]} rotationZ={0.28} />
+                      <Flat2DPart w={0.013} h={0.008} r={0.004} color={shadeHex(skin, 0.56)} outline={false} castShadow={false} position={[frontNose.nostrilSpan, -0.028, 0.0015]} rotationZ={-0.28} />
+                    </group>
+                  )}
+                </>
+              );
+            })()}
 
             {/* Anatomically Tapered Expressive Brows (supports per-character brow style: normal | thick | arched | stern) */}
             {(() => {
@@ -3488,8 +3658,10 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const customLip = ap?.facialFeatures?.lipColor;
               const mouthW = hp.isSide ? Math.min(0.2, pose.mouthWidth * 0.72) : pose.mouthWidth;
               const sideOpenEdgePush = hp.isSide && (pose.mouthOpen || pose.mouthMood === "open") ? 0.014 : 0;
+              const tqMouthScaleX = hp.isThreeQuarter ? Math.max(0.76, Math.cos((absYawRad ?? Math.PI / 4) * 0.65)) : 1;
+              const tqMouthShiftX = hp.isThreeQuarter ? (1 - tqMouthScaleX) * 0.045 : 0;
               return (
-                <group position={[hp.isSide ? sideMouthX(mouthW) + sideOpenEdgePush - faceShift : 0, 0, 0]}>
+                <group position={[hp.isSide ? sideMouthX(mouthW) + sideOpenEdgePush - faceShift : tqMouthShiftX, 0, 0]} scale={[tqMouthScaleX, 1, 1]}>
                 <CurvedMouth2D
                   mood={pose.mouthMood}
                   w={mouthW}
@@ -3502,9 +3674,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                   sculptedLips={Boolean(customLip && !hasDarkBeard)}
                   isSide={hp.isSide}
                 />
-                {/* Subtle natural lower-lip chin shadow on closed unstyled mouths only (never behind open mouths) */}
+                {/* Subtle curved lower-lip shadow crescent on closed unstyled mouths only */}
                 {!pose.mouthOpen && pose.mouthMood !== "open" && !customLip && !isDead && (!effectiveFacialHair || effectiveFacialHair === "none" || effectiveFacialHair === "mustache") && (
-                  <Flat2DPart w={mouthW * 0.42} h={0.016} r={0.008} color={shadeHex(skin, 0.84)} outline={false} castShadow={false} position={[0, 0.158, 0.013]} />
+                  <Shape2DPart shape={makeLowerLipShadowShape(mouthW)} color={shadeHex(skin, 0.8)} outline={false} castShadow={false} position={[0, 0.168, 0.014]} />
                 )}
                 </group>
               );

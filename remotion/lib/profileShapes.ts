@@ -96,11 +96,26 @@ export const BACK_THREE_QUARTER_HAIR_OUTLINES = {
   ]),
 };
 
+/**
+ * Far-side (+X) sidehair placement rule for front vs. three-quarter views (head always faces +X before left mirroring):
+ * - `"front"`: render the far-side temple/sideburn lock normally in front of the head edge.
+ * - `"behind"`: push long hanging far-side locks behind the head (`z = -0.068`) so they frame the far shoulder without covering the far eye.
+ * - `"hide"`: omit short/medium far-side temple sideburns in three-quarter view so hair never dangles across the far eye.
+ */
+const LONG_HANGING_HAIR = new Set(["long", "long-layered", "half-up", "wavy", "bob", "side-swept"]);
+export function farSideHairPlacement(style: string, threeQuarter: boolean): "front" | "behind" | "hide" {
+  if (!threeQuarter) return "front";
+  return LONG_HANGING_HAIR.has(style) ? "behind" : "hide";
+}
+
 /** Geometry-derived horizontal fit for front-drawn hair/headwear placed on a three-quarter or back-three-quarter cranium. */
-export function hairTransformForProfile(mode: "front" | ProfileMode): { offsetX: number; scaleX: number } {
-  if (mode !== "three-quarter" && mode !== "back-three-quarter") return { offsetX: 0, scaleX: 1 };
+export function hairTransformForProfile(
+  mode: "front" | ProfileMode,
+  customHeadPts?: Pt[],
+): { offsetX: number; scaleX: number } {
+  if (!customHeadPts && mode !== "three-quarter" && mode !== "back-three-quarter") return { offsetX: 0, scaleX: 1 };
   const frontE = edgesAt(FRONT_HEAD_OUTLINE, 0.56);
-  const tqE = edgesAt(HEAD_OUTLINES[mode], 0.56);
+  const tqE = edgesAt(customHeadPts ?? (mode === "front" ? FRONT_HEAD_OUTLINE : HEAD_OUTLINES[mode]), 0.56);
   if (!frontE || !tqE) return { offsetX: -0.018, scaleX: 0.94 };
   const frontW = frontE[1] - frontE[0];
   const tqW = tqE[1] - tqE[0];
@@ -128,6 +143,107 @@ export const HEAD_OUTLINES: Record<ProfileMode, Pt[]> = {
   ]),
 };
 
+/** Signed polygon area (>0 CCW, <0 CW) used to normalize winding before morphing. */
+function polygonArea(pts: Pt[]): number {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, y1] = pts[i]!;
+    const [x2, y2] = pts[(i + 1) % pts.length]!;
+    a += x1 * y2 - x2 * y1;
+  }
+  return a * 0.5;
+}
+
+/**
+ * Resamples a closed 2D outline into `count` arc-length-spaced vertices with consistent clockwise winding
+ * starting at the top crown (maximum Y, closest to x = 0) so any two head silhouettes morph cleanly.
+ */
+export function resampleClosedOutline(pts: Pt[], count = 48): Pt[] {
+  const n = pts.length;
+  if (n === 0 || count <= 0) return [];
+  // Normalize to clockwise winding (negative area: crown -> right forehead -> chin -> back of skull).
+  const ordered = polygonArea(pts) > 0 ? [...pts].reverse() : [...pts];
+  let crownIdx = 0;
+  for (let i = 1; i < n; i++) {
+    const cur = ordered[i]!;
+    const best = ordered[crownIdx]!;
+    if (cur[1] > best[1] + 1e-4 || (Math.abs(cur[1] - best[1]) <= 1e-4 && Math.abs(cur[0]) < Math.abs(best[0]))) {
+      crownIdx = i;
+    }
+  }
+  const rotated: Pt[] = [];
+  for (let i = 0; i < n; i++) rotated.push(ordered[(crownIdx + i) % n]!);
+
+  const cum: number[] = [0];
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const [x1, y1] = rotated[i]!;
+    const [x2, y2] = rotated[(i + 1) % n]!;
+    total += Math.hypot(x2 - x1, y2 - y1);
+    cum.push(total);
+  }
+  if (total <= 1e-6) return Array.from({ length: count }, () => rotated[0]!);
+
+  const out: Pt[] = [];
+  let seg = 0;
+  for (let i = 0; i < count; i++) {
+    const target = (i / count) * total;
+    while (seg < n - 1 && cum[seg + 1]! < target) seg++;
+    const segLen = cum[seg + 1]! - cum[seg]! || 1;
+    const t = Math.max(0, Math.min(1, (target - cum[seg]!) / segLen));
+    const [x1, y1] = rotated[seg]!;
+    const [x2, y2] = rotated[(seg + 1) % n]!;
+    out.push([+(x1 + (x2 - x1) * t).toFixed(5), +(y1 + (y2 - y1) * t).toFixed(5)]);
+  }
+  return out;
+}
+
+const MORPH_VERTEX_COUNT = 48;
+const HEAD_KEY_FRONT = resampleClosedOutline(FRONT_HEAD_OUTLINE, MORPH_VERTEX_COUNT);
+const HEAD_KEY_TQ = resampleClosedOutline(HEAD_OUTLINES["three-quarter"], MORPH_VERTEX_COUNT);
+const HEAD_KEY_SIDE = resampleClosedOutline(HEAD_OUTLINES.side, MORPH_VERTEX_COUNT);
+const HEAD_KEY_BTQ = resampleClosedOutline(HEAD_OUTLINES["back-three-quarter"], MORPH_VERTEX_COUNT);
+const headMorphCache = new Map<number, Pt[]>();
+
+/**
+ * Continuously morphs the right-facing head silhouette across `absYawRad` in `[0, PI]`:
+ * `0°` (front) → `45°` (three-quarter) → `90°` (side) → `135°` (back-three-quarter) → `180°` (back/front skull).
+ * Quantized to 2° buckets (≤ 91 cached outlines) so Three.js `ShapeGeometry` stays fast and allocation-free.
+ */
+export function morphHeadOutline(absYawRad: number): Pt[] {
+  const clamped = Math.max(0, Math.min(Math.PI, Math.abs(absYawRad)));
+  const deg2 = Math.round(((clamped * 180) / Math.PI) / 2) * 2;
+  const cached = headMorphCache.get(deg2);
+  if (cached) return cached;
+
+  const deg = Math.max(0, Math.min(180, deg2));
+  let a: Pt[], b: Pt[], t: number;
+  if (deg <= 45) {
+    a = HEAD_KEY_FRONT;
+    b = HEAD_KEY_TQ;
+    t = deg / 45;
+  } else if (deg <= 90) {
+    a = HEAD_KEY_TQ;
+    b = HEAD_KEY_SIDE;
+    t = (deg - 45) / 45;
+  } else if (deg <= 135) {
+    a = HEAD_KEY_SIDE;
+    b = HEAD_KEY_BTQ;
+    t = (deg - 90) / 45;
+  } else {
+    a = HEAD_KEY_BTQ;
+    b = HEAD_KEY_FRONT;
+    t = (deg - 135) / 45;
+  }
+  const s = t * t * (3 - 2 * t);
+  const blended: Pt[] = a.map(([ax, ay], i) => {
+    const [bx, by] = b[i]!;
+    return [+(ax + (bx - ax) * s).toFixed(5), +(ay + (by - ay) * s).toFixed(5)];
+  });
+  headMorphCache.set(deg2, blended);
+  return blended;
+}
+
 /** Where the face sits on the side of the head. */
 export const SIDE_FACE = {
   eye: [0.2, 0.46] as Pt,
@@ -147,12 +263,13 @@ export const sideMouthX = (w: number): number => SIDE_FACE.mouthFront[0] - w / 2
 export function earPlacement(
   mode: "front" | ProfileMode,
   earHidden = false,
+  customHeadPts?: Pt[],
 ): { x: number; y: number; z: number } {
   if (mode === "side") {
     return { x: SIDE_FACE.ear[0], y: SIDE_FACE.ear[1], z: earHidden ? 0.006 : 0.034 };
   }
   const y = 0.41;
-  const pts = mode === "front" ? FRONT_HEAD_OUTLINE : HEAD_OUTLINES[mode];
+  const pts = customHeadPts ?? (mode === "front" ? FRONT_HEAD_OUTLINE : HEAD_OUTLINES[mode]);
   const edge = edgesAt(pts, y);
   const leftEdge = edge ? edge[0] : -0.41;
   if (mode === "three-quarter" || mode === "back-three-quarter") {

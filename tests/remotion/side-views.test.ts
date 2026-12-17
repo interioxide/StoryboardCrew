@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { bodyProportions, evaluateActor3d, evaluateActorPose, profileShoulderY, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, type Actor3dState } from "../../remotion/lib/actor3d.js";
-import { earPlacement, edgesAt, fitToTorso, FRONT_HEAD_OUTLINE, hairTransformForProfile, HEAD_OUTLINES, SIDE_FACE, sideHair, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type Pt } from "../../remotion/lib/profileShapes.js";
+import { earPlacement, edgesAt, farSideHairPlacement, fitToTorso, FRONT_HEAD_OUTLINE, hairTransformForProfile, HEAD_OUTLINES, SIDE_FACE, sideHair, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type Pt } from "../../remotion/lib/profileShapes.js";
 import { meetPartners } from "../../remotion/lib/storyActions.js";
 
 const inside = (pts: Pt[], [x, y]: Pt) => {
@@ -155,7 +155,7 @@ test("side and three-quarter profiles resolve hands to side view while front and
   expect(resolveHandFacing(sideProfile, "front", false)).toBe("side");
   expect(resolveHandFacing(sideProfile, "back", false)).toBe("side");
   expect(resolveHandFacing(sideProfile, "front", true)).toBe("front");
-  expect(resolveHandFacing(threeQuarterProfile, "front", false)).toBe("side");
+  expect(resolveHandFacing(threeQuarterProfile, "front", false)).toBe("three-quarter");
   expect(resolveHandFacing(threeQuarterProfile, "front", true)).toBe("front");
   expect(resolveHandFacing(frontProfile, "front", false)).toBe("front");
   expect(resolveHandFacing(frontProfile, "back", false)).toBe("back");
@@ -194,6 +194,18 @@ test("three-quarter hair fits the turned cranium without dangling over the far e
   const fit = hairTransformForProfile("three-quarter");
   expect(fit.offsetX).toBeLessThan(0);
   expect(fit.scaleX).toBeLessThan(1);
+
+  // Permanent 3/4 sidehair rule: no hairstyle may place a foreground (+X) sideburn/lock over the far eye in 3/4 view.
+  const allStyles = [
+    "short", "slick", "topknot", "bun", "ponytail", "pixie", "curly", "tonsure", "spiky",
+    "pompadour", "side-part", "afro", "curtains", "long", "long-layered", "half-up", "wavy", "bob", "side-swept",
+  ];
+  for (const style of allStyles) {
+    expect(farSideHairPlacement(style, false), `${style} front`).toBe("front");
+    expect(farSideHairPlacement(style, true), `${style} 3/4`).not.toBe("front");
+  }
+  expect(farSideHairPlacement("topknot", true)).toBe("hide");
+  expect(farSideHairPlacement("long", true)).toBe("behind");
 });
 
 test("sideLipContours builds asymmetric side-profile lips protruding toward the leading edge (+X)", () => {

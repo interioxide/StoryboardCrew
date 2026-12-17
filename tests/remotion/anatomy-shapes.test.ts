@@ -2,14 +2,23 @@ import { describe, expect, test } from "vitest";
 import * as THREE from "three";
 import {
   buildLimbScale,
+  makeBlinkArcShape,
   makeEarConchaShape,
   makeEarShape,
   makeEyelidCreaseShape,
+  makeEyeScleraShape,
+  makeFaceCoreShadowShape,
   makeFootwearShape,
   makeFrontNoseBridgeShape,
+  makeFrontNoseShapes,
+  makeLowerLipShadowShape,
+  makeOpenMouthContours,
   makePelvisBridgeShape,
   makeTaperedBrowShape,
+  makeUpperLashArcShape,
+  type EyeShapeKind,
   type FootwearSilhouetteKind,
+  type NoseShapeKind,
 } from "../../remotion/lib/anatomyShapes.js";
 
 function shapeBounds(shape: THREE.Shape) {
@@ -67,12 +76,12 @@ describe("pure 2D anatomy and footwear shape builders", () => {
   });
 
   test("sculpted footwear silhouettes render distinct valid geometries across all styles", () => {
-    const styles: FootwearSilhouetteKind[] = ["shoes", "sneakers", "boots", "barefoot", "back"];
+    const styles: FootwearSilhouetteKind[] = ["shoes", "sneakers", "boots", "barefoot", "barefoot-front", "barefoot-back", "back"];
     const heights: Record<string, number> = {};
     for (const style of styles) {
       const b = shapeBounds(makeFootwearShape(style));
       expect(b.count, style).toBeGreaterThan(10);
-      expect(b.width, style).toBeGreaterThan(0.18);
+      expect(b.width, style).toBeGreaterThan(0.16);
       expect(b.height, style).toBeGreaterThan(0.08);
       heights[style] = b.height;
     }
@@ -84,5 +93,45 @@ describe("pure 2D anatomy and footwear shape builders", () => {
     expect(buildLimbScale("stocky")).toBeGreaterThan(buildLimbScale("average"));
     expect(buildLimbScale("slim")).toBeLessThan(buildLimbScale("average"));
     expect(buildLimbScale("average", true)).toBeLessThan(buildLimbScale("average", false));
+  });
+
+  test("sculpted eye shapes, lash arcs, blinks, front nose variants, and face core shadow produce valid contours", () => {
+    const eyeShapes: EyeShapeKind[] = ["round", "almond", "hooded", "wide"];
+    for (const kind of eyeShapes) {
+      const b = shapeBounds(makeEyeScleraShape(0.14, 0.12, kind, 1));
+      expect(b.count, kind).toBeGreaterThan(10);
+      expect(b.width, kind).toBeCloseTo(0.14, 2);
+      expect(b.height, kind).toBeGreaterThan(0.08);
+    }
+    const lash = shapeBounds(makeUpperLashArcShape(0.14, 0.05));
+    expect(lash.width).toBeGreaterThan(0.12);
+    const blink = shapeBounds(makeBlinkArcShape(0.148));
+    expect(blink.width).toBeCloseTo(0.148, 2);
+    expect(blink.height).toBeGreaterThan(0.015);
+
+    const noseKinds: NoseShapeKind[] = ["straight", "button", "aquiline", "broad"];
+    const noseWidths: Record<string, number> = {};
+    for (const nk of noseKinds) {
+      const n = makeFrontNoseShapes(nk);
+      const bb = shapeBounds(n.bridge);
+      const tb = shapeBounds(n.tipArc);
+      expect(bb.height, nk).toBeGreaterThan(0.05);
+      expect(tb.width, nk).toBeGreaterThan(0.04);
+      noseWidths[nk] = tb.width;
+    }
+    expect(noseWidths.broad!).toBeGreaterThan(noseWidths.button!);
+
+    const faceShadow = shapeBounds(makeFaceCoreShadowShape());
+    expect(faceShadow.width).toBeGreaterThan(0.25);
+    expect(faceShadow.height).toBeGreaterThan(0.6);
+
+    const openA = makeOpenMouthContours(0.18, 0.12, false);
+    const openO = makeOpenMouthContours(0.12, 0.11, true);
+    expect(shapeBounds(openA.cavity).width).toBeCloseTo(0.18, 2);
+    expect(shapeBounds(openA.rim).width).toBeGreaterThan(shapeBounds(openA.cavity).width);
+    expect(shapeBounds(openA.upperTeeth).width).toBeLessThan(shapeBounds(openA.cavity).width);
+    expect(shapeBounds(openA.tongue).height).toBeGreaterThan(0.015);
+    expect(shapeBounds(openO.cavity).width).toBeCloseTo(0.12, 2);
+    expect(shapeBounds(makeLowerLipShadowShape(0.18)).width).toBeGreaterThan(0.08);
   });
 });

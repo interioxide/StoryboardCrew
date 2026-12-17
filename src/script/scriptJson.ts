@@ -232,6 +232,7 @@ export const CharacterAppearanceSchema = z.object({
     facialHair: z.enum(["none", "mustache", "drooping-mustache", "beard", "goatee", "full-beard", "long-beard", "stubble"]).optional(),
     facialHairColor: hexColor.optional(),
     eyeShape: z.enum(["round", "almond", "hooded", "wide"]).optional(),
+    noseShape: z.enum(["straight", "button", "aquiline", "broad"]).optional(),
     eyelashes: z.boolean().optional(),
     lipColor: hexColor.optional(),
     brows: z.enum(["normal", "thick", "arched", "stern"]).optional(),

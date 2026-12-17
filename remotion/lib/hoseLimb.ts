@@ -54,15 +54,19 @@ export function hoseLimbPoints(
 
 export type RibbonWidth = number | readonly [number, number, number];
 
-/** Samples proximal-to-distal ribbon half-width at normalized position t in [0, 1]. */
+/** Samples proximal-to-distal ribbon half-width at normalized position t in [0, 1] along a smooth anatomical taper curve. */
 export function sampleRibbonHalfWidth(width: RibbonWidth, t: number): number {
   if (typeof width === "number") return width / 2;
   const [w0, w1, w2] = width;
   const u = Math.max(0, Math.min(1, t));
-  const full = u <= 0.5
-    ? w0 + (w1 - w0) * (u * 2)
-    : w1 + (w2 - w1) * ((u - 0.5) * 2);
-  return full / 2;
+  if (u <= 0.5) {
+    const s = u * 2;
+    const smooth = s * s * (3 - 2 * s);
+    return (w0 + (w1 - w0) * smooth) / 2;
+  }
+  const s = (u - 0.5) * 2;
+  const smooth = s * s * (3 - 2 * s);
+  return (w1 + (w2 - w1) * smooth) / 2;
 }
 
 /** Closed outline of a constant or tapered-width ribbon around a centreline, with round end caps. */
