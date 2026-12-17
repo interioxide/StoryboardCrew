@@ -1,5 +1,6 @@
 import type { PlannedCharacter } from "../../src/script/carryOver.js";
-import type { ActorAction, ActorExpression, CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import type { ActorAction, ActorExpression, CharacterGesture, CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import { evaluateGestureOverlay, GESTURE_REGISTRY, getGestureDef, isGestureKind, type GestureKind, type GesturePoseOutput } from "./gestures.ts";
 import { HAND_STEPS, handStep } from "./handPose.ts";
 import { isStoryAction, STORY_ACTIONS, STORY_BLEND_SEC, storyFallen, storyHands, storyPose, type StoryPose } from "./storyActions.ts";
 import { forwardTwoBone, solveTwoBoneIK, type Vec2 } from "./ik2d.ts";
@@ -596,6 +597,14 @@ export type Actor3dState = {
   prevAction: ActorAction;
   /** 0..1 blend progress from prevAction -> action after a reaction trigger. */
   actionBlend: number;
+  /** Optional composable gesture overlay active now. */
+  gesture?: CharacterGesture;
+  /** Previous composable gesture before the latest reaction beat. */
+  prevGesture?: CharacterGesture;
+  /** 0..1 transition progress for the composable gesture overlay. */
+  gestureT?: number;
+  /** Seconds elapsed since the current composable gesture began. */
+  gestureElapsedSec?: number;
   /** Staggered reaction blend for head (+2 frames behind eyes/brows). */
   headBlend?: number;
   /** Staggered reaction blend for torso/arms (+4 frames behind eyes/brows). */
@@ -626,6 +635,10 @@ export type ActorPose2D3D = {
   headTiltZ: number;
   /** Subtle horizontal head-shake offset for calm refusal (`head_shake`). */
   headShakeX: number;
+  /** Clamped vertical facial-feature parallax for vertical nod. */
+  facePitchY: number;
+  /** Clamped horizontal facial-feature yaw parallax for head-shake. */
+  faceYawX: number;
   legLRot: number;
   kneeLRot: number;
   legRRot: number;
@@ -906,7 +919,17 @@ export function aimGunPropTransform(
   };
 }
 
-export type HandShape = "fist" | "point" | "open" | "thumbs_up" | "thumbs_down";
+export type HandShape =
+  | "fist"
+  | "point"
+  | "open"
+  | "thumbs_up"
+  | "thumbs_down"
+  | "peace"
+  | "ok"
+  | "rock_on"
+  | "finger_gun"
+  | "pinch";
 export type HandFacing = "front" | "three-quarter" | "back" | "side";
 export type HandState = { shape: HandShape; facing: HandFacing; flipThumb: boolean };
 
@@ -945,20 +968,21 @@ export function evaluateHandState(
   side: "left" | "right",
   armTotalRot: number,
   handShapeOverride?: HandShape,
+  handFacingOverride?: HandFacing,
 ): HandState {
+  const gestureDef = isGestureKind(action) ? getGestureDef(action) : undefined;
+  const gestureShape = side === "left" ? gestureDef?.handL : gestureDef?.handR;
+  const gestureFacing = side === "left" ? gestureDef?.handFacingL : gestureDef?.handFacingR;
   const shape: HandShape = handShapeOverride
-    ?? (side === "right" && action === "thumbs_up"
-      ? "thumbs_up"
-      : side === "right" && action === "thumbs_down"
-        ? "thumbs_down"
-        : side === "right" && HAND_POINT.has(action)
-          ? "point"
-          : FIST_HAND_ACTIONS.has(action)
-            ? "fist"
-            : HAND_OPEN.has(action)
-              ? "open"
-              : "open");
-  const facing: HandFacing = BACK_HAND_ACTIONS.has(action) ? "back" : "front";
+    ?? gestureShape
+    ?? (side === "right" && HAND_POINT.has(action)
+      ? "point"
+      : FIST_HAND_ACTIONS.has(action)
+        ? "fist"
+        : HAND_OPEN.has(action)
+          ? "open"
+          : "open");
+  const facing: HandFacing = handFacingOverride ?? gestureFacing ?? (BACK_HAND_ACTIONS.has(action) ? "back" : "front");
   // When a forearm bends inward across the torso/desk, flip the thumb to stay on the anatomical top/inner side.
   const inward = side === "left" ? armTotalRot > 0.55 : armTotalRot < -0.55;
   return { shape, facing, flipThumb: inward };
@@ -1307,6 +1331,10 @@ function evaluateActor3dCore(
   let action: ActorAction = carry?.action ?? spec.action;
   let prevAction: ActorAction = action;
   let actionBlend = 1;
+  let gesture: CharacterGesture = carry?.gesture ?? spec.gesture ?? "none";
+  let prevGesture: CharacterGesture = gesture;
+  let gestureT = 1;
+  let gestureStartPct = 0;
   let headBlend = 1;
   let bodyBlend = 1;
   let actionT = 1;
@@ -1320,12 +1348,16 @@ function evaluateActor3dCore(
   if (carry) {
     actionStartPct = -carry.elapsedSec / sceneDurSec;
     prevStartPct = actionStartPct;
+    if (carry.gestureElapsedSec !== undefined) {
+      gestureStartPct = -carry.gestureElapsedSec / sceneDurSec;
+    }
   }
-  const opening = carry && (spec.action !== "standing" || spec.expression !== "neutral")
+  const opening = carry && (spec.action !== "standing" || spec.expression !== "neutral" || (spec.gesture !== undefined && spec.gesture !== carry.gesture))
     ? [{
         atPct: 0,
         ...(spec.action !== "standing" ? { action: spec.action } : {}),
         ...(spec.expression !== "neutral" ? { expression: spec.expression } : {}),
+        ...(spec.gesture !== undefined && spec.gesture !== carry.gesture ? { gesture: spec.gesture } : {}),
       }]
     : [];
   const reactions: NonNullable<CharacterSpec["reactions"]> = [...opening, ...(spec.reactions ?? [])];
@@ -1373,11 +1405,19 @@ function evaluateActor3dCore(
             runStartPct = r.atPct;
           }
         }
+        if (r.gesture !== undefined && r.gesture !== gesture) {
+          prevGesture = gesture;
+          gesture = r.gesture;
+          gestureStartPct = r.atPct;
+          const gestSpan = Math.min(0.15, 0.24 / sceneDurSec);
+          gestureT = clamp01((pct - r.atPct) / Math.max(1e-4, gestSpan));
+        }
       }
     }
   }
   const actionElapsedSec = Math.max(0, (pct - actionStartPct) * sceneDurSec);
   const prevActionElapsedSec = Math.max(0, (pct - prevStartPct) * sceneDurSec);
+  const gestureElapsedSec = Math.max(0, (pct - gestureStartPct) * sceneDurSec);
 
   // Point-A-to-Point-B locomotion: explicit `moveTo` shorthand OR automatic accelerated travel for every moving action.
   const hasWaypoints = Boolean(waypoints && waypoints.length > 0);
@@ -1459,7 +1499,7 @@ function evaluateActor3dCore(
     ...(gait < 1 ? { gait } : {}),
     ...(jumpPhase > 0 ? { jumpPhase } : {}),
     ...(jumpCrouch > 0 ? { jumpCrouch } : {}),
-    facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, headBlend, bodyBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt, mounted: Boolean(spec.mount),
+    facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, gesture, prevGesture, gestureT, gestureElapsedSec, headBlend, bodyBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt, mounted: Boolean(spec.mount),
   };
 }
 
@@ -1966,6 +2006,24 @@ function postureForAction(
   const story = storyPose(action, actionElapsedSec, d, weaponRight);
   if (story) return { ...story, story };
 
+  if (isGestureKind(action)) {
+    const g = evaluateGestureOverlay(action, {
+      tSec,
+      elapsedSec: actionElapsedSec,
+      reachDir: d,
+      energy: gScale,
+    });
+    return {
+      bodyOffsetY: g.bodyOffsetY ?? 0,
+      torsoTiltZ: g.torsoTiltZ ?? 0,
+      armL: g.armL ?? (-0.14 - strideSwing * 0.4 + habit.handAdjustL),
+      elbowL: g.elbowL ?? 0.22,
+      armR: g.armR ?? (0.14 + strideSwing * 0.4 + habit.handAdjustR),
+      elbowR: g.elbowR ?? -0.22,
+      headTilt: g.headTilt ?? 0,
+    };
+  }
+
   switch (action) {
     case "pointing":
     case "point_object":
@@ -2069,8 +2127,6 @@ function postureForAction(
     case "shocked":
     case "gasp":
       return { bodyOffsetY: 0.02, torsoTiltZ: 0.07, armL: -1.1 - sway, elbowL: -1.25, armR: 1.1 + sway, elbowR: 1.25, headTilt: 0.06 };
-    case "shrug":
-      return { bodyOffsetY: 0, torsoTiltZ: 0.02, armL: -0.65 - sway, elbowL: -0.95, armR: 0.65 + sway, elbowR: 0.95, headTilt: 0.11 };
     case "facepalm":
       return { bodyOffsetY: -0.04, torsoTiltZ: -0.05, armL: -0.18, elbowL: 0.25, armR: 1.05, elbowR: 1.85, headTilt: -0.15 };
     case "arms_crossed":
@@ -2176,13 +2232,6 @@ function postureForAction(
         elbowR: 0.55,
         headTilt: 0.06,
       };
-    }
-    case "nod": {
-      const n = Math.sin(tSec * 3.4);
-      return { bodyOffsetY: -Math.max(0, n) * 0.015, torsoTiltZ: 0.015 * n, armL: -0.14, elbowL: 0.24, armR: 0.18, elbowR: -0.24, headTilt: 0.09 * n };
-    }
-    case "head_shake": {
-      return { bodyOffsetY: 0, torsoTiltZ: -0.02, armL: -0.35, elbowL: 0.65, armR: 0.42, elbowR: 0.45, headTilt: Math.sin(tSec * 4.2) * 0.04 };
     }
     case "write": {
       const scribble = Math.sin(tSec * 6.4) * 0.12;
@@ -3166,34 +3215,6 @@ function postureForAction(
         headTilt: 0.05 * lift,
       };
     }
-    case "thumbs_up": {
-      // Confident approval: smooth lift to chest-level horizontal extension so the upward thumb silhouette pops, plus a friendly nod.
-      const pop = smoothstep(clamp01(actionElapsedSec / 0.24));
-      const nod = Math.sin(pTime * 3.2) * 0.045;
-      return {
-        bodyOffsetY: 0.015 * pop + Math.abs(nod) * 0.12,
-        torsoTiltZ: 0.04 * d * pop + sway * 0.25,
-        armL: -0.58,
-        elbowL: -1.12,
-        armR: 0.28 + pop * 0.44,
-        elbowR: 0.25 + pop * 0.60,
-        headTilt: -0.04 * pop + nod,
-      };
-    }
-    case "thumbs_down": {
-      // Roman-emperor / verdict gesture: brief dramatic poise (0..0.24s) -> decisive downward arm extension + stern head tilt.
-      const verdict = smoothstep(clamp01((actionElapsedSec - 0.2) / 0.22));
-      const settle = actionElapsedSec > 0.42 ? Math.sin((actionElapsedSec - 0.42) * 10) * Math.exp(-(actionElapsedSec - 0.42) * 5) * 0.04 : 0;
-      return {
-        bodyOffsetY: -0.025 * verdict,
-        torsoTiltZ: (-0.06 * verdict + settle) * d,
-        armL: -0.52,
-        elbowL: -1.05,
-        armR: 0.52 + verdict * 0.42 + settle,
-        elbowR: 0.58 + verdict * 0.05 - settle * 0.5,
-        headTilt: (0.06 * verdict - settle) * d,
-      };
-    }
     // ── Edutainment Comedy & Retention Beats ─────────────────────────────────
     case "double_take": {
       // Classic twist beat: calm glance (0..0.32s) -> sharp snap-back jolt (0.32..0.52s) -> wide-eyed hold.
@@ -3734,8 +3755,11 @@ const PRECISION_ARM_ACTIONS = new Set<ActorAction>([
   "sit_type", "sit_write", "sit_read", "sit_shocked",
   "handshake", "cover_ears", "cover_eyes", "phone_call", "scroll_phone", "podium_speech", "gavel_bang", "take_photo",
   "binoculars", "telescope_look", "eavesdrop", "pour_flask", "read_map", "steer_wheel", "ride_mount",
-  "climb_ladder", "swim_stroke", "sit_raise_hand", "sit_sleep", "sleep_desk", "toast_drink", "thumbs_up", "thumbs_down", "count_money", "wipe_sweat",
+  "climb_ladder", "swim_stroke", "sit_raise_hand", "sit_sleep", "sleep_desk", "toast_drink", "count_money", "wipe_sweat",
   "beg_plead", "mic_drop", "faint", "big_laugh",
+  ...(Object.entries(GESTURE_REGISTRY)
+    .filter(([, def]) => "precision" in def && def.precision)
+    .map(([k]) => k) as ActorAction[]),
   ...(Object.keys(STORY_ACTIONS) as ActorAction[]),
 ]);
 
@@ -3770,6 +3794,36 @@ export function evaluateActorPose(
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
+  const evalActionGesture = (act: ActorAction, elapsed: number): GesturePoseOutput | undefined =>
+    isGestureKind(act) ? evaluateGestureOverlay(act, { tSec, elapsedSec: elapsed, reachDir, energy: em.gestureEnergy }) : undefined;
+  const agPrev = evalActionGesture(state.prevAction, prevElapsed);
+  const agCurr = evalActionGesture(state.action, state.actionElapsedSec);
+
+  const gRaw = state.gesture ?? "none";
+  const gPrev = state.prevGesture ?? "none";
+  const gBlend = smoothstep(state.gestureT ?? 1);
+  const gElapsed = state.gestureElapsedSec ?? tSec;
+  const evalOverlay = (g: CharacterGesture): GesturePoseOutput | undefined =>
+    g !== "none" && isGestureKind(g)
+      ? evaluateGestureOverlay(g, { tSec, elapsedSec: gElapsed, reachDir, energy: em.gestureEnergy })
+      : undefined;
+  const goPrev = evalOverlay(gPrev);
+  const goCurr = evalOverlay(gRaw);
+  const gMix = (fn: (o: GesturePoseOutput | undefined) => number): number => lerp(fn(goPrev), fn(goCurr), gBlend);
+  const activeGestureDef = gRaw !== "none" && isGestureKind(gRaw) ? getGestureDef(gRaw) : undefined;
+  const prevGestureDef = gPrev !== "none" && isGestureKind(gPrev) ? getGestureDef(gPrev) : undefined;
+  const hasOverlay = Boolean(activeGestureDef || prevGestureDef);
+  const armLWeight = hasOverlay
+    ? lerp(prevGestureDef?.layer === "two-arm" ? 1 : 0, activeGestureDef?.layer === "two-arm" ? 1 : 0, gBlend)
+    : 0;
+  const armRWeight = hasOverlay
+    ? lerp(
+        prevGestureDef && (prevGestureDef.layer === "one-arm" || prevGestureDef.layer === "two-arm") ? 1 : 0,
+        activeGestureDef && (activeGestureDef.layer === "one-arm" || activeGestureDef.layer === "two-arm") ? 1 : 0,
+        gBlend,
+      )
+    : 0;
+
   const isDancing = state.action === "dance";
   const isUpright = state.action !== "carried" && state.action !== "lying" && state.action !== "sleeping" && state.action !== "collapse" && state.action !== "faceplant" && state.expression !== "dead";
   const emotionBounce = isUpright && !isDancing && em.bounceAmp > 0 ? Math.abs(Math.sin(pTime * em.bounceFreq)) * em.bounceAmp : 0;
@@ -3785,7 +3839,7 @@ export function evaluateActorPose(
   const turnDipY = isUpright && absTurn > 0.15 && absTurn < 0.8
     ? -0.022 * Math.sin(((absTurn - 0.15) / 0.65) * Math.PI)
     : 0;
-  const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b) + emotionBounce + emphasisBodyPop + strideBobY + turnDipY;
+  const bodyOffsetY = lerp(pPrev.bodyOffsetY, pCurr.bodyOffsetY, b) + emotionBounce + emphasisBodyPop + strideBobY + turnDipY + gMix(o => o?.bodyOffsetY ?? 0);
   // Natural grounded weight-shift & athletic forward lean matching travel direction (left or right).
   const sprintLean = state.moveMode === "sprint" ? -0.16 * travelDir : 0;
   const swimLean = state.moveMode === "swim" ? (-0.36 + Math.sin(state.stridePhase) * 0.05) * travelDir : 0;
@@ -3795,13 +3849,25 @@ export function evaluateActorPose(
   const scareTremor = isUpright && !isDancing && em.tremorAmp > 0 ? Math.sin(tSec * 25.5) * em.tremorAmp : 0;
   const emotionTorsoLean = isUpright && state.moveMode !== "sprint" && state.moveMode !== "swim" ? em.torsoLean * reachDir : 0;
   const socialLean = isUpright && social ? social.reactiveLean : 0;
-  const torsoTiltZ = lerp(pPrev.torsoTiltZ, pCurr.torsoTiltZ, b) + walkRock + sprintLean + swimLean + emotionTorsoLean + socialLean + rageVib;
+  const torsoTiltZ = lerp(pPrev.torsoTiltZ, pCurr.torsoTiltZ, b) + walkRock + sprintLean + swimLean + emotionTorsoLean + socialLean + rageVib + gMix(o => o?.torsoTiltZ ?? 0);
 
   const transitionArc = b > 0.02 && b < 0.98 ? Math.sin(clamp01(b) * Math.PI) : 0;
   let armLRot = lerp(pPrev.armL, pCurr.armL, b);
   let elbowLRot = lerp(pPrev.elbowL, pCurr.elbowL, b) + Math.max(-0.14, Math.min(0.14, (pCurr.armL - pPrev.armL) * 0.22 * transitionArc));
   let armRRot = lerp(pPrev.armR, pCurr.armR, b);
   let elbowRRot = lerp(pPrev.elbowR, pCurr.elbowR, b) + Math.max(-0.14, Math.min(0.14, (pCurr.armR - pPrev.armR) * 0.22 * transitionArc));
+  if (armLWeight > 0) {
+    const gArmL = gMix(o => o?.armL ?? armLRot);
+    const gElbowL = gMix(o => o?.elbowL ?? elbowLRot);
+    armLRot = lerp(armLRot, gArmL, armLWeight);
+    elbowLRot = lerp(elbowLRot, gElbowL, armLWeight);
+  }
+  if (armRWeight > 0) {
+    const gArmR = gMix(o => o?.armR ?? armRRot);
+    const gElbowR = gMix(o => o?.elbowR ?? elbowRRot);
+    armRRot = lerp(armRRot, gArmR, armRWeight);
+    elbowRRot = lerp(elbowRRot, gElbowR, armRWeight);
+  }
 
   // Prop-aware natural arm & elbow posture on neutral/relaxed/presenting/walking actions
   // (never overrides explicit combat/gesture actions like sword_swing, slam_desk, clap, shrug, or hand_over).
@@ -4222,8 +4288,9 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     }
   }
 
-  const headShakeX = state.action === "head_shake"
-    ? Math.sin(tSec * 5.2) * 0.055
+  const gestureHeadShakeX = lerp(agPrev?.headShakeX ?? 0, agCurr?.headShakeX ?? 0, hb) + gMix(o => o?.headShakeX ?? 0);
+  const headShakeX = gestureHeadShakeX !== 0
+    ? gestureHeadShakeX
     : state.action === "shake_panic"
       ? Math.sin(tSec * 44) * 0.045
       : state.action === "double_take"
@@ -4234,6 +4301,9 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
             ? Math.sin(tSec * 1.7) * 0.022
             : 0;
   const actionHeadTilt = lerp(pPrev.headTilt, pCurr.headTilt, hb);
+  const facePitchY = Math.max(-0.045, Math.min(0.045, lerp(agPrev?.facePitchY ?? 0, agCurr?.facePitchY ?? 0, hb) + gMix(o => o?.facePitchY ?? 0)));
+  const faceYawX = Math.max(-0.055, Math.min(0.055, lerp(agPrev?.faceYawX ?? 0, agCurr?.faceYawX ?? 0, hb) + gMix(o => o?.faceYawX ?? 0)));
+  const actionHeadDy = lerp(agPrev?.headDy ?? 0, agCurr?.headDy ?? 0, hb) + gMix(o => o?.headDy ?? 0);
   const lineOfAction = lerp(LINE_OF_ACTION[state.prevAction] ?? 0, LINE_OF_ACTION[state.action] ?? 0, b);
 
   // Subtle organic breathing (seeded per character & scaled by emotion) and aperiodic head micro-motion.
@@ -4259,6 +4329,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     (isUpright ? em.headDroop : 0) +
     listenerNod +
     socialNod +
+    gMix(o => o?.headTilt ?? 0) +
     0.06 * Math.sin(Math.PI * state.actionT) +
     (isLaughing ? Math.sin(pTime * 9.5) * 0.04 : 0);
 
@@ -4383,7 +4454,13 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     b,
   );
   const socialShoulder = isUpright && social ? social.reactiveFlinch * 0.028 : 0;
-  const shoulderLift = baseShoulderLift + (isUpright ? em.shoulderDelta : 0) + socialShoulder + propShoulderDrop;
+  const shoulderLift =
+    baseShoulderLift +
+    lerp(agPrev?.shoulderLift ?? 0, agCurr?.shoulderLift ?? 0, b) +
+    gMix(o => o?.shoulderLift ?? 0) +
+    (isUpright ? em.shoulderDelta : 0) +
+    socialShoulder +
+    propShoulderDrop;
 
   // Whole-rig squash-and-stretch disabled so character proportions (head, face, limbs) stay solid.
   // Replaced with C^1-smooth grounded knee-bend/hip-dip anticipation (#1) and overlapping shoulder/torso/head pop (#2).
@@ -4508,7 +4585,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const finalShoulderLift = Math.max(-0.06, Math.min(0.11, shoulderLift + clampedPop * 0.034));
   const finalTorsoTiltZ = torsoTiltZ + clampedPop * 0.03 * reachDir;
   const finalHeadTiltZ = headTiltZ + clampedHeadPop * 0.036 * reachDir;
-  const finalHeadDy = extra(s => s.headDy) + Math.max(0, clampedHeadPop) * 0.014;
+  const finalHeadDy = extra(s => s.headDy) + actionHeadDy + Math.max(0, clampedHeadPop) * 0.014;
 
   // Overlapping action / 3-frame (~0.1 s) delayed follow-through lag for hair, headwear, capes, and held props.
   const lagDt = 0.1;
@@ -4554,13 +4631,38 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const effectiveTurn = Math.max(-1, Math.min(1, state.turn + danceTurnOffset));
 
   const hands = storyHands(state.action, reachDir, weaponRight);
-  const rightShape = (action: ActorAction): HandShape =>
-    storyHands(action, reachDir, weaponRight)?.right ??
-    (action === "thumbs_up" || action === "thumbs_down" ? action : HAND_POINT.has(action) ? "point" : HAND_OPEN.has(action) ? "open" : "fist");
-  // Fingers on their way from the last action's hand shapes.
-  const step = state.prevAction === state.action ? HAND_STEPS : handStep(state.actionElapsedSec);
-  const handsFrom = step < HAND_STEPS
-    ? { left: evaluateHandState(state.prevAction, "left", 0, storyHands(state.prevAction, reachDir, weaponRight)?.left).shape, right: rightShape(state.prevAction), step }
+  const handShapeFor = (action: ActorAction, gesture: CharacterGesture, side: "left" | "right"): HandShape => {
+    const gDef = gesture !== "none" && isGestureKind(gesture) ? getGestureDef(gesture) : undefined;
+    const gShape = side === "left" ? gDef?.handL : gDef?.handR;
+    if (gShape) return gShape;
+    const storyHand = side === "left"
+      ? storyHands(action, reachDir, weaponRight)?.left
+      : storyHands(action, reachDir, weaponRight)?.right;
+    if (storyHand) return storyHand;
+    if (isGestureKind(action)) {
+      const actDef = getGestureDef(action);
+      const actShape = side === "left" ? actDef.handL : actDef.handR;
+      if (actShape) return actShape;
+    }
+    if (side === "right") {
+      return HAND_POINT.has(action) ? "point" : HAND_OPEN.has(action) ? "open" : "fist";
+    }
+    return evaluateHandState(action, side, 0).shape;
+  };
+  const leftShapeCurr = handShapeFor(state.action, gRaw, "left");
+  const rightShapeCurr = handShapeFor(state.action, gRaw, "right");
+  const leftShapePrev = handShapeFor(state.prevAction, gPrev, "left");
+  const rightShapePrev = handShapeFor(state.prevAction, gPrev, "right");
+  const activeHandFacing = (side: "left" | "right"): HandFacing | undefined => {
+    const gDef = gRaw !== "none" && isGestureKind(gRaw) ? getGestureDef(gRaw) : undefined;
+    return side === "left" ? gDef?.handFacingL : gDef?.handFacingR;
+  };
+  // Fingers on their way from the last action or gesture's hand shapes.
+  const actStep = state.prevAction === state.action ? HAND_STEPS : handStep(state.actionElapsedSec);
+  const gestStep = gPrev === gRaw ? HAND_STEPS : handStep(gElapsed);
+  const step = Math.min(actStep, gestStep);
+  const handsFrom = step < HAND_STEPS && (leftShapePrev !== leftShapeCurr || rightShapePrev !== rightShapeCurr)
+    ? { left: leftShapePrev, right: rightShapePrev, step }
     : undefined;
 
   const wristLagL = Math.max(-0.18, Math.min(0.18, ((prevPosture.armL + prevPosture.elbowL) - (pCurr.armL + pCurr.elbowL)) * 0.24));
@@ -4605,6 +4707,8 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     elbowRRot,
     headTiltZ: finalHeadTiltZ,
     headShakeX,
+    facePitchY,
+    faceYawX,
     legLRot: finalLegLRot,
     kneeLRot: finalKneeLRot,
     legRRot: finalLegRRot,
@@ -4636,14 +4740,15 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     armInkMixL,
     armInkMixR,
     turn: effectiveTurn,
-    handR: rightShape(state.action),
+    handR: rightShapeCurr,
     ...(handsFrom ? { handsFrom } : {}),
-    handL: evaluateHandState(state.action, "left", torsoTiltZ + armLRot + elbowLRot, hands?.left),
+    handL: evaluateHandState(state.action, "left", torsoTiltZ + armLRot + elbowLRot, hands?.left ?? leftShapeCurr, activeHandFacing("left")),
     handRState: evaluateHandState(
       state.action,
       "right",
       torsoTiltZ + armRRot + elbowRRot,
-      rightShape(state.action),
+      rightShapeCurr,
+      activeHandFacing("right"),
     ),
   };
 }

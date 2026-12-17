@@ -83,6 +83,8 @@ function crowdMemberToCharacterSpec(
   facing: CharacterSpec["facing"],
   action: CharacterSpec["action"],
   expression: CharacterSpec["expression"],
+  castSkinTones?: string[],
+  castHairColors?: string[],
 ): CharacterSpec {
   const isArmed = wardrobe.gear !== "none";
   const upperStyle: NonNullable<NonNullable<CharacterSpec["appearance"]>["upperClothing"]>["style"] =
@@ -143,12 +145,18 @@ function crowdMemberToCharacterSpec(
   const hairStyleName: NonNullable<NonNullable<CharacterSpec["appearance"]>["hairStyle"]>["style"] =
     era === "ancient" ? "topknot" : traits.hairStyle === "bald" ? "bald" : "short";
 
-  const skinColor = spec.wardrobe?.skinTones?.length
-    ? spec.wardrobe.skinTones[idx % spec.wardrobe.skinTones.length]!
-    : traits.skinColor;
-  const hairColor = spec.wardrobe?.hairColors?.length
-    ? spec.wardrobe.hairColors[idx % spec.wardrobe.hairColors.length]!
-    : traits.hairColor;
+  const skinPool = spec.wardrobe?.skinTones?.length
+    ? spec.wardrobe.skinTones
+    : castSkinTones?.length
+      ? castSkinTones
+      : undefined;
+  const hairPool = spec.wardrobe?.hairColors?.length
+    ? spec.wardrobe.hairColors
+    : castHairColors?.length
+      ? castHairColors
+      : undefined;
+  const skinColor = skinPool ? skinPool[idx % skinPool.length]! : traits.skinColor;
+  const hairColor = hairPool ? hairPool[idx % hairPool.length]! : traits.hairColor;
 
   return {
     id: `crowd_${blockIdx}_${idx}`,
@@ -214,7 +222,9 @@ const Crowd2DBlock: React.FC<{
   era?: SceneEra;
   lighting?: Scene3dSpec["lighting"];
   decks?: DeckSupport[];
-}> = ({ blockIdx, spec, frame, durationFrames, fps, era, lighting, decks }) => {
+  castSkinTones?: string[];
+  castHairColors?: string[];
+}> = ({ blockIdx, spec, frame, durationFrames, fps, era, lighting, decks, castSkinTones, castHairColors }) => {
   const rows = spec.rows ?? 3;
   const cols = spec.cols ?? 6;
   const count = Math.min(Math.max(1, rows * cols), MAX_2D_CROWD_MEMBERS);
@@ -254,11 +264,13 @@ const Crowd2DBlock: React.FC<{
         facing,
         action,
         expression,
+        castSkinTones,
+        castHairColors,
       );
       out.push({ idx, lx, lz, charSpec });
     }
     return out;
-  }, [blockIdx, count, cols, spacing, spec, era, facing, action, expression]);
+  }, [blockIdx, count, cols, spacing, spec, era, facing, action, expression, castSkinTones, castHairColors]);
 
   return (
     <group>
@@ -303,7 +315,9 @@ export const Crowd3D: React.FC<{
   era?: SceneEra;
   lighting?: Scene3dSpec["lighting"];
   decks?: DeckSupport[];
-}> = ({ crowds, frame, durationFrames, fps, era, lighting, decks }) => (
+  castSkinTones?: string[];
+  castHairColors?: string[];
+}> = ({ crowds, frame, durationFrames, fps, era, lighting, decks, castSkinTones, castHairColors }) => (
   <>
     {crowds.map((c, i) => (
       <Crowd2DBlock
@@ -316,6 +330,8 @@ export const Crowd3D: React.FC<{
         {...(era ? { era } : {})}
         {...(lighting ? { lighting } : {})}
         {...(decks ? { decks } : {})}
+        {...(castSkinTones?.length ? { castSkinTones } : {})}
+        {...(castHairColors?.length ? { castHairColors } : {})}
       />
     ))}
   </>

@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
@@ -107,7 +107,22 @@ const FIST_ACTIONS = new Set([
   "telescope_look", "phone_call", "mic_drop",
 ]);
 
-type HandTexShape = "open" | "point" | "fist" | "clap" | "thumbs_up" | "thumbs_down" | "grip-back" | "grip-front" | "pinch-thumb" | "top-carry";
+type HandTexShape =
+  | "open"
+  | "point"
+  | "fist"
+  | "clap"
+  | "thumbs_up"
+  | "thumbs_down"
+  | "peace"
+  | "ok"
+  | "rock_on"
+  | "finger_gun"
+  | "pinch"
+  | "grip-back"
+  | "grip-front"
+  | "pinch-thumb"
+  | "top-carry";
 
 /**
  * Crisp bold-ink illustrated cartoon hand with distinct front (palm) and back (dorsum) art,
@@ -354,6 +369,70 @@ function cartoonHandTexture(
       drawCapsule(fX, 53, 32, 16, 0, color, 8.5);
       drawCapsule(fX, 69, 34, 16, 0, color, 8.5);
       drawCapsule(fX, 85, 30, 15, 0, color, 8.5);
+    } else if (isSide && shape === "peace") {
+      drawCapsule(72, 114, 21, 62, 0.12, color, 9.5);
+      drawCapsule(90, 112, 21, 58, -0.1, color, 9.5);
+      ctx.beginPath();
+      ctx.roundRect(52, 38, 56, 54, [24, 24, 22, 22]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
+      ctx.stroke();
+      drawWristBridge("side", 58);
+      drawCapsule(88, 86, 20, 26, -0.05, color, 9.5);
+      drawCapsule(56, 70, 20, 36, 0.3, color, 9.5);
+    } else if (isSide && shape === "ok") {
+      drawCapsule(94, 110, 20, 50, -0.08, color, 9.5);
+      drawCapsule(84, 106, 20, 48, -0.02, color, 9.5);
+      ctx.beginPath();
+      ctx.roundRect(52, 38, 56, 54, [24, 24, 22, 22]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
+      ctx.stroke();
+      drawWristBridge("side", 58);
+      drawCapsule(55, 86, 19, 36, 0.25, color, 9.5);
+      drawCapsule(64, 96, 19, 34, -0.35, color, 9.5);
+    } else if (isSide && shape === "rock_on") {
+      drawCapsule(66, 112, 21, 60, 0.08, color, 9.5);
+      drawCapsule(96, 106, 19, 46, -0.12, color, 9.5);
+      ctx.beginPath();
+      ctx.roundRect(52, 38, 56, 54, [24, 24, 22, 22]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
+      ctx.stroke();
+      drawWristBridge("side", 58);
+      drawCapsule(82, 86, 20, 26, 0, color, 9.5);
+      drawCapsule(56, 70, 20, 36, 0.28, color, 9.5);
+    } else if (isSide && shape === "finger_gun") {
+      drawCapsule(66, 114, 21, 64, 0.04, color, 9.5);
+      drawCapsule(82, 112, 20, 58, 0, color, 9.5);
+      ctx.beginPath();
+      ctx.roundRect(52, 38, 56, 54, [24, 24, 22, 22]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
+      ctx.stroke();
+      drawWristBridge("side", 58);
+      drawCapsule(94, 84, 19, 24, -0.08, color, 9.5);
+      drawCapsule(42, 62, 22, 46, 0.62, color, 9.5);
+    } else if (isSide && shape === "pinch") {
+      ctx.beginPath();
+      ctx.roundRect(52, 38, 56, 52, [24, 24, 22, 22]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = HAND_INK;
+      ctx.stroke();
+      drawWristBridge("side", 58);
+      drawCapsule(74, 98, 19, 40, -0.1, color, 9.5);
+      drawCapsule(88, 95, 19, 36, -0.04, color, 9.5);
+      drawCapsule(56, 92, 19, 36, 0.34, color, 9.5);
     } else if (isSide && shape === "fist") {
       // Side-profile closed fist: rounded dorsum on +X, curled front fingers on -X, wrapped forward thumb.
       ctx.beginPath();
@@ -529,6 +608,88 @@ function cartoonHandTexture(
         drawCapsule(116, 77, 18, 23, -0.1, color, 9.5);
         drawCapsule(45, 72, 21, 38, -0.52, color, 9.5);
       }
+    } else if (shape === "peace") {
+      if (isThreeQuarter) {
+        ctx.translate(80, 0);
+        ctx.scale(0.86, 1);
+        ctx.translate(-80, 0);
+      }
+      drawCapsule(58, 112, 22, 62, 0.18, color, 4.6);
+      drawCapsule(84, 114, 22, 64, -0.14, color, 4.6);
+      drawSculptedPalm(44, 38, 76, 54, !isBack);
+      ctx.beginPath();
+      ctx.roundRect(50, 62, 42, 28, 12);
+      ctx.fillStyle = color;
+      ctx.fill();
+      drawWristBridge("front", 58);
+      drawCapsule(95, 86, 20, 28, -0.05, color, 9.5);
+      drawCapsule(110, 81, 18, 24, -0.1, color, 9);
+      drawCapsule(56, 72, 22, 38, 1.32, color, 9.5);
+    } else if (shape === "ok") {
+      if (isThreeQuarter) {
+        ctx.translate(80, 0);
+        ctx.scale(0.86, 1);
+        ctx.translate(-80, 0);
+      }
+      drawCapsule(79, 112, 21, 52, 0.04, color, 4.6);
+      drawCapsule(97, 110, 21, 48, -0.08, color, 4.6);
+      drawCapsule(114, 100, 19, 38, -0.18, color, 4.6);
+      drawSculptedPalm(44, 38, 76, 56, !isBack);
+      ctx.beginPath();
+      ctx.roundRect(66, 62, 48, 30, 14);
+      ctx.fillStyle = color;
+      ctx.fill();
+      drawWristBridge("front", 58);
+      // Curved index & thumb forming the OK ring
+      drawCapsule(58, 86, 19, 34, 0.42, color, 9.5);
+      drawCapsule(46, 84, 19, 34, -0.38, color, 9.5);
+    } else if (shape === "rock_on") {
+      if (isThreeQuarter) {
+        ctx.translate(80, 0);
+        ctx.scale(0.86, 1);
+        ctx.translate(-80, 0);
+      }
+      drawCapsule(58, 112, 22, 60, 0.1, color, 4.6);
+      drawCapsule(112, 104, 19, 46, -0.16, color, 4.6);
+      drawSculptedPalm(44, 38, 76, 54, !isBack);
+      ctx.beginPath();
+      ctx.roundRect(50, 62, 64, 26, 12);
+      ctx.fillStyle = color;
+      ctx.fill();
+      drawWristBridge("front", 58);
+      drawCapsule(75, 86, 20, 28, 0, color, 9.5);
+      drawCapsule(92, 86, 20, 28, -0.04, color, 9.5);
+      drawCapsule(56, 70, 22, 40, 1.35, color, 9.5);
+    } else if (shape === "finger_gun") {
+      if (isThreeQuarter) {
+        ctx.translate(80, 0);
+        ctx.scale(0.86, 1);
+        ctx.translate(-80, 0);
+      }
+      drawCapsule(62, 114, 23, 66, 0.04, color, 4.6);
+      drawCapsule(80, 112, 21, 60, 0.02, color, 4.6);
+      drawSculptedPalm(44, 38, 76, 54, !isBack);
+      ctx.beginPath();
+      ctx.roundRect(52, 62, 40, 26, 12);
+      ctx.fillStyle = color;
+      ctx.fill();
+      drawWristBridge("front", 58);
+      drawCapsule(95, 86, 20, 28, -0.05, color, 9.5);
+      drawCapsule(110, 81, 18, 24, -0.1, color, 9);
+      drawCapsule(36, 62, 22, 46, 0.62, color, 9.5);
+    } else if (shape === "pinch") {
+      if (isThreeQuarter) {
+        ctx.translate(80, 0);
+        ctx.scale(0.86, 1);
+        ctx.translate(-80, 0);
+      }
+      drawSculptedPalm(44, 38, 74, 54, !isBack);
+      drawWristBridge("front", 58);
+      drawCapsule(66, 98, 20, 42, -0.16, color, 9.5);
+      drawCapsule(80, 98, 20, 42, 0.05, color, 9.5);
+      drawCapsule(95, 92, 19, 34, 0.12, color, 9.5);
+      drawCapsule(108, 86, 18, 30, 0.15, color, 9.5);
+      drawCapsule(52, 92, 20, 38, 0.36, color, 9.5);
     } else if (shape === "thumbs_up" || shape === "thumbs_down") {
       const thumbDir = shape === "thumbs_up" ? 1 : -1;
       drawCapsule(80 + thumbDir * 44, 66, 54, 24, thumbDir * -0.14, color, 10);
@@ -2085,6 +2246,18 @@ export type Character2D3DProps = {
 };
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
+let silhouetteMaterial: THREE.MeshBasicMaterial | undefined;
+
+/** Repaints every part under `root` with one flat ink material and hides translucent overlays (blush, lid shade). */
+function paintSilhouette(root: THREE.Object3D) {
+  silhouetteMaterial ??= new THREE.MeshBasicMaterial({ color: INK, side: THREE.DoubleSide, toneMapped: false });
+  root.traverse(obj => {
+    if (!(obj instanceof THREE.Mesh) || obj.material === silhouetteMaterial) return;
+    if ((obj.material as THREE.Material).transparent) obj.visible = false;
+    else obj.material = silhouetteMaterial;
+  });
+}
+
 export const Character2D3D: React.FC<Character2D3DProps> = ({
   spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false, cloth,
 }) => {
@@ -2099,6 +2272,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const tSec = isDead ? 0 : frame / Math.max(1, fps);
   const keyId = actorId ?? spec.id ?? spec.role;
   const ap = spec.appearance;
+  const rigRef = useRef<THREE.Group>(null);
+  // Runs after every commit so parts that mount mid-scene are repainted too.
+  useLayoutEffect(() => {
+    if (ap?.silhouette && rigRef.current) paintSilhouette(rigRef.current);
+  });
   const weaponLeft = ap?.weaponHand === "left" && Boolean(ap?.weaponOrProp && ap.weaponOrProp.style !== "none");
   const rightPropStyle = !weaponLeft && ap?.weaponOrProp && ap.weaponOrProp.style !== "none" ? ap.weaponOrProp.style : spec.prop;
   const leftPropStyle = weaponLeft ? ap!.weaponOrProp!.style : ap?.offhand?.style;
@@ -2517,7 +2695,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       )}
 
       {/* Y-axis billboarded 2D articulated rig — supports upright, seated_slumped, carried, and lying physical poses */}
-      <group position={[pose.hipShiftX, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[rigScaleX * body.size, rigScaleY * body.size, body.size]}>
+      <group ref={rigRef} position={[pose.hipShiftX, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[rigScaleX * body.size, rigScaleY * body.size, body.size]}>
         <StoryGroundProps2D state={state} dir={reachDir} frame={frame} fps={fps} />
         <group position={[innerPosX, innerPosY, 0]} rotation={[0, 0, innerRotZ]}>
         {/* Legs — foreshortened legs when seated or kneeling front/back, or articulated HoseLimb legs when standing/side-kneeling */}
@@ -2973,13 +3151,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             ) : (
               <CartoonHand2D
                 shape={
-                  pose.handR === "point" || pose.handR === "thumbs_up" || pose.handR === "thumbs_down"
-                    ? pose.handR
-                    : !hideHeldProp && ((ap?.weaponOrProp && ap.weaponOrProp.style !== "none") || (spec.prop && spec.prop !== "none"))
-                      ? "fist"
-                      : useClapHands
-                        ? "clap"
-                        : pose.handRState.shape
+                  !hideHeldProp && ((ap?.weaponOrProp && ap.weaponOrProp.style !== "none") || (spec.prop && spec.prop !== "none"))
+                    ? "fist"
+                    : useClapHands
+                      ? "clap"
+                      : pose.handRState.shape
                 }
                 color={rightHandColor}
                 side="right"
@@ -3329,7 +3505,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             </group>
 
             {!hp.isBack && (
-            <group position={[faceShift, faceShiftY, 0]}>
+            <group position={[faceShift + pose.faceYawX * (hp.isSide || profile.isBack ? 0 : hp.isThreeQuarter ? 0.6 : 1), faceShiftY + pose.facePitchY, 0]}>
             {/* 16-way monkey heart/widow's-peak face mask (strictly centered in faceShift space behind eyes/nose/mouth) */}
             {isMonkey && monkey16 && monkey16.showFaceMask && (
               <group position={[monkey16.maskOffsetX, 0, 0.008]} scale={[monkey16.maskScaleX, 1, 1]}>
@@ -3388,13 +3564,19 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               const restLidFrac = Math.max(0, Math.min(0.48, baseLidFrac + lidBonus));
               const lidFrac = Math.max(restLidFrac, blinkAmt);
               const lidH = sclH * lidFrac;
+              const scleraTopFrac = eyeShape === "hooded" ? 0.39 : eyeShape === "wide" ? 0.54 : 0.49;
+              const lidBottomY = sclH * (scleraTopFrac + 0.05) - lidH;
+              const showUpperLid = blink || (lidH > 0.01 && lidBottomY < sclH * scleraTopFrac);
+              const lidMaskH = Math.max(0.02, sclH * 0.72 - lidBottomY);
               const irisColor = isMonkey ? "#E9A825" : "#3B2F2F";
               const irisHighlight = isMonkey ? "#FDE68A" : "#6B564E";
               return (
                 <group key={rawEx} position={[ex, 0.46, 0.018]} scale={[eyePerspectiveX, 1, 1]}>
                   <Shape2DPart shape={scleraShape} color="#FFFFFF" outlineScale={[1.15, 1.15]} castShadow={false} />
-                  {/* Soft upper-lid shadow across the top of the sclera */}
-                  <Flat2DPart w={sclW * 0.86} h={sclH * 0.2} r={0.012} color="#D8DEE9" outline={false} castShadow={false} position={[0, sclH * 0.3, 0.002]} />
+                  {/* Subtle inset upper-sclera shading (kept strictly inside curved eye contour) */}
+                  {!showUpperLid && (
+                    <Flat2DPart w={sclW * 0.52} h={sclH * 0.12} r={0.01} color="#D8DEE9" outline={false} castShadow={false} position={[0, sclH * 0.16, 0.002]} />
+                  )}
                   {!blink && (
                     <>
                       {/* Subtle iris ring + lower iris highlight crescent + dark inner pupil */}
@@ -3403,8 +3585,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                       <Flat2DPart w={pupW * 0.84} h={pupH * 0.84} r={Math.min(pupW, pupH) * 0.42} color={INK} outline={false} castShadow={false} position={[g.x + tremorX, g.y + tremorY, 0.0045]} />
                     </>
                   )}
-                  {/* Tapered curved upper lash line */}
-                  {!blink && (
+                  {/* Tapered curved upper lash line (only when flat upper eyelid is not overriding the top edge) */}
+                  {!blink && !showUpperLid && (
                     <Shape2DPart shape={upperLashShape} color={INK} outline={false} castShadow={false} position={[0, 0.004, 0.009]} />
                   )}
                   {!blink && pose.eyeHeight >= 0.08 && (
@@ -3436,13 +3618,13 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                       </>
                     );
                   })()}
-                  {lidH > 0.01 && (
+                  {showUpperLid && (
                     <>
-                      <Flat2DPart w={sclW + 0.012} h={lidH} r={0.015} color={faceSkin} outline={false} castShadow={false} position={[0, sclH / 2 - lidH / 2 + 0.008, 0.01]} />
-                      <Flat2DPart w={sclW + 0.01} h={0.012} r={0.006} color={INK} outline={false} castShadow={false} position={[0, sclH / 2 - lidH + 0.005, 0.012]} />
+                      <Flat2DPart w={sclW * 1.24} h={lidMaskH} r={0.01} color={faceSkin} outline={false} castShadow={false} position={[0, lidBottomY + lidMaskH / 2, 0.01]} />
+                      <Flat2DPart w={sclW * 1.06} h={0.014} r={0.007} color={INK} outline={false} castShadow={false} position={[0, lidBottomY, 0.012]} />
                       {/* Anatomical upper-eyelid fold crease */}
                       {!blink && (
-                        <Shape2DPart shape={EYELID_CREASE} color={shadeHex(faceSkin, 0.74)} outline={false} castShadow={false} position={[0, sclH / 2 - lidH * 0.35 + 0.024, 0.013]} />
+                        <Shape2DPart shape={EYELID_CREASE} color={shadeHex(faceSkin, 0.74)} outline={false} castShadow={false} position={[0, lidBottomY + sclH * 0.28, 0.013]} />
                       )}
                     </>
                   )}

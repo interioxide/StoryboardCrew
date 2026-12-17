@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
 import { CTA_KINDS, ON_SCREEN_KINDS } from "./markup.js";
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a hex color like #1D1D1F");
@@ -15,15 +16,18 @@ export const ActorExpressionSchema = z.enum([
   "grin",
 ]);
 
+export const CharacterGestureSchema = z.enum(["none", ...GESTURE_KINDS]);
+export type CharacterGesture = z.infer<typeof CharacterGestureSchema>;
+
 export const ActorActionSchema = z.enum([
   "standing", "pointing", "presenting", "celebrating", "thinking", "holding",
   "running", "pulling", "falling", "shocked",
-  "present", "point_object", "point_viewer", "point_up", "count_fingers", "shrug",
+  "present", "point_object", "point_viewer", "point_up", "count_fingers",
   "facepalm", "think_chin", "whisper", "gasp", "arms_crossed", "lean",
   "hold_prop", "run_panic", "celebrate", "sneak", "collapse", "peek_from_edge",
   "hand_over", "slam_desk", "arrest",
   "sign_law", "oath", "inspect", "bribe_accept", "protest",
-  "nod", "head_shake", "write", "read", "salute", "carry", "row", "pray", "sigh",
+  "write", "read", "salute", "carry", "row", "pray", "sigh",
   "seated_slumped", "carried", "lying",
   "sword_swing", "aim_weapon", "block_shield", "charge", "throw",
   /** Cavalry & archery battle actions. */
@@ -49,7 +53,7 @@ export const ActorActionSchema = z.enum([
   /** Travel, labor & exploration actions. */
   "steer_wheel", "ride_mount", "ride_moto", "march", "dig_shovel", "climb_ladder", "swim_stroke",
   /** Social toast, approval/verdict, comedy & high-retention reaction actions. */
-  "toast_drink", "thumbs_up", "thumbs_down", "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
+  "toast_drink", "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
   /** Belly-holding, head-back roar that doubles over into knee slaps; laughing face built in. */
   "big_laugh",
   /** Story actions: key-pose acting in remotion/lib/storyActions.ts. */
@@ -59,6 +63,8 @@ export const ActorActionSchema = z.enum([
   "hide_under", "cough_sick", "shiver_cold", "limp", "yawn_stretch", "wake_startled", "selfie", "livestream",
   "check_watch", "cast_vote", "sit_laugh", "sit_eat", "sit_weep",
   "take_hit", "offer_hand",
+  /** Registered modular body & head gestures (from remotion/lib/gestures.ts). */
+  ...GESTURE_KINDS,
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -102,6 +108,7 @@ export const ActorReactionBeatSchema = z.object({
   /** Or: 0-based index of the narration word (tags excluded) the reaction lands on; resolved to atPct at plan time. */
   atWord: z.number().int().min(0).optional(),
   action: ActorActionSchema.optional(),
+  gesture: CharacterGestureSchema.optional(),
   expression: ActorExpressionSchema.optional(),
   /** Face effect that appears from this beat on. */
   fx: CharacterFxSchema.optional(),
@@ -203,6 +210,8 @@ export const CharacterCustomAccentSchema = z.object({
  * historical, modern, or futuristic era/culture can be illustrated via JSON alone.
  */
 export const CharacterAppearanceSchema = z.object({
+  /** Draw the whole figure as one flat ink shape, hiding face and clothing detail (for people whose looks are unknown). */
+  silhouette: z.boolean().optional(),
   hairStyle: z.object({
     style: z.enum([
       "short", "long", "topknot", "braid", "curly", "bob", "slick",
@@ -343,6 +352,8 @@ export const CharacterSpecSchema = z.object({
   label: z.string().max(28).optional(),
   expression: ActorExpressionSchema.default("neutral"),
   action: ActorActionSchema.default("standing"),
+  /** Optional composable gesture overlay layered onto standing, seated, or walking postures. */
+  gesture: CharacterGestureSchema.optional(),
   headAngle: z.enum(["head_front", "head_34L", "head_34R"]).default("head_front").optional(),
   fx: CharacterFxSchema.optional(),
   /** Body build; unset = average with small per-character jitter so extras are never clones. "child" shrinks the whole figure (about 2/3 adult height) with a larger head. */
@@ -1477,6 +1488,7 @@ export const GroupReactionSchema = z.object({
   /** "extras" = everyone except speaking characters; "all" = every character in the scene. */
   who: z.enum(["extras", "all"]).default("extras"),
   action: ActorActionSchema.optional(),
+  gesture: CharacterGestureSchema.optional(),
   expression: ActorExpressionSchema.optional(),
   fx: CharacterFxSchema.optional(),
   lookAt: LookAtSchema.optional(),

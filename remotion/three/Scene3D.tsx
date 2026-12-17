@@ -413,9 +413,31 @@ export const Scene3D: React.FC<Scene3DProps> = ({
         )}
         {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} modelCatalog={modelCatalog} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
-        {scene3d.crowd && scene3d.crowd.length > 0 && (
-          <Crowd3D crowds={scene3d.crowd} frame={worldFrame} durationFrames={durationFrames} fps={fps} era={scene3d.era} lighting={scene3d.lighting} decks={worldZonesFor(scene3d).decks} />
-        )}
+        {scene3d.crowd && scene3d.crowd.length > 0 && (() => {
+          const castSkinTones = Array.from(new Set(
+            characters
+              .map(c => c.appearance?.facialFeatures?.skinTone ?? c.palette?.skin)
+              .filter((v): v is string => typeof v === "string" && v.length > 0),
+          ));
+          const castHairColors = Array.from(new Set(
+            characters
+              .map(c => c.appearance?.hairStyle?.color ?? c.palette?.hair)
+              .filter((v): v is string => typeof v === "string" && v.length > 0),
+          ));
+          return (
+            <Crowd3D
+              crowds={scene3d.crowd}
+              frame={worldFrame}
+              durationFrames={durationFrames}
+              fps={fps}
+              era={scene3d.era}
+              lighting={scene3d.lighting}
+              decks={worldZonesFor(scene3d).decks}
+              castSkinTones={castSkinTones}
+              castHairColors={castHairColors}
+            />
+          );
+        })()}
         {(() => {
           const autoJumpDust = collectJumpDustVfx(characters, scene3d.ground?.color);
           const allVfx = autoJumpDust.length > 0 ? [...(scene3d.vfx ?? []), ...autoJumpDust] : (scene3d.vfx ?? []);

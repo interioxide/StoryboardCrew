@@ -1300,6 +1300,13 @@ export function sceneWarnings(
           }
         }
       }
+      // Crowd regional skin-tone guardrail: warn when crowd blocks omit wardrobe.skinTones
+      for (let ci = 0; ci < (sc.crowd ?? []).length; ci++) {
+        const cr = sc.crowd![ci]!;
+        if (!cr.wardrobe?.skinTones?.length) {
+          out.push(`scene ${s.id}: crowd[${ci}] omits wardrobe.skinTones — set regional skinTones (and hairColors) matching the cast so crowd extras match the story's setting`);
+        }
+      }
       // Advisory real-world placement warnings (blocking habitat errors run in checkScriptJson)
       out.push(...validateWorldPlacement(s.id, sc, chars).warnings);
     }
