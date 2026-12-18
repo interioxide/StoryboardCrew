@@ -24,6 +24,7 @@ import { getPaintingTexture } from "./paintingTex";
 import { getScreenTexture } from "./screenTextures";
 import { Shoe3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
+import { Starfruit3D } from "./Starfruit3D";
 import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
 import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
 import { SmallObjects3D } from "./SmallObjects3D";
@@ -879,6 +880,10 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
       {part.shape === "drum" && (
         <Drum3D size={[w, h, d]} color={anim.color} />
+      )}
+
+      {part.shape === "starfruit" && (
+        <Starfruit3D size={[w, h, d]} />
       )}
 
       {part.shape === "grain-stalk" && (

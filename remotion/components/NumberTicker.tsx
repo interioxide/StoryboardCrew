@@ -137,10 +137,10 @@ export const NumberTickerLayer: React.FC<{ scene: ScenePlan; plan: RenderPlan }>
                 paintOrder: "stroke fill",
                 display: "inline-flex",
                 alignItems: "baseline",
-                whiteSpace: "nowrap",
+                whiteSpace: "pre",
               }}
             >
-              {ticker.prefix && <span>{ticker.prefix}</span>}
+              {ticker.prefix && <span style={{ whiteSpace: "pre" }}>{ticker.prefix}</span>}
               {ev.parts.map((part, pi) =>
                 part.kind === "digit" ? (
                   <DigitColumn key={`d-${part.place}-${pi}`} part={part} />
@@ -150,7 +150,7 @@ export const NumberTickerLayer: React.FC<{ scene: ScenePlan; plan: RenderPlan }>
                   </span>
                 ),
               )}
-              {ticker.suffix && <span>{ticker.suffix}</span>}
+              {ticker.suffix && <span style={{ whiteSpace: "pre" }}>{ticker.suffix}</span>}
             </div>
           </div>
         );

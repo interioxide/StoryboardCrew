@@ -584,7 +584,7 @@ export const LIGHTING_MOODS = [
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "boat-hull", "portal-doors", "coin", "seal", "screen", "painting", "talisman", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
+  "torus", "prism", "extrude-path", "lathe", "tube", "boat-hull", "portal-doors", "coin", "seal", "screen", "painting", "talisman", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton", "starfruit",
   ...SMALL_OBJECT_SHAPES,
 ] as const;
 
