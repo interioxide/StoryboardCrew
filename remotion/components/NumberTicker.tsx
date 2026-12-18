@@ -5,7 +5,7 @@ import { evaluateNumberTicker, type TickerPart } from "../lib/numberTicker";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { CAPTION_FONT, layoutOf } from "../theme";
 
-const DIGIT_MASK = "linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%)";
+const DIGIT_MASK = "linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%)";
 const CELL_H_EM = 1.15;
 
 const DigitColumn: React.FC<{ part: Extract<TickerPart, { kind: "digit" }> }> = ({ part }) => {
@@ -13,6 +13,7 @@ const DigitColumn: React.FC<{ part: Extract<TickerPart, { kind: "digit" }> }> = 
   const topDigit = direction === 1 ? digit : nextDigit;
   const bottomDigit = direction === 1 ? nextDigit : digit;
   const shiftEm = direction === 1 ? -fraction * CELL_H_EM : -(1 - fraction) * CELL_H_EM;
+  const isRolling = fraction > 0.001 && fraction < 0.999;
 
   return (
     <span
@@ -21,9 +22,8 @@ const DigitColumn: React.FC<{ part: Extract<TickerPart, { kind: "digit" }> }> = 
         height: `${CELL_H_EM}em`,
         lineHeight: `${CELL_H_EM}em`,
         overflow: "hidden",
-        verticalAlign: "bottom",
-        maskImage: DIGIT_MASK,
-        WebkitMaskImage: DIGIT_MASK,
+        maskImage: isRolling ? DIGIT_MASK : undefined,
+        WebkitMaskImage: isRolling ? DIGIT_MASK : undefined,
       }}
     >
       <span
@@ -136,21 +136,32 @@ export const NumberTickerLayer: React.FC<{ scene: ScenePlan; plan: RenderPlan }>
                 WebkitTextStroke: `${Math.max(3, Math.round(5 * s))}px ${strokeCol}`,
                 paintOrder: "stroke fill",
                 display: "inline-flex",
-                alignItems: "baseline",
+                alignItems: "center",
                 whiteSpace: "pre",
               }}
             >
-              {ticker.prefix && <span style={{ whiteSpace: "pre" }}>{ticker.prefix}</span>}
+              {ticker.prefix && (
+                <span style={{ display: "inline-block", height: `${CELL_H_EM}em`, lineHeight: `${CELL_H_EM}em`, whiteSpace: "pre" }}>
+                  {ticker.prefix}
+                </span>
+              )}
               {ev.parts.map((part, pi) =>
                 part.kind === "digit" ? (
-                  <DigitColumn key={`d-${part.place}-${pi}`} part={part} />
+                  <DigitColumn key={`d-${part.place}`} part={part} />
                 ) : (
-                  <span key={`s-${pi}`} style={{ height: `${CELL_H_EM}em`, lineHeight: `${CELL_H_EM}em` }}>
+                  <span
+                    key={`s-${part.kind}-${pi}`}
+                    style={{ display: "inline-block", height: `${CELL_H_EM}em`, lineHeight: `${CELL_H_EM}em` }}
+                  >
                     {part.char}
                   </span>
                 ),
               )}
-              {ticker.suffix && <span style={{ whiteSpace: "pre" }}>{ticker.suffix}</span>}
+              {ticker.suffix && (
+                <span style={{ display: "inline-block", height: `${CELL_H_EM}em`, lineHeight: `${CELL_H_EM}em`, whiteSpace: "pre" }}>
+                  {ticker.suffix}
+                </span>
+              )}
             </div>
           </div>
         );

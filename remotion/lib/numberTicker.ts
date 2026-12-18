@@ -90,6 +90,49 @@ export function formatNumberParts(value: number, decimals: number): FormattedNum
 
 const clamp01 = (v: number) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
 
+function evaluateColumnRoll(
+  fromAbsSteps: number,
+  targetAbsSteps: number,
+  localProgress: number,
+): { digit: number; nextDigit: number; fraction: number; direction: 1 | -1 } {
+  const stepDelta = targetAbsSteps - fromAbsSteps;
+  if (stepDelta === 0) {
+    const d = ((fromAbsSteps % 10) + 10) % 10;
+    return { digit: d, nextDigit: d, fraction: 0, direction: 1 };
+  }
+
+  const rollDir: 1 | -1 = stepDelta > 0 ? 1 : -1;
+  const totalSteps = Math.abs(stepDelta);
+
+  let continuousRoll: number;
+  if (totalSteps <= MAX_ODOMETER_STEPS) {
+    continuousRoll = fromAbsSteps + stepDelta * localProgress;
+  } else {
+    const startDigit = ((fromAbsSteps % 10) + 10) % 10;
+    const targetDigit = ((targetAbsSteps % 10) + 10) % 10;
+    const signedWrapDelta =
+      rollDir === 1
+        ? (targetDigit - startDigit + 10) % 10
+        : (startDigit - targetDigit + 10) % 10;
+    const cappedSteps = 10 + signedWrapDelta;
+    continuousRoll = startDigit + rollDir * cappedSteps * localProgress;
+  }
+
+  if (rollDir === 1) {
+    const floorStep = Math.floor(continuousRoll);
+    const fraction = continuousRoll - floorStep;
+    const digit = ((floorStep % 10) + 10) % 10;
+    const nextDigit = (digit + 1) % 10;
+    return { digit, nextDigit, fraction, direction: 1 };
+  }
+
+  const ceilStep = Math.ceil(continuousRoll);
+  const fraction = ceilStep - continuousRoll;
+  const digit = ((ceilStep % 10) + 10) % 10;
+  const nextDigit = (digit + 9) % 10;
+  return { digit, nextDigit, fraction, direction: -1 };
+}
+
 /**
  * Evaluates a planned NumberTicker deterministically from the scene-local frame.
  * Returns per-digit rolling reel offsets with an anti-strobe cap for large deltas.
@@ -135,47 +178,31 @@ export function evaluateNumberTicker(
   const displayValue = progress <= 0 ? ticker.from : progress >= 1 ? ticker.value : currentValue;
   const tokens = formatNumberParts(displayValue, decimals);
   const delta = ticker.value - ticker.from;
-  const direction: 1 | -1 = delta >= 0 ? 1 : -1;
+  const crossesZero = ticker.from * ticker.value < 0;
+  const zeroProgress = crossesZero ? Math.abs(ticker.from) / Math.abs(delta) : 0;
 
   const parts: TickerPart[] = tokens.map(tok => {
     if (tok.kind !== "digit") return tok;
 
     if (progress <= 0 || progress >= 1 || Math.abs(delta) < 1e-9) {
       const d = Number(tok.char);
-      return { kind: "digit", place: tok.place, digit: d, nextDigit: d, fraction: 0, direction };
+      return { kind: "digit", place: tok.place, digit: d, nextDigit: d, fraction: 0, direction: delta >= 0 ? 1 : -1 };
     }
 
     const stepSize = Math.pow(10, tok.place);
-    const totalPlaceSteps = Math.abs(delta) / stepSize;
+    const startAbsSteps = Math.floor(Math.abs(ticker.from) / stepSize + 1e-9);
+    const targetAbsSteps = Math.floor(Math.abs(ticker.value) / stepSize + 1e-9);
 
-    // For natural-scale changes (<= 15 steps in this column), use true odometer coupling.
-    // For huge deltas (> 15 steps), cap to 1 clean rotation + exact final digit delta to avoid strobing.
-    let continuousRoll: number;
-    if (totalPlaceSteps <= MAX_ODOMETER_STEPS) {
-      continuousRoll = Math.abs(currentValue) / stepSize;
-    } else {
-      const startDigit = Math.floor(Math.abs(ticker.from) / stepSize) % 10;
-      const targetDigit = Math.floor(Math.abs(ticker.value) / stepSize) % 10;
-      const signedWrapDelta =
-        direction === 1
-          ? ((targetDigit - startDigit + 10) % 10)
-          : ((startDigit - targetDigit + 10) % 10);
-      const cappedSteps = 10 + signedWrapDelta;
-      continuousRoll = startDigit + cappedSteps * progress;
-    }
-
-    const floorStep = Math.floor(continuousRoll);
-    const fraction = continuousRoll - floorStep;
-    const digit = ((floorStep % 10) + 10) % 10;
-    const nextDigit = direction === 1 ? (digit + 1) % 10 : (digit + 9) % 10;
+    const roll = crossesZero
+      ? progress < zeroProgress
+        ? evaluateColumnRoll(startAbsSteps, 0, clamp01(progress / zeroProgress))
+        : evaluateColumnRoll(0, targetAbsSteps, clamp01((progress - zeroProgress) / (1 - zeroProgress)))
+      : evaluateColumnRoll(startAbsSteps, targetAbsSteps, progress);
 
     return {
       kind: "digit",
       place: tok.place,
-      digit,
-      nextDigit,
-      fraction,
-      direction,
+      ...roll,
     };
   });
 

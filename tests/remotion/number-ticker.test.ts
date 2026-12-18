@@ -94,6 +94,79 @@ test("evaluateNumberTicker caps spin for huge deltas to avoid strobing", () => {
   expect(evaluateNumberTicker(big, 27, 30).currentValue).toBe(50000);
 });
 
+test("evaluateNumberTicker never overshoots higher-place digits past target", () => {
+  const ticker: PlannedNumberTickerInput = {
+    from: 0,
+    value: 15,
+    durationS: 0.9,
+    position: "upper-center",
+    startFrame: 0,
+    durationFrames: 27,
+  };
+  for (let f = 0; f <= 27; f++) {
+    const ev = evaluateNumberTicker(ticker, f, 30);
+    const tens = ev.parts.find(p => p.kind === "digit" && p.place === 1);
+    if (tens && tens.kind === "digit") {
+      expect(tens.digit).toBeLessThanOrEqual(1);
+      expect(tens.nextDigit).toBeLessThanOrEqual(1);
+    }
+  }
+
+  const unchangedTens: PlannedNumberTickerInput = {
+    from: 12,
+    value: 15,
+    durationS: 0.5,
+    position: "upper-center",
+    startFrame: 0,
+    durationFrames: 15,
+  };
+  const mid = evaluateNumberTicker(unchangedTens, 7, 30);
+  const tens = mid.parts.find(p => p.kind === "digit" && p.place === 1);
+  expect(tens).toEqual({ kind: "digit", place: 1, digit: 1, nextDigit: 1, fraction: 0, direction: 1 });
+});
+
+test("evaluateNumberTicker rolls smoothly downward for both small and large negative deltas", () => {
+  const smallDown: PlannedNumberTickerInput = {
+    from: 15,
+    value: 0,
+    durationS: 0.9,
+    position: "upper-center",
+    startFrame: 0,
+    durationFrames: 27,
+  };
+  const early = evaluateNumberTicker(smallDown, 1, 30);
+  const onesEarly = early.parts.find(p => p.kind === "digit" && p.place === 0);
+  expect(onesEarly?.kind).toBe("digit");
+  if (onesEarly?.kind === "digit") {
+    expect(onesEarly.direction).toBe(-1);
+    expect(onesEarly.nextDigit).toBe((onesEarly.digit + 9) % 10);
+  }
+  expect(evaluateNumberTicker(smallDown, 27, 30).currentValue).toBe(0);
+
+  const bigDown: PlannedNumberTickerInput = {
+    from: 200,
+    value: 3,
+    durationS: 1.1,
+    position: "upper-center",
+    startFrame: 0,
+    durationFrames: 33,
+  };
+  for (let f = 1; f < 33; f++) {
+    const ev = evaluateNumberTicker(bigDown, f, 30);
+    const ones = ev.parts.find(p => p.kind === "digit" && p.place === 0);
+    expect(ones?.kind).toBe("digit");
+    if (ones?.kind === "digit") {
+      expect(ones.direction).toBe(-1);
+      expect(ones.nextDigit).toBe((ones.digit + 9) % 10);
+      expect(ones.fraction).toBeGreaterThanOrEqual(0);
+      expect(ones.fraction).toBeLessThan(1);
+    }
+  }
+  const done = evaluateNumberTicker(bigDown, 33, 30);
+  expect(done.currentValue).toBe(3);
+  expect(done.parts.filter(p => p.kind === "digit").map(p => p.digit)).toEqual([3]);
+});
+
 test("buildPlan resolves numberTickers atWord timing and hands off same-position tickers", () => {
   const script = ScriptJsonSchema.parse(JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8")));
   script.scenes[1]!.numberTickers = [
