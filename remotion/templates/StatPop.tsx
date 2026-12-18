@@ -1,67 +1,67 @@
+/** stat-pop: one big number that counts up (when it is numeric) with a label pill and a light sweep. */
 import React from "react";
-import { abs, Content, FitText, frameOf, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
+import { countUp, formatCount, parseStat, springIn } from "../infographics/motion";
+import { InfographicFrame, Sweep } from "../infographics/stage";
+import { fitFont } from "../infographics/ui";
 import { FONT } from "../theme";
+import { str, type TemplateProps } from "./common";
 
 export const StatPop: React.FC<TemplateProps> = ({ scene, plan }) => {
-  const at = scene.revealFrames[0]!;
   const value = str(scene.templateProps.value);
   const label = str(scene.templateProps.label);
-  const { boxes: b, wide, s } = frameOf(scene, plan);
-
-  if (wide) {
-    // 16:9: the number in the left half, the label in the right half.
-    const visual = hasVisual(scene);
-    const v = visual ? b.bandValue! : b.value!, l = visual ? b.bandLabel! : b.label!;
-    const cell: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "center" };
-    return (
-      <>
-        <div style={{ ...abs(v), ...cell }}>
-          <Pop at={at}>
-            <FitText text={value} width={v.width} max={(visual ? 200 : 330) * s} min={(visual ? 88 : 120) * s} lines={1} color={plan.style.textColor}
-              style={{ WebkitTextStroke: `${(visual ? 16 : 18) * s}px ${plan.style.textOutline}`, paintOrder: "stroke fill", filter: visual ? "drop-shadow(0 8px 14px rgba(0,0,0,0.32))" : undefined }} />
-          </Pop>
-        </div>
-        <div style={{ ...abs(l), ...cell }}>
-          <Pop at={at + (visual ? 7 : 8)}>
-            {visual ? (
-              <div style={{ maxWidth: l.width, boxSizing: "border-box", backgroundColor: INK, color: "#FFF", padding: `${10 * s}px ${30 * s}px`, borderRadius: 999, border: `${5 * s}px solid #FFF`, fontFamily: FONT, fontWeight: 900, fontSize: 48 * s, textAlign: "center", boxShadow: "0 8px 0 rgba(0,0,0,0.28)" }}>
-                {label}
-              </div>
-            ) : (
-              <FitText text={label} width={l.width} max={96 * s} min={48 * s} lines={3} weight={800} />
-            )}
-          </Pop>
-        </div>
-      </>
-    );
-  }
-
-  if (hasVisual(scene)) {
-    const band = b.band!;
-    return (
-      <div style={{ position: "absolute", top: band.top, left: band.left, width: band.width, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-        <Pop at={at}>
-          <FitText text={value} width={920} max={170} min={88} lines={1} color={plan.style.textColor}
-            style={{ WebkitTextStroke: `16px ${plan.style.textOutline}`, paintOrder: "stroke fill", filter: "drop-shadow(0 8px 14px rgba(0,0,0,0.32))" }} />
-        </Pop>
-        <Pop at={at + 7}>
-          <div style={{ backgroundColor: INK, color: "#FFF", padding: "10px 30px", borderRadius: 999, border: "5px solid #FFF", fontFamily: FONT, fontWeight: 900, fontSize: 40, boxShadow: "0 8px 0 rgba(0,0,0,0.28)" }}>
-            {label}
-          </div>
-        </Pop>
-      </div>
-    );
-  }
-
   return (
-    <Content region={b.content}>
-      <Pop at={at}>
-        <FitText text={value} width={920} max={330} min={120} lines={1} color={plan.style.textColor}
-          style={{ WebkitTextStroke: `18px ${plan.style.textOutline}`, paintOrder: "stroke fill" }} />
-      </Pop>
-      <Pop at={at + 8}>
-        <FitText text={label} width={860} max={84} min={48} lines={2} weight={800} />
-      </Pop>
-    </Content>
+    <InfographicFrame scene={scene} plan={plan} bare>
+      {ctx => {
+        const { ig, s, frame, fps, w, h, wide } = ctx;
+        const at = ctx.at("value");
+        const stat = parseStat(value);
+        const shown = stat
+          ? formatCount(countUp(frame, at, ig.count_up_frames, 0, stat.value), stat.value, { decimals: stat.decimals, prefix: stat.prefix, suffix: stat.suffix })
+          : value;
+        const pop = springIn(frame, at, fps, ig.spring.pop);
+        const labelIn = springIn(frame, at + ig.stagger_frames * 2, fps, ig.spring.enter);
+        const numSize = fitFont(value, (wide ? w * 0.55 : w) * 0.92, (wide ? 260 : 300) * s, 90 * s);
+        const discR = Math.min(wide ? h : w, h) * (wide ? 0.42 : 0.36);
+        const layoutStyle: React.CSSProperties = wide
+          ? { flexDirection: "row", gap: 60 * s }
+          : { flexDirection: "column", gap: 44 * s };
+        return (
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", ...layoutStyle }}>
+            <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", minWidth: discR * 2, minHeight: discR * 2 }}>
+              <div
+                style={{
+                  position: "absolute", width: discR * 2, height: discR * 2, borderRadius: "50%",
+                  background: `radial-gradient(circle at 35% 30%, ${ig.series_palette[0]}, ${ig.backdrop[1]})`,
+                  boxShadow: `0 24px 44px rgba(0,0,0,0.42), inset 0 0 0 ${8 * s}px rgba(255,255,255,0.14)`,
+                  transform: `scale(${(0.5 + 0.5 * pop).toFixed(4)})`, opacity: Math.min(1, pop * 2), overflow: "hidden",
+                }}
+              >
+                <Sweep frame={frame} at={at} enabled={ig.sweep} />
+              </div>
+              <div
+                style={{
+                  position: "relative", fontFamily: FONT, fontWeight: 900, fontSize: numSize, color: ig.card.fill, lineHeight: 1,
+                  WebkitTextStroke: `${Math.round(12 * s)}px ${ig.card.ink}`, paintOrder: "stroke fill", whiteSpace: "nowrap",
+                  fontVariantNumeric: "tabular-nums", textShadow: "0 8px 12px rgba(0,0,0,0.4)",
+                  transform: `scale(${(0.7 + 0.3 * pop).toFixed(4)})`, opacity: Math.min(1, pop * 2.5),
+                }}
+              >
+                {shown}
+              </div>
+            </div>
+            <div
+              style={{
+                maxWidth: wide ? w * 0.4 : w, padding: `${16 * s}px ${36 * s}px`, borderRadius: 999, background: ig.card.fill, color: ig.card.ink,
+                fontFamily: FONT, fontWeight: 900, fontSize: fitFont(label, (wide ? w * 0.4 : w) - 72 * s, 54 * s, 28 * s) , textAlign: "center",
+                boxShadow: "0 14px 30px rgba(0,0,0,0.35)", opacity: Math.min(1, labelIn * 2),
+                transform: `translateY(${((1 - labelIn) * 40 * s).toFixed(2)}px)`,
+              }}
+            >
+              {label}
+            </div>
+          </div>
+        );
+      }}
+    </InfographicFrame>
   );
 };

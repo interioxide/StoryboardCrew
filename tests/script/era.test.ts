@@ -345,4 +345,44 @@ describe("checkEraAndTime", () => {
     expect(errs.some(e => e.includes('ground.kind "cobble" does not match industrial infrastructure'))).toBe(true);
     expect(errs.some(e => e.includes('camera "foreground-ots" in 9:16 portrait occludes'))).toBe(true);
   });
+
+  test("rejects anachronistic crowd wardrobe gear/headwear in pre-modern eras and allows historical gear", () => {
+    const s = baseScript();
+    s.scenes[0]!.scene3d!.era = "ancient";
+    s.scenes[0]!.scene3d!.crowd = [
+      {
+        pos: [0, -4],
+        rows: 2,
+        cols: 4,
+        wardrobe: {
+          clothing: "armor-lamellar",
+          headwear: "helmet-modern",
+          gear: "rifle",
+          shield: "round",
+        },
+      },
+    ];
+    const errs = checkEraAndTime(s);
+    expect(errs.some(e => e.includes('wardrobe gear "rifle" is anachronistic'))).toBe(true);
+    expect(errs.some(e => e.includes('wardrobe headwear "helmet-modern" is anachronistic'))).toBe(true);
+
+    s.scenes[0]!.scene3d!.crowd = [
+      {
+        pos: [0, -4],
+        rows: 2,
+        cols: 4,
+        wardrobe: {
+          clothing: "armor-lamellar",
+          headwear: "helmet-chinese",
+          cape: "commander-only",
+          footwear: "greaves",
+          gear: "spear",
+          shield: "round",
+          accessories: ["pauldrons", "belt-plaque", "sash"],
+          trimColor: "#C9A962",
+        },
+      },
+    ];
+    expect(checkEraAndTime(s)).toEqual([]);
+  });
 });

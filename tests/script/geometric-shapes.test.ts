@@ -72,8 +72,12 @@ describe("2D character geometric shape engine", () => {
 });
 
 describe("3D SetPiece geometric shape & material engine", () => {
-  it("supports all 31 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
-    expect(SET_PIECE_SHAPES).toHaveLength(31);
+  it("supports all 45 3D shapes with topScale, bevel, steps, 3-axis rotation, materials, opacity, mirrorX, and repeat", () => {
+    expect(SET_PIECE_SHAPES).toHaveLength(48);
+    expect(SET_PIECE_SHAPES).toContain("talisman");
+    expect(SET_PIECE_SHAPES).toContain("starfruit");
+    expect(SET_PIECE_SHAPES).toContain("portal-doors");
+    expect(SET_PIECE_SHAPES).toContain("boat-hull");
     expect(SET_PIECE_SHAPES).toContain("painting");
     expect(SET_PIECE_SHAPES).toContain("shoe");
     expect(SET_PIECE_SHAPES).toContain("drum");
@@ -227,7 +231,7 @@ describe("3D SetPiece geometric shape & material engine", () => {
   });
 
   it("validates all 16 3D VFX kinds including modular particles, musical-notes, mushroom-cloud, ground-cracks, debris-burst, smoke-trails and money-burst, resolves vfx.atWord to atPct, and supports lightning/sparks in scene.fx", () => {
-    expect(VFX_3D_KINDS).toHaveLength(16);
+    expect(VFX_3D_KINDS).toHaveLength(18);
     for (const kind of VFX_3D_KINDS) {
       const parsed = Vfx3dSchema.parse({ kind, pos: [1.5, 0.8, -2.0], atWord: 2, scale: 1.2 });
       expect(parsed.kind).toBe(kind);

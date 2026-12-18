@@ -1,27 +1,38 @@
 import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 import type { DocRevealSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { evaluateActor3d, headHeight, headPoint, type Actor3dState } from "./actor3d.ts";
+import { bodyHeightScale, bodyProportions, evaluateActor3d, facingHorizontalDir, headHeight, headPoint, type Actor3dState } from "./actor3d.ts";
+import { surfaceHeightAt } from "./dressing.ts";
 import { evaluateAnimal3d } from "./animal3d.ts";
+import { evaluateProjectile } from "./projectiles.ts";
 import { activeShot, blendCameraPoses, camera3dPose, carryShift, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "./camera3d.ts";
 import { docStateAt, docTimeline, holderHandPoint, pushedPose, type DocRevealConfig } from "./docReveal.ts";
 import { DRESSING_FOOTPRINT, WALL_DRESSING } from "./dressing.ts";
 import { slowmoFrame } from "./slowmo.ts";
 import { stageCast } from "./stageCast.ts";
+import { factionCentroid } from "./battlefield.ts";
+import { getVehicleScale, type VehicleScaleSpec } from "./vehicleScale.ts";
+import { WATER_LAYOUT_METRICS } from "./worldPlacement.ts";
 
 /** Shots exempt from the 180° rule (no meaningful side of the line). */
 const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
   "fly-between",
+  "focus-shift",
   "top-down", "birds-eye", "prop-ecu", "pov",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
-  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "abyss-tilt-down", "object-dive",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "fly-in-arrive", "aerial-dive", "abyss-tilt-down", "object-dive",
 ]);
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "follow-actor",
   "chase-actor",
+  "front-follow",
+  "orbit-follow",
   "over-the-shoulder",
   "side-track",
+  "raking-bow",
+  "diagonal-sweep",
+  "deck-tracking",
   "close-up-push",
   "aerial-dive",
   "object-dive",
@@ -37,7 +48,220 @@ const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-in-arrive",
   "window-push-through",
   "abyss-tilt-down",
+  "rack-focus",
+  "hero-reveal",
+  "dolly-arc-settle",
+  "whip-push-in",
+  "whip-pull-out",
+  "portal-push-through",
+  "focus-shift",
 ]);
+
+const MONUMENTAL_AUTO_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "drone-reveal",
+  "hero-reveal",
+  "drone-orbit",
+  "drone-pull-away",
+]);
+
+export interface HeroMonumentalProp {
+  type: string;
+  x: number;
+  z: number;
+  baseY: number;
+  rotY: number;
+  scale: number;
+  spec: VehicleScaleSpec;
+  center: [number, number, number];
+  radius: number;
+}
+
+/** Finds the primary monumental real-scale vessel/aircraft/vehicle (`scaled boundingRadius >= 5u`) in the active staging zone. */
+export function findHeroMonumentalProp(
+  scene3d: Pick<Scene3dSpec, "props" | "era" | "water">,
+  charPositions: readonly { x: number; z: number }[] = [],
+  includeBackground = false,
+): HeroMonumentalProp | null {
+  const props = scene3d.props ?? [];
+  if (!props.length) return null;
+  const waterLayout = scene3d.water?.layout ?? "none";
+  const waterY =
+    waterLayout === "full"
+      ? WATER_LAYOUT_METRICS.full.waterY
+      : waterLayout === "ocean-front"
+        ? WATER_LAYOUT_METRICS["ocean-front"].waterY
+        : waterLayout === "river-bank"
+          ? WATER_LAYOUT_METRICS["river-bank"].waterY
+          : waterLayout === "horizon"
+            ? WATER_LAYOUT_METRICS.horizon.waterY
+            : 0;
+  const hasChars = charPositions.length > 0;
+  const charCx = hasChars ? charPositions.reduce((s, p) => s + p.x, 0) / charPositions.length : 0;
+  const charCz = hasChars ? charPositions.reduce((s, p) => s + p.z, 0) / charPositions.length : 0;
+
+  let best: HeroMonumentalProp | null = null;
+  for (const p of props) {
+    const spec = getVehicleScale(p.type, scene3d.era);
+    if (!spec) continue;
+    const sc = p.scale ?? 1;
+    const radius = spec.boundingRadius * sc;
+    if (radius < 5.0) continue;
+    if (!includeBackground && hasChars) {
+      const distFromChars = Math.hypot(p.x - charCx, p.z - charCz);
+      if (distFromChars > 12 && p.z < -10) continue;
+    }
+    const isWater = p.type === "ship" || p.type === "warship" || p.type === "fishing-boat" || p.type === "wooden-skiff";
+    const baseY = p.y ?? (isWater ? waterY : 0);
+    const center: [number, number, number] = [p.x, baseY + spec.totalHeight * sc * 0.42, p.z];
+    if (!best || radius > best.radius) {
+      best = { type: p.type, x: p.x, z: p.z, baseY, rotY: p.rotY ?? 0, scale: sc, spec, center, radius };
+    }
+  }
+  return best;
+}
+
+/** Solves a cinematic bounding-sphere camera pose for a monumental real-scale vessel/aircraft/vehicle. */
+export function computeMonumentalCameraPose(
+  hero: HeroMonumentalProp,
+  camera: Scene3dSpec["camera"],
+  aspect: number,
+  shotProgress: number,
+  staticMode: boolean,
+): Camera3dPose {
+  const p = staticMode ? 0.5 : Math.max(0, Math.min(1, shotProgress));
+  const fov = aspect < 1 ? 50 : 44;
+  const vHalf = Math.tan((fov * Math.PI) / 360);
+  const hHalf = vHalf * Math.max(0.45, aspect);
+  const baseDist = Math.max(10, Math.min(68, Math.max(hero.radius / vHalf, hero.radius / hHalf) * 1.16));
+
+  const isAerial = camera === "drone-reveal" || camera === "drone-orbit" || camera === "drone-pull-away";
+  const azimuth = isAerial
+    ? hero.rotY + 0.45 + p * 0.42
+    : hero.rotY + 0.56 + (camera === "orbit-left" ? -p * 0.28 : p * 0.22);
+  const distFactor = camera === "drone-pull-away" ? 0.92 + p * 0.24 : 1.06 - p * 0.1;
+  const dist = baseDist * distFactor;
+  const elev = isAerial
+    ? Math.max(4.5, hero.radius * (0.72 - p * 0.12))
+    : Math.max(1.9, hero.radius * 0.26);
+
+  const pos: [number, number, number] = [
+    hero.center[0] + Math.sin(azimuth) * dist,
+    hero.baseY + elev,
+    hero.center[2] + Math.cos(azimuth) * dist,
+  ];
+  return { pos, lookAt: hero.center, fov, roll: 0, up: [0, 1, 0] };
+}
+
+/** Ensures on-board character cameras stay clear of solid real-scale ship/warship hull walls and gunwales. */
+export function applyVesselHullClearance(
+  pose: Camera3dPose,
+  scene3d: Pick<Scene3dSpec, "props" | "era" | "water">,
+): Camera3dPose {
+  const props = scene3d.props ?? [];
+  if (!props.length) return pose;
+  const waterLayout = scene3d.water?.layout ?? "none";
+  const waterY =
+    waterLayout === "full"
+      ? WATER_LAYOUT_METRICS.full.waterY
+      : waterLayout === "ocean-front"
+        ? WATER_LAYOUT_METRICS["ocean-front"].waterY
+        : waterLayout === "river-bank"
+          ? WATER_LAYOUT_METRICS["river-bank"].waterY
+          : waterLayout === "horizon"
+            ? WATER_LAYOUT_METRICS.horizon.waterY
+            : 0;
+
+  let [px, py, pz] = pose.pos;
+  let adjusted = false;
+  for (const p of props) {
+    if (p.type !== "ship" && p.type !== "warship") continue;
+    const spec = getVehicleScale(p.type, scene3d.era);
+    if (!spec || spec.deckHalfX <= 0) continue;
+    const sc = p.scale ?? 1;
+    const rot = p.rotY ?? 0;
+    const dx = px - p.x;
+    const dz = pz - p.z;
+    const cosR = Math.cos(rot);
+    const sinR = Math.sin(rot);
+    const lx = dx * cosR - dz * sinR;
+    const lz = dx * sinR + dz * cosR;
+    const halfL = spec.length * sc * 0.54;
+    const halfW = spec.width * sc * 0.56;
+    const baseY = p.y ?? waterY;
+    const deckTop = baseY + spec.deckY * sc;
+    const minClearY = deckTop + 1.55;
+    if (Math.abs(lx) <= halfL && Math.abs(lz) <= halfW && py < minClearY) {
+      py = minClearY;
+      adjusted = true;
+    }
+  }
+  return adjusted ? { ...pose, pos: [px, py, pz] } : pose;
+}
+
+/** Actor-tracking cameras that receive deterministic damped follow inertia and velocity lead room. */
+const DAMPED_TRACK_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "follow-actor",
+  "chase-actor",
+  "front-follow",
+  "orbit-follow",
+  "side-track",
+  "over-the-shoulder",
+  "close-up-push",
+]);
+
+const FOLLOW_LAG_OFFSETS = [0, -2, -5, -9] as const;
+const FOLLOW_LAG_WEIGHTS = [0.42, 0.3, 0.18, 0.1] as const;
+
+/**
+ * Stateless spring-damped follow position with velocity lead room: samples a short trailing window
+ * so moving characters have smooth camera inertia and open space ahead, 100% deterministic per frame.
+ */
+export function dampedTargetPos(
+  sampleAt: (frame: number) => [number, number, number],
+  frame: number,
+  maxFrame: number,
+  orientation: "portrait" | "landscape",
+): [number, number, number] {
+  let sx = 0, sy = 0, sz = 0;
+  for (let i = 0; i < FOLLOW_LAG_OFFSETS.length; i++) {
+    const f = Math.max(0, Math.min(maxFrame, frame + FOLLOW_LAG_OFFSETS[i]!));
+    const [x, y, z] = sampleAt(f);
+    const w = FOLLOW_LAG_WEIGHTS[i]!;
+    sx += x * w;
+    sy += y * w;
+    sz += z * w;
+  }
+  const fPrev = Math.max(0, frame - 3);
+  const fNext = Math.min(maxFrame, frame + 3);
+  if (fNext > fPrev) {
+    const [px, , pz] = sampleAt(fPrev);
+    const [nx, , nz] = sampleAt(fNext);
+    const maxLead = orientation === "portrait" ? 0.55 : 0.88;
+    const vx = (nx - px) * 0.5;
+    const vz = (nz - pz) * 0.36;
+    const vLen = Math.hypot(vx, vz);
+    const leadScale = vLen > maxLead ? maxLead / vLen : 1;
+    sx += vx * leadScale;
+    sz += vz * leadScale;
+    // Inertial follow-through when a fast runner decelerates/stops: sample 8 frames earlier and blend residual glide
+    const fPast = Math.max(0, frame - 8);
+    if (fPast < fPrev) {
+      const [ox, , oz] = sampleAt(fPast);
+      const pastVx = (px - ox) / Math.max(1, fPrev - fPast);
+      const pastVz = (pz - oz) / Math.max(1, fPrev - fPast);
+      const curVx = (nx - px) / Math.max(1, fNext - fPrev);
+      const curVz = (nz - pz) / Math.max(1, fNext - fPrev);
+      const pastSpeed = Math.hypot(pastVx, pastVz);
+      const curSpeed = Math.hypot(curVx, curVz);
+      if (pastSpeed > 0.04 && curSpeed < pastSpeed * 0.5) {
+        const carry = Math.min(0.28, (pastSpeed - curSpeed) * 2.2);
+        sx += (pastVx / pastSpeed) * carry;
+        sz += (pastVz / pastSpeed) * carry;
+      }
+    }
+  }
+  return [sx, sy, sz];
+}
 
 /** An MS on a followTarget frames characters within this many world units of it. */
 const MS_NEIGHBOUR_RADIUS = 2.5;
@@ -150,16 +374,89 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
           ? characters.find(c => c.id === sh.followTarget || c.role === sh.followTarget) ?? characters[0]
           : characters[0];
         if (target) {
-          const st = states[characters.indexOf(target)]!;
-          targetPos = [st.x, st.y, st.z];
+          const tIdx = characters.indexOf(target);
+          const st = states[tIdx]!;
+          const isMovingActor =
+            !staticMode &&
+            DAMPED_TRACK_CAMERAS.has(sh.camera) &&
+            (Boolean(target.choreography?.length) || st.action === "running" || st.action === "march" || st.action === "limp");
+          if (isMovingActor) {
+            targetPos = dampedTargetPos(
+              sampleF => {
+                const raw = evaluateActor3d(target!, sampleF, durationFrames, fps);
+                const resolved = entering ? aheadOfEntry(raw, target!, sampleF / Math.max(1, fps)) : raw;
+                return [resolved.x, resolved.y, resolved.z];
+              },
+              sf,
+              Math.max(0, durationFrames - 1),
+              orientation,
+            );
+          } else {
+            targetPos = [st.x, st.y, st.z];
+          }
           const oi = characters.findIndex(c => c !== target);
           if (oi >= 0) secondaryPos = [states[oi]!.x, states[oi]!.y, states[oi]!.z];
         }
       }
+      // Explicit `focusTo` overrides secondaryPos for `focus-shift`: supports [x,y,z], faction ("ally"|"enemy"), or live character id/role.
+      if (sh.focusTo !== undefined) {
+        if (Array.isArray(sh.focusTo)) {
+          secondaryPos = sh.focusTo;
+        } else if (sh.focusTo === "ally" || sh.focusTo === "enemy") {
+          const liveChars = characters.map((c, idx) => ({ ...c, x: states[idx]!.x, y: states[idx]!.y, z: states[idx]!.z }));
+          const fc = factionCentroid(scene3d, liveChars, sh.focusTo);
+          if (fc) secondaryPos = fc;
+        } else {
+          const fi = characters.findIndex(c => c.id === sh.focusTo || c.role === sh.focusTo);
+          if (fi >= 0) secondaryPos = [states[fi]!.x, states[fi]!.y, states[fi]!.z];
+        }
+      }
     }
+    // Projectile tracking: resolve active ballistic projectile by id (or first projectile for follow-projectile)
+    const trackedProj = (sh.camera === "follow-projectile" || sh.followProjectile) && scene3d.projectiles?.length
+      ? (sh.followProjectile ? scene3d.projectiles.find(p => p.id === sh.followProjectile) : scene3d.projectiles[0])
+      : undefined;
+    const projFocus = trackedProj
+      ? (() => {
+          const st = evaluateProjectile(trackedProj, sf / Math.max(1, durationFrames - 1), 0);
+          return { point: st.pos, size: 0.7, rotY: st.yaw };
+        })()
+      : undefined;
     // prop-ecu frames a dressing item; macro-prop-orbit / ground-skim / projectile-track can frame a named setPiece.
     const focusItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusDressing !== undefined ? scene3d.dressing?.[sh.focusDressing] : undefined;
-    const focus = (sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
+    // A placed prop (e.g. a phone held up to show its screen): frame its centre at a size from its scale.
+    const focusPropItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusProp !== undefined ? scene3d.props?.[sh.focusProp] : undefined;
+    const propFocus = focusPropItem
+      ? (() => {
+          const vehicleSpec = getVehicleScale(focusPropItem.type);
+          if (vehicleSpec) {
+            const sc = focusPropItem.scale ?? 1;
+            const extent = Math.max(vehicleSpec.length, vehicleSpec.height) * sc * 0.52;
+            return {
+              point: [focusPropItem.x, (focusPropItem.y ?? 0) + vehicleSpec.height * sc * 0.45, focusPropItem.z] as [number, number, number],
+              size: Math.max(2.2, Math.min(18, extent)),
+              rotY: focusPropItem.rotY ?? 0,
+            };
+          }
+          // Size the shot so the prop (about 0.3 units per unit of scale) fills ~78% of the narrower
+          // side of the frame: prop-ecu stands back 1.2 × size with a 30° vertical field of view.
+          const extent = Math.max(0.08, 0.3 * Math.max(0.001, focusPropItem.scale));
+          const tanV = Math.tan((30 * Math.PI) / 360);
+          const tanNarrow = Math.min(tanV, tanV * (width / Math.max(1, height)));
+          const dist = extent / 0.78 / (2 * tanNarrow);
+          return {
+            point: [focusPropItem.x, focusPropItem.y ?? extent / 2, focusPropItem.z] as [number, number, number],
+            size: Math.min(8, dist / 1.2),
+            rotY: focusPropItem.rotY ?? 0,
+            flatTopDown: Boolean(focusPropItem.screenImage && Math.abs(focusPropItem.rotX ?? 0) < 0.35),
+          };
+        })()
+      : undefined;
+    const focus = projFocus
+      ? projFocus
+      : propFocus
+      ? propFocus
+      : (sh.camera === "prop-ecu" || sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
       ? setPieceFocus(scene3d.setPieces, sh.focusSetPiece, sf / Math.max(1, fps))
       : focusItem
         ? (() => {
@@ -172,7 +469,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
     // Indoor rooms never use WIDE-angle framing; vehicle interiors always enforce intimate CU/ECU framing.
     const encType = scene3d.enclosure?.type;
     const isVehicleInterior = encType === "car-interior" || encType === "aircraft-interior" || encType === "cockpit" || encType === "train-interior" || encType === "bus-interior";
-    const isIndoor = encType === "room" || isVehicleInterior;
+    const isIndoor = encType === "room" || encType === "prison" || isVehicleInterior;
     const effectiveShot = isVehicleInterior
       ? (sh.shot === "ECU" ? "ECU" : "CU")
       : isIndoor && sh.shot === "WIDE"
@@ -187,14 +484,21 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       ? states.filter((_, i) => characters[i] === target)
       : effectiveShot === "MS" && sh.followTarget && targetState
         ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= MS_NEIGHBOUR_RADIUS)
-        : states;
+        : sh.followTarget && targetState
+          ? states.filter(st => Math.hypot(st.x - targetState.x, st.z - targetState.z) <= 12)
+          : states;
     // A close-up frames the face, which sits at one end of a carried or lying body.
-    const framePt = (st: (typeof states)[number]): [number, number, number] => {
-      if (!closeShot) return [st.x, 0, st.z];
-      const h = headPoint(characters[states.indexOf(st)]!, st);
-      return [h[0], 0, h[2]];
+    const surfY = (st: (typeof states)[number]) => surfaceHeightAt(scene3d.dressing ?? [], st.x, st.z);
+    // A wider shot frames a lying or carried body end to end (head and feet), so neither end is cropped.
+    const framePts = (st: (typeof states)[number]): [number, number, number][] => {
+      const ch = characters[states.indexOf(st)]!;
+      const horizontal = st.action === "lying" || st.action === "sleeping" || st.action === "carried";
+      if (!closeShot && !horizontal) return [[st.x, 0, st.z]];
+      const h = headPoint(ch, st, surfY(st), bodyHeightScale(bodyProportions(ch.build, ch.id ?? ch.role)));
+      if (closeShot) return [[h[0], 0, h[2]]];
+      return [[h[0], 0, st.z], [2 * st.x - h[0], 0, st.z]];
     };
-    const rawFit = framed.length ? frameSubjects(framed.map(framePt), width / height) : undefined;
+    const rawFit = framed.length ? frameSubjects(framed.flatMap(framePts), width / height) : undefined;
     // Keep the camera physically inside cozy car/aircraft/cockpit cabins instead of pulling back wide.
     const fit = rawFit && isVehicleInterior
       ? { subject: rawFit.subject, minDistance: Math.min(rawFit.minDistance, effectiveShot === "ECU" ? 3.2 : 4.4) }
@@ -217,11 +521,13 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       targetPos,
       secondaryPos,
       subject: fit?.subject,
-      ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st))) } : {}),
+      ...(fit ? { minDistance: fit.minDistance, headY: Math.max(...framed.map(st => headHeight(characters[states.indexOf(st)]!, st, surfY(st)))) } : {}),
       ...(sceneId ? { seed: `${sceneId}#${sh.index}` } : {}),
-      ...((scene3d.enclosure?.type === "room" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
+      ...((scene3d.enclosure?.type === "room" || scene3d.enclosure?.type === "prison" || Boolean(scene3d.envPalette?.wallColor)) ? { backWallZ: -8.5 } : {}),
       shot: effectiveShot,
-      handheld: staticMode ? 0 : scene3d.handheld,
+      handheld: staticMode
+        ? 0
+        : (scene3d.handheld ?? (scene3d.battlefield || scene3d.vfx?.some(v => v.kind === "explosion" || v.kind === "muzzle-flash") ? 0.85 : undefined)),
       punch: staticMode || cameraStyle?.emphasisPunch === false ? 0 : emphasisPunch(sf, emphasisFrames),
       ...(cameraStyle ? {
         pushRate: cameraStyle.pushSpeedPctPerS[sh.pushSpeed === "payoff" ? 1 : 0] / 100,
@@ -232,10 +538,28 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       impactJolt,
       fps,
       ...(sh.flyTo ? { flyTo: sh.flyTo } : {}),
-      ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
+      ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY, focusFlatTopDown: Boolean("flatTopDown" in focus && focus.flatTopDown) } : {}),
       ...(diveFrom ? { diveFrom } : {}),
+      ...(framed.length === 1 && !staticMode
+        ? {
+            facingSign: facingHorizontalDir(framed[0]!.facing),
+          }
+        : {}),
     });
-    return { pose, target, subject: fit?.subject, impactJolt };
+    // Scale-aware monumental vessel/aircraft establishing framing vs hull-safe on-board character framing.
+    const explicitVessel = sh.shot === "ESTAB" || sh.frameScale === "vessel";
+    const explicitChars = sh.frameScale === "characters" || closeShot || effectiveShot === "MS" || Boolean(sh.followTarget);
+    const autoVessel = (sh.frameScale ?? "auto") === "auto" && !explicitChars && (effectiveShot === "WIDE" || MONUMENTAL_AUTO_CAMERAS.has(sh.camera));
+    const heroMonumental = !isIndoor && (explicitVessel || autoVessel)
+      ? findHeroMonumentalProp(scene3d, states, explicitVessel)
+      : null;
+    if (heroMonumental) {
+      const sp = endF <= startF ? 0 : Math.max(0, Math.min(1, (sf - startF) / (endF - startF)));
+      const vesselPose = computeMonumentalCameraPose(heroMonumental, sh.camera, width / height, sp, staticMode);
+      return { pose: vesselPose, target, subject: heroMonumental.center, impactJolt };
+    }
+    const clearedPose = applyVesselHullClearance(pose, scene3d);
+    return { pose: clearedPose, target, subject: fit?.subject, impactJolt };
   };
 
   const current = shotPose(active, sceneFrame);

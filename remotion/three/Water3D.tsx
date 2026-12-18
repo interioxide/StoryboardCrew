@@ -1,31 +1,10 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import { useRenderStyle } from "./RenderStyleContext";
 import { toonGradient } from "./toon";
+import { getShoreFoamTexture, getWaterNormalTexture, waterWaveAt } from "./waterTex";
 
-/**
- * Deterministic wave surface height and slope at world (x, z) and time tSec.
- * Shared by Water3D mesh displacement and floating boat buoyancy (ship / fishing-boat).
- */
-export function waterWaveAt(
-  x: number,
-  z: number,
-  tSec: number,
-  amp = 0.09,
-): { y: number; pitch: number; roll: number } {
-  const kx = 0.42;
-  const kz = 0.52;
-  const p1 = x * kx + tSec * 1.55;
-  const p2 = z * kz - tSec * 1.15;
-  const p3 = (x + z) * 0.28 + tSec * 0.85;
-  const y = amp * (Math.sin(p1) * 0.52 + Math.cos(p2) * 0.34 + Math.sin(p3) * 0.14);
-  const dydx = amp * (Math.cos(p1) * kx * 0.52 + Math.cos(p3) * 0.28 * 0.14);
-  const dydz = amp * (-Math.sin(p2) * kz * 0.34 + Math.cos(p3) * 0.28 * 0.14);
-  return {
-    y,
-    roll: -Math.atan(dydx) * 1.35,
-    pitch: Math.atan(dydz) * 1.35,
-  };
-}
+export { getShoreFoamTexture, getWaterNormalTexture, waterWaveAt } from "./waterTex";
 
 const waterTexCache = new Map<string, THREE.CanvasTexture>();
 
@@ -78,12 +57,14 @@ export type Water3DProps = {
   frame: number;
   fps?: number;
   amp?: number;
+  /** Ocean swells vs directional river current. */
+  mode?: "ocean" | "river";
   /** Optional pier/shoreline Z where animated white foam laps against the edge. */
   foamZ?: number;
   foamWidth?: number;
 };
 
-/** Animated 3D wave surface with rolling vertex swells, shore-to-deep gradient, and pulsing shoreline foam. */
+/** Animated 3D wave surface with reflective PBR ripples, shallow-to-deep gradient, and organic scalloped shoreline foam. */
 export const Water3D: React.FC<Water3DProps> = ({
   baseY,
   shallowColor,
@@ -91,43 +72,115 @@ export const Water3D: React.FC<Water3DProps> = ({
   frame,
   fps = 30,
   amp = 0.09,
+  mode = "ocean",
   foamZ,
   foamWidth = 26,
 }) => {
+  const { shadingMode } = useRenderStyle();
   const tSec = frame / Math.max(1, fps);
+  const effectiveAmp = mode === "river" ? amp * 0.65 : amp;
+
   const map = useMemo(() => {
+    if (shadingMode === "pbr") return null;
     const tex = getWaterSurfaceTexture(shallowColor, deepColor);
-    tex.offset.set((tSec * 0.04) % 1, (tSec * 0.025) % 1);
+    tex.offset.set((tSec * (mode === "river" ? 0.14 : 0.04)) % 1, (tSec * (mode === "river" ? 0.008 : 0.025)) % 1);
     return tex;
-  }, [shallowColor, deepColor, tSec]);
+  }, [shadingMode, shallowColor, deepColor, tSec, mode]);
+
+  const normalMap = useMemo(() => {
+    if (shadingMode !== "pbr") return null;
+    const tex = getWaterNormalTexture(mode);
+    if (mode === "river") {
+      tex.offset.set((tSec * 0.22) % 1, Math.sin(tSec * 0.4) * 0.02);
+    } else {
+      tex.offset.set((tSec * 0.055) % 1, (tSec * 0.038) % 1);
+    }
+    return tex;
+  }, [shadingMode, mode, tSec]);
+
+  const foamTex = useMemo(() => {
+    const tex = getShoreFoamTexture();
+    tex.offset.set((tSec * (mode === "river" ? 0.12 : 0.025)) % 1, 0);
+    return tex;
+  }, [tSec, mode]);
+
+  const normalScaleVec = useMemo(
+    () => new THREE.Vector2(mode === "river" ? 0.58 : 0.72, mode === "river" ? 0.42 : 0.72),
+    [mode],
+  );
 
   const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(96, 96, 26, 26);
+    const g = new THREE.PlaneGeometry(96, 96, 32, 32);
     g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position as THREE.BufferAttribute;
+    const cols = new Float32Array(pos.count * 3);
+    const cShallow = new THREE.Color(shallowColor);
+    const cDeep = new THREE.Color(deepColor);
+    const cCrest = new THREE.Color("#D8F0FA");
+    const tmp = new THREE.Color();
+
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vz = pos.getZ(i);
-      pos.setY(i, waterWaveAt(vx, vz, tSec, amp).y);
+      const wy = waterWaveAt(vx, vz, tSec, effectiveAmp).y;
+      pos.setY(i, wy);
+
+      // Shallow turquoise near shoreline (foamZ), deepening smoothly offshore + subtle crest highlight
+      const distFromShore = foamZ !== undefined ? Math.abs(vz - foamZ) : Math.abs(vz) * 0.35;
+      const depthT = Math.max(0, Math.min(1, distFromShore / 18));
+      tmp.copy(cShallow).lerp(cDeep, Math.pow(depthT, 0.78));
+      const crestT = Math.max(0, Math.min(1, (wy / Math.max(0.02, effectiveAmp) - 0.35) * 0.28));
+      if (crestT > 0) tmp.lerp(cCrest, crestT);
+      cols[i * 3] = tmp.r;
+      cols[i * 3 + 1] = tmp.g;
+      cols[i * 3 + 2] = tmp.b;
     }
     pos.needsUpdate = true;
+    g.setAttribute("color", new THREE.BufferAttribute(cols, 3));
     g.computeVertexNormals();
     return g;
-  }, [tSec, amp]);
+  }, [tSec, effectiveAmp, shallowColor, deepColor, foamZ]);
 
-  const foamPulse = 0.36 + 0.16 * Math.sin(tSec * 2.2);
-  const foamDepth = 0.45 + 0.12 * Math.sin(tSec * 2.2);
+  const foamPulse = 0.58 + 0.18 * Math.sin(tSec * 2.1);
+  const foamDepth = 0.95 + 0.22 * Math.sin(tSec * 2.1);
+  const foamShift = Math.sin(tSec * 1.55) * 0.18;
 
   return (
     <group>
       <mesh geometry={geo} position={[0, baseY, 0]} receiveShadow>
-        <meshToonMaterial gradientMap={toonGradient(3)} map={map} />
+        {shadingMode === "pbr" ? (
+          <meshPhysicalMaterial
+            vertexColors
+            roughness={mode === "river" ? 0.14 : 0.1}
+            metalness={0.04}
+            clearcoat={0.78}
+            clearcoatRoughness={0.09}
+            ior={1.33}
+            envMapIntensity={1.4}
+            normalMap={normalMap ?? undefined}
+            normalScale={normalScaleVec}
+          />
+        ) : (
+          <meshToonMaterial gradientMap={toonGradient(3)} map={map ?? undefined} />
+        )}
       </mesh>
       {foamZ !== undefined && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, baseY + 0.06 + Math.sin(tSec * 1.55) * amp * 0.5, foamZ]}>
-          <planeGeometry args={[foamWidth, foamDepth]} />
-          <meshBasicMaterial color="#E0F2FE" transparent opacity={foamPulse} depthWrite={false} />
-        </mesh>
+        <>
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, baseY + 0.055 + Math.sin(tSec * 1.55) * effectiveAmp * 0.5, foamZ + foamShift]}
+          >
+            <planeGeometry args={[foamWidth, foamDepth]} />
+            <meshBasicMaterial map={foamTex} transparent opacity={foamPulse} depthWrite={false} />
+          </mesh>
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[1.8, baseY + 0.048 + Math.cos(tSec * 1.35) * effectiveAmp * 0.4, foamZ + (foamZ < 0 ? 0.55 : -0.55) - foamShift * 0.7]}
+          >
+            <planeGeometry args={[foamWidth, foamDepth * 0.72]} />
+            <meshBasicMaterial map={foamTex} transparent opacity={foamPulse * 0.58} depthWrite={false} />
+          </mesh>
+        </>
       )}
     </group>
   );

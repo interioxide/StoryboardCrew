@@ -4,8 +4,13 @@ import { pathToFileURL } from "node:url";
 import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
+import { loadModelCatalog } from "../assets/modelCatalog.js";
+import { resolveShoutoutImagePath } from "../render/shoutoutAssets.js";
+import { resolveShoutoutImages } from "../../remotion/lib/shoutout.js";
+import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
+import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import { DEFAULT_OVERLAYS, type VideoFormat, type VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -103,12 +108,24 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   const bundle = loadVideoChannel(dir, channelsRoot);
   const rawEnding = (json as { ending?: unknown } | null)?.ending;
   const ending = rawEnding === "payoff" || rawEnding === "outro" ? rawEnding : (readBriefEnding(dir) ?? bundle.channel.ending);
-  const scenesRaw = (json as { scenes?: { role?: unknown }[] } | null)?.scenes;
+  const scenesRaw = (json as { scenes?: { id?: unknown; role?: unknown; template?: unknown; templateProps?: Record<string, unknown> }[] } | null)?.scenes;
   consistency.push(...endingErrors(ending, {
     format: scriptFormat,
     mdHasOutro: Boolean(scriptMd.outro),
     jsonHasOutro: Array.isArray(scenesRaw) && scenesRaw.some(s => s?.role === "outro"),
   }));
+  for (const sc of Array.isArray(scenesRaw) ? scenesRaw : []) {
+    if (sc?.role !== "shoutout" && sc?.template !== "shoutout") continue;
+    for (const img of resolveShoutoutImages(sc.templateProps)) {
+      if (!resolveShoutoutImagePath(dir, img)) {
+        consistency.push(`scene ${String(sc.id ?? "?")}: shoutout screenshot "${img}" not found in ${dir}`);
+      }
+    }
+  }
+  const modelDomains: Record<string, PlacementDomain> = {};
+  for (const m of loadModelCatalog().models) {
+    if (m.domain) modelDomains[m.id] = m.domain;
+  }
   return [...consistency, ...checkScriptJson(json, {
     channel: bundle.channel,
     styleBible: bundle.styleBible,
@@ -117,6 +134,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     researchMd,
     mode: effectiveMode,
     checkModel,
+    modelDomains,
     targetDurationSeconds: readBriefDuration(dir),
   })];
 }
@@ -128,6 +146,7 @@ function tagalogTexts(md: ParsedScript | null, json: unknown): [string, string][
     texts.push(["hook", md.hook], ...md.beats.map(b => [`beat ${b.id}`, b.text] as [string, string]));
     if (md.titleCard) texts.push(["TitleCard", md.titleCard]);
     for (const b of md.beats) for (const it of b.onScreen ?? []) texts.push([`OnScreen (beat ${b.id})`, it.text]);
+    if (md.shoutout) texts.push(["shoutout", md.shoutout]);
     if (md.outro) texts.push(["outro", md.outro]);
   }
   const j = json as { scenes?: { id?: string; onScreenText?: unknown }[]; metadata?: Record<string, unknown> } | null;
@@ -189,7 +208,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
       for (const w of tagalogWarnings(tagalogTexts(parsedMdForWarnings, json))) deps.log(`warn tagalog: ${w}`);
     } else if (parsedMdForWarnings) {
       // Universal acronym clarity check for all non-Tagalog channels too.
-      const fullNarration = [parsedMdForWarnings.hook, ...parsedMdForWarnings.beats.map(b => b.text), parsedMdForWarnings.outro ?? ""].join(" ");
+      const fullNarration = [parsedMdForWarnings.hook, ...parsedMdForWarnings.beats.map(b => b.text), parsedMdForWarnings.shoutout ?? "", parsedMdForWarnings.outro ?? ""].join(" ");
       for (const w of unexplainedAcronyms(fullNarration)) deps.log(`warn script: ${w}`);
     }
     if (path.endsWith(".json")) {
@@ -203,6 +222,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
         })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
         for (const w of docRevealWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
+        for (const w of infographicWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
       }
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }

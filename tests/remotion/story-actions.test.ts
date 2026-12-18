@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { evaluateActor3d, evaluateActorPose, resolveCharacterProfileLayout } from "../../remotion/lib/actor3d.js";
-import { meetPartners, PARTNER_REACTION, reactToPartners, STORY_ACTIONS, storyPose } from "../../remotion/lib/storyActions.js";
+import { meetPartners, PARTNER_REACTION, reactToPartners, STORY_ACTIONS, storyHands, storyPose } from "../../remotion/lib/storyActions.js";
 import { type ActorAction, ActorActionSchema, CharacterSpecSchema } from "../../src/script/scriptJson.js";
 
 const ACTIONS = Object.keys(STORY_ACTIONS) as ActorAction[];
@@ -12,7 +12,7 @@ const hands = (p: Arms) => [hand(-0.38, p.armLRot, p.elbowLRot), hand(0.38, p.ar
 const moved = (a: Arms, b: Arms) => Math.max(...hands(a).map((h, i) => Math.hypot(h[0] - hands(b)[i]![0], h[1] - hands(b)[i]![1])));
 
 test("every story action is a valid action", () => {
-  expect(ACTIONS).toHaveLength(39);
+  expect(ACTIONS).toHaveLength(42);
   for (const a of ACTIONS) expect(ActorActionSchema.safeParse(a).success, a).toBe(true);
 });
 
@@ -126,4 +126,60 @@ test.each(Object.keys(PARTNER_REACTION))("reacting to %s starts, stops and gives
     prev = pose;
   }
   expect(seen).toEqual(new Set(["standing", PARTNER_REACTION[action as ActorAction]!.reaction, "wave"]));
+});
+
+test("walk and sprint cycles produce opposite shoe pitch rotation and vertical stride bob", () => {
+  const walkState = {
+    ...at(cast({ action: "standing" }, {}), 15)[0]!,
+    moveMode: "walk" as const,
+    stridePhase: Math.PI / 2,
+    facing: "right" as const,
+  };
+  const pWalk = evaluateActorPose(walkState, 0.5, false, undefined, 1, undefined, { actorId: "w" });
+  expect(pWalk.shoeLRotZ).toBeGreaterThan(0.1);
+  expect(pWalk.shoeRRotZ).toBeLessThan(-0.1);
+
+  const midStance = evaluateActorPose({ ...walkState, stridePhase: 0 }, 0.5, false, undefined, 1, undefined, { actorId: "w" });
+  expect(midStance.bodyOffsetY).toBeGreaterThan(pWalk.bodyOffsetY);
+});
+
+test("high-energy snappy actions (shrug, point_viewer) use anticipation and overshoot blending", () => {
+  const spec = { role: "citizen" as const, expression: "neutral" as const, action: "standing" as const, prop: "none" as const, position: "center" as const, reactions: [{ atPct: 0.3, action: "shrug" as const }] };
+  const early = evaluateActor3d(spec, 181, 600, 60);
+  const mid = evaluateActor3d(spec, 185, 600, 60);
+  expect(early.actionBlend).toBeLessThan(0);
+  expect(mid.actionBlend).toBeGreaterThan(1);
+});
+
+test("cradle_baby_guard holds the baby at the chest with the right arm and raises a guarding left fist", () => {
+  const p = storyPose("cradle_baby_guard", 0.5, 1)!;
+  const [left, right] = hands({ armLRot: p.armL, elbowLRot: p.elbowL, armRRot: p.armR, elbowRRot: p.elbowR });
+  // Right (cradling) hand stays in front of the chest, below the chin.
+  expect(right![1]).toBeGreaterThan(0.3);
+  expect(right![1]).toBeLessThan(0.75);
+  // Left (weapon) hand is held out to the side, above the hip: a guard between the baby and the enemy.
+  expect(left![0]).toBeLessThan(-0.7);
+  expect(left![1]).toBeGreaterThan(0.3);
+  expect(storyHands("cradle_baby_guard", 1)?.left).toBe("fist");
+});
+
+test("appearance.weaponHand accepts left and right only", () => {
+  const base = { id: "hero", role: "soldier", action: "cradle_baby_guard", appearance: { weaponOrProp: { style: "spear" } } };
+  expect(CharacterSpecSchema.safeParse({ ...base, appearance: { ...base.appearance, weaponHand: "left" } }).success).toBe(true);
+  expect(CharacterSpecSchema.safeParse({ ...base, appearance: { ...base.appearance, weaponHand: "both" } }).success).toBe(false);
+});
+
+test("cradle_baby_guard with a right-hand weapon holds the baby in the left arm and guards forward with the right", () => {
+  for (const dir of [1, -1] as const) {
+    const p = storyPose("cradle_baby_guard", 0.5, dir, true)!;
+    const [left, right] = hands({ armLRot: p.armL, elbowLRot: p.elbowL, armRRot: p.armR, elbowRRot: p.elbowR });
+    // Left (cradling) hand stays at the chest, below the chin.
+    expect(Math.abs(left![0])).toBeLessThan(0.3);
+    expect(left![1]).toBeGreaterThan(0.3);
+    expect(left![1]).toBeLessThan(0.75);
+    // Right (weapon) hand reaches out toward the threat at about chest height.
+    expect((right![0] - 0.38) * dir).toBeGreaterThan(0.5);
+    expect(right![1]).toBeGreaterThan(0.55);
+    expect(storyHands("cradle_baby_guard", dir, true)?.right).toBe("fist");
+  }
 });

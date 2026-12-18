@@ -157,3 +157,25 @@ describe("3D character-vs-object collision avoidance (obstacles3d)", () => {
     expect(seated!.z).toBeCloseTo(-0.44, 5);
   });
 });
+
+describe("walkable deck set pieces", () => {
+  const scene = {
+    environment: "outdoor",
+    setPieces: [{
+      name: "stone_jetty_pier",
+      pos: [-0.45, 0, 1.65],
+      parts: [
+        { shape: "rounded-box", size: [2.2, 0.24, 2.4], pos: [0, 0.12, 0], color: "#8a7a66" },
+        { shape: "cylinder", size: [0.14, 0.9, 0.14], pos: [-0.95, 0.38, -0.8], color: "#5a4a3a" },
+      ],
+    }],
+  } as unknown as Scene3dSpec;
+
+  it("keeps people standing on a pier deck where they are, but still treats its posts as solid", () => {
+    const obstacles = collectSceneObstacles(scene, 0);
+    expect(obstacles).toHaveLength(1);
+    const [onDeck] = resolveCharacterObstacles([makeActor(0, 0.9)], obstacles);
+    expect(onDeck!.x).toBeCloseTo(0, 5);
+    expect(onDeck!.z).toBeCloseTo(0.9, 5);
+  });
+});

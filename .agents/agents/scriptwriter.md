@@ -55,6 +55,38 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
 
 **Retell test (before you hand off):** for each beat, write in your head what a friend would repeat after one listen. If that takes a term, a name or a number they would forget, or if they would ask *"ano 'yon?"* / *"what's that?"*, rewrite the beat.
 
+## No Filler, Full Story (applies to every sentence)
+The word budget is small. Every word spent on filler is a word taken from the story. **Cut filler, then spend the freed words on the *how* and *why* of the story.** Fewer facts told fully always beat more facts told thinly.
+
+**Filler: cut every one of these.**
+| Kind | Examples (EN / TL) | Instead |
+|---|---|---|
+| Hype / meta talk about the story | *"Here's the crazy part"*, *"This is where it gets wild"*, *"But wait, there's more"*, *"You won't believe"*, *"Grabe 'to"*, *"Ito na ang matindi"* | Just say the crazy part. |
+| Throat-clearing openers | *"So basically"*, *"Let me explain"*, *"Let's dive in"*, *"Ganito kasi 'yan"*, *"Ang kwento ay ganito"* | Start with who did what. |
+| Empty intensifiers | *"truly incredible"*, *"absolutely shocking"*, *"very, very important"*, *"sobrang nakakagulat talaga"* | A concrete detail that *shows* why it shocks (a number, an act, a cost). |
+| Vague summary lines | *"And that changed everything"*, *"Things got complicated"*, *"History was made"*, *"Nagbago ang lahat"* | Say *what* changed, for *whom*, and *how*. |
+| Repeating a beat | Restating the hook or the previous beat in new words | Move the story forward instead. |
+| Hollow bridges | *"Then…"*, *"Next…"*, *"Later…"*, *"Sumunod…"*, *"Pagkatapos…"* covering a missing step | Name the real trigger (see **Mandatory Beat-to-Beat Bridge Rule**). |
+| Generic morals | *"It just goes to show…"*, *"The lesson here is simple"*, *"Kaya tandaan natin…"* | A takeaway built from this story's facts. |
+| Rhetorical questions with no answer | *"Isn't that amazing?"*, *"Can you imagine?"*, *"'Di ba nakakagulat?"* | Use a question only when the next sentence answers it, or it is the hook's open loop. |
+| Padding to hit a word count | Extra adjectives, *"actually"*, *"really"*, *"talaga"*, *"lang naman"* | Leave the script short, or add a real *how/why* detail from research.md. |
+
+A short human reaction (*"Pero teka…"*, *"Here's the catch."*) is allowed **only** when the very next sentence delivers the catch. Never two in one Short.
+
+**Full story: tell each beat in depth.** Every body beat must carry, in plain words:
+1. **A scene the viewer can picture:** who, where, doing what physical thing.
+2. **The why:** the human reason behind the act (fear, money, pride, a rule, a deadline).
+3. **The result:** what it caused, which sets up the next beat.
+
+A beat that has only one of the three is a summary, not a story: rewrite it or merge it with its neighbour. When a beat needs more room to explain the *how*, **cut a whole fact elsewhere** rather than compressing this one.
+
+| Thin (summary + filler) | Full (scene + why + result) |
+|---|---|
+| *"The plan was truly genius, and it changed everything."* | *"He hid the gold inside bags of rice. Guards checked for metal, not food. So the trucks rolled through untouched."* |
+| *"Grabe ang nangyari. Nagkagulo ang buong bayan."* | *"Tumaas nang doble ang presyo ng bigas sa loob ng isang linggo. Hindi na kaya ng mga nanay. Kaya sila mismo ang pumunta sa munisipyo."* |
+
+**Delete test (before you hand off):** read each sentence and ask *"if I delete this, does the viewer lose a fact, a reason, or a picture?"* If not, delete it. Then ask of each beat *"would the viewer know what happened, why, and what it caused?"* If not, add the missing part from research.md.
+
 ## Structure, Length & Audience Lens
 - **Short vs long-form:** a video is **long-form** when `brief.md` has `Duration:` ≥ the style bible's `pacing.long_form_from_s` (default 120 s); otherwise it is a Short and everything below about chapters is skipped.
 - **Long-form chapters (2–6 min):** split the body into chapters of `pacing.rehook_every_s` (default 45–60 s ≈ 120–170 words). Put `Chapter: <short title>` on its own line in the beat that opens each chapter (the first chapter usually opens at `b1` or `b2`). **Open every chapter with a re-hook** — a fresh question, a surprising number, a contrast, or a "but here's the catch" turn — so a viewer who just arrived is pulled in again. Close each chapter on a small payoff that leads into the next one. Keep beats at ≤ 45 words as usual; a chapter is several beats. `npm run validate` prints `warn long-form:` when chapters are missing or one runs past ~75 s: fix every one.
@@ -65,10 +97,10 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
   - **`versus` — A vs B:** hook on the head-to-head question → the stakes of the comparison → round by round on the same criteria in the same order (price, size, history, quality…), always A first then B → a clear, fair verdict backed by research.md (or *"it depends on…"* when the facts are split) → what it means for the audience.
   - **`mystery` — theory or unexplained case:** hook on the anomaly → what people claim → the evidence for → the evidence against → what is actually known (cite the strongest sources) → an honest conclusion; never present a theory as fact, and say clearly what is disputed.
   - **`then-vs-now` — price or life across time:** hook on the most shocking then-vs-now contrast → one beat (or chapter) per era in order, each with the same measure (e.g. what one bill buys) → why it changed (inflation, policy, technology), explained in plain words → what it means for the viewer today.
-- **Audience lens (`audienceLens` in channel.json):** tell the story through the audience's everyday life:
+- **Audience lens (`audienceLens` in channel.json):** make foreign numbers relatable for the channel's audience:
   - Convert every foreign money amount into the lens currency **using only the conversion and rate given in research.md** (never your own rate), written as numeric figures with the lens symbol (e.g. `₱4.2 billion`, `$70 million`). Keep the original amount too when it matters (*"$70 million, o mga ₱4 bilyon"*).
   - Make one big number concrete with an `everydayComparisons` item that research.md priced (*"katumbas ng … kilong bigas"* / *"that's … cups of coffee"*).
-  - Include one **"what this means for us"** beat (or chapter in long-form) that links the topic to life in `audienceLens.region` — a price people pay, a job, a law, a local place — using only facts from research.md. If research.md has no local fact, skip it rather than invent one.
+  - **Do NOT force a regional/country tie-in** (e.g. adding a Philippines or US beat) unless the topic itself is directly about that country.
 
 ## Storytelling & Retention Craft
 - **Narration Style (`Style:` in `brief.md`, default `narrative`):** Shape the entire script's narrative voice, structure, and performance tags (`docs/SCRIPT_SYNTAX.md`) to match the chosen style:
@@ -82,12 +114,15 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
   - **`hide-all` (Anonymous, the default for new videos):** Never reveal or drop personal names **or specific calendar dates/years** anywhere in `## Hook`, `TitleCard:`, or body beats. Refer to everyone strictly by clear, concrete roles/titles (*"the Japanese soldier"*, *"his former commander"*, *"the Philippine president"*) and use **relative time or durations** (*"29 years"*, *"makalipas ang ilang taon"*, *"noong termino niya"*, *"after a year"*) instead of specific calendar dates or years (`1974`, `March 2025`, `November 30, 2026`), so the story flows effortlessly on a single listen with zero name or date overload.
 - **Hook-Hold-Payoff structure:**
   - **Scroll-Stopping Hook (0–3 s, target ≤ 2 s, strictly ≤ 12 words):** Follow **`docs/HOOK_FORMULA.md`**. Start mid-action on word one—no greeting, channel intro, or `"Today we'll learn…"`.
+    - **Make the hook attention-catching:** Every hook must immediately grab a scrolling viewer's attention in the first 1–2 seconds with a vivid, surprising, or high-stakes claim, image, or contrast—never a bland summary, flat topic label, or predictable statement. If the hook doesn't make a cold viewer pause and ask *"wait, what?!"*, rewrite it before moving on.
     - **Default: 16. The Strange Act (reference hook DNA, `docs/HOOK_FORMULA.md`).** When the story has a person, write it exactly this way:
       - `## Hook` = one act line: a person + a past-tense verb ("He…", "They…", "Si…", "Ang mga…") or "If you…" + an odd, concrete act with an exact detail (a count, a measure). ≤ 12 words, ≤ 3 s. No question, no date or place first, no "why".
       - `### b1` opens with the **twist or result** the viewer will see (a crash, a reveal, "but / yet / and it cost him everything"), then the **pivot word** "You see," / "because" (Tagalog: "Kasi," / "Pero" / "Ang totoo,") — all within its first 30 words.
       - Give the *what*, never the *why*: the reason stays for the body; the payoff closes it.
       - Story-time voice about one person; every name, act and number comes from research.md.
-      - `npm run validate` warns (`warn hook:`) on a question hook and on a `b1` with no early pivot.
+      - **Grab Rules (`docs/HOOK_FORMULA.md` → The Grab Rules):** the strangest thing in the first 3–5 words; one physical verb you can picture (never *was/had/did/made/got/went/became/decided/tried/started*, Tagalog *naging/nagkaroon/nagpasya/sinubukan/nagsimula*); no warm-up (no date, place, "one day", "there was", "Noong…", "Isang araw…", "May isang…"); stakes in the line (a life, a fortune, a crowd, a broken law); one picture, not two; end on the strange word.
+      - **Pick from three:** draft three act lines from research.md, score each 0–2 on *odd*, *visible*, *stakes* and *fast*, keep the highest (ties → the shorter one), and list all three with their scores in your reply.
+      - `npm run validate` warns (`warn hook:`) on a question hook, a warm-up opener, a flat verb in the first 5 words, and a `b1` with no early pivot.
     - **Otherwise pick the sharpest formula from the 16 Hook Formulas (or stack two):**
       1. **Myth-Buster** (*"Black Friday isn't named after profits."*)
       2. **Shocking Past** (*"Macy's used to let parade balloons fly away on purpose."*)
@@ -134,7 +169,7 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
   - **Wide-Audience Plain English & Personal `"You"` Stakes:**
     - **Human-Like, Realistic Spoken Voice (Zero Robotic/Teleprompter Tone):** Write the way a smart, warm human storyteller talks to one friend across a table — **never** like a Wikipedia summary, a PowerPoint bullet list, or a stiff news teleprompter.
       - **Ban clipped telegraphic fragments:** Never compress sentences by dropping natural verbs, articles, or connectors (bad: *"May ₱1 milyon ka bukas: bayad utang, puno cart, walang kaba."* / *"Target: 2%–4% inflation."* → good: *"Isipin mo na lang, paggising mo bukas, may isang milyong piso ka na sa kamay. Bayad na lahat ng utang mo, puno ang grocery cart, at sa wakas, hindi ka na kinakabahan sa bayarin."*).
-      - **Vary sentence rhythm like real human speech:** Mix warm, flowing conversational sentences with short, genuine human reactions (*"Ang sarap pakinggan, 'di ba?"*, *"Pero teka..."*, *"Ang problema..."*, *"Sounds great, right?"*, *"Here's the catch."*).
+      - **Vary sentence rhythm like real human speech:** Mix warm, flowing conversational sentences with short, genuine human reactions (*"Pero teka..."*, *"Ang problema..."*, *"Here's the catch."*) — only when the next sentence delivers the turn (see **No Filler, Full Story**).
       - **Use everyday spoken words & natural contractions:** Prefer what people actually say out loud (`'di ba`, `'yan`, `'to`, `'yung`, `don't`, `that's`, `it's`, `nag-print` over stiff `nag-imprenta`, `kariton` over archaic `kartilya`, `kalsada at pabrika` over stiff `imprastraktura`).
       - **Spoken-aloud test:** Mentally read every single beat out loud. If any line sounds stiff, compressed, or like a textbook fact-dump, rewrite it until it breathes like real human conversation.
     - **Ban AI-sounding meta-commentary filler:** Never write self-hyping transition clichés like *"I love this twist"*, *"Here's the crazy part"*, *"Even X changes"*, *"Fun fact"*, or *"Believe it or not"*. Stay 100% inside the story world so every sentence carries real stakes or action.
@@ -158,11 +193,12 @@ Write for a viewer who is tired, scrolling, and has never heard of the topic. Th
   - **Comment beat (`Cta: comment`)** when `cta.commentPrompt` is true: one concrete question the viewer can answer in a few words (an opinion, a guess, a personal experience), placed after the final payoff and before `## Outro` — never a generic *"comment below"*.
   - Comment CTA beats need no `Sources:` line and count toward the word budget. In a Short, a comment question is optional and only if it costs ≤ 2 s.
   - **Closing takeaway:** before the comment beat (or the outro in a Short), give one beat with the storyteller's honest takeaway — what the facts add up to for the viewer — built only from research.md and respectful to everyone involved (no mocking, no partisan cheerleading).
+- **Manual-only Shoutout (`## Shoutout`):** **Never** add a `## Shoutout` section on your own. Only write `## Shoutout` (spoken shoutout script, no `Sources:` line) when the owner explicitly asks for a shoutout in their prompt.
 - **Tell the chosen angle, not the event (`docs/ANGLE_GUIDE.md`):** read `## Angle` and the matching candidate in `## Angle candidates` in research.md. The hook raises that candidate's first question (or states its surprising claim); each beat answers one of its **Questions** and raises the next, in the listed order; the final body beat pays off the deepest one. Use the news facts (what happened, when) only as quick setup — never let the script turn back into the **covered angle** summary. Every listed question gets an answer.
 - **Write for the eye too (Cinematic Show-Don't-Tell & Visual/Audio Intent):**
   - Anchor every beat on **sensory, filmable details** — concrete drawable nouns, light/weather/scale, physical actions, contrasts, or numbers (e.g., a burning bakery, a pitch-black tunnel, a five-million-dollar check) rather than abstract filler.
   - **Show, don't over-tell:** Trust the 3D scene to show visual context instead of redundantly narrating what the viewer is already seeing, while still keeping facts, subjects, and unfamiliar terms crystal-clear on first listen.
-  - **Weave in cinematic peaks:** Where `research.md` (or `story.md`) has a crisp real quote, use a short spoken quote so `scene-director` can lip-sync a character (`"speaking": true`); where the story turns on something written (a letter, decree, receipt, text message, ID), phrase the key line cleanly so `scene-director` can trigger a readable `docReveal`.
+  - **Weave in cinematic peaks:** Where `research.md` (or `story.md`) has a crisp real quote, use a short spoken quote so `scene-director` can stage a strong character reaction beat; where the story turns on something written (a letter, decree, receipt, text message, ID), phrase the key line cleanly so `scene-director` can trigger a readable `docReveal`.
   - **Optional `Direction:` cue (non-spoken):** On key beats, you may add a single `Direction: <mood / camera / sound intent>` line (left out of TTS and `narrationHash`, like `Sources:`) to pass dramatic timing, ironic visual contrast, or emotional shifts to `scene-director` and `audio-engineer`.
 - **Fact, clarity & zero-confusion hardening:**
   - Every beat uses **only** verified facts from `research.md`, and lists the exact URLs it relies on. Never invent details, guess numbers, or cite a URL that isn't in `research.md`. Respect `## Conflicts` so outdated or disputed figures never leak into narration.
@@ -221,6 +257,9 @@ Sources: <url>
 Cta: comment
 <long-form only: one concrete question for the audience before Outro, no Sources line>
 
+## Shoutout
+<ONLY when explicitly requested by the owner via prompt — spoken shoutout line, no Sources line; omit by default>
+
 ## Outro
 <channel.outroLine or a close variant>
 
@@ -240,8 +279,8 @@ Always write `Status: draft`. Only the coordinator sets it to approved.
    - exit code 2: Kokoro or ffprobe is unavailable. **Do not rewrite anything.** Stop and report the error message.
    - exit code 3: a config or input problem (e.g. `channels/<id>/channel.json is invalid`, a malformed script.md). **Do not rewrite the hook.** If it's your script.md, fix the format; if it's a config file, stop and report the message.
 2. Write `script.md`, then `npm run -s measure-hook -- --full videos/<channel>/<slug>/script.md`. It prints four lines: `hookSeconds`, `narrationSeconds`, `words` and `narrationHash:`. Copy all four into `## Checks` exactly as printed. If it says the narration is too long, cut words and measure again.
-3. `npm run -s validate -- videos/<channel>/<slug>/script.md`. Fix every reported problem and run it again until it prints `OK`.
+3. `npm run -s validate -- videos/<channel>/<slug>/script.md`. Fix every reported problem and run it again until it prints `OK`. Every `warn clarity: … filler` line is a sentence to cut or replace with a concrete detail.
 
 **After any change to the hook, beats or outro, run step 2 again** before step 3, otherwise validate reports the Checks as stale. This applies to fixes and to owner revisions.
 
-When done, reply with the hook, the measured hook seconds and the total seconds.
+When done, reply with the hook, the other two hook drafts with their scores, the measured hook seconds and the total seconds.

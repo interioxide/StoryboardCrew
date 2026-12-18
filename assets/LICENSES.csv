@@ -1,9 +1,46 @@
 file,source_url,license,attribution
 config/rig.json,https://creativecommons.org/publicdomain/zero/1.0/,CC0-1.0,Procedural 2D puppet rig specification (CC0-1.0)
 @fontsource/montserrat,https://fonts.google.com/specimen/Montserrat,OFL-1.1,Montserrat font by Julieta Ulanovsky (SIL OFL 1.1)
+@fontsource/poppins,https://fonts.google.com/specimen/Poppins,OFL-1.1,Poppins font by Indian Type Foundry (SIL OFL 1.1)
+@fontsource/oswald,https://fonts.google.com/specimen/Oswald,OFL-1.1,Oswald font by Vernon Adams (SIL OFL 1.1)
 @fontsource/nunito,https://fonts.google.com/specimen/Nunito,OFL-1.1,Nunito font by Vernon Adams (SIL OFL 1.1)
 .cache/sfx/*,https://ffmpeg.org/,CC0-1.0,Procedural FFmpeg lavfi SFX (public domain / no attribution required)
 world-atlas,https://github.com/topojson/world-atlas,CC0-1.0,Natural Earth world country boundaries via world-atlas (Public Domain / ISC)
 @fontsource/im-fell-english,https://fonts.google.com/specimen/IM+Fell+English,OFL-1.1,IM Fell English font by Igino Marini (SIL OFL 1.1)
 @fontsource/caveat,https://fonts.google.com/specimen/Caveat,OFL-1.1,Caveat font by Impallari Type (SIL OFL 1.1)
 @fontsource/courier-prime,https://fonts.google.com/specimen/Courier+Prime,OFL-1.1,Courier Prime font by Alan Dague-Greene (SIL OFL 1.1)
+assets/models/wooden-chair.glb,https://poly.pizza/m/UfKvrZBK6C,CC0-1.0,"""Office Chair"" by Quaternius, https://poly.pizza/m/UfKvrZBK6C. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/table-lamp.glb,https://poly.pizza/m/1nKtMmYxLT,CC0-1.0,"""Lamp With Shade"" by CreativeTrio, https://poly.pizza/m/1nKtMmYxLT. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/historic-cannon.glb,https://poly.pizza/m/J15vlPVvKK,CC0-1.0,"""Cannon"" by Quaternius, https://poly.pizza/m/J15vlPVvKK. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/kitchen-fridge.glb,https://poly.pizza/m/3NYolcXB1o,CC0-1.0,"""Fridge"" by Quaternius, https://poly.pizza/m/3NYolcXB1o. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/modern-laptop.glb,https://poly.pizza/m/GnbwSUiVty,CC0-1.0,"""Laptop"" by Kenney, https://poly.pizza/m/GnbwSUiVty. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/treasure-chest.glb,https://poly.pizza/m/O72u4Drp8k,CC0-1.0,"""Chest"" by Quaternius, https://poly.pizza/m/O72u4Drp8k. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/horse-animated.glb,https://poly.pizza/m/bEdE4rmZy9,CC0-1.0,"""White Horse"" by Quaternius, https://poly.pizza/m/bEdE4rmZy9. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/wooden-boat.glb,https://poly.pizza/m/YwdXrwbN3o,CC-BY-3.0,"""Boat"" by Pixel, https://poly.pizza/m/YwdXrwbN3o. Licence at https://creativecommons.org/licenses/by/3.0"
+assets/models/sedan-car.glb,https://poly.pizza/m/unqqkULtRU,CC0-1.0,"""Car"" by Quaternius, https://poly.pizza/m/unqqkULtRU. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/yacht.glb,https://poly.pizza/m/1ZuSXvhkRg_,CC-BY-3.0,"""Boat"" by Poly by Google, https://poly.pizza/m/1ZuSXvhkRg_. Licence at https://creativecommons.org/licenses/by/3.0"
+assets/models/sail-ship.glb,https://poly.pizza/m/cIzO4MBPqI,CC0-1.0,"""Sail Ship"" by Quaternius, https://poly.pizza/m/cIzO4MBPqI. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/galleon-ship.glb,https://poly.pizza/m/mEQj2wZ3GC,CC0-1.0,"""Ship"" by Quaternius, https://poly.pizza/m/mEQj2wZ3GC. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/cruise-ship.glb,https://poly.pizza/m/dgLCxDWhnZQ,CC-BY-3.0,"""Cruise ship"" by Poly by Google, https://poly.pizza/m/dgLCxDWhnZQ. Licence at https://creativecommons.org/licenses/by/3.0"
+assets/models/container-ship.glb,https://poly.pizza/m/3AmDGcCu6Ll,CC-BY-3.0,"""Container Ship"" by Alex Safayan, https://poly.pizza/m/3AmDGcCu6Ll. Licence at https://creativecommons.org/licenses/by/3.0"
+assets/models/battleship.glb,https://poly.pizza/m/aYAmfkUYZjg,CC-BY-3.0,"""Simple Battleship"" by Thomas de Rivaz, https://poly.pizza/m/aYAmfkUYZjg. Licence at https://creativecommons.org/licenses/by/3.0"
+assets/models/modern-house.glb,https://poly.pizza/m/6PGyqELX8M-,CC-BY-3.0,"""House"" by Poly by Google, https://poly.pizza/m/6PGyqELX8M-. Licence at https://creativecommons.org/licenses/by/3.0"
+assets/models/cottage-house.glb,https://poly.pizza/m/YDGLLT0emC,CC0-1.0,"""Cottage"" by CreativeTrio, https://poly.pizza/m/YDGLLT0emC. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/cabin-shed.glb,https://poly.pizza/m/HTx7PZt6Zm,CC0-1.0,"""Cabin Shed"" by CreativeTrio, https://poly.pizza/m/HTx7PZt6Zm. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/cellphone.glb,https://poly.pizza/m/3oGDGMrc6rm,CC-BY-3.0,"""Cell phone"" by Poly by Google, https://poly.pizza/m/3oGDGMrc6rm. Licence at https://creativecommons.org/licenses/by/3.0"
+assets/images/mobile-legends-logo.png,https://commons.wikimedia.org/wiki/File:Mobile_Legends_Logo.webp,Editorial-Trademark,"""Mobile Legends: Bang Bang"" logo (Moonton), via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Mobile_Legends_Logo.webp (editorial commentary/review use)"
+assets/models/old-rifle.glb,https://poly.pizza/m/neEjwx9bBJ,CC0-1.0,"""Rifle"" by Quaternius, https://poly.pizza/m/neEjwx9bBJ. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/modern-rifle.glb,https://poly.pizza/m/Bgvuu4CUMV,CC0-1.0,"""Assault Rifle"" by Quaternius, https://poly.pizza/m/Bgvuu4CUMV. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/pistol.glb,https://poly.pizza/m/BoZWhFdsj4,CC-BY-3.0,"""9mm Pistol"" by Quaternius, https://poly.pizza/m/BoZWhFdsj4. Licence at https://creativecommons.org/licenses/by/3.0"
+assets/models/sword.glb,https://poly.pizza/m/9lLmH8Et4K,CC0-1.0,"""Sword"" by Quaternius, https://poly.pizza/m/9lLmH8Et4K. Licence at https://creativecommons.org/publicdomain/zero/1.0/"
+assets/models/katana.glb,https://poly.pizza/m/7Ly4_Ou8HXK,CC-BY-3.0,"""Katana Sword"" by Nick Ladd, https://poly.pizza/m/7Ly4_Ou8HXK. Licence at https://creativecommons.org/licenses/by/3.0"
+remotion/maps/Globe3D.tsx,https://github.com/doorlessai/explainer-video,MIT,"Globe3D paper-relief globe, depth-banded sea, fwidth graticule and log-distance dive techniques adapted (no code or data copied) from doorlessai/explainer-video styles/geopolitics-chokepoint; MIT License, Copyright (c) 2026 Crazy Mei (@CrazyKaomei / github.com/kaomei); also remotion/lib/globe3d.ts and remotion/maps/globe3dTextures.ts"
+assets/maps/admin1-10m.json,https://www.naturalearthdata.com/downloads/10m-cultural-vectors/,Public-Domain,"Natural Earth 10m Admin-1 States and Provinces (Public Domain); simplified offline via npm run fetch-map-data"
+@phosphor-icons/react,https://github.com/phosphor-icons/react,MIT,"Phosphor Icons by Helena Zhang and Tobias Fried (MIT); bundled offline pictogram and step icons for infographic templates"
+flubber,https://github.com/veltman/flubber,MIT,"flubber SVG shape morphing by Noah Veltman (MIT)"
+d3-scale,https://github.com/d3/d3-scale,ISC,"d3-scale by Mike Bostock (ISC); infographic axes and ticks"
+d3-shape,https://github.com/d3/d3-shape,ISC,"d3-shape by Mike Bostock (ISC); infographic curves, areas, stacks and arcs"
+d3-interpolate,https://github.com/d3/d3-interpolate,ISC,"d3-interpolate by Mike Bostock (ISC); color and number interpolation"
+@remotion/paths,https://www.remotion.dev/docs/paths,MIT,"@remotion/paths (MIT); SVG path draw-on helpers"
+@remotion/shapes,https://www.remotion.dev/docs/shapes,MIT,"@remotion/shapes (MIT); SVG shape primitives"
+@remotion/noise,https://www.remotion.dev/docs/noise,MIT,"@remotion/noise (MIT); deterministic noise for organic infographic drift"

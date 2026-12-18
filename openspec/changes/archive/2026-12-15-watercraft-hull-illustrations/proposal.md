@@ -1,0 +1,35 @@
+# Proposal
+
+## Why
+
+Boats and ships in 3D scenes currently look like plain box-shaped platforms or flat-sided slabs: `wooden-skiff` is three `InkBox` blocks stuck together, `fishing-boat` / modern `ship` / `warship` are vertical 2D extrusions with flat solid tops and vertical slab walls, historic `ship` (galleon/carrack) is a side-profile extrusion with flat rectangular bow and stern walls, and custom `setPieces` have no curved hull primitive so scene directors fall back to `rounded-box` or `prism` blocks. In addition, characters boarding or riding watercraft lack dedicated boarding structures (gangplanks, rope ladders), sloped ramp walkability, and recessed cockpit seating depth inside hollow hulls. Upgrading all watercraft props, adding a parametric lofted hull primitive, and supporting realistic character onboarding gives every boat and ship an unmistakable curved naval silhouette and authentic character-vessel staging from every camera angle.
+
+## What Changes
+
+- **Pure-TS 3D Lofted Hull Geometry Engine (`remotion/lib/geo/hull.ts`):** Build a deterministic, cached parametric multi-station hull lofter that sweeps realistic transverse cross-sections (keel/V-bottom, rounded bilge, flared bow, tumblehome or sheer rise, tapered stem and stern, optional hollow cockpit interior with inner planking, gunwale cap rim, and thwarts/deck floor) along the longitudinal axis.
+- **Upgrade All 5 Procedural Watercraft Props (`remotion/three/Watercraft3D.tsx`, wired from `Props3D.tsx` & `ExtraProps3D.tsx`):**
+  - `wooden-skiff`: Replace the 3-box platform with a hollow double-ended clinker-planked wooden boat featuring curved sheer, pointed bow/stern stems, gunwale rim, interior floor ribs, rowing thwarts, oarlocks, and sculpted blade oars.
+  - `fishing-boat`: Replace the solid vertical extrusion with a hollow curved Southeast Asian sampan/banca hull with upturned prow, recessed interior deck, gunwale trim, ribbed bamboo canopy frame, mast/sail rigging, and rudder/tiller.
+  - `ship` (historic pre-1900 eras): Replace the flat-faced side-extruded hull with a true 3D lofted carrack/galleon hull that tapers smoothly to a curved beakhead bow and narrows toward a rounded lower stern tuck with tumblehome, recessed walkable waist deck, continuous curved wales/bulwarks, sculpted stern galleries, and tapered masts/rigging.
+  - `ship` (modern eras): Replace the vertical slab extrusion with a lofted cargo hull featuring a flared raked bow, bulbous bow foot below the waterline, raised forecastle sheer, recessed cargo coaming/deck, and cleaner bridge/crane silhouette.
+  - `warship`: Replace the 5-point vertical polygon extrusion with a sleek flared-bow naval destroyer hull with sheer rise at the bow, recessed deckhouse, angled radar mast, and tapered deck turret.
+- **Realistic Character Onboarding & Cockpit Grounding (`src/script/scriptJson.ts`, `remotion/three/Watercraft3D.tsx`, `remotion/lib/worldPlacement.ts`):**
+  - Add optional `boarding: "gangplank" | "ladder" | "none"` and `boardingSide: "starboard" | "port"` on `Prop3dSchema` for `ship` and `warship`, rendering either a planked wooden gangplank (with cross-cleats, twin rope handrails, and a matching bulwark entry gap) or a rope-and-wood-rung side boarding ladder draped from the waist bulwark to the waterline.
+  - Extend `DeckSupport` and `deckSupportAt` in `remotion/lib/worldPlacement.ts` with sloped ramp interpolation (`slopeAxis`, `deckYStart`, `deckYEnd`) so characters walking along a ship's gangplank or narrow gangplank `setPiece` smoothly ascend from shore/pier level (`y = 0`) to the ship waist deck (`y = deckY`), and auto-register `"boat-hull"` `setPieces` as walkable cockpit decks even when narrower than `1.5u`.
+  - Seat small-boat interior floors (`wooden-skiff`, `fishing-boat`, `"boat-hull"` hollow presets) cleanly below the gunwale rim (`y ≈ 0.16–0.18` vs. rim `0.48–0.56`) so characters seated or standing aboard have their feet and shins naturally tucked *inside* the hull behind the near-side gunwale wall.
+- **Parametric `boat-hull` Set-Piece Shape (`src/script/scriptJson.ts`, `remotion/three/SetPieces.tsx`):** Add `"boat-hull"` to `SET_PIECE_SHAPES` with optional `hullStyle` (`"skiff" | "dugout" | "sampan" | "galleon" | "junk" | "cargo" | "warship"`) and `hollow` override so modular `setPieces` (e.g., *boloto* outrigger canoes, *balangay*, Siamese junks, or hero foreground ship decks) use real curved boat geometry instead of `rounded-box` platforms.
+- **Deck Continuity, Tests & Agent Guidance:** Preserve ship/warship deck elevations (`DECK_SPECS`), buoyancy physics, and footprints (`PROP_FOOTPRINT`), add unit tests in `tests/remotion/hull.test.ts` and `tests/remotion/worldPlacement.test.ts`, and document `"boat-hull"`, `boarding`, and upgraded watercraft props in `.claude/agents/art-director.md`, `.claude/agents/scene-director.md` (plus `npm run sync-agents`), `docs/ARCHITECTURE.md`, and `docs/SCRIPT_SYNTAX.md`.
+
+## Capabilities
+
+### New Capabilities
+- `watercraft-illustrations`: Realistic 3D lofted hull geometry, maritime anatomy, and character onboarding structures (gangplanks, rope boarding ladders, sloped ramp walkability, and recessed hollow-cockpit seating depth) for procedural watercraft props (`wooden-skiff`, `fishing-boat`, historic and modern `ship`, and `warship`).
+
+### Modified Capabilities
+- `parametric-3d-shapes`: Extend the cached parametric geometry kit with a `boat-hull` set-piece shape, `hullStyle` presets, and automatic walkable cockpit/gangplank deck registration so custom modular watercraft built via `setPieces` render curved 3D hulls and support onboard characters.
+
+## Impact
+
+- **Existing videos:** Yes — existing videos that include `wooden-skiff`, `fishing-boat`, `ship`, or `warship` props will render with upgraded curved 3D hulls on re-render. Ship/warship deck elevations (`DECK_SPECS`), collision footprints (`PROP_FOOTPRINT`), buoyancy bobbing, and `script.json` backwards compatibility are preserved; for hollow small boats (`wooden-skiff`, `fishing-boat`), the interior floor sits slightly lower inside the cockpit (`y ≈ 0.16–0.18`) so characters sit/stand genuinely *inside* the boat behind the gunwale rim rather than floating on top of the old box surface.
+- **Affected code:** `remotion/lib/geo/hull.ts` (new), `remotion/three/Watercraft3D.tsx` (new), `remotion/three/Props3D.tsx`, `remotion/three/ExtraProps3D.tsx`, `remotion/three/SetPieces.tsx`, `remotion/lib/worldPlacement.ts`, `remotion/lib/obstacles3d.ts`, `remotion/lib/stageCast.ts` (verification), `src/script/scriptJson.ts`, `tests/remotion/hull.test.ts` (new), `tests/remotion/worldPlacement.test.ts`, `docs/ARCHITECTURE.md`, `docs/SCRIPT_SYNTAX.md`, `.claude/agents/art-director.md`, `.claude/agents/scene-director.md`, and synced copies via `npm run sync-agents`.
+- **Constraints:** 100% free/OSS Three.js `BufferGeometry` math, CPU-only friendly (cached geometries with bounded triangle counts, zero per-frame allocations), zero network calls at render time.

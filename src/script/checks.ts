@@ -11,13 +11,22 @@ import { parseTaggedNarration } from "./tags.js";
 import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac } from "../../remotion/lib/docReveal.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
+import { checkHistoricalAttire } from "./attireRules.js";
 import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
 import { SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
 import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
 import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
 import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
-import { collectSceneObstacles } from "../../remotion/lib/obstacles3d.js";
+import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, PROP_FOOTPRINT } from "../../remotion/lib/obstacles3d.js";
+import { findCharacterSightlineBlockers, findFocusSightlineBlockers } from "../../remotion/lib/sightline.js";
+import { deckSupportAt, isWalkableDeckPart, solidVolumeAt, validateWorldPlacement, worldZonesFor, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
+import { findFlagCollisions } from "../../remotion/lib/flagClearance.js";
+import { VOLLEY_REACH as ARCHER_VOLLEY_REACH } from "../../remotion/lib/archery.js";
+import { computeTabletopSetPieceLifts } from "../../remotion/lib/setPieceGround.js";
+import { applyBattlefieldStandoff, factionCentroid } from "../../remotion/lib/battlefield.js";
+import { checkJointContinuity } from "../../remotion/lib/rigContinuity.js";
+import { hasGeoRegion } from "../../remotion/lib/geoRegions.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -37,7 +46,7 @@ const UNDERWATER_PROP_SET = new Set<string>(UNDERWATER_PROP_TYPES);
 /** True when a 3D scene is set in a microscopic or internal-body world. */
 export function isMicroscopicScene(sc: Scene3dSpec): boolean {
   if (sc.enclosure?.type === "fluid" || sc.enclosure?.type === "vessel") return true;
-  if (sc.ground?.kind === "none" || sc.ground?.kind === "tissue") return true;
+  if ((sc.ground?.kind === "none" && sc.water?.layout !== "full") || sc.ground?.kind === "tissue") return true;
   return sc.props.some(p => BIO_PROP_SET.has(p.type));
 }
 
@@ -331,6 +340,8 @@ export function checkScriptJson(
     mode?: VideoMode;
     /** Checks whether a local .glb model exists at assets/models/<id>.glb and is licensed in assets/LICENSES.csv. */
     checkModel?: (modelId: string) => string | null;
+    /** Optional map of GLB model id -> habitat PlacementDomain (from assets/models/catalog.json). */
+    modelDomains?: Record<string, PlacementDomain>;
     targetDurationSeconds?: number;
     /** The channel's style bible (16:9 hook limit); built-in 16:9 defaults when absent. */
     styleBible?: StyleBible;
@@ -422,11 +433,56 @@ export function checkScriptJson(
       if (s.role === "body" && !(s.sources?.length) && !isCtaScene(s.narration)) errs.push(`scene ${s.id} (body) has no sources`);
       errs.push(...sourcesInResearch(s.sources ?? [], `scene ${s.id}`, ctx.researchMd ?? ""));
     }
-    if (s.role !== "outro" && !s.scene3d && !s.geoMap) {
+    if (s.role === "shoutout" && s.template !== "shoutout") {
+      errs.push(`scene ${s.id} (shoutout): must use template "shoutout"`);
+    }
+    if (s.role !== "outro" && s.role !== "shoutout" && !s.scene3d && !s.geoMap) {
       errs.push(`scene ${s.id}: must include scene3d or geoMap`);
+    }
+    if (s.geoMap?.renderer === "globe3d" && s.geoMap.projection === "mercator") {
+      errs.push(`scene ${s.id}: geoMap renderer "globe3d" draws a globe, so it can't use projection "mercator"; remove projection or use renderer "svg"`);
     }
     for (const name of unknownHighlightCountries(s.geoMap?.highlightCountries ?? [])) {
       errs.push(`scene ${s.id}: geoMap highlight "${name}" not found`);
+    }
+    if (s.geoMap?.factions) {
+      for (let fi = 0; fi < s.geoMap.factions.length; fi++) {
+        const faction = s.geoMap.factions[fi]!;
+        for (const name of unknownHighlightCountries(faction.countries)) {
+          errs.push(`scene ${s.id}: geoMap faction[${fi}] country "${name}" not found`);
+        }
+      }
+    }
+    if (s.geoMap?.regions) {
+      for (let ri = 0; ri < s.geoMap.regions.length; ri++) {
+        const reg = s.geoMap.regions[ri]!;
+        if (!hasGeoRegion(reg.country, reg.name)) {
+          errs.push(`scene ${s.id}: geoMap region[${ri}] "${reg.name}" in "${reg.country}" not found in offline Admin-1 / map-regions data`);
+        }
+      }
+    }
+    if (s.geoMap?.territories) {
+      for (let ti = 0; ti < s.geoMap.territories.length; ti++) {
+        const terr = s.geoMap.territories[ti]!;
+        const distinct = new Set(terr.points.map(([lon, lat]) => `${lon.toFixed(4)},${lat.toFixed(4)}`));
+        if (distinct.size < 3) {
+          errs.push(`scene ${s.id}: geoMap territory[${ti}] must have at least 3 distinct vertices`);
+        }
+        for (const [lon, lat] of terr.points) {
+          if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
+            errs.push(`scene ${s.id}: geoMap territory[${ti}] has out-of-range coordinate [${lon}, ${lat}]`);
+            break;
+          }
+        }
+      }
+    }
+    if (s.geoMap?.routes) {
+      for (let ri = 0; ri < s.geoMap.routes.length; ri++) {
+        const rt = s.geoMap.routes[ri]!;
+        if (rt.waypoints.length < 2) {
+          errs.push(`scene ${s.id}: geoMap route[${ri}] must have at least 2 waypoints`);
+        }
+      }
     }
     if (s.scene3d) {
       for (const prop of s.scene3d.props) {
@@ -443,11 +499,14 @@ export function checkScriptJson(
       // prop-ecu needs a dressing item; every focusDressing (scene or cut) must name a real one.
       const ecuShots = [
         ...(s.scene3d.camera === "prop-ecu" ? [s.scene3d.focusDressing] : []),
-        ...(s.scene3d.shots ?? []).filter(sh => sh.camera === "prop-ecu").map(sh => sh.focusDressing ?? s.scene3d!.focusDressing),
+        ...(s.scene3d.shots ?? []).filter(sh => sh.camera === "prop-ecu").map(sh => sh.focusProp ?? sh.focusDressing ?? s.scene3d!.focusDressing),
       ];
-      if (ecuShots.some(fd => fd === undefined)) errs.push(`scene ${s.id}: camera prop-ecu needs focusDressing (index into dressing)`);
+      if (ecuShots.some(fd => fd === undefined)) errs.push(`scene ${s.id}: camera prop-ecu needs focusDressing (index into dressing) or, on a cut, focusProp (index into props)`);
       for (const fd of new Set([s.scene3d.focusDressing, ...(s.scene3d.shots ?? []).map(sh => sh.focusDressing)])) {
         if (fd !== undefined && !s.scene3d.dressing?.[fd]) errs.push(`scene ${s.id}: focusDressing ${fd} is not a dressing item`);
+      }
+      for (const fp of new Set((s.scene3d.shots ?? []).map(sh => sh.focusProp))) {
+        if (fp !== undefined && !s.scene3d.props?.[fp]) errs.push(`scene ${s.id}: focusProp ${fp} is not a prop`);
       }
       (s.scene3d.shots ?? []).forEach((sh, k) => {
         if (sh.followTarget && !(s.characters ?? []).some(c => c.id === sh.followTarget || c.role === sh.followTarget)) {
@@ -461,6 +520,187 @@ export function checkScriptJson(
           errs.push(`scene ${s.id}: followTarget "${target}" does not match any character id or role in this scene`);
         }
       }
+      if (s.scene3d.enclosure?.type === "prison" && s.scene3d.enclosure.ceiling === "none") {
+        errs.push(`scene ${s.id}: prison enclosure must have a ceiling ("flat", "vaulted", or "beamed"), never "none"`);
+      }
+      // Hard-fail historical object, watercraft scale, architecture, and battle staging rules
+      const WATERCRAFT_PROP_TYPES = new Set(["ship", "warship", "turtle-ship", "panokseon", "atakebune", "fishing-boat", "wooden-skiff"]);
+      const watercraftProps = (s.scene3d.props ?? []).filter(p => WATERCRAFT_PROP_TYPES.has(p.type));
+      const hasWater = s.scene3d.water?.layout && s.scene3d.water.layout !== "none";
+      if (hasWater && watercraftProps.length === 0) {
+        const handBuiltShip = (s.scene3d.setPieces ?? []).find(sp =>
+          /(flagship|panokseon|geobukseon|turtle[_-]?ship|atakebune|warship|galleon|frigate|ship[_-]?hull|battleship)/i.test(sp.name),
+        );
+        if (handBuiltShip) {
+          errs.push(`scene ${s.id}: hand-built ship setPiece "${handBuiltShip.name}" cannot replace real-scale Watercraft3D props (causes toy-raft scale); use scene3d.props with type "panokseon", "turtle-ship", "atakebune", "ship", "warship", "fishing-boat", or "wooden-skiff"`);
+        }
+      }
+      for (const wp of watercraftProps) {
+        if (wp.scale !== undefined && wp.scale < 0.35 && wp.z > -20) {
+          errs.push(`scene ${s.id}: foreground watercraft "${wp.type}" has scale ${wp.scale} (< 0.35), making it look like a toy; keep foreground ships near real-life scale (0.7–1.2)`);
+        }
+        // Physics: ships cannot sit on/inside mountain backdrops
+        if (s.scene3d.backdrop === "mountains") {
+          const mtnCutoffZ = s.scene3d.water?.layout === "full" ? -82 : -11.5;
+          if (wp.z <= mtnCutoffZ) {
+            errs.push(`scene ${s.id}: watercraft "${wp.type}" at z=${wp.z} collides with mountain backdrop (starts at z<=${mtnCutoffZ}); keep open-sea ships in front of the mountain horizon`);
+          }
+        }
+      }
+      // Physics: prevent unintended solid hull-to-hull ship intersections (allow explicit boarding/ramming)
+      const LARGE_SHIPS = new Set(["ship", "warship", "turtle-ship", "panokseon", "atakebune"]);
+      const largeShips = watercraftProps.filter(p => LARGE_SHIPS.has(p.type));
+      for (let ai = 0; ai < largeShips.length; ai++) {
+        for (let bi = ai + 1; bi < largeShips.length; bi++) {
+          const a = largeShips[ai]!;
+          const b = largeShips[bi]!;
+          if ((a.boarding && a.boarding !== "none") || (b.boarding && b.boarding !== "none")) continue;
+          const dist = Math.hypot(a.x - b.x, a.z - b.z);
+          if (dist < 3.5) {
+            errs.push(`scene ${s.id}: watercraft "${a.type}" and "${b.type}" hulls physically intersect (${dist.toFixed(1)}u apart); separate them or set boarding: "gangplank" for intentional boarding`);
+          }
+        }
+      }
+      // Physics: validate on the EXACT post-battlefield-standoff coordinates rendered by Scene3D
+      const stagedPhys = applyBattlefieldStandoff(s.scene3d, s.characters ?? []);
+      const physScene = stagedPhys.scene3d;
+      const physChars = stagedPhys.characters;
+      const sceneZones = worldZonesFor(physScene);
+      if (sceneZones.decks.length > 0 || sceneZones.solidVolumes.length > 0) {
+        for (const ch of physChars) {
+          if (ch.x !== undefined && ch.z !== undefined) {
+            const deckY = deckSupportAt(sceneZones, ch.x, ch.z);
+            const cy = ch.y ?? deckY ?? 0;
+            if (ch.y !== undefined && deckY !== undefined && ch.y < deckY - 0.35) {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" at y=${ch.y} is submerged inside ship/platform deck (deckY=${deckY.toFixed(2)}); raise y to >= ${deckY.toFixed(2)}`);
+            }
+            const solidHit = solidVolumeAt(sceneZones, ch.x, cy, ch.z);
+            if (solidHit && physScene.placement !== "free") {
+              errs.push(`scene ${s.id}: character "${ch.id ?? ch.role}" at (${ch.x}, ${cy.toFixed(2)}, ${ch.z}) clips through "${solidHit}"; stage on an open walkable deck or boarding gangplank`);
+            }
+          }
+        }
+        for (let ci = 0; ci < (physScene.crowd ?? []).length; ci++) {
+          const cr = physScene.crowd![ci]!;
+          const rows = cr.rows ?? 2;
+          const cols = cr.cols ?? 4;
+          const spacing = cr.spacing ?? 0.9;
+          const rotY = cr.rotY ?? 0;
+          const cosR = Math.cos(rotY);
+          const sinR = Math.sin(rotY);
+          const count = Math.min(rows * cols, 18);
+          for (let idx = 0; idx < count; idx++) {
+            const row = Math.floor(idx / cols);
+            const col = idx % cols;
+            const lx = (col - (cols - 1) / 2) * spacing;
+            const lz = -row * spacing * 1.15;
+            const wx = cr.pos[0] + lx * cosR + lz * sinR;
+            const wz = cr.pos[1] - lx * sinR + lz * cosR;
+            const deckY = deckSupportAt(sceneZones, wx, wz);
+            if (cr.y !== undefined && deckY !== undefined && cr.y < deckY - 0.35) {
+              errs.push(`scene ${s.id}: crowd[${ci}] at y=${cr.y} is submerged inside ship/platform deck (deckY=${deckY.toFixed(2)}); raise y to >= ${deckY.toFixed(2)}`);
+              break;
+            }
+            if (physScene.placement !== "free" && sceneZones.isPointInWater(wx, wz) && deckY === undefined) {
+              errs.push(`scene ${s.id}: crowd[${ci}] member overhangs open water at (${wx.toFixed(1)}, ${wz.toFixed(1)}) outside any walkable ship deck; tighten cols/spacing or move crowd inside the vessel deck`);
+              break;
+            }
+            const wy = deckY !== undefined ? Math.max(deckY, cr.y ?? deckY) : (cr.y ?? 0);
+            const solidHit = solidVolumeAt(sceneZones, wx, wy, wz);
+            if (solidHit && physScene.placement !== "free") {
+              errs.push(`scene ${s.id}: crowd[${ci}] clips through "${solidHit}" at (${wx.toFixed(1)}, ${wy.toFixed(2)}, ${wz.toFixed(1)}); move crowd onto an open walkable deck`);
+              break;
+            }
+          }
+        }
+      }
+      // Opposing & allied army density + combat kinematics on non-CU battlefield scenes
+      if (s.scene3d.battlefield && s.scene3d.shot !== "CU" && s.scene3d.shot !== "ECU") {
+        const allyCrowds = (s.scene3d.crowd ?? []).filter(c => c.faction === "ally").length;
+        const enemyCrowds = (s.scene3d.crowd ?? []).filter(c => c.faction === "enemy").length;
+        if (allyCrowds < 1 || enemyCrowds < 1) {
+          errs.push(`scene ${s.id}: battlefield scene must stage BOTH "ally" and "enemy" crowd formations (found ally=${allyCrowds}, enemy=${enemyCrowds}) so opposing armies are visibly represented`);
+        }
+        const hasVfx = (s.scene3d.vfx?.length ?? 0) >= 1;
+        const hasProjectiles = (s.scene3d.projectiles?.length ?? 0) >= 1;
+        const hasCloseMelee = (s.characters ?? []).some(ch => ch.action === "sword_swing" || ch.action === "charge");
+        if (!hasVfx || (!hasProjectiles && !hasCloseMelee)) {
+          errs.push(`scene ${s.id}: active battlefield scene requires combat VFX and ballistic projectiles (or close melee combat)`);
+        }
+        // Cinematic battle VFX rule: require layered VFX (>=3) with atmosphere (ember-haze/dust-cloud/smoke) + water droplets (splash) on sea
+        const vfxList = physScene.vfx ?? [];
+        const hasAtmo = vfxList.some(v => v.kind === "ember-haze" || v.kind === "dust-cloud" || v.kind === "smoke");
+        if (vfxList.length < 3 || !hasAtmo) {
+          errs.push(`scene ${s.id}: active battlefield scene needs layered cinematic VFX (>=3 entries including smoke/ember-haze/dust-cloud)`);
+        }
+        if (hasWater && !vfxList.some(v => v.kind === "splash")) {
+          errs.push(`scene ${s.id}: naval battlefield scene on water needs "splash" water-droplet VFX around hulls/impacts`);
+        }
+        // Unmanned ghost-ship check: foreground/midground open-deck battle ships (z > -24) must have crew onboard
+        if (physScene.water?.layout === "full") {
+          const OPEN_DECK_SHIPS = new Set(["panokseon", "atakebune", "ship", "warship"]);
+          for (const sp of physScene.props ?? []) {
+            if (!OPEN_DECK_SHIPS.has(sp.type) || sp.z <= -24) continue;
+            const singleZone = worldZonesFor({ ...physScene, props: [sp], setPieces: [] });
+            const hasCharOnDeck = physChars.some(ch => ch.x !== undefined && ch.z !== undefined && deckSupportAt(singleZone, ch.x, ch.z) !== undefined);
+            const hasCrowdOnDeck = (physScene.crowd ?? []).some(cr => deckSupportAt(singleZone, cr.pos[0], cr.pos[1]) !== undefined);
+            if (!hasCharOnDeck && !hasCrowdOnDeck) {
+              errs.push(`scene ${s.id}: foreground/midground warship "${sp.type}" at (${sp.x}, ${sp.z}) has zero crew onboard; stage characters or a crowd formation on its deck`);
+            }
+          }
+        }
+        // Combat posture rule: soldiers/combatants and battle crowds cannot stand relaxed/idle during active battle
+        const RELAXED_BATTLE_ACTIONS = new Set(["standing", "idle", "thinking", "nod", "wave", "hands_on_hips", "sit_talk", "sit_idle", "read", "whisper"]);
+        for (const ch of physChars) {
+          if (ch.faction === "ally" || ch.faction === "enemy" || ch.role === "soldier") {
+            const act = ch.action ?? "standing";
+            if (RELAXED_BATTLE_ACTIONS.has(act)) {
+              errs.push(`scene ${s.id}: combatant "${ch.id ?? ch.role}" uses relaxed action "${act}" during an active battle; use a combat posture (draw_bow, aim_weapon, sword_swing, charge, pointing, dive_cover, celebrating, work_tool)`);
+            }
+          }
+        }
+        const RELAXED_CROWD_BEHAVIORS = new Set(["watch", "sit", "stroll", "dance"]);
+        for (let ci = 0; ci < (physScene.crowd ?? []).length; ci++) {
+          const cr = physScene.crowd![ci]!;
+          const crBeh = cr.behavior ?? "watch";
+          if (RELAXED_CROWD_BEHAVIORS.has(crBeh)) {
+            errs.push(`scene ${s.id}: crowd[${ci}] uses relaxed behavior "${crBeh}" during an active battle; set behavior to "archery", "battle", "march", "panic", or "cheer" with wardrobe.gear weapons`);
+          }
+        }
+      }
+      const activeSceneEra = s.scene3d.era;
+      const isHistoricalEra = activeSceneEra === "ancient" || activeSceneEra === "medieval" || activeSceneEra === "renaissance" || activeSceneEra === "early-modern";
+      const eastAsianCtx = /(joseon|korea|korean|yi sun|china|chinese|han dynasty|three kingdoms|ming|tang|qing|japan|japanese|samurai|shogun|sengoku|edo|hanok|pagoda)/i.test(
+        `${d.topic} ${s.narration} ${(s.scene3d.setPieces ?? []).map(sp => sp.name).join(" ")}`,
+      );
+      if (
+        isHistoricalEra &&
+        eastAsianCtx &&
+        s.scene3d.enclosure?.type === "room" &&
+        (s.scene3d.enclosure.windows === "tall" || s.scene3d.enclosure.windows === "panoramic" || s.scene3d.enclosure.windows === "blinds" || s.scene3d.enclosure.windows === "industrial")
+      ) {
+        errs.push(`scene ${s.id}: enclosure.windows "${s.scene3d.enclosure.windows}" renders Western/modern glass panes in an East Asian historical room; use windows: "lattice" (hanji/shoji paper screens) or "none"`);
+      }
+      // Dead/killed/died character X-X eyes rule
+      if (/\b(patay|namatay|nasawi|dead|died|killed|corpse|slain|pagkamatay)\b/i.test(s.narration)) {
+        for (const ch of physChars) {
+          if ((ch.action === "lying" || ch.action === "seated_slumped") && ch.expression !== "dead") {
+            errs.push(`scene ${s.id}: dead/fallen character "${ch.id ?? ch.role}" must use expression "dead" (X X eyes) rather than "${ch.expression ?? "neutral"}"`);
+          }
+        }
+      }
+      // Research-backed historical attire rules (headwear, upper/lower garments, capes/outerwear, footwear, accessories)
+      errs.push(...checkHistoricalAttire(s.id, activeSceneEra, `${d.topic} ${s.narration}`, physChars));
+      if (s.scene3d.battlefield) {
+        const hasBattleElements =
+          (s.scene3d.crowd?.length ?? 0) > 0 ||
+          (s.scene3d.projectiles?.length ?? 0) > 0 ||
+          watercraftProps.length >= 2;
+        if (!hasBattleElements) {
+          errs.push(`scene ${s.id}: battlefield scene has no opposing crowd, projectiles, or multi-vessel fleet props — add crowd formations, ballistic projectiles, or ≥2 ships so the battle reads at real scale`);
+        }
+      }
+      errs.push(...validateWorldPlacement(s.id, physScene, physChars, ctx.modelDomains).errors);
     }
     if (s.characters?.length) {
       const seenPos = new Set<string>();
@@ -475,6 +715,31 @@ export function checkScriptJson(
           seenId.add(ch.id);
         }
       }
+    }
+  }
+
+  // Movie-like cinematography & lighting-arc gates (whole-video checks)
+  const FLAT_BROADSIDE_CAMS = new Set(["dolly-in", "dolly-out", "low-angle-push", "pull-back-reveal", "follow-actor", "static"]);
+  const body3d = d.scenes.filter(s => s.role === "body" && s.scene3d);
+  let flatOutdoorStreak: string[] = [];
+  for (const s of body3d) {
+    const s3 = s.scene3d!;
+    const isOutdoor = !s3.enclosure || s3.enclosure.type === "open";
+    const allCams = [s3.camera, ...(s3.shots ?? []).map(sh => sh.camera)];
+    const isFlatOnly = isOutdoor && allCams.every(cam => FLAT_BROADSIDE_CAMS.has(cam));
+    if (isFlatOnly) {
+      flatOutdoorStreak.push(s.id);
+      if (flatOutdoorStreak.length === 3) {
+        errs.push(`scenes ${flatOutdoorStreak.join(", ")}: 3+ consecutive outdoor scenes use only flat broadside cameras; intercut 3/4 diagonal/raking/tracking moves (raking-bow, diagonal-sweep, deck-tracking, orbit-left, whip-push-in)`);
+      }
+    } else {
+      flatOutdoorStreak = [];
+    }
+  }
+  if (d.presentation === "cinematic" && body3d.length >= 6) {
+    const moods = new Set(body3d.map(s => s.scene3d!.lighting));
+    if (moods.size < 2) {
+      errs.push(`video: cinematic presentation with ${body3d.length} body scenes uses only one lighting mood ("${[...moods][0]}"); add at least 2 distinct lighting moods for a visual story arc`);
     }
   }
 
@@ -664,6 +929,8 @@ function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null
     lx /= sc;
     lz /= sc;
     for (const part of piece.parts) {
+      // Standing on a pier/deck/raft slab is standing on the ground, not inside it.
+      if (isWalkableDeckPart(piece, part)) continue;
       const [w, h, d] = part.size;
       const top = piece.pos[1] + (part.pos[1] + h / 2) * sc;
       const bottom = piece.pos[1] + (part.pos[1] - h / 2) * sc;
@@ -692,39 +959,12 @@ function footprintHit(piece: SetPieceSpec, x: number, z: number, margin: number)
   });
 }
 
-/** Ground-level footprints for solid built-in 3D props so the same "stands inside" check applies. */
-const PROP_FOOTPRINT: Record<string, readonly [number, number, number]> = {
-  jeepney: [4.8, 2.2, 1.85],
-  bus: [5.4, 2.6, 2.0],
-  train: [6.4, 2.8, 2.1],
-  tank: [3.8, 1.9, 2.3],
-  desk: [1.7, 0.9, 0.9],
-  tree: [0.9, 3.0, 0.9],
-  house: [3.2, 2.8, 2.8],
-  building: [3.4, 5.0, 3.4],
-  tower: [2.2, 6.0, 2.2],
-  factory: [4.4, 3.4, 3.2],
-  "colonial-palace": [5.2, 4.0, 3.4],
-  castle: [4.8, 4.4, 4.2],
-  monument: [1.8, 3.6, 1.8],
-  merlion: [2.0, 3.2, 2.2],
-  sarcophagus: [2.4, 1.1, 1.1],
-  "papal-throne": [1.8, 2.6, 1.5],
-  candelabra: [0.7, 1.8, 0.7],
-  "cash-stack": [1.0, 0.7, 0.7],
-  "server-rack": [1.1, 2.2, 0.95],
-  ship: [4.6, 2.6, 2.0],
-  "fishing-boat": [3.2, 1.4, 1.4],
-  "wooden-skiff": [2.8, 1.0, 1.2],
-  warship: [5.4, 2.8, 2.1],
-  trophy: [0.8, 1.2, 0.8],
-  "port-crane": [2.6, 5.0, 2.4],
-};
-
 function propsAsPieces(props: Array<{ type: string; x: number; z: number; rotY?: number; scale?: number }>): SetPieceSpec[] {
+  const WALKABLE_WATERCRAFT = new Set(["ship", "warship", "turtle-ship", "panokseon", "atakebune", "fishing-boat", "wooden-skiff"]);
   const out: SetPieceSpec[] = [];
   for (const p of props) {
-    const fp = PROP_FOOTPRINT[p.type];
+    if (WALKABLE_WATERCRAFT.has(p.type)) continue;
+    const fp = PROP_FOOTPRINT[p.type as keyof typeof PROP_FOOTPRINT];
     if (!fp) continue;
     const sc = p.scale ?? 1;
     const [w, h, dd] = fp;
@@ -817,6 +1057,11 @@ function dressingAsPieces(items: DressingItemSpec[]): SetPieceSpec[] {
 const STATIC_SHOT_MAX_S = 3;
 /** Hook DNA: the opening shot of the act holds about 0.9–1.5 s; past this the hook needs a cut. */
 const HOOK_FIRST_SHOT_MAX_S = 2.5;
+/** Poses that read as waiting, not doing: a hook actor in one of these at frame 0 is not mid-act. */
+const PASSIVE_HOOK_ACTIONS = new Set<string>([
+  "standing", "thinking", "think_chin", "arms_crossed", "lean", "nod", "head_shake", "sigh", "shrug",
+  "present", "presenting", "wave", "bow_respect", "seated_slumped", "seated_perch", "seated_lounge",
+]);
 /** Showy scene changes (capped per video by style_bible transitions.max_showy); dissolves and cuts are not showy. */
 /** Fewest set items (setPieces, props, dressing, practicals, animals) a non-ECU 3D scene should have. */
 const DEFAULT_MIN_SET_ITEMS = 8;
@@ -861,6 +1106,21 @@ const canRespond = (c: CharacterSpec) => {
 };
 
 /** Non-blocking script.json problems (printed as warnings by npm run validate). */
+const BATTLE_COMBAT_ACTIONS = new Set([
+  "charge", "sword_swing", "block_shield", "cavalry_charge", "mounted_archery", "draw_bow", "loose_arrow", "aim_weapon",
+]);
+
+/** Detects battle/war scenes from active combat actions, mounted cavalry, or ballistic projectiles. */
+export function isBattleScene(scene: ScriptJson["scenes"][number]): boolean {
+  if (!scene.scene3d) return false;
+  if ((scene.scene3d.projectiles?.length ?? 0) > 0) return true;
+  const chars = scene.characters ?? [];
+  return chars.some(ch => {
+    const acts = [ch.action, ...(ch.reactions ?? []).map(r => r.action)];
+    return Boolean(ch.mount) || acts.some(a => a !== undefined && BATTLE_COMBAT_ACTIONS.has(a));
+  });
+}
+
 export function sceneWarnings(
   j: unknown,
   ctx: {
@@ -869,6 +1129,7 @@ export function sceneWarnings(
     camera?: { max_move_kinds_per_video: number; impact_moves: string[] };
     transitions?: { max_showy: number; max_emotional?: number };
     staging?: { min_set_items: number };
+    maxStaticSec?: number;
   } = {},
 ): string[] {
   const wps = ctx.wordsPerSecond ?? 2.75;
@@ -887,29 +1148,98 @@ export function sceneWarnings(
   const softTransitions: string[] = [];
   const emotionalTransitions: string[] = [];
   for (const s of withCarriedState(parsed.data).scenes) {
+    if (s.geoMap?.territories) {
+      for (let ti = 0; ti < s.geoMap.territories.length; ti++) {
+        const terr = s.geoMap.territories[ti]!;
+        const distinct = new Set(terr.points.map(([lon, lat]) => `${lon.toFixed(4)},${lat.toFixed(4)}`));
+        const uniqueLons = new Set(terr.points.map(([lon]) => lon.toFixed(3)));
+        const uniqueLats = new Set(terr.points.map(([, lat]) => lat.toFixed(3)));
+        if (distinct.size === 4 && uniqueLons.size === 2 && uniqueLats.size === 2) {
+          out.push(`scene ${s.id}: geoMap territory[${ti}] is a 4-point axis-aligned rectangle — use geoMap.regions[] for real sub-national regions instead of guessing bounding boxes`);
+        }
+      }
+    }
     const carried = s.characters?.find(c => c.continues);
     if (carried && s.transition && TIME_JUMP_TRANSITIONS.has(s.transition))
       out.push(`scene ${s.id}: "${carried.id ?? carried.role}" continues from the previous scene, but ${s.transition} marks a jump in time; drop continues or use another transition`);
-    if (s.role !== "outro" && s.transition && SHOWY_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
+    if (s.role !== "outro" && s.role !== "shoutout" && s.transition && SHOWY_TRANSITIONS.has(s.transition)) softTransitions.push(`${s.id} ${s.transition}`);
     const feeling = s.transition && EMOTIONAL_TRANSITIONS.get(s.transition);
     if (s.transition && feeling) {
       if (emotionalTransitions.includes(s.transition)) out.push(`scene ${s.id}: transition ${s.transition} is already used in this video; each emotional transition works once`);
       emotionalTransitions.push(s.transition);
       if (!s.transitionReason) out.push(`scene ${s.id}: transition ${s.transition} is for ${feeling}; name that story moment in transitionReason, or remove the transition`);
-      if (s.role === "hook" || s.role === "outro") out.push(`scene ${s.id}: transition ${s.transition} belongs on a body scene where the story's feeling changes, not the ${s.role}`);
+      if (s.role === "hook" || s.role === "outro" || s.role === "shoutout") out.push(`scene ${s.id}: transition ${s.transition} belongs on a body scene where the story's feeling changes, not the ${s.role}`);
     }
-    if (s.role !== "outro" && !s.scene3d) {
+    if (s.role !== "outro" && s.role !== "shoutout" && !s.scene3d) {
       // A map or template scene is one shot.
       shotCount += 1;
       shotSeconds += parseTaggedNarration(s.narration).words.length / wps;
     }
-    if (s.role !== "outro" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
+    if (s.role !== "outro" && s.role !== "shoutout" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
       out.push(`scene ${s.id}: shows data but has no sources to credit on screen; add "sourceCredit" (e.g. "World Bank, 2024")`);
-    if (s.scene3d && (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "car-interior" || s.scene3d.enclosure?.type === "aircraft-interior" || s.scene3d.enclosure?.type === "cockpit" || s.scene3d.enclosure?.type === "train-interior" || s.scene3d.enclosure?.type === "bus-interior")) {
+    if (s.numberTickers?.length) {
+      const wordCount = parseTaggedNarration(s.narration).words.length;
+      s.numberTickers.forEach((nt, nti) => {
+        if (nt.atWord !== undefined && nt.atWord >= wordCount) {
+          out.push(`scene ${s.id}: numberTickers[${nti}].atWord=${nt.atWord} is >= scene word count (${wordCount}); it will clamp to the last word`);
+        }
+      });
+    }
+    if (s.scene3d && (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || s.scene3d.enclosure?.type === "car-interior" || s.scene3d.enclosure?.type === "aircraft-interior" || s.scene3d.enclosure?.type === "cockpit" || s.scene3d.enclosure?.type === "train-interior" || s.scene3d.enclosure?.type === "bus-interior")) {
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
       for (const cam of cams) {
         if (WIDE_ORBITS.has(cam)) out.push(`scene ${s.id}: camera ${cam} shows the open sides of the indoor ${s.scene3d.enclosure.type} enclosure; use it outdoors or pick orbit-left/orbit-right/arc-push`);
         if (DRONE_CAMERAS.has(cam)) out.push(`scene ${s.id}: aerial camera ${cam} rises above the indoor ${s.scene3d.enclosure.type} enclosure; use it outdoors or pick high-angle/dolly-out/orbit-left`);
+      }
+    }
+    if (s.scene3d) {
+      const hasPrisonSetPiece = s.scene3d.setPieces.some(sp => /jail|prison|cell_bars|cell_front_bars|dungeon_cell/i.test(sp.name));
+      const hasPrisonRoomCue = s.scene3d.enclosure?.type === "room" && /\b(in prison|in jail|behind bars|prison cell|jail cell|dungeon|nakulong|sa loob ng kulungan|bilangguan)\b/i.test(s.narration);
+      if ((hasPrisonSetPiece || hasPrisonRoomCue) && s.scene3d.enclosure?.type !== "prison") {
+        out.push(`scene ${s.id}: prison scene should use enclosure.type: "prison" with a ceiling ("flat", "vaulted", or "beamed") so the cell has a seamless ceiling and no open edges`);
+      }
+      const hasContainerImprisonCue = /\b(furnace|pugon|cauldron|cage|kiln|oven|coffin|sealed inside|locked inside|trapped inside|ikinulong sa)\b/i.test(s.narration);
+      if (hasContainerImprisonCue) {
+        const hasVisibleContainment = s.scene3d.setPieces.some(sp => /bars|grate|cage|cutaway|window/i.test(sp.name));
+        const solidShell = s.scene3d.setPieces.find(sp =>
+          /furnace|pugon|cauldron|kiln|oven|coffin|pot/i.test(sp.name) &&
+          sp.parts.some(pt => pt.shape === "lathe" && (pt.lathePreset === "pot" || pt.lathePreset === "jar" || pt.lathePreset === "vase" || pt.lathePreset === "barrel")),
+        );
+        if (solidShell && !hasVisibleContainment) {
+          out.push(`scene ${s.id}: narration depicts imprisonment inside "${solidShell.name}", but it uses a solid opaque shell with no bars/grate/cutaway — build a cutaway/grated chamber so the prisoner is visibly trapped behind bars and bursts out on the escape word`);
+        }
+      }
+      const hasEatCue = /\b(ate|eats|eating|devoured|bit into|kinain|kumain|kinakain)\b/i.test(s.narration);
+      if (hasEatCue && (s.characters?.length ?? 0) > 0) {
+        const EAT_ACTIONS = new Set(["eat_fruit", "eat_kamayan", "sit_eat"]);
+        const hasEatAction = (s.characters ?? []).some(ch =>
+          EAT_ACTIONS.has(ch.action) || (ch.reactions ?? []).some(r => r.action && EAT_ACTIONS.has(r.action)),
+        );
+        if (!hasEatAction) {
+          out.push(`scene ${s.id}: narration says a character ate/consumed food or fruit, but no character performs eat_fruit, eat_kamayan, or sit_eat — stage an opening MS/CU eating beat before cutting to the next action`);
+        }
+      }
+      const maxStaticSec = ctx.maxStaticSec ?? 3;
+      const estSec = parseTaggedNarration(s.narration).words.length / wps;
+      const hasCharMotion = Boolean(s.characters?.some(c =>
+        (c.choreography && c.choreography.length > 1) ||
+        (c.motionSegments && c.motionSegments.length > 0) ||
+        (c.handTargets && c.handTargets.length > 0) ||
+        (c.reactions && c.reactions.length > 0) ||
+        c.eyeGlance !== undefined,
+      ));
+      const hasPortalDoors = s.scene3d.setPieces.some(sp => sp.parts.some(pt => pt.shape === "portal-doors"));
+      if (
+        s.role !== "outro" &&
+        s.role !== "shoutout" &&
+        s.scene3d.camera === "static" &&
+        !(s.scene3d.shots && s.scene3d.shots.length > 0) &&
+        !hasCharMotion &&
+        !s.scene3d.lightingWave &&
+        !hasPortalDoors &&
+        estSec > maxStaticSec
+      ) {
+        out.push(`scene ${s.id}: static camera holds ~${estSec.toFixed(1)}s (> ${maxStaticSec}s) with no shot cuts, character motion, lightingWave, or animated portal-doors; add a camera move, mid-scene shot, or visual progression`);
       }
     }
     if (s.scene3d && s.scene3d.enclosure?.type === "vessel") {
@@ -922,14 +1252,14 @@ export function sceneWarnings(
       const flights = [{ camera: s.scene3d.camera, flyTo: s.scene3d.flyTo, label: "opening shot" }, ...(s.scene3d.shots ?? []).map((sh, k) => ({ camera: sh.camera, flyTo: sh.flyTo, label: `shot ${k + 1}` }))];
       for (const f of flights)
         if (f.camera === "fly-between" && !f.flyTo) out.push(`scene ${s.id}: ${f.label} uses fly-between with no flyTo; set flyTo [x, z] to the second location`);
-      if (s.scene3d.enclosure?.type === "room") {
+      if (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison") {
         const allShots = [
           { shot: s.scene3d.shot, label: "opening shot" },
           ...(s.scene3d.shots ?? []).map((sh, k) => ({ shot: sh.shot, label: `shot ${k + 1}` })),
         ];
         for (const sh of allShots) {
           if (sh.shot === "WIDE") {
-            out.push(`scene ${s.id}: ${sh.label} uses WIDE inside an indoor room; WIDE is only allowed for outdoor environments (use MS, CU, or ECU indoors)`);
+            out.push(`scene ${s.id}: ${sh.label} uses WIDE inside an indoor ${s.scene3d.enclosure.type}; WIDE is only allowed for outdoor environments (use MS, CU, or ECU indoors)`);
           }
         }
       }
@@ -945,7 +1275,7 @@ export function sceneWarnings(
         }
       }
     }
-    if (s.role !== "outro" && s.scene3d) {
+    if (s.role !== "outro" && s.role !== "shoutout" && s.scene3d) {
       const sc = s.scene3d;
       const minItems = ctx.staging?.min_set_items ?? DEFAULT_MIN_SET_ITEMS;
       const items = sc.setPieces.length + sc.props.length + (sc.dressing?.length ?? 0) + (sc.practicals?.length ?? 0) + (sc.animals?.length ?? 0);
@@ -953,12 +1283,11 @@ export function sceneWarnings(
         out.push(`scene ${s.id}: sparse set (${items} items; at least ${minItems}): dress it like a lived-in place (setPieces, dressing, props, practicals, animals)`);
       const chars = s.characters ?? [];
       const secs = parseTaggedNarration(s.narration).words.length / wps;
-      if (/["\u201C\u201D]/.test(s.narration) && chars.length > 0 && !chars.some(ch => ch.speaking))
-        out.push(`scene ${s.id}: the narration quotes someone but no character has "speaking": true; give the quoted person the lip-sync`);
       if (chars.length > 0 && secs > 3 && !chars.some(ch => ch.reactions?.length) && !(s.groupReactions?.length))
         out.push(`scene ${s.id}: ${secs.toFixed(1)}s with no character reactions; add reactions or groupReactions on the key words so the cast acts the line`);
+      out.push(...authoredArmSnapWarnings(s.id, chars, secs, parseTaggedNarration(s.narration).words.length));
       for (const ch of chars) {
-        const meets = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a === "hug" || a === "mano_po" || a === "punch" || a === "interview_mic" || a === "dragged_away");
+        const meets = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a === "hug" || a === "kneel_hug" || a === "mano_po" || a === "punch" || a === "interview_mic" || a === "dragged_away");
         if (meets && chars.length < 2)
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" uses "${meets}" with no one else in the scene; add the other person`);
         const done = [ch.action, ...(ch.reactions ?? []).map(r => r.action)].find(a => a && PARTNER_REACTION[a]);
@@ -969,6 +1298,45 @@ export function sceneWarnings(
       for (const ch of chars)
         if ((ch.action === "lying" || ch.action === "sleeping") && ch.y === undefined && !(sc.dressing ?? []).some(d => d.kind === "bed"))
           out.push(`scene ${s.id}: "${ch.id ?? ch.role}" is lying with no bed dressing and no y; set y to the top of the bunk/table it lies on, or it lies on the floor`);
+      // Archers shoot from the aim: anyone holding a bow near an arrow volley's launch must be drawing or loosing it
+      // (draw_bow / loose_arrow are then timed to the volley and turned side-on to the target automatically).
+      for (const p of sc.projectiles ?? []) {
+        if (p.kind !== "arrow" && p.kind !== "bolt") continue;
+        for (const ch of chars) {
+          const holdsBow = ch.appearance?.weaponOrProp?.style === "bow";
+          if (!holdsBow || ch.action === "draw_bow" || ch.action === "loose_arrow" || ch.action === "mounted_archery") continue;
+          if (Math.hypot(spotX(ch) - p.from[0], spotZ(ch) - p.from[2]) > ARCHER_VOLLEY_REACH) continue;
+          out.push(`scene ${s.id}: archer "${ch.id ?? ch.role}" holds a bow next to the "${p.id ?? p.kind}" volley but is not shooting; give them action "draw_bow" or "loose_arrow" so they aim and release with it`);
+        }
+      }
+      // Battle / war scene density: ensure non-close-up combat scenes stage realistic armies rather than sparse 1-on-1 duels
+      if (isBattleScene(s) && sc.shot !== "CU" && sc.shot !== "ECU") {
+        if (chars.length < 3) {
+          out.push(`scene ${s.id}: battle scene has only ${chars.length} foreground character(s); stage at least 3 2D combatants so it reads like a real battle`);
+        }
+        if (!(sc.crowd && sc.crowd.length > 0)) {
+          out.push(`scene ${s.id}: battle scene has no background crowd formation; add at least one scene3d.crowd block to depict the wider army`);
+        }
+        const stagedBf = applyBattlefieldStandoff(sc, chars);
+        const allyC = factionCentroid(stagedBf.scene3d, stagedBf.characters, "ally");
+        const enemyC = factionCentroid(stagedBf.scene3d, stagedBf.characters, "enemy");
+        const hasMelee = chars.some(c => c.action === "sword_swing" || c.action === "block_shield" || c.action === "shove" || c.action === "punch");
+        if (allyC && enemyC && !hasMelee) {
+          const sep = Math.hypot(enemyC[0] - allyC[0], enemyC[2] - allyC[2]);
+          if (sep < 12) {
+            out.push(`scene ${s.id}: opposing "ally" and "enemy" armies are only ${sep.toFixed(1)}u apart (< 12u); add scene3d.battlefield: { separation: 24 } or wider x/z standoff distance`);
+          }
+        }
+      }
+      // Crowd regional skin-tone guardrail: warn when crowd blocks omit wardrobe.skinTones
+      for (let ci = 0; ci < (sc.crowd ?? []).length; ci++) {
+        const cr = sc.crowd![ci]!;
+        if (!cr.wardrobe?.skinTones?.length) {
+          out.push(`scene ${s.id}: crowd[${ci}] omits wardrobe.skinTones — set regional skinTones (and hairColors) matching the cast so crowd extras match the story's setting`);
+        }
+      }
+      // Advisory real-world placement warnings (blocking habitat errors run in checkScriptJson)
+      out.push(...validateWorldPlacement(s.id, sc, chars).warnings);
     }
     if (s.role === "hook" && s.scene3d) {
       // Reference hook DNA: frame 0 shows a person mid-act in a medium shot, then cuts to the result.
@@ -980,6 +1348,14 @@ export function sceneWarnings(
       const firstCut = (s.scene3d.shots ?? []).map(sh => sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps).sort((a, b) => a - b)[0] ?? secs;
       if (firstCut > HOOK_FIRST_SHOT_MAX_S)
         out.push(`scene ${s.id} (hook): first shot runs ${firstCut.toFixed(1)}s; cut by ${HOOK_FIRST_SHOT_MAX_S}s to the act's result (hook DNA)`);
+      // Grab rules: frame 0 is already moving, and someone is mid-act (not posing) on the first word.
+      if (s.scene3d.camera === "static")
+        out.push(`scene ${s.id} (hook): opens on a static camera; open with a fast push on the act (low-angle-push, close-up-push, follow-actor or snap-zoom) so frame 0 already moves`);
+      const chars = s.characters ?? [];
+      const actsAtStart = (c: CharacterSpec) =>
+        !PASSIVE_HOOK_ACTIONS.has(c.action) || (c.choreography?.length ?? 0) > 0 || (c.reactions ?? []).some(r => r.action && !PASSIVE_HOOK_ACTIONS.has(r.action) && ((r.atWord ?? Infinity) <= 1 || (r.atPct ?? Infinity) <= 0.1));
+      if (chars.length > 0 && !chars.some(actsAtStart))
+        out.push(`scene ${s.id} (hook): no one is mid-act at frame 0 (everyone is ${[...new Set(chars.map(c => c.action))].join("/")}); start the actor at the peak of the hook's verb (a working action, motion path or a reaction on word 0–1)`);
     }
     if (s.scene3d) {
       // Reference pacing: shots average ~3 s; a long shot is fine while the camera moves and characters act.
@@ -988,7 +1364,7 @@ export function sceneWarnings(
         { camera: s.scene3d.camera, at: 0 },
         ...(s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
       ].sort((a, b) => a.at - b.at);
-      if (s.role !== "outro") {
+      if (s.role !== "outro" && s.role !== "shoutout") {
         shotCount += shotList.length - (s.continuesShot ? 1 : 0);
         shotSeconds += secs;
       }
@@ -997,7 +1373,7 @@ export function sceneWarnings(
         if (k === shotList.length - 1) lastShotSec = len;
         if (len > pacing.shot_max_s) out.push(`scene ${s.id}: shot ${k} runs ${len.toFixed(1)}s (max ${pacing.shot_max_s}s); add a cut`);
         else if (len > STATIC_SHOT_MAX_S && sh.camera === "static") out.push(`scene ${s.id}: shot ${k} holds a static camera for ${len.toFixed(1)}s; a shot over ${STATIC_SHOT_MAX_S}s needs a moving camera (dolly-in, orbit, follow-actor)`);
-        if (s.role !== "outro") {
+        if (s.role !== "outro" && s.role !== "shoutout") {
           moveKinds.add(sh.camera);
           if (impactMoves.has(sh.camera)) out.push(`scene ${s.id}: camera ${sh.camera} is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
         }
@@ -1014,7 +1390,7 @@ export function sceneWarnings(
       // An object dive should land on the thing the narration names; without one it dives onto the followTarget.
       const dives = [
         ...(s.scene3d.camera === "object-dive" ? [{ k: "opening shot", sp: s.scene3d.focusSetPiece, fd: s.scene3d.focusDressing }] : []),
-        ...(s.scene3d.shots ?? []).flatMap((sh, k) => sh.camera === "object-dive"
+        ...(s.scene3d.shots ?? []).flatMap((sh, k) => sh.camera === "object-dive" && sh.focusProp === undefined
           ? [{ k: `shot ${k}`, sp: sh.focusSetPiece ?? (sh.focusDressing === undefined ? s.scene3d!.focusSetPiece : undefined), fd: sh.focusDressing ?? (sh.focusSetPiece === undefined ? s.scene3d!.focusDressing : undefined) }]
           : []),
       ];
@@ -1034,6 +1410,27 @@ export function sceneWarnings(
           out.push(`scene ${s.id}: focusSetPiece "${fn}" does not match any setPieces[].name`);
         }
       }
+      // Warn against building flat square box/rounded-box boat or ship platforms instead of using real curved watercraft.
+      const WATERCRAFT_PLATFORM_RE = /(^|_|-|\b)(hull|deck|boat|ship|canoe|skiff|raft|carrack|galleon|vessel)($|_|-|\b)/i;
+      for (const sp of s.scene3d.setPieces ?? []) {
+        if (!WATERCRAFT_PLATFORM_RE.test(sp.name ?? "")) continue;
+        const parts = sp.parts ?? [];
+        if (parts.length === 0) continue;
+        const hasCurvedHull = parts.some(pt => pt.shape === "boat-hull");
+        if (hasCurvedHull) continue;
+        const structural = parts.filter(pt => pt.shape !== "cylinder" && pt.shape !== "torus" && pt.shape !== "sphere");
+        if (structural.length > 0 && structural.every(pt => pt.shape === "box" || pt.shape === "rounded-box")) {
+          out.push(
+            `scene ${s.id}: setPiece "${sp.name}" builds a boat/ship hull or deck from flat box primitives; use a real-scale "ship"/"wooden-skiff" prop or a curved "boat-hull" shape instead`,
+          );
+        }
+      }
+      // Warn if a standalone flag prop collides with ship sails/masts, tall solid props/setPieces, or characters.
+      for (const issue of findFlagCollisions(s.scene3d.props, s.scene3d.setPieces, s.characters, s.scene3d.era)) {
+        out.push(
+          `scene ${s.id}: flag prop ${issue.flagIdx} collides with ${issue.obstacleLabel} (auto-nudged at render; move the flagpole clear or omit redundant deck flags on rigged ships)`,
+        );
+      }
       // Warn if a dressing obstacle sits in the camera sightline of an object-showcase shot (runtime hides it automatically).
       if (s.scene3d.dressing?.length) {
         const showcaseShots = [
@@ -1047,7 +1444,7 @@ export function sceneWarnings(
           })),
         ].filter(sh => sh.sp !== undefined || sh.fd !== undefined);
         const orientation = parsed.data.format === "landscape-16x9" ? "landscape" : "portrait";
-        const backWallZ = (s.scene3d.enclosure?.type === "room" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
+        const backWallZ = (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
         for (const sh of showcaseShots) {
           const focusItem = sh.fd !== undefined ? s.scene3d.dressing[sh.fd] : undefined;
           const focus = sh.sp
@@ -1076,6 +1473,45 @@ export function sceneWarnings(
             const d = s.scene3d.dressing[idx]!;
             const targetName = sh.sp ? `focusSetPiece "${sh.sp}"` : `focusDressing ${sh.fd}`;
             out.push(`scene ${s.id}: dressing ${idx} "${d.kind}" blocks camera sightline to ${targetName} (${sh.k}); auto-hidden during showcase`);
+          }
+          for (const blocker of findFocusSightlineBlockers(s.scene3d, sightlines.map(sl => ({ pos: sl.pos, target: sl.lookAt })), sh.sp, sh.fd)) {
+            const targetName = sh.sp ? `focusSetPiece "${sh.sp}"` : `focusDressing ${sh.fd}`;
+            out.push(`scene ${s.id}: ${blocker} blocks camera sightline to ${targetName} (${sh.k})`);
+          }
+        }
+      }
+      // Warn if a tall prop, dressing item, or setPiece sits in the camera sightline to any foreground/speaking character.
+      if ((s.characters?.length ?? 0) > 0 && ((s.scene3d.props?.length ?? 0) > 0 || (s.scene3d.dressing?.length ?? 0) > 0 || (s.scene3d.setPieces?.length ?? 0) > 0)) {
+        const orientation = parsed.data.format === "landscape-16x9" ? "landscape" : "portrait";
+        const backWallZ = (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
+        const shotsToCheck = [
+          { k: "opening shot", camera: s.scene3d.camera, shot: s.scene3d.shot, followTarget: s.scene3d.followTarget, focusSetPiece: s.scene3d.focusSetPiece, focusDressing: s.scene3d.focusDressing },
+          ...(s.scene3d.shots ?? []).map((sh, k) => ({
+            k: `shot ${k}`,
+            camera: sh.camera,
+            shot: sh.shot,
+            followTarget: sh.followTarget ?? s.scene3d!.followTarget,
+            focusSetPiece: sh.focusSetPiece,
+            focusDressing: sh.focusDressing,
+          })),
+        ];
+        const allChars = s.characters ?? [];
+        for (const sh of shotsToCheck) {
+          const targetCh = sh.followTarget ? allChars.find(c => c.id === sh.followTarget) : allChars[0];
+          const targetPt = targetCh ? groundPoints(targetCh)[0] : undefined;
+          const camPose = camera3dPose(sh.camera, 50, 101, 0.5, {
+            orientation,
+            shot: sh.shot,
+            ...(backWallZ !== undefined ? { backWallZ } : {}),
+            ...(targetPt ? { targetPoint: [targetPt[0], 0, targetPt[1]] as [number, number, number] } : {}),
+          });
+          const charSightlines = allChars.flatMap(ch => {
+            const pt = groundPoints(ch)[0];
+            if (!pt) return [];
+            return [{ charId: ch.id ?? ch.role, camPos: camPose.pos, target: [pt[0], 1.25, pt[1]] as const }];
+          });
+          for (const b of findCharacterSightlineBlockers(s.scene3d, charSightlines, sh.focusSetPiece, sh.focusDressing)) {
+            out.push(`scene ${s.id}: ${b.blocker} blocks camera sightline to character "${b.charId}" (${sh.k})`);
           }
         }
       }
@@ -1111,9 +1547,10 @@ export function sceneWarnings(
       const SEAT_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation)/i;
       for (const ch of s.characters ?? []) {
         const isSeated = ch.action ? SEATED_SET.has(ch.action) : false;
+        const isLying = ch.action ? LYING_ACTIONS.has(ch.action) : false;
         for (const [x, z] of groundPoints(ch)) {
           const hit = setPieceAt(pieces, x, z);
-          if (hit && !(isSeated && SEAT_RE.test(hit))) {
+          if (hit && !(isSeated && SEAT_RE.test(hit)) && !(isLying && LYING_SURFACE_OBSTACLE_RE.test(hit))) {
             out.push(`scene ${s.id}: character "${ch.id ?? ch.role}" stands inside set piece "${hit}"`);
             break;
           }
@@ -1227,6 +1664,16 @@ export function sceneWarnings(
           out.push(`scene ${s.id}: setPiece "${sp.name}" floats at y=${sp.pos[1]} (set pos[1] to 0 so floor furniture rests solidly on the ground)`);
         }
       }
+      // Warn when a centered tabletop vessel dips > 4cm below a supporting table/bench slab (auto-seated at render).
+      const setPieces = s.scene3d?.setPieces ?? [];
+      if (setPieces.length >= 2) {
+        const lifts = computeTabletopSetPieceLifts(setPieces);
+        for (let i = 0; i < lifts.length; i++) {
+          if ((lifts[i] ?? 0) > 0.04) {
+            out.push(`scene ${s.id}: setPiece "${setPieces[i]!.name}" dips ${(lifts[i]!).toFixed(2)}u below its supporting tabletop (auto-seated at render; use a grounded small-object shape or raise part pos[1])`);
+          }
+        }
+      }
     }
     // A sitting pose needs something to sit on: a chair, armchair, sofa, bed, bench, stool or throne under the character.
     {
@@ -1310,8 +1757,10 @@ export function shoutWarnings(scenes: { id: string; narration: string; character
 export const MAX_THUMBNAIL_CHARS_WARN = 60;
 const GENERIC_THUMBNAIL_RE =
   /^(?:wait,?\s*what|no\s+way|it'?s\s+a\s+lie|nobody\s+knew|the\s+real\s+reason|you\s+won'?t\s+believe|mind\s*blown|shocking\s+truth|did\s+you\s+know|guess\s+why|unbelievable)[?!.\s]*$/i;
+const THUMBNAIL_FILLER_RE =
+  /\b(?:did\s+you\s+know|here'?s\s+why|this\s+is\s+why|the\s+story\s+of|the\s+truth\s+about|ever\s+wondered|you\s+won'?t\s+believe|believe\s+it\s+or\s+not|alam\s+mo\s+ba|ito\s+ang\s+dahilan|ang\s+kwento\s+ng|hindi\s+mo\s+aakalain|totoo\s+pala|grabe\s+'?(?:to|ito))\b/i;
 
-/** Non-blocking thumbnail headline warnings: flags > 60 chars (shrinks font on mobile) and generic topic-blind clichés. */
+/** Non-blocking thumbnail headline warnings: flags > 60 chars (shrinks font on mobile), generic clichés, and throat-clearing filler. */
 export function thumbnailWarnings(raw: unknown): string[] {
   const meta = (raw as { metadata?: { thumbnailText?: unknown } } | null)?.metadata;
   if (!meta || typeof meta.thumbnailText !== "string") return [];
@@ -1319,10 +1768,12 @@ export function thumbnailWarnings(raw: unknown): string[] {
   if (!text) return [];
   const out: string[] = [];
   if (text.length > MAX_THUMBNAIL_CHARS_WARN) {
-    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for 5–10 words, ≤ 60 chars so it stays bold and scannable on phones; see docs/THUMBNAIL_GUIDE.md)`);
+    out.push(`thumbnailText "${text}" is ${text.length} chars (aim for 4–8 tight words, ≤ 60 chars so it stays bold and scannable on phones; see docs/THUMBNAIL_GUIDE.md)`);
   }
   if (GENERIC_THUMBNAIL_RE.test(text)) {
     out.push(`thumbnailText "${text}" is a generic filler cliché — anchor it to a specific contrast, number, or twist from the story (see docs/THUMBNAIL_GUIDE.md)`);
+  } else if (THUMBNAIL_FILLER_RE.test(text)) {
+    out.push(`thumbnailText "${text}" contains throat-clearing filler — cut the lead-in and start directly on the concrete subject, action, or number (see docs/THUMBNAIL_GUIDE.md)`);
   }
   return out;
 }
@@ -1335,7 +1786,10 @@ const SPOKEN_NUMBER_RE = /\d+(?:[.,:]\d+)*/g;
 const DATE_OR_YEAR_RE =
   /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}|(?:1\d{3}|20\d{2})|\d{1,4}\s*(?:AD|BC|BCE|CE)|taong\s+\d{1,4})\b/gi;
 const META_FILLER_RE =
-  /\b(?:here'?s\s+the\s+(?:crazy|wild|insane)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na)\b/i;
+  /\b(?:here'?s\s+the\s+(?:crazy|wild|insane|best|craziest|wildest)\s+part|believe\s+it\s+or\s+not|fun\s+fact|i\s+love\s+this\s+twist|alam\s+mo\s+ba\s+na|this\s+is\s+where\s+(?:it|things)\s+gets?\s+(?:wild|crazy|interesting|good)|but\s+wait,?\s+there'?s\s+more|you\s+won'?t\s+believe|let'?s\s+dive\s+in|let\s+me\s+explain|so\s+basically|ito\s+na\s+ang\s+matindi|grabe\s+'?(?:to|ito))\b/i;
+/** Vague summary lines and generic morals that tell the viewer something happened instead of showing what. */
+const VAGUE_FILLER_RE =
+  /\b(?:(?:and\s+)?(?:that|it|this)\s+changed\s+everything|things\s+got\s+(?:complicated|messy|worse)|history\s+was\s+made|it\s+just\s+goes\s+to\s+show|the\s+lesson\s+here\s+is|isn'?t\s+that\s+(?:amazing|crazy|incredible)|can\s+you\s+imagine|nagbago\s+ang\s+lahat|kaya\s+tandaan\s+natin)\b/i;
 const TECHNICAL_JARGON_RE =
   /\b(?:socioeconomic|macroeconomic|microeconomic|monetary\s+policy|fiscal\s+(?:policy|deficit|consolidation)|quantitative\s+easing|sovereign\s+default|liquidity\s+crisis|geopolitical|hegemony|jurisprudence|amortization|deflationary|inflationary\s+spiral|status\s+quo|paradigm\s+shift|bureaucratic\s+inertia|stakeholders?|retrenchments?|sosyo-?ekonomik\w*|hurisdiksyon|implementasyon|oligopolistic|bilateral\s+framework|imprastraktura|kartilya|teologong|inilista\s+kalaunan)\b/i;
 const ACRONYM_TOKEN_RE = /\b[A-Z]{3,5}\b/g;
@@ -1345,16 +1799,28 @@ const COMMON_ACRONYMS = new Set(["BCE", "USA", "CEO", "VIP", "DNA", "GPS", "ATM"
 /** Words that pivot from the twist to the why ("You see," / "because"), English and Tagalog. */
 const HOOK_PIVOT_RE = /\b(you see|because|but|yet|turns out|kasi|dahil|pero|ngunit|subalit|alam mo|ang totoo)\b/i;
 const HOOK_PIVOT_WORDS = 30;
+/** A hook that warms up before the act: a time, place or storybook opener (English and Tagalog). */
+const HOOK_SLOW_START_RE =
+  /^(?:(?:in|by|back\s+in)\s+(?:the\s+)?\d{2,4}s?\b|back\s+in\b|one\s+(?:day|night|morning)\b|once\b|long\s+ago\b|years\s+ago\b|there\s+(?:was|were|lived)\b|meet\b|this\s+is\s+(?:the\s+story|a\s+story)\b|noong\b|isang\s+araw\b|minsan\b|may\s+isang\b|sa\s+taong\b|ito\s+ang\s+kwento\b)/i;
+/** Flat verbs that tell instead of show; the hook's act needs a verb you can picture. */
+const HOOK_WEAK_VERB_RE =
+  /\b(?:was|were|is|are|had|has|did|made|got|went|became|decided|tried|started|began|wanted|naging|nagkaroon|nagpasya|sinubukan|nagsimula|gusto)\b/i;
+const HOOK_WEAK_VERB_WORDS = 5;
 
 /**
  * Non-blocking reference hook DNA (docs/HOOK_FORMULA.md → 16. The Strange Act):
- * the hook states an act, not a question, and b1 lands the twist and pivots to the why early.
+ * the hook states an act, not a question, opens on the act with a vivid verb, and b1 lands the twist and pivots to the why early.
  */
 export function hookDnaWarnings(s: ParsedScript): string[] {
   const out: string[] = [];
   const hook = parseTaggedNarration(s.hook).spokenText.trim();
   if (/\?\s*$/.test(hook))
     out.push("hook asks a question; the reference hook DNA states a strange act someone did (docs/HOOK_FORMULA.md → 16. The Strange Act)");
+  if (HOOK_SLOW_START_RE.test(hook))
+    out.push("hook warms up with a time, place or setup before the act; open on the act itself (docs/HOOK_FORMULA.md → The Grab Rules)");
+  const weak = words(hook).slice(0, HOOK_WEAK_VERB_WORDS).join(" ").match(HOOK_WEAK_VERB_RE);
+  if (weak && !/\?\s*$/.test(hook))
+    out.push(`hook leans on a flat verb ("${weak[0]}"); use a verb you can picture (blasted, buried, drilled, swallowed) (docs/HOOK_FORMULA.md → The Grab Rules)`);
   const b1 = s.beats[0];
   if (b1) {
     const opening = words(parseTaggedNarration(b1.text).spokenText).slice(0, HOOK_PIVOT_WORDS).join(" ");
@@ -1395,6 +1861,10 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
       if (filler) {
         out.push(`beat ${b.id} uses meta-filler "${filler[0]}" — stay inside the story instead of hyping it`);
       }
+      const vague = sent.match(VAGUE_FILLER_RE);
+      if (vague) {
+        out.push(`beat ${b.id} uses vague filler "${vague[0]}" — say what changed, for whom and how, with a concrete detail from research.md`);
+      }
       const jargon = sent.match(TECHNICAL_JARGON_RE);
       if (jargon) {
         out.push(`beat ${b.id} uses technical/academic jargon "${jargon[0]}" — replace with everyday spoken words or explain it simply in the same sentence`);
@@ -1408,6 +1878,29 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
   const names = [...new Set(s.beats.flatMap(b => parseTaggedNarration(b.text).spokenText.match(ACRONYM_TOKEN_RE) ?? []))].filter(tok => !COMMON_ACRONYMS.has(tok));
   if (names.length > 1) {
     out.push(`script uses ${names.length} acronyms (${names.join(", ")}) — even explained ones are hard to follow; keep at most one (one per chapter in long-form) and say what the others do in plain words`);
+  }
+  return out;
+}
+
+/**
+ * Plays each character that has authored arm moves (motionSegments / handTargets) through the scene
+ * at 30 fps and warns where a joint jumps more than half its bone length in one frame.
+ * atWord hand targets are placed by word position (the render plan uses real word timings).
+ */
+function authoredArmSnapWarnings(sceneId: string, chars: readonly CharacterSpec[], secs: number, wordCount: number): string[] {
+  const out: string[] = [];
+  const fps = 30;
+  const durationFrames = Math.max(2, Math.round(Math.max(1, secs) * fps));
+  for (const ch of chars) {
+    if (!ch.motionSegments?.length && !ch.handTargets?.length) continue;
+    const handTargets = ch.handTargets?.map(t => ({ ...t, atPct: t.atPct ?? (wordCount > 0 ? Math.min(1, (t.atWord ?? 0) / wordCount) : 0) }));
+    const v = checkJointContinuity(ch, durationFrames, fps, handTargets ? { handTargets } : {});
+    if (!v.length) continue;
+    const worst = v.reduce((a, b) => (b.ratio > a.ratio ? b : a));
+    out.push(
+      `scene ${sceneId}: "${ch.id ?? ch.role}" ${worst.joint} snaps ${worst.ratio.toFixed(2)}× its bone length in one frame at ~${(worst.frame / fps).toFixed(2)}s; ` +
+        `give that motionSegment / handTarget more time or a gentler ease (inOutCubic, smooth)`,
+    );
   }
   return out;
 }

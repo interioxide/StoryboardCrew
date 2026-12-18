@@ -6,6 +6,7 @@ import { withStandInMetadata } from "../script/checks.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { checkEraAndTime } from "../script/era.js";
 import { buildPlan } from "../render/plan.js";
+import { stageShoutoutImages } from "../render/shoutoutAssets.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 
 export type CheckScenesDeps = {
@@ -44,15 +45,33 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
     copyFileSync(b.logoPath, join(pubDir, "logo.png"));
     plan.channelLogo = "logo.png";
   }
+  stageShoutoutImages(plan, dir, pubDir);
+  const autoModels = new Set<string>();
   for (const s of script.scenes) {
+    const isHistoric =
+      s.scene3d?.era === "ancient" ||
+      s.scene3d?.era === "medieval" ||
+      s.scene3d?.era === "renaissance" ||
+      s.scene3d?.era === "early-modern";
     for (const prop of s.scene3d?.props ?? []) {
-      if (prop.type === "model" && prop.model) {
-        const src = resolve("assets/models", `${prop.model}.glb`);
-        if (existsSync(src)) {
-          mkdirSync(join(pubDir, "models"), { recursive: true });
-          copyFileSync(src, join(pubDir, "models", `${prop.model}.glb`));
-        }
-      }
+      if (prop.type === "model" && prop.model) autoModels.add(prop.model);
+      if (prop.type === "wooden-skiff") autoModels.add("wooden-boat");
+      if (prop.type === "car") autoModels.add("sedan-car");
+      if (prop.type === "ship") autoModels.add(isHistoric ? "sail-ship" : "cruise-ship");
+      if (prop.type === "warship") autoModels.add(isHistoric ? "galleon-ship" : "battleship");
+    }
+    if (
+      (s.characters ?? []).some(c => Boolean(c.mount)) ||
+      (s.scene3d?.animals ?? []).some(a => a.species === "horse")
+    ) {
+      autoModels.add("horse-animated");
+    }
+  }
+  for (const modelId of autoModels) {
+    const src = resolve("assets/models", `${modelId}.glb`);
+    if (existsSync(src)) {
+      mkdirSync(join(pubDir, "models"), { recursive: true });
+      copyFileSync(src, join(pubDir, "models", `${modelId}.glb`));
     }
   }
 

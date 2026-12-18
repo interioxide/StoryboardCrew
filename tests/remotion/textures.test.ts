@@ -1,5 +1,11 @@
 import { test, expect } from "vitest";
-import { GROUND_TILE_METRES, worldRepeat } from "../../remotion/three/textures.js";
+import {
+  GROUND_TILE_METRES,
+  getSurfaceNormalMap,
+  getSurfaceRoughnessMap,
+  proceduralSurfaceSample,
+  worldRepeat,
+} from "../../remotion/three/textures.js";
 
 test("worldRepeat tiles a texture by real-world metres, not per plane", () => {
   expect(worldRepeat([96, 96], 2.0)).toEqual([48, 48]);
@@ -21,4 +27,22 @@ test("wood tiles are 2 m (8 planks of 0.25 m) and every ground kind has a tile s
     tissue: 2.6,
     seabed: 3.6,
   });
+});
+
+test("procedural normal and roughness maps generate and cache for expanded PBR kinds", () => {
+  const kinds = [
+    "wood", "stone", "brick", "rock", "bark", "roof-tile", "stucco", "asphalt", "snow", "sand", "foliage", "thatch",
+    "terracotta", "ceramic-glazed", "wicker", "food-grain", "food-baked", "food-fruit", "food-sauce", "brushed-metal",
+  ];
+  for (const k of kinds) {
+    const sample = proceduralSurfaceSample(k, 37, 81, 256);
+    expect(sample).toBeGreaterThanOrEqual(0);
+    expect(sample).toBeLessThanOrEqual(1);
+    const n1 = getSurfaceNormalMap(k);
+    const n2 = getSurfaceNormalMap(k);
+    expect(n1).not.toBeNull();
+    expect(n1).toBe(n2);
+    expect(getSurfaceRoughnessMap(k)).not.toBeNull();
+  }
+  expect(getSurfaceNormalMap("matte")).toBeNull();
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
 import { CTA_KINDS, ON_SCREEN_KINDS } from "./markup.js";
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a hex color like #1D1D1F");
@@ -15,17 +16,22 @@ export const ActorExpressionSchema = z.enum([
   "grin",
 ]);
 
+export const CharacterGestureSchema = z.enum(["none", ...GESTURE_KINDS]);
+export type CharacterGesture = z.infer<typeof CharacterGestureSchema>;
+
 export const ActorActionSchema = z.enum([
   "standing", "pointing", "presenting", "celebrating", "thinking", "holding",
   "running", "pulling", "falling", "shocked",
-  "present", "point_object", "point_viewer", "point_up", "count_fingers", "shrug",
+  "present", "point_object", "point_viewer", "point_up", "count_fingers",
   "facepalm", "think_chin", "whisper", "gasp", "arms_crossed", "lean",
   "hold_prop", "run_panic", "celebrate", "sneak", "collapse", "peek_from_edge",
   "hand_over", "slam_desk", "arrest",
   "sign_law", "oath", "inspect", "bribe_accept", "protest",
-  "nod", "head_shake", "write", "read", "salute", "carry", "row", "pray", "sigh",
+  "write", "read", "salute", "carry", "row", "pray", "sigh",
   "seated_slumped", "carried", "lying",
   "sword_swing", "aim_weapon", "block_shield", "charge", "throw",
+  /** Cavalry & archery battle actions. */
+  "cavalry_charge", "mounted_archery", "draw_bow", "loose_arrow",
   "kneel", "bow_respect", "wave", "clap",
   "crouch_inspect", "seated_perch", "seated_lounge", "work_tool", "shake_panic", "hold_sign_up",
   "hands_on_hips", "faceplant", "dive_cover", "sip_cup", "quick_draw", "finger_wag",
@@ -47,16 +53,18 @@ export const ActorActionSchema = z.enum([
   /** Travel, labor & exploration actions. */
   "steer_wheel", "ride_mount", "ride_moto", "march", "dig_shovel", "climb_ladder", "swim_stroke",
   /** Social toast, approval/verdict, comedy & high-retention reaction actions. */
-  "toast_drink", "thumbs_up", "thumbs_down", "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
+  "toast_drink", "double_take", "count_money", "wipe_sweat", "beg_plead", "mic_drop", "faint",
   /** Belly-holding, head-back roar that doubles over into knee slaps; laughing face built in. */
   "big_laugh",
   /** Story actions: key-pose acting in remotion/lib/storyActions.ts. */
-  "fan_self", "shock_bill", "empty_pockets", "weep", "hug", "cradle_baby", "point_laugh", "trip_fall",
-  "crawl", "interview_mic", "mano_po", "karaoke_sing", "eat_kamayan", "sign_of_cross", "jeepney_hang", "plant_rice",
+  "fan_self", "shock_bill", "empty_pockets", "weep", "hug", "kneel_hug", "cradle_baby", "cradle_baby_guard", "point_laugh", "trip_fall",
+  "crawl", "interview_mic", "mano_po", "karaoke_sing", "eat_kamayan", "eat_fruit", "sign_of_cross", "jeepney_hang", "plant_rice",
   "carry_on_head", "hammer_forge", "push_cart", "ring_bell", "handcuffed", "dragged_away", "punch", "dodge",
   "hide_under", "cough_sick", "shiver_cold", "limp", "yawn_stretch", "wake_startled", "selfie", "livestream",
   "check_watch", "cast_vote", "sit_laugh", "sit_eat", "sit_weep",
   "take_hit", "offer_hand",
+  /** Registered modular body & head gestures (from remotion/lib/gestures.ts). */
+  ...GESTURE_KINDS,
 ]);
 
 /** Face/head effects drawn on a character (sweat drop, red face flush, marks above the head). */
@@ -66,12 +74,33 @@ export const CharacterFxSchema = z.enum([
   "musical_notes", "steam_ears", "rage_purple", "eye_glint", "rage_glow", "zzz",
 ]);
 
-/** Where a character looks: "camera", "speaker" (whoever lip-syncs), or another character's id. */
+/** Where a character looks: "camera", "speaker", or another character's id. */
 export const LookAtSchema = z.union([z.literal("camera"), z.literal("speaker"), z.string().min(1).max(32)]);
 
-/** Character facing profile in the 2D billboard plane (front, left/right 3/4 or side profile, or back). */
-export const CharacterFacingSchema = z.enum(["front", "left", "right", "back"]);
+/** 16-way character facing direction (22.5° increments; world compass heading by default, or 2D screen plane when facingMode is "screen"). */
+export const CharacterFacingSchema = z.enum([
+  "front",
+  "front-front-right",
+  "front-right",
+  "right-front-right",
+  "right",
+  "right-back-right",
+  "back-right",
+  "back-back-right",
+  "back",
+  "back-back-left",
+  "back-left",
+  "left-back-left",
+  "left",
+  "left-front-left",
+  "front-left",
+  "front-front-left",
+]);
 export type CharacterFacing = z.infer<typeof CharacterFacingSchema>;
+
+/** Whether a character's facing is interpreted in 3D world space (auto-switching 16-way with camera orbit) or locked to the 2D screen plane. */
+export const CharacterFacingModeSchema = z.enum(["world", "screen"]);
+export type CharacterFacingMode = z.infer<typeof CharacterFacingModeSchema>;
 
 export const ActorReactionBeatSchema = z.object({
   /** Scene progress fraction (0..1) where the character switches action/expression to match the storyline. */
@@ -79,6 +108,7 @@ export const ActorReactionBeatSchema = z.object({
   /** Or: 0-based index of the narration word (tags excluded) the reaction lands on; resolved to atPct at plan time. */
   atWord: z.number().int().min(0).optional(),
   action: ActorActionSchema.optional(),
+  gesture: CharacterGestureSchema.optional(),
   expression: ActorExpressionSchema.optional(),
   /** Face effect that appears from this beat on. */
   fx: CharacterFxSchema.optional(),
@@ -93,24 +123,47 @@ export const ActorReactionBeatSchema = z.object({
 export const ActorChoreography3dBeatSchema = z.object({
   /** Scene progress fraction (0..1) for this 3D stage waypoint. */
   atPct: z.number().min(0).max(1),
-  /** World X coordinate (-12..12). */
-  x: z.number().min(-12).max(12),
-  /** World Z coordinate (-12..12). */
-  z: z.number().min(-12).max(12),
+  /** World X coordinate (-60..60). */
+  x: z.number().min(-60).max(60),
+  /** Optional world Y altitude (0 = ground; positive = airborne leap/flight). */
+  y: z.number().min(-4).max(30).optional(),
+  /** World Z coordinate (-60..60). */
+  z: z.number().min(-60).max(60),
   /** Travel cadence between the previous waypoint and this waypoint. */
   mode: z.enum(["stand", "walk", "sprint", "hop", "swim", "sit", "climb", "fall"]).default("walk").optional(),
   /** Character facing direction in 2D plane. */
   facing: CharacterFacingSchema.optional(),
 });
 
+export const BADGE_SHAPES = ["round", "shield", "star", "ribbon-medal", "id-card", "lapel-pin"] as const;
+export const BADGE_MOTIFS = ["star", "eagle", "scales", "cross", "sun", "crown", "stripes", "press", "medical"] as const;
+export const SCREEN_MOTIFS = [
+  "generic", "terminal", "email", "alert", "code",
+  "tv-news", "tv-bw", "chart", "radar", "cctv", "medical", "social",
+] as const;
+
+export const SCREEN_SUBJECTS = [
+  "auto", "anchor", "firing-squad", "courtroom", "raid", "crowd",
+  "protest", "city", "ship", "rocket", "factory", "hospital", "map",
+] as const;
+
+export const SEAL_MOTIFS = [
+  "bsp", "eagle", "scales", "globe", "star-wreath", "bank",
+  "crown", "cross-keys", "shield", "sun-rays", "torch", "anchor", "wax",
+] as const;
+
 export const CharacterAccessorySchema = z.object({
   style: z.enum([
     "necklace", "pendant", "rosary", "medallion", "earrings", "scarf",
     "brooch", "badge", "epaulettes", "wristband", "gloves", "belt-pouch", "satchel",
-    "face-mask",
+    "face-mask", "blindfold",
   ]),
   color: hexColor.optional(),
   accentColor: hexColor.optional(),
+  /** Optional silhouette shape when style === "badge" (defaults to "round"). */
+  badgeShape: z.enum(BADGE_SHAPES).optional(),
+  /** Optional inner emblem motif when style === "badge" (defaults to "star"). */
+  badgeMotif: z.enum(BADGE_MOTIFS).optional(),
 });
 
 export const SHAPE_2D_KINDS = [
@@ -151,12 +204,21 @@ export const CharacterCustomAccentSchema = z.object({
   }).optional(),
 });
 
+export const CharacterTattooSchema = z.object({
+  placement: z.enum(["neck", "left-arm", "right-arm", "both-arms", "chest", "face", "back"]),
+  style: z.enum(["blackwork", "tribal", "batok", "sleeve", "band", "minimal"]).default("blackwork"),
+  color: hexColor.default("#1C2228"),
+  opacity: z.number().min(0.2).max(1).default(0.84),
+});
+
 /**
  * Modular, dynamically parameterized character appearance.
  * When present on a character, these slots drive Character2D3D directly so any
  * historical, modern, or futuristic era/culture can be illustrated via JSON alone.
  */
 export const CharacterAppearanceSchema = z.object({
+  /** Draw the whole figure as one flat ink shape, hiding face and clothing detail (for people whose looks are unknown). */
+  silhouette: z.boolean().optional(),
   hairStyle: z.object({
     style: z.enum([
       "short", "long", "topknot", "braid", "curly", "bob", "slick",
@@ -172,7 +234,7 @@ export const CharacterAppearanceSchema = z.object({
     style: z.enum([
       "none", "morion", "kabuto", "salakot", "conical-hat", "jingasa", "headband", "putong", "turban",
       "crown", "tiara", "mitre", "hood", "tricorne", "top-hat", "beret", "cap",
-      "helmet", "wide-brim", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
+      "helmet", "chinese-general-helmet", "wide-brim", "gat", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
       "headscarf", "hijab",
     ]),
     color: hexColor.optional(),
@@ -180,10 +242,13 @@ export const CharacterAppearanceSchema = z.object({
     crestColor: hexColor.optional(),
   }).optional(),
   facialFeatures: z.object({
+    species: z.enum(["human", "monkey"]).optional(),
+    muzzleColor: hexColor.optional(),
     skinTone: hexColor.optional(),
     facialHair: z.enum(["none", "mustache", "drooping-mustache", "beard", "goatee", "full-beard", "long-beard", "stubble"]).optional(),
     facialHairColor: hexColor.optional(),
     eyeShape: z.enum(["round", "almond", "hooded", "wide"]).optional(),
+    noseShape: z.enum(["straight", "button", "aquiline", "broad"]).optional(),
     eyelashes: z.boolean().optional(),
     lipColor: hexColor.optional(),
     brows: z.enum(["normal", "thick", "arched", "stern"]).optional(),
@@ -192,7 +257,7 @@ export const CharacterAppearanceSchema = z.object({
   }).optional(),
   upperClothing: z.object({
     style: z.enum([
-      "tunic", "cuirass", "samurai-do", "kimono", "hanfu", "doublet", "robe", "baro", "coat",
+      "tunic", "cuirass", "chinese-general-armor", "samurai-do", "kimono", "hanfu", "doublet", "robe", "baro", "coat",
       "shirt", "vest", "toga", "uniform-jacket", "hoodie", "blazer", "spacesuit", "exo-suit",
       "blouse", "dress", "filipiniana",
     ]),
@@ -222,10 +287,12 @@ export const CharacterAppearanceSchema = z.object({
     trimColor: hexColor.optional(),
   }).optional(),
   accessories: z.array(CharacterAccessorySchema).max(4).optional(),
+  /** Which hand holds `weaponOrProp` (default "right"). "left" frees the right arm, e.g. `cradle_baby_guard` with a spear. */
+  weaponHand: z.enum(["right", "left"]).optional(),
   weaponOrProp: z.object({
     style: z.enum([
       "none", "katana", "rapier", "kampilan", "kris", "pike", "spear", "matchlock", "musket", "bow",
-      "baton", "halberd", "dagger", "scroll", "book", "crozier", "scepter",
+      "baton", "staff", "halberd", "dagger", "scroll", "book", "crozier", "scepter",
       "lantern", "astrolabe", "quill", "briefcase", "document", "gavel",
       "smartphone", "laptop", "tablet", "laser-tool", "hologram-pad",
       "violin", "drum", "lute", "guitar", "flute", "trumpet", "tambourine",
@@ -243,6 +310,47 @@ export const CharacterAppearanceSchema = z.object({
     trimColor: hexColor.optional(),
   }).optional(),
   customAccents: z.array(CharacterCustomAccentSchema).max(12).optional(),
+  tattoos: z.array(CharacterTattooSchema).max(6).optional(),
+});
+
+export const MOTION_EASES = ["linear", "inCubic", "outCubic", "inOutCubic", "outBack", "outElastic", "smooth"] as const;
+export const ARM_POSE_NAMES = ["rest", "reach", "offer", "receive", "retract"] as const;
+
+/** One eased arm move to a calibrated key pose between two scene fractions (remotion/lib/motionClip.ts). */
+export const MotionSegmentSchema = z.object({
+  arm: z.enum(["left", "right", "both"]),
+  pose: z.enum(ARM_POSE_NAMES),
+  start: z.number().min(0).max(1),
+  end: z.number().min(0).max(1),
+  /** How far into the move the arm already is at `start` (0..1, default 0). */
+  phaseStart: z.number().min(0).max(1).optional(),
+  /** How far into the move the arm gets by `end` (0..1, default 1). */
+  phaseEnd: z.number().min(0).max(1).optional(),
+  ease: z.enum(MOTION_EASES).optional(),
+}).refine(s => s.end > s.start, { message: "motionSegments: end must be greater than start" });
+
+/** A timed 2-bone IK reach: the hand eases onto `point`, holds, then eases back to its normal pose. */
+export const HandTargetSchema = z.object({
+  arm: z.enum(["left", "right"]),
+  atPct: z.number().min(0).max(1).optional(),
+  atWord: z.number().int().min(0).optional(),
+  /**
+   * Hand position measured from that arm's shoulder in arm-length rig units (the arm is 0.72 long):
+   * x across, y up. With `space: "partner"` x points toward the side the character acts toward
+   * (its partner or facing side); with `"rig"` x is the character's own right (+) / left (−).
+   */
+  point: z.tuple([z.number().min(-0.8).max(0.8), z.number().min(-0.8).max(0.8)]),
+  space: z.enum(["rig", "partner"]).default("partner").optional(),
+  /** How long the hand holds on the target, as a scene fraction (default 0.2). */
+  durationPct: z.number().min(0.02).max(1).optional(),
+  ease: z.enum(MOTION_EASES).optional(),
+}).refine(t => (t.atPct === undefined) !== (t.atWord === undefined), { message: "handTargets: set exactly one of atPct or atWord" });
+
+/** Arm drawing: "two-bone" (elbow joint, default) or one "continuous" curved ink stroke with a bounded sag. */
+export const InkPathSchema = z.object({
+  mode: z.enum(["two-bone", "continuous"]),
+  /** Downward midpoint sag in rig units for "continuous" (clamped to a quarter of the limb length). */
+  sag: z.number().min(0).max(0.25).optional(),
 });
 
 export const CharacterSpecSchema = z.object({
@@ -252,14 +360,18 @@ export const CharacterSpecSchema = z.object({
   label: z.string().max(28).optional(),
   expression: ActorExpressionSchema.default("neutral"),
   action: ActorActionSchema.default("standing"),
+  /** Optional composable gesture overlay layered onto standing, seated, or walking postures. */
+  gesture: CharacterGestureSchema.optional(),
   headAngle: z.enum(["head_front", "head_34L", "head_34R"]).default("head_front").optional(),
   fx: CharacterFxSchema.optional(),
-  /** Body build; unset = average with small per-character jitter so extras are never clones. */
-  build: z.enum(["slim", "average", "stocky", "tall", "short"]).optional(),
+  /** Body build; unset = average with small per-character jitter so extras are never clones. "child" shrinks the whole figure (about 2/3 adult height) with a larger head. */
+  build: z.enum(["slim", "average", "stocky", "tall", "short", "child"]).optional(),
   /** Gaze target; default: the nearest other character (or the camera when alone or speaking). */
   lookAt: LookAtSchema.optional(),
-  /** Initial character profile facing ("front" | "left" | "right" | "back"). Defaults to "front" (or "left" if flipX is true). */
+  /** Initial 16-way character facing (22.5° steps; see CharacterFacingSchema). Defaults to "front" (or "left" if flipX is true). */
   facing: CharacterFacingSchema.optional(),
+  /** "world" (default): auto-resolves 1-of-16 view relative to the 3D camera angle. "screen": locks facing to the 2D billboard plane. */
+  facingMode: CharacterFacingModeSchema.optional(),
   flipX: z.boolean().optional(),
   costume: z.enum([
     "none", "casual", "tunic", "toga", "suit", "labcoat", "armor", "uniform",
@@ -274,19 +386,43 @@ export const CharacterSpecSchema = z.object({
   prop: z.enum(["none", "briefcase", "money", "chip", "document", "chart", "megaphone", "magnifying-glass", "gavel", "sign", "crozier", "scroll", "scepter", "bandage"]).default("none"),
   position: z.enum(["left", "center", "right"]).default("center"),
   /** Optional explicit 3D starting position (overrides position slot). */
-  x: z.number().min(-12).max(12).optional(),
+  x: z.number().min(-60).max(60).optional(),
   /** Optional vertical elevation (e.g. sitting on a raised throne dais or lying atop a sarcophagus). */
   y: z.number().min(-2).max(6).optional(),
-  z: z.number().min(-12).max(12).optional(),
+  z: z.number().min(-60).max(60).optional(),
+  /** Optional Point-B destination [x, z] shorthand for smooth accelerated Point-A-to-Point-B locomotion. */
+  moveTo: z.tuple([z.number().min(-60).max(60), z.number().min(-60).max(60)]).optional(),
+  /** Optional battlefield side ("ally" | "enemy") used with scene3d.battlefield standoff spacing & focus-shift. */
+  faction: z.enum(["ally", "enemy"]).optional(),
   /** Carry on as this character (same `id`) ended the previous scene: acting, clothes and held items, plus place and movement between 3D scenes. */
   continues: z.boolean().optional(),
   /** false = don't react by themselves when another character punches, hugs or greets them. */
   react: z.boolean().optional(),
   /** Optional 3D movement waypoints across the scene. */
   choreography: z.array(ActorChoreography3dBeatSchema).max(8).optional(),
+  /** Optional gradual materialize/fade-in (e.g. a clone emerging from another character's body). */
+  emerge: z.object({
+    startPct: z.number().min(0).max(1),
+    endPct: z.number().min(0).max(1),
+    initialOpacity: z.number().min(0.05).max(0.95).optional(),
+  }).refine(e => e.endPct > e.startPct, { message: "emerge: endPct must be greater than startPct" }).optional(),
   /** Optional timed mid-scene expression/action switches (up to 6 chained micro-reactions). */
   reactions: z.array(ActorReactionBeatSchema).max(6).optional(),
-  /** Explicitly opt in/out of narrator lip-sync. Defaults to true only for narrator role. */
+  /** Optional targeted close-up eye-glance micro-acting cue (shifts pupils without moving head). */
+  eyeGlance: z.object({
+    direction: z.enum(["left", "right", "up", "down", "target"]).default("right"),
+    targetPos: z.tuple([z.number().min(-20).max(20), z.number().min(-2).max(10), z.number().min(-20).max(20)]).optional(),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    durationSec: z.number().min(0.15).max(5).default(0.9),
+  }).optional(),
+  /** Optional eased multi-beat arm performance (key poses rest/reach/offer/receive/retract), up to 8 moves. */
+  motionSegments: z.array(MotionSegmentSchema).max(8).optional(),
+  /** Optional timed hand reaches solved with 2-bone IK, up to 6. */
+  handTargets: z.array(HandTargetSchema).max(6).optional(),
+  /** Optional arm stroke style: one continuous curved ink line instead of a jointed elbow. */
+  inkPath: InkPathSchema.optional(),
+  /** Legacy field (character lip-sync is disabled project-wide). */
   speaking: z.boolean().optional(),
   palette: z.object({
     skin: hexColor.optional(),
@@ -295,6 +431,16 @@ export const CharacterSpecSchema = z.object({
   }).optional(),
   /** Dynamic modular appearance parameters (overrides legacy costume/hair/prop when provided). */
   appearance: CharacterAppearanceSchema.optional(),
+  /** Optional mounted cavalry animal (renders a synchronized 3D EquineRig horse beneath the character). */
+  mount: z.object({
+    species: z.enum(["horse"]).default("horse"),
+    color: hexColor.optional(),
+    secondaryColor: hexColor.optional(),
+    tack: z.boolean().optional(),
+    saddleColor: hexColor.optional(),
+    bardingColor: hexColor.optional(),
+    scale: z.number().min(0.6).max(2.2).optional(),
+  }).optional(),
 });
 
 export const FlagSpecSchema = z.object({
@@ -339,9 +485,9 @@ export type UnderwaterPropType = (typeof UNDERWATER_PROP_TYPES)[number];
 export const Prop3dSchema = z.object({
   type: z.enum([
     "building", "house", "tower", "server-rack", "microchip", "cash-stack",
-    "ship", "fishing-boat", "warship", "island", "trophy", "desk", "tree", "monument", "merlion",
+    "ship", "fishing-boat", "warship", "turtle-ship", "panokseon", "atakebune", "island", "trophy", "desk", "tree", "monument", "merlion",
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
-    "train", "bus", "jeepney", "tank",
+    "train", "bus", "car", "jeepney", "tank",
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
     "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum", "grain-field", "crocodile", "crocodile-skeleton",
     ...BIO_PROP_TYPES,
@@ -369,23 +515,77 @@ export const Prop3dSchema = z.object({
   hasRing: z.boolean().optional(),
   /** Optional computer workstation on type === "desk" (false/omitted = clean desk/table with no computer). */
   hasComputer: z.boolean().optional(),
+  /** Optional story-driven monitor motif when type === "desk" and hasComputer is true. */
+  screenMotif: z.enum(SCREEN_MOTIFS).optional(),
+  /** Optional illustrated subject for TV/monitor screens when type === "desk" and hasComputer is true. */
+  screenSubject: z.enum(SCREEN_SUBJECTS).optional(),
+  /** Optional monitor header title when type === "desk" and hasComputer is true. */
+  screenTitle: z.string().max(32).optional(),
+  /** Optional story-specific screen lines when type === "desk" and hasComputer is true. */
+  screenLines: z.array(z.string().max(48)).max(6).optional(),
+  /** Optional monitor highlight accent hex when type === "desk" and hasComputer is true. */
+  screenAccent: hexColor.optional(),
   /** Optional silhouette style for type === "desk" ("executive" | "modern-table" | "study" | "conference"). */
   deskStyle: z.enum(["executive", "modern-table", "study", "conference"]).optional(),
-  x: z.number().min(-16).max(16),
+  /** Optional boarding structure on type === "ship" or "warship" ("gangplank" | "ladder" | "none"). */
+  boarding: z.enum(["gangplank", "ladder", "none"]).optional(),
+  /** Optional hull side for boarding structures ("starboard" = +Z, "port" = -Z). */
+  boardingSide: z.enum(["starboard", "port"]).optional(),
+  x: z.number().min(-60).max(60),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
-  z: z.number().min(-16).max(16),
+  z: z.number().min(-60).max(60),
+  rotX: z.number().min(-6.3).max(6.3).optional(),
   rotY: z.number().min(-6.3).max(6.3).optional(),
+  rotZ: z.number().min(-6.3).max(6.3).optional(),
+  /** Optional local image file in assets/images/<file> displayed on a 3D model's screen surface (e.g. cellphone.glb). */
+  screenImage: z.string().regex(/^[a-zA-Z0-9._-]+$/, "screenImage must be a safe filename").optional(),
+  /** Optional scene progress (0..1) when this prop appears (hidden before this). */
+  revealAtPct: z.number().min(0).max(1).optional(),
   scale: z.number().min(0.2).max(5).default(1),
   color: hexColor.optional(),
+  /** Real-world habitat validation mode: "logical" (default) or "free" for surreal/metaphorical placement. */
+  placement: z.enum(["logical", "free"]).optional(),
 });
 
 export const DEFAULT_OVERLAYS = "captions-only";
 
+export const SURFACE_FINISHES = ["clean", "worn", "aged", "wet"] as const;
+export type SurfaceFinish = (typeof SURFACE_FINISHES)[number];
+
+export const LATHE_PRESETS = [
+  "vase", "amphora", "bottle", "chalice", "column", "turned-leg", "lamp-shade", "bowl", "barrel",
+  "plate", "cup", "jar", "pot", "flask", "mortar", "pestle",
+] as const;
+export type LathePreset = (typeof LATHE_PRESETS)[number];
+
+export const HULL_STYLES = [
+  "skiff", "dugout", "sampan", "galleon", "junk", "cargo", "warship",
+] as const;
+export type HullStyle = (typeof HULL_STYLES)[number];
+
+export const ORGANIC_PRESETS = [
+  "cushion", "sack", "boulder", "foliage-clump",
+  "fruit-curved", "food-mound", "loaf", "pastry",
+] as const;
+export type OrganicPreset = (typeof ORGANIC_PRESETS)[number];
+
+export const SMALL_OBJECT_SHAPES = [
+  "utensil-spoon", "utensil-fork", "utensil-knife", "utensil-ladle", "utensil-chopsticks",
+  "food-banana-bunch", "food-plate-meal",
+  "cookware-pot", "tableware-mug", "bottle-labeled", "dropper-vial", "mortar-pestle", "woven-tray",
+] as const;
+export type SmallObjectShape = (typeof SMALL_OBJECT_SHAPES)[number];
+
+export const LIGHTING_MOODS = [
+  "day", "golden", "night", "dramatic", "noir", "overcast", "candlelit", "storm", "clinical", "sunset",
+] as const;
+
 export const SET_PIECE_SHAPES = [
   "box", "rounded-box", "cylinder", "cone", "arch", "sphere", "sign",
   "wedge", "gable-roof", "hip-roof", "curved-roof", "stairs", "dome", "pyramid", "capsule", "ring",
-  "torus", "prism", "extrude-path", "lathe", "tube", "coin", "seal", "screen", "painting", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton",
+  "torus", "prism", "extrude-path", "lathe", "tube", "boat-hull", "portal-doors", "coin", "seal", "screen", "painting", "talisman", "shoe", "drum", "grain-stalk", "grain-patch", "crocodile", "crocodile-skeleton", "starfruit",
+  ...SMALL_OBJECT_SHAPES,
 ] as const;
 
 export const SetPiecePartAnimateSchema = z.object({
@@ -450,9 +650,54 @@ export const SetPiecePartSchema = z.object({
   /** Number of treads when shape === "stairs" (default 5). */
   steps: z.number().int().min(2).max(16).optional(),
   color: hexColor,
+  secondaryColor: hexColor.optional(),
   emissive: hexColor.optional(),
-  material: z.enum(["matte", "wood", "stone", "metal", "glass", "fabric", "thatch", "water", "fur", "feather", "scales", "membrane", "tissue"]).optional(),
+  material: z.enum([
+    "matte",
+    "wood",
+    "stone",
+    "brick",
+    "metal",
+    "glass",
+    "fabric",
+    "plaster",
+    "stucco",
+    "plastic",
+    "ceramic",
+    "ceramic-glazed",
+    "terracotta",
+    "wicker",
+    "brushed-metal",
+    "food-grain",
+    "food-baked",
+    "food-fruit",
+    "food-sauce",
+    "foliage",
+    "thatch",
+    "water",
+    "rock",
+    "bark",
+    "roof-tile",
+    "asphalt",
+    "snow",
+    "sand",
+    "fur",
+    "feather",
+    "scales",
+    "membrane",
+    "tissue",
+  ]).optional(),
   opacity: z.number().min(0.1).max(1).optional(),
+  /** Optional surface finish override ("clean" | "worn" | "aged" | "wet"); auto-derived from scene era/weather when omitted. */
+  finish: z.enum(SURFACE_FINISHES).optional(),
+  /** Named real-world revolved silhouette when shape === "lathe". */
+  lathePreset: z.enum(LATHE_PRESETS).optional(),
+  /** Optional hull silhouette preset when shape === "boat-hull" (default "skiff"). */
+  hullStyle: z.enum(HULL_STYLES).optional(),
+  /** Optional hollow cockpit override when shape === "boat-hull" (defaults per hullStyle). */
+  hollow: z.boolean().optional(),
+  /** Optional seeded organic sculpted displacement preset (cushion, sack, boulder, foliage-clump). */
+  organicPreset: z.enum(ORGANIC_PRESETS).optional(),
   inkOutline: z.boolean().default(true).optional(),
   /** Optional local hinge/pivot offset [x, y, z] applied before rotation & oscillate animation. */
   pivot: z.tuple([z.number().min(-8).max(8), z.number().min(-8).max(8), z.number().min(-8).max(8)]).optional(),
@@ -469,14 +714,16 @@ export const SetPiecePartSchema = z.object({
   text: z.string().max(40).optional(),
   /** Optional embossed relief motif rendered on "coin" parts. */
   coinMotif: z.enum(["sol-invictus", "chi-rho", "generic"]).optional(),
-  /** Optional illustrated heraldic motif rendered on "seal" parts (government, central bank, court, organization seals). */
-  sealMotif: z.enum(["bsp", "eagle", "scales", "globe", "star-wreath", "bank"]).optional(),
+  /** Optional illustrated heraldic motif rendered on "seal" parts (government, central bank, court, organization, or wax seals). */
+  sealMotif: z.enum(SEAL_MOTIFS).optional(),
   /** Optional official ring/enamel accent hex color for "seal" parts (defaults to "#1B365D"). */
   sealAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
   sealSubtitle: z.string().max(24).optional(),
-  /** Optional UI layout motif rendered on "screen" parts (computer monitors, wall displays, terminals). */
-  screenMotif: z.enum(["generic", "terminal", "email", "alert", "code"]).optional(),
+  /** Optional UI/broadcast motif rendered on "screen" parts (TVs, computer monitors, wall displays, terminals). */
+  screenMotif: z.enum(SCREEN_MOTIFS).optional(),
+  /** Optional illustrated broadcast/feed subject for "screen" parts ("auto" infers from title/screenLines). */
+  screenSubject: z.enum(SCREEN_SUBJECTS).optional(),
   /** Optional story-specific lines rendered inside a "screen" part (up to 6 crisp lines). */
   screenLines: z.array(z.string().max(48)).max(6).optional(),
   /** Optional highlight/banner accent hex color for "screen" parts. */
@@ -489,6 +736,12 @@ export const SetPiecePartSchema = z.object({
   grainStyle: z.enum(["wheat", "rye", "rice", "ergot-rye"]).optional(),
   /** Optional creature state when shape === "crocodile" ("alive" default, "dead" closes eyes & mouth and stills motion). */
   creatureState: z.enum(["alive", "resting", "dead"]).optional(),
+  /** Normalized scene fraction (0..1) when `portal-doors` begin swinging open (default 0.15). */
+  openAtPct: z.number().min(0).max(1).optional(),
+  /** Normalized scene fraction duration over which `portal-doors` swing open (default 0.45). */
+  openDurationPct: z.number().min(0.02).max(1).optional(),
+  /** Maximum outward swing angle in degrees for `portal-doors` (default 95). */
+  openAngleDeg: z.number().min(10).max(160).optional(),
   /** 2D polygon vertices [[x, y], ...] for "prism" or [r, y] profile points for "lathe". */
   points: z.array(z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12)])).min(3).max(16).optional(),
   /** 3D spline control points [[x, y, z], ...] for "tube" (ropes, rigging, arches, cables, branches). */
@@ -507,7 +760,7 @@ export const SetPiecePartSchema = z.object({
 
 export const SetPieceSchema = z.object({
   name: z.string().min(1).max(40),
-  pos: z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(12), z.number().min(-20).max(20)]),
+  pos: z.tuple([z.number().min(-60).max(60), z.number().min(-4).max(12), z.number().min(-60).max(60)]),
   rotX: z.number().min(-6.3).max(6.3).optional(),
   rotY: z.number().min(-6.3).max(6.3).optional(),
   rotZ: z.number().min(-6.3).max(6.3).optional(),
@@ -525,6 +778,10 @@ export const SetPieceSchema = z.object({
   revealAtPct: z.number().min(0).max(1).optional(),
   /** Optional scene progress (0..1) when this set piece disappears (e.g. an old building replaced by a new one). */
   hideAtPct: z.number().min(0).max(1).optional(),
+  /** Optional character id or role this set piece rides/follows in 3D space (e.g. a flying cloud under a leaping character; `pos` becomes a local offset). */
+  attachTo: z.string().min(1).max(40).optional(),
+  /** True for hollow chambers, furnaces, cages, or front bars/grates that characters are intentionally staged inside/behind (never ejects characters). */
+  hollow: z.boolean().optional(),
   /**
    * Exploded view: at `atPct` the parts fly apart from the piece's centre (by `spread` world units),
    * hold for `holdS` seconds so each part reads, then fly back together.
@@ -591,9 +848,11 @@ export const AnimalSpecSchema = z.object({
   earStyle: z.enum(["floppy", "perked", "semi-erect", "rounded", "broad"]).optional(),
   /** Optional collar or chest harness accent color. */
   collarColor: hexColor.optional(),
+  /** Real-world habitat validation mode: "logical" (default) or "free" for surreal/metaphorical placement. */
+  placement: z.enum(["logical", "free"]).optional(),
 });
 
-const worldVec3 = z.tuple([z.number().min(-20).max(20), z.number().min(-4).max(16), z.number().min(-20).max(20)]);
+const worldVec3 = z.tuple([z.number().min(-60).max(60), z.number().min(-4).max(16), z.number().min(-60).max(60)]);
 
 /** A visible light source in the set (lamp glow, flashlight cone, window light, light under a door, screen glow). */
 export const PracticalLightSchema = z.object({
@@ -609,7 +868,7 @@ export const PracticalLightSchema = z.object({
 export const DRESSING_KINDS = [
   "sofa", "armchair", "lamp", "floor-lamp", "plant", "poster", "calendar", "wall-phone", "fridge", "counter",
   "bed", "nightstand", "clock", "rug", "window", "door", "desk", "chair", "bookshelf", "tv",
-  "mug", "pumpkin", "sticky-note", "sign", "fence", "bush", "flowers", "car", "streetlight", "trash-can", "crate",
+  "mug", "pumpkin", "sticky-note", "sign", "fence", "bush", "flowers", "car", "motorcycle", "streetlight", "trash-can", "crate",
   "electric-fan",
 ] as const;
 
@@ -620,8 +879,18 @@ export const DressingItemSchema = z.object({
   rotY: z.number().min(-6.3).max(6.3).optional(),
   scale: z.number().min(0.3).max(3).optional(),
   color: hexColor.optional(),
-  /** Text on sticky-note, sign, poster or clock. */
+  /** Text on sticky-note, sign, poster, clock, or tv header. */
   text: z.string().max(24).optional(),
+  /** Optional story-driven screen motif when kind === "tv". */
+  screenMotif: z.enum(SCREEN_MOTIFS).optional(),
+  /** Optional illustrated broadcast subject when kind === "tv". */
+  screenSubject: z.enum(SCREEN_SUBJECTS).optional(),
+  /** Optional story-specific lower-third / readout lines when kind === "tv". */
+  screenLines: z.array(z.string().max(48)).max(6).optional(),
+  /** Optional screen accent hex color when kind === "tv". */
+  screenAccent: hexColor.optional(),
+  /** Real-world habitat validation mode: "logical" (default) or "free" for surreal/metaphorical placement. */
+  placement: z.enum(["logical", "free"]).optional(),
 });
 
 export const Camera3dSchema = z.enum([
@@ -631,14 +900,15 @@ export const Camera3dSchema = z.enum([
   "low-angle-push", "high-angle", "birds-eye",
   "crane-up", "crane-down", "pedestal-up",
   "tilt-up-reveal", "tilt-down-reveal",
-  "follow-actor", "chase-actor",
+  "follow-actor", "chase-actor", "front-follow", "orbit-follow",
   "over-the-shoulder", "side-track", "dutch-push",
   "pan-left", "pan-right", "close-up-push", "two-shot",
   "pov", "top-down", "foreground-ots", "prop-ecu",
   "orbit-around", "orbit-reveal", "arc-push", "spiral-crane",
   "snap-zoom", "crash-zoom", "zoom-out-shock", "dolly-zoom",
   "whip-pan", "whip-pan-right", "reaction-whip", "impact-shake",
-  "ground-skim", "macro-prop-orbit", "projectile-track", "fly-in-arrive", "aerial-dive", "window-push-through", "abyss-tilt-down",
+  "raking-bow", "diagonal-sweep", "deck-tracking",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "fly-in-arrive", "aerial-dive", "window-push-through", "abyss-tilt-down",
   /** Cinematic dive onto the story's object: focusSetPiece / focusDressing (or the followTarget without one). */
   "object-dive",
   /** Pure overhead vertical plunge onto a desk, map, bed, or floor subject. */
@@ -649,6 +919,20 @@ export const Camera3dSchema = z.enum([
   "dive-past",
   /** One continuous flight: rises off the current subject, travels over the set and lands framing `flyTo` (reference DNA). */
   "fly-between",
+  /** Holds a two-layer foreground/background frame while smoothly pulling DoF focus from primary to secondary subject. */
+  "rack-focus",
+  /** Starts low on hands/object and glides smoothly upward while pushing in to reveal the hero's face. */
+  "hero-reveal",
+  /** Prestige-documentary gentle 20° horizontal arc combined with a steady push-in and feathered settle. */
+  "dolly-arc-settle",
+  /** B6-inspired rapid accordion whip push-in onto a character or prop with brief easeOutBack settle. */
+  "whip-push-in",
+  /** Continuous accordion whip pull-out from tight framing back to an establishing wide frame. */
+  "whip-pull-out",
+  /** Pushes physically through a doorway or portal-doors set piece along the forward axis. */
+  "portal-push-through",
+  /** Transfers camera focus & DoF smoothly across a scene or battlefield from followTarget to focusTo. */
+  "focus-shift",
   "static",
 ]);
 
@@ -657,18 +941,34 @@ export const Shot3dSchema = z.object({
   atPct: z.number().min(0).max(1).optional(),
   atWord: z.number().int().min(0).optional(),
   camera: Camera3dSchema,
-  shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
+  shot: z.enum(["ECU", "CU", "MS", "WIDE", "ESTAB"]).optional(),
+  /** Framing priority when monumental real-scale vessels/vehicles are present: "auto" (default), "vessel", or "characters". */
+  frameScale: z.enum(["auto", "vessel", "characters"]).optional(),
   followTarget: z.string().min(1).max(32).optional(),
+  /** Destination subject for `focus-shift`: character id/role, faction ("ally" | "enemy"), or world [x, y, z]. */
+  focusTo: z.union([
+    z.string().min(1).max(32),
+    z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(12), z.number().min(-60).max(60)]),
+  ]).optional(),
+  /** Projectile id in `scene3d.projectiles` to track along its ballistic flight path (used by follow-projectile / projectile-track). */
+  followProjectile: z.string().min(1).max(32).optional(),
   /** Named setPiece to frame (used by macro-prop-orbit, ground-skim and object-dive). */
   focusSetPiece: z.string().min(1).max(48).optional(),
   /** Index into `dressing` of the item to frame (prop-ecu, object-dive). */
   focusDressing: z.number().int().min(0).max(15).optional(),
+  /** Index into `props` of the item to frame (prop-ecu, object-dive): e.g. a held phone showing its screen. */
+  focusProp: z.number().int().min(0).max(15).optional(),
   /** Push-in speed for dolly-in / low-angle-push / close-up-push: "steady" (default) or "payoff" (the final reveal push). */
   pushSpeed: z.enum(["steady", "payoff"]).optional(),
   /** Continuous virtual-drone swoop: smoothly glide from the previous shot's camera pose instead of hard-cutting. */
   smooth: z.boolean().optional(),
   /** For camera "fly-between": world [x, z] the camera flies to and lands on (a second location in the same set). */
-  flyTo: z.tuple([z.number().min(-20).max(20), z.number().min(-20).max(20)]).optional(),
+  flyTo: z.tuple([z.number().min(-60).max(60), z.number().min(-60).max(60)]).optional(),
+  /** Real-world battlefield standoff distance between opposing "ally" and "enemy" armies (1u ≈ 1m). */
+  battlefield: z.object({
+    separation: z.number().min(12).max(60).default(24),
+    axis: z.enum(["x", "z"]).default("x"),
+  }).optional(),
 }).refine(b => (b.atPct === undefined) !== (b.atWord === undefined), {
   message: "a shot needs exactly one of atPct or atWord",
 });
@@ -689,11 +989,11 @@ export const WaterModuleSchema = z.object({
 });
 
 export const EnclosureModuleSchema = z.object({
-  type: z.enum(["open", "room", "fluid", "vessel", "space", "underwater", "car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior"]).default("open"),
+  type: z.enum(["open", "room", "prison", "fluid", "vessel", "space", "underwater", "car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior"]).default("open"),
   wallColor: hexColor.optional(),
   trimColor: hexColor.optional(),
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
-  windows: z.enum(["none", "stained-glass", "tall", "shuttered", "panoramic", "industrial", "curtained", "blinds", "arched"]).default("none"),
+  windows: z.enum(["none", "stained-glass", "tall", "shuttered", "panoramic", "industrial", "curtained", "blinds", "arched", "lattice"]).default("none"),
   ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
   /** Optional cross-section cutaway diorama ("underground" adds soil strata + recessed bunker/tunnel slice). */
   cutaway: z.enum(["none", "underground"]).optional(),
@@ -738,12 +1038,16 @@ export const VFX_3D_KINDS = [
   "mushroom-cloud", "ground-cracks", "debris-burst", "smoke-trails",
   /** Banknotes burst up and flutter down (a payout, a bribe, a jackpot). */
   "money-burst",
+  /** Low-lying rolling cavalry/infantry ground dust plumes. */
+  "dust-cloud",
+  /** Drifting glowing war cinders and warm battlefield smoke haze. */
+  "ember-haze",
 ] as const;
 
 /** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
 export const Vfx3dSchema = z.object({
   kind: z.enum(VFX_3D_KINDS),
-  pos: z.tuple([z.number().min(-16).max(16), z.number().min(-2).max(12), z.number().min(-16).max(16)]),
+  pos: z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(12), z.number().min(-60).max(60)]),
   /** Scene progress (0..1) when the effect starts (default 0). */
   atPct: z.number().min(0).max(1).optional(),
   /** Or: 0-based narration word index (tags excluded) when the effect fires; resolved to atPct in plan.ts. */
@@ -766,10 +1070,97 @@ export const Vfx3dSchema = z.object({
   glow: z.boolean().optional(),
 });
 
-/** A block of simple instanced background figures (audience, rally, stadium, market crowd). */
+export const CROWD_BEHAVIORS = ["watch", "cheer", "dance", "protest", "march", "sit", "stroll", "panic", "battle", "archery"] as const;
+export const CROWD_PROPS = ["none", "auto", "signs", "flags", "phones", "umbrellas", "torches"] as const;
+
+export const CROWD_CLOTHING_STYLES = [
+  "civilian",
+  "tunic",
+  "robe",
+  "armor-lamellar",
+  "armor-plate",
+  "armor-roman",
+  "uniform",
+  "suit",
+  "workwear",
+] as const;
+
+export const CROWD_HEADWEAR_STYLES = [
+  "auto",
+  "none",
+  "helmet-chinese",
+  "helmet-roman",
+  "helmet-medieval",
+  "helmet-modern",
+  "conical-hat",
+  "turban",
+  "headscarf",
+  "hood",
+  "cap",
+  "fedora",
+  "beret",
+] as const;
+
+export const CROWD_CAPE_STYLES = ["none", "auto", "short", "long", "commander-only"] as const;
+export const CROWD_FOOTWEAR_STYLES = ["auto", "shoes", "boots", "greaves", "sandals"] as const;
+export const CROWD_GEAR_STYLES = [
+  "auto",
+  "none",
+  "spear",
+  "halberd",
+  "sword",
+  "bow",
+  "musket",
+  "rifle",
+  "flag",
+  "torch",
+  "sign",
+  "phone",
+  "umbrella",
+  "tool",
+] as const;
+export const CROWD_SHIELD_STYLES = ["none", "auto", "round", "kite", "scutum", "buckler"] as const;
+export const CROWD_ACCESSORY_STYLES = [
+  "pauldrons",
+  "belt-plaque",
+  "sash",
+  "quiver",
+  "scabbard",
+  "backpack",
+  "lantern",
+  "glasses",
+  "shoulder-pad",
+] as const;
+
+export const CrowdWardrobeSchema = z.object({
+  clothing: z.enum(CROWD_CLOTHING_STYLES).optional(),
+  headwear: z.enum(CROWD_HEADWEAR_STYLES).optional(),
+  cape: z.enum(CROWD_CAPE_STYLES).optional(),
+  capeColor: hexColor.optional(),
+  footwear: z.enum(CROWD_FOOTWEAR_STYLES).optional(),
+  gear: z.enum(CROWD_GEAR_STYLES).optional(),
+  shield: z.enum(CROWD_SHIELD_STYLES).optional(),
+  shieldColor: hexColor.optional(),
+  accessories: z.array(z.enum(CROWD_ACCESSORY_STYLES)).max(6).optional(),
+  trimColor: hexColor.optional(),
+  /** Optional region/ethnicity-accurate skin tone palette cycled across the crowd. */
+  skinTones: z.array(hexColor).min(1).max(6).optional(),
+  /** Optional region/ethnicity-accurate hair color palette cycled across the crowd. */
+  hairColors: z.array(hexColor).min(1).max(6).optional(),
+});
+
+export type CrowdWardrobeSpec = z.infer<typeof CrowdWardrobeSchema>;
+
+/** A block of instanced/rigged 3D background figures (audience, rally, stadium, market, army, or street crowd). */
 export const CrowdSchema = z.object({
   /** World [x, z] of the block's front-centre. */
-  pos: z.tuple([z.number().min(-20).max(20), z.number().min(-20).max(20)]),
+  pos: z.tuple([z.number().min(-60).max(60), z.number().min(-60).max(60)]),
+  /** Optional world Y elevation (auto-seated onto ship/platform deckY when omitted). */
+  y: z.number().min(-4).max(20).optional(),
+  /** Optional world [x, z] destination for advancing/retreating crowd formations with smooth acceleration. */
+  moveTo: z.tuple([z.number().min(-60).max(60), z.number().min(-60).max(60)]).optional(),
+  /** Optional battlefield side ("ally" | "enemy") used with scene3d.battlefield standoff spacing & focus-shift. */
+  faction: z.enum(["ally", "enemy"]).optional(),
   rotY: z.number().min(-6.3).max(6.3).optional(),
   rows: z.number().int().min(1).max(8).optional(),
   cols: z.number().int().min(1).max(14).optional(),
@@ -777,8 +1168,14 @@ export const CrowdSchema = z.object({
   spacing: z.number().min(0.5).max(2).optional(),
   /** Clothing colors cycled across the crowd. */
   colors: z.array(hexColor).min(1).max(8).optional(),
-  /** Realistic crowd behavior preset ("watch" | "cheer" | "dance" | "protest" | "march"). */
-  behavior: z.enum(["watch", "cheer", "dance", "protest", "march"]).optional(),
+  /** Crowd behavior preset ("watch" | "cheer" | "dance" | "protest" | "march" | "sit" | "stroll" | "panic"). */
+  behavior: z.enum(CROWD_BEHAVIORS).optional(),
+  /** Handheld crowd props ("none" | "auto" | "signs" | "flags" | "phones" | "umbrellas" | "torches"). Defaults to "auto". */
+  props: z.enum(CROWD_PROPS).optional(),
+  /** Optional faction/era wardrobe and battle gear overrides for rigged 3D crowd humans. */
+  wardrobe: CrowdWardrobeSchema.optional(),
+  /** Optional world-space [x, z] focal point that crowd members naturally turn their heads toward. */
+  lookAt: z.tuple([z.number().min(-60).max(60), z.number().min(-60).max(60)]).optional(),
   /** Word the crowd starts cheering (jumping, arms up); resolved to cheerAtPct by the plan. */
   cheerAtWord: z.number().int().min(0).optional(),
   cheerAtPct: z.number().min(0).max(1).optional(),
@@ -838,37 +1235,99 @@ export const Callout3dSchema = z.object({
 });
 export type Callout3dSpec = z.infer<typeof Callout3dSchema>;
 
+export const PROJECTILE_KINDS = ["arrow", "bolt", "bullet", "cannonball", "spear"] as const;
+export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
+
+export const ProjectileSpecSchema = z.object({
+  id: z.string().min(1).max(32).optional(),
+  kind: z.enum(PROJECTILE_KINDS),
+  from: z.tuple([z.number().min(-60).max(60), z.number().min(0).max(20), z.number().min(-60).max(60)]),
+  to: z.tuple([z.number().min(-60).max(60), z.number().min(0).max(20), z.number().min(-60).max(60)]),
+  /** Parabolic arc apex height above the chord midpoint in world units (default depends on kind). */
+  arcHeight: z.number().min(0).max(12).optional(),
+  /** Launch timing: scene fraction (0..1) or narration word index (resolved to atPct by plan.ts). */
+  atPct: z.number().min(0).max(1).optional(),
+  atWord: z.number().int().min(0).optional(),
+  /** Flight duration as fraction of scene length (default 0.35). */
+  durationPct: z.number().min(0.05).max(1).optional(),
+  /** Volley count (1 = single projectile, up to 24 = arrow/bolt volley). */
+  count: z.number().int().min(1).max(24).optional(),
+  /** Spatial spread radius at origin/target for volleys in world units (default 1.2). */
+  spread: z.number().min(0).max(6).optional(),
+  color: hexColor.optional(),
+  trailColor: hexColor.optional(),
+  impactVfx: z.enum(["dust", "sparks", "explosion", "stick", "none"]).optional(),
+  /**
+   * Where a sticking arrow/bolt/spear comes to rest. "ground" (default): it falls to the ground near
+   * `to` and plants tip-first. "aim": it stops at `to` exactly (a wall, door, shield or post at that height).
+   */
+  landOn: z.enum(["ground", "aim"]).optional(),
+  /**
+   * Lead a moving target (default true): when `to` is on a crowd block or a character that moves
+   * (`moveTo`), the volley lands where that target is at impact time instead of where it started.
+   */
+  leadTarget: z.boolean().optional(),
+});
+
 export const Scene3dSchema = z.object({
   ground: GroundModuleSchema.optional(),
   water: WaterModuleSchema.optional(),
   enclosure: EnclosureModuleSchema.optional(),
   backdrop: BackdropModuleSchema.optional(),
   weather: WeatherModuleSchema.optional(),
-  lighting: z.enum(["day", "golden", "night", "dramatic", "noir"]).default("day"),
+  lighting: z.enum(LIGHTING_MOODS).default("day"),
   /** Optional ending lighting mood for smooth in-scene time-of-day sweeps (e.g. day -> night -> golden). */
-  lightingTo: z.enum(["day", "golden", "night", "dramatic", "noir"]).optional(),
+  lightingTo: z.enum(LIGHTING_MOODS).optional(),
+  /** Optional radial scene-level lighting/mood propagation wave radiating from a 3D world origin. */
+  lightingWave: z.object({
+    toMood: z.enum(LIGHTING_MOODS),
+    origin: z.tuple([z.number().min(-20).max(20), z.number().min(-2).max(12), z.number().min(-20).max(20)]).default([0, 1.2, 0]),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    durationSec: z.number().min(0.15).max(8).default(1.2),
+  }).optional(),
+  /** Optional horizontal azimuth override (degrees, -180..180) for the key directional light and PMREM hotspot. */
+  keyAzimuth: z.number().min(-180).max(180).optional(),
+  /** Optional vertical elevation override (degrees, 5..85) for the key directional light and PMREM hotspot. */
+  keyElevation: z.number().min(5).max(85).optional(),
   camera: Camera3dSchema.default("dolly-in"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
   focusDressing: z.number().int().min(0).max(15).optional(),
   /** For cameras "macro-prop-orbit" / "ground-skim": name of a `setPieces` item to frame. */
   focusSetPiece: z.string().min(1).max(48).optional(),
-  /** Optional cinematic framing scale (tightens/widens lens FOV & distance). */
-  shot: z.enum(["ECU", "CU", "MS", "WIDE"]).optional(),
+  /** Automatically insert a smooth word-timed zoom-in when narration names a staged object (default true; set false to disable). */
+  autoObjectZoom: z.boolean().optional(),
+  /** Optional cinematic framing scale (tightens/widens lens FOV & distance; "ESTAB" frames monumental ships/aircraft). */
+  shot: z.enum(["ECU", "CU", "MS", "WIDE", "ESTAB"]).optional(),
+  /** Framing priority when monumental real-scale vessels/vehicles are present: "auto" (default), "vessel", or "characters". */
+  frameScale: z.enum(["auto", "vessel", "characters"]).optional(),
   /** Push-in speed of the opening shot: "steady" (default) or "payoff" (the final reveal push). */
   pushSpeed: z.enum(["steady", "payoff"]).optional(),
   /** For camera "fly-between": world [x, z] the camera flies to and lands on (a second location in the same set). */
-  flyTo: z.tuple([z.number().min(-20).max(20), z.number().min(-20).max(20)]).optional(),
+  flyTo: z.tuple([z.number().min(-60).max(60), z.number().min(-60).max(60)]).optional(),
+  /** Real-world battlefield standoff distance between opposing "ally" and "enemy" armies (1u ≈ 1m). */
+  battlefield: z.object({
+    separation: z.number().min(12).max(60).default(24),
+    axis: z.enum(["x", "z"]).default("x"),
+  }).optional(),
   /** Up to 4 cuts after the opening shot (`camera`/`shot`/`followTarget`). Shots average about 3 s; a long shot is fine while the camera moves. */
   shots: z.array(Shot3dSchema).max(4).optional(),
   /** Character id or role to track or frame (used by follow-actor, chase-actor, over-the-shoulder, close-up-push, side-track, etc.). */
   followTarget: z.string().min(1).max(32).optional(),
+  /** Destination subject for `focus-shift`: character id/role, faction ("ally" | "enemy"), or world [x, y, z]. */
+  focusTo: z.union([
+    z.string().min(1).max(32),
+    z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(12), z.number().min(-60).max(60)]),
+  ]).optional(),
+  /** Projectile id in `scene3d.projectiles` to track along its ballistic flight path (used by follow-projectile / projectile-track). */
+  followProjectile: z.string().min(1).max(32).optional(),
   /** Organic handheld breathing/drift intensity (0 = locked tripod, 0.35 = default subtle cinema drift, 1 = noticeable handheld). */
   handheld: z.number().min(0).max(1).optional(),
   /** Optional subtle 2.39:1 cinematic letterbox bars. */
   letterbox: z.boolean().optional(),
   /** Historical era visual treatment & anachronism-check target (ancient/medieval/renaissance/early-modern/vintage/modern/futuristic). */
   era: z.enum(SCENE_ERAS).optional(),
-  props: z.array(Prop3dSchema).max(12).default([]),
+  props: z.array(Prop3dSchema).max(16).default([]),
   setPieces: z.array(SetPieceSchema).max(14).default([]),
   /** Up to 10 articulated 3D animals / flocks (birds, quadrupeds, aquatic creatures) with organic locomotion. */
   animals: z.array(AnimalSpecSchema).max(10).optional(),
@@ -877,7 +1336,7 @@ export const Scene3dSchema = z.object({
   /** Up to 16 set-dressing items that tell the story (sticky notes, signs, sofa, lamp...). */
   dressing: z.array(DressingItemSchema).max(16).optional(),
   /** Up to 3 instanced background crowds. */
-  crowd: z.array(CrowdSchema).max(3).optional(),
+  crowd: z.array(CrowdSchema).max(6).optional(),
   /** Slow motion: the 3D world (characters, props, set pieces, VFX) slows to `rate` on a word, then ramps back; camera and voice keep real time. */
   slowmo: z.object({
     atWord: z.number().int().min(0).optional(),
@@ -888,7 +1347,9 @@ export const Scene3dSchema = z.object({
     rate: z.number().min(0.05).max(0.9).optional(),
   }).optional(),
   /** Up to 10 world-space 3D visual effects (explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti). */
-  vfx: z.array(Vfx3dSchema).max(10).optional(),
+  vfx: z.array(Vfx3dSchema).max(14).optional(),
+  /** Up to 16 deterministic 3D ballistic projectiles or volleys (arrows, bolts, bullets, cannonballs, spears). */
+  projectiles: z.array(ProjectileSpecSchema).max(16).optional(),
   /** Zoom-to-read document beat: a legible in-world document filling the frame above the captions. */
   docReveal: DocRevealSchema.optional(),
   /** Up to 4 world-space 3D callout pointer lines & organelle/anatomy labels. */
@@ -896,6 +1357,8 @@ export const Scene3dSchema = z.object({
   accentColor: hexColor.optional(),
   /** Optional dynamic environment palette overrides (sky, ground, fog, walls, water) for any era or region. */
   envPalette: EnvPaletteSchema.optional(),
+  /** Real-world habitat validation mode for the whole scene: "logical" (default) or "free" for surreal/metaphorical visuals. */
+  placement: z.enum(["logical", "free"]).optional(),
 });
 
 export const Camera2dSpecSchema = z.object({
@@ -911,6 +1374,8 @@ export const GeoMapPinSchema = z.object({
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
   color: hexColor.optional(),
+  flag: z.string().trim().min(2).max(3).optional(),
+  atWord: z.number().int().min(0).optional(),
 });
 
 export const GeoMapZoneSchema = z.object({
@@ -919,20 +1384,95 @@ export const GeoMapZoneSchema = z.object({
   radiusKm: z.number().min(5).max(5000),
   label: z.string().min(1).max(36).optional(),
   color: hexColor.optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GEO_MAP_ROUTE_MARKERS = ["arrow", "ship", "plane", "army", "train", "dot"] as const;
+export const GeoMapRouteMarkerSchema = z.enum(GEO_MAP_ROUTE_MARKERS);
+
+const GeoCoordSchema = z.tuple([
+  z.number().min(-180).max(180),
+  z.number().min(-90).max(90),
+]);
+
+export const GeoMapRouteSchema = z.object({
+  waypoints: z.array(GeoCoordSchema).min(2).max(24),
+  color: hexColor.optional(),
+  label: z.string().max(40).optional(),
+  showDistance: z.boolean().optional(),
+  marker: GeoMapRouteMarkerSchema.optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GeoMapFactionSchema = z.object({
+  countries: z.array(z.string().min(1)).min(1).max(24),
+  color: hexColor,
+  label: z.string().min(1).max(36).optional(),
+  spread: z.enum(["simultaneous", "sequential"]).optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GeoMapTerritorySchema = z.object({
+  points: z.array(GeoCoordSchema).min(3).max(64),
+  color: hexColor,
+  borderColor: hexColor.optional(),
+  label: z.string().min(1).max(36).optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GeoMapRegionSchema = z.object({
+  country: z.string().min(1).max(60),
+  name: z.string().min(1).max(80),
+  color: hexColor,
+  borderColor: hexColor.optional(),
+  label: z.string().min(1).max(36).optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+export const GeoMapYearTickerSchema = z.object({
+  from: z.number().int(),
+  to: z.number().int().optional(),
+  era: z.enum(["BCE", "CE"]).optional(),
+});
+
+export const GeoMapWidgetsSchema = z.object({
+  legend: z.boolean().optional(),
+  scaleBar: z.boolean().optional(),
+  yearTicker: GeoMapYearTickerSchema.optional(),
+});
+
+export const GeoMapHostOverlaySchema = z.object({
+  corner: z.enum(["bottom-left", "bottom-right"]).default("bottom-left"),
+  size: z.enum(["sm", "md"]).optional(),
 });
 
 export const GeoMapSpecSchema = z.object({
+  /** "svg" (default): the flat SVG map. "globe3d": a lit WebGL paper-relief globe with a globe-to-region dive (globe only). */
+  renderer: z.enum(["svg", "globe3d"]).optional(),
+  projection: z.enum(["mercator", "globe"]).optional(),
+  /** Smoothly track the camera along the primary route when pins/waypoints are far apart ("auto" | true | false). */
+  followRoute: z.union([z.literal("auto"), z.boolean()]).optional(),
+  detail: z.enum(["standard", "high"]).optional(),
+  showOceans: z.boolean().optional(),
+  showRivers: z.boolean().optional(),
   from: z.object({
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
     zoom: z.number().min(0.6).max(18).default(1.2),
+    pitch: z.number().min(0).max(45).optional(),
+    bearing: z.number().min(-45).max(45).optional(),
   }).optional(),
   to: z.object({
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
     zoom: z.number().min(0.6).max(18).default(4.5),
+    pitch: z.number().min(0).max(45).optional(),
+    bearing: z.number().min(-45).max(45).optional(),
   }),
   highlightCountries: z.array(z.string().min(1)).max(12).optional(),
+  factions: z.array(GeoMapFactionSchema).max(6).optional(),
+  regions: z.array(GeoMapRegionSchema).max(8).optional(),
+  territories: z.array(GeoMapTerritorySchema).max(6).optional(),
   pins: z.array(GeoMapPinSchema).max(6).optional(),
   zones: z.array(GeoMapZoneSchema).max(4).optional(),
   route: z.object({
@@ -941,8 +1481,16 @@ export const GeoMapSpecSchema = z.object({
     toLat: z.number().min(-90).max(90),
     toLon: z.number().min(-180).max(180),
     label: z.string().max(40).optional(),
+    showDistance: z.boolean().optional(),
+    color: hexColor.optional(),
+    marker: GeoMapRouteMarkerSchema.optional(),
+    atWord: z.number().int().min(0).optional(),
   }).optional(),
-  theme: z.enum(["editorial-parchment", "vice-twilight", "satellite-dark"]).default("vice-twilight").optional(),
+  routes: z.array(GeoMapRouteSchema).max(6).optional(),
+  widgets: GeoMapWidgetsSchema.optional(),
+  hostOverlay: GeoMapHostOverlaySchema.optional(),
+  sfx: z.boolean().optional(),
+  theme: z.enum(["editorial-parchment", "vice-twilight", "satellite-dark", "paper-atlas"]).default("vice-twilight").optional(),
 });
 
 export const CutoutSpecSchema = z.object({
@@ -958,14 +1506,45 @@ export const GroupReactionSchema = z.object({
   /** "extras" = everyone except speaking characters; "all" = every character in the scene. */
   who: z.enum(["extras", "all"]).default("extras"),
   action: ActorActionSchema.optional(),
+  gesture: CharacterGestureSchema.optional(),
   expression: ActorExpressionSchema.optional(),
   fx: CharacterFxSchema.optional(),
   lookAt: LookAtSchema.optional(),
 });
 
+export const NumberTickerPositionSchema = z.enum(["upper-center", "top-left", "above-captions"]);
+export type NumberTickerPosition = z.infer<typeof NumberTickerPositionSchema>;
+
+export const NumberTickerSpecSchema = z.object({
+  /** Starting numeric value before the rolling count begins (default 0). */
+  from: z.number().finite().default(0),
+  /** Target numeric value displayed once the roll completes. */
+  value: z.number().finite(),
+  /** Fixed decimal places to render (defaults to 0 when both from & value are integers). */
+  decimals: z.number().int().min(0).max(4).optional(),
+  /** Static prefix rendered before the number (e.g. "₱", "$", "+"). */
+  prefix: z.string().max(12).optional(),
+  /** Static suffix rendered after the number (e.g. "%", " boto", "M"). */
+  suffix: z.string().max(16).optional(),
+  /** Optional compact uppercase eyebrow label above the rolling number. */
+  label: z.string().trim().max(36).optional(),
+  /** 0-based spoken word index (tags excluded) when the ticker appears and starts rolling. */
+  atWord: z.number().int().min(0).optional(),
+  /** Duration of the rolling animation in seconds (0.3–3.0, default 0.9). */
+  durationS: z.number().min(0.3).max(3.0).default(0.9),
+  /** Optional hold duration in seconds after appearing before fading out (omit to hold until scene end or next ticker at same position). */
+  holdS: z.number().min(0.4).max(15).optional(),
+  /** Safe-zone placement on screen. */
+  position: NumberTickerPositionSchema.default("upper-center"),
+  /** Optional hex fill color for the rolling digits (defaults to channel highlight color). */
+  color: hexColor.optional(),
+  /** Play a subtle "pop" SFX when the ticker enters (default true). */
+  sfx: z.boolean().optional(),
+});
+
 export const SceneSchema = z.object({
   id: z.string().min(1),
-  role: z.enum(["hook", "body", "outro"]),
+  role: z.enum(["hook", "body", "shoutout", "outro"]),
   narration: z.string().min(1),
   template: z.string().min(1),
   pose: z.string().min(1),
@@ -1000,8 +1579,10 @@ export const SceneSchema = z.object({
   fx: z.array(z.enum([
     "smoke_puff", "dust_cloud", "speed_lines", "impact_stars", "bonk",
     "sparkle", "sweat", "heart_pop", "explosion", "splash", "smear_frame", "impact_flash",
-    "lightning", "sparks",
+    "lightning", "sparks", "comic_burst",
   ])).optional(),
+  /** Optional opt-in retro CRT broadcast overlay for this scene (composited beneath captions). */
+  crt: z.boolean().optional(),
   cutout: CutoutSpecSchema.optional(),
   rehook: z.boolean().optional(),
   /** This scene speaks a script.md `Cta:` beat: draws the follow or comment card over it. */
@@ -1014,6 +1595,8 @@ export const SceneSchema = z.object({
   revealAtWord: z.number().int().min(0).optional(),
   /** Up to 4 crowd-wide reactions (the room reacts together on a word). */
   groupReactions: z.array(GroupReactionSchema).max(4).optional(),
+  /** Optional NumberFlow-style rolling-digit numeric tickers triggered on spoken words. */
+  numberTickers: z.array(NumberTickerSpecSchema).max(4).optional(),
 });
 
 export type VideoFormat = "short-9x16" | "landscape-16x9";
@@ -1041,6 +1624,8 @@ export const ScriptJsonSchema = z.object({
   ending: z.enum(["outro", "payoff"]).optional(),
   /** Per-video override of channel.json `sourceCredit.enabled`: true shows on-screen "Source: ..." badges on data scenes (hidden by default). */
   showSourceCredit: z.boolean().optional(),
+  /** Per-video TTS pronunciation overrides (term -> spoken form) merged over the channel's pronunciation.yaml; captions keep the original narration spelling. */
+  pronunciation: z.record(z.string().min(1), z.string().min(1)).optional(),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),
@@ -1068,6 +1653,13 @@ export type ActorReactionBeat = z.infer<typeof ActorReactionBeatSchema>;
 export type ActorChoreography3dBeat = z.infer<typeof ActorChoreography3dBeatSchema>;
 export type GeoMapPinSpec = z.infer<typeof GeoMapPinSchema>;
 export type GeoMapZoneSpec = z.infer<typeof GeoMapZoneSchema>;
+export type GeoMapRouteMarker = (typeof GEO_MAP_ROUTE_MARKERS)[number];
+export type GeoMapRouteSpec = z.infer<typeof GeoMapRouteSchema>;
+export type GeoMapFactionSpec = z.infer<typeof GeoMapFactionSchema>;
+export type GeoMapTerritorySpec = z.infer<typeof GeoMapTerritorySchema>;
+export type GeoMapYearTickerSpec = z.infer<typeof GeoMapYearTickerSchema>;
+export type GeoMapWidgetsSpec = z.infer<typeof GeoMapWidgetsSchema>;
+export type GeoMapHostOverlaySpec = z.infer<typeof GeoMapHostOverlaySchema>;
 export type GeoMapSpec = z.infer<typeof GeoMapSpecSchema>;
 export type Prop3dSpec = z.infer<typeof Prop3dSchema>;
 export type SetPiecePartSpec = z.infer<typeof SetPiecePartSchema>;
@@ -1082,6 +1674,10 @@ export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
 export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
 export type Vfx3dSpec = z.infer<typeof Vfx3dSchema>;
+export type ProjectileSpec = z.infer<typeof ProjectileSpecSchema>;
+export type CrowdBehavior = (typeof CROWD_BEHAVIORS)[number];
+export type CrowdPropKind = (typeof CROWD_PROPS)[number];
 export type CrowdSpec = z.infer<typeof CrowdSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
+export type NumberTickerSpec = z.infer<typeof NumberTickerSpecSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

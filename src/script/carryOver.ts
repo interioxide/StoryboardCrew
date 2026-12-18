@@ -8,10 +8,13 @@ import { parseTaggedNarration } from "./tags.js";
 /** How a character ended the previous scene, for one marked `continues`. */
 export type CarriedState = {
   action: CharacterSpec["action"];
+  gesture?: CharacterSpec["gesture"];
   expression: CharacterSpec["expression"];
   fx?: CharacterSpec["fx"];
   /** Seconds the action had already been playing when this scene starts. */
   elapsedSec: number;
+  /** Seconds the gesture overlay had already been playing when this scene starts. */
+  gestureElapsedSec?: number;
   /** Seconds already played in the scenes before, so steps and swaying cloth don't restart. */
   clockSec?: number;
   /** Where the last scene left them, when this one is in the same place. */
@@ -77,7 +80,7 @@ function carriedLook(before: CharacterSpec, c: CharacterSpec): Partial<Character
   const palette = { ...before.palette, ...c.palette };
   const prop = c.prop !== "none" || c.appearance?.weaponOrProp ? c.prop : before.prop;
   const look: Partial<CharacterSpec> = { prop };
-  for (const k of ["build", "costume", "hair", "facialHair", "age", "eyewear"] as const) {
+  for (const k of ["build", "costume", "hair", "facialHair", "age", "eyewear", "facingMode"] as const) {
     const v = c[k] ?? before[k];
     if (v !== undefined) Object.assign(look, { [k]: v });
   }
@@ -88,14 +91,19 @@ function carriedLook(before: CharacterSpec, c: CharacterSpec): Partial<Character
 
 /** The state a character is in when its scene ends. Reactions must already be timed with `atPct`. */
 function endState(c: PlannedCharacter, durationSec: number): CarriedState {
-  let { action, expression, fx } = c;
+  let { action, gesture, expression, fx } = c;
   let startedAt = 0;
+  let gestureStartedAt = 0;
   if (c.carry) {
     if (expression === DEFAULT_EXPRESSION) expression = c.carry.expression;
     fx ??= c.carry.fx;
     if (action === DEFAULT_ACTION || action === c.carry.action) {
       action = c.carry.action;
       startedAt = -c.carry.elapsedSec;
+    }
+    if ((gesture === undefined || gesture === c.carry.gesture) && c.carry.gesture) {
+      gesture = c.carry.gesture;
+      gestureStartedAt = -(c.carry.gestureElapsedSec ?? 0);
     }
   }
   for (const r of [...(c.reactions ?? [])].sort((a, b) => (a.atPct ?? 0) - (b.atPct ?? 0))) {
@@ -105,8 +113,18 @@ function endState(c: PlannedCharacter, durationSec: number): CarriedState {
       action = r.action;
       startedAt = (r.atPct ?? 0) * durationSec;
     }
+    if (r.gesture !== undefined && r.gesture !== gesture) {
+      gesture = r.gesture;
+      gestureStartedAt = (r.atPct ?? 0) * durationSec;
+    }
   }
-  return { action, expression, ...(fx ? { fx } : {}), elapsedSec: Math.max(0, durationSec - startedAt) };
+  return {
+    action,
+    ...(gesture && gesture !== "none" ? { gesture, gestureElapsedSec: Math.max(0, durationSec - gestureStartedAt) } : {}),
+    expression,
+    ...(fx ? { fx } : {}),
+    elapsedSec: Math.max(0, durationSec - startedAt),
+  };
 }
 
 /** Fastest a character is carried through a cut, in world units per second. */
@@ -239,7 +257,7 @@ const clampSpec = (v: number) => Math.max(-12, Math.min(12, v));
  */
 export function expandGroupReactions(
   characters: CharacterSpec[],
-  groups: { atWord: number; who?: "extras" | "all"; action?: CharacterSpec["action"]; expression?: CharacterSpec["expression"]; fx?: CharacterSpec["fx"]; lookAt?: CharacterSpec["lookAt"] }[] | undefined,
+  groups: { atWord: number; who?: "extras" | "all"; action?: CharacterSpec["action"]; gesture?: CharacterSpec["gesture"]; expression?: CharacterSpec["expression"]; fx?: CharacterSpec["fx"]; lookAt?: CharacterSpec["lookAt"] }[] | undefined,
 ): CharacterSpec[] {
   if (!groups?.length) return characters;
   return characters.map(c => {
@@ -248,6 +266,7 @@ export function expandGroupReactions(
     const added = mine.map(g => ({
       atWord: g.atWord,
       ...(g.action ? { action: g.action } : {}),
+      ...(g.gesture !== undefined ? { gesture: g.gesture } : {}),
       ...(g.expression ? { expression: g.expression } : {}),
       ...(g.fx ? { fx: g.fx } : {}),
       ...(g.lookAt ? { lookAt: g.lookAt } : {}),
@@ -291,13 +310,15 @@ export function withCarriedState<T extends Estimated>(script: T): T {
         const from = planned.carry;
         if (!from) return c;
         const kept: Partial<CharacterSpec> = {};
-        for (const key of [...LOOK_KEYS, "x", "y", "z", "facing"] as const)
+        for (const key of [...LOOK_KEYS, "x", "y", "z", "facing", "facingMode"] as const)
           if (planned[key] !== undefined) Object.assign(kept, { [key]: planned[key] });
         const fx = c.fx ?? from.fx;
+        const gesture = c.gesture ?? from.gesture;
         return {
           ...c,
           ...kept,
           action: c.action === DEFAULT_ACTION ? from.action : c.action,
+          ...(gesture ? { gesture } : {}),
           expression: c.expression === DEFAULT_EXPRESSION ? from.expression : c.expression,
           ...(fx ? { fx } : {}),
         };
@@ -362,9 +383,28 @@ export function shotJoinErrors(scenes: ScriptJson["scenes"]): string[] {
   for (const [i, s] of scenes.entries()) {
     if (!s.continuesShot) continue;
     const before = scenes[i - 1];
-    if (!before) errs.push(`scene ${s.id}: continuesShot, but this is the first scene`);
-    else if (!before.scene3d || !s.scene3d) errs.push(`scene ${s.id}: continuesShot needs a 3D scene following another one`);
-    else if (!samePlace(before.scene3d, s.scene3d)) errs.push(`scene ${s.id}: continuesShot, but ${before.id} is in a different place (ground, water, enclosure and backdrop must match)`);
+    if (!before) {
+      errs.push(`scene ${s.id}: continuesShot, but this is the first scene`);
+    } else if (before.scene3d && s.scene3d) {
+      if (!samePlace(before.scene3d, s.scene3d)) {
+        errs.push(`scene ${s.id}: continuesShot, but ${before.id} is in a different place (ground, water, enclosure and backdrop must match)`);
+      }
+    } else if (before.geoMap && s.geoMap && !before.scene3d && !s.scene3d) {
+      const rBefore = before.geoMap.renderer ?? "svg";
+      const rNow = s.geoMap.renderer ?? "svg";
+      // A globe3d map is always a globe, whatever projection says.
+      const pBefore = rBefore === "globe3d" ? "globe" : (before.geoMap.projection ?? "mercator");
+      const pNow = rNow === "globe3d" ? "globe" : (s.geoMap.projection ?? "mercator");
+      const tBefore = before.geoMap.theme ?? "vice-twilight";
+      const tNow = s.geoMap.theme ?? "vice-twilight";
+      if (rBefore !== rNow) {
+        errs.push(`scene ${s.id}: continuesShot geoMap must use ${before.id}'s renderer (${rBefore}), not ${rNow}`);
+      } else if (pBefore !== pNow || tBefore !== tNow) {
+        errs.push(`scene ${s.id}: continuesShot geoMap must match ${before.id}'s projection (${pBefore}) and theme (${tBefore})`);
+      }
+    } else {
+      errs.push(`scene ${s.id}: continuesShot needs a 3D scene following another 3D scene, or a geoMap following another geoMap`);
+    }
     if (s.transition) errs.push(`scene ${s.id}: continuesShot has no cut, so it can't have a transition (${s.transition}); remove one`);
   }
   return errs;

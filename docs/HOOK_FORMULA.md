@@ -287,6 +287,29 @@ The hook is the first **1–3 seconds** (ideally **≤ 2 seconds**) of a Short. 
 - About 0.9–1.5 s (by 2.5 s at most): cut to the act's result or a wider shot of its consequence.
 - 2–4.5 s: the twist is visible on screen while `b1` says it.
 
+### The Grab Rules (make the act line hit harder)
+
+The DNA above makes the hook start mid-act. These rules make that act impossible to scroll past. Keep every DNA rule; these sharpen the line inside them.
+
+| # | Rule | Weak → strong |
+|---|---|---|
+| G1 | **The strangest thing comes first.** The odd object or act lands in the first 3–5 words, before any name, title or place. | "A Chinese emperor buried a Filipino king." → "He buried a foreign king like an emperor." |
+| G2 | **A verb you can picture.** One concrete, physical verb (blasted, buried, drilled, swallowed, set fire to). Never *was, had, did, made, got, went, became, decided, tried, started* (Tagalog: *naging, nagkaroon, nagpasya, sinubukan, nagsimula*). | "He decided to put gold in his shotgun." → "He loaded his shotgun with gold dust." |
+| G3 | **No warm-up.** No date, place, "one day", "once", "there was", "meet…" (Tagalog: "Noong…", "Isang araw…", "May isang…") before the act. | "In 1849, a miner fired gold into a rock." → "A miner fired gold dust into solid rock." |
+| G4 | **Stakes in the line.** The act risks something the viewer feels: a life, a fortune, a crowd, a law broken, a body part. If the act alone is calm, add the cost or the scale. | "He dug a tunnel." → "He dug a tunnel straight under a police station." |
+| G5 | **One picture, not two.** A single act a viewer can see in one frame; save the second fact for `b1`. | "He robbed a bank and fled to Brazil." → "He robbed a bank with a cucumber." |
+| G6 | **End on the strange word.** The last word is the oddest or heaviest one, so the cut to `b1` lands on it. | "He fed his army to the crocodiles, the general did." → "The general fed his own army to crocodiles." |
+| G7 | **Pick from three.** Draft three act lines from research.md, score each 0–2 on *odd*, *visible*, *stakes* and *fast* (≤ 2 s), and keep the highest. Ties go to the shorter line. | |
+
+`npm run validate` warns (`warn hook:`) when the hook warms up with a time, place or setup (G3), or uses a flat verb in its first 5 words (G2).
+
+**Frame-0 grab (scene-director):** the same rules on screen.
+- **Peak, not wind-up.** Frame 0 is the middle of the act (the gun already firing, the shovel already in the dirt), not the person walking up to it. The actor starts in a working action (`work_tool`, `throw`, `sword_swing`, `slam_desk`, `run_panic`, `carry`…), a motion path, or a reaction on word 0–1; never `standing`, `thinking` or another waiting pose.
+- **The camera is already moving.** Open on a fast push (`low-angle-push`, `close-up-push`, `follow-actor`, `chase-actor`, `snap-zoom`), never `static`.
+- **The strange object is in frame and readable** at frame 0 (the gold, the pink cell, the 82 holes), lit and in front of the actor, not behind them.
+- **The cut hits.** The first cut (0.9–1.5 s) lands on the act's result with an impact move (`crash-zoom`, `impact-shake`, `snap-zoom`) when the result is a real impact, otherwise a hard reveal (`pull-back-reveal`, `two-shot`), and a second character reacts in that shot when there is one.
+- `npm run validate` warns (`(hook)`) on a static opening camera and on a hook where everyone is in a waiting pose at frame 0.
+
 **In script.md:** `## Hook` holds the act line; `### b1` opens with the twist, then the pivot word, within its first 30 words.
 
 > **Warning:** The act must be real and in research.md: who did it, what they did, the exact numbers. No invented people.
@@ -344,6 +367,8 @@ The strongest hooks stack two formulas:
 ## Hook Checklist (use for every Short)
 
 - [ ] Strange Act DNA: a person doing an odd, concrete act; frame 0 shows the verb; twist shown by 4.5 s; "You see," / "because" pivot in b1 (or a reason why the story has no actor)
+- [ ] Grab Rules: strangest thing in the first 3–5 words, a verb you can picture, no warm-up, stakes, one picture, ends on the strange word; best of three drafts
+- [ ] Frame 0: actor at the peak of the act, camera already pushing, the strange object readable; the first cut hits
 - [ ] Under 12 words (hard validator limit: ≤ 12 words)
 - [ ] Spoken in 1.0–3.0 seconds (ideally ≤ 2.0 seconds, measured with Kokoro)
 - [ ] A `TitleCard:` of 3–8 words that matches the hook

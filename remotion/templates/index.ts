@@ -6,17 +6,17 @@ import { ComparisonSplit, ThenVsNow } from "./Split";
 import { StatPop } from "./StatPop";
 import { DataChart } from "./DataChart";
 import { CallToAction } from "./CallToAction";
+import { Shoutout } from "./Shoutout";
 import { Timeline } from "./Timeline";
 import { MapPin } from "./MapPin";
 import { DidYouKnow } from "./DidYouKnow";
-import {
-  FullCutaway,
-  HostPlusMap,
-  HostPlusSplit,
-  HostPlusTimeline,
-  MythVsFact,
-  SizeComparison,
-} from "./StudioTemplates";
+import { WhiteboardSketch } from "./WhiteboardSketch";
+import { FullCutaway, HostPlusMap, HostPlusSplit, HostPlusTimeline } from "./StudioTemplates";
+import { MythVsFact } from "./MythVsFact";
+import { Pictogram, SizeComparison } from "./Pictogram";
+import { Gauge } from "./Gauge";
+import { RankingRace } from "./RankingRace";
+import { ProcessFlow } from "./ProcessFlow";
 
 export const TEMPLATES: Record<string, React.FC<TemplateProps>> = {
   "title-card": TitleCard,
@@ -35,4 +35,10 @@ export const TEMPLATES: Record<string, React.FC<TemplateProps>> = {
   full_cutaway: FullCutaway,
   size_comparison: SizeComparison,
   myth_vs_fact: MythVsFact,
+  pictogram: Pictogram,
+  gauge: Gauge,
+  "ranking-race": RankingRace,
+  "process-flow": ProcessFlow,
+  "whiteboard-sketch": WhiteboardSketch,
+  shoutout: Shoutout,
 };

@@ -4,10 +4,11 @@ import { measureText } from "@remotion/layout-utils";
 import type { RenderPlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { GeoMap } from "./maps/GeoMap";
+import { Globe3D } from "./maps/Globe3D";
 import { Scene3D } from "./three/Scene3D";
 import { fitFontSize } from "./lib/fit";
 import { pickThumbnailAccentIndex, splitThumbnailLines } from "./lib/thumbnail";
-import { FONT, FONT_FAMILY } from "./theme";
+import { THUMBNAIL_FONT, THUMBNAIL_FONT_FAMILY } from "./theme";
 
 const THUMB_ACCENT = "#FFE14D";
 
@@ -27,7 +28,7 @@ const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string
     : (lines.length === 1 ? 195 : lines.length === 2 ? 140 : 102);
 
   const widthOf = (line: string, size: number) =>
-    measureText({ text: line, fontFamily: FONT_FAMILY, fontSize: size, fontWeight: "900" }).width;
+    measureText({ text: line, fontFamily: THUMBNAIL_FONT_FAMILY, fontSize: size, fontWeight: "700" }).width;
 
   const measure = (size: number) =>
     Math.max(0, ...lines.map(words => widthOf(words.join(" "), size) * 1.06));
@@ -44,12 +45,12 @@ const ThumbnailHeadline: React.FC<{ text: string; color: string; outline: string
         justifyContent: "center",
         gap: 6,
         width: maxWidth,
-        fontFamily: FONT,
-        fontWeight: 900,
+        fontFamily: THUMBNAIL_FONT,
+        fontWeight: 700,
         fontSize: size,
-        lineHeight: 1.02,
+        lineHeight: 1.04,
         textAlign: "center",
-        letterSpacing: "-0.01em",
+        letterSpacing: "0.01em",
       }}
     >
       {lines.map((words, li) => (
@@ -118,7 +119,9 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
             staticMode
           />
         ) : heroGeo ? (
-          <GeoMap sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
+          heroGeo.renderer === "globe3d"
+            ? <Globe3D sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
+            : <GeoMap sceneId="thumb-map" spec={heroGeo} revealAt={0} durationFrames={1} staticMode />
         ) : (
           <Background color={plan.style.palette[0] ?? "#1B263B"} />
         )}

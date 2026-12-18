@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { BioPropType, Prop3dSpec } from "../../src/script/scriptJson.js";
 import { Inked } from "./Inked";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 import { getMembraneTexture } from "./bioMaterials";
 import { AnatomyProp3D } from "./AnatomyProps3D";
 
@@ -130,7 +130,7 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
       >
         <Inked thickness={0.032}>
           <mesh geometry={geo} castShadow receiveShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color={bodyCol} emissive={bodyCol} emissiveIntensity={0.22} />
+            <SurfaceMaterial kind="tissue" color={bodyCol} emissive={bodyCol} emissiveIntensity={0.22} />
           </mesh>
         </Inked>
       </group>
@@ -146,15 +146,15 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
         <Inked thickness={0.028}>
           <mesh position={[-0.14, 0.06, 0.02]}>
             <sphereGeometry args={[0.28, 12, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#6366F1" />
+            <SurfaceMaterial kind="tissue" color="#6366F1" />
           </mesh>
           <mesh position={[0.16, -0.04, 0.08]}>
             <sphereGeometry args={[0.24, 12, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#4F46E5" />
+            <SurfaceMaterial kind="tissue" color="#4F46E5" />
           </mesh>
           <mesh position={[0.02, 0.14, -0.14]}>
             <sphereGeometry args={[0.22, 12, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#7C3AED" />
+            <SurfaceMaterial kind="tissue" color="#7C3AED" />
           </mesh>
         </Inked>
         {/* Translucent organic bumpy leukocyte membrane */}
@@ -203,18 +203,18 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
           {/* Faceted icosahedron capsid */}
           <mesh castShadow>
             <icosahedronGeometry args={[0.56, 0]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={capsidCol} />
+            <SurfaceMaterial kind="tissue" color={capsidCol} />
           </mesh>
           {/* 12 radial spike proteins */}
           {VIRUS_SPIKES.map((sp, i) => (
             <group key={i} position={sp.pos} quaternion={sp.quat}>
               <mesh position={[0, 0.12, 0]}>
                 <cylinderGeometry args={[0.045, 0.032, 0.24, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#E11D48" />
+                <SurfaceMaterial kind="tissue" color="#E11D48" />
               </mesh>
               <mesh position={[0, 0.26, 0]} scale={[1.25, 0.72, 1.25]}>
                 <sphereGeometry args={[0.095, 10, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#FB7185" emissive="#F43F5E" emissiveIntensity={0.25} />
+                <SurfaceMaterial kind="tissue" color="#FB7185" emissive="#F43F5E" emissiveIntensity={0.25} />
               </mesh>
             </group>
           ))}
@@ -235,12 +235,12 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
           {/* Pill-shaped bacillus body */}
           <mesh castShadow>
             <capsuleGeometry args={[0.3, 0.76, 8, 16]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={bodyCol} />
+            <SurfaceMaterial kind="tissue" color={bodyCol} />
           </mesh>
           {/* Nucleoid accent band */}
           <mesh position={[0, 0.08, 0]}>
             <cylinderGeometry args={[0.31, 0.31, 0.14, 14]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#4D7C0F" />
+            <SurfaceMaterial kind="tissue" color="#4D7C0F" />
           </mesh>
         </Inked>
         {/* Faint translucent glycocalyx capsule */}
@@ -260,7 +260,7 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
                   rotation={[0, 0, wave * 1.8]}
                 >
                   <cylinderGeometry args={[0.024, 0.018, 0.24, 6]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color="#BEF264" />
+                  <SurfaceMaterial kind="tissue" color="#BEF264" />
                 </mesh>
               );
             })}
@@ -282,10 +282,10 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
       <group position={[0, 1.6 + bob * 0.5, 0]} rotation={[0.14, tSec * 0.72 + seed, 0.12]}>
         <Inked thickness={0.024}>
           <mesh geometry={strandA} castShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color={colA} emissive={colA} emissiveIntensity={0.22} />
+            <SurfaceMaterial kind="tissue" color={colA} emissive={colA} emissiveIntensity={0.22} />
           </mesh>
           <mesh geometry={strandB} castShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color={colB} emissive={colB} emissiveIntensity={0.22} />
+            <SurfaceMaterial kind="tissue" color={colB} emissive={colB} emissiveIntensity={0.22} />
           </mesh>
           {/* 10 base-pair rungs connecting the two backbones */}
           {Array.from({ length: 10 }, (_, i) => {
@@ -297,11 +297,11 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
               <group key={i} position={[0, y, 0]} rotation={[0, -angle, 0]}>
                 <mesh position={[0.2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
                   <cylinderGeometry args={[0.036, 0.036, 0.42, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={leftC} />
+                  <SurfaceMaterial kind="tissue" color={leftC} />
                 </mesh>
                 <mesh position={[-0.2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
                   <cylinderGeometry args={[0.036, 0.036, 0.42, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={rightC} />
+                  <SurfaceMaterial kind="tissue" color={rightC} />
                 </mesh>
               </group>
             );
@@ -322,12 +322,12 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
           {/* Cell body (soma) */}
           <mesh position={[-0.35, 0, 0]} castShadow>
             <dodecahedronGeometry args={[0.42, 1]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={somaCol} emissive={somaCol} emissiveIntensity={0.2} />
+            <SurfaceMaterial kind="tissue" color={somaCol} emissive={somaCol} emissiveIntensity={0.2} />
           </mesh>
           {/* Glowing nucleus */}
           <mesh position={[-0.35, 0, 0.24]}>
             <sphereGeometry args={[0.17, 10, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#FEF08A" emissive="#FACC15" emissiveIntensity={0.55} />
+            <SurfaceMaterial kind="tissue" color="#FEF08A" emissive="#FACC15" emissiveIntensity={0.55} />
           </mesh>
           {/* Branching dendrites */}
           {DENDRITE_ANGLES.map(([dx, dy, dz], i) => {
@@ -337,7 +337,7 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
               <group key={i} position={[-0.35 + dir.x * 0.34, dir.y * 0.34, dir.z * 0.34]} quaternion={q}>
                 <mesh position={[0, 0.26, 0]}>
                   <cylinderGeometry args={[0.022, 0.072, 0.56, 8]} />
-                  <meshToonMaterial gradientMap={toonGradient(3)} color={somaCol} />
+                  <SurfaceMaterial kind="tissue" color={somaCol} />
                 </mesh>
               </group>
             );
@@ -345,20 +345,20 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
           {/* Axon core */}
           <mesh position={[0.95, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.055, 0.068, 2.35, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={somaCol} />
+            <SurfaceMaterial kind="tissue" color={somaCol} />
           </mesh>
           {/* 4 plump myelin-sheath segments */}
           {[0.25, 0.78, 1.31, 1.84].map((mx, i) => (
             <mesh key={i} position={[mx, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
               <capsuleGeometry args={[0.125, 0.24, 6, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#E0F2FE" />
+              <SurfaceMaterial kind="tissue" color="#E0F2FE" />
             </mesh>
           ))}
           {/* Axon terminal branches */}
           {[[0.36, 0.28, 0.14], [0.42, -0.24, -0.12], [0.34, 0.04, -0.32]].map(([tx, ty, tz], i) => (
             <mesh key={i} position={[2.12 + tx * 0.5, ty * 0.5, tz * 0.5]}>
               <sphereGeometry args={[0.095, 8, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#7DD3FC" emissive="#38BDF8" emissiveIntensity={0.35} />
+              <SurfaceMaterial kind="tissue" color="#7DD3FC" emissive="#38BDF8" emissiveIntensity={0.35} />
             </mesh>
           ))}
         </Inked>
@@ -386,11 +386,11 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
           {/* Central nucleus + nucleolus */}
           <mesh position={[-0.08, 0.06, 0]}>
             <sphereGeometry args={[0.34, 14, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#6366F1" />
+            <SurfaceMaterial kind="tissue" color="#6366F1" />
           </mesh>
           <mesh position={[-0.02, 0.1, 0.22]}>
             <sphereGeometry args={[0.14, 10, 10]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#312E81" />
+            <SurfaceMaterial kind="tissue" color="#312E81" />
           </mesh>
           {/* 3 bean-shaped mitochondria */}
           {[
@@ -400,14 +400,14 @@ export const BioProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, 
           ].map(([mx, my, mz, rz], i) => (
             <mesh key={i} position={[mx!, my!, mz!]} rotation={[0.3, i * 0.9, rz!]}>
               <capsuleGeometry args={[0.09, 0.18, 6, 10]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#F97316" />
+              <SurfaceMaterial kind="tissue" color="#F97316" />
             </mesh>
           ))}
           {/* Stacked Golgi apparatus arcs */}
           {[0, 1, 2].map(i => (
             <mesh key={i} position={[0.36 + i * 0.07, -0.14, 0.28]} rotation={[0.2, 0.4, -0.4]}>
               <torusGeometry args={[0.16 + i * 0.04, 0.032, 6, 14, Math.PI * 0.85]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#22C55E" />
+              <SurfaceMaterial kind="tissue" color="#22C55E" />
             </mesh>
           ))}
         </Inked>

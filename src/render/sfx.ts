@@ -52,7 +52,7 @@ const EXTENDED_RECIPES: Record<Exclude<ExtendedSfxName, SfxName>, string[]> = {
 };
 
 const WHIP_CAMERAS = new Set([
-  "whip-pan", "whip-pan-right", "reaction-whip", "fly-in-arrive", "window-push-through", "projectile-track", "whip_pan", "whip_swoop", "sky_vault",
+  "whip-pan", "whip-pan-right", "reaction-whip", "fly-in-arrive", "window-push-through", "portal-push-through", "projectile-track", "whip_pan", "whip_swoop", "sky_vault",
 ]);
 const ZOOM_PUNCH_CAMERAS = new Set([
   "snap-zoom", "crash-zoom", "zoom-out-shock", "zoom_punch",
@@ -60,13 +60,14 @@ const ZOOM_PUNCH_CAMERAS = new Set([
 const ZOOM_SWISH_CAMERAS = new Set([
   "dolly-in", "dolly-out", "close-up-push", "low-angle-push", "arc-push", "dutch-push",
   "pull-back-reveal", "macro-prop-orbit", "prop-ecu", "push_in", "pull_out",
+  "whip-push-in", "whip-pull-out",
 ]);
 const GLIDE_CAMERAS = new Set([
   "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "fly-over",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "aerial-dive", "object-dive",
   "crane-up", "crane-down", "pedestal-up", "spiral-crane",
   "tilt-up-reveal", "tilt-down-reveal", "abyss-tilt-down",
-  "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor",
+  "pan-left", "pan-right", "side-track", "ground-skim", "follow-actor", "chase-actor", "front-follow", "orbit-follow", "focus-shift",
 ]);
 const IMPACT_CAMERAS = new Set(["impact-shake", "shake"]);
 const RISER_CAMERAS = new Set(["dolly-zoom"]);

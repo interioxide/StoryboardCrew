@@ -1,4 +1,6 @@
 import type { DressingItemSpec, Prop3dSpec, Scene3dSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
+import { VEHICLE_SCALE_TABLE } from "./vehicleScale.ts";
+import { isWalkableDeckPart } from "./worldPlacement.ts";
 
 /** Oriented 2D bounding box in the XZ ground plane. */
 export interface ObstacleOBB {
@@ -18,10 +20,10 @@ export interface ObstacleOBB {
  * Props absent from this map (e.g. sky vehicles, flags, flat islands/paddies, bridges) are non-blocking.
  */
 export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number, number, number]>> = {
-  jeepney: [4.8, 2.2, 1.85],
-  bus: [5.4, 2.6, 2.0],
-  train: [6.4, 2.8, 2.1],
-  tank: [3.8, 1.9, 2.3],
+  jeepney: [VEHICLE_SCALE_TABLE.jeepney.length, VEHICLE_SCALE_TABLE.jeepney.height, VEHICLE_SCALE_TABLE.jeepney.width],
+  bus: [VEHICLE_SCALE_TABLE.bus.length, VEHICLE_SCALE_TABLE.bus.height, VEHICLE_SCALE_TABLE.bus.width],
+  train: [VEHICLE_SCALE_TABLE.train.length, VEHICLE_SCALE_TABLE.train.height, VEHICLE_SCALE_TABLE.train.width],
+  tank: [VEHICLE_SCALE_TABLE.tank.length, VEHICLE_SCALE_TABLE.tank.height, VEHICLE_SCALE_TABLE.tank.width],
   desk: [1.7, 0.9, 0.9],
   tree: [0.9, 3.0, 0.9],
   house: [3.2, 2.8, 2.8],
@@ -37,10 +39,14 @@ export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number
   candelabra: [0.7, 1.8, 0.7],
   "cash-stack": [1.0, 0.7, 0.7],
   "server-rack": [1.1, 2.2, 0.95],
-  ship: [4.6, 2.6, 2.0],
-  "fishing-boat": [3.2, 1.4, 1.4],
-  "wooden-skiff": [2.8, 1.0, 1.2],
-  warship: [5.4, 2.8, 2.1],
+  microchip: [2.2, 2.6, 0.4],
+  ship: [VEHICLE_SCALE_TABLE["ship-historic"].length, VEHICLE_SCALE_TABLE["ship-historic"].height, VEHICLE_SCALE_TABLE["ship-historic"].width],
+  "fishing-boat": [VEHICLE_SCALE_TABLE["fishing-boat"].length, VEHICLE_SCALE_TABLE["fishing-boat"].height, VEHICLE_SCALE_TABLE["fishing-boat"].width],
+  "wooden-skiff": [VEHICLE_SCALE_TABLE["wooden-skiff"].length, VEHICLE_SCALE_TABLE["wooden-skiff"].height, VEHICLE_SCALE_TABLE["wooden-skiff"].width],
+  warship: [VEHICLE_SCALE_TABLE.warship.length, VEHICLE_SCALE_TABLE.warship.height, VEHICLE_SCALE_TABLE.warship.width],
+  "turtle-ship": [VEHICLE_SCALE_TABLE["turtle-ship"].length, VEHICLE_SCALE_TABLE["turtle-ship"].height, VEHICLE_SCALE_TABLE["turtle-ship"].width],
+  panokseon: [VEHICLE_SCALE_TABLE.panokseon.length, VEHICLE_SCALE_TABLE.panokseon.height, VEHICLE_SCALE_TABLE.panokseon.width],
+  atakebune: [VEHICLE_SCALE_TABLE.atakebune.length, VEHICLE_SCALE_TABLE.atakebune.height, VEHICLE_SCALE_TABLE.atakebune.width],
   trophy: [0.8, 1.2, 0.8],
   "port-crane": [2.6, 5.0, 2.4],
 };
@@ -70,6 +76,8 @@ export function collectSceneObstacles(
 
   // 1. Built-in 3D props
   for (const prop of scene.props ?? []) {
+    // Walkable/boardable watercraft hold characters on their deck or inside their cockpit — never push sailors off.
+    if (prop.type === "ship" || prop.type === "warship" || prop.type === "turtle-ship" || prop.type === "panokseon" || prop.type === "atakebune" || prop.type === "fishing-boat" || prop.type === "wooden-skiff") continue;
     const fp = PROP_FOOTPRINT[prop.type];
     if (!fp) continue;
     const sc = prop.scale ?? 1;
@@ -91,6 +99,7 @@ export function collectSceneObstacles(
   for (const piece of scene.setPieces ?? []) {
     if (piece.revealAtPct !== undefined && pct < piece.revealAtPct) continue;
     if (piece.hideAtPct !== undefined && pct >= piece.hideAtPct) continue;
+    if (piece.hollow || piece.attachTo || /bars|grate|cage/i.test(piece.name)) continue;
     addSetPieceObstacles(piece, out);
   }
 
@@ -125,6 +134,8 @@ function addSetPieceObstacles(piece: SetPieceSpec, out: ObstacleOBB[]): void {
   for (const part of piece.parts) {
     // Skip transparent water/glass sheets, thin wires, or flat floor decals
     if (part.material === "water") continue;
+    // A pier/deck/raft slab is ground to stand on (deck zones lift people onto it), not a wall to push them off.
+    if (isWalkableDeckPart(piece, part)) continue;
     const [w, h, d] = part.size;
     if (h * sc < 0.08 || Math.max(w, d) * sc < 0.14) continue;
     // Skip overhead roofs/canopies/bulbs well above character head height
@@ -181,6 +192,12 @@ const SEATED_ACTIONS = new Set([
   "sit_raise_hand", "sit_cheer", "sit_sleep", "sleep_desk", "wake_startled", "sit_laugh", "sit_eat", "sit_weep",
 ]);
 
+/** Horizontal resting actions that may occupy beds, daybeds, sofas, cots, mats, or sarcophagi. */
+export const LYING_ACTIONS = new Set(["lying", "sleeping"]);
+
+/** Furniture/set-piece names that a lying or sleeping character rests ON TOP OF rather than collides with. */
+export const LYING_SURFACE_OBSTACLE_RE = /(bed|sofa|couch|bench|cot|mat|daybed|stretcher|sarcophagus|mattress|futon|bunk)/i;
+
 /**
  * Push standing/walking characters cleanly outside any solid 3D prop, setPiece, or floor dressing OBB.
  * When a character is pinched between two close obstacles (e.g. vehicle + trash-can), falls back to a
@@ -195,23 +212,35 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
 
   const resolved = states.map(s => ({ ...s }));
 
-  // Sitting down or standing up: ease between the spot beside the chair and the spot on it.
+  // Sitting down / lying down or standing up: ease between the spot beside the furniture and the spot on it.
   const b = (s: T) => s.bodyBlend ?? 1;
-  const shifting = (s: T) => s.prevAction !== undefined && s.prevAction !== s.action && b(s) < 1 && SEATED_ACTIONS.has(s.action) !== SEATED_ACTIONS.has(s.prevAction);
+  const shifting = (s: T) =>
+    s.prevAction !== undefined &&
+    s.prevAction !== s.action &&
+    b(s) < 1 &&
+    (SEATED_ACTIONS.has(s.action) !== SEATED_ACTIONS.has(s.prevAction) ||
+      LYING_ACTIONS.has(s.action) !== LYING_ACTIONS.has(s.prevAction));
   const before = states.some(shifting)
     ? resolveCharacterObstacles(states.map(s => ({ x: s.x, y: s.y, z: s.z, action: s.prevAction ?? s.action })), obstacles, bodyRadius)
     : undefined;
   const SEAT_OR_DESK_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation|crt|monitor|keyboard|modem|tower)/i;
+  const WATERCRAFT_OBSTACLE_RE = /^(ship|warship|turtle-ship|panokseon|atakebune|fishing-boat|wooden-skiff|boat)$/i;
 
   for (let i = 0; i < resolved.length; i++) {
     const st = resolved[i]!;
     // Carried or elevated characters (e.g. perched high above ground) aren't blocked by floor props
     if (st.action === "carried" || st.y > 1.2) continue;
-    // Seated characters sit ON chairs/benches and tuck their knees right up to desks/tables/consoles —
-    // never push them backward behind their own chair backrest to clear a desk OBB.
-    const activeObstacles = SEATED_ACTIONS.has(st.action)
+    // Seated characters sit ON chairs/benches and tuck their knees right up to desks/tables/consoles;
+    // lying/sleeping characters rest ON beds, daybeds, sofas, cots, mats, or sarcophagi;
+    // characters elevated onto a vessel deck stand ON the ship rather than being pushed off into the sea.
+    const baseObstacles = SEATED_ACTIONS.has(st.action)
       ? obstacles.filter(ob => !SEAT_OR_DESK_OBSTACLE_RE.test(ob.name))
-      : obstacles;
+      : LYING_ACTIONS.has(st.action)
+        ? obstacles.filter(ob => !LYING_SURFACE_OBSTACLE_RE.test(ob.name))
+        : obstacles;
+    const activeObstacles = st.y > 0.15
+      ? baseObstacles.filter(ob => !WATERCRAFT_OBSTACLE_RE.test(ob.name))
+      : baseObstacles;
 
     if (!isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) continue;
 

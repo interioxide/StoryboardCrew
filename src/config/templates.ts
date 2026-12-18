@@ -8,6 +8,8 @@ export const TemplatesSchema = z.object({
         name: z.string().regex(/^[a-z0-9_-]+$/),
         description: z.string().min(1),
         propsHint: z.record(z.string(), z.string()),
+        /** "infographic": an animated card that always draws over the picture, in every overlay mode. */
+        category: z.enum(["infographic"]).optional(),
       }),
     )
     .min(1),

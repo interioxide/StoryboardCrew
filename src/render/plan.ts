@@ -1,22 +1,27 @@
+import { loadModelCatalog } from "../assets/modelCatalog.js";
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { cameraStyleOf } from "../../remotion/lib/sceneCamera.js";
 import { carryOverCharacters, expandGroupReactions } from "../script/carryOver.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
+import { framesAtFps } from "../config/styleBible.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
 import { parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
 import { docTimeline } from "../../remotion/lib/docReveal.js";
+import { INFOGRAPHIC_TEMPLATES, resolveInfographicTiming } from "../../remotion/lib/infographicTimeline.js";
+import { evaluateGeoMapTimeline, normalizeGeoRoutes, type PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
 import { sfxForCameraMove } from "./sfx.js";
+import { injectAutoObjectZoom } from "./autoObjectZoom.js";
 import { FORMAT, FIT_FRAMES, MAX_FRAMES, frameFor } from "./format.js";
 import { layoutFor } from "./layout.js";
 import { paginate } from "./captions.js";
 import { creditFor, showsData } from "./sources.js";
 import { NarrationTooLongError } from "./errors.js";
-import type { OutroStyle, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
+import type { OutroStyle, PlannedNumberTicker, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
 
-const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, outro: 0.8 };
-const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, outro: 0.3 };
+const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, shoutout: 0.35, outro: 0.8 };
+const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, shoutout: 0.15, outro: 0.3 };
 const REVEAL_AT = 3;
 /** Looping ending (no outro scene): seconds after the last word before the video restarts at the hook. */
 export const LOOP_TAIL = 0.1;
@@ -72,18 +77,39 @@ export function resolveReactionTimes(
   durationFrames: number,
   fps: number,
 ): CharacterSpec[] {
+  const toPct = (atWord: number): number => {
+    if (words.length === 0) return 0;
+    const w = words[Math.min(atWord, words.length - 1)]!;
+    const f = (w.startMs / 1000) * fps - REACTION_LEAD_FRAMES;
+    return Math.max(0, Math.min(1, f / Math.max(1, durationFrames - 1)));
+  };
   return characters.map(c => {
-    if (!c.reactions?.some(r => r.atWord !== undefined)) return c;
+    const reactionWords = Boolean(c.reactions?.some(r => r.atWord !== undefined));
+    const handWords = Boolean(c.handTargets?.some(t => t.atWord !== undefined));
+    const glanceWord = c.eyeGlance?.atWord !== undefined;
+    if (!reactionWords && !handWords && !glanceWord) return c;
     return {
       ...c,
-      reactions: c.reactions.map(r => {
-        if (r.atWord === undefined) return r;
-        const { atWord, ...rest } = r;
-        if (words.length === 0) return { ...rest, atPct: 0 };
-        const w = words[Math.min(atWord, words.length - 1)]!;
-        const f = (w.startMs / 1000) * fps - REACTION_LEAD_FRAMES;
-        return { ...rest, atPct: Math.max(0, Math.min(1, f / Math.max(1, durationFrames - 1))) };
-      }),
+      ...(reactionWords ? {
+        reactions: c.reactions!.map(r => {
+          if (r.atWord === undefined) return r;
+          const { atWord, ...rest } = r;
+          return { ...rest, atPct: toPct(atWord) };
+        }),
+      } : {}),
+      ...(handWords ? {
+        handTargets: c.handTargets!.map(t => {
+          if (t.atWord === undefined) return t;
+          const { atWord, ...rest } = t;
+          return { ...rest, atPct: toPct(atWord) };
+        }),
+      } : {}),
+      ...(glanceWord ? {
+        eyeGlance: (() => {
+          const { atWord, ...rest } = c.eyeGlance!;
+          return { ...rest, atPct: toPct(atWord!) };
+        })(),
+      } : {}),
     };
   });
 }
@@ -182,6 +208,7 @@ export function resolveShotTimes<
   T extends {
     shots?: WordTimed[];
     vfx?: WordTimed[];
+    projectiles?: WordTimed[];
     animals?: { reactions?: WordTimed[] }[];
     setPieces?: { parts: { animate?: PartAnimateLike }[] }[];
   },
@@ -201,9 +228,10 @@ export function resolveShotTimes<
     );
   const hasShotWords = Boolean(scene3d.shots?.some(s => s.atWord !== undefined));
   const hasVfxWords = Boolean(scene3d.vfx?.some(v => v.atWord !== undefined));
+  const hasProjWords = Boolean(scene3d.projectiles?.some(p => p.atWord !== undefined));
   const hasAnimalWords = Boolean(scene3d.animals?.some(a => a.reactions?.some(r => r.atWord !== undefined)));
   const hasSetPieceWords = Boolean(scene3d.setPieces?.some(sp => sp.parts.some(pt => hasAnimWord(pt.animate))));
-  if (!hasShotWords && !hasVfxWords && !hasAnimalWords && !hasSetPieceWords) return scene3d;
+  if (!hasShotWords && !hasVfxWords && !hasProjWords && !hasAnimalWords && !hasSetPieceWords) return scene3d;
   const wordToPct = (atWord: number): number => {
     if (words.length === 0) return 0;
     const w = words[Math.min(atWord, words.length - 1)]!;
@@ -225,6 +253,11 @@ export function resolveShotTimes<
     ...(hasVfxWords && scene3d.vfx
       ? {
           vfx: scene3d.vfx.map(v => resolveTimed(v)!),
+        }
+      : {}),
+    ...(hasProjWords && scene3d.projectiles
+      ? {
+          projectiles: scene3d.projectiles.map(p => resolveTimed(p)!),
         }
       : {}),
     ...(hasAnimalWords && scene3d.animals
@@ -266,7 +299,7 @@ export function resolveShotTimes<
 
 /** The "Source: …" credit for a scene that shows data (override, else publishers of its sources); none when disabled or already labelled. */
 function sceneCredit(s: ScriptJson["scenes"][number], cfg?: { enabled: boolean; label: string }): { sourceCredit?: string } {
-  if (!cfg?.enabled || s.role === "outro" || !showsData(s.template, s.onScreen)) return {};
+  if (!cfg?.enabled || s.role === "outro" || s.role === "shoutout" || !showsData(s.template, s.onScreen)) return {};
   if (s.onScreen?.some(o => o.kind === "label" && /^\s*source/i.test(o.text))) return {};
   const credit = s.sourceCredit !== undefined ? s.sourceCredit : creditFor(s.sources ?? []);
   return credit ? { sourceCredit: `${cfg.label}: ${credit}` } : {};
@@ -320,7 +353,17 @@ export function buildPlan(
     const { audioSeconds, words } = sceneAudio[i]!;
     const durationFrames = frames(audioSeconds + tails[i]!);
     return s.scene3d && alignCashStackProps(
-      resolveWordTimesDeep(resolveShotTimes(s.scene3d, words, durationFrames, FORMAT.fps), words, durationFrames, FORMAT.fps),
+      resolveWordTimesDeep(
+        resolveShotTimes(
+          injectAutoObjectZoom(s.scene3d, s.narration, s.role, words),
+          words,
+          durationFrames,
+          FORMAT.fps,
+        ),
+        words,
+        durationFrames,
+        FORMAT.fps,
+      ),
       s,
       script.scenes[i - 1],
       script.hook.text,
@@ -343,6 +386,28 @@ export function buildPlan(
       : revealFrames(s.template, s.templateProps, audioFrames, durationFrames);
     const parsedTags = parseTaggedNarration(s.narration);
     if (s.camera) rawCamEvents.push({ sceneId: s.id, frame: start, move: s.camera.move });
+    const optWordFrame = (atWord: number | undefined): number | null =>
+      atWord === undefined ? null : wordFrame(a.words, atWord, durationFrames);
+    const geoMapTiming: PlannedGeoMapTiming | undefined = s.geoMap
+      ? {
+          pins: (s.geoMap.pins ?? []).map(p => optWordFrame(p.atWord)),
+          zones: (s.geoMap.zones ?? []).map(z => optWordFrame(z.atWord)),
+          routes: normalizeGeoRoutes(s.geoMap).map(r => optWordFrame(r.atWord)),
+          factions: (s.geoMap.factions ?? []).map(f => optWordFrame(f.atWord)),
+          ...(s.geoMap.regions?.length ? { regions: s.geoMap.regions.map(r => optWordFrame(r.atWord)) } : {}),
+          territories: (s.geoMap.territories ?? []).map(t => optWordFrame(t.atWord)),
+        }
+      : undefined;
+    const hasGeoMapTiming =
+      geoMapTiming !== undefined &&
+      [
+        ...geoMapTiming.pins,
+        ...geoMapTiming.zones,
+        ...geoMapTiming.routes,
+        ...geoMapTiming.factions,
+        ...(geoMapTiming.regions ?? []),
+        ...geoMapTiming.territories,
+      ].some(f => f !== null);
     const plan: ScenePlan = {
       id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,
       bgColor: style.palette[i % style.palette.length]!,
@@ -357,16 +422,65 @@ export function buildPlan(
       ...(a.headAccentBob?.length ? { headAccentBob: a.headAccentBob } : {}),
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
+      ...(hasGeoMapTiming ? { geoMapTiming } : {}),
       ...(scenes3d[i] ? { scene3d: scenes3d[i] } : {}),
       characters: cast[i]!,
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
+      ...(s.crt !== undefined ? { crt: s.crt } : {}),
       ...(s.rehook ? { rehook: true } : {}),
       ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
+      ...(s.numberTickers?.length
+        ? {
+            numberTickers: (() => {
+              const planned: PlannedNumberTicker[] = s.numberTickers.map(t => {
+                const startFrame = wordFrame(a.words, t.atWord, durationFrames);
+                const durationFramesTicker = Math.max(1, Math.round(t.durationS * FORMAT.fps));
+                const holdFrames = t.holdS !== undefined ? Math.max(1, Math.round(t.holdS * FORMAT.fps)) : undefined;
+                return {
+                  ...t,
+                  startFrame,
+                  durationFrames: durationFramesTicker,
+                  ...(holdFrames !== undefined ? { holdFrames } : {}),
+                };
+              });
+              // Hand off cleanly when a later ticker in the same scene shares the same position.
+              for (let ti = 0; ti < planned.length; ti++) {
+                const cur = planned[ti]!;
+                for (let tj = ti + 1; tj < planned.length; tj++) {
+                  const nxt = planned[tj]!;
+                  if (nxt.position === cur.position && nxt.startFrame > cur.startFrame) {
+                    const holdEnd = cur.holdFrames !== undefined ? cur.startFrame + cur.holdFrames : nxt.startFrame;
+                    cur.endFrame = Math.min(holdEnd, nxt.startFrame);
+                    break;
+                  }
+                }
+              }
+              return planned;
+            })(),
+          }
+        : {}),
       ...(s.cta ? { cta: s.cta } : {}),
       ...(s.chapter ? { chapter: s.chapter } : {}),
       ...sceneCredit(s, sourceCredit),
+      ...(INFOGRAPHIC_TEMPLATES.has(s.template) && styleBible
+        ? {
+            infographicTiming: resolveInfographicTiming({
+              template: s.template,
+              props: s.templateProps,
+              revealFrame: s.role === "hook" || i === 0 ? 0 : reveals[0] ?? 0,
+              audioFrames,
+              durationFrames,
+              wordFrame: w => (a.words.length ? wordFrame(a.words, w, durationFrames) : null),
+              staggerFrames: framesAtFps(styleBible.infographics.stagger_frames, FORMAT.fps, styleBible.canvas.fps),
+              enterFrames: framesAtFps(styleBible.infographics.enter_frames, FORMAT.fps, styleBible.canvas.fps),
+              countUpFrames: framesAtFps(styleBible.infographics.count_up_frames, FORMAT.fps, styleBible.canvas.fps),
+              exitFrames: styleBible.infographics.exit_frames > 0 ? framesAtFps(styleBible.infographics.exit_frames, FORMAT.fps, styleBible.canvas.fps) : 0,
+              nextJoined: Boolean(script.scenes[i + 1]?.continuesShot),
+            }),
+          }
+        : {}),
     };
     const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
     if (plan.continuesShot) {
@@ -391,6 +505,11 @@ export function buildPlan(
       const f = Math.max(0, start + Math.round(sh.atPct * Math.max(1, durationFrames - 1)) - sfxLead);
       if (Math.abs(f - lastCamFrame()) > 5) sfx.push({ name: shotSfx, frame: f });
     }
+    for (const proj of plan.scene3d?.projectiles ?? []) {
+      const f = Math.max(0, start + Math.round((proj.atPct ?? 0.15) * Math.max(1, durationFrames - 1)) - sfxLead);
+      const cue = proj.kind === "cannonball" ? "stamp_thud" : proj.kind === "bullet" ? "pop" : "whoosh";
+      sfx.push({ name: cue, frame: f });
+    }
     // Document reveal: rustle as the paper lifts, unroll, quill scratch per written line, stamp thud.
     const doc = plan.scene3d?.docReveal;
     if (doc) {
@@ -406,8 +525,60 @@ export function buildPlan(
       });
       if (tl.stampF !== undefined) sfx.push({ name: "stamp_thud", frame: at(tl.stampF) });
     }
+    // GeoMap automatic offline SFX (fly-in glide, pin pops, route draw, zone ping) unless `geoMap.sfx === false`.
+    if (s.geoMap && !s.scene3d && s.geoMap.sfx !== false && geoMapTiming) {
+      const hasFrom = Boolean(s.geoMap.from);
+      const mapAt = (sceneLocalFrame: number) => Math.max(0, start + sceneLocalFrame - sfxLead);
+      if (hasFrom) {
+        const flyFrame = mapAt(0);
+        if (Math.abs(flyFrame - lastCamFrame()) > 5) {
+          sfx.push({ name: "glide_whoosh", frame: flyFrame });
+        }
+      }
+      const mapTl = evaluateGeoMapTimeline(0, durationFrames, reveals[0] ?? 0, hasFrom, false, geoMapTiming);
+      let lastPinF = -999;
+      let pinCues = 0;
+      for (let pi = 0; pi < (s.geoMap.pins ?? []).length && pinCues < 4; pi++) {
+        const pf = mapAt(mapTl.pinStartFrame(pi));
+        if (pf - lastPinF >= 6) {
+          sfx.push({ name: "pop", frame: pf });
+          lastPinF = pf;
+          pinCues++;
+        }
+      }
+      const routes = normalizeGeoRoutes(s.geoMap);
+      let lastRouteF = -999;
+      let routeCues = 0;
+      for (let ri = 0; ri < routes.length && routeCues < 2; ri++) {
+        const planned = geoMapTiming.routes[ri];
+        const defaultF = Math.round(Math.min(0.75, (hasFrom ? 0.44 : 0.16) + ri * 0.08) * Math.max(1, durationFrames - 1));
+        const rf = mapAt(planned ?? defaultF);
+        if (rf - lastRouteF >= 12) {
+          sfx.push({ name: "quill_scratch", frame: rf });
+          lastRouteF = rf;
+          routeCues++;
+        }
+      }
+      let lastZoneF = -999;
+      let zoneCues = 0;
+      for (let zi = 0; zi < (s.geoMap.zones ?? []).length && zoneCues < 2; zi++) {
+        const planned = geoMapTiming.zones[zi];
+        const defaultF = Math.round((hasFrom ? 0.36 : 0.14) * Math.max(1, durationFrames - 1));
+        const zf = mapAt(planned ?? defaultF);
+        if (zf - lastZoneF >= 12) {
+          sfx.push({ name: "message_ping", frame: zf });
+          lastZoneF = zf;
+          zoneCues++;
+        }
+      }
+    }
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
     (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));
+    for (const nt of plan.numberTickers ?? []) {
+      if (nt.sfx === false) continue;
+      const f = Math.max(0, start + nt.startFrame - sfxLead);
+      if (!sfx.some(x => Math.abs(x.frame - f) <= 5)) sfx.push({ name: "pop", frame: f });
+    }
     for (const c of parsedTags.cues) {
       if (c.kind === "audio" && (c.value === "sting" || c.value === "riser" || c.value === "record_scratch")) {
         const w = a.words[Math.min(c.wordIndex, Math.max(0, a.words.length - 1))];
@@ -451,6 +622,25 @@ export function buildPlan(
     : undefined;
 
   const frame = frameFor(script.format);
+  const referencedModels = new Set<string>();
+  for (const sc of script.scenes) {
+    for (const p of sc.scene3d?.props ?? []) {
+      if (p.type === "model" && p.model) referencedModels.add(p.model);
+    }
+  }
+  const modelCatalog: Record<string, { targetHeightM: number }> = {};
+  if (referencedModels.size > 0) {
+    try {
+      const cat = loadModelCatalog();
+      for (const entry of cat.models) {
+        if (referencedModels.has(entry.id)) {
+          modelCatalog[entry.id] = { targetHeightM: entry.targetHeightM };
+        }
+      }
+    } catch {
+      // Uncataloged or missing catalog.json falls back cleanly in Props3D
+    }
+  }
   return {
     ...frame,
     format: script.format,
@@ -465,6 +655,7 @@ export function buildPlan(
     ...(cta && scenes.some(s => s.cta === "comment") ? { commentLabel: cta.commentLabel } : {}),
     presentation: script.presentation ?? "cinematic",
     ...(styleBible ? { styleBible } : {}),
+    ...(Object.keys(modelCatalog).length > 0 ? { modelCatalog } : {}),
     scenes,
     sfx,
     music: musicSrc && style.musicVolume > 0 ? { src: musicSrc, volume: style.musicVolume } : null,

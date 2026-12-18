@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
-import { billboardYaw, evaluateActor3d, evaluateActorPose, evaluateHandState, heldPropGripTransform, isSeatedAction, resolveCharacterProfileLayout, shouldCharacterLipSync } from "../../remotion/lib/actor3d.js";
+import { collectJumpDustVfx } from "../../remotion/lib/jumpDust.js";
+import { billboardYaw, contextualToolTipDir, evaluateActor3d, evaluateActorPose, evaluateHandState, heldPropGripTransform, isSeatedAction, isSideViewAction, resolveCharacterProfileLayout, shouldCharacterLipSync } from "../../remotion/lib/actor3d.js";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
 
 test("billboardYaw rotates only horizontally toward the camera and stays finite directly beneath crane shots", () => {
@@ -10,11 +11,12 @@ test("billboardYaw rotates only horizontally toward the camera and stays finite 
   expect(billboardYaw([0, 15, 0], [0, 0, 0])).toBe(0);
 });
 
-test("shouldCharacterLipSync keeps story characters silent by default and allows narrator/host/speaking", () => {
+test("shouldCharacterLipSync disables character lip-sync project-wide across all roles", () => {
   expect(shouldCharacterLipSync({ role: "citizen" })).toBe(false);
   expect(shouldCharacterLipSync({ role: "executive" })).toBe(false);
-  expect(shouldCharacterLipSync({ role: "narrator" })).toBe(true);
-  expect(shouldCharacterLipSync({ role: "executive", speaking: true })).toBe(true);
+  expect(shouldCharacterLipSync({ role: "narrator" })).toBe(false);
+  expect(shouldCharacterLipSync({ role: "executive", speaking: true })).toBe(false);
+  expect(shouldCharacterLipSync({ role: "narrator", speaking: true })).toBe(false);
   expect(shouldCharacterLipSync({ role: "narrator", speaking: false })).toBe(false);
 });
 
@@ -59,12 +61,17 @@ test("evaluateActor3d keeps walk bounce grounded and calm", () => {
       { atPct: 1, x: 3, z: 2, mode: "walk" },
     ],
   };
-  let maxY = 0;
+  // The walk bob is a hip dip at the contact pose (never a lift off the floor), so planted feet can reach the ground.
+  let maxY = -Infinity;
+  let minY = Infinity;
   for (let f = 0; f <= 90; f++) {
-    maxY = Math.max(maxY, evaluateActor3d(walker, f, 91, 30).y);
+    const y = evaluateActor3d(walker, f, 91, 30).y;
+    maxY = Math.max(maxY, y);
+    minY = Math.min(minY, y);
   }
-  expect(maxY).toBeGreaterThan(0);
-  expect(maxY).toBeLessThanOrEqual(0.065);
+  expect(maxY).toBeLessThanOrEqual(0);
+  expect(maxY - minY).toBeGreaterThan(0.02);
+  expect(minY).toBeGreaterThanOrEqual(-0.045);
 });
 
 test("characterShading glows less in dark moods so characters take the scene's light", async () => {
@@ -139,7 +146,7 @@ test("gazeOffset moves the pupils toward the target and stays near centre for th
   expect(Math.abs(far.y)).toBeLessThanOrEqual(0.02 + 1e-9);
 });
 
-test("gazeTarget: default looks at the nearest other character; alone or speaking looks at camera; ids and speaker resolve", async () => {
+test("gazeTarget: default looks at the nearest other character; alone looks at camera; ids resolve", async () => {
   const { gazeTarget, EYE_HEIGHT_2D } = await import("../../remotion/lib/actor3d.js");
   const chars = [
     { id: "a", role: "citizen" },
@@ -148,9 +155,9 @@ test("gazeTarget: default looks at the nearest other character; alone or speakin
   ] as unknown as CharacterSpec[];
   const pos: [number, number][] = [[0, 0], [1, 0], [5, 0]];
   expect(gazeTarget(0, chars, pos, [undefined, undefined, undefined])).toEqual([1, EYE_HEIGHT_2D, 0]);
-  expect(gazeTarget(2, chars, pos, [undefined, undefined, undefined])).toBe("camera"); // narrator lip-syncs
+  expect(gazeTarget(2, chars, pos, [undefined, undefined, undefined])).toEqual([1, EYE_HEIGHT_2D, 0]); // no character lip-syncs
   expect(gazeTarget(0, chars.slice(0, 1), pos, [undefined])).toBe("camera");
-  expect(gazeTarget(0, chars, pos, ["speaker", undefined, undefined])).toEqual([5, EYE_HEIGHT_2D, 0]);
+  expect(gazeTarget(0, chars, pos, ["speaker", undefined, undefined])).toBe("camera");
   expect(gazeTarget(1, chars, pos, [undefined, "a", undefined])).toEqual([0, EYE_HEIGHT_2D, 0]);
   expect(gazeTarget(1, chars, pos, [undefined, "camera", undefined])).toBe("camera");
   expect(gazeTarget(1, chars, pos, [undefined, "nobody", undefined])).toBe("camera");
@@ -175,9 +182,15 @@ test("hand shapes: point for pointing actions, open for presenting/shrug, fist o
 });
 
 test("bodyProportions: explicit builds differ; unset builds jitter per key within bounds", async () => {
-  const { bodyProportions } = await import("../../remotion/lib/actor3d.js");
+  const { bodyProportions, bodyHeightScale } = await import("../../remotion/lib/actor3d.js");
   expect(bodyProportions("tall", "a").height).toBeGreaterThan(bodyProportions("short", "a").height);
-  expect(bodyProportions("stocky", "a")).toEqual({ height: 0.96, torsoW: 1.04, headScale: 1.02, eyeSpacing: 0.17 });
+  expect(bodyProportions("stocky", "a")).toEqual({ height: 0.96, torsoW: 1.04, headScale: 0.80, eyeSpacing: 0.17, size: 1 });
+  // A child is shrunk evenly to about two-thirds adult height, with a head that is large for its body.
+  const kid = bodyProportions("child", "a");
+  const adult = bodyProportions("average", "a");
+  expect(bodyHeightScale(kid)).toBeGreaterThan(0.55);
+  expect(bodyHeightScale(kid)).toBeLessThan(0.7);
+  expect(kid.headScale / kid.height).toBeGreaterThan((adult.headScale / adult.height) * 1.15);
   const a = bodyProportions(undefined, "a");
   const b = bodyProportions(undefined, "b");
   expect(a.height !== b.height || a.torsoW !== b.torsoW).toBe(true);
@@ -185,7 +198,7 @@ test("bodyProportions: explicit builds differ; unset builds jitter per key withi
     expect(Math.abs(p.height - 1.0)).toBeLessThanOrEqual(0.04);
     expect(Math.abs(p.torsoW - 0.88)).toBeLessThanOrEqual(0.05);
     expect(Math.abs(p.eyeSpacing - 0.16)).toBeLessThanOrEqual(0.012);
-    expect(p.headScale).toBe(1);
+    expect(p.headScale).toBe(0.78);
   }
 });
 
@@ -416,8 +429,14 @@ test("resolveCharacterProfileLayout keeps both arms in front of the torso during
     expect(threeQ.leftArmZ).toBeGreaterThan(0);
     expect(threeQ.rightArmZ).toBeGreaterThan(0);
     const side = resolveCharacterProfileLayout(facing, "walk", "clap");
-    expect(side.leftArmZ).toBeGreaterThan(0);
-    expect(side.rightArmZ).toBeGreaterThan(0);
+    // During side-view locomotion, keep near arm in front and far arm behind torso so opposite-swinging sleeves never fuse
+    if (facing === "right") {
+      expect(side.leftArmZ).toBeGreaterThan(0);
+      expect(side.rightArmZ).toBeLessThan(0);
+    } else {
+      expect(side.rightArmZ).toBeGreaterThan(0);
+      expect(side.leftArmZ).toBeLessThan(0);
+    }
     const moto = resolveCharacterProfileLayout(facing, "stand", "ride_moto");
     expect(moto.isSide).toBe(true);
     expect(moto.hideFarLeg).toBe(true);
@@ -503,7 +522,7 @@ test("emotion-driven body physics measurably differentiates excited, angry, terr
   expect(Math.abs(terrT2.kneeLRot - terrT1.kneeLRot)).toBeGreaterThan(0.01);
 });
 
-test("squash-and-stretch preserves volume (squashX * squashY ≈ 1) and pops on expression/action transitions", () => {
+test("character proportions stay unstretched (squashX === 1, squashY === 1) while knee-dip anticipation and shoulder/torso/head pop drive reactions", () => {
   const spec: CharacterSpec = {
     role: "citizen",
     expression: "neutral",
@@ -514,16 +533,21 @@ test("squash-and-stretch preserves volume (squashX * squashY ≈ 1) and pops on 
   };
   const dur = 91;
   const reactFrame = Math.ceil(0.5 * (dur - 1));
-  let maxStretch = 1;
-  let minSquash = 1;
+  const baseline = evaluateActorPose(evaluateActor3d(spec, reactFrame - 5, dur, 30), (reactFrame - 5) / 30, false, undefined, 1, undefined, { actorId: "pop-hero" });
+  let minBodyOffsetY = baseline.bodyOffsetY;
+  let maxKneeBend = 0;
+  let maxShoulderLift = baseline.shoulderLift;
   for (let f = reactFrame; f <= reactFrame + 12; f++) {
     const p = evaluateActorPose(evaluateActor3d(spec, f, dur, 30), f / 30, false, undefined, 1, undefined, { actorId: "pop-hero" });
-    expect(p.squashX * p.squashY).toBeCloseTo(1, 5);
-    maxStretch = Math.max(maxStretch, p.squashY);
-    minSquash = Math.min(minSquash, p.squashY);
+    expect(p.squashX).toBe(1);
+    expect(p.squashY).toBe(1);
+    minBodyOffsetY = Math.min(minBodyOffsetY, p.bodyOffsetY);
+    maxKneeBend = Math.max(maxKneeBend, Math.abs(p.kneeLRot));
+    maxShoulderLift = Math.max(maxShoulderLift, p.shoulderLift);
   }
-  expect(maxStretch).toBeGreaterThan(1.08);
-  expect(minSquash).toBeLessThanOrEqual(1.0);
+  expect(minBodyOffsetY).toBeLessThan(baseline.bodyOffsetY - 0.015);
+  expect(maxKneeBend).toBeGreaterThan(0.15);
+  expect(maxShoulderLift).toBeGreaterThan(baseline.shoulderLift + 0.02);
 });
 
 test("emphasisPulse and computeSocialContext trigger measurable reactive pose and gaze shifts", async () => {
@@ -542,7 +566,6 @@ test("emphasisPulse and computeSocialContext trigger measurable reactive pose an
   const punchSpeaker = evaluateActorPose(stSpeaker, 1.0, true, undefined, 1, undefined, { actorId: "spk", emphasisPulse: 1 });
   expect(punchSpeaker.browLiftY).toBeGreaterThan(calmSpeaker.browLiftY + 0.01);
   expect(punchSpeaker.armRRot).toBeGreaterThan(calmSpeaker.armRRot + 0.08);
-  expect(punchSpeaker.squashY).toBeGreaterThan(calmSpeaker.squashY + 0.03);
 
   // Listening character nods & lifts brows on delayed listenerEmphasisPulse
   const calmListener = evaluateActorPose(stSpeaker, 1.0, false, undefined, 1, undefined, { actorId: "lst", listenerEmphasisPulse: 0 });
@@ -948,7 +971,7 @@ test("all 36 scenario character actions validate, animate smoothly, and honor se
   const sleepPose = evaluateActorPose(evaluateActor3d({ role: "citizen", expression: "neutral", action: "sleeping", prop: "none", position: "center" }, 30, 90, 30), 1.0, false);
   expect(sleepPose.eyeHeight).toBeLessThanOrEqual(0.05);
   expect(sleepPose.kneeLRot).toBeLessThan(-0.1);
-  expect(sleepPose.armRRot).toBeGreaterThan(1.0);
+  expect(Math.abs(sleepPose.armRRot)).toBeLessThan(0.5); // rests along the body, not up in the air
 
   const deskSleepPose = evaluateActorPose(evaluateActor3d({ role: "worker", expression: "neutral", action: "sleep_desk", prop: "none", position: "center" }, 30, 90, 30), 1.0, false);
   expect(deskSleepPose.eyeHeight).toBeLessThanOrEqual(0.05);
@@ -1022,4 +1045,152 @@ test("dance action is smooth: valid schema, low-amplitude, no high-frequency jit
     prevArmL = pose.armLRot;
   }
   expect(maxArmStep).toBeLessThan(0.09); // zero high-frequency scareTremor jitter on arms
+});
+
+test("Rhubarb visemes map to distinct visemeKind and talking preserves emotional mouthCornerBias", () => {
+  const base: CharacterSpec = { role: "citizen", expression: "angry", action: "standing", prop: "none", position: "center" };
+  const stAngry = evaluateActor3d(base, 20, 90, 30);
+  const pD = evaluateActorPose(stAngry, 0.5, true, "D");
+  const pE = evaluateActorPose(stAngry, 0.5, true, "E");
+  const pG = evaluateActorPose(stAngry, 0.5, true, "G");
+  const pH = evaluateActorPose(stAngry, 0.5, true, "H");
+  expect(pD.visemeKind).toBe("wide");
+  expect(pE.visemeKind).toBe("round");
+  expect(pG.visemeKind).toBe("dental");
+  expect(pH.visemeKind).toBe("tongue");
+  expect(pD.mouthCornerBias).toBeLessThan(-0.5);
+  expect(pD.mouthMood).toBe("frown");
+
+  const stHappy = evaluateActor3d({ ...base, expression: "happy" }, 20, 90, 30);
+  const pHappyTalk = evaluateActorPose(stHappy, 0.5, true, "C");
+  expect(pHappyTalk.visemeKind).toBe("parted");
+  expect(pHappyTalk.mouthCornerBias).toBeGreaterThan(0.5);
+  expect(pHappyTalk.mouthMood).toBe("smile");
+});
+
+test("cinematic follow-through produces bounded wristLag, turnDipY, unstretched walk, and brow emphasis lift", () => {
+  const base: CharacterSpec = { role: "citizen", expression: "neutral", action: "standing", prop: "none", position: "center" };
+  const stMidTurn = { ...evaluateActor3d(base, 20, 90, 30), turn: 0.45 };
+  const pTurn = evaluateActorPose(stMidTurn, 0.5, false);
+  expect(pTurn.turnDipY).toBeLessThan(0);
+
+  const stWalk = { ...evaluateActor3d(base, 20, 90, 30), moveMode: "walk" as const, stridePhase: Math.PI / 2 };
+  const pWalk = evaluateActorPose(stWalk, 0.5, false);
+  expect(pWalk.squashY).toBe(1);
+  expect(pWalk.squashX).toBe(1);
+  expect(Math.abs(pWalk.wristLagL)).toBeLessThanOrEqual(0.18);
+  expect(Math.abs(pWalk.wristLagR)).toBeLessThanOrEqual(0.18);
+
+  const pCalm = evaluateActorPose(evaluateActor3d(base, 20, 90, 30), 0.5, true, "C", 1, undefined, { emphasisPulse: 0 });
+  const pEmph = evaluateActorPose(evaluateActor3d(base, 20, 90, 30), 0.5, true, "C", 1, undefined, { emphasisPulse: 1 });
+  expect(pEmph.browLiftY).toBeGreaterThan(pCalm.browLiftY);
+});
+
+test("side-view work/manual actions enforce side profile, forward two-hand reach, and keep excited/grin expressions", () => {
+  const sideWorkActions = [
+    "work_tool", "dig_shovel", "pour_flask", "crouch_inspect",
+    "push_cart", "pulling", "row", "plant_rice", "hammer_forge", "crawl",
+  ] as const;
+
+  for (const act of sideWorkActions) {
+    expect(isSideViewAction(act)).toBe(true);
+    const rightLayout = resolveCharacterProfileLayout("right", "stand", act);
+    expect(rightLayout.isSide).toBe(true);
+    if (act !== "crawl" && act !== "plant_rice") {
+      expect(rightLayout.leftArmZ).toBeGreaterThan(0);
+      expect(rightLayout.rightArmZ).toBeGreaterThan(0);
+    }
+  }
+
+  for (const act of ["work_tool", "dig_shovel", "pour_flask", "crouch_inspect"] as const) {
+    const stRight = evaluateActor3d({ role: "scientist", expression: "determined", action: act, prop: "none", position: "center", facing: "right" }, 30, 90, 30);
+    const pRight = evaluateActorPose(stRight, 0.5, false);
+    expect(pRight.armLRot).toBeGreaterThan(0);
+    expect(pRight.armRRot).toBeGreaterThan(0);
+
+    const stLeft = evaluateActor3d({ role: "scientist", expression: "determined", action: act, prop: "none", position: "center", facing: "left" }, 30, 90, 30);
+    const pLeft = evaluateActorPose(stLeft, 0.5, false);
+    expect(pLeft.armLRot).toBeLessThan(0);
+    expect(pLeft.armRRot).toBeLessThan(0);
+  }
+
+  // work_tool keeps expression-appropriate mouth instead of forcing a grit-teeth strain mouth (closed on determined)
+  for (const exp of ["excited", "determined"] as const) {
+    const stWork = evaluateActor3d({ role: "scientist", expression: exp, action: "work_tool", prop: "none", position: "center" }, 30, 90, 30);
+    const pWork = evaluateActorPose(stWork, 0.5, false);
+    expect(pWork.mouthMood).not.toBe("grit");
+    if (exp === "determined") expect(pWork.mouthOpen).toBe(false);
+  }
+
+  // work_tool mallet head points FORWARD in the facing direction (never backward into the chest) for both right and left facing
+  for (const [facing, dir] of [["right", 1], ["left", -1]] as const) {
+    const st = evaluateActor3d({ role: "scientist", expression: "determined", action: "work_tool", prop: "none", position: "center", facing }, 30, 90, 30);
+    const p = evaluateActorPose(st, 0.5, false);
+    const armRTotal = p.torsoTiltZ + p.armRRot + p.elbowRRot;
+    const [tipX, tipY] = contextualToolTipDir(armRTotal, "work_tool", dir);
+    expect(tipX * dir).toBeGreaterThan(0);
+    expect(tipY).toBeGreaterThan(0);
+  }
+});
+
+test("stationary stand choreography holds a.facing instead of prematurely snapping to b.facing, and hop legs interpolate y altitude", () => {
+  const spec = {
+    role: "leader" as const,
+    expression: "excited" as const,
+    action: "celebrating" as const,
+    prop: "none" as const,
+    position: "center" as const,
+    x: 0.05,
+    z: 0.1,
+    facing: "front" as const,
+    choreography: [
+      { atPct: 0, x: 0.05, y: 0, z: 0.1, mode: "stand" as const, facing: "front" as const },
+      { atPct: 0.72, x: 0.05, y: 0, z: 0.1, mode: "stand" as const, facing: "right" as const },
+      { atPct: 0.85, x: 4, y: 4, z: -3, mode: "hop" as const, facing: "right" as const },
+      { atPct: 1, x: 10, y: 6, z: -8, mode: "hop" as const, facing: "right" as const },
+    ],
+  };
+  // Mid-hold at 40%: must still face "front" and stay on the ground (y === 0)
+  const midHold = evaluateActor3d(spec, 40, 100, 30);
+  expect(midHold.facing).toBe("front");
+  expect(midHold.y).toBe(0);
+  // Takeoff anticipation crouch right after 72% (e.g. frame 73 -> rawT ~ 0.08): dips smoothly before launch
+  const crouch = evaluateActor3d(spec, 73, 100, 30);
+  expect(crouch.jumpCrouch ?? 0).toBeGreaterThan(0.2);
+  // Mid-leap at 85%: turns "right", rises into the air (y >= 4), and enters athletic airborne jump pose
+  const midLeap = evaluateActor3d(spec, 85, 100, 30);
+  expect(midLeap.facing).toBe("right");
+  expect(midLeap.y).toBeGreaterThanOrEqual(4);
+  expect(midLeap.jumpPhase ?? 0).toBeGreaterThan(0.8);
+  const leapPose = evaluateActorPose(midLeap, 2.8, false);
+  expect(leapPose.legRRot).toBeGreaterThan(0.4);
+  expect(leapPose.legLRot).toBeLessThan(-0.3);
+});
+
+test("collectJumpDustVfx emits automatic takeoff and landing dust clouds for jumping characters", () => {
+  const dust = collectJumpDustVfx([
+    {
+      x: 0.05,
+      z: 0.1,
+      choreography: [
+        { atPct: 0, x: 0.05, y: 0, z: 0.1, mode: "stand" },
+        { atPct: 0.5, x: 0.05, y: 0, z: 0.1, mode: "stand" },
+        { atPct: 0.75, x: 4, y: 3.5, z: -2, mode: "hop" },
+        { atPct: 1, x: 8, y: 0, z: -4, mode: "hop" },
+      ],
+    },
+  ], "#4E6B47");
+  expect(dust).toHaveLength(2);
+  expect(dust[0]).toMatchObject({ kind: "dust-cloud", pos: [0.05, 0.08, 0.1] });
+  expect(dust[1]).toMatchObject({ kind: "dust-cloud", pos: [8, 0.08, -4] });
+});
+
+test("eating and hand-prop actions keep BOTH arms in front of the torso in 3/4 views so props never float detached", () => {
+  for (const act of ["eat_fruit", "eat_kamayan", "sit_eat", "karaoke_sing", "ring_bell"] as const) {
+    for (const facing of ["front-right", "front-left"] as const) {
+      const layout = resolveCharacterProfileLayout(facing, "stand", act);
+      expect(layout.leftArmZ).toBeGreaterThan(0);
+      expect(layout.rightArmZ).toBeGreaterThan(0);
+    }
+  }
 });

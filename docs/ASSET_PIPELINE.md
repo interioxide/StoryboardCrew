@@ -10,6 +10,8 @@ assets/
 ├── hands/                 # L/R hand swaps (hand_L_open .. hand_R_facepalm)
 ├── props/<era>/           # Era-specific vector props & public-domain cutouts (e.g. props/rome/)
 ├── models/                # CC0 / CC-BY 3D models (.glb, up to 15 MB)
+├── images/                # Pictures shown on a 3D model's screen (`props[].screenImage`)
+├── maps/                  # Offline map data (admin1-10m.json, made by `npm run fetch-map-data`)
 ├── backgrounds/<era>/     # Multi-layer parallax backgrounds (3–5 depth layers)
 ├── fx/                    # Reusable 6–12 frame FX loops/one-shots
 ├── icons/                 # Bold-ink vector icons matching style_bible line weight & palette
@@ -35,12 +37,12 @@ npm run add-asset -- <local-file> \
 ```
 This validates the filename, copies the asset into the canonical folder, appends a row to `assets/LICENSES.csv`, and runs `npm run validate-rig` when modifying `characters` or `hands`.
 
-## Fetching 3D Models
+## Fetching 3D Models & Local Catalog
 ```bash
 npm run fetch-models -- --query "spanish galleon" --id galleon   # one model
 npm run fetch-models -- videos/<channel>/<slug>                  # every model listed in its style-bible.md
 ```
-It searches Poly Pizza (only when `POLY_PIZZA_API_KEY` is set in `.env`; the key is free), then the Smithsonian's CC0 collection. A match is saved as `assets/models/<id>.glb` and logged in `assets/LICENSES.csv`; non-commercial licenses are rejected. Use it in a scene as `{ "type": "model", "model": "<id>" }` in `scene3d.props`.
+It searches Poly Pizza (only when `POLY_PIZZA_API_KEY` is set in `.env`; the key is free), then the Smithsonian's CC0 collection. Every downloaded `.glb` is inspected in Node to reject non-commercial licenses and meshes exceeding the CPU triangle budget (`25,000` triangles). Valid models are saved as `assets/models/<id>.glb`, logged in `assets/LICENSES.csv`, and registered in `assets/models/catalog.json` (with `targetHeightM`, `footprint`, `triCount`, and `license`). You can add a `domain` to an entry by hand (`water-surface`, `underwater`, `airborne`, `space`, `land-vehicle`, `outdoor-land`, `island`, `indoor-floor`, `wall-mounted`, `land-actor`, `any`) so `validate` can reject the model in the wrong place, such as a boat on land. At render time, `Props3D` scales cataloged models to `targetHeightM` in world metres and grounds them at `y = 0`. Use any cataloged model in a scene as `{ "type": "model", "model": "<id>" }` in `scene3d.props`.
 
 To list models for a video, add a section to its `style-bible.md`:
 ```text
@@ -48,6 +50,9 @@ To list models for a video, add a section to its `style-bible.md`:
 - galleon: wooden 16th century galleon ship
 ```
 Run it before the scenes are built. A miss is not an error: the scene uses built-in shapes instead. It never runs while rendering.
+
+## Map Regions Data
+`geoMap.regions` reads `assets/maps/admin1-10m.json`, which is already in the repo. `npm run fetch-map-data` downloads Natural Earth's state and province borders and rebuilds it; you only need it to refresh the data. Renders never download anything.
 
 ## Public-Domain Image Cutouts
 When using `PaperCutout` (`full_cutaway` template or `scene.cutout`), both `license` and `source_url` are required in `script.json` **and** logged in `assets/LICENSES.csv`. `upload.txt` automatically appends an `Attributions:` block from the ledger.

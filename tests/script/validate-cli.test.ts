@@ -26,11 +26,16 @@ const HOOK_DNA_WARNINGS = [
 ];
 
 test("validates a draft script.md", () => {
-  expect(run(join(copyFixture(false), "script.md"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", ...HOOK_DNA_WARNINGS, "OK"] });
+  const dir = copyFixture(false);
+  writeFileSync(join(dir, "brief.md"), "Channel: wizzy-en\n");
+  expect(run(join(dir, "script.md"))).toMatchObject({ code: 0, out: ["channel: wizzy-en", ...HOOK_DNA_WARNINGS, "OK"] });
 });
 test("validates script.json against approved script.md", () => {
   // Shot-length warnings are advisory: printed, but validation still passes.
-  expect(run(join(copyFixture(true), "script.json"))).toMatchObject({
+  const dir = copyFixture(true);
+  const p = join(dir, "script.json");
+  writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, "utf8")), channel: "wizzy-en" }));
+  expect(run(p)).toMatchObject({
     code: 0,
     out: [
       "channel: wizzy-en",
@@ -135,6 +140,7 @@ test("Tagalog channels print grammar warnings (non-blocking) from docs/TAGALOG_G
   main([p], { log: s => out.push(s), err: s => out.push(s), channelsRoot });
   expect(out.join("\n")).toMatch(/^warn tagalog: outro: "Like, Share and Follow"/m);
   // English channels get no Tagalog warnings
+  writeFileSync(join(dir, "brief.md"), "Channel: wizzy-en\n");
   const out2: string[] = [];
   main([p], { log: s => out2.push(s), err: s => out2.push(s) });
   expect(out2.join("\n")).not.toContain("warn tagalog");

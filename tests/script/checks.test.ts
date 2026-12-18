@@ -107,6 +107,23 @@ test("scriptClarityWarnings flags run-on sentences, multi-date cramming, dense b
   expect(warns.some(w => /dates\/years/i.test(w))).toBe(true);
   expect(warns.some(w => /meta-filler/i.test(w))).toBe(true);
 });
+test("scriptClarityWarnings flags hype filler and vague summary lines in English and Tagalog", () => {
+  const clean = draftMd();
+  const filler: ParsedScript = {
+    ...clean,
+    beats: [
+      { id: "b1", text: "This is where it gets wild. He sold the farm.", sources: ["https://example.com"] },
+      { id: "b2", text: "And that changed everything.", sources: ["https://example.com"] },
+      { id: "b3", text: "Nagbago ang lahat sa bayan.", sources: ["https://example.com"] },
+      { id: "b4", text: "He hid the gold in rice bags, so the guards missed it.", sources: ["https://example.com"] },
+    ],
+  };
+  const warns = scriptClarityWarnings(filler);
+  expect(warns.some(w => /b1 uses meta-filler "This is where it gets wild"/.test(w))).toBe(true);
+  expect(warns.some(w => /b2 uses vague filler/.test(w))).toBe(true);
+  expect(warns.some(w => /b3 uses vague filler/.test(w))).toBe(true);
+  expect(warns.some(w => /beat b4/.test(w))).toBe(false);
+});
 test("scriptClarityWarnings flags technical jargon and acronym cramming", () => {
   const clean = draftMd();
   const jargony: ParsedScript = {
@@ -303,6 +320,22 @@ test("sceneWarnings flags a character standing inside a tall set-piece part, and
   expect(w.filter(m => /stands inside/.test(m))).toEqual([`scene ${s.id}: character "inside" stands inside set piece "bench"`]);
 });
 
+test("sceneWarnings allows lying/sleeping characters on a bed while flagging standing characters on it", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = {
+    ground: { kind: "cobble" }, lighting: "day", camera: "static",
+    dressing: [{ kind: "bed", pos: [0, 0, -1] }],
+  };
+  s.characters = [
+    { id: "sleeper", role: "citizen", action: "lying", x: 0, z: -1 },
+    { id: "intruder", role: "citizen", x: 0, z: -1 },
+  ];
+  const w = sceneWarnings(j);
+  expect(w.filter(m => /stands inside/.test(m))).toEqual([`scene ${s.id}: character "intruder" stands inside set piece "bed"`]);
+});
+
 test("prop-ecu needs focusDressing pointing at a dressing item", () => {
   const set = (j: any, extra: object) => {
     const s = j.scenes.find((x: any) => x.role === "body");
@@ -311,6 +344,15 @@ test("prop-ecu needs focusDressing pointing at a dressing item", () => {
   has(jsonErrs(j => set(j, {})), /prop-ecu needs focusDressing/);
   has(jsonErrs(j => set(j, { focusDressing: 3 })), /focusDressing 3 is not a dressing item/);
   expect(jsonErrs(j => set(j, { focusDressing: 0 })).filter(e => /focusDressing/.test(e))).toEqual([]);
+});
+
+test("a prop-ecu cut can frame a prop with focusProp, which must name a real prop", () => {
+  const set = (j: any, focusProp: number) => {
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.scene3d = { enclosure: { type: "room" }, lighting: "day", camera: "dolly-in", props: [{ type: "trophy", x: 0, z: 0 }], shots: [{ atPct: 0.5, camera: "prop-ecu", focusProp }] };
+  };
+  expect(jsonErrs(j => set(j, 0)).filter(e => /prop-ecu|focusProp/.test(e))).toEqual([]);
+  has(jsonErrs(j => set(j, 4)), /focusProp 4 is not a prop/);
 });
 
 test("sceneWarnings: a long shot is fine while the camera moves; a static one over 3 s and one past shot_max_s are flagged", async () => {
@@ -688,4 +730,180 @@ test("an action on someone warns when no one can react", () => {
   expect(warn({})).toEqual([]);
   expect(warn({ action: "dodge" })).toEqual([]);
   expect(warn({ action: "sit_idle", react: false })).toEqual([]);
+});
+
+test("checkScriptJson enforces real-world habitat placement with ship-deck support and placement: 'free' override", () => {
+  const ctx = { channel, templates, scriptMd: approvedMd(), researchMd };
+
+  const beached = okJson();
+  delete beached.scenes[1].geoMap;
+  beached.scenes[1].scene3d = {
+    ground: { kind: "grass" },
+    lighting: "day",
+    props: [{ type: "ship", x: 0, z: 0, scale: 1 }],
+  };
+  expect(checkScriptJson(beached, ctx).some((e: string) => /watercraft "ship".*has no water/i.test(e))).toBe(true);
+
+  const surreal = okJson();
+  delete surreal.scenes[1].geoMap;
+  surreal.scenes[1].scene3d = {
+    ground: { kind: "sand" },
+    lighting: "day",
+    props: [{ type: "ship", x: 0, z: 0, scale: 1, placement: "free" }],
+  };
+  expect(checkScriptJson(surreal, ctx).some((e: string) => /watercraft/i.test(e))).toBe(false);
+
+  const openSeaSailor = okJson();
+  delete openSeaSailor.scenes[1].geoMap;
+  openSeaSailor.scenes[1].scene3d = {
+    water: { layout: "full" },
+    ground: { kind: "none" },
+    lighting: "day",
+    props: [{ type: "ship", x: 0, z: 0, scale: 1 }],
+  };
+  openSeaSailor.scenes[1].characters = [{ id: "sailor", role: "soldier", x: 0, z: 0, action: "binoculars" }];
+  expect(checkScriptJson(openSeaSailor, ctx).some((e: string) => /standing on water/i.test(e))).toBe(false);
+});
+
+test("sceneWarnings flags centered tabletop vessels dipping below a table and stays clean for grounded small objects", () => {
+  const dipped = okJson();
+  delete dipped.scenes[1].geoMap;
+  dipped.scenes[1].scene3d = {
+    enclosure: { type: "room" },
+    lighting: "day",
+    setPieces: [
+      { name: "dining_table", pos: [0, 0, 0.5], parts: [{ shape: "rounded-box", size: [2.2, 0.1, 1.0], pos: [0, 0.85, 0], color: "#7A5638" }] },
+      { name: "submerged_bottle", pos: [0, 0.9, 0.5], parts: [{ shape: "lathe", lathePreset: "bottle", size: [0.16, 0.44, 0.16], pos: [0, 0, 0], color: "#D62828" }] },
+    ],
+  };
+  expect(sceneWarnings(dipped).some((w: string) => /submerged_bottle.*below its supporting tabletop/i.test(w))).toBe(true);
+
+  const grounded = okJson();
+  delete grounded.scenes[1].geoMap;
+  grounded.scenes[1].scene3d = {
+    enclosure: { type: "room" },
+    lighting: "day",
+    setPieces: [
+      { name: "dining_table", pos: [0, 0, 0.5], parts: [{ shape: "rounded-box", size: [2.2, 0.1, 1.0], pos: [0, 0.85, 0], color: "#7A5638" }] },
+      { name: "grounded_bottle", pos: [0, 0.9, 0.5], parts: [{ shape: "bottle-labeled", size: [0.16, 0.44, 0.16], pos: [0, 0, 0], color: "#D62828" }] },
+    ],
+  };
+  expect(sceneWarnings(grounded).some((w: string) => /grounded_bottle.*below its supporting tabletop/i.test(w))).toBe(false);
+});
+
+test("sceneWarnings flags square box-built watercraft platforms and stays clean for curved boat-hull setPieces", () => {
+  const boxDeck = okJson();
+  delete boxDeck.scenes[1].geoMap;
+  boxDeck.scenes[1].scene3d = {
+    water: { layout: "full" },
+    lighting: "day",
+    setPieces: [
+      {
+        name: "trinidad_deck_hull",
+        pos: [0, 0, 0],
+        parts: [
+          { shape: "rounded-box", size: [4.6, 0.28, 3.6], pos: [0, -0.14, 0], color: "#8A6140" },
+          { shape: "rounded-box", size: [4.7, 0.95, 3.7], pos: [0, -0.68, 0], color: "#5C3D28" },
+        ],
+      },
+    ],
+  };
+  expect(sceneWarnings(boxDeck).some((w: string) => /trinidad_deck_hull.*flat box primitives/i.test(w))).toBe(true);
+
+  const curvedHull = okJson();
+  delete curvedHull.scenes[1].geoMap;
+  curvedHull.scenes[1].scene3d = {
+    water: { layout: "full" },
+    lighting: "day",
+    setPieces: [
+      {
+        name: "trinidad_deck_hull",
+        pos: [0, 0, 0],
+        parts: [{ shape: "boat-hull", hullStyle: "galleon", size: [16.5, 3.8, 5.2], pos: [0, 0, 0], color: "#6B4226" }],
+      },
+    ],
+  };
+  expect(sceneWarnings(curvedHull).some((w: string) => /flat box primitives/i.test(w))).toBe(false);
+});
+
+test("sceneWarnings flags an authored arm move that snaps, and passes a calm one", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const make = (ease: string, end: number) => {
+    const j = okJson();
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.scene3d = { ground: { kind: "cobble" }, lighting: "day", camera: "static", setPieces: [] };
+    s.characters = [{ id: "ana", role: "citizen", motionSegments: [{ arm: "left", pose: "offer", start: 0.2, end, ease }] }];
+    return { w: sceneWarnings(j), id: s.id };
+  };
+  const snappy = make("outElastic", 0.25);
+  expect(snappy.w.filter(m => m.includes("snaps"))).toEqual([expect.stringMatching(new RegExp(`^scene ${snappy.id}: "ana" (elbow|wrist)L snaps`))]);
+  expect(make("inOutCubic", 0.6).w.filter(m => m.includes("snaps"))).toEqual([]);
+});
+
+test("geoMap globe3d with projection mercator fails", () => has(jsonErrs(j => {
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.geoMap = { renderer: "globe3d", projection: "mercator", to: { lat: 26.6, lon: 56.4, zoom: 6 } };
+}), /renderer "globe3d" draws a globe, so it can't use projection "mercator"/));
+
+test("continuesShot across geoMap renderers fails; two globe3d scenes join (globe3d counts as a globe)", async () => {
+  const { shotJoinErrors } = await import("../../src/script/carryOver.js");
+  const map = (id: string, geoMap: object, continuesShot?: boolean) => ({ id, geoMap, ...(continuesShot ? { continuesShot } : {}) });
+  const svgToGlobe = shotJoinErrors([
+    map("s1", { projection: "globe", to: { lat: 20, lon: 40, zoom: 1 } }),
+    map("s2", { renderer: "globe3d", to: { lat: 26.6, lon: 56.4, zoom: 6 } }, true),
+  ] as any);
+  expect(svgToGlobe).toEqual([expect.stringMatching(/^scene s2: continuesShot geoMap must use s1's renderer \(svg\), not globe3d/)]);
+  const globeToGlobe = shotJoinErrors([
+    map("s1", { renderer: "globe3d", to: { lat: 20, lon: 40, zoom: 1 } }),
+    map("s2", { renderer: "globe3d", projection: "globe", to: { lat: 26.6, lon: 56.4, zoom: 6 } }, true),
+  ] as any);
+  expect(globeToGlobe).toEqual([]);
+});
+
+test("sceneWarnings flags an archer holding a bow next to an arrow volley without shooting", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = {
+    ground: { kind: "dirt" }, lighting: "day", camera: "static",
+    projectiles: [{ id: "volley", kind: "arrow", from: [-2, 1.7, 0], to: [4, 0.2, 0], atPct: 0.5, count: 6 }],
+  };
+  const bow = { weaponOrProp: { style: "bow" } };
+  s.characters = [
+    { id: "idle_archer", role: "soldier", x: -2, z: 0, appearance: bow },
+    { id: "shooting_archer", role: "soldier", action: "draw_bow", x: -2.6, z: 0.4, appearance: bow },
+    { id: "far_archer", role: "soldier", x: 9, z: 0, appearance: bow },
+  ];
+  const w = sceneWarnings(j).filter(m => /not shooting/.test(m));
+  expect(w).toHaveLength(1);
+  expect(w[0]).toMatch(/"idle_archer"/);
+});
+
+test("sceneWarnings lets people stand on a pier deck", async () => {
+  const { sceneWarnings } = await import("../../src/script/checks.js");
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = {
+    ground: { kind: "wood" }, lighting: "day", camera: "static",
+    setPieces: [{ name: "stone_jetty_pier", pos: [0, 0, 0], parts: [{ shape: "box", size: [2.2, 0.24, 2.4], pos: [0, 0.12, 0], color: "#8A7A66" }] }],
+  };
+  s.characters = [{ id: "on_pier", role: "citizen", x: 0, z: 0.3 }];
+  expect(sceneWarnings(j).filter(m => /stands inside/.test(m))).toEqual([]);
+});
+
+test("checkScriptJson rejects unknown geoMap.regions and warns on rectangular territories", async () => {
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  delete s.scene3d;
+  s.geoMap = {
+    renderer: "globe3d",
+    projection: "globe",
+    to: { lat: 12, lon: 122, zoom: 6 },
+    regions: [{ country: "Philippines", name: "NotARealRegion", color: "#2A9D8F" }],
+    territories: [{ points: [[119, 4], [127, 4], [127, 10], [119, 10], [119, 4]], color: "#2A9D8F" }],
+  };
+  const errs = checkScriptJson(j, { channel, templates, scriptMd: approvedMd(), researchMd });
+  expect(errs.some((e: string) => /NotARealRegion/.test(e))).toBe(true);
+  const warns = sceneWarnings(j);
+  expect(warns.some((w: string) => /axis-aligned rectangle/.test(w))).toBe(true);
 });

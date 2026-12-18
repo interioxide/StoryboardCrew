@@ -33,6 +33,8 @@ Read only the narration, once, top to bottom, as a tired viewer who knows nothin
 5. **Number pile-up:** more than one number in a beat, unless two are being compared. Dates and the hook's number count.
 6. **Nobody to care about:** two beats in a row with only systems, policies or statistics and no person (or *"you"* / *"tayo"*) doing or feeling something.
 7. **Simple but false:** plain wording that loses honest doubt or overstates research.md (check this one after opening it). Accuracy wins over simplicity.
+8. **Filler:** any sentence from the filler table in `.claude/agents/scriptwriter.md` → **No Filler, Full Story** (hype or meta talk, throat-clearing, empty intensifiers, vague summaries like *"and that changed everything"*, a repeat of the hook or previous beat, generic morals, unanswered rhetorical questions, padding words). Apply the delete test: if removing the sentence loses no fact, reason or picture, it is filler.
+9. **Thin beat:** a body beat that lacks a scene the viewer can picture, the human *why*, or the result that leads to the next beat. Name which of the three is missing and point to the research.md fact that would fill it.
 
 For every FIX, quote the exact phrase and suggest a simpler replacement in the channel's language that stays true to research.md (or story.md). Don't flag wording that is already clear just to have a finding.
 
@@ -70,12 +72,12 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
      - When `Names: hide-all`, verify that **zero personal names AND zero specific calendar dates/years** appear in `## Hook`, `TitleCard:`, or body beats, and that every person is clearly distinguished by role/title using relative time/durations instead of calendar dates/years (flag any leaked personal name or specific date/year as `FIX`).
      - Do **not** flag intentionally withheld names or dates as missing facts when `Names: reveal-at-end` or `Names: hide-all` is set.
    - Dedicated `## Outro` matches `channel.outroLine` word-for-word.
+   - **Shoutout (`## Shoutout`):** strictly manual via prompt only — flag `FIX` if `## Shoutout` appears without an explicit owner request; when requested, it needs no `Sources:` line.
 6. **Structure, Long-Form & Audience Lens** (read `Duration:` / `Structure:` in `brief.md` and `audienceLens` in `channel.json`):
    - **Structure:** when `Structure:` is set, the beats follow that template from `.claude/agents/scriptwriter.md` (e.g. `story` faithfully follows the owner's provided story idea and natural causal arc without forcing a list/versus format; `top-n` counts down and states its ranking rule and scale; `versus` compares both sides on the same criteria in the same order and gives a fair verdict; `mystery` separates evidence for, evidence against and what is established, and never states a theory as fact; `then-vs-now` uses the same measure for every era). A missing or out-of-order step is `FIX`.
    - **Long-form** (`Duration:` ≥ the style bible's `pacing.long_form_from_s`, default 120 s): every chapter opens with a real re-hook (question, number, contrast or twist — not a plain continuation), each chapter stays on one idea, and no chapter is a fact dump. Flag a chapter whose opening beat would not pull in a viewer who just arrived.
    - **Currency conversions:** every converted amount matches a conversion and rate in research.md's `## Audience lens` (same rate across the whole script; then-money vs inflation-adjusted is said when it matters). A conversion that isn't in research.md, or uses a different rate, is `FIX`.
    - **Everyday comparisons** use a price research.md recorded; the arithmetic is right (recompute it).
-   - **"What this means for us"** beat exists when research.md has a local link, and it uses only that sourced link (no invented local angle).
 7. **Title Card, On-Screen Text & Calls to Action:**
    - **TitleCard** (in `## Hook`): required when `Overlays: full` is set (3–8 words, matches the hook's promise, adds no second question or claim the video doesn't pay off); omit/do not flag when `Overlays: captions-only` (the default).
    - **`OnScreen:` lines:** **banned** — if `script.md` contains any `OnScreen:` line, mark `FIX` and have the scriptwriter remove it.
@@ -100,6 +102,7 @@ Status: PASS | FIX
 - Chronological order & causal accuracy: <OK or list>
 - Unexplained abbreviations: <0 or list>
 - Easy to understand (terms, fancy words, squeezed sentences, numbers, people): <OK or list by beat>
+- Filler & thin beats (delete test; scene + why + result): <OK or list by beat>
 - Confusing or incomplete statements: <0 or list>
 - Beat-to-beat flow / transition breaks: <0 or list>
 - Structure followed: <structure or "none set"> — <yes or list of gaps>

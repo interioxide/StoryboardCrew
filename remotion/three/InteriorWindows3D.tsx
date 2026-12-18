@@ -2,13 +2,13 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Scene3dSpec, SceneEra } from "../../src/script/scriptJson.js";
 import { getStainedGlassTexture, getWindowPaneTexture } from "./textures";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 
 export type InteriorWindowStyle = NonNullable<NonNullable<Scene3dSpec["enclosure"]>["windows"]>;
 
 interface InteriorWindowsProps {
   style: Exclude<InteriorWindowStyle, "none">;
-  lighting: "day" | "golden" | "night" | "dramatic" | "noir";
+  lighting: Scene3dSpec["lighting"];
   era?: SceneEra;
   archStyle?: "none" | "roman" | "gothic" | "columns";
   backdrop?: string;
@@ -31,7 +31,7 @@ const FrameBox: React.FC<{
 }> = ({ size, position, rotation, color }) => (
   <mesh position={position} rotation={rotation} receiveShadow>
     <boxGeometry args={size} />
-    <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+    <SurfaceMaterial kind="wood" color={color} />
   </mesh>
 );
 
@@ -106,7 +106,7 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
   skyTop,
   skyBottom,
 }) => {
-  const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance";
+  const isPreModern = era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern";
   const isModern = era === "modern" || era === "futuristic";
   const hasColonade = archStyle !== "none";
 
@@ -124,7 +124,7 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
   const bayXs = useMemo(() => {
     if (style === "panoramic") return [-6.5, 0, 6.5];
     if (style === "industrial") return [-6.2, 0, 6.2];
-    if (style === "curtained" || style === "blinds" || style === "shuttered") {
+    if (style === "curtained" || style === "blinds" || style === "shuttered" || style === "lattice") {
       return hasColonade ? [-6.0, -3.0, 0, 3.0, 6.0] : [-5.5, 0, 5.5];
     }
     // "tall", "stained-glass", "arched" align with Roman/Gothic/column bays
@@ -155,6 +155,42 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
     <group>
       {bayXs.map((wx, i) => {
         const tex = textures[i]!;
+
+        if (style === "lattice") {
+          // Traditional East Asian hanji/shoji translucent paper-and-wood lattice screens (no Western glass)
+          const w = 2.35;
+          const h = 4.2;
+          const paperCol =
+            lighting === "night" || lighting === "noir"
+              ? "#B8A682"
+              : lighting === "sunset" || lighting === "golden" || lighting === "dramatic"
+                ? "#F2DEC0"
+                : "#EFE6D2";
+          const timber = "#4E3422";
+          return (
+            <group key={i} position={[wx, 3.6, 0.27]}>
+              {/* Translucent rice-paper backing panel */}
+              <mesh position={[0, 0, 0.04]}>
+                <planeGeometry args={[w, h]} />
+                <meshStandardMaterial color={paperCol} emissive={paperCol} emissiveIntensity={lighting === "night" ? 0.14 : 0.28} roughness={0.92} />
+              </mesh>
+              {/* Outer dark-timber screen frame */}
+              <FrameBox size={[w + 0.18, 0.14, 0.14]} position={[0, h / 2 + 0.05, 0.07]} color={timber} />
+              <FrameBox size={[w + 0.18, 0.14, 0.14]} position={[0, -h / 2 - 0.05, 0.07]} color={timber} />
+              <FrameBox size={[0.14, h + 0.18, 0.14]} position={[-w / 2 - 0.05, 0, 0.07]} color={timber} />
+              <FrameBox size={[0.14, h + 0.18, 0.14]} position={[w / 2 + 0.05, 0, 0.07]} color={timber} />
+              {/* Lower wooden kickboard (gungpan) */}
+              <FrameBox size={[w, 0.85, 0.09]} position={[0, -h / 2 + 0.42, 0.07]} color={wallTrim} />
+              {/* Fine wooden lattice grid (salmun) */}
+              {[-0.78, -0.26, 0.26, 0.78].map((lx, li) => (
+                <FrameBox key={`lv-${li}`} size={[0.045, h - 0.85, 0.08]} position={[lx, 0.42, 0.08]} color={timber} />
+              ))}
+              {[-0.95, -0.35, 0.25, 0.85, 1.45].map((ly, li) => (
+                <FrameBox key={`lh-${li}`} size={[w, 0.045, 0.08]} position={[0, ly, 0.08]} color={timber} />
+              ))}
+            </group>
+          );
+        }
 
         if (style === "panoramic") {
           // Wide modern floor-to-ceiling / corporate office curtain-wall bays
@@ -225,7 +261,7 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
               <FrameBox size={[w + 0.52, 0.2, 0.34]} position={[0, -h / 2 - 0.3, 0.17]} color={wallTrim} />
               <mesh position={[0, h / 2 - 0.2, 0.12]}>
                 <torusGeometry args={[w / 2 + 0.09, 0.11, 8, 20, Math.PI]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={wallTrim} />
+                <SurfaceMaterial kind="wood" color={wallTrim} />
               </mesh>
               {/* Wrought-iron horizontal saddle bars + center mullion */}
               <FrameBox size={[0.05, h + w * 0.45, 0.08]} position={[0, 0.02, 0.08]} color={IRON} />
@@ -258,7 +294,7 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
               <FrameBox size={[w + 0.48, 0.18, 0.32]} color={wallTrim} position={[0, -h / 2 - 0.34, 0.16]} />
               <mesh position={[0, h / 2 - 0.25, 0.11]}>
                 <torusGeometry args={[r + 0.08, 0.1, 8, 24, Math.PI]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={wallTrim} />
+                <SurfaceMaterial kind="wood" color={wallTrim} />
               </mesh>
               {/* Keystone at arch apex */}
               <FrameBox size={[0.22, 0.28, 0.26]} position={[0, h / 2 - 0.25 + r + 0.08, 0.13]} color={wallTrim} />
@@ -346,13 +382,13 @@ export const InteriorWindows3D: React.FC<InteriorWindowsProps> = ({
               {/* Curtain rod + spherical finials */}
               <mesh position={[0, h / 2 + 0.3, 0.26]} rotation={[0, 0, Math.PI / 2]}>
                 <cylinderGeometry args={[0.035, 0.035, w + 1.35, 10]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={IRON} />
+                <SurfaceMaterial kind="metal" color={IRON} />
               </mesh>
               {([-1, 1] as const).map(side => (
                 <group key={side}>
                   <mesh position={[side * (w / 2 + 0.7), h / 2 + 0.3, 0.26]}>
                     <sphereGeometry args={[0.075, 10, 8]} />
-                    <meshToonMaterial gradientMap={toonGradient(3)} color={IRON} />
+                    <SurfaceMaterial kind="metal" color={IRON} />
                   </mesh>
                   {/* 3 layered pleated drape folds */}
                   {[0, 1, 2].map(fold => (

@@ -1182,6 +1182,10 @@ exports[`9:16 plan is unchanged apart from format and layout 1`] = `
       "name": "whoosh",
     },
     {
+      "frame": 104,
+      "name": "pop",
+    },
+    {
       "frame": 98,
       "name": "pop",
     },

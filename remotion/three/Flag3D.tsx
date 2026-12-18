@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { FlagSpec } from "../../src/script/scriptJson.js";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 
 const flagTexCache = new Map<string, THREE.CanvasTexture>();
 
@@ -80,6 +80,41 @@ function drawFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, id:
     drawStar(ctx, w * 0.06, h * 0.14, h * 0.045, h * 0.018);
     drawStar(ctx, w * 0.06, h * 0.86, h * 0.045, h * 0.018);
     drawStar(ctx, w * 0.33, h * 0.5, h * 0.045, h * 0.018);
+  } else if (key === "taiwan" || key === "roc" || key === "tw") {
+    // Republic of China (Taiwan): red field, upper-left navy canton (1/4 area), centered 12-ray white sun
+    ctx.fillStyle = "#C83E3B";
+    ctx.fillRect(0, 0, w, h);
+    const cw = w * 0.5;
+    const ch = h * 0.5;
+    ctx.fillStyle = "#1A356B";
+    ctx.fillRect(0, 0, cw, ch);
+    const sx = cw * 0.5;
+    const sy = ch * 0.5;
+    const outerR = ch * 0.375;
+    const innerR = ch * 0.21;
+    // 12 triangular sun rays
+    ctx.fillStyle = "#F7F4EC";
+    ctx.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12 - Math.PI / 2;
+      const r = i % 2 === 0 ? outerR : innerR * 0.92;
+      const px = sx + Math.cos(a) * r;
+      const py = sy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // Blue ring separating disc and rays
+    ctx.fillStyle = "#1A356B";
+    ctx.beginPath();
+    ctx.arc(sx, sy, ch * 0.215, 0, Math.PI * 2);
+    ctx.fill();
+    // White central sun disc
+    ctx.fillStyle = "#F7F4EC";
+    ctx.beginPath();
+    ctx.arc(sx, sy, ch * 0.185, 0, Math.PI * 2);
+    ctx.fill();
   } else if (key === "uk" || key === "british-empire" || key === "britain") {
     ctx.fillStyle = "#012169";
     ctx.fillRect(0, 0, w, h);
@@ -603,11 +638,11 @@ export const Flag3D: React.FC<{
         {/* Horizontal brass/timber hanging rod */}
         <mesh position={[0, clothH / 2 + 0.06, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.045, 0.045, rodW, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#B48A3E" />
+          <SurfaceMaterial kind="metal" color="#B48A3E" />
         </mesh>
         {/* Flat interior tapestry */}
         <mesh geometry={clothGeo} position={[0, 0, 0]} castShadow>
-          <meshStandardMaterial map={map} roughness={0.85} side={THREE.DoubleSide} />
+          <SurfaceMaterial kind="fabric" color="#FFFFFF" map={map} side={THREE.DoubleSide} />
         </mesh>
       </group>
     );
@@ -618,28 +653,28 @@ export const Flag3D: React.FC<{
       {/* Pedestal base */}
       <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.24, 0.3, 0.24, 12]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
+        <SurfaceMaterial kind="stone" color="#475569" />
       </mesh>
       {/* Tall flagpole */}
       <mesh position={[0, 2.25, 0]} castShadow>
         <cylinderGeometry args={[0.045, 0.055, 4.3, 10]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={isNobori ? "#6B4226" : "#CBD5E1"} />
+        <SurfaceMaterial kind={isNobori ? "wood" : "metal"} color={isNobori ? "#6B4226" : "#CBD5E1"} />
       </mesh>
       {isNobori && (
         /* Horizontal bamboo top crossbar for vertical Sengoku nobori banner */
         <mesh position={[0.4, 4.28, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.03, 0.03, 0.82, 8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#6B4226" />
+          <SurfaceMaterial kind="wood" color="#6B4226" />
         </mesh>
       )}
       {/* Golden finial sphere */}
       <mesh position={[0, 4.46, 0]} castShadow>
         <sphereGeometry args={[0.1, 12, 10]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#F4B942" />
+        <SurfaceMaterial kind="metal" color="#F4B942" />
       </mesh>
       {/* Waving flag cloth */}
       <mesh geometry={clothGeo} position={[0.04, isNobori ? 3.28 : 3.75, 0]} castShadow>
-        <meshStandardMaterial map={map} roughness={0.8} side={THREE.DoubleSide} />
+        <SurfaceMaterial kind="fabric" color="#FFFFFF" map={map} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );
