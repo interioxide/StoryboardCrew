@@ -82,7 +82,7 @@ Every video renders through one unified single-pass pipeline (`npm run new-video
 - **Real-world placement, real-life vehicle scale & grounding:** Procedural ships, boats, land vehicles, and aircraft render at true human-relative scale (`1u ≈ 1m`) with playable curved ship hulls (never square box platforms), `shot: "ESTAB"` / `frameScale` cinematic framing for monumental vessels, `npm run validate` enforcement of logical 3D spatial habitats and curved watercraft (set `placement: "free"` for intentional surreal scenes), and deterministic waterline, curved-deck/gangplank, and wall-frame grounding.
 - **Cinematic look:** scenes cut with a 5-frame quick dissolve by default, with 10 emotional transitions for the story's turning points (grief drains the colour, a memory fades in warm, years sweep past like a clock hand), physically weighted 3D camera moves (damped Steadicam follow with lead room, `front-follow` hero face tracking, `orbit-follow` mid-flight orbital tracking, curved Bézier swoops with banking, 3-octave angular handheld breathing, Rule-of-Thirds looking room, automatic word-triggered object zoom-ins, and motivated DoF `rack-focus`, `hero-reveal`, `dolly-arc-settle`, `whip-push-in`, `whip-pull-out`, `portal-push-through`, and `focus-shift` moves), real-world battlefield army standoff (`battlefield` + `faction`, `±60u` props/sets/VFX, advancing `crowd[].moveTo` formations, and `dust-cloud`/`ember-haze` war atmosphere), accelerated Point-A-to-Point-B character locomotion (`moveTo` & automatic heading travel) and smooth altitude jumping (`choreography[].y` with takeoff anticipation crouch, airborne leap pose, and automatic takeoff/landing dust clouds), physics-aware character-attached set pieces (`attachTo`), hollow containment chambers (`hollow: true` for furnaces/cages/bars), animated hinged 3D `portal-doors`, scene-level radial `lightingWave` mood sweeps, close-up `eyeGlance` micro-acting, 2D `comic_burst` & stepped `speed_lines` overlays, opt-in retro CRT broadcast finish (`render_flags.crt_finish` / scene `crt`), with in-world close-ups of the object being named, documents the camera zooms in on so viewers can read them (scrolls, letters, phone chats, IDs, receipts), embossed PBR official/wax seals and role-authentic character badges, computer screens, animated background crowds, slow-motion beats, stylized-PBR 3D shading with synchronized procedural albedo/normal/roughness/AO textures, world-space UVs, dynamic era/weather surface finishes (`wet`, `worn`, `aged`), camera-relative rim lighting, 10 lighting moods with mood-aware offline reflections, shot-scaled soft shadows, baked room vertex AO & architectural trim, volumetric window sunbeams, parametric beveled/lathe/organic geometry, semantic CC0 `.glb` auto-upgrade with material harmonization, clearcoat/sheen physical surfaces, shape-matched contact shadows, subtle outlines, and opt-in crevice ambient occlusion (`render_flags.shading_mode`, `ink_outlines`, `contact_shadows`, `world_uv_scale`, `camera_relative_rim`, `glb_harmonize`, `architectural_trim`, `surface_wear`, `ambient_occlusion`, `ao_intensity` — or `toon` for legacy cel shading), depth of field, and subtle bloom (kept low so boards and signs stay readable). Tuned per channel in `style_bible.yaml`.
 - **Worlds:** outdoor and indoor sets, plus outer space, underwater, inside the body (`fluid`, `vessel`) and vehicle interiors (car, aircraft, cockpit, train, bus), each with matching props and optional 3D callout labels.
-- **Character acting & 3D collision safety:** **16-way directional facing** (`22.5°` increments across front, front-3/4, side, back-3/4, and back) with continuous 360° camera-relative interpolation, vertex-matched head silhouette morphing, camera-elevation face parallax (plus `facingMode: "screen"` override), sculpted eyes/noses (`noseShape`)/organic viseme mouths, curved torso folds, far-limb depth darkening, sculpted Bézier hands (`front`/`three-quarter`/`side`/`back`), view-specific barefoot & ankle-pivoted footwear, global 9-region historical attire rules (`docs/HISTORICAL_ATTIRE_GUIDE.md`), 16-way simian/monkey face anatomy, smooth 360° octant turns, seated poses, smooth dancing, and over 150 everyday, work and reaction actions with smooth motion (including `eat_fruit`/`eat_kamayan`/`sit_eat` with animated falling food crumbs & juice residue, hugs, mano po, karaoke, and pushing a cart). A character can carry on into the next scene with the same pose, feelings, clothes and held items, so a walk or chase runs straight through the cut (or plays as one unbroken camera shot); people react when someone hits, hugs or greets them, characters sit down and stand up smoothly, fingers open and close, and loose clothes and long hair sway. Furniture is solid (overlapping pieces are pushed apart and tabletop items rest on their surface; `hollow: true` chambers/cages/bars let prisoners stay inside without ejection), 3D crowds scale to match 2D character height with sculpted PBR/toon anatomy, era-accurate layered outfits, expressive blinking faces, knee-articulated movements (`watch`, `cheer`, `dance`, `protest`, `march`, `sit`, `stroll`, `panic`), optional handheld props, and focal `lookAt`, and ground animals (including dedicated anatomical canine and porcine rigs) automatically avoid colliding with both standing characters and solid 3D `setPieces`, backed by pre-render validator warnings for solid-shell imprisonment, missing eating actions, cage-bar clipping, solid-object collisions, floating furniture, and `9:16` close-up cropping.
+- **Character acting & 3D collision safety:** **16-way directional facing** (`22.5°` increments across front, front-3/4, side, back-3/4, and back) with continuous 360° camera-relative interpolation, vertex-matched head silhouette morphing, camera-elevation face parallax (plus `facingMode: "screen"` override), sculpted eyes/noses (`noseShape`)/organic viseme mouths, curved torso folds, far-limb depth darkening, sculpted Bézier hands (`front`/`three-quarter`/`side`/`back`), view-specific barefoot & ankle-pivoted footwear, global 9-region historical attire rules (`docs/HISTORICAL_ATTIRE_GUIDE.md`), 16-way simian/monkey face anatomy, smooth 360° octant turns, seated poses, smooth dancing, and over 150 everyday, work and reaction actions with smooth motion (including `eat_fruit`/`eat_kamayan`/`sit_eat` with animated falling food crumbs & juice residue, hugs, mano po, karaoke, and pushing a cart). A character can carry on into the next scene with the same pose, feelings, clothes and held items, so a walk or chase runs straight through the cut (or plays as one unbroken camera shot); people react when someone hits, hugs or greets them, characters sit down and stand up smoothly, fingers open and close, and loose clothes and long hair sway. Furniture is solid (overlapping pieces are pushed apart and tabletop items rest on their surface; `hollow: true` chambers/cages/bars let prisoners stay inside without ejection), crowds are drawn with the same 2D articulated characters as the cast, with era-accurate outfits or your own `wardrobe` (armor, helmets, weapons, skin tones) and behaviors (`watch`, `cheer`, `dance`, `protest`, `march`, `sit`, `stroll`, `panic`, `battle`, `archery`), and ground animals (including dedicated anatomical canine and porcine rigs) automatically avoid colliding with both standing characters and solid 3D `setPieces`, backed by pre-render validator warnings for solid-shell imprisonment, missing eating actions, cage-bar clipping, solid-object collisions, floating furniture, and `9:16` close-up cropping.
 - **Captions-only overlays:** with `overlays: "captions-only"` (the default for every video; `"full"` is chosen per video), nothing is drawn over the picture except word-by-word captions, the top-right channel watermark, any explicit `scene.numberTickers` rolling numeric callouts, and the animated infographic cards (charts, stats, pictograms, gauges, timelines, comparisons, map pins), which always show; title cards and bullet lists stay hidden.
 - **Endings & manual shoutouts:** `ending: "outro"` closes on a spoken follow card; `ending: "payoff"` (9:16 only) ends on the last payoff shot with no outro. Optional **shoutout scenes** (`## Shoutout` in `script.md`, `role: "shoutout"` + `template: "shoutout"` in `script.json`) are **manual via prompt only** (never auto-added): they showcase one or more user-provided social media profile screenshots cycling sequentially over the outro's dark spotlight + festive VFX backdrop with no logo, no Follow button, and no captions.
 
@@ -100,7 +100,7 @@ Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
 ## Setup
 
-Pick your operating system. Each guide ends with the same check: `npm test` passes and `measure-hook` prints a number.
+Pick your operating system. Each guide ends with the same check: `npm test` passes and `measure-hook` prints a number. The check names `--channel wizzy-en` because that channel uses the free local Kokoro voice; the default channel, `kahit-ano-tl`, uses ElevenLabs and needs an API key.
 
 ### macOS
 
@@ -115,7 +115,7 @@ Pick your operating system. Each guide ends with the same check: `npm test` pass
    cd StoryboardCrew
    npm install
    npm test                                         # unit tests, no network needed
-   npm run measure-hook -- "Why did London burn?"   # first run downloads the voice model, then prints e.g. 1.90
+   npm run measure-hook -- --channel wizzy-en "Why did London burn?"   # first run downloads the voice model, then prints e.g. 1.90
    npm run setup-render                             # one time: whisper.cpp + model + Remotion browser + sound effects
    ```
 3. **Optional settings:** `cp .env.example .env`, then uncomment what you need (see [Environment variables](#environment-variables-env)).
@@ -137,7 +137,7 @@ If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permi
    cd StoryboardCrew
    npm install
    npm test
-   npm run measure-hook -- "Why did London burn?"
+   npm run measure-hook -- --channel wizzy-en "Why did London burn?"
    npm run setup-render
    ```
    On Windows, `setup-render` downloads prebuilt whisper.cpp binaries, so no C++ compiler is needed.
@@ -158,7 +158,7 @@ If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permi
    cd StoryboardCrew
    npm install
    npm test
-   npm run measure-hook -- "Why did London burn?"
+   npm run measure-hook -- --channel wizzy-en "Why did London burn?"
    npm run setup-render
    ```
    Remotion's headless browser needs a few system libraries on minimal servers. If the render complains about a missing `.so` file, install it, for example `sudo apt install -y libnss3 libatk-bridge2.0-0 libgbm1 libasound2`.
@@ -201,7 +201,7 @@ Each channel's own files control everything: mainly `channels/<id>/channel.json`
 
 ### `channels/<id>/channel.json`: who you are
 
-Your channel, narrator and voice. The project ships with two channels, `wizzy-en` (`Wizzy Knows`, English, the default) and `kahit-ano-tl` (`Kahit Ano`, Tagalog). Edit one or make your own with `/new-channel` before your first real video.
+Your channel, narrator and voice. The project ships with two channels, `kahit-ano-tl` (`Kahit Ano`, Tagalog, ElevenLabs voice, the default) and `wizzy-en` (`Wizzy Knows`, English, local Kokoro voice). Change the default in `channels/index.json`. Edit one or make your own with `/new-channel` before your first real video.
 
 ```jsonc
 {
@@ -283,7 +283,7 @@ Scene templates live in `remotion/templates/`; the 3D worlds and characters in `
 You can run several channels from one project, for example one in English and one in Tagalog. Each channel is a folder of its own:
 
 ```
-channels/index.json           { "default": "wizzy-en" }: the channel used when a video names none
+channels/index.json           { "default": "kahit-ano-tl" }: the channel used when a video names none
 channels/<id>/channel.json    identity, narrator, voice, limits, ending, outro (below)
 channels/<id>/style_bible.yaml  colors, safe zones, timings, audio levels
 channels/<id>/pronunciation.yaml  how the voice should say tricky words (optional)
@@ -339,7 +339,7 @@ The warnings never fail validation; the agents fix them before handing off. Use 
 
 ### Using ElevenLabs TTS (optional)
 
-Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in. If you prefer **ElevenLabs**, set your API key in the environment and switch `voice.engine` to `"elevenlabs"` in `channels/<id>/channel.json`:
+Kokoro (local, free, Apache-2.0) is what `wizzy-en` uses, and `edge-tts` is also built in. The default channel, `kahit-ano-tl`, is already set to **ElevenLabs**, so it only needs the API key (step 1). To use ElevenLabs on another channel, set your API key in the environment and switch `voice.engine` to `"elevenlabs"` in `channels/<id>/channel.json`:
 
 1. Copy `.env.example` to `.env` (git-ignored) and add your API key:
    ```dotenv
@@ -372,15 +372,17 @@ Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in
 
 ### `channels/<id>/style_bible.yaml`: how it looks and sounds
 
-The single source of truth for the house style: canvas, safe zones (where platform buttons cover the frame), camera presets, pacing (a visual change every 1.5–3 s, a re-hook at 40–55 %), captions (Poppins Black, at most 5 words on screen), audio levels (−14 LUFS), CPU-safety `render_flags` and accessibility limits. The QA gate checks videos against the same file.
+The single source of truth for the house style: canvas, safe zones (where platform buttons cover the frame), camera presets, pacing (a visual change every 1.5–3 s, a re-hook at 40–55 %), captions (Poppins Black, at most 5 words on screen), audio levels (−14 LUFS), the look and motion of infographics (`infographics`), CPU-safety `render_flags` and accessibility limits. The QA gate checks videos against the same file.
 
 Related presets live next to it:
 
 | File | What's in it |
 |---|---|
-| `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `data-chart`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact`, `whiteboard-sketch`, and the new infographics `pictogram`, `gauge`, `ranking-race`, `process-flow`. Infographic templates (tagged `category: "infographic"`) always animate over the picture, also in `captions-only` videos (see `docs/SCRIPT_SYNTAX.md`) |
+| `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `data-chart`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact`, `whiteboard-sketch`, `pictogram`, `gauge`, `ranking-race`, `process-flow`, and the manual-only `shoutout`. Infographic templates (tagged `category: "infographic"`) always animate over the picture, also in `captions-only` videos (see `docs/SCRIPT_SYNTAX.md`) |
 | `config/expressions.yaml`, `config/poses.yaml` | character expressions and poses |
 | `config/rig.json` | the 2D character rig (check with `npm run validate-rig`) |
+| `config/infographic-icons.json` | icon names the infographic templates accept |
+| `config/map-regions.json` | short names for groups of real regions on maps, e.g. `Mindanao`, `Visayas`, `Metro Manila` |
 | `channels/<id>/pronunciation.yaml` | how the voice should say names and tricky words |
 
 How the code fits together: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). More detail: `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md` (inline script tags), `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.
@@ -573,6 +575,7 @@ The agents run most of these; you can too.
 | `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `models`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
 | `npm run fetch-models -- <video folder>` or `-- --query "<search>" [--id <name>]` | Downloads free 3D models into `assets/models/` and logs their licenses (see [Assets and licenses](#assets-and-licenses)) |
 | `npm run fetch-map-data` | Downloads & simplifies offline Natural Earth 10m Admin-1 boundaries into `assets/maps/admin1-10m.json` for `geoMap.regions` |
+| `npm run bench:infographics` | For code changes: times each infographic template against `config/infographic-bench-baseline.json` and fails above 1.5×. The baseline belongs to one machine, so measure your own first with `-- --write-baseline` |
 | `npm run format-script -- <script.json>` | Rewrites `script.json` in a compact layout, about half the size, so the AI roles use fewer tokens reading it. The content doesn't change |
 | `npm run validate-rig [config/rig.json]` | Checks the 2D character rig, expressions and poses |
 | `npm run validate-channel [-- <id>]` | Checks every channel's files (or one) and the default in `channels/index.json` |
@@ -614,6 +617,9 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 - The scene narration matches the approved `script.md` word for word.
 - Templates and poses exist in config, and each scene's `templateProps` has what its template needs (for example 2–4 `bullets`).
 - `scene3d` era, time-of-day, and physical staging checks: bans anachronistic props/attire/backdrops/surfaces (e.g. `asphalt` or `skyline` in pre-1900 eras), enforces corpse/carrier/seated physics and character spacing, and validates all modular `setPieces`, `appearance`, and `vfx` fields.
+- Battle scenes show both armies, with projectiles or close fighting, layered effects and no one standing idle (see [Battles](docs/SCRIPT_SYNTAX.md#battles-scene3dbattlefield)).
+- Clothing fits the place and period (`docs/HISTORICAL_ATTIRE_GUIDE.md`).
+- The camera and light vary: three outdoor scenes in a row with only flat, straight-on cameras fail, and so does a cinematic video with six or more 3D body scenes in one lighting mood.
 - The title is at most 70 characters (100 on 16:9), there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 10 words (with a warning above 60 characters) and doesn't repeat the title, and in documentary mode the description has a `Sources:` list.
 - The channel is consistent: `script.json` `"channel"` matches `brief.md` `Channel:`, the video sits in that channel's `videos/<channel>/` folder, and the channel exists.
 - On Tagalog channels, `warn tagalog:` lines flag grammar slips (see [Tagalog channels](#tagalog-channels)). They don't fail validation.
@@ -646,11 +652,11 @@ channels/index.json                  the default channel
 config/                              shared engine: rig, poses, expressions, templates
 src/                                 CLIs (src/cli/), script checks, TTS, render steps (src/render/), QA (src/qa/)
 remotion/                            the video: 3D worlds and characters (three/), maps, templates, captions, FX, thumbnail
-assets/                              LICENSES.csv, models/, music/, sfx/
+assets/                              LICENSES.csv, models/, images/, maps/, music/, sfx/
 openspec/                            specs and plans for code changes
 tests/                               vitest suite + fixtures
 videos/<channel>/<slug>/             one folder per video, filed by channel (not committed by default)
-docs/                                ARCHITECTURE.md (how the code fits together), style, script syntax, hook formula, angle and thumbnail guides, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
+docs/                                ARCHITECTURE.md (how the code fits together), style, script syntax, hook formula, angle and thumbnail guides, character bible, historical attire guide, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
 ```
 
 ## Tips
@@ -673,7 +679,7 @@ docs/                                ARCHITECTURE.md (how the code fits together
 | A run was interrupted | Resume with `--resume <slug>`. The stage is detected from the files present. |
 | `whisper.cpp setup failed` (exit 2) | Install Xcode command line tools (`xcode-select --install`), delete `.cache/whisper/` and run `npm run setup-render` again. |
 | `timings for s4 are approximate` | whisper heard that scene differently from the script. The video still renders; captions in that scene may be slightly off. |
-| `ELEVENLABS_API_KEY is not set` (exit 2) | Put `ELEVENLABS_API_KEY=...` in `.env` (never in `channel.json`) or export it in your shell before running `measure-hook` or `video`, or switch `voice.engine` back to `"kokoro"`. |
+| `ELEVENLABS_API_KEY is not set` (exit 2) | Put `ELEVENLABS_API_KEY=...` in `.env` (never in `channel.json`) or export it in your shell before running `measure-hook` or `video`, or switch `voice.engine` back to `"kokoro"`. With no `--channel`, `measure-hook` uses the default channel, `kahit-ano-tl`, which is an ElevenLabs one; add `--channel wizzy-en` for the local voice. |
 | `channel "x" not found` (exit 3) | The video names a channel that doesn't exist (maybe removed). Move the folder to `videos/<other>/`, and set `Channel:` in `brief.md` and `"channel"` (and `"voice"`) in `script.json`. |
 | `video folder is under videos/a/ but its channel is b` | Move the folder to `videos/b/`, or change its `Channel:`. |
 | `npm run video` exits 4 | The ElevenLabs voice would spend credits. Check the listed scenes and re-run with `--spend-credits`. |

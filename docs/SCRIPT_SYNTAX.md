@@ -205,6 +205,10 @@ Set `"continues": true` on a character whose `id` was also in the previous scene
 { "id": "s5", "characters": [{ "id": "thief", "role": "citizen", "continues": true }] }
 ```
 
+### Fading a character in (`emerge`)
+
+`"emerge": { "startPct": 0.3, "endPct": 0.6, "initialOpacity"?: 0.3 }` hides a character until `startPct`, then fades them in until `endPct`, for example a clone stepping out of someone's body.
+
 ### Story actions
 
 Full-body acting with its own legs, face and props. Each one eases in, loops without a seam, and eases out.
@@ -251,7 +255,8 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 | `type` | World | Goes with |
 |---|---|---|
 | `open` (default) | outdoors | any `ground` |
-| `room` | indoors; `MS`, `CU` or `ECU` only | `windows`: `none`, `stained-glass`, `tall`, `shuttered`, `arched`, `curtained`, `industrial` (early-modern on), `panoramic`, `blinds` (vintage on) |
+| `room` | indoors; `MS`, `CU` or `ECU` only | `windows`: `none`, `stained-glass`, `tall`, `shuttered`, `arched`, `curtained`, `industrial` (early-modern on), `panoramic`, `blinds` (vintage on), `lattice` (paper screens for historical East Asian rooms, where tall, panoramic, industrial and blinds windows fail validation) |
+| `prison` | a closed stone cell; `MS`, `CU` or `ECU` only | `ceiling`: `flat`, `vaulted` or `beamed`, never `none` |
 | `car-interior`, `aircraft-interior`, `cockpit`, `train-interior`, `bus-interior` | inside a vehicle; `CU` or `ECU` only | |
 | `space` | outer space | `ground.kind: "none"`, `weather: "space-dust"`; props `planet` (`planetStyle`, `hasRing`), `sun`, `moon`, `black-hole`, `asteroid`, `comet`, `nebula-cloud`, `spaceship`, `space-station` |
 | `underwater` | under the sea | `ground.kind: "seabed"`, `weather: "bubbles"`; props `jellyfish`, `octopus`, `sea-turtle`, `manta-ray`, `anglerfish`, `submarine`, `coral-reef`, `kelp-forest`, `shipwreck`, `hydrothermal-vent` |
@@ -274,6 +279,8 @@ Use the real shape instead of building it from boxes; validation rejects crude s
 | TV / Computer screen | `screen` (`screenMotif`: `tv-news`, `tv-bw`, `chart`, `radar`, `cctv`, `medical`, `social`, `generic`, `terminal`, `email`, `alert`, `code`; `screenSubject`: `auto`, `anchor`, `firing-squad`, `courtroom`, `raid`, `crowd`, `protest`, `city`, `ship`, `rocket`, `factory`, `hospital`, `map`; up to 6 `screenLines`; `screenAccent`) | Also supported on `desk` props (`hasComputer: true`) and `tv` dressing |
 | Painting / Fresco | `painting` (`paintingMotif`: `medieval-trial`, `portrait`, `landscape`, `religious`, `battle`, `maritime`; `paintingStyle`: `fresco`, `oil`, `tapestry`, `icon`; optional `text` ribbon) | |
 | Official / Wax Seal | `seal` (`sealMotif`: `bsp`, `eagle`, `scales`, `globe`, `star-wreath`, `bank`, `crown`, `cross-keys`, `shield`, `sun-rays`, `torch`, `anchor`, `wax`; `text` top legend, `sealSubtitle` bottom legend, `sealAccent` ring color — PBR-lit embossed relief + 3D bezel) | |
+| Paper talisman | `talisman` (East Asian paper charm; `text`, `secondaryColor` for the border ink) | |
+| Starfruit | `starfruit` | |
 | Desk | | `desk` (`deskStyle`: `executive`, `modern-table`, `study`, `conference`; `hasComputer`, vintage on) |
 | Parametric lathe / hull / portal / organic | `lathe` (`lathePreset`: `vase`, `amphora`, `bottle`, `chalice`, `column`, `turned-leg`, `lamp-shade`, `bowl`, `barrel`, `plate`, `cup`, `jar`, `pot`, `flask`, `mortar`, `pestle`), `boat-hull` (`hullStyle`: `skiff`, `dugout`, `sampan`, `galleon`, `junk`, `cargo`, `warship`; optional `hollow`), `portal-doors` (`openAtPct`, `openDurationPct`, `openAngleDeg` hinged double leaves), or any part with `organicPreset` (`cushion`, `sack`, `boulder`, `foliage-clump`, `fruit-curved`, `food-mound`, `loaf`, `pastry`) | |
 | Foods, utensils & small objects | Bottom-grounded (`y = 0`) multi-part shapes: `food-banana-bunch`, `food-plate-meal`, `utensil-spoon`, `utensil-fork`, `utensil-knife`, `utensil-ladle`, `utensil-chopsticks`, `cookware-pot`, `tableware-mug`, `bottle-labeled`, `dropper-vial`, `mortar-pestle`, `woven-tray`; culinary PBR materials: `terracotta`, `ceramic-glazed`, `wicker`, `food-grain`, `food-baked`, `food-fruit`, `food-sauce`, `brushed-metal` | Optional `secondaryColor` tints accent parts (label, liquid, stem, entree) |
@@ -346,6 +353,14 @@ Camera `"object-dive"` plunges onto the object the narration is about. Name it w
 - A cut may name its own object; otherwise it uses the scene's `focusSetPiece` / `focusDressing`. Validation warns when a dive has no object and errors on a `focusDressing` index that isn't a dressing item.
 - **Close-up on a placed prop (`focusProp`):** a `prop-ecu` or `object-dive` cut can frame an item from `props` by index, e.g. a phone held up to show its screen: `{ "atWord": 6, "camera": "prop-ecu", "shot": "ECU", "focusProp": 1, "smooth": true }`. The camera stands back far enough that the whole prop fills most of the frame's narrower side, so portrait Shorts never crop it. Validation errors on a `focusProp` index that isn't a prop.
 
+### Automatic object zoom (`autoObjectZoom`)
+
+When the narration names an object on the set, in English or Tagalog, the camera zooms in smoothly on it at that word. You don't set anything. It is skipped on the outro, in scenes that already have a cut or a `docReveal`, and when the opening camera is already on an object. Turn it off for a scene with `"autoObjectZoom": false` in `scene3d`.
+
+### Picture on a model's screen (`screenImage`)
+
+A `model` prop such as a phone can show your own picture: put it in `assets/images/` (and log it in `assets/LICENSES.csv`), then set `"screenImage": "<file name>"` on the prop. `rotX` and `rotZ` tilt a prop toward the camera, and `revealAtPct` (0–1) keeps it hidden until that point in the scene.
+
 ### One-take flight (`fly-between` + `flyTo`) & cinema moves
 
 Camera `"fly-between"` with `"flyTo": [x, z]` (on `scene3d` or a shot) rises off the subject, arcs over the set and lands framing `flyTo`. Validation warns when `flyTo` is missing. Additional documentary cinema moves include `"rack-focus"` (holds a two-layer foreground/background frame while smoothly pulling DoF focus from primary to secondary subject), `"hero-reveal"` (glides up from low framing while pushing in onto the hero's face), and `"dolly-arc-settle"` (gentle 20° horizontal arc combined with a steady push-in and feathered settle), `"whip-push-in"` (rapid `easeOutBack` accordion push-in with automatic `swish` SFX), `"whip-pull-out"` (continuous accordion pull-back), and `"portal-push-through"` (pushes physically through a `portal-doors` threshold), and `"focus-shift"` with `"focusTo"` (character id/role, `"ally" | "enemy"`, or `[x, y, z]`) to sweep camera focus and DoF across wide scenes or battlefields. Set `scene3d.battlefield: { separation, axis }` (`12..60u`, `1u ≈ 1m`) with `faction: "ally" | "enemy"` on characters and crowds for realistic opposing-army standoff distance; props, set pieces, dressing, and VFX also accept full `±60u` XZ coordinates (up to `16` props and `14` VFX per scene), `crowd[].moveTo: [x, z]` advances or retreats 3D army formations smoothly across the field, and `vfx` supports `"dust-cloud"` (cavalry/infantry ground dust) and `"ember-haze"` (drifting battlefield embers and war smoke). Moving actions (`march`, `charge`, `cavalry_charge`, `running`, `run_panic`, `sneak`, `ride_mount`, etc.) automatically accelerate from Point A to Point B along their facing heading or to an explicit `moveTo: [x, z]` target. Optional scene-level `lightingWave` (`{ toMood, origin, atWord|atPct, durationSec }`) propagates a lighting mood and radial glow ring from a 3D origin; optional character `eyeGlance` (`{ direction, targetPos?, atWord|atPct, durationSec }`) adds targeted close-up pupil glances; `fx: ["comic_burst"]` adds a 12-ray starburst; `crt: true` (or `render_flags.crt_finish`) enables the opt-in retro CRT overlay below captions; and template `"whiteboard-sketch"` (`{ title?, items }`) renders single-pen stroke-by-stroke diagrams. Static scenes exceeding `alive_layer.max_static_s` without cuts, character motion, `lightingWave`, or `portal-doors` emit a non-blocking pacing warning. Actor-tracking moves automatically apply deterministic follow inertia and lead room, mid-scene swoops travel along curved Bézier arcs with subtle banking and DoF focus pulls, and single-character `MS`/`CU` shots add safe Rule-of-Thirds looking room.
@@ -368,6 +383,56 @@ Arrow volleys and ordnance: `{ id?, kind: "arrow" | "bolt" | "bullet" | "cannonb
 - **Moving targets are led:** when `to` is on a crowd block with `moveTo`, or a character with `moveTo` or `choreography`, the volley lands where that target is at impact time, not where it stood when the scene began. Aim `to` at the enemy's starting position. `leadTarget: false` turns this off.
 - Archers with `draw_bow` / `loose_arrow` within 6 units of `from` aim and release in time with the volley (see `docs/CHARACTER_BIBLE.md`).
 
+To ride along with a shot, use camera `"follow-projectile"`. It follows the first projectile, or the one whose `id` is in `followProjectile`. A scene holds up to 16 projectiles or volleys.
+
+### Riders (`characters[].mount`)
+
+`"mount": { "species": "horse", "color"?, "secondaryColor"?, "tack"?: true, "saddleColor"?, "bardingColor"?, "scale"? }` seats a character on a 3D horse that moves with them. Use the actions `cavalry_charge` or `mounted_archery`. `bardingColor` adds horse armor.
+
+### Battles (`scene3d.battlefield`)
+
+`"battlefield": { "separation": 24, "axis": "x" }` keeps two armies 12–60 units apart (1 unit ≈ 1 m). Mark each character and crowd with `"faction": "ally"` or `"enemy"`.
+
+Unless the scene's `shot` is `CU` or `ECU`, validation fails when a `battlefield` scene lacks any of these:
+
+- at least one `ally` crowd and one `enemy` crowd
+- projectiles, or a character using `sword_swing` or `charge`
+- 3 or more `vfx`, including `smoke`, `ember-haze` or `dust-cloud`; scenes with water also need `splash`
+- fighting poses: no soldier or faction member in a relaxed action such as `standing`, `thinking` or `sit_talk`, and no crowd set to `watch` (the default), `sit`, `stroll` or `dance`
+- at sea, a crew on every open-deck warship near the camera
+
+Three cameras suit fleets and armies: `raking-bow` (low, from the front corner), `diagonal-sweep` (a high sweep across the field) and `deck-tracking` (along the length of a ship).
+
+### Ships
+
+| `props` type | What it is |
+|---|---|
+| `ship`, `warship`, `fishing-boat`, `wooden-skiff` | general vessels; `ship` and `warship` change with the scene's era |
+| `panokseon`, `turtle-ship` | Joseon Korean warships |
+| `atakebune` | Japanese Sengoku warship |
+
+`"boarding": "gangplank"` or `"ladder"` adds a way aboard a `ship` or `warship`, on the `boardingSide` you choose (`starboard` or `port`). Validation rejects ships built by hand from set pieces, foreground ships scaled below 0.35, and hulls that overlap without a gangplank.
+
 ### Crowds (`scene3d.crowd`)
 
-Up to 3 `{ "pos": [x, z], "rows"?: 3, "cols"?: 6, "spacing"?: 0.85, "colors"?, "rotY"?, "behavior"?, "props"?, "lookAt"?, "cheerAtWord"? }` blocks of instanced 3D background people, scaled (`1.24×`) to match 2D character height (`~2.06u`) while preserving world-space `spacing`. Figures render with sculpted PBR/toon anatomy, era-accurate layered clothing, varied hair/headwear, expressive blinking faces, and knee-and-elbow articulation. `behavior` is `watch` (default), `cheer`, `dance`, `protest`, `march`, `sit`, `stroll`, or `panic`; `props` is `auto` (default), `none`, `signs`, `flags`, `phones` (modern/futuristic only), `umbrellas`, or `torches`; `lookAt` (`[x, z]`) turns crowd heads naturally toward a world focal point; any crowd cheers from `cheerAtWord`.
+Up to 6 blocks of background people, drawn with the same 2D articulated characters as the cast:
+
+`{ "pos": [x, z], "rows"?, "cols"?, "spacing"?: 0.95, "y"?, "rotY"?, "colors"?, "behavior"?, "wardrobe"?, "faction"?, "moveTo"?, "cheerAtWord"? }`
+
+- **Size:** each block draws at most 18 people, however many `rows` × `cols` you ask for, to keep renders fast. Use more blocks for a bigger crowd.
+- **`behavior`:** `watch` (default), `cheer`, `dance`, `protest`, `march`, `sit`, `stroll`, `panic`, `battle` or `archery`.
+- **Movement:** `moveTo` (`[x, z]`) walks the block to a new place, and any crowd cheers from `cheerAtWord`.
+- **On a ship:** people stand on the deck by themselves. Validation fails if any of them would hang over the water.
+- **`wardrobe`** (all optional; left out, clothes follow the era). These values change the picture:
+
+  | Field | Values |
+  |---|---|
+  | `clothing` | `civilian`, `tunic`, `robe`, `uniform`, `suit`, `workwear`, or armor: `armor-lamellar`, `armor-plate` and `armor-roman` (all three are drawn as the same armor) |
+  | `headwear` | `auto`, `none`, `helmet-chinese`, `helmet-roman`, `helmet-medieval`, `helmet-modern` (the last three share one helmet), `conical-hat`, `cap`, `beret`, `headscarf` |
+  | `cape`, `capeColor` | `none`, `auto`, `short`, `long`, `commander-only` (one cape length is drawn) |
+  | `footwear` | `auto`, `shoes`, `boots` |
+  | `gear` | `auto`, `none`, `spear`, `bow`, `musket`, `sword` (drawn as a halberd) |
+  | `skinTones`, `hairColors` | 1–6 hex colors shared across the crowd; by default they match the cast |
+  | `trimColor` | hex color |
+
+**Accepted but not drawn yet:** the script format also allows `lookAt`, `props` (signs, flags, phones, umbrellas, torches), `wardrobe.shield`, `wardrobe.accessories`, and more `headwear` and `gear` values (such as `turban`, `hood`, `rifle`, `torch`). They pass validation but change nothing on screen. To show one of these, use a named character.
