@@ -19,13 +19,14 @@ import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson
 import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
 import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, PROP_FOOTPRINT } from "../../remotion/lib/obstacles3d.js";
-import { findCharacterSightlineBlockers } from "../../remotion/lib/sightline.js";
+import { findCharacterSightlineBlockers, findFocusSightlineBlockers } from "../../remotion/lib/sightline.js";
 import { deckSupportAt, isWalkableDeckPart, solidVolumeAt, validateWorldPlacement, worldZonesFor, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { findFlagCollisions } from "../../remotion/lib/flagClearance.js";
 import { VOLLEY_REACH as ARCHER_VOLLEY_REACH } from "../../remotion/lib/archery.js";
 import { computeTabletopSetPieceLifts } from "../../remotion/lib/setPieceGround.js";
 import { applyBattlefieldStandoff, factionCentroid } from "../../remotion/lib/battlefield.js";
 import { checkJointContinuity } from "../../remotion/lib/rigContinuity.js";
+import { hasGeoRegion } from "../../remotion/lib/geoRegions.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -449,6 +450,14 @@ export function checkScriptJson(
         const faction = s.geoMap.factions[fi]!;
         for (const name of unknownHighlightCountries(faction.countries)) {
           errs.push(`scene ${s.id}: geoMap faction[${fi}] country "${name}" not found`);
+        }
+      }
+    }
+    if (s.geoMap?.regions) {
+      for (let ri = 0; ri < s.geoMap.regions.length; ri++) {
+        const reg = s.geoMap.regions[ri]!;
+        if (!hasGeoRegion(reg.country, reg.name)) {
+          errs.push(`scene ${s.id}: geoMap region[${ri}] "${reg.name}" in "${reg.country}" not found in offline Admin-1 / map-regions data`);
         }
       }
     }
@@ -1139,6 +1148,17 @@ export function sceneWarnings(
   const softTransitions: string[] = [];
   const emotionalTransitions: string[] = [];
   for (const s of withCarriedState(parsed.data).scenes) {
+    if (s.geoMap?.territories) {
+      for (let ti = 0; ti < s.geoMap.territories.length; ti++) {
+        const terr = s.geoMap.territories[ti]!;
+        const distinct = new Set(terr.points.map(([lon, lat]) => `${lon.toFixed(4)},${lat.toFixed(4)}`));
+        const uniqueLons = new Set(terr.points.map(([lon]) => lon.toFixed(3)));
+        const uniqueLats = new Set(terr.points.map(([, lat]) => lat.toFixed(3)));
+        if (distinct.size === 4 && uniqueLons.size === 2 && uniqueLats.size === 2) {
+          out.push(`scene ${s.id}: geoMap territory[${ti}] is a 4-point axis-aligned rectangle — use geoMap.regions[] for real sub-national regions instead of guessing bounding boxes`);
+        }
+      }
+    }
     const carried = s.characters?.find(c => c.continues);
     if (carried && s.transition && TIME_JUMP_TRANSITIONS.has(s.transition))
       out.push(`scene ${s.id}: "${carried.id ?? carried.role}" continues from the previous scene, but ${s.transition} marks a jump in time; drop continues or use another transition`);
@@ -1157,6 +1177,14 @@ export function sceneWarnings(
     }
     if (s.role !== "outro" && s.role !== "shoutout" && showsData(s.template, s.onScreen) && s.sourceCredit === undefined && !(s.sources?.length))
       out.push(`scene ${s.id}: shows data but has no sources to credit on screen; add "sourceCredit" (e.g. "World Bank, 2024")`);
+    if (s.numberTickers?.length) {
+      const wordCount = parseTaggedNarration(s.narration).words.length;
+      s.numberTickers.forEach((nt, nti) => {
+        if (nt.atWord !== undefined && nt.atWord >= wordCount) {
+          out.push(`scene ${s.id}: numberTickers[${nti}].atWord=${nt.atWord} is >= scene word count (${wordCount}); it will clamp to the last word`);
+        }
+      });
+    }
     if (s.scene3d && (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || s.scene3d.enclosure?.type === "car-interior" || s.scene3d.enclosure?.type === "aircraft-interior" || s.scene3d.enclosure?.type === "cockpit" || s.scene3d.enclosure?.type === "train-interior" || s.scene3d.enclosure?.type === "bus-interior")) {
       const cams = new Set([s.scene3d.camera, ...(s.scene3d.shots ?? []).map(sh => sh.camera)]);
       for (const cam of cams) {
@@ -1445,6 +1473,10 @@ export function sceneWarnings(
             const d = s.scene3d.dressing[idx]!;
             const targetName = sh.sp ? `focusSetPiece "${sh.sp}"` : `focusDressing ${sh.fd}`;
             out.push(`scene ${s.id}: dressing ${idx} "${d.kind}" blocks camera sightline to ${targetName} (${sh.k}); auto-hidden during showcase`);
+          }
+          for (const blocker of findFocusSightlineBlockers(s.scene3d, sightlines.map(sl => ({ pos: sl.pos, target: sl.lookAt })), sh.sp, sh.fd)) {
+            const targetName = sh.sp ? `focusSetPiece "${sh.sp}"` : `focusDressing ${sh.fd}`;
+            out.push(`scene ${s.id}: ${blocker} blocks camera sightline to ${targetName} (${sh.k})`);
           }
         }
       }

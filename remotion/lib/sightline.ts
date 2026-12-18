@@ -257,3 +257,54 @@ export function findCharacterSightlineBlockers(
 
   return out;
 }
+
+function pointInAabb(pt: readonly [number, number, number], min: readonly [number, number, number], max: readonly [number, number, number]): boolean {
+  return pt[0] >= min[0] && pt[0] <= max[0] && pt[1] >= min[1] && pt[1] <= max[1] && pt[2] >= min[2] && pt[2] <= max[2];
+}
+
+/**
+ * Returns non-focused `setPiece` and `prop` labels that intersect a showcase camera sightline
+ * (`[camPos, target]`) or enclose `camPos` (e.g. a `prop-ecu` camera sitting inside a table in front of a chair).
+ */
+export function findFocusSightlineBlockers(
+  scene3d: Partial<Pick<Scene3dSpec, "props" | "setPieces">>,
+  sightlines: readonly { pos: readonly [number, number, number]; target: readonly [number, number, number] }[],
+  focusSetPiece?: string,
+  focusDressing?: number,
+): string[] {
+  if (!sightlines.length || (!focusSetPiece && focusDressing === undefined)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+
+  (scene3d.props ?? []).forEach((prop, i) => {
+    if (NON_OCCLUDING_SURFACE_PROPS.has(prop.type)) return;
+    const box = propAabb(prop);
+    if (!box) return;
+    for (const s of sightlines) {
+      if (pointInAabb(s.pos, box.min, box.max) || rayHitsAabb(s.pos, s.target, box.min, box.max)) {
+        const label = `prop ${i} "${prop.type}"`;
+        if (!seen.has(label)) {
+          seen.add(label);
+          out.push(label);
+        }
+      }
+    }
+  });
+
+  for (const piece of scene3d.setPieces ?? []) {
+    if (piece.name === focusSetPiece || piece.revealAtPct !== undefined) continue;
+    for (const box of setPiecePartAabbs(piece)) {
+      for (const s of sightlines) {
+        if (pointInAabb(s.pos, box.min, box.max) || rayHitsAabb(s.pos, s.target, box.min, box.max)) {
+          const label = `setPiece "${piece.name}"`;
+          if (!seen.has(label)) {
+            seen.add(label);
+            out.push(label);
+          }
+        }
+      }
+    }
+  }
+
+  return out;
+}

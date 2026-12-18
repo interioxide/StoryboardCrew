@@ -15,6 +15,7 @@ const isRearProfileView = (view?: CharacterProfileView): boolean =>
 import { OutlinePart, sideHat, SideHairPart, Smooth } from "./ProfileParts";
 import { getBadgeTexture } from "./sealTextures";
 import { badgePlaneSize } from "../lib/badgesSeals";
+import { tattoosForPlacement, type CharacterTattooSpec } from "../lib/tattoos";
 
 export const INK = "#1D1D1F";
 /** Uniform outline thickness around every 2D character body/garment part (sleek, refined movie-like line weight). */
@@ -248,6 +249,7 @@ type Flat2DPartProps = {
   outlinePad?: number;
   castShadow?: boolean;
   finish?: GarmentFinish;
+  opacity?: number;
 };
 
 export const Flat2DPart: React.FC<Flat2DPartProps> = props => {
@@ -260,7 +262,7 @@ const FittedFlat: React.FC<Flat2DPartProps & { fit: TorsoFit }> = ({ fit, w, h, 
   return <FittedPart fit={fit} shape={shape} x={position[0]} y={position[1]} z={position[2]} rot={rotationZ} color={color} ink={outline ? outlinePad : 0} castShadow={castShadow} finish={finish} />;
 };
 
-const PlainFlat: React.FC<Flat2DPartProps> = ({ w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad = OUTLINE_PAD, castShadow = true, finish }) => {
+const PlainFlat: React.FC<Flat2DPartProps> = ({ w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad = OUTLINE_PAD, castShadow = true, finish, opacity = 1 }) => {
   const shading = React.useContext(ShadingContext);
   const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
@@ -283,6 +285,8 @@ const PlainFlat: React.FC<Flat2DPartProps> = ({ w, h, r = 0.08, color, position 
           emissiveIntensity={shading.emissiveIntensity}
           roughness={mat.roughness}
           metalness={mat.metalness}
+          transparent={opacity < 1}
+          opacity={opacity}
           side={THREE.DoubleSide}
           polygonOffset
           polygonOffsetFactor={-2}
@@ -304,6 +308,7 @@ type Shape2DPartProps = {
   outlineOffset?: [number, number];
   castShadow?: boolean;
   finish?: GarmentFinish;
+  opacity?: number;
 };
 
 export const Shape2DPart: React.FC<Shape2DPartProps> = props => {
@@ -902,7 +907,9 @@ const Hair: React.FC<{
   threeQuarter?: boolean;
   /** Optional continuous abs(relYaw) so 3/4 hair fits the live morphed head silhouette. */
   absYawRad?: number;
-}> = ({ hairStyle, fallbackColor, underHat = false, view = "front", threeQuarter = false, absYawRad }) => {
+  /** Cancel the parent head-group horizontal mirror (`flip = -1`) in front/3/4 views so asymmetric hair doesn't snap left↔right across relYaw=0°. */
+  unflipX?: boolean;
+}> = ({ hairStyle, fallbackColor, underHat = false, view = "front", threeQuarter = false, absYawRad, unflipX = false }) => {
   const col = hairStyle.color ?? fallbackColor;
   const len = hairStyle.length ?? 1;
   const s = hairStyle.style;
@@ -944,13 +951,15 @@ const Hair: React.FC<{
 
   const hairOutlines = threeQuarter ? THREE_QUARTER_HAIR_OUTLINES : FRONT_HAIR_OUTLINES;
   const usesDedicatedTQ = threeQuarter && (s === "short" || s === "slick" || s === "topknot");
-  const farHair = farSideHairPlacement(s, threeQuarter);
-  const farLongZ = farHair === "behind" ? -0.072 : -0.012;
+  const farHair = farSideHairPlacement(s, threeQuarter, absYawRad);
+  const farLongZ = farHair === "behind" ? -0.072 : 0.004;
+  const showLeftLock = unflipX ? farHair === "front" : true;
+  const showRightLock = unflipX ? true : farHair === "front";
   const tqFit = threeQuarter && !usesDedicatedTQ
     ? hairTransformForProfile("three-quarter", absYawRad !== undefined ? morphHeadOutline(absYawRad) : undefined)
     : { offsetX: 0, scaleX: 1 };
   return (
-    <group position={[tqFit.offsetX, 0.78, 0.024]} scale={[tqFit.scaleX, 1, 1]}>
+    <group position={[tqFit.offsetX, 0.78, 0.024]} scale={[tqFit.scaleX * (unflipX ? -1 : 1), 1, 1]}>
       {s === "long" && (
         <>
           <Shape2DPart shape={makeLongFlowingHairShape(len, false)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
@@ -986,8 +995,8 @@ const Hair: React.FC<{
       {s === "pixie" && (
         <>
           {/* Chic short layered female pixie cut with soft tapered temple wisps */}
-          <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[-0.41, -0.22, -0.008]} rotationZ={0.08} />
-          {farHair === "front" && <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[0.41, -0.22, -0.008]} rotationZ={-0.08} />}
+          {showLeftLock && <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[-0.41, -0.22, 0.004]} rotationZ={0.08} />}
+          {showRightLock && <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[0.41, -0.22, 0.004]} rotationZ={-0.08} />}
           <Shape2DPart shape={PIXIE_HAIR_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
@@ -1031,8 +1040,8 @@ const Hair: React.FC<{
           <Shape2DPart shape={makePonytailSwooshShape(len)} color={col} outlineScale={[1.14, 1.07]} castShadow={false} position={[0.38, 0.02, -0.06]} />
           <Flat2DPart w={0.11} h={0.12} r={0.055} color="#EF4444" position={[0.41, 0.04, -0.045]} />
           {/* Soft cheek-framing side locks + curved side-swept bangs */}
-          <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
-          {farHair === "front" && <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[0.41, -0.26, -0.008]} />}
+          {showLeftLock && <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[-0.41, -0.26, 0.004]} />}
+          {showRightLock && <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[0.41, -0.26, 0.004]} />}
           <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
@@ -1045,8 +1054,8 @@ const Hair: React.FC<{
               <Flat2DPart w={0.32} h={0.05} r={0.025} color="#E6B84C" outline={false} position={[0, 0.14, -0.004]} />
             </>
           )}
-          <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
-          {farHair === "front" && <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[0.41, -0.26, -0.008]} />}
+          {showLeftLock && <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[-0.41, -0.26, 0.004]} />}
+          {showRightLock && <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[0.41, -0.26, 0.004]} />}
           <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
@@ -1062,8 +1071,8 @@ const Hair: React.FC<{
       {s === "curly" && (
         <>
           <Flat2DPart w={0.96} h={0.42} r={0.2} color={col} position={[0, 0.08, 0]} />
-          <Flat2DPart w={0.24} h={0.34} r={0.12} color={col} position={[-0.4, -0.12, -0.02]} />
-          {farHair === "front" && <Flat2DPart w={0.24} h={0.34} r={0.12} color={col} position={[0.4, -0.12, -0.02]} />}
+          {showLeftLock && <Flat2DPart w={0.24} h={0.34} r={0.12} color={col} position={[-0.4, -0.12, -0.002]} />}
+          {showRightLock && <Flat2DPart w={0.24} h={0.34} r={0.12} color={col} position={[0.4, -0.12, -0.002]} />}
         </>
       )}
       {s === "wavy" && (
@@ -1085,15 +1094,15 @@ const Hair: React.FC<{
       {s === "tonsure" && (
         <>
           <Flat2DPart w={0.88} h={0.18} r={0.08} color={col} position={[0, -0.06, -0.008]} />
-          <Flat2DPart w={0.16} h={0.34} r={0.06} color={col} outline={false} position={[-0.38, -0.18, -0.012]} />
-          {farHair === "front" && <Flat2DPart w={0.16} h={0.34} r={0.06} color={col} outline={false} position={[0.38, -0.18, -0.012]} />}
+          {showLeftLock && <Flat2DPart w={0.16} h={0.34} r={0.06} color={col} outline={false} position={[-0.38, -0.18, -0.002]} />}
+          {showRightLock && <Flat2DPart w={0.16} h={0.34} r={0.06} color={col} outline={false} position={[0.38, -0.18, -0.002]} />}
         </>
       )}
       {s === "spiky" && (
         <>
           {/* Natural textured spiky silhouette with tapered temples and subtle sheen */}
-          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, -0.006]} />
-          {farHair === "front" && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, -0.006]} />}
+          {showLeftLock && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, 0.002]} />}
+          {showRightLock && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, 0.002]} />}
           {!underHat ? (
             <>
               <Shape2DPart shape={SPIKY_HAIR_SHAPE} color={col} outlineScale={[1.05, 1.09]} castShadow={false} position={[0, 0.02, 0.004]} />
@@ -1120,8 +1129,8 @@ const Hair: React.FC<{
       {s === "pompadour" && (
         <>
           {/* Sculpted swept-up classic/modern pompadour wave + tapered faded sides + sheen */}
-          <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, -0.006]} />
-          {farHair === "front" && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, -0.006]} />}
+          {showLeftLock && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, 0.002]} />}
+          {showRightLock && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, 0.002]} />}
           {!underHat ? (
             <>
               <Shape2DPart shape={POMPADOUR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
@@ -1135,8 +1144,8 @@ const Hair: React.FC<{
       {s === "side-part" && (
         <>
           {/* Neat gentleman / executive side-parted haircut with crisp part notch & tapered temples */}
-          <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[-0.38, -0.13, -0.006]} />
-          {farHair === "front" && <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[0.38, -0.13, -0.006]} />}
+          {showLeftLock && <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[-0.38, -0.13, 0.002]} />}
+          {showRightLock && <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[0.38, -0.13, 0.002]} />}
           <Shape2DPart shape={SIDE_PART_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
           <Flat2DPart w={0.016} h={0.13} r={0.008} color={INK} outline={false} position={[0.22, 0.08, 0.01]} rotationZ={0.2} />
         </>
@@ -1154,8 +1163,8 @@ const Hair: React.FC<{
             <Shape2DPart shape={AFRO_SHAPE} color={col} outlineScale={[1.05, 1.07]} castShadow={false} position={[0, 0.02, -0.012]} />
           ) : (
             <>
-              <Flat2DPart w={0.26} h={0.38} r={0.13} color={col} position={[-0.42, -0.14, -0.02]} />
-              {farHair === "front" && <Flat2DPart w={0.26} h={0.38} r={0.13} color={col} position={[0.42, -0.14, -0.02]} />}
+              {showLeftLock && <Flat2DPart w={0.26} h={0.38} r={0.13} color={col} position={[-0.42, -0.14, -0.002]} />}
+              {showRightLock && <Flat2DPart w={0.26} h={0.38} r={0.13} color={col} position={[0.42, -0.14, -0.002]} />}
               <Flat2DPart w={0.88} h={0.22} r={0.1} color={col} position={[0, 0.01, 0]} />
             </>
           )}
@@ -1172,8 +1181,8 @@ const Hair: React.FC<{
       {s === "curtains" && (
         <>
           {/* Iconic center-parted curtain hairstyle with swooping twin temple locks */}
-          <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[-0.42, -0.26, -0.016]} rotationZ={0.08} />
-          {farHair === "front" && <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[0.42, -0.26, -0.016]} rotationZ={-0.08} />}
+          {showLeftLock && <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[-0.42, -0.26, 0.002]} rotationZ={0.08} />}
+          {showRightLock && <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[0.42, -0.26, 0.002]} rotationZ={-0.08} />}
           <Shape2DPart shape={CURTAINS_HAIR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
         </>
       )}
@@ -3285,6 +3294,151 @@ export const DynamicCustomAccentsLayer: React.FC<{
           <SingleCustomAccent accent={a} />
         </group>
       ))}
+    </group>
+  );
+};
+
+/** Procedural 2D neck tattoos (centered on neck [0, 0, 0] inside neckW × 0.20). */
+export const DynamicNeckTattooLayer: React.FC<{
+  tattoos?: readonly CharacterTattooSpec[];
+  neckW?: number;
+  isSide?: boolean;
+  isBack?: boolean;
+}> = ({ tattoos, neckW = 0.23, isSide = false, isBack = false }) => {
+  const items = tattoosForPlacement(tattoos, "neck");
+  if (!items.length || isBack) return null;
+  const wScale = neckW / 0.23;
+  return (
+    <group scale={[wScale * (isSide ? 0.85 : 1), 1, 1]}>
+      {items.map((t, idx) => {
+        const col = t.color ?? "#1C2228";
+        const op = t.opacity ?? 0.84;
+        const st = t.style ?? "blackwork";
+        return (
+          <group key={idx} position={[0, 0, idx * 0.0005]}>
+            {st === "blackwork" && (
+              <>
+                {/* Central throat crest + symmetrical side-neck wing patterns */}
+                <Flat2DPart w={0.075} h={0.09} r={0.025} color={col} opacity={op} outline={false} castShadow={false} position={[0, -0.02, 0]} />
+                <Flat2DPart w={0.06} h={0.075} r={0.02} color={col} opacity={op * 0.92} outline={false} castShadow={false} position={[-0.068, 0.005, 0]} rotationZ={0.34} />
+                <Flat2DPart w={0.06} h={0.075} r={0.02} color={col} opacity={op * 0.92} outline={false} castShadow={false} position={[0.068, 0.005, 0]} rotationZ={-0.34} />
+                <Flat2DPart w={0.036} h={0.055} r={0.014} color={col} opacity={op * 0.85} outline={false} castShadow={false} position={[-0.088, 0.038, 0]} rotationZ={0.18} />
+                <Flat2DPart w={0.036} h={0.055} r={0.014} color={col} opacity={op * 0.85} outline={false} castShadow={false} position={[0.088, 0.038, 0]} rotationZ={-0.18} />
+              </>
+            )}
+            {(st === "tribal" || st === "batok") && (
+              <>
+                <Flat2DPart w={0.18} h={0.026} r={0.01} color={col} opacity={op} outline={false} castShadow={false} position={[0, -0.01, 0]} />
+                <Flat2DPart w={0.14} h={0.022} r={0.009} color={col} opacity={op * 0.88} outline={false} castShadow={false} position={[0, 0.028, 0]} />
+                <Flat2DPart w={0.055} h={0.055} r={0.012} color={col} opacity={op} outline={false} castShadow={false} position={[0, -0.038, 0]} rotationZ={0.785} />
+              </>
+            )}
+            {(st === "band" || st === "sleeve" || st === "minimal") && (
+              <Flat2DPart
+                w={st === "minimal" ? 0.045 : 0.19}
+                h={st === "minimal" ? 0.045 : 0.032}
+                r={st === "minimal" ? 0.02 : 0.012}
+                color={col}
+                opacity={op}
+                outline={false}
+                castShadow={false}
+                position={[st === "minimal" ? -0.06 : 0, 0, 0]}
+              />
+            )}
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+/** Procedural 2D arm tattoos rendered on exposed upper/lower arm segments in local limb space (-Y along limb). */
+export const DynamicArmTattooLayer: React.FC<{
+  tattoos?: readonly CharacterTattooSpec[];
+  side: "left-arm" | "right-arm";
+  coverage: "none" | "forearm" | "full";
+  segment: "upper" | "forearm";
+  limbW?: number;
+}> = ({ tattoos, side, coverage, segment, limbW = 0.12 }) => {
+  if (coverage === "none") return null;
+  if (segment === "upper" && coverage !== "full") return null;
+  const items = tattoosForPlacement(tattoos, side);
+  if (!items.length) return null;
+  const w = Math.max(0.06, limbW * 0.82);
+  const segLen = segment === "upper" ? 0.34 : 0.38;
+  return (
+    <group position={[0, -segLen * 0.5, 0]}>
+      {items.map((t, idx) => {
+        const col = t.color ?? "#1C2228";
+        const op = t.opacity ?? 0.84;
+        const st = t.style ?? "blackwork";
+        if (st === "band") {
+          return <Flat2DPart key={idx} w={w} h={0.038} r={0.012} color={col} opacity={op} outline={false} castShadow={false} position={[0, 0, 0]} />;
+        }
+        if (st === "minimal") {
+          return <Flat2DPart key={idx} w={w * 0.65} h={0.055} r={0.02} color={col} opacity={op} outline={false} castShadow={false} position={[0, 0.02, 0]} />;
+        }
+        return (
+          <group key={idx}>
+            <Flat2DPart w={w * 0.88} h={segLen * 0.78} r={w * 0.32} color={col} opacity={op * 0.58} outline={false} castShadow={false} position={[0, 0, 0]} />
+            <Flat2DPart w={w * 0.96} h={0.034} r={0.01} color={col} opacity={op} outline={false} castShadow={false} position={[0, segLen * 0.22, 0.0005]} />
+            <Flat2DPart w={w * 0.96} h={0.034} r={0.01} color={col} opacity={op} outline={false} castShadow={false} position={[0, -segLen * 0.18, 0.0005]} />
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+/** Procedural 2D chest / back tattoos. */
+export const DynamicTorsoTattooLayer: React.FC<{
+  tattoos?: readonly CharacterTattooSpec[];
+  isBack?: boolean;
+  torsoW?: number;
+}> = ({ tattoos, isBack = false, torsoW = 0.68 }) => {
+  const items = tattoosForPlacement(tattoos, isBack ? "back" : "chest");
+  if (!items.length) return null;
+  return (
+    <group position={[0, 0.14, isBack ? 0.026 : 0.034]}>
+      {items.map((t, idx) => {
+        const col = t.color ?? "#1C2228";
+        const op = t.opacity ?? 0.8;
+        const st = t.style ?? "blackwork";
+        return (
+          <group key={idx}>
+            <Flat2DPart w={torsoW * 0.42} h={st === "minimal" ? 0.1 : 0.22} r={0.04} color={col} opacity={op * 0.72} outline={false} castShadow={false} position={[0, 0, 0]} />
+            {st !== "minimal" && (
+              <>
+                <Flat2DPart w={torsoW * 0.28} h={0.032} r={0.012} color={col} opacity={op} outline={false} castShadow={false} position={[0, 0.07, 0.0005]} />
+                <Flat2DPart w={torsoW * 0.22} h={0.032} r={0.012} color={col} opacity={op} outline={false} castShadow={false} position={[0, -0.05, 0.0005]} />
+              </>
+            )}
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+/** Procedural 2D facial tattoos (batok / tribal / minimal cheek & temple ink). */
+export const DynamicFaceTattooLayer: React.FC<{
+  tattoos?: readonly CharacterTattooSpec[];
+  isBack?: boolean;
+}> = ({ tattoos, isBack = false }) => {
+  const items = tattoosForPlacement(tattoos, "face");
+  if (!items.length || isBack) return null;
+  return (
+    <group position={[0, -0.02, 0.042]}>
+      {items.map((t, idx) => {
+        const col = t.color ?? "#1C2228";
+        const op = t.opacity ?? 0.78;
+        return (
+          <group key={idx}>
+            <Flat2DPart w={0.055} h={0.022} r={0.008} color={col} opacity={op} outline={false} castShadow={false} position={[-0.22, -0.06, 0]} rotationZ={-0.25} />
+            <Flat2DPart w={0.055} h={0.022} r={0.008} color={col} opacity={op} outline={false} castShadow={false} position={[0.22, -0.06, 0]} rotationZ={0.25} />
+          </group>
+        );
+      })}
     </group>
   );
 };

@@ -2,6 +2,9 @@ import type { PlannedCharacter } from "../script/carryOver.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
 import type { PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
+import type { PlannedNumberTickerInput } from "../../remotion/lib/numberTicker.js";
+
+export type PlannedNumberTicker = PlannedNumberTickerInput;
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
@@ -86,6 +89,8 @@ export type ScenePlan = {
   chapter?: string;
   /** "Source: Britannica" credit drawn on a data scene (already includes the label word). */
   sourceCredit?: string;
+  /** Optional NumberFlow-style rolling-digit numeric tickers resolved to scene-local frames. */
+  numberTickers?: PlannedNumberTicker[];
 };
 
 export type PlanStyle = {

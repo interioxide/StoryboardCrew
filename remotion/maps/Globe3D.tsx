@@ -57,7 +57,7 @@ const SPHERE_SEGMENTS: [number, number] = [512, 256];
 const RELIEF_SCALE = 0.004;
 
 /** Fill strength of each overlay kind (matches the SVG map's opacities). */
-const FILL_ALPHA: Record<OverlayReveal["kind"], number> = { highlight: 0.62, faction: 0.62, territory: 0.34, zone: 0.18 };
+const FILL_ALPHA: Record<OverlayReveal["kind"], number> = { highlight: 0.62, faction: 0.62, region: 0.68, territory: 0.34, zone: 0.18 };
 
 const vec3 = (c: string) => {
   const [r, g, b] = parseMapColor(c);
@@ -128,6 +128,7 @@ uniform vec3 uLightDir;
 uniform int uLayerCount;
 uniform vec3 uLayerColor[16]; uniform vec3 uLayerStroke[16];
 uniform float uLayerOpacity[16]; uniform float uLayerFill[16];
+uniform float uLayerClipLand[16]; uniform float uLayerStrokeAlpha[16];
 varying vec3 vObj; varying vec3 vWorldN; varying vec3 vWorldPos;
 const float PI = 3.141592653589793;
 
@@ -217,9 +218,10 @@ void main() {
     float op = uLayerOpacity[i];
     float fill = smoothstep(0.5 - fw * 0.75, 0.5 + fw * 0.75, v);
     vec3 lc = uLayerColor[i] * (0.82 + 0.36 * reliefTerm * landA);
-    color = mix(color, lc, fill * uLayerFill[i] * op);
+    float fillMask = fill * mix(1.0, landA, uLayerClipLand[i]);
+    color = mix(color, lc, fillMask * uLayerFill[i] * op);
     float edge = 1.0 - smoothstep(0.7, 1.9, abs(v - 0.5) / fw);
-    color = mix(color, uLayerStroke[i], edge * op * 0.95);
+    color = mix(color, uLayerStroke[i], edge * op * uLayerStrokeAlpha[i]);
   }
 
   // Soft key light from the upper left and a thin rim toward the limb.
@@ -275,6 +277,7 @@ function revealOf(r: OverlayReveal, tl: GeoMapTimeline): number {
   switch (r.kind) {
     case "highlight": return tl.highlightReveal;
     case "faction": return tl.factionRevealAt(r.faction, r.order, r.total, r.spread);
+    case "region": return tl.regionRevealAt(r.index);
     case "territory": return tl.territoryRevealAt(r.index);
     case "zone": return tl.zoneRevealAt(r.index);
   }
@@ -339,6 +342,7 @@ export const Globe3D: React.FC<GeoMapProps> = ({ sceneId, spec: rawSpec, timing,
         uLayerCount: { value: 0 },
         uLayerColor: { value: vecs() }, uLayerStroke: { value: vecs() },
         uLayerOpacity: { value: [...zeros] }, uLayerFill: { value: [...zeros] },
+        uLayerClipLand: { value: [...zeros] }, uLayerStrokeAlpha: { value: [...zeros] },
       },
     });
   }, [base, patch, masks]);
@@ -386,7 +390,9 @@ export const Globe3D: React.FC<GeoMapProps> = ({ sceneId, spec: rawSpec, timing,
     (u.uLayerColor!.value as THREE.Vector3[])[i]!.copy(vec3(l.color));
     (u.uLayerStroke!.value as THREE.Vector3[])[i]!.copy(vec3(l.strokeColor));
     (u.uLayerOpacity!.value as number[])[i] = Math.max(0, Math.min(1, revealOf(l.reveal, timeline)));
-    (u.uLayerFill!.value as number[])[i] = FILL_ALPHA[l.reveal.kind];
+    (u.uLayerFill!.value as number[])[i] = l.clipLand ? 0.68 : FILL_ALPHA[l.reveal.kind];
+    (u.uLayerClipLand!.value as number[])[i] = l.clipLand ? 1 : 0;
+    (u.uLayerStrokeAlpha!.value as number[])[i] = l.strokeAlpha ?? 0.95;
   });
 
   // ---- screen-space overlays (same glyphs and collision rules as the SVG map) ----

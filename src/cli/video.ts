@@ -122,7 +122,11 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
     const channel = deps.channel();
     const styleBible = deps.styleBible ? deps.styleBible() : undefined;
-    const pronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
+    const channelPronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
+    const pronunciation =
+      channelPronunciation || script.pronunciation
+        ? { ...(channelPronunciation ?? {}), ...(script.pronunciation ?? {}) }
+        : undefined;
     const drawable = new Set<string>(DRAWABLE_POSES);
     for (const pose of new Set([...channel.narrator.poses, ...script.scenes.map(s => s.pose)]))
       if (!drawable.has(pose))

@@ -21,8 +21,13 @@ import { FOOTWEAR_ANKLE_OFFSET_X, footwearShaftRotZ, hasBootShaft, resolveFootwe
 import { resolveMonkeyHead16Way } from "../lib/monkeyFace";
 import { BOOT_SHAFT_TOP, buildLimbScale, makeBootShaftShape, makeBlinkArcShape, makeEarConchaShape, makeEarShape, makeEyelidCreaseShape, makeEyeScleraShape, makeFaceCoreShadowShape, makeFootwearShape, makeFrontNoseShapes, makeLowerLipShadowShape, makeOpenMouthContours, makePelvisBridgeShape, makeTaperedBrowShape, makeUpperLashArcShape, type EyeShapeKind, type NoseShapeKind } from "../lib/anatomyShapes";
 import { ribbonStripGeometry } from "./ribbonCache";
+import { armTattooCoverage } from "../lib/tattoos";
 import {
   DynamicAccessoriesLayer,
+  DynamicArmTattooLayer,
+  DynamicFaceTattooLayer,
+  DynamicNeckTattooLayer,
+  DynamicTorsoTattooLayer,
   FitContext,
   makeTorsoShape,
   DynamicBlindfoldLayer,
@@ -2943,7 +2948,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             wristJoin
           />
           <group position={[leftShoulderX, shoulderY, profile.leftArmZ + 0.006]} rotation={[0, 0, armLRot]}>
+            <DynamicArmTattooLayer tattoos={ap?.tattoos} side="left-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="upper" limbW={armDistalW} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-arm" z={0.004} />
+          </group>
+          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0), profile.leftArmZ + 0.006]} rotation={[0, 0, armLRot + elbowLRot]}>
+            <DynamicArmTattooLayer tattoos={ap?.tattoos} side="left-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="forearm" limbW={armDistalW} />
           </group>
           <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0.38), profile.leftArmZ + 0.01]} rotation={[0, 0, armLRot + elbowLRot]}>
             {hasLeftGrip ? (
@@ -3068,11 +3077,19 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             )}
             {ap?.upperClothing && <DynamicUpperClothingLayer upper={ap.upperClothing} torsoW={body.torsoW} view={clothingView} skin={skin} />}
             {ap?.outerwear && (
-              <group position={[0, pose.bodyLagY * 0.45, 0]} rotation={[0, 0, pose.headLagRot * 0.55 * flip]}>
-                <DynamicOuterwearLayer outerwear={ap.outerwear} torsoW={body.torsoW} view={profile.view} sway={sway * flip} />
+              <group
+                position={[0, pose.bodyLagY * 0.45, 0]}
+                rotation={[0, 0, pose.headLagRot * 0.55 * (!profile.isSide && !profile.isBack ? 1 : flip)]}
+                scale={[!profile.isSide && !profile.isBack ? flip * bodySX : 1, 1, 1]}
+              >
+                <DynamicOuterwearLayer outerwear={ap.outerwear} torsoW={body.torsoW} view={profile.view} sway={!profile.isSide && !profile.isBack ? sway : sway * flip} />
               </group>
             )}
-            {ap?.accessories && <DynamicAccessoriesLayer accessories={ap.accessories} torsoW={body.torsoW} view={profile.view} sway={sway * flip} />}
+            {ap?.accessories && (
+              <group scale={[!profile.isSide && !profile.isBack ? flip : 1, 1, 1]}>
+                <DynamicAccessoriesLayer accessories={ap.accessories} torsoW={body.torsoW} view={profile.view} sway={!profile.isSide && !profile.isBack ? sway : sway * flip} />
+              </group>
+            )}
               </group>
             )}
             {/* Back-of-garment upper clothing, outerwear & accessories when facing away from camera */}
@@ -3097,6 +3114,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             </FitContext.Provider>
             </group>
             <group scale={[bodySX, 1, 1]}>
+            <DynamicTorsoTattooLayer tattoos={ap?.tattoos} isBack={profile.isBack} torsoW={body.torsoW} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="torso" zLayer="behind" z={-0.055} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="back" z={profile.isBack ? 0.028 : -0.065} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="waist" zLayer="behind" z={profile.isBack ? 0.052 : -0.055} />
@@ -3121,6 +3139,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             </FitContext.Provider>
             {/* Neck + soft chin-cast shadow */}
             <Flat2DPart w={torsoVariant === "feminine" ? 0.2 : 0.23} h={0.24} r={0.07} color={skin} position={[profile.isSide ? -0.04 : 0, 0.56, 0.024]} />
+            {ap?.tattoos && (
+              <group position={[profile.isSide ? -0.04 : 0, 0.56, 0.0252]}>
+                <DynamicNeckTattooLayer tattoos={ap.tattoos} neckW={torsoVariant === "feminine" ? 0.2 : 0.23} isSide={profile.isSide} isBack={profile.isBack} />
+              </group>
+            )}
             <Flat2DPart w={torsoVariant === "feminine" ? 0.18 : 0.2} h={0.065} r={0.03} color={shadeHex(skin, 0.82)} outline={false} castShadow={false} position={[profile.isSide ? -0.03 : 0, 0.635, 0.026]} />
             </group>
           </group>
@@ -3143,7 +3166,11 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             wristJoin
           />
           <group position={[rightShoulderX, shoulderY, profile.rightArmZ + 0.007]} rotation={[0, 0, armRRot]}>
+            <DynamicArmTattooLayer tattoos={ap?.tattoos} side="right-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="upper" limbW={armDistalW} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-arm" z={0.004} />
+          </group>
+          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0), profile.rightArmZ + 0.007]} rotation={[0, 0, armRRot + elbowRRot]}>
+            <DynamicArmTattooLayer tattoos={ap?.tattoos} side="right-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="forearm" limbW={armDistalW} />
           </group>
           <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38), profile.rightArmZ + 0.015]} rotation={[0, 0, armRRot + elbowRRot]}>
             {hasRightGrip ? (
@@ -3353,13 +3380,15 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                         view={hp.isBack ? "back" : hp.isSide ? "right" : "front"}
                         threeQuarter={hp.isThreeQuarter}
                         absYawRad={absYawRad}
-                        sway={sway * flip}
+                        unflipX={!hp.isSide && !hp.isBack && flip === -1}
+                        sway={!hp.isSide && !hp.isBack ? sway : sway * flip}
                       />
                     )}
                     {ap.headwear && <DynamicHeadwearLayer headwear={ap.headwear} fallbackColor={outfit} view={hp.isBack ? "back" : hp.isSide ? "right" : "front"} />}
                   </group>
                 </group>
                 <group position={[0, 0.42, 0]} scale={[flip, 1, 1]}>
+                  <DynamicFaceTattooLayer tattoos={ap.tattoos} isBack={profile.isBack} />
                   <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="behind" z={-0.06} />
                   <DynamicCustomAccentsLayer accents={ap.customAccents} anchor="head" zLayer="front" z={0.052} />
                 </group>

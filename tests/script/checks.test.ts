@@ -890,3 +890,20 @@ test("sceneWarnings lets people stand on a pier deck", async () => {
   s.characters = [{ id: "on_pier", role: "citizen", x: 0, z: 0.3 }];
   expect(sceneWarnings(j).filter(m => /stands inside/.test(m))).toEqual([]);
 });
+
+test("checkScriptJson rejects unknown geoMap.regions and warns on rectangular territories", async () => {
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  delete s.scene3d;
+  s.geoMap = {
+    renderer: "globe3d",
+    projection: "globe",
+    to: { lat: 12, lon: 122, zoom: 6 },
+    regions: [{ country: "Philippines", name: "NotARealRegion", color: "#2A9D8F" }],
+    territories: [{ points: [[119, 4], [127, 4], [127, 10], [119, 10], [119, 4]], color: "#2A9D8F" }],
+  };
+  const errs = checkScriptJson(j, { channel, templates, scriptMd: approvedMd(), researchMd });
+  expect(errs.some((e: string) => /NotARealRegion/.test(e))).toBe(true);
+  const warns = sceneWarnings(j);
+  expect(warns.some((w: string) => /axis-aligned rectangle/.test(w))).toBe(true);
+});

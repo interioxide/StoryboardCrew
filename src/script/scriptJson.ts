@@ -204,6 +204,13 @@ export const CharacterCustomAccentSchema = z.object({
   }).optional(),
 });
 
+export const CharacterTattooSchema = z.object({
+  placement: z.enum(["neck", "left-arm", "right-arm", "both-arms", "chest", "face", "back"]),
+  style: z.enum(["blackwork", "tribal", "batok", "sleeve", "band", "minimal"]).default("blackwork"),
+  color: hexColor.default("#1C2228"),
+  opacity: z.number().min(0.2).max(1).default(0.84),
+});
+
 /**
  * Modular, dynamically parameterized character appearance.
  * When present on a character, these slots drive Character2D3D directly so any
@@ -303,6 +310,7 @@ export const CharacterAppearanceSchema = z.object({
     trimColor: hexColor.optional(),
   }).optional(),
   customAccents: z.array(CharacterCustomAccentSchema).max(12).optional(),
+  tattoos: z.array(CharacterTattooSchema).max(6).optional(),
 });
 
 export const MOTION_EASES = ["linear", "inCubic", "outCubic", "inOutCubic", "outBack", "outElastic", "smooth"] as const;
@@ -1412,6 +1420,15 @@ export const GeoMapTerritorySchema = z.object({
   atWord: z.number().int().min(0).optional(),
 });
 
+export const GeoMapRegionSchema = z.object({
+  country: z.string().min(1).max(60),
+  name: z.string().min(1).max(80),
+  color: hexColor,
+  borderColor: hexColor.optional(),
+  label: z.string().min(1).max(36).optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
 export const GeoMapYearTickerSchema = z.object({
   from: z.number().int(),
   to: z.number().int().optional(),
@@ -1454,6 +1471,7 @@ export const GeoMapSpecSchema = z.object({
   }),
   highlightCountries: z.array(z.string().min(1)).max(12).optional(),
   factions: z.array(GeoMapFactionSchema).max(6).optional(),
+  regions: z.array(GeoMapRegionSchema).max(8).optional(),
   territories: z.array(GeoMapTerritorySchema).max(6).optional(),
   pins: z.array(GeoMapPinSchema).max(6).optional(),
   zones: z.array(GeoMapZoneSchema).max(4).optional(),
@@ -1492,6 +1510,36 @@ export const GroupReactionSchema = z.object({
   expression: ActorExpressionSchema.optional(),
   fx: CharacterFxSchema.optional(),
   lookAt: LookAtSchema.optional(),
+});
+
+export const NumberTickerPositionSchema = z.enum(["upper-center", "top-left", "above-captions"]);
+export type NumberTickerPosition = z.infer<typeof NumberTickerPositionSchema>;
+
+export const NumberTickerSpecSchema = z.object({
+  /** Starting numeric value before the rolling count begins (default 0). */
+  from: z.number().finite().default(0),
+  /** Target numeric value displayed once the roll completes. */
+  value: z.number().finite(),
+  /** Fixed decimal places to render (defaults to 0 when both from & value are integers). */
+  decimals: z.number().int().min(0).max(4).optional(),
+  /** Static prefix rendered before the number (e.g. "₱", "$", "+"). */
+  prefix: z.string().max(12).optional(),
+  /** Static suffix rendered after the number (e.g. "%", " boto", "M"). */
+  suffix: z.string().max(16).optional(),
+  /** Optional compact uppercase eyebrow label above the rolling number. */
+  label: z.string().trim().max(36).optional(),
+  /** 0-based spoken word index (tags excluded) when the ticker appears and starts rolling. */
+  atWord: z.number().int().min(0).optional(),
+  /** Duration of the rolling animation in seconds (0.3–3.0, default 0.9). */
+  durationS: z.number().min(0.3).max(3.0).default(0.9),
+  /** Optional hold duration in seconds after appearing before fading out (omit to hold until scene end or next ticker at same position). */
+  holdS: z.number().min(0.4).max(15).optional(),
+  /** Safe-zone placement on screen. */
+  position: NumberTickerPositionSchema.default("upper-center"),
+  /** Optional hex fill color for the rolling digits (defaults to channel highlight color). */
+  color: hexColor.optional(),
+  /** Play a subtle "pop" SFX when the ticker enters (default true). */
+  sfx: z.boolean().optional(),
 });
 
 export const SceneSchema = z.object({
@@ -1547,6 +1595,8 @@ export const SceneSchema = z.object({
   revealAtWord: z.number().int().min(0).optional(),
   /** Up to 4 crowd-wide reactions (the room reacts together on a word). */
   groupReactions: z.array(GroupReactionSchema).max(4).optional(),
+  /** Optional NumberFlow-style rolling-digit numeric tickers triggered on spoken words. */
+  numberTickers: z.array(NumberTickerSpecSchema).max(4).optional(),
 });
 
 export type VideoFormat = "short-9x16" | "landscape-16x9";
@@ -1574,6 +1624,8 @@ export const ScriptJsonSchema = z.object({
   ending: z.enum(["outro", "payoff"]).optional(),
   /** Per-video override of channel.json `sourceCredit.enabled`: true shows on-screen "Source: ..." badges on data scenes (hidden by default). */
   showSourceCredit: z.boolean().optional(),
+  /** Per-video TTS pronunciation overrides (term -> spoken form) merged over the channel's pronunciation.yaml; captions keep the original narration spelling. */
+  pronunciation: z.record(z.string().min(1), z.string().min(1)).optional(),
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),
@@ -1627,4 +1679,5 @@ export type CrowdBehavior = (typeof CROWD_BEHAVIORS)[number];
 export type CrowdPropKind = (typeof CROWD_PROPS)[number];
 export type CrowdSpec = z.infer<typeof CrowdSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
+export type NumberTickerSpec = z.infer<typeof NumberTickerSpecSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;

@@ -3,6 +3,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSyn
 import { join, dirname } from "node:path";
 import { main, type VideoDeps } from "../../src/cli/video.js";
 import { loadChannel } from "../../src/config/channel.js";
+import { loadStyleBible } from "../../src/config/styleBible.js";
 import { validateScriptJsonFile } from "../../src/cli/validate.js";
 import { TtsUnavailableError, type Synthesizer } from "../../src/tts/synthesize.js";
 import type { Run } from "../../src/render/ffmpeg.js";
@@ -275,4 +276,34 @@ test("9:16 render keeps the vertical thumbnail and 720/1080 draft scale", async 
   expect(await main([fixture(), "--draft"], c.t.d)).toBe(0);
   expect(c.seen[0]!.thumbnailId).toBe("Thumbnail");
   expect(c.seen[0]!.scale).toBeCloseTo(720 / 1080);
+});
+
+test("per-video script.json pronunciation overrides TTS text while keeping caption spelling", async () => {
+  const spoken: string[] = [];
+  const synth: Synthesizer = {
+    async toWav(text, p) {
+      spoken.push(text);
+      mkdirSync(dirname(p), { recursive: true });
+      writeFileSync(p, "stub");
+    },
+  };
+  const p = fixture();
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.pronunciation = { Baste: "Bas-te", shared: "video-override" };
+  j.scenes[0].narration = "Si Mayor Baste at shared.";
+  writeFileSync(p, JSON.stringify(j, null, 2));
+
+  const t = deps({
+    validate: () => [],
+    synth: () => synth,
+    styleBible: () => loadStyleBible("channels/wizzy-en/style_bible.yaml"),
+    channelInfo: channelInfo({ pronunciation: { shared: "channel-default", other: "kept" } }),
+  });
+  expect(await main([p], t.d)).toBe(0);
+  expect(spoken[0]).toBe("Si Mayor Bas-te at video-override.");
+  const plan = JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8"));
+  const captionText = plan.scenes[0].pages
+    .flatMap((pg: { words: { text: string }[] }) => pg.words.map(w => w.text))
+    .join(" ");
+  expect(captionText).toBe("Si Mayor Baste at shared.");
 });

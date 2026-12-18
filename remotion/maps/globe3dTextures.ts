@@ -14,6 +14,7 @@
 import { geoCircle } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
+import { geoRegionAreaHint, resolveGeoRegionPolygons } from "../lib/geoRegions.ts";
 import land50 from "world-atlas/land-50m.json" with { type: "json" };
 import land10 from "world-atlas/land-10m.json" with { type: "json" };
 import countries50 from "world-atlas/countries-50m.json" with { type: "json" };
@@ -395,6 +396,7 @@ export function getGlobePatchBake(spec: GeoMapSpec, viewport: MapViewport): Glob
 export type OverlayReveal =
   | { kind: "highlight" }
   | { kind: "faction"; faction: number; order: number; total: number; spread: "simultaneous" | "sequential" }
+  | { kind: "region"; index: number }
   | { kind: "territory"; index: number }
   | { kind: "zone"; index: number };
 
@@ -405,9 +407,13 @@ export type OverlayLayer = {
   /** Border ink colour drawn along the mask edge. */
   strokeColor: string;
   reveal: OverlayReveal;
+  /** When true, clips the overlay fill strictly to real land coastlines (zero ocean bleed). */
+  clipLand?: boolean;
+  /** Alpha multiplier for the border stroke (0 = borderless). */
+  strokeAlpha?: number;
 };
 
-type LayerDraft = { color: string; strokeColor: string; reveal: OverlayReveal; polygons: Polygon[] };
+type LayerDraft = { color: string; strokeColor: string; reveal: OverlayReveal; polygons: Polygon[]; clipLand?: boolean; strokeAlpha?: number };
 
 /** A geodesic circle of `radiusKm` around (lon, lat), as a ring. */
 export function zoneRing(lon: number, lat: number, radiusKm: number): Ring {
@@ -451,8 +457,36 @@ export function planOverlayLayers(spec: GeoMapSpec, theme: GeoMapThemePalette, s
       return ra.faction - rb.faction || ra.order - rb.order;
     });
     layers.push(...ordered);
+    const regionDrafts = (spec.regions ?? [])
+      .map((r, index) => {
+        const polygons = resolveGeoRegionPolygons(r.country, r.name);
+        if (!polygons || polygons.length === 0) return null;
+        const borderless = !r.borderColor;
+        return {
+          area: geoRegionAreaHint(polygons),
+          draft: {
+            color: r.color,
+            strokeColor: r.borderColor ?? r.color,
+            reveal: { kind: "region", index } as OverlayReveal,
+            polygons,
+            clipLand: false,
+            strokeAlpha: borderless ? 0 : 0.95,
+          },
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .sort((a, b) => b.area - a.area);
+    for (const rd of regionDrafts) layers.push(rd.draft);
     (spec.territories ?? []).forEach((t, index) => {
-      layers.push({ color: t.color, strokeColor: t.borderColor ?? theme.highlightStroke, reveal: { kind: "territory", index }, polygons: [[t.points.map(p => [p[0], p[1]] as [number, number])]] });
+      const borderless = !t.borderColor;
+      layers.push({
+        color: t.color,
+        strokeColor: t.borderColor ?? t.color,
+        reveal: { kind: "territory", index },
+        polygons: [[t.points.map(p => [p[0], p[1]] as [number, number])]],
+        clipLand: borderless,
+        strokeAlpha: borderless ? 0 : 0.95,
+      });
     });
     (spec.zones ?? []).forEach((z, index) => {
       const color = z.color ?? theme.zoneDefault;
@@ -491,7 +525,14 @@ export function bakeOverlayMasks(spec: GeoMapSpec, theme: GeoMapThemePalette, fr
     const t = channel >> 2;
     if (!textures[t]) textures[t] = new Uint8Array(frame.width * frame.height * 4);
     fillPolygons(textures[t]!, frame, d.polygons, channel & 3, 4);
-    layers.push({ channel, color: d.color, strokeColor: d.strokeColor, reveal: d.reveal });
+    layers.push({
+      channel,
+      color: d.color,
+      strokeColor: d.strokeColor,
+      reveal: d.reveal,
+      ...(d.clipLand ? { clipLand: true } : {}),
+      ...(d.strokeAlpha !== undefined ? { strokeAlpha: d.strokeAlpha } : {}),
+    });
   });
   return { ...frame, layers, textures };
 }
@@ -500,7 +541,7 @@ const maskCache = new Map<string, OverlayMaskBake>();
 
 /** Cached overlay masks for the whole world (2048 wide) and, when the scene has a regional patch, over the patch too. */
 export function getOverlayMasks(spec: GeoMapSpec, theme: GeoMapThemePalette, viewport: MapViewport): { world: OverlayMaskBake; patch: OverlayMaskBake | null } {
-  const sig = JSON.stringify([spec.highlightCountries, spec.factions, spec.territories, spec.zones, theme.highlight, theme.highlightStroke, theme.zoneDefault]);
+  const sig = JSON.stringify([spec.highlightCountries, spec.factions, spec.regions, spec.territories, spec.zones, theme.highlight, theme.highlightStroke, theme.zoneDefault]);
   const worldKey = `world|${sig}`;
   let world = maskCache.get(worldKey);
   if (!world) {

@@ -1,6 +1,7 @@
 import { geoArea, geoDistance, geoInterpolate } from "d3-geo";
 import type { GeoMapRouteMarker, GeoMapSpec, GeoMapYearTickerSpec } from "../../src/script/scriptJson.js";
 import { routeShipOverOcean } from "./geoMaritime.ts";
+import { resolveGeoRegionPolygons } from "./geoRegions.ts";
 
 /** Scene-local start frames resolved in `src/render/plan.ts` from optional `atWord` triggers (`null` = use default timeline). */
 export type PlannedGeoMapTiming = {
@@ -8,6 +9,7 @@ export type PlannedGeoMapTiming = {
   zones: (number | null)[];
   routes: (number | null)[];
   factions: (number | null)[];
+  regions?: (number | null)[];
   territories: (number | null)[];
 };
 
@@ -348,6 +350,18 @@ export function resolveMapDestination(
         const next = rt.waypoints[k + 1]!;
         const [midLon, midLat] = geoInterpolate(wp, next)(0.5);
         fitPoints.push({ lon: midLon, lat: midLat });
+      }
+    }
+  }
+  if (fitPoints.length < 2 && spec.regions?.length) {
+    for (const r of spec.regions) {
+      const polys = resolveGeoRegionPolygons(r.country, r.name);
+      if (polys) {
+        for (const poly of polys) {
+          for (const ring of poly) {
+            for (const [rLon, rLat] of ring) fitPoints.push({ lon: rLon, lat: rLat });
+          }
+        }
       }
     }
   }
@@ -703,6 +717,8 @@ export type GeoMapTimeline = {
     orderTotal?: number,
     spread?: "simultaneous" | "sequential",
   ) => number;
+  /** 0..1 reveal for verified sub-national region `idx` */
+  regionRevealAt: (idx: number) => number;
   /** 0..1 reveal for custom territory polygon `idx` */
   territoryRevealAt: (idx: number) => number;
 };
@@ -728,6 +744,7 @@ export function evaluateGeoMapTimeline(
       routeLabelProgressAt: () => 1,
       zoneRevealAt: () => 1,
       factionRevealAt: () => 1,
+      regionRevealAt: () => 1,
       territoryRevealAt: () => 1,
     };
   }
@@ -794,6 +811,15 @@ export function evaluateGeoMapTimeline(
     return defaultHighlightReveal;
   };
 
+  const regionRevealAt = (idx: number): number => {
+    const planned = timing?.regions?.[idx];
+    if (planned !== undefined && planned !== null) {
+      if (currentFrame <= planned) return 0;
+      return easeOutCubic((currentFrame - planned) / factionSpanFrames);
+    }
+    return defaultHighlightReveal;
+  };
+
   const territoryRevealAt = (idx: number): number => {
     const planned = timing?.territories[idx];
     if (planned !== undefined && planned !== null) {
@@ -823,6 +849,7 @@ export function evaluateGeoMapTimeline(
     routeLabelProgressAt,
     zoneRevealAt,
     factionRevealAt,
+    regionRevealAt,
     territoryRevealAt,
   };
 }

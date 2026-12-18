@@ -16,7 +16,7 @@ import { layoutFor } from "./layout.js";
 import { paginate } from "./captions.js";
 import { creditFor, showsData } from "./sources.js";
 import { NarrationTooLongError } from "./errors.js";
-import type { OutroStyle, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
+import type { OutroStyle, PlannedNumberTicker, RenderPlan, Role, SceneAudio, ScenePlan, StudioSfxName } from "./types.js";
 
 const FULL: Record<Role, number> = { hook: 0.15, body: 0.25, shoutout: 0.35, outro: 0.8 };
 const FLOOR: Record<Role, number> = { hook: 0.08, body: 0.08, shoutout: 0.15, outro: 0.3 };
@@ -392,6 +392,7 @@ export function buildPlan(
           zones: (s.geoMap.zones ?? []).map(z => optWordFrame(z.atWord)),
           routes: normalizeGeoRoutes(s.geoMap).map(r => optWordFrame(r.atWord)),
           factions: (s.geoMap.factions ?? []).map(f => optWordFrame(f.atWord)),
+          ...(s.geoMap.regions?.length ? { regions: s.geoMap.regions.map(r => optWordFrame(r.atWord)) } : {}),
           territories: (s.geoMap.territories ?? []).map(t => optWordFrame(t.atWord)),
         }
       : undefined;
@@ -402,6 +403,7 @@ export function buildPlan(
         ...geoMapTiming.zones,
         ...geoMapTiming.routes,
         ...geoMapTiming.factions,
+        ...(geoMapTiming.regions ?? []),
         ...geoMapTiming.territories,
       ].some(f => f !== null);
     const plan: ScenePlan = {
@@ -427,6 +429,36 @@ export function buildPlan(
       ...(s.crt !== undefined ? { crt: s.crt } : {}),
       ...(s.rehook ? { rehook: true } : {}),
       ...(s.onScreen?.length ? { onScreen: s.onScreen.map(o => ({ kind: o.kind, text: o.text, frame: wordFrame(a.words, o.atWord, durationFrames) })) } : {}),
+      ...(s.numberTickers?.length
+        ? {
+            numberTickers: (() => {
+              const planned: PlannedNumberTicker[] = s.numberTickers.map(t => {
+                const startFrame = wordFrame(a.words, t.atWord, durationFrames);
+                const durationFramesTicker = Math.max(1, Math.round(t.durationS * FORMAT.fps));
+                const holdFrames = t.holdS !== undefined ? Math.max(1, Math.round(t.holdS * FORMAT.fps)) : undefined;
+                return {
+                  ...t,
+                  startFrame,
+                  durationFrames: durationFramesTicker,
+                  ...(holdFrames !== undefined ? { holdFrames } : {}),
+                };
+              });
+              // Hand off cleanly when a later ticker in the same scene shares the same position.
+              for (let ti = 0; ti < planned.length; ti++) {
+                const cur = planned[ti]!;
+                for (let tj = ti + 1; tj < planned.length; tj++) {
+                  const nxt = planned[tj]!;
+                  if (nxt.position === cur.position && nxt.startFrame > cur.startFrame) {
+                    const holdEnd = cur.holdFrames !== undefined ? cur.startFrame + cur.holdFrames : nxt.startFrame;
+                    cur.endFrame = Math.min(holdEnd, nxt.startFrame);
+                    break;
+                  }
+                }
+              }
+              return planned;
+            })(),
+          }
+        : {}),
       ...(s.cta ? { cta: s.cta } : {}),
       ...(s.chapter ? { chapter: s.chapter } : {}),
       ...sceneCredit(s, sourceCredit),
@@ -523,6 +555,11 @@ export function buildPlan(
     }
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
     (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));
+    for (const nt of plan.numberTickers ?? []) {
+      if (nt.sfx === false) continue;
+      const f = Math.max(0, start + nt.startFrame - sfxLead);
+      if (!sfx.some(x => Math.abs(x.frame - f) <= 5)) sfx.push({ name: "pop", frame: f });
+    }
     for (const c of parsedTags.cues) {
       if (c.kind === "audio" && (c.value === "sting" || c.value === "riser" || c.value === "record_scratch")) {
         const w = a.words[Math.min(c.wordIndex, Math.max(0, a.words.length - 1))];

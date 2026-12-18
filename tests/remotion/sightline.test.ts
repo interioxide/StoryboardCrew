@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   findCharacterSightlineBlockers,
+  findFocusSightlineBlockers,
   hiddenOccludingDressingIndices,
   hiddenOccludingPropIndices,
   rayHitsAabb,
@@ -73,5 +74,23 @@ describe("sightline character occlusion protection", () => {
   it("checks 3D segment AABB bounds accurately", () => {
     expect(rayHitsAabb([0, 1.5, 5], [0, 1.25, -1], [-0.5, 0, 1], [0.5, 2.0, 2])).toBe(true);
     expect(rayHitsAabb([0, 1.5, 5], [0, 1.25, -1], [2.0, 0, 1], [3.0, 2.0, 2])).toBe(false);
+  });
+
+  it("detects when a non-focused setPiece encloses or blocks a focusDressing showcase camera", () => {
+    const blockers = findFocusSightlineBlockers(
+      {
+        setPieces: [
+          {
+            name: "defense-table-empty",
+            pos: [0.9, 0, 1.2],
+            parts: [{ shape: "box", size: [1.3, 0.78, 0.75], pos: [0, 0.39, 0], color: "#5A3D2B" }],
+          },
+        ],
+      },
+      [{ pos: [0.9, 0.7, 1.25], target: [0.9, 0.5, 2.0] }],
+      undefined,
+      5,
+    );
+    expect(blockers).toEqual(['setPiece "defense-table-empty"']);
   });
 });

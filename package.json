@@ -23,6 +23,7 @@
     "qa": "tsx src/cli/qa.ts",
     "fetch-refs": "tsx src/cli/fetch-refs.ts",
     "fetch-models": "tsx src/cli/fetch-models.ts",
+    "fetch-map-data": "tsx src/cli/fetch-map-data.ts",
     "sync-agents": "tsx src/cli/sync-agents.ts",
     "openspec": "OPENSPEC_TELEMETRY=0 openspec"
   },

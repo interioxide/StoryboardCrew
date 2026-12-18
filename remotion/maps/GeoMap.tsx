@@ -3,6 +3,7 @@ import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from "remotion"
 import { geoArea, geoCircle, geoEquirectangular, geoGraticule10, geoMercator, geoOrthographic, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
+import { geoRegionAreaHint, resolveGeoRegionPolygons } from "../lib/geoRegions";
 import countriesTopo50m from "world-atlas/countries-50m.json";
 import countriesTopo10m from "world-atlas/countries-10m.json";
 import type { GeoMapRouteMarker, GeoMapSpec } from "../../src/script/scriptJson.js";
@@ -357,6 +358,28 @@ export const GeoMap: React.FC<GeoMapProps> = ({
       }).filter((r): r is NonNullable<typeof r> => r !== null)
     : [];
 
+  // Project verified sub-national regions (sorted largest-first so smaller regions render on top)
+  const projectedRegions = (spec.regions ?? [])
+    .map((reg, idx) => {
+      const reveal = timeline.regionRevealAt(idx);
+      if (reveal <= 0.01) return null;
+      const polys = resolveGeoRegionPolygons(reg.country, reg.name);
+      if (!polys || polys.length === 0) return null;
+      const multiFeature: GeoJSON.Feature<GeoJSON.MultiPolygon> = {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "MultiPolygon",
+          coordinates: polys.map(poly => poly.map(ring => normalizeGeoPolygonRing(ring))),
+        },
+      };
+      const d = pathGen(multiFeature);
+      if (!d) return null;
+      return { idx, reg, d, reveal, area: geoRegionAreaHint(polys) };
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null)
+    .sort((a, b) => b.area - a.area);
+
   // Project custom historical/regional territory polygons
   const projectedTerritories = (spec.territories ?? [])
     .map((terr, idx) => {
@@ -639,6 +662,24 @@ export const GeoMap: React.FC<GeoMapProps> = ({
               >
                 {o.name}
               </text>
+            ))}
+          </g>
+        )}
+
+        {/* Verified sub-national regions */}
+        {projectedRegions.length > 0 && (
+          <g>
+            {projectedRegions.map(r => (
+              <path
+                key={`reg-${r.idx}`}
+                d={r.d}
+                opacity={r.reveal}
+                fill={r.reg.color}
+                fillOpacity={0.62}
+                stroke={r.reg.borderColor ?? "none"}
+                strokeWidth={r.reg.borderColor ? 2.5 : 0}
+                strokeLinejoin="round"
+              />
             ))}
           </g>
         )}

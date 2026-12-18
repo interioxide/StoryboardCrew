@@ -103,8 +103,9 @@ export const BACK_THREE_QUARTER_HAIR_OUTLINES = {
  * - `"hide"`: omit short/medium far-side temple sideburns in three-quarter view so hair never dangles across the far eye.
  */
 const LONG_HANGING_HAIR = new Set(["long", "long-layered", "half-up", "wavy", "bob", "side-swept"]);
-export function farSideHairPlacement(style: string, threeQuarter: boolean): "front" | "behind" | "hide" {
+export function farSideHairPlacement(style: string, threeQuarter: boolean, absYawRad?: number): "front" | "behind" | "hide" {
   if (!threeQuarter) return "front";
+  if (absYawRad !== undefined && absYawRad < 0.65) return "front";
   return LONG_HANGING_HAIR.has(style) ? "behind" : "hide";
 }
 

@@ -5,6 +5,7 @@ import {
   HEAD_OUTLINES,
   SIDE_FACE,
   edgesAt,
+  farSideHairPlacement,
 } from "../../remotion/lib/profileShapes.js";
 
 describe("anatomical 2D character face shapes and organic hair outlines", () => {
@@ -40,5 +41,13 @@ describe("anatomical 2D character face shapes and organic hair outlines", () => 
       expect(Math.min(...xs), name).toBeLessThan(-0.4);
       expect(Math.max(...xs), name).toBeGreaterThan(0.4);
     }
+  });
+
+  test("farSideHairPlacement keeps side hair locks stable during gentle front-3/4 camera orbits", () => {
+    expect(farSideHairPlacement("bun", true, 0.25)).toBe("front");
+    expect(farSideHairPlacement("ponytail", true, 0.5)).toBe("front");
+    expect(farSideHairPlacement("bun", true, 0.85)).toBe("hide");
+    expect(farSideHairPlacement("long", true, 0.85)).toBe("behind");
+    expect(farSideHairPlacement("bun", true)).toBe("hide");
   });
 });
