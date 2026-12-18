@@ -137,6 +137,7 @@ Objects that only existed in some eras also need a rule in `src/script/era.ts`.
 | A colour, speed, size or volume | `channels/<id>/style_bible.yaml` |
 | A new style setting | `src/config/styleBibleTypes.ts`, its fallback in `remotion/lib/styleBible.ts`, then each channel's `style_bible.yaml` |
 | A template | `config/templates.json`, `remotion/templates/index.ts`, `src/render/templateProps.ts` |
+| An infographic template or its motion | `config/templates.json` (`category: "infographic"`), `remotion/infographics/` (kit: `stage.tsx` frame and backdrop, `motion.ts`, `layout.ts` safe region and drift, `scale.ts` d3 axes, `draw.tsx` path draw/morph, `icons.tsx` + `config/infographic-icons.json`, pure `templateMath.ts`), `remotion/lib/infographicTimeline.ts` (element slots; resolved per scene in `src/render/plan.ts` as `infographicTiming`), `remotion/lib/templateGate.ts` (when a template draws: infographics always, others by overlay mode and presentation), `src/script/infographicChecks.ts`, `remotion/infographicGallery.ts`, style bible `infographics`; check speed with `npm run bench:infographics` |
 | A sound effect | `src/render/sfx.ts` and `src/render/types.ts` |
 | A voice engine | `src/tts/synthesize.ts` and `src/config/channel.ts` |
 | What an AI role does | `.claude/agents/<role>.md`, then `npm run sync-agents` |

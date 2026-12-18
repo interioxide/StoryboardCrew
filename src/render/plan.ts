@@ -5,9 +5,11 @@ import { cameraStyleOf } from "../../remotion/lib/sceneCamera.js";
 import { carryOverCharacters, expandGroupReactions } from "../script/carryOver.js";
 import type { Style } from "../config/style.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
+import { framesAtFps } from "../config/styleBible.js";
 import { rateLimitCameraEvents } from "../../remotion/lib/camera.js";
 import { parseCashAmountFromText } from "../../remotion/lib/cashStack.js";
 import { docTimeline } from "../../remotion/lib/docReveal.js";
+import { INFOGRAPHIC_TEMPLATES, resolveInfographicTiming } from "../../remotion/lib/infographicTimeline.js";
 import { evaluateGeoMapTimeline, normalizeGeoRoutes, type PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
 import { sfxForCameraMove } from "./sfx.js";
 import { injectAutoObjectZoom } from "./autoObjectZoom.js";
@@ -462,6 +464,23 @@ export function buildPlan(
       ...(s.cta ? { cta: s.cta } : {}),
       ...(s.chapter ? { chapter: s.chapter } : {}),
       ...sceneCredit(s, sourceCredit),
+      ...(INFOGRAPHIC_TEMPLATES.has(s.template) && styleBible
+        ? {
+            infographicTiming: resolveInfographicTiming({
+              template: s.template,
+              props: s.templateProps,
+              revealFrame: s.role === "hook" || i === 0 ? 0 : reveals[0] ?? 0,
+              audioFrames,
+              durationFrames,
+              wordFrame: w => (a.words.length ? wordFrame(a.words, w, durationFrames) : null),
+              staggerFrames: framesAtFps(styleBible.infographics.stagger_frames, FORMAT.fps, styleBible.canvas.fps),
+              enterFrames: framesAtFps(styleBible.infographics.enter_frames, FORMAT.fps, styleBible.canvas.fps),
+              countUpFrames: framesAtFps(styleBible.infographics.count_up_frames, FORMAT.fps, styleBible.canvas.fps),
+              exitFrames: styleBible.infographics.exit_frames > 0 ? framesAtFps(styleBible.infographics.exit_frames, FORMAT.fps, styleBible.canvas.fps) : 0,
+              nextJoined: Boolean(script.scenes[i + 1]?.continuesShot),
+            }),
+          }
+        : {}),
     };
     const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
     if (plan.continuesShot) {

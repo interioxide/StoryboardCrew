@@ -248,3 +248,24 @@ test("resolveShotTimes resolves atWord inside setPieces part animate and evaluat
   expect(after.offset[1]).toBeGreaterThan(0.45);
   expect(after.offset[2]).toBeLessThan(-0.95);
 });
+
+test("plan: infographic element timing", async () => {
+  const { loadStyleBible } = await import("../../src/config/styleBible.js");
+  const bible = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
+  const script = fixtureScript();
+  const i = script.scenes.findIndex(s => s.role === "body");
+  script.scenes[i] = {
+    ...script.scenes[i]!,
+    template: "data-chart",
+    templateProps: { title: "t", chartType: "bar", labels: ["A", "B", "C"], series: [{ name: "x", values: [1, 2, 3] }], labelAtWords: [0, 1, 2] },
+  };
+  const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, {}, null, bible);
+  const s = p.scenes[i]!;
+  const t = s.infographicTiming!;
+  const word2 = Math.round((s.words[2]!.startMs / 1000) * 30);
+  expect(t.elements["item:2"]).toBe(Math.max(t.reveal, word2));
+  expect(Object.values(t.elements).every(f => f >= t.reveal)).toBe(true);
+  expect(t.exitStart).toBe(s.durationFrames - bible.infographics.exit_frames);
+  // Scenes without an infographic template get no timing.
+  expect(p.scenes.find(x => x.role === "outro")?.infographicTiming).toBeUndefined();
+});

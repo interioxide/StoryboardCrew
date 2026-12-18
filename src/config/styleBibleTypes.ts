@@ -25,6 +25,51 @@ const landscapeOverride = z.object({
   hook_max_seconds: z.number().positive(),
 }).partial();
 
+const springPreset = z.object({
+  damping: z.number().positive(),
+  stiffness: z.number().positive(),
+  mass: z.number().positive(),
+});
+
+/** Infographic templates: colors, depth stage and motion timing (frames at canvas.fps). */
+export const InfographicsSchema = z.object({
+  /** Series / category colors, in order (3–6). */
+  series_palette: z.array(nonPureHex).min(3).max(6),
+  /** Good / growth color (gauges, highlights, filled pictograms). */
+  positive: nonPureHex,
+  /** Bad / decline color (myths, negative bands). */
+  negative: nonPureHex,
+  card: z.object({
+    fill: nonPureHex,
+    ink: nonPureHex,
+    /** Muted text, gridlines and empty pictogram cells. */
+    muted: nonPureHex,
+    radius: z.number().min(0).max(80),
+  }),
+  /** Stage background gradient, top to bottom. */
+  backdrop: z.tuple([nonPureHex, nonPureHex]),
+  /** Parallax / depth strength (0 = flat, 1 = full). */
+  depth: z.number().min(0).max(1),
+  /** Slow stage camera drift, % of frame size per second (never-still frame). */
+  drift_pct_per_s: z.number().min(0).max(10),
+  /** Frames between staggered element entrances. */
+  stagger_frames: z.number().int().min(1).max(30),
+  /** Frames an element entrance takes. */
+  enter_frames: z.number().int().min(4).max(45),
+  /** Frames a number counts up over. */
+  count_up_frames: z.number().int().min(6).max(90),
+  /** Frames of the exit before the scene's last frame (0 = no exit). */
+  exit_frames: z.number().int().min(0).max(30),
+  spring: z.object({ enter: springPreset, pop: springPreset }),
+  /** Diagonal light sweep across a card on its reveal. */
+  sweep: z.boolean(),
+  /** Soft noise mid layer on the stage. */
+  mid_layer: z.boolean(),
+  /** Smallest pictogram icon size in px (9:16) before validation warns. */
+  min_icon_px: z.number().int().min(8).max(80),
+});
+export type InfographicsStyle = z.infer<typeof InfographicsSchema>;
+
 /** Older style bibles wrote animation timing at 24 fps under `timing_frames_at_24fps`; read them as `timing_frames` (canvas.fps 24). */
 function legacyTiming(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -289,6 +334,8 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     audio_bitrate_kbps: 192,
     platforms: {},
   }),
+  /** Infographic scene templates (charts, stats, pictograms, flows): palette, depth stage and motion timing. */
+  infographics: InfographicsSchema,
   formats: z.object({ "landscape-16x9": landscapeOverride.optional() }).optional(),
   accessibility: z.object({
     max_flashes_per_second: z.number().positive(),

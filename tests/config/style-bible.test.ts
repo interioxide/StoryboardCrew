@@ -74,3 +74,14 @@ test("3D diorama render_flags default cleanly when omitted and reject invalid en
   writeFileSync(badOutlinesPath, JSON.stringify({ ...raw, render_flags: { ...raw.render_flags, ink_outlines: "heavy" } }));
   expect(() => loadStyleBible(badOutlinesPath, true)).toThrow(/ink_outlines/i);
 });
+
+test("infographics section is required and read from the channel style bible", () => {
+  const b = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
+  expect(b.infographics.series_palette.length).toBeGreaterThanOrEqual(3);
+  expect(b.infographics.depth).toBeGreaterThanOrEqual(0);
+  const dir = mkdtempSync(join(tmpdir(), "sb-"));
+  const p = join(dir, "no-infographics.yaml");
+  const { infographics: _omit, ...rest } = b;
+  writeFileSync(p, JSON.stringify(rest));
+  expect(() => loadStyleBible(p, true)).toThrow(/infographics/);
+});

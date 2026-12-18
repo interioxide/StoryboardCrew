@@ -1,105 +1,113 @@
+/**
+ * comparison-split and then-vs-now: two cinematic cards (stacked in 9:16, side by side in 16:9). Each side lands
+ * on its word; the VS / arrow badge pops between them. then-vs-now fades the past to sepia and wipes the present in.
+ */
 import React from "react";
-import type { Region } from "../../src/render/types.js";
-import { abs, Card, Content, FitText, frameOf, hasVisual, INK, Pop, str, type TemplateProps } from "./common";
+import { enterProgress, springIn } from "../infographics/motion";
+import { InfographicFrame, Sweep, depthShadow, type InfographicCtx } from "../infographics/stage";
+import { fitFont, seriesColor } from "../infographics/ui";
 import { FONT } from "../theme";
+import { str, type TemplateProps } from "./common";
 
-/** 16:9: the two sides fill the left and right halves, with a vertical divider line and the badge between them. */
-const WideSplit: React.FC<{
-  at: number; left: Region; right: Region; divider: Region; visual: boolean; s: number;
-  texts: [string, string]; tags?: [string, string]; badgeText: string;
-}> = ({ at, left, right, divider, visual, s, texts, tags, badgeText }) => {
-  const side = (r: Region, text: string, tag: string | undefined, delay: number, tilt: string) => {
-    const w = Math.round(r.width * (visual ? 0.8 : 0.86));
-    return (
-      <div style={{ ...abs(r), display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Pop at={at + delay} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: (visual ? 8 : 18) * s }}>
-          {tag && <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: (visual ? 34 : 60) * s, color: visual ? "#FFF" : INK, WebkitTextStroke: visual ? `${8 * s}px ${INK}` : undefined, paintOrder: "stroke fill", letterSpacing: 4 * s }}>{tag}</div>}
-          {visual ? (
-            <div style={{ width: w, boxSizing: "border-box", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 28 * s, border: `${6 * s}px solid ${INK}`, boxShadow: `0 ${8 * s}px 0 ${INK}`, padding: `${16 * s}px ${20 * s}px` }}>
-              <FitText text={text} width={w - 64 * s} max={52 * s} min={26 * s} lines={2} />
-            </div>
-          ) : (
-            <Card style={{ width: w, height: Math.round(r.height * 0.66), rotate: tilt, padding: `${30 * s}px ${26 * s}px`, boxSizing: "border-box" }}>
-              <FitText text={text} width={w - 110 * s} max={96 * s} min={40 * s} lines={4} />
-            </Card>
-          )}
-        </Pop>
-      </div>
-    );
-  };
-  const badge = (visual ? 100 : 150) * s;
+type Look = "versus" | "then-now";
+
+export const SideCard: React.FC<{
+  ctx: InfographicCtx; text: string; tag?: string; color: string; at: number; from: "left" | "right" | "top" | "bottom";
+  box: { x: number; y: number; w: number; h: number }; wipe?: boolean; sepia?: number; strike?: number; children?: React.ReactNode;
+}> = ({ ctx, text, tag, color, at, from, box, wipe, sepia = 0, strike = 0, children }) => {
+  const { ig, s, frame, fps } = ctx;
+  const sp = springIn(frame, at, fps, ig.spring.enter);
+  if (sp <= 0) return null;
+  const dx = from === "left" ? -1 : from === "right" ? 1 : 0;
+  const dy = from === "top" ? -1 : from === "bottom" ? 1 : 0;
+  const wp = wipe ? enterProgress(frame, at, ig.enter_frames + 4) : 1;
+  const fs = fitFont(text, (box.w - 60 * s) * 1.9, 64 * s, 30 * s);
   return (
-    <>
-      {side(left, texts[0], tags?.[0], 0, "-2deg")}
-      {side(right, texts[1], tags?.[1], visual ? 8 : 10, "2deg")}
-      <div style={{ ...abs(divider), display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Pop at={at + (visual ? 4 : 6)} style={{ position: "absolute", top: divider.height * 0.08, bottom: divider.height * 0.08, width: (visual ? 6 : 10) * s, borderRadius: 5 * s, backgroundColor: INK, boxShadow: `0 0 0 ${3 * s}px #FFF` }}>{null}</Pop>
-        <Pop at={at + (visual ? 12 : 18)}>
-          <div style={{ width: badge, height: badge, borderRadius: "50%", backgroundColor: INK, color: "#FFF", border: `${5 * s}px solid #FFF`, fontFamily: FONT, fontWeight: 900, fontSize: badge * 0.42, display: "flex", alignItems: "center", justifyContent: "center" }}>{badgeText}</div>
-        </Pop>
-      </div>
-    </>
-  );
-};
-
-/** Two cards side by side with a divider badge (VS for head-to-head comparisons, → for then-vs-now). */
-export const Split: React.FC<TemplateProps & { tags?: [string, string]; badgeText?: string }> = ({
-  scene, plan, tags, badgeText = "VS",
-}) => {
-  const at = scene.revealFrames[0]!;
-  const leftText = str(scene.templateProps.left);
-  const rightText = str(scene.templateProps.right);
-  const { boxes: b, wide, s } = frameOf(scene, plan);
-
-  if (wide) {
-    const visual = hasVisual(scene);
-    return (
-      <WideSplit at={at} visual={visual} s={s} texts={[leftText, rightText]} tags={tags} badgeText={badgeText}
-        left={visual ? b.bandLeft! : b.left!} right={visual ? b.bandRight! : b.right!} divider={visual ? b.bandDivider! : b.divider!} />
-    );
-  }
-
-  if (hasVisual(scene)) {
-    const badge = (text: string, tag: string | undefined, delay: number) => (
-      <Pop at={at + delay} style={{ width: b.left!.width, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-        {tag && <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 34, color: "#FFF", WebkitTextStroke: `8px ${INK}`, paintOrder: "stroke fill", letterSpacing: 3 }}>{tag}</div>}
-        <div style={{ width: "100%", boxSizing: "border-box", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 28, border: `6px solid ${INK}`, boxShadow: `0 8px 0 ${INK}`, padding: "16px 20px" }}>
-          <FitText text={text} width={356} max={46} min={26} lines={2} />
+    <div
+      style={{
+        position: "absolute", left: box.x, top: box.y, width: box.w, height: box.h, borderRadius: ig.card.radius * s, background: ig.card.fill,
+        boxShadow: depthShadow(ig.depth), overflow: "hidden",
+        transform: wipe ? undefined : `translate(${((1 - sp) * 120 * s * dx).toFixed(2)}px, ${((1 - sp) * 120 * s * dy).toFixed(2)}px) rotate(${((1 - sp) * 4 * (dx || dy)).toFixed(3)}deg)`,
+        opacity: wipe ? 1 : Math.min(1, sp * 2), clipPath: wipe ? `inset(0 ${((1 - wp) * 100).toFixed(2)}% 0 0 round ${ig.card.radius * s}px)` : undefined,
+        filter: sepia > 0 ? `sepia(${(0.7 * sepia).toFixed(3)}) saturate(${(1 - 0.4 * sepia).toFixed(3)})` : undefined,
+      }}
+    >
+      <div style={{ position: "absolute", left: 0, top: 0, right: 0, height: 14 * s, background: color }} />
+      {tag && (
+        <div style={{ position: "absolute", left: 28 * s, top: 34 * s, padding: `${6 * s}px ${18 * s}px`, borderRadius: 999, background: color, color: ig.card.fill, fontFamily: FONT, fontWeight: 900, fontSize: 28 * s, letterSpacing: "0.06em" }}>
+          {tag}
         </div>
-      </Pop>
-    );
-    const row = b.row!;
-    return (
-      <div style={{ position: "absolute", top: row.top, left: row.left, width: row.width, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        {badge(leftText, tags?.[0], 0)}
-        <Pop at={at + 12}>
-          <div style={{ width: 100, height: 100, borderRadius: "50%", backgroundColor: INK, color: "#FFF", border: "5px solid #FFF", fontFamily: FONT, fontWeight: 900, fontSize: 42, display: "flex", alignItems: "center", justifyContent: "center" }}>{badgeText}</div>
-        </Pop>
-        {badge(rightText, tags?.[1], 8)}
+      )}
+      <div style={{ position: "absolute", inset: 0, padding: `${(tag ? 90 : 40) * s}px ${30 * s}px ${30 * s}px`, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: fs, lineHeight: 1.1, color: ig.card.ink }}>
+        <div>
+        <span
+          style={{
+            // Strike drawn per wrapped line (box-decoration-break: clone), growing left to right.
+            backgroundImage: strike > 0 ? `linear-gradient(${ig.negative}, ${ig.negative})` : undefined,
+            backgroundRepeat: "no-repeat", backgroundPosition: "0 58%", backgroundSize: `${(strike * 100).toFixed(2)}% ${Math.round(9 * s)}px`,
+            boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone",
+          }}
+        >
+          {text}
+        </span>
+        </div>
       </div>
-    );
-  }
-
-  const side = (text: string, tag: string | undefined, delay: number, tilt: string) => (
-    <Pop at={at + delay} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
-      {tag && <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 60, color: INK, letterSpacing: 4 }}>{tag}</div>}
-      <Card style={{ width: 420, height: 480, rotate: tilt, padding: "30px 26px" }}>
-        <FitText text={text} width={330} max={96} min={40} lines={4} />
-      </Card>
-    </Pop>
-  );
-  return (
-    <Content region={b.content}>
-      <div style={{ display: "flex", gap: 60, alignItems: "flex-end", position: "relative" }}>
-        {side(leftText, tags?.[0], 0, "-3deg")}
-        {side(rightText, tags?.[1], 10, "3deg")}
-        <Pop at={at + 18} style={{ position: "absolute", left: 450 - 75, bottom: -40 }}>
-          <div style={{ width: 150, height: 150, borderRadius: "50%", backgroundColor: INK, color: "#fff", fontFamily: FONT, fontWeight: 900, fontSize: 64, display: "flex", alignItems: "center", justifyContent: "center" }}>{badgeText}</div>
-        </Pop>
-      </div>
-    </Content>
+      {children}
+      <Sweep frame={frame} at={at} enabled={ig.sweep} />
+    </div>
   );
 };
 
-export const ComparisonSplit: React.FC<TemplateProps> = p => <Split {...p} badgeText="VS" />;
-export const ThenVsNow: React.FC<TemplateProps> = p => <Split {...p} tags={["THEN", "NOW"]} badgeText="→" />;
+/** The two card boxes and the badge centre for the frame's orientation. */
+export function splitBoxes(ctx: InfographicCtx) {
+  const gap = (ctx.wide ? 120 : 90) * ctx.s;
+  if (ctx.wide) {
+    const cw = (ctx.w - gap) / 2;
+    return { a: { x: 0, y: 0, w: cw, h: ctx.h }, b: { x: cw + gap, y: 0, w: cw, h: ctx.h }, badge: { x: ctx.w / 2, y: ctx.h / 2 }, from: ["left", "right"] as const };
+  }
+  const ch = (ctx.h - gap) / 2;
+  return { a: { x: 0, y: 0, w: ctx.w, h: ch }, b: { x: 0, y: ch + gap, w: ctx.w, h: ch }, badge: { x: ctx.w / 2, y: ch + gap / 2 }, from: ["top", "bottom"] as const };
+}
+
+export const Badge: React.FC<{ ctx: InfographicCtx; at: number; text: string; x: number; y: number; color?: string }> = ({ ctx, at, text, x, y, color }) => {
+  const sp = springIn(ctx.frame, at, ctx.fps, ctx.ig.spring.pop);
+  const d = 120 * ctx.s;
+  if (sp <= 0) return null;
+  return (
+    <div
+      style={{
+        position: "absolute", left: x - d / 2, top: y - d / 2, width: d, height: d, borderRadius: "50%", background: color ?? ctx.ig.card.ink,
+        color: ctx.ig.card.fill, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FONT, fontWeight: 900, fontSize: 48 * ctx.s,
+        border: `${6 * ctx.s}px solid ${ctx.ig.card.fill}`, boxShadow: depthShadow(ctx.ig.depth),
+        transform: `scale(${sp.toFixed(4)}) rotate(${((1 - Math.min(1, sp)) * -90).toFixed(2)}deg)`, zIndex: 2,
+      }}
+    >
+      {text}
+    </div>
+  );
+};
+
+const SplitTemplate: React.FC<TemplateProps & { look: Look }> = ({ scene, plan, look }) => {
+  const left = str(scene.templateProps.left);
+  const right = str(scene.templateProps.right);
+  return (
+    <InfographicFrame scene={scene} plan={plan} bare>
+      {ctx => {
+        const b = splitBoxes(ctx);
+        const la = ctx.at("side:left"), ra = ctx.at("side:right");
+        const thenNow = look === "then-now";
+        const sepia = thenNow ? enterProgress(ctx.frame, ra, ctx.ig.enter_frames * 2) : 0;
+        return (
+          <>
+            <SideCard ctx={ctx} text={left} tag={thenNow ? "THEN" : undefined} color={seriesColor(ctx.ig, 0)} at={la} from={b.from[0]} box={b.a} sepia={sepia} />
+            <SideCard ctx={ctx} text={right} tag={thenNow ? "NOW" : undefined} color={seriesColor(ctx.ig, 1)} at={ra} from={b.from[1]} box={b.b} wipe={thenNow} />
+            <Badge ctx={ctx} at={ra} text={thenNow ? (ctx.wide ? "→" : "↓") : "VS"} x={b.badge.x} y={b.badge.y} />
+          </>
+        );
+      }}
+    </InfographicFrame>
+  );
+};
+
+export const ComparisonSplit: React.FC<TemplateProps> = p => <SplitTemplate {...p} look="versus" />;
+export const ThenVsNow: React.FC<TemplateProps> = p => <SplitTemplate {...p} look="then-now" />;

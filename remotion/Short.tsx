@@ -6,6 +6,7 @@ import { Background } from "./Background";
 import { Captions, CaptionScrim, HeadlineScrim } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
 import { OnScreenLayer } from "./OnScreenLayer";
+import { showsInfographicCredit, templateDraws } from "./lib/templateGate";
 import { NumberTickerLayer } from "./components/NumberTicker";
 import { followLabel, resolveOutroStyle } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
@@ -51,16 +52,9 @@ const SceneView: React.FC<{
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
   const isDedicatedCard = scene.role === "outro" || scene.role === "shoutout";
-  // Captions-only: closing/shoutout cards keep their template; no other template draws.
-  const showTemplate = Boolean(Template) && (!plan.captionsOnly || isDedicatedCard) && (
-    !cinematic
-    || isDedicatedCard
-    || scene.role === "hook"
-    || scene.template === "data-chart"
-    || scene.template.startsWith("host_plus_")
-    || scene.template === "size_comparison"
-    || scene.template === "full_cutaway"
-  );
+  // Closing/shoutout cards and infographic templates always draw; in captions-only no other template does.
+  const gate = { template: scene.template, role: scene.role, captionsOnly: Boolean(plan.captionsOnly), cinematic };
+  const showTemplate = Boolean(Template) && templateDraws(gate);
   // Avoid double-transforming 3D scenes with 2D CSS zoom/rotate on top of the Three.js camera.
   const cam = scene.camera && !scene.scene3d
     ? evaluateCamera(scene.camera, frame, scene.durationFrames, revealAt, bible.render_flags.motion_blur_whip)
@@ -259,6 +253,9 @@ const SceneView: React.FC<{
         />
       )}
       {!isDedicatedCard && !plan.captionsOnly && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
+      {showsInfographicCredit(gate, scene.sourceCredit) && inOwnSpan(frame, scene.durationFrames) && (
+        <OnScreenLayer scene={{ ...scene, onScreen: [], cta: undefined }} plan={plan} />
+      )}
       {!isDedicatedCard && inOwnSpan(frame, scene.durationFrames) && Boolean(scene.numberTickers?.length) && (
         <NumberTickerLayer scene={scene} plan={plan} />
       )}

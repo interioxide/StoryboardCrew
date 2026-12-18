@@ -3,6 +3,7 @@ import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
 import type { PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
 import type { PlannedNumberTickerInput } from "../../remotion/lib/numberTicker.js";
+import type { InfographicTiming } from "../../remotion/lib/infographicTimeline.js";
 
 export type PlannedNumberTicker = PlannedNumberTickerInput;
 
@@ -91,6 +92,8 @@ export type ScenePlan = {
   sourceCredit?: string;
   /** Optional NumberFlow-style rolling-digit numeric tickers resolved to scene-local frames. */
   numberTickers?: PlannedNumberTicker[];
+  /** Infographic templates: resolved start frame of each element and the exit (scene-local). */
+  infographicTiming?: InfographicTiming;
 };
 
 export type PlanStyle = {

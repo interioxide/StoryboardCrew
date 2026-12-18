@@ -10,6 +10,7 @@ import { resolveShoutoutImages } from "../../remotion/lib/shoutout.js";
 import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
+import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import { DEFAULT_OVERLAYS, type VideoFormat, type VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
@@ -221,6 +222,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
         })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
         for (const w of docRevealWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
+        for (const w of infographicWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
       }
     }
     if (errs.length === 0) { deps.log("OK"); return 0; }

@@ -154,6 +154,28 @@ render_flags: # CPU-only safety toggles
   surface_wear: 0.65 # era-driven patina/wear strength on procedural PBR materials (0..1)
   crt_finish: false # opt-in retro CRT broadcast overlay (scanlines, chromatic edge tint, bezel, cut twitch)
 
+infographics: # infographic scene templates (charts, stats, pictograms, flows); frames at canvas.fps
+  series_palette: ["#2A9D8F", "#FF6B4A", "#E9C46A", "#5B8DEF", "#B07CC6"] # series / category colors, in order
+  positive: "#2A9D8F" # growth, filled pictograms, gauges
+  negative: "#E63946" # decline, myths
+  card:
+    fill: "#F7F4EC"
+    ink: "#1D1D1F"
+    muted: "#C9C3B6" # gridlines, empty pictogram cells, secondary text
+    radius: 36
+  backdrop: ["#1E2A33", "#0F171D"] # stage gradient, top -> bottom
+  depth: 0.7 # parallax strength (0 = flat)
+  drift_pct_per_s: 1.2 # slow stage drift; never-still frame
+  stagger_frames: 5 # between staggered element entrances
+  enter_frames: 14 # one element entrance
+  count_up_frames: 30 # numbers count up over this
+  exit_frames: 8 # exit before the scene's last frame (0 = none)
+  spring:
+    enter: { damping: 16, stiffness: 140, mass: 0.8 }
+    pop: { damping: 12, stiffness: 260, mass: 0.6 }
+  sweep: true # diagonal light sweep across a card on reveal
+  mid_layer: true # soft noise layer behind the card
+  min_icon_px: 26 # pictogram icons smaller than this (9:16) trigger a validation warning
 export:
   video_codec: "h264"
   video_profile: "high"

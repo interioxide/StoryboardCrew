@@ -26,6 +26,14 @@ Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/
 - **Alive Layer:** When characters appear, blinks (`2–5s` + 15% double blink), breathing (`1.5% / 3.5s`), eye darts (`1.5–4s`), moving holds (`max_static_s = 1.0s`), and 2–3 frame secondary-chain lag are always on unless `[freeze]`.
 - **Clothes and hair (`acting.cloth_sway`):** skirts, robes, capes, aprons, scarves and long hair trail the character's movement, with a light breeze when the scene has no enclosure. `1` = normal, `0` = off.
 
+## 3b. Infographics (`infographics`)
+Infographic scene templates (`data-chart`, `pictogram`, `gauge`, `ranking-race`, `process-flow`, `stat-pop`, `timeline`, the comparison cards) take their whole look from the channel's `infographics:` section:
+- **Color:** `series_palette` (3–6 series colors, in order; a series' own `color` still overrides), `positive` / `negative`, `card` (`fill`, `ink`, `muted`, `radius`) and the stage `backdrop` gradient.
+- **Depth stage:** `depth` (0 = flat, 1 = full parallax), `drift_pct_per_s` (slow never-still drift), `mid_layer` (soft noise layer), `sweep` (light sweep across a card on its reveal).
+- **Motion timing** (frames at `canvas.fps`): `stagger_frames` between element entrances, `enter_frames` per entrance, `count_up_frames` for numbers, `exit_frames` before the scene ends (0 = no exit), and `spring.enter` / `spring.pop` presets.
+- **Legibility:** `min_icon_px` — pictogram icons fitted smaller than this make `npm run validate` warn.
+- **Do:** land each bar, event or step on the word that names it (`atWord`). **Don't:** put an infographic template on a beat that has no number, comparison, sequence or place to show; infographic templates always draw, so a plain story beat should use a non-infographic template and let the 3D scene carry it.
+
 ## 4. Pacing & Camera
 - Visual change every **1.5–3.0 s** (cut, camera move, reveal, or caption beat).
 - Motion active on **Frame 1** of the hook (`≤ 2 s`); include a mid-video **re-hook at 40–55%**.
