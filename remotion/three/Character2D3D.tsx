@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { staffFaceClearance, GRIN_MOUTH_H, KNEEL_HIP_Y, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, cameraPitchParallaxY, clapAmount, clapArmKinematics, clapPulse, contextualToolGripRot, EYE_HEIGHT_2D, eyeGlanceOffset, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, isLyingAction, isSideViewAction, profileShoulderY, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
+import { staffFaceClearance, GRIN_MOUTH_H, KNEEL_HIP_Y, FRONT_OF_FACE_ARM_ACTIONS, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, cameraPitchParallaxY, clapAmount, clapArmKinematics, clapPulse, contextualToolGripRot, EYE_HEIGHT_2D, eyeGlanceOffset, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, isLyingAction, isSideViewAction, profileShoulderY, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, resolveRenderArmZ, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, seatedSideLegs, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
@@ -14,7 +14,7 @@ import { BACK_THREE_QUARTER_HAIR_OUTLINES, earPlacement, FRONT_HAIR_OUTLINES, FR
 import { OutlinePart, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, ThreeQuarterNose } from "./ProfileParts";
 import { clothSway } from "../lib/clothSway";
 import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
-import { hoseLimbPoints, type InkPath, type RibbonWidth } from "../lib/hoseLimb";
+import { hoseLimbPoints, jointedLimbPoints, type InkPath, type RibbonWidth } from "../lib/hoseLimb";
 import { AUTO_INK_SAG } from "../lib/motionClip";
 import { footwearHemLayer, lowerGarmentScale, resolveHairUnderHeadwear, sleeveRenderConfig, upperGarmentFinish, type ClothingView, type LowerLegPose, type SleeveRenderConfig } from "../lib/clothing";
 import { FOOTWEAR_ANKLE_OFFSET_X, footwearShaftRotZ, hasBootShaft, resolveFootwearFlipX, resolveFootwearRotZ } from "../lib/footwear";
@@ -1253,7 +1253,9 @@ const HoseLimb: React.FC<{
   flatDistal?: boolean;
   /** Optional continuous curved ink stroke instead of a jointed elbow (hoseLimb.ts). */
   inkPath?: InkPath;
-}> = ({ root, upperRot, lowerRot, upperLen, lowerLen, width, color, z, cuffColor, blendShoulder = false, sleeveSplit, wristJoin = false, flatDistal = false, inkPath }) => {
+  /** Knee/elbow geometry style: `"hose"` quadratic Bézier (default) or `"jointed"` tight rounded corner. */
+  bendStyle?: "hose" | "jointed";
+}> = ({ root, upperRot, lowerRot, upperLen, lowerLen, width, color, z, cuffColor, blendShoulder = false, sleeveSplit, wristJoin = false, flatDistal = false, inkPath, bendStyle = "hose" }) => {
   const shading = React.useContext(ShadingContext);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
   const distalEmissive = useMemo(
@@ -1273,10 +1275,14 @@ const HoseLimb: React.FC<{
   // Ink-path mix and sag are rounded like the angles so the shared geometry cache stays small.
   const inkMix = inkPath?.mode === "continuous" ? Math.round((inkPath.mix ?? 1) * 50) / 50 : 0;
   const inkSag = inkMix > 0 ? Math.round((inkPath?.sag ?? 0) * 200) / 200 : 0;
-  const key = `${root[0]},${root[1]},${r1},${r2},${upperLen},${lowerLen}${inkMix > 0 ? `,c${inkMix},${inkSag}` : ""}`;
+  const isJointed = bendStyle === "jointed";
+  const key = `${root[0]},${root[1]},${r1},${r2},${upperLen},${lowerLen}${inkMix > 0 ? `,c${inkMix},${inkSag}` : ""}${isJointed ? ",j" : ""}`;
   const fullPts = useMemo(
-    () => hoseLimbPoints(root, r1, r2, upperLen, lowerLen, 12, inkMix > 0 ? { mode: "continuous", sag: inkSag, mix: inkMix } : undefined),
-    [root[0], root[1], r1, r2, upperLen, lowerLen, inkMix, inkSag],
+    () =>
+      isJointed
+        ? jointedLimbPoints(root, r1, r2, upperLen, lowerLen)
+        : hoseLimbPoints(root, r1, r2, upperLen, lowerLen, 12, inkMix > 0 ? { mode: "continuous", sag: inkSag, mix: inkMix } : undefined),
+    [root[0], root[1], r1, r2, upperLen, lowerLen, inkMix, inkSag, isJointed],
   );
   const pts = () => fullPts;
   const useFlatDistal = wristJoin || flatDistal;
@@ -2586,14 +2592,21 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   // 0 standing … 1 in the chair / kneeling; dedicated layouts also draw the way down and back up.
   const sit = sitAmount(state);
   const kneel = kneelAmount(state);
-  const useFrontSeatedLegs = sit > 0 && sit >= kneel;
-  const useFrontKneelLegs = !useFrontSeatedLegs && kneel > 0 && (profile.mode === "front" || profile.isBack);
-  const useSideKneelLegs = !useFrontSeatedLegs && !useFrontKneelLegs && kneel > 0;
-  const isSeated = useFrontSeatedLegs ? sit >= 0.5 : isSeatedAction(state.action) && !isChairSeated(state.action);
+  const useChairSeated = sit > 0 && sit >= kneel;
+  const useSideSeatedLegs = useChairSeated && profile.isSide;
+  const useFrontSeatedLegs = useChairSeated && !useSideSeatedLegs;
+  const useFrontKneelLegs = !useChairSeated && kneel > 0 && (profile.mode === "front" || profile.isBack);
+  const useSideKneelLegs = !useChairSeated && !useFrontKneelLegs && kneel > 0;
+  const isSeated = useChairSeated ? sit >= 0.5 : isSeatedAction(state.action) && !isChairSeated(state.action);
   const seatedLegs = seatedLegLayout(pose.breathScaleY * body.height, state.action, sit);
+  const sideSeatedDir: -1 | 1 = profile.dir === -1 ? -1 : profile.dir === 1 ? 1 : reachDir;
+  const sideSeated = seatedSideLegs(pose.breathScaleY * body.height, sideSeatedDir, state.action, sit);
   const frontKneelLegs = kneelLegLayout(kneel);
   const sideKneelDir: -1 | 1 = profile.dir === -1 ? -1 : profile.dir === 1 ? 1 : reachDir;
   const sideKneel = kneelSideLegs(sideKneelDir, kneel);
+  const frontOfFaceArm = FRONT_OF_FACE_ARM_ACTIONS.has(state.action);
+  const leftArmRenderZ = resolveRenderArmZ(profile.leftArmZ, { frontOfFace: frontOfFaceArm, isRight: false });
+  const rightArmRenderZ = resolveRenderArmZ(profile.rightArmZ, { frontOfFace: frontOfFaceArm, isRight: true });
   const hipFloor = 0.64 + (KNEEL_HIP_Y - 0.64) * kneel;
   const hipY = Math.max(hipFloor, 0.92 + pose.bodyOffsetY);
   const lowerGarmentScaleY = kneelLowerGarmentScaleY(kneel);
@@ -2602,7 +2615,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const baseElevation = spec.y ?? 0;
   const lyingSurfaceY = spec.y !== undefined ? spec.y : lieHeight;
   const lyingLayout = lyingBodyLayout({ facing: state.facing, bodyHeight: body.height, surfaceY: lyingSurfaceY, lying });
-  const standingPoseY = useFrontSeatedLegs
+  const standingPoseY = useChairSeated
     ? baseElevation
     : isSeated
       ? baseElevation + 0.2
@@ -2703,10 +2716,10 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       <group ref={rigRef} position={[pose.hipShiftX, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[rigScaleX * body.size, rigScaleY * body.size, body.size]}>
         <StoryGroundProps2D state={state} dir={reachDir} frame={frame} fps={fps} />
         <group position={[innerPosX, innerPosY, 0]} rotation={[0, 0, innerRotZ]}>
-        {/* Legs — foreshortened legs when seated or kneeling front/back, or articulated HoseLimb legs when standing/side-kneeling */}
+        {/* Legs — foreshortened legs when seated front/back or kneeling front/back, or articulated HoseLimb legs when standing/side-seated/side-kneeling */}
         <group
-          position={[0, useFrontSeatedLegs ? 0 : isSeated ? -0.12 : 0, useFrontSeatedLegs ? -0.06 * (1 - sit) : state.action === "seated_perch" ? seatedLegs.kneeZ : isSeated ? 0.05 : 0]}
-          scale={[1, useFrontSeatedLegs || kneel > 0 ? 1 : isSeated ? 0.9 : Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}
+          position={[0, useChairSeated ? 0 : isSeated ? -0.12 : 0, useFrontSeatedLegs ? -0.06 * (1 - sit) : useSideSeatedLegs ? 0 : state.action === "seated_perch" ? seatedLegs.kneeZ : isSeated ? 0.05 : 0]}
+          scale={[1, useChairSeated || kneel > 0 ? 1 : isSeated ? 0.9 : Math.max(0.7, 1 + Math.min(0, pose.bodyOffsetY) * 0.95), 1]}
         >
           {useFrontSeatedLegs ? (
             <>
@@ -2803,18 +2816,26 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               })}
             </>
           ) : (
-          ([
-            [profile.leftLegX, pose.legLRot, pose.kneeLRot, profile.leftLegZ, "L"],
-            [profile.rightLegX, pose.legRRot, pose.kneeRRot, profile.rightLegZ, "R"],
-          ] as const).map(([hx, rot, knee, legZ, legKey]) => {
-            if (profile.hideFarLeg && kneel === 0 && ((profile.dir === -1 && legKey === "L") || (profile.dir === 1 && legKey === "R"))) {
+          (useSideSeatedLegs
+            ? ([
+                [sideSeated.leftHipX, sideSeated.legLRot, sideSeated.kneeLRot, sideSeated.leftLegZ, "L"],
+                [sideSeated.rightHipX, sideSeated.legRRot, sideSeated.kneeRRot, sideSeated.rightLegZ, "R"],
+              ] as const)
+            : ([
+                [profile.leftLegX, pose.legLRot, pose.kneeLRot, profile.leftLegZ, "L"],
+                [profile.rightLegX, pose.legRRot, pose.kneeRRot, profile.rightLegZ, "R"],
+              ] as const)
+          ).map(([hx, rot, knee, legZ, legKey]) => {
+            if (profile.hideFarLeg && kneel === 0 && !useSideSeatedLegs && ((profile.dir === -1 && legKey === "L") || (profile.dir === 1 && legKey === "R"))) {
               return null;
             }
-            const legRootY = useSideKneelLegs ? sideKneel.hipY : 0.92;
-            const foot = limbEnd([hx, legRootY], rot, knee, 0.42, 0.42);
+            const legRootY = useSideSeatedLegs ? sideSeated.hipY : useSideKneelLegs ? sideKneel.hipY : 0.92;
+            const legUpperLen = useSideSeatedLegs ? sideSeated.upperLen : 0.42;
+            const legLowerLen = useSideSeatedLegs ? (legKey === "L" ? sideSeated.leftLowerLen : sideSeated.rightLowerLen) : 0.42;
+            const foot = limbEnd([hx, legRootY], rot, knee, legUpperLen, legLowerLen);
             const isMountedChar = Boolean(state.mounted) || state.action === "ride_mount" || state.action === "cavalry_charge" || state.action === "mounted_archery";
             const hideLegsUnderRobe = !isMountedChar && (isPapal || isClergy || (isSeated && isRoyal) || hideLegsForDynamicLower);
-            const shoeZ = isMountedChar ? legZ + 0.015 : isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : legZ + hemLayer.shoeZDelta;
+            const shoeZ = isMountedChar ? legZ + 0.015 : useSideSeatedLegs ? legZ + hemLayer.shoeZDelta : isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : legZ + hemLayer.shoeZDelta;
             const isBackKneelShoe = useSideKneelLegs && legKey === sideKneel.backLeg;
             // Footwear2D pivots at its exact ankle joint (0, 0), so no manual footOffX hack is needed.
             const footOffX = isBackKneelShoe ? -sideKneelDir * 0.02 : 0;
@@ -2834,13 +2855,14 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     root={[hx, legRootY]}
                     upperRot={rot}
                     lowerRot={knee}
-                    upperLen={0.42}
-                    lowerLen={0.42 + (trouserColor === skin ? 0 : hemLayer.legDrop)}
+                    upperLen={legUpperLen}
+                    lowerLen={legLowerLen + (trouserColor === skin ? 0 : hemLayer.legDrop)}
                     width={legWidths}
                     color={isFarLeg && farLimbK < 0.995 ? shadeHex(trouserColor, farLimbK) : trouserColor}
-                    z={isSeated ? -0.02 : legZ}
+                    z={useSideSeatedLegs ? legZ : isSeated ? -0.02 : legZ}
                     cuffColor={trouserColor === skin || hemLayer.tucked ? undefined : shadeHex(trouserColor, 0.82)}
                     flatDistal
+                    bendStyle={useSideSeatedLegs ? "jointed" : "hose"}
                   />
                 )}
                 {profile.isBack ? (
@@ -2857,7 +2879,14 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           })
           )}
           {ap?.lowerClothing && isSeated && (
-            <DynamicLowerClothingLayer lower={ap.lowerClothing} torsoW={body.torsoW} isSeated={isSeated} />
+            <DynamicLowerClothingLayer
+              lower={ap.lowerClothing}
+              torsoW={body.torsoW}
+              isSeated={isSeated}
+              sideDir={profile.isSide ? flip : 0}
+              view={clothingView}
+              widthScale={lowerScale.widthScale}
+            />
           )}
           {/* Long white linen alb / clerical cassock / royal robe skirt (flared trapezoid silhouette) */}
           {(isPapal || isClergy || (isSeated && isRoyal)) && (
@@ -2923,14 +2952,14 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         })()}
 
         {/* Contoured anatomical pelvis bridge joining lower torso smoothly to upper legs */}
-        {!useFrontSeatedLegs && !useFrontKneelLegs && !(isPapal || isClergy || isRoyal || hideLegsForDynamicLower) && (
+        {!useChairSeated && !useFrontKneelLegs && !(isPapal || isClergy || isRoyal || hideLegsForDynamicLower) && (
           <group position={[0, hipY - 0.02, -0.014]}>
             <Shape2DPart shape={pelvisShape} color={trouserColor} finish="fabric" outline={false} castShadow={false} />
           </group>
         )}
 
-        {/* Upper body pivoted at hips (sits cleanly behind forward seated knees at z=0.062 while arms at +0.068/+0.085 sit in front of knees) */}
-        <group position={[0, hipY, useFrontSeatedLegs ? 0.035 * sit : isSeated ? 0.125 : 0]} rotation={[0, 0, pose.torsoTiltZ]}>
+        {/* Upper body pivoted at hips (sits cleanly behind forward seated knees at z=0.062 while arms sit in front of torso/belt) */}
+        <group position={[0, hipY, useFrontSeatedLegs ? 0.035 * sit : useSideSeatedLegs ? 0.025 * sit : isSeated ? 0.125 : 0]} rotation={[0, 0, pose.torsoTiltZ]}>
           {/* Left arm — curved tapered sleeve + optional left-arm accents + hand + optional offhand shield/prop */}
           <HoseLimb
             root={[leftShoulderX, shoulderY]}
@@ -2941,20 +2970,20 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             width={armWidths}
             inkPath={leftArmInk}
             color={profile.dir === -1 && (profile.farLimbShade ?? 1) < 0.995 ? shadeHex(leftSleeveColor, profile.farLimbShade ?? 0.92) : leftSleeveColor}
-            z={profile.leftArmZ}
+            z={leftArmRenderZ}
             cuffColor={sleeveCfg.cuffColor}
             blendShoulder={sleeveCfg.blendShoulder && !profile.isSide}
             sleeveSplit={sleeveCfg.split}
             wristJoin
           />
-          <group position={[leftShoulderX, shoulderY, profile.leftArmZ + 0.006]} rotation={[0, 0, armLRot]}>
+          <group position={[leftShoulderX, shoulderY, leftArmRenderZ + 0.006]} rotation={[0, 0, armLRot]}>
             <DynamicArmTattooLayer tattoos={ap?.tattoos} side="left-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="upper" limbW={armDistalW} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="left-arm" z={0.004} />
           </group>
-          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0), profile.leftArmZ + 0.006]} rotation={[0, 0, armLRot + elbowLRot]}>
+          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0), leftArmRenderZ + 0.006]} rotation={[0, 0, armLRot + elbowLRot]}>
             <DynamicArmTattooLayer tattoos={ap?.tattoos} side="left-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="forearm" limbW={armDistalW} />
           </group>
-          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0.38), profile.leftArmZ + 0.01]} rotation={[0, 0, armLRot + elbowLRot]}>
+          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0.38), leftArmRenderZ + 0.01]} rotation={[0, 0, armLRot + elbowLRot]}>
             {hasLeftGrip ? (
               <CartoonHand2D shape="grip-back" color={leftHandColor} side="left" z={-0.01} rotationZ={leftWristRot} wristWidth={handWristWidth} bareWrist={bareWrist} />
             ) : (
@@ -3159,20 +3188,20 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             width={armWidths}
             inkPath={rightArmInk}
             color={profile.dir === 1 && (profile.farLimbShade ?? 1) < 0.995 ? shadeHex(rightSleeveColor, profile.farLimbShade ?? 0.92) : rightSleeveColor}
-            z={profile.rightArmZ}
+            z={rightArmRenderZ}
             cuffColor={sleeveCfg.cuffColor}
             blendShoulder={sleeveCfg.blendShoulder && !profile.isSide}
             sleeveSplit={sleeveCfg.split}
             wristJoin
           />
-          <group position={[rightShoulderX, shoulderY, profile.rightArmZ + 0.007]} rotation={[0, 0, armRRot]}>
+          <group position={[rightShoulderX, shoulderY, rightArmRenderZ + 0.007]} rotation={[0, 0, armRRot]}>
             <DynamicArmTattooLayer tattoos={ap?.tattoos} side="right-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="upper" limbW={armDistalW} />
             <DynamicCustomAccentsLayer accents={ap?.customAccents} anchor="right-arm" z={0.004} />
           </group>
-          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0), profile.rightArmZ + 0.007]} rotation={[0, 0, armRRot + elbowRRot]}>
+          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0), rightArmRenderZ + 0.007]} rotation={[0, 0, armRRot + elbowRRot]}>
             <DynamicArmTattooLayer tattoos={ap?.tattoos} side="right-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="forearm" limbW={armDistalW} />
           </group>
-          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38), profile.rightArmZ + 0.015]} rotation={[0, 0, armRRot + elbowRRot]}>
+          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38), rightArmRenderZ + 0.015]} rotation={[0, 0, armRRot + elbowRRot]}>
             {hasRightGrip ? (
               <CartoonHand2D shape="grip-back" color={rightHandColor} side="right" z={-0.01} rotationZ={rightWristRot} wristWidth={handWristWidth} bareWrist={bareWrist} />
             ) : (

@@ -1,4 +1,5 @@
 import type { DressingItemSpec, Prop3dSpec, Scene3dSpec, SetPieceSpec } from "../../src/script/scriptJson.js";
+import type { CatalogEntryInfo } from "./modelMatch.ts";
 import { VEHICLE_SCALE_TABLE } from "./vehicleScale.ts";
 import { isWalkableDeckPart } from "./worldPlacement.ts";
 
@@ -24,6 +25,8 @@ export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number
   bus: [VEHICLE_SCALE_TABLE.bus.length, VEHICLE_SCALE_TABLE.bus.height, VEHICLE_SCALE_TABLE.bus.width],
   train: [VEHICLE_SCALE_TABLE.train.length, VEHICLE_SCALE_TABLE.train.height, VEHICLE_SCALE_TABLE.train.width],
   tank: [VEHICLE_SCALE_TABLE.tank.length, VEHICLE_SCALE_TABLE.tank.height, VEHICLE_SCALE_TABLE.tank.width],
+  // Props3D rotates type === "car" by Math.PI / 2 around Y, so the 4.48m length runs along X and 2.22m width along Z.
+  car: [4.48, 1.55, 2.22],
   desk: [1.7, 0.9, 0.9],
   tree: [0.9, 3.0, 0.9],
   house: [3.2, 2.8, 2.8],
@@ -32,11 +35,16 @@ export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number
   factory: [4.4, 3.4, 3.2],
   "colonial-palace": [5.2, 4.0, 3.4],
   castle: [4.8, 4.4, 4.2],
+  pyramid: [5.0, 4.2, 5.0],
+  volcano: [6.0, 5.0, 6.0],
   monument: [1.8, 3.6, 1.8],
   merlion: [2.0, 3.2, 2.2],
   sarcophagus: [2.4, 1.1, 1.1],
   "papal-throne": [1.8, 2.6, 1.5],
   candelabra: [0.7, 1.8, 0.7],
+  drum: [0.85, 0.9, 0.85],
+  crocodile: [0.7, 0.45, 2.2],
+  "crocodile-skeleton": [0.7, 0.45, 2.2],
   "cash-stack": [1.0, 0.7, 0.7],
   "server-rack": [1.1, 2.2, 0.95],
   microchip: [2.2, 2.6, 0.4],
@@ -50,6 +58,39 @@ export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number
   trophy: [0.8, 1.2, 0.8],
   "port-crane": [2.6, 5.0, 2.4],
 };
+
+const WALKABLE_WATERCRAFT_MODELS = new Set([
+  "wooden-boat", "yacht", "sail-ship", "galleon-ship", "cruise-ship", "container-ship", "battleship",
+]);
+
+/** Measured [widthX, heightY, depthZ] footprints at scale = 1 for local GLB models (catalog + real GLB bounds). */
+export const DEFAULT_MODEL_FOOTPRINTS: Readonly<Record<string, readonly [number, number, number]>> = {
+  "sedan-car": [2.22, 1.55, 4.48],
+  "modern-house": [6.24, 5.2, 5.5],
+  "cottage-house": [5.4, 4.8, 4.8],
+  "cabin-shed": [3.6, 3.4, 3.4],
+  "historic-cannon": [1.06, 1.15, 1.51],
+  "horse-animated": [0.37, 1.5, 1.27],
+  "kitchen-fridge": [1.1, 2.1, 0.85],
+  "treasure-chest": [0.85, 0.75, 0.65],
+  "wooden-chair": [1.0, 1.0, 1.13],
+  "table-lamp": [0.55, 0.55, 0.55],
+  "modern-laptop": [0.52, 0.32, 0.47],
+};
+
+function resolveModelFootprint(
+  modelId: string,
+  modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>,
+): readonly [number, number, number] {
+  const def = DEFAULT_MODEL_FOOTPRINTS[modelId];
+  const cat = modelCatalog?.[modelId];
+  if (def && cat?.footprint) {
+    return [Math.max(def[0], cat.footprint[0]), Math.max(def[1], cat.targetHeightM), Math.max(def[2], cat.footprint[1])];
+  }
+  if (def) return def;
+  if (cat?.footprint) return [cat.footprint[0], cat.targetHeightM, cat.footprint[1]];
+  return [1.4, cat?.targetHeightM ?? 1.4, 1.4];
+}
 
 /** Rotate a 2D vector (x, z) by Three.js Y-rotation angle `rotY`. */
 function rotXZ(x: number, z: number, rotY: number): [number, number] {
@@ -65,23 +106,40 @@ function invRotXZ(x: number, z: number, rotY: number): [number, number] {
   return rotXZ(x, z, -rotY);
 }
 
-/** Collect solid ground-level XZ obstacles from a Scene3D spec (props, setPieces, floor dressing). */
+/** Collect solid ground-level XZ obstacles from a Scene3D spec (props, GLB models, setPieces, floor dressing). */
 export function collectSceneObstacles(
   scene: Scene3dSpec,
   pct = 0,
   dressingFootprints?: Partial<Record<DressingItemSpec["kind"], readonly [number, number, number]>>,
   wallDressing?: ReadonlySet<string>,
+  modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>,
 ): ObstacleOBB[] {
   const out: ObstacleOBB[] = [];
 
-  // 1. Built-in 3D props
+  // 1. Built-in 3D props and catalog GLB models
   for (const prop of scene.props ?? []) {
     // Walkable/boardable watercraft hold characters on their deck or inside their cockpit — never push sailors off.
     if (prop.type === "ship" || prop.type === "warship" || prop.type === "turtle-ship" || prop.type === "panokseon" || prop.type === "atakebune" || prop.type === "fishing-boat" || prop.type === "wooden-skiff") continue;
+    const sc = prop.scale ?? 1;
+    if (prop.type === "model") {
+      if (!prop.model || WALKABLE_WATERCRAFT_MODELS.has(prop.model)) continue;
+      const [w, h, d] = resolveModelFootprint(prop.model, modelCatalog);
+      if (h * sc < 0.08 || Math.max(w, d) * sc < 0.25) continue;
+      if ((prop.y ?? 0) >= 0.65 && Math.max(w, d) * sc < 0.75) continue;
+      out.push({
+        name: `model:${prop.model}`,
+        cx: prop.x,
+        cz: prop.z,
+        hx: (w * sc) / 2,
+        hz: (d * sc) / 2,
+        rotY: prop.rotY ?? 0,
+      });
+      continue;
+    }
     const fp = PROP_FOOTPRINT[prop.type];
     if (!fp) continue;
-    const sc = prop.scale ?? 1;
     const [w, , d] = fp;
+    if ((prop.y ?? 0) >= 0.65 && Math.max(w, d) * sc < 0.75) continue;
     // Jeepney chassis is slightly forward-biased (+0.25 local X)
     const localOffX = prop.type === "jeepney" ? 0.25 * sc : 0;
     const [ox, oz] = rotXZ(localOffX, 0, prop.rotY ?? 0);
@@ -169,6 +227,8 @@ function addSetPieceObstacles(piece: SetPieceSpec, out: ObstacleOBB[]): void {
 
 /** Character shoulder/arm half-width in world units + clearance margin so torso, arms, and feet never clip solid props. */
 export const CHARACTER_OBSTACLE_RADIUS = 0.66;
+/** Inner torso/core half-radius used by validation to reject authored character placements that physically penetrate solid geometry. */
+export const CHARACTER_CORE_RADIUS = 0.24;
 
 /** True when (x, z) penetrates any obstacle OBB inflated by `bodyRadius`. */
 export function isPointColliding(
@@ -198,6 +258,25 @@ export const LYING_ACTIONS = new Set(["lying", "sleeping"]);
 /** Furniture/set-piece names that a lying or sleeping character rests ON TOP OF rather than collides with. */
 export const LYING_SURFACE_OBSTACLE_RE = /(bed|sofa|couch|bench|cot|mat|daybed|stretcher|sarcophagus|mattress|futon|bunk)/i;
 
+const SEAT_OR_DESK_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation|crt|monitor|keyboard|modem|tower)/i;
+const WATERCRAFT_OBSTACLE_RE = /^(ship|warship|turtle-ship|panokseon|atakebune|fishing-boat|wooden-skiff|boat)$/i;
+
+/** Filters out obstacles a character legitimately rests on or sits at (chairs/desks when seated, beds when lying, watercraft when elevated). */
+export function obstaclesForCharacterAction(
+  obstacles: ReadonlyArray<ObstacleOBB>,
+  action: string,
+  y = 0,
+): ReadonlyArray<ObstacleOBB> {
+  const baseObstacles = SEATED_ACTIONS.has(action)
+    ? obstacles.filter(ob => !SEAT_OR_DESK_OBSTACLE_RE.test(ob.name))
+    : LYING_ACTIONS.has(action)
+      ? obstacles.filter(ob => !LYING_SURFACE_OBSTACLE_RE.test(ob.name))
+      : obstacles;
+  return y > 0.15
+    ? baseObstacles.filter(ob => !WATERCRAFT_OBSTACLE_RE.test(ob.name))
+    : baseObstacles;
+}
+
 /**
  * Push standing/walking characters cleanly outside any solid 3D prop, setPiece, or floor dressing OBB.
  * When a character is pinched between two close obstacles (e.g. vehicle + trash-can), falls back to a
@@ -223,8 +302,6 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
   const before = states.some(shifting)
     ? resolveCharacterObstacles(states.map(s => ({ x: s.x, y: s.y, z: s.z, action: s.prevAction ?? s.action })), obstacles, bodyRadius)
     : undefined;
-  const SEAT_OR_DESK_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat|desk|table|console|counter|workstation|crt|monitor|keyboard|modem|tower)/i;
-  const WATERCRAFT_OBSTACLE_RE = /^(ship|warship|turtle-ship|panokseon|atakebune|fishing-boat|wooden-skiff|boat)$/i;
 
   for (let i = 0; i < resolved.length; i++) {
     const st = resolved[i]!;
@@ -233,14 +310,7 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     // Seated characters sit ON chairs/benches and tuck their knees right up to desks/tables/consoles;
     // lying/sleeping characters rest ON beds, daybeds, sofas, cots, mats, or sarcophagi;
     // characters elevated onto a vessel deck stand ON the ship rather than being pushed off into the sea.
-    const baseObstacles = SEATED_ACTIONS.has(st.action)
-      ? obstacles.filter(ob => !SEAT_OR_DESK_OBSTACLE_RE.test(ob.name))
-      : LYING_ACTIONS.has(st.action)
-        ? obstacles.filter(ob => !LYING_SURFACE_OBSTACLE_RE.test(ob.name))
-        : obstacles;
-    const activeObstacles = st.y > 0.15
-      ? baseObstacles.filter(ob => !WATERCRAFT_OBSTACLE_RE.test(ob.name))
-      : baseObstacles;
+    const activeObstacles = obstaclesForCharacterAction(obstacles, st.action, st.y);
 
     if (!isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) continue;
 

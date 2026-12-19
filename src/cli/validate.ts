@@ -7,6 +7,7 @@ import { loadLicenseLedger } from "../assets/licenses.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
 import { resolveShoutoutImagePath } from "../render/shoutoutAssets.js";
 import { resolveShoutoutImages } from "../../remotion/lib/shoutout.js";
+import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
 import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
 import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
@@ -123,8 +124,10 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     }
   }
   const modelDomains: Record<string, PlacementDomain> = {};
+  const modelCatalog: Record<string, CatalogEntryInfo> = {};
   for (const m of loadModelCatalog().models) {
     if (m.domain) modelDomains[m.id] = m.domain;
+    modelCatalog[m.id] = { targetHeightM: m.targetHeightM, footprint: m.footprint };
   }
   return [...consistency, ...checkScriptJson(json, {
     channel: bundle.channel,
@@ -135,6 +138,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     mode: effectiveMode,
     checkModel,
     modelDomains,
+    modelCatalog,
     targetDurationSeconds: readBriefDuration(dir),
   })];
 }
@@ -215,9 +219,14 @@ export function main(argv: string[], deps: ValidateDeps): number {
       const json = (() => { try { return JSON.parse(read(path)); } catch { return null; } })();
       // Non-blocking staging problems (scene-director should fix before render).
       if (json) {
+        const modelCatalog: Record<string, CatalogEntryInfo> = {};
+        for (const m of loadModelCatalog().models) {
+          modelCatalog[m.id] = { targetHeightM: m.targetHeightM, footprint: m.footprint };
+        }
         const [lo, hi] = styleBible?.pacing.words_per_second ?? [2.5, 3.0];
         for (const w of sceneWarnings(json, {
           wordsPerSecond: (lo + hi) / 2,
+          modelCatalog,
           ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera, transitions: styleBible.transitions, staging: styleBible.staging } : {}),
         })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);

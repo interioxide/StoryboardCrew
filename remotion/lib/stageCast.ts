@@ -2,7 +2,8 @@ import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import { evaluateActor3d, SLOT_X, type Actor3dState } from "./actor3d.ts";
 import { DRESSING_FOOTPRINT, layoutDressing, WALL_DRESSING } from "./dressing.ts";
-import { collectSceneObstacles, resolveCharacterObstacles } from "./obstacles3d.ts";
+import type { CatalogEntryInfo } from "./modelMatch.ts";
+import { CHARACTER_CORE_RADIUS, collectSceneObstacles, isPointColliding, obstaclesForCharacterAction, resolveCharacterObstacles } from "./obstacles3d.ts";
 import { meetPartners, reactToPartners } from "./storyActions.ts";
 import { deckHeightAt, propDomain, snapWallDressingPos, worldZonesFor } from "./worldPlacement.ts";
 import { resolveFlagCollisions } from "./flagClearance.ts";
@@ -13,9 +14,13 @@ import { syncArchers } from "./archery.ts";
  * (`layoutDressing`), and deterministic real-world vertical/wall grounding applied (watercraft to
  * waterline, sailors & cargo onto ship decks, indoor wall dressing flush against room walls).
  */
-export function withResolvedDressing(scene3d: Scene3dSpec, characters: PlannedCharacter[]): { scene3d: Scene3dSpec; characters: PlannedCharacter[] } {
+export function withResolvedDressing(
+  scene3d: Scene3dSpec,
+  characters: PlannedCharacter[],
+  modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>,
+): { scene3d: Scene3dSpec; characters: PlannedCharacter[] } {
   const base = scene3d.dressing?.length
-    ? layoutDressing(scene3d, characters, collectSceneObstacles({ ...scene3d, dressing: [] }, 0))
+    ? layoutDressing(scene3d, characters, collectSceneObstacles({ ...scene3d, dressing: [] }, 0, undefined, undefined, modelCatalog))
     : { scene3d, characters };
 
   const zones = worldZonesFor(base.scene3d);
@@ -93,9 +98,16 @@ export function stageCast(
   scenePct: number,
   durationFrames: number,
   fps: number,
+  modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>,
 ): Actor3dState[] {
-  return syncArchers(meetPartners(reactToPartners(resolveCharacterObstacles(
+  const obstacles = collectSceneObstacles(scene3d, scenePct, DRESSING_FOOTPRINT, WALL_DRESSING, modelCatalog);
+  const partnered = meetPartners(reactToPartners(resolveCharacterObstacles(
     characters.map(c => evaluateActor3d(c, frame, durationFrames, fps)),
-    collectSceneObstacles(scene3d, scenePct, DRESSING_FOOTPRINT, WALL_DRESSING),
-  ), characters)), scene3d, scenePct, durationFrames, fps);
+    obstacles,
+  ), characters));
+  const needsPostPass = partnered.some(
+    st => st.action !== "carried" && st.y <= 1.2 && isPointColliding(st.x, st.z, obstaclesForCharacterAction(obstacles, st.action, st.y), CHARACTER_CORE_RADIUS),
+  );
+  const finalCast = needsPostPass ? resolveCharacterObstacles(partnered, obstacles) : partnered;
+  return syncArchers(finalCast, scene3d, scenePct, durationFrames, fps);
 }

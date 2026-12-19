@@ -308,3 +308,113 @@ export function findFocusSightlineBlockers(
 
   return out;
 }
+
+export interface CharacterBodyVolume {
+  charId: string;
+  pos: Vec3;
+  seated?: boolean;
+  lying?: boolean;
+  heightScale?: number;
+}
+
+/** World-space 3D bounding box for a character's standing, seated, or lying body. */
+export function characterAabb(v: CharacterBodyVolume): Aabb3D {
+  const h = Math.max(0.5, v.heightScale ?? 1);
+  const [x, y, z] = v.pos;
+  if (v.lying) {
+    return {
+      min: [x - 0.55, y, z - 0.3],
+      max: [x + 0.55, y + 0.65 * h, z + 0.3],
+    };
+  }
+  const topY = y + (v.seated ? 2.15 : 2.5) * h;
+  return {
+    min: [x - 0.34, y + 0.1, z - 0.26],
+    max: [x + 0.34, topY, z + 0.26],
+  };
+}
+
+/** Returns IDs of other characters whose body blocks the camera sightline to `targetFace`. */
+export function findCharacterToCharacterBlockers(
+  camPos: Vec3,
+  targetCharId: string,
+  targetFace: Vec3,
+  characters: readonly CharacterBodyVolume[],
+): string[] {
+  const out: string[] = [];
+  for (const ch of characters) {
+    if (ch.charId === targetCharId) continue;
+    const box = characterAabb(ch);
+    if (rayHitsAabb(camPos, targetFace, box.min, box.max, 0.02, 0.96)) {
+      out.push(ch.charId);
+    }
+  }
+  return out;
+}
+
+/** Returns IDs of characters whose body sits within `minClearance` horizontal units and matching height of `camPos`. */
+export function findLensCharacterCollisions(
+  camPos: Vec3,
+  characters: readonly CharacterBodyVolume[],
+  minClearance = 1.15,
+): string[] {
+  const out: string[] = [];
+  for (const ch of characters) {
+    const distXZ = Math.hypot(camPos[0] - ch.pos[0], camPos[2] - ch.pos[2]);
+    if (distXZ >= minClearance) continue;
+    const box = characterAabb(ch);
+    if (camPos[1] >= box.min[1] - 0.35 && camPos[1] <= box.max[1] + 0.35) {
+      out.push(ch.charId);
+    }
+  }
+  return out;
+}
+
+const SIXTEEN_WAY_VIEWS = [
+  "front",
+  "front-front-right",
+  "front-right",
+  "right-front-right",
+  "right",
+  "right-back-right",
+  "back-right",
+  "back-back-right",
+  "back",
+  "back-back-left",
+  "back-left",
+  "left-back-left",
+  "left",
+  "left-front-left",
+  "front-left",
+  "front-front-left",
+] as const;
+
+function wrapAnglePi(angle: number): number {
+  let a = (angle + Math.PI) % (2 * Math.PI);
+  if (a <= 0) a += 2 * Math.PI;
+  return a - Math.PI;
+}
+
+/** Checks whether an explicit side-facing (`"left"` / `"right"`) character is turned into a rear view by the camera azimuth. */
+export function checkSideFacingCoherence(
+  facing: string | undefined,
+  facingMode: string | undefined,
+  camPos: Vec3,
+  charPos: Vec3,
+): { flippedToRear: boolean; resolvedView: string } {
+  if (facingMode === "screen" || (facing !== "left" && facing !== "right")) {
+    return { flippedToRear: false, resolvedView: facing ?? "front" };
+  }
+  const worldYaw = facing === "right" ? Math.PI / 2 : -Math.PI / 2;
+  const dx = camPos[0] - charPos[0];
+  const dz = camPos[2] - charPos[2];
+  const camYaw = Math.hypot(dx, dz) < 1e-4 ? 0 : Math.atan2(dx, dz);
+  const relYaw = wrapAnglePi(worldYaw - camYaw);
+  const step = Math.PI / 8;
+  const idx = ((Math.round(relYaw / step) % 16) + 16) % 16;
+  const resolvedView = SIXTEEN_WAY_VIEWS[idx]!;
+  return {
+    flippedToRear: Math.abs(relYaw) > (9 * Math.PI) / 16,
+    resolvedView,
+  };
+}

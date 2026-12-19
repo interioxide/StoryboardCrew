@@ -907,3 +907,151 @@ test("checkScriptJson rejects unknown geoMap.regions and warns on rectangular te
   const warns = sceneWarnings(j);
   expect(warns.some((w: string) => /axis-aligned rectangle/.test(w))).toBe(true);
 });
+
+test("checkScriptJson rejects characters penetrating GLB model or dressing obstacles and warns on overlaps", () => {
+  const catalog = { "sedan-car": { targetHeightM: 1.55, footprint: [1.9, 4.4] as const } };
+  const bad = okJson();
+  const sb = bad.scenes.find((x: any) => x.role === "body");
+  delete sb.geoMap;
+  sb.scene3d = {
+    ground: { kind: "asphalt", road: true },
+    lighting: "day",
+    era: "modern",
+    camera: "dolly-in",
+    shot: "MS",
+    props: [{ type: "model", model: "sedan-car", x: -2.3, z: -2.8, rotY: 0.4, scale: 1 }],
+    dressing: [{ kind: "streetlight", pos: [-3, 0, -3.5] }],
+    setPieces: [],
+  };
+  sb.characters = [
+    { id: "worker_1", role: "citizen", action: "work_tool", x: -2.35, z: -1.65 },
+  ];
+  const errs = checkScriptJson(bad, { channel, templates, scriptMd: approvedMd(), researchMd, modelCatalog: catalog });
+  expect(errs.some((e: string) => /worker_1.*collides with solid object "model:sedan-car"/i.test(e))).toBe(true);
+
+  const warns = sceneWarnings(bad, { modelCatalog: catalog });
+  expect(warns.some((w: string) => /dressing 0 "streetlight" overlapped model:sedan-car/i.test(w))).toBe(true);
+
+  // Moving both streetlight and worker clear resolves all collision errors and warnings
+  sb.scene3d.dressing = [{ kind: "streetlight", pos: [3.2, 0, -4.45] }];
+  sb.characters = [{ id: "worker_1", role: "citizen", action: "work_tool", x: 0.5, z: 0.5 }];
+  const errsClean = checkScriptJson(bad, { channel, templates, scriptMd: approvedMd(), researchMd, modelCatalog: catalog });
+  expect(errsClean.some((e: string) => /collides with solid object/i.test(e))).toBe(false);
+  const warnsClean = sceneWarnings(bad, { modelCatalog: catalog }).filter((w: string) => w.startsWith(`scene ${sb.id}:`));
+  expect(warnsClean.filter((w: string) => /overlapped|nudged/i.test(w))).toEqual([]);
+});
+
+test("checkScriptJson rejects zoomed-out whole-globe geoMap views and accepts close surface framing", () => {
+  const j = okJson();
+  const sb = j.scenes.find((x: any) => x.role === "body");
+  delete sb.scene3d;
+  sb.geoMap = {
+    renderer: "globe3d",
+    from: { lat: 32, lon: 115, zoom: 1.6, pitch: 15 },
+    to: { lat: 32.06, lon: 118.8, zoom: 6.2, pitch: 28 },
+    highlightCountries: ["China"],
+  };
+  const errs = checkScriptJson(j, { channel, templates, scriptMd: approvedMd(), researchMd });
+  expect(errs.some((e: string) => /geoMap from\.zoom.*shows the entire globe/i.test(e))).toBe(true);
+
+  sb.geoMap = {
+    renderer: "globe3d",
+    from: { lat: 31.8, lon: 115.5, zoom: 6.8, pitch: 8 },
+    to: { lat: 32.06, lon: 118.8, zoom: 11.5, pitch: 18 },
+    highlightCountries: ["China"],
+  };
+  const errsClose = checkScriptJson(j, { channel, templates, scriptMd: approvedMd(), researchMd });
+  expect(errsClose.some((e: string) => /shows the entire globe/i.test(e))).toBe(false);
+  const warnsClose = sceneWarnings(j).filter((w: string) => w.startsWith(`scene ${sb.id}:`) && /will be clamped/.test(w));
+  expect(warnsClose).toEqual([]);
+});
+
+test("sceneWarnings flags character sightline blockers, close macro-prop-orbit, flipped side-facing, and intimate drone-reveal/WIDE", () => {
+  const base = okJson();
+  const sb = base.scenes.find((x: any) => x.role === "body");
+  sb.characters = [
+    { id: "yang", role: "executive", action: "beg_plead", x: 0, z: -2.4 },
+    { id: "judge", role: "leader", action: "sit_idle", x: 0, z: -5.15 },
+  ];
+  sb.scene3d = {
+    ...sb.scene3d,
+    enclosure: { type: "room" },
+    camera: "dolly-in",
+    shot: "CU",
+    followTarget: "judge",
+    props: [],
+    setPieces: [],
+    shots: [],
+  };
+  const charBlockWarns = sceneWarnings(base).filter((w: string) => w.startsWith(`scene ${sb.id}:`));
+  expect(charBlockWarns.some((w: string) => /character "yang" blocks camera sightline to followTarget "judge"/i.test(w))).toBe(true);
+
+  // macro-prop-orbit clipping through clerk's torso
+  const orb = okJson();
+  const sOrb = orb.scenes.find((x: any) => x.role === "body");
+  sOrb.characters = [{ id: "clerk", role: "citizen", action: "standing", x: 0.85, z: 0.95 }];
+  sOrb.scene3d = {
+    ...sOrb.scene3d,
+    enclosure: { type: "room" },
+    camera: "macro-prop-orbit",
+    focusSetPiece: "safe_box",
+    props: [],
+    setPieces: [
+      {
+        name: "safe_box",
+        pos: [1.55, 0, -2.0],
+        parts: [{ shape: "box", size: [1.0, 1.3, 0.9], pos: [0, 0.65, 0], color: "#333333" }],
+      },
+    ],
+    shots: [],
+  };
+  const orbWarns = sceneWarnings(orb).filter((w: string) => w.startsWith(`scene ${sOrb.id}:`));
+  expect(orbWarns.some((w: string) => /macro-prop-orbit.*orbits within 1\.15u of character "clerk"/i.test(w))).toBe(true);
+
+  // over-the-shoulder from the right flipping a left-facing character into rear view
+  const sideFlip = okJson();
+  const sFlip = sideFlip.scenes.find((x: any) => x.role === "body");
+  sFlip.characters = [
+    { id: "yang", role: "executive", action: "sit_talk", x: -0.65, z: -0.91, facing: "front-right" },
+    { id: "family", role: "citizen", action: "sit_weep", x: 0.7, z: 1.1, facing: "left" },
+  ];
+  sFlip.scene3d = {
+    ...sFlip.scene3d,
+    enclosure: { type: "room" },
+    camera: "over-the-shoulder",
+    shot: "MS",
+    followTarget: "family",
+    focusTo: "yang",
+    props: [],
+    setPieces: [],
+    shots: [],
+  };
+  const flipWarns = sceneWarnings(sideFlip).filter((w: string) => w.startsWith(`scene ${sFlip.id}:`));
+  expect(flipWarns.some((w: string) => /turns side-facing character "family" into rear view/i.test(w))).toBe(true);
+
+  // Intimate grouped characters opening with drone-reveal WIDE triggers warning, unless scale element is present
+  const wideInt = okJson();
+  const sWide = wideInt.scenes.find((x: any) => x.role === "body");
+  sWide.characters = [
+    { id: "c1", role: "citizen", action: "nod", x: -0.8, z: 0.5 },
+    { id: "c2", role: "citizen", action: "wave", x: 0.8, z: 0.5 },
+  ];
+  sWide.scene3d = {
+    ...sWide.scene3d,
+    enclosure: { type: "open" },
+    camera: "drone-reveal",
+    shot: "WIDE",
+    props: [],
+    setPieces: [],
+    shots: [],
+  };
+  delete sWide.scene3d.followTarget;
+  const wideWarns = sceneWarnings(wideInt).filter((w: string) => w.startsWith(`scene ${sWide.id}:`));
+  expect(wideWarns.some((w: string) => /frames closely grouped characters too far away/i.test(w))).toBe(true);
+
+  // Adding a ship makes WIDE/drone-reveal valid without warning
+  sWide.scene3d.water = { layout: "ocean-front" };
+  sWide.scene3d.props = [{ type: "ship", x: 0, z: -4, rotY: 0.4 }];
+  const shipWarns = sceneWarnings(wideInt).filter((w: string) => w.startsWith(`scene ${sWide.id}:`));
+  expect(shipWarns.some((w: string) => /frames closely grouped characters too far away/i.test(w))).toBe(false);
+});

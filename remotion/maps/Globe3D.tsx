@@ -36,7 +36,7 @@ import {
   type ScreenBox,
 } from "../lib/geoMap";
 import { WORLD_OCEANS, WORLD_RIVERS } from "../lib/geoPhysical";
-import { globeCameraPose, graticuleStep, projectToScreen, type GlobePose } from "../lib/globe3d";
+import { clampGlobeMapSpec, globeCameraPose, graticuleStep, minGlobeSurfaceZoom, projectToScreen, type GlobePose } from "../lib/globe3d";
 import { CAPTION_FONT } from "../theme";
 import {
   DIST_KM_PER_UNIT,
@@ -286,15 +286,17 @@ function revealOf(r: OverlayReveal, tl: GeoMapTimeline): number {
 type HighlightLabel = { key: string; name: string; lon: number; lat: number; spanDeg: number; reveal: (tl: GeoMapTimeline) => number };
 
 export const Globe3D: React.FC<GeoMapProps> = ({ sceneId, spec: rawSpec, timing, joinFrom: rawJoinFrom, revealAt, durationFrames, staticMode = false }) => {
-  const spec = useMemo(() => cameraGeoMapSpec(rawSpec), [rawSpec]);
-  const joinFrom = useMemo(() => cameraGeoMapSpec(rawJoinFrom), [rawJoinFrom]);
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const progress = staticMode || durationFrames <= 1 ? 1 : frame / (durationFrames - 1);
   const viewport = useMemo(() => ({ width, height }), [width, height]);
+  const spec = useMemo(() => clampGlobeMapSpec(cameraGeoMapSpec(rawSpec), viewport), [rawSpec, viewport]);
+  const joinFrom = useMemo(() => clampGlobeMapSpec(cameraGeoMapSpec(rawJoinFrom), viewport), [rawJoinFrom, viewport]);
   const followRoute = !staticMode && shouldFollowRoute(spec, viewport);
   const timeline = evaluateGeoMapTimeline(progress, durationFrames, revealAt, Boolean(spec.from || joinFrom), staticMode, timing, followRoute);
-  const cam = interpolateMapCamera(spec, progress, staticMode, viewport, joinFrom, timeline.routeProgressAt(0));
+  const rawCam = interpolateMapCamera(spec, progress, staticMode, viewport, joinFrom, timeline.routeProgressAt(0));
+  const minFlightZoom = minGlobeSurfaceZoom(rawCam.pitch ?? 0, viewport);
+  const cam = rawCam.zoom < minFlightZoom ? { ...rawCam, zoom: minFlightZoom } : rawCam;
   const pose = globeCameraPose(cam, viewport);
   const theme = GEO_MAP_THEMES[spec.theme ?? "vice-twilight"];
   const palette = resolveGlobePalette(theme);

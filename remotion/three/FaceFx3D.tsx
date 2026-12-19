@@ -1,7 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import type { CharacterSpec } from "../../src/script/scriptJson.js";
-import { eyeGlintPosition, tearEyePositions, type FaceFxProfile } from "../lib/actor3d";
+import { eyeGlintPosition, FACE_SKIN_FX_Z, tearEyePositions, type FaceFxProfile } from "../lib/actor3d";
 
 const INK = "#1D1D1F";
 const Z = 0.06;
@@ -739,7 +739,7 @@ export const FaceFx3D: React.FC<{ fx: CharacterSpec["fx"]; frame: number } & Fac
         { phase: 0.52, size: 0.105 },
       ];
       return (
-        <group position={[0, 0, Z + 0.012]}>
+        <group position={[0, 0, FACE_SKIN_FX_Z]}>
           {/* Glistening tear pools directly along each visible lower eyelid */}
           {eyes.map((eye, ei) => (
             <mesh key={`pool-${ei}`} position={[eye.x, 0.39, 0]}>

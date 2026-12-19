@@ -628,13 +628,13 @@ export function buildPlan(
       if (p.type === "model" && p.model) referencedModels.add(p.model);
     }
   }
-  const modelCatalog: Record<string, { targetHeightM: number }> = {};
+  const modelCatalog: Record<string, { targetHeightM: number; footprint?: [number, number] }> = {};
   if (referencedModels.size > 0) {
     try {
       const cat = loadModelCatalog();
       for (const entry of cat.models) {
         if (referencedModels.has(entry.id)) {
-          modelCatalog[entry.id] = { targetHeightM: entry.targetHeightM };
+          modelCatalog[entry.id] = { targetHeightM: entry.targetHeightM, footprint: entry.footprint };
         }
       }
     } catch {

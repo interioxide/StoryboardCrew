@@ -358,8 +358,8 @@ export const STORY_ACTIONS: Partial<Record<ActorAction, StoryAction>> = {
     fist: "both",
   },
   dragged_away: {
-    base: { by: -0.08, tt: 0.12, h: 0.1, rr: 0.36, R: [1.04, 1.05], L: [0.28, 1], lg: [0.5, -0.16, 0.34, -0.1] },
-    add: t => ({ tt: sin(t * 5) * 0.07, h: sin(t * 5 + 0.7) * 0.09, rr: sin(t * 2.2) * 0.04, armL: sin(t * 5) * 0.1, lg: [sin(t * 5) * 0.14, 0, -sin(t * 5) * 0.14, 0] }),
+    base: { by: -0.09, tt: 0.12, h: 0.16, rr: 0.06, R: [1.06, 0.84], L: [0.8, 0.78], lg: [0.52, -0.32, 0.18, -0.38] },
+    add: t => ({ tt: sin(t * 6.2) * 0.06, h: sin(t * 6.2 + 0.7) * 0.07, rr: sin(t * 2.4) * 0.02, armL: sin(t * 6.2) * 0.1, lg: [sin(t * 6.2) * 0.16, 0, -sin(t * 6.2) * 0.16, 0] }),
     mouth: t => ({ w: 0.19, h: 0.1 + wave(t, 1.6) * 0.05, mood: "open" }),
     fist: "both",
     contact: true,
@@ -614,11 +614,11 @@ export const STORY_PROP_SEC = 0.25;
 export const storyPropAmount = ease;
 
 /** How far apart two characters stand for an action that meets another person. */
-const PARTNER_GAP: Partial<Record<ActorAction, number>> = { hug: 0.72, kneel_hug: 0.58, mano_po: 1.15, punch: 1.35, interview_mic: 1.5, dragged_away: 1.5 };
+const PARTNER_GAP: Partial<Record<ActorAction, number>> = { hug: 0.72, kneel_hug: 0.58, mano_po: 1.15, punch: 1.35, interview_mic: 1.5, dragged_away: 0.72 };
 export const PARTNER_REACH = 4;
 const PARTNER_SEC = 0.6;
 
-type Placed = { x: number; y: number; z: number; action: ActorAction; prevAction: ActorAction; actionElapsedSec: number; facing: string; turn?: number };
+type Placed = { x: number; y: number; z: number; action: ActorAction; prevAction: ActorAction; actionElapsedSec: number; facing: string; turn?: number; partnerDir?: -1 | 1 };
 
 /** Index of the closest other character within reach, or -1. */
 export function nearestPartner(i: number, states: ReadonlyArray<Pick<Placed, "x" | "y" | "z">>): number {
@@ -711,7 +711,8 @@ export const needsPartner = (action: ActorAction): boolean => PARTNER_GAP[action
  * nearest other character. Two huggers meet in the middle. Eases in and back out, so nobody jumps.
  */
 export function meetPartners<T extends Placed>(states: ReadonlyArray<T>): T[] {
-  return states.map((st, i) => {
+  const pullerDir = new Map<number, -1 | 1>();
+  const moved = states.map((st, i) => {
     const changed = st.prevAction !== st.action;
     const into = changed ? ease(st.actionElapsedSec / PARTNER_SEC) : 1;
     const gapNow = PARTNER_GAP[st.action];
@@ -720,11 +721,13 @@ export function meetPartners<T extends Placed>(states: ReadonlyArray<T>): T[] {
     const mate = nearestPartner(i, states);
     if (mate < 0) return st;
     const partner = states[mate]!;
-    const side = st.x <= partner.x ? -1 : 1;
+    const side: -1 | 1 = st.x <= partner.x ? -1 : 1;
+    if (st.action === "dragged_away") pullerDir.set(mate, side);
     const placeFor = (gap: number, action: ActorAction): Point => {
       if (action === "hug" && (partner.action === "hug" || partner.prevAction === "hug")) return [(st.x + partner.x) / 2 + (side * gap) / 2, (st.z + partner.z) / 2 + (i < mate ? 0.05 : -0.05)];
-      // A kneeling hugger sits just in front, so their arms can pass behind the other person.
-      return [partner.x + side * gap, partner.z + (action === "kneel_hug" ? 0.12 : 0)];
+      // A kneeling hugger sits just in front, so their arms can pass behind the other person; a dragged person sits slightly behind so the puller's hands grip in front.
+      const tugOffset = action === "dragged_away" ? -side * Math.sin(st.actionElapsedSec * 5.2) * 0.025 : 0;
+      return [partner.x + side * gap + tugOffset, partner.z + (action === "kneel_hug" ? 0.12 : action === "dragged_away" ? -0.04 : 0)];
     };
     const from = gapWas === undefined ? ([st.x, st.z] as Point) : placeFor(gapWas, st.prevAction);
     const to = gapNow === undefined ? ([st.x, st.z] as Point) : placeFor(gapNow, st.action);
@@ -733,4 +736,5 @@ export function meetPartners<T extends Placed>(states: ReadonlyArray<T>): T[] {
     const facingYaw = facing === st.facing ? (st as { facingYaw?: number }).facingYaw : (facing === "right" ? Math.PI / 2 : -Math.PI / 2) * into;
     return { ...st, facing: facing as T["facing"], ...(turn !== undefined ? { turn } : {}), ...(facingYaw !== undefined ? { facingYaw } : {}), x: from[0] + (to[0] - from[0]) * into, z: from[1] + (to[1] - from[1]) * into };
   });
+  return pullerDir.size === 0 ? moved : moved.map((st, i) => (pullerDir.has(i) ? { ...st, partnerDir: pullerDir.get(i) } : st));
 }

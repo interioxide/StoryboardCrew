@@ -1,5 +1,6 @@
 export type CatalogEntryInfo = {
   targetHeightM: number;
+  footprint?: readonly [number, number];
 };
 
 /** Semantic mapping from procedural dressing/prop kinds to canonical CC0 catalog model IDs. */

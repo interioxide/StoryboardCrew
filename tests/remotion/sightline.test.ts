@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { sceneCamera } from "../../remotion/lib/sceneCamera.js";
 import {
+  checkSideFacingCoherence,
   findCharacterSightlineBlockers,
+  findCharacterToCharacterBlockers,
   findFocusSightlineBlockers,
+  findLensCharacterCollisions,
   hiddenOccludingDressingIndices,
   hiddenOccludingPropIndices,
   rayHitsAabb,
 } from "../../remotion/lib/sightline.js";
+import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
 
 describe("sightline character occlusion protection", () => {
   it("detects when a tall prop sits between the camera and a character", () => {
@@ -92,5 +97,122 @@ describe("sightline character occlusion protection", () => {
       5,
     );
     expect(blockers).toEqual(['setPiece "defense-table-empty"']);
+  });
+});
+
+describe("character-to-character sightlines, lens clearance, and side-view coherence", () => {
+  it("flags foreground standing character blocking followTarget judge, but ignores collapsed or laterally offset characters", () => {
+    const camPos = [0, 2.5, 1.8] as const;
+    const judgeFace = [0, 1.85, -5.15] as const;
+    expect(
+      findCharacterToCharacterBlockers(camPos, "judge", judgeFace, [
+        { charId: "judge", pos: [0, 0, -5.15], seated: true },
+        { charId: "yang", pos: [0, 0, 0.48] },
+      ]),
+    ).toEqual(["yang"]);
+
+    // Lying/collapsed foreground character stays low (height <= 0.65m), leaving judge unobstructed
+    expect(
+      findCharacterToCharacterBlockers(camPos, "judge", judgeFace, [
+        { charId: "judge", pos: [0, 0, -5.15], seated: true },
+        { charId: "yang", pos: [0, 0, 0.48], lying: true },
+      ]),
+    ).toEqual([]);
+
+    // Offset OTS foreground character does not intersect the judge ray
+    expect(
+      findCharacterToCharacterBlockers([-2.4, 2.5, 2.2], "judge", judgeFace, [
+        { charId: "judge", pos: [0, 0, -5.15], seated: true },
+        { charId: "yang", pos: [0, 0, 0.48] },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("detects when a showcase orbit lens passes within 1.15u of a standing character", () => {
+    const chars = [{ charId: "clerk", pos: [0.85, 0, 0.95] as const }];
+    expect(findLensCharacterCollisions([1.05, 1.5, 1.2], chars, 1.15)).toEqual(["clerk"]);
+    expect(findLensCharacterCollisions([2.4, 1.5, 1.8], chars, 1.15)).toEqual([]);
+  });
+
+  it("detects when a steep right-side camera flips a left-facing character into rear view", () => {
+    const gentle = checkSideFacingCoherence("left", "world", [-0.78, 2.17, 9.11], [0.7, 0, 1.1]);
+    expect(gentle.flippedToRear).toBe(false);
+    expect(gentle.resolvedView).toBe("left");
+
+    const steepRight = checkSideFacingCoherence("left", "world", [3.3, 2.6, 7.1], [0.7, 0, 1.1]);
+    expect(steepRight.flippedToRear).toBe(true);
+    expect(steepRight.resolvedView).toMatch(/back/);
+  });
+
+  it("sceneCamera automatically avoids blocking foreground characters and lens-character collisions, leaving clean shots unchanged", () => {
+    // 1. Blocked judge sightline (dolly-in behind defendant) -> resolved pose has zero character blockers
+    const courtScene3d = Scene3dSchema.parse({
+      enclosure: { type: "room" },
+      camera: "dolly-in",
+      shot: "CU",
+      followTarget: "judge",
+      props: [],
+      setPieces: [],
+    });
+    const courtChars = [
+      { ...CharacterSpecSchema.parse({ id: "yang", role: "executive", x: 0, z: 0.48, action: "beg_plead" }), startAction: "beg_plead", startExpression: "worried" } as any,
+      { ...CharacterSpecSchema.parse({ id: "judge", role: "leader", x: 0, z: -5.15, action: "sit_idle" }), startAction: "sit_idle", startExpression: "angry" } as any,
+    ];
+    const courtCam = sceneCamera(
+      { scene3d: courtScene3d, characters: courtChars, durationFrames: 90, fps: 30, width: 1080, height: 1920 },
+      45,
+    );
+    expect(
+      findCharacterToCharacterBlockers(courtCam.pose.pos, "judge", [0, 1.5, -5.15], [
+        { charId: "yang", pos: [0, 0, 0.48] },
+        { charId: "judge", pos: [0, 0, -5.15], seated: true },
+      ]),
+    ).toEqual([]);
+    expect(
+      findLensCharacterCollisions(courtCam.pose.pos, [
+        { charId: "yang", pos: [0, 0, 0.48] },
+        { charId: "judge", pos: [0, 0, -5.15], seated: true },
+      ]),
+    ).toEqual([]);
+
+    // 2. Macro-prop-orbit near clerk -> camera pushed clear (>= 1.15u from clerk)
+    const orbitScene3d = Scene3dSchema.parse({
+      enclosure: { type: "room" },
+      camera: "macro-prop-orbit",
+      focusSetPiece: "safe_box",
+      props: [],
+      setPieces: [
+        {
+          name: "safe_box",
+          pos: [1.55, 0, -2.0],
+          parts: [{ shape: "box", size: [1.0, 1.3, 0.9], pos: [0, 0.65, 0], color: "#333333" }],
+        },
+      ],
+    });
+    const clerk = [{ ...CharacterSpecSchema.parse({ id: "clerk", role: "citizen", x: 0.85, z: 0.95, action: "standing" }), startAction: "standing", startExpression: "neutral" } as any];
+    for (const f of [0, 30, 60, 89]) {
+      const orbitCam = sceneCamera(
+        { scene3d: orbitScene3d, characters: clerk, durationFrames: 90, fps: 30, width: 1080, height: 1920 },
+        f,
+      );
+      expect(findLensCharacterCollisions(orbitCam.pose.pos, [{ charId: "clerk", pos: [0.85, 0, 0.95] }], 1.15)).toEqual([]);
+    }
+
+    // 3. Clean unobstructed shot stays at its exact nominal z (> 2.5u)
+    const cleanScene3d = Scene3dSchema.parse({
+      enclosure: { type: "open" },
+      camera: "dolly-in",
+      shot: "MS",
+      followTarget: "hero",
+      props: [],
+      setPieces: [],
+    });
+    const hero = [{ ...CharacterSpecSchema.parse({ id: "hero", role: "citizen", x: 0, z: 0, action: "standing" }), startAction: "standing", startExpression: "happy" } as any];
+    const cleanCam = sceneCamera(
+      { scene3d: cleanScene3d, characters: hero, durationFrames: 90, fps: 30, width: 1080, height: 1920 },
+      45,
+    );
+    expect(cleanCam.pose.pos[0]).toBeCloseTo(0, 1);
+    expect(cleanCam.pose.pos[2]).toBeGreaterThan(2.5);
   });
 });

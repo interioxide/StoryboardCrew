@@ -250,6 +250,43 @@ const FRONT_OF_CHEST_TWO_HAND_ACTIONS = new Set<ActorAction>([
   "work_tool", "dig_shovel", "pour_flask", "crouch_inspect", "pulling", "row", "hammer_forge", "lying", "sleeping",
 ]);
 
+/** Actions whose arms/hands raise in front of the face and must render cleanly in front of eyes, mouth, mustache, and tears. */
+export const FRONT_OF_FACE_ARM_ACTIONS = new Set<ActorAction>([
+  "weep", "sit_weep", "cover_eyes", "facepalm", "wipe_sweat", "cough_sick",
+]);
+
+/** Head group Z offset relative to torso (0); used with FACE_SKIN_FX_Z for arm-vs-face Z layering. */
+export const HEAD_GROUP_Z = 0.048;
+/** Skin-level facial FX depth inside the Head group: in front of eyes (0.020), behind front-of-face arms (>= 0.102). */
+export const FACE_SKIN_FX_Z = 0.024;
+/** Highest Z used by torso clothing layers (belts, buckles, outerwear, accessories, front customAccents). */
+export const TORSO_FRONT_SURFACE_MAX_Z = 0.06;
+/** Minimum render Z for camera-facing arms so `HoseLimb` ink (z - 0.006) stays strictly in front of belts and buckles. */
+export const ARM_FRONT_CLEAR_Z = 0.068;
+/** Maximum render Z for rear-side arms so `CartoonHand2D` (z + 0.015) stays strictly behind the torso silhouette. */
+export const ARM_BEHIND_CLEAR_Z = -0.042;
+
+/**
+ * Maps a continuous layout `armZ` out of the torso front-surface band `[0, TORSO_FRONT_SURFACE_MAX_Z]` so
+ * camera-facing arms/hands always render in front of waist belts, buckles, and torso trim without breaking
+ * smooth orbit tests or rear-arm occlusion.
+ */
+export function resolveRenderArmZ(
+  armZ: number,
+  opts?: { frontOfFace?: boolean; isRight?: boolean },
+): number {
+  if (armZ >= 0) {
+    if (opts?.frontOfFace) {
+      return +Math.max(armZ, opts.isRight ? 0.114 : 0.102).toFixed(4);
+    }
+    const mapped = ARM_FRONT_CLEAR_Z + (Math.min(armZ, 0.078) / 0.078) * 0.014 + (opts?.isRight ? 0.003 : 0);
+    return +Math.max(armZ, mapped).toFixed(4);
+  }
+  const t = Math.min(1, Math.abs(armZ) / 0.058);
+  const mapped = ARM_BEHIND_CLEAR_Z - t * 0.016;
+  return +Math.min(armZ, mapped).toFixed(4);
+}
+
 export type FaceFxProfile = {
   faceShiftX?: number;
   eyeSpacing?: number;
@@ -308,6 +345,7 @@ function profileLayout(
   forceExactView = false,
 ): CharacterProfileLayout {
   const riding = isMountedRider(action, mounted);
+  const frontOfFace = FRONT_OF_FACE_ARM_ACTIONS.has(action);
   if (facing === "front" && !riding) {
     return {
       view: "front",
@@ -321,8 +359,8 @@ function profileLayout(
       faceShiftX: 0,
       leftShoulderXScale: -1,
       rightShoulderXScale: 1,
-      leftArmZ: 0.068,
-      rightArmZ: 0.085,
+      leftArmZ: frontOfFace ? 0.102 : 0.068,
+      rightArmZ: frontOfFace ? 0.114 : 0.085,
       leftLegX: -0.2,
       leftLegZ: -0.02,
       rightLegX: 0.2,
@@ -500,8 +538,8 @@ function profileLayout(
     faceShiftX,
     leftShoulderXScale: isRight ? -nearShoulder : -farShoulder,
     rightShoulderXScale: isRight ? farShoulder : nearShoulder,
-    leftArmZ: isRight ? 0.076 : bothArmsFront ? 0.062 : -0.042,
-    rightArmZ: isRight ? (bothArmsFront ? 0.062 : -0.042) : 0.076,
+    leftArmZ: frontOfFace ? (isRight ? 0.114 : 0.102) : isRight ? 0.076 : bothArmsFront ? 0.062 : -0.042,
+    rightArmZ: frontOfFace ? (isRight ? 0.102 : 0.114) : isRight ? (bothArmsFront ? 0.062 : -0.042) : 0.076,
     leftLegX: isRight ? -nearLeg : -farLeg,
     leftLegZ: isRight ? -0.018 : -0.042,
     rightLegX: isRight ? farLeg : nearLeg,
@@ -1995,6 +2033,7 @@ function postureForAction(
   habit: MicroHabitOffset = { weightShift: 0, headCock: 0, microNod: 0, handAdjustL: 0, handAdjustR: 0 },
   isDead = false,
   weaponRight = false,
+  partnerDir?: -1 | 1,
 ): ActionPosture {
   const pTime = tSec + personality.phaseOffset;
   const gScale = personality.energyScale * gestureEnergy;
@@ -2075,8 +2114,30 @@ function postureForAction(
       const frantic = Math.sin(tSec * 13.5) * 0.24;
       return { bodyOffsetY: -0.05, torsoTiltZ: -0.24 * travelDir, armL: -1.55 - frantic, elbowL: -0.75, armR: 1.55 + frantic, elbowR: 0.75, headTilt: 0.09 * travelDir };
     }
-    case "pulling":
-      return { bodyOffsetY: -0.06, torsoTiltZ: 0.16, armL: -0.95 + sway, elbowL: -0.35, armR: 1.0 + sway, elbowR: 0.35, headTilt: -0.07 };
+    case "pulling": {
+      const tug = Math.sin(tSec * 5.2) * 0.12;
+      const pullDir = partnerDir ?? d;
+      if (pullDir !== d) {
+        return {
+          bodyOffsetY: -0.08,
+          torsoTiltZ: (-0.16 - tug * 0.25) * d,
+          armL: (1.38 - tug) * pullDir,
+          elbowL: (0.1 + tug * 0.3) * pullDir,
+          armR: (1.24 - tug) * pullDir,
+          elbowR: (0.16 + tug * 0.3) * pullDir,
+          headTilt: -0.05 * d,
+        };
+      }
+      return {
+        bodyOffsetY: -0.1,
+        torsoTiltZ: (0.22 + tug * 0.35) * pullDir,
+        armL: (1.24 - tug) * pullDir,
+        elbowL: (0.14 + tug * 0.4) * pullDir,
+        armR: (1.36 - tug) * pullDir,
+        elbowR: (0.08 + tug * 0.4) * pullDir,
+        headTilt: -0.08 * pullDir,
+      };
+    }
     case "falling":
       return { bodyOffsetY: -0.14, torsoTiltZ: 0.28, armL: -1.75 + gentlePulse, elbowL: -0.35, armR: 1.6 - gentlePulse, elbowR: 0.35, headTilt: 0.12 };
     case "collapse":
@@ -3789,8 +3850,8 @@ export function evaluateActorPose(
   const facingDir: -1 | 1 = hDir !== 0 ? hDir : reachDir;
   // A weapon in the right hand swaps the arms of actions that hold something (cradle_baby_guard): the left arm holds.
   const weaponRight = Boolean(context?.rightProp && context.rightProp !== "none");
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) || isSideViewAction(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead", weaponRight);
-  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) || isSideViewAction(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead", weaponRight);
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) || isSideViewAction(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead", weaponRight, state.partnerDir);
+  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) || isSideViewAction(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead", weaponRight, state.partnerDir);
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
@@ -3979,7 +4040,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
         expression === "angry" || expression === "shouting";
       const isLunge =
         action === "charge" || action === "sword_swing" || action === "throw" || action === "finger_wag" ||
-        action === "shove" || action === "steal_grab";
+        action === "shove" || action === "steal_grab" || action === "pulling";
       if (isWideBrace) {
         legLRot = -0.22;
         legRRot = 0.22;
@@ -4219,6 +4280,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const isContactAction =
     state.action === "carry" || state.action === "carried" || state.action === "lying" || state.action === "sleeping" ||
     state.action === "arrest" || state.action === "shove" || state.action === "pat_shoulder" || state.action === "handshake" || state.action === "steal_grab" ||
+    state.action === "pulling" ||
     state.partnerDir !== undefined ||
     Boolean(STORY_ACTIONS[state.action]?.contact) ||
     // An archer's bow arm must reach out to aim; folding it to dodge a neighbour leaves them limp-armed.
@@ -5294,5 +5356,76 @@ export function seatedLegLayout(bodyHeight: number, action?: string, sit = 1): {
     shinBottom: 0.1,
     shoeY: from(0.1, 0.075),
     shoeZ: from(0, 0.4),
+  };
+}
+
+/**
+ * Side-view seated leg kinematics (two-bone FK rendered with `jointedLimbPoints`):
+ * thighs extend horizontally along the chair seat past its front edge, and shins drop cleanly
+ * to the floor at `ANKLE_Y = 0.08` with subtle depth separation between near and far legs.
+ */
+export function seatedSideLegs(
+  bodyHeight: number,
+  dir: -1 | 1,
+  action?: string,
+  sit = 1,
+): {
+  hipY: number;
+  upperLen: number;
+  leftHipX: number;
+  rightHipX: number;
+  leftLegZ: number;
+  rightLegZ: number;
+  legLRot: number;
+  kneeLRot: number;
+  legRRot: number;
+  kneeRRot: number;
+  leftLowerLen: number;
+  rightLowerLen: number;
+  nearLeg: "L" | "R";
+  farLeg: "L" | "R";
+} {
+  const h = Math.max(0.5, bodyHeight);
+  const s = clamp01(sit);
+  const lift = action === "sit_shocked" ? 0.04 : 0;
+  const seatedThighY = (CHAIR_SEAT_TOP + 0.05) / h + lift;
+  const hipY = lerp(HIP_Y, seatedThighY, s);
+  const upperLen = lerp(0.42, 0.46, s);
+  const facingRight = dir >= 0;
+  const nearLeg: "L" | "R" = facingRight ? "L" : "R";
+  const farLeg: "L" | "R" = facingRight ? "R" : "L";
+
+  const nearHipX = lerp(facingRight ? -0.04 : 0.04, -dir * 0.02, s);
+  const farHipX = lerp(facingRight ? 0.04 : -0.04, dir * 0.04, s);
+
+  const nearUpperRot = 1.54 * dir * s;
+  const nearLowerRot = -1.49 * dir * s;
+  const farUpperRot = 1.52 * dir * s;
+  const farLowerRot = -1.38 * dir * s;
+
+  const ANKLE_Y = 0.08;
+  const nearKneeY = hipY - upperLen * Math.cos(nearUpperRot);
+  const nearLowerLen = Math.max(0.42, (nearKneeY - ANKLE_Y) / Math.cos(nearUpperRot + nearLowerRot));
+  const farKneeY = hipY - upperLen * Math.cos(farUpperRot);
+  const farLowerLen = Math.max(0.42, (farKneeY - ANKLE_Y) / Math.cos(farUpperRot + farLowerRot));
+
+  const nearLegZ = lerp(-0.018, 0.004, s);
+  const farLegZ = lerp(-0.044, -0.026, s);
+
+  return {
+    hipY,
+    upperLen,
+    leftHipX: facingRight ? nearHipX : farHipX,
+    rightHipX: facingRight ? farHipX : nearHipX,
+    leftLegZ: facingRight ? nearLegZ : farLegZ,
+    rightLegZ: facingRight ? farLegZ : nearLegZ,
+    legLRot: facingRight ? nearUpperRot : farUpperRot,
+    kneeLRot: facingRight ? nearLowerRot : farLowerRot,
+    legRRot: facingRight ? farUpperRot : nearUpperRot,
+    kneeRRot: facingRight ? farLowerRot : nearLowerRot,
+    leftLowerLen: facingRight ? nearLowerLen : farLowerLen,
+    rightLowerLen: facingRight ? farLowerLen : nearLowerLen,
+    nearLeg,
+    farLeg,
   };
 }

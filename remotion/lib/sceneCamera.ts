@@ -1,7 +1,16 @@
 import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { StyleBible } from "../../src/config/styleBibleTypes.js";
 import type { DocRevealSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { bodyHeightScale, bodyProportions, evaluateActor3d, facingHorizontalDir, headHeight, headPoint, type Actor3dState } from "./actor3d.ts";
+import { bodyHeightScale, bodyProportions, evaluateActor3d, facingHorizontalDir, headHeight, headPoint, isSeatedAction, type Actor3dState } from "./actor3d.ts";
+import { LYING_ACTIONS } from "./obstacles3d.ts";
+import {
+  characterAabb,
+  findCharacterSightlineBlockers,
+  findCharacterToCharacterBlockers,
+  findLensCharacterCollisions,
+  type CharacterBodyVolume,
+  type Vec3,
+} from "./sightline.ts";
 import { surfaceHeightAt } from "./dressing.ts";
 import { evaluateAnimal3d } from "./animal3d.ts";
 import { evaluateProjectile } from "./projectiles.ts";
@@ -10,6 +19,7 @@ import { docStateAt, docTimeline, holderHandPoint, pushedPose, type DocRevealCon
 import { DRESSING_FOOTPRINT, WALL_DRESSING } from "./dressing.ts";
 import { slowmoFrame } from "./slowmo.ts";
 import { stageCast } from "./stageCast.ts";
+import type { CatalogEntryInfo } from "./modelMatch.ts";
 import { factionCentroid } from "./battlefield.ts";
 import { getVehicleScale, type VehicleScaleSpec } from "./vehicleScale.ts";
 import { WATER_LAYOUT_METRICS } from "./worldPlacement.ts";
@@ -304,6 +314,8 @@ export type SceneCameraInput = {
   docCfg?: DocRevealConfig;
   /** Camera-carried scene change: this camera surges out of, or arrives into, the overlap window. */
   carry?: { role: "in" | "out"; progress: number };
+  /** Optional catalog model sizing & footprint metadata so collision avoidance sees GLB footprints. */
+  modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>;
 };
 
 /** Seconds the camera waits on the new place before it settles on someone walking in. */
@@ -318,9 +330,150 @@ function aheadOfEntry(st: Actor3dState, c: PlannedCharacter, tSec: number): Acto
   return { ...st, x: st.x + lead[0] * left, z: st.z + lead[1] * left };
 }
 
+const EXEMPT_SIGHTLINE_CAMERAS = new Set<Scene3dSpec["camera"]>([
+  "pov",
+  "top-down",
+  "birds-eye",
+  "portal-push-through",
+  "top-down-plunge",
+]);
+
+function clampCameraToRoom(p: [number, number, number], isIndoor: boolean): [number, number, number] {
+  if (!isIndoor) return p;
+  return [
+    Math.max(-11.5, Math.min(11.5, p[0])),
+    Math.max(0.65, Math.min(8.2, p[1])),
+    Math.max(-8.0, p[2]),
+  ];
+}
+
+function pushClearOfCollidedChars(
+  pos: [number, number, number],
+  characters: readonly CharacterBodyVolume[],
+  isIndoor: boolean,
+): [number, number, number] {
+  let out: [number, number, number] = [...pos];
+  for (let pass = 0; pass < 3; pass++) {
+    const hitIds = findLensCharacterCollisions(out, characters, 1.15);
+    if (!hitIds.length) break;
+    const ch = characters.find(c => c.charId === hitIds[0]);
+    if (!ch) break;
+    const dx = out[0] - ch.pos[0];
+    const dz = out[2] - ch.pos[2];
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.08) {
+      out = clampCameraToRoom([out[0], out[1] + 0.9, out[2] + 0.85], isIndoor);
+    } else {
+      const k = 1.3 / dist;
+      out = clampCameraToRoom([ch.pos[0] + dx * k, out[1], ch.pos[2] + dz * k], isIndoor);
+    }
+  }
+  return out;
+}
+
+/**
+ * Deterministic render-time camera safety pass:
+ * 1) Keeps the camera lens clear of character bodies (`>= 1.15u`),
+ * 2) Steps past or laterally shifts around foreground character blockers along explicit `followTarget` sightlines,
+ * 3) Elevates or shifts past solid props/setPieces obstructing the target face.
+ * Returns `pose` untouched when no obstruction exists.
+ */
+export function resolveUnobstructedCameraPose(
+  pose: Camera3dPose,
+  opts: {
+    scene3d: Scene3dSpec;
+    characters: readonly CharacterBodyVolume[];
+    targetCharId?: string;
+    targetFace?: Vec3;
+    focusSetPiece?: string;
+    focusDressing?: number;
+    isIndoor?: boolean;
+    camera: Scene3dSpec["camera"];
+  },
+): Camera3dPose {
+  if (EXEMPT_SIGHTLINE_CAMERAS.has(opts.camera) || !opts.characters.length) return pose;
+  const isIndoor = Boolean(opts.isIndoor);
+  let pos: [number, number, number] = [...pose.pos];
+
+  if (findLensCharacterCollisions(pos, opts.characters, 1.15).length > 0) {
+    pos = pushClearOfCollidedChars(pos, opts.characters, isIndoor);
+  }
+
+  const { targetCharId, targetFace, scene3d, focusSetPiece, focusDressing } = opts;
+  const hasClearSightline = (cand: [number, number, number]): boolean => {
+    if (findLensCharacterCollisions(cand, opts.characters, 1.15).length > 0) return false;
+    if (targetCharId && targetFace) {
+      if (findCharacterToCharacterBlockers(cand, targetCharId, targetFace, opts.characters).length > 0) return false;
+      if (findCharacterSightlineBlockers(scene3d, [{ charId: targetCharId, camPos: cand, target: targetFace }], focusSetPiece, focusDressing).length > 0) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  if (targetCharId && targetFace && findCharacterToCharacterBlockers(pos, targetCharId, targetFace, opts.characters).length > 0) {
+    const vx = targetFace[0] - pos[0];
+    const vy = targetFace[1] - pos[1];
+    const vz = targetFace[2] - pos[2];
+    const totalDist = Math.hypot(vx, vy, vz) || 1;
+    const ux = vx / totalDist;
+    const uy = vy / totalDist;
+    const uz = vz / totalDist;
+
+    const candidates: [number, number, number][] = [];
+    const blockers = findCharacterToCharacterBlockers(pos, targetCharId, targetFace, opts.characters);
+    let maxBlockerProj = 0;
+    for (const id of blockers) {
+      const ch = opts.characters.find(c => c.charId === id);
+      if (!ch) continue;
+      const box = characterAabb(ch);
+      const cx = (box.min[0] + box.max[0]) * 0.5 - pos[0];
+      const cy = (box.min[1] + box.max[1]) * 0.5 - pos[1];
+      const cz = (box.min[2] + box.max[2]) * 0.5 - pos[2];
+      const proj = cx * ux + cy * uy + cz * uz;
+      if (proj > maxBlockerProj) maxBlockerProj = proj;
+    }
+    if (maxBlockerProj > 0 && totalDist - (maxBlockerProj + 1.25) >= 2.8) {
+      const stepDist = maxBlockerProj + 1.25;
+      candidates.push(clampCameraToRoom([pos[0] + ux * stepDist, pos[1] + uy * stepDist, pos[2] + uz * stepDist], isIndoor));
+    }
+    const hLen = Math.hypot(vx, vz) || 1;
+    const px = -vz / hLen;
+    const pz = vx / hLen;
+    for (const [lat, up] of [[1.5, 0.35], [-1.5, 0.35], [2.2, 0.55], [-2.2, 0.55]] as const) {
+      candidates.push(clampCameraToRoom([pos[0] + px * lat, pos[1] + up, pos[2] + pz * lat], isIndoor));
+    }
+    const chosen = candidates.find(hasClearSightline);
+    if (chosen) pos = chosen;
+  }
+
+  if (
+    targetCharId &&
+    targetFace &&
+    findCharacterSightlineBlockers(scene3d, [{ charId: targetCharId, camPos: pos, target: targetFace }], focusSetPiece, focusDressing).length > 0
+  ) {
+    const vx = targetFace[0] - pos[0];
+    const vz = targetFace[2] - pos[2];
+    const hLen = Math.hypot(vx, vz) || 1;
+    const px = -vz / hLen;
+    const pz = vx / hLen;
+    const candidates: [number, number, number][] = [
+      clampCameraToRoom([pos[0], pos[1] + 0.75, pos[2]], isIndoor),
+      clampCameraToRoom([pos[0], pos[1] + 1.25, pos[2]], isIndoor),
+      clampCameraToRoom([pos[0] + px * 1.2, pos[1] + 0.5, pos[2] + pz * 1.2], isIndoor),
+      clampCameraToRoom([pos[0] - px * 1.2, pos[1] + 0.5, pos[2] - pz * 1.2], isIndoor),
+    ];
+    const chosen = candidates.find(hasClearSightline);
+    if (chosen) pos = chosen;
+  }
+
+  if (pos[0] === pose.pos[0] && pos[1] === pose.pos[1] && pos[2] === pose.pos[2]) return pose;
+  return { ...pose, pos };
+}
+
 /** The finished camera of a scene at one of its frames, with the cast as drawn. Pure: any scene can ask for any other's. */
 export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
-  const { scene3d, characters, durationFrames, fps, width, height, revealAt = 0, sceneId, emphasisFrames = [], cameraStyle, staticMode = false, docCfg, carry } = input;
+  const { scene3d, characters, durationFrames, fps, width, height, revealAt = 0, sceneId, emphasisFrames = [], cameraStyle, staticMode = false, docCfg, carry, modelCatalog } = input;
   const worldFrame = staticMode ? sceneFrame : slowmoFrame(sceneFrame, durationFrames, scene3d.slowmo);
   const orientation = width > height ? "landscape" : "portrait";
   const scenePct = durationFrames <= 1 ? 0 : Math.min(1, sceneFrame / (durationFrames - 1));
@@ -329,7 +482,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
   const active: ActiveShot = staticMode
     ? { camera: "static", shot: scene3d.shot, followTarget: scene3d.followTarget, index: 0, startPct: 0, endPct: 1 }
     : activeShot(scene3d, scenePct);
-  const actorStates = stageCast(scene3d, characters, worldFrame, scenePct, durationFrames, fps);
+  const actorStates = stageCast(scene3d, characters, worldFrame, scenePct, durationFrames, fps, modelCatalog);
 
   // Zoom-to-read document beat: timeline, holder, and the holder raising it (raise-unroll).
   const docSpec: DocRevealSpec | undefined = staticMode ? undefined : scene3d.docReveal;
@@ -351,12 +504,20 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
   const entering = !staticMode && characters.some(c => c.carry?.lead);
 
   /** Camera pose for one shot at a scene frame; characters run on the scene clock, the move on the shot's. */
-  const shotPose = (sh: ActiveShot, sf: number): { pose: Camera3dPose; target: PlannedCharacter | undefined; subject: [number, number, number] | undefined; impactJolt: number } => {
+  const toBodyVolume = (ch: PlannedCharacter, st: Actor3dState): CharacterBodyVolume => ({
+    charId: ch.id ?? ch.role,
+    pos: [st.x, ch.y ?? 0, st.z],
+    seated: isSeatedAction(st.action),
+    lying: LYING_ACTIONS.has(st.action),
+    heightScale: bodyHeightScale(bodyProportions(ch.build, ch.id ?? ch.role)),
+  });
+
+  const shotPose = (sh: ActiveShot, sf: number, rawOnly = false): { pose: Camera3dPose; target: PlannedCharacter | undefined; subject: [number, number, number] | undefined; impactJolt: number } => {
     const startF = Math.round(sh.startPct * (durationFrames - 1));
     const endF = Math.round(sh.endPct * (durationFrames - 1));
     const drawn = sf === sceneFrame
       ? actorStates
-      : stageCast(scene3d, characters, sf, durationFrames <= 1 ? 0 : Math.min(1, sf / (durationFrames - 1)), durationFrames, fps);
+      : stageCast(scene3d, characters, sf, durationFrames <= 1 ? 0 : Math.min(1, sf / (durationFrames - 1)), durationFrames, fps, modelCatalog);
     const states = entering ? drawn.map((st, i) => aheadOfEntry(st, characters[i]!, sf / Math.max(1, fps))) : drawn;
     let targetPos: [number, number, number] | undefined;
     let secondaryPos: [number, number, number] | undefined;
@@ -559,7 +720,41 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       return { pose: vesselPose, target, subject: heroMonumental.center, impactJolt };
     }
     const clearedPose = applyVesselHullClearance(pose, scene3d);
-    return { pose: clearedPose, target, subject: fit?.subject, impactJolt };
+    if (rawOnly || !characters.length) {
+      return { pose: clearedPose, target, subject: fit?.subject, impactJolt };
+    }
+    const midF = Math.round((startF + endF) / 2);
+    const midRaw = midF === sf ? { pose: clearedPose, target, states } : (() => {
+      const m = shotPose(sh, midF, true);
+      const ms = midF === sceneFrame ? actorStates : characters.map(ch => evaluateActor3d(ch, midF, durationFrames, fps));
+      return { pose: m.pose, target: m.target, states: ms };
+    })();
+    const midVolumes = characters.map((ch, i) => toBodyVolume(ch, midRaw.states[i]!));
+    const midTargetState = sh.followTarget && midRaw.target ? midRaw.states[characters.indexOf(midRaw.target)] : undefined;
+    const midTargetFace: Vec3 | undefined = sh.followTarget && midRaw.target && midTargetState
+      ? [midTargetState.x, (midRaw.target.y ?? 0) + (isSeatedAction(midTargetState.action) ? 1.5 : 1.85), midTargetState.z]
+      : undefined;
+    const midResolved = resolveUnobstructedCameraPose(midRaw.pose, {
+      scene3d,
+      characters: midVolumes,
+      targetCharId: sh.followTarget && midRaw.target ? (midRaw.target.id ?? midRaw.target.role) : undefined,
+      targetFace: midTargetFace,
+      focusSetPiece: sh.focusSetPiece,
+      focusDressing: sh.focusDressing,
+      isIndoor,
+      camera: sh.camera,
+    });
+    const dx = midResolved.pos[0] - midRaw.pose.pos[0];
+    const dy = midResolved.pos[1] - midRaw.pose.pos[1];
+    const dz = midResolved.pos[2] - midRaw.pose.pos[2];
+    let finalPose = dx === 0 && dy === 0 && dz === 0
+      ? clearedPose
+      : { ...clearedPose, pos: clampCameraToRoom([clearedPose.pos[0] + dx, clearedPose.pos[1] + dy, clearedPose.pos[2] + dz], isIndoor) };
+    const curVolumes = characters.map((ch, i) => toBodyVolume(ch, states[i]!));
+    if (!EXEMPT_SIGHTLINE_CAMERAS.has(sh.camera) && findLensCharacterCollisions(finalPose.pos, curVolumes, 1.15).length > 0) {
+      finalPose = { ...finalPose, pos: pushClearOfCollidedChars(finalPose.pos, curVolumes, isIndoor) };
+    }
+    return { pose: finalPose, target, subject: fit?.subject, impactJolt };
   };
 
   const current = shotPose(active, sceneFrame);

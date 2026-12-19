@@ -9,6 +9,7 @@ import { nearestPartner, needsPartner } from "../lib/storyActions";
 import { type Camera3dPose, emphasisPunch, objectDiveTiming } from "../lib/camera3d";
 import { joinedPose, joinProgress, sceneCamera, type CameraStyle, type SceneCameraInput } from "../lib/sceneCamera";
 import { withResolvedDressing } from "../lib/stageCast";
+import type { CatalogEntryInfo } from "../lib/modelMatch";
 import { ScreenMotionFx } from "../fx/ScreenMotionFx";
 import { screenDiveBlurPx } from "../lib/screenMotion";
 import { Environment3D } from "./Environments";
@@ -174,8 +175,8 @@ export type Scene3DProps = {
   };
   /** 3D surface shading, outline, and contact-shadow flags from style_bible render_flags. */
   renderStyle?: RenderStyleConfig;
-  /** Optional catalog sizing metadata (`id -> { targetHeightM }`) for GLB props. */
-  modelCatalog?: Record<string, { targetHeightM: number }>;
+  /** Optional catalog sizing metadata (`id -> { targetHeightM, footprint }`) for GLB props. */
+  modelCatalog?: Record<string, CatalogEntryInfo>;
   /** Zoom-to-read document settings (style bible document_reveal + the caption band and top UI band). */
   docRevealStyle?: DocRevealConfig;
   /** How strongly loose clothes and long hair sway (style bible acting.cloth_sway). */
@@ -192,8 +193,8 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     // Volleys aimed at a fleeing/charging crowd or rider land where that target is at impact time.
     const projectiles = leadProjectileTargets(staged.scene3d.projectiles, staged.scene3d.crowd, staged.characters);
     const led = projectiles ? { ...staged.scene3d, projectiles } : staged.scene3d;
-    return withResolvedDressing(led, staged.characters);
-  }, [authoredScene3d, authoredCharacters]);
+    return withResolvedDressing(led, staged.characters, modelCatalog);
+  }, [authoredScene3d, authoredCharacters, modelCatalog]);
   const rawFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const sceneFrame = staticMode ? Math.max(revealAt + 20, 30) : rawFrame;
@@ -214,11 +215,11 @@ export const Scene3D: React.FC<Scene3DProps> = ({
   const docCfg = docRevealStyle ?? DEFAULT_DOC_CFG;
   // The camera, the cast as drawn, and any document close-up.
   const { active, actorStates, pose: ownPose, target: targetChar, impactJolt, shotPose, shotStartF, shotEndF, shotProgress, doc } = sceneCamera({
-    scene3d, characters, durationFrames, fps, width, height, revealAt, sceneId, emphasisFrames, cameraStyle, staticMode, docCfg, carry,
+    scene3d, characters, durationFrames, fps, width, height, revealAt, sceneId, emphasisFrames, cameraStyle, staticMode, docCfg, carry, modelCatalog,
   }, sceneFrame);
   const { spec: docSpec, timeline: docTl, state: docState, holderIdx: docHolderIdx, hand: docHand } = doc;
   const previous: SceneCameraInput | undefined = joinFrom && {
-    ...joinFrom, ...withResolvedDressing(joinFrom.scene3d, joinFrom.characters), fps, width, height, cameraStyle, docCfg,
+    ...joinFrom, ...withResolvedDressing(joinFrom.scene3d, joinFrom.characters, modelCatalog), fps, width, height, cameraStyle, docCfg, modelCatalog,
   };
   const joinT = previous && !staticMode ? joinProgress(sceneFrame, durationFrames, fps) : 1;
   const pose = previous && joinT < 1 ? joinedPose(previous, ownPose, sceneFrame, durationFrames, fps) : ownPose;

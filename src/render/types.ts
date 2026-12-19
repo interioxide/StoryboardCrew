@@ -128,7 +128,7 @@ export type RenderPlan = {
   /** Loaded style_bible.yaml tokens so Remotion reads data instead of hardcoding. */
   styleBible?: StyleBible;
   /** Per-model sizing metadata from assets/models/catalog.json for GLB props referenced in this video. */
-  modelCatalog?: Record<string, { targetHeightM: number }>;
+  modelCatalog?: Record<string, { targetHeightM: number; footprint?: [number, number] }>;
   scenes: ScenePlan[];
   sfx: { name: StudioSfxName; frame: number; pitchRatio?: number }[];
   music: { src: string; volume: number } | null;

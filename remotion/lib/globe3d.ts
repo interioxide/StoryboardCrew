@@ -112,6 +112,82 @@ export function globeCameraPose(state: MapCameraState, viewport: MapViewport): G
   };
 }
 
+const VIEWPORT_EDGE_RAYS: readonly [number, number][] = [
+  [-1, -1], [1, -1], [-1, 1], [1, 1],
+  [0, 1], [0, -1], [-1, 0], [1, 0],
+];
+
+/**
+ * True when every edge/corner of the viewport intersects the globe surface, so no empty space or full-globe
+ * rim appears around the map.
+ */
+export function globeFillsViewport(pose: GlobePose, viewport: MapViewport): boolean {
+  const z = norm(sub(pose.position, pose.target));
+  const x = norm(cross(pose.up, z));
+  const y = cross(z, x);
+  const tanHalfFov = Math.tan((pose.fov * DEG) / 2);
+  const topOffset = pose.viewOffsetY / Math.max(1, viewport.height);
+  const c = dot(pose.position, pose.position) - GLOBE_RADIUS * GLOBE_RADIUS;
+  for (const [u, v] of VIEWPORT_EDGE_RAYS) {
+    const rx = u * pose.aspect * tanHalfFov;
+    const ry = (v - 2 * topOffset) * tanHalfFov;
+    const rd = norm([
+      rx * x[0] + ry * y[0] - z[0],
+      rx * x[1] + ry * y[1] - z[1],
+      rx * x[2] + ry * y[2] - z[2],
+    ]);
+    const b = dot(pose.position, rd);
+    if (b * b - c < 0) return false;
+  }
+  return true;
+}
+
+/**
+ * Minimum `zoom` at a given `pitch` (degrees) for the globe surface to fill 100% of `viewport` with margin,
+ * avoiding a whole-globe silhouette floating in black space.
+ */
+export function minGlobeSurfaceZoom(pitchDeg: number, viewport: MapViewport, margin = 1.04): number {
+  const absPitch = Math.min(60, Math.abs(pitchDeg));
+  let lo = 1;
+  let hi = 36;
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) / 2;
+    const pose = globeCameraPose({ lon: 0, lat: 0, zoom: mid, pitch: absPitch, bearing: 0 }, viewport);
+    if (globeFillsViewport(pose, viewport)) hi = mid;
+    else lo = mid;
+  }
+  return Math.round(hi * margin * 100) / 100;
+}
+
+/**
+ * Clamps a `GeoMapSpec`'s `from` and `to` zoom levels so `globe3d` scenes start and end close to the map
+ * surface rather than showing the entire globe in empty space, while preserving push-in dives.
+ */
+export function clampGlobeMapSpec(spec: GeoMapSpec, viewport: MapViewport): GeoMapSpec;
+export function clampGlobeMapSpec(spec: GeoMapSpec | undefined, viewport: MapViewport): GeoMapSpec | undefined;
+export function clampGlobeMapSpec(spec: GeoMapSpec | undefined, viewport: MapViewport): GeoMapSpec | undefined {
+  if (!spec) return spec;
+  const minTo = minGlobeSurfaceZoom(spec.to.pitch ?? 0, viewport);
+  if (spec.from) {
+    const minFrom = minGlobeSurfaceZoom(spec.from.pitch ?? 0, viewport);
+    const authoredFrom = spec.from.zoom ?? 1.4;
+    const authoredTo = spec.to.zoom ?? 6;
+    const fromZoom = Math.max(authoredFrom, minFrom);
+    const toZoom = authoredTo > authoredFrom
+      ? Math.max(authoredTo, minTo, Math.round(fromZoom * 1.35 * 100) / 100)
+      : Math.max(authoredTo, minTo);
+    return {
+      ...spec,
+      from: { ...spec.from, zoom: fromZoom },
+      to: { ...spec.to, zoom: toZoom },
+    };
+  }
+  return {
+    ...spec,
+    to: { ...spec.to, zoom: Math.max(spec.to.zoom ?? minTo, minTo) },
+  };
+}
+
 /** Column-major 4×4 view matrix (three's `matrixWorldInverse` for a camera at pose.position looking at pose.target). */
 export function globeViewMatrix(pose: GlobePose): number[] {
   const z = norm(sub(pose.position, pose.target));

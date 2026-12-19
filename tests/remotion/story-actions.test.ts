@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { evaluateActor3d, evaluateActorPose, resolveCharacterProfileLayout } from "../../remotion/lib/actor3d.js";
+import { evaluateActor3d, evaluateActorPose, FACE_SKIN_FX_Z, FRONT_OF_FACE_ARM_ACTIONS, HEAD_GROUP_Z, resolveCharacterProfileLayout } from "../../remotion/lib/actor3d.js";
 import { meetPartners, PARTNER_REACTION, reactToPartners, STORY_ACTIONS, storyHands, storyPose } from "../../remotion/lib/storyActions.js";
 import { type ActorAction, ActorActionSchema, CharacterSpecSchema } from "../../src/script/scriptJson.js";
 
@@ -181,5 +181,67 @@ test("cradle_baby_guard with a right-hand weapon holds the baby in the left arm 
     expect((right![0] - 0.38) * dir).toBeGreaterThan(0.5);
     expect(right![1]).toBeGreaterThan(0.55);
     expect(storyHands("cradle_baby_guard", dir, true)?.right).toBe("fist");
+  }
+});
+
+test("dragged_away stays grounded without excessive root roll, connects within arm reach, and pulling reaches toward the partner", () => {
+  for (let sec = 0; sec <= 2.5; sec += 0.25) {
+    for (const dir of [1, -1] as const) {
+      const p = storyPose("dragged_away", sec, dir)!;
+      expect(Math.abs(p.rootRotZ), `sec=${sec} dir=${dir}`).toBeLessThanOrEqual(0.14);
+      expect(p.bodyOffsetY).toBeGreaterThanOrEqual(-0.14);
+      expect(p.bodyOffsetY).toBeLessThanOrEqual(-0.06);
+    }
+  }
+
+  const [dragged, puller] = meetPartners([
+    { x: -0.45, y: 0, z: 0.65, action: "dragged_away", prevAction: "dragged_away", actionElapsedSec: 1, facing: "front-right" },
+    { x: 0.55, y: 0, z: 0.65, action: "pulling", prevAction: "pulling", actionElapsedSec: 1, facing: "right" },
+  ]);
+  expect(Math.hypot(puller!.x - dragged!.x, puller!.z - dragged!.z)).toBeLessThanOrEqual(0.92);
+  expect(dragged!.z).toBeLessThan(puller!.z);
+  expect((puller! as { partnerDir?: -1 | 1 }).partnerDir).toBe(-1);
+
+  const pullRight = evaluateActorPose(evaluateActor3d(CharacterSpecSchema.parse({ role: "soldier", action: "pulling", facing: "right" }), 15, 60, FPS), 0.5, false, undefined, 1);
+  expect(pullRight.armLRot).toBeGreaterThan(0);
+  expect(pullRight.armRRot).toBeGreaterThan(0);
+  expect(pullRight.torsoTiltZ).toBeGreaterThan(0.12);
+
+  const pullLeft = evaluateActorPose(evaluateActor3d(CharacterSpecSchema.parse({ role: "soldier", action: "pulling", facing: "left" }), 15, 60, FPS), 0.5, false, undefined, -1);
+  expect(pullLeft.armLRot).toBeLessThan(0);
+  expect(pullLeft.armRRot).toBeLessThan(0);
+  expect(pullLeft.torsoTiltZ).toBeLessThan(-0.12);
+
+  // Forward-walking puller (facing right, partnerDir: -1 on left) leans forward and reaches arms backward toward victim
+  const walkDragPuller = evaluateActorPose(
+    { ...evaluateActor3d(CharacterSpecSchema.parse({ role: "soldier", action: "pulling", facing: "right" }), 15, 60, FPS), moveMode: "walk", partnerDir: -1 },
+    0.5,
+    false,
+    undefined,
+    1,
+    { gapL: 0.15, gapR: 0.15 },
+  );
+  expect(walkDragPuller.torsoTiltZ).toBeLessThan(0);
+  expect(walkDragPuller.armLRot).toBeLessThan(-0.8);
+  expect(walkDragPuller.armRRot).toBeLessThan(-0.8);
+
+  // Verify world-space grip height alignment between puller and dragged character
+  const dragPose = evaluateActorPose(evaluateActor3d(CharacterSpecSchema.parse({ role: "citizen", action: "dragged_away", facing: "right" }), 15, 60, FPS), 0.5, false, undefined, 1);
+  const [, dragRightHand] = hands(dragPose);
+  const [, pullRightHand] = hands(walkDragPuller);
+  const dragWorldY = dragRightHand![1] + dragPose.bodyOffsetY;
+  const pullWorldY = pullRightHand![1] + walkDragPuller.bodyOffsetY;
+  expect(Math.abs(pullWorldY - dragWorldY)).toBeLessThanOrEqual(0.25);
+});
+
+test("front-of-face actions render both arms strictly in front of skin-level tears and facial features", () => {
+  expect(FACE_SKIN_FX_Z).toBeGreaterThan(0.02);
+  const tearWorldZ = HEAD_GROUP_Z + FACE_SKIN_FX_Z;
+  for (const action of FRONT_OF_FACE_ARM_ACTIONS) {
+    for (const facing of ["front", "front-left", "front-right"] as const) {
+      const layout = resolveCharacterProfileLayout(facing, "stand", action);
+      expect(layout.leftArmZ, `${action} ${facing} leftArmZ`).toBeGreaterThan(tearWorldZ);
+      expect(layout.rightArmZ, `${action} ${facing} rightArmZ`).toBeGreaterThan(tearWorldZ);
+    }
   }
 });

@@ -52,6 +52,48 @@ export function hoseLimbPoints(
   return pts;
 }
 
+/**
+ * Jointed two-segment limb centreline with a tight rounded corner at the knee/elbow (no long bow across the joint).
+ * Keeps seated thighs flat along a chair seat and shins vertical down to the floor.
+ */
+export function jointedLimbPoints(
+  root: [number, number],
+  upperRot: number,
+  lowerRot: number,
+  upperLen: number,
+  lowerLen: number,
+  cornerRadius = 0.15,
+): [number, number][] {
+  const knee: [number, number] = [root[0] + upperLen * Math.sin(upperRot), root[1] - upperLen * Math.cos(upperRot)];
+  const a = upperRot + lowerRot;
+  const end: [number, number] = [knee[0] + lowerLen * Math.sin(a), knee[1] - lowerLen * Math.cos(a)];
+  const rUpper = Math.min(cornerRadius, upperLen * 0.35);
+  const rLower = Math.min(cornerRadius, lowerLen * 0.35);
+  const pA: [number, number] = [knee[0] - rUpper * Math.sin(upperRot), knee[1] + rUpper * Math.cos(upperRot)];
+  const pB: [number, number] = [knee[0] + rLower * Math.sin(a), knee[1] - rLower * Math.cos(a)];
+
+  const pts: [number, number][] = [];
+  for (let i = 0; i < 3; i++) {
+    const t = i / 3;
+    pts.push([root[0] + (pA[0] - root[0]) * t, root[1] + (pA[1] - root[1]) * t]);
+  }
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6;
+    const u = 1 - t;
+    pts.push([
+      u * u * pA[0] + 2 * u * t * knee[0] + t * t * pB[0],
+      u * u * pA[1] + 2 * u * t * knee[1] + t * t * pB[1],
+    ]);
+  }
+  for (let i = 1; i <= 3; i++) {
+    const t = i / 3;
+    pts.push([pB[0] + (end[0] - pB[0]) * t, pB[1] + (end[1] - pB[1]) * t]);
+  }
+  pts[0] = [root[0], root[1]];
+  pts[pts.length - 1] = end;
+  return pts;
+}
+
 export type RibbonWidth = number | readonly [number, number, number];
 
 /** Samples proximal-to-distal ribbon half-width at normalized position t in [0, 1] along a smooth anatomical taper curve. */

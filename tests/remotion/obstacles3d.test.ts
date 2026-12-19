@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { collectSceneObstacles, isPointColliding, resolveCharacterObstacles, CHARACTER_OBSTACLE_RADIUS } from "../../remotion/lib/obstacles3d.js";
+import { withResolvedDressing, stageCast } from "../../remotion/lib/stageCast.js";
 import type { Actor3dState } from "../../remotion/lib/actor3d.js";
+import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 
 function makeActor(x: number, z: number, overrides: Partial<Actor3dState> = {}): Actor3dState {
@@ -177,5 +179,61 @@ describe("walkable deck set pieces", () => {
     const [onDeck] = resolveCharacterObstacles([makeActor(0, 0.9)], obstacles);
     expect(onDeck!.x).toBeCloseTo(0, 5);
     expect(onDeck!.z).toBeCloseTo(0.9, 5);
+  });
+});
+
+describe("GLB model & dressing collision avoidance", () => {
+  it("collects GLB model props (sedan-car) and built-in car props while skipping walkable watercraft & small tabletop models", () => {
+    const scene = makeScene({
+      props: [
+        { type: "model", model: "sedan-car", x: -2.3, z: -2.8, rotY: 0.4, scale: 1 },
+        { type: "car", x: 3.5, z: -2.5, rotY: 0, scale: 1 },
+        { type: "model", model: "sail-ship", x: 0, z: -12, scale: 1 },
+        { type: "model", model: "modern-laptop", x: 0, y: 1.32, z: 0.5, scale: 1 },
+      ],
+    });
+    const catalog = {
+      "sedan-car": { targetHeightM: 1.55, footprint: [1.9, 4.4] as const },
+      "sail-ship": { targetHeightM: 6.2, footprint: [3.2, 8.8] as const },
+      "modern-laptop": { targetHeightM: 0.32, footprint: [0.45, 0.38] as const },
+    };
+    const obstacles = collectSceneObstacles(scene, 0, undefined, undefined, catalog);
+    expect(obstacles.map(o => o.name)).toEqual(["model:sedan-car", "car"]);
+    // Built-in car is rotated 90deg by Props3D so X is length (~4.48) and Z is width (~2.22)
+    expect(obstacles[1]!.hx).toBeCloseTo(2.24, 2);
+    expect(obstacles[1]!.hz).toBeCloseTo(1.11, 2);
+
+    // Worker placed inside sedan-car (exact s4 regression case) is pushed cleanly outside
+    const [worker] = resolveCharacterObstacles([makeActor(-2.35, -1.65)], obstacles);
+    expect(isPointColliding(worker!.x, worker!.z, obstacles)).toBe(false);
+  });
+
+  it("pushes overlapping streetlight dressing clear of sedan-car in withResolvedDressing", () => {
+    const scene = makeScene({
+      props: [{ type: "model", model: "sedan-car", x: -2.3, z: -2.8, rotY: 0.4, scale: 1 }],
+      dressing: [{ kind: "streetlight", pos: [-3, 0, -3.5], color: "#2C3038" }],
+    });
+    const catalog = { "sedan-car": { targetHeightM: 1.55, footprint: [1.9, 4.4] as const } };
+    const { scene3d } = withResolvedDressing(scene, [], catalog);
+    const pos = scene3d.dressing![0]!.pos;
+    expect(pos[0]).not.toBeCloseTo(-3, 1);
+    const obstacles = collectSceneObstacles({ ...scene3d, dressing: [] }, 0, undefined, undefined, catalog);
+    expect(isPointColliding(pos[0], pos[2], obstacles, 0.2)).toBe(false);
+  });
+
+  it("keeps characters clear of obstacles even after meetPartners runs in stageCast", () => {
+    const scene = makeScene({
+      props: [{ type: "model", model: "sedan-car", x: 0, z: 0, rotY: 0, scale: 1 }],
+    });
+    const chars = [
+      { id: "a", role: "citizen", action: "standing", x: 0.0, z: 2.9, facing: "left" },
+      { id: "b", role: "citizen", action: "punch", x: 1.6, z: 2.1, facing: "left" },
+    ] as unknown as PlannedCharacter[];
+    const catalog = { "sedan-car": { targetHeightM: 1.55, footprint: [1.9, 4.4] as const } };
+    const cast = stageCast(scene, chars, 30, 0.5, 90, 30, catalog);
+    const obstacles = collectSceneObstacles(scene, 0, undefined, undefined, catalog);
+    for (const st of cast) {
+      expect(isPointColliding(st.x, st.z, obstacles, 0.24)).toBe(false);
+    }
   });
 });

@@ -13,13 +13,21 @@ import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
 import { checkHistoricalAttire } from "./attireRules.js";
 import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
-import { SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
+import { bodyHeightScale, bodyProportions, SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
 import { PARTNER_REACH, PARTNER_REACTION } from "../../remotion/lib/storyActions.js";
 import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson.js";
 import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
-import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
-import { collectSceneObstacles, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, PROP_FOOTPRINT } from "../../remotion/lib/obstacles3d.js";
-import { findCharacterSightlineBlockers, findFocusSightlineBlockers } from "../../remotion/lib/sightline.js";
+import { camera3dPose, frameSubjects, setPieceFocus } from "../../remotion/lib/camera3d.js";
+import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
+import { CHARACTER_CORE_RADIUS, CHARACTER_OBSTACLE_RADIUS, collectSceneObstacles, isPointColliding, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, obstaclesForCharacterAction, PROP_FOOTPRINT, resolveCharacterObstacles } from "../../remotion/lib/obstacles3d.js";
+import {
+  checkSideFacingCoherence,
+  findCharacterSightlineBlockers,
+  findCharacterToCharacterBlockers,
+  findFocusSightlineBlockers,
+  findLensCharacterCollisions,
+  type CharacterBodyVolume,
+} from "../../remotion/lib/sightline.js";
 import { deckSupportAt, isWalkableDeckPart, solidVolumeAt, validateWorldPlacement, worldZonesFor, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { findFlagCollisions } from "../../remotion/lib/flagClearance.js";
 import { VOLLEY_REACH as ARCHER_VOLLEY_REACH } from "../../remotion/lib/archery.js";
@@ -27,6 +35,7 @@ import { computeTabletopSetPieceLifts } from "../../remotion/lib/setPieceGround.
 import { applyBattlefieldStandoff, factionCentroid } from "../../remotion/lib/battlefield.js";
 import { checkJointContinuity } from "../../remotion/lib/rigContinuity.js";
 import { hasGeoRegion } from "../../remotion/lib/geoRegions.js";
+import { minGlobeSurfaceZoom } from "../../remotion/lib/globe3d.js";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -342,6 +351,8 @@ export function checkScriptJson(
     checkModel?: (modelId: string) => string | null;
     /** Optional map of GLB model id -> habitat PlacementDomain (from assets/models/catalog.json). */
     modelDomains?: Record<string, PlacementDomain>;
+    /** Optional map of GLB model id -> targetHeightM and footprint (from assets/models/catalog.json). */
+    modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>;
     targetDurationSeconds?: number;
     /** The channel's style bible (16:9 hook limit); built-in 16:9 defaults when absent. */
     styleBible?: StyleBible;
@@ -441,6 +452,17 @@ export function checkScriptJson(
     }
     if (s.geoMap?.renderer === "globe3d" && s.geoMap.projection === "mercator") {
       errs.push(`scene ${s.id}: geoMap renderer "globe3d" draws a globe, so it can't use projection "mercator"; remove projection or use renderer "svg"`);
+    }
+    if (s.geoMap && (s.geoMap.renderer === "globe3d" || s.geoMap.projection === "globe")) {
+      const checks: Array<[string, number | undefined]> = [
+        ["from", s.geoMap.from?.zoom],
+        ["to", s.geoMap.to.zoom],
+      ];
+      for (const [which, z] of checks) {
+        if (z !== undefined && z < 5.5) {
+          errs.push(`scene ${s.id}: geoMap ${which}.zoom (${z}) is too far out and shows the entire globe in black space; set zoom >= 6.0 (and higher when pitched) so the map surface fills the frame`);
+        }
+      }
     }
     for (const name of unknownHighlightCountries(s.geoMap?.highlightCountries ?? [])) {
       errs.push(`scene ${s.id}: geoMap highlight "${name}" not found`);
@@ -701,6 +723,69 @@ export function checkScriptJson(
         }
       }
       errs.push(...validateWorldPlacement(s.id, physScene, physChars, ctx.modelDomains).errors);
+      // Physics: characters and crowds must not physically penetrate solid 3D props, GLB models, setPieces, or floor dressing.
+      if (physScene.placement !== "free") {
+        const resolvedDressing = physScene.dressing?.length
+          ? resolveDressingLayout(
+              physScene.dressing,
+              collectSceneObstacles({ ...physScene, dressing: [] }, 0, undefined, undefined, ctx.modelCatalog),
+            ).items
+          : physScene.dressing;
+        const sceneObstacles = collectSceneObstacles(
+          { ...physScene, dressing: resolvedDressing },
+          0,
+          DRESSING_FOOTPRINT,
+          WALL_DRESSING,
+          ctx.modelCatalog,
+        );
+        if (sceneObstacles.length > 0) {
+          for (const ch of physChars) {
+            const act = ch.action ?? "standing";
+            const cx = ch.x ?? SLOT_X[ch.position ?? "center"] ?? 0;
+            const cz = ch.z ?? 0;
+            const cy = ch.y ?? deckSupportAt(sceneZones, cx, cz) ?? 0;
+            if (act === "carried" || cy > 1.2) continue;
+            const activeObs = obstaclesForCharacterAction(sceneObstacles, act, cy);
+            const hit = activeObs.find(ob => isPointColliding(cx, cz, [ob], CHARACTER_CORE_RADIUS));
+            if (hit) {
+              const sug = resolveCharacterObstacles([{ x: cx, y: cy, z: cz, action: act }], activeObs)[0]!;
+              errs.push(
+                `scene ${s.id}: character "${ch.id ?? ch.role}" at (${f2(cx)}, ${f2(cz)}) collides with solid object "${hit.name}" at (${f2(hit.cx)}, ${f2(hit.cz)}); move clear (e.g. x=${f2(sug.x)}, z=${f2(sug.z)})`,
+              );
+            }
+          }
+          for (let ci = 0; ci < (physScene.crowd ?? []).length; ci++) {
+            const cr = physScene.crowd![ci]!;
+            const rows = cr.rows ?? 2;
+            const cols = cr.cols ?? 4;
+            const spacing = cr.spacing ?? 0.9;
+            const rotY = cr.rotY ?? 0;
+            const cosR = Math.cos(rotY);
+            const sinR = Math.sin(rotY);
+            const count = Math.min(rows * cols, 18);
+            const crAction = cr.behavior === "sit" ? "sit_idle" : "standing";
+            for (let idx = 0; idx < count; idx++) {
+              const row = Math.floor(idx / cols);
+              const col = idx % cols;
+              const lx = (col - (cols - 1) / 2) * spacing;
+              const lz = -row * spacing * 1.15;
+              const wx = cr.pos[0] + lx * cosR + lz * sinR;
+              const wz = cr.pos[1] - lx * sinR + lz * cosR;
+              const deckY = deckSupportAt(sceneZones, wx, wz);
+              const wy = deckY !== undefined ? Math.max(deckY, cr.y ?? deckY) : (cr.y ?? 0);
+              if (wy > 1.2) continue;
+              const activeObs = obstaclesForCharacterAction(sceneObstacles, crAction, wy);
+              const hit = activeObs.find(ob => isPointColliding(wx, wz, [ob], CHARACTER_CORE_RADIUS));
+              if (hit) {
+                errs.push(
+                  `scene ${s.id}: crowd[${ci}] collides with solid object "${hit.name}" at (${f2(hit.cx)}, ${f2(hit.cz)}); move crowd or tighten cols/spacing`,
+                );
+                break;
+              }
+            }
+          }
+        }
+      }
     }
     if (s.characters?.length) {
       const seenPos = new Set<string>();
@@ -1130,6 +1215,7 @@ export function sceneWarnings(
     transitions?: { max_showy: number; max_emotional?: number };
     staging?: { min_set_items: number };
     maxStaticSec?: number;
+    modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>;
   } = {},
 ): string[] {
   const wps = ctx.wordsPerSecond ?? 2.75;
@@ -1148,6 +1234,20 @@ export function sceneWarnings(
   const softTransitions: string[] = [];
   const emotionalTransitions: string[] = [];
   for (const s of withCarriedState(parsed.data).scenes) {
+    if (s.geoMap && (s.geoMap.renderer === "globe3d" || s.geoMap.projection === "globe")) {
+      const vp = parsed.data.format === "landscape-16x9" ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 };
+      const endpoints: Array<[string, { zoom?: number; pitch?: number } | undefined]> = [
+        ["from", s.geoMap.from],
+        ["to", s.geoMap.to],
+      ];
+      for (const [which, st] of endpoints) {
+        if (!st || st.zoom === undefined) continue;
+        const minZ = minGlobeSurfaceZoom(st.pitch ?? 0, vp);
+        if (st.zoom < minZ) {
+          out.push(`scene ${s.id}: geoMap ${which}.zoom (${st.zoom}) at pitch ${st.pitch ?? 0}° will be clamped to ${minZ} at render so the globe surface fills the frame without showing black space`);
+        }
+      }
+    }
     if (s.geoMap?.territories) {
       for (let ti = 0; ti < s.geoMap.territories.length; ti++) {
         const terr = s.geoMap.territories[ti]!;
@@ -1378,13 +1478,43 @@ export function sceneWarnings(
           if (impactMoves.has(sh.camera)) out.push(`scene ${s.id}: camera ${sh.camera} is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
         }
       });
-      // Furniture that overlaps (or sinks into a set piece) is pushed apart at render; say where so the script matches.
-      if (s.scene3d.dressing?.length) {
-        const fixed = collectSceneObstacles({ ...s.scene3d, dressing: [] }, 0);
-        const { items, moves } = resolveDressingLayout(s.scene3d.dressing, fixed);
-        for (const m of moves) {
-          const p = items[m.index]!.pos.map(v => Math.round(v * 100) / 100);
-          out.push(`scene ${s.id}: dressing ${m.index} "${m.kind}" ${m.reason}; it renders at pos [${p.join(", ")}], so set that in the script`);
+      // Furniture that overlaps (or sinks into a set piece or GLB model) is pushed apart at render; say where so the script matches.
+      const resolvedDressingForWarn = s.scene3d.dressing?.length
+        ? (() => {
+            const fixed = collectSceneObstacles({ ...s.scene3d, dressing: [] }, 0, undefined, undefined, ctx.modelCatalog);
+            const { items, moves } = resolveDressingLayout(s.scene3d.dressing, fixed);
+            for (const m of moves) {
+              const p = items[m.index]!.pos.map(v => Math.round(v * 100) / 100);
+              out.push(`scene ${s.id}: dressing ${m.index} "${m.kind}" ${m.reason}; it renders at pos [${p.join(", ")}], so set that in the script`);
+            }
+            return items;
+          })()
+        : s.scene3d.dressing;
+      // Warn if a character is within CHARACTER_OBSTACLE_RADIUS of a solid obstacle (nudged at render time).
+      if (s.scene3d.placement !== "free" && (s.characters?.length ?? 0) > 0) {
+        const warnObs = collectSceneObstacles(
+          { ...s.scene3d, dressing: resolvedDressingForWarn },
+          0,
+          DRESSING_FOOTPRINT,
+          WALL_DRESSING,
+          ctx.modelCatalog,
+        );
+        if (warnObs.length > 0) {
+          for (const ch of s.characters ?? []) {
+            const act = ch.action ?? "standing";
+            const cx = spotX(ch);
+            const cz = spotZ(ch);
+            const cy = ch.y ?? 0;
+            if (act === "carried" || cy > 1.2) continue;
+            const activeObs = obstaclesForCharacterAction(warnObs, act, cy);
+            const hit = activeObs.find(ob => isPointColliding(cx, cz, [ob], CHARACTER_OBSTACLE_RADIUS));
+            if (hit && !isPointColliding(cx, cz, activeObs, CHARACTER_CORE_RADIUS)) {
+              const sug = resolveCharacterObstacles([{ x: cx, y: cy, z: cz, action: act }], activeObs)[0]!;
+              out.push(
+                `scene ${s.id}: character "${ch.id ?? ch.role}" at (${f2(cx)}, ${f2(cz)}) is close to solid object "${hit.name}" and will be nudged to (${f2(sug.x)}, ${f2(sug.z)}) at render`,
+              );
+            }
+          }
         }
       }
       // An object dive should land on the thing the narration names; without one it dives onto the followTarget.
@@ -1480,38 +1610,213 @@ export function sceneWarnings(
           }
         }
       }
-      // Warn if a tall prop, dressing item, or setPiece sits in the camera sightline to any foreground/speaking character.
-      if ((s.characters?.length ?? 0) > 0 && ((s.scene3d.props?.length ?? 0) > 0 || (s.scene3d.dressing?.length ?? 0) > 0 || (s.scene3d.setPieces?.length ?? 0) > 0)) {
+      // Check character sightlines (props/dressing/setPieces & foreground characters), prop-zoom lens clearance,
+      // side-profile facing coherence, and intimate WIDE/drone-reveal openings.
+      if ((s.characters?.length ?? 0) > 0) {
         const orientation = parsed.data.format === "landscape-16x9" ? "landscape" : "portrait";
-        const backWallZ = (s.scene3d.enclosure?.type === "room" || s.scene3d.enclosure?.type === "prison" || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
+        const aspect = orientation === "landscape" ? 16 / 9 : 9 / 16;
+        const encType = s.scene3d.enclosure?.type;
+        const isIndoor = encType === "room" || encType === "prison";
+        const backWallZ = (isIndoor || Boolean(s.scene3d.envPalette?.wallColor)) ? -8.5 : undefined;
         const shotsToCheck = [
-          { k: "opening shot", camera: s.scene3d.camera, shot: s.scene3d.shot, followTarget: s.scene3d.followTarget, focusSetPiece: s.scene3d.focusSetPiece, focusDressing: s.scene3d.focusDressing },
+          {
+            k: "opening shot",
+            camera: s.scene3d.camera,
+            shot: s.scene3d.shot,
+            followTarget: s.scene3d.followTarget,
+            focusTo: s.scene3d.focusTo,
+            focusSetPiece: s.scene3d.focusSetPiece,
+            focusDressing: s.scene3d.focusDressing,
+            focusProp: undefined as number | undefined,
+          },
           ...(s.scene3d.shots ?? []).map((sh, k) => ({
             k: `shot ${k}`,
             camera: sh.camera,
             shot: sh.shot,
             followTarget: sh.followTarget ?? s.scene3d!.followTarget,
-            focusSetPiece: sh.focusSetPiece,
-            focusDressing: sh.focusDressing,
+            focusTo: sh.focusTo ?? s.scene3d!.focusTo,
+            focusSetPiece: sh.focusSetPiece ?? (sh.focusDressing === undefined && sh.focusProp === undefined ? s.scene3d!.focusSetPiece : undefined),
+            focusDressing: sh.focusDressing ?? (sh.focusSetPiece === undefined && sh.focusProp === undefined ? s.scene3d!.focusDressing : undefined),
+            focusProp: sh.focusProp,
           })),
         ];
         const allChars = s.characters ?? [];
+        const charPts = allChars.map(ch => groundPoints(ch)[0]);
+        const charVolumes: CharacterBodyVolume[] = allChars.flatMap((ch, i) => {
+          const pt = charPts[i];
+          if (!pt) return [];
+          return [{
+            charId: ch.id ?? ch.role,
+            pos: [pt[0], ch.y ?? 0, pt[1]] as const,
+            seated: ch.action ? SEATED_ACTIONS.has(ch.action) : false,
+            lying: ch.action ? LYING_ACTIONS.has(ch.action) : false,
+            heightScale: bodyHeightScale(bodyProportions(ch.build, ch.id ?? ch.role)),
+          }];
+        });
+        const SEATED_BODY_SET = new Set<string>(SEATED_ACTIONS);
+        const hasSceneObjects =
+          (s.scene3d.props?.length ?? 0) > 0 || (s.scene3d.dressing?.length ?? 0) > 0 || (s.scene3d.setPieces?.length ?? 0) > 0;
+        const SHOWCASE_CAMS = new Set(["macro-prop-orbit", "prop-ecu", "object-dive"]);
+
         for (const sh of shotsToCheck) {
-          const targetCh = sh.followTarget ? allChars.find(c => c.id === sh.followTarget) : allChars[0];
-          const targetPt = targetCh ? groundPoints(targetCh)[0] : undefined;
-          const camPose = camera3dPose(sh.camera, 50, 101, 0.5, {
-            orientation,
-            shot: sh.shot,
-            ...(backWallZ !== undefined ? { backWallZ } : {}),
-            ...(targetPt ? { targetPoint: [targetPt[0], 0, targetPt[1]] as [number, number, number] } : {}),
-          });
-          const charSightlines = allChars.flatMap(ch => {
-            const pt = groundPoints(ch)[0];
-            if (!pt) return [];
-            return [{ charId: ch.id ?? ch.role, camPos: camPose.pos, target: [pt[0], 1.25, pt[1]] as const }];
-          });
-          for (const b of findCharacterSightlineBlockers(s.scene3d, charSightlines, sh.focusSetPiece, sh.focusDressing)) {
-            out.push(`scene ${s.id}: ${b.blocker} blocks camera sightline to character "${b.charId}" (${sh.k})`);
+          const effectiveShot = isIndoor && sh.shot === "WIDE" ? "MS" : sh.shot;
+          const closeShot = effectiveShot === "CU" || effectiveShot === "ECU";
+          const targetIdx = sh.followTarget
+            ? allChars.findIndex(c => c.id === sh.followTarget || c.role === sh.followTarget)
+            : -1;
+          const targetCh = targetIdx >= 0 ? allChars[targetIdx] : allChars[0];
+          const targetPt = (targetIdx >= 0 ? charPts[targetIdx] : charPts[0]) ?? [0, 0];
+          const targetPos: [number, number, number] | undefined = targetCh
+            ? [targetPt[0], targetCh.y ?? 0, targetPt[1]]
+            : undefined;
+          let secondaryPos: [number, number, number] | undefined;
+          if (sh.focusTo !== undefined) {
+            if (Array.isArray(sh.focusTo)) {
+              secondaryPos = sh.focusTo;
+            } else if (typeof sh.focusTo === "string") {
+              const fi = allChars.findIndex(c => c.id === sh.focusTo || c.role === sh.focusTo);
+              if (fi >= 0 && charPts[fi]) secondaryPos = [charPts[fi]![0], allChars[fi]!.y ?? 0, charPts[fi]![1]];
+            }
+          }
+          if (!secondaryPos) {
+            const oi = allChars.findIndex(c => c !== targetCh);
+            if (oi >= 0 && charPts[oi]) secondaryPos = [charPts[oi]![0], allChars[oi]!.y ?? 0, charPts[oi]![1]];
+          }
+          const framedIndices = closeShot && sh.followTarget && targetIdx >= 0
+            ? [targetIdx]
+            : effectiveShot === "MS" && sh.followTarget && targetIdx >= 0
+              ? allChars.flatMap((_, i) => {
+                  const pt = charPts[i];
+                  return pt && Math.hypot(pt[0] - targetPt[0], pt[1] - targetPt[1]) <= 2.5 ? [i] : [];
+                })
+              : sh.followTarget && targetIdx >= 0
+                ? allChars.flatMap((_, i) => {
+                    const pt = charPts[i];
+                    return pt && Math.hypot(pt[0] - targetPt[0], pt[1] - targetPt[1]) <= 12 ? [i] : [];
+                  })
+                : allChars.map((_, i) => i);
+          const fit = framedIndices.length
+            ? frameSubjects(framedIndices.flatMap(i => (charPts[i] ? [[charPts[i]![0], 0, charPts[i]![1]] as [number, number, number]] : [])), aspect)
+            : undefined;
+          const focusItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusDressing !== undefined
+            ? s.scene3d.dressing?.[sh.focusDressing]
+            : undefined;
+          const focus = sh.focusSetPiece
+            ? setPieceFocus(s.scene3d.setPieces, sh.focusSetPiece, 0)
+            : focusItem
+              ? (() => {
+                  const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
+                  const sc = focusItem.scale ?? 1;
+                  const y = WALL_DRESSING.has(focusItem.kind) ? focusItem.pos[1] : focusItem.pos[1] + (h * sc) / 2;
+                  return { point: [focusItem.pos[0], y, focusItem.pos[2]] as [number, number, number], size: Math.max(w, h, d) * sc, rotY: focusItem.rotY ?? 0 };
+                })()
+              : undefined;
+
+          const poseAt = (f: number) =>
+            camera3dPose(sh.camera, f, 101, 0.5, {
+              orientation,
+              shot: effectiveShot,
+              targetPos,
+              secondaryPos,
+              subject: fit?.subject,
+              ...(fit ? { minDistance: fit.minDistance } : {}),
+              ...(backWallZ !== undefined ? { backWallZ } : {}),
+              ...(focus ? { focusPoint: focus.point, focusSize: focus.size, focusRotY: focus.rotY } : {}),
+            });
+
+          const midPose = poseAt(50);
+          if (hasSceneObjects) {
+            const seenObjBlockers = new Set<string>();
+            const charSightlines = allChars.flatMap((ch, i) => {
+              const pt = charPts[i];
+              if (!pt) return [];
+              const cid = ch.id ?? ch.role;
+              const faceY = (ch.y ?? 0) + (ch.action && SEATED_BODY_SET.has(ch.action) ? 1.5 : 1.85);
+              return [
+                { charId: cid, camPos: midPose.pos, target: [pt[0], 1.25, pt[1]] as const },
+                { charId: cid, camPos: midPose.pos, target: [pt[0], faceY, pt[1]] as const },
+              ];
+            });
+            for (const b of findCharacterSightlineBlockers(s.scene3d, charSightlines, sh.focusSetPiece, sh.focusDressing)) {
+              const key = `${b.charId}:${b.blocker}`;
+              if (!seenObjBlockers.has(key)) {
+                seenObjBlockers.add(key);
+                out.push(`scene ${s.id}: ${b.blocker} blocks camera sightline to character "${b.charId}" (${sh.k})`);
+              }
+            }
+          }
+
+          if (sh.followTarget && targetCh && allChars.length >= 2) {
+            const targetId = targetCh.id ?? targetCh.role;
+            const faceY = (targetCh.y ?? 0) + (targetCh.action && SEATED_BODY_SET.has(targetCh.action) ? 1.5 : 1.85);
+            const targetFace: [number, number, number] = [targetPt[0], faceY, targetPt[1]];
+            const seenCharBlockers = new Set<string>();
+            for (const f of [15, 50, 85]) {
+              const p = f === 50 ? midPose : poseAt(f);
+              for (const blockerId of findCharacterToCharacterBlockers(p.pos, targetId, targetFace, charVolumes)) {
+                if (!seenCharBlockers.has(blockerId)) {
+                  seenCharBlockers.add(blockerId);
+                  out.push(
+                    `scene ${s.id}: character "${blockerId}" blocks camera sightline to followTarget "${sh.followTarget}" (${sh.k}); use whip-push-in, over-the-shoulder, or re-stage`,
+                  );
+                }
+              }
+            }
+          }
+
+          if (SHOWCASE_CAMS.has(sh.camera)) {
+            const seenLensHits = new Set<string>();
+            for (const f of [0, 25, 50, 75, 100]) {
+              const p = f === 50 ? midPose : poseAt(f);
+              for (const cid of findLensCharacterCollisions(p.pos, charVolumes, 1.15)) {
+                if (!seenLensHits.has(cid)) {
+                  seenLensHits.add(cid);
+                  out.push(
+                    `scene ${s.id}: ${sh.camera} (${sh.k}) orbits within 1.15u of character "${cid}"; widen spacing or use an actor-aware angle (dolly-arc-settle, over-the-shoulder)`,
+                  );
+                }
+              }
+            }
+          }
+
+          const seenFacingFlips = new Set<string>();
+          for (let ci = 0; ci < allChars.length; ci++) {
+            const ch = allChars[ci]!;
+            const pt = charPts[ci];
+            if (!pt || ch.facingMode === "screen" || (ch.facing !== "left" && ch.facing !== "right")) continue;
+            const cid = ch.id ?? ch.role;
+            for (const f of [15, 50, 85]) {
+              const p = f === 50 ? midPose : poseAt(f);
+              const res = checkSideFacingCoherence(ch.facing, ch.facingMode, p.pos, [pt[0], ch.y ?? 0, pt[1]]);
+              if (res.flippedToRear && !seenFacingFlips.has(cid)) {
+                seenFacingFlips.add(cid);
+                out.push(
+                  `scene ${s.id}: camera angle (${sh.k}) turns side-facing character "${cid}" into rear view (${res.resolvedView}); use a gentler angle (dolly-arc-settle, close-up-push) or adjust facing`,
+                );
+              }
+            }
+          }
+        }
+
+        const MONUMENTAL_CRAFT = new Set(["ship", "warship", "turtle-ship", "panokseon", "atakebune", "fishing-boat", "wooden-skiff", "aircraft", "airplane", "jet", "helicopter", "train", "bus"]);
+        const validPts = charPts.filter((p): p is [number, number] => Boolean(p));
+        const hasScaleElement =
+          Boolean(s.scene3d.battlefield) ||
+          Boolean(s.scene3d.crowd?.length) ||
+          (s.scene3d.props ?? []).some(p => MONUMENTAL_CRAFT.has(p.type));
+        if (s.role === "body" && !isIndoor && !hasScaleElement && validPts.length > 0) {
+          const xs = validPts.map(p => p[0]);
+          const zs = validPts.map(p => p[1]);
+          const spanX = Math.max(...xs) - Math.min(...xs);
+          const spanZ = Math.max(...zs) - Math.min(...zs);
+          if (spanX <= 6.5 && spanZ <= 6.5) {
+            const cam = s.scene3d.camera;
+            const shot = s.scene3d.shot;
+            if (cam === "drone-reveal" || cam === "drone-pull-away" || (shot === "WIDE" && !s.scene3d.followTarget)) {
+              out.push(
+                `scene ${s.id}: opening ${cam}/${shot ?? "default"} frames closely grouped characters too far away; reserve WIDE/drone-reveal for scale or geography beats and use an actor-aware MS (dolly-arc-settle, over-the-shoulder, two-shot, high-angle)`,
+              );
+            }
           }
         }
       }

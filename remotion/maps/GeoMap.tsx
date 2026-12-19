@@ -284,7 +284,8 @@ export const GeoMap: React.FC<GeoMapProps> = ({
 
   // Keep map focal point slightly above vertical center on 9:16 so lower captions stay crisp
   const focalY = isWide ? height * 0.48 : height * 0.44;
-  const globeRadius = Math.min(width, height) * 0.36 * Math.max(0.6, Math.min(2.8, cam.zoom * 0.78));
+  const minGlobeRadius = Math.hypot(width / 2, Math.max(focalY, height - focalY)) * 1.03;
+  const globeRadius = Math.max(minGlobeRadius, Math.min(width, height) * 0.36 * Math.max(0.6, cam.zoom * 0.78));
   const scale = isGlobe ? globeRadius : mercatorBaseScale(viewport) * cam.zoom;
   const projection = isGlobe
     ? geoOrthographic()

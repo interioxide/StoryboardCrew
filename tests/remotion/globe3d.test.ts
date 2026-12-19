@@ -1,12 +1,15 @@
 import { describe, expect, test } from "vitest";
 import * as THREE from "three";
 import {
+  clampGlobeMapSpec,
   fbm2,
   geoToVec3,
   globeCameraPose,
+  globeFillsViewport,
   globeFocalY,
   graticuleStep,
   GRATICULE_STEPS,
+  minGlobeSurfaceZoom,
   needsRegionalPatch,
   projectToScreen,
   regionalBounds,
@@ -161,6 +164,31 @@ describe("globeCameraPose + projectToScreen", () => {
     expect(cairo.facing).toBe(true);
     expect(cairo.inFrame).toBe(false);
     expect(cairo.visible).toBe(false);
+  });
+
+  test("globeFillsViewport and minGlobeSurfaceZoom keep the globe surface filling 100% of the viewport", () => {
+    for (const vp of [PORTRAIT, WIDE]) {
+      expect(globeFillsViewport(globeCameraPose({ lon: 118.8, lat: 32.06, zoom: 1.6, pitch: 15 }, vp), vp)).toBe(false);
+      for (const pitch of [0, 15, 25]) {
+        const minZ = minGlobeSurfaceZoom(pitch, vp);
+        expect(globeFillsViewport(globeCameraPose({ lon: 118.8, lat: 32.06, zoom: minZ, pitch }, vp), vp)).toBe(true);
+      }
+    }
+  });
+
+  test("clampGlobeMapSpec lifts low whole-globe zooms so start and end fill the frame while keeping push-in", () => {
+    const wholeGlobe: GeoMapSpec = {
+      renderer: "globe3d",
+      projection: "globe",
+      from: { lat: 32, lon: 115, zoom: 1.6, pitch: 15 },
+      to: { lat: 32.06, lon: 118.8, zoom: 6.2, pitch: 28, bearing: -10 },
+    } as GeoMapSpec;
+    for (const vp of [PORTRAIT, WIDE]) {
+      const clamped = clampGlobeMapSpec(wholeGlobe, vp);
+      expect(globeFillsViewport(globeCameraPose(clamped.from!, vp), vp)).toBe(true);
+      expect(globeFillsViewport(globeCameraPose(clamped.to, vp), vp)).toBe(true);
+      expect(clamped.to.zoom!).toBeGreaterThan(clamped.from!.zoom!);
+    }
   });
 });
 
