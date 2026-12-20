@@ -255,10 +255,13 @@ export function scriptMarkupWarnings(
 
 const MIN_ANGLE_CANDIDATES = 5;
 const MIN_ANGLE_QUESTIONS = 3;
+const MIN_ANGLE_LENSES = 4;
+/** The guide asks for 20; the slack leaves room for Tagalog, which runs longer. */
+const MAX_ANGLE_WORDS = 25;
 
 /**
  * Non-blocking (docs/ANGLE_GUIDE.md): research.md should compare ≥ 5 angle candidates, name the covered angle,
- * and list ≥ 3 viewer questions and scores for each candidate.
+ * use ≥ 4 different lenses, and give each candidate a short title, a surprise, ≥ 3 viewer questions and scores.
  */
 export function researchAngleWarnings(researchMd: string): string[] {
   const m = researchMd.match(/^## +Angle candidates\s*$([\s\S]*?)(?=^## +|(?![\s\S]))/m);
@@ -268,10 +271,17 @@ export function researchAngleWarnings(researchMd: string): string[] {
   if (!/^\s*Covered angle:\s*\S/im.test(body)) out.push(`research.md "## Angle candidates" has no "Covered angle:" line (what everyone already said)`);
   const cands = body.split(/^### +/m).slice(1);
   if (cands.length < MIN_ANGLE_CANDIDATES) out.push(`research.md compares ${cands.length} angle candidate(s); compare ${MIN_ANGLE_CANDIDATES}–7`);
+  const lenses = new Set(cands.map(c => c.match(/^\s*Lens:[ \t]*([^(\n]+)/im)?.[1]?.trim().toLowerCase()).filter(Boolean));
+  if (cands.length >= MIN_ANGLE_CANDIDATES && lenses.size < MIN_ANGLE_LENSES) out.push(`research.md angles use ${lenses.size} lens(es); use at least ${MIN_ANGLE_LENSES} so they are different stories`);
   for (const c of cands) {
     const id = c.match(/^(\S+?):?\s/)?.[1] ?? "?";
     const q = c.match(/^\s*Questions:\s*$([\s\S]*?)(?=^\s*\S+:\s|(?![\s\S]))/m)?.[1] ?? "";
     const n = q.split("\n").filter(l => /^\s*-\s+\S/.test(l)).length;
+    const words = (c.split("\n")[0] ?? "").replace(/^\S+?:\s/, "").replace(/\((?:recommended|owner selected)\)/gi, "").split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+    if (words > MAX_ANGLE_WORDS) out.push(`angle ${id} is ${words} words long; use one idea in 20 words or fewer`);
+    for (const field of ["Short", "Surprise"]) {
+      if (!new RegExp(`^\\s*${field}:[ \\t]*\\S`, "im").test(c)) out.push(`angle ${id} has no "${field}:" line`);
+    }
     if (n < MIN_ANGLE_QUESTIONS) out.push(`angle ${id} lists ${n} viewer question(s); list ${MIN_ANGLE_QUESTIONS}–5`);
     if (!/^\s*Scores:/im.test(c)) out.push(`angle ${id} has no "Scores:" line (Curiosity, Audience, Information, Freshness)`);
   }

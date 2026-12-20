@@ -124,3 +124,16 @@ test("research angle warnings: candidates, covered angle, questions and scores",
   has(w, /angle A1 lists 1 viewer question\(s\)/);
   has(w, /angle A2 has no "Scores:" line/);
 });
+
+test("research angle warnings: long sentences, missing title or surprise, and repeated lenses", () => {
+  const weak = researchMd
+    .replace(/^### A2:.*$/m, `### A2: ${"word ".repeat(26).trim()}`)
+    .replace(/^Short: .*\n/m, "")
+    .replace(/^Surprise: .*\n/m, "")
+    .replace(/^Lens: .*$/gm, "Lens: root cause");
+  const w = researchAngleWarnings(weak);
+  has(w, /angle A2 is 26 words long/);
+  has(w, /angle A1 has no "Short:" line/);
+  has(w, /angle A1 has no "Surprise:" line/);
+  has(w, /angles use 1 lens\(es\); use at least 4/);
+});
