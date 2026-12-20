@@ -51,6 +51,14 @@ describe("warnings", () => {
     const w = infographicWarnings(json([scene({ template: "pictogram", templateProps: { label: "x", total: 100, count: 1 } })]), tight);
     expect(w.join(" ")).toMatch(/pictogram icons fit/);
   });
+  test("long data-chart highlight.note warns at > 26 chars", () => {
+    const longNote = "x".repeat(30);
+    const shortNote = "x".repeat(20);
+    const warn = infographicWarnings(json([scene({ templateProps: { title: "t", chartType: "line", labels: ["A", "B"], series: [{ name: "x", values: [1, 2] }], highlight: { index: 1, note: longNote } } })]), bible);
+    const ok = infographicWarnings(json([scene({ templateProps: { title: "t", chartType: "line", labels: ["A", "B"], series: [{ name: "x", values: [1, 2] }], highlight: { index: 1, note: shortNote } } })]), bible);
+    expect(warn.join(" ")).toMatch(/highlight\.note is 30 chars/);
+    expect(ok).toEqual([]);
+  });
 });
 
 test("the old per-scene \"infographic\" flag is ignored, not an error", async () => {

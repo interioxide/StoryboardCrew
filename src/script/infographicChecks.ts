@@ -29,6 +29,12 @@ export function infographicWarnings(j: unknown, styleBible?: StyleBible): string
       const px = pictogramIconPx(s.templateProps.total);
       if (px < minIcon) out.push(`scene ${s.id}: ${s.templateProps.total} pictogram icons fit at ~${Math.round(px)}px (< ${minIcon}px); use a smaller total or valueText`);
     }
+    if (s.template === "data-chart" && s.templateProps.highlight && typeof s.templateProps.highlight === "object") {
+      const note = (s.templateProps.highlight as { note?: unknown }).note;
+      if (typeof note === "string" && note.length > 26) {
+        out.push(`scene ${s.id}: data-chart highlight.note is ${note.length} chars (keep ≤ 26 for readable callout pills)`);
+      }
+    }
   }
   return out;
 }

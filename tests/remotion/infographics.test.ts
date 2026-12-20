@@ -7,7 +7,21 @@ import { showsInfographicCredit, templateDraws } from "../../remotion/lib/templa
 import { countUp, enterProgress, exitProgress, formatCount, parseStat, springIn } from "../../remotion/infographics/motion.js";
 import { contentRegion, fitGrid, inside, maxDriftScale, safeRegion, stageMotion, transformBox } from "../../remotion/infographics/layout.js";
 import { pieAngles, stackSeries, valueAxis } from "../../remotion/infographics/scale.js";
-import { arrowWindows, fillFrame, seriesColor, gaugeAngle, raceValues, ranks, timelineReach } from "../../remotion/infographics/templateMath.js";
+import {
+  arrowWindows,
+  axisChartLayout,
+  axisHighlightAnchor,
+  clampLabelX,
+  estimateTextWidth,
+  fillFrame,
+  gaugeAngle,
+  layoutCalloutBubble,
+  raceValues,
+  rankingRaceColumns,
+  ranks,
+  seriesColor,
+  timelineReach,
+} from "../../remotion/infographics/templateMath.js";
 
 const bible = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
 const ig = bible.infographics;
@@ -225,4 +239,125 @@ test("an untitled portrait card starts below the channel watermark; landscape an
   expect(cleared.top + cleared.height).toBe(body.top + body.height);
   expect(clearWatermark(body, 1080, false, false)).toEqual(body);
   expect(clearWatermark(body, 1920, true, true)).toEqual(body);
+});
+
+describe("callout & label clipping prevention", () => {
+  test("layoutCalloutBubble keeps the s3 right-edge callout strictly inside card bounds", () => {
+    const bounds = { left: 0, top: 0, right: 836, bottom: 800 };
+    const l = layoutCalloutBubble({ x: 755, y: 207, text: "+28.2% -> ₱195K real", s: 1, bounds });
+    expect(l.above).toBe(true);
+    expect(l.boxX).toBeGreaterThanOrEqual(bounds.left);
+    expect(l.boxX + l.width).toBeLessThanOrEqual(bounds.right);
+    expect(l.boxY).toBeGreaterThanOrEqual(bounds.top);
+    expect(l.boxY + l.height).toBeLessThanOrEqual(bounds.bottom);
+    expect(l.pointer.baseLeftX).toBeGreaterThanOrEqual(l.boxX);
+    expect(l.pointer.baseRightX).toBeLessThanOrEqual(l.boxX + l.width);
+    expect(l.pointer.tipX).toBe(755);
+  });
+
+  test("layoutCalloutBubble clamps far-left points and keeps pointer attached", () => {
+    const bounds = { left: 0, top: 0, right: 836, bottom: 800 };
+    const l = layoutCalloutBubble({ x: 20, y: 260, text: "+28.2% -> ₱195K real", s: 1, bounds });
+    expect(l.boxX).toBeGreaterThanOrEqual(bounds.left);
+    expect(l.boxX + l.width).toBeLessThanOrEqual(bounds.right);
+    expect(l.pointer.baseLeftX).toBeGreaterThanOrEqual(l.boxX);
+    expect(l.pointer.baseRightX).toBeLessThanOrEqual(l.boxX + l.width);
+    expect(l.pointer.tipX).toBe(20);
+  });
+
+  test("layoutCalloutBubble flips vertically near top and bottom edges", () => {
+    const bounds = { left: 0, top: 0, right: 836, bottom: 800 };
+    const top = layoutCalloutBubble({ x: 400, y: 30, text: "Peak", s: 1, bounds, above: true });
+    expect(top.above).toBe(false);
+    expect(top.boxY).toBeGreaterThanOrEqual(bounds.top);
+    expect(top.boxY + top.height).toBeLessThanOrEqual(bounds.bottom);
+
+    const bot = layoutCalloutBubble({ x: 400, y: 785, text: "Low", s: 1, bounds, above: false });
+    expect(bot.above).toBe(true);
+    expect(bot.boxY).toBeGreaterThanOrEqual(bounds.top);
+    expect(bot.boxY + bot.height).toBeLessThanOrEqual(bounds.bottom);
+  });
+
+  test("layoutCalloutBubble shrinks font size for very long notes and stays inside bounds", () => {
+    const bounds = { left: 0, top: 0, right: 836, bottom: 800 };
+    const longText = "This callout note is sixty characters long for stress test!!";
+    const l = layoutCalloutBubble({ x: 500, y: 300, text: longText, s: 1, bounds });
+    expect(l.fontSize).toBeLessThan(28);
+    expect(l.boxX).toBeGreaterThanOrEqual(bounds.left);
+    expect(l.boxX + l.width).toBeLessThanOrEqual(bounds.right);
+    expect(estimateTextWidth(longText, l.fontSize, 900)).toBeLessThanOrEqual(l.width);
+  });
+
+  test("layoutCalloutBubble contains all 4 extreme corners in pie-chart centered coordinates", () => {
+    const bounds = { left: -400, top: -300, right: 400, bottom: 300 };
+    const corners: [number, number, boolean][] = [
+      [-360, -260, true],
+      [360, -260, true],
+      [-360, 260, false],
+      [360, 260, false],
+    ];
+    for (const [x, y, above] of corners) {
+      const l = layoutCalloutBubble({ x, y, text: "+28.2% -> ₱195K real", s: 1, bounds, above });
+      expect(l.boxX).toBeGreaterThanOrEqual(bounds.left);
+      expect(l.boxX + l.width).toBeLessThanOrEqual(bounds.right);
+      expect(l.boxY).toBeGreaterThanOrEqual(bounds.top);
+      expect(l.boxY + l.height).toBeLessThanOrEqual(bounds.bottom);
+    }
+  });
+
+  test("axisChartLayout and axisHighlightAnchor clear top endpoint labels and widen axisW for wide ticks", () => {
+    const layout = axisChartLayout({
+      w: 836,
+      h: 800,
+      s: 1,
+      seriesCount: 1,
+      tickLabels: ["0", "50", "100", "150"],
+      hasHighlight: true,
+      lineChart: true,
+    });
+    const pointY = layout.plot.y;
+    const { tipY, flipOffsetY } = axisHighlightAnchor({ pointY, s: 1, lineChart: true, stacked: false, isLastPoint: true });
+    expect(tipY).toBeLessThanOrEqual(pointY - 54);
+    const l = layoutCalloutBubble({
+      x: layout.plot.x + layout.plot.w - 40,
+      y: tipY,
+      flipOffsetY,
+      text: "+28.2% -> ₱195K real",
+      s: 1,
+      bounds: { left: 0, top: 0, right: 836, bottom: 800 },
+    });
+    expect(l.boxX).toBeGreaterThanOrEqual(0);
+    expect(l.boxX + l.width).toBeLessThanOrEqual(836);
+    expect(l.boxY).toBeGreaterThanOrEqual(0);
+    expect(l.boxY + l.height).toBeLessThanOrEqual(pointY - 48);
+
+    const wideTicks = axisChartLayout({
+      w: 836,
+      h: 800,
+      s: 1,
+      seriesCount: 1,
+      tickLabels: ["₱0", "₱100K", "₱250K"],
+      hasHighlight: false,
+      lineChart: false,
+    });
+    expect(wideTicks.axisW).toBeGreaterThan(84);
+  });
+
+  test("clampLabelX keeps wide endpoint labels inside [0, w]", () => {
+    const text = "₱250,000";
+    const fs = 28;
+    const w = 836;
+    const clamped = clampLabelX(820, text, fs, w, 900);
+    const halfW = estimateTextWidth(text, fs, 900) / 2;
+    expect(clamped + halfW).toBeLessThanOrEqual(w);
+    expect(clamped - halfW).toBeGreaterThanOrEqual(0);
+  });
+
+  test("rankingRaceColumns widens valueColW for wide formatted values so labels stay inside w", () => {
+    const w = 836;
+    const formattedValues = ["125.5M km²"];
+    const cols = rankingRaceColumns({ w, s: 1, barH: 80, formattedValues });
+    const valW = estimateTextWidth(formattedValues[0]!, cols.valueFontSize, 900);
+    expect(cols.nameW + cols.trackW + 12 + valW).toBeLessThanOrEqual(w);
+  });
 });

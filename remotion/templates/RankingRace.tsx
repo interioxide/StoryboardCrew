@@ -7,7 +7,7 @@ import { InfographicFrame } from "../infographics/stage";
 import { fitFont, seriesColor } from "../infographics/ui";
 import { FONT } from "../theme";
 import { str, type TemplateProps } from "./common";
-import { raceValues, smoothRanks, type RaceItem as Item } from "../infographics/templateMath";
+import { raceValues, rankingRaceColumns, smoothRanks, type RaceItem as Item } from "../infographics/templateMath";
 
 
 
@@ -31,8 +31,8 @@ export const RankingRace: React.FC<TemplateProps> = ({ scene, plan }) => {
         const stepH = 96 * s;
         const rowH = (h - stepH) / Math.max(1, items.length);
         const barH = rowH * 0.68;
-        const nameW = Math.min(w * 0.3, 260 * s);
-        const trackW = w - nameW - 150 * s;
+        const formattedValues = items.flatMap(it => it.values).map(v => withUnit(shortNumber(Math.round(v * 10) / 10), unit));
+        const { nameW, trackW, valueFontSize } = rankingRaceColumns({ w, s, barH, formattedValues });
         let k = 0;
         for (let i = 0; i < stepFrames.length; i++) if (frame >= stepFrames[i]!) k = i;
         const roll = enterProgress(frame, stepFrames[k]!, 10);
@@ -58,7 +58,7 @@ export const RankingRace: React.FC<TemplateProps> = ({ scene, plan }) => {
                   >
                     {it.icon && bw > barH * 1.2 && <InfoIcon name={it.icon} size={barH * 0.62} color={ig.card.fill} />}
                   </div>
-                  <div style={{ position: "absolute", left: nameW + bw + 12 * s, top: 0, height: barH, display: "flex", alignItems: "center", fontFamily: FONT, fontWeight: 900, fontSize: Math.min(30 * s, barH * 0.55), color: ig.card.ink, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                  <div style={{ position: "absolute", left: nameW + bw + 12 * s, top: 0, height: barH, display: "flex", alignItems: "center", fontFamily: FONT, fontWeight: 900, fontSize: valueFontSize, color: ig.card.ink, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                     {withUnit(shortNumber(Math.round(vals[i]! * 10) / 10), unit)}
                   </div>
                 </div>
