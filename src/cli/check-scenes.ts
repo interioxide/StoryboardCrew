@@ -47,6 +47,7 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
   }
   stageShoutoutImages(plan, dir, pubDir);
   const autoModels = new Set<string>();
+  const screenImages = new Set<string>();
   for (const s of script.scenes) {
     const isHistoric =
       s.scene3d?.era === "ancient" ||
@@ -55,10 +56,16 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
       s.scene3d?.era === "early-modern";
     for (const prop of s.scene3d?.props ?? []) {
       if (prop.type === "model" && prop.model) autoModels.add(prop.model);
+      if (prop.screenImage) screenImages.add(prop.screenImage);
       if (prop.type === "wooden-skiff") autoModels.add("wooden-boat");
       if (prop.type === "car") autoModels.add("sedan-car");
       if (prop.type === "ship") autoModels.add(isHistoric ? "sail-ship" : "cruise-ship");
       if (prop.type === "warship") autoModels.add(isHistoric ? "galleon-ship" : "battleship");
+    }
+    for (const sp of s.scene3d?.setPieces ?? []) {
+      for (const part of sp.parts ?? []) {
+        if (part.image) screenImages.add(part.image);
+      }
     }
     if (
       (s.characters ?? []).some(c => Boolean(c.mount)) ||
@@ -72,6 +79,13 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
     if (existsSync(src)) {
       mkdirSync(join(pubDir, "models"), { recursive: true });
       copyFileSync(src, join(pubDir, "models", `${modelId}.glb`));
+    }
+  }
+  for (const imgFile of screenImages) {
+    const src = resolve("assets/images", imgFile);
+    if (existsSync(src)) {
+      mkdirSync(join(pubDir, "images"), { recursive: true });
+      copyFileSync(src, join(pubDir, "images", imgFile));
     }
   }
 

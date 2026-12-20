@@ -720,6 +720,8 @@ export const SetPiecePartSchema = z.object({
   sealAccent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** Optional bottom curved inscription for "seal" parts (e.g. founding year "1993" or short motto). */
   sealSubtitle: z.string().max(24).optional(),
+  /** Optional image file name in `assets/images/` rendered on "seal" parts instead of the procedural emblem. */
+  image: z.string().regex(/^[a-zA-Z0-9._-]+$/).optional(),
   /** Optional UI/broadcast motif rendered on "screen" parts (TVs, computer monitors, wall displays, terminals). */
   screenMotif: z.enum(SCREEN_MOTIFS).optional(),
   /** Optional illustrated broadcast/feed subject for "screen" parts ("auto" infers from title/screenLines). */

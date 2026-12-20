@@ -109,13 +109,24 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   const bundle = loadVideoChannel(dir, channelsRoot);
   const rawEnding = (json as { ending?: unknown } | null)?.ending;
   const ending = rawEnding === "payoff" || rawEnding === "outro" ? rawEnding : (readBriefEnding(dir) ?? bundle.channel.ending);
-  const scenesRaw = (json as { scenes?: { id?: unknown; role?: unknown; template?: unknown; templateProps?: Record<string, unknown> }[] } | null)?.scenes;
+  const scenesRaw = (json as { scenes?: { id?: unknown; role?: unknown; template?: unknown; templateProps?: Record<string, unknown>; scene3d?: { setPieces?: { parts?: { image?: unknown }[] }[] } }[] } | null)?.scenes;
   consistency.push(...endingErrors(ending, {
     format: scriptFormat,
     mdHasOutro: Boolean(scriptMd.outro),
     jsonHasOutro: Array.isArray(scenesRaw) && scenesRaw.some(s => s?.role === "outro"),
   }));
   for (const sc of Array.isArray(scenesRaw) ? scenesRaw : []) {
+    for (const sp of sc?.scene3d?.setPieces ?? []) {
+      for (const part of sp?.parts ?? []) {
+        if (typeof part?.image !== "string" || !part.image) continue;
+        const rel = `assets/images/${part.image}`;
+        if (!existsSync(rel)) {
+          consistency.push(`scene ${String(sc.id ?? "?")}: missing set-piece image file ${rel}`);
+        } else if (!licensedPaths.has(rel)) {
+          consistency.push(`scene ${String(sc.id ?? "?")}: set-piece image ${rel} has no license entry in assets/LICENSES.csv (use npm run add-asset)`);
+        }
+      }
+    }
     if (sc?.role !== "shoutout" && sc?.template !== "shoutout") continue;
     for (const img of resolveShoutoutImages(sc.templateProps)) {
       if (!resolveShoutoutImagePath(dir, img)) {

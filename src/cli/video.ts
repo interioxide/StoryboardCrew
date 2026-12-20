@@ -233,6 +233,11 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
         if (prop.type === "ship") autoModels.add(isHistoric ? "sail-ship" : "cruise-ship");
         if (prop.type === "warship") autoModels.add(isHistoric ? "galleon-ship" : "battleship");
       }
+      for (const sp of s.scene3d?.setPieces ?? []) {
+        for (const part of sp.parts ?? []) {
+          if (part.image) screenImages.add(part.image);
+        }
+      }
       if (
         (s.characters ?? []).some(c => Boolean(c.mount)) ||
         (s.scene3d?.animals ?? []).some(a => a.species === "horse")

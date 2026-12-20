@@ -1,4 +1,6 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useThree } from "@react-three/fiber";
+import { continueRender, delayRender, staticFile } from "remotion";
 import { explodeAmount, explodeOffsets } from "../lib/explode";
 import * as THREE from "three";
 import { getBeveledBoxGeometry } from "../lib/bevelGeo";
@@ -37,6 +39,58 @@ import { evaluateSetPiecePartAnimate } from "../lib/setPieceAnim";
 import { portalDoorAngleRad } from "../lib/portalDoors";
 
 const INK = "#1D1D1F";
+
+const sealImageTexCache = new Map<string, THREE.Texture>();
+
+const SealImagePlane: React.FC<{ imageFile: string; width: number; height: number }> = ({ imageFile, width, height }) => {
+  const { advance } = useThree();
+  const cached = sealImageTexCache.get(imageFile);
+  const [tex, setTex] = useState<THREE.Texture | null>(() => cached ?? null);
+  const [done, setDone] = useState<boolean>(() => Boolean(cached));
+  const [handle] = useState<number | null>(() => (cached ? null : delayRender(`load seal image ${imageFile}`)));
+  const releasedRef = useRef(false);
+
+  useEffect(() => {
+    if (cached) return;
+    let active = true;
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      staticFile(`images/${imageFile}`),
+      loaded => {
+        if (!active) return;
+        loaded.colorSpace = THREE.SRGBColorSpace;
+        loaded.needsUpdate = true;
+        sealImageTexCache.set(imageFile, loaded);
+        setTex(loaded);
+        setDone(true);
+      },
+      undefined,
+      err => {
+        console.error(`[SealImagePlane] Failed to load images/${imageFile}:`, err);
+        if (active) setDone(true);
+      },
+    );
+    return () => { active = false; };
+  }, [imageFile, cached]);
+
+  useEffect(() => {
+    if (!done || handle === null || releasedRef.current) return;
+    releasedRef.current = true;
+    const raf = requestAnimationFrame(() => {
+      advance(Date.now());
+      continueRender(handle);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [done, tex, handle, advance]);
+
+  if (!tex) return null;
+  return (
+    <mesh position={[0, 0, 0.02]}>
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial map={tex} transparent alphaTest={0.05} side={THREE.DoubleSide} />
+    </mesh>
+  );
+};
 
 function wrapSignLines(text: string): string[] {
   const clean = text.trim();
@@ -458,12 +512,12 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
   const { shadingMode, worldUvScale } = useRenderStyle();
   const useWorldUv = worldUvScale ?? true;
   const sealTex = useMemo(
-    () => (part.shape === "seal" ? getSealTexture(part.sealMotif ?? "eagle", part.color, part.sealAccent ?? "#1B365D", part.text ?? "", part.sealSubtitle ?? "") : null),
-    [part.shape, part.sealMotif, part.color, part.sealAccent, part.text, part.sealSubtitle],
+    () => (part.shape === "seal" && !part.image ? getSealTexture(part.sealMotif ?? "eagle", part.color, part.sealAccent ?? "#1B365D", part.text ?? "", part.sealSubtitle ?? "") : null),
+    [part.shape, part.image, part.sealMotif, part.color, part.sealAccent, part.text, part.sealSubtitle],
   );
   const sealBumpTex = useMemo(
-    () => (part.shape === "seal" && shadingMode === "pbr" ? getSealBumpTexture(part.sealMotif ?? "eagle", part.text ?? "", part.sealSubtitle ?? "") : null),
-    [part.shape, shadingMode, part.sealMotif, part.text, part.sealSubtitle],
+    () => (part.shape === "seal" && !part.image && shadingMode === "pbr" ? getSealBumpTexture(part.sealMotif ?? "eagle", part.text ?? "", part.sealSubtitle ?? "") : null),
+    [part.shape, part.image, shadingMode, part.sealMotif, part.text, part.sealSubtitle],
   );
   const screenLinesKey = part.screenLines?.join("||") ?? "";
   const screenTex = useMemo(
@@ -811,7 +865,8 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
         </group>
       )}
 
-      {part.shape === "seal" && (() => {
+      {part.shape === "seal" && part.image && <SealImagePlane imageFile={part.image} width={w} height={h} />}
+      {part.shape === "seal" && !part.image && (() => {
         const isWax = part.sealMotif === "wax";
         const sealDepth = Math.max(0.05, d);
         const rimTube = Math.min(0.04, Math.max(0.012, w * 0.022));

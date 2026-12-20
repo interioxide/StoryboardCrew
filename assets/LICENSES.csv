@@ -44,3 +44,4 @@ d3-interpolate,https://github.com/d3/d3-interpolate,ISC,"d3-interpolate by Mike 
 @remotion/paths,https://www.remotion.dev/docs/paths,MIT,"@remotion/paths (MIT); SVG path draw-on helpers"
 @remotion/shapes,https://www.remotion.dev/docs/shapes,MIT,"@remotion/shapes (MIT); SVG shape primitives"
 @remotion/noise,https://www.remotion.dev/docs/noise,MIT,"@remotion/noise (MIT); deterministic noise for organic infographic drift"
+assets/images/san-miguel-escudo.png,https://commons.wikimedia.org/wiki/File:San_Miguel_Corporation_logo.svg,PD,"San Miguel Corporation Escudo logo (Wikimedia Commons, Public Domain — PD-Old / PD-US-expired)"
