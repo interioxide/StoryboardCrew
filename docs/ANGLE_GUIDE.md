@@ -14,7 +14,7 @@ Before choosing, write down the version everyone has already seen: the headline 
 
 ## 2. Angle lenses (generate candidates)
 
-Run the topic through these lenses and keep the 3 strongest candidates:
+Run the topic through these lenses, jot down at least 10 rough angles, and keep the **5–7 strongest candidates** (never fewer than 5):
 
 | Lens | The question it answers | Example (original) |
 |---|---|---|
@@ -25,6 +25,18 @@ Run the topic through these lenses and keep the 3 strongest candidates:
 | **Human story** | Who was there and what did they choose? | *The radio operator who stayed to warn the valley.* |
 | **What it means for us** | Could it happen here? What changes for the viewer? | *Three of our own towns sit on the same kind of riverbed.* (only from a sourced local link — see `audienceLens`) |
 | **Then vs now / myth** | What do people believe that isn't true? What changed? | *Everyone blamed the rain; the rain was normal that year.* |
+| **Hidden mechanism** | How does it really work, under the surface? | *The dam's own safety valve is what broke it.* |
+| **Ripple effect** | What did it change that nobody connects to it? | *The flood is why the whole country now gets phone alerts.* |
+| **The other side** | Who saw it differently: the rival, the loser, the person blamed? | *The engineer who was jailed had warned them twice.* |
+| **Near miss** | What almost happened instead? | *One closed road kept 300 schoolchildren out of the valley.* |
+
+### Make the candidates really different
+
+- Use **at least 4 different lenses**, and at most 2 candidates per lens.
+- No two candidates share the same surprise or payoff. If two would make nearly the same video, merge them and find another.
+- Write each as one plain sentence that names the person, object, place or number and carries its twist. *"The radio operator who stayed on air as the dam broke"* is an angle; *"the human side of the flood"* is a category.
+- Give each a **Surprise**: the one sourced fact that makes it worth watching. No surprise, no angle.
+- Never pad the list. Replace a candidate that can't be sourced or scores below 12. If a topic truly can't fill 5, keep the best weak ones with honest scores and tell the owner.
 
 ## 3. Score each candidate (the three tests + freshness)
 
@@ -59,7 +71,7 @@ The viewer's questions for the chosen angle are the spine of the script:
 ## Checklist
 
 - [ ] The covered angle is written down, and the chosen angle goes past it.
-- [ ] 3 candidates were compared on Curiosity, Audience, Information and Freshness.
+- [ ] 5–7 different candidates (at least 4 lenses, each with its own sourced surprise) were compared on Curiosity, Audience, Information and Freshness.
 - [ ] The chosen angle has 3–5 viewer questions, each answerable from the facts.
 - [ ] The hook raises the first question; the beats answer the rest in order.
 - [ ] The script tells something the audience hasn't heard yet.

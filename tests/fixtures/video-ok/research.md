@@ -30,6 +30,24 @@ Questions:
 Scores: Curiosity 3, Audience 3, Information 4, Freshness 2 = 12
 Why: Solid numbers, but close to the covered angle.
 
+### A4: The baker whose oven started it swore he had put the fire out.
+Lens: human story
+Questions:
+- Who was the baker?
+- What did he say happened that night?
+- Was he ever punished?
+Scores: Curiosity 4, Audience 3, Information 3, Freshness 2 = 12
+Why: A clear person to follow, but a thin ending.
+
+### A5: Crews pulled down whole houses to starve the fire.
+Lens: hidden mechanism
+Questions:
+- How do you stop a fire without fire engines?
+- Why pull down houses that aren't burning?
+- Why did it start too late?
+Scores: Curiosity 4, Audience 3, Information 3, Freshness 2 = 12
+Why: Very visual, but it overlaps with the Mayor's delay.
+
 ## Angle
 The fire was not unstoppable: a hesitant Lord Mayor and a timber city turned a bakery fire into a four-day disaster.
 

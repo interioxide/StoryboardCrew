@@ -115,12 +115,12 @@ test("research angle warnings: candidates, covered angle, questions and scores",
   has(researchAngleWarnings("# Research: x\n\n## Angle\nSomething.\n"), /no "## Angle candidates" section/);
   const thin = researchMd
     .replace(/^Covered angle:.*\n/m, "")
-    .replace(/### A3:[\s\S]*?(?=## Angle\n)/, "")
+    .replace(/### A5:[\s\S]*?(?=## Angle\n)/, "")
     .replace("- Why didn't anyone stop it early?\n- How much of the city did it destroy?\n", "")
     .replace("Scores: Curiosity 4, Audience 3, Information 2, Freshness 5 = 14\n", "");
   const w = researchAngleWarnings(thin);
   has(w, /no "Covered angle:" line/);
-  has(w, /compares 2 angle candidate\(s\); compare 3/);
+  has(w, /compares 4 angle candidate\(s\); compare 5/);
   has(w, /angle A1 lists 1 viewer question\(s\)/);
   has(w, /angle A2 has no "Scores:" line/);
 });
