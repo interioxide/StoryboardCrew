@@ -327,18 +327,27 @@ const SingleProp: React.FC<{
   const isSeabed = isSeabedProp(prop.type);
   const airHoverY = isAirborne ? (prop.type === "satellite" ? 4.4 : 3.6) + Math.sin(tSec * 2.1 + prop.x) * 0.16 : 0;
   const airBank = isAirborne ? Math.sin(tSec * 1.4 + prop.z) * 0.08 : 0;
-  const baseY = isBoat ? (prop.y ?? -0.52) + (wave?.y ?? 0) * waveScale : (prop.y ?? 0) + airHoverY;
+  // Accelerating forward flight & gentle climb for airplanes/jets (local nose faces +X).
+  const isJet = prop.type === "airplane" || prop.type === "fighter-jet";
+  const flightT = isJet ? Math.max(0, tSec) : 0;
+  const flightDist = isJet ? flightT * 1.2 + flightT * flightT * 0.55 : 0;
+  const flightHeading = prop.rotY ?? 0;
+  const flightX = isJet ? Math.cos(flightHeading) * flightDist : 0;
+  const flightZ = isJet ? -Math.sin(flightHeading) * flightDist : 0;
+  const flightClimbY = isJet ? flightDist * 0.14 : 0;
+  const flightPitchZ = isJet ? 0.12 + Math.min(0.14, flightT * 0.025) : 0;
+  const baseY = isBoat ? (prop.y ?? -0.52) + (wave?.y ?? 0) * waveScale : (prop.y ?? 0) + airHoverY + flightClimbY;
 
   // Subtle wind sway for trees.
   const treeWind = prop.type === "tree" ? Math.sin(tSec * 1.4 + prop.x * 0.7) * 0.032 : 0;
 
   return (
     <group
-      position={[prop.x, baseY, prop.z]}
+      position={[prop.x + flightX, baseY, prop.z + flightZ]}
       rotation={[
         (prop.rotX ?? 0) + (wave ? wave.pitch * waveScale : airBank),
         prop.rotY ?? 0,
-        (prop.rotZ ?? 0) + (wave ? wave.roll * waveScale : treeWind),
+        (prop.rotZ ?? 0) + (wave ? wave.roll * waveScale : isJet ? flightPitchZ : treeWind),
       ]}
       scale={[scale, scale, scale]}
     >
