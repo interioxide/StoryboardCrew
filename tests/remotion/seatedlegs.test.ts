@@ -7,6 +7,7 @@ import {
   TORSO_FRONT_SURFACE_MAX_Z,
   evaluateActor3d,
   evaluateActorPose,
+  resolveCharacterProfileLayout,
   resolveRenderArmZ,
   seatedLegLayout,
   seatedSideLegs,
@@ -198,6 +199,24 @@ describe("resolveRenderArmZ", () => {
     for (const action of FRONT_OF_FACE_ARM_ACTIONS) {
       expect(resolveRenderArmZ(0.07, { frontOfFace: true, isRight: false }), `${action} L`).toBeGreaterThan(HEAD_GROUP_Z + FACE_SKIN_FX_Z);
       expect(resolveRenderArmZ(0.07, { frontOfFace: true, isRight: true }), `${action} R`).toBeGreaterThan(HEAD_GROUP_Z + FACE_SKIN_FX_Z);
+    }
+
+    // Side-view two-handed actions (work_tool, hammer_forge, clap, etc.): near arm ink outline (z - 0.006)
+    // must sit strictly in front of the far arm's hand (z + 0.015) so the two arms never visually fuse together.
+    for (const action of ["work_tool", "hammer_forge", "clap", "pray", "dig_shovel"] as const) {
+      for (const facing of ["right", "left"] as const) {
+        const prof = resolveCharacterProfileLayout(facing, "stand", action);
+        const rL = resolveRenderArmZ(prof.leftArmZ, { isRight: false, isFar: prof.dir === -1 });
+        const rR = resolveRenderArmZ(prof.rightArmZ, { isRight: true, isFar: prof.dir === 1 });
+        const nearZ = prof.dir === 1 ? rL : rR;
+        const farZ = prof.dir === 1 ? rR : rL;
+        expect(nearZ - 0.006, `${action} ${facing} near ink clears far hand`).toBeGreaterThan(farZ + 0.015);
+        if (prof.isSide) {
+          // Pure side profile: far arm + hand must sit strictly BEHIND the chest/torso (z < 0).
+          expect(farZ + 0.015, `${action} ${facing} far arm behind chest`).toBeLessThan(0);
+          expect(prof.farLimbShade ?? 1, `${action} ${facing} far arm shaded`).toBeLessThan(0.95);
+        }
+      }
     }
   });
 });

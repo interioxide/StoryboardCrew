@@ -261,23 +261,34 @@ export const HEAD_GROUP_Z = 0.048;
 export const FACE_SKIN_FX_Z = 0.024;
 /** Highest Z used by torso clothing layers (belts, buckles, outerwear, accessories, front customAccents). */
 export const TORSO_FRONT_SURFACE_MAX_Z = 0.06;
-/** Minimum render Z for camera-facing arms so `HoseLimb` ink (z - 0.006) stays strictly in front of belts and buckles. */
+/** Minimum render Z for camera-facing far arms so `HoseLimb` ink (z - 0.006) stays strictly in front of belts and buckles. */
 export const ARM_FRONT_CLEAR_Z = 0.068;
+/** Minimum render Z for camera-facing near arms so `HoseLimb` ink (z - 0.006 = 0.088) stays strictly in front of the far arm's hand (0.068 + 0.015 = 0.083). */
+export const ARM_NEAR_CLEAR_Z = 0.094;
 /** Maximum render Z for rear-side arms so `CartoonHand2D` (z + 0.015) stays strictly behind the torso silhouette. */
 export const ARM_BEHIND_CLEAR_Z = -0.042;
 
 /**
  * Maps a continuous layout `armZ` out of the torso front-surface band `[0, TORSO_FRONT_SURFACE_MAX_Z]` so
  * camera-facing arms/hands always render in front of waist belts, buckles, and torso trim without breaking
- * smooth orbit tests or rear-arm occlusion.
+ * smooth orbit tests or rear-arm occlusion. When `isFar` is provided (side/3/4 views), the near arm is
+ * lifted strictly past the far arm + hand so the near arm's ink outline never disappears behind the far arm.
  */
 export function resolveRenderArmZ(
   armZ: number,
-  opts?: { frontOfFace?: boolean; isRight?: boolean },
+  opts?: { frontOfFace?: boolean; isRight?: boolean; isFar?: boolean },
 ): number {
   if (armZ >= 0) {
     if (opts?.frontOfFace) {
+      if (opts.isFar === true) return +Math.max(armZ, 0.102).toFixed(4);
+      if (opts.isFar === false) return +Math.max(armZ, 0.128).toFixed(4);
       return +Math.max(armZ, opts.isRight ? 0.114 : 0.102).toFixed(4);
+    }
+    if (opts?.isFar === true) {
+      return +Math.max(ARM_FRONT_CLEAR_Z, Math.min(armZ, ARM_FRONT_CLEAR_Z + 0.002)).toFixed(4);
+    }
+    if (opts?.isFar === false) {
+      return +Math.max(armZ, ARM_NEAR_CLEAR_Z).toFixed(4);
     }
     const mapped = ARM_FRONT_CLEAR_Z + (Math.min(armZ, 0.078) / 0.078) * 0.014 + (opts?.isRight ? 0.003 : 0);
     return +Math.max(armZ, mapped).toFixed(4);
@@ -483,7 +494,8 @@ function profileLayout(
     // arms never cross on top of the chest and visually fuse together.
     const isRight = dir === 1;
     const isMovingSide = moveMode === "walk" || moveMode === "sprint";
-    const farArmFront = bothArmsFront && !isMovingSide;
+    // In pure side profile, the far arm ALWAYS sits behind the chest/torso (never overlapping across the front).
+    const farArmFront = false;
     return {
       view: facing,
       mode: "side",
@@ -513,6 +525,7 @@ function profileLayout(
       forceBackHands: false,
       heldPropBehindTorso: false,
       hideFarLeg: riding || action === "ride_moto",
+      farLimbShade: 0.88,
     };
   }
 
@@ -1640,7 +1653,7 @@ export function viewWhileTurning(
     const sideArmZ = 0.066 * sinYaw;
     let leftArmZ = round4(Math.max(-0.058, Math.min(0.078, baseArmZ + sideArmZ)));
     let rightArmZ = round4(Math.max(-0.058, Math.min(0.078, baseArmZ - sideArmZ)));
-    if (bothArmsFront && !isMovingSide && cosYaw >= -0.05) {
+    if (bothArmsFront && !primary.isSide && !isMovingSide && cosYaw >= -0.05) {
       leftArmZ = Math.max(leftArmZ, 0.056);
       rightArmZ = Math.max(rightArmZ, 0.056);
     }

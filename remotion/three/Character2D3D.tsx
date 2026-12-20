@@ -2605,8 +2605,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const sideKneelDir: -1 | 1 = profile.dir === -1 ? -1 : profile.dir === 1 ? 1 : reachDir;
   const sideKneel = kneelSideLegs(sideKneelDir, kneel);
   const frontOfFaceArm = FRONT_OF_FACE_ARM_ACTIONS.has(state.action);
-  const leftArmRenderZ = resolveRenderArmZ(profile.leftArmZ, { frontOfFace: frontOfFaceArm, isRight: false });
-  const rightArmRenderZ = resolveRenderArmZ(profile.rightArmZ, { frontOfFace: frontOfFaceArm, isRight: true });
+  const leftArmRenderZ = resolveRenderArmZ(profile.leftArmZ, { frontOfFace: frontOfFaceArm, isRight: false, isFar: profile.dir === -1 });
+  const rightArmRenderZ = resolveRenderArmZ(profile.rightArmZ, { frontOfFace: frontOfFaceArm, isRight: true, isFar: profile.dir === 1 });
   const hipFloor = 0.64 + (KNEEL_HIP_Y - 0.64) * kneel;
   const hipY = Math.max(hipFloor, 0.92 + pose.bodyOffsetY);
   const lowerGarmentScaleY = kneelLowerGarmentScaleY(kneel);

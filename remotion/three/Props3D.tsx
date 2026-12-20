@@ -334,8 +334,8 @@ const SingleProp: React.FC<{
   const flightHeading = prop.rotY ?? 0;
   const flightX = isJet ? Math.cos(flightHeading) * flightDist : 0;
   const flightZ = isJet ? -Math.sin(flightHeading) * flightDist : 0;
-  const flightClimbY = isJet ? flightDist * 0.14 : 0;
-  const flightPitchZ = isJet ? 0.12 + Math.min(0.14, flightT * 0.025) : 0;
+  const flightClimbY = isJet ? flightDist * 0.08 : 0;
+  const flightPitchZ = isJet ? 0.09 + Math.min(0.08, flightT * 0.02) : 0;
   const baseY = isBoat ? (prop.y ?? -0.52) + (wave?.y ?? 0) * waveScale : (prop.y ?? 0) + airHoverY + flightClimbY;
 
   // Subtle wind sway for trees.

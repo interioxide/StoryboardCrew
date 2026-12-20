@@ -138,7 +138,7 @@ test("lying and sleeping use full side profile with both arms resting above the 
     const layout = resolveCharacterProfileLayout("right", "stand", act);
     expect(layout.isSide).toBe(true);
     expect(layout.leftArmZ).toBeGreaterThan(0);
-    expect(layout.rightArmZ).toBeGreaterThan(0);
+    expect(layout.rightArmZ).toBeLessThan(0);
 
     const pose = evaluateActorPose(makeLyingState({ action: act, prevAction: act }), 0.5, false);
     // +X local maps to +Y (upward off the bed) under +π/2 rotZ, so positive arm angles keep arms on/above the body.

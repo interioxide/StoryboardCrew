@@ -440,8 +440,14 @@ test("resolveCharacterProfileLayout keeps both arms in front of the torso during
     const moto = resolveCharacterProfileLayout(facing, "stand", "ride_moto");
     expect(moto.isSide).toBe(true);
     expect(moto.hideFarLeg).toBe(true);
-    expect(moto.leftArmZ).toBeGreaterThan(0);
-    expect(moto.rightArmZ).toBeGreaterThan(0);
+    // Pure side profile: near arm in front of chest, far arm behind chest
+    if (facing === "right") {
+      expect(moto.leftArmZ).toBeGreaterThan(0);
+      expect(moto.rightArmZ).toBeLessThan(0);
+    } else {
+      expect(moto.rightArmZ).toBeGreaterThan(0);
+      expect(moto.leftArmZ).toBeLessThan(0);
+    }
   }
 });
 
@@ -1098,7 +1104,7 @@ test("side-view work/manual actions enforce side profile, forward two-hand reach
     expect(rightLayout.isSide).toBe(true);
     if (act !== "crawl" && act !== "plant_rice") {
       expect(rightLayout.leftArmZ).toBeGreaterThan(0);
-      expect(rightLayout.rightArmZ).toBeGreaterThan(0);
+      expect(rightLayout.rightArmZ).toBeLessThan(0);
     }
   }
 
