@@ -17,10 +17,12 @@ export function recordingRun() {
     calls.push({ cmd, args });
     if (cmd === "ffmpeg") {
       const out = args.at(-1)!;
-      mkdirSync(dirname(out), { recursive: true });
-      const i = args.indexOf("-i");
-      const input = i >= 0 ? args[i + 1]! : "";
-      if (input && !input.includes("=")) copyFileSync(input, out); else writeFileSync(out, "RIFFstub");
+      if (out !== "-") {
+        mkdirSync(dirname(out), { recursive: true });
+        const i = args.indexOf("-i");
+        const input = i >= 0 ? args[i + 1]! : "";
+        if (input && !input.includes("=")) copyFileSync(input, out); else writeFileSync(out, "RIFFstub");
+      }
     }
     return { code: 0, stderr: "" };
   };

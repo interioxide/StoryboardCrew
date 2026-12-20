@@ -31,9 +31,11 @@ function deps(over: Partial<VideoDeps> = {}) {
   const run: Run = async (cmd, args) => {
     if (cmd === "ffprobe") return { code: 0, stderr: "", stdout: PROBE };
     const o = args.at(-1)!;
-    mkdirSync(dirname(o), { recursive: true });
-    const i = args.indexOf("-i");
-    if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+    if (o !== "-") {
+      mkdirSync(dirname(o), { recursive: true });
+      const i = args.indexOf("-i");
+      if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+    }
     return { code: 0, stderr: "" };
   };
   const synth: Synthesizer = { async toWav(_t, p) { synthCalls++; mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, "RIFF"); } };
@@ -115,7 +117,7 @@ test("--draft suffixes output mp4 with -draft.mp4", async () => {
   const t = deps(), p = fixture(), dir = dirname(p);
   t.d.run = async (cmd, args) => {
     if (cmd === "ffprobe") return { code: 0, stderr: "", stdout: JSON.stringify({ format: { duration: "31.5" }, streams: [{ codec_type: "video", width: 720, height: 1280 }, { codec_type: "audio" }] }) };
-    if (cmd === "ffmpeg") { const out = args.at(-1)!; mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, "mp4"); }
+    if (cmd === "ffmpeg") { const out = args.at(-1)!; if (out !== "-") { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, "mp4"); } }
     return { code: 0, stderr: "" };
   };
   expect(await main(["--draft", p], t.d)).toBe(0);
@@ -249,9 +251,11 @@ function capture(probe: string) {
     run: async (cmd, args) => {
       if (cmd === "ffprobe") return { code: 0, stderr: "", stdout: probe };
       const o = args.at(-1)!;
-      mkdirSync(dirname(o), { recursive: true });
-      const i = args.indexOf("-i");
-      if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+      if (o !== "-") {
+        mkdirSync(dirname(o), { recursive: true });
+        const i = args.indexOf("-i");
+        if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+      }
       return { code: 0, stderr: "" };
     },
     render: async (_plan, o) => { seen.push({ thumbnailId: o.thumbnailId, scale: o.scale }); writeFileSync(o.outMp4, "mp4"); writeFileSync(o.outPng, "png"); },
