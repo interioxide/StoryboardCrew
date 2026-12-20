@@ -1077,3 +1077,32 @@ test("sceneWarnings flags character sightline blockers, close macro-prop-orbit, 
   const shipWarns = sceneWarnings(wideInt).filter((w: string) => w.startsWith(`scene ${sWide.id}:`));
   expect(shipWarns.some((w: string) => /frames closely grouped characters too far away/i.test(w))).toBe(false);
 });
+
+test("sceneWarnings flags technical jargon screen titles and accepts plain story titles", () => {
+  const j = okJson();
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.scene3d = {
+    ...s.scene3d,
+    setPieces: [
+      {
+        name: "bad_terminal",
+        pos: [0, 1, -1],
+        parts: [{ shape: "screen", size: [0.8, 0.4, 0.04], pos: [0, 0, 0], color: "#1E2E3B", text: "TERMINAL", screenLines: ["A", "B"] }],
+      },
+      {
+        name: "bad_alert",
+        pos: [1, 1, -1],
+        parts: [{ shape: "screen", size: [0.8, 0.4, 0.04], pos: [0, 0, 0], color: "#1E2E3B", text: "SYSTEM ALERT", screenLines: ["A", "B"] }],
+      },
+      {
+        name: "good_screen",
+        pos: [-1, 1, -1],
+        parts: [{ shape: "screen", size: [0.8, 0.4, 0.04], pos: [0, 0, 0], color: "#1E2E3B", text: "WEALTH TAX RULE", screenLines: ["NO WEALTH TAX", "UNTOUCHED SAVINGS"] }],
+      },
+    ],
+  };
+  const warns = sceneWarnings(j).filter((w: string) => w.startsWith(`scene ${s.id}:`));
+  expect(warns.some((w: string) => /bad_terminal.*jargon screen title "TERMINAL"/i.test(w))).toBe(true);
+  expect(warns.some((w: string) => /bad_alert.*jargon screen title "SYSTEM ALERT"/i.test(w))).toBe(true);
+  expect(warns.some((w: string) => /good_screen/i.test(w))).toBe(false);
+});

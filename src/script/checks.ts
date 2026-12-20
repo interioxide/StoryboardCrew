@@ -253,21 +253,21 @@ export function scriptMarkupWarnings(
   return out;
 }
 
-const MIN_ANGLE_CANDIDATES = 3;
+const MIN_ANGLE_CANDIDATES = 5;
 const MIN_ANGLE_QUESTIONS = 3;
 
 /**
- * Non-blocking (docs/ANGLE_GUIDE.md): research.md should compare ≥ 3 angle candidates, name the covered angle,
+ * Non-blocking (docs/ANGLE_GUIDE.md): research.md should compare ≥ 5 angle candidates, name the covered angle,
  * and list ≥ 3 viewer questions and scores for each candidate.
  */
 export function researchAngleWarnings(researchMd: string): string[] {
   const m = researchMd.match(/^## +Angle candidates\s*$([\s\S]*?)(?=^## +|(?![\s\S]))/m);
-  if (!m) return [`research.md has no "## Angle candidates" section (compare 3 angles; see docs/ANGLE_GUIDE.md)`];
+  if (!m) return [`research.md has no "## Angle candidates" section (compare ${MIN_ANGLE_CANDIDATES}–7 angles; see docs/ANGLE_GUIDE.md)`];
   const body = m[1]!;
   const out: string[] = [];
   if (!/^\s*Covered angle:\s*\S/im.test(body)) out.push(`research.md "## Angle candidates" has no "Covered angle:" line (what everyone already said)`);
   const cands = body.split(/^### +/m).slice(1);
-  if (cands.length < MIN_ANGLE_CANDIDATES) out.push(`research.md compares ${cands.length} angle candidate(s); compare ${MIN_ANGLE_CANDIDATES}`);
+  if (cands.length < MIN_ANGLE_CANDIDATES) out.push(`research.md compares ${cands.length} angle candidate(s); compare ${MIN_ANGLE_CANDIDATES}–7`);
   for (const c of cands) {
     const id = c.match(/^(\S+?):?\s/)?.[1] ?? "?";
     const q = c.match(/^\s*Questions:\s*$([\s\S]*?)(?=^\s*\S+:\s|(?![\s\S]))/m)?.[1] ?? "";
@@ -1485,6 +1485,34 @@ export function sceneWarnings(
         const cr = sc.crowd![ci]!;
         if (!cr.wardrobe?.skinTones?.length) {
           out.push(`scene ${s.id}: crowd[${ci}] omits wardrobe.skinTones — set regional skinTones (and hairColors) matching the cast so crowd extras match the story's setting`);
+        }
+      }
+      // Screen title jargon & missing-title guardrail: avoid "TERMINAL", "SYSTEM ALERT", etc. on 3D screens
+      const JARGON_SCREEN_TITLE_RE = /^(?:system\s*alert|system\s*terminal|terminal|system|analytics|console|cmd|shell|stdout|debug(?:\s*log)?)$/i;
+      const checkScreenTitle = (who: string, rawTitle: string | undefined, lines: string[] | undefined, requireTitle: boolean) => {
+        const title = (rawTitle ?? "").trim();
+        if (title && JARGON_SCREEN_TITLE_RE.test(title)) {
+          out.push(`scene ${s.id}: ${who} uses technical jargon screen title "${title}" — use a plain story-specific title instead`);
+        } else if (requireTitle && !title && (lines?.length ?? 0) < 2) {
+          out.push(`scene ${s.id}: ${who} omits a screen title ("text") — add a plain story-specific title`);
+        }
+      };
+      for (const sp of sc.setPieces) {
+        for (let pi = 0; pi < sp.parts.length; pi++) {
+          const part = sp.parts[pi]!;
+          if (part.shape === "screen") checkScreenTitle(`setPiece "${sp.name}" part ${pi}`, part.text, part.screenLines, true);
+        }
+      }
+      for (let pi = 0; pi < sc.props.length; pi++) {
+        const prop = sc.props[pi]!;
+        if (prop.hasComputer || prop.screenMotif || (prop.screenLines?.length ?? 0) > 0) {
+          checkScreenTitle(`prop "${prop.type}" [${pi}]`, prop.screenTitle, prop.screenLines, false);
+        }
+      }
+      for (let di = 0; di < (sc.dressing?.length ?? 0); di++) {
+        const dr = sc.dressing![di]!;
+        if (dr.kind === "tv" || dr.screenMotif || (dr.screenLines?.length ?? 0) > 0) {
+          checkScreenTitle(`dressing "${dr.kind}" [${di}]`, dr.text, dr.screenLines, false);
         }
       }
       // Advisory real-world placement warnings (blocking habitat errors run in checkScriptJson)

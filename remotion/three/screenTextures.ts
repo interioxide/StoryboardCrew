@@ -441,6 +441,42 @@ function drawBroadcastIllustration(
   ctx.restore();
 }
 
+export const DEFAULT_SCREEN_HEADERS: Record<ScreenMotif, string> = {
+  "tv-bw": "SPECIAL REPORT",
+  "tv-news": "BREAKING NEWS",
+  chart: "KEY NUMBERS",
+  radar: "RADAR",
+  cctv: "CAM-01",
+  medical: "VITALS",
+  social: "TRENDING POST",
+  generic: "SUMMARY",
+  email: "INBOX",
+  alert: "IMPORTANT NOTICE",
+  terminal: "RECORD",
+  code: "NOTES",
+};
+
+const HEADER_PROMOTE_MOTIFS = new Set<ScreenMotif>(["chart", "generic", "alert", "terminal", "code"]);
+
+/**
+ * Resolves a screen's header bar and body lines without technical-jargon fallbacks.
+ * When `title` is omitted on header-bar motifs and ≥2 lines are given, promotes `lines[0]`
+ * to the header bar so the screen shows story content instead of a generic label.
+ */
+export function resolveScreenContent(
+  motif: ScreenMotif,
+  title: string,
+  lines: string[],
+): { header: string; bodyLines: string[] } {
+  const cleanTitle = title.trim();
+  const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
+  if (cleanTitle) return { header: cleanTitle, bodyLines: cleanLines };
+  if (HEADER_PROMOTE_MOTIFS.has(motif) && cleanLines.length >= 2) {
+    return { header: cleanLines[0]!, bodyLines: cleanLines.slice(1) };
+  }
+  return { header: DEFAULT_SCREEN_HEADERS[motif], bodyLines: cleanLines };
+}
+
 /**
  * Generates a crisp, self-lit CanvasTexture for 3D TVs, computer monitors, CRT screens,
  * and wall displays so every screen visually reflects what is happening in the story.
@@ -469,7 +505,7 @@ export function getScreenTexture(
 
   if (ctx) {
     const cleanTitle = title.trim();
-    const cleanLines = lines.map((l) => l.trim()).filter(Boolean);
+    const { header, bodyLines: cleanLines } = resolveScreenContent(motif, title, lines);
     const pad = Math.round(w * 0.055);
     const barH = Math.round(h * 0.2);
 
@@ -481,7 +517,7 @@ export function getScreenTexture(
       drawBroadcastIllustration(ctx, resolvedSubject, 0, 0, w, viewH, isBw, accent);
 
       // Top-left broadcast bug badge ("SPECIAL REPORT" / "LIVE" / custom title)
-      const badgeText = (cleanTitle || (isBw ? "SPECIAL REPORT" : "BREAKING NEWS")).toUpperCase();
+      const badgeText = header.toUpperCase();
       ctx.font = `900 ${Math.round(h * 0.055)}px sans-serif`;
       const badgeW = Math.min(w * 0.62, ctx.measureText(badgeText).width + 34);
       const badgeH = Math.round(h * 0.095);
@@ -501,7 +537,7 @@ export function getScreenTexture(
       ctx.fillStyle = isBw ? "#CBD4DA" : (accent || "#DC2626");
       ctx.fillRect(0, viewH, w, 10);
 
-      const headline = cleanLines[0] || cleanTitle || "BREAKING NEWS";
+      const headline = cleanLines[0] || header;
       const subline = cleanLines.slice(1).join("  •  ");
       ctx.fillStyle = isBw ? "#F4F7F9" : "#FFFFFF";
       ctx.font = `900 ${Math.round(chyronH * (subline ? 0.34 : 0.44))}px sans-serif`;
@@ -541,7 +577,7 @@ export function getScreenTexture(
       ctx.font = `900 ${Math.round(h * 0.075)}px sans-serif`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(cleanTitle || "ANALYTICS", pad, Math.round(h * 0.09), w - pad * 2);
+      ctx.fillText(header, pad, Math.round(h * 0.09), w - pad * 2);
 
       // Grid + dynamic upward trend polyline + bars
       const gx = pad;
@@ -626,7 +662,7 @@ export function getScreenTexture(
       ctx.font = `900 ${Math.round(h * 0.062)}px monospace`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(cleanTitle || "RADAR", tx, Math.round(h * 0.2), w - tx - pad);
+      ctx.fillText(header, tx, Math.round(h * 0.2), w - tx - pad);
       const list = cleanLines.length ? cleanLines : ["TRACKING", "RANGE: 120KM", "STATUS: LOCK"];
       list.slice(0, 4).forEach((ln, i) => {
         ctx.fillStyle = i === 0 ? "#FFE14D" : "#BBF7D0";
@@ -656,7 +692,7 @@ export function getScreenTexture(
       ctx.font = `900 ${Math.round(h * 0.058)}px monospace`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(`REC  ${cleanTitle || "CAM-01"}`, m + 46, m + 28, w - m * 2 - 60);
+      ctx.fillText(`REC  ${header}`, m + 46, m + 28, w - m * 2 - 60);
 
       // Bottom timestamp / location bar
       const footer = cleanLines.join("  |  ") || "SECURITY FEED";
@@ -716,7 +752,7 @@ export function getScreenTexture(
       ctx.font = `800 ${Math.round(h * 0.06)}px sans-serif`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(cleanTitle || "TRENDING POST", pad + 58, Math.round(h * 0.08), w - pad * 2 - 60);
+      ctx.fillText(header, pad + 58, Math.round(h * 0.08), w - pad * 2 - 60);
 
       // Embedded illustrated media card
       drawBroadcastIllustration(ctx, resolvedSubject, pad, Math.round(h * 0.18), w - pad * 2, Math.round(h * 0.48), false, accent);
@@ -757,7 +793,7 @@ export function getScreenTexture(
       ctx.font = `700 ${Math.round(pillH * 0.54)}px sans-serif`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(cleanTitle || "WEB PAGE", pillX + 18, barH / 2 + 1, pillW - 36);
+      ctx.fillText(header, pillX + 18, barH / 2 + 1, pillW - 36);
 
       // Subtle accent underline below top bar
       ctx.fillStyle = accent || "#2A9D8F";
@@ -829,7 +865,7 @@ export function getScreenTexture(
       const titleX = envX + envW + 18;
       const titleMaxW = btnX - titleX - 16;
       ctx.font = `900 ${Math.round(barH * 0.48)}px sans-serif`;
-      ctx.fillText(cleanTitle || "INBOX", titleX, barH / 2 + 2, Math.max(40, titleMaxW));
+      ctx.fillText(header, titleX, barH / 2 + 2, Math.max(40, titleMaxW));
 
       // Subtle header divider
       ctx.fillStyle = "#D6D1C4";
@@ -893,7 +929,7 @@ export function getScreenTexture(
       ctx.textBaseline = "middle";
       const tx = triCx + triR + 22;
       ctx.font = `900 ${Math.round(barH * 0.5)}px sans-serif`;
-      ctx.fillText(cleanTitle || "SYSTEM ALERT", tx, barH / 2 + 2, w - tx - pad);
+      ctx.fillText(header, tx, barH / 2 + 2, w - tx - pad);
 
       // Readout rows
       const bodyTop = barH + 28;
@@ -931,7 +967,7 @@ export function getScreenTexture(
       ctx.font = `900 ${Math.round(barH * 0.48)}px monospace`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(cleanTitle || (motif === "code" ? "SYSTEM" : "TERMINAL"), pad, barH / 2 + 2, w - pad * 2);
+      ctx.fillText(header, pad, barH / 2 + 2, w - pad * 2);
 
       // Terminal / code lines
       const bodyTop = barH + 30;
