@@ -6,7 +6,9 @@ describe("thumbnailWarnings filler & clarity checks", () => {
     const cases = [
       "Did You Know Rome Built Concrete That Heals?",
       "Here's Why Tondo Datus Used an Egg",
+      "Watch Why Rome Never Fell",
       "Alam Mo Ba Kung Bakit Nagpahid ng Itlog?",
+      "Alamin Kung Bakit Nawala ang Espanyol",
       "Hindi Mo Aakalain ang Ginawa ng mga Datu",
       "Ito ang Dahilan ng Lihim na Himagsikan",
     ];

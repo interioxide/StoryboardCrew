@@ -142,6 +142,28 @@ test("scriptClarityWarnings flags technical jargon and acronym cramming", () => 
   expect(warns.some(w => /beat b1 uses technical\/academic jargon.*monetary policy/i.test(w))).toBe(true);
   expect(warns.some(w => /packs 3 acronyms/i.test(w))).toBe(true);
 });
+test("scriptClarityWarnings flags awkward or overly formal phrasing in English and Tagalog", () => {
+  const clean = draftMd();
+  expect(scriptClarityWarnings({
+    ...clean,
+    hook: "Why don't Filipinos speak Spanish today?",
+    beats: [{ id: "b1", text: "The friars blocked the schools because they feared people would fight back.", sources: ["https://example.com"] }],
+  })).toEqual([]);
+
+  const awkward = scriptClarityWarnings({
+    ...clean,
+    hook: "Bakit hindi tayo nag-e-Espanyol?",
+    beats: [
+      { id: "b1", text: "They blocked the schools due to the fact that they feared revolt.", sources: ["https://example.com"] },
+      { id: "b2", text: "Leaders chose to utilize old rules.", sources: ["https://example.com"] },
+      { id: "b3", text: "Iba ang balarila ng wikang iyan.", sources: ["https://example.com"] },
+    ],
+  });
+  expect(awkward.some(w => /hook uses awkward or overly formal phrasing "nag-e-Espanyol"/.test(w))).toBe(true);
+  expect(awkward.some(w => /beat b1 uses awkward or overly formal phrasing "due to the fact that"/.test(w))).toBe(true);
+  expect(awkward.some(w => /beat b2 uses awkward or overly formal phrasing "utilize"/.test(w))).toBe(true);
+  expect(awkward.some(w => /beat b3 uses awkward or overly formal phrasing "balarila"/.test(w))).toBe(true);
+});
 test("scriptClarityWarnings flags number pile-ups, several acronyms and sentences over 20 words", () => {
   const warn = (...texts: string[]) =>
     scriptClarityWarnings({ ...draftMd(), hook: "He moved a whole city.", beats: texts.map((text, i) => ({ id: `b${i + 1}`, text, sources: [] })) });

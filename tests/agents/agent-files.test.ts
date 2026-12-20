@@ -380,6 +380,17 @@ test("scriptwriter and script-auditor enforce plain-language anti-jargon rules",
   expect(sa).toContain("## Retell test");
 });
 
+test("scriptwriter and script-auditor ban awkward phrasing and require direct, simple everyday words", () => {
+  const sw = read(".claude/agents/scriptwriter.md");
+  expect(sw).toMatch(/Get straight to the point/i);
+  expect(sw).toMatch(/Zero awkward phrases or unnatural wording/i);
+  expect(sw).toMatch(/Simple words everyone already knows/i);
+  expect(sw).toMatch(/Read-aloud naturalness test/i);
+  const sa = read(".claude/agents/script-auditor.md");
+  expect(sa).toMatch(/Awkward phrasing or roundabout explanation/i);
+  expect(sa).toMatch(/Every suggested replacement must itself use simple, natural everyday speech/i);
+});
+
 test("scriptwriter and script-auditor enforce strict chronology and ban skip-bridging", () => {
   const sw = read(".claude/agents/scriptwriter.md");
   expect(sw).toMatch(/Strict Chronological Accuracy Rule/i);

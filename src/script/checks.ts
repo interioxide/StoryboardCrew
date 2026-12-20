@@ -8,7 +8,7 @@ import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, LANDSCAPE_DEFAULTS } from "../config/styleBible.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { parseTaggedNarration } from "./tags.js";
-import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac } from "../../remotion/lib/docReveal.js";
+import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac, lineWriteSeconds } from "../../remotion/lib/docReveal.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
 import { checkEraAndTime } from "./era.js";
 import { checkHistoricalAttire } from "./attireRules.js";
@@ -917,11 +917,63 @@ export function checkScriptJson(
   return errs;
 }
 
-/** Style guideline (non-blocking): only a couple of document reveals per video, so the beat stays special. */
-export function docRevealWarnings(d: { scenes?: { scene3d?: { docReveal?: unknown } }[] }, styleBible?: StyleBible): string[] {
+/** Style guideline (non-blocking): cap documents per video and warn if a reveal finishes too late in a short scene. */
+export function docRevealWarnings(
+  d: { scenes?: { id?: string; narration?: string; scene3d?: { docReveal?: unknown } }[] },
+  styleBible?: StyleBible,
+): string[] {
+  const out: string[] = [];
   const max = styleBible?.document_reveal?.max_per_video ?? DOC_DEFAULTS.max_per_video;
-  const n = (d.scenes ?? []).filter(s => s.scene3d?.docReveal).length;
-  return n > max ? [`${n} scenes use scene3d.docReveal; keep it to ${max} per video so it stays special`] : [];
+  const scenes = d.scenes ?? [];
+  const n = scenes.filter(s => s.scene3d?.docReveal).length;
+  if (n > max) out.push(`${n} scenes use scene3d.docReveal; keep it to ${max} per video so it stays special`);
+
+  const drCfg = styleBible?.document_reveal;
+  for (const s of scenes) {
+    const doc = s.scene3d?.docReveal as {
+      atWord?: number;
+      atPct?: number;
+      style?: string;
+      kind?: string;
+      lines?: { text: string; hand?: boolean; atWord?: number; atPct?: number }[];
+    } | undefined;
+    if (!doc || typeof s.narration !== "string" || !s.narration.trim()) continue;
+    const nWords = words(parseTaggedNarration(s.narration).spokenText).length;
+    if (nWords <= 0) continue;
+    const estS = Math.max(2.5, nWords / 2.7);
+    const startS =
+      typeof doc.atWord === "number"
+        ? (doc.atWord / nWords) * estS
+        : typeof doc.atPct === "number"
+          ? doc.atPct * estS
+          : 0;
+    const setupS =
+      (doc.style === "push-read" ? (drCfg?.push_s ?? 1.0) : 0) +
+      (doc.style === "quill-macro" ? 0 : (drCfg?.lift_s ?? 0.45)) +
+      (doc.style === "raise-unroll" && doc.kind === "scroll" ? (drCfg?.unroll_s ?? 0.5) : 0);
+    const lines = doc.lines ?? [];
+    const timedLines = lines.filter(l => l.atWord !== undefined || l.atPct !== undefined || doc.style === "quill-macro");
+    const timedLinesS = timedLines.reduce(
+      (sum, l) => sum + lineWriteSeconds(l.text, l.hand ?? doc.style === "quill-macro") + 0.08,
+      0,
+    );
+    const latestLineStartS = lines.reduce((mx, l) => {
+      const ws =
+        typeof l.atWord === "number"
+          ? (l.atWord / nWords) * estS
+          : typeof l.atPct === "number"
+            ? l.atPct * estS
+            : 0;
+      return Math.max(mx, ws);
+    }, startS + setupS);
+    const neededS = Math.max(startS + setupS + timedLinesS, latestLineStartS + (timedLines.length ? 0.35 : 0)) + 0.5;
+    if (neededS > estS) {
+      out.push(
+        `scene ${s.id ?? "?"}: docReveal needs ~${f1(neededS)}s (estimated scene length ${f1(estS)}s) and may cut off blank or mid-write — move atWord earlier, use raise-unroll, or drop line atWord/atPct timings`,
+      );
+    }
+  }
+  return out;
 }
 
 const DOC_DEFAULTS = { fill_width: 0.82, max_lines: 4, max_line_chars: 22, min_text_height_pct: 3.2, max_per_video: 2 };
@@ -2063,7 +2115,7 @@ export const MAX_THUMBNAIL_CHARS_WARN = 60;
 const GENERIC_THUMBNAIL_RE =
   /^(?:wait,?\s*what|no\s+way|it'?s\s+a\s+lie|nobody\s+knew|the\s+real\s+reason|you\s+won'?t\s+believe|mind\s*blown|shocking\s+truth|did\s+you\s+know|guess\s+why|unbelievable)[?!.\s]*$/i;
 const THUMBNAIL_FILLER_RE =
-  /\b(?:did\s+you\s+know|here'?s\s+why|this\s+is\s+why|the\s+story\s+of|the\s+truth\s+about|ever\s+wondered|you\s+won'?t\s+believe|believe\s+it\s+or\s+not|alam\s+mo\s+ba|ito\s+ang\s+dahilan|ang\s+kwento\s+ng|hindi\s+mo\s+aakalain|totoo\s+pala|grabe\s+'?(?:to|ito))\b/i;
+  /\b(?:did\s+you\s+know|here'?s\s+why|here\s+is\s+why|watch\s+why|this\s+is\s+why|the\s+story\s+of|the\s+truth\s+about|ever\s+wondered|you\s+won'?t\s+believe|believe\s+it\s+or\s+not|alam\s+mo\s+ba|ito\s+ang\s+dahilan|ang\s+kwento\s+ng|hindi\s+mo\s+aakalain|totoo\s+pala|alamin\s+kung\s+bakit|panoorin\s+kung\s+bakit|grabe\s+'?(?:to|ito))\b/i;
 
 /** Non-blocking thumbnail headline warnings: flags > 60 chars (shrinks font on mobile), generic clichés, and throat-clearing filler. */
 export function thumbnailWarnings(raw: unknown): string[] {
@@ -2097,6 +2149,8 @@ const VAGUE_FILLER_RE =
   /\b(?:(?:and\s+)?(?:that|it|this)\s+changed\s+everything|things\s+got\s+(?:complicated|messy|worse)|history\s+was\s+made|it\s+just\s+goes\s+to\s+show|the\s+lesson\s+here\s+is|isn'?t\s+that\s+(?:amazing|crazy|incredible)|can\s+you\s+imagine|nagbago\s+ang\s+lahat|kaya\s+tandaan\s+natin)\b/i;
 const TECHNICAL_JARGON_RE =
   /\b(?:socioeconomic|macroeconomic|microeconomic|monetary\s+policy|fiscal\s+(?:policy|deficit|consolidation)|quantitative\s+easing|sovereign\s+default|liquidity\s+crisis|geopolitical|hegemony|jurisprudence|amortization|deflationary|inflationary\s+spiral|status\s+quo|paradigm\s+shift|bureaucratic\s+inertia|stakeholders?|retrenchments?|sosyo-?ekonomik\w*|hurisdiksyon|implementasyon|oligopolistic|bilateral\s+framework|imprastraktura|kartilya|teologong|inilista\s+kalaunan)\b/i;
+const AWKWARD_PHRASE_RE =
+  /\b(?:due\s+to\s+the\s+fact\s+that|in\s+order\s+to|for\s+the\s+purpose\s+of|made\s+the\s+decision\s+to|at\s+the\s+end\s+of\s+the\s+day|it\s+is\s+important\s+to\s+note\s+that|needless\s+to\s+say|as\s+a\s+matter\s+of\s+fact|in\s+spite\s+of\s+the\s+fact\s+that|utilize|commence|subsequently|aforementioned|nag-?e-?espanyol|balarila|ipinagkait|pagsapit\s+ng|naungusan|espesyal\s+na\s+kapulungan|ari-?arian\s+ng\s+estado|babalang\s+video|sa\s+kadahilanang|sa\s+pamamagitan\s+ng\s+pag)\b/i;
 const ACRONYM_TOKEN_RE = /\b[A-Z]{3,5}\b/g;
 const COMMON_ACRONYMS = new Set(["BCE", "USA", "CEO", "VIP", "DNA", "GPS", "ATM", "SOS"]);
 
@@ -2142,6 +2196,10 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
   if (hookJargon) {
     out.push(`hook uses technical/academic jargon "${hookJargon[0]}" — use plain everyday words so anyone understands in 2 seconds`);
   }
+  const hookAwkward = hookClean.match(AWKWARD_PHRASE_RE);
+  if (hookAwkward) {
+    out.push(`hook uses awkward or overly formal phrasing "${hookAwkward[0]}" — use simpler, direct everyday words`);
+  }
   for (const b of s.beats) {
     const clean = parseTaggedNarration(b.text).spokenText;
     const beatWords = words(clean).length;
@@ -2173,6 +2231,10 @@ export function scriptClarityWarnings(s: ParsedScript): string[] {
       const jargon = sent.match(TECHNICAL_JARGON_RE);
       if (jargon) {
         out.push(`beat ${b.id} uses technical/academic jargon "${jargon[0]}" — replace with everyday spoken words or explain it simply in the same sentence`);
+      }
+      const awkward = sent.match(AWKWARD_PHRASE_RE);
+      if (awkward) {
+        out.push(`beat ${b.id} uses awkward or overly formal phrasing "${awkward[0]}" — use simpler, direct everyday words`);
       }
       const acronyms = (sent.match(ACRONYM_TOKEN_RE) ?? []).filter(tok => !COMMON_ACRONYMS.has(tok));
       if (acronyms.length >= 3) {

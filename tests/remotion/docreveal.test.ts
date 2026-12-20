@@ -175,6 +175,44 @@ describe("document checks and planning", () => {
     expect(docRevealErrors(three)).toEqual([]);
     expect(docRevealWarnings(three).join()).toMatch(/keep it to 2 per video/);
   });
+  test("warns when late push-read + timed lines overrun a short 9-word scene, while early raise-unroll passes", () => {
+    const shortNarration = "Paulit-ulit iniutos ng Hari na turuan tayo ng Espanyol.";
+    const lateTimed = {
+      format: "short-9x16",
+      scenes: [{
+        ...scene(
+          spec({
+            atWord: 4,
+            style: "push-read",
+            lines: [
+              { text: "Ituro ang Espanyol", atWord: 5, hand: true } as never,
+              { text: "Sa Pilipinas", atWord: 7, hand: true } as never,
+            ],
+          } as never),
+          shortNarration,
+        ),
+      }],
+    } as never;
+    expect(docRevealWarnings(lateTimed).join()).toMatch(/cut off blank or mid-write/);
+
+    const earlyUnroll = {
+      format: "short-9x16",
+      scenes: [{
+        ...scene(
+          spec({
+            atWord: 1,
+            style: "raise-unroll",
+            lines: [
+              { text: "Ituro ang Espanyol", hand: true } as never,
+              { text: "Sa Pilipinas", hand: true } as never,
+            ],
+          } as never),
+          shortNarration,
+        ),
+      }],
+    } as never;
+    expect(docRevealWarnings(earlyUnroll)).toEqual([]);
+  });
   test("the holder gets a document or scroll prop", () => {
     const chars = [{ id: "knight", role: "citizen", prop: "none" }] as never;
     expect(giveDocumentToHolder(chars, { holder: "knight", kind: "scroll" })[0]!.prop).toBe("scroll");

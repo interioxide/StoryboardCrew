@@ -90,6 +90,22 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
   - *Stiff / archaic:* `nag-imprenta`, `kartilya`, `imprastraktura`, `walang sandigan`, `target ang 2% hanggang 4%`
   - *Natural human Taglish:* `nag-print`, `kariton`, `kalsada at pabrika`, `walang totoong kapalit`, `pinapanatili nilang nasa 2% hanggang 4% lang`
 - **Vary sentence rhythm:** Follow a flowing explanation with a short, natural human reaction (*"Ang sarap pakinggan, 'di ba?"*, *"Pero doon nagkakaproblema."*, *"Grabe, 'di ba?"*).
+- **Avoid awkward phrases, forced Taglish verbs & stiff formal words:** Pick the plainest word a Filipino actually says out loud — never invent forced Taglish verbs or fall back on stiff literary/news-book Tagalog:
+
+  | Awkward / Stiff | Natural everyday Tagalog / Taglish |
+  |---|---|
+  | `nag-e-Espanyol` | `nagsasalita ng Espanyol` / `marunong mag-Spanish` |
+  | `naungusan` | `mas dumami ang` / `nalampasan ng` |
+  | `pagsapit ng` | `pagdating ng` / `noong` |
+  | `ipinagkait` | `hindi itinuro` / `hindi ibinigay` |
+  | `balarila` | `paraan ng pagsasalita` |
+  | `kawani` | `empleyado` |
+  | `peligro` | `delikado` / `problema` |
+  | `bentahe` | `maganda` / `kalamangan` |
+  | `espesyal na kapulungan` | `espesyal na grupo` |
+  | `ari-arian ng estado` | `pag-aari ng gobyerno` |
+  | `babalang video` | `video na babala` |
+  | `Pilipinong ayos` | `paraan ng pagsasalita ng Pilipino` |
 - **Numeric TTS Pronunciation (Automatic in `src/render/numbers.ts`):** Write numeric monetary figures (`₱755`, `$5 million`, `PHP 1,000`), calendar dates (`November 2008`, `June 12, 1898`, `1942–1945`), numeric percentages (`2%`, `2–4%`, `79.6%`), and Republic Act numbers (`Republic Act 7653`, `Republic Act 11211`) in clean numeric form in `script.md` and captions. The TTS pre-processor automatically pronounces monetary figures, dates, and percentages in natural English, and pronounces Republic Act numbers digit-by-digit (*Republic Act 123* → *"Republic Act one two three"*). On an ElevenLabs voice the model can still localize an English date in a Tagalog line (*March 2025* → *"Marso dalawang libo't dalawampu't lima"*), so every month date (*March 2025*, *March 5, 2025*, *5 March 2025*, *January 20*) is voiced as its own English request and joined back into the line; bare years (*noong 1944*) stay in the line. `npm run qa` warns **Dates Spoken in English** when Whisper still hears a Tagalog month or year in a dated scene.
 
 ## Automatic checks
@@ -105,3 +121,4 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 7. Do English verbs have hyphenated Tagalog affixes?
 8. Does any `sa` phrase change the meaning (*sa Tsina* vs *sa mga Tsino*)?
 9. Are all calendar dates and month names written in English (*July 30, 1907*, *September 2026*, not *Hulyo* / *Setyembre*)?
+10. Are there any awkward phrases, forced Taglish verbs (`nag-e-Espanyol`), literal English translations, or stiff formal/literary words (`naungusan`, `pagsapit ng`, `ipinagkait`, `balarila`, `kawani`, `peligro`, `bentahe`) that should be replaced with simpler everyday words?

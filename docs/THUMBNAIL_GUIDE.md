@@ -6,7 +6,7 @@ A thumbnail + title pair has **under 1 second** to earn a click, usually at tiny
 
 ## The 6 Golden Rules
 
-1. **4–8 tight, topic-focused words (≤ 55–60 characters target)** (hard validator limit: **≤ 10 words**; `npm run validate` warns above **60 characters** so `remotion/Thumbnail.tsx` keeps the 2–3 balanced lines bold and scannable on phones). Every word must earn its pixels.
+1. **2–5 ultra-punchy words (≤ 35–42 chars target; giant 1–2 lines)** — hard validator limit is **≤ 10 words** and warning > **60 chars**, but the highest-CTR mobile covers read like a billboard punchline, never a prose sentence (e.g. `333 NA TAON, WALANG ESPANYOL?!`, `BINAWAL NG PRAYLE?!`, `CLEOPATRA CLOSER TO iPHONE`). You can include a single `\n` break (`"333 NA TAON SA ESPANYA\nWALANG ESPANYOL?!"`) to pair a crisp two-tier setup line above a giant hero punchline over the dark top backdrop. Every word must earn its pixels.
 2. **Zero filler, throat-clearing, or vague pronouns.** Ban both generic clichés (`"WAIT, WHAT?!"`, `"NO WAY"`, `"IT'S A LIE"`, `"NOBODY KNEW"`, `"THE REAL REASON"`, `"GRABE"`) AND throat-clearing lead-ins (`"Did you know…"`, `"Here's why…"`, `"The story of…"`, `"Alam mo ba…"`, `"Ito ang dahilan…"`, `"Hindi mo aakalain…"`). Replace vague pronouns (`"They"`, `"Sila"`, `"This"`, `"Ito"`) with the concrete actor, object, place, or number from the story so a viewer immediately knows what the video is about.
 3. **Open a curiosity gap — don't spoil the payoff.** Neither the title nor the thumbnail should give away the full twist; together they create tension that only watching resolves.
 4. **Front-load the title (first 40–45 characters).** Mobile feeds truncate long titles with `...` — put the strongest hook, conflict, or number at the very start.
@@ -29,15 +29,16 @@ The **title** frames the stakes or mystery (without giving away the twist). The 
 | Four-Color Map | **It Took 124 Years to Prove You Need 4 Colors** | The Simple Map Puzzle That Stumped Math for a Century |
 | Cleopatra | **Cleopatra Lived Closer to iPhones Than the Pyramids** | Why Cleopatra's Timeline Breaks Your Brain |
 
-### Tagalog / Taglish Examples *(5–10 punchy spoken words, ≤ 60 chars)*
-| Topic | Thumbnail Hook Text (5–10 words, ≤ 60 chars) | Title (Curiosity Gap, Front-Loaded) |
+### Tagalog / Taglish Examples *(2–5 ultra-punchy words, ≤ 35–42 chars target)*
+| Topic | Thumbnail Hook Text (2–5 words, giant billboard) | Title (Curiosity Gap, Front-Loaded) |
 |---|---|---|
-| Christmas Truce 1914 | **Sinuway ng 100,000 Sundalo ang Heneral Para Mag-Pasko** | Paano Pinatigil ng Pasko ang Digmaan Noong 1914? |
-| Christmas Truce 1914 | **Naglaro ng Soccer ang Magkaaway sa Gitna ng Gyera** | Ang Totoong Kwento ng Christmas Truce Noong 1914 |
-| Historical Myth | **Hindi Totoong Galing sa Sale ang Black Friday** | Ang Madilim na Pinagmulan ng "Black Friday" |
-| Big Number | **124 Taon Bago Nasagot ang 4-Color Map Puzzle** | Bakit 124 Taon Bago Nasagot ang Simpleng Tanong na Ito? |
+| Spanish Language in PH | **333 na Taon, Walang Espanyol?!** | Bakit Hindi Nag-Espanyol ang Pilipinas sa 333 na Taon? |
+| Spanish Language in PH | **Binawal ng Prayle?!** | Ang Utos ng Hari na Sinuway Laban sa Wikang Kastila |
+| Christmas Truce 1914 | **Nag-Soccer sa Gitna ng Gyera** | Paano Pinatigil ng Pasko ang Digmaan Noong 1914? |
+| Historical Myth | **Hindi Galing sa Sale?!** | Ang Madilim na Pinagmulan ng "Black Friday" |
+| Big Number | **124 Taon Para sa 1 Puzzle?!** | Bakit 124 Taon Bago Nasagot ang Simpleng Tanong na Ito? |
 
-> **Tagalog tip:** Keep every word concrete and spoken (`sinuway`, `naglaro`, `tumigil ang barilan`). Aim for 5–9 crisp words (under ~55–60 characters) so the auto-wrapped 2–3 lines stay huge at phone size.
+> **Tagalog tip:** Skip long prose sentences (`"Sinuway ng mga Prayle ang Utos ng Hari"` shrinks on phones). Use a 2–5 word billboard contrast, number, or shock question (`"333 na Taon, Walang Espanyol?!"`) so `Thumbnail.tsx` can render bold two-tier gold/white typography over the deep dark top scrim that's effortless to read at 160 px.
 
 ---
 
@@ -88,8 +89,8 @@ Pull the **exact strange act, turning point, human defiance, or surprising numbe
 
 ## Rendering & Typography (Automatic in `remotion/Thumbnail.tsx`)
 
-- **Typography:** Rendered automatically using **Oswald Bold** (`THUMBNAIL_FONT` in `remotion/theme.ts`, weight `700`), uppercase, auto-split into 1–3 balanced lines (6+ words and > 30 chars automatically balance across 3 lines).
-- **Colors:** Warm off-white (`#F7F4EC`) with thick dark ink stroke (`#1D1D1F`) + drop shadow; the punch word or number is automatically highlighted in bright yellow/gold (`#FFE14D`).
+- **Typography:** Rendered automatically using **Oswald Bold** (`THUMBNAIL_FONT` in `remotion/theme.ts`, weight `700`), uppercase, auto-split into 1–3 balanced lines (supports an optional `\n` break for deliberate kicker/punchline splits) with a two-tier size hierarchy over a deepened upper backdrop scrim.
+- **Colors:** Warm off-white (`#F7F4EC`) with 3D extruded ink shadow + thick stroke (`#1D1D1F`); up to 2 punch words/numbers highlight together in high-pop warm gold (`#FFE84D`).
 - **Hero Frame:** Captured from `heroSceneId` at **frame 30 (1.0 s)** with subtle contrast/saturation lift (`contrast(1.09) saturate(1.18)`). `WIDE` shots with characters automatically tighten to `MS`.
 - **Contrast check:** View the rendered `thumbnail.png` in grayscale at ~160 px width. If the headline and focal silhouette don't pop immediately, shorten the text or pick a cleaner `heroSceneId`.
 
