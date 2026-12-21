@@ -267,6 +267,8 @@ export const CharacterAppearanceSchema = z.object({
     collar: z.enum(["none", "ruff", "high", "mandarin", "lapel", "open", "y-wrap"]).optional(),
     sleeves: z.enum(["full", "short", "wide", "rolled", "sleeveless"]).optional(),
     beltColor: hexColor.optional(),
+    /** Optional necktie color — renders a properly aligned knot + blade inside the torso layer (behind front arms). */
+    tieColor: hexColor.optional(),
   }).optional(),
   lowerClothing: z.object({
     style: z.enum([

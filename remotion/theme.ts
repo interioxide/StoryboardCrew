@@ -1,6 +1,8 @@
 import type { PlanLayout, RenderPlan } from "../src/render/types.js";
 import "@fontsource/nunito/800.css";
 import "@fontsource/nunito/900.css";
+import "@fontsource/poppins/400.css";
+import "@fontsource/poppins/700.css";
 import "@fontsource/poppins/800.css";
 import "@fontsource/poppins/900.css";
 import "@fontsource/oswald/700.css";
@@ -19,6 +21,8 @@ export const fontsReady: Promise<void> = Promise.all([
   document.fonts.load(`800 80px ${FONT_FAMILY}`),
   document.fonts.load(`900 60px ${CAPTION_FONT_FAMILY}`),
   document.fonts.load(`800 60px ${CAPTION_FONT_FAMILY}`),
+  document.fonts.load(`700 24px ${CAPTION_FONT_FAMILY}`),
+  document.fonts.load(`400 24px ${CAPTION_FONT_FAMILY}`),
   document.fonts.load(`700 80px ${THUMBNAIL_FONT_FAMILY}`),
   // Document-reveal fonts load up front: a 3D canvas frame is drawn before a late font could arrive.
   loadDocFonts(),

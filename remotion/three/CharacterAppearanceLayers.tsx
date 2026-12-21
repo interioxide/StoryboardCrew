@@ -1659,6 +1659,31 @@ const Cuirass2DPart: React.FC<{
 };
 
 /** Dynamic modular torso upper-clothing overlay (rendered inside torso group at [0, 0, 0.008]). */
+/** Sculpted necktie Windsor knot polygon (centered near top of shirt V-opening). */
+function makeNecktieKnotShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.044, 0.032);
+  s.lineTo(0.044, 0.032);
+  s.lineTo(0.028, -0.032);
+  s.lineTo(-0.028, -0.032);
+  s.closePath();
+  return s;
+}
+
+/** Sculpted tapered necktie blade hanging from the knot downward (y = 0 at knot bottom). */
+function makeNecktieBladeShape(length = 0.36): THREE.Shape {
+  const tipY = -length;
+  const shoulderY = -length + 0.068;
+  const s = new THREE.Shape();
+  s.moveTo(-0.026, 0);
+  s.lineTo(0.026, 0);
+  s.lineTo(0.048, shoulderY);
+  s.lineTo(0, tipY);
+  s.lineTo(-0.048, shoulderY);
+  s.closePath();
+  return s;
+}
+
 /** Sculpted notched jacket lapel polygon (dir = -1 left lapel, +1 right lapel). */
 function makeNotchedLapelShape(dir: -1 | 1, scaleX = 1): THREE.Shape {
   const s = new THREE.Shape();
@@ -1722,6 +1747,9 @@ export const DynamicUpperClothingLayer: React.FC<{
   const ruff = useMemo(() => makeRuffCollarShape(), []);
   const lapelL = useMemo(() => makeNotchedLapelShape(-1, 1), []);
   const lapelR = useMemo(() => makeNotchedLapelShape(1, isThreeQuarter ? 0.62 : 1), [isThreeQuarter]);
+  const tieKnot = useMemo(() => makeNecktieKnotShape(), []);
+  const tieBladeJacket = useMemo(() => makeNecktieBladeShape(0.36), []);
+  const tieBladeShirt = useMemo(() => makeNecktieBladeShape(0.68), []);
   const bflyL = useMemo(() => makeButterflySleeveShape(-1), []);
   const bflyR = useMemo(() => makeButterflySleeveShape(1), []);
   const s = upper.style;
@@ -1851,6 +1879,13 @@ export const DynamicUpperClothingLayer: React.FC<{
         <>
           {/* Inner shirt V-opening */}
           <Flat2DPart w={side ? 0.14 : 0.22} h={0.48} r={0.04} color={sec} outline={false} finish="fabric" position={[0, 0.22, 0.004]} />
+          {/* Built-in necktie centered in the V-opening (behind lapels & front arms) */}
+          {upper.tieColor && (
+            <group position={[side ? 0.02 : 0, 0, 0]} scale={[side ? 0.72 : 1, 1, 1]}>
+              <Shape2DPart shape={tieBladeJacket} color={upper.tieColor} outlineScale={[1.18, 1.03]} castShadow={false} finish="silk" position={[0, 0.382, 0.0068]} />
+              <Shape2DPart shape={tieKnot} color={upper.tieColor} outlineScale={[1.22, 1.18]} castShadow={false} finish="silk" position={[0, 0.41, 0.0082]} />
+            </group>
+          )}
           {/* Sculpted notched lapels + subtle under-lapel shadow (single leading lapel in side view) */}
           {side ? (
             <>
@@ -1872,6 +1907,12 @@ export const DynamicUpperClothingLayer: React.FC<{
           <Flat2DPart w={torsoW * 0.62} h={0.82} r={0.08} color={sec} outline={false} position={[0, 0.02, 0.004]} />
           <Flat2DPart w={0.04} h={0.78} r={0.015} color={trim} outline={false} position={[0, 0.02, 0.008]} />
         </>
+      )}
+      {upper.tieColor && s !== "coat" && s !== "blazer" && s !== "uniform-jacket" && (
+        <group position={[side ? 0.02 : 0, 0, 0]} scale={[side ? 0.72 : 1, 1, 1]}>
+          <Shape2DPart shape={tieBladeShirt} color={upper.tieColor} outlineScale={[1.18, 1.02]} castShadow={false} finish="silk" position={[0, 0.382, 0.0098]} />
+          <Shape2DPart shape={tieKnot} color={upper.tieColor} outlineScale={[1.22, 1.18]} castShadow={false} finish="silk" position={[0, 0.41, 0.0112]} />
+        </group>
       )}
       {s === "hoodie" && (
         <>
