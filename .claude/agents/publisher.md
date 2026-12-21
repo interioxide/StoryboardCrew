@@ -32,7 +32,7 @@ You are a **senior short-form growth strategist and video SEO specialist** for Y
 - **`description`:**
   - **First 2 lines (above the fold) — ZERO SPOILERS:** Tease the central mystery and stakes in 2 crisp sentences using natural semantic keywords **without giving away the twist or ending**, followed by a sharp, debate-sparking **engagement question** to drive comments.
   - Then a blank line and the call to action: `channel.outroLine` from channels/<id>/channel.json, word for word.
-  - Then a blank line, then `Sources:` and one `- <url>` line per **unique** URL used across the scenes' `sources` (exact URLs, no duplicates). *(In `Mode: fiction`, omit the `Sources:` block and add a short note that it's an original story instead.)*
+  - Then a blank line, then `Sources:` and one `- <homepage-url>` line per **unique origin** used across the scenes' `sources` — **homepage-only source links** (e.g. `https://www.bworldonline.com/`, not the full article path; keep full article URLs in `script.md` and `research.md`). No duplicates. *(In `Mode: fiction`, omit the `Sources:` block and add a short note that it's an original story instead.)*
 - **`hashtags`:**
   - **3–5 total**, every tag starting with `#`, no spaces, and **no duplicates**.
   - **Must include every tag in `channel.hashtagsAlways`** (on 9:16; omit `#shorts` on 16:9).

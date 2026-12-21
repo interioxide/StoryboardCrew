@@ -32,6 +32,7 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
 ## Audit Checklist (check every single line of `script.md`)
 1. **Zero Misinformation, Chronological Accuracy & Source Alignment:**
    - Every date, statistic, dollar figure, rank, law, penalty, person, and causal claim in `script.md` must match a verified fact in `research.md`.
+   - Every `Sources:` entry in `script.md` must be a **full article URL** from `research.md`, never a bare homepage-only domain (flag bare homepage links as `Status: FIX`). Homepage-only source links belong only in the video/upload source credit (`publisher` / on-screen `Source:` badge).
    - Flag any claim not backed by `research.md`, any exaggeration, or any conflict left unresolved.
    - **Strict Chronological Accuracy Gate:** Check the chronological order of every event and every causal connector (*"kaya..."*, *"dahil dito..."*, *"so..."*, *"which led to..."*, *"after..."*) against the exact dates in `research.md`. Flag `Status: FIX` if any beat reverses event order, implies Event B caused Event A when A happened before B, or jumps backward in time without an explicit rewind signpost (such as `b1` rewinding from a climax hook).
 2. **Every Abbreviation & Unfamiliar Term Explained:**
