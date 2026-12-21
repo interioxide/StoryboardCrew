@@ -90,6 +90,7 @@ const SceneView: React.FC<{
           height={height}
           talking={speakingNow}
           mouthShape={mouthShape}
+          photoHeadMeta={scene.photoHeadMeta}
           sceneId={scene.id}
           {...(enter?.kind === "camera_carry" && frame < enter.frames
             ? { carry: { role: "in" as const, progress: frame / enter.frames } }

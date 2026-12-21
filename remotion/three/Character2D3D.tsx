@@ -6,6 +6,8 @@ import { staffFaceClearance, GRIN_MOUTH_H, KNEEL_HIP_Y, FRONT_OF_FACE_ARM_ACTION
 import { moodFor, rimLight } from "../lib/lighting";
 import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
+import { PhotoHead2D } from "./PhotoHead2D";
+import { PHOTO_HEAD_HEADWEAR_Z, PHOTO_HEAD_NECK_H, PHOTO_HEAD_NECK_POS_Y, PHOTO_HEAD_NECK_W, PHOTO_HEAD_NECK_W_FEMININE } from "../lib/photoHead";
 import { useDocTextures } from "./Document3D";
 import type { DocLook } from "../lib/docTexture";
 import { DOC_ASPECT } from "../lib/docReveal";
@@ -2254,6 +2256,8 @@ export type Character2D3DProps = {
   hideHeldProp?: boolean;
   /** Loose clothes and long hair: strength (style bible acting.cloth_sway) and whether the scene is out of the wind. */
   cloth?: { strength: number; indoors: boolean };
+  /** Natural dimensions and chin/neck anchor ratio for `appearance.photoHead`. */
+  photoHeadMeta?: { width: number; height: number; anchorY: number };
 };
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
@@ -2270,7 +2274,7 @@ function paintSilhouette(root: THREE.Object3D) {
 }
 
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false, cloth,
+  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false, cloth, photoHeadMeta,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
@@ -3166,14 +3170,35 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               </>
             )}
             </FitContext.Provider>
-            {/* Neck + soft chin-cast shadow */}
-            <Flat2DPart w={torsoVariant === "feminine" ? 0.2 : 0.23} h={0.24} r={0.07} color={skin} position={[profile.isSide ? -0.04 : 0, 0.56, 0.024]} />
-            {ap?.tattoos && (
-              <group position={[profile.isSide ? -0.04 : 0, 0.56, 0.0252]}>
-                <DynamicNeckTattooLayer tattoos={ap.tattoos} neckW={torsoVariant === "feminine" ? 0.2 : 0.23} isSide={profile.isSide} isBack={profile.isBack} />
-              </group>
-            )}
-            <Flat2DPart w={torsoVariant === "feminine" ? 0.18 : 0.2} h={0.065} r={0.03} color={shadeHex(skin, 0.82)} outline={false} castShadow={false} position={[profile.isSide ? -0.03 : 0, 0.635, 0.026]} />
+            {/* Neck + soft chin-cast shadow (slimmer & tucked when photoHead is active so top corners never peek out) */}
+            {(() => {
+              const hasPhotoHead = Boolean(ap?.photoHead && !hp.isBack);
+              const neckW = hasPhotoHead
+                ? (torsoVariant === "feminine" ? PHOTO_HEAD_NECK_W_FEMININE : PHOTO_HEAD_NECK_W)
+                : (torsoVariant === "feminine" ? 0.2 : 0.23);
+              const neckH = hasPhotoHead ? PHOTO_HEAD_NECK_H : 0.24;
+              const neckY = hasPhotoHead ? PHOTO_HEAD_NECK_POS_Y : 0.56;
+              const neckX = profile.isSide ? -0.04 : 0;
+              return (
+                <>
+                  <Flat2DPart w={neckW} h={neckH} r={hasPhotoHead ? 0.05 : 0.07} color={skin} position={[neckX, neckY, 0.024]} />
+                  {ap?.tattoos && (
+                    <group position={[neckX, neckY, 0.0252]}>
+                      <DynamicNeckTattooLayer tattoos={ap.tattoos} neckW={neckW} isSide={profile.isSide} isBack={profile.isBack} />
+                    </group>
+                  )}
+                  <Flat2DPart
+                    w={neckW * 0.86}
+                    h={hasPhotoHead ? 0.045 : 0.065}
+                    r={0.03}
+                    color={shadeHex(skin, 0.82)}
+                    outline={false}
+                    castShadow={false}
+                    position={[profile.isSide ? -0.03 : 0, hasPhotoHead ? neckY + neckH * 0.34 : 0.635, 0.026]}
+                  />
+                </>
+              );
+            })()}
             </group>
           </group>
           </group>
@@ -3277,6 +3302,27 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           {/* Head (z = +0.048) */}
           <group position={[headShift + pose.headShakeX + pose.headDx, 1.1 + pose.headDy + breathLift, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]} scale={[body.headScale * pose.headPopScale, (body.headScale / body.height) * pose.headPopScale, 1]}>
             <StoryHeadProps2D state={state} />
+            {ap?.photoHead && !hp.isBack ? (
+              <group>
+                <PhotoHead2D
+                  src={ap.photoHead.src}
+                  width={photoHeadMeta?.width ?? 256}
+                  height={photoHeadMeta?.height ?? 256}
+                  anchorY={ap.photoHead.anchorY ?? photoHeadMeta?.anchorY ?? 0.08}
+                  scale={ap.photoHead.scale}
+                  offsetX={ap.photoHead.offsetX}
+                  offsetY={ap.photoHead.offsetY}
+                  flipX={ap.photoHead.flipX}
+                  outline={ap.photoHead.outline}
+                  facingFlip={flip}
+                />
+                {ap.headwear && ap.headwear.style !== "none" && (
+                  <group position={[0, 0.42, PHOTO_HEAD_HEADWEAR_Z]} scale={[flip, 1, 1]}>
+                    <DynamicHeadwearLayer headwear={ap.headwear} fallbackColor={outfit} view={hp.isSide ? "right" : "front"} />
+                  </group>
+                )}
+              </group>
+            ) : (
             <group scale={[flip, 1, 1]}>
             <group>
             {angled && (
@@ -3950,8 +3996,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             </group>
             )}
             </group>
+            )}
             {/* Soft rounded pale-blue dread wash on skin behind eyes/brows when terrified */}
-            {state.expression === "terrified" && (
+            {state.expression === "terrified" && !(ap?.photoHead && !hp.isBack) && (
               <mesh position={[0, 0.46, 0.011]}>
                 <planeGeometry args={[0.92, 0.92]} />
                 <meshBasicMaterial

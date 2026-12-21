@@ -18,11 +18,26 @@ export type FetchRefsDeps = {
   fetchImage?: (url: string) => Promise<{ contentType: string; bytes: Buffer }>;
 };
 
-const USAGE = "Usage: npm run fetch-refs -- videos/<channel>/<slug> [--force]";
+const USAGE = "Usage: npm run fetch-refs -- videos/<channel>/<slug> [--force] [--photo-mode]";
 const MAX_BYTES = 15 * 1024 * 1024;
 const WIDTH = 800;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+const PHOTO_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp" };
 const IMAGE_PATH = /\.(jpe?g|png|webp|gif)$/i;
+
+export type SourceTier = "open-license" | "archive" | "institutional" | "direct";
+export type RefManifestEntry = {
+  id: string;
+  status: "ok" | "none" | "failed";
+  file?: string;
+  sourceUrl: string | null;
+  resolvedUrl?: string;
+  sourceTier?: SourceTier;
+  contentType?: string;
+  license?: string;
+  credit?: string;
+  error?: string;
+};
 
 /** `- <id>: <url | none …>` lines of the `## Reference images` section of research.md. */
 export function parseReferenceImages(researchMd: string): RefEntry[] {
@@ -47,17 +62,125 @@ function uploadFileName(u: URL): string {
   return i >= 0 ? parts[i + 3]! : parts.at(-1)!;
 }
 
-/** Trusted government, museum, archive, encyclopedia, and open-license domains whose pages resolve via og:image / twitter:image. */
+/** Trusted government, museum, archive, encyclopedia, open-license, broadcaster, academic, and sports domains whose pages resolve via og:image / twitter:image. */
 const RELIABLE_OG_SUFFIXES = [
+  // International government & intergovernmental
   ".gov.ph", ".gov", ".gov.uk", ".gov.sg", ".gov.au", ".gob.es",
-  "un.org", "who.int",
+  ".go.jp", ".go.kr", ".gov.in", ".govt.nz", ".gouv.fr", ".gov.my",
+  ".gov.id", ".gov.tw", ".gov.br", ".gov.mx", ".gov.za",
+  "canada.ca", "europa.eu", "unesco.org", "nato.int", "un.org", "who.int",
+  // Museums, national/war/heritage archives & PD photo repositories
   "si.edu", "getty.edu", "britishmuseum.org", "npg.org.uk",
   "rijksmuseum.nl", "louvre.fr", "museodelprado.es", "europeana.eu",
   "archive.org", "gallica.bnf.fr", "nypl.org", "nla.gov.au",
+  "iwm.org.uk", "bundesarchiv.de", "dp.la", "calisphere.org",
+  "filipinaslibrary.org.ph", "picryl.com", "openverse.org", "pixabay.com",
+  "unsplash.com", "pexels.com", "flickr.com",
+  // Encyclopedias, broadcasters & credible global/Philippine news
   "britannica.com", "nobelprize.org", "worldhistory.org",
   "history.com", "biography.com", "olympics.com",
-  "unsplash.com", "pexels.com", "flickr.com",
+  "bbc.com", "bbc.co.uk", "reuters.com", "apnews.com", "npr.org", "pbs.org",
+  "dw.com", "france24.com", "aljazeera.com", "nhk.or.jp", "abc.net.au", "cbc.ca",
+  "theguardian.com", "nytimes.com", "time.com", "nationalgeographic.com", "smithsonianmag.com",
+  "abs-cbn.com", "gmanetwork.com", "inquirer.net", "philstar.com", "rappler.com", "mb.com.ph",
+  // Science, space & academia
+  "esa.int", "cern.ch", "nature.com", "scientificamerican.com",
+  "mit.edu", "harvard.edu", "stanford.edu", "ox.ac.uk", "cam.ac.uk",
+  "up.edu.ph", "ateneo.edu", "dlsu.edu.ph",
+  // Sports & cultural bodies
+  "fifa.com", "nba.com", "fiba.basketball", "worldathletics.org", "oscars.org", "grammy.com",
 ];
+
+const OPEN_LICENSE_HOSTS = [
+  "commons.wikimedia.org", "upload.wikimedia.org", "wikipedia.org", "wikidata.org",
+  "loc.gov", "metmuseum.org", "artic.edu", "clevelandart.org",
+  "picryl.com", "openverse.org", "pixabay.com", "unsplash.com", "pexels.com", "flickr.com",
+];
+const ARCHIVE_HOSTS = [
+  "si.edu", "getty.edu", "britishmuseum.org", "npg.org.uk",
+  "rijksmuseum.nl", "louvre.fr", "museodelprado.es", "europeana.eu",
+  "archive.org", "gallica.bnf.fr", "nypl.org", "nla.gov.au",
+  "iwm.org.uk", "bundesarchiv.de", "dp.la", "calisphere.org", "filipinaslibrary.org.ph",
+];
+
+export function classifySourceTier(link: string): SourceTier {
+  try {
+    const h = new URL(link).hostname.toLowerCase();
+    if (OPEN_LICENSE_HOSTS.some(s => h === s || h.endsWith(`.${s}`)) || /\.(gov|mil)(\.[a-z]{2})?$/i.test(h)) return "open-license";
+    if (ARCHIVE_HOSTS.some(s => h === s || h.endsWith(`.${s}`))) return "archive";
+    if (isReliablePageHost(h)) return "institutional";
+  } catch { /* fall through */ }
+  return "direct";
+}
+
+const NON_PHOTO_RE = /\b(paintings?|oil\s+on\s+canvas|oil\s+paintings?|drawings?|sketches?|illustrations?|engravings?|etchings?|lithographs?|woodcuts?|caricatures?|cartoons?|sculptures?|busts?|statues?|monuments?|reliefs?|ai[- ]generated|midjourney|stable\s+diffusion|dall[-·]?e|vector\s+graphics?|svg|coat\s+of\s+arms|emblems?|flags?|maps?|coins?|stamps?|banknotes?)\b/i;
+
+function stripHtml(s: string | undefined): string | undefined {
+  if (!s) return undefined;
+  const clean = s.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  return clean || undefined;
+}
+
+/** Extracts the Commons File: name from a Special:FilePath resolved URL, if applicable. */
+export function commonsFileNameFromResolvedUrl(resolvedUrl: string): string | null {
+  try {
+    const u = new URL(resolvedUrl);
+    if (u.hostname.toLowerCase() !== "commons.wikimedia.org") return null;
+    const m = u.pathname.match(/^\/wiki\/Special:FilePath\/(.+)$/i);
+    return m ? decodeURIComponent(m[1]!) : null;
+  } catch {
+    return null;
+  }
+}
+
+export type CommonsMeta = { license?: string; credit?: string; mime?: string; categories: string[]; description?: string };
+
+/** Queries Wikimedia Commons `imageinfo` API for license, MIME, credit, and categories. */
+export async function fetchCommonsMetadata(
+  fileName: string,
+  fetchJson: (url: string) => Promise<unknown>,
+): Promise<CommonsMeta | null> {
+  const title = fileName.startsWith("File:") ? fileName : `File:${fileName}`;
+  const apiUrl =
+    `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}` +
+    `&prop=imageinfo|categories&iiprop=mime|extmetadata&cllimit=50&format=json&origin=*`;
+  const data = (await fetchJson(apiUrl)) as {
+    query?: {
+      pages?: Record<string, {
+        imageinfo?: Array<{
+          mime?: string;
+          extmetadata?: Record<string, { value?: string }>;
+        }>;
+        categories?: Array<{ title?: string }>;
+      }>;
+    };
+  };
+  const pages = data?.query?.pages;
+  if (!pages) return null;
+  const page = Object.values(pages)[0];
+  const info = page?.imageinfo?.[0];
+  if (!info) return null;
+  const meta = info.extmetadata ?? {};
+  return {
+    license: stripHtml(meta.LicenseShortName?.value ?? meta.UsageTerms?.value),
+    credit: stripHtml(meta.Artist?.value ?? meta.Credit?.value),
+    description: stripHtml(meta.ImageDescription?.value ?? meta.ObjectName?.value),
+    mime: info.mime?.toLowerCase(),
+    categories: (page?.categories ?? []).map(c => (c.title ?? "").replace(/^Category:/i, "")).filter(Boolean),
+  };
+}
+
+/** Rejects non-photographic Wikimedia Commons entries when photo-head mode is active. */
+export function assertCommonsRealPhoto(fileName: string, meta: CommonsMeta): void {
+  if (meta.mime && !PHOTO_EXT[meta.mime]) {
+    throw new Error(`rejected non-photo MIME (${meta.mime}) for ${fileName}`);
+  }
+  const blob = [fileName.replace(/[_-]+/g, " "), ...meta.categories].join(" | ");
+  const hit = NON_PHOTO_RE.exec(blob);
+  if (hit) {
+    throw new Error(`rejected non-photograph (${hit[0]}) for ${fileName}; provide a real photograph or mark none`);
+  }
+}
 
 export function isReliablePageHost(hostname: string): boolean {
   const h = hostname.toLowerCase();
@@ -232,6 +355,9 @@ export async function main(argv: string[], deps: FetchRefsDeps): Promise<number>
   const dir = argv.find(a => !a.startsWith("--"));
   if (!dir) { deps.err(USAGE); return 3; }
   const force = argv.includes("--force");
+  const briefPath = join(dir, "brief.md");
+  const briefPhotoMode = existsSync(briefPath) && /^PhotoHeads:\s*on\s*$/im.test(readFileSync(briefPath, "utf8"));
+  const photoMode = argv.includes("--photo-mode") || briefPhotoMode;
   const researchPath = join(dir, "research.md");
   if (!existsSync(researchPath)) { deps.err(`${researchPath} not found`); return 3; }
   const entries = parseReferenceImages(readFileSync(researchPath, "utf8"));
@@ -242,36 +368,77 @@ export async function main(argv: string[], deps: FetchRefsDeps): Promise<number>
   const fetchImage = deps.fetchImage ?? realFetchImage;
   const refsDir = join(dir, "refs");
   mkdirSync(refsDir, { recursive: true });
-  const index = ["# Reference photos", "", "For likeness only: never trace them, embed them in a video, or commit them.", ""];
+  const allowedExt = photoMode ? PHOTO_EXT : EXT;
+  const index = ["# Reference photos", "", "For likeness only (or cropped photo-head cutouts when PhotoHeads: on). Never commit them.", ""];
+  const manifest: RefManifestEntry[] = [];
   let failed = 0;
   for (const e of entries) {
     if (!e.url) {
       index.push(`- ${e.id}: no reference image (research.md says none: draw from the period sources in ## Visual cues)`);
+      manifest.push({ id: e.id, status: "none", sourceUrl: null });
       deps.log(`${e.id}: none listed`);
       continue;
     }
-    const existing = Object.values(EXT).map(x => join(refsDir, `${e.id}.${x}`)).find(p => existsSync(p));
+    const tier = classifySourceTier(e.url);
+    const existing = Object.values(allowedExt).map(x => join(refsDir, `${e.id}.${x}`)).find(p => existsSync(p));
     if (existing && !force) {
-      index.push(`- ${e.id}: refs/${existing.split("/").pop()} (from ${e.url})`);
+      const file = `refs/${existing.split("/").pop()}`;
+      index.push(`- ${e.id}: ${file} (from ${e.url})`);
+      manifest.push({ id: e.id, status: "ok", file, sourceUrl: e.url, sourceTier: tier });
       deps.log(`${e.id}: already saved (${existing})`);
       continue;
     }
     try {
       const imageUrl = await resolveImageUrl(e.url, fetchJson, fetchHtml);
+      let license: string | undefined;
+      let credit: string | undefined;
+      const commonsFile = commonsFileNameFromResolvedUrl(imageUrl);
+      if (commonsFile && (photoMode || !deps.fetchJson)) {
+        try {
+          const meta = await fetchCommonsMetadata(commonsFile, fetchJson);
+          if (meta) {
+            license = meta.license;
+            credit = meta.credit;
+            if (photoMode) assertCommonsRealPhoto(commonsFile, meta);
+          }
+        } catch (metaErr) {
+          if (photoMode && (metaErr as Error).message.startsWith("rejected non-photo")) throw metaErr;
+        }
+      }
       const img = await fetchImage(imageUrl);
-      const ext = EXT[img.contentType];
-      if (!ext) throw new Error(`not an image (${img.contentType || "no content-type"}) at ${imageUrl}`);
+      const ext = allowedExt[img.contentType];
+      if (!ext) {
+        if (photoMode && EXT[img.contentType]) {
+          throw new Error(`rejected non-photo format (${img.contentType}) in photo-heads mode`);
+        }
+        throw new Error(`not an image (${img.contentType || "no content-type"}) at ${imageUrl}`);
+      }
       const out = join(refsDir, `${e.id}.${ext}`);
       writeFileSync(out, img.bytes);
-      index.push(`- ${e.id}: refs/${e.id}.${ext} (from ${e.url})`);
+      const file = `refs/${e.id}.${ext}`;
+      index.push(`- ${e.id}: ${file} (from ${e.url}${license ? ` · ${license}` : ""})`);
+      manifest.push({
+        id: e.id,
+        status: "ok",
+        file,
+        sourceUrl: e.url,
+        resolvedUrl: imageUrl,
+        sourceTier: tier,
+        contentType: img.contentType,
+        ...(license ? { license } : {}),
+        ...(credit ? { credit } : {}),
+      });
       deps.log(`${e.id}: saved ${out}`);
     } catch (err) {
       failed++;
-      index.push(`- ${e.id}: FAILED (${(err as Error).message}); link another photo in research.md and run fetch-refs again`);
-      deps.err(`${e.id}: ${(err as Error).message}`);
+      const msg = (err as Error).message;
+      index.push(`- ${e.id}: FAILED (${msg}); link another photo in research.md and run fetch-refs again`);
+      manifest.push({ id: e.id, status: "failed", sourceUrl: e.url, sourceTier: tier, error: msg });
+      deps.err(`${e.id}: ${msg}`);
     }
   }
   writeFileSync(join(refsDir, "index.md"), index.join("\n") + "\n");
+  writeFileSync(join(refsDir, "manifest.json"), JSON.stringify({ photoMode, entries: manifest }, null, 2) + "\n");
   return failed ? 1 : 0;
 }
 

@@ -248,6 +248,8 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 
 **Silhouettes:** set `appearance.silhouette: true` to draw a whole character as one flat ink shape, hiding face and clothing detail (for example a person with no confirmed portrait).
 
+**Photo-head cutouts (opt-in):** on documentary videos created with `--photo-heads` (`PhotoHeads: on` in `brief.md`), set `appearance.photoHead` to attach a cropped real-life face-and-hair PNG cutout to a real person's head bone: `{ "src": "heads/<id>.png", "scale"?: 0.5..1.8, "offsetX"?: -0.4..0.4, "offsetY"?: -0.4..0.4, "flipX"?: boolean, "outline"?: boolean, "anchorY"?: 0..0.5 }`. Remote URLs and non-PNG files are rejected by `npm run validate`; files under `assets/images/` require a license row in `assets/LICENSES.csv`. Keep `hairStyle` and `facialFeatures.skinTone` set so back views fall back cleanly. Reaction symbols (`exclamation`, `question_mark`, `lightbulb`, etc.) always render as the top overlay above both the photo head and headwear.
+
 **Held instruments, masks, blindfolds, and tattoos:** hold instruments with `appearance.weaponOrProp` (`violin`, `drum`, `lute`, `guitar`, `flute`, `trumpet`, `tambourine`); validation rejects ones faked from `customAccents` ovals and strips. Wear a medical mask with `accessories: [{ "style": "face-mask" }]` and a full-width wrapped blindfold with `accessories: [{ "style": "blindfold" }]`. Use `appearance.tattoos` (`placement`: `"neck" | "left-arm" | "right-arm" | "both-arms" | "chest" | "face" | "back"`, `style`: `"blackwork" | "tribal" | "batok" | "sleeve" | "band" | "minimal"`) for skin tattoos (arm tattoos auto-hide under long sleeves).
 
 ### Worlds (`scene3d.enclosure`)

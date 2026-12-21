@@ -7,6 +7,7 @@ import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ScriptJson } from "../script/s
 import { checkEraAndTime } from "../script/era.js";
 import { buildPlan } from "../render/plan.js";
 import { stageShoutoutImages } from "../render/shoutoutAssets.js";
+import { stagePhotoHeads } from "../render/photoHeadAssets.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
 
 export type CheckScenesDeps = {
@@ -46,6 +47,7 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
     plan.channelLogo = "logo.png";
   }
   stageShoutoutImages(plan, dir, pubDir);
+  stagePhotoHeads(plan, dir, pubDir);
   const autoModels = new Set<string>();
   const screenImages = new Set<string>();
   for (const s of script.scenes) {

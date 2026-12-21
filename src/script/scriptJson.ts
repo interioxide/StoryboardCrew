@@ -216,9 +216,30 @@ export const CharacterTattooSchema = z.object({
  * When present on a character, these slots drive Character2D3D directly so any
  * historical, modern, or futuristic era/culture can be illustrated via JSON alone.
  */
+/** Optional real-life photo-head cutout attached to a 2D character's head bone (opt-in documentary collage style). */
+export const PhotoHeadSchema = z.object({
+  /** Local PNG path relative to the video folder (e.g. `heads/jose_rizal.png`) or shared `assets/images/...`. */
+  src: z.string().trim().min(1),
+  /** Uniform scale multiplier relative to the default rig head height. */
+  scale: z.number().min(0.5).max(1.8).optional(),
+  /** Horizontal offset in head-local rig units. */
+  offsetX: z.number().min(-0.4).max(0.4).optional(),
+  /** Vertical offset in head-local rig units. */
+  offsetY: z.number().min(-0.4).max(0.4).optional(),
+  /** Flip the photo horizontally relative to character facing. */
+  flipX: z.boolean().optional(),
+  /** Draw a dark cutout outline (baked during cut-heads by default). */
+  outline: z.boolean().optional(),
+  /** Override normalized bottom-up chin/neck anchor ratio (0 = bottom edge, 0.5 = mid-height). */
+  anchorY: z.number().min(0).max(0.5).optional(),
+});
+export type PhotoHeadSpec = z.infer<typeof PhotoHeadSchema>;
+
 export const CharacterAppearanceSchema = z.object({
   /** Draw the whole figure as one flat ink shape, hiding face and clothing detail (for people whose looks are unknown). */
   silhouette: z.boolean().optional(),
+  /** Optional cropped real-life face+hair photo cutout (replaces procedural face/hair/ears/eyewear on front/3/4/side views). */
+  photoHead: PhotoHeadSchema.optional(),
   hairStyle: z.object({
     style: z.enum([
       "short", "long", "topknot", "braid", "curly", "bob", "slick",

@@ -15,6 +15,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   let format: "9:16" | "16:9" = "9:16";
   let mode: "documentary" | "fiction" = "documentary";
   let structure: Structure | undefined;
+  let photoHeads = false;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
     if (!raw) return null;
@@ -63,6 +64,8 @@ export function main(argv: string[], deps: NewVideoDeps): number {
       structure = v as Structure;
     } else if (a === "--fiction") {
       mode = "fiction";
+    } else if (a === "--photo-heads") {
+      photoHeads = true;
     } else if (a === "--mode" || a.startsWith("--mode=")) {
       const v = a === "--mode" ? argv[++i] : a.slice(7);
       if (v !== "documentary" && v !== "fiction") {
@@ -107,7 +110,8 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     (mode === "fiction" ? "Mode: fiction\n" : "") +
     (voice !== undefined ? `Voice: ${voice}\n` : "") +
     (format === "16:9" ? "Format: 16:9\n" : "") +
-    (structure !== undefined ? `Structure: ${structure}\n` : "");
+    (structure !== undefined ? `Structure: ${structure}\n` : "") +
+    (photoHeads && mode !== "fiction" ? "PhotoHeads: on\n" : "");
   writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\n${channelLine}${durationLine}Date: ${deps.today}\nNames: hide-all\n`);
   deps.log(slug);
   return 0;

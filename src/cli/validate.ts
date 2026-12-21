@@ -10,7 +10,7 @@ import { resolveShoutoutImages } from "../../remotion/lib/shoutout.js";
 import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
 import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
 import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import { DEFAULT_OVERLAYS, type VideoFormat, type VideoMode } from "../script/scriptJson.js";
@@ -133,6 +133,13 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
         consistency.push(`scene ${String(sc.id ?? "?")}: shoutout screenshot "${img}" not found in ${dir}`);
       }
     }
+  }
+  if (Array.isArray(scenesRaw)) {
+    consistency.push(...photoHeadErrors(scenesRaw as Parameters<typeof photoHeadErrors>[0], {
+      exists: existsSync,
+      videoDir: dir,
+      licensedPaths,
+    }));
   }
   const modelDomains: Record<string, PlacementDomain> = {};
   const modelCatalog: Record<string, CatalogEntryInfo> = {};

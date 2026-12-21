@@ -38,7 +38,8 @@ Each role's full instructions live in one file. Those files are the single sourc
 ## 0. Start or resume
 - If the arguments start with `--resume`, the next word is the slug (or `<channel>/<slug>`). Find its folder with Glob `videos/*/<slug>/` (the folder above it is the channel); if the slug exists under more than one channel, ask which one with `AskUserQuestion`. Find the stage from the files in `videos/<channel>/<slug>/`:
   - only `brief.md` → step 1 (researcher)
-  - `research.md` with a `## Reference images` section but no `refs/` folder → run `fetch-refs` (end of step 1), then step 2
+  - `research.md` with a `## Reference images` section but no `refs/` folder → run `fetch-refs` (end of step 1), then `cut-heads` if `brief.md` has `PhotoHeads: on`, then step 2
+  - `brief.md` has `PhotoHeads: on`, `refs/` present, and no `heads/` folder → run `npm run -s cut-heads -- videos/<channel>/<slug>`, then step 2
   - `research.md` but no `script.md` → step 2 (scriptwriter)
   - `script.md` with `Status: draft` → step 3 (approval)
   - `script.md` with `Status: approved` and no `style-bible.md` → step 4a (art-director)
@@ -88,8 +89,11 @@ Each role's full instructions live in one file. Those files are the single sourc
     - **On-screen extras** (header `On screen`; asked on every new video, documentary and fiction; overlays are set per video only, channels have no overlay setting). Question: **"What should appear on screen besides the video itself?"**
       - `(Recommended) Captions only` — Word-by-word captions, the channel logo, the animated info cards (charts, numbers, timelines, maps) and the closing follow card. A clean, cinematic look.
       - `Full overlays` — Everything above, plus a big title at the start, bullet lists, pop-up keywords and labels. Busier, more like a classic explainer.
+    - **Photo heads** (header `Photo heads`; documentary only; skipped on `--resume` or in fiction mode). Question: **"Should real people use cropped real-life photos for their heads?"**
+      - `(Recommended) Illustrated 2D heads` — Every character uses the classic cartoon 2D head drawn by the rig. Consistent look across all eras.
+      - `Real photo heads (cutout style)` — Real historical and public figures with a verified real photograph get a cropped face-and-hair photo cutout on their 2D body; unnamed or pre-photography characters stay illustrated.
     Wait for their selection before proceeding.
-  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; `new-video` already writes `Names: hide-all`, the Anonymous default; change that line to `Names: reveal-at-end` or `Names: normal` (Show names and dates) when the owner picks those; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; always append `Overlays: <captions-only|full>` with the owner's pick; append `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `ending` applies). If it fails, show the error and stop.
+  - Run `npm run -s new-video -- --channel <id> [--fiction] [--voice <engine>:<id>[@<speed>]] [--format 16:9] [--duration <seconds>] [--structure <name>] [--photo-heads] "<topic>"` (pass `--fiction` when Fiction was chosen; pass `--photo-heads` when **Real photo heads (cutout style)** was chosen; pass `--format 16:9` when landscape was chosen; omit `--duration` only for 9:16 default 60s). It prints the slug and creates `videos/<channel>/<slug>/brief.md` with `Channel: <id>`, `Mode: fiction` (only when fiction), `PhotoHeads: on` (only when photo heads chosen), `Voice: <engine>:<id>` (only when not the default), `Format: 16:9` (only when 16:9), optional `Structure: <name>`, and optional `Duration: <seconds>s` (append `Style: <narrative|documentary|suspense|explainer>` to `brief.md`; `new-video` already writes `Names: hide-all`, the Anonymous default; change that line to `Names: reveal-at-end` or `Names: normal` (Show names and dates) when the owner picks those; append `SourceCredit: show` only if the owner chose to show on-screen sources — hidden is the default; always append `Overlays: <captions-only|full>` with the owner's pick; append `Ending: payoff` only if the owner asks to end on the payoff shot with no outro — otherwise the channel.json `ending` applies). If it fails, show the error and stop.
 - **The channel and format follow the video:** `--resume <slug>` reads `Channel: <id>` and `Format:` (`16:9` or absent = `9:16`) from `brief.md` and never asks again. Every subagent prompt below that names `channels/<id>/` means this video's channel folder: pass the real id. Validate, measure-hook, render and QA read the channel, format, and voice from the video themselves.
 - At any point, if an npm command or subagent reports `channels/<id>/channel.json is invalid` (or `config/templates.json`), show that message to the owner and stop: the owner fixes the config, then resumes.
 
@@ -114,6 +118,11 @@ Then run `npm run -s fetch-refs -- videos/<channel>/<slug>`. It downloads the re
 - **Exit 0:** go on.
 - **Exit 1:** send the failed lines to the **researcher** once ("Replace these reference links in research.md: <lines>") and run `fetch-refs` again.
 - **Still failing:** tell the owner which person has no photo, and go on.
+
+If `brief.md` has `PhotoHeads: on`, immediately run `npm run -s cut-heads -- videos/<channel>/<slug>` to crop each verified real photo into a transparent face-and-hair silhouette PNG in `videos/<channel>/<slug>/heads/` (`heads/manifest.json`).
+- **Exit 0:** go on.
+- **Exit 1:** send the failed characters to the **researcher** once to swap for a clearer front/3/4 real photograph (or mark `none` so that character falls back to an illustrated 2D head), re-run `fetch-refs` and `cut-heads`.
+- **Still failing:** report which characters will fall back to illustrated 2D heads, and go on.
 
 ## 2. Script & Independent Script Audit
 - **2a. Script:** Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.

@@ -94,6 +94,8 @@ export type ScenePlan = {
   numberTickers?: PlannedNumberTicker[];
   /** Infographic templates: resolved start frame of each element and the exit (scene-local). */
   infographicTiming?: InfographicTiming;
+  /** Resolved natural dimensions and chin/neck anchor ratio for characters with `appearance.photoHead`, keyed by character id. */
+  photoHeadMeta?: Record<string, { width: number; height: number; anchorY: number }>;
 };
 
 export type PlanStyle = {

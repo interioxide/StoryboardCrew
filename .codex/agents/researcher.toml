@@ -154,6 +154,8 @@ Why: <best reason to pick it; its main weakness>
 - <person_id>: <Wikipedia page | Commons file page | direct image URL> (photo year: <yyyy>)
 - <person_id>: none (<why: e.g. no authentic portrait exists>)
 
+*(When `brief.md` has `PhotoHeads: on`, **only link real-life photographs** — never paintings, drawings, engravings, caricatures, sculptures, SVGs, or AI-generated art. Prefer open-license/public-domain sources first: Wikimedia Commons, Wikidata, Library of Congress, `.gov`, Picryl, Openverse, or open-access museum photographs; fall back to reliable archive/institutional/news portrait pages only when no open-license photo exists. For pre-photography historical figures or anyone without a verified real photograph, write `none (pre-photography / no real photo found)` so they fall back to an illustrated 2D head.)*
+
 ## Hook ideas
 - [<Formula Name>] <under 12 words, 1–3 s hook> — TitleCard: <3–8 words>
 - [<Formula Name>] <under 12 words, 1–3 s hook> — TitleCard: <3–8 words>

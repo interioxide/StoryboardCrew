@@ -127,6 +127,51 @@ export function parseBriefOverlays(brief: string): "full" | "captions-only" | un
   return m ? (m[1]!.toLowerCase() as "full" | "captions-only") : undefined;
 }
 
+/** brief.md `PhotoHeads: on|off` (absent = off). */
+export function parseBriefPhotoHeads(briefMd: string | undefined): boolean {
+  if (!briefMd) return false;
+  return /^PhotoHeads:\s*on\s*$/im.test(briefMd);
+}
+
+/** Validates `appearance.photoHead.src` across scenes (no remote URLs, .png only, exists locally, licensed if under assets/images/). */
+export function photoHeadErrors(
+  scenes: Array<{ id?: unknown; characters?: Array<{ id?: unknown; appearance?: { photoHead?: { src?: unknown } } }> }>,
+  opts: { exists: (path: string) => boolean; videoDir: string; licensedPaths: Set<string> },
+): string[] {
+  const out: string[] = [];
+  for (const sc of scenes) {
+    const scId = String(sc?.id ?? "?");
+    for (const ch of sc?.characters ?? []) {
+      const rawSrc = ch?.appearance?.photoHead?.src;
+      if (typeof rawSrc !== "string" || !rawSrc.trim()) continue;
+      const src = rawSrc.trim();
+      const chId = String(ch?.id ?? "?");
+      if (/^https?:\/\//i.test(src)) {
+        out.push(`scene ${scId} character ${chId}: photoHead.src must be a local PNG path, not a remote URL (${src})`);
+        continue;
+      }
+      if (!/\.png$/i.test(src)) {
+        out.push(`scene ${scId} character ${chId}: photoHead.src must be a .png cutout (${src})`);
+        continue;
+      }
+      const norm = src.replace(/\\/g, "/");
+      if (norm.startsWith("assets/images/")) {
+        if (!opts.exists(norm)) {
+          out.push(`scene ${scId} character ${chId}: missing photoHead image file ${norm}`);
+        } else if (!opts.licensedPaths.has(norm)) {
+          out.push(`scene ${scId} character ${chId}: photoHead image ${norm} has no license entry in assets/LICENSES.csv (use npm run add-asset)`);
+        }
+        continue;
+      }
+      const candidate = norm.startsWith("/") ? norm : `${opts.videoDir.replace(/\/$/, "")}/${norm}`;
+      if (!opts.exists(candidate)) {
+        out.push(`scene ${scId} character ${chId}: missing photoHead image file "${src}" in ${opts.videoDir}`);
+      }
+    }
+  }
+  return out;
+}
+
 /** A payoff ending has no outro: script.md has no `## Outro` and script.json no outro scene; 16:9 videos always need one. */
 export function endingErrors(ending: "outro" | "payoff", o: { format?: VideoFormat; mdHasOutro?: boolean; jsonHasOutro?: boolean }): string[] {
   if (ending !== "payoff") return [];

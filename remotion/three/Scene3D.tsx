@@ -181,11 +181,13 @@ export type Scene3DProps = {
   docRevealStyle?: DocRevealConfig;
   /** How strongly loose clothes and long hair sway (style bible acting.cloth_sway). */
   clothSway?: number;
+  /** Natural dimensions and chin/neck anchor ratio for characters with `appearance.photoHead`, keyed by character id. */
+  photoHeadMeta?: Record<string, { width: number; height: number; anchorY: number }>;
 };
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 export const Scene3D: React.FC<Scene3DProps> = ({
-  scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway,
+  scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway, photoHeadMeta,
 }) => {
   // Physical set layout: apply optional battlefield standoff spacing, then resolve furniture & tabletops.
   const { scene3d, characters } = useMemo(() => {
@@ -544,6 +546,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               revealAt={revealAt}
               talking={isSpeaker ? talking : false}
               mouthShape={isSpeaker ? mouthShape : undefined}
+              photoHeadMeta={c.id ? photoHeadMeta?.[c.id] : undefined}
               {...(i === docHolderIdx && docSpec ? {
                 heldDoc: { spec: docSpec, look: docLook(docSpec, scene3d.era, docCfg), tint: docTint(scene3d.lighting) },
                 hideHeldProp: Boolean(docState?.active && (docSpec.style !== "push-read" || docState.lift > 0)),

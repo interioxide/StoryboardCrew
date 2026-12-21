@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { main, parseReferenceImages, resolveImageUrl } from "../../src/cli/fetch-refs.js";
+import { assertCommonsRealPhoto, classifySourceTier, isReliablePageHost, main, parseReferenceImages, resolveImageUrl } from "../../src/cli/fetch-refs.js";
 
 const RESEARCH = `# Research
 
@@ -150,4 +150,78 @@ test("resolves Wikidata, Library of Congress, Met, Art Institute of Chicago, Cle
     "https://cdn.britannica.com/portrait.jpg",
   );
   await expect(resolveImageUrl("https://untrusted-blog.example.com/post", fetchJson, fetchHtml)).rejects.toThrow(/not an image/);
+});
+
+test("expanded reliable hosts and source tier classification", () => {
+  for (const host of [
+    "www.iwm.org.uk", "www.bundesarchiv.de", "dp.la", "picryl.com", "openverse.org",
+    "filipinaslibrary.org.ph", "www.bbc.com", "news.abs-cbn.com", "www.rappler.com",
+    "www.gmanetwork.com", "www.esa.int", "up.edu.ph", "www.fifa.com", "www.go.jp",
+  ]) {
+    expect(isReliablePageHost(host), host).toBe(true);
+  }
+  expect(isReliablePageHost("random-blog-example.xyz")).toBe(false);
+  expect(classifySourceTier("https://commons.wikimedia.org/wiki/File:A.jpg")).toBe("open-license");
+  expect(classifySourceTier("https://picryl.com/media/123")).toBe("open-license");
+  expect(classifySourceTier("https://www.iwm.org.uk/collections/item/123")).toBe("archive");
+  expect(classifySourceTier("https://www.bbc.com/news/world-123")).toBe("institutional");
+  expect(classifySourceTier("https://example.org/portrait.jpg")).toBe("direct");
+});
+
+test("photo-mode rejects non-photographic Commons files and writes refs/manifest.json", async () => {
+  expect(() => assertCommonsRealPhoto("Portrait_painting.jpg", {
+    mime: "image/jpeg",
+    categories: ["Oil paintings of men"],
+  })).toThrow(/non-photograph/i);
+  expect(() => assertCommonsRealPhoto("Hero.svg", {
+    mime: "image/svg+xml",
+    categories: ["Portraits"],
+  })).toThrow(/non-photo MIME/i);
+  expect(() => assertCommonsRealPhoto("Person_2022.jpg", {
+    mime: "image/jpeg",
+    categories: ["Photographs of politicians"],
+  })).not.toThrow();
+
+  const dir = video(`# Research\n\n## Reference images\n- real_person: https://commons.wikimedia.org/wiki/File:Real_Person_2020.jpg\n- painted_king: https://commons.wikimedia.org/wiki/File:Painted_King.jpg\n`);
+  writeFileSync(join(dir, "brief.md"), "# Brief\nTopic: Test\nPhotoHeads: on\n");
+  const out: string[] = [];
+  const code = await main([dir], {
+    log: s => out.push(s),
+    err: s => out.push(s),
+    fetchJson: async u => {
+      if (u.includes("Real_Person_2020.jpg")) {
+        return {
+          query: {
+            pages: {
+              "1": {
+                imageinfo: [{ mime: "image/jpeg", extmetadata: { LicenseShortName: { value: "CC BY-SA 4.0" }, Artist: { value: "<span>Photographer</span>" } } }],
+                categories: [{ title: "Category:Photographs of people" }],
+              },
+            },
+          },
+        };
+      }
+      return {
+        query: {
+          pages: {
+            "2": {
+              imageinfo: [{ mime: "image/jpeg", extmetadata: { LicenseShortName: { value: "Public domain" } } }],
+              categories: [{ title: "Category:Oil paintings" }],
+            },
+          },
+        },
+      };
+    },
+    fetchImage: async () => ({ contentType: "image/jpeg", bytes: Buffer.from("IMG") }),
+  });
+  expect(code).toBe(1);
+  expect(existsSync(join(dir, "refs", "real_person.jpg"))).toBe(true);
+  expect(existsSync(join(dir, "refs", "painted_king.jpg"))).toBe(false);
+  const manifest = JSON.parse(readFileSync(join(dir, "refs", "manifest.json"), "utf8"));
+  expect(manifest.photoMode).toBe(true);
+  const realEntry = manifest.entries.find((e: { id: string }) => e.id === "real_person");
+  const paintedEntry = manifest.entries.find((e: { id: string }) => e.id === "painted_king");
+  expect(realEntry).toMatchObject({ status: "ok", sourceTier: "open-license", license: "CC BY-SA 4.0", credit: "Photographer" });
+  expect(paintedEntry.status).toBe("failed");
+  expect(paintedEntry.error).toMatch(/non-photograph/i);
 });

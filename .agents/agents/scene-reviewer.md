@@ -63,7 +63,8 @@ Read `sheet.png` for pacing/continuity and inspect the higher-res per-scene stil
 ```
 
 - One `## <id>: PASS` or `## <id>: FIX` heading per scene, in order.
-- FIX bullets are concrete `script.json` changes the scene-director can apply: name the scene, the character or object, and the field to change (`setPieces`, `dressing`, `action`, `prop`, `camera`, `shots`).
+- FIX bullets are concrete `script.json` changes the scene-director can apply: name the scene, the character or object, and the field to change (`setPieces`, `dressing`, `action`, `prop`, `camera`, `shots`, `appearance.photoHead`).
+- For characters with `appearance.photoHead`, also check crop cleanliness (no leftover collar/neck slab or background halo), chin-to-neck seating (`scale`/`offsetY`), headwear alignment, and that reaction symbols (`exclamation`, `question_mark`, `lightbulb`, etc.) sit clearly on top of the cutout.
 - Be strict about questions 1–3 and lenient about lighting and color taste.
 
 Reply with the number of PASS and FIX scenes.
