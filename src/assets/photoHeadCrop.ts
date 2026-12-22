@@ -40,6 +40,8 @@ export type CutoutResult = {
   anchorY: number;
   faceAreaRatio: number;
   textureVariance: number;
+  /** Share of the cutout's box covered by the head. */
+  headFill: number;
 };
 
 /** Checks whether the raw image meets the minimum photographic resolution requirement. */
@@ -204,8 +206,20 @@ export function morphologicalClose(mask: Uint8Array, width: number, height: numb
   return cur;
 }
 
-/** Computes a generous crop box around a detected face mask for a high-resolution second pass. */
-export function computePaddedFaceCrop(mask: Uint8Array, width: number, height: number): CropBox | null {
+/**
+ * Whether a cutout has the outline of a head: upright and solid. Real cutouts measured 0.66-0.83 wide per unit of
+ * height and at least 0.63 full; clothing misread as skin came out wide (1.45) and ragged (0.46).
+ */
+export function isHeadShaped(c: Pick<CutoutResult, "width" | "height" | "headFill">): boolean {
+  return c.width / c.height <= 1.1 && c.headFill >= 0.55;
+}
+
+/** Whether a parsed photo shows a face clear enough to cut out. */
+export function hasUsableFace(m: Pick<ReturnType<typeof combineSegmentMasks>, "faceAreaRatio" | "hasEyes" | "hasNoseOrMouth">): boolean {
+  return m.faceAreaRatio >= MIN_FACE_CORE_RATIO && m.hasEyes && m.hasNoseOrMouth;
+}
+
+function maskBounds(mask: Uint8Array, width: number, height: number): { minX: number; minY: number; maxX: number; maxY: number } | null {
   let minX = width, minY = height, maxX = -1, maxY = -1;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -217,7 +231,34 @@ export function computePaddedFaceCrop(mask: Uint8Array, width: number, height: n
       }
     }
   }
-  if (maxX < minX || maxY < minY) return null;
+  return maxX < minX || maxY < minY ? null : { minX, minY, maxX, maxY };
+}
+
+/**
+ * Tighter square crop around a detected face. The face parser squashes its input to a square, so in a tall crop
+ * narrow (smiling) eyes can vanish; a square one keeps them.
+ */
+export function computeSquareFaceCrop(mask: Uint8Array, width: number, height: number): CropBox | null {
+  const b = maskBounds(mask, width, height);
+  if (!b) return null;
+  const fw = b.maxX - b.minX + 1;
+  const fh = b.maxY - b.minY + 1;
+  const side = Math.min(width, height, Math.max(MIN_PHOTO_DIMENSION, Math.round(Math.max(fw, fh) * 1.8)));
+  const cx = (b.minX + b.maxX) / 2;
+  const cy = (b.minY + b.maxY) / 2 - fh * 0.1; // room for the hair crown
+  return {
+    left: Math.max(0, Math.min(width - side, Math.round(cx - side / 2))),
+    top: Math.max(0, Math.min(height - side, Math.round(cy - side / 2))),
+    width: side,
+    height: side,
+  };
+}
+
+/** Computes a generous crop box around a detected face mask for a high-resolution second pass. */
+export function computePaddedFaceCrop(mask: Uint8Array, width: number, height: number): CropBox | null {
+  const b = maskBounds(mask, width, height);
+  if (!b) return null;
+  const { minX, minY, maxX, maxY } = b;
   const fw = maxX - minX + 1;
   const fh = maxY - minY + 1;
   const cx = (minX + maxX) / 2;
@@ -303,7 +344,7 @@ export async function buildPhotoHeadCutout(
   }
 
   const combined = combineSegmentMasks(segments, width, height);
-  if (combined.faceAreaRatio < MIN_FACE_CORE_RATIO || !combined.hasEyes || !combined.hasNoseOrMouth) {
+  if (!hasUsableFace(combined)) {
     throw new Error("no usable human face detected (missing eyes, nose/mouth, or insufficient face area)");
   }
 
@@ -363,6 +404,9 @@ export async function buildPhotoHeadCutout(
     }
   }
 
+  let filled = 0;
+  for (let i = 3; i < croppedRgba.length; i += 4) if (croppedRgba[i]! > 127) filled++;
+
   const anchorY = computeAnchorY(croppedSkin, cropW, cropH);
   const outlined = opts.outline === false ? croppedRgba : applyInkOutline(croppedRgba, cropW, cropH, 2);
 
@@ -383,5 +427,6 @@ export async function buildPhotoHeadCutout(
     anchorY,
     faceAreaRatio: combined.faceAreaRatio,
     textureVariance,
+    headFill: filled / (cropW * cropH),
   };
 }

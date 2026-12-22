@@ -2,25 +2,15 @@ import React, { useEffect, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { continueRender, delayRender, staticFile } from "remotion";
 import * as THREE from "three";
-import { computePhotoHeadLayout, PHOTO_HEAD_INK, PHOTO_HEAD_OUTLINE_PAD } from "../lib/photoHead";
+import { computePhotoHeadLayout, PHOTO_HEAD_INK, PHOTO_HEAD_OUTLINE_PAD, type PhotoHeadPhoto, type PhotoHeadPick } from "../lib/photoHead";
 
 export type PhotoHead2DProps = {
-  /** Staged relative path inside Remotion `publicDir` (e.g. `heads/rizal.png`). */
-  src: string;
-  /** Natural PNG width in pixels. */
-  width: number;
-  /** Natural PNG height in pixels. */
-  height: number;
-  /** Normalized bottom-up chin/neck anchor ratio (0 = bottom edge, 0.5 = mid-height). */
-  anchorY: number;
-  scale?: number;
-  offsetX?: number;
-  offsetY?: number;
-  flipX?: boolean;
+  /** Every photo this character can show (staged paths inside Remotion `publicDir`); all load before the first capture. */
+  photos: ReadonlyMap<PhotoHeadPick["photo"], PhotoHeadPhoto>;
+  /** The photo to show on this frame, and its mirror sign. */
+  pick: PhotoHeadPick;
   /** Show the matching 2D character ink borderline (`OUTLINE_PAD = 0.025`) around the cutout (default true). */
   outline?: boolean;
-  /** Character facing flip (1 or -1). */
-  facingFlip?: number;
 };
 
 const textureCache = new Map<string, THREE.Texture>();
@@ -95,80 +85,64 @@ function buildOutlineTexture(key: string, tex: THREE.Texture, planeW: number, pl
   return out;
 }
 
+const photoUrl = (src: string) => (/^https?:\/\//i.test(src) || src.startsWith("data:") ? src : staticFile(src));
+
 /**
  * Renders a cropped real-life face+hair PNG cutout on the 2D character's head bone at `PHOTO_HEAD_Z`.
- * Always mounts the mesh synchronously and triggers R3F's `advance()` after texture decode so
- * `@remotion/three` + `PostFx` (`useFrame` priority 1) always paints the photo head before capture.
+ * Loads the character's whole photo set under one `delayRender`, so a swap never captures a blank or stale face;
+ * the texture comes straight from the cache for the current pick, and a photo that failed to load shows the main one.
+ * Triggers R3F's `advance()` after decoding so `@remotion/three` + `PostFx` (`useFrame` priority 1) paints before capture.
  */
-export const PhotoHead2D: React.FC<PhotoHead2DProps> = ({
-  src, width, height, anchorY, scale, offsetX, offsetY, flipX, outline = true, facingFlip = 1,
-}) => {
+export const PhotoHead2D: React.FC<PhotoHead2DProps> = ({ photos, pick, outline = true }) => {
   const { advance, invalidate } = useThree();
-  const matRef = useRef<THREE.MeshBasicMaterial | null>(null);
-  const outMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
-  const url = /^https?:\/\//i.test(src) || src.startsWith("data:") ? src : staticFile(src);
-  const [tex, setTex] = useState<THREE.Texture | null>(() => textureCache.get(url) ?? null);
-  const [handle] = useState(() => (textureCache.get(url) ? null : delayRender(`photoHead:${src}`)));
-
-  const img = tex?.image as { width?: number; height?: number } | undefined;
-  const layout = computePhotoHeadLayout({
-    width: img?.width ?? width,
-    height: img?.height ?? height,
-    anchorY,
-    scale,
-    offsetX,
-    offsetY,
-    flipX,
-    facingFlip,
-  });
-
-  const outlineKey = `${url}:${layout.planeW.toFixed(3)}x${layout.planeH.toFixed(3)}`;
-  const outlineTex = outline && tex ? buildOutlineTexture(outlineKey, tex, layout.planeW, layout.planeH) : null;
+  const main = photos.get("main")!;
+  const urls = [...new Set([...photos.values()].map(p => photoUrl(p.src)))].join("\n");
+  const [, setLoads] = useState(0);
+  const [handle] = useState(() =>
+    urls.split("\n").every(u => textureCache.has(u)) ? null : delayRender(`photoHead:${main.src}`));
+  const released = useRef(false);
 
   useEffect(() => {
     let active = true;
-    const paintAndContinue = (loaded: THREE.Texture | null) => {
-      if (loaded && matRef.current) {
-        matRef.current.map = loaded;
-        matRef.current.opacity = 1;
-        matRef.current.needsUpdate = true;
-      }
-      if (loaded && outline && outMatRef.current) {
-        const ot = buildOutlineTexture(outlineKey, loaded, layout.planeW, layout.planeH);
-        if (ot) {
-          outMatRef.current.map = ot;
-          outMatRef.current.opacity = 1;
-          outMatRef.current.needsUpdate = true;
-        }
-      }
-      // Force one render pass in `@remotion/three` manual-advance mode (required with `PostFx`).
+    const release = () => {
+      if (handle === null || released.current) return;
+      released.current = true;
+      continueRender(handle);
+    };
+    const paint = () => {
       invalidate();
       try { advance(performance.now()); } catch { /* ignore */ }
-      if (handle === null) return;
-      requestAnimationFrame(() => {
-        invalidate();
-        try { advance(performance.now()); } catch { /* ignore */ }
-        continueRender(handle);
-      });
     };
-
-    const hit = textureCache.get(url);
-    if (hit) {
-      setTex(hit);
-      paintAndContinue(hit);
-      return;
-    }
-    loadPhotoTexture(url)
-      .then(loaded => {
-        if (!active) return;
-        setTex(loaded);
-        paintAndContinue(loaded);
-      })
-      .catch(() => {
-        paintAndContinue(null);
+    void Promise.allSettled(urls.split("\n").map(loadPhotoTexture)).then(() => {
+      if (!active) return;
+      setLoads(n => n + 1);
+      // Two frames: React commits the new textures, then `@remotion/three` manual-advance mode paints them.
+      requestAnimationFrame(() => {
+        paint();
+        requestAnimationFrame(() => { paint(); release(); });
       });
+    });
     return () => { active = false; };
-  }, [url, handle, advance, invalidate, outline, outlineKey, layout.planeW, layout.planeH]);
+  }, [urls, handle, advance, invalidate]);
+  // Never leave the render waiting on a head that is no longer mounted.
+  useEffect(() => () => {
+    if (handle !== null && !released.current) { released.current = true; continueRender(handle); }
+  }, [handle]);
+
+  const picked = photos.get(pick.photo) ?? main;
+  const photo = textureCache.has(photoUrl(picked.src)) ? picked : main;
+  const url = photoUrl(photo.src);
+  const tex = textureCache.get(url) ?? null;
+  const img = tex?.image as { width?: number; height?: number } | undefined;
+  const layout = computePhotoHeadLayout({
+    ...photo,
+    width: img?.width ?? photo.width,
+    height: img?.height ?? photo.height,
+    facingFlip: pick.facingFlip,
+  });
+  const outlineTex = outline && tex
+    ? buildOutlineTexture(`${url}:${layout.planeW.toFixed(3)}x${layout.planeH.toFixed(3)}`, tex, layout.planeW, layout.planeH)
+    : null;
 
   return (
     <group position={[layout.posX, layout.posY, layout.posZ]} scale={[layout.scaleX, 1, 1]}>
@@ -176,7 +150,7 @@ export const PhotoHead2D: React.FC<PhotoHead2DProps> = ({
         <mesh position={[0, 0, -0.002]} renderOrder={9}>
           <planeGeometry args={[layout.planeW + PHOTO_HEAD_OUTLINE_PAD * 2, layout.planeH + PHOTO_HEAD_OUTLINE_PAD * 2]} />
           <meshBasicMaterial
-            ref={outMatRef}
+            key={outlineTex?.uuid ?? "none"}
             map={outlineTex ?? undefined}
             transparent
             opacity={outlineTex ? 1 : 0}
@@ -190,7 +164,7 @@ export const PhotoHead2D: React.FC<PhotoHead2DProps> = ({
       <mesh renderOrder={10}>
         <planeGeometry args={[layout.planeW, layout.planeH]} />
         <meshBasicMaterial
-          ref={matRef}
+          key={tex?.uuid ?? "none"}
           map={tex ?? undefined}
           transparent
           opacity={tex ? 1 : 0}

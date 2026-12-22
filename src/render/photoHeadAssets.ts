@@ -1,8 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import type { RenderPlan } from "./types.js";
-
-export type PhotoHeadMeta = { width: number; height: number; anchorY: number };
+import { PHOTO_HEAD_VARIANTS } from "../script/photoHeadVariants.js";
+import type { PhotoHeadMeta, PhotoHeadPhotoMeta, RenderPlan } from "./types.js";
 
 /** Reads PNG width/height directly from the IHDR header (bytes 16..23) without external decoding. */
 export function readPngSize(filePath: string): { width: number; height: number } | null {
@@ -38,13 +37,13 @@ export function resolvePhotoHeadPath(videoDir: string, raw: string): string | nu
 }
 
 /**
- * Copies every PNG referenced by `character.appearance.photoHead.src` into `<publicDir>/heads/`,
+ * Copies every PNG referenced by `character.appearance.photoHead` (main photo and `variants`) into `<publicDir>/heads/`,
  * hydrates `scene.photoHeadMeta[charId]` from `heads/manifest.json` (or PNG header dimensions),
  * and rewrites `photoHead.src` to the staged `staticFile(...)` relative path.
  */
 export function stagePhotoHeads(plan: RenderPlan, videoDir: string, publicDir: string): void {
   const manifestPath = join(videoDir, "heads", "manifest.json");
-  const manifestByFile = new Map<string, PhotoHeadMeta>();
+  const manifestByFile = new Map<string, PhotoHeadPhotoMeta>();
   if (existsSync(manifestPath)) {
     try {
       const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as {
@@ -62,44 +61,50 @@ export function stagePhotoHeads(plan: RenderPlan, videoDir: string, publicDir: s
     } catch { /* ignore malformed manifest; fall back to PNG header */ }
   }
 
-  const stagedMap = new Map<string, { rel: string; meta: PhotoHeadMeta }>();
+  const stagedMap = new Map<string, { rel: string; meta: PhotoHeadPhotoMeta }>();
+  const stage = (photo: { src: string; anchorY?: number }): { rel: string; meta: PhotoHeadPhotoMeta } | null => {
+    const srcKey = photo.src.trim().replace(/\\/g, "/");
+    let entry = stagedMap.get(srcKey);
+    if (!entry) {
+      const abs = resolvePhotoHeadPath(videoDir, srcKey);
+      if (!abs) return null;
+      const safeName = basename(abs).replace(/[^a-zA-Z0-9._-]/g, "_");
+      const rel = `heads/${safeName}`;
+      mkdirSync(join(publicDir, "heads"), { recursive: true });
+      copyFileSync(abs, join(publicDir, rel));
+      const fromManifest = manifestByFile.get(srcKey);
+      const size = fromManifest ?? readPngSize(abs) ?? { width: 256, height: 256 };
+      entry = { rel, meta: { width: size.width, height: size.height, anchorY: fromManifest?.anchorY ?? 0.08 } };
+      stagedMap.set(srcKey, entry);
+    }
+    return { rel: entry.rel, meta: { ...entry.meta, ...(typeof photo.anchorY === "number" ? { anchorY: photo.anchorY } : {}) } };
+  };
+
   for (const scene of plan.scenes) {
     let sceneMeta: Record<string, PhotoHeadMeta> | undefined;
     for (const ch of scene.characters ?? []) {
       const ph = ch.appearance?.photoHead;
       if (!ph?.src) continue;
-      const srcKey = ph.src.trim().replace(/\\/g, "/");
-      let entry = stagedMap.get(srcKey);
-      if (!entry) {
-        const abs = resolvePhotoHeadPath(videoDir, srcKey);
-        if (!abs) continue;
-        const safeName = basename(abs).replace(/[^a-zA-Z0-9._-]/g, "_");
-        const rel = `heads/${safeName}`;
-        mkdirSync(join(publicDir, "heads"), { recursive: true });
-        copyFileSync(abs, join(publicDir, rel));
-        const fromManifest = manifestByFile.get(srcKey);
-        const size = fromManifest ?? readPngSize(abs) ?? { width: 256, height: 256 };
-        const meta: PhotoHeadMeta = {
-          width: size.width,
-          height: size.height,
-          anchorY: typeof ph.anchorY === "number" ? ph.anchorY : (fromManifest?.anchorY ?? 0.08),
-        };
-        entry = { rel, meta };
-        stagedMap.set(srcKey, entry);
+      const main = stage(ph);
+      if (!main) continue;
+      const variants: NonNullable<typeof ph.variants> = {};
+      const variantMeta: NonNullable<PhotoHeadMeta["variants"]> = {};
+      for (const name of PHOTO_HEAD_VARIANTS) {
+        const photo = ph.variants?.[name];
+        const staged = photo && stage(photo);
+        if (!photo || !staged) continue; // unresolvable variant: the main photo is shown instead
+        variants[name] = { ...photo, src: staged.rel };
+        variantMeta[name] = staged.meta;
       }
+      const hasVariants = Object.keys(variants).length > 0;
+      const { variants: _authored, ...mainPhoto } = ph;
       ch.appearance = {
         ...ch.appearance,
-        photoHead: {
-          ...ph,
-          src: entry.rel,
-        },
+        photoHead: { ...mainPhoto, src: main.rel, ...(hasVariants ? { variants } : {}) },
       };
       if (ch.id) {
         if (!sceneMeta) sceneMeta = {};
-        sceneMeta[ch.id] = {
-          ...entry.meta,
-          ...(typeof ph.anchorY === "number" ? { anchorY: ph.anchorY } : {}),
-        };
+        sceneMeta[ch.id] = { ...main.meta, ...(hasVariants ? { variants: variantMeta } : {}) };
       }
     }
     if (sceneMeta) scene.photoHeadMeta = sceneMeta;

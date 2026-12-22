@@ -225,3 +225,47 @@ test("photo-mode rejects non-photographic Commons files and writes refs/manifest
   expect(paintedEntry.status).toBe("failed");
   expect(paintedEntry.error).toMatch(/non-photograph/i);
 });
+
+test("reaction variants are linked to their person and never fail the step", async () => {
+  const dir = video(`# Research\n\n## Reference images\n- jane_doe_shocked: https://example.org/main.jpg\n- jane_doe: https://example.org/main.jpg\n- jane_doe_happy: https://example.org/happy.jpg\n- jane_doe_serious: https://example.org/broken.jpg\n- jane_doe_left: none (no side photo)\n- jane_doe_young: https://example.org/young.jpg\n- john_left: https://example.org/john.jpg\n`);
+  const out: string[] = [];
+  const code = await main([dir], {
+    log: s => out.push(s),
+    err: s => out.push(s),
+    fetchJson: async () => ({}),
+    fetchImage: async u => {
+      if (u.includes("broken")) throw new Error("HTTP 404");
+      return { contentType: "image/jpeg", bytes: Buffer.from("IMG") };
+    },
+  });
+  expect(code).toBe(0);
+  const entries: Array<{ id: string; person?: string; variant?: string; status: string; error?: string }> =
+    JSON.parse(readFileSync(join(dir, "refs", "manifest.json"), "utf8")).entries;
+  const by = (id: string) => entries.find(e => e.id === id)!;
+  expect(by("jane_doe_happy")).toMatchObject({ person: "jane_doe", variant: "happy", status: "ok" });
+  expect(by("jane_doe_serious")).toMatchObject({ variant: "serious", status: "failed" });
+  expect(by("jane_doe_left")).toMatchObject({ variant: "left", status: "none" });
+  expect(by("jane_doe_shocked").error).toMatch(/duplicate/);
+  expect(by("jane_doe").status).toBe("ok");
+  for (const id of ["jane_doe", "jane_doe_young", "john_left"]) expect(by(id).variant).toBeUndefined();
+});
+
+test("photo-mode judges the subject of a Commons photo, not what stands beside the person", () => {
+  const check = (file: string, ...categories: string[]) => () => assertCommonsRealPhoto(file, { mime: "image/jpeg", categories });
+  for (const ok of [
+    "Politicians with the national flag of the United States in background",
+    "Flags of the Philippines in the background",
+    "People holding flags",
+    "Barack Obama at the Washington Monument",
+    "Men in front of statues",
+    "Flag officers of the United States Navy",
+    "Disaster relief in the Philippines",
+  ]) expect(check("Person_2020.jpg", ok), ok).not.toThrow();
+  expect(check("Jane_Doe_with_flag.jpg")).not.toThrow();
+  for (const bad of [
+    "Flags of the Philippines", "Statues of Jose Rizal", "Statues in Manila with flags", "Busts at the Louvre",
+    "Jose Rizal on stamps", "Banknotes of the Philippines", "Paintings of men with flags", "Portraits with oil on canvas",
+    "Drawings in background", "AI-generated images",
+  ]) expect(check("Person_2020.jpg", bad), bad).toThrow(/non-photograph/i);
+  expect(check("Statue_of_Jane_Doe.jpg")).toThrow(/statue/i);
+});

@@ -7,7 +7,9 @@ import { moodFor, rimLight } from "../lib/lighting";
 import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
 import { PhotoHead2D } from "./PhotoHead2D";
-import { PHOTO_HEAD_HEADWEAR_Z, PHOTO_HEAD_NECK_H, PHOTO_HEAD_NECK_POS_Y, PHOTO_HEAD_NECK_W, PHOTO_HEAD_NECK_W_FEMININE } from "../lib/photoHead";
+import type { PhotoHeadMeta } from "../../src/render/types.js";
+import type { PhotoHeadVariant } from "../../src/script/photoHeadVariants.js";
+import { PHOTO_HEAD_HEADWEAR_Z, PHOTO_HEAD_NECK_H, PHOTO_HEAD_NECK_POS_Y, PHOTO_HEAD_NECK_W, PHOTO_HEAD_NECK_W_FEMININE, photoHeadPhotos, pickPhotoHead } from "../lib/photoHead";
 import { useDocTextures } from "./Document3D";
 import type { DocLook } from "../lib/docTexture";
 import { DOC_ASPECT } from "../lib/docReveal";
@@ -2257,7 +2259,7 @@ export type Character2D3DProps = {
   /** Loose clothes and long hair: strength (style bible acting.cloth_sway) and whether the scene is out of the wind. */
   cloth?: { strength: number; indoors: boolean };
   /** Natural dimensions and chin/neck anchor ratio for `appearance.photoHead`. */
-  photoHeadMeta?: { width: number; height: number; anchorY: number };
+  photoHeadMeta?: PhotoHeadMeta;
 };
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
@@ -2287,6 +2289,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const tSec = isDead ? 0 : frame / Math.max(1, fps);
   const keyId = actorId ?? spec.id ?? spec.role;
   const ap = spec.appearance;
+  const photoHeads = ap?.photoHead ? photoHeadPhotos(ap.photoHead, photoHeadMeta) : null;
+  const photoHeadVariants = new Set<PhotoHeadVariant>(photoHeads ? [...photoHeads.keys()].filter(k => k !== "main") : []);
   const rigRef = useRef<THREE.Group>(null);
   // Runs after every commit so parts that mount mid-scene are repainted too.
   useLayoutEffect(() => {
@@ -3302,19 +3306,19 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           {/* Head (z = +0.048) */}
           <group position={[headShift + pose.headShakeX + pose.headDx, 1.1 + pose.headDy + breathLift, 0.048]} rotation={[0, 0, pose.headTiltZ + pose.lineOfAction * 0.35]} scale={[body.headScale * pose.headPopScale, (body.headScale / body.height) * pose.headPopScale, 1]}>
             <StoryHeadProps2D state={state} />
-            {ap?.photoHead && !hp.isBack ? (
+            {ap?.photoHead && photoHeads && !hp.isBack ? (
               <group>
                 <PhotoHead2D
-                  src={ap.photoHead.src}
-                  width={photoHeadMeta?.width ?? 256}
-                  height={photoHeadMeta?.height ?? 256}
-                  anchorY={ap.photoHead.anchorY ?? photoHeadMeta?.anchorY ?? 0.08}
-                  scale={ap.photoHead.scale}
-                  offsetX={ap.photoHead.offsetX}
-                  offsetY={ap.photoHead.offsetY}
-                  flipX={ap.photoHead.flipX}
+                  photos={photoHeads}
+                  pick={pickPhotoHead({
+                    available: photoHeadVariants,
+                    expression: state.expression,
+                    prevExpression: state.prevExpression,
+                    expressionHeadBlend: state.expressionHeadBlend,
+                    turned: hp.isSide || hp.isThreeQuarter,
+                    flip,
+                  })}
                   outline={ap.photoHead.outline}
-                  facingFlip={flip}
                 />
                 {ap.headwear && ap.headwear.style !== "none" && (
                   <group position={[0, 0.42, PHOTO_HEAD_HEADWEAR_Z]} scale={[flip, 1, 1]}>

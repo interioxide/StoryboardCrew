@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
 import { CTA_KINDS, ON_SCREEN_KINDS } from "./markup.js";
+import { PHOTO_HEAD_VARIANTS } from "./photoHeadVariants.js";
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a hex color like #1D1D1F");
 
@@ -217,7 +218,7 @@ export const CharacterTattooSchema = z.object({
  * historical, modern, or futuristic era/culture can be illustrated via JSON alone.
  */
 /** Optional real-life photo-head cutout attached to a 2D character's head bone (opt-in documentary collage style). */
-export const PhotoHeadSchema = z.object({
+const PhotoHeadPlacementShape = {
   /** Local PNG path relative to the video folder (e.g. `heads/jose_rizal.png`) or shared `assets/images/...`. */
   src: z.string().trim().min(1),
   /** Uniform scale multiplier relative to the default rig head height. */
@@ -228,10 +229,16 @@ export const PhotoHeadSchema = z.object({
   offsetY: z.number().min(-0.4).max(0.4).optional(),
   /** Flip the photo horizontally relative to character facing. */
   flipX: z.boolean().optional(),
-  /** Draw a dark cutout outline (baked during cut-heads by default). */
-  outline: z.boolean().optional(),
   /** Override normalized bottom-up chin/neck anchor ratio (0 = bottom edge, 0.5 = mid-height). */
   anchorY: z.number().min(0).max(0.5).optional(),
+};
+
+export const PhotoHeadSchema = z.object({
+  ...PhotoHeadPlacementShape,
+  /** Draw a dark cutout outline (baked during cut-heads by default). */
+  outline: z.boolean().optional(),
+  /** Other real photos of the same person, shown for matching expressions and views (each with its own placement). */
+  variants: z.partialRecord(z.enum(PHOTO_HEAD_VARIANTS), z.object(PhotoHeadPlacementShape)).optional(),
 });
 export type PhotoHeadSpec = z.infer<typeof PhotoHeadSchema>;
 

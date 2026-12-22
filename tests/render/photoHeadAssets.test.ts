@@ -75,3 +75,37 @@ test("stagePhotoHeads copies PNGs into publicDir/heads and hydrates scene.photoH
   expect(plan.scenes[0]!.characters[0]!.appearance?.photoHead?.src).toBe("heads/rizal.png");
   expect(plan.scenes[0]!.photoHeadMeta?.rizal).toEqual({ width: 200, height: 260, anchorY: 0.12 });
 });
+
+test("photoHead.variants: schema accepts known names only", () => {
+  const parse = (variants: unknown) => CharacterAppearanceSchema.safeParse({ photoHead: { src: "heads/a.png", variants } });
+  expect(parse({ happy: { src: "heads/a_happy.png", scale: 1.1 }, left: { src: "heads/a_left.png" } }).success).toBe(true);
+  expect(parse({ crying: { src: "heads/a_crying.png" } }).success).toBe(false);
+  expect(parse({ happy: {} }).success).toBe(false);
+});
+
+test("photoHeadErrors names the bad variant", () => {
+  const errs = photoHeadErrors([{ id: "s1", characters: [{ id: "jane", appearance: { photoHead: { src: "heads/a.png", variants: {
+    happy: { src: "https://example.com/x.png" }, serious: { src: "heads/x.jpg" }, shocked: { src: "heads/gone.png" },
+    left: { src: "assets/images/free.png" }, right: { src: "heads/a.png" },
+  } } } }] }], { videoDir: "v", exists: p => p === "v/heads/a.png" || p === "assets/images/free.png", licensedPaths: new Set() });
+  expect(errs).toHaveLength(4);
+  for (const name of ["happy", "serious", "shocked", "left"]) {
+    expect(errs.some(e => e.includes("s1") && e.includes("jane") && e.includes(`variants.${name}`)), name).toBe(true);
+  }
+});
+
+test("stagePhotoHeads stages variants with their own metadata and drops unresolvable ones", async () => {
+  const videoDir = mkdtempSync(join(tmpdir(), "ph-var-"));
+  const pubDir = mkdtempSync(join(tmpdir(), "ph-var-pub-"));
+  mkdirSync(join(videoDir, "heads"), { recursive: true });
+  for (const [f, w] of [["a", 20], ["a_happy", 30]] as const) {
+    await sharp({ create: { width: w, height: 40, channels: 4, background: "#888888" } }).png().toFile(join(videoDir, "heads", `${f}.png`));
+  }
+  const plan = { scenes: [{ characters: [{ id: "jane", appearance: { photoHead: { src: "heads/a.png", variants: {
+    happy: { src: "heads/a_happy.png", anchorY: 0.2 }, left: { src: "heads/gone.png" },
+  } } } }] }] } as unknown as Parameters<typeof stagePhotoHeads>[0];
+  stagePhotoHeads(plan, videoDir, pubDir);
+  expect(existsSync(join(pubDir, "heads", "a_happy.png"))).toBe(true);
+  expect(plan.scenes[0]!.characters[0]!.appearance!.photoHead!.variants).toEqual({ happy: { src: "heads/a_happy.png", anchorY: 0.2 } });
+  expect(plan.scenes[0]!.photoHeadMeta!.jane).toEqual({ width: 20, height: 40, anchorY: 0.08, variants: { happy: { width: 30, height: 40, anchorY: 0.2 } } });
+});

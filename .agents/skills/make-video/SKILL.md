@@ -121,10 +121,12 @@ Then run `npm run -s fetch-refs -- videos/<channel>/<slug>`. It downloads the re
 - **Exit 0:** go on.
 - **Exit 1:** send the failed lines to the **researcher** once ("Replace these reference links in research.md: <lines>") and run `fetch-refs` again.
 - **Still failing:** tell the owner which person has no photo, and go on.
+- **`skipped variant` lines:** optional reaction photos (`<id>_happy` and so on). They never cause exit 1; don't send them back to the researcher.
 
 If `brief.md` has `PhotoHeads: on`, immediately run `npm run -s cut-heads -- videos/<channel>/<slug>` to crop each verified real photo into a transparent face-and-hair silhouette PNG in `videos/<channel>/<slug>/heads/` (`heads/manifest.json`).
 - **Exit 0:** go on.
 - **Exit 1:** send the failed characters to the **researcher** once to swap for a clearer front/3/4 real photograph (or mark `none` so that character falls back to an illustrated 2D head), re-run `fetch-refs` and `cut-heads`.
+- **`skipped variant` lines:** go on; the main photo is used instead.
 - **Still failing:** report which characters will fall back to illustrated 2D heads, and go on.
 
 ## 2. Script & Independent Script Audit
@@ -150,10 +152,11 @@ After approval, the narration is frozen.
 
 ## 4. Art Direction & Three.js Storyboarding
 - **4a. Art Direction & Character Sheets:** Run the **art-director** role (`.claude/agents/art-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Read videos/<channel>/<slug>/script.md, videos/<channel>/<slug>/research.md (or story.md in fiction mode), and channels/<id>/channel.json. Lock the 3D environment palette, lighting arc, and 2D character design specs in videos/<channel>/<slug>/style-bible.md."
+  - When it is done, run `npm run -s style-toc -- videos/<channel>/<slug>` to add the linked table of contents to the top of `style-bible.md`.
 - **4b. Storyboard, 3D Sets & 2D Character Choreography:** Run the **scene-director** role (`.claude/agents/scene-director.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). script.md is approved and style-bible.md is ready. Write videos/<channel>/<slug>/script.json (include \"mode\": \"fiction\" and omit body sources when brief.md has Mode: fiction). Then format and validate it yourself, and fix what validate reports."
 - **4c. Historical Audit & Automatic Re-Illustration Loop (Documentary only — skip when `brief.md` has `Mode: fiction`):** Run the **visual-auditor** role (`.claude/agents/visual-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit everything the viewer sees in videos/<channel>/<slug>/script.json and style-bible.md against research.md and sources you open, and write videos/<channel>/<slug>/visual-audit.md."
   - If `visual-audit.md` has `Status: FIX` **or** any fixable `LIMITATION` item (items resolvable via `characters[].appearance`, `flagSpec`, `ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, `setPieces`, or `vfx`), **automatically** run the **art-director** role in **Re-Illustration Mode** (no owner approval needed): "Slug: <slug>. Channel: <id> (channels/<id>/). Re-Illustration Mode: read videos/<channel>/<slug>/visual-audit.md, research.md, style-bible.md, and script.json. Dynamically re-illustrate every WRONG and fixable LIMITATION item by patching `style-bible.md` and the visual fields of `script.json` (`characters[].appearance`, `palette`, `flagSpec`, `ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, `setPieces`, `lighting`, `dressing`, `practicals`, `vfx`) without modifying narration, shots, camera, choreography, sources, or metadata."
-  - Run `npm run -s validate -- videos/<channel>/<slug>/script.json` (ignore the `metadata` line until step 6; send any other error to the role that owns it), then re-run **visual-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
+  - Run `npm run -s style-toc -- videos/<channel>/<slug>` to refresh the table of contents, and `npm run -s validate -- videos/<channel>/<slug>/script.json` (ignore the `metadata` line until step 6; send any other error to the role that owns it), then re-run **visual-auditor**. Repeat up to **2** automatic rounds. If `WRONG` items still remain after 2 rounds, show the remaining `WRONG` items to the owner and go on.
   - Show the owner any `## Narration / research issues` it lists. The narration stays frozen unless the owner asks to change it (then set `script.md` back to `Status: draft` and return to step 3).
 
 ## 5. Contact-Sheet Visual Review

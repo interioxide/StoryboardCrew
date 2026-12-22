@@ -44,6 +44,7 @@ import { DEFAULT_RENDER_STYLE, RenderStyleProvider, type RenderStyleConfig } fro
 import { READ_DISTANCE, type DocRevealConfig } from "../lib/docReveal";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { LAYOUT } from "../theme";
+import type { PhotoHeadMeta } from "../../src/render/types.js";
 
 /** Applies a target opacity to every mesh in a subtree, restoring original flags once solid. */
 const OpacityLayer: React.FC<{ opacity: number; offset?: [number, number, number]; children: React.ReactNode }> = ({ opacity, offset = [0, 0, 0], children }) => {
@@ -183,7 +184,7 @@ export type Scene3DProps = {
   /** How strongly loose clothes and long hair sway (style bible acting.cloth_sway). */
   clothSway?: number;
   /** Natural dimensions and chin/neck anchor ratio for characters with `appearance.photoHead`, keyed by character id. */
-  photoHeadMeta?: Record<string, { width: number; height: number; anchorY: number }>;
+  photoHeadMeta?: Record<string, PhotoHeadMeta>;
 };
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */

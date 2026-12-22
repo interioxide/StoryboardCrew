@@ -6,6 +6,8 @@ import {
   combineSegmentMasks,
   computeAnchorY,
   computePaddedFaceCrop,
+  computeSquareFaceCrop,
+  isHeadShaped,
   keepLargestComponent,
   type SegmentMask,
 } from "../../src/assets/photoHeadCrop.js";
@@ -82,6 +84,26 @@ describe("photoHeadCrop helpers", () => {
     expect(box!.width).toBeGreaterThanOrEqual(200);
     expect(box!.left).toBeGreaterThanOrEqual(0);
     expect(box!.top).toBeGreaterThanOrEqual(0);
+  });
+
+  test("computeSquareFaceCrop is square, holds the face and stays inside the photo", () => {
+    for (const [cx, cy] of [[200, 180], [20, 20], [380, 590]] as const) {
+      const box = computeSquareFaceCrop(makeCircleMask(400, 600, cx, cy, 70), 400, 600)!;
+      expect(box.width).toBe(box.height);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.left + box.width).toBeLessThanOrEqual(400);
+      expect(box.top + box.height).toBeLessThanOrEqual(600);
+      expect(cx).toBeGreaterThanOrEqual(box.left);
+      expect(cx).toBeLessThanOrEqual(box.left + box.width);
+    }
+    expect(computeSquareFaceCrop(new Uint8Array(100), 10, 10)).toBeNull();
+  });
+
+  test("isHeadShaped accepts real head proportions and rejects wide or ragged scraps", () => {
+    expect(isHeadShaped({ width: 311, height: 399, headFill: 0.67 })).toBe(true);
+    expect(isHeadShaped({ width: 145, height: 100, headFill: 0.7 })).toBe(false);
+    expect(isHeadShaped({ width: 80, height: 100, headFill: 0.46 })).toBe(false);
   });
 
   test("buildPhotoHeadCutout produces tightly cropped transparent RGBA PNG with anchorY", async () => {

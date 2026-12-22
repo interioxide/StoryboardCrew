@@ -1,12 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parsePhotoVariantId, type PhotoHeadVariant } from "../script/photoHeadVariants.js";
 
 /**
  * `npm run fetch-refs -- videos/<channel>/<slug>`: downloads the reference photos listed in research.md
  * (`## Reference images`) into `refs/<id>.<ext>`, so the art-director, illustrator and scene-reviewer can look at
  * the real people they draw instead of describing them from memory. Research-time only (never at render time).
- * The photos are for reference: they are never traced, embedded in a video or committed.
+ * `<id>_<variant>` entries are extra photos of `<id>` for photo-head reactions: a missing one is reported, never fatal.
+ * The photos are for reference (or cropped by cut-heads when `PhotoHeads: on`): never traced or committed.
  */
 
 export type RefEntry = { id: string; url: string | null };
@@ -28,6 +30,9 @@ const IMAGE_PATH = /\.(jpe?g|png|webp|gif)$/i;
 export type SourceTier = "open-license" | "archive" | "institutional" | "direct";
 export type RefManifestEntry = {
   id: string;
+  /** Set on reaction variants: the main photo's id and which variant this is. */
+  person?: string;
+  variant?: PhotoHeadVariant;
   status: "ok" | "none" | "failed";
   file?: string;
   sourceUrl: string | null;
@@ -113,7 +118,20 @@ export function classifySourceTier(link: string): SourceTier {
   return "direct";
 }
 
-const NON_PHOTO_RE = /\b(paintings?|oil\s+on\s+canvas|oil\s+paintings?|drawings?|sketches?|illustrations?|engravings?|etchings?|lithographs?|woodcuts?|caricatures?|cartoons?|sculptures?|busts?|statues?|monuments?|reliefs?|ai[- ]generated|midjourney|stable\s+diffusion|dall[-·]?e|vector\s+graphics?|svg|coat\s+of\s+arms|emblems?|flags?|maps?|coins?|stamps?|banknotes?)\b/i;
+/** How the picture was made: never a photograph, wherever the word appears. */
+const NON_PHOTO_MEDIUM_RE = /\b(paintings?|oil\s+on\s+canvas|oil\s+paintings?|drawings?|sketches?|illustrations?|engravings?|etchings?|lithographs?|woodcuts?|caricatures?|cartoons?|ai[- ]generated|midjourney|stable\s+diffusion|dall[-·]?e|vector\s+graphics?|svg)\b/i;
+/** Things that are not the person when they are the subject, but often just stand beside someone in a real photo. */
+const NON_PHOTO_SUBJECT_RE = /\b(sculptures?|busts?|statues?|monuments?|bas[- ]reliefs?|reliefs|coat\s+of\s+arms|emblems?|flags?(?!\s+(?:officers?|day|bearers?|ceremon))|maps?|coins?|stamps?|banknotes?)\b/i;
+/** Where a title or category stops naming its subject and starts naming the surroundings. */
+const SURROUNDINGS_RE = /\b(?:with|holding|waving|carrying|in\s+front\s+of|next\s+to|beside|near|at)\b.*$/i;
+
+/** The word showing a Commons title or category is not a photo of a person ("Flags of X"), or null ("Politicians with flags"). */
+function nonPhotoWord(label: string): string | null {
+  const medium = NON_PHOTO_MEDIUM_RE.exec(label);
+  if (medium) return medium[0];
+  if (/\bin\s+(?:the\s+)?background\b/i.test(label)) return null;
+  return NON_PHOTO_SUBJECT_RE.exec(label.replace(SURROUNDINGS_RE, ""))?.[0] ?? null;
+}
 
 function stripHtml(s: string | undefined): string | undefined {
   if (!s) return undefined;
@@ -175,10 +193,9 @@ export function assertCommonsRealPhoto(fileName: string, meta: CommonsMeta): voi
   if (meta.mime && !PHOTO_EXT[meta.mime]) {
     throw new Error(`rejected non-photo MIME (${meta.mime}) for ${fileName}`);
   }
-  const blob = [fileName.replace(/[_-]+/g, " "), ...meta.categories].join(" | ");
-  const hit = NON_PHOTO_RE.exec(blob);
+  const hit = [fileName.replace(/[_-]+/g, " "), ...meta.categories].map(nonPhotoWord).find(Boolean);
   if (hit) {
-    throw new Error(`rejected non-photograph (${hit[0]}) for ${fileName}; provide a real photograph or mark none`);
+    throw new Error(`rejected non-photograph (${hit}) for ${fileName}; provide a real photograph or mark none`);
   }
 }
 
@@ -372,19 +389,37 @@ export async function main(argv: string[], deps: FetchRefsDeps): Promise<number>
   const index = ["# Reference photos", "", "For likeness only (or cropped photo-head cutouts when PhotoHeads: on). Never commit them.", ""];
   const manifest: RefManifestEntry[] = [];
   let failed = 0;
+  const listedIds = new Set(entries.map(e => e.id));
+  const variantOf = new Map(entries.map(e => [e.id, parsePhotoVariantId(e.id, listedIds)]));
+  // Main photos claim their URL first, so a variant repeating it is the duplicate whatever the listing order.
+  const usedUrls = new Set(entries.filter(e => e.url && !variantOf.get(e.id)).map(e => `${e.id} ${e.url}`));
   for (const e of entries) {
+    const v = variantOf.get(e.id) ?? null;
     if (!e.url) {
-      index.push(`- ${e.id}: no reference image (research.md says none: draw from the period sources in ## Visual cues)`);
-      manifest.push({ id: e.id, status: "none", sourceUrl: null });
+      index.push(v
+        ? `- ${e.id}: no ${v.variant} photo (the main photo of ${v.person} is used)`
+        : `- ${e.id}: no reference image (research.md says none: draw from the period sources in ## Visual cues)`);
+      manifest.push({ id: e.id, ...v, status: "none", sourceUrl: null });
       deps.log(`${e.id}: none listed`);
       continue;
     }
     const tier = classifySourceTier(e.url);
+    if (v) {
+      const key = `${v.person} ${e.url}`;
+      if (usedUrls.has(key)) {
+        const msg = `duplicate: same link as another photo of ${v.person}`;
+        index.push(`- ${e.id}: skipped (${msg})`);
+        manifest.push({ id: e.id, ...v, status: "failed", sourceUrl: e.url, sourceTier: tier, error: msg });
+        deps.log(`${e.id}: skipped variant (${msg})`);
+        continue;
+      }
+      usedUrls.add(key);
+    }
     const existing = Object.values(allowedExt).map(x => join(refsDir, `${e.id}.${x}`)).find(p => existsSync(p));
     if (existing && !force) {
       const file = `refs/${existing.split("/").pop()}`;
       index.push(`- ${e.id}: ${file} (from ${e.url})`);
-      manifest.push({ id: e.id, status: "ok", file, sourceUrl: e.url, sourceTier: tier });
+      manifest.push({ id: e.id, ...v, status: "ok", file, sourceUrl: e.url, sourceTier: tier });
       deps.log(`${e.id}: already saved (${existing})`);
       continue;
     }
@@ -419,6 +454,7 @@ export async function main(argv: string[], deps: FetchRefsDeps): Promise<number>
       index.push(`- ${e.id}: ${file} (from ${e.url}${license ? ` · ${license}` : ""})`);
       manifest.push({
         id: e.id,
+        ...v,
         status: "ok",
         file,
         sourceUrl: e.url,
@@ -430,8 +466,14 @@ export async function main(argv: string[], deps: FetchRefsDeps): Promise<number>
       });
       deps.log(`${e.id}: saved ${out}`);
     } catch (err) {
-      failed++;
       const msg = (err as Error).message;
+      if (v) {
+        index.push(`- ${e.id}: skipped (${msg}); the main photo of ${v.person} is used`);
+        manifest.push({ id: e.id, ...v, status: "failed", sourceUrl: e.url, sourceTier: tier, error: msg });
+        deps.log(`${e.id}: skipped variant (${msg})`);
+        continue;
+      }
+      failed++;
       index.push(`- ${e.id}: FAILED (${msg}); link another photo in research.md and run fetch-refs again`);
       manifest.push({ id: e.id, status: "failed", sourceUrl: e.url, sourceTier: tier, error: msg });
       deps.err(`${e.id}: ${msg}`);

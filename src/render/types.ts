@@ -1,11 +1,17 @@
 import type { PlannedCharacter } from "../script/carryOver.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
+import type { PhotoHeadVariant } from "../script/photoHeadVariants.js";
 import type { PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
 import type { PlannedNumberTickerInput } from "../../remotion/lib/numberTicker.js";
 import type { InfographicTiming } from "../../remotion/lib/infographicTimeline.js";
 
 export type PlannedNumberTicker = PlannedNumberTickerInput;
+
+/** Natural size and chin/neck anchor ratio of one staged photo-head PNG. */
+export type PhotoHeadPhotoMeta = { width: number; height: number; anchorY: number };
+/** The main photo, plus each staged reaction variant. */
+export type PhotoHeadMeta = PhotoHeadPhotoMeta & { variants?: Partial<Record<PhotoHeadVariant, PhotoHeadPhotoMeta>> };
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
@@ -95,7 +101,7 @@ export type ScenePlan = {
   /** Infographic templates: resolved start frame of each element and the exit (scene-local). */
   infographicTiming?: InfographicTiming;
   /** Resolved natural dimensions and chin/neck anchor ratio for characters with `appearance.photoHead`, keyed by character id. */
-  photoHeadMeta?: Record<string, { width: number; height: number; anchorY: number }>;
+  photoHeadMeta?: Record<string, PhotoHeadMeta>;
 };
 
 export type PlanStyle = {

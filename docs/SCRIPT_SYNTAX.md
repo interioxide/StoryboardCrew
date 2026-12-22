@@ -250,6 +250,24 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 
 **Photo-head cutouts (opt-in):** on documentary videos created with `--photo-heads` (`PhotoHeads: on` in `brief.md`), set `appearance.photoHead` to attach a cropped real-life face-and-hair PNG cutout to a real person's head bone: `{ "src": "heads/<id>.png", "scale"?: 0.5..1.8, "offsetX"?: -0.4..0.4, "offsetY"?: -0.4..0.4, "flipX"?: boolean, "outline"?: boolean, "anchorY"?: 0..0.5 }`. Remote URLs and non-PNG files are rejected by `npm run validate`; files under `assets/images/` require a license row in `assets/LICENSES.csv`. Keep `hairStyle` and `facialFeatures.skinTone` set so back views fall back cleanly. Reaction symbols (`exclamation`, `question_mark`, `lightbulb`, etc.) always render as the top overlay above both the photo head and headwear.
 
+**Photo-head reactions (`photoHead.variants`):** add other real photos of the same person and the head switches between them by itself, from the `expression` and `facing` you already write:
+
+```json
+"photoHead": {
+  "src": "heads/jane_doe.png",
+  "variants": {
+    "happy": { "src": "heads/jane_doe_happy.png" },
+    "shocked": { "src": "heads/jane_doe_shocked.png", "scale": 1.05, "offsetY": 0.02 },
+    "left": { "src": "heads/jane_doe_left.png" }
+  }
+}
+```
+
+- Names: `happy`, `serious`, `shocked`, `left`, `right` (the way the face points in the image). `src` is the neutral photo.
+- Each variant takes its own `scale`, `offsetX`, `offsetY`, `flipX` and `anchorY`; nothing is inherited from the main photo. `outline` is shared.
+- Expression comes first, then direction, then the main photo. Which expressions use which photo: `docs/CHARACTER_BIBLE.md`.
+- `npm run validate` checks every variant file like the main one. Repeat `variants` in each scene that shows the person.
+
 **Held instruments, masks, blindfolds, and tattoos:** hold instruments with `appearance.weaponOrProp` (`violin`, `drum`, `lute`, `guitar`, `flute`, `trumpet`, `tambourine`); validation rejects ones faked from `customAccents` ovals and strips. Wear a medical mask with `accessories: [{ "style": "face-mask" }]` and a full-width wrapped blindfold with `accessories: [{ "style": "blindfold" }]`. Use `appearance.tattoos` (`placement`: `"neck" | "left-arm" | "right-arm" | "both-arms" | "chest" | "face" | "back"`, `style`: `"blackwork" | "tribal" | "batok" | "sleeve" | "band" | "minimal"`) for skin tattoos (arm tattoos auto-hide under long sleeves).
 
 ### Worlds (`scene3d.enclosure`)

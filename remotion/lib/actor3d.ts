@@ -660,6 +660,8 @@ export type Actor3dState = {
   headBlend?: number;
   /** Staggered reaction blend for torso/arms (+4 frames behind eyes/brows). */
   bodyBlend?: number;
+  /** `headBlend` of the latest expression change alone: later action beats and partner reactions never rewind it. */
+  expressionHeadBlend?: number;
   /** Which way the character acts while reacting to another one (reactToPartners). */
   partnerDir?: -1 | 1;
   /** Face effect active now (spec.fx, overridden by the latest reaction that sets one). */
@@ -1388,6 +1390,7 @@ function evaluateActor3dCore(
   let gestureStartPct = 0;
   let headBlend = 1;
   let bodyBlend = 1;
+  let expressionHeadBlend = 1;
   let actionT = 1;
   let actionStartPct = 0;
   let prevStartPct = 0;
@@ -1422,6 +1425,7 @@ function evaluateActor3dCore(
 
     for (const r of sortedReactions) {
       if (pct >= r.atPct) {
+        const expressionChanges = Boolean(r.expression && r.expression !== expression);
         if (r.expression && r.expression !== expression) {
           prevExpression = expression;
           expression = r.expression;
@@ -1463,6 +1467,7 @@ function evaluateActor3dCore(
           const gestSpan = Math.min(0.15, 0.24 / sceneDurSec);
           gestureT = clamp01((pct - r.atPct) / Math.max(1e-4, gestSpan));
         }
+        if (expressionChanges) expressionHeadBlend = headBlend;
       }
     }
   }
@@ -1550,7 +1555,7 @@ function evaluateActor3dCore(
     ...(gait < 1 ? { gait } : {}),
     ...(jumpPhase > 0 ? { jumpPhase } : {}),
     ...(jumpCrouch > 0 ? { jumpCrouch } : {}),
-    facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, gesture, prevGesture, gestureT, gestureElapsedSec, headBlend, bodyBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt, mounted: Boolean(spec.mount),
+    facing, expression, prevExpression, expressionBlend, action, prevAction, actionBlend, gesture, prevGesture, gestureT, gestureElapsedSec, headBlend, bodyBlend, expressionHeadBlend, actionT, actionElapsedSec, prevActionElapsedSec, fx, lookAt, mounted: Boolean(spec.mount),
   };
 }
 

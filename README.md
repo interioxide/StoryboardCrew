@@ -46,7 +46,7 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 | `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | angle candidates + sourced facts + structured visual cues, or original story premise, characters, setting & plot arc (`story.md`) |
 | `script.md` | scriptwriter | hook, beats (with sources in documentary mode), outro, measured Checks, `Status: draft/approved` |
 | `script-audit.md` | script-auditor | PASS/FIX on facts, abbreviations and clarity before your approval |
-| `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets |
+| `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets, with a linked table of contents at the top |
 | `visual-audit.md` | visual-auditor | PASS/FIX on wardrobe, props, sets, flags, places and era |
 | `titles.md` | publisher | 3 title + thumbnail options and your `Chosen:` pick |
 | `script.json` | scene-director, art-director, publisher | scenes, 100% modular `scene3d` (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `setPieces`, `vfx`, `crowd`, `docReveal`, `callouts`), modular `characters[].appearance`, `geoMap`, and upload metadata |
@@ -316,7 +316,9 @@ When a video shows a real person (a senator, a scientist, a historical figure), 
 - The scene-director dresses the character (hair, facial hair, eyewear, costume, palette) from that description.
 - The scene-reviewer checks the drawn likeness against the same photo.
 
-People with no authentic image (`none`) are drawn from period sources instead. The photos are only for likeness: they are never traced, put in the video, or committed.
+People with no authentic image (`none`) are drawn from period sources instead. The photos are only for likeness: they are never traced or committed, and they appear in a video only as cropped heads when you choose **Real photo heads**.
+
+**Photo heads that react:** with real photo heads on, a person can have extra real photos beside the main one, listed as `<id>_happy`, `<id>_serious`, `<id>_shocked`, `<id>_left` or `<id>_right`. The head switches photo when the character's expression or direction changes. Anything without its own photo keeps the main one. Faces are never warped, retouched or AI-generated.
 
 ### Tagalog channels
 
@@ -562,8 +564,9 @@ The agents run most of these; you can too.
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
 | `npm run validate -- videos/<channel>/<slug>/script.json` | Full checks against the approved script. Before the publisher adds the upload text, it lists the scene errors plus one `metadata: not written yet` line |
-| `npm run fetch-refs -- videos/<channel>/<slug> [--force] [--photo-mode]` | Downloads the reference photo of each real person listed under `## Reference images` in `research.md` (Wikipedia/Commons/Wikidata, Library of Congress, museums, archives, international `.gov`, public broadcasters, academic & sports sites) into `refs/` and writes `refs/manifest.json`. With `PhotoHeads: on` (or `--photo-mode`), verifies Commons files are real photographs (rejecting paintings, drawings, sculptures, SVGs, and AI art) |
-| `npm run cut-heads -- videos/<channel>/<slug> [--force] [--no-outline]` | Opt-in CPU-only prep step for `PhotoHeads: on` videos: segments each verified real-person photo in `refs/` to a tightly cropped transparent RGBA PNG of the face + hair silhouette in `heads/<id>.png` (`heads/manifest.json`) using local ONNX `Xenova/face-parsing` + `sharp`. Pre-photography / `none` entries stay illustrated 2D heads |
+| `npm run fetch-refs -- videos/<channel>/<slug> [--force] [--photo-mode]` | Downloads the reference photo of each real person listed under `## Reference images` in `research.md` (Wikipedia/Commons/Wikidata, Library of Congress, museums, archives, international `.gov`, public broadcasters, academic & sports sites) into `refs/` and writes `refs/manifest.json`. With `PhotoHeads: on` (or `--photo-mode`), verifies Commons files are real photographs (rejecting paintings, drawings, sculptures, SVGs, and AI art). Extra reaction photos (`<id>_happy`, `_serious`, `_shocked`, `_left`, `_right`) that are missing, duplicate or fail are reported and skipped; only a failed main photo exits 1 |
+| `npm run style-toc -- videos/<channel>/<slug>` | Adds or refreshes the linked table of contents at the top of the video's `style-bible.md`. `/make-video` and `/visual-audit` run it for you; run it yourself after renaming sections by hand |
+| `npm run cut-heads -- videos/<channel>/<slug> [--force] [--no-outline]` | Opt-in CPU-only prep step for `PhotoHeads: on` videos: segments each verified real-person photo in `refs/` to a tightly cropped transparent RGBA PNG of the face + hair silhouette in `heads/<id>.png` (`heads/manifest.json`) using local ONNX `Xenova/face-parsing` + `sharp`. Pre-photography / `none` entries stay illustrated 2D heads. Reaction photos become `heads/<id>_<variant>.png`; one that can't be cropped, or whose main photo is unusable, is skipped without failing |
 | `npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet] [--frames 0.15,0.85] [--out <dir>]` | Audits every scene. `--sheet` also makes the review contact sheet (`render/review/sheet.png`); `--frames` picks which moments to still, `--out` where to save them |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
 | `npm run video -- videos/<channel>/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
