@@ -53,7 +53,7 @@ const SceneView: React.FC<{
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
   const isDedicatedCard = scene.role === "outro" || scene.role === "shoutout";
   // Closing/shoutout cards and infographic templates always draw; in captions-only no other template does.
-  const gate = { template: scene.template, role: scene.role, captionsOnly: Boolean(plan.captionsOnly), cinematic };
+  const gate = { template: scene.template, role: scene.role, captionsOnly: Boolean(plan.captionsOnly), cinematic, hideInfographics: Boolean(plan.hideInfographics) };
   const showTemplate = Boolean(Template) && templateDraws(gate);
   // Avoid double-transforming 3D scenes with 2D CSS zoom/rotate on top of the Three.js camera.
   const cam = scene.camera && !scene.scene3d

@@ -2,6 +2,200 @@
   "version": 1,
   "models": [
     {
+      "id": "battleship",
+      "category": "transport",
+      "tags": [
+        "battleship",
+        "warship",
+        "navy",
+        "military",
+        "ship",
+        "watercraft"
+      ],
+      "targetHeightM": 5.8,
+      "footprint": [
+        3.4,
+        13
+      ],
+      "triCount": 2432,
+      "license": "CC-BY-3.0"
+    },
+    {
+      "id": "bus",
+      "category": "transport",
+      "tags": [
+        "bus",
+        "city-bus",
+        "coach",
+        "public-transport",
+        "transportation",
+        "vehicle",
+        "modern"
+      ],
+      "targetHeightM": 3.2,
+      "footprint": [
+        3.3,
+        10.3
+      ],
+      "triCount": 2226,
+      "license": "CC-BY-3.0",
+      "domain": "land-vehicle"
+    },
+    {
+      "id": "cabin-shed",
+      "category": "architecture",
+      "tags": [
+        "cabin",
+        "shed",
+        "hut",
+        "wood",
+        "rural",
+        "forest",
+        "building"
+      ],
+      "targetHeightM": 3.4,
+      "footprint": [
+        3.6,
+        3.2
+      ],
+      "triCount": 2745,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "cathedral",
+      "category": "building",
+      "tags": [
+        "cathedral",
+        "church",
+        "basilica",
+        "convent",
+        "historic",
+        "architecture"
+      ],
+      "targetHeightM": 9.2,
+      "footprint": [
+        7.36,
+        9.5
+      ],
+      "triCount": 9030,
+      "license": "CC-BY-3.0"
+    },
+    {
+      "id": "cellphone",
+      "category": "tech",
+      "tags": [
+        "cellphone",
+        "phone",
+        "smartphone",
+        "mobile",
+        "electronics",
+        "modern"
+      ],
+      "targetHeightM": 0.012,
+      "footprint": [
+        0.24,
+        0.12
+      ],
+      "triCount": 838,
+      "license": "CC-BY-3.0"
+    },
+    {
+      "id": "church",
+      "category": "building",
+      "tags": [
+        "church",
+        "chapel",
+        "parish",
+        "building",
+        "historic",
+        "religion"
+      ],
+      "targetHeightM": 7.2,
+      "footprint": [
+        3.28,
+        6.12
+      ],
+      "triCount": 1370,
+      "license": "CC-BY-3.0"
+    },
+    {
+      "id": "container-ship",
+      "category": "transport",
+      "tags": [
+        "container",
+        "cargo",
+        "freighter",
+        "ship",
+        "modern",
+        "watercraft"
+      ],
+      "targetHeightM": 5.5,
+      "footprint": [
+        3.6,
+        12.5
+      ],
+      "triCount": 1620,
+      "license": "CC-BY-3.0"
+    },
+    {
+      "id": "cottage-house",
+      "category": "architecture",
+      "tags": [
+        "cottage",
+        "house",
+        "home",
+        "village",
+        "historic",
+        "medieval",
+        "building"
+      ],
+      "targetHeightM": 4.8,
+      "footprint": [
+        5.4,
+        4.8
+      ],
+      "triCount": 2094,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "cruise-ship",
+      "category": "transport",
+      "tags": [
+        "cruise",
+        "ship",
+        "liner",
+        "ocean",
+        "modern",
+        "watercraft"
+      ],
+      "targetHeightM": 6.8,
+      "footprint": [
+        4.2,
+        14
+      ],
+      "triCount": 4758,
+      "license": "CC-BY-3.0"
+    },
+    {
+      "id": "galleon-ship",
+      "category": "transport",
+      "tags": [
+        "ship",
+        "galleon",
+        "warship",
+        "historic",
+        "sailing",
+        "watercraft"
+      ],
+      "targetHeightM": 7.2,
+      "footprint": [
+        3.8,
+        10.5
+      ],
+      "triCount": 20632,
+      "license": "CC0-1.0"
+    },
+    {
       "id": "historic-cannon",
       "category": "history",
       "tags": [
@@ -34,6 +228,26 @@
       "license": "CC0-1.0"
     },
     {
+      "id": "katana",
+      "category": "weapon",
+      "tags": [
+        "katana",
+        "sword",
+        "samurai",
+        "blade",
+        "japanese",
+        "weapon",
+        "historic"
+      ],
+      "targetHeightM": 0.78,
+      "footprint": [
+        0.19,
+        0.79
+      ],
+      "triCount": 1236,
+      "license": "CC-BY-3.0"
+    },
+    {
       "id": "kitchen-fridge",
       "category": "appliance",
       "tags": [
@@ -51,6 +265,24 @@
       "license": "CC0-1.0"
     },
     {
+      "id": "modern-house",
+      "category": "architecture",
+      "tags": [
+        "house",
+        "home",
+        "building",
+        "suburban",
+        "modern"
+      ],
+      "targetHeightM": 5.2,
+      "footprint": [
+        6,
+        5.5
+      ],
+      "triCount": 1272,
+      "license": "CC-BY-3.0"
+    },
+    {
       "id": "modern-laptop",
       "category": "tech",
       "tags": [
@@ -65,6 +297,143 @@
         0.38
       ],
       "triCount": 136,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "modern-rifle",
+      "category": "weapon",
+      "tags": [
+        "rifle",
+        "modern-rifle",
+        "assault-rifle",
+        "firearm",
+        "gun",
+        "weapon",
+        "military",
+        "modern"
+      ],
+      "targetHeightM": 0.33,
+      "footprint": [
+        0.95,
+        0.08
+      ],
+      "triCount": 1930,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "old-rifle",
+      "category": "weapon",
+      "tags": [
+        "rifle",
+        "old-rifle",
+        "bolt-action",
+        "musket",
+        "firearm",
+        "gun",
+        "weapon",
+        "historic"
+      ],
+      "targetHeightM": 0.28,
+      "footprint": [
+        1.18,
+        0.12
+      ],
+      "triCount": 1534,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "pistol",
+      "category": "weapon",
+      "tags": [
+        "pistol",
+        "handgun",
+        "gun",
+        "9mm",
+        "firearm",
+        "weapon",
+        "modern"
+      ],
+      "targetHeightM": 0.18,
+      "footprint": [
+        0.26,
+        0.05
+      ],
+      "triCount": 2992,
+      "license": "CC-BY-3.0"
+    },
+    {
+      "id": "rooster",
+      "category": "prop",
+      "tags": [
+        "rooster",
+        "chicken",
+        "gallo",
+        "bird",
+        "dawn",
+        "animal"
+      ],
+      "targetHeightM": 0.75,
+      "footprint": [
+        0.28,
+        0.7
+      ],
+      "triCount": 1200,
+      "license": "CC-BY-3.0"
+    },
+    {
+      "id": "sail-ship",
+      "category": "transport",
+      "tags": [
+        "ship",
+        "galleon",
+        "sail",
+        "pirate",
+        "historic",
+        "watercraft"
+      ],
+      "targetHeightM": 6.2,
+      "footprint": [
+        3.2,
+        8.8
+      ],
+      "triCount": 3302,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "sedan-car",
+      "category": "transport",
+      "tags": [
+        "car",
+        "sedan",
+        "vehicle",
+        "auto",
+        "modern"
+      ],
+      "targetHeightM": 1.55,
+      "footprint": [
+        1.9,
+        4.4
+      ],
+      "triCount": 2274,
+      "license": "CC0-1.0"
+    },
+    {
+      "id": "sword",
+      "category": "weapon",
+      "tags": [
+        "sword",
+        "blade",
+        "medieval",
+        "knight",
+        "weapon",
+        "historic"
+      ],
+      "targetHeightM": 1.1,
+      "footprint": [
+        0.26,
+        0.06
+      ],
+      "triCount": 872,
       "license": "CC0-1.0"
     },
     {
@@ -103,23 +472,6 @@
       "license": "CC0-1.0"
     },
     {
-      "id": "wooden-chair",
-      "category": "furniture",
-      "tags": [
-        "chair",
-        "dining",
-        "wood",
-        "interior"
-      ],
-      "targetHeightM": 1,
-      "footprint": [
-        0.6,
-        0.6
-      ],
-      "triCount": 2116,
-      "license": "CC0-1.0"
-    },
-    {
       "id": "wooden-boat",
       "category": "transport",
       "tags": [
@@ -139,21 +491,20 @@
       "license": "CC-BY-3.0"
     },
     {
-      "id": "sedan-car",
-      "category": "transport",
+      "id": "wooden-chair",
+      "category": "furniture",
       "tags": [
-        "car",
-        "sedan",
-        "vehicle",
-        "auto",
-        "modern"
+        "chair",
+        "dining",
+        "wood",
+        "interior"
       ],
-      "targetHeightM": 1.55,
+      "targetHeightM": 1,
       "footprint": [
-        1.9,
-        4.4
+        0.6,
+        0.6
       ],
-      "triCount": 2274,
+      "triCount": 2116,
       "license": "CC0-1.0"
     },
     {
@@ -172,279 +523,6 @@
         7.5
       ],
       "triCount": 4486,
-      "license": "CC-BY-3.0"
-    },
-    {
-      "id": "sail-ship",
-      "category": "transport",
-      "tags": [
-        "ship",
-        "galleon",
-        "sail",
-        "pirate",
-        "historic",
-        "watercraft"
-      ],
-      "targetHeightM": 6.2,
-      "footprint": [
-        3.2,
-        8.8
-      ],
-      "triCount": 3302,
-      "license": "CC0-1.0"
-    },
-    {
-      "id": "galleon-ship",
-      "category": "transport",
-      "tags": [
-        "ship",
-        "galleon",
-        "warship",
-        "historic",
-        "sailing",
-        "watercraft"
-      ],
-      "targetHeightM": 7.2,
-      "footprint": [
-        3.8,
-        10.5
-      ],
-      "triCount": 20632,
-      "license": "CC0-1.0"
-    },
-    {
-      "id": "cruise-ship",
-      "category": "transport",
-      "tags": [
-        "cruise",
-        "ship",
-        "liner",
-        "ocean",
-        "modern",
-        "watercraft"
-      ],
-      "targetHeightM": 6.8,
-      "footprint": [
-        4.2,
-        14
-      ],
-      "triCount": 4758,
-      "license": "CC-BY-3.0"
-    },
-    {
-      "id": "container-ship",
-      "category": "transport",
-      "tags": [
-        "container",
-        "cargo",
-        "freighter",
-        "ship",
-        "modern",
-        "watercraft"
-      ],
-      "targetHeightM": 5.5,
-      "footprint": [
-        3.6,
-        12.5
-      ],
-      "triCount": 1620,
-      "license": "CC-BY-3.0"
-    },
-    {
-      "id": "battleship",
-      "category": "transport",
-      "tags": [
-        "battleship",
-        "warship",
-        "navy",
-        "military",
-        "ship",
-        "watercraft"
-      ],
-      "targetHeightM": 5.8,
-      "footprint": [
-        3.4,
-        13
-      ],
-      "triCount": 2432,
-      "license": "CC-BY-3.0"
-    },
-    {
-      "id": "modern-house",
-      "category": "architecture",
-      "tags": [
-        "house",
-        "home",
-        "building",
-        "suburban",
-        "modern"
-      ],
-      "targetHeightM": 5.2,
-      "footprint": [
-        6,
-        5.5
-      ],
-      "triCount": 1272,
-      "license": "CC-BY-3.0"
-    },
-    {
-      "id": "cottage-house",
-      "category": "architecture",
-      "tags": [
-        "cottage",
-        "house",
-        "home",
-        "village",
-        "historic",
-        "medieval",
-        "building"
-      ],
-      "targetHeightM": 4.8,
-      "footprint": [
-        5.4,
-        4.8
-      ],
-      "triCount": 2094,
-      "license": "CC0-1.0"
-    },
-    {
-      "id": "cabin-shed",
-      "category": "architecture",
-      "tags": [
-        "cabin",
-        "shed",
-        "hut",
-        "wood",
-        "rural",
-        "forest",
-        "building"
-      ],
-      "targetHeightM": 3.4,
-      "footprint": [
-        3.6,
-        3.2
-      ],
-      "triCount": 2745,
-      "license": "CC0-1.0"
-    },
-    {
-      "id": "cellphone",
-      "category": "tech",
-      "tags": [
-        "cellphone",
-        "phone",
-        "smartphone",
-        "mobile",
-        "electronics",
-        "modern"
-      ],
-      "targetHeightM": 0.012,
-      "footprint": [
-        0.24,
-        0.12
-      ],
-      "triCount": 838,
-      "license": "CC-BY-3.0"
-    },
-    {
-      "id": "old-rifle",
-      "category": "weapon",
-      "tags": [
-        "rifle",
-        "old-rifle",
-        "bolt-action",
-        "musket",
-        "firearm",
-        "gun",
-        "weapon",
-        "historic"
-      ],
-      "targetHeightM": 0.28,
-      "footprint": [
-        1.18,
-        0.12
-      ],
-      "triCount": 1534,
-      "license": "CC0-1.0"
-    },
-    {
-      "id": "modern-rifle",
-      "category": "weapon",
-      "tags": [
-        "rifle",
-        "modern-rifle",
-        "assault-rifle",
-        "firearm",
-        "gun",
-        "weapon",
-        "military",
-        "modern"
-      ],
-      "targetHeightM": 0.33,
-      "footprint": [
-        0.95,
-        0.08
-      ],
-      "triCount": 1930,
-      "license": "CC0-1.0"
-    },
-    {
-      "id": "pistol",
-      "category": "weapon",
-      "tags": [
-        "pistol",
-        "handgun",
-        "gun",
-        "9mm",
-        "firearm",
-        "weapon",
-        "modern"
-      ],
-      "targetHeightM": 0.18,
-      "footprint": [
-        0.26,
-        0.05
-      ],
-      "triCount": 2992,
-      "license": "CC-BY-3.0"
-    },
-    {
-      "id": "sword",
-      "category": "weapon",
-      "tags": [
-        "sword",
-        "blade",
-        "medieval",
-        "knight",
-        "weapon",
-        "historic"
-      ],
-      "targetHeightM": 1.1,
-      "footprint": [
-        0.26,
-        0.06
-      ],
-      "triCount": 872,
-      "license": "CC0-1.0"
-    },
-    {
-      "id": "katana",
-      "category": "weapon",
-      "tags": [
-        "katana",
-        "sword",
-        "samurai",
-        "blade",
-        "japanese",
-        "weapon",
-        "historic"
-      ],
-      "targetHeightM": 0.78,
-      "footprint": [
-        0.19,
-        0.79
-      ],
-      "triCount": 1236,
       "license": "CC-BY-3.0"
     }
   ]

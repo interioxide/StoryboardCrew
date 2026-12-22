@@ -19,7 +19,7 @@ export const RankingRace: React.FC<TemplateProps> = ({ scene, plan }) => {
   const items = Array.isArray(p.items) ? (p.items as Item[]) : [];
   const unit = typeof p.unit === "string" ? p.unit : undefined;
   return (
-    <InfographicFrame scene={scene} plan={plan} title={str(p.title, "")}>
+    <InfographicFrame scene={scene} plan={plan} title={str(p.title, "")} maxBodyHeight={720}>
       {ctx => {
         const { ig, s, frame, w, h } = ctx;
         const stepFrames = steps.map((_, k) => ctx.at(`step:${k}`));

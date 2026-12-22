@@ -931,30 +931,30 @@ const MountainRange3D: React.FC<{ flora?: string; fogColor?: string; frame?: num
       scale={isOpenSea ? [3.4, 2.3, 2.2] : [1, 1, 1]}
     >
       {/* 1. Far misty atmospheric ridge band */}
-      <mesh geometry={farGeo} position={[0, 0, -25.5]}>
+      <mesh geometry={farGeo} position={[0, 0, -34.5]}>
         <SurfaceMaterial kind={surfaceKind} color="#FFFFFF" vertexColors normalScale={0.45} />
       </mesh>
 
       {/* 2. Mid-valley translucent atmospheric mist ribbon */}
-      <mesh position={[mistDrift, 2.8, -20.5]}>
+      <mesh position={[mistDrift, 2.8, -29.0]}>
         <planeGeometry args={[42, 5.2]} />
         <meshBasicMaterial map={mistTex} transparent opacity={0.48} depthWrite={false} />
       </mesh>
 
       {/* 3. Hero sculpted mountain ridge with slope/elevation vertex shading & rock relief */}
-      <mesh geometry={heroGeo} position={[0, 0, -16.8]} receiveShadow>
+      <mesh geometry={heroGeo} position={[0, 0, -25.5]} receiveShadow>
         <SurfaceMaterial kind={surfaceKind} color="#FFFFFF" vertexColors normalScale={0.78} />
       </mesh>
 
       {/* 4. Low valley mist ribbon separating peaks from foreground foothills */}
-      <mesh position={[-mistDrift * 0.8, 1.85, -13.2]}>
+      <mesh position={[-mistDrift * 0.8, 1.85, -21.2]}>
         <planeGeometry args={[36, 3.6]} />
         <meshBasicMaterial map={mistTex} transparent opacity={0.34} depthWrite={false} />
       </mesh>
 
-      {/* 5. Rolling foothills anchoring the range into the valley (omitted on open sea so ships never collide with close hills) */}
+      {/* 5. Rolling foothills anchoring the range into the valley (kept behind midground buildings so churches/cathedrals never clip into hills) */}
       {!isOpenSea && (
-        <mesh geometry={foothillGeo} position={[0, -0.08, -11.4]} receiveShadow>
+        <mesh geometry={foothillGeo} position={[0, -0.08, -19.0]} receiveShadow>
           <SurfaceMaterial kind={style === "arid" ? "rock" : "foliage"} color="#FFFFFF" vertexColors normalScale={0.5} />
         </mesh>
       )}
@@ -1574,6 +1574,10 @@ export const Environment3D: React.FC<{
   const skyZenith = envPalette?.skyTop ?? (isSpace ? "#030712" : isUnderwater ? (isAbyss ? "#020A17" : "#1CA3C8") : isFluid ? "#0A1E36" : isVessel ? "#3A0A14" : mood.skyZenith);
   const skyHorizon = envPalette?.skyBottom ?? (isSpace ? "#0F172A" : isUnderwater ? (isAbyss ? "#031224" : "#0A4C6E") : isFluid ? "#133B5C" : isVessel ? "#5C1220" : mood.skyHorizon);
   const fogColor = envPalette?.fogColor ?? (isSpace ? "#050A18" : isUnderwater ? (isAbyss ? "#020B18" : "#083C5A") : isFluid ? "#102E4A" : isVessel ? "#4A0D1A" : mood.fog);
+  const weatherMistTex = useMemo(
+    () => (weather === "mist" ? getValleyMistTexture(fogColor) : null),
+    [weather, fogColor],
+  );
 
   const rawGroundKind = groundSpec?.kind ?? (isFluid || isVessel || isSpace || isVehicleInterior ? "none" : isUnderwater ? "seabed" : "cobble");
   // An open sea (`water.layout: "full"`) needs no ground under it: `ground.kind: "none"` still draws the water.
@@ -2387,11 +2391,17 @@ export const Environment3D: React.FC<{
           })}
         </group>
       )}
-      {weather === "mist" && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.18, -4]}>
-          <planeGeometry args={[28, 16]} />
-          <meshBasicMaterial color={fogColor} transparent opacity={0.28} depthWrite={false} />
-        </mesh>
+      {weather === "mist" && weatherMistTex && (
+        <group>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[Math.sin(frame * 0.006) * 0.8, 0.06, -4.5]}>
+            <planeGeometry args={[28, 14]} />
+            <meshBasicMaterial map={weatherMistTex} color={fogColor} transparent opacity={0.2} depthWrite={false} />
+          </mesh>
+          <mesh position={[-Math.sin(frame * 0.005) * 0.9, 0.85, -8]}>
+            <planeGeometry args={[30, 3.2]} />
+            <meshBasicMaterial map={weatherMistTex} color={fogColor} transparent opacity={0.18} depthWrite={false} />
+          </mesh>
+        </group>
       )}
       {(weather === "bubbles" || (isUnderwater && weather !== "none" && weather !== "micro-particles")) && (
         <Bubbles3D frame={frame} dense={weather === "bubbles"} />

@@ -1110,7 +1110,7 @@ export const GeoMapHud: React.FC<{
   const insetW = INSET_BASE_W * insetScale;
   const insetH = INSET_BASE_H * insetScale;
   const insetX = width - insetW - (isWide ? 42 : 28);
-  const insetY = isWide ? 36 : 124;
+  const insetY = isWide ? 36 : 176;
   const insetCenter = INSET_PROJECTION([cam.lon, cam.lat]);
   const insetBoxW = Math.max(12, Math.min(INSET_BASE_W * 0.72, (INSET_BASE_W / cam.zoom) * (isWide ? 1.15 : 0.72)));
   const insetBoxH = Math.max(10, Math.min(INSET_BASE_H * 0.72, (INSET_BASE_H / cam.zoom) * (isWide ? 0.72 : 1.05)));
@@ -1236,8 +1236,10 @@ export const GeoMapHud: React.FC<{
                     key={`in-${f.key}`}
                     d={f.d}
                     fill={hl ? hl.color : theme.land}
-                    stroke="none"
-                    opacity={hl ? 1 : 0.72}
+                    stroke={theme.landStroke}
+                    strokeWidth={hl ? 0.7 : 0.35}
+                    strokeOpacity={hl ? 0.9 : 0.45}
+                    opacity={hl ? 1 : 0.94}
                   />
                 );
               })}

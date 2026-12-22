@@ -1,6 +1,6 @@
 import type { PlanLayout, RenderPlan } from "../src/render/types.js";
-import "@fontsource/nunito/800.css";
-import "@fontsource/nunito/900.css";
+import "@fontsource/inter/800.css";
+import "@fontsource/inter/900.css";
 import "@fontsource/poppins/400.css";
 import "@fontsource/poppins/700.css";
 import "@fontsource/poppins/800.css";
@@ -8,9 +8,9 @@ import "@fontsource/poppins/900.css";
 import "@fontsource/oswald/700.css";
 import { loadDocFonts } from "./lib/docTexture";
 
-export const FONT = "Nunito, 'Arial Rounded MT Bold', sans-serif";
-export const FONT_FAMILY = "Nunito";
-export const CAPTION_FONT = "'Poppins', 'Nunito', 'Arial Black', sans-serif";
+export const FONT = "'Inter', 'Helvetica Neue', Arial, sans-serif";
+export const FONT_FAMILY = "Inter";
+export const CAPTION_FONT = "'Poppins', 'Inter', 'Arial Black', sans-serif";
 export const CAPTION_FONT_FAMILY = "Poppins";
 export const THUMBNAIL_FONT = "'Oswald', 'Poppins', 'Arial Narrow', sans-serif";
 export const THUMBNAIL_FONT_FAMILY = "Oswald";

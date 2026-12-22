@@ -324,7 +324,7 @@ const PieChart: React.FC<{ d: ReturnType<typeof readProps>; ctx: InfographicCtx 
 };
 
 export const DataChart: React.FC<TemplateProps> = ({ scene, plan }) => (
-  <InfographicFrame scene={scene} plan={plan} title={str(scene.templateProps.title, "Data")}>
+  <InfographicFrame scene={scene} plan={plan} title={str(scene.templateProps.title, "Data")} maxBodyHeight={720}>
     {ctx => {
       const d = readProps(scene.templateProps, ctx.ig);
       return d.type === "pie" || d.type === "donut" ? <PieChart d={d} ctx={ctx} /> : <AxisChart d={d} ctx={ctx} />;

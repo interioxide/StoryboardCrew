@@ -11,6 +11,7 @@ import { Calendar, Clock, Poster, StickyNote, WallPhone, Window } from "./wall";
 import { Crate, Mug, Pumpkin, Sign, TrashCan } from "./small";
 import { Bush, Car, Door, Fence, Flowers, Motorcycle, Streetlight, StreetlightLightEffect } from "./outdoor";
 import { ElectricFan } from "./ElectricFan";
+import { Chandelier } from "./Chandelier";
 
 const RECT_SHADOW_KINDS = new Set<DressingKind>([
   "sofa", "armchair", "fridge", "counter", "bed", "nightstand", "desk", "chair", "bookshelf", "tv", "crate", "car",
@@ -24,6 +25,7 @@ export const DRESSING_COMPONENTS: Record<DressingKind, React.FC<KindProps>> = {
   mug: Mug, pumpkin: Pumpkin, "sticky-note": StickyNote, sign: Sign, fence: Fence,
   bush: Bush, flowers: Flowers, car: Car, motorcycle: Motorcycle, streetlight: Streetlight, "trash-can": TrashCan, crate: Crate,
   "electric-fan": ElectricFan,
+  chandelier: Chandelier,
 };
 
 /** Story set dressing: upgrades to matching catalog .glb models when available, falling back to procedural geometry. */

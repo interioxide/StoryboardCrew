@@ -19,7 +19,7 @@ import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson
 import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
 import { camera3dPose, frameSubjects, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
-import { CHARACTER_CORE_RADIUS, CHARACTER_OBSTACLE_RADIUS, collectSceneObstacles, isPointColliding, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, obstaclesForCharacterAction, PROP_FOOTPRINT, resolveCharacterObstacles } from "../../remotion/lib/obstacles3d.js";
+import { CHARACTER_CORE_RADIUS, CHARACTER_OBSTACLE_RADIUS, collectSceneObstacles, findVehicleCollisions, isPointColliding, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, obstaclesForCharacterAction, PROP_FOOTPRINT, resolveCharacterObstacles } from "../../remotion/lib/obstacles3d.js";
 import {
   checkSideFacingCoherence,
   findCharacterSightlineBlockers,
@@ -1694,6 +1694,12 @@ export function sceneWarnings(
       for (const issue of findFlagCollisions(s.scene3d.props, s.scene3d.setPieces, s.characters, s.scene3d.era)) {
         out.push(
           `scene ${s.id}: flag prop ${issue.flagIdx} collides with ${issue.obstacleLabel} (auto-nudged at render; move the flagpole clear or omit redundant deck flags on rigged ships)`,
+        );
+      }
+      // Warn if two land vehicles overlap (auto-separated by SAT OBB solver at render).
+      for (const vc of findVehicleCollisions(s.scene3d.props)) {
+        out.push(
+          `scene ${s.id}: vehicle prop ${vc.idxA} "${vc.labelA}" collides with vehicle prop ${vc.idxB} "${vc.labelB}" (overlap ${vc.overlap.toFixed(2)}m; auto-separated at render — space them clear)`,
         );
       }
       // Warn if a dressing obstacle sits in the camera sightline of an object-showcase shot (runtime hides it automatically).

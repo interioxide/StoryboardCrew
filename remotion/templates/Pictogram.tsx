@@ -72,7 +72,7 @@ export const Pictogram: React.FC<TemplateProps> = ({ scene, plan }) => {
   const count = Math.max(0, Math.min(total, Number(p.count ?? 1)));
   const highlightCount = typeof p.highlightCount === "number" ? Math.min(total - count, p.highlightCount) : undefined;
   return (
-    <InfographicFrame scene={scene} plan={plan} title={str(p.label, "")}>
+    <InfographicFrame scene={scene} plan={plan} title={str(p.label, "")} maxBodyHeight={680}>
       {ctx => {
         const { ig, s, frame } = ctx;
         const g: GridSpec = {
@@ -115,7 +115,7 @@ export const SizeComparison: React.FC<TemplateProps> = ({ scene, plan }) => {
   const value = Number(p.value ?? count);
   const suffix = typeof p.suffix === "string" ? p.suffix : "";
   return (
-    <InfographicFrame scene={scene} plan={plan} title={str(p.label, "Scale")}>
+    <InfographicFrame scene={scene} plan={plan} title={str(p.label, "Scale")} maxBodyHeight={680}>
       {ctx => {
         const { ig, s, frame } = ctx;
         const at = ctx.at("value");

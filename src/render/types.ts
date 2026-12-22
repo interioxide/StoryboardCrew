@@ -146,6 +146,8 @@ export type RenderPlan = {
   hideWatermark?: boolean;
   /** Overlays "captions-only": no title card, on-screen items or source line; only captions (and the watermark) over the picture. */
   captionsOnly?: boolean;
+  /** Per-video override: when true, infographic templates are suppressed so only the 3D scene and captions render. */
+  hideInfographics?: boolean;
   /** Per-video override: omit the channel logo and fallback channel name in the outro scene. */
   hideOutroLogo?: boolean;
   /** Channel display name from the channel's channel.json for outro branding. */

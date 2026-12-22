@@ -38,6 +38,12 @@ const SEMANTIC_MODEL_IDS: Record<string, string> = {
   "dropper-vial": "dropper-vial",
   "mortar-pestle": "mortar-pestle",
   "woven-tray": "woven-tray",
+  church: "church",
+  chapel: "church",
+  parish: "church",
+  cathedral: "cathedral",
+  basilica: "cathedral",
+  convent: "cathedral",
 };
 
 /**

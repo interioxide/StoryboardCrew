@@ -21,6 +21,7 @@ import { Animals3D, EquineRig } from "./Animals3D";
 import { AnimatedGlbHorse } from "./AnimatedGlbHorse";
 import { Projectiles3D } from "./Projectiles3D";
 import { Vfx3D } from "./Vfx3D";
+import { resolveVehicleOverlaps } from "../lib/obstacles3d";
 import { collectJumpDustVfx } from "../lib/jumpDust";
 import { Practicals } from "./Practicals";
 import { PostFx } from "./PostFx";
@@ -259,18 +260,19 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     active.camera === "object-dive" ||
     docReading,
   );
-  // Auto-snap tabletop props, setPieces, and dressing so nothing is ever submerged inside a Desk3D/tabletop
+  // Auto-snap tabletop props, separate overlapping land vehicles, and keep items grounded
   const snappedProps = useMemo(() => {
     const rawProps = scene3d.props ?? [];
     const rawDressing = scene3d.dressing ?? [];
     if (rawProps.length === 0) return rawProps;
-    return rawProps.map(p => {
+    const grounded = rawProps.map(p => {
       if (p.type === "desk") return p;
       const top = tabletopSurfaceAt(rawProps, rawDressing, p.x, p.z);
       const nextY = snapToTabletopY(p.y ?? 0, top);
       return nextY !== (p.y ?? 0) ? { ...p, y: nextY } : p;
     });
-  }, [scene3d.props, scene3d.dressing]);
+    return resolveVehicleOverlaps(grounded, modelCatalog);
+  }, [scene3d.props, scene3d.dressing, modelCatalog]);
 
   const snappedSetPieces = useMemo(() => {
     const rawSets = scene3d.setPieces ?? [];

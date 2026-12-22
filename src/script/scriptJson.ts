@@ -894,7 +894,7 @@ export const DRESSING_KINDS = [
   "sofa", "armchair", "lamp", "floor-lamp", "plant", "poster", "calendar", "wall-phone", "fridge", "counter",
   "bed", "nightstand", "clock", "rug", "window", "door", "desk", "chair", "bookshelf", "tv",
   "mug", "pumpkin", "sticky-note", "sign", "fence", "bush", "flowers", "car", "motorcycle", "streetlight", "trash-can", "crate",
-  "electric-fan",
+  "electric-fan", "chandelier",
 ] as const;
 
 /** One dressing item. `pos` is its base on the floor (wall items: their centre on the wall). */
@@ -1645,6 +1645,8 @@ export const ScriptJsonSchema = z.object({
   hideOutroLogo: z.boolean().optional(),
   /** Set per video, never by the channel (absent = DEFAULT_OVERLAYS): "captions-only" draws only the captions over the picture. */
   overlays: z.enum(["full", "captions-only"]).optional(),
+  /** Per-video toggle for infographic templates (default/absent = true). Set false to render 3D scenes only without infographic cards. */
+  infographics: z.boolean().optional(),
   /** Per-video override of channel.json `ending`: "payoff" ends on the last payoff shot (no outro scene, no follow card). */
   ending: z.enum(["outro", "payoff"]).optional(),
   /** Per-video override of channel.json `sourceCredit.enabled`: true shows on-screen "Source: ..." badges on data scenes (hidden by default). */

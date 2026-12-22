@@ -41,10 +41,11 @@ export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> 
   "trash-can": [0.7, 1.3, 0.7],
   crate: [1.0, 1.0, 1.0],
   "electric-fan": [0.78, 1.88, 0.65],
+  chandelier: [1.85, 2.8, 1.85],
 };
 
-/** Wall-mounted kinds: `pos` is their centre on the wall, not a floor base. */
-export const WALL_DRESSING = new Set<DressingKind>(["poster", "calendar", "wall-phone", "clock", "window", "sticky-note"]);
+/** Wall-mounted or ceiling-hung kinds: `pos` is their anchor height, not a floor base. */
+export const WALL_DRESSING = new Set<DressingKind>(["poster", "calendar", "wall-phone", "clock", "window", "sticky-note", "chandelier"]);
 
 /** Top of the floor dressing item covering ground point (x, z) — e.g. a bed for a character lying in it — else 0. */
 export function surfaceHeightAt(items: Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">[], x: number, z: number): number {

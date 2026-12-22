@@ -3,7 +3,7 @@ import React from "react";
 import { DrawPath } from "../infographics/draw";
 import { InfoIcon } from "../infographics/icons";
 import { enterProgress, springIn } from "../infographics/motion";
-import { InfographicFrame, depthShadow } from "../infographics/stage";
+import { InfographicFrame, depthShadow, rgba } from "../infographics/stage";
 import { fitFont, seriesColor } from "../infographics/ui";
 import { FONT } from "../theme";
 import { str, type TemplateProps } from "./common";
@@ -22,9 +22,9 @@ export const ProcessFlow: React.FC<TemplateProps> = ({ scene, plan }) => {
         const n = Math.max(1, steps.length);
         const stepFrames = steps.map((_, i) => ctx.at(`step:${i}`));
         const arrows = arrowWindows(stepFrames, ig.enter_frames);
-        const gap = (wide ? 70 : 46) * s;
+        const gap = (wide ? 64 : 38) * s;
         const nodeW = wide ? (w - gap * (n - 1)) / n : w;
-        const nodeH = wide ? Math.min(h * 0.72, 330 * s) : Math.min((h - gap * (n - 1)) / n, 190 * s);
+        const nodeH = wide ? Math.min(h * 0.68, 300 * s) : Math.min((h - gap * (n - 1)) / n, 156 * s);
         const total = wide ? n * nodeW + (n - 1) * gap : n * nodeH + (n - 1) * gap;
         const start = wide ? (w - total) / 2 : (h - total) / 2;
         const pos = (i: number) =>
@@ -60,11 +60,16 @@ export const ProcessFlow: React.FC<TemplateProps> = ({ scene, plan }) => {
                 <foreignObject key={i} x={x} y={y} width={nodeW} height={nodeH} style={{ overflow: "visible" }}>
                   <div
                     style={{
-                      width: nodeW, height: nodeH, boxSizing: "border-box", borderRadius: ig.card.radius * s * 0.8, background: ig.card.fill,
+                      width: nodeW, height: nodeH, boxSizing: "border-box", borderRadius: ig.card.radius * s * 0.75,
+                      background: ctx.overVisual ? rgba(ig.card.fill, 0.94) : ig.card.fill,
+                      backdropFilter: ctx.overVisual ? "blur(10px)" : undefined, WebkitBackdropFilter: ctx.overVisual ? "blur(10px)" : undefined,
+                      border: `${Math.max(1.5, Math.round(2 * s))}px solid ${rgba(ig.card.ink, 0.08)}`,
+                      borderLeft: !wide ? `${8 * s}px solid ${color}` : undefined,
+                      borderTop: wide ? `${8 * s}px solid ${color}` : undefined,
                       boxShadow: depthShadow(ig.depth), display: "flex", flexDirection: wide ? "column" : "row", alignItems: "center",
-                      justifyContent: wide ? "center" : "flex-start", gap: 20 * s, padding: `${16 * s}px ${22 * s}px`,
-                      transform: `translate${wide ? "Y" : "X"}(${((1 - sp) * 60 * s).toFixed(2)}px) scale(${(0.85 + 0.15 * sp).toFixed(4)})`,
-                      opacity: Math.min(1, sp * 2),
+                      justifyContent: wide ? "center" : "flex-start", gap: 18 * s, padding: `${12 * s}px ${20 * s}px`,
+                      transform: `translate${wide ? "Y" : "X"}(${((1 - sp) * 48 * s).toFixed(2)}px) scale(${(0.88 + 0.12 * sp).toFixed(4)})`,
+                      opacity: Math.min(1, sp * 2.2),
                     }}
                   >
                     <div style={{ flex: "none", width: badge, height: badge, borderRadius: "50%", background: color, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "inset 0 -6px 0 rgba(0,0,0,0.15)" }}>

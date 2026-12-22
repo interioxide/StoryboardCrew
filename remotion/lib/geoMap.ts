@@ -156,8 +156,8 @@ export const GEO_MAP_THEMES: Record<NonNullable<GeoMapSpec["theme"]>, GeoMapThem
     labelText: "#F7F4EC",
     countryLabel: "#1D1D1F",
     countryLabelHalo: "rgba(247, 244, 236, 0.92)",
-    insetBg: "rgba(245, 239, 226, 0.92)",
-    insetBorder: "rgba(46, 42, 38, 0.48)",
+    insetBg: "rgba(130, 184, 214, 0.94)",
+    insetBorder: "rgba(46, 42, 38, 0.62)",
   },
   "satellite-dark": {
     oceanTop: "#08121E",

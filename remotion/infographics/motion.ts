@@ -57,6 +57,18 @@ export function parseStat(text: string): { prefix: string; value: number; suffix
   return { prefix: m[1]!, value, suffix: m[3]!, decimals: dot < 0 ? 0 : raw.length - dot - 1 };
 }
 
+/**
+ * True when a stat string represents a calendar year (e.g. "430 AD", "1587", "1998 BCE", "2026")
+ * that must NEVER count up through incorrect intermediate years.
+ */
+export function isYearStat(text: string): boolean {
+  const t = text.trim();
+  if (/^\d{1,4}\s*(?:AD|BC|BCE|CE|A\.D\.|B\.C\.)$/i.test(t)) return true;
+  if (/^(?:AD|BC|BCE|CE|c\.|ca\.)\s*\d{1,4}$/i.test(t)) return true;
+  if (/^(?:1\d{3}|20\d{2})$/.test(t)) return true;
+  return false;
+}
+
 /** Diagonal light sweep position across a card (0..1 of its width + margins), or `null` when not sweeping. */
 export function lightSweep(frame: number, at: number, frames = 18): number | null {
   const t = (frame - at) / Math.max(1, frames);

@@ -8,16 +8,17 @@ export type GateInput = {
   role: string;
   captionsOnly: boolean;
   cinematic: boolean;
+  hideInfographics?: boolean;
 };
 
 /**
- * Whether a scene's template draws. Closing cards and infographic templates always do (every overlay mode and
- * presentation); otherwise captions-only draws none, non-cinematic draws all, cinematic draws the hook's and a
+ * Whether a scene's template draws. Closing cards always do; infographic templates draw unless `hideInfographics`
+ * is true; otherwise captions-only draws none, non-cinematic draws all, cinematic draws the hook's and a
  * short allow-list.
  */
 export function templateDraws(g: GateInput): boolean {
   if (g.role === "outro" || g.role === "shoutout") return true;
-  if (INFOGRAPHIC_TEMPLATES.has(g.template)) return true;
+  if (INFOGRAPHIC_TEMPLATES.has(g.template)) return !g.hideInfographics;
   if (g.captionsOnly) return false;
   if (!g.cinematic) return true;
   return g.role === "hook" || CINEMATIC_TEMPLATES.has(g.template) || g.template.startsWith("host_plus_");
@@ -28,4 +29,4 @@ export function templateDraws(g: GateInput): boolean {
  * overlays). The credit is only set when source credits are on for the video (`SourceCredit: show`).
  */
 export const showsInfographicCredit = (g: GateInput, sourceCredit?: string) =>
-  Boolean(sourceCredit) && g.captionsOnly && INFOGRAPHIC_TEMPLATES.has(g.template);
+  Boolean(sourceCredit) && g.captionsOnly && !g.hideInfographics && INFOGRAPHIC_TEMPLATES.has(g.template);

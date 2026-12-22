@@ -21,7 +21,7 @@ export const Gauge: React.FC<TemplateProps> = ({ scene, plan }) => {
   const decimals = typeof p.decimals === "number" ? p.decimals : undefined;
   const bands = Array.isArray(p.bands) ? (p.bands as { to: number; color?: string }[]) : [];
   return (
-    <InfographicFrame scene={scene} plan={plan} title={str(p.label, "")}>
+    <InfographicFrame scene={scene} plan={plan} title={str(p.label, "")} maxBodyHeight={640}>
       {ctx => {
         const { ig, s, frame, fps, w, h } = ctx;
         const at = ctx.at("value");

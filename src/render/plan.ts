@@ -650,6 +650,7 @@ export function buildPlan(
     ...(followText && !script.hideOutroLogo ? { channelName: followText } : {}),
     ...(script.hideWatermark ? { hideWatermark: true } : {}),
     ...(script.overlays === "captions-only" ? { captionsOnly: true } : {}),
+    ...(script.infographics === false ? { hideInfographics: true } : {}),
     ...(script.hideOutroLogo ? { hideOutroLogo: true } : {}),
     ...(outro ? { outro } : {}),
     ...(cta && scenes.some(s => s.cta === "comment") ? { commentLabel: cta.commentLabel } : {}),

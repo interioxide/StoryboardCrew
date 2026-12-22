@@ -132,7 +132,19 @@ export const Sweep: React.FC<{ frame: number; at: number; enabled: boolean }> = 
 
 /** Card depth shadow: a tight contact shadow plus a wide soft one. */
 export const depthShadow = (depth: number) =>
-  `0 ${Math.round(6 + 8 * depth)}px ${Math.round(10 + 6 * depth)}px rgba(0,0,0,0.26), 0 ${Math.round(16 + 20 * depth)}px ${Math.round(28 + 22 * depth)}px rgba(0,0,0,${(0.2 + 0.16 * depth).toFixed(2)})`;
+  `0 ${Math.round(5 + 6 * depth)}px ${Math.round(12 + 8 * depth)}px rgba(0,0,0,0.22), 0 ${Math.round(14 + 18 * depth)}px ${Math.round(28 + 20 * depth)}px rgba(0,0,0,${(0.16 + 0.14 * depth).toFixed(2)})`;
+
+/** Clamps a card box inside `outer`, centering it cleanly along `alignY` (default middle). */
+function fitCardBox(outer: Box, maxH: number | undefined, alignY: "top" | "center" | "bottom" = "center"): Box {
+  if (!maxH || maxH >= outer.height) return outer;
+  const h = Math.max(120, Math.round(maxH));
+  const top = alignY === "top"
+    ? outer.top
+    : alignY === "bottom"
+      ? outer.top + outer.height - h
+      : Math.round(outer.top + (outer.height - h) / 2);
+  return { ...outer, top, height: h };
+}
 
 export const InfographicFrame: React.FC<{
   scene: ScenePlan;
@@ -143,7 +155,11 @@ export const InfographicFrame: React.FC<{
   children: (ctx: InfographicCtx) => React.ReactNode;
   /** Draw the body without a card (e.g. split cards that draw their own). */
   bare?: boolean;
-}> = ({ scene, plan, title, children, bare }) => {
+  /** Optional max height (px) so compact cards hug content instead of filling the whole frame. */
+  maxBodyHeight?: number;
+  /** Vertical alignment when `maxBodyHeight` shrinks the card inside the safe region. */
+  alignY?: "top" | "center" | "bottom";
+}> = ({ scene, plan, title, children, bare, maxBodyHeight, alignY = "center" }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
@@ -157,13 +173,14 @@ export const InfographicFrame: React.FC<{
   const content = contentRegion(safe, maxDriftScale(scene.durationFrames, fps, bible), ig.depth);
   const motion = stageMotion(frame, fps, bible);
   const exit = exitProgress(frame, timing.exitStart, ig.exit_frames);
-  const { title: titleBox, body } = title
+  const { title: titleBox, body: rawBody } = title
     ? titleAndBody(content, wide)
     : { title: null, body: clearWatermark(content, width, Boolean(plan.channelLogo) && !plan.hideWatermark, wide) };
+  const body = fitCardBox(rawBody, maxBodyHeight ? maxBodyHeight * s : undefined, alignY);
 
   const enter = springIn(frame, timing.reveal, fps, ig.spring.enter);
   const titleIn = springIn(frame, timing.reveal, fps, ig.spring.pop);
-  const pad = Math.round((bare ? 0 : 34) * s);
+  const pad = Math.round((bare ? 0 : 28) * s);
   const ctx: InfographicCtx = {
     frame, fps, ig, timing, exit, wide, s, overVisual,
     at: key => timing.elements[key] ?? timing.reveal,
@@ -177,7 +194,7 @@ export const InfographicFrame: React.FC<{
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
       {!overVisual && <Backdrop ig={ig} frame={frame} fps={fps} bg={motion.bg} mid={motion.mid} />}
-      {overVisual && <div style={{ position: "absolute", inset: 0, background: "rgba(8,12,16,0.35)", opacity: Math.min(1, enter) * (1 - exit) }} />}
+      {overVisual && <div style={{ position: "absolute", inset: 0, background: "rgba(10,16,24,0.20)", opacity: Math.min(1, enter) * (1 - exit) }} />}
       <div
         style={{
           position: "absolute", inset: 0,
@@ -214,12 +231,16 @@ export const InfographicFrame: React.FC<{
           ) : (
             <div
               style={{
-                position: "absolute", inset: 0, borderRadius: ig.card.radius * s, background: ig.card.fill,
+                position: "absolute", inset: 0, borderRadius: ig.card.radius * s,
+                background: overVisual ? rgba(ig.card.fill, 0.94) : ig.card.fill,
+                backdropFilter: overVisual ? "blur(10px)" : undefined,
+                WebkitBackdropFilter: overVisual ? "blur(10px)" : undefined,
                 boxShadow: depthShadow(ig.depth), overflow: "hidden",
-                border: `${Math.max(2, Math.round(3 * s))}px solid ${rgba(ig.card.ink, 0.12)}`,
+                border: `${Math.max(1.5, Math.round(2 * s))}px solid ${rgba(ig.card.ink, 0.10)}`,
               }}
             >
-              <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 38%)`, pointerEvents: "none" }} />
+              <div style={{ position: "absolute", left: 0, top: 0, right: 0, height: Math.max(5, Math.round(8 * s)), background: `linear-gradient(90deg, ${ig.series_palette[0]}, ${ig.series_palette[1] ?? ig.series_palette[0]})` }} />
+              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(255,255,255,0.42), rgba(255,255,255,0) 34%)", pointerEvents: "none" }} />
               <div style={{ position: "absolute", left: pad, top: pad, width: ctx.w, height: ctx.h }}>{children(ctx)}</div>
               <Sweep frame={frame} at={timing.reveal} enabled={ig.sweep} />
             </div>

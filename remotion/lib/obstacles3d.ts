@@ -386,3 +386,209 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
   }
   return resolved;
 }
+
+// ── Land-vehicle OBB collision detection & deterministic separation ───────────
+
+const LAND_VEHICLE_PROP_TYPES = new Set<string>(["car", "jeepney", "bus", "train", "tank"]);
+const LAND_VEHICLE_MODEL_RE = /(sedan|car|van|truck|suv|taxi|bus|jeep|train|tank|ambulance|police|vehicle|wagon|pickup|jeepney|tricycle|motorcycle)/i;
+
+/** True when a 3D prop represents a solid land vehicle (built-in or catalog GLB model). */
+export function isVehicleProp(prop: Prop3dSpec): boolean {
+  if (LAND_VEHICLE_PROP_TYPES.has(prop.type)) return true;
+  if (prop.type === "model" && prop.model) {
+    if (WALKABLE_WATERCRAFT_MODELS.has(prop.model)) return false;
+    return LAND_VEHICLE_MODEL_RE.test(prop.model);
+  }
+  return false;
+}
+
+export interface VehicleCollision {
+  idxA: number;
+  idxB: number;
+  labelA: string;
+  labelB: string;
+  mtvX: number;
+  mtvZ: number;
+  overlap: number;
+}
+
+function vehiclePropLabel(prop: Prop3dSpec): string {
+  return prop.type === "model" && prop.model ? `model:${prop.model}` : prop.type;
+}
+
+function vehicleOBB(
+  prop: Prop3dSpec,
+  modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>,
+): ObstacleOBB | null {
+  if (!isVehicleProp(prop)) return null;
+  const sc = prop.scale ?? 1;
+  const rotY = prop.rotY ?? 0;
+  if (prop.type === "model" && prop.model) {
+    const [w, , d] = resolveModelFootprint(prop.model, modelCatalog);
+    return {
+      name: vehiclePropLabel(prop),
+      cx: prop.x,
+      cz: prop.z,
+      hx: (w * sc) / 2,
+      hz: (d * sc) / 2,
+      rotY,
+    };
+  }
+  const fp = PROP_FOOTPRINT[prop.type];
+  if (!fp) return null;
+  const [w, , d] = fp;
+  const localOffX = prop.type === "jeepney" ? 0.25 * sc : 0;
+  const [ox, oz] = rotXZ(localOffX, 0, rotY);
+  return {
+    name: vehiclePropLabel(prop),
+    cx: prop.x + ox,
+    cz: prop.z + oz,
+    hx: (w * sc) / 2,
+    hz: (d * sc) / 2,
+    rotY,
+  };
+}
+
+/**
+ * Exact 2D Separating Axis Theorem (SAT) overlap test between two oriented boxes in the XZ plane.
+ * Returns the minimum translation vector `{ mtvX, mtvZ, overlap }` that pushes `b` clear of `a`
+ * (including `gap` metres of clearance), or `null` when separated.
+ */
+export function obbOverlapMTV(
+  a: ObstacleOBB,
+  b: ObstacleOBB,
+  gap = 0.35,
+): { mtvX: number; mtvZ: number; overlap: number } | null {
+  const halfGap = Math.max(0, gap) / 2;
+  const ahx = a.hx + halfGap;
+  const ahz = a.hz + halfGap;
+  const bhx = b.hx + halfGap;
+  const bhz = b.hz + halfGap;
+
+  const [axX, axZ] = rotXZ(1, 0, a.rotY);
+  const [azX, azZ] = rotXZ(0, 1, a.rotY);
+  const [bxX, bxZ] = rotXZ(1, 0, b.rotY);
+  const [bzX, bzZ] = rotXZ(0, 1, b.rotY);
+
+  const dx = b.cx - a.cx;
+  const dz = b.cz - a.cz;
+
+  const axes: Array<[number, number]> = [
+    [axX, axZ],
+    [azX, azZ],
+    [bxX, bxZ],
+    [bzX, bzZ],
+  ];
+
+  let minOverlap = Infinity;
+  let bestAxisX = 0;
+  let bestAxisZ = 1;
+
+  for (const [ux, uz] of axes) {
+    const rA = ahx * Math.abs(ux * axX + uz * axZ) + ahz * Math.abs(ux * azX + uz * azZ);
+    const rB = bhx * Math.abs(ux * bxX + uz * bxZ) + bhz * Math.abs(ux * bzX + uz * bzZ);
+    const dist = dx * ux + dz * uz;
+    const overlap = rA + rB - Math.abs(dist);
+    if (overlap <= 0) return null;
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      const sign = dist < 0 ? -1 : 1;
+      bestAxisX = ux * sign;
+      bestAxisZ = uz * sign;
+    }
+  }
+
+  // Exact tie (coincident centers): separate cleanly along +X
+  if (Math.abs(dx) < 1e-4 && Math.abs(dz) < 1e-4) {
+    bestAxisX = 1;
+    bestAxisZ = 0;
+  }
+
+  return {
+    mtvX: bestAxisX * minOverlap,
+    mtvZ: bestAxisZ * minOverlap,
+    overlap: minOverlap,
+  };
+}
+
+/** Find all overlapping land-vehicle prop pairs using exact oriented bounding boxes (SAT). */
+export function findVehicleCollisions(
+  props: ReadonlyArray<Prop3dSpec> | undefined,
+  modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>,
+  gap = 0.35,
+): VehicleCollision[] {
+  if (!props || props.length < 2) return [];
+  const entries: Array<{ idx: number; obb: ObstacleOBB }> = [];
+  for (let i = 0; i < props.length; i++) {
+    const obb = vehicleOBB(props[i]!, modelCatalog);
+    if (obb) entries.push({ idx: i, obb });
+  }
+  const collisions: VehicleCollision[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i]!;
+      const b = entries[j]!;
+      const hit = obbOverlapMTV(a.obb, b.obb, gap);
+      if (hit) {
+        collisions.push({
+          idxA: a.idx,
+          idxB: b.idx,
+          labelA: a.obb.name,
+          labelB: b.obb.name,
+          mtvX: hit.mtvX,
+          mtvZ: hit.mtvZ,
+          overlap: hit.overlap,
+        });
+      }
+    }
+  }
+  return collisions;
+}
+
+/**
+ * Deterministically nudge overlapping land vehicles apart along their SAT minimum-translation axis
+ * so no two vehicles (car, sedan-car, jeepney, bus, train, tank) ever clip into each other at render.
+ */
+export function resolveVehicleOverlaps(
+  props: ReadonlyArray<Prop3dSpec>,
+  modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>,
+  gap = 0.35,
+  maxPasses = 8,
+): Prop3dSpec[] {
+  if (props.length < 2) return props.slice();
+  const out = props.map(p => ({ ...p }));
+  const vehicleIndices: number[] = [];
+  for (let i = 0; i < out.length; i++) {
+    if (isVehicleProp(out[i]!)) vehicleIndices.push(i);
+  }
+  if (vehicleIndices.length < 2) return out;
+
+  for (let pass = 0; pass < maxPasses; pass++) {
+    let moved = false;
+    for (let i = 0; i < vehicleIndices.length; i++) {
+      for (let j = i + 1; j < vehicleIndices.length; j++) {
+        const ia = vehicleIndices[i]!;
+        const ib = vehicleIndices[j]!;
+        const obbA = vehicleOBB(out[ia]!, modelCatalog);
+        const obbB = vehicleOBB(out[ib]!, modelCatalog);
+        if (!obbA || !obbB) continue;
+        const hit = obbOverlapMTV(obbA, obbB, gap);
+        if (!hit) continue;
+
+        // Split the separation push symmetrically so vehicles stay centered around the lane
+        const halfX = hit.mtvX * 0.5;
+        const halfZ = hit.mtvZ * 0.5;
+        const eps = 0.01;
+        const len = Math.hypot(hit.mtvX, hit.mtvZ) || 1;
+        const padX = (hit.mtvX / len) * eps;
+        const padZ = (hit.mtvZ / len) * eps;
+        out[ia] = { ...out[ia]!, x: out[ia]!.x - halfX - padX, z: out[ia]!.z - halfZ - padZ };
+        out[ib] = { ...out[ib]!, x: out[ib]!.x + halfX + padX, z: out[ib]!.z + halfZ + padZ };
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+
+  return out;
+}
