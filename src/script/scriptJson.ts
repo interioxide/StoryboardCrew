@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { closestObjectNames, SET_PIECE_OBJECTS, SET_PIECE_OBJECT_NAMES, type SetPieceObjectName } from "./setPieceObjects.js";
 import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
 import { CTA_KINDS, ON_SCREEN_KINDS } from "./markup.js";
 import { PHOTO_HEAD_VARIANTS } from "./photoHeadVariants.js";
@@ -263,7 +264,7 @@ export const CharacterAppearanceSchema = z.object({
       "none", "morion", "kabuto", "salakot", "conical-hat", "jingasa", "headband", "putong", "turban",
       "crown", "tiara", "mitre", "hood", "tricorne", "top-hat", "beret", "cap",
       "helmet", "chinese-general-helmet", "wide-brim", "gat", "feathered-hat", "laurel-wreath", "visor-helmet", "cyber-visor",
-      "headscarf", "hijab",
+      "headscarf", "hijab", "santa-hat",
     ]),
     color: hexColor.optional(),
     trimColor: hexColor.optional(),
@@ -326,6 +327,8 @@ export const CharacterAppearanceSchema = z.object({
       "lantern", "astrolabe", "quill", "briefcase", "document", "gavel",
       "smartphone", "laptop", "tablet", "laser-tool", "hologram-pad",
       "violin", "drum", "lute", "guitar", "flute", "trumpet", "tambourine",
+      /** A glass Coca-Cola bottle with the real wordmark on its label. */
+      "cola-bottle",
     ]),
     color: hexColor.optional(),
     accentColor: hexColor.optional(),
@@ -436,6 +439,25 @@ export const CharacterSpecSchema = z.object({
     endPct: z.number().min(0).max(1),
     initialOpacity: z.number().min(0.05).max(0.95).optional(),
   }).refine(e => e.endPct > e.startPct, { message: "emerge: endPct must be greater than startPct" }).optional(),
+  /** Optional scene progress (0..1) by which the character has gone out of sight (down a chimney, into a hole or doorway): they shrink toward their feet just before it, then are not drawn. */
+  hideAtPct: z.number().min(0).max(1).optional(),
+  /** What leaves the hand during the `throw` action (a stone when unset; "none" draws nothing). */
+  throwObject: z.object({
+    kind: z.enum(["stone", "pouch", "ball", "coin", "bottle", "none"]).default("stone"),
+    color: hexColor.optional(),
+    /** How far ahead it lands, in world units. */
+    distance: z.number().min(0.5).max(8).default(2.4),
+  }).optional(),
+  /** Something held in both hands in front of the body; the arms stay on it whatever the action. */
+  holding: z.object({
+    kind: z.enum(["gold", "frankincense", "myrrh", "gift-box"]),
+    color: hexColor.optional(),
+    /** Hand it to this character (id): both reach, it changes hands, and they keep it. */
+    passTo: z.string().min(1).max(40).optional(),
+    /** Scene progress (0..1) when the hand-over starts, and how much of the scene it takes. */
+    passAtPct: z.number().min(0).max(1).default(0.35),
+    passDurationPct: z.number().min(0.1).max(1).default(0.45),
+  }).optional(),
   /** Optional timed mid-scene expression/action switches (up to 6 chained micro-reactions). */
   reactions: z.array(ActorReactionBeatSchema).max(6).optional(),
   /** Optional targeted close-up eye-glance micro-acting cue (shifts pupils without moving head). */
@@ -519,7 +541,7 @@ export const Prop3dSchema = z.object({
     "rocket", "airplane", "fighter-jet", "helicopter", "satellite",
     "train", "bus", "car", "jeepney", "tank",
     "castle", "bridge", "stone-bridge", "expressway", "port-crane", "factory", "rice-paddy", "colonial-palace", "volcano", "pyramid",
-    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum", "grain-field", "crocodile", "crocodile-skeleton",
+    "sarcophagus", "candelabra", "wooden-skiff", "papal-throne", "shoes", "drum", "grain-field", "crocodile", "crocodile-skeleton", "reindeer-sleigh",
     ...BIO_PROP_TYPES,
     ...SPACE_PROP_TYPES,
     ...UNDERWATER_PROP_TYPES,
@@ -561,6 +583,8 @@ export const Prop3dSchema = z.object({
   boarding: z.enum(["gangplank", "ladder", "none"]).optional(),
   /** Optional hull side for boarding structures ("starboard" = +Z, "port" = -Z). */
   boardingSide: z.enum(["starboard", "port"]).optional(),
+  /** Reindeer pulling a type === "reindeer-sleigh" (default 8; 0 = the sleigh alone). */
+  reindeer: z.number().int().min(0).max(8).optional(),
   x: z.number().min(-60).max(60),
   /** Optional elevation above the floor (e.g. placing a cash-stack or trophy on top of a desk). */
   y: z.number().min(-4).max(12).optional(),
@@ -790,7 +814,7 @@ export const SetPiecePartSchema = z.object({
   }).optional(),
 });
 
-export const SetPieceSchema = z.object({
+const SetPieceShape = z.object({
   name: z.string().min(1).max(40),
   pos: z.tuple([z.number().min(-60).max(60), z.number().min(-4).max(12), z.number().min(-60).max(60)]),
   rotX: z.number().min(-6.3).max(6.3).optional(),
@@ -814,6 +838,8 @@ export const SetPieceSchema = z.object({
   attachTo: z.string().min(1).max(40).optional(),
   /** True for hollow chambers, furnaces, cages, or front bars/grates that characters are intentionally staged inside/behind (never ejects characters). */
   hollow: z.boolean().optional(),
+  /** "free" keeps the piece exactly where authored instead of letting gravity rest it. */
+  placement: z.enum(["logical", "free"]).optional(),
   /**
    * Exploded view: at `atPct` the parts fly apart from the piece's centre (by `spread` world units),
    * hold for `holdS` seconds so each part reads, then fly back together.
@@ -826,7 +852,26 @@ export const SetPieceSchema = z.object({
     holdS: z.number().min(0.3).max(6).default(1.5),
   }).optional(),
   parts: z.array(SetPiecePartSchema).min(1).max(12),
+  /** Draw a ready-illustrated library object instead of `parts`. */
+  object: z.object({
+    name: z.enum(SET_PIECE_OBJECT_NAMES, {
+      error: iss => `unknown library object "${String(iss.input)}"; did you mean ${closestObjectNames(String(iss.input)).join(", ")}? (all names: ${SET_PIECE_OBJECT_NAMES.join(", ")})`,
+    }),
+    size: z.tuple([z.number().min(0.05).max(12), z.number().min(0.05).max(12), z.number().min(0.05).max(12)]).optional(),
+    color: hexColor.optional(),
+    secondaryColor: hexColor.optional(),
+    seed: z.number().int().min(0).max(9999).optional(),
+  }).optional(),
 });
+
+/** A library object gets one stand-in box of its size, so collision, grounding and framing work as for any piece. */
+export const SetPieceSchema = z.preprocess(raw => {
+  const piece = raw as { object?: { name?: string; size?: number[]; color?: string }; parts?: unknown } | undefined;
+  const entry = SET_PIECE_OBJECTS[piece?.object?.name as SetPieceObjectName];
+  if (!piece?.object || piece.parts || !entry) return raw;
+  const [w, h, d] = piece.object.size ?? entry.size;
+  return { ...piece, parts: [{ shape: "box", size: [w, h, d], pos: [0, (h ?? 1) / 2, 0], color: piece.object.color ?? entry.color }] };
+}, SetPieceShape);
 
 export const ANIMAL_SPECIES = [
   "vulture", "black-vulture", "eagle", "hawk", "crow", "pigeon", "owl", "seagull",
@@ -1715,3 +1760,5 @@ export type CrowdSpec = z.infer<typeof CrowdSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type NumberTickerSpec = z.infer<typeof NumberTickerSpecSchema>;
 export type ScriptJson = z.infer<typeof ScriptJsonSchema>;
+
+export type ThrowObject = NonNullable<CharacterSpec["throwObject"]>;

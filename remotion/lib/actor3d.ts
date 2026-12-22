@@ -2,7 +2,8 @@ import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { ActorAction, ActorExpression, CharacterGesture, CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { evaluateGestureOverlay, GESTURE_REGISTRY, getGestureDef, isGestureKind, type GestureKind, type GesturePoseOutput } from "./gestures.ts";
 import { HAND_STEPS, handStep } from "./handPose.ts";
-import { isStoryAction, STORY_ACTIONS, STORY_BLEND_SEC, storyFallen, storyHands, storyPose, type StoryPose } from "./storyActions.ts";
+import { throwPose } from "./throwing.ts";
+import { isStoryAction, STORY_ACTIONS, STORY_BLEND_SEC, hugArms, storyFallen, storyHands, storyPose, type StoryPose } from "./storyActions.ts";
 import { forwardTwoBone, solveTwoBoneIK, type Vec2 } from "./ik2d.ts";
 import { applyHandTargets, autoInkMix, clampArmEnvelope, DEFAULT_ARM_ENVELOPE, sampleActionSegments, type ActionSegment, type HandTargetSpec } from "./motionClip.ts";
 
@@ -340,7 +341,7 @@ export function eyeGlintPosition(profile: FaceFxProfile = {}): { x: number; y: n
 /** Actions posed on one knee. */
 const isKneeling = (action: ActorAction): boolean => action === "kneel" || action === "kneel_hug";
 
-/** Arm depth for the far arm of a kneeling hug: behind the other person, so it wraps around their back. */
+/** Arm depth for the far arm of a hug: behind the other person, so it wraps around their back. */
 const HUG_BEHIND_ARM_Z = -0.5;
 
 /** True whenever a character is riding a horse/mount (either via `spec.mount` or a mounted action). */
@@ -597,7 +598,7 @@ export function resolveCharacterProfileLayout(
   forceExactView = false,
 ): CharacterProfileLayout {
   const layout = profileLayout(facing, moveMode, action, mounted, forceExactView);
-  if (action !== "kneel_hug" || layout.dir === 0) return layout;
+  if ((action !== "kneel_hug" && action !== "hug") || layout.dir === 0) return layout;
   // Only the arm on the partner's side wraps behind them. The near arm stays in front of the body, so a hand always shows.
   return layout.dir === 1 ? { ...layout, rightArmZ: HUG_BEHIND_ARM_Z } : { ...layout, leftArmZ: HUG_BEHIND_ARM_Z };
 }
@@ -664,6 +665,8 @@ export type Actor3dState = {
   expressionHeadBlend?: number;
   /** Which way the character acts while reacting to another one (reactToPartners). */
   partnerDir?: -1 | 1;
+  /** Hand height of a standing hug, in this character's upper-body units above the hips (stageCast, from the partner's size). */
+  hugY?: number;
   /** Face effect active now (spec.fx, overridden by the latest reaction that sets one). */
   fx: CharacterSpec["fx"];
 };
@@ -1662,7 +1665,7 @@ export function viewWhileTurning(
       leftArmZ = Math.max(leftArmZ, 0.056);
       rightArmZ = Math.max(rightArmZ, 0.056);
     }
-    if (st.action === "kneel_hug" && primary.dir !== 0) {
+    if ((st.action === "kneel_hug" || st.action === "hug") && primary.dir !== 0) {
       if (primary.dir === 1) rightArmZ = HUG_BEHIND_ARM_Z;
       else leftArmZ = HUG_BEHIND_ARM_Z;
     }
@@ -2052,6 +2055,7 @@ function postureForAction(
   isDead = false,
   weaponRight = false,
   partnerDir?: -1 | 1,
+  hugY?: number,
 ): ActionPosture {
   const pTime = tSec + personality.phaseOffset;
   const gScale = personality.energyScale * gestureEnergy;
@@ -2061,7 +2065,10 @@ function postureForAction(
   const actionElapsedSec = actionT;
 
   const story = storyPose(action, actionElapsedSec, d, weaponRight);
-  if (story) return { ...story, story };
+  if (story) {
+    const held = action === "hug" && hugY !== undefined ? { ...story, ...hugArms(hugY, d) } : story;
+    return { ...held, story: held };
+  }
 
   if (isGestureKind(action)) {
     const g = evaluateGestureOverlay(action, {
@@ -2405,21 +2412,15 @@ function postureForAction(
       };
     }
     case "throw": {
-      // Overhead wind-up -> crisp forward throw release -> follow-through
-      const cyc = (actionT % 1.6) / 1.6;
-      const armThrow = cyc < 0.32
-        ? lerp(0.5, 2.45, smoothstep(cyc / 0.32))
-        : cyc < 0.55
-          ? lerp(2.45, 0.35, smoothstep((cyc - 0.32) / 0.23))
-          : lerp(0.35, 0.6, smoothstep((cyc - 0.55) / 0.45));
+      const t = throwPose(actionT);
       return {
-        bodyOffsetY: cyc >= 0.32 && cyc < 0.58 ? -0.05 : 0,
-        torsoTiltZ: (cyc < 0.32 ? 0.16 : -0.18) * d,
-        armL: -0.5 * d,
-        elbowL: 0.35,
-        armR: armThrow * d,
-        elbowR: (cyc < 0.32 ? 0.85 : 0.1) * d,
-        headTilt: (cyc < 0.32 ? 0.08 : -0.08) * d,
+        bodyOffsetY: t.drop,
+        torsoTiltZ: t.tilt * d,
+        armL: t.armL * d,
+        elbowL: 0.35 * d,
+        armR: t.armR * d,
+        elbowR: t.elbowR * d,
+        headTilt: t.tilt * 0.4 * d,
       };
     }
     case "kneel": {
@@ -3868,8 +3869,8 @@ export function evaluateActorPose(
   const facingDir: -1 | 1 = hDir !== 0 ? hDir : reachDir;
   // A weapon in the right hand swaps the arms of actions that hold something (cradle_baby_guard): the left arm holds.
   const weaponRight = Boolean(context?.rightProp && context.rightProp !== "none");
-  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) || isSideViewAction(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead", weaponRight, state.partnerDir);
-  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) || isSideViewAction(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead", weaponRight, state.partnerDir);
+  const pPrev = postureForAction(state.prevAction, tSec, strideSwing, isKneeling(state.prevAction) || isSideViewAction(state.prevAction) ? facingDir : reachDir, prevElapsed, travelDir, personality, em.gestureEnergy, habit, state.prevExpression === "dead", weaponRight, state.partnerDir, state.hugY);
+  const pCurr = postureForAction(state.action, tSec, strideSwing, isKneeling(state.action) || isSideViewAction(state.action) ? facingDir : reachDir, state.actionElapsedSec, travelDir, personality, em.gestureEnergy, habit, state.expression === "dead", weaponRight, state.partnerDir, state.hugY);
   const b = state.bodyBlend ?? state.actionBlend;
   const hb = state.headBlend ?? state.actionBlend;
 
@@ -4677,7 +4678,7 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
       ? state.stridePhase - 5.2 * lagDt
       : state.stridePhase - 4.8 * lagDt;
   const prevStrideSwing = state.moveMode === "stand" ? 0 : Math.sin(prevStridePhase) * strideAmp;
-  const prevPosture = postureForAction(state.action, prevTSec, prevStrideSwing, reachDir, prevActionElapsed, travelDir, personality, em.gestureEnergy, habit, false, weaponRight);
+  const prevPosture = postureForAction(state.action, prevTSec, prevStrideSwing, reachDir, prevActionElapsed, travelDir, personality, em.gestureEnergy, habit, false, weaponRight, state.partnerDir, state.hugY);
   const prevWalkRock = state.moveMode === "walk" ? Math.cos(prevStridePhase) * 0.032 : state.moveMode === "sprint" ? Math.cos(prevStridePhase) * 0.05 : 0;
   const prevHeadTotal = prevPosture.torsoTiltZ + prevWalkRock + prevPosture.headTilt;
   const currHeadTotal = pCurr.torsoTiltZ + walkRock + pCurr.headTilt;
@@ -5446,4 +5447,13 @@ export function seatedSideLegs(
     nearLeg,
     farLeg,
   };
+}
+
+/** How long a character with `hideAtPct` takes to shrink out of sight. */
+const VANISH_SEC = 0.3;
+
+/** Size of a character on their way out of sight: 1 until just before `hideAtPct`, 0 from then on. */
+export function vanishScale(hideAtPct: number | undefined, frame: number, durationFrames: number, fps: number): number {
+  if (hideAtPct === undefined) return 1;
+  return Math.max(0, Math.min(1, (hideAtPct * durationFrames - frame) / (VANISH_SEC * fps)));
 }

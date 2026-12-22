@@ -132,7 +132,7 @@ export function upperGarmentFinish(style: string): GarmentFinish {
 export const FULL_HAIR_ENCLOSURE_HEADWEAR = new Set(["hood", "headscarf", "hijab"]);
 
 /** Headwear styles that sit open on the brow/temples without compressing the crown. */
-export const OPEN_CROWN_HEADWEAR = new Set(["none", "headband", "laurel-wreath", "cyber-visor"]);
+export const OPEN_CROWN_HEADWEAR = new Set(["none", "headband", "laurel-wreath", "cyber-visor", "tiara"]);
 
 /** Helmet styles that cover the crown while still allowing hair (especially long/flowing hair, braids, ponytails, side locks) to show beneath the rim. */
 export const HELMET_HEADWEAR = new Set([

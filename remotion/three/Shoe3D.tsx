@@ -1,73 +1,19 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import { collarGeometry, eyeletPoints, laceGeometries, seamGeometry, soleGeometries, upperGeometries, type ShoeKind } from "../lib/shoeGeometry";
 import { SurfaceMaterial } from "./materials";
 
-let cachedUpperGeo: THREE.ExtrudeGeometry | null = null;
-let cachedSoleGeo: THREE.ExtrudeGeometry | null = null;
-
-/** Sculpted side-profile shoe upper extruded along X (after -90° Y rotation, toe points +Z). */
-function getShoeUpperGeo(): THREE.ExtrudeGeometry {
-  if (cachedUpperGeo) return cachedUpperGeo;
-  const s = new THREE.Shape();
-  // Start at bottom rear heel (-0.45, -0.34), trace clockwise around the upper
-  s.moveTo(-0.44, -0.34);
-  // Flat forefoot & subtle arch bottom toward toe
-  s.lineTo(0.34, -0.34);
-  // Gently upturned rounded toe-box
-  s.quadraticCurveTo(0.50, -0.32, 0.48, -0.12);
-  s.quadraticCurveTo(0.45, 0.08, 0.24, 0.14);
-  // Sweeping vamp rising to the tongue / instep
-  s.quadraticCurveTo(0.08, 0.22, 0.02, 0.40);
-  // Scooped ankle opening cutout dipping smoothly
-  s.quadraticCurveTo(-0.14, 0.16, -0.30, 0.36);
-  // Tall curved heel counter wrapping down the back
-  s.quadraticCurveTo(-0.43, 0.42, -0.46, 0.24);
-  s.quadraticCurveTo(-0.48, -0.05, -0.44, -0.34);
-  s.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.72,
-    bevelEnabled: true,
-    bevelThickness: 0.12,
-    bevelSize: 0.055,
-    bevelSegments: 4,
-    curveSegments: 14,
-  });
-  geo.translate(0, 0, -0.36);
-  geo.rotateY(-Math.PI / 2); // length now runs along +Z (toe at +Z, heel at -Z)
-  geo.computeVertexNormals();
-  cachedUpperGeo = geo;
-  return geo;
+const built = new Map<ShoeKind, ReturnType<typeof build>>();
+function build(kind: ShoeKind) {
+  return {
+    upper: upperGeometries(kind),
+    sole: kind === "leather" ? soleGeometries(kind) : soleGeometries(kind).slice(2),
+    collar: collarGeometry(kind),
+    seams: kind === "leather" ? [seamGeometry(kind, 0.8, 0.006), seamGeometry(kind, 0.1, 0.006)] : [seamGeometry(kind, 0.62, 0.012), seamGeometry(kind, 0.68, 0.007)],
+    laces: kind === "leather" ? laceGeometries() : [],
+  };
 }
-
-/** Sculpted dark sole with arched waist and distinct raised block heel. */
-function getShoeSoleGeo(): THREE.ExtrudeGeometry {
-  if (cachedSoleGeo) return cachedSoleGeo;
-  const s = new THREE.Shape();
-  // Bottom of heel -> heel breast -> arched waist -> forefoot -> toe tip -> welt top
-  s.moveTo(-0.46, -0.50);
-  s.lineTo(-0.17, -0.50);
-  s.lineTo(-0.15, -0.40); // heel breast step
-  s.quadraticCurveTo(0.02, -0.37, 0.16, -0.45); // subtle arch curve
-  s.lineTo(0.42, -0.45);
-  s.quadraticCurveTo(0.52, -0.44, 0.51, -0.35);
-  s.lineTo(-0.46, -0.35);
-  s.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.84,
-    bevelEnabled: true,
-    bevelThickness: 0.07,
-    bevelSize: 0.025,
-    bevelSegments: 3,
-    curveSegments: 10,
-  });
-  geo.translate(0, 0, -0.42);
-  geo.rotateY(-Math.PI / 2);
-  geo.computeVertexNormals();
-  cachedSoleGeo = geo;
-  return geo;
-}
+const geometries = (kind: ShoeKind) => built.get(kind) ?? built.set(kind, build(kind)).get(kind)!;
 
 function tintHex(hex: string, delta: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -81,65 +27,59 @@ function tintHex(hex: string, delta: number): string {
 }
 
 /**
- * Single sculpted 3D leather shoe normalized to a 1×1×1 bounding box (scaled by `size`).
- * Features curved toe-box, scooped ankle collar with dark interior, distinct sole & heel,
- * instep strap + brass buckle, and subtle polished toe highlight.
+ * One unworn shoe, `size` = [width, height, length] with the toe toward +Z and the sole on the bottom of the box.
+ * "leather" is a laced shoe with a welted sole, seams, eyelets and a tied bow; "clog" is carved wood.
  */
 export const Shoe3D: React.FC<{
   size?: [number, number, number];
   color?: string;
-  buckleSide?: -1 | 1;
-}> = ({ size = [0.16, 0.16, 0.36], color = "#C8242B", buckleSide = 1 }) => {
-  const upperGeo = useMemo(() => getShoeUpperGeo(), []);
-  const soleGeo = useMemo(() => getShoeSoleGeo(), []);
-  const strapColor = useMemo(() => tintHex(color, -26), [color]);
-  const highlightColor = useMemo(() => tintHex(color, 34), [color]);
-
+  kind?: ShoeKind;
+}> = ({ size = [0.36, 0.3, 0.36], color = "#C8242B", kind = "leather" }) => {
+  const geo = useMemo(() => geometries(kind), [kind]);
+  const shades = useMemo(() => ({ dark: tintHex(color, -42), light: tintHex(color, 46), lining: tintHex(color, -66) }), [color]);
+  const clog = kind === "clog";
+  const skin = clog
+    ? <SurfaceMaterial kind="wood" color={color} roughness={0.6} />
+    : <SurfaceMaterial kind="plastic" color={color} roughness={0.34} />;
   return (
-    <group scale={size}>
-      {/* Sculpted curved leather upper */}
-      <mesh geometry={upperGeo} castShadow receiveShadow>
-        <SurfaceMaterial kind="plastic" color={color} roughness={0.42} />
-      </mesh>
-      {/* Dark leather sole + raised block heel + stitched welt overhang */}
-      <mesh geometry={soleGeo} castShadow receiveShadow>
-        <SurfaceMaterial kind="rock" color="#1E1918" roughness={0.85} />
-      </mesh>
-      {/* Recessed dark interior ankle opening so the shoe reads as hollow/wearable */}
-      <mesh position={[0, 0.23, -0.15]} rotation={[0.12, 0, 0]} scale={[0.33, 0.11, 0.25]}>
-        <sphereGeometry args={[1, 12, 8]} />
-        <meshBasicMaterial color="#181214" />
-      </mesh>
-      {/* Instep strap curving across the vamp */}
-      <mesh position={[0, 0.22, 0.04]} rotation={[0.35, 0, 0]}>
-        <boxGeometry args={[0.92, 0.11, 0.12]} />
-        <SurfaceMaterial kind="plastic" color={strapColor} roughness={0.45} />
-      </mesh>
-      {/* Small brass side buckle */}
-      <mesh position={[buckleSide * 0.48, 0.20, 0.04]} rotation={[0, Math.PI / 2, 0]}>
-        <torusGeometry args={[0.068, 0.022, 6, 12]} />
-        <SurfaceMaterial kind="metal" color="#E2B248" />
-      </mesh>
-      {/* Subtle polished leather sheen on rounded toe-cap */}
-      <mesh position={[0, 0.01, 0.32]} rotation={[0.32, 0, 0]} scale={[0.26, 0.05, 0.14]}>
-        <sphereGeometry args={[1, 10, 8]} />
-        <meshBasicMaterial color={highlightColor} transparent opacity={0.45} />
-      </mesh>
+    // The box is centred on the origin, and width/height are relative to the length.
+    <group position={[0, -size[1] / 2, 0]} scale={size}>
+      {geo.upper.map((g, i) => (
+        <group key={i}>
+          <mesh geometry={g} castShadow receiveShadow>{skin}</mesh>
+          <mesh geometry={g}><meshStandardMaterial color={shades.lining} roughness={0.95} side={THREE.BackSide} /></mesh>
+        </group>
+      ))}
+      {geo.sole.map((g, i) => (
+        <mesh key={i} geometry={g} castShadow receiveShadow>
+          <meshStandardMaterial color={clog ? shades.dark : "#2A1D17"} roughness={0.85} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+      <mesh geometry={geo.collar} castShadow><meshStandardMaterial color={clog ? shades.light : shades.dark} roughness={0.6} /></mesh>
+      {geo.seams.map((g, i) => (
+        <mesh key={i} geometry={g}><meshStandardMaterial color={clog ? shades.dark : shades.light} roughness={0.7} /></mesh>
+      ))}
+      {geo.laces.map((g, i) => (
+        <mesh key={i} geometry={g} castShadow><meshStandardMaterial color={shades.lining} roughness={0.75} /></mesh>
+      ))}
+      {!clog && eyeletPoints().map((p, i) => (
+        <mesh key={i} position={p}>
+          <sphereGeometry args={[0.016, 8, 6]} />
+          <SurfaceMaterial kind="metal" color="#D9B25A" />
+        </mesh>
+      ))}
     </group>
   );
 };
 
-/**
- * Standalone sculpted pair of 3D shoes (slightly angled naturally like a real pair).
- * Works in any color (red shoes, leather dress shoes, slippers) for all future videos.
- */
+/** A pair of shoes standing as someone would leave them, one slightly turned. */
 export const ShoesPair3D: React.FC<{ color?: string }> = ({ color = "#C8242B" }) => (
-  <group position={[0, 0.12, 0]}>
-    <group position={[-0.14, 0, 0.02]} rotation={[0, 0.14, 0]}>
-      <Shoe3D size={[0.18, 0.22, 0.44]} color={color} buckleSide={-1} />
+  <group position={[0, 0.11, 0]}>
+    <group position={[-0.12, 0, 0.02]} rotation={[0, 0.5, 0]}>
+      <Shoe3D size={[0.44, 0.44, 0.44]} color={color} />
     </group>
-    <group position={[0.14, 0, -0.02]} rotation={[0, -0.1, 0]}>
-      <Shoe3D size={[0.18, 0.22, 0.44]} color={color} buckleSide={1} />
+    <group position={[0.13, 0, -0.04]} rotation={[0, 0.28, 0]}>
+      <Shoe3D size={[0.44, 0.44, 0.44]} color={color} />
     </group>
   </group>
 );

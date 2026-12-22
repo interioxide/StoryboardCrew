@@ -1,3 +1,4 @@
+import { ColaBottle2D } from "./ColaBottle2D";
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type {
@@ -7,12 +8,16 @@ import type {
 } from "../../src/script/scriptJson.js";
 import type { CharacterProfileView } from "../lib/actor3d";
 import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
-import { farSideHairPlacement, fitToTorso, FRONT_HAIR_OUTLINES, hairTransformForProfile, morphHeadOutline, SIDE_CAPE, THREE_QUARTER_HAIR_OUTLINES, type Pt, type TorsoFit } from "../lib/profileShapes";
+import { fitToTorso, hairTransformForProfile, morphHeadOutline, SIDE_CAPE, type Pt, type TorsoFit } from "../lib/profileShapes";
 import { beltBuckleWidth, garmentMaterialProps, isRearClothingView, lowerGarmentKinematics, upperGarmentFinish, type ClothingView, type GarmentFinish, type LowerLegPose } from "../lib/clothing";
 
 const isRearProfileView = (view?: CharacterProfileView): boolean =>
   view === "back" || view === "back-left" || view === "back-right";
-import { OutlinePart, sideHat, SideHairPart, Smooth } from "./ProfileParts";
+import { Crown } from "./Crown2D";
+import { Tiara } from "./Tiara2D";
+import { SantaHat } from "./SantaHat2D";
+import { OutlinePart, sideHat, SculptedHair, SideHairPart, Smooth } from "./ProfileParts";
+import { HAIR_Y, isSculptedStyle, sculptedHair } from "../lib/hairShapes";
 import { getBadgeTexture } from "./sealTextures";
 import { badgePlaneSize } from "../lib/badgesSeals";
 import { tattoosForPlacement, type CharacterTattooSpec } from "../lib/tattoos";
@@ -572,195 +577,6 @@ function makeRuffCollarShape(): THREE.Shape {
   return s;
 }
 
-/** Soft rounded dome crown with side-swept parted bangs so female hairstyles never look like boxy male flat-tops. */
-function makeSweptBangsShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.45, -0.2);
-  s.quadraticCurveTo(-0.46, 0.16, 0, 0.17);
-  s.quadraticCurveTo(0.46, 0.16, 0.45, -0.2);
-  // Right side temple swoop curving up to a soft side-part notch
-  s.quadraticCurveTo(0.32, -0.09, 0.16, -0.02);
-  // Sweeping bangs across the forehead (stays cleanly above brows at y = -0.18)
-  s.quadraticCurveTo(-0.14, -0.13, -0.45, -0.2);
-  s.closePath();
-  return s;
-}
-
-/** Graceful curved ponytail swoosh extending visibly past the side of the head. */
-function makePonytailSwooshShape(len = 1): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.06);
-  s.quadraticCurveTo(0.24, 0.12, 0.28, -0.12 * len);
-  s.quadraticCurveTo(0.3, -0.44 * len, 0.16, -0.62 * len);
-  s.quadraticCurveTo(0.06, -0.42 * len, 0.08, -0.16 * len);
-  s.quadraticCurveTo(0.04, -0.02, -0.02, -0.02);
-  s.closePath();
-  return s;
-}
-
-const SWEPT_BANGS_SHAPE = makeSweptBangsShape();
-
-/** Soft center-parted curtain bangs framing both temples cleanly above the brows. */
-function makeCurtainBangsShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.46, -0.22);
-  s.quadraticCurveTo(-0.48, 0.16, 0, 0.18);
-  s.quadraticCurveTo(0.48, 0.16, 0.46, -0.22);
-  s.quadraticCurveTo(0.28, -0.14, 0.04, -0.02);
-  s.lineTo(0, 0.02);
-  s.lineTo(-0.04, -0.02);
-  s.quadraticCurveTo(-0.28, -0.14, -0.46, -0.22);
-  s.closePath();
-  return s;
-}
-
-/** Flowing untied long hair back silhouette flaring naturally past the shoulders with tapered tips. */
-function makeLongFlowingHairShape(len = 1, wavy = false): THREE.Shape {
-  const bot = -1.04 * len;
-  const bulge = wavy ? 0.62 : 0.56;
-  const s = new THREE.Shape();
-  s.moveTo(-0.46, 0.06);
-  s.quadraticCurveTo(-0.56, -0.28 * len, -bulge, -0.62 * len);
-  s.quadraticCurveTo(wavy ? -0.64 : -0.58, -0.88 * len, -0.44, bot);
-  s.quadraticCurveTo(-0.22, bot - (wavy ? 0.08 : 0.03), 0, bot + (wavy ? 0.03 : 0));
-  s.quadraticCurveTo(0.22, bot - (wavy ? 0.08 : 0.03), 0.44, bot);
-  s.quadraticCurveTo(wavy ? 0.64 : 0.58, -0.88 * len, bulge, -0.62 * len);
-  s.quadraticCurveTo(0.56, -0.28 * len, 0.46, 0.06);
-  s.quadraticCurveTo(0, 0.16, -0.46, 0.06);
-  s.closePath();
-  return s;
-}
-
-/** Chic short layered female pixie cut with soft asymmetrical swept fringe. */
-function makePixieHairShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.44, -0.16);
-  s.quadraticCurveTo(-0.46, 0.18, -0.04, 0.2);
-  s.quadraticCurveTo(0.46, 0.2, 0.44, -0.12);
-  s.quadraticCurveTo(0.28, -0.04, 0.12, -0.04);
-  s.quadraticCurveTo(-0.18, -0.12, -0.44, -0.16);
-  s.closePath();
-  return s;
-}
-
-/** Sculpted swept-up male pompadour wave silhouette. */
-function makePompadourShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.42, -0.06);
-  s.quadraticCurveTo(-0.48, 0.18, -0.24, 0.28);
-  s.quadraticCurveTo(0.14, 0.34, 0.46, 0.16);
-  s.quadraticCurveTo(0.48, 0.0, 0.42, -0.08);
-  s.quadraticCurveTo(0.16, -0.02, -0.12, -0.06);
-  s.quadraticCurveTo(-0.3, -0.09, -0.42, -0.06);
-  s.closePath();
-  return s;
-}
-
-/** Neat executive / gentleman side-parted male haircut. */
-function makeSidePartShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.43, -0.08);
-  s.quadraticCurveTo(-0.44, 0.16, -0.16, 0.19);
-  s.quadraticCurveTo(0.18, 0.22, 0.44, 0.08);
-  s.lineTo(0.43, -0.08);
-  s.quadraticCurveTo(0.3, -0.02, 0.22, 0.02);
-  s.quadraticCurveTo(0.0, -0.08, -0.43, -0.08);
-  s.closePath();
-  return s;
-}
-
-/** Close-cropped military / modern buzz cut hugging the rounded skull contour. */
-function makeBuzzCutShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.42, -0.08);
-  s.quadraticCurveTo(-0.42, 0.13, 0, 0.14);
-  s.quadraticCurveTo(0.42, 0.13, 0.42, -0.08);
-  s.quadraticCurveTo(0, -0.03, -0.42, -0.08);
-  s.closePath();
-  return s;
-}
-
-/** Full rounded cloud-silhouette natural afro framing the head. */
-function makeAfroShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.56, -0.22);
-  s.quadraticCurveTo(-0.68, 0.06, -0.5, 0.26);
-  s.quadraticCurveTo(-0.28, 0.42, 0, 0.4);
-  s.quadraticCurveTo(0.28, 0.42, 0.5, 0.26);
-  s.quadraticCurveTo(0.68, 0.06, 0.56, -0.22);
-  s.quadraticCurveTo(0.46, -0.34, 0.36, -0.22);
-  s.quadraticCurveTo(0.36, 0.02, 0, 0.02);
-  s.quadraticCurveTo(-0.36, 0.02, -0.36, -0.22);
-  s.quadraticCurveTo(-0.46, -0.34, -0.56, -0.22);
-  s.closePath();
-  return s;
-}
-
-/** Dramatic one-sided hairstyle sweeping heavily across one side of the forehead & cheek with tucked opposite side. */
-function makeSideSweptShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.44, -0.1);
-  s.quadraticCurveTo(-0.44, 0.16, -0.04, 0.2);
-  s.quadraticCurveTo(0.46, 0.22, 0.48, -0.18);
-  s.quadraticCurveTo(0.46, -0.36, 0.34, -0.32);
-  s.quadraticCurveTo(0.24, -0.14, 0.02, -0.06);
-  s.quadraticCurveTo(-0.24, -0.04, -0.44, -0.1);
-  s.closePath();
-  return s;
-}
-
-/** Iconic medium-short center-parted curtain hairstyle (swooping twin bangs framing both temples). */
-function makeCurtainsHairShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.48, -0.26);
-  s.quadraticCurveTo(-0.5, 0.16, -0.08, 0.22);
-  s.quadraticCurveTo(0, 0.18, 0.08, 0.22);
-  s.quadraticCurveTo(0.5, 0.16, 0.48, -0.26);
-  s.quadraticCurveTo(0.36, -0.28, 0.26, -0.14);
-  s.quadraticCurveTo(0.14, -0.02, 0, 0.06);
-  s.quadraticCurveTo(-0.14, -0.02, -0.26, -0.14);
-  s.quadraticCurveTo(-0.36, -0.28, -0.48, -0.26);
-  s.closePath();
-  return s;
-}
-
-/** Natural textured spiky haircut with curved, asymmetrically tapered tufts and feathered hairline. */
-function makeSpikyHairShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  // Left temple base
-  s.moveTo(-0.43, -0.09);
-  // Left side rising into outer-left angled tuft
-  s.quadraticCurveTo(-0.46, 0.08, -0.35, 0.2);
-  s.quadraticCurveTo(-0.28, 0.18, -0.24, 0.13);
-  // Mid-left curved tuft
-  s.quadraticCurveTo(-0.22, 0.24, -0.12, 0.28);
-  s.quadraticCurveTo(-0.07, 0.22, -0.04, 0.16);
-  // Center-right hero tuft sweeping slightly right
-  s.quadraticCurveTo(0.01, 0.28, 0.11, 0.3);
-  s.quadraticCurveTo(0.16, 0.22, 0.18, 0.15);
-  // Outer-right angled tuft
-  s.quadraticCurveTo(0.26, 0.23, 0.34, 0.21);
-  s.quadraticCurveTo(0.38, 0.13, 0.37, 0.08);
-  // Taper down to right temple
-  s.quadraticCurveTo(0.45, 0.04, 0.43, -0.09);
-  // Subtle natural feathered forehead hairline (breaks up the flat bar look)
-  s.quadraticCurveTo(0.28, -0.04, 0.16, -0.07);
-  s.quadraticCurveTo(0.05, -0.03, -0.06, -0.08);
-  s.quadraticCurveTo(-0.22, -0.04, -0.43, -0.09);
-  s.closePath();
-  return s;
-}
-
-const CURTAIN_BANGS_SHAPE = makeCurtainBangsShape();
-const PIXIE_HAIR_SHAPE = makePixieHairShape();
-const POMPADOUR_SHAPE = makePompadourShape();
-const SIDE_PART_SHAPE = makeSidePartShape();
-const BUZZ_CUT_SHAPE = makeBuzzCutShape();
-const AFRO_SHAPE = makeAfroShape();
-const SIDE_SWEPT_SHAPE = makeSideSweptShape();
-const CURTAINS_HAIR_SHAPE = makeCurtainsHairShape();
-const SPIKY_HAIR_SHAPE = makeSpikyHairShape();
-
 /** Sculpted domed baseball cap crown (rounded dome hugging the head, flat bottom seam). */
 function makeCapCrownShape(): THREE.Shape {
   const s = new THREE.Shape();
@@ -916,276 +732,20 @@ const Hair: React.FC<{
   if (s === "bald") return null;
   if (view === "right") return <SideHairPart style={s} len={len} color={col} underHat={underHat} />;
 
+  if (!isSculptedStyle(s)) return null;
+
   if (isRearProfileView(view)) {
-    const isLongBack =
-      s === "long" || s === "long-layered" || s === "half-up" || s === "wavy" ||
-      s === "braid" || s === "side-braid" || s === "pigtails";
-    const isMediumBack = s === "bob" || s === "curly" || s === "afro";
-    const hasRearBun = s === "bun" || s === "topknot";
-    const hasRearPonytail = s === "ponytail";
-    const capH = isLongBack ? 0.74 : isMediumBack ? 0.88 : s === "buzz" ? 0.62 : 0.72;
     return (
-      <group position={[0, 0.78, 0.024]}>
-        {isLongBack && (
-          <Shape2DPart shape={makeLongFlowingHairShape(len * 1.04, s === "long-layered" || s === "wavy")} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, 0.004]} />
-        )}
-        <Flat2DPart w={s === "afro" ? 1.06 : 0.86} h={capH} r={0.36} color={col} position={[0, -0.26, 0.008]} />
-        {!underHat && hasRearBun && (
-          <Flat2DPart
-            w={0.32}
-            h={0.28}
-            r={0.14}
-            color={col}
-            position={[0, s === "bun" ? -0.36 : 0.16, 0.014]}
-          />
-        )}
-        {hasRearPonytail && (
-          <group position={[0, -0.24, 0.014]}>
-            <Flat2DPart w={0.14} h={0.08} r={0.04} color="#C83E2B" outline={false} castShadow={false} position={[0, 0.06, 0.004]} />
-            <Flat2DPart w={0.24} h={0.54 * len} r={0.11} color={col} position={[0, -0.22 * len, 0]} />
-          </group>
-        )}
+      <group position={[0, HAIR_Y, 0.024]}>
+        <SculptedHair piece={sculptedHair(s, "rear", len, underHat)} color={col} z={0.008} />
       </group>
     );
   }
 
-  const hairOutlines = threeQuarter ? THREE_QUARTER_HAIR_OUTLINES : FRONT_HAIR_OUTLINES;
-  const usesDedicatedTQ = threeQuarter && (s === "short" || s === "slick" || s === "topknot");
-  const farHair = farSideHairPlacement(s, threeQuarter, absYawRad);
-  const farLongZ = farHair === "behind" ? -0.072 : 0.004;
-  const showLeftLock = unflipX ? farHair === "front" : true;
-  const showRightLock = unflipX ? true : farHair === "front";
-  const tqFit = threeQuarter && !usesDedicatedTQ
-    ? hairTransformForProfile("three-quarter", absYawRad !== undefined ? morphHeadOutline(absYawRad) : undefined)
-    : { offsetX: 0, scaleX: 1 };
+  const offsetX = threeQuarter ? hairTransformForProfile("three-quarter", absYawRad !== undefined ? morphHeadOutline(absYawRad) : undefined).offsetX : 0;
   return (
-    <group position={[tqFit.offsetX, 0.78, 0.024]} scale={[tqFit.scaleX * (unflipX ? -1 : 1), 1, 1]}>
-      {s === "long" && (
-        <>
-          <Shape2DPart shape={makeLongFlowingHairShape(len, false)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
-          <Flat2DPart w={0.13} h={0.56 * len} r={0.065} color={col} position={[-0.42, -0.34, -0.012]} />
-          <Flat2DPart w={0.13} h={0.56 * len} r={0.065} color={col} position={[0.42, -0.34, farLongZ]} />
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "long-layered" && (
-        <>
-          {/* Lush untied waist/chest-length layered hair with center-parted curtain bangs */}
-          <Shape2DPart shape={makeLongFlowingHairShape(len * 1.12, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
-          <Flat2DPart w={0.15} h={0.68 * len} r={0.075} color={col} position={[-0.43, -0.38, -0.012]} rotationZ={0.05} />
-          <Flat2DPart w={0.15} h={0.68 * len} r={0.075} color={col} position={[0.43, -0.38, farLongZ]} rotationZ={-0.05} />
-          <Shape2DPart shape={CURTAIN_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "half-up" && (
-        <>
-          {/* Half-up gathered top knot with ribbon + untied flowing lower hair */}
-          <Shape2DPart shape={makeLongFlowingHairShape(len * 0.96, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.085]} />
-          {!underHat && (
-            <>
-              <Flat2DPart w={0.3} h={0.22} r={0.11} color={col} position={[0, 0.22, -0.014]} />
-              <Flat2DPart w={0.22} h={0.05} r={0.025} color="#EF4444" outline={false} position={[0, 0.14, -0.004]} />
-            </>
-          )}
-          <Flat2DPart w={0.13} h={0.5 * len} r={0.065} color={col} position={[-0.42, -0.32, -0.012]} />
-          <Flat2DPart w={0.13} h={0.5 * len} r={0.065} color={col} position={[0.42, -0.32, farLongZ]} />
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "pixie" && (
-        <>
-          {/* Chic short layered female pixie cut with soft tapered temple wisps */}
-          {showLeftLock && <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[-0.41, -0.22, 0.004]} rotationZ={0.08} />}
-          {showRightLock && <Flat2DPart w={0.11} h={0.24} r={0.055} color={col} position={[0.41, -0.22, 0.004]} rotationZ={-0.08} />}
-          <Shape2DPart shape={PIXIE_HAIR_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "side-braid" && (
-        <>
-          {/* Thick single woven braid draped over the right shoulder with diagonal braid segments + ribbon */}
-          <Flat2DPart w={0.18} h={0.86 * len} r={0.09} color={col} position={[0.45, -0.4 * len, -0.045]} rotationZ={0.08} />
-          {([-0.14, -0.3, -0.46, -0.62] as const).map((by, bi) => (
-            <Flat2DPart key={bi} w={0.12} h={0.018} r={0.009} color={INK} outline={false} position={[0.45 + bi * 0.01, by * len, -0.036]} rotationZ={bi % 2 === 0 ? 0.35 : -0.35} />
-          ))}
-          <Flat2DPart w={0.14} h={0.055} r={0.025} color="#EF4444" position={[0.48, -0.74 * len, -0.032]} />
-          <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[-0.41, -0.26, -0.008]} />
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "topknot" && (
-        <>
-          {/* Seamless contoured pulled-back crown (uses THREE_QUARTER_HAIR_OUTLINES.slick in 3/4 so far eye stays 100% clear) */}
-          <OutlinePart pts={hairOutlines.slick} color={col} position={[0, 0.02, 0]} castShadow={false} />
-          {/* Sculpted topknot bun + tie cord */}
-          {!underHat && (
-            <>
-              <Flat2DPart w={0.22} h={0.24 * len} r={0.1} color={col} position={[threeQuarter ? -0.03 : 0, 0.27, 0.004]} />
-              <Flat2DPart w={0.24} h={0.05} r={0.02} color="#E6B84C" outline={false} position={[threeQuarter ? -0.03 : 0, 0.18, 0.008]} />
-            </>
-          )}
-        </>
-      )}
-      {s === "braid" && (
-        <>
-          <Flat2DPart w={0.17} h={0.82 * len} r={0.085} color={col} position={[-0.45, -0.38 * len, -0.055]} rotationZ={-0.06} />
-          <Flat2DPart w={0.17} h={0.82 * len} r={0.085} color={col} position={[0.45, -0.38 * len, -0.055]} rotationZ={0.06} />
-          <Flat2DPart w={0.12} h={0.045} r={0.02} color="#E6B84C" outline={false} position={[-0.46, -0.68 * len, -0.04]} />
-          <Flat2DPart w={0.12} h={0.045} r={0.02} color="#E6B84C" outline={false} position={[0.46, -0.68 * len, -0.04]} />
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "ponytail" && (
-        <>
-          {/* Visible sweeping side ponytail extending cleanly outside the head silhouette + scrunchy tie */}
-          <Shape2DPart shape={makePonytailSwooshShape(len)} color={col} outlineScale={[1.14, 1.07]} castShadow={false} position={[0.38, 0.02, -0.06]} />
-          <Flat2DPart w={0.11} h={0.12} r={0.055} color="#EF4444" position={[0.41, 0.04, -0.045]} />
-          {/* Soft cheek-framing side locks + curved side-swept bangs */}
-          {showLeftLock && <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[-0.41, -0.26, 0.004]} />}
-          {showRightLock && <Flat2DPart w={0.11} h={0.34} r={0.055} color={col} position={[0.41, -0.26, 0.004]} />}
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "bun" && (
-        <>
-          {/* Full rounded high bun + golden hairband + soft cheek-framing strands + swept bangs */}
-          {!underHat && (
-            <>
-              <Flat2DPart w={0.4} h={0.34} r={0.17} color={col} position={[0, 0.25, -0.015]} />
-              <Flat2DPart w={0.32} h={0.05} r={0.025} color="#E6B84C" outline={false} position={[0, 0.14, -0.004]} />
-            </>
-          )}
-          {showLeftLock && <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[-0.41, -0.26, 0.004]} />}
-          {showRightLock && <Flat2DPart w={0.11} h={0.36} r={0.055} color={col} position={[0.41, -0.26, 0.004]} />}
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "pigtails" && (
-        <>
-          <Flat2DPart w={0.22} h={0.58 * len} r={0.11} color={col} position={[-0.48, -0.18 * len, -0.06]} rotationZ={-0.16} />
-          <Flat2DPart w={0.22} h={0.58 * len} r={0.11} color={col} position={[0.48, -0.18 * len, -0.06]} rotationZ={0.16} />
-          <Flat2DPart w={0.12} h={0.06} r={0.03} color="#EF4444" position={[-0.43, 0.02, -0.03]} />
-          <Flat2DPart w={0.12} h={0.06} r={0.03} color="#EF4444" position={[0.43, 0.02, -0.03]} />
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "curly" && (
-        <>
-          <Flat2DPart w={0.96} h={0.42} r={0.2} color={col} position={[0, 0.08, 0]} />
-          {showLeftLock && <Flat2DPart w={0.24} h={0.34} r={0.12} color={col} position={[-0.4, -0.12, -0.002]} />}
-          {showRightLock && <Flat2DPart w={0.24} h={0.34} r={0.12} color={col} position={[0.4, -0.12, -0.002]} />}
-        </>
-      )}
-      {s === "wavy" && (
-        <>
-          <Shape2DPart shape={makeLongFlowingHairShape(len * 0.88, true)} color={col} outlineScale={[1.05, 1.04]} castShadow={false} position={[0, 0.02, -0.082]} />
-          <Flat2DPart w={0.15} h={0.48 * len} r={0.075} color={col} position={[-0.43, -0.32, -0.012]} rotationZ={0.06} />
-          <Flat2DPart w={0.15} h={0.48 * len} r={0.075} color={col} position={[0.43, -0.32, farLongZ]} rotationZ={-0.06} />
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "bob" && (
-        <>
-          <Flat2DPart w={1.04} h={0.64} r={0.26} color={col} position={[0, -0.22, -0.078]} />
-          <Flat2DPart w={0.14} h={0.44} r={0.07} color={col} position={[-0.42, -0.3, -0.012]} />
-          <Flat2DPart w={0.14} h={0.44} r={0.07} color={col} position={[0.42, -0.3, farLongZ]} />
-          <Shape2DPart shape={SWEPT_BANGS_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "tonsure" && (
-        <>
-          <Flat2DPart w={0.88} h={0.18} r={0.08} color={col} position={[0, -0.06, -0.008]} />
-          {showLeftLock && <Flat2DPart w={0.16} h={0.34} r={0.06} color={col} outline={false} position={[-0.38, -0.18, -0.002]} />}
-          {showRightLock && <Flat2DPart w={0.16} h={0.34} r={0.06} color={col} outline={false} position={[0.38, -0.18, -0.002]} />}
-        </>
-      )}
-      {s === "spiky" && (
-        <>
-          {/* Natural textured spiky silhouette with tapered temples and subtle sheen */}
-          {showLeftLock && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, 0.002]} />}
-          {showRightLock && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, 0.002]} />}
-          {!underHat ? (
-            <>
-              <Shape2DPart shape={SPIKY_HAIR_SHAPE} color={col} outlineScale={[1.05, 1.09]} castShadow={false} position={[0, 0.02, 0.004]} />
-              <Flat2DPart w={0.22} h={0.024} r={0.012} color="#64748B" outline={false} position={[-0.08, 0.14, 0.01]} rotationZ={0.18} />
-              <Flat2DPart w={0.18} h={0.022} r={0.011} color="#64748B" outline={false} position={[0.12, 0.13, 0.01]} rotationZ={-0.22} />
-            </>
-          ) : (
-            <Flat2DPart w={0.84} h={0.2} r={0.1} color={col} position={[0, 0.01, 0]} />
-          )}
-        </>
-      )}
-      {s === "short" && (
-        <>
-          <OutlinePart pts={hairOutlines.short} color={col} position={[0, 0.01, 0]} castShadow={false} />
-          <Flat2DPart w={0.3} h={0.04} r={0.02} color="#64748B" outline={false} castShadow={false} position={[-0.1, 0.15, 0.008]} rotationZ={0.1} />
-        </>
-      )}
-      {s === "slick" && (
-        <>
-          <OutlinePart pts={hairOutlines.slick} color={col} position={[0, 0.02, 0]} castShadow={false} />
-          <Flat2DPart w={0.32} h={0.026} r={0.012} color="#4B5563" outline={false} position={[-0.06, 0.14, 0.01]} rotationZ={-0.06} />
-        </>
-      )}
-      {s === "pompadour" && (
-        <>
-          {/* Sculpted swept-up classic/modern pompadour wave + tapered faded sides + sheen */}
-          {showLeftLock && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[-0.38, -0.12, 0.002]} />}
-          {showRightLock && <Flat2DPart w={0.09} h={0.2} r={0.04} color={col} outline={false} position={[0.38, -0.12, 0.002]} />}
-          {!underHat ? (
-            <>
-              <Shape2DPart shape={POMPADOUR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
-              <Flat2DPart w={0.34} h={0.03} r={0.015} color="#64748B" outline={false} position={[0.02, 0.18, 0.01]} rotationZ={-0.12} />
-            </>
-          ) : (
-            <Flat2DPart w={0.84} h={0.2} r={0.1} color={col} position={[0, 0.01, 0]} />
-          )}
-        </>
-      )}
-      {s === "side-part" && (
-        <>
-          {/* Neat gentleman / executive side-parted haircut with crisp part notch & tapered temples */}
-          {showLeftLock && <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[-0.38, -0.13, 0.002]} />}
-          {showRightLock && <Flat2DPart w={0.11} h={0.22} r={0.04} color={col} outline={false} position={[0.38, -0.13, 0.002]} />}
-          <Shape2DPart shape={SIDE_PART_SHAPE} color={col} outlineScale={[1.06, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-          <Flat2DPart w={0.016} h={0.13} r={0.008} color={INK} outline={false} position={[0.22, 0.08, 0.01]} rotationZ={0.2} />
-        </>
-      )}
-      {s === "buzz" && (
-        <>
-          {/* Ultra-short military / modern buzz cut hugging the rounded upper skull */}
-          <Shape2DPart shape={BUZZ_CUT_SHAPE} color={col} outlineScale={[1.05, 1.12]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "afro" && (
-        <>
-          {/* Full rounded natural afro framing the head cleanly (or cozy side curls when wearing a hat) */}
-          {!underHat ? (
-            <Shape2DPart shape={AFRO_SHAPE} color={col} outlineScale={[1.05, 1.07]} castShadow={false} position={[0, 0.02, -0.012]} />
-          ) : (
-            <>
-              {showLeftLock && <Flat2DPart w={0.26} h={0.38} r={0.13} color={col} position={[-0.42, -0.14, -0.002]} />}
-              {showRightLock && <Flat2DPart w={0.26} h={0.38} r={0.13} color={col} position={[0.42, -0.14, -0.002]} />}
-              <Flat2DPart w={0.88} h={0.22} r={0.1} color={col} position={[0, 0.01, 0]} />
-            </>
-          )}
-        </>
-      )}
-      {s === "side-swept" && (
-        <>
-          {/* One-sided asymmetric hairstyle sweeping across the right temple/cheek with tucked left side */}
-          <Flat2DPart w={0.18} h={0.62 * len} r={0.09} color={col} position={[0.42, -0.34 * len, farLongZ]} rotationZ={0.06} />
-          <Flat2DPart w={0.09} h={0.22} r={0.04} color={col} outline={false} position={[-0.38, -0.13, -0.006]} />
-          <Shape2DPart shape={SIDE_SWEPT_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
-      {s === "curtains" && (
-        <>
-          {/* Iconic center-parted curtain hairstyle with swooping twin temple locks */}
-          {showLeftLock && <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[-0.42, -0.26, 0.002]} rotationZ={0.08} />}
-          {showRightLock && <Flat2DPart w={0.14} h={0.34 * len} r={0.07} color={col} position={[0.42, -0.26, 0.002]} rotationZ={-0.08} />}
-          <Shape2DPart shape={CURTAINS_HAIR_SHAPE} color={col} outlineScale={[1.06, 1.1]} castShadow={false} position={[0, 0.02, 0.004]} />
-        </>
-      )}
+    <group position={[offsetX, HAIR_Y, 0.024]} scale={[unflipX ? -1 : 1, 1, 1]}>
+      <SculptedHair piece={sculptedHair(s, threeQuarter ? "three-quarter" : "front", len, underHat)} color={col} />
     </group>
   );
 };
@@ -1212,6 +772,17 @@ export const DynamicHeadwearLayer: React.FC<{
 
   const sideArt = view === "right" ? sideHat(s, col, trim, crest) : null;
   if (sideArt) return <group position={[0, 0, 0.04]}>{sideArt}</group>;
+
+  // From behind there is no face opening: cloth covers the whole head.
+  if (isRearProfileView(view) && (s === "hood" || s === "headscarf" || s === "hijab")) {
+    return (
+      <group position={[0, 0.78, 0.04]}>
+        {s !== "hood" && <Shape2DPart shape={HIJAB_DRAPE_SHAPE} color={col} position={[0, -0.02, 0]} outlineScale={[1.05, 1.04]} />}
+        <Flat2DPart w={1.02} h={1.04} r={0.44} color={col} position={[0, -0.32, 0.008]} />
+        <Flat2DPart w={0.022} h={0.66} r={0.011} color={trim} outline={false} castShadow={false} position={[0, -0.18, 0.014]} />
+      </group>
+    );
+  }
 
   if (isRearProfileView(view) && (s === "cap" || s === "visor-helmet" || s === "cyber-visor")) {
     return (
@@ -1308,22 +879,15 @@ export const DynamicHeadwearLayer: React.FC<{
         </>
       )}
       {s === "crown" && (
-        <>
-          {([-0.28, -0.14, 0, 0.14, 0.28] as const).map((sx, idx) => {
-            const sh = idx === 2 ? 0.26 : 0.19;
-            return <Flat2DPart key={idx} w={0.11} h={sh} r={0.03} color={col} position={[sx, 0.12 + sh / 2, 0]} />;
-          })}
-          <Flat2DPart w={0.78} h={0.15} r={0.03} color={col} position={[0, 0.06, 0.008]} />
-          <Flat2DPart w={0.08} h={0.07} r={0.03} color={crest} outline={false} position={[0, 0.06, 0.012]} />
-        </>
+        // A crown left uncoloured is gold, never the outfit's colour.
+        <Crown view={isRearProfileView(view) ? "rear" : view === "right" ? "side" : "front"} color={headwear.color} velvet={headwear.crestColor} />
+      )}
+      {s === "santa-hat" && (
+        <SantaHat view={isRearProfileView(view) ? "rear" : view === "right" ? "side" : "front"} color={headwear.color} fur={headwear.trimColor} />
       )}
       {s === "tiara" && (
-        <>
-          <Flat2DPart w={0.68} h={0.52} r={0.22} color={col} position={[0, 0.24, 0]} />
-          <Flat2DPart w={0.74} h={0.09} r={0.025} color={trim} position={[0, 0.04, 0.008]} />
-          <Flat2DPart w={0.64} h={0.085} r={0.025} color={trim} position={[0, 0.2, 0.008]} />
-          <Flat2DPart w={0.54} h={0.08} r={0.025} color={trim} position={[0, 0.35, 0.008]} />
-        </>
+        // A tiara left uncoloured is silver.
+        <Tiara view={isRearProfileView(view) ? "rear" : view === "right" ? "side" : "front"} color={headwear.color} gem={headwear.crestColor} />
       )}
       {s === "mitre" && (
         <>
@@ -2865,6 +2429,7 @@ export const DynamicWeaponLayer: React.FC<{
 
   return (
     <group scale={[sc, sc, 1]}>
+      {s === "cola-bottle" && <ColaBottle2D />}
       {s === "katana" && (
         <group position={[0.02, 0.16, 0]}>
           {/* Curved Japanese single-edged katana blade + round tsuba handguard + wrapped hilt */}

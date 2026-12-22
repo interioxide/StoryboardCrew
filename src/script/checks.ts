@@ -31,7 +31,7 @@ import {
 import { deckSupportAt, isWalkableDeckPart, solidVolumeAt, validateWorldPlacement, worldZonesFor, type PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { findFlagCollisions } from "../../remotion/lib/flagClearance.js";
 import { VOLLEY_REACH as ARCHER_VOLLEY_REACH } from "../../remotion/lib/archery.js";
-import { computeTabletopSetPieceLifts } from "../../remotion/lib/setPieceGround.js";
+import { GAP, gravityScene, restSetPieces } from "../../remotion/lib/gravity3d.js";
 import { applyBattlefieldStandoff, factionCentroid } from "../../remotion/lib/battlefield.js";
 import { checkJointContinuity } from "../../remotion/lib/rigContinuity.js";
 import { hasGeoRegion } from "../../remotion/lib/geoRegions.js";
@@ -1684,7 +1684,7 @@ export function sceneWarnings(
       // Warn against building flat square box/rounded-box boat or ship platforms instead of using real curved watercraft.
       const WATERCRAFT_PLATFORM_RE = /(^|_|-|\b)(hull|deck|boat|ship|canoe|skiff|raft|carrack|galleon|vessel)($|_|-|\b)/i;
       for (const sp of s.scene3d.setPieces ?? []) {
-        if (!WATERCRAFT_PLATFORM_RE.test(sp.name ?? "")) continue;
+        if (sp.object || !WATERCRAFT_PLATFORM_RE.test(sp.name ?? "")) continue;
         const parts = sp.parts ?? [];
         if (parts.length === 0) continue;
         const hasCurvedHull = parts.some(pt => pt.shape === "boat-hull");
@@ -2116,16 +2116,25 @@ export function sceneWarnings(
           out.push(`scene ${s.id}: setPiece "${sp.name}" floats at y=${sp.pos[1]} (set pos[1] to 0 so floor furniture rests solidly on the ground)`);
         }
       }
-      // Warn when a centered tabletop vessel dips > 4cm below a supporting table/bench slab (auto-seated at render).
-      const setPieces = s.scene3d?.setPieces ?? [];
-      if (setPieces.length >= 2) {
-        const lifts = computeTabletopSetPieceLifts(setPieces);
-        for (let i = 0; i < lifts.length; i++) {
-          if ((lifts[i] ?? 0) > 0.04) {
-            out.push(`scene ${s.id}: setPiece "${setPieces[i]!.name}" dips ${(lifts[i]!).toFixed(2)}u below its supporting tabletop (auto-seated at render; use a grounded small-object shape or raise part pos[1])`);
-          }
+      for (const c of s.characters ?? []) {
+        const to = c.holding?.passTo;
+        if (to && !(s.characters ?? []).some(o => o.id === to && o !== c)) {
+          out.push(`scene ${s.id}: character "${c.id ?? c.role}" passes a gift to "${to}", who is not another character in this scene`);
         }
       }
+      // Report what gravity will move at render time, and stacks that would not stand.
+      const setPieces = s.scene3d?.setPieces ?? [];
+      restSetPieces(setPieces, gravityScene(s.scene3d ?? {}, s.characters ?? [])).forEach((rest, i) => {
+        const name = setPieces[i]!.name;
+        const fallen = rest.raised - rest.dy;
+        if (rest.raised > GAP) {
+          out.push(`scene ${s.id}: setPiece "${name}" dips ${rest.raised.toFixed(2)}u below its supporting tabletop or floor and is raised at render (set placement: "free" to keep it where authored)`);
+        }
+        if (fallen > GAP) {
+          out.push(`scene ${s.id}: setPiece "${name}" floats and is lowered ${fallen.toFixed(2)}u at render (set placement: "free" to keep it where authored)`);
+        }
+        if (rest.unstableOn) out.push(`scene ${s.id}: setPiece "${name}" is unstable: its middle is not over "${rest.unstableOn}"`);
+      });
     }
     // A sitting pose needs something to sit on: a chair, armchair, sofa, bed, bench, stool or throne under the character.
     {

@@ -5,8 +5,18 @@ import {
   HEAD_OUTLINES,
   SIDE_FACE,
   edgesAt,
-  farSideHairPlacement,
+  headYaw,
+  morphHeadOutline,
 } from "../../remotion/lib/profileShapes.js";
+
+describe("angled head shape", () => {
+  test("a three-quarter head never grows the side profile's nose and lips", () => {
+    expect(morphHeadOutline(headYaw("three-quarter", Math.PI / 2))).toEqual(morphHeadOutline(Math.PI / 4));
+    expect(morphHeadOutline(headYaw("back-three-quarter", Math.PI / 2))).toEqual(morphHeadOutline((3 * Math.PI) / 4));
+    expect(headYaw("side", Math.PI / 2)).toBe(Math.PI / 2);
+    expect(headYaw("three-quarter", 0.3)).toBe(0.3);
+  });
+});
 
 describe("anatomical 2D character face shapes and organic hair outlines", () => {
   test("FRONT_HEAD_OUTLINE preserves the canonical bounding box and tapers cleanly from temples to jaw", () => {
@@ -43,11 +53,4 @@ describe("anatomical 2D character face shapes and organic hair outlines", () => 
     }
   });
 
-  test("farSideHairPlacement keeps side hair locks stable during gentle front-3/4 camera orbits", () => {
-    expect(farSideHairPlacement("bun", true, 0.25)).toBe("front");
-    expect(farSideHairPlacement("ponytail", true, 0.5)).toBe("front");
-    expect(farSideHairPlacement("bun", true, 0.85)).toBe("hide");
-    expect(farSideHairPlacement("long", true, 0.85)).toBe("behind");
-    expect(farSideHairPlacement("bun", true)).toBe("hide");
-  });
 });

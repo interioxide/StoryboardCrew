@@ -45,6 +45,7 @@ export const PROP_FOOTPRINT: Partial<Record<Prop3dSpec["type"], readonly [number
   drum: [0.85, 0.9, 0.85],
   crocodile: [0.7, 0.45, 2.2],
   "crocodile-skeleton": [0.7, 0.45, 2.2],
+  "reindeer-sleigh": [6.4, 1.8, 1.3],
   "cash-stack": [1.0, 0.7, 0.7],
   "server-rack": [1.1, 2.2, 0.95],
   microchip: [2.2, 2.6, 0.4],

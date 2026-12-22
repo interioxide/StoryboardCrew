@@ -1,3 +1,9 @@
+import { Crown } from "./Crown2D";
+import type { ThrowObject } from "../../src/script/scriptJson";
+import { ThrownObject2D } from "./ThrownObject2D";
+import { HeldGift2D } from "./HeldGift2D";
+import { carry, carryArms, GIFT_DRAW_SCALE, GIFT_GRIP, type Pass } from "../lib/holding";
+import { THROW_CYCLE_SEC, THROW_RELEASE, throwArc, throwObjects, throwPose } from "../lib/throwing";
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
@@ -14,8 +20,9 @@ import { useDocTextures } from "./Document3D";
 import type { DocLook } from "../lib/docTexture";
 import { DOC_ASPECT } from "../lib/docReveal";
 import type { DocRevealSpec } from "../../src/script/scriptJson.js";
-import { BACK_THREE_QUARTER_HAIR_OUTLINES, earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, hidesEar, morphHeadOutline, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
-import { OutlinePart, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, ThreeQuarterNose } from "./ProfileParts";
+import { BACK_THREE_QUARTER_HAIR_OUTLINES, earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, headYaw, hidesEar, morphHeadOutline, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_FACE, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
+import { FACIAL_HAIR_Y, FRONT_BEARDS, type FrontBeardStyle } from "../lib/beardShapes";
+import { OutlinePart, Smooth, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, ThreeQuarterNose } from "./ProfileParts";
 import { clothSway } from "../lib/clothSway";
 import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
 import { hoseLimbPoints, jointedLimbPoints, type InkPath, type RibbonWidth } from "../lib/hoseLimb";
@@ -902,17 +909,6 @@ function makeDroopingWhiskerShape(side: 1 | -1): THREE.Shape {
   return s;
 }
 
-function makeLongChinBeardShape(): THREE.Shape {
-  const s = new THREE.Shape();
-  s.moveTo(-0.09, -0.09);
-  s.lineTo(0.09, -0.09);
-  s.quadraticCurveTo(0.08, -0.25, 0.045, -0.36);
-  s.quadraticCurveTo(0.0, -0.43, -0.045, -0.36);
-  s.quadraticCurveTo(-0.08, -0.25, -0.09, -0.09);
-  s.closePath();
-  return s;
-}
-
 /**
  * One half of a classic upper-lip mustache: full and rounded under the nose, parted at the
  * philtrum, tapering outward to a tip that flicks slightly up. side = -1 (viewer's left) or 1.
@@ -968,7 +964,18 @@ const Mustache2D: React.FC<{ color: string; small?: boolean; z?: number }> = ({ 
 
 const DROOPING_WHISKER_L = makeDroopingWhiskerShape(-1);
 const DROOPING_WHISKER_R = makeDroopingWhiskerShape(1);
-const LONG_CHIN_BEARD = makeLongChinBeardShape();
+
+/** A chin beard: inked wavy silhouette with darker and lighter locks for volume. */
+const FrontBeard: React.FC<{ style: FrontBeardStyle; color: string }> = ({ style, color }) => {
+  const { outline: points, shadows, lights } = FRONT_BEARDS[style];
+  return (
+    <group>
+      <Smooth points={points} color={color} ink={0.015} />
+      {shadows.map((pts, i) => <OutlinePart key={`s${i}`} pts={pts} color={shadeHex(color, 0.8)} ink={0} position={[0, 0, 0.003]} />)}
+      {lights.map((pts, i) => <OutlinePart key={`l${i}`} pts={pts} color={shadeHex(color, 1.16)} ink={0} position={[0, 0, 0.004]} />)}
+    </group>
+  );
+};
 
 /** Lower-jaw 5-o'clock shadow contour that matches the exact rounded chin & cheek curve of the head (w=0.82, h=0.88, r=0.36 at y=0.42). */
 function makeJawStubbleShape(): THREE.Shape {
@@ -1400,6 +1407,13 @@ const HoseLimb: React.FC<{
 };
 
 /** End point of a two-bone limb (forward kinematics, rig angle convention). */
+const thrownKind = (spec: { throwObject?: { kind: ThrowObject["kind"] } }) => {
+  const kind = spec.throwObject?.kind ?? "stone";
+  return kind === "none" ? "stone" : kind;
+};
+/** Height of the hips, where the torso group stands. */
+const HIP_HEIGHT = 0.92;
+
 function limbEnd(root: [number, number], a1: number, a2: number, l1: number, l2: number): [number, number] {
   const ex = root[0] + l1 * Math.sin(a1);
   const ey = root[1] - l1 * Math.cos(a1);
@@ -2260,6 +2274,8 @@ export type Character2D3DProps = {
   cloth?: { strength: number; indoors: boolean };
   /** Natural dimensions and chin/neck anchor ratio for `appearance.photoHead`. */
   photoHeadMeta?: PhotoHeadMeta;
+  /** This character's side of a hand-over in the scene, and the gift being passed. */
+  handover?: { pass: Pass; gift: NonNullable<CharacterSpec["holding"]> };
 };
 
 /** Native Three.js flat articulated 2D character rig with elbow joints, clean Z-layering, expressive face, upright props, and cast shadows. */
@@ -2276,7 +2292,7 @@ function paintSilhouette(root: THREE.Object3D) {
 }
 
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false, cloth, photoHeadMeta,
+  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false, cloth, photoHeadMeta, handover,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
@@ -2389,7 +2405,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           farLimbShade: profile.farLimbShade,
         }
       : profile;
-  const absYawRad = profile.relYaw !== undefined ? Math.abs(profile.relYaw) : undefined;
+  const headMode = hp.isSide ? "side" : hp.isThreeQuarter ? "three-quarter" : hp.isBackThreeQuarter ? "back-three-quarter" : "front";
+  const absYawRad = profile.relYaw !== undefined ? headYaw(headMode, Math.abs(profile.relYaw)) : undefined;
   const camHorizDist = Math.max(0.25, Math.hypot(camera.position.x - state.x, camera.position.z - state.z));
   const faceShiftY = cameraPitchParallaxY(Math.atan2(camera.position.y - (state.y + EYE_HEIGHT_2D), camHorizDist));
   const angled = profile.isSide || profile.isThreeQuarter || profile.isBackThreeQuarter;
@@ -2404,7 +2421,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const turn = profile.isBack ? 0 : Math.max(-0.22, Math.min(0.22, pose.turn * 0.25));
   const facingSign = profile.dir === 0 ? 1 : profile.dir;
   const bodySX = profile.torsoScaleX;
-  const faceShift = hp.faceShiftX;
+  const faceShift = hp.isThreeQuarter ? Math.min(hp.faceShiftX, THREE_QUARTER_FACE.maxShiftX) : hp.faceShiftX;
   // Gaze in head space: rotate the world offset into the billboard's axes.
   const gazeLocal: [number, number, number] | "camera" =
     gaze === "camera"
@@ -2515,10 +2532,15 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           isProfile: profile.isSide || profile.isThreeQuarter,
         })
       : null;
-  const armLRot = clapKin ? pose.armLRot + (clapKin.armLRot - pose.armLRot) * clapBlend : pose.armLRot;
-  const elbowLRot = clapKin ? pose.elbowLRot + (clapKin.elbowLRot - pose.elbowLRot) * clapBlend : pose.elbowLRot;
-  const armRRot = clapKin ? pose.armRRot + (clapKin.armRRot - pose.armRRot) * clapBlend : pose.armRRot;
-  const elbowRRot = clapKin ? pose.elbowRRot + (clapKin.elbowRRot - pose.elbowRRot) * clapBlend : pose.elbowRRot;
+  // Hands on a held or passed thing, unless the character is down.
+  const gift = handover?.gift ?? spec.holding;
+  const carried = gift && !isDead ? carry(handover?.pass ?? null, GIFT_GRIP[gift.kind] * GIFT_DRAW_SCALE) : null;
+  const hold = carried ? carryArms(carried, pose, { rightX: rightShoulderX - shoulderShift, leftX: leftShoulderX - shoulderShift, y: baseShoulderY + pose.shoulderLift }) : null;
+  const gripping = { left: (carried?.left.weight ?? 0) > 0.5, right: (carried?.right.weight ?? 0) > 0.5 };
+  const armLRot = hold ? hold.armLRot : clapKin ? pose.armLRot + (clapKin.armLRot - pose.armLRot) * clapBlend : pose.armLRot;
+  const elbowLRot = hold ? hold.elbowLRot : clapKin ? pose.elbowLRot + (clapKin.elbowLRot - pose.elbowLRot) * clapBlend : pose.elbowLRot;
+  const armRRot = hold ? hold.armRRot : clapKin ? pose.armRRot + (clapKin.armRRot - pose.armRRot) * clapBlend : pose.armRRot;
+  const elbowRRot = hold ? hold.elbowRRot : clapKin ? pose.elbowRRot + (clapKin.elbowRRot - pose.elbowRRot) * clapBlend : pose.elbowRRot;
   const useClapHands = state.action === "clap" && clapBlend >= 0.4;
   // Angle clapping palms upright (fingers pointing up, flat palms facing each other like 👏)
   // rather than pointing horizontally fingertip-to-fingertip along the forearm.
@@ -2531,7 +2553,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const isThrusting = state.action === "charge" || state.action === "sword_swing" || state.action === "throw";
   const UPRIGHT_WEAPONS = new Set([
     "scroll", "document", "book", "lantern", "astrolabe", "briefcase", "smartphone", "tablet", "laptop", "hologram-pad",
-    "crozier", "staff", "scepter",
+    "crozier", "staff", "scepter", "cola-bottle",
     ...(isThrusting ? [] : ["spear", "pike", "halberd"]),
   ]);
   const UPRIGHT_LEGACY_PROPS = new Set([
@@ -2615,6 +2637,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const frontOfFaceArm = FRONT_OF_FACE_ARM_ACTIONS.has(state.action);
   const leftArmRenderZ = resolveRenderArmZ(profile.leftArmZ, { frontOfFace: frontOfFaceArm, isRight: false, isFar: profile.dir === -1 });
   const rightArmRenderZ = resolveRenderArmZ(profile.rightArmZ, { frontOfFace: frontOfFaceArm, isRight: true, isFar: profile.dir === 1 });
+  const holdZ = Math.max(leftArmRenderZ, rightArmRenderZ) + 0.02;
   const hipFloor = 0.64 + (KNEEL_HIP_Y - 0.64) * kneel;
   const hipY = Math.max(hipFloor, 0.92 + pose.bodyOffsetY);
   const lowerGarmentScaleY = kneelLowerGarmentScaleY(kneel);
@@ -2723,6 +2746,20 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       {/* Y-axis billboarded 2D articulated rig — supports upright, seated_slumped, carried, and lying physical poses */}
       <group ref={rigRef} position={[pose.hipShiftX, poseY, poseZOffset]} rotation={lieFlat ? [-Math.PI / 2, 0, 0] : [0, yaw, 0]} scale={[rigScaleX * body.size, rigScaleY * body.size, body.size]}>
         <StoryGroundProps2D state={state} dir={reachDir} frame={frame} fps={fps} />
+        {state.action === "throw" && spec.throwObject?.kind !== "none" && (() => {
+          const d = isSideViewAction("throw") ? (profile.dir === -1 ? -1 : 1) : reachDir;
+          const at = throwPose(THROW_RELEASE * THROW_CYCLE_SEC);
+          const [hx, hy] = limbEnd([rightShoulderX, shoulderY], at.armR * d, at.elbowR * d, 0.34, 0.38);
+          const tilt = at.tilt * d;
+          const from: [number, number] = [hx * Math.cos(tilt) - hy * Math.sin(tilt), HIP_HEIGHT + hx * Math.sin(tilt) + hy * Math.cos(tilt)];
+          const to: [number, number] = [from[0] + (d * (spec.throwObject?.distance ?? 2.4)) / body.size, 0.11];
+          return throwObjects(state.actionElapsedSec).map((o, i) => {
+            if (o.kind === "held") return null;
+            const u = o.kind === "flying" ? o.u : 1;
+            const [x, y] = throwArc(from, to, u, 0.55);
+            return <ThrownObject2D key={i} kind={thrownKind(spec)} color={spec.throwObject?.color} position={[x, y, 0.2]} spin={-d * u * Math.PI * 2} />;
+          });
+        })()}
         <group position={[innerPosX, innerPosY, 0]} rotation={[0, 0, innerRotZ]}>
         {/* Legs — foreshortened legs when seated front/back or kneeling front/back, or articulated HoseLimb legs when standing/side-seated/side-kneeling */}
         <group
@@ -2991,12 +3028,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0), leftArmRenderZ + 0.006]} rotation={[0, 0, armLRot + elbowLRot]}>
             <DynamicArmTattooLayer tattoos={ap?.tattoos} side="left-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="forearm" limbW={armDistalW} />
           </group>
-          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0.38), leftArmRenderZ + 0.01]} rotation={[0, 0, armLRot + elbowLRot]}>
+          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0.38), gripping.left ? holdZ + 0.004 : leftArmRenderZ + 0.01]} rotation={[0, 0, armLRot + elbowLRot]}>
             {hasLeftGrip ? (
               <CartoonHand2D shape="grip-back" color={leftHandColor} side="left" z={-0.01} rotationZ={leftWristRot} wristWidth={handWristWidth} bareWrist={bareWrist} />
             ) : (
               <CartoonHand2D
-                shape={weaponLeft || (ap?.offhand && ap.offhand.style !== "none") ? "fist" : useClapHands ? "clap" : pose.handL.shape}
+                shape={gripping.left || weaponLeft || (ap?.offhand && ap.offhand.style !== "none") ? "fist" : useClapHands ? "clap" : pose.handL.shape}
                 color={leftHandColor}
                 side="left"
                 facing={resolveHandFacing(profile, pose.handL.facing, useClapHands)}
@@ -3230,13 +3267,13 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0), rightArmRenderZ + 0.007]} rotation={[0, 0, armRRot + elbowRRot]}>
             <DynamicArmTattooLayer tattoos={ap?.tattoos} side="right-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="forearm" limbW={armDistalW} />
           </group>
-          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38), rightArmRenderZ + 0.015]} rotation={[0, 0, armRRot + elbowRRot]}>
+          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38), gripping.right ? holdZ + 0.004 : rightArmRenderZ + 0.015]} rotation={[0, 0, armRRot + elbowRRot]}>
             {hasRightGrip ? (
               <CartoonHand2D shape="grip-back" color={rightHandColor} side="right" z={-0.01} rotationZ={rightWristRot} wristWidth={handWristWidth} bareWrist={bareWrist} />
             ) : (
               <CartoonHand2D
                 shape={
-                  !hideHeldProp && ((ap?.weaponOrProp && ap.weaponOrProp.style !== "none") || (spec.prop && spec.prop !== "none"))
+                  gripping.right || (!hideHeldProp && ((ap?.weaponOrProp && ap.weaponOrProp.style !== "none") || (spec.prop && spec.prop !== "none")))
                     ? "fist"
                     : useClapHands
                       ? "clap"
@@ -3267,6 +3304,13 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               <CartoonHand2D shape={rightGripFrontShape} color={handColor} side="right" z={0.006} rotationZ={rightWristRot} wristWidth={handWristWidth} />
             )}
           </group>
+
+          {carried?.gift && gift && <HeldGift2D kind={gift.kind} color={gift.color} scale={carried.scale} position={[carried.gift[0] + shoulderShift, carried.gift[1], holdZ]} />}
+
+          {state.action === "throw" && spec.throwObject?.kind !== "none" && throwObjects(state.actionElapsedSec).some(o => o.kind === "held") && (() => {
+            const [hx, hy] = limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38);
+            return <ThrownObject2D kind={thrownKind(spec)} color={spec.throwObject?.color} position={[hx, hy, rightArmRenderZ + 0.03]} />;
+          })()}
 
           <StoryHandProps2D
             state={state}
@@ -3560,23 +3604,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     {!hp.isSide && <Flat2DPart w={0.94} h={0.58} r={0.18} color={hairColor} position={[0, -0.24, -0.08]} />}
                     {!hp.isSide && <Flat2DPart w={0.15} h={0.3} r={0.05} color={hairColor} outline={false} position={[-0.38, -0.16, -0.012]} />}
                     {!hp.isSide && <Flat2DPart w={0.15} h={0.3} r={0.05} color={hairColor} outline={false} position={[0.38, -0.16, -0.012]} />}
-                    {/* Crimson velvet royal cap inside the crown */}
-                    <Flat2DPart w={0.62} h={0.24} r={0.12} color="#8F1D24" position={[0, 0.2, -0.006]} />
-                    {/* Sculpted golden medieval circlet with 5 pointed fleurons & central cross */}
-                    <Flat2DPart w={0.78} h={0.15} r={0.03} color="#E6B84C" position={[0, 0.06, 0.012]} />
-                    {([-0.3, -0.15, 0, 0.15, 0.3] as const).map((sx, idx) => {
-                      const sh = idx === 2 ? 0.28 : idx % 2 === 1 ? 0.21 : 0.19;
-                      return (
-                        <group key={idx} position={[sx, 0.12 + sh / 2, 0.002]}>
-                          <Flat2DPart w={0.11} h={sh} r={0.03} color="#E6B84C" />
-                          <Flat2DPart w={0.075} h={0.075} r={0.038} color="#FDE047" outline={false} position={[0, sh / 2 + 0.02, 0.004]} />
-                        </group>
-                      );
-                    })}
-                    {/* Jewel studs along the circlet */}
-                    <Flat2DPart w={0.075} h={0.065} r={0.03} color="#C83E3B" outline={false} position={[0, 0.06, 0.02]} />
-                    <Flat2DPart w={0.06} h={0.055} r={0.025} color="#1D4ED8" outline={false} position={[-0.22, 0.06, 0.02]} />
-                    <Flat2DPart w={0.06} h={0.055} r={0.025} color="#15803D" outline={false} position={[0.22, 0.06, 0.02]} />
+                    <Crown view={hp.isBack ? "rear" : hp.isSide ? "side" : "front"} />
                   </>
                 ) : hairStyle === "helmet" ? (
                   <Flat2DPart w={0.92} h={0.44} r={0.22} color="#64748B" position={[0, 0.04, 0]} />
@@ -3624,7 +3652,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {([-body.eyeSpacing, body.eyeSpacing] as const).filter(rawEx => (rawEx < 0 ? hp.showLeftEye : hp.showRightEye)).map(rawEx => {
               const ex = hp.isSide ? 0 : rawEx;
               const isFarThreeQuarterEye = hp.isThreeQuarter && ((hp.dir === 1 && rawEx > 0) || (hp.dir === -1 && rawEx < 0));
-              const eyePerspectiveX = isFarThreeQuarterEye ? (profile.farEyeScaleX ?? 0.84) : 1;
+              const eyePerspectiveX = isFarThreeQuarterEye ? Math.max(THREE_QUARTER_FACE.minFarEyeScaleX, profile.farEyeScaleX ?? 0.84) : 1;
               if (eyePerspectiveX <= 0.04) return null;
               if (isDead) {
                 return (
@@ -3874,7 +3902,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
             {/* Illustrated Facial Hair (layered cleanly in front of skin age lines at z=0.011; behind CurvedMouth2D at z=0.024) */}
             {!hp.isSide && effectiveFacialHair && effectiveFacialHair !== "none" && effectiveFacialHair !== "stubble" && (
-              <group position={[0, 0.28, 0.016]}>
+              <group position={[0, FACIAL_HAIR_Y, 0.016]}>
                 {effectiveFacialHair === "mustache" && (
                   <>
                     <Mustache2D color={facialHairColor} />
@@ -3885,45 +3913,16 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                     {/* Historical downward-sweeping parted whiskers (bāzìhú 八字胡) framing the mouth */}
                     <Shape2DPart shape={DROOPING_WHISKER_L} color={facialHairColor} outlineScale={[1.09, 1.09]} castShadow={false} position={[0, 0, 0.011]} />
                     <Shape2DPart shape={DROOPING_WHISKER_R} color={facialHairColor} outlineScale={[1.09, 1.09]} castShadow={false} position={[0, 0, 0.011]} />
-                    {effectiveFacialHair === "long-beard" && (
-                      <>
-                        <Shape2DPart shape={LONG_CHIN_BEARD} color={facialHairColor} outlineScale={[1.09, 1.06]} castShadow={false} position={[0, 0, 0.004]} />
-                        <Flat2DPart w={0.012} h={0.16} r={0.006} color={INK} outline={false} castShadow={false} position={[-0.028, -0.23, 0.008]} />
-                        <Flat2DPart w={0.012} h={0.18} r={0.006} color={INK} outline={false} castShadow={false} position={[0.028, -0.24, 0.008]} />
-                      </>
-                    )}
                   </>
                 )}
-                {effectiveFacialHair === "goatee" && (
-                  <>
-                    <Flat2DPart w={0.28} h={0.2} r={0.095} color={facialHairColor} outlinePad={0.014} castShadow={false} position={[0, -0.14, 0]} />
-                    <Mustache2D color={facialHairColor} small />
-                    <Flat2DPart w={0.013} h={0.085} r={0.006} color={INK} outline={false} castShadow={false} position={[-0.055, -0.17, 0.005]} />
-                    <Flat2DPart w={0.013} h={0.085} r={0.006} color={INK} outline={false} castShadow={false} position={[0.055, -0.17, 0.005]} />
-                  </>
+                {(effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard" || effectiveFacialHair === "long-beard" || effectiveFacialHair === "goatee") && (
+                  <group position={[hp.isThreeQuarter ? -faceShift - 0.01 : 0, 0, 0]} scale={[hp.isThreeQuarter ? 0.95 : 1, 1, 1]}>
+                    <FrontBeard style={effectiveFacialHair} color={facialHairColor} />
+                  </group>
                 )}
-                {(effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard") && (
-                  <>
-                    {/* Full sculpted lower-jaw beard silhouette with thin, delicate cheek line */}
-                    <group position={[hp.isThreeQuarter ? -faceShift - 0.01 : 0, 0, 0]} scale={[hp.isThreeQuarter ? 0.95 : 1, 1, 1]}>
-                    <Flat2DPart w={0.82} h={effectiveFacialHair === "full-beard" ? 0.36 : 0.3} r={0.14} color={facialHairColor} outlinePad={0.013} castShadow={false} position={[0, -0.12, -0.003]} />
-                    {/* Rounded fuller chin drop extending slightly below the jawline */}
-                    <Flat2DPart w={0.56} h={effectiveFacialHair === "full-beard" ? 0.28 : 0.22} r={0.11} color={facialHairColor} outlinePad={0.016} castShadow={false} position={[0, -0.22, -0.001]} />
-                    {/* Seamless beard fill connecting chin & cheeks */}
-                    <Flat2DPart w={0.78} h={0.24} r={0.11} color={facialHairColor} outline={false} castShadow={false} position={[0, -0.12, 0.001]} />
-                    {/* Left & right sideburns rising up to frame cheeks */}
-                    <Flat2DPart w={0.12} h={0.26} r={0.05} color={facialHairColor} outline={false} castShadow={false} position={[-0.34, 0.05, 0]} />
-                    <Flat2DPart w={0.12} h={0.26} r={0.05} color={facialHairColor} outline={false} castShadow={false} position={[0.34, 0.05, 0]} />
-                    </group>
-                    {/* Upper-lip mustache framing the mouth with thin outline */}
-                    {/* Raised above the beard layers (outline included) and a shade darker so it reads against the beard */}
-                    <Mustache2D color={shadeHex(facialHairColor, 0.8)} small z={0.009} />
-                    {/* Hand-drawn vertical beard-strand ink accents */}
-                    <Flat2DPart w={0.013} h={0.1} r={0.006} color={INK} outline={false} castShadow={false} position={[-0.15, -0.18, 0.005]} />
-                    <Flat2DPart w={0.013} h={0.12} r={0.006} color={INK} outline={false} castShadow={false} position={[0, -0.2, 0.005]} />
-                    <Flat2DPart w={0.013} h={0.1} r={0.006} color={INK} outline={false} castShadow={false} position={[0.15, -0.18, 0.005]} />
-                  </>
-                )}
+                {/* Upper-lip mustache, raised above the beard and a shade darker so it reads against it */}
+                {(effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard") && <Mustache2D color={shadeHex(facialHairColor, 0.86)} small z={0.009} />}
+                {effectiveFacialHair === "goatee" && <Mustache2D color={facialHairColor} small z={0.009} />}
               </group>
             )}
 

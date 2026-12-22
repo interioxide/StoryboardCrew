@@ -96,19 +96,6 @@ export const BACK_THREE_QUARTER_HAIR_OUTLINES = {
   ]),
 };
 
-/**
- * Far-side (+X) sidehair placement rule for front vs. three-quarter views (head always faces +X before left mirroring):
- * - `"front"`: render the far-side temple/sideburn lock normally in front of the head edge.
- * - `"behind"`: push long hanging far-side locks behind the head (`z = -0.068`) so they frame the far shoulder without covering the far eye.
- * - `"hide"`: omit short/medium far-side temple sideburns in three-quarter view so hair never dangles across the far eye.
- */
-const LONG_HANGING_HAIR = new Set(["long", "long-layered", "half-up", "wavy", "bob", "side-swept"]);
-export function farSideHairPlacement(style: string, threeQuarter: boolean, absYawRad?: number): "front" | "behind" | "hide" {
-  if (!threeQuarter) return "front";
-  if (absYawRad !== undefined && absYawRad < 0.65) return "front";
-  return LONG_HANGING_HAIR.has(style) ? "behind" : "hide";
-}
-
 /** Geometry-derived horizontal fit for front-drawn hair/headwear placed on a three-quarter or back-three-quarter cranium. */
 export function hairTransformForProfile(
   mode: "front" | ProfileMode,
@@ -126,10 +113,10 @@ export function hairTransformForProfile(
 
 export const HEAD_OUTLINES: Record<ProfileMode, Pt[]> = {
   side: outline([
-    [-0.02, 0.86], [0.2, 0.825], [0.34, 0.72], [0.375, 0.58], [0.348, 0.47], // forehead to the bridge of the nose
-    [0.415, 0.39], [0.472, 0.325], [0.448, 0.285], [0.375, 0.275], // nose
-    [0.405, 0.24], [0.375, 0.21], [0.392, 0.175], [0.345, 0.135], // lips
-    [0.368, 0.07], [0.322, 0.0], [0.21, -0.025], [0.03, -0.01], // chin and tapered jaw
+    [-0.02, 0.86], [0.2, 0.825], [0.34, 0.72], [0.378, 0.58], [0.366, 0.47], // forehead to a shallow bridge
+    [0.408, 0.39], [0.456, 0.325], [0.432, 0.288], [0.386, 0.272], // one soft nose
+    [0.38, 0.235], [0.376, 0.21], [0.378, 0.175], [0.37, 0.13], // lips drawn by the mouth, not the outline
+    [0.372, 0.08], [0.35, 0.028], [0.28, -0.012], [0.16, -0.027], [0.03, -0.01], // rounded chin and jaw
     [-0.15, 0.035], [-0.3, 0.125], [-0.4, 0.28], [-0.43, 0.48], [-0.375, 0.7], [-0.23, 0.82], // back of the skull
   ]),
   "three-quarter": outline([
@@ -245,6 +232,20 @@ export function morphHeadOutline(absYawRad: number): Pt[] {
   return blended;
 }
 
+/**
+ * The turn angle to draw an angled head at. Angled views keep their own face (nose, mouth, two eyes), so the
+ * silhouette must stop at the three-quarter shape: morphing on toward the side profile adds a second nose, lips
+ * and a pointed chin that the face does not line up with. The true side view (`"side"`) keeps the real angle.
+ */
+export function headYaw(mode: "front" | ProfileMode, absYawRad: number): number {
+  if (mode === "three-quarter") return Math.min(absYawRad, Math.PI / 4);
+  if (mode === "back-three-quarter") return Math.max(absYawRad, (3 * Math.PI) / 4);
+  return absYawRad;
+}
+
+/** How far the face of a three-quarter head may slide and its far eye narrow: the values at `headYaw`'s 45° limit. */
+export const THREE_QUARTER_FACE = { maxShiftX: 0.1344, minFarEyeScaleX: 0.52 };
+
 /** Where the face sits on the side of the head. */
 export const SIDE_FACE = {
   eye: [0.2, 0.46] as Pt,
@@ -307,77 +308,27 @@ export function fitToTorso(fit: TorsoFit, x: number, y: number): Pt {
   return [mid + (f * (edges[1] - edges[0])) / 2 + (Math.abs(x) > half ? (x - u * half) * 0.4 : 0), y];
 }
 
-/** Hair seen from the side, as up to four pieces: `back` hangs behind the head, `cap` covers the skull, `fringe` falls over the forehead. */
-export type SideHair = { back?: Pt[]; cap: Pt[]; fringe?: Pt[]; bun?: { x: number; y: number; w: number; h: number; band?: string } };
-
-const cap = (lift = 0, opts: { nape?: number; overEar?: boolean; bulge?: number } = {}): Pt[] => {
-  const { nape = 0.3, overEar = false, bulge = 0 } = opts;
-  return [
-    [0.32, 0.66], [0.385, 0.72], [0.365, 0.86 + lift], [0.2, 0.94 + lift], [-0.12, 0.95 + lift], [-0.36 - bulge, 0.85 + lift * 0.5], [-0.46 - bulge, 0.6], [-0.45 - bulge, 0.4], [-0.39 - bulge, nape],
-    [-0.27, nape + 0.01],
-    ...(overEar ? ([[-0.04, nape + 0.06], [0.03, 0.34], [0.05, 0.52]] as Pt[]) : ([[-0.23, 0.42], [-0.19, 0.54], [-0.06, 0.58], [-0.03, 0.47], [0.02, 0.47]] as Pt[])),
-    [0.08, 0.62],
-  ];
-};
-const hang = (bottom: number, wide = 0): Pt[] => [
-  [-0.06, 0.74], [-0.36, 0.78], [-0.49, 0.5], [-0.53 - wide, 0.1], [-0.55 - wide, bottom * 0.5], [-0.48 - wide, bottom], [-0.3, bottom - 0.04], [-0.14, bottom + 0.06], [-0.08, bottom * 0.4 + 0.1], [0.0, 0.2], [0.04, 0.5],
-];
-const SWEPT: Pt[] = [[0.02, 0.9], [0.24, 0.9], [0.4, 0.78], [0.415, 0.62], [0.34, 0.655], [0.22, 0.69], [0.06, 0.74], [-0.08, 0.82]];
-const CURTAIN: Pt[] = [[0.1, 0.9], [0.3, 0.88], [0.4, 0.74], [0.3, 0.7], [0.16, 0.64], [0.07, 0.5], [0.0, 0.62], [-0.04, 0.8]];
-const tail = (x: number, y: number, len: number): Pt[] => [[x + 0.08, y + 0.06], [x - 0.1, y + 0.1], [x - 0.26, y - 0.06], [x - 0.28, y - len * 0.6], [x - 0.18, y - len], [x - 0.08, y - len * 0.6], [x - 0.04, y - 0.1]];
-const braid = (len: number): Pt[] => [[-0.24, 0.34], [-0.42, 0.34], [-0.48, 0.1], [-0.46, 0.2 - len * 0.6], [-0.38, 0.2 - len], [-0.3, 0.2 - len * 0.6], [-0.26, 0.1]];
-const bumps = (n: number, rx: number, ry: number): Pt[] =>
-  Array.from({ length: n * 2 }, (_, i): Pt => {
-    const a = 0.4 + (i / (n * 2 - 1)) * 3.25; // over the top, from the forehead to the nape
-    const r = i % 2 ? 1.07 : 0.97;
-    return [-0.04 + Math.cos(a) * rx * r, 0.52 + Math.sin(a) * ry * r];
-  });
-
 /** Styles long enough over the ears to hide them from the side. */
 const OVER_EAR = new Set(["long", "long-layered", "wavy", "bob", "half-up"]);
 export const hidesEar = (style: string): boolean => OVER_EAR.has(style);
-
-/** The side view of a hair style; `len` is its length setting. Under a hat, nothing rises above the crown. */
-export function sideHair(style: string, len = 1, underHat = false): SideHair | undefined {
-  const bun = (x: number, y: number, w: number, h: number, band?: string) => (underHat ? {} : { bun: { x, y, w, h, ...(band ? { band } : {}) } });
-  const lift = (n: number) => (underHat ? 0 : n);
-  switch (style) {
-    case "bald": return undefined;
-    case "long": return { back: hang(-0.3 * len), cap: cap(0, { overEar: true }), fringe: SWEPT };
-    case "long-layered": return { back: hang(-0.44 * len, 0.03), cap: cap(0.01, { overEar: true }), fringe: CURTAIN };
-    case "wavy": return { back: hang(-0.2 * len, 0.07), cap: cap(0.02, { overEar: true, bulge: 0.03 }), fringe: SWEPT };
-    case "half-up": return { back: hang(-0.26 * len), cap: cap(), fringe: SWEPT, ...bun(-0.26, 0.93, 0.28, 0.2, "#EF4444") };
-    case "bob": return { cap: cap(0.01, { nape: 0.0, overEar: true, bulge: 0.04 }), fringe: SWEPT };
-    case "pixie": return { cap: cap(0.02, { nape: 0.2 }), fringe: SWEPT };
-    case "side-braid":
-    case "braid":
-    case "pigtails": return { back: braid(style === "pigtails" ? 0.55 * len : 0.75 * len), cap: cap(), fringe: SWEPT };
-    case "ponytail": return { back: tail(-0.36, 0.66, 0.62 * len), cap: cap(), fringe: SWEPT };
-    case "bun": return { cap: cap(), fringe: SWEPT, ...bun(-0.32, 0.88, 0.34, 0.3, "#E6B84C") };
-    case "topknot": return { cap: cap(), ...bun(-0.12, 1.0, 0.22, 0.24 * len, "#E6B84C") };
-    case "curly": return { cap: [...bumps(7, 0.46, underHat ? 0.36 : 0.46), [-0.22, 0.2], [-0.19, 0.5], [-0.06, 0.57], [0.02, 0.5], [0.1, 0.66], [0.3, 0.66]] };
-    case "afro": return { cap: [...bumps(8, underHat ? 0.48 : 0.58, underHat ? 0.36 : 0.6), [-0.24, 0.1], [-0.2, 0.46], [-0.06, 0.57], [0.02, 0.5], [0.1, 0.66], [0.3, 0.66]] };
-    case "spiky": return underHat ? { cap: cap() } : { cap: [[0.31, 0.665], [0.46, 0.84], [0.3, 0.86], [0.34, 1.03], [0.14, 0.94], [0.08, 1.1], [-0.08, 0.95], [-0.22, 1.05], [-0.28, 0.88], [-0.48, 0.9], [-0.44, 0.7], [-0.56, 0.6], [-0.45, 0.48], [-0.46, 0.28], [-0.36, 0.14], [-0.23, 0.15], [-0.2, 0.34], [-0.185, 0.5], [-0.07, 0.55], [-0.015, 0.43], [0.045, 0.45], [0.08, 0.62]] };
-    case "pompadour": return { cap: cap(), fringe: underHat ? undefined : [[-0.2, 0.86], [0, 1.02], [0.26, 1.08], [0.47, 0.98], [0.45, 0.8], [0.34, 0.72], [0.2, 0.76]] };
-    case "side-part": return { cap: cap(lift(0.03)), fringe: underHat ? undefined : [[0.0, 0.86], [0.2, 0.98], [0.41, 0.88], [0.4, 0.72], [0.24, 0.72]] };
-    case "side-swept": return { cap: cap(lift(0.03)), fringe: SWEPT };
-    case "curtains": return { cap: cap(lift(0.03)), fringe: CURTAIN };
-    case "buzz": return { cap: cap(-0.04, { nape: 0.34 }) };
-    case "tonsure": return { cap: [[0.31, 0.6], [0.36, 0.7], [0.2, 0.72], [-0.1, 0.7], [-0.39, 0.74], [-0.475, 0.5], [-0.45, 0.28], [-0.36, 0.14], [-0.23, 0.15], [-0.2, 0.34], [-0.185, 0.5], [-0.07, 0.55], [-0.015, 0.45], [0.08, 0.56]] };
-    case "slick": return { cap: cap(-0.01) };
-    default: return { cap: cap(lift(0.03)) };
-  }
-}
 
 /** Beards and mustaches seen from the side. */
 export const SIDE_FACIAL_HAIR: Record<"mustache" | "drooping" | "goatee" | "beard" | "full" | "long" | "stubble", Pt[]> = {
   mustache: [[0.19, 0.245], [0.28, 0.285], [0.4, 0.3], [0.44, 0.27], [0.4, 0.25], [0.28, 0.25]],
   drooping: [[0.42, 0.285], [0.34, 0.28], [0.24, 0.2], [0.18, 0.08], [0.23, 0.06], [0.29, 0.16], [0.38, 0.24], [0.43, 0.255]],
-  goatee: [[0.22, 0.14], [0.3, 0.16], [0.4, 0.16], [0.42, 0.06], [0.37, -0.1], [0.28, -0.1], [0.22, 0.02]],
-  beard: [[-0.04, 0.46], [0.03, 0.46], [0.08, 0.3], [0.18, 0.255], [0.34, 0.265], [0.425, 0.24], [0.425, 0.1], [0.38, -0.06], [0.2, -0.1], [0.0, -0.06], [-0.09, 0.08], [-0.06, 0.3]],
-  full: [[-0.04, 0.46], [0.03, 0.46], [0.08, 0.3], [0.18, 0.255], [0.34, 0.265], [0.435, 0.24], [0.455, 0.06], [0.4, -0.16], [0.2, -0.2], [0.0, -0.1], [-0.1, 0.08], [-0.06, 0.3]],
-  long: [[0.2, 0.12], [0.4, 0.14], [0.43, 0], [0.4, -0.22], [0.33, -0.36], [0.24, -0.2], [0.18, 0]],
+  goatee: [[0.23, 0.14], [0.31, 0.165], [0.41, 0.165], [0.44, 0.07], [0.42, -0.02], [0.44, -0.08], [0.37, -0.09], [0.35, -0.16], [0.29, -0.1], [0.22, 0.01]],
+  beard: [[-0.04, 0.46], [0.03, 0.46], [0.08, 0.3], [0.18, 0.255], [0.34, 0.265], [0.425, 0.24], [0.44, 0.1], [0.425, -0.02], [0.37, -0.04], [0.33, -0.11], [0.26, -0.085], [0.18, -0.13], [0.09, -0.07], [0.0, -0.08], [-0.05, 0.01], [-0.095, 0.1], [-0.06, 0.3]],
+  full: [[-0.04, 0.46], [0.03, 0.46], [0.08, 0.3], [0.18, 0.255], [0.34, 0.265], [0.44, 0.24], [0.475, 0.09], [0.455, -0.03], [0.48, -0.1], [0.4, -0.14], [0.39, -0.23], [0.31, -0.19], [0.24, -0.26], [0.16, -0.18], [0.07, -0.16], [0.02, -0.07], [-0.07, -0.03], [-0.1, 0.1], [-0.06, 0.3]],
+  long: [[-0.04, 0.46], [0.03, 0.46], [0.08, 0.3], [0.18, 0.255], [0.34, 0.265], [0.44, 0.23], [0.47, 0.05], [0.45, -0.1], [0.47, -0.19], [0.4, -0.23], [0.41, -0.36], [0.33, -0.31], [0.3, -0.45], [0.23, -0.29], [0.13, -0.24], [0.05, -0.08], [-0.07, -0.02], [-0.1, 0.1], [-0.06, 0.3]],
   stubble: [[-0.08, 0.22], [0.1, 0.2], [0.22, 0.13], [0.33, 0.13], [0.35, 0.06], [0.28, 0.0], [0.06, 0.02], [-0.08, 0.07]],
+};
+
+/** Darker locks over a side-view beard: [root, tip, bend, width]. */
+export const SIDE_BEARD_LOCKS: Record<"goatee" | "beard" | "full" | "long", ReadonlyArray<readonly [Pt, Pt, number, number]>> = {
+  goatee: [[[0.33, 0.07], [0.35, -0.1], 0.015, 0.022]],
+  beard: [[[0.04, 0.24], [0.09, -0.04], -0.025, 0.026], [[0.17, 0.14], [0.22, -0.1], -0.02, 0.026], [[0.3, 0.12], [0.33, -0.07], -0.015, 0.022]],
+  full: [[[0.03, 0.25], [0.09, -0.11], -0.035, 0.03], [[0.17, 0.15], [0.23, -0.22], -0.03, 0.032], [[0.32, 0.13], [0.38, -0.18], -0.02, 0.028]],
+  long: [[[0.03, 0.25], [0.11, -0.19], -0.04, 0.03], [[0.18, 0.15], [0.28, -0.39], -0.035, 0.034], [[0.33, 0.13], [0.39, -0.29], -0.02, 0.028]],
 };
 
 export const SIDE_HATS: Record<"hood" | "capDome" | "capBill" | "neckGuard", Pt[]> = {

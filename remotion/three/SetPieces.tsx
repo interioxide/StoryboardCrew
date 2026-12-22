@@ -12,7 +12,6 @@ import {
 } from "../lib/geo/chamfer";
 import { getLathePresetGeometry } from "../lib/geo/latheProfiles";
 import { getBoatHullGeometry } from "../lib/geo/hull";
-import { computeTabletopSetPieceLifts } from "../lib/setPieceGround";
 import { getOrganicMeshGeometry } from "../lib/geo/organic";
 import { scaleBoxUvs } from "../lib/geo/uv";
 import { SurfaceMaterial } from "./materials";
@@ -24,7 +23,12 @@ import { getCoinTextures } from "./coinTextures";
 import { getSealBumpTexture, getSealTexture } from "./sealTextures";
 import { getPaintingTexture } from "./paintingTex";
 import { getScreenTexture } from "./screenTextures";
+import { LibraryObject3D } from "./LibraryObject3D";
+import { DrawnPart, type PartContext } from "./DrawnPart";
+import { surfaceFor } from "../lib/objects/drawing";
+import { roundedBox } from "../lib/objects/shapes";
 import { Shoe3D } from "./Shoe3D";
+import { shoeLayout } from "../lib/shoeGeometry";
 import { Drum3D } from "./Drum3D";
 import { Starfruit3D } from "./Starfruit3D";
 import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
@@ -490,7 +494,66 @@ function makeStairsGeo(w: number, h: number, d: number, steps = 5): THREE.Extrud
   return geo;
 }
 
-const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number }> = ({ part, pct, tSec }) => {
+/** The plain geometry of a basic shape (rounded where hard-edged), or null for shapes with their own model. */
+function basicGeometry(part: SetPiecePartSpec, custom: THREE.BufferGeometry | null): THREE.BufferGeometry[] | null {
+  const [w, h, d] = part.size;
+  const step = Math.max(0.18, Math.max(w, h, d) / 16);
+  const box = (bw: number, bh: number, bd: number, radius: number) => roundedBox(bw, bh, bd, radius, step);
+  switch (part.shape) {
+    case "box": return [box(w, h, d, 0.032)];
+    case "rounded-box": return part.organicPreset ? [custom!] : [box(w, h, d, part.bevel ?? 0.05)];
+    case "cylinder":
+      return [Math.min(w, h) >= 0.05
+        ? getChamferedCylinderGeometry((w / 2) * (part.topScale ?? 1), w / 2, h, 20)
+        : new THREE.CylinderGeometry((w / 2) * (part.topScale ?? 1), w / 2, h, 20)];
+    case "cone": return [Math.min(w, h) >= 0.06 ? getChamferedConeGeometry(w / 2, h, 18) : new THREE.ConeGeometry(w / 2, h, 16)];
+    case "pyramid": return [new THREE.ConeGeometry(w * 0.707, h, 4).rotateY(Math.PI / 4)];
+    case "sphere": return [new THREE.SphereGeometry(w / 2, 24, 18).scale(1, h / Math.max(0.01, w), d / Math.max(0.01, w))];
+    case "dome": return [new THREE.SphereGeometry(w / 2, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / Math.max(0.01, w / 2), d / Math.max(0.01, w))];
+    case "capsule": return [new THREE.CapsuleGeometry(w / 2, Math.max(0.01, h - w), 8, 16)];
+    case "torus": return [new THREE.TorusGeometry(w / 2, Math.max(0.02, h / 2), 12, 24, Math.PI * 2 * Math.min(1, Math.max(0.1, d)))];
+    case "ring": return [new THREE.TorusGeometry(Math.max(0.05, w / 2), Math.max(0.02, Math.min(h / 2, w * 0.2)), 14, 32)];
+    case "arch":
+      return [
+        box(w * 0.24, h, d, 0.03).translate(-w * 0.36, 0, 0),
+        box(w * 0.24, h, d, 0.03).translate(w * 0.36, 0, 0),
+        box(w, h * 0.2, d, 0.03).translate(0, h * 0.42, 0),
+      ];
+    case "wedge": case "gable-roof": case "hip-roof": case "curved-roof": case "stairs":
+    case "prism": case "extrude-path": case "lathe": case "tube": case "boat-hull":
+      return custom ? [custom] : null;
+    default: return null;
+  }
+}
+
+const contextCache = new WeakMap<SetPiecePartSpec[], Map<string, PartContext[]>>();
+
+/** Shading context for each hand-built part of a piece, worked out once rather than on every frame. */
+export function partContexts(parts: SetPiecePartSpec[], scale: number, night?: boolean): PartContext[] {
+  const byLook = contextCache.get(parts) ?? contextCache.set(parts, new Map()).get(parts)!;
+  const look = `${scale}:${night ? 1 : 0}`;
+  const hit = byLook.get(look);
+  if (hit) return hit;
+  const matrix = (p: SetPiecePartSpec) =>
+    new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0)).setPosition(...p.pos);
+  const floor = Math.min(...parts.map(p => p.pos[1] - p.size[1] / 2));
+  const height = Math.max(...parts.map(p => p.pos[1] + p.size[1] / 2)) - floor;
+  const boxes = parts.map(p =>
+    p.shape === "box" || p.shape === "rounded-box"
+      ? new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(...p.size)).applyMatrix4(matrix(p))
+      : null,
+  );
+  const made = parts.map((p, i) => {
+    const lower = new THREE.Matrix4().makeTranslation(0, -floor, 0);
+    const neighbours = boxes.filter((b, j): b is THREE.Box3 => j !== i && b !== null).map(b => b.clone().applyMatrix4(lower));
+    const toObject = lower.multiply(matrix(p));
+    return { toObject, neighbours, height, scale, night, key: JSON.stringify([height, scale, toObject.elements, neighbours]) };
+  });
+  byLook.set(look, made);
+  return made;
+}
+
+const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number; context: PartContext }> = ({ part, pct, tSec, context }) => {
   const [w, h, d] = part.size;
   const matKind = part.material ?? "matte";
   const opacity = part.opacity ?? (matKind === "glass" || matKind === "membrane" ? 0.42 : matKind === "water" ? 0.72 : 1);
@@ -612,6 +675,12 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
   }, [part.shape, part.organicPreset, part.lathePreset, part.hullStyle, part.hollow, part.pos, w, h, d, part.points, part.points3d, part.path, part.topScale, part.bevel, part.steps, shadingMode, useWorldUv]);
 
   const anim = evaluateSetPiecePartAnimate(part, pct, tSec);
+
+  const surface = isTransparent || anim.colorShifted ? null : surfaceFor(part.material);
+  const basics = useMemo(
+    () => (surface ? basicGeometry(part, customGeo) : null),
+    [surface, part.shape, part.size, part.topScale, part.bevel, part.organicPreset, customGeo], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const renderMaterial = () => {
     const common = {
@@ -926,11 +995,15 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
       })()}
 
       {part.shape === "shoe" && (
-        <Shoe3D
-          size={[w, h, d]}
-          color={anim.color}
-          buckleSide={part.pos[0] < 0 ? -1 : 1}
-        />
+        (() => {
+          const shoe = shoeLayout([w, h, d], part.rotY);
+          return (
+            // The shoe stands on the bottom of the authored box.
+            <group position={[0, (shoe.size[1] - h) / 2, 0]} rotation={[0, shoe.yaw, 0]}>
+              <Shoe3D size={shoe.size} color={anim.color} kind={part.material === "wood" ? "clog" : "leather"} />
+            </group>
+          );
+        })()
       )}
 
       {part.shape === "drum" && (
@@ -1027,7 +1100,21 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     </>
   );
 
-  const wrapped = outline ? <Inked>{body}</Inked> : body;
+  const shapeKey = useMemo(() => JSON.stringify([part.shape, part.size, part.topScale, part.bevel, part.steps, part.points, part.points3d, part.path, part.lathePreset, part.organicPreset, part.hullStyle, part.hollow, part.pos]), [part]);
+  const wrapped = basics && surface ? (
+    <DrawnPart
+      geometries={basics}
+      shapeKey={shapeKey}
+      surface={surface}
+      kind={matKind}
+      color={part.color}
+      finish={part.finish}
+      emissive={anim.emissive}
+      emissiveIntensity={anim.emissiveIntensity}
+      outline={outline}
+      context={context}
+    />
+  ) : outline ? <Inked>{body}</Inked> : body;
   const count = part.repeat?.count ?? 1;
   const [sx, sy, sz] = part.repeat?.step ?? [0, 0, 0];
   const stepRotY = part.repeat?.stepRotY ?? 0;
@@ -1080,10 +1167,13 @@ export const SetPieces: React.FC<{
   fps: number;
   revealAt: number;
   actorPositions?: ReadonlyMap<string, AttachedActorTransform>;
-}> = ({ setPieces, frame, durationFrames = 1, fps, actorPositions }) => {
+  /** After dark, library objects are lifted so they stay readable. */
+  night?: boolean;
+  /** Height of the surface under each piece, for its contact shadow (from restSetPieces). */
+  supports?: (number | null)[];
+}> = ({ setPieces, frame, durationFrames = 1, fps, actorPositions, night, supports }) => {
   const pct = durationFrames > 1 ? frame / (durationFrames - 1) : 0;
   const tSec = frame / Math.max(1, fps);
-  const tabletopLifts = useMemo(() => computeTabletopSetPieceLifts(setPieces), [setPieces]);
   return (
     <>
       {setPieces.map((piece, i) => {
@@ -1116,8 +1206,6 @@ export const SetPieces: React.FC<{
           if (attached.jumpPhase && attached.jumpPhase > 0) {
             rz -= attached.jumpPhase * 0.08;
           }
-        } else {
-          y += tabletopLifts[i] ?? 0;
         }
 
         if (piece.anim && piece.anim.kind !== "none") {
@@ -1163,17 +1251,23 @@ export const SetPieces: React.FC<{
               const ex = piece.explode;
               const amount = ex ? explodeAmount(tSec, ((ex.atPct ?? 0) * Math.max(1, durationFrames - 1)) / Math.max(1, fps), ex.holdS ?? 1.5) : 0;
               const offs = explodeOffsets(piece.parts, amount, ex?.spread ?? 1);
+              if (piece.object) {
+                // The stand-in part carries the resolved size and colour.
+                const stand = piece.parts[0]!;
+                return <LibraryObject3D name={piece.object.name} size={stand.size} color={stand.color} secondaryColor={piece.object.secondaryColor} seed={piece.object.seed ?? i} scale={piece.scale ?? 1} night={night} />;
+              }
+              const contexts = partContexts(piece.parts, piece.scale ?? 1, night);
               return piece.parts.map((part, pi) => (
                 amount > 0 ? (
                   <group key={pi} position={offs[pi]}>
-                    <SetPiecePart part={part} pct={pct} tSec={tSec} />
+                    <SetPiecePart part={part} pct={pct} tSec={tSec} context={contexts[pi]!} />
                   </group>
                 ) : (
-                  <SetPiecePart key={pi} part={part} pct={pct} tSec={tSec} />
+                  <SetPiecePart key={pi} part={part} pct={pct} tSec={tSec} context={contexts[pi]!} />
                 )
               ));
             })()}
-            {piece.pos[1] <= 1.6 && piece.anim?.kind !== "orbit" && piece.anim?.kind !== "flyby" && (() => {
+            {(supports ? supports[i] !== null : piece.pos[1] <= 1.6) && piece.anim?.kind !== "orbit" && piece.anim?.kind !== "flyby" && (() => {
               let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
               for (const p of piece.parts) {
                 const hw = (p.size[0] ?? 1) / 2;
@@ -1188,7 +1282,8 @@ export const SetPieces: React.FC<{
                 <ContactShadow
                   width={Math.min(6, Math.max(0.5, maxX - minX))}
                   depth={Math.min(6, Math.max(0.5, maxZ - minZ))}
-                  position={[(minX + maxX) / 2, 0.005, (minZ + maxZ) / 2]}
+                  // The shadow sits in the piece's own space, on whatever the piece rests on.
+                  position={[(minX + maxX) / 2, ((supports?.[i] ?? 0) - piece.pos[1]) / sc + 0.005, (minZ + maxZ) / 2]}
                   opacity={piece.pos[1] > 0.15 ? 0.3 : 0.38}
                 />
               );

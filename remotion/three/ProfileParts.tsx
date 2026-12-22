@@ -1,6 +1,8 @@
 import React, { useContext, useMemo } from "react";
 import * as THREE from "three";
-import { earPlacement, HEAD_OUTLINES, morphHeadOutline, outline, SIDE_FACE, SIDE_FACIAL_HAIR, SIDE_HATS, sideHair, sideTorso, type ProfileMode, type Pt } from "../lib/profileShapes";
+import { earPlacement, HEAD_OUTLINES, morphHeadOutline, outline, SIDE_FACE, SIDE_BEARD_LOCKS, SIDE_FACIAL_HAIR, SIDE_HATS, sideTorso, type ProfileMode, type Pt } from "../lib/profileShapes";
+import { lock } from "../lib/beardShapes";
+import { isSculptedStyle, sculptedHair, type HairPiece } from "../lib/hairShapes";
 import { garmentMaterialProps, type GarmentFinish } from "../lib/clothing";
 import { makeEarConchaShape, makeEarShape, type NoseShapeKind } from "../lib/anatomyShapes";
 import { Flat2DPart, INK, OUTLINE_PAD, OUTLINE_Z, ShadingContext, Shape2DPart, type TorsoVariant } from "./CharacterAppearanceLayers";
@@ -136,24 +138,27 @@ export const ThreeQuarterNose: React.FC<{ absYawRad?: number; noseShape?: NoseSh
   );
 };
 
+const shade = (hex: string, factor: number) => `#${new THREE.Color(hex).multiplyScalar(factor).getHexString()}`;
+
+/** Sculpted hair: inked silhouette with darker and lighter locks for volume. */
+export const SculptedHair: React.FC<{ piece: HairPiece; color: string; backZ?: number; z?: number }> = ({ piece, color, backZ = -0.085, z = 0.002 }) => (
+  <group>
+    {piece.back?.map((pts, i) => <Smooth key={`b${i}`} points={pts} color={shade(color, 0.86)} z={backZ + i * 0.001} />)}
+    <Smooth points={piece.cap} color={color} z={z} />
+    {piece.shadows.map((pts, i) => <OutlinePart key={`s${i}`} pts={pts} color={shade(color, 0.78)} ink={0} position={[0, 0, z + 0.003]} />)}
+    {piece.lights.map((pts, i) => <OutlinePart key={`l${i}`} pts={pts} color={shade(color, 1.3)} ink={0} position={[0, 0, z + 0.005]} />)}
+    {piece.over?.map((pts, i) => <Smooth key={`o${i}`} points={pts} color={color} z={z + 0.016} />)}
+    {piece.detail?.map((pts, i) => <OutlinePart key={`d${i}`} pts={pts} color={shade(color, 0.72)} ink={0} position={[0, 0, z + 0.02]} />)}
+    {piece.ties?.map((t, i) => <Smooth key={`t${i}`} points={t.pts} color={t.color} z={z + 0.024} />)}
+  </group>
+);
+
 /** Hair from the side, facing right (head units). */
 export const SideHairPart: React.FC<{ style: string; len?: number; color: string; underHat?: boolean }> = ({ style, len = 1, color, underHat = false }) => {
-  const hair = sideHair(style, len, underHat);
-  if (!hair) return null;
+  if (!isSculptedStyle(style)) return null;
   return (
     <group position={[0, 0, 0.024]}>
-      {hair.back && <Smooth points={hair.back} color={color} z={-0.01} />}
-      {hair.bun && (
-        <>
-          <Flat2DPart w={hair.bun.w} h={hair.bun.h} r={Math.min(hair.bun.w, hair.bun.h) / 2} color={color} castShadow={false} position={[hair.bun.x, hair.bun.y, -0.016]} />
-          {hair.bun.band && <Flat2DPart w={hair.bun.w * 0.8} h={0.05} r={0.02} color={hair.bun.band} outline={false} castShadow={false} position={[hair.bun.x * 0.9, hair.bun.y - hair.bun.h / 2, 0.012]} rotationZ={hair.bun.x < -0.2 ? 0.6 : 0} />}
-        </>
-      )}
-      <Smooth points={hair.cap} color={color} z={0.002} />
-      {hair.fringe && <Smooth points={hair.fringe} color={color} z={0.014} />}
-      {(style === "braid" || style === "side-braid") && [0.05, -0.08, -0.21, -0.34].map((y, i) => (
-        <Flat2DPart key={y} w={0.13} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[-0.38, y * len, 0.004]} rotationZ={i % 2 ? -0.4 : 0.4} />
-      ))}
+      <SculptedHair piece={sculptedHair(style, "side", len, underHat)} color={color} backZ={-0.075} />
     </group>
   );
 };
@@ -163,11 +168,13 @@ export const SideFacialHair: React.FC<{ style: string; color: string; dark: stri
   if (style === "stubble") return <group position={[0, 0, 0.007]}><Smooth points={SIDE_FACIAL_HAIR.stubble} color={stubble} ink={0} /></group>;
   const full = style === "beard" || style === "full-beard";
   const drooping = style === "drooping-mustache" || style === "long-beard";
+  const beard = style === "beard" ? "beard" : style === "full-beard" ? "full" : style === "long-beard" ? "long" : style === "goatee" ? "goatee" : null;
   return (
     <group position={[0, 0, 0.014]}>
-      {full && <Smooth points={style === "beard" ? SIDE_FACIAL_HAIR.beard : SIDE_FACIAL_HAIR.full} color={color} ink={0.016} />}
-      {style === "goatee" && <Smooth points={SIDE_FACIAL_HAIR.goatee} color={color} ink={0.016} />}
-      {style === "long-beard" && <Smooth points={SIDE_FACIAL_HAIR.long} color={color} ink={0.02} />}
+      {beard && <Smooth points={SIDE_FACIAL_HAIR[beard]} color={color} ink={0.016} />}
+      {beard && SIDE_BEARD_LOCKS[beard].map(([from, to, bend, width], i) => (
+        <OutlinePart key={i} pts={lock(from, to, bend, width)} color={dark} ink={0} position={[0, 0, 0.002]} />
+      ))}
       <Smooth points={drooping ? SIDE_FACIAL_HAIR.drooping : SIDE_FACIAL_HAIR.mustache} color={full ? dark : color} z={0.004} ink={0.016} />
     </group>
   );

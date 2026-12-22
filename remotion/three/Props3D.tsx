@@ -7,6 +7,7 @@ import type { Prop3dSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
 import { ContactShadow } from "./ContactShadow";
 import { Inked } from "./Inked";
+import { ReindeerSleigh3D } from "./Sleigh3D";
 import { buildFoliageCanopyData, buildSculptedIslandData, type TerrainMeshData } from "../lib/terrain3d";
 import { getBuildingWallTexture, getFacadeTexture, getRoofTexture, getSurfaceRoughnessMap } from "./textures";
 import { SurfaceMaterial } from "./materials";
@@ -320,7 +321,7 @@ const SingleProp: React.FC<{
   const waveScale = isBoat && prop.y !== undefined ? 0.12 : 1;
 
   // Airborne hover & gentle banking for aircraft & satellites.
-  const isAirborne = prop.type === "airplane" || prop.type === "fighter-jet" || prop.type === "helicopter" || prop.type === "satellite";
+  const isAirborne = (prop.type === "reindeer-sleigh" && (prop.y ?? 0) > 0.4) || prop.type === "airplane" || prop.type === "fighter-jet" || prop.type === "helicopter" || prop.type === "satellite";
   const isBio = isBioProp(prop.type);
   const isSpace = isSpaceProp(prop.type);
   const isUnderwater = isUnderwaterProp(prop.type);
@@ -677,6 +678,11 @@ const SingleProp: React.FC<{
         {/* Museum-grade suspended 3D crocodile skeleton */}
         {prop.type === "crocodile-skeleton" && (
           <CrocodileSkeleton3D size={[1.5, 1.2, 6.2]} color={c ?? "#EDE4CE"} />
+        )}
+
+        {/* Scrolled sleigh with a galloping reindeer team (flies when lifted with prop.y) */}
+        {prop.type === "reindeer-sleigh" && (
+          <ReindeerSleigh3D color={c} count={prop.reindeer} frame={frame} fps={fps} flying={(prop.y ?? 0) > 0.4} />
         )}
 
         {/* Sculpted illustrated tree with bark-textured flared roots, forked branches, and noise-displaced vertex-AO canopy */}

@@ -1,0 +1,4 @@
+{
+  "$comment": "ms per frame before the set-piece drawing changes, this machine (npm run bench:set-pieces)",
+  "msPerFrame": 92.32897708333333
+}

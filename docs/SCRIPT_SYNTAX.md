@@ -43,6 +43,7 @@ Available tags (18 presets):
 - **Ending:** optional `Ending: payoff` in `brief.md` (`"ending": "payoff"` in `script.json`; channel default `channel.json` `ending`, `"outro"`) ends a 9:16 video on its last payoff shot: no `## Outro`, no outro scene, no follow badge. 16:9 always ends on an outro.
 - **Shoutout (manual via prompt only):** omitted by default and never auto-added. When explicitly requested with profile screenshot image(s) saved in `videos/<channel>/<slug>/`, add `## Shoutout` in `script.md` (spoken narration, no `Sources:` line) and a `role: "shoutout"`, `template: "shoutout"` scene in `script.json` with `templateProps: { image: "profile.png" }` or `templateProps: { images: ["p1.png", "p2.png"], title?: "Shoutout!" }`. It renders over the outro's dark spotlight + festive VFX backdrop with no logo, no Follow button, and no captions, cycling multiple screenshots sequentially across the scene.
 - **3D Jump Altitude, Attached/Hollow Set Pieces & Tracking Cameras:** `characters[].choreography[]` accepts optional `y` (`-4..30`) for smooth takeoff-crouch + parabolic airborne leaps with automatic takeoff/landing dust clouds; `scene3d.setPieces[]` accepts `attachTo` (character id/role to ride with crouch compression & flight bank) and `hollow: true` (non-ejecting furnaces/cages/bars); `scene3d.camera` / `shots[].camera` supports `"front-follow"` (hero front-facing flight/run tracking) and `"orbit-follow"` (smooth mid-flight orbital tracking); `characters[].action` includes `"eat_fruit"` (with animated bite mark & falling food residue).
+- **Going out of sight:** `characters[].hideAtPct` (0..1) removes a character who has gone down a chimney, into a hole or through a doorway. They shrink toward their feet for 0.3 s before it, so end their choreography at the opening just before that point. Moving a character behind the object is not enough: they still show around it. A character's own `y` is added to the choreography `y`, so set the height in one place only.
 - **Structure:** optional `Structure: explainer | top-n | versus | mystery | then-vs-now` in `brief.md` (`npm run new-video -- --structure <name>`) picks the scriptwriter's beat template.
 
 ```text
@@ -114,6 +115,34 @@ Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the
 
 `"explode": { "atPct": 0.4, "spread": 1, "holdS": 1.5 }` on a set piece makes its parts fly apart from the piece's centre at `atPct` of the scene (0.5 s), hold for `holdS` seconds, and fly back together (0.5 s). Build the object from its real parts (up to 12) and frame it with `macro-prop-orbit` + `focusSetPiece`.
 Use `"atWord": 6` instead of `atPct` to land it on a spoken word.
+
+### Holding in both hands (`characters[].holding`)
+
+`"holding": { "kind": "gold" }` puts something in front of the character with both hands on it: `gold` (open casket), `frankincense` (lidded censer), `myrrh` (flask) or `gift-box`; `color` is optional. The arms stay on it whatever the action, so use head and face reactions. Never fake a held item with a floating set piece.
+
+To hand it over, add `"passTo": "<character id>"` (with `passAtPct`, default 0.35, and `passDurationPct`, default 0.45): the giver reaches out, the receiver takes it and keeps it. Stand the two about 1.0–1.2 apart at nearly the same `z`, facing each other.
+
+### Coca-Cola bottle (`appearance.weaponOrProp`)
+
+`{ "style": "cola-bottle", "scale": 1.4 }` puts a glass bottle with the real Coca-Cola wordmark in the character's hand. The wordmark is a trademark (see `assets/LICENSES.csv`): use it only where the story is about the brand.
+
+### Illustrated objects (`setPieces[].object`)
+
+A set piece can name a ready-drawn object instead of listing `parts`:
+
+```json
+{ "name": "rice_sack", "pos": [1.2, 0, -0.5], "object": { "name": "sack" } }
+```
+
+Names: `chair`, `table`, `bed`, `shelf`, `lamp`, `pot`, `book`, `rug` (household); `stone-house`, `market-stall`, `wall`, `door`, `window`, `stairs`, `column`, `lantern-post` (buildings and street); `clay-jar`, `sack`, `crate`, `basket`, `barrel`, `pouch`, `coins`, `bread` (food, goods, containers); `lantern`, `hammer`, `shovel`, `sword`, `shield`, `drum`, `bell`, `candle-stand`, `scroll` (tools and special items). Optional: `size` `[width, height, depth]`, `color`, `secondaryColor` (bands, tie, roof or awning stripe), `seed` (small differences between copies). An unknown name fails validation, which suggests the closest ones. The sword stands point down and the bell hangs in its own stand. A hand-built piece is never swapped for a library object because of its name.
+
+Hand-built parts are drawn by the same rules: parts whose `material` is matte, plastic, ceramic, wood, stone, rock, plaster, stucco, metal or fabric (or unset) get rounded edges, a surface pattern sized in metres, shading at the foot and joints, and an ink edge (`inkOutline: false` turns it off). Other materials and special shapes keep their own look.
+
+### Gravity (set pieces)
+
+At render, a set piece that floats is lowered onto what is under it (a piece or the floor), and one sunk into a tabletop or the floor is raised. Its contact shadow falls on whatever it rests on. `npm run validate` warns about each move and about a stack whose middle is not over its support.
+
+Left where authored: pieces that already touch something, ride a character (`attachTo`), animate, appear, vanish or explode, are tilted (`rotX`/`rotZ`), hang or fly by name (lamp, lantern, sign, flag, painting, screen, cloud, roof and the like), stand by a prop, dressing item or character, hang high indoors, or are in water, space or vehicle interiors. To keep any other piece in mid-air, set `"placement": "free"` on the piece or the scene.
 
 ### Offline geographic maps (`geoMap`)
 
@@ -223,6 +252,7 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 | Modern life | `selfie`, `livestream`, `check_watch`, `cast_vote` |
 | Seated | `sit_laugh`, `sit_eat`, `sit_weep` |
 
+- A `hug` wraps around the other person's upper back, at a height that follows both builds, with one arm behind them. Don't give either hugger something to hold (`attachTo`) at the same moment, and hug back both ways so it reads as a hug.
 - `hug`, `mano_po`, `punch`, `interview_mic` and `dragged_away` need a second character within 4 units; the actor moves to the right distance by itself. A lone character gets a warning.
 - The other person reacts by themselves if they are only `standing`:
 
@@ -249,6 +279,14 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 **Silhouettes:** set `appearance.silhouette: true` to draw a whole character as one flat ink shape, hiding face and clothing detail (for example a person with no confirmed portrait).
 
 **Photo-head cutouts (opt-in):** on documentary videos created with `--photo-heads` (`PhotoHeads: on` in `brief.md`), set `appearance.photoHead` to attach a cropped real-life face-and-hair PNG cutout to a real person's head bone: `{ "src": "heads/<id>.png", "scale"?: 0.5..1.8, "offsetX"?: -0.4..0.4, "offsetY"?: -0.4..0.4, "flipX"?: boolean, "outline"?: boolean, "anchorY"?: 0..0.5 }`. Remote URLs and non-PNG files are rejected by `npm run validate`; files under `assets/images/` require a license row in `assets/LICENSES.csv`. Keep `hairStyle` and `facialFeatures.skinTone` set so back views fall back cleanly. Reaction symbols (`exclamation`, `question_mark`, `lightbulb`, etc.) always render as the top overlay above both the photo head and headwear.
+
+**Santa hat:** `"style": "santa-hat"` is a floppy red velvet hat with a fur trim and pompom; `color` changes the velvet and `trimColor` the fur. Use it instead of building one from `customAccents`.
+
+**Throwing:** a character with `"action": "throw"` holds an object, winds up, lets go, and the object spins through the air and lands ahead of them, once every 1.6 s. Choose it with `"throwObject": { "kind": "stone" | "pouch" | "ball" | "coin" | "bottle" | "none", "color"?, "distance"? }` (a stone when unset). Don't also animate a set piece or projectile for the same throw.
+
+**Crown:** `appearance.headwear: { "style": "crown" }` is a jewelled gold crown with a velvet cap, drawn for front, side and back views. `color` changes the metal (gold when left out, not the outfit colour) and `crestColor` the velvet.
+
+**Tiara:** `"style": "tiara"` is a slim silver tiara with diamonds and a centre drop stone, worn over the full hairstyle; `color` changes the metal and `crestColor` the stone. It is not the pope's three-tiered crown: for that use `"hair": "papal_tiara"` (or `costume: "papal_vestments"`).
 
 **Photo-head reactions (`photoHead.variants`):** add other real photos of the same person and the head switches between them by itself, from the `expression` and `facing` you already write:
 
@@ -296,6 +334,7 @@ Use the real shape instead of building it from boxes; validation rejects crude s
 | Drum | `drum` | `drum` |
 | Grain | `grain-stalk`, `grain-patch` (`grainStyle`: `wheat`, `rye`, `rice`, `ergot-rye`) | `grain-field` |
 | Crocodile | `crocodile` (`creatureState`: `alive`, `resting`, `dead`), `crocodile-skeleton` | `crocodile`, `crocodile-skeleton` |
+| Santa's sleigh and reindeer | none | `reindeer-sleigh` (`reindeer`: 0–8, default 8; `y` above 0.4 flies) |
 | TV / Computer screen | `screen` (`screenMotif`: `tv-news`, `tv-bw`, `chart`, `radar`, `cctv`, `medical`, `social`, `generic`, `terminal`, `email`, `alert`, `code`; `screenSubject`: `auto`, `anchor`, `firing-squad`, `courtroom`, `raid`, `crowd`, `protest`, `city`, `ship`, `rocket`, `factory`, `hospital`, `map`; up to 6 `screenLines`; `screenAccent`) | Also supported on `desk` props (`hasComputer: true`) and `tv` dressing |
 | Painting / Fresco | `painting` (`paintingMotif`: `medieval-trial`, `portrait`, `landscape`, `religious`, `battle`, `maritime`; `paintingStyle`: `fresco`, `oil`, `tapestry`, `icon`; optional `text` ribbon) | |
 | Official / Wax Seal | `seal` (`image` optional PNG file name in `assets/images/` logged in `assets/LICENSES.csv` to render a real transparent PD/CC0 logo in 3D; otherwise procedural `sealMotif`: `bsp`, `eagle`, `scales`, `globe`, `star-wreath`, `bank`, `crown`, `cross-keys`, `shield`, `sun-rays`, `torch`, `anchor`, `wax`; `text` top legend, `sealSubtitle` bottom legend, `sealAccent` ring color — PBR-lit embossed relief + 3D bezel) | |
@@ -304,6 +343,8 @@ Use the real shape instead of building it from boxes; validation rejects crude s
 | Desk | | `desk` (`deskStyle`: `executive`, `modern-table`, `study`, `conference`; `hasComputer`, vintage on) |
 | Parametric lathe / hull / portal / organic | `lathe` (`lathePreset`: `vase`, `amphora`, `bottle`, `chalice`, `column`, `turned-leg`, `lamp-shade`, `bowl`, `barrel`, `plate`, `cup`, `jar`, `pot`, `flask`, `mortar`, `pestle`), `boat-hull` (`hullStyle`: `skiff`, `dugout`, `sampan`, `galleon`, `junk`, `cargo`, `warship`; optional `hollow`), `portal-doors` (`openAtPct`, `openDurationPct`, `openAngleDeg` hinged double leaves), or any part with `organicPreset` (`cushion`, `sack`, `boulder`, `foliage-clump`, `fruit-curved`, `food-mound`, `loaf`, `pastry`) | |
 | Foods, utensils & small objects | Bottom-grounded (`y = 0`) multi-part shapes: `food-banana-bunch`, `food-plate-meal`, `utensil-spoon`, `utensil-fork`, `utensil-knife`, `utensil-ladle`, `utensil-chopsticks`, `cookware-pot`, `tableware-mug`, `bottle-labeled`, `dropper-vial`, `mortar-pestle`, `woven-tray`; culinary PBR materials: `terracotta`, `ceramic-glazed`, `wicker`, `food-grain`, `food-baked`, `food-fruit`, `food-sauce`, `brushed-metal` | Optional `secondaryColor` tints accent parts (label, liquid, stem, entree) |
+
+A `shoe` part is a laced leather shoe in the part's `color`; with `material: "wood"` it is a carved clog. The longer of its width and depth is its length. Without `rotY`, a part wider than it is deep is shown side-on, toe to the right.
 
 **Surface finishes & lighting moods:** Every `setPieces` part accepts an optional `finish` (`"clean" | "worn" | "aged" | "wet"`). When omitted, surfaces dynamically derive their finish from the scene's `weather` (outdoor rain → `wet`) and `era` (`ancient`/`medieval` → `aged`, `early-modern`/`vintage` → `worn`, modulated by `render_flags.surface_wear`). `scene3d.lighting` and `lightingTo` support `"day"`, `"golden"`, `"night"`, `"dramatic"`, `"noir"`, `"overcast"`, `"candlelit"`, `"storm"`, `"clinical"`, and `"sunset"`, with optional `keyAzimuth` (`-180..180°`) and `keyElevation` (`5..85°`) overrides.
 

@@ -1,0 +1,3040 @@
+{
+  "version": 1,
+  "slug": "the-great-fire-of-london",
+  "topic": "The Great Fire of London",
+  "format": "short-9x16",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast?",
+    "measuredSeconds": 2.64
+  },
+  "narrationSeconds": 41.2,
+  "scenes": [
+    {
+      "id": "s1",
+      "role": "hook",
+      "narration": "A room full of everyday things, resting on the floor in daylight for the benchmark.",
+      "template": "did-you-know",
+      "pose": "surprised",
+      "onScreenText": [
+        "So fast?"
+      ],
+      "templateProps": {
+        "text": "Why did London's great fire spread so fast?"
+      },
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "setPieces": [
+          {
+            "name": "bench-item-0",
+            "pos": [
+              -4.0,
+              0,
+              -5.0
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-1",
+            "pos": [
+              -1.2999999999999998,
+              0,
+              -5.0
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-2",
+            "pos": [
+              1.4000000000000004,
+              0,
+              -5.0
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-3",
+            "pos": [
+              4.100000000000001,
+              0,
+              -5.0
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-4",
+            "pos": [
+              -4.0,
+              0,
+              -3.3
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-5",
+            "pos": [
+              -1.2999999999999998,
+              0,
+              -3.3
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-6",
+            "pos": [
+              1.4000000000000004,
+              0,
+              -3.3
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-7",
+            "pos": [
+              4.100000000000001,
+              0,
+              -3.3
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-8",
+            "pos": [
+              -4.0,
+              0,
+              -1.6
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-9",
+            "pos": [
+              -1.2999999999999998,
+              0,
+              -1.6
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-10",
+            "pos": [
+              1.4000000000000004,
+              0,
+              -1.6
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-11",
+            "pos": [
+              4.100000000000001,
+              0,
+              -1.6
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-12",
+            "pos": [
+              -4.0,
+              0,
+              0.09999999999999964
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              }
+            ]
+          },
+          {
+            "name": "bench-item-13",
+            "pos": [
+              -1.2999999999999998,
+              0,
+              0.09999999999999964
+            ],
+            "parts": [
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  -0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -1.23,
+                  0.27,
+                  0
+                ],
+                "color": "#9AA5B1",
+                "material": "metal",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -1.0999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  -0.77,
+                  0.7,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.0,
+                  0.55,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  -0.28,
+                  0.27,
+                  0
+                ],
+                "color": "#C97B4A",
+                "material": "ceramic",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  -0.15,
+                  0.71,
+                  0
+                ],
+                "color": "#8A5A36",
+                "material": "wood"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  0.18,
+                  0.7,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.7,
+                  0.08,
+                  0.5
+                ],
+                "pos": [
+                  0.95,
+                  0.55,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick"
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.55,
+                  0.08
+                ],
+                "pos": [
+                  0.6699999999999999,
+                  0.27,
+                  0
+                ],
+                "color": "#A8553A",
+                "material": "brick",
+                "repeat": {
+                  "count": 2,
+                  "step": [
+                    0.56,
+                    0,
+                    0
+                  ]
+                }
+              },
+              {
+                "shape": "sphere",
+                "size": [
+                  0.24,
+                  0.24,
+                  0.24
+                ],
+                "pos": [
+                  0.7999999999999999,
+                  0.71,
+                  0
+                ],
+                "color": "#8D8A84",
+                "material": "stone"
+              },
+              {
+                "shape": "rounded-box",
+                "size": [
+                  0.24,
+                  0.22,
+                  0.24
+                ],
+                "pos": [
+                  1.13,
+                  0.7,
+                  0
+                ],
+                "color": "#8A2E2A",
+                "material": "fabric"
+              }
+            ]
+          }
+        ],
+        "autoObjectZoom": false
+      }
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London\n- https://en.wikipedia.org/wiki/Great_Fire-of-London",
+    "hashtags": [
+      "#shorts",
+      "#history",
+      "#london"
+    ],
+    "thumbnailText": "Four days burning"
+  }
+}

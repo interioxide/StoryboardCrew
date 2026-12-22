@@ -1,10 +1,10 @@
 import type { PlannedCharacter } from "../../src/script/carryOver.js";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
-import { evaluateActor3d, SLOT_X, type Actor3dState } from "./actor3d.ts";
+import { bodyHeightScale, bodyProportions, evaluateActor3d, SLOT_X, type Actor3dState } from "./actor3d.ts";
 import { DRESSING_FOOTPRINT, layoutDressing, WALL_DRESSING } from "./dressing.ts";
 import type { CatalogEntryInfo } from "./modelMatch.ts";
 import { CHARACTER_CORE_RADIUS, collectSceneObstacles, isPointColliding, obstaclesForCharacterAction, resolveCharacterObstacles } from "./obstacles3d.ts";
-import { meetPartners, reactToPartners } from "./storyActions.ts";
+import { meetPartners, nearestPartner, reactToPartners } from "./storyActions.ts";
 import { deckHeightAt, propDomain, snapWallDressingPos, worldZonesFor } from "./worldPlacement.ts";
 import { resolveFlagCollisions } from "./flagClearance.ts";
 import { syncArchers } from "./archery.ts";
@@ -109,5 +109,21 @@ export function stageCast(
     st => st.action !== "carried" && st.y <= 1.2 && isPointColliding(st.x, st.z, obstaclesForCharacterAction(obstacles, st.action, st.y), CHARACTER_CORE_RADIUS),
   );
   const finalCast = needsPostPass ? resolveCharacterObstacles(partnered, obstacles) : partnered;
-  return syncArchers(finalCast, scene3d, scenePct, durationFrames, fps);
+  return syncArchers(aimHugs(finalCast, characters), scene3d, scenePct, durationFrames, fps);
+}
+
+/** Hip height in upper-body units, and how far above the hips the upper back is. */
+const HUG_HIP = 0.92;
+const HUG_BACK = 0.78;
+
+/** Puts each standing hugger's hands at their partner's upper back, so arms never cross a shorter partner's face. */
+function aimHugs(states: Actor3dState[], characters: ReadonlyArray<PlannedCharacter>): Actor3dState[] {
+  const size = (i: number) => bodyHeightScale(bodyProportions(characters[i]!.build, characters[i]!.id ?? characters[i]!.role));
+  return states.map((st, i) => {
+    if (st.action !== "hug" && st.prevAction !== "hug") return st;
+    const mate = nearestPartner(i, states);
+    if (mate < 0) return st;
+    const y = (size(mate) * (HUG_HIP + HUG_BACK)) / size(i) - HUG_HIP;
+    return { ...st, hugY: Math.max(0.12, Math.min(0.68, y)) };
+  });
 }

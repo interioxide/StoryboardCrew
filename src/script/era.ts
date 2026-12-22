@@ -617,6 +617,8 @@ export function checkEraAndTime(source: ScriptJson): string[] {
 
     // 8b. Reject lazy primitive stand-ins for objects that have dedicated sculpted 3D shapes
     for (const sp of s3.setPieces ?? []) {
+      // A library object's parts are only its stand-in box.
+      if (sp.object) continue;
       const shapes = new Set(sp.parts.map(p => p.shape));
       if (/\b(shoe|shoes|boot|boots|slipper|slippers)\b/i.test(sp.name) && !shapes.has("shoe") && sp.parts.some(p => p.shape === "rounded-box" || p.shape === "box")) {
         errs.push(`scene ${s.id}: setPiece "${sp.name}" uses box primitives for shoes — use shape "shoe" or prop type "shoes"`);

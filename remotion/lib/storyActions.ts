@@ -104,6 +104,18 @@ export function reachRight([x, y]: Point): Point {
   return x < INWARD_X ? [bent[0], bent[1] - 2 * PI] : bent;
 }
 
+/**
+ * Arms of a standing hug aimed at the other person's upper back, `y` upper-body units above the hugger's own hips.
+ * The arm on the partner's side passes behind them (the profile layout draws it there); the other wraps in front.
+ */
+export function hugArms(y: number, dir: -1 | 1): Pick<StoryPose, "armL" | "elbowL" | "armR" | "elbowR"> {
+  const front = reachRight([0.82, y]);
+  const behind = reachRight([1.02, y + 0.14]);
+  return dir === 1
+    ? { armR: behind[0], elbowR: behind[1], armL: front[0], elbowL: front[1] }
+    : { armL: -behind[0], elbowL: -behind[1], armR: -front[0], elbowR: -front[1] };
+}
+
 type Frame = Required<Omit<Key, "R" | "L" | "lg">> & { lg?: [number, number, number, number] };
 
 function frameOf(k: Key): Frame {

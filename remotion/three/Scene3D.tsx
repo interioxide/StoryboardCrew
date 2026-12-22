@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { actorKey, computeNeighborClearance, computeSocialContext, facingHorizontalDir, gazeTarget, isLyingAction, shouldCharacterLipSync } from "../lib/actor3d";
+import { actorKey, computeNeighborClearance, computeSocialContext, bodyProportions, bodyHeightScale, facingHorizontalDir, gazeTarget, isLyingAction, shouldCharacterLipSync, vanishScale } from "../lib/actor3d";
 import { nearestPartner, needsPartner } from "../lib/storyActions";
 import { type Camera3dPose, emphasisPunch, objectDiveTiming } from "../lib/camera3d";
 import { joinedPose, joinProgress, sceneCamera, type CameraStyle, type SceneCameraInput } from "../lib/sceneCamera";
@@ -31,6 +31,8 @@ import { worldZonesFor } from "../lib/worldPlacement";
 import { Crowd3D } from "./Crowd3D";
 import { Dressing } from "./dressing";
 import { blendLightMood, lightingWaveProgress, moodFor } from "../lib/lighting";
+import { isNightLighting } from "../lib/objects/drawing";
+import { applyRest, gravityScene, restSetPieces } from "../lib/gravity3d";
 import { applyBattlefieldStandoff, battlefieldExtent } from "../lib/battlefield";
 import { leadProjectileTargets } from "../lib/projectileLead";
 import { hiddenShowcaseDressingIndices, snapToTabletopY, surfaceHeightAt, tabletopSurfaceAt, WALL_DRESSING } from "../lib/dressing";
@@ -275,17 +277,18 @@ export const Scene3D: React.FC<Scene3DProps> = ({
     return resolveVehicleOverlaps(grounded, modelCatalog);
   }, [scene3d.props, scene3d.dressing, modelCatalog]);
 
-  const snappedSetPieces = useMemo(() => {
+  const { pieces: snappedSetPieces, supports: setPieceSupports } = useMemo(() => {
     const rawSets = scene3d.setPieces ?? [];
     const rawProps = scene3d.props ?? [];
     const rawDressing = scene3d.dressing ?? [];
-    if (rawSets.length === 0) return rawSets;
-    return rawSets.map(sp => {
+    const snapped = rawSets.map(sp => {
       const top = tabletopSurfaceAt(rawProps, rawDressing, sp.pos[0], sp.pos[2]);
       const nextY = snapToTabletopY(sp.pos[1], top);
       return nextY !== sp.pos[1] ? { ...sp, pos: [sp.pos[0], nextY, sp.pos[2]] as [number, number, number] } : sp;
     });
-  }, [scene3d.setPieces, scene3d.props, scene3d.dressing]);
+    const rests = restSetPieces(snapped, gravityScene(scene3d, characters));
+    return { pieces: applyRest(snapped, rests), supports: rests.map(r => r.supportY) };
+  }, [scene3d, characters]);
 
   const snappedDressing = useMemo(() => {
     const rawDressing = scene3d.dressing ?? [];
@@ -405,7 +408,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             if (c.id) actorPositions.set(c.id, tr);
             if (!actorPositions.has(c.role)) actorPositions.set(c.role, tr);
           });
-          return <SetPieces setPieces={snappedSetPieces} frame={worldFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} actorPositions={actorPositions} />;
+          return <SetPieces setPieces={snappedSetPieces} supports={setPieceSupports} frame={worldFrame} durationFrames={durationFrames} fps={fps} revealAt={revealAt} actorPositions={actorPositions} night={isNightLighting(activeLightingPct > 0.5 && activeLightingTo ? activeLightingTo : scene3d.lighting)} />;
         })()}
         {scene3d.animals && scene3d.animals.length > 0 && (
           <Animals3D
@@ -526,8 +529,25 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               emergeOpacity = initOp + (1 - initOp) * t;
             }
           }
+          const vanish = vanishScale(c.hideAtPct, worldFrame, durationFrames, fps);
+          if (vanish <= 0) return null;
+          // A gift being passed: the giver names the receiver, and both work from the same path.
+          const giverIdx = c.holding?.passTo ? i : characters.findIndex(o => c.id !== undefined && o.holding?.passTo === c.id);
+          const giverSpec = characters[giverIdx];
+          const receiverIdx = giverSpec ? characters.findIndex(o => o.id === giverSpec.holding?.passTo) : -1;
+          let handover: React.ComponentProps<typeof Character2D3D>["handover"];
+          if (giverSpec?.holding && receiverIdx >= 0 && receiverIdx !== giverIdx) {
+            const person = (k: number) => {
+              const b = bodyProportions(characters[k]!.build, actorKey(characters[k]!, k));
+              return { x: actorStates[k]!.x, size: b.size, height: bodyHeightScale(b) };
+            };
+            const role = i === giverIdx ? "giver" : "receiver";
+            const progress = (worldFrame / Math.max(1, durationFrames) - giverSpec.holding.passAtPct) / giverSpec.holding.passDurationPct;
+            handover = { gift: giverSpec.holding, pass: { role, progress: Math.max(0, Math.min(1, progress)), self: person(i), other: person(role === "giver" ? receiverIdx : giverIdx) } };
+          }
           const rawCharNode = (
             <Character2D3D
+              {...(handover ? { handover } : {})}
               actorId={actorKey(c, i)}
               gaze={gaze}
               reachDir={reachDir}
@@ -556,7 +576,15 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               } : {})}
             />
           );
-          const charNode = c.emerge ? <EmergeGroup opacity={emergeOpacity}>{rawCharNode}</EmergeGroup> : rawCharNode;
+          const shownNode = c.emerge ? <EmergeGroup opacity={emergeOpacity}>{rawCharNode}</EmergeGroup> : rawCharNode;
+          // Shrinks toward the feet, so the character sinks into whatever they are standing on.
+          const { x: atX, z: atZ } = actorStates[i];
+          const atY = actorStates[i].y + (c.y ?? 0); // the drawn feet height
+          const charNode = vanish < 1 ? (
+            <group key={`vanish-${i}`} position={[atX, atY, atZ]} scale={vanish}>
+              <group position={[-atX, -atY, -atZ]}>{shownNode}</group>
+            </group>
+          ) : shownNode;
           if (c.mount) {
             const horseScale = (c.mount.scale ?? 1) * ANIMAL_PRESETS.horse.defaultScale;
             const phaseOffset = (i + 1) * 1.37 + (c.id ? c.id.charCodeAt(0) * 0.13 : 0);

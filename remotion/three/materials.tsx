@@ -38,6 +38,7 @@ export type SurfaceMaterialProps = {
   metalness?: number;
   emissive?: string;
   emissiveIntensity?: number;
+  emissiveMap?: THREE.Texture | null;
   transparent?: boolean;
   opacity?: number;
   side?: THREE.Side;
@@ -69,6 +70,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   metalness,
   emissive,
   emissiveIntensity,
+  emissiveMap,
   transparent,
   opacity,
   side,
@@ -120,7 +122,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         gradientMap={toonGradient(3)}
         {...(map ? { map } : {})}
         {...(bumpMap ? { bumpMap, bumpScale: bumpScale ?? 0.03 } : {})}
-        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8 } : {})}
+        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}) } : {})}
         {...(transparent !== undefined ? { transparent } : {})}
         {...(opacity !== undefined ? { opacity } : {})}
         {...(side !== undefined ? { side } : {})}
@@ -144,7 +146,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
         {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
         {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
         {...(autoRough ? { roughnessMap: autoRough } : {})}
-        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8 } : {})}
+        {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}) } : {})}
         {...(transparent !== undefined ? { transparent } : {})}
         {...(opacity !== undefined ? { opacity } : {})}
         {...(side !== undefined ? { side } : {})}
@@ -164,7 +166,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
       {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
       {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}
       {...(autoRough ? { roughnessMap: autoRough } : {})}
-      {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8 } : {})}
+      {...(emissive ? { emissive, emissiveIntensity: emissiveIntensity ?? 0.8, ...(emissiveMap ? { emissiveMap } : {}) } : {})}
       {...(transparent !== undefined ? { transparent } : {})}
       {...(opacity !== undefined ? { opacity } : {})}
       {...(side !== undefined ? { side } : {})}
