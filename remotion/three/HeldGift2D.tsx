@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { GIFT_DRAW_SCALE } from "../lib/holding";
+import { GIFT_DRAW_SCALE, GIFT_LAYER_STEP } from "../lib/holding";
 
 const INK = "#1D1D1F";
 export type HeldGiftKind = "gold" | "frankincense" | "myrrh" | "gift-box";
@@ -87,13 +87,13 @@ export const HeldGift2D: React.FC<{ kind: HeldGiftKind; color?: string; position
   return (
     <group position={position} scale={[GIFT_DRAW_SCALE * scale[0], GIFT_DRAW_SCALE * scale[1], 1]}>
       {built.map((l, i) => (
-        <group key={i} position={[0, 0, i * 0.0001]}>
+        <group key={i} position={[0, 0, i * GIFT_LAYER_STEP]}>
           {l.ink && (
             <mesh geometry={l.ink}>
               <meshBasicMaterial color={INK} side={THREE.DoubleSide} toneMapped={false} />
             </mesh>
           )}
-          <mesh geometry={l.geo} position={[0, 0, 0.00005]}>
+          <mesh geometry={l.geo} position={[0, 0, GIFT_LAYER_STEP / 2]}>
             <meshBasicMaterial color={l.color} side={THREE.DoubleSide} toneMapped={false} />
           </mesh>
         </group>

@@ -12,6 +12,13 @@ export const GIFT_GRIP = { gold: 0.18, frankincense: 0.125, myrrh: 0.11, "gift-b
 /** Default half width between the hands, and how high above the hips a thing is held. */
 export const HOLD_HAND_X = GIFT_GRIP["gift-box"] * GIFT_DRAW_SCALE;
 export const HOLD_HAND_Y = 0.4;
+/**
+ * Depth between the stacked flat shapes of a held thing. Much closer than this and the depth buffer cannot tell
+ * them apart at camera distance, so they flicker from frame to frame.
+ */
+export const GIFT_LAYER_STEP = 0.002;
+/** How far in front of the thing the gripping hands are drawn: past its topmost layer. */
+export const GRIP_HAND_LIFT = 0.03;
 /** Hands take a thing a little below its middle. */
 const GRIP_DROP = 0.03;
 /** Hip height in rig units: what turns a height above the hips into a height above the floor. */

@@ -2,7 +2,7 @@ import { Crown } from "./Crown2D";
 import type { ThrowObject } from "../../src/script/scriptJson";
 import { ThrownObject2D } from "./ThrownObject2D";
 import { HeldGift2D } from "./HeldGift2D";
-import { carry, carryArms, GIFT_DRAW_SCALE, GIFT_GRIP, type Pass } from "../lib/holding";
+import { carry, carryArms, GIFT_DRAW_SCALE, GIFT_GRIP, GRIP_HAND_LIFT, type Pass } from "../lib/holding";
 import { THROW_CYCLE_SEC, THROW_RELEASE, throwArc, throwObjects, throwPose } from "../lib/throwing";
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -3028,7 +3028,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0), leftArmRenderZ + 0.006]} rotation={[0, 0, armLRot + elbowLRot]}>
             <DynamicArmTattooLayer tattoos={ap?.tattoos} side="left-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="forearm" limbW={armDistalW} />
           </group>
-          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0.38), gripping.left ? holdZ + 0.004 : leftArmRenderZ + 0.01]} rotation={[0, 0, armLRot + elbowLRot]}>
+          <group position={[...limbEnd([leftShoulderX, shoulderY], armLRot, elbowLRot, 0.34, 0.38), gripping.left ? holdZ + GRIP_HAND_LIFT : leftArmRenderZ + 0.01]} rotation={[0, 0, armLRot + elbowLRot]}>
             {hasLeftGrip ? (
               <CartoonHand2D shape="grip-back" color={leftHandColor} side="left" z={-0.01} rotationZ={leftWristRot} wristWidth={handWristWidth} bareWrist={bareWrist} />
             ) : (
@@ -3204,9 +3204,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             {/* Waist belt + buckle (omitted on flowing papal/clergy vestments or when dynamic upperClothing supplies its own belt) */}
             {!isPapal && !isClergy && !ap?.upperClothing?.beltColor && (
               <>
-                <Flat2DPart w={body.torsoW * 0.94} h={0.09} r={0.02} color="#1F2937" outline={false} position={[0, -0.43, 0.014]} />
+                <Flat2DPart w={body.torsoW * 0.94} h={0.09} r={0.02} color="#1F2937" outline={false} position={[0, -0.43, 0.022]} />
                 {!profile.isBack && (
-                  <Flat2DPart w={0.12} h={0.07} r={0.015} color="#D4A373" outline={false} position={[0, -0.43, 0.018]} />
+                  <Flat2DPart w={0.12} h={0.07} r={0.015} color="#D4A373" outline={false} position={[0, -0.43, 0.026]} />
                 )}
               </>
             )}
@@ -3267,7 +3267,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
           <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0), rightArmRenderZ + 0.007]} rotation={[0, 0, armRRot + elbowRRot]}>
             <DynamicArmTattooLayer tattoos={ap?.tattoos} side="right-arm" coverage={armTattooCoverage(ap?.upperClothing?.sleeves)} segment="forearm" limbW={armDistalW} />
           </group>
-          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38), gripping.right ? holdZ + 0.004 : rightArmRenderZ + 0.015]} rotation={[0, 0, armRRot + elbowRRot]}>
+          <group position={[...limbEnd([rightShoulderX, shoulderY], armRRot, elbowRRot, 0.34, 0.38), gripping.right ? holdZ + GRIP_HAND_LIFT : rightArmRenderZ + 0.015]} rotation={[0, 0, armRRot + elbowRRot]}>
             {hasRightGrip ? (
               <CartoonHand2D shape="grip-back" color={rightHandColor} side="right" z={-0.01} rotationZ={rightWristRot} wristWidth={handWristWidth} bareWrist={bareWrist} />
             ) : (

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { carry, carryArms, HOLD_HAND_X, passPoint, SWITCH_AT, type Person } from "../../remotion/lib/holding.js";
+import { carry, carryArms, GIFT_LAYER_STEP, GRIP_HAND_LIFT, HOLD_HAND_X, passPoint, SWITCH_AT, type Person } from "../../remotion/lib/holding.js";
 
 const rest = { armRRot: 0.1, elbowRRot: 0, armLRot: -0.1, elbowLRot: 0 };
 /** Hand position from the arm angles, with the rig's shoulder and limb lengths. */
@@ -24,6 +24,14 @@ describe("two-handed hold", () => {
     const c = carry(null, 0.12);
     expect(c.right.at[0]).toBeCloseTo(0.12, 5);
     expect(c.left.at[0]).toBeCloseTo(-0.12, 5);
+  });
+});
+
+describe("layer depth", () => {
+  test("the hands are drawn in front of every layer of the thing", () => {
+    // The busiest drawing (the casket of coins) has fewer than 14 layers.
+    expect(GRIP_HAND_LIFT).toBeGreaterThan(14 * GIFT_LAYER_STEP);
+    expect(GIFT_LAYER_STEP).toBeGreaterThanOrEqual(0.001);
   });
 });
 
