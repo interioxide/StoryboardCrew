@@ -320,6 +320,12 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 | `underwater` | under the sea | `ground.kind: "seabed"`, `weather: "bubbles"`; props `jellyfish`, `octopus`, `sea-turtle`, `manta-ray`, `anglerfish`, `submarine`, `coral-reef`, `kelp-forest`, `shipwreck`, `hydrothermal-vent` |
 | `fluid`, `vessel` | inside the body (`vessel` is a tunnel: `radius`, `pulseRate`) | `ground.kind: "tissue"` or `"none"`, `weather: "micro-particles"`; props `red-blood-cell`, `white-blood-cell`, `virus`, `bacteria`, `dna-helix`, `neuron`, `cell`, `body-silhouette` (`highlightOrgan`), `organ-heart`, `organ-lungs`, `organ-brain`, `organ-digestive` |
 
+What the science worlds do on their own:
+
+- **Space:** stars are steady and planets, suns and black holes never bob. `planetStyle: "earth"` uses real coastlines and starts on Africa and Europe; the Moon shows its near side.
+- **`vessel`:** red blood cells stream away from the camera and surge with each heartbeat (`pulseRate`; `0` stops them), so add `red-blood-cell` props only for cells you want to feature.
+- **Organs:** drawn from the front, so the body's right side is on the viewer's left. A prop `color` tints the main organ and leaves vessels and neighbouring organs in their own colours.
+
 ### Callouts (`scene3d.callouts`)
 
 Up to 4 pointer lines with a label, fixed to a point in the world: `{ "target": [x, y, z], "label", "sublabel"?, "side"?: "auto"|"left"|"right", "color"?, "atWord"|"atPct"? }`. Labels hold 24 characters, sublabels 32.

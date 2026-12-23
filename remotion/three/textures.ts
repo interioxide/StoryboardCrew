@@ -1,3 +1,4 @@
+import { srgbBytes } from "../lib/scienceShapes.ts";
 import * as THREE from "three";
 import { heightfieldToNormalRGBA, tileFbm2D, tileRidged2D, tileWorley2D } from "../lib/noise.ts";
 
@@ -129,10 +130,7 @@ export function getSkyGradientTexture(zenith: string, horizon: string, nadir: st
 export function getValleyMistTexture(tint = "#E2E8F0"): THREE.CanvasTexture {
   return cachedCanvasTexture(`valley-mist:${tint}`, 256, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
-    const base = new THREE.Color(tint);
-    const r = Math.round(base.r * 255);
-    const g = Math.round(base.g * 255);
-    const b = Math.round(base.b * 255);
+    const [r, g, b] = srgbBytes(tint);
     const vGrad = ctx.createLinearGradient(0, 0, 0, h);
     vGrad.addColorStop(0, `rgba(${r},${g},${b},0)`);
     vGrad.addColorStop(0.45, `rgba(${r},${g},${b},0.34)`);
@@ -398,35 +396,21 @@ function drawGround(ctx: CanvasRenderingContext2D, w: number, h: number, kind: G
     }
 
     if (kind === "seabed") {
-      // Soft undulating sandy ocean floor ripples
-      for (let y = 12; y < h; y += 26) {
-        ctx.strokeStyle = "rgba(8,32,52,0.14)";
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.bezierCurveTo(w * 0.3, y - 8, w * 0.7, y + 8, w, y);
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(186,230,253,0.10)";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(0, y + 4);
-        ctx.bezierCurveTo(w * 0.3, y - 4, w * 0.7, y + 12, w, y + 4);
-        ctx.stroke();
-      }
-      // Soft dappled underwater caustic light patches (no hard circle outlines)
-      for (let i = 0; i < 24; i++) {
-        const cx = hash2(i, 71) * w;
-        const cy = hash2(i, 72) * h;
-        const r = 18 + hash2(i, 73) * 30;
-        const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
-        grad.addColorStop(0, "rgba(186,230,253,0.16)");
-        grad.addColorStop(0.6, "rgba(125,211,252,0.06)");
-        grad.addColorStop(1, "rgba(125,211,252,0)");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Wandering sand ripples that fork and fade, plus broad dunes; every wave repeats across the tile.
+      const img = ctx.getImageData(0, 0, w, h);
+      const tau = Math.PI * 2;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const u = (x / w) * tau, v = (y / h) * tau;
+          const bend = Math.sin(u + 0.7 * Math.sin(v)) * 1.5 + Math.sin(2 * u - v + 1.3) * 0.9 + Math.sin(3 * u + 2 * v) * 0.45;
+          const ripple = Math.sin(v * 9 + u * 2 + bend * 1.6);
+          const patch = 0.5 + 0.5 * Math.sin(u * 2 - v + 2 * Math.sin(v + 0.6) + 0.8);
+          const dune = Math.sin(u + 2 * v + Math.sin(2 * u)) * 5;
+          const k = (y * w + x) * 4, grain = (hash2(x, y) - 0.5) * 9;
+          const add = ripple * (2 + 6 * patch) + dune + grain;
+          for (let c = 0; c < 3; c++) img.data[k + c] = img.data[k + c]! + add;
+        }
+      ctx.putImageData(img, 0, 0);
       // Fine seabed pebbles & shell grit
       for (let i = 0; i < 75; i++) {
         const px = hash2(i, 76) * w;

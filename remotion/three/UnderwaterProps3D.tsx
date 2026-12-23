@@ -1,12 +1,33 @@
-import React, { useMemo } from "react";
+import React from "react";
 import * as THREE from "three";
 import type { Prop3dSpec, UnderwaterPropType } from "../../src/script/scriptJson.js";
+import { loftWing } from "../lib/scienceShapes";
+import { getBoatHullGeometry, hullDeckY, sampleHullBeam } from "../lib/geo/hull";
+import { RimSkin, cached, useLiveGeometry } from "./scienceMaterials";
+import { getGlowTexture } from "./spaceMaterials";
+import { getOctopusSkinTexture, getShipwreckWoodTexture } from "./underwaterMaterials";
 import {
-  getOctopusSkinTexture,
-  getShipwreckWoodTexture,
-  getTurtleShellTexture,
-  getUnderwaterGlowTexture,
-} from "./underwaterMaterials";
+  LURE,
+  VENT_MOUTHS,
+  anemoneGeometry,
+  anglerGeometry,
+  bellGeometry,
+  brainCoralGeometry,
+  branchCoralGeometry,
+  carapaceGeometry,
+  fangsGeometry,
+  finGeometry,
+  flipperGeometry,
+  hindFlipperGeometry,
+  jellyTrailGeometry,
+  kelpGeometry,
+  mantaGeometry,
+  octopusArmsGeometry,
+  reefRockGeometry,
+  rodGeometry,
+  tubeWormGeometry,
+  ventGeometry,
+} from "./seaShapes";
 
 const UNDERWATER_PROP_SET = new Set<string>([
   "jellyfish",
@@ -32,350 +53,269 @@ export function isSeabedProp(type: Prop3dSpec["type"]): boolean {
   return SEABED_GROUNDED.has(type);
 }
 
-/**
- * Builds a single continuous, smoothly tapering S-curved octopus tentacle mesh
- * (zero disconnected segments) plus matching underside suction-cup anchor points.
- */
-let cachedOctoArm: { geo: THREE.BufferGeometry; suckers: Array<[number, number, number, number]> } | null = null;
-function getOctopusArmGeo(): { geo: THREE.BufferGeometry; suckers: Array<[number, number, number, number]> } {
-  if (cachedOctoArm) return cachedOctoArm;
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.14, -0.06, 0),
-    new THREE.Vector3(0.42, -0.26, 0.04),
-    new THREE.Vector3(0.72, -0.52, -0.05),
-    new THREE.Vector3(1.02, -0.68, 0.05),
-    new THREE.Vector3(1.24, -0.56, 0.02),
-  ]);
-  const tubularSegs = 24;
-  const radialSegs = 10;
-  const frames = curve.computeFrenetFrames(tubularSegs, false);
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
+type SeaProps = { color?: string; tSec: number; seed: number };
 
-  for (let i = 0; i <= tubularSegs; i++) {
-    const u = i / tubularSegs;
-    const pt = curve.getPointAt(u);
-    // Smooth organic taper from muscular base (0.105) to fine curled tip (0.016)
-    const radius = 0.105 * Math.pow(1 - u, 0.85) + 0.016;
-    const N = frames.normals[i]!;
-    const B = frames.binormals[i]!;
-    for (let j = 0; j <= radialSegs; j++) {
-      const v = (j / radialSegs) * Math.PI * 2;
-      const cos = Math.cos(v);
-      const sin = Math.sin(v);
-      const vx = pt.x + radius * (cos * N.x + sin * B.x);
-      const vy = pt.y + radius * (cos * N.y + sin * B.y);
-      const vz = pt.z + radius * (cos * N.z + sin * B.z);
-      positions.push(vx, vy, vz);
-      uvs.push(u * 3, j / radialSegs);
+const Skin: React.FC<{ color: string; painted?: boolean; roughness?: number; both?: boolean }> = ({ color, painted = false, roughness = 0.6, both = false }) => (
+  <meshStandardMaterial color={color} vertexColors={painted} roughness={roughness} metalness={0} side={both ? THREE.DoubleSide : THREE.FrontSide} />
+);
+
+/** Additive light ignores fog; otherwise it adds the water colour as a flat card. */
+const Glow: React.FC<{ size: number; color: string; opacity: number }> = ({ size, color, opacity }) => (
+  <sprite scale={[size, size, 1]}>
+    <spriteMaterial map={getGlowTexture()} color={color} transparent opacity={opacity} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+  </sprite>
+);
+
+/** Headlight beam along +X that thins out with distance and has soft edges. */
+const LightBeam: React.FC = () => {
+  const uniforms = React.useMemo(() => ({ uColor: { value: new THREE.Color("#FFF0C2") } }), []);
+  return (
+    <mesh position={[1.5, -0.15, 0]} rotation={[0, 0, Math.PI / 2 - 0.1]}>
+      <coneGeometry args={[0.7, 3, 40, 1, true]} />
+      <shaderMaterial
+        uniforms={uniforms} transparent depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending}
+        vertexShader={`varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main() { vUv = uv; vN = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }`}
+        fragmentShader={`uniform vec3 uColor; varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+void main() {
+  float face = abs(dot(normalize(vN), normalize(vP)));
+  gl_FragColor = vec4(uColor, pow(vUv.y, 2.2) * pow(face, 1.6) * 0.32);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`}
+      />
+    </mesh>
+  );
+};
+
+const Jellyfish: React.FC<SeaProps> = ({ color = "#D9A2D8", tSec, seed }) => {
+  // One quick squeeze, then a slow glide while the bell reopens. Each squeeze pushes it upward.
+  const beat = tSec * 0.62 + seed * 0.2, p = beat - Math.floor(beat);
+  const squeeze = p < 0.24 ? 0.5 - 0.5 * Math.cos((p / 0.24) * Math.PI) : 0.5 + 0.5 * Math.cos(((p - 0.24) / 0.76) * Math.PI);
+  const rise = 0.13 * Math.sin((p - 0.33) * Math.PI * 2);
+  const outer = useLiveGeometry(() => bellGeometry(squeeze), [squeeze]);
+  const inner = useLiveGeometry(() => bellGeometry(squeeze, true), [squeeze]);
+  const trail = React.useMemo(() => jellyTrailGeometry(tSec, squeeze, seed), [tSec, squeeze, seed]);
+  React.useEffect(() => () => { trail.fine.dispose(); trail.arms.dispose(); }, [trail]);
+  return (
+    <group position={[0, 2.05 + rise, 0]} rotation={[0.16, tSec * 0.06 + seed, 0.1]}>
+      <mesh geometry={trail.arms} renderOrder={1}><meshStandardMaterial color="#F2D7E6" emissive={color} emissiveIntensity={0.15} roughness={0.5} transparent opacity={0.62} side={THREE.DoubleSide} depthWrite={false} /></mesh>
+      <mesh geometry={trail.fine} renderOrder={1}><meshBasicMaterial color="#F0DCEB" transparent opacity={0.6} depthWrite={false} /></mesh>
+      {/* Four horseshoe-shaped organs that show through the bell */}
+      {[0, 1, 2, 3].map(k => (
+        <group key={k} rotation={[0, (k * Math.PI) / 2 + 0.5, 0]}>
+          <mesh position={[0.18 * (1 - squeeze * 0.2), 0.3 + squeeze * 0.06, 0]} rotation={[-Math.PI / 2, 0, -Math.PI * 0.75]}><torusGeometry args={[0.095, 0.02, 10, 26, Math.PI * 1.5]} /><meshBasicMaterial color="#F6E3EE" transparent opacity={0.75} /></mesh>
+        </group>
+      ))}
+      <mesh geometry={inner} renderOrder={2}><RimSkin color={color} core={0.12} rim={0.5} power={1.4} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={outer} renderOrder={3}><RimSkin color={color} core={0.2} rim={0.95} power={1.7} /></mesh>
+    </group>
+  );
+};
+
+const Octopus: React.FC<SeaProps> = ({ color = "#B5563A", tSec, seed }) => {
+  const limbs = React.useMemo(() => octopusArmsGeometry(tSec, seed), [tSec, seed]);
+  React.useEffect(() => () => { limbs.arms.dispose(); limbs.suckers.dispose(); }, [limbs]);
+  const skin = getOctopusSkinTexture(color);
+  // The mantle swells and shrinks as it breathes.
+  const breath = 1 + Math.sin(tSec * 2.1 + seed) * 0.035;
+  const mat = <meshStandardMaterial color={skin ? "#FFFFFF" : color} map={skin ?? undefined} bumpMap={skin ?? undefined} bumpScale={0.6} roughness={0.5} />;
+  return (
+    <group position={[0, 1.55 + Math.sin(tSec * 0.8 + seed) * 0.06, 0]} rotation={[0.05, Math.sin(tSec * 0.4 + seed) * 0.2 + 0.3, 0]}>
+      <mesh position={[0, 0.42, -0.16]} rotation={[-0.42, 0, 0]} scale={[0.86 * breath, 1.22, 0.92 * breath]} castShadow><sphereGeometry args={[0.4, 48, 32]} />{mat}</mesh>
+      <mesh position={[0, 0.03, 0]} scale={[1, 0.95, 0.95]} castShadow><sphereGeometry args={[0.27, 40, 28]} />{mat}</mesh>
+      {[-1, 1].map(s => (
+        <group key={s} position={[s * 0.19, 0.14, 0.13]} rotation={[0, s * 0.75, 0]}>
+          <mesh><sphereGeometry args={[0.095, 28, 20]} />{mat}</mesh>
+          <mesh position={[0, 0.01, 0.045]}><sphereGeometry args={[0.068, 28, 20]} /><meshStandardMaterial color="#D9B65A" roughness={0.15} /></mesh>
+          <mesh position={[0, 0.01, 0.106]} scale={[1, 0.32, 0.3]}><sphereGeometry args={[0.036, 20, 12]} /><meshStandardMaterial color="#0B0B0D" roughness={0.1} /></mesh>
+        </group>
+      ))}
+      <mesh geometry={limbs.arms} castShadow><meshStandardMaterial color={color} roughness={0.5} /></mesh>
+      <mesh geometry={limbs.suckers}><Skin color="#EBCDB4" /></mesh>
+    </group>
+  );
+};
+
+const SeaTurtle: React.FC<SeaProps> = ({ color, tSec, seed }) => {
+  const left = useLiveGeometry(() => flipperGeometry(-1, tSec, seed), [tSec, seed]);
+  const right = useLiveGeometry(() => flipperGeometry(1, tSec, seed), [tSec, seed]);
+  const limb = "#6E6A4C";
+  return (
+    <group position={[0, 1.55 - Math.sin(tSec * 2 + seed - 0.6) * 0.05, 0]} rotation={[0.34, 0.35, 0.08]}>
+      <mesh geometry={carapaceGeometry()} castShadow receiveShadow><Skin color={color ?? "#FFFFFF"} painted roughness={0.45} /></mesh>
+      <mesh position={[0.86, 0.0, 0]} rotation={[0, 0, -0.15]} scale={[1.5, 0.8, 0.85]} castShadow><sphereGeometry args={[0.13, 28, 18]} /><Skin color="#8B8560" /></mesh>
+      <mesh position={[1.06, 0.03, 0]} scale={[1.15, 0.92, 0.88]} castShadow><sphereGeometry args={[0.155, 32, 22]} /><Skin color={limb} /></mesh>
+      <mesh position={[1.2, -0.01, 0]} rotation={[0, 0, -Math.PI / 2 - 0.35]} scale={[0.85, 1, 0.75]}><coneGeometry args={[0.09, 0.13, 20]} /><Skin color="#4C4733" /></mesh>
+      {[-1, 1].map(s => <mesh key={s} position={[1.12, 0.07, s * 0.118]}><sphereGeometry args={[0.03, 18, 12]} /><meshStandardMaterial color="#0A0A0B" roughness={0.08} /></mesh>)}
+      <mesh geometry={right} position={[0.5, -0.03, 0.34]} castShadow><Skin color={limb} /></mesh>
+      <mesh geometry={left} position={[0.5, -0.03, -0.34]} castShadow><Skin color={limb} /></mesh>
+      {([1, -1] as const).map(s => <mesh key={s} geometry={hindFlipperGeometry(s)} position={[-0.66, -0.03, s * 0.2]} rotation={[Math.sin(tSec + seed) * 0.12, 0, 0]} castShadow><Skin color={limb} /></mesh>)}
+      <mesh position={[-0.86, -0.02, 0]} rotation={[0, 0, Math.PI / 2]}><coneGeometry args={[0.045, 0.16, 12]} /><Skin color={limb} /></mesh>
+    </group>
+  );
+};
+
+const MantaRay: React.FC<SeaProps> = ({ color = "#2B3440", tSec, seed }) => {
+  const body = useLiveGeometry(() => {
+    const g = mantaGeometry(tSec, seed), n = g.attributes.normal as THREE.BufferAttribute, p = g.attributes.position as THREE.BufferAttribute;
+    // Dark back, white belly, and the pale shoulder patches.
+    const col = new Float32Array(p.count * 3), top = new THREE.Color(color), belly = new THREE.Color("#E3E6E4"), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const z = Math.abs(p.getZ(i)), x = p.getX(i);
+      const patch = n.getY(i) > 0 ? Math.exp(-(((x - 0.24 + z * 0.25) / 0.1) ** 2) - ((z - 0.36) / 0.17) ** 2) * 0.75 : 0;
+      c.copy(top).lerp(belly, Math.max(patch, THREE.MathUtils.smoothstep(-n.getY(i), 0.05, 0.4)));
+      col.set([c.r, c.g, c.b], i * 3);
     }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    return g;
+  }, [tSec, seed, color]);
+  const tail = Math.sin(tSec * 1.1 + seed) * 0.06;
+  return (
+    <group position={[0, 1.7 - Math.sin(tSec * 1.7 + seed) * 0.05, 0]} rotation={[0.42, 0.5, 0.1]}>
+      <mesh geometry={body} castShadow receiveShadow><Skin color="#FFFFFF" painted roughness={0.7} /></mesh>
+      {([1, -1] as const).map(s => (
+        <group key={s}>
+          {/* Paired head fins that steer food into the mouth */}
+          <mesh geometry={hornGeometry()} position={[0.54, 0, s * 0.17]} rotation={[s * 0.5, -s * 0.18, -0.12]} castShadow><Skin color={color} /></mesh>
+          <mesh position={[0.5, 0.03, s * 0.245]}><sphereGeometry args={[0.032, 16, 12]} /><meshStandardMaterial color="#0A0A0B" roughness={0.1} /></mesh>
+        </group>
+      ))}
+      <mesh position={[-1.2, 0.02, tail]} rotation={[0, tail, Math.PI / 2]}><cylinderGeometry args={[0.024, 0.005, 1.4, 10]} /><Skin color={color} /></mesh>
+    </group>
+  );
+};
+const hornGeometry = () => cached("manta-horn", () => loftWing(u => ({ center: [0.04 + u * 0.05, -u * 0.05, u * 0.1 - 0.05], chord: 0.36 - Math.abs(u - 0.5) * 0.2, thick: 0.05 * Math.sin(Math.PI * (0.08 + u * 0.84)) + 0.006 }), 10, 12));
+
+const Anglerfish: React.FC<SeaProps> = ({ color, tSec, seed }) => {
+  const wag = Math.sin(tSec * 2.6 + seed), twitch = Math.sin(tSec * 1.7 + seed) * 0.05 + Math.sin(tSec * 5.1) * 0.015;
+  const light = 0.8 + 0.2 * Math.sin(tSec * 1.9 + seed);
+  return (
+    <group position={[0, 1.45 + Math.sin(tSec * 0.9 + seed) * 0.05, 0]} rotation={[0.05, -0.5 + wag * 0.03, 0]}>
+      <mesh geometry={anglerGeometry()} castShadow receiveShadow><Skin color={color ?? "#FFFFFF"} painted roughness={0.55} /></mesh>
+      <mesh geometry={fangsGeometry()}><meshStandardMaterial color="#EFF2E6" emissive="#9FB4B0" emissiveIntensity={0.06} roughness={0.2} /></mesh>
+      {[-1, 1].map(s => (
+        <group key={s} position={[0.33, 0.24, s * 0.225]}>
+          <mesh><sphereGeometry args={[0.055, 20, 14]} /><meshStandardMaterial color="#A9B9B4" roughness={0.15} /></mesh>
+          <mesh position={[0.02, 0.005, s * 0.03]}><sphereGeometry args={[0.034, 16, 12]} /><meshStandardMaterial color="#08090A" roughness={0.05} /></mesh>
+        </group>
+      ))}
+      <group position={[-0.74, 0.03, 0]} rotation={[0, wag * 0.35, 0]}><mesh geometry={finGeometry("tail", [0, 0, 0], Math.PI - 0.65, Math.PI + 0.65, 0.42, 9)} castShadow><Skin color="#FFFFFF" painted both /></mesh></group>
+      <mesh geometry={finGeometry("dorsal", [-0.4, 0.2, 0], 1.75, 2.75, 0.32, 6)}><Skin color="#FFFFFF" painted both /></mesh>
+      <mesh geometry={finGeometry("anal", [-0.42, -0.14, 0], -2.75, -1.9, 0.27, 5)}><Skin color="#FFFFFF" painted both /></mesh>
+      {[-1, 1].map(s => <group key={s} position={[-0.12, -0.1, s * 0.37]} rotation={[0, s * (0.75 + Math.sin(tSec * 3.4 + s) * 0.25), 0]}><mesh geometry={finGeometry("pectoral", [0, 0, 0], Math.PI - 0.5, Math.PI + 0.6, 0.28, 6)}><Skin color="#FFFFFF" painted both /></mesh></group>)}
+      {/* The rod bends from its base, so the lure never leaves it */}
+      <group position={[0.2, 0.42, 0]} rotation={[0, 0, twitch]}>
+        <group position={[-0.2, -0.42, 0]}>
+          <mesh geometry={rodGeometry()}><Skin color="#5D4A3E" /></mesh>
+          <group position={LURE}>
+            <mesh scale={[0.85, 1.15, 0.85]}><sphereGeometry args={[0.062, 20, 14]} /><meshBasicMaterial color="#DDFBFF" fog={false} /></mesh>
+            <Glow size={0.95} color="#5FC9F2" opacity={0.75 * light} />
+            <pointLight intensity={2.6 * light} distance={5} color="#8FDDF5" />
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+};
+
+const CoralReef: React.FC<SeaProps> = ({ color = "#E08A78", tSec }) => {
+  const anemone = useLiveGeometry(() => anemoneGeometry(tSec), [tSec]);
+  const sway = Math.sin(tSec * 0.9) * 0.035;
+  return (
+    <group>
+      <mesh geometry={reefRockGeometry()} position={[0, 0.12, 0]} castShadow receiveShadow><Skin color="#FFFFFF" painted roughness={0.95} /></mesh>
+      <mesh geometry={branchCoralGeometry(1)} position={[-0.42, 0.42, 0.22]} scale={1.05} castShadow><Skin color={color} painted roughness={0.75} /></mesh>
+      <mesh geometry={branchCoralGeometry(2)} position={[0.12, 0.5, -0.12]} rotation={[0, 1, 0]} scale={1.15} castShadow><Skin color="#C9A45C" painted roughness={0.75} /></mesh>
+      <mesh geometry={branchCoralGeometry(3)} position={[0.86, 0.2, 0.16]} rotation={[0, 2, 0]} scale={0.8} castShadow><Skin color="#9B7FB8" painted roughness={0.75} /></mesh>
+      <mesh geometry={branchCoralGeometry(4, true)} position={[-0.72, 0.36, -0.2]} rotation={[sway, 0.35, sway]} scale={1.15} castShadow><Skin color="#A6466E" roughness={0.8} /></mesh>
+      <mesh geometry={brainCoralGeometry()} position={[0.42, 0.42, 0.42]} castShadow receiveShadow><Skin color="#9AA25E" painted roughness={0.8} /></mesh>
+      <mesh geometry={brainCoralGeometry()} position={[-0.92, 0.12, 0.42]} rotation={[0, 2, 0]} scale={0.62} castShadow><Skin color="#B98B5A" painted roughness={0.8} /></mesh>
+      <mesh geometry={anemone} position={[-0.02, 0.42, 0.62]} castShadow><Skin color="#FFFFFF" painted roughness={0.45} /></mesh>
+    </group>
+  );
+};
+
+const KelpForest: React.FC<SeaProps> = ({ color = "#6E6A2A", tSec, seed }) => {
+  const geo = useLiveGeometry(() => kelpGeometry(tSec, seed, color), [tSec, seed, color]);
+  return <mesh geometry={geo} castShadow receiveShadow><Skin color="#FFFFFF" painted roughness={0.45} both /></mesh>;
+};
+
+/** Old wooden ship lying on its side, half buried, with holes, snapped masts and coral growth. */
+const Shipwreck: React.FC<SeaProps> = ({ color = "#6B5642" }) => {
+  const wood = getShipwreckWoodTexture(color);
+  const L = 3.5, H = 1.35, B = 1.15, deck = hullDeckY("galleon", H);
+  const timber = <meshStandardMaterial color="#5A4939" roughness={0.95} />;
+  return (
+    <group position={[0, -0.3, 0]} rotation={[0.42, 0.28, -0.1]}>
+      <mesh geometry={getBoatHullGeometry({ style: "galleon", length: L, height: H, beam: B, hollow: true })} castShadow receiveShadow>
+        <meshStandardMaterial color={wood ? "#FFFFFF" : color} map={wood ?? undefined} bumpMap={wood ?? undefined} bumpScale={1.2} roughness={0.95} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Breaches in the planking, with the ribs showing across them */}
+      {([[-0.42, 0.72, 0.2, 0.1], [0.5, 0.7, 0.13, 0.08], [-1.2, 1.02, 0.1, 0.09]] as const).map(([x, y, w, h], i) => (
+        <group key={i} position={[x, y, sampleHullBeam("galleon", L, B, x, y / H) - 0.025]}>
+          <mesh geometry={breachGeometry(i)} scale={[w, h, 0.035]}><meshStandardMaterial color="#0C1418" roughness={1} /></mesh>
+          {[-0.4, 0.4].map(k => <mesh key={k} position={[k * w, 0, 0.02]} rotation={[0, 0, k * 0.12]}><boxGeometry args={[0.028, h * 1.5, 0.02]} />{timber}</mesh>)}
+        </group>
+      ))}
+      <mesh position={[0.1, deck + 0.62, 0]} rotation={[0, 0, 0.09]} castShadow><cylinderGeometry args={[0.045, 0.075, 1.4, 14]} />{timber}</mesh>
+      <mesh position={[0.05, deck + 1.0, 0.02]} rotation={[0.2, 0.25, 1.38]} castShadow><cylinderGeometry args={[0.022, 0.034, 1.0, 10]} />{timber}</mesh>
+      <mesh position={[-0.95, deck + 0.42, 0]} rotation={[0, 0, -0.16]} castShadow><cylinderGeometry args={[0.04, 0.06, 0.62, 12]} />{timber}</mesh>
+      {/* The snapped mast top lies across the deck */}
+      <mesh position={[0.85, deck + 0.42, 0.25]} rotation={[0.35, 0.5, 1.2]} castShadow><cylinderGeometry args={[0.025, 0.045, 1.3, 12]} />{timber}</mesh>
+      <mesh position={[L / 2 - 0.02, H * 0.96, 0]} rotation={[0, 0, -1.15]} castShadow><cylinderGeometry args={[0.022, 0.05, 0.85, 12]} />{timber}</mesh>
+      {([[-0.75, 0.98, 0.5, 0.42, "#C98A72", 1], [0.25, 0.94, 0.52, 0.34, "#A7A25C", 2], [1.12, 1.0, 0.36, 0.36, "#B77A8E", 3]] as const).map(([x, y, z, s, col, k]) => (
+        <mesh key={k} geometry={branchCoralGeometry(k)} position={[x, y, z]} rotation={[-0.35, k, 0]} scale={s} castShadow><Skin color={col} painted roughness={0.8} /></mesh>
+      ))}
+    </group>
+  );
+};
+const breachGeometry = (k: number) => cached(`breach:${k}`, () => {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 15; i++) {
+    const a = (i / 15) * Math.PI * 2, r = 0.72 + 0.34 * Math.abs(Math.sin(i * 2.7 + k * 1.9));
+    if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
   }
+  return new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false });
+});
 
-  for (let i = 0; i < tubularSegs; i++) {
-    for (let j = 0; j < radialSegs; j++) {
-      const a = i * (radialSegs + 1) + j;
-      const b = (i + 1) * (radialSegs + 1) + j;
-      const c = (i + 1) * (radialSegs + 1) + (j + 1);
-      const d = i * (radialSegs + 1) + (j + 1);
-      indices.push(a, b, d, b, c, d);
-    }
-  }
+/** Black smoker. Its water is over 350 °C but does not glow; the "smoke" is dark mineral grains. */
+const HydrothermalVent: React.FC<SeaProps> = ({ color, tSec, seed }) => {
+  const worms = useLiveGeometry(() => tubeWormGeometry(tSec), [tSec]);
+  return (
+    <group>
+      <mesh geometry={ventGeometry()} castShadow receiveShadow><Skin color={color ?? "#FFFFFF"} painted roughness={0.95} /></mesh>
+      <mesh geometry={worms} castShadow><Skin color="#FFFFFF" painted /></mesh>
+      {VENT_MOUTHS.flatMap(([m, k], v) => Array.from({ length: 34 }, (_, i) => {
+        // Billows leave the mouth fast and thin, then slow, spread and drift.
+        const u = (tSec * 0.2 + i / 34 + v * 0.31 + Math.abs(seed) * 0.1) % 1, id = i + v * 40;
+        const y = m[1] + (1 - (1 - u) ** 1.7) * 2.7 * k, spread = u ** 1.2;
+        const size = (0.42 + spread * 1.25) * (0.6 + 0.4 * k);
+        return (
+          <sprite key={`${v}-${i}`} position={[m[0] + Math.sin(id * 2.4 + u * 5) * 0.16 * spread + spread * 0.35, y, m[2] + Math.cos(id * 1.7) * 0.12 * spread]} scale={[size, size, 1]}>
+            <spriteMaterial map={getGlowTexture()} color={id % 3 ? "#14181B" : "#2C3236"} transparent opacity={0.7 * Math.min(1, u * 14) * (1 - u) ** 0.9} depthWrite={false} fog={false} />
+          </sprite>
+        );
+      }))}
+    </group>
+  );
+};
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-
-  // 6 evenly spaced underside suction cups along the arm
-  const suckers: Array<[number, number, number, number]> = [];
-  for (let k = 1; k <= 6; k++) {
-    const u = k * 0.14;
-    const pt = curve.getPointAt(u);
-    const r = (0.105 * Math.pow(1 - u, 0.85) + 0.016) * 0.55;
-    suckers.push([pt.x, pt.y - r * 1.15, pt.z, r * 0.72]);
-  }
-
-  cachedOctoArm = { geo, suckers };
-  return cachedOctoArm;
-}
-
-/**
- * Realistic underwater & deep-sea 3D creatures and objects:
- * jellyfish, octopus, sea-turtle, manta-ray, anglerfish,
- * submarine, coral-reef, kelp-forest, shipwreck, and hydrothermal-vent.
- */
+/** Sea creatures and seabed features. */
 export const UnderwaterProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, tSec }) => {
   const c = prop.color;
   const seed = prop.x * 1.7 + prop.z * 2.3 + (prop.y ?? 0) * 1.1;
-  const swimBob = Math.sin(tSec * 1.5 + seed) * 0.14;
+  const swimBob = Math.sin(tSec * 0.8 + seed) * 0.06;
+  const same = { color: c, tSec, seed };
 
-  const glowTex = useMemo(
-    () =>
-      prop.type === "jellyfish" || prop.type === "anglerfish" || prop.type === "hydrothermal-vent"
-        ? getUnderwaterGlowTexture(
-            prop.type === "hydrothermal-vent"
-              ? "#1E293B"
-              : prop.type === "anglerfish"
-                ? "#38BDF8"
-                : (c ?? "#E879F9"),
-          )
-        : null,
-    [prop.type, c],
-  );
-
-  const turtleTex = useMemo(() => (prop.type === "sea-turtle" ? getTurtleShellTexture(c ?? "#15803D") : null), [prop.type, c]);
-  const octoTex = useMemo(() => (prop.type === "octopus" ? getOctopusSkinTexture(c ?? "#EA580C") : null), [prop.type, c]);
-  const wreckTex = useMemo(() => (prop.type === "shipwreck" ? getShipwreckWoodTexture(c ?? "#57412F") : null), [prop.type, c]);
-
-  if (prop.type === "jellyfish") {
-    const bellCol = c ?? "#E879F9";
-    const pulse = Math.sin(tSec * 2.6 + seed);
-    const bellScaleXZ = 1 + pulse * 0.14;
-    const bellScaleY = 1 - pulse * 0.12;
-    const rise = Math.sin(tSec * 1.3 + seed) * 0.22;
-    return (
-      <group position={[0, 1.85 + rise, 0]} rotation={[0.12, tSec * 0.2 + seed, Math.sin(tSec * 0.9 + seed) * 0.1]}>
-        {/* Translucent bioluminescent umbrella bell */}
-        <mesh scale={[bellScaleXZ, bellScaleY, bellScaleXZ]}>
-          <sphereGeometry args={[0.58, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
-          <meshStandardMaterial
-            color={bellCol}
-            emissive={bellCol}
-            emissiveIntensity={0.55}
-            roughness={0.18}
-            transparent
-            opacity={0.52}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-          />
-        </mesh>
-        {/* Glowing inner bell core */}
-        <mesh position={[0, 0.16, 0]} scale={[0.55 * bellScaleXZ, 0.45 * bellScaleY, 0.55 * bellScaleXZ]}>
-          <sphereGeometry args={[0.45, 16, 12]} />
-          <meshBasicMaterial color="#F5D0FE" transparent opacity={0.48} blending={THREE.AdditiveBlending} depthWrite={false} />
-        </mesh>
-        {glowTex && (
-          <sprite position={[0, 0.2, 0]} scale={[2.1, 2.1, 1]}>
-            <spriteMaterial map={glowTex} color={bellCol} transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} />
-          </sprite>
-        )}
-        {/* 8 graceful undulating tentacles */}
-        {Array.from({ length: 8 }, (_, ti) => {
-          const ang = (ti / 8) * Math.PI * 2;
-          const r = ti % 2 === 0 ? 0.36 : 0.18;
-          return (
-            <group key={ti} position={[Math.cos(ang) * r, -0.02, Math.sin(ang) * r]}>
-              {[0, 1, 2, 3, 4].map(seg => {
-                const waveX = Math.sin(tSec * 3.2 - seg * 0.75 + ti) * 0.12;
-                const waveZ = Math.cos(tSec * 2.8 - seg * 0.65 + ti) * 0.1;
-                return (
-                  <mesh key={seg} position={[waveX, -0.14 - seg * 0.24, waveZ]} rotation={[waveZ, 0, -waveX * 1.4]}>
-                    <cylinderGeometry args={[0.022 - seg * 0.003, 0.014 - seg * 0.002, 0.26, 6]} />
-                    <meshBasicMaterial color={ti % 2 === 0 ? "#F0ABFC" : "#38BDF8"} transparent opacity={0.72 - seg * 0.1} depthWrite={false} />
-                  </mesh>
-                );
-              })}
-            </group>
-          );
-        })}
-      </group>
-    );
-  }
-
-  if (prop.type === "octopus") {
-    const bodyCol = c ?? "#EA580C";
-    return (
-      <group position={[0, 1.5 + swimBob, 0]} rotation={[0.1, Math.sin(tSec * 0.5 + seed) * 0.22, 0]}>
-        {/* Bulbous organic mantle */}
-        <mesh position={[0, 0.36, -0.08]} rotation={[-0.25, 0, 0]} scale={[0.9, 1.2, 0.95]} castShadow>
-          <sphereGeometry args={[0.42, 24, 18]} />
-          <meshStandardMaterial color={octoTex ? "#FFFFFF" : bodyCol} map={octoTex ?? undefined} bumpMap={octoTex ?? undefined} bumpScale={0.025} roughness={0.42} metalness={0.05} />
-        </mesh>
-        {/* Head & eyes */}
-        <mesh position={[0, -0.04, 0.08]} castShadow>
-          <sphereGeometry args={[0.3, 20, 14]} />
-          <meshStandardMaterial color={octoTex ? "#FFFFFF" : bodyCol} map={octoTex ?? undefined} roughness={0.42} />
-        </mesh>
-        {[-0.17, 0.17].map((ex, i) => (
-          <group key={i} position={[ex, 0.04, 0.28]}>
-            <mesh>
-              <sphereGeometry args={[0.075, 12, 10]} />
-              <meshStandardMaterial color="#FEF08A" roughness={0.2} />
-            </mesh>
-            <mesh position={[0, 0, 0.06]}>
-              <boxGeometry args={[0.08, 0.024, 0.02]} />
-              <meshBasicMaterial color="#0F172A" />
-            </mesh>
-          </group>
-        ))}
-        {/* 8 continuous smoothly tapering organic tentacles with underside suction cups */}
-        {(() => {
-          const { geo: armGeo, suckers } = getOctopusArmGeo();
-          return Array.from({ length: 8 }, (_, ti) => {
-            const ang = (ti / 8) * Math.PI * 2;
-            const swayZ = Math.sin(tSec * 2.2 + ti * 0.9 + seed) * 0.14;
-            const swayY = Math.cos(tSec * 1.7 + ti * 1.1 + seed) * 0.08;
-            return (
-              <group key={ti} position={[0, -0.08, 0]} rotation={[0, ang + swayY, swayZ]}>
-                <mesh geometry={armGeo} castShadow>
-                  <meshStandardMaterial
-                    color={octoTex ? "#FFFFFF" : bodyCol}
-                    map={octoTex ?? undefined}
-                    bumpMap={octoTex ?? undefined}
-                    bumpScale={0.02}
-                    roughness={0.44}
-                  />
-                </mesh>
-                {suckers.map(([sx, sy, sz, sr], si) => (
-                  <mesh key={si} position={[sx, sy, sz]}>
-                    <sphereGeometry args={[sr, 8, 6]} />
-                    <meshStandardMaterial color="#FED7AA" roughness={0.55} />
-                  </mesh>
-                ))}
-              </group>
-            );
-          });
-        })()}
-      </group>
-    );
-  }
-
-  if (prop.type === "sea-turtle") {
-    const shellCol = c ?? "#15803D";
-    const flap = Math.sin(tSec * 2.4 + seed) * 0.42;
-    return (
-      <group position={[0, 1.55 + swimBob, 0]} rotation={[0.08, 0, Math.sin(tSec * 1.1 + seed) * 0.08]}>
-        {/* Domed textured hexagonal-scute carapace shell */}
-        <mesh scale={[1.25, 0.48, 0.96]} castShadow receiveShadow>
-          <sphereGeometry args={[0.62, 26, 18]} />
-          <meshStandardMaterial color={turtleTex ? "#FFFFFF" : shellCol} map={turtleTex ?? undefined} bumpMap={turtleTex ?? undefined} bumpScale={0.03} roughness={0.55} metalness={0.08} />
-        </mesh>
-        {/* Warm underbelly plastron */}
-        <mesh position={[0, -0.12, 0]} scale={[1.1, 0.22, 0.86]}>
-          <sphereGeometry args={[0.58, 16, 10]} />
-          <meshStandardMaterial color="#D9F99D" roughness={0.7} />
-        </mesh>
-        {/* Head extending +X */}
-        <mesh position={[0.88, -0.02, 0]} scale={[1.25, 0.85, 0.85]} castShadow>
-          <sphereGeometry args={[0.2, 16, 12]} />
-          <meshStandardMaterial color="#4D7C0F" roughness={0.55} />
-        </mesh>
-        {[-0.12, 0.12].map((ez, i) => (
-          <mesh key={i} position={[1.0, 0.05, ez]}>
-            <sphereGeometry args={[0.042, 8, 8]} />
-            <meshStandardMaterial color="#0F172A" roughness={0.15} />
-          </mesh>
-        ))}
-        {/* Sweeping front flippers */}
-        {[-1, 1].map(side => (
-          <group key={side} position={[0.35, -0.06, side * 0.54]} rotation={[side * flap, -side * 0.3, 0]}>
-            <mesh position={[0.05, 0, side * 0.42]} scale={[0.42, 0.12, 1.1]}>
-              <sphereGeometry args={[0.45, 14, 10]} />
-              <meshStandardMaterial color="#3F6212" roughness={0.55} />
-            </mesh>
-          </group>
-        ))}
-        {/* Rear flippers */}
-        {[-1, 1].map(side => (
-          <mesh key={side} position={[-0.72, -0.08, side * 0.34]} rotation={[0, side * 0.4, 0]} scale={[0.45, 0.1, 0.55]}>
-            <sphereGeometry args={[0.35, 10, 8]} />
-            <meshStandardMaterial color="#3F6212" roughness={0.55} />
-          </mesh>
-        ))}
-      </group>
-    );
-  }
-
-  if (prop.type === "manta-ray") {
-    const bodyCol = c ?? "#1E3A5F";
-    const wingBeat = Math.sin(tSec * 2.1 + seed) * 0.32;
-    return (
-      <group position={[0, 1.65 + swimBob, 0]} rotation={[0.06, 0, Math.sin(tSec * 0.8 + seed) * 0.1]}>
-        {/* Central hydrodynamic body */}
-        <mesh scale={[1.3, 0.22, 0.72]} castShadow>
-          <sphereGeometry args={[0.56, 20, 12]} />
-          <meshStandardMaterial color={bodyCol} roughness={0.42} metalness={0.12} />
-        </mesh>
-        {/* Broad undulating pectoral wings */}
-        {[-1, 1].map(side => (
-          <group key={side} position={[0.05, 0, side * 0.3]} rotation={[side * wingBeat, -side * 0.25, 0]}>
-            <mesh position={[0, 0, side * 0.62]} scale={[0.92, 0.08, 1.35]} castShadow>
-              <coneGeometry args={[0.56, 0.85, 4]} />
-              <meshStandardMaterial color={bodyCol} roughness={0.42} metalness={0.12} />
-            </mesh>
-          </group>
-        ))}
-        {/* Cephalic horn fins */}
-        {[-0.22, 0.22].map((fz, i) => (
-          <mesh key={i} position={[0.76, -0.02, fz]} rotation={[0, 0, Math.PI / 2]}>
-            <coneGeometry args={[0.065, 0.36, 8]} />
-            <meshStandardMaterial color="#334155" roughness={0.45} />
-          </mesh>
-        ))}
-        {/* Long slender whip tail */}
-        <mesh position={[-1.25, -0.02, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.01, 0.045, 1.35, 8]} />
-          <meshStandardMaterial color={bodyCol} roughness={0.45} />
-        </mesh>
-      </group>
-    );
-  }
-
-  if (prop.type === "anglerfish") {
-    const bodyCol = c ?? "#1E1B4B";
-    const lurePulse = 1 + Math.sin(tSec * 4.5 + seed) * 0.18;
-    return (
-      <group position={[0, 1.45 + swimBob, 0]} rotation={[0.05, Math.sin(tSec * 0.7 + seed) * 0.16, 0]}>
-        {/* Bulbous abyssal predator body */}
-        <mesh scale={[1.15, 0.95, 0.82]} castShadow>
-          <sphereGeometry args={[0.54, 22, 16]} />
-          <meshStandardMaterial color={bodyCol} roughness={0.72} metalness={0.1} />
-        </mesh>
-        {/* Lower jaw & needle teeth */}
-        <mesh position={[0.38, -0.22, 0]} rotation={[0, 0, 0.3]} scale={[0.72, 0.36, 0.75]}>
-          <sphereGeometry args={[0.42, 14, 10]} />
-          <meshStandardMaterial color="#312E81" roughness={0.7} />
-        </mesh>
-        {[-0.18, -0.08, 0.02, 0.12, 0.2].map((tz, i) => (
-          <mesh key={i} position={[0.56 - Math.abs(tz) * 0.4, -0.08, tz]} rotation={[0, 0, -0.22]}>
-            <coneGeometry args={[0.022, 0.18, 6]} />
-            <meshStandardMaterial color="#E2E8F0" roughness={0.25} />
-          </mesh>
-        ))}
-        {/* Eerie glowing yellow eyes */}
-        {[-0.24, 0.24].map((ez, i) => (
-          <mesh key={i} position={[0.36, 0.18, ez]}>
-            <sphereGeometry args={[0.068, 10, 10]} />
-            <meshBasicMaterial color="#FEF08A" />
-          </mesh>
-        ))}
-        {/* Tail fin waving */}
-        <mesh position={[-0.78, 0, 0]} rotation={[0, Math.sin(tSec * 5 + seed) * 0.35, Math.PI / 2]}>
-          <coneGeometry args={[0.34, 0.46, 4]} />
-          <meshStandardMaterial color="#312E81" roughness={0.68} />
-        </mesh>
-        {/* Curved dorsal illicium stalk + glowing bioluminescent esca lure */}
-        <mesh position={[0.42, 0.56, 0]} rotation={[0, 0, -0.65]}>
-          <torusGeometry args={[0.36, 0.024, 8, 18, Math.PI * 0.85]} />
-          <meshStandardMaterial color="#475569" roughness={0.6} />
-        </mesh>
-        <group position={[0.84, 0.46, 0]}>
-          <mesh scale={[lurePulse, lurePulse, lurePulse]}>
-            <sphereGeometry args={[0.1, 14, 10]} />
-            <meshBasicMaterial color="#E0F2FE" />
-          </mesh>
-          {glowTex && (
-            <sprite scale={[1.25 * lurePulse, 1.25 * lurePulse, 1]}>
-              <spriteMaterial map={glowTex} color="#38BDF8" transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} />
-            </sprite>
-          )}
-          <pointLight intensity={1.4} distance={10} color="#7DD3FC" />
-        </group>
-      </group>
-    );
-  }
+  if (prop.type === "jellyfish") return <Jellyfish {...same} />;
+  if (prop.type === "octopus") return <Octopus {...same} />;
+  if (prop.type === "sea-turtle") return <SeaTurtle {...same} />;
+  if (prop.type === "manta-ray") return <MantaRay {...same} />;
+  if (prop.type === "anglerfish") return <Anglerfish {...same} />;
+  if (prop.type === "coral-reef") return <CoralReef {...same} />;
+  if (prop.type === "kelp-forest") return <KelpForest {...same} />;
+  if (prop.type === "shipwreck") return <Shipwreck {...same} />;
+  if (prop.type === "hydrothermal-vent") return <HydrothermalVent {...same} />;
 
   if (prop.type === "submarine") {
     const hullCol = c ?? "#EAB308";
@@ -384,7 +324,7 @@ export const UnderwaterProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({
         {/* Main yellow/titanium cylindrical pressure hull */}
         <mesh rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
           <capsuleGeometry args={[0.48, 1.15, 14, 24]} />
-          <meshStandardMaterial color={hullCol} roughness={0.34} metalness={0.48} />
+          <meshStandardMaterial color={hullCol} roughness={0.34} metalness={0.25} />
         </mesh>
         {/* Front hemispherical acrylic viewport dome + warm cabin glow */}
         <mesh position={[0.84, 0.02, 0]}>
@@ -394,8 +334,11 @@ export const UnderwaterProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({
         {/* Conning tower / hatch */}
         <mesh position={[0.05, 0.58, 0]} castShadow>
           <cylinderGeometry args={[0.24, 0.28, 0.42, 16]} />
-          <meshStandardMaterial color={hullCol} roughness={0.36} metalness={0.48} />
+          <meshStandardMaterial color={hullCol} roughness={0.36} metalness={0.25} />
         </mesh>
+        {[-0.36, 0.36].flatMap(sz => [-0.42, 0.42].map(sx => (
+          <mesh key={`${sz}${sx}`} position={[sx, -0.47, sz * 0.93]} rotation={[sz > 0 ? -0.3 : 0.3, 0, 0]}><cylinderGeometry args={[0.025, 0.025, 0.24, 10]} /><meshStandardMaterial color="#334155" roughness={0.45} metalness={0.5} /></mesh>
+        )))}
         {/* Bottom skids */}
         {[-0.36, 0.36].map((sz, i) => (
           <mesh key={i} position={[0, -0.56, sz]}>
@@ -403,17 +346,30 @@ export const UnderwaterProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({
             <meshStandardMaterial color="#334155" roughness={0.45} metalness={0.68} />
           </mesh>
         ))}
-        {/* Rear spinning thruster propeller */}
-        <group position={[-1.12, 0, 0]} rotation={[tSec * 11, 0, 0]}>
-          <mesh rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.09, 0.09, 0.16, 10]} />
-            <meshStandardMaterial color="#475569" roughness={0.35} metalness={0.75} />
+        {/* Tail cone, cross fins, ring guard and spinning propeller */}
+        <mesh position={[-1.13, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.09, 0.34, 0.42, 28]} />
+          <meshStandardMaterial color={hullCol} roughness={0.36} metalness={0.3} />
+        </mesh>
+        {[0, Math.PI / 2, Math.PI, -Math.PI / 2].map(r => (
+          <mesh key={r} position={[-1.2, Math.sin(r) * 0.27, Math.cos(r) * 0.27]} rotation={[-r, 0, 0]} castShadow>
+            <boxGeometry args={[0.24, 0.03, 0.34]} />
+            <meshStandardMaterial color={hullCol} roughness={0.4} metalness={0.3} />
           </mesh>
-          {[0, 1, 2].map(bi => (
-            <mesh key={bi} rotation={[(bi * Math.PI * 2) / 3, 0, 0]}>
-              <boxGeometry args={[0.04, 0.42, 0.1]} />
-              <meshStandardMaterial color="#94A3B8" roughness={0.3} metalness={0.75} />
-            </mesh>
+        ))}
+        <mesh position={[-1.42, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <torusGeometry args={[0.36, 0.028, 10, 48]} />
+          <meshStandardMaterial color="#39434F" roughness={0.45} metalness={0.5} />
+        </mesh>
+        <group position={[-1.42, 0, 0]} rotation={[tSec * 9, 0, 0]}>
+          <mesh rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.055, 0.07, 0.16, 16]} /><meshStandardMaterial color="#8A6A35" roughness={0.35} metalness={0.7} /></mesh>
+          {[0, 1, 2, 3].map(bi => (
+            <group key={bi} rotation={[(bi * Math.PI) / 2, 0, 0]}>
+              <mesh position={[0, 0.18, 0]} rotation={[0, 0.65, 0]} scale={[0.02, 0.15, 0.075]}>
+                <sphereGeometry args={[1, 16, 12]} />
+                <meshStandardMaterial color="#A8813F" roughness={0.3} metalness={0.7} />
+              </mesh>
+            </group>
           ))}
         </group>
         {/* Dual volumetric translucent underwater headlight cones */}
@@ -423,161 +379,10 @@ export const UnderwaterProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({
               <sphereGeometry args={[0.065, 10, 8]} />
               <meshBasicMaterial color="#FEF9C3" />
             </mesh>
-            <mesh position={[1.35, -0.14, 0]} rotation={[0, 0, Math.PI / 2 - 0.1]}>
-              <coneGeometry args={[0.62, 2.7, 16, 1, true]} />
-              <meshBasicMaterial color="#FEF08A" transparent opacity={0.14} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} depthWrite={false} />
-            </mesh>
+            <LightBeam />
           </group>
         ))}
         <pointLight position={[1.3, -0.1, 0]} intensity={1.5} distance={14} color="#FEF3C7" />
-      </group>
-    );
-  }
-
-  if (prop.type === "coral-reef") {
-    return (
-      <group position={[0, 0, 0]}>
-        {/* Limestone reef mound */}
-        <mesh position={[0, 0.28, 0]} scale={[1.6, 0.55, 1.3]} receiveShadow>
-          <dodecahedronGeometry args={[0.82, 1]} />
-          <meshStandardMaterial color="#64748B" roughness={0.92} />
-        </mesh>
-        {/* Branching pink staghorn coral */}
-        {[-0.45, -0.18, 0.12].map((cx, i) => (
-          <group key={i} position={[cx, 0.45, 0.18 - i * 0.14]} rotation={[0.12 * i, i * 0.8, (i - 1) * 0.28]}>
-            <mesh position={[0, 0.36, 0]} castShadow>
-              <capsuleGeometry args={[0.075, 0.56, 6, 10]} />
-              <meshStandardMaterial color={c ?? "#FB7185"} roughness={0.68} />
-            </mesh>
-            <mesh position={[0.14, 0.52, 0]} rotation={[0, 0, -0.55]}>
-              <capsuleGeometry args={[0.055, 0.34, 6, 8]} />
-              <meshStandardMaterial color="#F43F5E" roughness={0.68} />
-            </mesh>
-          </group>
-        ))}
-        {/* Purple brain coral dome */}
-        <mesh position={[0.52, 0.46, 0.22]} scale={[1, 0.78, 0.95]} castShadow>
-          <sphereGeometry args={[0.34, 16, 12]} />
-          <meshStandardMaterial color="#A855F7" roughness={0.78} />
-        </mesh>
-        {/* Golden fan coral */}
-        <mesh position={[0.28, 0.88, -0.25]} rotation={[0.1, 0.4, -0.15]} scale={[0.9, 1.1, 0.12]}>
-          <sphereGeometry args={[0.42, 14, 10]} />
-          <meshStandardMaterial color="#F59E0B" roughness={0.65} />
-        </mesh>
-        {/* Glowing teal sea anemone */}
-        <group position={[-0.58, 0.48, -0.22]}>
-          {[0, 1, 2, 3, 4, 5].map(ai => {
-            const ang = (ai / 6) * Math.PI * 2;
-            const sway = Math.sin(tSec * 2.5 + ai) * 0.18;
-            return (
-              <mesh key={ai} position={[Math.cos(ang) * 0.14, 0.16, Math.sin(ang) * 0.14]} rotation={[sway, 0, -Math.cos(ang) * 0.3]}>
-                <capsuleGeometry args={[0.04, 0.24, 6, 8]} />
-                <meshStandardMaterial color="#2DD4BF" emissive="#14B8A6" emissiveIntensity={0.28} roughness={0.45} />
-              </mesh>
-            );
-          })}
-        </group>
-      </group>
-    );
-  }
-
-  if (prop.type === "kelp-forest") {
-    const kelpCol = c ?? "#15803D";
-    return (
-      <group position={[0, 0, 0]}>
-        {[[-0.55, -0.15, 1.15], [-0.15, 0.22, 1.35], [0.28, -0.25, 1.05], [0.62, 0.15, 1.2]].map(([kx, kz, kh], ki) => (
-          <group key={ki} position={[kx!, 0, kz!]}>
-            {[0, 1, 2, 3, 4, 5].map(seg => {
-              const sway = Math.sin(tSec * 1.8 + seg * 0.55 + ki * 1.4 + seed) * (0.08 + seg * 0.05);
-              return (
-                <group key={seg} position={[sway, 0.25 + seg * 0.45 * kh!, 0]}>
-                  <mesh rotation={[0, ki * 0.7, -sway * 0.6]}>
-                    <cylinderGeometry args={[0.032, 0.04, 0.48 * kh!, 8]} />
-                    <meshStandardMaterial color={kelpCol} roughness={0.68} />
-                  </mesh>
-                  {/* Translucent undulating kelp blades */}
-                  <mesh position={[seg % 2 === 0 ? 0.18 : -0.18, 0.08, 0]} rotation={[0.2, ki + seg, seg % 2 === 0 ? -0.45 : 0.45]} scale={[1.2, 0.35, 0.08]}>
-                    <sphereGeometry args={[0.22, 10, 8]} />
-                    <meshStandardMaterial color="#22C55E" roughness={0.55} />
-                  </mesh>
-                </group>
-              );
-            })}
-          </group>
-        ))}
-      </group>
-    );
-  }
-
-  if (prop.type === "shipwreck") {
-    const woodCol = c ?? "#57412F";
-    return (
-      <group position={[0, 0.15, 0]} rotation={[0.14, 0, -0.22]}>
-        {/* Tilted sunken weathered-plank wooden hull */}
-        <mesh position={[0, 0.55, 0]} scale={[2.2, 0.95, 1.05]} castShadow receiveShadow>
-          <boxGeometry args={[1.35, 0.9, 1.05]} />
-          <meshStandardMaterial color={wreckTex ? "#FFFFFF" : woodCol} map={wreckTex ?? undefined} bumpMap={wreckTex ?? undefined} bumpScale={0.04} roughness={0.88} />
-        </mesh>
-        {/* Pointed weathered bow */}
-        <mesh position={[1.75, 0.62, 0]} rotation={[0, 0, -Math.PI / 2]}>
-          <coneGeometry args={[0.56, 0.95, 4]} />
-          <meshStandardMaterial color={wreckTex ? "#FFFFFF" : "#443224"} map={wreckTex ?? undefined} roughness={0.9} />
-        </mesh>
-        {/* Broken main mast + yardarm */}
-        <mesh position={[0.15, 1.65, 0]} rotation={[0, 0, 0.18]}>
-          <cylinderGeometry args={[0.06, 0.09, 1.85, 10]} />
-          <meshStandardMaterial color="#3E2E21" roughness={0.9} />
-        </mesh>
-        <mesh position={[0.05, 2.0, 0]} rotation={[0, 0.25, 1.42]}>
-          <cylinderGeometry args={[0.04, 0.05, 1.25, 8]} />
-          <meshStandardMaterial color="#3E2E21" roughness={0.9} />
-        </mesh>
-        {/* Coral encrustation patches */}
-        <mesh position={[-0.65, 0.95, 0.42]}>
-          <dodecahedronGeometry args={[0.24, 0]} />
-          <meshStandardMaterial color="#14B8A6" roughness={0.78} />
-        </mesh>
-        <mesh position={[0.72, 0.88, -0.38]}>
-          <dodecahedronGeometry args={[0.2, 0]} />
-          <meshStandardMaterial color="#FB7185" roughness={0.78} />
-        </mesh>
-      </group>
-    );
-  }
-
-  if (prop.type === "hydrothermal-vent") {
-    return (
-      <group position={[0, 0, 0]}>
-        {/* Jagged dark basalt black-smoker chimney */}
-        <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.28, 0.78, 1.75, 12]} />
-          <meshStandardMaterial color={c ?? "#1E293B"} roughness={0.95} flatShading />
-        </mesh>
-        <mesh position={[0.45, 0.45, 0.25]} castShadow>
-          <cylinderGeometry args={[0.16, 0.42, 0.95, 10]} />
-          <meshStandardMaterial color="#0F172A" roughness={0.95} flatShading />
-        </mesh>
-        {/* Glowing superheated volcanic throat */}
-        <mesh position={[0, 1.72, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.22, 14]} />
-          <meshBasicMaterial color="#F97316" />
-        </mesh>
-        <pointLight position={[0, 1.9, 0]} intensity={1.2} distance={8} color="#FB923C" />
-        {/* Rising billowing black-smoker mineral plume */}
-        {glowTex &&
-          Array.from({ length: 7 }, (_, pi) => {
-            const u = ((tSec * 0.42 + pi / 7 + Math.abs(seed) * 0.1) % 1);
-            const py = 1.85 + u * 2.4;
-            const px = Math.sin(u * 4 + pi + tSec) * 0.22 * u;
-            const sc = 0.65 + u * 1.45;
-            const op = Math.sin(u * Math.PI) * 0.65;
-            return (
-              <sprite key={pi} position={[px, py, 0]} scale={[sc, sc, 1]}>
-                <spriteMaterial map={glowTex} color="#0F172A" transparent opacity={op} depthWrite={false} />
-              </sprite>
-            );
-          })}
       </group>
     );
   }

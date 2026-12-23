@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
@@ -35,6 +35,8 @@ import { SedanCar3D } from "./Vehicles3D";
 import { Water3D } from "./Water3D";
 import { getFluidDomeTexture, getTissueTexture } from "./bioMaterials";
 import { getSpaceDomeTexture } from "./spaceMaterials";
+import { hash3, heartSqueeze } from "../lib/scienceShapes";
+import { redCellGeometry } from "./cellShapes";
 import { getGodRayTexture, getUnderwaterDomeTexture } from "./underwaterMaterials";
 import { AircraftInterior3D, BusInterior3D, CarInterior3D, Cockpit3D, TrainInterior3D } from "./VehicleInteriors3D";
 import { InteriorWindows3D } from "./InteriorWindows3D";
@@ -211,7 +213,7 @@ const GROUND_DEFAULT_COLOR: Record<NonNullable<Scene3dSpec["ground"]>["kind"], s
   grass: "#4A7C59",
   dirt: "#7A5C3E",
   tissue: "#B84A5E",
-  seabed: "#4B8699",
+  seabed: "#6F7F78",
   none: "#0B1E33",
 };
 
@@ -237,6 +239,7 @@ const UnderwaterGodRays3D: React.FC<{ frame: number; color: string }> = ({ frame
               map={rayTex}
               transparent
               opacity={pulse}
+              fog={false}
               blending={THREE.AdditiveBlending}
               side={THREE.DoubleSide}
               depthWrite={false}
@@ -263,8 +266,9 @@ const Bubbles3D: React.FC<{ frame: number; dense?: boolean }> = ({ frame, dense 
         const isBubble = i % 2 === 0;
         return (
           <mesh key={i} position={[x, y, baseZ]}>
-            <sphereGeometry args={[r, 8, 6]} />
+            <sphereGeometry args={[r, 14, 10]} />
             <meshBasicMaterial
+              fog={false}
               color={isBubble ? "#E0F2FE" : "#BAE6FD"}
               transparent
               opacity={isBubble ? 0.45 : 0.26}
@@ -274,6 +278,36 @@ const Bubbles3D: React.FC<{ frame: number; dense?: boolean }> = ({ frame, dense 
         );
       })}
     </group>
+  );
+};
+
+/** Red cells carried along the vessel, surging with each heartbeat; slower near the wall. */
+const VesselBloodFlow: React.FC<{ radius: number; pulseRate: number; frame: number }> = ({ radius, pulseRate, frame }) => {
+  const count = 54, span = 44;
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const t = frame / 30, o = new THREE.Object3D();
+    const beat = 60 / 72 / Math.max(0.05, pulseRate);
+    // Distance travelled: steady flow plus a surge after each beat (the integral of the pulse).
+    const travel = pulseRate <= 0 ? 0 : (t + 0.09 * Math.sin((t / beat) * Math.PI * 2 - 1.6)) * 5 * pulseRate;
+    for (let i = 0; i < count; i++) {
+      const q = 0.24 + 0.62 * Math.sqrt(hash3(i, 1, 4)), a = hash3(i, 2, 4) * Math.PI * 2;
+      const z = ((((hash3(i, 3, 4) * span - travel * (1.15 - q * q * 0.8)) % span) + span) % span) - span + 7;
+      const grow = Math.min(1, (7 - z) / 3, (z + span - 7) / 3);
+      o.position.set(Math.cos(a) * q * radius, Math.sin(a) * q * radius, z);
+      o.rotation.set(1.1 + i + t * 0.5, i * 2.1 + t * 0.35, i * 0.7);
+      o.scale.setScalar(Math.max(0.001, grow) * 0.85);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    }
+    m.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[redCellGeometry(), undefined, count]} frustumCulled={false}>
+      <meshStandardMaterial color="#D42A22" emissive="#7A0C0A" emissiveIntensity={0.55} roughness={0.45} />
+    </instancedMesh>
   );
 };
 
@@ -288,20 +322,16 @@ const VesselTunnel3D: React.FC<{
   pulseRate: number;
   frame: number;
 }> = ({ radius, wallColor, trimColor, pulseRate, frame }) => {
-  const wallTex = useMemo(() => getTissueTexture(wallColor, [6, 10]), [wallColor]);
-  // Double-beat systolic/diastolic cardiac pulse (~72 bpm at 30fps when pulseRate = 1)
-  const beatPhase = (frame / 30) * 1.2 * pulseRate * Math.PI * 2;
-  const pulse =
-    pulseRate <= 0
-      ? 1
-      : 1 + 0.032 * Math.max(0, Math.sin(beatPhase)) + 0.016 * Math.max(0, Math.sin(beatPhase * 2 - 0.9));
+  const wallTex = useMemo(() => getTissueTexture(wallColor, [6, 22]), [wallColor]);
+  const swell = (lag: number) => (pulseRate <= 0 ? 0 : heartSqueeze((frame / 30) * pulseRate - lag));
+  const pulse = 1 + 0.03 * swell(0);
   const r = radius * pulse;
-  const ringZs = [-22, -16, -10, -4, 2, 8, 14];
+  const ringZs = [-46, -40, -34, -28, -22, -16, -10, -4, 2, 8, 14];
   return (
     <group position={[0, 1.5, -2]}>
       {/* Main organic vessel lumen wall (BackSide shaded cylinder oriented along Z) */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} receiveShadow>
-        <cylinderGeometry args={[r, r, 48, 28, 1, true]} />
+      <mesh position={[0, 0, -28]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+        <cylinderGeometry args={[r, r, 104, 56, 1, true]} />
         <SurfaceMaterial kind="tissue"
           color={wallTex ? "#FFFFFF" : wallColor}
           map={wallTex ?? undefined}
@@ -310,15 +340,21 @@ const VesselTunnel3D: React.FC<{
       </mesh>
       {/* Subtle organic muscular ridges lining the interior wall */}
       {ringZs.map((rz, i) => {
-        const localPulse =
-          pulseRate <= 0 ? 1 : 1 + 0.025 * Math.sin(beatPhase - i * 0.45);
+        // The pressure wave runs along the vessel, away from the camera.
+        const localPulse = 1 + 0.025 * swell((14 - rz) * 0.004);
         return (
           <mesh key={i} position={[0, 0, rz]} scale={[localPulse, localPulse, 1]}>
-            <torusGeometry args={[r * 0.965, 0.24, 10, 28]} />
+            <torusGeometry args={[r * 1.0, 0.2, 12, 56]} />
             <SurfaceMaterial kind="tissue" color={trimColor} />
           </mesh>
         );
       })}
+      {/* Closes the far end; fog has already swallowed it, so no disc shows */}
+      <mesh position={[0, 0, -79.5]}>
+        <circleGeometry args={[radius * 1.3, 32]} />
+        <meshBasicMaterial color={trimColor} />
+      </mesh>
+      <VesselBloodFlow radius={radius} pulseRate={pulseRate} frame={frame} />
       {/* Soft warm interior glow down the tunnel */}
       <pointLight position={[0, 0.4, -8]} intensity={0.9} distance={24} color="#FFD6D6" />
       <pointLight position={[0, 0.2, 4]} intensity={0.65} distance={18} color="#FFE8E0" />
@@ -326,29 +362,36 @@ const VesselTunnel3D: React.FC<{
   );
 };
 
-/**
- * 360° twinkling 3D starfield & cosmic dust field for outer-space scenes.
- */
-const SpaceStarfield3D: React.FC<{ frame: number }> = ({ frame }) => {
+/** Star brightness groups: count, size in pixels, opacity. Many faint, few bright. */
+const STAR_GROUPS: Array<[number, number, number]> = [[1500, 1.6, 0.5], [420, 2.4, 0.8], [70, 3.6, 1]];
+const STAR_COLORS = ["#FFFFFF", "#DCE8FF", "#FFF4DC", "#FFE0BE", "#C9DAFF"];
+
+/** Sharp, steady star points centred on the camera. Stars only twinkle through air, so these never do. */
+const SpaceStarfield3D: React.FC<{ cameraPos?: readonly [number, number, number] }> = ({ cameraPos }) => {
+  const groups = useMemo(
+    () =>
+      STAR_GROUPS.map(([count], g) => {
+        const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), c = new THREE.Color();
+        for (let i = 0; i < count; i++) {
+          const y = hash3(i, g, 1) * 2 - 1, a = hash3(i, g, 2) * Math.PI * 2, q = Math.sqrt(1 - y * y);
+          pos.set([Math.cos(a) * q * 110, y * 110, Math.sin(a) * q * 110], i * 3);
+          c.set(STAR_COLORS[Math.floor(hash3(i, g, 3) * STAR_COLORS.length)]!);
+          col.set([c.r, c.g, c.b], i * 3);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        return geo;
+      }),
+    [],
+  );
   return (
-    <group>
-      {Array.from({ length: 48 }, (_, i) => {
-        const theta = ((i * 2.39996) % (Math.PI * 2));
-        const phi = Math.acos(1 - 2 * (((i + 0.5) / 48)));
-        const r = 22 + (i % 5) * 4.5;
-        const x = r * Math.sin(phi) * Math.cos(theta);
-        const y = r * Math.cos(phi);
-        const z = r * Math.sin(phi) * Math.sin(theta);
-        const twinkle = 0.45 + 0.5 * Math.sin(frame * (0.06 + (i % 4) * 0.02) + i * 1.9);
-        const sr = 0.055 + (i % 3) * 0.03;
-        const col = i % 7 === 0 ? "#BAE6FD" : i % 11 === 0 ? "#FEF08A" : i % 13 === 0 ? "#FBCFE8" : "#F8FAFC";
-        return (
-          <mesh key={i} position={[x, y, z]}>
-            <sphereGeometry args={[sr, 6, 6]} />
-            <meshBasicMaterial color={col} transparent opacity={twinkle} fog={false} />
-          </mesh>
-        );
-      })}
+    <group position={[cameraPos?.[0] ?? 0, cameraPos?.[1] ?? 0, cameraPos?.[2] ?? 0]}>
+      {groups.map((geo, g) => (
+        <points key={g} geometry={geo} frustumCulled={false}>
+          <pointsMaterial vertexColors size={STAR_GROUPS[g]![1]} sizeAttenuation={false} transparent opacity={STAR_GROUPS[g]![2]} depthWrite={false} fog={false} />
+        </points>
+      ))}
     </group>
   );
 };
@@ -373,7 +416,7 @@ const SpaceDust3D: React.FC<{ frame: number; accent: string }> = ({ frame, accen
         return (
           <mesh key={i} position={[x, y, z]}>
             <sphereGeometry args={[r, 6, 6]} />
-            <meshBasicMaterial color={col} transparent opacity={0.42 + (i % 3) * 0.16} depthWrite={false} />
+            <meshBasicMaterial color={col} transparent opacity={(0.16 + (i % 3) * 0.06) * Math.min(1, (z + 16) / 2, (-1 - z) / 2)} depthWrite={false} fog={false} />
           </mesh>
         );
       })}
@@ -403,7 +446,7 @@ const MicroParticles3D: React.FC<{
         const x = baseX + Math.sin(frame * speed + i * 1.4) * 0.65;
         const y = baseY + Math.cos(frame * speed * 0.85 + i * 2.1) * 0.5;
         const z = flowStream
-          ? ((((baseZ + frame * (0.085 + (i % 3) * 0.025)) + 14) % 22) - 14)
+          ? ((((baseZ + 14 - frame * (0.085 + (i % 3) * 0.025)) % 22) + 22) % 22) - 14
           : baseZ + Math.sin(frame * speed * 0.6 + i) * 0.45;
         const r = 0.045 + (i % 5) * 0.025;
         const isRing = i % 5 === 0;
@@ -411,11 +454,11 @@ const MicroParticles3D: React.FC<{
         return (
           <mesh key={i} position={[x, y, z]} rotation={[frame * 0.01 + i, frame * 0.015, 0]}>
             {isRing ? (
-              <torusGeometry args={[r * 1.5, r * 0.38, 6, 12]} />
+              <torusGeometry args={[r * 1.1, r * 0.26, 10, 24]} />
             ) : (
-              <sphereGeometry args={[r, 8, 6]} />
+              <sphereGeometry args={[r * 0.7, 16, 12]} />
             )}
-            <meshBasicMaterial color={col} transparent opacity={0.34 + (i % 3) * 0.12} depthWrite={false} />
+            <meshBasicMaterial color={col} transparent opacity={(0.2 + (i % 3) * 0.08) * (flowStream ? Math.max(0, Math.min(1, (z + 14) / 3, (8 - z) / 3)) : 1)} depthWrite={false} fog={false} />
           </mesh>
         );
       })}
@@ -1670,9 +1713,11 @@ export const Environment3D: React.FC<{
           isSpace
             ? [fogColor, 32, 90]
             : isUnderwater
-              ? [fogColor, 7, 28]
-              : isMicro
-                ? [fogColor, 6, 26]
+              ? [fogColor, 13, 42]
+              : isVessel
+                ? [fogColor, 13, 46]
+                : isMicro
+                ? [fogColor, 18, 60]
                 : monumentalRadius >= 5
                   ? [fogColor, Math.max(26, monumentalRadius * 3.5), Math.max(82, monumentalRadius * 9.5)]
                   : aerialInfrastructure
@@ -1928,8 +1973,8 @@ export const Environment3D: React.FC<{
         </group>
       )}
 
-      {/* 360° Twinkling 3D Starfield for Outer Space */}
-      {isSpace && <SpaceStarfield3D frame={frame} />}
+      {/* Steady 3D starfield for outer space */}
+      {isSpace && <SpaceStarfield3D cameraPos={cameraPos} />}
 
       {/* Sunlit Volumetric God-Rays for Shallow / Mid Underwater Scenes */}
       {isUnderwater && !isAbyss && <UnderwaterGodRays3D frame={frame} color={accentColor ?? "#7DD3FC"} />}
