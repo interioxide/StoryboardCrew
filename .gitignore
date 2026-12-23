@@ -22,5 +22,6 @@ channels/*/
 # render pipeline assets
 assets/music/*
 !assets/music/README.md
+assets/images/*
 videos/*/scenes/__pycache__/
 out/
