@@ -56,6 +56,21 @@ test("bullets get one reveal and one blip each", () => {
   expect(s3.revealFrames).toEqual([3, 3 + Math.round((90 - 3) / 2)]);
   expect(p.sfx.filter(x => x.name === "blip").map(x => x.frame)).toEqual(s3.revealFrames.map(f => s3.startFrame + f));
 });
+test("sfx: false silences a scene's automatic cues but keeps its audio tags and its neighbours' sounds", () => {
+  const before = buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null);
+  const quiet = (narration?: string) => {
+    const script = fixtureScript();
+    const s = script.scenes.find(x => x.id === "s3")!;
+    s.sfx = false;
+    if (narration) s.narration = `${narration} ${s.narration}`;
+    return buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null);
+  };
+  const s3 = before.scenes.find(s => s.id === "s3")!;
+  const inS3 = (f: number) => f >= s3.startFrame && f < s3.startFrame + s3.durationFrames;
+  expect(before.sfx.filter(x => inS3(x.frame)).length).toBeGreaterThan(1);
+  expect(quiet().sfx).toEqual(before.sfx.filter(x => !inS3(x.frame)));
+  expect(quiet("[sting]").sfx.filter(x => inS3(x.frame)).map(x => x.name)).toEqual(["sting"]);
+});
 test("very short scene still has frames, reveals and a page", () => {
   const audio = fixtureAudio();
   audio[4] = { id: "s5", audioSeconds: 0.04, words: [wt("Follow", 0, 40)] };

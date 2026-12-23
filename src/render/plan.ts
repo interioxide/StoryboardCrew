@@ -482,6 +482,7 @@ export function buildPlan(
           }
         : {}),
     };
+    const sfxBefore = sfx.length;
     const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
     if (plan.continuesShot) {
       // One unbroken shot: no sound for a cut that isn't there.
@@ -579,6 +580,8 @@ export function buildPlan(
       const f = Math.max(0, start + nt.startFrame - sfxLead);
       if (!sfx.some(x => Math.abs(x.frame - f) <= 5)) sfx.push({ name: "pop", frame: f });
     }
+    // A quiet scene drops its automatic cues; sounds the script asks for by tag are added below.
+    if (s.sfx === false) sfx.length = sfxBefore;
     for (const c of parsedTags.cues) {
       if (c.kind === "audio" && (c.value === "sting" || c.value === "riser" || c.value === "record_scratch")) {
         const w = a.words[Math.min(c.wordIndex, Math.max(0, a.words.length - 1))];

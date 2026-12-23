@@ -1651,6 +1651,8 @@ export const SceneSchema = z.object({
   ]).optional(),
   /** Play on from the previous scene as one unbroken camera shot (same place, no transition). */
   continuesShot: z.boolean().optional(),
+  /** false = a quiet scene: no automatic sounds (cut, camera, pop/blip, document, map, ticker). Audio tags like [sting] still play. */
+  sfx: z.boolean().optional(),
   /** The story moment and feeling that earned this transition, e.g. "she learns her son died". Not shown on screen. */
   transitionReason: z.string().trim().min(1).max(160).optional(),
   fx: z.array(z.enum([

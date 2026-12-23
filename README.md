@@ -513,7 +513,7 @@ npm run check-scenes -- videos/<channel>/<slug>/script.json --sheet  # + render/
 ### Music and sound effects
 
 - **Music:** put tracks you're allowed to monetize (e.g. from the YouTube Audio Library) in `assets/music/`. Each video picks one and remembers it in `render/music.txt`. With no tracks, videos have voice and sound effects only.
-- **Sound effects:** a pop, a whoosh and a blip are generated with FFmpeg, so there's nothing to license. To use your own, put `pop.wav`, `whoosh.wav` or `blip.wav` in `assets/sfx/`.
+- **Sound effects:** a pop, a whoosh and a blip are generated with FFmpeg, so there's nothing to license. To use your own, put `pop.wav`, `whoosh.wav` or `blip.wav` in `assets/sfx/`. For a quiet scene, set `"sfx": false` on it in `script.json` (see [SCRIPT_SYNTAX](docs/SCRIPT_SYNTAX.md)).
 
 Music is ducked under the voice automatically.
 

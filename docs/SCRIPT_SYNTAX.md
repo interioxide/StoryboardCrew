@@ -26,7 +26,7 @@ Available tags (18 presets):
 | `[riser]` | Fires a tension riser SFX leading into a twist |
 | `[record_scratch]` | Fires a comic record-scratch interruption |
 | `[reveal]` | Fires the signature `fact_ding` sonic brand & marks a music cut/switch |
-| `[silence]` | Marks an intentional silent drop beat for punchline contrast |
+| `[silence]` | Marks an intentional silent drop beat for punchline contrast (a note only: it mutes nothing; use `"sfx": false` on the scene for that) |
 | `[pause]` | Exempts the scene from automatic internal silence trimming (`max_silence_gap_s`) |
 | `[ambience:<name>]` | Requests a licensed ambient bed (e.g. `[ambience:market]`, `[ambience:ocean]`) |
 
@@ -85,7 +85,7 @@ Always write years, currency amounts, counts, percentages, and measurements as *
 - Money: `$700`, `$1,500`, `$5 million`, `$1.5B`
 - Measurements & counts: `30 tons`, `18,000`, `50,000 miles`, `20%`, `3nm`, `60mph`
 
-The TTS pipeline (`expandNumbersForTts` in `src/render/numbers.ts`) automatically expands numeric tokens into natural spoken English for Kokoro while preserving the digits in captions and `script.md`.
+The TTS pipeline (`expandNumbersForTts` in `src/render/numbers.ts`) automatically expands numeric tokens into natural spoken English for Kokoro while preserving the digits in captions and `script.md`. Tagalog ages are the exception: `14 anyos` is said "katorse anyos" (the caption still shows `14 anyos`).
 
 ## Full Example
 ```text
@@ -376,6 +376,10 @@ Set `"continuesShot": true` on a scene to play it straight on from the one befor
 - Both scenes must be 3D and in the same place, and the scene can't set a `transition`; otherwise validation fails.
 - Validation warns about anything that would pop at the join: someone in only one scene, someone not marked `continues`, changed clothes, or different lighting, weather, era, props, furniture, animals or crowds. Copy those fields across unchanged.
 - The two scenes count as one shot for the shot-length limits.
+
+### Quiet scenes (`sfx: false`)
+
+Every scene gets automatic sounds: a whoosh or swish at the cut, swishes on camera moves, and a pop or blip as items appear. Set `"sfx": false` on a scene to leave them all out, including document, map and number-ticker sounds. Use it on sober beats such as a death, so only the voice (and the music, if any) plays. Sounds you ask for with a tag (`[sting]`, `[riser]`, `[record_scratch]`, `[reveal]`) still play, and the next scene keeps its own cut sound.
 
 ### Transitions
 
