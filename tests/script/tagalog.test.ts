@@ -36,3 +36,15 @@ test("unexplained acronyms are flagged until spelled out on first mention", () =
   expect(unexplainedAcronyms("Itinayo ang Corrupt Practices Investigation Bureau, o CPIB, noong 1952.")).toEqual([]);
   expect(unexplainedAcronyms("Nagbayad sila ng USD 100 sa TV.")).toEqual([]);
 });
+
+test("counted time is in English and ages use anyos", () => {
+  expect(tagalogIssues("42 na araw matapos isampa ang kaso.")).toEqual([
+    '"42 na araw": say counted time in English: "42 days" (docs/TAGALOG_GUIDE.md §10)',
+  ]);
+  expect(tagalogIssues("Makalipas ang 12 buwan at 1 taon.")).toEqual([
+    '"12 buwan": say counted time in English: "12 months" (docs/TAGALOG_GUIDE.md §10)',
+    '"1 taon": say counted time in English: "1 year" (docs/TAGALOG_GUIDE.md §10)',
+  ]);
+  expect(tagalogIssues("Siya ay 14 taong gulang.")).toEqual(['"14 taong gulang": write ages with "anyos": "14 anyos" (docs/TAGALOG_GUIDE.md §10)']);
+  expect(tagalogIssues("42 days matapos isampa. Mga 14 anyos siya. Noong taong 900. Isang araw, makalipas ang ilang taon.")).toEqual([]);
+});

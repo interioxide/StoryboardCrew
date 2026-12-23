@@ -45,7 +45,7 @@ function ctaIssues(text: string): string[] {
 }
 
 const COUNTABLE_TL_NOUNS =
-  "bansa|taon|buwan|araw|oras|minuto|segundo|pulis|tao|bahay|barko|isla|lungsod|bayan|probinsya|lalawigan|sundalo|estudyante|pamilya|kumpanya|kompanya|proyekto|kaso|beses|piso";
+  "bansa|pulis|tao|bahay|barko|isla|lungsod|bayan|probinsya|lalawigan|sundalo|estudyante|pamilya|kumpanya|kompanya|proyekto|kaso|beses|piso";
 
 /** Numbers written as digits before a Tagalog noun need the linker "na": "182 na bansa", not "182 bansa". */
 function numberLinkerIssues(text: string): string[] {
@@ -61,9 +61,28 @@ function numberLinkerIssues(text: string): string[] {
   return out;
 }
 
+const TIME_UNIT_EN: Record<string, [string, string]> = {
+  segundo: ["second", "seconds"], minuto: ["minute", "minutes"], oras: ["hour", "hours"], araw: ["day", "days"],
+  linggo: ["week", "weeks"], buwan: ["month", "months"], taon: ["year", "years"],
+};
+
+/** Counted time is written and said in English ("42 days", not "42 na araw"); ages use "anyos" ("14 anyos"). */
+function timeCountIssues(text: string): string[] {
+  const num = "(?<![#$€£₱\\p{L}\\d.,-])(\\d+(?:,\\d{3})*(?:\\.\\d+)?)";
+  const units = new RegExp(`${num}[ \\t]+(?:na[ \\t]+)?(${Object.keys(TIME_UNIT_EN).join("|")})(?![\\p{L}-])`, "giu");
+  const ages = new RegExp(`${num}[ \\t]+(?:na[ \\t]+)?taong[ \\t]+gulang(?![\\p{L}-])`, "giu");
+  return [
+    ...[...text.matchAll(units)].map(([all, n, unit]) => {
+      const [one, many] = TIME_UNIT_EN[unit!.toLowerCase()]!;
+      return `"${all}": say counted time in English: "${n} ${n === "1" ? one : many}" (${GUIDE} §10)`;
+    }),
+    ...[...text.matchAll(ages)].map(([all, n]) => `"${all}": write ages with "anyos": "${n} anyos" (${GUIDE} §10)`),
+  ];
+}
+
 /** Grammar issues in one piece of Tagalog text. */
 export function tagalogIssues(text: string): string[] {
-  return [...particleIssues(text), ...numberLinkerIssues(text), ...hyphenIssues(text), ...ctaIssues(text)];
+  return [...particleIssues(text), ...numberLinkerIssues(text), ...timeCountIssues(text), ...hyphenIssues(text), ...ctaIssues(text)];
 }
 
 const KNOWN_UNITS = new Set(["USD", "PHP", "SGD", "EUR", "GBP", "CEO", "CFO", "NBA", "USA", "DNA", "PDF", "AI", "TV", "OK", "AM", "PM", "PH", "SG"]);
