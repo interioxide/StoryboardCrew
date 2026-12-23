@@ -62,7 +62,8 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
    - **Person names (`Names:` in `brief.md`):**
      - When `Names: reveal-at-end`, verify that the main person's name is withheld from `## Hook`, `TitleCard:`, and earlier beats, revealed cleanly in the final body beat (`bN`), and that role references stay crystal-clear (flag premature name drops or ambiguous pronouns as `FIX`).
      - When `Names: hide-all`, verify that **zero personal names AND zero specific calendar dates/years** appear in `## Hook`, `TitleCard:`, or body beats, and that every person is clearly distinguished by role/title using relative time/durations instead of calendar dates/years (flag any leaked personal name or specific date/year as `FIX`).
-     - Do **not** flag intentionally withheld names or dates as missing facts when `Names: reveal-at-end` or `Names: hide-all` is set.
+     - When `Names: hide-dates`, verify that **zero specific calendar dates/years** appear in `## Hook`, `TitleCard:`, or body beats, with relative time/durations used instead (flag any leaked date/year as `FIX`). Personal names are allowed and follow the normal role/title-on-first-mention rule.
+     - Do **not** flag intentionally withheld names or dates as missing facts when `Names: reveal-at-end`, `Names: hide-all`, or `Names: hide-dates` is set.
    - Dedicated `## Outro` matches `channel.outroLine` word-for-word.
    - **Shoutout (`## Shoutout`):** strictly manual via prompt only — flag `FIX` if `## Shoutout` appears without an explicit owner request; when requested, it needs no `Sources:` line.
 6. **Structure, Long-Form & Audience Lens** (read `Duration:` / `Structure:` in `brief.md` and `audienceLens` in `channel.json`):

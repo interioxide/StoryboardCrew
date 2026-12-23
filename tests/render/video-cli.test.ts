@@ -113,6 +113,18 @@ test("happy path writes mp4, thumbnail, upload.txt and prints summary", async ()
   expect(t.out()).toMatch(/music: none \(add tracks to assets\/music\/\)/);
   expect(t.out()).toMatch(/duration 31\.5 s/);
 });
+test.each([["normal", true], ["hide-dates", false], ["hide-all", false]])("Names: %s puts the raw topic in the upload title: %s", async (names, usesTopic) => {
+  const t = deps(), p = fixture(), dir = dirname(p);
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.topic = "Great Fire of 1666";
+  j.metadata.title = "The Fire That Ate a City";
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  writeFileSync(join(dir, "brief.md"), `# Brief\n\nNames: ${names}\n`);
+  expect(await main([p], t.d)).toBe(0);
+  const title = readFileSync(join(dir, "upload.txt"), "utf8").split("\n")[1]!;
+  expect(title.includes("1666")).toBe(usesTopic);
+  if (!usesTopic) expect(title).toBe("The Fire That Ate a City");
+});
 test("--draft suffixes output mp4 with -draft.mp4", async () => {
   const t = deps(), p = fixture(), dir = dirname(p);
   t.d.run = async (cmd, args) => {

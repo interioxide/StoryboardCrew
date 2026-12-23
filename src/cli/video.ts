@@ -330,11 +330,12 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const ledger = styleBible ? loadLicenseLedger() : [];
     const attributionBlock = ledger.length ? formatAttributionBlock(usedAssets, ledger) : "";
     const briefPath = join(dir, "brief.md");
-    const hideNames = existsSync(briefPath) && /^Names:\s*hide-all\b/im.test(readFileSync(briefPath, "utf8"));
+    // The raw topic may hold a name or a year, so these modes use the publisher's title instead.
+    const hideTopic = existsSync(briefPath) && /^Names:\s*hide-(all|dates)\b/im.test(readFileSync(briefPath, "utf8"));
     const hookProps = (script.scenes[0]?.templateProps ?? {}) as Record<string, unknown>;
-    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? (hideNames ? script.metadata.title : script.topic);
+    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? (hideTopic ? script.metadata.title : script.topic);
     const chapters = chaptersBlock(plan.scenes, plan.fps, introTitle, plan.durationFrames);
-    writeFileSync(upload, uploadText(script.metadata, attributionBlock, hideNames ? undefined : script.topic, chapters));
+    writeFileSync(upload, uploadText(script.metadata, attributionBlock, hideTopic ? undefined : script.topic, chapters));
     log("");
     log(`Done: ${final}`);
     log(`  thumbnail  ${thumb}`);
