@@ -113,3 +113,34 @@ export const FRONT_BEARDS: Record<FrontBeardStyle, BeardShape> = {
     lights: pairs([[[0.075, -0.13], [0.06, -0.3], 0.012, 0.016]]),
   },
 };
+
+export type BeardPlacement = {
+  /** Local X offset inside the faceShift facial-features group. */
+  x: number;
+  /** Horizontal foreshortening scale in 3/4 views. */
+  scaleX: number;
+};
+
+/**
+ * Compute horizontal placement and foreshortening for a front/3/4 beard inside
+ * the `faceShift`-translated facial-features group.
+ *
+ * - Mouth-centered styles (`goatee`) stay aligned with the mouth and mustache
+ *   (`x = tqMouthShiftX`, `scaleX = tqMouthScaleX`) so they never detach onto
+ *   the near cheek in 3/4 views.
+ * - Full jaw-wrapping styles (`beard`, `full-beard`, `long-beard`) anchor back
+ *   to head center (`-faceShift - 0.01`) so sideburns stay inside the head contour.
+ */
+export function frontBeardPlacement(
+  style: FrontBeardStyle,
+  isThreeQuarter: boolean,
+  faceShift: number,
+  tqMouthShiftX = 0,
+  tqMouthScaleX = 1,
+): BeardPlacement {
+  if (!isThreeQuarter) return { x: 0, scaleX: 1 };
+  if (style === "goatee") {
+    return { x: tqMouthShiftX, scaleX: tqMouthScaleX };
+  }
+  return { x: -faceShift - 0.01, scaleX: 0.95 };
+}

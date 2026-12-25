@@ -551,6 +551,98 @@ function drawFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: number, id:
       const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
       drawStar(ctx, scx + Math.cos(a) * ringR, scy + Math.sin(a) * ringR, h * 0.032, h * 0.013);
     }
+  } else if (key === "katipunan-kkk" || key === "katipunan-supremo") {
+    // 1896–1897 Andrés Bonifacio / Katipunan Supremo banner: crimson red with white radiant sun + "K K K"
+    ctx.fillStyle = "#B51F24";
+    ctx.fillRect(0, 0, w, h);
+    const scx = w * 0.5;
+    const scy = h * 0.36;
+    const discR = h * 0.115;
+    ctx.fillStyle = "#F7F4EC";
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8 - Math.PI / 2;
+      const tipR = i % 2 === 0 ? h * 0.275 : h * 0.205;
+      const spread = i % 2 === 0 ? 0.14 : 0.1;
+      ctx.beginPath();
+      ctx.moveTo(scx + Math.cos(a - spread) * discR * 0.9, scy + Math.sin(a - spread) * discR * 0.9);
+      ctx.lineTo(scx + Math.cos(a) * tipR, scy + Math.sin(a) * tipR);
+      ctx.lineTo(scx + Math.cos(a + spread) * discR * 0.9, scy + Math.sin(a + spread) * discR * 0.9);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(scx, scy, discR, 0, Math.PI * 2);
+    ctx.fill();
+    // Three bold white "K K K" letters drawn as clean vector strokes (font-independent)
+    const kH = h * 0.22;
+    const kW = kH * 0.68;
+    const kY = h * 0.77;
+    const strokeW = Math.max(5, h * 0.038);
+    ctx.strokeStyle = "#F7F4EC";
+    ctx.lineWidth = strokeW;
+    ctx.lineCap = "square";
+    ctx.lineJoin = "miter";
+    for (const kx of [w * 0.28, w * 0.5, w * 0.72]) {
+      const left = kx - kW * 0.45;
+      const right = kx + kW * 0.48;
+      const top = kY - kH * 0.5;
+      const bot = kY + kH * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(left, top);
+      ctx.lineTo(left, bot);
+      ctx.moveTo(right, top);
+      ctx.lineTo(left + strokeW * 0.25, kY);
+      ctx.lineTo(right, bot);
+      ctx.stroke();
+    }
+  } else if (key === "katipunan-magdiwang" || key === "katipunan-magdalo") {
+    // 1896–1897 Cavite Katipunan faction flags: crimson field + white radiant sun (16-ray Magdiwang / 8-ray Magdalo) + crimson Baybayin "Ka" (ᜃ)
+    const isMagdalo = key === "katipunan-magdalo";
+    const field = isMagdalo ? "#C41E24" : "#9E1B20";
+    ctx.fillStyle = field;
+    ctx.fillRect(0, 0, w, h);
+    const scx = w * 0.5;
+    const scy = h * 0.5;
+    const discR = h * (isMagdalo ? 0.19 : 0.175);
+    const rays = isMagdalo ? 8 : 16;
+    ctx.fillStyle = "#F7F4EC";
+    for (let i = 0; i < rays; i++) {
+      const a = (i * Math.PI * 2) / rays - Math.PI / 2;
+      const tipR = isMagdalo ? h * 0.41 : (i % 2 === 0 ? h * 0.41 : h * 0.31);
+      const spread = isMagdalo ? 0.22 : (i % 2 === 0 ? 0.13 : 0.09);
+      ctx.beginPath();
+      ctx.moveTo(scx + Math.cos(a - spread) * discR * 0.92, scy + Math.sin(a - spread) * discR * 0.92);
+      ctx.lineTo(scx + Math.cos(a) * tipR, scy + Math.sin(a) * tipR);
+      ctx.lineTo(scx + Math.cos(a + spread) * discR * 0.92, scy + Math.sin(a + spread) * discR * 0.92);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(scx, scy, discR, 0, Math.PI * 2);
+    ctx.fill();
+    // Classic Katipunan ancient Baybayin "Ka" (ᜃ) centered inside the white sun disc
+    const kr = discR * 0.62;
+    ctx.strokeStyle = field;
+    ctx.lineWidth = Math.max(4, discR * 0.18);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // Top wavy horizontal bar
+    ctx.beginPath();
+    ctx.moveTo(scx - kr, scy - kr * 0.52);
+    ctx.quadraticCurveTo(scx - kr * 0.35, scy - kr * 0.88, scx, scy - kr * 0.52);
+    ctx.quadraticCurveTo(scx + kr * 0.35, scy - kr * 0.16, scx + kr, scy - kr * 0.52);
+    ctx.stroke();
+    // Bottom wavy horizontal bar
+    ctx.beginPath();
+    ctx.moveTo(scx - kr, scy + kr * 0.52);
+    ctx.quadraticCurveTo(scx - kr * 0.35, scy + kr * 0.88, scx, scy + kr * 0.52);
+    ctx.quadraticCurveTo(scx + kr * 0.35, scy + kr * 0.16, scx + kr, scy + kr * 0.52);
+    ctx.stroke();
+    // Vertical connecting stem
+    ctx.beginPath();
+    ctx.moveTo(scx, scy - kr * 0.52);
+    ctx.lineTo(scx, scy + kr * 0.52);
+    ctx.stroke();
   } else if (key === "philippines" || key === "ph") {
     ctx.fillStyle = "#0038A8";
     ctx.fillRect(0, 0, w, h / 2);
@@ -1113,9 +1205,10 @@ function drawCustomFlagCanvas(ctx: CanvasRenderingContext2D, w: number, h: numbe
 function getFlagTexture(flagId: string, fallbackColor: string, flagSpec?: FlagSpec): THREE.CanvasTexture {
   const isWall = flagSpec?.mounted === "wall";
   const isNobori = flagSpec?.layout === "nobori-vertical";
-  const key = flagSpec
+  const useCustom = Boolean(flagSpec && (!flagId || flagId.toLowerCase().trim() === "custom"));
+  const key = useCustom
     ? `v2:custom:${JSON.stringify(flagSpec)}`
-    : `v2:${flagId.toLowerCase()}:${fallbackColor}`;
+    : `v2:${flagId.toLowerCase()}:${fallbackColor}:${isWall ? "w" : "p"}`;
   const hit = flagTexCache.get(key);
   if (hit) return hit;
 
@@ -1124,7 +1217,7 @@ function getFlagTexture(flagId: string, fallbackColor: string, flagSpec?: FlagSp
   c.height = isNobori ? BUILTIN_FLAG_CANVAS.noboriHeight : BUILTIN_FLAG_CANVAS.height;
   const ctx = c.getContext("2d");
   if (ctx) {
-    if (flagSpec) drawCustomFlagCanvas(ctx, c.width, c.height, flagSpec);
+    if (useCustom && flagSpec) drawCustomFlagCanvas(ctx, c.width, c.height, flagSpec);
     else drawFlagCanvas(ctx, c.width, c.height, flagId, fallbackColor);
     applyRealisticClothFinish(ctx, c.width, c.height, isWall, isNobori);
   }

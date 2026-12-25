@@ -21,7 +21,7 @@ import type { DocLook } from "../lib/docTexture";
 import { DOC_ASPECT } from "../lib/docReveal";
 import type { DocRevealSpec } from "../../src/script/scriptJson.js";
 import { BACK_THREE_QUARTER_HAIR_OUTLINES, earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, headYaw, hidesEar, morphHeadOutline, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_FACE, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
-import { FACIAL_HAIR_Y, FRONT_BEARDS, type FrontBeardStyle } from "../lib/beardShapes";
+import { FACIAL_HAIR_Y, FRONT_BEARDS, frontBeardPlacement, type FrontBeardStyle } from "../lib/beardShapes";
 import { OutlinePart, Smooth, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, ThreeQuarterNose } from "./ProfileParts";
 import { clothSway } from "../lib/clothSway";
 import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
@@ -3901,30 +3901,50 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             )}
 
             {/* Illustrated Facial Hair (layered cleanly in front of skin age lines at z=0.011; behind CurvedMouth2D at z=0.024) */}
-            {!hp.isSide && effectiveFacialHair && effectiveFacialHair !== "none" && effectiveFacialHair !== "stubble" && (
+            {!hp.isSide && effectiveFacialHair && effectiveFacialHair !== "none" && effectiveFacialHair !== "stubble" && (() => {
+              const tqMouthScaleX = hp.isThreeQuarter ? Math.max(0.76, Math.cos((absYawRad ?? Math.PI / 4) * 0.65)) : 1;
+              const tqMouthShiftX = hp.isThreeQuarter ? (1 - tqMouthScaleX) * 0.045 : 0;
+              const isBeardStyle =
+                effectiveFacialHair === "beard" ||
+                effectiveFacialHair === "full-beard" ||
+                effectiveFacialHair === "long-beard" ||
+                effectiveFacialHair === "goatee";
+              const beardPos = isBeardStyle
+                ? frontBeardPlacement(effectiveFacialHair, hp.isThreeQuarter, faceShift, tqMouthShiftX, tqMouthScaleX)
+                : null;
+              return (
               <group position={[0, FACIAL_HAIR_Y, 0.016]}>
                 {effectiveFacialHair === "mustache" && (
-                  <>
+                  <group position={[tqMouthShiftX, 0, 0]} scale={[tqMouthScaleX, 1, 1]}>
                     <Mustache2D color={facialHairColor} />
-                  </>
+                  </group>
                 )}
                 {(effectiveFacialHair === "drooping-mustache" || effectiveFacialHair === "long-beard") && (
-                  <>
+                  <group position={[tqMouthShiftX, 0, 0]} scale={[tqMouthScaleX, 1, 1]}>
                     {/* Historical downward-sweeping parted whiskers (bāzìhú 八字胡) framing the mouth */}
                     <Shape2DPart shape={DROOPING_WHISKER_L} color={facialHairColor} outlineScale={[1.09, 1.09]} castShadow={false} position={[0, 0, 0.011]} />
                     <Shape2DPart shape={DROOPING_WHISKER_R} color={facialHairColor} outlineScale={[1.09, 1.09]} castShadow={false} position={[0, 0, 0.011]} />
-                  </>
+                  </group>
                 )}
-                {(effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard" || effectiveFacialHair === "long-beard" || effectiveFacialHair === "goatee") && (
-                  <group position={[hp.isThreeQuarter ? -faceShift - 0.01 : 0, 0, 0]} scale={[hp.isThreeQuarter ? 0.95 : 1, 1, 1]}>
+                {isBeardStyle && beardPos && (
+                  <group position={[beardPos.x, 0, 0]} scale={[beardPos.scaleX, 1, 1]}>
                     <FrontBeard style={effectiveFacialHair} color={facialHairColor} />
                   </group>
                 )}
                 {/* Upper-lip mustache, raised above the beard and a shade darker so it reads against it */}
-                {(effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard") && <Mustache2D color={shadeHex(facialHairColor, 0.86)} small z={0.009} />}
-                {effectiveFacialHair === "goatee" && <Mustache2D color={facialHairColor} small z={0.009} />}
+                {(effectiveFacialHair === "beard" || effectiveFacialHair === "full-beard") && (
+                  <group position={[tqMouthShiftX, 0, 0]} scale={[tqMouthScaleX, 1, 1]}>
+                    <Mustache2D color={shadeHex(facialHairColor, 0.86)} small z={0.009} />
+                  </group>
+                )}
+                {effectiveFacialHair === "goatee" && (
+                  <group position={[tqMouthShiftX, 0, 0]} scale={[tqMouthScaleX, 1, 1]}>
+                    <Mustache2D color={facialHairColor} small z={0.009} />
+                  </group>
+                )}
               </group>
-            )}
+              );
+            })()}
 
             {/* Subtle age cues (behind facial hair at z=0.011 so beards/stubble/mustaches are never overlaid by facial lines) */}
             {hp.isSide && (effectiveAge === "middle" || effectiveAge === "elder") && (

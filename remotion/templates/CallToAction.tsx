@@ -70,9 +70,9 @@ export const OutroBackdrop: React.FC<{ at: number; c: Colors }> = ({ at, c }) =>
  * Deterministic festive kinetic VFX behind and around the CTA:
  * subtle rotating radial light rays, twinkling 4-point sparkles, and drifting bokeh/confetti motes.
  */
-export const OutroVfxLayer: React.FC<{ at: number; wide: boolean; c: Colors }> = ({ at, wide, c }) => {
+export const OutroVfxLayer: React.FC<{ at: number; wide: boolean; c: Colors; calm?: boolean }> = ({ at, wide, c, calm = false }) => {
   const frame = useCurrentFrame();
-  const vfx = outroVfxParticles(frame, at, wide);
+  const vfx = outroVfxParticles(frame, at, wide, calm);
   const raySize = wide ? 1500 : 1400;
 
   return (
@@ -484,7 +484,7 @@ const ChannelLogo: React.FC<{ src: string; visible: boolean; scale: number; c: C
 );
 
 /** "logo" style: the channel logo bursts in at center over the dark spotlight backdrop, then name, tagline, badges and follow pill. */
-const LogoOutro: React.FC<TemplateProps & { at: number; label: string; c: Colors; f: Frame }> = ({ plan, at, label, c, f }) => {
+const LogoOutro: React.FC<TemplateProps & { at: number; label: string; c: Colors; f: Frame }> = ({ scene, plan, at, label, c, f }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const logoPop = spring({ frame: Math.max(0, frame - at), fps, config: { damping: 11, stiffness: 260, mass: 0.7 } });
@@ -509,7 +509,7 @@ const LogoOutro: React.FC<TemplateProps & { at: number; label: string; c: Colors
   return (
     <>
       <OutroBackdrop at={at} c={c} />
-      <OutroVfxLayer at={at} wide={f.wide} c={c} />
+      <OutroVfxLayer at={at} wide={f.wide} c={c} calm={scene.templateProps.calm === true} />
       <div style={box}>
         <div style={{ position: "relative", width: 460, height: 460 }}>
           {/* Luminous aura behind logo card */}
@@ -584,7 +584,7 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
     return (
       <>
         <OutroBackdrop at={at} c={c} />
-        <OutroVfxLayer at={at} wide={wide} c={c} />
+        <OutroVfxLayer at={at} wide={wide} c={c} calm={scene.templateProps.calm === true} />
         {/* The spoken outro line as a headline (captions are off in the outro), 9:16 in the y 220..500 band */}
         {!wide && showLine && (
           <div style={{ position: "absolute", top: 230, left: 60, right: 60, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
@@ -619,7 +619,7 @@ export const CallToAction: React.FC<TemplateProps> = ({ scene, plan }) => {
   return (
     <>
       <OutroBackdrop at={at} c={c} />
-      <OutroVfxLayer at={at} wide={wide} c={c} />
+      <OutroVfxLayer at={at} wide={wide} c={c} calm={scene.templateProps.calm === true} />
       <Content region={wide ? ctaTextRegion(layoutOf(plan), scene.characters.length > 0) : boxes.content}>
         {showLine && (
           <Pop at={at}>

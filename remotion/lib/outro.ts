@@ -165,8 +165,10 @@ export interface OutroVfxFrame {
 /**
  * Generates deterministic kinetic VFX (rotating radial rays, twinkling 4-point sparkles,
  * and gently drifting bokeh/confetti motes) purely from frame number with zero Math.random().
+ * `calm` (a sober video's `templateProps.calm`) returns none of them.
  */
-export function outroVfxParticles(frame: number, at: number, wide: boolean): OutroVfxFrame {
+export function outroVfxParticles(frame: number, at: number, wide: boolean, calm = false): OutroVfxFrame {
+  if (calm) return { rayAngleDeg: 0, rayOpacity: 0, sparkles: [], motes: [] };
   const fade = clamp01((frame - Math.max(0, at - 2)) / 10);
   const tap = outroTapState(frame, at);
   const burstBoost = tap.burstOpacity * 0.45;

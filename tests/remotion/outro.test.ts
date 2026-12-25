@@ -86,3 +86,13 @@ describe("outroVfxParticles", () => {
     }
   });
 });
+
+test("a calm outro draws no rays, sparkles or motes", () => {
+  for (const wide of [false, true]) {
+    const vfx = outroVfxParticles(40, 3, wide, true);
+    expect(vfx.rayOpacity).toBe(0);
+    expect(vfx.sparkles).toEqual([]);
+    expect(vfx.motes).toEqual([]);
+  }
+  expect(outroVfxParticles(40, 3, false).motes.length).toBeGreaterThan(0);
+});

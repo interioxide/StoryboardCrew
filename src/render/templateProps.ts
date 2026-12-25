@@ -18,7 +18,7 @@ export const TEMPLATE_PROPS: Record<string, z.ZodType> = {
   "character-bullets": z.object({ bullets: z.array(str).min(2).max(4) }),
   "comparison-split": pair,
   "stat-pop": z.object({ value: str, label: str, atWord: word.optional() }),
-  "call-to-action": text,
+  "call-to-action": z.object({ text: str, calm: z.boolean().optional() }),
   timeline: z.object({ events: z.array(z.object({ date: str, label: str, atWord: word.optional() })).min(2).max(5) }),
   "map-pin": z.object({ place: str }),
   "did-you-know": text,

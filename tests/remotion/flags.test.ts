@@ -81,8 +81,12 @@ describe("flag geometry & historical emblem math", () => {
     expect(wall.dy).toBe(0);
   });
 
-  it("registers Spain colonial/burgundy and historical US 45/48 flags in BUILTIN_FLAG_IDS", () => {
-    for (const id of ["spain", "spain-colonial", "spain-burgundy", "spanish-empire", "cross-of-burgundy", "usa-45", "usa-48"]) {
+  it("registers Spain colonial/burgundy, 1897 Katipunan, and historical US 45/48 flags in BUILTIN_FLAG_IDS", () => {
+    for (const id of [
+      "spain", "spain-colonial", "spain-burgundy", "spanish-empire", "cross-of-burgundy",
+      "katipunan-kkk", "katipunan-supremo", "katipunan-magdiwang", "katipunan-magdalo",
+      "usa-45", "usa-48",
+    ]) {
       expect(BUILTIN_FLAG_IDS.has(id)).toBe(true);
     }
   });

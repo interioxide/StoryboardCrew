@@ -495,6 +495,7 @@ A 55 s Short renders in about a minute on an M1. After `npm run setup-render`, n
 ### Endings and the watermark
 
 - **`ending: "outro"`** (default): the script ends with a short spoken outro (`channel.outroLine`) on its own scene over a smooth dark-opacity spotlight backdrop (~72% dim + vignette + kinetic rays, sparkles and drifting motes), featuring illustrated Like/Share/Bell micro-badges, a 3D-gloss **Follow** pill with animated pointer tap & click-burst shockwave, and a glowing channel logo (or hero logo card with `outro.style: "logo"`). 16:9 videos always use this.
+  - **Calm outro:** for a sober story, set `"calm": true` in the outro scene's `templateProps` to drop the rays, sparkles and drifting motes. The button, badges and logo stay.
 - **`ending: "payoff"`** (9:16 only): no outro scene; the video ends on the last payoff shot.
 - `channel.outroLine` ends the description either way.
 - The channel watermark sits top right on every hook and body scene, also with captions-only overlays. Hide it with `hideWatermark: true`, and the outro's logo and name with `hideOutroLogo: true` (in `channel.json`, or per video in `script.json`).
