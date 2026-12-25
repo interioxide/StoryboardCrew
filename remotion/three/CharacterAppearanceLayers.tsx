@@ -28,6 +28,12 @@ export const OUTLINE_PAD = 0.025;
 /** Z offset of a 2D part's ink silhouette behind its fill. Keep sibling outlined layers spaced by > |OUTLINE_Z| to prevent Z-fighting. */
 export const OUTLINE_Z = -0.004;
 
+function shadeHex(hex: string, factor: number): string {
+  const c = new THREE.Color(hex);
+  c.multiplyScalar(factor);
+  return `#${c.getHexString()}`;
+}
+
 export type TorsoVariant = "athletic" | "feminine" | "stocky";
 
 /**
@@ -1439,7 +1445,32 @@ export const DynamicUpperClothingLayer: React.FC<{
           {!side && <Flat2DPart w={0.04} h={0.62} r={0.01} color={trim} outline={false} finish="silk" position={[0.08, 0.08, 0.009]} />}
         </>
       )}
-      {(s === "coat" || s === "blazer" || s === "uniform-jacket") && (
+      {s === "uniform-jacket" && upper.collar === "high" && (
+        <>
+          {/* Closed-front high-collar military officer tunic (e.g. 1890s rayadillo): buttoned placket, brass buttons & twin flapped chest pockets */}
+          <Flat2DPart w={0.052} h={0.82} r={0.014} color={shadeHex(upper.color, 0.86)} outline={false} finish="fabric" position={[side ? 0.04 : 0, 0.02, 0.004]} />
+          <Flat2DPart w={0.012} h={0.82} r={0.006} color={INK} outline={false} castShadow={false} position={[side ? 0.065 : 0.024, 0.02, 0.005]} />
+          {([0.27, 0.11, -0.05, -0.21] as const).map((by, idx) => (
+            <Flat2DPart key={idx} w={0.042} h={0.042} r={0.021} color={trim} outline={false} finish="metal" position={[side ? 0.04 : 0, by, 0.009]} />
+          ))}
+          {side ? (
+            <group position={[0.02, 0.14, 0.006]}>
+              <Flat2DPart w={0.14} h={0.16} r={0.02} color={shadeHex(upper.color, 0.92)} outline={false} finish="fabric" position={[0, 0, 0]} />
+              <Flat2DPart w={0.15} h={0.045} r={0.015} color={shadeHex(upper.color, 0.8)} outline={false} finish="fabric" position={[0, 0.065, 0.003]} />
+              <Flat2DPart w={0.028} h={0.028} r={0.014} color={trim} outline={false} finish="metal" position={[0, 0.05, 0.006]} />
+            </group>
+          ) : (
+            ([-1, 1] as const).map(sideSign => (
+              <group key={sideSign} position={[sideSign * torsoW * 0.25, 0.14, 0.006]}>
+                <Flat2DPart w={torsoW * 0.24} h={0.16} r={0.02} color={shadeHex(upper.color, 0.92)} outline={false} finish="fabric" position={[0, 0, 0]} />
+                <Flat2DPart w={torsoW * 0.255} h={0.045} r={0.015} color={shadeHex(upper.color, 0.8)} outline={false} finish="fabric" position={[0, 0.065, 0.003]} />
+                <Flat2DPart w={0.028} h={0.028} r={0.014} color={trim} outline={false} finish="metal" position={[0, 0.05, 0.006]} />
+              </group>
+            ))
+          )}
+        </>
+      )}
+      {(s === "coat" || s === "blazer" || (s === "uniform-jacket" && upper.collar !== "high")) && (
         <>
           {/* Inner shirt V-opening */}
           <Flat2DPart w={side ? 0.14 : 0.22} h={0.48} r={0.04} color={sec} outline={false} finish="fabric" position={[0, 0.22, 0.004]} />
