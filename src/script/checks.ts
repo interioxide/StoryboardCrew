@@ -34,6 +34,7 @@ import { VOLLEY_REACH as ARCHER_VOLLEY_REACH } from "../../remotion/lib/archery.
 import { GAP, gravityScene, restSetPieces } from "../../remotion/lib/gravity3d.js";
 import { applyBattlefieldStandoff, factionCentroid } from "../../remotion/lib/battlefield.js";
 import { checkJointContinuity } from "../../remotion/lib/rigContinuity.js";
+import { bikeRideIssues } from "../../remotion/lib/rideFit.js";
 import { hasGeoRegion } from "../../remotion/lib/geoRegions.js";
 import { minGlobeSurfaceZoom } from "../../remotion/lib/globe3d.js";
 
@@ -2122,6 +2123,7 @@ export function sceneWarnings(
           out.push(`scene ${s.id}: character "${c.id ?? c.role}" passes a gift to "${to}", who is not another character in this scene`);
         }
       }
+      for (const issue of bikeRideIssues(s.characters ?? [], s.scene3d?.setPieces ?? [])) out.push(`scene ${s.id}: ${issue}`);
       // Report what gravity will move at render time, and stacks that would not stand.
       const setPieces = s.scene3d?.setPieces ?? [];
       restSetPieces(setPieces, gravityScene(s.scene3d ?? {}, s.characters ?? [])).forEach((rest, i) => {

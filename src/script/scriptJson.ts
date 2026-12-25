@@ -836,6 +836,14 @@ const SetPieceShape = z.object({
   hideAtPct: z.number().min(0).max(1).optional(),
   /** Optional character id or role this set piece rides/follows in 3D space (e.g. a flying cloud under a leaping character; `pos` becomes a local offset). */
   attachTo: z.string().min(1).max(40).optional(),
+  /**
+   * Where a rider's feet go on a bicycle or motorcycle that rides a `ride_moto` character (`attachTo`): the footpeg,
+   * or the crank centre when `crank` (pedal arm length) is set and the pedals turn. Local x, y like `parts[].pos`.
+   */
+  footrest: z.object({
+    pos: z.tuple([z.number().min(-4).max(4), z.number().min(0).max(4)]),
+    crank: z.number().min(0.05).max(0.3).optional(),
+  }).optional(),
   /** True for hollow chambers, furnaces, cages, or front bars/grates that characters are intentionally staged inside/behind (never ejects characters). */
   hollow: z.boolean().optional(),
   /** "free" keeps the piece exactly where authored instead of letting gravity rest it. */

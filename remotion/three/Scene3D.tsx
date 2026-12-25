@@ -43,6 +43,7 @@ import { CalloutOverlay3D } from "./CalloutOverlay3D";
 import { DocReveal3D, docLook, docTint } from "./Document3D";
 import { ContactShadow } from "./ContactShadow";
 import { DEFAULT_RENDER_STYLE, RenderStyleProvider, type RenderStyleConfig } from "./RenderStyleContext";
+import { rideFitFor } from "../lib/rideFit";
 import { READ_DISTANCE, type DocRevealConfig } from "../lib/docReveal";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { LAYOUT } from "../theme";
@@ -552,6 +553,7 @@ export const Scene3D: React.FC<Scene3DProps> = ({
               gaze={gaze}
               reachDir={reachDir}
               clearance={clearances[i]}
+              ride={rideFitFor(snappedSetPieces, c)}
               emphasisPulse={emphasisPulse}
               listenerEmphasisPulse={listenerEmphasisPulse}
               social={social}

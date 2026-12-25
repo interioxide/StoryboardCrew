@@ -8,7 +8,7 @@ import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import type { CharacterSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
-import { staffFaceClearance, GRIN_MOUTH_H, KNEEL_HIP_Y, FRONT_OF_FACE_ARM_ACTIONS, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, cameraPitchParallaxY, clapAmount, clapArmKinematics, clapPulse, contextualToolGripRot, EYE_HEIGHT_2D, eyeGlanceOffset, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, isLyingAction, isSideViewAction, profileShoulderY, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, resolveRenderArmZ, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, seatedSideLegs, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
+import { staffFaceClearance, GRIN_MOUTH_H, KNEEL_HIP_Y, FRONT_OF_FACE_ARM_ACTIONS, actorBlinkAmount, aimGunPropTransform, billboardYaw, bodyProportions, cameraPitchParallaxY, clapAmount, clapArmKinematics, clapPulse, contextualToolGripRot, EYE_HEIGHT_2D, eyeGlanceOffset, gazeOffset, HAND_GRIP_OFFSET_Y, handWristAlignRot, heldPropGripTransform, heldPropLocalZ, isLyingAction, isSideViewAction, isStraddling, type RideFit, profileShoulderY, propClearanceAngle, resolveCharacterProfileLayout, resolveHandFacing, resolveRenderArmZ, viewWhileTurning, characterShading, evaluateActor3d, evaluateActorPose, isSeatedAction, isChairSeated, kneelAmount, kneelLegLayout, kneelLowerGarmentScaleY, kneelSideLegs, lyingAmount, lyingBodyLayout, seatedLegLayout, seatedSideLegs, sitAmount, type Actor3dState, type ActorSocialContext, type HandFacing, type HandShape, type NeighborClearance, type VisemeKind } from "../lib/actor3d";
 import { moodFor, rimLight } from "../lib/lighting";
 import { StoryGroundProps2D, StoryHandProps2D, StoryHeadProps2D } from "./StoryProps2D";
 import { FaceFx3D, softFaceOverlayTexture } from "./FaceFx3D";
@@ -2275,6 +2275,8 @@ export type Character2D3DProps = {
   /** Natural dimensions and chin/neck anchor ratio for `appearance.photoHead`. */
   photoHeadMeta?: PhotoHeadMeta;
   /** This character's side of a hand-over in the scene, and the gift being passed. */
+  /** Footrest of the bike this character rides, from their feet in world units (rideFitFor). */
+  ride?: RideFit;
   handover?: { pass: Pass; gift: NonNullable<CharacterSpec["holding"]> };
 };
 
@@ -2292,7 +2294,7 @@ function paintSilhouette(root: THREE.Object3D) {
 }
 
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false, cloth, photoHeadMeta, handover,
+  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false, cloth, photoHeadMeta, handover, ride,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
@@ -2315,6 +2317,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
   const weaponLeft = ap?.weaponHand === "left" && Boolean(ap?.weaponOrProp && ap.weaponOrProp.style !== "none");
   const rightPropStyle = !weaponLeft && ap?.weaponOrProp && ap.weaponOrProp.style !== "none" ? ap.weaponOrProp.style : spec.prop;
   const leftPropStyle = weaponLeft ? ap!.weaponOrProp!.style : ap?.offhand?.style;
+  const { size: bodySize, height: bodyStretch } = bodyProportions(spec.build, keyId);
   const pose = evaluateActorPose(state, tSec, talking && !isDead, mouthShape, reachDir, clearance, {
     actorId: keyId,
     emphasisPulse: isDead ? 0 : emphasisPulse,
@@ -2322,6 +2325,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
     social: isDead ? undefined : social,
     rightProp: rightPropStyle,
     leftProp: leftPropStyle,
+    ...(ride ? { ride: { foot: [ride.foot[0] / bodySize, ride.foot[1] / (bodySize * bodyStretch)], crank: ride.crank / bodySize, z: ride.z / bodySize } } : {}),
     ...(spec.motionSegments?.length || spec.handTargets?.length
       ? {
           scenePct: durationFrames <= 1 ? 0 : Math.max(0, Math.min(1, sceneFrame / (durationFrames - 1))),
@@ -2870,7 +2874,9 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
                 [profile.leftLegX, pose.legLRot, pose.kneeLRot, profile.leftLegZ, "L"],
                 [profile.rightLegX, pose.legRRot, pose.kneeRRot, profile.rightLegZ, "R"],
               ] as const)
-          ).map(([hx, rot, knee, legZ, legKey]) => {
+          ).map(([hx, rot, knee, layoutLegZ, legKey]) => {
+            // A bike set in front of or behind its rider keeps one leg on each side of it.
+            const legZ = layoutLegZ + (state.action === "ride_moto" && ride ? ride.z / bodySize : 0);
             if (profile.hideFarLeg && kneel === 0 && !useSideSeatedLegs && ((profile.dir === -1 && legKey === "L") || (profile.dir === 1 && legKey === "R"))) {
               return null;
             }
@@ -2878,7 +2884,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
             const legUpperLen = useSideSeatedLegs ? sideSeated.upperLen : 0.42;
             const legLowerLen = useSideSeatedLegs ? (legKey === "L" ? sideSeated.leftLowerLen : sideSeated.rightLowerLen) : 0.42;
             const foot = limbEnd([hx, legRootY], rot, knee, legUpperLen, legLowerLen);
-            const isMountedChar = Boolean(state.mounted) || state.action === "ride_mount" || state.action === "cavalry_charge" || state.action === "mounted_archery";
+            const isMountedChar = isStraddling(state.action, state.mounted);
             const hideLegsUnderRobe = !isMountedChar && (isPapal || isClergy || (isSeated && isRoyal) || hideLegsForDynamicLower);
             const shoeZ = isMountedChar ? legZ + 0.015 : useSideSeatedLegs ? legZ + hemLayer.shoeZDelta : isSeated ? 0.025 : hideLegsUnderRobe ? -0.045 : legZ + hemLayer.shoeZDelta;
             const isBackKneelShoe = useSideKneelLegs && legKey === sideKneel.backLeg;
@@ -2966,7 +2972,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
         </group>
 
         {/* Standing/moving/kneeling lower garment anchored to the hip pivot so it tracks the waist and stays above y = 0 when kneeling */}
-        {ap?.lowerClothing && !isSeated && !(Boolean(state.mounted) || state.action === "ride_mount" || state.action === "cavalry_charge" || state.action === "mounted_archery") && (() => {
+        {ap?.lowerClothing && !isSeated && !isStraddling(state.action, state.mounted) && (() => {
           const lowerLegPose: LowerLegPose = {
             leftHipX: profile.leftLegX,
             rightHipX: profile.rightLegX,

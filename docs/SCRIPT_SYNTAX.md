@@ -253,6 +253,7 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 | Modern life | `selfie`, `livestream`, `check_watch`, `cast_vote` |
 | Seated | `sit_laugh`, `sit_eat`, `sit_weep` |
 
+- **Bicycle and motorcycle riders (`ride_moto`):** the rider sits in side view with one leg on each side of the bike. Attach the bike to the rider (`attachTo`) and give the set piece a `footrest` so the feet land on it: `"footrest": { "pos": [-0.02, 0.5] }` for fixed footpegs, or add `"crank": 0.1` for pedals that turn as the bike travels. The renderer draws the pegs or pedals, so don't build them as parts. Put the seat height in the character's `y` (about `0.3` for a saddle top near `1.18`) and leave `y` out of `choreography`, which would lift the bike off the road. Set the bike's `pos` z to 0. Keep the footrest about 0.3 in front of the hips. Validation warns when a ridden bike has no footrest, the legs can't reach it, or the bike is lifted.
 - A `hug` wraps around the other person's upper back, at a height that follows both builds, with one arm behind them. Don't give either hugger something to hold (`attachTo`) at the same moment, and hug back both ways so it reads as a hug.
 - `hug`, `mano_po`, `punch`, `interview_mic` and `dragged_away` need a second character within 4 units; the actor moves to the right distance by itself. A lone character gets a warning.
 - The other person reacts by themselves if they are only `standing`:

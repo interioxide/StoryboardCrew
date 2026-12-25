@@ -439,7 +439,8 @@ test("resolveCharacterProfileLayout keeps both arms in front of the torso during
     }
     const moto = resolveCharacterProfileLayout(facing, "stand", "ride_moto");
     expect(moto.isSide).toBe(true);
-    expect(moto.hideFarLeg).toBe(true);
+    // A bike's frame is open, so both legs show (see ride-bike.test.ts).
+    expect(moto.hideFarLeg).toBeFalsy();
     // Pure side profile: near arm in front of chest, far arm behind chest
     if (facing === "right") {
       expect(moto.leftArmZ).toBeGreaterThan(0);

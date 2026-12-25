@@ -212,7 +212,7 @@ export type CharacterProfileLayout = {
   forceBackHands: boolean;
   /** Whether held props sit behind the torso in back view. */
   heldPropBehindTorso: boolean;
-  /** Hide the far leg in side-profile straddling mounts (e.g. motorcycle / horse riding) so the far leg sits behind the vehicle. */
+  /** Hide the far leg in side-profile straddling mounts on a horse, whose body covers it (a bike's open frame does not). */
   hideFarLeg?: boolean;
   /** Continuous camera-relative yaw in radians (-PI..PI; 0 = front, +PI/2 = right, -PI/2 = left, ±PI = back). */
   relYaw?: number;
@@ -349,6 +349,30 @@ export function isMountedRider(action: ActorAction, mounted?: boolean): boolean 
   return Boolean(mounted) || action === "ride_mount" || action === "cavalry_charge" || action === "mounted_archery";
 }
 
+/** True when a character sits astride something: a horse, or a bicycle or motorcycle (`ride_moto`). */
+export function isStraddling(action: ActorAction, mounted?: boolean): boolean {
+  return isMountedRider(action, mounted) || action === "ride_moto";
+}
+
+/** Leg depth of a bike rider: one leg on each side of the bike, so its frame never covers the near leg. */
+export const BIKE_LEG_Z = { near: 0.26, far: -0.2 } as const;
+
+/** Where a rider's soles go: the vehicle's footrest (or crank centre), measured from the rider's standing feet. */
+export type RideFit = {
+  foot: [number, number];
+  /** Pedal crank length; 0 = fixed footpegs. */
+  crank: number;
+  /** Depth of the vehicle's middle relative to the rider. */
+  z: number;
+};
+
+/** How far the ankle sits behind the pedal, so the ball of the foot presses it. */
+export const PEDAL_ANKLE_BACK = 0.09;
+/** Footpeg used when the vehicle does not say where its footrest is: forward of and below the saddle. */
+const DEFAULT_FOOTPEG: Vec2 = [0.3, 0.22];
+/** Angle of the near pedal: turned by distance travelled, so the pedals stop when the bike does. The far pedal is half a turn on. */
+export const pedalAngle = (x: number): number => -x * 2.4;
+
 function profileLayout(
   facing: CharacterProfileView,
   moveMode: Actor3dState["moveMode"] = "stand",
@@ -357,6 +381,7 @@ function profileLayout(
   forceExactView = false,
 ): CharacterProfileLayout {
   const riding = isMountedRider(action, mounted);
+  const biking = !riding && action === "ride_moto";
   const frontOfFace = FRONT_OF_FACE_ARM_ACTIONS.has(action);
   if (facing === "front" && !riding) {
     return {
@@ -476,6 +501,7 @@ function profileLayout(
   const dir: -1 | 1 = facingHorizontalDir(facing) === -1 ? -1 : 1;
   const isSide =
     riding ||
+    biking ||
     (!isExplicitFrontDiagonal &&
       (forceExactView ||
         (action !== "dance" &&
@@ -514,9 +540,9 @@ function profileLayout(
       leftArmZ: isRight ? 0.078 : farArmFront ? 0.056 : -0.055,
       rightArmZ: isRight ? (farArmFront ? 0.056 : -0.055) : 0.078,
       leftLegX: isRight ? -0.04 : 0.04,
-      leftLegZ: riding ? (isRight ? 0.38 : -0.38) : (isRight ? -0.018 : -0.044),
+      leftLegZ: biking ? (isRight ? BIKE_LEG_Z.near : BIKE_LEG_Z.far) : riding ? (isRight ? 0.38 : -0.38) : (isRight ? -0.018 : -0.044),
       rightLegX: isRight ? 0.04 : -0.04,
-      rightLegZ: riding ? (isRight ? -0.38 : 0.38) : (isRight ? -0.044 : -0.018),
+      rightLegZ: biking ? (isRight ? BIKE_LEG_Z.far : BIKE_LEG_Z.near) : riding ? (isRight ? -0.38 : 0.38) : (isRight ? -0.044 : -0.018),
       footDir: dir,
       showLeftEar: isRight,
       showRightEar: !isRight,
@@ -525,7 +551,7 @@ function profileLayout(
       showFrontTorsoDetails: true,
       forceBackHands: false,
       heldPropBehindTorso: false,
-      hideFarLeg: riding || action === "ride_moto",
+      hideFarLeg: riding,
       farLimbShade: 0.88,
     };
   }
@@ -789,6 +815,8 @@ export type ActorPoseContext = {
   rightProp?: string;
   /** Active left-hand offhand style for defensive/torch arm posture. */
   leftProp?: string;
+  /** Footrest or pedals of the bike being ridden, in rig units (rideFitFor, divided by body size). */
+  ride?: RideFit;
   /** Scene fraction 0..1 (needed for motionSegments and handTargets). */
   scenePct?: number;
   /** Authored eased arm performance (CharacterSpec.motionSegments). */
@@ -1616,11 +1644,13 @@ export function viewWhileTurning(
   cameraYaw = 0,
   facingMode: "world" | "screen" = "world",
 ): CharacterProfileLayout {
-  if (isMountedRider(st.action, st.mounted)) {
+  if (isStraddling(st.action, st.mounted)) {
     const worldYaw = st.facingYaw ?? facingToYaw(st.facing);
     const relYaw = facingMode === "screen" ? worldYaw : wrapPi(worldYaw - cameraYaw);
-    const view = facingMode === "screen" ? st.facing : yawToFacing(relYaw);
-    const mountedLayout = resolveCharacterProfileLayout(view, st.moveMode, st.action, true);
+    // A bike rider stays in side view until the camera is almost straight ahead or behind, so a leg shows on each side.
+    const bikeSide = !isMountedRider(st.action, st.mounted) && Math.abs(Math.sin(relYaw)) > 0.4;
+    const view = bikeSide ? (Math.sin(relYaw) > 0 ? "right" : "left") : facingMode === "screen" ? st.facing : yawToFacing(relYaw);
+    const mountedLayout = resolveCharacterProfileLayout(view, st.moveMode, st.action, isMountedRider(st.action, st.mounted));
     return {
       ...mountedLayout,
       relYaw,
@@ -4750,7 +4780,8 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
   const wristLagR = Math.max(-0.18, Math.min(0.18, ((prevPosture.armR + prevPosture.elbowR) - (pCurr.armR + pCurr.elbowR)) * 0.24));
 
   const mountedNow = isMountedRider(state.action, state.mounted);
-  const isStriding = !mountedNow && isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint");
+  const biking = !mountedNow && state.action === "ride_moto";
+  const isStriding = !mountedNow && !biking && isUpright && !isDancing && (state.moveMode === "walk" || state.moveMode === "sprint");
   const shoePitchAmp = state.moveMode === "sprint" ? 0.28 : 0.2;
   let shoeLRotZ = isStriding ? Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
   let shoeRRotZ = isStriding ? -Math.sin(state.stridePhase) * shoePitchAmp * travelDir : 0;
@@ -4772,6 +4803,25 @@ type Legs = { legL: number; kneeL: number; legR: number; kneeR: number };
     finalKneeRRot = (-1.02 - bounce * 0.35) * dir;
     shoeLRotZ = -0.14 * dir;
     shoeRRotZ = -0.14 * dir;
+  }
+  if (biking) {
+    // Bike-rider leg lock: whatever the move mode, both feet stay on the footpegs, or go round with the pedals.
+    const dir = facingHorizontalDir(state.facing) === -1 ? -1 : 1;
+    const [fx, fy] = context?.ride?.foot ?? [DEFAULT_FOOTPEG[0] * dir, DEFAULT_FOOTPEG[1]];
+    const crank = context?.ride?.crank ?? 0;
+    const turn = pedalAngle(state.x);
+    const squash = Math.max(0.7, 1 + Math.min(0, bodyOffsetY - dipY) * 0.95);
+    const solve = (hipX: number, near: boolean) => {
+      const a = turn + (near ? 0 : Math.PI);
+      const target: Vec2 = [fx - dir * PEDAL_ANKLE_BACK + Math.cos(a) * crank, (fy + FOOT_GROUND_Y + Math.sin(a) * crank) / squash];
+      return solveTwoBoneIK([hipX, LEG_HIP_Y], target, THIGH_LEN, SHIN_LEN, dir === 1 ? -1 : 1);
+    };
+    const l = solve(dir === 1 ? -0.04 : 0.04, dir === 1);
+    const r = solve(dir === 1 ? 0.04 : -0.04, dir === -1);
+    finalLegLRot = l.upperRot;
+    finalKneeLRot = l.lowerRot;
+    finalLegRRot = r.upperRot;
+    finalKneeRRot = r.lowerRot;
   }
 
   return {

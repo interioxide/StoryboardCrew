@@ -34,6 +34,7 @@ import { Starfruit3D } from "./Starfruit3D";
 import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
 import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
 import { SmallObjects3D } from "./SmallObjects3D";
+import { footrestParts } from "../lib/rideFit";
 import { isSmallObjectShape } from "../lib/smallObjects";
 import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
 import { getBuildingWallTexture, getRoofTexture } from "./textures";
@@ -1266,6 +1267,11 @@ export const SetPieces: React.FC<{
                   <SetPiecePart key={pi} part={part} pct={pct} tSec={tSec} context={contexts[pi]!} />
                 )
               ));
+            })()}
+            {piece.footrest && (() => {
+              const parts = footrestParts(piece.footrest, attached?.x ?? 0);
+              const contexts = partContexts(parts, piece.scale ?? 1, night);
+              return parts.map((part, pi) => <SetPiecePart key={`footrest-${pi}`} part={part} pct={pct} tSec={tSec} context={contexts[pi]!} />);
             })()}
             {(supports ? supports[i] !== null : piece.pos[1] <= 1.6) && piece.anim?.kind !== "orbit" && piece.anim?.kind !== "flyby" && (() => {
               let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
