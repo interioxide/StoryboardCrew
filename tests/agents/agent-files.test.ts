@@ -368,6 +368,17 @@ test("make-video angle selection lets the owner keep the original topic", () => 
   expect(t).toContain("--structure story|explainer|top-n|versus|mystery|then-vs-now");
 });
 
+test("make-video shows 5-7 angles with short titles and honest scores", () => {
+  const skill = read(SKILL);
+  expect(skill).toContain("**5–7 candidates**");
+  expect(skill).toContain("Short title");
+  expect(skill).toContain("Show more angles");
+  const researcher = read(".claude/agents/researcher.md");
+  expect(researcher).toContain("never fewer than 5");
+  expect(researcher).toContain("Short: <3–8 everyday words>");
+  expect(researcher).toContain("Score honestly");
+});
+
 test("scriptwriter and script-auditor enforce plain-language anti-jargon rules", () => {
   const sw = read(".claude/agents/scriptwriter.md");
   expect(sw).toMatch(/Anti-Jargon Rule/i);
@@ -378,6 +389,17 @@ test("scriptwriter and script-auditor enforce plain-language anti-jargon rules",
   expect(sa).toMatch(/Low-Jargon/i);
   expect(sa).toContain("## Easy-to-Understand Gate");
   expect(sa).toContain("## Retell test");
+});
+
+test("scriptwriter and script-auditor ban awkward phrasing and require direct, simple everyday words", () => {
+  const sw = read(".claude/agents/scriptwriter.md");
+  expect(sw).toMatch(/Get straight to the point/i);
+  expect(sw).toMatch(/Zero awkward phrases or unnatural wording/i);
+  expect(sw).toMatch(/Simple words everyone already knows/i);
+  expect(sw).toMatch(/Read-aloud naturalness test/i);
+  const sa = read(".claude/agents/script-auditor.md");
+  expect(sa).toMatch(/Awkward phrasing or roundabout explanation/i);
+  expect(sa).toMatch(/Every suggested replacement must itself use simple, natural everyday speech/i);
 });
 
 test("scriptwriter and script-auditor enforce strict chronology and ban skip-bridging", () => {

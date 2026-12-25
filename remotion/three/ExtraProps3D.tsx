@@ -3,7 +3,8 @@ import * as THREE from "three";
 import type { Prop3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
 import { Inked } from "./Inked";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
+import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
 import { Car } from "./dressing/outdoor";
 
 const DARK = "#1E293B";
@@ -48,22 +49,6 @@ function makeSweptWingGeo(span: number, rootChord: number, tipChord: number, swe
   return geo;
 }
 
-/** Pointed naval destroyer hull extruded vertically. */
-function makeWarshipHullGeo(len: number, beam: number, height: number): THREE.ExtrudeGeometry {
-  const hl = len / 2;
-  const hb = beam / 2;
-  const s = new THREE.Shape();
-  s.moveTo(-hl, -hb * 0.72);
-  s.lineTo(hl * 0.28, -hb);
-  s.lineTo(hl, 0);
-  s.lineTo(hl * 0.28, hb);
-  s.lineTo(-hl, hb * 0.72);
-  s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth: height, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
-
 /** Sculpted Air/Space, Land Transport, History/Landmarks, and Military 3D props. */
 export const ExtraProp3D: React.FC<{
   prop: Prop3dSpec;
@@ -74,27 +59,26 @@ export const ExtraProp3D: React.FC<{
   const airlinerWingGeo = useMemo(() => (prop.type === "airplane" ? makeSweptWingGeo(4.4, 0.95, 0.36, 1.05, 0.08) : null), [prop.type]);
   const airlinerTailGeo = useMemo(() => (prop.type === "airplane" ? makeSweptWingGeo(1.6, 0.52, 0.22, 0.38, 0.06) : null), [prop.type]);
   const fighterWingGeo = useMemo(() => (prop.type === "fighter-jet" ? makeSweptWingGeo(3.2, 1.8, 0.28, 1.35, 0.06) : null), [prop.type]);
-  const warshipHullGeo = useMemo(() => (prop.type === "warship" ? makeWarshipHullGeo(4.8, 1.08, 0.62) : null), [prop.type]);
 
   /* ─────────────────────────── AIR & SPACE ─────────────────────────── */
   if (prop.type === "airplane" && airlinerWingGeo && airlinerTailGeo) {
     const bodyCol = c ?? "#F8FAFC";
     const livery = "#2563EB";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.airplane.renderScale}>
         {/* Sculpted cylindrical fuselage + rounded aerodynamic radome nose + tapered tailcone (facing +X) */}
         <Inked thickness={0.028}>
           <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
             <cylinderGeometry args={[0.37, 0.37, 3.6, 18]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={bodyCol} />
+            <SurfaceMaterial kind="metal" color={bodyCol} roughness={0.34} />
           </mesh>
           <mesh position={[1.82, -0.02, 0]} scale={[2.25, 1.0, 1.0]} castShadow>
             <sphereGeometry args={[0.37, 16, 14]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={bodyCol} />
+            <SurfaceMaterial kind="metal" color={bodyCol} roughness={0.34} />
           </mesh>
           <mesh position={[-2.2, 0.06, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
             <coneGeometry args={[0.37, 0.88, 16]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={bodyCol} />
+            <SurfaceMaterial kind="metal" color={bodyCol} roughness={0.34} />
           </mesh>
         </Inked>
         {/* Airline livery cheatline stripe + wraparound cockpit glass + cabin passenger windows */}
@@ -106,10 +90,10 @@ export const ExtraProp3D: React.FC<{
         {/* Swept main wings + upturned winglets + horizontal stabilizer */}
         <Inked thickness={0.024}>
           <mesh geometry={airlinerWingGeo} position={[0.15, -0.1, 0]} castShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+            <SurfaceMaterial kind="metal" color="#E2E8F0" roughness={0.36} />
           </mesh>
           <mesh geometry={airlinerTailGeo} position={[-1.95, 0.08, 0]} castShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" />
+            <SurfaceMaterial kind="metal" color="#E2E8F0" roughness={0.36} />
           </mesh>
         </Inked>
         {/* Upturned winglets + port/starboard navigation lights */}
@@ -131,7 +115,7 @@ export const ExtraProp3D: React.FC<{
             <InkBox size={[0.42, 0.22, 0.09]} position={[-0.04, 0.18, 0]} color="#94A3B8" castShadow={false} />
             <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
               <cylinderGeometry args={[0.19, 0.16, 0.74, 14]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
+              <SurfaceMaterial kind="metal" color="#475569" />
             </mesh>
             <mesh position={[0.37, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[0.15, 0.15, 0.05, 14]} />
@@ -146,21 +130,21 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "helicopter") {
     const rotorSpin = tSec * 22;
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.helicopter.renderScale}>
         {/* Rounded cockpit cabin */}
         <mesh position={[0.35, 0.48, 0]} scale={[1.35, 0.92, 0.92]} castShadow>
           <sphereGeometry args={[0.65, 16, 12]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#2563EB"} />
+          <SurfaceMaterial kind="metal" color={c ?? "#2563EB"} roughness={0.32} />
         </mesh>
         {/* Tinted wraparound cockpit canopy */}
         <mesh position={[0.82, 0.56, 0]} scale={[0.9, 0.72, 0.85]}>
           <sphereGeometry args={[0.48, 14, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#38BDF8" />
+          <SurfaceMaterial kind="glass" color="#38BDF8" />
         </mesh>
         {/* Tapered tail boom + vertical fin */}
         <mesh position={[-1.2, 0.62, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.14, 0.08, 2.0, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#2563EB"} />
+          <SurfaceMaterial kind="metal" color={c ?? "#2563EB"} roughness={0.32} />
         </mesh>
         <InkBox size={[0.42, 0.65, 0.08]} position={[-2.18, 0.84, 0]} rotation={[0, 0, 0.2]} color={c ?? "#2563EB"} />
         {/* Landing skids */}
@@ -175,7 +159,7 @@ export const ExtraProp3D: React.FC<{
         <group position={[0.25, 1.24, 0]} rotation={[0, rotorSpin, 0]}>
           <mesh position={[0, -0.1, 0]}>
             <cylinderGeometry args={[0.07, 0.09, 0.24, 8]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
+            <SurfaceMaterial kind="plastic" color={DARK} roughness={0.78} />
           </mesh>
           <InkBox size={[3.6, 0.04, 0.14]} position={[0, 0, 0]} color={DARK} />
           <InkBox size={[0.14, 0.04, 3.6]} position={[0, 0, 0]} color={DARK} />
@@ -203,7 +187,7 @@ export const ExtraProp3D: React.FC<{
         {/* High-gain parabolic dish antenna */}
         <mesh position={[0, -0.68, 0.15]} rotation={[0.45, 0, 0]}>
           <coneGeometry args={[0.46, 0.24, 16, 1, true]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#E2E8F0" side={THREE.DoubleSide} />
+          <SurfaceMaterial kind="metal" color="#E2E8F0" side={THREE.DoubleSide} />
         </mesh>
       </group>
     );
@@ -213,11 +197,11 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "train") {
     const trainGeo = getBulletTrainGeo();
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.train.renderScale}>
         {/* Sleek aerodynamic bullet-nose high-speed railcar (KTX / Shinkansen silhouette) */}
         <Inked thickness={0.032}>
           <mesh geometry={trainGeo} castShadow receiveShadow>
-            <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#E2E8F0"} />
+            <SurfaceMaterial kind="metal" color={c ?? "#E2E8F0"} roughness={0.34} />
           </mesh>
         </Inked>
         {/* Sloped dark-glass cab windshield */}
@@ -247,11 +231,11 @@ export const ExtraProp3D: React.FC<{
           <group key={`tb-${i}`}>
             <mesh position={[wx, 0.22, 0.62]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.22, 0.22, 0.12, 14]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
+              <SurfaceMaterial kind="plastic" color={DARK} roughness={0.78} />
             </mesh>
             <mesh position={[wx, 0.22, -0.62]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.22, 0.22, 0.12, 14]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
+              <SurfaceMaterial kind="plastic" color={DARK} roughness={0.78} />
             </mesh>
           </group>
         ))}
@@ -262,7 +246,7 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "bus") {
     const busCol = c ?? "#F59E0B";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.bus.renderScale}>
         {/* Main sculpted coach body + beveled roof cap + lower chrome trim */}
         <InkBox size={[4.3, 1.56, 1.5]} position={[0, 1.08, 0]} color={busCol} />
         <InkBox size={[4.1, 0.18, 1.38]} position={[0, 1.92, 0]} color="#F8FAFC" />
@@ -290,11 +274,11 @@ export const ExtraProp3D: React.FC<{
           <group key={`bwh-${i}`} position={[wx!, 0.34, wz!]}>
             <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
               <cylinderGeometry args={[0.34, 0.34, 0.22, 16]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
+              <SurfaceMaterial kind="plastic" color={DARK} roughness={0.78} />
             </mesh>
             <mesh position={[0, 0, wz! > 0 ? 0.05 : -0.05]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.18, 0.18, 0.16, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#CBD5E1" />
+              <SurfaceMaterial kind="metal" color="#CBD5E1" />
             </mesh>
           </group>
         ))}
@@ -307,7 +291,7 @@ export const ExtraProp3D: React.FC<{
     const chrome = "#E2E8F0";
     const stainless = "#CBD5E1";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.jeepney.renderScale}>
         {/* Undercarriage chassis + rear mudflaps */}
         <InkBox size={[4.3, 0.16, 1.44]} position={[0.15, 0.44, 0]} color="#1E293B" />
         {([-0.74, 0.74] as const).map((mz, i) => (
@@ -337,7 +321,7 @@ export const ExtraProp3D: React.FC<{
           <group key={`hl-${i}`} position={[2.42, 1.0, hz]}>
             <mesh rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[0.13, 0.13, 0.08, 14]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={chrome} />
+              <SurfaceMaterial kind="metal" color={chrome} roughness={0.2} />
             </mesh>
             <mesh position={[0.04, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[0.095, 0.095, 0.04, 12]} />
@@ -419,11 +403,11 @@ export const ExtraProp3D: React.FC<{
           <group key={`wh-${i}`} position={[wx!, 0.42, wz!]}>
             <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
               <cylinderGeometry args={[0.42, 0.42, 0.26, 18]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
+              <SurfaceMaterial kind="plastic" color={DARK} roughness={0.78} />
             </mesh>
             <mesh position={[0, 0, wz! > 0 ? 0.06 : -0.06]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.22, 0.22, 0.18, 14]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={chrome} />
+              <SurfaceMaterial kind="metal" color={chrome} roughness={0.2} />
             </mesh>
           </group>
         ))}
@@ -508,7 +492,7 @@ export const ExtraProp3D: React.FC<{
           <Inked thickness={0.04}>
             <mesh position={[0, 5.42, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
               <coneGeometry args={[1.48, 1.65, 4]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={spireBlue} />
+              <SurfaceMaterial kind="roof-tile" color={spireBlue} />
             </mesh>
           </Inked>
           <InkBox size={[0.06, 0.78, 0.06]} position={[0, 6.55, 0]} color="#E6B84C" castShadow={false} />
@@ -521,14 +505,14 @@ export const ExtraProp3D: React.FC<{
             <Inked thickness={0.04}>
               <mesh position={[0, 1.95, 0]} castShadow>
                 <cylinderGeometry args={[0.58, 0.66, 3.9, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={stone} />
+                <SurfaceMaterial kind="stone" color={stone} />
               </mesh>
             </Inked>
             {/* Stone machicolation / corbel collar ring */}
             <Inked thickness={0.035}>
               <mesh position={[0, 3.88, 0]} castShadow>
                 <cylinderGeometry args={[0.68, 0.62, 0.28, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={stoneTrim} />
+                <SurfaceMaterial kind="stone" color={stoneTrim} />
               </mesh>
             </Inked>
             {/* Lit arrow-slit window on front-facing towers */}
@@ -545,7 +529,7 @@ export const ExtraProp3D: React.FC<{
             <Inked thickness={0.04}>
               <mesh position={[0, 4.68, 0]} castShadow>
                 <coneGeometry args={[0.78, 1.38, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={spireBlue} />
+                <SurfaceMaterial kind="roof-tile" color={spireBlue} />
               </mesh>
             </Inked>
             <InkBox size={[0.05, 0.52, 0.05]} position={[0, 5.55, 0]} color="#E6B84C" castShadow={false} />
@@ -588,7 +572,7 @@ export const ExtraProp3D: React.FC<{
         {/* Truncated volcanic mountain cone */}
         <mesh position={[0, 1.9, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.85, 3.4, 3.8, 14]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#57534E"} />
+          <SurfaceMaterial kind="rock" color={c ?? "#57534E"} />
         </mesh>
         {/* Glowing magma crater */}
         <mesh position={[0, 3.82, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -614,12 +598,12 @@ export const ExtraProp3D: React.FC<{
       <group>
         <mesh position={[0, 1.75, 0]} rotation={[0, Math.PI / 4, 0]} castShadow receiveShadow>
           <coneGeometry args={[3.2, 3.5, 4]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={c ?? "#D6B272"} />
+          <SurfaceMaterial kind="stone" color={c ?? "#D6B272"} />
         </mesh>
         {/* Golden capstone */}
         <mesh position={[0, 3.22, 0]} rotation={[0, Math.PI / 4, 0]}>
           <coneGeometry args={[0.56, 0.62, 4]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#FACC15" />
+          <SurfaceMaterial kind="metal" color="#FACC15" />
         </mesh>
       </group>
     );
@@ -629,7 +613,7 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "tank") {
     const olive = c ?? "#4D5D3B";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE.tank.renderScale}>
         {/* Armored caterpillar tracks */}
         {[-0.78, 0.78].map((tz, i) => (
           <InkBox key={i} size={[2.95, 0.56, 0.42]} position={[0, 0.28, tz]} color="#1F2937" />
@@ -640,7 +624,7 @@ export const ExtraProp3D: React.FC<{
         <InkBox size={[1.38, 0.52, 1.12]} position={[-0.1, 1.18, 0]} color={olive} />
         <mesh position={[1.35, 1.22, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.09, 0.11, 1.9, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#364129" />
+          <SurfaceMaterial kind="metal" color="#364129" roughness={0.62} />
         </mesh>
       </group>
     );
@@ -649,24 +633,24 @@ export const ExtraProp3D: React.FC<{
   if (prop.type === "fighter-jet" && fighterWingGeo) {
     const grey = c ?? "#64748B";
     return (
-      <group>
+      <group scale={VEHICLE_SCALE_TABLE["fighter-jet"].renderScale}>
         {/* Sleek supersonic fuselage + sharp nosecone */}
         <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.24, 0.28, 3.0, 12]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={grey} />
+          <SurfaceMaterial kind="metal" color={grey} roughness={0.42} />
         </mesh>
         <mesh position={[1.95, 0, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
           <coneGeometry args={[0.24, 0.92, 12]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#334155" />
+          <SurfaceMaterial kind="metal" color="#334155" />
         </mesh>
         {/* Bubble cockpit canopy */}
         <mesh position={[0.75, 0.22, 0]} scale={[1.5, 0.6, 0.65]}>
           <sphereGeometry args={[0.32, 12, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#38BDF8" />
+          <SurfaceMaterial kind="glass" color="#38BDF8" />
         </mesh>
         {/* Delta wings */}
         <mesh geometry={fighterWingGeo} position={[0.1, -0.02, 0]} castShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color={grey} />
+          <SurfaceMaterial kind="metal" color={grey} roughness={0.42} />
         </mesh>
         {/* Twin canted vertical stabilizers */}
         {[-0.28, 0.28].map((fz, i) => (
@@ -676,30 +660,6 @@ export const ExtraProp3D: React.FC<{
         <mesh position={[-1.72, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
           <coneGeometry args={[0.18, 0.56, 10]} />
           <meshBasicMaterial color="#F97316" />
-        </mesh>
-      </group>
-    );
-  }
-
-  if (prop.type === "warship" && warshipHullGeo) {
-    const naval = c ?? "#64748B";
-    return (
-      <group>
-        <mesh geometry={warshipHullGeo} position={[0, 0.0, 0]} castShadow receiveShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color={naval} />
-        </mesh>
-        {/* Tiered naval bridge & radar mast */}
-        <InkBox size={[1.45, 0.72, 0.76]} position={[-0.25, 0.96, 0]} color="#94A3B8" />
-        <InkBox size={[0.85, 0.52, 0.62]} position={[-0.15, 1.56, 0]} color="#CBD5E1" />
-        <mesh position={[-0.15, 2.25, 0]}>
-          <cylinderGeometry args={[0.04, 0.07, 0.95, 8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#475569" />
-        </mesh>
-        {/* Forward naval deck gun turret */}
-        <InkBox size={[0.52, 0.32, 0.44]} position={[1.18, 0.78, 0]} color="#475569" />
-        <mesh position={[1.65, 0.84, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.04, 0.05, 0.72, 8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={DARK} />
         </mesh>
       </group>
     );
@@ -732,11 +692,11 @@ export const ExtraProp3D: React.FC<{
         {/* Weighted brass base + fluted shaft */}
         <mesh position={[0, 0.1, 0]} castShadow>
           <cylinderGeometry args={[0.18, 0.36, 0.2, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#9C7422" />
+          <SurfaceMaterial kind="metal" color="#9C7422" />
         </mesh>
         <mesh position={[0, 1.05, 0]} castShadow>
           <cylinderGeometry args={[0.06, 0.09, 1.8, 10]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={brass} />
+          <SurfaceMaterial kind="metal" color={brass} />
         </mesh>
         {/* Horizontal branch bar */}
         <InkBox size={[0.92, 0.07, 0.07]} position={[0, 1.88, 0]} color={brass} />
@@ -748,11 +708,11 @@ export const ExtraProp3D: React.FC<{
             <group key={i} position={[cx, cy, 0]}>
               <mesh position={[0, -h / 2 - 0.03, 0]}>
                 <cylinderGeometry args={[0.1, 0.06, 0.06, 10]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color={brass} />
+                <SurfaceMaterial kind="metal" color={brass} />
               </mesh>
               <mesh castShadow>
                 <cylinderGeometry args={[0.045, 0.05, h, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#FFF7E2" />
+                <SurfaceMaterial kind="ceramic" color="#FFF7E2" />
               </mesh>
               <mesh position={[0, h / 2 + 0.08, 0]} scale={[flamePulse, flamePulse * 1.35, flamePulse]}>
                 <sphereGeometry args={[0.055, 8, 8]} />
@@ -788,26 +748,6 @@ export const ExtraProp3D: React.FC<{
             <InkBox size={[0.55, 0.55, 1.76]} position={[0.9, -0.1, 0]} rotation={[0, 0, -0.45]} color="#9E8C73" />
           </group>
         ))}
-      </group>
-    );
-  }
-
-  if (prop.type === "wooden-skiff") {
-    const wood = c ?? "#7A5230";
-    return (
-      <group>
-        {/* Clinker-built medieval wooden hull */}
-        <InkBox size={[2.6, 0.36, 0.95]} position={[0, 0.2, 0]} color={wood} />
-        <InkBox size={[0.55, 0.36, 0.65]} position={[1.45, 0.24, 0]} rotation={[0, 0, 0.25]} color="#684324" />
-        <InkBox size={[0.55, 0.36, 0.65]} position={[-1.45, 0.24, 0]} rotation={[0, 0, -0.25]} color="#684324" />
-        {/* Wooden rowing benches */}
-        <InkBox size={[0.26, 0.08, 0.88]} position={[-0.45, 0.42, 0]} color="#9C6B3F" />
-        <InkBox size={[0.26, 0.08, 0.88]} position={[0.45, 0.42, 0]} color="#9C6B3F" />
-        {/* Resting wooden oars */}
-        <mesh position={[0.1, 0.49, 0.25]} rotation={[0, 0.12, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.03, 0.03, 2.2, 8]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#B68754" />
-        </mesh>
       </group>
     );
   }
@@ -934,15 +874,15 @@ export const ExtraProp3D: React.FC<{
           <group key={`stk-${i}`} position={[sx, 2.9, -1.05]}>
             <mesh position={[0, 1.45, 0]} castShadow>
               <cylinderGeometry args={[0.2, 0.3, 2.9, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#64748B" />
+              <SurfaceMaterial kind="metal" color="#64748B" roughness={0.55} />
             </mesh>
             <mesh position={[0, 2.45, 0]}>
               <cylinderGeometry args={[0.215, 0.225, 0.3, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#DC2626" />
+              <SurfaceMaterial kind="metal" color="#DC2626" roughness={0.45} />
             </mesh>
             <mesh position={[0, 2.1, 0]}>
               <cylinderGeometry args={[0.225, 0.235, 0.26, 12]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#F8FAFC" />
+              <SurfaceMaterial kind="metal" color="#F8FAFC" roughness={0.45} />
             </mesh>
           </group>
         ))}
@@ -1005,7 +945,7 @@ export const ExtraProp3D: React.FC<{
         {/* Grand classical triangular pediment over central portico */}
         <mesh position={[0, 4.42, 1.1]} rotation={[0, Math.PI / 4, 0]} castShadow>
           <coneGeometry args={[1.65, 0.92, 4]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color={cream} />
+          <SurfaceMaterial kind="stucco" color={cream} />
         </mesh>
         {/* Terracotta hip roof */}
         <InkBox size={[6.45, 0.52, 2.72]} position={[0, 4.22, -0.08]} color="#8C3B2B" />
@@ -1013,7 +953,7 @@ export const ExtraProp3D: React.FC<{
         {([-2.5, -1.5, -0.55, 0.55, 1.5, 2.5] as const).map((cx, i) => (
           <mesh key={`col-${i}`} position={[cx, 1.98, 1.38]} castShadow>
             <cylinderGeometry args={[0.13, 0.15, 3.35, 12]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#F8F4EA" />
+            <SurfaceMaterial kind="stone" color="#F8F4EA" />
           </mesh>
         ))}
         {/* Central grand arched doorway + warm-lit upper capiz windows */}

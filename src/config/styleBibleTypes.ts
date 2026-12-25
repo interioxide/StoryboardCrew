@@ -25,6 +25,51 @@ const landscapeOverride = z.object({
   hook_max_seconds: z.number().positive(),
 }).partial();
 
+const springPreset = z.object({
+  damping: z.number().positive(),
+  stiffness: z.number().positive(),
+  mass: z.number().positive(),
+});
+
+/** Infographic templates: colors, depth stage and motion timing (frames at canvas.fps). */
+export const InfographicsSchema = z.object({
+  /** Series / category colors, in order (3–6). */
+  series_palette: z.array(nonPureHex).min(3).max(6),
+  /** Good / growth color (gauges, highlights, filled pictograms). */
+  positive: nonPureHex,
+  /** Bad / decline color (myths, negative bands). */
+  negative: nonPureHex,
+  card: z.object({
+    fill: nonPureHex,
+    ink: nonPureHex,
+    /** Muted text, gridlines and empty pictogram cells. */
+    muted: nonPureHex,
+    radius: z.number().min(0).max(80),
+  }),
+  /** Stage background gradient, top to bottom. */
+  backdrop: z.tuple([nonPureHex, nonPureHex]),
+  /** Parallax / depth strength (0 = flat, 1 = full). */
+  depth: z.number().min(0).max(1),
+  /** Slow stage camera drift, % of frame size per second (never-still frame). */
+  drift_pct_per_s: z.number().min(0).max(10),
+  /** Frames between staggered element entrances. */
+  stagger_frames: z.number().int().min(1).max(30),
+  /** Frames an element entrance takes. */
+  enter_frames: z.number().int().min(4).max(45),
+  /** Frames a number counts up over. */
+  count_up_frames: z.number().int().min(6).max(90),
+  /** Frames of the exit before the scene's last frame (0 = no exit). */
+  exit_frames: z.number().int().min(0).max(30),
+  spring: z.object({ enter: springPreset, pop: springPreset }),
+  /** Diagonal light sweep across a card on its reveal. */
+  sweep: z.boolean(),
+  /** Soft noise mid layer on the stage. */
+  mid_layer: z.boolean(),
+  /** Smallest pictogram icon size in px (9:16) before validation warns. */
+  min_icon_px: z.number().int().min(8).max(80),
+});
+export type InfographicsStyle = z.infer<typeof InfographicsSchema>;
+
 /** Older style bibles wrote animation timing at 24 fps under `timing_frames_at_24fps`; read them as `timing_frames` (canvas.fps 24). */
 function legacyTiming(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -219,14 +264,36 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     /** Depth-of-field blur behind the framed subject (strong on close-ups, off on wides). */
     depth_of_field: z.boolean().default(true),
     /** Background blur strength (1 = reference look). */
-    dof_strength: z.number().min(0).max(3).default(1),
+    dof_strength: z.number().min(0).max(3).default(0.35),
     /** Glow around bright practicals (lamps, neon, fire, screens). */
     bloom: z.boolean().default(true),
-    bloom_strength: z.number().min(0).max(3).default(0.12),
-    /** Brightness (0..1) a pixel must pass to bloom; high keeps white cloth, flags and paper from glowing. */
-    bloom_threshold: z.number().min(0).max(1).default(0.97),
+    bloom_strength: z.number().min(0).max(3).default(0.02),
+    /** Brightness (0..2) a pixel must pass to bloom; >1 keeps white cloth, walls, flags and paper from glowing. */
+    bloom_threshold: z.number().min(0).max(2).default(1.25),
     /** Multiplier on practical-light halos, beams and light pools (1 = original look). */
     practical_glow: z.number().min(0).max(2).default(0.3),
+    /** 3D surface shading model: "pbr" (stylized PBR diorama) or "toon" (legacy 3-band cel shading). */
+    shading_mode: z.enum(["pbr", "toon"]).default("pbr"),
+    /** 3D world ink outlines: "off", "subtle" (light creases, no heavy hulls), or "toon" (full silhouettes). */
+    ink_outlines: z.enum(["off", "subtle", "toon"]).default("subtle"),
+    /** Lightweight radial contact shadows under grounded furniture, props, set pieces and characters. */
+    contact_shadows: z.boolean().default(true),
+    /** Opt-in screen-space crevice ambient occlusion (half-res GTAO; off by default for CPU render speed). */
+    ambient_occlusion: z.boolean().default(false),
+    /** Crevice occlusion strength when ambient_occlusion is enabled (0..1.5). */
+    ao_intensity: z.number().min(0).max(1.5).default(0.45),
+    /** Scale procedural UVs by physical world dimensions in meters so textures never stretch. */
+    world_uv_scale: z.boolean().default(true),
+    /** Orient 3D rim light opposite the active camera view direction for consistent edge separation. */
+    camera_relative_rim: z.boolean().default(true),
+    /** Harmonize imported CC0 .glb roughness/metalness into the stylized-PBR range. */
+    glb_harmonize: z.boolean().default(true),
+    /** Automatically add proportional baseboards, crown molding, and casing to procedural rooms. */
+    architectural_trim: z.boolean().default(true),
+    /** Strength of era-driven surface wear/patina on procedural materials (0 = clean, 1 = standard). */
+    surface_wear: z.number().min(0).max(1).default(0.65),
+    /** Opt-in retro CRT broadcast overlay (scanlines, chromatic edge tint, curved bezel, cut sync twitch). */
+    crt_finish: z.boolean().default(false),
   }).default({
     film_grain_overlay: true,
     grain_opacity: 0.035,
@@ -235,11 +302,22 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     voice_chain_enabled: true,
     two_pass_loudnorm: true,
     depth_of_field: true,
-    dof_strength: 1,
+    dof_strength: 0.35,
     bloom: true,
-    bloom_strength: 0.12,
-    bloom_threshold: 0.97,
+    bloom_strength: 0.02,
+    bloom_threshold: 1.25,
     practical_glow: 0.3,
+    shading_mode: "pbr",
+    ink_outlines: "subtle",
+    contact_shadows: true,
+    ambient_occlusion: false,
+    ao_intensity: 0.45,
+    world_uv_scale: true,
+    camera_relative_rim: true,
+    glb_harmonize: true,
+    architectural_trim: true,
+    surface_wear: 0.65,
+    crt_finish: false,
   }),
   export: z.object({
     video_codec: z.literal("h264").default("h264"),
@@ -256,6 +334,8 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     audio_bitrate_kbps: 192,
     platforms: {},
   }),
+  /** Infographic scene templates (charts, stats, pictograms, flows): palette, depth stage and motion timing. */
+  infographics: InfographicsSchema,
   formats: z.object({ "landscape-16x9": landscapeOverride.optional() }).optional(),
   accessibility: z.object({
     max_flashes_per_second: z.number().positive(),

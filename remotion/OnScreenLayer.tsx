@@ -80,17 +80,24 @@ export const OnScreenLayer: React.FC<{ scene: ScenePlan; plan: RenderPlan }> = (
           {label.text}
         </div>
       )}
-      {scene.sourceCredit && (
-        <div
-          style={{
-            position: "absolute", top: tagTop + (label ? Math.round(62 * s) : 0), left: tagLeft, maxWidth: Math.round(width * 0.6),
-            opacity: 0.9 * fadeIn(frame, 2), padding: `${5 * s}px ${14 * s}px`, borderRadius: 8, background: "rgba(0,0,0,0.5)",
-            color: c.offWhite, fontFamily: CAPTION_FONT, fontWeight: 700, fontSize: 24 * s, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-          }}
-        >
-          {scene.sourceCredit}
-        </div>
-      )}
+      {scene.sourceCredit && (() => {
+        const colon = scene.sourceCredit.indexOf(":");
+        const prefix = colon >= 0 ? scene.sourceCredit.slice(0, colon + 1) : "";
+        const rest = colon >= 0 ? scene.sourceCredit.slice(colon + 1) : scene.sourceCredit;
+        return (
+          <div
+            style={{
+              position: "absolute", top: tagTop + (label ? Math.round(62 * s) : 0), left: tagLeft, maxWidth: Math.round(width * 0.62),
+              opacity: 0.9 * fadeIn(frame, 2), padding: `${6 * s}px ${14 * s}px`, borderRadius: 8, background: "rgba(0,0,0,0.5)",
+              color: c.offWhite, fontFamily: CAPTION_FONT, fontWeight: 400, fontSize: 21 * s, lineHeight: 1.25,
+              whiteSpace: "normal", overflowWrap: "break-word",
+            }}
+          >
+            {prefix && <span style={{ fontWeight: 700 }}>{prefix}</span>}
+            {rest}
+          </div>
+        );
+      })()}
       {card && (
         <div style={{ position: "absolute", top: band.top, left: band.left, width: band.width, height: band.height, display: "flex", alignItems: "center", justifyContent: "center", opacity: fadeIn(frame, card.frame) }}>
           <div

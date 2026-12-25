@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { toonGradient } from "./toon";
+import { SurfaceMaterial } from "./materials";
 
 function shadeHex(hex: string, delta: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -30,21 +30,21 @@ export const Drum3D: React.FC<{
       {/* Main wooden barrel shell */}
       <mesh castShadow receiveShadow>
         <cylinderGeometry args={[0.45, 0.45, 0.86, 20]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
+        <SurfaceMaterial kind="wood" color={color} />
       </mesh>
       {/* Upper & lower protruding wooden counter-hoops */}
       <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.49, 0.49, 0.13, 20]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={hoopColor} />
+        <SurfaceMaterial kind="wood" color={hoopColor} />
       </mesh>
       <mesh position={[0, -0.42, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.49, 0.49, 0.13, 20]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={hoopColor} />
+        <SurfaceMaterial kind="wood" color={hoopColor} />
       </mesh>
       {/* Stretched pale calfskin drumhead */}
       <mesh position={[0, 0.485, 0]} receiveShadow>
         <cylinderGeometry args={[0.445, 0.445, 0.025, 20]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={headColor} />
+        <SurfaceMaterial kind="fabric" color={headColor} />
       </mesh>
       {/* 10 crisscross V-laced tension ropes + leather ears around the drum barrel */}
       {Array.from({ length: 10 }, (_, i) => {
@@ -54,16 +54,16 @@ export const Drum3D: React.FC<{
           <group key={i} rotation={[0, ang, 0]}>
             <mesh position={[r, 0, 0]} rotation={[0.32, 0, 0]}>
               <cylinderGeometry args={[0.016, 0.016, 0.78, 6]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={ropeColor} />
+              <SurfaceMaterial kind="fabric" color={ropeColor} />
             </mesh>
             <mesh position={[r, 0, 0]} rotation={[-0.32, 0, 0]}>
               <cylinderGeometry args={[0.016, 0.016, 0.78, 6]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color={ropeColor} />
+              <SurfaceMaterial kind="fabric" color={ropeColor} />
             </mesh>
             {/* Brass lug / leather tension ear */}
             <mesh position={[r + 0.012, -0.02, 0]}>
               <boxGeometry args={[0.03, 0.09, 0.055]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#D9A438" />
+              <SurfaceMaterial kind="metal" color="#D9A438" />
             </mesh>
           </group>
         );
@@ -74,11 +74,11 @@ export const Drum3D: React.FC<{
           <group key={side} position={[side * 0.06, 0, 0.04]} rotation={[0, side * 0.42, Math.PI / 2]}>
             <mesh castShadow>
               <cylinderGeometry args={[0.016, 0.022, 0.78, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#D8B884" />
+              <SurfaceMaterial kind="wood" color="#D8B884" />
             </mesh>
             <mesh position={[0, 0.39, 0]}>
               <sphereGeometry args={[0.03, 8, 8]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#F5E6C8" />
+              <SurfaceMaterial kind="wood" color="#F5E6C8" />
             </mesh>
           </group>
         ))}

@@ -56,6 +56,21 @@ test("bullets get one reveal and one blip each", () => {
   expect(s3.revealFrames).toEqual([3, 3 + Math.round((90 - 3) / 2)]);
   expect(p.sfx.filter(x => x.name === "blip").map(x => x.frame)).toEqual(s3.revealFrames.map(f => s3.startFrame + f));
 });
+test("sfx: false silences a scene's automatic cues but keeps its audio tags and its neighbours' sounds", () => {
+  const before = buildPlan(fixtureScript(), DEFAULT_STYLE, fixtureAudio(), null);
+  const quiet = (narration?: string) => {
+    const script = fixtureScript();
+    const s = script.scenes.find(x => x.id === "s3")!;
+    s.sfx = false;
+    if (narration) s.narration = `${narration} ${s.narration}`;
+    return buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null);
+  };
+  const s3 = before.scenes.find(s => s.id === "s3")!;
+  const inS3 = (f: number) => f >= s3.startFrame && f < s3.startFrame + s3.durationFrames;
+  expect(before.sfx.filter(x => inS3(x.frame)).length).toBeGreaterThan(1);
+  expect(quiet().sfx).toEqual(before.sfx.filter(x => !inS3(x.frame)));
+  expect(quiet("[sting]").sfx.filter(x => inS3(x.frame)).map(x => x.name)).toEqual(["sting"]);
+});
 test("very short scene still has frames, reveals and a page", () => {
   const audio = fixtureAudio();
   audio[4] = { id: "s5", audioSeconds: 0.04, words: [wt("Follow", 0, 40)] };
@@ -247,4 +262,25 @@ test("resolveShotTimes resolves atWord inside setPieces part animate and evaluat
   expect(after.emissiveIntensity).toBeCloseTo(1.2, 3);
   expect(after.offset[1]).toBeGreaterThan(0.45);
   expect(after.offset[2]).toBeLessThan(-0.95);
+});
+
+test("plan: infographic element timing", async () => {
+  const { loadStyleBible } = await import("../../src/config/styleBible.js");
+  const bible = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
+  const script = fixtureScript();
+  const i = script.scenes.findIndex(s => s.role === "body");
+  script.scenes[i] = {
+    ...script.scenes[i]!,
+    template: "data-chart",
+    templateProps: { title: "t", chartType: "bar", labels: ["A", "B", "C"], series: [{ name: "x", values: [1, 2, 3] }], labelAtWords: [0, 1, 2] },
+  };
+  const p = buildPlan(script, DEFAULT_STYLE, fixtureAudio(), null, {}, null, bible);
+  const s = p.scenes[i]!;
+  const t = s.infographicTiming!;
+  const word2 = Math.round((s.words[2]!.startMs / 1000) * 30);
+  expect(t.elements["item:2"]).toBe(Math.max(t.reveal, word2));
+  expect(Object.values(t.elements).every(f => f >= t.reveal)).toBe(true);
+  expect(t.exitStart).toBe(s.durationFrames - bible.infographics.exit_frames);
+  // Scenes without an infographic template get no timing.
+  expect(p.scenes.find(x => x.role === "outro")?.infographicTiming).toBeUndefined();
 });

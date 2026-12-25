@@ -2,7 +2,7 @@
 
 An AI video-production studio that turns any topic or story idea into a finished **animated documentary, explainer, or original fiction video** — in **9:16 vertical** (YouTube Shorts, Reels, TikTok) or **16:9 landscape** (YouTube long-form), across one or more channels and languages.
 
-You give it a topic (or `--fiction` story prompt). A coordinated crew of specialist agents researches verified facts (or crafts an original story), writes a measured hook and narration, audits the script, and stops once for your approval. After approval, the art and scene teams design a locked visual bible and build **100% modular Three.js 3D worlds** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, 21-shape composable `setPieces`, and modular 3D world-space `vfx` including explosions, lightning, fire, splashes, and custom particle emitters), **modular bold-ink 2D articulated characters** (slot-by-slot outfits, headwear, weapons, 24-shape vector `customAccents`, lip-sync, gaze, and combat/dramatic choreography), and **offline `geoMap` world maps**, then independently fact-check every visual detail and review a rendered contact sheet before writing upload metadata.
+You give it a topic (or `--fiction` story prompt). A coordinated crew of specialist agents researches verified facts (or crafts an original story), writes a measured hook and narration, audits the script, and stops once for your approval. After approval, the art and scene teams design a locked visual bible and build **100% modular Three.js 3D worlds** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette`, 21-shape composable `setPieces` with a library of 33 illustrated objects (furniture, buildings, goods, tools) and set-piece gravity, and modular 3D world-space `vfx` including explosions, lightning, fire, splashes, and custom particle emitters), **modular bold-ink 2D articulated characters** (slot-by-slot outfits, headwear, weapons, 24-shape vector `customAccents`, lip-sync, gaze, and combat/dramatic choreography), and **offline `geoMap` world maps**, then independently fact-check every visual detail and review a rendered contact sheet before writing upload metadata.
 
 Then `npm run video` renders the MP4 with voice, word-by-word captions, cinematic camera moves (quick dissolves, object close-ups, zoom-to-read documents, slow motion), sound effects, and ducked music — plus a thumbnail and `upload.txt` — and `npm run qa` verifies the final render before you publish.
 
@@ -46,7 +46,7 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 | `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | angle candidates + sourced facts + structured visual cues, or original story premise, characters, setting & plot arc (`story.md`) |
 | `script.md` | scriptwriter | hook, beats (with sources in documentary mode), outro, measured Checks, `Status: draft/approved` |
 | `script-audit.md` | script-auditor | PASS/FIX on facts, abbreviations and clarity before your approval |
-| `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets |
+| `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets, with a linked table of contents at the top |
 | `visual-audit.md` | visual-auditor | PASS/FIX on wardrobe, props, sets, flags, places and era |
 | `titles.md` | publisher | 3 title + thumbnail options and your `Chosen:` pick |
 | `script.json` | scene-director, art-director, publisher | scenes, 100% modular `scene3d` (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `setPieces`, `vfx`, `crowd`, `docReveal`, `callouts`), modular `characters[].appearance`, `geoMap`, and upload metadata |
@@ -76,14 +76,15 @@ The coordinator that runs them in order is `.agents/skills/make-video/SKILL.md`.
 Every video renders through one unified single-pass pipeline (`npm run new-video -- [--format 9:16|16:9]`):
 
 - **Aspect ratio:** **9:16 vertical Short** (`1080×1920`, default) or **16:9 landscape** (`1920×1080`, YouTube long-form — full-frame wide staging, landscape templates, `1280×720` thumbnail, no loop tail or follow badge).
-- **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding, full modular `appearance` + 24-shape `customAccents` with arm/hand/head/torso/waist/foot anchors, target-aware directional reaching, weapon swings, combat & social acting poses) acting inside **100% modular 3D environments** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette` + regional `flora`, up to 14 composable 21-shape `setPieces`, `dressing`, `practicals`, world-space `vfx` including explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti, and custom `"particles"` emitters, plus optional local CC0 `.glb` props in `assets/models/`). Fast single-pass CPU-friendly render in Remotion.
+- **Three.js (`scene3d`):** flat, bold-ink **2D articulated characters** (Y-axis billboarding, full modular `appearance` + 24-shape `customAccents` with arm/hand/head/torso/waist/foot anchors, target-aware directional reaching, weapon swings, combat & social acting poses, 2-bone IK foot-planted walking, authored eased arm clips (`motionSegments`) and IK hand reaches (`handTargets`) with joint limits, optional curved ink-stroke arms (`inkPath`), and a validator that flags single-frame limb snaps) acting inside **100% modular 3D environments** (`ground`, `water`, `enclosure`, `backdrop`, `weather`, `envPalette` + regional `flora`, up to 14 composable `setPieces` with parametric lathe/organic presets, bottom-grounded multi-part foods, utensils, cookware & small tabletop objects, culinary PBR materials, `dressing`, `practicals`, world-space `vfx` including explosions, splashes, lightning, sparks, fire, smoke, muzzle-flash, shockwave, confetti, and custom `"particles"` emitters, plus curated local CC0 `.glb` props indexed in `assets/models/catalog.json`). Fast single-pass CPU-friendly render in Remotion.
 - **Story modes (`--fiction` or documentary):** Supports both fact-checked documentary explainers (default, backed by `research.md` and `visual-auditor`) and **original AI-created fiction** (`--fiction` / `Mode: fiction`, using `story.md` with no web research or source URLs required).
-- **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline GeoJSON/TopoJSON + `d3-geo`, zero paid APIs) with animated camera fly-ins, country highlights, pins, and curved great-circle routes.
-- **Cinematic look:** scenes cut with a 5-frame quick dissolve by default, with 10 emotional transitions for the story's turning points (grief drains the colour, a memory fades in warm, years sweep past like a clock hand), with in-world close-ups of the object being named, documents the camera zooms in on so viewers can read them (scrolls, letters, phone chats, IDs, receipts), computer screens, animated background crowds, slow-motion beats, depth of field, and subtle bloom (kept low so boards and signs stay readable). Tuned per channel in `style_bible.yaml`.
+- **Offline World Maps (`geoMap`):** Any scene can use `geoMap` to render a real-world Natural Earth vector map (offline 50m/10m TopoJSON + `d3-geo`, zero paid APIs) in flat Mercator, **2.5D tilted flyover** (`pitch`/`bearing`), or **3D orthographic globe** (`projection: "globe"`), or a lit **WebGL paper-relief 3D globe** (`renderer: "globe3d"`: raised land, depth-banded seas, zoom-adaptive graticule and a globe-to-region dive, with the new `paper-atlas` theme), with seamless `continuesShot` across consecutive map scenes, multi-color `factions` (including sequential spread), custom historical `territories` polygons, curated oceans & major rivers, pins with mini flags, radius zones, multi-waypoint `routes` with moving travel markers (`arrow`, `ship`, `plane`, `army`, `train`, `dot`) and auto-distance labels, editorial widgets (`legend`, `scaleBar`, `yearTicker`), host PiP (`hostOverlay`), word-synced `atWord` reveals, and automatic offline map SFX.
+- **Real-world placement, real-life vehicle scale & grounding:** Procedural ships, boats, land vehicles, and aircraft render at true human-relative scale (`1u ≈ 1m`) with playable curved ship hulls (never square box platforms), `shot: "ESTAB"` / `frameScale` cinematic framing for monumental vessels, `npm run validate` enforcement of logical 3D spatial habitats and curved watercraft (set `placement: "free"` for intentional surreal scenes), and deterministic waterline, curved-deck/gangplank, and wall-frame grounding.
+- **Cinematic look:** scenes cut with a 5-frame quick dissolve by default, with 10 emotional transitions for the story's turning points (grief drains the colour, a memory fades in warm, years sweep past like a clock hand), physically weighted 3D camera moves (damped Steadicam follow with lead room, `front-follow` hero face tracking, `orbit-follow` mid-flight orbital tracking, curved Bézier swoops with banking, 3-octave angular handheld breathing, Rule-of-Thirds looking room, automatic word-triggered object zoom-ins, and motivated DoF `rack-focus`, `hero-reveal`, `dolly-arc-settle`, `whip-push-in`, `whip-pull-out`, `portal-push-through`, and `focus-shift` moves), real-world battlefield army standoff (`battlefield` + `faction`, `±60u` props/sets/VFX, advancing `crowd[].moveTo` formations, and `dust-cloud`/`ember-haze` war atmosphere), accelerated Point-A-to-Point-B character locomotion (`moveTo` & automatic heading travel) and smooth altitude jumping (`choreography[].y` with takeoff anticipation crouch, airborne leap pose, and automatic takeoff/landing dust clouds), physics-aware character-attached set pieces (`attachTo`), hollow containment chambers (`hollow: true` for furnaces/cages/bars), animated hinged 3D `portal-doors`, scene-level radial `lightingWave` mood sweeps, close-up `eyeGlance` micro-acting, 2D `comic_burst` & stepped `speed_lines` overlays, opt-in retro CRT broadcast finish (`render_flags.crt_finish` / scene `crt`), with in-world close-ups of the object being named, documents the camera zooms in on so viewers can read them (scrolls, letters, phone chats, IDs, receipts), embossed PBR official/wax seals and role-authentic character badges, computer screens, animated background crowds, slow-motion beats, stylized-PBR 3D shading with synchronized procedural albedo/normal/roughness/AO textures, world-space UVs, dynamic era/weather surface finishes (`wet`, `worn`, `aged`), camera-relative rim lighting, 10 lighting moods with mood-aware offline reflections, shot-scaled soft shadows, baked room vertex AO & architectural trim, volumetric window sunbeams, parametric beveled/lathe/organic geometry, semantic CC0 `.glb` auto-upgrade with material harmonization, clearcoat/sheen physical surfaces, shape-matched contact shadows, subtle outlines, and opt-in crevice ambient occlusion (`render_flags.shading_mode`, `ink_outlines`, `contact_shadows`, `world_uv_scale`, `camera_relative_rim`, `glb_harmonize`, `architectural_trim`, `surface_wear`, `ambient_occlusion`, `ao_intensity` — or `toon` for legacy cel shading), depth of field, and subtle bloom (kept low so boards and signs stay readable). Tuned per channel in `style_bible.yaml`.
 - **Worlds:** outdoor and indoor sets, plus outer space, underwater, inside the body (`fluid`, `vessel`) and vehicle interiors (car, aircraft, cockpit, train, bus), each with matching props and optional 3D callout labels.
-- **Character acting & 3D collision safety:** four facing directions (front, left, right, back) with a true side profile while moving and a three-quarter view while talking, seated poses, smooth dancing, and over 150 everyday, work and reaction actions with smooth motion (from hugs and mano po to karaoke and pushing a cart). A character can carry on into the next scene with the same pose, feelings, clothes and held items, so a walk or chase runs straight through the cut (or plays as one unbroken camera shot); people react when someone hits, hugs or greets them, characters sit down and stand up smoothly, fingers open and close, and loose clothes and long hair sway. Furniture is solid (overlapping pieces are pushed apart and tabletop items rest on their surface), 3D crowds scale to match 2D character height, and ground animals (including dedicated anatomical canine and porcine rigs) automatically avoid colliding with both standing characters and solid 3D `setPieces`, backed by pre-render validator warnings for cage-bar clipping, solid-object collisions, floating furniture, and `9:16` close-up cropping.
-- **Captions-only overlays:** with `overlays: "captions-only"` (the default for every video; `"full"` is chosen per video), nothing is drawn over the picture except word-by-word captions and the top-right channel watermark; facts live inside the 3D world instead of on title cards.
-- **Endings:** `ending: "outro"` closes on a spoken follow card; `ending: "payoff"` (9:16 only) ends on the last payoff shot with no outro.
+- **Character acting & 3D collision safety:** **16-way directional facing** (`22.5°` increments across front, front-3/4, side, back-3/4, and back) with continuous 360° camera-relative interpolation, vertex-matched head silhouette morphing, camera-elevation face parallax (plus `facingMode: "screen"` override), sculpted eyes/noses (`noseShape`)/organic viseme mouths, curved torso folds, far-limb depth darkening, sculpted Bézier hands (`front`/`three-quarter`/`side`/`back`), view-specific barefoot & ankle-pivoted footwear, global 9-region historical attire rules (`docs/HISTORICAL_ATTIRE_GUIDE.md`), 16-way simian/monkey face anatomy, smooth 360° octant turns, seated poses, smooth dancing, and over 150 everyday, work and reaction actions with smooth motion (including `eat_fruit`/`eat_kamayan`/`sit_eat` with animated falling food crumbs & juice residue, hugs, mano po, karaoke, and pushing a cart). A character can carry on into the next scene with the same pose, feelings, clothes and held items, so a walk or chase runs straight through the cut (or plays as one unbroken camera shot); people react when someone hits, hugs or greets them, characters sit down and stand up smoothly, fingers open and close, and loose clothes and long hair sway. Furniture is solid (overlapping pieces are pushed apart and tabletop items rest on their surface; `hollow: true` chambers/cages/bars let prisoners stay inside without ejection), crowds are drawn with the same 2D articulated characters as the cast, with era-accurate outfits or your own `wardrobe` (armor, helmets, weapons, skin tones) and behaviors (`watch`, `cheer`, `dance`, `protest`, `march`, `sit`, `stroll`, `panic`, `battle`, `archery`), and ground animals (including dedicated anatomical canine and porcine rigs) automatically avoid colliding with both standing characters and solid 3D `setPieces`, backed by pre-render validator warnings for solid-shell imprisonment, missing eating actions, cage-bar clipping, solid-object collisions, floating furniture, and `9:16` close-up cropping.
+- **Captions-only overlays:** with `overlays: "captions-only"` (the default for every video; `"full"` is chosen per video), nothing is drawn over the picture except word-by-word captions, the top-right channel watermark, any explicit `scene.numberTickers` rolling numeric callouts, and the animated infographic cards (charts, stats, pictograms, gauges, timelines, comparisons, map pins), which always show; title cards and bullet lists stay hidden.
+- **Endings & manual shoutouts:** `ending: "outro"` closes on a spoken follow card; `ending: "payoff"` (9:16 only) ends on the last payoff shot with no outro. Optional **shoutout scenes** (`## Shoutout` in `script.md`, `role: "shoutout"` + `template: "shoutout"` in `script.json`) are **manual via prompt only** (never auto-added): they showcase one or more user-provided social media profile screenshots cycling sequentially over the outro's dark spotlight + festive VFX backdrop with no logo, no Follow button, and no captions.
 
 Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
@@ -99,7 +100,7 @@ Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
 ## Setup
 
-Pick your operating system. Each guide ends with the same check: `npm test` passes and `measure-hook` prints a number.
+Pick your operating system. Each guide ends with the same check: `npm test` passes and `measure-hook` prints a number. The check names `--channel wizzy-en` because that channel uses the free local Kokoro voice; the default channel, `kahit-ano-tl`, uses ElevenLabs and needs an API key.
 
 ### macOS
 
@@ -114,7 +115,7 @@ Pick your operating system. Each guide ends with the same check: `npm test` pass
    cd StoryboardCrew
    npm install
    npm test                                         # unit tests, no network needed
-   npm run measure-hook -- "Why did London burn?"   # first run downloads the voice model, then prints e.g. 1.90
+   npm run measure-hook -- --channel wizzy-en "Why did London burn?"   # first run downloads the voice model, then prints e.g. 1.90
    npm run setup-render                             # one time: whisper.cpp + model + Remotion browser + sound effects
    ```
 3. **Optional settings:** `cp .env.example .env`, then uncomment what you need (see [Environment variables](#environment-variables-env)).
@@ -136,7 +137,7 @@ If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permi
    cd StoryboardCrew
    npm install
    npm test
-   npm run measure-hook -- "Why did London burn?"
+   npm run measure-hook -- --channel wizzy-en "Why did London burn?"
    npm run setup-render
    ```
    On Windows, `setup-render` downloads prebuilt whisper.cpp binaries, so no C++ compiler is needed.
@@ -157,7 +158,7 @@ If `npm install` fails with `EACCES` in `~/.npm`, your npm cache has wrong permi
    cd StoryboardCrew
    npm install
    npm test
-   npm run measure-hook -- "Why did London burn?"
+   npm run measure-hook -- --channel wizzy-en "Why did London burn?"
    npm run setup-render
    ```
    Remotion's headless browser needs a few system libraries on minimal servers. If the render complains about a missing `.so` file, install it, for example `sudo apt install -y libnss3 libatk-bridge2.0-0 libgbm1 libasound2`.
@@ -183,7 +184,7 @@ Copy `.env.example` to `.env` (git-ignored). Values set in your shell always win
    ```
    /make-video "why the Titanic sank"
    ```
-   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), then documentary or fiction, the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, structure, style, how to handle names, whether to show sources, and the on-screen overlays. It researches the topic, asks you to **pick an angle** (each shows its score, e.g. `Score: 19/20 · Very strong`), writes and audits the script, and **stops for your approval**. Reply `approve`, or say what to change.
+   It always asks which **channel** the video is for, which **voice** narrates it (the channel's default is recommended), then documentary or fiction, the aspect ratio (**9:16** Short is recommended, or **16:9**), target duration, structure, style, how to handle names, whether to show sources, and the on-screen overlays. It researches the topic, suggests **5–7 different story angles** and asks you to **pick one** (the top 3 first, then `Show more angles`; you can also keep your original topic or type your own; each shows a short title, its surprise, its weak spot and its score, e.g. `Score: 19/20 · Very strong`), writes and audits the script, and **stops for your approval**. Reply `approve`, or say what to change.
 3. **Let it finish:** after approval the crew plans the 3D scenes and characters and writes the upload text. You **pick the title** from 3 title + thumbnail options (or type your own), then it validates everything. You get `videos/<channel>/<slug>/script.json` and an interactive prompt to render right away, preview in Remotion Studio, or stop.
 4. **Render and check:**
    ```bash
@@ -200,7 +201,7 @@ Each channel's own files control everything: mainly `channels/<id>/channel.json`
 
 ### `channels/<id>/channel.json`: who you are
 
-Your channel, narrator and voice. The project ships with two channels, `wizzy-en` (`Wizzy Knows`, English, the default) and `kahit-ano-tl` (`Kahit Ano`, Tagalog). Edit one or make your own with `/new-channel` before your first real video.
+Your channel, narrator and voice. The project ships with two channels, `kahit-ano-tl` (`Kahit Ano`, Tagalog, ElevenLabs voice, the default) and `wizzy-en` (`Wizzy Knows`, English, local Kokoro voice). Change the default in `channels/index.json`. Edit one or make your own with `/new-channel` before your first real video.
 
 ```jsonc
 {
@@ -242,7 +243,7 @@ Your channel, narrator and voice. The project ships with two channels, `wizzy-en
 }
 ```
 
-`ending`, `hideWatermark` and `hideOutroLogo` are channel defaults: the same keys in a video's `script.json` (or `Ending:` in its `brief.md`) override them for that video. Overlays are not a channel setting: each video picks its own.
+`ending`, `hideWatermark` and `hideOutroLogo` are channel defaults: the same keys in a video's `script.json` (or `Ending:` in its `brief.md`) override them for that video. A video's `script.json` can also set `"pronunciation": { "term": "spoken" }` to override TTS pronunciation for that video only while keeping captions spelled as written. Overlays are not a channel setting: each video picks its own.
 
 A typo fails loudly with the field path, e.g. `voice.engine: Invalid option: expected one of "kokoro"|"edge-tts"|"elevenlabs"`.
 
@@ -272,7 +273,7 @@ Scene templates live in `remotion/templates/`; the 3D worlds and characters in `
 | `Duration:` | `<N>s`, 10–3600 | 60 s |
 | `Structure:` | `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story` | picked by the scriptwriter |
 | `Style:` | `narrative`, `documentary`, `suspense`, `explainer` | — |
-| `Names:` | `hide-all` (**Anonymous**: no personal names **or calendar dates/years** in the script, on screen, or in the upload text; roles and relative time instead), `reveal-at-end` (main person named only in the payoff), `normal` (names and dates used naturally) | new videos start as `hide-all`; a brief with no `Names:` line is `normal` |
+| `Names:` | `hide-all` (**Anonymous**: no personal names **or calendar dates/years** in the script, on screen, or in the upload text; roles and relative time instead), `reveal-at-end` (main person named only in the payoff), `hide-dates` (people are named, but no calendar dates/years in the script, on screen, or in the upload text; relative time instead), `normal` (names and dates used naturally) | new videos start as `hide-all`; a brief with no `Names:` line is `normal` |
 | `SourceCredit:` | `show` | hidden |
 | `Overlays:` | `full`, `captions-only` | `captions-only` |
 | `Ending:` | `payoff`, `outro` | the channel's `ending` |
@@ -282,7 +283,7 @@ Scene templates live in `remotion/templates/`; the 3D worlds and characters in `
 You can run several channels from one project, for example one in English and one in Tagalog. Each channel is a folder of its own:
 
 ```
-channels/index.json           { "default": "wizzy-en" }: the channel used when a video names none
+channels/index.json           { "default": "kahit-ano-tl" }: the channel used when a video names none
 channels/<id>/channel.json    identity, narrator, voice, limits, ending, outro (below)
 channels/<id>/style_bible.yaml  colors, safe zones, timings, audio levels
 channels/<id>/pronunciation.yaml  how the voice should say tricky words (optional)
@@ -315,7 +316,9 @@ When a video shows a real person (a senator, a scientist, a historical figure), 
 - The scene-director dresses the character (hair, facial hair, eyewear, costume, palette) from that description.
 - The scene-reviewer checks the drawn likeness against the same photo.
 
-People with no authentic image (`none`) are drawn from period sources instead. The photos are only for likeness: they are never traced, put in the video, or committed.
+People with no authentic image (`none`) are drawn from period sources instead. The photos are only for likeness: they are never traced or committed, and they appear in a video only as cropped heads when you choose **Real photo heads**.
+
+**Photo heads that react:** with real photo heads on, a person can have extra real photos beside the main one, listed as `<id>_happy`, `<id>_serious`, `<id>_shocked`, `<id>_left` or `<id>_right`. The head switches photo when the character's expression or direction changes. Anything without its own photo keeps the main one. Faces are never warped, retouched or AI-generated.
 
 ### Tagalog channels
 
@@ -338,7 +341,7 @@ The warnings never fail validation; the agents fix them before handing off. Use 
 
 ### Using ElevenLabs TTS (optional)
 
-Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in. If you prefer **ElevenLabs**, set your API key in the environment and switch `voice.engine` to `"elevenlabs"` in `channels/<id>/channel.json`:
+Kokoro (local, free, Apache-2.0) is what `wizzy-en` uses, and `edge-tts` is also built in. The default channel, `kahit-ano-tl`, is already set to **ElevenLabs**, so it only needs the API key (step 1). To use ElevenLabs on another channel, set your API key in the environment and switch `voice.engine` to `"elevenlabs"` in `channels/<id>/channel.json`:
 
 1. Copy `.env.example` to `.env` (git-ignored) and add your API key:
    ```dotenv
@@ -371,15 +374,17 @@ Kokoro (local, free, Apache-2.0) is the default, and `edge-tts` is also built in
 
 ### `channels/<id>/style_bible.yaml`: how it looks and sounds
 
-The single source of truth for the house style: canvas, safe zones (where platform buttons cover the frame), camera presets, pacing (a visual change every 1.5–3 s, a re-hook at 40–55 %), captions (Montserrat Black, at most 5 words on screen), audio levels (−14 LUFS), CPU-safety `render_flags` and accessibility limits. The QA gate checks videos against the same file.
+The single source of truth for the house style: canvas, safe zones (where platform buttons cover the frame), camera presets, pacing (a visual change every 1.5–3 s, a re-hook at 40–55 %), captions (Poppins Black, at most 5 words on screen), audio levels (−14 LUFS), the look and motion of infographics (`infographics`), CPU-safety `render_flags` and accessibility limits. The QA gate checks videos against the same file.
 
 Related presets live next to it:
 
 | File | What's in it |
 |---|---|
-| `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `data-chart`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact` |
+| `config/templates.json` | scene templates: `title-card`, `character-bullets`, `comparison-split`, `stat-pop`, `data-chart`, `call-to-action`, `timeline`, `map-pin`, `did-you-know`, `then-vs-now`, `host_plus_map`, `host_plus_split`, `host_plus_timeline`, `full_cutaway`, `size_comparison`, `myth_vs_fact`, `whiteboard-sketch`, `pictogram`, `gauge`, `ranking-race`, `process-flow`, and the manual-only `shoutout`. Infographic templates (tagged `category: "infographic"`) always animate over the picture, also in `captions-only` videos (see `docs/SCRIPT_SYNTAX.md`) |
 | `config/expressions.yaml`, `config/poses.yaml` | character expressions and poses |
 | `config/rig.json` | the 2D character rig (check with `npm run validate-rig`) |
+| `config/infographic-icons.json` | icon names the infographic templates accept |
+| `config/map-regions.json` | short names for groups of real regions on maps, e.g. `Mindanao`, `Visayas`, `Metro Manila` |
 | `channels/<id>/pronunciation.yaml` | how the voice should say names and tricky words |
 
 How the code fits together: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). More detail: `docs/STYLE_GUIDE.md`, `docs/SCRIPT_SYNTAX.md` (inline script tags), `docs/CHARACTER_BIBLE.md`, `docs/ASSET_PIPELINE.md`.
@@ -489,7 +494,8 @@ A 55 s Short renders in about a minute on an M1. After `npm run setup-render`, n
 
 ### Endings and the watermark
 
-- **`ending: "outro"`** (default): the script ends with a short spoken outro (`channel.outroLine`) on its own scene: the line as a headline and a big **Follow** button (or the logo, with `outro.style: "logo"`), rendered in 3D back in the hook's setting. 16:9 videos always use this.
+- **`ending: "outro"`** (default): the script ends with a short spoken outro (`channel.outroLine`) on its own scene over a smooth dark-opacity spotlight backdrop (~72% dim + vignette + kinetic rays, sparkles and drifting motes), featuring illustrated Like/Share/Bell micro-badges, a 3D-gloss **Follow** pill with animated pointer tap & click-burst shockwave, and a glowing channel logo (or hero logo card with `outro.style: "logo"`). 16:9 videos always use this.
+  - **Calm outro:** for a sober story, set `"calm": true` in the outro scene's `templateProps` to drop the rays, sparkles and drifting motes. The button, badges and logo stay.
 - **`ending: "payoff"`** (9:16 only): no outro scene; the video ends on the last payoff shot.
 - `channel.outroLine` ends the description either way.
 - The channel watermark sits top right on every hook and body scene, also with captions-only overlays. Hide it with `hideWatermark: true`, and the outro's logo and name with `hideOutroLogo: true` (in `channel.json`, or per video in `script.json`).
@@ -508,7 +514,7 @@ npm run check-scenes -- videos/<channel>/<slug>/script.json --sheet  # + render/
 ### Music and sound effects
 
 - **Music:** put tracks you're allowed to monetize (e.g. from the YouTube Audio Library) in `assets/music/`. Each video picks one and remembers it in `render/music.txt`. With no tracks, videos have voice and sound effects only.
-- **Sound effects:** a pop, a whoosh and a blip are generated with FFmpeg, so there's nothing to license. To use your own, put `pop.wav`, `whoosh.wav` or `blip.wav` in `assets/sfx/`.
+- **Sound effects:** a pop, a whoosh and a blip are generated with FFmpeg, so there's nothing to license. To use your own, put `pop.wav`, `whoosh.wav` or `blip.wav` in `assets/sfx/`. For a quiet scene, set `"sfx": false` on it in `script.json` (see [SCRIPT_SYNTAX](docs/SCRIPT_SYNTAX.md)).
 
 Music is ducked under the voice automatically.
 
@@ -559,7 +565,9 @@ The agents run most of these; you can too.
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |
 | `npm run validate -- videos/<channel>/<slug>/script.json` | Full checks against the approved script. Before the publisher adds the upload text, it lists the scene errors plus one `metadata: not written yet` line |
-| `npm run fetch-refs -- videos/<channel>/<slug> [--force]` | Downloads the reference photo of each real person listed under `## Reference images` in `research.md` (Wikipedia page, Commons file or image URL) into `refs/`, so they're drawn from the photo, not from memory. Research time only; the photos are never traced, rendered or committed |
+| `npm run fetch-refs -- videos/<channel>/<slug> [--force] [--photo-mode]` | Downloads the reference photo of each real person listed under `## Reference images` in `research.md` (Wikipedia/Commons/Wikidata, Library of Congress, museums, archives, international `.gov`, public broadcasters, academic & sports sites) into `refs/` and writes `refs/manifest.json`. With `PhotoHeads: on` (or `--photo-mode`), verifies Commons files are real photographs (rejecting paintings, drawings, sculptures, SVGs, and AI art). Extra reaction photos (`<id>_happy`, `_serious`, `_shocked`, `_left`, `_right`) that are missing, duplicate or fail are reported and skipped; only a failed main photo exits 1 |
+| `npm run style-toc -- videos/<channel>/<slug>` | Adds or refreshes the linked table of contents at the top of the video's `style-bible.md`. `/make-video` and `/visual-audit` run it for you; run it yourself after renaming sections by hand |
+| `npm run cut-heads -- videos/<channel>/<slug> [--force] [--no-outline]` | Opt-in CPU-only prep step for `PhotoHeads: on` videos: segments each verified real-person photo in `refs/` to a tightly cropped transparent RGBA PNG of the face + hair silhouette in `heads/<id>.png` (`heads/manifest.json`) using local ONNX `Xenova/face-parsing` + `sharp`. Pre-photography / `none` entries stay illustrated 2D heads. Reaction photos become `heads/<id>_<variant>.png`; one that can't be cropped, or whose main photo is unusable, is skipped without failing |
 | `npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet] [--frames 0.15,0.85] [--out <dir>]` | Audits every scene. `--sheet` also makes the review contact sheet (`render/review/sheet.png`); `--frames` picks which moments to still, `--out` where to save them |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
 | `npm run video -- videos/<channel>/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
@@ -571,6 +579,8 @@ The agents run most of these; you can too.
 | `npm run qa -- videos/<channel>/<slug>` | The QA gate; writes `qa_report.md` |
 | `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `models`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
 | `npm run fetch-models -- <video folder>` or `-- --query "<search>" [--id <name>]` | Downloads free 3D models into `assets/models/` and logs their licenses (see [Assets and licenses](#assets-and-licenses)) |
+| `npm run fetch-map-data` | Downloads & simplifies offline Natural Earth 10m Admin-1 boundaries into `assets/maps/admin1-10m.json` for `geoMap.regions` |
+| `npm run bench:infographics` | For code changes: times each infographic template against `config/infographic-bench-baseline.json` and fails above 1.5×. The baseline belongs to one machine, so measure your own first with `-- --write-baseline` |
 | `npm run format-script -- <script.json>` | Rewrites `script.json` in a compact layout, about half the size, so the AI roles use fewer tokens reading it. The content doesn't change |
 | `npm run validate-rig [config/rig.json]` | Checks the 2D character rig, expressions and poses |
 | `npm run validate-channel [-- <id>]` | Checks every channel's files (or one) and the default in `channels/index.json` |
@@ -612,6 +622,9 @@ A video's commands use the channel recorded in that video: `script.json`, then `
 - The scene narration matches the approved `script.md` word for word.
 - Templates and poses exist in config, and each scene's `templateProps` has what its template needs (for example 2–4 `bullets`).
 - `scene3d` era, time-of-day, and physical staging checks: bans anachronistic props/attire/backdrops/surfaces (e.g. `asphalt` or `skyline` in pre-1900 eras), enforces corpse/carrier/seated physics and character spacing, and validates all modular `setPieces`, `appearance`, and `vfx` fields.
+- Battle scenes show both armies, with projectiles or close fighting, layered effects and no one standing idle (see [Battles](docs/SCRIPT_SYNTAX.md#battles-scene3dbattlefield)).
+- Clothing fits the place and period (`docs/HISTORICAL_ATTIRE_GUIDE.md`).
+- The camera and light vary: three outdoor scenes in a row with only flat, straight-on cameras fail, and so does a cinematic video with six or more 3D body scenes in one lighting mood.
 - The title is at most 70 characters (100 on 16:9), there are 3–5 hashtags including `hashtagsAlways`, the thumbnail text is at most 10 words (with a warning above 60 characters) and doesn't repeat the title, and in documentary mode the description has a `Sources:` list.
 - The channel is consistent: `script.json` `"channel"` matches `brief.md` `Channel:`, the video sits in that channel's `videos/<channel>/` folder, and the channel exists.
 - On Tagalog channels, `warn tagalog:` lines flag grammar slips (see [Tagalog channels](#tagalog-channels)). They don't fail validation.
@@ -644,11 +657,11 @@ channels/index.json                  the default channel
 config/                              shared engine: rig, poses, expressions, templates
 src/                                 CLIs (src/cli/), script checks, TTS, render steps (src/render/), QA (src/qa/)
 remotion/                            the video: 3D worlds and characters (three/), maps, templates, captions, FX, thumbnail
-assets/                              LICENSES.csv, models/, music/, sfx/
+assets/                              LICENSES.csv, models/, images/, maps/, music/, sfx/
 openspec/                            specs and plans for code changes
 tests/                               vitest suite + fixtures
 videos/<channel>/<slug>/             one folder per video, filed by channel (not committed by default)
-docs/                                ARCHITECTURE.md (how the code fits together), style, script syntax, hook formula, angle and thumbnail guides, character bible, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
+docs/                                ARCHITECTURE.md (how the code fits together), style, script syntax, hook formula, angle and thumbnail guides, character bible, historical attire guide, asset pipeline, TAGALOG_GUIDE.md; designs and plans in docs/superpowers/
 ```
 
 ## Tips
@@ -671,7 +684,7 @@ docs/                                ARCHITECTURE.md (how the code fits together
 | A run was interrupted | Resume with `--resume <slug>`. The stage is detected from the files present. |
 | `whisper.cpp setup failed` (exit 2) | Install Xcode command line tools (`xcode-select --install`), delete `.cache/whisper/` and run `npm run setup-render` again. |
 | `timings for s4 are approximate` | whisper heard that scene differently from the script. The video still renders; captions in that scene may be slightly off. |
-| `ELEVENLABS_API_KEY is not set` (exit 2) | Put `ELEVENLABS_API_KEY=...` in `.env` (never in `channel.json`) or export it in your shell before running `measure-hook` or `video`, or switch `voice.engine` back to `"kokoro"`. |
+| `ELEVENLABS_API_KEY is not set` (exit 2) | Put `ELEVENLABS_API_KEY=...` in `.env` (never in `channel.json`) or export it in your shell before running `measure-hook` or `video`, or switch `voice.engine` back to `"kokoro"`. With no `--channel`, `measure-hook` uses the default channel, `kahit-ano-tl`, which is an ElevenLabs one; add `--channel wizzy-en` for the local voice. |
 | `channel "x" not found` (exit 3) | The video names a channel that doesn't exist (maybe removed). Move the folder to `videos/<other>/`, and set `Channel:` in `brief.md` and `"channel"` (and `"voice"`) in `script.json`. |
 | `video folder is under videos/a/ but its channel is b` | Move the folder to `videos/b/`, or change its `Channel:`. |
 | `npm run video` exits 4 | The ElevenLabs voice would spend credits. Check the listed scenes and re-run with `--spend-credits`. |
@@ -679,4 +692,4 @@ docs/                                ARCHITECTURE.md (how the code fits together
 
 ## Licenses
 
-Kokoro (Apache 2.0), whisper.cpp (MIT), FFmpeg (LGPL/GPL), Rhubarb Lip Sync (MIT), Montserrat and Nunito fonts (SIL OFL), React, Three.js, zod and vitest (MIT). **Remotion** has its own license: free for individuals and companies of up to 3 people (which covers a solo channel); bigger companies need a company license. Every other asset you add is tracked in `assets/LICENSES.csv`.
+Kokoro (Apache 2.0), whisper.cpp (MIT), FFmpeg (LGPL/GPL), Rhubarb Lip Sync (MIT), Oswald, Poppins, Montserrat and Nunito fonts (SIL OFL), React, Three.js, zod and vitest (MIT). **Remotion** has its own license: free for individuals and companies of up to 3 people (which covers a solo channel); bigger companies need a company license. Every other asset you add is tracked in `assets/LICENSES.csv`.

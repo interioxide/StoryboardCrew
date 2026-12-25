@@ -1,48 +1,91 @@
 import React from "react";
 import * as THREE from "three";
-import { toonGradient } from "../toon";
+import { getBeveledBoxGeometry } from "../../lib/bevelGeo";
+import { getChamferedConeGeometry, getChamferedCylinderGeometry } from "../../lib/geo/chamfer";
+import { SurfaceMaterial, type SurfaceMaterialKind } from "../materials";
+import { useRenderStyle } from "../RenderStyleContext";
+
+import type { ScreenMotif, ScreenSubject } from "../screenTextures";
 
 export type V3 = [number, number, number];
-export type KindProps = { color?: string; text?: string; frame?: number; fps?: number };
+export type KindProps = {
+  color?: string;
+  text?: string;
+  frame?: number;
+  fps?: number;
+  screenMotif?: ScreenMotif;
+  screenSubject?: ScreenSubject;
+  screenLines?: string[];
+  screenAccent?: string;
+};
 
-const Toon: React.FC<{ color: string; map?: THREE.Texture; emissive?: string }> = ({ color, map, emissive }) => (
-  <meshToonMaterial
-    color={map ? "#FFFFFF" : color}
+const Surface: React.FC<{ color: string; kind?: SurfaceMaterialKind; map?: THREE.Texture; emissive?: string; flatSign?: boolean }> = ({
+  color, kind = "matte", map, emissive, flatSign = false,
+}) => (
+  <SurfaceMaterial
+    color={color}
+    kind={kind}
     map={map}
-    gradientMap={toonGradient(3)}
-    {...(emissive ? { emissive, emissiveIntensity: 0.8 } : {})}
+    emissive={emissive}
+    emissiveIntensity={emissive ? 0.8 : undefined}
+    proceduralMaps={!flatSign && (!map || kind !== "matte")}
   />
 );
 
-/** Box sized [w,h,d] centred at p. */
-export const Box: React.FC<{ s: V3; p: V3; c: string; map?: THREE.Texture; emissive?: string; r?: V3 }> = ({ s, p, c, map, emissive, r }) => (
-  <mesh position={p} rotation={r} castShadow receiveShadow>
-    <boxGeometry args={s} />
-    <Toon color={c} map={map} emissive={emissive} />
-  </mesh>
-);
+/** Box sized [w,h,d] centred at p (beveled in PBR mode so edges catch light). */
+export const Box: React.FC<{ s: V3; p: V3; c: string; kind?: SurfaceMaterialKind; map?: THREE.Texture; emissive?: string; r?: V3 }> = ({ s, p, c, kind, map, emissive, r }) => {
+  const { shadingMode, worldUvScale } = useRenderStyle();
+  const useBevel = shadingMode === "pbr" && Math.min(s[0], s[1], s[2]) >= 0.03;
+  // Preserve 0..1 UVs when a custom diffuse texture (sign/screen/painting) is mapped onto the box
+  const useWorldUv = Boolean(worldUvScale ?? true) && !map;
+  return (
+    <mesh position={p} rotation={r} geometry={useBevel ? getBeveledBoxGeometry(s[0], s[1], s[2], 0.032, useWorldUv) : undefined} castShadow receiveShadow>
+      {!useBevel && <boxGeometry args={s} />}
+      <Surface color={c} kind={kind} map={map} emissive={emissive} />
+    </mesh>
+  );
+};
 
-/** Vertical cylinder (top radius, bottom radius, height) centred at p. */
-export const Cyl: React.FC<{ rt: number; rb?: number; h: number; p: V3; c: string; seg?: number; r?: V3 }> = ({ rt, rb, h, p, c, seg = 18, r }) => (
-  <mesh position={p} rotation={r} castShadow receiveShadow>
-    <cylinderGeometry args={[rt, rb ?? rt, h, seg]} />
-    <Toon color={c} />
-  </mesh>
-);
+/** Vertical cylinder (top radius, bottom radius, height) centred at p (chamfered in PBR mode). */
+export const Cyl: React.FC<{ rt: number; rb?: number; h: number; p: V3; c: string; kind?: SurfaceMaterialKind; seg?: number; r?: V3 }> = ({ rt, rb, h, p, c, kind, seg = 18, r }) => {
+  const { shadingMode } = useRenderStyle();
+  const useChamfer = shadingMode === "pbr" && Math.min(rt, rb ?? rt, h) >= 0.04;
+  return (
+    <mesh
+      position={p}
+      rotation={r}
+      geometry={useChamfer ? getChamferedCylinderGeometry(rt, rb ?? rt, h, seg) : undefined}
+      castShadow
+      receiveShadow
+    >
+      {!useChamfer && <cylinderGeometry args={[rt, rb ?? rt, h, seg]} />}
+      <Surface color={c} kind={kind} />
+    </mesh>
+  );
+};
 
-export const Sph: React.FC<{ rad: number; p: V3; c: string; sc?: V3; seg?: number; emissive?: string }> = ({ rad, p, c, sc, seg = 16, emissive }) => (
+export const Sph: React.FC<{ rad: number; p: V3; c: string; kind?: SurfaceMaterialKind; sc?: V3; seg?: number; emissive?: string }> = ({ rad, p, c, kind, sc, seg = 16, emissive }) => (
   <mesh position={p} scale={sc} castShadow receiveShadow>
     <sphereGeometry args={[rad, seg, Math.max(8, seg - 4)]} />
-    <Toon color={c} emissive={emissive} />
+    <Surface color={c} kind={kind} emissive={emissive} />
   </mesh>
 );
 
-export const Cone: React.FC<{ rad: number; h: number; p: V3; c: string; seg?: number; open?: boolean; emissive?: string }> = ({ rad, h, p, c, seg = 18, open, emissive }) => (
-  <mesh position={p} castShadow receiveShadow>
-    <coneGeometry args={[rad, h, seg, 1, open]} />
-    <Toon color={c} emissive={emissive} />
-  </mesh>
-);
+export const Cone: React.FC<{ rad: number; h: number; p: V3; c: string; kind?: SurfaceMaterialKind; seg?: number; open?: boolean; emissive?: string }> = ({ rad, h, p, c, kind, seg = 18, open, emissive }) => {
+  const { shadingMode } = useRenderStyle();
+  const useChamfer = shadingMode === "pbr" && !open && Math.min(rad, h) >= 0.05;
+  return (
+    <mesh
+      position={p}
+      geometry={useChamfer ? getChamferedConeGeometry(rad, h, seg) : undefined}
+      castShadow
+      receiveShadow
+    >
+      {!useChamfer && <coneGeometry args={[rad, h, seg, 1, open]} />}
+      <Surface color={c} kind={kind} emissive={emissive} />
+    </mesh>
+  );
+};
 
 const textCache = new Map<string, THREE.CanvasTexture>();
 

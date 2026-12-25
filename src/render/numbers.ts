@@ -23,6 +23,22 @@ const ORDINALS_1_TO_31 = [
   "thirty first",
 ];
 
+// Filipinos say ages in Spanish-derived numbers ("14 anyos" -> "katorse anyos").
+const AGE_TL_0_TO_30 = ["", "uno", "dos", "tres", "kuwatro", "singko", "sais", "siyete", "otso", "nuwebe", "diyes",
+  "onse", "dose", "trese", "katorse", "kinse", "disisais", "disisiyete", "disiotso", "disinuwebe", "bente",
+  "bente uno", "bente dos", "bente tres", "bente kuwatro", "bente singko", "bente sais", "bente siyete", "bente otso", "bente nuwebe", "trenta"];
+const AGE_TL_TENS = ["", "", "bente", "trenta", "kuwarenta", "singkuwenta", "sisenta", "setenta", "otsenta", "nobenta"];
+
+/** An age in spoken Filipino (1–199); returns the digits unchanged outside that range. */
+export function ageInTagalog(digits: string): string {
+  const n = Number(digits);
+  if (n < 1 || n > 199) return digits;
+  if (n >= 100) return n === 100 ? "siyento" : `siyento ${ageInTagalog(String(n - 100))}`;
+  if (n <= 30) return AGE_TL_0_TO_30[n]!;
+  const ones = n % 10;
+  return AGE_TL_TENS[Math.floor(n / 10)]! + (ones ? ` y ${AGE_TL_0_TO_30[ones]!}` : "");
+}
+
 const MONTH_TO_EN: Record<string, string> = {
   january: "January", enero: "January",
   february: "February", pebrero: "February",
@@ -189,6 +205,16 @@ export type ExpandOpts = {
 
 export function expandNumbersForTts(text: string, opts: ExpandOpts = {}): string {
   const en = (s: string) => (opts.markEnglishDates ? `${EN_OPEN}${s}${EN_CLOSE}` : s);
+  // 0. Ages in Filipino, before any English expansion (captions keep the figure):
+  //    "14 anyos" / "14-anyos" -> "katorse anyos", "14–16 anyos" -> "katorse hanggang disisais anyos", "edad na 14" -> "edad na katorse"
+  text = text
+    .replace(
+      /(?<![\p{L}\d.,$€£₱¥-])(\d{1,3})(?:(\s*[–-]\s*|\s+(?:hanggang|o|at)\s+)(\d{1,3}))?(?:\s+|-)(anyos)(?!\p{L})/giu,
+      (_m, a: string, sep: string | undefined, b: string | undefined, noun: string) =>
+        `${ageInTagalog(a)}${b ? `${/[–-]/.test(sep!) ? " hanggang " : sep}${ageInTagalog(b)}` : ""} ${noun}`,
+    )
+    .replace(/(?<!\p{L})(edad\s+(?:na\s+)?)(\d{1,3})(?![\p{L}\d%–-]|[.,]\d)/giu, (_m, lead: string, a: string) => `${lead}${ageInTagalog(a)}`);
+
   // 1. Republic Act numbers are pronounced digit-by-digit in English:
   //    "Republic Act 123" -> "Republic Act one two three"
   //    "Republic Act No. 7653 at 11211" -> "Republic Act number seven six five three at one one two one one"
@@ -255,7 +281,7 @@ export function expandNumbersForTts(text: string, opts: ExpandOpts = {}): string
   }
   //    - Month + Day (+ optional Year): "June 12, 1898" / "Enero 15, 2009" -> "June twelfth, eighteen ninety eight"
   out = out.replace(
-    new RegExp(`\\b(${MONTH_RE_PART})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=\\s*,|\\s+(?:1[1-9]|20)\\d{2}\\b|$|[\\s.,!?;:])`, "gi"),
+    new RegExp(`\\b(${MONTH_RE_PART})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\s+(?:second|minute|hour|day|week|month|year)s?\\b)(?=\\s*,|\\s+(?:1[1-9]|20)\\d{2}\\b|$|[\\s.,!?;:])`, "gi"),
     (m, rawMonth: string, rawDay: string) => {
       const day = Number(rawDay);
       if (day < 1 || day > 31) return m;

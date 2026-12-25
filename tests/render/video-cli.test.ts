@@ -3,6 +3,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSyn
 import { join, dirname } from "node:path";
 import { main, type VideoDeps } from "../../src/cli/video.js";
 import { loadChannel } from "../../src/config/channel.js";
+import { loadStyleBible } from "../../src/config/styleBible.js";
 import { validateScriptJsonFile } from "../../src/cli/validate.js";
 import { TtsUnavailableError, type Synthesizer } from "../../src/tts/synthesize.js";
 import type { Run } from "../../src/render/ffmpeg.js";
@@ -15,7 +16,11 @@ const fixture = () => {
   // the CLI requires an approved script.md, as after the owner's approval
   const md = join(d, "script.md");
   writeFileSync(md, readFileSync(md, "utf8").replace("Status: draft", "Status: approved"));
-  return join(d, "script.json");
+  const p = join(d, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.channel = "wizzy-en";
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  return p;
 };
 
 const PROBE = JSON.stringify({ streams: [{ codec_type: "video", width: 1080, height: 1920 }, { codec_type: "audio" }], format: { duration: "31.5" } });
@@ -26,9 +31,11 @@ function deps(over: Partial<VideoDeps> = {}) {
   const run: Run = async (cmd, args) => {
     if (cmd === "ffprobe") return { code: 0, stderr: "", stdout: PROBE };
     const o = args.at(-1)!;
-    mkdirSync(dirname(o), { recursive: true });
-    const i = args.indexOf("-i");
-    if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+    if (o !== "-") {
+      mkdirSync(dirname(o), { recursive: true });
+      const i = args.indexOf("-i");
+      if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+    }
     return { code: 0, stderr: "" };
   };
   const synth: Synthesizer = { async toWav(_t, p) { synthCalls++; mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, "RIFF"); } };
@@ -106,11 +113,23 @@ test("happy path writes mp4, thumbnail, upload.txt and prints summary", async ()
   expect(t.out()).toMatch(/music: none \(add tracks to assets\/music\/\)/);
   expect(t.out()).toMatch(/duration 31\.5 s/);
 });
+test.each([["normal", true], ["hide-dates", false], ["hide-all", false]])("Names: %s puts the raw topic in the upload title: %s", async (names, usesTopic) => {
+  const t = deps(), p = fixture(), dir = dirname(p);
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.topic = "Great Fire of 1666";
+  j.metadata.title = "The Fire That Ate a City";
+  writeFileSync(p, JSON.stringify(j, null, 2));
+  writeFileSync(join(dir, "brief.md"), `# Brief\n\nNames: ${names}\n`);
+  expect(await main([p], t.d)).toBe(0);
+  const title = readFileSync(join(dir, "upload.txt"), "utf8").split("\n")[1]!;
+  expect(title.includes("1666")).toBe(usesTopic);
+  if (!usesTopic) expect(title).toBe("The Fire That Ate a City");
+});
 test("--draft suffixes output mp4 with -draft.mp4", async () => {
   const t = deps(), p = fixture(), dir = dirname(p);
   t.d.run = async (cmd, args) => {
     if (cmd === "ffprobe") return { code: 0, stderr: "", stdout: JSON.stringify({ format: { duration: "31.5" }, streams: [{ codec_type: "video", width: 720, height: 1280 }, { codec_type: "audio" }] }) };
-    if (cmd === "ffmpeg") { const out = args.at(-1)!; mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, "mp4"); }
+    if (cmd === "ffmpeg") { const out = args.at(-1)!; if (out !== "-") { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, "mp4"); } }
     return { code: 0, stderr: "" };
   };
   expect(await main(["--draft", p], t.d)).toBe(0);
@@ -244,9 +263,11 @@ function capture(probe: string) {
     run: async (cmd, args) => {
       if (cmd === "ffprobe") return { code: 0, stderr: "", stdout: probe };
       const o = args.at(-1)!;
-      mkdirSync(dirname(o), { recursive: true });
-      const i = args.indexOf("-i");
-      if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+      if (o !== "-") {
+        mkdirSync(dirname(o), { recursive: true });
+        const i = args.indexOf("-i");
+        if (i >= 0 && existsSync(args[i + 1]!)) copyFileSync(args[i + 1]!, o); else writeFileSync(o, "stub");
+      }
       return { code: 0, stderr: "" };
     },
     render: async (_plan, o) => { seen.push({ thumbnailId: o.thumbnailId, scale: o.scale }); writeFileSync(o.outMp4, "mp4"); writeFileSync(o.outPng, "png"); },
@@ -271,4 +292,34 @@ test("9:16 render keeps the vertical thumbnail and 720/1080 draft scale", async 
   expect(await main([fixture(), "--draft"], c.t.d)).toBe(0);
   expect(c.seen[0]!.thumbnailId).toBe("Thumbnail");
   expect(c.seen[0]!.scale).toBeCloseTo(720 / 1080);
+});
+
+test("per-video script.json pronunciation overrides TTS text while keeping caption spelling", async () => {
+  const spoken: string[] = [];
+  const synth: Synthesizer = {
+    async toWav(text, p) {
+      spoken.push(text);
+      mkdirSync(dirname(p), { recursive: true });
+      writeFileSync(p, "stub");
+    },
+  };
+  const p = fixture();
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.pronunciation = { Baste: "Bas-te", shared: "video-override" };
+  j.scenes[0].narration = "Si Mayor Baste at shared.";
+  writeFileSync(p, JSON.stringify(j, null, 2));
+
+  const t = deps({
+    validate: () => [],
+    synth: () => synth,
+    styleBible: () => loadStyleBible("channels/wizzy-en/style_bible.yaml"),
+    channelInfo: channelInfo({ pronunciation: { shared: "channel-default", other: "kept" } }),
+  });
+  expect(await main([p], t.d)).toBe(0);
+  expect(spoken[0]).toBe("Si Mayor Bas-te at video-override.");
+  const plan = JSON.parse(readFileSync(join(dirname(p), "render/plan.json"), "utf8"));
+  const captionText = plan.scenes[0].pages
+    .flatMap((pg: { words: { text: string }[] }) => pg.words.map(w => w.text))
+    .join(" ");
+  expect(captionText).toBe("Si Mayor Baste at shared.");
 });

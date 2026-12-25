@@ -1,0 +1,50 @@
+{
+  "Philippines": {
+    "Metro Manila": {
+      "regions": ["National Capital Region"]
+    },
+    "NCR": {
+      "regions": ["National Capital Region"]
+    },
+    "Balance Luzon": {
+      "regions": [
+        "Ilocos (Region I)",
+        "Cagayan Valley (Region II)",
+        "Central Luzon (Region III)",
+        "CALABARZON (Region IV-A)",
+        "MIMAROPA (Region IV-B)",
+        "Bicol (Region V)",
+        "Cordillera Administrative Region (CAR)"
+      ]
+    },
+    "Luzon": {
+      "regions": [
+        "National Capital Region",
+        "Ilocos (Region I)",
+        "Cagayan Valley (Region II)",
+        "Central Luzon (Region III)",
+        "CALABARZON (Region IV-A)",
+        "MIMAROPA (Region IV-B)",
+        "Bicol (Region V)",
+        "Cordillera Administrative Region (CAR)"
+      ]
+    },
+    "Visayas": {
+      "regions": [
+        "Western Visayas (Region VI)",
+        "Central Visayas (Region VII)",
+        "Eastern Visayas (Region VIII)"
+      ]
+    },
+    "Mindanao": {
+      "regions": [
+        "Zamboanga Peninsula (Region IX)",
+        "Northern Mindanao (Region X)",
+        "Davao (Region XI)",
+        "SOCCSKSARGEN (Region XII)",
+        "Dinagat Islands (Region XIII)",
+        "Autonomous Region in Muslim Mindanao (ARMM)"
+      ]
+    }
+  }
+}

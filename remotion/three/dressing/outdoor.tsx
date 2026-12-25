@@ -1,8 +1,10 @@
 import React from "react";
 import * as THREE from "three";
 import { Inked } from "../Inked";
-import { toonGradient } from "../toon";
+import { SurfaceMaterial } from "../materials";
+import { Motorcycle3D, SedanCar3D } from "../Vehicles3D";
 import { Box, Cone, Cyl, Sph, type KindProps } from "./prims";
+import { Shrub3D } from "../Shrub3D";
 
 const DARK = "#2B2D34";
 
@@ -137,146 +139,12 @@ function getLeafBladeGeo(): THREE.ExtrudeGeometry {
   return cachedLeafBladeGeo;
 }
 
-const bushTexCache = new Map<string, THREE.CanvasTexture>();
-function getBushFoliageTex(baseHex: string): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const cached = bushTexCache.get(baseHex);
-  if (cached) return cached;
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  const dark = shadeBushHex(baseHex, -32);
-  const mid = baseHex;
-  const light = shadeBushHex(baseHex, 26);
-  ctx.fillStyle = dark;
-  ctx.fillRect(0, 0, size, size);
-
-  // Dense overlapping organic leaf silhouettes
-  for (let i = 0; i < 110; i++) {
-    const x = (i * 67) % size;
-    const y = (i * 43) % size;
-    const ang = ((i * 53) % 360) * (Math.PI / 180);
-    const rx = 10 + (i % 4) * 4;
-    const ry = 5 + (i % 3) * 2.5;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    ctx.fillStyle = i % 5 === 0 ? light : i % 2 === 0 ? mid : dark;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  bushTexCache.set(baseHex, tex);
-  return tex;
-}
-
-const BUSH_FRONDS: Array<{
-  pos: [number, number, number];
-  rot: [number, number, number];
-  scale: number;
-  tone: "dark" | "mid" | "light";
-}> = [
-  // Lower outer ring radiating over the ground
-  { pos: [-0.24, 0.14, 0.18], rot: [1.08, -0.75, 0.15], scale: 1.05, tone: "dark" },
-  { pos: [0.22, 0.14, 0.20], rot: [1.05, 0.68, -0.12], scale: 1.02, tone: "dark" },
-  { pos: [-0.30, 0.16, -0.14], rot: [-1.04, -2.35, 0.1], scale: 1.08, tone: "dark" },
-  { pos: [0.28, 0.15, -0.18], rot: [-1.06, 2.25, -0.1], scale: 1.00, tone: "dark" },
-  { pos: [0.02, 0.14, 0.28], rot: [1.15, 0.08, 0], scale: 1.04, tone: "dark" },
-  { pos: [-0.04, 0.15, -0.26], rot: [-1.12, 3.05, 0], scale: 1.00, tone: "dark" },
-  // Mid-tier fuller leaf clusters
-  { pos: [-0.20, 0.30, 0.12], rot: [0.72, -0.95, 0.18], scale: 0.96, tone: "mid" },
-  { pos: [0.22, 0.32, 0.10], rot: [0.74, 0.92, -0.14], scale: 0.94, tone: "mid" },
-  { pos: [-0.18, 0.30, -0.16], rot: [-0.70, -2.15, 0.12], scale: 0.95, tone: "mid" },
-  { pos: [0.20, 0.31, -0.15], rot: [-0.72, 2.10, -0.12], scale: 0.92, tone: "mid" },
-  { pos: [0.0, 0.32, 0.20], rot: [0.78, -0.12, 0.05], scale: 0.98, tone: "mid" },
-  { pos: [-0.34, 0.24, 0.02], rot: [0.85, -1.55, 0.1], scale: 0.92, tone: "mid" },
-  { pos: [0.34, 0.25, -0.02], rot: [0.82, 1.58, -0.1], scale: 0.90, tone: "mid" },
-  // Sunlit crown leaf tips
-  { pos: [-0.10, 0.46, 0.06], rot: [0.42, -0.65, 0.12], scale: 0.80, tone: "light" },
-  { pos: [0.12, 0.45, 0.04], rot: [0.45, 0.72, -0.12], scale: 0.78, tone: "light" },
-  { pos: [-0.04, 0.48, -0.08], rot: [-0.42, 2.95, 0.08], scale: 0.76, tone: "light" },
-  { pos: [0.04, 0.52, 0.01], rot: [0.22, 0.25, -0.06], scale: 0.72, tone: "light" },
-];
-
-export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => {
-  const leafGeo = getLeafBladeGeo();
-  const foliageTex = getBushFoliageTex(color);
-  const darkCol = shadeBushHex(color, -28);
-  const lightCol = shadeBushHex(color, 24);
-  const toneColor = (t: "dark" | "mid" | "light") => (t === "dark" ? darkCol : t === "light" ? lightCol : color);
-
-  return (
-    <group>
-      {/* Woody branching stems grounding the shrub into the soil */}
-      {[
-        { pos: [-0.08, 0.16, 0.04] as [number, number, number], rot: [0.22, 0, 0.35] as [number, number, number] },
-        { pos: [0.09, 0.17, -0.03] as [number, number, number], rot: [-0.18, 0, -0.32] as [number, number, number] },
-        { pos: [0.0, 0.18, -0.06] as [number, number, number], rot: [-0.28, 0, 0.08] as [number, number, number] },
-      ].map((st, i) => (
-        <mesh key={`stem_${i}`} position={st.pos} rotation={st.rot} castShadow>
-          <cylinderGeometry args={[0.025, 0.048, 0.36, 6]} />
-          <meshToonMaterial gradientMap={toonGradient(3)} color="#4A3724" />
-        </mesh>
-      ))}
-
-      {/* Leaf-textured organic inner shrub core (gives dense shaded volume) */}
-      <mesh position={[0, 0.28, 0]} scale={[0.56, 0.36, 0.50]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.72, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#FFFFFF" map={foliageTex ?? undefined} />
-      </mesh>
-      <mesh position={[-0.24, 0.24, 0.06]} scale={[0.42, 0.30, 0.38]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.68, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={darkCol} />
-      </mesh>
-      <mesh position={[0.24, 0.25, -0.05]} scale={[0.42, 0.30, 0.38]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.68, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color={darkCol} />
-      </mesh>
-
-      {/* 17 sculpted botanical leaf fronds radiating in 3 layered tiers */}
-      {BUSH_FRONDS.map((f, i) => (
-        <mesh
-          key={`frond_${i}`}
-          geometry={leafGeo}
-          position={f.pos}
-          rotation={f.rot}
-          scale={[f.scale, f.scale, f.scale]}
-          castShadow
-          receiveShadow
-        >
-          <meshToonMaterial gradientMap={toonGradient(3)} color={toneColor(f.tone)} />
-        </mesh>
-      ))}
-
-      {/* Subtle riverbank grass blades around the shrub base */}
-      {[0, 1, 2, 3, 4, 5].map(i => {
-        const ang = (i / 6) * Math.PI * 2 + 0.3;
-        return (
-          <mesh
-            key={`grass_${i}`}
-            position={[Math.cos(ang) * 0.46, 0.10, Math.sin(ang) * 0.42]}
-            rotation={[Math.sin(ang) * 0.35, -ang, -Math.cos(ang) * 0.35]}
-          >
-            <coneGeometry args={[0.032, 0.24, 4]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={darkCol} />
-          </mesh>
-        );
-      })}
-    </group>
-  );
-};
+/** Garden / roadside shrub: the engine's shared realistic shrub at dressing size (~0.9 wide). */
+export const Bush: React.FC<KindProps> = ({ color = "#3E9B4F" }) => (
+  <group scale={[0.62, 0.66, 0.62]}>
+    <Shrub3D color={color} seed={3} lobes={5} leaves={80} />
+  </group>
+);
 
 let cachedPetalGeo: THREE.ExtrudeGeometry | null = null;
 function getFlowerPetalGeo(): THREE.ExtrudeGeometry {
@@ -333,15 +201,15 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
       {/* Low mossy/grassy ground mound anchoring the flower patch */}
       <mesh position={[0, 0.06, 0]} scale={[0.78, 0.14, 0.52]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.92, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#4A6242" />
+        <SurfaceMaterial kind="foliage" color="#4A6242" />
       </mesh>
       <mesh position={[-0.32, 0.05, 0.08]} scale={[0.42, 0.11, 0.34]} receiveShadow>
         <dodecahedronGeometry args={[0.85, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D5436" />
+        <SurfaceMaterial kind="foliage" color="#3D5436" />
       </mesh>
       <mesh position={[0.34, 0.05, -0.06]} scale={[0.40, 0.11, 0.32]} receiveShadow>
         <dodecahedronGeometry args={[0.85, 1]} />
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#3D5436" />
+        <SurfaceMaterial kind="foliage" color="#3D5436" />
       </mesh>
 
       {/* Grass blades & ground foliage tufts */}
@@ -357,7 +225,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
             rotation={[Math.sin(ang) * 0.38, -ang, -Math.cos(ang) * 0.38]}
           >
             <coneGeometry args={[0.026, h, 4]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={i % 2 === 0 ? "#4D6D42" : "#3B5634"} />
+            <SurfaceMaterial kind="foliage" color={i % 2 === 0 ? "#4D6D42" : "#3B5634"} />
           </mesh>
         );
       })}
@@ -376,7 +244,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
             {/* Slim tapered botanical stem */}
             <mesh position={[0, fl.height / 2, 0]} castShadow>
               <cylinderGeometry args={[0.016, 0.024, fl.height, 6]} />
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#446B39" />
+              <SurfaceMaterial kind="foliage" color="#446B39" />
             </mesh>
 
             {/* Paired sculpted leaves along the lower stem */}
@@ -387,7 +255,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
               scale={[0.36, 0.36, 0.36]}
               castShadow
             >
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#4D7841" />
+              <SurfaceMaterial kind="foliage" color="#4D7841" />
             </mesh>
             <mesh
               geometry={leafGeo}
@@ -396,7 +264,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
               scale={[0.32, 0.32, 0.32]}
               castShadow
             >
-              <meshToonMaterial gradientMap={toonGradient(3)} color="#3D6234" />
+              <SurfaceMaterial kind="foliage" color="#3D6234" />
             </mesh>
 
             {/* Flower head angled slightly forward/upward so petals face the camera cleanly */}
@@ -408,7 +276,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
               {/* Green sepal calyx cup beneath petals */}
               <mesh position={[0, -0.025, 0]} rotation={[Math.PI, 0, 0]}>
                 <coneGeometry args={[0.055, 0.055, 6]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#3C6133" />
+                <SurfaceMaterial kind="foliage" color="#3C6133" />
               </mesh>
 
               {/* Radial ring of cupped 3D sculpted petals */}
@@ -422,7 +290,7 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
                       rotation={[Math.PI / 2 - 0.34, 0, 0]}
                       castShadow
                     >
-                      <meshToonMaterial gradientMap={toonGradient(3)} color={pCol} />
+                      <SurfaceMaterial kind="foliage" color={pCol} />
                     </mesh>
                   </group>
                 );
@@ -431,11 +299,11 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
               {/* Golden stamen center dome + warm amber pollen collar */}
               <mesh position={[0, 0.026, 0]} scale={[1, 0.62, 1]}>
                 <sphereGeometry args={[0.064, 12, 8]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#F4C438" />
+                <SurfaceMaterial kind="foliage" color="#F4C438" />
               </mesh>
               <mesh position={[0, 0.014, 0]} rotation={[Math.PI / 2, 0, 0]}>
                 <torusGeometry args={[0.062, 0.014, 6, 12]} />
-                <meshToonMaterial gradientMap={toonGradient(3)} color="#C88B22" />
+                <SurfaceMaterial kind="foliage" color="#C88B22" />
               </mesh>
             </group>
           </group>
@@ -450,11 +318,11 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
         <group key={`bud_${i}`} position={b.pos} rotation={b.rot}>
           <mesh position={[0, b.h / 2, 0]}>
             <cylinderGeometry args={[0.012, 0.018, b.h, 5]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color="#426737" />
+            <SurfaceMaterial kind="foliage" color="#426737" />
           </mesh>
           <mesh position={[0, b.h + 0.03, 0]} scale={[0.75, 1.25, 0.75]}>
             <sphereGeometry args={[0.042, 8, 6]} />
-            <meshToonMaterial gradientMap={toonGradient(3)} color={darkPetal} />
+            <SurfaceMaterial kind="foliage" color={darkPetal} />
           </mesh>
         </group>
       ))}
@@ -462,69 +330,9 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
   );
 };
 
-export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => {
-  const bodyGeo = getSedanBodyGeo();
-  const glassGeo = getSedanGlassGeo();
-  const frameGeo = getSedanFrameGeo();
-  return (
-    <group>
-      {/* Sculpted curved & beveled real-world sedan body */}
-      <Inked thickness={0.032}>
-        <mesh geometry={bodyGeo} castShadow receiveShadow>
-          <meshToonMaterial gradientMap={toonGradient(3)} color={color} />
-        </mesh>
-      </Inked>
-      {/* Crisp dark window frame + bright tinted side/front/rear greenhouse glass clearly visible outside body */}
-      <mesh geometry={frameGeo}>
-        <meshBasicMaterial color="#1E293B" />
-      </mesh>
-      <mesh geometry={glassGeo}>
-        <meshToonMaterial gradientMap={toonGradient(3)} color="#BAE6FD" />
-      </mesh>
-      {/* Sloped front & rear windshield glass panes */}
-      <Box s={[0.06, 0.72, 1.72]} p={[0.74, 1.44, 0]} c="#BAE6FD" r={[0, 0, 0.78]} />
-      <Box s={[0.06, 0.7, 1.72]} p={[-1.2, 1.45, 0]} c="#BAE6FD" r={[0, 0, -0.78]} />
-      {/* Center B-pillar window divider */}
-      <Box s={[0.12, 0.56, 2.25]} p={[-0.22, 1.42, 0]} c={color} />
-      {/* Chrome front & rear bumpers */}
-      <Box s={[0.18, 0.22, 2.18]} p={[2.32, 0.52, 0]} c="#CBD5E1" />
-      <Box s={[0.18, 0.22, 2.18]} p={[-2.32, 0.52, 0]} c="#CBD5E1" />
-      {/* Front radiator grille + chrome emblem bar */}
-      <Box s={[0.1, 0.3, 0.92]} p={[2.31, 0.82, 0]} c="#1E293B" />
-      <Box s={[0.12, 0.05, 0.84]} p={[2.32, 0.84, 0]} c="#E2E8F0" />
-      {/* Twin glowing headlights + amber turn signals */}
-      {([0.74, -0.74] as const).map((hz, i) => (
-        <group key={`hl-${i}`}>
-          <Box s={[0.12, 0.22, 0.36]} p={[2.3, 0.86, hz]} c="#FFF6C8" emissive="#FFF6C8" />
-          <Box s={[0.12, 0.14, 0.16]} p={[2.28, 0.86, hz > 0 ? 0.96 : -0.96]} c="#F59E0B" />
-        </group>
-      ))}
-      {/* Rear red taillights + license plate */}
-      {([0.74, -0.74] as const).map((tz, i) => (
-        <Box key={`tl-${i}`} s={[0.12, 0.22, 0.36]} p={[-2.3, 0.88, tz]} c="#EF4444" emissive="#DC2626" />
-      ))}
-      <Box s={[0.08, 0.18, 0.48]} p={[-2.31, 0.72, 0]} c="#F8FAFC" />
-      {/* Twin side-view mirrors + chrome door handles */}
-      {([1.14, -1.14] as const).map((mz, i) => (
-        <group key={`sm-${i}`}>
-          <Box s={[0.16, 0.14, 0.22]} p={[0.72, 1.24, mz]} c={color} />
-          <Box s={[0.24, 0.05, 0.06]} p={[-0.02, 0.98, mz > 0 ? 1.07 : -1.07]} c="#CBD5E1" />
-          <Box s={[0.24, 0.05, 0.06]} p={[-0.86, 0.98, mz > 0 ? 1.07 : -1.07]} c="#CBD5E1" />
-        </group>
-      ))}
-      {/* Undercarriage dark rocker skirt */}
-      <Box s={[3.6, 0.14, 1.98]} p={[0, 0.34, 0]} c="#1E293B" />
-      {/* Detailed wheels: rubber tires + alloy chrome rims + center hub */}
-      {[[-1.4, 1.02], [1.4, 1.02], [-1.4, -1.02], [1.4, -1.02]].map(([x, z]) => (
-        <group key={`${x}${z}`} position={[x!, 0.44, z!]}>
-          <Cyl rt={0.44} h={0.32} p={[0, 0, 0]} c={DARK} r={[Math.PI / 2, 0, 0]} seg={18} />
-          <Cyl rt={0.26} h={0.35} p={[0, 0, 0]} c="#CBD5E1" r={[Math.PI / 2, 0, 0]} seg={14} />
-          <Cyl rt={0.1} h={0.37} p={[0, 0, 0]} c="#475569" r={[Math.PI / 2, 0, 0]} seg={10} />
-        </group>
-      ))}
-    </group>
-  );
-};
+export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => <SedanCar3D color={color} />;
+
+export const Motorcycle: React.FC<KindProps> = ({ color = "#DC2626" }) => <Motorcycle3D color={color} />;
 
 export const Streetlight: React.FC<KindProps> = ({ color = DARK }) => (
   <group>

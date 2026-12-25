@@ -23,6 +23,8 @@ import { sceneTimings } from "../render/timings.js";
 import { pickMusic } from "../render/music.js";
 import { ensureExtendedSfx, type ExtendedSfxName } from "../render/sfx.js";
 import { buildPlan } from "../render/plan.js";
+import { stageShoutoutImages } from "../render/shoutoutAssets.js";
+import { stagePhotoHeads } from "../render/photoHeadAssets.js";
 import { mouthEnvelope, readPcm16 } from "../render/lipsync.js";
 import { buildHeadAccentBob, expressionToMouthSet, fallbackPrestonBlair, postProcessMouthCues, runRhubarbCli } from "../render/rhubarb.js";
 import { FORMAT } from "../render/format.js";
@@ -121,7 +123,11 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
     const channel = deps.channel();
     const styleBible = deps.styleBible ? deps.styleBible() : undefined;
-    const pronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
+    const channelPronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
+    const pronunciation =
+      channelPronunciation || script.pronunciation
+        ? { ...(channelPronunciation ?? {}), ...(script.pronunciation ?? {}) }
+        : undefined;
     const drawable = new Set<string>(DRAWABLE_POSES);
     for (const pose of new Set([...channel.narrator.poses, ...script.scenes.map(s => s.pose)]))
       if (!drawable.has(pose))
@@ -212,15 +218,46 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const sfx = await deps.sfx();
     mkdirSync(join(pub, "sfx"), { recursive: true });
     for (const [name, file] of Object.entries(sfx)) copyFileSync(file, join(pub, "sfx", `${name}.wav`));
+    const autoModels = new Set<string>();
+    const screenImages = new Set<string>();
     for (const s of script.scenes) {
+      const isHistoric =
+        s.scene3d?.era === "ancient" ||
+        s.scene3d?.era === "medieval" ||
+        s.scene3d?.era === "renaissance" ||
+        s.scene3d?.era === "early-modern";
       for (const prop of s.scene3d?.props ?? []) {
-        if (prop.type === "model" && prop.model) {
-          const src = join("assets/models", `${prop.model}.glb`);
-          if (existsSync(src)) {
-            mkdirSync(join(pub, "models"), { recursive: true });
-            copyFileSync(src, join(pub, "models", `${prop.model}.glb`));
-          }
+        if (prop.type === "model" && prop.model) autoModels.add(prop.model);
+        if (prop.screenImage) screenImages.add(prop.screenImage);
+        if (prop.type === "wooden-skiff") autoModels.add("wooden-boat");
+        if (prop.type === "car") autoModels.add("sedan-car");
+        if (prop.type === "ship") autoModels.add(isHistoric ? "sail-ship" : "cruise-ship");
+        if (prop.type === "warship") autoModels.add(isHistoric ? "galleon-ship" : "battleship");
+      }
+      for (const sp of s.scene3d?.setPieces ?? []) {
+        for (const part of sp.parts ?? []) {
+          if (part.image) screenImages.add(part.image);
         }
+      }
+      if (
+        (s.characters ?? []).some(c => Boolean(c.mount)) ||
+        (s.scene3d?.animals ?? []).some(a => a.species === "horse")
+      ) {
+        autoModels.add("horse-animated");
+      }
+    }
+    for (const modelId of autoModels) {
+      const src = join("assets/models", `${modelId}.glb`);
+      if (existsSync(src)) {
+        mkdirSync(join(pub, "models"), { recursive: true });
+        copyFileSync(src, join(pub, "models", `${modelId}.glb`));
+      }
+    }
+    for (const imgFile of screenImages) {
+      const src = join("assets/images", imgFile);
+      if (existsSync(src)) {
+        mkdirSync(join(pub, "images"), { recursive: true });
+        copyFileSync(src, join(pub, "images", imgFile));
       }
     }
     // Overlays are per video only; a per-video ending overrides the channel's (channel.json ending).
@@ -239,6 +276,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       copyFileSync(channelLogoPath, join(pub, "logo.png"));
       plan.channelLogo = "logo.png";
     }
+    stageShoutoutImages(plan, dir, pub);
+    stagePhotoHeads(plan, dir, pub);
     const planPath = join(r, "plan.json");
     writeFileSync(planPath, JSON.stringify(plan, null, 2));
     log(`plan: ${plan.scenes.length} scenes, ${(plan.durationFrames / plan.fps).toFixed(1)} s`);
@@ -285,17 +324,18 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
     const usedAssets = [
       ...(track ? [`assets/music/${track}`] : []),
       ...(script.scenes.some(s => (s.characters?.length ?? 0) > 0) ? ["config/rig.json"] : []),
-      "@fontsource/montserrat",
+      "@fontsource/poppins",
       ".cache/sfx/pop.wav",
     ];
     const ledger = styleBible ? loadLicenseLedger() : [];
     const attributionBlock = ledger.length ? formatAttributionBlock(usedAssets, ledger) : "";
     const briefPath = join(dir, "brief.md");
-    const hideNames = existsSync(briefPath) && /^Names:\s*hide-all\b/im.test(readFileSync(briefPath, "utf8"));
+    // The raw topic may hold a name or a year, so these modes use the publisher's title instead.
+    const hideTopic = existsSync(briefPath) && /^Names:\s*hide-(all|dates)\b/im.test(readFileSync(briefPath, "utf8"));
     const hookProps = (script.scenes[0]?.templateProps ?? {}) as Record<string, unknown>;
-    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? (hideNames ? script.metadata.title : script.topic);
+    const introTitle = [hookProps.title, hookProps.text].find((v): v is string => typeof v === "string") ?? (hideTopic ? script.metadata.title : script.topic);
     const chapters = chaptersBlock(plan.scenes, plan.fps, introTitle, plan.durationFrames);
-    writeFileSync(upload, uploadText(script.metadata, attributionBlock, hideNames ? undefined : script.topic, chapters));
+    writeFileSync(upload, uploadText(script.metadata, attributionBlock, hideTopic ? undefined : script.topic, chapters));
     log("");
     log(`Done: ${final}`);
     log(`  thumbnail  ${thumb}`);

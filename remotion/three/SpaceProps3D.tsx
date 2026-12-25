@@ -1,12 +1,14 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Prop3dSpec, SpacePropType } from "../../src/script/scriptJson.js";
+import { fbm3, hash3, loftWing, sculptSphere, type V3 } from "../lib/scienceShapes";
+import { AccretionGas, Atmosphere, PlanetRing, SunSurface, cached } from "./scienceMaterials";
 import {
-  getAccretionDiskTexture,
   getCometTailTexture,
   getEarthCloudsTexture,
+  getGlowTexture,
   getMoonSurfaceTexture,
-  getNebulaPuffTexture,
+  getNebulaTexture,
   getPlanetaryRingTexture,
   getPlanetTexture,
   getSolarPanelTexture,
@@ -30,465 +32,280 @@ export function isSpaceProp(type: Prop3dSpec["type"]): boolean {
   return SPACE_PROP_SET.has(type);
 }
 
-/** Cached deterministically displaced craggy asteroid geometry (realistic faceted rock). */
-let cachedAsteroidGeo: THREE.BufferGeometry | null = null;
-function getCraggyAsteroidGeo(): THREE.BufferGeometry {
-  if (cachedAsteroidGeo) return cachedAsteroidGeo;
-  const g = new THREE.IcosahedronGeometry(0.56, 2);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const d1 = Math.sin(x * 6.3 + y * 4.1) * Math.cos(z * 5.7);
-    const d2 = Math.sin(y * 11.2 - z * 8.4) * 0.4;
-    const scale = 1 + d1 * 0.16 + d2 * 0.08;
-    pos.setXYZ(i, x * scale * 1.18, y * scale * 0.86, z * scale);
-  }
-  pos.needsUpdate = true;
-  g.computeVertexNormals();
-  cachedAsteroidGeo = g;
-  return g;
-}
+/** Turns a sphere so longitude `lon` (degrees) faces the default camera. */
+const facing = (lon: number) => (-(lon + 90) * Math.PI) / 180;
 
-/**
- * Realistic cinematic outer-space & cosmic 3D props:
- * planets (fBm continents/clouds/atmospheres/rings), boiling suns, cratered moons,
- * Gargantua-style black holes, craggy asteroids, feathered comets, nebulae,
- * metallic spaceships, and solar-array space stations.
- */
+/** Additive light must ignore fog, or it adds the fog colour as a visible haze card. */
+const Glow: React.FC<{ size: number; color: string; opacity: number; position?: V3 }> = ({ size, color, opacity, position }) => (
+  <sprite scale={[size, size, 1]} position={position}>
+    <spriteMaterial map={getGlowTexture()} color={color} transparent opacity={opacity} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+  </sprite>
+);
+
+/** Lumpy, cratered rock. */
+const rockGeometry = (seed: number) => cached(`rock:${seed}`, () => {
+  const pits = Array.from({ length: 16 }, (_, i) => {
+    const y = hash3(i, seed, 2) * 2 - 1, a = hash3(i, seed, 3) * Math.PI * 2, q = Math.sqrt(1 - y * y);
+    return { d: [Math.cos(a) * q, y, Math.sin(a) * q] as V3, r: 0.14 + hash3(i, seed, 4) ** 3 * 0.4 };
+  });
+  return sculptSphere(d => {
+    let r = 0.78 + fbm3(d[0] * 1.4 + seed, d[1] * 1.4, d[2] * 1.4, 3) * 0.55 + (fbm3(d[0] * 7, d[1] * 7 + seed, d[2] * 7, 4) - 0.5) * 0.12;
+    let shade = 0.75 + fbm3(d[0] * 9, d[1] * 9, d[2] * 9 + seed, 3) * 0.45;
+    for (const p of pits) {
+      const q = Math.acos(Math.min(1, d[0] * p.d[0] + d[1] * p.d[1] + d[2] * p.d[2])) / p.r;
+      if (q < 1.6) {
+        r += p.r * (q < 1 ? -0.26 + 0.36 * q ** 3 : 0.1 * Math.exp(-(((q - 1) / 0.25) ** 2)));
+        if (q < 0.9) shade *= 0.82;
+      }
+    }
+    return { p: [d[0] * r * 0.68, d[1] * r * 0.5, d[2] * r * 0.56], shade };
+  }, [110, 72]);
+});
+
+const Planet: React.FC<{ prop: Prop3dSpec; tSec: number; seed: number }> = ({ prop, tSec, seed }) => {
+  const c = prop.color;
+  const style: PlanetStyle = prop.planetStyle ?? (prop.hasRing ? "ringed" : "earth");
+  const map = useMemo(() => getPlanetTexture(style, c), [style, c]);
+  const showRing = prop.hasRing ?? style === "ringed";
+  const air = { earth: "#6FB4FF", mars: "#E8B08A", "gas-giant": "#F3DDB8", ringed: "#EBDDB4", ice: "#8CC8F5", exoplanet: c ?? "#B99AF0" }[style];
+  const giant = style === "gas-giant" || style === "ringed" || style === "ice";
+  const start = facing({ earth: 20, mars: -75, "gas-giant": 28, ringed: 0, ice: -20, exoplanet: 0 }[style]);
+  const spin = tSec * (giant ? 0.09 : 0.06) + seed;
+  return (
+    <group position={[0, 1.45, 0]} rotation={[0.16, 0, style === "earth" ? -0.41 : -0.2]}>
+      {/* Fast-spinning gas giants bulge at the equator */}
+      <mesh rotation={[0, start + spin, 0]} scale={[1, giant ? 0.94 : 1, 1]} castShadow receiveShadow>
+        <sphereGeometry args={[0.92, 64, 48]} />
+        <meshStandardMaterial map={map ?? undefined} color={map ? "#FFFFFF" : (c ?? "#2A5CA8")} roughness={0.92} metalness={0} envMapIntensity={0.25} />
+      </mesh>
+      {style === "earth" && (
+        <mesh rotation={[0, start + spin * 1.12, 0]}>
+          <sphereGeometry args={[0.932, 64, 48]} />
+          <meshStandardMaterial map={getEarthCloudsTexture() ?? undefined} transparent roughness={1} envMapIntensity={0.25} depthWrite={false} />
+        </mesh>
+      )}
+      <Atmosphere radius={0.92} color={air} strength={style === "mars" ? 0.45 : giant ? 0.6 : 1.1} />
+      {showRing && <PlanetRing map={getPlanetaryRingTexture()} planetRadius={0.92} />}
+    </group>
+  );
+};
+
+const NEWBORN_STARS: V3[] = [[-0.45, 0.18, 0.3], [0.35, -0.1, 0.25], [0.05, 0.45, 0.15], [-0.15, -0.35, 0.2], [0.8, 0.3, 0.1], [-0.95, -0.12, 0.2]];
+
+const Nebula: React.FC<{ color: string; tSec: number; seed: number }> = ({ color, tSec, seed }) => (
+  <group position={[0, 1.6, 0]}>
+    {([[0, 0, -0.4, 5.2, 4], [-0.55, 0.25, 0, 3.8, 9], [0.7, -0.25, 0.3, 3.4, 15]] as const).map(([x, y, z, size, s], i) => (
+      <sprite key={i} position={[x + Math.sin(tSec * 0.12 + i * 2 + seed) * 0.06, y, z]} scale={[size, size * 0.8, 1]}>
+        <spriteMaterial map={getNebulaTexture(color, s)} rotation={tSec * 0.006 * (i - 1)} transparent opacity={0.75} depthWrite={false} fog={false} />
+      </sprite>
+    ))}
+    {NEWBORN_STARS.map((p, i) => (
+      <group key={i} position={p}>
+        <mesh>
+          <sphereGeometry args={[0.016 + (i % 3) * 0.006, 10, 8]} />
+          <meshBasicMaterial color="#FFF8EC" fog={false} />
+        </mesh>
+        <Glow size={0.3 + (i % 3) * 0.12} color={i % 2 ? "#BFD8FF" : "#FFE3C4"} opacity={0.7} />
+      </group>
+    ))}
+  </group>
+);
+
+const hullProfile = () => cached("ship-hull", () => {
+  const pts = [[0, 1.45], [0.03, 1.42], [0.1, 1.25], [0.18, 0.95], [0.255, 0.5], [0.29, 0], [0.29, -0.6], [0.25, -0.86], [0.2, -0.9], [0, -0.9]];
+  return new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x!, y!)), 32);
+});
+const shipWing = (side: 1 | -1) => cached(`ship-wing:${side}`, () =>
+  loftWing(u => ({ center: [-0.3 - u * 0.36, -0.08 + u * 0.03, side * (0.18 + u * 0.95)], chord: 1.15 - u * 0.75, thick: 0.1 - u * 0.075 }), 10, 16));
+
+const Spaceship: React.FC<{ color: string; tSec: number; seed: number }> = ({ color, tSec, seed }) => {
+  const flame = 1 + Math.sin(tSec * 31) * 0.05 + Math.sin(tSec * 47 + 1) * 0.04;
+  const nozzles: Array<[number, number, number]> = [[0, 0.09, 0.085], [-0.1, -0.06, 0.085], [0.1, -0.06, 0.085]];
+  return (
+    <group position={[0, 1.45, 0]} rotation={[0.08, 0, Math.sin(tSec * 0.5 + seed) * 0.05]}>
+      <mesh geometry={hullProfile()} rotation={[0, 0, -Math.PI / 2]} castShadow receiveShadow>
+        <meshStandardMaterial color={color} roughness={0.42} metalness={0.25} />
+      </mesh>
+      {[-0.55, 0.05, 0.6].map(x => (
+        <mesh key={x} position={[x, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <torusGeometry args={[x > 0.5 ? 0.244 : 0.291, 0.007, 6, 40]} />
+          <meshStandardMaterial color="#64748B" roughness={0.5} metalness={0.5} />
+        </mesh>
+      ))}
+      <mesh position={[0.72, 0.15, 0]} rotation={[0, 0, -0.24]} scale={[1.5, 0.62, 0.85]}>
+        <sphereGeometry args={[0.15, 24, 16]} />
+        <meshStandardMaterial color="#10273B" roughness={0.08} metalness={0.6} />
+      </mesh>
+      {([1, -1] as const).map(side => (
+        <mesh key={side} geometry={shipWing(side)} castShadow receiveShadow>
+          <meshStandardMaterial color="#AEB9C7" roughness={0.45} metalness={0.3} />
+        </mesh>
+      ))}
+      {/* Tail fin rooted in the hull */}
+      <mesh geometry={shipWing(1)} position={[-0.32, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.55, 0.9, 0.55]} castShadow>
+        <meshStandardMaterial color="#B3261E" roughness={0.45} metalness={0.2} />
+      </mesh>
+      {nozzles.map(([z, y, r], i) => (
+        <group key={i} position={[-0.98, y, z]}>
+          <mesh rotation={[0, 0, -Math.PI / 2]}>
+            <cylinderGeometry args={[r * 0.55, r, 0.2, 20, 1, true]} />
+            <meshStandardMaterial color="#3B4351" roughness={0.35} metalness={0.8} side={THREE.DoubleSide} />
+          </mesh>
+          {([[1.3, 0.26, "#5FA8FF", 0.8], [0.8, 0.13, "#EAF6FF", 0.9]] as const).map(([len, wide, col, op]) => (
+            <sprite key={len} position={[-0.22, 0, 0]} scale={[len * flame, wide, 1]}>
+              <spriteMaterial map={getGlowTexture()} color={col} transparent opacity={op} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+            </sprite>
+          ))}
+        </group>
+      ))}
+      <Glow size={0.7 * flame} color="#9FD2FF" opacity={0.4} position={[-1.14, 0, 0]} />
+    </group>
+  );
+};
+
+/** ISS layout: one long truss, crew modules across its middle, wings of solar panels at both ends, white radiators. */
+const SpaceStation: React.FC<{ color: string; tSec: number; seed: number }> = ({ color, tSec, seed }) => {
+  const panel = getSolarPanelTexture();
+  const metal = <meshStandardMaterial color={color} roughness={0.45} metalness={0.3} />;
+  return (
+    <group position={[0, 1.55, 0]} rotation={[0.55, 0.45 + tSec * 0.05 + seed, 0.1]}>
+      <mesh castShadow>
+        <boxGeometry args={[3.3, 0.09, 0.09]} />
+        <meshStandardMaterial color="#B8BFC9" roughness={0.5} metalness={0.4} />
+      </mesh>
+      {Array.from({ length: 16 }, (_, i) => (
+        <mesh key={i} position={[-1.5 + i * 0.2, 0, 0]} rotation={[0, 0, 0.7]}>
+          <boxGeometry args={[0.016, 0.13, 0.1]} />
+          <meshStandardMaterial color="#7C8592" roughness={0.5} metalness={0.5} />
+        </mesh>
+      ))}
+      {/* Pressurised modules, joined end to end */}
+      {([[-0.62, 0.13, 0.5], [-0.08, 0.15, 0.5], [0.46, 0.14, 0.48], [0.88, 0.1, 0.3]] as const).map(([z, r, len], i) => (
+        <group key={i} position={[0, -0.14, z]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow><cylinderGeometry args={[r, r, len, 28]} />{metal}</mesh>
+          {[-1, 1].map(s => (
+            <mesh key={s} position={[0, 0, (s * (len + 0.06)) / 2]} rotation={[(s * Math.PI) / 2, 0, 0]}><cylinderGeometry args={[r * 0.6, r, 0.07, 28]} />{metal}</mesh>
+          ))}
+        </group>
+      ))}
+      {[-0.32, 0.32].map(x => (
+        <mesh key={x} position={[x, -0.14, 0.46]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.12, 0.12, 0.44, 24]} />{metal}</mesh>
+      ))}
+      <mesh position={[0, -0.32, -0.08]}>
+        <sphereGeometry args={[0.075, 16, 12]} />
+        <meshStandardMaterial color="#12283A" roughness={0.1} metalness={0.6} />
+      </mesh>
+      {[-0.5, 0.5].map(x => (
+        <mesh key={x} position={[x, 0, -0.36]} castShadow>
+          <boxGeometry args={[0.26, 0.012, 0.62]} />
+          <meshStandardMaterial color="#F1F4F7" roughness={0.6} />
+        </mesh>
+      ))}
+      {/* Panel wings: each pair shares a mast fixed to the truss */}
+      {[-1.55, -1.08, 1.08, 1.55].map(x => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.016, 0.016, 2.5, 8]} /><meshStandardMaterial color="#D3D8DE" roughness={0.4} metalness={0.5} /></mesh>
+          {[-0.7, 0.7].map(z => (
+            <mesh key={z} position={[0, 0, z]} rotation={[0.0, Math.PI / 2, 0]} castShadow>
+              <boxGeometry args={[1.08, 0.014, 0.38]} />
+              <meshStandardMaterial map={panel ?? undefined} color={panel ? "#FFFFFF" : "#3457B0"} roughness={0.35} metalness={0.1} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+};
+
+/** Outer-space props. Nothing here bobs: bodies in space only turn, drift or orbit. */
 export const SpaceProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, tSec }) => {
   const c = prop.color;
-  const seed = prop.x * 1.9 + prop.z * 2.1 + (prop.y ?? 0) * 1.3;
-  const driftY = Math.sin(tSec * 1.1 + seed) * 0.1;
+  const seed = (prop.x * 1.9 + prop.z * 2.1 + (prop.y ?? 0) * 1.3) * 0.15;
 
-  const planetStyle: PlanetStyle = prop.planetStyle ?? (prop.hasRing ? "ringed" : "earth");
-  const planetTex = useMemo(
-    () => (prop.type === "planet" ? getPlanetTexture(planetStyle, c) : null),
-    [prop.type, planetStyle, c],
-  );
-  const earthCloudsTex = useMemo(
-    () => (prop.type === "planet" && planetStyle === "earth" ? getEarthCloudsTexture() : null),
-    [prop.type, planetStyle],
-  );
-  const ringTex = useMemo(
-    () => (prop.type === "planet" && (prop.hasRing ?? planetStyle === "ringed") ? getPlanetaryRingTexture() : null),
-    [prop.type, prop.hasRing, planetStyle],
-  );
-  const moonTex = useMemo(
-    () => (prop.type === "moon" ? getMoonSurfaceTexture(c ?? "#CBD5E1") : null),
-    [prop.type, c],
-  );
-  const sunTex = useMemo(
-    () => (prop.type === "sun" ? getSunSurfaceTexture(c ?? "#F59E0B") : null),
-    [prop.type, c],
-  );
-  const accretionTex = useMemo(
-    () => (prop.type === "black-hole" ? getAccretionDiskTexture(c ?? "#F97316") : null),
-    [prop.type, c],
-  );
-  const cometTailTex = useMemo(
-    () => (prop.type === "comet" ? getCometTailTexture(c ?? "#38BDF8") : null),
-    [prop.type, c],
-  );
-  const solarPanelTex = useMemo(
-    () => (prop.type === "space-station" ? getSolarPanelTexture() : null),
-    [prop.type],
-  );
-  const nebulaTexA = useMemo(
-    () =>
-      prop.type === "nebula-cloud" || prop.type === "sun" || prop.type === "black-hole" || prop.type === "comet" || prop.type === "spaceship"
-        ? getNebulaPuffTexture(
-            c ?? (prop.type === "sun" ? "#F59E0B" : prop.type === "black-hole" ? "#F97316" : prop.type === "comet" || prop.type === "spaceship" ? "#38BDF8" : "#A855F7"),
-          )
-        : null,
-    [prop.type, c],
-  );
-  const nebulaTexB = useMemo(
-    () => (prop.type === "nebula-cloud" ? getNebulaPuffTexture("#38BDF8") : null),
-    [prop.type],
-  );
-
-  if (prop.type === "planet") {
-    const showRing = prop.hasRing ?? planetStyle === "ringed";
-    const atmoCol =
-      planetStyle === "mars"
-        ? "#FB923C"
-        : planetStyle === "gas-giant" || planetStyle === "ringed"
-          ? "#FDE68A"
-          : planetStyle === "exoplanet"
-            ? (c ?? "#C084FC")
-            : "#38BDF8";
-    return (
-      <group position={[0, 1.45 + driftY * 0.6, 0]} rotation={[0.16, 0, -0.18]}>
-        {/* Realistic shaded planetary sphere (no cartoon black outline) */}
-        <mesh rotation={[0, tSec * 0.22 + seed, 0]} castShadow receiveShadow>
-          <sphereGeometry args={[0.92, 36, 26]} />
-          <meshStandardMaterial
-            color={planetTex ? "#FFFFFF" : (c ?? "#1D4ED8")}
-            map={planetTex ?? undefined}
-            roughness={planetStyle === "earth" ? 0.62 : planetStyle === "ice" ? 0.35 : 0.78}
-            metalness={0.04}
-          />
-        </mesh>
-        {/* Separate slightly faster rotating cloud sphere on Earth */}
-        {earthCloudsTex && (
-          <mesh rotation={[0, tSec * 0.29 + seed + 0.4, 0]}>
-            <sphereGeometry args={[0.938, 32, 22]} />
-            <meshStandardMaterial
-              map={earthCloudsTex}
-              transparent
-              opacity={0.78}
-              roughness={0.85}
-              depthWrite={false}
-            />
+  switch (prop.type) {
+    case "planet":
+      return <Planet prop={prop} tSec={tSec} seed={seed} />;
+    case "sun":
+      return (
+        <group position={[0, 1.6, 0]}>
+          <mesh rotation={[0, tSec * 0.04 + seed, 0]}>
+            <sphereGeometry args={[1.05, 64, 48]} />
+            <SunSurface map={getSunSurfaceTexture(c)} />
           </mesh>
-        )}
-        {/* Soft Rayleigh atmospheric rim halo (two subtle additive shells) */}
-        <mesh>
-          <sphereGeometry args={[0.975, 28, 20]} />
-          <meshBasicMaterial color={atmoCol} transparent opacity={0.18} side={THREE.BackSide} blending={THREE.AdditiveBlending} depthWrite={false} />
-        </mesh>
-        <mesh>
-          <sphereGeometry args={[1.03, 28, 20]} />
-          <meshBasicMaterial color={atmoCol} transparent opacity={0.08} side={THREE.BackSide} blending={THREE.AdditiveBlending} depthWrite={false} />
-        </mesh>
-        {/* Detailed Saturn-style multi-ringlet planetary ring with Cassini division */}
-        {showRing && (
-          <mesh rotation={[Math.PI * 0.42, 0.1, 0]}>
-            <planeGeometry args={[3.9, 3.9]} />
-            <meshBasicMaterial
-              map={ringTex ?? undefined}
-              color={ringTex ? "#FFFFFF" : "#E9D5A1"}
-              transparent
-              opacity={0.92}
-              side={THREE.DoubleSide}
-              depthWrite={false}
-            />
+          <Glow size={3.3} color="#FFD89A" opacity={0.75} />
+          <Glow size={5.2 + Math.sin(tSec * 0.8 + seed) * 0.08} color={c ?? "#FFA63D"} opacity={0.38} />
+          <pointLight position={[0, 0, 0.8]} intensity={2.2} distance={30} color="#FEF3C7" />
+        </group>
+      );
+    case "moon": {
+      const map = getMoonSurfaceTexture(c), height = getMoonSurfaceTexture(c, "height");
+      return (
+        <group position={[0, 1.45, 0]} rotation={[0.05, facing(0) + tSec * 0.03 + seed, 0]}>
+          <mesh castShadow receiveShadow>
+            <sphereGeometry args={[0.72, 64, 48]} />
+            <meshStandardMaterial map={map ?? undefined} color={map ? "#FFFFFF" : (c ?? "#BDB8AE")} bumpMap={height ?? undefined} bumpScale={2.2} roughness={1} metalness={0} envMapIntensity={0.15} />
           </mesh>
-        )}
-      </group>
-    );
-  }
-
-  if (prop.type === "sun") {
-    const pulse = 1 + Math.sin(tSec * 2.4 + seed) * 0.03;
-    const sunCol = c ?? "#F59E0B";
-    return (
-      <group position={[0, 1.6 + driftY * 0.4, 0]}>
-        <mesh rotation={[0, tSec * 0.14 + seed, 0]} scale={[pulse, pulse, pulse]}>
-          <sphereGeometry args={[1.05, 36, 26]} />
-          <meshBasicMaterial color={sunTex ? "#FFFFFF" : sunCol} map={sunTex ?? undefined} />
-        </mesh>
-        {/* Layered volumetric solar corona sprites (hot inner glow + warm atmospheric corona) */}
-        {nebulaTexA && (
-          <>
-            <sprite scale={[3.0 * pulse, 3.0 * pulse, 1]}>
-              <spriteMaterial map={nebulaTexA} color="#FEF9C3" transparent opacity={0.72} blending={THREE.AdditiveBlending} depthWrite={false} />
-            </sprite>
-            <sprite scale={[4.8 * pulse, 4.8 * pulse, 1]}>
-              <spriteMaterial map={nebulaTexA} color="#F59E0B" transparent opacity={0.42} blending={THREE.AdditiveBlending} depthWrite={false} />
-            </sprite>
-          </>
-        )}
-        <pointLight position={[0, 0, 0.8]} intensity={2.2} distance={30} color="#FEF3C7" />
-      </group>
-    );
-  }
-
-  if (prop.type === "moon") {
-    return (
-      <group position={[0, 1.45 + driftY * 0.7, 0]} rotation={[0.1, tSec * 0.16 + seed, 0.08]}>
-        <mesh castShadow receiveShadow>
-          <sphereGeometry args={[0.72, 32, 24]} />
-          <meshStandardMaterial
-            color={moonTex ? "#FFFFFF" : (c ?? "#CBD5E1")}
-            map={moonTex ?? undefined}
-            bumpMap={moonTex ?? undefined}
-            bumpScale={0.035}
-            roughness={0.92}
-            metalness={0.02}
-          />
-        </mesh>
-      </group>
-    );
-  }
-
-  if (prop.type === "black-hole") {
-    const diskCol = c ?? "#F97316";
-    const spin = tSec * 0.65 + seed;
-    return (
-      <group position={[0, 1.55 + driftY * 0.4, 0]} rotation={[0.24, 0, -0.18]}>
-        {/* Pitch-black event horizon shadow */}
-        <mesh>
-          <sphereGeometry args={[0.62, 32, 24]} />
-          <meshBasicMaterial color="#000000" />
-        </mesh>
-        {/* Razor-thin glowing gravitational photon ring */}
-        <mesh>
-          <torusGeometry args={[0.64, 0.018, 12, 48]} />
-          <meshBasicMaterial color="#FFFBEB" transparent opacity={0.92} />
-        </mesh>
-        {/* Gravitationally lensed upper/lower plasma halo behind the shadow */}
-        <mesh position={[0, 0, -0.06]} rotation={[0, 0, -spin * 0.4]}>
-          <planeGeometry args={[2.55, 2.55]} />
-          <meshBasicMaterial
-            map={accretionTex ?? undefined}
-            color="#FFFFFF"
-            transparent
-            opacity={0.78}
-            blending={THREE.AdditiveBlending}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-          />
-        </mesh>
-        {/* Spinning equatorial filamentary plasma accretion disk */}
-        <mesh rotation={[Math.PI * 0.46, 0, spin]}>
-          <planeGeometry args={[4.6, 4.6]} />
-          <meshBasicMaterial
-            map={accretionTex ?? undefined}
-            color="#FFFFFF"
-            transparent
-            opacity={0.95}
-            blending={THREE.AdditiveBlending}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-          />
-        </mesh>
-        {/* Soft additive ambient glow */}
-        {nebulaTexA && (
-          <sprite scale={[3.8, 3.8, 1]}>
-            <spriteMaterial map={nebulaTexA} color={diskCol} transparent opacity={0.32} blending={THREE.AdditiveBlending} depthWrite={false} />
-          </sprite>
-        )}
-      </group>
-    );
-  }
-
-  if (prop.type === "asteroid") {
-    const rockCol = c ?? "#78716C";
-    const geo = getCraggyAsteroidGeo();
-    return (
-      <group
-        position={[0, 1.4 + driftY, 0]}
-        rotation={[tSec * 0.32 + seed, tSec * 0.48 + seed, tSec * 0.2]}
-      >
-        <mesh geometry={geo} castShadow receiveShadow>
-          <meshStandardMaterial
-            color={rockCol}
-            map={moonTex ?? undefined}
-            roughness={0.94}
-            metalness={0.08}
-            flatShading
-          />
-        </mesh>
-        {/* Orbiting craggy debris fragments */}
-        {[
-          [0.95, 0.32, 0.24, 0.28],
-          [-0.88, -0.28, 0.36, 0.22],
-          [0.35, -0.7, -0.45, 0.18],
-        ].map(([ax, ay, az, sc], i) => (
-          <mesh key={i} geometry={geo} position={[ax!, ay!, az!]} scale={sc!} rotation={[tSec + i, i * 1.4, 0]}>
-            <meshStandardMaterial color="#8C857B" roughness={0.92} metalness={0.08} flatShading />
+        </group>
+      );
+    }
+    case "black-hole": {
+      const gas = c ?? "#FF8A2B";
+      return (
+        <group position={[0, 1.55, 0]} rotation={[0.2, 0, -0.16]}>
+          <mesh>
+            <sphereGeometry args={[0.6, 48, 32]} />
+            <meshBasicMaterial color="#000000" fog={false} />
           </mesh>
-        ))}
-      </group>
-    );
-  }
-
-  if (prop.type === "comet") {
-    const pulse = 1 + Math.sin(tSec * 4.5 + seed) * 0.06;
-    const geo = getCraggyAsteroidGeo();
-    return (
-      <group position={[0, 1.5 + driftY, 0]} rotation={[0, 0, -0.32]}>
-        {/* Icy craggy nucleus */}
-        <mesh geometry={geo} scale={0.44} rotation={[tSec * 0.6, tSec * 0.4, 0]}>
-          <meshStandardMaterial color="#E0F2FE" emissive="#7DD3FC" emissiveIntensity={0.45} roughness={0.6} />
-        </mesh>
-        {/* Glowing gaseous coma */}
-        {nebulaTexA && (
-          <sprite scale={[1.45 * pulse, 1.45 * pulse, 1]}>
-            <spriteMaterial map={nebulaTexA} color="#E0F2FE" transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} />
-          </sprite>
-        )}
-        {/* Feathered translucent ion + dust tail planes (crossed for 3D volume) */}
-        <mesh position={[1.45, 0, 0]}>
-          <planeGeometry args={[3.0, 0.95]} />
-          <meshBasicMaterial
-            map={cometTailTex ?? undefined}
-            transparent
-            opacity={0.88}
-            blending={THREE.AdditiveBlending}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-          />
-        </mesh>
-        <mesh position={[1.45, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[3.0, 0.95]} />
-          <meshBasicMaterial
-            map={cometTailTex ?? undefined}
-            transparent
-            opacity={0.65}
-            blending={THREE.AdditiveBlending}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-          />
-        </mesh>
-      </group>
-    );
-  }
-
-  if (prop.type === "nebula-cloud") {
-    const colA = c ?? "#A855F7";
-    const breathe = 1 + Math.sin(tSec * 0.7 + seed) * 0.04;
-    return (
-      <group position={[0, 1.6 + driftY * 0.4, 0]} scale={[breathe, breathe, 1]}>
-        {nebulaTexA && (
-          <>
-            <sprite position={[-0.8, 0.28, 0]} scale={[3.8, 2.8, 1]}>
-              <spriteMaterial map={nebulaTexA} color={colA} transparent opacity={0.46} blending={THREE.AdditiveBlending} depthWrite={false} />
-            </sprite>
-            <sprite position={[0.75, -0.22, -0.3]} scale={[3.4, 2.6, 1]}>
-              <spriteMaterial map={nebulaTexA} color="#EC4899" transparent opacity={0.38} blending={THREE.AdditiveBlending} depthWrite={false} />
-            </sprite>
-          </>
-        )}
-        {nebulaTexB && (
-          <sprite position={[0.1, 0.4, 0.2]} scale={[3.2, 2.4, 1]}>
-            <spriteMaterial map={nebulaTexB} color="#38BDF8" transparent opacity={0.36} blending={THREE.AdditiveBlending} depthWrite={false} />
-          </sprite>
-        )}
-        {/* Pinpoint newborn stars sparkling inside the nebula */}
-        {[[-0.45, 0.18, 0.3], [0.35, -0.1, 0.25], [0.05, 0.45, 0.15], [-0.15, -0.35, 0.2]].map(([sx, sy, sz], i) => {
-          const tw = 0.55 + 0.45 * Math.sin(tSec * 4 + i * 2.1 + seed);
-          return (
-            <mesh key={i} position={[sx!, sy!, sz!]}>
-              <sphereGeometry args={[0.032 * tw, 8, 8]} />
-              <meshBasicMaterial color="#FEF9C3" transparent opacity={tw} />
-            </mesh>
-          );
-        })}
-      </group>
-    );
-  }
-
-  if (prop.type === "spaceship") {
-    const hullCol = c ?? "#E2E8F0";
-    const bank = Math.sin(tSec * 1.4 + seed) * 0.1;
-    const plume = 0.85 + Math.sin(tSec * 18) * 0.16;
-    return (
-      <group position={[0, 1.45 + driftY, 0]} rotation={[0.08, 0, bank]}>
-        {/* Metallic-ceramic aerodynamic fuselage */}
-        <mesh rotation={[0, 0, -Math.PI / 2]} scale={[0.72, 1, 1.05]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.13, 0.36, 1.9, 24]} />
-          <meshStandardMaterial color={hullCol} roughness={0.32} metalness={0.52} />
-        </mesh>
-        {/* Thermal-shield dark underbelly spine */}
-        <mesh position={[-0.04, -0.16, 0]} rotation={[0, 0, -Math.PI / 2]} scale={[0.45, 1, 0.85]}>
-          <cylinderGeometry args={[0.12, 0.34, 1.82, 16]} />
-          <meshStandardMaterial color="#1E293B" roughness={0.55} metalness={0.35} />
-        </mesh>
-        {/* Nose cone */}
-        <mesh position={[1.2, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-          <coneGeometry args={[0.14, 0.54, 20]} />
-          <meshStandardMaterial color="#334155" roughness={0.28} metalness={0.62} />
-        </mesh>
-        {/* Specular tinted glass cockpit canopy */}
-        <mesh position={[0.44, 0.21, 0]} scale={[1.55, 0.68, 0.82]}>
-          <sphereGeometry args={[0.19, 18, 12]} />
-          <meshStandardMaterial color="#0C4A6E" emissive="#0284C7" emissiveIntensity={0.35} roughness={0.1} metalness={0.85} />
-        </mesh>
-        {/* Swept delta wings + twin engine nacelles */}
-        {[-1, 1].map(side => (
-          <group key={side}>
-            <mesh position={[-0.28, -0.04, side * 0.72]} rotation={[0, side * 0.38, 0]} castShadow>
-              <boxGeometry args={[0.88, 0.06, 1.08]} />
-              <meshStandardMaterial color="#94A3B8" roughness={0.36} metalness={0.55} />
-            </mesh>
-            <mesh position={[-0.58, -0.02, side * 0.88]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.11, 0.14, 0.64, 16]} />
-              <meshStandardMaterial color="#475569" roughness={0.3} metalness={0.72} />
-            </mesh>
-            {/* Glowing engine nozzle ring */}
-            <mesh position={[-0.91, -0.02, side * 0.88]} rotation={[0, Math.PI / 2, 0]}>
-              <ringGeometry args={[0.04, 0.1, 16]} />
-              <meshBasicMaterial color="#7DD3FC" side={THREE.DoubleSide} />
-            </mesh>
-          </group>
-        ))}
-        {/* Sleek dorsal fin */}
-        <mesh position={[-0.64, 0.34, 0]} rotation={[0, 0, 0.36]}>
-          <boxGeometry args={[0.52, 0.4, 0.05]} />
-          <meshStandardMaterial color="#DC2626" roughness={0.35} metalness={0.35} />
-        </mesh>
-        {/* Volumetric additive ion engine glows */}
-        {[-0.88, 0, 0.88].map((tz, i) => (
-          <group key={i} position={[-1.08 - (i === 1 ? 0.12 : 0), -0.02, tz]}>
-            <mesh rotation={[0, 0, Math.PI / 2]} scale={[1, plume, 1]}>
-              <coneGeometry args={[i === 1 ? 0.18 : 0.1, i === 1 ? 0.85 : 0.6, 14]} />
-              <meshBasicMaterial color="#38BDF8" transparent opacity={0.62} blending={THREE.AdditiveBlending} depthWrite={false} />
-            </mesh>
-            {nebulaTexA && (
-              <sprite position={[0.14, 0, 0]} scale={[i === 1 ? 0.85 : 0.55, i === 1 ? 0.85 : 0.55, 1]}>
-                <spriteMaterial map={nebulaTexA} color="#BAE6FD" transparent opacity={0.78} blending={THREE.AdditiveBlending} depthWrite={false} />
-              </sprite>
-            )}
-          </group>
-        ))}
-      </group>
-    );
-  }
-
-  if (prop.type === "space-station") {
-    const modCol = c ?? "#E2E8F0";
-    return (
-      <group position={[0, 1.55 + driftY * 0.6, 0]} rotation={[0.24, tSec * 0.18 + seed, 0.14]}>
-        {/* Metallic pressurized habitat modules */}
-        <mesh rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.21, 0.21, 1.7, 20]} />
-          <meshStandardMaterial color={modCol} roughness={0.36} metalness={0.55} />
-        </mesh>
-        {/* Foil insulation accent bands */}
-        {[-0.45, 0.45].map((mx, i) => (
-          <mesh key={i} position={[mx, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.225, 0.225, 0.16, 20]} />
-            <meshStandardMaterial color="#D97706" roughness={0.32} metalness={0.78} />
+          {/* Light from the far side of the disk, bent over and under the shadow */}
+          <AccretionGas inner={0.6} outer={1.12} color={gas} tSec={tSec} billboard gain={0.95} />
+          <AccretionGas inner={0.74} outer={2.2} color={gas} tSec={tSec} gain={1.25} />
+          <Glow size={4.2} color={gas} opacity={0.14} />
+        </group>
+      );
+    }
+    case "asteroid":
+      return (
+        <group position={[0, 1.4, 0]}>
+          <mesh geometry={rockGeometry(1)} rotation={[tSec * 0.12 + seed, tSec * 0.2 + seed, 0.3]} castShadow receiveShadow>
+            <meshStandardMaterial color={c ?? "#8A8178"} vertexColors roughness={1} metalness={0} envMapIntensity={0.2} />
           </mesh>
-        ))}
-        {/* Central docking hub + cupola glass */}
-        <mesh>
-          <sphereGeometry args={[0.29, 20, 16]} />
-          <meshStandardMaterial color="#CBD5E1" roughness={0.34} metalness={0.58} />
+          {/* Loose fragments drift alongside, each with its own tumble */}
+          {([[1.05, 0.42, 0.2, 0.16], [-0.98, -0.36, 0.3, 0.12], [0.6, -0.72, -0.4, 0.09]] as const).map(([x, y, z, s], i) => (
+            <mesh key={i} geometry={rockGeometry(2 + i)} position={[x + tSec * 0.015 * (i - 1), y, z]} scale={s} rotation={[tSec * (0.3 + i * 0.1) + i, tSec * 0.25 + i * 1.4, 0]} castShadow>
+              <meshStandardMaterial color={c ?? "#8A8178"} vertexColors roughness={1} metalness={0} envMapIntensity={0.2} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case "comet": {
+      const gas = getCometTailTexture("gas", c ?? "#5AA9FF"), dust = getCometTailTexture("dust", "#F2DFC0");
+      // `drop` lines the head of the curved tail (0.26 of its height above centre) up with the nucleus.
+      const tail = (map: THREE.Texture | null, size: [number, number], rot: V3, opacity: number, key: string, drop = 0) => (
+        <mesh key={key} position={[size[0] / 2 - 0.06, -size[1] * drop, 0]} rotation={rot}>
+          <planeGeometry args={size} />
+          <meshBasicMaterial map={map ?? undefined} transparent opacity={opacity} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} depthWrite={false} fog={false} />
         </mesh>
-        <mesh position={[0, 0, 0.27]}>
-          <sphereGeometry args={[0.13, 14, 10]} />
-          <meshStandardMaterial color="#0EA5E9" emissive="#38BDF8" emissiveIntensity={0.45} roughness={0.1} metalness={0.85} />
-        </mesh>
-        {/* Main truss backbone */}
-        <mesh>
-          <boxGeometry args={[0.1, 2.75, 0.1]} />
-          <meshStandardMaterial color="#94A3B8" roughness={0.42} metalness={0.65} />
-        </mesh>
-        {/* 4 Photovoltaic solar-array wings with detailed cell grid texture */}
-        {[
-          [-0.6, 0.96],
-          [0.6, 0.96],
-          [-0.6, -0.96],
-          [0.6, -0.96],
-        ].map(([sx, sy], i) => (
-          <mesh key={i} position={[sx!, sy!, 0]}>
-            <boxGeometry args={[0.96, 0.44, 0.025]} />
-            <meshStandardMaterial
-              color={solarPanelTex ? "#FFFFFF" : "#1D4ED8"}
-              map={solarPanelTex ?? undefined}
-              roughness={0.22}
-              metalness={0.68}
-            />
+      );
+      return (
+        <group position={[-0.7, 1.6, 0]} rotation={[0, 0, 0.12]}>
+          {/* The nucleus is dark, dirty ice; the light comes from the gas around it */}
+          <mesh geometry={rockGeometry(7)} scale={0.17} rotation={[tSec * 0.25, tSec * 0.18, 0]}>
+            <meshStandardMaterial color="#6B645C" vertexColors roughness={1} />
           </mesh>
-        ))}
-      </group>
-    );
+          <Glow size={1.25} color="#CFEFE4" opacity={0.85} />
+          <Glow size={2.1} color="#8FD6C8" opacity={0.28} />
+          <group rotation={[0, 0, 0.16]}>{[tail(gas, [3.4, 0.9], [0, 0, 0], 0.9, "a"), tail(gas, [3.4, 0.9], [Math.PI / 2, 0, 0], 0.5, "b")]}</group>
+          <group rotation={[0, 0, -0.02]}>{[tail(dust, [3.0, 1.9], [0, 0, 0], 0.8, "a", 0.26)]}</group>
+        </group>
+      );
+    }
+    case "nebula-cloud":
+      return <Nebula color={c ?? "#8A5BD6"} tSec={tSec} seed={seed} />;
+    case "spaceship":
+      return <Spaceship color={c ?? "#E6EAEE"} tSec={tSec} seed={seed} />;
+    case "space-station":
+      return <SpaceStation color={c ?? "#E3E6EA"} tSec={tSec} seed={seed} />;
+    default:
+      return null;
   }
-
-  return null;
 };

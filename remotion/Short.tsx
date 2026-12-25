@@ -6,13 +6,17 @@ import { Background } from "./Background";
 import { Captions, CaptionScrim, HeadlineScrim } from "./captions/Captions";
 import { FollowBadge } from "./FollowBadge";
 import { OnScreenLayer } from "./OnScreenLayer";
+import { showsInfographicCredit, templateDraws } from "./lib/templateGate";
+import { NumberTickerLayer } from "./components/NumberTicker";
 import { followLabel, resolveOutroStyle } from "./lib/outro";
 import { CharacterCast } from "./characters/CharacterCast";
 import { GeoMap } from "./maps/GeoMap";
+import { Globe3D } from "./maps/Globe3D";
 import { Scene3D } from "./three/Scene3D";
 import { TEMPLATES } from "./templates";
 import { castRegion } from "./templates/boxes";
 import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
+import { CrtOverlay, crtSyncTwitchPx } from "./fx/CrtOverlay";
 import { evaluateCamera } from "./lib/camera";
 import { cameraStyleOf } from "./lib/sceneCamera";
 import { isTalking, musicVolumeProps } from "./lib/motion";
@@ -47,16 +51,10 @@ const SceneView: React.FC<{
   const { width, height } = plan;
   const cinematic = (plan.presentation ?? "cinematic") === "cinematic";
   const bible = plan.styleBible ?? DEFAULT_STYLE_BIBLE;
-  // Captions-only: the closing scene keeps its card; no other template draws.
-  const showTemplate = Boolean(Template) && (!plan.captionsOnly || scene.role === "outro") && (
-    !cinematic
-    || scene.role === "outro"
-    || scene.role === "hook"
-    || scene.template === "data-chart"
-    || scene.template.startsWith("host_plus_")
-    || scene.template === "size_comparison"
-    || scene.template === "full_cutaway"
-  );
+  const isDedicatedCard = scene.role === "outro" || scene.role === "shoutout";
+  // Closing/shoutout cards and infographic templates always draw; in captions-only no other template does.
+  const gate = { template: scene.template, role: scene.role, captionsOnly: Boolean(plan.captionsOnly), cinematic, hideInfographics: Boolean(plan.hideInfographics) };
+  const showTemplate = Boolean(Template) && templateDraws(gate);
   // Avoid double-transforming 3D scenes with 2D CSS zoom/rotate on top of the Three.js camera.
   const cam = scene.camera && !scene.scene3d
     ? evaluateCamera(scene.camera, frame, scene.durationFrames, revealAt, bible.render_flags.motion_blur_whip)
@@ -92,6 +90,7 @@ const SceneView: React.FC<{
           height={height}
           talking={speakingNow}
           mouthShape={mouthShape}
+          photoHeadMeta={scene.photoHeadMeta}
           sceneId={scene.id}
           {...(enter?.kind === "camera_carry" && frame < enter.frames
             ? { carry: { role: "in" as const, progress: frame / enter.frames } }
@@ -106,7 +105,20 @@ const SceneView: React.FC<{
             bloomStrength: bible.render_flags.bloom_strength ?? 0.12,
             bloomThreshold: bible.render_flags.bloom_threshold ?? 0.97,
             practicalGlow: bible.render_flags.practical_glow ?? 0.3,
+            ambientOcclusion: bible.render_flags.ambient_occlusion ?? false,
+            aoIntensity: bible.render_flags.ao_intensity ?? 0.45,
           }}
+          renderStyle={{
+            shadingMode: bible.render_flags.shading_mode ?? DEFAULT_STYLE_BIBLE.render_flags.shading_mode,
+            inkOutlines: bible.render_flags.ink_outlines ?? DEFAULT_STYLE_BIBLE.render_flags.ink_outlines,
+            contactShadows: bible.render_flags.contact_shadows ?? DEFAULT_STYLE_BIBLE.render_flags.contact_shadows,
+            worldUvScale: bible.render_flags.world_uv_scale ?? DEFAULT_STYLE_BIBLE.render_flags.world_uv_scale,
+            cameraRelativeRim: bible.render_flags.camera_relative_rim ?? DEFAULT_STYLE_BIBLE.render_flags.camera_relative_rim,
+            glbHarmonize: bible.render_flags.glb_harmonize ?? DEFAULT_STYLE_BIBLE.render_flags.glb_harmonize,
+            architecturalTrim: bible.render_flags.architectural_trim ?? DEFAULT_STYLE_BIBLE.render_flags.architectural_trim,
+            surfaceWear: bible.render_flags.surface_wear ?? DEFAULT_STYLE_BIBLE.render_flags.surface_wear,
+          }}
+          modelCatalog={plan.modelCatalog}
           clothSway={(bible.acting ?? DEFAULT_STYLE_BIBLE.acting).cloth_sway}
           docRevealStyle={{
             ...(bible.document_reveal ?? DEFAULT_STYLE_BIBLE.document_reveal),
@@ -122,12 +134,60 @@ const SceneView: React.FC<{
           } : {})}
         />
       ) : scene.geoMap ? (
-        <GeoMap
-          sceneId={scene.id}
-          spec={scene.geoMap}
-          revealAt={revealAt}
-          durationFrames={scene.durationFrames}
-        />
+        <>
+          {(() => {
+            const MapRenderer = scene.geoMap.renderer === "globe3d" ? Globe3D : GeoMap;
+            return (
+              <MapRenderer
+                sceneId={scene.id}
+                spec={scene.geoMap}
+                timing={scene.geoMapTiming}
+                joinFrom={joined?.geoMap}
+                revealAt={revealAt}
+                durationFrames={scene.durationFrames}
+              />
+            );
+          })()}
+          {scene.geoMap.hostOverlay && scene.characters.length > 0 && (() => {
+            const ov = scene.geoMap.hostOverlay!;
+            const isWide = width > height;
+            const pipW = ov.size === "md" ? (isWide ? 320 : 280) : (isWide ? 240 : 210);
+            const pipH = ov.size === "md" ? (isWide ? 320 : 280) : (isWide ? 240 : 210);
+            const marginX = isWide ? 36 : 24;
+            const bottomY = Math.max(24, height - layout.captions.top + 18);
+            const leftX = ov.corner === "bottom-right" ? width - marginX - pipW : marginX;
+            const topY = Math.max(96, height - bottomY - pipH);
+            return (
+              <div
+                style={{
+                  position: "absolute",
+                  left: leftX,
+                  top: topY,
+                  width: pipW,
+                  height: pipH,
+                  borderRadius: 24,
+                  overflow: "hidden",
+                  background: "rgba(15, 22, 38, 0.86)",
+                  border: "4px solid #1D1D1F",
+                  boxShadow: "0 10px 28px rgba(0, 0, 0, 0.45)",
+                  pointerEvents: "none",
+                }}
+              >
+                <CharacterCast
+                  characters={[{ ...scene.characters[0]!, position: "center" }]}
+                  region={{ left: 0, top: 0, width: pipW, height: pipH }}
+                  orientation="landscape"
+                  frame={scene.startFrame + frame}
+                  sceneFrame={frame}
+                  revealAt={revealAt}
+                  mouthShape={mouthShape}
+                  headAccentBob={headAccentBob}
+                  frozen={scene.frozen}
+                />
+              </div>
+            );
+          })()}
+        </>
       ) : (
         <>
           <Background color={scene.bgColor} />
@@ -157,12 +217,15 @@ const SceneView: React.FC<{
         : undefined;
   const accentDur = enter ? enter.frames : transDur;
 
+  const crtActive = scene.crt ?? (bible.render_flags.crt_finish ?? false);
+  const crtTwitch = crtActive && !isOpeningScene ? crtSyncTwitchPx(frame) : 0;
+
   return (
     <AbsoluteFill>
       {/* Only the visual stage transforms during moving transitions; logo & captions stay rock-steady above it. */}
-      <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle }}>
+      <AbsoluteFill style={{ overflow: "hidden", ...stageTransitionStyle, ...(crtTwitch ? { transform: `${stageTransitionStyle?.transform ?? ""} translateX(${crtTwitch}px)`.trim() } : {}) }}>
         {camStyle ? <div style={camStyle}>{visualContent}</div> : visualContent}
-        {layout.scrim && !cinematic && !plan.captionsOnly && scene.role !== "outro" && (
+        {layout.scrim && !cinematic && !plan.captionsOnly && !isDedicatedCard && (
           <HeadlineScrim band={layout.headline} ink={bible.captions.stroke_color} opacity={scrimOpacity} />
         )}
         {showTemplate && Template && <Template scene={scene} plan={plan} />}
@@ -171,11 +234,12 @@ const SceneView: React.FC<{
             <FxOverlay key={`${fxName}-${idx}`} name={fxName} width={width} height={height} startFrame={revealAt + idx * 4} durationFrames={10} />
           )
         ))}
+        {crtActive && <CrtOverlay width={width} height={height} />}
       </AbsoluteFill>
       {scene.transition && !PURE_DISSOLVES.has(scene.transition) && !isOpeningScene && (
         <TransitionOverlay kind={scene.transition} width={width} height={height} durationFrames={accentDur} sceneId={scene.id} />
       )}
-      {plan.channelLogo && !plan.hideWatermark && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
+      {plan.channelLogo && !plan.hideWatermark && !isDedicatedCard && inOwnSpan(frame, scene.durationFrames) && (
         <Img
           src={staticFile(plan.channelLogo)}
           style={{
@@ -189,15 +253,21 @@ const SceneView: React.FC<{
           }}
         />
       )}
-      {scene.role !== "outro" && !plan.captionsOnly && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
-      {layout.scrim && scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
+      {!isDedicatedCard && !plan.captionsOnly && inOwnSpan(frame, scene.durationFrames) && <OnScreenLayer scene={scene} plan={plan} />}
+      {showsInfographicCredit(gate, scene.sourceCredit) && inOwnSpan(frame, scene.durationFrames) && (
+        <OnScreenLayer scene={{ ...scene, onScreen: [], cta: undefined }} plan={plan} />
+      )}
+      {!isDedicatedCard && inOwnSpan(frame, scene.durationFrames) && Boolean(scene.numberTickers?.length) && (
+        <NumberTickerLayer scene={scene} plan={plan} />
+      )}
+      {layout.scrim && !isDedicatedCard && inOwnSpan(frame, scene.durationFrames) && (
         <CaptionScrim
           band={layout.captions}
           ink={bible.captions.stroke_color}
           opacity={scrimOpacity}
         />
       )}
-      {scene.role !== "outro" && inOwnSpan(frame, scene.durationFrames) && (
+      {!isDedicatedCard && inOwnSpan(frame, scene.durationFrames) && (
         <Captions
           scene={scene}
           style={plan.style}

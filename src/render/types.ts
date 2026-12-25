@@ -1,13 +1,24 @@
 import type { PlannedCharacter } from "../script/carryOver.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
+import type { PhotoHeadVariant } from "../script/photoHeadVariants.js";
+import type { PlannedGeoMapTiming } from "../../remotion/lib/geoMap.js";
+import type { PlannedNumberTickerInput } from "../../remotion/lib/numberTicker.js";
+import type { InfographicTiming } from "../../remotion/lib/infographicTimeline.js";
+
+export type PlannedNumberTicker = PlannedNumberTickerInput;
+
+/** Natural size and chin/neck anchor ratio of one staged photo-head PNG. */
+export type PhotoHeadPhotoMeta = { width: number; height: number; anchorY: number };
+/** The main photo, plus each staged reaction variant. */
+export type PhotoHeadMeta = PhotoHeadPhotoMeta & { variants?: Partial<Record<PhotoHeadVariant, PhotoHeadPhotoMeta>> };
 
 export type WordTiming = { text: string; startMs: number; endMs: number };
 export type CaptionPage = { startMs: number; endMs: number; words: WordTiming[] };
 export type MouthShape = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "X";
 export type EmotionalMouthSet = "talk_neutral" | "talk_happy" | "talk_angry" | "talk_scared";
 
-export type Role = "hook" | "body" | "outro";
+export type Role = "hook" | "body" | "shoutout" | "outro";
 export type SfxName = "pop" | "whoosh" | "blip";
 export type StudioSfxName =
   | SfxName
@@ -59,6 +70,8 @@ export type ScenePlan = {
   frozen?: boolean;
   /** Optional offline real-world geographic map (Natural Earth GeoJSON + d3-geo camera fly-in). */
   geoMap?: GeoMapSpec;
+  /** Resolved scene-local start frames for geoMap `atWord` triggers (`null` = default timeline). */
+  geoMapTiming?: PlannedGeoMapTiming;
   /** Optional Three.js 3D environment + 2D articulated characters scene. */
   scene3d?: Scene3dSpec;
   /** Optional 2D human characters cast in this scene (rendered as 2D Three.js rigs inside scene3d or 2D cast). */
@@ -70,7 +83,9 @@ export type ScenePlan = {
   /** Plays on from the scene before as one unbroken camera shot: no cut, transition or whoosh. */
   continuesShot?: boolean;
   /** Optional FX overlays triggered on scene reveal. */
-  fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks")[];
+  fx?: ("smoke_puff" | "dust_cloud" | "speed_lines" | "impact_stars" | "bonk" | "sparkle" | "sweat" | "heart_pop" | "explosion" | "splash" | "smear_frame" | "impact_flash" | "lightning" | "sparks" | "comic_burst")[];
+  /** Optional opt-in retro CRT broadcast overlay for this scene (composited beneath captions). */
+  crt?: boolean;
   /** True if this scene is a mid-video re-hook beat. */
   rehook?: boolean;
   /** Scripted on-screen text (script.md `OnScreen:`), each with the scene-local frame it appears on. */
@@ -81,6 +96,12 @@ export type ScenePlan = {
   chapter?: string;
   /** "Source: Britannica" credit drawn on a data scene (already includes the label word). */
   sourceCredit?: string;
+  /** Optional NumberFlow-style rolling-digit numeric tickers resolved to scene-local frames. */
+  numberTickers?: PlannedNumberTicker[];
+  /** Infographic templates: resolved start frame of each element and the exit (scene-local). */
+  infographicTiming?: InfographicTiming;
+  /** Resolved natural dimensions and chin/neck anchor ratio for characters with `appearance.photoHead`, keyed by character id. */
+  photoHeadMeta?: Record<string, PhotoHeadMeta>;
 };
 
 export type PlanStyle = {
@@ -114,6 +135,8 @@ export type RenderPlan = {
   presentation?: "cinematic" | "infographic";
   /** Loaded style_bible.yaml tokens so Remotion reads data instead of hardcoding. */
   styleBible?: StyleBible;
+  /** Per-model sizing metadata from assets/models/catalog.json for GLB props referenced in this video. */
+  modelCatalog?: Record<string, { targetHeightM: number; footprint?: [number, number] }>;
   scenes: ScenePlan[];
   sfx: { name: StudioSfxName; frame: number; pitchRatio?: number }[];
   music: { src: string; volume: number } | null;
@@ -129,6 +152,8 @@ export type RenderPlan = {
   hideWatermark?: boolean;
   /** Overlays "captions-only": no title card, on-screen items or source line; only captions (and the watermark) over the picture. */
   captionsOnly?: boolean;
+  /** Per-video override: when true, infographic templates are suppressed so only the 3D scene and captions render. */
+  hideInfographics?: boolean;
   /** Per-video override: omit the channel logo and fallback channel name in the outro scene. */
   hideOutroLogo?: boolean;
   /** Channel display name from the channel's channel.json for outro branding. */

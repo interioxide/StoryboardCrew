@@ -11,7 +11,7 @@ test("loads channels/wizzy-en/style_bible.yaml as single source of truth", () =>
   expect(b.camera).toMatchObject({ max_shakes_or_whips_per_10s: 1, emphasis_punch: true, push_speed_pct_per_s: [8, 20], eye_level_height: 1.7, fov_widen_deg: 8, max_move_kinds_per_video: 6 });
   expect(b.pacing).toMatchObject({ shot_avg_s: [2.5, 3.5], shot_max_s: 13, max_soft_transitions: 2 });
   expect(b.safe_zones).toEqual({ bottom: 0.2, right: 0.12, top: 0.08 });
-  expect(b.captions.font).toBe("Montserrat Black");
+  expect(b.captions.font).toBe("Poppins Black");
   expect(b.captions.max_words_on_screen).toBe(5);
   expect(b.captions.position_y_pct).toBeCloseTo(0.62, 2);
   expect(b.audio.integrated_lufs).toBe(-14);
@@ -52,4 +52,36 @@ test("an older style bible with timing_frames_at_24fps still loads, as 24 fps ti
   expect(b.canvas.fps).toBe(24);
   expect(b.timing_frames.transition_max).toBe(10);
   expect(framesAtFps(b.timing_frames.transition_max, 30, b.canvas.fps)).toBe(13);
+});
+
+test("3D diorama render_flags default cleanly when omitted and reject invalid enum values", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sb-3d-"));
+  const raw = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
+  const { shading_mode: _s, ink_outlines: _i, contact_shadows: _c, ...legacyFlags } = raw.render_flags;
+
+  const omittedPath = join(dir, "omitted.yaml");
+  writeFileSync(omittedPath, JSON.stringify({ ...raw, render_flags: legacyFlags }));
+  const loaded = loadStyleBible(omittedPath, true);
+  expect(loaded.render_flags.shading_mode).toBe("pbr");
+  expect(loaded.render_flags.ink_outlines).toBe("subtle");
+  expect(loaded.render_flags.contact_shadows).toBe(true);
+
+  const badShadingPath = join(dir, "bad-shading.yaml");
+  writeFileSync(badShadingPath, JSON.stringify({ ...raw, render_flags: { ...raw.render_flags, shading_mode: "raytraced" } }));
+  expect(() => loadStyleBible(badShadingPath, true)).toThrow(/shading_mode/i);
+
+  const badOutlinesPath = join(dir, "bad-outlines.yaml");
+  writeFileSync(badOutlinesPath, JSON.stringify({ ...raw, render_flags: { ...raw.render_flags, ink_outlines: "heavy" } }));
+  expect(() => loadStyleBible(badOutlinesPath, true)).toThrow(/ink_outlines/i);
+});
+
+test("infographics section is required and read from the channel style bible", () => {
+  const b = loadStyleBible("channels/wizzy-en/style_bible.yaml", true);
+  expect(b.infographics.series_palette.length).toBeGreaterThanOrEqual(3);
+  expect(b.infographics.depth).toBeGreaterThanOrEqual(0);
+  const dir = mkdtempSync(join(tmpdir(), "sb-"));
+  const p = join(dir, "no-infographics.yaml");
+  const { infographics: _omit, ...rest } = b;
+  writeFileSync(p, JSON.stringify(rest));
+  expect(() => loadStyleBible(p, true)).toThrow(/infographics/);
 });

@@ -26,7 +26,7 @@ Available tags (18 presets):
 | `[riser]` | Fires a tension riser SFX leading into a twist |
 | `[record_scratch]` | Fires a comic record-scratch interruption |
 | `[reveal]` | Fires the signature `fact_ding` sonic brand & marks a music cut/switch |
-| `[silence]` | Marks an intentional silent drop beat for punchline contrast |
+| `[silence]` | Marks an intentional silent drop beat for punchline contrast (a note only: it mutes nothing; use `"sfx": false` on the scene for that) |
 | `[pause]` | Exempts the scene from automatic internal silence trimming (`max_silence_gap_s`) |
 | `[ambience:<name>]` | Requests a licensed ambient bed (e.g. `[ambience:market]`, `[ambience:ocean]`) |
 
@@ -37,9 +37,14 @@ Available tags (18 presets):
 - **9:16 Vertical (default):** omit `Format:` in `brief.md` (`"format": "short-9x16"` in `script.json`), hook measured `1.0–3.0 s`.
 - **16:9 Landscape:** `Format: 16:9` in `brief.md` (`"format": "landscape-16x9"` in `script.json`), hook up to `5.0 s` (from style bible `formats.landscape-16x9.hook_max_seconds`), `targetDurationSeconds` required, and always ends with `## Outro`.
 - **Long-form (either format):** `Duration:` at or above the style bible's `pacing.long_form_from_s` (default `120s`). The body is split into chapters of `pacing.rehook_every_s` (default 45–60 s); the beat that opens a chapter carries a `Chapter: <title>` line (not spoken, like `Sources:`) and opens with a re-hook. `npm run validate` prints `warn long-form:` when chapters are missing or one runs too long.
-- **Overlays:** set per video with `Overlays: captions-only|full` in `brief.md` (`"overlays"` in `script.json`); channels have no setting. The default, `captions-only`, draws only the captions (plus the top-right channel watermark) over the picture: no title card, on-screen items or source line. `"hideWatermark": true` drops the watermark too.
+- **Overlays:** set per video with `Overlays: captions-only|full` in `brief.md` (`"overlays"` in `script.json`); channels have no setting. The default, `captions-only`, draws only the captions (plus the top-right channel watermark) and the infographic cards over the picture: no title card, bullets or on-screen items (see Cinematic infographics below). `"hideWatermark": true` drops the watermark too.
 - **Logos:** `channel.json` `hideWatermark` and `hideOutroLogo` (both default `false`) set whether a channel's videos omit the top-right watermark and the outro-card logo; a `script.json` `"hideWatermark"` / `"hideOutroLogo"` overrides the channel for one video.
+- **Pronunciation overrides:** optional top-level `"pronunciation": { "Baste": "Bas-te" }` in `script.json` overrides TTS pronunciation for that video only (merged over `channels/<id>/pronunciation.yaml`) while keeping captions and `script.md` spelled as written.
 - **Ending:** optional `Ending: payoff` in `brief.md` (`"ending": "payoff"` in `script.json`; channel default `channel.json` `ending`, `"outro"`) ends a 9:16 video on its last payoff shot: no `## Outro`, no outro scene, no follow badge. 16:9 always ends on an outro.
+- **Calm outro:** `"calm": true` in the outro scene's `templateProps` (`call-to-action`) drops the rays, sparkles and drifting motes for sober stories. Leave it out for the normal card.
+- **Shoutout (manual via prompt only):** omitted by default and never auto-added. When explicitly requested with profile screenshot image(s) saved in `videos/<channel>/<slug>/`, add `## Shoutout` in `script.md` (spoken narration, no `Sources:` line) and a `role: "shoutout"`, `template: "shoutout"` scene in `script.json` with `templateProps: { image: "profile.png" }` or `templateProps: { images: ["p1.png", "p2.png"], title?: "Shoutout!" }`. It renders over the outro's dark spotlight + festive VFX backdrop with no logo, no Follow button, and no captions, cycling multiple screenshots sequentially across the scene.
+- **3D Jump Altitude, Attached/Hollow Set Pieces & Tracking Cameras:** `characters[].choreography[]` accepts optional `y` (`-4..30`) for smooth takeoff-crouch + parabolic airborne leaps with automatic takeoff/landing dust clouds; `scene3d.setPieces[]` accepts `attachTo` (character id/role to ride with crouch compression & flight bank) and `hollow: true` (non-ejecting furnaces/cages/bars); `scene3d.camera` / `shots[].camera` supports `"front-follow"` (hero front-facing flight/run tracking) and `"orbit-follow"` (smooth mid-flight orbital tracking); `characters[].action` includes `"eat_fruit"` (with animated bite mark & falling food residue).
+- **Going out of sight:** `characters[].hideAtPct` (0..1) removes a character who has gone down a chimney, into a hole or through a doorway. They shrink toward their feet for 0.3 s before it, so end their choreography at the opening just before that point. Moving a character behind the object is not enough: they still show around it. A character's own `y` is added to the choreography `y`, so set the height in one place only.
 - **Structure:** optional `Structure: explainer | top-n | versus | mystery | then-vs-now` in `brief.md` (`npm run new-video -- --structure <name>`) picks the scriptwriter's beat template.
 
 ```text
@@ -60,7 +65,9 @@ Like `Sources:` and `Chapter:`, these lines are left out of the narration, its t
   - `score` — a `versus` tally or verdict line (≤ 8 words)
 - `Cta: comment` in a beat — a built-in comment call to action (long-form; set up in `channel.json` `cta`). CTA beats need no `Sources:`. (`Cta: subscribe` is not supported; follow/subscribe belongs in `## Outro`.)
 
-In `script.json`, the scene that speaks a `Cta: comment` beat carries `"cta": "comment"` (draws the comment card), the scene that opens a chapter carries `"chapter"` (becomes a `0:00`-style timestamp in `upload.txt` when YouTube would accept the list: ≥ 3 stamps, each chapter ≥ 10 s), and `OnScreen:` lines become `"onScreen": [{ "kind", "text", "atWord" }]`. Scenes that show data get an automatic `Source: <publisher>` credit from their `sources`; `"sourceCredit": "World Bank, 2024"` overrides it and `""` hides it (on/off and the label word live in `channel.json` `sourceCredit`).
+In `script.json`, the scene that speaks a `Cta: comment` beat carries `"cta": "comment"` (draws the comment card), the scene that opens a chapter carries `"chapter"` (becomes a `0:00`-style timestamp in `upload.txt` when YouTube would accept the list: ≥ 3 stamps, each chapter ≥ 10 s), and `OnScreen:` lines become `"onScreen": [{ "kind", "text", "atWord" }]`. Always store **full article URLs** in `research.md` and `script.md` `Sources:` lines (never bare homepage domains); video/upload source credits stay **homepage-only** — on-screen `Source: <publisher>` badges use the publisher/domain (`src/render/sources.ts`), and `metadata.description`'s `Sources:` list uses unique homepage-only origins (e.g. `https://www.bworldonline.com/`). `"sourceCredit": "World Bank, 2024"` overrides the on-screen credit and `""` hides it (on/off and the label word live in `channel.json` `sourceCredit`).
+
+- **Rolling numeric tickers (`scene.numberTickers`):** up to 4 NumberFlow-style rolling-digit callouts per scene (`{ from?: 0, value, decimals?, prefix?, suffix?, label?, atWord?, durationS?: 0.9, holdS?, position?: "upper-center" | "top-left" | "above-captions", color?, sfx?: true }`). Renders in both `full` and `captions-only` overlay modes; same-position tickers in one scene automatically hand off when the next one starts.
 
 ```text
 ## Hook
@@ -79,7 +86,7 @@ Always write years, currency amounts, counts, percentages, and measurements as *
 - Money: `$700`, `$1,500`, `$5 million`, `$1.5B`
 - Measurements & counts: `30 tons`, `18,000`, `50,000 miles`, `20%`, `3nm`, `60mph`
 
-The TTS pipeline (`expandNumbersForTts` in `src/render/numbers.ts`) automatically expands numeric tokens into natural spoken English for Kokoro while preserving the digits in captions and `script.md`.
+The TTS pipeline (`expandNumbersForTts` in `src/render/numbers.ts`) automatically expands numeric tokens into natural spoken English for Kokoro while preserving the digits in captions and `script.md`. Tagalog ages are the exception: `14 anyos` is said "katorse anyos" (the caption still shows `14 anyos`).
 
 ## Full Example
 ```text
@@ -109,6 +116,58 @@ Each item in a character's `reactions` needs exactly one of `atPct` (0..1 of the
 
 `"explode": { "atPct": 0.4, "spread": 1, "holdS": 1.5 }` on a set piece makes its parts fly apart from the piece's centre at `atPct` of the scene (0.5 s), hold for `holdS` seconds, and fly back together (0.5 s). Build the object from its real parts (up to 12) and frame it with `macro-prop-orbit` + `focusSetPiece`.
 Use `"atWord": 6` instead of `atPct` to land it on a spoken word.
+
+### Holding in both hands (`characters[].holding`)
+
+`"holding": { "kind": "gold" }` puts something in front of the character with both hands on it: `gold` (open casket), `frankincense` (lidded censer), `myrrh` (flask) or `gift-box`; `color` is optional. The arms stay on it whatever the action, so use head and face reactions. Never fake a held item with a floating set piece.
+
+To hand it over, add `"passTo": "<character id>"` (with `passAtPct`, default 0.35, and `passDurationPct`, default 0.45): the giver reaches out, the receiver takes it and keeps it. Stand the two about 1.0–1.2 apart at nearly the same `z`, facing each other.
+
+### Coca-Cola bottle (`appearance.weaponOrProp`)
+
+`{ "style": "cola-bottle", "scale": 1.4 }` puts a glass bottle with the real Coca-Cola wordmark in the character's hand. The wordmark is a trademark (see `assets/LICENSES.csv`): use it only where the story is about the brand.
+
+### Illustrated objects (`setPieces[].object`)
+
+A set piece can name a ready-drawn object instead of listing `parts`:
+
+```json
+{ "name": "rice_sack", "pos": [1.2, 0, -0.5], "object": { "name": "sack" } }
+```
+
+Names: `chair`, `table`, `bed`, `shelf`, `lamp`, `pot`, `book`, `rug` (household); `stone-house`, `market-stall`, `wall`, `door`, `window`, `stairs`, `column`, `lantern-post` (buildings and street); `clay-jar`, `sack`, `crate`, `basket`, `barrel`, `pouch`, `coins`, `bread` (food, goods, containers); `lantern`, `hammer`, `shovel`, `sword`, `shield`, `drum`, `bell`, `candle-stand`, `scroll` (tools and special items). Optional: `size` `[width, height, depth]`, `color`, `secondaryColor` (bands, tie, roof or awning stripe), `seed` (small differences between copies). An unknown name fails validation, which suggests the closest ones. The sword stands point down and the bell hangs in its own stand. A hand-built piece is never swapped for a library object because of its name.
+
+Hand-built parts are drawn by the same rules: parts whose `material` is matte, plastic, ceramic, wood, stone, rock, plaster, stucco, metal or fabric (or unset) get rounded edges, a surface pattern sized in metres, shading at the foot and joints, and an ink edge (`inkOutline: false` turns it off). Other materials and special shapes keep their own look.
+
+### Gravity (set pieces)
+
+At render, a set piece that floats is lowered onto what is under it (a piece or the floor), and one sunk into a tabletop or the floor is raised. Its contact shadow falls on whatever it rests on. `npm run validate` warns about each move and about a stack whose middle is not over its support.
+
+Left where authored: pieces that already touch something, ride a character (`attachTo`), animate, appear, vanish or explode, are tilted (`rotX`/`rotZ`), hang or fly by name (lamp, lantern, sign, flag, painting, screen, cloud, roof and the like), stand by a prop, dressing item or character, hang high indoors, or are in water, space or vehicle interiors. To keep any other piece in mid-air, set `"placement": "free"` on the piece or the scene.
+
+### Offline geographic maps (`geoMap`)
+
+A scene may set `geoMap` (instead of `scene3d`) to render an offline Natural Earth 50m/10m vector map with `from → to` camera fly-in, `pins`, `zones`, and `theme` (`"vice-twilight" | "editorial-parchment" | "satellite-dark" | "paper-atlas"`):
+- **Projection, 2.5D tilt, route-following & continuity:** Set `projection: "globe"` for a shaded 3D orthographic globe, or `pitch` (`0..45`) and `bearing` (`-45..45`) on `from`/`to` for 2.5D tilted Mercator flyovers. Optional `followRoute: "auto" | true | false` (default `"auto"`) smoothly rotates the globe or pans the map along the primary tracking line whenever pins/waypoints are too far apart to frame comfortably in one view. Set `continuesShot: true` on consecutive `geoMap` scenes with matching projection and theme to flow seamlessly from the previous scene's final camera pose.
+- **3D globe renderer (`renderer`):** `"svg"` (default) is the SVG map above. `"globe3d"` draws a lit WebGL paper-relief globe: raised land with side-lit relief and inked borders, sea in depth bands that deepen away from every coast, a hairline graticule that switches to finer steps as you zoom, and a log-scale globe-to-region dive from `from` to `to`, landing on `to`'s `pitch` and `bearing`. Close views (high `to.zoom`) bake extra 10m coastline detail for that region. Pins, routes, zones, factions, territories, labels, widgets and `atWord` timing work the same; anything on the far side of the globe is hidden. It is always a globe: `projection: "mercator"` with it fails validation, and a `continuesShot` scene must keep the previous scene's `renderer`. Fully offline; the first frame of a render tab takes a few seconds to bake its textures.
+- **`paper-atlas` theme:** ochre paper land, slate sea, gold / cyan / vermilion accents and cream labels. Made for `globe3d`, and also works on the SVG map; `globe3d` accepts every theme.
+- **High-res & physical layers:** Set `detail: "high"` for 10m coastlines, `showOceans: true` for italic ocean/sea labels, and `showRivers: true` for curated major world rivers.
+- **Multi-color factions (`factions`):** Up to 6 groups `{ countries, color, label?, spread?: "simultaneous" | "sequential", atWord? }` (takes precedence over legacy `highlightCountries`).
+- **Verified sub-national regions (`regions`):** Up to 8 regions `{ country, name, color, borderColor?, label?, atWord? }` resolved from offline Natural Earth 10m Admin-1 boundaries (`assets/maps/admin1-10m.json`) and macro-region aliases (`config/map-regions.json`, e.g., `Philippines`: `Mindanao`, `Visayas`, `Metro Manila`, `Balance Luzon`, `Luzon`, or any global state/province). Always prefer `regions` over guessed rectangular `territories` for real modern places.
+- **Custom territories (`territories`):** Up to 6 custom polygons `{ points: [[lon, lat], ...], color, borderColor?, label?, atWord? }` for historical empires or custom non-modern zones (≥3 distinct vertices; winding is auto-normalized).
+- **Multi-waypoint routes (`routes`):** Up to 6 routes `{ waypoints: [[lon, lat], ...], color?, label?, showDistance?, marker?: "arrow" | "ship" | "plane" | "army" | "train" | "dot", atWord? }` (legacy singular `route` remains supported).
+- **Editorial widgets & host PiP:** Set `widgets: { legend?, scaleBar?, yearTicker?: { from, to?, era? } }`, `pin.flag` (ISO-2 badge), and `hostOverlay: { corner: "bottom-left" | "bottom-right", size?: "sm" | "md" }` (mounts the scene's `characters[0]` in a framed lip-synced PiP card).
+- **Word sync & SFX:** Optional `atWord` on pins, zones, routes, factions, and territories resolves to exact scene-local frames in `src/render/plan.ts`. Automatic offline map SFX (fly-in glide, pin pops, route draw, zone ping) are scheduled unless `sfx: false`.
+
+### Cinematic infographics
+
+Infographic templates (`category: "infographic"` in `config/templates.json`: `data-chart`, `size_comparison`, `stat-pop`, `timeline`, `comparison-split`, `then-vs-now`, `myth_vs_fact`, `did-you-know`, `map-pin`, `ranking-race`, `gauge`, `process-flow`, `pictogram`) draw an animated card over the scene's 3D or map picture. Colors, springs, stagger and depth come from the style bible's `infographics` block.
+- **Always on:** infographic templates draw in every video, `captions-only` (the default) and `full`, in both presentations; there is no per-scene switch (an old `"infographic": true` is ignored). Other templates (`title-card`, `character-bullets`, `whiteboard-sketch`, `host_plus_*`, `full_cutaway`) follow the overlay mode as before, so a plain story beat with nothing to chart can use one of them and stay a clean 3D shot in `captions-only`. On-screen `Source: …` credits on data scenes follow the video's `SourceCredit: show` choice (`brief.md`; hidden by default); a data scene without `sources` needs `sourceCredit` (`validate` warns).
+- **Element timing (`atWord`):** each element can appear on a spoken word (0-based, scene-local): `stat-pop`, `gauge`, `pictogram`, `size_comparison` take `atWord` (pictogram also `highlightAtWord`); `timeline` events and `process-flow` steps take `atWord`; `data-chart` takes `labelAtWords[]` (one per label), `series[].atWord` and `highlight.atWord`; `ranking-race` takes `stepAtWords[]`; `comparison-split`, `then-vs-now` and `myth_vs_fact` take `leftAtWord` / `rightAtWord`. Without them, elements stagger in after the card. `validate` warns when an `atWord` is past the scene's last word.
+- **Charts (`data-chart`):** `chartType` is `bar`, `stacked-bar`, `line`, `area`, `pie` or `donut`; up to 6 `labels` and 3 `series` (`{ name, values, color?, atWord? }`); optional `unit` and `highlight: { index, note (≤24 chars), atWord? }` (a callout on one label).
+- **New templates:** `pictogram` (`{ label, total 2–100, count, icon?, highlightCount?, highlightIcon?, highlightLabel?, countLabel?, valueText? }`), `gauge` (`{ label, value, max? (100), style?: "ring" | "semicircle", unit?, prefix?, decimals?, bands? }`), `ranking-race` (`{ title, steps (2–6), items: [{ name, values (one per step), color?, icon? }] (3–8), unit? }`) and `process-flow` (`{ title?, steps: [{ label, icon? }] (2–6) }`).
+- **Icons:** `icon` names come from `config/infographic-icons.json` (bundled Phosphor icons, MIT), e.g. `person`, `people`, `coin`, `house`, `plant`, `drop`, `calendar`, `grain`. Unknown names fail validation. `validate` warns when a pictogram's icons would be smaller than `infographics.min_icon_px`.
+- **Preview:** the Remotion Studio compositions `InfographicGallery` (9:16) and `InfographicGalleryWide` (16:9) show every infographic template with sample data.
 
 ### Document reveal (`scene3d.docReveal`)
 
@@ -145,7 +204,19 @@ Zoom in on a document so the viewer can read it (reference Short `jpFJ8Z_F-qU`).
 
 In addition to standing actions, characters at desks, computers, tables, classrooms, courtrooms, or press benches should use seated acting poses: `sit_idle`, `sit_talk`, `sit_type`, `sit_write`, `sit_read`, `sit_shocked`, `sit_raise_hand`, `sit_cheer`, `sit_sleep`, `sleep_desk` (plus `seated_perch`, `seated_lounge`, `feet_on_desk`, `spin_chair`, `seated_slumped`), with a `chair`/`armchair`/`bench` dressing item behind them. Give the sitter the chair's `x` and a `z` 0.21 in front of its centre (chair z −0.36 → sitter z −0.15): validation warns when the seat would cover their legs, and about a sitting character with no chair, armchair, sofa, bed, bench, stool or throne under them.
 
-Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `ride_moto`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), and social/comedy beats (`toast_drink`, `thumbs_up`, `thumbs_down`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`, `big_laugh`). `big_laugh` is a full-body belly laugh with a 2.8 s cycle (head back holding the belly, then doubled over slapping a knee) and its own laughing face, for standing characters.
+Scenario actions also include diplomacy/conflict (`handshake`, `surrender`, `argue`, `shove`, `pat_shoulder`, `beckon`, `cover_ears`, `cover_eyes`), media/court/tech (`phone_call`, `scroll_phone`, `podium_speech`, `gavel_bang`, `megaphone_shout`, `take_photo`), science/espionage (`binoculars`, `telescope_look`, `eavesdrop`, `pour_flask`, `read_map`, `steal_grab`), travel/labor (`steer_wheel`, `ride_mount`, `ride_moto`, `march`, `dig_shovel`, `climb_ladder`, `swim_stroke`), rest (`sleeping` — horizontal bed/floor sleep with slow breathing, closed eyes, and floating `zzz` FX), body/hand gestures (`peace_sign`, `ok_sign`, `double_thumbs_up`, `finger_guns`, `stop_hand`, `chef_kiss`, `rock_on`, `air_quotes`, `hand_to_heart`, plus `nod`, `head_shake`, `shrug`, `thumbs_up`, `thumbs_down`), and social/comedy beats (`toast_drink`, `double_take`, `count_money`, `wipe_sweat`, `beg_plead`, `mic_drop`, `faint`, `big_laugh`). `big_laugh` is a full-body belly laugh with a 2.8 s cycle (head back holding the belly, then doubled over slapping a knee) and its own laughing face, for standing characters.
+
+You can also pass `gesture` on a character, `reactions[]` beat, or `groupReactions[]` (`"none"`, `"nod"`, `"head_shake"`, `"shrug"`, `"thumbs_up"`, `"thumbs_down"`, `"peace_sign"`, `"ok_sign"`, `"double_thumbs_up"`, `"finger_guns"`, `"stop_hand"`, `"chef_kiss"`, `"rock_on"`, `"air_quotes"`, `"hand_to_heart"`) to layer head, one-arm, or two-arm gestures on top of any standing, seated, or walking base `action` without breaking its posture.
+
+### Authored arm moves & hand reaches (`motionSegments`, `handTargets`, `inkPath`)
+
+Walking, sprinting and hopping legs are solved with 2-bone inverse kinematics: the lower foot stays planted on the floor, the other swings on a lifted arc, knees bend backward, and the stride eases in from standing and out to a stop (about 0.15 s). Nothing to set.
+
+- `motionSegments` (up to 8): `{ "arm": "right"|"left"|"both", "pose": "rest"|"reach"|"offer"|"receive"|"retract", "start", "end", "ease"?, "phaseStart"?, "phaseEnd"? }`. `start`/`end` are scene fractions with `end > start`. The arm eases from wherever it was to the key pose (each pose is for that arm, raised outward), holds between segments and after the last. `phaseStart`/`phaseEnd` (0..1) play only part of a move. Eases: `smooth` (default), `linear`, `inCubic`, `outCubic`, `inOutCubic`, `outBack`, `outElastic`.
+- `handTargets` (up to 6): `{ "arm", "atPct"|"atWord", "point": [x, y], "space"?: "partner"|"rig", "durationPct"?, "ease"? }`. `point` is the hand's position from that shoulder in rig units (the arm is 0.72 long), y up. `"partner"` (default) measures x toward the side the character acts toward; `"rig"` uses the character's own right (+). The hand eases on over 0.08 of the scene, holds `durationPct` (default 0.2), then eases back. `atWord` lands 4 frames before the word, like `reactions`.
+- Arms stay inside anatomical joint limits (a soft clamp), and an elbow never rides above the shoulder while the hand hangs below it.
+- `inkPath`: `{ "mode": "continuous", "sag"?: 0..0.25 }` draws each arm as one curved ink stroke that sags by `sag` (clamped to a quarter of the arm) instead of bending at the elbow; `{ "mode": "two-bone" }` keeps the elbow. Without it, open `reach`/`offer`/`receive` segments ease into a gentle curve automatically.
+- `npm run validate` plays these moves frame by frame and warns when a joint jumps more than half its bone length in one frame (a reaction's built-in cartoon pop may reach 0.6). Fix it with a longer segment or a gentler ease.
 
 ### Carrying a character into the next scene (`continues`)
 
@@ -164,13 +235,17 @@ Set `"continues": true` on a character whose `id` was also in the previous scene
 { "id": "s5", "characters": [{ "id": "thief", "role": "citizen", "continues": true }] }
 ```
 
+### Fading a character in (`emerge`)
+
+`"emerge": { "startPct": 0.3, "endPct": 0.6, "initialOpacity"?: 0.3 }` hides a character until `startPct`, then fades them in until `endPct`, for example a clone stepping out of someone's body.
+
 ### Story actions
 
 Full-body acting with its own legs, face and props. Each one eases in, loops without a seam, and eases out.
 
 | Use | Actions |
 |---|---|
-| Everyday emotion | `fan_self`, `shock_bill`, `empty_pockets`, `weep`, `hug`, `cradle_baby`, `point_laugh`, `trip_fall`, `crawl`, `interview_mic` |
+| Everyday emotion | `fan_self`, `shock_bill`, `empty_pockets`, `weep`, `hug`, `kneel_hug`, `cradle_baby`, `cradle_baby_guard`, `point_laugh`, `trip_fall`, `crawl`, `interview_mic` |
 | Filipino life | `mano_po`, `karaoke_sing`, `eat_kamayan`, `sign_of_cross`, `jeepney_hang` |
 | History and work | `plant_rice`, `carry_on_head`, `hammer_forge`, `push_cart`, `ring_bell` |
 | Crime and conflict | `handcuffed`, `dragged_away`, `punch`, `dodge`, `hide_under` |
@@ -178,6 +253,8 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 | Modern life | `selfie`, `livestream`, `check_watch`, `cast_vote` |
 | Seated | `sit_laugh`, `sit_eat`, `sit_weep` |
 
+- **Bicycle and motorcycle riders (`ride_moto`):** the rider sits in side view with one leg on each side of the bike. Attach the bike to the rider (`attachTo`) and give the set piece a `footrest` so the feet land on it: `"footrest": { "pos": [-0.02, 0.5] }` for fixed footpegs, or add `"crank": 0.1` for pedals that turn as the bike travels. The renderer draws the pegs or pedals, so don't build them as parts. Put the seat height in the character's `y` (about `0.3` for a saddle top near `1.18`) and leave `y` out of `choreography`, which would lift the bike off the road. Set the bike's `pos` z to 0. Keep the footrest about 0.3 in front of the hips. Validation warns when a ridden bike has no footrest, the legs can't reach it, or the bike is lifted.
+- A `hug` wraps around the other person's upper back, at a height that follows both builds, with one arm behind them. Don't give either hugger something to hold (`attachTo`) at the same moment, and hug back both ways so it reads as a hug.
 - `hug`, `mano_po`, `punch`, `interview_mic` and `dragged_away` need a second character within 4 units; the actor moves to the right distance by itself. A lone character gets a warning.
 - The other person reacts by themselves if they are only `standing`:
 
@@ -193,24 +270,63 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 
   Any action you script for them wins, and `"react": false` turns it off. You get a warning when no one can react.
 - A held `prop`, `weaponOrProp` or `offhand` replaces the action's own hand prop.
+- `cradle_baby_guard` holds a swaddled baby in one arm and guards with the other. It is the one action that keeps its baby when the character also holds a weapon. With `appearance.weaponOrProp` in the right hand (the default), the baby sits in the left arm. The right arm braces the spear or sword out in front at chest height, point angled toward the threat. With `appearance.weaponHand: "left"`, the baby is in the right arm and the left fist holds the weapon out to the side.
+- `appearance.weaponHand` (`"right"` by default, or `"left"`) says which hand holds `weaponOrProp`. A left-hand spear still leans clear of the face.
 - Actions with modern props (`selfie`, `karaoke_sing`, `check_watch` and so on) fail validation in scenes set before their era.
 
 **Dancing:** use `dance` (a smooth, flowing sway), with `stand` or slow `walk` choreography. Never use `shake_panic` or `hop`: they look like frantic shaking. Each dancer keeps their own rhythm.
 
-**Facing:** `facing: "front" | "left" | "right" | "back"` on a character, a reaction or a choreography waypoint. A walking character turns the way they move unless it is set. See `docs/CHARACTER_BIBLE.md`.
+**Facing:** `facing` (16-way, 22.5° steps: `front`, `front-front-right`, `front-right`, `right-front-right`, `right`, `right-back-right`, `back-right`, `back-back-right`, `back`, `back-back-left`, `back-left`, `left-back-left`, `left`, `left-front-left`, `front-left`, `front-front-left`) on a character, a reaction, or a choreography waypoint, plus optional `facingMode: "world" | "screen"` on a character (default `"world"`). In `"world"` mode, 3D scenes resolve character orientation continuously across all 360° relative to the active 3D camera (morphing head silhouettes, smooth limb depth, receding-feature scale-out, and camera-pitch face parallax); set `facingMode: "screen"` to lock facing to the 2D billboard plane. Optional `appearance.facialFeatures.noseShape` (`"straight" | "button" | "aquiline" | "broad"`) customizes the front/3/4 nose contour. A walking character automatically faces its 16-way `(dx, dz)` travel direction unless `facing` is set. See `docs/CHARACTER_BIBLE.md`.
 
-**Held instruments and masks:** hold instruments with `appearance.weaponOrProp` (`violin`, `drum`, `lute`, `guitar`, `flute`, `trumpet`, `tambourine`); validation rejects ones faked from `customAccents` ovals and strips. Wear a medical mask with `accessories: [{ "style": "face-mask" }]`.
+**Silhouettes:** set `appearance.silhouette: true` to draw a whole character as one flat ink shape, hiding face and clothing detail (for example a person with no confirmed portrait).
+
+**Photo-head cutouts (opt-in):** on documentary videos created with `--photo-heads` (`PhotoHeads: on` in `brief.md`), set `appearance.photoHead` to attach a cropped real-life face-and-hair PNG cutout to a real person's head bone: `{ "src": "heads/<id>.png", "scale"?: 0.5..1.8, "offsetX"?: -0.4..0.4, "offsetY"?: -0.4..0.4, "flipX"?: boolean, "outline"?: boolean, "anchorY"?: 0..0.5 }`. Remote URLs and non-PNG files are rejected by `npm run validate`; files under `assets/images/` require a license row in `assets/LICENSES.csv`. Keep `hairStyle` and `facialFeatures.skinTone` set so back views fall back cleanly. Reaction symbols (`exclamation`, `question_mark`, `lightbulb`, etc.) always render as the top overlay above both the photo head and headwear.
+
+**Santa hat:** `"style": "santa-hat"` is a floppy red velvet hat with a fur trim and pompom; `color` changes the velvet and `trimColor` the fur. Use it instead of building one from `customAccents`.
+
+**Throwing:** a character with `"action": "throw"` holds an object, winds up, lets go, and the object spins through the air and lands ahead of them, once every 1.6 s. Choose it with `"throwObject": { "kind": "stone" | "pouch" | "ball" | "coin" | "bottle" | "none", "color"?, "distance"? }` (a stone when unset). Don't also animate a set piece or projectile for the same throw.
+
+**Crown:** `appearance.headwear: { "style": "crown" }` is a jewelled gold crown with a velvet cap, drawn for front, side and back views. `color` changes the metal (gold when left out, not the outfit colour) and `crestColor` the velvet.
+
+**Tiara:** `"style": "tiara"` is a slim silver tiara with diamonds and a centre drop stone, worn over the full hairstyle; `color` changes the metal and `crestColor` the stone. It is not the pope's three-tiered crown: for that use `"hair": "papal_tiara"` (or `costume: "papal_vestments"`).
+
+**Photo-head reactions (`photoHead.variants`):** add other real photos of the same person and the head switches between them by itself, from the `expression` and `facing` you already write:
+
+```json
+"photoHead": {
+  "src": "heads/jane_doe.png",
+  "variants": {
+    "happy": { "src": "heads/jane_doe_happy.png" },
+    "shocked": { "src": "heads/jane_doe_shocked.png", "scale": 1.05, "offsetY": 0.02 },
+    "left": { "src": "heads/jane_doe_left.png" }
+  }
+}
+```
+
+- Names: `happy`, `serious`, `shocked`, `left`, `right` (the way the face points in the image). `src` is the neutral photo.
+- Each variant takes its own `scale`, `offsetX`, `offsetY`, `flipX` and `anchorY`; nothing is inherited from the main photo. `outline` is shared.
+- Expression comes first, then direction, then the main photo. Which expressions use which photo: `docs/CHARACTER_BIBLE.md`.
+- `npm run validate` checks every variant file like the main one. Repeat `variants` in each scene that shows the person.
+
+**Held instruments, masks, blindfolds, and tattoos:** hold instruments with `appearance.weaponOrProp` (`violin`, `drum`, `lute`, `guitar`, `flute`, `trumpet`, `tambourine`); validation rejects ones faked from `customAccents` ovals and strips. Wear a medical mask with `accessories: [{ "style": "face-mask" }]` and a full-width wrapped blindfold with `accessories: [{ "style": "blindfold" }]`. Use `appearance.tattoos` (`placement`: `"neck" | "left-arm" | "right-arm" | "both-arms" | "chest" | "face" | "back"`, `style`: `"blackwork" | "tribal" | "batok" | "sleeve" | "band" | "minimal"`) for skin tattoos (arm tattoos auto-hide under long sleeves).
 
 ### Worlds (`scene3d.enclosure`)
 
 | `type` | World | Goes with |
 |---|---|---|
 | `open` (default) | outdoors | any `ground` |
-| `room` | indoors; `MS`, `CU` or `ECU` only | `windows`: `none`, `stained-glass`, `tall`, `shuttered`, `arched`, `curtained`, `industrial` (early-modern on), `panoramic`, `blinds` (vintage on) |
+| `room` | indoors; `MS`, `CU` or `ECU` only | `windows`: `none`, `stained-glass`, `tall`, `shuttered`, `arched`, `curtained`, `industrial` (early-modern on), `panoramic`, `blinds` (vintage on), `lattice` (paper screens for historical East Asian rooms, where tall, panoramic, industrial and blinds windows fail validation) |
+| `prison` | a closed stone cell; `MS`, `CU` or `ECU` only | `ceiling`: `flat`, `vaulted` or `beamed`, never `none` |
 | `car-interior`, `aircraft-interior`, `cockpit`, `train-interior`, `bus-interior` | inside a vehicle; `CU` or `ECU` only | |
 | `space` | outer space | `ground.kind: "none"`, `weather: "space-dust"`; props `planet` (`planetStyle`, `hasRing`), `sun`, `moon`, `black-hole`, `asteroid`, `comet`, `nebula-cloud`, `spaceship`, `space-station` |
 | `underwater` | under the sea | `ground.kind: "seabed"`, `weather: "bubbles"`; props `jellyfish`, `octopus`, `sea-turtle`, `manta-ray`, `anglerfish`, `submarine`, `coral-reef`, `kelp-forest`, `shipwreck`, `hydrothermal-vent` |
 | `fluid`, `vessel` | inside the body (`vessel` is a tunnel: `radius`, `pulseRate`) | `ground.kind: "tissue"` or `"none"`, `weather: "micro-particles"`; props `red-blood-cell`, `white-blood-cell`, `virus`, `bacteria`, `dna-helix`, `neuron`, `cell`, `body-silhouette` (`highlightOrgan`), `organ-heart`, `organ-lungs`, `organ-brain`, `organ-digestive` |
+
+What the science worlds do on their own:
+
+- **Space:** stars are steady and planets, suns and black holes never bob. `planetStyle: "earth"` uses real coastlines and starts on Africa and Europe; the Moon shows its near side.
+- **`vessel`:** red blood cells stream away from the camera and surge with each heartbeat (`pulseRate`; `0` stops them), so add `red-blood-cell` props only for cells you want to feature.
+- **Organs:** drawn from the front, so the body's right side is on the viewer's left. A prop `color` tints the main organ and leaves vessels and neighbouring organs in their own colours.
 
 ### Callouts (`scene3d.callouts`)
 
@@ -226,17 +342,31 @@ Use the real shape instead of building it from boxes; validation rejects crude s
 | Drum | `drum` | `drum` |
 | Grain | `grain-stalk`, `grain-patch` (`grainStyle`: `wheat`, `rye`, `rice`, `ergot-rye`) | `grain-field` |
 | Crocodile | `crocodile` (`creatureState`: `alive`, `resting`, `dead`), `crocodile-skeleton` | `crocodile`, `crocodile-skeleton` |
-| Computer screen | `screen` (`screenMotif`: `generic`, `terminal`, `email`, `alert`, `code`; up to 6 `screenLines`; `screenAccent`) | |
+| Santa's sleigh and reindeer | none | `reindeer-sleigh` (`reindeer`: 0–8, default 8; `y` above 0.4 flies) |
+| TV / Computer screen | `screen` (`screenMotif`: `tv-news`, `tv-bw`, `chart`, `radar`, `cctv`, `medical`, `social`, `generic`, `terminal`, `email`, `alert`, `code`; `screenSubject`: `auto`, `anchor`, `firing-squad`, `courtroom`, `raid`, `crowd`, `protest`, `city`, `ship`, `rocket`, `factory`, `hospital`, `map`; up to 6 `screenLines`; `screenAccent`) | Also supported on `desk` props (`hasComputer: true`) and `tv` dressing |
 | Painting / Fresco | `painting` (`paintingMotif`: `medieval-trial`, `portrait`, `landscape`, `religious`, `battle`, `maritime`; `paintingStyle`: `fresco`, `oil`, `tapestry`, `icon`; optional `text` ribbon) | |
+| Official / Wax Seal | `seal` (`image` optional PNG file name in `assets/images/` logged in `assets/LICENSES.csv` to render a real transparent PD/CC0 logo in 3D; otherwise procedural `sealMotif`: `bsp`, `eagle`, `scales`, `globe`, `star-wreath`, `bank`, `crown`, `cross-keys`, `shield`, `sun-rays`, `torch`, `anchor`, `wax`; `text` top legend, `sealSubtitle` bottom legend, `sealAccent` ring color — PBR-lit embossed relief + 3D bezel) | |
+| Paper talisman | `talisman` (East Asian paper charm; `text`, `secondaryColor` for the border ink) | |
+| Starfruit | `starfruit` | |
 | Desk | | `desk` (`deskStyle`: `executive`, `modern-table`, `study`, `conference`; `hasComputer`, vintage on) |
+| Parametric lathe / hull / portal / organic | `lathe` (`lathePreset`: `vase`, `amphora`, `bottle`, `chalice`, `column`, `turned-leg`, `lamp-shade`, `bowl`, `barrel`, `plate`, `cup`, `jar`, `pot`, `flask`, `mortar`, `pestle`), `boat-hull` (`hullStyle`: `skiff`, `dugout`, `sampan`, `galleon`, `junk`, `cargo`, `warship`; optional `hollow`), `portal-doors` (`openAtPct`, `openDurationPct`, `openAngleDeg` hinged double leaves), or any part with `organicPreset` (`cushion`, `sack`, `boulder`, `foliage-clump`, `fruit-curved`, `food-mound`, `loaf`, `pastry`) | |
+| Foods, utensils & small objects | Bottom-grounded (`y = 0`) multi-part shapes: `food-banana-bunch`, `food-plate-meal`, `utensil-spoon`, `utensil-fork`, `utensil-knife`, `utensil-ladle`, `utensil-chopsticks`, `cookware-pot`, `tableware-mug`, `bottle-labeled`, `dropper-vial`, `mortar-pestle`, `woven-tray`; culinary PBR materials: `terracotta`, `ceramic-glazed`, `wicker`, `food-grain`, `food-baked`, `food-fruit`, `food-sauce`, `brushed-metal` | Optional `secondaryColor` tints accent parts (label, liquid, stem, entree) |
+
+A `shoe` part is a laced leather shoe in the part's `color`; with `material: "wood"` it is a carved clog. The longer of its width and depth is its length. Without `rotY`, a part wider than it is deep is shown side-on, toe to the right.
+
+**Surface finishes & lighting moods:** Every `setPieces` part accepts an optional `finish` (`"clean" | "worn" | "aged" | "wet"`). When omitted, surfaces dynamically derive their finish from the scene's `weather` (outdoor rain → `wet`) and `era` (`ancient`/`medieval` → `aged`, `early-modern`/`vintage` → `worn`, modulated by `render_flags.surface_wear`). `scene3d.lighting` and `lightingTo` support `"day"`, `"golden"`, `"night"`, `"dramatic"`, `"noir"`, `"overcast"`, `"candlelit"`, `"storm"`, `"clinical"`, and `"sunset"`, with optional `keyAzimuth` (`-180..180°`) and `keyElevation` (`5..85°`) overrides.
 
 **Dogs, pigs and other animals** (`scene3d.animals`) also take `earStyle`, `collarColor`, `snoutState` (`intact`, `injured`, `healed`), and the behaviours `leap` and `lie_rest`. Dedicated anatomical rigs render canines (`dog`, `wolf`) and pigs (`pig` — sculpted snout/nasal disc, forward-drooping ears, bristly dorsal ridge, cloven trotters, and expressive sclera/pupil eyes). At render time, ground animals automatically keep clear of both standing characters and solid ground `setPieces` (cradles, desks, carts, tables — excluding open cages/platforms/flat rugs). `npm run validate` also warns when an animal clips a vertical cage bar/post or solid `setPiece`, when a `9:16` `CU`/`ECU` on a `setPiece` crops a nearby ground animal off-screen, or when floor furniture floats above `y = 0`.
 
-### Physical set layout (`dressing`)
+### Physical set layout (`dressing`) & real-world habitat placement
 
 Set dressing is solid. Before rendering, a layout pass:
 - pushes overlapping floor furniture apart along the shortest direction (the smaller piece moves; a chair moves off a desk, not the desk off the chair), and out of set pieces and built-in props;
 - carries what rests on a moved piece (a mug, a lamp, a propped `sticky-note` on a desk, crate or counter) and sets it exactly on the surface's top;
+- grounds real-life-scale watercraft (`ship` 16.5–20u, `warship` 22u, `fishing-boat` 6.8u, `wooden-skiff` 3.8u) to the active water layout's waterline, elevates characters and deck props positioned within a vessel, `boat-hull`, sloped `boarding: "gangplank"` ramp, or island footprint onto `deckY` (tucking small-boat passengers inside the hollow cockpit), warns on flat square `box`/`rounded-box` boat/ship `setPieces`, and snaps indoor wall-mounted dressing flush against room walls.
+- supports `shot: "ESTAB"` and `frameScale: "auto" | "vessel" | "characters"` on `scene3d` / `shots[]` to frame monumental ships, trains, buses, and aircraft at cinematic bounding-sphere distance while keeping on-board character shots clear of hull walls and gunwales.
+
+`npm run validate` rejects physically impossible placements (ships with no water or on land, land vehicles/buildings/unsupported characters inside water, underwater/space objects in mismatched worlds, wall-mounted dressing with no room enclosure). Add `"placement": "free"` on `scene3d` or on an individual prop, dressing item, or animal when an intentionally surreal or metaphorical placement is desired.
 - moves a character standing or sitting on a moved piece with it.
 
 Rugs never collide, and wall items stay on walls. `npm run validate` prints each correction as `dressing <i> "<kind>" … renders at pos [x, y, z]`; copy those positions into the script so it matches the render.
@@ -248,6 +378,10 @@ Set `"continuesShot": true` on a scene to play it straight on from the one befor
 - Both scenes must be 3D and in the same place, and the scene can't set a `transition`; otherwise validation fails.
 - Validation warns about anything that would pop at the join: someone in only one scene, someone not marked `continues`, changed clothes, or different lighting, weather, era, props, furniture, animals or crowds. Copy those fields across unchanged.
 - The two scenes count as one shot for the shot-length limits.
+
+### Quiet scenes (`sfx: false`)
+
+Every scene gets automatic sounds: a whoosh or swish at the cut, swishes on camera moves, and a pop or blip as items appear. Set `"sfx": false` on a scene to leave them all out, including document, map and number-ticker sounds. Use it on sober beats such as a death, so only the voice (and the music, if any) plays. Sounds you ask for with a tag (`[sting]`, `[riser]`, `[record_scratch]`, `[reveal]`) still play, and the next scene keeps its own cut sound.
 
 ### Transitions
 
@@ -290,10 +424,19 @@ Camera `"object-dive"` plunges onto the object the narration is about. Name it w
 - The flight is one curved path: a gentle lift-off, a long accelerating plunge (light speed lines and motion blur only at its fastest), and a feathered landing in front of the object, sized to it, that keeps creeping in so it never freezes. The lens narrows on its own softer curve and the camera banks slightly into the arc.
 - Small tabletop objects (a mug, a phone, a coin) land from higher up, looking down over what stands in front of them; big ones (a chest, a ship) land lower and wider. `shot` tightens (`CU`, `ECU`) or widens (`WIDE`) the landing.
 - A cut may name its own object; otherwise it uses the scene's `focusSetPiece` / `focusDressing`. Validation warns when a dive has no object and errors on a `focusDressing` index that isn't a dressing item.
+- **Close-up on a placed prop (`focusProp`):** a `prop-ecu` or `object-dive` cut can frame an item from `props` by index, e.g. a phone held up to show its screen: `{ "atWord": 6, "camera": "prop-ecu", "shot": "ECU", "focusProp": 1, "smooth": true }`. The camera stands back far enough that the whole prop fills most of the frame's narrower side, so portrait Shorts never crop it. Validation errors on a `focusProp` index that isn't a prop.
 
-### One-take flight (`fly-between` + `flyTo`)
+### Automatic object zoom (`autoObjectZoom`)
 
-Camera `"fly-between"` with `"flyTo": [x, z]` (on `scene3d` or a shot) rises off the subject, arcs over the set and lands framing `flyTo`. Validation warns when `flyTo` is missing.
+When the narration names an object on the set, in English or Tagalog, the camera zooms in smoothly on it at that word. You don't set anything. It is skipped on the outro, in scenes that already have a cut or a `docReveal`, and when the opening camera is already on an object. Turn it off for a scene with `"autoObjectZoom": false` in `scene3d`.
+
+### Picture on a model's screen (`screenImage`)
+
+A `model` prop such as a phone can show your own picture: put it in `assets/images/` (and log it in `assets/LICENSES.csv`), then set `"screenImage": "<file name>"` on the prop. `rotX` and `rotZ` tilt a prop toward the camera, and `revealAtPct` (0–1) keeps it hidden until that point in the scene.
+
+### One-take flight (`fly-between` + `flyTo`) & cinema moves
+
+Camera `"fly-between"` with `"flyTo": [x, z]` (on `scene3d` or a shot) rises off the subject, arcs over the set and lands framing `flyTo`. Validation warns when `flyTo` is missing. Additional documentary cinema moves include `"rack-focus"` (holds a two-layer foreground/background frame while smoothly pulling DoF focus from primary to secondary subject), `"hero-reveal"` (glides up from low framing while pushing in onto the hero's face), and `"dolly-arc-settle"` (gentle 20° horizontal arc combined with a steady push-in and feathered settle), `"whip-push-in"` (rapid `easeOutBack` accordion push-in with automatic `swish` SFX), `"whip-pull-out"` (continuous accordion pull-back), and `"portal-push-through"` (pushes physically through a `portal-doors` threshold), and `"focus-shift"` with `"focusTo"` (character id/role, `"ally" | "enemy"`, or `[x, y, z]`) to sweep camera focus and DoF across wide scenes or battlefields. Set `scene3d.battlefield: { separation, axis }` (`12..60u`, `1u ≈ 1m`) with `faction: "ally" | "enemy"` on characters and crowds for realistic opposing-army standoff distance; props, set pieces, dressing, and VFX also accept full `±60u` XZ coordinates (up to `16` props and `14` VFX per scene), `crowd[].moveTo: [x, z]` advances or retreats 3D army formations smoothly across the field, and `vfx` supports `"dust-cloud"` (cavalry/infantry ground dust) and `"ember-haze"` (drifting battlefield embers and war smoke). Moving actions (`march`, `charge`, `cavalry_charge`, `running`, `run_panic`, `sneak`, `ride_mount`, etc.) automatically accelerate from Point A to Point B along their facing heading or to an explicit `moveTo: [x, z]` target. Optional scene-level `lightingWave` (`{ toMood, origin, atWord|atPct, durationSec }`) propagates a lighting mood and radial glow ring from a 3D origin; optional character `eyeGlance` (`{ direction, targetPos?, atWord|atPct, durationSec }`) adds targeted close-up pupil glances; `fx: ["comic_burst"]` adds a 12-ray starburst; `crt: true` (or `render_flags.crt_finish`) enables the opt-in retro CRT overlay below captions; and template `"whiteboard-sketch"` (`{ title?, items }`) renders single-pen stroke-by-stroke diagrams. Static scenes exceeding `alive_layer.max_static_s` without cuts, character motion, `lightingWave`, or `portal-doors` emit a non-blocking pacing warning. Actor-tracking moves automatically apply deterministic follow inertia and lead room, mid-scene swoops travel along curved Bézier arcs with subtle banking and DoF focus pulls, and single-character `MS`/`CU` shots add safe Rule-of-Thirds looking room.
 
 ### Group reactions (`groupReactions`)
 
@@ -305,6 +448,64 @@ Up to 4 `{ "atWord", "who": "extras"|"all", "action"?, "expression"?, "fx"?, "lo
 - VFX `"money-burst"`: banknotes fly up and flutter down.
 - `scene3d.slowmo`: `{ "atWord"|"atPct", "durationPct"?: 0.25, "rate"?: 0.3 }` slows the 3D world (characters, props, set pieces, animals, VFX, crowds), then ramps it back into step over 10 frames. Camera, voice and captions keep real time.
 
+### Projectiles (`scene3d.projectiles`)
+
+Arrow volleys and ordnance: `{ id?, kind: "arrow" | "bolt" | "bullet" | "cannonball" | "spear", from: [x, y, z], to: [x, y, z], arcHeight?, atWord? | atPct?, durationPct?, count? (1-24), spread?, color?, trailColor?, impactVfx?, landOn?, leadTarget? }`.
+
+- Arrows, bolts and spears (`impactVfx` `"stick"`, the default for them) fly tip-first and **plant in the ground** near `to`, nose down at their fall angle with the head buried, so none are left hanging in the air. Set `landOn: "aim"` only when the shot should stop at the exact `to` height (a wall, door, shield or post).
+- **Moving targets are led:** when `to` is on a crowd block with `moveTo`, or a character with `moveTo` or `choreography`, the volley lands where that target is at impact time, not where it stood when the scene began. Aim `to` at the enemy's starting position. `leadTarget: false` turns this off.
+- Archers with `draw_bow` / `loose_arrow` within 6 units of `from` aim and release in time with the volley (see `docs/CHARACTER_BIBLE.md`).
+
+To ride along with a shot, use camera `"follow-projectile"`. It follows the first projectile, or the one whose `id` is in `followProjectile`. A scene holds up to 16 projectiles or volleys.
+
+### Riders (`characters[].mount`)
+
+`"mount": { "species": "horse", "color"?, "secondaryColor"?, "tack"?: true, "saddleColor"?, "bardingColor"?, "scale"? }` seats a character on a 3D horse that moves with them. Use the actions `cavalry_charge` or `mounted_archery`. `bardingColor` adds horse armor.
+
+### Battles (`scene3d.battlefield`)
+
+`"battlefield": { "separation": 24, "axis": "x" }` keeps two armies 12–60 units apart (1 unit ≈ 1 m). Mark each character and crowd with `"faction": "ally"` or `"enemy"`.
+
+Unless the scene's `shot` is `CU` or `ECU`, validation fails when a `battlefield` scene lacks any of these:
+
+- at least one `ally` crowd and one `enemy` crowd
+- projectiles, or a character using `sword_swing` or `charge`
+- 3 or more `vfx`, including `smoke`, `ember-haze` or `dust-cloud`; scenes with water also need `splash`
+- fighting poses: no soldier or faction member in a relaxed action such as `standing`, `thinking` or `sit_talk`, and no crowd set to `watch` (the default), `sit`, `stroll` or `dance`
+- at sea, a crew on every open-deck warship near the camera
+
+Three cameras suit fleets and armies: `raking-bow` (low, from the front corner), `diagonal-sweep` (a high sweep across the field) and `deck-tracking` (along the length of a ship).
+
+### Ships
+
+| `props` type | What it is |
+|---|---|
+| `ship`, `warship`, `fishing-boat`, `wooden-skiff` | general vessels; `ship` and `warship` change with the scene's era |
+| `panokseon`, `turtle-ship` | Joseon Korean warships |
+| `atakebune` | Japanese Sengoku warship |
+
+`"boarding": "gangplank"` or `"ladder"` adds a way aboard a `ship` or `warship`, on the `boardingSide` you choose (`starboard` or `port`). Validation rejects ships built by hand from set pieces, foreground ships scaled below 0.35, and hulls that overlap without a gangplank.
+
 ### Crowds (`scene3d.crowd`)
 
-Up to 3 `{ "pos": [x, z], "rows"?: 3, "cols"?: 6, "spacing"?: 0.85, "colors"?, "rotY"?, "behavior"?, "cheerAtWord"? }` blocks of background people, scaled (`1.24×`) to match 2D character height (`~2.06u`) while preserving world-space `spacing`. `behavior` is `watch` (default), `cheer`, `dance`, `protest` or `march`; any crowd cheers from `cheerAtWord`.
+Up to 6 blocks of background people, drawn with the same 2D articulated characters as the cast:
+
+`{ "pos": [x, z], "rows"?, "cols"?, "spacing"?: 0.95, "y"?, "rotY"?, "colors"?, "behavior"?, "wardrobe"?, "faction"?, "moveTo"?, "cheerAtWord"? }`
+
+- **Size:** each block draws at most 18 people, however many `rows` × `cols` you ask for, to keep renders fast. Use more blocks for a bigger crowd.
+- **`behavior`:** `watch` (default), `cheer`, `dance`, `protest`, `march`, `sit`, `stroll`, `panic`, `battle` or `archery`.
+- **Movement:** `moveTo` (`[x, z]`) walks the block to a new place, and any crowd cheers from `cheerAtWord`.
+- **On a ship:** people stand on the deck by themselves. Validation fails if any of them would hang over the water.
+- **`wardrobe`** (all optional; left out, clothes follow the era). These values change the picture:
+
+  | Field | Values |
+  |---|---|
+  | `clothing` | `civilian`, `tunic`, `robe`, `uniform`, `suit`, `workwear`, or armor: `armor-lamellar`, `armor-plate` and `armor-roman` (all three are drawn as the same armor) |
+  | `headwear` | `auto`, `none`, `helmet-chinese`, `helmet-roman`, `helmet-medieval`, `helmet-modern` (the last three share one helmet), `conical-hat`, `cap`, `beret`, `headscarf` |
+  | `cape`, `capeColor` | `none`, `auto`, `short`, `long`, `commander-only` (one cape length is drawn) |
+  | `footwear` | `auto`, `shoes`, `boots` |
+  | `gear` | `auto`, `none`, `spear`, `bow`, `musket`, `sword` (drawn as a halberd) |
+  | `skinTones`, `hairColors` | 1–6 hex colors shared across the crowd; by default they match the cast |
+  | `trimColor` | hex color |
+
+**Accepted but not drawn yet:** the script format also allows `lookAt`, `props` (signs, flags, phones, umbrellas, torches), `wardrobe.shield`, `wardrobe.accessories`, and more `headwear` and `gear` values (such as `turban`, `hood`, `rifle`, `torch`). They pass validation but change nothing on screen. To show one of these, use a named character.

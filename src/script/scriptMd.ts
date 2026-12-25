@@ -23,6 +23,7 @@ export type ParsedScript = {
   /** Not spoken: 3–8 big words shown over the hook (`TitleCard:` line in ## Hook). */
   titleCard?: string;
   beats: Beat[];
+  shoutout?: string | null;
   outro: string | null;
   checks: Record<string, number>;
   narrationHash: string | null;
@@ -115,13 +116,14 @@ export function parseScriptMd(md: string): ParsedScript {
   if (!sec.has("beats")) throw new ScriptFormatError('missing "## Beats" section');
   const beats = parseBeats(sec.get("beats")!);
   if (beats.length === 0) throw new ScriptFormatError('"## Beats" has no "### b1" beats');
+  const shoutoutText = clean(sec.get("shoutout") ?? "");
   const outroText = clean(sec.get("outro") ?? "");
   const tc = titleCard !== undefined ? clean(titleCard) : "";
-  return { topic, status: statusRaw, hook, ...(tc ? { titleCard: tc } : {}), beats, outro: outroText || null, checks: parseChecks(sec.get("checks")), narrationHash: parseHash(sec.get("checks")) };
+  return { topic, status: statusRaw, hook, ...(tc ? { titleCard: tc } : {}), beats, shoutout: shoutoutText || null, outro: outroText || null, checks: parseChecks(sec.get("checks")), narrationHash: parseHash(sec.get("checks")) };
 }
 
 export function narrationParts(s: ParsedScript): string[] {
-  return [s.hook, ...s.beats.map(b => b.text), ...(s.outro ? [s.outro] : [])];
+  return [s.hook, ...s.beats.map(b => b.text), ...(s.shoutout ? [s.shoutout] : []), ...(s.outro ? [s.outro] : [])];
 }
 
 export function computeNarrationHash(s: ParsedScript): string {

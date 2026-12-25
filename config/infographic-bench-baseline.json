@@ -1,0 +1,21 @@
+{
+  "$comment": "ms per frame, pre-change templates, this machine (npm run bench:infographics)",
+  "msPerFrame": {
+    "1:data-chart": 93.74230555000001,
+    "2:data-chart": 83.99008888333331,
+    "3:data-chart": 83.43891179999997,
+    "4:data-chart": 86.29208541666667,
+    "5:pictogram": 84.92930555000008,
+    "6:size_comparison": 84.22113958333333,
+    "7:gauge": 79.81013680000008,
+    "8:ranking-race": 80.7026694499999,
+    "9:process-flow": 82.60906736666657,
+    "10:stat-pop": 82.6928041666666,
+    "11:timeline": 86.0143999999999,
+    "12:comparison-split": 85.39076458333342,
+    "13:then-vs-now": 86.86247778333345,
+    "14:myth_vs_fact": 87.08240348333348,
+    "15:did-you-know": 88.50658750000002,
+    "16:map-pin": 88.62267916666679
+  }
+}

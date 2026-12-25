@@ -32,8 +32,8 @@ test("new-video creates brief.md and prints the slug", () => {
   expect(code).toBe(0);
   expect(out).toEqual(["the-great-fire-of-london"]);
   // no --channel: the default channel's folder, recorded in brief.md
-  expect(readFileSync(join(root, "videos/wizzy-en/the-great-fire-of-london/brief.md"), "utf8"))
-    .toBe("# Brief\n\nTopic: The Great Fire of London\nChannel: wizzy-en\nDate: 2026-11-25\nNames: hide-all\n");
+  expect(readFileSync(join(root, "videos/kahit-ano-tl/the-great-fire-of-london/brief.md"), "utf8"))
+    .toBe("# Brief\n\nTopic: The Great Fire of London\nChannel: kahit-ano-tl\nDate: 2026-11-25\nNames: hide-all\n");
   main(["The Great Fire of London"], { root, today: "2026-11-25", log: s => out.push(s), err: () => {} });
   expect(out[1]).toBe("the-great-fire-of-london-2");
 });
@@ -83,13 +83,13 @@ test("new-video --format 16:9 records Format: 16:9; 9:16 and no flag record noth
   const root = mkdtempSync(join(tmpdir(), "nv-"));
   const d = (err: string[] = []) => ({ root, today: "2026-11-29", log: () => {}, err: (s: string) => err.push(s) });
   expect(main(["Wide", "--format", "16:9"], d())).toBe(0);
-  expect(readFileSync(join(root, "videos/wizzy-en/wide/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Wide\nChannel: wizzy-en\nFormat: 16:9\nDate: 2026-11-29\nNames: hide-all\n");
+  expect(readFileSync(join(root, "videos/kahit-ano-tl/wide/brief.md"), "utf8")).toBe("# Brief\n\nTopic: Wide\nChannel: kahit-ano-tl\nFormat: 16:9\nDate: 2026-11-29\nNames: hide-all\n");
   expect(main(["Wider", "--format=16:9"], d())).toBe(0);
-  expect(readFileSync(join(root, "videos/wizzy-en/wider/brief.md"), "utf8")).toContain("Format: 16:9\n");
+  expect(readFileSync(join(root, "videos/kahit-ano-tl/wider/brief.md"), "utf8")).toContain("Format: 16:9\n");
   expect(main(["Tall", "--format", "9:16"], d())).toBe(0);
-  expect(readFileSync(join(root, "videos/wizzy-en/tall/brief.md"), "utf8")).not.toContain("Format:");
+  expect(readFileSync(join(root, "videos/kahit-ano-tl/tall/brief.md"), "utf8")).not.toContain("Format:");
   expect(main(["Plain"], d())).toBe(0);
-  expect(readFileSync(join(root, "videos/wizzy-en/plain/brief.md"), "utf8")).not.toContain("Format:");
+  expect(readFileSync(join(root, "videos/kahit-ano-tl/plain/brief.md"), "utf8")).not.toContain("Format:");
   const err: string[] = [];
   expect(main(["Bad", "--format", "4:3"], d(err))).toBe(1);
   expect(err.join()).toContain("9:16|16:9");

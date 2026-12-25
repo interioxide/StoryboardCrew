@@ -1,7 +1,11 @@
 import React, { useContext, useMemo } from "react";
 import * as THREE from "three";
-import { HEAD_OUTLINES, outline, SIDE_FACE, SIDE_FACIAL_HAIR, SIDE_HATS, sideHair, sideTorso, type ProfileMode, type Pt } from "../lib/profileShapes";
-import { Flat2DPart, INK, OUTLINE_PAD, OUTLINE_Z, ShadingContext, type TorsoVariant } from "./CharacterAppearanceLayers";
+import { earPlacement, HEAD_OUTLINES, morphHeadOutline, outline, SIDE_FACE, SIDE_BEARD_LOCKS, SIDE_FACIAL_HAIR, SIDE_HATS, sideTorso, type ProfileMode, type Pt } from "../lib/profileShapes";
+import { lock } from "../lib/beardShapes";
+import { isSculptedStyle, sculptedHair, type HairPiece } from "../lib/hairShapes";
+import { garmentMaterialProps, type GarmentFinish } from "../lib/clothing";
+import { makeEarConchaShape, makeEarShape, type NoseShapeKind } from "../lib/anatomyShapes";
+import { Flat2DPart, INK, OUTLINE_PAD, OUTLINE_Z, ShadingContext, Shape2DPart, type TorsoVariant } from "./CharacterAppearanceLayers";
 
 /** An even-width ink line around an outline. */
 function inkGeometry(pts: Pt[], pad: number): THREE.BufferGeometry {
@@ -24,12 +28,39 @@ function inkGeometry(pts: Pt[], pad: number): THREE.BufferGeometry {
   return g;
 }
 
+const fillGeoCache = new WeakMap<Pt[], THREE.ShapeGeometry>();
+const inkGeoCache = new WeakMap<Pt[], Map<number, THREE.BufferGeometry>>();
+
+function cachedFillGeo(pts: Pt[]): THREE.ShapeGeometry {
+  let g = fillGeoCache.get(pts);
+  if (!g) {
+    g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))));
+    fillGeoCache.set(pts, g);
+  }
+  return g;
+}
+
+function cachedInkGeo(pts: Pt[], pad: number): THREE.BufferGeometry {
+  let byPad = inkGeoCache.get(pts);
+  if (!byPad) {
+    byPad = new Map();
+    inkGeoCache.set(pts, byPad);
+  }
+  let g = byPad.get(pad);
+  if (!g) {
+    g = inkGeometry(pts, pad);
+    byPad.set(pad, g);
+  }
+  return g;
+}
+
 /** A filled shape with a bold, even ink outline. `pts` must keep its identity between renders. */
-export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [number, number, number]; ink?: number; castShadow?: boolean }> = ({ pts, color, position = [0, 0, 0], ink = OUTLINE_PAD, castShadow = false }) => {
+export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [number, number, number]; ink?: number; castShadow?: boolean; finish?: GarmentFinish }> = ({ pts, color, position = [0, 0, 0], ink = OUTLINE_PAD, castShadow = false, finish }) => {
   const shading = useContext(ShadingContext);
+  const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
-  const geo = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), [pts]);
-  const inkGeo = useMemo(() => (ink > 0 ? inkGeometry(pts, ink) : null), [pts, ink]);
+  const geo = useMemo(() => cachedFillGeo(pts), [pts]);
+  const inkGeo = useMemo(() => (ink > 0 ? cachedInkGeo(pts, ink) : null), [pts, ink]);
   return (
     <group position={position}>
       {inkGeo && (
@@ -38,7 +69,7 @@ export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [numbe
         </mesh>
       )}
       <mesh geometry={geo} castShadow={castShadow}>
-        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={0.78} metalness={0.02} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+        <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={shading.emissiveIntensity} roughness={mat.roughness} metalness={mat.metalness} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
     </group>
   );
@@ -51,51 +82,83 @@ export const Smooth: React.FC<{ points: Pt[]; color: string; z?: number; ink?: n
   return <OutlinePart pts={pts} color={color} position={[0, 0, z]} {...(ink !== undefined ? { ink } : {})} />;
 };
 
-/** Head silhouette and ear, facing right. */
-export const ProfileHead: React.FC<{ mode: ProfileMode; skin: string; earShade: string; rimColor: string; rimX: number; earZ: number }> = ({ mode, skin, earShade, rimColor, rimX, earZ }) => (
-  <>
-    {mode === "side" ? (
-      <group position={[SIDE_FACE.ear[0], SIDE_FACE.ear[1], earZ]}>
-        <Flat2DPart w={0.11} h={0.16} r={0.055} color={skin} outlinePad={0.026} castShadow={false} />
-        <Flat2DPart w={0.03} h={0.07} r={0.015} color={earShade} outline={false} castShadow={false} position={[0.008, 0, 0.005]} />
-      </group>
-    ) : (
-      <Flat2DPart w={0.13} h={0.2} r={0.065} color={skin} position={[-0.4, 0.41, -0.014]} />
-    )}
-    <OutlinePart pts={HEAD_OUTLINES[mode]} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
-    <OutlinePart pts={HEAD_OUTLINES[mode]} color={skin} castShadow />
-  </>
-);
+const SIDE_EAR_SHAPE = makeEarShape(1, "side");
+const TQ_EAR_SHAPE = makeEarShape(-1, "front");
+const SIDE_CONCHA_SHAPE = makeEarConchaShape(-1);
 
-/** A nose turned to the right, drawn as a single ink line. */
-const NOSE = new THREE.CatmullRomCurve3([[0, 0.42], [0.03, 0.38], [0.075, 0.325], [0.06, 0.3], [0.01, 0.3]].map(([x, y]) => new THREE.Vector3(x!, y!, 0)));
-export const ThreeQuarterNose: React.FC = () => {
-  const geo = useMemo(() => new THREE.TubeGeometry(NOSE, 20, 0.0105, 5), []);
+/** Head silhouette and anatomical contoured ear, facing right. Morphs continuously when `absYawRad` is provided. */
+export const ProfileHead: React.FC<{ mode: ProfileMode; skin: string; earShade: string; rimColor: string; rimX: number; earHidden?: boolean; absYawRad?: number }> = ({ mode, skin, earShade, rimColor, rimX, earHidden = false, absYawRad }) => {
+  const headPts = absYawRad !== undefined ? morphHeadOutline(absYawRad) : HEAD_OUTLINES[mode];
+  const ear = earPlacement(mode, earHidden, headPts);
   return (
-    <mesh geometry={geo} scale={[1, 1, 0.1]} position={[0.02, 0, 0.016]}>
-      <meshBasicMaterial color={INK} />
-    </mesh>
+    <>
+      {!earHidden && (mode === "side" ? (
+        <group position={[ear.x, ear.y, ear.z]}>
+          <Shape2DPart shape={SIDE_EAR_SHAPE} color={skin} outlineScale={[1.18, 1.12]} castShadow={false} />
+          <Shape2DPart shape={SIDE_CONCHA_SHAPE} color={earShade} outline={false} castShadow={false} position={[-0.012, 0, 0.005]} />
+        </group>
+      ) : (
+        <group position={[ear.x, ear.y, ear.z]}>
+          <Shape2DPart shape={TQ_EAR_SHAPE} color={skin} outlineScale={[1.2, 1.12]} castShadow={false} />
+          <Shape2DPart shape={SIDE_CONCHA_SHAPE} color={earShade} outline={false} castShadow={false} position={[-0.014, 0, 0.005]} />
+        </group>
+      ))}
+      <OutlinePart pts={headPts} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
+      <OutlinePart pts={headPts} color={skin} castShadow />
+    </>
   );
 };
 
+/** A nose turned to the right, drawn as a clean sculpted ink contour + subtle nostril dot, projected continuously by `absYawRad`. */
+const NOSE_CURVES: Record<NoseShapeKind, THREE.CatmullRomCurve3> = {
+  straight: new THREE.CatmullRomCurve3([[0, 0.42], [0.03, 0.38], [0.075, 0.325], [0.06, 0.3], [0.01, 0.3]].map(([x, y]) => new THREE.Vector3(x!, y!, 0))),
+  button: new THREE.CatmullRomCurve3([[0, 0.405], [0.022, 0.37], [0.062, 0.33], [0.052, 0.308], [0.012, 0.308]].map(([x, y]) => new THREE.Vector3(x!, y!, 0))),
+  aquiline: new THREE.CatmullRomCurve3([[0, 0.43], [0.044, 0.388], [0.088, 0.322], [0.062, 0.296], [0.008, 0.298]].map(([x, y]) => new THREE.Vector3(x!, y!, 0))),
+  broad: new THREE.CatmullRomCurve3([[0, 0.415], [0.032, 0.376], [0.072, 0.32], [0.064, 0.295], [0.004, 0.296]].map(([x, y]) => new THREE.Vector3(x!, y!, 0))),
+};
+const NOSE_GEOS: Record<NoseShapeKind, THREE.TubeGeometry> = {
+  straight: new THREE.TubeGeometry(NOSE_CURVES.straight, 20, 0.0105, 5),
+  button: new THREE.TubeGeometry(NOSE_CURVES.button, 20, 0.0102, 5),
+  aquiline: new THREE.TubeGeometry(NOSE_CURVES.aquiline, 20, 0.0105, 5),
+  broad: new THREE.TubeGeometry(NOSE_CURVES.broad, 20, 0.0112, 5),
+};
+
+export const ThreeQuarterNose: React.FC<{ absYawRad?: number; noseShape?: NoseShapeKind }> = ({ absYawRad, noseShape = "straight" }) => {
+  // Smoothly project protrusion from slight 3/4 (22.5° → ~0.58) through classic 3/4 (45° → 1.0) to steep 3/4 (67.5° → ~1.22)
+  const yaw = absYawRad ?? Math.PI / 4;
+  const proj = Math.max(0.45, Math.min(1.25, Math.sin(yaw) / Math.sin(Math.PI / 4)));
+  const offsetX = 0.006 + 0.018 * proj;
+  return (
+    <group position={[offsetX, 0, 0.016]} scale={[proj, 1, 1]}>
+      <mesh geometry={NOSE_GEOS[noseShape]} scale={[1, 1, 0.1]}>
+        <meshBasicMaterial color={INK} />
+      </mesh>
+      <Flat2DPart w={0.018} h={0.011} r={0.005} color={INK} outline={false} castShadow={false} position={[0.032, 0.308, 0.002]} rotationZ={-0.18} />
+    </group>
+  );
+};
+
+const shade = (hex: string, factor: number) => `#${new THREE.Color(hex).multiplyScalar(factor).getHexString()}`;
+
+/** Sculpted hair: inked silhouette with darker and lighter locks for volume. */
+export const SculptedHair: React.FC<{ piece: HairPiece; color: string; backZ?: number; z?: number }> = ({ piece, color, backZ = -0.085, z = 0.002 }) => (
+  <group>
+    {piece.back?.map((pts, i) => <Smooth key={`b${i}`} points={pts} color={shade(color, 0.86)} z={backZ + i * 0.001} />)}
+    <Smooth points={piece.cap} color={color} z={z} />
+    {piece.shadows.map((pts, i) => <OutlinePart key={`s${i}`} pts={pts} color={shade(color, 0.78)} ink={0} position={[0, 0, z + 0.003]} />)}
+    {piece.lights.map((pts, i) => <OutlinePart key={`l${i}`} pts={pts} color={shade(color, 1.3)} ink={0} position={[0, 0, z + 0.005]} />)}
+    {piece.over?.map((pts, i) => <Smooth key={`o${i}`} points={pts} color={color} z={z + 0.016} />)}
+    {piece.detail?.map((pts, i) => <OutlinePart key={`d${i}`} pts={pts} color={shade(color, 0.72)} ink={0} position={[0, 0, z + 0.02]} />)}
+    {piece.ties?.map((t, i) => <Smooth key={`t${i}`} points={t.pts} color={t.color} z={z + 0.024} />)}
+  </group>
+);
+
 /** Hair from the side, facing right (head units). */
 export const SideHairPart: React.FC<{ style: string; len?: number; color: string; underHat?: boolean }> = ({ style, len = 1, color, underHat = false }) => {
-  const hair = sideHair(style, len, underHat);
-  if (!hair) return null;
+  if (!isSculptedStyle(style)) return null;
   return (
     <group position={[0, 0, 0.024]}>
-      {hair.back && <Smooth points={hair.back} color={color} z={-0.01} />}
-      {hair.bun && (
-        <>
-          <Flat2DPart w={hair.bun.w} h={hair.bun.h} r={Math.min(hair.bun.w, hair.bun.h) / 2} color={color} castShadow={false} position={[hair.bun.x, hair.bun.y, -0.016]} />
-          {hair.bun.band && <Flat2DPart w={hair.bun.w * 0.8} h={0.05} r={0.02} color={hair.bun.band} outline={false} castShadow={false} position={[hair.bun.x * 0.9, hair.bun.y - hair.bun.h / 2, 0.012]} rotationZ={hair.bun.x < -0.2 ? 0.6 : 0} />}
-        </>
-      )}
-      <Smooth points={hair.cap} color={color} z={0.002} />
-      {hair.fringe && <Smooth points={hair.fringe} color={color} z={0.014} />}
-      {(style === "braid" || style === "side-braid") && [0.05, -0.08, -0.21, -0.34].map((y, i) => (
-        <Flat2DPart key={y} w={0.13} h={0.018} r={0.009} color={INK} outline={false} castShadow={false} position={[-0.38, y * len, 0.004]} rotationZ={i % 2 ? -0.4 : 0.4} />
-      ))}
+      <SculptedHair piece={sculptedHair(style, "side", len, underHat)} color={color} backZ={-0.075} />
     </group>
   );
 };
@@ -104,12 +167,15 @@ export const SideHairPart: React.FC<{ style: string; len?: number; color: string
 export const SideFacialHair: React.FC<{ style: string; color: string; dark: string; stubble: string }> = ({ style, color, dark, stubble }) => {
   if (style === "stubble") return <group position={[0, 0, 0.007]}><Smooth points={SIDE_FACIAL_HAIR.stubble} color={stubble} ink={0} /></group>;
   const full = style === "beard" || style === "full-beard";
+  const drooping = style === "drooping-mustache" || style === "long-beard";
+  const beard = style === "beard" ? "beard" : style === "full-beard" ? "full" : style === "long-beard" ? "long" : style === "goatee" ? "goatee" : null;
   return (
     <group position={[0, 0, 0.014]}>
-      {full && <Smooth points={style === "beard" ? SIDE_FACIAL_HAIR.beard : SIDE_FACIAL_HAIR.full} color={color} ink={0.016} />}
-      {style === "goatee" && <Smooth points={SIDE_FACIAL_HAIR.goatee} color={color} ink={0.016} />}
-      {style === "long-beard" && <Smooth points={SIDE_FACIAL_HAIR.long} color={color} ink={0.02} />}
-      <Smooth points={SIDE_FACIAL_HAIR.mustache} color={full ? dark : color} z={0.004} ink={0.016} />
+      {beard && <Smooth points={SIDE_FACIAL_HAIR[beard]} color={color} ink={0.016} />}
+      {beard && SIDE_BEARD_LOCKS[beard].map(([from, to, bend, width], i) => (
+        <OutlinePart key={i} pts={lock(from, to, bend, width)} color={dark} ink={0} position={[0, 0, 0.002]} />
+      ))}
+      <Smooth points={drooping ? SIDE_FACIAL_HAIR.drooping : SIDE_FACIAL_HAIR.mustache} color={full ? dark : color} z={0.004} ink={0.016} />
     </group>
   );
 };
@@ -177,18 +243,84 @@ export function sideHat(style: string, color: string, trim: string, crest: strin
           <Flat2DPart w={0.86} h={0.04} r={0.015} color={trim} outline={false} position={[-0.04, 0.78, 0.01]} rotationZ={0.04} />
         </>
       );
+    case "helmet":
+      return (
+        <>
+          <Smooth points={SIDE_HATS.neckGuard} color={color} z={-0.01} />
+          <Smooth points={SIDE_HATS.capDome} color={color} z={0.004} />
+          <Flat2DPart w={0.86} h={0.05} r={0.02} color={trim} outline={false} castShadow={false} position={[0.02, 0.75, 0.01]} />
+          <Flat2DPart w={0.22} h={0.04} r={0.02} color="#F8FAFC" outline={false} castShadow={false} position={[0.08, 0.96, 0.01]} rotationZ={-0.22} />
+        </>
+      );
+    case "chinese-general-helmet":
+      return (
+        <>
+          {/* Flowing white/colored horsehair plume sweeping back from the crown finial */}
+          <Flat2DPart w={0.46} h={0.24} r={0.12} color={crest} position={[-0.32, 1.12, -0.024]} rotationZ={0.34} />
+          <Flat2DPart w={0.32} h={0.62} r={0.14} color={crest} position={[-0.56, 0.78, -0.028]} rotationZ={0.24} />
+          {/* Flared lamellar neck-guard sweeping down the back of the head (face stays 100% unobstructed) */}
+          <Smooth points={SIDE_HATS.neckGuard} color={color} z={-0.012} />
+          <Flat2DPart w={0.32} h={0.04} r={0.015} color={trim} outline={false} castShadow={false} position={[-0.38, 0.34, -0.006]} rotationZ={0.14} />
+          {/* Engraved silver-steel dome & top golden finial spire */}
+          <Smooth points={SIDE_HATS.capDome} color={color} z={0.004} />
+          <Flat2DPart w={0.15} h={0.2} r={0.05} color={trim} position={[-0.02, 1.12, 0.006]} />
+          {/* Near-side cheek/ear guard sitting cleanly behind the jawline (never over eyes/nose/mouth) */}
+          <Flat2DPart w={0.22} h={0.38} r={0.06} color={color} position={[-0.14, 0.54, 0.009]} rotationZ={-0.12} />
+          <Flat2DPart w={0.18} h={0.035} r={0.015} color={trim} outline={false} castShadow={false} position={[-0.16, 0.37, 0.013]} rotationZ={-0.12} />
+          {/* Forward-sweeping winged brow-crest & gold brow band + front medallion */}
+          <Flat2DPart w={0.16} h={0.46} r={0.04} color={color} position={[0.3, 1.04, 0.012]} rotationZ={-0.28} />
+          <Flat2DPart w={0.06} h={0.38} r={0.02} color={trim} outline={false} castShadow={false} position={[0.31, 1.04, 0.016]} rotationZ={-0.28} />
+          <Flat2DPart w={0.84} h={0.075} r={0.03} color={trim} position={[0.04, 0.77, 0.014]} />
+          <Flat2DPart w={0.14} h={0.16} r={0.05} color={trim} position={[0.38, 0.87, 0.018]} />
+        </>
+      );
     default:
       return null;
   }
 }
 
-/** Torso from the side, facing right. */
-export const SideTorsoPart: React.FC<{ torsoW: number; variant: TorsoVariant; color: string; rimColor: string; rimX: number }> = ({ torsoW, variant, color, rimColor, rimX }) => {
+/** Silhouette-clipped rear-flank cel shadow for `SideTorsoPart`. */
+function makeSideTorsoShadowShape(torsoW: number, variant: TorsoVariant): THREE.Shape {
+  const k = torsoW / 0.88;
+  const seat = variant === "feminine" ? 0.31 : variant === "stocky" ? 0.3 : 0.27;
+  const waist = variant === "feminine" ? 0.17 : variant === "stocky" ? 0.35 : 0.23;
+  const s = new THREE.Shape();
+  s.moveTo(-0.08 * k, 0.48);
+  s.quadraticCurveTo(-0.22 * k, 0.4, -0.27 * k, 0.24);
+  s.bezierCurveTo(-0.28 * k, 0.08, (-waist * 0.9 - 0.02) * k, -0.15, (-seat + 0.02) * k, -0.34);
+  s.quadraticCurveTo(-seat * k, -0.45, (-seat + 0.08) * k, -0.52);
+  s.lineTo((-seat + 0.2) * k, -0.52);
+  s.bezierCurveTo((-waist * 0.55) * k, -0.22, -0.14 * k, 0.1, -0.08 * k, 0.48);
+  s.closePath();
+  return s;
+}
+
+function makeSideWaistFoldShape(k: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-0.08 * k, 0);
+  s.quadraticCurveTo(0.02 * k, -0.018, 0.11 * k, -0.004);
+  s.quadraticCurveTo(0.02 * k, -0.006, -0.08 * k, 0);
+  s.closePath();
+  return s;
+}
+
+/** Torso from the side, facing right, with silhouette-clipped rear-flank core shadow and curved waist crease. */
+export const SideTorsoPart: React.FC<{ torsoW: number; variant: TorsoVariant; color: string; rimColor: string; rimX: number; finish?: GarmentFinish }> = ({ torsoW, variant, color, rimColor, rimX, finish }) => {
   const pts = useMemo(() => sideTorso(torsoW, variant), [torsoW, variant]);
+  const k = torsoW / 0.88;
+  const shadowGeo = useMemo(() => new THREE.ShapeGeometry(makeSideTorsoShadowShape(torsoW, variant), 14), [torsoW, variant]);
+  const foldGeo = useMemo(() => new THREE.ShapeGeometry(makeSideWaistFoldShape(k), 10), [k]);
   return (
     <>
       <OutlinePart pts={pts} color={rimColor} ink={0} position={[rimX, 0, -0.012]} />
-      <OutlinePart pts={pts} color={color} castShadow />
+      <OutlinePart pts={pts} color={color} castShadow finish={finish} />
+      {/* Silhouette-clipped directional rear-flank core shadow + tapered curved waist fold */}
+      <mesh geometry={shadowGeo} position={[0, 0, 0.002]} castShadow={false}>
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.1} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={foldGeo} position={[0, -0.18, 0.003]} castShadow={false}>
+        <meshBasicMaterial color="#1D1D1F" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
     </>
   );
 };

@@ -875,3 +875,127 @@ export function avoidObstacleCollisions(
 
   return x === kin.x && z === kin.z ? kin : { ...kin, x, z };
 }
+
+
+/** Specialized equine gait kinematics for `EquineRig` and mounted cavalry riders. */
+export type EquineGaitKinematics = {
+  legFL: number;
+  legFR: number;
+  legRL: number;
+  legRR: number;
+  torsoPitch: number;
+  neckPitch: number;
+  headNod: number;
+  tailSway: number;
+  bounceY: number;
+};
+
+/**
+ * Deterministic asymmetric equine gait solver (stand / trot / gallop).
+ * Gallop uses authentic 3-beat lead/trail phase offsets (hind-left -> hind-right + fore-left -> fore-right -> suspension)
+ * so horses rock and bound naturally instead of marching symmetrically like dogs.
+ */
+export function equineGaitKinematics(
+  behavior: "stand" | "walk" | "trot" | "gallop" | string,
+  tSec: number,
+  phaseOffset = 0,
+): EquineGaitKinematics {
+  if (behavior === "gallop") {
+    const ph = tSec * 10.5 + phaseOffset;
+    const stride = 0.68;
+    return {
+      legFL: Math.sin(ph) * stride,
+      legFR: Math.sin(ph + 0.55) * stride,
+      legRL: Math.sin(ph + Math.PI) * stride * 0.95,
+      legRR: Math.sin(ph + Math.PI + 0.5) * stride * 0.95,
+      torsoPitch: Math.cos(ph) * 0.11,
+      neckPitch: -0.06 + Math.sin(ph - 0.4) * 0.14,
+      headNod: Math.cos(ph - 0.3) * 0.1,
+      tailSway: Math.sin(ph * 0.7) * 0.22,
+      bounceY: Math.max(0, Math.sin(ph * 2 - 0.4)) * 0.09,
+    };
+  }
+  if (behavior === "walk" || behavior === "trot") {
+    const hz = behavior === "trot" ? 7.2 : 4.4;
+    const amp = behavior === "trot" ? 0.44 : 0.28;
+    const ph = tSec * hz + phaseOffset;
+    return {
+      legFL: Math.sin(ph) * amp,
+      legFR: -Math.sin(ph) * amp,
+      legRL: -Math.sin(ph) * amp,
+      legRR: Math.sin(ph) * amp,
+      torsoPitch: Math.cos(ph * 2) * 0.03,
+      neckPitch: Math.sin(ph * 2) * 0.05,
+      headNod: Math.cos(ph * 2) * 0.04,
+      tailSway: Math.sin(ph * 0.8) * 0.12,
+      bounceY: Math.abs(Math.sin(ph)) * (behavior === "trot" ? 0.045 : 0.02),
+    };
+  }
+  const ph = tSec * 1.4 + phaseOffset;
+  return {
+    legFL: 0,
+    legFR: 0,
+    legRL: 0,
+    legRR: 0,
+    torsoPitch: 0,
+    neckPitch: Math.sin(ph) * 0.04,
+    headNod: Math.cos(ph * 0.8) * 0.035,
+    tailSway: Math.sin(ph * 1.3) * 0.1,
+    bounceY: 0,
+  };
+}
+
+/** Saddle seat height in unscaled `EquineRig` local units (top of saddle above hooves at y = 0). */
+export const EQUINE_SADDLE_Y = 0.86;
+
+export type MountRiderTransform = {
+  /** World Y offset to seat the 2D character's hips cleanly in the saddle. */
+  riderOffsetY: number;
+  /** Synchronized forward/back pitch (rad) matching horse gallop rock. */
+  riderPitchZ: number;
+  /** Y-axis yaw for the 3D horse matching the rider's facing direction (+X right -> +PI/2, -X left -> -PI/2). */
+  horseYaw: number;
+};
+
+/** Computes exact rider elevation, pitch coupling, and horse yaw for a mounted 2D character. */
+export function mountRiderTransform(
+  horseScale: number,
+  gait: Pick<EquineGaitKinematics, "bounceY" | "torsoPitch">,
+  facingDir: -1 | 1,
+): MountRiderTransform {
+  const saddleWorldY = EQUINE_SADDLE_Y * horseScale + gait.bounceY * horseScale;
+  const riderOffsetY = Math.max(0.15, saddleWorldY - 0.68);
+  const riderPitchZ = -facingDir * gait.torsoPitch * 0.65;
+  const horseYaw = facingDir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+  return { riderOffsetY, riderPitchZ, horseYaw };
+}
+
+/**
+ * Picks the best matching skeletal animation clip name in Quaternius's animated horse GLB
+ * for a given behavior/gait string.
+ */
+export function selectHorseClipName(behavior: string | undefined, availableNames: string[]): string | null {
+  if (availableNames.length === 0) return null;
+  const b = (behavior ?? "idle").toLowerCase();
+  let preferred: string[];
+  if (b === "gallop" || b === "run" || b === "charge" || b === "cavalry_charge" || b === "flee" || b === "sprint") {
+    preferred = ["Gallop", "AnimalArmature|Gallop", "Run", "AnimalArmature|Run"];
+  } else if (b === "trot" || b === "walk" || b === "pace" || b === "patrol" || b === "prowl") {
+    preferred = ["Walk", "AnimalArmature|Walk"];
+  } else if (b === "graze" || b === "eat") {
+    preferred = ["Eating", "AnimalArmature|Eating"];
+  } else if (b === "jump") {
+    preferred = ["Gallop_Jump", "AnimalArmature|Gallop_Jump"];
+  } else {
+    preferred = ["Idle", "AnimalArmature|Idle", "Idle_2"];
+  }
+  for (const name of preferred) {
+    if (availableNames.includes(name)) return name;
+  }
+  for (const name of preferred) {
+    const lower = name.toLowerCase();
+    const hit = availableNames.find(n => n.toLowerCase().endsWith(lower));
+    if (hit) return hit;
+  }
+  return availableNames[0] ?? null;
+}

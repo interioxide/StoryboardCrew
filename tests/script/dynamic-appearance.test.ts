@@ -201,7 +201,8 @@ describe("dynamic character appearance, flagSpec, and envPalette", () => {
   it("handles every CharacterAppearanceSchema style enum value in the 2D character renderers", () => {
     const layersSrc = fs.readFileSync(path.resolve("remotion/three/CharacterAppearanceLayers.tsx"), "utf8");
     const charSrc = fs.readFileSync(path.resolve("remotion/three/Character2D3D.tsx"), "utf8");
-    const combined = `${layersSrc}\n${charSrc}`;
+    const hairSrc = fs.readFileSync(path.resolve("remotion/lib/hairShapes.ts"), "utf8");
+    const combined = `${layersSrc}\n${charSrc}\n${hairSrc}`;
 
     const groups: Array<[string, readonly string[]]> = [
       ["hairStyle", CharacterAppearanceSchema.shape.hairStyle.unwrap().shape.style.options],

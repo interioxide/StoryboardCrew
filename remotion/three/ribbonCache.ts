@@ -1,5 +1,14 @@
 import * as THREE from "three";
 
+type CacheRibbonWidth = number | readonly [number, number, number];
+
+function halfWidthAt(width: CacheRibbonWidth, t: number): number {
+  if (typeof width === "number") return width / 2;
+  const [w0, w1, w2] = width;
+  const u = Math.max(0, Math.min(1, t));
+  return (u <= 0.5 ? w0 + (w1 - w0) * (u * 2) : w1 + (w2 - w1) * ((u - 0.5) * 2)) / 2;
+}
+
 export const RIBBON_CACHE_MAX = 512;
 const cache = new Map<string, THREE.BufferGeometry>();
 
@@ -29,8 +38,9 @@ export function ribbonGeometry(key: string, outline: () => [number, number][]): 
 export function ribbonStripGeometry(
   key: string,
   buildPts: () => [number, number][],
-  width: number,
+  width: CacheRibbonWidth,
   capSegments = 8,
+  distalCap: "round" | "flat" = "round",
 ): THREE.BufferGeometry {
   const hit = cache.get(key);
   if (hit) {
@@ -40,8 +50,8 @@ export function ribbonStripGeometry(
   }
 
   const pts = buildPts();
-  const h = width / 2;
   const n = pts.length;
+  const halfWidths = pts.map((_, i) => halfWidthAt(width, n > 1 ? i / (n - 1) : 0));
   const normals: [number, number][] = pts.map((_p, i) => {
     const a = pts[Math.max(0, i - 1)]!;
     const b = pts[Math.min(n - 1, i + 1)]!;
@@ -62,16 +72,18 @@ export function ribbonStripGeometry(
     const p1 = pts[i + 1]!;
     const n0 = normals[i]!;
     const n1 = normals[i + 1]!;
-    const l0x = p0[0] + n0[0] * h, l0y = p0[1] + n0[1] * h;
-    const r0x = p0[0] - n0[0] * h, r0y = p0[1] - n0[1] * h;
-    const l1x = p1[0] + n1[0] * h, l1y = p1[1] + n1[1] * h;
-    const r1x = p1[0] - n1[0] * h, r1y = p1[1] - n1[1] * h;
+    const h0 = halfWidths[i]!;
+    const h1 = halfWidths[i + 1]!;
+    const l0x = p0[0] + n0[0] * h0, l0y = p0[1] + n0[1] * h0;
+    const r0x = p0[0] - n0[0] * h0, r0y = p0[1] - n0[1] * h0;
+    const l1x = p1[0] + n1[0] * h1, l1y = p1[1] + n1[1] * h1;
+    const r1x = p1[0] - n1[0] * h1, r1y = p1[1] - n1[1] * h1;
     pushTri(l0x, l0y, r0x, r0y, l1x, l1y);
     pushTri(l1x, l1y, r0x, r0y, r1x, r1y);
   }
 
   // Round circular end caps at root and end effector (full disk fan eliminates corner gaps on tight bends)
-  const addDisk = (cx: number, cy: number) => {
+  const addDisk = (cx: number, cy: number, h: number) => {
     for (let i = 0; i < capSegments * 2; i++) {
       const a0 = (i / (capSegments * 2)) * Math.PI * 2;
       const a1 = ((i + 1) / (capSegments * 2)) * Math.PI * 2;
@@ -79,8 +91,10 @@ export function ribbonStripGeometry(
     }
   };
   if (n > 0) {
-    addDisk(pts[0]![0], pts[0]![1]);
-    addDisk(pts[n - 1]![0], pts[n - 1]![1]);
+    addDisk(pts[0]![0], pts[0]![1], halfWidths[0]!);
+    if (distalCap === "round") {
+      addDisk(pts[n - 1]![0], pts[n - 1]![1], halfWidths[n - 1]!);
+    }
   }
 
   const geo = new THREE.BufferGeometry();

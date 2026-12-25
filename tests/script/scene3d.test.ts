@@ -17,7 +17,7 @@ test("new-video creates brief.md without Mode: line in unified single mode", () 
   try {
     const out: string[] = [], err: string[] = [];
     expect(newVideoMain(["Roman Empire"], { root, today: "2026-11-29", log: s => out.push(s), err: s => err.push(s) })).toBe(0);
-    const brief = readFileSync(join(root, "videos/wizzy-en/roman-empire/brief.md"), "utf8");
+    const brief = readFileSync(join(root, "videos/kahit-ano-tl/roman-empire/brief.md"), "utf8");
     expect(brief).toContain("Topic: Roman Empire");
     expect(brief).not.toContain("Mode:");
   } finally {
@@ -329,4 +329,86 @@ test("vehicle interior enclosures: car-interior, aircraft-interior, cockpit, tra
     const badWarnings = sceneWarnings(j);
     expect(badWarnings.some(w => w.includes(type))).toBe(true);
   }
+});
+
+test("SetPiecePartSpec accepts expanded PBR world material kinds", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  const newMaterials = ["brick", "plaster", "stucco", "rock", "bark", "roof-tile", "asphalt", "snow", "sand", "foliage", "ceramic", "plastic"] as const;
+  j.scenes[0].scene3d = {
+    lighting: "day",
+    camera: "dolly-in",
+    setPieces: [
+      {
+        name: "pbr-wall-test",
+        pos: [0, 0, -3],
+        parts: newMaterials.map((mat, i) => ({
+          shape: "box",
+          size: [0.5, 0.5, 0.5],
+          pos: [i * 0.6 - 3, 0.25, 0],
+          color: "#9A7B5C",
+          material: mat,
+        })),
+      },
+    ],
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+});
+
+test("prison enclosure: parses cleanly, enforces ceiling (never none), and warns when prison scenes use generic room", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].scene3d = {
+    enclosure: { type: "prison", wallColor: "#6C665C", trimColor: "#48443D", ceiling: "flat" },
+    lighting: "noir",
+    camera: "dolly-in",
+    shot: "MS",
+    setPieces: [
+      {
+        name: "cell_front_bars",
+        pos: [0, 0, 1],
+        parts: [{ shape: "cylinder", size: [0.05, 5.4, 0.05], pos: [0, 2.7, 0], color: "#3A3D42", material: "metal" }],
+      },
+    ],
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  expect(sceneWarnings(j).some(w => w.includes('enclosure.type: "prison"'))).toBe(false);
+
+  // WIDE shot inside prison warns just like indoor rooms
+  j.scenes[0].scene3d.shot = "WIDE";
+  expect(sceneWarnings(j).some(w => w.includes("WIDE inside an indoor prison"))).toBe(true);
+
+  // Prison scene using generic room enclosure triggers prison rule warning
+  j.scenes[0].scene3d.shot = "MS";
+  j.scenes[0].scene3d.enclosure = { type: "room", wallColor: "#6C665C", ceiling: "flat" };
+  expect(sceneWarnings(j).some(w => w.includes('enclosure.type: "prison"'))).toBe(true);
+});
+
+test("ScriptJsonSchema parses new small-object shapes, culinary lathe/organic presets, and PBR food materials", () => {
+  const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
+  const j = structuredClone(base);
+  j.scenes[0].scene3d = {
+    enclosure: { type: "room" },
+    lighting: "day",
+    camera: "dolly-in",
+    setPieces: [
+      {
+        name: "culinary_table_test",
+        pos: [0, 0.85, 0],
+        parts: [
+          { shape: "lathe", lathePreset: "plate", size: [0.32, 0.04, 0.32], pos: [0, 0, 0], color: "#F2EDE2", material: "ceramic-glazed" },
+          { shape: "sphere", organicPreset: "food-mound", size: [0.18, 0.09, 0.18], pos: [0, 0.04, 0], color: "#F7F4EC", material: "food-grain" },
+          { shape: "food-banana-bunch", size: [0.28, 0.18, 0.22], pos: [-0.3, 0, 0], color: "#E9B949", secondaryColor: "#5B7A3E", material: "food-fruit" },
+          { shape: "utensil-spoon", size: [0.05, 0.02, 0.22], pos: [0.24, 0, 0], color: "#CBD5E1", material: "brushed-metal" },
+          { shape: "bottle-labeled", size: [0.14, 0.36, 0.14], pos: [0.4, 0, 0], color: "#D62828", secondaryColor: "#F4EFE4", material: "food-sauce" },
+          { shape: "cookware-pot", size: [0.36, 0.28, 0.36], pos: [-0.5, 0, 0], color: "#A85A3B", material: "terracotta" },
+          { shape: "woven-tray", size: [0.42, 0.06, 0.42], pos: [0, 0, -0.35], color: "#C4A26B", material: "wicker" },
+        ],
+      },
+    ],
+  };
+  const parsed = ScriptJsonSchema.safeParse(j);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
 });
