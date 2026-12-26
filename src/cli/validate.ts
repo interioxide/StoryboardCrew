@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { readMachineSheet } from "../script/engineeringChecks.js";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
@@ -153,6 +154,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
     templates: loadTemplates(),
     scriptMd,
     researchMd,
+    machineSheet: readMachineSheet(dir),
     mode: effectiveMode,
     checkModel,
     modelDomains,
@@ -245,6 +247,7 @@ export function main(argv: string[], deps: ValidateDeps): number {
         for (const w of sceneWarnings(json, {
           wordsPerSecond: (lo + hi) / 2,
           modelCatalog,
+          ...(styleBible ? { readWps: styleBible.engineering.read_wps } : {}),
           ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera, transitions: styleBible.transitions, staging: styleBible.staging } : {}),
         })) deps.log(`warn scene: ${w}`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);

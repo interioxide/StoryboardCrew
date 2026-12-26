@@ -1,3 +1,6 @@
+import type { EngineeringNotes } from "../config/engineeringNotes.js";
+import { planMachine } from "./planMachine.js";
+import { MACHINE_SHEET_FILE, type MachineSheet } from "../script/machineSheet.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
@@ -323,6 +326,8 @@ export function buildPlan(
   outro?: { style: OutroStyle; followLabel: string; tagline?: string; showLine?: boolean },
   cta?: { commentLabel: string },
   sourceCredit?: { enabled: boolean; label: string },
+  /** For scenes with `scene3d.machine`: the video's fact sheet and the channel's unit setting. */
+  machine?: { sheet?: MachineSheet; imperial: boolean; notes?: EngineeringNotes },
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -352,7 +357,7 @@ export function buildPlan(
   const scenes3d = script.scenes.map((s, i) => {
     const { audioSeconds, words } = sceneAudio[i]!;
     const durationFrames = frames(audioSeconds + tails[i]!);
-    return s.scene3d && alignCashStackProps(
+    const planned = s.scene3d && alignCashStackProps(
       resolveWordTimesDeep(
         resolveShotTimes(
           injectAutoObjectZoom(s.scene3d, s.narration, s.role, words),
@@ -368,6 +373,9 @@ export function buildPlan(
       script.scenes[i - 1],
       script.hook.text,
     );
+    if (!planned?.machine) return planned;
+    if (!machine?.sheet) throw new Error(`scene ${s.id} shows a machine but there is no ${MACHINE_SHEET_FILE}`);
+    return { ...planned, machine: planMachine(planned.machine, machine.sheet, words, durationFrames, FORMAT.fps, machine.imperial, machine.notes) };
   });
   const cast = carryOverCharacters(script.scenes.map((s, i) => {
     const { audioSeconds, words } = sceneAudio[i]!;

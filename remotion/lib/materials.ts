@@ -207,3 +207,13 @@ export function harmonizeGlbMaterial(
   }
   mat.needsUpdate = true;
 }
+
+/** The engineering metals: told apart by reflection and surface as well as colour. */
+export const ENGINEERING_FINISHES = {
+  "forged-steel": { color: "#929BA7", metalness: 0.92, roughness: 0.3, grain: 0 },
+  "cast-iron": { color: "#57504C", metalness: 0.55, roughness: 0.82, grain: 0.9 },
+  aluminium: { color: "#C9CDD2", metalness: 0.8, roughness: 0.5, grain: 0.35 },
+  copper: { color: "#C0754A", metalness: 0.95, roughness: 0.32, grain: 0 },
+  brass: { color: "#C8A54E", metalness: 0.95, roughness: 0.24, grain: 0 },
+  rubber: { color: "#222225", metalness: 0, roughness: 0.95, grain: 0.5 },
+} as const;

@@ -328,6 +328,72 @@ What the science worlds do on their own:
 - **`vessel`:** red blood cells stream away from the camera and surge with each heartbeat (`pulseRate`; `0` stops them), so add `red-blood-cell` props only for cells you want to feature.
 - **Organs:** drawn from the front, so the body's right side is on the viewer's left. A prop `color` tints the main organ and leaves vessels and neighbouring organs in their own colours.
 
+### Engineering scenes (`scene3d.machine`)
+
+A ready-built, moving **four-stroke engine** on a studio stage, with cuts, gas flow, heat colours, arrows, labels and measurements. Use it only to explain how that machine works. Set `"enclosure": { "type": "engineering" }`, and put `machine-sheet.json` beside `script.json`.
+
+```json
+{
+  "enclosure": { "type": "engineering" },
+  "lighting": "day",
+  "machine": {
+    "type": "four-stroke-engine",
+    "motion": { "startDeg": 360, "shownRpm": 20 },
+    "cut": { "parts": ["cylinder-block", "cylinder-head"], "atPct": 0.08 },
+    "flow": true,
+    "strokeName": true,
+    "arrows": [{ "kind": "torque", "part": "crankshaft", "atPct": 0.5 }],
+    "dimensions": [{ "value": "stroke", "atPct": 0.6 }],
+    "labels": [
+      { "part": "piston", "text": "Piston", "value": "bore", "atPct": 0.2 },
+      { "part": "intake-valve", "text": "Intake valve", "spotlight": true, "atPct": 0.3, "untilPct": 0.55 }
+    ]
+  }
+}
+```
+
+| Field | What it does |
+|---|---|
+| `displayScale` | how many times life size (default 6); a note says so on screen |
+| `motion` | `startDeg` (0 = top dead centre, start of power; power 0–180, exhaust 180–360, intake 360–540, compression 540–720), `shownRpm` (default 20, `0` holds still), `atWord`/`atPct`, `holdAtDeg` with `holdAtWord`/`holdAtPct` |
+| `cut` | section cut of `parts`; `axis` `x`/`y`/`z` (default `z`), `at` in real mm from the crank centre. Shafts, pins, valves, springs and the rod stay whole unless listed in `allowWhole` |
+| `seeThrough` | fades the named `parts` to a shell |
+| `explode` | exploded view of all or some `parts`; the engine must be holding still. Prefer a few parts in 9:16: a full one is very small |
+| `flow` | gas in the ports and cylinder |
+| `heat` | relative heat colours and a legend (`atWord`/`atPct`) |
+| `strokeName` | names the current stroke |
+| `arrows` | `force` on `piston`, `connecting-rod`, `intake-valve`, `exhaust-valve` (shown only while something pushes); `torque` on `crankshaft`, `camshaft` |
+| `dimensions` | a measurement line for `bore`, `stroke`, `rodLength`, `intakeValveDiameter`, `exhaustValveDiameter`, `ivoBtdc`, `ivcAbdc`, `evoBbdc`, `evcAtdc` or `sparkBtdc` |
+| `labels` | `part`, plus `text` and/or `value` (a sheet id); `spotlight` dims the other parts |
+
+**One stroke per scene:** when the line describes a stroke, start just inside it and set `shownRpm` to about 27 ÷ the scene's seconds (about 5 for a 5 s scene). At the default 20 a stroke lasts 1.5 s and the picture runs ahead of the voice. The QA never-still gate skips engine scenes, so slow is fine.
+
+Timed items take `atWord`/`atPct` and `untilWord`/`untilPct`. **Parts:** `cylinder-block`, `cylinder-head`, `crankshaft`, `connecting-rod`, `piston`, `piston-pin`, `piston-rings`, `camshaft`, `intake-rocker`, `exhaust-rocker`, `timing-drive`, `intake-valve`, `exhaust-valve`, `valve-springs`, `spark-plug`, `intake-port`, `exhaust-port`.
+
+Validation fails when more than the style bible's `engineering.max_labels` show at once (4 in 9:16, 8 in 16:9), when a label types a measurement, when a shown value is not `sourced` or `derived`, or when the valves would hit the piston. It warns when a label is too brief to read.
+
+**`machine-sheet.json`** is the only source of numbers. Every `source` URL must also appear in `research.md`.
+
+```json
+{
+  "version": 1,
+  "machine": "four-stroke-engine",
+  "name": "Honda Wave110 engine",
+  "values": {
+    "bore": { "value": 50, "unit": "mm", "basis": "sourced", "source": "https://example.com/manual/specs", "label": "Bore" },
+    "stroke": { "value": 55.6, "unit": "mm", "basis": "sourced", "source": "https://example.com/manual/specs", "label": "Stroke" },
+    "displacement": { "unit": "cm3", "basis": "derived", "formula": "displacement", "label": "Displacement" },
+    "rodLength": { "value": 93, "unit": "mm", "basis": "typical", "source": "https://example.com/engine/geometry", "note": "Typical rod ratio, not this engine's figure", "label": "Rod length" }
+  },
+  "materials": { "piston": "aluminium", "cylinder-block": "cast-iron" }
+}
+```
+
+- `basis`: `sourced` (published for this machine), `derived` (computed by `formula`), `typical` (a general figure, never shown as a number; only rod length and timing) or `illustrative` (never shown). `bore` and `stroke` must be `sourced`.
+- Required values: `bore`, `stroke`, `rodLength`, `speed`, `ivoBtdc`, `ivcAbdc`, `evoBbdc`, `evcAtdc`, `sparkBtdc`, `intakeValveDiameter`, `exhaustValveDiameter`, `valveLift`. The example above is shortened.
+- Optional `coolestTemp` and `hottestTemp` (`degC`, sourced) put numbers on the heat legend.
+- `materials`: `forged-steel`, `cast-iron`, `aluminium`, `copper`, `brass`, `rubber`.
+
 ### Callouts (`scene3d.callouts`)
 
 Up to 4 pointer lines with a label, fixed to a point in the world: `{ "target": [x, y, z], "label", "sublabel"?, "side"?: "auto"|"left"|"right", "color"?, "atWord"|"atPct"? }`. Labels hold 24 characters, sublabels 32.

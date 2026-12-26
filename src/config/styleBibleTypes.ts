@@ -31,6 +31,39 @@ const springPreset = z.object({
   mass: z.number().positive(),
 });
 
+/** Engineering scenes (`enclosure.type: "engineering"`): stage, cut faces, overlay colours and limits. */
+export const EngineeringSchema = z.object({
+  backdrop: hex.default("#E7EAEF"),
+  floor: hex.default("#D8DCE2"),
+  grid_major: hex.default("#7A8594"),
+  grid_minor: hex.default("#A7B0BC"),
+  /** Field of view of the low-distortion lens, in degrees. */
+  lens_fov_deg: z.number().min(8).max(35).default(15),
+  camera_drift_deg: z.number().min(0).max(30).default(18),
+  camera_push_pct: z.number().min(0).max(30).default(12),
+  cut_face: hex.default("#C9CFD8"),
+  cut_hatch: hex.default("#1D1D1F"),
+  /** Crevice shading strength (0 = off). */
+  ao_intensity: z.number().min(0).max(1.5).default(0.9),
+  edge_samples: z.number().int().min(0).max(4).default(4),
+  /** Cool-to-hot ramp with steadily rising lightness, so it reads with common colour-vision deficiencies. */
+  heat_stops: z.array(hex).min(3).default(["#20114B", "#5B1A6E", "#A52C60", "#E45A31", "#F9A31B", "#F7E85C"]),
+  intake_flow: hex.default("#2F80ED"),
+  exhaust_flow: hex.default("#C0561B"),
+  force_arrow: hex.default("#E63946"),
+  torque_arrow: hex.default("#2A9D8F"),
+  label_fill: hex.default("#F7F4EC"),
+  label_ink: hex.default("#1D1D1F"),
+  dimension_line: hex.default("#1D1D1F"),
+  /** Words per second a label stays readable at. */
+  read_wps: z.number().positive().default(3.5),
+  /** Most labels and dimensions visible at once. */
+  max_labels: z.object({
+    portrait: z.number().int().min(1).default(4),
+    landscape: z.number().int().min(1).default(8),
+  }).prefault({}),
+});
+
 /** Infographic templates: colors, depth stage and motion timing (frames at canvas.fps). */
 export const InfographicsSchema = z.object({
   /** Series / category colors, in order (3–6). */
@@ -336,6 +369,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   }),
   /** Infographic scene templates (charts, stats, pictograms, flows): palette, depth stage and motion timing. */
   infographics: InfographicsSchema,
+  engineering: EngineeringSchema.prefault({}),
   formats: z.object({ "landscape-16x9": landscapeOverride.optional() }).optional(),
   accessibility: z.object({
     max_flashes_per_second: z.number().positive(),

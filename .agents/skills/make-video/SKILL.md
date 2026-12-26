@@ -130,6 +130,8 @@ If `brief.md` has `PhotoHeads: on`, immediately run `npm run -s cut-heads -- vid
 - **`skipped variant` lines:** go on; the main photo is used instead.
 - **Still failing:** report which characters will fall back to illustrated 2D heads, and go on.
 
+**Engineering videos** (how a four-stroke engine works, the only ready-built machine): the researcher also writes `machine-sheet.json` and reports gaps. Ask the owner about every gap before going to the script. The later roles switch to their engineering rules on their own when that file exists. For any other machine, say there is no model for it yet and make an ordinary video.
+
 ## 2. Script & Independent Script Audit
 - **2a. Script:** Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
   - If the role reports that Kokoro/ffprobe is unavailable (measure-hook exit code 2) or a config problem (exit code 3), show the error to the owner and stop. Don't retry.

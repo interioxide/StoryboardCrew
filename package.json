@@ -22,6 +22,8 @@
     "add-asset": "tsx src/cli/add-asset.ts",
     "bench:infographics": "tsx src/cli/bench-infographics.ts",
     "bench:set-pieces": "tsx src/cli/bench-set-pieces.ts",
+    "bench:engineering": "tsx src/cli/bench-engineering.ts",
+    "ref:frames": "tsx src/cli/reference-frames.ts",
     "qa": "tsx src/cli/qa.ts",
     "fetch-refs": "tsx src/cli/fetch-refs.ts",
     "cut-heads": "tsx src/cli/cut-heads.ts",

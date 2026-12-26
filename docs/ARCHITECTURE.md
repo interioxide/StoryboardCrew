@@ -95,6 +95,22 @@ For every frame, `Scene3D.tsx`:
 - **Work everything out from the frame number.** Remotion can draw frames in any order, so never use `Math.random()`, the clock or values remembered from an earlier frame. For variety, use a hash of an id, as `actorPersonality` does.
 - **Use the right clock.** `worldFrame` slows down in slow motion (people, props, animals). `sceneFrame` doesn't (the camera).
 
+### Engineering scenes
+
+A scene with `scene3d.machine` skips the character world: `Scene3D.tsx` hands it to `remotion/three/engineering/EngineScene.tsx`.
+
+| Piece | File |
+|---|---|
+| Fact sheet and its rules | `src/script/machineSheet.ts`, `src/script/engineeringChecks.ts` |
+| Turning the sheet into render data | `src/render/planMachine.ts` |
+| Motion, shapes, exploded view, gas, heat, arrows, label placement | `remotion/lib/engineering/` (pure, unit-tested) |
+| Stage, materials, cuts, post effects | `remotion/three/engineering/` |
+| Notes, labels and drawn lines (HTML over the 3D) | `remotion/three/engineering/Overlay.tsx`, `overlayContent.ts` |
+| Look | `engineering:` in `channels/<id>/style_bible.yaml` |
+| On-screen wording and units | `engineeringNotes`, `units` in `channel.json` |
+
+`npm run bench:engineering` compares its frame time with a normal scene (limit 2×). `npm run ref:frames -- --check` confirms other scenes did not change.
+
 ## Where to change things
 
 Most additions follow the same path: **add it to the schema → draw it → check it → tell the roles.** The last step is `.claude/agents/scene-director.md`, then `npm run sync-agents`. If a role doesn't know about something, it never gets used.

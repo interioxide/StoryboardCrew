@@ -1,0 +1,39 @@
+/** Times how long this machine takes to render frames of one fixture script. Used by the benchmark CLIs. Offline. */
+import { readMachineSheet } from "../script/engineeringChecks.js";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { loadVideoChannel } from "../config/channels.js";
+import { withStandInMetadata } from "../script/checks.js";
+import { DEFAULT_OVERLAYS, ScriptJsonSchema } from "../script/scriptJson.js";
+import { buildPlan } from "./plan.js";
+
+/** A frame benchmark bundles Remotion once, then times any number of fixtures against that bundle. */
+export async function createFrameBench(frames = 60): Promise<(fixtureDir: string) => Promise<number>> {
+  const { bundle } = await import("@remotion/bundler");
+  const { ensureBrowser, renderFrames, selectComposition } = await import("@remotion/renderer");
+  await ensureBrowser();
+  const serveUrl = await bundle({ entryPoint: "remotion/index.ts" });
+
+  return async (fixtureDir: string): Promise<number> => {
+    const raw = JSON.parse(readFileSync(join(fixtureDir, "script.json"), "utf8"));
+    const script = ScriptJsonSchema.parse(withStandInMetadata(raw) ?? raw);
+    const b = loadVideoChannel(resolve(fixtureDir));
+    const ch = b.channel;
+    const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 4, words: [] }));
+    const plan = buildPlan({ ...script, overlays: DEFAULT_OVERLAYS, ending: ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, ch.sourceCredit, { sheet: readMachineSheet(fixtureDir).sheet, imperial: ch.units.imperial, notes: ch.engineeringNotes });
+    const inputProps = plan as unknown as Record<string, unknown>;
+    const composition = await selectComposition({ serveUrl, id: "Short", inputProps, chromiumOptions: { gl: "angle" } });
+    const out = mkdtempSync(join(tmpdir(), "frame-bench-"));
+    try {
+      const t0 = performance.now();
+      await renderFrames({
+        composition, serveUrl, inputProps, outputDir: out, imageFormat: "jpeg", concurrency: 1, muted: true,
+        chromiumOptions: { gl: "angle" }, frameRange: [10, 10 + frames - 1], onStart: () => undefined, onFrameUpdate: () => undefined,
+      });
+      return (performance.now() - t0) / frames;
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  };
+}

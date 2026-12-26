@@ -81,6 +81,9 @@ Never accept memory as evidence. If you think something is wrong but can't open 
 ## Step 4: Narration and research problems
 You never change the narration. If you find that a **spoken** fact or a `research.md` visual cue is itself wrong, list it under `## Narration / research issues` with the URL you opened. This is the owner's decision, because the narration is frozen after approval.
 
+## Engineering audit (scenes with `scene3d.machine`)
+These have no era. Instead, open the reference drawings in `research.md` `## Machine reference` and judge each of these PASS or FIX, citing the source: part arrangement (cylinder direction, timing drive side, valve and port sides), proportions, materials, motion order (valves and spark against piston position), what the cuts show, label and arrow targets, and values against `machine-sheet.json`. Check the script before render, and review stills when they exist. Where no drawing was found, say so; never pass a detail you could not check as if you had.
+
 ## Output: `videos/<channel>/<slug>/visual-audit.md`
 
 ```markdown

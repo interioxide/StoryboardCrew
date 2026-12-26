@@ -238,6 +238,10 @@ A beat that has only one of the three is a summary, not a story: rewrite it or m
   - Total words (hook + beats + outro) inside `limits.words`. Shorts: prefer 4–6 tight beats so the scene-director can keep visual pacing brisk. Long-form: about one beat per 12–15 s of target duration, grouped into chapters.
   - First use Glob on `videos/<channel>/*/script.md` (this channel's videos), read the **3 most recent** other scripts, and do not reuse their hook pattern, opening beat, or overall narrative shape.
 
+## Engineering videos (`machine-sheet.json` exists)
+- **Two layers.** The voice keeps the plain-word rules ("a metal arm turns the push into spin"). Technical names and figures go on screen as labels, which the scene director adds; give at most one figure in a spoken sentence.
+- Say only what the fact sheet and the four-stroke cycle support: intake (inlet valve open, piston away from the head), compression (both closed), power (spark, both closed), exhaust (exhaust valve open, piston toward the head).
+
 ## Output: `videos/<channel>/<slug>/script.md`, exactly this format (code parses it)
 
 ```markdown

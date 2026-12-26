@@ -25,6 +25,8 @@ import { resolveVehicleOverlaps } from "../lib/obstacles3d";
 import { collectJumpDustVfx } from "../lib/jumpDust";
 import { Practicals } from "./Practicals";
 import { PostFx } from "./PostFx";
+import type { StyleBible } from "../../src/config/styleBibleTypes";
+import { EngineScene } from "./engineering/EngineScene";
 import { blendDof, dofParams, type DofParams } from "../lib/postfx";
 import { slowmoFrame } from "../lib/slowmo";
 import { worldZonesFor } from "../lib/worldPlacement";
@@ -146,6 +148,10 @@ const CameraRig: React.FC<{ pose: Camera3dPose }> = ({ pose }) => {
 };
 
 export type Scene3DProps = {
+  /** Where machine labels may go, in px: inside the safe zones and above the captions. */
+  zones?: { top: number; bottom: number; left: number; right: number };
+  /** Style bible `engineering` settings, for machine scenes. */
+  engineering?: StyleBible["engineering"];
   scene3d: Scene3dSpec;
   characters: CharacterSpec[];
   globalFrame: number;
@@ -190,8 +196,12 @@ export type Scene3DProps = {
   photoHeadMeta?: Record<string, PhotoHeadMeta>;
 };
 
+/** A scene with a machine is drawn on the engineering stage; every other scene is a world scene. */
+export const Scene3D: React.FC<Scene3DProps> = props =>
+  props.scene3d.machine?.data ? <EngineScene {...props} /> : <Scene3DWorld {...props} />;
+
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
-export const Scene3D: React.FC<Scene3DProps> = ({
+const Scene3DWorld: React.FC<Scene3DProps> = ({
   scene3d: authoredScene3d, characters: authoredCharacters, globalFrame, revealAt, durationFrames, width, height, talking = false, mouthShape, staticMode = false, sceneId, emphasisFrames = [], cameraStyle, carry, joinFrom, postFx, renderStyle = DEFAULT_RENDER_STYLE, modelCatalog, docRevealStyle, clothSway = DEFAULT_STYLE_BIBLE.acting.cloth_sway, photoHeadMeta,
 }) => {
   // Physical set layout: apply optional battlefield standoff spacing, then resolve furniture & tabletops.

@@ -171,9 +171,11 @@ export function evaluateQa(inp: QaInputs): QaReport {
   });
 
   if (inp.frozenRanges) {
-    // The outro card is meant to hold still; only the story counts.
-    const outro = plan.scenes.find(sc => sc.role === "outro");
-    const excluded: [number, number][] = outro ? [[outro.startFrame / plan.fps, (outro.startFrame + outro.durationFrames) / plan.fps]] : [];
+    // The outro card is meant to hold still. Engine scenes turn slowly on purpose, to stay on the stroke being
+    // narrated. Neither counts.
+    const excluded = plan.scenes
+      .filter(sc => sc.role === "outro" || sc.scene3d?.machine)
+      .map((sc): [number, number] => [sc.startFrame / plan.fps, (sc.startFrame + sc.durationFrames) / plan.fps]);
     const pct = frozenPct(inp.frozenRanges, p.durationSeconds, excluded);
     const limit = b.pacing.max_static_frame_pct ?? 5;
     checks.push({

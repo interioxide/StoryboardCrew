@@ -236,6 +236,13 @@ Match the reference cartoon short (see `docs/superpowers/specs/2026-11-29-refere
 - **Pose field (legacy compatibility):**
   - Still set `pose` to a valid value from `channels/<id>/channel.json` (`narrator.poses`) on every scene so validation passes.
 
+## Engineering scenes (`scene3d.machine`)
+Use them when `machine-sheet.json` exists, for the lines that explain how the machine works; hooks or stories about people stay ordinary scenes. Read **Engineering scenes** in `docs/SCRIPT_SYNTAX.md` for every field.
+- Set `"enclosure": { "type": "engineering" }`; leave `characters` empty unless the line needs a person.
+- Show one idea per scene, matched to the spoken words: set `startDeg` to the stroke being described and time cuts, labels and arrows with `atWord`. A stroke is half a turn: set `shownRpm` to about 27 ÷ scene seconds so the picture stays on the stroke being spoken (20 is only for showing the whole cycle).
+- Put names and figures in `labels` and `dimensions` (`value` = a sheet id), never typed into text. At most 4 boxes at once in 9:16, 8 in 16:9.
+- Start whole, then cut. Explode only after the engine holds, and only a few parts in 9:16.
+
 ## Output: write `videos/<channel>/<slug>/script.json`
 
 **Write it once, compactly.** Use no indentation beyond one space per level and no spaces after `:` or `,`, and keep any object or array that fits in about 160 characters on one line. (The example below is spread out only so you can read it.) Use `Write` only to create the file.

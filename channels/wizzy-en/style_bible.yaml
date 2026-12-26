@@ -176,6 +176,29 @@ infographics: # infographic scene templates (charts, stats, pictograms, flows); 
   sweep: true # diagonal light sweep across a card on reveal
   mid_layer: true # soft noise layer behind the card
   min_icon_px: 26 # pictogram icons smaller than this (9:16) trigger a validation warning
+engineering: # engineering scenes (enclosure.type: engineering)
+  backdrop: "#E7EAEF"
+  floor: "#D8DCE2"
+  grid_major: "#7A8594"
+  grid_minor: "#A7B0BC"
+  lens_fov_deg: 15 # low-distortion lens
+  camera_drift_deg: 18 # how far the camera swings around the machine over one scene
+  camera_push_pct: 12 # how much the machine grows over one scene
+  cut_face: "#C9CFD8"
+  cut_hatch: "#1D1D1F"
+  ao_intensity: 0.9 # crevice shading (0 = off)
+  edge_samples: 4 # multisampling; drop to 2 if software-only renders are too slow
+  heat_stops: ["#20114B", "#5B1A6E", "#A52C60", "#E45A31", "#F9A31B", "#F7E85C"] # lightness rises with heat
+  intake_flow: "#2F80ED"
+  exhaust_flow: "#C0561B"
+  force_arrow: "#E63946"
+  torque_arrow: "#2A9D8F"
+  label_fill: "#F7F4EC"
+  label_ink: "#1D1D1F"
+  dimension_line: "#1D1D1F"
+  read_wps: 3.5 # words per second a label stays readable at
+  max_labels: { portrait: 4, landscape: 8 }
+
 export:
   video_codec: "h264"
   video_profile: "high"

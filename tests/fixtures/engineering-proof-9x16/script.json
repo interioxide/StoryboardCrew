@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "slug": "engineering-proof-9x16",
+  "topic": "How a four-stroke motorcycle engine works",
+  "format": "short-9x16",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Tiny explosions run your motorbike.",
+    "measuredSeconds": 2.58
+  },
+  "narrationSeconds": 36.3,
+  "metadata": {
+    "title": "Inside a motorcycle engine",
+    "description": "How the four strokes work.\n\nSources:\n- https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf",
+    "hashtags": [
+      "#shorts",
+      "#history",
+      "#engine"
+    ],
+    "thumbnailText": "Inside your engine",
+    "heroSceneId": "s2"
+  },
+  "channel": "wizzy-en",
+  "title": "Inside a motorcycle engine",
+  "scenes": [
+    {
+      "id": "s1",
+      "role": "hook",
+      "narration": "Tiny explosions run your motorbike.",
+      "template": "title-card",
+      "pose": "surprised",
+      "templateProps": {
+        "title": "Inside your engine"
+      },
+      "onScreenText": [
+        "Tiny explosions"
+      ],
+      "scene3d": {
+        "enclosure": {
+          "type": "engineering"
+        },
+        "lighting": "day",
+        "machine": {
+          "type": "four-stroke-engine",
+          "motion": {
+            "startDeg": 0,
+            "shownRpm": 20
+          },
+          "cut": {
+            "parts": [
+              "cylinder-block",
+              "cylinder-head"
+            ],
+            "atPct": 0.35
+          },
+          "flow": true
+        }
+      },
+      "characters": []
+    },
+    {
+      "id": "s2",
+      "role": "body",
+      "narration": "First, a metal plug called the piston slides back and pulls in air mixed with fuel.",
+      "template": "full_cutaway",
+      "pose": "surprised",
+      "templateProps": {
+        "label": "Intake"
+      },
+      "onScreenText": [
+        "Intake"
+      ],
+      "scene3d": {
+        "enclosure": {
+          "type": "engineering"
+        },
+        "lighting": "day",
+        "machine": {
+          "type": "four-stroke-engine",
+          "motion": {
+            "startDeg": 365,
+            "shownRpm": 5
+          },
+          "cut": {
+            "parts": [
+              "cylinder-block",
+              "cylinder-head"
+            ],
+            "atPct": 0
+          },
+          "flow": true,
+          "strokeName": true,
+          "labels": [
+            {
+              "part": "piston",
+              "text": "Piston",
+              "atPct": 0.1,
+              "untilPct": 1.0
+            },
+            {
+              "part": "intake-valve",
+              "text": "Intake valve",
+              "atPct": 0.25,
+              "untilPct": 1.0,
+              "spotlight": false
+            }
+          ],
+          "dimensions": [
+            {
+              "value": "bore",
+              "atPct": 0.55,
+              "untilPct": 1.0
+            }
+          ]
+        }
+      },
+      "characters": [],
+      "sources": [
+        "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf"
+      ]
+    },
+    {
+      "id": "s3",
+      "role": "body",
+      "narration": "Next, both little doors shut, and the piston squeezes that mix into a tiny space.",
+      "template": "full_cutaway",
+      "pose": "surprised",
+      "templateProps": {
+        "label": "Compression"
+      },
+      "onScreenText": [
+        "Compression"
+      ],
+      "scene3d": {
+        "enclosure": {
+          "type": "engineering"
+        },
+        "lighting": "day",
+        "machine": {
+          "type": "four-stroke-engine",
+          "motion": {
+            "startDeg": 545,
+            "shownRpm": 5
+          },
+          "cut": {
+            "parts": [
+              "cylinder-block",
+              "cylinder-head"
+            ],
+            "atPct": 0
+          },
+          "flow": true,
+          "strokeName": true,
+          "arrows": [
+            {
+              "kind": "force",
+              "part": "piston",
+              "atPct": 0.4
+            }
+          ],
+          "labels": [
+            {
+              "part": "intake-valve",
+              "text": "Intake valve",
+              "atPct": 0.1,
+              "untilPct": 1.0
+            },
+            {
+              "part": "exhaust-valve",
+              "text": "Exhaust valve",
+              "atPct": 0.1,
+              "untilPct": 1.0
+            }
+          ],
+          "dimensions": [
+            {
+              "value": "stroke",
+              "atPct": 0.55,
+              "untilPct": 1.0
+            }
+          ]
+        }
+      },
+      "characters": [],
+      "sources": [
+        "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf"
+      ]
+    },
+    {
+      "id": "s4",
+      "role": "body",
+      "narration": "A spark lights it. The hot gas shoves the piston, and a metal arm turns that shove into spin.",
+      "template": "full_cutaway",
+      "pose": "surprised",
+      "templateProps": {
+        "label": "Power"
+      },
+      "onScreenText": [
+        "Power"
+      ],
+      "scene3d": {
+        "enclosure": {
+          "type": "engineering"
+        },
+        "lighting": "day",
+        "machine": {
+          "type": "four-stroke-engine",
+          "motion": {
+            "startDeg": 5,
+            "shownRpm": 4.5
+          },
+          "cut": {
+            "parts": [
+              "cylinder-block",
+              "cylinder-head"
+            ],
+            "atPct": 0
+          },
+          "flow": true,
+          "strokeName": true,
+          "arrows": [
+            {
+              "kind": "force",
+              "part": "piston",
+              "atPct": 0.15,
+              "untilPct": 0.6
+            },
+            {
+              "kind": "torque",
+              "part": "crankshaft",
+              "atPct": 0.55
+            }
+          ],
+          "labels": [
+            {
+              "part": "spark-plug",
+              "text": "Spark plug",
+              "atPct": 0.05,
+              "untilPct": 0.5
+            },
+            {
+              "part": "connecting-rod",
+              "text": "Connecting rod",
+              "atPct": 0.5,
+              "untilPct": 1.0
+            },
+            {
+              "part": "crankshaft",
+              "text": "Crankshaft",
+              "atPct": 0.6,
+              "untilPct": 1.0
+            }
+          ]
+        }
+      },
+      "characters": [],
+      "sources": [
+        "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf"
+      ]
+    },
+    {
+      "id": "s5",
+      "role": "body",
+      "narration": "Last, the other door opens, and the piston pushes the burnt gas out.",
+      "template": "full_cutaway",
+      "pose": "surprised",
+      "templateProps": {
+        "label": "Exhaust"
+      },
+      "onScreenText": [
+        "Exhaust"
+      ],
+      "scene3d": {
+        "enclosure": {
+          "type": "engineering"
+        },
+        "lighting": "day",
+        "machine": {
+          "type": "four-stroke-engine",
+          "motion": {
+            "startDeg": 185,
+            "shownRpm": 5
+          },
+          "cut": {
+            "parts": [
+              "cylinder-block",
+              "cylinder-head"
+            ],
+            "atPct": 0
+          },
+          "flow": true,
+          "strokeName": true,
+          "labels": [
+            {
+              "part": "exhaust-valve",
+              "text": "Exhaust valve",
+              "atPct": 0.1,
+              "untilPct": 1.0,
+              "spotlight": true
+            },
+            {
+              "part": "camshaft",
+              "text": "Camshaft",
+              "atPct": 0.45,
+              "untilPct": 1.0
+            }
+          ]
+        }
+      },
+      "characters": [],
+      "sources": [
+        "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf"
+      ]
+    },
+    {
+      "id": "s6",
+      "role": "body",
+      "narration": "The hottest part is the door that lets burnt gas out. Thin outside fins carry heat away.",
+      "template": "full_cutaway",
+      "pose": "surprised",
+      "templateProps": {
+        "label": "Heat"
+      },
+      "onScreenText": [
+        "Heat"
+      ],
+      "scene3d": {
+        "enclosure": {
+          "type": "engineering"
+        },
+        "lighting": "day",
+        "machine": {
+          "type": "four-stroke-engine",
+          "motion": {
+            "startDeg": 30,
+            "shownRpm": 20
+          },
+          "cut": {
+            "parts": [
+              "cylinder-block",
+              "cylinder-head"
+            ],
+            "atPct": 0
+          },
+          "heat": {
+            "atPct": 0
+          },
+          "labels": [
+            {
+              "part": "cylinder-block",
+              "text": "Cooling fins",
+              "atPct": 0.4,
+              "untilPct": 1.0
+            }
+          ]
+        }
+      },
+      "characters": [],
+      "sources": [
+        "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf"
+      ]
+    },
+    {
+      "id": "s7",
+      "role": "body",
+      "narration": "Pull a few parts off, and you can see the heart of it: a piston, an arm, and a crank.",
+      "template": "full_cutaway",
+      "pose": "surprised",
+      "templateProps": {
+        "label": "Three parts"
+      },
+      "onScreenText": [
+        "Three parts"
+      ],
+      "scene3d": {
+        "enclosure": {
+          "type": "engineering"
+        },
+        "lighting": "day",
+        "machine": {
+          "type": "four-stroke-engine",
+          "motion": {
+            "startDeg": 90,
+            "shownRpm": 0
+          },
+          "explode": {
+            "parts": [
+              "piston",
+              "connecting-rod",
+              "crankshaft"
+            ],
+            "atPct": 0,
+            "untilPct": 0.5
+          },
+          "labels": [
+            {
+              "part": "piston",
+              "text": "Piston",
+              "atPct": 0.35,
+              "untilPct": 1.0
+            },
+            {
+              "part": "connecting-rod",
+              "text": "Arm (connecting rod)",
+              "atPct": 0.35,
+              "untilPct": 1.0
+            },
+            {
+              "part": "crankshaft",
+              "text": "Crank",
+              "atPct": 0.35,
+              "untilPct": 1.0
+            }
+          ]
+        }
+      },
+      "characters": [],
+      "sources": [
+        "https://2rom-prd-data.hondamotopub.com/om/HPI/Wave110%20Alpha/2018/Wave110%CE%B1_32K09E100_0.pdf"
+      ]
+    }
+  ]
+}

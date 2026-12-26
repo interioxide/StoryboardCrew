@@ -90,6 +90,11 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
 5. **Country / State / Empire Visual Flag Notes:**
    - List every country, state, or historical empire featured in the beats so the `scene-director` and `scene-reviewer` ensure its 3D flag is displayed in the corresponding scenes.
 
+## Engineering videos (`machine-sheet.json` exists)
+- Check every spoken mechanical claim against the sheet and the cycle: which valve is open, which way the piston moves, what pushes what. A wrong one (for example the intake valve letting burnt gas out) is FIX, naming the correct part.
+- Technical names and figures that appear only in on-screen labels are **not** findings, even without a spoken explanation.
+- Two or more measurements in one spoken beat is FIX: move all but one into labels.
+
 ## Output: `videos/<channel>/<slug>/script-audit.md`
 
 ```markdown

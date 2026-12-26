@@ -47,6 +47,15 @@
     "currency": { "code": "PHP", "symbol": "₱" },
     "everydayComparisons": ["isang kilong bigas", "pamasahe sa jeep", "minimum na sahod sa isang araw", "isang tasa ng kape sa coffee shop"]
   },
+  "units": { "imperial": false },
+  "engineeringNotes": {
+    "scale": "{n}× ng tunay na laki",
+    "slowed": "{n}× na pinabagal",
+    "typical": "Karaniwang timing",
+    "square": "1 parisukat = {n}",
+    "cooler": "mas malamig",
+    "hotter": "mas mainit"
+  },
   "outro": {
     "style": "pill",
     "followLabel": "I-follow",

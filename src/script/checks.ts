@@ -1,3 +1,6 @@
+import { EngineeringSchema } from "../config/styleBibleTypes.js";
+import { engineeringErrors, engineeringWarnings, type SheetFile } from "./engineeringChecks.js";
+import { FORMAT } from "../render/format.js";
 import type { ChannelConfig } from "../config/channel.js";
 import type { TemplatesConfig } from "../config/templates.js";
 import { checkTemplateProps } from "../render/templateProps.js";
@@ -418,6 +421,8 @@ export function checkScriptJson(
     targetDurationSeconds?: number;
     /** The channel's style bible (16:9 hook limit); built-in 16:9 defaults when absent. */
     styleBible?: StyleBible;
+    /** The video folder's machine-sheet.json, for scenes with `scene3d.machine`. */
+    machineSheet?: SheetFile;
   },
 ): string[] {
   const draft = withStandInMetadata(j);
@@ -436,6 +441,9 @@ export function checkScriptJson(
   const targetDur = d.targetDurationSeconds ?? ctx.targetDurationSeconds;
   const errs: string[] = [];
 
+  const labelLimits = (ctx.styleBible?.engineering ?? EngineeringSchema.parse({})).max_labels;
+  errs.push(...engineeringErrors(d.scenes, ctx.machineSheet ?? {}, ctx.researchMd ?? "", FORMAT.fps,
+    d.format === "landscape-16x9" ? labelLimits.landscape : labelLimits.portrait));
   errs.push(...checkScriptMd(md, { ...ctx, mode: effectiveMode, targetDurationSeconds: targetDur, format: d.format }).map(e => `script.md: ${e}`));
   if (md.status !== "approved") errs.push(`script.md is not approved (Status: ${md.status})`);
   if (d.voice !== c.voice.id) errs.push(`voice "${d.voice}" does not match channel.json voice "${c.voice.id}"`);
@@ -883,10 +891,12 @@ export function checkScriptJson(
       flatOutdoorStreak = [];
     }
   }
-  if (d.presentation === "cinematic" && body3d.length >= 6) {
-    const moods = new Set(body3d.map(s => s.scene3d!.lighting));
+  // The engineering stage has its own fixed lighting, so those scenes carry no mood of their own.
+  const moodScenes = body3d.filter(s => !s.scene3d!.machine);
+  if (d.presentation === "cinematic" && moodScenes.length >= 6) {
+    const moods = new Set(moodScenes.map(s => s.scene3d!.lighting));
     if (moods.size < 2) {
-      errs.push(`video: cinematic presentation with ${body3d.length} body scenes uses only one lighting mood ("${[...moods][0]}"); add at least 2 distinct lighting moods for a visual story arc`);
+      errs.push(`video: cinematic presentation with ${moodScenes.length} body scenes uses only one lighting mood ("${[...moods][0]}"); add at least 2 distinct lighting moods for a visual story arc`);
     }
   }
 
@@ -1324,6 +1334,8 @@ export function sceneWarnings(
   j: unknown,
   ctx: {
     wordsPerSecond?: number;
+    /** Style bible engineering.read_wps. */
+    readWps?: number;
     pacing?: { shot_avg_s: [number, number]; shot_max_s: number; max_soft_transitions: number };
     camera?: { max_move_kinds_per_video: number; impact_moves: string[] };
     transitions?: { max_showy: number; max_emotional?: number };
@@ -1339,6 +1351,7 @@ export function sceneWarnings(
   const parsed = ScriptJsonSchema.safeParse(withStandInMetadata(j) ?? j);
   if (!parsed.success) return [];
   const out: string[] = [];
+  out.push(...engineeringWarnings(parsed.data.scenes, { wordsPerSecond: wps, readWps: ctx.readWps ?? 3.5 }));
   out.push(...movementWarnings(parsed.data), ...shotJoinWarnings(parsed.data.scenes));
   let shotCount = 0;
   /** Seconds the last scene's final shot ran, for a scene that plays on from it (continuesShot). */
@@ -1489,7 +1502,7 @@ export function sceneWarnings(
         }
       }
     }
-    if (s.role !== "outro" && s.role !== "shoutout" && s.scene3d) {
+    if (s.role !== "outro" && s.role !== "shoutout" && s.scene3d && s.scene3d.enclosure?.type !== "engineering") {
       const sc = s.scene3d;
       const minItems = ctx.staging?.min_set_items ?? DEFAULT_MIN_SET_ITEMS;
       const items = sc.setPieces.length + sc.props.length + (sc.dressing?.length ?? 0) + (sc.practicals?.length ?? 0) + (sc.animals?.length ?? 0);

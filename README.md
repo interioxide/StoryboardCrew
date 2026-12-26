@@ -88,6 +88,10 @@ Every video renders through one unified single-pass pipeline (`npm run new-video
 
 Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
+## Engineering explainers
+
+For "how does it work" videos about machines, a scene can show a moving, cut-open **four-stroke engine** with gas flow, heat colours, force arrows, labels and measurements, in 9:16 or 16:9. Every number comes from a sourced fact sheet (`machine-sheet.json`), and the render stops if one is wrong or missing. The engine is the only machine so far. Fields: [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#engineering-scenes-scene3dmachine).
+
 ## Requirements
 
 - Node.js 20+ (built on 24; [OpenSpec](#planning-code-changes-openspec) needs 22.20+)
@@ -260,6 +264,8 @@ A typo fails loudly with the field path, e.g. `voice.engine: Invalid option: exp
 ```
 
 Scene templates live in `remotion/templates/`; the 3D worlds and characters in `remotion/three/`.
+
+Engineering scenes also read `units` (`{ "imperial": true }` adds the imperial figure after each metric one) and `engineeringNotes` (the on-screen notes in your language; English by default).
 
 ### Brief options
 
@@ -537,7 +543,7 @@ A rendered video isn't done until it passes:
 npm run qa -- videos/<channel>/<slug>          # or a specific .mp4
 ```
 
-It writes `qa_report.md` (to `videos/<channel>/<slug>/` and `out/<slug>/`) with PASS, WARN or FAIL for: duration, resolution, frame rate and codec, integrated loudness and true peak, silence gaps, speaking rate, a moving first frame for the hook, no fully still frames, a mid-video re-hook, visual change cadence, moving holds, caption and UI clearance, caption length and contrast, flash frequency, dates spoken in English (Tagalog channels), and the asset license ledger and attributions. Exit 0 means passed, 1 means a check failed.
+It writes `qa_report.md` (to `videos/<channel>/<slug>/` and `out/<slug>/`) with PASS, WARN or FAIL for: duration, resolution, frame rate and codec, integrated loudness and true peak, silence gaps, speaking rate, a moving first frame for the hook, no fully still frames (the outro and engine scenes are not counted), a mid-video re-hook, visual change cadence, moving holds, caption and UI clearance, caption length and contrast, flash frequency, dates spoken in English (Tagalog channels), and the asset license ledger and attributions. Exit 0 means passed, 1 means a check failed.
 
 ## Assets and licenses
 

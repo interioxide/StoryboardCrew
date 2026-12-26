@@ -40,6 +40,9 @@ Read `sheet.png` for pacing/continuity and inspect the higher-res per-scene stil
 
 9. **Does it carry the cinematic DNA?** (`docs/superpowers/specs/2026-12-07-rickclips-cinematic-dna-review.md`) FIX: the beat's key noun (a message, contract, amount, time, object) spoken but never shown in-world or via a close-up on its word; a sparse set (under `staging.min_set_items` items) in a non-ECU shot; extras standing blank while the line lands (add `groupReactions` on the key word); a cut between two spots of one set that a `fly-between` (with `flyTo`) would carry in one take. For a `scene3d.docReveal` scene, also FIX: document text you cannot read on the contact sheet, a key line or stamp appearing before the narrator says it, the paper covering the caption band, or a document whose wording doesn't match the narration.
 
+## Engineering scenes (`scene3d.machine`)
+Judge these on: the machine is whole in frame and large; the cut or exploded view shows what the line says; labels point at the right part, do not cover it or each other, and clear the captions and watermark; the stroke shown matches the narration. A slowly turning engine is intended, not a frozen shot.
+
 ## Output: `videos/<channel>/<slug>/render/review/review.md`
 
 ```markdown

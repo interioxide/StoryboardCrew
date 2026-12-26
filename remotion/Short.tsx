@@ -98,6 +98,13 @@ const SceneView: React.FC<{
               ? { carry: { role: "out" as const, progress: (frame - exit.startAt) / exit.frames } }
               : {})}
           cameraStyle={cameraStyleOf(bible)}
+          engineering={bible.engineering ?? DEFAULT_STYLE_BIBLE.engineering}
+          zones={{
+            top: height * bible.safe_zones.top,
+            bottom: layout.captions.top - height * 0.045,
+            left: Math.max(40, width * (bible.safe_zones.left ?? 0)),
+            right: width * bible.safe_zones.right,
+          }}
           postFx={{
             depthOfField: bible.render_flags.depth_of_field ?? true,
             dofStrength: bible.render_flags.dof_strength ?? 1,

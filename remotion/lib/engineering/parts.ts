@@ -1,0 +1,11 @@
+/** Names shared by the fact sheet, the validator and the renderer. Pure: no Node or React imports. */
+export const ENGINE_PARTS = [
+  "cylinder-block", "cylinder-head", "crankshaft", "connecting-rod", "piston", "piston-pin", "piston-rings",
+  "camshaft", "intake-rocker", "exhaust-rocker", "timing-drive", "intake-valve", "exhaust-valve", "valve-springs", "spark-plug", "intake-port", "exhaust-port",
+] as const;
+
+export type EnginePart = (typeof ENGINE_PARTS)[number];
+
+export const ENGINEERING_MATERIALS = ["forged-steel", "cast-iron", "aluminium", "copper", "brass", "rubber"] as const;
+
+export type EngineeringMaterial = (typeof ENGINEERING_MATERIALS)[number];

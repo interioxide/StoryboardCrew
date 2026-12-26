@@ -1,3 +1,6 @@
+import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
+import type { EngineeringNotes } from "../config/engineeringNotes.js";
+import type { EngineeringMaterial } from "../../remotion/lib/engineering/parts.js";
 import { z } from "zod";
 import { closestObjectNames, SET_PIECE_OBJECTS, SET_PIECE_OBJECT_NAMES, type SetPieceObjectName } from "./setPieceObjects.js";
 import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
@@ -1074,7 +1077,7 @@ export const WaterModuleSchema = z.object({
 });
 
 export const EnclosureModuleSchema = z.object({
-  type: z.enum(["open", "room", "prison", "fluid", "vessel", "space", "underwater", "car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior"]).default("open"),
+  type: z.enum(["open", "room", "prison", "fluid", "vessel", "space", "underwater", "car-interior", "aircraft-interior", "cockpit", "train-interior", "bus-interior", "engineering"]).default("open"),
   wallColor: hexColor.optional(),
   trimColor: hexColor.optional(),
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
@@ -1354,6 +1357,104 @@ export const ProjectileSpecSchema = z.object({
   leadTarget: z.boolean().optional(),
 });
 
+/**
+ * A ready-built machine whose geometry and numbers come from machine-sheet.json. Parts are named
+ * (see remotion/lib/engineering/parts.ts); `value` in a label is an id in the sheet's `values`.
+ */
+/** When something appears and, optionally, leaves: by spoken word or scene fraction. */
+const machineTiming = {
+  atWord: z.number().int().min(0).optional(),
+  atPct: z.number().min(0).max(1).optional(),
+  untilWord: z.number().int().min(0).optional(),
+  untilPct: z.number().min(0).max(1).optional(),
+};
+
+export const MachineSchema = z.object({
+  type: z.enum(["four-stroke-engine"]),
+  /** How many times life size the machine is drawn; labels and dimensions still state real sizes. */
+  displayScale: z.number().min(1).max(40).default(6),
+  motion: z.object({
+    /** Crank angle at the start: 0 is top dead centre at the start of the power stroke. */
+    startDeg: z.number().min(0).max(720).default(0),
+    /** Speed shown on screen; 0 holds still. */
+    shownRpm: z.number().min(0).max(120).default(20),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    /** Slow down and rest exactly at this crank angle. */
+    holdAtDeg: z.number().min(0).max(720).optional(),
+    holdAtWord: z.number().int().min(0).optional(),
+    holdAtPct: z.number().min(0).max(1).optional(),
+  }).prefault({}),
+  /** Section cut: only the named parts are sliced. */
+  cut: z.object({
+    parts: z.array(z.string().max(32)).min(1).max(15),
+    axis: z.enum(["x", "y", "z"]).default("z"),
+    /** Position along the axis, in real millimetres from the crank centre. */
+    at: z.number().min(-500).max(500).default(0),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    /** Parts that normally stay whole (shafts, pins, valves, springs, rod) but are cut here on purpose. */
+    allowWhole: z.array(z.string().max(32)).max(15).optional(),
+  }).optional(),
+  /** Housing that fades to a see-through shell, so the moving parts inside stay in view. */
+  seeThrough: z.object({
+    parts: z.array(z.string().max(32)).min(1).max(15),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+  }).optional(),
+  /** Exploded view in assembly order; it closes again from `untilWord`. The engine must be holding still. */
+  explode: z.object({
+    /** Only these parts move; all of them when left out. */
+    parts: z.array(z.string().max(32)).min(1).max(17).optional(),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    untilWord: z.number().int().min(0).optional(),
+    untilPct: z.number().min(0).max(1).optional(),
+    /** Dashed lines from each part back to its place. */
+    guides: z.boolean().default(true),
+  }).optional(),
+  /** Gas moving through the ports and filling the cylinder. */
+  flow: z.boolean().default(false),
+  /** Colour parts by relative heat, with a legend. */
+  heat: z.object({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional() }).optional(),
+  /** Show the current stroke's name, taken from the crank angle. */
+  strokeName: z.boolean().default(false),
+  /** Direction of force (piston, rod, valves) or turning (crankshaft, camshaft) on a part. */
+  arrows: z.array(z.object({
+    kind: z.enum(["force", "torque"]),
+    part: z.string().max(32),
+    value: z.string().min(1).max(40).optional(),
+    ...machineTiming,
+  })).max(6).default([]),
+  /** Measurements drawn on the machine, each named by the sheet value it shows. */
+  dimensions: z.array(z.object({ value: z.string().min(1).max(40), ...machineTiming })).max(8).default([]),
+  labels: z.array(z.object({
+    part: z.string().max(32),
+    text: z.string().min(1).max(32).optional(),
+    value: z.string().min(1).max(40).optional(),
+    /** Dim the other parts while this label shows. */
+    spotlight: z.boolean().optional(),
+    ...machineTiming,
+  }).refine(l => l.text !== undefined || l.value !== undefined, { message: "a machine label needs `text` or `value`" })).max(12).default([]),
+});
+
+/** Filled in by the render planner from machine-sheet.json; scripts cannot set it. */
+export type MachineData = {
+  dims: EngineDims;
+  /** Ready-to-draw "Name: value" text for every sheet value that may be shown. */
+  texts: Record<string, string>;
+  /** The same values without their names. */
+  numbers: Record<string, string>;
+  /** The channel's words for the on-screen notes; `{n}` is replaced by a number. */
+  notes: EngineeringNotes;
+  materials: Record<string, EngineeringMaterial>;
+  /** How many times slower than the real machine the motion is shown; null when held still. */
+  slowed: number | null;
+  typicalTiming: boolean;
+};
+
+export type MachineSpec = z.infer<typeof MachineSchema> & { data?: MachineData };
+
 export const Scene3dSchema = z.object({
   ground: GroundModuleSchema.optional(),
   water: WaterModuleSchema.optional(),
@@ -1435,6 +1536,8 @@ export const Scene3dSchema = z.object({
   vfx: z.array(Vfx3dSchema).max(14).optional(),
   /** Up to 16 deterministic 3D ballistic projectiles or volleys (arrows, bolts, bullets, cannonballs, spears). */
   projectiles: z.array(ProjectileSpecSchema).max(16).optional(),
+  /** A ready-built machine for engineering explainers; needs machine-sheet.json beside script.json. */
+  machine: MachineSchema.optional(),
   /** Zoom-to-read document beat: a legible in-world document filling the frame above the captions. */
   docReveal: DocRevealSchema.optional(),
   /** Up to 4 world-space 3D callout pointer lines & organelle/anatomy labels. */
@@ -1761,7 +1864,7 @@ export type PracticalLightSpec = z.infer<typeof PracticalLightSchema>;
 export type Shot3dSpec = z.infer<typeof Shot3dSchema>;
 export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
-export type Scene3dSpec = z.infer<typeof Scene3dSchema>;
+export type Scene3dSpec = Omit<z.infer<typeof Scene3dSchema>, "machine"> & { machine?: MachineSpec };
 export type Vfx3dSpec = z.infer<typeof Vfx3dSchema>;
 export type ProjectileSpec = z.infer<typeof ProjectileSpecSchema>;
 export type CrowdBehavior = (typeof CROWD_BEHAVIORS)[number];
