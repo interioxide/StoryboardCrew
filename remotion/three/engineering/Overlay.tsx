@@ -43,9 +43,8 @@ export const Overlay: React.FC<{
   const row = Math.round(size * 1.7);
   const textWidth = (s: string) => Math.ceil(s.length * size * 0.62 + size * 1.2);
 
-  const noteBoxes = notes.map((n, i): Box => ({ x: zones.left, y: zones.top + i * (row + 8), w: textWidth(n), h: row }));
   const legendBox: Box | undefined = legend && {
-    x: zones.left, y: zones.top + notes.length * (row + 8), w: Math.round(width * (portrait ? 0.42 : 0.22)), h: row * 2,
+    x: zones.left, y: zones.top, w: Math.round(width * (portrait ? 0.42 : 0.22)), h: row * 2,
   };
   // The rock key sits along the bottom, two to a row, so it holds still while notes come and go above.
   const keyWidth = Math.max(0, ...rocks.map(r => textWidth(r.name))) + row * 1.6;
@@ -57,17 +56,18 @@ export const Overlay: React.FC<{
   const boxes = layoutLabels(
     tags.map(t => ({ anchor: t.rest, w: textWidth(t.text), h: row, from: t.from, to: t.to })),
     area,
-    [...noteBoxes, ...keyBoxes, ...(legendBox ? [legendBox] : []), watermark, ...avoid],
+    [...keyBoxes, ...(legendBox ? [legendBox] : []), watermark, ...avoid],
     machine,
   );
   const shown = tags.map((t, i) => ({ ...t, box: boxes[i]!, alpha: now < t.from || now >= t.to ? 0 : Math.min(1, (now - t.from) / fade) }));
 
-  const pill = (box: Box, text: string, key: string, alpha = 1) => (
+  const pill = (box: Box, text: string, key: string, alpha = 1, wrap = false) => (
     <div
       key={key}
       style={{
         position: "absolute", left: box.x, top: box.y, width: box.w, height: box.h, opacity: alpha, boxSizing: "border-box",
-        display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap",
+        display: "flex", alignItems: "center", justifyContent: "center",
+        whiteSpace: wrap ? "normal" : "nowrap", textAlign: "center", lineHeight: 1.15, padding: wrap ? "0 10px" : undefined,
         font: `600 ${size}px ${FONT}`, color: look.label_ink, background: look.label_fill,
         border: `2px solid ${look.label_ink}`, borderRadius: row * 0.3,
       }}
@@ -117,7 +117,6 @@ export const Overlay: React.FC<{
           );
         })}
       </svg>
-      {notes.map((n, i) => pill(noteBoxes[i]!, n, `note-${i}`))}
       {rocks.map((r, i) => {
         const box = keyBoxes[i]!;
         const [w, h] = [row * 1.4, row - 4];

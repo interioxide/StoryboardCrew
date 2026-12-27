@@ -1,7 +1,43 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import { getSurfacePbrSet } from "../textures";
 
 export type Finish = { color: string; metalness: number; roughness: number; grain: number };
+
+export type SolidTextureKind = "stone" | "rock" | "metal" | "brick" | "wood" | "plaster";
+
+/** Projects clean, unstretched box-mapped UVs onto any geometry so extruded & box solids tile PBR maps evenly. */
+function withBoxUvs(source: THREE.BufferGeometry, tileSize: number): THREE.BufferGeometry {
+  const g = source.clone();
+  const pos = g.getAttribute("position") as THREE.BufferAttribute;
+  let norm = g.getAttribute("normal") as THREE.BufferAttribute | undefined;
+  if (!norm) {
+    g.computeVertexNormals();
+    norm = g.getAttribute("normal") as THREE.BufferAttribute;
+  }
+  const uvs = new Float32Array(pos.count * 2);
+  const inv = tileSize > 1e-6 ? 1 / tileSize : 1;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ax = Math.abs(norm.getX(i));
+    const ay = Math.abs(norm.getY(i));
+    const az = Math.abs(norm.getZ(i));
+    if (ay >= ax && ay >= az) {
+      uvs[i * 2] = x * inv;
+      uvs[i * 2 + 1] = z * inv;
+    } else if (ax >= ay && ax >= az) {
+      uvs[i * 2] = z * inv;
+      uvs[i * 2 + 1] = y * inv;
+    } else {
+      uvs[i * 2] = x * inv;
+      uvs[i * 2 + 1] = y * inv;
+    }
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  return g;
+}
 
 /** The cut in effect on a part: its plane, and how its cut face is hatched. */
 export type Cut = { plane: THREE.Plane; face: string; hatch: string; angle: number; order: number };
@@ -63,14 +99,38 @@ export const Solid: React.FC<{
   flat?: string | undefined;
   /** Draw the ink edges at full strength (the spotlit part). */
   strong?: boolean | undefined;
-}> = ({ geometry, finish, ink, cut, emissive, opacity = 1, flat, strong }) => {
+  /** Optional procedural PBR surface texture kind (concrete/stone, rock, weathered metal, etc.). */
+  textureKind?: SolidTextureKind | undefined;
+  /** World/model units per single PBR texture tile (auto-sized from bounding box when omitted). */
+  textureTileSize?: number | undefined;
+}> = ({ geometry, finish, ink, cut, emissive, opacity = 1, flat, strong, textureKind, textureTileSize }) => {
   const edges = useMemo(() => new THREE.EdgesGeometry(geometry, 32), [geometry]);
   const planes = useMemo(() => (cut ? [cut.plane] : null), [cut]);
   const hatched = useMemo(() => (cut ? hatchTexture(cut.face, cut.hatch, cut.angle) : null), [cut?.face, cut?.hatch, cut?.angle]);
+  const pbr = useMemo(() => {
+    if (!textureKind) return null;
+    const mode = textureKind === "rock" ? "aged" : "worn";
+    return getSurfacePbrSet(textureKind, mode);
+  }, [textureKind]);
+  const mappedGeometry = useMemo(() => {
+    if (!pbr) return geometry;
+    let tile = textureTileSize;
+    if (!tile) {
+      geometry.computeBoundingBox();
+      const size = new THREE.Vector3();
+      geometry.boundingBox?.getSize(size);
+      tile = Math.max(size.x, size.y, size.z) * 0.28 || 1;
+    }
+    return withBoxUvs(geometry, tile);
+  }, [geometry, pbr, textureTileSize]);
+  const normalScale = useMemo(
+    () => new THREE.Vector2(textureKind === "rock" ? 0.95 : textureKind === "stone" ? 0.72 : 0.45, textureKind === "rock" ? 0.95 : textureKind === "stone" ? 0.72 : 0.45),
+    [textureKind],
+  );
   return (
     <>
       {/* A faded shell draws after what it encloses, writes no depth and casts no shadow. */}
-      <mesh geometry={geometry} castShadow={opacity > 0.6} receiveShadow renderOrder={opacity < 1 ? 1002 : 1000}>
+      <mesh geometry={mappedGeometry} castShadow={opacity > 0.6} receiveShadow renderOrder={opacity < 1 ? 1002 : 1000}>
         {flat ? (
           <meshBasicMaterial
             // Fading changes the shader, so it needs a material of its own: every browser tab must draw it alike.
@@ -84,11 +144,15 @@ export const Solid: React.FC<{
           />
         ) : (
           <meshStandardMaterial
-            key={opacity < 1 ? "faded" : "solid"}
+            key={`${opacity < 1 ? "faded" : "solid"}-${textureKind ?? "plain"}`}
             color={finish.color}
             metalness={finish.metalness}
             roughness={finish.roughness}
-            bumpMap={finish.grain ? grain() : null}
+            map={pbr ? pbr.map : null}
+            normalMap={pbr ? pbr.normalMap : null}
+            normalScale={normalScale}
+            roughnessMap={pbr ? pbr.roughnessMap : null}
+            bumpMap={!pbr && finish.grain ? grain() : null}
             bumpScale={finish.grain * 0.6}
             emissive={emissive ?? "#000000"}
             clippingPlanes={planes}

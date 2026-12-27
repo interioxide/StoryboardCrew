@@ -69,6 +69,8 @@ export type Annotations = {
 };
 
 export type Subject<Pose> = {
+  /** Backdrop style: `"studio"` (default clean grid) or `"valley"` (outdoor sky + mountains for dams). */
+  stageStyle?: "studio" | "valley" | undefined;
   /** Framing in a tall picture, for a subject the usual one leaves small. */
   portraitView?: { fill: number; elevation: number; centreY: number } | undefined;
   stageFrame: StageFrame;

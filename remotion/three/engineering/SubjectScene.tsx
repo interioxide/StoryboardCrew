@@ -11,6 +11,7 @@ import { stageCast } from "../../lib/stageCast";
 import { DEFAULT_STYLE_BIBLE } from "../../lib/styleBible";
 import { Character2D3D } from "../Character2D3D";
 import type { Scene3DProps } from "../Scene3D";
+import { getSkyGradientTexture, getSurfacePbrSet, getValleyMistTexture } from "../textures";
 import { EngineeringPost } from "./EngineeringPost";
 import { Overlay } from "./Overlay";
 import { overlayContent } from "./overlayContent";
@@ -57,6 +58,103 @@ const Camera: React.FC<{ pos: Vec3; lookAt: Vec3; fov: number; far: number }> = 
 /** Studio floor and backdrop with a grid whose spacing states real sizes. No fog, weather or colour grade. */
 /** Where the camera looks from: a block that names its place first comes down from the map's view. */
 const aimFor = (place: boolean) => (t: number, azimuth: number, elevation: number) => (place ? handOff(t, azimuth, elevation) : { azimuth, elevation });
+
+/** Outdoor river-valley diorama stage for hydroelectric dams: sunlit sky dome, layered mountains, valley mist, clouds, and earthy terrain floor. */
+const ValleyStage: React.FC<{ tSec: number }> = ({ tSec }) => {
+  const skyTex = useMemo(() => getSkyGradientTexture("#347CC4", "#9BC9EE", "#DCEAF5"), []);
+  const mistTex = useMemo(() => getValleyMistTexture("#D8E8F4"), []);
+  const groundPbr = useMemo(() => {
+    const pbr = getSurfacePbrSet("rock", "worn");
+    if (!pbr) return null;
+    const clone = (t: THREE.DataTexture) => {
+      const c = t.clone();
+      c.wrapS = c.wrapT = THREE.RepeatWrapping;
+      c.repeat.set(36, 18);
+      c.needsUpdate = true;
+      return c;
+    };
+    return { map: clone(pbr.map), normalMap: clone(pbr.normalMap), roughnessMap: clone(pbr.roughnessMap) };
+  }, []);
+  const groundNormalScale = useMemo(() => new THREE.Vector2(0.45, 0.45), []);
+
+  // Mountain ridge silhouettes sized for the 15° telephoto camera at elevation 7° so peaks, valley dip, and sunlit sky frame the dam cleanly.
+  const ridges = useMemo(() => {
+    const makeRidge = (pts: [number, number][]) => {
+      const s = new THREE.Shape();
+      s.moveTo(pts[0]![0], -2);
+      for (const [x, y] of pts) s.lineTo(x, y);
+      s.lineTo(pts[pts.length - 1]![0], -2);
+      s.closePath();
+      return new THREE.ShapeGeometry(s);
+    };
+    return {
+      far: makeRidge([
+        [-18, 1.1], [-12, 2.3], [-7, 1.7], [-3.2, 2.5], [-1.2, 1.65], [0.2, 1.35],
+        [1.6, 1.55], [3.6, 2.45], [7.5, 1.85], [12, 2.4], [18, 1.2],
+      ]),
+      mid: makeRidge([
+        [-16, 0.7], [-10, 1.8], [-5.5, 1.3], [-2.6, 1.85], [-0.9, 0.95], [0.2, 0.75],
+        [1.4, 1.05], [3.2, 1.75], [6.5, 1.35], [11, 1.85], [16, 0.8],
+      ]),
+      near: makeRidge([
+        [-14, 0.3], [-8, 1.2], [-4, 0.85], [-1.9, 1.05], [-0.7, 0.35],
+        [0.8, 0.35], [2.2, 0.95], [5.0, 1.25], [9, 0.9], [14, 0.4],
+      ]),
+    };
+  }, []);
+
+  const drift = (tSec * 0.05) % 8;
+
+  return (
+    <>
+      <color attach="background" args={["#9BC9EE"]} />
+      {/* Full sky backdrop plane behind the valley so the telephoto lens always sees a crisp blue-to-horizon gradient */}
+      <mesh position={[0, 1.8, -18]} renderOrder={-10}>
+        <planeGeometry args={[54, 10]} />
+        <meshBasicMaterial map={skyTex} depthWrite={false} fog={false} />
+      </mesh>
+      {/* Soft drifting clouds in the upper sky */}
+      {[
+        { x: -1.6 + drift * 0.14, y: 2.35, z: -15.5, sx: 1.45, sy: 0.28 },
+        { x: 1.4 + drift * 0.11, y: 2.65, z: -16.0, sx: 1.75, sy: 0.32 },
+        { x: -0.2 + drift * 0.12, y: 2.05, z: -15.0, sx: 1.15, sy: 0.22 },
+      ].map((c, i) => (
+        <mesh key={i} position={[c.x, c.y, c.z]} scale={[c.sx, c.sy, 1]} renderOrder={-8}>
+          <circleGeometry args={[1, 24]} />
+          <meshBasicMaterial color="#F7FBFF" transparent opacity={0.68} depthWrite={false} fog={false} />
+        </mesh>
+      ))}
+      {/* Layered mountain valley silhouettes */}
+      <mesh geometry={ridges.far} position={[0, -0.1, -12]} renderOrder={-7}>
+        <meshStandardMaterial color="#83A5C4" roughness={0.95} metalness={0} />
+      </mesh>
+      <mesh geometry={ridges.mid} position={[0, -0.1, -7.5]} renderOrder={-6}>
+        <meshStandardMaterial color="#5E8375" roughness={0.94} metalness={0} />
+      </mesh>
+      <mesh geometry={ridges.near} position={[0, -0.1, -4.0]} renderOrder={-5}>
+        <meshStandardMaterial color="#4B6F5C" roughness={0.95} metalness={0} />
+      </mesh>
+      {/* Atmospheric valley mist separating the mountains from the 3D dam cutaway */}
+      <mesh position={[0, 0.85, -3.2]} renderOrder={-4}>
+        <planeGeometry args={[28, 3.0]} />
+        <meshBasicMaterial map={mistTex} transparent opacity={0.48} depthWrite={false} />
+      </mesh>
+      {/* Bounded sunlit valley floor ending right behind the dam so the mountain horizon & sky remain visible */}
+      <mesh position={[0, 0, 5.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[42, 16]} />
+        <meshStandardMaterial
+          color="#6A7F5E"
+          map={groundPbr?.map ?? null}
+          normalMap={groundPbr?.normalMap ?? null}
+          normalScale={groundNormalScale}
+          roughnessMap={groundPbr?.roughnessMap ?? null}
+          roughness={0.92}
+          metalness={0}
+        />
+      </mesh>
+    </>
+  );
+};
 
 const Stage: React.FC<{ look: Look; step: number }> = ({ look, step }) => {
   const lines = useMemo(() => {
@@ -258,12 +356,13 @@ export function SubjectScene<Pose>({
     <div style={{ position: "absolute", inset: 0 }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" gl={{ stencil: true }} camera={{ position: view.pos, fov: look.lens_fov_deg }}>
         <StageSetup clipping={Boolean(cut)} />
-        <Camera pos={view.pos} lookAt={view.lookAt} fov={look.lens_fov_deg} far={view.distance + 30} />
+        <Camera pos={view.pos} lookAt={view.lookAt} fov={look.lens_fov_deg} far={Math.max(view.distance + 30, subject.stageStyle === "valley" ? 180 : 30)} />
         <EngineeringPost samples={look.edge_samples} aoIntensity={look.ao_intensity} shade={!heated} />
-        <hemisphereLight args={["#FFFFFF", "#8A909A", 0.35]} />
+        <hemisphereLight args={subject.stageStyle === "valley" ? ["#CFE8FF", "#5F6E5A", 0.6] : ["#FFFFFF", "#8A909A", 0.35]} />
         <directionalLight
           position={[-3, 5, 4]}
-          intensity={1.15}
+          color={subject.stageStyle === "valley" ? "#FFF7EA" : "#FFFFFF"}
+          intensity={subject.stageStyle === "valley" ? 1.35 : 1.15}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-6}
@@ -272,8 +371,8 @@ export function SubjectScene<Pose>({
           shadow-camera-bottom={-6}
           shadow-normalBias={0.02}
         />
-        <directionalLight position={[4, 2, 1]} intensity={0.35} />
-        <Stage look={look} step={subject.gridMm * scale} />
+        <directionalLight position={[4, 2, 1]} color={subject.stageStyle === "valley" ? "#D6ECFF" : "#FFFFFF"} intensity={subject.stageStyle === "valley" ? 0.45 : 0.35} />
+        {subject.stageStyle === "valley" ? <ValleyStage tSec={tSec} /> : <Stage look={look} step={subject.gridMm * scale} />}
         <group position={origin} scale={scale}>
           {/* The subject's own frame, turned to how it lies on the stage. */}
           <group rotation={[0, 0, axes.turnZ]}>

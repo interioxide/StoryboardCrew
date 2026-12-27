@@ -25,7 +25,7 @@ import { crestAt, depthAt, shoaled, waveSpeed } from "../../lib/model/tsunami";
 import { COLUMN_SHOWN, Eruption } from "./EruptionMarks";
 import { layerProfile } from "../../lib/model/volcanoParts";
 import { coneHeight, styleFor, type Form, type Hazard } from "../../lib/model/volcano";
-import { Arrow, Stream } from "./DamMarks";
+import { Arrow, ReservoirWater, Stream } from "./DamMarks";
 import { streamMarkers } from "../../lib/model/turbines";
 import { modelAnnotations } from "../../lib/model/annotations";
 import { explodeOffsetOf, explodeSteps } from "../../lib/model/explode";
@@ -38,7 +38,17 @@ import type { EngineeringMaterial } from "../../lib/engineering/parts";
 import type { ModelSpec } from "../../../src/script/scriptJson";
 import { blendAt, turnsAt } from "../../lib/model/selection";
 import { INK_FROM, partGeometry } from "./modelGeometry";
-import { Solid, type Finish } from "./Solid";
+import { Solid, type Finish, type SolidTextureKind } from "./Solid";
+
+function damTextureKind(material: string): SolidTextureKind | undefined {
+  if (material === "concrete") return "stone";
+  if (material === "rock" || material === "soil" || material === "clay") return "rock";
+  if (material === "cast-iron" || material === "reinforcing-steel") return "metal";
+  if (material === "brick") return "brick";
+  if (material === "timber") return "wood";
+  if (material === "plaster") return "plaster";
+  return undefined;
+}
 import type { Look, PartLooks, Subject } from "./subject";
 
 const INK = "#1D1D1F";
@@ -283,6 +293,7 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
   const portraitView = data.model.volcano && spec.erupt ? { fill: 0.86, elevation: 14, centreY: 0.5 }
     // A coast carries a long column of readouts above it.
     : data.model.tsunami ? { fill: 1, elevation: 16, centreY: 0.57 }
+    : data.model.dam ? { fill: 0.96, elevation: 7, centreY: 0.46 }
     : wide > high * 1.2 ? { fill: 1, elevation: 22, centreY: structural ? 0.5 : 0.41 }
     // Something far taller than wide stands below the notes, not behind them.
     : high > wide * 2 ? { fill: 0.92, elevation: 12, centreY: 0.52 } : undefined;
@@ -358,6 +369,7 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
   };
 
   return {
+    stageStyle: data.model.dam ? "valley" : "studio",
     portraitView,
     stageFrame: "upright",
     extents: { min: extent.min, max: extent.max },
@@ -716,27 +728,35 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
           }
           const lit = (spec.highlight ?? []).filter(h => at.u >= (h.atPct ?? 0)).at(-1)?.parts;
           const unlit = Boolean(lit) && !lit!.includes(first.part) && !lit!.includes(first.id);
-          const dim = Math.max(looks.dimOf(batch.name), idle ? 0.6 : 0, unlit ? 0.75 : 0);
+          const dim = Math.max(looks.dimOf(batch.name), idle ? 0.6 : 0, unlit ? (dam ? 0.35 : 0.75) : 0);
           const spotted = looks.spot === batch.name || looks.spot === first.part;
           const fade = spotted ? 0 : dim;
+          const fadeTarget = dam ? "#7A8C9E" : looks.backdrop;
           const finish = fade
-            ? { ...base, color: `#${new THREE.Color(base.color).lerp(new THREE.Color(looks.backdrop), fade).getHexString()}`, metalness: base.metalness * (1 - fade) }
+            ? { ...base, color: `#${new THREE.Color(base.color).lerp(new THREE.Color(fadeTarget), fade).getHexString()}`, metalness: base.metalness * (1 - fade) }
             : base;
+          const partGeo = moveFault(first.part, bored(first.part, filled(first.part, swayed(first.part, batch.geometry, shift[1]!))));
+          const isDamWater = Boolean(dam && first.part === dam.water && view.exploded === 0 && !looks.heatOf(batch.name) && !looks.cutOf(batch.key));
           return (
             // Carried parts go round their carrier on top of their own spin.
             <group key={batch.key} position={p.orbit?.pivot ?? [0, 0, 0]} quaternion={p.orbit ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...p.orbit.axis), p.orbit.angle) : new THREE.Quaternion()}>
               <group position={times(p.orbit?.pivot ?? [0, 0, 0], -1)}>
                 <group position={add(add(p.pivot, p.shift), shift)} quaternion={new THREE.Quaternion().setFromAxisAngle(axis, p.angle)}>
                   <group position={times(p.pivot, -1)}>
-                    <Solid
-                      geometry={moveFault(first.part, bored(first.part, filled(first.part, swayed(first.part, batch.geometry, shift[1]!))))}
-                      finish={isRock(first) ? { ...finish, color: look[`rock_${(first.context.options.rock ?? "magma") as Rock}`] } : finish}
-                      flat={looks.heatOf(batch.name)}
-                      strong={spotted}
-                      cut={looks.cutOf(batch.key)}
-                      {...(batch.ink && !shaken && !tbm && !terrain && !isRock(first) && !reshapes(first.part) ? { ink: INK } : {})}
-                      opacity={looks.opacityOf(batch.name) < 1 ? looks.opacityOf(batch.name) : looks.opacityOf(first.part)}
-                    />
+                    {isDamWater ? (
+                      <ReservoirWater geometry={partGeo} pool={partBox(dam!.water)!} level={level} tSec={at.tSec} fade={fade} />
+                    ) : (
+                      <Solid
+                        geometry={partGeo}
+                        finish={isRock(first) ? { ...finish, color: look[`rock_${(first.context.options.rock ?? "magma") as Rock}`] } : finish}
+                        flat={looks.heatOf(batch.name)}
+                        strong={spotted}
+                        cut={looks.cutOf(batch.key)}
+                        textureKind={dam ? damTextureKind(first.material) : undefined}
+                        {...(batch.ink && !shaken && !tbm && !terrain && !isRock(first) && !reshapes(first.part) ? { ink: INK } : {})}
+                        opacity={looks.opacityOf(batch.name) < 1 ? looks.opacityOf(batch.name) : looks.opacityOf(first.part)}
+                      />
+                    )}
                   </group>
                 </group>
               </group>
