@@ -154,15 +154,17 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
         style={{
           position: "absolute",
           inset: 0,
-          background:
-            "linear-gradient(180deg, rgba(6,9,16,0.92) 0%, rgba(6,9,16,0.72) 22%, rgba(6,9,16,0.34) 38%, rgba(6,9,16,0) 56%, rgba(6,9,16,0.48) 100%)",
+          // 9:16: the headline ends at 23% of the height, so the scrim clears soon after and leaves the face bright.
+          background: isWide
+            ? "linear-gradient(180deg, rgba(6,9,16,0.92) 0%, rgba(6,9,16,0.72) 22%, rgba(6,9,16,0.34) 38%, rgba(6,9,16,0) 56%, rgba(6,9,16,0.48) 100%)"
+            : "linear-gradient(180deg, rgba(6,9,16,0.88) 0%, rgba(6,9,16,0.66) 17%, rgba(6,9,16,0.24) 26%, rgba(6,9,16,0) 34%, rgba(6,9,16,0) 72%, rgba(6,9,16,0.4) 100%)",
         }}
       />
       <div
         style={{
           position: "absolute",
           inset: 0,
-          background: `radial-gradient(ellipse 94% 68% at 50% ${isWide ? "22%" : "18%"}, rgba(6,9,16,0.74) 0%, rgba(6,9,16,0.34) 55%, rgba(6,9,16,0) 100%)`,
+          background: `radial-gradient(ellipse 94% ${isWide ? "68% at 50% 22%" : "20% at 50% 15%"}, rgba(6,9,16,0.74) 0%, rgba(6,9,16,0.34) 55%, rgba(6,9,16,0) 100%)`,
         }}
       />
       {plan.thumbnailLogo && (
