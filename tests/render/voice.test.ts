@@ -87,6 +87,16 @@ test("a voice-chain change re-processes the saved raw recording without calling 
   expect(synth.calls).toEqual(["A."]);
   expect(r[0]).toMatchObject({ reused: false, synthesized: false });
 });
+test("adding [pause] re-processes the saved recording, so the silence is kept without calling TTS", async () => {
+  const synth = fakeSynth(), dir = tmp();
+  const voiceChain = { highpassHz: 80, mudCutHz: 300, mudCutDb: -2, presenceHz: 3000, presenceDb: 2, compRatio: 3, maxSilenceGapS: 0.3 };
+  await synthesizeScenes(scenes(["A? [silence] B."]), opts(dir, synth, { voiceChain }));
+  const r = await synthesizeScenes(scenes(["A? [pause] B."]), opts(dir, synth, { voiceChain }));
+  expect(synth.calls).toHaveLength(1);
+  expect(r[0]).toMatchObject({ reused: false, synthesized: false });
+  const again = await synthesizeScenes(scenes(["A? [pause] B."]), opts(dir, synth, { voiceChain }));
+  expect(again[0]!.reused).toBe(true);
+});
 test("a cache written before the split (legacy string key) is still reused", async () => {
   const dir = tmp();
   mkdirSync(join(dir, "public/voice"), { recursive: true });

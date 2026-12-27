@@ -72,7 +72,8 @@ export function planVoices(scenes: Scene[], o: VoiceOpts): VoicePlanItem[] {
     const expanded = expandNumbersForTts(parsed.spokenText, { markEnglishDates: o.englishDates ?? false });
     const text = applyPronunciation(expanded, o.pronunciation ?? {});
     const rawKey = synthKey(o.voice, text);
-    const key = outKey(rawKey, chainTag);
+    // [pause] changes the silence trimming but not the spoken text, so it has to be part of the processed file's key.
+    const key = outKey(rawKey, o.voiceChain && parsed.hasPause ? `${chainTag}|pause` : chainTag);
     const p = paths(o.dir, s.id);
     const stored = index[s.id];
     // A legacy string entry that matches the old key means these exact files came from this voice + text + chain.
