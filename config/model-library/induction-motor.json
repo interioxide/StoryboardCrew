@@ -1,0 +1,305 @@
+{
+  "summary": "A four-pole induction motor: three-phase stator round a squirrel cage. The drawn field turns faster than the rotor by the slip.",
+  "optional": [
+    "field"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "stator",
+        "kind": "stator-core",
+        "size": {
+          "diameter": "statorDiameter",
+          "bore": {
+            "ref": "rotorDiameter",
+            "times": 1.012
+          },
+          "length": "stackLength",
+          "slotDepth": {
+            "ref": "statorDiameter",
+            "times": 0.11
+          }
+        },
+        "values": {
+          "slots": "slots"
+        },
+        "fixed": true
+      },
+      {
+        "id": "windingA",
+        "kind": "winding",
+        "size": {
+          "bore": {
+            "ref": "rotorDiameter",
+            "times": 1.012
+          },
+          "slotDepth": {
+            "ref": "statorDiameter",
+            "times": 0.11
+          },
+          "length": "stackLength",
+          "wire": {
+            "ref": "statorDiameter",
+            "times": 0.017
+          }
+        },
+        "values": {
+          "slots": "slots",
+          "poles": "poles",
+          "turns": "turnsPerCoil",
+          "drawn": "drawnTurns"
+        },
+        "options": {
+          "phase": "a"
+        }
+      },
+      {
+        "id": "windingB",
+        "kind": "winding",
+        "size": {
+          "bore": {
+            "ref": "rotorDiameter",
+            "times": 1.012
+          },
+          "slotDepth": {
+            "ref": "statorDiameter",
+            "times": 0.11
+          },
+          "length": "stackLength",
+          "wire": {
+            "ref": "statorDiameter",
+            "times": 0.017
+          }
+        },
+        "values": {
+          "slots": "slots",
+          "poles": "poles",
+          "turns": "turnsPerCoil",
+          "drawn": "drawnTurns"
+        },
+        "options": {
+          "phase": "b"
+        }
+      },
+      {
+        "id": "windingC",
+        "kind": "winding",
+        "size": {
+          "bore": {
+            "ref": "rotorDiameter",
+            "times": 1.012
+          },
+          "slotDepth": {
+            "ref": "statorDiameter",
+            "times": 0.11
+          },
+          "length": "stackLength",
+          "wire": {
+            "ref": "statorDiameter",
+            "times": 0.017
+          }
+        },
+        "values": {
+          "slots": "slots",
+          "poles": "poles",
+          "turns": "turnsPerCoil",
+          "drawn": "drawnTurns"
+        },
+        "options": {
+          "phase": "c"
+        }
+      },
+      {
+        "id": "shaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "rotorDiameter",
+            "times": 0.3
+          },
+          "length": {
+            "ref": "stackLength",
+            "times": 2.2
+          }
+        },
+        "options": {
+          "axis": "z"
+        }
+      },
+      {
+        "id": "core",
+        "kind": "rotor-core",
+        "size": {
+          "diameter": {
+            "ref": "rotorDiameter",
+            "times": 0.83
+          },
+          "length": "stackLength",
+          "shaft": {
+            "ref": "rotorDiameter",
+            "times": 0.3
+          }
+        }
+      },
+      {
+        "id": "cage",
+        "kind": "cage",
+        "size": {
+          "diameter": "rotorDiameter",
+          "length": "stackLength",
+          "bar": {
+            "ref": "rotorDiameter",
+            "times": 0.06
+          }
+        },
+        "values": {
+          "bars": "bars"
+        }
+      },
+      {
+        "id": "field",
+        "kind": "field-lines",
+        "size": {
+          "diameter": "rotorDiameter",
+          "length": {
+            "ref": "stackLength",
+            "times": 1.25
+          }
+        },
+        "values": {
+          "poles": "poles"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "stator.axis",
+        "to": "windingA.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "stator.axis",
+        "to": "windingB.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "stator.axis",
+        "to": "windingC.axis"
+      },
+      {
+        "kind": "bearing",
+        "from": "stator.axis",
+        "to": "shaft.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "shaft.middle",
+        "to": "core.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "core.axis",
+        "to": "cage.axis"
+      },
+      {
+        "kind": "bearing",
+        "from": "stator.axis",
+        "to": "field.axis"
+      }
+    ],
+    "drives": [
+      {
+        "id": "rotor",
+        "part": "shaft",
+        "action": "turn",
+        "value": "rotorSpeed"
+      },
+      {
+        "id": "field",
+        "part": "field",
+        "action": "turn",
+        "value": "fieldSpeed"
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Four-pole induction motor",
+    "values": {
+      "statorDiameter": {
+        "value": 220,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Stator diameter"
+      },
+      "rotorDiameter": {
+        "value": 130,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Rotor diameter"
+      },
+      "stackLength": {
+        "value": 150,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Stack length"
+      },
+      "poles": {
+        "value": 4,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Poles"
+      },
+      "slots": {
+        "value": 36,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Stator slots"
+      },
+      "bars": {
+        "value": 28,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Rotor bars"
+      },
+      "turnsPerCoil": {
+        "value": 20,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns per coil"
+      },
+      "drawnTurns": {
+        "value": 4,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns drawn"
+      },
+      "frequency": {
+        "value": 50,
+        "unit": "Hz",
+        "basis": "illustrative",
+        "label": "Supply frequency"
+      },
+      "slip": {
+        "value": 3,
+        "unit": "percent",
+        "basis": "illustrative",
+        "label": "Slip"
+      },
+      "fieldSpeed": {
+        "unit": "rpm",
+        "basis": "derived",
+        "formula": "fieldSpeed",
+        "label": "Field speed"
+      },
+      "rotorSpeed": {
+        "unit": "rpm",
+        "basis": "derived",
+        "formula": "inductionSpeed",
+        "label": "Rotor speed"
+      }
+    }
+  }
+}

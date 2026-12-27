@@ -1,0 +1,285 @@
+{
+  "summary": "An ocean plate sinking under a continent, with a trench where they meet.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "mantle",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t-mantle",
+          "depth": "back"
+        },
+        "values": {
+          "bottom": "b-mantle",
+          "from": "f-mantle",
+          "to": "o-mantle",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "mantle"
+        },
+        "fixed": true
+      },
+      {
+        "id": "oceanPlate",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t-oceanPlate",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b-oceanPlate",
+          "from": "f-oceanPlate",
+          "to": "o-oceanPlate",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "basalt",
+          "dive": "plate"
+        }
+      },
+      {
+        "id": "continent",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t-continent",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b-continent",
+          "from": "f-continent",
+          "to": "o-continent",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "granite",
+          "dive": "over"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "mantle.middle",
+        "to": "oceanPlate.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "mantle.middle",
+        "to": "continent.middle"
+      }
+    ],
+    "terrain": {
+      "layers": [
+        {
+          "parts": [
+            "mantle"
+          ]
+        }
+      ],
+      "boundary": {
+        "kind": "sink",
+        "left": [
+          "oceanPlate"
+        ],
+        "right": [
+          "continent"
+        ],
+        "between": [],
+        "speed": "plateSpeed",
+        "slab": {
+          "part": "oceanPlate",
+          "trench": "trench",
+          "dive": "dive"
+        }
+      }
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Subduction Zone",
+    "values": {
+      "length": {
+        "value": 600,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Block length"
+      },
+      "depth": {
+        "value": 150,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Block width"
+      },
+      "back": {
+        "value": 146,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Mantle width"
+      },
+      "zero": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Middle"
+      },
+      "left": {
+        "value": -300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Left end"
+      },
+      "right": {
+        "value": 300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Right end"
+      },
+      "faultAt": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Middle"
+      },
+      "dip": {
+        "value": 90,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Upright"
+      },
+      "foldHeight": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Fold"
+      },
+      "foldLength": {
+        "value": 600,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Fold length"
+      },
+      "trench": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Trench"
+      },
+      "dive": {
+        "value": 30,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Slab angle"
+      },
+      "floor": {
+        "value": -140,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Depth shown"
+      },
+      "plateSpeed": {
+        "value": 85,
+        "unit": "mm/year",
+        "basis": "illustrative",
+        "label": "Plate speed"
+      },
+      "sea": {
+        "value": 1,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Sea"
+      },
+      "b-mantle": {
+        "value": -140,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Base"
+      },
+      "t-mantle": {
+        "value": 110,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Thickness"
+      },
+      "f-mantle": {
+        "value": -300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "From"
+      },
+      "o-mantle": {
+        "value": 300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "To"
+      },
+      "b-oceanPlate": {
+        "value": -45,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Base"
+      },
+      "t-oceanPlate": {
+        "value": 30,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Thickness"
+      },
+      "f-oceanPlate": {
+        "value": -300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "From"
+      },
+      "o-oceanPlate": {
+        "value": 180,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "To"
+      },
+      "b-continent": {
+        "value": -15,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Base"
+      },
+      "t-continent": {
+        "value": 20,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Thickness"
+      },
+      "f-continent": {
+        "value": 40,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "From"
+      },
+      "o-continent": {
+        "value": 300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "To"
+      }
+    }
+  }
+}

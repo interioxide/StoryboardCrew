@@ -71,3 +71,18 @@ describe("machine fact sheet", () => {
     expect(() => formatSheetValue(v.valveLift!, { imperial: false })).toThrow(/illustrative/);
   });
 });
+
+describe("results from weak inputs", () => {
+  it("may not be shown as a number", () => {
+    const sheet = MachineSheetSchema.parse({
+      version: 1, name: "Pump", values: {
+        bore: { value: 50, unit: "mm", basis: "typical", source: "https://example.com/a/b", note: "general", label: "Bore" },
+        stroke: { value: 5, unit: "cm", basis: "sourced", source: "https://example.com/a/b", label: "Stroke" },
+        swept: { unit: "cm3", basis: "derived", formula: "displacement", label: "Swept volume" },
+      },
+    });
+    const swept = resolveSheet(sheet).swept!;
+    expect(swept.value).toBeCloseTo(98.17, 2);
+    expect(() => formatSheetValue(swept, { imperial: false })).toThrow(/typical/);
+  });
+});

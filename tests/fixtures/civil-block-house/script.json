@@ -1,0 +1,119 @@
+{
+ "version": 1,
+ "slug": "civil-block-house",
+ "topic": "civil-block-house",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "A block house stacks hollow concrete blocks and renders them.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "civil-block-house",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "A block house stacks hollow concrete blocks and renders them.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "house",
+     "azimuth": 30,
+     "labels": [
+      {
+       "part": "cladding",
+       "text": "Render",
+       "atPct": 0.02
+      },
+      {
+       "part": "roof",
+       "text": "Roof",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Take off the render and insulation to see the blocks.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "house",
+     "azimuth": 18,
+     "peel": [
+      {
+       "parts": [
+        "roof",
+        "cladding"
+       ],
+       "atPct": 0.1
+      },
+      {
+       "parts": [
+        "insulation"
+       ],
+       "atPct": 0.4
+      }
+     ],
+     "labels": [
+      {
+       "part": "frame",
+       "text": "Block wall",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,168 @@
+{
+ "version": 1,
+ "name": "Subduction Zone",
+ "values": {
+  "length": {
+   "value": 600,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Block length"
+  },
+  "depth": {
+   "value": 150,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Block width"
+  },
+  "back": {
+   "value": 146,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Mantle width"
+  },
+  "zero": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Middle"
+  },
+  "left": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Left end"
+  },
+  "right": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Right end"
+  },
+  "faultAt": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Middle"
+  },
+  "dip": {
+   "value": 90,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Upright"
+  },
+  "foldHeight": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Fold"
+  },
+  "foldLength": {
+   "value": 600,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Fold length"
+  },
+  "trench": {
+   "value": 0,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Trench"
+  },
+  "dive": {
+   "value": 30,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Slab angle"
+  },
+  "floor": {
+   "value": -140,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  },
+  "plateSpeed": {
+   "value": 85,
+   "unit": "mm/year",
+   "basis": "illustrative",
+   "label": "Plate speed"
+  },
+  "sea": {
+   "value": 1,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Sea"
+  },
+  "b-mantle": {
+   "value": -140,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-mantle": {
+   "value": 110,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-mantle": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-mantle": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-oceanPlate": {
+   "value": -45,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-oceanPlate": {
+   "value": 30,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-oceanPlate": {
+   "value": -300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-oceanPlate": {
+   "value": 180,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  },
+  "b-continent": {
+   "value": -15,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Base"
+  },
+  "t-continent": {
+   "value": 20,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Thickness"
+  },
+  "f-continent": {
+   "value": 40,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "From"
+  },
+  "o-continent": {
+   "value": 300,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "To"
+  }
+ }
+}

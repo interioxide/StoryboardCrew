@@ -1,0 +1,115 @@
+{
+ "version": 1,
+ "slug": "mech-wind",
+ "topic": "Wind turbine",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Three long blades turn slowly in the wind.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 10,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Three long blades turn slowly in the wind.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Wind turbine"
+   },
+   "onScreenText": [
+    "Wind turbine"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "turbine",
+     "labels": [
+      {
+       "part": "rotor",
+       "value": "rotorDiameter",
+       "atPct": 0.1
+      },
+      {
+       "part": "tower",
+       "value": "hubHeight",
+       "atPct": 0.1
+      }
+     ],
+     "azimuth": 20
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "A gearbox speeds that up to drive the generator.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Inside"
+   },
+   "onScreenText": [
+    "Inside"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "inside",
+     "azimuth": 62,
+     "seeThrough": {
+      "parts": [
+       "nacelle"
+      ],
+      "atPct": 0
+     },
+     "labels": [
+      {
+       "part": "gearbox",
+       "text": "Gearbox",
+       "atPct": 0.1
+      },
+      {
+       "part": "generator",
+       "text": "Generator",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

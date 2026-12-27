@@ -1,0 +1,72 @@
+{
+ "version": 1,
+ "slug": "civil-arch-dam",
+ "topic": "civil-arch-dam",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "An arch dam curves toward the water and leans on the valley walls.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "civil-arch-dam",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "An arch dam curves toward the water and leans on the valley walls.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "dam",
+     "azimuth": 38,
+     "pressure": {
+      "atPct": 0
+     },
+     "labels": [
+      {
+       "part": "wallFar",
+       "text": "Valley wall",
+       "atPct": 0.02
+      },
+      {
+       "part": "dam",
+       "text": "Arch",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

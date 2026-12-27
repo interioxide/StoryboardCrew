@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "slug": "geo-plate-collision",
+ "topic": "geo-plate-collision",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Two continents crash and the crust piles into mountains.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-plate-collision",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Two continents crash and the crust piles into mountains.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "p",
+     "azimuth": 14,
+     "drift": {
+      "atPct": 0.05,
+      "years": 3000000.0
+     },
+     "labels": [
+      {
+       "part": "topLeft",
+       "text": "Continent",
+       "atPct": 0.02
+      },
+      {
+       "part": "mantle",
+       "text": "Mantle",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

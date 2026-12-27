@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "name": "Shield Volcano",
+ "values": {
+  "radius": {
+   "value": 10000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Base radius"
+  },
+  "height": {
+   "value": 1500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Height"
+  },
+  "crater": {
+   "value": 500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Crater radius"
+  },
+  "conduit": {
+   "value": 120,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe radius"
+  },
+  "pipe": {
+   "value": 240,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe width"
+  },
+  "zero": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Ground"
+  },
+  "chamberWidth": {
+   "value": 4000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber width"
+  },
+  "chamberHeight": {
+   "value": 1500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber height"
+  },
+  "depth": {
+   "value": 3500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber depth"
+  },
+  "groundDepth": {
+   "value": 6000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  },
+  "groundRadius": {
+   "value": 11000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Ground shown"
+  },
+  "pipeFrom": {
+   "value": -3500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe foot"
+  },
+  "pipeTo": {
+   "value": 1395,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Crater floor"
+  },
+  "silica": {
+   "value": 49,
+   "unit": "percent",
+   "basis": "illustrative",
+   "label": "Silica"
+  },
+  "gas": {
+   "value": 0.5,
+   "unit": "percent",
+   "basis": "illustrative",
+   "label": "Gas"
+  },
+  "column": {
+   "value": 500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Column height"
+  },
+  "top1": {
+   "value": 250,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 1"
+  },
+  "top2": {
+   "value": 500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 2"
+  },
+  "top3": {
+   "value": 750,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 3"
+  },
+  "top4": {
+   "value": 1000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 4"
+  },
+  "top5": {
+   "value": 1250,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 5"
+  },
+  "top6": {
+   "value": 1500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 6"
+  }
+ }
+}

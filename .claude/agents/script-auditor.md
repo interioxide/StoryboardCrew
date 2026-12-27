@@ -86,6 +86,12 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
 
 ## Engineering videos (`machine-sheet.json` exists)
 - Check every spoken mechanical claim against the sheet and the cycle: which valve is open, which way the piston moves, what pushes what. A wrong one (for example the intake valve letting burnt gas out) is FIX, naming the correct part.
+- Check mechanical claims against the model and the sheet: which gear is bigger or faster, which way power flows, what the fluid pushes, which shaft a compressor or turbine stage is on, and the order air passes the stages. A gear that gives more speed and more force at once, or a turbine taking more than 59.3% of the wind's power, is FIX.
+- Electrical claims: check them against the circuit and the sheet: which way power flows, what stops when a switch opens, and why a breaker trips.
+- Structural claims: blue is pull and orange is push; a suspension cable is pulled and its towers are pushed. A gravity dam holds by weight, an arch dam leans on the valley walls. A tunnel boring machine does not advance while it builds a ring. A computed sway or force explains; a line that assesses a real structure's safety is FIX.
+- Geology claims: older rock lies under younger; waves reach a place in the order their speeds give; a tsunami is low and fast at sea and slows and grows near land; a map's computed arrival times are for open ocean only; an earthquake has one magnitude, while shaking intensity differs from place to place, so narration or a label that mixes the two up is FIX. Any line that says when a quake, eruption or tsunami will happen, or that a real place is safe, is FIX. Safety advice without an official source is FIX, and so is saying the sea always pulls back first.
+- Ions move inside a battery cell and electrons only through the outside wires, the other way on charge. A thermal-runaway line explains cause and prevention; anything that tells how to set one off is FIX. Computer data goes drive, then memory, then processor.
+- Home wiring is explained, never taught. Any step for working on wiring (opening a panel, touching, testing, replacing or connecting wires or breakers) is FIX.
 - Technical names and figures that appear only in on-screen labels are **not** findings, even without a spoken explanation.
 - Two or more measurements in one spoken beat is FIX: move all but one into labels.
 

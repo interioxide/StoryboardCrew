@@ -1,0 +1,190 @@
+{
+ "version": 1,
+ "slug": "elec-motor",
+ "topic": "Electric car motor",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Inside an electric car motor, copper coils surround a spinning rotor.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Inside an electric car motor, copper coils surround a spinning rotor.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Inside"
+   },
+   "onScreenText": [
+    "Inside"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "motor",
+     "azimuth": 20,
+     "labels": [
+      {
+       "part": "windingA",
+       "text": "Coils",
+       "atPct": 0.1
+      },
+      {
+       "part": "core",
+       "text": "Rotor",
+       "atPct": 0.1
+      },
+      {
+       "part": "stator",
+       "text": "Stator",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "The coils take turns, so their magnetism spins, and the magnets chase it.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Spinning field"
+   },
+   "onScreenText": [
+    "Spinning field"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "motor",
+     "azimuth": 0,
+     "states": [
+      {
+       "state": "drive",
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "north",
+       "text": "North pole",
+       "atPct": 0.1
+      },
+      {
+       "part": "south",
+       "text": "South pole",
+       "atPct": 0.1
+      },
+      {
+       "part": "field",
+       "text": "Magnetic field",
+       "atPct": 0.1
+      }
+     ],
+     "arrows": [
+      {
+       "kind": "torque",
+       "part": "shaft",
+       "atPct": 0.3
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Lift off the pedal, and the wheels spin the motor, pushing power back.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Braking"
+   },
+   "onScreenText": [
+    "Braking"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "motor",
+     "azimuth": 0,
+     "flow": true,
+     "states": [
+      {
+       "state": "drive",
+       "atPct": 0
+      },
+      {
+       "state": "brake",
+       "atPct": 0.35
+      }
+     ],
+     "labels": [
+      {
+       "part": "battery",
+       "text": "Battery",
+       "atPct": 0.1
+      },
+      {
+       "part": "shaft",
+       "text": "Push turns back",
+       "atPct": 0.45
+      }
+     ],
+     "arrows": [
+      {
+       "kind": "torque",
+       "part": "shaft",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

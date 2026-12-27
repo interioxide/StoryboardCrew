@@ -1,0 +1,30 @@
+{
+  "summary": "The chip inside a processor, as a simplified illustrative plan.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "die",
+        "kind": "die",
+        "size": {
+          "width": "dieWidth"
+        },
+        "fixed": true
+      }
+    ],
+    "connect": [],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Processor die",
+    "values": {
+      "dieWidth": {
+        "value": 12,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Die width"
+      }
+    }
+  }
+}

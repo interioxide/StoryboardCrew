@@ -1,0 +1,76 @@
+{
+ "version": 1,
+ "name": "GE 1.5sle wind turbine",
+ "values": {
+  "rotorDiameter": {
+   "value": 77,
+   "unit": "m",
+   "basis": "sourced",
+   "label": "Rotor diameter",
+   "source": "https://en.wikipedia.org/wiki/GE_Wind"
+  },
+  "hubHeight": {
+   "value": 61.4,
+   "unit": "m",
+   "basis": "sourced",
+   "label": "Hub height",
+   "source": "https://en.wikipedia.org/wiki/GE_Wind"
+  },
+  "ratedPower": {
+   "value": 1.5,
+   "unit": "MW",
+   "basis": "sourced",
+   "label": "Rated power",
+   "source": "https://en.wikipedia.org/wiki/GE_Wind"
+  },
+  "windSpeed": {
+   "value": 12,
+   "unit": "m/s",
+   "basis": "illustrative",
+   "label": "Wind speed"
+  },
+  "airDensity": {
+   "value": 1.225,
+   "unit": "kg/m3",
+   "basis": "illustrative",
+   "label": "Air density"
+  },
+  "windPower": {
+   "unit": "MW",
+   "basis": "derived",
+   "formula": "windPower",
+   "label": "Power in the wind"
+  },
+  "bladeCount": {
+   "value": 3,
+   "unit": "count",
+   "basis": "sourced",
+   "label": "Blades",
+   "source": "https://en.wikipedia.org/wiki/GE_Wind"
+  },
+  "bladeLean": {
+   "value": 72,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Blade lean"
+  },
+  "rotorSpeed": {
+   "value": 18,
+   "unit": "rpm",
+   "basis": "illustrative",
+   "label": "Rotor speed"
+  },
+  "generatorSpeed": {
+   "value": 1500,
+   "unit": "rpm",
+   "basis": "illustrative",
+   "label": "Generator speed"
+  },
+  "m": {
+   "value": 1,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Drawing unit"
+  }
+ }
+}

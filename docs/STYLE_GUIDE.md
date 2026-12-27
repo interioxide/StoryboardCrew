@@ -2,6 +2,8 @@
 
 Human-readable companion to [`channels/<id>/style_bible.yaml`](../channels/<id>/style_bible.yaml). **Never hardcode numbers from this guide in code** — always read `channels/<id>/style_bible.yaml`.
 
+Rock colours (`rock_*`) come from the channel style bible, and each rock has its own pattern (sandstone dots, limestone blocks, shale dashes, basalt chevrons, granite crosses) so that none rests on colour alone. P waves use `wave_p`, S waves `wave_s`.
+
 ## 1. Canvas & Safe Zones (9:16 Vertical & 16:9 Landscape)
 - **9:16 Vertical (default, `"short-9x16"`):**
   - **Canvas:** `1080×1920`, animated and exported at `30 fps`.
@@ -34,12 +36,15 @@ Infographic scene templates (`data-chart`, `pictogram`, `gauge`, `ranking-race`,
 - **Legibility:** `min_icon_px` — pictogram icons fitted smaller than this make `npm run validate` warn.
 - **Do:** land each bar, event or step on the word that names it (`atWord`). **Don't:** put an infographic template on a beat that has no number, comparison, sequence or place to show; infographic templates always draw, so a plain story beat should use a non-infographic template and let the 3D scene carry it.
 
-## 3c. Engineering Scenes (`scene3d.machine`)
+## 3c. Engineering Scenes (`scene3d.machine`, `scene3d.model`)
 - **Illustrated realism:** real proportions from the fact sheet, material colours per part, ink edges, hatched cut faces, a light studio stage with a grid.
 - **Layered:** the voice stays plain; names and figures go on screen as labels.
 - **Honest:** every number is sourced or computed; slowed, enlarged and typical values are noted on screen.
 - Name a few parts at a time, explode a few parts in 9:16, keep a narrated stroke on screen (about 5 rpm) and use `shownRpm` 20 (a full cycle in 6 s) only to show the whole cycle. The QA never-still gate skips these scenes.
 - Colours, label limits and reading speed come from `engineering:` in the style bible.
+- **Electrical colours** (`wire_live`, `wire_neutral`, `wire_earth`, `current_marker`, `pole_north`, `pole_south`, `charge_positive`, `charge_negative`) stay the same in every video and stay apart for colour-blind viewers; shape and movement repeat their meaning. Only home wire insulation follows a region.
+- **Structure colours:** `force_pull` (blue, arrows apart) and `force_push` (orange, arrows together) stay the same in every video. Building materials are `concrete`, `reinforcing-steel`, `brick`, `timber`, `glass`, `soil` and `water`; keep them apart under colour-deficiency simulation (`tests/remotion/civil-colours.test.ts`).
+- **Models** use the same stage, sized to fill the frame with a round grid square. Start from the whole thing, then cut or single out one part; explode only a model with a few parts. Anything that cannot be computed is marked "Illustrative" on screen.
 
 ## 4. Pacing & Camera
 - Visual change every **1.5–3.0 s** (cut, camera move, reveal, or caption beat).

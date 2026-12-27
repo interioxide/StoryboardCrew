@@ -1,0 +1,55 @@
+{
+ "version": 1,
+ "name": "Three-section steam turbine",
+ "values": {
+  "speed": {
+   "value": 3000,
+   "unit": "rpm",
+   "basis": "sourced",
+   "label": "Turbine speed",
+   "source": "https://en.wikipedia.org/wiki/Steam_turbine"
+  },
+  "hpStages": {
+   "value": 6,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "High-pressure stages"
+  },
+  "ipStages": {
+   "value": 5,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Intermediate stages"
+  },
+  "lpStages": {
+   "value": 4,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Low-pressure stages"
+  },
+  "bladeCount": {
+   "value": 40,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Blades per row"
+  },
+  "stagger": {
+   "value": 40,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Blade lean"
+  },
+  "one": {
+   "value": 1,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Steam share"
+  },
+  "unit": {
+   "value": 1000,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Drawing unit"
+  }
+ }
+}

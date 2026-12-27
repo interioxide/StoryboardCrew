@@ -99,11 +99,17 @@ For every frame, `Scene3D.tsx`:
 
 A scene with `scene3d.machine` skips the character world: `Scene3D.tsx` hands it to `remotion/three/engineering/EngineScene.tsx`.
 
+The stage is shared and the thing on it is a *subject*. `SubjectScene.tsx` does everything any subject needs (stage, camera, cuts, exploded view, spotlight, characters, overlay). A subject supplies its shapes, bounds, motion and where labels attach, through the contract in `subject.ts`; the four-stroke engine is `engineSubject.tsx`, and `EngineScene.tsx` only joins the two. Shared planning is `subjectPlanner` in `planMachine.ts`, and shared validation is `subjectErrors` in `engineeringChecks.ts`.
+
 | Piece | File |
 |---|---|
 | Fact sheet and its rules | `src/script/machineSheet.ts`, `src/script/engineeringChecks.ts` |
 | Turning the sheet into render data | `src/render/planMachine.ts` |
 | Motion, shapes, exploded view, gas, heat, arrows, label placement | `remotion/lib/engineering/` (pure, unit-tested) |
+| Model parts, assembly, states (pure, unit-tested) | `remotion/lib/model/` (`registry.ts`; electrical: `electric.ts`, `circuit.ts` with `circuitParts.ts`, `gridParts.ts`, `batteryParts.ts`, `computerParts.ts`) |
+| Structures (frames, cables, forces) | `remotion/lib/model/{frame,suspension,structure,civilParts,buildingParts,sway,damParts,dam,tbmParts,tbm,terrainParts,terrain,volcanoParts,volcano,tsunamiParts,tsunami,waterParts,water}.ts` (map arrival lines: `src/geo/travelTime.ts`), `remotion/three/engineering/ForceArrows.tsx` |
+| Ready-made models (rewrite `docs/MODEL_CATALOG.md` with `npm run model-catalogue`) | `config/model-library/` |
+| Current dots, lamp light, ions | `remotion/three/engineering/CurrentMarkers.tsx`, `CellMarkers.tsx` |
 | Stage, materials, cuts, post effects | `remotion/three/engineering/` |
 | Notes, labels and drawn lines (HTML over the 3D) | `remotion/three/engineering/Overlay.tsx`, `overlayContent.ts` |
 | Look | `engineering:` in `channels/<id>/style_bible.yaml` |

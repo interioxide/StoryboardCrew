@@ -1,0 +1,68 @@
+{
+ "version": 1,
+ "slug": "geo-r-river",
+ "topic": "geo-r-river",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "The river cuts down where it is steep and drops mud at the mouth.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-r-river",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "The river cuts down where it is steep and drops mud at the mouth.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "r",
+     "azimuth": 14,
+     "erode": {
+      "atPct": 0.1,
+      "years": 100000
+     },
+     "labels": [
+      {
+       "part": "land",
+       "text": "Valley floor",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

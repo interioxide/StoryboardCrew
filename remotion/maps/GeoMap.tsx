@@ -831,6 +831,40 @@ export const GeoMap: React.FC<GeoMapProps> = ({
           </g>
         )}
 
+        {/* Where a tsunami has got to, hour by hour: each line appears in turn */}
+        {timing?.arrivals && (() => {
+          const { frame: from, rings } = timing.arrivals;
+          const done = staticMode ? 1 : Math.max(0, (frame - from) / Math.max(1, durationFrames * 0.85 - from));
+          // Ripples keep leaving the source.
+          const source = timing.arrivals.source && projection(timing.arrivals.source);
+          const ripples = source && frame >= from ? [0, 1, 2].map(i => {
+            const u = ((frame - from) / 36 + i / 3) % 1;
+            return <circle key={`ripple-${i}`} cx={source[0]} cy={source[1]} r={20 + u * 190} fill="none" stroke={theme.route} strokeWidth={14 * (1 - u)} opacity={1 - u} />;
+          }) : null;
+          const lines = rings.map((ring, k) => {
+            if (frame < from || done < k / rings.length) return null;
+            const d = pathGen({ type: "MultiLineString", coordinates: ring.lines });
+            // The hour is written on the line where it passes nearest a spot of its own, clear of the captions.
+            const spot = [width * 0.5, height * (0.2 + (0.4 * k) / rings.length)];
+            const far = (p: [number, number]) => Math.hypot(p[0] - spot[0]!, p[1] - spot[1]!);
+            const at = ring.lines.flat().map(p => projection(p))
+              .filter((p): p is [number, number] => !!p && p[0] > 60 && p[0] < width - 160 && p[1] > height * 0.12 && p[1] < height * 0.64)
+              .sort((a, b) => far(a) - far(b))[0];
+            return (
+              <g key={`arrival-${ring.hours}`}>
+                {/* Dashes that run along the line keep the wavefront from standing still. */}
+                {d && <path d={d} fill="none" stroke={theme.route} strokeWidth={8} strokeLinejoin="round" strokeDasharray="34 12" strokeDashoffset={-frame * 3} />}
+                {at && (
+                  <text x={at[0]} y={at[1]} fontSize={38} fontWeight={800} fill={theme.route} stroke={theme.oceanBottom} strokeWidth={8} paintOrder="stroke">
+                    {ring.hours} h
+                  </text>
+                )}
+              </g>
+            );
+          });
+          return <>{ripples}{lines}</>;
+        })()}
+
         {/* Animated great-circle routes (multi-waypoint, per-route colors, travel markers, midpoint labels) */}
         {builtRoutes.map(({ idx, route, geom, color, labelProgress }) => {
           if (!geom.pathD) return null;

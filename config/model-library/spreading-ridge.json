@@ -1,0 +1,326 @@
+{
+  "summary": "Two plates pulling apart, with new rock rising between them.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "mantle",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t-mantle",
+          "depth": "back"
+        },
+        "values": {
+          "bottom": "b-mantle",
+          "from": "f-mantle",
+          "to": "o-mantle",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "mantle"
+        },
+        "fixed": true
+      },
+      {
+        "id": "plateLeft",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t-plateLeft",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b-plateLeft",
+          "from": "f-plateLeft",
+          "to": "o-plateLeft",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "basalt"
+        }
+      },
+      {
+        "id": "plateRight",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t-plateRight",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b-plateRight",
+          "from": "f-plateRight",
+          "to": "o-plateRight",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "basalt"
+        }
+      },
+      {
+        "id": "newRock",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t-newRock",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b-newRock",
+          "from": "f-newRock",
+          "to": "o-newRock",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "magma"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "mantle.middle",
+        "to": "plateLeft.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "mantle.middle",
+        "to": "plateRight.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "mantle.middle",
+        "to": "newRock.middle"
+      }
+    ],
+    "terrain": {
+      "layers": [
+        {
+          "parts": [
+            "mantle"
+          ]
+        }
+      ],
+      "boundary": {
+        "kind": "apart",
+        "left": [
+          "plateLeft"
+        ],
+        "right": [
+          "plateRight"
+        ],
+        "between": [
+          "newRock"
+        ],
+        "speed": "plateSpeed"
+      }
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Spreading Ridge",
+    "values": {
+      "length": {
+        "value": 600,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Block length"
+      },
+      "depth": {
+        "value": 150,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Block width"
+      },
+      "back": {
+        "value": 146,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Mantle width"
+      },
+      "zero": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Middle"
+      },
+      "left": {
+        "value": -300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Left end"
+      },
+      "right": {
+        "value": 300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Right end"
+      },
+      "faultAt": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Middle"
+      },
+      "dip": {
+        "value": 90,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Upright"
+      },
+      "foldHeight": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Fold"
+      },
+      "foldLength": {
+        "value": 600,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Fold length"
+      },
+      "plateSpeed": {
+        "value": 25,
+        "unit": "mm/year",
+        "basis": "illustrative",
+        "label": "Spreading speed"
+      },
+      "b-mantle": {
+        "value": -100,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Base"
+      },
+      "t-mantle": {
+        "value": 50,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Thickness"
+      },
+      "f-mantle": {
+        "value": -300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "From"
+      },
+      "o-mantle": {
+        "value": 300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "To"
+      },
+      "b-plateLeft": {
+        "value": -50,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Base"
+      },
+      "t-plateLeft": {
+        "value": 40,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Thickness"
+      },
+      "f-plateLeft": {
+        "value": -300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "From"
+      },
+      "o-plateLeft": {
+        "value": -1,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "To"
+      },
+      "b-plateRight": {
+        "value": -50,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Base"
+      },
+      "t-plateRight": {
+        "value": 40,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Thickness"
+      },
+      "f-plateRight": {
+        "value": 1,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "From"
+      },
+      "o-plateRight": {
+        "value": 300,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "To"
+      },
+      "b-newRock": {
+        "value": -50,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Base"
+      },
+      "t-newRock": {
+        "value": 38,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Thickness"
+      },
+      "f-newRock": {
+        "value": -1,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "From"
+      },
+      "o-newRock": {
+        "value": 1,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "To"
+      },
+      "trench": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Trench"
+      },
+      "dive": {
+        "value": 0,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "No slab"
+      },
+      "floor": {
+        "value": 0,
+        "unit": "km",
+        "basis": "illustrative",
+        "label": "Depth shown"
+      }
+    }
+  }
+}

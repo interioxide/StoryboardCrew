@@ -1,0 +1,180 @@
+{
+ "version": 1,
+ "slug": "elec-home",
+ "topic": "Home circuit",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Every socket in your home is guarded by a small switch in a box.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Every socket in your home is guarded by a small switch in a box.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "At home"
+   },
+   "onScreenText": [
+    "At home"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "home",
+     "azimuth": 0,
+     "states": [
+      {
+       "state": "on",
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "breaker",
+       "text": "Breaker",
+       "atPct": 0.1
+      },
+      {
+       "part": "lamp",
+       "text": "Lamp",
+       "atPct": 0.1
+      },
+      {
+       "part": "kettle",
+       "text": "Kettle",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Open the light switch, and the current to that lamp stops.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Switch"
+   },
+   "onScreenText": [
+    "Switch"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "home",
+     "azimuth": 0,
+     "states": [
+      {
+       "state": "on",
+       "atPct": 0
+      },
+      {
+       "state": "off",
+       "atPct": 0.4
+      }
+     ],
+     "labels": [
+      {
+       "part": "switch",
+       "text": "Switch",
+       "atPct": 0.1
+      },
+      {
+       "part": "earth",
+       "text": "Earth wire",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "A damaged wire lets current surge, and the breaker cuts everything.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Short"
+   },
+   "onScreenText": [
+    "Short"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "home",
+     "azimuth": 0,
+     "states": [
+      {
+       "state": "on",
+       "atPct": 0
+      },
+      {
+       "state": "fault",
+       "atPct": 0.35
+      }
+     ],
+     "labels": [
+      {
+       "part": "fault",
+       "text": "Damage",
+       "atPct": 0.4
+      },
+      {
+       "part": "breaker",
+       "text": "Trips",
+       "atPct": 0.5
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

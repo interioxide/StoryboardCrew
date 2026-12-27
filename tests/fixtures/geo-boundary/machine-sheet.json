@@ -1,0 +1,32 @@
+{
+ "version": 1,
+ "name": "Japan Trench",
+ "values": {
+  "plateSpeed": {
+   "value": 85,
+   "unit": "mm/year",
+   "basis": "sourced",
+   "label": "Pacific plate speed",
+   "source": "https://en.wikipedia.org/wiki/2011_T%C5%8Dhoku_earthquake_and_tsunami"
+  },
+  "trenchDepth": {
+   "value": 8046,
+   "unit": "m",
+   "basis": "sourced",
+   "label": "Deepest point",
+   "source": "https://en.wikipedia.org/wiki/Japan_Trench"
+  },
+  "oceanThickness": {
+   "value": 7,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Ocean crust"
+  },
+  "landThickness": {
+   "value": 35,
+   "unit": "km",
+   "basis": "illustrative",
+   "label": "Continental crust"
+  }
+ }
+}

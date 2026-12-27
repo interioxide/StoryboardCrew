@@ -1,4 +1,5 @@
 import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
+import type { Model } from "./modelFile.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import type { EngineeringMaterial } from "../../remotion/lib/engineering/parts.js";
 import { z } from "zod";
@@ -1369,8 +1370,63 @@ const machineTiming = {
   untilPct: z.number().min(0).max(1).optional(),
 };
 
+/** How a scene looks at its subject: the same for the engine and for a model. */
+function subjectView(partRef: z.ZodString, maxCut: number) {
+  return {
+    /** The camera closes in on a part at the end of the scene, or opens out from it at the start: a change of scale. */
+    zoom: z.object({ part: partRef, direction: z.enum(["in", "out"]) }).optional(),
+    /** Section cut: only the named parts are sliced. */
+    cut: z.object({
+      parts: z.array(partRef).min(1).max(15),
+      axis: z.enum(["x", "y", "z"]).default("z"),
+      /** Position along the axis, in real millimetres from the subject's own zero. */
+      at: z.number().min(-maxCut).max(maxCut).default(0),
+      atWord: z.number().int().min(0).optional(),
+      atPct: z.number().min(0).max(1).optional(),
+      /** Parts that normally stay whole (shafts, pins, valves, springs, rod) but are cut here on purpose. */
+      allowWhole: z.array(partRef).max(15).optional(),
+    }).optional(),
+    /** Housing that fades to a see-through shell, so the moving parts inside stay in view. */
+    seeThrough: z.object({
+      parts: z.array(partRef).min(1).max(15),
+      atWord: z.number().int().min(0).optional(),
+      atPct: z.number().min(0).max(1).optional(),
+    }).optional(),
+    /** Exploded view in assembly order; it closes again from `untilWord`. The subject must be holding still. */
+    explode: z.object({
+      /** Only these parts move; all of them when left out. */
+      parts: z.array(partRef).min(1).max(17).optional(),
+      atWord: z.number().int().min(0).optional(),
+      atPct: z.number().min(0).max(1).optional(),
+      untilWord: z.number().int().min(0).optional(),
+      untilPct: z.number().min(0).max(1).optional(),
+      /** Dashed lines from each part back to its place. */
+      guides: z.boolean().default(true),
+    }).optional(),
+    /** Colour parts by relative heat, with a legend. */
+    heat: z.object({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional() }).optional(),
+    /** Direction of force (piston, rod, valves) or turning (crankshaft, camshaft) on a part. */
+    arrows: z.array(z.object({
+      kind: z.enum(["force", "torque"]),
+      part: partRef,
+      value: z.string().min(1).max(40).optional(),
+      ...machineTiming,
+    })).max(6).default([]),
+    /** Measurements drawn on the subject, each named by the sheet value it shows. */
+    dimensions: z.array(z.object({ value: z.string().min(1).max(40), ...machineTiming })).max(8).default([]),
+    labels: z.array(z.object({
+      part: partRef,
+      text: z.string().min(1).max(32).optional(),
+      value: z.string().min(1).max(40).optional(),
+      /** Dim the other parts while this label shows. */
+      spotlight: z.boolean().optional(),
+      ...machineTiming,
+    }).refine(l => l.text !== undefined || l.value !== undefined, { message: "a label needs `text` or `value`" })).max(12).default([]),
+  };
+}
+
 export const MachineSchema = z.object({
-  type: z.enum(["four-stroke-engine"]),
+  type: z.enum(["four-stroke-engine", "car-engine"]),
   /** How many times life size the machine is drawn; labels and dimensions still state real sizes. */
   displayScale: z.number().min(1).max(40).default(6),
   motion: z.object({
@@ -1385,57 +1441,125 @@ export const MachineSchema = z.object({
     holdAtWord: z.number().int().min(0).optional(),
     holdAtPct: z.number().min(0).max(1).optional(),
   }).prefault({}),
-  /** Section cut: only the named parts are sliced. */
-  cut: z.object({
-    parts: z.array(z.string().max(32)).min(1).max(15),
-    axis: z.enum(["x", "y", "z"]).default("z"),
-    /** Position along the axis, in real millimetres from the crank centre. */
-    at: z.number().min(-500).max(500).default(0),
-    atWord: z.number().int().min(0).optional(),
-    atPct: z.number().min(0).max(1).optional(),
-    /** Parts that normally stay whole (shafts, pins, valves, springs, rod) but are cut here on purpose. */
-    allowWhole: z.array(z.string().max(32)).max(15).optional(),
-  }).optional(),
-  /** Housing that fades to a see-through shell, so the moving parts inside stay in view. */
-  seeThrough: z.object({
-    parts: z.array(z.string().max(32)).min(1).max(15),
-    atWord: z.number().int().min(0).optional(),
-    atPct: z.number().min(0).max(1).optional(),
-  }).optional(),
-  /** Exploded view in assembly order; it closes again from `untilWord`. The engine must be holding still. */
-  explode: z.object({
-    /** Only these parts move; all of them when left out. */
-    parts: z.array(z.string().max(32)).min(1).max(17).optional(),
-    atWord: z.number().int().min(0).optional(),
-    atPct: z.number().min(0).max(1).optional(),
-    untilWord: z.number().int().min(0).optional(),
-    untilPct: z.number().min(0).max(1).optional(),
-    /** Dashed lines from each part back to its place. */
-    guides: z.boolean().default(true),
-  }).optional(),
+  ...subjectView(z.string().max(32), 500),
   /** Gas moving through the ports and filling the cylinder. */
   flow: z.boolean().default(false),
-  /** Colour parts by relative heat, with a legend. */
-  heat: z.object({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional() }).optional(),
-  /** Show the current stroke's name, taken from the crank angle. */
+  /** Show the current stroke's name, taken from the crank angle (cylinder 1's on a car engine). */
   strokeName: z.boolean().default(false),
-  /** Direction of force (piston, rod, valves) or turning (crankshaft, camshaft) on a part. */
-  arrows: z.array(z.object({
-    kind: z.enum(["force", "torque"]),
-    part: z.string().max(32),
-    value: z.string().min(1).max(40).optional(),
-    ...machineTiming,
-  })).max(6).default([]),
-  /** Measurements drawn on the machine, each named by the sheet value it shows. */
-  dimensions: z.array(z.object({ value: z.string().min(1).max(40), ...machineTiming })).max(8).default([]),
-  labels: z.array(z.object({
-    part: z.string().max(32),
-    text: z.string().min(1).max(32).optional(),
-    value: z.string().min(1).max(40).optional(),
-    /** Dim the other parts while this label shows. */
-    spotlight: z.boolean().optional(),
-    ...machineTiming,
-  }).refine(l => l.text !== undefined || l.value !== undefined, { message: "a machine label needs `text` or `value`" })).max(12).default([]),
+  /** Degrees the camera stands to the right of straight ahead. */
+  azimuth: z.number().min(-90).max(90).optional(),
+});
+
+/** A model from model.json, shown on the engineering stage. */
+export const ModelViewSchema = z.strictObject({
+  /** A model named in model.json. */
+  name: z.string().min(1).max(32),
+  /** Degrees the camera stands to the right of straight ahead; the stage's own angle when left out. */
+  azimuth: z.number().min(-90).max(90).optional(),
+  /** How many times life size it is drawn (below 1 shrinks it); picked to fill the frame when left out. */
+  displayScale: z.number().positive().max(10_000_000).optional(),
+  motion: z.strictObject({
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    holdAtWord: z.number().int().min(0).optional(),
+    holdAtPct: z.number().min(0).max(1).optional(),
+    /** Sheet value: how long the shown process takes for real; the scene states how much faster or slower it runs. */
+    processTime: z.string().max(40).optional(),
+    /** Two sheet values, for a process whose length is only known as a range. */
+    processSpan: z.tuple([z.string().max(40), z.string().max(40)]).optional(),
+  }).prefault({}),
+  /** Settings from the model's `states`, switched on spoken words. */
+  states: z.array(z.strictObject({
+    state: z.string().max(32),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+  })).max(12).default([]),
+  /** The part whose drive path is picked out: everything not carrying load to it is dimmed. */
+  loadPath: z.string().max(32).optional(),
+  /** Parts picked out in turn on spoken words, the rest dimmed; each lasts until the next. */
+  highlight: z.array(z.strictObject({
+    parts: z.array(z.string().max(64)).min(1).max(12),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+  })).max(12).default([]),
+  flow: z.boolean().default(false),
+  /** From this word, parts being pulled and pushed take their two colours, with arrows. */
+  forces: z.strictObject({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional() }).optional(),
+  /** Parts put up in turn on spoken words; a part not listed is there from the start. */
+  build: z.array(z.strictObject({
+    parts: z.array(z.string().max(64)).min(1).max(24),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+  })).max(12).default([]),
+  /** Parts taken off in turn on spoken words, outermost first. */
+  peel: z.array(z.strictObject({
+    parts: z.array(z.string().max(64)).min(1).max(24),
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+  })).max(12).default([]),
+  /** From this word the ground shakes; \`damper\` and \`isolated\` add those to the same building and the same shaking. */
+  shake: z.strictObject({
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    /** Seconds of shaking already gone by at that word, so a later scene can start with the sway built up. */
+    fromS: z.number().min(0).max(40).default(0),
+    damper: z.boolean().default(false),
+    isolated: z.boolean().default(false),
+  }).optional(),
+  /** Arrows for the water's push, growing with depth, and the dam's answer to it. */
+  pressure: z.strictObject({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional() }).optional(),
+  /** The reservoir at work. Gates open at this word; time runs fast and the scene says so. */
+  water: z.strictObject({
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    gates: z.boolean().default(false),
+    turbines: z.boolean().default(false),
+    hoursPerSecond: z.number().positive().max(24).default(0.5),
+    /** Start with the water this share of the sheet's depth, to compare depths. */
+    depthShare: z.number().min(0.1).max(1).default(1),
+  }).optional(),
+  /** The tunnel boring machine works from this word: push, stop, build a ring. */
+  bore: z.strictObject({
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    /** Seconds of video for one push and one ring. */
+    cycleS: z.number().min(2).max(30).default(6),
+    /** Cycles already gone at that word, so a later scene can start part way. */
+    from: z.number().min(0).max(6).default(0),
+  }).optional(),
+  /** The ground bends from \`strainAt\` while the fault is locked and snaps at \`breakAt\`. */
+  quake: z.strictObject({
+    strainAtWord: z.number().int().min(0).optional(),
+    strainAt: z.number().min(0).max(1).optional(),
+    breakAtWord: z.number().int().min(0).optional(),
+    breakAt: z.number().min(0).max(1).optional(),
+  }).optional(),
+  /** P and S waves leave the focus at this word; \`secondsPerSecond\` is how much of the quake each second of video shows. */
+  waves: z.strictObject({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional(), secondsPerSecond: z.number().positive().max(60).default(5) }).optional(),
+  /** From this word to the end of the scene, \`years\` of running water wear the land at the sheet's rate. */
+  erode: z.strictObject({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional(), years: z.number().positive().max(1e8) }).optional(),
+  /** Water eats the cave out from small to full size from this word. */
+  dissolve: z.strictObject({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional() }).optional(),
+  /** The cave's roof gives way at this word and the ground above drops in. */
+  collapse: z.strictObject({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional() }).optional(),
+  /** The seafloor lifts at this word; each second of video is \`minutesPerSecond\` of the wave's journey. */
+  tsunami: z.strictObject({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional(), minutesPerSecond: z.number().positive().max(60).default(6) }).optional(),
+  /** The volcano erupts from this word, as its magma makes it unless \`style\` says otherwise and \`cause\` cites why. */
+  erupt: z.strictObject({
+    atWord: z.number().int().min(0).optional(),
+    atPct: z.number().min(0).max(1).optional(),
+    style: z.enum(["flow", "explode"]).optional(),
+    cause: z.string().url().optional(),
+    hazards: z.array(z.enum(["lava", "ash", "pyroclastic", "mudflow"])).max(4).default([]),
+  }).optional(),
+  /** The plates move from this word to the end of the scene, through this many years. */
+  drift: z.strictObject({ atWord: z.number().int().min(0).optional(), atPct: z.number().min(0).max(1).optional(), years: z.number().positive().max(2e8) }).optional(),
+  /** Marks north on the block, so it can follow a north-up map of the same place. */
+  place: z.strictObject({ name: z.string().min(1).max(40) }).optional(),
+  /** One quantity drawn larger than real so it can be seen; the scene states it and labels keep the real value. */
+  exaggerate: z.strictObject({ of: z.enum(["height", "sway", "bending", "movement", "slip"]), times: z.number().gt(1).max(1000) }).optional(),
+  // Lengths in a model run from nanometres to kilometres, so a cut has no useful fixed range.
+  ...subjectView(z.string().max(64), 1e12),
 });
 
 /** Filled in by the render planner from machine-sheet.json; scripts cannot set it. */
@@ -1451,9 +1575,35 @@ export type MachineData = {
   /** How many times slower than the real machine the motion is shown; null when held still. */
   slowed: number | null;
   typicalTiming: boolean;
+  /** A car engine's layout; absent for the single cylinder. */
+  car?: import("../../remotion/lib/engineering/carEngine.js").CarEngine;
 };
 
 export type MachineSpec = z.infer<typeof MachineSchema> & { data?: MachineData };
+
+/** Filled in by the render planner from model.json and the fact sheet; scripts cannot set it. */
+export type ModelData = {
+  model: Model;
+  /** Lengths in millimetres, everything else in base units. */
+  values: Record<string, number>;
+  texts: Record<string, string>;
+  numbers: Record<string, string>;
+  notes: EngineeringNotes;
+  /** How many times slower than real the turning is shown; 1 when already readable. */
+  slowdown: number;
+  grid: { mm: number; label: string };
+  typicalValues: boolean;
+  /** Some drawn size has no source at all. */
+  illustrativeSizes?: boolean;
+  /** How much faster or slower than real the shown process runs, or the sourced range it takes. */
+  processNotes: string[];
+  /** The gear selections in the order shown, the first from the start; empty when nothing changes. */
+  selections: { atPct: number; rpm: Record<string, number>; orbit: Record<string, number>; shift: Record<string, [number, number, number]>; path: string[]; pressed?: boolean; braking?: boolean; late?: string[]; circuit?: { current: Record<string, [number, number]>; power: Record<string, number>; open: string[]; frequency: number }; cells?: Record<string, { level: number; charging: boolean; failing: boolean }>; data?: string[] }[];
+  /** A home circuit's region and insulation colours. */
+  wiring?: { region: string; live: string; neutral: string; earth?: string | undefined };
+};
+
+export type ModelSpec = z.infer<typeof ModelViewSchema> & { displayScale: number; data?: ModelData };
 
 export const Scene3dSchema = z.object({
   ground: GroundModuleSchema.optional(),
@@ -1538,6 +1688,8 @@ export const Scene3dSchema = z.object({
   projectiles: z.array(ProjectileSpecSchema).max(16).optional(),
   /** A ready-built machine for engineering explainers; needs machine-sheet.json beside script.json. */
   machine: MachineSchema.optional(),
+  /** An assembled model for engineering explainers; needs model.json and machine-sheet.json beside script.json. */
+  model: ModelViewSchema.optional(),
   /** Zoom-to-read document beat: a legible in-world document filling the frame above the captions. */
   docReveal: DocRevealSchema.optional(),
   /** Up to 4 world-space 3D callout pointer lines & organelle/anatomy labels. */
@@ -1675,6 +1827,13 @@ export const GeoMapSpecSchema = z.object({
     atWord: z.number().int().min(0).optional(),
   }).optional(),
   routes: z.array(GeoMapRouteSchema).max(6).optional(),
+  /** Where a tsunami starting here has got to after each of \`hours\`, computed over the bundled seafloor depths. Open ocean only. */
+  arrivals: z.object({
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    hours: z.array(z.number().positive().max(30)).min(1).max(8),
+    atWord: z.number().int().min(0).optional(),
+  }).optional(),
   widgets: GeoMapWidgetsSchema.optional(),
   hostOverlay: GeoMapHostOverlaySchema.optional(),
   sfx: z.boolean().optional(),
@@ -1864,7 +2023,11 @@ export type PracticalLightSpec = z.infer<typeof PracticalLightSchema>;
 export type Shot3dSpec = z.infer<typeof Shot3dSchema>;
 export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
-export type Scene3dSpec = Omit<z.infer<typeof Scene3dSchema>, "machine"> & { machine?: MachineSpec };
+export type Scene3dSpec = Omit<z.infer<typeof Scene3dSchema>, "machine" | "model"> & {
+  machine?: MachineSpec;
+  /** As written in a script, or planned with its `data`. */
+  model?: z.infer<typeof ModelViewSchema> | ModelSpec;
+};
 export type Vfx3dSpec = z.infer<typeof Vfx3dSchema>;
 export type ProjectileSpec = z.infer<typeof ProjectileSpecSchema>;
 export type CrowdBehavior = (typeof CROWD_BEHAVIORS)[number];

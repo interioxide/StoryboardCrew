@@ -1,0 +1,177 @@
+{
+ "version": 1,
+ "slug": "civil-quake",
+ "topic": "civil-quake",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Shake a tall building at its own rhythm and the sway grows.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "civil-quake",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Shake a tall building at its own rhythm and the sway grows.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "tower",
+     "azimuth": 12,
+     "shake": {
+      "atPct": 0,
+      "fromS": 22
+     },
+     "exaggerate": {
+      "of": "sway",
+      "times": 5
+     },
+     "peel": [
+      {
+       "parts": [
+        "facade"
+       ],
+       "atPct": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "A heavy hanging mass near the top swings against it.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "tower",
+     "azimuth": 12,
+     "shake": {
+      "atPct": 0,
+      "fromS": 22,
+      "damper": true
+     },
+     "exaggerate": {
+      "of": "sway",
+      "times": 5
+     },
+     "peel": [
+      {
+       "parts": [
+        "facade"
+       ],
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "damper",
+       "text": "Tuned mass damper",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Rubber bearings underneath let the ground move instead.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "tower",
+     "azimuth": 12,
+     "shake": {
+      "atPct": 0,
+      "fromS": 22,
+      "isolated": true
+     },
+     "exaggerate": {
+      "of": "sway",
+      "times": 5
+     },
+     "peel": [
+      {
+       "parts": [
+        "facade"
+       ],
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "isolators",
+       "text": "Rubber bearings",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

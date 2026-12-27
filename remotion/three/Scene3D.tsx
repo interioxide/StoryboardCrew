@@ -27,6 +27,7 @@ import { Practicals } from "./Practicals";
 import { PostFx } from "./PostFx";
 import type { StyleBible } from "../../src/config/styleBibleTypes";
 import { EngineScene } from "./engineering/EngineScene";
+import { ModelScene } from "./engineering/ModelScene";
 import { blendDof, dofParams, type DofParams } from "../lib/postfx";
 import { slowmoFrame } from "../lib/slowmo";
 import { worldZonesFor } from "../lib/worldPlacement";
@@ -196,9 +197,12 @@ export type Scene3DProps = {
   photoHeadMeta?: Record<string, PhotoHeadMeta>;
 };
 
-/** A scene with a machine is drawn on the engineering stage; every other scene is a world scene. */
-export const Scene3D: React.FC<Scene3DProps> = props =>
-  props.scene3d.machine?.data ? <EngineScene {...props} /> : <Scene3DWorld {...props} />;
+/** A scene with a machine or a model is drawn on the engineering stage; every other scene is a world scene. */
+export const Scene3D: React.FC<Scene3DProps> = props => {
+  if (props.scene3d.machine?.data) return <EngineScene {...props} />;
+  if (props.scene3d.model && "data" in props.scene3d.model) return <ModelScene {...props} />;
+  return <Scene3DWorld {...props} />;
+};
 
 /** Unified Three.js renderer: stylized 3D environments, composable setPieces, GLB props, soft shadows, cinematic camera, and 2D articulated characters. */
 const Scene3DWorld: React.FC<Scene3DProps> = ({

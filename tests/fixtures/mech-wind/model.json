@@ -1,0 +1,328 @@
+{
+ "version": 1,
+ "models": {
+  "turbine": {
+   "parts": [
+    {
+     "id": "tower",
+     "kind": "shaft",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 3.6
+      },
+      "length": {
+       "ref": "hubHeight",
+       "times": 0.96
+      }
+     },
+     "options": {
+      "axis": "y"
+     },
+     "fixed": true,
+     "material": "aluminium"
+    },
+    {
+     "id": "nacelle",
+     "kind": "housing",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 5
+      },
+      "length": {
+       "ref": "m",
+       "times": 9
+      },
+      "wall": {
+       "ref": "m",
+       "times": 0.3
+      }
+     },
+     "options": {
+      "axis": "z"
+     },
+     "material": "aluminium"
+    },
+    {
+     "id": "lowShaft",
+     "kind": "shaft",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 1
+      },
+      "length": {
+       "ref": "m",
+       "times": 6
+      }
+     },
+     "options": {
+      "axis": "z"
+     }
+    },
+    {
+     "id": "rotor",
+     "kind": "blade-row",
+     "size": {
+      "tip": "rotorDiameter",
+      "hub": {
+       "ref": "m",
+       "times": 3
+      },
+      "chord": {
+       "ref": "m",
+       "times": 3.2
+      }
+     },
+     "values": {
+      "blades": "bladeCount",
+      "stagger": "bladeLean"
+     },
+     "options": {
+      "job": "wind",
+      "row": "rotor",
+      "axis": "z"
+     }
+    },
+    {
+     "id": "hub",
+     "kind": "cone",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 2.5
+      },
+      "end": {
+       "ref": "m",
+       "times": 0.4
+      },
+      "length": {
+       "ref": "m",
+       "times": 2.6
+      },
+      "wall": {
+       "ref": "m",
+       "times": 0.2
+      }
+     },
+     "options": {
+      "axis": "z"
+     }
+    }
+   ],
+   "connect": [
+    {
+     "kind": "fixed",
+     "from": "tower.end",
+     "to": "nacelle.axis",
+     "rise": {
+      "ref": "m",
+      "times": 2.4
+     },
+     "offset": {
+      "ref": "m",
+      "times": 0
+     }
+    },
+    {
+     "kind": "bearing",
+     "from": "nacelle.axis",
+     "to": "lowShaft.middle",
+     "offset": {
+      "ref": "m",
+      "times": 3
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "lowShaft.middle",
+     "to": "rotor.middle",
+     "offset": {
+      "ref": "m",
+      "times": 4
+     }
+    },
+    {
+     "kind": "fixed",
+     "from": "lowShaft.middle",
+     "to": "hub.axis",
+     "offset": {
+      "ref": "m",
+      "times": 5.4
+     }
+    }
+   ],
+   "drives": [
+    {
+     "id": "wind",
+     "part": "lowShaft",
+     "action": "turn",
+     "value": "rotorSpeed"
+    }
+   ],
+   "defining": [
+    "rotorDiameter",
+    "hubHeight"
+   ]
+  },
+  "inside": {
+   "parts": [
+    {
+     "id": "nacelle",
+     "kind": "housing",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 5
+      },
+      "length": {
+       "ref": "m",
+       "times": 9
+      },
+      "wall": {
+       "ref": "m",
+       "times": 0.3
+      }
+     },
+     "options": {
+      "axis": "z"
+     },
+     "material": "aluminium",
+     "fixed": true
+    },
+    {
+     "id": "lowShaft",
+     "kind": "shaft",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 1
+      },
+      "length": {
+       "ref": "m",
+       "times": 6
+      }
+     },
+     "options": {
+      "axis": "z"
+     }
+    },
+    {
+     "id": "gearbox",
+     "kind": "housing",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 3.2
+      },
+      "length": {
+       "ref": "m",
+       "times": 2
+      },
+      "wall": {
+       "ref": "m",
+       "times": 0.9
+      }
+     },
+     "options": {
+      "axis": "z"
+     },
+     "material": "cast-iron"
+    },
+    {
+     "id": "highShaft",
+     "kind": "shaft",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 0.5
+      },
+      "length": {
+       "ref": "m",
+       "times": 1.6
+      }
+     },
+     "options": {
+      "axis": "z"
+     }
+    },
+    {
+     "id": "generator",
+     "kind": "housing",
+     "size": {
+      "diameter": {
+       "ref": "m",
+       "times": 2.6
+      },
+      "length": {
+       "ref": "m",
+       "times": 2
+      },
+      "wall": {
+       "ref": "m",
+       "times": 0.8
+      }
+     },
+     "options": {
+      "axis": "z"
+     },
+     "material": "copper"
+    }
+   ],
+   "connect": [
+    {
+     "kind": "bearing",
+     "from": "nacelle.axis",
+     "to": "lowShaft.middle",
+     "offset": {
+      "ref": "m",
+      "times": 3
+     }
+    },
+    {
+     "kind": "bearing",
+     "from": "nacelle.axis",
+     "to": "gearbox.axis",
+     "offset": {
+      "ref": "m",
+      "times": -0.6
+     }
+    },
+    {
+     "kind": "bearing",
+     "from": "nacelle.axis",
+     "to": "highShaft.middle",
+     "offset": {
+      "ref": "m",
+      "times": -2.2
+     }
+    },
+    {
+     "kind": "bearing",
+     "from": "nacelle.axis",
+     "to": "generator.axis",
+     "offset": {
+      "ref": "m",
+      "times": -3.4
+     }
+    }
+   ],
+   "drives": [
+    {
+     "id": "wind",
+     "part": "lowShaft",
+     "action": "turn",
+     "value": "rotorSpeed"
+    },
+    {
+     "id": "out",
+     "part": "highShaft",
+     "action": "turn",
+     "value": "generatorSpeed"
+    }
+   ],
+   "defining": []
+  }
+ }
+}

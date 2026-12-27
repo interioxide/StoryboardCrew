@@ -10,7 +10,7 @@ import { join, resolve } from "node:path";
 import { main as checkScenes } from "./check-scenes.js";
 import { runCommand } from "../render/ffmpeg.js";
 
-const FIXTURES = ["reference-scenes", "video-ok", "video-16x9", "bench-set-pieces"];
+const FIXTURES = ["reference-scenes", "video-ok", "video-16x9", "bench-set-pieces", "engineering-proof-9x16", "engineering-proof-16x9", "bench-engineering"];
 const SAVED = ".cache/reference-frames";
 
 async function render(fixture: string, out: string): Promise<void> {

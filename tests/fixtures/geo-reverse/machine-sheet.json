@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "name": "Fault Reverse",
+ "values": {
+  "length": {
+   "value": 2000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Block length"
+  },
+  "depth": {
+   "value": 500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Block width"
+  },
+  "faultAt": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Fault"
+  },
+  "dip": {
+   "value": 35,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Fault dip"
+  },
+  "slip": {
+   "value": 6,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Slip"
+  },
+  "left": {
+   "value": -1000.0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Left end"
+  },
+  "right": {
+   "value": 1000.0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Right end"
+  },
+  "foldHeight": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Fold height"
+  },
+  "foldLength": {
+   "value": 2000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Fold length"
+  },
+  "t0": {
+   "value": 200,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Granite thickness"
+  },
+  "b0": {
+   "value": -290.0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Granite base"
+  },
+  "t1": {
+   "value": 120,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Shale thickness"
+  },
+  "b1": {
+   "value": -90.0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Shale base"
+  },
+  "t2": {
+   "value": 110,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Limestone thickness"
+  },
+  "b2": {
+   "value": 30.0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Limestone base"
+  },
+  "t3": {
+   "value": 110,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Sandstone thickness"
+  },
+  "b3": {
+   "value": 140.0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Sandstone base"
+  },
+  "t4": {
+   "value": 40,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Soil thickness"
+  },
+  "b4": {
+   "value": 250.0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Soil base"
+  },
+  "trench": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Trench"
+  },
+  "dive": {
+   "value": 0,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "No slab"
+  },
+  "floor": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  }
+ }
+}

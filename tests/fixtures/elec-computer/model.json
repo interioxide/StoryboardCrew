@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "models": {
+  "pc": {
+   "use": "desktop-computer"
+  },
+  "die": {
+   "use": "processor-die"
+  },
+  "switch": {
+   "use": "transistor"
+  }
+ }
+}

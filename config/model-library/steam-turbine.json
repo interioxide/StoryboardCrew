@@ -1,0 +1,590 @@
+{
+  "summary": "A steam turbine with high, intermediate and low-pressure sections on one shaft, driving a generator. Cut the casings to see the blades.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "frontBearing",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.52
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.16
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.12
+          }
+        },
+        "fixed": true
+      },
+      {
+        "id": "shaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.28
+          },
+          "length": {
+            "ref": "unit",
+            "times": 6.0
+          }
+        }
+      },
+      {
+        "id": "generator",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 1.1
+          },
+          "length": {
+            "ref": "unit",
+            "times": 0.9
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.3
+          }
+        },
+        "material": "copper"
+      },
+      {
+        "id": "hpRotor",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.9
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.52
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.068
+          }
+        },
+        "values": {
+          "blades": "bladeCount",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "rotor"
+        },
+        "repeat": "hpStages",
+        "material": "forged-steel"
+      },
+      {
+        "id": "hpStator",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 0.9
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.52
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.068
+          }
+        },
+        "values": {
+          "blades": "bladeCount",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "stator"
+        },
+        "repeat": "hpStages",
+        "material": "brass"
+      },
+      {
+        "id": "hpDrum",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.4472
+          },
+          "length": {
+            "ref": "unit",
+            "times": 1.02
+          }
+        }
+      },
+      {
+        "id": "hpCasing",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.98
+          },
+          "length": {
+            "ref": "unit",
+            "times": 1.19
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.03
+          }
+        },
+        "material": "cast-iron"
+      },
+      {
+        "id": "hpSteam",
+        "kind": "stream",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.71
+          }
+        },
+        "values": {
+          "weight": {
+            "ref": "one",
+            "times": 4
+          }
+        },
+        "options": {
+          "gas": "steam"
+        },
+        "ends": [
+          "hpCasing.input",
+          "hpCasing.output"
+        ]
+      },
+      {
+        "id": "ipRotor",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 1.3
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.6
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.08
+          }
+        },
+        "values": {
+          "blades": "bladeCount",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "rotor"
+        },
+        "repeat": "ipStages",
+        "material": "forged-steel"
+      },
+      {
+        "id": "ipStator",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 1.3
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.6
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.08
+          }
+        },
+        "values": {
+          "blades": "bladeCount",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "stator"
+        },
+        "repeat": "ipStages",
+        "material": "brass"
+      },
+      {
+        "id": "ipDrum",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.516
+          },
+          "length": {
+            "ref": "unit",
+            "times": 1.0
+          }
+        }
+      },
+      {
+        "id": "ipCasing",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 1.38
+          },
+          "length": {
+            "ref": "unit",
+            "times": 1.2
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.03
+          }
+        },
+        "material": "cast-iron"
+      },
+      {
+        "id": "ipSteam",
+        "kind": "stream",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.95
+          }
+        },
+        "values": {
+          "weight": {
+            "ref": "one",
+            "times": 4
+          }
+        },
+        "options": {
+          "gas": "steam"
+        },
+        "ends": [
+          "ipCasing.input",
+          "ipCasing.output"
+        ]
+      },
+      {
+        "id": "lpRotor",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 2.1
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.7
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.112
+          }
+        },
+        "values": {
+          "blades": "bladeCount",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "rotor"
+        },
+        "repeat": "lpStages",
+        "material": "forged-steel"
+      },
+      {
+        "id": "lpStator",
+        "kind": "blade-row",
+        "size": {
+          "tip": {
+            "ref": "unit",
+            "times": 2.1
+          },
+          "hub": {
+            "ref": "unit",
+            "times": 0.7
+          },
+          "chord": {
+            "ref": "unit",
+            "times": 0.112
+          }
+        },
+        "values": {
+          "blades": "bladeCount",
+          "stagger": "stagger"
+        },
+        "options": {
+          "job": "turbine",
+          "row": "stator"
+        },
+        "repeat": "lpStages",
+        "material": "brass"
+      },
+      {
+        "id": "lpDrum",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 0.602
+          },
+          "length": {
+            "ref": "unit",
+            "times": 1.12
+          }
+        }
+      },
+      {
+        "id": "lpCasing",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 2.18
+          },
+          "length": {
+            "ref": "unit",
+            "times": 1.4
+          },
+          "wall": {
+            "ref": "unit",
+            "times": 0.03
+          }
+        },
+        "material": "cast-iron"
+      },
+      {
+        "id": "lpSteam",
+        "kind": "stream",
+        "size": {
+          "diameter": {
+            "ref": "unit",
+            "times": 1.4
+          }
+        },
+        "values": {
+          "weight": {
+            "ref": "one",
+            "times": 4
+          }
+        },
+        "options": {
+          "gas": "steam"
+        },
+        "ends": [
+          "lpCasing.input",
+          "lpCasing.output"
+        ]
+      }
+    ],
+    "connect": [
+      {
+        "kind": "bearing",
+        "from": "frontBearing.axis",
+        "to": "shaft.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 2.9
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "shaft.middle",
+        "to": "generator.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 2.4
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "shaft.middle",
+        "to": "hpDrum.middle",
+        "offset": {
+          "ref": "unit",
+          "times": -1.9
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "shaft.middle",
+        "to": "hpCasing.axis",
+        "offset": {
+          "ref": "unit",
+          "times": -1.815
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "hpDrum.middle",
+        "to": "hpRotor.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.17
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "hpCasing.axis",
+        "to": "hpStator.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.17
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "shaft.middle",
+        "to": "ipDrum.middle",
+        "offset": {
+          "ref": "unit",
+          "times": -0.4
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "shaft.middle",
+        "to": "ipCasing.axis",
+        "offset": {
+          "ref": "unit",
+          "times": -0.3
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "ipDrum.middle",
+        "to": "ipRotor.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.2
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "ipCasing.axis",
+        "to": "ipStator.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.2
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "shaft.middle",
+        "to": "lpDrum.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 1.1
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "shaft.middle",
+        "to": "lpCasing.axis",
+        "offset": {
+          "ref": "unit",
+          "times": 1.24
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lpDrum.middle",
+        "to": "lpRotor.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.28
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lpCasing.axis",
+        "to": "lpStator.middle",
+        "offset": {
+          "ref": "unit",
+          "times": 0.28
+        }
+      }
+    ],
+    "drives": [
+      {
+        "id": "steam",
+        "part": "shaft",
+        "action": "turn",
+        "value": "speed"
+      }
+    ],
+    "defining": [
+      "speed"
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "Three-section steam turbine",
+    "values": {
+      "speed": {
+        "value": 3000,
+        "unit": "rpm",
+        "basis": "sourced",
+        "label": "Turbine speed",
+        "source": "https://en.wikipedia.org/wiki/Steam_turbine"
+      },
+      "hpStages": {
+        "value": 6,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "High-pressure stages"
+      },
+      "ipStages": {
+        "value": 5,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Intermediate stages"
+      },
+      "lpStages": {
+        "value": 4,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Low-pressure stages"
+      },
+      "bladeCount": {
+        "value": 40,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Blades per row"
+      },
+      "stagger": {
+        "value": 40,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Blade lean"
+      },
+      "one": {
+        "value": 1,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Steam share"
+      },
+      "unit": {
+        "value": 1000,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawing unit"
+      }
+    }
+  }
+}

@@ -1,5 +1,7 @@
 import { EngineeringSchema } from "../config/styleBibleTypes.js";
 import { engineeringErrors, engineeringWarnings, type SheetFile } from "./engineeringChecks.js";
+import { modelErrors, modelValues, modelWarnings, type ModelFileRead } from "./modelChecks.js";
+import { resolveSheet } from "./machineSheet.js";
 import { FORMAT } from "../render/format.js";
 import type { ChannelConfig } from "../config/channel.js";
 import type { TemplatesConfig } from "../config/templates.js";
@@ -423,6 +425,8 @@ export function checkScriptJson(
     styleBible?: StyleBible;
     /** The video folder's machine-sheet.json, for scenes with `scene3d.machine`. */
     machineSheet?: SheetFile;
+    /** The video folder's model.json, for scenes with `scene3d.model`. */
+    modelFile?: ModelFileRead;
   },
 ): string[] {
   const draft = withStandInMetadata(j);
@@ -444,6 +448,11 @@ export function checkScriptJson(
   const labelLimits = (ctx.styleBible?.engineering ?? EngineeringSchema.parse({})).max_labels;
   errs.push(...engineeringErrors(d.scenes, ctx.machineSheet ?? {}, ctx.researchMd ?? "", FORMAT.fps,
     d.format === "landscape-16x9" ? labelLimits.landscape : labelLimits.portrait));
+  errs.push(...modelErrors(d.scenes, ctx.modelFile ?? {}, ctx.machineSheet ?? {}, ctx.researchMd ?? "",
+    d.format === "landscape-16x9" ? labelLimits.landscape : labelLimits.portrait));
+  for (const s of d.scenes) {
+    if (s.scene3d?.machine && s.scene3d.model) errs.push(`scene ${s.id}: use \`machine\` or \`model\`, not both`);
+  }
   errs.push(...checkScriptMd(md, { ...ctx, mode: effectiveMode, targetDurationSeconds: targetDur, format: d.format }).map(e => `script.md: ${e}`));
   if (md.status !== "approved") errs.push(`script.md is not approved (Status: ${md.status})`);
   if (d.voice !== c.voice.id) errs.push(`voice "${d.voice}" does not match channel.json voice "${c.voice.id}"`);
@@ -519,6 +528,9 @@ export function checkScriptJson(
     }
     if (s.role !== "outro" && s.role !== "shoutout" && !s.scene3d && !s.geoMap) {
       errs.push(`scene ${s.id}: must include scene3d or geoMap`);
+    }
+    if (s.geoMap?.arrivals && s.geoMap.renderer === "globe3d") {
+      errs.push(`scene ${s.id}: geoMap arrivals are drawn by renderer "svg" only`);
     }
     if (s.geoMap?.renderer === "globe3d" && s.geoMap.projection === "mercator") {
       errs.push(`scene ${s.id}: geoMap renderer "globe3d" draws a globe, so it can't use projection "mercator"; remove projection or use renderer "svg"`);
@@ -892,7 +904,7 @@ export function checkScriptJson(
     }
   }
   // The engineering stage has its own fixed lighting, so those scenes carry no mood of their own.
-  const moodScenes = body3d.filter(s => !s.scene3d!.machine);
+  const moodScenes = body3d.filter(s => !s.scene3d!.machine && !s.scene3d!.model);
   if (d.presentation === "cinematic" && moodScenes.length >= 6) {
     const moods = new Set(moodScenes.map(s => s.scene3d!.lighting));
     if (moods.size < 2) {
@@ -1342,6 +1354,8 @@ export function sceneWarnings(
     staging?: { min_set_items: number };
     maxStaticSec?: number;
     modelCatalog?: Readonly<Record<string, CatalogEntryInfo>>;
+    machineSheet?: SheetFile;
+    modelFile?: ModelFileRead;
   } = {},
 ): string[] {
   const wps = ctx.wordsPerSecond ?? 2.75;
@@ -1352,6 +1366,7 @@ export function sceneWarnings(
   if (!parsed.success) return [];
   const out: string[] = [];
   out.push(...engineeringWarnings(parsed.data.scenes, { wordsPerSecond: wps, readWps: ctx.readWps ?? 3.5 }));
+  out.push(...modelWarnings(parsed.data.scenes, ctx.modelFile ?? {}, wps, ctx.machineSheet?.sheet ? modelValues(resolveSheet(ctx.machineSheet.sheet)) : {}));
   out.push(...movementWarnings(parsed.data), ...shotJoinWarnings(parsed.data.scenes));
   let shotCount = 0;
   /** Seconds the last scene's final shot ran, for a scene that plays on from it (continuesShot). */

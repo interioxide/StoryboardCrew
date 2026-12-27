@@ -1,0 +1,660 @@
+{
+  "summary": "A tunnel boring machine in layered ground under houses: cutterhead, tools, shield, jacks, screw, erector, lining rings and trailing gear.",
+  "optional": [
+    "houseA",
+    "houseB",
+    "houseC"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "face",
+        "kind": "ground",
+        "size": {
+          "length": "aheadLength",
+          "height": "boreDiameter",
+          "width": "groundWidth"
+        },
+        "material": "clay",
+        "options": {
+          "ahead": "true"
+        }
+      },
+      {
+        "id": "back",
+        "kind": "ground",
+        "size": {
+          "length": "groundLength",
+          "height": "boreDiameter",
+          "width": "backThick"
+        },
+        "material": "clay"
+      },
+      {
+        "id": "rock",
+        "kind": "ground",
+        "size": {
+          "length": "groundLength",
+          "height": "bedHeight",
+          "width": "groundWidth"
+        },
+        "material": "cast-iron",
+        "fixed": true
+      },
+      {
+        "id": "clay",
+        "kind": "ground",
+        "size": {
+          "length": "groundLength",
+          "height": "clayHeight",
+          "width": "groundWidth"
+        },
+        "material": "clay"
+      },
+      {
+        "id": "topsoil",
+        "kind": "ground",
+        "size": {
+          "length": "groundLength",
+          "height": "topHeight",
+          "width": "groundWidth"
+        },
+        "material": "soil"
+      },
+      {
+        "id": "houseA",
+        "kind": "block",
+        "size": {
+          "length": "houseWide",
+          "height": "houseHigh",
+          "width": "houseWide"
+        },
+        "material": "brick"
+      },
+      {
+        "id": "houseB",
+        "kind": "block",
+        "size": {
+          "length": "houseWide",
+          "height": "towerHigh",
+          "width": "houseWide"
+        },
+        "material": "glass"
+      },
+      {
+        "id": "houseC",
+        "kind": "block",
+        "size": {
+          "length": "houseWide",
+          "height": "houseHigh",
+          "width": "houseWide"
+        },
+        "material": "plaster"
+      },
+      {
+        "id": "lining",
+        "kind": "tunnel-lining",
+        "size": {
+          "width": "ringWidth",
+          "diameter": "liningDiameter",
+          "thickness": "ringThick"
+        },
+        "values": {
+          "rings": "rings",
+          "spare": "spare"
+        }
+      },
+      {
+        "id": "shield",
+        "kind": "tbm-shield",
+        "size": {
+          "length": "shieldLength",
+          "diameter": "boreDiameter",
+          "thickness": "shieldThick"
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "cutterhead",
+        "kind": "cutterhead",
+        "size": {
+          "diameter": "boreDiameter",
+          "depth": "headDepth"
+        }
+      },
+      {
+        "id": "tools",
+        "kind": "cutter-tools",
+        "size": {
+          "diameter": "boreDiameter",
+          "tool": "tool"
+        }
+      },
+      {
+        "id": "jacks",
+        "kind": "thrust-jacks",
+        "size": {
+          "length": "jackLength",
+          "diameter": "liningDiameter",
+          "rod": "rod"
+        },
+        "material": "brass"
+      },
+      {
+        "id": "screw",
+        "kind": "screw-conveyor",
+        "size": {
+          "length": "screwLength",
+          "rise": "screwRise",
+          "diameter": "screwSize"
+        }
+      },
+      {
+        "id": "erector",
+        "kind": "segment-erector",
+        "size": {
+          "diameter": "liningDiameter",
+          "arm": "arm"
+        },
+        "material": "reinforcing-steel"
+      },
+      {
+        "id": "gear",
+        "kind": "trailing-gear",
+        "size": {
+          "length": "gearLength",
+          "diameter": "liningDiameter"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "face.middle",
+        "offset": "aheadX",
+        "rise": "axisY",
+        "forward": "groundZ"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "back.middle",
+        "offset": "zero",
+        "rise": "axisY",
+        "forward": "backZ"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "clay.middle",
+        "offset": "zero",
+        "rise": "clayUp",
+        "forward": "groundZ"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "topsoil.middle",
+        "offset": "zero",
+        "rise": "topUp",
+        "forward": "groundZ"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "houseA.middle",
+        "offset": "houseA",
+        "rise": "houseUp",
+        "forward": "houseZ"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "houseB.middle",
+        "offset": "houseB",
+        "rise": "towerUp",
+        "forward": "houseZ"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "houseC.middle",
+        "offset": "houseC",
+        "rise": "houseUp",
+        "forward": "houseZ"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "lining.middle",
+        "offset": "liningX",
+        "rise": "axisY"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "shield.middle",
+        "offset": "shieldX",
+        "rise": "axisY"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "cutterhead.middle",
+        "offset": "headX",
+        "rise": "axisY"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "tools.middle",
+        "offset": "toolX",
+        "rise": "axisY"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "jacks.middle",
+        "offset": "jackX",
+        "rise": "axisY"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "screw.middle",
+        "offset": "screwX",
+        "rise": "screwUp"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "erector.middle",
+        "offset": "erectorX",
+        "rise": "axisY"
+      },
+      {
+        "kind": "fixed",
+        "from": "rock.middle",
+        "to": "gear.middle",
+        "offset": "gearX",
+        "rise": "axisY"
+      }
+    ],
+    "tbm": {
+      "machine": [
+        "shield",
+        "cutterhead",
+        "tools",
+        "screw",
+        "erector",
+        "gear"
+      ],
+      "head": [
+        "cutterhead",
+        "tools"
+      ],
+      "jacks": "jacks",
+      "lining": "lining",
+      "ahead": "face",
+      "screw": "screw",
+      "ringWidth": "ringWidth",
+      "diameter": "boreDiameter",
+      "loosening": "loosening"
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Tunnel boring machine",
+    "values": {
+      "boreDiameter": {
+        "value": 8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Bore diameter"
+      },
+      "ringWidth": {
+        "value": 1.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ring width"
+      },
+      "ringThick": {
+        "value": 0.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ring thickness"
+      },
+      "liningDiameter": {
+        "value": 7.7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ring outside"
+      },
+      "shieldLength": {
+        "value": 9,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Shield length"
+      },
+      "shieldThick": {
+        "value": 0.15,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Shield steel"
+      },
+      "headDepth": {
+        "value": 0.9,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Cutterhead depth"
+      },
+      "tool": {
+        "value": 0.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Cutter"
+      },
+      "jackLength": {
+        "value": 2.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Jacks"
+      },
+      "rod": {
+        "value": 0.35,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Jack size"
+      },
+      "screwLength": {
+        "value": 7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Screw length"
+      },
+      "screwRise": {
+        "value": 3,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Screw rise"
+      },
+      "screwSize": {
+        "value": 0.9,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Screw size"
+      },
+      "arm": {
+        "value": 0.8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Erector arm"
+      },
+      "gearLength": {
+        "value": 12,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Trailing gear"
+      },
+      "groundWidth": {
+        "value": 8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ground shown"
+      },
+      "groundLength": {
+        "value": 36,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ground length"
+      },
+      "aheadLength": {
+        "value": 9,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ground ahead"
+      },
+      "cover": {
+        "value": 16,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ground above"
+      },
+      "clayHeight": {
+        "value": 11,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Clay layer"
+      },
+      "topHeight": {
+        "value": 5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Top soil"
+      },
+      "bedHeight": {
+        "value": 5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Rock below"
+      },
+      "backThick": {
+        "value": 0.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Back wall"
+      },
+      "houseWide": {
+        "value": 6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "House width"
+      },
+      "houseHigh": {
+        "value": 7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "House height"
+      },
+      "towerHigh": {
+        "value": 13,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Block height"
+      },
+      "loosening": {
+        "value": 1.3,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Loosening"
+      },
+      "rings": {
+        "value": 7,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Rings shown"
+      },
+      "spare": {
+        "value": 5,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Rings to build"
+      },
+      "soil": {
+        "unit": "m3",
+        "basis": "derived",
+        "label": "Soil per ring",
+        "formula": "soilVolume"
+      },
+      "headX": {
+        "value": 8.55,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "toolX": {
+        "value": 9.15,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "shieldX": {
+        "value": 3.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "jackX": {
+        "value": 0.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "liningX": {
+        "value": -2.3,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "screwX": {
+        "value": 4.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "screwY": {
+        "value": -1.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "erectorX": {
+        "value": 0.8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "gearX": {
+        "value": -8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "aheadX": {
+        "value": 13.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "groundX": {
+        "value": 0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "topY": {
+        "value": 17.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "clayY": {
+        "value": 9.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "bedY": {
+        "value": -6.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "backZ": {
+        "value": -4.3,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "groundZ": {
+        "value": -4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "houseA": {
+        "value": -7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "houseB": {
+        "value": 3,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "houseC": {
+        "value": 12,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "surface": {
+        "value": 20,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "houseZ": {
+        "value": -4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Position"
+      },
+      "zero": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Level"
+      },
+      "axisY": {
+        "value": 6.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Height"
+      },
+      "screwUp": {
+        "value": 5.1,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Height"
+      },
+      "topUp": {
+        "value": 24.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Height"
+      },
+      "clayUp": {
+        "value": 16.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Height"
+      },
+      "houseUp": {
+        "value": 30.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Height"
+      },
+      "towerUp": {
+        "value": 33.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Height"
+      }
+    }
+  }
+}

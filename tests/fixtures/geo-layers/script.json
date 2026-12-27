@@ -1,0 +1,79 @@
+{
+ "version": 1,
+ "slug": "geo-layers",
+ "topic": "geo-layers",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Rock lies in layers, the oldest at the bottom.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-layers",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Rock lies in layers, the oldest at the bottom.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "rocks",
+     "azimuth": 24,
+     "labels": [
+      {
+       "part": "soil4",
+       "text": "Soil",
+       "atPct": 0.02
+      },
+      {
+       "part": "sandstone3",
+       "text": "Sandstone",
+       "atPct": 0.02
+      },
+      {
+       "part": "limestone2",
+       "text": "Limestone",
+       "atPct": 0.02
+      },
+      {
+       "part": "shale1",
+       "text": "Shale",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

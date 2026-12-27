@@ -1,0 +1,123 @@
+{
+ "version": 1,
+ "slug": "geo-t-coast",
+ "topic": "geo-t-coast",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "The sea floor jumps and the wave slows and grows near land.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-t-coast",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "The sea floor jumps and the wave slows and grows near land.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "c",
+     "azimuth": 10,
+     "tsunami": {
+      "atPct": 0.08,
+      "minutesPerSecond": 8
+     },
+     "labels": [
+      {
+       "part": "seabed",
+       "text": "Land",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "In 1960 a wave from Chile reached Hawaii in about fifteen hours.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "geoMap": {
+    "renderer": "svg",
+    "projection": "mercator",
+    "from": {
+     "lat": -35,
+     "lon": -80,
+     "zoom": 1.6
+    },
+    "to": {
+     "lat": -10,
+     "lon": -114,
+     "zoom": 0.6
+    },
+    "pins": [
+     {
+      "label": "Chile quake",
+      "lat": -38.2,
+      "lon": -73.4
+     },
+     {
+      "label": "Hilo",
+      "lat": 19.73,
+      "lon": -155.06
+     }
+    ],
+    "arrivals": {
+     "lat": -38.2,
+     "lon": -73.4,
+     "hours": [
+      3,
+      6,
+      9,
+      12,
+      15
+     ]
+    }
+   }
+  }
+ ]
+}

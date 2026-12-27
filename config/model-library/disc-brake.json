@@ -1,0 +1,418 @@
+{
+  "summary": "A front disc brake: pedal, booster, master cylinder, line, sliding caliper, pads and disc. States released, pressed, air (illustrative). Use with exaggerate of movement.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "knuckle",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "discDiameter",
+            "times": 0.34
+          },
+          "length": {
+            "ref": "discThickness",
+            "times": 1.6
+          },
+          "wall": {
+            "ref": "discThickness",
+            "times": 0.8
+          }
+        },
+        "fixed": true
+      },
+      {
+        "id": "disc",
+        "kind": "brake-disc",
+        "size": {
+          "diameter": "discDiameter",
+          "length": "discThickness"
+        },
+        "material": "forged-steel"
+      },
+      {
+        "id": "innerPad",
+        "kind": "brake-pad",
+        "size": {
+          "length": "padThickness",
+          "height": "padHeight",
+          "width": "padWidth"
+        }
+      },
+      {
+        "id": "outerPad",
+        "kind": "brake-pad",
+        "size": {
+          "length": "padThickness",
+          "height": "padHeight",
+          "width": "padWidth"
+        }
+      },
+      {
+        "id": "piston",
+        "kind": "piston",
+        "size": {
+          "diameter": "caliperBore",
+          "length": "pistonLength"
+        },
+        "material": "forged-steel"
+      },
+      {
+        "id": "caliper",
+        "kind": "caliper",
+        "size": {
+          "disc": "discThickness",
+          "gap": "padGap",
+          "pad": "padThickness",
+          "piston": "pistonLength",
+          "wall": "caliperWall",
+          "height": "caliperHeight",
+          "width": "padWidth"
+        }
+      },
+      {
+        "id": "cylinder",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "masterBore",
+            "times": 1.6
+          },
+          "length": "cylinderLength",
+          "wall": {
+            "ref": "masterBore",
+            "times": 0.3
+          }
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "master",
+        "kind": "piston",
+        "size": {
+          "diameter": "masterBore",
+          "length": {
+            "ref": "cylinderLength",
+            "times": 0.35
+          }
+        },
+        "material": "brass"
+      },
+      {
+        "id": "booster",
+        "kind": "housing",
+        "size": {
+          "diameter": "boosterDiameter",
+          "length": {
+            "ref": "cylinderLength",
+            "times": 0.8
+          },
+          "wall": {
+            "ref": "masterBore",
+            "times": 0.3
+          }
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "rod",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "masterBore",
+            "times": 0.4
+          },
+          "length": {
+            "ref": "cylinderLength",
+            "times": 3.2
+          }
+        }
+      },
+      {
+        "id": "pedal",
+        "kind": "block",
+        "size": {
+          "length": {
+            "ref": "masterBore",
+            "times": 0.8
+          },
+          "height": {
+            "ref": "masterBore",
+            "times": 4
+          },
+          "width": {
+            "ref": "masterBore",
+            "times": 2.5
+          }
+        }
+      },
+      {
+        "id": "line",
+        "kind": "pipe",
+        "size": {
+          "diameter": "lineDiameter",
+          "wall": {
+            "ref": "lineDiameter",
+            "times": 0.2
+          }
+        },
+        "ends": [
+          "cylinder.output",
+          "caliper.inlet"
+        ]
+      }
+    ],
+    "connect": [
+      {
+        "kind": "bearing",
+        "from": "knuckle.axis",
+        "to": "disc.middle",
+        "offset": {
+          "ref": "discThickness",
+          "times": -1.5
+        }
+      },
+      {
+        "kind": "pad-gap",
+        "from": "disc.middle",
+        "to": "innerPad.middle",
+        "offset": "padGap",
+        "options": {
+          "side": "-"
+        }
+      },
+      {
+        "kind": "pad-gap",
+        "from": "disc.middle",
+        "to": "outerPad.middle",
+        "offset": "padGap",
+        "options": {
+          "side": "+"
+        }
+      },
+      {
+        "kind": "against",
+        "from": "innerPad.middle",
+        "to": "piston.middle",
+        "options": {
+          "side": "-"
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "disc.middle",
+        "to": "caliper.middle",
+        "rise": {
+          "ref": "discDiameter",
+          "times": 0.51
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "knuckle.axis",
+        "to": "cylinder.axis",
+        "offset": {
+          "ref": "discDiameter",
+          "times": -0.72
+        },
+        "rise": {
+          "ref": "discDiameter",
+          "times": 0.7
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "cylinder.axis",
+        "to": "master.middle",
+        "offset": {
+          "ref": "cylinderLength",
+          "times": -0.2
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "cylinder.axis",
+        "to": "booster.axis",
+        "offset": {
+          "ref": "cylinderLength",
+          "times": -0.9
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "cylinder.axis",
+        "to": "rod.middle",
+        "offset": {
+          "ref": "cylinderLength",
+          "times": -1.975
+        }
+      },
+      {
+        "kind": "against",
+        "from": "rod.middle",
+        "to": "pedal.middle",
+        "options": {
+          "side": "-"
+        }
+      },
+      {
+        "kind": "hydraulic",
+        "from": "master.middle",
+        "to": "piston.middle",
+        "offset": "padGap",
+        "options": {
+          "pedal": "pedal",
+          "ratio": "pedalRatio",
+          "rod": "rod",
+          "pad": "innerPad",
+          "far": "outerPad",
+          "body": "caliper",
+          "disc": "disc"
+        }
+      }
+    ],
+    "drives": [
+      {
+        "id": "road",
+        "part": "disc",
+        "action": "turn",
+        "value": "wheelSpeed"
+      }
+    ],
+    "defining": [
+      "discDiameter",
+      "caliperBore",
+      "masterBore"
+    ],
+    "states": [
+      {
+        "id": "released",
+        "set": {
+          "master.pressed": false,
+          "master.air": false
+        }
+      },
+      {
+        "id": "pressed",
+        "set": {
+          "master.pressed": true
+        }
+      },
+      {
+        "id": "air",
+        "set": {
+          "master.pressed": true,
+          "master.air": true
+        }
+      }
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "Honda Civic front brake (2016-2020)",
+    "values": {
+      "discDiameter": {
+        "value": 282,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Disc diameter",
+        "source": "https://www.civicx.com/forum/threads/brake-info-thread.62520/post-1245678"
+      },
+      "discThickness": {
+        "value": 23,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Disc thickness",
+        "source": "https://www.civicx.com/forum/threads/brake-info-thread.62520/post-1245678"
+      },
+      "caliperBore": {
+        "value": 57,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Caliper piston",
+        "source": "https://www.civicx.com/forum/threads/brake-info-thread.62520/post-1245678"
+      },
+      "masterBore": {
+        "value": 22.2,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Master cylinder",
+        "source": "https://www.civicx.com/forum/threads/brake-info-thread.62520/post-1245678",
+        "sigFigs": 3
+      },
+      "padGap": {
+        "value": 0.2,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Pad gap"
+      },
+      "padThickness": {
+        "value": 14,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Pad thickness"
+      },
+      "padHeight": {
+        "value": 52,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Pad height"
+      },
+      "padWidth": {
+        "value": 110,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Pad width"
+      },
+      "pistonLength": {
+        "value": 38,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Piston length"
+      },
+      "caliperWall": {
+        "value": 14,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Caliper wall"
+      },
+      "caliperHeight": {
+        "value": 78,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Caliper height"
+      },
+      "cylinderLength": {
+        "value": 110,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Cylinder length"
+      },
+      "boosterDiameter": {
+        "value": 200,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Booster size"
+      },
+      "lineDiameter": {
+        "value": 8,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Brake line"
+      },
+      "pedalRatio": {
+        "value": 3.5,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Pedal lever"
+      },
+      "wheelSpeed": {
+        "value": 600,
+        "unit": "rpm",
+        "basis": "illustrative",
+        "label": "Wheel speed"
+      }
+    }
+  }
+}

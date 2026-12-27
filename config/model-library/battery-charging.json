@@ -1,0 +1,229 @@
+{
+  "summary": "The same cell on a charger: ions and electrons run the other way. States `charge`, `full`.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "cell",
+        "kind": "cell",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "values": {
+          "voltage": "cellVoltage"
+        },
+        "fixed": true
+      },
+      {
+        "id": "copper",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "copper"
+        }
+      },
+      {
+        "id": "anode",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "anode"
+        }
+      },
+      {
+        "id": "separator",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "separator"
+        }
+      },
+      {
+        "id": "cathode",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "cathode"
+        }
+      },
+      {
+        "id": "aluminium",
+        "kind": "layer",
+        "size": {
+          "width": "width",
+          "height": "height"
+        },
+        "options": {
+          "layer": "aluminium"
+        }
+      },
+      {
+        "id": "charger",
+        "kind": "appliance",
+        "size": {
+          "width": "lamp"
+        },
+        "values": {
+          "power": "lampPower",
+          "voltage": "cellVoltage"
+        }
+      },
+      {
+        "id": "out",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "cell.live",
+          "charger.b"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "back",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "charger.a",
+          "cell.neutral"
+        ],
+        "options": {
+          "role": "live"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "copper.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "anode.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "separator.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "cathode.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.core",
+        "to": "aluminium.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "cell.middle",
+        "to": "charger.middle",
+        "offset": "level",
+        "rise": "above"
+      }
+    ],
+    "states": [
+      {
+        "id": "charge",
+        "set": {
+          "cell.charging": true,
+          "cell.level": 0.6
+        }
+      },
+      {
+        "id": "full",
+        "set": {
+          "cell.charging": true,
+          "cell.level": 0.95
+        }
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Charging a cell",
+    "values": {
+      "level": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Level"
+      },
+      "wire": {
+        "value": 6,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Wire"
+      },
+      "width": {
+        "value": 320,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawn width"
+      },
+      "height": {
+        "value": 240,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawn height"
+      },
+      "cellVoltage": {
+        "value": 3.7,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Cell voltage"
+      },
+      "lampPower": {
+        "value": 5,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Lamp power"
+      },
+      "lamp": {
+        "value": 100,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Lamp width"
+      },
+      "above": {
+        "value": 330,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Lamp height"
+      }
+    }
+  }
+}

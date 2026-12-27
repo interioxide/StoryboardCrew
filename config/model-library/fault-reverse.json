@@ -1,0 +1,481 @@
+{
+  "summary": "A layered block broken by a reverse fault.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "granite0-left",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t0",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b0",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "granite",
+          "side": "left"
+        },
+        "fixed": true
+      },
+      {
+        "id": "granite0-right",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t0",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b0",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "granite",
+          "side": "right"
+        }
+      },
+      {
+        "id": "shale1-left",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t1",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b1",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "shale",
+          "side": "left"
+        }
+      },
+      {
+        "id": "shale1-right",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t1",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b1",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "shale",
+          "side": "right"
+        }
+      },
+      {
+        "id": "limestone2-left",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t2",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b2",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "limestone",
+          "side": "left"
+        }
+      },
+      {
+        "id": "limestone2-right",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t2",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b2",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "limestone",
+          "side": "right"
+        }
+      },
+      {
+        "id": "sandstone3-left",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t3",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b3",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "sandstone",
+          "side": "left"
+        }
+      },
+      {
+        "id": "sandstone3-right",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t3",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b3",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "sandstone",
+          "side": "right"
+        }
+      },
+      {
+        "id": "soil4-left",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t4",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b4",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "soil",
+          "side": "left"
+        }
+      },
+      {
+        "id": "soil4-right",
+        "kind": "stratum",
+        "size": {
+          "thickness": "t4",
+          "depth": "depth"
+        },
+        "values": {
+          "bottom": "b4",
+          "from": "left",
+          "to": "right",
+          "faultAt": "faultAt",
+          "dip": "dip",
+          "foldHeight": "foldHeight",
+          "foldLength": "foldLength",
+          "trench": "trench",
+          "dive": "dive",
+          "floor": "floor"
+        },
+        "options": {
+          "rock": "soil",
+          "side": "right"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "granite0-right.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "shale1-left.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "shale1-right.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "limestone2-left.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "limestone2-right.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "sandstone3-left.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "sandstone3-right.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "soil4-left.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "granite0-left.middle",
+        "to": "soil4-right.middle"
+      }
+    ],
+    "terrain": {
+      "layers": [
+        {
+          "parts": [
+            "granite0-left",
+            "granite0-right"
+          ]
+        },
+        {
+          "parts": [
+            "shale1-left",
+            "shale1-right"
+          ]
+        },
+        {
+          "parts": [
+            "limestone2-left",
+            "limestone2-right"
+          ]
+        },
+        {
+          "parts": [
+            "sandstone3-left",
+            "sandstone3-right"
+          ]
+        },
+        {
+          "parts": [
+            "soil4-left",
+            "soil4-right"
+          ]
+        }
+      ],
+      "fault": {
+        "kind": "reverse",
+        "moving": [
+          "granite0-left",
+          "shale1-left",
+          "limestone2-left",
+          "sandstone3-left",
+          "soil4-left"
+        ],
+        "at": "faultAt",
+        "dip": "dip",
+        "slip": "slip"
+      }
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Fault Reverse",
+    "values": {
+      "length": {
+        "value": 2000,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Block length"
+      },
+      "depth": {
+        "value": 500,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Block width"
+      },
+      "faultAt": {
+        "value": 0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Fault"
+      },
+      "dip": {
+        "value": 35,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Fault dip"
+      },
+      "slip": {
+        "value": 6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Slip"
+      },
+      "left": {
+        "value": -1000.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Left end"
+      },
+      "right": {
+        "value": 1000.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Right end"
+      },
+      "foldHeight": {
+        "value": 0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Fold height"
+      },
+      "foldLength": {
+        "value": 2000,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Fold length"
+      },
+      "t0": {
+        "value": 200,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Granite thickness"
+      },
+      "b0": {
+        "value": -290.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Granite base"
+      },
+      "t1": {
+        "value": 120,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Shale thickness"
+      },
+      "b1": {
+        "value": -90.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Shale base"
+      },
+      "t2": {
+        "value": 110,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Limestone thickness"
+      },
+      "b2": {
+        "value": 30.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Limestone base"
+      },
+      "t3": {
+        "value": 110,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Sandstone thickness"
+      },
+      "b3": {
+        "value": 140.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Sandstone base"
+      },
+      "t4": {
+        "value": 40,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Soil thickness"
+      },
+      "b4": {
+        "value": 250.0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Soil base"
+      },
+      "trench": {
+        "value": 0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Trench"
+      },
+      "dive": {
+        "value": 0,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "No slab"
+      },
+      "floor": {
+        "value": 0,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Depth shown"
+      }
+    }
+  }
+}

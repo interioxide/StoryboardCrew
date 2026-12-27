@@ -1,0 +1,77 @@
+{
+ "version": 1,
+ "slug": "geo-reverse",
+ "topic": "geo-reverse",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Squeezed: the ground bends, then the fault breaks.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 13,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "geo-reverse",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Squeezed: the ground bends, then the fault breaks.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Bridge"
+   },
+   "onScreenText": [
+    "Bridge"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Electrical_wiring_in_the_United_Kingdom"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "f",
+     "azimuth": 34,
+     "quake": {
+      "strainAt": 0.05,
+      "breakAt": 0.7
+     },
+     "exaggerate": {
+      "of": "slip",
+      "times": 20
+     },
+     "labels": [
+      {
+       "part": "sandstone3-left",
+       "text": "Sandstone",
+       "atPct": 0.02
+      },
+      {
+       "part": "granite0-right",
+       "text": "Granite",
+       "atPct": 0.02
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -243,6 +243,12 @@ Use them when `machine-sheet.json` exists, for the lines that explain how the ma
 - Put names and figures in `labels` and `dimensions` (`value` = a sheet id), never typed into text. At most 4 boxes at once in 9:16, 8 in 16:9.
 - Start whole, then cut. Explode only after the engine holds, and only a few parts in 9:16.
 
+## Model scenes (`scene3d.model`)
+For machines and structures other than the engine. Read `docs/MODEL_CATALOG.md` and **Model scenes** in `docs/SCRIPT_SYNTAX.md`.
+- Write `model.json` beside `script.json`: use or adjust a ready-made model (`"use"`), or assemble one from catalogue parts. Every size names a value in `machine-sheet.json`; never type a number. If the catalogue cannot show the subject, stop and say which part is missing.
+- Run `npm run model-preview -- videos/<channel>/<slug>` and look at the sheet before writing scenes.
+- Start whole, then cut or single out one part. Explode only after the motion holds. Authored `motions` are for what nothing can compute, and need a source.
+
 ## Output: write `videos/<channel>/<slug>/script.json`
 
 **Write it once, compactly.** Use no indentation beyond one space per level and no spaces after `:` or `,`, and keep any object or array that fits in about 160 characters on one line. (The example below is spread out only so you can read it.) Use `Write` only to create the file.

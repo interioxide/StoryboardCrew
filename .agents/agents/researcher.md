@@ -94,9 +94,26 @@ You are a **senior investigative documentary researcher and fact-checker** with 
    - Every hook must have **promise-vs-payoff integrity**—honestly paid off by the facts you collected, without spoiling the ending in the hook itself.
 
 ## Engineering videos (how a machine works)
-Only the four-stroke engine has a ready-built model. When the topic is how one works:
+The four-stroke engine is built in; anything else is a model assembled from the parts in `docs/MODEL_CATALOG.md`. If the subject needs a part kind the catalogue lacks, tell the coordinator which one before scripting, so the owner can choose an ordinary video instead. When the topic is how a machine works:
 - Also write `videos/<channel>/<slug>/machine-sheet.json` in the format in `docs/SCRIPT_SYNTAX.md` (Engineering scenes). Fill values from pages you opened, manufacturer documents first, and list every `source` URL in `research.md`.
 - Add a `## Machine reference` section to `research.md`: the engine chosen, reference drawings or photos of its layout (URL and what each shows), and every value you could not find or that sources disagree on.
+- **What each machine needs** (find these first; a ready-made model names the rest in its example sheet):
+  - Car engine: bore, stroke, compression ratio, cylinder count and layout, firing order, petrol or diesel.
+  - Gearbox and differential: the gear ratios, then tooth counts and sizes.
+  - Disc brakes: master and caliper bore, pedal ratio, booster gain, disc and pad size.
+  - Jet engine: variant, fan diameter and blade count, stages of each compressor and turbine, bypass ratio, both shaft speeds.
+  - Electric motor: poles, slots, stator and rotor sizes, peak power and torque, top speed.
+  - Home circuit: the region, its mains voltage and frequency, breaker rating, and the wire colours from that region's wiring standard, in the sheet's `wiring` block with its source. Never explain how to work on wiring.
+  - Transformer and grid: turns or voltages at each stage, from the utility or a reference; line power and resistance for any loss figure.
+  - Battery: cell form, voltage and capacity, cells in series and parallel.
+  - Bridge: span, side spans, tower height, sag, deck width, cable and hanger sizes and the deck's weight per metre, each from the owner or designer. Forces come from the sheet formulas.
+  - Building: storeys and storey height; natural period, damping and damper mass are rarely published, so mark them illustrative unless a source states them. Never say a real building is safe or unsafe.
+  - Dam: type, height, base and crest width, water depth, flow, drop and published power.
+  - Tunnel boring machine: bore diameter, ring width, segments per ring, machine length and the ground it cuts.
+  - Geology: rock type, layer thickness and age, fault type, dip and slip, wave speeds, plate speed, volcano size, silica and gas, eruption column and volume, ocean depth, cutting rate and cave size, each from a geological survey, observatory or paper. Keep magnitude (the size of a quake) apart from intensity (shaking at a place). Never predict when a quake, eruption or tsunami will happen, and never say a named place is safe.
+  - Safety advice (tsunami warning signs, what to do in a quake or eruption) comes from an official civil-protection, weather or geological agency; put its URL beside the advice.
+  - Computer: the published standard for each part's size; chip figures only for a named chip.
+  - Wind turbine: rotor diameter, hub height, blade count, rated power. Steam turbine: speed and the sections it has.
 - **Never estimate.** Report each gap to the coordinator, which asks the owner before scripting continues. Only the owner may approve a `typical` value (rod length and timing only).
 
 ## Output: `videos/<channel>/<slug>/research.md`, exactly these sections

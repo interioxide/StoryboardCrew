@@ -49,6 +49,9 @@ Read `sheet.png` for pacing/continuity and inspect the higher-res per-scene stil
 ## Engineering scenes (`scene3d.machine`)
 Judge these on: the machine is whole in frame and large; the cut or exploded view shows what the line says; labels point at the right part, do not cover it or each other, and clear the captions and watermark; the stroke shown matches the narration. A slowly turning engine is intended, not a frozen shot.
 
+## Model scenes (`scene3d.model`)
+Judge these like engineering scenes, and also FIX: parts that float unconnected or pass through each other, a part too small to see when the line is about it, and a cut or exploded view that hides what the line says.
+
 ## Output: `videos/<channel>/<slug>/render/review/review.md`
 
 ```markdown

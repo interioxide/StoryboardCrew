@@ -1,0 +1,126 @@
+{
+ "version": 1,
+ "name": "Lithium-ion cell",
+ "values": {
+  "level": {
+   "value": 0.001,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Level"
+  },
+  "wire": {
+   "value": 6,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Wire"
+  },
+  "width": {
+   "value": 320,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Drawn width"
+  },
+  "height": {
+   "value": 240,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Drawn height"
+  },
+  "cellVoltage": {
+   "value": 3.7,
+   "unit": "V",
+   "basis": "illustrative",
+   "label": "Cell voltage"
+  },
+  "lampPower": {
+   "value": 5,
+   "unit": "W",
+   "basis": "illustrative",
+   "label": "Lamp power"
+  },
+  "lamp": {
+   "value": 100,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Lamp width"
+  },
+  "above": {
+   "value": 330,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Lamp height"
+  },
+  "canWidth": {
+   "value": 210,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Drawn width"
+  },
+  "canHeight": {
+   "value": 300,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Drawn height"
+  },
+  "cellDiameter": {
+   "value": 21,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Cell diameter"
+  },
+  "cellHeight": {
+   "value": 70,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Cell height"
+  },
+  "series": {
+   "value": 96,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Cells in series"
+  },
+  "parallel": {
+   "value": 2,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Rows in parallel"
+  },
+  "cellCapacity": {
+   "value": 5,
+   "unit": "Ah",
+   "basis": "illustrative",
+   "label": "Cell capacity"
+  },
+  "packVolts": {
+   "unit": "V",
+   "basis": "derived",
+   "formula": "packVoltage",
+   "label": "Pack voltage"
+  },
+  "packAh": {
+   "unit": "Ah",
+   "basis": "derived",
+   "formula": "packCapacity",
+   "label": "Pack capacity"
+  },
+  "loadCurrent": {
+   "value": 2.5,
+   "unit": "A",
+   "basis": "illustrative",
+   "label": "Load current"
+  },
+  "hours": {
+   "value": 1,
+   "unit": "h",
+   "basis": "illustrative",
+   "label": "Time"
+  },
+  "used": {
+   "unit": "percent",
+   "basis": "derived",
+   "formula": "chargeUsed",
+   "label": "Charge used"
+  }
+ }
+}

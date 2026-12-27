@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "name": "Eruption Compare",
+ "values": {
+  "small": {
+   "value": 1000000000,
+   "unit": "m3",
+   "basis": "illustrative",
+   "label": "Smaller eruption"
+  },
+  "big": {
+   "value": 10000000000,
+   "unit": "m3",
+   "basis": "illustrative",
+   "label": "Ten times larger"
+  },
+  "leftX": {
+   "value": -1400,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Left"
+  },
+  "rightX": {
+   "value": 1400,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Right"
+  }
+ }
+}

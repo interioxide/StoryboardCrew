@@ -1,0 +1,282 @@
+{
+ "version": 1,
+ "name": "Shield And Strato",
+ "values": {
+  "a-radius": {
+   "value": 10000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Base radius"
+  },
+  "a-height": {
+   "value": 1500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Height"
+  },
+  "a-crater": {
+   "value": 500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Crater radius"
+  },
+  "a-conduit": {
+   "value": 120,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe radius"
+  },
+  "a-pipe": {
+   "value": 240,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe width"
+  },
+  "a-zero": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Ground"
+  },
+  "a-chamberWidth": {
+   "value": 4000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber width"
+  },
+  "a-chamberHeight": {
+   "value": 1500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber height"
+  },
+  "a-depth": {
+   "value": 3500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber depth"
+  },
+  "a-groundDepth": {
+   "value": 6000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  },
+  "a-groundRadius": {
+   "value": 11000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Ground shown"
+  },
+  "a-pipeFrom": {
+   "value": -3500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe foot"
+  },
+  "a-pipeTo": {
+   "value": 1395,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Crater floor"
+  },
+  "a-silica": {
+   "value": 49,
+   "unit": "percent",
+   "basis": "illustrative",
+   "label": "Silica"
+  },
+  "a-gas": {
+   "value": 0.5,
+   "unit": "percent",
+   "basis": "illustrative",
+   "label": "Gas"
+  },
+  "a-column": {
+   "value": 500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Column height"
+  },
+  "a-top1": {
+   "value": 250,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 1"
+  },
+  "a-top2": {
+   "value": 500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 2"
+  },
+  "a-top3": {
+   "value": 750,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 3"
+  },
+  "a-top4": {
+   "value": 1000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 4"
+  },
+  "a-top5": {
+   "value": 1250,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 5"
+  },
+  "a-top6": {
+   "value": 1500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 6"
+  },
+  "b-radius": {
+   "value": 5000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Base radius"
+  },
+  "b-height": {
+   "value": 2500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Height"
+  },
+  "b-crater": {
+   "value": 300,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Crater radius"
+  },
+  "b-conduit": {
+   "value": 100,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe radius"
+  },
+  "b-pipe": {
+   "value": 200,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe width"
+  },
+  "b-zero": {
+   "value": 0,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Ground"
+  },
+  "b-chamberWidth": {
+   "value": 3000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber width"
+  },
+  "b-chamberHeight": {
+   "value": 1400,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber height"
+  },
+  "b-depth": {
+   "value": 3500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Chamber depth"
+  },
+  "b-groundDepth": {
+   "value": 5500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Depth shown"
+  },
+  "b-groundRadius": {
+   "value": 5500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Ground shown"
+  },
+  "b-pipeFrom": {
+   "value": -3500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Pipe foot"
+  },
+  "b-pipeTo": {
+   "value": 2050,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Crater floor"
+  },
+  "b-silica": {
+   "value": 61,
+   "unit": "percent",
+   "basis": "illustrative",
+   "label": "Silica"
+  },
+  "b-gas": {
+   "value": 4,
+   "unit": "percent",
+   "basis": "illustrative",
+   "label": "Gas"
+  },
+  "b-column": {
+   "value": 10000,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Column height"
+  },
+  "b-top1": {
+   "value": 312,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 1"
+  },
+  "b-top2": {
+   "value": 625,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 2"
+  },
+  "b-top3": {
+   "value": 938,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 3"
+  },
+  "b-top4": {
+   "value": 1250,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 4"
+  },
+  "b-top5": {
+   "value": 1562,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 5"
+  },
+  "b-top6": {
+   "value": 1875,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 6"
+  },
+  "b-top7": {
+   "value": 2188,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 7"
+  },
+  "b-top8": {
+   "value": 2500,
+   "unit": "m",
+   "basis": "illustrative",
+   "label": "Summit after eruption 8"
+  }
+ }
+}

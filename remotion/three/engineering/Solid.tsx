@@ -73,7 +73,8 @@ export const Solid: React.FC<{
       <mesh geometry={geometry} castShadow={opacity > 0.6} receiveShadow renderOrder={opacity < 1 ? 1002 : 1000}>
         {flat ? (
           <meshBasicMaterial
-            key="flat"
+            // Fading changes the shader, so it needs a material of its own: every browser tab must draw it alike.
+            key={opacity < 1 ? "flat-faded" : "flat"}
             color={flat}
             toneMapped={false}
             clippingPlanes={planes}
@@ -83,6 +84,7 @@ export const Solid: React.FC<{
           />
         ) : (
           <meshStandardMaterial
+            key={opacity < 1 ? "faded" : "solid"}
             color={finish.color}
             metalness={finish.metalness}
             roughness={finish.roughness}

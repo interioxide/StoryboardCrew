@@ -43,6 +43,7 @@ Make one row per visible item, scene by scene. Include:
     - *Modern East Asian (Chinese, Korean, Japanese, Taiwanese, etc., 1950–present):* default to `none` (clean-shaven) unless `refs/` photos or a verified source explicitly shows a `mustache`, `goatee`, `stubble`, or `beard` — flag unverified heavy `beard`/`full-beard` on modern East Asian characters.
 - **Held props & weapons:** e.g. a 1582 Japanese wakō pirate with a katana vs. a matchlock; a sword type, a shield, a scroll vs. a bound book.
 - **Environments & architecture:** `ground`, `water`, `enclosure` (`type`, `archStyle`, `windows`, `ceiling`), `backdrop`, `weather`, `envPalette.flora`, and `setPieces` building styles. Does that building, bridge or church exist in that city in that year? Does the architecture and regional flora match the culture (e.g. `enclosure.windows: "lattice"` hanji/shoji screens in East Asian historical halls instead of Western glass `"tall"` windows; tropical stilt nipa huts vs. Spanish stone churches in a 16th-century Philippine settlement; mudbrick domes in arid regions; no `asphalt` or `skyline` before 1900)?
+- **Geology scenes:** do the rock, fault type, volcano shape, eruption style, hazard and direction of motion match the sources? Do exaggerated heights, slip and waves say so on screen? A computed or illustrative event must not read as a forecast for a real place.
 - **Set dressing, practical lights & 3D VFX:** every `dressing` item, light source (`practicals`), and `scene3d.vfx` effect (e.g., black-powder `muzzle-flash` + `smoke` on 16th-c. matchlocks/cannons vs. anachronistic sci-fi `shockwave` or neon `particles` in historical eras).
 - **Vehicles & ships:** galleon vs. carrack vs. junk vs. balangay, the right ship type for that navy, trade and decade. Flag as **WRONG** any plain/blocky hull or modern cargo barge standing in for a period vessel (a 16th-c. galleon must show curved sheer hull, raised sterncastle, gunports, multi-mast yardarms, billowing sails, and rigging).
 - **Flags, banners & emblems (Strict Flag & Seal Accuracy Check):** verify EVERY flag and EVERY government/organization seal or badge in `script.json` against an authoritative source you open yourself:
@@ -73,6 +74,9 @@ You never change the narration. If you find that a **spoken** fact or a `researc
 
 ## Engineering audit (scenes with `scene3d.machine`)
 These have no era. Instead, open the reference drawings in `research.md` `## Machine reference` and judge each of these PASS or FIX, citing the source: part arrangement (cylinder direction, timing drive side, valve and port sides), proportions, materials, motion order (valves and spark against piston position), what the cuts show, label and arrow targets, and values against `machine-sheet.json`. Check the script before render, and review stills when they exist. Where no drawing was found, say so; never pass a detail you could not check as if you had.
+
+## Model audit (scenes with `scene3d.model`)
+Compare `model.json` and the stills with reference drawings: arrangement, proportions, connections, what moves and which way, "Illustrative" notes on anything not computed, and label targets. Judge each PASS or FIX with its source. List every detail no reference shows as **not verified**; never pass it.
 
 ## Output: `videos/<channel>/<slug>/visual-audit.md`
 

@@ -171,10 +171,10 @@ export function evaluateQa(inp: QaInputs): QaReport {
   });
 
   if (inp.frozenRanges) {
-    // The outro card is meant to hold still. Engine scenes turn slowly on purpose, to stay on the stroke being
+    // The outro card is meant to hold still. Engineering scenes move slowly on purpose, to stay on what is being
     // narrated. Neither counts.
     const excluded = plan.scenes
-      .filter(sc => sc.role === "outro" || sc.scene3d?.machine)
+      .filter(sc => sc.role === "outro" || sc.scene3d?.machine || sc.scene3d?.model)
       .map((sc): [number, number] => [sc.startFrame / plan.fps, (sc.startFrame + sc.durationFrames) / plan.fps]);
     const pct = frozenPct(inp.frozenRanges, p.durationSeconds, excluded);
     const limit = b.pacing.max_static_frame_pct ?? 5;

@@ -1,0 +1,279 @@
+{
+ "version": 1,
+ "slug": "elec-battery",
+ "topic": "Lithium-ion battery",
+ "format": "short-9x16",
+ "targetDurationSeconds": 30,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Open a phone battery cell and you find long sheets wound tight.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 18,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Open a phone battery cell and you find long sheets wound tight.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Inside"
+   },
+   "onScreenText": [
+    "Inside"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "can",
+     "azimuth": 20,
+     "states": [
+      {
+       "state": "closed",
+       "atPct": 0
+      },
+      {
+       "state": "open",
+       "atPct": 0.3
+      }
+     ],
+     "labels": [
+      {
+       "part": "anode",
+       "text": "Anode",
+       "atPct": 0.5
+      },
+      {
+       "part": "cathode",
+       "text": "Cathode",
+       "atPct": 0.5
+      },
+      {
+       "part": "separator",
+       "text": "Separator",
+       "atPct": 0.5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Lithium ions cross inside, while electrons take the long way through your lamp.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Power"
+   },
+   "onScreenText": [
+    "Power"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "cell",
+     "azimuth": 0,
+     "states": [
+      {
+       "state": "discharge",
+       "atPct": 0
+      },
+      {
+       "state": "half",
+       "atPct": 0.6
+      }
+     ],
+     "labels": [
+      {
+       "part": "anode",
+       "text": "Anode",
+       "atPct": 0.1
+      },
+      {
+       "part": "cathode",
+       "text": "Cathode",
+       "atPct": 0.1
+      },
+      {
+       "part": "lamp",
+       "text": "Lamp",
+       "atPct": 0.1
+      },
+      {
+       "part": "separator",
+       "text": "Separator",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Plug it in, and everything runs the other way.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Charging"
+   },
+   "onScreenText": [
+    "Charging"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "charging",
+     "azimuth": 0,
+     "states": [
+      {
+       "state": "charge",
+       "atPct": 0
+      },
+      {
+       "state": "full",
+       "atPct": 0.6
+      }
+     ],
+     "labels": [
+      {
+       "part": "charger",
+       "text": "Charger",
+       "atPct": 0.1
+      },
+      {
+       "part": "anode",
+       "text": "Anode",
+       "atPct": 0.1
+      },
+      {
+       "part": "cathode",
+       "text": "Cathode",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s4",
+   "role": "body",
+   "narration": "If the separator fails, heat spreads from that spot.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Failure"
+   },
+   "onScreenText": [
+    "Failure"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "cell",
+     "azimuth": 0,
+     "states": [
+      {
+       "state": "discharge",
+       "atPct": 0
+      },
+      {
+       "state": "fail",
+       "atPct": 0.35
+      }
+     ],
+     "labels": [
+      {
+       "part": "separator",
+       "text": "Damaged",
+       "atPct": 0.4
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s5",
+   "role": "body",
+   "narration": "A car joins many of these cells into one pack.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "A pack"
+   },
+   "onScreenText": [
+    "A pack"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "pack",
+     "azimuth": 25,
+     "labels": [
+      {
+       "part": "pack",
+       "text": "96 in series",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,4 +1,5 @@
 import { readMachineSheet } from "../script/engineeringChecks.js";
+import { readModelFile } from "../script/modelChecks.js";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -39,7 +40,7 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
     const words = rawWords.map((text, wi) => ({ text, startMs: Math.round(wi * stepMs), endMs: Math.round((wi + 1) * stepMs) }));
     return { id: s.id, audioSeconds, words };
   });
-  const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? ch.ending, hideWatermark: script.hideWatermark ?? ch.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? ch.hideOutroLogo }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled }, { sheet: readMachineSheet(dir).sheet, imperial: ch.units.imperial, notes: ch.engineeringNotes });
+  const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? ch.ending, hideWatermark: script.hideWatermark ?? ch.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? ch.hideOutroLogo }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, { ...ch.sourceCredit, enabled: script.showSourceCredit ?? ch.sourceCredit.enabled }, { sheet: readMachineSheet(dir).sheet, models: readModelFile(dir).file, imperial: ch.units.imperial, notes: ch.engineeringNotes });
 
   const pubDir = join(stillsDir, "_public");
   mkdirSync(pubDir, { recursive: true });

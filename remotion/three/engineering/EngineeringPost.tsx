@@ -6,6 +6,8 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
+import { seedGtaoNoise } from "../seedGtaoNoise";
+
 const COPIED = [
   "side", "colorWrite", "depthWrite", "depthTest", "stencilWrite", "stencilFunc", "stencilRef",
   "stencilFail", "stencilZFail", "stencilZPass",
@@ -31,6 +33,7 @@ export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; s
     let gtao: GTAOPass | null = null;
     if (aoIntensity > 0) {
       gtao = new GTAOPass(scene, camera, w, h);
+      seedGtaoNoise(gtao);
       gtao.setGBuffer(depth, gbuffer.texture);
       gtao.updateGtaoMaterial({ radius: 0.2, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 8 });
       gtao.blendIntensity = aoIntensity;

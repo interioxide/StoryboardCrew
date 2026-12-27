@@ -1,5 +1,8 @@
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import { planMachine } from "./planMachine.js";
+import { arrivalRings } from "../geo/travelTime.js";
+import { planModel } from "./planModel.js";
+import type { ModelFile } from "../script/modelFile.js";
 import { MACHINE_SHEET_FILE, type MachineSheet } from "../script/machineSheet.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
 import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
@@ -327,7 +330,7 @@ export function buildPlan(
   cta?: { commentLabel: string },
   sourceCredit?: { enabled: boolean; label: string },
   /** For scenes with `scene3d.machine`: the video's fact sheet and the channel's unit setting. */
-  machine?: { sheet?: MachineSheet; imperial: boolean; notes?: EngineeringNotes },
+  machine?: { sheet?: MachineSheet; models?: ModelFile; imperial: boolean; notes?: EngineeringNotes },
 ): RenderPlan {
   const byId = new Map(audio.map(a => [a.id, a]));
   const sceneAudio = script.scenes.map(s => {
@@ -373,8 +376,13 @@ export function buildPlan(
       script.scenes[i - 1],
       script.hook.text,
     );
-    if (!planned?.machine) return planned;
+    if (!planned?.machine && !planned?.model) return planned;
     if (!machine?.sheet) throw new Error(`scene ${s.id} shows a machine but there is no ${MACHINE_SHEET_FILE}`);
+    if (planned.model) {
+      if (!machine.models) throw new Error(`scene ${s.id} shows a model but there is no model.json`);
+      return { ...planned, model: planModel(planned.model, machine.models, machine.sheet, words, durationFrames, FORMAT.fps, machine.imperial, machine.notes) };
+    }
+    if (!planned.machine) return planned;
     return { ...planned, machine: planMachine(planned.machine, machine.sheet, words, durationFrames, FORMAT.fps, machine.imperial, machine.notes) };
   });
   const cast = carryOverCharacters(script.scenes.map((s, i) => {
@@ -404,6 +412,11 @@ export function buildPlan(
           factions: (s.geoMap.factions ?? []).map(f => optWordFrame(f.atWord)),
           ...(s.geoMap.regions?.length ? { regions: s.geoMap.regions.map(r => optWordFrame(r.atWord)) } : {}),
           territories: (s.geoMap.territories ?? []).map(t => optWordFrame(t.atWord)),
+          ...(s.geoMap.arrivals ? { arrivals: {
+            frame: optWordFrame(s.geoMap.arrivals.atWord) ?? 0,
+            rings: arrivalRings(s.geoMap.arrivals),
+            source: [s.geoMap.arrivals.lon, s.geoMap.arrivals.lat] as [number, number],
+          } } : {}),
         }
       : undefined;
     const hasGeoMapTiming =
@@ -415,7 +428,7 @@ export function buildPlan(
         ...geoMapTiming.factions,
         ...(geoMapTiming.regions ?? []),
         ...geoMapTiming.territories,
-      ].some(f => f !== null);
+      ].some(f => f !== null) || geoMapTiming?.arrivals !== undefined;
     const plan: ScenePlan = {
       id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,
       bgColor: style.palette[i % style.palette.length]!,

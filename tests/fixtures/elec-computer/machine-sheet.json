@@ -1,0 +1,132 @@
+{
+ "version": 1,
+ "name": "Desktop computer",
+ "values": {
+  "caseWidth": {
+   "value": 340,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Case width"
+  },
+  "caseHeight": {
+   "value": 380,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Case height"
+  },
+  "chip": {
+   "value": 40,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Processor width"
+  },
+  "coolerWidth": {
+   "value": 90,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Cooler width"
+  },
+  "coolerHeight": {
+   "value": 60,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Cooler height"
+  },
+  "cardLength": {
+   "value": 200,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Card length"
+  },
+  "cardHeight": {
+   "value": 100,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Card height"
+  },
+  "driveRate": {
+   "value": 3.5,
+   "unit": "GB/s",
+   "basis": "illustrative",
+   "label": "Drive speed"
+  },
+  "memoryRate": {
+   "value": 25,
+   "unit": "GB/s",
+   "basis": "illustrative",
+   "label": "Memory speed"
+  },
+  "dieWidth": {
+   "value": 12,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Die width"
+  },
+  "size": {
+   "value": 200,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Drawn width"
+  },
+  "gateLength": {
+   "value": 20,
+   "unit": "nm",
+   "basis": "illustrative",
+   "label": "Gate length"
+  },
+  "volts": {
+   "value": 1,
+   "unit": "V",
+   "basis": "illustrative",
+   "label": "Supply"
+  },
+  "loadPower": {
+   "value": 0.006,
+   "unit": "W",
+   "basis": "illustrative",
+   "label": "Load"
+  },
+  "steady": {
+   "value": 0,
+   "unit": "Hz",
+   "basis": "illustrative",
+   "label": "Steady"
+  },
+  "wire": {
+   "value": 5,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Wire"
+  },
+  "lamp": {
+   "value": 70,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Lamp width"
+  },
+  "above": {
+   "value": 160,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Lamp height"
+  },
+  "level": {
+   "value": 0.001,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Level"
+  },
+  "back": {
+   "value": -90,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Left"
+  },
+  "forward": {
+   "value": 90,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Right"
+  }
+ }
+}

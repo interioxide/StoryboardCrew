@@ -1,0 +1,339 @@
+{
+  "summary": "A three-blade wind turbine: rotor, hub, low-speed shaft, gearbox, high-speed shaft, generator, nacelle and tower. Cut the nacelle to see in.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "tower",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "m",
+            "times": 3.6
+          },
+          "length": {
+            "ref": "hubHeight",
+            "times": 0.96
+          }
+        },
+        "options": {
+          "axis": "y"
+        },
+        "fixed": true,
+        "material": "aluminium"
+      },
+      {
+        "id": "nacelle",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "m",
+            "times": 5
+          },
+          "length": {
+            "ref": "m",
+            "times": 9
+          },
+          "wall": {
+            "ref": "m",
+            "times": 0.3
+          }
+        },
+        "options": {
+          "axis": "z"
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "lowShaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "m",
+            "times": 1
+          },
+          "length": {
+            "ref": "m",
+            "times": 6
+          }
+        },
+        "options": {
+          "axis": "z"
+        }
+      },
+      {
+        "id": "rotor",
+        "kind": "blade-row",
+        "size": {
+          "tip": "rotorDiameter",
+          "hub": {
+            "ref": "m",
+            "times": 3
+          },
+          "chord": {
+            "ref": "m",
+            "times": 3.2
+          }
+        },
+        "values": {
+          "blades": "bladeCount",
+          "stagger": "bladeLean"
+        },
+        "options": {
+          "job": "wind",
+          "row": "rotor",
+          "axis": "z"
+        }
+      },
+      {
+        "id": "hub",
+        "kind": "cone",
+        "size": {
+          "diameter": {
+            "ref": "m",
+            "times": 2.5
+          },
+          "end": {
+            "ref": "m",
+            "times": 0.4
+          },
+          "length": {
+            "ref": "m",
+            "times": 2.6
+          },
+          "wall": {
+            "ref": "m",
+            "times": 0.2
+          }
+        },
+        "options": {
+          "axis": "z"
+        }
+      },
+      {
+        "id": "gearbox",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "m",
+            "times": 3.2
+          },
+          "length": {
+            "ref": "m",
+            "times": 2
+          },
+          "wall": {
+            "ref": "m",
+            "times": 0.9
+          }
+        },
+        "options": {
+          "axis": "z"
+        },
+        "material": "cast-iron"
+      },
+      {
+        "id": "highShaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "m",
+            "times": 0.5
+          },
+          "length": {
+            "ref": "m",
+            "times": 1.6
+          }
+        },
+        "options": {
+          "axis": "z"
+        }
+      },
+      {
+        "id": "generator",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "m",
+            "times": 2.6
+          },
+          "length": {
+            "ref": "m",
+            "times": 2
+          },
+          "wall": {
+            "ref": "m",
+            "times": 0.8
+          }
+        },
+        "options": {
+          "axis": "z"
+        },
+        "material": "copper"
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "tower.end",
+        "to": "nacelle.axis",
+        "rise": {
+          "ref": "m",
+          "times": 2.4
+        },
+        "offset": {
+          "ref": "m",
+          "times": 0
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "nacelle.axis",
+        "to": "lowShaft.middle",
+        "offset": {
+          "ref": "m",
+          "times": 3
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lowShaft.middle",
+        "to": "rotor.middle",
+        "offset": {
+          "ref": "m",
+          "times": 4
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "lowShaft.middle",
+        "to": "hub.axis",
+        "offset": {
+          "ref": "m",
+          "times": 5.4
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "nacelle.axis",
+        "to": "gearbox.axis",
+        "offset": {
+          "ref": "m",
+          "times": -0.6
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "nacelle.axis",
+        "to": "highShaft.middle",
+        "offset": {
+          "ref": "m",
+          "times": -2.2
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "nacelle.axis",
+        "to": "generator.axis",
+        "offset": {
+          "ref": "m",
+          "times": -3.4
+        }
+      }
+    ],
+    "drives": [
+      {
+        "id": "wind",
+        "part": "lowShaft",
+        "action": "turn",
+        "value": "rotorSpeed"
+      },
+      {
+        "id": "out",
+        "part": "highShaft",
+        "action": "turn",
+        "value": "generatorSpeed"
+      }
+    ],
+    "defining": [
+      "rotorDiameter",
+      "hubHeight"
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "GE 1.5sle wind turbine",
+    "values": {
+      "rotorDiameter": {
+        "value": 77,
+        "unit": "m",
+        "basis": "sourced",
+        "label": "Rotor diameter",
+        "source": "https://en.wikipedia.org/wiki/GE_Wind"
+      },
+      "hubHeight": {
+        "value": 61.4,
+        "unit": "m",
+        "basis": "sourced",
+        "label": "Hub height",
+        "source": "https://en.wikipedia.org/wiki/GE_Wind"
+      },
+      "ratedPower": {
+        "value": 1.5,
+        "unit": "MW",
+        "basis": "sourced",
+        "label": "Rated power",
+        "source": "https://en.wikipedia.org/wiki/GE_Wind"
+      },
+      "windSpeed": {
+        "value": 12,
+        "unit": "m/s",
+        "basis": "illustrative",
+        "label": "Wind speed"
+      },
+      "airDensity": {
+        "value": 1.225,
+        "unit": "kg/m3",
+        "basis": "illustrative",
+        "label": "Air density"
+      },
+      "windPower": {
+        "unit": "MW",
+        "basis": "derived",
+        "formula": "windPower",
+        "label": "Power in the wind"
+      },
+      "bladeCount": {
+        "value": 3,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "Blades",
+        "source": "https://en.wikipedia.org/wiki/GE_Wind"
+      },
+      "bladeLean": {
+        "value": 72,
+        "unit": "deg",
+        "basis": "illustrative",
+        "label": "Blade lean"
+      },
+      "rotorSpeed": {
+        "value": 18,
+        "unit": "rpm",
+        "basis": "illustrative",
+        "label": "Rotor speed"
+      },
+      "generatorSpeed": {
+        "value": 1500,
+        "unit": "rpm",
+        "basis": "illustrative",
+        "label": "Generator speed"
+      },
+      "m": {
+        "value": 1,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Drawing unit"
+      }
+    }
+  }
+}

@@ -1,0 +1,633 @@
+{
+  "summary": "A four-speed manual gearbox: clutch, countershaft, constant-mesh helical gears and two sliding collars. States neutral and gear1 to gear4. No reverse gear.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "frontBearing",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "faceWidth",
+            "times": 2.6
+          },
+          "length": {
+            "ref": "faceWidth",
+            "times": 0.6
+          },
+          "wall": {
+            "ref": "faceWidth",
+            "times": 0.45
+          }
+        },
+        "fixed": true
+      },
+      {
+        "id": "flywheel",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "faceWidth",
+            "times": 7
+          },
+          "length": {
+            "ref": "faceWidth",
+            "times": 0.8
+          }
+        }
+      },
+      {
+        "id": "disc",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "faceWidth",
+            "times": 6
+          },
+          "length": {
+            "ref": "faceWidth",
+            "times": 0.5
+          }
+        },
+        "material": "brass"
+      },
+      {
+        "id": "inShaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "faceWidth",
+            "times": 1.4
+          },
+          "length": {
+            "ref": "faceWidth",
+            "times": 4.2
+          }
+        }
+      },
+      {
+        "id": "main",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "faceWidth",
+            "times": 1.4
+          },
+          "length": {
+            "ref": "faceWidth",
+            "times": 9.5
+          }
+        }
+      },
+      {
+        "id": "counter",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "faceWidth",
+            "times": 1.4
+          },
+          "length": {
+            "ref": "faceWidth",
+            "times": 11
+          }
+        }
+      },
+      {
+        "id": "input",
+        "kind": "helical-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "inputTeeth",
+          "pressureAngle": "pressureAngle",
+          "helixAngle": "helixAngle"
+        }
+      },
+      {
+        "id": "counterDrive",
+        "kind": "helical-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "counterDriveTeeth",
+          "pressureAngle": "pressureAngle",
+          "helixAngle": "helixAngle"
+        }
+      },
+      {
+        "id": "third",
+        "kind": "helical-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "thirdTeeth",
+          "pressureAngle": "pressureAngle",
+          "helixAngle": "helixAngle"
+        }
+      },
+      {
+        "id": "thirdCounter",
+        "kind": "helical-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "thirdCounterTeeth",
+          "pressureAngle": "pressureAngle",
+          "helixAngle": "helixAngle"
+        }
+      },
+      {
+        "id": "second",
+        "kind": "helical-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "secondTeeth",
+          "pressureAngle": "pressureAngle",
+          "helixAngle": "helixAngle"
+        }
+      },
+      {
+        "id": "secondCounter",
+        "kind": "helical-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "secondCounterTeeth",
+          "pressureAngle": "pressureAngle",
+          "helixAngle": "helixAngle"
+        }
+      },
+      {
+        "id": "first",
+        "kind": "helical-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "firstTeeth",
+          "pressureAngle": "pressureAngle",
+          "helixAngle": "helixAngle"
+        }
+      },
+      {
+        "id": "firstCounter",
+        "kind": "helical-gear",
+        "size": {
+          "module": "gearModule",
+          "width": "faceWidth"
+        },
+        "values": {
+          "teeth": "firstCounterTeeth",
+          "pressureAngle": "pressureAngle",
+          "helixAngle": "helixAngle"
+        }
+      },
+      {
+        "id": "sleeve34",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "faceWidth",
+            "times": 2.7
+          },
+          "length": {
+            "ref": "faceWidth",
+            "times": 1
+          },
+          "wall": {
+            "ref": "faceWidth",
+            "times": 0.4
+          }
+        },
+        "material": "brass"
+      },
+      {
+        "id": "sleeve12",
+        "kind": "housing",
+        "size": {
+          "diameter": {
+            "ref": "faceWidth",
+            "times": 2.7
+          },
+          "length": {
+            "ref": "faceWidth",
+            "times": 1
+          },
+          "wall": {
+            "ref": "faceWidth",
+            "times": 0.4
+          }
+        },
+        "material": "brass"
+      }
+    ],
+    "connect": [
+      {
+        "kind": "bearing",
+        "from": "frontBearing.axis",
+        "to": "input.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": 1.5
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "input.middle",
+        "to": "inShaft.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": -2.4
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "input.middle",
+        "to": "flywheel.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": -5
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "inShaft.middle",
+        "to": "disc.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": -1.7
+        }
+      },
+      {
+        "kind": "clutch",
+        "from": "flywheel.middle",
+        "to": "disc.middle",
+        "options": {
+          "plate": "disc",
+          "away": "+"
+        }
+      },
+      {
+        "kind": "mesh",
+        "from": "input.middle",
+        "to": "counterDrive.middle",
+        "options": {
+          "angle": "180"
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "counterDrive.middle",
+        "to": "counter.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": 4.5
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "counter.middle",
+        "to": "thirdCounter.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": -1.5
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "counter.middle",
+        "to": "secondCounter.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": 1.5
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "counter.middle",
+        "to": "firstCounter.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": 4.5
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "input.middle",
+        "to": "main.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": 5.5
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "main.middle",
+        "to": "third.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": -2.5
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "main.middle",
+        "to": "second.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": 0.5
+        }
+      },
+      {
+        "kind": "bearing",
+        "from": "main.middle",
+        "to": "first.middle",
+        "offset": {
+          "ref": "faceWidth",
+          "times": 3.5
+        }
+      },
+      {
+        "kind": "mesh",
+        "from": "thirdCounter.middle",
+        "to": "third.middle"
+      },
+      {
+        "kind": "mesh",
+        "from": "secondCounter.middle",
+        "to": "second.middle"
+      },
+      {
+        "kind": "mesh",
+        "from": "firstCounter.middle",
+        "to": "first.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "main.middle",
+        "to": "sleeve34.axis",
+        "offset": {
+          "ref": "faceWidth",
+          "times": -4
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "main.middle",
+        "to": "sleeve12.axis",
+        "offset": {
+          "ref": "faceWidth",
+          "times": 2
+        }
+      },
+      {
+        "kind": "collar",
+        "from": "input.middle",
+        "to": "main.middle",
+        "options": {
+          "sleeve": "sleeve34",
+          "engaged": "false"
+        }
+      },
+      {
+        "kind": "collar",
+        "from": "third.middle",
+        "to": "main.middle",
+        "options": {
+          "sleeve": "sleeve34",
+          "engaged": "false"
+        }
+      },
+      {
+        "kind": "collar",
+        "from": "second.middle",
+        "to": "main.middle",
+        "options": {
+          "sleeve": "sleeve12",
+          "engaged": "false"
+        }
+      },
+      {
+        "kind": "collar",
+        "from": "first.middle",
+        "to": "main.middle",
+        "options": {
+          "sleeve": "sleeve12",
+          "engaged": "false"
+        }
+      }
+    ],
+    "drives": [
+      {
+        "id": "engine",
+        "part": "flywheel",
+        "action": "turn",
+        "value": "engineSpeed"
+      }
+    ],
+    "defining": [
+      "ratio1",
+      "ratio2",
+      "ratio3",
+      "ratio4",
+      "inputTeeth"
+    ],
+    "states": [
+      {
+        "id": "neutral",
+        "set": {
+          "input.engaged": false,
+          "third.engaged": false,
+          "second.engaged": false,
+          "first.engaged": false
+        }
+      },
+      {
+        "id": "gear1",
+        "set": {
+          "input.engaged": false,
+          "third.engaged": false,
+          "second.engaged": false,
+          "first.engaged": true
+        }
+      },
+      {
+        "id": "gear2",
+        "set": {
+          "input.engaged": false,
+          "third.engaged": false,
+          "second.engaged": true,
+          "first.engaged": false
+        }
+      },
+      {
+        "id": "gear3",
+        "set": {
+          "input.engaged": false,
+          "third.engaged": true,
+          "second.engaged": false,
+          "first.engaged": false
+        }
+      },
+      {
+        "id": "gear4",
+        "set": {
+          "input.engaged": true,
+          "third.engaged": false,
+          "second.engaged": false,
+          "first.engaged": false
+        }
+      }
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "Muncie M20 four-speed (1966-1974)",
+    "values": {
+      "ratio1": {
+        "value": 2.52,
+        "unit": "ratio",
+        "basis": "sourced",
+        "label": "1st gear",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf"
+      },
+      "ratio2": {
+        "value": 1.88,
+        "unit": "ratio",
+        "basis": "sourced",
+        "label": "2nd gear",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf"
+      },
+      "ratio3": {
+        "value": 1.46,
+        "unit": "ratio",
+        "basis": "sourced",
+        "label": "3rd gear",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf"
+      },
+      "ratio4": {
+        "value": 1.0,
+        "unit": "ratio",
+        "basis": "sourced",
+        "label": "4th gear",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf"
+      },
+      "inputTeeth": {
+        "value": 21,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "Input gear teeth",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf"
+      },
+      "counterDriveTeeth": {
+        "value": 36,
+        "unit": "count",
+        "basis": "typical",
+        "label": "Countershaft drive teeth",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "firstTeeth": {
+        "value": 34,
+        "unit": "count",
+        "basis": "typical",
+        "label": "1st gear teeth",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "firstCounterTeeth": {
+        "value": 23,
+        "unit": "count",
+        "basis": "typical",
+        "label": "1st countershaft teeth",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "secondTeeth": {
+        "value": 30,
+        "unit": "count",
+        "basis": "typical",
+        "label": "2nd gear teeth",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "secondCounterTeeth": {
+        "value": 27,
+        "unit": "count",
+        "basis": "typical",
+        "label": "2nd countershaft teeth",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "thirdTeeth": {
+        "value": 26,
+        "unit": "count",
+        "basis": "typical",
+        "label": "3rd gear teeth",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "thirdCounterTeeth": {
+        "value": 31,
+        "unit": "count",
+        "basis": "typical",
+        "label": "3rd countershaft teeth",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: chosen to match the published ratios; owner approved 2026-12-26."
+      },
+      "gearModule": {
+        "value": 3,
+        "unit": "mm",
+        "basis": "typical",
+        "label": "Tooth size",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+      },
+      "pressureAngle": {
+        "value": 20,
+        "unit": "deg",
+        "basis": "typical",
+        "label": "Pressure angle",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+      },
+      "helixAngle": {
+        "value": 25,
+        "unit": "deg",
+        "basis": "typical",
+        "label": "Helix angle",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+      },
+      "faceWidth": {
+        "value": 22,
+        "unit": "mm",
+        "basis": "typical",
+        "label": "Gear width",
+        "source": "https://cdn.shopify.com/s/files/1/0627/3925/1335/files/Muncie_Trans_ID.pdf",
+        "note": "Not published: a drawing size for this kind of part; owner approved 2026-12-26."
+      },
+      "engineSpeed": {
+        "value": 1500,
+        "unit": "rpm",
+        "basis": "illustrative",
+        "label": "Engine speed"
+      }
+    }
+  }
+}

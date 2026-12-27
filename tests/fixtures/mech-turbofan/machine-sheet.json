@@ -1,0 +1,99 @@
+{
+ "version": 1,
+ "name": "CFM56-7B24 turbofan",
+ "values": {
+  "fanDiameter": {
+   "value": 1549,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Fan diameter",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "fanBlades": {
+   "value": 24,
+   "unit": "count",
+   "basis": "sourced",
+   "label": "Fan blades",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "boosterStages": {
+   "value": 3,
+   "unit": "count",
+   "basis": "sourced",
+   "label": "Low-pressure compressor stages",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "hpcStages": {
+   "value": 9,
+   "unit": "count",
+   "basis": "sourced",
+   "label": "High-pressure compressor stages",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "hptStages": {
+   "value": 1,
+   "unit": "count",
+   "basis": "sourced",
+   "label": "High-pressure turbine stages",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "lptStages": {
+   "value": 4,
+   "unit": "count",
+   "basis": "sourced",
+   "label": "Low-pressure turbine stages",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "bypassRatio": {
+   "value": 5.3,
+   "unit": "ratio",
+   "basis": "sourced",
+   "label": "Bypass ratio",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "lpSpeed": {
+   "value": 5175,
+   "unit": "rpm",
+   "basis": "sourced",
+   "label": "Fan shaft speed",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "hpSpeed": {
+   "value": 14460,
+   "unit": "rpm",
+   "basis": "sourced",
+   "label": "Core shaft speed",
+   "source": "https://en.wikipedia.org/wiki/CFM_International_CFM56"
+  },
+  "one": {
+   "value": 1,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Core share"
+  },
+  "coreBlades": {
+   "value": 30,
+   "unit": "count",
+   "basis": "illustrative",
+   "label": "Blades per stage"
+  },
+  "stagger": {
+   "value": 35,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Blade lean"
+  },
+  "fanStagger": {
+   "value": 45,
+   "unit": "deg",
+   "basis": "illustrative",
+   "label": "Fan blade lean"
+  },
+  "unit": {
+   "value": 1000,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Drawing unit"
+  }
+ }
+}

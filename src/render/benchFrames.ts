@@ -1,5 +1,6 @@
 /** Times how long this machine takes to render frames of one fixture script. Used by the benchmark CLIs. Offline. */
 import { readMachineSheet } from "../script/engineeringChecks.js";
+import { readModelFile } from "../script/modelChecks.js";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -21,7 +22,7 @@ export async function createFrameBench(frames = 60): Promise<(fixtureDir: string
     const b = loadVideoChannel(resolve(fixtureDir));
     const ch = b.channel;
     const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 4, words: [] }));
-    const plan = buildPlan({ ...script, overlays: DEFAULT_OVERLAYS, ending: ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, ch.sourceCredit, { sheet: readMachineSheet(fixtureDir).sheet, imperial: ch.units.imperial, notes: ch.engineeringNotes });
+    const plan = buildPlan({ ...script, overlays: DEFAULT_OVERLAYS, ending: ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, ch.sourceCredit, { sheet: readMachineSheet(fixtureDir).sheet, models: readModelFile(fixtureDir).file, imperial: ch.units.imperial, notes: ch.engineeringNotes });
     const inputProps = plan as unknown as Record<string, unknown>;
     const composition = await selectComposition({ serveUrl, id: "Short", inputProps, chromiumOptions: { gl: "angle" } });
     const out = mkdtempSync(join(tmpdir(), "frame-bench-"));

@@ -1,4 +1,5 @@
 import { readMachineSheet } from "../script/engineeringChecks.js";
+import { readModelFile } from "../script/modelChecks.js";
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -262,7 +263,7 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       }
     }
     // Overlays are per video only; a per-video ending overrides the channel's (channel.json ending).
-    const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? channel.ending, hideWatermark: script.hideWatermark ?? channel.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? channel.hideOutroLogo }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled }, { sheet: readMachineSheet(dir).sheet, imperial: channel.units.imperial, notes: channel.engineeringNotes });
+    const plan = buildPlan({ ...script, overlays: script.overlays ?? DEFAULT_OVERLAYS, ending: script.ending ?? channel.ending, hideWatermark: script.hideWatermark ?? channel.hideWatermark, hideOutroLogo: script.hideOutroLogo ?? channel.hideOutroLogo }, channel.style, withMouth, musicSrc, {}, channel.channel.name, styleBible, { ...channel.outro, tagline: channel.channel.tagline }, { commentLabel: channel.cta.commentLabel }, { ...channel.sourceCredit, enabled: script.showSourceCredit ?? channel.sourceCredit.enabled }, { sheet: readMachineSheet(dir).sheet, models: readModelFile(dir).file, imperial: channel.units.imperial, notes: channel.engineeringNotes });
     if (script.metadata.thumbnailLogo) {
       const logoPath = join(dir, script.metadata.thumbnailLogo);
       if (existsSync(logoPath)) {

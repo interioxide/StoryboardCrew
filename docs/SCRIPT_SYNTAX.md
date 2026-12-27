@@ -354,6 +354,7 @@ A ready-built, moving **four-stroke engine** on a studio stage, with cuts, gas f
 
 | Field | What it does |
 |---|---|
+| `azimuth` | camera angle in degrees, −90 to 90 (16 when left out) |
 | `displayScale` | how many times life size (default 6); a note says so on screen |
 | `motion` | `startDeg` (0 = top dead centre, start of power; power 0–180, exhaust 180–360, intake 360–540, compression 540–720), `shownRpm` (default 20, `0` holds still), `atWord`/`atPct`, `holdAtDeg` with `holdAtWord`/`holdAtPct` |
 | `cut` | section cut of `parts`; `axis` `x`/`y`/`z` (default `z`), `at` in real mm from the crank centre. Shafts, pins, valves, springs and the rod stay whole unless listed in `allowWhole` |
@@ -391,8 +392,138 @@ Validation fails when more than the style bible's `engineering.max_labels` show 
 
 - `basis`: `sourced` (published for this machine), `derived` (computed by `formula`), `typical` (a general figure, never shown as a number; only rod length and timing) or `illustrative` (never shown). `bore` and `stroke` must be `sourced`.
 - Required values: `bore`, `stroke`, `rodLength`, `speed`, `ivoBtdc`, `ivcAbdc`, `evoBbdc`, `evcAtdc`, `sparkBtdc`, `intakeValveDiameter`, `exhaustValveDiameter`, `valveLift`. The example above is shortened.
-- Optional `coolestTemp` and `hottestTemp` (`degC`, sourced) put numbers on the heat legend.
+- Engine values may use any unit of the right kind. Optional `coolestTemp` and `hottestTemp` (`degC`, sourced) put numbers on the heat legend.
 - `materials`: `forged-steel`, `cast-iron`, `aluminium`, `copper`, `brass`, `rubber`.
+
+#### Sheet units, and sheets for models
+
+**Units** (mixed units are converted before any calculation):
+
+| Kind | Units |
+|---|---|
+| length | `nm`, `um`, `mm`, `cm`, `m`, `km` |
+| volume | `cm3`, `L`, `m3` |
+| time, rotation, frequency | `ms`, `s`, `min`, `h`, `day`, `year`; `rpm`; `Hz`, `kHz`, `MHz`, `GHz` |
+| mass, density | `g`, `kg`, `t`; `kg/m`, `kg/m3` |
+| speed, flow | `m/s`, `km/h`, `mm/year`; `m3/s` |
+| force, torque, pressure | `N`, `kN`, `MN`; `Nm`; `Pa`, `kPa`, `MPa`, `GPa`, `bar` |
+| power, energy | `W`, `kW`, `MW`, `GW`; `J`, `kJ`, `MJ`, `kWh` |
+| electricity | `V`, `kV`; `mA`, `A`, `kA`; `mohm`, `ohm`; `C`, `mAh`, `Ah` |
+| other | `deg`, `ratio`, `count`, `percent`, `degC` |
+
+A sheet that serves a **model** leaves out `"machine"`. It must hold every value `model.json` names, and every part size must be a length. A size or operating value may be `typical` (with `source` and `note`) when nothing is published; the values a model lists in `defining` must be `sourced` or `derived`. Only `sourced` and `derived` values appear as numbers on screen.
+
+A `displayScale` below 1 is stated on screen as a scale (`1:500`). `exaggerate` (`{ "of": "height" | "sway" | "bending" | "movement", "times": 3 }` on `scene3d.model`) is stated too, and labels keep the real values.
+
+**`model.json`** describes what a model is made of; sizes are sheet ids, never typed numbers:
+
+```json model.json
+{
+  "version": 1,
+  "models": {
+    "pump": {
+      "parts": [
+        { "id": "body", "kind": "housing", "size": { "diameter": "bodyDiameter", "length": "bodyLength", "wall": "wallThickness" }, "fixed": true },
+        { "id": "shaft", "kind": "shaft", "size": { "diameter": "shaftDiameter", "length": { "ref": "bodyLength", "times": 1.5 } } }
+      ],
+      "connect": [{ "kind": "bearing", "from": "body.axis", "to": "shaft.middle" }],
+      "drives": [{ "id": "input", "part": "shaft", "action": "turn", "value": "shaftSpeed" }],
+      "defining": ["bodyDiameter"]
+    }
+  }
+}
+```
+
+```json machine-sheet.json
+{
+  "version": 1,
+  "name": "Example pump",
+  "values": {
+    "bodyDiameter": { "value": 120, "unit": "mm", "basis": "sourced", "source": "https://example.com/pump/specs", "label": "Body diameter" },
+    "bodyLength": { "value": 0.2, "unit": "m", "basis": "sourced", "source": "https://example.com/pump/specs", "label": "Body length" },
+    "shaftDiameter": { "value": 20, "unit": "mm", "basis": "typical", "source": "https://example.com/shafts", "note": "Common shaft size", "label": "Shaft diameter" },
+    "wallThickness": { "value": 8, "unit": "mm", "basis": "typical", "source": "https://example.com/pump/walls", "note": "Common cast wall", "label": "Wall" },
+    "shaftSpeed": { "value": 1450, "unit": "rpm", "basis": "sourced", "source": "https://example.com/pump/specs", "label": "Speed" }
+  }
+}
+```
+
+### Model scenes (`scene3d.model`)
+
+A machine or structure assembled from parts, on the same studio stage as the engine. Set `"enclosure": { "type": "engineering" }`, and put `model.json` and `machine-sheet.json` beside `script.json`. A scene uses `machine` or `model`, never both.
+
+```json scene3d
+{
+  "enclosure": { "type": "engineering" },
+  "lighting": "day",
+  "model": {
+    "name": "pump",
+    "cut": { "parts": ["body"], "atPct": 0.1 },
+    "arrows": [{ "kind": "torque", "part": "shaft", "atPct": 0.4 }],
+    "dimensions": [{ "value": "bodyDiameter", "atPct": 0.6 }],
+    "labels": [{ "part": "shaft", "text": "Shaft", "value": "shaftSpeed", "atPct": 0.2 }]
+  }
+}
+```
+
+| Field | What it does |
+|---|---|
+| `name` | a model in `model.json` |
+| `displayScale` | how many times life size (below 1 shrinks it); picked to fill the frame when left out, and stated on screen |
+| `motion` | `atWord`/`atPct` starts the drives, `holdAtWord`/`holdAtPct` eases them to rest; `processTime` (a sheet time) states how much faster or slower the shown process runs; `processSpan` (two sheet times) states a range instead |
+| `states` | `[{ "state", "atWord"\|"atPct" }]`: settings from the model's `states` |
+| `loadPath` | a part id: the chain carrying the drive to it stays bright, the rest dims |
+| `highlight` | `[{ "parts", "atWord"\|"atPct" }]`: those parts stay bright and the rest dims, until the next entry |
+| `cut`, `seeThrough`, `explode`, `heat`, `flow`, `labels`, `arrows`, `dimensions` | as for the engine; parts are model part ids, or `id[0]` for one copy |
+| `exaggerate` | `{ "of": "height"\|"sway"\|"bending"\|"movement", "times" }`, stated on screen |
+
+- **Speed:** drives turn at the sheet's real speed, slowed until it can be followed; the scene says how much. The fastest drive in a model sets it, so show the outside of a machine with a slow and a fast shaft as its own model, or the slow part looks still.
+- **Exploded view:** parts come away from what holds them, outermost first. A moving model must be held first.
+- **Arrows:** `torque` on a turning part, `force` on a sliding one.
+- **Flow** runs along parts stretched between two points (pipes); **heat** uses each part's `heat` (0–1) in `model.json`. Both are marked "Illustrative".
+- A scene over 4 s with nothing but the camera moving gets a warning.
+
+**Parts and connections.** Parts: `shaft`, `housing`, `plate`, `block`, `pipe` (needs `ends`), `bolt`. Connections: `fixed` (move as one), `bearing` (each turns by itself), `slider`, `coupled` (shafts at one speed). A connection places the `to` point on the `from` point, plus `offset` along the holder's axis and `rise` upward. `repeat` makes copies (`offset` then spaces them). Exactly the parts marked `fixed` stay put.
+
+**Gears.** Parts `gear`, `helical-gear`, `ring-gear`, `bevel-gear` take sizes `module` and `width` and values `teeth`, `pressureAngle` (and `helixAngle`). Connect two with `mesh`, `internal-mesh` or `bevel-mesh`: the second is placed and phased from the first. `carried` puts a gear on a rotating arm (planets, differential). `clutch` and `collar` join two parts while `options.engaged` is not `"false"`; a state switches them with `"<from part>.engaged"`. `options.sleeve` on a collar names the part that slides to the gear, and `options.plate` on a clutch the part that pulls back during a change. A change takes 1.2 s: clutch open, collar slides, clutch closed. Two selections that would give one shaft two speeds fail validation.
+
+**Turbines.** Parts `blade-row` (sizes `tip`, `hub`, `chord`; values `blades`, `stagger`; options `job` of `fan`, `compressor`, `turbine` or `wind` and `row` of `rotor` or `stator`; `repeat` makes stages), `cone` (`diameter` to `end`: spinner, nozzle) and `stream` (needs `ends`; `weight` is its share of the gas, `gas` is `air`, `hot` or `steam`). With `"flow": true` markers run along each stream, as many as its share, so a bypass ratio of 10 shows ten times as many outside the core. Casings, combustors and nacelles are `housing` parts, and a turbine tower is a `shaft`. The sheet formula `windPower` (from `airDensity`, `rotorDiameter`, `windSpeed`) gives the power in the wind, and a `ratedPower` above 59.3% of it fails.
+
+**Motors and generators.** Parts `stator-core` (`diameter`, `bore`, `length`, `slotDepth`; value `slots`), `winding` (one per `options.phase` of `a`, `b`, `c`; values `slots`, `poles`, `turns`, `drawn` — the real and the drawn turn count, with a "Simplified windings" note when they differ), `rotor-core`, `rotor-magnets` (one per `options.pole`; value `poles`), `cage` (an induction rotor; value `bars`) and `field-lines` (drawn from the poles; illustrative). Ready-made: `ev-motor`, `induction-motor`, `generator`. Coils light with their phase's share of the current. A state sets `"<part>.braking": true` to generate: the torque arrow turns round and, with `"flow": true`, `power` streams run back. Sheet formulas `fieldSpeed` (`frequency`, `poles`), `inductionSpeed` (also `slip`) and `supplyFrequency` (`shownSpeed`, `poles`) work out the speeds.
+
+**Circuits and home wiring.** Parts `supply` (values `voltage`, `frequency`; 0 Hz is direct current), `wire` (`ends` are two terminals; `options.role` `live`, `neutral` or `earth`), `switch`, `breaker` (values `rating`, `instant` — the multiple of the rating that trips at once — and `trip`, seconds at double), `blade` (the lever a switch or breaker lifts, named in its `options.blade`), `lamp` and `appliance` (values `power`, `voltage`), and `fault` (value `resistance`). Ready-made: `home-circuit`. Currents are solved from the wiring; a source shorted by wires alone fails validation. States set `"<switch>.open"`, `"<fault>.active"` and `"<breaker>.reset"`; a breaker that is overloaded trips by itself a moment later. Dots show the current (swinging for alternating current) under the note "Dots show current, not electron speed". Wires with `options.insulation: "region"` take the colours in the sheet's `wiring` block: `{ "region", "live", "neutral", "earth"?, "source" }`, colours from `brown`, `blue`, `black`, `white`, `red`, `green`, `green-yellow`; the source must be listed in `research.md`. These videos explain how wiring works and never give steps for working on it.
+
+**Transformers and the grid.** Parts `transformer` (terminals `p1`, `p2`, `s1`, `s2`; values `primaryTurns`, `secondaryTurns`, `resistance` of the primary — alternating current passes in the turns ratio, steady current not at all), `coil` (`turns`, `drawn`), `line` (a power line with `resistance`), `gauge` with a `needle` (a state sets `"<gauge>.demand"` to `more`, `less` or `matched`; the needle falls when demand passes supply, by an illustrative amount) and the symbols `pylon`, `plant` and `house`. A model with symbols says "Sizes and distances are not to scale" and states no scale. Ready-made: `transformer`, `power-grid`. Sheet formulas `lineCurrent` (`linePower`, `lineVoltage`) and `lineLoss` (also `lineResistance`) give the figures for narration and labels: ten times the voltage wastes a hundredth as much.
+
+**Batteries.** Parts `cell` (a supply; value `voltage`; a state sets `"<cell>.level"` 0 to 1, `"<cell>.charging"` or `"<cell>.failing"`), `layer` (one per `options.layer`: `copper`, `anode`, `separator`, `cathode`, `aluminium`), `casing` (`options.form` `cylindrical`, `pouch` or `prismatic`; `"<casing>.open": true` lifts it off), `roll` (the wound layers inside a cylindrical cell) and `pack` (values `series`, `parallel`). Lithium ions are drawn inside the cell and keep their number; electrons run only along the outside wires, the other way on charge. A failing separator spreads heat rings and the scene is marked "Illustrative"; explain cause and prevention only. Ready-made: `battery-cell`, `battery-charging`, `cylindrical-cell`, `battery-pack`. Sheet formulas `chargeUsed` (`loadCurrent`, `hours`, `cellCapacity`), `packVoltage` (`cellVoltage`, `series`) and `packCapacity` (`cellCapacity`, `parallel`). No voltage curve is drawn.
+
+**Computers and chips.** Parts `computer-case`, `motherboard` (ATX outline and, on `standoffs`, its nine holes, from the Intel ATX 2.2 specification), `processor`, `cooler`, `memory` (DDR4 size), `drive` (M.2 2280), `graphics-card`, `power-supply` (ATX size), `datapath` (`ends` are two parts' `data` points, value `rate` in GB/s; a state sets `"<path>.active": true`), `die` (a simplified chip plan), `transistor` (`options.type` `n` or `p`, value `gate` — the real gate length; a state sets `"<transistor>.gate"` to `on` or `off`) and `gate-electrode`. No brand marks. An `explode` view lifts outer parts first, so the cooler leaves before the processor. A model view may set `zoom: { part, direction: "in" | "out" }` to close in on a part at the end of a scene or open out from one at its start, for the step from computer to chip to transistor; each scene states its own scale. Ready-made: `desktop-computer`, `processor-die`, `transistor`.
+
+**Structures and suspension bridges.** Parts `foundation`, `column`, `slab`, `joint` (`options.support` `pin`, `roller` or `fixed`), `beam` (a member between two joints; `options.joint` `pinned` or `rigid`; value `modulus`), `truck` (value `mass`), `bridge-tower`, `main-cable` (a parabola with a `sag`; value `load`, the whole deck's weight for each metre), `hanger` (its second end may be `"<deck>.under"`, straight below the first), `bridge-deck` and `anchorage`. A model view may set `forces: { atWord }`: from that word pulled and pushed parts take two colours with arrows and a legend. Forces are calculated as a flat frame (the structure has to be stable, or validation fails) or from the cable's span, sag and load; every such scene says it is simplified. `exaggerate: { "of": "bending", "times": 20 }` bends members visibly and states it, while labels keep real values. `build: [{ parts, atWord }]` puts parts up on spoken words; a part may not go up before what it `restsOn`, unless a `temporary` part already holds it. Cables and hangers in a ready-made bridge are drawn thicker than real and say so. Ready-made: `suspension-bridge` (sheet formula `cableTension` from `deadLoad`, `mainSpan`, `sag`).
+
+**Houses and tall buildings.** Parts `house-wall` (one wall layer with a door and window; `options.build` `solid`, `studs` or `blocks`), `gable-roof`, `stairs`, `water-pipe`, and the storey parts `floor-slabs`, `column-grid`, `girders`, `service-core`, `stair-flights` and `curtain-wall` (value `storeys`; sheet formula `buildingHeight` from `storeys` and `storeyHeight`). `peel: [{ parts, atWord }]` takes layers off on spoken words, outermost first; taking one off while something rests on it fails validation. A connection's `forward` places a part toward the camera. Home wiring uses the circuit parts and needs the sheet's `wiring` block. Ready-made: `house-timber`, `house-block`, `office-tower`.
+
+**Dams.** A model with a `dam` block (`gravity-dam`, `arch-dam`, `embankment-dam`) takes `pressure: { atWord }`, arrows that grow with depth plus the dam's answer (weight for a gravity dam, force along the curve into the valley walls for an arch), and `water: { atWord, gates, turbines, hoursPerSecond, depthShare }`, where the gate opens at the word and the reservoir level follows inflow and outflow; the scene says time is sped up. Sheet formulas: `waterPush` (`waterDepth`, `damWidth`), `bottomPressure` (`waterDepth`), `hydroPower` (`turbineFlow`, `head`, `efficiency`); areas are in `m2`. A gravity dam whose weight cannot hold its water fails validation with both forces. Labels show a number only when its inputs are sourced or typical. Compare a computed power with a published one through the value's `published` figure.
+
+**Tunnelling.** A model with a `tbm` block (`tunnel-boring-machine`) takes `bore: { atWord, cycleS, from }`: the machine pushes one ring width off the last ring, stops, draws its jacks back, builds the next ring and repeats; `cycleS` is the video seconds per cycle and the scene says time is sped up. It is drawn cut along its length, in layered ground under buildings sized from the sheet. Sheet formula `soilVolume` (`boreDiameter`, `ringWidth`, `loosening`) is the loose soil of one ring.
+
+**Ground and plates.** A layered block with two or more kinds of rock shows a key of each rock's colour and pattern. Parts `stratum` (one rock layer; `options.rock`) and `ground-mark` build a model with a `terrain` block: `layers` (lowest first, with optional ages), `fault`, `boundary` and `waves`. View settings: `quake: { strainAtWord, breakAtWord }` bends the ground while the fault is locked and snaps it by the sheet's slip; `exaggerate: { of: "slip", times }` enlarges it and says so; `waves: { atWord, secondsPerSecond }` spreads P and S fronts from the focus and shows each computed arrival at the station; `drift: { atWord, years }` moves the plates at the sheet's speed with a time and distance readout; `place: { name }` follows a map of the same place, opening from above with north up and stating the block's width. Sheet formulas: `energyRatio` (`magnitude`, `comparedMagnitude`), `waveGap` (`stationDistance`, `pSpeed`, `sSpeed`). A younger layer below an older one fails unless `terrain.overturned` cites why. Ready-made: `rock-layers`, `fault-normal`, `fault-reverse`, `fault-strike-slip`, `spreading-ridge`, `plate-collision`, `subduction-zone`, `quake-region`. A block's land varies left to right, not front to back. Magnitude is one number for a quake and intensity is the shaking at a place; labels keep them apart, and no script says when a quake will come.
+
+**Volcanoes.** Parts `volcano-ground`, `volcano-layer`, `volcano-skin`, `magma-chamber`, `conduit` and `eruption-volume` draw a volcano cut open. Peel `skin` to show the inside. A model's `volcano` block names the pipe, the outline flows run down, and the sheet's `silica`, `gas` and column height. View setting `erupt: { atWord, hazards: ["lava", "ash", "pyroclastic", "mudflow"] }` erupts as the magma makes it (silica 57% and gas 2% or more explodes, a teaching rule); a `style` against that warns unless `cause` cites why. Eruption motion is labelled illustrative. Ready-made: `shield-volcano`, `stratovolcano`, `cinder-cone`, `caldera`, `shield-and-strato`, `eruption-compare`.
+
+**Tsunamis.** Ready-made `coast-tsunami` (part `seabed`) is a sea from deep ocean to beach; `tsunami: { atWord, minutesPerSecond }` lifts the floor and sends waves both ways. Speed comes from depth and height grows as the water shallows; both are read out, with how much taller than real the depths and wave are drawn. Flooding is illustrative. On a map, `geoMap.arrivals: { lat, lon, hours: [3, 6, 9], atWord }` (renderer `svg`) draws where the wave has got to, computed over `assets/geo/etopo2022-third-degree.i16` (NOAA ETOPO 2022, CC0) with no network. The lines hold for open ocean only: quote a coastal arrival time or wave height only from a source. Any warning-sign or safety advice must cite an official source (for example ready.gov or weather.gov); the sea does not always pull back first.
+
+**Rivers, caves and sinkholes.** Ready-made `river-valley`, `waterfall` and `limestone-cave` come with `river`, `waterfall` and `karst` blocks. `erode: { atWord, years }` wears the land at the sheet's rate: steep, soft reaches cut fastest, what is removed settles at the mouth, and a fall with hard rock over soft is scooped out and moves upstream; the years and distance are read out. `dissolve: { atWord }` grows the cave and `collapse: { atWord }` drops what lies over it, leaving a hole the size of the space. A river that climbs fails, as does a cave in rock water does not dissolve (only limestone). All motion is labelled illustrative.
+
+**Earthquakes.** `shake: { atWord, damper, isolated, fromS }` shakes a model that has a `sway` block (`office-tower` has one). The sway is computed floor by floor from the sheet's storeys, natural period, damping, floor mass and ground period and movement, so views with and without a damper or isolators get identical inputs. `fromS` starts a scene with that many seconds of shaking already gone by; `exaggerate: { of: "sway", times }` enlarges the movement and says so on screen. The shaking is a computed wave, not a recording. Scenes with a building that can shake show no people. It explains; it does not assess a real building.
+
+**Car engines.** `scene3d.machine` with `"type": "car-engine"` and a sheet with `"machine": "car-engine"` plus an `engine` block: `layout` (`inline`, 2 to 6 cylinders; `v`, 6 or 8 with `bankAngle`), `cylinders`, `firingOrder`, `valves` (2 or 4 per cylinder), `fuel` (`petrol` or `diesel`, which needs `injectionBtdc` instead of `sparkBtdc`) and the `source` page. A firing order the crank cannot give fails. Parts: `cylinder-block`, `cylinder-head`, `water-jacket`, `crankshaft`, `connecting-rod`, `piston`, `piston-pin`, `piston-rings`, `camshaft`, `tappets`, `intake-valve`, `exhaust-valve`, `valve-springs`, `spark-plug`, `fuel-injector`, `flywheel`, `oil-pan`. Cut at `x` = 0 to open every cylinder; `azimuth` sets the camera.
+
+**Brakes.** Parts `piston`, `brake-disc`, `brake-pad` and `caliper`; connections `pad-gap` (a pad beside a disc with `offset` of gap), `against` (touching) and `hydraulic` (fluid from one piston to another, `offset` is the pad gap). Hydraulic options name the other moving parts: `pedal`, `ratio` (a sheet value), `rod`, `pad`, `far` and `body` (sliding caliper), `disc` (stops). A state sets `"<master>.pressed"`, and `"<master>.air"` for air in the line (illustrative). Give the scene `"exaggerate": { "of": "movement", "times": 10 }` so the gap and travel can be seen; the factor is shown. The sheet formulas `linePressure`, `clampForce` and `stopTime` work out figures from published inputs; the disc's slowing on screen is paced to be seen and marked illustrative.
+
+**Motion that cannot be computed** goes in the model's `motions`, each with `"basis": "illustrative"`, a `source` listed in `research.md`, a sheet `value` for the full movement and `keys` (`at` 0–1 of the scene, `amount` −1 to 1). It may not replace motion a drive already computes.
+
+Validation fails when parts are unconnected, placed or turned two different ways, or pass through each other, or when a size is typed instead of named.
 
 ### Callouts (`scene3d.callouts`)
 

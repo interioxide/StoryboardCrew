@@ -1,0 +1,120 @@
+{
+ "version": 1,
+ "models": {
+  "demo": {
+   "parts": [
+    {
+     "id": "base",
+     "kind": "block",
+     "size": {
+      "length": "baseLength",
+      "height": "baseHeight",
+      "width": "baseWidth"
+     },
+     "fixed": true
+    },
+    {
+     "id": "case",
+     "kind": "housing",
+     "size": {
+      "diameter": "caseDiameter",
+      "length": "caseLength",
+      "wall": "caseWall"
+     },
+     "heat": 0.6
+    },
+    {
+     "id": "shaft",
+     "kind": "shaft",
+     "size": {
+      "diameter": "shaftDiameter",
+      "length": "shaftLength"
+     },
+     "heat": 0.3
+    },
+    {
+     "id": "wheel",
+     "kind": "shaft",
+     "size": {
+      "diameter": "wheelDiameter",
+      "length": "wheelWidth"
+     },
+     "material": "brass",
+     "heat": 0.15
+    },
+    {
+     "id": "tank",
+     "kind": "block",
+     "size": {
+      "length": "tankSide",
+      "height": "tankHeight",
+      "width": "tankSide"
+     },
+     "material": "aluminium",
+     "heat": 0.2
+    },
+    {
+     "id": "pipe",
+     "kind": "pipe",
+     "ends": [
+      "tank.top",
+      "case.outlet"
+     ],
+     "size": {
+      "diameter": "pipeDiameter",
+      "wall": "pipeWall"
+     },
+     "heat": 0.9
+    },
+    {
+     "id": "bolt",
+     "kind": "bolt",
+     "size": {
+      "diameter": "boltDiameter",
+      "length": "boltLength"
+     },
+     "repeat": 3
+    }
+   ],
+   "connect": [
+    {
+     "kind": "fixed",
+     "from": "base.top",
+     "to": "case.foot"
+    },
+    {
+     "kind": "bearing",
+     "from": "case.axis",
+     "to": "shaft.middle"
+    },
+    {
+     "kind": "fixed",
+     "from": "shaft.end",
+     "to": "wheel.middle"
+    },
+    {
+     "kind": "fixed",
+     "from": "base.left",
+     "to": "tank.right"
+    },
+    {
+     "kind": "fixed",
+     "from": "base.face",
+     "to": "bolt.head",
+     "offset": "boltPitch"
+    }
+   ],
+   "drives": [
+    {
+     "id": "motor",
+     "part": "shaft",
+     "action": "turn",
+     "value": "speed"
+    }
+   ],
+   "defining": [
+    "caseDiameter"
+   ]
+  }
+ }
+}

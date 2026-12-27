@@ -1,0 +1,107 @@
+{
+ "version": 1,
+ "name": "Honda Civic front brake (2016-2020)",
+ "values": {
+  "discDiameter": {
+   "value": 282,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Disc diameter",
+   "source": "https://www.civicx.com/forum/threads/brake-info-thread.62520/post-1245678"
+  },
+  "discThickness": {
+   "value": 23,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Disc thickness",
+   "source": "https://www.civicx.com/forum/threads/brake-info-thread.62520/post-1245678"
+  },
+  "caliperBore": {
+   "value": 57,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Caliper piston",
+   "source": "https://www.civicx.com/forum/threads/brake-info-thread.62520/post-1245678"
+  },
+  "masterBore": {
+   "value": 22.2,
+   "unit": "mm",
+   "basis": "sourced",
+   "label": "Master cylinder",
+   "source": "https://www.civicx.com/forum/threads/brake-info-thread.62520/post-1245678",
+   "sigFigs": 3
+  },
+  "padGap": {
+   "value": 0.2,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Pad gap"
+  },
+  "padThickness": {
+   "value": 14,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Pad thickness"
+  },
+  "padHeight": {
+   "value": 52,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Pad height"
+  },
+  "padWidth": {
+   "value": 110,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Pad width"
+  },
+  "pistonLength": {
+   "value": 38,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Piston length"
+  },
+  "caliperWall": {
+   "value": 14,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Caliper wall"
+  },
+  "caliperHeight": {
+   "value": 78,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Caliper height"
+  },
+  "cylinderLength": {
+   "value": 110,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Cylinder length"
+  },
+  "boosterDiameter": {
+   "value": 200,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Booster size"
+  },
+  "lineDiameter": {
+   "value": 8,
+   "unit": "mm",
+   "basis": "illustrative",
+   "label": "Brake line"
+  },
+  "pedalRatio": {
+   "value": 3.5,
+   "unit": "ratio",
+   "basis": "illustrative",
+   "label": "Pedal lever"
+  },
+  "wheelSpeed": {
+   "value": 600,
+   "unit": "rpm",
+   "basis": "illustrative",
+   "label": "Wheel speed"
+  }
+ }
+}

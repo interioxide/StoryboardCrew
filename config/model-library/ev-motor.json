@@ -1,0 +1,460 @@
+{
+  "summary": "An electric car motor: a slotted stator with three-phase windings round a rotor with V-shaped magnets, fed from a battery. State `brake` turns it into a generator.",
+  "optional": [
+    "battery",
+    "cable",
+    "power",
+    "field"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "stator",
+        "kind": "stator-core",
+        "size": {
+          "diameter": "statorDiameter",
+          "bore": {
+            "ref": "rotorDiameter",
+            "times": 1.012
+          },
+          "length": "stackLength",
+          "slotDepth": {
+            "ref": "statorDiameter",
+            "times": 0.11
+          }
+        },
+        "values": {
+          "slots": "slots"
+        },
+        "fixed": true
+      },
+      {
+        "id": "windingA",
+        "kind": "winding",
+        "size": {
+          "bore": {
+            "ref": "rotorDiameter",
+            "times": 1.012
+          },
+          "slotDepth": {
+            "ref": "statorDiameter",
+            "times": 0.11
+          },
+          "length": "stackLength",
+          "wire": {
+            "ref": "statorDiameter",
+            "times": 0.017
+          }
+        },
+        "values": {
+          "slots": "slots",
+          "poles": "poles",
+          "turns": "turnsPerCoil",
+          "drawn": "drawnTurns"
+        },
+        "options": {
+          "phase": "a"
+        }
+      },
+      {
+        "id": "windingB",
+        "kind": "winding",
+        "size": {
+          "bore": {
+            "ref": "rotorDiameter",
+            "times": 1.012
+          },
+          "slotDepth": {
+            "ref": "statorDiameter",
+            "times": 0.11
+          },
+          "length": "stackLength",
+          "wire": {
+            "ref": "statorDiameter",
+            "times": 0.017
+          }
+        },
+        "values": {
+          "slots": "slots",
+          "poles": "poles",
+          "turns": "turnsPerCoil",
+          "drawn": "drawnTurns"
+        },
+        "options": {
+          "phase": "b"
+        }
+      },
+      {
+        "id": "windingC",
+        "kind": "winding",
+        "size": {
+          "bore": {
+            "ref": "rotorDiameter",
+            "times": 1.012
+          },
+          "slotDepth": {
+            "ref": "statorDiameter",
+            "times": 0.11
+          },
+          "length": "stackLength",
+          "wire": {
+            "ref": "statorDiameter",
+            "times": 0.017
+          }
+        },
+        "values": {
+          "slots": "slots",
+          "poles": "poles",
+          "turns": "turnsPerCoil",
+          "drawn": "drawnTurns"
+        },
+        "options": {
+          "phase": "c"
+        }
+      },
+      {
+        "id": "shaft",
+        "kind": "shaft",
+        "size": {
+          "diameter": {
+            "ref": "rotorDiameter",
+            "times": 0.3
+          },
+          "length": {
+            "ref": "stackLength",
+            "times": 2.2
+          }
+        },
+        "options": {
+          "axis": "z"
+        }
+      },
+      {
+        "id": "core",
+        "kind": "rotor-core",
+        "size": {
+          "diameter": "rotorDiameter",
+          "length": "stackLength",
+          "shaft": {
+            "ref": "rotorDiameter",
+            "times": 0.3
+          }
+        }
+      },
+      {
+        "id": "north",
+        "kind": "rotor-magnets",
+        "size": {
+          "diameter": "rotorDiameter",
+          "length": {
+            "ref": "stackLength",
+            "times": 1.03
+          },
+          "width": {
+            "ref": "rotorDiameter",
+            "times": 0.11
+          },
+          "thickness": {
+            "ref": "rotorDiameter",
+            "times": 0.035
+          }
+        },
+        "values": {
+          "poles": "poles"
+        },
+        "options": {
+          "pole": "north"
+        }
+      },
+      {
+        "id": "south",
+        "kind": "rotor-magnets",
+        "size": {
+          "diameter": "rotorDiameter",
+          "length": {
+            "ref": "stackLength",
+            "times": 1.03
+          },
+          "width": {
+            "ref": "rotorDiameter",
+            "times": 0.11
+          },
+          "thickness": {
+            "ref": "rotorDiameter",
+            "times": 0.035
+          }
+        },
+        "values": {
+          "poles": "poles"
+        },
+        "options": {
+          "pole": "south"
+        }
+      },
+      {
+        "id": "field",
+        "kind": "field-lines",
+        "size": {
+          "diameter": "rotorDiameter",
+          "length": {
+            "ref": "stackLength",
+            "times": 1.1
+          }
+        },
+        "values": {
+          "poles": "poles"
+        }
+      },
+      {
+        "id": "battery",
+        "kind": "block",
+        "size": {
+          "length": {
+            "ref": "statorDiameter",
+            "times": 0.9
+          },
+          "height": {
+            "ref": "statorDiameter",
+            "times": 0.3
+          },
+          "width": "stackLength"
+        },
+        "material": "aluminium"
+      },
+      {
+        "id": "cable",
+        "kind": "pipe",
+        "size": {
+          "diameter": {
+            "ref": "statorDiameter",
+            "times": 0.05
+          },
+          "wall": {
+            "ref": "statorDiameter",
+            "times": 0.015
+          }
+        },
+        "ends": [
+          "battery.top",
+          "stator.foot"
+        ]
+      },
+      {
+        "id": "power",
+        "kind": "stream",
+        "size": {
+          "diameter": {
+            "ref": "statorDiameter",
+            "times": 0.09
+          }
+        },
+        "values": {
+          "weight": "one"
+        },
+        "options": {
+          "gas": "power"
+        },
+        "ends": [
+          "battery.top",
+          "stator.foot"
+        ]
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "stator.axis",
+        "to": "windingA.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "stator.axis",
+        "to": "windingB.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "stator.axis",
+        "to": "windingC.axis"
+      },
+      {
+        "kind": "bearing",
+        "from": "stator.axis",
+        "to": "shaft.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "shaft.middle",
+        "to": "core.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "core.axis",
+        "to": "north.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "core.axis",
+        "to": "south.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "core.axis",
+        "to": "field.axis"
+      },
+      {
+        "kind": "fixed",
+        "from": "stator.foot",
+        "to": "battery.top",
+        "rise": {
+          "ref": "statorDiameter",
+          "times": -0.28
+        }
+      }
+    ],
+    "drives": [
+      {
+        "id": "spin",
+        "part": "shaft",
+        "action": "turn",
+        "value": "shownSpeed"
+      }
+    ],
+    "states": [
+      {
+        "id": "drive",
+        "set": {
+          "stator.braking": false
+        }
+      },
+      {
+        "id": "brake",
+        "set": {
+          "stator.braking": true
+        }
+      }
+    ],
+    "defining": [
+      "statorDiameter",
+      "rotorDiameter",
+      "poles"
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "Nissan Leaf 80 kW motor (2012)",
+    "values": {
+      "peakPower": {
+        "value": 80,
+        "unit": "kW",
+        "basis": "sourced",
+        "label": "Peak power",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "peakTorque": {
+        "value": 280,
+        "unit": "Nm",
+        "basis": "sourced",
+        "label": "Peak torque",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "maxSpeed": {
+        "value": 10390,
+        "unit": "rpm",
+        "basis": "sourced",
+        "label": "Top speed",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "poles": {
+        "value": 8,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "Poles",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "slots": {
+        "value": 48,
+        "unit": "count",
+        "basis": "sourced",
+        "label": "Stator slots",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "statorDiameter": {
+        "value": 198,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Stator diameter",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "rotorDiameter": {
+        "value": 130,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Rotor diameter",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "stackLength": {
+        "value": 151,
+        "unit": "mm",
+        "basis": "sourced",
+        "label": "Stack length",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "gearRatio": {
+        "value": 7.94,
+        "unit": "ratio",
+        "basis": "sourced",
+        "label": "Reduction",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "dcVoltage": {
+        "value": 375,
+        "unit": "V",
+        "basis": "sourced",
+        "label": "Battery-side voltage",
+        "source": "https://www.energy.gov/sites/prod/files/2014/03/f13/ape006_burress_2013_o.pdf"
+      },
+      "airGap": {
+        "value": 0.7,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Air gap"
+      },
+      "turnsPerCoil": {
+        "value": 8,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns per coil"
+      },
+      "drawnTurns": {
+        "value": 4,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns drawn"
+      },
+      "shownSpeed": {
+        "value": 3000,
+        "unit": "rpm",
+        "basis": "illustrative",
+        "label": "Motor speed"
+      },
+      "frequency": {
+        "unit": "Hz",
+        "basis": "derived",
+        "formula": "supplyFrequency",
+        "label": "Supply frequency"
+      },
+      "fieldSpeed": {
+        "unit": "rpm",
+        "basis": "derived",
+        "formula": "fieldSpeed",
+        "label": "Field speed"
+      },
+      "one": {
+        "value": 1,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Power"
+      }
+    }
+  }
+}

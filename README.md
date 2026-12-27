@@ -90,7 +90,15 @@ Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
 ## Engineering explainers
 
-For "how does it work" videos about machines, a scene can show a moving, cut-open **four-stroke engine** with gas flow, heat colours, force arrows, labels and measurements, in 9:16 or 16:9. Every number comes from a sourced fact sheet (`machine-sheet.json`), and the render stops if one is wrong or missing. The engine is the only machine so far. Fields: [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#engineering-scenes-scene3dmachine).
+For "how does it work" videos about machines, a scene can show a moving, cut-open **four-stroke engine** with gas flow, heat colours, force arrows, labels and measurements, in 9:16 or 16:9. Every number comes from a sourced fact sheet (`machine-sheet.json`), and the render stops if one is wrong or missing. Other machines and structures are assembled from parts in `model.json` and get the same studio stage, cuts, exploded views and labels; the available parts and ready-made models are listed in [`docs/MODEL_CATALOG.md`](docs/MODEL_CATALOG.md), and `npm run model-preview -- shaft-drive` shows one. Fields: [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#engineering-scenes-scene3dmachine).
+
+Mechanical topics covered so far: petrol and diesel car engines (inline and V), manual gearboxes, differentials, hydraulic disc brakes, jet engines, wind turbines and steam turbines.
+
+Electrical topics covered so far: electric motors and generators, transformers and the power grid, home circuits and breakers, lithium-ion cells and packs, desktop computer parts and a simplified look inside a chip. Currents are calculated from the wiring, and home wiring videos explain how it works without giving steps for working on it.
+
+Civil topics covered so far: suspension bridges and trusses, timber and concrete block houses, tall buildings in earthquakes, gravity, arch and embankment dams, and tunnel boring machines. Forces, water pressure, sway and soil volume are calculated; anything not sourced is marked illustrative, and none of it assesses a real structure.
+
+Geology topics covered so far: rock layers, faults and plate boundaries, earthquakes and their waves, volcanoes, tsunamis (side view and computed arrival times on the map), rivers, waterfalls, caves and sinkholes. Blocks are side profiles carried straight back; rock figures come from the fact sheet, exaggerated drawing is labelled, and none of it forecasts an event.
 
 ## Requirements
 
@@ -575,6 +583,8 @@ The agents run most of these; you can too.
 | `npm run style-toc -- videos/<channel>/<slug>` | Adds or refreshes the linked table of contents at the top of the video's `style-bible.md`. `/make-video` and `/visual-audit` run it for you; run it yourself after renaming sections by hand |
 | `npm run cut-heads -- videos/<channel>/<slug> [--force] [--no-outline]` | Opt-in CPU-only prep step for `PhotoHeads: on` videos: segments each verified real-person photo in `refs/` to a tightly cropped transparent RGBA PNG of the face + hair silhouette in `heads/<id>.png` (`heads/manifest.json`) using local ONNX `Xenova/face-parsing` + `sharp`. Pre-photography / `none` entries stay illustrated 2D heads. Reaction photos become `heads/<id>_<variant>.png`; one that can't be cropped, or whose main photo is unusable, is skipped without failing |
 | `npm run check-scenes -- videos/<channel>/<slug>/script.json [--sheet] [--frames 0.15,0.85] [--out <dir>]` | Audits every scene. `--sheet` also makes the review contact sheet (`render/review/sheet.png`); `--frames` picks which moments to still, `--out` where to save them |
+| `npm run model-preview -- <video folder \| ready-made name> [--model <name>] [--out <dir>]` | Contact sheet of a model before it has any scenes: four sides, part names, cut open, taken apart; lists what validation would reject |
+| `npm run model-catalogue` | For code changes: rewrites `docs/MODEL_CATALOG.md` after adding a part, connection or ready-made model |
 | `npm run setup-render` | One-time render setup: whisper.cpp, its model, Remotion's browser, sound effects |
 | `npm run video -- videos/<channel>/<slug>/script.json` | Renders the MP4, thumbnail and upload text |
 | `npm run video -- --preview …` | Opens the video in Remotion Studio to scrub through instead of rendering |

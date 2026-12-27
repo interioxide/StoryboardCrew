@@ -7,6 +7,7 @@ import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { BokehPass } from "three/examples/jsm/postprocessing/BokehPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { seedGtaoNoise } from "./seedGtaoNoise";
 import type { DofParams } from "../lib/postfx";
 
 /**
@@ -34,6 +35,7 @@ export const PostFx: React.FC<{
         Math.max(1, Math.round(size.width / 2)),
         Math.max(1, Math.round(size.height / 2)),
       );
+      seedGtaoNoise(gtao);
       gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1.0, scale: 1.0, samples: 8 });
       gtao.output = GTAOPass.OUTPUT.Default;
       gtao.blendIntensity = aoIntensity;

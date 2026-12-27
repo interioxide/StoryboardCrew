@@ -1,0 +1,1069 @@
+{
+  "summary": "A concrete hollow-block house in layers: footing, floor, block wall, insulation, render, lining, roof, water pipes and a home circuit.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "floor",
+        "kind": "slab",
+        "size": {
+          "length": "length",
+          "thickness": "slab",
+          "width": "depth"
+        },
+        "material": "concrete",
+        "restsOn": [
+          "footing"
+        ],
+        "fixed": true
+      },
+      {
+        "id": "footing",
+        "kind": "foundation",
+        "size": {
+          "length": "length",
+          "height": "footing",
+          "width": "depth"
+        }
+      },
+      {
+        "id": "frame",
+        "kind": "house-wall",
+        "size": {
+          "length": "length",
+          "height": "height",
+          "thickness": "core",
+          "doorWidth": "doorWidth",
+          "doorHeight": "doorHeight",
+          "windowWidth": "windowWidth",
+          "windowHeight": "windowHeight",
+          "sill": "sill",
+          "module": "block"
+        },
+        "options": {
+          "build": "blocks"
+        },
+        "material": "concrete",
+        "restsOn": [
+          "floor"
+        ]
+      },
+      {
+        "id": "lining",
+        "kind": "house-wall",
+        "size": {
+          "length": "length",
+          "height": "height",
+          "thickness": "sheet",
+          "doorWidth": "doorWidth",
+          "doorHeight": "doorHeight",
+          "windowWidth": "windowWidth",
+          "windowHeight": "windowHeight",
+          "sill": "sill",
+          "module": "stud"
+        },
+        "options": {
+          "build": "solid"
+        },
+        "material": "plaster",
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "insulation",
+        "kind": "house-wall",
+        "size": {
+          "length": "length",
+          "height": "height",
+          "thickness": "sheet",
+          "doorWidth": "doorWidth",
+          "doorHeight": "doorHeight",
+          "windowWidth": "windowWidth",
+          "windowHeight": "windowHeight",
+          "sill": "sill",
+          "module": "stud"
+        },
+        "options": {
+          "build": "solid"
+        },
+        "material": "mineral-wool",
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "cladding",
+        "kind": "house-wall",
+        "size": {
+          "length": "length",
+          "height": "height",
+          "thickness": "sheet",
+          "doorWidth": "doorWidth",
+          "doorHeight": "doorHeight",
+          "windowWidth": "windowWidth",
+          "windowHeight": "windowHeight",
+          "sill": "sill",
+          "module": "stud"
+        },
+        "options": {
+          "build": "solid"
+        },
+        "material": "plaster",
+        "restsOn": [
+          "insulation"
+        ]
+      },
+      {
+        "id": "back",
+        "kind": "block",
+        "size": {
+          "length": "backLength",
+          "height": "height",
+          "width": "core"
+        },
+        "material": "concrete",
+        "restsOn": [
+          "floor"
+        ]
+      },
+      {
+        "id": "left",
+        "kind": "block",
+        "size": {
+          "length": "core",
+          "height": "height",
+          "width": "depth"
+        },
+        "material": "concrete",
+        "restsOn": [
+          "floor"
+        ]
+      },
+      {
+        "id": "right",
+        "kind": "block",
+        "size": {
+          "length": "core",
+          "height": "height",
+          "width": "depth"
+        },
+        "material": "concrete",
+        "restsOn": [
+          "floor"
+        ]
+      },
+      {
+        "id": "roof",
+        "kind": "gable-roof",
+        "size": {
+          "length": "eaves",
+          "width": "roofSpan",
+          "rise": "rise",
+          "thickness": "roofThick"
+        },
+        "material": "brick",
+        "restsOn": [
+          "frame",
+          "back",
+          "left",
+          "right"
+        ]
+      },
+      {
+        "id": "mains",
+        "kind": "joint",
+        "size": {
+          "size": "node"
+        },
+        "restsOn": [
+          "floor"
+        ]
+      },
+      {
+        "id": "elbow",
+        "kind": "joint",
+        "size": {
+          "size": "node"
+        },
+        "restsOn": [
+          "floor"
+        ]
+      },
+      {
+        "id": "tap",
+        "kind": "joint",
+        "size": {
+          "size": "node"
+        },
+        "restsOn": [
+          "floor"
+        ]
+      },
+      {
+        "id": "riser",
+        "kind": "water-pipe",
+        "size": {
+          "diameter": "pipeDiameter",
+          "wall": "pipeWall"
+        },
+        "ends": [
+          "mains.centre",
+          "elbow.centre"
+        ],
+        "material": "copper",
+        "restsOn": [
+          "mains",
+          "elbow"
+        ]
+      },
+      {
+        "id": "branch",
+        "kind": "water-pipe",
+        "size": {
+          "diameter": "pipeDiameter",
+          "wall": "pipeWall"
+        },
+        "ends": [
+          "elbow.centre",
+          "tap.centre"
+        ],
+        "material": "copper",
+        "restsOn": [
+          "elbow",
+          "tap"
+        ]
+      },
+      {
+        "id": "panel",
+        "kind": "supply",
+        "size": {
+          "width": "panel"
+        },
+        "values": {
+          "voltage": "mainsVoltage",
+          "frequency": "mainsFrequency"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "breaker",
+        "kind": "breaker",
+        "size": {
+          "width": "device"
+        },
+        "values": {
+          "rating": "rating",
+          "instant": "instant",
+          "trip": "tripSeconds"
+        },
+        "options": {
+          "blade": "lever"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "lever",
+        "kind": "blade",
+        "size": {
+          "width": "device"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "switch",
+        "kind": "switch",
+        "size": {
+          "width": "device"
+        },
+        "options": {
+          "blade": "rocker"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "rocker",
+        "kind": "blade",
+        "size": {
+          "width": "device"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "lamp",
+        "kind": "lamp",
+        "size": {
+          "width": "load"
+        },
+        "values": {
+          "power": "lampPower",
+          "voltage": "mainsVoltage"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "kettle",
+        "kind": "appliance",
+        "size": {
+          "width": "load"
+        },
+        "values": {
+          "power": "kettlePower",
+          "voltage": "mainsVoltage"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "fault",
+        "kind": "fault",
+        "size": {
+          "width": "device"
+        },
+        "values": {
+          "resistance": "faultOhms"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "feed",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "panel.live",
+          "breaker.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "toSwitch",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "breaker.b",
+          "switch.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "toLamp",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "switch.b",
+          "lamp.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "lampReturn",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "lamp.b",
+          "panel.neutral"
+        ],
+        "options": {
+          "role": "neutral",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "toKettle",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "breaker.b",
+          "kettle.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "kettleReturn",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "kettle.b",
+          "panel.neutral"
+        ],
+        "options": {
+          "role": "neutral",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "faultIn",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "kettle.a",
+          "fault.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "faultOut",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "fault.b",
+          "kettle.b"
+        ],
+        "options": {
+          "role": "neutral",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      },
+      {
+        "id": "earth",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "panel.earth",
+          "kettle.case"
+        ],
+        "options": {
+          "role": "earth",
+          "insulation": "region"
+        },
+        "restsOn": [
+          "frame"
+        ]
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "floor.base",
+        "to": "footing.top"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "frame.middle",
+        "rise": "stand",
+        "forward": "coreOut"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "lining.middle",
+        "rise": "stand",
+        "forward": "liningOut"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "insulation.middle",
+        "rise": "stand",
+        "forward": "sheathOut"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "cladding.middle",
+        "rise": "stand",
+        "forward": "cladOut"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "back.middle",
+        "rise": "stand",
+        "forward": "backOut"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "left.middle",
+        "rise": "stand",
+        "offset": {
+          "ref": "sideOut",
+          "times": -1
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "right.middle",
+        "rise": "stand",
+        "offset": "sideOut"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "roof.middle",
+        "rise": "roofUp",
+        "forward": {
+          "ref": "sill",
+          "times": 0.0001
+        }
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "mains.centre",
+        "rise": "pipeLow",
+        "forward": "pipeIn",
+        "offset": "pipeX"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "elbow.centre",
+        "rise": "pipeHigh",
+        "forward": "pipeIn",
+        "offset": "pipeX"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "tap.centre",
+        "rise": "pipeHigh",
+        "forward": "pipeIn",
+        "offset": "tapX"
+      },
+      {
+        "kind": "fixed",
+        "from": "floor.middle",
+        "to": "panel.middle",
+        "offset": "panelX",
+        "rise": "panelY",
+        "forward": "wireOut"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "breaker.middle",
+        "offset": "o1",
+        "rise": "high"
+      },
+      {
+        "kind": "fixed",
+        "from": "breaker.hinge",
+        "to": "lever.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "switch.middle",
+        "offset": "o2",
+        "rise": "high"
+      },
+      {
+        "kind": "fixed",
+        "from": "switch.hinge",
+        "to": "rocker.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "lamp.middle",
+        "offset": "o3",
+        "rise": "high"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "kettle.middle",
+        "offset": "o2",
+        "rise": "low"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "fault.middle",
+        "offset": "o4",
+        "rise": "low"
+      }
+    ],
+    "states": [
+      {
+        "id": "on",
+        "set": {
+          "switch.open": false
+        }
+      },
+      {
+        "id": "off",
+        "set": {
+          "switch.open": true
+        }
+      },
+      {
+        "id": "fault",
+        "set": {
+          "fault.active": true
+        }
+      },
+      {
+        "id": "reset",
+        "set": {
+          "fault.active": false,
+          "breaker.reset": true
+        }
+      }
+    ]
+  },
+  "example": {
+    "version": 1,
+    "name": "Block house",
+    "values": {
+      "length": {
+        "value": 8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "House length"
+      },
+      "depth": {
+        "value": 6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "House depth"
+      },
+      "height": {
+        "value": 2.8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wall height"
+      },
+      "slab": {
+        "value": 0.25,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Floor slab"
+      },
+      "footing": {
+        "value": 0.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Footing"
+      },
+      "footingWidth": {
+        "value": 0.7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Footing width"
+      },
+      "rise": {
+        "value": 1.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Roof rise"
+      },
+      "roofThick": {
+        "value": 0.18,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Roof"
+      },
+      "eaves": {
+        "value": 8.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Roof length"
+      },
+      "roofSpan": {
+        "value": 6.8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Roof span"
+      },
+      "core": {
+        "value": 0.14,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wall core"
+      },
+      "sheet": {
+        "value": 0.05,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wall layer"
+      },
+      "doorWidth": {
+        "value": 1,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Door"
+      },
+      "doorHeight": {
+        "value": 2.1,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Door height"
+      },
+      "windowWidth": {
+        "value": 2,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Window"
+      },
+      "windowHeight": {
+        "value": 1.2,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Window height"
+      },
+      "sill": {
+        "value": 0.9,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Window sill"
+      },
+      "stud": {
+        "value": 0.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Stud spacing"
+      },
+      "block": {
+        "value": 0.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Block length"
+      },
+      "coreOut": {
+        "value": 2.9,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wall position"
+      },
+      "backOut": {
+        "value": -2.93,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Back wall position"
+      },
+      "sideOut": {
+        "value": 3.93,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Side wall position"
+      },
+      "sheathOut": {
+        "value": 2.995,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Sheathing position"
+      },
+      "cladOut": {
+        "value": 3.045,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Cladding position"
+      },
+      "liningOut": {
+        "value": 2.805,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Lining position"
+      },
+      "insOut": {
+        "value": 2.9,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Insulation position"
+      },
+      "half": {
+        "value": 1.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Half wall"
+      },
+      "backLength": {
+        "value": 7.7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Back wall length"
+      },
+      "slabHalf": {
+        "value": 0.125,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Half slab"
+      },
+      "roofUp": {
+        "value": 3.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Roof height"
+      },
+      "footDown": {
+        "value": -0.375,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Footing position"
+      },
+      "pipeDiameter": {
+        "value": 0.06,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe as drawn"
+      },
+      "pipeWall": {
+        "value": 0.008,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe wall"
+      },
+      "node": {
+        "value": 0.09,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Fitting"
+      },
+      "pipeX": {
+        "value": 3.3,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe position"
+      },
+      "pipeIn": {
+        "value": 2.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe depth"
+      },
+      "pipeHigh": {
+        "value": 2.2,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe height"
+      },
+      "pipeLow": {
+        "value": 0.35,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pipe foot"
+      },
+      "tapX": {
+        "value": 2.2,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Tap position"
+      },
+      "panel": {
+        "value": 0.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Panel width"
+      },
+      "device": {
+        "value": 0.35,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Device width"
+      },
+      "load": {
+        "value": 0.45,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Load width"
+      },
+      "wire": {
+        "value": 0.07,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wire"
+      },
+      "mainsVoltage": {
+        "value": 230,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Mains voltage"
+      },
+      "mainsFrequency": {
+        "value": 50,
+        "unit": "Hz",
+        "basis": "illustrative",
+        "label": "Mains frequency"
+      },
+      "rating": {
+        "value": 16,
+        "unit": "A",
+        "basis": "illustrative",
+        "label": "Breaker rating"
+      },
+      "instant": {
+        "value": 5,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Instant trip multiple"
+      },
+      "tripSeconds": {
+        "value": 10,
+        "unit": "s",
+        "basis": "illustrative",
+        "label": "Trip time at double"
+      },
+      "lampPower": {
+        "value": 60,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Lamp"
+      },
+      "kettlePower": {
+        "value": 2000,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Kettle"
+      },
+      "faultOhms": {
+        "value": 0.5,
+        "unit": "ohm",
+        "basis": "illustrative",
+        "label": "Fault resistance"
+      },
+      "o1": {
+        "value": 0.7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Spacing 1"
+      },
+      "o2": {
+        "value": 1.7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Spacing 2"
+      },
+      "o3": {
+        "value": 2.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Spacing 3"
+      },
+      "o4": {
+        "value": 2.2,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Spacing 4"
+      },
+      "high": {
+        "value": 0.6,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Upper row"
+      },
+      "low": {
+        "value": -0.55,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Lower row"
+      },
+      "level": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Same level"
+      },
+      "panelX": {
+        "value": -1.2,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Panel position"
+      },
+      "panelY": {
+        "value": 1.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Panel height"
+      },
+      "wireOut": {
+        "value": 2.65,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wiring position"
+      },
+      "stand": {
+        "value": 1.525,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Wall centre height"
+      }
+    },
+    "wiring": {
+      "region": "Example region",
+      "live": "brown",
+      "neutral": "blue",
+      "earth": "green-yellow",
+      "source": "https://example.org/wiring"
+    }
+  }
+}

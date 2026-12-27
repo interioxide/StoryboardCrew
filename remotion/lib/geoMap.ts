@@ -11,6 +11,8 @@ export type PlannedGeoMapTiming = {
   factions: (number | null)[];
   regions?: (number | null)[];
   territories: (number | null)[];
+  /** Tsunami arrival lines, worked out before rendering, spreading from `frame`. */
+  arrivals?: { frame: number; source?: [number, number]; rings: { hours: number; lines: [number, number][][] }[] };
 };
 
 export type NormalizedGeoRoute = {

@@ -1,0 +1,438 @@
+{
+  "summary": "A breaker feeding a switched lamp and an earthed kettle; state `fault` trips it. The sheet needs a sourced `wiring` block for wire colours.",
+  "optional": [
+    "fault",
+    "faultIn",
+    "faultOut",
+    "rocker",
+    "lever"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "panel",
+        "kind": "supply",
+        "size": {
+          "width": "panel"
+        },
+        "values": {
+          "voltage": "mainsVoltage",
+          "frequency": "mainsFrequency"
+        },
+        "fixed": true
+      },
+      {
+        "id": "breaker",
+        "kind": "breaker",
+        "size": {
+          "width": "device"
+        },
+        "values": {
+          "rating": "rating",
+          "instant": "instant",
+          "trip": "tripSeconds"
+        },
+        "options": {
+          "blade": "lever"
+        }
+      },
+      {
+        "id": "lever",
+        "kind": "blade",
+        "size": {
+          "width": "device"
+        }
+      },
+      {
+        "id": "switch",
+        "kind": "switch",
+        "size": {
+          "width": "device"
+        },
+        "options": {
+          "blade": "rocker"
+        }
+      },
+      {
+        "id": "rocker",
+        "kind": "blade",
+        "size": {
+          "width": "device"
+        }
+      },
+      {
+        "id": "lamp",
+        "kind": "lamp",
+        "size": {
+          "width": "load"
+        },
+        "values": {
+          "power": "lampPower",
+          "voltage": "mainsVoltage"
+        }
+      },
+      {
+        "id": "kettle",
+        "kind": "appliance",
+        "size": {
+          "width": "load"
+        },
+        "values": {
+          "power": "kettlePower",
+          "voltage": "mainsVoltage"
+        }
+      },
+      {
+        "id": "fault",
+        "kind": "fault",
+        "size": {
+          "width": "device"
+        },
+        "values": {
+          "resistance": "faultOhms"
+        }
+      },
+      {
+        "id": "feed",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "panel.live",
+          "breaker.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        }
+      },
+      {
+        "id": "toSwitch",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "breaker.b",
+          "switch.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        }
+      },
+      {
+        "id": "toLamp",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "switch.b",
+          "lamp.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        }
+      },
+      {
+        "id": "lampReturn",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "lamp.b",
+          "panel.neutral"
+        ],
+        "options": {
+          "role": "neutral",
+          "insulation": "region"
+        }
+      },
+      {
+        "id": "toKettle",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "breaker.b",
+          "kettle.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        }
+      },
+      {
+        "id": "kettleReturn",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "kettle.b",
+          "panel.neutral"
+        ],
+        "options": {
+          "role": "neutral",
+          "insulation": "region"
+        }
+      },
+      {
+        "id": "faultIn",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "kettle.a",
+          "fault.a"
+        ],
+        "options": {
+          "role": "live",
+          "insulation": "region"
+        }
+      },
+      {
+        "id": "faultOut",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "fault.b",
+          "kettle.b"
+        ],
+        "options": {
+          "role": "neutral",
+          "insulation": "region"
+        }
+      },
+      {
+        "id": "earth",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "panel.earth",
+          "kettle.case"
+        ],
+        "options": {
+          "role": "earth",
+          "insulation": "region"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "breaker.middle",
+        "offset": "o1",
+        "rise": "high"
+      },
+      {
+        "kind": "fixed",
+        "from": "breaker.hinge",
+        "to": "lever.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "switch.middle",
+        "offset": "o2",
+        "rise": "high"
+      },
+      {
+        "kind": "fixed",
+        "from": "switch.hinge",
+        "to": "rocker.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "lamp.middle",
+        "offset": "o3",
+        "rise": "high"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "kettle.middle",
+        "offset": "o2",
+        "rise": "low"
+      },
+      {
+        "kind": "fixed",
+        "from": "panel.middle",
+        "to": "fault.middle",
+        "offset": "o4",
+        "rise": "low"
+      }
+    ],
+    "states": [
+      {
+        "id": "on",
+        "set": {
+          "switch.open": false
+        }
+      },
+      {
+        "id": "off",
+        "set": {
+          "switch.open": true
+        }
+      },
+      {
+        "id": "fault",
+        "set": {
+          "fault.active": true
+        }
+      },
+      {
+        "id": "reset",
+        "set": {
+          "fault.active": false,
+          "breaker.reset": true
+        }
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Home circuit",
+    "wiring": {
+      "region": "Example region",
+      "live": "brown",
+      "neutral": "blue",
+      "earth": "green-yellow",
+      "source": "https://example.org/wiring"
+    },
+    "values": {
+      "panel": {
+        "value": 90,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Panel width"
+      },
+      "device": {
+        "value": 60,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Device width"
+      },
+      "load": {
+        "value": 90,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Load width"
+      },
+      "wire": {
+        "value": 7,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Wire"
+      },
+      "mainsVoltage": {
+        "value": 230,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Mains voltage"
+      },
+      "mainsFrequency": {
+        "value": 50,
+        "unit": "Hz",
+        "basis": "illustrative",
+        "label": "Mains frequency"
+      },
+      "rating": {
+        "value": 16,
+        "unit": "A",
+        "basis": "illustrative",
+        "label": "Breaker rating"
+      },
+      "instant": {
+        "value": 5,
+        "unit": "ratio",
+        "basis": "illustrative",
+        "label": "Instant trip multiple"
+      },
+      "tripSeconds": {
+        "value": 10,
+        "unit": "s",
+        "basis": "illustrative",
+        "label": "Trip time at double"
+      },
+      "lampPower": {
+        "value": 60,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Lamp"
+      },
+      "kettlePower": {
+        "value": 2000,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Kettle"
+      },
+      "faultOhms": {
+        "value": 0.5,
+        "unit": "ohm",
+        "basis": "illustrative",
+        "label": "Fault resistance"
+      },
+      "o1": {
+        "value": 130,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Spacing 1"
+      },
+      "o2": {
+        "value": 260,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Spacing 2"
+      },
+      "o3": {
+        "value": 390,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Spacing 3"
+      },
+      "o4": {
+        "value": 330,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Spacing 4"
+      },
+      "high": {
+        "value": 130,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Upper row"
+      },
+      "low": {
+        "value": -90,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Lower row"
+      },
+      "level": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Level"
+      }
+    }
+  }
+}

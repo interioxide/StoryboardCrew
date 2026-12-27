@@ -1,0 +1,221 @@
+{
+ "version": 1,
+ "slug": "mech-brakes",
+ "topic": "Disc brake",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Your foot pushes a small piston, and the fluid carries that push to the wheel.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 15,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Your foot pushes a small piston, and the fluid carries that push to the wheel.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Disc brake"
+   },
+   "onScreenText": [
+    "Disc brake"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "brake",
+     "azimuth": 28,
+     "seeThrough": {
+      "parts": [
+       "caliper",
+       "booster",
+       "cylinder"
+      ],
+      "atPct": 0
+     },
+     "exaggerate": {
+      "of": "movement",
+      "times": 10
+     },
+     "states": [
+      {
+       "state": "released",
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "pedal",
+       "text": "Pedal",
+       "atPct": 0.1
+      },
+      {
+       "part": "master",
+       "text": "Small piston",
+       "atPct": 0.1
+      },
+      {
+       "part": "line",
+       "text": "Brake fluid",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Press the pedal, the pads clamp the disc, and the wheel slows.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Braking"
+   },
+   "onScreenText": [
+    "Braking"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "brake",
+     "azimuth": 28,
+     "seeThrough": {
+      "parts": [
+       "caliper",
+       "booster",
+       "cylinder"
+      ],
+      "atPct": 0
+     },
+     "exaggerate": {
+      "of": "movement",
+      "times": 10
+     },
+     "states": [
+      {
+       "state": "released",
+       "atPct": 0
+      },
+      {
+       "state": "pressed",
+       "atPct": 0.3
+      }
+     ],
+     "labels": [
+      {
+       "part": "piston",
+       "text": "Big piston",
+       "atPct": 0.1
+      },
+      {
+       "part": "outerPad",
+       "text": "Pad",
+       "atPct": 0.1
+      },
+      {
+       "part": "disc",
+       "text": "Disc",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "With air in the line, the pedal travels further before the pads bite.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Air in the line"
+   },
+   "onScreenText": [
+    "Air in the line"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "brake",
+     "azimuth": 28,
+     "seeThrough": {
+      "parts": [
+       "caliper",
+       "booster",
+       "cylinder"
+      ],
+      "atPct": 0
+     },
+     "exaggerate": {
+      "of": "movement",
+      "times": 10
+     },
+     "states": [
+      {
+       "state": "released",
+       "atPct": 0
+      },
+      {
+       "state": "air",
+       "atPct": 0.25
+      }
+     ],
+     "labels": [
+      {
+       "part": "line",
+       "text": "Air bubbles",
+       "atPct": 0.3
+      },
+      {
+       "part": "pedal",
+       "text": "Longer travel",
+       "atPct": 0.3
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

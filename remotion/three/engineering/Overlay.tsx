@@ -5,6 +5,8 @@
 import React from "react";
 import type { StyleBible } from "../../../src/config/styleBibleTypes";
 import { layoutLabels, type Box } from "../../lib/engineering/labelLayout";
+import type { Rock } from "../../lib/model/terrain";
+import { patternPoints } from "./TerrainMarks";
 
 export type Zones = { top: number; bottom: number; left: number; right: number };
 export type Pixel = [number, number];
@@ -24,6 +26,7 @@ export const Overlay: React.FC<{
   zones: Zones;
   notes: string[];
   legend?: Legend | undefined;
+  rocks?: { rock: Rock; name: string }[] | undefined;
   tags: Tag[];
   strokes: Stroke[];
   /** Drawn lines that label boxes must not cover. */
@@ -34,7 +37,7 @@ export const Overlay: React.FC<{
   now: number;
   /** Scene fraction a label takes to fade in. */
   fade: number;
-}> = ({ width, height, look, zones, notes, legend, tags, strokes, avoid, machine, now, fade }) => {
+}> = ({ width, height, look, zones, notes, legend, rocks = [], tags, strokes, avoid, machine, now, fade }) => {
   const portrait = height > width;
   const size = Math.round(height * (portrait ? 0.019 : 0.03));
   const row = Math.round(size * 1.7);
@@ -44,13 +47,17 @@ export const Overlay: React.FC<{
   const legendBox: Box | undefined = legend && {
     x: zones.left, y: zones.top + notes.length * (row + 8), w: Math.round(width * (portrait ? 0.42 : 0.22)), h: row * 2,
   };
+  // The rock key sits along the bottom, two to a row, so it holds still while notes come and go above.
+  const keyWidth = Math.max(0, ...rocks.map(r => textWidth(r.name))) + row * 1.6;
+  const keyTop = zones.bottom - Math.ceil(rocks.length / 2) * (row + 8);
+  const keyBoxes = rocks.map((_, i): Box => ({ x: zones.left + (i % 2) * (keyWidth + 8), y: keyTop + Math.floor(i / 2) * (row + 8), w: keyWidth, h: row }));
   // The channel watermark sits top right.
   const watermark: Box = { x: width * 0.66, y: 0, w: width * 0.34, h: zones.top + height * (portrait ? 0.045 : 0.09) };
   const area: Box = { x: zones.left, y: zones.top, w: width - zones.left - zones.right, h: zones.bottom - zones.top };
   const boxes = layoutLabels(
     tags.map(t => ({ anchor: t.rest, w: textWidth(t.text), h: row, from: t.from, to: t.to })),
     area,
-    [...noteBoxes, ...(legendBox ? [legendBox] : []), watermark, ...avoid],
+    [...noteBoxes, ...keyBoxes, ...(legendBox ? [legendBox] : []), watermark, ...avoid],
     machine,
   );
   const shown = tags.map((t, i) => ({ ...t, box: boxes[i]!, alpha: now < t.from || now >= t.to ? 0 : Math.min(1, (now - t.from) / fade) }));
@@ -111,6 +118,30 @@ export const Overlay: React.FC<{
         })}
       </svg>
       {notes.map((n, i) => pill(noteBoxes[i]!, n, `note-${i}`))}
+      {rocks.map((r, i) => {
+        const box = keyBoxes[i]!;
+        const [w, h] = [row * 1.4, row - 4];
+        // The pattern is drawn with y up on the block; a picture has y down.
+        const lines = patternPoints([[0, 0], [w, 0], [w, h], [0, h]], r.rock, h / 2);
+        return (
+          <div
+            key={r.rock}
+            style={{
+              position: "absolute", left: box.x, top: box.y, width: box.w, height: box.h, boxSizing: "border-box",
+              display: "flex", alignItems: "center", gap: size * 0.4, whiteSpace: "nowrap", overflow: "hidden",
+              font: `600 ${size}px ${FONT}`, color: look.label_ink, background: look.label_fill,
+              border: `2px solid ${look.label_ink}`, borderRadius: row * 0.3,
+            }}
+          >
+            <svg width={w} height={h} style={{ background: look[`rock_${r.rock}`], flexShrink: 0 }}>
+              {lines.map((a, k) => k % 2 === 0 && (
+                <line key={k} x1={a[0]} y1={h - a[1]} x2={lines[k + 1]![0]} y2={h - lines[k + 1]![1]} stroke={look.rock_pattern} strokeWidth={2} />
+              ))}
+            </svg>
+            {r.name}
+          </div>
+        );
+      })}
       {legend && legendBox && (
         <div style={{ position: "absolute", left: legendBox.x, top: legendBox.y, width: legendBox.w }}>
           <div style={{ height: row * 0.6, border: `2px solid ${look.label_ink}`, background: `linear-gradient(to right, ${legend.stops.join(",")})` }} />

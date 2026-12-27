@@ -130,7 +130,7 @@ If `brief.md` has `PhotoHeads: on`, immediately run `npm run -s cut-heads -- vid
 - **`skipped variant` lines:** go on; the main photo is used instead.
 - **Still failing:** report which characters will fall back to illustrated 2D heads, and go on.
 
-**Engineering videos** (how a four-stroke engine works, the only ready-built machine): the researcher also writes `machine-sheet.json` and reports gaps. Ask the owner about every gap before going to the script. The later roles switch to their engineering rules on their own when that file exists. For any other machine, say there is no model for it yet and make an ordinary video.
+**Engineering videos** (how a machine or structure works): the researcher also writes `machine-sheet.json` and reports gaps. Ask the owner about every gap before going to the script. The four-stroke engine is built in; other subjects are models assembled from `docs/MODEL_CATALOG.md`. The later roles switch to their engineering rules on their own. If the catalogue lacks a part the subject needs, tell the owner which one and ask whether to make an ordinary video instead.
 
 ## 2. Script & Independent Script Audit
 - **2a. Script:** Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.

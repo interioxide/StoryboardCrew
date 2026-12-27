@@ -1,0 +1,201 @@
+{
+  "summary": "One n-type transistor switching a tiny load; states `on` and `off` work its gate.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "transistor",
+        "kind": "transistor",
+        "size": {
+          "width": "size"
+        },
+        "values": {
+          "gate": "gateLength"
+        },
+        "options": {
+          "type": "n"
+        },
+        "fixed": true
+      },
+      {
+        "id": "gate",
+        "kind": "gate-electrode",
+        "size": {
+          "width": "size"
+        }
+      },
+      {
+        "id": "source",
+        "kind": "supply",
+        "size": {
+          "width": "lamp"
+        },
+        "values": {
+          "voltage": "volts",
+          "frequency": "steady"
+        }
+      },
+      {
+        "id": "lamp",
+        "kind": "lamp",
+        "size": {
+          "width": "lamp"
+        },
+        "values": {
+          "power": "loadPower",
+          "voltage": "volts"
+        }
+      },
+      {
+        "id": "in",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "source.live",
+          "transistor.a"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "out",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "transistor.b",
+          "lamp.a"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "back",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "lamp.b",
+          "source.neutral"
+        ],
+        "options": {
+          "role": "live"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "transistor.middle",
+        "to": "gate.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "transistor.middle",
+        "to": "source.middle",
+        "offset": "back",
+        "rise": "above"
+      },
+      {
+        "kind": "fixed",
+        "from": "transistor.middle",
+        "to": "lamp.middle",
+        "offset": "forward",
+        "rise": "above"
+      }
+    ],
+    "states": [
+      {
+        "id": "on",
+        "set": {
+          "transistor.gate": "on"
+        }
+      },
+      {
+        "id": "off",
+        "set": {
+          "transistor.gate": "off"
+        }
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Transistor",
+    "values": {
+      "size": {
+        "value": 200,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Drawn width"
+      },
+      "gateLength": {
+        "value": 20,
+        "unit": "nm",
+        "basis": "illustrative",
+        "label": "Gate length"
+      },
+      "volts": {
+        "value": 1,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Supply"
+      },
+      "loadPower": {
+        "value": 0.006,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Load"
+      },
+      "steady": {
+        "value": 0,
+        "unit": "Hz",
+        "basis": "illustrative",
+        "label": "Steady"
+      },
+      "wire": {
+        "value": 5,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Wire"
+      },
+      "lamp": {
+        "value": 70,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Lamp width"
+      },
+      "above": {
+        "value": 160,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Lamp height"
+      },
+      "level": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Level"
+      },
+      "back": {
+        "value": -90,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Left"
+      },
+      "forward": {
+        "value": 90,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Right"
+      }
+    }
+  }
+}

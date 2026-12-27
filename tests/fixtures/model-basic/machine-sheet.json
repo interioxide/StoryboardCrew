@@ -1,0 +1,140 @@
+{
+ "version": 1,
+ "name": "Demonstration assembly",
+ "values": {
+  "baseLength": {
+   "value": 520,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Base length"
+  },
+  "baseHeight": {
+   "value": 30,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Base height"
+  },
+  "baseWidth": {
+   "value": 240,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Base width"
+  },
+  "caseDiameter": {
+   "value": 180,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Housing diameter"
+  },
+  "caseLength": {
+   "value": 200,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Housing length"
+  },
+  "caseWall": {
+   "value": 18,
+   "unit": "mm",
+   "basis": "typical",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Wall",
+   "note": "Common cast wall, not a particular product"
+  },
+  "shaftDiameter": {
+   "value": 34,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Shaft diameter"
+  },
+  "shaftLength": {
+   "value": 380,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Shaft length"
+  },
+  "wheelDiameter": {
+   "value": 170,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Flywheel diameter"
+  },
+  "wheelWidth": {
+   "value": 36,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Flywheel width"
+  },
+  "pipeDiameter": {
+   "value": 44,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Pipe diameter"
+  },
+  "pipeWall": {
+   "value": 5,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Pipe wall"
+  },
+  "tankSide": {
+   "value": 130,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Tank side"
+  },
+  "tankHeight": {
+   "value": 240,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Tank height"
+  },
+  "tankGap": {
+   "value": 190,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Tank spacing"
+  },
+  "boltDiameter": {
+   "value": 18,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Bolt"
+  },
+  "boltLength": {
+   "value": 44,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Bolt length"
+  },
+  "boltPitch": {
+   "value": 140,
+   "unit": "mm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Bolt spacing"
+  },
+  "speed": {
+   "value": 1450,
+   "unit": "rpm",
+   "basis": "sourced",
+   "source": "https://en.wikipedia.org/wiki/Flywheel",
+   "label": "Shaft speed"
+  }
+ }
+}

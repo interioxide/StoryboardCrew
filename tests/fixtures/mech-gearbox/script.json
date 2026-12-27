@@ -1,0 +1,208 @@
+{
+ "version": 1,
+ "slug": "mech-gearbox",
+ "topic": "Gearbox",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Inside a gearbox, two shafts and four pairs of gears.",
+  "measuredSeconds": 2.8
+ },
+ "narrationSeconds": 20,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Inside a gearbox, two shafts and four pairs of gears.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Gearbox"
+   },
+   "onScreenText": [
+    "Gearbox"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "gearbox",
+     "labels": [
+      {
+       "part": "disc",
+       "text": "Clutch",
+       "atPct": 0.1
+      },
+      {
+       "part": "counter",
+       "text": "Countershaft",
+       "atPct": 0.1
+      },
+      {
+       "part": "main",
+       "text": "Output shaft",
+       "atPct": 0.1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "In first gear, a small gear drives a big one, so the output turns slowly.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "First gear"
+   },
+   "onScreenText": [
+    "First gear"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "gearbox",
+     "loadPath": "main",
+     "states": [
+      {
+       "state": "gear1",
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "first",
+       "text": "1st gear",
+       "value": "ratio1",
+       "atPct": 0.3
+      },
+      {
+       "part": "sleeve12",
+       "text": "Sliding collar",
+       "atPct": 0.3
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Change to second, and the collar slides across to the next pair.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Second gear"
+   },
+   "onScreenText": [
+    "Second gear"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "gearbox",
+     "loadPath": "main",
+     "states": [
+      {
+       "state": "gear1",
+       "atPct": 0
+      },
+      {
+       "state": "gear2",
+       "atPct": 0.35
+      }
+     ],
+     "labels": [
+      {
+       "part": "second",
+       "text": "2nd gear",
+       "value": "ratio2",
+       "atPct": 0.5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "s4",
+   "role": "body",
+   "narration": "In fourth, the input locks straight to the output.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Fourth gear"
+   },
+   "onScreenText": [
+    "Fourth gear"
+   ],
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "gearbox",
+     "loadPath": "main",
+     "states": [
+      {
+       "state": "gear4",
+       "atPct": 0
+      }
+     ],
+     "labels": [
+      {
+       "part": "input",
+       "text": "4th gear",
+       "value": "ratio4",
+       "atPct": 0.3
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

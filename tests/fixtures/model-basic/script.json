@@ -1,0 +1,201 @@
+{
+ "version": 1,
+ "slug": "model-basic",
+ "topic": "A demonstration machine model",
+ "format": "short-9x16",
+ "targetDurationSeconds": 60,
+ "presentation": "cinematic",
+ "voice": "am_fenrir",
+ "hook": {
+  "text": "Every machine is just parts, joined together.",
+  "measuredSeconds": 2.88
+ },
+ "narrationSeconds": 27.18,
+ "metadata": {
+  "title": "A demonstration model",
+  "description": "Test fixture.\n\nSources:\n- https://en.wikipedia.org/wiki/Flywheel",
+  "hashtags": [
+   "#shorts",
+   "#history",
+   "#machine"
+  ],
+  "thumbnailText": "Built from parts",
+  "heroSceneId": "s1"
+ },
+ "channel": "wizzy-en",
+ "title": "A demonstration model",
+ "scenes": [
+  {
+   "id": "s1",
+   "role": "hook",
+   "narration": "Every machine is just parts, joined together.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Built from parts"
+   },
+   "onScreenText": [
+    "Model"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "demo",
+     "labels": [
+      {
+       "part": "case",
+       "text": "Housing",
+       "atPct": 0.1
+      },
+      {
+       "part": "shaft",
+       "text": "Shaft",
+       "value": "speed",
+       "atPct": 0.3
+      }
+     ],
+     "arrows": [
+      {
+       "kind": "torque",
+       "part": "wheel",
+       "atPct": 0.45
+      }
+     ]
+    }
+   },
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ]
+  },
+  {
+   "id": "s2",
+   "role": "body",
+   "narration": "Cut it open and you can see the shaft running straight through the hollow housing, held so it can turn.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Built from parts"
+   },
+   "onScreenText": [
+    "Model"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "demo",
+     "cut": {
+      "parts": [
+       "case",
+       "pipe",
+       "base",
+       "tank"
+      ],
+      "atPct": 0
+     },
+     "labels": [
+      {
+       "part": "shaft",
+       "text": "Shaft",
+       "atPct": 0.2
+      },
+      {
+       "part": "case",
+       "text": "Wall",
+       "atPct": 0.3
+      }
+     ],
+     "dimensions": [
+      {
+       "value": "caseDiameter",
+       "atPct": 0.5
+      }
+     ]
+    }
+   },
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ]
+  },
+  {
+   "id": "s3",
+   "role": "body",
+   "narration": "Now pull it apart, and every part comes away from the part that was holding it, then slides back home.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Built from parts"
+   },
+   "onScreenText": [
+    "Model"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "demo",
+     "motion": {
+      "holdAtPct": 0.15
+     },
+     "explode": {
+      "atPct": 0.2
+     }
+    }
+   },
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ]
+  },
+  {
+   "id": "s4",
+   "role": "body",
+   "narration": "Some parts run much hotter than others, while liquid travels along the pipe from the tank up into the housing, and then the whole thing keeps on turning for as long as something drives the shaft.",
+   "template": "full_cutaway",
+   "pose": "surprised",
+   "templateProps": {
+    "label": "Model",
+    "title": "Built from parts"
+   },
+   "onScreenText": [
+    "Model"
+   ],
+   "scene3d": {
+    "enclosure": {
+     "type": "engineering"
+    },
+    "lighting": "day",
+    "model": {
+     "name": "demo",
+     "flow": true,
+     "heat": {
+      "atPct": 0.05
+     },
+     "labels": [
+      {
+       "part": "pipe",
+       "text": "Pipe",
+       "atPct": 0.3
+      }
+     ]
+    }
+   },
+   "characters": [],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Flywheel"
+   ]
+  }
+ ]
+}

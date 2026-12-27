@@ -1,0 +1,624 @@
+{
+  "summary": "Generator to home through step-up, substation and local transformers, with a frequency gauge (states `surge`, `matched`).",
+  "optional": [
+    "tower",
+    "house",
+    "meter",
+    "pointer"
+  ],
+  "model": {
+    "parts": [
+      {
+        "id": "generator",
+        "kind": "supply",
+        "size": {
+          "width": "device"
+        },
+        "values": {
+          "voltage": "plantVolts",
+          "frequency": "frequency"
+        },
+        "fixed": true
+      },
+      {
+        "id": "stepUp",
+        "kind": "transformer",
+        "size": {
+          "width": "core"
+        },
+        "values": {
+          "primaryTurns": "t1a",
+          "secondaryTurns": "t1b",
+          "resistance": "windingOhms"
+        }
+      },
+      {
+        "id": "stepUpIn",
+        "kind": "coil",
+        "size": {
+          "diameter": "coil",
+          "length": "coilLength"
+        },
+        "values": {
+          "turns": "t1a",
+          "drawn": "few"
+        }
+      },
+      {
+        "id": "stepUpOut",
+        "kind": "coil",
+        "size": {
+          "diameter": "coil",
+          "length": "coilLength"
+        },
+        "values": {
+          "turns": "t1b",
+          "drawn": "many"
+        }
+      },
+      {
+        "id": "substation",
+        "kind": "transformer",
+        "size": {
+          "width": "core"
+        },
+        "values": {
+          "primaryTurns": "t1b",
+          "secondaryTurns": "t2b",
+          "resistance": "windingOhms"
+        }
+      },
+      {
+        "id": "substationIn",
+        "kind": "coil",
+        "size": {
+          "diameter": "coil",
+          "length": "coilLength"
+        },
+        "values": {
+          "turns": "t1b",
+          "drawn": "many"
+        }
+      },
+      {
+        "id": "substationOut",
+        "kind": "coil",
+        "size": {
+          "diameter": "coil",
+          "length": "coilLength"
+        },
+        "values": {
+          "turns": "t2b",
+          "drawn": "some"
+        }
+      },
+      {
+        "id": "local",
+        "kind": "transformer",
+        "size": {
+          "width": "core"
+        },
+        "values": {
+          "primaryTurns": "t3a",
+          "secondaryTurns": "t3b",
+          "resistance": "windingOhms"
+        }
+      },
+      {
+        "id": "localIn",
+        "kind": "coil",
+        "size": {
+          "diameter": "coil",
+          "length": "coilLength"
+        },
+        "values": {
+          "turns": "t3a",
+          "drawn": "some"
+        }
+      },
+      {
+        "id": "localOut",
+        "kind": "coil",
+        "size": {
+          "diameter": "coil",
+          "length": "coilLength"
+        },
+        "values": {
+          "turns": "t3b",
+          "drawn": "few"
+        }
+      },
+      {
+        "id": "load",
+        "kind": "appliance",
+        "size": {
+          "width": "device"
+        },
+        "values": {
+          "power": "town",
+          "voltage": "townVolts"
+        }
+      },
+      {
+        "id": "house",
+        "kind": "house",
+        "size": {
+          "width": "home"
+        }
+      },
+      {
+        "id": "tower",
+        "kind": "pylon",
+        "size": {
+          "height": "tower"
+        }
+      },
+      {
+        "id": "meter",
+        "kind": "gauge",
+        "size": {
+          "width": "dial"
+        },
+        "options": {
+          "needle": "pointer"
+        }
+      },
+      {
+        "id": "pointer",
+        "kind": "needle",
+        "size": {
+          "width": "dial"
+        }
+      },
+      {
+        "id": "gen1",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "generator.live",
+          "stepUp.p1"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "gen2",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "stepUp.p2",
+          "generator.neutral"
+        ],
+        "options": {
+          "role": "neutral"
+        }
+      },
+      {
+        "id": "transmission",
+        "kind": "line",
+        "size": {
+          "diameter": "wire"
+        },
+        "values": {
+          "resistance": "lineOhms"
+        },
+        "ends": [
+          "stepUp.s1",
+          "substation.p1"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "return",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "substation.p2",
+          "stepUp.s2"
+        ],
+        "options": {
+          "role": "neutral"
+        }
+      },
+      {
+        "id": "distribution",
+        "kind": "line",
+        "size": {
+          "diameter": "wire"
+        },
+        "values": {
+          "resistance": "localOhms"
+        },
+        "ends": [
+          "substation.s1",
+          "local.p1"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "return2",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "local.p2",
+          "substation.s2"
+        ],
+        "options": {
+          "role": "neutral"
+        }
+      },
+      {
+        "id": "in",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "local.s1",
+          "load.a"
+        ],
+        "options": {
+          "role": "live"
+        }
+      },
+      {
+        "id": "out",
+        "kind": "wire",
+        "size": {
+          "diameter": "wire"
+        },
+        "ends": [
+          "load.b",
+          "local.s2"
+        ],
+        "options": {
+          "role": "neutral"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "stepUp.left",
+        "to": "stepUpIn.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "stepUp.right",
+        "to": "stepUpOut.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "substation.left",
+        "to": "substationIn.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "substation.right",
+        "to": "substationOut.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "local.left",
+        "to": "localIn.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "local.right",
+        "to": "localOut.middle",
+        "offset": "level",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "generator.middle",
+        "to": "stepUp.middle",
+        "offset": "right",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "generator.middle",
+        "to": "substation.middle",
+        "offset": "level",
+        "rise": "row"
+      },
+      {
+        "kind": "fixed",
+        "from": "generator.middle",
+        "to": "local.middle",
+        "offset": "right",
+        "rise": "row"
+      },
+      {
+        "kind": "fixed",
+        "from": "generator.middle",
+        "to": "load.middle",
+        "offset": "half",
+        "rise": "rows"
+      },
+      {
+        "kind": "fixed",
+        "from": "load.middle",
+        "to": "house.middle",
+        "offset": "beside",
+        "rise": "level"
+      },
+      {
+        "kind": "fixed",
+        "from": "generator.middle",
+        "to": "tower.middle",
+        "offset": "half",
+        "rise": "row"
+      },
+      {
+        "kind": "fixed",
+        "from": "generator.middle",
+        "to": "meter.middle",
+        "offset": "level",
+        "rise": "rows"
+      },
+      {
+        "kind": "fixed",
+        "from": "meter.mark",
+        "to": "pointer.middle",
+        "offset": "level",
+        "rise": "level"
+      }
+    ],
+    "states": [
+      {
+        "id": "surge",
+        "set": {
+          "meter.demand": "more"
+        }
+      },
+      {
+        "id": "matched",
+        "set": {
+          "meter.demand": "matched"
+        }
+      }
+    ],
+    "defining": []
+  },
+  "example": {
+    "version": 1,
+    "name": "Power grid",
+    "values": {
+      "core": {
+        "value": 120,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Core width"
+      },
+      "coil": {
+        "value": 48,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Coil diameter"
+      },
+      "coilLength": {
+        "value": 60,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Coil length"
+      },
+      "wire": {
+        "value": 6,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Wire"
+      },
+      "level": {
+        "value": 0.001,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Level"
+      },
+      "windingOhms": {
+        "value": 0.5,
+        "unit": "ohm",
+        "basis": "illustrative",
+        "label": "Primary resistance"
+      },
+      "device": {
+        "value": 90,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Part width"
+      },
+      "frequency": {
+        "value": 50,
+        "unit": "Hz",
+        "basis": "illustrative",
+        "label": "Frequency"
+      },
+      "plantVolts": {
+        "value": 25000,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Generator voltage"
+      },
+      "town": {
+        "value": 1000000,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Town load"
+      },
+      "townVolts": {
+        "value": 230,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Home voltage"
+      },
+      "t1a": {
+        "value": 100,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Step-up primary"
+      },
+      "t1b": {
+        "value": 1600,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Step-up secondary"
+      },
+      "t2b": {
+        "value": 44,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Substation secondary"
+      },
+      "t3a": {
+        "value": 2200,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Local primary"
+      },
+      "t3b": {
+        "value": 46,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Local secondary"
+      },
+      "few": {
+        "value": 3,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns drawn, few"
+      },
+      "some": {
+        "value": 6,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns drawn, some"
+      },
+      "many": {
+        "value": 12,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Turns drawn, many"
+      },
+      "lineOhms": {
+        "value": 10,
+        "unit": "ohm",
+        "basis": "illustrative",
+        "label": "Transmission line"
+      },
+      "localOhms": {
+        "value": 1,
+        "unit": "ohm",
+        "basis": "illustrative",
+        "label": "Distribution line"
+      },
+      "right": {
+        "value": 520,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Column"
+      },
+      "half": {
+        "value": 260,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Half column"
+      },
+      "row": {
+        "value": -220,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Row"
+      },
+      "rows": {
+        "value": -420,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Bottom row"
+      },
+      "tower": {
+        "value": 150,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Tower symbol"
+      },
+      "dial": {
+        "value": 200,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Gauge width"
+      },
+      "home": {
+        "value": 110,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "House symbol"
+      },
+      "over": {
+        "value": 120,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Above"
+      },
+      "beside": {
+        "value": 240,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Beside"
+      },
+      "linePower": {
+        "value": 1000000,
+        "unit": "W",
+        "basis": "illustrative",
+        "label": "Power sent"
+      },
+      "lineVoltage": {
+        "value": 400000,
+        "unit": "V",
+        "basis": "illustrative",
+        "label": "Line voltage"
+      },
+      "lineAmps": {
+        "unit": "A",
+        "basis": "derived",
+        "formula": "lineCurrent",
+        "label": "Line current"
+      },
+      "lineWaste": {
+        "unit": "W",
+        "basis": "derived",
+        "formula": "lineLoss",
+        "label": "Line loss"
+      },
+      "lineResistance": {
+        "value": 10,
+        "unit": "ohm",
+        "basis": "illustrative",
+        "label": "Line resistance"
+      }
+    }
+  }
+}
