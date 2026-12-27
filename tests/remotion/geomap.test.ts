@@ -26,6 +26,7 @@ import {
   shouldFollowRoute,
   showPlaceholderMap,
 } from "../../remotion/lib/geoMap.js";
+import { lakesInView } from "../../remotion/lib/geoLakes.js";
 import { WORLD_OCEANS, WORLD_RIVERS } from "../../remotion/lib/geoPhysical.js";
 import { MARITIME_EDGES, MARITIME_NODES, isPointOnLand, routeShipOverOcean, segmentCrossesLand } from "../../remotion/lib/geoMaritime.js";
 import { unknownHighlightCountries } from "../../src/script/geoCountries.js";
@@ -715,4 +716,28 @@ test("every geoMap theme resolves to a full globe3d palette, and paper-atlas kee
     const lum = (c: string) => parseMapColor(c).reduce((a, b) => a + b, 0);
     expect(Math.abs(lum(p.paperLand) - lum(p.shelfShallow)), name).toBeGreaterThan(60);
   }
+});
+
+test("a fixed line keeps its marker and line style, and plain labels appear on their planned frame", () => {
+  const spec = GeoMapSpecSchema.parse({
+    to: { lat: 14.5, lon: 121.05, zoom: 180 },
+    routes: [{ waypoints: [[121.2, 15], [121.05, 14.2]], marker: "none", line: "solid" }],
+    labels: [{ text: "Marikina", lat: 14.63, lon: 121.1, anchor: "start" }],
+  });
+  expect(normalizeGeoRoutes(spec)[0]).toMatchObject({ marker: "none", line: "solid" });
+
+  const timing = { pins: [], zones: [], routes: [null], factions: [], territories: [], labels: [50] };
+  const at = (frame: number) => evaluateGeoMapTimeline(frame / 99, 100, 0, true, false, timing).labelRevealAt(0);
+  expect(at(50)).toBe(0);
+  expect(at(53)).toBeGreaterThan(0.5);
+  expect(at(56)).toBe(1);
+});
+
+test("lakesInView finds Laguna de Bay on a Metro Manila view and drops lakes that are off screen or specks", () => {
+  const view = (scale: number) => ([lon, lat]: [number, number]): [number, number] => [540 + (lon - 121.05) * scale, 845 - (lat - 14.5) * scale];
+  const near = lakesInView(view(1200), 1080, 1920).map(l => l.n);
+  expect(near).toContain("Laguna de Bay");
+  expect(near).not.toContain("Lake Superior");
+  expect(lakesInView(view(5), 1080, 1920).map(l => l.n)).not.toContain("Laguna de Bay");
+  expect(lakesInView(() => null, 1080, 1920)).toEqual([]);
 });

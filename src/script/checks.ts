@@ -532,6 +532,9 @@ export function checkScriptJson(
     if (s.geoMap?.arrivals && s.geoMap.renderer === "globe3d") {
       errs.push(`scene ${s.id}: geoMap arrivals are drawn by renderer "svg" only`);
     }
+    if (s.geoMap?.renderer === "globe3d" && (s.geoMap.labels?.length || s.geoMap.showLakes)) {
+      errs.push(`scene ${s.id}: geoMap labels and showLakes work on the flat map only; remove them or drop renderer "globe3d"`);
+    }
     if (s.geoMap?.renderer === "globe3d" && s.geoMap.projection === "mercator") {
       errs.push(`scene ${s.id}: geoMap renderer "globe3d" draws a globe, so it can't use projection "mercator"; remove projection or use renderer "svg"`);
     }
@@ -543,6 +546,9 @@ export function checkScriptJson(
       for (const [which, z] of checks) {
         if (z !== undefined && z < 5.5) {
           errs.push(`scene ${s.id}: geoMap ${which}.zoom (${z}) is too far out and shows the entire globe in black space; set zoom >= 6.0 (and higher when pitched) so the map surface fills the frame`);
+        }
+        if (z !== undefined && z > 18) {
+          errs.push(`scene ${s.id}: geoMap ${which}.zoom (${z}) is too close for a globe (max 18); use the flat map for city-scale views`);
         }
       }
     }

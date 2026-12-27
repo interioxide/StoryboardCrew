@@ -11,7 +11,7 @@ assets/
 ├── props/<era>/           # Era-specific vector props & public-domain cutouts (e.g. props/rome/)
 ├── models/                # CC0 / CC-BY 3D models (.glb, up to 15 MB)
 ├── images/                # Pictures shown on a 3D model's screen (`props[].screenImage`)
-├── maps/                  # Offline map data (admin1-10m.json, made by `npm run fetch-map-data`)
+├── maps/                  # Offline map data (admin1-10m.json and lakes-10m.json, made by `npm run fetch-map-data`)
 ├── backgrounds/<era>/     # Multi-layer parallax backgrounds (3–5 depth layers)
 ├── fx/                    # Reusable 6–12 frame FX loops/one-shots
 ├── icons/                 # Bold-ink vector icons matching style_bible line weight & palette
@@ -52,7 +52,7 @@ To list models for a video, add a section to its `style-bible.md`:
 Run it before the scenes are built. A miss is not an error: the scene uses built-in shapes instead. It never runs while rendering.
 
 ## Map Regions Data
-`geoMap.regions` reads `assets/maps/admin1-10m.json`, which is already in the repo. `npm run fetch-map-data` downloads Natural Earth's state and province borders and rebuilds it; you only need it to refresh the data. Renders never download anything.
+`geoMap.regions` reads `assets/maps/admin1-10m.json`, which is already in the repo. `npm run fetch-map-data` downloads Natural Earth's state and province borders and rebuilds it; you only need it to refresh the data. `geoMap.showLakes` reads `assets/maps/lakes-10m.json`, rebuilt by the same command (`-- --lakes` rebuilds only that file). Renders never download anything.
 
 ## Public-Domain Image Cutouts
 When using `PaperCutout` (`full_cutaway` template or `scene.cutout`), both `license` and `source_url` are required in `script.json` **and** logged in `assets/LICENSES.csv`. `upload.txt` automatically appends an `Attributions:` block from the ledger.

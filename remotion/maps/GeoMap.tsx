@@ -36,6 +36,7 @@ import {
   type ScreenBox,
 } from "../lib/geoMap";
 import { WORLD_OCEANS, WORLD_RIVERS } from "../lib/geoPhysical";
+import { lakesInView } from "../lib/geoLakes";
 import { CAPTION_FONT } from "../theme";
 
 type CountryFeature = GeoJSON.Feature<GeoJSON.Geometry, { name?: string }>;
@@ -359,6 +360,15 @@ export const GeoMap: React.FC<GeoMapProps> = ({
       }).filter((r): r is NonNullable<typeof r> => r !== null)
     : [];
 
+  const lakePaths = spec.showLakes
+    ? lakesInView(([lon, lat]) => (isGlobe && !isGeoPointVisibleOnGlobe(lon, lat, cam.lon, cam.lat) ? null : projection([lon, lat])), width, height)
+        .map(lake => {
+          const d = pathGen({ type: "Polygon", coordinates: lake.p.map(ring => normalizeGeoPolygonRing(ring)) });
+          return d ? { key: `lake-${lake.n}-${lake.b[0]}-${lake.b[1]}`, d } : null;
+        })
+        .filter((l): l is NonNullable<typeof l> => l !== null)
+    : [];
+
   // Project verified sub-national regions (sorted largest-first so smaller regions render on top)
   const projectedRegions = (spec.regions ?? [])
     .map((reg, idx) => {
@@ -628,6 +638,11 @@ export const GeoMap: React.FC<GeoMapProps> = ({
           </g>
         )}
 
+        {/* Lakes (optional physical layer) */}
+        {lakePaths.map(l => (
+          <path key={l.key} d={l.d} fill={theme.oceanTop} stroke={theme.landStroke} strokeWidth={1.6} strokeLinejoin="round" />
+        ))}
+
         {/* Curated major world rivers (optional physical layer) */}
         {riverPaths.length > 0 && (
           <g opacity={0.78}>
@@ -874,12 +889,42 @@ export const GeoMap: React.FC<GeoMapProps> = ({
               key={`route-${idx}`}
               geom={geom}
               marker={route.marker}
+              line={route.line}
               color={color}
               dashOffset={dashOffset}
               label={label}
               labelProgress={labelProgress}
               theme={theme}
             />
+          );
+        })}
+
+        {/* Plain place-name labels, above the lines and below the pins */}
+        {(spec.labels ?? []).map((label, idx) => {
+          const reveal = timeline.labelRevealAt(idx);
+          if (reveal <= 0.01) return null;
+          if (isGlobe && !isGeoPointVisibleOnGlobe(label.lon, label.lat, cam.lon, cam.lat)) return null;
+          const xy = projection([label.lon, label.lat]);
+          if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return null;
+          const fontSize = label.size === "lg" ? 52 : 40;
+          return (
+            <text
+              key={`label-${idx}`}
+              x={xy[0]}
+              y={xy[1] + fontSize * 0.35}
+              opacity={reveal}
+              textAnchor={label.anchor ?? "middle"}
+              fill={label.color ?? theme.countryLabel}
+              stroke={theme.countryLabelHalo}
+              strokeWidth={10}
+              paintOrder="stroke"
+              strokeLinejoin="round"
+              fontFamily={CAPTION_FONT}
+              fontWeight={900}
+              fontSize={fontSize}
+            >
+              {label.text}
+            </text>
           );
         })}
 
@@ -1036,12 +1081,13 @@ export function placeRouteLabel(
 export const MapRouteGlyph: React.FC<{
   geom: BuiltRoute;
   marker: GeoMapRouteMarker;
+  line?: "dashed" | "solid";
   color: string;
   dashOffset: number;
   label: PlacedRouteLabel | null;
   labelProgress: number;
   theme: GeoMapThemePalette;
-}> = ({ geom, marker, color, dashOffset, label, labelProgress, theme }) => (
+}> = ({ geom, marker, line = "dashed", color, dashOffset, label, labelProgress, theme }) => (
     <g>
               {/* Lifted offset shadow */}
               <path
@@ -1068,14 +1114,13 @@ export const MapRouteGlyph: React.FC<{
                 d={geom.pathD}
                 fill="none"
                 stroke={color}
-                strokeWidth={5.5}
+                strokeWidth={line === "solid" ? 7 : 5.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                strokeDasharray="15 10"
-                strokeDashoffset={dashOffset}
+                {...(line === "solid" ? {} : { strokeDasharray: "15 10", strokeDashoffset: dashOffset })}
               />
               {/* Travel marker at animated route head */}
-              {geom.head && (
+              {geom.head && marker !== "none" && (
                 <g transform={`translate(${geom.head[0].toFixed(1)}, ${geom.head[1].toFixed(1)})`}>
                   <RouteHeadMarker marker={marker} color={color} angleDeg={geom.headAngleDeg} />
                 </g>

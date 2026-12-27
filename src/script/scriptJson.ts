@@ -1727,7 +1727,8 @@ export const GeoMapZoneSchema = z.object({
   atWord: z.number().int().min(0).optional(),
 });
 
-export const GEO_MAP_ROUTE_MARKERS = ["arrow", "ship", "plane", "army", "train", "dot"] as const;
+export const GEO_MAP_ROUTE_MARKERS = ["arrow", "ship", "plane", "army", "train", "dot", "none"] as const;
+export const GEO_MAP_ROUTE_LINES = ["dashed", "solid"] as const;
 export const GeoMapRouteMarkerSchema = z.enum(GEO_MAP_ROUTE_MARKERS);
 
 const GeoCoordSchema = z.tuple([
@@ -1741,6 +1742,20 @@ export const GeoMapRouteSchema = z.object({
   label: z.string().max(40).optional(),
   showDistance: z.boolean().optional(),
   marker: GeoMapRouteMarkerSchema.optional(),
+  /** "dashed" (default) flows along a journey; "solid" is a fixed feature such as a fault line, border or pipeline. */
+  line: z.enum(GEO_MAP_ROUTE_LINES).optional(),
+  atWord: z.number().int().min(0).optional(),
+});
+
+/** Plain place-name text with no pin. Flat SVG map only. */
+export const GeoMapLabelSchema = z.object({
+  text: z.string().min(1).max(36),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  color: hexColor.optional(),
+  size: z.enum(["md", "lg"]).optional(),
+  /** Which end of the text sits on the point: "start" runs right of it, "end" runs left of it. */
+  anchor: z.enum(["start", "middle", "end"]).optional(),
   atWord: z.number().int().min(0).optional(),
 });
 
@@ -1795,17 +1810,19 @@ export const GeoMapSpecSchema = z.object({
   detail: z.enum(["standard", "high"]).optional(),
   showOceans: z.boolean().optional(),
   showRivers: z.boolean().optional(),
+  /** Natural Earth 10m lakes, drawn as water. Flat SVG map only. */
+  showLakes: z.boolean().optional(),
   from: z.object({
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
-    zoom: z.number().min(0.6).max(18).default(1.2),
+    zoom: z.number().min(0.6).max(360).default(1.2),
     pitch: z.number().min(0).max(45).optional(),
     bearing: z.number().min(-45).max(45).optional(),
   }).optional(),
   to: z.object({
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
-    zoom: z.number().min(0.6).max(18).default(4.5),
+    zoom: z.number().min(0.6).max(360).default(4.5),
     pitch: z.number().min(0).max(45).optional(),
     bearing: z.number().min(-45).max(45).optional(),
   }),
@@ -1814,6 +1831,7 @@ export const GeoMapSpecSchema = z.object({
   regions: z.array(GeoMapRegionSchema).max(8).optional(),
   territories: z.array(GeoMapTerritorySchema).max(6).optional(),
   pins: z.array(GeoMapPinSchema).max(6).optional(),
+  labels: z.array(GeoMapLabelSchema).max(8).optional(),
   zones: z.array(GeoMapZoneSchema).max(4).optional(),
   route: z.object({
     fromLat: z.number().min(-90).max(90),

@@ -523,7 +523,7 @@ export const Globe3D: React.FC<GeoMapProps> = ({ sceneId, spec: rawSpec, timing,
     const text = route.label ?? (route.showDistance ? formatDistanceKm(computeRouteDistanceKm(route.waypoints)) : undefined);
     const labelProgress = timeline.routeLabelProgressAt(idx);
     const label = placeRouteLabel(text, geom.midpoint, labelProgress, occupied, width, height);
-    return { idx, geom, marker: route.marker, color: route.color ?? theme.route, label, labelProgress };
+    return { idx, geom, marker: route.marker, line: route.line, color: route.color ?? theme.route, label, labelProgress };
   }).filter((r): r is NonNullable<typeof r> => r !== null);
 
   const space = mixMapColor(theme.oceanTop, "#000000", 0.55);
@@ -588,7 +588,7 @@ export const Globe3D: React.FC<GeoMapProps> = ({ sceneId, spec: rawSpec, timing,
         ))}
 
         {routes.map(r => (
-          <MapRouteGlyph key={`route-${r.idx}`} geom={r.geom} marker={r.marker} color={r.color} dashOffset={dashOffset} label={r.label} labelProgress={r.labelProgress} theme={theme} />
+          <MapRouteGlyph key={`route-${r.idx}`} geom={r.geom} marker={r.marker} line={r.line} color={r.color} dashOffset={dashOffset} label={r.label} labelProgress={r.labelProgress} theme={theme} />
         ))}
 
         {projectedPins.map(({ pin, idx, px, py }, arrIdx) => {

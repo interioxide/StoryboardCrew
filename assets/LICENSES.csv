@@ -51,3 +51,4 @@ assets/models/cathedral.glb,https://poly.pizza/m/fEJKTKNRAsN,CC-BY-3.0,"""Cathed
 assets/models/bus.glb,https://poly.pizza/m/4CPpvEmrMoF,CC-BY-3.0,"""Bus"" by Poly by Google, https://poly.pizza/m/4CPpvEmrMoF. Licence at https://creativecommons.org/licenses/by/3.0"
 assets/icons/coca-cola-logo.svg,https://commons.wikimedia.org/wiki/File:Coca-Cola_logo.svg,PD,"Coca-Cola wordmark, public domain text logo; trademark of The Coca-Cola Company"
 assets/geo/etopo2022-third-degree.i16,https://www.ngdc.noaa.gov/metadata/published/NOAA/NESDIS/NGDC/MGG/DEM/iso/xml/etopo_2022.xml,CC0-1.0,"NOAA National Centers for Environmental Information, ETOPO 2022 (DOI 10.25921/fd45-gt74), CC0 1.0; every 20th cell of the 60 arc-second surface grid"
+assets/maps/lakes-10m.json,https://www.naturalearthdata.com/downloads/10m-physical-vectors/,Public-Domain,"Natural Earth 10m Lakes (Public Domain); simplified offline via npm run fetch-map-data"

@@ -867,6 +867,20 @@ test("geoMap globe3d with projection mercator fails", () => has(jsonErrs(j => {
   s.geoMap = { renderer: "globe3d", projection: "mercator", to: { lat: 26.6, lon: 56.4, zoom: 6 } };
 }), /renderer "globe3d" draws a globe, so it can't use projection "mercator"/));
 
+test("geoMap globe3d with labels or lakes fails", () => has(jsonErrs(j => {
+  const s = j.scenes.find((x: any) => x.role === "body");
+  s.geoMap = { renderer: "globe3d", to: { lat: 26.6, lon: 56.4, zoom: 6 }, showLakes: true };
+}), /labels and showLakes work on the flat map only/));
+
+test("city-scale geoMap zoom passes on the flat map and fails on a globe", () => {
+  const errs = (projection: string) => jsonErrs(j => {
+    const s = j.scenes.find((x: any) => x.role === "body");
+    s.geoMap = { projection, to: { lat: 14.5, lon: 121.05, zoom: 180 } };
+  }).filter((e: string) => /zoom/.test(e));
+  expect(errs("mercator")).toEqual([]);
+  expect(errs("globe")).toEqual([expect.stringMatching(/too close for a globe/)]);
+});
+
 test("continuesShot across geoMap renderers fails; two globe3d scenes join (globe3d counts as a globe)", async () => {
   const { shotJoinErrors } = await import("../../src/script/carryOver.js");
   const map = (id: string, geoMap: object, continuesShot?: boolean) => ({ id, geoMap, ...(continuesShot ? { continuesShot } : {}) });

@@ -595,7 +595,7 @@ The agents run most of these; you can too.
 | `npm run qa -- videos/<channel>/<slug>` | The QA gate; writes `qa_report.md` |
 | `npm run add-asset -- "<path>" --category <cat> --license <spdx> --source <url> [--era <era>] [--attribution "<credit>"]` | Imports an asset and logs it in `assets/LICENSES.csv`. Categories: `characters`, `hands`, `props`, `models`, `backgrounds`, `fx`, `icons`, `sfx`, `music` |
 | `npm run fetch-models -- <video folder>` or `-- --query "<search>" [--id <name>]` | Downloads free 3D models into `assets/models/` and logs their licenses (see [Assets and licenses](#assets-and-licenses)) |
-| `npm run fetch-map-data` | Downloads & simplifies offline Natural Earth 10m Admin-1 boundaries into `assets/maps/admin1-10m.json` for `geoMap.regions` |
+| `npm run fetch-map-data` | Downloads & simplifies offline Natural Earth 10m Admin-1 boundaries into `assets/maps/admin1-10m.json` for `geoMap.regions`, and lakes into `assets/maps/lakes-10m.json` for `geoMap.showLakes` |
 | `npm run bench:infographics` | For code changes: times each infographic template against `config/infographic-bench-baseline.json` and fails above 1.5×. The baseline belongs to one machine, so measure your own first with `-- --write-baseline` |
 | `npm run format-script -- <script.json>` | Rewrites `script.json` in a compact layout, about half the size, so the AI roles use fewer tokens reading it. The content doesn't change |
 | `npm run validate-rig [config/rig.json]` | Checks the 2D character rig, expressions and poses |

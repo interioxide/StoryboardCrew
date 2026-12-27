@@ -4,8 +4,14 @@ import { dirname, resolve } from "node:path";
 const NE_ADMIN1_URL =
   "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson";
 
+const NE_LAKES_URL =
+  "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_lakes.geojson";
+
 const OUT_PATH = resolve("assets/maps/admin1-10m.json");
+const LAKES_OUT_PATH = resolve("assets/maps/lakes-10m.json");
 const SIMPLIFY_TOL_DEG = 0.012;
+/** Lakes are shown close up (city-scale maps), so they keep more detail than province borders. */
+const LAKES_TOL_DEG = 0.003;
 
 type Pt = [number, number];
 type Ring = Pt[];
@@ -52,7 +58,7 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
-function simplifyRing(raw: unknown): Ring | null {
+function simplifyRing(raw: unknown, tol: number): Ring | null {
   if (!Array.isArray(raw) || raw.length < 4) return null;
   const pts: Pt[] = raw
     .filter((p): p is [number, number] => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]))
@@ -60,7 +66,7 @@ function simplifyRing(raw: unknown): Ring | null {
   if (pts.length < 4) return null;
   // Closed ring: simplify open path from 0..n-2 then close back to start
   const open = pts.slice(0, -1);
-  const simp = douglasPeucker(open, SIMPLIFY_TOL_DEG).map(([x, y]): Pt => [round3(x), round3(y)]);
+  const simp = douglasPeucker(open, tol).map(([x, y]): Pt => [round3(x), round3(y)]);
   // Deduplicate adjacent identical rounded points
   const dedup: Pt[] = [];
   for (const pt of simp) {
@@ -74,7 +80,7 @@ function simplifyRing(raw: unknown): Ring | null {
   return dedup.length >= 4 ? dedup : null;
 }
 
-function extractPolygons(geom: RawFeature["geometry"]): Polygon[] {
+function extractPolygons(geom: RawFeature["geometry"], tol = SIMPLIFY_TOL_DEG): Polygon[] {
   if (!geom || !geom.coordinates) return [];
   const rawPolys =
     geom.type === "Polygon"
@@ -87,7 +93,7 @@ function extractPolygons(geom: RawFeature["geometry"]): Polygon[] {
     if (!Array.isArray(poly)) continue;
     const rings: Ring[] = [];
     for (const r of poly) {
-      const sr = simplifyRing(r);
+      const sr = simplifyRing(r, tol);
       if (sr) rings.push(sr);
     }
     if (rings.length > 0) out.push(rings);
@@ -95,7 +101,31 @@ function extractPolygons(geom: RawFeature["geometry"]): Polygon[] {
   return out;
 }
 
+async function fetchLakes() {
+  console.log(`Downloading Natural Earth 10m lakes from ${NE_LAKES_URL}...`);
+  const res = await fetch(NE_LAKES_URL);
+  if (!res.ok) throw new Error(`Failed to fetch Natural Earth lakes: ${res.status} ${res.statusText}`);
+  const gj = (await res.json()) as { features?: RawFeature[] };
+  const lakes = (gj.features ?? []).flatMap(f =>
+    extractPolygons(f.geometry, LAKES_TOL_DEG).map(p => {
+      const lons = p[0]!.map(pt => pt[0]);
+      const lats = p[0]!.map(pt => pt[1]);
+      return {
+        n: String(f.properties?.name ?? "").trim(),
+        /** Bounds: west, south, east, north. */
+        b: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
+        p,
+      };
+    }),
+  );
+  mkdirSync(dirname(LAKES_OUT_PATH), { recursive: true });
+  writeFileSync(LAKES_OUT_PATH, JSON.stringify({ version: 1, source: "Natural Earth 10m Lakes (Public Domain)", lakes }), "utf8");
+  console.log(`Wrote ${lakes.length} lakes to ${LAKES_OUT_PATH}.`);
+}
+
 async function main() {
+  await fetchLakes();
+  if (process.argv.includes("--lakes")) return;
   console.log(`Downloading Natural Earth 10m Admin-1 from ${NE_ADMIN1_URL}...`);
   const res = await fetch(NE_ADMIN1_URL);
   if (!res.ok) {

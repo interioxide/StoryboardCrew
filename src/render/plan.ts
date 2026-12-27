@@ -412,6 +412,7 @@ export function buildPlan(
           factions: (s.geoMap.factions ?? []).map(f => optWordFrame(f.atWord)),
           ...(s.geoMap.regions?.length ? { regions: s.geoMap.regions.map(r => optWordFrame(r.atWord)) } : {}),
           territories: (s.geoMap.territories ?? []).map(t => optWordFrame(t.atWord)),
+          ...(s.geoMap.labels?.length ? { labels: s.geoMap.labels.map(l => optWordFrame(l.atWord)) } : {}),
           ...(s.geoMap.arrivals ? { arrivals: {
             frame: optWordFrame(s.geoMap.arrivals.atWord) ?? 0,
             rings: arrivalRings(s.geoMap.arrivals),
@@ -428,6 +429,7 @@ export function buildPlan(
         ...geoMapTiming.factions,
         ...(geoMapTiming.regions ?? []),
         ...geoMapTiming.territories,
+        ...(geoMapTiming.labels ?? []),
       ].some(f => f !== null) || geoMapTiming?.arrivals !== undefined;
     const plan: ScenePlan = {
       id: s.id, role: s.role, template: s.template, pose: s.pose, templateProps: s.templateProps,

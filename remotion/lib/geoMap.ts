@@ -11,6 +11,7 @@ export type PlannedGeoMapTiming = {
   factions: (number | null)[];
   regions?: (number | null)[];
   territories: (number | null)[];
+  labels?: (number | null)[];
   /** Tsunami arrival lines, worked out before rendering, spreading from `frame`. */
   arrivals?: { frame: number; source?: [number, number]; rings: { hours: number; lines: [number, number][][] }[] };
 };
@@ -21,6 +22,7 @@ export type NormalizedGeoRoute = {
   label?: string;
   showDistance?: boolean;
   marker: GeoMapRouteMarker;
+  line?: "dashed" | "solid";
   atWord?: number;
 };
 
@@ -51,6 +53,7 @@ export function normalizeGeoRoutes(spec: GeoMapSpec): NormalizedGeoRoute[] {
       ...(r.label ? { label: r.label } : {}),
       ...(r.showDistance ? { showDistance: true } : {}),
       marker,
+      ...(r.line ? { line: r.line } : {}),
       ...(r.atWord !== undefined ? { atWord: r.atWord } : {}),
     });
   }
@@ -723,6 +726,8 @@ export type GeoMapTimeline = {
   regionRevealAt: (idx: number) => number;
   /** 0..1 reveal for custom territory polygon `idx` */
   territoryRevealAt: (idx: number) => number;
+  /** 0..1 reveal for plain text label `idx` */
+  labelRevealAt: (idx: number) => number;
 };
 
 /** Synchronizes country glow, factions, territories, pin pops, zone rings, and routes with camera landing or resolved `atWord` frames. */
@@ -748,6 +753,7 @@ export function evaluateGeoMapTimeline(
       factionRevealAt: () => 1,
       regionRevealAt: () => 1,
       territoryRevealAt: () => 1,
+      labelRevealAt: () => 1,
     };
   }
   const p = clamp01(progress);
@@ -831,6 +837,15 @@ export function evaluateGeoMapTimeline(
     return defaultHighlightReveal;
   };
 
+  // Labels name a place as it is spoken, so they fade in fast.
+  const labelRevealAt = (idx: number): number => {
+    const planned = timing?.labels?.[idx];
+    if (planned !== undefined && planned !== null) {
+      return currentFrame <= planned ? 0 : easeOutCubic((currentFrame - planned) / 6);
+    }
+    return defaultHighlightReveal;
+  };
+
   const pinBase = hasFrom
     ? Math.max(revealAt + 4, Math.round(durationFrames * 0.38))
     : revealAt + 6;
@@ -853,6 +868,7 @@ export function evaluateGeoMapTimeline(
     factionRevealAt,
     regionRevealAt,
     territoryRevealAt,
+    labelRevealAt,
   };
 }
 
