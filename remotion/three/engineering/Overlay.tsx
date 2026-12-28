@@ -37,7 +37,10 @@ export const Overlay: React.FC<{
   now: number;
   /** Scene fraction a label takes to fade in. */
   fade: number;
-}> = ({ width, height, look, zones, notes, legend, rocks = [], tags, strokes, avoid, machine, now, fade }) => {
+  /** True on dark workshop stages so leader lines and legend text stay crisp and high-contrast. */
+  darkStage?: boolean;
+}> = ({ width, height, look, zones, notes, legend, rocks = [], tags, strokes, avoid, machine, now, fade, darkStage = false }) => {
+  const lineInk = darkStage ? "#E2EAF4" : look.label_ink;
   const portrait = height > width;
   const size = Math.round(height * (portrait ? 0.019 : 0.03));
   const row = Math.round(size * 1.7);
@@ -111,8 +114,8 @@ export const Overlay: React.FC<{
           ];
           return (
             <g key={t.id} opacity={t.alpha}>
-              <line x1={from[0]} y1={from[1]} x2={t.anchor[0]} y2={t.anchor[1]} stroke={look.label_ink} strokeWidth={3} />
-              <circle cx={t.anchor[0]} cy={t.anchor[1]} r={size * 0.2} fill={look.label_fill} stroke={look.label_ink} strokeWidth={3} />
+              <line x1={from[0]} y1={from[1]} x2={t.anchor[0]} y2={t.anchor[1]} stroke={lineInk} strokeWidth={3} />
+              <circle cx={t.anchor[0]} cy={t.anchor[1]} r={size * 0.2} fill={look.label_fill} stroke={lineInk} strokeWidth={3} />
             </g>
           );
         })}
@@ -143,8 +146,8 @@ export const Overlay: React.FC<{
       })}
       {legend && legendBox && (
         <div style={{ position: "absolute", left: legendBox.x, top: legendBox.y, width: legendBox.w }}>
-          <div style={{ height: row * 0.6, border: `2px solid ${look.label_ink}`, background: `linear-gradient(to right, ${legend.stops.join(",")})` }} />
-          <div style={{ display: "flex", justifyContent: "space-between", font: `600 ${Math.round(size * 0.85)}px ${FONT}`, color: look.label_ink }}>
+          <div style={{ height: row * 0.6, border: `2px solid ${lineInk}`, background: `linear-gradient(to right, ${legend.stops.join(",")})` }} />
+          <div style={{ display: "flex", justifyContent: "space-between", font: `600 ${Math.round(size * 0.85)}px ${FONT}`, color: darkStage ? look.label_fill : look.label_ink, textShadow: darkStage ? "0 2px 6px rgba(0,0,0,0.85)" : undefined }}>
             <span>{legend.low}</span>
             <span>{legend.high}</span>
           </div>

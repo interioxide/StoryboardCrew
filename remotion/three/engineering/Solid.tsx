@@ -99,11 +99,13 @@ export const Solid: React.FC<{
   flat?: string | undefined;
   /** Draw the ink edges at full strength (the spotlit part). */
   strong?: boolean | undefined;
+  /** Optional base opacity for ink crease lines (defaults to 0.55). */
+  inkOpacity?: number | undefined;
   /** Optional procedural PBR surface texture kind (concrete/stone, rock, weathered metal, etc.). */
   textureKind?: SolidTextureKind | undefined;
   /** World/model units per single PBR texture tile (auto-sized from bounding box when omitted). */
   textureTileSize?: number | undefined;
-}> = ({ geometry, finish, ink, cut, emissive, opacity = 1, flat, strong, textureKind, textureTileSize }) => {
+}> = ({ geometry, finish, ink, cut, emissive, opacity = 1, flat, strong, inkOpacity, textureKind, textureTileSize }) => {
   const edges = useMemo(() => new THREE.EdgesGeometry(geometry, 32), [geometry]);
   const planes = useMemo(() => (cut ? [cut.plane] : null), [cut]);
   const hatched = useMemo(() => (cut ? hatchTexture(cut.face, cut.hatch, cut.angle) : null), [cut?.face, cut?.hatch, cut?.angle]);
@@ -165,7 +167,7 @@ export const Solid: React.FC<{
       </mesh>
       {ink && (
         <lineSegments geometry={edges} renderOrder={1001}>
-          <lineBasicMaterial color={ink} transparent opacity={strong ? 1 : opacity < 1 ? 0.75 : 0.55} clippingPlanes={planes} />
+          <lineBasicMaterial color={ink} transparent opacity={strong ? 0.9 : opacity < 1 ? 0.75 : (inkOpacity ?? 0.55)} clippingPlanes={planes} />
         </lineSegments>
       )}
       {cut && hatched && opacity >= 1 && (

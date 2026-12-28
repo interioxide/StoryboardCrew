@@ -70,8 +70,8 @@ export type Annotations = {
 };
 
 export type Subject<Pose> = {
-  /** Backdrop style: `"studio"` (default clean grid) or `"valley"` (outdoor sky + mountains for dams). */
-  stageStyle?: "studio" | "valley" | "section" | undefined;
+  /** Backdrop style: `"studio"` (default clean grid), `"valley"` (outdoor sky + mountains), `"section"` (cutaway earth), or `"workshop"` (cinematic dark automotive bay). */
+  stageStyle?: "studio" | "valley" | "section" | "workshop" | undefined;
   /** What the camera frames, in stage millimetres, when the subject brings its own world and close-ups. */
   shot?: ((part?: string) => { min: Point; max: Point }) | undefined;
   /** A camera flight through scene share `t`, with a wider lens, in place of the stage's own slow swing. */
@@ -105,5 +105,5 @@ export type Subject<Pose> = {
   heatLevel: (part: string) => number;
   finishOf: (part: string) => Finish;
   annotations: (pose: Pose) => Annotations;
-  render: (looks: PartLooks, pose: Pose, view: { heated: boolean; exploded: number; cutPlane: (part: string) => THREE.Plane | undefined }) => React.ReactNode;
+  render: (looks: PartLooks, pose: Pose, view: { heated: boolean; exploded: number; scenePct?: number; cutPlane: (part: string) => THREE.Plane | undefined }) => React.ReactNode;
 };
