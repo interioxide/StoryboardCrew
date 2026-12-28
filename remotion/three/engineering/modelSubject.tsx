@@ -13,7 +13,7 @@ import { gravityCheck, levelAfter } from "../../lib/model/dam";
 import { damSection, sectionClear, sectionDimension, sectionShot, sectionSpot, type SectionItem, type SectionSpot } from "../../lib/model/damSection";
 import { DamSection } from "./DamSection";
 import { pierDimension, pierFigures, pierSection, pierShot, pierSpot, type PierItem, type PierSpot } from "../../lib/model/pierSection";
-import { pierFlight, pierShake } from "../../lib/model/pierCamera";
+import { cutawayFlight, jolt, pierShake } from "../../lib/model/cutawayCamera";
 import { PierSection } from "./PierSection";
 import { boreAt, borePoint } from "../../lib/model/tbm";
 import { arrival, drifted, slipDirection, slipped, faultX, type Rock } from "../../lib/model/terrain";
@@ -435,10 +435,16 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
     ...(cutOpen ? {
       shot: (part?: string) => { const b = sectionShot(cutOpen.plan, part); return { min: cutOpen.place(b.min), max: cutOpen.place(b.max) }; },
       gloom: (at: ModelPose) => cameIn(cutOpen.shows("storm"), at.tSec, at.durationSec ?? 1, 0.9),
+      flight: {
+        lensDeg: 27, at: (t: number) => cutawayFlight(spec.section!.move ?? "steady", t),
+        // Water pouring over the wall or through a gate is felt.
+        shake: (tSec: number, T: number) => jolt(tSec, 0.05 * cameIn(cutOpen.shows("overtop"), tSec, T, 0.8)
+          + (spec.water?.gates ? 0.04 * cameIn({ atPct: spec.water.atPct ?? 0 }, tSec, T, 1.5) : 0)),
+      },
     } : {}),
     ...(works ? { shot: (part?: string) => { const b = pierShot(works.plan, part); return { min: works.place(b.min), max: works.place(b.max) }; },
       flight: {
-        lensDeg: 27, at: (t: number) => pierFlight(spec.works!.move ?? "steady", t),
+        lensDeg: 27, at: (t: number) => cutawayFlight(spec.works!.move ?? "steady", t),
         shake: (tSec: number, T: number) => pierShake(tSec, item => workDone(item, 2.4, tSec, T)),
       },
     } : {}),

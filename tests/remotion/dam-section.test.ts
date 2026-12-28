@@ -75,6 +75,13 @@ describe("a dam section in a script", () => {
     expect(check({ section: {}, water: { gates: true } })[0]).toContain('through "spillway"');
   });
 
+  it("takes a camera move, and stays steady without one", () => {
+    const move = (section: object) => ModelViewSchema.parse({ name: "gravity-dam", section }).section?.move;
+    expect(move({})).toBe("steady");
+    expect(move({ move: "dive" })).toBe("dive");
+    expect(() => move({ move: "spin" })).toThrow();
+  });
+
   it("refuses a label spot without a section", () => {
     expect(check({ labels: [{ part: "dam", text: "Wall", spot: "crest" }] })[0]).toContain("needs a dam `section` view");
   });

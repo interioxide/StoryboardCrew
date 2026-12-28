@@ -3,40 +3,24 @@
  * drilled and filled, a steel wall is driven round them, the water is pumped out, and the pier and deck go up.
  * Drawn in metres; the geometry comes from `lib/model/pierSection.ts`.
  */
-import React, { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import React, { useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bedAt, type PierItem, type PierSectionPlan } from "../../lib/model/pierSection";
 import { Arrow } from "./DamMarks";
 import { Flow } from "./DamSection";
 import { riverHalf, RiverLand } from "./PierLandscape";
-import { pierUniforms, weathered, type Finish, type PierUniforms } from "./pierMaterials";
+import { Block, useCutaway, usePaint, type Paint, type V3 } from "./cutaway";
+import { riverUniforms } from "./cutawayMaterials";
 import { clamp, smooth } from "./sectionTextures";
 import type { Look } from "./subject";
 
 type Shown = (item: PierItem, seconds: number) => number;
-type V3 = [number, number, number];
-/** A finish and colour, made once and shared by everything that wears it. */
-type Paint = (finish: Finish, color: string) => THREE.MeshStandardMaterial;
 type Props = { s: PierSectionPlan; tSec: number; shown: Shown; paint: Paint };
 
 const RUST = "#8A5A3C";
 const HAZARD = "#E3A21A";
 const CONCRETE = "#ADA99F";
-
-const usePaint = (u: PierUniforms): Paint => useMemo(() => {
-  const made = new Map<string, THREE.MeshStandardMaterial>();
-  return (finish, color) => {
-    const key = finish + color;
-    if (!made.has(key)) made.set(key, weathered(u, finish, color, { side: finish === "wall" || color === "#6F5A4B" || color === "#7B7F80" ? THREE.DoubleSide : THREE.FrontSide }));
-    return made.get(key)!;
-  };
-}, [u]);
-
-const Block: React.FC<{ at: V3; size: V3; skin: THREE.Material }> = ({ at, size, skin }) => (
-  <mesh position={at} material={skin} castShadow receiveShadow><boxGeometry args={size} /></mesh>
-);
 
 /** A plain painted box, for small things. */
 const Box: React.FC<{ at: V3; size: V3; color: string; metal?: number }> = ({ at, size, color, metal = 0 }) => (
@@ -380,7 +364,7 @@ export const PierSection: React.FC<{ plan: PierSectionPlan; look: Look; tSec: nu
   const inside = s.depth + (seal * s.seal - s.depth) * dry;
   const deep = s.dam.width;
   const mid = -deep / 2;
-  const u = useMemo(() => pierUniforms(s, riverHalf(s)), [s]);
+  const u = useMemo(() => riverUniforms(s, riverHalf(s)), [s]);
   const paint = usePaint(u);
   u.uT.value = tSec;
   u.uScour.value = scour;
@@ -391,17 +375,7 @@ export const PierSection: React.FC<{ plan: PierSectionPlan; look: Look; tSec: nu
     const open = p.casing > 0 || p.drill > 0;
     hole.set(p.x, open ? s.pile.diameter / 2 : 0, p.drill > 0 ? p.foot : 1e3, open && !p.done ? Math.max(-1, p.shoe + p.drop) : 1e4);
   });
-  const root = useRef<THREE.Group>(null);
-  useFrame(({ camera }) => {
-    if (!root.current) return;
-    root.current.updateWorldMatrix(true, false);
-    camera.updateMatrixWorld();
-    u.uInv.value.copy(root.current.matrixWorld).invert();
-    u.uUnit.value = root.current.matrixWorld.getMaxScaleOnAxis();
-    u.uEye.value.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(u.uInv.value);
-    const ahead = camera.getWorldDirection(new THREE.Vector3());
-    u.uYaw.value = Math.atan2(-ahead.x, -ahead.z);
-  });
+  const root = useCutaway(u);
   const wide = roadWidth(s);
   const stem = wide * 0.6;
   return (

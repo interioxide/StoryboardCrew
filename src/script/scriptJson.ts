@@ -1,6 +1,6 @@
 import { SECTION_ITEMS, SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
 import { PIER_ITEMS, PIER_SPOTS } from "../../remotion/lib/model/pierSection.js";
-import { PIER_MOVES } from "../../remotion/lib/model/pierCamera.js";
+import { CUTAWAY_MOVES } from "../../remotion/lib/model/cutawayCamera.js";
 import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
 import type { Model } from "./modelFile.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
@@ -1536,6 +1536,8 @@ export const ModelViewSchema = z.strictObject({
   section: z.strictObject({
     through: z.enum(["powerhouse", "spillway"]).default("powerhouse"),
     show: z.array(z.strictObject({ item: z.enum(SECTION_ITEMS), ...machineTiming })).max(12).default([]),
+    /** How the camera flies through the scene. */
+    move: z.enum(CUTAWAY_MOVES).default("steady"),
   }).optional(),
   /**
    * A bridge pier being built in a river, cut open and filling the frame. `show` brings in each step from its word;
@@ -1550,7 +1552,7 @@ export const ModelViewSchema = z.strictObject({
       ...machineTiming,
     })).max(PIER_ITEMS.length).default([]),
     /** How the camera flies through the scene. */
-    move: z.enum(PIER_MOVES).default("steady"),
+    move: z.enum(CUTAWAY_MOVES).default("steady"),
   }).optional(),
   /** The tunnel boring machine works from this word: push, stop, build a ring. */
   bore: z.strictObject({

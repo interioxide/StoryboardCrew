@@ -242,8 +242,9 @@ For machines and structures other than the engine. Read `docs/MODEL_CATALOG.md` 
 - Write `model.json` beside `script.json`: use or adjust a ready-made model (`"use"`), or assemble one from catalogue parts. Every size names a value in `machine-sheet.json`; never type a number. If the catalogue cannot show the subject, stop and say which part is missing.
 - Run `npm run model-preview -- videos/<channel>/<slug>` and look at the sheet before writing scenes.
 - Start whole, then cut or single out one part. Explode only after the motion holds. Authored `motions` are for what nothing can compute, and need a source.
+- **A gravity dam:** use `section: { through, show, move }`, not the plain model. The camera rules below apply to it too.
 - **A bridge pier built in a river:** copy the `river-pier` model and use `works: { show, move }` (see `docs/SCRIPT_SYNTAX.md`). List every step that already stands with no timing, and bring the new one in on its word.
-  - Give every scene a camera `move`; without one the camera stays calm. Match it to the line: `dive` to open the video or a new stage, `plunge` down a hole or pile, `rise` as something fills or grows upward, `orbit` round a finished step, `push` onto a detail or danger, `reveal` when something is removed or the whole site matters, `hero` to make the pier or bridge tower.
+  - Give every scene a camera `move`; without one the camera stays calm. Match it to the line: `dive` to open the video or a new stage, `plunge` down a hole or pile, `rise` as something fills or grows upward, `orbit` round a finished step, `push` onto a detail or danger, `reveal` when something is removed or the whole site matters, `hero` to make the pier, bridge or dam tower.
   - Never use the same `move` in two scenes running. Keep `azimuth` within about ±10, since the move adds its own swing.
   - Set `zoom.part` to what the line names, and check a still early in each `dive`, `plunge` and `reveal`: the named part must be in view when its word is spoken.
 

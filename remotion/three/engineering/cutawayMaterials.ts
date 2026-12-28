@@ -1,18 +1,19 @@
 /**
- * Surfaces of the river cutaway, worked out for each pixel so they stay sharp in any close-up: ground, river, sky and
+ * Surfaces of the river and dam cutaways, worked out for each pixel so they stay sharp in any close-up: ground, river, sky and
  * weathered steel and concrete. Metres; colours are linear. Time comes in as a uniform, so a frame is always the same.
  */
 import * as THREE from "three";
 import type { PierSectionPlan } from "../../lib/model/pierSection";
+import type { DamSectionPlan } from "../../lib/model/damSection";
 import { hash2i } from "../../lib/noise";
 
 /** Toward the sun. */
 const SUN = new THREE.Vector3(-0.8, 0.42, -0.42).normalize();
 const HOLES = 8;
 
-export type PierUniforms = ReturnType<typeof pierUniforms>;
+export type CutawayUniforms = ReturnType<typeof uniforms>;
 /** One set for the whole picture, so everything moves and is opened up together. */
-export const pierUniforms = (s: PierSectionPlan, half: number) => ({
+const uniforms = (size: [depth: number, soil: number, half: number, block: number], feature: number, tide: number) => ({
   uT: { value: 0 },
   /** Stage to metres, the camera in metres, and the turn that faces painted trees to it. */
   uInv: { value: new THREE.Matrix4() },
@@ -20,13 +21,22 @@ export const pierUniforms = (s: PierSectionPlan, half: number) => ({
   uYaw: { value: 0 },
   uUnit: { value: 1 },
   uSun: { value: SUN },
-  uSize: { value: new THREE.Vector4(s.depth, s.soil, half, s.pier.width) },
+  uSize: { value: new THREE.Vector4(...size) },
+  /** How much larger stones, ripples and stains are drawn, so they still show on something huge. */
+  uFeature: { value: feature },
+  /** Structures are damp up to here. */
+  uTide: { value: tide },
+  /** How far a storm has closed in, 0 to 1. */
+  uStorm: { value: 0 },
   uScour: { value: 0 },
   /** Bored holes: middle, half width, foot in the ground, and the casing's lower end in the water. */
   uHole: { value: Array.from({ length: HOLES }, () => new THREE.Vector4(0, 0, 0, 1e4)) },
   /** Half width of the box and how high the water stands in it. */
-  uBox: { value: new THREE.Vector2(0, s.depth) },
+  uBox: { value: new THREE.Vector2(0, size[0]) },
 });
+export const riverUniforms = (s: PierSectionPlan, half: number) => uniforms([s.depth, s.soil, half, s.pier.width], 1, s.depth);
+/** For a dam, `half` is the width of its base. */
+export const damUniforms = (s: DamSectionPlan) => uniforms([s.depth, 10, s.base, 1], 4.5, s.river.level);
 
 const NOISE = /* glsl */ `
   float h1(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
@@ -52,7 +62,7 @@ const NOISE = /* glsl */ `
   }`;
 
 const SHARED = /* glsl */ `
-  uniform float uT, uScour, uUnit; uniform vec3 uSun, uEye; uniform vec4 uSize; uniform vec4 uHole[${HOLES}]; uniform vec2 uBox;
+  uniform float uT, uScour, uUnit, uFeature, uTide, uStorm; uniform vec3 uSun, uEye; uniform vec4 uSize; uniform vec4 uHole[${HOLES}]; uniform vec2 uBox;
   float bedAt(float x){
     float near = max(0.0, abs(x) - uSize.w * 0.5) / (uSize.w * 1.2);
     return sin(x * 0.7) * 0.12 + sin(x * 0.23 + 1.0) * 0.2 - uScour * uSize.y * 0.35 * exp(-near * near);
@@ -61,14 +71,15 @@ const SHARED = /* glsl */ `
 
 const PLACE = /* glsl */ `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
-const shader = (u: PierUniforms, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) =>
-  new THREE.ShaderMaterial({ uniforms: u as unknown as Record<string, THREE.IUniform>, vertexShader: PLACE, fragmentShader: NOISE + SHARED + fragmentShader, ...more });
+/** Everything greys and darkens as a storm closes in. */
+const GLOOM = "{ float g = dot(col, vec3(0.3, 0.59, 0.11)); col = mix(col, vec3(g) * vec3(0.6, 0.66, 0.74), uStorm * 0.6); }";
 
-/** Sand, silt, gravel and bedded rock, sawn open; holes and what the current digs are left out. */
-export const groundMaterial = (u: PierUniforms) => shader(u, /* glsl */ `
-  varying vec3 vP;
-  void main(){
-    vec2 p = vP.xy; float ax = abs(p.x);
+const shader = (u: CutawayUniforms, fragmentShader: string, { uniforms: own, ...more }: THREE.ShaderMaterialParameters = {}) =>
+  new THREE.ShaderMaterial({ uniforms: { ...u, ...own } as unknown as Record<string, THREE.IUniform>, vertexShader: PLACE, fragmentShader: NOISE + SHARED + fragmentShader, ...more });
+
+/** Where the land's surface and the rock's lie, in metres, and how shaded a spot is. */
+const RIVER_BED = /* glsl */ `
+    float ax = abs(p.x);
     float top = mix(bedAt(p.x), uSize.x + 2.4, smoothstep(uSize.z - 14.0, uSize.z + 8.0, ax));
     top += (fbm3(vec2(p.x * 1.7, 4.0)) - 0.5) * 0.22;
     if (p.y > top) discard;
@@ -80,9 +91,25 @@ export const groundMaterial = (u: PierUniforms) => shader(u, /* glsl */ `
       vec2 out2 = max(vec2(dx, h.z - p.y), 0.0);
       shade *= 1.0 - 0.45 * exp(-length(out2) * 2.6) * step(h.z, -0.05);
     }
+    float rockTop = -uSize.y + (fbm3(vec2(p.x * 0.11, 2.0)) - 0.5) * 3.6 + (fbm3(vec2(p.x * 0.9, 7.0)) - 0.5) * 0.9;
+`;
+/** Loose ground over the rock, stripped away where the dam is keyed in. */
+const DAM_BED = /* glsl */ `
+    float shade = 1.0, off = max(-p.x, p.x - uSize.z);
+    float top = off < 0.0 ? 0.05 : (fbm3(vec2(p.x * 0.11, 4.0)) - 0.4) * 1.6 * smoothstep(0.0, 12.0, off);
+    if (p.y > top) discard;
+    float rockTop = off < 0.0 ? 1.0 : -(1.0 + 13.0 * fbm3(vec2(p.x * 0.045, 2.0))) * smoothstep(-1.0, 18.0, off);
+    shade *= off < 0.0 ? mix(0.55, 1.0, smoothstep(0.0, 5.0, -p.y)) : 1.0;
+`;
+
+/** Sand, silt, gravel and bedded rock, sawn open; holes and what the current digs are left out. */
+const ground = (u: CutawayUniforms, bed: string) => shader(u, /* glsl */ `
+  varying vec3 vP;
+  void main(){
+    vec2 p = vP.xy;${bed}
+    p /= uFeature; top /= uFeature; rockTop /= uFeature;
     float d = top - p.y;
     float bend = (fbm3(p * vec2(0.07, 0.16)) - 0.5) * 5.0;
-    float rockTop = -uSize.y + (fbm3(vec2(p.x * 0.11, 2.0)) - 0.5) * 3.6 + (fbm3(vec2(p.x * 0.9, 7.0)) - 0.5) * 0.9;
     vec3 col; float h; vec2 slope = vec2(0.0); float px = length(vec2(dFdx(p.x), dFdy(p.y)));
     if (p.y > rockTop) {
       float grain = vn(p * 26.0) * 0.6 + vn(p * 61.0) * 0.4;
@@ -122,20 +149,23 @@ export const groundMaterial = (u: PierUniforms) => shader(u, /* glsl */ `
     float lit = max(dot(n, normalize(vec3(-0.62, 0.66, 0.55))), 0.0);
     col *= (vec3(0.42, 0.45, 0.5) + vec3(1.35, 1.2, 0.98) * lit) * shade;
     col *= mix(1.0, 0.62, smoothstep(6.0, 70.0, d));
+    col *= 1.0 - 0.3 * uStorm;
     gl_FragColor = vec4(col, 1.0);
   }`);
+export const groundMaterial = (u: CutawayUniforms) => ground(u, RIVER_BED);
+export const bedrockMaterial = (u: CutawayUniforms) => ground(u, DAM_BED);
 
 /** The river's cut side: light falling through silty water, thicker and darker toward the bed. */
-export const riverFaceMaterial = (u: PierUniforms, still: boolean) => shader(u, /* glsl */ `
-  varying vec3 vP;
+const waterFace = (u: CutawayUniforms, tones: [string, string, string], silty: number, surface: string, own: Record<string, THREE.IUniform> = {}) => shader(u, /* glsl */ `
+  uniform float uLevel, uRun; varying vec3 vP;
   void main(){
-    vec2 p = vP.xy; bool boxed = uBox.x > 0.0 && abs(p.x) < uBox.x;
-    ${still ? "if (!boxed) discard; float level = uBox.y + wave(vec2(p.x * 1.6, 0.0)) * 0.35;" : "if (boxed) discard; float level = uSize.x + wave(vec2(p.x, 0.0));"}
+    vec2 p = vP.xy;
+    ${surface}
     if (p.y > level) discard;
-    for (int i = 0; i < ${HOLES}; i++) { vec4 h = uHole[i]; if (h.y > 0.0 && abs(p.x - h.x) < h.y && (p.y > h.w || p.y < bedAt(p.x))) discard; }
-    float d = level - p.y, k = clamp(d / uSize.x, 0.0, 1.4);
-    vec3 col = mix(srgb(vec3(0.44, 0.60, 0.52)), srgb(vec3(0.20, 0.38, 0.35)), smoothstep(0.0, 0.45, k));
-    col = mix(col, srgb(vec3(0.07, 0.19, 0.2)), smoothstep(0.35, 1.2, k));
+    float k = clamp((level - p.y) / uSize.x, 0.0, 1.4), low = (p.y - bed) / uFeature; p /= uFeature;
+    float d = level / uFeature - p.y;
+    vec3 col = mix(srgb(vec3(${tones[0]})), srgb(vec3(${tones[1]})), smoothstep(0.0, 0.45, k));
+    col = mix(col, srgb(vec3(${tones[2]})), smoothstep(0.35, 1.2, k));
     float t = uT;
     float murk = fbm(vec2(p.x * 0.16 + t * 0.1 + fbm3(p * 0.3 - t * 0.12) * 1.4, p.y * 0.34 - t * 0.05));
     col *= 0.62 + 0.76 * murk;
@@ -145,15 +175,29 @@ export const riverFaceMaterial = (u: PierUniforms, still: boolean) => shader(u, 
     vec2 c = p * 1.3 + vec2(t * 0.5, -t * 0.25); float net = abs(vn(c + fbm3(c * 0.8 + t * 0.4)) - 0.5);
     col += vec3(0.5, 0.62, 0.5) * smoothstep(0.09, 0.0, net) * exp(-d * 1.1) * 0.5;
     // Silt hangs over the bed and drifts by; more of it where the current digs.
-    float low = p.y - bedAt(p.x);
     float cloud = fbm(vec2(p.x * 0.45 - t * 0.55, p.y * 0.8 + t * 0.16));
-    col = mix(col, srgb(vec3(0.55, 0.47, 0.34)) * 0.62, clamp(exp(-max(low, 0.0) * (1.1 - 0.75 * uScour)) * (0.35 + cloud) * (0.6 + 0.7 * uScour), 0.0, 0.88));
+    col = mix(col, srgb(vec3(0.55, 0.47, 0.34)) * 0.62, clamp(exp(-max(low, 0.0) * (1.1 - 0.75 * uScour)) * (0.35 + cloud) * (0.6 + 0.7 * uScour), 0.0, 0.88) * ${silty.toFixed(2)});
     vec2 g = (p + vec2(-t * 0.5 + sin(p.y + t) * 0.1, sin(p.x * 0.7 + t * 0.6) * 0.2)) * 2.4; vec2 cell = floor(g);
     float mote = smoothstep(0.09, 0.02, length(fract(g) - 0.2 - 0.6 * h2(cell))) * step(0.72, h1(cell + 9.0));
     col += vec3(0.4, 0.42, 0.32) * mote * 0.45 * exp(-k);
     col = mix(col, srgb(vec3(0.86, 0.95, 0.92)), smoothstep(0.16, 0.02, d) * 0.75);
+    ${GLOOM}
     gl_FragColor = vec4(col, 1.0);
-  }`);
+  }`, { uniforms: own });
+
+const HOLED = `for (int i = 0; i < ${HOLES}; i++) { vec4 h = uHole[i]; if (h.y > 0.0 && abs(p.x - h.x) < h.y && (p.y > h.w || p.y < bedAt(p.x))) discard; }
+    float bed = bedAt(p.x);`;
+export const riverFaceMaterial = (u: CutawayUniforms, still: boolean) => waterFace(u, ["0.44, 0.60, 0.52", "0.20, 0.38, 0.35", "0.07, 0.19, 0.2"], 1, `bool boxed = uBox.x > 0.0 && abs(p.x) < uBox.x;
+    ${still ? "if (!boxed) discard; float level = uBox.y + wave(vec2(p.x * 1.6, 0.0)) * 0.35;" : "if (boxed) discard; float level = uSize.x + wave(vec2(p.x, 0.0));"}
+    ${HOLED}`);
+
+/** One stretch of a dam's water, with its own level and speed. */
+export type Reach = { uLevel: { value: number }; uRun: { value: number } };
+/** A deep lake is clear and blue; the river below it runs greener. */
+export const lakeFaceMaterial = (u: CutawayUniforms, reach: Reach, lake: boolean) => waterFace(
+  u, lake ? ["0.42, 0.66, 0.66", "0.13, 0.38, 0.45", "0.04, 0.15, 0.22"] : ["0.44, 0.64, 0.58", "0.18, 0.42, 0.42", "0.10, 0.28, 0.30"], 0.55,
+  "float level = uLevel + wave(vec2(p.x, 0.0) / uFeature) * uFeature * 0.6; float bed = 0.0;", reach,
+);
 
 const SKY = /* glsl */ `
   /** Light from a direction: warm and pale low down, blue overhead, bright round the sun. */
@@ -166,40 +210,51 @@ const SKY = /* glsl */ `
   }`;
 
 /** The river from above, running toward the viewer: ripples mirror the sky, the banks and the sun. */
-export const riverTopMaterial = (u: PierUniforms, still: boolean) => shader(u, SKY + /* glsl */ `
-  varying vec3 vP;
+const waterTop = (u: CutawayUniforms, w: { pace: string; keep: string; banks: string; deep: [string, string]; lift: string; haze: string; chop: string }, own: Record<string, THREE.IUniform> = {}) => shader(u, SKY + /* glsl */ `
+  uniform float uLevel, uRun; varying vec3 vP;
   float ripple(vec2 q, float far){
-    float t = uT * ${still ? "0.25" : "1.0"};
+    float t = uT * ${w.pace};
     return fbm3(vec2(q.x * 0.5 + fbm3(q * 0.1) * 1.5, q.y * 0.2 - t * 0.75)) * 0.75 + (1.0 - far) * fbm3(vec2(q.x * 1.9 + t * 0.35, q.y * 0.95 - t * 1.7)) * 0.3;
   }
   void main(){
-    vec2 q = vP.xz; bool boxed = abs(q.x) < uBox.x && q.y > -uBox.x * 2.0;
-    if (${still ? "!boxed" : "boxed"}) discard;
-    vec3 v = normalize(vP - uEye); float dist = length(vP - uEye); float far = smoothstep(60.0, 420.0, dist);
+    vec2 q = vP.xz; ${w.keep}
+    float side = ${w.banks}; q /= uFeature;
+    vec3 v = normalize(vP - uEye); float dist = length(vP - uEye) / uFeature; float far = smoothstep(60.0, 420.0, dist);
     float e = 0.12 + dist * 0.0022, a = ripple(q, far);
     vec2 g = vec2(ripple(q + vec2(e, 0), far) - a, ripple(q + vec2(0, e), far) - a) / e;
-    vec3 n = normalize(vec3(-g.x * 0.34, 1.0, -g.y * 0.34) * vec3(1.0 - far * 0.6, 1.0, 1.0 - far * 0.6));
+    vec3 n = normalize(vec3(-g.x * ${w.chop}, 1.0, -g.y * ${w.chop}) * vec3(1.0 - far * 0.6, 1.0, 1.0 - far * 0.6));
     vec3 r = reflect(v, n); r.y = abs(r.y);
     float fres = 0.03 + 0.97 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
-    vec3 deep = mix(srgb(vec3(0.17, 0.31, 0.27)), srgb(vec3(0.38, 0.41, 0.30)), fbm3(vec2(q.x * 0.07, q.y * 0.02 - uT * 0.05)) * 0.8);
+    vec3 deep = mix(srgb(vec3(${w.deep[0]})), srgb(vec3(${w.deep[1]})), fbm3(vec2(q.x * 0.07, q.y * 0.02 - uT * 0.05)) * 0.8);
     vec3 mirror = skyAt(r);
     // Wooded banks stand dark in the water at their feet.
-    float side = smoothstep(uSize.z * 0.35, uSize.z * 0.95, abs(q.x)) + smoothstep(120.0, 420.0, -q.y) * 0.6;
     mirror = mix(mirror, srgb(vec3(0.62, 0.72, 0.76)), 0.55 * smoothstep(0.3, 0.02, r.y));
     mirror = mix(mirror, srgb(vec3(0.20, 0.30, 0.17)), clamp(side, 0.0, 0.85) * smoothstep(0.42, 0.08, r.y));
     vec3 col = mix(deep, mirror, clamp(fres * 0.92, 0.0, 0.85));
     col += vec3(1.0, 0.82, 0.55) * pow(max(dot(r, uSun), 0.0), 160.0) * 2.4;
     float streak = smoothstep(0.62, 0.78, fbm(vec2(q.x * 0.55, q.y * 0.07 - uT * 0.3)));
     col = mix(col, srgb(vec3(0.82, 0.87, 0.82)), streak * 0.16 * (1.0 - far));
-    col = mix(col, srgb(vec3(0.83, 0.86, 0.85)), smoothstep(200.0, 1100.0, dist) * 0.6);
+    col = mix(col, srgb(vec3(0.83, 0.86, 0.85)), smoothstep(${w.haze}, dist * uFeature) * 0.6);
+    ${GLOOM}
     gl_FragColor = vec4(col, 1.0);
   }`, {
-  vertexShader: NOISE + SHARED + /* glsl */ `varying vec3 vP; void main(){ vP = position; vP.y += wave(position.xz) * ${still ? "0.35" : "1.0"} * smoothstep(-60.0, 0.0, position.z);
+  uniforms: own,
+  vertexShader: NOISE + SHARED + `uniform float uLevel, uRun; varying vec3 vP; void main(){ vP = position; float near = smoothstep(-60.0, 0.0, position.z); vP.y += ${w.lift};
     gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); }`,
 });
+export const riverTopMaterial = (u: CutawayUniforms, still: boolean) => waterTop(u, {
+  pace: still ? "0.25" : "1.0", keep: `bool boxed = abs(q.x) < uBox.x && q.y > -uBox.x * 2.0; if (${still ? "!boxed" : "boxed"}) discard;`,
+  banks: "smoothstep(uSize.z * 0.35, uSize.z * 0.95, abs(q.x)) + smoothstep(120.0, 420.0, -q.y) * 0.6",
+  deep: ["0.17, 0.31, 0.27", "0.38, 0.41, 0.30"], lift: still ? "wave(position.xz) * 0.35 * near" : "wave(position.xz) * near", haze: "200.0, 1100.0", chop: "0.34",
+});
+/** Drawn at height 0 and stood at its level by the shader. */
+export const lakeTopMaterial = (u: CutawayUniforms, reach: Reach, lake: boolean) => waterTop(u, {
+  pace: "(0.35 + uRun)", keep: "", banks: "smoothstep(90.0, 460.0, -q.y) * 0.8",
+  deep: lake ? ["0.07, 0.27, 0.34", "0.14, 0.36, 0.38"] : ["0.15, 0.33, 0.31", "0.32, 0.42, 0.34"], lift: "uLevel + wave(position.xz / uFeature) * uFeature * 0.6 * near", haze: "2200.0, 8000.0", chop: "0.6",
+}, reach);
 
 /** Late-afternoon sky with heaped cloud drifting over, lit from the sun's side. */
-export const skyMaterial = (u: PierUniforms) => shader(u, SKY + /* glsl */ `
+export const skyMaterial = (u: CutawayUniforms) => shader(u, SKY + /* glsl */ `
   varying vec3 vP;
   float cover(vec2 c){ return fbm(c + fbm3(c * 0.6) * 0.5); }
   void main(){
@@ -207,15 +262,16 @@ export const skyMaterial = (u: PierUniforms) => shader(u, SKY + /* glsl */ `
     float up = max(r.y, 0.0) + 0.09;
     vec2 c = vec2(r.x / up * 0.62 + uT * 0.02, 0.62 / up + uT * 0.006) + 11.0;
     float a = cover(c), toward = cover(c + vec2(-0.11, -0.06));
-    float body = smoothstep(0.47, 0.68, a);
+    float body = smoothstep(0.47 - 0.42 * uStorm, 0.68 - 0.35 * uStorm, a);
     float light = clamp(0.62 + (a - toward) * 3.4 - (a - 0.55) * 0.9, 0.0, 1.0);
     vec3 puff = mix(srgb(vec3(0.60, 0.65, 0.73)), srgb(vec3(1.0, 0.96, 0.89)), light);
     puff += vec3(0.5, 0.3, 0.14) * pow(max(dot(r, uSun), 0.0), 5.0) * light;
-    col = mix(col, puff, body * smoothstep(0.015, 0.1, r.y) * 0.93);
+    puff = mix(puff, srgb(vec3(0.34, 0.38, 0.43)) * (0.35 + 1.5 * smoothstep(0.32, 0.68, a)), uStorm);
+    col = mix(col, puff, body * smoothstep(0.015 - 0.1 * uStorm, 0.1, r.y) * mix(0.93, 1.0, uStorm));
     gl_FragColor = vec4(col, 1.0);
   }`, { depthWrite: false });
 
-export type Finish = "concrete" | "cut" | "rust" | "paint" | "wall";
+export type Finish = "concrete" | "cut" | "mass" | "rust" | "paint" | "wall";
 const FINISH: Record<Finish, string> = {
   // Board marks, pores, blotches and rain stains.
   concrete: `float m = fbm(q * 0.55); float pore = 0.6 * smoothstep(0.93, 0.97, h1(floor(q * 9.0))) * smoothstep(0.3, 0.1, length(fract(q * 9.0) - 0.5)); float run = smoothstep(0.52, 0.8, fbm3(vec2(q.x * 1.7, q.y * 0.09)));
@@ -224,6 +280,11 @@ const FINISH: Record<Finish, string> = {
   // Sawn through: stones of every size in grey paste.
   cut: `vec4 s1 = stones(q * 3.4, 0.62), s2 = stones(q * 7.5 + 3.0, 0.6); vec4 st = s1.z > 0.0 ? s1 : s2;
     tint = 0.78 + 0.32 * fbm(q * 0.8) + (vn(q * 30.0) - 0.5) * 0.1; tint = mix(tint, 0.62 + 0.6 * st.w, st.z * 0.75); bump = fbm3(q * 3.0) * 0.03;`,
+  // A dam's concrete sawn through: big stones, and the seams between one day's pour and the next.
+  mass: `vec4 s1 = stones(q * 2.1, 0.55), s2 = stones(q * 5.0 + 3.0, 0.6); vec4 st = s1.z > 0.0 ? s1 : s2;
+    float seam = abs(fract(q.y / 1.7 + (fbm3(q * 0.3) - 0.5) * 0.12) - 0.5), pour = h1(vec2(floor(q.y / 1.7 + 0.5), 3.0));
+    tint = 0.8 + 0.26 * fbm(q * 0.5) + (pour - 0.5) * 0.2 + (vn(q * 24.0) - 0.5) * 0.08; tint = mix(tint, 0.66 + 0.5 * st.w, st.z * 0.6);
+    tint *= 1.0 - 0.42 * smoothstep(0.46, 0.5, seam); bump = fbm3(q * 2.4) * 0.03;`,
   // Rolled steel left in the weather: scale, rust blooms and runs.
   rust: `float m = fbm(q * 0.8), f = fbm3(q * 5.0); float run = fbm3(vec2(q.x * 2.6, q.y * 0.14)); float r = smoothstep(0.38, 0.66, m * 0.6 + run * 0.5);
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(srgb(vec3(0.35, 0.19, 0.11)), srgb(vec3(0.63, 0.35, 0.17)), f), r * 0.85); tint = 0.7 + 0.5 * f; rusty = r; bump = f * 0.025 + m * 0.02;`,
@@ -235,7 +296,7 @@ const FINISH: Record<Finish, string> = {
 };
 
 /** A lit material carrying a finish that belongs to the object, wet up to the waterline. */
-export function weathered(u: PierUniforms, finish: Finish, color: string, more: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
+export function weathered(u: CutawayUniforms, finish: Finish, color: string, more: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const metal = finish === "rust" ? 0.45 : finish === "paint" ? 0.15 : 0;
   const m = new THREE.MeshStandardMaterial({ color, roughness: finish === "paint" ? 0.55 : finish === "rust" ? 0.62 : 0.88, metalness: metal, envMapIntensity: 0.7, ...more });
   m.onBeforeCompile = p => {
@@ -246,21 +307,21 @@ export function weathered(u: PierUniforms, finish: Finish, color: string, more: 
     p.fragmentShader = p.fragmentShader
       .replace("#include <common>", `#include <common>\nvarying vec3 vL, vM, vFace; float bump, rusty;\n${NOISE}\n${SHARED}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        { vec2 q = vFace.y > max(vFace.x, vFace.z) ? vL.xz : vFace.x > vFace.z ? vL.zy : vL.xy; q += 50.0;
+        { vec2 q = vFace.y > max(vFace.x, vFace.z) ? vL.xz : vFace.x > vFace.z ? vL.zy : vL.xy; q = q / uFeature + 50.0;
           float tint = 1.0; bump = 0.0; rusty = 0.0; ${FINISH[finish]}
           diffuseColor.rgb *= tint;
           // Damp and green a little above the water, darker below it.
-          float tide = uSize.x + 0.7 + (fbm3(vL.xz * 1.3 + 50.0) - 0.5) * 0.8 - vM.y;
+          float tide = uTide + 0.7 + (fbm3(vL.xz * 1.3 + 50.0) - 0.5) * 0.8 - vM.y;
           float damp = smoothstep(0.0, 0.5, tide) * step(0.0, vM.y);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.68, 0.58), damp * 0.8); }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, rusty * 0.8);")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - rusty * 0.8;")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(bump) * uUnit, hy = dFdy(bump) * uUnit;
+        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(bump) * uUnit * uFeature, hy = dFdy(bump) * uUnit * uFeature;
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
           normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2)); }`);
   };
-  m.customProgramCacheKey = () => `pier-${finish}`;
+  m.customProgramCacheKey = () => `cutaway-${finish}`;
   return m;
 }
 
@@ -370,18 +431,22 @@ export function plantTexture(kind: Plant): THREE.DataTexture {
 }
 
 /** Painted plants, turned to the camera and moving in the wind. */
-export function plantMaterial(u: PierUniforms, kind: Plant): THREE.MeshBasicMaterial {
+export function plantMaterial(u: CutawayUniforms, kind: Plant): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ map: plantTexture(kind), alphaTest: 0.36, side: THREE.DoubleSide, toneMapped: false });
   m.onBeforeCompile = p => {
     Object.assign(p.uniforms, u);
     p.vertexShader = p.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uT, uYaw;")
+      .replace("#include <common>", "#include <common>\nuniform float uT, uYaw, uStorm;")
       .replace("#include <begin_vertex>", `vec3 transformed = position;
         vec2 root = instanceMatrix[3].xz;
-        float gust = sin(uT * 1.5 + root.x * 0.07 + root.y * 0.05) + 0.5 * sin(uT * 3.7 + root.x * 0.9);
+        float gust = (1.0 + 1.6 * uStorm) * sin(uT * (1.5 + uStorm) + root.x * 0.07 + root.y * 0.05) + 0.5 * sin(uT * 3.7 + root.x * 0.9);
         transformed.x += gust * ${kind === "reed" ? "0.05" : kind === "palm" ? "0.028" : "0.013"} * position.y * position.y;
         transformed.xz = mat2(cos(uYaw), -sin(uYaw), sin(uYaw), cos(uYaw)) * transformed.xz;`);
+    p.fragmentShader = p.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uStorm;")
+      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n{ vec3 col = gl_FragColor.rgb; " + GLOOM + " gl_FragColor.rgb = col; }");
   };
-  m.customProgramCacheKey = () => `pier-plant-${kind}`;
+  m.customProgramCacheKey = () => `cutaway-plant-${kind}`;
+
   return m;
 }

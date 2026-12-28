@@ -2,7 +2,7 @@
  * What the engineering stage needs from the thing it shows. The engine is one subject; a model assembled from parts
  * is another. Everything else (stage, camera, cuts, exploded view, spotlight, overlay) is shared.
  */
-import type { Flight } from "../../lib/model/pierCamera";
+import type { Flight } from "../../lib/model/cutawayCamera";
 import type { Rock } from "../../lib/model/terrain";
 import type React from "react";
 import type * as THREE from "three";

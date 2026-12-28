@@ -1,8 +1,8 @@
-/** Camera flights for the river cutaway. Each is worked out from how far through the scene it is, so a frame never changes. Pure. */
+/** Camera flights for the river and dam cutaways. Each is worked out from how far through the scene it is, so a frame never changes. Pure. */
 import type { PierItem } from "./pierSection.ts";
 
-export const PIER_MOVES = ["steady", "dive", "rise", "orbit", "push", "reveal", "plunge", "hero"] as const;
-export type PierMove = (typeof PIER_MOVES)[number];
+export const CUTAWAY_MOVES = ["steady", "dive", "rise", "orbit", "push", "reveal", "plunge", "hero"] as const;
+export type CutawayMove = (typeof CUTAWAY_MOVES)[number];
 
 /** Degrees round and above the work, how close (1 fills the frame), frame heights the view is raised by, and lean. */
 export type Flight = { azimuth: number; elevation: number; closer: number; raise: number; roll: number };
@@ -12,7 +12,7 @@ const smooth = (n: number) => { const x = Math.min(1, Math.max(0, n)); return x 
 const settle = (n: number) => 1 - (1 - Math.min(1, Math.max(0, n))) ** 3;
 const from = (a: number, b: number, k: number) => a + (b - a) * k;
 
-const FLIGHTS: Record<PierMove, (t: number) => Flight> = {
+const FLIGHTS: Record<CutawayMove, (t: number) => Flight> = {
   steady: t => ({ azimuth: 18 * (t - 0.5), elevation: 3.4, closer: 1 + 0.12 * t, raise: 0, roll: 0 }),
   /** Down out of the air to the open side of the river. */
   dive: t => { const k = smooth(t / 0.62); return { azimuth: from(22, 0, k) - 6 * t, elevation: from(32, 4, k), closer: from(0.62, 1, k) + 0.08 * t, raise: from(0.05, 0, k), roll: 3 * Math.sin(Math.PI * k) }; },
@@ -29,7 +29,11 @@ const FLIGHTS: Record<PierMove, (t: number) => Flight> = {
   hero: t => { const k = smooth(t); return { azimuth: from(20, -12, k), elevation: from(-9, -3, k), closer: from(0.94, 1.08, k), raise: 0, roll: from(2.4, -1, k) }; },
 };
 
-export const pierFlight = (move: PierMove, t: number): Flight => FLIGHTS[move](Math.min(1, Math.max(0, t)));
+export const cutawayFlight = (move: CutawayMove, t: number): Flight => FLIGHTS[move](Math.min(1, Math.max(0, t)));
+
+/** A tremble of `size` degrees: sideways, then up and down. */
+export const jolt = (tSec: number, size: number): [number, number] =>
+  [size * (Math.sin(tSec * 41) + 0.6 * Math.sin(tSec * 67 + 1)), size * (Math.sin(tSec * 47 + 2) + 0.6 * Math.sin(tSec * 73))];
 
 /** What strikes hard enough to feel, with the size of the jolt in degrees. */
 const JOLTS: Partial<Record<PierItem, number>> = { sheets: 0.16, casing: 0.07, drill: 0.05, scour: 0.1, deck: 0.05 };
@@ -37,5 +41,5 @@ const JOLTS: Partial<Record<PierItem, number>> = { sheets: 0.16, casing: 0.07, d
 /** A small jolt while heavy work goes on. `going` is how far along each item is, 0 to 1. */
 export function pierShake(tSec: number, going: (item: PierItem) => number): [number, number] {
   const size = (Object.keys(JOLTS) as PierItem[]).reduce((sum, item) => { const u = going(item); return sum + (u > 0 && u < 1 ? JOLTS[item]! * Math.min(1, u * 6, (1 - u) * 6) : 0); }, 0);
-  return [size * (Math.sin(tSec * 41) + 0.6 * Math.sin(tSec * 67 + 1)), size * (Math.sin(tSec * 47 + 2) + 0.6 * Math.sin(tSec * 73))];
+  return jolt(tSec, size);
 }

@@ -8,10 +8,11 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { hillAt, straight, type DamSectionPlan, type P2, type SectionItem } from "../../lib/model/damSection";
 import type { Vec } from "../../lib/model/registry";
 import { hash2i } from "../../lib/noise";
-import { getWaterNormalTexture } from "../waterTex";
-import { Bedrock, FAR, Rain, Sky } from "./DamLandscape";
+import { Block, FAR, useCutaway, usePaint, type Paint } from "./cutaway";
+import { damUniforms } from "./cutawayMaterials";
+import { Rain, Reaches, Valley } from "./DamLandscape";
 import { Arrow } from "./DamMarks";
-import { clamp, cutConcreteTexture, foamTexture, lakeTexture, pipeWaterTexture, shaftTexture, smooth, sprayTexture, steelTexture, surfaceTexture, wallTexture } from "./sectionTextures";
+import { clamp, foamTexture, pipeWaterTexture, smooth, sprayTexture, steelTexture } from "./sectionTextures";
 import type { Look } from "./subject";
 
 /** A fixed scatter: the same numbers in every browser tab that renders a frame. */
@@ -52,7 +53,17 @@ export const Band: React.FC<{ path: P2[]; half: number; share?: number; z: numbe
 };
 
 /** A steel pipe cut along its length, with the water racing down it. */
-const Pipe: React.FC<{ path: P2[]; half: number; share: number; tSec: number }> = ({ path, half, share, tSec }) => {
+const Pipe: React.FC<{ path: P2[]; half: number; share: number; tSec: number; skin: THREE.Material }> = ({ path, half, share, tSec, skin }) => {
+  // The pipe's sawn walls stand out from the cut as two rounded rims.
+  const rims = useMemo(() => {
+    const curve = curveOf(path);
+    const n = Math.max(2, Math.round(60 * share));
+    return [-1, 1].map(k => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n + 1 }, (_, i) => {
+      const u = Math.max(1e-4, share) * (i / n);
+      const [p, t] = [curve.getPointAt(u), curve.getTangentAt(u)];
+      return new THREE.Vector3(p.x - t.y * half * 1.18 * k, p.y + t.x * half * 1.18 * k, 0.3);
+    })), n * 2, half * 0.2, 10));
+  }, [path, half, share]);
   const steel = useMemo(steelTexture, []);
   const water = useMemo(() => { const t = pipeWaterTexture().clone(); t.needsUpdate = true; return t; }, []);
   water.offset.x = -((tSec * 1.15) % 1);
@@ -60,6 +71,7 @@ const Pipe: React.FC<{ path: P2[]; half: number; share: number; tSec: number }> 
     <>
       <Band path={path} half={half * 1.36} share={share} z={0.5} map={steel} order={1007} />
       <Band path={path} half={half} share={share} z={0.7} map={water} order={1008} />
+      {share > 0.02 && rims.map((g, k) => <mesh key={k} geometry={g} material={skin} castShadow />)}
       {share > 0.98 && <Bubbles path={path} half={half} tSec={tSec} />}
     </>
   );
@@ -118,51 +130,6 @@ export const Box: React.FC<{ at: Vec; size: Vec; color: string; emissive?: strin
   </mesh>
 );
 
-/** Still or running water with its cut face at the front and its surface reaching back to the shore. */
-/** `swell` scales the ripples: 1 for a lake seen from far off. `silt` tints muddy water. */
-export const Water: React.FC<{ from: number; to: number; level: number; back: number; tSec: number; run: number; dull: number; swell?: number; silt?: string }> = ({ from, to, level, back, tSec, run, dull, swell = 1, silt = "#FFFFFF" }) => {
-  const maps = useMemo(() => {
-    const own = (t: THREE.Texture, x: number, y: number) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(x, y); c.needsUpdate = true; return c; };
-    const wide = to - from;
-    return {
-      face: own(lakeTexture(), wide / 230, 1), shafts: own(shaftTexture(), wide / 230, 1),
-      top: own(surfaceTexture(), wide / 210, back / 210), ripple: own(getWaterNormalTexture("river"), wide / 60, back / 60),
-    };
-  }, [from, to, back]);
-  const drift = tSec * (0.004 + run * 0.1);
-  maps.face.offset.x = -drift % 1;
-  maps.shafts.offset.x = Math.sin(tSec * 0.35) * 0.02;
-  maps.top.offset.set((-drift * 1.2 - tSec * 0.004) % 1, (tSec * 0.006) % 1);
-  maps.ripple.offset.set((-tSec * (0.03 + run * 0.3)) % 1, (tSec * 0.02) % 1);
-  const mid = (from + to) / 2;
-  const tint = `#${new THREE.Color(silt).lerp(new THREE.Color("#74838C"), dull).getHexString()}`;
-  /** The surface where the cut meets it, heaving a little. */
-  const edge: P2[] = [];
-  for (let x = Math.max(from, -420); x <= Math.min(to, 620); x += 5 * swell) {
-    edge.push([x, level + (-0.35 + (Math.sin((x / swell) * 0.21 - tSec * (1.4 + run * 4)) * 0.3 + Math.sin((x / swell) * 0.083 + tSec * 0.9) * 0.35) * (1 + dull)) * swell]);
-  }
-  edge.push([Math.min(to, 620), edge.at(-1)?.[1] ?? level]);
-  return level <= 0.2 ? null : (
-    <>
-      <mesh position={[mid, level / 2, 0.15]}>
-        <planeGeometry args={[to - from, level]} />
-        <meshBasicMaterial map={maps.face} color={tint} toneMapped={false} />
-      </mesh>
-      {level > 20 && dull < 0.5 && (
-        <mesh position={[mid, level / 2, 0.2]} renderOrder={1001}>
-          <planeGeometry args={[to - from, level]} />
-          <meshBasicMaterial map={maps.shafts} transparent opacity={1 - dull * 2} depthWrite={false} toneMapped={false} />
-        </mesh>
-      )}
-      <mesh position={[mid, level, -back / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[to - from, back]} />
-        <meshStandardMaterial map={maps.top} color={tint} normalMap={maps.ripple} normalScale={new THREE.Vector2(0.5, 0.5)} roughness={0.32} envMapIntensity={0.8} />
-      </mesh>
-      {edge.length > 2 && <Band path={edge} half={0.55 * swell} z={0.35} color="#CDEBF2" opacity={0.9 - dull * 0.4} order={1002} />}
-    </>
-  );
-};
-
 /** The lake drawn as what it is, a store of energy: its bars fill as the water rises. */
 const Battery: React.FC<{ s: DamSectionPlan; level: number; shown: number }> = ({ s, level, shown }) => {
   const [left, right, low, high] = [-s.base * 0.64, -9, 9, s.depth - 9];
@@ -188,23 +155,22 @@ const Battery: React.FC<{ s: DamSectionPlan; level: number; shown: number }> = (
   );
 };
 
-const Machines: React.FC<{ s: DamSectionPlan; tSec: number; run: number }> = ({ s, tSec, run }) => {
+const Machines: React.FC<{ s: DamSectionPlan; tSec: number; run: number; paint: Paint }> = ({ s, tSec, run, paint }) => {
   const { house, turbine, generator } = s;
   const wide = house.right - house.left;
   const mid = (house.left + house.right) / 2;
   const deep = 46;
   const turn = tSec * 3.4 * run;
   const wall = 2.6;
-  const plaster = useMemo(() => { const t = cutConcreteTexture().clone(); t.repeat.set(0.7, 0.7); t.needsUpdate = true; return t; }, []);
   return (
     <>
       {/* The hall: floor, back, sides and roof, open toward the viewer. */}
-      <Box at={[mid, house.floor / 2, -deep / 2 - 1]} size={[wide, house.floor, deep]} color="#C9C7BF" map={plaster} />
-      <Box at={[mid, (house.floor + house.height) / 2, -deep]} size={[wide, house.height - house.floor, 2]} color="#FFF3DC" map={plaster} />
+      <Block at={[mid, house.floor / 2, -deep / 2 - 1]} size={[wide, house.floor, deep]} skin={paint("cut", "#A5A197")} />
+      <Block at={[mid, (house.floor + house.height) / 2, -deep]} size={[wide, house.height - house.floor, 2]} skin={paint("concrete", "#D6C9AE")} />
       {[house.left + wall / 2, house.right - wall / 2].map(x => (
-        <Box key={x} at={[x, (house.floor + house.height) / 2, -deep / 2]} size={[wall, house.height - house.floor, deep]} color="#FFFDF6" map={plaster} />
+        <Block key={x} at={[x, (house.floor + house.height) / 2, -deep / 2]} size={[wall, house.height - house.floor, deep]} skin={paint("concrete", "#C6C1B4")} />
       ))}
-      <Box at={[mid, house.height + 1.4, -deep / 2]} size={[wide + 5, 2.8, deep + 4]} color="#55656F" />
+      <Block at={[mid, house.height + 1.4, -deep / 2]} size={[wide + 5, 2.8, deep + 4]} skin={paint("paint", "#566873")} />
       {[-0.3, 0, 0.3].map(u => (
         <React.Fragment key={u}>
           <Box at={[mid + u * wide, house.height * 0.8, -deep + 1.4]} size={[9.4, 8.4, 0.6]} color="#4A535A" />
@@ -212,7 +178,7 @@ const Machines: React.FC<{ s: DamSectionPlan; tSec: number; run: number }> = ({ 
         </React.Fragment>
       ))}
       {/* The travelling crane that lifts the machines out for repair. */}
-      <Box at={[mid, house.height * 0.93, -deep * 0.55]} size={[wide - 6, 1.8, 2.4]} color="#D9A227" metal={0.3} />
+      <Block at={[mid, house.height * 0.93, -deep * 0.55]} size={[wide - 6, 1.8, 2.4]} skin={paint("paint", "#D9A227")} />
       <Box at={[mid + wide * 0.24, house.height * 0.9, -deep * 0.55]} size={[4, 2.6, 3.4]} color="#8C6A1F" metal={0.3} />
       {/* The turbine sits in a chamber of water. */}
       <mesh position={[turbine.x, turbine.y, -0.4]} renderOrder={1009}>
@@ -446,11 +412,15 @@ export const DamSection: React.FC<{
   /** How far an item has come in since its word, over so many seconds. */
   shown: (item: SectionItem, seconds: number) => number;
 }> = ({ plan: s, look, tSec, level: filled, built, gate, push, shown }) => {
-  const [sawn, skin] = useMemo(() => [cutConcreteTexture(), wallTexture()], []);
+  const u = useMemo(() => damUniforms(s), [s]);
+  const paint = usePaint(u);
+  const root = useCutaway(u);
   const walls = useMemo(() => s.bays.map(b => ({ ...b, geometry: extruded(b.outline, b.from - b.to) })), [s]);
   const rim = useMemo(() => straight([[0, 0], [0, s.crown], [s.crest, s.crown], [s.crest, s.sill], [s.base, 0], [0.5, 0]], 2), [s]);
   const storm = smooth(shown("storm", 0.9));
   const risen = smooth(built);
+  u.uT.value = tSec;
+  u.uStorm.value = storm;
   // Until the wall stands the river runs straight through.
   const level = Math.max(s.river.level, s.river.level + (filled - s.river.level) * (built < 1 ? 0 : 1));
   const power = s.through === "powerhouse";
@@ -461,42 +431,41 @@ export const DamSection: React.FC<{
   const bay = s.bays.find(b => b.spill)!;
   const line = shown("flood-line", 0.5);
   return (
-    <>
-      <Sky tSec={tSec} storm={storm} />
-      <Bedrock s={s} />
-      <Water from={-FAR} to={0} level={level} back={620} tSec={tSec} run={built < 1 ? 1 : 0.15} dull={storm * 0.6} />
-      {risen < 1 && <Water from={0} to={power ? s.house.left : s.river.from} level={s.river.level} back={s.width * 0.7} tSec={tSec} run={1} dull={0} />}
-      <Water from={risen < 1 ? 0 : s.river.from} to={FAR} level={s.river.level} back={s.width * 0.7} tSec={tSec} run={1} dull={storm * 0.6} />
+    <group ref={root}>
+      <Valley s={s} u={u} tSec={tSec} level={level} />
+      <Reaches u={u} from={-FAR} to={0} level={level} back={620} run={built < 1 ? 1 : 0.15} lake={built >= 1} tall={s.crown} />
+      {risen < 1 && <Reaches u={u} from={0} to={power ? s.house.left : s.river.from} level={s.river.level} back={s.width * 0.7} run={1} lake={false} tall={s.river.level} />}
+      <Reaches u={u} from={risen < 1 ? 0 : s.river.from} to={FAR} level={s.river.level} back={s.width * 0.7} run={1} lake={false} tall={s.river.level} />
 
       {risen > 0.01 && (
         <group scale={[1, risen, 1]}>
           {walls.map(w => (
             <mesh key={w.from} geometry={w.geometry} position={[0, 0, w.to]} castShadow receiveShadow>
-              <meshStandardMaterial attach="material-0" map={sawn} roughness={0.92} envMapIntensity={0.8} />
-              <meshStandardMaterial attach="material-1" map={skin} roughness={0.9} envMapIntensity={0.8} />
+              <primitive attach="material-0" object={paint("mass", "#A3A5A4")} />
+              <primitive attach="material-1" object={paint("concrete", "#A6A8A6")} />
             </mesh>
           ))}
           {/* Parapets and lamps along the road on the crest. */}
           {s.bays.filter(b => !b.spill).map(b => (
             <React.Fragment key={`p${b.from}`}>
-              {[0.35, s.crest - 0.35].map(x => <Box key={x} at={[x, s.crown + 0.8, (b.from + b.to) / 2]} size={[0.7, 1.6, b.from - b.to]} color="#B9B7AF" />)}
+              {[0.35, s.crest - 0.35].map(x => <Block key={x} at={[x, s.crown + 0.8, (b.from + b.to) / 2]} size={[0.7, 1.6, b.from - b.to]} skin={paint("concrete", "#B9B7AF")} />)}
               <Box at={[s.crest - 1, s.crown + 5, (b.from + b.to) / 2]} size={[0.45, 10, 0.45]} color="#4F585E" metal={0.4} />
               <Box at={[s.crest - 2.4, s.crown + 10, (b.from + b.to) / 2]} size={[3.2, 0.5, 0.6]} color="#4F585E" metal={0.4} />
             </React.Fragment>
           ))}
           {/* The gate in its bay, under the bridge that lifts it. */}
-          <Box at={[3, s.sill + s.gate.height / 2 + gate * s.gate.height * 1.15, (bay.from + bay.to) / 2]} size={[2.6, s.gate.height, s.gateLength - 1]} color="#A8482F" metal={0.45} />
-          <Box at={[s.crest / 2, s.crown + (power ? 0 : s.gate.height * 1.05), (bay.from + bay.to) / 2]} size={[s.crest, 2.4, s.gateLength + 2]} color="#A9ABA8" />
+          <Block at={[3, s.sill + s.gate.height / 2 + gate * s.gate.height * 1.15, (bay.from + bay.to) / 2]} size={[2.6, s.gate.height, s.gateLength - 1]} skin={paint("paint", "#A8482F")} />
+          <Block at={[s.crest / 2, s.crown + (power ? 0 : s.gate.height * 1.05), (bay.from + bay.to) / 2]} size={[s.crest, 2.4, s.gateLength + 2]} skin={paint("concrete", "#A9ABA8")} />
           {!power && [bay.from - 1.5, bay.to + 1.5].map(z => <Box key={z} at={[s.crest / 2 + 1, (s.sill + s.crown + s.gate.height * 1.05) / 2, z]} size={[2.4, s.crown - s.sill + s.gate.height * 1.05, 2.4]} color="#7E8486" metal={0.3} />)}
         </group>
       )}
 
-      {power && risen >= 1 && <Machines s={s} tSec={tSec} run={run > 0 ? 1 : 0} />}
+      {power && risen >= 1 && <Machines s={s} tSec={tSec} run={run > 0 ? 1 : 0} paint={paint} />}
       {power && lights > 0 && <Grid s={s} tSec={tSec} on={lights} />}
       {power && pipe > 0 && (
         <>
-          <Pipe path={s.penstock} half={4.7} share={pipe} tSec={tSec} />
-          <Pipe path={s.tailrace} half={4} share={smooth(run)} tSec={tSec} />
+          <Pipe path={s.penstock} half={4.7} share={pipe} tSec={tSec} skin={paint("paint", "#8E989E")} />
+          <Pipe path={s.tailrace} half={4} share={smooth(run)} tSec={tSec} skin={paint("paint", "#8E989E")} />
         </>
       )}
       {shown("river", 0.4) > 0 && [0, 1, 2, 3, 4, 5].map(k => {
@@ -530,6 +499,6 @@ export const DamSection: React.FC<{
         </mesh>
       ))}
       <Rain tSec={tSec} storm={storm} />
-    </>
+    </group>
   );
 };

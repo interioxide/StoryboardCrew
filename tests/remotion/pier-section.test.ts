@@ -1,4 +1,4 @@
-import { PIER_MOVES, pierFlight, pierShake } from "../../remotion/lib/model/pierCamera.js";
+import { CUTAWAY_MOVES, cutawayFlight, pierShake } from "../../remotion/lib/model/cutawayCamera.js";
 import { describe, expect, it } from "vitest";
 import { bedAt, PIER_SHOTS, PIER_SPOTS, pierErrors, pierSection, pierShot, pierSpot, type PierFigures } from "../../remotion/lib/model/pierSection.js";
 import { expandModelFile, modelErrors } from "../../src/script/modelChecks.js";
@@ -61,10 +61,10 @@ describe("a pier cutaway in a script", () => {
 
 describe("pier camera", () => {
   it("keeps every flight on the open side of the cut, moving smoothly", () => {
-    for (const move of PIER_MOVES) {
-      let last = pierFlight(move, 0);
+    for (const move of CUTAWAY_MOVES) {
+      let last = cutawayFlight(move, 0);
       for (let i = 1; i <= 100; i++) {
-        const now = pierFlight(move, i / 100);
+        const now = cutawayFlight(move, i / 100);
         expect(Math.abs(now.azimuth)).toBeLessThanOrEqual(30);
         expect(now.elevation).toBeGreaterThan(-10);
         expect(now.elevation).toBeLessThan(40);

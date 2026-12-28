@@ -440,11 +440,11 @@ export function SubjectScene<Pose>({
         <StageSetup clipping={Boolean(cut)} />
         <Camera pos={view.pos} lookAt={view.lookAt} up={view.up} fov={lens} far={Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : 30)} />
         <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} grade={Boolean(subject.flight)} />
-        <hemisphereLight args={subject.flight ? ["#C4DAF0", "#7A6A50", 0.55] : outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />
+        <hemisphereLight args={subject.flight ? ["#C4DAF0", "#7A6A50", 0.55 * daylight] : outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />
         <directionalLight
           position={subject.flight ? [-4.2, 4, 3.4] : [-3, 5, 4]}
           color={subject.flight ? "#FFE3B8" : outdoors ? "#FFF7EA" : "#FFFFFF"}
-          intensity={subject.flight ? 1.9 : outdoors ? 1.35 * daylight : 1.15}
+          intensity={subject.flight ? 1.9 * daylight : outdoors ? 1.35 * daylight : 1.15}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-6}
