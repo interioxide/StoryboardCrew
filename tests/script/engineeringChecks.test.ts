@@ -70,7 +70,7 @@ describe("engineering checks", () => {
 
 describe("section cuts", () => {
   it("fails a plane that misses every named part, with the usable range", () => {
-    expect(check({ cut: { parts: ["cylinder-block"], at: 200 } })).toMatch(/misses every part.*use -54 to 54 mm/);
+    expect(check({ cut: { parts: ["cylinder-block"], at: 200 } })).toMatch(/misses every part.*use -55 to 55 mm/);
     expect(check({ cut: { parts: ["cylinder-block", "cylinder-head"], at: 0 } })).toBe("");
     expect(check({ cut: { parts: ["piston"], axis: "y", at: 83 } })).toBe("");
   });

@@ -52,10 +52,32 @@ export function engineLayout(d: EngineDims): EngineLayout {
   };
 }
 
-const extrude = (shape: THREE.Shape, from: number, to: number) =>
-  new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false, curveSegments: 32 }).translate(0, 0, from);
+const extrude = (shape: THREE.Shape, from: number, to: number, bevel = 0) =>
+  new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.2, to - from - bevel * 2),
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel * 0.85,
+    bevelSegments: 2,
+    curveSegments: 32,
+  }).translate(0, 0, from + bevel);
 
 const polygon = (points: [number, number][]) => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+
+/** Rounded rectangle shape centered at origin. */
+function roundedRect(halfX: number, halfY: number, r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-halfX + r, -halfY);
+  s.lineTo(halfX - r, -halfY);
+  s.quadraticCurveTo(halfX, -halfY, halfX, -halfY + r);
+  s.lineTo(halfX, halfY - r);
+  s.quadraticCurveTo(halfX, halfY, halfX - r, halfY);
+  s.lineTo(-halfX + r, halfY);
+  s.quadraticCurveTo(-halfX, halfY, -halfX, halfY - r);
+  s.lineTo(-halfX, -halfY + r);
+  s.quadraticCurveTo(-halfX, -halfY, -halfX + r, -halfY);
+  return s;
+}
 
 const circle = (x: number, y: number, r: number) => {
   const p = new THREE.Path();
@@ -75,22 +97,22 @@ function turned(outline: [number, number][], segments = 48): THREE.BufferGeometr
 const gear = (teeth: number, r: number) =>
   polygon(Array.from({ length: teeth * 4 }, (_, i) => {
     const a = (i / (teeth * 4)) * Math.PI * 2;
-    const rr = r + (i % 4 < 2 ? 1.4 : -1);
+    const rr = r + (i % 4 < 2 ? 1.5 : -1.1);
     return [rr * Math.cos(a), rr * Math.sin(a)] as [number, number];
   }));
 
-function ring(outer: number, inner: number, from: number, to: number, y = 0) {
+function ring(outer: number, inner: number, from: number, to: number, y = 0, bevel = 0) {
   const s = new THREE.Shape();
   s.absarc(0, y, outer, 0, Math.PI * 2, false);
   s.holes.push(circle(0, y, inner));
-  return extrude(s, from, to);
+  return extrude(s, from, to, bevel);
 }
 
-/** Cylinder block: a square liner with the bore, the cam chain slot and air-cooling fins. */
+/** Cylinder block: a rounded-corner cast barrel with the bore, cam chain slot, and rounded air-cooling fins. */
 function block(d: EngineDims, l: EngineLayout): THREE.BufferGeometry[] {
   const bottom = 44;
   const plan = (half: number) => {
-    const s = polygon([[-half, -half], [half, -half], [half, half], [-half, half]]);
+    const s = roundedRect(half, half, 7);
     s.holes.push(circle(0, 0, d.bore / 2));
     s.holes.push(new THREE.Path([[-22, 31], [22, 31], [22, 39], [-22, 39]].map(([x, z]) => new THREE.Vector2(x, z))));
     return s;
@@ -98,10 +120,14 @@ function block(d: EngineDims, l: EngineLayout): THREE.BufferGeometry[] {
   // Drawn in the xz plane, then stood up along y (shape y becomes -z).
   const stand = (half: number, from: number, to: number) => extrude(plan(half), from, to).rotateX(-Math.PI / 2);
   const solids = [stand(43, bottom, l.deckY)];
+  let idx = 0;
   for (let y = bottom + 8; y < l.deckY - 6; y += 11) {
-    const fin = polygon([[-54, -54], [54, -54], [54, 54], [-54, 54]]);
-    fin.holes.push(new THREE.Path([[-43, -43], [-43, 43], [43, 43], [43, -43]].map(([x, z]) => new THREE.Vector2(x, z))));
-    solids.push(extrude(fin, y, y + 3).rotateX(-Math.PI / 2));
+    const reach = 51 + Math.min(4, idx * 0.6);
+    const fin = roundedRect(reach, reach, 9);
+    const hole = roundedRect(43, 43, 7);
+    fin.holes.push(new THREE.Path(hole.getPoints(16).reverse()));
+    solids.push(extrude(fin, y, y + 3.2).rotateX(-Math.PI / 2));
+    idx++;
   }
   return solids;
 }
@@ -139,37 +165,51 @@ function port(d: EngineDims, l: EngineLayout, valve: Valve): THREE.BufferGeometr
   return [extrude(polygon(pts), -24, -22)];
 }
 
-/** Both crank webs with their counterweights, the crank pin and the main journals. */
+/** Both crank webs with beveled forged counterweights, the crank pin, and stepped main journals. */
 function crankshaft(d: EngineDims): THREE.BufferGeometry[] {
   const r = d.stroke / 2;
-  // Drawn with the crank pin at +y: a narrow arm to the pin and a half-round counterweight opposite.
+  // Drawn with the crank pin at +y: sculpted teardrop arm to the pin and balanced half-round counterweight opposite.
   const web = new THREE.Shape();
-  web.moveTo(-13, r);
-  web.absarc(0, r, 13, Math.PI, 0, true);
-  web.lineTo(20, 2);
-  web.lineTo(34, 0);
-  web.absarc(0, 0, 34, 0, Math.PI, true);
-  web.lineTo(-20, 2);
+  web.moveTo(-12.5, r);
+  web.absarc(0, r, 12.5, Math.PI, 0, true);
+  web.quadraticCurveTo(16, r * 0.45, 22, 4);
+  web.quadraticCurveTo(34, 2, 34, -2);
+  web.absarc(0, 0, 34, -0.06, Math.PI + 0.06, true);
+  web.quadraticCurveTo(-34, 2, -22, 4);
+  web.quadraticCurveTo(-16, r * 0.45, -12.5, r);
   web.closePath();
   return [
-    extrude(web, -17, -9), extrude(web.clone(), 9, 17),
-    bar(0, r, 9.5, -12, 12), bar(0, 0, 11, -40, -16), bar(0, 0, 11, 16, 34),
+    extrude(web, -17, -9, 1.1), extrude(web.clone(), 9, 17, 1.1),
+    bar(0, r, 9.5, -12, 12),
+    bar(0, 0, 14, -20, -16), bar(0, 0, 11, -40, -19),
+    bar(0, 0, 14, 16, 20), bar(0, 0, 11, 19, 34),
   ];
 }
 
+/** Forged I-beam connecting rod: beveled big-end & small-end eyes, recessed center web, and outer I-beam flanges. */
 function rod(d: EngineDims): THREE.BufferGeometry[] {
   const L = d.rodLength;
-  const shank = polygon([[-7.5, 14], [7.5, 14], [5, L - 8.5], [-5, L - 8.5]]);
-  return [ring(16, 9.5, -7, 7), ring(10.5, 6.5, -6, 6, L), extrude(shank, -4.5, 4.5)];
+  const web = polygon([[-6.2, 14], [6.2, 14], [4.2, L - 8.5], [-4.2, L - 8.5]]);
+  const leftFlange = polygon([[-7.6, 14], [-4.8, 14], [-3.2, L - 8.5], [-5.2, L - 8.5]]);
+  const rightFlange = polygon([[4.8, 14], [7.6, 14], [5.2, L - 8.5], [3.2, L - 8.5]]);
+  return [
+    ring(16.2, 9.5, -7, 7, 0, 0.8),
+    ring(10.5, 6.5, -6, 6, L, 0.7),
+    extrude(web, -2.0, 2.0),
+    extrude(leftFlange, -4.6, 4.6, 0.4),
+    extrude(rightFlange, -4.6, 4.6, 0.4),
+  ];
 }
 
 function piston(d: EngineDims): THREE.BufferGeometry[] {
   const R = d.bore / 2 - 0.15;
   const groove = (top: number, height: number): [number, number][] =>
-    [[R, top], [R - 2.5, top], [R - 2.5, top - height], [R, top - height]];
+    [[R, top], [R - 2.6, top], [R - 2.6, top - height], [R, top - height]];
+  // Subtle chamfered crown + machined ring lands + sculpted skirt profile
   return [turned([
-    [0, CROWN], [R, CROWN], ...groove(15, 1.5), ...groove(11.5, 1.5), ...groove(8, 2.4),
-    [R, -14], [R - 3, -14], [R - 3.5, 4], [0, 4],
+    [0, CROWN - 1.2], [R * 0.58, CROWN - 1.2], [R * 0.74, CROWN], [R - 1.0, CROWN], [R, CROWN - 0.9],
+    ...groove(15, 1.5), ...groove(11.5, 1.5), ...groove(8, 2.4),
+    [R, -13], [R - 0.8, -14], [R - 3.2, -14], [R - 3.6, 4], [0, 4],
   ].reverse() as [number, number][])];
 }
 
@@ -192,24 +232,39 @@ function lobe(d: EngineDims, l: EngineLayout, valve: Valve, from: number, to: nu
 const camshaft = (d: EngineDims, l: EngineLayout) =>
   [lobe(d, l, "intake", -6.5, -0.5), lobe(d, l, "exhaust", 0.5, 6.5), bar(0, 0, 6, -38, 14)];
 
-/** A rocker arm about its shaft at the origin: pad toward the cam, tip toward the valve stem. */
+/** A beveled forged rocker arm about its shaft at the origin: pad toward the cam, tappet tip toward the valve stem. */
 function rocker(l: EngineLayout, valve: Valve): THREE.BufferGeometry[] {
   const toCam = valve === "intake" ? 1 : -1;
   const [from, to] = valve === "intake" ? [-6.5, -0.5] : [0.5, 6.5];
-  const arm = polygon([
-    [0, -3], [toCam * (l.camArm - 3), 0], [toCam * (l.camArm + 3), 0], [toCam * (l.camArm + 3), 4],
-    [toCam * 3, 8], [-toCam * 3, 8], [-toCam * (l.valveArm + 2.5), 5], [-toCam * (l.valveArm + 2.5), 0],
-    [-toCam * (l.valveArm - 2.5), 0],
-  ]);
-  return [extrude(arm, from!, to!), bar(0, 3, 3.2, -11, 11)];
+  const arm = new THREE.Shape();
+  arm.moveTo(0, -3.5);
+  arm.quadraticCurveTo(toCam * (l.camArm * 0.5), -2, toCam * (l.camArm - 3), -0.5);
+  arm.lineTo(toCam * (l.camArm + 3), -0.5);
+  arm.quadraticCurveTo(toCam * (l.camArm + 4), 2.5, toCam * (l.camArm + 2.5), 4.5);
+  arm.quadraticCurveTo(toCam * (l.camArm * 0.45), 7.5, toCam * 3.5, 8.2);
+  arm.lineTo(-toCam * 3.5, 8.2);
+  arm.quadraticCurveTo(-toCam * (l.valveArm * 0.5), 7.4, -toCam * (l.valveArm + 2.5), 5.2);
+  arm.lineTo(-toCam * (l.valveArm + 2.5), 0);
+  arm.lineTo(-toCam * (l.valveArm - 2.5), 0);
+  arm.quadraticCurveTo(-toCam * (l.valveArm * 0.45), -1.8, 0, -3.5);
+  arm.closePath();
+  return [extrude(arm, from!, to!, 0.55), bar(0, 3, 3.2, -11, 11)];
 }
 
-/** A valve in its own frame: seat face at y = 0, stem up +y. */
+/** A poppet valve with smooth tulip-curve head fillet, 45° seat margin, stem, and stepped spring retainer. */
 function valveSolids(d: EngineDims, l: EngineLayout, valve: Valve): THREE.BufferGeometry[] {
   const R = (valve === "intake" ? d.intakeValveDiameter : d.exhaustValveDiameter) / 2;
-  return [turned([
-    [0, 0], [R - 0.6, 0], [R, 1], [R - 2.5, 2.8], [2.8, 7], [2.8, l.stemLength], [0, l.stemLength],
-  ]), turned([[2.8, l.springTop], [8, l.springTop], [8, l.springTop + 2], [2.8, l.springTop + 2]])];
+  const tulip: [number, number][] = [
+    [0, -0.3], [R - 1.2, -0.3], [R - 0.5, 0], [R, 1.1], [R - 1.4, 2.3],
+    [R * 0.66, 3.3], [R * 0.45, 4.6], [3.3, 6.4], [2.7, 8.2], [2.7, l.stemLength], [0, l.stemLength],
+  ];
+  return [
+    turned(tulip, 48),
+    turned([
+      [2.7, l.springTop - 0.5], [8.2, l.springTop - 0.5], [8.2, l.springTop + 1.5],
+      [5.4, l.springTop + 2.4], [2.7, l.springTop + 2.4],
+    ], 36),
+  ];
 }
 
 export const SPRING_COILS = 5;
@@ -251,12 +306,18 @@ export function springGeometry(radius: number, wire: number, height: number): TH
   return g;
 }
 
-/** Spark plug along +y from its electrode at the origin. */
+/** Spark plug along +y from its electrode at the origin, with crush collar, hex nut, and ribbed porcelain insulator. */
 const sparkPlug = () => [
-  turned([[0, 0], [1.2, 0], [1.2, 4], [0, 4]], 16),
-  turned([[0, 4], [5.5, 4], [5.5, 20], [0, 20]]),
-  turned([[0, 20], [8, 20], [8, 27], [0, 27]], 6),
-  turned([[0, 27], [4, 27], [3, 46], [0, 46]], 24),
+  turned([[0, 0], [1.1, 0], [1.1, 3.8], [0, 3.8]], 16),
+  turned([
+    [0, 3.8], [5.2, 3.8], [5.6, 4.6], [5.2, 6], [5.6, 7.5], [5.2, 9],
+    [5.6, 10.5], [5.2, 12], [5.6, 13.5], [5.5, 18.5], [7.2, 18.5], [7.2, 20], [0, 20],
+  ], 32),
+  turned([[0, 20], [8.2, 20], [8.2, 27], [0, 27]], 6),
+  turned([
+    [0, 27], [5.0, 27], [5.0, 29.5], [4.3, 31], [5.0, 32.5], [4.3, 34],
+    [5.0, 35.5], [4.3, 37], [5.0, 38.5], [4.0, 40.5], [3.6, 44], [2.2, 44], [2.2, 46.5], [0, 46.5],
+  ], 28),
 ];
 
 /** Sprockets as separate solids so each turns about its own centre: crank first, then cam. */

@@ -29,18 +29,18 @@ const UNITS_PER_METRE = 1.6;
 /** Room a standing character takes to either side, gestures included. */
 const CAST_HALF_WIDTH = 0.75;
 
-const StageSetup: React.FC<{ clipping: boolean }> = ({ clipping }) => {
+const StageSetup: React.FC<{ clipping: boolean; envIntensity?: number }> = ({ clipping, envIntensity = 0.55 }) => {
   const { gl, scene } = useThree();
   // Runs while rendering: an effect would run after the first frame has already been captured.
   useMemo(() => {
     gl.localClippingEnabled = clipping;
     gl.toneMapping = THREE.NeutralToneMapping;
-    gl.toneMappingExposure = 1;
+    gl.toneMappingExposure = 1.05;
     const pmrem = new THREE.PMREMGenerator(gl);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.55;
+    scene.environmentIntensity = envIntensity;
     pmrem.dispose();
-  }, [gl, scene, clipping]);
+  }, [gl, scene, clipping, envIntensity]);
   return null;
 };
 
@@ -191,6 +191,103 @@ const ValleyStage: React.FC<{ tSec: number }> = ({ tSec }) => {
   );
 };
 
+/** Cinematic dark automotive engineering bay / workshop stage for mechanical cutaways. */
+const WorkshopStage: React.FC<{ step: number }> = ({ step }) => {
+  const backdropTex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 512;
+    const g = c.getContext("2d")!;
+    const rad = g.createRadialGradient(256, 235, 30, 256, 256, 360);
+    rad.addColorStop(0, "#2C3748");
+    rad.addColorStop(0.45, "#1A222D");
+    rad.addColorStop(1, "#0C1017");
+    g.fillStyle = rad;
+    g.fillRect(0, 0, 512, 512);
+    // Subtle warm overhead workshop bay glow streak
+    const topGlow = g.createLinearGradient(0, 0, 0, 140);
+    topGlow.addColorStop(0, "rgba(255, 214, 165, 0.14)");
+    topGlow.addColorStop(1, "rgba(255, 214, 165, 0)");
+    g.fillStyle = topGlow;
+    g.fillRect(0, 0, 512, 140);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+
+  const floorPbr = useMemo(() => {
+    const pbr = getSurfacePbrSet("metal", "worn");
+    if (!pbr) return null;
+    const clone = (t: THREE.DataTexture) => {
+      const c = t.clone();
+      c.wrapS = c.wrapT = THREE.RepeatWrapping;
+      c.repeat.set(28, 28);
+      c.needsUpdate = true;
+      return c;
+    };
+    return { map: clone(pbr.map), normalMap: clone(pbr.normalMap), roughnessMap: clone(pbr.roughnessMap) };
+  }, []);
+  const floorNormalScale = useMemo(() => new THREE.Vector2(0.32, 0.32), []);
+
+  const lines = useMemo(() => {
+    const build = (major: boolean) => {
+      const p: number[] = [];
+      const n = 36;
+      for (let i = -n; i <= n; i++) {
+        if ((i % 4 === 0) !== major) continue;
+        const u = i * step;
+        const far = n * step;
+        p.push(u, 0.002, -3.5, u, 0.002, 3.5, -far, 0.002, u, far, 0.002, u);
+      }
+      return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+    };
+    return { major: build(true), minor: build(false) };
+  }, [step]);
+
+  return (
+    <>
+      <color attach="background" args={["#10151E"]} />
+      {/* Radial dark workshop studio backdrop wall positioned far behind even wide full-motorcycle framing */}
+      <mesh position={[0, 3.2, -18]} renderOrder={-10}>
+        <planeGeometry args={[68, 38]} />
+        <meshBasicMaterial map={backdropTex} depthWrite={false} fog={false} />
+      </mesh>
+      {/* Subtle architectural workshop bay columns & overhead LED light strips in deep background */}
+      {[-9, -4.5, 0, 4.5, 9].map((x, i) => (
+        <mesh key={`rib-${i}`} position={[x, 4.5, -15.5]} renderOrder={-9}>
+          <boxGeometry args={[0.32, 14, 0.28]} />
+          <meshStandardMaterial color="#18202C" roughness={0.65} metalness={0.5} />
+        </mesh>
+      ))}
+      {[-5.5, 0, 5.5].map((x, i) => (
+        <mesh key={`lamp-${i}`} position={[x, 7.6, -12]} rotation={[Math.PI / 2, 0, 0]} renderOrder={-8}>
+          <planeGeometry args={[3.2, 0.22]} />
+          <meshBasicMaterial color="#FFF1D6" transparent opacity={0.55} />
+        </mesh>
+      ))}
+      {/* Brushed dark steel / sealed concrete engineering workbench floor */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[120, 120]} />
+        <meshStandardMaterial
+          color="#1D2430"
+          map={floorPbr?.map ?? null}
+          normalMap={floorPbr?.normalMap ?? null}
+          normalScale={floorNormalScale}
+          roughnessMap={floorPbr?.roughnessMap ?? null}
+          roughness={0.44}
+          metalness={0.32}
+        />
+      </mesh>
+      <lineSegments geometry={lines.minor}>
+        <lineBasicMaterial color="#2C3A4E" transparent opacity={0.28} />
+      </lineSegments>
+      <lineSegments geometry={lines.major}>
+        <lineBasicMaterial color="#465C78" transparent opacity={0.48} />
+      </lineSegments>
+    </>
+  );
+};
+
 const Stage: React.FC<{ look: Look; step: number }> = ({ look, step }) => {
   const lines = useMemo(() => {
     const build = (major: boolean) => {
@@ -270,6 +367,7 @@ export function SubjectScene<Pose>({
     ex.untilPct === undefined ? 1 : 1 - progress(ex.untilPct * durationSec, EXPLODE_S),
   );
   const outdoors = subject.stageStyle === "valley" || subject.stageStyle === "section";
+  const workshop = subject.stageStyle === "workshop";
   const daylight = 1 - 0.62 * (subject.gloom?.(pose) ?? 0);
   const faded = spec.seeThrough ? progress((spec.seeThrough.atPct ?? 0) * durationSec, CUT_SWEEP_S) : 0;
   const scale = (spec.displayScale / 1000) * UNITS_PER_METRE;
@@ -279,7 +377,7 @@ export function SubjectScene<Pose>({
   const actors = stageCast(scene3d, characters, frame, durationFrames <= 1 ? 0 : frame / (durationFrames - 1), durationFrames, fps);
 
   const e = subject.extents;
-  const lift = subject.stageStyle === "valley" || subject.stageStyle === "section" ? 0 : 0.45;
+  const lift = subject.stageStyle === "valley" || subject.stageStyle === "section" ? 0 : (workshop && e.min[1] < -150 ? 0.02 : 0.45);
   // The subject stands clear of the cast, on the side they are not.
   const halfLength = ((e.max[0] - e.min[0]) / 2) * scale;
   const xs = actors.map(a => a.x);
@@ -353,7 +451,7 @@ export function SubjectScene<Pose>({
         max: whole.max.map((v, n) => v + (close.max[n]! - v) * k) as Vec3,
       };
     } else if (spec.zoom && zoom) {
-      const x = subject.stageStyle === "valley"
+      const x = subject.stageStyle === "valley" || workshop
         ? Math.min(1, Math.max(0, spec.zoom.direction === "in" ? (t - 0.06) / 0.38 : 1 - (t - 0.12) / 0.66))
         : Math.min(1, Math.max(0, spec.zoom.direction === "in" ? (t - 0.65) / 0.35 : 1 - t / 0.35));
       const k = x * x * (3 - 2 * x);
@@ -363,12 +461,12 @@ export function SubjectScene<Pose>({
       const q = toStage(stageFrame, [zoom.max.x + dx, zoom.max.y + dy, zoom.max.z + dz]);
       const rawMin: Vec3 = [origin[0] + Math.min(p[0], q[0]) * scale, origin[1] + Math.min(p[1], q[1]) * scale, origin[2] + Math.min(p[2], q[2]) * scale];
       const rawMax: Vec3 = [origin[0] + Math.max(p[0], q[0]) * scale, origin[1] + Math.max(p[1], q[1]) * scale, origin[2] + Math.max(p[2], q[2]) * scale];
-      // Pad tight close-ups in valley mode so small parts (gate, powerhouse, rock) keep crisp spatial context.
-      if (subject.stageStyle === "valley") {
+      // Pad tight close-ups in valley/workshop mode so small parts keep crisp spatial context.
+      if (subject.stageStyle === "valley" || workshop) {
         const fullW = box.max[0] - box.min[0];
         const fullH = box.max[1] - box.min[1];
-        const minHalfW = fullW * 0.28;
-        const minHalfH = fullH * 0.42;
+        const minHalfW = fullW * (workshop ? 0.24 : 0.28);
+        const minHalfH = fullH * (workshop ? 0.36 : 0.42);
         const cx = (rawMin[0] + rawMax[0]) / 2;
         const cy = (rawMin[1] + rawMax[1]) / 2;
         rawMin[0] = Math.min(rawMin[0], cx - minHalfW);
@@ -444,38 +542,39 @@ export function SubjectScene<Pose>({
     opacityOf: part => (spec.seeThrough?.parts.includes(part) ? 1 - (1 - SHELL_OPACITY) * faded : 1),
     shiftOf,
     heatOf,
-    dimOf: part => (spot && part !== spot ? 0.55 : 0),
+    dimOf: part => (spot && part !== spot ? (workshop ? 0.35 : 0.55) : 0),
     spot,
-    backdrop: look.backdrop,
+    backdrop: workshop ? "#151C26" : look.backdrop,
   };
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" gl={{ stencil: true }} camera={{ position: view.pos, fov: lens }}>
-        <StageSetup clipping={Boolean(cut)} />
-        <Camera pos={view.pos} lookAt={view.lookAt} up={view.up} fov={own?.fov ?? lens} {...(own ? { near: own.near } : {})} far={own?.far ?? Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : 30)} />
-        <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} grade={Boolean(subject.flight ?? subject.camera)} />
-        <hemisphereLight args={subject.flight ? ["#C4DAF0", "#7A6A50", 0.55 * daylight] : outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />
+        <StageSetup clipping={Boolean(cut)} envIntensity={workshop ? 1.1 : 0.55} />
+        <Camera pos={view.pos} lookAt={view.lookAt} up={view.up} fov={own?.fov ?? lens} {...(own ? { near: own.near } : {})} far={own?.far ?? Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : 40)} />
+        <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} grade={Boolean(subject.flight ?? subject.camera) || workshop} />
+        <hemisphereLight args={workshop ? ["#9AC2E8", "#2B241E", 0.48] : subject.flight ? ["#C4DAF0", "#7A6A50", 0.55 * daylight] : outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />
         <directionalLight
-          position={subject.flight ? [-4.2, 4, 3.4] : [-3, 5, 4]}
-          color={subject.flight ? "#FFE3B8" : outdoors ? "#FFF7EA" : "#FFFFFF"}
-          intensity={subject.flight ? 1.9 * daylight : outdoors ? 1.35 * daylight : 1.15}
+          position={workshop ? [-5.5, 8.5, 7.5] : subject.flight ? [-4.2, 4, 3.4] : [-3, 5, 4]}
+          color={workshop ? "#FFE5C4" : subject.flight ? "#FFE3B8" : outdoors ? "#FFF7EA" : "#FFFFFF"}
+          intensity={workshop ? 2.4 : subject.flight ? 1.9 * daylight : outdoors ? 1.35 * daylight : 1.15}
           castShadow
           shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-6}
-          shadow-camera-right={6}
-          shadow-camera-top={6}
-          shadow-camera-bottom={-6}
+          shadow-camera-left={workshop ? -9 : -6}
+          shadow-camera-right={workshop ? 9 : 6}
+          shadow-camera-top={workshop ? 9 : 6}
+          shadow-camera-bottom={workshop ? -9 : -6}
           shadow-normalBias={0.02}
         />
-        <directionalLight position={[4, 2, 1]} color={outdoors ? "#D6ECFF" : "#FFFFFF"} intensity={outdoors ? 0.45 * daylight : 0.35} />
-        {subject.stageStyle === "section" ? null : subject.stageStyle === "valley" ? <ValleyStage tSec={tSec} /> : <Stage look={look} step={subject.gridMm * scale} />}
+        <directionalLight position={workshop ? [4.5, 2.6, -2.5] : [4, 2, 1]} color={workshop ? "#7CC4FF" : outdoors ? "#D6ECFF" : "#FFFFFF"} intensity={workshop ? 1.35 : outdoors ? 0.45 * daylight : 0.35} />
+        {workshop && <directionalLight position={[-2.5, -1.8, 3.2]} color="#D8A474" intensity={0.45} />}
+        {subject.stageStyle === "section" ? null : subject.stageStyle === "valley" ? <ValleyStage tSec={tSec} /> : workshop ? <WorkshopStage step={subject.gridMm * scale} /> : <Stage look={look} step={subject.gridMm * scale} />}
         <group position={origin} scale={scale}>
           {/* The subject's own frame, turned to how it lies on the stage. */}
           <group rotation={[0, 0, axes.turnZ]}>
             {subject.render(looks, pose, {
               frame: pictureFrame,
-              heated, exploded,
+              heated, exploded, scenePct,
               cutPlane: part => (cut?.parts.includes(part) && cutNow > 0 ? plane : undefined),
             })}
             {ex?.guides && exploded > 0 && <Guides bounds={subject.guideParts ? Object.fromEntries(subject.guideParts.map(p => [p, bounds[p]!])) : bounds} shiftOf={shiftOf} color={look.dimension_line} />}
@@ -505,6 +604,7 @@ export function SubjectScene<Pose>({
         width={width}
         height={height}
         look={look}
+        darkStage={workshop}
         zones={zones ?? { top: height * 0.08, bottom: height * 0.6, left: 40, right: width * 0.1 }}
         {...overlayContent({
           spec, annotations: subject.annotations(pose), bounds, gridLabel: subject.gridLabel, look, height, width,

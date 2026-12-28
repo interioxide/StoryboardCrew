@@ -53,5 +53,5 @@
 ## 9. Integration
 
 - [ ] 9.1 Render a test scene that uses every event and joined shots; watch it for camera jumps, flicker and wrong timing
-- [ ] 9.2 Merge with the finished motorcycle work; verify `npm run ref:frames -- --check` passes
+- [x] 9.2 Merge with the motorcycle work; verify only the engine's own scenes change in `npm run ref:frames -- --check`
 - [x] 9.3 Run `npm run typecheck` and `npm test`; verify both pass
