@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLEARANCE, project, solve, VOLCANO_MOVES, volcanoCamera, eyeOf, type Lens } from "../../remotion/lib/model/volcanoCamera.js";
 import { ashPlume, bombs, puffs, steamPlume } from "../../remotion/lib/model/volcanoAsh.js";
-import { bubbleSize, coneAt, CUT_PLACES, landAt, placeAt, REACH, VOLCANO_PLACES, volcanoErrors, volcanoSection } from "../../remotion/lib/model/volcanoSection.js";
+import { bubbleSize, coneAt, CUT_PLACES, LAKE, landAt, placeAt, REACH, VOLCANO_PLACES, volcanoErrors, volcanoSection } from "../../remotion/lib/model/volcanoSection.js";
 
 const FIGURES = { height: 2438, radius: 7500, crater: 400, pipe: 300, zone: { depth: 7500, width: 4500, height: 3000 }, layers: 8, column: 10000 };
 const plan = volcanoSection(FIGURES);
@@ -20,6 +20,21 @@ describe("volcano shape", () => {
     expect(left.some((y, n) => Math.abs(y - right[n]!) > 60)).toBe(true);
     expect([1500, 2000, 2500].map(x => landAt(FIGURES, -x, 0))).toEqual(left);
   });
+  it("holds a lava lake that only spills through the break in the rim, where the lava starts", () => {
+    const lake = FIGURES.height * LAKE;
+    const rim = Array.from({ length: 360 }, (_, d) => {
+      const a = (d / 180) * Math.PI;
+      return { a, y: Math.max(...Array.from({ length: 30 }, (_, i) => landAt(FIGURES, Math.cos(a) * 200 * (1 + i / 15), Math.sin(a) * 200 * (1 + i / 15)))) };
+    });
+    const spills = rim.filter(t => t.y <= lake + 5);
+    const way = Math.atan2(plan.lava[1]![2], plan.lava[1]![0]);
+    expect(spills.length).toBeGreaterThan(3);
+    spills.forEach(t => expect(Math.abs(t.a - way)).toBeLessThan(0.5));
+    const [x, y, z] = plan.lava[0]!;
+    expect(y).toBeCloseTo(lake);
+    expect(landAt(FIGURES, x, z)).toBeLessThan(lake);
+  });
+
   it("runs lava downhill all the way", () => {
     expect(plan.lava.length).toBeGreaterThan(12);
     plan.lava.slice(1).forEach((p, n) => expect(p[1]).toBeLessThan(plan.lava[n]![1]));

@@ -43,6 +43,25 @@ const noise = (x: number, z: number, size: number, seed: number) => tileFbm2D(x 
 
 /** Share of the summit height left at the crater's floor. */
 export const CRATER_FLOOR = 0.82;
+/** Share of the summit height a lava lake stands at: under the lowest of the rim, level with the break in it. */
+export const LAKE = 0.885;
+/** The break in the rim that lava leaves by: its way out from the middle, half its bed's width as a share of the crater, how fast the bed falls and how steep its sides are. */
+const BREACH = { turn: 1.15, bed: 0.13, fall: 0.16, sides: 1.6 };
+/** How far from the middle a full lake reaches. */
+export const lakeEdge = (crater: number) => crater * Math.sqrt((LAKE - CRATER_FLOOR) / (1 - CRATER_FLOOR));
+
+/** How much ground the break takes away where the land would otherwise stand `y` high. */
+function breachAt(f: Pick<VolcanoFigures, "height" | "crater">, x: number, z: number, y: number): number {
+  const [cx, cz] = [Math.cos(BREACH.turn), Math.sin(BREACH.turn)];
+  const out = x * cx + z * cz;
+  if (out <= 0) return 0;
+  const side = Math.abs(x * cz - z * cx) + noise(x, z, f.crater * 0.45, 87) * f.crater * 0.22;
+  const bed = f.height * LAKE - Math.max(0, out - lakeEdge(f.crater)) * BREACH.fall;
+  const wall = Math.max(0, side - f.crater * BREACH.bed);
+  const cut = bed + wall * BREACH.sides * smooth(0, f.crater * 0.16, wall) + Math.abs(side) * 0.04;
+  return Math.min(0, cut - y);
+}
+
 /** How much of its final width the mountain has when it starts to grow. */
 export const YOUNG = { foot: 0.34, crater: 0.45 };
 
@@ -58,7 +77,7 @@ export function coneAt(f: Pick<VolcanoFigures, "height" | "radius" | "crater">, 
   return top * Math.max(0, (foot - r) / (foot - rim)) ** 1.7;
 }
 
-/** What weather and older vents have done to the cone: gullies, a broken rim and a shoulder on the left. */
+/** What weather and older vents have done to the cone: gullies, a broken rim, the break lava leaves by and a shoulder on the left. */
 export function wornAt(f: Pick<VolcanoFigures, "height" | "radius" | "crater">, x: number, z: number): number {
   const r = Math.hypot(x, z);
   if (r > f.radius) return 0;
@@ -73,7 +92,8 @@ export function wornAt(f: Pick<VolcanoFigures, "height" | "radius" | "crater">, 
   // Weather has taken the sharp edge off the rim.
   const blunt = -0.03 * H * Math.exp(-(((r - f.crater) / (f.crater * 0.16)) ** 2));
   const shoulder = 0.075 * H * Math.exp(-(((x + f.radius * 0.27) / (f.radius * 0.085)) ** 2) - ((z / (f.radius * 0.2)) ** 2));
-  return gullies * slope + broken * rim + blunt + shoulder + noise(x, z, f.radius * 0.035, 23) * 0.022 * H * smooth(0, f.crater * 0.7, r);
+  const worn = gullies * slope + broken * rim + blunt + shoulder + noise(x, z, f.radius * 0.035, 23) * 0.022 * H * smooth(0, f.crater * 0.7, r);
+  return worn + (r < f.crater * 5 ? breachAt(f, x, z, coneAt(f, r) + worn) : 0);
 }
 
 /** The plain and the hills beyond it. Level round the mountain's foot. */
@@ -94,13 +114,14 @@ export const landAt = (f: Pick<VolcanoFigures, "height" | "radius" | "crater">, 
 export const pipeBend = (f: Pick<VolcanoFigures, "pipe" | "zone">, y: number): number =>
   f.pipe * (0.5 * Math.sin(y / 610 + 0.7) + 0.28 * Math.sin(y / 233)) * smooth(-f.zone.depth, -f.zone.depth * 0.7, y);
 
-/** Downhill from a notch in the rim, always lower than the step before. */
+/** From the lake in the crater out through the break in the rim, then downhill, always lower than the step before. */
 function lavaPath(f: VolcanoFigures): P3[] {
   const step = f.radius * 0.024;
-  let turn = 1.15;
-  let r = f.crater * 1.02;
-  let low = Infinity;
-  const out: P3[] = [];
+  let turn = BREACH.turn;
+  let r = lakeEdge(f.crater) * 1.12;
+  let low = f.height * LAKE;
+  const within = lakeEdge(f.crater) * 0.55;
+  const out: P3[] = [[Math.cos(turn) * within, low, Math.sin(turn) * within]];
   while (r < f.radius * 0.74 && out.length < 32) {
     // Of the ways on, the lowest: lava keeps to the gullies.
     const ways = [-0.5, -0.25, 0, 0.25, 0.5].map(k => {

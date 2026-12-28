@@ -3,7 +3,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { bombs, ashPlume, puffs, steamPlume, type Puff } from "../../lib/model/volcanoAsh";
 import { volcanoCamera, type Lens, type VolcanoShot } from "../../lib/model/volcanoCamera";
-import { bubbleSize, landAt, pipeBend, placeAt, plainAt, REACH, wornAt, type VolcanoEvent, type VolcanoPlan } from "../../lib/model/volcanoSection";
+import { bubbleSize, LAKE, landAt, pipeBend, placeAt, plainAt, REACH, wornAt, type VolcanoEvent, type VolcanoPlan } from "../../lib/model/volcanoSection";
 import { lumps, scatter, useCutaway } from "./cutaway";
 import { plantMaterial, type Plant } from "./cutawayMaterials";
 import { bubbleMaterial, domeMaterial, faceMaterial, landMaterial, puffMaterial, volcanoUniforms, type Light, type Tones, type VolcanoUniforms } from "./volcanoMaterials";
@@ -216,6 +216,10 @@ export const VolcanoView: React.FC<{
   u.uGrown.value = grown;
   u.uCut.value = open > 0 ? cut : 1e7;
   u.uLava.value = clamp(shown("lava", 7));
+  // Where lava runs, the crater is full to the break in its rim, from before the lava spills. Opening the mountain empties it.
+  const full = since("lava") !== -1 && open < 1;
+  const lake = (p.floor + (p.height * LAKE - p.floor) * (1 - smooth(open))) * grown;
+  u.uLake.value = full ? lake : -1e6;
   u.uVent.value = Math.max(shown("lava", 0.6), shown("steam", 1) * 0.8, erupting > 0 ? 1 : 0);
   u.uMagma.value = waiting ? -p.zone.depth + p.zone.height * 0.3 + (p.floor + p.zone.depth) * risen : 1e6;
   u.uPlug.value = shown("trap", 0.1) > 0 ? plug : 1e6;
@@ -228,7 +232,7 @@ export const VolcanoView: React.FC<{
       {open > 0 && <mesh geometry={face} material={skins.face} frustumCulled={false} />}
       <Trees p={p} u={u} shots={shots} lens={lens} open={open > 0} />
       {(shown("gas", 0.1) > 0 || shown("trap", 0.1) > 0) && <Bubbles p={p} u={u} tSec={tSec} trapped={shown("trap", 0.1) > 0} plug={plug} />}
-      {steam > 0 && <Cloud u={u} list={puffs({ ...p, floor: p.floor * grown }, steamPlume(p), steam)} eye={eye} tones={{ light: "#EDEBE6", dark: "#AEB4BA", fire: 0, soft: 0.6 }} />}
+      {steam > 0 && <Cloud u={u} list={puffs({ ...p, floor: full ? lake : p.floor * grown }, steamPlume(p), steam)} eye={eye} tones={{ light: "#EDEBE6", dark: "#AEB4BA", fire: 0, soft: 0.6 }} />}
       {erupting > 0 && <Cloud u={u} list={puffs(p, ashPlume(p), erupting)} eye={eye} tones={{ light: "#B4A99C", dark: "#2E2A28", fire: 0.8, soft: 0 }} />}
       {erupting > 0 && <Bombs p={p} since={erupting} />}
     </group>

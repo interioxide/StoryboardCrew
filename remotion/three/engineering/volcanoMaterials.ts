@@ -4,7 +4,7 @@
  * linear. Time comes in as a uniform, so a frame is always the same.
  */
 import * as THREE from "three";
-import { CRATER_FLOOR, YOUNG, type VolcanoPlan } from "../../lib/model/volcanoSection";
+import { CRATER_FLOOR, lakeEdge, YOUNG, type VolcanoPlan } from "../../lib/model/volcanoSection";
 import { tileFbm2D, tileWorley2D } from "../../lib/noise";
 import { NOISE, uniforms } from "./cutawayMaterials";
 
@@ -38,6 +38,8 @@ export function volcanoUniforms(p: VolcanoPlan, light: Light) {
     uFlow: { value: flow }, uFlowCount: { value: p.lava.length }, uFlowLong: { value: along },
     /** How far down its path the lava has come, 0 to 1, and how strongly the vent glows. */
     uLava: { value: 0 }, uVent: { value: 0 },
+    /** Height a lava lake stands at in the crater; far below the ground for none. */
+    uLake: { value: -1e6 },
     /** Zone: depth, half width and half height. */
     uZone: { value: new THREE.Vector3(p.zone.depth, p.zone.width / 2, p.zone.height / 2) },
     uLayers: { value: p.layers },
@@ -47,7 +49,7 @@ export function volcanoUniforms(p: VolcanoPlan, light: Light) {
 }
 
 const SHARED = /* glsl */ `
-  uniform float uT, uGrown, uCut, uWarm, uStorm, uLava, uVent, uFlowLong, uLayers, uMagma, uPlug; uniform int uFlowCount;
+  uniform float uT, uGrown, uCut, uWarm, uStorm, uLava, uVent, uLake, uFlowLong, uLayers, uMagma, uPlug; uniform int uFlowCount;
   uniform vec3 uSun, uEye, uTint, uZone; uniform vec4 uSize; uniform vec3 uFlow[${FLOW_POINTS}];
   float coneAt(float r, float g){
     float top = uSize.x * g, rim = uSize.z * mix(${YOUNG.crater.toFixed(3)}, 1.0, g), foot = uSize.y * mix(${YOUNG.foot.toFixed(3)}, 1.0, g);
@@ -113,17 +115,19 @@ const BUMP = /* glsl */ `
 
 /** The whole land: ash and rock above, forest and fields below, lava where it runs. */
 export const landMaterial = (u: VolcanoUniforms) => shader(u, /* glsl */ `
-  attribute float aWorn, aPlain; varying vec3 vP, vN; varying float vWorn;
+  attribute float aWorn, aPlain; varying vec3 vP, vN; varying float vWorn, vDeep;
   void main(){
     float r = length(position.xz), g = uGrown;
     vP = vec3(position.x, coneAt(r, g) + aWorn * g + aPlain, position.z); vWorn = aWorn;
+    // A lake lies level over the ground it covers, and draws down into the break in the rim.
+    vDeep = r < uSize.z * 1.3 ? uLake - max(0.0, r - uSize.z * ${lakeEdge(1).toFixed(3)}) * 0.42 - vP.y : -1e3; vP.y += max(vDeep, 0.0);
     float full = coneAt(r + 40.0, 1.0) - coneAt(r - 40.0, 1.0), now = coneAt(r + 40.0, g) - coneAt(max(0.0, r - 40.0), g);
     vec2 out2 = position.xz / max(r, 1.0);
     vec3 n = normal / max(normal.y, 0.05);
     vN = normalize(vec3(n.xz * g + out2 * ((full * g - now) / 80.0), 1.0).xzy);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0);
   }`, BUMP + /* glsl */ `
-  varying vec3 vP, vN; varying float vWorn;
+  varying vec3 vP, vN; varying float vWorn, vDeep;
   void main(){
     if (vP.z > uCut) discard;
     vec2 p = vP.xz; float r = length(p), px = max(length(dFdx(vP)), length(dFdy(vP)));
@@ -176,6 +180,17 @@ export const landMaterial = (u: VolcanoUniforms) => shader(u, /* glsl */ `
       col = mix(col, pool * 0.25, inside); glow += pool * inside; h = mix(h, -hot * 5.0, inside);
       glow += vec3(0.85, 0.20, 0.03) * exp(-max(vent - 1.0, 0.0) * 2.4) * 0.20 * uVent * (1.0 - inside) * (0.5 + small);
     }
+    // A lake up to the break in the rim, its crust opening toward the way out.
+    float lake = smoothstep(0.0, 7.0, vDeep + (fbm3(p / 14.0) - 0.35) * 9.0);
+    if (lake > 0.0) {
+      float hot, mouth = exp(-length(p - uFlow[1].xy) / (C * 0.26));
+      vec2 pull = normalize(uFlow[1].xy) * uT * 6.0;
+      vec3 pool = molten((p - pull) / 30.0, mix(0.7, 0.38, mouth), hot);
+      n = normalize(mix(n, vec3(0.0, 1.0, 0.0), lake));
+      col = mix(col, pool * 0.22, lake); glow = mix(glow, pool, lake); h = mix(h, (1.0 - hot) * 4.0, lake); in1 *= 1.0 - lake; gully *= 1.0 - lake;
+    }
+    // Heat on the rock just above it.
+    if (r < C * 1.3) glow += vec3(0.85, 0.20, 0.03) * exp(-max(-vDeep, 0.0) / 26.0) * 0.16 * (1.0 - lake) * (0.5 + small);
     // Lava down its path: a hot middle, plates of crust riding on it, and banks of rubble.
     if (uLava > 0.0) {
       float near = 1e9, along = 0.0, side = 0.0;
@@ -185,16 +200,16 @@ export const landMaterial = (u: VolcanoUniforms) => shader(u, /* glsl */ `
         if (d < near) { near = d; along = mix(uFlow[i].z, uFlow[i + 1].z, k); side = sign(ab.x * o.y - ab.y * o.x) * d; }
       }
       float s = along / uFlowLong, reach = uLava * 1.03 - s;
-      float wide = mix(30.0, 78.0, s) * (0.75 + 0.6 * vn(vec2(along / 160.0, 3.0))) * smoothstep(0.0, 0.035, reach);
+      float wide = mix(30.0, 78.0, s) * (0.75 + 0.6 * vn(vec2(along / 160.0, 3.0))) * (1.0 + 0.9 * exp(-along / 260.0)) * smoothstep(0.0, 0.035, reach);
       float edge = near + (fbm3(p / 26.0) - 0.5) * 30.0;
-      float on = smoothstep(wide, wide * 0.82, edge) * step(0.001, reach) * step(C * 0.9, r);
+      float on = smoothstep(wide, wide * 0.82, edge) * step(0.001, reach) * mix(1.0, smoothstep(0.0, C * 0.3, along), lake);
       vec2 q = vec2(along - uT * mix(46.0, 20.0, s), side) / 30.0; float hot;
-      float crust = clamp(0.35 + 0.35 * s + 0.75 * smoothstep(0.35, 1.0, edge / max(wide, 1.0)) - 0.5 * smoothstep(0.05, 0.0, reach), 0.0, 1.0);
+      float crust = clamp(0.35 + 0.35 * s + 0.75 * smoothstep(0.35, 1.0, edge / max(wide, 1.0)) * (1.0 - 0.85 * lake) - 0.5 * smoothstep(0.05, 0.0, reach), 0.0, 1.0);
       vec3 run = molten(q, crust, hot);
-      float bank = smoothstep(wide * 1.75, wide, edge) * step(0.001, reach) * (1.0 - on) * step(C * 0.9, r);
+      float bank = smoothstep(wide * 1.75, wide, edge) * step(0.001, reach) * (1.0 - on) * (1.0 - lake);
       col = mix(col, srgb(vec3(0.15, 0.13, 0.125)) * (0.6 + 0.8 * small), bank * 0.92); h += bank * (6.0 + 9.0 * small + 6.0 * grit * seen(5.5, px));
-      col = mix(col, run * 0.2, on); glow += run * on; h = mix(h, (1.0 - hot) * 5.0, on);
-      glow += vec3(0.8, 0.17, 0.02) * exp(-max(near - wide, 0.0) / 34.0) * 0.13 * step(0.001, reach) * (1.0 - on) * step(C * 0.9, r);
+      col = mix(col, run * 0.2, on); glow = mix(glow, run, on); h = mix(h, (1.0 - hot) * 5.0, on);
+      glow += vec3(0.8, 0.17, 0.02) * exp(-max(near - wide, 0.0) / 34.0) * 0.13 * step(0.001, reach) * (1.0 - on) * (1.0 - lake);
     }
     n = bumped(n, vP, h, 0.85);
     float sun = max(dot(n, uSun), 0.0) * mix(1.0, 0.34, uStorm);
