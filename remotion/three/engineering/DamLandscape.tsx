@@ -79,6 +79,8 @@ export const Valley: React.FC<{ s: DamSectionPlan; u: CutawayUniforms; tSec: num
     return g;
   }, [s]);
   const storm = u.uStorm.value;
+  // The boat sets off at 6 m/s and slows as it nears the wall, so it never passes it.
+  const sailed = -s.base * (0.35 + 0.6 * Math.exp((-tSec * 6) / (s.base * 0.6)));
   return (
     <>
       <mesh geometry={own.dome} material={own.sky} renderOrder={-10} />
@@ -87,7 +89,7 @@ export const Valley: React.FC<{ s: DamSectionPlan; u: CutawayUniforms; tSec: num
       <mesh geometry={hill} receiveShadow><meshStandardMaterial vertexColors map={grass} roughness={0.95} envMapIntensity={0.5} /></mesh>
       <Forest s={s} u={u} />
       {storm < 0.3 && <Birds tSec={tSec} at={[-40, s.crown * 0.9, -120]} size={2.4} />}
-      {storm < 0.3 && level > s.depth * 0.3 && <Boat u={u} tSec={tSec} at={[-s.base * 0.95 + tSec * 6, level - 0.2, -75]} heading={-0.12} size={1.5} />}
+      {storm < 0.3 && level > s.depth * 0.3 && <Boat u={u} tSec={tSec} at={[sailed, level - 0.2, -75]} heading={-0.12} size={1.5} />}
     </>
   );
 };
