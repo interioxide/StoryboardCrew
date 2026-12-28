@@ -205,6 +205,9 @@ export function engineeringErrors(
   const resolved = resolveSheet(file.sheet);
   const values = file.sheet.engine?.fuel === "diesel" && resolved.injectionBtdc ? { ...resolved, sparkBtdc: resolved.injectionBtdc } : resolved;
   const car = type === "car-engine";
+  if (car) for (const { id, m } of machines) {
+    if (m.motorcycle || m.exhaust) out.push(`scene ${id}: ${m.motorcycle ? "motorcycle" : "exhaust"} only goes with a four-stroke-engine; a car engine has no motorcycle round it`);
+  }
   const dims = engineDims(values);
   if (dims) {
     if (dims.rodLength <= dims.stroke / 2) {

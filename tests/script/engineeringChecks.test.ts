@@ -132,3 +132,17 @@ describe("labels, dimensions and arrows", () => {
     expect(check({ arrows: [{ kind: "force", part: "piston" }, { kind: "torque", part: "crankshaft" }] })).toBe("");
   });
 });
+
+describe("the motorcycle round the engine", () => {
+  it("shows only when the script asks for it, never from a scene's id", () => {
+    expect(machine().motorcycle).toBeUndefined();
+    expect(machine().exhaust).toBe(false);
+    expect(check({ motorcycle: "whole", exhaust: true })).toBe("");
+    expect(Scene3dSchema.safeParse({ machine: { type: "four-stroke-engine", motorcycle: "boat" } }).success).toBe(false);
+    expect(readFileSync("remotion/three/engineering/engineSubject.tsx", "utf8")).not.toContain("sceneId");
+  });
+  it("is refused round a car engine", () => {
+    expect(check({ type: "car-engine", motorcycle: "whole" })).toContain("only goes with a four-stroke-engine");
+    expect(check({ type: "car-engine", exhaust: true })).toContain("exhaust only goes with");
+  });
+});

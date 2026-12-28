@@ -365,6 +365,8 @@ A ready-built, moving **four-stroke engine** on a studio stage, with cuts, gas f
 | `flow` | gas in the ports and cylinder |
 | `heat` | relative heat colours and a legend (`atWord`/`atPct`) |
 | `strokeName` | names the current stroke |
+| `motorcycle` | puts the engine in a motorcycle: `"whole"` shows all of it, its side opening to the engine; `"fade"` starts on it and fades to the engine alone. Four-stroke engine only; leave it out for any other machine |
+| `exhaust` | `true` adds the exhaust pipe and muffler, smoking (four-stroke engine only) |
 | `arrows` | `force` on `piston`, `connecting-rod`, `intake-valve`, `exhaust-valve` (shown only while something pushes); `torque` on `crankshaft`, `camshaft` |
 | `dimensions` | a measurement line for `bore`, `stroke`, `rodLength`, `intakeValveDiameter`, `exhaustValveDiameter`, `ivoBtdc`, `ivcAbdc`, `evoBbdc`, `evcAtdc` or `sparkBtdc` |
 | `labels` | `part`, plus `text` and/or `value` (a sheet id); `spotlight` dims the other parts |

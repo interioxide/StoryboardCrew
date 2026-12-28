@@ -420,7 +420,7 @@ function engineCameraMove(camera?: string): CutawayMove {
   }
 }
 
-export function useEngineSubject(machine: MachineSpec & { data: MachineData }, look: Look, camera?: string, sceneId?: string): Subject<number> {
+export function useEngineSubject(machine: MachineSpec & { data: MachineData }, look: Look, camera?: string): Subject<number> {
   const data = machine.data;
   const solids = engineSolids(data.dims);
   const bounds = useMemo(() => partBounds(data.dims), [solids]);
@@ -441,11 +441,10 @@ export function useEngineSubject(machine: MachineSpec & { data: MachineData }, l
   const finishOf = (part: string): Finish => ENGINEERING_FINISHES[data.materials[part as EnginePart] ?? "forged-steel"];
   const d = data.dims;
   const move = engineCameraMove(camera);
-  const bikeMode: "hero" | "fade" | "none" = sceneId === "s1" ? "hero" : sceneId === "b1" ? "fade" : "none";
-  const showMuffler = sceneId === "b5";
+  const bike = machine.motorcycle;
   return {
     stageStyle: "workshop",
-    ...(bikeMode === "hero" ? {
+    ...(bike === "whole" ? {
       shot: (part?: string) => (part
         ? { min: [-120, -105, -60] as [number, number, number], max: [260, 125, 60] as [number, number, number] }
         : { min: [-485, -244, -145] as [number, number, number], max: [565, 355, 145] as [number, number, number] }),
@@ -465,9 +464,9 @@ export function useEngineSubject(machine: MachineSpec & { data: MachineData }, l
     },
     // The cylinder lies level and points right, intake on top.
     stageFrame: "lying",
-    extents: bikeMode === "hero"
+    extents: bike === "whole"
       ? { min: [-485, -244, -145], max: [565, 355, 145] }
-      : showMuffler
+      : machine.exhaust
         ? { min: [-145, -86, -45], max: [e.to, e.half, 30] }
         : { min: [e.from, -e.half, -45], max: [e.to, e.half, 30] },
     gridMm: GRID_MM,
@@ -505,12 +504,12 @@ export function useEngineSubject(machine: MachineSpec & { data: MachineData }, l
         cutOf: (name, i) => looks.cutOf(`${name}-${i}`),
       };
       const pct = view.scenePct ?? 0.5;
-      const bikeOpacity = bikeMode === "hero" ? 1 : bikeMode === "fade" ? Math.max(0, 0.58 * (1 - pct / 0.65)) : 0;
-      const bikeCutOpen = bikeMode === "hero" ? Math.min(1, Math.max(0.15, (pct - 0.1) / 0.35)) : 1;
+      const bikeOpacity = bike === "whole" ? 1 : bike === "fade" ? Math.max(0, 0.58 * (1 - pct / 0.65)) : 0;
+      const bikeCutOpen = bike === "whole" ? Math.min(1, Math.max(0.15, (pct - 0.1) / 0.35)) : 1;
       return (
         <>
           {bikeOpacity > 0.01 && <MotorcycleShell angle={angle} opacity={bikeOpacity} cutOpen={bikeCutOpen} />}
-          {showMuffler && <ExhaustMuffler data={data} angle={angle} />}
+          {machine.exhaust && <ExhaustMuffler data={data} angle={angle} />}
           <Engine {...parts} data={data} pose={enginePose(d, angle)} angle={angle} />
           {(machine.flow || view.heated) && view.exploded === 0 && (
             <Gas data={data} angle={angle} look={look} flow={machine.flow} heat={view.heated} cut={view.cutPlane("cylinder-block")} />

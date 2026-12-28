@@ -11,7 +11,7 @@ export { GRID_MM } from "./engineSubject";
 type Props = Scene3DProps & { machine: MachineSpec & { data: MachineData } };
 
 const Single: React.FC<Props> = ({ machine, ...props }) => {
-  const subject = useEngineSubject(machine, props.engineering ?? DEFAULT_STYLE_BIBLE.engineering, props.scene3d.camera, props.sceneId);
+  const subject = useEngineSubject(machine, props.engineering ?? DEFAULT_STYLE_BIBLE.engineering, props.scene3d.camera);
   return <SubjectScene {...props} subject={subject} spec={machine} />;
 };
 

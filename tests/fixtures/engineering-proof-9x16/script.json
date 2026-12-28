@@ -55,7 +55,8 @@
             ],
             "atPct": 0.35
           },
-          "flow": true
+          "flow": true,
+          "motorcycle": "whole"
         }
       },
       "characters": []

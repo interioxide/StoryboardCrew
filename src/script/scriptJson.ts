@@ -1459,6 +1459,10 @@ export const MachineSchema = z.object({
   flow: z.boolean().default(false),
   /** Show the current stroke's name, taken from the crank angle (cylinder 1's on a car engine). */
   strokeName: z.boolean().default(false),
+  /** The motorcycle round a four-stroke engine: `whole` shows all of it, its side opening to the engine; `fade` starts on it and fades to the engine alone. */
+  motorcycle: z.enum(["whole", "fade"]).optional(),
+  /** The exhaust pipe and muffler on a four-stroke engine, smoking as it runs. */
+  exhaust: z.boolean().default(false),
   /** Degrees the camera stands to the right of straight ahead. */
   azimuth: z.number().min(-90).max(90).optional(),
 });
