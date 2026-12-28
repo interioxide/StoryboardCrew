@@ -188,6 +188,8 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     wave_s: "#D7263D",
     force_pull: "#1565D8",
     force_push: "#F07C00",
+    water_push: "#FFD91A",
+    uplift: "#E5262B",
     insulation_brown: "#7A4A2B",
     insulation_blue: "#2A6FDB",
     insulation_black: "#24272C",

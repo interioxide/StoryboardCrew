@@ -55,7 +55,7 @@ export function overlayContent({ spec, annotations, bounds, gridLabel, look, wid
 
   spec.labels.forEach((l, i) => {
     const text = l.value === undefined ? l.text! : l.text ? `${l.text}: ${data.numbers[l.value]}` : data.texts[l.value]!;
-    tags.push({ id: `label-${i}`, text, rest: restProject(annotations.restAnchor(l.part)), anchor: project(moved(l.part, annotations.anchor(l.part))), ...span(l) });
+    tags.push({ id: `label-${i}`, text, rest: restProject(annotations.restAnchor(l.part, l.spot)), anchor: project(moved(l.part, annotations.anchor(l.part, l.spot))), ...span(l) });
   });
 
   spec.dimensions.forEach((dim, i) => {

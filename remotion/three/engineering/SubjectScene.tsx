@@ -139,6 +139,40 @@ const ValleyStage: React.FC<{ tSec: number }> = ({ tSec }) => {
         <planeGeometry args={[28, 3.0]} />
         <meshBasicMaterial map={mistTex} transparent opacity={0.48} depthWrite={false} />
       </mesh>
+      {/* Smooth rounded valley hillside mounds cradling the dam & reservoir from behind while keeping the front cutaway open */}
+      <mesh position={[-2.2, -0.18, -2.0]} scale={[2.4, 0.55, 1.5]} receiveShadow>
+        <sphereGeometry args={[1, 28, 16]} />
+        <meshStandardMaterial
+          color="#5C7354"
+          map={groundPbr?.map ?? null}
+          normalMap={groundPbr?.normalMap ?? null}
+          normalScale={groundNormalScale}
+          roughness={0.95}
+        />
+      </mesh>
+      <mesh position={[2.3, -0.22, -2.1]} scale={[2.3, 0.48, 1.5]} receiveShadow>
+        <sphereGeometry args={[1, 28, 16]} />
+        <meshStandardMaterial
+          color="#627858"
+          map={groundPbr?.map ?? null}
+          normalMap={groundPbr?.normalMap ?? null}
+          normalScale={groundNormalScale}
+          roughness={0.95}
+        />
+      </mesh>
+      {/* Downstream river channel continuing rightward from the powerhouse */}
+      <mesh position={[3.2, 0.012, 0.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[5.2, 0.58]} />
+        <meshPhysicalMaterial
+          color="#1E79AD"
+          roughness={0.14}
+          metalness={0.06}
+          clearcoat={0.85}
+          clearcoatRoughness={0.08}
+          transparent
+          opacity={0.88}
+        />
+      </mesh>
       {/* Bounded sunlit valley floor ending right behind the dam so the mountain horizon & sky remain visible */}
       <mesh position={[0, 0, 5.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[42, 16]} />
@@ -234,6 +268,8 @@ export function SubjectScene<Pose>({
     progress(Math.max((ex.atPct ?? 0) * durationSec, subject.settledAtS(durationSec)), EXPLODE_S),
     ex.untilPct === undefined ? 1 : 1 - progress(ex.untilPct * durationSec, EXPLODE_S),
   );
+  const outdoors = subject.stageStyle === "valley" || subject.stageStyle === "section";
+  const daylight = 1 - 0.62 * (subject.gloom?.(pose) ?? 0);
   const faded = spec.seeThrough ? progress((spec.seeThrough.atPct ?? 0) * durationSec, CUT_SWEEP_S) : 0;
   const scale = (spec.displayScale / 1000) * UNITS_PER_METRE;
   const { bounds, stageFrame } = subject;
@@ -242,7 +278,7 @@ export function SubjectScene<Pose>({
   const actors = stageCast(scene3d, characters, frame, durationFrames <= 1 ? 0 : frame / (durationFrames - 1), durationFrames, fps);
 
   const e = subject.extents;
-  const lift = 0.45;
+  const lift = subject.stageStyle === "valley" || subject.stageStyle === "section" ? 0 : 0.45;
   // The subject stands clear of the cast, on the side they are not.
   const halfLength = ((e.max[0] - e.min[0]) / 2) * scale;
   const xs = actors.map(a => a.x);
@@ -285,19 +321,49 @@ export function SubjectScene<Pose>({
     const aim = aimFor("place" in spec && Boolean(spec.place));
     const tall = portrait ? subject.portraitView : undefined;
     const [w, h] = portrait ? [tall?.fill ?? 0.92, 0.55] : [0.82, 0.68];
-    // Closing in on a part, or opening out from one, over a third of the scene.
+    // Smooth cinematic zoom in/out onto the featured part.
     const zoom = spec.zoom && bounds[spec.zoom.part];
     let framed = box;
-    if (spec.zoom && zoom) {
-      const x = Math.min(1, Math.max(0, spec.zoom.direction === "in" ? (t - 0.65) / 0.35 : 1 - t / 0.35));
+    if (subject.shot) {
+      const onStage = (b: { min: Vec3; max: Vec3 }) => ({
+        min: b.min.map((v, n) => origin[n]! + v * scale) as Vec3, max: b.max.map((v, n) => origin[n]! + v * scale) as Vec3,
+      });
+      const whole = onStage(subject.shot());
+      const close = spec.zoom ? onStage(subject.shot(spec.zoom.part)) : whole;
+      const x = Math.min(1, Math.max(0, spec.zoom?.direction === "in" ? (t - (spec.zoom.atPct ?? 0.02)) / 0.28 : 1 - (t - (spec.zoom?.atPct ?? 0.45)) / 0.4));
+      const k = x * x * (3 - 2 * x);
+      framed = {
+        min: whole.min.map((v, n) => v + (close.min[n]! - v) * k) as Vec3,
+        max: whole.max.map((v, n) => v + (close.max[n]! - v) * k) as Vec3,
+      };
+    } else if (spec.zoom && zoom) {
+      const x = subject.stageStyle === "valley"
+        ? Math.min(1, Math.max(0, spec.zoom.direction === "in" ? (t - 0.06) / 0.38 : 1 - (t - 0.12) / 0.66))
+        : Math.min(1, Math.max(0, spec.zoom.direction === "in" ? (t - 0.65) / 0.35 : 1 - t / 0.35));
       const k = x * x * (3 - 2 * x);
       // A part that travels is followed.
       const [dx, dy, dz] = subject.movedBy?.(spec.zoom.part, subject.poseAt(t * durationSec, durationSec)) ?? [0, 0, 0];
       const p = toStage(stageFrame, [zoom.min.x + dx, zoom.min.y + dy, zoom.min.z + dz]);
       const q = toStage(stageFrame, [zoom.max.x + dx, zoom.max.y + dy, zoom.max.z + dz]);
-      const mix = (from: Vec3, pick: (a: number, b: number) => number) =>
-        from.map((v, n) => v + (origin[n]! + pick(p[n]!, q[n]!) * scale - v) * k) as Vec3;
-      framed = { min: mix(box.min, Math.min), max: mix(box.max, Math.max) };
+      const rawMin: Vec3 = [origin[0] + Math.min(p[0], q[0]) * scale, origin[1] + Math.min(p[1], q[1]) * scale, origin[2] + Math.min(p[2], q[2]) * scale];
+      const rawMax: Vec3 = [origin[0] + Math.max(p[0], q[0]) * scale, origin[1] + Math.max(p[1], q[1]) * scale, origin[2] + Math.max(p[2], q[2]) * scale];
+      // Pad tight close-ups in valley mode so small parts (gate, powerhouse, rock) keep crisp spatial context.
+      if (subject.stageStyle === "valley") {
+        const fullW = box.max[0] - box.min[0];
+        const fullH = box.max[1] - box.min[1];
+        const minHalfW = fullW * 0.28;
+        const minHalfH = fullH * 0.42;
+        const cx = (rawMin[0] + rawMax[0]) / 2;
+        const cy = (rawMin[1] + rawMax[1]) / 2;
+        rawMin[0] = Math.min(rawMin[0], cx - minHalfW);
+        rawMax[0] = Math.max(rawMax[0], cx + minHalfW);
+        rawMin[1] = Math.min(rawMin[1], cy - minHalfH);
+        rawMax[1] = Math.max(rawMax[1], cy + minHalfH);
+      }
+      framed = {
+        min: box.min.map((v, n) => v + (rawMin[n]! - v) * k) as Vec3,
+        max: box.max.map((v, n) => v + (rawMax[n]! - v) * k) as Vec3,
+      };
     }
     return frameBox(framed, {
       fovDeg: look.lens_fov_deg, aspect: width / height,
@@ -356,13 +422,13 @@ export function SubjectScene<Pose>({
     <div style={{ position: "absolute", inset: 0 }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" gl={{ stencil: true }} camera={{ position: view.pos, fov: look.lens_fov_deg }}>
         <StageSetup clipping={Boolean(cut)} />
-        <Camera pos={view.pos} lookAt={view.lookAt} fov={look.lens_fov_deg} far={Math.max(view.distance + 30, subject.stageStyle === "valley" ? 180 : 30)} />
-        <EngineeringPost samples={look.edge_samples} aoIntensity={look.ao_intensity} shade={!heated} />
-        <hemisphereLight args={subject.stageStyle === "valley" ? ["#CFE8FF", "#5F6E5A", 0.6] : ["#FFFFFF", "#8A909A", 0.35]} />
+        <Camera pos={view.pos} lookAt={view.lookAt} fov={look.lens_fov_deg} far={Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : 30)} />
+        <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} />
+        <hemisphereLight args={outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />
         <directionalLight
           position={[-3, 5, 4]}
-          color={subject.stageStyle === "valley" ? "#FFF7EA" : "#FFFFFF"}
-          intensity={subject.stageStyle === "valley" ? 1.35 : 1.15}
+          color={outdoors ? "#FFF7EA" : "#FFFFFF"}
+          intensity={outdoors ? 1.35 * daylight : 1.15}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-6}
@@ -371,8 +437,8 @@ export function SubjectScene<Pose>({
           shadow-camera-bottom={-6}
           shadow-normalBias={0.02}
         />
-        <directionalLight position={[4, 2, 1]} color={subject.stageStyle === "valley" ? "#D6ECFF" : "#FFFFFF"} intensity={subject.stageStyle === "valley" ? 0.45 : 0.35} />
-        {subject.stageStyle === "valley" ? <ValleyStage tSec={tSec} /> : <Stage look={look} step={subject.gridMm * scale} />}
+        <directionalLight position={[4, 2, 1]} color={outdoors ? "#D6ECFF" : "#FFFFFF"} intensity={outdoors ? 0.45 * daylight : 0.35} />
+        {subject.stageStyle === "section" ? null : subject.stageStyle === "valley" ? <ValleyStage tSec={tSec} /> : <Stage look={look} step={subject.gridMm * scale} />}
         <group position={origin} scale={scale}>
           {/* The subject's own frame, turned to how it lies on the stage. */}
           <group rotation={[0, 0, axes.turnZ]}>

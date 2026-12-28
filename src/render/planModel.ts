@@ -101,6 +101,7 @@ export function planModel(
     ...(view.shake ? { shake: { ...view.shake, atPct: view.shake.atWord !== undefined ? wordToPct(view.shake.atWord) : view.shake.atPct ?? 0 } } : {}),
     ...(view.pressure ? { pressure: { atPct: view.pressure.atWord !== undefined ? wordToPct(view.pressure.atWord) : view.pressure.atPct ?? 0 } } : {}),
     ...(view.water ? { water: { ...view.water, atPct: view.water.atWord !== undefined ? wordToPct(view.water.atWord) : view.water.atPct ?? 0 } } : {}),
+    ...(view.section ? { section: { ...view.section, show: view.section.show.map(ends) } } : {}),
     ...(view.bore ? { bore: { ...view.bore, atPct: view.bore.atWord !== undefined ? wordToPct(view.bore.atWord) : view.bore.atPct ?? 0 } } : {}),
     ...(view.quake ? { quake: {
       strainAt: view.quake.strainAtWord !== undefined ? wordToPct(view.quake.strainAtWord) : view.quake.strainAt ?? 0,

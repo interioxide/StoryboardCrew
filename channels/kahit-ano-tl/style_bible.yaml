@@ -211,6 +211,8 @@ engineering: # engineering scenes (enclosure.type: engineering)
   wave_s: "#D7263D"
   force_pull: "#1565D8"
   force_push: "#F07C00"
+  water_push: "#FFD91A" # a dam cut open: the water\'s push
+  uplift: "#E5262B" # seepage lifting the dam from below
   # electrical colours (generic; a home scene's insulation follows its region's sheet)
   insulation_brown: "#7A4A2B"
   insulation_blue: "#2A6FDB"

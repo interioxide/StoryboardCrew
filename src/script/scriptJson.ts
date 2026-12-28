@@ -1,3 +1,4 @@
+import { SECTION_ITEMS, SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
 import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
 import type { Model } from "./modelFile.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
@@ -1374,7 +1375,13 @@ const machineTiming = {
 function subjectView(partRef: z.ZodString, maxCut: number) {
   return {
     /** The camera closes in on a part at the end of the scene, or opens out from it at the start: a change of scale. */
-    zoom: z.object({ part: partRef, direction: z.enum(["in", "out"]) }).optional(),
+    zoom: z.object({
+      part: partRef,
+      direction: z.enum(["in", "out"]),
+      /** In a dam's `section` view, when the move starts. */
+      atWord: z.number().int().min(0).optional(),
+      atPct: z.number().min(0).max(1).optional(),
+    }).optional(),
     /** Section cut: only the named parts are sliced. */
     cut: z.object({
       parts: z.array(partRef).min(1).max(15),
@@ -1420,6 +1427,8 @@ function subjectView(partRef: z.ZodString, maxCut: number) {
       value: z.string().min(1).max(40).optional(),
       /** Dim the other parts while this label shows. */
       spotlight: z.boolean().optional(),
+      /** In a dam's `section` view, the exact place pointed at instead of the part's middle. */
+      spot: z.enum(SECTION_SPOTS).optional(),
       ...machineTiming,
     }).refine(l => l.text !== undefined || l.value !== undefined, { message: "a label needs `text` or `value`" })).max(12).default([]),
   };
@@ -1514,9 +1523,17 @@ export const ModelViewSchema = z.strictObject({
     atPct: z.number().min(0).max(1).optional(),
     gates: z.boolean().default(false),
     turbines: z.boolean().default(false),
-    hoursPerSecond: z.number().positive().max(24).default(0.5),
+    hoursPerSecond: z.number().positive().max(720).default(0.5),
     /** Start with the water this share of the sheet's depth, to compare depths. */
     depthShare: z.number().min(0.1).max(1).default(1),
+  }).optional(),
+  /**
+   * A gravity dam cut open and filling the frame, from the bedrock to the sky. `through` picks what the cut passes
+   * through; `show` adds what the narration names, each from its word.
+   */
+  section: z.strictObject({
+    through: z.enum(["powerhouse", "spillway"]).default("powerhouse"),
+    show: z.array(z.strictObject({ item: z.enum(SECTION_ITEMS), ...machineTiming })).max(12).default([]),
   }).optional(),
   /** The tunnel boring machine works from this word: push, stop, build a ring. */
   bore: z.strictObject({

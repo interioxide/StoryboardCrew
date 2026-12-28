@@ -311,6 +311,20 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
       if (!model.dam.flow) out.push(`${at}: model "${m.name}" has no reservoir figures for the level to move`);
       if (m.water.gates && !model.dam.gate) out.push(`${at}: model "${m.name}" has no gate to open`);
     }
+    if (m.section) {
+      if (model.dam?.type !== "gravity" || !model.dam.flow || !model.dam.gate || !model.dam.outlet) {
+        out.push(`${at}: \`section\` needs a gravity dam with a gate, an outlet and reservoir figures; model "${m.name}" is not one`);
+      }
+      if (m.cut || m.explode || m.heat) out.push(`${at}: \`section\` is already a cut view; remove cut, explode and heat`);
+      const items = m.section.show.map(s => s.item);
+      if (m.section.through === "spillway" && items.some(i => i === "penstock" || i === "turbine" || i === "lights")) {
+        out.push(`${at}: the machines are not in a section through the spillway; use through "powerhouse"`);
+      }
+      if (m.section.through === "powerhouse" && m.water?.gates) out.push(`${at}: water passes the gate in a section through "spillway"`);
+      const measured = [model.dam?.base, model.dam?.crest, model.dam?.depth];
+      for (const d of m.dimensions) if (!measured.includes(d.value)) out.push(`${at}: a dam section measures only ${measured.join(", ")}, not "${d.value}"`);
+    }
+    for (const l of m.labels) if (l.spot && !m.section) out.push(`${at}: label spot "${l.spot}" needs a dam \`section\` view`);
     if (m.quake && !model.terrain?.fault) out.push(`${at}: model "${m.name}" has no fault to break`);
     if (m.waves && !model.terrain?.waves) out.push(`${at}: model "${m.name}" has no quake focus and station for waves`);
     if (m.drift && !model.terrain?.boundary) out.push(`${at}: model "${m.name}" has no plates to move`);
@@ -388,7 +402,7 @@ export function modelWarnings(scenes: Scene[], read: ModelFileRead, wordsPerSeco
     const volcano = model.volcano;
     const silica = volcano && values[volcano.silica];
     const mismatch = volcano && m.erupt?.style && silica !== undefined ? styleMismatch(m.erupt.style, silica, values[volcano.gas]!, m.erupt.cause) : null;
-    const moving = Boolean(m.erode || m.dissolve || m.collapse || m.tsunami || m.quake || m.waves || m.drift || m.erupt || m.shake || m.water || m.bore) || turning || model.motions.length > 0 || m.flow || Boolean(m.explode) || m.states.length > 0;
+    const moving = Boolean(m.erode || m.dissolve || m.collapse || m.tsunami || m.quake || m.waves || m.drift || m.erupt || m.shake || m.water || m.bore || m.section?.show.length || m.pressure) || turning || model.motions.length > 0 || m.flow || Boolean(m.explode) || m.states.length > 0;
     return [
       ...(budget ? [budget] : []),
       ...(mismatch ? [`scene ${s.id}: ${mismatch}`] : []),

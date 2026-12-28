@@ -10,6 +10,8 @@ import { ForceArrows, Run, type ForceMark } from "./ForceArrows";
 import { hasStructure, structureAt, type Structure } from "../../lib/model/structure";
 import { sway } from "../../lib/model/sway";
 import { gravityCheck, levelAfter } from "../../lib/model/dam";
+import { damSection, sectionClear, sectionDimension, sectionShot, sectionSpot, type SectionItem, type SectionSpot } from "../../lib/model/damSection";
+import { DamSection } from "./DamSection";
 import { boreAt, borePoint } from "../../lib/model/tbm";
 import { arrival, drifted, slipDirection, slipped, faultX, type Rock } from "../../lib/model/terrain";
 import { stratumOutline } from "../../lib/model/terrainParts";
@@ -62,6 +64,8 @@ const HAZARD_NOTES = { lava: "lavaFlow", ash: "ashFall", pyroclastic: "hotFlow",
 
 export type ModelPose = {
   minutes: number; travel: number; u: number; tSec: number;
+  /** The scene's length in seconds. */
+  durationSec?: number;
   /** When the seafloor lifts, seconds into the scene. */
   tsunamiAtS?: number;
   /** When the eruption begins, seconds into the scene. */
@@ -368,14 +372,60 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
     return [data.notes.afterQuake.replace("{n}", t.toFixed(0)), ...one(data.values[w.pSpeed]!, data.notes.pArrived), ...one(data.values[w.sSpeed]!, data.notes.sArrived)];
   };
 
+  // A gravity dam cut open is drawn as one picture of its own, in metres from the foot of its wet face.
+  const cutOpen = spec.section && data.model.dam?.type === "gravity" ? (() => {
+    const d = data.model.dam!;
+    const box = (part: string | undefined) => instanceBounds(assembly.instances.find(i => i.part === part)!);
+    const size = (part: string | undefined, axis: 0 | 1 | 2) => (box(part).max[axis]! - box(part).min[axis]!) / 1000;
+    const metres = (id: string) => data.values[id]! / 1000;
+    const plan = damSection({
+      base: metres(d.base), crest: metres(d.crest), sill: metres(d.sill), top: metres(d.flow!.top), depth: metres(d.depth), width: metres(d.width),
+      gate: { height: size(d.gate, 1), length: size(d.gate, 2) }, house: { length: size(d.outlet, 0), height: size(d.outlet, 1) },
+    }, spec.section!.through!);
+    const wall = box(d.body);
+    const zero: Vec = [wall.min[0]!, wall.min[1]!, wall.max[2]!];
+    const place = ([x, y, z]: readonly [number, number, number]): Vec => [zero[0] + x * 1000, zero[1] + y * 1000, zero[2] + z * 1000];
+    /** The water's depth now; with no gate to open, filling starts at the water's own word. */
+    const levelAt = (tSec: number, durationSec: number) => {
+      const w = spec.water;
+      const start = plan.depth * (w?.depthShare ?? 1);
+      if (!w) return start;
+      const from = (w.atPct ?? 0) * durationSec;
+      const real = w.hoursPerSecond! * 3600;
+      return levelAfter({
+        depth: start, height: plan.top, sill: plan.sill, area: data.values[d.flow!.area]!, inflow: data.values[d.flow!.inflow]!,
+        gateFlow: data.values[d.flow!.gates]!, turbineFlow: data.values[d.flow!.turbines]!,
+      }, Math.max(0, w.gates ? tSec : tSec - from) * real, w.gates ? from * real : null, w.turbines!);
+    };
+    const shows = (item: SectionItem) => spec.section!.show.find(s => s.item === item);
+    /** How far something has come in since its word, over `seconds`; it goes out again at its end. */
+    const since = (t: { atPct?: number | undefined; untilPct?: number | undefined } | undefined, tSec: number, durationSec: number, seconds: number) => {
+      if (!t) return 0;
+      const clamp = (n: number) => Math.min(1, Math.max(0, n));
+      // What is there from the first frame does not grow in.
+      const come = t.atPct ? clamp((tSec - t.atPct * durationSec) / seconds) : 1;
+      return come * (t.untilPct === undefined ? 1 : 1 - clamp((tSec - t.untilPct * durationSec) / 0.4));
+    };
+    return { plan, place, levelAt, shows, since, dam: d };
+  })() : null;
+
   return {
-    stageStyle: data.model.dam ? "valley" : "studio",
-    portraitView,
+    stageStyle: cutOpen ? "section" : data.model.dam ? "valley" : "studio",
+    ...(cutOpen ? {
+      shot: (part?: string) => { const b = sectionShot(cutOpen.plan, part); return { min: cutOpen.place(b.min), max: cutOpen.place(b.max) }; },
+      gloom: (at: ModelPose) => cutOpen.since(cutOpen.shows("storm"), at.tSec, at.durationSec ?? 1, 0.9),
+    } : {}),
+    portraitView: cutOpen ? { fill: 0.96, elevation: 5, centreY: 0.39 } : portraitView,
     stageFrame: "upright",
     extents: { min: extent.min, max: extent.max },
     gridMm: data.grid.mm,
     gridLabel: assembly.instances.some(i => i.kind.symbolic || i.kind.microscopic) ? "" : data.grid.label,
-    bounds,
+    // Labels keep off the concrete, not off the whole picture.
+    bounds: cutOpen ? (() => {
+      const keep = sectionClear(cutOpen.plan, spec.zoom?.part);
+      const box = new THREE.Box3(new THREE.Vector3(...cutOpen.place(keep.min)), new THREE.Vector3(...cutOpen.place(keep.max)));
+      return Object.fromEntries(Object.keys(bounds).map(name => [name, box]));
+    })() : bounds,
     guideParts: assembly.instances.map(i => i.id),
     cuttable,
     hatchAngle: part => (data.model.parts.findIndex(p => part === p.id || part.startsWith(`${p.id}[`)) % 2 ? Math.PI / 2 : 0),
@@ -391,6 +441,7 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
         travel: slide * slide * (3 - 2 * slide),
         u: Math.min(1, Math.max(0, tSec / Math.max(1e-6, durationSec))),
         tSec,
+        durationSec,
         ...(spec.bore ? { cycles: spec.bore.from! + Math.max(0, tSec - (spec.bore.atPct ?? 0) * durationSec) / spec.bore.cycleS! } : {}),
         ...(spec.tsunami ? { tsunamiAtS: spec.tsunami.atPct! * durationSec } : {}),
         ...(spec.erupt ? { eruptAtS: spec.erupt.atPct! * durationSec } : {}),
@@ -409,6 +460,18 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
     finishOf: part => ENGINEERING_FINISHES[(groups.get(part)?.[0]?.material ?? "") as EngineeringMaterial] ?? ENGINEERING_FINISHES["forged-steel"],
     annotations: at => ({
       ...modelAnnotations(data.model, assembly, groups, at.travel, i => poseFor(i, at), i => poseFor(i, { minutes: 0, travel: 0, u: 0.5, tSec: at.tSec }), generating(at)),
+      ...(cutOpen ? (() => {
+        const spots: Record<string, SectionSpot> = { [cutOpen.dam.water]: "water", [cutOpen.dam.body]: "body", [cutOpen.dam.gate!]: "gate", [cutOpen.dam.outlet!]: "generator" };
+        const level = cutOpen.levelAt(at.tSec, at.durationSec ?? 1);
+        const rest = cutOpen.levelAt((at.durationSec ?? 1) / 2, at.durationSec ?? 1);
+        const at_ = (part: string, spot: string | undefined, depth: number) => cutOpen.place(sectionSpot(cutOpen.plan, (spot ?? spots[part] ?? "bedrock") as SectionSpot, depth));
+        const measured: Record<string, "base" | "crest" | "depth"> = { [cutOpen.dam.base]: "base", [cutOpen.dam.crest]: "crest", [cutOpen.dam.depth]: "depth" };
+        return {
+          anchor: (part: string, spot?: string) => at_(part, spot, level),
+          restAnchor: (part: string, spot?: string) => at_(part, spot, rest),
+          dimension: (value: string) => (measured[value] ? { kind: "linear" as const, points: sectionDimension(cutOpen.plan, measured[value]!).map(cutOpen.place) } : null),
+        };
+      })() : {}),
       ...(rocks.length > 1 ? { rocks } : {}),
       notes: [...new Set([
         // Slowing and air are not computed.
@@ -437,6 +500,23 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
       ])],
     }),
     render: (looks: PartLooks, at, view) => {
+      if (cutOpen) {
+        const T = at.durationSec ?? 1;
+        const { plan, since, shows } = cutOpen;
+        const started = (item: SectionItem, seconds: number) => since(shows(item), at.tSec, T, seconds);
+        const raise = spec.build.find(b => b.parts.includes(cutOpen.dam.body));
+        return (
+          <group position={cutOpen.place([0, 0, 0])} scale={1000}>
+            <DamSection
+              plan={plan} look={look} tSec={at.tSec} level={cutOpen.levelAt(at.tSec, T)}
+              built={raise ? since(raise, at.tSec, T, 1.1) : 1}
+              gate={spec.water?.gates ? since(spec.water, at.tSec, T, 0.7) : 0}
+              push={spec.pressure ? since(spec.pressure, at.tSec, T, 1.2) : 0}
+              shown={started}
+            />
+          </group>
+        );
+      }
       const bending = spec.exaggerate?.of === "bending" ? spec.exaggerate.times : 0;
       const coloured = Boolean(spec.forces) && at.u >= (spec.forces!.atPct ?? 0);
       const forces: Structure | null = structural && (coloured || bending)
@@ -795,6 +875,19 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
           const faceAt = (y: number) => dam.type === "embankment"
             ? body.min[0] + (y * (figure(dam.base) - figure(dam.crest))) / 2 / figure(dam.sill) : wet;
           const out: React.ReactElement[] = [];
+          // Animated upward arrows when the reservoir water level is actively rising.
+          const isRising = Boolean(water && !water.turbines && !(dam.gate && gateOpen > 0) && level > startDepth + 500);
+          if (isRising) {
+            const riseSpan = Math.max(level * 0.28, deepest * 0.24);
+            const bob = ((at.tSec * 0.85) % 1) * riseSpan * 0.4;
+            const poolW = pool.max[0] - pool.min[0];
+            for (const frac of [0.24, 0.52, 0.8]) {
+              const ax = pool.min[0] + poolW * frac;
+              const y0 = bed + level - riseSpan * 0.42 + bob;
+              const y1 = y0 + riseSpan * 1.1;
+              out.push(<Arrow key={`rise-${frac}`} from={[ax, y0, front]} to={[ax, y1, front]} radius={thick * 1.65} color="#FFE85C" />);
+            }
+          }
           if (showing) {
             // Each arrow's length is the pressure at its depth.
             for (let n = 1; n <= 6; n++) {
@@ -811,6 +904,17 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
               const x = foot.min[0] + (foot.max[0] - foot.min[0]) * 0.33;
               const long = Math.min(figure(dam.sill) * 0.9, ((longest * level) / deepest / 2) * (check.weight / Math.max(1, check.push)));
               out.push(<Arrow key="weight" from={[x, bed + long, front]} to={[x, bed, front]} radius={thick * 2} color={push} />);
+              // Upward uplift pressure arrows under the dam foundation when focusing on bedrock seepage.
+              const focusRock = spec.zoom?.part === "rock" || (spec.highlight ?? []).some(h => h.parts.includes("rock"));
+              if (focusRock) {
+                const footW = foot.max[0] - foot.min[0];
+                for (let u = 0; u < 4; u++) {
+                  const share = 0.12 + u * 0.24;
+                  const ux = foot.min[0] + footW * share;
+                  const uLen = longest * 0.62 * (1 - share * 0.85);
+                  out.push(<Arrow key={`uplift-${u}`} from={[ux, bed - uLen * 0.45, front]} to={[ux, bed + uLen * 0.55, front]} radius={thick * 1.15} color="#FF9F1C" />);
+                }
+              }
             }
             if (dam.type === "arch") {
               const i = assembly.instances.find(x => x.part === dam.body)!;
@@ -827,16 +931,16 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
             }
           }
           const blue = looks.finishOf(dam.water).color;
-          if (dam.gate && gateOpen > 0 && level > figure(dam.sill) + 1) {
+          if (dam.gate && gateOpen > 0 && level >= figure(dam.sill) - 2000) {
             const sill: Vec = [body.min[0], bed + figure(dam.sill), front];
-            out.push(<Stream key="spill" tSec={at.tSec} color={blue} radius={thick * 2 * gateOpen}
+            out.push(<Stream key="spill" tSec={at.tSec} color={blue} radius={thick * 2.4 * gateOpen}
               path={[sill, [body.min[0] + figure(dam.crest), sill[1], front], [body.max[0], bed, front]]} />);
           }
           const outlet = partBox(dam.outlet);
           if (outlet && water?.turbines && level > 0) {
             const y = outlet.min[1] + (outlet.max[1] - outlet.min[1]) * 0.25;
-            out.push(<Stream key="tail" tSec={at.tSec} color={blue} radius={thick * 1.6}
-              path={[[outlet.max[0], y, front], [outlet.max[0] + reach * 0.08, bed, front]]} />);
+            out.push(<Stream key="tail" tSec={at.tSec} color={blue} radius={thick * 2.0}
+              path={[[outlet.max[0], y, front], [outlet.max[0] + reach * 0.1, bed, front]]} />);
           }
           return out;
         })()}

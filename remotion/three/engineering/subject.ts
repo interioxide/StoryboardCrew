@@ -55,9 +55,9 @@ export type PartLooks = {
 
 /** Where text, arrows and dimensions attach at one moment, in the subject's millimetres. */
 export type Annotations = {
-  anchor: (part: string) => Point;
+  anchor: (part: string, spot?: string) => Point;
   /** The anchor at the pose label boxes are placed from, so they hold still while the subject moves. */
-  restAnchor: (part: string) => Point;
+  restAnchor: (part: string, spot?: string) => Point;
   /** Null when the subject has nothing to measure for that value. */
   dimension: (value: string) => Dimension | null;
   /** The drawn line of a force or torque arrow, tail first; null when there is none to show. */
@@ -70,7 +70,11 @@ export type Annotations = {
 
 export type Subject<Pose> = {
   /** Backdrop style: `"studio"` (default clean grid) or `"valley"` (outdoor sky + mountains for dams). */
-  stageStyle?: "studio" | "valley" | undefined;
+  stageStyle?: "studio" | "valley" | "section" | undefined;
+  /** What the camera frames, in stage millimetres, when the subject brings its own world and close-ups. */
+  shot?: ((part?: string) => { min: Point; max: Point }) | undefined;
+  /** How far a storm has darkened the light now, 0 to 1. */
+  gloom?: ((pose: Pose) => number) | undefined;
   /** Framing in a tall picture, for a subject the usual one leaves small. */
   portraitView?: { fill: number; elevation: number; centreY: number } | undefined;
   stageFrame: StageFrame;

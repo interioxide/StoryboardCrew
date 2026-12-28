@@ -71,6 +71,9 @@ export const EngineeringSchema = z.object({
   wave_s: hex.default("#D7263D"),
   force_pull: hex.default("#1565D8"),
   force_push: hex.default("#F07C00"),
+  /** A dam cut open: the water's push, and seepage lifting the dam from below. */
+  water_push: hex.default("#FFD91A"),
+  uplift: hex.default("#E5262B"),
   insulation_brown: hex.default("#7A4A2B"),
   insulation_blue: hex.default("#2A6FDB"),
   insulation_black: hex.default("#24272C"),

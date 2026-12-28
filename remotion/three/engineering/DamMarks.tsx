@@ -6,7 +6,7 @@ import { getShoreFoamTexture, getWaterNormalTexture, waterWaveAt } from "../wate
 
 let cachedDepthGradTex: THREE.CanvasTexture | null = null;
 /** Vertical water-depth colour gradient with subtle sunlit caustic bands near the top. */
-function getWaterDepthTexture(): THREE.CanvasTexture {
+export function getWaterDepthTexture(): THREE.CanvasTexture {
   if (cachedDepthGradTex) return cachedDepthGradTex;
   const c = document.createElement("canvas");
   c.width = 256;
@@ -191,7 +191,7 @@ export const ReservoirWater: React.FC<{
   );
 };
 
-/** One arrow from `from` to its head at `to`. */
+/** One arrow from `from` to its head at `to`. It joins the see-through pass, or the water drawn there would tint it. */
 export function Arrow({ from, to, radius, color }: { from: Vec; to: Vec; radius: number; color: string }) {
   const way = sub(to, from);
   const long = length(way);
@@ -203,11 +203,11 @@ export function Arrow({ from, to, radius, color }: { from: Vec; to: Vec; radius:
     <>
       <mesh position={add(from, times(unit, (long - head) / 2))} quaternion={spin} renderOrder={1004}>
         <cylinderGeometry args={[radius, radius, Math.max(0, long - head), 12]} />
-        <meshBasicMaterial color={color} toneMapped={false} depthTest={false} />
+        <meshBasicMaterial color={color} toneMapped={false} depthTest={false} transparent />
       </mesh>
       <mesh position={add(to, times(unit, -head / 2))} quaternion={spin} renderOrder={1004}>
         <coneGeometry args={[radius * 2.6, head, 16]} />
-        <meshBasicMaterial color={color} toneMapped={false} depthTest={false} />
+        <meshBasicMaterial color={color} toneMapped={false} depthTest={false} transparent />
       </mesh>
     </>
   );
