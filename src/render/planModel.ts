@@ -103,6 +103,10 @@ export function planModel(
     ...(view.water ? { water: { ...view.water, atPct: view.water.atWord !== undefined ? wordToPct(view.water.atWord) : view.water.atPct ?? 0 } } : {}),
     ...(view.section ? { section: { ...view.section, show: view.section.show.map(ends) } } : {}),
     ...(view.works ? { works: { ...view.works, show: view.works.show.map(ends) } } : {}),
+    ...(view.volcano ? { volcano: {
+      ...view.volcano, show: view.volcano.show.map(ends),
+      shots: view.volcano.shots.map(s => ({ ...s, atPct: s.atWord !== undefined ? wordToPct(s.atWord) : s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct),
+    } } : {}),
     ...(view.bore ? { bore: { ...view.bore, atPct: view.bore.atWord !== undefined ? wordToPct(view.bore.atWord) : view.bore.atPct ?? 0 } } : {}),
     ...(view.quake ? { quake: {
       strainAt: view.quake.strainAtWord !== undefined ? wordToPct(view.quake.strainAtWord) : view.quake.strainAt ?? 0,

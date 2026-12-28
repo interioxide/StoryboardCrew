@@ -529,6 +529,31 @@ A machine or structure assembled from parts, on the same studio stage as the eng
 
 **Volcanoes.** Parts `volcano-ground`, `volcano-layer`, `volcano-skin`, `magma-chamber`, `conduit` and `eruption-volume` draw a volcano cut open. Peel `skin` to show the inside. A model's `volcano` block names the pipe, the outline flows run down, and the sheet's `silica`, `gas` and column height. View setting `erupt: { atWord, hazards: ["lava", "ash", "pyroclastic", "mudflow"] }` erupts as the magma makes it (silica 57% and gas 2% or more explodes, a teaching rule); a `style` against that warns unless `cause` cites why. Eruption motion is labelled illustrative. Ready-made: `shield-volcano`, `stratovolcano`, `cinder-cone`, `caldera`, `shield-and-strato`, `eruption-compare`.
 
+**A volcano in its landscape.** The ready-made `stratovolcano` model takes `volcano: { show, shots, light }`: a full-frame, realistic mountain, whole or cut open down to its magma, with its own camera. It draws true proportions and prints nothing, so it takes no labels, arrows, dimensions or `exaggerate`, and it cannot be combined with `section`, `works`, `cut`, `explode`, `heat`, `erupt`, `zoom` or `seeThrough`. Other kinds of volcano still use `erupt`.
+
+```json
+{
+  "enclosure": { "type": "engineering" },
+  "lighting": "day",
+  "model": {
+    "name": "v",
+    "volcano": {
+      "show": [{ "item": "open", "atWord": 2 }, { "item": "magma", "atWord": 6 }],
+      "shots": [
+        { "look": "mountain", "move": "skim" },
+        { "look": "zone", "move": "descend", "atWord": 5, "join": true }
+      ],
+      "light": "day"
+    }
+  }
+}
+```
+
+- **`show`** starts each event on its word (`atWord` or `atPct`). An event with no timing is already under way when the scene opens. `open` cuts the front half away (an `untilWord` closes it at once, for a cut to an outside shot in the same scene), `magma` climbs the pipe, `gas` grows bubbles as they rise, `trap` holds them under a plug, `steam` drifts from the crater, `lava` runs downhill, `erupt` throws out ash and rock, `grow` builds the mountain up over the scene (stop it with `untilWord`).
+- **`shots`** (1 to 6) name the place each shot ends on; the camera works out where to stand so that place sits above the captions in either screen shape. Outside: `mountain`, `summit`, `crater`, `vent`, `flank`, `lava`, `column`. Inside, which need `open`: `whole`, `cut`, `pipe`, `gas`, `zone`, `pocket`, `layers`.
+- **`move`** is how it gets there: `drift` (default), `skim` low over the forest, `dive` from above, `descend` from the summit down the cut, `rise` up from the magma, `orbit`, `push`, `pull-back`, `hero`. `join: true` carries on from the shot before in one unbroken move instead of cutting.
+- **`light`** is `day` (default), `golden` or `storm`.
+
 **Tsunamis.** Ready-made `coast-tsunami` (part `seabed`) is a sea from deep ocean to beach; `tsunami: { atWord, minutesPerSecond }` lifts the floor and sends waves both ways. Speed comes from depth and height grows as the water shallows; both are read out, with how much taller than real the depths and wave are drawn. Flooding is illustrative. On a map, `geoMap.arrivals: { lat, lon, hours: [3, 6, 9], atWord }` (renderer `svg`) draws where the wave has got to, computed over `assets/geo/etopo2022-third-degree.i16` (NOAA ETOPO 2022, CC0) with no network. The lines hold for open ocean only: quote a coastal arrival time or wave height only from a source. Any warning-sign or safety advice must cite an official source (for example ready.gov or weather.gov); the sea does not always pull back first.
 
 **Rivers, caves and sinkholes.** Ready-made `river-valley`, `waterfall` and `limestone-cave` come with `river`, `waterfall` and `karst` blocks. `erode: { atWord, years }` wears the land at the sheet's rate: steep, soft reaches cut fastest, what is removed settles at the mouth, and a fall with hard rock over soft is scooped out and moves upstream; the years and distance are read out. `dissolve: { atWord }` grows the cave and `collapse: { atWord }` drops what lies over it, leaving a hole the size of the space. A river that climbs fails, as does a cave in rock water does not dissolve (only limestone). All motion is labelled illustrative.

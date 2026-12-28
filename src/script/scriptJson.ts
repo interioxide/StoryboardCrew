@@ -1,5 +1,7 @@
 import { SECTION_ITEMS, SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
 import { PIER_ITEMS, PIER_SPOTS } from "../../remotion/lib/model/pierSection.js";
+import { VOLCANO_EVENTS, VOLCANO_PLACES } from "../../remotion/lib/model/volcanoSection.js";
+import { VOLCANO_MOVES } from "../../remotion/lib/model/volcanoCamera.js";
 import { CUTAWAY_MOVES } from "../../remotion/lib/model/cutawayCamera.js";
 import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
 import type { Model } from "./modelFile.js";
@@ -1553,6 +1555,22 @@ export const ModelViewSchema = z.strictObject({
     })).max(PIER_ITEMS.length).default([]),
     /** How the camera flies through the scene. */
     move: z.enum(CUTAWAY_MOVES).default("steady"),
+  }).optional(),
+  /**
+   * A stratovolcano in its landscape, filling the frame. `show` starts each event on its word; one with no timing is
+   * already going when the scene opens. Each shot names the place it ends on and how the camera gets there.
+   */
+  volcano: z.strictObject({
+    show: z.array(z.strictObject({ item: z.enum(VOLCANO_EVENTS), ...machineTiming })).max(VOLCANO_EVENTS.length).default([]),
+    shots: z.array(z.strictObject({
+      look: z.enum(VOLCANO_PLACES),
+      move: z.enum(VOLCANO_MOVES).default("drift"),
+      atWord: z.number().int().min(0).optional(),
+      atPct: z.number().min(0).max(1).optional(),
+      /** One unbroken move from where the shot before ended, not a cut. */
+      join: z.boolean().default(false),
+    })).min(1).max(6),
+    light: z.enum(["day", "golden", "storm"]).default("day"),
   }).optional(),
   /** The tunnel boring machine works from this word: push, stop, build a ring. */
   bore: z.strictObject({

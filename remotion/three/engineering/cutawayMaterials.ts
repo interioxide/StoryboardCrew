@@ -13,7 +13,7 @@ const HOLES = 8;
 
 export type CutawayUniforms = ReturnType<typeof uniforms>;
 /** One set for the whole picture, so everything moves and is opened up together. */
-const uniforms = (size: [depth: number, soil: number, half: number, block: number], feature: number, tide: number) => ({
+export const uniforms = (size: [depth: number, soil: number, half: number, block: number], feature: number, tide: number) => ({
   uT: { value: 0 },
   /** Stage to metres, the camera in metres, and the turn that faces painted trees to it. */
   uInv: { value: new THREE.Matrix4() },
@@ -38,7 +38,7 @@ export const riverUniforms = (s: PierSectionPlan, half: number) => uniforms([s.d
 /** For a dam, `half` is the width of its base. */
 export const damUniforms = (s: DamSectionPlan) => uniforms([s.depth, 10, s.base, 1], 4.5, s.river.level);
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
   float h1(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
   vec2 h2(vec2 p){ return vec2(h1(p), h1(p + 71.7)); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);

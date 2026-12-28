@@ -8,6 +8,7 @@ import { DISSOLVES, type Rock } from "../../remotion/lib/model/terrain.js";
 import { styleMismatch } from "../../remotion/lib/model/volcano.js";
 import { olderOnTop } from "../../remotion/lib/model/terrain.js";
 import { PIER_SHOTS, PIER_SPOTS, pierErrors, pierFigures } from "../../remotion/lib/model/pierSection.js";
+import { CUT_PLACES, volcanoErrors, volcanoFigures } from "../../remotion/lib/model/volcanoSection.js";
 import { SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
 import { gravityCheck } from "../../remotion/lib/model/dam.js";
 import { hasStructure, structureAt } from "../../remotion/lib/model/structure.js";
@@ -345,6 +346,22 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
       const measured = model.pier ? [model.pier.depth, model.pier.pileLength, model.pier.pileDiameter, model.pier.seal] : [];
       for (const d of m.dimensions) if (!measured.includes(d.value)) out.push(`${at}: a pier cutaway measures only ${measured.join(", ")}, not "${d.value}"`);
     }
+    if (m.volcano) {
+      const known = modelValues(values);
+      const figures = model.volcano ? volcanoFigures(assemble(model, known).instances, known[model.volcano.column] ?? 0) : { missing: "a `volcano` block" };
+      if ("missing" in figures) out.push(`${at}: the \`volcano\` view needs a stratovolcano; model "${m.name}" has no ${figures.missing.replace(/^an? /, "")}`);
+      else out.push(...volcanoErrors(figures).map(e => `${at}: ${e}`));
+      if (m.exaggerate) out.push(`${at}: the \`volcano\` view draws true proportions; remove exaggerate`);
+      const clash = (["section", "works", "cut", "explode", "heat", "erupt", "zoom", "seeThrough"] as const).filter(k => m[k]);
+      if (clash.length) out.push(`${at}: the \`volcano\` view has its own cut, events and camera; remove ${clash.join(", ")}`);
+      if (m.labels.length || m.arrows.length || m.dimensions.length) out.push(`${at}: the \`volcano\` view prints nothing; remove labels, arrows and dimensions`);
+      const open = m.volcano.show.some(s => s.item === "open");
+      for (const s of m.volcano.shots) if (!open && CUT_PLACES.includes(s.look)) out.push(`${at}: a shot of the ${s.look} looks inside the volcano; add { "item": "open" } to show`);
+      if (m.volcano.shots[0]!.join) out.push(`${at}: the first shot has none before it to join`);
+      for (const [a, b] of [["erupt", "lava"], ["gas", "trap"]] as const) {
+        if (m.volcano.show.some(s => s.item === a) && m.volcano.show.some(s => s.item === b)) out.push(`${at}: "${a}" and "${b}" do not go together in one scene`);
+      }
+    }
     for (const l of m.labels) {
       if (!l.spot) continue;
       const spots: readonly string[] = m.works ? PIER_SPOTS : SECTION_SPOTS;
@@ -428,10 +445,12 @@ export function modelWarnings(scenes: Scene[], read: ModelFileRead, wordsPerSeco
     const volcano = model.volcano;
     const silica = volcano && values[volcano.silica];
     const mismatch = volcano && m.erupt?.style && silica !== undefined ? styleMismatch(m.erupt.style, silica, values[volcano.gas]!, m.erupt.cause) : null;
-    const moving = Boolean(m.erode || m.dissolve || m.collapse || m.tsunami || m.quake || m.waves || m.drift || m.erupt || m.shake || m.water || m.bore || m.section?.show.length || m.works?.show.length || m.pressure) || turning || model.motions.length > 0 || m.flow || Boolean(m.explode) || m.states.length > 0;
+    const bursts = volcano && silica !== undefined && m.volcano?.show.some(e => e.item === "erupt") ? styleMismatch("explode", silica, values[volcano.gas]!) : null;
+    const moving = Boolean(m.erode || m.dissolve || m.collapse || m.tsunami || m.quake || m.waves || m.drift || m.erupt || m.shake || m.water || m.bore || m.section?.show.length || m.works?.show.length || m.volcano || m.pressure) || turning || model.motions.length > 0 || m.flow || Boolean(m.explode) || m.states.length > 0;
     return [
       ...(budget ? [budget] : []),
       ...(mismatch ? [`scene ${s.id}: ${mismatch}`] : []),
+      ...(bursts ? [`scene ${s.id}: ${bursts}`] : []),
       ...(!moving && seconds > STILL_LIMIT_S
         ? [`scene ${s.id}: nothing but the camera moves for about ${seconds.toFixed(0)} s; add a drive, flow, an exploded view or a state change`]
         : []),

@@ -61,7 +61,7 @@ You are a **principal Art Director and Character Designer** for high-retention a
 - **Lived-in sets & Object-to-Action Staging (reference cinematic DNA):** design every location with at least `staging.min_set_items` (8) items across setPieces, props, dressing, practicals and animals, layered foreground / midground / background. Pick **one recurring hero prop** per story (the contract, the phone, the cash stack) that appears in every scene of its location. **Always specify the actual 3D objects characters interact with** (desks + computers/CRTs + keyboards/mice for typing/ops/office scenes, tables + papers for writing/signing, workbenches + tools for repairs, benches + gavels/dossiers for courtrooms) and align `chair`/`bench`/`armchair` positions behind the seated characters with the desk/console placed **directly in front of their hands** (`z` in front of the character, never behind their back). For rallies, audiences, markets and stadiums, plan a `crowd` block (rows, cols, palette colors) behind the named characters.
 
 ## Engineering scenes (`scene3d.machine`)
-The machine, its materials and its studio stage are fixed by the fact sheet and `engineering:` in the style bible. Do not design a set, palette, weather or props for those scenes; only plan the ordinary scenes around them.
+The machine, its materials and its studio stage are fixed by the fact sheet and `engineering:` in the style bible. Do not design a set, palette, weather or props for those scenes; only plan the ordinary scenes around them. A `volcano` view brings its own landscape and sky too: choose only its `light` (`day`, `golden` or `storm`) to fit the lighting arc.
 
 ## Output: write `videos/<channel>/<slug>/style-bible.md`
 

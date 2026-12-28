@@ -112,6 +112,7 @@ The stage is shared and the thing on it is a *subject*. `SubjectScene.tsx` does 
 | A gravity dam cut open, filling the frame (`model.section`) | `remotion/three/engineering/DamSection.tsx`, its landscape and weather in `DamLandscape.tsx`, its foam, spray and pipe pictures in `sectionTextures.ts`; its geometry in `remotion/lib/model/damSection.ts` |
 | What the dam and river cutaways share: surfaces and shaders, solids, camera flights | `remotion/three/engineering/cutawayMaterials.ts`, `cutaway.tsx`, `remotion/lib/model/cutawayCamera.ts` |
 | A bridge pier being built in a river, cut open (`model.works`) | `remotion/three/engineering/PierSection.tsx`, its river and banks in `PierLandscape.tsx`; its geometry in `remotion/lib/model/pierSection.ts` |
+| A stratovolcano in its landscape, whole or cut open (`model.volcano`) | `remotion/three/engineering/VolcanoView.tsx`, its surfaces and shaders in `volcanoMaterials.ts`; its land, layers, lava path and named places in `remotion/lib/model/volcanoSection.ts`, ash and steam in `volcanoAsh.ts`, and its aimed camera in `volcanoCamera.ts`, which reaches the stage through `Subject.camera` |
 | Current dots, lamp light, ions | `remotion/three/engineering/CurrentMarkers.tsx`, `CellMarkers.tsx` |
 | Stage, materials, cuts, post effects | `remotion/three/engineering/` |
 | Notes, labels and drawn lines (HTML over the 3D) | `remotion/three/engineering/Overlay.tsx`, `overlayContent.ts` |

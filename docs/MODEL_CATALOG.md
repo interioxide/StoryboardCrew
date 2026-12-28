@@ -1215,7 +1215,7 @@ A steam turbine with high, intermediate and low-pressure sections on one shaft, 
 - Use: `{ "use": "steam-turbine" }`, with optional `remove`, `options` and `add`
 
 ### stratovolcano
-A steep volcano of ash and lava layers in turn.
+A steep volcano of ash and lava layers in turn; show it in a realistic landscape, whole or cut open, with the `volcano` view.
 
 - Parts: `ground` (volcano-ground), `layer1` (volcano-layer), `layer2` (volcano-layer), `layer3` (volcano-layer), `layer4` (volcano-layer), `layer5` (volcano-layer), `layer6` (volcano-layer), `layer7` (volcano-layer), `layer8` (volcano-layer), `chamber` (magma-chamber), `conduit` (conduit), `skin` (volcano-skin)
 - Optional: `skin`

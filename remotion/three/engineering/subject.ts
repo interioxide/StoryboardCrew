@@ -14,6 +14,9 @@ import type { Cut, Finish } from "./Solid";
 
 export type Look = StyleBible["engineering"];
 
+/** The picture's shape, and the part of it free of captions and buttons, as shares from the top left. */
+export type PictureFrame = { aspect: number; clear: { left: number; right: number; top: number; bottom: number } };
+
 /** The scene settings the shared stage and overlay read; the engine and models both provide them. */
 export type SubjectSpec = Pick<MachineSpec, "cut" | "seeThrough" | "explode" | "heat" | "labels" | "arrows" | "dimensions"> & {
   displayScale: number;
@@ -76,6 +79,9 @@ export type Subject<Pose> = {
   shot?: ((part?: string) => { min: Point; max: Point }) | undefined;
   /** A camera flight through scene share `t`, with a wider lens, in place of the stage's own slow swing. */
   flight?: { lensDeg: number; at: (t: number) => Flight; shake: (tSec: number, durationSec: number) => [number, number] } | undefined;
+  /** A camera of the subject's own, in its millimetres, in place of the stage's framing. `clear` is the free part of the picture. */
+  camera?: ((tSec: number, durationSec: number, frame: PictureFrame) =>
+    { pos: Point; lookAt: Point; roll: number; fovDeg: number; near: number; far: number }) | undefined;
   /** How far a storm has darkened the light now, 0 to 1. */
   gloom?: ((pose: Pose) => number) | undefined;
   /** Framing in a tall picture, for a subject the usual one leaves small. */
@@ -105,5 +111,5 @@ export type Subject<Pose> = {
   heatLevel: (part: string) => number;
   finishOf: (part: string) => Finish;
   annotations: (pose: Pose) => Annotations;
-  render: (looks: PartLooks, pose: Pose, view: { heated: boolean; exploded: number; cutPlane: (part: string) => THREE.Plane | undefined }) => React.ReactNode;
+  render: (looks: PartLooks, pose: Pose, view: { heated: boolean; exploded: number; cutPlane: (part: string) => THREE.Plane | undefined; frame: PictureFrame }) => React.ReactNode;
 };

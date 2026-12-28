@@ -15,6 +15,9 @@ import { DamSection } from "./DamSection";
 import { pierDimension, pierFigures, pierSection, pierShot, pierSpot, type PierItem, type PierSpot } from "../../lib/model/pierSection";
 import { cutawayFlight, jolt, pierShake } from "../../lib/model/cutawayCamera";
 import { PierSection } from "./PierSection";
+import { VolcanoView } from "./VolcanoView";
+import { volcanoFigures, volcanoSection, type VolcanoEvent } from "../../lib/model/volcanoSection";
+import { volcanoCamera, type VolcanoShot } from "../../lib/model/volcanoCamera";
 import { boreAt, borePoint } from "../../lib/model/tbm";
 import { arrival, drifted, slipDirection, slipped, faultX, type Rock } from "../../lib/model/terrain";
 import { stratumOutline } from "../../lib/model/terrainParts";
@@ -54,7 +57,7 @@ function damTextureKind(material: string): SolidTextureKind | undefined {
   if (material === "plaster") return "plaster";
   return undefined;
 }
-import type { Look, PartLooks, Subject } from "./subject";
+import type { Look, PartLooks, PictureFrame, Subject } from "./subject";
 
 const INK = "#1D1D1F";
 /** Seconds motion takes to come to rest before a hold. */
@@ -430,8 +433,40 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
     return ((step.from ?? 0) + ((step.to ?? 1) - (step.from ?? 0)) * come) * stay;
   };
 
+  // A stratovolcano in its landscape is one picture too, in metres from the plain at its middle.
+  const wild = useMemo(() => {
+    if (!spec.volcano || !data.model.volcano) return null;
+    const figures = volcanoFigures(assembly.instances, data.values[data.model.volcano.column]!);
+    return "missing" in figures ? null : volcanoSection(figures);
+  }, [Boolean(spec.volcano), assembly, data]);
+  const happening = (item: VolcanoEvent, seconds: number, tSec: number, T: number) => cameIn(spec.volcano!.show.find(e => e.item === item), tSec, T, seconds, item === "open" ? 0.01 : 0.4);
+  /** Seconds since an event's word; one with no timing began long before the scene. */
+  const sinceEvent = (item: VolcanoEvent, tSec: number, T: number) => {
+    const e = spec.volcano!.show.find(s => s.item === item);
+    return !e ? -1 : e.atPct ? tSec - e.atPct * T : tSec + 30;
+  };
+  /** Share of its full height the mountain has reached. */
+  const grownAt = (tSec: number, T: number) => {
+    const e = spec.volcano!.show.find(s => s.item === "grow");
+    if (!e) return 1;
+    const [a, b] = [e.atPct ?? 0, e.untilPct ?? 0.94];
+    const u = Math.min(1, Math.max(0, (tSec / T - a) / Math.max(1e-3, b - a)));
+    return 0.14 + 0.86 * u * (1.35 - 0.35 * u);
+  };
+
   return {
-    stageStyle: cutOpen || works ? "section" : data.model.dam ? "valley" : "studio",
+    ...(wild ? {
+      camera: (tSec: number, T: number, frame: PictureFrame) => {
+        const seen = volcanoCamera(wild, spec.volcano!.shots as VolcanoShot[], { fovDeg: 27, ...frame }, tSec / T, { open: happening("open", 1.3, tSec, T) });
+        const off = Math.hypot(...seen.pos.map((v, n) => v - seen.lookAt[n]!));
+        // A blast is felt, then dies away.
+        const blast = sinceEvent("erupt", tSec, T);
+        const [sx, sy] = blast >= 0 && blast < 20 ? jolt(tSec, 0.16 * Math.exp(-blast * 1.3)) : [0, 0];
+        const mm = (p: readonly number[], x = 0, y = 0): Vec => [(p[0]! + x) * 1000, (p[1]! + y) * 1000, p[2]! * 1000];
+        return { pos: mm(seen.pos), lookAt: mm(seen.lookAt, off * sx * 0.0175, off * sy * 0.0175), roll: seen.roll, fovDeg: 27, near: Math.min(20, off * 0.02) * 1000, far: 160e6 };
+      },
+    } : {}),
+    stageStyle: wild || cutOpen || works ? "section" : data.model.dam ? "valley" : "studio",
     ...(cutOpen ? {
       shot: (part?: string) => { const b = sectionShot(cutOpen.plan, part); return { min: cutOpen.place(b.min), max: cutOpen.place(b.max) }; },
       gloom: (at: ModelPose) => cameIn(cutOpen.shows("storm"), at.tSec, at.durationSec ?? 1, 0.9),
@@ -557,6 +592,17 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
               gate={spec.water?.gates ? cameIn(spec.water, at.tSec, T, 0.7) : 0}
               push={spec.pressure ? cameIn(spec.pressure, at.tSec, T, 1.2) : 0}
               shown={started}
+            />
+          </group>
+        );
+      }
+      if (wild) {
+        const T = at.durationSec ?? 1;
+        return (
+          <group scale={1000}>
+            <VolcanoView
+              plan={wild} tSec={at.tSec} lens={{ fovDeg: 27, ...view.frame }} light={spec.volcano!.light ?? "day"} shots={spec.volcano!.shots as VolcanoShot[]} grown={grownAt(at.tSec, T)}
+              shown={(item, seconds) => happening(item, seconds, at.tSec, T)} since={item => sinceEvent(item, at.tSec, T)}
             />
           </group>
         );
