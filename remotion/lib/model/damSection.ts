@@ -131,5 +131,9 @@ export function hillAt(s: DamSectionPlan, x: number, z: number): number {
   const back = Math.max(0, -z - s.width * 0.72);
   const rise = 175 * (1 - Math.exp(-back / 260));
   const roll = Math.sin(x * 0.011 + 1.3) * 16 + Math.sin(x * 0.027 + z * 0.013) * 7 + Math.sin(z * 0.031 + x * 0.006) * 5;
-  return -1 + rise + roll * Math.min(1, back / 120);
+  // The valley narrows at the dam, so that the wall's far end is keyed into its side.
+  const ease = (n: number) => { const k = Math.min(1, Math.max(0, n)); return k * k * (3 - 2 * k); };
+  const along = ease((x + s.base * 0.9) / (s.base * 0.85)) * (1 - ease((x - s.base * 0.1) / (s.base * 1.1)));
+  const shoulder = (s.crown + 14 + roll * 0.4) * along * ease((-z - s.width * 0.86) / (s.width * 0.3));
+  return Math.max(-1 + rise + roll * Math.min(1, back / 120), shoulder);
 }
