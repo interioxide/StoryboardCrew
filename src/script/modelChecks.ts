@@ -7,6 +7,8 @@ import { climbs } from "../../remotion/lib/model/water.js";
 import { DISSOLVES, type Rock } from "../../remotion/lib/model/terrain.js";
 import { styleMismatch } from "../../remotion/lib/model/volcano.js";
 import { olderOnTop } from "../../remotion/lib/model/terrain.js";
+import { PIER_SHOTS, PIER_SPOTS, pierErrors, pierFigures } from "../../remotion/lib/model/pierSection.js";
+import { SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
 import { gravityCheck } from "../../remotion/lib/model/dam.js";
 import { hasStructure, structureAt } from "../../remotion/lib/model/structure.js";
 import { crowdingError, subjectErrors, type CheckSubject, type SheetFile } from "./engineeringChecks.js";
@@ -155,6 +157,11 @@ export function modelRefs(model: Model): { id: string; by: string; length: boole
     add({ ...(d.weight ? { weight: d.weight } : {}), ...(d.flow ? { area: d.flow.area, inflow: d.flow.inflow, gatesFlow: d.flow.gates, turbinesFlow: d.flow.turbines } : {}) }, "dam", false);
     if (d.flow) add({ top: d.flow.top }, "dam", true);
   }
+  if (model.pier) {
+    const { pileRow, ...lengths } = model.pier;
+    add(lengths, "pier", true);
+    add({ pileRow }, "pier", false);
+  }
   if (model.tbm) {
     add({ ringWidth: model.tbm.ringWidth, diameter: model.tbm.diameter }, "tbm", true);
     add({ loosening: model.tbm.loosening }, "tbm", false);
@@ -241,6 +248,10 @@ function assemblyErrors(name: string, model: Model, values: Record<string, Resol
   }
   if (out.length) return out;
   out.push(...[...damErrors(model, modelValues(values)), ...terrainErrors(model, modelValues(values)), ...waterErrors(model, modelValues(values))].map(e => `${at}: ${e}`));
+  if (model.pier) {
+    const known = modelValues(values);
+    out.push(...pierErrors(pierFigures(k => known[model.pier![k]]!)).map(e => `${at}: ${e}`));
+  }
   if (hasStructure(assembly) && structureAt(assembly).unstable) out.push(`${at}: the structure is unstable; it needs another support or a brace`);
   const hit = collision(assembly);
   if (hit) out.push(`${at}: ${hit.a} and ${hit.b} pass through each other ${hit.at ? `${Math.round(hit.at * 100)}% into the motion` : "where they are placed"}`);
@@ -298,7 +309,7 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
       }
     }
     if (m.loadPath && !model.parts.some(p => p.id === m.loadPath)) out.push(`${at}: loadPath names "${m.loadPath}", which is not a part`);
-    if (m.zoom && !model.parts.some(p => p.id === m.zoom!.part)) out.push(`${at}: zoom names "${m.zoom.part}", which is not a part`);
+    if (m.zoom && !(m.works && (PIER_SHOTS as readonly string[]).includes(m.zoom.part)) && !model.parts.some(p => p.id === m.zoom!.part)) out.push(`${at}: zoom names "${m.zoom.part}", which is not a part`);
     for (const part of m.highlight.flatMap(h => h.parts)) {
       if (!model.parts.some(p => p.id === part.replace(/\[\d+\]$/, ""))) out.push(`${at}: highlight names "${part}", which is not a part`);
     }
@@ -324,7 +335,22 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
       const measured = [model.dam?.base, model.dam?.crest, model.dam?.depth];
       for (const d of m.dimensions) if (!measured.includes(d.value)) out.push(`${at}: a dam section measures only ${measured.join(", ")}, not "${d.value}"`);
     }
-    for (const l of m.labels) if (l.spot && !m.section) out.push(`${at}: label spot "${l.spot}" needs a dam \`section\` view`);
+    if (m.works) {
+      if (!model.pier) out.push(`${at}: \`works\` needs a bridge pier model; model "${m.name}" has no \`pier\` block`);
+      if (m.section || m.cut || m.explode || m.heat) out.push(`${at}: \`works\` is already a cut view; remove section, cut, explode and heat`);
+      const items = m.works.show.map(s => s.item);
+      for (const [item, first] of [["pump", "sheets"], ["pump", "seal"], ["brace", "sheets"], ["push", "sheets"], ["uplift", "seal"], ["cage", "drill"], ["tremie", "drill"], ["pier", "cap"], ["deck", "pier"], ["traffic", "deck"]] as const) {
+        if (items.includes(item) && !items.includes(first)) out.push(`${at}: "${item}" comes after "${first}"; list "${first}" too, without timing if it already stands`);
+      }
+      const measured = model.pier ? [model.pier.depth, model.pier.pileLength, model.pier.pileDiameter, model.pier.seal] : [];
+      for (const d of m.dimensions) if (!measured.includes(d.value)) out.push(`${at}: a pier cutaway measures only ${measured.join(", ")}, not "${d.value}"`);
+    }
+    for (const l of m.labels) {
+      if (!l.spot) continue;
+      const spots: readonly string[] = m.works ? PIER_SPOTS : SECTION_SPOTS;
+      if (!m.section && !m.works) out.push(`${at}: label spot "${l.spot}" needs a dam \`section\` view or a pier \`works\` view`);
+      else if (!spots.includes(l.spot)) out.push(`${at}: there is no spot "${l.spot}" in this view (there are: ${spots.join(", ")})`);
+    }
     if (m.quake && !model.terrain?.fault) out.push(`${at}: model "${m.name}" has no fault to break`);
     if (m.waves && !model.terrain?.waves) out.push(`${at}: model "${m.name}" has no quake focus and station for waves`);
     if (m.drift && !model.terrain?.boundary) out.push(`${at}: model "${m.name}" has no plates to move`);
@@ -402,7 +428,7 @@ export function modelWarnings(scenes: Scene[], read: ModelFileRead, wordsPerSeco
     const volcano = model.volcano;
     const silica = volcano && values[volcano.silica];
     const mismatch = volcano && m.erupt?.style && silica !== undefined ? styleMismatch(m.erupt.style, silica, values[volcano.gas]!, m.erupt.cause) : null;
-    const moving = Boolean(m.erode || m.dissolve || m.collapse || m.tsunami || m.quake || m.waves || m.drift || m.erupt || m.shake || m.water || m.bore || m.section?.show.length || m.pressure) || turning || model.motions.length > 0 || m.flow || Boolean(m.explode) || m.states.length > 0;
+    const moving = Boolean(m.erode || m.dissolve || m.collapse || m.tsunami || m.quake || m.waves || m.drift || m.erupt || m.shake || m.water || m.bore || m.section?.show.length || m.works?.show.length || m.pressure) || turning || model.motions.length > 0 || m.flow || Boolean(m.explode) || m.states.length > 0;
     return [
       ...(budget ? [budget] : []),
       ...(mismatch ? [`scene ${s.id}: ${mismatch}`] : []),

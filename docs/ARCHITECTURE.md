@@ -110,6 +110,7 @@ The stage is shared and the thing on it is a *subject*. `SubjectScene.tsx` does 
 | Structures (frames, cables, forces) | `remotion/lib/model/{frame,suspension,structure,civilParts,buildingParts,sway,damParts,dam,damSection,tbmParts,tbm,terrainParts,terrain,volcanoParts,volcano,tsunamiParts,tsunami,waterParts,water}.ts` (map arrival lines: `src/geo/travelTime.ts`), `remotion/three/engineering/ForceArrows.tsx` |
 | Ready-made models (rewrite `docs/MODEL_CATALOG.md` with `npm run model-catalogue`) | `config/model-library/` |
 | A gravity dam cut open, filling the frame (`model.section`) | `remotion/three/engineering/DamSection.tsx`, its landscape and weather in `DamLandscape.tsx`, its painted surfaces in `sectionTextures.ts`; its geometry in `remotion/lib/model/damSection.ts` |
+| A bridge pier being built in a river, cut open (`model.works`) | `remotion/three/engineering/PierSection.tsx`, its river and banks in `PierLandscape.tsx`, their surfaces and shaders in `pierMaterials.ts`; its geometry in `remotion/lib/model/pierSection.ts` and camera flights in `pierCamera.ts` |
 | Current dots, lamp light, ions | `remotion/three/engineering/CurrentMarkers.tsx`, `CellMarkers.tsx` |
 | Stage, materials, cuts, post effects | `remotion/three/engineering/` |
 | Notes, labels and drawn lines (HTML over the 3D) | `remotion/three/engineering/Overlay.tsx`, `overlayContent.ts` |

@@ -44,9 +44,10 @@ const StageSetup: React.FC<{ clipping: boolean }> = ({ clipping }) => {
   return null;
 };
 
-const Camera: React.FC<{ pos: Vec3; lookAt: Vec3; fov: number; far: number }> = ({ pos, lookAt, fov, far }) => {
+const Camera: React.FC<{ pos: Vec3; lookAt: Vec3; fov: number; far: number; up?: Vec3 | undefined }> = ({ pos, lookAt, fov, far, up }) => {
   const camera = useThree(s => s.camera) as THREE.PerspectiveCamera;
   camera.position.set(...pos);
+  camera.up.set(...(up ?? [0, 1, 0]));
   camera.lookAt(...lookAt);
   camera.fov = fov;
   camera.near = 0.1;
@@ -316,7 +317,8 @@ export function SubjectScene<Pose>({
   const cut = spec.cut;
   const cutAxis = cut ? axes[cut.axis] : undefined;
   // The camera swings and closes in slowly, so the picture is never still. Label boxes are placed from the middle view.
-  const viewAt = (t: number) => {
+  const lens = subject.flight?.lensDeg ?? look.lens_fov_deg;
+  const viewAt = (t: number, shaken = false): ReturnType<typeof frameBox> & { up?: Vec3 } => {
     const grow = 1 - (look.camera_push_pct / 100) * (1 - t);
     const aim = aimFor("place" in spec && Boolean(spec.place));
     const tall = portrait ? subject.portraitView : undefined;
@@ -365,6 +367,20 @@ export function SubjectScene<Pose>({
         max: box.max.map((v, n) => v + (rawMax[n]! - v) * k) as Vec3,
       };
     }
+    const fly = subject.flight?.at(t);
+    if (fly) {
+      const seen = frameBox(framed, {
+        fovDeg: lens, aspect: width / height, azimuth: (spec.azimuth ?? 0) + fly.azimuth, elevation: fly.elevation,
+        fill: [(tall?.fill ?? w) * fly.closer, h * fly.closer], centreY: (portrait ? tall?.centreY ?? 0.4 : 0.48) + fly.raise,
+      });
+      const [sx, sy] = shaken ? subject.flight!.shake(t * durationSec, durationSec) : [0, 0];
+      const jolt = (deg: number) => seen.distance * Math.tan((deg * Math.PI) / 180);
+      const ahead = new THREE.Vector3(...seen.lookAt).sub(new THREE.Vector3(...seen.pos)).normalize();
+      return {
+        ...seen, lookAt: [seen.lookAt[0] + jolt(sx), seen.lookAt[1] + jolt(sy), seen.lookAt[2]],
+        up: new THREE.Vector3(0, 1, 0).applyAxisAngle(ahead, (fly.roll * Math.PI) / 180).toArray() as Vec3,
+      };
+    }
     return frameBox(framed, {
       fovDeg: look.lens_fov_deg, aspect: width / height,
       // A cross or level section turns the camera toward its face.
@@ -372,7 +388,7 @@ export function SubjectScene<Pose>({
       fill: [w * grow, h * grow], centreY: portrait ? tall?.centreY ?? 0.4 : 0.48,
     });
   };
-  const view = viewAt(scenePct);
+  const view = viewAt(scenePct, true);
   const restView = viewAt(0.5);
   const showing = (t: { atPct?: number | undefined; untilPct?: number | undefined }) =>
     scenePct >= (t.atPct ?? 0) && scenePct < (t.untilPct ?? 1.01);
@@ -420,15 +436,15 @@ export function SubjectScene<Pose>({
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
-      <ThreeCanvas width={width} height={height} shadows="percentage" gl={{ stencil: true }} camera={{ position: view.pos, fov: look.lens_fov_deg }}>
+      <ThreeCanvas width={width} height={height} shadows="percentage" gl={{ stencil: true }} camera={{ position: view.pos, fov: lens }}>
         <StageSetup clipping={Boolean(cut)} />
-        <Camera pos={view.pos} lookAt={view.lookAt} fov={look.lens_fov_deg} far={Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : 30)} />
-        <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} />
-        <hemisphereLight args={outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />
+        <Camera pos={view.pos} lookAt={view.lookAt} up={view.up} fov={lens} far={Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : 30)} />
+        <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} grade={Boolean(subject.flight)} />
+        <hemisphereLight args={subject.flight ? ["#C4DAF0", "#7A6A50", 0.55] : outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />
         <directionalLight
-          position={[-3, 5, 4]}
-          color={outdoors ? "#FFF7EA" : "#FFFFFF"}
-          intensity={outdoors ? 1.35 * daylight : 1.15}
+          position={subject.flight ? [-4.2, 4, 3.4] : [-3, 5, 4]}
+          color={subject.flight ? "#FFE3B8" : outdoors ? "#FFF7EA" : "#FFFFFF"}
+          intensity={subject.flight ? 1.9 : outdoors ? 1.35 * daylight : 1.15}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-6}
@@ -476,8 +492,8 @@ export function SubjectScene<Pose>({
         zones={zones ?? { top: height * 0.08, bottom: height * 0.6, left: 40, right: width * 0.1 }}
         {...overlayContent({
           spec, annotations: subject.annotations(pose), bounds, gridLabel: subject.gridLabel, look, height, width,
-          view: { ...view, fov: look.lens_fov_deg },
-          restView: { ...restView, fov: look.lens_fov_deg },
+          view: { ...view, fov: lens },
+          restView: { ...restView, fov: lens },
           toWorld: p => {
             const s = toStage(stageFrame, p);
             return [origin[0] + s[0] * scale, origin[1] + s[1] * scale, s[2] * scale];

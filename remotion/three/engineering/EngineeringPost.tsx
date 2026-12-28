@@ -6,7 +6,21 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+
 import { seedGtaoNoise } from "../seedGtaoNoise";
+
+/** Outdoor film look: firmer contrast, cool shade against warm light, and darker corners. */
+const FILM = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main(){
+    vec4 t = texture2D(tDiffuse, vUv); vec3 c = t.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.38);
+    c *= mix(vec3(0.93, 0.99, 1.07), vec3(1.05, 1.0, 0.93), smoothstep(0.15, 0.8, l));
+    vec2 q = vUv - vec2(0.5, 0.54); c *= 1.0 - 0.42 * smoothstep(0.32, 0.86, length(q * vec2(1.0, 0.92)));
+    gl_FragColor = vec4(c, t.a); }`,
+};
 
 const COPIED = [
   "side", "colorWrite", "depthWrite", "depthTest", "stencilWrite", "stencilFunc", "stencilRef",
@@ -17,8 +31,8 @@ const COPIED = [
  * The stage's own composer: multisampled, with a stencil for cut faces, and crevice shading whose depth and normals
  * are drawn with each mesh's own clipping, so removed material leaves no shading behind.
  */
-export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; shade: boolean }> = ({
-  samples, aoIntensity, shade,
+export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; shade: boolean; grade?: boolean }> = ({
+  samples, aoIntensity, shade, grade = false,
 }) => {
   const { gl, scene, camera, size } = useThree();
   const fx = useMemo(() => {
@@ -43,8 +57,9 @@ export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; s
       composer.addPass(gtao);
     }
     composer.addPass(new OutputPass());
+    if (grade) composer.addPass(new ShaderPass(FILM));
     return { composer, gtao, gbuffer, twins: new WeakMap<THREE.Material, THREE.Material>() };
-  }, [gl, scene, camera, size.width, size.height, samples, aoIntensity]);
+  }, [gl, scene, camera, size.width, size.height, samples, aoIntensity, grade]);
 
   useEffect(() => () => {
     fx.gtao?.dispose();

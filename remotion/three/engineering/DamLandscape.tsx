@@ -8,15 +8,15 @@ import { clamp, cloudTexture, groundTexture, ridgeTexture, rockTexture, smooth }
 
 export const FAR = 1500;
 /** A fixed scatter: the same numbers in every browser tab that renders a frame. */
-const scatter = (n: number, seed: number) => hash2i(n, seed, 71);
-const lumps = (x: number, z: number, size: number, seed: number) => tileFbm2D(x / size + 64, z / size + 64, 128, 128, 4, seed);
+export const scatter = (n: number, seed: number) => hash2i(n, seed, 71);
+export const lumps = (x: number, z: number, size: number, seed: number) => tileFbm2D(x / size + 64, z / size + 64, 128, 128, 4, seed);
 const tinted = (a: string, b: string, k: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
 /** Air between the viewer and something `z` back, 0 to 1. */
-const haze = (z: number) => clamp((-z - 140) / 1100);
-const AIR = new THREE.Color("#B7CFDD");
+export const haze = (z: number) => clamp((-z - 140) / 1100);
+export const AIR = new THREE.Color("#B7CFDD");
 
 /** Bakes a shade from dark underneath to light on top into a shape, as leaves hold their own shadow. */
-function shaded(g: THREE.BufferGeometry, dark: THREE.Color, light: THREE.Color): THREE.BufferGeometry {
+export function shaded(g: THREE.BufferGeometry, dark: THREE.Color, light: THREE.Color): THREE.BufferGeometry {
   const flat = g.index ? g.toNonIndexed() : g;
   flat.computeBoundingBox();
   const { min, max } = flat.boundingBox!;
@@ -29,7 +29,7 @@ function shaded(g: THREE.BufferGeometry, dark: THREE.Color, light: THREE.Color):
 }
 
 /** A tree one unit tall: a trunk under a lumpy crown. */
-function treeShape(kind: number): THREE.BufferGeometry {
+export function treeShape(kind: number): THREE.BufferGeometry {
   const trunk = shaded(new THREE.CylinderGeometry(0.025, 0.045, 0.45, 5).translate(0, 0.2, 0), new THREE.Color("#4A3B2C"), new THREE.Color("#6A5540"));
   const crowns = Array.from({ length: 4 }, (_, k) => {
     const g = new THREE.IcosahedronGeometry(0.2 + scatter(k, kind) * 0.1, 1);
@@ -145,7 +145,8 @@ export const Bedrock: React.FC<{ s: DamSectionPlan }> = ({ s }) => {
   );
 };
 
-export const Sky: React.FC<{ tSec: number; storm: number }> = ({ tSec, storm }) => {
+/** `low` squashes the far ridges, for flatter country. */
+export const Sky: React.FC<{ tSec: number; storm: number; low?: number }> = ({ tSec, storm, low = 1 }) => {
   const clear = useMemo(() => {
     const c = document.createElement("canvas");
     [c.width, c.height] = [4, 256];
@@ -176,8 +177,8 @@ export const Sky: React.FC<{ tSec: number; storm: number }> = ({ tSec, storm }) 
         </mesh>
       ) : null))}
       {ridges.map(r => (
-        <mesh key={r.z} position={[0, r.tall / 2, r.z]} renderOrder={-6}>
-          <planeGeometry args={[2400, r.tall]} />
+        <mesh key={r.z} position={[0, (r.tall * low) / 2, r.z]} renderOrder={-6}>
+          <planeGeometry args={[2400, r.tall * low]} />
           <meshBasicMaterial map={r.map} color={tinted("#FFFFFF", "#66737C", storm)} transparent depthWrite={false} toneMapped={false} />
         </mesh>
       ))}

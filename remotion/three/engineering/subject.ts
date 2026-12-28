@@ -2,6 +2,7 @@
  * What the engineering stage needs from the thing it shows. The engine is one subject; a model assembled from parts
  * is another. Everything else (stage, camera, cuts, exploded view, spotlight, overlay) is shared.
  */
+import type { Flight } from "../../lib/model/pierCamera";
 import type { Rock } from "../../lib/model/terrain";
 import type React from "react";
 import type * as THREE from "three";
@@ -73,6 +74,8 @@ export type Subject<Pose> = {
   stageStyle?: "studio" | "valley" | "section" | undefined;
   /** What the camera frames, in stage millimetres, when the subject brings its own world and close-ups. */
   shot?: ((part?: string) => { min: Point; max: Point }) | undefined;
+  /** A camera flight through scene share `t`, with a wider lens, in place of the stage's own slow swing. */
+  flight?: { lensDeg: number; at: (t: number) => Flight; shake: (tSec: number, durationSec: number) => [number, number] } | undefined;
   /** How far a storm has darkened the light now, 0 to 1. */
   gloom?: ((pose: Pose) => number) | undefined;
   /** Framing in a tall picture, for a subject the usual one leaves small. */

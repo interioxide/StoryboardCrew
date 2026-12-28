@@ -42,7 +42,7 @@ function band(points: P2[], half: number, share = 1): THREE.BufferGeometry {
   return g;
 }
 
-const Band: React.FC<{ path: P2[]; half: number; share?: number; z: number; color?: string; map?: THREE.Texture; opacity?: number; order?: number }> = ({ path, half, share = 1, z, color = "#FFFFFF", map, opacity = 1, order = 1010 }) => {
+export const Band: React.FC<{ path: P2[]; half: number; share?: number; z: number; color?: string; map?: THREE.Texture; opacity?: number; order?: number }> = ({ path, half, share = 1, z, color = "#FFFFFF", map, opacity = 1, order = 1010 }) => {
   const geometry = useMemo(() => band(path, half, share), [path, half, share]);
   return share <= 0.002 || opacity <= 0 ? null : (
     <mesh geometry={geometry} position={[0, 0, z]} renderOrder={order}>
@@ -88,7 +88,7 @@ const Bubbles: React.FC<{ path: P2[]; half: number; tSec: number }> = ({ path, h
 };
 
 /** Bright dashes moving along a path: the way a slow or hidden flow is marked. */
-const Flow: React.FC<{ path: P2[]; tSec: number; size: number; count: number; speed: number; z: number; share?: number; color?: string; opacity?: number }> = ({ path, tSec, size, count, speed, z, share = 1, color = "#FFFFFF", opacity = 0.95 }) => {
+export const Flow: React.FC<{ path: P2[]; tSec: number; size: number; count: number; speed: number; z: number; share?: number; color?: string; opacity?: number }> = ({ path, tSec, size, count, speed, z, share = 1, color = "#FFFFFF", opacity = 0.95 }) => {
   const curve = useMemo(() => curveOf(path), [path]);
   return (
     <>
@@ -108,10 +108,10 @@ const Flow: React.FC<{ path: P2[]; tSec: number; size: number; count: number; sp
   );
 };
 
-const extruded = (outline: P2[], depth: number) =>
+export const extruded = (outline: P2[], depth: number) =>
   new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false });
 
-const Box: React.FC<{ at: Vec; size: Vec; color: string; emissive?: string; metal?: number; map?: THREE.Texture }> = ({ at, size, color, emissive, metal = 0, map }) => (
+export const Box: React.FC<{ at: Vec; size: Vec; color: string; emissive?: string; metal?: number; map?: THREE.Texture }> = ({ at, size, color, emissive, metal = 0, map }) => (
   <mesh position={at} castShadow receiveShadow>
     <boxGeometry args={size} />
     <meshStandardMaterial color={color} map={map ?? null} roughness={metal ? 0.4 : 0.85} metalness={metal} emissive={emissive ?? "#000000"} />
@@ -119,7 +119,8 @@ const Box: React.FC<{ at: Vec; size: Vec; color: string; emissive?: string; meta
 );
 
 /** Still or running water with its cut face at the front and its surface reaching back to the shore. */
-const Water: React.FC<{ from: number; to: number; level: number; back: number; tSec: number; run: number; dull: number }> = ({ from, to, level, back, tSec, run, dull }) => {
+/** `swell` scales the ripples: 1 for a lake seen from far off. `silt` tints muddy water. */
+export const Water: React.FC<{ from: number; to: number; level: number; back: number; tSec: number; run: number; dull: number; swell?: number; silt?: string }> = ({ from, to, level, back, tSec, run, dull, swell = 1, silt = "#FFFFFF" }) => {
   const maps = useMemo(() => {
     const own = (t: THREE.Texture, x: number, y: number) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(x, y); c.needsUpdate = true; return c; };
     const wide = to - from;
@@ -134,12 +135,13 @@ const Water: React.FC<{ from: number; to: number; level: number; back: number; t
   maps.top.offset.set((-drift * 1.2 - tSec * 0.004) % 1, (tSec * 0.006) % 1);
   maps.ripple.offset.set((-tSec * (0.03 + run * 0.3)) % 1, (tSec * 0.02) % 1);
   const mid = (from + to) / 2;
-  const tint = `#${new THREE.Color("#FFFFFF").lerp(new THREE.Color("#74838C"), dull).getHexString()}`;
+  const tint = `#${new THREE.Color(silt).lerp(new THREE.Color("#74838C"), dull).getHexString()}`;
   /** The surface where the cut meets it, heaving a little. */
   const edge: P2[] = [];
-  for (let x = Math.max(from, -420); x <= Math.min(to, 620); x += 5) {
-    edge.push([x, level - 0.35 + (Math.sin(x * 0.21 - tSec * (1.4 + run * 4)) * 0.3 + Math.sin(x * 0.083 + tSec * 0.9) * 0.35) * (1 + dull)]);
+  for (let x = Math.max(from, -420); x <= Math.min(to, 620); x += 5 * swell) {
+    edge.push([x, level + (-0.35 + (Math.sin((x / swell) * 0.21 - tSec * (1.4 + run * 4)) * 0.3 + Math.sin((x / swell) * 0.083 + tSec * 0.9) * 0.35) * (1 + dull)) * swell]);
   }
+  edge.push([Math.min(to, 620), edge.at(-1)?.[1] ?? level]);
   return level <= 0.2 ? null : (
     <>
       <mesh position={[mid, level / 2, 0.15]}>
@@ -156,7 +158,7 @@ const Water: React.FC<{ from: number; to: number; level: number; back: number; t
         <planeGeometry args={[to - from, back]} />
         <meshStandardMaterial map={maps.top} color={tint} normalMap={maps.ripple} normalScale={new THREE.Vector2(0.5, 0.5)} roughness={0.32} envMapIntensity={0.8} />
       </mesh>
-      {edge.length > 2 && <Band path={edge} half={0.55} z={0.35} color="#CDEBF2" opacity={0.9 - dull * 0.4} order={1002} />}
+      {edge.length > 2 && <Band path={edge} half={0.55 * swell} z={0.35} color="#CDEBF2" opacity={0.9 - dull * 0.4} order={1002} />}
     </>
   );
 };

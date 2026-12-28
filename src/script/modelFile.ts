@@ -3,6 +3,7 @@
  * values are fact-sheet ids, never typed numbers. Scenes refer to a model by name through `scene3d.model`.
  */
 import { z } from "zod";
+import { PIER_FIGURES, type PierFigure } from "../../remotion/lib/model/pierSection.js";
 
 export const MODEL_FILE = "model.json";
 
@@ -114,6 +115,8 @@ export const ModelSchema = z.strictObject({
       turbines: z.string().max(40),
     }).optional(),
   }).optional(),
+  /** A bridge pier founded in a river, for the `works` view: every figure the cutaway is drawn from. */
+  pier: z.strictObject(Object.fromEntries(PIER_FIGURES.map(k => [k, z.string().max(40)])) as Record<PierFigure, z.ZodString>).optional(),
   /** A tunnel boring machine: which parts move forward with it and which figures its cycle uses. */
   tbm: z.strictObject({
     machine: z.array(id).min(1).max(12),

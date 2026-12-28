@@ -85,6 +85,7 @@ export function expandReadyMade(entry: z.infer<typeof UseSchema>): { model?: Mod
       states: [...model.states, ...(entry.add.states ?? [])],
       ...(model.sway ? { sway: model.sway } : {}),
       ...(model.dam ? { dam: model.dam } : {}),
+      ...(model.pier ? { pier: model.pier } : {}),
       ...(model.tbm ? { tbm: model.tbm } : {}),
       ...(model.terrain ? { terrain: model.terrain } : {}),
       ...(model.volcano ? { volcano: model.volcano } : {}),

@@ -1,4 +1,6 @@
 import { SECTION_ITEMS, SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
+import { PIER_ITEMS, PIER_SPOTS } from "../../remotion/lib/model/pierSection.js";
+import { PIER_MOVES } from "../../remotion/lib/model/pierCamera.js";
 import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
 import type { Model } from "./modelFile.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
@@ -1378,7 +1380,7 @@ function subjectView(partRef: z.ZodString, maxCut: number) {
     zoom: z.object({
       part: partRef,
       direction: z.enum(["in", "out"]),
-      /** In a dam's `section` view, when the move starts. */
+      /** In a `section` or `works` view, when the move starts. */
       atWord: z.number().int().min(0).optional(),
       atPct: z.number().min(0).max(1).optional(),
     }).optional(),
@@ -1427,8 +1429,8 @@ function subjectView(partRef: z.ZodString, maxCut: number) {
       value: z.string().min(1).max(40).optional(),
       /** Dim the other parts while this label shows. */
       spotlight: z.boolean().optional(),
-      /** In a dam's `section` view, the exact place pointed at instead of the part's middle. */
-      spot: z.enum(SECTION_SPOTS).optional(),
+      /** In a dam's `section` or a river pier's `works` view, the exact place pointed at instead of the part's middle. */
+      spot: z.enum([...new Set([...SECTION_SPOTS, ...PIER_SPOTS])]).optional(),
       ...machineTiming,
     }).refine(l => l.text !== undefined || l.value !== undefined, { message: "a label needs `text` or `value`" })).max(12).default([]),
   };
@@ -1534,6 +1536,21 @@ export const ModelViewSchema = z.strictObject({
   section: z.strictObject({
     through: z.enum(["powerhouse", "spillway"]).default("powerhouse"),
     show: z.array(z.strictObject({ item: z.enum(SECTION_ITEMS), ...machineTiming })).max(12).default([]),
+  }).optional(),
+  /**
+   * A bridge pier being built in a river, cut open and filling the frame. `show` brings in each step from its word;
+   * a step with no timing already stands when the scene opens.
+   */
+  works: z.strictObject({
+    show: z.array(z.strictObject({
+      item: z.enum(PIER_ITEMS),
+      /** How far along the step is as it starts, and how far this scene takes it, for a step told over two scenes. */
+      from: z.number().min(0).max(1).default(0),
+      to: z.number().min(0).max(1).default(1),
+      ...machineTiming,
+    })).max(PIER_ITEMS.length).default([]),
+    /** How the camera flies through the scene. */
+    move: z.enum(PIER_MOVES).default("steady"),
   }).optional(),
   /** The tunnel boring machine works from this word: push, stop, build a ring. */
   bore: z.strictObject({

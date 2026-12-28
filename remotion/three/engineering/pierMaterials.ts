@@ -1,0 +1,387 @@
+/**
+ * Surfaces of the river cutaway, worked out for each pixel so they stay sharp in any close-up: ground, river, sky and
+ * weathered steel and concrete. Metres; colours are linear. Time comes in as a uniform, so a frame is always the same.
+ */
+import * as THREE from "three";
+import type { PierSectionPlan } from "../../lib/model/pierSection";
+import { hash2i } from "../../lib/noise";
+
+/** Toward the sun. */
+const SUN = new THREE.Vector3(-0.8, 0.42, -0.42).normalize();
+const HOLES = 8;
+
+export type PierUniforms = ReturnType<typeof pierUniforms>;
+/** One set for the whole picture, so everything moves and is opened up together. */
+export const pierUniforms = (s: PierSectionPlan, half: number) => ({
+  uT: { value: 0 },
+  /** Stage to metres, the camera in metres, and the turn that faces painted trees to it. */
+  uInv: { value: new THREE.Matrix4() },
+  uEye: { value: new THREE.Vector3(0, 20, 100) },
+  uYaw: { value: 0 },
+  uUnit: { value: 1 },
+  uSun: { value: SUN },
+  uSize: { value: new THREE.Vector4(s.depth, s.soil, half, s.pier.width) },
+  uScour: { value: 0 },
+  /** Bored holes: middle, half width, foot in the ground, and the casing's lower end in the water. */
+  uHole: { value: Array.from({ length: HOLES }, () => new THREE.Vector4(0, 0, 0, 1e4)) },
+  /** Half width of the box and how high the water stands in it. */
+  uBox: { value: new THREE.Vector2(0, s.depth) },
+});
+
+const NOISE = /* glsl */ `
+  float h1(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+  vec2 h2(vec2 p){ return vec2(h1(p), h1(p + 71.7)); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.0), f.x), f.y); }
+  float fbm(vec2 p){ float a = 0.5, v = 0.0; for (int i = 0; i < 5; i++) { v += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.3; a *= 0.5; } return v; }
+  float fbm3(vec2 p){ float a = 0.55, v = 0.0; for (int i = 0; i < 3; i++) { v += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 9.1; a *= 0.5; } return v; }
+  vec3 srgb(vec3 c){ return pow(c, vec3(2.2)); }
+  /** Rounded stones set in the ground: slope, cover, and a number for each stone. */
+  vec4 stones(vec2 p, float share){
+    vec2 c = floor(p); vec4 best = vec4(0.0); float near = 9.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 g = c + vec2(x, y); float id = h1(g + 3.7);
+      if (id > share) continue;
+      vec2 r = h2(g); float turn = r.x * 6.28; vec2 d = p - g - 0.2 - 0.6 * r;
+      d = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * d;
+      float size = 0.2 + 0.24 * r.y; vec2 e = d / vec2(size, size * (0.55 + 0.4 * r.x));
+      float l = length(e) + (vn(p * 5.0 + id * 40.0) - 0.5) * 0.22;
+      if (l < 1.0 && l < near) { near = l; best = vec4(mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * e * l, smoothstep(1.0, 0.86, l), fract(id * 37.0)); }
+    }
+    return best;
+  }`;
+
+const SHARED = /* glsl */ `
+  uniform float uT, uScour, uUnit; uniform vec3 uSun, uEye; uniform vec4 uSize; uniform vec4 uHole[${HOLES}]; uniform vec2 uBox;
+  float bedAt(float x){
+    float near = max(0.0, abs(x) - uSize.w * 0.5) / (uSize.w * 1.2);
+    return sin(x * 0.7) * 0.12 + sin(x * 0.23 + 1.0) * 0.2 - uScour * uSize.y * 0.35 * exp(-near * near);
+  }
+  float wave(vec2 p){ return 0.1 * sin(p.x * 0.9 - uT * 1.7 + p.y * 0.5) + 0.07 * sin(p.x * 1.9 + uT * 2.3 - p.y * 0.9) + 0.05 * sin(p.x * 0.37 + uT * 1.1); }`;
+
+const PLACE = /* glsl */ `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+
+const shader = (u: PierUniforms, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) =>
+  new THREE.ShaderMaterial({ uniforms: u as unknown as Record<string, THREE.IUniform>, vertexShader: PLACE, fragmentShader: NOISE + SHARED + fragmentShader, ...more });
+
+/** Sand, silt, gravel and bedded rock, sawn open; holes and what the current digs are left out. */
+export const groundMaterial = (u: PierUniforms) => shader(u, /* glsl */ `
+  varying vec3 vP;
+  void main(){
+    vec2 p = vP.xy; float ax = abs(p.x);
+    float top = mix(bedAt(p.x), uSize.x + 2.4, smoothstep(uSize.z - 14.0, uSize.z + 8.0, ax));
+    top += (fbm3(vec2(p.x * 1.7, 4.0)) - 0.5) * 0.22;
+    if (p.y > top) discard;
+    float shade = 1.0;
+    for (int i = 0; i < ${HOLES}; i++) {
+      vec4 h = uHole[i]; if (h.y <= 0.0) continue;
+      float dx = abs(p.x - h.x) - h.y;
+      if (dx < 0.0 && p.y > h.z) discard;
+      vec2 out2 = max(vec2(dx, h.z - p.y), 0.0);
+      shade *= 1.0 - 0.45 * exp(-length(out2) * 2.6) * step(h.z, -0.05);
+    }
+    float d = top - p.y;
+    float bend = (fbm3(p * vec2(0.07, 0.16)) - 0.5) * 5.0;
+    float rockTop = -uSize.y + (fbm3(vec2(p.x * 0.11, 2.0)) - 0.5) * 3.6 + (fbm3(vec2(p.x * 0.9, 7.0)) - 0.5) * 0.9;
+    vec3 col; float h; vec2 slope = vec2(0.0); float px = length(vec2(dFdx(p.x), dFdy(p.y)));
+    if (p.y > rockTop) {
+      float grain = vn(p * 26.0) * 0.6 + vn(p * 61.0) * 0.4;
+      float lay = p.y * 1.5 + bend * 0.8; float thin = vn(vec2(p.x * 0.12 + 3.0, lay * 2.4));
+      vec3 sand = srgb(vec3(0.78, 0.67, 0.49)), silt = srgb(vec3(0.52, 0.41, 0.29)), clay = srgb(vec3(0.42, 0.36, 0.31)), loam = srgb(vec3(0.60, 0.45, 0.29));
+      float k = d + bend;
+      col = mix(sand, loam, smoothstep(2.6, 4.2, k));
+      col = mix(col, silt, smoothstep(6.8, 8.0, k + thin));
+      col = mix(col, clay, smoothstep(11.5, 12.4, k + thin * 1.4));
+      col *= 0.78 + 0.34 * thin + (fbm(p * 0.7) - 0.5) * 0.5;
+      col *= 0.8 + grain * 0.4;
+      h = fbm(p * 2.6) * 0.16 + grain * 0.018 + thin * 0.05;
+      float deep = smoothstep(9.0, 1.0, p.y - rockTop);
+      vec4 small = stones(p * 1.9, 0.14 + 0.34 * deep), big = stones(p * 0.62 + 5.0, 0.06 + 0.5 * deep * deep);
+      vec4 st = big.z > 0.0 ? big : small;
+      vec3 stone = mix(srgb(vec3(0.56, 0.52, 0.47)), srgb(vec3(0.72, 0.64, 0.54)), st.w) * (0.8 + 0.4 * fbm3(p * 7.0));
+      col = mix(col, stone, st.z); slope = -st.xy * st.z * 0.85;
+      col *= mix(1.0, 0.72, st.z * smoothstep(0.55, 1.0, length(st.xy)));
+      col *= mix(0.62, 1.0, smoothstep(0.0, 0.5, d));
+    } else {
+      vec2 q = p + (vec2(fbm3(p * 0.16), fbm3(p * 0.16 + 40.0)) - 0.5) * 5.0;
+      float bed = q.y * 0.2 + q.x * 0.022 + (fbm3(vec2(q.x * 0.05, q.y * 0.12)) - 0.5) * 1.5; float id = floor(bed), f = fract(bed);
+      float tone = h1(vec2(id, 5.0));
+      float joint = q.x * (0.16 + 0.12 * h1(vec2(id, 9.0))) + h1(vec2(id, 2.0)) * 7.0 + (fbm3(p * 0.8) - 0.5) * 0.35;
+      float seam = min(f, 1.0 - f) / 0.2, crack = abs(fract(joint) - 0.5);
+      float rough = fbm(p * vec2(0.9, 1.7)), fine = fbm3(p * 9.0);
+      float lam = vn(vec2(p.x * 0.3, bed * 13.0));
+      col = mix(srgb(vec3(0.53, 0.49, 0.45)), srgb(vec3(0.63, 0.57, 0.50)), tone) * (0.66 + 0.5 * rough + 0.12 * lam + 0.3 * (fine - 0.5));
+      col = mix(col, srgb(vec3(0.55, 0.38, 0.25)), 0.35 * smoothstep(0.55, 0.75, fbm3(p * 0.35 + 9.0)));
+      float gap = min(smoothstep(0.0, 0.16, seam), smoothstep(0.0, 0.028, 0.5 - crack));
+      col *= 0.6 + 0.4 * gap;
+      h = rough * 0.6 + fine * 0.07 + lam * 0.05 + smoothstep(0.0, 0.4, seam) * 0.14 + smoothstep(0.0, 0.07, 0.5 - crack) * 0.12 + tone * 0.2;
+      col *= mix(0.7, 1.0, smoothstep(0.0, 0.8, rockTop - p.y));
+    }
+    slope += clamp(-vec2(dFdx(h), dFdy(h)) / max(px, 1e-4), -1.6, 1.6) * smoothstep(0.35, 0.05, px);
+    vec3 n = normalize(vec3(slope * vec2(-1.0, 1.0) * vec2(-1.0, 1.0), 1.0));
+    float lit = max(dot(n, normalize(vec3(-0.62, 0.66, 0.55))), 0.0);
+    col *= (vec3(0.42, 0.45, 0.5) + vec3(1.35, 1.2, 0.98) * lit) * shade;
+    col *= mix(1.0, 0.62, smoothstep(6.0, 70.0, d));
+    gl_FragColor = vec4(col, 1.0);
+  }`);
+
+/** The river's cut side: light falling through silty water, thicker and darker toward the bed. */
+export const riverFaceMaterial = (u: PierUniforms, still: boolean) => shader(u, /* glsl */ `
+  varying vec3 vP;
+  void main(){
+    vec2 p = vP.xy; bool boxed = uBox.x > 0.0 && abs(p.x) < uBox.x;
+    ${still ? "if (!boxed) discard; float level = uBox.y + wave(vec2(p.x * 1.6, 0.0)) * 0.35;" : "if (boxed) discard; float level = uSize.x + wave(vec2(p.x, 0.0));"}
+    if (p.y > level) discard;
+    for (int i = 0; i < ${HOLES}; i++) { vec4 h = uHole[i]; if (h.y > 0.0 && abs(p.x - h.x) < h.y && (p.y > h.w || p.y < bedAt(p.x))) discard; }
+    float d = level - p.y, k = clamp(d / uSize.x, 0.0, 1.4);
+    vec3 col = mix(srgb(vec3(0.44, 0.60, 0.52)), srgb(vec3(0.20, 0.38, 0.35)), smoothstep(0.0, 0.45, k));
+    col = mix(col, srgb(vec3(0.07, 0.19, 0.2)), smoothstep(0.35, 1.2, k));
+    float t = uT;
+    float murk = fbm(vec2(p.x * 0.16 + t * 0.1 + fbm3(p * 0.3 - t * 0.12) * 1.4, p.y * 0.34 - t * 0.05));
+    col *= 0.62 + 0.76 * murk;
+    float ray = fbm3(vec2((p.x - p.y * 0.42) * 0.42 + t * 0.07, t * 0.13)) * 0.7 + fbm3(vec2((p.x - p.y * 0.42) * 1.5 - t * 0.1, 5.0 + t * 0.2)) * 0.3;
+    col += srgb(vec3(0.78, 0.9, 0.72)) * smoothstep(0.46, 0.8, ray) * exp(-k * 2.3) * 0.55;
+    // Light bent by the ripples dances just under the surface.
+    vec2 c = p * 1.3 + vec2(t * 0.5, -t * 0.25); float net = abs(vn(c + fbm3(c * 0.8 + t * 0.4)) - 0.5);
+    col += vec3(0.5, 0.62, 0.5) * smoothstep(0.09, 0.0, net) * exp(-d * 1.1) * 0.5;
+    // Silt hangs over the bed and drifts by; more of it where the current digs.
+    float low = p.y - bedAt(p.x);
+    float cloud = fbm(vec2(p.x * 0.45 - t * 0.55, p.y * 0.8 + t * 0.16));
+    col = mix(col, srgb(vec3(0.55, 0.47, 0.34)) * 0.62, clamp(exp(-max(low, 0.0) * (1.1 - 0.75 * uScour)) * (0.35 + cloud) * (0.6 + 0.7 * uScour), 0.0, 0.88));
+    vec2 g = (p + vec2(-t * 0.5 + sin(p.y + t) * 0.1, sin(p.x * 0.7 + t * 0.6) * 0.2)) * 2.4; vec2 cell = floor(g);
+    float mote = smoothstep(0.09, 0.02, length(fract(g) - 0.2 - 0.6 * h2(cell))) * step(0.72, h1(cell + 9.0));
+    col += vec3(0.4, 0.42, 0.32) * mote * 0.45 * exp(-k);
+    col = mix(col, srgb(vec3(0.86, 0.95, 0.92)), smoothstep(0.16, 0.02, d) * 0.75);
+    gl_FragColor = vec4(col, 1.0);
+  }`);
+
+const SKY = /* glsl */ `
+  /** Light from a direction: warm and pale low down, blue overhead, bright round the sun. */
+  vec3 skyAt(vec3 r){
+    float up = max(r.y, 0.0);
+    vec3 c = mix(srgb(vec3(0.97, 0.87, 0.74)), srgb(vec3(0.66, 0.80, 0.91)), smoothstep(0.0, 0.16, up));
+    c = mix(c, srgb(vec3(0.25, 0.47, 0.75)), smoothstep(0.1, 0.62, up));
+    float s = max(dot(r, uSun), 0.0);
+    return c + vec3(1.0, 0.72, 0.42) * (pow(s, 6.0) * 0.22 + pow(s, 48.0) * 0.3);
+  }`;
+
+/** The river from above, running toward the viewer: ripples mirror the sky, the banks and the sun. */
+export const riverTopMaterial = (u: PierUniforms, still: boolean) => shader(u, SKY + /* glsl */ `
+  varying vec3 vP;
+  float ripple(vec2 q, float far){
+    float t = uT * ${still ? "0.25" : "1.0"};
+    return fbm3(vec2(q.x * 0.5 + fbm3(q * 0.1) * 1.5, q.y * 0.2 - t * 0.75)) * 0.75 + (1.0 - far) * fbm3(vec2(q.x * 1.9 + t * 0.35, q.y * 0.95 - t * 1.7)) * 0.3;
+  }
+  void main(){
+    vec2 q = vP.xz; bool boxed = abs(q.x) < uBox.x && q.y > -uBox.x * 2.0;
+    if (${still ? "!boxed" : "boxed"}) discard;
+    vec3 v = normalize(vP - uEye); float dist = length(vP - uEye); float far = smoothstep(60.0, 420.0, dist);
+    float e = 0.12 + dist * 0.0022, a = ripple(q, far);
+    vec2 g = vec2(ripple(q + vec2(e, 0), far) - a, ripple(q + vec2(0, e), far) - a) / e;
+    vec3 n = normalize(vec3(-g.x * 0.34, 1.0, -g.y * 0.34) * vec3(1.0 - far * 0.6, 1.0, 1.0 - far * 0.6));
+    vec3 r = reflect(v, n); r.y = abs(r.y);
+    float fres = 0.03 + 0.97 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
+    vec3 deep = mix(srgb(vec3(0.17, 0.31, 0.27)), srgb(vec3(0.38, 0.41, 0.30)), fbm3(vec2(q.x * 0.07, q.y * 0.02 - uT * 0.05)) * 0.8);
+    vec3 mirror = skyAt(r);
+    // Wooded banks stand dark in the water at their feet.
+    float side = smoothstep(uSize.z * 0.35, uSize.z * 0.95, abs(q.x)) + smoothstep(120.0, 420.0, -q.y) * 0.6;
+    mirror = mix(mirror, srgb(vec3(0.62, 0.72, 0.76)), 0.55 * smoothstep(0.3, 0.02, r.y));
+    mirror = mix(mirror, srgb(vec3(0.20, 0.30, 0.17)), clamp(side, 0.0, 0.85) * smoothstep(0.42, 0.08, r.y));
+    vec3 col = mix(deep, mirror, clamp(fres * 0.92, 0.0, 0.85));
+    col += vec3(1.0, 0.82, 0.55) * pow(max(dot(r, uSun), 0.0), 160.0) * 2.4;
+    float streak = smoothstep(0.62, 0.78, fbm(vec2(q.x * 0.55, q.y * 0.07 - uT * 0.3)));
+    col = mix(col, srgb(vec3(0.82, 0.87, 0.82)), streak * 0.16 * (1.0 - far));
+    col = mix(col, srgb(vec3(0.83, 0.86, 0.85)), smoothstep(200.0, 1100.0, dist) * 0.6);
+    gl_FragColor = vec4(col, 1.0);
+  }`, {
+  vertexShader: NOISE + SHARED + /* glsl */ `varying vec3 vP; void main(){ vP = position; vP.y += wave(position.xz) * ${still ? "0.35" : "1.0"} * smoothstep(-60.0, 0.0, position.z);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); }`,
+});
+
+/** Late-afternoon sky with heaped cloud drifting over, lit from the sun's side. */
+export const skyMaterial = (u: PierUniforms) => shader(u, SKY + /* glsl */ `
+  varying vec3 vP;
+  float cover(vec2 c){ return fbm(c + fbm3(c * 0.6) * 0.5); }
+  void main(){
+    vec3 r = normalize(vP - vec3(0.0, 12.0, 90.0)); vec3 col = skyAt(r);
+    float up = max(r.y, 0.0) + 0.09;
+    vec2 c = vec2(r.x / up * 0.62 + uT * 0.02, 0.62 / up + uT * 0.006) + 11.0;
+    float a = cover(c), toward = cover(c + vec2(-0.11, -0.06));
+    float body = smoothstep(0.47, 0.68, a);
+    float light = clamp(0.62 + (a - toward) * 3.4 - (a - 0.55) * 0.9, 0.0, 1.0);
+    vec3 puff = mix(srgb(vec3(0.60, 0.65, 0.73)), srgb(vec3(1.0, 0.96, 0.89)), light);
+    puff += vec3(0.5, 0.3, 0.14) * pow(max(dot(r, uSun), 0.0), 5.0) * light;
+    col = mix(col, puff, body * smoothstep(0.015, 0.1, r.y) * 0.93);
+    gl_FragColor = vec4(col, 1.0);
+  }`, { depthWrite: false });
+
+export type Finish = "concrete" | "cut" | "rust" | "paint" | "wall";
+const FINISH: Record<Finish, string> = {
+  // Board marks, pores, blotches and rain stains.
+  concrete: `float m = fbm(q * 0.55); float pore = 0.6 * smoothstep(0.93, 0.97, h1(floor(q * 9.0))) * smoothstep(0.3, 0.1, length(fract(q * 9.0) - 0.5)); float run = smoothstep(0.52, 0.8, fbm3(vec2(q.x * 1.7, q.y * 0.09)));
+    vec2 b = abs(fract(vec2(q.x / 2.4, q.y / 2.4) + 0.5) - 0.5) * 2.4; float joint = 1.0 - smoothstep(0.0, 0.05, min(b.x, b.y));
+    tint = (0.72 + 0.5 * m) * (1.0 - 0.28 * run) * (1.0 - 0.25 * pore) * (1.0 - 0.3 * joint) + (vn(q * 24.0) - 0.5) * 0.07; bump = m * 0.05 - pore * 0.03 - joint * 0.03;`,
+  // Sawn through: stones of every size in grey paste.
+  cut: `vec4 s1 = stones(q * 3.4, 0.62), s2 = stones(q * 7.5 + 3.0, 0.6); vec4 st = s1.z > 0.0 ? s1 : s2;
+    tint = 0.78 + 0.32 * fbm(q * 0.8) + (vn(q * 30.0) - 0.5) * 0.1; tint = mix(tint, 0.62 + 0.6 * st.w, st.z * 0.75); bump = fbm3(q * 3.0) * 0.03;`,
+  // Rolled steel left in the weather: scale, rust blooms and runs.
+  rust: `float m = fbm(q * 0.8), f = fbm3(q * 5.0); float run = fbm3(vec2(q.x * 2.6, q.y * 0.14)); float r = smoothstep(0.38, 0.66, m * 0.6 + run * 0.5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(srgb(vec3(0.35, 0.19, 0.11)), srgb(vec3(0.63, 0.35, 0.17)), f), r * 0.85); tint = 0.7 + 0.5 * f; rusty = r; bump = f * 0.025 + m * 0.02;`,
+  // Painted plant: grime low down, chips and rust runs.
+  paint: `float m = fbm(q * 0.9), run = fbm3(vec2(q.x * 3.0, q.y * 0.25)); float chip = smoothstep(0.66, 0.72, fbm(q * 2.4));
+    diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.33, 0.2, 0.13)), max(chip * 0.8, smoothstep(0.55, 0.85, run) * 0.4)); tint = 0.72 + 0.45 * m; rusty = chip; bump = -chip * 0.01;`,
+  // The side of a bored hole: scraped earth and rock.
+  wall: `tint = 0.6 + 0.7 * fbm(q * vec2(0.9, 2.4)); bump = fbm(q * 2.0) * 0.16;`,
+};
+
+/** A lit material carrying a finish that belongs to the object, wet up to the waterline. */
+export function weathered(u: PierUniforms, finish: Finish, color: string, more: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
+  const metal = finish === "rust" ? 0.45 : finish === "paint" ? 0.15 : 0;
+  const m = new THREE.MeshStandardMaterial({ color, roughness: finish === "paint" ? 0.55 : finish === "rust" ? 0.62 : 0.88, metalness: metal, envMapIntensity: 0.7, ...more });
+  m.onBeforeCompile = p => {
+    Object.assign(p.uniforms, u);
+    p.vertexShader = p.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vL, vM, vFace; uniform mat4 uInv;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvL = position; vFace = abs(normal); vM = (uInv * modelMatrix * vec4(position, 1.0)).xyz;");
+    p.fragmentShader = p.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec3 vL, vM, vFace; float bump, rusty;\n${NOISE}\n${SHARED}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        { vec2 q = vFace.y > max(vFace.x, vFace.z) ? vL.xz : vFace.x > vFace.z ? vL.zy : vL.xy; q += 50.0;
+          float tint = 1.0; bump = 0.0; rusty = 0.0; ${FINISH[finish]}
+          diffuseColor.rgb *= tint;
+          // Damp and green a little above the water, darker below it.
+          float tide = uSize.x + 0.7 + (fbm3(vL.xz * 1.3 + 50.0) - 0.5) * 0.8 - vM.y;
+          float damp = smoothstep(0.0, 0.5, tide) * step(0.0, vM.y);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.68, 0.58), damp * 0.8); }`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, rusty * 0.8);")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - rusty * 0.8;")
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float hx = dFdx(bump) * uUnit, hy = dFdy(bump) * uUnit;
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2)); }`);
+  };
+  m.customProgramCacheKey = () => `pier-${finish}`;
+  return m;
+}
+
+const at = (n: number, seed: number) => hash2i(n, seed, 131);
+export const PLANTS = ["broad", "round", "palm", "reed"] as const;
+export type Plant = (typeof PLANTS)[number];
+
+/** A tree painted leaf by leaf on clear ground, lit from the upper left. */
+export function plantTexture(kind: Plant): THREE.DataTexture {
+  const n = 512;
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  const g = c.getContext("2d")!;
+  const leaf = (x: number, y: number, light: number, size: number, turn: number, i: number) => {
+    const l = Math.min(1, Math.max(0, light));
+    g.fillStyle = `rgb(${Math.round(24 + l * 98 + at(i, 9) * 14)},${Math.round(38 + l * 92 + at(i, 8) * 12)},${Math.round(22 + l * 44)})`;
+    g.beginPath();
+    g.ellipse(x, y, size, size * 0.5, turn, 0, Math.PI * 2);
+    g.fill();
+  };
+  g.lineCap = "round";
+  if (kind === "palm") {
+    g.strokeStyle = "#7A6A55";
+    for (let i = 0; i < 60; i++) {
+      const u = i / 60;
+      g.lineWidth = 15 - u * 6;
+      g.strokeStyle = i % 3 ? "#80705A" : "#594C3D";
+      g.beginPath();
+      g.moveTo(200 + 62 * u ** 1.7, n - u * 330);
+      g.lineTo(200 + 62 * (u + 0.02) ** 1.7, n - (u + 0.02) * 330);
+      g.stroke();
+    }
+    for (let f = 0; f < 19; f++) {
+      const a = -Math.PI * (0.02 + 0.96 * (((f * 7) % 19) / 18));
+      const long = 150 + at(f, 1) * 50;
+      for (let k = 0; k < 46; k++) {
+        const u = k / 46;
+        const [x, y] = [262 + Math.cos(a) * long * u, 182 + Math.sin(a) * long * 0.62 * u + 150 * u * u * (0.55 + 0.45 * Math.abs(Math.cos(a)))];
+        const light = 0.3 + 0.5 * (f / 19) + (Math.sin(a) < -0.6 ? 0.12 : 0) - 0.15 * u;
+        [-1, 1].forEach(side => {
+          const l = 34 * Math.sin(Math.PI * Math.min(0.96, u + 0.12));
+          g.strokeStyle = `rgb(${Math.round(46 + light * 96)},${Math.round(70 + light * 110)},${Math.round(30 + light * 34)})`;
+          g.lineWidth = 2.6;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x + Math.cos(a) * l * 0.5 + side * l * 0.24, y + l * (side > 0 ? 0.92 : 0.5));
+          g.stroke();
+        });
+      }
+    }
+  } else if (kind === "reed") {
+    for (let i = 0; i < 420; i++) {
+      const x = 30 + at(i, 1) * (n - 60);
+      const tall = (120 + at(i, 2) * 260) * (0.45 + 0.55 * Math.sin((Math.PI * x) / n));
+      const l = 0.15 + (i / 420) * 0.6 + at(i, 3) * 0.2;
+      g.strokeStyle = `rgb(${Math.round(60 + l * 110)},${Math.round(80 + l * 100)},${Math.round(34 + l * 40)})`;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(x, n);
+      g.quadraticCurveTo(x + (at(i, 4) - 0.5) * 20, n - tall * 0.6, x + (at(i, 4) - 0.5) * 120, n - tall);
+      g.stroke();
+    }
+  } else {
+    const tall = kind === "broad";
+    g.strokeStyle = "#4B3D30";
+    for (let b = 0; b < 7; b++) {
+      g.lineWidth = b ? 8 : 24;
+      g.beginPath();
+      g.moveTo(256, n);
+      g.quadraticCurveTo(256, 380, 256 + (b ? (b - 3.5) * 48 : 0), b ? 260 : 300);
+      g.stroke();
+    }
+    const heaps = Array.from({ length: tall ? 17 : 13 }, (_, k) => {
+      const [a, r] = [k * 2.399, Math.sqrt((k + 0.5) / (tall ? 17 : 13))];
+      return { x: 256 + Math.cos(a) * r * (tall ? 140 : 172), y: (tall ? 200 : 255) + Math.sin(a) * r * (tall ? 142 : 96), r: 52 + at(k, 21) * 30 };
+    }).sort((a, b) => a.y - b.y).reverse();
+    heaps.sort((a, b) => Math.hypot(b.x - 256, b.y - 220) - Math.hypot(a.x - 256, a.y - 220));
+    let i = 0;
+    for (const heap of heaps) {
+      for (let k = 0; k < 420; k++, i++) {
+        const [a, r] = [at(i, 1) * Math.PI * 2, Math.sqrt(at(i, 2))];
+        const [dx, dy] = [Math.cos(a) * r, Math.sin(a) * r];
+        // Leaves laid later sit on top and catch more light.
+        leaf(heap.x + dx * heap.r, heap.y + dy * heap.r * 0.8, 0.34 - dy * 0.34 - dx * 0.2 + (k / 420) * 0.22 - (heap.y - 210) / 620 + (at(i, 3) - 0.5) * 0.3, 5 + at(i, 4) * 5, at(i, 5) * 3.1, i);
+      }
+    }
+  }
+  const px = g.getImageData(0, 0, n, n).data;
+  const out = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const [from, to] = [((n - 1 - y) * n + x) * 4, (y * n + x) * 4];
+      // Clear ground is leaf green, so edges never pick up black.
+      const clear = px[from + 3]! < 8;
+      [62, 84, 40].forEach((v, k) => { out[to + k] = clear ? v : px[from + k]!; });
+      out[to + 3] = px[from + 3]!;
+    }
+  }
+  const t = new THREE.DataTexture(out, n, n);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Painted plants, turned to the camera and moving in the wind. */
+export function plantMaterial(u: PierUniforms, kind: Plant): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ map: plantTexture(kind), alphaTest: 0.36, side: THREE.DoubleSide, toneMapped: false });
+  m.onBeforeCompile = p => {
+    Object.assign(p.uniforms, u);
+    p.vertexShader = p.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uT, uYaw;")
+      .replace("#include <begin_vertex>", `vec3 transformed = position;
+        vec2 root = instanceMatrix[3].xz;
+        float gust = sin(uT * 1.5 + root.x * 0.07 + root.y * 0.05) + 0.5 * sin(uT * 3.7 + root.x * 0.9);
+        transformed.x += gust * ${kind === "reed" ? "0.05" : kind === "palm" ? "0.028" : "0.013"} * position.y * position.y;
+        transformed.xz = mat2(cos(uYaw), -sin(uYaw), sin(uYaw), cos(uYaw)) * transformed.xz;`);
+  };
+  m.customProgramCacheKey = () => `pier-plant-${kind}`;
+  return m;
+}

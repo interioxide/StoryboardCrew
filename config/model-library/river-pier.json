@@ -1,0 +1,161 @@
+{
+  "summary": "A bridge pier on bored piles, built inside a steel wall in a river; show it with the `works` view.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "ground",
+        "kind": "foundation",
+        "size": {
+          "length": "groundLength",
+          "height": "pileLength",
+          "width": "damWidth"
+        },
+        "fixed": true
+      },
+      {
+        "id": "pier",
+        "kind": "block",
+        "size": {
+          "length": "pierWidth",
+          "height": "pierHeight",
+          "width": "pierWidth"
+        },
+        "material": "concrete"
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "ground.top",
+        "to": "pier.base"
+      }
+    ],
+    "pier": {
+      "pileDiameter": "pileDiameter",
+      "pileLength": "pileLength",
+      "pileSpacing": "pileSpacing",
+      "pileRow": "pileRow",
+      "damWidth": "damWidth",
+      "damEmbed": "damEmbed",
+      "damAbove": "damAbove",
+      "seal": "seal",
+      "capWidth": "capWidth",
+      "capHeight": "capHeight",
+      "pierWidth": "pierWidth",
+      "pierHeight": "pierHeight",
+      "span": "span",
+      "girder": "girder",
+      "depth": "waterDepth",
+      "soil": "soilDepth"
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "River pier",
+    "values": {
+      "waterDepth": {
+        "value": 7,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Water depth"
+      },
+      "soilDepth": {
+        "value": 14,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Sand and silt"
+      },
+      "pileDiameter": {
+        "value": 1.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pile width"
+      },
+      "pileLength": {
+        "value": 26,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pile depth"
+      },
+      "pileSpacing": {
+        "value": 4.2,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pile spacing"
+      },
+      "pileRow": {
+        "value": 3,
+        "unit": "count",
+        "basis": "illustrative",
+        "label": "Piles in a row"
+      },
+      "damWidth": {
+        "value": 16,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Steel wall width"
+      },
+      "damEmbed": {
+        "value": 9,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Steel wall depth"
+      },
+      "damAbove": {
+        "value": 1.8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Steel wall above water"
+      },
+      "seal": {
+        "value": 1.8,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Seal concrete"
+      },
+      "capWidth": {
+        "value": 11.5,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pile cap width"
+      },
+      "capHeight": {
+        "value": 2.4,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pile cap height"
+      },
+      "pierWidth": {
+        "value": 3,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pier width"
+      },
+      "pierHeight": {
+        "value": 13,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Pier height"
+      },
+      "span": {
+        "value": 40,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Span"
+      },
+      "girder": {
+        "value": 2.1,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Girder depth"
+      },
+      "groundLength": {
+        "value": 60,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Ground shown"
+      }
+    }
+  }
+}

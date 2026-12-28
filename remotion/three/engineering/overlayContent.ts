@@ -18,9 +18,9 @@ export function overlayContent({ spec, annotations, bounds, gridLabel, look, wid
   look: StyleBible["engineering"];
   width: number;
   height: number;
-  view: { pos: Vec3; lookAt: Vec3; fov: number };
+  view: { pos: Vec3; lookAt: Vec3; fov: number; up?: Vec3 | undefined };
   /** The view label boxes are placed from, so they hold still while the camera moves. */
-  restView: { pos: Vec3; lookAt: Vec3; fov: number };
+  restView: { pos: Vec3; lookAt: Vec3; fov: number; up?: Vec3 | undefined };
   /** The subject's millimetres to world units. */
   toWorld: (p: Point) => Point;
   explodedBy: (part: string) => Point;
@@ -28,9 +28,10 @@ export function overlayContent({ spec, annotations, bounds, gridLabel, look, wid
   hasActors: boolean;
   showing: (t: Timed) => boolean;
 }): { notes: string[]; legend: Legend | undefined; tags: Tag[]; strokes: Stroke[]; avoid: Box[]; machine: Box; rocks?: Annotations["rocks"] } {
-  const through = (v: { pos: Vec3; lookAt: Vec3; fov: number }) => {
+  const through = (v: { pos: Vec3; lookAt: Vec3; fov: number; up?: Vec3 | undefined }) => {
     const camera = new THREE.PerspectiveCamera(v.fov, width / height, 0.1, 1000);
     camera.position.set(...v.pos);
+    if (v.up) camera.up.set(...v.up);
     camera.lookAt(...v.lookAt);
     camera.updateMatrixWorld();
     return (world: Point): Pixel => {

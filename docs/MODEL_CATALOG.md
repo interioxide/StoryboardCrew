@@ -1150,6 +1150,14 @@ A wide block of crust with a fault, a place where a quake starts and a town that
 - Sheet values: `t0`, `depth`, `b0`, `left`, `right`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t1`, `b1`, `t2`, `b2`, `t3`, `b3`, `markSize`, `focusX`, `focusY`, `front`, `stationX`, `stationY`
 - Use: `{ "use": "quake-region" }`, with optional `remove`, `options` and `add`
 
+### river-pier
+A bridge pier on bored piles, built inside a steel wall in a river; show it with the `works` view.
+
+- Parts: `ground` (foundation), `pier` (block)
+- Optional: none
+- Sheet values: `groundLength`, `pileLength`, `damWidth`, `pierWidth`, `pierHeight`
+- Use: `{ "use": "river-pier" }`, with optional `remove`, `options` and `add`
+
 ### river-valley
 A river from the hills to the sea, cutting its valley and laying a delta.
 

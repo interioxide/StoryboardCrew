@@ -96,7 +96,7 @@ Mechanical topics covered so far: petrol and diesel car engines (inline and V), 
 
 Electrical topics covered so far: electric motors and generators, transformers and the power grid, home circuits and breakers, lithium-ion cells and packs, desktop computer parts and a simplified look inside a chip. Currents are calculated from the wiring, and home wiring videos explain how it works without giving steps for working on it.
 
-Civil topics covered so far: suspension bridges and trusses, timber and concrete block houses, tall buildings in earthquakes, gravity, arch and embankment dams (a gravity dam can be cut open to show its pipe, turbine, seepage and spillway), and tunnel boring machines. Forces, water pressure, sway and soil volume are calculated; anything not sourced is marked illustrative, and none of it assesses a real structure.
+Civil topics covered so far: suspension bridges and trusses, bridge piers and piles built in a river, timber and concrete block houses, tall buildings in earthquakes, gravity, arch and embankment dams (a gravity dam can be cut open to show its pipe, turbine, seepage and spillway), and tunnel boring machines. Forces, water pressure, sway and soil volume are calculated; anything not sourced is marked illustrative, and none of it assesses a real structure.
 
 Geology topics covered so far: rock layers, faults and plate boundaries, earthquakes and their waves, volcanoes, tsunamis (side view and computed arrival times on the map), rivers, waterfalls, caves and sinkholes. Blocks are side profiles carried straight back; rock figures come from the fact sheet, exaggerated drawing is labelled, and none of it forecasts an event.
 

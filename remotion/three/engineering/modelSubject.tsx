@@ -12,6 +12,9 @@ import { sway } from "../../lib/model/sway";
 import { gravityCheck, levelAfter } from "../../lib/model/dam";
 import { damSection, sectionClear, sectionDimension, sectionShot, sectionSpot, type SectionItem, type SectionSpot } from "../../lib/model/damSection";
 import { DamSection } from "./DamSection";
+import { pierDimension, pierFigures, pierSection, pierShot, pierSpot, type PierItem, type PierSpot } from "../../lib/model/pierSection";
+import { pierFlight, pierShake } from "../../lib/model/pierCamera";
+import { PierSection } from "./PierSection";
 import { boreAt, borePoint } from "../../lib/model/tbm";
 import { arrival, drifted, slipDirection, slipped, faultX, type Rock } from "../../lib/model/terrain";
 import { stratumOutline } from "../../lib/model/terrainParts";
@@ -372,6 +375,14 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
     return [data.notes.afterQuake.replace("{n}", t.toFixed(0)), ...one(data.values[w.pSpeed]!, data.notes.pArrived), ...one(data.values[w.sSpeed]!, data.notes.sArrived)];
   };
 
+  /** How far something has come in since its word, over `seconds`; it goes out again at its end. */
+  const cameIn = (t: { atPct?: number | undefined; untilPct?: number | undefined } | undefined, tSec: number, durationSec: number, seconds: number, leaving = 0.4) => {
+    if (!t) return 0;
+    const clamp = (n: number) => Math.min(1, Math.max(0, n));
+    // What is there from the first frame does not grow in.
+    const come = t.atPct ? clamp((tSec - t.atPct * durationSec) / seconds) : 1;
+    return come * (t.untilPct === undefined ? 1 : 1 - clamp((tSec - t.untilPct * durationSec) / leaving));
+  };
   // A gravity dam cut open is drawn as one picture of its own, in metres from the foot of its wet face.
   const cutOpen = spec.section && data.model.dam?.type === "gravity" ? (() => {
     const d = data.model.dam!;
@@ -398,24 +409,40 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
       }, Math.max(0, w.gates ? tSec : tSec - from) * real, w.gates ? from * real : null, w.turbines!);
     };
     const shows = (item: SectionItem) => spec.section!.show.find(s => s.item === item);
-    /** How far something has come in since its word, over `seconds`; it goes out again at its end. */
-    const since = (t: { atPct?: number | undefined; untilPct?: number | undefined } | undefined, tSec: number, durationSec: number, seconds: number) => {
-      if (!t) return 0;
-      const clamp = (n: number) => Math.min(1, Math.max(0, n));
-      // What is there from the first frame does not grow in.
-      const come = t.atPct ? clamp((tSec - t.atPct * durationSec) / seconds) : 1;
-      return come * (t.untilPct === undefined ? 1 : 1 - clamp((tSec - t.untilPct * durationSec) / 0.4));
-    };
-    return { plan, place, levelAt, shows, since, dam: d };
+    return { plan, place, levelAt, shows, dam: d };
   })() : null;
 
+  // A pier being built in a river is one picture too, in metres from the river bed at the pier's middle.
+  const works = spec.works && data.model.pier ? (() => {
+    const ids = data.model.pier!;
+    const plan = pierSection(pierFigures(k => data.values[ids[k]]!));
+    const place = ([x, y, z]: readonly [number, number, number]): Vec => [x * 1000, y * 1000, z * 1000];
+    const measured = { [ids.depth]: "depth", [ids.pileLength]: "length", [ids.pileDiameter]: "diameter", [ids.seal]: "seal" } as Record<string, "depth" | "length" | "diameter" | "seal">;
+    return { plan, place, measured };
+  })() : null;
+
+  const workDone = (item: PierItem, seconds: number, tSec: number, T: number) => {
+    const step = spec.works!.show.find(w => w.item === item);
+    if (!step) return 0;
+    const come = cameIn({ atPct: step.atPct }, tSec, T, seconds);
+    const stay = step.untilPct === undefined ? 1 : cameIn({ untilPct: step.untilPct }, tSec, T, 1, item === "sheets" || item === "barge" ? 1 : 0.4);
+    // Nothing of a step shows before its word, unless an earlier scene began it.
+    return ((step.from ?? 0) + ((step.to ?? 1) - (step.from ?? 0)) * come) * stay;
+  };
+
   return {
-    stageStyle: cutOpen ? "section" : data.model.dam ? "valley" : "studio",
+    stageStyle: cutOpen || works ? "section" : data.model.dam ? "valley" : "studio",
     ...(cutOpen ? {
       shot: (part?: string) => { const b = sectionShot(cutOpen.plan, part); return { min: cutOpen.place(b.min), max: cutOpen.place(b.max) }; },
-      gloom: (at: ModelPose) => cutOpen.since(cutOpen.shows("storm"), at.tSec, at.durationSec ?? 1, 0.9),
+      gloom: (at: ModelPose) => cameIn(cutOpen.shows("storm"), at.tSec, at.durationSec ?? 1, 0.9),
     } : {}),
-    portraitView: cutOpen ? { fill: 0.96, elevation: 5, centreY: 0.39 } : portraitView,
+    ...(works ? { shot: (part?: string) => { const b = pierShot(works.plan, part); return { min: works.place(b.min), max: works.place(b.max) }; },
+      flight: {
+        lensDeg: 27, at: (t: number) => pierFlight(spec.works!.move ?? "steady", t),
+        shake: (tSec: number, T: number) => pierShake(tSec, item => workDone(item, 2.4, tSec, T)),
+      },
+    } : {}),
+    portraitView: works ? { fill: 1, elevation: 3.4, centreY: 0.42 } : cutOpen ? { fill: 0.96, elevation: 5, centreY: 0.39 } : portraitView,
     stageFrame: "upright",
     extents: { min: extent.min, max: extent.max },
     gridMm: data.grid.mm,
@@ -424,6 +451,10 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
     bounds: cutOpen ? (() => {
       const keep = sectionClear(cutOpen.plan, spec.zoom?.part);
       const box = new THREE.Box3(new THREE.Vector3(...cutOpen.place(keep.min)), new THREE.Vector3(...cutOpen.place(keep.max)));
+      return Object.fromEntries(Object.keys(bounds).map(name => [name, box]));
+    })() : works ? (() => {
+      const { wall, tip, deckTop } = works.plan;
+      const box = new THREE.Box3(new THREE.Vector3(...works.place([-wall, tip, 0])), new THREE.Vector3(...works.place([wall, deckTop, 0])));
       return Object.fromEntries(Object.keys(bounds).map(name => [name, box]));
     })() : bounds,
     guideParts: assembly.instances.map(i => i.id),
@@ -472,6 +503,13 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
           dimension: (value: string) => (measured[value] ? { kind: "linear" as const, points: sectionDimension(cutOpen.plan, measured[value]!).map(cutOpen.place) } : null),
         };
       })() : {}),
+      ...(works ? (() => {
+        const anchor = (_: string, spot?: string) => works.place(pierSpot(works.plan, (spot ?? "pier") as PierSpot));
+        return {
+          anchor, restAnchor: anchor,
+          dimension: (value: string) => (works.measured[value] ? { kind: "linear" as const, points: pierDimension(works.plan, works.measured[value]!).map(works.place) } : null),
+        };
+      })() : {}),
       ...(rocks.length > 1 ? { rocks } : {}),
       notes: [...new Set([
         // Slowing and air are not computed.
@@ -502,20 +540,25 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
     render: (looks: PartLooks, at, view) => {
       if (cutOpen) {
         const T = at.durationSec ?? 1;
-        const { plan, since, shows } = cutOpen;
-        const started = (item: SectionItem, seconds: number) => since(shows(item), at.tSec, T, seconds);
+        const { plan, shows } = cutOpen;
+        const started = (item: SectionItem, seconds: number) => cameIn(shows(item), at.tSec, T, seconds);
         const raise = spec.build.find(b => b.parts.includes(cutOpen.dam.body));
         return (
           <group position={cutOpen.place([0, 0, 0])} scale={1000}>
             <DamSection
               plan={plan} look={look} tSec={at.tSec} level={cutOpen.levelAt(at.tSec, T)}
-              built={raise ? since(raise, at.tSec, T, 1.1) : 1}
-              gate={spec.water?.gates ? since(spec.water, at.tSec, T, 0.7) : 0}
-              push={spec.pressure ? since(spec.pressure, at.tSec, T, 1.2) : 0}
+              built={raise ? cameIn(raise, at.tSec, T, 1.1) : 1}
+              gate={spec.water?.gates ? cameIn(spec.water, at.tSec, T, 0.7) : 0}
+              push={spec.pressure ? cameIn(spec.pressure, at.tSec, T, 1.2) : 0}
               shown={started}
             />
           </group>
         );
+      }
+      if (works) {
+        const T = at.durationSec ?? 1;
+        const started = (item: PierItem, seconds: number) => workDone(item, seconds, at.tSec, T);
+        return <group position={works.place([0, 0, 0])} scale={1000}><PierSection plan={works.plan} look={look} tSec={at.tSec} shown={started} /></group>;
       }
       const bending = spec.exaggerate?.of === "bending" ? spec.exaggerate.times : 0;
       const coloured = Boolean(spec.forces) && at.u >= (spec.forces!.atPct ?? 0);
