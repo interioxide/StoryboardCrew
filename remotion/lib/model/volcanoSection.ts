@@ -5,6 +5,7 @@
  */
 import { tileFbm2D, tileRidged2D } from "../noise.ts";
 import type { Assembly } from "./assemble.ts";
+import type { Framed } from "./aim.ts";
 import type { P3 } from "./damSection.ts";
 
 /** What the narration can bring in, each from its word. */
@@ -169,9 +170,6 @@ export function volcanoErrors(f: VolcanoFigures): string[] {
     ...(f.zone.depth - f.zone.height / 2 <= f.height * 0.25 ? ["the magma zone reaches up to the foot of the mountain"] : []),
   ];
 }
-
-/** Room a place takes: its middle, half its width and half its height, facing the viewer. */
-export type Framed = { at: P3; half: [number, number] };
 
 export function placeAt(p: VolcanoPlan, place: VolcanoPlace): Framed {
   const { height: H, crater: C, zone, floor } = p;

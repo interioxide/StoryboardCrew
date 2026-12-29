@@ -1,0 +1,136 @@
+{
+  "summary": "An aerial firework shell in its mortar; show it at a realistic night launch site, whole, cut open or bursting, with the `fireworks` view.",
+  "optional": [],
+  "model": {
+    "parts": [
+      {
+        "id": "tube",
+        "kind": "mortar-tube",
+        "size": {
+          "diameter": "shell",
+          "bore": "bore",
+          "length": "tube"
+        },
+        "fixed": true
+      },
+      {
+        "id": "casing",
+        "kind": "shell-casing",
+        "size": {
+          "diameter": "shell",
+          "bore": "bore",
+          "length": "tube"
+        }
+      },
+      {
+        "id": "lift",
+        "kind": "lift-charge",
+        "size": {
+          "diameter": "shell",
+          "bore": "bore",
+          "length": "tube"
+        }
+      },
+      {
+        "id": "fuse",
+        "kind": "delay-fuse",
+        "size": {
+          "diameter": "shell",
+          "bore": "bore",
+          "length": "tube"
+        }
+      },
+      {
+        "id": "charge",
+        "kind": "burst-charge",
+        "size": {
+          "diameter": "shell",
+          "bore": "bore",
+          "length": "tube"
+        }
+      },
+      {
+        "id": "stars",
+        "kind": "shell-stars",
+        "size": {
+          "diameter": "shell",
+          "bore": "bore",
+          "length": "tube"
+        }
+      }
+    ],
+    "connect": [
+      {
+        "kind": "fixed",
+        "from": "tube.middle",
+        "to": "casing.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "tube.middle",
+        "to": "lift.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "tube.middle",
+        "to": "fuse.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "tube.middle",
+        "to": "charge.middle"
+      },
+      {
+        "kind": "fixed",
+        "from": "tube.middle",
+        "to": "stars.middle"
+      }
+    ],
+    "fireworks": {
+      "tube": "tube",
+      "casing": "casing",
+      "lift": "lift",
+      "fuse": "fuse",
+      "charge": "charge",
+      "stars": "stars",
+      "height": "burstHeight",
+      "width": "burstWidth"
+    }
+  },
+  "example": {
+    "version": 1,
+    "name": "Aerial shell",
+    "values": {
+      "shell": {
+        "value": 146,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Shell width"
+      },
+      "bore": {
+        "value": 154,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Mortar bore"
+      },
+      "tube": {
+        "value": 900,
+        "unit": "mm",
+        "basis": "illustrative",
+        "label": "Mortar length"
+      },
+      "burstHeight": {
+        "value": 180,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Burst height"
+      },
+      "burstWidth": {
+        "value": 130,
+        "unit": "m",
+        "basis": "illustrative",
+        "label": "Burst width"
+      }
+    }
+  }
+}

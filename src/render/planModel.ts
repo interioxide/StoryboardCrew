@@ -91,6 +91,7 @@ export function planModel(
   });
   const circuitNotes = selections.some(s => s.circuit) ? [celled ? notes.cellMarkers : notes.currentMarkers, ...new Set(tripNotes)] : [];
 
+  const began = <T extends { atWord?: number | undefined; atPct?: number | undefined }>(e: T): T => (e.atWord !== undefined ? { ...e, atPct: wordToPct(e.atWord) } : e);
   const used = new Set(modelRefs(model).map(r => r.id));
   return {
     ...view,
@@ -106,6 +107,12 @@ export function planModel(
     ...(view.volcano ? { volcano: {
       ...view.volcano, show: view.volcano.show.map(ends),
       shots: view.volcano.shots.map(s => ({ ...s, atPct: s.atWord !== undefined ? wordToPct(s.atWord) : s.atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct),
+    } } : {}),
+    ...(view.fireworks ? { fireworks: {
+      ...view.fireworks,
+      // An event with no timing keeps none: it began before the scene.
+      show: view.fireworks.show.map(began), bursts: view.fireworks.bursts.map(began),
+      shots: view.fireworks.shots.map(s => ({ ...s, atPct: began(s).atPct ?? 0 })).sort((a, b) => a.atPct - b.atPct),
     } } : {}),
     ...(view.bore ? { bore: { ...view.bore, atPct: view.bore.atWord !== undefined ? wordToPct(view.bore.atWord) : view.bore.atPct ?? 0 } } : {}),
     ...(view.quake ? { quake: {

@@ -2,6 +2,7 @@ import { SECTION_ITEMS, SECTION_SPOTS } from "../../remotion/lib/model/damSectio
 import { PIER_ITEMS, PIER_SPOTS } from "../../remotion/lib/model/pierSection.js";
 import { VOLCANO_EVENTS, VOLCANO_PLACES } from "../../remotion/lib/model/volcanoSection.js";
 import { VOLCANO_MOVES } from "../../remotion/lib/model/volcanoCamera.js";
+import { BURST_PATTERNS, FIREWORK_EVENTS, FIREWORK_MOVES, FIREWORK_PLACES, STAR_COLOURS } from "../../remotion/lib/model/fireworksSite.js";
 import { CUTAWAY_MOVES } from "../../remotion/lib/model/cutawayCamera.js";
 import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
 import type { Model } from "./modelFile.js";
@@ -1576,6 +1577,33 @@ export const ModelViewSchema = z.strictObject({
       join: z.boolean().default(false),
     })).min(1).max(6),
     light: z.enum(["day", "golden", "storm"]).default("day"),
+  }).optional(),
+  /**
+   * An aerial shell at a night launch site, filling the frame. `show` starts each event on its word; one with no timing
+   * is already over or under way when the scene opens. `pattern` and `colours` describe the shell itself; `bursts` adds
+   * others in the sky.
+   */
+  fireworks: z.strictObject({
+    show: z.array(z.strictObject({ item: z.enum(FIREWORK_EVENTS), atWord: machineTiming.atWord, atPct: machineTiming.atPct })).max(FIREWORK_EVENTS.length).default([]),
+    pattern: z.enum(BURST_PATTERNS).default("peony"),
+    colours: z.array(z.enum(STAR_COLOURS)).min(1).max(4).default(["red", "gold"]),
+    bursts: z.array(z.strictObject({
+      pattern: z.enum(BURST_PATTERNS).default("peony"),
+      colours: z.array(z.enum(STAR_COLOURS)).min(1).max(4).default(["gold"]),
+      /** Where it opens, in burst widths right of and above the shell's own. */
+      at: z.tuple([z.number().min(-1.2).max(1.2), z.number().min(-0.8).max(0.6)]).default([0, 0]),
+      /** Degrees a ring or heart is turned away from the viewer. */
+      tilt: z.number().min(-90).max(90).default(0),
+      size: z.number().min(0.4).max(1.2).default(0.7),
+      atWord: machineTiming.atWord, atPct: machineTiming.atPct,
+    })).max(8).default([]),
+    shots: z.array(z.strictObject({
+      look: z.enum(FIREWORK_PLACES),
+      move: z.enum(FIREWORK_MOVES).default("drift"),
+      atWord: machineTiming.atWord, atPct: machineTiming.atPct,
+      /** One unbroken move from where the shot before ended, not a cut. */
+      join: z.boolean().default(false),
+    })).min(1).max(6),
   }).optional(),
   /** The tunnel boring machine works from this word: push, stop, build a ring. */
   bore: z.strictObject({

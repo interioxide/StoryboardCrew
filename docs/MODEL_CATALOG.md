@@ -831,6 +831,48 @@ A half ball holding exactly half of `volume`, `x` from the middle, to compare er
 - Options: `rock`: soil/sandstone/limestone/shale/basalt/granite/mantle/sediment/ash/magma
 - Rules: drawn in rock
 
+### mortar-tube
+The closed-bottomed tube an aerial shell is fired from, `bore` wide inside and `length` tall, cut open.
+
+- Sizes (lengths): `diameter`, `bore`, `length`
+- Points: middle
+- Rules: drawn in forged-steel
+
+### shell-casing
+The pasted paper ball that holds an aerial shell together, `diameter` across, cut open.
+
+- Sizes (lengths): `diameter`, `bore`, `length`
+- Points: middle
+- Rules: drawn in timber
+
+### lift-charge
+The bag of powder under an aerial shell that throws it out of the mortar.
+
+- Sizes (lengths): `diameter`, `bore`, `length`
+- Points: middle
+- Rules: drawn in rock
+
+### delay-fuse
+The slow fuse from an aerial shell's foot to its middle, which burns while the shell climbs.
+
+- Sizes (lengths): `diameter`, `bore`, `length`
+- Points: middle
+- Rules: drawn in timber
+
+### burst-charge
+The powder in the middle of an aerial shell that breaks it open and lights its stars.
+
+- Sizes (lengths): `diameter`, `bore`, `length`
+- Points: middle
+- Rules: drawn in rock
+
+### shell-stars
+The pellets packed round an aerial shell's middle, which burn as the coloured points of its burst.
+
+- Sizes (lengths): `diameter`, `bore`, `length`
+- Points: middle
+- Rules: drawn in cast-iron
+
 ### seabed
 Seafloor from `left` to `right`: `deep`, then a slope from `slopeAt` to a `shelf` that reaches the beach at `shoreAt` and land `land` high.
 
@@ -901,6 +943,14 @@ A connection places its `to` point on its `from` point.
 - `slide`: slides a part along its holder by a sheet length.
 
 ## Ready-made models
+
+### aerial-shell
+An aerial firework shell in its mortar; show it at a realistic night launch site, whole, cut open or bursting, with the `fireworks` view.
+
+- Parts: `tube` (mortar-tube), `casing` (shell-casing), `lift` (lift-charge), `fuse` (delay-fuse), `charge` (burst-charge), `stars` (shell-stars)
+- Optional: none
+- Sheet values: `shell`, `bore`, `tube`
+- Use: `{ "use": "aerial-shell" }`, with optional `remove`, `options` and `add`
 
 ### arch-dam
 A thin arch dam curved toward its reservoir, carrying the push into the valley walls.

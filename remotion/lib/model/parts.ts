@@ -14,5 +14,6 @@ import "./damParts.ts";
 import "./tbmParts.ts";
 import "./terrainParts.ts";
 import "./volcanoParts.ts";
+import "./fireworksParts.ts";
 import "./tsunamiParts.ts";
 import "./waterParts.ts";

@@ -354,7 +354,7 @@ export const domeMaterial = (u: VolcanoUniforms) => shader(u, /* glsl */ `
 const PUFF = 256;
 let puffArt: THREE.DataTexture | null = null;
 /** Four billows side by side: which way each spot faces, and how thick it is. No edge is round. */
-function puffTexture(): THREE.DataTexture {
+export function puffTexture(): THREE.DataTexture {
   if (puffArt) return puffArt;
   const [w, h] = [PUFF * 4, PUFF];
   const out = new Uint8Array(w * h * 4);

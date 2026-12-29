@@ -155,6 +155,17 @@ export const ModelSchema = z.strictObject({
     /** How high the ash column rises. */
     column: z.string().max(40),
   }).optional(),
+  /** An aerial shell in its mortar: which part is which, how high it bursts and how wide the burst opens. */
+  fireworks: z.strictObject({
+    tube: id,
+    casing: id,
+    lift: id,
+    fuse: id,
+    charge: id,
+    stars: id,
+    height: z.string().max(40),
+    width: z.string().max(40),
+  }).optional(),
   /** Layered ground: its layers bottom first, and the fault that splits it. */
   terrain: z.strictObject({
     /** Each layer's parts (one each side of a fault), lowest first; \`age\` is how long ago it formed. */

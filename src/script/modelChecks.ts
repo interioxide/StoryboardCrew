@@ -9,6 +9,7 @@ import { styleMismatch } from "../../remotion/lib/model/volcano.js";
 import { olderOnTop } from "../../remotion/lib/model/terrain.js";
 import { PIER_SHOTS, PIER_SPOTS, pierErrors, pierFigures } from "../../remotion/lib/model/pierSection.js";
 import { CUT_PLACES, volcanoErrors, volcanoFigures } from "../../remotion/lib/model/volcanoSection.js";
+import { fireworksErrors, fireworksFigures, FLAT, INSIDE } from "../../remotion/lib/model/fireworksSite.js";
 import { SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
 import { gravityCheck } from "../../remotion/lib/model/dam.js";
 import { hasStructure, structureAt } from "../../remotion/lib/model/structure.js";
@@ -171,6 +172,7 @@ export function modelRefs(model: Model): { id: string; by: string; length: boole
     add({ silica: model.volcano.silica, gas: model.volcano.gas }, "volcano", false);
     add({ column: model.volcano.column }, "volcano", true);
   }
+  if (model.fireworks) add({ height: model.fireworks.height, width: model.fireworks.width }, "fireworks", true);
   if (model.river) {
     add({ rate: model.river.rate }, "river", false);
     add(Object.fromEntries(model.river.hardness.map((h, i) => [`h${i}`, h])), "river", false);
@@ -362,6 +364,24 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
         if (m.volcano.show.some(s => s.item === a) && m.volcano.show.some(s => s.item === b)) out.push(`${at}: "${a}" and "${b}" do not go together in one scene`);
       }
     }
+    if (m.fireworks) {
+      const known = modelValues(values);
+      const f = model.fireworks;
+      const figures = f ? fireworksFigures(assemble(model, known).instances, f, known[f.height] ?? 0, known[f.width] ?? 0) : { missing: "a `fireworks` block" };
+      if ("missing" in figures) out.push(`${at}: the \`fireworks\` view needs an aerial shell in its mortar; model "${m.name}" has no ${figures.missing.replace(/^an? /, "")}`);
+      else out.push(...fireworksErrors(figures).map(e => `${at}: ${e}`));
+      if (m.exaggerate) out.push(`${at}: the \`fireworks\` view draws true proportions; remove exaggerate`);
+      const clash = (["section", "works", "volcano", "cut", "explode", "heat", "zoom", "seeThrough"] as const).filter(k => m[k]);
+      if (clash.length) out.push(`${at}: the \`fireworks\` view has its own cut, events and camera; remove ${clash.join(", ")}`);
+      if (m.arrows.length || m.dimensions.length) out.push(`${at}: the \`fireworks\` view shows labels only; remove arrows and dimensions`);
+      const has = (item: string) => m.fireworks!.show.some(s => s.item === item);
+      for (const s of m.fireworks.shots) {
+        if (!has("open") && INSIDE.includes(s.look)) out.push(`${at}: a shot of the ${s.look} looks inside the mortar or shell; add { "item": "open" } to show`);
+        if (s.look === "pattern" && !FLAT.includes(m.fireworks.pattern)) out.push(`${at}: only a ring or heart shell has a pattern laid out inside; set pattern to "ring" or "heart"`);
+      }
+      if (has("bleach") && !m.fireworks.colours.includes("blue")) out.push(`${at}: "bleach" fades a blue star; add "blue" to colours`);
+      if (m.fireworks.shots[0]!.join) out.push(`${at}: the first shot has none before it to join`);
+    }
     for (const l of m.labels) {
       if (!l.spot) continue;
       const spots: readonly string[] = m.works ? PIER_SPOTS : SECTION_SPOTS;
@@ -446,7 +466,7 @@ export function modelWarnings(scenes: Scene[], read: ModelFileRead, wordsPerSeco
     const silica = volcano && values[volcano.silica];
     const mismatch = volcano && m.erupt?.style && silica !== undefined ? styleMismatch(m.erupt.style, silica, values[volcano.gas]!, m.erupt.cause) : null;
     const bursts = volcano && silica !== undefined && m.volcano?.show.some(e => e.item === "erupt") ? styleMismatch("explode", silica, values[volcano.gas]!) : null;
-    const moving = Boolean(m.erode || m.dissolve || m.collapse || m.tsunami || m.quake || m.waves || m.drift || m.erupt || m.shake || m.water || m.bore || m.section?.show.length || m.works?.show.length || m.volcano || m.pressure) || turning || model.motions.length > 0 || m.flow || Boolean(m.explode) || m.states.length > 0;
+    const moving = Boolean(m.erode || m.dissolve || m.collapse || m.tsunami || m.quake || m.waves || m.drift || m.erupt || m.shake || m.water || m.bore || m.section?.show.length || m.works?.show.length || m.volcano || m.fireworks || m.pressure) || turning || model.motions.length > 0 || m.flow || Boolean(m.explode) || m.states.length > 0;
     return [
       ...(budget ? [budget] : []),
       ...(mismatch ? [`scene ${s.id}: ${mismatch}`] : []),

@@ -18,6 +18,8 @@ import { PierSection } from "./PierSection";
 import { VolcanoView } from "./VolcanoView";
 import { volcanoFigures, volcanoSection, type VolcanoEvent } from "../../lib/model/volcanoSection";
 import { volcanoCamera, type VolcanoShot } from "../../lib/model/volcanoCamera";
+import { FireworksView, type SkyBurst } from "./FireworksView";
+import { fireworksCamera, fireworksFigures, fireworksSite, flightOf, shellAt, startOfEvent, type FireworkShot } from "../../lib/model/fireworksSite";
 import { boreAt, borePoint } from "../../lib/model/tbm";
 import { arrival, drifted, slipDirection, slipped, faultX, type Rock } from "../../lib/model/terrain";
 import { stratumOutline } from "../../lib/model/terrainParts";
@@ -454,7 +456,34 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
     return 0.14 + 0.86 * u * (1.35 - 0.35 * u);
   };
 
+  // An aerial shell at its launch site, in metres from the foot of its mortar.
+  const pyro = useMemo(() => {
+    const f = data.model.fireworks;
+    if (!spec.fireworks || !f) return null;
+    const figures = fireworksFigures(assembly.instances, f, data.values[f.height]!, data.values[f.width]!);
+    return "missing" in figures ? null : fireworksSite(figures);
+  }, [Boolean(spec.fireworks), assembly, data]);
+  /** Everything about the shell and the sky at a moment. */
+  const pyroAt = (tSec: number, T: number) => {
+    const { show, pattern, colours, bursts } = spec.fireworks!;
+    const flight = flightOf(show!, T);
+    const [H, W] = [pyro!.height, pyro!.width];
+    const sky: SkyBurst[] = [
+      ...(flight.burst !== undefined ? [{ at: [0, H, 0] as [number, number, number], pattern: pattern!, colours: colours!, half: W / 2, tilt: 0, age: tSec - flight.burst }] : []),
+      ...bursts!.map(b => ({ at: [b.at![0] * W, H + b.at![1] * W, -W * 0.1] as [number, number, number], pattern: b.pattern!, colours: b.colours!, half: (W / 2) * b.size!, tilt: b.tilt!, age: tSec - (b.atPct === undefined ? -0.4 : b.atPct * T) })),
+    ];
+    return { flight, sky, shell: shellAt(pyro!, flight, tSec), left: flight.aloft || (flight.lift !== undefined && tSec >= flight.lift), gone: flight.burst !== undefined && tSec >= flight.burst };
+  };
+
   return {
+    ...(pyro ? {
+      camera: (tSec: number, T: number, frame: PictureFrame) => {
+        const seen = fireworksCamera(pyro, spec.fireworks!.shots as FireworkShot[], { fovDeg: 27, ...frame }, tSec / T, pyroAt(tSec, T).shell);
+        const off = Math.hypot(...seen.pos.map((v, n) => v - seen.lookAt[n]!));
+        const mm = (p: readonly number[]): Vec => [p[0]! * 1000, p[1]! * 1000, p[2]! * 1000];
+        return { pos: mm(seen.pos), lookAt: mm(seen.lookAt), roll: seen.roll, fovDeg: 27, near: Math.min(1, off * 0.04) * 1000, far: 12e6 };
+      },
+    } : {}),
     ...(wild ? {
       camera: (tSec: number, T: number, frame: PictureFrame) => {
         const seen = volcanoCamera(wild, spec.volcano!.shots as VolcanoShot[], { fovDeg: 27, ...frame }, tSec / T, { open: happening("open", 1.3, tSec, T) });
@@ -466,7 +495,7 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
         return { pos: mm(seen.pos), lookAt: mm(seen.lookAt, off * sx * 0.0175, off * sy * 0.0175), roll: seen.roll, fovDeg: 27, near: Math.min(20, off * 0.02) * 1000, far: 160e6 };
       },
     } : {}),
-    stageStyle: wild || cutOpen || works ? "section" : data.model.dam ? "valley" : "studio",
+    stageStyle: wild || pyro || cutOpen || works ? "section" : data.model.dam ? "valley" : "studio",
     ...(cutOpen ? {
       shot: (part?: string) => { const b = sectionShot(cutOpen.plan, part); return { min: cutOpen.place(b.min), max: cutOpen.place(b.max) }; },
       gloom: (at: ModelPose) => cameIn(cutOpen.shows("storm"), at.tSec, at.durationSec ?? 1, 0.9),
@@ -603,6 +632,22 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
             <VolcanoView
               plan={wild} tSec={at.tSec} lens={{ fovDeg: 27, ...view.frame }} light={spec.volcano!.light ?? "day"} shots={spec.volcano!.shots as VolcanoShot[]} grown={grownAt(at.tSec, T)}
               shown={(item, seconds) => happening(item, seconds, at.tSec, T)} since={item => sinceEvent(item, at.tSec, T)}
+            />
+          </group>
+        );
+      }
+      if (pyro) {
+        const T = at.durationSec ?? 1;
+        // The camera's own clock: a climbing shell would slip out of a close shot by the difference of a frame.
+        const tSec = (view.scenePct ?? at.u) * T;
+        const now = pyroAt(tSec, T);
+        const seen = fireworksCamera(pyro, spec.fireworks!.shots as FireworkShot[], { fovDeg: 27, ...view.frame }, tSec / T, now.shell);
+        const opens = startOfEvent(spec.fireworks!.show!, "open", T);
+        return (
+          <group scale={1000}>
+            <FireworksView
+              plan={pyro} tSec={tSec} pattern={spec.fireworks!.pattern!} colours={spec.fireworks!.colours!} bursts={now.sky}
+              shell={now.shell} left={now.left} gone={now.gone} off={Math.hypot(...seen.pos.map((v, n) => v - seen.lookAt[n]!))} opened={opens === undefined ? undefined : tSec - opens}
             />
           </group>
         );

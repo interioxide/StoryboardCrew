@@ -89,6 +89,7 @@ export function expandReadyMade(entry: z.infer<typeof UseSchema>): { model?: Mod
       ...(model.tbm ? { tbm: model.tbm } : {}),
       ...(model.terrain ? { terrain: model.terrain } : {}),
       ...(model.volcano ? { volcano: model.volcano } : {}),
+      ...(model.fireworks ? { fireworks: model.fireworks } : {}),
       ...(model.tsunami ? { tsunami: model.tsunami } : {}),
       ...(model.river ? { river: model.river } : {}),
       ...(model.waterfall ? { waterfall: model.waterfall } : {}),
