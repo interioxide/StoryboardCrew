@@ -87,6 +87,18 @@ const PATTERN: Record<HousePattern, string> = {
     float dark = mix(0.44, 0.82 * door + 0.38 * low, n); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.16, 0.22, 0.27)) * (0.6 + 0.8 * r), dark); glow = vec3(1.0, 0.6, 0.24) * smoothstep(0.4, 1.0, uLit) * mix(0.09, 0.3 * door * step(0.42, r), n); rough = mix(0.5, 0.15, door);`,
   // Broken water along a hull: `s.y` runs from the side, 0, outwards, 1.
   foam: `float f = fbm(s * vec2(1.6, 2.6)), g = vn(s * vec2(9.0, 13.0)); diffuseColor.a = smoothstep(0.42, 0.95, 0.62 * f + 0.4 * g + 0.75 * (1.0 - s.y) - 0.25) * smoothstep(1.0, 0.3, s.y) * 0.62; rough = 0.9;`,
+  // Moulded plastic: a fine grain, rubbed a little darker low down.
+  panel: `float grain = vn(s * 190.0), big = fbm(s * 1.1); tint = vec3((0.95 + 0.08 * big) * (0.985 + 0.03 * grain * near(0.005))); bump = 0.0007 * grain * near(0.006); rough = 0.58 + 0.1 * big;`,
+  leather: `float cell = vn(s * 130.0) * 0.6 + vn(s * 310.0) * 0.4, fold = fbm(s * vec2(4.0, 7.0)), worn = smoothstep(0.5, 0.8, fbm(s * 1.6 + 4.0)); tint = vec3((0.84 + 0.26 * fold) * mix(1.0, 0.86 + 0.24 * cell, near(0.007))); tint = mix(tint, tint * 1.14, 0.5 * worn); bump = 0.0016 * cell * near(0.008) + 0.006 * fold; rough = 0.52 - 0.1 * worn;`,
+  carpet: `float tuft = vn(s * 150.0), big = fbm(s * 0.9); tint = vec3((0.8 + 0.3 * big) * mix(1.0, 0.68 + 0.6 * tuft, near(0.007))); bump = 0.003 * tuft * near(0.008); rough = 0.98;`,
+  // Woven seat cloth with a small repeated figure.
+  moquette: `vec2 q = s / 0.12; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = fract(q) - 0.5, id = floor(q); float n = near(0.03), d = abs(f.x) + abs(f.y), figure = smoothstep(0.36, 0.3, d) - 0.75 * smoothstep(0.2, 0.15, d), dot_ = smoothstep(0.09, 0.05, length(abs(f) - 0.42)), pile = vn(s * 240.0), wear = fbm(s * 1.7);
+    vec3 pale = mix(diffuseColor.rgb, vec3(0.62, 0.66, 0.68), 0.42), warm = srgb(vec3(0.72, 0.42, 0.2)); diffuseColor.rgb = mix(mix(diffuseColor.rgb, pale, figure * mix(0.4, 0.8, n) * step(0.0, 1.0)), warm, dot_ * 0.75 * n); tint = vec3((0.84 + 0.26 * wear) * mix(1.0, 0.8 + 0.4 * pile, near(0.005))); bump = 0.0016 * pile * near(0.006); rough = 0.95;`,
+  // Hard-wearing floor with flecks, scuffed along the way people walk.
+  vinyl: `vec2 q = s * 26.0, id = floor(q); float r = h1(id), fleck = smoothstep(0.24, 0.12, length(fract(q) - 0.5 - 0.3 * (h2(id) - 0.5))) * step(0.55, r) * near(0.03), scuff = fbm(vec2(s.x * 3.0, s.y * 0.7)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(r > 0.8 ? 0.5 : 0.02), fleck * 0.45); tint = vec3(0.8 + 0.34 * scuff); rough = 0.5 + 0.3 * scuff;`,
+  strip: `glow = diffuseColor.rgb * 0.95; rough = 0.5;`,
+  // Lamps in a grid: arrows pointing the way.
+  leds: `vec2 q = s / 0.02, id = floor(q), f = fract(q) - 0.5; float dot_ = smoothstep(0.42, 0.25, length(f)), cy = abs(id.y - 4.5), word = step(cy, 3.6) * step(abs(mod(id.x, 14.0) - 8.0 + cy), 1.1); diffuseColor.rgb = mix(vec3(0.012), diffuseColor.rgb, dot_ * word); glow = diffuseColor.rgb * 1.1; rough = 0.4;`,
   container: `float rib = sin(s.x * 90.0), n = near(0.035), wear = f3(P * 1.9), run = smoothstep(0.68, 0.95, vn(vec2(s.x * 12.0, s.y * 1.5))); tint = vec3((1.0 + 0.17 * rib * n) * (0.78 + 0.4 * wear)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.38, 0.24, 0.16)), 0.35 * run); rough = 0.62;`,
   chrome: `tint = vec3(0.94 + 0.08 * f3(P * 5.0)); rough = 0.07 + 0.08 * f3(P * 4.0 + 7.0);`,
   wax: `float a = f3(P * 30.0); tint = vec3(0.92 + 0.12 * a); glow = vec3(0.9, 0.5, 0.18) * 0.3 * smoothstep(0.55, 0.72, P.y); rough = 0.42;`,

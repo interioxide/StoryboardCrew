@@ -48,6 +48,7 @@ import { getSpaceDomeTexture } from "./spaceMaterials";
 import { hash3, heartSqueeze } from "../lib/scienceShapes";
 import { redCellGeometry } from "./cellShapes";
 import { getGodRayTexture, getUnderwaterDomeTexture } from "./underwaterMaterials";
+import { CABIN_OF, RealisticCabin } from "./realistic/Cabins";
 import { AircraftInterior3D, BusInterior3D, CarInterior3D, Cockpit3D, TrainInterior3D } from "./VehicleInteriors3D";
 import { InteriorWindows3D } from "./InteriorWindows3D";
 import { LightShafts3D } from "./LightShafts3D";
@@ -1746,6 +1747,8 @@ export const Environment3D: React.FC<{
     ...(isPrison ? { prison: true } : { house: enclosure?.house }), windows: enclosure?.windows ?? "none", arch: enclosure?.archStyle ?? "none", ceiling: enclosure?.ceiling ?? "none", era,
     wallColor: isPrison && !enclosure?.wallColor && !envPalette?.wallColor ? "#A9A296" : wallBase, trimColor: enclosure?.trimColor, drapeColor: accentColor, trim: architecturalTrim ?? true, hung: hungOnWall,
   } : undefined;
+  /** A vehicle's inside built in full, for the realistic look. */
+  const cabin = realistic && enclosure ? CABIN_OF[enclosure.type] : undefined;
   /** Indoors by day most light comes through the windows, so the light from the camera's side gives way to it. */
   const roomKey = realRoom && (realRoom.house || realRoom.windows !== "none") ? (naturalSky.dark < 0.3 ? 0.5 : 0.72) : 0.85;
   const roomBackdrop = backdrop && backdrop !== "none" ? backdrop : enclosure?.windows === "panoramic" ? "skyline" : isPreModern || enclosure?.house ? "town" : "none";
@@ -1882,7 +1885,7 @@ export const Environment3D: React.FC<{
       <directionalLight
         position={keyPos}
         target={keyTarget}
-        intensity={mood.keyIntensity * (realRoom ? roomKey : 1)}
+        intensity={mood.keyIntensity * (realRoom ? roomKey : cabin ? (naturalSky.dark < 0.3 ? 0.45 : 0.6) : 1)}
         color={mood.key}
         castShadow
         shadow-mapSize-width={2048}
@@ -2148,44 +2151,50 @@ export const Environment3D: React.FC<{
       )}
 
       {/* In-Car, Aircraft Passenger Cabin & Flight-Deck Cockpit Enclosures */}
-      {isCarInterior && (
-        <CarInterior3D
-          lighting={lighting}
-          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
-          trimColor={enclosure?.trimColor}
-          frame={frame}
-        />
-      )}
-      {isAircraftInterior && (
-        <AircraftInterior3D
-          lighting={lighting}
-          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
-          trimColor={enclosure?.trimColor}
-          frame={frame}
-        />
-      )}
-      {isCockpit && (
-        <Cockpit3D
-          lighting={lighting}
-          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
-          frame={frame}
-        />
-      )}
-      {isTrainInterior && (
-        <TrainInterior3D
-          lighting={lighting}
-          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
-          trimColor={enclosure?.trimColor}
-          frame={frame}
-        />
-      )}
-      {isBusInterior && (
-        <BusInterior3D
-          lighting={lighting}
-          wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
-          trimColor={enclosure?.trimColor}
-          frame={frame}
-        />
+      {cabin ? (
+        <RealisticCabin kind={cabin} lighting={lighting} wallColor={enclosure?.wallColor ?? envPalette?.wallColor} trimColor={enclosure?.trimColor} sky={naturalSky} sunSide={keyPos[0] > 0 ? -1 : 1} backdrop={backdrop ?? "none"} weather={weather ?? "clear"} t={frame / fps} />
+      ) : (
+        <>
+          {isCarInterior && (
+            <CarInterior3D
+              lighting={lighting}
+              wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+              trimColor={enclosure?.trimColor}
+              frame={frame}
+            />
+          )}
+          {isAircraftInterior && (
+            <AircraftInterior3D
+              lighting={lighting}
+              wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+              trimColor={enclosure?.trimColor}
+              frame={frame}
+            />
+          )}
+          {isCockpit && (
+            <Cockpit3D
+              lighting={lighting}
+              wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+              frame={frame}
+            />
+          )}
+          {isTrainInterior && (
+            <TrainInterior3D
+              lighting={lighting}
+              wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+              trimColor={enclosure?.trimColor}
+              frame={frame}
+            />
+          )}
+          {isBusInterior && (
+            <BusInterior3D
+              lighting={lighting}
+              wallColor={enclosure?.wallColor ?? envPalette?.wallColor}
+              trimColor={enclosure?.trimColor}
+              frame={frame}
+            />
+          )}
+        </>
       )}
 
       {/* Modular Indoor Room Enclosure */}
