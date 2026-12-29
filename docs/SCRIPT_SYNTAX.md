@@ -339,7 +339,7 @@ A `prison` becomes a real cell: bare stone with iron rings in older eras, painte
 
 A `tv`, `clock`, `electric-fan` and `chandelier` are built in full too. A chandelier's chain always reaches the ceiling, and its candles and a TV light the room when `lighting` is dark. `flora: "arid"` grows ribbed, spiny cactuses among rocks set into the sand.
 
-The `car`, `bus` and `jeepney` props, the `car` and `motorcycle` dressing, and the `sedan-car` and `bus` models are built in full, with seats behind real glass. `color` sets the paint, and their lamps are on when `lighting` is `night`, `noir` or `storm`. A ridden motorcycle made from `setPieces` parts keeps the parts the script gives it.
+The `car`, `bus`, `jeepney`, `airplane`, `fighter-jet` and `helicopter` props, the `car` and `motorcycle` dressing, and the `sedan-car` and `bus` models are built in full, with seats behind real glass. `color` sets the paint, and their lamps are on when `lighting` is `night`, `noir` or `storm`. A ridden motorcycle made from `setPieces` parts keeps the parts the script gives it.
 
 What the science worlds do on their own:
 

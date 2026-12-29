@@ -3,23 +3,12 @@
  * real glass with seats behind it, lamps and wheels. Drawn by `realistic/Vehicles.tsx`. Pure; the nose points to +x.
  */
 import * as THREE from "three";
-import { AMBER, CHROME, DARK, deck, glazed, lift, LAMP, line, lining, loop, patch, RUBBER, seat, sideAt, type Skin, TAIL, TRIM, wheel } from "./realisticBody.ts";
+import { AMBER, CHROME, curve, DARK, deck, facing, glazed, lift, LAMP, line, lining, loop, patch, roundLamp, RUBBER, seat, sideAt, type Skin, TAIL, TRIM, wheel } from "./realisticBody.ts";
 import { buildParts } from "./realisticFurniture.ts";
 import { type Builder, type House, type Mat, shade } from "./realisticHouse.ts";
 import { bend, sheet, soft, tube, turned } from "./realisticShapes.ts";
 
 const PI = Math.PI;
-/** A smooth curve through `[x, y]` points, for the outline of a body. */
-const curve = (points: readonly (readonly [number, number])[]) => (x: number): number => {
-  const n = points.length;
-  if (x <= points[0]![0]) return points[0]![1];
-  if (x >= points[n - 1]![0]) return points[n - 1]![1];
-  const i = points.findIndex(p => p[0] > x) - 1;
-  const slope = (k: number) => (k <= 0 || k >= n - 1 ? (points[Math.min(n - 1, k + 1)]![1] - points[Math.max(0, k - 1)]![1]) / (points[Math.min(n - 1, k + 1)]![0] - points[Math.max(0, k - 1)]![0]) : (points[k + 1]![1] - points[k - 1]![1]) / (points[k + 1]![0] - points[k - 1]![0]));
-  const [[x0, y0], [x1, y1]] = [points[i]!, points[i + 1]!];
-  const [h, t] = [x1 - x0, (x - x0) / (x1 - x0)];
-  return y0 * (1 + 2 * t) * (1 - t) ** 2 + h * slope(i) * t * (1 - t) ** 2 + y1 * t * t * (3 - 2 * t) - h * slope(i + 1) * t * t * (1 - t);
-};
 /** The lower edge of a body, rising over each wheel. */
 const archway = (sill: number, wheels: readonly number[], y: number, r: number) => (x: number): number => {
   let at = sill;
@@ -153,15 +142,6 @@ export const buildCar = (color: string, far = false): House => buildParts(`car|$
   for (const z of [0.62, -0.1]) tube(b, TRIM, [0, 0.25, 0.5, 0.75, 1].map(k => { const s = -(z - 0.62 * k) / 0.73; return lift(cabin, s, 0.08 + 0.05 * Math.sin(k * PI), 0.014); }), 0.007);
   tube(b, TRIM, bend([[-0.86, 1.65, 0], [-0.93, 1.72, 0], [-1.02, 1.76, 0]], 6), (_, k) => 0.016 - 0.01 * k);
 });
-
-/** A turned piece facing `out` instead of up. */
-const facing = (at: readonly [number, number, number], out: readonly [number, number, number]) =>
-  new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...out).normalize()), new THREE.Vector3(1, 1, 1));
-const roundLamp = (b: Builder, at: readonly [number, number, number], out: readonly [number, number, number], r: number, m: Mat = LAMP, rim: Mat = CHROME) => {
-  const to = facing(at, out);
-  turned(b, rim, [[r * 0.7, -r * 0.6], [r * 1.08, -r * 0.1], [r * 1.12, r * 0.1], [r * 0.98, r * 0.16]], [0, 0, 0], 32, to);
-  turned(b, m, [[r, r * 0.08], [r * 0.7, r * 0.24], [0, r * 0.32]], [0, 0, 0], 28, to);
-};
 
 /** In the units of the `bus` prop: 4.4 long, 1.55 wide and 2 tall, drawn larger by its `renderScale`. */
 export const buildBus = (color: string): House => buildParts(`bus|${color}`, 32, b => {

@@ -6,7 +6,7 @@ import { Inked } from "./Inked";
 import { SurfaceMaterial } from "./materials";
 import { useRenderStyle } from "./RenderStyleContext";
 import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
-import { RealisticVehicle } from "./realistic/Vehicles";
+import { isAircraft, RealisticAircraft, RealisticVehicle } from "./realistic/Vehicles";
 import { Car } from "./dressing/outdoor";
 
 const DARK = "#1E293B";
@@ -64,6 +64,9 @@ export const ExtraProp3D: React.FC<{
   const fighterWingGeo = useMemo(() => (prop.type === "fighter-jet" ? makeSweptWingGeo(3.2, 1.8, 0.28, 1.35, 0.06) : null), [prop.type]);
 
   /* ─────────────────────────── AIR & SPACE ─────────────────────────── */
+  if (realistic && isAircraft(prop.type)) {
+    return <group scale={VEHICLE_SCALE_TABLE[prop.type].renderScale}><RealisticAircraft kind={prop.type} color={c} tSec={tSec} /></group>;
+  }
   if (prop.type === "airplane" && airlinerWingGeo && airlinerTailGeo) {
     const bodyCol = c ?? "#F8FAFC";
     const livery = "#2563EB";

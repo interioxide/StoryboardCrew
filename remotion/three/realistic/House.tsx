@@ -63,6 +63,11 @@ const PATTERN: Record<HousePattern, string> = {
   // Lamps: a clear cover over a bright bowl, cut into flutes.
   lamp: `float cut = 0.5 + 0.5 * sin(s.x * 260.0), bowl = 0.5 + 0.5 * sin(s.y * 34.0 + 1.0); tint = vec3(0.72 + 0.34 * cut * bowl); glow = vec3(1.0, 0.93, 0.78) * (0.7 + 0.5 * bowl); rough = 0.06;`,
   tail: `vec2 q = abs(fract(s * 46.0) - 0.5); tint = vec3(0.7 + 0.5 * smoothstep(0.5, 0.1, max(q.x, q.y)) * near(0.02)); glow = diffuseColor.rgb * 1.3; rough = 0.1;`,
+  // Sheet metal in long riveted panels under satin paint, with thin streaks of grime running back.
+  airframe: `float seam = fract(P.x / 0.31), edge = min(seam, 1.0 - seam) * 0.31, line = smoothstep(0.0035, 0.001, edge) * near(0.02), streak = vn(vec2(P.x * 1.6, P.y * 60.0 + P.z * 40.0)); tint = vec3((1.0 - 0.22 * line) * (0.95 + 0.07 * f3(P * 2.0)) * (1.0 - 0.07 * streak * streak)); rough = 0.3 + 0.12 * streak;`,
+  warpaint: `float seam = fract(P.x / 0.23), edge = min(seam, 1.0 - seam) * 0.23, line = smoothstep(0.0035, 0.001, edge) * near(0.02), a = f3(P * vec3(1.5, 1.5, 2.2) + 3.0), streak = vn(vec2(P.x * 2.0, P.z * 55.0 + P.y * 40.0)); tint = vec3(mix(0.8, 1.1, smoothstep(0.46, 0.52, a)) * (1.0 - 0.3 * line) * (1.0 - 0.14 * streak * streak)); rough = 0.52 + 0.14 * streak;`,
+  // Small windows, dark by day and lit from inside at night.
+  cabin: `glow = vec3(1.0, 0.82, 0.55) * 0.75 * smoothstep(0.4, 1.0, uLit); rough = 0.12;`,
   chrome: `tint = vec3(0.94 + 0.08 * f3(P * 5.0)); rough = 0.07 + 0.08 * f3(P * 4.0 + 7.0);`,
   wax: `float a = f3(P * 30.0); tint = vec3(0.92 + 0.12 * a); glow = vec3(0.9, 0.5, 0.18) * 0.3 * smoothstep(0.55, 0.72, P.y); rough = 0.42;`,
   crystal: `float cut = h1(floor(s * 90.0) + 3.0); tint = vec3(0.7 + 0.5 * cut); glow = vec3(1.0, 0.82, 0.56) * (0.05 + 0.35 * cut * cut); rough = 0.05;`,
@@ -77,7 +82,7 @@ const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine", "rubbe
 
 function material(pattern: HousePattern, color: string, eave: number, indoors = false): THREE.MeshStandardMaterial {
   const glass = pattern === "glass" || pattern === "tint";
-  const lacquer = pattern === "carpaint";
+  const lacquer = pattern === "carpaint" || pattern === "airframe";
   const m = new (lacquer ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
     color, metalness: METAL[pattern] ?? 0, envMapIntensity: glass || lacquer || pattern === "chrome" ? 1.5 : 0.6,
     ...(lacquer ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}),

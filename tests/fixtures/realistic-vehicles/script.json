@@ -187,6 +187,93 @@
         "props": [],
         "setPieces": []
       }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "n",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "ground": {
+          "kind": "asphalt"
+        },
+        "props": [
+          {
+            "type": "airplane",
+            "x": -1.2,
+            "z": 0.5,
+            "y": -2,
+            "rotY": 2.5,
+            "scale": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "o",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "asphalt"
+        },
+        "props": [
+          {
+            "type": "fighter-jet",
+            "x": -1.2,
+            "z": 0.5,
+            "y": -2.2,
+            "rotY": -0.6,
+            "scale": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "p",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "asphalt"
+        },
+        "props": [
+          {
+            "type": "helicopter",
+            "x": -0.3,
+            "z": 0.5,
+            "y": -2.4,
+            "rotY": -0.6,
+            "scale": 0.95
+          }
+        ]
+      }
     }
   ],
   "metadata": {

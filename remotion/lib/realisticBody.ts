@@ -67,14 +67,14 @@ export function line(b: Builder, m: Mat, skin: Skin, points: readonly (readonly 
 }
 export type Pane = { s: readonly [number, number]; t: readonly [number, number]; glass?: Mat | null };
 /** A painted skin with windows set back in it, each in a rubber seal. */
-export function glazed(b: Builder, m: Mat, skin: Skin, panes: readonly Pane[], o: { from?: number; to?: number; rim?: Mat; deep?: number; dense?: number } = {}): void {
+export function glazed(b: Builder, m: Mat, skin: Skin, panes: readonly Pane[], o: { from?: number; to?: number; rim?: Mat; deep?: number; dense?: number; tall?: number } = {}): void {
   const [from, to, deep] = [o.from ?? 0, o.to ?? 10, o.deep ?? 0.014];
   const cuts = (all: number[], a: number, c: number) => [...new Set([a, c, ...all])].filter(n => n >= a && n <= c).sort((p, q) => p - q);
   const [ss, ts] = [cuts(panes.flatMap(p => p.s), from, to), cuts(panes.flatMap(p => p.t), 0, 1)];
   for (let i = 0; i + 1 < ss.length; i++) for (let j = 0; j + 1 < ts.length; j++) {
     const [ms, mt] = [(ss[i]! + ss[i + 1]!) / 2, (ts[j]! + ts[j + 1]!) / 2];
     if (panes.some(p => ms > p.s[0] && ms < p.s[1] && mt > p.t[0] && mt < p.t[1])) continue;
-    patch(b, m, skin, [ss[i]!, ss[i + 1]!], [ts[j]!, ts[j + 1]!], { rows: Math.max(2, Math.ceil((ts[j + 1]! - ts[j]!) * 10)), cols: Math.max(2, Math.ceil((ss[i + 1]! - ss[i]!) * (o.dense ?? 14))) });
+    patch(b, m, skin, [ss[i]!, ss[i + 1]!], [ts[j]!, ts[j + 1]!], { rows: Math.max(2, Math.ceil((ts[j + 1]! - ts[j]!) * (o.tall ?? 10))), cols: Math.max(2, Math.ceil((ss[i + 1]! - ss[i]!) * (o.dense ?? 14))) });
   }
   for (const p of panes) {
     if (p.glass !== null) patch(b, p.glass ?? TINT, skin, p.s, p.t, { out: -deep });
@@ -145,4 +145,72 @@ export function seat(b: Builder, m: Mat, [x, y, z]: V, wide: number, k = 1): voi
   soft(b, m, [0.5 * k, 0.16 * k, wide], [x, y, z], { round: 0.05 * k, puff: 0.02 });
   soft(b, m, [0.15 * k, 0.6 * k, wide], [x - 0.27 * k, y + 0.34 * k, z], { round: 0.05 * k, puff: 0.02, turn: [0, 0, 0.2] });
   soft(b, m, [0.1 * k, 0.18 * k, Math.min(wide * 0.6, 0.28 * k)], [x - 0.36 * k, y + 0.76 * k, z], { round: 0.04 * k, turn: [0, 0, 0.2] });
+}
+
+/** A smooth curve through `[x, y]` points, for the outline of a body. */
+export const curve = (points: readonly (readonly [number, number])[]) => (x: number): number => {
+  const n = points.length;
+  if (x <= points[0]![0]) return points[0]![1];
+  if (x >= points[n - 1]![0]) return points[n - 1]![1];
+  const i = points.findIndex(p => p[0] > x) - 1;
+  const slope = (k: number) => (k <= 0 || k >= n - 1 ? (points[Math.min(n - 1, k + 1)]![1] - points[Math.max(0, k - 1)]![1]) / (points[Math.min(n - 1, k + 1)]![0] - points[Math.max(0, k - 1)]![0]) : (points[k + 1]![1] - points[k - 1]![1]) / (points[k + 1]![0] - points[k - 1]![0]));
+  const [[x0, y0], [x1, y1]] = [points[i]!, points[i + 1]!];
+  const [h, t] = [x1 - x0, (x - x0) / (x1 - x0)];
+  return y0 * (1 + 2 * t) * (1 - t) ** 2 + h * slope(i) * t * (1 - t) ** 2 + y1 * t * t * (3 - 2 * t) - h * slope(i + 1) * t * t * (1 - t);
+};
+/** A turned piece facing `out` instead of up. */
+export const facing = (at: readonly [number, number, number], out: readonly [number, number, number]) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...out).normalize()), new THREE.Vector3(1, 1, 1));
+export const roundLamp = (b: Builder, at: readonly [number, number, number], out: readonly [number, number, number], r: number, m: Mat = LAMP, rim: Mat = CHROME) => {
+  const to = facing(at, out);
+  turned(b, rim, [[r * 0.7, -r * 0.6], [r * 1.08, -r * 0.1], [r * 1.12, r * 0.1], [r * 0.98, r * 0.16]], [0, 0, 0], 32, to);
+  turned(b, m, [[r, r * 0.08], [r * 0.7, r * 0.24], [0, r * 0.32]], [0, 0, 0], 28, to);
+};
+
+/**
+ * A body lying along x, such as a fuselage. `s` is the angle round it in radians (0 the right side, π/2 the top), `t` runs
+ * from the nose at 0 to the tail at 1, closer together near the nose. `shape` gives the middle height, half height and
+ * half width at x.
+ */
+export const hull = (nose: number, tail: number, shape: (x: number) => readonly [number, number, number], square = 2): { skin: Skin; at: (x: number) => number } => ({
+  skin: (s, t) => {
+    const x = nose - (nose - tail) * Math.max(0, t) ** 1.6;
+    const [y, tall, wide] = shape(x);
+    const [c, d] = [Math.cos(s), Math.sin(s)];
+    const r = (Math.abs(c) ** square + Math.abs(d) ** square) ** (-1 / square);
+    return new THREE.Vector3(x, y + d * r * tall, c * r * wide);
+  },
+  at: x => ((nose - x) / (nose - tail)) ** (1 / 1.6),
+});
+/** Where a wing is cut across: the front of the cut, its length back from there, and its thickness. */
+export type Cut = { at: V; chord: number; thick: number };
+/**
+ * A wing, fin or blade through its cuts, with the rounded nose and thin tail of a real one. `over` is the way its top
+ * faces. Returns a point on its surface: `k` along it, `c` back from its front edge.
+ */
+export function foil(b: Builder, m: Mat, cuts: readonly Cut[], over: V, o: { round?: number; rows?: number } = {}): (k: number, c: number, side?: 1 | -1) => THREE.Vector3 {
+  const up = v(over).normalize();
+  const half = (c: number) => 5 * (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c ** 3 - 0.1036 * c ** 4);
+  const last = cuts.length - 1;
+  const point = (k: number, c: number, side: 1 | -1 = 1) => {
+    const i = Math.min(last - 1, Math.floor(k * last));
+    const f = k * last - i;
+    const [p, q] = [cuts[i]!, cuts[i + 1]!];
+    const at = v(p.at).lerp(v(q.at), f);
+    at.x -= (p.chord + (q.chord - p.chord) * f) * c;
+    return at.addScaledVector(up, side * half(c) * (p.thick + (q.thick - p.thick) * f));
+  };
+  const n = o.round ?? 12;
+  const span = v(cuts[last]!.at).sub(v(cuts[0]!.at));
+  const flip = new THREE.Vector3(1, 0, 0).cross(span).dot(up) < 0;
+  // Round from the tail over the top to the front, then back underneath.
+  const ring = (i: number, k: number) => {
+    const u = (flip ? 2 * n - i : i) / n - 1;
+    return point(k, Math.sin((Math.abs(u) * PI) / 2) ** 2, u <= 0 ? 1 : -1);
+  };
+  const rows = (o.rows ?? 4) * last;
+  sheet(b, m, 2 * n, rows, (i, j) => ring(i, j / rows), (i, j) => [i * 0.05, (j / rows) * span.length()], 1);
+  // The tip, closed across.
+  sheet(b, m, n, 1, (i, j) => { const c = Math.sin(((i / n) * PI) / 2) ** 2; return point(1, c, (j === 1) !== flip ? 1 : -1); }, (i, j) => [i * 0.05, j * 0.02], 1);
+  return point;
 }

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { buildAirliner, buildFighter, buildHelicopter, buildRotor, buildTailRotor, ROTOR } from "../../remotion/lib/realisticAircraft.js";
 import { VEHICLE_SPECS } from "../../remotion/lib/dressing.js";
 import type { House } from "../../remotion/lib/realisticHouse.js";
 import { buildBus, buildCar, buildJeepney, buildMotorcycle } from "../../remotion/lib/realisticVehicles.js";
@@ -53,5 +54,32 @@ describe("realistic road vehicles", () => {
   it("builds each colour once", () => {
     expect(buildCar("#123456")).toBe(buildCar("#123456"));
     expect(buildCar("#123456")).not.toBe(buildCar("#654321"));
+  });
+});
+
+describe("realistic aircraft", () => {
+  // [what, build, length, span, bottom] in the props' own units.
+  const ALL = [
+    ["airplane", buildAirliner, 5.3, 4.4, -0.6],
+    ["fighter-jet", buildFighter, 4.4, 3.05, -0.27],
+    ["helicopter", buildHelicopter, 3.85, 1.1, -0.22],
+  ] as const;
+  for (const [name, build, length, span, bottom] of ALL) it(`${name} keeps its size, with green on its right and red on its left`, () => {
+    const h = build("#8A9299");
+    const b = box(h);
+    expect(b.max.x - b.min.x).toBeCloseTo(length, 0);
+    expect(b.max.z - b.min.z).toBeCloseTo(span, 0);
+    expect(Math.abs(b.min.y - bottom)).toBeLessThan(0.06);
+    expect(b.max.z + b.min.z).toBeCloseTo(0, 1);
+    const lamps = h.parts.filter(p => p.pattern === "tail").map(p => new THREE.Box3().setFromBufferAttribute(p.geo.getAttribute("position") as THREE.BufferAttribute));
+    expect(lamps.some(l => l.min.z > 0.4)).toBe(true);
+    expect(triangles(h)).toBeLessThan(150_000);
+  });
+
+  it("turns rotors about their own middle, clear of the cabin", () => {
+    const [main, tail] = [box(buildRotor()), box(buildTailRotor())];
+    expect(main.max.x).toBeCloseTo(-main.min.x, 1);
+    expect(tail.max.x).toBeCloseTo(-tail.min.x, 1);
+    expect(ROTOR[1] + main.min.y).toBeGreaterThan(1.12);
   });
 });
