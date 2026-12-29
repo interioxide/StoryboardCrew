@@ -16,6 +16,7 @@ You are an **independent Documentary Script Auditor & Fact-Checker**. You never 
 - `videos/<channel>/<slug>/brief.md` (check `Mode: fiction` — in fiction mode, audit `script.md` against `story.md` for plot continuity, character consistency, clear non-confusing statements, explained terms, and hook/outro quality; skip web fact/URL source checks)
 - `videos/<channel>/<slug>/research.md` *(or `story.md` when `Mode: fiction`)*
 - `videos/<channel>/<slug>/script.md`
+- `videos/<channel>/<slug>/script-outline.md` when it exists: the planned question → answer chain and what was dropped. Open it only after the Easy-to-Understand Gate, and judge the script itself, never the plan.
 - `.claude/agents/scriptwriter.md` → **Plain Words First** (the standard for the Easy-to-Understand Gate)
 - `channels/<id>/channel.json`
 - `docs/HOOK_FORMULA.md` (and `docs/TAGALOG_GUIDE.md` when `channel.language` is Tagalog)
@@ -85,7 +86,7 @@ For every FIX, quote the exact phrase and suggest a simpler replacement in the c
    - **Human-like, realistic spoken delivery:** read every beat aloud. Flag `FIX` if any beat sounds robotic, telegraphic/clipped (bullet-point fragments missing natural verbs/connectors), overly formal/textbook (e.g. stiff translated Tagalog like `kartilya`, `imprastraktura`, `walang sandigan`, or `nag-imprenta` where a real Filipino would say `kariton`, `kalsada at pabrika`, `walang totoong halaga`, `nag-print`), or like a monotone news teleprompter instead of a real person talking warmly to a friend.
 8. **Angle Fidelity (`docs/ANGLE_GUIDE.md`):**
    - The script tells the angle in research.md `## Angle`, not the **covered angle**: if a cold listener would hear only what the headlines already said, mark `FIX`.
-   - Every question listed under the chosen candidate in `## Angle candidates` is answered, in an order that keeps curiosity rising; the hook raises the first one.
+   - Every question listed under the chosen candidate in `## Angle candidates` is answered, in an order that keeps curiosity rising; the hook raises the first one. The only exception is a shallow question listed with a reason under `Dropped:` in script-outline.md; the deepest question can never be dropped.
    - One angle only — no second or third angle squeezed in without a payoff; the body never drifts into a general summary after the hook.
 5. **Country / State / Empire Visual Flag Notes:**
    - List every country, state, or historical empire featured in the beats so the `scene-director` and `scene-reviewer` ensure its 3D flag is displayed in the corresponding scenes.

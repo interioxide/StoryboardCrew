@@ -44,6 +44,7 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 |---|---|---|
 | `brief.md` | `npm run new-video` + `/make-video` | topic, date, `Channel:`, and optionally `Mode: fiction`, `Voice:`, `Format: 16:9`, `Duration: <N>s`, `Structure:`, `Style:`, `Names:`, `SourceCredit: show`, `Overlays:`, `Ending:` (see [Brief options](#brief-options)) |
 | `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | angle candidates + sourced facts + structured visual cues, or original story premise, characters, setting & plot arc (`story.md`) |
+| `script-outline.md` | scriptwriter | the one-sentence story, 3 scored hook drafts, the question → answer plan for each beat, what was left out, and a cold-read score per beat |
 | `script.md` | scriptwriter | hook, beats (with sources in documentary mode), outro, measured Checks, `Status: draft/approved` |
 | `script-audit.md` | script-auditor | PASS/FIX on facts, abbreviations and clarity before your approval |
 | `style-bible.md` | art-director | 60-30-10 palette, lighting arc, exhaustive modular location/environment blueprints, slot-by-slot character model sheets, with a linked table of contents at the top |
@@ -59,7 +60,7 @@ Each role is a plain Markdown file in `.claude/agents/`. That's the hand-edited 
 | Role | What it does |
 |---|---|
 | researcher | Finds one specific angle and 5–10 facts, each backed by a page it actually opened |
-| scriptwriter | Writes the hook and narration in the channel's voice, in simple everyday words anyone can follow in one listen, with clear, story-first explanations (framing details, motives, artifacts, and visual anchors), inline tags for emphasis/pauses, and real-voice timing checks |
+| scriptwriter | Outlines the story, drafts it, reads it cold and rewrites the weakest beats. Writes the hook and narration in the channel's voice, in simple everyday words anyone can follow in one listen, with clear, story-first explanations (framing details, motives, artifacts, and visual anchors), inline tags for emphasis/pauses, and real-voice timing checks |
 | art-director | Locks the visual identity: 60-30-10 palette, lighting arc, recurring 3D set motifs, character model sheets. Later fixes whatever the visual-auditor finds |
 | scene-director | Storyboards the script into shots: 3D worlds, characters, crowds, cameras, readable documents, maps and templates. Runs `validate` and fixes its own errors |
 | scene-reviewer | Checks a contact sheet of every scene against its spoken line |
@@ -474,7 +475,7 @@ The run stops once and shows you the hook, each beat with its sources, the outro
 - **`approve`**: the narration is frozen and the run goes straight through to `script.json`.
 - **anything else**, e.g. "make the hook punchier" or "cut the part about the Lord Mayor": the scriptwriter revises, re-measures and asks again.
 
-If the hook is still over 3 seconds after the scriptwriter's tries, approval is blocked until you suggest a shorter one.
+If the hook is still over the channel's limit (`limits.hookSeconds`) after the scriptwriter's tries, approval is blocked until you suggest a shorter one.
 
 ## Rendering the video
 

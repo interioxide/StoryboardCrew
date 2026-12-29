@@ -18,7 +18,7 @@ The hook is the first **1–3 seconds** (ideally **≤ 2 seconds**) of a Short. 
 
 ## The 16 Hook Formulas
 
-**Default: 16. The Strange Act** (the reference hook DNA). Use it whenever the story has a person who did something; pick another formula only when it has none.
+**Default: 16. The Strange Act** (the reference hook DNA). Use it whenever the story has a person who did something. For how something works, with no person, use [Hooks for How-It-Works Topics](#hooks-for-how-it-works-topics); otherwise pick the sharpest other formula.
 
 ### 1. The Myth-Buster
 **Template:** "You've been lied to about ___" / "___ isn't what you think"
@@ -316,6 +316,23 @@ The DNA above makes the hook start mid-act. These rules make that act impossible
 
 ---
 
+## Hooks for How-It-Works Topics
+
+A machine, a body part or a natural force has no person to do a strange act. **Let the thing itself do something surprising**, with one verb you can picture and one exact, sourced detail. The Grab Rules still apply: strangest thing first, no warm-up, one picture, end on the strange word.
+
+| Pattern | Example |
+|---|---|
+| **It does the opposite of what you think** (1 + 4) | "Your fridge doesn't make cold. It throws heat out." |
+| **It does something violent or extreme, constantly** (5) | "Your motorcycle engine explodes 50 times every second." |
+| **It holds or survives with almost nothing** (7) | "This dam holds back a lake with only its weight." |
+
+- The hook says **what** surprises; the body explains **how** and **why**.
+- `b1` adds a new fact: what should go wrong, and doesn't. *"Yet it never shakes itself apart. You see, …"* It never repeats the hook's claim in other words.
+- Not a hook: naming the parts, saying how many steps there are, or "Here's how an engine works."
+- Patterns only: every claim and number must come from research.md or the fact sheet.
+
+---
+
 ## The Title Card (every hook)
 
 Every hook comes with a **title card**: 3–8 big words on screen during the hook that restate the topic as a question or bold claim, so muted viewers get it too (Core Element 7). Write it in `script.md` as a `TitleCard:` line inside `## Hook`; it is not spoken.
@@ -370,7 +387,7 @@ The strongest hooks stack two formulas:
 - [ ] Grab Rules: strangest thing in the first 3–5 words, a verb you can picture, no warm-up, stakes, one picture, ends on the strange word; best of three drafts
 - [ ] Frame 0: actor at the peak of the act, camera already pushing, the strange object readable; the first cut hits
 - [ ] Under 12 words (hard validator limit: ≤ 12 words)
-- [ ] Spoken in 1.0–3.0 seconds (ideally ≤ 2.0 seconds, measured with Kokoro)
+- [ ] Spoken within the channel's `limits.hookSeconds` (aim for ≤ 3.0 seconds, measured with the video's voice)
 - [ ] A `TitleCard:` of 3–8 words that matches the hook
 - [ ] Movement in the first frame
 - [ ] Creates a question or curiosity gap the video answers

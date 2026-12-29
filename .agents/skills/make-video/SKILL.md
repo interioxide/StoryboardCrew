@@ -16,7 +16,7 @@ Each role's full instructions live in one file. Those files are the single sourc
 | Role | Studio Skill Set | Instructions | Writes |
 |---|---|---|---|
 | researcher | Documentary Researcher | `.claude/agents/researcher.md` | `research.md` |
-| scriptwriter | Short-Form Scriptwriter | `.claude/agents/scriptwriter.md` | `script.md` |
+| scriptwriter | Short-Form Scriptwriter | `.claude/agents/scriptwriter.md` | `script.md` + `script-outline.md` |
 | script-auditor | Independent Script Fact & Clarity Auditor | `.claude/agents/script-auditor.md` | `script-audit.md` |
 | art-director | Art Director + Character Designer | `.claude/agents/art-director.md` | `style-bible.md` |
 | scene-director | Storyboard & Three.js 3D/2D Choreography Director | `.claude/agents/scene-director.md` | `script.json` (hook + scenes + `scene3d` / `geoMap` + 2D characters) |
@@ -135,7 +135,7 @@ If `brief.md` has `PhotoHeads: on`, immediately run `npm run -s cut-heads -- vid
 ## 2. Script & Independent Script Audit
 - **2a. Script:** Run the **scriptwriter** role (`.claude/agents/scriptwriter.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Write videos/<channel>/<slug>/script.md from research.md." It runs `npm run measure-hook` and `npm run validate` itself.
   - If the role reports that Kokoro/ffprobe is unavailable (measure-hook exit code 2) or a config problem (exit code 3), show the error to the owner and stop. Don't retry.
-  - If it reports the hook is over the limit after its tries, go to step 3 but say so first: "The hook is over the limit (X s; max 3.0 s). Approval needs a shorter hook — suggest one or tell me what to cut." Don't offer approve until the hook is in range.
+  - If it reports the hook is over the limit after its tries, go to step 3 but say so first: "The hook is over the limit (X s; max <the channel's `limits.hookSeconds` maximum> s). Approval needs a shorter hook — suggest one or tell me what to cut." Don't offer approve until the hook is in range.
 - **2b. Script Audit:** Run the **script-auditor** role (`.claude/agents/script-auditor.md`) with: "Slug: <slug>. Channel: <id> (channels/<id>/). Audit videos/<channel>/<slug>/script.md against videos/<channel>/<slug>/research.md and write videos/<channel>/<slug>/script-audit.md."
   - If `script-audit.md` has `Status: FIX`, send its findings to the **scriptwriter** once ("Fix these audit issues in script.md and re-measure/validate: <findings>"), then re-run **script-auditor** before moving to step 3.
 

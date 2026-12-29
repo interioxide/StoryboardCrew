@@ -91,7 +91,7 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
 - **Prefer everyday Filipino words over stiff/archaic translations:**
   - *Stiff / archaic:* `nag-imprenta`, `kartilya`, `imprastraktura`, `walang sandigan`, `target ang 2% hanggang 4%`
   - *Natural human Taglish:* `nag-print`, `kariton`, `kalsada at pabrika`, `walang totoong kapalit`, `pinapanatili nilang nasa 2% hanggang 4% lang`
-- **Vary sentence rhythm:** Follow a flowing explanation with a short, natural human reaction (*"Ang sarap pakinggan, 'di ba?"*, *"Pero doon nagkakaproblema."*, *"Grabe, 'di ba?"*).
+- **Vary sentence rhythm:** Follow a flowing explanation with a short, natural line (*"Pero doon nagkakaproblema."*). Use a reaction like *"Pero teka…"* at most once in a Short, and only when the next sentence delivers the turn.
 - **Avoid awkward phrases, forced Taglish verbs & stiff formal words:** Pick the plainest word a Filipino actually says out loud — never invent forced Taglish verbs or fall back on stiff literary/news-book Tagalog:
 
   | Awkward / Stiff | Natural everyday Tagalog / Taglish |
@@ -108,6 +108,10 @@ For every channel whose `channel.json` has `"language": "tl"`. It applies to nar
   | `ari-arian ng estado` | `pag-aari ng gobyerno` |
   | `babalang video` | `video na babala` |
   | `Pilipinong ayos` | `paraan ng pagsasalita ng Pilipino` |
+  | `konsumo` | `gastos` |
+  | `retrenchment` | `tanggalan` |
+  | `panuntunan` | `batas` / `patakaran` |
+  | `tatlong dekada` | `30 years` |
 - **Numeric TTS Pronunciation (Automatic in `src/render/numbers.ts`):** Write numeric monetary figures (`₱755`, `$5 million`, `PHP 1,000`), calendar dates (`November 2008`, `June 12, 1898`, `1942–1945`), numeric percentages (`2%`, `2–4%`, `79.6%`), and Republic Act numbers (`Republic Act 7653`, `Republic Act 11211`) in clean numeric form in `script.md` and captions. The TTS pre-processor automatically pronounces monetary figures, dates, and percentages in natural English, says ages in Filipino (*14 anyos* → *"katorse anyos"*, *edad na 14* → *"edad na katorse"*), says counted time in English (*42 days* → *"forty two days"*), and pronounces Republic Act numbers digit-by-digit (*Republic Act 123* → *"Republic Act one two three"*). On an ElevenLabs voice the model can still localize an English date in a Tagalog line (*March 2025* → *"Marso dalawang libo't dalawampu't lima"*), so every month date (*March 2025*, *March 5, 2025*, *5 March 2025*, *January 20*) is voiced as its own English request and joined back into the line; bare years (*noong 1944*) stay in the line. `npm run qa` warns **Dates Spoken in English** when Whisper still hears a Tagalog month or year in a dated scene.
 
 ## Automatic checks

@@ -57,6 +57,6 @@ Each generated role starts with a `## Tool limits` list (read, write, shell, web
 
 ## Rules & Don't-Touch Guardrails
 - **Keep docs current:** When a change adds, removes or alters something people use (commands, settings, script fields, actions, workflow), update `README.md` and the matching file in `docs/` in the same change. Skip it for internal fixes.
-- Every fact needs a source URL the researcher actually opened. Hook follows `docs/HOOK_FORMULA.md` (≤12 words, no intro/weak openers, measured 1.0–3.0 s with Kokoro). After `script.md` is approved, narration is frozen.
+- Every fact needs a source URL the researcher actually opened. Hook follows `docs/HOOK_FORMULA.md` (≤12 words, no intro/weak openers, measured within the channel's `limits.hookSeconds` with the video's voice). After `script.md` is approved, narration is frozen.
 - **Patch, don't rewrite:** change an existing `script.json` or `style-bible.md` with small edits, never by writing the whole file again (it costs tens of thousands of tokens).
 - Keep timing decisions in `src/render/plan.ts`, never inside Remotion view components. Keep `tests/agents/agent-files.test.ts` passing whenever changing role files or `SKILL.md`, and run `npm run sync-agents` after editing `.claude/agents/` or `.claude/commands/`. Never commit `videos/` unless asked.
