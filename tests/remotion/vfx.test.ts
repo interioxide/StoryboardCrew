@@ -5,7 +5,9 @@ import {
   TEARDROP_PROFILE,
   smokePuffOpacity,
 } from "../../remotion/lib/vfxShapes.js";
-import { DressingItemSchema, Prop3dSchema, SetPieceSchema, Vfx3dSchema } from "../../src/script/scriptJson.js";
+import { camera3dPose, setPieceFocus } from "../../remotion/lib/camera3d.js";
+import { layoutCallouts3d } from "../../remotion/lib/callouts3d.js";
+import { Callout3dSchema, DressingItemSchema, Prop3dSchema, SetPieceSchema, Vfx3dSchema } from "../../src/script/scriptJson.js";
 
 describe("sculpted VFX lathe profiles and smoke opacity easing", () => {
   test("teardrop profile starts closed at bulbous base and tapers smoothly to a pointed tip", () => {
@@ -38,5 +40,76 @@ describe("sculpted VFX lathe profiles and smoke opacity easing", () => {
     expect(SetPieceSchema.parse({ name: "far_fort", pos: [30, 0, -5], parts: [{ shape: "box", size: [1, 1, 1], pos: [0, 0.5, 0], color: "#554433" }] }).pos[0]).toBe(30);
     expect(DressingItemSchema.parse({ kind: "crate", pos: [26, 0, 2] }).pos[0]).toBe(26);
     expect(() => Vfx3dSchema.parse({ kind: "dust-cloud", pos: [75, 0, 0] })).toThrow();
+  });
+
+  test("3D firework-burst VFX, high-altitude bounds, sky-climb-follow camera, and setPiece-attached callouts work end-to-end", () => {
+    for (const pattern of ["peony", "chrysanthemum", "ring", "willow", "heart"] as const) {
+      const parsed = Vfx3dSchema.parse({
+        kind: "firework-burst",
+        burstPattern: pattern,
+        pos: [0, 22, -6],
+        scale: 4.5,
+        color: "#FF2E55",
+        secondaryColor: "#FFE14D",
+      });
+      expect(parsed.kind).toBe("firework-burst");
+      expect(parsed.burstPattern).toBe(pattern);
+      expect(parsed.pos[1]).toBe(22);
+    }
+
+    const climbingPieces = [
+      SetPieceSchema.parse({
+        name: "climbing_shell",
+        pos: [0, 1.4, -2],
+        parts: [
+          {
+            shape: "sphere",
+            size: [0.6, 0.6, 0.6],
+            pos: [0, 0, 0],
+            color: "#B58652",
+            animate: { move: { delta: [0, 18, 0], atPct: 0.1, durationPct: 0.8 } },
+          },
+        ],
+      }),
+    ];
+
+    const fStart = setPieceFocus(climbingPieces, "climbing_shell", 0, 0.05)!;
+    const fEnd = setPieceFocus(climbingPieces, "climbing_shell", 3, 0.95)!;
+    expect(fStart.point[1]).toBeCloseTo(1.4, 2);
+    expect(fEnd.point[1]).toBeCloseTo(19.4, 2);
+
+    const poseLow = camera3dPose("sky-climb-follow", 0, 90, 0, {
+      orientation: "portrait",
+      focusPoint: fStart.point,
+      focusSize: fStart.size,
+      handheld: 0,
+    });
+    const poseHigh = camera3dPose("sky-climb-follow", 89, 90, 0, {
+      orientation: "portrait",
+      focusPoint: fEnd.point,
+      focusSize: fEnd.size,
+      handheld: 0,
+    });
+    expect(poseHigh.pos[1]).toBeGreaterThan(poseLow.pos[1] + 15);
+    expect(poseHigh.lookAt[1]).toBeGreaterThan(18);
+
+    const callout = Callout3dSchema.parse({
+      target: [0.25, 1.4, -2],
+      label: "Time-Delay Fuse",
+      atPct: 0.1,
+      durationPct: 0.6,
+      attachToSetPiece: "climbing_shell",
+    });
+    const midFocus = setPieceFocus(climbingPieces, "climbing_shell", 1.5, 0.5)!;
+    const midPose = camera3dPose("sky-climb-follow", 45, 90, 0, {
+      orientation: "portrait",
+      focusPoint: midFocus.point,
+      focusSize: midFocus.size,
+      handheld: 0,
+    });
+    const activeItems = layoutCallouts3d([callout], midPose, 1080, 1920, 0.5, climbingPieces, 1.5, 0.5);
+    expect(activeItems.length).toBe(1);
+    const expiredItems = layoutCallouts3d([callout], midPose, 1080, 1920, 0.85, climbingPieces, 2.5, 0.85);
+    expect(expiredItems.length).toBe(0);
   });
 });

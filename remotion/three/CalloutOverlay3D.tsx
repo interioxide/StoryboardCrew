@@ -1,5 +1,5 @@
 import React from "react";
-import type { Callout3dSpec } from "../../src/script/scriptJson.js";
+import type { Callout3dSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
 import type { Camera3dPose } from "../lib/camera3d";
 import { layoutCallouts3d } from "../lib/callouts3d";
 
@@ -14,8 +14,11 @@ export const CalloutOverlay3D: React.FC<{
   height: number;
   scenePct: number;
   frame: number;
-}> = ({ callouts, pose, width, height, scenePct, frame }) => {
-  const items = layoutCallouts3d(callouts, pose, width, height, scenePct);
+  setPieces?: Scene3dSpec["setPieces"];
+  tSec?: number;
+  worldPct?: number;
+}> = ({ callouts, pose, width, height, scenePct, frame, setPieces, tSec = 0, worldPct = scenePct }) => {
+  const items = layoutCallouts3d(callouts, pose, width, height, scenePct, setPieces, tSec, worldPct);
   if (!items.length) return null;
 
   const isPortrait = height > width;

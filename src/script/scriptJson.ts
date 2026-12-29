@@ -669,7 +669,7 @@ export const SetPiecePartAnimateSchema = z.object({
   }).optional(),
   /** Slides the part by local `delta` [dx, dy, dz] starting at `atPct`/`atWord` (e.g. closing rail gap, sliding caliper, falling coin). */
   move: z.object({
-    delta: z.tuple([z.number().min(-12).max(12), z.number().min(-12).max(12), z.number().min(-12).max(12)]),
+    delta: z.tuple([z.number().min(-45).max(45), z.number().min(-45).max(45), z.number().min(-45).max(45)]),
     atPct: z.number().min(0).max(1).optional(),
     atWord: z.number().int().min(0).optional(),
     durationPct: z.number().min(0.02).max(1).optional(),
@@ -946,7 +946,7 @@ export const AnimalSpecSchema = z.object({
   placement: z.enum(["logical", "free"]).optional(),
 });
 
-const worldVec3 = z.tuple([z.number().min(-60).max(60), z.number().min(-4).max(16), z.number().min(-60).max(60)]);
+const worldVec3 = z.tuple([z.number().min(-60).max(60), z.number().min(-4).max(48), z.number().min(-60).max(60)]);
 
 /** A visible light source in the set (lamp glow, flashlight cone, window light, light under a door, screen glow). */
 export const PracticalLightSchema = z.object({
@@ -1027,6 +1027,8 @@ export const Camera3dSchema = z.enum([
   "portal-push-through",
   /** Transfers camera focus & DoF smoothly across a scene or battlefield from followTarget to focusTo. */
   "focus-shift",
+  /** Launches upward tracking an ascending shell/projectile setPiece while ground & skyline recede below. */
+  "sky-climb-follow",
   "static",
 ]);
 export type Camera3d = z.infer<typeof Camera3dSchema>;
@@ -1043,7 +1045,7 @@ export const Shot3dSchema = z.object({
   /** Destination subject for `focus-shift`: character id/role, faction ("ally" | "enemy"), or world [x, y, z]. */
   focusTo: z.union([
     z.string().min(1).max(32),
-    z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(12), z.number().min(-60).max(60)]),
+    z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(48), z.number().min(-60).max(60)]),
   ]).optional(),
   /** Projectile id in `scene3d.projectiles` to track along its ballistic flight path (used by follow-projectile / projectile-track). */
   followProjectile: z.string().min(1).max(32).optional(),
@@ -1137,22 +1139,26 @@ export const VFX_3D_KINDS = [
   "dust-cloud",
   /** Drifting glowing war cinders and warm battlefield smoke haze. */
   "ember-haze",
+  /** 3D pyrotechnic aerial firework detonation with parabolic comet trails, glowing stars, shockwave, and crackle. */
+  "firework-burst",
 ] as const;
 
 /** World-space 3D visual effect anchored at [x, y, z] and timed to a narration word or scene fraction. */
 export const Vfx3dSchema = z.object({
   kind: z.enum(VFX_3D_KINDS),
-  pos: z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(12), z.number().min(-60).max(60)]),
+  pos: z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(48), z.number().min(-60).max(60)]),
   /** Scene progress (0..1) when the effect starts (default 0). */
   atPct: z.number().min(0).max(1).optional(),
   /** Or: 0-based narration word index (tags excluded) when the effect fires; resolved to atPct in plan.ts. */
   atWord: z.number().int().min(0).optional(),
   /** Scene fraction the effect stays active (defaults to ~0.24 for bursts, 1.0 for sustained effects). */
   durationPct: z.number().min(0.05).max(1).optional(),
-  scale: z.number().min(0.2).max(4).default(1).optional(),
+  scale: z.number().min(0.2).max(8).default(1).optional(),
   color: hexColor.optional(),
   /** Optional secondary color for dual-tone modular particle effects (e.g. embers, petals, magic wisps). */
   secondaryColor: hexColor.optional(),
+  /** 3D pyrotechnic shell pattern when kind === "firework-burst". */
+  burstPattern: z.enum(["peony", "chrysanthemum", "ring", "willow", "heart"]).optional(),
   /** Modular particle geometry when kind === "particles". */
   particleShape: z.enum(["sphere", "box", "cone", "plane", "ring", "star"]).optional(),
   /** Modular particle motion pattern when kind === "particles". */
@@ -1327,6 +1333,10 @@ export const Callout3dSchema = z.object({
   color: hexColor.optional(),
   atWord: z.number().int().min(0).optional(),
   atPct: z.number().min(0).max(1).optional(),
+  /** Optional fraction of scene duration the callout remains visible before fading out. */
+  durationPct: z.number().min(0.05).max(1).optional(),
+  /** Optional named setPiece whose live animated world offset this callout rides along with. */
+  attachToSetPiece: z.string().min(1).max(48).optional(),
 });
 export type Callout3dSpec = z.infer<typeof Callout3dSchema>;
 
@@ -1713,7 +1723,7 @@ export const Scene3dSchema = z.object({
   /** Destination subject for `focus-shift`: character id/role, faction ("ally" | "enemy"), or world [x, y, z]. */
   focusTo: z.union([
     z.string().min(1).max(32),
-    z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(12), z.number().min(-60).max(60)]),
+    z.tuple([z.number().min(-60).max(60), z.number().min(-2).max(48), z.number().min(-60).max(60)]),
   ]).optional(),
   /** Projectile id in `scene3d.projectiles` to track along its ballistic flight path (used by follow-projectile / projectile-track). */
   followProjectile: z.string().min(1).max(32).optional(),

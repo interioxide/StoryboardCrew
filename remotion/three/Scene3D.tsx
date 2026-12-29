@@ -117,7 +117,7 @@ const AERIAL_INFRA_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-between",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
   "birds-eye", "top-down", "top-down-plunge", "fly-over", "fly-in-arrive", "aerial-dive",
-  "high-angle", "spiral-crane", "crane-up", "crane-down", "orbit-reveal", "pull-back-reveal",
+  "high-angle", "spiral-crane", "crane-up", "crane-down", "orbit-reveal", "pull-back-reveal", "sky-climb-follow",
 ]);
 
 
@@ -704,6 +704,9 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
           height={height}
           scenePct={scenePct}
           frame={sceneFrame}
+          setPieces={scene3d.setPieces}
+          tSec={worldFrame / Math.max(1, fps)}
+          worldPct={durationFrames <= 1 ? 0 : Math.min(1, worldFrame / (durationFrames - 1))}
         />
       )}
       {/* Screen-space kinetic speed lines & crisp 2-frame impact flash */}
