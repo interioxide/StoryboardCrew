@@ -326,7 +326,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   }),
   render_flags: z.object({
     /** Look given to new videos: "realistic" or "illustrated". Each video keeps the one it was made with. */
-    look: z.enum(["illustrated", "realistic"]).default("illustrated"),
+    look: z.enum(["illustrated", "realistic"]).default("realistic"),
     film_grain_overlay: z.boolean().default(true),
     grain_opacity: z.number().min(0).max(0.15).default(0.035),
     motion_blur_whip: z.boolean().default(true),
@@ -367,7 +367,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
     /** Opt-in retro CRT broadcast overlay (scanlines, chromatic edge tint, curved bezel, cut sync twitch). */
     crt_finish: z.boolean().default(false),
   }).default({
-    look: "illustrated",
+    look: "realistic",
     film_grain_overlay: true,
     grain_opacity: 0.035,
     motion_blur_whip: true,

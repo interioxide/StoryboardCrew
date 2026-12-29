@@ -130,6 +130,7 @@ audio:
   voice_profile_note: "TODO(Mac): lock final voice choice in channels/wizzy-en/channel.json (currently Kokoro am_fenrir @ 1.0x)"
 
 render_flags: # CPU-only safety toggles
+  look: realistic # look given to new videos: "realistic" or "illustrated"; each video keeps the one it was made with
   film_grain_overlay: true
   grain_opacity: 0.035 # 3-5% subtle paper/film grain
   motion_blur_whip: true

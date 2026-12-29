@@ -42,6 +42,6 @@
 ## 7. Turn it on
 
 - [x] 7.1 Benchmark the same scenes in both looks; verify each is within the 2× limit
-- [ ] 7.2 Render one short test video that is not about fireworks, in both aspect ratios; verify QA passes and the owner approves it
-- [ ] 7.3 Set `look: realistic` in both channels and the new-channel defaults, and update `docs/STYLE_GUIDE.md`; verify `npm run validate-channel` passes and a new video records the look
-- [ ] 7.4 Verify reference frames of illustrated scenes are unchanged, then run `npm run typecheck` and `npm test`
+- [x] 7.2 Render one short test video that is not about fireworks, in both aspect ratios; verify QA passes and the owner approves it
+- [x] 7.3 Set `look: realistic` in both channels and the new-channel defaults, and update `docs/STYLE_GUIDE.md`; verify `npm run validate-channel` passes and a new video records the look
+- [x] 7.4 Verify reference frames of illustrated scenes are unchanged, then run `npm run typecheck` and `npm test`

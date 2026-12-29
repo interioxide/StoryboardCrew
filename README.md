@@ -288,7 +288,7 @@ Engineering scenes also read `units` (`{ "imperial": true }` adds the imperial f
 | `Mode:` | `fiction` (original story, no web research or sources) | documentary |
 | `Voice:` | `<engine>:<id>[@<speed>]` | the channel's `voice` |
 | `Format:` | `16:9` | 9:16 |
-| `Look:` | `realistic` (natural ground, sky, water, smoke and materials; people stay illustrated) or `illustrated` | written by `new-video` from the channel's `render_flags.look`; a brief without it is illustrated |
+| `Look:` | `realistic` (natural ground, sky, water, smoke and materials; people stay illustrated) or `illustrated` | written by `new-video` from the channel's `render_flags.look`, which is `realistic`; an older brief without it stays illustrated |
 | `Duration:` | `<N>s`, 10–3600 | 60 s |
 | `Structure:` | `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story` | picked by the scriptwriter |
 | `Style:` | `narrative`, `documentary`, `suspense`, `explainer` | — |
