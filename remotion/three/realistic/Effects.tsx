@@ -2,6 +2,8 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Vfx3dSpec } from "../../../src/script/scriptJson.js";
+import { burstLight, HABITS, starAt, starsOf, type Star } from "../../lib/model/fireworksBurst";
+import { burstSmoke } from "../../lib/model/fireworksSmoke";
 import { hash2i } from "../../lib/noise";
 import { NOISE } from "./glsl";
 import { Puffs, Streaks, type Puff, type Streak } from "./particles";
@@ -170,7 +172,42 @@ const DUST = "#B49C7C";
 const DRAWN = new Set<string>(["confetti", "money-burst", "musical-notes"]);
 export const isRealisticEffect = (spec: Vfx3dSpec): boolean => !DRAWN.has(spec.kind) && spec.kind in EFFECT;
 
+/** A burst is worked out at this half width in metres, then drawn as large as the script asks. */
+const FULL = 40;
+const starLists = new Map<string, Star[]>();
+const FireworkBurst: React.FC<Shot> = ({ spec, t, long, seed }) => {
+  const pattern = spec.burstPattern ?? "chrysanthemum";
+  const { burns, trail } = HABITS[pattern];
+  const key = `${pattern}|${seed}`;
+  let stars = starLists.get(key);
+  if (!stars) starLists.set(key, (stars = starsOf(pattern, 2, 0, seed)));
+  // A short effect plays the same burst faster, so its stars still burn out.
+  const age = t * Math.max(1, (burns * 1.1) / long);
+  const k = (spec.spread ?? 3.2) / FULL;
+  const end = 1 - step(long * 0.9, long, t);
+  const colors = [spec.color ?? "#FF2E55", spec.secondaryColor ?? "#FFE14D"];
+  const place = (s: Star, a: number): V3 => { const p = starAt(s, pattern, FULL, Math.max(0, a)); return [p[0] * k, p[1] * k, p[2] * k]; };
+  const pieces = trail > 1 ? 8 : 4;
+  const streaks = stars.flatMap(s => {
+    const color = colors[s.colour % 2]!;
+    // The head goes out first; what it left behind fades after it.
+    const life = Math.min(age, s.burns);
+    const twinkle = 0.82 + 0.18 * Math.sin(age * 23 + s.id * 2.4);
+    const head = 1 - step(s.burns * 0.72, s.burns, age);
+    return list(pieces, (i): Streak => {
+      const [a, b] = [life - (trail * i) / pieces, life - (trail * (i + 1)) / pieces];
+      const old = age - Math.max(0, (a + b) / 2);
+      const fade = Math.max(0, 1 - old / (trail * 1.15)) ** 1.5;
+      return { from: place(s, b), to: place(s, a), width: FULL * k * (i ? 0.0032 : 0.0046), alpha: a <= 0 ? 0 : end * twinkle * (i ? 0.5 * fade : 0.95 * head), color: i ? mix(color, pattern === "willow" ? "#C46A1E" : "#E08A3A", (0.55 * i) / pieces) : mix("#FFF6E2", color, Math.min(1, 0.3 + age * 1.6)) };
+    });
+  });
+  const smoke = burstSmoke([0, 0, 0], FULL, age, seed).map((p): Puff => ({ at: [p.at[0] * k, p.at[1] * k, p.at[2] * k], size: p.size * k, turn: p.turn, alpha: p.alpha * end * 0.6, color: "#8B8790", art: p.kind }));
+  // The light comes up gently: hard flashes can harm viewers with photosensitive epilepsy.
+  return <><Puffs soft={0.5} puffs={smoke} /><Streaks streaks={streaks} /><pointLight intensity={26 * burstLight(pattern, age, false) * end} distance={34} color={colors[0]!} /></>;
+};
+
 const EFFECT: Record<string, React.FC<Shot>> = {
+  "firework-burst": FireworkBurst,
   explosion: ({ spec, t, long, seed }) => {
     const end = 1 - step(long * 0.6, long, t);
     const cool = Math.exp(-t * 2.6);
