@@ -29,6 +29,7 @@ import { ShoesPair3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
 import { GrainPatch3D } from "./Grain3D";
 import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
+import { RealisticBoatProp, RealisticShip, type RealisticShipKind } from "./realistic/Ships";
 import { Watercraft3D } from "./Watercraft3D";
 
 const INK = "#1D1D1F";
@@ -249,14 +250,18 @@ const ModelScreenOverlay: React.FC<{ scene: THREE.Object3D; imageFile: string }>
 };
 
 type GlbModelProps = { modelId: string; targetHeightM?: number; screenImage?: string };
-/** Simple library models with a realistic version: what it is, and its size beside the model's. The models' noses point to +z. */
-const REBUILT: Record<string, { kind: RealisticVehicleKind; scale: number }> = { "sedan-car": { kind: "car", scale: 0.9 }, bus: { kind: "bus", scale: 1.9 } };
+/** Simple library models with a realistic version: what it is, its size beside the model's, and the turn from +x to the way the model points. */
+const REBUILT: Record<string, { kind?: RealisticVehicleKind; ship?: RealisticShipKind; scale: number; turn: number }> = {
+  "sedan-car": { kind: "car", scale: 0.9, turn: -Math.PI / 2 }, bus: { kind: "bus", scale: 1.9, turn: -Math.PI / 2 },
+  "wooden-boat": { ship: "skiff", scale: 1, turn: -Math.PI / 2 }, "sail-ship": { ship: "galleon", scale: 0.52, turn: -Math.PI / 2 }, "galleon-ship": { ship: "galleon", scale: 0.6, turn: Math.PI },
+  "cruise-ship": { ship: "liner", scale: 0.75, turn: -Math.PI / 2 }, "container-ship": { ship: "container-ship", scale: 0.65, turn: -Math.PI / 2 }, battleship: { ship: "warship", scale: 0.6, turn: 0 }, yacht: { ship: "yacht", scale: 1, turn: 0 },
+};
 
 /** A library model. In the realistic look, a simple one with a realistic version is drawn as that. */
 export const GlbModelProp: React.FC<GlbModelProps> = props => {
   const rebuilt = REBUILT[props.modelId];
   return useRenderStyle().look === "realistic" && rebuilt ? (
-    <group rotation={[0, -Math.PI / 2, 0]} scale={rebuilt.scale}><RealisticVehicle kind={rebuilt.kind} /></group>
+    <group rotation={[0, rebuilt.turn, 0]} scale={rebuilt.scale}>{rebuilt.ship ? <RealisticShip kind={rebuilt.ship} /> : <RealisticVehicle kind={rebuilt.kind ?? "car"} />}</group>
   ) : <LoadedModel {...props} />;
 };
 
@@ -588,7 +593,8 @@ const SingleProp: React.FC<{
         )}
 
         {/* Lofted 3D watercraft props (wooden-skiff, ship, warship use local Poly Pizza GLBs; fishing-boat uses procedural Watercraft3D) */}
-        {isBoat && (
+        {isBoat && realistic && <RealisticBoatProp prop={prop} historic={isHistoricEra} bottom={prop.y ?? -0.52} />}
+        {isBoat && !realistic && (
           prop.type === "wooden-skiff" ? (
             <group rotation={[0, Math.PI / 2, 0]}>
               <GlbModelProp modelId="wooden-boat" targetHeightM={0.82} />

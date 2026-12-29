@@ -22,6 +22,8 @@ export type RenderStyleConfig = {
   dark?: boolean;
   /** Under the open sky, where a train stands on its track. */
   outdoors?: boolean;
+  /** Height of the water, where there is any. */
+  waterY?: number;
   /** Dynamic scene context propagated by Scene3D so nested surfaces auto-resolve era/weather finishes. */
   sceneEra?: Scene3dSpec["era"];
   weatherKind?: Scene3dSpec["weather"];

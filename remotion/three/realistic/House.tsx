@@ -7,6 +7,10 @@ import * as THREE from "three";
 import { buildHouse, type House, type HouseOptions, type HousePattern } from "../../lib/realisticHouse";
 import { NOISE, NOISE_3D, SAFE, STEADY, WOOD } from "./glsl";
 
+/** A ship's side in long planks `tall` metres high: tarred seams, never thinner than a pixel, and weed up to `wet` metres. */
+const planked = (tall: number, wet: number) => `float row = floor(s.y / ${tall.toFixed(3)}), fy = fract(s.y / ${tall.toFixed(3)}), along = s.x / 3.1 + h1(vec2(row, 8.0)), piece = floor(along); Wood w = woodAt(s, h1(vec2(row, piece)) + uSeed); float n = near(0.05), wide = max(0.012, px), seam = smoothstep(wide * 1.7, 0.0, min(fy, 1.0 - fy) * ${tall.toFixed(3)}) * min(1.0, 0.012 / wide), end = smoothstep(wide * 1.7, 0.0, min(fract(along), 1.0 - fract(along)) * 3.1) * min(1.0, 0.012 / wide), old = f3(P * 0.8), wet = smoothstep(${wet.toFixed(2)}, ${(wet * 0.42).toFixed(2)}, P.y + ${(wet * 0.3).toFixed(2)} * vn(vec2(s.x * 2.3, 4.0)));
+    tint = vec3((0.8 + 0.32 * h1(vec2(row, piece + 3.0))) * mix(1.0, mix(0.82, 1.12, w.grain) * w.dark, near(0.012)) * (0.7 + 0.55 * old) * (1.0 - 0.6 * max(seam, end) * n)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.17, 0.19, 0.13)), 0.8 * wet); bump = -0.012 * max(seam, end) * near(0.012); rough = 0.85 - 0.4 * wet;`;
+
 /** Given `s` metres along and up the face, `P` metres on the house, `near(x)` 1 while a detail x metres wide shows. */
 const PATTERN: Record<HousePattern, string> = {
   sawali: `vec2 q = s / 0.028, c = floor(q), f = fract(q); float over = step(mod(c.x + c.y * 2.0, 4.0), 1.5), id = over > 0.5 ? h1(vec2(floor(c.y), floor((c.x + 1.0) / 4.0))) : h1(vec2(floor(c.x), floor(c.y / 4.0) + 50.0)); float across = over > 0.5 ? f.y : f.x, edge = smoothstep(0.0, 0.2, min(across, 1.0 - across)), fine = vn(over > 0.5 ? s * vec2(40.0, 900.0) : s * vec2(900.0, 40.0));
@@ -71,6 +75,19 @@ const PATTERN: Record<HousePattern, string> = {
   cabin: `glow = vec3(1.0, 0.82, 0.55) * 0.75 * smoothstep(0.4, 1.0, uLit); rough = 0.12;`,
   // Broken stone round the sleepers, rusty along the rails.
   ballast: `vec4 a = stones(P.xz * 15.0, 0.95), b2 = stones(P.xz * 21.0 + 7.3, 0.9); float n = near(0.05), pick = mix(b2.w, a.w, a.z), cover = max(a.z, b2.z * 0.8); float rust = smoothstep(0.2, 0.0, abs(abs(P.z) - 0.43)); tint = vec3(mix(0.85, mix(0.35, 0.72 + 0.6 * pick, cover), n)); tint = mix(tint, tint * vec3(1.05, 0.82, 0.64), 0.55 * rust); bump = cover * 0.02 * n; rough = 0.95;`,
+  hullwood: planked(0.2, 0.55),
+  boatwood: planked(0.11, 0.16),
+  // Welded plates, with rust run down from the seams and along the waterline.
+  hullsteel: `vec2 q = s / vec2(1.3, 0.55), f = fract(q); float n = near(0.03), w = max(0.008, px * 0.9), seam = max(smoothstep(w * 1.6, 0.0, min(f.x, 1.0 - f.x) * 1.3), smoothstep(w * 1.6, 0.0, min(f.y, 1.0 - f.y) * 0.55)) * min(1.0, 0.012 / w), run = smoothstep(0.7, 0.95, vn(vec2(s.x * 7.0, s.y * 0.35 + 2.0))) * smoothstep(0.35, 0.8, fbm3(vec2(s.x * 0.9, s.y * 0.6))), dent = f3(P * 1.3);
+    tint = vec3((0.9 + 0.18 * dent) * (1.0 - 0.16 * seam * n)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.42, 0.25, 0.15)), 0.42 * run); bump = 0.004 * seam * near(0.012) + 0.006 * dent; rough = 0.42 + 0.3 * run;`,
+  // Sailcloth in sewn strips, stained and creased.
+  canvas: `float strip = fract(s.x / 0.58), seam = smoothstep(0.03, 0.01, min(strip, 1.0 - strip)) * near(0.03), stain = fbm(s * 0.7), crease = fbm(vec2(s.x * 1.7 + s.y * 0.5, s.y * 0.6 + 7.0)); tint = vec3((0.8 + 0.3 * stain) * (0.9 + 0.2 * crease) * (1.0 - 0.16 * seam)); tint = mix(tint, tint * vec3(1.02, 0.95, 0.82), 0.6 * stain); bump = 0.05 * crease + 0.004 * seam; glow = diffuseColor.rgb * 0.05; rough = 0.95;`,
+  // A liner's side: rows of balconies with glass doors behind them, some lit at night.
+  decks: `vec2 c = vec2(0.34, 0.36), q = s / c, id = floor(q), f = fract(q); float n = near(0.12), door = step(0.1, f.x) * step(f.x, 0.9) * step(0.34, f.y) * step(f.y, 0.84), low = step(0.1, f.x) * step(f.x, 0.9) * step(0.08, f.y) * step(f.y, 0.34), r = h1(id + 5.0);
+    float dark = mix(0.44, 0.82 * door + 0.38 * low, n); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.16, 0.22, 0.27)) * (0.6 + 0.8 * r), dark); glow = vec3(1.0, 0.6, 0.24) * smoothstep(0.4, 1.0, uLit) * mix(0.09, 0.3 * door * step(0.42, r), n); rough = mix(0.5, 0.15, door);`,
+  // Broken water along a hull: `s.y` runs from the side, 0, outwards, 1.
+  foam: `float f = fbm(s * vec2(1.6, 2.6)), g = vn(s * vec2(9.0, 13.0)); diffuseColor.a = smoothstep(0.42, 0.95, 0.62 * f + 0.4 * g + 0.75 * (1.0 - s.y) - 0.25) * smoothstep(1.0, 0.3, s.y) * 0.62; rough = 0.9;`,
+  container: `float rib = sin(s.x * 90.0), n = near(0.035), wear = f3(P * 1.9), run = smoothstep(0.68, 0.95, vn(vec2(s.x * 12.0, s.y * 1.5))); tint = vec3((1.0 + 0.17 * rib * n) * (0.78 + 0.4 * wear)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.38, 0.24, 0.16)), 0.35 * run); rough = 0.62;`,
   chrome: `tint = vec3(0.94 + 0.08 * f3(P * 5.0)); rough = 0.07 + 0.08 * f3(P * 4.0 + 7.0);`,
   wax: `float a = f3(P * 30.0); tint = vec3(0.92 + 0.12 * a); glow = vec3(0.9, 0.5, 0.18) * 0.3 * smoothstep(0.55, 0.72, P.y); rough = 0.42;`,
   crystal: `float cut = h1(floor(s * 90.0) + 3.0); tint = vec3(0.7 + 0.5 * cut); glow = vec3(1.0, 0.82, 0.56) * (0.05 + 0.35 * cut * cut); rough = 0.05;`,
@@ -81,16 +98,16 @@ const PATTERN: Record<HousePattern, string> = {
 const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85, chrome: 1, carpaint: 0.3 };
 const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry", "adobe", "plaster", "blocks"];
 /** Thin things seen from both sides. */
-const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine", "rubber"];
+const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine", "rubber", "canvas"];
 
 function material(pattern: HousePattern, color: string, eave: number, indoors = false): THREE.MeshStandardMaterial {
-  const glass = pattern === "glass" || pattern === "tint";
+  const glass = pattern === "glass" || pattern === "tint" || pattern === "foam";
   const lacquer = pattern === "carpaint" || pattern === "airframe";
   const m = new (lacquer ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
     color, metalness: METAL[pattern] ?? 0, envMapIntensity: glass || lacquer || pattern === "chrome" ? 1.5 : 0.6,
     ...(lacquer ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}),
     ...(THIN.includes(pattern) ? { side: THREE.DoubleSide } : {}),
-    ...(glass ? { transparent: true, opacity: pattern === "tint" ? 0.62 : 0.3, depthWrite: false } : {}),
+    ...(glass ? { transparent: true, opacity: pattern === "foam" ? 1 : pattern === "tint" ? 0.62 : 0.3, depthWrite: false } : {}),
   });
   const own = { uLit: { value: 0 }, uEave: { value: eave }, uSeed: { value: 0 }, uIn: { value: indoors ? 1 : 0 }, uBounce: { value: new THREE.Color(0, 0, 0) } };
   m.userData = own;
@@ -137,7 +154,7 @@ export const BuiltParts: React.FC<{ built: House; lit?: number; seed?: number; c
   return (
     <group userData={{ ink: false }}>
       {house.parts.map((p, i) => (
-        <mesh key={i} geometry={p.geo} material={materials[i]!} castShadow={cast && p.pattern !== "glass" && p.pattern !== "tint" && p.pattern !== "room"} receiveShadow userData={{ ink: false }} renderOrder={p.pattern === "glass" || p.pattern === "tint" ? 1 : 0} />
+        <mesh key={i} geometry={p.geo} material={materials[i]!} castShadow={cast && p.pattern !== "glass" && p.pattern !== "tint" && p.pattern !== "foam" && p.pattern !== "room"} receiveShadow userData={{ ink: false }} renderOrder={p.pattern === "glass" || p.pattern === "tint" ? 1 : 0} />
       ))}
     </group>
   );

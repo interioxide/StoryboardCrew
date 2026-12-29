@@ -341,6 +341,8 @@ A `tv`, `clock`, `electric-fan` and `chandelier` are built in full too. A chande
 
 The `car`, `bus`, `jeepney`, `airplane`, `fighter-jet`, `helicopter` and `train` props, the `car` and `motorcycle` dressing, and the `sedan-car` and `bus` models are built in full, with seats behind real glass. `color` sets the paint, and their lamps are on when `lighting` is `night`, `noir` or `storm`. A `train` standing on the ground outdoors (no `y`) gets a straight track under it, about 55 units each way along its length at `scale` 1, so turn it with `rotY` to point the track and keep people and buildings off that line. A ridden motorcycle made from `setPieces` parts keeps the parts the script gives it.
 
+Boats are built in full too: `wooden-skiff`, `fishing-boat`, `ship` (a galleon in `ancient` to `early-modern` eras, a cruise ship otherwise), `warship` (a larger galleon with more guns, or a modern grey ship), `turtle-ship`, `panokseon` and `atakebune`, and the `wooden-boat`, `sail-ship`, `galleon-ship`, `cruise-ship`, `container-ship`, `battleship` and `yacht` models. Decks, `boarding` and sizes stay as in the vehicle table, so people stand on them as before. A `ship` or `warship` is larger than the old simple model at the same `scale`: a `ship` is 16 to 20 units long. Part of the hull is under the water at the usual height (no `y`), with foam along the side of the boat props. `color` paints the hull; cabin windows are lit at night.
+
 What the science worlds do on their own:
 
 - **Space:** stars are steady and planets, suns and black holes never bob. `planetStyle: "earth"` uses real coastlines and starts on Africa and Europe; the Moon shows its near side.

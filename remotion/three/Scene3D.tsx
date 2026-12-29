@@ -31,7 +31,7 @@ import { RealisticEverything } from "./realistic/RealisticEverything";
 import { ModelScene } from "./engineering/ModelScene";
 import { blendDof, dofParams, type DofParams } from "../lib/postfx";
 import { slowmoFrame } from "../lib/slowmo";
-import { worldZonesFor } from "../lib/worldPlacement";
+import { waterLevel, worldZonesFor } from "../lib/worldPlacement";
 import { Crowd3D } from "./Crowd3D";
 import { Dressing } from "./dressing";
 import { blendLightMood, lightingWaveProgress, moodFor } from "../lib/lighting";
@@ -385,6 +385,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
             weatherKind: scene3d.weather,
             enclosureType: scene3d.enclosure?.type,
             outdoors,
+            ...(waterLevel(scene3d) === undefined ? {} : { waterY: waterLevel(scene3d)! }),
             dark: ["night", "noir", "storm"].includes(scene3d.lighting ?? "day"),
           }}
         >

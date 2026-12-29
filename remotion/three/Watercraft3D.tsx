@@ -149,7 +149,7 @@ function getHullContourRailGeo(
 }
 
 /** Optional boarding gangplank (planked sloped ramp with cleats & rope handrails) or hull-hugging rope ladder. */
-const VesselBoardingFitting: React.FC<{
+export const VesselBoardingFitting: React.FC<{
   mode: "gangplank" | "ladder";
   side: "starboard" | "port";
   style: HullStyle;
@@ -158,7 +158,9 @@ const VesselBoardingFitting: React.FC<{
   beam: number;
   deckY: number;
   xPos?: number;
-}> = ({ mode, side, style, length, height, beam, deckY, xPos = 0.1 }) => {
+  /** Where the side lies at a height, for a hull of another shape. */
+  edgeAt?: (y: number) => number;
+}> = ({ mode, side, style, length, height, beam, deckY, xPos = 0.1, edgeAt }) => {
   const sideSign: 1 | -1 = side === "port" ? -1 : 1;
   const hullEdgeZ = sampleHullBeam(style, length, beam, xPos, 0.85);
 
@@ -226,7 +228,7 @@ const VesselBoardingFitting: React.FC<{
         const t = i / (rungs - 1);
         const y = topY - (topY - bottomY) * t;
         const sSample = Math.max(0.12, Math.min(0.95, y / Math.max(0.2, height)));
-        const z = sideSign * (sampleHullBeam(style, length, beam, xPos, sSample) + 0.06);
+        const z = sideSign * ((edgeAt ? edgeAt(y) : sampleHullBeam(style, length, beam, xPos, sSample)) + 0.06);
         return (
           <group key={`rung-${i}`} position={[0, y, z]}>
             <HullBox size={[0.52, 0.04, 0.06]} color="#9C7144" kind="wood" castShadow={false} />

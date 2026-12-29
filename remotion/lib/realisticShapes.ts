@@ -123,7 +123,7 @@ export function curtain(b: Builder, m: Mat, x0: number, wide: number, top: numbe
 }
 
 /** A round bar along `path`. `radius` takes the turn round it (0 to 1) and the way along (0 to 1). */
-export function tube(b: Builder, m: Mat, path: readonly THREE.Vector3[], radius: number | ((round: number, along: number) => number), o: { cols?: number; wide?: number; tone?: number } = {}): void {
+export function tube(b: Builder, m: Mat, path: readonly THREE.Vector3[], radius: number | ((round: number, along: number) => number), o: { cols?: number; wide?: number; tone?: number; /** Lay the pattern along the bar, for the grain of a mast. */ grain?: boolean } = {}): void {
   const [cols, rows] = [o.cols ?? 8, path.length - 1];
   const way = path.map((_, j) => path[Math.min(rows, j + 1)]!.clone().sub(path[Math.max(0, j - 1)]!).normalize());
   // The frame is carried along the bar, so nothing twists.
@@ -140,7 +140,7 @@ export function tube(b: Builder, m: Mat, path: readonly THREE.Vector3[], radius:
   sheet(b, m, cols, rows, (i, j) => {
     const [t, k] = [(i / cols) * Math.PI * 2, r(i / cols, j / rows)];
     return path[j]!.clone().addScaledVector(frame[j]![0], Math.cos(t) * k).addScaledVector(frame[j]![1], Math.sin(t) * k);
-  }, (i, j) => [(i / cols) * wide, long[j]!], o.tone ?? 0.94 + 0.12 * b.rand());
+  }, (i, j) => (o.grain ? [long[j]!, (i / cols) * wide] : [(i / cols) * wide, long[j]!]), o.tone ?? 0.94 + 0.12 * b.rand());
 }
 /** A smooth line through points, for `tube`. */
 export const bend = (points: readonly V[], n: number): THREE.Vector3[] => new THREE.CatmullRomCurve3(points.map(v), false, "centripetal").getPoints(n);

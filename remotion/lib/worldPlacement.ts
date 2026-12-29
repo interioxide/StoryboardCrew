@@ -22,6 +22,12 @@ export const WATER_LAYOUT_METRICS = {
   horizon: { shoreZ: -8.05, waterY: -0.12, waterMaxZ: -8.05 },
 } as const;
 
+/** Height of a scene's water, or none. */
+export const waterLevel = (scene3d: Pick<Scene3dSpec, "water">): number | undefined => {
+  const layout = scene3d.water?.layout ?? "none";
+  return layout === "none" ? undefined : WATER_LAYOUT_METRICS[layout].waterY;
+};
+
 /** Inner wall faces of the standard room enclosure in `Environments.tsx`. */
 export const ROOM_WALL_BOUNDS = {
   backZ: -8.25,

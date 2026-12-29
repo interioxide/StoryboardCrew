@@ -270,6 +270,15 @@ export function sampleHullBeam(style: HullStyle, length: number, beam: number, x
   return Math.max(0, (beam * 0.5) * preset.beamAt(u) * zMult);
 }
 
+/** A point on the hull's right side: `u` from stern to bow, `s` from keel to gunwale, both 0 to 1. The same shape as `buildBoatHullGeometry`, at any fineness. */
+export function hullPoint(style: HullStyle, length: number, height: number, beam: number, u: number, s: number): [number, number, number] {
+  const preset = HULL_PRESETS[style] ?? HULL_PRESETS.skiff;
+  const [across, up] = preset.sectionAt(u, s);
+  const keel = preset.keelAt(u) * height;
+  const sheer = Math.max(keel + height * 0.08, preset.sheerAt(u) * height);
+  return [(u - 0.5) * length, keel + (sheer - keel) * up, Math.max(0, beam * 0.5 * preset.beamAt(u) * across)];
+}
+
 /** Samples the gunwale sheer height `y` (from keel `y = 0`) at longitudinal coordinate `x ∈ [-length/2, +length/2]`. */
 export function sampleHullSheer(style: HullStyle, length: number, height: number, x: number): number {
   const preset = HULL_PRESETS[style] ?? HULL_PRESETS.skiff;
