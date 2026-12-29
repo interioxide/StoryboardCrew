@@ -89,7 +89,7 @@ function useFace(p: VolcanoPlan, cut: number) {
 }
 
 /** Trees along the camera's way, for shots that come low over the plain. */
-const Trees: React.FC<{ p: VolcanoPlan; u: VolcanoUniforms; shots: VolcanoShot[]; lens: Lens; open: boolean }> = ({ p, u, shots, lens, open }) => {
+const Trees: React.FC<{ p: VolcanoPlan; u: VolcanoUniforms; shots: VolcanoShot[]; lens: Lens; open: boolean; growing: boolean }> = ({ p, u, shots, lens, open, growing }) => {
   const low = shots.some(s => s.look === "mountain" || s.look === "column");
   const stands = useMemo(() => {
     if (!low) return [];
@@ -106,7 +106,7 @@ const Trees: React.FC<{ p: VolcanoPlan; u: VolcanoUniforms; shots: VolcanoShot[]
       const [x, z] = [ex - (ex / l) * off + (ez / l) * side, ez - (ez / l) * off - (ex / l) * side];
       const pick = scatter(i, 3);
       return { i, x, z, y: drawnAt(p, x, z), kind: pick < 0.52 ? kinds[0]! : pick < 0.86 ? kinds[1]! : kinds[2]!, tall: (13 + scatter(i, 4) ** 1.6 * 15) };
-    }).filter(t => lumps(t.x, t.z, 420, 6) > 0.27 + 0.14 * scatter(t.i, 5) && t.y < p.height * 0.3 && !(open && t.z > -20));
+    }).filter(t => lumps(t.x, t.z, 420, 6) > 0.27 + 0.14 * scatter(t.i, 5) && t.y < p.height * 0.3 && !(open && t.z > -20) && (!growing || Math.hypot(t.x, t.z) > p.radius));
     return kinds.map(kind => {
       const own = spots.filter(t => t.kind === kind).sort((a, b) => a.z - b.z);
       const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), plantMaterial(u, kind), Math.max(1, own.length));
@@ -120,7 +120,7 @@ const Trees: React.FC<{ p: VolcanoPlan; u: VolcanoUniforms; shots: VolcanoShot[]
       mesh.frustumCulled = false;
       return mesh;
     });
-  }, [p, u, low, JSON.stringify([shots, lens]), open]);
+  }, [p, u, low, JSON.stringify([shots, lens]), open, growing]);
   return <>{stands.map((mesh, k) => <primitive key={k} object={mesh} />)}</>;
 };
 
@@ -230,7 +230,7 @@ export const VolcanoView: React.FC<{
       <mesh geometry={dome} material={skins.sky} renderOrder={-10} frustumCulled={false} />
       <mesh geometry={land} material={skins.land} frustumCulled={false} />
       {open > 0 && <mesh geometry={face} material={skins.face} frustumCulled={false} />}
-      <Trees p={p} u={u} shots={shots} lens={lens} open={open > 0} />
+      <Trees p={p} u={u} shots={shots} lens={lens} open={open > 0} growing={since("grow") !== -1} />
       {(shown("gas", 0.1) > 0 || shown("trap", 0.1) > 0) && <Bubbles p={p} u={u} tSec={tSec} trapped={shown("trap", 0.1) > 0} plug={plug} />}
       {steam > 0 && <Cloud u={u} list={puffs({ ...p, floor: full ? lake : p.floor * grown }, steamPlume(p), steam)} eye={eye} tones={{ light: "#EDEBE6", dark: "#AEB4BA", fire: 0, soft: 0.6 }} />}
       {erupting > 0 && <Cloud u={u} list={puffs(p, ashPlume(p), erupting)} eye={eye} tones={{ light: "#B4A99C", dark: "#2E2A28", fire: 0.8, soft: 0 }} />}
