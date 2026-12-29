@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
-import { CHANNEL_ID_RE, type VideoFormat } from "../script/scriptJson.js";
+import { CHANNEL_ID_RE, LOOKS, type VideoFormat, type VideoLook } from "../script/scriptJson.js";
 import { type ChannelConfig, VOICE_ENGINES, type Voice, loadChannel } from "./channel.js";
 import { ConfigError } from "./errors.js";
 import { readJsonWith } from "./readJson.js";
@@ -86,6 +86,19 @@ export function readBriefFormat(briefMd: string | undefined): VideoFormat | unde
 export function briefFormat(videoDir: string): VideoFormat | undefined {
   const p = join(videoDir, "brief.md");
   return existsSync(p) ? readBriefFormat(readFileSync(p, "utf8")) : undefined;
+}
+
+/** The brief.md `Look:` line, absent → undefined (a video made before looks were recorded). */
+export function readBriefLook(briefMd: string | undefined): VideoLook | undefined {
+  const raw = briefMd?.match(/^[*_]*Look\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (raw === undefined) return undefined;
+  if ((LOOKS as readonly string[]).includes(raw)) return raw as VideoLook;
+  throw new ConfigError(`brief.md: Look: "${raw}" is not a look (use "Look: realistic" or "Look: illustrated")`);
+}
+
+export function briefLook(videoDir: string): VideoLook | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefLook(readFileSync(p, "utf8")) : undefined;
 }
 
 /** A video's channel: script.json `channel` → brief.md `Channel:` → its videos/<channel>/ folder → default. A named but missing channel throws. */

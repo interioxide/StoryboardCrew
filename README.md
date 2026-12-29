@@ -42,7 +42,7 @@ Every stage writes a file in `videos/<channel>/<slug>/`, so you can read or edit
 
 | File | Written by | What's in it |
 |---|---|---|
-| `brief.md` | `npm run new-video` + `/make-video` | topic, date, `Channel:`, and optionally `Mode: fiction`, `Voice:`, `Format: 16:9`, `Duration: <N>s`, `Structure:`, `Style:`, `Names:`, `SourceCredit: show`, `Overlays:`, `Ending:` (see [Brief options](#brief-options)) |
+| `brief.md` | `npm run new-video` + `/make-video` | topic, date, `Channel:`, and optionally `Mode: fiction`, `Voice:`, `Format: 16:9`, `Look:`, `Duration: <N>s`, `Structure:`, `Style:`, `Names:`, `SourceCredit: show`, `Overlays:`, `Ending:` (see [Brief options](#brief-options)) |
 | `research.md` *(or `story.md`)* | researcher *(or scriptwriter in `--fiction` mode)* | angle candidates + sourced facts + structured visual cues, or original story premise, characters, setting & plot arc (`story.md`) |
 | `script-outline.md` | scriptwriter | the one-sentence story, 3 scored hook drafts, the question → answer plan for each beat, what was left out, and a cold-read score per beat |
 | `script.md` | scriptwriter | hook, beats (with sources in documentary mode), outro, measured Checks, `Status: draft/approved` |
@@ -288,6 +288,7 @@ Engineering scenes also read `units` (`{ "imperial": true }` adds the imperial f
 | `Mode:` | `fiction` (original story, no web research or sources) | documentary |
 | `Voice:` | `<engine>:<id>[@<speed>]` | the channel's `voice` |
 | `Format:` | `16:9` | 9:16 |
+| `Look:` | `realistic` (natural ground, sky, water, smoke and materials; people stay illustrated) or `illustrated` | written by `new-video` from the channel's `render_flags.look`; a brief without it is illustrated |
 | `Duration:` | `<N>s`, 10–3600 | 60 s |
 | `Structure:` | `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story` | picked by the scriptwriter |
 | `Style:` | `narrative`, `documentary`, `suspense`, `explainer` | — |
@@ -580,7 +581,7 @@ The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--duration <seconds>] [--structure <name>]` | Creates `videos/<channel>/<slug>/brief.md` (default documentary, default channel, and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--fiction` sets `Mode: fiction` (skips web research/sources); `--duration` (10–3600 s) sets a target length other than the 60 s default; `--structure` is one of `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story`. |
+| `npm run new-video -- "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--look illustrated\|realistic] [--duration <seconds>] [--structure <name>]` | Creates `videos/<channel>/<slug>/brief.md` (default documentary, default channel, and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--fiction` sets `Mode: fiction` (skips web research/sources); `--duration` (10–3600 s) sets a target length other than the 60 s default; `--structure` is one of `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story`. |
 | `npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>] "<hook text>"` | Speaks the text with that channel's (or voice's) voice and prints its length in seconds. Durations are cached in `.cache/measure.json`, so re-measuring unchanged text is free |
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |

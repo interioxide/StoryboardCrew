@@ -258,6 +258,12 @@ For machines and structures other than the engine. Read `docs/MODEL_CATALOG.md` 
   - Never use the same `move` in two scenes running. Keep `azimuth` within about ±10, since the move adds its own swing.
   - Set `zoom.part` to what the line names, and check a still early in each `dive`, `plunge` and `reveal`: the named part must be in view when its word is spoken.
 
+## Realistic look (`Look: realistic` in `brief.md`)
+- Copy it to `script.json` as `"look": "realistic"`; validation fails when they differ. The words you use in `scene3d` stay the same.
+- A subject whose catalogue entry has a full realistic view is always shown with that block (`section`, `works`, `volcano`, `fireworks`). Fix every "has a full realistic view" warning.
+- Give each part its real `material` and a natural colour, and build set pieces from several rounded parts at true size: a plain box shows up more beside real surfaces. Use `props` and library shapes before primitives.
+- Leave `camera` out of model scenes unless the line needs a certain move; the chosen one is listed by `npm run validate`.
+
 ## Output: write `videos/<channel>/<slug>/script.json`
 
 **Write it once, compactly.** Use no indentation beyond one space per level and no spaces after `:` or `,`, and keep any object or array that fits in about 160 characters on one line. (The example below is spread out only so you can read it.) Use `Write` only to create the file.
@@ -270,6 +276,7 @@ For machines and structures other than the engine. Read `docs/MODEL_CATALOG.md` 
   "slug": "<slug>",
   "topic": "<topic from script.md>",
   "format": "short-9x16",
+  "look": "<brief.md Look:>",
   "presentation": "cinematic",
   "channel": "<id>",
   "voice": "<channel.json voice.id>",

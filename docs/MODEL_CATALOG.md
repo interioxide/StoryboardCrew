@@ -947,6 +947,7 @@ A connection places its `to` point on its `from` point.
 ### aerial-shell
 An aerial firework shell in its mortar; show it at a realistic night launch site, whole, cut open or bursting, with the `fireworks` view.
 
+- Full realistic view: yes, with `fireworks`
 - Parts: `tube` (mortar-tube), `casing` (shell-casing), `lift` (lift-charge), `fuse` (delay-fuse), `charge` (burst-charge), `stars` (shell-stars)
 - Optional: none
 - Sheet values: `shell`, `bore`, `tube`
@@ -955,6 +956,7 @@ An aerial firework shell in its mortar; show it at a realistic night launch site
 ### arch-dam
 A thin arch dam curved toward its reservoir, carrying the push into the valley walls.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `rock` (foundation), `dam` (arch-dam), `wallFar` (block), `reservoir` (arch-water)
 - Optional: none
 - Sheet values: `rockLength`, `rockDepth`, `damWidth`, `span`, `rise`, `base`, `sill`, `abutment`, `poolLength`, `waterDepth`, `poolAt`
@@ -963,6 +965,7 @@ A thin arch dam curved toward its reservoir, carrying the push into the valley w
 ### battery-cell
 One lithium-ion cell opened flat, lighting a lamp: ions cross inside, electrons go round outside. States `discharge`, `half`, `charge`, `fail`.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `cell` (cell), `copper` (layer), `anode` (layer), `separator` (layer), `cathode` (layer), `aluminium` (layer), `lamp` (lamp), `out` (wire), `back` (wire)
 - Optional: none
 - Sheet values: `width`, `height`, `cellVoltage`, `lamp`, `lampPower`, `wire`, `level`, `above`
@@ -971,6 +974,7 @@ One lithium-ion cell opened flat, lighting a lamp: ions cross inside, electrons 
 ### battery-charging
 The same cell on a charger: ions and electrons run the other way. States `charge`, `full`.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `cell` (cell), `copper` (layer), `anode` (layer), `separator` (layer), `cathode` (layer), `aluminium` (layer), `charger` (appliance), `out` (wire), `back` (wire)
 - Optional: none
 - Sheet values: `width`, `height`, `cellVoltage`, `lamp`, `lampPower`, `wire`, `level`, `above`
@@ -979,6 +983,7 @@ The same cell on a charger: ions and electrons run the other way. States `charge
 ### battery-pack
 A pack of cells in series and parallel, 96 by 2 in the example; the sheet computes its voltage and capacity.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `pack` (pack)
 - Optional: none
 - Sheet values: `cellDiameter`, `cellHeight`, `series`, `parallel`
@@ -987,6 +992,7 @@ A pack of cells in series and parallel, 96 by 2 in the example; the sheet comput
 ### caldera
 A volcano whose top has collapsed into a wide basin.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `ground` (volcano-ground), `layer1` (volcano-layer), `layer2` (volcano-layer), `layer3` (volcano-layer), `layer4` (volcano-layer), `layer5` (volcano-layer), `chamber` (magma-chamber), `conduit` (conduit), `skin` (volcano-skin)
 - Optional: `skin`
 - Sheet values: `groundDepth`, `groundRadius`, `radius`, `crater`, `conduit`, `zero`, `top1`, `top2`, `top3`, `top4`, `top5`, `chamberWidth`, `chamberHeight`, `depth`, `pipe`, `pipeFrom`, `pipeTo`, `height`
@@ -995,6 +1001,7 @@ A volcano whose top has collapsed into a wide basin.
 ### cinder-cone
 A small straight-sided cone of loose cinders.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `ground` (volcano-ground), `layer1` (volcano-layer), `layer2` (volcano-layer), `layer3` (volcano-layer), `layer4` (volcano-layer), `layer5` (volcano-layer), `chamber` (magma-chamber), `conduit` (conduit), `skin` (volcano-skin)
 - Optional: `skin`
 - Sheet values: `groundDepth`, `groundRadius`, `radius`, `crater`, `conduit`, `zero`, `top1`, `top2`, `top3`, `top4`, `top5`, `chamberWidth`, `chamberHeight`, `depth`, `pipe`, `pipeFrom`, `pipeTo`, `height`
@@ -1003,6 +1010,7 @@ A small straight-sided cone of loose cinders.
 ### coast-tsunami
 A sea from deep ocean to a beach, for a tsunami that starts at the seafloor and grows toward shore.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `seabed` (seabed)
 - Optional: none
 - Sheet values: `width`, `left`, `right`, `deep`, `shelf`, `slopeAt`, `shelfAt`, `shoreAt`, `land`, `tall`
@@ -1011,6 +1019,7 @@ A sea from deep ocean to a beach, for a tsunami that starts at the seafloor and 
 ### cylindrical-cell
 A cylindrical cell and its wound layers; state `open` lifts the can off.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `can` (casing), `copper` (roll), `anode` (roll), `separator` (roll), `cathode` (roll), `aluminium` (roll), `wrap` (roll)
 - Optional: none
 - Sheet values: `canWidth`, `canHeight`, `level`
@@ -1019,6 +1028,7 @@ A cylindrical cell and its wound layers; state `open` lifts the can off.
 ### desktop-computer
 A desktop PC with no brand marks. Teardown with `explode`; states `loading` (drive to memory) and `running` (memory to processor) move data.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `case` (computer-case), `board` (motherboard), `screws` (standoffs), `processor` (processor), `cooler` (cooler), `memory` (memory), `memory2` (memory), `drive` (drive), `graphics` (graphics-card), `psu` (power-supply), `load` (datapath), `fetch` (datapath)
 - Optional: `graphics`, `psu`, `screws`, `load`, `fetch`, `memory2`
 - Sheet values: `caseWidth`, `caseHeight`, `chip`, `coolerWidth`, `coolerHeight`, `cardLength`, `cardHeight`, `driveRate`, `memoryRate`
@@ -1027,6 +1037,7 @@ A desktop PC with no brand marks. Teardown with `explode`; states `loading` (dri
 ### disc-brake
 A front disc brake: pedal, booster, master cylinder, line, sliding caliper, pads and disc. States released, pressed, air (illustrative). Use with exaggerate of movement.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `knuckle` (housing), `disc` (brake-disc), `innerPad` (brake-pad), `outerPad` (brake-pad), `piston` (piston), `caliper` (caliper), `cylinder` (housing), `master` (piston), `booster` (housing), `rod` (shaft), `pedal` (block), `line` (pipe)
 - Optional: none
 - Sheet values: `discDiameter`, `discThickness`, `padThickness`, `padHeight`, `padWidth`, `caliperBore`, `pistonLength`, `padGap`, `caliperWall`, `caliperHeight`, `masterBore`, `cylinderLength`, `boosterDiameter`, `lineDiameter`, `wheelSpeed`
@@ -1035,6 +1046,7 @@ A front disc brake: pedal, booster, master cylinder, line, sliding caliper, pads
 ### embankment-dam
 An earth and rock dam with a clay core, holding a reservoir.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `rock` (foundation), `shell` (embankment-shell), `core` (embankment-core), `reservoir` (sloped-water)
 - Optional: none
 - Sheet values: `rockLength`, `rockDepth`, `damWidth`, `base`, `crest`, `sill`, `coreBase`, `coreCrest`, `poolLength`, `waterDepth`, `run`, `poolAt`
@@ -1043,6 +1055,7 @@ An earth and rock dam with a clay core, holding a reservoir.
 ### eruption-compare
 Two half balls holding the volume of two eruptions, to scale.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `small` (eruption-volume), `big` (eruption-volume)
 - Optional: none
 - Sheet values: `small`, `leftX`, `big`, `rightX`
@@ -1051,6 +1064,7 @@ Two half balls holding the volume of two eruptions, to scale.
 ### ev-motor
 An electric car motor: a slotted stator with three-phase windings round a rotor with V-shaped magnets, fed from a battery. State `brake` turns it into a generator.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `stator` (stator-core), `windingA` (winding), `windingB` (winding), `windingC` (winding), `shaft` (shaft), `core` (rotor-core), `north` (rotor-magnets), `south` (rotor-magnets), `field` (field-lines), `battery` (block), `cable` (pipe), `power` (stream)
 - Optional: `battery`, `cable`, `power`, `field`
 - Sheet values: `statorDiameter`, `rotorDiameter`, `stackLength`, `slots`, `poles`, `turnsPerCoil`, `drawnTurns`, `one`, `shownSpeed`
@@ -1059,6 +1073,7 @@ An electric car motor: a slotted stator with three-phase windings round a rotor 
 ### fault-normal
 A layered block broken by a normal fault.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `granite0-left` (stratum), `granite0-right` (stratum), `shale1-left` (stratum), `shale1-right` (stratum), `limestone2-left` (stratum), `limestone2-right` (stratum), `sandstone3-left` (stratum), `sandstone3-right` (stratum), `soil4-left` (stratum), `soil4-right` (stratum)
 - Optional: none
 - Sheet values: `t0`, `depth`, `b0`, `left`, `right`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t1`, `b1`, `t2`, `b2`, `t3`, `b3`, `t4`, `b4`
@@ -1067,6 +1082,7 @@ A layered block broken by a normal fault.
 ### fault-reverse
 A layered block broken by a reverse fault.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `granite0-left` (stratum), `granite0-right` (stratum), `shale1-left` (stratum), `shale1-right` (stratum), `limestone2-left` (stratum), `limestone2-right` (stratum), `sandstone3-left` (stratum), `sandstone3-right` (stratum), `soil4-left` (stratum), `soil4-right` (stratum)
 - Optional: none
 - Sheet values: `t0`, `depth`, `b0`, `left`, `right`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t1`, `b1`, `t2`, `b2`, `t3`, `b3`, `t4`, `b4`
@@ -1075,6 +1091,7 @@ A layered block broken by a reverse fault.
 ### fault-strike-slip
 A layered block broken by a strike-slip fault.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `granite0-left` (stratum), `granite0-right` (stratum), `shale1-left` (stratum), `shale1-right` (stratum), `limestone2-left` (stratum), `limestone2-right` (stratum), `sandstone3-left` (stratum), `sandstone3-right` (stratum), `soil4-left` (stratum), `soil4-right` (stratum)
 - Optional: none
 - Sheet values: `t0`, `depth`, `b0`, `left`, `right`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t1`, `b1`, `t2`, `b2`, `t3`, `b3`, `t4`, `b4`
@@ -1083,6 +1100,7 @@ A layered block broken by a strike-slip fault.
 ### generator
 A two-pole three-phase generator: magnets turned inside the stator windings, sending power out.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `stator` (stator-core), `windingA` (winding), `windingB` (winding), `windingC` (winding), `shaft` (shaft), `core` (rotor-core), `north` (rotor-magnets), `south` (rotor-magnets), `field` (field-lines), `battery` (block), `cable` (pipe), `power` (stream)
 - Optional: `battery`, `cable`, `power`, `field`
 - Sheet values: `statorDiameter`, `rotorDiameter`, `stackLength`, `slots`, `poles`, `turnsPerCoil`, `drawnTurns`, `one`, `fieldSpeed`
@@ -1091,6 +1109,7 @@ A two-pole three-phase generator: magnets turned inside the stator windings, sen
 ### gravity-dam
 A concrete gravity dam with its reservoir, spillway gate and powerhouse on rock.
 
+- Full realistic view: yes, with `section`
 - Parts: `rock` (foundation), `dam` (gravity-dam), `gate` (dam-gate), `powerhouse` (block), `reservoir` (water)
 - Optional: none
 - Sheet values: `rockLength`, `rockDepth`, `damWidth`, `base`, `crest`, `sill`, `gateThick`, `gateHeight`, `gateLength`, `powerSize`, `powerHeight`, `poolLength`, `waterDepth`, `gateX`, `poolAt`, `powerAt`
@@ -1099,6 +1118,7 @@ A concrete gravity dam with its reservoir, spillway gate and powerhouse on rock.
 ### home-circuit
 A breaker feeding a switched lamp and an earthed kettle; state `fault` trips it. The sheet needs a sourced `wiring` block for wire colours.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `panel` (supply), `breaker` (breaker), `lever` (blade), `switch` (switch), `rocker` (blade), `lamp` (lamp), `kettle` (appliance), `fault` (fault), `feed` (wire), `toSwitch` (wire), `toLamp` (wire), `lampReturn` (wire), `toKettle` (wire), `kettleReturn` (wire), `faultIn` (wire), `faultOut` (wire), `earth` (wire)
 - Optional: `fault`, `faultIn`, `faultOut`, `rocker`, `lever`
 - Sheet values: `panel`, `mainsVoltage`, `mainsFrequency`, `device`, `rating`, `instant`, `tripSeconds`, `load`, `lampPower`, `kettlePower`, `faultOhms`, `wire`, `o1`, `high`, `level`, `o2`, `o3`, `low`, `o4`
@@ -1107,6 +1127,7 @@ A breaker feeding a switched lamp and an earthed kettle; state `fault` trips it.
 ### house-block
 A concrete hollow-block house in layers: footing, floor, block wall, insulation, render, lining, roof, water pipes and a home circuit.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `floor` (slab), `footing` (foundation), `frame` (house-wall), `lining` (house-wall), `insulation` (house-wall), `cladding` (house-wall), `back` (block), `left` (block), `right` (block), `roof` (gable-roof), `mains` (joint), `elbow` (joint), `tap` (joint), `riser` (water-pipe), `branch` (water-pipe), `panel` (supply), `breaker` (breaker), `lever` (blade), `switch` (switch), `rocker` (blade), `lamp` (lamp), `kettle` (appliance), `fault` (fault), `feed` (wire), `toSwitch` (wire), `toLamp` (wire), `lampReturn` (wire), `toKettle` (wire), `kettleReturn` (wire), `faultIn` (wire), `faultOut` (wire), `earth` (wire)
 - Optional: none
 - Sheet values: `length`, `slab`, `depth`, `footing`, `height`, `core`, `doorWidth`, `doorHeight`, `windowWidth`, `windowHeight`, `sill`, `block`, `sheet`, `stud`, `backLength`, `eaves`, `roofSpan`, `rise`, `roofThick`, `node`, `pipeDiameter`, `pipeWall`, `panel`, `mainsVoltage`, `mainsFrequency`, `device`, `rating`, `instant`, `tripSeconds`, `load`, `lampPower`, `kettlePower`, `faultOhms`, `wire`, `stand`, `sideOut`, `roofUp`, `pipeX`, `pipeLow`, `pipeHigh`, `tapX`, `panelX`, `panelY`, `o1`, `high`, `level`, `o2`, `o3`, `low`, `o4`
@@ -1115,6 +1136,7 @@ A concrete hollow-block house in layers: footing, floor, block wall, insulation,
 ### house-timber
 A timber-frame house in layers: footing, floor, studs, insulation, sheathing, cladding, lining, roof, water pipes and a home circuit.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `floor` (slab), `footing` (foundation), `frame` (house-wall), `lining` (house-wall), `insulation` (house-wall), `sheathing` (house-wall), `cladding` (house-wall), `back` (block), `left` (block), `right` (block), `roof` (gable-roof), `mains` (joint), `elbow` (joint), `tap` (joint), `riser` (water-pipe), `branch` (water-pipe), `panel` (supply), `breaker` (breaker), `lever` (blade), `switch` (switch), `rocker` (blade), `lamp` (lamp), `kettle` (appliance), `fault` (fault), `feed` (wire), `toSwitch` (wire), `toLamp` (wire), `lampReturn` (wire), `toKettle` (wire), `kettleReturn` (wire), `faultIn` (wire), `faultOut` (wire), `earth` (wire)
 - Optional: none
 - Sheet values: `length`, `slab`, `depth`, `footing`, `height`, `core`, `doorWidth`, `doorHeight`, `windowWidth`, `windowHeight`, `sill`, `stud`, `sheet`, `backLength`, `eaves`, `roofSpan`, `rise`, `roofThick`, `node`, `pipeDiameter`, `pipeWall`, `panel`, `mainsVoltage`, `mainsFrequency`, `device`, `rating`, `instant`, `tripSeconds`, `load`, `lampPower`, `kettlePower`, `faultOhms`, `wire`, `stand`, `sideOut`, `roofUp`, `pipeX`, `pipeLow`, `pipeHigh`, `tapX`, `panelX`, `panelY`, `o1`, `high`, `level`, `o2`, `o3`, `low`, `o4`
@@ -1123,6 +1145,7 @@ A timber-frame house in layers: footing, floor, studs, insulation, sheathing, cl
 ### induction-motor
 A four-pole induction motor: three-phase stator round a squirrel cage. The drawn field turns faster than the rotor by the slip.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `stator` (stator-core), `windingA` (winding), `windingB` (winding), `windingC` (winding), `shaft` (shaft), `core` (rotor-core), `cage` (cage), `field` (field-lines)
 - Optional: `field`
 - Sheet values: `statorDiameter`, `rotorDiameter`, `stackLength`, `slots`, `poles`, `turnsPerCoil`, `drawnTurns`, `bars`, `rotorSpeed`, `fieldSpeed`
@@ -1131,6 +1154,7 @@ A four-pole induction motor: three-phase stator round a squirrel cage. The drawn
 ### jet-turbofan
 A two-shaft turbofan jet engine: fan, booster, high-pressure compressor, combustor, turbines and nozzle, with core and bypass air. Cut the casings to see in.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `casing` (housing), `lpShaft` (shaft), `fan` (blade-row), `spinner` (cone), `nacelle` (housing), `combustor` (housing), `nozzle` (cone), `coreStream` (stream), `bypassStream` (stream), `booster` (blade-row), `boosterStator` (blade-row), `boosterDrum` (housing), `boosterCase` (housing), `hpc` (blade-row), `hpcStator` (blade-row), `hpcDrum` (housing), `hpcCase` (housing), `hpt` (blade-row), `hptStator` (blade-row), `hptDrum` (housing), `hptCase` (housing), `lpt` (blade-row), `lptStator` (blade-row), `lptDrum` (housing), `lptCase` (housing), `hpShaft` (housing)
 - Optional: none
 - Sheet values: `unit`, `fanDiameter`, `fanBlades`, `fanStagger`, `one`, `bypassRatio`, `coreBlades`, `stagger`, `lpSpeed`, `hpSpeed`
@@ -1139,6 +1163,7 @@ A two-shaft turbofan jet engine: fan, booster, high-pressure compressor, combust
 ### limestone-cave
 Limestone with a cave in it, the water table, and ground that can fall in as a sinkhole.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `layer0` (stratum), `layer1` (stratum), `layer2` (stratum), `cave` (cave)
 - Optional: none
 - Sheet values: `t0`, `width`, `b0`, `left`, `right`, `zero`, `upright`, `span`, `none`, `t1`, `b1`, `t2`, `b2`, `caveWidth`, `caveHeight`, `caveX`, `caveY`, `front`
@@ -1147,6 +1172,7 @@ Limestone with a cave in it, the water table, and ground that can fall in as a s
 ### manual-gearbox
 A four-speed manual gearbox: clutch, countershaft, constant-mesh helical gears and two sliding collars. States neutral and gear1 to gear4. No reverse gear.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `frontBearing` (housing), `flywheel` (shaft), `disc` (shaft), `inShaft` (shaft), `main` (shaft), `counter` (shaft), `input` (helical-gear), `counterDrive` (helical-gear), `third` (helical-gear), `thirdCounter` (helical-gear), `second` (helical-gear), `secondCounter` (helical-gear), `first` (helical-gear), `firstCounter` (helical-gear), `sleeve34` (housing), `sleeve12` (housing)
 - Optional: none
 - Sheet values: `faceWidth`, `gearModule`, `inputTeeth`, `pressureAngle`, `helixAngle`, `counterDriveTeeth`, `thirdTeeth`, `thirdCounterTeeth`, `secondTeeth`, `secondCounterTeeth`, `firstTeeth`, `firstCounterTeeth`, `engineSpeed`
@@ -1155,6 +1181,7 @@ A four-speed manual gearbox: clutch, countershaft, constant-mesh helical gears a
 ### office-tower
 A many-storey building: foundation, columns, beams, floor slabs, core, stairs, a lift and a glass outer wall, as many storeys as the sheet says.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `foundation` (foundation), `columns` (column-grid), `core` (service-core), `beams` (girders), `floors` (floor-slabs), `stairs` (stair-flights), `lift` (lift-car), `damper` (tuned-mass), `isolators` (isolators), `facade` (curtain-wall)
 - Optional: `facade`, `lift`, `stairs`
 - Sheet values: `baseLength`, `footing`, `baseWidth`, `storeyHeight`, `length`, `width`, `column`, `bay`, `storeys`, `coreLength`, `coreWidth`, `coreWall`, `beam`, `slab`, `stairLength`, `stairWidth`, `riser`, `car`, `carHeight`, `damperSize`, `bearing`, `skinLength`, `skinWidth`, `pane`, `glass`, `stairX`, `carX`, `damperUp`, `travel`
@@ -1163,6 +1190,7 @@ A many-storey building: foundation, columns, beams, floor slabs, core, stairs, a
 ### open-differential
 An open differential with its ring and pinion, two small gears, side gears, axles and wheels. States straight, leftTurn and rightTurn (how much the inner wheel slows is illustrative).
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `axleBearing` (housing), `ring` (crown-gear), `pinion` (bevel-gear), `propShaft` (shaft), `pin` (shaft), `spider` (bevel-gear), `spider2` (bevel-gear), `left` (bevel-gear), `right` (bevel-gear), `leftAxle` (shaft), `rightAxle` (shaft), `leftWheel` (shaft), `rightWheel` (shaft)
 - Optional: none
 - Sheet values: `sideModule`, `gearModule`, `faceWidth`, `ringTeeth`, `pressureAngle`, `pinionTeeth`, `spiderTeeth`, `sideTeeth`, `pinionSpeed`
@@ -1171,6 +1199,7 @@ An open differential with its ring and pinion, two small gears, side gears, axle
 ### plate-collision
 Two continents colliding, the crust thickening into mountains.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `mantle` (stratum), `rootLeft` (stratum), `rootRight` (stratum), `topLeft` (stratum), `topRight` (stratum)
 - Optional: none
 - Sheet values: `t-mantle`, `back`, `b-mantle`, `f-mantle`, `o-mantle`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t-rootLeft`, `depth`, `b-rootLeft`, `f-rootLeft`, `o-rootLeft`, `t-rootRight`, `b-rootRight`, `f-rootRight`, `o-rootRight`, `t-topLeft`, `b-topLeft`, `f-topLeft`, `o-topLeft`, `t-topRight`, `b-topRight`, `f-topRight`, `o-topRight`
@@ -1179,6 +1208,7 @@ Two continents colliding, the crust thickening into mountains.
 ### power-grid
 Generator to home through step-up, substation and local transformers, with a frequency gauge (states `surge`, `matched`).
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `generator` (supply), `stepUp` (transformer), `stepUpIn` (coil), `stepUpOut` (coil), `substation` (transformer), `substationIn` (coil), `substationOut` (coil), `local` (transformer), `localIn` (coil), `localOut` (coil), `load` (appliance), `house` (house), `tower` (pylon), `meter` (gauge), `pointer` (needle), `gen1` (wire), `gen2` (wire), `transmission` (line), `return` (wire), `distribution` (line), `return2` (wire), `in` (wire), `out` (wire)
 - Optional: `tower`, `house`, `meter`, `pointer`
 - Sheet values: `device`, `plantVolts`, `frequency`, `core`, `t1a`, `t1b`, `windingOhms`, `coil`, `coilLength`, `few`, `many`, `t2b`, `some`, `t3a`, `t3b`, `town`, `townVolts`, `home`, `tower`, `dial`, `wire`, `lineOhms`, `localOhms`, `level`, `right`, `row`, `half`, `rows`, `beside`
@@ -1187,6 +1217,7 @@ Generator to home through step-up, substation and local transformers, with a fre
 ### processor-die
 The chip inside a processor, as a simplified illustrative plan.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `die` (die)
 - Optional: none
 - Sheet values: `dieWidth`
@@ -1195,6 +1226,7 @@ The chip inside a processor, as a simplified illustrative plan.
 ### quake-region
 A wide block of crust with a fault, a place where a quake starts and a town that feels it.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `mantle0-left` (stratum), `mantle0-right` (stratum), `granite1-left` (stratum), `granite1-right` (stratum), `sediment2-left` (stratum), `sediment2-right` (stratum), `soil3-left` (stratum), `soil3-right` (stratum), `focus` (ground-mark), `station` (ground-mark)
 - Optional: none
 - Sheet values: `t0`, `depth`, `b0`, `left`, `right`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t1`, `b1`, `t2`, `b2`, `t3`, `b3`, `markSize`, `focusX`, `focusY`, `front`, `stationX`, `stationY`
@@ -1203,6 +1235,7 @@ A wide block of crust with a fault, a place where a quake starts and a town that
 ### river-pier
 A bridge pier on bored piles, built inside a steel wall in a river; show it with the `works` view.
 
+- Full realistic view: yes, with `works`
 - Parts: `ground` (foundation), `pier` (block)
 - Optional: none
 - Sheet values: `groundLength`, `pileLength`, `damWidth`, `pierWidth`, `pierHeight`
@@ -1211,6 +1244,7 @@ A bridge pier on bored piles, built inside a steel wall in a river; show it with
 ### river-valley
 A river from the hills to the sea, cutting its valley and laying a delta.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `land` (river-land)
 - Optional: none
 - Sheet values: `width`, `from`, `to`, `base`, `h0`, `h1`, `h2`, `h3`, `h4`, `h5`
@@ -1219,6 +1253,7 @@ A river from the hills to the sea, cutting its valley and laying a delta.
 ### rock-layers
 A block of folded rock layers, oldest at the bottom.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `granite0` (stratum), `shale1` (stratum), `limestone2` (stratum), `sandstone3` (stratum), `soil4` (stratum)
 - Optional: none
 - Sheet values: `t0`, `depth`, `b0`, `left`, `right`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t1`, `b1`, `t2`, `b2`, `t3`, `b3`, `t4`, `b4`
@@ -1227,6 +1262,7 @@ A block of folded rock layers, oldest at the bottom.
 ### shaft-drive
 A shaft turning in a bearing housing on a base, with an optional flywheel.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `base` (block), `case` (housing), `shaft` (shaft), `wheel` (shaft)
 - Optional: `wheel`
 - Sheet values: `baseLength`, `baseHeight`, `baseWidth`, `caseDiameter`, `caseLength`, `caseWall`, `shaftDiameter`, `shaftLength`, `wheelDiameter`, `wheelWidth`, `shaftSpeed`
@@ -1235,6 +1271,7 @@ A shaft turning in a bearing housing on a base, with an optional flywheel.
 ### shield-and-strato
 A shield volcano beside a stratovolcano at one scale.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `a-ground` (volcano-ground), `a-layer1` (volcano-layer), `a-layer2` (volcano-layer), `a-layer3` (volcano-layer), `a-layer4` (volcano-layer), `a-layer5` (volcano-layer), `a-layer6` (volcano-layer), `a-chamber` (magma-chamber), `a-conduit` (conduit), `b-ground` (volcano-ground), `b-layer1` (volcano-layer), `b-layer2` (volcano-layer), `b-layer3` (volcano-layer), `b-layer4` (volcano-layer), `b-layer5` (volcano-layer), `b-layer6` (volcano-layer), `b-layer7` (volcano-layer), `b-layer8` (volcano-layer), `b-chamber` (magma-chamber), `b-conduit` (conduit)
 - Optional: none
 - Sheet values: `a-groundDepth`, `a-groundRadius`, `a-radius`, `a-crater`, `a-conduit`, `a-zero`, `a-top1`, `a-top2`, `a-top3`, `a-top4`, `a-top5`, `a-top6`, `a-chamberWidth`, `a-chamberHeight`, `a-depth`, `a-pipe`, `a-pipeFrom`, `a-pipeTo`, `b-groundDepth`, `b-groundRadius`, `b-radius`, `b-crater`, `b-conduit`, `b-zero`, `b-top1`, `b-top2`, `b-top3`, `b-top4`, `b-top5`, `b-top6`, `b-top7`, `b-top8`, `b-chamberWidth`, `b-chamberHeight`, `b-depth`, `b-pipe`, `b-pipeFrom`, `b-pipeTo`
@@ -1243,6 +1280,7 @@ A shield volcano beside a stratovolcano at one scale.
 ### shield-volcano
 A wide, gentle volcano built from many runny lava flows.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `ground` (volcano-ground), `layer1` (volcano-layer), `layer2` (volcano-layer), `layer3` (volcano-layer), `layer4` (volcano-layer), `layer5` (volcano-layer), `layer6` (volcano-layer), `chamber` (magma-chamber), `conduit` (conduit), `skin` (volcano-skin)
 - Optional: `skin`
 - Sheet values: `groundDepth`, `groundRadius`, `radius`, `crater`, `conduit`, `zero`, `top1`, `top2`, `top3`, `top4`, `top5`, `top6`, `chamberWidth`, `chamberHeight`, `depth`, `pipe`, `pipeFrom`, `pipeTo`, `height`
@@ -1251,6 +1289,7 @@ A wide, gentle volcano built from many runny lava flows.
 ### spreading-ridge
 Two plates pulling apart, with new rock rising between them.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `mantle` (stratum), `plateLeft` (stratum), `plateRight` (stratum), `newRock` (stratum)
 - Optional: none
 - Sheet values: `t-mantle`, `back`, `b-mantle`, `f-mantle`, `o-mantle`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t-plateLeft`, `depth`, `b-plateLeft`, `f-plateLeft`, `o-plateLeft`, `t-plateRight`, `b-plateRight`, `f-plateRight`, `o-plateRight`, `t-newRock`, `b-newRock`, `f-newRock`, `o-newRock`
@@ -1259,6 +1298,7 @@ Two plates pulling apart, with new rock rising between them.
 ### steam-turbine
 A steam turbine with high, intermediate and low-pressure sections on one shaft, driving a generator. Cut the casings to see the blades.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `frontBearing` (housing), `shaft` (shaft), `generator` (housing), `hpRotor` (blade-row), `hpStator` (blade-row), `hpDrum` (shaft), `hpCasing` (housing), `hpSteam` (stream), `ipRotor` (blade-row), `ipStator` (blade-row), `ipDrum` (shaft), `ipCasing` (housing), `ipSteam` (stream), `lpRotor` (blade-row), `lpStator` (blade-row), `lpDrum` (shaft), `lpCasing` (housing), `lpSteam` (stream)
 - Optional: none
 - Sheet values: `unit`, `bladeCount`, `stagger`, `one`, `speed`
@@ -1267,6 +1307,7 @@ A steam turbine with high, intermediate and low-pressure sections on one shaft, 
 ### stratovolcano
 A steep volcano of ash and lava layers in turn; show it in a realistic landscape, whole or cut open, with the `volcano` view.
 
+- Full realistic view: yes, with `volcano`
 - Parts: `ground` (volcano-ground), `layer1` (volcano-layer), `layer2` (volcano-layer), `layer3` (volcano-layer), `layer4` (volcano-layer), `layer5` (volcano-layer), `layer6` (volcano-layer), `layer7` (volcano-layer), `layer8` (volcano-layer), `chamber` (magma-chamber), `conduit` (conduit), `skin` (volcano-skin)
 - Optional: `skin`
 - Sheet values: `groundDepth`, `groundRadius`, `radius`, `crater`, `conduit`, `zero`, `top1`, `top2`, `top3`, `top4`, `top5`, `top6`, `top7`, `top8`, `chamberWidth`, `chamberHeight`, `depth`, `pipe`, `pipeFrom`, `pipeTo`, `height`
@@ -1275,6 +1316,7 @@ A steep volcano of ash and lava layers in turn; show it in a realistic landscape
 ### subduction-zone
 An ocean plate sinking under a continent, with a trench where they meet.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `mantle` (stratum), `oceanPlate` (stratum), `continent` (stratum)
 - Optional: none
 - Sheet values: `t-mantle`, `back`, `b-mantle`, `f-mantle`, `o-mantle`, `faultAt`, `dip`, `foldHeight`, `foldLength`, `trench`, `dive`, `floor`, `t-oceanPlate`, `depth`, `b-oceanPlate`, `f-oceanPlate`, `o-oceanPlate`, `t-continent`, `b-continent`, `f-continent`, `o-continent`
@@ -1283,6 +1325,7 @@ An ocean plate sinking under a continent, with a trench where they meet.
 ### suspension-bridge
 A suspension bridge: piers, towers, anchorages, parabola cables, hangers, a stiffened deck and a truck that drives across it.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `deck` (bridge-deck), `towerWest` (bridge-tower), `pierWest` (foundation), `anchorageWest` (anchorage), `towerEast` (bridge-tower), `pierEast` (foundation), `anchorageEast` (anchorage), `cableNear` (main-cable), `sideWestNear` (main-cable), `sideEastNear` (main-cable), `hangersNear` (hanger), `hangersWestNear` (hanger), `hangersEastNear` (hanger), `cableFar` (main-cable), `sideWestFar` (main-cable), `sideEastFar` (main-cable), `hangersFar` (hanger), `hangersWestFar` (hanger), `hangersEastFar` (hanger), `truck` (truck)
 - Optional: `truck`
 - Sheet values: `suspendedLength`, `trussDepth`, `deckWidth`, `hangerSpacing`, `towerHeight`, `legSize`, `pierLength`, `pierHeight`, `pierWidth`, `anchorLength`, `anchorHeight`, `anchorWidth`, `cableDrawn`, `sag`, `deadLoad`, `sideSag`, `hangerSize`, `truckLength`, `truckHeight`, `truckWidth`, `truckMass`, `mainSpan`, `deckElevation`, `anchorRise`
@@ -1291,6 +1334,7 @@ A suspension bridge: piers, towers, anchorages, parabola cables, hangers, a stif
 ### tank-and-pipe
 A tank feeding the open top of a chamber through a pipe, on a base, with optional mounting bolts.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `base` (block), `chamber` (housing), `tank` (block), `pipe` (pipe), `bolt` (bolt)
 - Optional: `bolt`
 - Sheet values: `baseLength`, `baseHeight`, `baseWidth`, `chamberDiameter`, `chamberHeight`, `chamberWall`, `tankSide`, `tankHeight`, `pipeDiameter`, `pipeWall`, `boltDiameter`, `boltLength`, `boltPitch`
@@ -1299,6 +1343,7 @@ A tank feeding the open top of a chamber through a pipe, on a base, with optiona
 ### transformer
 A step-down transformer feeding a lamp; change the turns for another ratio.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `core` (transformer), `coreIn` (coil), `coreOut` (coil), `source` (supply), `lamp` (lamp), `in1` (wire), `in2` (wire), `out1` (wire), `out2` (wire)
 - Optional: none
 - Sheet values: `core`, `primary`, `secondary`, `windingOhms`, `coil`, `coilLength`, `drawnPrimary`, `drawnSecondary`, `device`, `supplyVoltage`, `frequency`, `lampPower`, `lampVolts`, `wire`, `level`, `back`, `o1`
@@ -1307,6 +1352,7 @@ A step-down transformer feeding a lamp; change the turns for another ratio.
 ### transistor
 One n-type transistor switching a tiny load; states `on` and `off` work its gate.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `transistor` (transistor), `gate` (gate-electrode), `source` (supply), `lamp` (lamp), `in` (wire), `out` (wire), `back` (wire)
 - Optional: none
 - Sheet values: `size`, `gateLength`, `lamp`, `volts`, `steady`, `loadPower`, `wire`, `back`, `above`, `forward`
@@ -1315,6 +1361,7 @@ One n-type transistor switching a tiny load; states `on` and `off` work its gate
 ### tunnel-boring-machine
 A tunnel boring machine in layered ground under houses: cutterhead, tools, shield, jacks, screw, erector, lining rings and trailing gear.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `face` (ground), `back` (ground), `rock` (ground), `clay` (ground), `topsoil` (ground), `houseA` (block), `houseB` (block), `houseC` (block), `lining` (tunnel-lining), `shield` (tbm-shield), `cutterhead` (cutterhead), `tools` (cutter-tools), `jacks` (thrust-jacks), `screw` (screw-conveyor), `erector` (segment-erector), `gear` (trailing-gear)
 - Optional: `houseA`, `houseB`, `houseC`
 - Sheet values: `aheadLength`, `boreDiameter`, `groundWidth`, `groundLength`, `backThick`, `bedHeight`, `clayHeight`, `topHeight`, `houseWide`, `houseHigh`, `towerHigh`, `ringWidth`, `liningDiameter`, `ringThick`, `rings`, `spare`, `shieldLength`, `shieldThick`, `headDepth`, `tool`, `jackLength`, `rod`, `screwLength`, `screwRise`, `screwSize`, `arm`, `gearLength`, `aheadX`, `axisY`, `zero`, `clayUp`, `topUp`, `houseA`, `houseUp`, `houseB`, `towerUp`, `houseC`, `liningX`, `shieldX`, `headX`, `toolX`, `jackX`, `screwX`, `screwUp`, `erectorX`, `gearX`
@@ -1323,6 +1370,7 @@ A tunnel boring machine in layered ground under houses: cutterhead, tools, shiel
 ### waterfall
 A waterfall with hard rock over soft, scooped out underneath and moving upstream.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `fall` (waterfall), `hard` (cap-rock)
 - Optional: none
 - Sheet values: `width`, `cap`, `from`, `to`, `lip`, `height`, `base`, `capHardness`, `underHardness`
@@ -1331,6 +1379,7 @@ A waterfall with hard rock over soft, scooped out underneath and moving upstream
 ### wind-turbine
 A three-blade wind turbine: rotor, hub, low-speed shaft, gearbox, high-speed shaft, generator, nacelle and tower. Cut the nacelle to see in.
 
+- Full realistic view: none; drawn with the shared realistic look
 - Parts: `tower` (shaft), `nacelle` (housing), `lowShaft` (shaft), `rotor` (blade-row), `hub` (cone), `gearbox` (housing), `highShaft` (shaft), `generator` (housing)
 - Optional: none
 - Sheet values: `m`, `hubHeight`, `rotorDiameter`, `bladeCount`, `bladeLean`, `rotorSpeed`, `generatorSpeed`

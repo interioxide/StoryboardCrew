@@ -1,5 +1,6 @@
 {
   "summary": "An aerial firework shell in its mortar; show it at a realistic night launch site, whole, cut open or bursting, with the `fireworks` view.",
+  "realisticView": "fireworks",
   "optional": [],
   "model": {
     "parts": [

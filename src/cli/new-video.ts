@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { slugify, uniqueSlug } from "../video/slug.js";
-import { assertChannelExists, defaultChannelId, readBriefVoice, VIDEOS_DIR } from "../config/channels.js";
+import { assertChannelExists, defaultChannelId, loadChannelBundle, readBriefVoice, VIDEOS_DIR } from "../config/channels.js";
+import { LOOKS, type VideoLook } from "../script/scriptJson.js";
 import { STRUCTURES, type Structure } from "../script/checks.js";
 
 /** root: where videos/ is created · channelsRoot: the channels folder (default channels/). The video goes in videos/<channel>/<slug>/. */
@@ -16,6 +17,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   let mode: "documentary" | "fiction" = "documentary";
   let structure: Structure | undefined;
   let photoHeads = false;
+  let look: VideoLook | undefined;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
     if (!raw) return null;
@@ -55,6 +57,13 @@ export function main(argv: string[], deps: NewVideoDeps): number {
         return 1;
       }
       format = v;
+    } else if (a === "--look" || a.startsWith("--look=")) {
+      const v = a === "--look" ? argv[++i] : a.slice(7);
+      if (!v || !(LOOKS as readonly string[]).includes(v)) {
+        deps.err(`Usage: npm run new-video -- "<topic>" [--look ${LOOKS.join("|")}]`);
+        return 1;
+      }
+      look = v as VideoLook;
     } else if (a === "--structure" || a.startsWith("--structure=")) {
       const v = (a === "--structure" ? argv[++i] : a.slice(12))?.toLowerCase();
       if (!v || !(STRUCTURES as readonly string[]).includes(v)) {
@@ -100,6 +109,12 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     deps.err((e as Error).message);
     return 1;
   }
+  try {
+    look ??= loadChannelBundle(ch, deps.channelsRoot).styleBible.render_flags.look;
+  } catch (e) {
+    deps.err((e as Error).message);
+    return 1;
+  }
   const videos = join(deps.root, VIDEOS_DIR, ch);
   const slug = uniqueSlug(base, s => existsSync(join(videos, s)));
   const dir = join(videos, slug);
@@ -110,6 +125,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     (mode === "fiction" ? "Mode: fiction\n" : "") +
     (voice !== undefined ? `Voice: ${voice}\n` : "") +
     (format === "16:9" ? "Format: 16:9\n" : "") +
+    `Look: ${look}\n` +
     (structure !== undefined ? `Structure: ${structure}\n` : "") +
     (photoHeads && mode !== "fiction" ? "PhotoHeads: on\n" : "");
   writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\n${channelLine}${durationLine}Date: ${deps.today}\nNames: hide-all\n`);

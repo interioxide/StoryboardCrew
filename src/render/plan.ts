@@ -695,6 +695,7 @@ export function buildPlan(
   return {
     ...frame,
     format: script.format,
+    ...(script.look ? { look: script.look } : {}),
     layout: layoutFor(script.format, styleBible),
     durationFrames: start,
     ...(followBadge ? { followBadge } : {}),

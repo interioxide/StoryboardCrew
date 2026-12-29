@@ -17,13 +17,14 @@ import { crowdingError, subjectErrors, type CheckSubject, type SheetFile } from 
 import { checkSheetValues, MACHINE_SHEET_FILE, resolveSheet, type ResolvedValue } from "./machineSheet.js";
 import { MODEL_FILE, ModelFileSchema, type Model, type ModelFile, type SizeRef } from "./modelFile.js";
 import type { ModelViewSchema } from "./scriptJson.js";
-import { expandReadyMade, UseSchema } from "./modelLibrary.js";
+import { expandReadyMade, readReadyMade, readyMadeNames, type RealisticView, UseSchema } from "./modelLibrary.js";
 import { selection, type Settings } from "../../remotion/lib/model/selection.js";
 import { convert, unitKind, UNITS } from "./units.js";
 import { normalizeUrl, urlsIn } from "./urls.js";
 import { z } from "zod";
 
-export type ModelFileRead = { file?: ModelFile; error?: string };
+/** `views` names the full realistic view of each model taken from the library. */
+export type ModelFileRead = { file?: ModelFile; error?: string; views?: Record<string, RealisticView> };
 
 /** The video folder's model file: empty when there is none, `error` when it cannot be read. */
 export function readModelFile(videoDir: string): ModelFileRead {
@@ -60,7 +61,8 @@ export function expandModelFile(raw: unknown): ModelFileRead {
   }
   if (errors.length) return { error: errors.join("; ") };
   const parsed = ModelFileSchema.safeParse({ version: 1, models });
-  if (parsed.success) return { file: parsed.data };
+  const views = realisticViews(outer.data.models);
+  if (parsed.success) return { file: parsed.data, ...(Object.keys(views).length ? { views } : {}) };
   return { error: parsed.error.issues.map(i => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ") };
 }
 
@@ -359,7 +361,7 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
       if (m.labels.length || m.arrows.length || m.dimensions.length) out.push(`${at}: the \`volcano\` view prints nothing; remove labels, arrows and dimensions`);
       const open = m.volcano.show.some(s => s.item === "open");
       for (const s of m.volcano.shots) if (!open && CUT_PLACES.includes(s.look)) out.push(`${at}: a shot of the ${s.look} looks inside the volcano; add { "item": "open" } to show`);
-      if (m.volcano.shots[0]!.join) out.push(`${at}: the first shot has none before it to join`);
+      if (m.volcano.shots[0]?.join) out.push(`${at}: the first shot has none before it to join`);
       for (const [a, b] of [["erupt", "lava"], ["gas", "trap"]] as const) {
         if (m.volcano.show.some(s => s.item === a) && m.volcano.show.some(s => s.item === b)) out.push(`${at}: "${a}" and "${b}" do not go together in one scene`);
       }
@@ -388,7 +390,7 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
         const inside = !l.spot && f && [f.lift, f.fuse, f.charge, f.stars].includes(l.part);
         if (inside && !has("open")) out.push(`${at}: "${l.part}" is inside the shell or mortar; add { "item": "open" } to show`);
       }
-      if (m.fireworks.shots[0]!.join) out.push(`${at}: the first shot has none before it to join`);
+      if (m.fireworks.shots[0]?.join) out.push(`${at}: the first shot has none before it to join`);
     }
     for (const l of m.labels) {
       if (!l.spot) continue;
@@ -459,6 +461,28 @@ function budgetWarning(sceneId: string, view: View, model: Model): string | null
   if (pieces <= MAX_PIECES && total <= MAX_COPIES) return null;
   const heaviest = [...copies].sort((a, b) => b.n - a.n).slice(0, 3).map(c => `${c.id} (${c.n})`).join(", ");
   return `scene ${sceneId}: model "${view.name}" has ${total} parts and may render too slowly; the most numerous are ${heaviest}`;
+}
+
+/** The full realistic view of each model a video uses from the library, by the model's name in model.json. */
+function realisticViews(raw: Record<string, unknown>): Record<string, RealisticView> {
+  const views: Record<string, RealisticView> = {};
+  for (const [name, entry] of Object.entries(raw)) {
+    const use = entry && typeof entry === "object" && "use" in entry ? String(entry.use) : undefined;
+    const view = use && readyMadeNames().includes(use) ? readReadyMade(use).realisticView : undefined;
+    if (view) views[name] = view;
+  }
+  return views;
+}
+
+/** In a realistic video a subject with a full realistic view is shown with it, not on the plain stage. */
+export function realisticViewWarnings(scenes: Scene[], read: ModelFileRead): string[] {
+  return scenes.flatMap(s => {
+    const m = s.scene3d?.model;
+    const view = m && read.views?.[m.name];
+    return m && view && !m[view]
+      ? [`scene ${s.id}: "${m.name}" has a full realistic view; show it with \`${view}\` instead of the plain stage (docs/SCRIPT_SYNTAX.md, Model scenes)`]
+      : [];
+  });
 }
 
 export function modelWarnings(scenes: Scene[], read: ModelFileRead, wordsPerSecond: number, values: Record<string, number> = {}): string[] {

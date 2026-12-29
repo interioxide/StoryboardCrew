@@ -6,6 +6,7 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { heatColor } from "../../lib/engineering/heat";
+import { stageFlight, stageMove } from "../../lib/model/stageCamera";
 import { frameBox, type Vec3 } from "../../lib/engineering/lens";
 import { stageCast } from "../../lib/stageCast";
 import { DEFAULT_STYLE_BIBLE } from "../../lib/styleBible";
@@ -194,7 +195,11 @@ const ValleyStage: React.FC<{ tSec: number }> = ({ tSec }) => {
   );
 };
 
-const Stage: React.FC<{ look: Look; step: number }> = ({ look, step }) => {
+/** The channel's own stage colours in lower light, so metal shines against them. */
+const dusk = (c: string, k: number) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
+
+/** `real`: a photo studio, its floor running back into the dark with no wall grid. The floor squares stay, as they show size. */
+const Stage: React.FC<{ look: Look; step: number; real?: { near: number; far: number } | undefined }> = ({ look, step, real }) => {
   const lines = useMemo(() => {
     const build = (major: boolean) => {
       const p: number[] = [];
@@ -204,25 +209,28 @@ const Stage: React.FC<{ look: Look; step: number }> = ({ look, step }) => {
         const u = i * step;
         const far = n * step;
         p.push(u, 0.002, -1.2, u, 0.002, 2.5, -far, 0.002, u, far, 0.002, u);
+        if (real) continue;
         p.push(u, 0, -1.19, u, far, -1.19);
         if (i >= 0) p.push(-far, u, -1.19, far, u, -1.19);
       }
       return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
     };
     return { major: build(true), minor: build(false) };
-  }, [step]);
+  }, [step, Boolean(real)]);
+  const back = real ? dusk(look.backdrop, 0.34) : look.backdrop;
   return (
     <>
-      <color attach="background" args={[look.backdrop]} />
+      <color attach="background" args={[back]} />
+      {real && <fog attach="fog" args={[back, real.near, real.far]} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[240, 240]} />
-        <meshStandardMaterial color={look.floor} roughness={0.95} />
+        <meshStandardMaterial color={real ? dusk(look.floor, 0.5) : look.floor} roughness={real ? 0.62 : 0.95} />
       </mesh>
       <lineSegments geometry={lines.minor}>
-        <lineBasicMaterial color={look.grid_minor} transparent opacity={0.5} />
+        <lineBasicMaterial color={look.grid_minor} transparent opacity={real ? 0.3 : 0.5} />
       </lineSegments>
       <lineSegments geometry={lines.major}>
-        <lineBasicMaterial color={look.grid_major} transparent opacity={1} />
+        <lineBasicMaterial color={look.grid_major} transparent opacity={real ? 0.6 : 1} />
       </lineSegments>
     </>
   );
@@ -275,6 +283,7 @@ export function SubjectScene<Pose>({
   const realistic = renderStyle?.look === "realistic";
   const outdoors = subject.stageStyle === "valley" || subject.stageStyle === "section";
   const workshop = subject.stageStyle === "workshop";
+  const studio = realistic && !workshop && !outdoors;
   const daylight = 1 - 0.62 * (subject.gloom?.(pose) ?? 0);
   const faded = spec.seeThrough ? progress((spec.seeThrough.atPct ?? 0) * durationSec, CUT_SWEEP_S) : 0;
   const scale = (spec.displayScale / 1000) * UNITS_PER_METRE;
@@ -405,6 +414,17 @@ export function SubjectScene<Pose>({
         up: new THREE.Vector3(0, 1, 0).applyAxisAngle(ahead, (fly.roll * Math.PI) / 180).toArray() as Vec3,
       };
     }
+    const move = realistic ? stageMove(scene3d.camera) : undefined;
+    if (move) {
+      // The dam's valley ends a little beyond the picture, so there the camera only swings and closes in.
+      const valley = subject.stageStyle === "valley", long = box.max[0] - box.min[0] > 4 * (box.max[1] - box.min[1]);
+      const f = stageFlight(move, t, long ? 0.3 : cutAxis || !subject.gridLabel || valley ? 0.5 : 1);
+      if (valley) f.elevation = f.roll = 0;
+      const base = aim(t, (spec.azimuth ?? (cutAxis?.to === 0 ? 38 : 16)) + f.azimuth, Math.max(1.5, (cutAxis?.to === 1 ? 30 : tall?.elevation ?? 9) + f.elevation));
+      const seen = frameBox(framed, { fovDeg: lens, aspect: width / height, ...base, fill: [w * f.closer, h * f.closer], centreY: portrait ? tall?.centreY ?? 0.4 : 0.48 });
+      const ahead = new THREE.Vector3(...seen.lookAt).sub(new THREE.Vector3(...seen.pos)).normalize();
+      return { ...seen, up: new THREE.Vector3(0, 1, 0).applyAxisAngle(ahead, (f.roll * Math.PI) / 180).toArray() as Vec3 };
+    }
     return frameBox(framed, {
       fovDeg: look.lens_fov_deg, aspect: width / height,
       // A cross or level section turns the camera toward its face.
@@ -469,7 +489,7 @@ export function SubjectScene<Pose>({
         <RenderStyleProvider value={realistic ? { ...DEFAULT_RENDER_STYLE, look: "realistic" } : DEFAULT_RENDER_STYLE}>
         <StageSetup clipping={Boolean(cut)} envIntensity={workshop ? 0.42 : 0.55} />
         <Camera pos={view.pos} lookAt={view.lookAt} up={view.up} fov={own?.fov ?? lens} {...(own ? { near: own.near } : {})} far={own?.far ?? Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : workshop ? 14 * metre : 40)} />
-        <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} grade={Boolean(subject.flight ?? subject.camera) || workshop}
+        <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} grade={Boolean(subject.flight ?? subject.camera) || workshop || (studio && !spec.heat)}
           {...(workshop ? { blur: { from: view.distance + Math.min(0.9 * metre, halfLength) + 0.15 * metre, to: view.distance + 2.8 * metre } } : {})} />
         {workshop && <fog attach="fog" args={["#0F151D", view.distance + 1.2 * metre, view.distance + 9 * metre]} />}
         <hemisphereLight args={workshop ? ["#8FB4DA", "#2B221A", 0.16] : subject.flight ? ["#C4DAF0", "#7A6A50", 0.55 * daylight] : outdoors ? ["#CFE8FF", "#5F6E5A", 0.6 * daylight] : ["#FFFFFF", "#8A909A", 0.35]} />
@@ -477,7 +497,7 @@ export function SubjectScene<Pose>({
         {!workshop && <directionalLight
           position={subject.flight ? [-4.2, 4, 3.4] : [-3, 5, 4]}
           color={subject.flight ? "#FFE3B8" : outdoors ? "#FFF7EA" : "#FFFFFF"}
-          intensity={subject.flight ? 1.9 * daylight : outdoors ? 1.35 * daylight : 1.15}
+          intensity={subject.flight ? 1.9 * daylight : outdoors ? 1.35 * daylight : studio ? 2.3 : 1.15}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-6}
@@ -486,9 +506,9 @@ export function SubjectScene<Pose>({
           shadow-camera-bottom={-6}
           shadow-normalBias={0.02}
         />}
-        <directionalLight position={workshop ? [4.5, 1.5, -3.6] : [4, 2, 1]} color={workshop ? "#7CC4FF" : outdoors ? "#D6ECFF" : "#FFFFFF"} intensity={workshop ? 1.9 : outdoors ? 0.45 * daylight : 0.35} />
+        <directionalLight position={workshop ? [4.5, 1.5, -3.6] : [4, 2, 1]} color={workshop ? "#7CC4FF" : outdoors ? "#D6ECFF" : "#FFFFFF"} intensity={workshop ? 1.9 : outdoors ? 0.45 * daylight : studio ? 0.9 : 0.35} />
         {workshop && <directionalLight position={[-2.5, -1.8, 3.2]} color="#D8A474" intensity={0.22} />}
-        {subject.stageStyle === "section" ? null : subject.stageStyle === "valley" ? <ValleyStage tSec={tSec} /> : workshop ? <WorkshopStage metre={metre} /> : <Stage look={look} step={subject.gridMm * scale} />}
+        {subject.stageStyle === "section" ? null : subject.stageStyle === "valley" ? <ValleyStage tSec={tSec} /> : workshop ? <WorkshopStage metre={metre} /> : <Stage look={look} step={subject.gridMm * scale} real={studio ? { near: view.distance + 1, far: view.distance + 14 } : undefined} />}
         <group position={origin} scale={scale}>
           {/* The subject's own frame, turned to how it lies on the stage. */}
           <group rotation={[0, 0, axes.turnZ]}>
@@ -520,7 +540,7 @@ export function SubjectScene<Pose>({
           />
         ))}
         {/* Heat colours carry meaning, so a heated subject keeps them clean. */}
-        {realistic && !spec.heat && <RealisticEverything />}
+        {realistic && !spec.heat && <RealisticEverything clean />}
         </RenderStyleProvider>
       </ThreeCanvas>
       <Overlay

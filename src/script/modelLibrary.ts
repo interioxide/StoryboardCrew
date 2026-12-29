@@ -11,8 +11,14 @@ import { ModelSchema, type Model } from "./modelFile.js";
 
 export const LIBRARY_DIR = fileURLToPath(new URL("../../config/model-library/", import.meta.url));
 
+/** `scene3d.model` blocks that fill the frame with a realistic place of their own. */
+export const REALISTIC_VIEWS = ["section", "works", "volcano", "fireworks"] as const;
+export type RealisticView = (typeof REALISTIC_VIEWS)[number];
+
 export const ReadyMadeSchema = z.strictObject({
   summary: z.string().min(1).max(200),
+  /** The `scene3d.model` block that shows it in a full realistic view, when there is one. */
+  realisticView: z.enum(REALISTIC_VIEWS).optional(),
   /** Parts a video may leave out. */
   optional: z.array(z.string()).default([]),
   model: ModelSchema,

@@ -1545,7 +1545,7 @@ export const ModelViewSchema = z.strictObject({
     through: z.enum(["powerhouse", "spillway"]).default("powerhouse"),
     show: z.array(z.strictObject({ item: z.enum(SECTION_ITEMS), ...machineTiming })).max(12).default([]),
     /** How the camera flies through the scene. */
-    move: z.enum(CUTAWAY_MOVES).default("steady"),
+    move: z.enum(CUTAWAY_MOVES).optional(),
   }).optional(),
   /**
    * A bridge pier being built in a river, cut open and filling the frame. `show` brings in each step from its word;
@@ -1560,7 +1560,7 @@ export const ModelViewSchema = z.strictObject({
       ...machineTiming,
     })).max(PIER_ITEMS.length).default([]),
     /** How the camera flies through the scene. */
-    move: z.enum(CUTAWAY_MOVES).default("steady"),
+    move: z.enum(CUTAWAY_MOVES).optional(),
   }).optional(),
   /**
    * A stratovolcano in its landscape, filling the frame. `show` starts each event on its word; one with no timing is
@@ -1575,7 +1575,7 @@ export const ModelViewSchema = z.strictObject({
       atPct: z.number().min(0).max(1).optional(),
       /** One unbroken move from where the shot before ended, not a cut. */
       join: z.boolean().default(false),
-    })).min(1).max(6),
+    })).max(6).default([]), // none = chosen for the scene (autoCamera.ts)
     light: z.enum(["day", "golden", "storm"]).default("day"),
   }).optional(),
   /**
@@ -1603,7 +1603,7 @@ export const ModelViewSchema = z.strictObject({
       atWord: machineTiming.atWord, atPct: machineTiming.atPct,
       /** One unbroken move from where the shot before ended, not a cut. */
       join: z.boolean().default(false),
-    })).min(1).max(6),
+    })).max(6).default([]), // none = chosen for the scene (autoCamera.ts)
   }).optional(),
   /** The tunnel boring machine works from this word: push, stop, build a ring. */
   bore: z.strictObject({
@@ -2057,6 +2057,9 @@ export const SceneSchema = z.object({
 export type VideoFormat = "short-9x16" | "landscape-16x9";
 export type VideoMode = "documentary" | "fiction";
 
+export const LOOKS = ["illustrated", "realistic"] as const;
+export type VideoLook = (typeof LOOKS)[number];
+
 export const ScriptJsonSchema = z.object({
   version: z.literal(1),
   slug: z.string().min(1),
@@ -2066,6 +2069,8 @@ export const ScriptJsonSchema = z.object({
   /** Story mode: "documentary" (default, fact-checked with web sources) or "fiction" (AI-created original story, no web sources required). */
   mode: z.enum(["documentary", "fiction"]).optional(),
   format: z.enum(["short-9x16", "landscape-16x9"]).default("short-9x16"),
+  /** How the 3D scenes are drawn. Recorded when the video is created, so a later change of the channel never alters it. Missing = illustrated. */
+  look: z.enum(LOOKS).optional(),
   /** Optional custom max video duration in seconds (10–3600). Defaults to 60s Short when omitted. */
   targetDurationSeconds: z.number().int().min(10).max(3600).optional(),
   presentation: z.enum(["cinematic", "infographic"]).default("cinematic"),

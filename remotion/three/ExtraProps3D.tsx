@@ -4,6 +4,7 @@ import type { Prop3dSpec } from "../../src/script/scriptJson.js";
 import { InkBox } from "./Environments";
 import { Inked } from "./Inked";
 import { SurfaceMaterial } from "./materials";
+import { useRenderStyle } from "./RenderStyleContext";
 import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
 import { Car } from "./dressing/outdoor";
 
@@ -55,6 +56,7 @@ export const ExtraProp3D: React.FC<{
   tSec: number;
 }> = ({ prop, tSec }) => {
   const c = prop.color;
+  const realistic = useRenderStyle().look === "realistic";
 
   const airlinerWingGeo = useMemo(() => (prop.type === "airplane" ? makeSweptWingGeo(4.4, 0.95, 0.36, 1.05, 0.08) : null), [prop.type]);
   const airlinerTailGeo = useMemo(() => (prop.type === "airplane" ? makeSweptWingGeo(1.6, 0.52, 0.22, 0.38, 0.06) : null), [prop.type]);
@@ -919,7 +921,7 @@ export const ExtraProp3D: React.FC<{
             {/* Shimmering shallow flooded water bed */}
             <mesh position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[t.w - 0.28, t.d - 0.28]} />
-              <meshBasicMaterial color="#7AB3C6" />
+              {realistic ? <meshStandardMaterial color="#4E6B66" roughness={0.12} metalness={0.2} /> : <meshBasicMaterial color="#7AB3C6" />}
             </mesh>
             {/* Neat rows of lush green rice shoots */}
             {([-0.42, 0, 0.42] as const).map((rz, ri) => (

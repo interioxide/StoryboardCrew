@@ -111,6 +111,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     sfx_variants_per_category: 4,
   },
   render_flags: {
+    look: "illustrated",
     film_grain_overlay: true,
     grain_opacity: 0.035,
     motion_blur_whip: true,

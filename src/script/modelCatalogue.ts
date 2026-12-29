@@ -37,7 +37,7 @@ export function catalogueMarkdown(): string {
     ].join("\n");
   });
   const ready = readyMadeNames().map(name => {
-    const { summary, optional, model } = readReadyMade(name);
+    const { summary, optional, model, realisticView } = readReadyMade(name);
     const values = new Set<string>();
     // A literal number is not a sheet value; a name or `{ ref, times }` is.
     const note = (v: unknown) => {
@@ -49,6 +49,7 @@ export function catalogueMarkdown(): string {
     for (const d of model.drives) note(d.value);
     return [
       `### ${name}`, summary, "",
+      `- Full realistic view: ${realisticView ? `yes, with \`${realisticView}\`` : "none; drawn with the shared realistic look"}`,
       `- Parts: ${model.parts.map(p => `\`${p.id}\` (${p.kind})`).join(", ")}`,
       `- Optional: ${optional.length ? list(optional) : "none"}`,
       `- Sheet values: ${list([...values])}`,

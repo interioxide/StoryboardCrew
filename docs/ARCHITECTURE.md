@@ -121,7 +121,30 @@ The stage is shared and the thing on it is a *subject*. `SubjectScene.tsx` does 
 | Look | `engineering:` in `channels/<id>/style_bible.yaml` |
 | On-screen wording and units | `engineeringNotes`, `units` in `channel.json` |
 
-`npm run bench:engineering` compares its frame time with a normal scene (limit 2×). `npm run ref:frames -- --check` confirms other scenes did not change.
+### The realistic look
+
+`look` on a video (`script.json` → `RenderPlan.look` → `RenderStyleContext`) switches the drawing, never the script's words.
+
+| What | Where |
+|---|---|
+| Surfaces: grain, wear and shine added to the lit materials | `remotion/three/realistic/surface.ts`; which kind gets which pattern in `remotion/lib/realisticSurface.ts` |
+| Every other lit object in a scene | `remotion/three/realistic/RealisticEverything.tsx` dresses it on its own; a new object needs nothing, as long as it uses `SurfaceMaterial` or `meshStandardMaterial`. Unlit `meshBasicMaterial` is for lamps, screens, eyes and lines; `tests/remotion/realistic-coverage.test.ts` counts them |
+| Sky, ground, grass and trees; sea and rivers; weather | `Outdoors.tsx`, `Sea.tsx`, `Weather.tsx` in `remotion/three/realistic/` |
+| Light and sky colours for each `lighting` mood | `remotion/lib/realisticLight.ts` |
+| Smoke, fire, sparks and the other `vfx` kinds | `Effects.tsx`, `particles.tsx`. A new `vfx.kind` needs an entry in `EFFECT`, or in `DRAWN` to stay as it is |
+| Camera of models and of full realistic views | `src/script/modelCamera.ts` (choice), `remotion/lib/model/stageCamera.ts` (moves round the stage) |
+
+**Building a full realistic view** for a new main subject (`volcano` and `fireworks` are the examples to follow):
+
+1. Plan it as an OpenSpec change. Collect sourced sizes for the fact sheet.
+2. Put the pure part in `remotion/lib/model/`: its sizes from the sheet, its events, its named places, and a camera aimed at them with `aim.ts`. Work every frame out from the time alone.
+3. Draw it in `remotion/three/engineering/<Subject>View.tsx` with the shared shaders in `remotion/three/realistic/glsl.ts`, in one unbroken landscape with light from one direction.
+4. Add its block to `ModelViewSchema` and `modelChecks.ts`, its default shots to `modelCamera.ts`, and its timing to `src/render/planModel.ts`.
+5. Show the owner stills beside an approved view, and go on only after approval.
+6. Name the block in `REALISTIC_VIEWS` (`src/script/modelLibrary.ts`) and in the library entry's `realisticView`, with nothing in it from a single video. Run `npm run model-catalogue`. Validation then asks for the view in every realistic video on that subject.
+7. Add a benchmark fixture (limit 2×) and document the block in `docs/SCRIPT_SYNTAX.md`.
+
+`npm run bench:engineering` compares its frame time with a normal scene (limit 2×). `npm run bench:look` compares the same scenes in both looks (limit 2×). `npm run ref:frames -- --check` confirms other scenes did not change.
 
 ## Where to change things
 

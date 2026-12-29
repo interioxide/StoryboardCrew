@@ -3,7 +3,7 @@ import { readMachineSheet } from "../script/engineeringChecks.js";
 import { readModelFile } from "../script/modelChecks.js";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { briefChannel, briefFormat, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import { briefChannel, briefFormat, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
@@ -16,7 +16,7 @@ import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScri
 import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
 import { resolveAutoCameras } from "../script/autoCamera.js";
-import { DEFAULT_OVERLAYS, ScriptJsonSchema, type VideoFormat, type VideoMode } from "../script/scriptJson.js";
+import { DEFAULT_OVERLAYS, ScriptJsonSchema, type VideoFormat, type VideoLook, type VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
@@ -76,6 +76,12 @@ export function formatConsistencyErrors(scriptFormat: VideoFormat, briefF?: Vide
   return [`script.json format "${scriptFormat}" does not match brief.md Format: ${FORMAT_LABEL[briefF]}`];
 }
 
+/** script.json's look must agree with brief.md Look: (absent in the brief = no claim). */
+export function lookConsistencyErrors(scriptLook: string | undefined, briefL?: VideoLook): string[] {
+  if (briefL === undefined || briefL === scriptLook) return [];
+  return [scriptLook === undefined ? `script.json is missing "look": "${briefL}" (brief.md names it)` : `script.json look "${scriptLook}" does not match brief.md Look: ${briefL}`];
+}
+
 /** All errors for a script.json (reads the sibling script.md and, in documentary mode, research.md). Throws on unreadable files or bad config. */
 export function validateScriptJsonFile(path: string, channelsRoot?: string): string[] {
   const dir = dirname(path);
@@ -108,6 +114,8 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   const rawFormat = (json as { format?: unknown } | null)?.format;
   const scriptFormat: VideoFormat = rawFormat === "landscape-16x9" ? "landscape-16x9" : "short-9x16";
   consistency.push(...formatConsistencyErrors(scriptFormat, briefFormat(dir)));
+  const rawLook = (json as { look?: unknown } | null)?.look;
+  consistency.push(...lookConsistencyErrors(typeof rawLook === "string" ? rawLook : undefined, briefLook(dir)));
   consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
   const rawEnding = (json as { ending?: unknown } | null)?.ending;

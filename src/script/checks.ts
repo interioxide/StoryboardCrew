@@ -1,6 +1,6 @@
 import { EngineeringSchema } from "../config/styleBibleTypes.js";
 import { engineeringErrors, engineeringWarnings, type SheetFile } from "./engineeringChecks.js";
-import { modelErrors, modelValues, modelWarnings, type ModelFileRead } from "./modelChecks.js";
+import { modelErrors, modelValues, modelWarnings, realisticViewWarnings, type ModelFileRead } from "./modelChecks.js";
 import { resolveSheet } from "./machineSheet.js";
 import { FORMAT } from "../render/format.js";
 import type { ChannelConfig } from "../config/channel.js";
@@ -1351,6 +1351,7 @@ export function sceneWarnings(
   const out: string[] = [];
   out.push(...engineeringWarnings(script.scenes, { wordsPerSecond: wps, readWps: ctx.readWps ?? 3.5 }));
   out.push(...modelWarnings(script.scenes, ctx.modelFile ?? {}, wps, ctx.machineSheet?.sheet ? modelValues(resolveSheet(ctx.machineSheet.sheet)) : {}));
+  if (script.look === "realistic") out.push(...realisticViewWarnings(script.scenes, ctx.modelFile ?? {}));
   out.push(...movementWarnings(script), ...shotJoinWarnings(script.scenes));
   let shotCount = 0;
   /** Seconds the last scene's final shot ran, for a scene that plays on from it (continuesShot). */

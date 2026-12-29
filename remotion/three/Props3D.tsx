@@ -12,6 +12,7 @@ import { buildFoliageCanopyData, buildSculptedIslandData, type TerrainMeshData }
 import { getBuildingWallTexture, getFacadeTexture, getRoofTexture, getSurfaceRoughnessMap } from "./textures";
 import { SurfaceMaterial } from "./materials";
 import { harmonizeGlbMaterial } from "../lib/materials";
+import { TreeCard } from "./realistic/Outdoors";
 import { useRenderStyle } from "./RenderStyleContext";
 import { waterWaveAt } from "./Water3D";
 import { Flag3D } from "./Flag3D";
@@ -165,6 +166,10 @@ function normalizeGlbScene(raw: THREE.Object3D, targetHeightM?: number, harmoniz
 }
 
 const screenTexCache = new Map<string, THREE.Texture>();
+
+/** Printed paper: evenly bright when illustrated, lit by the scene in the realistic look. */
+const Note: React.FC<{ attach?: string; map?: THREE.Texture; color?: string; side?: THREE.Side }> = props =>
+  useRenderStyle().look === "realistic" ? <meshStandardMaterial roughness={0.9} {...props} /> : <meshBasicMaterial {...props} />;
 
 const ModelScreenOverlay: React.FC<{ scene: THREE.Object3D; imageFile: string }> = ({ scene, imageFile }) => {
   const { advance } = useThree();
@@ -340,6 +345,7 @@ const SingleProp: React.FC<{
   const baseY = isBoat ? (prop.y ?? -0.52) + (wave?.y ?? 0) * waveScale : (prop.y ?? 0) + airHoverY + flightClimbY;
 
   // Subtle wind sway for trees.
+  const realistic = useRenderStyle().look === "realistic";
   const treeWind = prop.type === "tree" ? Math.sin(tSec * 1.4 + prop.x * 0.7) * 0.032 : 0;
 
   return (
@@ -513,24 +519,24 @@ const SingleProp: React.FC<{
                     {/* Layered paper-edge banknote stack body */}
                     <mesh castShadow receiveShadow>
                       <boxGeometry args={[0.58, h, 0.31]} />
-                      <meshBasicMaterial attach="material-0" map={edgeTex} />
-                      <meshBasicMaterial attach="material-1" map={edgeTex} />
-                      <meshBasicMaterial attach="material-2" map={faceTex} />
-                      <meshBasicMaterial attach="material-3" color={theme.dark} />
-                      <meshBasicMaterial attach="material-4" map={edgeTex} />
-                      <meshBasicMaterial attach="material-5" map={edgeTex} />
+                      <Note attach="material-0" map={edgeTex} />
+                      <Note attach="material-1" map={edgeTex} />
+                      <Note attach="material-2" map={faceTex} />
+                      <Note attach="material-3" color={theme.dark} />
+                      <Note attach="material-4" map={edgeTex} />
+                      <Note attach="material-5" map={edgeTex} />
                     </mesh>
                     {/* Crisp ink rim around bundle */}
                     <InkBox size={[0.59, 0.014, 0.32]} position={[0, -h / 2 + 0.002, 0]} color={theme.dark} castShadow={false} />
                     {/* Printed paper currency wrapper strap (bundle value visible from front & top) */}
                     <mesh position={[0, 0.003, 0]} castShadow>
                       <boxGeometry args={[0.165, h + 0.013, 0.328]} />
-                      <meshBasicMaterial attach="material-0" color="#FEF3C7" />
-                      <meshBasicMaterial attach="material-1" color="#FEF3C7" />
-                      <meshBasicMaterial attach="material-2" map={strapTex} />
-                      <meshBasicMaterial attach="material-3" color="#FEF3C7" />
-                      <meshBasicMaterial attach="material-4" map={strapTex} />
-                      <meshBasicMaterial attach="material-5" map={strapTex} />
+                      <Note attach="material-0" color="#FEF3C7" />
+                      <Note attach="material-1" color="#FEF3C7" />
+                      <Note attach="material-2" map={strapTex} />
+                      <Note attach="material-3" color="#FEF3C7" />
+                      <Note attach="material-4" map={strapTex} />
+                      <Note attach="material-5" map={strapTex} />
                     </mesh>
                   </group>
                 );
@@ -539,7 +545,7 @@ const SingleProp: React.FC<{
               {tSec >= layout.topBillDelay && (
                 <mesh position={layout.topBillPos} rotation={[-Math.PI / 2, 0.04, 0.18]} castShadow>
                   <planeGeometry args={[0.58, 0.31]} />
-                  <meshBasicMaterial map={faceTex} side={THREE.DoubleSide} />
+                  <Note map={faceTex} side={THREE.DoubleSide} />
                 </mesh>
               )}
               {/* Gleaming metallic coin mini-stacks beside the cash */}
@@ -686,7 +692,8 @@ const SingleProp: React.FC<{
         )}
 
         {/* Sculpted illustrated tree with bark-textured flared roots, forked branches, and noise-displaced vertex-AO canopy */}
-        {prop.type === "tree" && (
+        {prop.type === "tree" && realistic && <TreeCard kind="broad" tall={3.6} flip={prop.x > 0} />}
+        {prop.type === "tree" && !realistic && (
           <group>
             {/* Flared root base + tapered bark trunk */}
             <mesh position={[0, 0.2, 0]} castShadow receiveShadow>

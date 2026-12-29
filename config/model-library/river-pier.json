@@ -1,5 +1,6 @@
 {
   "summary": "A bridge pier on bored piles, built inside a steel wall in a river; show it with the `works` view.",
+  "realisticView": "works",
   "optional": [],
   "model": {
     "parts": [

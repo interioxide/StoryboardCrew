@@ -7,10 +7,11 @@ import {
 } from "./cameraRules.js";
 import { withCarriedState } from "./carryOver.js";
 import { type Camera3d, Camera3dSchema, type CharacterSpec, type ParsedScriptJson, type Scene, type ScriptJson } from "./scriptJson.js";
+import { isView, type Rule, stageRule, viewCamera, viewMove } from "./modelCamera.js";
 import { parseTaggedNarration } from "./tags.js";
 
-export type CameraChoice = { sceneId: string; camera: Camera3d; reason: string };
-type Rule = { candidates: Camera3d[]; reason: string };
+/** `camera` is a scene camera, or the move a full realistic view makes. */
+export type CameraChoice = { sceneId: string; camera: string; reason: string };
 type Scene3d = NonNullable<Scene["scene3d"]>;
 /** A 3D scene ready to be judged: characters as they really start it, after `continues`. */
 type Staged = { scene: Scene; s3: Scene3d; cast: CharacterSpec[]; main: CharacterSpec | undefined; portrait: boolean };
@@ -165,15 +166,29 @@ function finalShot(s: Scene): { camera: Camera3d; followTarget: string | undefin
  */
 export function resolveAutoCameras(script: ParsedScriptJson, rules: CameraRules = DEFAULT_CAMERA_RULES): { script: ScriptJson; choices: CameraChoice[] } {
   const auto = new Set<number>();
-  const scenes: Scene[] = script.scenes.map((s, i) => {
+  const realistic = script.look === "realistic";
+  const views: CameraChoice[] = [];
+  let lastMove: string | undefined;
+  const scenes: Scene[] = script.scenes.map((given, i) => {
+    let s: typeof given = given;
     if (!s.scene3d) return s as Scene;
-    const { camera } = s.scene3d;
-    if (camera !== "auto") return { ...s, scene3d: { ...s.scene3d, camera } };
-    if (!isEngineering(s.scene3d as Scene3d)) auto.add(i);
-    return { ...s, scene3d: { ...s.scene3d, camera: FALLBACK } };
+    // A full view aims its own camera; the scene's is not used. Illustrated videos keep a dam's or pier's calm flight.
+    const model = s.scene3d.model;
+    if (model && (realistic || model.volcano || model.fireworks)) {
+      const own = viewCamera(s.role, model, Math.max(1, parseTaggedNarration(s.narration).words.length), lastMove);
+      if (own) {
+        views.push({ sceneId: s.id, camera: own.move, reason: own.reason });
+        s = { ...s, scene3d: { ...s.scene3d, model: own.model } };
+      }
+    }
+    lastMove = viewMove(s.scene3d!.model);
+    const { camera } = s.scene3d!;
+    if (camera !== "auto") return { ...s, scene3d: { ...s.scene3d, camera } } as Scene;
+    if (!isEngineering(s.scene3d as Scene3d) || (realistic && !isView(model))) auto.add(i);
+    return { ...s, scene3d: { ...s.scene3d, camera: FALLBACK } } as Scene;
   });
   const out: ScriptJson = { ...script, scenes };
-  if (auto.size === 0) return { script: out, choices: [] };
+  if (auto.size === 0) return { script: out, choices: views };
 
   const casts = withCarriedState(out).scenes.map(s => s.characters ?? []);
   const counted = (s: Scene) => s.role !== "outro" && s.role !== "shoutout";
@@ -200,7 +215,7 @@ export function resolveAutoCameras(script: ParsedScriptJson, rules: CameraRules 
     return run >= 3;
   };
 
-  const choices: CameraChoice[] = [];
+  const choices: CameraChoice[] = [...views];
   let impactUsed = false;
   for (const i of auto) {
     const scene = scenes[i]!, s3 = scene.scene3d!, cast = casts[i]!, before = scenes[i - 1];
@@ -208,7 +223,12 @@ export function resolveAutoCameras(script: ParsedScriptJson, rules: CameraRules 
     const staged: Staged = { scene, s3, cast, main, portrait: script.format !== "landscape-16x9" };
     let pick: { camera: Camera3d; reason: string; followTarget?: string | undefined } | undefined;
 
-    if (scene.continuesShot && before?.scene3d) {
+    if (isEngineering(s3)) {
+      const rule = stageRule(scene.role, s3);
+      const fresh = rule.candidates.filter(c => before?.scene3d?.camera !== c);
+      const camera = fresh.find(c => !counted(scene) || used.has(c) || used.size < rules.max_move_kinds_per_video) ?? fresh[0] ?? rule.candidates[0]!;
+      pick = { camera, reason: rule.reason };
+    } else if (scene.continuesShot && before?.scene3d) {
       const last = finalShot(before);
       const who = s3.followTarget ?? last.followTarget;
       const target = who ? named(cast, who) : cast[0];
@@ -246,5 +266,6 @@ export function resolveAutoCameras(script: ParsedScriptJson, rules: CameraRules 
     if (rules.impact_moves.includes(pick.camera)) impactUsed = true;
     choices.push({ sceneId: scene.id, camera: pick.camera, reason: pick.reason });
   }
-  return { script: out, choices };
+  const order = new Map(scenes.map((s, i) => [s.id, i]));
+  return { script: out, choices: choices.sort((a, b) => order.get(a.sceneId)! - order.get(b.sceneId)!) };
 }

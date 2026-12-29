@@ -1859,7 +1859,8 @@ export const Environment3D: React.FC<{
               color={landColor}
               snow={weather === "snow"}
               wet={weather === "rain" ? 1 : naturalSky.dark > 0.5 && cover === "asphalt" ? 0.55 : 0}
-              position={[0, 0, waterLayout === "ocean-front" || waterLayout === "river-bank" ? -23.7 : waterLayout === "horizon" ? 20 : 0]}
+              // The land ends at the shoreline: 120 m deep, away from the water.
+              position={[0, 0, waterLayout === "ocean-front" || waterLayout === "river-bank" ? WATER_LAYOUT_METRICS[waterLayout].shoreZ - 60 : waterLayout === "horizon" ? WATER_LAYOUT_METRICS.horizon.shoreZ + 60 : 0]}
               size={waterLayout === "none" ? [600, 600] : [600, 120]}
             />
           )}
