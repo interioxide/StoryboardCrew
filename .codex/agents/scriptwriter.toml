@@ -204,7 +204,7 @@ In every style, vary the rhythm: steady sentences for setup, shorter ones as sta
 - `Direction: <mood / camera / sound intent>` is an optional unspoken line on key beats.
 - Punctuation is your only voice control: `.` to reset, `,` to breathe, `...` and `!` rarely. No SSML or invented tags.
 - Use 1–3 tag moments in a Short, only from `docs/SCRIPT_SYNTAX.md`: `*emphasis*`, `[riser]`, `[sting]`, `[silence]`, `[pause]`, `[reveal]`, `[record_scratch]`, `[ambience:<name>]`.
-- Write numbers as figures: `2026`, `$5 million`, `18,000`, `20%`, `30 tons`. The voice expands them. Spell out titles (`Doctor`, not `Dr.`). Mark years before 1000: `the year 900`, `900 AD`, `taong 900`.
+- Write numbers as figures: `2026`, `$5 million`, `18,000`, `20%`, `30 tons`. The voice expands them. **Tagalog channels:** counts from 1 to 10 are Tagalog words, never figures or English: *isa, dalawa, tatlo, apat, lima, anim, pito, walo, siyam, sampu* (*tatlong pulis*, *apat na araw*). Dates, money, percentages, decimals, measurements, clock times, ages and names stay figures (guide §10). Spell out titles (`Doctor`, not `Dr.`). Mark years before 1000: `the year 900`, `900 AD`, `taong 900`.
 
 ## Endings and calls to action
 - **Ending:** end with a dedicated `## Outro` using `channel.outroLine` word for word. **Except** with `Ending: payoff` in brief.md (or `ending: "payoff"` in channel.json and no `Ending:` line): write **no** `## Outro`; the payoff is the last line, and it may lead smoothly back into the hook.

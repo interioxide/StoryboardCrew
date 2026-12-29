@@ -47,12 +47,47 @@ function ctaIssues(text: string): string[] {
 const COUNTABLE_TL_NOUNS =
   "bansa|pulis|tao|bahay|barko|isla|lungsod|bayan|probinsya|lalawigan|sundalo|estudyante|pamilya|kumpanya|kompanya|proyekto|kaso|beses|piso";
 
+/** 1–10 as Tagalog words: [alone, before a noun]. */
+const SMALL_TL: Record<string, [string, string]> = {
+  "1": ["isa", "isang"], "2": ["dalawa", "dalawang"], "3": ["tatlo", "tatlong"], "4": ["apat", "apat na"], "5": ["lima", "limang"],
+  "6": ["anim", "anim na"], "7": ["pito", "pitong"], "8": ["walo", "walong"], "9": ["siyam", "siyam na"], "10": ["sampu", "sampung"],
+};
+/** What follows a digit that stays a figure: money and scales, percent, measurements, ages, clock times, months. */
+const FIGURE_AFTER_RE =
+  /^(?:%|\s*(?:percent|porsyento|porsiyento|piso|pesos?|dollars?|euros?|thousand|libo|million|milyon|billion|bilyon|trillion|trilyon|km|kilometers?|kilometro|miles?|meters?|metro|m|cm|centimeters?|mm|millimeters?|nm|ft|feet|foot|inch(?:es)?|kg|kilos?|kilograms?|kilo|grams?|lbs?|tons?|tonelada|liters?|litro|mph|kph|degrees|°[CF]?|[AP]\.?M\.?|anyos|january|february|march|april|may|june|july|august|september|october|november|december)(?![\p{L}]))/iu;
+/** What comes before a digit that names something ("Apollo 8", "episode 3") or tells an age, a year or the time. */
+const LABEL_BEFORE_RE = /(?:^|[^\p{L}])(?:no\.?|number|numero|episode|part|step|level|chapter|edad(?:\s+na)?|taong|alas|ala)\s+$/iu;
+/** Capitalised words that open a sentence before a count, unlike a name. */
+const TL_OPENERS = new Set(["ang", "mga", "sa", "ng", "nang", "may", "mayroon", "halos", "higit", "mahigit", "isa", "pero", "kasi", "kaya", "dahil", "at", "o", "noong", "pagkatapos", "makalipas", "matapos", "loob", "lahat", "umabot", "mula", "bago", "kahit", "kapag", "kung", "nasa", "wala", "lang", "tig"]);
+
+/** Narration writes 1–10 as Tagalog words, so the voice and captions say "tatlo", not "three". */
+function smallNumberIssues(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/(?<![#$€£₱\p{L}\d.,:°–—-])(10|[1-9])(?![\p{L}\d:–—-]|[.,]\d)/gu)) {
+    const n = m[1]!;
+    const before = text.slice(0, m.index);
+    const after = text.slice(m.index + n.length);
+    const prev = before.match(/([\p{L}'’-]+)\s+$/u)?.[1];
+    const next = after.match(/^\s+(?:na\s+)?(\p{L}+)/u)?.[1]?.toLowerCase() ?? "";
+    const time = Object.entries(TIME_UNIT_EN).find(([tl, en]) => tl === next || en.includes(next))?.[0];
+    if (FIGURE_AFTER_RE.test(after) || LABEL_BEFORE_RE.test(before) || /(?:PHP|USD|EUR|GBP|JPY)\s+$/.test(before)) continue;
+    // "May 5" is a date unless something is counted; any other capitalised word is a name ("Apollo 8", "March 5").
+    if (prev === "May" && !time && !/^\s+na\s/.test(after)) continue;
+    if (prev && /^\p{Lu}/u.test(prev) && !TL_OPENERS.has(prev.toLowerCase())) continue;
+    const [alone, linked] = SMALL_TL[n]!;
+    if (time) out.push(`"${n}${after.match(/^\s+(?:na\s+)?\p{L}+/u)![0]}": say 1–10 in Tagalog: "${linked} ${time}" (${GUIDE} §10)`);
+    else out.push(`"${n}": write 1–10 as a Tagalog word: "${alone}", or "${linked}" before a noun (${GUIDE} §10)`);
+  }
+  return out;
+}
+
 /** Numbers written as digits before a Tagalog noun need the linker "na": "182 na bansa", not "182 bansa". */
-function numberLinkerIssues(text: string): string[] {
+function numberLinkerIssues(text: string, narration: boolean): string[] {
   const re = new RegExp(`(?<![#$€£₱\\p{L}\\d-])(\\d{1,3}(?:,\\d{3})*)[ \\t]+(${COUNTABLE_TL_NOUNS})(?![\\p{L}-])`, "giu");
   const out: string[] = [];
   for (const m of text.matchAll(re)) {
     const [all, num, noun] = m as unknown as [string, string, string];
+    if (narration && isSmall(num)) continue; // smallNumberIssues asks for the word instead
     // Skip 4-digit years (e.g. 1951..2099) if ever matched without comma
     const numericVal = Number(num.replace(/,/g, ""));
     if (!num.includes(",") && numericVal >= 1000 && numericVal <= 2099) continue;
@@ -66,23 +101,25 @@ const TIME_UNIT_EN: Record<string, [string, string]> = {
   linggo: ["week", "weeks"], buwan: ["month", "months"], taon: ["year", "years"],
 };
 
-/** Counted time is written and said in English ("42 days", not "42 na araw"); ages use "anyos" ("14 anyos"). */
+const isSmall = (n: string) => n in SMALL_TL;
+
+/** Counted time above 10 is written and said in English ("42 days", not "42 na araw"); ages use "anyos" ("14 anyos"). */
 function timeCountIssues(text: string): string[] {
   const num = "(?<![#$€£₱\\p{L}\\d.,-])(\\d+(?:,\\d{3})*(?:\\.\\d+)?)";
   const units = new RegExp(`${num}[ \\t]+(?:na[ \\t]+)?(${Object.keys(TIME_UNIT_EN).join("|")})(?![\\p{L}-])`, "giu");
   const ages = new RegExp(`${num}[ \\t]+(?:na[ \\t]+)?taong[ \\t]+gulang(?![\\p{L}-])`, "giu");
   return [
-    ...[...text.matchAll(units)].map(([all, n, unit]) => {
-      const [one, many] = TIME_UNIT_EN[unit!.toLowerCase()]!;
-      return `"${all}": say counted time in English: "${n} ${n === "1" ? one : many}" (${GUIDE} §10)`;
+    ...[...text.matchAll(units)].filter(([, n]) => !isSmall(n!)).map(([all, n, unit]) => {
+      return `"${all}": say counted time above 10 in English: "${n} ${TIME_UNIT_EN[unit!.toLowerCase()]![1]}" (${GUIDE} §10)`;
     }),
     ...[...text.matchAll(ages)].map(([all, n]) => `"${all}": write ages with "anyos": "${n} anyos" (${GUIDE} §10)`),
   ];
 }
 
-/** Grammar issues in one piece of Tagalog text. */
-export function tagalogIssues(text: string): string[] {
-  return [...particleIssues(text), ...numberLinkerIssues(text), ...timeCountIssues(text), ...hyphenIssues(text), ...ctaIssues(text)];
+/** Grammar issues in one piece of Tagalog text. Spoken text (`narration`) also writes 1–10 as words; labels and titles may keep figures. */
+export function tagalogIssues(text: string, opts: { narration?: boolean } = {}): string[] {
+  const narration = opts.narration ?? false;
+  return [...particleIssues(text), ...(narration ? smallNumberIssues(text) : []), ...numberLinkerIssues(text, narration), ...timeCountIssues(text), ...hyphenIssues(text), ...ctaIssues(text)];
 }
 
 const KNOWN_UNITS = new Set(["USD", "PHP", "SGD", "EUR", "GBP", "CEO", "CFO", "NBA", "USA", "DNA", "PDF", "AI", "TV", "OK", "AM", "PM", "PH", "SG"]);
@@ -105,7 +142,8 @@ export function unexplainedAcronyms(fullText: string): string[] {
 
 /** Issues for several labelled texts, each prefixed with its label (e.g. "beat b2: …"). */
 export function tagalogWarnings(texts: [label: string, text: string][]): string[] {
-  const perText = texts.flatMap(([label, text]) => tagalogIssues(text).map(i => `${label}: ${i}`));
+  const spoken = (label: string) => /^(?:hook|shoutout|outro|beat .*)$/.test(label);
+  const perText = texts.flatMap(([label, text]) => tagalogIssues(text, { narration: spoken(label) }).map(i => `${label}: ${i}`));
   const narrationOnly = texts.filter(([label]) => label === "hook" || label.startsWith("beat ") || label.startsWith("scene ") && !label.includes("onScreenText")).map(([, t]) => t).join(" ");
   const acro = narrationOnly ? unexplainedAcronyms(narrationOnly).map(i => `narration: ${i}`) : [];
   return [...perText, ...acro];

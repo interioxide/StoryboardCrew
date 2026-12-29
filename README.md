@@ -345,11 +345,13 @@ For a channel with `"language": "tl"`, the scriptwriter, scene-director and publ
 - natural Tagalog word order instead of English word order
 - Taglish verbs (`i-follow`, `nag-viral`)
 - KWF spelling
+- counts from 1 to 10 spoken in Tagalog (`tatlong pulis`, `limang minuto`), while dates, money, percentages and measurements stay figures
 
 On these channels `npm run validate` also prints `warn tagalog:` lines for the mistakes a program can catch:
 - a wrong `rin/din`, `raw/daw`, `rito/dito` or `roon/doon`
 - un-hyphenated English verbs like `nagviral`
 - a bare `Like, Share and Follow`
+- a count from 1 to 10 written as a figure in the narration (`3 na pulis` instead of `tatlong pulis`)
 
 The warnings never fail validation; the agents fix them before handing off. Use Edge TTS (`fil-PH-AngeloNeural`, `fil-PH-BlessicaNeural`) or ElevenLabs `eleven_multilingual_v2` for Tagalog, because Kokoro speaks English only.
 

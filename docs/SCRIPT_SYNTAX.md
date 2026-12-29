@@ -86,7 +86,7 @@ Always write years, currency amounts, counts, percentages, and measurements as *
 - Money: `$700`, `$1,500`, `$5 million`, `$1.5B`
 - Measurements & counts: `30 tons`, `18,000`, `50,000 miles`, `20%`, `3nm`, `60mph`
 
-The TTS pipeline (`expandNumbersForTts` in `src/render/numbers.ts`) automatically expands numeric tokens into natural spoken English for Kokoro while preserving the digits in captions and `script.md`. Tagalog ages are the exception: `14 anyos` is said "katorse anyos" (the caption still shows `14 anyos`).
+The TTS pipeline (`expandNumbersForTts` in `src/render/numbers.ts`) automatically expands numeric tokens into natural spoken English for Kokoro while preserving the digits in captions and `script.md`. Tagalog ages are the exception: `14 anyos` is said "katorse anyos" (the caption still shows `14 anyos`). On Tagalog channels, narration writes counts from 1 to 10 as Tagalog words instead of figures: `tatlong pulis`, `limang minuto` (see `docs/TAGALOG_GUIDE.md` §10).
 
 ## Full Example
 ```text
