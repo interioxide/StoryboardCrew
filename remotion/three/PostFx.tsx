@@ -4,10 +4,10 @@ import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
-import { BokehPass } from "three/examples/jsm/postprocessing/BokehPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { seedGtaoNoise } from "./seedGtaoNoise";
+import { CutoutBokeh } from "./realistic/CutoutBokeh";
 import type { DofParams } from "../lib/postfx";
 
 /**
@@ -41,7 +41,7 @@ export const PostFx: React.FC<{
       gtao.blendIntensity = aoIntensity;
       composer.addPass(gtao);
     }
-    const bokeh = new BokehPass(scene, camera, { focus: focusDistance, aperture: dof.aperture, maxblur: dof.maxblur });
+    const bokeh = new CutoutBokeh(scene, camera, { focus: focusDistance, aperture: dof.aperture, maxblur: dof.maxblur });
     composer.addPass(bokeh);
     const bloom = new UnrealBloomPass(new THREE.Vector2(size.width, size.height), bloomStrength, 0.15, bloomThreshold);
     composer.addPass(bloom);

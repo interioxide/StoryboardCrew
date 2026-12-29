@@ -32,6 +32,8 @@ const SHORELINE_TREE_MARGIN = 0.5;
 import { aerialCommunityLayout, isInsideRoadCorridor, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
 import { RealisticHouse } from "./realistic/House";
+import { RealisticRoom } from "./realistic/Room";
+import type { RoomOptions } from "../lib/realisticRoom";
 import { getAoWallPlaneGeometry } from "../lib/geo/vertexAo";
 import { buildRoomTrimSpecs } from "../lib/geo/trim";
 import { useRenderStyle } from "./RenderStyleContext";
@@ -1651,8 +1653,10 @@ export const Environment3D: React.FC<{
   isShowcaseShot?: boolean;
   monumentalRadius?: number;
   focusPoint?: readonly [number, number, number];
+  /** Things on a room's back wall, which its windows keep clear of. */
+  hungOnWall?: RoomOptions["hung"];
   frame: number;
-}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, monumentalRadius = 0, focusPoint, frame }) => {
+}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, monumentalRadius = 0, focusPoint, hungOnWall, frame }) => {
   const { look, shadingMode, cameraRelativeRim, architecturalTrim } = useRenderStyle();
   const realistic = look === "realistic";
   const { fps } = useVideoConfig();
@@ -1730,6 +1734,14 @@ export const Environment3D: React.FC<{
     const s = REALISTIC_SKY[nowLighting];
     return { ...s, zenith: envPalette?.skyTop ?? s.zenith, horizon: envPalette?.skyBottom ?? s.horizon, haze: envPalette?.fogColor ?? s.haze };
   }, [nowLighting, envPalette?.skyTop, envPalette?.skyBottom, envPalette?.fogColor]);
+  /** A room built in full, for the realistic look. Prison cells keep their own walls. */
+  const realRoom: RoomOptions | undefined = realistic && isRoom && !isPrison ? {
+    house: enclosure?.house, windows: enclosure?.windows ?? "none", arch: enclosure?.archStyle ?? "none", ceiling: enclosure?.ceiling ?? "none", era,
+    wallColor: wallBase, trimColor: enclosure?.trimColor, drapeColor: accentColor, trim: architecturalTrim ?? true, hung: hungOnWall,
+  } : undefined;
+  /** Indoors by day most light comes through the windows, so the light from the camera's side gives way to it. */
+  const roomKey = realRoom && (realRoom.house || realRoom.windows !== "none") ? (naturalSky.dark < 0.3 ? 0.5 : 0.72) : 0.85;
+  const roomBackdrop = backdrop && backdrop !== "none" ? backdrop : enclosure?.windows === "panoramic" ? "skyline" : isPreModern || enclosure?.house ? "town" : "none";
   const cover = realistic ? COVER_OF[groundKind] : undefined;
   /** Rain, snow and mist hide what is far off. */
   const murk = weather === "mist" ? 0.22 : weather === "snow" ? 0.35 : weather === "rain" ? 0.5 : 1;
@@ -1804,7 +1816,6 @@ export const Environment3D: React.FC<{
       ? cameraRelativeRimPos(cameraPos, focusPoint ?? [0, 1, 0], 13, 7.5)
       : [0, 7.5, -12];
   void practicalGlow;
-  void architecturalTrim;
 
   return (
     <>
@@ -1834,7 +1845,9 @@ export const Environment3D: React.FC<{
                     ? [fogColor, 26, 66]
                     : natural
                       ? [fogColor, HAZE[0] * murk, HAZE[1] * murk]
-                      : [fogColor, 16, 46]
+                      : realRoom
+                        ? [fogColor, 40, 160]
+                        : [fogColor, 16, 46]
         }
       />
 
@@ -1862,7 +1875,7 @@ export const Environment3D: React.FC<{
       <directionalLight
         position={keyPos}
         target={keyTarget}
-        intensity={mood.keyIntensity}
+        intensity={mood.keyIntensity * (realRoom ? roomKey : 1)}
         color={mood.key}
         castShadow
         shadow-mapSize-width={2048}
@@ -2171,6 +2184,10 @@ export const Environment3D: React.FC<{
       {/* Modular Indoor Room Enclosure */}
       {isRoom && (
         <group position={[0, 0, -8.5]}>
+          {realRoom && (
+            <RealisticRoom options={realRoom} lighting={nowLighting} sky={naturalSky} backdrop={roomBackdrop} weather={weather ?? "none"} t={frame / fps} />
+          )}
+          {!realRoom && (<>
           {/* Back wall + left & right return walls so wide/angled cameras never see sky */}
           <InkBox size={[26, 9.6, 0.5]} position={[0, 4.8, 0]} color={wallBase} kind={isPrison ? "stone" : "plaster"} map={isPrison ? undefined : wallTex} castShadow={false} />
           {shadingMode === "pbr" && (
@@ -2195,6 +2212,7 @@ export const Environment3D: React.FC<{
           {!isPrison && buildRoomTrimSpecs({ enabled: architecturalTrim ?? true, era }).map((strip, idx) => (
             <InkBox key={`trim-${idx}`} size={strip.size} position={strip.pos} color={wallTrim} kind={strip.kind} castShadow={false} />
           ))}
+          </>)}
           {(enclosure?.archStyle === "columns" || enclosure?.archStyle === "roman" || enclosure?.archStyle === "gothic") && (
             <group>
               {[-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((cx, i) => (
@@ -2226,7 +2244,7 @@ export const Environment3D: React.FC<{
               ))}
             </group>
           )}
-          {enclosure?.windows && enclosure.windows !== "none" && (
+          {!realRoom && enclosure?.windows && enclosure.windows !== "none" && (
             <>
               <InteriorWindows3D
                 style={enclosure.windows}
@@ -2248,10 +2266,10 @@ export const Environment3D: React.FC<{
               />
             </>
           )}
-          {enclosure?.ceiling === "beamed" && [-6, -2, 2, 6].map((bx, i) => (
+          {!realRoom && enclosure?.ceiling === "beamed" && [-6, -2, 2, 6].map((bx, i) => (
             <InkBox key={i} size={[0.45, 0.45, 8]} position={[bx, 8.6, 3.6]} color={wallTrim} castShadow={false} />
           ))}
-          {enclosure?.ceiling === "flat" && (
+          {!realRoom && (enclosure?.ceiling === "flat" || (realistic && isPrison)) && (
             <InkBox size={[26, 0.4, 18.5]} position={[0, 9.2, 9]} color={wallTrim} kind={isPrison ? "stone" : "plaster"} castShadow={false} />
           )}
           {enclosure?.ceiling === "vaulted" && (

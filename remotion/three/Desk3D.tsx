@@ -3,6 +3,8 @@ import * as THREE from "three";
 import type { SceneEra } from "../../src/script/scriptJson.js";
 import { getBeveledBoxGeometry } from "../lib/bevelGeo";
 import { getScreenTexture, type ScreenMotif, type ScreenSubject } from "./screenTextures";
+import { buildDesk } from "../lib/realisticFurniture";
+import { BuiltParts } from "./realistic/House";
 import { ContactShadow } from "./ContactShadow";
 import { useRenderStyle } from "./RenderStyleContext";
 import { SurfaceMaterial, type SurfaceMaterialKind } from "./materials";
@@ -168,6 +170,8 @@ export const Desk3D: React.FC<Desk3DProps> = ({
   const resolvedStyle: DeskStyle =
     deskStyle ?? (isModern ? "modern-table" : isHistorical ? "conference" : "executive");
 
+  /** The realistic look builds the desks with drawers in full; the plain tables already have their true shape. */
+  const built = useRenderStyle().look === "realistic" && (resolvedStyle === "executive" || resolvedStyle === "study");
   const topColor = color ?? (isModern ? "#C89D6C" : isHistorical ? "#7C4A22" : "#8B4513");
   const edgeColor = shadeHex(topColor, -20);
   const bodyColor = shadeHex(topColor, -14);
@@ -178,6 +182,8 @@ export const Desk3D: React.FC<Desk3DProps> = ({
   return (
     <group>
       <ContactShadow width={2.9} depth={1.4} opacity={0.44} />
+      {built && <BuiltParts built={buildDesk(topColor, [2.86, 1.32, 1.34])} indoors />}
+      {!built && (<>
       {/* Beveled tabletop slab + recessed under-apron lip (top surface at y = 1.32) */}
       <Part size={[2.86, 0.11, 1.34]} pos={[0, 1.265, 0]} color={topColor} />
       <Part size={[2.76, 0.07, 1.24]} pos={[0, 1.18, 0]} color={edgeColor} />
@@ -245,6 +251,8 @@ export const Desk3D: React.FC<Desk3DProps> = ({
           <Part size={[2.4, 0.09, 0.1]} pos={[0, 0.26, 0]} color={legColor} />
         </group>
       )}
+
+      </>)}
 
       {/* Optional computer workstation — ONLY when storyline sets hasComputer: true */}
       {hasComputer ? (

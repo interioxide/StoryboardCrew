@@ -10,7 +10,8 @@ export type HouseStyle = (typeof HOUSE_STYLES)[number];
 export const isHouse = (name: string): name is HouseStyle => (HOUSE_STYLES as readonly string[]).includes(name);
 
 export type HousePattern =
-  | "sawali" | "bamboo" | "thatch" | "tiles" | "shingles" | "sheet" | "boards" | "stucco" | "masonry" | "adobe" | "timber" | "iron" | "capiz" | "room" | "glass";
+  | "sawali" | "bamboo" | "thatch" | "tiles" | "shingles" | "sheet" | "boards" | "stucco" | "masonry" | "adobe" | "timber" | "iron" | "capiz" | "room" | "glass"
+  | "cloth" | "linen" | "plaster" | "paint" | "enamel" | "steel" | "marble" | "leaf" | "clay" | "shade" | "pile" | "slats" | "paper";
 export type HousePart = { pattern: HousePattern; color: string; geo: THREE.BufferGeometry };
 export type HouseOptions = {
   style: HouseStyle;
@@ -28,13 +29,13 @@ export const ROOF_COLOR: Record<HouseStyle, string> = {
   "nipa-hut": "#8D7650", "wooden-house": "#5E5A55", "concrete-house": "#8C5A45", "bahay-na-bato": "#8E5A47", "mudbrick-house": "#A98A64", "stone-house": "#8E6150",
 };
 
-type V = readonly [number, number, number];
-const v = (a: V) => new THREE.Vector3(...a);
-const shade = (hex: string, k: number) => {
+export type V = readonly [number, number, number];
+export const v = (a: V) => new THREE.Vector3(...a);
+export const shade = (hex: string, k: number) => {
   const c = new THREE.Color(hex);
   return `#${c.multiplyScalar(k).getHexString()}`;
 };
-const random = (seed: number) => {
+export const random = (seed: number) => {
   let a = (seed * 2654435761 + 12345) >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -45,7 +46,7 @@ const random = (seed: number) => {
 };
 
 /** Collects faces for one material. `laid`: metres along and up the face; `tone`: how light this piece is. */
-class Faces {
+export class Faces {
   at: number[] = []; normal: number[] = []; laid: number[] = []; tone: number[] = []; index: number[] = [];
   vertex(p: THREE.Vector3, n: THREE.Vector3, a: number, b: number, tone: number): number {
     this.at.push(p.x, p.y, p.z); this.normal.push(n.x, n.y, n.z); this.laid.push(a, b); this.tone.push(tone);
@@ -69,13 +70,13 @@ class Faces {
   }
 }
 
-type Mat = readonly [HousePattern, string];
+export type Mat = readonly [HousePattern, string];
 /** A flat wall standing on `from`, running along `x`, facing `out`. */
-type Wall = { from: THREE.Vector3; x: THREE.Vector3; out: THREE.Vector3; w: number; h: number };
-type Hole = { x: number; y: number; w: number; h: number };
+export type Wall = { from: THREE.Vector3; x: THREE.Vector3; out: THREE.Vector3; w: number; h: number };
+export type Hole = { x: number; y: number; w: number; h: number };
 const UP = new THREE.Vector3(0, 1, 0);
 
-class Builder {
+export class Builder {
   faces = new Map<string, Faces>();
   constructor(readonly rand: () => number, readonly far: boolean) {}
   on([pattern, color]: Mat): Faces {
@@ -216,7 +217,7 @@ const wallsOf = (w: number, d: number, y: number, h: number): Record<"front" | "
   left: { from: v([-w / 2, y, -d / 2]), x: v([0, 0, 1]), out: v([-1, 0, 0]), w: d, h },
 });
 /** Places pieces on a wall: x along it, y up it, z out of it. */
-const onWall = (wall: Wall) => new THREE.Matrix4().makeBasis(wall.x, UP, wall.out).setPosition(wall.from);
+export const onWall = (wall: Wall) => new THREE.Matrix4().makeBasis(wall.x, UP, wall.out).setPosition(wall.from);
 
 type WindowLook = { frame: string; bars: readonly [number, number]; shutters?: string | undefined; grille?: boolean; sill: Mat; hood?: Mat | undefined; deep: number };
 function glazed(b: Builder, wall: Wall, o: Hole, look: WindowLook): void {

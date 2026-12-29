@@ -39,7 +39,8 @@ import { isNightLighting } from "../lib/objects/drawing";
 import { applyRest, gravityScene, restSetPieces } from "../lib/gravity3d";
 import { applyBattlefieldStandoff, battlefieldExtent } from "../lib/battlefield";
 import { leadProjectileTargets } from "../lib/projectileLead";
-import { hiddenShowcaseDressingIndices, snapToTabletopY, surfaceHeightAt, tabletopSurfaceAt, WALL_DRESSING } from "../lib/dressing";
+import { hiddenShowcaseDressingIndices, snapToTabletopY, surfaceHeightAt, tabletopSurfaceAt, WALL_DRESSING, hungOnBackWall } from "../lib/dressing";
+import { roomHeight } from "../lib/realisticRoom";
 import { hiddenOccludingDressingIndices, hiddenOccludingPropIndices } from "../lib/sightline";
 
 import { Character2D3D } from "./Character2D3D";
@@ -329,6 +330,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
     }];
   });
 
+  const hungOnWall = useMemo(() => hungOnBackWall(snappedDressing), [snappedDressing]);
   const showcaseHiddenDressing = isShowcaseShot && snappedDressing.length
     ? (() => {
         const midF = Math.round((shotStartF + shotEndF) / 2);
@@ -396,6 +398,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
           ground={scene3d.ground}
           water={scene3d.water}
           enclosure={scene3d.enclosure}
+          hungOnWall={hungOnWall}
           backdrop={scene3d.backdrop}
           weather={scene3d.weather}
           lighting={scene3d.lighting}
@@ -436,7 +439,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
             solidObstacles={extractSolidSetPieceBoxes(snappedSetPieces)}
           />
         )}
-        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} modelCatalog={modelCatalog} />}
+        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} modelCatalog={modelCatalog} lighting={activeLightingTo && activeLightingPct >= 0.5 ? activeLightingTo : scene3d.lighting} ceiling={scene3d.enclosure?.type === "room" ? roomHeight(scene3d.enclosure) : undefined} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (() => {
           const castSkinTones = Array.from(new Set(

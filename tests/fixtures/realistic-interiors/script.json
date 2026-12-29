@@ -1,0 +1,758 @@
+{
+  "version": 1,
+  "slug": "realistic-interiors",
+  "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+  "format": "short-9x16",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
+  "scenes": [
+    {
+      "id": "living",
+      "role": "hook",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "era": "modern",
+        "lighting": "day",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "windows": "curtained"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "dressing": [
+          {
+            "kind": "sofa",
+            "pos": [
+              -1.6,
+              0,
+              -1.6
+            ]
+          },
+          {
+            "kind": "rug",
+            "pos": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "kind": "floor-lamp",
+            "pos": [
+              -3.2,
+              0,
+              -1.7
+            ]
+          },
+          {
+            "kind": "bookshelf",
+            "pos": [
+              2.6,
+              0,
+              -2.2
+            ]
+          },
+          {
+            "kind": "armchair",
+            "pos": [
+              1.7,
+              0,
+              -0.9
+            ],
+            "rotY": -0.6
+          },
+          {
+            "kind": "plant",
+            "pos": [
+              3.6,
+              0,
+              -1.6
+            ]
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "kitchen",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "era": "modern",
+        "lighting": "golden",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "windows": "tall"
+        },
+        "ground": {
+          "kind": "tile"
+        },
+        "dressing": [
+          {
+            "kind": "counter",
+            "pos": [
+              -1.5,
+              0,
+              -2
+            ]
+          },
+          {
+            "kind": "fridge",
+            "pos": [
+              1.6,
+              0,
+              -2
+            ]
+          },
+          {
+            "kind": "clock",
+            "pos": [
+              0,
+              3.2,
+              -8.2
+            ]
+          },
+          {
+            "kind": "chair",
+            "pos": [
+              1.2,
+              0,
+              -0.3
+            ],
+            "rotY": 0.4
+          },
+          {
+            "kind": "desk",
+            "pos": [
+              2.8,
+              0,
+              -0.6
+            ]
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "bedroom",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "era": "vintage",
+        "lighting": "night",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "windows": "blinds"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "dressing": [
+          {
+            "kind": "bed",
+            "pos": [
+              -1.2,
+              0,
+              -1.4
+            ]
+          },
+          {
+            "kind": "nightstand",
+            "pos": [
+              0.9,
+              0,
+              -1.9
+            ]
+          },
+          {
+            "kind": "lamp",
+            "pos": [
+              0.9,
+              0.9,
+              -1.9
+            ]
+          },
+          {
+            "kind": "rug",
+            "pos": [
+              0.5,
+              0,
+              0.3
+            ]
+          },
+          {
+            "kind": "poster",
+            "pos": [
+              2.4,
+              3,
+              -8.2
+            ]
+          },
+          {
+            "kind": "electric-fan",
+            "pos": [
+              2.6,
+              0,
+              -0.8
+            ]
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "old",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "era": "renaissance",
+        "lighting": "candlelit",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "windows": "shuttered",
+          "ceiling": "beamed"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "setPieces": [
+          {
+            "name": "bed",
+            "pos": [
+              -1.8,
+              0,
+              -1.5
+            ],
+            "object": {
+              "name": "bed"
+            }
+          },
+          {
+            "name": "table",
+            "pos": [
+              0.6,
+              0,
+              -0.8
+            ],
+            "object": {
+              "name": "table"
+            }
+          },
+          {
+            "name": "chair",
+            "pos": [
+              1.7,
+              0,
+              -0.7
+            ],
+            "object": {
+              "name": "chair"
+            }
+          },
+          {
+            "name": "shelf",
+            "pos": [
+              2.8,
+              0,
+              -2.2
+            ],
+            "object": {
+              "name": "shelf"
+            }
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "in_nipa",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "house": "nipa-hut"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "setPieces": [
+          {
+            "name": "table",
+            "pos": [
+              -1.6,
+              0,
+              -1.8
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "table"
+            }
+          },
+          {
+            "name": "clay-jar",
+            "pos": [
+              2.2,
+              0,
+              -2.4
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "clay-jar"
+            }
+          },
+          {
+            "name": "basket",
+            "pos": [
+              2.9,
+              0,
+              -1.6
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "basket"
+            }
+          },
+          {
+            "name": "lantern",
+            "pos": [
+              -1.6,
+              0.92,
+              -1.8
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "lantern"
+            }
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.2,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "in_wood",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "golden",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "house": "wooden-house"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "setPieces": [
+          {
+            "name": "table",
+            "pos": [
+              1.8,
+              0,
+              -1.8
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "table"
+            }
+          },
+          {
+            "name": "chair",
+            "pos": [
+              2.9,
+              0,
+              -1.6
+            ],
+            "rotY": -1,
+            "object": {
+              "name": "chair"
+            }
+          },
+          {
+            "name": "bed",
+            "pos": [
+              -2.4,
+              0,
+              -2
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "bed"
+            }
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.2,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "in_bato",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "house": "bahay-na-bato"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "setPieces": [
+          {
+            "name": "table",
+            "pos": [
+              -1.8,
+              0,
+              -2
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "table"
+            }
+          },
+          {
+            "name": "chair",
+            "pos": [
+              -3,
+              0,
+              -1.8
+            ],
+            "rotY": 1,
+            "object": {
+              "name": "chair"
+            }
+          },
+          {
+            "name": "candle-stand",
+            "pos": [
+              -1.8,
+              0.92,
+              -2
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "candle-stand"
+            }
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.2,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "in_mud",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "house": "mudbrick-house"
+        },
+        "ground": {
+          "kind": "dirt"
+        },
+        "setPieces": [
+          {
+            "name": "clay-jar",
+            "pos": [
+              -2,
+              0,
+              -2
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "clay-jar"
+            }
+          },
+          {
+            "name": "rug",
+            "pos": [
+              0,
+              0,
+              -0.6
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "rug"
+            }
+          },
+          {
+            "name": "basket",
+            "pos": [
+              2,
+              0,
+              -1.8
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "basket"
+            }
+          },
+          {
+            "name": "sack",
+            "pos": [
+              2.8,
+              0,
+              -2.4
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "sack"
+            }
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.2,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "in_conc",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "night",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "house": "concrete-house"
+        },
+        "ground": {
+          "kind": "tile"
+        },
+        "setPieces": [
+          {
+            "name": "table",
+            "pos": [
+              -1.7,
+              0,
+              -1.8
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "table"
+            }
+          },
+          {
+            "name": "chair",
+            "pos": [
+              -2.8,
+              0,
+              -1.6
+            ],
+            "rotY": 1,
+            "object": {
+              "name": "chair"
+            }
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.2,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "in_stone",
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "sunset",
+        "camera": "static",
+        "enclosure": {
+          "type": "room",
+          "house": "stone-house"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "setPieces": [
+          {
+            "name": "table",
+            "pos": [
+              1.8,
+              0,
+              -1.8
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "table"
+            }
+          },
+          {
+            "name": "barrel",
+            "pos": [
+              -2.4,
+              0,
+              -2.6
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "barrel"
+            }
+          },
+          {
+            "name": "shelf",
+            "pos": [
+              -3.8,
+              0,
+              -3
+            ],
+            "rotY": 0,
+            "object": {
+              "name": "shelf"
+            }
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.2,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ]
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}

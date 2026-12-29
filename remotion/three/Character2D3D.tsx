@@ -882,7 +882,7 @@ const CartoonHand2D: React.FC<{
   // Pivot at the wrist joint [0, 0] so wrist flexion stays seamlessly connected to the forearm/cuff.
   return (
     <group position={[0, 0, z]} rotation={[0, 0, rotationZ]}>
-      <mesh position={[0, -0.05, 0]}>
+      <mesh position={[0, -0.05, 0]} userData={thin ? { cutout: true } : {}}>
         <planeGeometry args={[HAND_PLANE_SIZE, HAND_PLANE_SIZE]} />
         <meshStandardMaterial
           map={tex}

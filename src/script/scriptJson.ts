@@ -9,7 +9,7 @@ import type { Model } from "./modelFile.js";
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import type { EngineeringMaterial } from "../../remotion/lib/engineering/parts.js";
 import { z } from "zod";
-import { closestObjectNames, SET_PIECE_OBJECTS, SET_PIECE_OBJECT_NAMES, type SetPieceObjectName } from "./setPieceObjects.js";
+import { closestObjectNames, HOUSE_STYLES, SET_PIECE_OBJECTS, SET_PIECE_OBJECT_NAMES, type SetPieceObjectName } from "./setPieceObjects.js";
 import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
 import { CTA_KINDS, ON_SCREEN_KINDS } from "./markup.js";
 import { PHOTO_HEAD_VARIANTS } from "./photoHeadVariants.js";
@@ -1095,6 +1095,8 @@ export const EnclosureModuleSchema = z.object({
   archStyle: z.enum(["none", "roman", "gothic", "columns"]).default("none"),
   windows: z.enum(["none", "stained-glass", "tall", "shuttered", "panoramic", "industrial", "curtained", "blinds", "arched", "lattice"]).default("none"),
   ceiling: z.enum(["none", "flat", "vaulted", "beamed"]).default("none"),
+  /** For type "room" in the realistic look: finish the room like the inside of this library house. */
+  house: z.enum(HOUSE_STYLES).optional(),
   /** Optional cross-section cutaway diorama ("underground" adds soil strata + recessed bunker/tunnel slice). */
   cutaway: z.enum(["none", "underground"]).optional(),
   /** For enclosure.type === "vessel": tunnel inner radius in world units (default 6.5). */

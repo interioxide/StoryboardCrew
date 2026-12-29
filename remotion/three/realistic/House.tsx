@@ -10,7 +10,7 @@ import { NOISE, NOISE_3D, SAFE, STEADY, WOOD } from "./glsl";
 /** Given `s` metres along and up the face, `P` metres on the house, `near(x)` 1 while a detail x metres wide shows. */
 const PATTERN: Record<HousePattern, string> = {
   sawali: `vec2 q = s / 0.028, c = floor(q), f = fract(q); float over = step(mod(c.x + c.y * 2.0, 4.0), 1.5), id = over > 0.5 ? h1(vec2(floor(c.y), floor((c.x + 1.0) / 4.0))) : h1(vec2(floor(c.x), floor(c.y / 4.0) + 50.0)); float across = over > 0.5 ? f.y : f.x, edge = smoothstep(0.0, 0.2, min(across, 1.0 - across)), fine = vn(over > 0.5 ? s * vec2(40.0, 900.0) : s * vec2(900.0, 40.0));
-    float n = near(0.028), age = fbm(s * 1.4 + 3.0); tint = vec3(mix(0.84, (0.52 + 0.48 * edge) * (0.74 + 0.42 * id) * (0.88 + 0.2 * fine), n) * (0.7 + 0.55 * age)); tint = mix(tint, tint * vec3(0.8, 0.84, 0.88), smoothstep(0.45, 0.7, age)); bump = 0.004 * edge * n * (over > 0.5 ? 1.0 : 0.75); rough = 0.72;`,
+    float n = near(0.017), age = fbm(s * 1.4 + 3.0); tint = vec3(mix(0.84, (0.52 + 0.48 * edge) * (0.74 + 0.42 * id) * (0.88 + 0.2 * fine), n) * (0.7 + 0.55 * age)); tint = mix(tint, tint * vec3(0.8, 0.84, 0.88), smoothstep(0.45, 0.7, age)); bump = 0.004 * edge * near(0.009) * (over > 0.5 ? 1.0 : 0.75); rough = 0.72;`,
   bamboo: `float seg = s.x / 0.31, node = min(fract(seg), 1.0 - fract(seg)) * 0.31, line = smoothstep(0.009, 0.002, node), fine = vn(s * vec2(16.0, 700.0)); tint = vec3((0.78 + 0.3 * vn(s * vec2(3.0, 30.0))) * (0.9 + 0.18 * fine * near(0.004)) * (1.0 - 0.5 * line * near(0.012)) * (0.88 + 0.2 * h1(vec2(floor(seg), 3.0)))); bump = 0.003 * smoothstep(0.02, 0.0, node) * near(0.02); rough = 0.48;`,
   thatch: `float a = vn(vec2(s.x * 95.0, s.y * 3.4)), b = vn(vec2(s.x * 260.0 + s.y * 9.0, s.y * 7.0)), c = vn(vec2(s.x * 28.0, s.y * 1.7)); float n = near(0.01), hair = mix(0.5, 0.6 * a + 0.4 * b, n), old = fbm(s * vec2(1.1, 0.8) + uSeed * 9.0), rot = smoothstep(0.55, 0.75, fbm(s * vec2(2.6, 0.9) + 20.0));
     tint = vec3((0.42 + 0.85 * hair) * (0.72 + 0.45 * c) * (0.72 + 0.5 * old)); tint = mix(tint, vec3(dot(tint, vec3(0.33))) * vec3(1.02, 1.0, 0.95), 0.45 * old); tint *= 1.0 - 0.35 * rot; bump = 0.02 * c * near(0.05) + 0.009 * hair * n; rough = 0.97;`,
@@ -34,17 +34,36 @@ const PATTERN: Record<HousePattern, string> = {
   room: `float side = abs(s.x - 0.5) * 2.0, fold = 0.5 + 0.5 * sin(s.x * 74.0 + 3.0 * vn(vec2(s.x * 8.0, s.y * 2.0))), curtain = smoothstep(0.5 + 0.1 * s.y, 0.56 + 0.1 * s.y, side), lamp = exp(-3.2 * length((s - vec2(0.36 + 0.3 * vTone, 0.74)) * vec2(1.0, 1.1))), low = smoothstep(0.34, 0.3, s.y) * step(0.3, fract(s.x * 2.0 + vTone));
     vec3 wall = mix(vec3(0.46, 0.25, 0.11), vec3(1.0, 0.68, 0.34), lamp) * (1.0 - 0.6 * low); diffuseColor.rgb = mix(vec3(0.012, 0.014, 0.018) * (1.0 + 0.8 * s.y), vec3(0.16, 0.15, 0.135) * (0.45 + 0.6 * fold), curtain); glow = mix(wall * 0.8, vec3(0.86, 0.55, 0.28) * (0.42 + 0.4 * fold) * (0.6 + 0.5 * lamp), curtain); rough = 0.95;`,
   glass: `tint = vec3(1.0); rough = 0.06 + 0.1 * fbm(s * 5.0); bump = 0.0012 * fbm(s * 2.6);`,
+  cloth: `float n = near(0.008); vec2 q = s / 0.013, c = floor(q), f = abs(fract(q) - 0.5); float yarn = mix(0.5, h1(c), 1.0), over = step(0.5, fract((c.x + c.y) * 0.5)), hill = 1.0 - 2.0 * (over > 0.5 ? f.y : f.x), worn = fbm(s * 1.6 + uSeed * 9.0); tint = vec3(mix(0.9, (0.7 + 0.36 * hill) * (0.84 + 0.32 * yarn), n) * (0.84 + 0.32 * worn)); bump = 0.002 * hill * n + 0.006 * fbm(s * 3.0); rough = 0.94;`,
+  linen: `float a = fbm(s * vec2(2.4, 1.5) + uSeed * 9.0), b = fbm(s * vec2(5.0, 3.4) + 20.0), fold = 1.0 - abs(2.0 * a - 1.0), small = 1.0 - abs(2.0 * b - 1.0); tint = vec3((0.86 + 0.16 * fold) * (0.95 + 0.07 * vn(s * 260.0) * near(0.006))); bump = 0.03 * fold * fold + 0.008 * small; rough = 0.92;`,
+  plaster: `float big = fbm(s * 0.45 + uSeed * 9.0), roll = fbm(s * vec2(26.0, 20.0)), mark = smoothstep(0.62, 0.8, fbm(s * 1.7 + 30.0)); tint = vec3((0.95 + 0.08 * big) * (0.985 + 0.03 * roll * near(0.03)) * (1.0 - 0.02 * mark)); bump = 0.0016 * roll * near(0.03) + 0.004 * fbm(s * 1.2); rough = 0.92;`,
+  paint: `float brush = vn(s * vec2(5.0, 170.0)), old = f3(P * 0.9); tint = vec3((0.95 + 0.05 * brush * near(0.008)) * (0.94 + 0.1 * old)); bump = 0.0004 * brush * near(0.008); rough = 0.46 + 0.12 * old;`,
+  enamel: `float smear = f3(P * vec3(2.0, 1.2, 2.0)); tint = vec3(0.96 + 0.06 * smear); bump = 0.0006 * fbm(s * 14.0); rough = 0.2 + 0.14 * smear;`,
+  steel: `float line = vn(s * vec2(3.0, 420.0)); tint = vec3(0.82 + 0.26 * line * near(0.004) + 0.1 * f3(P * 2.0)); rough = 0.3 + 0.16 * line;`,
+  marble: `float drift = fbm(s * 1.3 + uSeed * 9.0), vein = pow(1.0 - abs(2.0 * fbm(s * vec2(1.7, 2.6) + 3.0 * drift) - 1.0), 14.0), speck = vn(s * 160.0); tint = vec3((0.92 + 0.1 * drift) * (0.96 + 0.06 * speck * near(0.008)) * (1.0 - 0.34 * vein)); rough = 0.2 + 0.1 * drift;`,
+  leaf: `float mid = smoothstep(0.012, 0.003, abs(s.x)), side = abs(fract((s.y + abs(s.x) * 0.9) * 16.0) - 0.5), vein = smoothstep(0.12, 0.02, side) * near(0.02), blot = fbm(s * 14.0 + vTone * 30.0); tint = vec3(0.74 + 0.46 * blot) * mix(vec3(1.0), vec3(1.3, 1.22, 0.9), 0.6 * mid + 0.22 * vein); tint *= mix(vec3(1.0), vec3(1.16, 1.06, 0.66), smoothstep(0.35, 0.9, blot) * 0.4); bump = 0.002 * (mid + 0.5 * vein); rough = 0.46;`,
+  clay: `float a = f3(P * 6.0), ring = vn(vec2(P.y * 90.0, 2.0)), salt = smoothstep(0.55, 0.8, f3(P * 4.0 + 9.0)) * smoothstep(0.35, 0.0, P.y); tint = vec3((0.8 + 0.34 * a) * (0.94 + 0.1 * ring * near(0.02))); tint = mix(tint, vec3(1.25, 1.3, 1.35), 0.3 * salt); bump = 0.0012 * ring * near(0.02); rough = 0.9;`,
+  shade: `float yarn = vn(s * vec2(420.0, 60.0)) * 0.5 + vn(s * vec2(60.0, 420.0)) * 0.5; tint = vec3(0.9 + 0.16 * yarn * near(0.006)); glow = diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * (0.85 + 0.45 * smoothstep(0.42, 0.0, abs(s.y - 0.16))) * (0.94 + 0.08 * yarn); rough = 0.95;`,
+  // `s` is measured from the middle of the rug and vTone carries nothing: rows of knots in a repeating diamond.
+  pile: `vec2 g = floor(s / 0.024); vec2 d = abs(fract(g * 0.024 / vec2(0.62, 0.5) + 0.5) - 0.5); float gem = d.x + d.y, ring = step(0.2, gem) * step(gem, 0.27) + step(gem, 0.09), row = step(0.44, gem) * step(gem, 0.49), n = near(0.02), knot = h1(g), worn = fbm(s * 1.4 + 6.0), tuft = vn(s * 190.0);
+    tint = mix(vec3(1.0), vec3(0.5, 0.46, 0.48), 0.75 * ring) * mix(vec3(1.0), vec3(1.35, 1.3, 1.16), 0.5 * row) * (mix(1.0, 0.82 + 0.34 * knot, n) * (0.78 + 0.4 * worn) * mix(1.0, 0.86 + 0.24 * tuft, near(0.006))); bump = 0.004 * tuft * near(0.006) + 0.004 * knot * n; rough = 0.98;`,
+  slats: `float every = 0.078, row = floor(s.y / every), f = abs(fract(s.y / every) - 0.5) * 2.0, gap = smoothstep(0.86, 0.97, f), id = h1(vec2(row, 4.0)), seg = s.x / 0.42 + id * 9.0, node = min(fract(seg), 1.0 - fract(seg)) * 0.42, line = smoothstep(0.012, 0.003, node), n = near(0.028), fine = vn(s * vec2(12.0, 620.0));
+    tint = vec3((0.74 + 0.42 * id) * (0.9 + 0.16 * fine * near(0.005)) * (0.8 + 0.34 * fbm(s * 0.9)) * (1.0 - 0.4 * line * n) * (1.0 - 0.85 * gap * n)); bump = 0.007 * sqrt(max(0.0, 1.0 - f * f)) * near(0.012); rough = 0.5;`,
+  paper: `float leafs = vn(s * vec2(700.0, 3.0)); tint = vec3(0.84 + 0.2 * leafs * near(0.003)); rough = 0.95;`,
 };
-const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55 };
-const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry", "adobe"];
+const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85 };
+const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry", "adobe", "plaster"];
+/** Thin things seen from both sides. */
+const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade"];
 
-function material(pattern: HousePattern, color: string, eave: number): THREE.MeshStandardMaterial {
+function material(pattern: HousePattern, color: string, eave: number, indoors = false): THREE.MeshStandardMaterial {
   const glass = pattern === "glass";
   const m = new THREE.MeshStandardMaterial({
     color, metalness: METAL[pattern] ?? 0, envMapIntensity: glass ? 1.5 : 0.6,
+    ...(THIN.includes(pattern) ? { side: THREE.DoubleSide } : {}),
     ...(glass ? { transparent: true, opacity: 0.3, depthWrite: false } : {}),
   });
-  const own = { uLit: { value: 0 }, uEave: { value: eave }, uSeed: { value: 0 } };
+  const own = { uLit: { value: 0 }, uEave: { value: eave }, uSeed: { value: 0 }, uIn: { value: indoors ? 1 : 0 }, uBounce: { value: new THREE.Color(0, 0, 0) } };
   m.userData = own;
   m.onBeforeCompile = p => {
     Object.assign(p.uniforms, own);
@@ -53,20 +72,20 @@ function material(pattern: HousePattern, color: string, eave: number): THREE.Mes
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLaid = aLaid; vTone = aTone; vHouse = position;");
     p.fragmentShader = p.fragmentShader
       .replace("#include <common>", `#include <common>
-        varying vec2 vLaid; varying float vTone; varying vec3 vHouse; uniform float uLit, uEave, uSeed; float sBump, sRough; vec3 sGlow;
+        varying vec2 vLaid; varying float vTone; varying vec3 vHouse; uniform float uLit, uEave, uSeed, uIn; uniform vec3 uBounce; float sBump, sRough; vec3 sGlow;
         ${NOISE}${NOISE_3D}${WOOD}${STEADY}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         { vec2 s = vLaid; vec3 P = vHouse, tint = vec3(1.0), glow = vec3(0.0); float bump = 0.0, rough = 0.9, px = length(fwidth(s)) * 0.7;
           #define near(x) smoothstep((x), (x) * 0.3, px)
           ${PATTERN[pattern]}
           ${pattern === "room" || glass ? "" : "tint *= vTone;"}
-          ${WALLS.includes(pattern) ? `float splash = smoothstep(0.55, 0.0, P.y - 0.3 * vn(vec2(P.x + P.z, 1.0) * 5.0)); tint *= mix(vec3(1.0), vec3(0.62, 0.55, 0.46), 0.6 * splash); tint *= 1.0 - 0.42 * smoothstep(0.55, 0.0, abs(uEave - P.y));` : ""}
+          ${WALLS.includes(pattern) ? `float splash = smoothstep(0.55, 0.0, P.y - 0.3 * vn(vec2(P.x + P.z, 1.0) * 5.0)); tint *= mix(vec3(1.0), vec3(0.62, 0.55, 0.46), 0.6 * splash * (1.0 - uIn)); tint *= 1.0 - (0.42 - 0.2 * uIn) * smoothstep(0.55 + 0.9 * uIn, 0.0, abs(uEave - P.y)); tint *= 1.0 - 0.24 * uIn * smoothstep(0.9, 0.0, P.y);` : ""}
           diffuseColor.rgb *= tint; sBump = bump; sRough = rough; sGlow = glow; }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(sRough, 0.05, 1.0);")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition); vec3 r1 = cross(b, normal), r2 = cross(normal, a); float det = dot(a, r1);
           normal = steady(abs(det) * normal - sign(det) * (dFdx(sBump) * r1 + dFdy(sBump) * r2), normal); }`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += sGlow * uLit;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += sGlow * uLit + diffuseColor.rgb * uBounce;")
       .replace("#include <opaque_fragment>", SAFE);
   };
   m.customProgramCacheKey = () => `realistic-house-${pattern}`;
@@ -81,11 +100,11 @@ const built = (o: HouseOptions): House => {
   return h;
 };
 
-/** `lit`: how brightly the rooms are lit, 0 to 1. */
-export const RealisticHouse: React.FC<HouseOptions & { lit?: number; cast?: boolean }> = ({ lit = 0, cast = true, ...o }) => {
-  const house = built(o);
-  const materials = useMemo(() => house.parts.map(p => material(p.pattern, p.color, house.eave)), [house]);
-  for (const m of materials) { m.userData.uLit.value = lit; m.userData.uSeed.value = ((o.seed ?? 0) * 0.37) % 1; }
+/** Draws built parts. `lit`: how brightly lamps, shades and rooms glow, 0 to 1. `indoors` leaves out mud and rain marks;
+ * `bounce` is light thrown up from the floor, which a ceiling lives on. */
+export const BuiltParts: React.FC<{ built: House; lit?: number; seed?: number; cast?: boolean; indoors?: boolean; bounce?: readonly [string, number] }> = ({ built: house, lit = 0, seed = 0, cast = true, indoors = false, bounce }) => {
+  const materials = useMemo(() => house.parts.map(p => material(p.pattern, p.color, house.eave, indoors)), [house, indoors]);
+  for (const m of materials) { m.userData.uLit.value = lit; m.userData.uSeed.value = (seed * 0.37) % 1; if (bounce) m.userData.uBounce.value.set(bounce[0]).multiplyScalar(bounce[1]); }
   return (
     <group userData={{ ink: false }}>
       {house.parts.map((p, i) => (
@@ -94,3 +113,8 @@ export const RealisticHouse: React.FC<HouseOptions & { lit?: number; cast?: bool
     </group>
   );
 };
+
+/** `lit`: how brightly the rooms are lit, 0 to 1. */
+export const RealisticHouse: React.FC<HouseOptions & { lit?: number; cast?: boolean }> = ({ lit = 0, cast = true, ...o }) => (
+  <BuiltParts built={built(o)} lit={lit} cast={cast} seed={o.seed ?? 0} />
+);

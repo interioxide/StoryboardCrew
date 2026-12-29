@@ -47,6 +47,16 @@ export const DRESSING_FOOTPRINT: Record<DressingKind, [number, number, number]> 
 /** Wall-mounted or ceiling-hung kinds: `pos` is their anchor height, not a floor base. */
 export const WALL_DRESSING = new Set<DressingKind>(["poster", "calendar", "wall-phone", "clock", "window", "sticky-note", "chandelier"]);
 
+/** Items on or against a room's back wall, as [x, y, half width, half height], so windows are not cut behind them. */
+export function hungOnBackWall(items: Pick<DressingItemSpec, "kind" | "pos" | "scale">[]): [number, number, number, number][] {
+  const tall = new Set<DressingKind>(["door", "bookshelf", "fridge"]);
+  return items.filter(d => d.pos[2] < -7.4 && d.kind !== "chandelier" && (WALL_DRESSING.has(d.kind) || tall.has(d.kind))).map(d => {
+    const [w, h] = DRESSING_FOOTPRINT[d.kind];
+    const sc = d.scale ?? 1;
+    return [d.pos[0], d.pos[1] + (tall.has(d.kind) ? (h * sc) / 2 : 0), (w * sc) / 2, (h * sc) / 2];
+  });
+}
+
 /** Top of the floor dressing item covering ground point (x, z) — e.g. a bed for a character lying in it — else 0. */
 export function surfaceHeightAt(items: Pick<DressingItemSpec, "kind" | "pos" | "rotY" | "scale">[], x: number, z: number): number {
   let top = 0;

@@ -327,6 +327,14 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 | `underwater` | under the sea | `ground.kind: "seabed"`, `weather: "bubbles"`; props `jellyfish`, `octopus`, `sea-turtle`, `manta-ray`, `anglerfish`, `submarine`, `coral-reef`, `kelp-forest`, `shipwreck`, `hydrothermal-vent` |
 | `fluid`, `vessel` | inside the body (`vessel` is a tunnel: `radius`, `pulseRate`) | `ground.kind: "tissue"` or `"none"`, `weather: "micro-particles"`; props `red-blood-cell`, `white-blood-cell`, `virus`, `bacteria`, `dna-helix`, `neuron`, `cell`, `body-silhouette` (`highlightOrgan`), `organ-heart`, `organ-lungs`, `organ-brain`, `organ-digestive` |
 
+**Rooms in the realistic look.** Windows are real openings with the outdoors behind them (`backdrop` and `weather` show through), and the sun or moon shines in and falls across the floor and furniture. Rooms get a ceiling, skirting and mouldings on their own; `ceiling: "beamed"` adds timber beams. Lamps in `dressing` light up when `lighting` is dark. Windows keep clear of anything hung on the back wall.
+
+`"house"` finishes a room like the inside of a library house: `nipa-hut` (woven walls, bamboo floor, thatch overhead), `wooden-house`, `concrete-house`, `bahay-na-bato` (sliding capiz screens), `mudbrick-house` or `stone-house`. It brings its own walls and windows, so leave out `windows` and `wallColor`. The illustrated look ignores it.
+
+```json
+"enclosure": { "type": "room", "house": "bahay-na-bato" }
+```
+
 What the science worlds do on their own:
 
 - **Space:** stars are steady and planets, suns and black holes never bob. `planetStyle: "earth"` uses real coastlines and starts on Africa and Europe; the Moon shows its near side.

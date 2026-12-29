@@ -1,9 +1,12 @@
 import React from "react";
-import type { DressingItemSpec, DressingKind } from "../../../src/script/scriptJson.js";
+import type { DressingItemSpec, DressingKind, Scene3dSpec } from "../../../src/script/scriptJson.js";
 import { DRESSING_FOOTPRINT, WALL_DRESSING } from "../../lib/dressing";
 import { resolveCatalogModelForKind, type CatalogEntryInfo } from "../../lib/modelMatch";
 import { ContactShadow } from "../ContactShadow";
 import { Inked } from "../Inked";
+import { useRenderStyle } from "../RenderStyleContext";
+import { isFurniture } from "../../lib/realisticFurniture";
+import { RealisticFurniture } from "../realistic/Furniture";
 import { GlbModelProp } from "../Props3D";
 import type { KindProps } from "./prims";
 import { Armchair, Bed, Bookshelf, Chair, Counter, Desk, FloorLamp, Fridge, Lamp, Nightstand, Plant, Rug, Sofa, Tv } from "./furniture";
@@ -35,7 +38,12 @@ export const Dressing: React.FC<{
   frame?: number;
   fps?: number;
   modelCatalog?: Record<string, CatalogEntryInfo>;
-}> = ({ items, hiddenIndices, frame, fps, modelCatalog }) => (
+  lighting?: Scene3dSpec["lighting"];
+  /** Height of the room's ceiling, which a chandelier hangs from in the realistic look. */
+  ceiling?: number | undefined;
+}> = ({ items, hiddenIndices, frame, fps, modelCatalog, lighting = "day", ceiling }) => {
+  const realistic = useRenderStyle().look === "realistic";
+  return (
   <>
     {items.map((d, i) => {
       if (hiddenIndices?.has(i)) return null;
@@ -48,9 +56,13 @@ export const Dressing: React.FC<{
         hasCustomOverrides: Boolean(d.color || d.text || d.screenMotif || d.screenLines?.length),
       });
       return (
-        <group key={`${d.kind}-${i}`} position={d.pos} rotation={[0, d.rotY ?? 0, 0]} scale={[sc, sc, sc]}>
+        <group key={`${d.kind}-${i}`} position={realistic && ceiling !== undefined && d.kind === "chandelier" && d.pos[1] > ceiling ? [d.pos[0], ceiling, d.pos[2]] : d.pos} rotation={[0, d.rotY ?? 0, 0]} scale={[sc, sc, sc]}>
           {glbMatch ? (
             <GlbModelProp modelId={glbMatch.modelId} targetHeightM={glbMatch.targetHeightM} />
+          ) : realistic && isFurniture(d.kind) ? (
+            <RealisticFurniture item={{ ...d, kind: d.kind }} seed={i} lighting={lighting}>
+              {d.kind === "poster" && <K color={d.color} text={d.text} />}
+            </RealisticFurniture>
           ) : (
             <Inked thickness={thin ? 0.015 : 0.03}>
               <K
@@ -78,4 +90,5 @@ export const Dressing: React.FC<{
       );
     })}
   </>
-);
+  );
+};
