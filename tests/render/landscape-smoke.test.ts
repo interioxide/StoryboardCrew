@@ -1,4 +1,5 @@
-import { test, expect } from "vitest";
+import { test, expect, onTestFinished } from "vitest";
+import { tempBundle } from "../../src/render/tempBundle.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,7 +43,6 @@ test("16:9 Three.js + GeoMap fixture parses and builds a 1920×1080 landscape pl
 });
 
 test.skipIf(process.env.RENDER_E2E !== "1")("16:9 and 9:16 Three.js + GeoMap fixtures render exact frame dimensions", async () => {
-  const { bundle } = await import("@remotion/bundler");
   const { renderStill, selectComposition } = await import("@remotion/renderer");
 
   const script16 = ScriptJsonSchema.parse(JSON.parse(readFileSync(join(FIXTURE_DIR, "script.json"), "utf8")));
@@ -63,7 +63,8 @@ test.skipIf(process.env.RENDER_E2E !== "1")("16:9 and 9:16 Three.js + GeoMap fix
 
   const plan16 = buildPlan(script16, DEFAULT_STYLE, audio, null, {}, null, styleBible);
   const plan9 = buildPlan(script9, DEFAULT_STYLE, audio, null, {}, null, styleBible);
-  const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: pub });
+  const { serveUrl, remove } = await tempBundle({ entryPoint: "remotion/index.ts", publicDir: pub });
+  onTestFinished(remove);
   const out = tmp();
   const chromiumOptions = { gl: "angle" as const };
 

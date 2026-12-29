@@ -13,6 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { GALLERY_SCENE_FRAMES, galleryPlan } from "../../remotion/infographicGallery.ts";
+import { tempBundle } from "../render/tempBundle.js";
 
 const MAX_RATIO = 1.5;
 const FRAMES = 60;
@@ -23,7 +24,6 @@ const baselinePath = arg("--baseline") ?? "config/infographic-bench-baseline.jso
 const writeBaseline = argv.includes("--write-baseline");
 
 async function main(): Promise<number> {
-  const { bundle } = await import("@remotion/bundler");
   const { ensureBrowser, renderFrames, selectComposition } = await import("@remotion/renderer");
   await ensureBrowser();
   // Same picture in old and new code: every template draws (non-cinematic, full overlays).
@@ -41,7 +41,7 @@ async function main(): Promise<number> {
   };
   const inputProps = plan as unknown as Record<string, unknown>;
   console.log(`bench: bundling ${entry}`);
-  const serveUrl = await bundle({ entryPoint: entry });
+  const { serveUrl, remove } = await tempBundle({ entryPoint: entry });
   const composition = await selectComposition({ serveUrl, id: "Short", inputProps });
   const out = mkdtempSync(join(tmpdir(), "ig-bench-"));
   const results: Record<string, number> = {};
@@ -60,6 +60,7 @@ async function main(): Promise<number> {
     }
   } finally {
     rmSync(out, { recursive: true, force: true });
+    remove();
   }
   if (writeBaseline) {
     writeFileSync(baselinePath, JSON.stringify({ $comment: "ms per frame, pre-change templates, this machine (npm run bench:infographics)", msPerFrame: results }, null, 2) + "\n");

@@ -60,7 +60,7 @@ Two files hold everything together:
 | 2. voice | One recording per scene, reused while the text and voice are unchanged | `src/render/voice.ts` |
 | 3. timings | whisper.cpp finds when each word is spoken | `src/render/timings.ts`, `src/render/align.ts` |
 | 4. plan | Turns words into frames; sets scene lengths, captions, sound effects and music | `src/render/plan.ts` |
-| 5. render | Remotion draws the plan | `src/render/remotion.ts` → `remotion/Root.tsx` |
+| 5. render | Remotion draws the plan (its temporary bundle comes from `src/render/tempBundle.ts`, which deletes it afterwards) | `src/render/remotion.ts` → `remotion/Root.tsx` |
 | 6. finish | Loudness, output checks and `upload.txt` | `src/render/finish.ts` |
 
 **All timing decisions belong in step 4,** never in the drawing code.

@@ -8,13 +8,14 @@ import { loadVideoChannel } from "../config/channels.js";
 import { withStandInMetadata } from "../script/checks.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema } from "../script/scriptJson.js";
 import { buildPlan } from "./plan.js";
+import { tempBundle } from "./tempBundle.js";
 
 /** A frame benchmark bundles Remotion once, then times any number of fixtures against that bundle. */
 export async function createFrameBench(frames = 60): Promise<(fixtureDir: string) => Promise<number>> {
-  const { bundle } = await import("@remotion/bundler");
   const { ensureBrowser, renderFrames, selectComposition } = await import("@remotion/renderer");
   await ensureBrowser();
-  const serveUrl = await bundle({ entryPoint: "remotion/index.ts" });
+  // Every fixture uses it, so it goes when the process ends.
+  const { serveUrl } = await tempBundle({ entryPoint: "remotion/index.ts" });
 
   return async (fixtureDir: string): Promise<number> => {
     const raw = JSON.parse(readFileSync(join(fixtureDir, "script.json"), "utf8"));

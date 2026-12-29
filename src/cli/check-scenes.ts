@@ -8,6 +8,7 @@ import { withStandInMetadata } from "../script/checks.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
 import { checkEraAndTime } from "../script/era.js";
 import { buildPlan } from "../render/plan.js";
+import { tempBundle } from "../render/tempBundle.js";
 import { stageShoutoutImages } from "../render/shoutoutAssets.js";
 import { stagePhotoHeads } from "../render/photoHeadAssets.js";
 import { runCommand, type Run } from "../render/ffmpeg.js";
@@ -28,7 +29,6 @@ const USAGE = "Usage: npm run check-scenes -- videos/<channel>/<slug>/script.jso
 
 /** Default Three.js / GeoMap review still renderer: bundles Remotion once and captures one still per scene per fraction. */
 async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: string, fractions: number[]): Promise<string[]> {
-  const { bundle } = await import("@remotion/bundler");
   const { ensureBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
   await ensureBrowser();
   const b = loadVideoChannel(dir);
@@ -93,19 +93,23 @@ async function defaultRenderStills(script: ScriptJson, dir: string, stillsDir: s
     }
   }
 
-  const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: pubDir });
+  const { serveUrl, remove } = await tempBundle({ entryPoint: "remotion/index.ts", publicDir: pubDir });
   const inputProps = plan as unknown as Record<string, unknown>;
-  const comp = await selectComposition({ serveUrl, id: "Short", inputProps });
-  const outFiles: string[] = [];
-  for (const s of plan.scenes) {
-    const frames = stillFrames(s, fractions);
-    for (let k = 0; k < frames.length; k++) {
-      const outPng = join(stillsDir, fractions.length === 1 && fractions[0] === 0.5 ? `${s.id}_mid.png` : `${s.id}_${Math.round(fractions[k]! * 100)}.png`);
-      await renderStill({ composition: comp, serveUrl, frame: frames[k]!, output: outPng, inputProps, scale: 0.5 });
-      outFiles.push(outPng);
+  try {
+    const comp = await selectComposition({ serveUrl, id: "Short", inputProps });
+    const outFiles: string[] = [];
+    for (const s of plan.scenes) {
+      const frames = stillFrames(s, fractions);
+      for (let k = 0; k < frames.length; k++) {
+        const outPng = join(stillsDir, fractions.length === 1 && fractions[0] === 0.5 ? `${s.id}_mid.png` : `${s.id}_${Math.round(fractions[k]! * 100)}.png`);
+        await renderStill({ composition: comp, serveUrl, frame: frames[k]!, output: outPng, inputProps, scale: 0.5 });
+        outFiles.push(outPng);
+      }
     }
+    return outFiles;
+  } finally {
+    remove();
   }
-  return outFiles;
 }
 
 /**

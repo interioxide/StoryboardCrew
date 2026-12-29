@@ -11,6 +11,7 @@ import { loadVideoChannel } from "../config/channels.js";
 import { withStandInMetadata } from "../script/checks.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema } from "../script/scriptJson.js";
 import { buildPlan } from "../render/plan.js";
+import { tempBundle } from "../render/tempBundle.js";
 
 const MAX_RATIO = 1.25;
 const FRAMES = 60;
@@ -18,7 +19,6 @@ const FIXTURE = "tests/fixtures/bench-set-pieces";
 const BASELINE = "config/set-piece-bench-baseline.json";
 
 async function main(): Promise<number> {
-  const { bundle } = await import("@remotion/bundler");
   const { ensureBrowser, renderFrames, selectComposition } = await import("@remotion/renderer");
   await ensureBrowser();
   const raw = JSON.parse(readFileSync(join(FIXTURE, "script.json"), "utf8"));
@@ -28,7 +28,7 @@ async function main(): Promise<number> {
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 4, words: [] }));
   const plan = buildPlan({ ...script, overlays: DEFAULT_OVERLAYS, ending: ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, ch.sourceCredit);
   const inputProps = plan as unknown as Record<string, unknown>;
-  const serveUrl = await bundle({ entryPoint: "remotion/index.ts" });
+  const { serveUrl, remove } = await tempBundle({ entryPoint: "remotion/index.ts" });
   const composition = await selectComposition({ serveUrl, id: "Short", inputProps, chromiumOptions: { gl: "angle" } });
   const out = mkdtempSync(join(tmpdir(), "sp-bench-"));
   let ms: number;
@@ -41,6 +41,7 @@ async function main(): Promise<number> {
     ms = (performance.now() - t0) / FRAMES;
   } finally {
     rmSync(out, { recursive: true, force: true });
+    remove();
   }
   console.log(`bench: ${ms.toFixed(1)} ms/frame`);
   if (process.argv.includes("--write-baseline")) {

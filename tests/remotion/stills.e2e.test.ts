@@ -1,4 +1,5 @@
-import { test, expect } from "vitest";
+import { test, expect, onTestFinished } from "vitest";
+import { tempBundle } from "../../src/render/tempBundle.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, statSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +23,6 @@ const SCENES: [string, Record<string, unknown>, string][] = [
 ];
 
 test.skipIf(process.env.RENDER_E2E !== "1")("every template, every pose and the thumbnail render", async () => {
-  const { bundle } = await import("@remotion/bundler");
   const { renderStill, selectComposition } = await import("@remotion/renderer");
   const pub = tmp();
   mkdirSync(join(pub, "voice"), { recursive: true });
@@ -44,7 +44,8 @@ test.skipIf(process.env.RENDER_E2E !== "1")("every template, every pose and the 
     width: 1080, height: 1920, fps: 30, durationFrames: 9 * 90, scenes, sfx: [], music: null, sfxVolume: 0,
     style: DEFAULT_STYLE, thumbnailText: "$15M vs $5 Trillion: the deal Sega regrets most of all time, really", tightenedPercent: 0,
   };
-  const serveUrl = await bundle({ entryPoint: "remotion/index.ts", publicDir: pub });
+  const { serveUrl, remove } = await tempBundle({ entryPoint: "remotion/index.ts", publicDir: pub });
+  onTestFinished(remove);
   const out = tmp(), keep = ".superpowers/sdd/2026-11-25-render-pipeline/stills";
   mkdirSync(keep, { recursive: true });
   const short = await selectComposition({ serveUrl, id: "Short", inputProps: plan });
