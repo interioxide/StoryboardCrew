@@ -110,6 +110,11 @@ describe.each([["tall", TALL], ["wide", WIDE]] as const)("fireworks camera, %s p
       expect(inside(pos, shell)).toBe(false);
     }
   });
+  it("stands no lower than a person in far shots, so the ground reaches the foot of the frame", () => {
+    for (const look of ["sky", "display"] as const) for (const move of FIREWORK_MOVES) for (const t of [0, 0.5, 1]) {
+      expect(fireworksCamera(plan, [{ look, move, atPct: 0, join: false }], lens, t, REST).pos[1]).toBeGreaterThan(1.4);
+    }
+  });
   it("carries on without a jump into any joined shot, clear of everything solid", () => {
     for (const from of FIREWORK_PLACES) for (const look of FIREWORK_PLACES) {
       const shots = [{ look: from, move: "drift", atPct: 0, join: false }, { look, move: "drift", atPct: 0.5, join: true }] as const;

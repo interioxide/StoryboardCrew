@@ -384,6 +384,7 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
       for (const l of m.labels) {
         const star = /^star-(\d)$/.exec(l.spot ?? "")?.[1];
         if (star && Number(star) > m.fireworks.colours.length) out.push(`${at}: label spot "${l.spot}" needs ${star} colours; there are ${m.fireworks.colours.length}`);
+        if (l.spot === "card" && (!has("open") || !FLAT.includes(m.fireworks.pattern))) out.push(`${at}: label spot "card" needs a ring or heart shell with { "item": "open" } in show`);
         const inside = !l.spot && f && [f.lift, f.fuse, f.charge, f.stars].includes(l.part);
         if (inside && !has("open")) out.push(`${at}: "${l.part}" is inside the shell or mortar; add { "item": "open" } to show`);
       }

@@ -289,7 +289,8 @@ export const FireworksView: React.FC<{
   const tip: P3 = [shell[0], shell[1] + p.R * (-1.08 + 1.06 * fuse.burnt), shell[2] + p.R * 0.1];
   u.uBurnt.value = fuse.burnt * 1.06;
   u.uAlight.value = fuse.alight && fuse.burnt > 0 ? 1 : 0;
-  const alight = open && !gone && u.uAlight.value > 0;
+  // A ring or heart shell is drawn without its fuse.
+  const alight = open && !gone && !FLAT.includes(pattern) && u.uAlight.value > 0;
   const lit = glow <= 0 ? [] : laid.map((_, i) => starLight(colours[i]!, bleach / 1.4));
   const kindled = Math.min(1, Math.max(0, glow) / 0.35);
   laid.forEach((s, i) => s.tone.set(...(lit[i] ?? [0, 0, 0])).multiplyScalar(kindled * 2));

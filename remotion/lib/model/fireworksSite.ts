@@ -209,19 +209,19 @@ export function placeAt(p: FireworkPlan, place: FireworkPlace, shell: P3): Frame
     case "charge": return near(0, 0, [0.76, 0.76]);
     case "pattern": return near(0, 0, [1.06, 1.06]);
     case "stars": return { at: [p.crate[0], p.crate[1] + p.pellet * 1.4, p.crate[2]], half: [p.pellet * 6.9, p.pellet * 5] };
-    case "climb": return { at: [shell[0], shell[1] + R * 1.5, shell[2]], half: [R * 6, R * 8] };
+    case "climb": return { at: [shell[0], shell[1] + R * 0.8, shell[2]], half: [R * 3.4, R * 4.8] };
     case "sky": return { at: [0, H - W * 0.05, 0], half: [W * 0.52, W * 0.58] };
     case "display": return { at: [0, (H + W * 0.62) / 2, 0], half: [W * 0.95, (H + W * 0.62) / 2] };
   }
 }
 
-/** Exact places a label can point at, besides the parts: the colour stars on the crate, and the main burst. */
-export const FIREWORK_SPOTS = ["star-1", "star-2", "star-3", "star-4", "burst"] as const;
+/** Exact places a label can point at, besides the parts: the colour stars on the crate, the main burst, and the card in a ring or heart shell. */
+export const FIREWORK_SPOTS = ["star-1", "star-2", "star-3", "star-4", "burst", "card"] as const;
 export type FireworkSpot = (typeof FIREWORK_SPOTS)[number];
 export type FireworkRole = "tube" | "casing" | "lift" | "fuse" | "charge" | "stars";
 
 /** Where a label's line ends: on the part as it is cut open, wherever the shell is now. */
-export function labelPoint(p: FireworkPlan, of: FireworkRole | FireworkSpot, shell: P3, count: number, open: boolean): P3 {
+export function labelPoint(p: FireworkPlan, of: FireworkRole | FireworkSpot, shell: P3, count: number, open: boolean, pattern: BurstPattern = "peony"): P3 {
   const { R } = p;
   const on = (x: number, y: number, z = 0): P3 => [shell[0] + x * R, shell[1] + y * R, shell[2] + z * R];
   switch (of) {
@@ -230,7 +230,12 @@ export function labelPoint(p: FireworkPlan, of: FireworkRole | FireworkSpot, she
     case "lift": return [R * 0.28, p.plug + p.bag * 0.5, open ? 0 : R * 0.6];
     case "fuse": return on(0.03, -0.62, 0.07);
     case "charge": return on(0.3, -0.14);
-    case "stars": return on(0.57, 0.55);
+    case "stars": {
+      if (!FLAT.includes(pattern)) return on(0.57, 0.55);
+      const [x, y] = packed(p, pattern)[3]!.at;
+      return [shell[0] + x, shell[1] + y, shell[2]];
+    }
+    case "card": return on(-0.12, -0.08, -0.05);
     case "burst": return [0, p.height, 0];
     default: return laidOut(p, count)[Math.min(count, Number(of.slice(5))) - 1]!;
   }
@@ -285,5 +290,7 @@ export function fireworksCamera(p: FireworkPlan, shots: readonly FireworkShot[],
   const start = shot.join && n ? solve(p, shots[n - 1]!.look, lens, shell) : startOf(shot.move, end, shot.look === "sky" || shot.look === "display");
   const pose = between(start, end, u);
   const [x, y, z] = eyeOf(pose);
-  return { pos: [x, Math.max(CLEARANCE, y), z], lookAt: pose.target, roll: pose.roll };
+  // Seen from far off, the eye stays at a person's height, or the ground at its feet would be cut away.
+  const away = Math.min(1, Math.max(0, (Math.hypot(x - pose.target[0], y - pose.target[1], z - pose.target[2]) - 4) / 40));
+  return { pos: [x, Math.max(CLEARANCE + (LOW - CLEARANCE) * away, y), z], lookAt: pose.target, roll: pose.roll };
 }

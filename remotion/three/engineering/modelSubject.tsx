@@ -588,7 +588,7 @@ export function useModelSubject(spec: ModelSpec & { data: NonNullable<ModelSpec[
         const mm = (p: readonly number[]): Vec => [p[0]! * 1000, p[1]! * 1000, p[2]! * 1000];
         const anchor = (part: string, spot?: string) => {
           const role = (["tube", "casing", "lift", "fuse", "charge", "stars"] as const).find(r => roles[r] === part) ?? "casing";
-          return mm(labelPoint(pyro, (spot as FireworkSpot | undefined) ?? role, shell, spec.fireworks!.colours!.length, opens !== undefined && at.tSec > opens));
+          return mm(labelPoint(pyro, (spot as FireworkSpot | undefined) ?? role, shell, spec.fireworks!.colours!.length, opens !== undefined && at.tSec > opens, spec.fireworks!.pattern!));
         };
         // Boxes stand clear of the shell, not of the whole launch site.
         const keep = (_: string, spot?: string) => {

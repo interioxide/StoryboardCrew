@@ -169,8 +169,11 @@ export const woodMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
   if (abs(vP.x) < uGap * 0.5 && vP.z > uCut) discard;
   vec3 g = vL; vec3 an = abs(normalize(cross(dFdx(vL), dFdy(vL))));
   vec2 s = an.y > 0.6 ? g.xz : an.x > 0.6 ? g.zy * vec2(1.0, 1.0) : g.xy; float seed = h1(floor(vM.xz * 37.0) + floor(vM.y * 53.0));
-  float ring = s.y * 170.0 + (fbm3(vec2(s.x * 2.6 + seed * 50.0, s.y * 14.0)) - 0.5) * 9.0; float grain = vn(vec2(s.x * 11.0 + seed * 9.0, ring)), fine = vn(s * vec2(190.0, 1500.0));
-  col = mix(srgb(vec3(0.40, 0.32, 0.24)), srgb(vec3(0.60, 0.50, 0.38)), grain) * (0.72 + 0.4 * fine) * (0.8 + 0.3 * seed);
+  // Knots push the grain round them.
+  float knot = 0.0; vec2 cell = vec2(0.23, 0.06), kc = floor(s / cell + seed * 7.0);
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 c = kc + vec2(float(i), float(j)); if (h1(c + seed * 31.0) < 0.72) continue; vec2 o = s - (c + 0.25 + 0.5 * h2(c + 5.0) - seed * 7.0) * cell; float l = length(o * vec2(0.55, 1.0)); knot += exp(-l * l / 0.00007); }
+  float ring = s.y * 170.0 + knot * 7.0 + (fbm3(vec2(s.x * 2.6 + seed * 50.0, s.y * 14.0)) - 0.5) * 9.0; float grain = vn(vec2(s.x * 11.0 + seed * 9.0, ring)), fine = vn(s * vec2(190.0, 1500.0)), pore = smoothstep(0.66, 0.86, vn(s * vec2(130.0, 2600.0) + 9.0)), late = smoothstep(0.55, 0.95, abs(fract(ring * 0.5) * 2.0 - 1.0));
+  col = mix(srgb(vec3(0.40, 0.32, 0.24)), srgb(vec3(0.60, 0.50, 0.38)), grain) * (0.72 + 0.4 * fine) * (0.8 + 0.3 * seed) * (1.0 - 0.3 * late) * (1.0 - 0.35 * pore) * (1.0 - 0.6 * min(1.0, knot * knot));
   col = mix(col, vec3(dot(col, vec3(0.33))) * vec3(0.95, 0.96, 1.0), 0.45) * mix(0.7, 1.0, smoothstep(0.2, 0.6, f3(vP * 8.0)));
   n = bumped(n, vP, 0.0007 * grain + 0.0003 * fine);`);
 

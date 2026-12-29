@@ -32,6 +32,7 @@ describe("the fireworks view in a script", () => {
     [{ fireworks: { show: [{ item: "bleach" }], shots } }, 'add "blue"'],
     [{ fireworks: { show: [{ item: "bleach" }], colours: ["blue"], shots } }, 'add { "item": "glow" }'],
     [{ fireworks: { shots }, labels: [{ part: "stars", spot: "star-3", text: "Copper" }] }, "needs 3 colours; there are 2"],
+    [{ fireworks: { show: open, shots }, labels: [{ part: "casing", spot: "card", text: "Card" }] }, "needs a ring or heart shell"],
     [{ fireworks: { shots }, labels: [{ part: "charge", text: "Burst charge" }] }, "is inside the shell or mortar"],
     [{ fireworks: { shots }, labels: [{ part: "casing", spot: "crest", text: "Top" }] }, 'there is no spot "crest"'],
   ])("refuses %j", (model, message) => expect(check(model)).toContain(message));
