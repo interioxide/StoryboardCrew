@@ -99,6 +99,14 @@ const PATTERN: Record<HousePattern, string> = {
   strip: `glow = diffuseColor.rgb * 0.95; rough = 0.5;`,
   // Lamps in a grid: arrows pointing the way.
   leds: `vec2 q = s / 0.02, id = floor(q), f = fract(q) - 0.5; float dot_ = smoothstep(0.42, 0.25, length(f)), cy = abs(id.y - 4.5), word = step(cy, 3.6) * step(abs(mod(id.x, 14.0) - 8.0 + cy), 1.1); diffuseColor.rgb = mix(vec3(0.012), diffuseColor.rgb, dot_ * word); glow = diffuseColor.rgb * 1.1; rough = 0.4;`,
+  // Thick rough-cast plate in broken bands of paint, dusty low down and rubbed bare in spots.
+  armour: `float a = f3(P * vec3(0.8, 1.1, 0.95) + 3.0), c = f3(P * vec3(0.95, 1.2, 0.8) + 11.0), pit = fbm(s * 30.0), streak = vn(vec2(s.x * 16.0, s.y * 0.8)), dust = smoothstep(1.5, 0.35, P.y + 0.7 * (f3(P * 2.1) - 0.5)), chip = smoothstep(0.7, 0.74, f3(P * 11.0)) * near(0.04);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.42, 0.42), smoothstep(0.52, 0.535, a)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.36, 0.28, 0.2)), 0.85 * smoothstep(0.56, 0.575, c)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.24, 0.23, 0.22)), 0.7 * chip); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.5, 0.44, 0.35)), 0.55 * dust * (0.5 + 0.5 * vn(s * 7.0)) + 0.07);
+    tint = vec3((0.9 + 0.2 * f3(P * 1.7)) * (1.0 - 0.16 * streak * streak)); bump = 0.0022 * pit * near(0.03); rough = 0.8 + 0.12 * dust;`,
+  // Crinkled foil: many small flat facets, each catching the light its own way.
+  goldfoil: `vec2 q = s * 9.0 + 0.8 * vec2(vn(s * 5.0), vn(s * 5.0 + 7.0)); float fold = abs(vn(q) - 0.5) + 0.6 * abs(vn(q * 2.3 + 4.0) - 0.5) + 0.3 * abs(vn(q * 5.1 + 9.0) - 0.5) * near(0.02); tint = vec3(0.95 + 0.9 * fold); bump = 0.02 * fold; rough = 0.2 + 0.14 * vn(q * 1.7);`,
+  // Solar cells with cut corners, thin silver lines and a gap between them.
+  solar: `vec2 q = s / 0.068, id = floor(q), f = abs(fract(q) - 0.5); float n = near(0.02), e = max(max(f.x, f.y), (f.x + f.y) * 0.72), gap = smoothstep(0.455, 0.485, e) * n, bar = smoothstep(0.03, 0.012, abs(f.x - 0.2)) * near(0.006), sheen = h1(id); diffuseColor.rgb = mix(diffuseColor.rgb * (0.8 + 0.5 * sheen), vec3(0.42, 0.44, 0.46), max(gap * 0.7, bar * 0.5)); tint = vec3(1.0); rough = 0.66;`,
   container: `float rib = sin(s.x * 90.0), n = near(0.035), wear = f3(P * 1.9), run = smoothstep(0.68, 0.95, vn(vec2(s.x * 12.0, s.y * 1.5))); tint = vec3((1.0 + 0.17 * rib * n) * (0.78 + 0.4 * wear)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.38, 0.24, 0.16)), 0.35 * run); rough = 0.62;`,
   chrome: `tint = vec3(0.94 + 0.08 * f3(P * 5.0)); rough = 0.07 + 0.08 * f3(P * 4.0 + 7.0);`,
   wax: `float a = f3(P * 30.0); tint = vec3(0.92 + 0.12 * a); glow = vec3(0.9, 0.5, 0.18) * 0.3 * smoothstep(0.55, 0.72, P.y); rough = 0.42;`,
@@ -107,7 +115,7 @@ const PATTERN: Record<HousePattern, string> = {
   blocks: `float row = floor(s.y / 0.3), x = s.x / 0.6 + 0.5 * mod(row, 2.0); vec2 f = abs(fract(vec2(x, s.y / 0.3)) - 0.5) * vec2(0.6, 0.3), id = vec2(floor(x), row); float edge = min(0.3 - f.x, 0.15 - f.y), joint = smoothstep(0.013, 0.004, edge) * near(0.05), grit = fbm(s * 60.0), big = fbm(s * 0.6 + uSeed * 9.0), chip = smoothstep(0.7, 0.74, fbm(s * 5.0 + 21.0) + 0.05 * joint), run = smoothstep(0.62, 0.9, vn(vec2(s.x * 6.0, s.y * 0.4)));
     tint = vec3((0.82 + 0.26 * big) * (0.95 + 0.07 * h1(id)) * (1.0 - 0.3 * joint) * (0.96 + 0.08 * grit * near(0.02)) * (1.0 - 0.16 * run)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.55, 0.53, 0.5)) * (0.7 + 0.5 * grit), chip * near(0.08)); bump = -0.006 * joint + 0.002 * grit * near(0.02) - 0.002 * chip * near(0.08); rough = 0.62 + 0.3 * chip;`,
 };
-const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85, chrome: 1, carpaint: 0.3 };
+const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85, chrome: 1, carpaint: 0.3, goldfoil: 0.9 };
 const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry", "adobe", "plaster", "blocks"];
 /** Thin things seen from both sides. */
 const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine", "rubber", "canvas"];

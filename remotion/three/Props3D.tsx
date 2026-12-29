@@ -29,6 +29,7 @@ import { ShoesPair3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
 import { GrainPatch3D } from "./Grain3D";
 import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
+import { RealisticRocket } from "./realistic/Machines";
 import { RealisticBoatProp, RealisticShip, type RealisticShipKind } from "./realistic/Ships";
 import { Watercraft3D } from "./Watercraft3D";
 
@@ -845,7 +846,8 @@ const SingleProp: React.FC<{
         )}
 
         {/* Real-life rocket with tapered metallic nosecone, fuselage, and delta fins */}
-        {prop.type === "rocket" && (
+        {prop.type === "rocket" && realistic && <RealisticRocket color={c} height={prop.y ?? 0} tSec={tSec} />}
+        {prop.type === "rocket" && !realistic && (
           <group position={[0, 1.6, 0]}>
             <mesh castShadow>
               <cylinderGeometry args={[0.45, 0.56, 2.35, 16]} />

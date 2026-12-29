@@ -7,6 +7,7 @@ import { SurfaceMaterial } from "./materials";
 import { useRenderStyle } from "./RenderStyleContext";
 import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
 import { isAircraft, RealisticAircraft, RealisticTrain, RealisticVehicle } from "./realistic/Vehicles";
+import { RealisticSatellite, RealisticTank } from "./realistic/Machines";
 import { Car } from "./dressing/outdoor";
 
 const DARK = "#1E293B";
@@ -178,6 +179,7 @@ export const ExtraProp3D: React.FC<{
     );
   }
 
+  if (realistic && prop.type === "satellite") return <group rotation={[0.18, tSec * 0.22, 0.08]}><RealisticSatellite color={c} /></group>;
   if (prop.type === "satellite") {
     return (
       <group rotation={[0.18, tSec * 0.22, 0.08]}>
@@ -622,6 +624,7 @@ export const ExtraProp3D: React.FC<{
   }
 
   /* ─────────────────────────── MILITARY & CONFLICT ─────────────────────────── */
+  if (realistic && prop.type === "tank") return <RealisticTank color={c} />;
   if (prop.type === "tank") {
     const olive = c ?? "#4D5D3B";
     return (

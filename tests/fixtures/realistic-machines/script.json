@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "slug": "realistic-machines",
+  "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+  "format": "landscape-16x9",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
+  "scenes": [
+    {
+      "role": "hook",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "a",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "dirt"
+        },
+        "dressing": [],
+        "props": [
+          {
+            "type": "tank",
+            "x": -0.7,
+            "z": 1,
+            "rotY": -0.55,
+            "scale": 1.35
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "b",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "golden",
+        "ground": {
+          "kind": "dirt"
+        },
+        "dressing": [],
+        "props": [
+          {
+            "type": "tank",
+            "x": 0,
+            "z": 1,
+            "rotY": 2.5,
+            "scale": 1.7
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "c",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "asphalt"
+        },
+        "dressing": [],
+        "props": [
+          {
+            "type": "rocket",
+            "x": 0.4,
+            "z": 1,
+            "scale": 1.55
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "d",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "ground": {
+          "kind": "grass"
+        },
+        "dressing": [],
+        "props": [
+          {
+            "type": "rocket",
+            "x": 0,
+            "z": 1,
+            "y": 2.2,
+            "rotZ": -0.25,
+            "scale": 1.3
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "e",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "dressing": [],
+        "props": [
+          {
+            "type": "satellite",
+            "x": 0,
+            "z": 1,
+            "y": -2.0,
+            "scale": 2.2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "f",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "ground": {
+          "kind": "grass"
+        },
+        "dressing": [],
+        "props": [
+          {
+            "type": "satellite",
+            "x": 0,
+            "z": 1,
+            "y": -2.0,
+            "scale": 2.2
+          }
+        ],
+        "enclosure": {
+          "type": "space"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}
