@@ -1625,7 +1625,7 @@ const AerialCommunity3D: React.FC<{
       {/* Roadside sculpted sedans along inner avenues (reuses cached SedanCar3D instead of box stubs) */}
       {plan.parkedCars.map((c, i) => (
         <group key={`pc-${i}`} position={[c.x, 0, c.z]} rotation={[0, c.rotY, 0]} scale={0.34}>
-          <SedanCar3D color={c.color} />
+          <SedanCar3D color={c.color} far />
         </group>
       ))}
     </group>

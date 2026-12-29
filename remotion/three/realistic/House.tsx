@@ -56,23 +56,33 @@ const PATTERN: Record<HousePattern, string> = {
   spine: `rough = 0.6;`,
   rock: `float big = f3(P * 1.6 + uSeed * 9.0), mid = f3(P * 6.0), grit = f3(P * 46.0), bed = f3(vec3(P.x * 0.7, P.y * 11.0 + 1.2 * f3(P * 1.3), P.z * 0.7)), fine = f3(vec3(P.x * 2.0, P.y * 46.0, P.z * 2.0)), crack = smoothstep(0.03, 0.0, abs(f3(P * vec3(2.4, 3.6, 2.4) + 17.0) - 0.5)) * smoothstep(0.42, 0.62, mid); float n = near(0.03);
     tint = vec3((0.62 + 0.6 * bed) * (0.76 + 0.44 * big) * mix(1.0, 0.8 + 0.4 * grit, n) * (0.93 + 0.14 * fine * near(0.04)) * (1.0 - 0.24 * crack)); tint *= mix(vec3(1.08, 0.97, 0.86), vec3(0.92, 0.98, 1.04), f3(P * 3.0 + 40.0)); tint *= mix(0.7, 1.0, smoothstep(0.0, 0.16, P.y)); bump = 0.022 * mid * near(0.2) + 0.012 * bed * near(0.1) + 0.0035 * grit * n - 0.005 * crack * near(0.05); rough = 0.95;`,
+  // Paint under lacquer: fine flakes, and road dust low down.
+  carpaint: `float flake = h1(floor(s * 900.0)), wave = f3(P * 1.7), dust = smoothstep(0.62, 0.22, P.y) * (0.5 + 0.7 * f3(P * 7.0)); tint = vec3((0.97 + 0.06 * wave) * (1.0 + 0.14 * (flake - 0.5) * near(0.003))); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.5, 0.45, 0.38)), 0.3 * dust); rough = 0.34 + 0.45 * dust;`,
+  rubber: `float a = f3(P * 9.0), dust = f3(P * 2.6 + 4.0); tint = vec3(0.85 + 0.3 * a); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.4, 0.37, 0.33)), 0.16 * dust); rough = 0.86;`,
+  tint: `rough = 0.04 + 0.05 * f3(P * 3.0);`,
+  // Lamps: a clear cover over a bright bowl, cut into flutes.
+  lamp: `float cut = 0.5 + 0.5 * sin(s.x * 260.0), bowl = 0.5 + 0.5 * sin(s.y * 34.0 + 1.0); tint = vec3(0.72 + 0.34 * cut * bowl); glow = vec3(1.0, 0.93, 0.78) * (0.7 + 0.5 * bowl); rough = 0.06;`,
+  tail: `vec2 q = abs(fract(s * 46.0) - 0.5); tint = vec3(0.7 + 0.5 * smoothstep(0.5, 0.1, max(q.x, q.y)) * near(0.02)); glow = diffuseColor.rgb * 1.3; rough = 0.1;`,
+  chrome: `tint = vec3(0.94 + 0.08 * f3(P * 5.0)); rough = 0.07 + 0.08 * f3(P * 4.0 + 7.0);`,
   wax: `float a = f3(P * 30.0); tint = vec3(0.92 + 0.12 * a); glow = vec3(0.9, 0.5, 0.18) * 0.3 * smoothstep(0.55, 0.72, P.y); rough = 0.42;`,
   crystal: `float cut = h1(floor(s * 90.0) + 3.0); tint = vec3(0.7 + 0.5 * cut); glow = vec3(1.0, 0.82, 0.56) * (0.05 + 0.35 * cut * cut); rough = 0.05;`,
   // Painted concrete blocks: joints show through thick old paint, chipped here and there.
   blocks: `float row = floor(s.y / 0.3), x = s.x / 0.6 + 0.5 * mod(row, 2.0); vec2 f = abs(fract(vec2(x, s.y / 0.3)) - 0.5) * vec2(0.6, 0.3), id = vec2(floor(x), row); float edge = min(0.3 - f.x, 0.15 - f.y), joint = smoothstep(0.013, 0.004, edge) * near(0.05), grit = fbm(s * 60.0), big = fbm(s * 0.6 + uSeed * 9.0), chip = smoothstep(0.7, 0.74, fbm(s * 5.0 + 21.0) + 0.05 * joint), run = smoothstep(0.62, 0.9, vn(vec2(s.x * 6.0, s.y * 0.4)));
     tint = vec3((0.82 + 0.26 * big) * (0.95 + 0.07 * h1(id)) * (1.0 - 0.3 * joint) * (0.96 + 0.08 * grit * near(0.02)) * (1.0 - 0.16 * run)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.55, 0.53, 0.5)) * (0.7 + 0.5 * grit), chip * near(0.08)); bump = -0.006 * joint + 0.002 * grit * near(0.02) - 0.002 * chip * near(0.08); rough = 0.62 + 0.3 * chip;`,
 };
-const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85 };
+const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85, chrome: 1, carpaint: 0.3 };
 const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry", "adobe", "plaster", "blocks"];
 /** Thin things seen from both sides. */
-const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine"];
+const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine", "rubber"];
 
 function material(pattern: HousePattern, color: string, eave: number, indoors = false): THREE.MeshStandardMaterial {
-  const glass = pattern === "glass";
-  const m = new THREE.MeshStandardMaterial({
-    color, metalness: METAL[pattern] ?? 0, envMapIntensity: glass ? 1.5 : 0.6,
+  const glass = pattern === "glass" || pattern === "tint";
+  const lacquer = pattern === "carpaint";
+  const m = new (lacquer ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
+    color, metalness: METAL[pattern] ?? 0, envMapIntensity: glass || lacquer || pattern === "chrome" ? 1.5 : 0.6,
+    ...(lacquer ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}),
     ...(THIN.includes(pattern) ? { side: THREE.DoubleSide } : {}),
-    ...(glass ? { transparent: true, opacity: 0.3, depthWrite: false } : {}),
+    ...(glass ? { transparent: true, opacity: pattern === "tint" ? 0.62 : 0.3, depthWrite: false } : {}),
   });
   const own = { uLit: { value: 0 }, uEave: { value: eave }, uSeed: { value: 0 }, uIn: { value: indoors ? 1 : 0 }, uBounce: { value: new THREE.Color(0, 0, 0) } };
   m.userData = own;
@@ -97,7 +107,7 @@ function material(pattern: HousePattern, color: string, eave: number, indoors = 
         { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition); vec3 r1 = cross(b, normal), r2 = cross(normal, a); float det = dot(a, r1);
           normal = steady(abs(det) * normal - sign(det) * (dFdx(sBump) * r1 + dFdy(sBump) * r2), normal); }`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += sGlow * uLit + diffuseColor.rgb * uBounce;")
-      .replace("#include <opaque_fragment>", SAFE);
+      .replace("#include <opaque_fragment>", pattern === "chrome" ? `outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), 0.55);\n${SAFE}` : SAFE);
   };
   m.customProgramCacheKey = () => `realistic-house-${pattern}`;
   return m;
@@ -119,7 +129,7 @@ export const BuiltParts: React.FC<{ built: House; lit?: number; seed?: number; c
   return (
     <group userData={{ ink: false }}>
       {house.parts.map((p, i) => (
-        <mesh key={i} geometry={p.geo} material={materials[i]!} castShadow={cast && p.pattern !== "glass" && p.pattern !== "room"} receiveShadow userData={{ ink: false }} renderOrder={p.pattern === "glass" ? 1 : 0} />
+        <mesh key={i} geometry={p.geo} material={materials[i]!} castShadow={cast && p.pattern !== "glass" && p.pattern !== "tint" && p.pattern !== "room"} receiveShadow userData={{ ink: false }} renderOrder={p.pattern === "glass" || p.pattern === "tint" ? 1 : 0} />
       ))}
     </group>
   );

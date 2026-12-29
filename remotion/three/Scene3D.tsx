@@ -377,6 +377,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
             sceneEra: scene3d.era,
             weatherKind: scene3d.weather,
             enclosureType: scene3d.enclosure?.type,
+            dark: ["night", "noir", "storm"].includes(scene3d.lighting ?? "day"),
           }}
         >
         <CameraRig pose={pose} />

@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { VEHICLE_SPECS } from "../lib/dressing";
 import { Inked } from "./Inked";
 import { SurfaceMaterial } from "./materials";
+import { RealisticVehicle } from "./realistic/Vehicles";
+import { useRenderStyle } from "./RenderStyleContext";
 import { Box, Cyl, Sph } from "./dressing/prims";
 
 const DARK = "#2B2D34";
@@ -62,7 +64,7 @@ function getSedanFrameGeo(): THREE.ExtrudeGeometry {
 }
 
 /** Realistic sculpted sedan car with wheel arches, multi-spoke alloy rims, projector headlights, grille, mirrors, and exhaust. */
-export const SedanCar3D: React.FC<{ color?: string }> = ({ color = "#E74C3C" }) => {
+const DrawnCar: React.FC<{ color?: string }> = ({ color = "#E74C3C" }) => {
   const bodyGeo = getSedanBodyGeo();
   const glassGeo = getSedanGlassGeo();
   const frameGeo = getSedanFrameGeo();
@@ -153,8 +155,12 @@ export const SedanCar3D: React.FC<{ color?: string }> = ({ color = "#E74C3C" }) 
   );
 };
 
+/** A sedan, rebuilt in full in the realistic look. */
+export const SedanCar3D: React.FC<{ color?: string; far?: boolean }> = ({ color, far }) =>
+  useRenderStyle().look === "realistic" ? <RealisticVehicle kind="car" color={color} {...(far ? { far } : {})} /> : <DrawnCar {...(color ? { color } : {})} />;
+
 /** Realistic sculpted two-wheel motorcycle grounded at y = 0 (oriented facing +X). */
-export const Motorcycle3D: React.FC<{ color?: string }> = ({ color = "#DC2626" }) => {
+const DrawnMotorcycle: React.FC<{ color?: string }> = ({ color = "#DC2626" }) => {
   const r = VEHICLE_SPECS.motorcycle.wheelRadius;
   return (
     <group>
@@ -227,3 +233,7 @@ export const Motorcycle3D: React.FC<{ color?: string }> = ({ color = "#DC2626" }
     </group>
   );
 };
+
+/** A motorcycle, rebuilt in full in the realistic look. */
+export const Motorcycle3D: React.FC<{ color?: string }> = ({ color }) =>
+  useRenderStyle().look === "realistic" ? <RealisticVehicle kind="motorcycle" color={color} /> : <DrawnMotorcycle {...(color ? { color } : {})} />;

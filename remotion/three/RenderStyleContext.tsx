@@ -18,6 +18,8 @@ export type RenderStyleConfig = {
   glbHarmonize?: boolean;
   architecturalTrim?: boolean;
   surfaceWear?: number;
+  /** Night or a storm: lamps are on. Set for the realistic look only. */
+  dark?: boolean;
   /** Dynamic scene context propagated by Scene3D so nested surfaces auto-resolve era/weather finishes. */
   sceneEra?: Scene3dSpec["era"];
   weatherKind?: Scene3dSpec["weather"];

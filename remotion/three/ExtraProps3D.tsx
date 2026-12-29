@@ -6,6 +6,7 @@ import { Inked } from "./Inked";
 import { SurfaceMaterial } from "./materials";
 import { useRenderStyle } from "./RenderStyleContext";
 import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
+import { RealisticVehicle } from "./realistic/Vehicles";
 import { Car } from "./dressing/outdoor";
 
 const DARK = "#1E293B";
@@ -245,6 +246,9 @@ export const ExtraProp3D: React.FC<{
     );
   }
 
+  if (realistic && (prop.type === "bus" || prop.type === "jeepney")) {
+    return <group scale={VEHICLE_SCALE_TABLE[prop.type].renderScale}><RealisticVehicle kind={prop.type} color={c} /></group>;
+  }
   if (prop.type === "bus") {
     const busCol = c ?? "#F59E0B";
     return (

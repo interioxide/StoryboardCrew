@@ -330,9 +330,9 @@ export const Flowers: React.FC<KindProps> = ({ color = "#9B72CF", frame = 0, fps
   );
 };
 
-export const Car: React.FC<KindProps> = ({ color = "#E74C3C" }) => <SedanCar3D color={color} />;
+export const Car: React.FC<KindProps> = ({ color }) => <SedanCar3D {...(color ? { color } : {})} />;
 
-export const Motorcycle: React.FC<KindProps> = ({ color = "#DC2626" }) => <Motorcycle3D color={color} />;
+export const Motorcycle: React.FC<KindProps> = ({ color }) => <Motorcycle3D {...(color ? { color } : {})} />;
 
 export const Streetlight: React.FC<KindProps> = ({ color = DARK }) => (
   <group>

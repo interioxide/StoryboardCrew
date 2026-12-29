@@ -20,6 +20,7 @@ import { Flag3D } from "./Flag3D";
 import { banknoteEdgeTexture, banknoteFaceTexture, currencyStrapTexture, currencyThemeFor } from "./cashTextures";
 import { computeCashStackLayout } from "../lib/cashStack";
 import { ExtraProp3D } from "./ExtraProps3D";
+import { RealisticVehicle, type RealisticVehicleKind } from "./realistic/Vehicles";
 import { BioProp3D, isBioProp } from "./BioProps3D";
 import { SpaceProp3D, isSpaceProp } from "./SpaceProps3D";
 import { UnderwaterProp3D, isSeabedProp, isUnderwaterProp } from "./UnderwaterProps3D";
@@ -247,7 +248,19 @@ const ModelScreenOverlay: React.FC<{ scene: THREE.Object3D; imageFile: string }>
   );
 };
 
-export const GlbModelProp: React.FC<{ modelId: string; targetHeightM?: number; screenImage?: string }> = ({ modelId, targetHeightM, screenImage }) => {
+type GlbModelProps = { modelId: string; targetHeightM?: number; screenImage?: string };
+/** Simple library models with a realistic version: what it is, and its size beside the model's. The models' noses point to +z. */
+const REBUILT: Record<string, { kind: RealisticVehicleKind; scale: number }> = { "sedan-car": { kind: "car", scale: 0.9 }, bus: { kind: "bus", scale: 1.9 } };
+
+/** A library model. In the realistic look, a simple one with a realistic version is drawn as that. */
+export const GlbModelProp: React.FC<GlbModelProps> = props => {
+  const rebuilt = REBUILT[props.modelId];
+  return useRenderStyle().look === "realistic" && rebuilt ? (
+    <group rotation={[0, -Math.PI / 2, 0]} scale={rebuilt.scale}><RealisticVehicle kind={rebuilt.kind} /></group>
+  ) : <LoadedModel {...props} />;
+};
+
+const LoadedModel: React.FC<GlbModelProps> = ({ modelId, targetHeightM, screenImage }) => {
   const { advance } = useThree();
   const { glbHarmonize } = useRenderStyle();
   const harmonize = glbHarmonize ?? true;
