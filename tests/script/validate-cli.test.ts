@@ -50,6 +50,17 @@ test("validates script.json against approved script.md", () => {
     ],
   });
 });
+test("lists each automatic camera with its reason, without failing", () => {
+  const dir = copyFixture(true);
+  const p = join(dir, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  const scene = j.scenes.find((s: { role: string; scene3d?: object }) => s.role === "body" && s.scene3d);
+  delete scene.scene3d.camera;
+  writeFileSync(p, JSON.stringify({ ...j, channel: "wizzy-en" }));
+  const r = run(p);
+  expect(r.code).toBe(0);
+  expect(r.out.filter(l => l.startsWith("auto camera:"))).toEqual([expect.stringMatching(new RegExp(`^auto camera: scene ${scene.id} [a-z-]+ \\(.+\\)$`))]);
+});
 test("script.json against a draft script.md fails with one error per line", () => {
   const r = run(join(copyFixture(false), "script.json"));
   expect(r.code).toBe(1);

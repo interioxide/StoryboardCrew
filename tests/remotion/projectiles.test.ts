@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { evaluateProjectile } from "../../remotion/lib/projectiles.js";
-import { ProjectileSpecSchema, ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import { ProjectileSpecSchema } from "../../src/script/scriptJson.js";
 import { checkEraAndTime } from "../../src/script/era.js";
+import { parseScript } from "../scriptHelpers.js";
 
 describe("ballistic projectiles & era rules", () => {
   it("evaluates parabolic arrow flight, tangent pitch, trails, and impact stick deterministically", () => {
@@ -104,7 +105,7 @@ describe("ballistic projectiles & era rules", () => {
         projectiles: [{ kind: "bullet" as const, from: [-2, 1, 0] as [number, number, number], to: [2, 1, 0] as [number, number, number] }],
       },
     };
-    const script = ScriptJsonSchema.parse({
+    const script = parseScript({
       version: 1,
       slug: "test-era-proj",
       topic: "Ancient battle",

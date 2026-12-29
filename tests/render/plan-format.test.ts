@@ -3,15 +3,15 @@ import { readFileSync } from "node:fs";
 import { buildPlan, LOOP_TAIL } from "../../src/render/plan.js";
 import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
-import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
 import type { SceneAudio } from "../../src/render/types.js";
 import { LAYOUT_9x16, layoutFor } from "../../src/render/layout.js";
+import { parseScript } from "../scriptHelpers.js";
 
 const raw = () => JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
-const audioFor = (script: ReturnType<typeof ScriptJsonSchema.parse>): SceneAudio[] =>
+const audioFor = (script: ReturnType<typeof parseScript>): SceneAudio[] =>
   script.scenes.map(s => ({ id: s.id, audioSeconds: 3, words: alignWords(s.narration, [], 3000).words }));
 const planFor = (format?: string) => {
-  const script = ScriptJsonSchema.parse(format ? { ...raw(), format } : raw());
+  const script = parseScript(format ? { ...raw(), format } : raw());
   return buildPlan(script, DEFAULT_STYLE, audioFor(script), null);
 };
 const omit = (o: Record<string, unknown>, keys: string[]) =>
@@ -51,7 +51,7 @@ test("landscape layout is pinned", () => {
 const planWith = (format: string, mut: (j: any) => void) => {
   const j = { ...raw(), format };
   mut(j);
-  const script = ScriptJsonSchema.parse(j);
+  const script = parseScript(j);
   return buildPlan(script, DEFAULT_STYLE, audioFor(script), null, {}, "Wizzy");
 };
 const lastTailFrames = (p: ReturnType<typeof planWith>) => p.scenes.at(-1)!.durationFrames - p.scenes.at(-1)!.audioFrames;

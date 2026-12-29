@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
 import { sceneCamera } from "../../remotion/lib/sceneCamera.js";
 import { withResolvedDressing } from "../../remotion/lib/stageCast.js";
-import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
+import { CharacterSpecSchema } from "../../src/script/scriptJson.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 const view = { width: 1080, height: 1920, fps: 30, durationFrames: 90 };
 const dist = (action: string, shot: "MS" | "WIDE") => {
-  const scene3d = Scene3dSchema.parse({ ground: { kind: "sand" }, camera: "dolly-in", shot, followTarget: "king" });
+  const scene3d = parseScene3d({ ground: { kind: "sand" }, camera: "dolly-in", shot, followTarget: "king" });
   const cast = [CharacterSpecSchema.parse({ id: "king", role: "leader", action, facing: "right", x: 0, z: 0 })];
   const { pose } = sceneCamera({ ...withResolvedDressing(scene3d, cast), ...view }, 45);
   return Math.hypot(pose.pos[0] - pose.lookAt[0], pose.pos[2] - pose.lookAt[2]);

@@ -5,13 +5,12 @@ import {
   CharacterAppearanceSchema,
   FlagSpecSchema,
   EnvPaletteSchema,
-  Scene3dSchema,
-  ScriptJsonSchema,
-} from "../../src/script/scriptJson.js";
+  Scene3dSchema } from "../../src/script/scriptJson.js";
 import { checkEraAndTime } from "../../src/script/era.js";
+import { parseScript } from "../scriptHelpers.js";
 
 function makeBaseScript(era: "renaissance" | "modern" | "futuristic", appearance: unknown) {
-  return ScriptJsonSchema.parse({
+  return parseScript({
     version: 1,
     slug: "test-dynamic",
     topic: era === "renaissance" ? "1582 Cagayan Battle" : era === "modern" ? "Modern 2026 Story" : "Future 2150 Mars Base",

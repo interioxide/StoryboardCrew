@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { evaluateActorPose, resolveCharacterProfileLayout } from "../../remotion/lib/actor3d.js";
 import { stageCast } from "../../remotion/lib/stageCast.js";
-import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
+import { CharacterSpecSchema } from "../../src/script/scriptJson.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
-const scene = Scene3dSchema.parse({ camera: "static" });
+const scene = parseScene3d({ camera: "static" });
 const cast = [
   CharacterSpecSchema.parse({ id: "lola", role: "citizen", build: "average", action: "hug", x: 0.5, z: 0 }),
   CharacterSpecSchema.parse({ id: "apo", role: "citizen", build: "child", action: "hug", x: -0.5, z: 0 }),

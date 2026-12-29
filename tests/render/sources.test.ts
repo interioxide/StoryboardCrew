@@ -4,9 +4,9 @@ import { creditFor, publisherName, showsData } from "../../src/render/sources.js
 import { buildPlan } from "../../src/render/plan.js";
 import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
-import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
 import { sceneWarnings } from "../../src/script/checks.js";
 import { loadChannel } from "../../src/config/channel.js";
+import { parseScript } from "../scriptHelpers.js";
 
 test("publisherName: known publishers, subdomains, unknown domains, bad URLs", () => {
   expect(publisherName("https://en.wikipedia.org/wiki/Great_Fire_of_London")).toBe("Wikipedia");
@@ -31,7 +31,7 @@ test("showsData: data templates and number pops, not labels", () => {
 
 const raw = () => JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
 const plan = (j: ReturnType<typeof raw>, cfg?: { enabled: boolean; label: string }) => {
-  const s = ScriptJsonSchema.parse(j);
+  const s = parseScript(j);
   const audio = s.scenes.map(sc => ({ id: sc.id, audioSeconds: 3, words: alignWords(sc.narration, [], 3000).words }));
   return buildPlan(s, DEFAULT_STYLE, audio, null, {}, null, undefined, undefined, undefined, cfg);
 };

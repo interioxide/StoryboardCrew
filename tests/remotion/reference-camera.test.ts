@@ -6,9 +6,10 @@ import { explodeAmount, explodeOffsets } from "../../remotion/lib/explode.js";
 import { buildPlan } from "../../src/render/plan.js";
 import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
-import { ScriptJsonSchema, SetPieceSchema, Shot3dSchema } from "../../src/script/scriptJson.js";
+import { SetPieceSchema, Shot3dSchema } from "../../src/script/scriptJson.js";
 import { ChannelSchema, loadChannel } from "../../src/config/channel.js";
 import { endingErrors, parseBriefEnding, parseBriefOverlays } from "../../src/script/checks.js";
+import { parseScript } from "../scriptHelpers.js";
 
 const dist = (p: { pos: number[]; lookAt: number[] }) =>
   Math.hypot(p.pos[0]! - p.lookAt[0]!, p.pos[1]! - p.lookAt[1]!, p.pos[2]! - p.lookAt[2]!);
@@ -78,7 +79,7 @@ test("exploded view: parts fly apart from the centre, hold, then come back", () 
 
 const raw = () => JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
 const planOf = (extra: object) => {
-  const script = ScriptJsonSchema.parse({ ...raw(), ...extra });
+  const script = parseScript({ ...raw(), ...extra });
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 3, words: alignWords(s.narration, [], 3000).words }));
   return buildPlan(script, DEFAULT_STYLE, audio, null, {}, "Wizzy");
 };

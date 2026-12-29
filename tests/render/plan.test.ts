@@ -4,11 +4,11 @@ import { buildPlan, fitTails } from "../../src/render/plan.js";
 import { NarrationTooLongError } from "../../src/render/errors.js";
 import { alignWords } from "../../src/render/align.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
-import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
 import type { SceneAudio } from "../../src/render/types.js";
 import { wt } from "./helpers.js";
+import { parseScript } from "../scriptHelpers.js";
 
-const fixtureScript = () => ScriptJsonSchema.parse(JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8")));
+const fixtureScript = () => parseScript(JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8")));
 const fixtureAudio = (): SceneAudio[] =>
   fixtureScript().scenes.map(s => ({ id: s.id, audioSeconds: 3, words: alignWords(s.narration, [], 3000).words }));
 const totalFrames = (audio: number[], tails: number[]) => audio.reduce((n, a, i) => n + Math.ceil((a + tails[i]!) * 30), 0);

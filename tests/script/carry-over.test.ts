@@ -8,8 +8,9 @@ import { alignWords } from "../../src/render/align.js";
 import { buildPlan } from "../../src/render/plan.js";
 import { carryOverCharacters, withCarriedState } from "../../src/script/carryOver.js";
 import { checkScriptJson, sceneWarnings } from "../../src/script/checks.js";
-import { CharacterSpecSchema, ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import { CharacterSpecSchema } from "../../src/script/scriptJson.js";
 import { parseScriptMd } from "../../src/script/scriptMd.js";
+import { parseScript } from "../scriptHelpers.js";
 
 const ann = (extra: object = {}) => CharacterSpecSchema.parse({ id: "ann", role: "citizen", ...extra });
 const scene = (c: object) => ({ characters: [ann(c)], durationSec: 4 });
@@ -60,7 +61,7 @@ const errors = (j: unknown) =>
 const continuity = (j: unknown) => errors(j).filter(e => /continues/.test(e));
 
 test("the plan carries state using the spoken word times", () => {
-  const script = ScriptJsonSchema.parse(withCast({ reactions: [{ atWord: 1, action: "weep" }] }, { continues: true }));
+  const script = parseScript(withCast({ reactions: [{ atWord: 1, action: "weep" }] }, { continues: true }));
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 3, words: alignWords(s.narration, [], 3000).words }));
   expect(buildPlan(script, DEFAULT_STYLE, audio, null).scenes[1]!.characters[0]!.carry).toMatchObject({ action: "weep" });
 });
@@ -77,7 +78,7 @@ test("script checks see the carried state", () => {
   dead.scenes[1].scene3d = { ...dead.scenes[1].scene3d, props: [] };
   delete dead.scenes[1].geoMap;
   expect(errors(dead)).toContainEqual(expect.stringMatching(/dead character "ann" cannot use upright action "wave"/));
-  const s = withCarriedState(ScriptJsonSchema.parse(withCast({ action: "selfie" }, { continues: true })));
+  const s = withCarriedState(parseScript(withCast({ action: "selfie" }, { continues: true })));
   expect(s.scenes[1]!.characters![0]!.action).toBe("selfie");
   expect(withCarriedState(s)).toEqual(s);
 });

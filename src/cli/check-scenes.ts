@@ -5,7 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { withStandInMetadata } from "../script/checks.js";
-import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ScriptJson } from "../script/scriptJson.js";
+import { resolveAutoCameras } from "../script/autoCamera.js";
+import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ParsedScriptJson, type ScriptJson } from "../script/scriptJson.js";
 import { checkEraAndTime } from "../script/era.js";
 import { buildPlan } from "../render/plan.js";
 import { tempBundle } from "../render/tempBundle.js";
@@ -133,17 +134,19 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   const outArg = valueOf("--out");
   if (!path || !path.endsWith(".json")) { deps.err(USAGE); return 3; }
   if (!existsSync(path)) { deps.err(`cannot read ${path}`); return 3; }
-  let script: ScriptJson;
+  let parsed: ParsedScriptJson;
   try {
     const raw = JSON.parse(readFileSync(path, "utf8"));
-    script = ScriptJsonSchema.parse(withStandInMetadata(raw) ?? raw);
+    parsed = ScriptJsonSchema.parse(withStandInMetadata(raw) ?? raw);
   } catch (e) {
     deps.err(`${path}: not a valid script.json (${(e as Error).message.split("\n")[0]})`);
     return 3;
   }
   const dir = dirname(path);
+  let script: ScriptJson;
   try {
     deps.log(`channel: ${resolveChannelId(dir)}`);
+    script = resolveAutoCameras(parsed, loadVideoChannel(dir).styleBible.camera).script;
   } catch (e) {
     deps.err((e as Error).message);
     return 3;

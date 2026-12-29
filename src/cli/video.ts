@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { ConfigError } from "../config/errors.js";
 import type { ChannelConfig } from "../config/channel.js";
 import { framesAtFps, type StyleBible } from "../config/styleBible.js";
+import { resolveAutoCameras } from "../script/autoCamera.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema } from "../script/scriptJson.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { createSynthesizer, type Synthesizer } from "../tts/synthesize.js";
@@ -122,9 +123,9 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       errs.forEach(e => deps.err(e));
       throw new RenderInputError(`script.json doesn't validate; fix it (npm run validate -- ${path}) before rendering`);
     }
-    const script = ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8")));
     const channel = deps.channel();
     const styleBible = deps.styleBible ? deps.styleBible() : undefined;
+    const { script } = resolveAutoCameras(ScriptJsonSchema.parse(JSON.parse(readFileSync(path, "utf8"))), styleBible?.camera);
     const channelPronunciation = styleBible ? (deps.channelInfo?.pronunciation ?? {}) : undefined;
     const pronunciation =
       channelPronunciation || script.pronunciation

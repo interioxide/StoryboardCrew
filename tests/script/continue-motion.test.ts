@@ -12,12 +12,13 @@ import { buildPlan } from "../../src/render/plan.js";
 import { carryOverCharacters, samePlace } from "../../src/script/carryOver.js";
 import { checkScriptJson, sceneWarnings } from "../../src/script/checks.js";
 import { checkEraAndTime } from "../../src/script/era.js";
-import { CharacterSpecSchema, Scene3dSchema, ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import { CharacterSpecSchema } from "../../src/script/scriptJson.js";
 import { parseScriptMd } from "../../src/script/scriptMd.js";
+import { parseScript, parseScene3d } from "../scriptHelpers.js";
 
 const FPS = 30, D = 120;
-const street = (extra: object = {}) => Scene3dSchema.parse({ ground: { kind: "sand" }, ...extra });
-const market = (extra: object = {}) => Scene3dSchema.parse({ ground: { kind: "grass" }, ...extra });
+const street = (extra: object = {}) => parseScene3d({ ground: { kind: "sand" }, ...extra });
+const market = (extra: object = {}) => parseScene3d({ ground: { kind: "grass" }, ...extra });
 const ann = (extra: object = {}) => CharacterSpecSchema.parse({ id: "ann", role: "citizen", ...extra });
 const bob = (extra: object = {}) => CharacterSpecSchema.parse({ id: "bob", role: "worker", ...extra });
 const sc = (characters: ReturnType<typeof ann>[], scene3d = street(), extra: object = {}) => ({ characters, durationSec: D / FPS, scene3d, ...extra });
@@ -198,7 +199,7 @@ const script = (a: object, b: object, c?: object) => {
   return j;
 };
 const plan = (j: unknown) => {
-  const parsed = ScriptJsonSchema.parse(j);
+  const parsed = parseScript(j);
   return buildPlan(parsed, DEFAULT_STYLE, parsed.scenes.map(s => ({ id: s.id, audioSeconds: 4, words: alignWords(s.narration, [], 4000).words })) as any, null);
 };
 const set = (camera: string, extra: object = {}) => ({ ground: { kind: "sand" }, camera, shot: "MS", ...extra });
@@ -281,7 +282,7 @@ test("jumps, reversed directions and the edge of the stage are flagged", () => {
 test("a carried item from the wrong era fails", () => {
   const held = { ...person, appearance: { weaponOrProp: { style: "smartphone" } } };
   const j = script({ scene3d: set("dolly-in", { era: "modern" }), characters: [held] }, { scene3d: set("dolly-in", { era: "medieval" }), characters: [on] });
-  expect(checkEraAndTime(ScriptJsonSchema.parse(j)).join("\n")).toMatch(/smartphone/);
+  expect(checkEraAndTime(parseScript(j)).join("\n")).toMatch(/smartphone/);
 });
 
 test("a document held only for a close-up isn't carried", () => {

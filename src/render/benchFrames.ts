@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadVideoChannel } from "../config/channels.js";
 import { withStandInMetadata } from "../script/checks.js";
+import { resolveAutoCameras } from "../script/autoCamera.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema } from "../script/scriptJson.js";
 import { buildPlan } from "./plan.js";
 import { tempBundle } from "./tempBundle.js";
@@ -19,8 +20,8 @@ export async function createFrameBench(frames = 60): Promise<(fixtureDir: string
 
   return async (fixtureDir: string): Promise<number> => {
     const raw = JSON.parse(readFileSync(join(fixtureDir, "script.json"), "utf8"));
-    const script = ScriptJsonSchema.parse(withStandInMetadata(raw) ?? raw);
     const b = loadVideoChannel(resolve(fixtureDir));
+    const { script } = resolveAutoCameras(ScriptJsonSchema.parse(withStandInMetadata(raw) ?? raw), b.styleBible?.camera);
     const ch = b.channel;
     const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 4, words: [] }));
     const plan = buildPlan({ ...script, overlays: DEFAULT_OVERLAYS, ending: ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, ch.sourceCredit, { sheet: readMachineSheet(fixtureDir).sheet, models: readModelFile(fixtureDir).file, imperial: ch.units.imperial, notes: ch.engineeringNotes });

@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
 import { sceneCamera } from "../../remotion/lib/sceneCamera.js";
 import { withResolvedDressing } from "../../remotion/lib/stageCast.js";
-import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
+import { CharacterSpecSchema } from "../../src/script/scriptJson.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 const phone = { type: "model", model: "cellphone", x: 0.5, y: 1.45, z: 0.55, rotX: 1.52, scale: 1.7 };
 const cast = [CharacterSpecSchema.parse({ id: "gamer", role: "citizen", x: 0, z: 0.45, facing: "front" })];
 const poseAt = (width: number, height: number) => {
-  const scene3d = Scene3dSchema.parse({
+  const scene3d = parseScene3d({
     enclosure: { type: "room" },
     camera: "dolly-in",
     shot: "CU",

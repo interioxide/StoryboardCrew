@@ -15,6 +15,8 @@ import { normalizeUrl, urlsIn } from "./urls.js";
 import { parseTaggedNarration } from "./tags.js";
 import { DEVICE_KINDS, DOC_ASPECT, DOC_FRAME_EXTRA, lineFontFrac, lineWriteSeconds } from "../../remotion/lib/docReveal.js";
 import { unknownHighlightCountries } from "./geoCountries.js";
+import { DEFAULT_CAMERA_RULES, DRONE_CAMERAS, FLAT_BROADSIDE_CAMS, groundPoints, MIN_ORBIT_CHAR_GAP, MONUMENTAL_CRAFT, ORBIT_CAMERAS, WIDE_ORBITS } from "./cameraRules.js";
+import { resolveAutoCameras } from "./autoCamera.js";
 import { checkEraAndTime } from "./era.js";
 import { checkHistoricalAttire } from "./attireRules.js";
 import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
@@ -59,20 +61,20 @@ const SPACE_PROP_SET = new Set<string>(SPACE_PROP_TYPES);
 const UNDERWATER_PROP_SET = new Set<string>(UNDERWATER_PROP_TYPES);
 
 /** True when a 3D scene is set in a microscopic or internal-body world. */
-export function isMicroscopicScene(sc: Scene3dSpec): boolean {
+export function isMicroscopicScene(sc: Omit<Scene3dSpec, "camera">): boolean {
   if (sc.enclosure?.type === "fluid" || sc.enclosure?.type === "vessel") return true;
   if ((sc.ground?.kind === "none" && sc.water?.layout !== "full") || sc.ground?.kind === "tissue") return true;
   return sc.props.some(p => BIO_PROP_SET.has(p.type));
 }
 
 /** True when a 3D scene is set in outer space / cosmos. */
-export function isSpaceScene(sc: Scene3dSpec): boolean {
+export function isSpaceScene(sc: Omit<Scene3dSpec, "camera">): boolean {
   if (sc.enclosure?.type === "space") return true;
   return sc.props.some(p => SPACE_PROP_SET.has(p.type));
 }
 
 /** True when a 3D scene is set underwater / deep-sea. */
-export function isUnderwaterScene(sc: Scene3dSpec): boolean {
+export function isUnderwaterScene(sc: Omit<Scene3dSpec, "camera">): boolean {
   if (sc.enclosure?.type === "underwater") return true;
   if (sc.ground?.kind === "seabed") return true;
   return sc.props.some(p => UNDERWATER_PROP_SET.has(p.type));
@@ -438,7 +440,7 @@ export function checkScriptJson(
   const parsed = ScriptJsonSchema.safeParse(j);
   if (!parsed.success)
     return parsed.error.issues.map(i => `script.json: ${i.path.join(".") || "(root)"}: ${i.message}`);
-  const d = withCarriedState(parsed.data);
+  const d = withCarriedState(resolveAutoCameras(parsed.data, ctx.styleBible?.camera).script);
   const { channel: c, templates, scriptMd: md } = ctx;
   const effectiveMode: VideoMode = d.mode ?? ctx.mode ?? "documentary";
   const isFiction = effectiveMode === "fiction";
@@ -892,7 +894,6 @@ export function checkScriptJson(
   }
 
   // Movie-like cinematography & lighting-arc gates (whole-video checks)
-  const FLAT_BROADSIDE_CAMS = new Set(["dolly-in", "dolly-out", "low-angle-push", "pull-back-reveal", "follow-actor", "static"]);
   const body3d = d.scenes.filter(s => s.role === "body" && s.scene3d);
   let flatOutdoorStreak: string[] = [];
   for (const s of body3d) {
@@ -1126,22 +1127,6 @@ export function docRevealErrors(
 const STAND_MARGIN = 0.25;
 const STAND_MIN_TOP = 0.6;
 
-/** Ground points a character occupies: its start spot, every choreography waypoint, and intermediate walk samples so pass-throughs are caught. */
-function groundPoints(ch: CharacterSpec): [number, number][] {
-  const start: [number, number] = [ch.x ?? SLOT_X[ch.position], ch.z ?? 2.2];
-  const pts: [number, number][] = [start];
-  const beats = ch.choreography ?? [];
-  for (let i = 0; i < beats.length; i++) {
-    const prev = i === 0 ? start : ([beats[i - 1]!.x, beats[i - 1]!.z] as [number, number]);
-    const curr: [number, number] = [beats[i]!.x, beats[i]!.z];
-    for (const frac of [0.25, 0.5, 0.75]) {
-      pts.push([prev[0] + (curr[0] - prev[0]) * frac, prev[1] + (curr[1] - prev[1]) * frac]);
-    }
-    pts.push(curr);
-  }
-  return pts;
-}
-
 const rotate = (x: number, z: number, a: number): [number, number] =>
   [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
 
@@ -1311,18 +1296,8 @@ export const EMOTIONAL_TRANSITIONS = new Map([
   ["time_sweep", "years passing or a long wait"],
   ["glitch_tear", "a digital scandal, hack or false image"],
 ]);
-/** Defaults matching style_bible.yaml pacing / camera (used when validate passes no style bible). */
+/** Defaults matching style_bible.yaml pacing (used when validate passes no style bible). */
 const DEFAULT_SHOT_PACING = { shot_avg_s: [2.5, 3.5] as [number, number], shot_max_s: 13, max_soft_transitions: 2 };
-const DEFAULT_CAMERA_RULES = {
-  max_move_kinds_per_video: 6,
-  impact_moves: ["crash-zoom", "snap-zoom", "zoom-out-shock", "dolly-zoom", "impact-shake", "whip-pan", "whip-pan-right", "reaction-whip", "dutch-push"],
-};
-const WIDE_ORBITS = new Set(["orbit-around", "orbit-reveal", "spiral-crane"]);
-const DRONE_CAMERAS = new Set(["drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal", "fly-between"]);
-const ORBIT_CAMERAS = new Set([
-  "orbit-left", "orbit-right", "orbit-around", "orbit-reveal", "arc-push", "spiral-crane", "drone-orbit",
-]);
-const MIN_ORBIT_CHAR_GAP = 2.4;
 const spotX = (c: CharacterSpec) => c.x ?? SLOT_X[c.position];
 const spotZ = (c: CharacterSpec) => c.z ?? 2.2;
 /** Reacts by themselves, acts something scripted in answer, or is deliberately left out of it. */
@@ -1370,10 +1345,13 @@ export function sceneWarnings(
   const impactMoves = new Set(camRules.impact_moves);
   const parsed = ScriptJsonSchema.safeParse(withStandInMetadata(j) ?? j);
   if (!parsed.success) return [];
+  const { script, choices } = resolveAutoCameras(parsed.data, camRules);
+  /** Scenes given an impact move because an impact opens them. */
+  const autoImpacts = new Set(choices.filter(c => impactMoves.has(c.camera)).map(c => c.sceneId));
   const out: string[] = [];
-  out.push(...engineeringWarnings(parsed.data.scenes, { wordsPerSecond: wps, readWps: ctx.readWps ?? 3.5 }));
-  out.push(...modelWarnings(parsed.data.scenes, ctx.modelFile ?? {}, wps, ctx.machineSheet?.sheet ? modelValues(resolveSheet(ctx.machineSheet.sheet)) : {}));
-  out.push(...movementWarnings(parsed.data), ...shotJoinWarnings(parsed.data.scenes));
+  out.push(...engineeringWarnings(script.scenes, { wordsPerSecond: wps, readWps: ctx.readWps ?? 3.5 }));
+  out.push(...modelWarnings(script.scenes, ctx.modelFile ?? {}, wps, ctx.machineSheet?.sheet ? modelValues(resolveSheet(ctx.machineSheet.sheet)) : {}));
+  out.push(...movementWarnings(script), ...shotJoinWarnings(script.scenes));
   let shotCount = 0;
   /** Seconds the last scene's final shot ran, for a scene that plays on from it (continuesShot). */
   let lastShotSec = 0;
@@ -1381,7 +1359,7 @@ export function sceneWarnings(
   const moveKinds = new Set<string>();
   const softTransitions: string[] = [];
   const emotionalTransitions: string[] = [];
-  for (const s of withCarriedState(parsed.data).scenes) {
+  for (const s of withCarriedState(script).scenes) {
     if (s.geoMap && (s.geoMap.renderer === "globe3d" || s.geoMap.projection === "globe")) {
       const vp = parsed.data.format === "landscape-16x9" ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 };
       const endpoints: Array<[string, { zoom?: number; pitch?: number } | undefined]> = [
@@ -1637,8 +1615,8 @@ export function sceneWarnings(
       // Reference pacing: shots average ~3 s; a long shot is fine while the camera moves and characters act.
       const secs = parseTaggedNarration(s.narration).words.length / wps;
       const shotList = [
-        { camera: s.scene3d.camera, at: 0 },
-        ...(s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
+        { camera: s.scene3d.camera, opening: true, at: 0 },
+        ...(s.scene3d.shots ?? []).map(sh => ({ camera: sh.camera, opening: false, at: sh.atPct !== undefined ? sh.atPct * secs : (sh.atWord ?? 0) / wps })),
       ].sort((a, b) => a.at - b.at);
       if (s.role !== "outro" && s.role !== "shoutout") {
         shotCount += shotList.length - (s.continuesShot ? 1 : 0);
@@ -1651,7 +1629,7 @@ export function sceneWarnings(
         else if (len > STATIC_SHOT_MAX_S && sh.camera === "static") out.push(`scene ${s.id}: shot ${k} holds a static camera for ${len.toFixed(1)}s; a shot over ${STATIC_SHOT_MAX_S}s needs a moving camera (dolly-in, orbit, follow-actor)`);
         if (s.role !== "outro" && s.role !== "shoutout") {
           moveKinds.add(sh.camera);
-          if (impactMoves.has(sh.camera)) out.push(`scene ${s.id}: camera ${sh.camera} is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
+          if (impactMoves.has(sh.camera) && !(sh.opening && autoImpacts.has(s.id))) out.push(`scene ${s.id}: camera ${sh.camera} is kept for real impacts (a crash, blast or hit); use a steady push, orbit or follow otherwise`);
         }
       });
       // Furniture that overlaps (or sinks into a set piece or GLB model) is pushed apart at render; say where so the script matches.
@@ -1980,7 +1958,6 @@ export function sceneWarnings(
           }
         }
 
-        const MONUMENTAL_CRAFT = new Set(["ship", "warship", "turtle-ship", "panokseon", "atakebune", "fishing-boat", "wooden-skiff", "aircraft", "airplane", "jet", "helicopter", "train", "bus"]);
         const validPts = charPts.filter((p): p is [number, number] => Boolean(p));
         const hasScaleElement =
           Boolean(s.scene3d.battlefield) ||

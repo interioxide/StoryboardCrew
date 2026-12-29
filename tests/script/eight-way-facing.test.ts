@@ -4,10 +4,9 @@ import {
   ActorReactionBeatSchema,
   CharacterFacingModeSchema,
   CharacterFacingSchema,
-  CharacterSpecSchema,
-  Scene3dSchema,
-} from "../../src/script/scriptJson.js";
+  CharacterSpecSchema } from "../../src/script/scriptJson.js";
 import { carryOverCharacters, withCarriedState } from "../../src/script/carryOver.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 const ALL_EIGHT = [
   "front",
@@ -43,7 +42,7 @@ describe("8-way character facing schema & carry-over", () => {
   });
 
   it("carries 8-way facing and facingMode across continuing scenes in the same place", () => {
-    const scene3d = Scene3dSchema.parse({
+    const scene3d = parseScene3d({
       enclosure: { type: "open" },
       ground: { kind: "dirt" },
       camera: "static",

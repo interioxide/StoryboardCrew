@@ -30,7 +30,7 @@ import { lakesInView } from "../../remotion/lib/geoLakes.js";
 import { WORLD_OCEANS, WORLD_RIVERS } from "../../remotion/lib/geoPhysical.js";
 import { MARITIME_EDGES, MARITIME_NODES, isPointOnLand, routeShipOverOcean, segmentCrossesLand } from "../../remotion/lib/geoMaritime.js";
 import { unknownHighlightCountries } from "../../src/script/geoCountries.js";
-import { GeoMapSpecSchema, ScriptJsonSchema } from "../../src/script/scriptJson.js";
+import { GeoMapSpecSchema } from "../../src/script/scriptJson.js";
 import { checkScriptJson } from "../../src/script/checks.js";
 import { shotJoinErrors } from "../../src/script/carryOver.js";
 import { parseScriptMd } from "../../src/script/scriptMd.js";
@@ -39,6 +39,7 @@ import { loadTemplates } from "../../src/config/templates.js";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
 import { buildPlan } from "../../src/render/plan.js";
 import type { SceneAudio } from "../../src/render/types.js";
+import { parseScript } from "../scriptHelpers.js";
 
 test("interpolateMapCamera flies smoothly from start to destination and holds in staticMode", () => {
   const spec = {
@@ -419,7 +420,7 @@ test("buildPlan resolves geoMap atWord triggers into geoMapTiming and emits coal
     zones: [{ lat: 41.9, lon: 12.5, radiusKm: 100, atWord: 4 }],
     routes: [{ waypoints: [[12.5, 41.9], [14.26, 40.85]], marker: "ship", atWord: 2 }],
   };
-  const script = ScriptJsonSchema.parse(raw);
+  const script = parseScript(raw);
   const audio: SceneAudio[] = script.scenes.map((sc, idx) => ({
     id: sc.id,
     audioSeconds: 4,
@@ -454,7 +455,7 @@ test("buildPlan resolves geoMap atWord triggers into geoMapTiming and emits coal
 
   // Setting sfx: false suppresses automatic map SFX
   raw.scenes[0].geoMap.sfx = false;
-  const silentPlan = buildPlan(ScriptJsonSchema.parse(raw), DEFAULT_STYLE, audio, null);
+  const silentPlan = buildPlan(parseScript(raw), DEFAULT_STYLE, audio, null);
   const silentS0Sfx = silentPlan.sfx.filter(e => e.frame < silentPlan.scenes[0]!.durationFrames);
   expect(silentS0Sfx.some(e => e.name === "glide_whoosh")).toBe(false);
   expect(silentS0Sfx.some(e => e.name === "quill_scratch")).toBe(false);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { activeShot, camera3dPose, objectDivePose, objectDiveTiming, OBJECT_DIVE_PLUNGE } from "../../remotion/lib/camera3d.js";
 import { screenDiveBlurPx, screenSpeedLinesIntensity } from "../../remotion/lib/screenMotion.js";
-import { Scene3dSchema } from "../../src/script/scriptJson.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 const chest = { point: [2, 0.6, -1] as [number, number, number], size: 1.2, rotY: 0 };
 const opts = { portrait: true, landscape: false, indoor: false, subject: [0, 0, 0] as [number, number, number], fovAdjust: 4 };
@@ -76,7 +76,7 @@ describe("object-dive camera", () => {
   });
 
   test("a cut can name its own dressing item; otherwise it inherits the scene's object", () => {
-    const s3 = Scene3dSchema.parse({
+    const s3 = parseScene3d({
       camera: "dolly-in", focusSetPiece: "chest",
       shots: [{ atPct: 0.4, camera: "object-dive", focusDressing: 2 }, { atPct: 0.8, camera: "object-dive" }],
     });

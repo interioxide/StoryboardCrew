@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 import { applyBattlefieldStandoff, battlefieldExtent, factionCentroid } from "../../remotion/lib/battlefield.js";
-import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
+import { CharacterSpecSchema } from "../../src/script/scriptJson.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 test("applyBattlefieldStandoff separates ally and enemy armies to requested real-world distance", () => {
-  const s3d = Scene3dSchema.parse({
+  const s3d = parseScene3d({
     lighting: "dramatic",
     camera: "focus-shift",
     battlefield: { separation: 30, axis: "x" },
@@ -26,7 +27,7 @@ test("applyBattlefieldStandoff separates ally and enemy armies to requested real
 });
 
 test("applyBattlefieldStandoff shifts crowd moveTo alongside pos to preserve travel vector", () => {
-  const s3d = Scene3dSchema.parse({
+  const s3d = parseScene3d({
     lighting: "dramatic",
     camera: "focus-shift",
     battlefield: { separation: 24, axis: "x" },

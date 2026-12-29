@@ -5,13 +5,13 @@ import { alignWords } from "../../src/render/align.js";
 import { buildPlan } from "../../src/render/plan.js";
 import type { SceneAudio } from "../../src/render/types.js";
 import { sceneWarnings } from "../../src/script/checks.js";
-import { ScriptJsonSchema } from "../../src/script/scriptJson.js";
 import {
   evaluateNumberTicker,
   formatNumberParts,
   tickerEase,
   type PlannedNumberTickerInput,
 } from "../../remotion/lib/numberTicker.js";
+import { parseScript } from "../scriptHelpers.js";
 
 test("formatNumberParts handles integers, thousands separators, decimals, and negatives", () => {
   expect(formatNumberParts(15, 0)).toEqual([
@@ -168,7 +168,7 @@ test("evaluateNumberTicker rolls smoothly downward for both small and large nega
 });
 
 test("buildPlan resolves numberTickers atWord timing and hands off same-position tickers", () => {
-  const script = ScriptJsonSchema.parse(JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8")));
+  const script = parseScript(JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8")));
   script.scenes[1]!.numberTickers = [
     { from: 0, value: 16, suffix: " boto", atWord: 1, durationS: 0.8, position: "upper-center" },
     { from: 16, value: 15, suffix: " boto", atWord: 4, durationS: 0.8, position: "upper-center" },
@@ -187,7 +187,7 @@ test("buildPlan resolves numberTickers atWord timing and hands off same-position
 });
 
 test("sceneWarnings flags out-of-bounds numberTickers.atWord", () => {
-  const script = ScriptJsonSchema.parse(JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8")));
+  const script = parseScript(JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8")));
   script.scenes[1]!.numberTickers = [{ from: 0, value: 15, atWord: 99, durationS: 0.9, position: "upper-center" }];
   const warns = sceneWarnings(script);
   expect(warns.some(w => w.includes("numberTickers[0].atWord=99"))).toBe(true);

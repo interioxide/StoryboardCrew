@@ -670,6 +670,35 @@ Camera `"object-dive"` plunges onto the object the narration is about. Name it w
 - A cut may name its own object; otherwise it uses the scene's `focusSetPiece` / `focusDressing`. Validation warns when a dive has no object and errors on a `focusDressing` index that isn't a dressing item.
 - **Close-up on a placed prop (`focusProp`):** a `prop-ecu` or `object-dive` cut can frame an item from `props` by index, e.g. a phone held up to show its screen: `{ "atWord": 6, "camera": "prop-ecu", "shot": "ECU", "focusProp": 1, "smooth": true }`. The camera stands back far enough that the whole prop fills most of the frame's narrower side, so portrait Shorts never crop it. Validation errors on a `focusProp` index that isn't a prop.
 
+### Automatic camera
+
+Leave `camera` out of `scene3d` (or write `"auto"`) and the scene gets an opening camera that fits it:
+
+| What the scene shows (first match wins) | Cameras it picks from |
+|---|---|
+| A blast on the first word or two | An impact move (`impact-shake`), once per video |
+| The hook | `close-up-push`, `low-angle-push`, `follow-actor` |
+| The outro | `dolly-out`, `crane-up` |
+| A `battlefield`, outdoors | `diagonal-sweep`, `raking-bow` |
+| A large crowd or a huge vehicle, outdoors | `drone-reveal`, `diagonal-sweep`, `raking-bow` |
+| The main character on the move | `side-track`, `follow-actor`, `front-follow` |
+| Grief, fear or longing (transition, expression or action) | `close-up-push`, `dolly-arc-settle`, `high-angle` |
+| Hope or triumph | `low-angle-push`, `hero-reveal`, `crane-up` |
+| An argument, or two people facing each other | `over-the-shoulder`, `dolly-arc-settle`, `low-angle-push` |
+| Dark or tense lighting | `arc-push`, `dolly-arc-settle`, `close-up-push` |
+| Anything else | `dolly-arc-settle`, `orbit-left`, `dolly-in` |
+
+```json
+"scene3d": { "ground": { "kind": "sand" }, "lighting": "overcast" }
+```
+
+- **It reads the staging, not the narration.** Give a sad line a sad `expression`, or it counts as an ordinary moment.
+- **The main character** is the `followTarget`, else whoever has `speaking: true`, else the first in `characters`. On a `battlefield` the camera always aims at them, since the middle ground between the armies is empty.
+- **It varies:** neighbouring scenes avoid the same move, and the video stays within `camera.max_move_kinds_per_video` in the style bible where a move already in use suits the scene. Moves that don't suit the set (a drone in a room, an orbit round people standing close) are skipped.
+- A `continuesShot` scene plays on with the last scene's camera when it can. `machine` and `model` scenes keep `dolly-in`.
+- `npm run validate` prints each choice and why: `auto camera: scene s4 close-up-push (a moment of sadness)`.
+- A `camera` you set is never changed. For the plain push that scenes without a camera used to get, write `"camera": "dolly-in"`. Cuts in `shots` always need their own `camera`.
+
 ### Automatic object zoom (`autoObjectZoom`)
 
 When the narration names an object on the set, in English or Tagalog, the camera zooms in smoothly on it at that word. You don't set anything. It is skipped on the outro, in scenes that already have a cut or a `docReveal`, and when the opening camera is already on an object. Turn it off for a scene with `"autoObjectZoom": false` in `scene3d`.

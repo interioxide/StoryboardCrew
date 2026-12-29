@@ -12,10 +12,11 @@ import { resolveShoutoutImages } from "../../remotion/lib/shoutout.js";
 import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
 import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
-import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings } from "../script/checks.js";
+import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings, withStandInMetadata } from "../script/checks.js";
 import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
-import { DEFAULT_OVERLAYS, type VideoFormat, type VideoMode } from "../script/scriptJson.js";
+import { resolveAutoCameras } from "../script/autoCamera.js";
+import { DEFAULT_OVERLAYS, ScriptJsonSchema, type VideoFormat, type VideoMode } from "../script/scriptJson.js";
 import type { ParsedScript } from "../script/scriptMd.js";
 
 export type ValidateDeps = { log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
@@ -253,6 +254,9 @@ export function main(argv: string[], deps: ValidateDeps): number {
           ...(styleBible ? { readWps: styleBible.engineering.read_wps } : {}),
           ...(styleBible ? { pacing: styleBible.pacing, camera: styleBible.camera, transitions: styleBible.transitions, staging: styleBible.staging } : {}),
         })) deps.log(`warn scene: ${w}`);
+        const parsedJson = ScriptJsonSchema.safeParse(withStandInMetadata(json) ?? json);
+        if (parsedJson.success)
+          for (const c of resolveAutoCameras(parsedJson.data, styleBible?.camera).choices) deps.log(`auto camera: scene ${c.sceneId} ${c.camera} (${c.reason})`);
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
         for (const w of docRevealWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
         for (const w of infographicWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);

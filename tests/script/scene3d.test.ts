@@ -173,7 +173,7 @@ test("microscopic & internal-body schema: fluid/vessel enclosures, tissue/none g
   const sc0 = parsed.data!.scenes[0]!.scene3d!;
   expect(isMicroscopicScene(sc0)).toBe(true);
   // Bio props should be non-blocking in ground obstacle collection
-  expect(collectSceneObstacles({ ...sc0, setPieces: [] }, 0)).toEqual([]);
+  expect(collectSceneObstacles({ ...sc0, camera: "static", setPieces: [] }, 0)).toEqual([]);
 });
 
 test("sceneWarnings allows pure bio hooks without characters and warns on aerial drone cameras inside a vessel", () => {
@@ -274,7 +274,7 @@ test("outer-space schema: space enclosure, space-dust weather, all 9 cosmic prop
   expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
   const sc0 = parsed.data!.scenes[0]!.scene3d!;
   expect(isSpaceScene(sc0)).toBe(true);
-  expect(collectSceneObstacles({ ...sc0, setPieces: [] }, 0)).toEqual([]);
+  expect(collectSceneObstacles({ ...sc0, camera: "static", setPieces: [] }, 0)).toEqual([]);
   const warnings = sceneWarnings(j);
   expect(warnings.some(w => w.includes("no one is on screen"))).toBe(false);
 });
@@ -302,7 +302,7 @@ test("underwater schema: underwater enclosure, seabed ground, bubbles weather, a
   expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
   const sc0 = parsed.data!.scenes[0]!.scene3d!;
   expect(isUnderwaterScene(sc0)).toBe(true);
-  expect(collectSceneObstacles({ ...sc0, setPieces: [] }, 0)).toEqual([]);
+  expect(collectSceneObstacles({ ...sc0, camera: "static", setPieces: [] }, 0)).toEqual([]);
   const warnings = sceneWarnings(j);
   expect(warnings.some(w => w.includes("no one is on screen"))).toBe(false);
 });

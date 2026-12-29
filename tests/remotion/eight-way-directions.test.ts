@@ -22,7 +22,7 @@ import {
 } from "../../remotion/lib/profileShapes.js";
 import { beltBuckleWidth, isRearClothingView, lowerGarmentScale } from "../../remotion/lib/clothing.js";
 import { sceneCamera } from "../../remotion/lib/sceneCamera.js";
-import { Scene3dSchema } from "../../src/script/scriptJson.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 describe("8-way directional compass math & camera-relative resolution", () => {
   it("round-trips all 8 canonical directions through facingToYaw and yawToFacing", () => {
@@ -168,7 +168,7 @@ describe("8-way directional compass math & camera-relative resolution", () => {
   });
 
   it("applies diagonal looking room in sceneCamera for front-right/back-right vs front-left/back-left", () => {
-    const baseScene = Scene3dSchema.parse({
+    const baseScene = parseScene3d({
       enclosure: { type: "open" },
       ground: { kind: "dirt" },
       camera: "dolly-in",

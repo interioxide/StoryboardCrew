@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadVideoChannel } from "../config/channels.js";
 import { withStandInMetadata } from "../script/checks.js";
+import { resolveAutoCameras } from "../script/autoCamera.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema } from "../script/scriptJson.js";
 import { buildPlan } from "../render/plan.js";
 import { tempBundle } from "../render/tempBundle.js";
@@ -22,8 +23,8 @@ async function main(): Promise<number> {
   const { ensureBrowser, renderFrames, selectComposition } = await import("@remotion/renderer");
   await ensureBrowser();
   const raw = JSON.parse(readFileSync(join(FIXTURE, "script.json"), "utf8"));
-  const script = ScriptJsonSchema.parse(withStandInMetadata(raw) ?? raw);
   const b = loadVideoChannel(resolve(FIXTURE));
+  const { script } = resolveAutoCameras(ScriptJsonSchema.parse(withStandInMetadata(raw) ?? raw), b.styleBible?.camera);
   const ch = b.channel;
   const audio = script.scenes.map(s => ({ id: s.id, audioSeconds: 4, words: [] }));
   const plan = buildPlan({ ...script, overlays: DEFAULT_OVERLAYS, ending: ch.ending }, ch.style, audio, null, {}, ch.channel.name, b.styleBible, { ...ch.outro, tagline: ch.channel.tagline }, { commentLabel: ch.cta.commentLabel }, ch.sourceCredit);

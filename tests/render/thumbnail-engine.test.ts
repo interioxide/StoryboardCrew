@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { thumbnailEngine } from "../../src/render/plan.js";
-import { Scene3dSchema } from "../../src/script/scriptJson.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 test("a thumbnail stops the engine where its scene really has it, without labels", () => {
-  const scene = Scene3dSchema.parse({
+  const scene = parseScene3d({
     machine: { type: "four-stroke-engine", motion: { startDeg: 700, shownRpm: 3 }, labels: [{ part: "piston", text: "Piston" }] },
   });
   const m = thumbnailEngine(scene, 10).machine!;
@@ -11,6 +11,6 @@ test("a thumbnail stops the engine where its scene really has it, without labels
   expect(m.motion.shownRpm).toBe(0);
   expect(m.motion.startDeg).toBeCloseTo(93.4, 1);
   expect(m.labels).toEqual([]);
-  const plain = Scene3dSchema.parse({});
+  const plain = parseScene3d({});
   expect(thumbnailEngine(plain, 10)).toBe(plain);
 });

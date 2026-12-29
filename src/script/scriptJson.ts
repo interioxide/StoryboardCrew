@@ -1029,6 +1029,7 @@ export const Camera3dSchema = z.enum([
   "focus-shift",
   "static",
 ]);
+export type Camera3d = z.infer<typeof Camera3dSchema>;
 
 /** A cut to a new camera inside a scene; exactly one of atPct / atWord (word index, resolved at plan time). */
 export const Shot3dSchema = z.object({
@@ -1684,7 +1685,8 @@ export const Scene3dSchema = z.object({
   keyAzimuth: z.number().min(-180).max(180).optional(),
   /** Optional vertical elevation override (degrees, 5..85) for the key directional light and PMREM hotspot. */
   keyElevation: z.number().min(5).max(85).optional(),
-  camera: Camera3dSchema.default("dolly-in"),
+  /** Opening camera; "auto" (the default) lets resolveAutoCameras in autoCamera.ts choose one that fits the story. */
+  camera: z.enum([...Camera3dSchema.options, "auto"]).default("auto"),
   /** For camera "prop-ecu": index into `dressing` of the item to frame. */
   focusDressing: z.number().int().min(0).max(15).optional(),
   /** For cameras "macro-prop-orbit" / "ground-skim": name of a `setPieces` item to frame. */
@@ -2099,7 +2101,8 @@ export type PracticalLightSpec = z.infer<typeof PracticalLightSchema>;
 export type Shot3dSpec = z.infer<typeof Shot3dSchema>;
 export type DressingItemSpec = z.infer<typeof DressingItemSchema>;
 export type DressingKind = (typeof DRESSING_KINDS)[number];
-export type Scene3dSpec = Omit<z.infer<typeof Scene3dSchema>, "machine" | "model"> & {
+export type Scene3dSpec = Omit<z.infer<typeof Scene3dSchema>, "machine" | "model" | "camera"> & {
+  camera: Camera3d;
   machine?: MachineSpec;
   /** As written in a script, or planned with its `data`. */
   model?: z.infer<typeof ModelViewSchema> | ModelSpec;
@@ -2109,8 +2112,15 @@ export type ProjectileSpec = z.infer<typeof ProjectileSpecSchema>;
 export type CrowdBehavior = (typeof CROWD_BEHAVIORS)[number];
 export type CrowdPropKind = (typeof CROWD_PROPS)[number];
 export type CrowdSpec = z.infer<typeof CrowdSchema>;
-export type Scene = z.infer<typeof SceneSchema>;
+type ParsedScene = z.infer<typeof SceneSchema>;
+/** A scene whose opening camera is settled. */
+export type Scene = Omit<ParsedScene, "scene3d"> & {
+  scene3d?: (Omit<NonNullable<ParsedScene["scene3d"]>, "camera"> & { camera: Camera3d }) | undefined;
+};
 export type NumberTickerSpec = z.infer<typeof NumberTickerSpecSchema>;
-export type ScriptJson = z.infer<typeof ScriptJsonSchema>;
+/** Straight from the schema: a scene's camera can still be "auto". */
+export type ParsedScriptJson = z.infer<typeof ScriptJsonSchema>;
+/** A script with every "auto" camera chosen (resolveAutoCameras); the checks, planner and renderer only take this. */
+export type ScriptJson = Omit<ParsedScriptJson, "scenes"> & { scenes: Scene[] };
 
 export type ThrowObject = NonNullable<CharacterSpec["throwObject"]>;

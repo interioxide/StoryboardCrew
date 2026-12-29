@@ -10,7 +10,8 @@ import {
   hiddenOccludingPropIndices,
   rayHitsAabb,
 } from "../../remotion/lib/sightline.js";
-import { CharacterSpecSchema, Scene3dSchema } from "../../src/script/scriptJson.js";
+import { CharacterSpecSchema } from "../../src/script/scriptJson.js";
+import { parseScene3d } from "../scriptHelpers.js";
 
 describe("sightline character occlusion protection", () => {
   it("detects when a tall prop sits between the camera and a character", () => {
@@ -146,7 +147,7 @@ describe("character-to-character sightlines, lens clearance, and side-view coher
 
   it("sceneCamera automatically avoids blocking foreground characters and lens-character collisions, leaving clean shots unchanged", () => {
     // 1. Blocked judge sightline (dolly-in behind defendant) -> resolved pose has zero character blockers
-    const courtScene3d = Scene3dSchema.parse({
+    const courtScene3d = parseScene3d({
       enclosure: { type: "room" },
       camera: "dolly-in",
       shot: "CU",
@@ -176,7 +177,7 @@ describe("character-to-character sightlines, lens clearance, and side-view coher
     ).toEqual([]);
 
     // 2. Macro-prop-orbit near clerk -> camera pushed clear (>= 1.15u from clerk)
-    const orbitScene3d = Scene3dSchema.parse({
+    const orbitScene3d = parseScene3d({
       enclosure: { type: "room" },
       camera: "macro-prop-orbit",
       focusSetPiece: "safe_box",
@@ -199,7 +200,7 @@ describe("character-to-character sightlines, lens clearance, and side-view coher
     }
 
     // 3. Clean unobstructed shot stays at its exact nominal z (> 2.5u)
-    const cleanScene3d = Scene3dSchema.parse({
+    const cleanScene3d = parseScene3d({
       enclosure: { type: "open" },
       camera: "dolly-in",
       shot: "MS",
