@@ -5,7 +5,8 @@
  */
 import * as THREE from "three";
 import type { FireworkPlan } from "../../lib/model/fireworksSite";
-import { NOISE, uniforms } from "./cutawayMaterials";
+import { NOISE, NOISE_3D, WOOD } from "../realistic/glsl";
+import { uniforms } from "./cutawayMaterials";
 import { puffTexture } from "./volcanoMaterials";
 
 /** Lights that come and go: bursts, the muzzle, burning stars. */
@@ -33,11 +34,6 @@ export const fireworkUniforms = (p: FireworkPlan) => ({
 const SHARED = /* glsl */ `
   uniform float uT, uCut, uGap, uBurnt, uAlight, uBlur; uniform vec3 uEye, uFocus, uShell, uMouth; uniform vec4 uSize;
   uniform vec4 uFlashAt[${FLASHES}]; uniform vec3 uFlash[${FLASHES}];
-  float h13(vec3 p){ p = fract(p * vec3(0.1031, 0.1137, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z * 5.31); }
-  float vn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(h13(i), h13(i + vec3(1,0,0)), f.x), mix(h13(i + vec3(0,1,0)), h13(i + vec3(1,1,0)), f.x), f.y),
-               mix(mix(h13(i + vec3(0,0,1)), h13(i + vec3(1,0,1)), f.x), mix(h13(i + vec3(0,1,1)), h13(i + 1.0), f.x), f.y), f.z); }
-  float f3(vec3 p){ return 0.55 * vn3(p) + 0.29 * vn3(p * 2.07 + 11.0) + 0.16 * vn3(p * 4.3 + 5.0); }
   vec3 nightAt(vec3 r){
     float up = max(r.y, 0.0);
     vec3 c = mix(srgb(vec3(0.19, 0.225, 0.32)), srgb(vec3(0.085, 0.13, 0.24)), smoothstep(0.0, 0.2, up));
@@ -98,7 +94,7 @@ const PLACE = /* glsl */ `
 const HEAD = "uniform vec3 uTone; varying vec3 vP, vL, vN, vM; varying vec3 vId;";
 const solid = (u: FireworkUniforms, body: string, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
   uniforms: u as unknown as Record<string, THREE.IUniform>, vertexShader: PLACE, side: THREE.DoubleSide,
-  fragmentShader: `${NOISE}${SHARED}${HEAD}\nvoid main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 q = vP; vec3 col = vec3(0.5); float gloss = 0.0, open = 1.0;\n${body}\n gl_FragColor = vec4(lit(col, n, vP, gloss, open), 1.0); }`,
+  fragmentShader: `${NOISE}${NOISE_3D}${WOOD}${SHARED}${HEAD}\nvoid main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 q = vP; vec3 col = vec3(0.5); float gloss = 0.0, open = 1.0;\n${body}\n gl_FragColor = vec4(lit(col, n, vP, gloss, open), 1.0); }`,
   ...more,
 });
 /** Nothing in front of the cut. `shell` things are cut where the shell is, others at the mortar. */
@@ -169,13 +165,10 @@ export const woodMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
   if (abs(vP.x) < uGap * 0.5 && vP.z > uCut) discard;
   vec3 g = vL; vec3 an = abs(normalize(cross(dFdx(vL), dFdy(vL))));
   vec2 s = an.y > 0.6 ? g.xz : an.x > 0.6 ? g.zy * vec2(1.0, 1.0) : g.xy; float seed = h1(floor(vM.xz * 37.0) + floor(vM.y * 53.0));
-  // Knots push the grain round them.
-  float knot = 0.0; vec2 cell = vec2(0.23, 0.06), kc = floor(s / cell + seed * 7.0);
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 c = kc + vec2(float(i), float(j)); if (h1(c + seed * 31.0) < 0.72) continue; vec2 o = s - (c + 0.25 + 0.5 * h2(c + 5.0) - seed * 7.0) * cell; float l = length(o * vec2(0.55, 1.0)); knot += exp(-l * l / 0.00007); }
-  float ring = s.y * 170.0 + knot * 7.0 + (fbm3(vec2(s.x * 2.6 + seed * 50.0, s.y * 14.0)) - 0.5) * 9.0; float grain = vn(vec2(s.x * 11.0 + seed * 9.0, ring)), fine = vn(s * vec2(190.0, 1500.0)), pore = smoothstep(0.66, 0.86, vn(s * vec2(130.0, 2600.0) + 9.0)), late = smoothstep(0.55, 0.95, abs(fract(ring * 0.5) * 2.0 - 1.0));
-  col = mix(srgb(vec3(0.40, 0.32, 0.24)), srgb(vec3(0.60, 0.50, 0.38)), grain) * (0.72 + 0.4 * fine) * (0.8 + 0.3 * seed) * (1.0 - 0.3 * late) * (1.0 - 0.35 * pore) * (1.0 - 0.6 * min(1.0, knot * knot));
+  Wood w = woodAt(s, seed);
+  col = mix(srgb(vec3(0.40, 0.32, 0.24)), srgb(vec3(0.60, 0.50, 0.38)), w.grain) * (0.72 + 0.4 * w.fine) * (0.8 + 0.3 * seed) * w.dark;
   col = mix(col, vec3(dot(col, vec3(0.33))) * vec3(0.95, 0.96, 1.0), 0.45) * mix(0.7, 1.0, smoothstep(0.2, 0.6, f3(vP * 8.0)));
-  n = bumped(n, vP, 0.0007 * grain + 0.0003 * fine);`);
+  n = bumped(n, vP, 0.0007 * w.grain + 0.0003 * w.fine);`);
 
 /** Loose black powder: angular grains with a dull glint. */
 export const powderMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
@@ -252,7 +245,7 @@ export const bladeMaterial = (u: FireworkUniforms) => new THREE.ShaderMaterial({
     void main(){ float k = position.y; float lean = aLook.y * k * k + 0.012 * sin(uT * 1.7 + aAt.x * 5.0) * k * k; vec2 way = vec2(cos(aLook.x), sin(aLook.x));
       vec3 p = vec3(aAt.x, 0.0, aAt.z) + vec3(way.x * lean, aAt.w * k, way.y * lean) + vec3(-way.y, 0.0, way.x) * position.x * aLook.z * (1.0 - k * k);
       vP = p; vUp = k; vId = aLook.w; vN = normalize(vec3(way.x * 0.6, 0.7, way.y * 0.6 + 0.4)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-  fragmentShader: `${NOISE}${SHARED}varying vec3 vP, vN; varying float vUp, vId;
+  fragmentShader: `${NOISE}${NOISE_3D}${SHARED}varying vec3 vP, vN; varying float vUp, vId;
     void main(){ if (vP.z > uCut - 0.12 && abs(vP.x) < uGap * 0.62 && vP.z < 1.3) discard; vec3 col = mix(srgb(vec3(0.21, 0.27, 0.13)), srgb(vec3(0.52, 0.52, 0.31)), vId) * mix(0.25, 1.05, vUp); gl_FragColor = vec4(lit(col, normalize(vN), vP, 0.05, mix(0.35, 1.0, vUp)), 1.0); }`,
 });
 
@@ -260,7 +253,7 @@ export const bladeMaterial = (u: FireworkUniforms) => new THREE.ShaderMaterial({
 export const nightMaterial = (u: FireworkUniforms) => new THREE.ShaderMaterial({
   uniforms: u as unknown as Record<string, THREE.IUniform>, side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: "varying vec3 vD; uniform vec3 uEye; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + uEye, 1.0); }",
-  fragmentShader: `${NOISE}${SHARED}varying vec3 vD;
+  fragmentShader: `${NOISE}${NOISE_3D}${SHARED}varying vec3 vD;
     void main(){
       vec3 r = normalize(vD); vec3 col = nightAt(r); float up = max(r.y, 0.0);
       vec2 c = r.xz / (up + 0.16) * 0.9 + vec2(uT * 0.006, 0.0) + 31.0; float a = fbm(c + fbm3(c * 0.7) * 0.7); float body = smoothstep(0.46, 0.78, a) * smoothstep(0.02, 0.2, r.y);
@@ -276,7 +269,7 @@ export const nightMaterial = (u: FireworkUniforms) => new THREE.ShaderMaterial({
 export const cityMaterial = (u: FireworkUniforms, layer: number) => new THREE.ShaderMaterial({
   uniforms: { ...u, uLayer: { value: layer } } as unknown as Record<string, THREE.IUniform>, side: THREE.DoubleSide, transparent: true, depthWrite: false,
   vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: `${NOISE}${SHARED}uniform float uLayer; varying vec3 vP;
+  fragmentShader: `${NOISE}${NOISE_3D}${SHARED}uniform float uLayer; varying vec3 vP;
     void main(){
       float top = 0.0, id = 0.0, left = 0.0, wide = 1.0; float seed = uLayer * 37.0;
       for (int k = 0; k < 2; k++) {
@@ -348,7 +341,7 @@ export const smokeMaterial = (u: FireworkUniforms) => new THREE.ShaderMaterial({
     void main(){ vUv = uv; vLook = aLook; vP = aAt.xyz; vec2 q = mat2(cos(aLook.x), sin(aLook.x), -sin(aLook.x), cos(aLook.x)) * position.xy;
       vec4 e = modelViewMatrix * vec4(aAt.xyz, 1.0); e.xy += q * aAt.w * 2.0 * length(modelViewMatrix[0].xyz);
       vFace = transpose(mat3(normalize(modelViewMatrix[0].xyz), normalize(modelViewMatrix[1].xyz), normalize(modelViewMatrix[2].xyz))); gl_Position = projectionMatrix * e; }`,
-  fragmentShader: `${NOISE}${SHARED}uniform sampler2D uArt; varying vec2 vUv; varying vec4 vLook; varying vec3 vP; varying mat3 vFace;
+  fragmentShader: `${NOISE}${NOISE_3D}${SHARED}uniform sampler2D uArt; varying vec2 vUv; varying vec4 vLook; varying vec3 vP; varying mat3 vFace;
     void main(){
       vec4 t = texture2D(uArt, vec2((clamp(vUv.x, 0.004, 0.996) + vLook.w) / 4.0, vUv.y)); float a = t.a * vLook.y; if (a < 0.008) discard;
       vec2 s = t.xy * 2.0 - 1.0; s = mat2(cos(vLook.x), sin(vLook.x), -sin(vLook.x), cos(vLook.x)) * s; vec3 n = normalize(vFace * vec3(s * 0.75, 0.75));

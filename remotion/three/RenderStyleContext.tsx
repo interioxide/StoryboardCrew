@@ -4,7 +4,12 @@ import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 export type ShadingMode = "pbr" | "toon";
 export type InkOutlineMode = "off" | "subtle" | "toon";
 
+/** The video's look: "illustrated" is the stylised diorama, "realistic" the look of the full views. */
+export type Look = "illustrated" | "realistic";
+
 export type RenderStyleConfig = {
+  /** Missing = illustrated. */
+  look?: Look;
   shadingMode: ShadingMode;
   inkOutlines: InkOutlineMode;
   contactShadows: boolean;

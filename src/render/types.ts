@@ -137,6 +137,8 @@ export type RenderPlan = {
   presentation?: "cinematic" | "infographic";
   /** Loaded style_bible.yaml tokens so Remotion reads data instead of hardcoding. */
   styleBible?: StyleBible;
+  /** How 3D places and objects are drawn. Missing = illustrated. */
+  look?: "illustrated" | "realistic";
   /** Per-model sizing metadata from assets/models/catalog.json for GLB props referenced in this video. */
   modelCatalog?: Record<string, { targetHeightM: number; footprint?: [number, number] }>;
   scenes: ScenePlan[];

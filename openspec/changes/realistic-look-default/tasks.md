@@ -3,7 +3,7 @@
 ## 1. Setup
 
 - [ ] 1.1 Branch from `dev` after `realistic-fireworks-view` is merged; verify `npm run typecheck` and `npm test` pass before any edit
-- [ ] 1.2 Save reference frames of ordinary scenes and of the dam, river, volcano and fireworks views; verify a second render matches
+- [x] 1.2 Save reference frames of ordinary scenes and of the dam, river, volcano and fireworks views; verify a second render matches
 
 ## 2. The look switch
 
@@ -14,13 +14,13 @@
 
 ## 3. Shared surfaces
 
-- [ ] 3.1 Move the shared shaders out of the four views into `remotion/three/realistic/`; verify the views' reference frames are unchanged
+- [x] 3.1 Move the shared shaders out of the four views into `remotion/three/realistic/`; verify the views' reference frames are unchanged
 - [ ] 3.2 Add realistic wood, metal, stone, concrete, paper, fabric and glass to `SurfaceMaterial`, without ink lines; verify close-up stills of each and unchanged illustrated frames
 
 ## 4. First look (stop for approval)
 
-- [ ] 4.1 Draw realistic ground, sky and distance for one day scene and one night city scene, with the automatic camera; verify stills in 9:16 and 16:9
-- [ ] 4.2 Match a person's light and shadow in both scenes; verify the face stays readable in a phone-size still
+- [x] 4.1 Draw realistic ground, sky and distance for one day scene and one night city scene, with the automatic camera; verify stills in 9:16 and 16:9
+- [x] 4.2 Match a person's light and shadow in both scenes; verify the face stays readable in a phone-size still
 - [ ] 4.3 Show the owner before and after stills beside the fireworks and volcano stills; continue only after approval
 
 ## 5. Places and effects

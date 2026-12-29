@@ -6,7 +6,8 @@
 import * as THREE from "three";
 import { CRATER_FLOOR, lakeEdge, YOUNG, type VolcanoPlan } from "../../lib/model/volcanoSection";
 import { tileFbm2D, tileWorley2D } from "../../lib/noise";
-import { NOISE, uniforms } from "./cutawayMaterials";
+import { NOISE } from "../realistic/glsl";
+import { uniforms } from "./cutawayMaterials";
 
 export const FLOW_POINTS = 32;
 export type Light = "day" | "golden" | "storm";

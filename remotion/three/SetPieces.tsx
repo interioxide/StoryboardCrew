@@ -25,6 +25,7 @@ import { getPaintingTexture } from "./paintingTex";
 import { getScreenTexture } from "./screenTextures";
 import { LibraryObject3D } from "./LibraryObject3D";
 import { DrawnPart, type PartContext } from "./DrawnPart";
+import { patternFor } from "../lib/realisticSurface";
 import { surfaceFor } from "../lib/objects/drawing";
 import { roundedBox } from "../lib/objects/shapes";
 import { Shoe3D } from "./Shoe3D";
@@ -573,7 +574,7 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
     () => (part.shape === "coin" ? getCoinTextures(part.coinMotif ?? "generic", part.color, part.text) : null),
     [part.shape, part.coinMotif, part.color, part.text],
   );
-  const { shadingMode, worldUvScale } = useRenderStyle();
+  const { look, shadingMode, worldUvScale } = useRenderStyle();
   const useWorldUv = worldUvScale ?? true;
   const sealTex = useMemo(
     () => (part.shape === "seal" && !part.image ? getSealTexture(part.sealMotif ?? "eagle", part.color, part.sealAccent ?? "#1B365D", part.text ?? "", part.sealSubtitle ?? "") : null),
@@ -677,7 +678,10 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
   const anim = evaluateSetPiecePartAnimate(part, pct, tSec);
 
-  const surface = isTransparent || anim.colorShifted ? null : surfaceFor(part.material);
+  const realistic = look === "realistic";
+  // The realistic surfaces draw their own grain, sharper than a painted picture of it.
+  const partTex = realistic && patternFor(matKind) ? null : matTex;
+  const surface = realistic || isTransparent || anim.colorShifted ? null : surfaceFor(part.material);
   const basics = useMemo(
     () => (surface ? basicGeometry(part, customGeo) : null),
     [surface, part.shape, part.size, part.topScale, part.bevel, part.organicPreset, customGeo], // eslint-disable-line react-hooks/exhaustive-deps
@@ -685,9 +689,9 @@ const SetPiecePart: React.FC<{ part: SetPiecePartSpec; pct: number; tSec: number
 
   const renderMaterial = () => {
     const common = {
-      color: anim.colorShifted ? anim.color : matTex ? "#FFFFFF" : anim.color,
+      color: anim.colorShifted ? anim.color : partTex ? "#FFFFFF" : anim.color,
       finish: part.finish,
-      map: anim.colorShifted ? undefined : (matTex ?? undefined),
+      map: anim.colorShifted ? undefined : (partTex ?? undefined),
       transparent: isTransparent,
       opacity,
       ...(anim.emissive ? { emissive: anim.emissive, emissiveIntensity: anim.emissiveIntensity } : {}),

@@ -8,6 +8,8 @@ import {
   type SurfaceFinish,
   type SurfaceMaterialKind,
 } from "../lib/materials";
+import { patternFor } from "../lib/realisticSurface";
+import { realisticSurface } from "./realistic/surface";
 import { useRenderStyle } from "./RenderStyleContext";
 import { getSurfaceBumpMap, getSurfacePbrSet } from "./textures";
 import { toonGradient } from "./toon";
@@ -79,7 +81,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   aoVertexColors,
   proceduralMaps = true,
 }) => {
-  const { shadingMode, sceneEra, weatherKind, enclosureType, surfaceWear } = useRenderStyle();
+  const { look, shadingMode, sceneEra, weatherKind, enclosureType, surfaceWear } = useRenderStyle();
 
   const resolvedFinish = resolveSurfaceFinish({
     kind,
@@ -91,8 +93,12 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   });
   const preset = applyFinishToPreset(materialPresetFor(kind), kind, resolvedFinish);
 
+  const realistic = look === "realistic" && shadingMode === "pbr";
+  const laid = Boolean(map) || !patternFor(kind);
+  const wear = resolvedFinish === "clean" ? 0 : resolvedFinish === "aged" ? 1 : 0.5;
+  const patch = useMemo(() => (realistic ? realisticSurface(kind, laid, wear) : {}), [realistic, kind, laid, wear]);
   const pbrSet =
-    shadingMode === "pbr" && proceduralMaps
+    shadingMode === "pbr" && proceduralMaps && (!realistic || laid)
       ? getSurfacePbrSet(kind, resolvedFinish)
       : null;
 
@@ -107,7 +113,7 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
     (shadingMode === "pbr" && !bumpMap && pbrSet && (preset.normalScale ?? 0) > 0
       ? pbrSet.normalMap
       : null);
-  const autoBump = autoNormal ? null : (bumpMap ?? (proceduralMaps ? getSurfaceBumpMap(kind) : null));
+  const autoBump = autoNormal ? null : (bumpMap ?? (proceduralMaps && (!realistic || laid) ? getSurfaceBumpMap(kind) : null));
   const autoRough = roughnessMap ?? (pbrSet ? pbrSet.roughnessMap : null);
   const resolvedNormalScale = normalScale ?? preset.normalScale ?? 0.5;
   const normalScaleVec = useMemo(
@@ -135,10 +141,11 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
   if (shadingMode === "pbr" && usesPhysicalMaterial(preset)) {
     return (
       <meshPhysicalMaterial
+        {...patch}
         color={baseColor}
         roughness={roughness ?? preset.roughness}
-        metalness={metalness ?? preset.metalness}
-        envMapIntensity={preset.envMapIntensity}
+        metalness={(metalness ?? preset.metalness) * (realistic && preset.metalness > 0.5 ? 0.72 : 1)}
+        envMapIntensity={preset.envMapIntensity * (realistic && preset.metalness > 0.5 ? 1.9 : 1)}
         {...(preset.clearcoat !== undefined ? { clearcoat: preset.clearcoat, clearcoatRoughness: preset.clearcoatRoughness ?? 0.15 } : {})}
         {...(preset.sheen !== undefined ? { sheen: preset.sheen, sheenRoughness: preset.sheenRoughness ?? 0.75, sheenColor: "#F8FAFC" } : {})}
         {...(preset.ior !== undefined ? { ior: preset.ior } : {})}
@@ -158,10 +165,11 @@ export const SurfaceMaterial: React.FC<SurfaceMaterialProps> = ({
 
   return (
     <meshStandardMaterial
+      {...patch}
       color={baseColor}
       roughness={roughness ?? preset.roughness}
-      metalness={metalness ?? preset.metalness}
-      envMapIntensity={preset.envMapIntensity}
+      metalness={(metalness ?? preset.metalness) * (realistic && preset.metalness > 0.5 ? 0.72 : 1)}
+      envMapIntensity={preset.envMapIntensity * (realistic && preset.metalness > 0.5 ? 1.9 : 1)}
       {...(resolvedMap ? { map: resolvedMap } : {})}
       {...(autoNormal ? { normalMap: autoNormal, normalScale: normalScaleVec } : {})}
       {...(autoBump ? { bumpMap: autoBump, bumpScale: bumpScale ?? preset.bumpScale } : {})}

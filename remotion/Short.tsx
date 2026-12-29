@@ -116,8 +116,9 @@ const SceneView: React.FC<{
             aoIntensity: bible.render_flags.ao_intensity ?? 0.45,
           }}
           renderStyle={{
+            look: plan.look ?? "illustrated",
             shadingMode: bible.render_flags.shading_mode ?? DEFAULT_STYLE_BIBLE.render_flags.shading_mode,
-            inkOutlines: bible.render_flags.ink_outlines ?? DEFAULT_STYLE_BIBLE.render_flags.ink_outlines,
+            inkOutlines: plan.look === "realistic" ? "off" : bible.render_flags.ink_outlines ?? DEFAULT_STYLE_BIBLE.render_flags.ink_outlines,
             contactShadows: bible.render_flags.contact_shadows ?? DEFAULT_STYLE_BIBLE.render_flags.contact_shadows,
             worldUvScale: bible.render_flags.world_uv_scale ?? DEFAULT_STYLE_BIBLE.render_flags.world_uv_scale,
             cameraRelativeRim: bible.render_flags.camera_relative_rim ?? DEFAULT_STYLE_BIBLE.render_flags.camera_relative_rim,

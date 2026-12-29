@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { PierSectionPlan } from "../../lib/model/pierSection";
 import type { DamSectionPlan } from "../../lib/model/damSection";
 import { hash2i } from "../../lib/noise";
+import { NOISE } from "../realistic/glsl";
 
 /** Toward the sun. */
 const SUN = new THREE.Vector3(-0.8, 0.42, -0.42).normalize();
@@ -37,29 +38,6 @@ export const uniforms = (size: [depth: number, soil: number, half: number, block
 export const riverUniforms = (s: PierSectionPlan, half: number) => uniforms([s.depth, s.soil, half, s.pier.width], 1, s.depth);
 /** For a dam, `half` is the width of its base. */
 export const damUniforms = (s: DamSectionPlan) => uniforms([s.depth, 10, s.base, 1], 4.5, s.river.level);
-
-export const NOISE = /* glsl */ `
-  float h1(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
-  vec2 h2(vec2 p){ return vec2(h1(p), h1(p + 71.7)); }
-  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.0), f.x), f.y); }
-  float fbm(vec2 p){ float a = 0.5, v = 0.0; for (int i = 0; i < 5; i++) { v += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.3; a *= 0.5; } return v; }
-  float fbm3(vec2 p){ float a = 0.55, v = 0.0; for (int i = 0; i < 3; i++) { v += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 9.1; a *= 0.5; } return v; }
-  vec3 srgb(vec3 c){ return pow(c, vec3(2.2)); }
-  /** Rounded stones set in the ground: slope, cover, and a number for each stone. */
-  vec4 stones(vec2 p, float share){
-    vec2 c = floor(p); vec4 best = vec4(0.0); float near = 9.0;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 g = c + vec2(x, y); float id = h1(g + 3.7);
-      if (id > share) continue;
-      vec2 r = h2(g); float turn = r.x * 6.28; vec2 d = p - g - 0.2 - 0.6 * r;
-      d = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * d;
-      float size = 0.2 + 0.24 * r.y; vec2 e = d / vec2(size, size * (0.55 + 0.4 * r.x));
-      float l = length(e) + (vn(p * 5.0 + id * 40.0) - 0.5) * 0.22;
-      if (l < 1.0 && l < near) { near = l; best = vec4(mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * e * l, smoothstep(1.0, 0.86, l), fract(id * 37.0)); }
-    }
-    return best;
-  }`;
 
 const SHARED = /* glsl */ `
   uniform float uT, uScour, uUnit, uFeature, uTide, uStorm; uniform vec3 uSun, uEye; uniform vec4 uSize; uniform vec4 uHole[${HOLES}]; uniform vec2 uBox;

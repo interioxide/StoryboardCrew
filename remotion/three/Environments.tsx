@@ -1,6 +1,10 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
+import { useVideoConfig } from "remotion";
+import { treesFor } from "../lib/realisticTrees";
+import { realisticMood, REALISTIC_SKY } from "../lib/realisticLight";
+import { HAZE, RealisticGrass, RealisticGround, RealisticSkyDome, RealisticTrees, type GroundCover } from "./realistic/Outdoors";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import {
   getBuildingWallTexture,
@@ -1567,6 +1571,10 @@ const AerialCommunity3D: React.FC<{
   );
 };
 
+/** Ground kinds with a realistic cover, and its natural colour when the script sets none. */
+const COVER_OF: Partial<Record<GroundKind, GroundCover>> = { grass: "grass", dirt: "dirt", sand: "sand", seabed: "sand", asphalt: "asphalt", cobble: "cobble", tile: "tile", wood: "wood" };
+const NATURAL_GROUND: Record<GroundCover, string> = { grass: "#5E6B38", dirt: "#7C6549", sand: "#CDB68D", asphalt: "#4B4C4E", cobble: "#87817A", tile: "#A9A196", wood: "#94704B" };
+
 export const Environment3D: React.FC<{
   ground?: Scene3dSpec["ground"];
   water?: Scene3dSpec["water"];
@@ -1589,8 +1597,12 @@ export const Environment3D: React.FC<{
   focusPoint?: readonly [number, number, number];
   frame: number;
 }> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, monumentalRadius = 0, focusPoint, frame }) => {
-  const { shadingMode, cameraRelativeRim, architecturalTrim } = useRenderStyle();
-  const baseMood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct, shadingMode) : moodFor(lighting, shadingMode);
+  const { look, shadingMode, cameraRelativeRim, architecturalTrim } = useRenderStyle();
+  const realistic = look === "realistic";
+  const { fps } = useVideoConfig();
+  const drawnMood = lightingTo ? blendLightMood(lighting, lightingTo, lightingPct, shadingMode) : moodFor(lighting, shadingMode);
+  const nowLighting = lightingTo && lightingPct >= 0.5 ? lightingTo : lighting;
+  const baseMood = realistic ? realisticMood(drawnMood, nowLighting) : drawnMood;
   const hasKeyOverride = keyAzimuth !== undefined || keyElevation !== undefined;
   const mood: LightMood = hasKeyOverride
     ? { ...baseMood, keyPos: keyDirectionFromAngles(keyAzimuth ?? 32, keyElevation ?? 48, 18) }
@@ -1613,6 +1625,9 @@ export const Environment3D: React.FC<{
   // No ground means a microscopic world, unless the whole floor is open sea (`water.layout: "full"`).
   const isMicro = isFluid || isVessel || (groundSpec?.kind === "none" && water?.layout !== "full") || groundSpec?.kind === "tissue";
   const isOutdoor = !isRoom && !isFluid && !isVessel && !isSpace && !isUnderwater && !isVehicleInterior;
+
+  /** The full realistic outdoors replaces the painted sky, ground, clouds and plants. */
+  const natural = realistic && isOutdoor && !isMicro;
 
   const skyZenith = envPalette?.skyTop ?? (isSpace ? "#030712" : isUnderwater ? (isAbyss ? "#020A17" : "#1CA3C8") : isFluid ? "#0A1E36" : isVessel ? "#3A0A14" : mood.skyZenith);
   const skyHorizon = envPalette?.skyBottom ?? (isSpace ? "#0F172A" : isUnderwater ? (isAbyss ? "#031224" : "#0A4C6E") : isFluid ? "#133B5C" : isVessel ? "#5C1220" : mood.skyHorizon);
@@ -1655,6 +1670,23 @@ export const Environment3D: React.FC<{
   const wallTrim = enclosure?.trimColor ?? groundAccent ?? accentColor ?? "#4A433B";
   const wallTex = useMemo(() => getWallPanelTexture(wallBase, wallTrim), [wallBase, wallTrim]);
 
+  const naturalSky = useMemo(() => {
+    const s = REALISTIC_SKY[nowLighting];
+    return { ...s, zenith: envPalette?.skyTop ?? s.zenith, horizon: envPalette?.skyBottom ?? s.horizon, haze: envPalette?.fogColor ?? s.haze };
+  }, [nowLighting, envPalette?.skyTop, envPalette?.skyBottom, envPalette?.fogColor]);
+  const cover = realistic ? COVER_OF[groundKind] : undefined;
+  const hasRoad = Boolean(groundSpec?.road);
+  const bare = useCallback((z: number) => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN) || (hasRoad && Math.abs(z + 1.9) < 2.4), [waterLayout, hasRoad]);
+  const trees = useMemo(() => {
+    if (!natural || backdrop === "crystals") return [];
+    const flora = envPalette?.flora;
+    const wild = backdrop === "forest" || backdrop === "palms" || (flora !== undefined && flora !== "arid" && flora !== "none");
+    const kind = backdrop === "palms" || flora === "tropical" ? "palm" as const : "broad" as const;
+    if (flora === "arid" || flora === "none") return [];
+    const all = treesFor(kind, backdrop === "forest" ? 90 : groundKind === "grass" || groundKind === "dirt" ? 46 : 0, z => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN));
+    return wild ? all : all.filter(p => p.z < -20);
+  }, [natural, backdrop, envPalette?.flora, groundKind, waterLayout]);
+
   const envRigKind: EnvRigKind = isSpace
     ? "space"
     : isUnderwater || isMicro
@@ -1664,7 +1696,7 @@ export const Environment3D: React.FC<{
         : "outdoor";
   const pctBucket = lightingTo ? Math.round(Math.max(0, Math.min(1, lightingPct)) * 4) : 0;
   const keyOverrideTag = hasKeyOverride ? `|k${Math.round(keyAzimuth ?? 32)}:${Math.round(keyElevation ?? 48)}` : "";
-  const envCacheKey = `${shadingMode}|${envRigKind}|${lighting}|${lightingTo ?? ""}|${pctBucket}|${skyZenith}|${skyHorizon}|${groundColor}${keyOverrideTag}`;
+  const envCacheKey = `${look}|${shadingMode}|${envRigKind}|${lighting}|${lightingTo ?? ""}|${pctBucket}|${skyZenith}|${skyHorizon}|${groundColor}${keyOverrideTag}`;
 
   const shadowFrustum = shadowFrustumFor({
     isShowcase: isShowcaseShot,
@@ -1722,15 +1754,28 @@ export const Environment3D: React.FC<{
                   ? [fogColor, Math.max(26, monumentalRadius * 3.5), Math.max(82, monumentalRadius * 9.5)]
                   : aerialInfrastructure
                     ? [fogColor, 26, 66]
-                    : [fogColor, 16, 46]
+                    : natural
+                      ? [fogColor, ...HAZE]
+                      : [fogColor, 16, 46]
         }
       />
 
       {/* Smooth illustrated sky gradient dome (always centered on camera and inside camera.far so its outer edge is never clipped) */}
-      <mesh position={[cameraPos?.[0] ?? 0, 0, cameraPos?.[2] ?? 0]} scale={[-1, 1, 1]}>
-        <sphereGeometry args={[120, 24, 16]} />
-        <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} fog={false} />
-      </mesh>
+      {natural ? (
+        <RealisticSkyDome
+          sky={naturalSky}
+          sun={mood.keyPos}
+          eye={cameraPos ?? [0, 1.6, 8]}
+          t={frame / fps}
+          far={backdrop === "skyline" ? "city" : backdrop === "mountains" ? "mountains" : waterLayout === "none" ? "plain" : null}
+        />
+      ) : (
+        <mesh position={[cameraPos?.[0] ?? 0, 0, cameraPos?.[2] ?? 0]} scale={[-1, 1, 1]}>
+          <sphereGeometry args={[120, 24, 16]} />
+          <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} fog={false} />
+        </mesh>
+      )}
+      {natural && <RealisticTrees trees={trees} light={naturalSky.ground} haze={fogColor} eye={cameraPos ?? [0, 1.6, 8]} t={frame / fps} />}
 
       <hemisphereLight args={[mood.ambient, groundColor, hemiIntensity]} />
       <primitive object={keyTarget} />
@@ -1775,7 +1820,17 @@ export const Environment3D: React.FC<{
         />
       ) : (
         <>
-          <mesh
+          {cover && (
+            <RealisticGround
+              cover={cover}
+              color={groundColor === GROUND_DEFAULT_COLOR[rawGroundKind] ? NATURAL_GROUND[cover] : groundColor}
+              wet={weather === "rain" ? 1 : naturalSky.dark > 0.5 && cover === "asphalt" ? 0.55 : 0}
+              position={[0, 0, waterLayout === "ocean-front" || waterLayout === "river-bank" ? -23.7 : waterLayout === "horizon" ? 20 : 0]}
+              size={waterLayout === "none" ? [240, 240] : [240, 120]}
+            />
+          )}
+          {cover === "grass" && natural && <RealisticGrass color={groundColor === GROUND_DEFAULT_COLOR[rawGroundKind] ? NATURAL_GROUND.grass : groundColor} t={frame / fps} middle={[focusPoint?.[0] ?? 0, focusPoint?.[2] ?? 0]} clear={bare} />}
+          {!cover && <mesh
             rotation={[-Math.PI / 2, 0, 0]}
             position={[
               0,
@@ -1822,7 +1877,7 @@ export const Environment3D: React.FC<{
               roughnessMap={groundTex.roughnessMap ?? undefined}
               proceduralMaps={false}
             />
-          </mesh>
+          </mesh>}
           {/* Optional non-tiled city road strip (horizon-continuous weathered asphalt + dashed yellow centerline + concrete curbs) */}
           {isOutdoor && groundSpec?.road && (() => {
             const roadTex = getGroundTextures("asphalt", "#363B44", [ROAD_HORIZON_SPAN, 4.0]);
@@ -1951,8 +2006,8 @@ export const Environment3D: React.FC<{
       )}
 
       {/* Outdoor Sky & Sculpted Mood-Lit Clouds (suppressed in groundless microscopic fluid/vessel scenes) */}
-      {isOutdoor && !isMicro && <CelestialSky lighting={lighting} frame={frame} />}
-      {isOutdoor && !isMicro && (
+      {isOutdoor && !isMicro && !natural && <CelestialSky lighting={lighting} frame={frame} />}
+      {isOutdoor && !isMicro && !natural && (
         <group position={[-9 + cloudDrift, 10.4, -19]}>
           {[
             { x: -8.5, y: 0.4, z: -2.0, s: [1.35, 0.72, 0.85] as [number, number, number], op: 0.92 },
@@ -2161,8 +2216,8 @@ export const Environment3D: React.FC<{
       )}
 
       {/* Modular Outdoor Backdrops */}
-      {isOutdoor && backdrop === "mountains" && <MountainRange3D flora={envPalette?.flora} fogColor={fogColor} frame={frame} waterLayout={waterLayout} />}
-      {isOutdoor && backdrop === "skyline" && (
+      {isOutdoor && !natural && backdrop === "mountains" && <MountainRange3D flora={envPalette?.flora} fogColor={fogColor} frame={frame} waterLayout={waterLayout} />}
+      {isOutdoor && !natural && backdrop === "skyline" && (
         <group position={[0, 0, -11]}>
           {[
             { x: -7.5, h: 6.2, w: 2.3, spire: false, step: true, z: 0 },
@@ -2324,7 +2379,7 @@ export const Environment3D: React.FC<{
           ))}
         </group>
       )}
-      {isOutdoor && (backdrop === "palms" || envPalette?.flora === "tropical") && (
+      {isOutdoor && !natural && (backdrop === "palms" || envPalette?.flora === "tropical") && (
         <group>
           {([
             [-5.4, -5.8, 1, 1.08, 0.4],
@@ -2338,7 +2393,7 @@ export const Environment3D: React.FC<{
             ))}
         </group>
       )}
-      {isOutdoor && (backdrop === "forest" || envPalette?.flora === "pine") && backdrop !== "mountains" && (
+      {isOutdoor && !natural && (backdrop === "forest" || envPalette?.flora === "pine") && backdrop !== "mountains" && (
         <group>
           {([
             [-5.4, -6.2, 1.15],
@@ -2352,7 +2407,7 @@ export const Environment3D: React.FC<{
             ))}
         </group>
       )}
-      {isOutdoor && envPalette?.flora === "temperate" && backdrop !== "mountains" && (
+      {isOutdoor && !natural && envPalette?.flora === "temperate" && backdrop !== "mountains" && (
         <group>
           {([
             [-5.4, -6.0, 1.12],
