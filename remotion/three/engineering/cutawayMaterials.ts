@@ -306,9 +306,11 @@ export function weathered(u: CutawayUniforms, finish: Finish, color: string, mor
 const at = (n: number, seed: number) => hash2i(n, seed, 131);
 export const PLANTS = ["broad", "round", "palm", "reed"] as const;
 export type Plant = (typeof PLANTS)[number];
+/** Trees seen close up in ordinary scenes, painted finer than the distant ones. */
+export type TreeArt = Plant | "pine" | "coconut";
 
 /** A tree painted leaf by leaf on clear ground, lit from the upper left. */
-export function plantTexture(kind: Plant): THREE.DataTexture {
+export function plantTexture(kind: TreeArt): THREE.DataTexture {
   const n = 512;
   const c = document.createElement("canvas");
   c.width = c.height = n;
@@ -348,6 +350,84 @@ export function plantTexture(kind: Plant): THREE.DataTexture {
           g.lineTo(x + Math.cos(a) * l * 0.5 + side * l * 0.24, y + l * (side > 0 ? 0.92 : 0.5));
           g.stroke();
         });
+      }
+    }
+  } else if (kind === "coconut") {
+    // A slim, gently bent, ringed trunk.
+    const trunk = (u: number) => [212 + 56 * u ** 1.6, n - u * 318] as const;
+    for (let i = 0; i < 318; i++) {
+      const [x, y] = trunk(i / 318);
+      const half = 7.5 - 3 * (i / 318) + (i < 26 ? (26 - i) * 0.16 : 0);
+      for (let k = -1; k <= 1; k += 0.125) {
+        const l = 0.62 - 0.42 * k - (i % 11 < 2 ? 0.2 : 0) + (at(i * 17 + k * 8, 51) - 0.5) * 0.2;
+        g.fillStyle = `rgb(${Math.round(48 + l * 92)},${Math.round(42 + l * 80)},${Math.round(34 + l * 64)})`;
+        g.fillRect(x + k * half, y, 1.6, 1.8);
+      }
+    }
+    // Fronds behind first: each a bent rib with narrow leaflets hanging from it, and gaps where the sky shows.
+    for (let f = 0; f < 24; f++) {
+      const a = -Math.PI * (-0.1 + 1.2 * (((f * 11) % 24) / 23));
+      const [long, front] = [128 + at(f, 52) * 58, f / 24];
+      const rib = (u: number) => [268 + Math.cos(a) * long * u, 194 + Math.sin(a) * long * 0.72 * u + 128 * u ** 2.2 * (0.5 + 0.5 * Math.abs(Math.cos(a)))] as const;
+      for (let k = 3; k < 62; k++) {
+        const u = k / 62;
+        if (at(f * 90 + k, 53) < 0.07) continue;
+        const [[x, y], [x2, y2]] = [rib(u), rib(u + 0.02)];
+        const dir = Math.atan2(y2 - y, x2 - x);
+        const reach = 40 * Math.sin(Math.PI * Math.min(0.97, 0.12 + u * 0.86)) ** 0.7;
+        for (const side of [-1, 1]) {
+          const l = Math.min(1, Math.max(0, 0.12 + 0.4 * front + (side < 0 ? 0.16 : -0.02) + 0.14 * -Math.cos(a) + (at(f * 90 + k, 54 + side) - 0.5) * 0.28));
+          const t = dir + side * (0.62 + 0.25 * at(f * 90 + k, 57));
+          g.strokeStyle = `rgb(${Math.round(26 + l * 104)},${Math.round(40 + l * 98)},${Math.round(20 + l * 40)})`;
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(x + Math.cos(t) * reach * 0.55, y + Math.sin(t) * reach * 0.55, x + Math.cos(t) * reach * 0.85, y + Math.sin(t) * reach * 0.8 + reach * 0.4);
+          g.stroke();
+        }
+      }
+      g.strokeStyle = `rgb(${Math.round(88 + front * 40)},${Math.round(92 + front * 36)},48)`;
+      g.lineWidth = 1.8;
+      g.beginPath();
+      for (let k = 0; k <= 30; k++) g.lineTo(...rib(k / 31));
+      g.stroke();
+      if (f === 13) for (let k = 0; k < 6; k++) {
+        const nut = g.createRadialGradient(258 + k * 4.5, 203 + (k % 3) * 6, 1, 260 + k * 4.5, 206 + (k % 3) * 6, 9);
+        nut.addColorStop(0, "#8C7A4A");
+        nut.addColorStop(1, "#3B3020");
+        g.fillStyle = nut;
+        g.beginPath();
+        g.arc(260 + k * 4.5, 206 + (k % 3) * 6, 8, 0, 7);
+        g.fill();
+      }
+    }
+  } else if (kind === "pine") {
+    g.strokeStyle = "#4A3B2E";
+    g.lineWidth = 15;
+    g.beginPath();
+    g.moveTo(256, n);
+    g.lineTo(256, 60);
+    g.stroke();
+    // Boughs from the bottom up, each a spray of needles hanging from a drooping branch.
+    for (let b = 0; b < 74; b++) {
+      const up = b / 73;
+      const wide = (1 - up) ** 0.85 * 168 * (0.72 + 0.4 * at(b, 41)) + 9;
+      const side = b % 2 ? 1 : -1;
+      const y0 = n - 70 - up * 420;
+      for (let k = 0; k < 70; k++) {
+        const u = k / 70;
+        const [x, y] = [256 + side * wide * u * (at(b, 44) < 0.25 ? 0.35 : 1), y0 + 34 * u * u * (1 - up * 0.6) - 8 * Math.sin(u * 3)];
+        const l = Math.min(1, Math.max(0, 0.22 + 0.34 * (side < 0 ? 1 : 0.35) + 0.3 * u + (at(b * 71 + k, 42) - 0.5) * 0.35));
+        g.strokeStyle = `rgb(${Math.round(20 + l * 62)},${Math.round(36 + l * 76)},${Math.round(26 + l * 44)})`;
+        g.lineWidth = 2;
+        for (let q = 0; q < 3; q++) {
+          const t = Math.PI * (0.12 + 0.76 * at(b * 211 + k * 3 + q, 43));
+          const long = 9 + 15 * (1 - up);
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x + Math.cos(t) * long, y + Math.sin(t) * long);
+          g.stroke();
+        }
       }
     }
   } else if (kind === "reed") {

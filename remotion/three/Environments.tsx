@@ -3,8 +3,9 @@ import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { useVideoConfig } from "remotion";
 import { treesFor } from "../lib/realisticTrees";
+import { RealisticWeather } from "./realistic/Weather";
 import { realisticMood, REALISTIC_SKY } from "../lib/realisticLight";
-import { HAZE, RealisticGrass, RealisticGround, RealisticSkyDome, RealisticTrees, type GroundCover } from "./realistic/Outdoors";
+import { HAZE, RealisticGrass, RealisticGround, RealisticSkyDome, RealisticTrees, TreeCard, type GroundCover } from "./realistic/Outdoors";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import {
   getBuildingWallTexture,
@@ -129,6 +130,9 @@ const NIGHT_STARS: Array<[number, number, number, number]> = Array.from({ length
 });
 
 /** Illustrated 3D sun (day/golden) or cratered moon + twinkling stars (night/noir) for outdoor skies. */
+/** Height of the shared trees at scale 1, as their illustrated drawings stand. */
+const TREE_TALL = { coconut: 6.4, pine: 4.2, broad: 4.2 } as const;
+
 const CelestialSky: React.FC<{ lighting: Scene3dSpec["lighting"]; frame: number }> = ({ lighting, frame }) => {
   if (lighting === "day" || lighting === "golden" || lighting === "sunset") {
     const isGolden = lighting === "golden" || lighting === "sunset";
@@ -720,6 +724,18 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
   frame,
   phase = 0,
 }) => {
+  const { look } = useRenderStyle();
+  if (look === "realistic") return <group position={position} scale={scale}><TreeCard kind="coconut" tall={TREE_TALL.coconut} flip={position[0] > 0} /></group>;
+  return <IllustratedCoconutPalm3D {...{ position, scale, lean, frame, phase }} />;
+};
+
+const IllustratedCoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: number; scale?: number; frame: number; phase?: number }> = ({
+  position,
+  lean = 1,
+  scale = 1,
+  frame,
+  phase = 0,
+}) => {
   const sway = Math.sin(frame * 0.045 + phase) * 0.035;
   const trunk = useMemo(() => makePalmTrunkGeometry(lean), [lean]);
   const upperFrondGeo = useMemo(() => makePalmFrondGeometry(2.35, 0.72, 0.72, 0.95), []);
@@ -783,6 +799,12 @@ const CoconutPalm3D: React.FC<{ position: [number, number, number]; lean?: numbe
 
 /** Layered sculpted 3D alpine pine tree with bark trunk and scalloped evergreen bough tiers. */
 const PineTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => {
+  const { look } = useRenderStyle();
+  if (look === "realistic") return <group position={position} scale={scale}><TreeCard kind="pine" tall={TREE_TALL.pine} flip={position[0] > 0} /></group>;
+  return <IllustratedPineTree3D {...{ position, scale }} />;
+};
+
+const IllustratedPineTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => {
   const tier1 = useMemo(() => toBufferGeometry("pine-t1", () => buildPineTierData({ radius: 0.88, height: 1.45, baseHex: "#14532D", tipHex: "#247A43", seed: 11 })), []);
   const tier2 = useMemo(() => toBufferGeometry("pine-t2", () => buildPineTierData({ radius: 0.7, height: 1.25, baseHex: "#166534", tipHex: "#2B8A4E", seed: 23 })), []);
   const tier3 = useMemo(() => toBufferGeometry("pine-t3", () => buildPineTierData({ radius: 0.5, height: 1.0, baseHex: "#1E824C", tipHex: "#3AA364", seed: 37 })), []);
@@ -809,6 +831,12 @@ const PineTree3D: React.FC<{ position: [number, number, number]; scale?: number 
 
 /** Broadleaf deciduous tree with bark trunk and noise-displaced vertex-AO foliage clusters. */
 const DeciduousTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => {
+  const { look } = useRenderStyle();
+  if (look === "realistic") return <group position={position} scale={scale}><TreeCard kind="broad" tall={TREE_TALL.broad} flip={position[0] > 0} /></group>;
+  return <IllustratedDeciduousTree3D {...{ position, scale }} />;
+};
+
+const IllustratedDeciduousTree3D: React.FC<{ position: [number, number, number]; scale?: number }> = ({ position, scale = 1 }) => {
   const crownMain = useMemo(() => toBufferGeometry("decid-main", () => buildFoliageCanopyData({ radius: 0.94, baseHex: "#2D6A4F", tipHex: "#52B788", shadowHex: "#153828", seed: 17 })), []);
   const crownLeft = useMemo(() => toBufferGeometry("decid-left", () => buildFoliageCanopyData({ radius: 0.7, baseHex: "#3B8662", tipHex: "#65C48D", shadowHex: "#1B4732", seed: 29 })), []);
   const crownRight = useMemo(() => toBufferGeometry("decid-right", () => buildFoliageCanopyData({ radius: 0.72, baseHex: "#40916C", tipHex: "#74C69D", shadowHex: "#1E4D36", seed: 43 })), []);
@@ -1646,7 +1674,7 @@ export const Environment3D: React.FC<{
   const groundAccent = envPalette?.groundAccent ?? groundSpec?.accent ?? "#4A433B";
   const waterLayout = isMicro || isSpace || isUnderwater ? "none" : (water?.layout ?? (envPalette?.waterColor && isOutdoor ? "horizon" : "none"));
   const shallowWater = envPalette?.waterColor ?? water?.shallowColor ?? "#1E88A8";
-  const deepWater = water?.deepColor ?? groundAccent ?? (lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388");
+  const deepWater = water?.deepColor ?? (realistic ? "#0E3F52" : groundAccent) ?? (lighting === "noir" || lighting === "night" ? "#0B2942" : "#035388");
 
   const skyTex = useMemo(
     () =>
@@ -1675,13 +1703,16 @@ export const Environment3D: React.FC<{
     return { ...s, zenith: envPalette?.skyTop ?? s.zenith, horizon: envPalette?.skyBottom ?? s.horizon, haze: envPalette?.fogColor ?? s.haze };
   }, [nowLighting, envPalette?.skyTop, envPalette?.skyBottom, envPalette?.fogColor]);
   const cover = realistic ? COVER_OF[groundKind] : undefined;
+  /** Rain, snow and mist hide what is far off. */
+  const murk = weather === "mist" ? 0.22 : weather === "snow" ? 0.35 : weather === "rain" ? 0.5 : 1;
+  const landColor = cover && groundColor === GROUND_DEFAULT_COLOR[rawGroundKind] ? NATURAL_GROUND[cover] : groundColor;
   const hasRoad = Boolean(groundSpec?.road);
   const bare = useCallback((z: number) => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN) || (hasRoad && Math.abs(z + 1.9) < 2.4), [waterLayout, hasRoad]);
   const trees = useMemo(() => {
     if (!natural || backdrop === "crystals") return [];
     const flora = envPalette?.flora;
     const wild = backdrop === "forest" || backdrop === "palms" || (flora !== undefined && flora !== "arid" && flora !== "none");
-    const kind = backdrop === "palms" || flora === "tropical" ? "palm" as const : "broad" as const;
+    const kind = backdrop === "palms" || flora === "tropical" ? "coconut" as const : "broad" as const;
     if (flora === "arid" || flora === "none") return [];
     const all = treesFor(kind, backdrop === "forest" ? 90 : groundKind === "grass" || groundKind === "dirt" ? 46 : 0, z => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN));
     return wild ? all : all.filter(p => p.z < -20);
@@ -1755,7 +1786,7 @@ export const Environment3D: React.FC<{
                   : aerialInfrastructure
                     ? [fogColor, 26, 66]
                     : natural
-                      ? [fogColor, ...HAZE]
+                      ? [fogColor, HAZE[0] * murk, HAZE[1] * murk]
                       : [fogColor, 16, 46]
         }
       />
@@ -1767,6 +1798,8 @@ export const Environment3D: React.FC<{
           sun={mood.keyPos}
           eye={cameraPos ?? [0, 1.6, 8]}
           t={frame / fps}
+          clear={weather === "mist" ? 0.15 : weather === "snow" ? 0.4 : weather === "rain" ? 0.6 : 1}
+          land={cover && waterLayout === "none" ? landColor : fogColor}
           far={backdrop === "skyline" ? "city" : backdrop === "mountains" ? "mountains" : waterLayout === "none" ? "plain" : null}
         />
       ) : (
@@ -1775,7 +1808,7 @@ export const Environment3D: React.FC<{
           <meshBasicMaterial map={skyTex} side={THREE.BackSide} depthWrite={false} fog={false} />
         </mesh>
       )}
-      {natural && <RealisticTrees trees={trees} light={naturalSky.ground} haze={fogColor} eye={cameraPos ?? [0, 1.6, 8]} t={frame / fps} />}
+      {natural && <RealisticTrees trees={trees} light={naturalSky.ground} eye={cameraPos ?? [0, 1.6, 8]} t={frame / fps} />}
 
       <hemisphereLight args={[mood.ambient, groundColor, hemiIntensity]} />
       <primitive object={keyTarget} />
@@ -1823,13 +1856,14 @@ export const Environment3D: React.FC<{
           {cover && (
             <RealisticGround
               cover={cover}
-              color={groundColor === GROUND_DEFAULT_COLOR[rawGroundKind] ? NATURAL_GROUND[cover] : groundColor}
+              color={landColor}
+              snow={weather === "snow"}
               wet={weather === "rain" ? 1 : naturalSky.dark > 0.5 && cover === "asphalt" ? 0.55 : 0}
               position={[0, 0, waterLayout === "ocean-front" || waterLayout === "river-bank" ? -23.7 : waterLayout === "horizon" ? 20 : 0]}
-              size={waterLayout === "none" ? [240, 240] : [240, 120]}
+              size={waterLayout === "none" ? [600, 600] : [600, 120]}
             />
           )}
-          {cover === "grass" && natural && <RealisticGrass color={groundColor === GROUND_DEFAULT_COLOR[rawGroundKind] ? NATURAL_GROUND.grass : groundColor} t={frame / fps} middle={[focusPoint?.[0] ?? 0, focusPoint?.[2] ?? 0]} clear={bare} />}
+          {cover === "grass" && natural && weather !== "snow" && <RealisticGrass color={landColor} t={frame / fps} middle={[focusPoint?.[0] ?? 0, focusPoint?.[2] ?? 0]} clear={bare} />}
           {!cover && <mesh
             rotation={[-Math.PI / 2, 0, 0]}
             position={[
@@ -2459,7 +2493,10 @@ export const Environment3D: React.FC<{
       )}
 
       {/* Modular Weather Effects */}
-      {weather === "rain" && (
+      {realistic && (weather === "rain" || weather === "snow" || weather === "ash" || weather === "mist") && (
+        <RealisticWeather kind={weather} t={frame / fps} eye={cameraPos ?? [0, 1.6, 8]} look={focusPoint ?? [0, 1, 0]} haze={fogColor} />
+      )}
+      {!realistic && weather === "rain" && (
         <group>
           {Array.from({ length: 18 }, (_, i) => {
             const rx = ((i * 1.73) % 10) - 5;
@@ -2474,7 +2511,7 @@ export const Environment3D: React.FC<{
           })}
         </group>
       )}
-      {(weather === "snow" || weather === "ash") && (
+      {!realistic && (weather === "snow" || weather === "ash") && (
         <group>
           {Array.from({ length: 20 }, (_, i) => {
             const rx = ((i * 2.17) % 10) - 5 + Math.sin(frame * 0.05 + i) * 0.35;
@@ -2491,7 +2528,7 @@ export const Environment3D: React.FC<{
           })}
         </group>
       )}
-      {weather === "mist" && weatherMistTex && (
+      {!realistic && weather === "mist" && weatherMistTex && (
         <group>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[Math.sin(frame * 0.006) * 0.8, 0.06, -4.5]}>
             <planeGeometry args={[28, 14]} />

@@ -12,6 +12,8 @@ import { DEFAULT_STYLE_BIBLE } from "../../lib/styleBible";
 import { Character2D3D } from "../Character2D3D";
 import type { Scene3DProps } from "../Scene3D";
 import { getSkyGradientTexture, getSurfacePbrSet, getValleyMistTexture } from "../textures";
+import { DEFAULT_RENDER_STYLE, RenderStyleProvider } from "../RenderStyleContext";
+import { RealisticEverything } from "../realistic/RealisticEverything";
 import { EngineeringPost } from "./EngineeringPost";
 import { Overlay } from "./Overlay";
 import { overlayContent } from "./overlayContent";
@@ -252,7 +254,7 @@ const Guides: React.FC<{ bounds: Record<string, THREE.Box3>; shiftOf: PartLooks[
 
 /** A subject on the engineering stage, with any characters of the scene standing beside it. */
 export function SubjectScene<Pose>({
-  subject, spec, scene3d, characters, engineering, zones, width, height, durationFrames, globalFrame, revealAt, staticMode = false, talking = false, mouthShape, photoHeadMeta,
+  subject, spec, scene3d, characters, engineering, zones, width, height, durationFrames, globalFrame, revealAt, staticMode = false, talking = false, mouthShape, photoHeadMeta, renderStyle,
 }: Scene3DProps & { subject: Subject<Pose>; spec: SubjectSpec }) {
   const look: Look = engineering ?? DEFAULT_STYLE_BIBLE.engineering;
   const raw = useCurrentFrame();
@@ -270,6 +272,7 @@ export function SubjectScene<Pose>({
     progress(Math.max((ex.atPct ?? 0) * durationSec, subject.settledAtS(durationSec)), EXPLODE_S),
     ex.untilPct === undefined ? 1 : 1 - progress(ex.untilPct * durationSec, EXPLODE_S),
   );
+  const realistic = renderStyle?.look === "realistic";
   const outdoors = subject.stageStyle === "valley" || subject.stageStyle === "section";
   const workshop = subject.stageStyle === "workshop";
   const daylight = 1 - 0.62 * (subject.gloom?.(pose) ?? 0);
@@ -463,6 +466,7 @@ export function SubjectScene<Pose>({
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" gl={{ stencil: true }} camera={{ position: view.pos, fov: lens }}>
+        <RenderStyleProvider value={realistic ? { ...DEFAULT_RENDER_STYLE, look: "realistic" } : DEFAULT_RENDER_STYLE}>
         <StageSetup clipping={Boolean(cut)} envIntensity={workshop ? 0.42 : 0.55} />
         <Camera pos={view.pos} lookAt={view.lookAt} up={view.up} fov={own?.fov ?? lens} {...(own ? { near: own.near } : {})} far={own?.far ?? Math.max(view.distance + 30, subject.stageStyle === "valley" || subject.stageStyle === "section" ? 180 : workshop ? 14 * metre : 40)} />
         <EngineeringPost samples={look.edge_samples} aoIntensity={subject.stageStyle === "section" ? 0 : look.ao_intensity} shade={!heated} grade={Boolean(subject.flight ?? subject.camera) || workshop}
@@ -515,6 +519,9 @@ export function SubjectScene<Pose>({
             photoHeadMeta={c.id ? photoHeadMeta?.[c.id] : undefined}
           />
         ))}
+        {/* Heat colours carry meaning, so a heated subject keeps them clean. */}
+        {realistic && !spec.heat && <RealisticEverything />}
+        </RenderStyleProvider>
       </ThreeCanvas>
       <Overlay
         width={width}

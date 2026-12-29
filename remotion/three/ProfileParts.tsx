@@ -5,6 +5,7 @@ import { lock } from "../lib/beardShapes";
 import { isSculptedStyle, sculptedHair, type HairPiece } from "../lib/hairShapes";
 import { garmentMaterialProps, type GarmentFinish } from "../lib/clothing";
 import { makeEarConchaShape, makeEarShape, type NoseShapeKind } from "../lib/anatomyShapes";
+import { useInkWeight } from "./RenderStyleContext";
 import { Flat2DPart, INK, OUTLINE_PAD, OUTLINE_Z, ShadingContext, Shape2DPart, type TorsoVariant } from "./CharacterAppearanceLayers";
 
 /** An even-width ink line around an outline. */
@@ -55,7 +56,8 @@ function cachedInkGeo(pts: Pt[], pad: number): THREE.BufferGeometry {
 }
 
 /** A filled shape with a bold, even ink outline. `pts` must keep its identity between renders. */
-export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [number, number, number]; ink?: number; castShadow?: boolean; finish?: GarmentFinish }> = ({ pts, color, position = [0, 0, 0], ink = OUTLINE_PAD, castShadow = false, finish }) => {
+export const OutlinePart: React.FC<{ pts: Pt[]; color: string; position?: [number, number, number]; ink?: number; castShadow?: boolean; finish?: GarmentFinish }> = ({ pts, color, position = [0, 0, 0], ink: fullInk = OUTLINE_PAD, castShadow = false, finish }) => {
+  const ink = fullInk * useInkWeight();
   const shading = useContext(ShadingContext);
   const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);

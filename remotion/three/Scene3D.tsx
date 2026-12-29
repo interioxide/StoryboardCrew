@@ -27,6 +27,7 @@ import { Practicals } from "./Practicals";
 import { PostFx } from "./PostFx";
 import type { StyleBible } from "../../src/config/styleBibleTypes";
 import { EngineScene } from "./engineering/EngineScene";
+import { RealisticEverything } from "./realistic/RealisticEverything";
 import { ModelScene } from "./engineering/ModelScene";
 import { blendDof, dofParams, type DofParams } from "../lib/postfx";
 import { slowmoFrame } from "../lib/slowmo";
@@ -683,6 +684,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
         {scene3d.projectiles && scene3d.projectiles.length > 0 && (
           <Projectiles3D projectiles={scene3d.projectiles} scenePct={scenePct} />
         )}
+          {renderStyle.look === "realistic" && <RealisticEverything />}
         </RenderStyleProvider>
       </ThreeCanvas>
       {/* Per-mood colour grade (multiply at night, soft-light by day) */}

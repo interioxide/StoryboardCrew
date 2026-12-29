@@ -19,7 +19,7 @@ type Light = Pick<LightMood, "ambient" | "ambientIntensity" | "key" | "keyIntens
 
 const CLEAR: RealisticSky = { zenith: "#3E78B8", horizon: "#B9D3E6", haze: "#A3B7C6", cloudLit: "#FBF8F2", cloudDim: "#98A6B8", cover: 0.42, dark: 0, ground: "#FFFFFF", sun: 1 };
 const LOW_SUN: RealisticSky = { zenith: "#5B7FA6", horizon: "#F2C493", haze: "#E3BE9B", cloudLit: "#FFE3BD", cloudDim: "#8E8496", cover: 0.46, dark: 0.1, ground: "#FFD9AC", sun: 1.5 };
-const NIGHT: RealisticSky = { zenith: "#070D1C", horizon: "#1D2740", haze: "#182136", cloudLit: "#2B3750", cloudDim: "#121A2B", cover: 0.36, dark: 1, ground: "#3C4C6B", sun: 0 };
+const NIGHT: RealisticSky = { zenith: "#070D1C", horizon: "#1D2740", haze: "#182136", cloudLit: "#2B3750", cloudDim: "#121A2B", cover: 0.36, dark: 1, ground: "#5C6D92", sun: 0 };
 export const REALISTIC_SKY: Record<Mood, RealisticSky> = {
   day: CLEAR,
   golden: LOW_SUN,

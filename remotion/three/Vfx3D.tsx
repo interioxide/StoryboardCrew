@@ -5,6 +5,9 @@ import { easeOut } from "../lib/easing";
 import { FLAME_TONGUE_PROFILE, smokePuffOpacity, SPARK_STREAK_PROFILE, TEARDROP_PROFILE, type LathePt } from "../lib/vfxShapes";
 import { musicalNoteTexture } from "./FaceFx3D";
 import { computeFireLightFlicker, getFireHaloTexture, getFlameTexture, getSmokeWispTexture } from "./fireTextures";
+import { useVideoConfig } from "remotion";
+import { isRealisticEffect, RealisticEffect } from "./realistic/Effects";
+import { useRenderStyle } from "./RenderStyleContext";
 import { toonGradient } from "./toon";
 
 const SUSTAINED_KINDS = new Set<Vfx3dSpec["kind"]>(["fire", "smoke", "confetti", "musical-notes", "dust-cloud", "ember-haze"]);
@@ -979,10 +982,18 @@ export const Vfx3D: React.FC<{
   vfx: Vfx3dSpec[];
   frame: number;
   durationFrames: number;
-}> = ({ vfx, frame, durationFrames }) => (
-  <group>
-    {vfx.map((spec, i) => (
-      <SingleVfx3D key={`${spec.kind}-${i}`} spec={spec} frame={frame} durationFrames={durationFrames} index={i} />
-    ))}
-  </group>
-);
+}> = ({ vfx, frame, durationFrames }) => {
+  const { look } = useRenderStyle();
+  const { fps } = useVideoConfig();
+  return (
+    <group>
+      {vfx.map((spec, i) => {
+        if (look !== "realistic" || !isRealisticEffect(spec)) return <SingleVfx3D key={`${spec.kind}-${i}`} spec={spec} frame={frame} durationFrames={durationFrames} index={i} />;
+        const seconds = Math.max(1, durationFrames - 1) / fps;
+        const [t, long] = [frame / fps - (spec.atPct ?? 0) * seconds, (spec.durationPct ?? defaultDurationPct(spec)) * seconds];
+        if (t < 0 || t > long) return null;
+        return <group key={`${spec.kind}-${i}`} position={spec.pos} scale={spec.scale ?? 1}><RealisticEffect spec={spec} t={t} long={long} seed={i * 13 + 7} /></group>;
+      })}
+    </group>
+  );
+};

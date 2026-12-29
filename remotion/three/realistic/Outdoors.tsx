@@ -3,33 +3,34 @@
  * metre. Everything follows from the time and the scene's settings alone, so any frame can be drawn first.
  */
 import React, { useLayoutEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { RealisticSky } from "../../lib/realisticLight";
 import { hash2i } from "../../lib/noise";
 import type { Tree } from "../../lib/realisticTrees";
-import { plantTexture, type Plant } from "../engineering/cutawayMaterials";
+import { plantTexture, type TreeArt } from "../engineering/cutawayMaterials";
 import { NOISE, NOISE_3D, WOOD } from "./glsl";
 
 export type GroundCover = "grass" | "dirt" | "sand" | "asphalt" | "cobble" | "tile" | "wood";
 export type FarLand = "plain" | "mountains" | "city";
 /** Where things fade into the haze; the ground plane and the sky dome lie beyond it. */
-export const HAZE: [near: number, far: number] = [30, 190];
+export const HAZE: [near: number, far: number] = [30, 330];
 
 const FINISH = "#include <tonemapping_fragment>\n#include <colorspace_fragment>";
 const colour = (hex: string) => ({ value: new THREE.Color(hex) });
 
-type SkyProps = { sky: RealisticSky; sun: readonly [number, number, number]; eye: readonly [number, number, number]; t: number; far: FarLand | null };
+type SkyProps = { sky: RealisticSky; sun: readonly [number, number, number]; eye: readonly [number, number, number]; t: number; far: FarLand | null; land: string; /** 1 clear air to 0 thick mist. */ clear: number };
 /** Sky all round the eye, and the hills or the city that stand against it. */
-export const RealisticSkyDome: React.FC<SkyProps> = ({ sky, sun, eye, t, far }) => {
+export const RealisticSkyDome: React.FC<SkyProps> = ({ sky, sun, eye, t, far, land, clear }) => {
   const material = useMemo(() => new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
       uT: { value: 0 }, uSun: { value: new THREE.Vector3() }, uEyeY: { value: 1.6 }, uCover: { value: sky.cover }, uDark: { value: sky.dark }, uGlow: { value: sky.sun },
-      uZenith: colour(sky.zenith), uHorizon: colour(sky.horizon), uHaze: colour(sky.haze), uLit: colour(sky.cloudLit), uDim: colour(sky.cloudDim), uLand: colour(sky.ground),
+      uZenith: colour(sky.zenith), uHorizon: colour(sky.horizon), uHaze: colour(sky.haze), uLit: colour(sky.cloudLit), uDim: colour(sky.cloudDim), uLand: colour(sky.ground), uBase: colour(land), uClear: { value: 1 },
     },
     vertexShader: "varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: /* glsl */ `${NOISE}
-      varying vec3 vD; uniform float uT, uCover, uDark, uGlow; uniform vec3 uSun, uZenith, uHorizon, uHaze, uLit, uDim, uLand;
+      varying vec3 vD; uniform float uT, uCover, uDark, uGlow, uClear; uniform vec3 uSun, uZenith, uHorizon, uHaze, uLit, uDim, uLand, uBase;
       float cover(vec2 c){ return fbm(c + fbm3(c * 0.6) * 0.7); }
       /** Buildings along the horizon: x metres along it, y metres up. */
       vec4 city(vec2 p, float layer){
@@ -73,12 +74,14 @@ export const RealisticSkyDome: React.FC<SkyProps> = ({ sky, sun, eye, t, far }) 
         float x = atan(r.x, -r.z);
         ${far === "city" ? "for (int i = 1; i >= 0; i--) { vec4 b = city(vec2(x * 620.0, r.y * 620.0 * (1.0 + 0.5 * float(i))), float(i)); col = mix(col, b.rgb, b.a); }"
           : far ? `for (int i = 2; i >= 0; i--) { vec4 b = ridge(x, r.y, float(i), ${far === "mountains" ? "0.10 + 0.13 * float(i)" : "0.022 + 0.018 * float(i)"}); col = mix(col, b.rgb, b.a); }` : ""}
-        if (r.y < 0.0) col = uHaze;
+        if (r.y < 0.0) col = mix(uBase * uLand * mix(0.5, 0.12, uDark), uHaze, 0.72);
+        col = mix(col, uHaze, (1.0 - uClear) * smoothstep(0.55, 0.0, abs(r.y)));
         gl_FragColor = vec4(col, 1.0);
         ${FINISH}
       }`,
-  }), [sky, far]);
+  }), [sky, far, land]);
   material.uniforms.uT!.value = t;
+  material.uniforms.uClear!.value = clear;
   (material.uniforms.uSun!.value as THREE.Vector3).set(...sun).normalize();
   return <mesh position={[eye[0], Math.max(0, eye[1] * 0.98), eye[2]]} material={material} renderOrder={-10} frustumCulled={false}><sphereGeometry args={[118, 48, 32]} /></mesh>;
 };
@@ -102,7 +105,7 @@ const COVER: Record<GroundCover, string> = {
     col = base * mix(0.74, 1.2, h1(vec2(row, piece + 7.0))) * mix(1.0, mix(0.78, 1.18, w.grain) * mix(0.88, 1.08, w.fine) * w.dark, seen) * (0.86 + 0.24 * fbm(g * 0.8)); col *= 1.0 - 0.75 * gap; bump = (0.0008 * w.grain + 0.0003 * w.fine) * seen - 0.004 * gap; rough = 0.6 + 0.18 * w.grain;`,
 };
 
-export const RealisticGround: React.FC<{ cover: GroundCover; color: string; wet: number; position: [number, number, number]; size: [number, number] }> = ({ cover, color, wet, position, size }) => {
+export const RealisticGround: React.FC<{ cover: GroundCover; color: string; wet: number; snow: boolean; position: [number, number, number]; size: [number, number] }> = ({ cover, color, wet, snow, position, size }) => {
   const material = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0, envMapIntensity: 0.6 });
     const own = { uWet: { value: wet } };
@@ -112,15 +115,15 @@ export const RealisticGround: React.FC<{ cover: GroundCover; color: string; wet:
       p.fragmentShader = p.fragmentShader
         .replace("#include <common>", `#include <common>\nvarying vec3 vGround; uniform float uWet; float gBump, gRough; mat2 turn(float a){ return mat2(cos(a), sin(a), -sin(a), cos(a)); }\n${NOISE}${NOISE_3D}${WOOD}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
-          { vec2 g = vGround.xz; float far = length(vGround - cameraPosition), bump = 0.0, rough = 0.94; vec3 base = diffuseColor.rgb, col = base; ${COVER[cover]} diffuseColor.rgb = col; gBump = bump; gRough = rough; }`)
+          { vec2 g = vGround.xz; float far = length(vGround - cameraPosition), bump = 0.0, rough = 0.94; vec3 base = diffuseColor.rgb, col = base; ${COVER[cover]} ${snow ? "float drift = smoothstep(0.30, 0.58, 0.6 * fbm(g * 0.7) + 0.4 * fbm(g * 5.0) + bump * 6.0); col = mix(col, vec3(0.74, 0.79, 0.86) * (0.9 + 0.16 * fbm(g * 3.0)), drift * 0.94); rough = mix(rough, 0.8, drift); bump = mix(bump, 0.02 * fbm(g * 2.0) + 0.02, drift);" : ""} diffuseColor.rgb = col; gBump = bump; gRough = rough; }`)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gRough;")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition); vec3 r1 = cross(b, normal), r2 = cross(normal, a); float det = dot(a, r1), px = length(fwidth(vGround.xz));
             normal = normalize(abs(det) * normal - sign(det) * smoothstep(0.12, 0.01, px) * (dFdx(gBump) * r1 + dFdy(gBump) * r2)); }`);
     };
-    m.customProgramCacheKey = () => `realistic-ground-${cover}`;
+    m.customProgramCacheKey = () => `realistic-ground-${cover}-${snow}`;
     return m;
-  }, [cover, color, wet]);
+  }, [cover, color, wet, snow]);
   return <mesh rotation={[-Math.PI / 2, 0, 0]} position={position} receiveShadow material={material}><planeGeometry args={size} /></mesh>;
 };
 
@@ -172,13 +175,13 @@ export const RealisticGrass: React.FC<{ color: string; t: number; middle: readon
   return <instancedMesh ref={ref} args={[geometry, material, BLADES]} frustumCulled={false} receiveShadow />;
 };
 
-export const RealisticTrees: React.FC<{ trees: readonly Tree[]; light: string; haze: string; eye: readonly [number, number, number]; t: number }> = ({ trees, light, haze, eye, t }) => (
-  <>{(["broad", "round", "palm", "reed"] as const).map(kind => {
+export const RealisticTrees: React.FC<{ trees: readonly Tree[]; light: string; eye: readonly [number, number, number]; t: number }> = ({ trees, light, eye, t }) => (
+  <>{(["broad", "round", "coconut"] as const).map(kind => {
     const own = trees.filter(p => p.kind === kind);
-    return own.length ? <Stand key={kind} kind={kind} trees={own} light={light} haze={haze} eye={eye} t={t} /> : null;
+    return own.length ? <Stand key={kind} kind={kind} trees={own} light={light} eye={eye} t={t} /> : null;
   })}</>
 );
-const Stand: React.FC<{ kind: Plant; trees: readonly Tree[]; light: string; haze: string; eye: readonly [number, number, number]; t: number }> = ({ kind, trees, light, haze, eye, t }) => {
+const Stand: React.FC<{ kind: TreeArt; trees: readonly Tree[]; light: string; eye: readonly [number, number, number]; t: number }> = ({ kind, trees, light, eye, t }) => {
   const ref = useRef<THREE.InstancedMesh>(null);
   const material = useMemo(() => new THREE.MeshBasicMaterial({ map: plantTexture(kind), alphaTest: 0.4, side: THREE.DoubleSide, color: light }), [kind, light]);
   useLayoutEffect(() => {
@@ -191,6 +194,40 @@ const Stand: React.FC<{ kind: Plant; trees: readonly Tree[]; light: string; haze
     });
     mesh.instanceMatrix.needsUpdate = true;
   });
-  void haze;
   return <instancedMesh ref={ref} args={[undefined, material, trees.length]} frustumCulled={false}><planeGeometry args={[1, 1]} /></instancedMesh>;
+};
+
+const treeArt = new Map<TreeArt, THREE.MeshBasicMaterial>();
+const treeMaterial = (kind: TreeArt): THREE.MeshBasicMaterial => {
+  let m = treeArt.get(kind);
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ map: plantTexture(kind), alphaTest: 0.4, side: THREE.DoubleSide });
+    // Painted in plain daylight, so it takes the colour of the scene's own lights.
+    const own = m;
+    own.onBeforeRender = (_r, scene) => {
+      const c = own.color.setRGB(0, 0, 0);
+      let key = 0;
+      const k = new THREE.Color();
+      const sum = new THREE.Color(0, 0, 0);
+      scene.traverseVisible(o => {
+        if (o instanceof THREE.DirectionalLight && o.intensity > key) { key = o.intensity; k.copy(o.color).multiplyScalar(0.27 * key); }
+        else if (o instanceof THREE.HemisphereLight || o instanceof THREE.AmbientLight) sum.add(c.copy(o.color).multiplyScalar(o.intensity * 0.3));
+      });
+      own.color.copy(sum).add(k);
+      own.color.setRGB(Math.min(1.2, own.color.r ** 2), Math.min(1.2, own.color.g ** 2), Math.min(1.2, own.color.b ** 2));
+    };
+    treeArt.set(kind, m);
+  }
+  return m;
+};
+/** One tree wherever a scene places one: it turns to face the eye and casts a shadow. `tall` in the parent's units. */
+export const TreeCard: React.FC<{ kind: TreeArt; tall: number; flip?: boolean }> = ({ kind, tall, flip = false }) => {
+  const ref = useRef<THREE.Mesh>(null);
+  const camera = useThree(s => s.camera);
+  useLayoutEffect(() => {
+    const mesh = ref.current!;
+    const p = mesh.getWorldPosition(new THREE.Vector3());
+    mesh.lookAt(camera.position.x, p.y, camera.position.z);
+  });
+  return <mesh ref={ref} position={[0, tall / 2 - tall * 0.008, 0]} scale={[flip ? -tall : tall, tall, 1]} material={treeMaterial(kind)} castShadow><planeGeometry args={[1, 1]} /></mesh>;
 };

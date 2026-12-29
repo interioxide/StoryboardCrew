@@ -7,6 +7,7 @@ import type {
   CharacterCustomAccentSpec,
 } from "../../src/script/scriptJson.js";
 import type { CharacterProfileView } from "../lib/actor3d";
+import { useInkWeight } from "./RenderStyleContext";
 import { buildPrimitive2DShape, getPatternTexture } from "../lib/shape2d";
 import { fitToTorso, hairTransformForProfile, morphHeadOutline, SIDE_CAPE, type Pt, type TorsoFit } from "../lib/profileShapes";
 import { beltBuckleWidth, garmentMaterialProps, isRearClothingView, lowerGarmentKinematics, upperGarmentFinish, type ClothingView, type GarmentFinish, type LowerLegPose } from "../lib/clothing";
@@ -142,8 +143,9 @@ export const Torso2DPart: React.FC<{
   const shading = React.useContext(ShadingContext);
   const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
+  const weight = useInkWeight();
   const fillGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShape(torsoW, h, variant, 0), 20), [torsoW, h, variant]);
-  const inkGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShape(torsoW, h, variant, OUTLINE_PAD), 20), [torsoW, h, variant]);
+  const inkGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShape(torsoW, h, variant, OUTLINE_PAD * weight), 20), [torsoW, h, variant, weight]);
   const shadowGeo = useMemo(() => new THREE.ShapeGeometry(makeTorsoShadowShape(torsoW, h, variant), 16), [torsoW, h, variant]);
   const armpitFoldGeo = useMemo(() => new THREE.ShapeGeometry(makeTaperedFoldShape(torsoW * 0.16, 0.016, 0.012), 10), [torsoW]);
   const waistFoldGeo = useMemo(() => new THREE.ShapeGeometry(makeTaperedFoldShape(torsoW * 0.32, -0.016, 0.012), 12), [torsoW]);
@@ -273,7 +275,8 @@ const FittedFlat: React.FC<Flat2DPartProps & { fit: TorsoFit }> = ({ fit, w, h, 
   return <FittedPart fit={fit} shape={shape} x={position[0]} y={position[1]} z={position[2]} rot={rotationZ} color={color} ink={outline ? outlinePad : 0} castShadow={castShadow} finish={finish} />;
 };
 
-const PlainFlat: React.FC<Flat2DPartProps> = ({ w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad = OUTLINE_PAD, castShadow = true, finish, opacity = 1 }) => {
+const PlainFlat: React.FC<Flat2DPartProps> = ({ w, h, r = 0.08, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlinePad: fullPad = OUTLINE_PAD, castShadow = true, finish, opacity = 1 }) => {
+  const outlinePad = fullPad * useInkWeight();
   const shading = React.useContext(ShadingContext);
   const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
@@ -329,7 +332,10 @@ export const Shape2DPart: React.FC<Shape2DPartProps> = props => {
   return <FittedPart fit={fit} shape={shape} x={position[0]} y={position[1]} z={position[2]} rot={rotationZ} color={color} ink={outline ? OUTLINE_PAD : 0} castShadow={castShadow} finish={finish} />;
 };
 
-const PlainShape: React.FC<Shape2DPartProps> = ({ shape, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlineScale = [1.08, 1.12], outlineOffset = [0, 0], castShadow = true, finish }) => {
+const PlainShape: React.FC<Shape2DPartProps> = ({ shape, color, position = [0, 0, 0], rotationZ = 0, outline = true, outlineScale: fullScale = [1.08, 1.12], outlineOffset: fullOffset = [0, 0], castShadow = true, finish }) => {
+  const weight = useInkWeight();
+  const outlineScale = fullScale.map(s => 1 + (s - 1) * weight) as [number, number];
+  const outlineOffset = fullOffset.map(o => o * weight) as [number, number];
   const shading = React.useContext(ShadingContext);
   const mat = garmentMaterialProps(finish);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
@@ -1115,8 +1121,9 @@ const Cuirass2DPart: React.FC<{
 }> = ({ torsoW, color, trim }) => {
   const shading = React.useContext(ShadingContext);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
+  const weight = useInkWeight();
   const fillGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassShape(torsoW, 0), 20), [torsoW]);
-  const inkGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassShape(torsoW, OUTLINE_PAD * 0.68), 20), [torsoW]);
+  const inkGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassShape(torsoW, OUTLINE_PAD * 0.68 * weight), 20), [torsoW, weight]);
   const hiGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassHighlightShape(torsoW), 12), [torsoW]);
   const shGeo = useMemo(() => new THREE.ShapeGeometry(makeCuirassShadowShape(torsoW), 14), [torsoW]);
 

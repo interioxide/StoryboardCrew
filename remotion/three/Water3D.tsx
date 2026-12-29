@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useRenderStyle } from "./RenderStyleContext";
+import { RealisticSea } from "./realistic/Sea";
 import { toonGradient } from "./toon";
 import { getShoreFoamTexture, getWaterNormalTexture, waterWaveAt } from "./waterTex";
 
@@ -65,7 +66,16 @@ export type Water3DProps = {
 };
 
 /** Animated 3D wave surface with reflective PBR ripples, shallow-to-deep gradient, and organic scalloped shoreline foam. */
-export const Water3D: React.FC<Water3DProps> = ({
+export const Water3D: React.FC<Water3DProps> = props => {
+  const { look } = useRenderStyle();
+  if (look === "realistic") {
+    const { baseY, shallowColor, deepColor, frame, fps = 30, amp = 0.09, mode = "ocean", foamZ } = props;
+    return <RealisticSea baseY={baseY} shallow={shallowColor} deep={deepColor} t={frame / Math.max(1, fps)} amp={amp} river={mode === "river"} foamZ={foamZ} />;
+  }
+  return <IllustratedWater {...props} />;
+};
+
+const IllustratedWater: React.FC<Water3DProps> = ({
   baseY,
   shallowColor,
   deepColor,

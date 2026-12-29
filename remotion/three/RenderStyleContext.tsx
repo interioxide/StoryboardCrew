@@ -41,6 +41,10 @@ export const RenderStyleProvider: React.FC<{ value: RenderStyleConfig; children:
   <RenderStyleContext.Provider value={value}>{children}</RenderStyleContext.Provider>
 );
 
+/** How thick people's outlines are in the realistic look, against the illustrated look. */
+export const REALISTIC_INK = 0.45;
+export const useInkWeight = (): number => (useContext(RenderStyleContext).look === "realistic" ? REALISTIC_INK : 1);
+
 export function useRenderStyle(): RenderStyleConfig {
   return useContext(RenderStyleContext);
 }

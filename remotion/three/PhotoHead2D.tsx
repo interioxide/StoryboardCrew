@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { continueRender, delayRender, staticFile } from "remotion";
 import * as THREE from "three";
+import { useInkWeight } from "./RenderStyleContext";
 import { computePhotoHeadLayout, PHOTO_HEAD_INK, PHOTO_HEAD_OUTLINE_PAD, type PhotoHeadPhoto, type PhotoHeadPick } from "../lib/photoHead";
 
 export type PhotoHead2DProps = {
@@ -43,7 +44,7 @@ const outlineCache = new Map<string, THREE.CanvasTexture>();
  * Generates a solid `#1D1D1F` ink silhouette texture dilated by `PHOTO_HEAD_OUTLINE_PAD`
  * in exact head-local rig units so the border width matches the 2D character head (`OUTLINE_PAD`).
  */
-function buildOutlineTexture(key: string, tex: THREE.Texture, planeW: number, planeH: number): THREE.CanvasTexture | null {
+function buildOutlineTexture(key: string, tex: THREE.Texture, planeW: number, planeH: number, pad: number): THREE.CanvasTexture | null {
   const cached = outlineCache.get(key);
   if (cached) return cached;
   const img = tex.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap | undefined;
@@ -53,8 +54,8 @@ function buildOutlineTexture(key: string, tex: THREE.Texture, planeW: number, pl
   if (iw <= 0 || ih <= 0) return null;
 
   // Dilate in rig units -> exact border width regardless of source PNG resolution.
-  const padX = Math.max(2, Math.ceil((PHOTO_HEAD_OUTLINE_PAD / Math.max(0.01, planeW)) * iw));
-  const padY = Math.max(2, Math.ceil((PHOTO_HEAD_OUTLINE_PAD / Math.max(0.01, planeH)) * ih));
+  const padX = Math.max(2, Math.ceil((pad / Math.max(0.01, planeW)) * iw));
+  const padY = Math.max(2, Math.ceil((pad / Math.max(0.01, planeH)) * ih));
   const cw = iw + padX * 2;
   const ch = ih + padY * 2;
 
@@ -129,6 +130,7 @@ export const PhotoHead2D: React.FC<PhotoHead2DProps> = ({ photos, pick, outline 
     if (handle !== null && !released.current) { released.current = true; continueRender(handle); }
   }, [handle]);
 
+  const pad = PHOTO_HEAD_OUTLINE_PAD * useInkWeight();
   const picked = photos.get(pick.photo) ?? main;
   const photo = textureCache.has(photoUrl(picked.src)) ? picked : main;
   const url = photoUrl(photo.src);
@@ -141,14 +143,14 @@ export const PhotoHead2D: React.FC<PhotoHead2DProps> = ({ photos, pick, outline 
     facingFlip: pick.facingFlip,
   });
   const outlineTex = outline && tex
-    ? buildOutlineTexture(`${url}:${layout.planeW.toFixed(3)}x${layout.planeH.toFixed(3)}`, tex, layout.planeW, layout.planeH)
+    ? buildOutlineTexture(`${url}:${layout.planeW.toFixed(3)}x${layout.planeH.toFixed(3)}:${pad}`, tex, layout.planeW, layout.planeH, pad)
     : null;
 
   return (
     <group position={[layout.posX, layout.posY, layout.posZ]} scale={[layout.scaleX, 1, 1]}>
       {outline && (
         <mesh position={[0, 0, -0.002]} renderOrder={9}>
-          <planeGeometry args={[layout.planeW + PHOTO_HEAD_OUTLINE_PAD * 2, layout.planeH + PHOTO_HEAD_OUTLINE_PAD * 2]} />
+          <planeGeometry args={[layout.planeW + pad * 2, layout.planeH + pad * 2]} />
           <meshBasicMaterial
             key={outlineTex?.uuid ?? "none"}
             map={outlineTex ?? undefined}

@@ -22,6 +22,8 @@ import { DOC_ASPECT } from "../lib/docReveal";
 import type { DocRevealSpec } from "../../src/script/scriptJson.js";
 import { BACK_THREE_QUARTER_HAIR_OUTLINES, earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, headYaw, hidesEar, morphHeadOutline, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_FACE, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
 import { FACIAL_HAIR_Y, FRONT_BEARDS, frontBeardPlacement, type FrontBeardStyle } from "../lib/beardShapes";
+import { useInkWeight } from "./RenderStyleContext";
+import { ILLUSTRATED } from "./realistic/RealisticEverything";
 import { OutlinePart, Smooth, ProfileHead, SideFacialHair, SideHairPart, SideTorsoPart, ThreeQuarterNose } from "./ProfileParts";
 import { clothSway } from "../lib/clothSway";
 import { changingFrom, HAND_STEPS, mixHands } from "../lib/handPose";
@@ -160,6 +162,7 @@ function cartoonHandTexture(
   sideDir: -1 | 1 = 1,
   wristWidth = 0.104,
   bareWrist = false,
+  thin = false,
 ): THREE.CanvasTexture {
   const changing = from && from.shape !== shape && from.step < HAND_STEPS ? from : undefined;
   // Quantize wrist width to 4px buckets so the texture cache stays compact.
@@ -167,7 +170,7 @@ function cartoonHandTexture(
   const isOverlayLayer = shape === "grip-front" || shape === "pinch-thumb";
   const seamlessWrist = bareWrist && !isOverlayLayer;
   const usesSideDir = facing === "side" || facing === "three-quarter";
-  const key = `${shape}:${color}:${side}:${facing}:${usesSideDir ? sideDir : flipThumb ? 1 : 0}:w${wristPx}:b${seamlessWrist ? 1 : 0}${changing ? `:${changing.shape}${changing.step}` : ""}`;
+  const key = `${shape}:${color}:${side}:${facing}:${usesSideDir ? sideDir : flipThumb ? 1 : 0}:w${wristPx}:b${seamlessWrist ? 1 : 0}${thin ? ":thin" : ""}${changing ? `:${changing.shape}${changing.step}` : ""}`;
   const hit = handTexCache.get(key);
   if (hit) {
     handTexCache.delete(key);
@@ -807,7 +810,7 @@ function cartoonHandTexture(
     if (hCtx) {
       hCtx.clearRect(0, 0, HAND_CANVAS_SIZE, HAND_CANVAS_SIZE);
       hCtx.globalCompositeOperation = "source-over";
-      const haloR = isOverlayLayer ? 7 : 10;
+      const haloR = thin ? 2 : isOverlayLayer ? 7 : 10;
       const haloSteps = 16;
       for (let i = 0; i < haloSteps; i++) {
         const a = (i / haloSteps) * Math.PI * 2;
@@ -874,7 +877,8 @@ const CartoonHand2D: React.FC<{
   from?: { shape: HandShape; step: number } | undefined;
 }> = ({ shape, color, side, facing = "front", sideDir = 1, flipThumb = false, z = 0.004, rotationZ = 0, wristWidth = 0.104, bareWrist = false, from }) => {
   const shading = React.useContext(ShadingContext);
-  const tex = cartoonHandTexture(shape, color, side, facing, flipThumb, from, sideDir, wristWidth, bareWrist);
+  const thin = useInkWeight() < 1;
+  const tex = cartoonHandTexture(shape, color, side, facing, flipThumb, from, sideDir, wristWidth, bareWrist, thin);
   // Pivot at the wrist joint [0, 0] so wrist flexion stays seamlessly connected to the forearm/cuff.
   return (
     <group position={[0, 0, z]} rotation={[0, 0, rotationZ]}>
@@ -1267,6 +1271,7 @@ const HoseLimb: React.FC<{
   /** Knee/elbow geometry style: `"hose"` quadratic Bézier (default) or `"jointed"` tight rounded corner. */
   bendStyle?: "hose" | "jointed";
 }> = ({ root, upperRot, lowerRot, upperLen, lowerLen, width, color, z, cuffColor, blendShoulder = false, sleeveSplit, wristJoin = false, flatDistal = false, inkPath, bendStyle = "hose" }) => {
+  const pad = OUTLINE_PAD * useInkWeight();
   const shading = React.useContext(ShadingContext);
   const emissive = useMemo(() => new THREE.Color(color).multiply(new THREE.Color(shading.tint)), [color, shading.tint]);
   const distalEmissive = useMemo(
@@ -1277,10 +1282,10 @@ const HoseLimb: React.FC<{
   const r1 = Math.round(upperRot * 100) / 100;
   const r2 = Math.round(lowerRot * 100) / 100;
   const wKey = typeof width === "number" ? `${width}` : width.join("-");
-  const distalInkPad = wristJoin ? OUTLINE_PAD * 1.45 : OUTLINE_PAD * 2;
+  const distalInkPad = wristJoin ? pad * 1.45 : pad * 2;
   const inkW: RibbonWidth = typeof width === "number"
-    ? (wristJoin ? [width + OUTLINE_PAD * 2, width + OUTLINE_PAD * 2, width + distalInkPad] : width + OUTLINE_PAD * 2)
-    : [width[0] + OUTLINE_PAD * 2, width[1] + OUTLINE_PAD * 2, width[2] + distalInkPad];
+    ? (wristJoin ? [width + pad * 2, width + pad * 2, width + distalInkPad] : width + pad * 2)
+    : [width[0] + pad * 2, width[1] + pad * 2, width[2] + distalInkPad];
   const inkKey = typeof inkW === "number" ? `${inkW}` : inkW.join("-");
   // Shared LRU-cached geometry (disposed on eviction) instead of a new, never-disposed one per pose.
   // Ink-path mix and sag are rounded like the angles so the shared geometry cache stays small.
@@ -1390,7 +1395,7 @@ const HoseLimb: React.FC<{
           />
           {wristJoin && (
             <Flat2DPart
-              w={endW + OUTLINE_PAD * 1.4}
+              w={endW + pad * 1.4}
               h={0.018}
               r={0.008}
               color={INK}
@@ -2720,7 +2725,7 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
 
   return (
     <ShadingContext.Provider value={shading}>
-    <group position={[state.x + depthDx, 0, state.z + depthDz]}>
+    <group position={[state.x + depthDx, 0, state.z + depthDz]} userData={ILLUSTRATED}>
       {/* Subtle grounded shoe contact shadow — or animated surface water ripples when swimming */}
       {state.moveMode === "swim" || state.action === "swim_stroke" ? (
         <group position={[0, 0.04, 0]}>
