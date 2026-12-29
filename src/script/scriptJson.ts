@@ -2,7 +2,7 @@ import { SECTION_ITEMS, SECTION_SPOTS } from "../../remotion/lib/model/damSectio
 import { PIER_ITEMS, PIER_SPOTS } from "../../remotion/lib/model/pierSection.js";
 import { VOLCANO_EVENTS, VOLCANO_PLACES } from "../../remotion/lib/model/volcanoSection.js";
 import { VOLCANO_MOVES } from "../../remotion/lib/model/volcanoCamera.js";
-import { BURST_PATTERNS, FIREWORK_EVENTS, FIREWORK_MOVES, FIREWORK_PLACES, STAR_COLOURS } from "../../remotion/lib/model/fireworksSite.js";
+import { BURST_PATTERNS, FIREWORK_EVENTS, FIREWORK_MOVES, FIREWORK_PLACES, FIREWORK_SPOTS, STAR_COLOURS } from "../../remotion/lib/model/fireworksSite.js";
 import { CUTAWAY_MOVES } from "../../remotion/lib/model/cutawayCamera.js";
 import type { EngineDims } from "../../remotion/lib/engineering/kinematics.js";
 import type { Model } from "./modelFile.js";
@@ -1433,8 +1433,8 @@ function subjectView(partRef: z.ZodString, maxCut: number) {
       value: z.string().min(1).max(40).optional(),
       /** Dim the other parts while this label shows. */
       spotlight: z.boolean().optional(),
-      /** In a dam's `section` or a river pier's `works` view, the exact place pointed at instead of the part's middle. */
-      spot: z.enum([...new Set([...SECTION_SPOTS, ...PIER_SPOTS])]).optional(),
+      /** In a dam's `section`, a river pier's `works` or a `fireworks` view, the exact place pointed at instead of the part's middle. */
+      spot: z.enum([...new Set([...SECTION_SPOTS, ...PIER_SPOTS, ...FIREWORK_SPOTS])]).optional(),
       ...machineTiming,
     }).refine(l => l.text !== undefined || l.value !== undefined, { message: "a label needs `text` or `value`" })).max(12).default([]),
   };

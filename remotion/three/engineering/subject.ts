@@ -62,6 +62,8 @@ export type Annotations = {
   anchor: (part: string, spot?: string) => Point;
   /** The anchor at the pose label boxes are placed from, so they hold still while the subject moves. */
   restAnchor: (part: string, spot?: string) => Point;
+  /** Corners of what labels should stand clear of, when that is not the parts as built. */
+  keep?: (part: string, spot?: string) => Point[];
   /** Null when the subject has nothing to measure for that value. */
   dimension: (value: string) => Dimension | null;
   /** The drawn line of a force or torque arrow, tail first; null when there is none to show. */

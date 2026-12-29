@@ -551,6 +551,14 @@ export function buildPlan(
       const cue = proj.kind === "cannonball" ? "stamp_thud" : proj.kind === "bullet" ? "pop" : "whoosh";
       sfx.push({ name: cue, frame: f });
     }
+    // A shell leaving its mortar and each burst sound on the first frame that shows them; what began before the scene is silent.
+    const sky = plan.scene3d?.model?.fireworks;
+    if (sky) {
+      const heard = (name: StudioSfxName, moments: (number | undefined)[]) => [...new Set(moments.filter(t => t !== undefined).map(t => start + Math.ceil(t * Math.max(1, durationFrames - 1) - 1e-6)))]
+        .sort((a, b) => a - b).filter((f, k, all) => k === 0 || f - all[k - 1]! >= 4).forEach(frame => sfx.push({ name, frame }));
+      heard("firework_launch", sky.show.filter(e => e.item === "lift").map(e => e.atPct));
+      heard("firework_burst", [...sky.show.filter(e => e.item === "burst"), ...sky.bursts].map(e => e.atPct));
+    }
     // Document reveal: rustle as the paper lifts, unroll, quill scratch per written line, stamp thud.
     const doc = plan.scene3d?.docReveal;
     if (doc) {

@@ -77,8 +77,15 @@ export function fireworksErrors(f: FireworkFigures): string[] {
   ];
 }
 
-/** When the shell leaves and bursts, in seconds of the scene; undefined when neither happens in it. `aloft`: it had left before. */
-export type Flight = { lift?: number | undefined; burst?: number | undefined; aloft: boolean; until: number };
+/**
+ * When the shell leaves and bursts, in seconds of the scene; undefined when neither happens in it. `aloft`: it had left
+ * before. `slowTo`: a close shot of the launch runs in slow motion until then, since the shell is gone in a frame.
+ */
+export type Flight = { lift?: number | undefined; burst?: number | undefined; aloft: boolean; until: number; slowTo?: number | undefined };
+
+/** Shots too close to follow a launch at its true speed, and how much they are slowed. */
+export const CLOSE: readonly FireworkPlace[] = ["mortar", "tube", "lift"];
+export const SLOW = 0.03;
 
 /** Seconds into the scene that an event starts: below 0 when it has no timing, undefined when it is not shown. */
 export const startOfEvent = (show: readonly { item: FireworkEvent; atPct?: number | undefined }[], item: FireworkEvent, durationSec: number): number | undefined => {
@@ -87,10 +94,26 @@ export const startOfEvent = (show: readonly { item: FireworkEvent; atPct?: numbe
   return !e ? undefined : e.atPct === undefined ? (item === "burst" ? -0.4 : -30) : e.atPct * durationSec;
 };
 
-export function flightOf(show: readonly { item: FireworkEvent; atPct?: number | undefined }[], durationSec: number): Flight {
+export function flightOf(show: readonly { item: FireworkEvent; atPct?: number | undefined }[], durationSec: number, shots: readonly { look: FireworkPlace; atPct: number }[] = []): Flight {
   const [lift, burst] = [startOfEvent(show, "lift", durationSec), startOfEvent(show, "burst", durationSec)];
   const aloft = lift === undefined ? burst !== undefined : lift < 0;
-  return { lift: aloft ? undefined : lift, burst, aloft, until: durationSec };
+  if (aloft || lift === undefined) return { lift: undefined, burst, aloft, until: durationSec };
+  let n = 0;
+  while (n + 1 < shots.length && shots[n + 1]!.atPct * durationSec <= lift + 1e-6) n++;
+  let last = n;
+  while (last + 1 < shots.length && CLOSE.includes(shots[last + 1]!.look)) last++;
+  const slowTo = shots[n] && CLOSE.includes(shots[n]!.look) ? (shots[last + 1]?.atPct ?? 1) * durationSec : undefined;
+  return { lift, burst, aloft, until: durationSec, ...(slowTo !== undefined ? { slowTo } : {}) };
+}
+
+/** Seconds of the climb gone by, below 0 before it. In slow motion they pass slowly, and are caught up on afterwards. */
+export function launchClock({ lift, burst, slowTo }: Flight, tSec: number): number {
+  if (lift === undefined) return -1;
+  if (tSec < lift || slowTo === undefined) return tSec - lift;
+  const slowed = (Math.min(tSec, slowTo) - lift) * SLOW;
+  if (tSec <= slowTo) return slowed;
+  const rate = burst !== undefined && burst > slowTo ? (burst - lift - (slowTo - lift) * SLOW) / (burst - slowTo) : 1;
+  return slowed + (tSec - slowTo) * rate;
 }
 
 /** Seconds a climb takes on screen when no burst ends it. Real shells take 3 to 6. */
@@ -101,7 +124,8 @@ const SLOWING = 2.1;
 export const climbed = (u: number) => 1 - (1 - Math.min(1, Math.max(0, u))) ** SLOWING;
 
 /** Where the shell's middle is at a moment. */
-export function shellAt(p: FireworkPlan, { lift, burst, aloft, until }: Flight, tSec: number): P3 {
+export function shellAt(p: FireworkPlan, flight: Flight, tSec: number): P3 {
+  const { lift, burst, aloft, until } = flight;
   if (aloft) {
     // The last of its climb, slower and slower until it bursts.
     const left = Math.max(0, (burst ?? until + 0.6) - tSec);
@@ -109,7 +133,19 @@ export function shellAt(p: FireworkPlan, { lift, burst, aloft, until }: Flight, 
   }
   if (lift === undefined || tSec < lift) return [0, p.rest, 0];
   const long = burst !== undefined && burst > lift ? Math.max(0.6, burst - lift) : CLIMB_S;
-  return [0, p.rest + (p.height - p.rest) * climbed((tSec - lift) / long), 0];
+  return [0, p.rest + (p.height - p.rest) * climbed(launchClock(flight, tSec) / long), 0];
+}
+
+/** How far up the delay fuse has burnt, 0 to 1, and whether it still burns: lit by its own event, or by the launch. */
+export function fuseAt(show: readonly { item: FireworkEvent; atPct?: number | undefined }[], flight: Flight, durationSec: number, tSec: number): { burnt: number; alight: boolean } {
+  const own = startOfEvent(show, "fuse", durationSec);
+  const lit = own ?? (flight.aloft ? -2.5 : flight.lift);
+  if (lit === undefined || tSec < lit) return { burnt: 0, alight: false };
+  // One lit before the scene is part of the way up as it opens.
+  const from = Math.max(lit, -2.5);
+  const end = flight.burst !== undefined && flight.burst > from ? flight.burst : Math.max(durationSec, from + 3);
+  const burnt = Math.min(1, (tSec - from) / (end - from));
+  return { burnt, alight: burnt < 1 };
 }
 
 const at = (n: number, seed: number) => hash2i(n, seed, 811);
@@ -176,6 +212,27 @@ export function placeAt(p: FireworkPlan, place: FireworkPlace, shell: P3): Frame
     case "climb": return { at: [shell[0], shell[1] + R * 1.5, shell[2]], half: [R * 6, R * 8] };
     case "sky": return { at: [0, H - W * 0.05, 0], half: [W * 0.52, W * 0.58] };
     case "display": return { at: [0, (H + W * 0.62) / 2, 0], half: [W * 0.95, (H + W * 0.62) / 2] };
+  }
+}
+
+/** Exact places a label can point at, besides the parts: the colour stars on the crate, and the main burst. */
+export const FIREWORK_SPOTS = ["star-1", "star-2", "star-3", "star-4", "burst"] as const;
+export type FireworkSpot = (typeof FIREWORK_SPOTS)[number];
+export type FireworkRole = "tube" | "casing" | "lift" | "fuse" | "charge" | "stars";
+
+/** Where a label's line ends: on the part as it is cut open, wherever the shell is now. */
+export function labelPoint(p: FireworkPlan, of: FireworkRole | FireworkSpot, shell: P3, count: number, open: boolean): P3 {
+  const { R } = p;
+  const on = (x: number, y: number, z = 0): P3 => [shell[0] + x * R, shell[1] + y * R, shell[2] + z * R];
+  switch (of) {
+    case "tube": return open ? [-(p.bore + p.wall) / 2, Math.min(p.tube * 0.62, p.rest + R * 1.5), 0] : [-p.bore * 0.3, p.tube * 0.66, p.bore / 2 + p.wall * 0.8];
+    case "casing": return open ? on(-0.68, 0.68) : on(-0.45, 0.35, 0.82);
+    case "lift": return [R * 0.28, p.plug + p.bag * 0.5, open ? 0 : R * 0.6];
+    case "fuse": return on(0.03, -0.62, 0.07);
+    case "charge": return on(0.3, -0.14);
+    case "stars": return on(0.57, 0.55);
+    case "burst": return [0, p.height, 0];
+    default: return laidOut(p, count)[Math.min(count, Number(of.slice(5))) - 1]!;
   }
 }
 

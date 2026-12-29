@@ -21,7 +21,9 @@ export type ExtendedSfxName =
   | "unroll"
   | "stamp_thud"
   | "quill_scratch"
-  | "message_ping";
+  | "message_ping"
+  | "firework_launch"
+  | "firework_burst";
 
 /** lavfi recipes: short, deterministic, phone-speaker highpass >= 90 Hz, no licensing. */
 const RECIPES: Record<SfxName, string[]> = {
@@ -48,6 +50,9 @@ const EXTENDED_RECIPES: Record<Exclude<ExtendedSfxName, SfxName>, string[]> = {
   unroll: ["-f", "lavfi", "-i", "anoisesrc=d=0.5:c=pink:a=0.5:s=43", "-af", "highpass=f=300,lowpass=f=2600,tremolo=f=13:d=0.55,afade=t=in:d=0.05,afade=t=out:st=0.32:d=0.18,volume=0.6"],
   stamp_thud: ["-f", "lavfi", "-i", "sine=frequency=96:duration=0.2", "-f", "lavfi", "-i", "anoisesrc=d=0.05:c=white:a=0.6:s=47", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.003,afade=t=out:st=0.02:d=0.18,volume=0.95[a0];[1:a]highpass=f=1200,afade=t=out:st=0.005:d=0.045,volume=0.6[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0"],
   message_ping: ["-f", "lavfi", "-i", "sine=frequency=1320:duration=0.09", "-f", "lavfi", "-i", "sine=frequency=1760:duration=0.16", "-filter_complex", "[0:a]afade=t=in:d=0.004,afade=t=out:st=0.05:d=0.04,volume=0.32[a0];[1:a]adelay=70,afade=t=in:st=0.07:d=0.004,afade=t=out:st=0.12:d=0.11,volume=0.3[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0"],
+  // An aerial shell leaving its mortar (a dull thump and rushing gas) and opening in the sky (a boom, its echo, falling crackle).
+  firework_launch: ["-f", "lavfi", "-i", "sine=frequency=104:duration=0.5", "-f", "lavfi", "-i", "anoisesrc=d=0.8:c=pink:a=0.7:s=61", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.003,afade=t=out:st=0.03:d=0.3,volume=0.95[a0];[1:a]highpass=f=180,lowpass=f=1900,afade=t=in:d=0.004,afade=t=out:st=0.05:d=0.7:curve=exp,volume=0.7[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.9"],
+  firework_burst: ["-f", "lavfi", "-i", "sine=frequency=98:duration=0.6", "-f", "lavfi", "-i", "anoisesrc=d=1.5:c=brown:a=0.9:s=67", "-f", "lavfi", "-i", "anoisesrc=d=1.5:c=white:a=0.5:s=71", "-filter_complex", "[0:a]highpass=f=90,afade=t=in:d=0.002,afade=t=out:st=0.04:d=0.5,volume=0.9[a0];[1:a]highpass=f=95,lowpass=f=1300,afade=t=in:d=0.002,afade=t=out:st=0.05:d=1.35:curve=exp,volume=1.6[a1];[2:a]highpass=f=2600,lowpass=f=8000,agate=threshold=0.42:ratio=9:attack=0.1:release=6,afade=t=in:st=0.25:d=0.2,afade=t=out:st=0.6:d=0.9,volume=0.16[a2];[a0][a1][a2]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.9"],
   quill_scratch: ["-f", "lavfi", "-i", "anoisesrc=d=0.6:c=white:a=0.4:s=53", "-af", "bandpass=f=4200:width_type=q:w=1.2,tremolo=f=11:d=0.8,afade=t=in:d=0.03,afade=t=out:st=0.45:d=0.15,volume=0.45"],
 };
 

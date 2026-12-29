@@ -38,7 +38,9 @@ export type StudioSfxName =
   | "unroll"
   | "stamp_thud"
   | "quill_scratch"
-  | "message_ping";
+  | "message_ping"
+  | "firework_launch"
+  | "firework_burst";
 
 export type ScenePlan = {
   id: string;

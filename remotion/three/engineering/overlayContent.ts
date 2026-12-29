@@ -10,7 +10,7 @@ import type { Annotations, SubjectSpec } from "./subject";
 
 type Timed = { atPct?: number | undefined; untilPct?: number | undefined };
 
-export function overlayContent({ spec, annotations, bounds, gridLabel, look, width, height, view, restView, toWorld, explodedBy, box, hasActors, showing }: {
+export function overlayContent({ spec, annotations, bounds, gridLabel, look, width, height, view, restView, seenAt, toWorld, explodedBy, box, hasActors, showing }: {
   spec: SubjectSpec;
   annotations: Annotations;
   bounds: Record<string, THREE.Box3>;
@@ -21,6 +21,8 @@ export function overlayContent({ spec, annotations, bounds, gridLabel, look, wid
   view: { pos: Vec3; lookAt: Vec3; fov: number; up?: Vec3 | undefined };
   /** The view label boxes are placed from, so they hold still while the camera moves. */
   restView: { pos: Vec3; lookAt: Vec3; fov: number; up?: Vec3 | undefined };
+  /** For a subject with its own camera: the view and the annotations at a share of the scene. */
+  seenAt?: ((t: number) => { view: { pos: Vec3; lookAt: Vec3; fov: number; up?: Vec3 | undefined }; annotations: Annotations }) | undefined;
   /** The subject's millimetres to world units. */
   toWorld: (p: Point) => Point;
   explodedBy: (part: string) => Point;
@@ -56,6 +58,19 @@ export function overlayContent({ spec, annotations, bounds, gridLabel, look, wid
 
   spec.labels.forEach((l, i) => {
     const text = l.value === undefined ? l.text! : l.text ? `${l.text}: ${data.numbers[l.value]}` : data.texts[l.value]!;
+    if (seenAt) {
+      // The box is placed from the middle of the label's own time and holds still; its line follows the part.
+      const { from, to } = span(l);
+      const middle = seenAt((from + Math.min(1, to)) / 2);
+      const see = through(middle.view);
+      const corners = middle.annotations.keep?.(l.part, l.spot).map(p => see(toWorld(p)));
+      const [xs, ys] = [0, 1].map(k => corners?.map(c => c[k]!) ?? []) as [number[], number[]];
+      tags.push({
+        id: `label-${i}`, text, rest: see(toWorld(middle.annotations.restAnchor(l.part, l.spot))), anchor: project(annotations.anchor(l.part, l.spot)), ...span(l),
+        ...(corners ? { keep: { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } } : {}),
+      });
+      return;
+    }
     tags.push({ id: `label-${i}`, text, rest: restProject(annotations.restAnchor(l.part, l.spot)), anchor: project(moved(l.part, annotations.anchor(l.part, l.spot))), ...span(l) });
   });
 

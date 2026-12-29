@@ -1,6 +1,8 @@
 /** Places label boxes near their parts without covering one another, the notes, the captions or the safe zones (pixels). */
 export type Box = { x: number; y: number; w: number; h: number };
-export type LabelRequest = { anchor: [number, number]; w: number; h: number; from: number; to: number };
+export type LabelRequest = { anchor: [number, number]; w: number; h: number; from: number; to: number;
+  /** What this label stands clear of when it can, in place of the machine. */
+  keep?: Box | undefined };
 
 export const overlaps = (a: Box, b: Box, gap = 0) =>
   a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
@@ -40,7 +42,7 @@ function place(requests: LabelRequest[], area: Box, reserved: Box[], machine: Bo
       for (const x of xs) {
         const box = { x, y, w, h: q.h };
         if ([...reserved, ...others, ...points].some(o => overlaps(box, o, GAP))) continue;
-        const score = Math.hypot(x + w / 2 - ax, y + q.h / 2 - ay) + (machine && overlaps(box, machine) ? area.h : 0);
+        const score = Math.hypot(x + w / 2 - ax, y + q.h / 2 - ay) + ((q.keep ?? machine) && overlaps(box, (q.keep ?? machine)!) ? area.h : 0);
         if (!best || score < best.score) best = { box, score };
       }
     }

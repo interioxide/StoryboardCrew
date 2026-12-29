@@ -2,13 +2,14 @@
 import React, { useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { burstLight, GLOW, GRAVITY, HABITS, starsOf } from "../../lib/model/fireworksBurst";
+import { burstLight, GLOW, GRAVITY, HABITS, mayFlash, starsOf } from "../../lib/model/fireworksBurst";
+import { burstSmoke, fuseSparks, launchSmoke, muzzleFlame, muzzleLight, muzzleSparks, starFlame, starLight, wake, type Billow, type Ember } from "../../lib/model/fireworksSmoke";
 import { CORE, FLAT, laidOut, MORTARS, outline, packed, type BurstPattern, type FireworkPlan, type StarColour } from "../../lib/model/fireworksSite";
 import type { P3 } from "../../lib/model/damSection";
 import { scatter, useCutaway } from "./cutaway";
 import {
-  bagMaterial, bladeMaterial, cardMaterial, cityMaterial, cordMaterial, FLASHES, fireworkUniforms, fuseMaterial, glowMaterial, groundMaterial, nightMaterial,
-  paperFaceMaterial, paperMaterial, powderMaterial, starMaterial, TRAIL_STEPS, trailMaterial, tubeFaceMaterial, tubeMaterial, woodMaterial, type FireworkUniforms,
+  bagMaterial, bladeMaterial, cardMaterial, cityMaterial, cordMaterial, emberMaterial, FLASHES, fireworkUniforms, fuseMaterial, glowMaterial, groundMaterial, nightMaterial,
+  paperFaceMaterial, paperMaterial, powderMaterial, smokeMaterial, starMaterial, TRAIL_STEPS, trailMaterial, tubeFaceMaterial, tubeMaterial, waveMaterial, woodMaterial, type FireworkUniforms,
 } from "./fireworksMaterials";
 import { smooth } from "./sectionTextures";
 
@@ -154,8 +155,50 @@ const Shell: React.FC<{ p: FireworkPlan; u: FireworkUniforms; pattern: BurstPatt
   );
 };
 
+/** Metres a second, and how long the wave can be made out. */
+const SOUND = 343;
+const WAVE_S = 0.42;
+
+/** A plane copied once for each thing in a list that changes every frame. */
+const copies = (most: number, second: number) => {
+  const [g, flat] = [new THREE.InstancedBufferGeometry(), new THREE.PlaneGeometry(1, 1)];
+  g.index = flat.index;
+  g.setAttribute("position", flat.getAttribute("position"));
+  g.setAttribute("uv", flat.getAttribute("uv"));
+  g.setAttribute("aAt", new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4));
+  g.setAttribute(second === 4 ? "aLook" : "aTone", new THREE.InstancedBufferAttribute(new Float32Array(most * second), second));
+  return g;
+};
+const MOST_BILLOWS = 420;
+const MOST_EMBERS = 260;
+
+/** Drifting smoke. `aloft` smoke is out of the work lamp's reach. */
+const Smoke: React.FC<{ u: FireworkUniforms; list: Billow[]; eye: P3; aloft?: boolean }> = ({ u, list, eye, aloft = false }) => {
+  const [g, skin] = useMemo(() => [copies(MOST_BILLOWS, 4), smokeMaterial(aloft ? { ...u, uFocus: { value: new THREE.Vector3(1e5, 0, 0) } } : u)] as const, [u, aloft]);
+  const off = (q: Billow) => (q.at[0] - eye[0]) ** 2 + (q.at[1] - eye[1]) ** 2 + (q.at[2] - eye[2]) ** 2;
+  const [at, looks] = [g.getAttribute("aAt"), g.getAttribute("aLook")] as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
+  // Farthest first, so nearer billows cover the ones behind.
+  const drawn = [...list].sort((a, b) => off(b) - off(a)).slice(-MOST_BILLOWS);
+  drawn.forEach((q, n) => { at.setXYZW(n, ...q.at, q.size); looks.setXYZW(n, q.turn, q.alpha, 0, q.kind); });
+  at.needsUpdate = looks.needsUpdate = true;
+  g.instanceCount = drawn.length;
+  return drawn.length ? <mesh geometry={g} material={skin} frustumCulled={false} renderOrder={20} /> : null;
+};
+
+const Embers: React.FC<{ list: Ember[] }> = ({ list }) => {
+  const { size } = useThree();
+  const [g, skin] = useMemo(() => [copies(MOST_EMBERS, 3), emberMaterial()] as const, []);
+  const [at, tone] = [g.getAttribute("aAt"), g.getAttribute("aTone")] as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
+  const drawn = list.slice(0, MOST_EMBERS);
+  drawn.forEach((q, n) => { at.setXYZW(n, ...q.at, q.size); tone.setXYZ(n, ...q.colour); });
+  at.needsUpdate = tone.needsUpdate = true;
+  skin.uniforms.uPixel!.value = 2 / size.height;
+  g.instanceCount = drawn.length;
+  return drawn.length ? <mesh geometry={g} material={skin} frustumCulled={false} renderOrder={25} /> : null;
+};
+
 /** All the trails of one burst. */
-export const Burst: React.FC<{ burst: SkyBurst; seed: number }> = ({ burst, seed }) => {
+export const Burst: React.FC<{ burst: SkyBurst; seed: number; flashes: boolean; loud: boolean }> = ({ burst, seed, flashes, loud }) => {
   const { size } = useThree();
   const { pattern, colours, tilt, half } = burst;
   const habit = HABITS[pattern];
@@ -178,18 +221,22 @@ export const Burst: React.FC<{ burst: SkyBurst; seed: number }> = ({ burst, seed
     const tones = Array.from({ length: 4 }, (_, i) => new THREE.Vector3(...GLOW[colours[Math.min(i, colours.length - 1)]!]));
     return [g, trailMaterial(tones, new THREE.Vector4(habit.drag, habit.sag * GRAVITY, half, habit.trail), pattern === "chrysanthemum" || pattern === "willow" ? 1 : 0.35)] as const;
   }, [pattern, colours.join(), tilt, half, seed]);
-  const glow = useMemo(() => glowMaterial(), []);
+  const [glow, wave] = useMemo(() => [glowMaterial(), waveMaterial()], []);
   if (burst.age < 0 || burst.age > habit.burns * 1.15 + habit.trail) return null;
   skin.uniforms.uAge!.value = Math.max(0.012, burst.age);
+  // A trail grows from its star: a ring opens as a ring, never as a filled disc.
+  (skin.uniforms.uBurst!.value as THREE.Vector4).w = Math.min(habit.trail, burst.age * (FLAT.includes(pattern) ? 0.3 : 0.8));
   skin.uniforms.uPixel!.value = 2 / size.height;
   const [r, gr, b] = GLOW[colours[0]!];
-  const flash = 0.55 * Math.min(1, burst.age / 0.04) * Math.exp(-burst.age * 9);
+  const flash = !flashes ? 0 : 0.55 * Math.min(1, burst.age / 0.04) * Math.exp(-burst.age * 9);
   const lasting = 0.05 * Math.max(0, 1 - burst.age / habit.burns);
   glow.uniforms.uGlow!.value.set((1 + r) * flash + r * lasting, (0.85 + gr) * flash + gr * lasting, (0.65 + b) * flash + b * lasting);
+  wave.uniforms.uStrong!.value = 0.035 * Math.max(0, 1 - burst.age / WAVE_S) ** 1.5;
   return (
     <group position={burst.at}>
       <mesh geometry={g} material={skin} frustumCulled={false} renderOrder={30} />
       <mesh material={glow} scale={half * 1.5} frustumCulled={false} renderOrder={29}><planeGeometry args={[1, 1]} /></mesh>
+      {loud && burst.age < WAVE_S && <mesh material={wave} scale={SOUND * Math.max(0.01, burst.age)} frustumCulled={false} renderOrder={28}><sphereGeometry args={[1, 96, 64]} /></mesh>}
     </group>
   );
 };
@@ -198,16 +245,27 @@ export const FireworksView: React.FC<{
   plan: FireworkPlan; tSec: number; pattern: BurstPattern; colours: StarColour[]; bursts: SkyBurst[]; shell: P3;
   /** The shell has left its mortar, and has burst. */
   left: boolean; gone: boolean;
-  /** How far the camera is from what it looks at. */
-  off: number;
+  /** Where the camera is, and how far from what it looks at. */
+  eye: P3; off: number;
+  /** Seconds of the launch gone by (slowed in a close shot), below 0 before it. */
+  launch: number;
+  /** Where the shell was some seconds ago, while it climbs. */
+  was: ((secondsAgo: number) => P3) | null;
+  fuse: { burnt: number; alight: boolean };
+  /** Seconds since the crate's stars were lit, and since blue began to wash out; below 0 before. */
+  glow: number; bleach: number;
   /** Seconds since the front began to open, below 0 before; undefined when it never does. */
   opened: number | undefined;
-}> = ({ plan: p, tSec, pattern, colours, bursts, shell, left, gone, off, opened }) => {
+}> = ({ plan: p, tSec, pattern, colours, bursts, shell, left, gone, eye, off, launch, was, fuse, glow, bleach, opened }) => {
   const u = useMemo(() => fireworkUniforms(p), [p]);
   const root = useCutaway(u);
   const laid = useMemo(() => {
-    const skin = starMaterial({ ...u, uCut: { value: 1e3 } });
-    return instanced(new THREE.IcosahedronGeometry(1, 5), skin, laidOut(p, Math.max(1, colours.length)).map((at, i) => ({ at, size: p.pellet, turn: 3 + i * 1.7 })));
+    const g = new THREE.IcosahedronGeometry(1, 5);
+    return laidOut(p, Math.max(1, colours.length)).map((at, i) => {
+      const tone = new THREE.Vector3();
+      const skin = starMaterial({ ...u, uCut: { value: 1e3 }, uTone: { value: tone } } as FireworkUniforms);
+      return { at, tone, mesh: instanced(g, skin, [{ at, size: p.pellet, turn: 3 + i * 1.7 }]) };
+    });
   }, [u, p, colours.length]);
   const face = useMemo(() => tubeFaceMaterial(u), [u]);
   const open = opened !== undefined && opened > 0;
@@ -220,24 +278,49 @@ export const FireworksView: React.FC<{
   u.uShell.value.set(...shell);
   u.uFocus.value.set(...shell);
   if (gone || !left) u.uFocus.value.set(0, 0, 0);
-  const lights: FlashLight[] = bursts.map(b => {
-    const k = 2.6 * burstLight(b.pattern, b.age);
+  // The launch counts as a flash too.
+  const flashes = mayFlash([...bursts.map(b => tSec - b.age), ...(launch >= 0 ? [tSec - launch] : [])]);
+  const sky = bursts.map((b, i): FlashLight => {
+    const k = 2.6 * burstLight(b.pattern, b.age, flashes[i]);
     return { at: b.at, reach: b.half * 2.4, colour: GLOW[b.colours[0]!].map(v => v * k) as P3 };
   });
-  const strongest = lights.sort((a, b) => Math.max(...b.colour) - Math.max(...a.colour)).slice(0, FLASHES);
+  const foot = shell[1] - p.R;
+  const mouth = muzzleLight(launch);
+  const tip: P3 = [shell[0], shell[1] + p.R * (-1.08 + 1.06 * fuse.burnt), shell[2] + p.R * 0.1];
+  u.uBurnt.value = fuse.burnt * 1.06;
+  u.uAlight.value = fuse.alight && fuse.burnt > 0 ? 1 : 0;
+  const alight = open && !gone && u.uAlight.value > 0;
+  const lit = glow <= 0 ? [] : laid.map((_, i) => starLight(colours[i]!, bleach / 1.4));
+  const kindled = Math.min(1, Math.max(0, glow) / 0.35);
+  laid.forEach((s, i) => s.tone.set(...(lit[i] ?? [0, 0, 0])).multiplyScalar(kindled * 2));
+  // What burns close by comes first; the sky's bursts share what is left.
+  const near: FlashLight[] = [
+    ...(mouth > 0.01 ? [{ at: [0, Math.min(p.tube + 0.12, Math.max(p.plug + 0.05, foot)), 0.02] as P3, reach: 0.9, colour: [4.2 * mouth, 2 * mouth, 0.7 * mouth] as P3 }] : []),
+    ...(alight ? [{ at: [tip[0], tip[1], tip[2] + p.R * 0.12] as P3, reach: p.R * 0.45, colour: [1.5, 0.62, 0.16] as P3 }] : []),
+    ...lit.map((c, i): FlashLight => ({ at: [laid[i]!.at[0], laid[i]!.at[1] + p.pellet * 1.6, laid[i]!.at[2] + p.pellet], reach: p.pellet * 2.6, colour: c.map(v => v * 1.6 * kindled) as P3 })),
+  ];
+  const strongest = [...near, ...sky.sort((a, b) => Math.max(...b.colour) - Math.max(...a.colour))].slice(0, FLASHES);
   for (let i = 0; i < FLASHES; i++) {
     const l = strongest[i];
     u.uFlashAt.value[i]!.set(...(l?.at ?? [0, 0, 0]), l?.reach ?? 1);
     u.uFlash.value[i]!.set(...(l?.colour ?? [0, 0, 0]));
   }
-  const cutHere = open && !left;
+  const embers: Ember[] = [
+    ...(launch >= 0 ? [...muzzleFlame(p, launch, foot), ...muzzleSparks(p, launch)] : []),
+    ...(was && !gone ? wake(was, p.R, Math.round(tSec * 30)) : []),
+    ...(alight ? [{ at: tip, size: p.R * 0.55, colour: [0.9, 0.42, 0.12] as P3 }, { at: tip, size: p.R * 0.16, colour: [2, 1.5, 0.9] as P3 }, ...fuseSparks(tip, p.R, tSec + 30)] : []),
+    ...lit.flatMap((c, i) => starFlame(laid[i]!.at, p.pellet, c, glow, i)),
+  ];
   return (
     <group ref={root}>
       <Site p={p} u={u} />
-      <primitive object={laid} />
-      {cutHere && <mesh position={[0, p.tube / 2, cut]} material={face}><planeGeometry args={[p.bore + p.wall * 2, p.tube]} /></mesh>}
+      {laid.map((s, i) => <primitive key={i} object={s.mesh} />)}
+      {open && <mesh position={[0, p.tube / 2, cut]} material={face}><planeGeometry args={[p.bore + p.wall * 2, p.tube]} /></mesh>}
       {!gone && <Shell p={p} u={u} pattern={pattern} open={open} cut={open ? cut : 1e3} waiting={!left} at={shell} />}
-      {bursts.map((b, i) => <Burst key={i} burst={b} seed={i} />)}
+      {bursts.map((b, i) => <Burst key={i} burst={b} seed={i} flashes={flashes[i]!} loud={i === 0} />)}
+      <Smoke u={u} list={launchSmoke(p, launch)} eye={eye} />
+      <Smoke u={u} list={bursts.flatMap((b, i) => burstSmoke(b.at, b.half, b.age, i))} eye={eye} aloft />
+      <Embers list={embers} />
     </group>
   );
 };

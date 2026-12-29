@@ -28,28 +28,28 @@
 - [x] 5.1 Draw the night site, mortar rack and closed shell with their materials; verify wide and close stills in both aspect ratios
 - [x] 5.2 Draw the cutaway with lift charge, fuse, burst charge and stars, including ring and heart layouts; verify each part can be told apart in a phone-size still
 - [x] 5.3 Draw one peony burst; verify a test counts at least 200 stars and a frame strip shows it slow, droop and fade
-- [ ] 5.4 Show the owner the closed shell, cutaway and burst stills beside the volcano's; verify they approve before continuing
+- [x] 5.4 Show the owner the closed shell, cutaway and burst stills beside the volcano's; verify they approve before continuing
 
 ## 6. Events and effects
 
-- [ ] 6.1 Draw lift-off: flash, smoke and climbing shell; verify a frame strip shows nothing before its word and the shell never hidden
-- [ ] 6.2 Draw the burning fuse, coloured stars and blue washing out; verify stills before, during and after each word
-- [ ] 6.3 Add the other patterns and multiple bursts; verify stills show a facing heart and a squashed edge-on one
-- [ ] 6.4 Light smoke, ground and mortars from bursts, and draw the sonic boom; verify stills show no flat discs, circles or cornered rings, and a test caps flashes at three a second
-- [ ] 6.5 Attach labels to parts and stars; verify a strip shows them following and clear of captions
-- [ ] 6.6 Plan launch and burst sounds; verify a plan test puts each on its event's frame
-- [ ] 6.7 Add an 8-burst scene to `npm run bench:engineering`; verify it stays within the limit and one frame drawn in two tabs matches
+- [x] 6.1 Draw lift-off: flash, smoke and climbing shell; verify a frame strip shows nothing before its word and the shell never hidden
+- [x] 6.2 Draw the burning fuse, coloured stars and blue washing out; verify stills before, during and after each word
+- [x] 6.3 Add the other patterns and multiple bursts; verify stills show a facing heart and a squashed edge-on one
+- [x] 6.4 Light smoke, ground and mortars from bursts, and draw the sonic boom; verify stills show no flat discs, circles or cornered rings, and a test caps flashes at three a second
+- [x] 6.5 Attach labels to parts and stars; verify a strip shows them following and clear of captions
+- [x] 6.6 Plan launch and burst sounds; verify a plan test puts each on its event's frame
+- [x] 6.7 Add an 8-burst scene to `npm run bench:engineering`; verify it stays within the limit and one frame drawn in two tabs matches
 
 ## 7. Roles and guides
 
-- [ ] 7.1 Teach `.claude/agents/scene-director.md` and `.claude/agents/art-director.md` when and how to use the view; run `npm run sync-agents` and verify the agents tests pass
-- [ ] 7.2 Update `README.md` and `docs/ARCHITECTURE.md`; verify every file they name exists
+- [x] 7.1 Teach `.claude/agents/scene-director.md` and `.claude/agents/art-director.md` when and how to use the view; run `npm run sync-agents` and verify the agents tests pass
+- [x] 7.2 Update `README.md` and `docs/ARCHITECTURE.md`; verify every file they name exists
 
 ## 8. Integration
 
-- [ ] 8.1 Render a fixture that uses every event, pattern and joined shot; watch it for jumps, flicker and wrong timing
-- [ ] 8.2 Verify `npm run ref:frames -- --check` shows no change to other scenes
-- [ ] 8.3 Run `npm run typecheck` and `npm test`; verify both pass
+- [x] 8.1 Render a fixture that uses every event, pattern and joined shot; watch it for jumps, flicker and wrong timing
+- [x] 8.2 Verify `npm run ref:frames -- --check` shows no change to other scenes
+- [x] 8.3 Run `npm run typecheck` and `npm test`; verify both pass
 
 ## Workflow follow-up
 

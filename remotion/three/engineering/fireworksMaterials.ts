@@ -169,7 +169,7 @@ export const woodMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
   if (abs(vP.x) < uGap * 0.5 && vP.z > uCut) discard;
   vec3 g = vL; vec3 an = abs(normalize(cross(dFdx(vL), dFdy(vL))));
   vec2 s = an.y > 0.6 ? g.xz : an.x > 0.6 ? g.zy * vec2(1.0, 1.0) : g.xy; float seed = h1(floor(vM.xz * 37.0) + floor(vM.y * 53.0));
-  float ring = s.y * 170.0 + (fbm3(vec2(s.x * 2.6 + seed * 50.0, s.y * 14.0)) - 0.5) * 9.0; float grain = vn(vec2(s.x * 5.0 + seed * 9.0, ring)), fine = vn(s * vec2(70.0, 1500.0));
+  float ring = s.y * 170.0 + (fbm3(vec2(s.x * 2.6 + seed * 50.0, s.y * 14.0)) - 0.5) * 9.0; float grain = vn(vec2(s.x * 11.0 + seed * 9.0, ring)), fine = vn(s * vec2(190.0, 1500.0));
   col = mix(srgb(vec3(0.40, 0.32, 0.24)), srgb(vec3(0.60, 0.50, 0.38)), grain) * (0.72 + 0.4 * fine) * (0.8 + 0.3 * seed);
   col = mix(col, vec3(dot(col, vec3(0.33))) * vec3(0.95, 0.96, 1.0), 0.45) * mix(0.7, 1.0, smoothstep(0.2, 0.6, f3(vP * 8.0)));
   n = bumped(n, vP, 0.0007 * grain + 0.0003 * fine);`);
@@ -187,7 +187,8 @@ export const starMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
   vec3 dust = mix(srgb(vec3(0.34, 0.31, 0.29)), id < 0.34 ? srgb(vec3(0.44, 0.28, 0.24)) : id < 0.67 ? srgb(vec3(0.33, 0.37, 0.31)) : srgb(vec3(0.42, 0.38, 0.28)), 0.6);
   col = 1.5 * mix(srgb(vec3(0.17, 0.165, 0.165)), dust, smoothstep(0.3, 0.75, 0.55 * grain + 0.45 * fine)) * (0.75 + 0.35 * f3(e * 3.0 + vId));
   col += vec3(0.30) * smoothstep(0.86, 0.93, vn3(e * 74.0 + vId));
-  float size = length(vP - vM); n = bumped(n, vP, size * (0.075 * grain + 0.018 * fine)); open = 0.42 + 0.58 * smoothstep(-0.75, 0.7, e.z + 0.35 * e.y);`, { defines: { LUMPY: "0.2" } });
+  float size = length(vP - vM); n = bumped(n, vP, size * (0.075 * grain + 0.018 * fine)); open = 0.42 + 0.58 * smoothstep(-0.75, 0.7, e.z + 0.35 * e.y);
+  gl_FragColor = vec4(lit(col, n, vP, 0.0, open) + uTone * (0.5 + 0.9 * grain), 1.0); return;`, { defines: { LUMPY: "0.2" } });
 
 /** Cord: twine, quick fuse and the delay fuse, wound from strands. `strand` is twists per metre. */
 export const cordMaterial = (u: FireworkUniforms, tone: string, strand: number, cut: boolean) => solid({ ...u, uTone: { value: new THREE.Color(tone) } } as FireworkUniforms, /* glsl */ `
@@ -202,7 +203,8 @@ export const fuseMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
   col = srgb(vec3(0.60, 0.62, 0.50)) * mix(0.5, 1.0, seam) * (0.8 + 0.35 * vn3(vP * 2300.0));
   float edge = y - uBurnt + 0.03 * (vn(vec2(a * 3.0, 5.0)) - 0.5);
   vec3 ash = srgb(vec3(0.15, 0.135, 0.13)) * (0.5 + 0.9 * vn3(vP * 1500.0)); col = mix(col, ash, smoothstep(0.03, -0.01, edge) * step(0.001, uBurnt));
-  n = bumped(n, vP, R * 0.008 * seam); gloss = 0.1;`);
+  n = bumped(n, vP, R * 0.008 * seam); gloss = 0.1;
+  float ember = smoothstep(0.05, 0.0, abs(edge)) * uAlight; gl_FragColor = vec4(lit(col, n, vP, gloss, open) + vec3(1.0, 0.34, 0.06) * 2.6 * ember * (0.7 + 0.6 * vn3(vP * 1900.0)), 1.0); return;`);
 
 /** Thin cloth round the lifting powder, gathered and tied; its sawn edge is lighter. */
 export const bagMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
@@ -220,11 +222,14 @@ export const cardMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
 /** Trodden grass and bare earth, blue under the night sky. */
 export const groundMaterial = (u: FireworkUniforms) => solid(u, /* glsl */ `
   vec2 g = vP.xz; float far = length(vP - uEye), bare = smoothstep(0.40, 0.64, fbm3(g * 0.55 + 3.0) + 0.24 * exp(-dot(g, g) * 0.7));
-  float tuft = far < 60.0 ? fbm(g * 9.0) : 0.5, blade = far < 25.0 ? vn(g * vec2(170.0, 60.0)) * vn(g * vec2(50.0, 150.0) + 7.0) * 2.0 : 0.5;
+  float tuft = far < 60.0 ? fbm(g * 9.0) : 0.5, blade = 0.5;
+  // Blades lie every way: two directions that wander, never a weave.
+  if (far < 25.0) { float w = fbm3(g * 2.3) * 5.0; mat2 r1 = mat2(cos(w), sin(w), -sin(w), cos(w)), r2 = mat2(cos(w + 1.1), sin(w + 1.1), -sin(w + 1.1), cos(w + 1.1)); blade = max(vn(r1 * g * vec2(150.0, 34.0)), vn(r2 * g * vec2(38.0, 170.0) + 7.0)) * 0.9; }
+  float grit = far < 12.0 ? fbm(g * 70.0 + 3.0) : 0.5;
   vec3 grass = mix(srgb(vec3(0.15, 0.18, 0.10)), srgb(vec3(0.34, 0.38, 0.23)), tuft) * (0.55 + 0.8 * blade);
-  vec3 earth = srgb(vec3(0.36, 0.28, 0.20)) * (0.6 + 0.65 * fbm(g * 16.0));
+  vec3 earth = srgb(vec3(0.36, 0.29, 0.22)) * (0.45 + 0.5 * fbm(g * 16.0) + 0.5 * grit);
   col = mix(grass, earth, bare * 0.85) * (0.75 + 0.5 * fbm3(g * 0.05));
-  if (far < 40.0) n = bumped(n, vP, 0.02 * tuft + 0.004 * blade);
+  if (far < 40.0) n = bumped(n, vP, mix(0.02 * tuft + 0.004 * blade, 0.012 * tuft + 0.006 * grit, bare));
   // Shade where the rack stands.
   float w = uGap * 2.65; vec2 e = max(abs(g) - vec2(w, uSize.z * 1.7), 0.0); open = mix(0.3, 1.0, smoothstep(0.0, 0.22, length(e)));
   vec3 lt = lit(col, n, vP, 0.0, open);
@@ -259,7 +264,7 @@ export const nightMaterial = (u: FireworkUniforms) => new THREE.ShaderMaterial({
       vec2 s = vec2(atan(r.x, -r.z) * 95.0, r.y * 105.0); vec2 g = floor(s); float id = h1(g + 5.0); vec2 o = fract(s) - 0.2 - 0.6 * h2(g);
       col += vec3(0.75, 0.84, 1.0) * step(0.94, id) * smoothstep(0.11, 0.02, length(o)) * (0.25 + 0.6 * h1(g + 9.0)) * smoothstep(0.03, 0.25, r.y) * (1.0 - body);
       col = mix(col, srgb(vec3(0.17, 0.20, 0.29)) * (0.7 + 0.6 * a), body * 0.55);
-      for (int i = 0; i < ${FLASHES}; i++) { vec3 d = uFlashAt[i].xyz - uEye; float l = length(d); if (uFlashAt[i].w < 20.0) continue; float k = max(dot(r, d / l), 0.0); col += uFlash[i] * (0.012 + 0.028 * body) * pow(k, 22.0); }
+      for (int i = 0; i < ${FLASHES}; i++) { vec3 d = uFlashAt[i].xyz - uEye; float l = length(d); if (uFlashAt[i].w < 20.0) continue; float k = max(dot(r, d / l), 0.0); col += uFlash[i] * (0.006 + 0.024 * body) * pow(k, 22.0); }
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
@@ -281,7 +286,7 @@ export const cityMaterial = (u: FireworkUniforms, layer: number) => new THREE.Sh
       float a = max(smoothstep(top + px, top - px, vP.y), smoothstep(tree + px, tree - px, vP.y)); if (a < 0.02) discard;
       vec3 haze = nightAt(vec3(0.0, 0.03, -1.0)); vec3 col = mix(srgb(vec3(0.055, 0.065, 0.10)), haze, 0.18 + 0.2 * uLayer);
       if (vP.y < top && vP.y > tree) {
-        vec2 cell = vec2(left / 2.7, vP.y / 3.3), g = floor(cell), f = fract(cell); float on = step(0.80 - 0.26 * h1(vec2(id, 2.0)), h1(g + id * 13.0)) * step(0.12, h1(vec2(g.y, id))); float soft = clamp(fwidth(vP.x) / 1.6, 0.0, 1.0);
+        vec2 cell = vec2(left / (2.1 + 2.6 * h1(vec2(id, 5.0))), vP.y / (2.9 + 1.5 * h1(vec2(id, 6.0)))), g = floor(cell), f = fract(cell); float on = step(0.80 - 0.26 * h1(vec2(id, 2.0)), h1(g + id * 13.0)) * step(0.12, h1(vec2(g.y, id))) * step(0.16, h1(vec2(floor(g.x / 3.0), id + 40.0))); float soft = clamp(fwidth(vP.x) / 1.6, 0.0, 1.0);
         float pane = smoothstep(0.16, 0.26, f.x) * smoothstep(0.88, 0.78, f.x) * smoothstep(0.22, 0.32, f.y) * smoothstep(0.84, 0.74, f.y); pane = mix(pane, 0.30, soft); on = mix(on, 0.26, smoothstep(0.7, 1.0, soft));
         vec3 lamp = mix(vec3(1.0, 0.62, 0.28), vec3(0.72, 0.85, 1.0), step(0.8, h1(g * 1.7 + id))); col += lamp * on * pane * (0.10 + 0.5 * pow(h1(g + 3.3 + id), 2.0)) * (1.0 - 0.22 * uLayer) * (1.0 - smoothstep(0.1, 0.8, uBlur));
       }
@@ -344,7 +349,7 @@ export const smokeMaterial = (u: FireworkUniforms) => new THREE.ShaderMaterial({
     void main(){
       vec4 t = texture2D(uArt, vec2((clamp(vUv.x, 0.004, 0.996) + vLook.w) / 4.0, vUv.y)); float a = t.a * vLook.y; if (a < 0.008) discard;
       vec2 s = t.xy * 2.0 - 1.0; s = mat2(cos(vLook.x), sin(vLook.x), -sin(vLook.x), cos(vLook.x)) * s; vec3 n = normalize(vFace * vec3(s * 0.75, 0.75));
-      vec3 col = srgb(vec3(0.72, 0.72, 0.74)) * mix(0.55, 1.0, smoothstep(0.3, 0.85, t.z)); gl_FragColor = vec4(lit(col, n, vP, 0.0, 0.8), a * mix(0.6, 1.0, a));
+      vec3 col = srgb(vec3(0.52, 0.52, 0.55)) * mix(0.55, 1.0, smoothstep(0.3, 0.85, t.z)); gl_FragColor = vec4(lit(col, n, vP, 0.0, 0.8), a * mix(0.6, 1.0, a));
     }`,
 });
 
@@ -353,4 +358,20 @@ export const glowMaterial = () => new THREE.ShaderMaterial({
   uniforms: { uGlow: { value: new THREE.Vector3() }, uT: { value: 0 }, uSpread: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: "varying vec2 vQ; void main(){ vQ = position.xy * 2.0; vec4 e = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); e.xy += position.xy * length(modelViewMatrix[0].xyz); gl_Position = projectionMatrix * e; }",
   fragmentShader: "uniform vec3 uGlow; uniform float uSpread; varying vec2 vQ; void main(){ float d = length(vQ); if (d > 1.0) discard; float k = 1.0 - d; gl_FragColor = vec4(uGlow * (pow(k, 9.0) * 1.8 + pow(k, 3.0) * 0.28 * uSpread), 1.0); }",
+});
+
+/** Many small soft lights drawn at once: sparks, licks of flame, a burning star. Never smaller on screen than a dot. */
+export const emberMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { uPixel: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `attribute vec4 aAt; attribute vec3 aTone; uniform float uPixel; varying vec2 vQ; varying vec3 vTone;
+    void main(){ vQ = position.xy * 2.0; vec4 e = modelViewMatrix * vec4(aAt.xyz, 1.0), c = projectionMatrix * e; float unit = length(modelViewMatrix[0].xyz);
+      float wide = aAt.w * unit, least = uPixel * 3.0 * c.w / projectionMatrix[1][1]; vTone = aTone * clamp(wide / least, 0.55, 1.0); e.xy += position.xy * max(wide, least); gl_Position = projectionMatrix * e; }`,
+  fragmentShader: "varying vec2 vQ; varying vec3 vTone; void main(){ float d = length(vQ); if (d > 1.0) discard; float k = 1.0 - d * d; gl_FragColor = vec4(vTone * k * k * k, 1.0); }",
+});
+
+/** The pressure wave of a burst: a ball seen only as a faint, soft band inside its rim, spreading at the speed of sound. */
+export const waveMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { uStrong: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: "varying vec3 vN, vV; void main(){ vec4 e = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-e.xyz); gl_Position = projectionMatrix * e; }",
+  fragmentShader: "uniform float uStrong; varying vec3 vN, vV; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); float r = (sqrt(max(0.0, 1.0 - f * f)) - 0.68) / 0.14; float rim = exp(-r * r); gl_FragColor = vec4(vec3(0.62, 0.72, 0.95) * rim * uStrong, 1.0); }",
 });

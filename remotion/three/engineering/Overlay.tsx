@@ -12,7 +12,7 @@ export type Zones = { top: number; bottom: number; left: number; right: number }
 export type Pixel = [number, number];
 
 /** A box of text tied to a point on the machine. `rest` places the box; `anchor` is where the part is now. */
-export type Tag = { id: string; text: string; rest: Pixel; anchor: Pixel; from: number; to: number };
+export type Tag = { id: string; text: string; rest: Pixel; anchor: Pixel; from: number; to: number; keep?: Box | undefined };
 export type Stroke = { id: string; points: Pixel[]; color: string; width: number; head?: boolean; ticks?: boolean };
 
 export type Legend = { stops: readonly string[]; low: string; high: string };
@@ -57,7 +57,7 @@ export const Overlay: React.FC<{
   const watermark: Box = { x: width * 0.66, y: 0, w: width * 0.34, h: zones.top + height * (portrait ? 0.045 : 0.09) };
   const area: Box = { x: zones.left, y: zones.top, w: width - zones.left - zones.right, h: zones.bottom - zones.top };
   const boxes = layoutLabels(
-    tags.map(t => ({ anchor: t.rest, w: textWidth(t.text), h: row, from: t.from, to: t.to })),
+    tags.map(t => ({ anchor: t.rest, w: textWidth(t.text), h: row, from: t.from, to: t.to, keep: t.keep })),
     area,
     [...keyBoxes, ...(legendBox ? [legendBox] : []), watermark, ...avoid],
     machine,

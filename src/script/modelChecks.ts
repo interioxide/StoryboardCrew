@@ -9,7 +9,7 @@ import { styleMismatch } from "../../remotion/lib/model/volcano.js";
 import { olderOnTop } from "../../remotion/lib/model/terrain.js";
 import { PIER_SHOTS, PIER_SPOTS, pierErrors, pierFigures } from "../../remotion/lib/model/pierSection.js";
 import { CUT_PLACES, volcanoErrors, volcanoFigures } from "../../remotion/lib/model/volcanoSection.js";
-import { fireworksErrors, fireworksFigures, FLAT, INSIDE } from "../../remotion/lib/model/fireworksSite.js";
+import { fireworksErrors, fireworksFigures, FIREWORK_SPOTS, FLAT, INSIDE } from "../../remotion/lib/model/fireworksSite.js";
 import { SECTION_SPOTS } from "../../remotion/lib/model/damSection.js";
 import { gravityCheck } from "../../remotion/lib/model/dam.js";
 import { hasStructure, structureAt } from "../../remotion/lib/model/structure.js";
@@ -380,12 +380,19 @@ export function modelErrors(scenes: Scene[], read: ModelFileRead, sheet: SheetFi
         if (s.look === "pattern" && !FLAT.includes(m.fireworks.pattern)) out.push(`${at}: only a ring or heart shell has a pattern laid out inside; set pattern to "ring" or "heart"`);
       }
       if (has("bleach") && !m.fireworks.colours.includes("blue")) out.push(`${at}: "bleach" fades a blue star; add "blue" to colours`);
+      if (has("bleach") && !has("glow")) out.push(`${at}: "bleach" fades a burning star; add { "item": "glow" } to show`);
+      for (const l of m.labels) {
+        const star = /^star-(\d)$/.exec(l.spot ?? "")?.[1];
+        if (star && Number(star) > m.fireworks.colours.length) out.push(`${at}: label spot "${l.spot}" needs ${star} colours; there are ${m.fireworks.colours.length}`);
+        const inside = !l.spot && f && [f.lift, f.fuse, f.charge, f.stars].includes(l.part);
+        if (inside && !has("open")) out.push(`${at}: "${l.part}" is inside the shell or mortar; add { "item": "open" } to show`);
+      }
       if (m.fireworks.shots[0]!.join) out.push(`${at}: the first shot has none before it to join`);
     }
     for (const l of m.labels) {
       if (!l.spot) continue;
-      const spots: readonly string[] = m.works ? PIER_SPOTS : SECTION_SPOTS;
-      if (!m.section && !m.works) out.push(`${at}: label spot "${l.spot}" needs a dam \`section\` view or a pier \`works\` view`);
+      const spots: readonly string[] = m.works ? PIER_SPOTS : m.fireworks ? FIREWORK_SPOTS : SECTION_SPOTS;
+      if (!m.section && !m.works && !m.fireworks) out.push(`${at}: label spot "${l.spot}" needs a dam \`section\` view, a pier \`works\` view or a \`fireworks\` view`);
       else if (!spots.includes(l.spot)) out.push(`${at}: there is no spot "${l.spot}" in this view (there are: ${spots.join(", ")})`);
     }
     if (m.quake && !model.terrain?.fault) out.push(`${at}: model "${m.name}" has no fault to break`);

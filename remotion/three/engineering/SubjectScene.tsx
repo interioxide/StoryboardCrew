@@ -523,7 +523,11 @@ export function SubjectScene<Pose>({
         darkStage={workshop}
         zones={zones ?? { top: height * 0.08, bottom: height * 0.6, left: 40, right: width * 0.1 }}
         {...overlayContent({
-          spec, annotations: subject.annotations(pose), bounds, gridLabel: subject.gridLabel, look, height, width,
+          spec, bounds,
+          // The camera's own clock, so that a line stays on a part that moves fast.
+          annotations: subject.annotations(subject.camera ? subject.poseAt(scenePct * durationSec, durationSec) : pose),
+          ...(subject.camera ? { seenAt: (t: number) => { const v = viewAt(t); return { view: { ...v, fov: ownAt(t)?.fov ?? lens }, annotations: subject.annotations(subject.poseAt(t * durationSec, durationSec)) }; } } : {}),
+          gridLabel: subject.gridLabel, look, height, width,
           view: { ...view, fov: lens },
           restView: { ...restView, fov: lens },
           toWorld: p => {

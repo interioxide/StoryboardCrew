@@ -77,9 +77,26 @@ export const GLOW: Record<StarColour, P3> = {
   gold: [1.0, 0.50, 0.12], silver: [0.86, 0.92, 1.0], orange: [1.0, 0.27, 0.03], purple: [0.55, 0.11, 0.95],
 };
 
-/** How brightly a burst lights what is near it, 0 to 1 at its height, `age` seconds in. */
-export function burstLight(pattern: BurstPattern, age: number): number {
+/** Opening flashes shown in any one second, at most: more can harm viewers with photosensitive epilepsy. */
+export const MOST_FLASHES = 3;
+
+/** Which of these moments (seconds) may flash. Ones within a frame of each other are seen as one. */
+export function mayFlash(starts: readonly number[]): boolean[] {
+  const shown: number[] = [];
+  const out = starts.map(() => false);
+  starts.map((t, n) => ({ t, n })).sort((a, b) => a.t - b.t || a.n - b.n).forEach(({ t, n }) => {
+    const last = shown.at(-1);
+    if (last !== undefined && t - last < 0.04) { out[n] = true; return; }
+    if (shown.filter(s => t - s < 1).length >= MOST_FLASHES) return;
+    shown.push(t);
+    out[n] = true;
+  });
+  return out;
+}
+
+/** How brightly a burst lights what is near it, 0 to 1 at its height, `age` seconds in. Without a flash it comes up gently. */
+export function burstLight(pattern: BurstPattern, age: number, flash = true): number {
   if (age < 0) return 0;
-  const { burns } = HABITS[pattern];
-  return Math.min(1, age / 0.05) * (0.75 * Math.exp(-age * 5) + 0.5 * Math.max(0, 1 - age / burns) ** 1.3);
+  const glow = 0.5 * Math.max(0, 1 - age / HABITS[pattern].burns) ** 1.3;
+  return flash ? Math.min(1, age / 0.05) * (0.75 * Math.exp(-age * 5) + glow) : Math.min(1, age / 0.5) * glow;
 }

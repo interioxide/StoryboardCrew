@@ -100,6 +100,8 @@ Electrical topics covered so far: electric motors and generators, transformers a
 
 Civil topics covered so far: suspension bridges and trusses, bridge piers and piles built in a river, timber and concrete block houses, tall buildings in earthquakes, gravity, arch and embankment dams (a gravity dam can be cut open to show its pipe, turbine, seepage and spillway), and tunnel boring machines. Forces, water pressure, sway and soil volume are calculated; anything not sourced is marked illustrative, and none of it assesses a real structure.
 
+Fireworks: an aerial shell at a realistic night launch site can be shown closed, cut open, launched and bursting in several patterns and colours, with its own cinematic camera and sounds. It never shows powder amounts, mixtures or how to build one.
+
 Geology topics covered so far: rock layers, faults and plate boundaries, earthquakes and their waves, volcanoes (a stratovolcano can be shown in a realistic landscape and cut open down to its magma, with its own cinematic camera), tsunamis (side view and computed arrival times on the map), rivers, waterfalls, caves and sinkholes. Blocks are side profiles carried straight back; rock figures come from the fact sheet, exaggerated drawing is labelled, and none of it forecasts an event.
 
 ## Requirements
