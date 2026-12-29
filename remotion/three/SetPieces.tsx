@@ -43,6 +43,8 @@ import type { SetPiecePartSpec, SetPieceSpec } from "../../src/script/scriptJson
 import { parsePath2D } from "../lib/shape2d";
 import { evaluateSetPiecePartAnimate } from "../lib/setPieceAnim";
 import { portalDoorAngleRad } from "../lib/portalDoors";
+import { isHouse } from "../lib/realisticHouse";
+import { RealisticHouse } from "./realistic/House";
 
 const INK = "#1D1D1F";
 
@@ -1177,6 +1179,7 @@ export const SetPieces: React.FC<{
   /** Height of the surface under each piece, for its contact shadow (from restSetPieces). */
   supports?: (number | null)[];
 }> = ({ setPieces, frame, durationFrames = 1, fps, actorPositions, night, supports }) => {
+  const { look } = useRenderStyle();
   const pct = durationFrames > 1 ? frame / (durationFrames - 1) : 0;
   const tSec = frame / Math.max(1, fps);
   return (
@@ -1259,6 +1262,11 @@ export const SetPieces: React.FC<{
               if (piece.object) {
                 // The stand-in part carries the resolved size and colour.
                 const stand = piece.parts[0]!;
+                if (look === "realistic" && isHouse(piece.object.name)) {
+                  const on = piece.object.lightsOn?.atPct;
+                  const lit = on !== undefined ? THREE.MathUtils.clamp((pct - on) * Math.max(1, durationFrames) / (0.25 * fps), 0, 1) : (piece.object.lit ?? night) ? 1 : 0;
+                  return <RealisticHouse style={piece.object.name} size={stand.size} color={stand.color} roofColor={piece.object.secondaryColor} seed={piece.object.seed ?? i} lit={lit} />;
+                }
                 return <LibraryObject3D name={piece.object.name} size={stand.size} color={stand.color} secondaryColor={piece.object.secondaryColor} seed={piece.object.seed ?? i} scale={piece.scale ?? 1} night={night} />;
               }
               const contexts = partContexts(piece.parts, piece.scale ?? 1, night);

@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "slug": "realistic-houses",
+  "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+  "format": "short-9x16",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
+  "scenes": [
+    {
+      "id": "nipa_hut",
+      "role": "hook",
+      "narration": "A house stands outside on a bright morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "forest",
+        "camera": "static",
+        "setPieces": [
+          {
+            "name": "house",
+            "pos": [
+              0,
+              0,
+              -3.2
+            ],
+            "rotY": -0.5,
+            "object": {
+              "name": "nipa-hut"
+            }
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "wooden_house",
+      "role": "body",
+      "narration": "A house stands outside on a bright morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "forest",
+        "camera": "static",
+        "setPieces": [
+          {
+            "name": "house",
+            "pos": [
+              0,
+              0,
+              -3.2
+            ],
+            "rotY": -0.5,
+            "object": {
+              "name": "wooden-house"
+            }
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "concrete_hou",
+      "role": "body",
+      "narration": "A house stands outside on a bright morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "forest",
+        "camera": "static",
+        "setPieces": [
+          {
+            "name": "house",
+            "pos": [
+              0,
+              0,
+              -3.2
+            ],
+            "rotY": -0.5,
+            "object": {
+              "name": "concrete-house"
+            }
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "bahay_na_bat",
+      "role": "body",
+      "narration": "A house stands outside on a bright morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "forest",
+        "camera": "static",
+        "setPieces": [
+          {
+            "name": "house",
+            "pos": [
+              0,
+              0,
+              -3.2
+            ],
+            "rotY": -0.5,
+            "object": {
+              "name": "bahay-na-bato"
+            }
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "mudbrick_hou",
+      "role": "body",
+      "narration": "A house stands outside on a bright morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "ground": {
+          "kind": "sand"
+        },
+        "backdrop": "none",
+        "camera": "static",
+        "setPieces": [
+          {
+            "name": "house",
+            "pos": [
+              0,
+              0,
+              -3.2
+            ],
+            "rotY": -0.5,
+            "object": {
+              "name": "mudbrick-house"
+            }
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "stone_house",
+      "role": "body",
+      "narration": "A house stands outside on a bright morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "forest",
+        "camera": "static",
+        "setPieces": [
+          {
+            "name": "house",
+            "pos": [
+              0,
+              0,
+              -3.2
+            ],
+            "rotY": -0.5,
+            "object": {
+              "name": "stone-house"
+            }
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    },
+    {
+      "id": "night",
+      "role": "body",
+      "narration": "A house stands outside on a bright morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "scene3d": {
+        "lighting": "night",
+        "ground": {
+          "kind": "grass"
+        },
+        "backdrop": "forest",
+        "camera": "static",
+        "setPieces": [
+          {
+            "name": "a",
+            "pos": [
+              2.2,
+              0,
+              -3
+            ],
+            "rotY": -0.4,
+            "object": {
+              "name": "wooden-house"
+            }
+          },
+          {
+            "name": "b",
+            "pos": [
+              -3.4,
+              0,
+              -4.5
+            ],
+            "rotY": 0.35,
+            "object": {
+              "name": "nipa-hut",
+              "seed": 3
+            }
+          },
+          {
+            "name": "c",
+            "pos": [
+              0,
+              0,
+              -9
+            ],
+            "object": {
+              "name": "bahay-na-bato"
+            }
+          }
+        ]
+      },
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ]
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}

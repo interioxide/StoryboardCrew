@@ -1,9 +1,18 @@
-import type { Scene3dSpec } from "../script/scriptJson.js";
+import type { Scene3dSpec, VideoLook } from "../script/scriptJson.js";
 
 type TimedWordLike = { word?: string; text?: string; startMs: number };
 
 const OBJECT_CAMERAS = new Set<Scene3dSpec["camera"]>(["prop-ecu", "object-dive", "macro-prop-orbit"]);
 
+/**
+ * A close-up made for objects would fill the picture with one wall of a building, so in the realistic look a spoken
+ * building stays in the wider shot.
+ */
+const BUILDING_PROPS = new Set(["house", "building", "tower"]);
+const isBuildingSized = (sp: NonNullable<Scene3dSpec["setPieces"]>[number]): boolean => {
+  const span = (axis: 0 | 1) => (sp.scale ?? 1) * (Math.max(...sp.parts.map(p => p.pos[axis] + (p.size[axis] ?? 0) / 2)) - Math.min(...sp.parts.map(p => p.pos[axis] - (p.size[axis] ?? 0) / 2)));
+  return span(0) >= 2.2 && span(1) >= 2;
+};
 const GENERIC_PROP_TYPES = new Set(["tree", "bush", "rock", "mountain", "fence", "crate", "barrel", "cloud"]);
 const GENERIC_DRESSING_KINDS = new Set(["rug", "plant", "chair", "bench", "curtain", "pillar"]);
 const GENERIC_SETPIECE_TOKENS = new Set([
@@ -101,6 +110,7 @@ export function findDescribedObjectFocus(
   scene3d: Scene3dSpec,
   narration: string,
   words?: TimedWordLike[],
+  look?: VideoLook,
 ): FocusMatch | null {
   const rawTokens =
     words && words.length > 0
@@ -119,7 +129,9 @@ export function findDescribedObjectFocus(
 
   const candidates: Candidate[] = [];
 
+  const buildingsStay = look === "realistic";
   for (const sp of scene3d.setPieces ?? []) {
+    if (buildingsStay && isBuildingSized(sp)) continue;
     const aliases = expandAliases(sp.name);
     if (aliases.size > 0) {
       candidates.push({ aliases, priority: 0, isLargeVessel: false, focusSetPiece: sp.name });
@@ -128,7 +140,7 @@ export function findDescribedObjectFocus(
 
   for (let idx = 0; idx < (scene3d.props ?? []).length; idx++) {
     const p = scene3d.props![idx]!;
-    if (GENERIC_PROP_TYPES.has(p.type)) continue;
+    if (GENERIC_PROP_TYPES.has(p.type) || (buildingsStay && BUILDING_PROPS.has(p.type))) continue;
     const stem = p.type === "model" && p.model ? p.model : p.type;
     const aliases = expandAliases(stem);
     if (aliases.size > 0) {
@@ -188,6 +200,7 @@ export function injectAutoObjectZoom(
   narration: string,
   role: string,
   words?: TimedWordLike[],
+  look?: VideoLook,
 ): Scene3dSpec {
   if (scene3d.autoObjectZoom === false) return scene3d;
   if (role === "outro") return scene3d;
@@ -200,7 +213,7 @@ export function injectAutoObjectZoom(
   );
   if (hasMidSceneCut) return scene3d;
 
-  const match = findDescribedObjectFocus(scene3d, narration, words);
+  const match = findDescribedObjectFocus(scene3d, narration, words, look);
   if (!match) return scene3d;
 
   const openingShot =

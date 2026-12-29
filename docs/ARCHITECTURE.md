@@ -123,6 +123,8 @@ The stage is shared and the thing on it is a *subject*. `SubjectScene.tsx` does 
 
 ### The realistic look
 
+- **Houses:** `remotion/lib/realisticHouse.ts` builds the shapes (one function for each style in `DRAW`), `remotion/three/realistic/House.tsx` draws their surfaces. To add a style, add it there and to `SET_PIECE_OBJECTS`, `HOUSE_STYLES` and `RECIPES`, then to the lists in `docs/SCRIPT_SYNTAX.md` and the scene and art director roles. `tests/fixtures/realistic-houses` shows them all.
+
 `look` on a video (`script.json` → `RenderPlan.look` → `RenderStyleContext`) switches the drawing, never the script's words.
 
 | What | Where |

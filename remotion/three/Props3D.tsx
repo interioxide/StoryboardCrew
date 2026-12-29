@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { continueRender, delayRender, staticFile } from "remotion";
 import type { Prop3dSpec, Scene3dSpec } from "../../src/script/scriptJson.js";
+import { RealisticHouse } from "./realistic/House";
 import { InkBox } from "./Environments";
 import { ContactShadow } from "./ContactShadow";
 import { Inked } from "./Inked";
@@ -391,7 +392,10 @@ const SingleProp: React.FC<{
         )}
 
         {/* Sculpted residential house with stone foundation, textured stucco walls, tiled gabled roof, porch columns, shuttered reflective windows, flower boxes & brick chimney */}
-        {prop.type === "house" && houseRoofGeo && (
+        {prop.type === "house" && realistic && (
+          <RealisticHouse style="wooden-house" size={[3.4, 3.4, 3.2]} color={c ?? "#D9D5C8"} seed={5} lit={0.55} />
+        )}
+        {prop.type === "house" && !realistic && houseRoofGeo && (
           <group>
             {/* Stone foundation plinth & front porch deck + steps */}
             <InkBox size={[2.8, 0.26, 2.3]} position={[0, 0.13, 0]} color="#64748B" kind="stone" />

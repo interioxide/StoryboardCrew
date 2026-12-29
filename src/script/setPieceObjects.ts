@@ -6,6 +6,11 @@ export const SET_PIECE_OBJECTS = {
   sack: { group: "goods", size: [0.72, 0.9, 0.62], color: "#B79A6B" },
   crate: { group: "goods", size: [0.82, 0.78, 0.82], color: "#A9784A" },
   "stone-house": { group: "buildings", size: [3.2, 2.9, 2.2], color: "#B7AC9B" },
+  "nipa-hut": { group: "buildings", size: [3.8, 4.2, 3.4], color: "#C2A572" },
+  "wooden-house": { group: "buildings", size: [5, 4.4, 4.4], color: "#C9CBBE" },
+  "concrete-house": { group: "buildings", size: [4.8, 3.5, 3.9], color: "#C9BFA6" },
+  "bahay-na-bato": { group: "buildings", size: [5.4, 5.6, 4.4], color: "#B9AB92" },
+  "mudbrick-house": { group: "buildings", size: [3.8, 2.8, 3.4], color: "#C29D70" },
   "market-stall": { group: "buildings", size: [2.3, 2.3, 1.3], color: "#B8433A" },
   lantern: { group: "tools", size: [0.4, 0.66, 0.4], color: "#3A332C" },
   bed: { group: "household", size: [2, 0.95, 1.1], color: "#7A5034" },
@@ -34,6 +39,9 @@ export const SET_PIECE_OBJECTS = {
   "candle-stand": { group: "tools", size: [0.55, 0.8, 0.3], color: "#B8923E" },
   scroll: { group: "tools", size: [0.62, 0.11, 0.42], color: "#E9DBB4" },
 } as const satisfies Record<string, { group: "household" | "buildings" | "goods" | "tools"; size: readonly [number, number, number]; color: string }>;
+
+/** Library houses the realistic look builds in full (remotion/lib/realisticHouse.ts). */
+export const HOUSE_STYLES = ["nipa-hut", "wooden-house", "concrete-house", "bahay-na-bato", "mudbrick-house", "stone-house"] as const satisfies readonly (keyof typeof SET_PIECE_OBJECTS)[];
 
 export type SetPieceObjectName = keyof typeof SET_PIECE_OBJECTS;
 export const SET_PIECE_OBJECT_NAMES = Object.keys(SET_PIECE_OBJECTS) as [SetPieceObjectName, ...SetPieceObjectName[]];

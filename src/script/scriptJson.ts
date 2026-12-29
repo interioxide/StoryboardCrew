@@ -879,6 +879,10 @@ const SetPieceShape = z.object({
     color: hexColor.optional(),
     secondaryColor: hexColor.optional(),
     seed: z.number().int().min(0).max(9999).optional(),
+    /** A house's windows: true lamplit, false dark. Left out, they are lit at night. */
+    lit: z.boolean().optional(),
+    /** The moment the house's windows light up; dark before it. */
+    lightsOn: z.object({ atPct: z.number().min(0).max(1).optional(), atWord: z.number().int().min(0).optional() }).optional(),
   }).optional(),
 });
 

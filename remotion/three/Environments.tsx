@@ -31,6 +31,7 @@ import { isZInWater, WATER_LAYOUT_METRICS } from "../lib/worldPlacement";
 const SHORELINE_TREE_MARGIN = 0.5;
 import { aerialCommunityLayout, isInsideRoadCorridor, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
+import { RealisticHouse } from "./realistic/House";
 import { getAoWallPlaneGeometry } from "../lib/geo/vertexAo";
 import { buildRoomTrimSpecs } from "../lib/geo/trim";
 import { useRenderStyle } from "./RenderStyleContext";
@@ -1223,9 +1224,19 @@ const DetailedHouse3D: React.FC<{
 }> = ({ b, isNight }) => {
   const roofH = Math.max(0.85, b.w * 0.38);
   const cast = !b.isOuterRing;
+  const realistic = useRenderStyle().look === "realistic";
   const roofGeo = useMemo(() => getPitchedGableRoofGeo(b.w + 0.44, roofH, b.d + 0.42), [b.w, roofH, b.d]);
   const wallTex = useMemo(() => getBuildingWallTexture("stucco", b.wallColor), [b.wallColor]);
   const roofTex = useMemo(() => getRoofTexture("tile", b.roofColor), [b.roofColor]);
+  if (realistic) {
+    const kind = Math.abs(Math.round(b.x * 7 + b.z * 3)) % 3;
+    const style = kind === 0 ? "wooden-house" : "concrete-house";
+    return (
+      <group position={[b.x, 0, b.z]} rotation={[0, b.rotY, 0]}>
+        <RealisticHouse style={style} size={[b.w + 0.7, b.h + roofH + 0.3, b.d + 0.7]} color={b.wallColor} {...(kind === 1 ? { roofColor: b.roofColor } : {})} seed={kind + (b.isOuterRing ? 0 : 3)} far={b.isOuterRing} lit={isNight ? 1 : 0} cast={cast} />
+      </group>
+    );
+  }
   return (
     <group position={[b.x, 0, b.z]} rotation={[0, b.rotY, 0]}>
       {/* Stone foundation plinth */}
@@ -1325,6 +1336,7 @@ const AerialCommunity3D: React.FC<{
   if (waterLayout === "full") return null;
   const isNight = lighting === "night" || lighting === "noir";
   const winCol = isNight ? "#FDE68A" : "#334155";
+  const realistic = useRenderStyle().look === "realistic";
   const { isPreColonial, isColonial, isWilderness, isProvincial } = communityKind({ era, backdrop, groundKind, flora });
   const hasFrontWater = waterLayout === "river-bank" || waterLayout === "ocean-front";
 
@@ -1437,6 +1449,11 @@ const AerialCommunity3D: React.FC<{
         {huts.map(([hx, hz, rotY, sc], i) => {
           const wallC = i % 2 === 0 ? "#C49E68" : "#B58E58";
           const roofC = i % 3 === 0 ? "#7C582B" : i % 3 === 1 ? "#8A663B" : "#6B4A22";
+          if (realistic) return (
+            <group key={i} position={[hx, 0, hz]} rotation={[0, rotY, 0]} scale={sc}>
+              <RealisticHouse style="nipa-hut" size={[3.4, 4, 3]} color={wallC} seed={i % 3} lit={isNight ? 0.7 : 0} cast={false} />
+            </group>
+          );
           return (
             <group key={i} position={[hx, 0, hz]} rotation={[0, rotY, 0]} scale={[sc, sc, sc]}>
               {[-0.85, 0.85].map((sx, si) => (
@@ -1497,6 +1514,11 @@ const AerialCommunity3D: React.FC<{
         {/* Flanking colonial bahay na bato / stucco town houses */}
         {blocks.map(([bx, bz, bw, bh, stoneC, woodC], i) => {
           const roofC = i % 2 === 0 ? "#A44A36" : "#8F3D2B";
+          if (realistic) return (
+            <group key={i} position={[bx, 0, bz]}>
+              <RealisticHouse style="bahay-na-bato" size={[bw + 0.8, bh + 1.35, 3.3]} color={stoneC} seed={i % 2} lit={isNight ? 0.8 : 0} cast={false} />
+            </group>
+          );
           return (
             <group key={i} position={[bx, 0, bz]}>
               <InkBox size={[bw, bh * 0.48, 2.4]} position={[0, bh * 0.24, 0]} color={stoneC} map={getBuildingWallTexture("stucco", stoneC)} kind="stone" castShadow={false} />
@@ -1711,6 +1733,8 @@ export const Environment3D: React.FC<{
   const cover = realistic ? COVER_OF[groundKind] : undefined;
   /** Rain, snow and mist hide what is far off. */
   const murk = weather === "mist" ? 0.22 : weather === "snow" ? 0.35 : weather === "rain" ? 0.5 : 1;
+  /** When people have their lamps on. */
+  const dusk = lighting === "night" || lighting === "noir" || lighting === "sunset";
   const landColor = cover && groundColor === GROUND_DEFAULT_COLOR[rawGroundKind] ? NATURAL_GROUND[cover] : groundColor;
   const hasRoad = Boolean(groundSpec?.road);
   /** The roads a wide shot adds, so no grass grows through them. */
@@ -2340,6 +2364,11 @@ export const Environment3D: React.FC<{
             [-6.4, -3.2, 0.0, 3.2, 6.2].map((x, i) => {
               const stiltH = 0.85 + (i % 2) * 0.2;
               const bodyH = 1.65 + (i % 3) * 0.25;
+              if (realistic) return (
+                <group key={i} position={[x, 0, -(i % 2) * 1.1]}>
+                  <RealisticHouse style="nipa-hut" size={[3, stiltH + bodyH + 1.5, 2.7]} color={["#C6A97A", "#B89868", "#C2A170"][i % 3]!} seed={i} lit={dusk ? 1 : 0} />
+                </group>
+              );
               const wallC = ["#C6A97A", "#B89868", "#C2A170", "#B59464", "#CAAE80"][i]!;
               const thatchC = i % 2 === 0 ? "#7C582B" : "#6B4A22";
               const wallTex = getBuildingWallTexture("bamboo", wallC);
@@ -2368,6 +2397,11 @@ export const Environment3D: React.FC<{
             [-6.6, -3.4, -0.2, 3.0, 6.0].map((x, i) => {
               const h = 2.4 + (i % 3) * 0.65;
               const c = ["#D4B48C", "#C7A277", "#BA9368", "#D9BC96", "#C29C72"][i]!;
+              if (realistic) return (
+                <group key={i} position={[x, 0, -(i % 2) * 1.2]}>
+                  <RealisticHouse style="mudbrick-house" size={[2.9, h + 0.24, 2.4]} color={c} seed={i} lit={dusk ? 1 : 0} />
+                </group>
+              );
               const wallTex = getBuildingWallTexture("adobe", c);
               return (
                 <group key={i} position={[x, 0, -(i % 2) * 1.2]}>
@@ -2391,6 +2425,11 @@ export const Environment3D: React.FC<{
               const h = 2.6 + (i % 3) * 0.65;
               const c = ["#BFA98B", "#B39B7D", "#A68E72", "#C4B094", "#AE9678"][i]!;
               const roofC = isPreModern ? "#8C3B24" : "#9A3412";
+              if (realistic) return (
+                <group key={i} position={[x, 0, -(i % 2) * 1.2]}>
+                  <RealisticHouse style="stone-house" size={[3, h + 1.2, 2.6]} color={c} seed={i} lit={dusk ? 1 : 0} />
+                </group>
+              );
               const wallTex = getBuildingWallTexture("stucco", c);
               const roofTex = getRoofTexture("tile", roofC);
               const gableGeo = getPitchedGableRoofGeo(2.92, 1.2, 2.48);

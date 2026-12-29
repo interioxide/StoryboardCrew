@@ -380,7 +380,7 @@ export function buildPlan(
     const planned = s.scene3d && alignCashStackProps(
       resolveWordTimesDeep(
         resolveShotTimes(
-          injectAutoObjectZoom(s.scene3d, s.narration, s.role, words),
+          injectAutoObjectZoom(s.scene3d, s.narration, s.role, words, script.look),
           words,
           durationFrames,
           FORMAT.fps,

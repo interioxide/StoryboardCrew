@@ -1,4 +1,5 @@
 import { EngineeringSchema } from "../config/styleBibleTypes.js";
+import { HOUSE_STYLES } from "./setPieceObjects.js";
 import { engineeringErrors, engineeringWarnings, type SheetFile } from "./engineeringChecks.js";
 import { modelErrors, modelValues, modelWarnings, realisticViewWarnings, type ModelFileRead } from "./modelChecks.js";
 import { resolveSheet } from "./machineSheet.js";
@@ -1323,6 +1324,14 @@ export function isBattleScene(scene: ScriptJson["scenes"][number]): boolean {
   });
 }
 
+/** A house put together from plain parts looks like a toy beside the library's realistic ones. */
+export function boxHouseWarnings(scenes: ScriptJson["scenes"]): string[] {
+  const HOUSE = /(^|[^a-z])(house|hut|cottage|cabin|bahay|kubo|home|shed)([^a-z]|$)/i;
+  return scenes.flatMap(s => (s.scene3d?.setPieces ?? [])
+    .filter(p => !p.object && HOUSE.test(p.name) && p.parts.some(t => /roof/.test(t.shape)))
+    .map(p => `scene ${s.id}: "${p.name}" is a house built from parts; use a library house (${HOUSE_STYLES.join(", ")}) for the realistic look`));
+}
+
 export function sceneWarnings(
   j: unknown,
   ctx: {
@@ -1351,7 +1360,7 @@ export function sceneWarnings(
   const out: string[] = [];
   out.push(...engineeringWarnings(script.scenes, { wordsPerSecond: wps, readWps: ctx.readWps ?? 3.5 }));
   out.push(...modelWarnings(script.scenes, ctx.modelFile ?? {}, wps, ctx.machineSheet?.sheet ? modelValues(resolveSheet(ctx.machineSheet.sheet)) : {}));
-  if (script.look === "realistic") out.push(...realisticViewWarnings(script.scenes, ctx.modelFile ?? {}));
+  if (script.look === "realistic") out.push(...realisticViewWarnings(script.scenes, ctx.modelFile ?? {}), ...boxHouseWarnings(script.scenes));
   out.push(...movementWarnings(script), ...shotJoinWarnings(script.scenes));
   let shotCount = 0;
   /** Seconds the last scene's final shot ran, for a scene that plays on from it (continuesShot). */

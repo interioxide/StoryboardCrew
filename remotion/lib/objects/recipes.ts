@@ -222,7 +222,9 @@ const lantern: Recipe = ({ size: [w, h], color }) => {
 };
 
 export const RECIPES: Record<SetPieceObjectName, Recipe> = {
-  chair, table, "clay-jar": clayJar, sack, crate, "stone-house": stoneHouse, "market-stall": marketStall, lantern, ...MORE_RECIPES,
+  chair, table, "clay-jar": clayJar, sack, crate, "stone-house": stoneHouse,
+  // The realistic look draws each of these its own way (lib/realisticHouse.ts); the illustrated look shares one drawing.
+  "nipa-hut": stoneHouse, "wooden-house": stoneHouse, "concrete-house": stoneHouse, "bahay-na-bato": stoneHouse, "mudbrick-house": stoneHouse, "market-stall": marketStall, lantern, ...MORE_RECIPES,
 };
 
 export const buildObject = (name: SetPieceObjectName, o: ObjectOptions): ObjectPart[] => RECIPES[name](o);
