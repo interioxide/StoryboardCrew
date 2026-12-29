@@ -35,7 +35,9 @@ import { Starfruit3D } from "./Starfruit3D";
 import { GrainPatch3D, GrainStalk3D } from "./Grain3D";
 import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
 import { SmallObjects3D } from "./SmallObjects3D";
-import { footrestParts } from "../lib/rideFit";
+import { footrestParts, motorcycleFit } from "../lib/rideFit";
+import { MOTORCYCLE } from "../lib/realisticVehicles";
+import { RiddenMotorcycle } from "./realistic/Vehicles";
 import { isSmallObjectShape } from "../lib/smallObjects";
 import { getMembraneTexture, getTissueTexture } from "./bioMaterials";
 import { getBuildingWallTexture, getRoofTexture } from "./textures";
@@ -1165,6 +1167,8 @@ export interface AttachedActorTransform {
   z: number;
   jumpCrouch?: number;
   jumpPhase?: number;
+  /** -1 when the actor faces left. */
+  dir?: number;
 }
 
 export const SetPieces: React.FC<{
@@ -1269,6 +1273,8 @@ export const SetPieces: React.FC<{
                 }
                 return <LibraryObject3D name={piece.object.name} size={stand.size} color={stand.color} secondaryColor={piece.object.secondaryColor} seed={piece.object.seed ?? i} scale={piece.scale ?? 1} night={night} />;
               }
+              const bike = look === "realistic" && amount === 0 ? motorcycleFit(piece, MOTORCYCLE.peg, 2.1, attached?.dir) : undefined;
+              if (bike) return <group position={[bike.x, 0, 0]} rotation={[0, bike.dir < 0 ? Math.PI : 0, 0]} scale={bike.scale}><RiddenMotorcycle color={bike.color} gone={(bike.dir * (attached?.x ?? 0)) / (bike.scale * sc)} /></group>;
               const contexts = partContexts(piece.parts, piece.scale ?? 1, night);
               return piece.parts.map((part, pi) => (
                 amount > 0 ? (

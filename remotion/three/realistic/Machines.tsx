@@ -9,26 +9,26 @@ import { BuiltParts } from "./House";
 export const RealisticTank: React.FC<{ color?: string | undefined }> = ({ color = "#5A6140" }) => <BuiltParts built={buildTank(color)} lit={useRenderStyle().dark ? 0.7 : 0.12} />;
 export const RealisticSatellite: React.FC<{ color?: string | undefined }> = ({ color = "#D79A35" }) => <BuiltParts built={buildSatellite(color)} />;
 
-/** Hot gas leaving a nozzle at the origin towards -x: pale at the mouth, with standing shocks, thinning to orange. */
-const Plume: React.FC<{ wide: number; long: number; t: number; seed: number }> = ({ wide, long, t, seed }) => {
+/** Hot gas leaving a nozzle at the origin towards -x: pale at the mouth, with standing shocks, thinning to orange, or to blue when `cool`. */
+export const Plume: React.FC<{ wide: number; long: number; t: number; seed: number; cool?: boolean }> = ({ wide, long, t, seed, cool = false }) => {
   const material = useMemo(() => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.FrontSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { uT: { value: 0 } },
+    uniforms: { uT: { value: 0 }, uCool: { value: cool ? 1 : 0 } },
     vertexShader: "varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }",
     fragmentShader: `${NOISE}
-      varying vec2 vUv; varying vec3 vN, vV; uniform float uT;
+      varying vec2 vUv; varying vec3 vN, vV; uniform float uT, uCool;
       void main(){
         float k = vUv.y, face = abs(dot(normalize(vN), normalize(vV)));
         float lick = fbm(vec2(vUv.x * 9.0, k * 5.0 - uT * 7.0)), core = pow(face, 1.6);
         float shock = pow(0.5 + 0.5 * cos(k * 44.0), 4.0) * smoothstep(0.42, 0.04, k) * smoothstep(0.55, 0.95, face);
         float a = core * pow(1.0 - k, 1.35) * smoothstep(0.12, 0.62, lick + 0.55 * (1.0 - k)) + 0.35 * shock;
-        vec3 col = mix(vec3(1.5, 1.2, 0.85), vec3(1.25, 0.5, 0.14), smoothstep(0.03, 0.6, k + 0.35 * (1.0 - face))); col += shock * vec3(0.5, 0.45, 0.4);
-        a = clamp(a, 0.0, 1.0) * 0.85; if (a < 0.004) discard; gl_FragColor = vec4(col, 1.0);
+        vec3 col = mix(vec3(1.5, 1.2, 0.85), vec3(1.25, 0.5, 0.14), smoothstep(0.03, 0.6, k + 0.35 * (1.0 - face))); col = mix(col, mix(vec3(0.85, 1.0, 1.25), vec3(0.16, 0.4, 1.1), smoothstep(0.0, 0.45, k + 0.35 * (1.0 - face))), uCool); col += shock * vec3(0.5, 0.45, 0.4);
+        a = clamp(a, 0.0, 1.0) * mix(0.85, 0.5, uCool); if (a < 0.004) discard; gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor = vec4(gl_FragColor.rgb * a, a * 0.6);
       }`,
-  }), []);
+  }), [cool]);
   material.uniforms.uT!.value = t + seed * 3.7;
   const geometry = useMemo(() => {
     const n = 40;

@@ -356,25 +356,38 @@ const pod = (b: Builder, m: Mat, path: THREE.Vector3[], tall: (t: number) => num
     return (c ** square + d ** square) ** (-1 / square);
   }, { cols: 32 });
 
-export const buildMotorcycle = (color: string): House => buildParts(`motorcycle|${color}`, 34, b => {
+/** Wheel radius, and where the axles and footpegs are. */
+export const MOTORCYCLE = { r: 0.42, front: 0.84, back: -0.82, peg: [-0.08, 0.386] } as const;
+function motorcycleWheel(b: Builder, x: number, front: boolean): void {
+  const [w, disc] = front ? [0.058, 0.16] : [0.075, 0.12];
+  const R = MOTORCYCLE.r;
+  const alloy: Mat = ["steel", "#A9ADB0"];
+  const frame: Mat = ["enamel", "#1B1C1E"];
+  const to = new THREE.Matrix4().makeTranslation(x, R, 0).multiply(new THREE.Matrix4().makeRotationX(PI / 2));
+  turned(b, RUBBER, [[0.325, -w * 0.6], [0.35, -w * 0.95], [0.385, -w], [0.41, -w * 0.72], [0.42, -w * 0.3], [0.414, -w * 0.26], [0.414, -w * 0.16], [0.4205, -w * 0.12], [0.4205, w * 0.12], [0.414, w * 0.16], [0.414, w * 0.26], [0.42, w * 0.3], [0.41, w * 0.72], [0.385, w], [0.35, w * 0.95], [0.325, w * 0.6]], [0, 0, 0], 64, to);
+  turned(b, CHROME, [[0.3, -w * 0.5], [0.33, -w * 0.75], [0.335, -w * 0.6], [0.305, -w * 0.3], [0.305, w * 0.3], [0.335, w * 0.6], [0.33, w * 0.75], [0.3, w * 0.5], [0.292, 0], [0.3, -w * 0.5]], [0, 0, 0], 56, to);
+  turned(b, alloy, [[0, -0.075], [0.03, -0.075], [0.055, -0.06], [0.055, -0.048], [0.03, -0.04], [0.03, 0.04], [0.055, 0.048], [0.055, 0.06], [0.03, 0.075], [0, 0.075]], [0, 0, 0], 28, to);
+  for (let i = 0; i < 36; i++) {
+    const [a, k] = [(i / 36) * PI * 2, i % 2 ? 1 : -1];
+    const c = a + (i % 4 < 2 ? 0.55 : -0.55);
+    b.pole(CHROME, [x + Math.cos(c) * 0.052, R + Math.sin(c) * 0.052, k * 0.054], [x + Math.cos(a) * 0.3, R + Math.sin(a) * 0.3, k * 0.006], 0.0032);
+  }
+  turned(b, ["steel", "#7D8285"], [[disc, 0.07], [disc, 0.077], [disc * 0.68, 0.077], [disc * 0.68, 0.07]], [0, 0, 0], 40, to);
+  turned(b, frame, [[disc * 0.7, 0.069], [disc * 0.7, 0.073], [0.05, 0.073]], [0, 0, 0], 32, to);
+}
+/** A wheel on its own, turning about the origin. */
+export const buildMotorcycleWheel = (front: boolean): House => buildParts(`motorcycle-wheel|${front}`, 34, b => {
+  motorcycleWheel(b, 0, front);
+  for (const p of b.faces.values()) for (let i = 1; i < p.at.length; i += 3) p.at[i]! -= MOTORCYCLE.r;
+});
+/** Without its wheels it can be ridden, with `buildMotorcycleWheel` turning on each axle. */
+export const buildMotorcycle = (color: string, wheels = true): House => buildParts(`motorcycle|${color}|${wheels}`, 34, b => {
   const paint: Mat = ["carpaint", color];
   const alloy: Mat = ["steel", "#A9ADB0"];
   const frame: Mat = ["enamel", "#1B1C1E"];
   const p = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
-  const [R, BACK, FRONT] = [0.42, -0.82, 0.84];
-  for (const [x, w, disc] of [[FRONT, 0.058, 0.16], [BACK, 0.075, 0.12]] as const) {
-    const to = new THREE.Matrix4().makeTranslation(x, R, 0).multiply(new THREE.Matrix4().makeRotationX(PI / 2));
-    turned(b, RUBBER, [[0.325, -w * 0.6], [0.35, -w * 0.95], [0.385, -w], [0.41, -w * 0.72], [0.42, -w * 0.3], [0.414, -w * 0.26], [0.414, -w * 0.16], [0.4205, -w * 0.12], [0.4205, w * 0.12], [0.414, w * 0.16], [0.414, w * 0.26], [0.42, w * 0.3], [0.41, w * 0.72], [0.385, w], [0.35, w * 0.95], [0.325, w * 0.6]], [0, 0, 0], 64, to);
-    turned(b, CHROME, [[0.3, -w * 0.5], [0.33, -w * 0.75], [0.335, -w * 0.6], [0.305, -w * 0.3], [0.305, w * 0.3], [0.335, w * 0.6], [0.33, w * 0.75], [0.3, w * 0.5], [0.292, 0], [0.3, -w * 0.5]], [0, 0, 0], 56, to);
-    turned(b, alloy, [[0, -0.075], [0.03, -0.075], [0.055, -0.06], [0.055, -0.048], [0.03, -0.04], [0.03, 0.04], [0.055, 0.048], [0.055, 0.06], [0.03, 0.075], [0, 0.075]], [0, 0, 0], 28, to);
-    for (let i = 0; i < 36; i++) {
-      const [a, k] = [(i / 36) * PI * 2, i % 2 ? 1 : -1];
-      const c = a + (i % 4 < 2 ? 0.55 : -0.55);
-      b.pole(CHROME, [x + Math.cos(c) * 0.052, R + Math.sin(c) * 0.052, k * 0.054], [x + Math.cos(a) * 0.3, R + Math.sin(a) * 0.3, k * 0.006], 0.0032);
-    }
-    turned(b, ["steel", "#7D8285"], [[disc, 0.07], [disc, 0.077], [disc * 0.68, 0.077], [disc * 0.68, 0.07]], [0, 0, 0], 40, to);
-    turned(b, frame, [[disc * 0.7, 0.069], [disc * 0.7, 0.073], [0.05, 0.073]], [0, 0, 0], 32, to);
-  }
+  const { r: R, back: BACK, front: FRONT } = MOTORCYCLE;
+  if (wheels) { motorcycleWheel(b, FRONT, true); motorcycleWheel(b, BACK, false); }
   // Fork, yokes, brake and front mudguard.
   for (const k of [-1, 1]) {
     b.pole(CHROME, [0.5, 1.16, k * 0.1], [0.71, 0.7, k * 0.1], 0.021);
@@ -455,5 +468,5 @@ export const buildMotorcycle = (color: string): House => buildParts(`motorcycle|
   // Chain run on the left, side stand.
   for (const y of [0.05, -0.05]) tube(b, ["steel", "#4A4642"], [p(-0.13, 0.46 + y * 0.8, -0.13), p(BACK, R + y * 1.3, -0.1)], 0.009, { cols: 5 });
   turned(b, ["steel", "#5E6366"], [[0.07, -0.006], [0.074, 0], [0.07, 0.006], [0.04, 0.006]], [0, 0, 0], 32, facing([BACK, R, -0.1], [0, 0, 1]));
-  tube(b, frame, [p(-0.12, 0.36, -0.13), p(-0.2, 0.0, -0.27)], 0.012);
+  tube(b, frame, wheels ? [p(-0.12, 0.36, -0.13), p(-0.2, 0.0, -0.27)] : [p(-0.12, 0.33, -0.15), p(-0.5, 0.31, -0.17)], 0.012);
 });

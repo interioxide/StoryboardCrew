@@ -72,3 +72,25 @@ export function footrestParts(footrest: NonNullable<SetPieceSpec["footrest"]>, x
     ];
   });
 }
+
+/**
+ * Where the realistic motorcycle stands in for one built from parts: about as long as the parts, its wheels on the road and
+ * its pegs under the rider's feet, in the colour of the largest bright part.
+ * `facing` is below 0 for a rider looking left. Undefined for anything but a ridden motorcycle.
+ */
+export function motorcycleFit(piece: Pick<SetPieceSpec, "name" | "attachTo" | "footrest" | "parts">, peg: readonly [number, number], long: number, facing = 1): { x: number; dir: 1 | -1; scale: number; color: string | undefined } | undefined {
+  if (!piece.attachTo || !piece.footrest || piece.footrest.crank || !/motor|moto\b|scooter|habal/i.test(piece.name)) return undefined;
+  const span = piece.parts.reduce(([lo, hi], p) => [Math.min(lo, p.pos[0] - (p.size[0] ?? 1) / 2), Math.max(hi, p.pos[0] + (p.size[0] ?? 1) / 2)] as const, [Infinity, -Infinity] as readonly [number, number]);
+  // Close to the size that puts the saddle under a rider sitting at the usual height.
+  const scale = Math.min(1.2, Math.max(1.06, (span[1] - span[0]) / long));
+  let [best, color] = [0, undefined as string | undefined];
+  for (const p of piece.parts) {
+    const n = parseInt((p.color ?? "#808080").slice(1), 16);
+    const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    const bright = Math.max(...rgb) - Math.min(...rgb);
+    const area = (p.size[0] ?? 1) * (p.size[1] ?? p.size[0] ?? 1);
+    if (bright > 60 && area > best) [best, color] = [area, p.color];
+  }
+  const dir = facing < 0 ? -1 : 1;
+  return { x: piece.footrest.pos[0] - dir * peg[0] * scale, dir, scale, color };
+}

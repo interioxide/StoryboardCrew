@@ -1,0 +1,500 @@
+{
+  "version": 1,
+  "slug": "realistic-rest",
+  "topic": "Landscape 16:9 Three.js + GeoMap Smoke Fixture",
+  "format": "landscape-16x9",
+  "targetDurationSeconds": 60,
+  "presentation": "cinematic",
+  "voice": "am_fenrir",
+  "hook": {
+    "text": "Why did London's great fire spread so fast across the timber city?",
+    "measuredSeconds": 3.8
+  },
+  "narrationSeconds": 18,
+  "scenes": [
+    {
+      "role": "hook",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "a",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "dressing": [
+          {
+            "kind": "flowers",
+            "pos": [
+              -1.9,
+              0,
+              3
+            ],
+            "scale": 2.4
+          },
+          {
+            "kind": "pumpkin",
+            "pos": [
+              1.6,
+              0,
+              3
+            ],
+            "scale": 3
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "b",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "dressing": [
+          {
+            "kind": "fence",
+            "pos": [
+              -1.6,
+              0,
+              3
+            ],
+            "scale": 1.6
+          },
+          {
+            "kind": "trash-can",
+            "pos": [
+              2.6,
+              0,
+              3
+            ],
+            "scale": 2.2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "c",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "dressing": [
+          {
+            "kind": "sign",
+            "pos": [
+              -1.5,
+              0,
+              3
+            ],
+            "text": "FOR SALE",
+            "scale": 1.8
+          },
+          {
+            "kind": "streetlight",
+            "pos": [
+              2.5,
+              -4,
+              2
+            ],
+            "scale": 2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "d",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "dressing": [
+          {
+            "kind": "calendar",
+            "pos": [
+              -2.2,
+              2.0,
+              2.5
+            ],
+            "scale": 3,
+            "placement": "free",
+            "text": "DEC"
+          },
+          {
+            "kind": "wall-phone",
+            "pos": [
+              0.2,
+              2.0,
+              2.5
+            ],
+            "scale": 3,
+            "placement": "free"
+          },
+          {
+            "kind": "sticky-note",
+            "pos": [
+              1.9,
+              2.0,
+              2.5
+            ],
+            "scale": 3,
+            "placement": "free",
+            "text": "CALL MOM"
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "e",
+      "scene3d": {
+        "camera": "drone-orbit",
+        "lighting": "day",
+        "ground": {
+          "kind": "asphalt"
+        }
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "f",
+      "scene3d": {
+        "camera": "birds-eye",
+        "lighting": "golden",
+        "ground": {
+          "kind": "asphalt"
+        }
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "g",
+      "scene3d": {
+        "camera": "drone-orbit",
+        "lighting": "night",
+        "ground": {
+          "kind": "asphalt"
+        }
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "h",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "asphalt"
+        },
+        "props": [
+          {
+            "type": "tower",
+            "x": -2,
+            "z": 0
+          },
+          {
+            "type": "building",
+            "x": 1.8,
+            "z": 1
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "i",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "spaceship",
+            "x": 0,
+            "z": 6,
+            "y": 0.5,
+            "rotY": -0.9,
+            "scale": 2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "j",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "space-station",
+            "x": 0,
+            "z": 5,
+            "y": 0.2,
+            "scale": 2
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "r",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "ride_moto",
+          "prop": "none",
+          "x": -1,
+          "y": 0.3,
+          "z": -2,
+          "facing": "right",
+          "choreography": [
+            {
+              "atPct": 0,
+              "x": -3,
+              "z": -2
+            },
+            {
+              "atPct": 1,
+              "x": 2.5,
+              "z": -2
+            }
+          ]
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "k",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "asphalt"
+        },
+        "setPieces": [
+          {
+            "name": "motorcycle",
+            "pos": [
+              0.3,
+              0,
+              0
+            ],
+            "attachTo": "r",
+            "footrest": {
+              "pos": [
+                0,
+                0.5
+              ]
+            },
+            "parts": [
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.9,
+                  0.2,
+                  0.9
+                ],
+                "pos": [
+                  -0.95,
+                  0.45,
+                  0
+                ],
+                "color": "#222222",
+                "rotX": 1.5708
+              },
+              {
+                "shape": "cylinder",
+                "size": [
+                  0.9,
+                  0.2,
+                  0.9
+                ],
+                "pos": [
+                  0.95,
+                  0.45,
+                  0
+                ],
+                "color": "#222222",
+                "rotX": 1.5708
+              },
+              {
+                "shape": "box",
+                "size": [
+                  1.0,
+                  0.4,
+                  0.35
+                ],
+                "pos": [
+                  0,
+                  0.8,
+                  0
+                ],
+                "color": "#1F6FB2"
+              },
+              {
+                "shape": "box",
+                "size": [
+                  0.8,
+                  0.15,
+                  0.3
+                ],
+                "pos": [
+                  -0.4,
+                  1.1,
+                  0
+                ],
+                "color": "#222222"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "l",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "ground": {
+          "kind": "grass"
+        },
+        "dressing": [
+          {
+            "kind": "streetlight",
+            "pos": [
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "kind": "trash-can",
+            "pos": [
+              1.6,
+              0,
+              1.2
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "title": "Why London's Great Fire Spread So Fast Across the Timber City",
+    "description": "A bakery fire, a timber city and a slow decision turned 1666 into four days of flames.\n\nSources:\n- https://www.britannica.com/event/Great-Fire-of-London",
+    "hashtags": [
+      "#history",
+      "#london",
+      "#GreatFireOfLondon"
+    ],
+    "thumbnailText": "Four days burning",
+    "heroSceneId": "s1"
+  }
+}

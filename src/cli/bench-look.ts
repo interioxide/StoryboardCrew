@@ -5,7 +5,7 @@
 import { createFrameBench } from "../render/benchFrames.js";
 
 const MAX_RATIO = 2;
-const FIXTURES = ["realistic-look", "realistic-interiors", "realistic-vehicles", "realistic-ships", "realistic-cabins", "realistic-machines", "bench-set-pieces", "bench-model", "mech-turbofan"].map(f => `tests/fixtures/${f}`);
+const FIXTURES = ["realistic-look", "realistic-interiors", "realistic-vehicles", "realistic-ships", "realistic-cabins", "realistic-machines", "realistic-rest", "bench-set-pieces", "bench-model", "mech-turbofan"].map(f => `tests/fixtures/${f}`);
 
 async function main(): Promise<number> {
   const time = await createFrameBench();

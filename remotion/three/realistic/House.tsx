@@ -108,6 +108,29 @@ const PATTERN: Record<HousePattern, string> = {
   // Solar cells with cut corners, thin silver lines and a gap between them.
   solar: `vec2 q = s / 0.068, id = floor(q), f = abs(fract(q) - 0.5); float n = near(0.02), e = max(max(f.x, f.y), (f.x + f.y) * 0.72), gap = smoothstep(0.455, 0.485, e) * n, bar = smoothstep(0.03, 0.012, abs(f.x - 0.2)) * near(0.006), sheen = h1(id); diffuseColor.rgb = mix(diffuseColor.rgb * (0.8 + 0.5 * sheen), vec3(0.42, 0.44, 0.46), max(gap * 0.7, bar * 0.5)); tint = vec3(1.0); rough = 0.66;`,
   container: `float rib = sin(s.x * 90.0), n = near(0.035), wear = f3(P * 1.9), run = smoothstep(0.68, 0.95, vn(vec2(s.x * 12.0, s.y * 1.5))); tint = vec3((1.0 + 0.17 * rib * n) * (0.78 + 0.4 * wear)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.38, 0.24, 0.16)), 0.35 * run); rough = 0.62;`,
+  // Petals: fine lines from the root, paler at the tip.
+  petal: `float ray = vn(vec2(s.x * 900.0, s.y * 14.0)), root = smoothstep(0.045, 0.0, s.y), tip = smoothstep(0.06, 0.13, s.y); tint = vec3((0.9 + 0.2 * ray * near(0.004)) * (0.92 + 0.16 * tip)) * mix(vec3(1.0), vec3(0.72, 0.6, 0.62), 0.7 * root); glow = vec3(0.0); rough = 0.8;`,
+  // `s.x` counts ribs, with a groove at each whole one.
+  pumpkin: `float rib = abs(fract(s.x) - 0.5) * 2.0, mottle = f3(P * 13.0 + uSeed * 9.0), fleck = smoothstep(0.62, 0.8, f3(P * 85.0)) * near(0.01), line = vn(vec2(s.x * 26.0, s.y * 5.0)), scar = smoothstep(0.7, 0.76, fbm(vec2(s.x * 1.4, s.y * 15.0) + uSeed * 7.0)); tint = mix(vec3(1.08, 1.03, 0.98), vec3(0.72, 0.6, 0.5), rib * rib * rib) * (0.82 + 0.34 * mottle) * (0.94 + 0.1 * line);
+    diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.8, 0.62, 0.38)), 0.35 * fleck + 0.5 * scar * near(0.03)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.42, 0.4, 0.16)), 0.45 * smoothstep(0.34, 0.41, P.y)); bump = 0.0016 * mottle + 0.0006 * line * near(0.01); rough = 0.4 + 0.2 * mottle;`,
+  // Outdoor paint on boards: lifting along the grain, muddy at the foot.
+  oldpaint: `Wood w = woodAt(s, vTone + uSeed); float n = near(0.012), wear = 0.55 * fbm(s * vec2(3.0, 26.0) + vTone * 40.0) + 0.45 * fbm(s * 5.0 + vTone * 9.0), foot = smoothstep(0.34, 0.0, P.y), peel = smoothstep(0.585, 0.625, wear + 0.13 * foot), rim = smoothstep(0.56, 0.585, wear + 0.13 * foot) * (1.0 - peel); vec3 bare = srgb(vec3(0.5, 0.45, 0.39)) * (0.6 + 0.6 * w.grain) * w.dark;
+    tint = vec3((0.9 + 0.12 * fbm(s * 1.7)) * (0.96 + 0.06 * w.grain * n) * (1.0 - 0.18 * rim * n)); diffuseColor.rgb = mix(diffuseColor.rgb, bare, 0.9 * peel * mix(0.5, 1.0, n)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.42, 0.36, 0.26)), 0.45 * foot * vn(P.xy * vec2(24.0, 9.0))); bump = 0.0007 * (1.0 - peel) * n + 0.0004 * w.grain * n; rough = 0.66 + 0.2 * peel;`,
+  // Zinc in large dull crystals, stained and dented with use.
+  galvanised: `vec2 q = s * 26.0, id = floor(q); float best = 9.0, who = 0.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 c = id + vec2(float(i), float(j)); float l = length(q - c - h2(c)); if (l < best) { best = l; who = h1(c + 4.0); } } float n = near(0.03), run = smoothstep(0.62, 0.9, vn(vec2(s.x * 16.0, s.y * 1.3))), rust = smoothstep(0.6, 0.74, f3(P * 5.0 + uSeed * 9.0) + 0.2 * smoothstep(0.16, 0.0, P.y));
+    tint = vec3(mix(1.0, 0.84 + 0.32 * who, n) * (0.84 + 0.24 * f3(P * 2.4)) * (1.0 - 0.16 * run)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.42, 0.26, 0.17)), 0.55 * rust); bump = 0.003 * f3(P * 4.0); rough = mix(0.36 + 0.2 * who * n, 0.85, rust);`,
+  globe: `tint = vec3(0.98); glow = vec3(1.0, 0.8, 0.5) * 0.7; rough = 0.35;`,
+  // A wall of windows, one bay of 0.42 to a floor of 0.62: sills, frames, blinds and rain marks; some rooms are lit at night.
+  facade: `vec2 c = vec2(0.42, 0.62), q = s / c, id = floor(q), f = fract(q); float n = near(0.3), fine = near(0.05), r = h1(id + floor(vTone * 90.0)), r2 = h1(id * 1.7 + 11.0), open = smoothstep(0.17, 0.19, f.x) * smoothstep(0.83, 0.81, f.x) * smoothstep(0.22, 0.24, f.y) * smoothstep(0.84, 0.82, f.y), bar = smoothstep(0.03, 0.015, abs(f.x - 0.5)) + smoothstep(0.02, 0.01, abs(f.y - 0.62)) + smoothstep(0.21, 0.2, f.x) + smoothstep(0.79, 0.8, f.x), sill = smoothstep(0.03, 0.01, abs(f.y - 0.205)) * smoothstep(0.13, 0.15, f.x) * smoothstep(0.87, 0.85, f.x), head = smoothstep(0.62, 0.83, f.y), run = vn(vec2(s.x * 22.0, s.y * 0.8)) * smoothstep(0.24, 0.0, f.y) * open;
+    float blind = step(0.55, r2) * step(0.84 - 0.5 * h1(id + 31.0), f.y), pane = open * (1.0 - 0.75 * min(1.0, bar) * fine), stain = fbm(s * vec2(0.9, 0.35) + vTone * 20.0), streak = smoothstep(0.55, 0.9, vn(vec2(s.x * 9.0, s.y * 0.4))); vec3 glassy = srgb(mix(vec3(0.15, 0.2, 0.25), vec3(0.36, 0.44, 0.5), r * 0.7 + 0.3 * f.y)); glassy = mix(glassy, srgb(vec3(0.72, 0.69, 0.62)), blind * 0.8); glassy *= 1.0 - 0.45 * head;
+    tint = vec3((0.78 + 0.34 * stain) * (1.0 - 0.12 * streak)); diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 + 0.16 * sill * n) * (1.0 - 0.3 * smoothstep(0.2, 0.12, f.y) * smoothstep(0.06, 0.18, f.y) * n), glassy, mix(0.36, pane, n)); bump = 0.05 * (1.0 - open) * near(0.1) + 0.02 * sill * near(0.06); rough = mix(0.85, 0.12, pane * n);
+    glow = mix(vec3(1.0, 0.72, 0.4), vec3(0.86, 0.92, 1.0), step(0.8, r2)) * (0.45 + 0.5 * r2) * mix(0.13, 0.85 * pane * step(0.66, r) * (1.0 - 0.45 * blind), n);`,
+  // Glass from floor to floor, in thin metal frames. Each pane sits a hair out of true.
+  curtain: `vec2 c = vec2(0.36, 0.62), q = s / c, id = floor(q), f = fract(q); float n = near(0.25), r = h1(id + floor(vTone * 90.0)), r2 = h1(id * 1.7 + 11.0), low = step(f.y, 0.24), frame_ = max(max(smoothstep(0.045, 0.03, f.x), smoothstep(0.955, 0.97, f.x)), max(smoothstep(0.03, 0.018, f.y), smoothstep(0.016, 0.008, abs(f.y - 0.24)))), up = smoothstep(0.0, 9.0, P.y);
+    vec3 pane = diffuseColor.rgb * (0.62 + 0.5 * r) * mix(1.0, 0.62, low) + vec3(0.05, 0.075, 0.1) * up; diffuseColor.rgb = mix(pane, srgb(vec3(0.62, 0.64, 0.66)), frame_ * mix(0.0, 0.8, n)); tint = vec3(0.94 + 0.1 * fbm(s * 0.5)); bump = 0.012 * (r - 0.5) * f.x * near(0.1) + 0.01 * frame_ * near(0.05); rough = mix(0.1 + 0.08 * r2, 0.45, frame_ * n);
+    glow = mix(vec3(1.0, 0.8, 0.52), vec3(0.8, 0.9, 1.0), step(0.55, r2)) * (0.3 + 0.5 * r2) * mix(0.14, (1.0 - low) * (1.0 - frame_) * 0.8 * step(0.64, h1(vec2(floor(id.x / 3.0), id.y) + 5.0) * 0.6 + 0.4 * r), n);`,
+  // Felt laid in strips, patched, with dried puddles.
+  roofing: `float strip = fract(s.x / 0.5), lap = smoothstep(0.03, 0.0, strip) * near(0.06), pond = smoothstep(0.5, 0.56, fbm(s * 0.9 + vTone * 30.0)), edge = pond * (1.0 - smoothstep(0.56, 0.6, fbm(s * 0.9 + vTone * 30.0))), patch_ = step(0.86, h1(floor(s / vec2(0.7, 0.55)) + vTone * 40.0)), grit = vn(s * 120.0); tint = vec3((0.84 + 0.24 * fbm(s * 2.6)) * (1.0 - 0.22 * pond) * (1.0 + 0.22 * edge) * (1.0 - 0.18 * patch_) * (1.0 - 0.3 * lap) * (0.92 + 0.16 * grit * near(0.01))); bump = 0.004 * lap; rough = mix(0.95, 0.6, pond);`,
   chrome: `tint = vec3(0.94 + 0.08 * f3(P * 5.0)); rough = 0.07 + 0.08 * f3(P * 4.0 + 7.0);`,
   wax: `float a = f3(P * 30.0); tint = vec3(0.92 + 0.12 * a); glow = vec3(0.9, 0.5, 0.18) * 0.3 * smoothstep(0.55, 0.72, P.y); rough = 0.42;`,
   crystal: `float cut = h1(floor(s * 90.0) + 3.0); tint = vec3(0.7 + 0.5 * cut); glow = vec3(1.0, 0.82, 0.56) * (0.05 + 0.35 * cut * cut); rough = 0.05;`,
@@ -115,16 +138,16 @@ const PATTERN: Record<HousePattern, string> = {
   blocks: `float row = floor(s.y / 0.3), x = s.x / 0.6 + 0.5 * mod(row, 2.0); vec2 f = abs(fract(vec2(x, s.y / 0.3)) - 0.5) * vec2(0.6, 0.3), id = vec2(floor(x), row); float edge = min(0.3 - f.x, 0.15 - f.y), joint = smoothstep(0.013, 0.004, edge) * near(0.05), grit = fbm(s * 60.0), big = fbm(s * 0.6 + uSeed * 9.0), chip = smoothstep(0.7, 0.74, fbm(s * 5.0 + 21.0) + 0.05 * joint), run = smoothstep(0.62, 0.9, vn(vec2(s.x * 6.0, s.y * 0.4)));
     tint = vec3((0.82 + 0.26 * big) * (0.95 + 0.07 * h1(id)) * (1.0 - 0.3 * joint) * (0.96 + 0.08 * grit * near(0.02)) * (1.0 - 0.16 * run)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.55, 0.53, 0.5)) * (0.7 + 0.5 * grit), chip * near(0.08)); bump = -0.006 * joint + 0.002 * grit * near(0.02) - 0.002 * chip * near(0.08); rough = 0.62 + 0.3 * chip;`,
 };
-const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85, chrome: 1, carpaint: 0.3, goldfoil: 0.9 };
+const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85, chrome: 1, carpaint: 0.3, goldfoil: 0.9, galvanised: 0.6, curtain: 0.35 };
 const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry", "adobe", "plaster", "blocks"];
 /** Thin things seen from both sides. */
-const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine", "rubber", "canvas"];
+const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine", "rubber", "canvas", "petal"];
 
 function material(pattern: HousePattern, color: string, eave: number, indoors = false): THREE.MeshStandardMaterial {
   const glass = pattern === "glass" || pattern === "tint" || pattern === "foam";
   const lacquer = pattern === "carpaint" || pattern === "airframe";
   const m = new (lacquer ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
-    color, metalness: METAL[pattern] ?? 0, envMapIntensity: glass || lacquer || pattern === "chrome" ? 1.5 : 0.6,
+    color, metalness: METAL[pattern] ?? 0, envMapIntensity: glass || lacquer || pattern === "chrome" || pattern === "curtain" ? 1.5 : 0.6,
     ...(lacquer ? { clearcoat: 1, clearcoatRoughness: 0.04 } : {}),
     ...(THIN.includes(pattern) ? { side: THREE.DoubleSide } : {}),
     ...(glass ? { transparent: true, opacity: pattern === "foam" ? 1 : pattern === "tint" ? 0.62 : 0.3, depthWrite: false } : {}),

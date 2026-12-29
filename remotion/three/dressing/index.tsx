@@ -9,6 +9,8 @@ import { isFurniture } from "../../lib/realisticFurniture";
 import { hangFrom, isFixture } from "../../lib/realisticFixtures";
 import { RealisticFixture } from "../realistic/Fixtures";
 import { RealisticFurniture } from "../realistic/Furniture";
+import { isSmall } from "../../lib/realisticSmall";
+import { RealisticSmall } from "../realistic/Small";
 import { GlbModelProp } from "../Props3D";
 import type { KindProps } from "./prims";
 import { Armchair, Bed, Bookshelf, Chair, Counter, Desk, FloorLamp, Fridge, Lamp, Nightstand, Plant, Rug, Sofa, Tv } from "./furniture";
@@ -67,6 +69,8 @@ export const Dressing: React.FC<{
             </RealisticFurniture>
           ) : realistic && isFixture(d.kind) ? (
             <RealisticFixture item={{ ...d, kind: d.kind }} lighting={lighting} frame={frame} fps={fps} ceiling={ceiling} />
+          ) : realistic && isSmall(d.kind) ? (
+            <RealisticSmall item={{ ...d, kind: d.kind }} seed={i} lighting={lighting} indoors={ceiling !== undefined} frame={frame} fps={fps} />
           ) : (
             <Inked thickness={thin ? 0.015 : 0.03}>
               <K
@@ -89,7 +93,7 @@ export const Dressing: React.FC<{
               shape={RECT_SHADOW_KINDS.has(d.kind) ? "rect" : "round"}
             />
           )}
-          {d.kind === "streetlight" && <StreetlightLightEffect />}
+          {d.kind === "streetlight" && !realistic && <StreetlightLightEffect />}
         </group>
       );
     })}

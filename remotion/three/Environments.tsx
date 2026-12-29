@@ -30,7 +30,8 @@ import { blendLightMood, cameraRelativeRimPos, keyDirectionFromAngles, moodFor, 
 import { isZInWater, WATER_LAYOUT_METRICS } from "../lib/worldPlacement";
 
 const SHORELINE_TREE_MARGIN = 0.5;
-import { aerialCommunityLayout, isInsideRoadCorridor, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
+import { RealisticCity } from "./realistic/City";
+import { aerialCommunityLayout, isInsideRoadCorridor, ROAD_HORIZON_SPAN, type AerialBuilding, type AerialCommunityPlan } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
 import { RealisticHouse } from "./realistic/House";
 import { RealisticCactus, RealisticRock } from "./realistic/Desert";
@@ -1306,6 +1307,15 @@ const DetailedCityBlock3D: React.FC<{
   );
 };
 
+const plans = new Map<string, AerialCommunityPlan>();
+/** The same plan object for the same land, so a city is not built again for every frame. */
+const communityPlan = (mode: "urban" | "provincial", hasFrontWater: boolean, hasBackWater: boolean, hasGroundRoad: boolean): AerialCommunityPlan => {
+  const key = `${mode}|${hasFrontWater}|${hasBackWater}|${hasGroundRoad}`;
+  let plan = plans.get(key);
+  if (!plan) plans.set(key, (plan = aerialCommunityLayout({ mode, hasFrontWater, hasBackWater, hasGroundRoad })));
+  return plan;
+};
+
 /** Which community a wide shot fills the land with. */
 const communityKind = ({ era, backdrop, groundKind, flora }: { era?: Scene3dSpec["era"]; backdrop?: Scene3dSpec["backdrop"]; groundKind: string; flora?: string }) => {
   const isPreColonial = era === "ancient" || era === "medieval";
@@ -1566,7 +1576,7 @@ const AerialCommunity3D: React.FC<{
   // 3 & 4. Multi-ring provincial barangay / colonial town / modern urban city community (horizon-continuous roads, zero empty voids)
   const communityMode = isProvincial ? "provincial" : "urban";
   const hasBackWater = waterLayout === "horizon";
-  const plan = aerialCommunityLayout({ mode: communityMode, hasFrontWater, hasBackWater, hasGroundRoad });
+  const plan = communityPlan(communityMode, hasFrontWater, hasBackWater, hasGroundRoad);
   const dashCount = Math.floor((ROAD_HORIZON_SPAN - 8) / 3.6);
   return (
     <group>
@@ -1587,18 +1597,19 @@ const AerialCommunity3D: React.FC<{
             <>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[rd.width / 2 + 0.35, 0.004, 0]} receiveShadow>
                 <planeGeometry args={[0.7, rd.span]} />
-                <SurfaceMaterial kind="stone" color="#B8BFC7" />
+                <SurfaceMaterial kind={realistic ? "stucco" : "stone"} color={realistic ? "#8E8C86" : "#B8BFC7"} />
               </mesh>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-(rd.width / 2 + 0.35), 0.004, 0]} receiveShadow>
                 <planeGeometry args={[0.7, rd.span]} />
-                <SurfaceMaterial kind="stone" color="#B8BFC7" />
+                <SurfaceMaterial kind={realistic ? "stucco" : "stone"} color={realistic ? "#8E8C86" : "#B8BFC7"} />
               </mesh>
             </>
           )}
         </group>
       ))}
       {/* Multi-ring community houses or commercial/civic city blocks */}
-      {plan.buildings.map((b, i) =>
+      {communityMode === "urban" && realistic && <RealisticCity plan={plan.buildings} lit={isNight ? 0.9 : 0} />}
+      {!(communityMode === "urban" && realistic) && plan.buildings.map((b, i) =>
         communityMode === "provincial" ? (
           <DetailedHouse3D key={`b-${i}`} b={b} isNight={isNight} />
         ) : (

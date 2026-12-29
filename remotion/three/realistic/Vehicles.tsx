@@ -3,7 +3,7 @@ import React from "react";
 import * as THREE from "three";
 import { buildAirliner, buildFighter, buildHelicopter, buildRotor, buildTailRotor, ROTOR, TAIL_ROTOR } from "../../lib/realisticAircraft";
 import type { House } from "../../lib/realisticHouse";
-import { buildBus, buildCar, buildJeepney, buildMotorcycle } from "../../lib/realisticVehicles";
+import { buildBus, buildCar, buildJeepney, buildMotorcycle, buildMotorcycleWheel, MOTORCYCLE } from "../../lib/realisticVehicles";
 import { buildTrack, buildTrain, RAIL_TOP } from "../../lib/realisticTrain";
 import { useRenderStyle } from "../RenderStyleContext";
 import { BuiltParts } from "./House";
@@ -60,6 +60,19 @@ export const RealisticTrain: React.FC<{ color?: string | undefined; onGround: bo
       {track && <BuiltParts built={buildTrack()} />}
       <group position={[0, track ? RAIL_TOP : 0, 0]}><BuiltParts built={buildTrain(color)} lit={dark ? 1 : 0.22} />
       </group>
+    </>
+  );
+};
+
+/** A motorcycle being ridden: its wheels have turned as far as it has gone, `gone` in its own metres. */
+export const RiddenMotorcycle: React.FC<{ color?: string | undefined; gone: number }> = ({ color = VEHICLE.motorcycle[1], gone }) => {
+  const lit = useRenderStyle().dark ? 0.8 : 0.1;
+  return (
+    <>
+      <BuiltParts built={buildMotorcycle(color, false)} lit={lit} />
+      {([true, false] as const).map(front => (
+        <group key={String(front)} position={[front ? MOTORCYCLE.front : MOTORCYCLE.back, MOTORCYCLE.r, 0]} rotation={[0, 0, -gone / MOTORCYCLE.r]}><BuiltParts built={buildMotorcycleWheel(front)} /></group>
+      ))}
     </>
   );
 };

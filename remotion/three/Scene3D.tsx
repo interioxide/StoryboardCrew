@@ -430,11 +430,11 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
         />
         <Props3D props={snappedProps} hiddenIndices={hiddenProps} frame={worldFrame} fps={fps} revealAt={revealAt} scenePct={worldFrame / Math.max(1, durationFrames)} era={scene3d.era} modelCatalog={modelCatalog} />
         {snappedSetPieces.length > 0 && (() => {
-          const actorPositions = new Map<string, { x: number; y: number; z: number; jumpCrouch?: number; jumpPhase?: number }>();
+          const actorPositions = new Map<string, { x: number; y: number; z: number; jumpCrouch?: number; jumpPhase?: number; dir?: number }>();
           characters.forEach((c, ci) => {
             const st = actorStates[ci];
             if (!st) return;
-            const tr = { x: st.x, y: st.y, z: st.z, jumpCrouch: st.jumpCrouch, jumpPhase: st.jumpPhase };
+            const tr = { x: st.x, y: st.y, z: st.z, jumpCrouch: st.jumpCrouch, jumpPhase: st.jumpPhase, dir: facingHorizontalDir(st.facing) };
             if (c.id) actorPositions.set(c.id, tr);
             if (!actorPositions.has(c.role)) actorPositions.set(c.role, tr);
           });

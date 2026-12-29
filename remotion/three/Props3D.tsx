@@ -29,6 +29,7 @@ import { ShoesPair3D } from "./Shoe3D";
 import { Drum3D } from "./Drum3D";
 import { GrainPatch3D } from "./Grain3D";
 import { Crocodile3D, CrocodileSkeleton3D } from "./Crocodile3D";
+import { RealisticOffice } from "./realistic/City";
 import { RealisticRocket } from "./realistic/Machines";
 import { RealisticBoatProp, RealisticShip, type RealisticShipKind } from "./realistic/Ships";
 import { Watercraft3D } from "./Watercraft3D";
@@ -383,7 +384,8 @@ const SingleProp: React.FC<{
         {prop.type === "flag" && <Flag3D flagId={prop.flag ?? "singapore"} flagSpec={prop.flagSpec} color={c} frame={frame} fps={fps} />}
 
         {/* Architectural mid-rise building with stone lobby base, pilasters, storefront glazing, entrance canopy, cornice & rooftop penthouse */}
-        {prop.type === "building" && (
+        {(prop.type === "building" || prop.type === "tower") && realistic && <RealisticOffice kind={prop.type} color={c} />}
+        {prop.type === "building" && !realistic && (
           <group>
             {/* Ground-floor stone podium + recessed storefront glass + flanking lobby pilasters */}
             <InkBox size={[2.4, 0.96, 2.18]} position={[0, 0.48, 0]} color="#475569" />
@@ -474,7 +476,7 @@ const SingleProp: React.FC<{
         )}
 
         {/* Modern stepped glass skyscraper with podium, upper setback, crown, and spire */}
-        {prop.type === "tower" && (
+        {prop.type === "tower" && !realistic && (
           <group>
             {/* Lower wide podium base */}
             <InkBox size={[2.25, 1.2, 2.15]} position={[0, 0.6, 0]} color="#334155" />

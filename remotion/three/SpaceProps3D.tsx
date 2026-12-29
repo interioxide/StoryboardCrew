@@ -3,6 +3,8 @@ import * as THREE from "three";
 import type { Prop3dSpec, SpacePropType } from "../../src/script/scriptJson.js";
 import { fbm3, hash3, loftWing, sculptSphere, type V3 } from "../lib/scienceShapes";
 import { AccretionGas, Atmosphere, PlanetRing, SunSurface, cached } from "./scienceMaterials";
+import { RealisticSpaceship, RealisticSpaceStation } from "./realistic/Space";
+import { useRenderStyle } from "./RenderStyleContext";
 import {
   getCometTailTexture,
   getEarthCloudsTexture,
@@ -119,6 +121,8 @@ const shipWing = (side: 1 | -1) => cached(`ship-wing:${side}`, () =>
   loftWing(u => ({ center: [-0.3 - u * 0.36, -0.08 + u * 0.03, side * (0.18 + u * 0.95)], chord: 1.15 - u * 0.75, thick: 0.1 - u * 0.075 }), 10, 16));
 
 const Spaceship: React.FC<{ color: string; tSec: number; seed: number }> = ({ color, tSec, seed }) => {
+  const realistic = useRenderStyle().look === "realistic";
+  if (realistic) return <group position={[0, 1.45, 0]} rotation={[0.08, 0, Math.sin(tSec * 0.5 + seed) * 0.05]}><RealisticSpaceship color={color} tSec={tSec} /></group>;
   const flame = 1 + Math.sin(tSec * 31) * 0.05 + Math.sin(tSec * 47 + 1) * 0.04;
   const nozzles: Array<[number, number, number]> = [[0, 0.09, 0.085], [-0.1, -0.06, 0.085], [0.1, -0.06, 0.085]];
   return (
@@ -165,6 +169,8 @@ const Spaceship: React.FC<{ color: string; tSec: number; seed: number }> = ({ co
 
 /** ISS layout: one long truss, crew modules across its middle, wings of solar panels at both ends, white radiators. */
 const SpaceStation: React.FC<{ color: string; tSec: number; seed: number }> = ({ color, tSec, seed }) => {
+  const realistic = useRenderStyle().look === "realistic";
+  if (realistic) return <group position={[0, 1.55, 0]} rotation={[0.55, 0.45 + tSec * 0.05 + seed, 0.1]}><RealisticSpaceStation color={color} /></group>;
   const panel = getSolarPanelTexture();
   const metal = <meshStandardMaterial color={color} roughness={0.45} metalness={0.3} />;
   return (

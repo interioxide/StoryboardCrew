@@ -14,7 +14,8 @@ export type HousePattern =
   | "cloth" | "linen" | "plaster" | "paint" | "enamel" | "steel" | "marble" | "leaf" | "clay" | "shade" | "pile" | "slats" | "paper"
   | "cactus" | "spine" | "rock" | "wax" | "crystal" | "blocks"
   | "carpaint" | "rubber" | "tint" | "lamp" | "tail" | "chrome" | "airframe" | "warpaint" | "cabin" | "ballast"
-  | "hullwood" | "boatwood" | "foam" | "hullsteel" | "canvas" | "panel" | "leather" | "carpet" | "moquette" | "vinyl" | "strip" | "leds" | "armour" | "goldfoil" | "solar" | "decks" | "container";
+  | "hullwood" | "boatwood" | "foam" | "hullsteel" | "canvas" | "panel" | "leather" | "carpet" | "moquette" | "vinyl" | "strip" | "leds" | "armour" | "goldfoil" | "solar"
+  | "petal" | "pumpkin" | "oldpaint" | "galvanised" | "globe" | "facade" | "curtain" | "roofing" | "decks" | "container";
 export type HousePart = { pattern: HousePattern; color: string; geo: THREE.BufferGeometry };
 export type HouseOptions = {
   style: HouseStyle;

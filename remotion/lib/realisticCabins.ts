@@ -323,7 +323,7 @@ const buildCar = (o: CabinColors): House => buildParts(`car-cabin|${o.wall}|${o.
   sheet(b, GLASS, 8, 4, (i, j) => pane(i / 4 - 1, j / 4), (i, j) => [i * 0.4, j * 0.3], 1);
   for (let k = 1; k < 10; k++) tube(b, ["iron", "#4A2E22"], [pane(-0.94, k / 10), pane(0.94, k / 10)], 0.0035, { cols: 4 });
   tube(b, ["rubber", "#121314"], [pane(-1, 0), pane(1, 0), pane(1, 1), pane(-1, 1), pane(-1, 0)], 0.045, { cols: 8 });
-  for (const face of [0, 1]) sheet(b, ["cloth", "#B9B4A9"], 24, 2, (i, j) => { const x = ((face ? 24 - i : i) / 12 - 1); const low = pane(x, 1); return low.lerp(new THREE.Vector3(x * 1.9, 3.3 - 0.16 * Math.abs(x) ** 3, -3.33), j / 2); }, (i, j) => [i * 0.12, j * 0.1], 1);
+  for (const face of [0, 1]) sheet(b, ["panel", "#B9B4A9"], 24, 2, (i, j) => { const x = ((face ? 24 - i : i) / 12 - 1); const low = pane(x, 1); return low.lerp(new THREE.Vector3(x * 1.9, 3.3 - 0.16 * Math.abs(x) ** 3, -3.33), j / 2); }, (i, j) => [i * 0.12, j * 0.1], 1);
   for (const s of SIDES) for (const face of [1, -1]) { const f = b.on(trim); const q = [v([s * lean(1.76), 1.7, -3.38]), pane(s, 0), pane(s, 1), v([s * lean(3.1), 3.1, -3.0])]; f.quad((face > 0 ? q : [...q].reverse()) as never, [[0, 0], [1, 0], [1, 1], [0, 1]], 1); }
   // Console: a lidded box, cup holders, the gear lever in its leather boot, and a screen.
   soft(b, trim, [0.5, 0.72, 3.1], [0, 0.36, -0.45], { round: 0.08 });
@@ -443,7 +443,7 @@ export const buildCabinCeiling = (kind: CabinKind, colors: CabinColors = {}): Ho
     bus: [["panel", "#DDDEDA"], smooth([[2.5, 4.13], [1.6, 4.22], [0, 4.27], [-1.6, 4.22], [-2.5, 4.13]]), -7.8, 9],
     train: [["panel", "#E4E5E1"], smooth([[2.46, 4.18], [1.6, 4.27], [0, 4.3], [-1.6, 4.27], [-2.46, 4.18]]), -8, 9],
     aircraft: [["panel", "#E9E7E0"], smooth([[1.8, 3.9], [1.45, 4.12], [0, 4.26], [-1.45, 4.12], [-1.8, 3.9]]), -7.8, 9],
-    car: [["cloth", "#B9B4A9"], smooth([[1.78, 3.02], [1.5, 3.14], [0, 3.2], [-1.5, 3.14], [-1.78, 3.02]]), -3.4, 1.5],
+    car: [["panel", "#B9B4A9"], smooth([[1.78, 3.02], [1.5, 3.14], [0, 3.2], [-1.5, 3.14], [-1.78, 3.02]]), -3.4, 1.5],
     cockpit: [["panel", shade(colors.wall ?? "#7A8286", 1.05)], smooth([[2.35, 3.12], [1.9, 3.38], [0, 3.52], [-1.9, 3.38], [-2.35, 3.12]]), -3.0, 6],
   };
   const [m, points, z0, z1] = roof[kind];
