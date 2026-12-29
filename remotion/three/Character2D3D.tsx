@@ -892,9 +892,10 @@ const CartoonHand2D: React.FC<{
           roughness={0.78}
           metalness={0.02}
           transparent
-          alphaTest={0.04}
+          // In the realistic look the hand keeps its depth, so smoke behind a person is not drawn over it.
+          alphaTest={thin ? 0.3 : 0.04}
           side={THREE.DoubleSide}
-          depthWrite={false}
+          depthWrite={thin}
         />
       </mesh>
     </group>
