@@ -6,6 +6,8 @@ import { ContactShadow } from "../ContactShadow";
 import { Inked } from "../Inked";
 import { useRenderStyle } from "../RenderStyleContext";
 import { isFurniture } from "../../lib/realisticFurniture";
+import { hangFrom, isFixture } from "../../lib/realisticFixtures";
+import { RealisticFixture } from "../realistic/Fixtures";
 import { RealisticFurniture } from "../realistic/Furniture";
 import { GlbModelProp } from "../Props3D";
 import type { KindProps } from "./prims";
@@ -56,13 +58,15 @@ export const Dressing: React.FC<{
         hasCustomOverrides: Boolean(d.color || d.text || d.screenMotif || d.screenLines?.length),
       });
       return (
-        <group key={`${d.kind}-${i}`} position={realistic && ceiling !== undefined && d.kind === "chandelier" && d.pos[1] > ceiling ? [d.pos[0], ceiling, d.pos[2]] : d.pos} rotation={[0, d.rotY ?? 0, 0]} scale={[sc, sc, sc]}>
+        <group key={`${d.kind}-${i}`} position={realistic && d.kind === "chandelier" ? [d.pos[0], hangFrom(d.pos[1], ceiling, sc).y, d.pos[2]] : d.pos} rotation={[0, d.rotY ?? 0, 0]} scale={[sc, sc, sc]}>
           {glbMatch ? (
             <GlbModelProp modelId={glbMatch.modelId} targetHeightM={glbMatch.targetHeightM} />
           ) : realistic && isFurniture(d.kind) ? (
             <RealisticFurniture item={{ ...d, kind: d.kind }} seed={i} lighting={lighting}>
               {d.kind === "poster" && <K color={d.color} text={d.text} />}
             </RealisticFurniture>
+          ) : realistic && isFixture(d.kind) ? (
+            <RealisticFixture item={{ ...d, kind: d.kind }} lighting={lighting} frame={frame} fps={fps} ceiling={ceiling} />
           ) : (
             <Inked thickness={thin ? 0.015 : 0.03}>
               <K

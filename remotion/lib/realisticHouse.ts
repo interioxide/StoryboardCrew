@@ -11,7 +11,8 @@ export const isHouse = (name: string): name is HouseStyle => (HOUSE_STYLES as re
 
 export type HousePattern =
   | "sawali" | "bamboo" | "thatch" | "tiles" | "shingles" | "sheet" | "boards" | "stucco" | "masonry" | "adobe" | "timber" | "iron" | "capiz" | "room" | "glass"
-  | "cloth" | "linen" | "plaster" | "paint" | "enamel" | "steel" | "marble" | "leaf" | "clay" | "shade" | "pile" | "slats" | "paper";
+  | "cloth" | "linen" | "plaster" | "paint" | "enamel" | "steel" | "marble" | "leaf" | "clay" | "shade" | "pile" | "slats" | "paper"
+  | "cactus" | "spine" | "rock" | "wax" | "crystal" | "blocks";
 export type HousePart = { pattern: HousePattern; color: string; geo: THREE.BufferGeometry };
 export type HouseOptions = {
   style: HouseStyle;

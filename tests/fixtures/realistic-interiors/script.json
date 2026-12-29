@@ -742,6 +742,169 @@
       "onScreenText": [
         "Look"
       ]
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.2,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "cell_old",
+      "scene3d": {
+        "camera": "static",
+        "era": "medieval",
+        "lighting": "day",
+        "enclosure": {
+          "type": "prison",
+          "ceiling": "vaulted",
+          "windows": "arched"
+        },
+        "ground": {
+          "kind": "cobble"
+        },
+        "dressing": []
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "ana",
+          "role": "citizen",
+          "expression": "happy",
+          "action": "standing",
+          "prop": "none",
+          "x": 0.2,
+          "z": 0.6,
+          "facing": "front"
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "cell_new",
+      "scene3d": {
+        "camera": "static",
+        "era": "modern",
+        "lighting": "clinical",
+        "enclosure": {
+          "type": "prison",
+          "ceiling": "flat"
+        },
+        "ground": {
+          "kind": "cobble"
+        },
+        "dressing": []
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "desert",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "sand"
+        },
+        "envPalette": {
+          "flora": "arid"
+        },
+        "dressing": []
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "fixtures",
+      "scene3d": {
+        "camera": "static",
+        "era": "renaissance",
+        "lighting": "candlelit",
+        "enclosure": {
+          "type": "room",
+          "windows": "tall",
+          "ceiling": "beamed"
+        },
+        "ground": {
+          "kind": "wood"
+        },
+        "dressing": [
+          {
+            "kind": "chandelier",
+            "pos": [
+              0,
+              2.2,
+              1.5
+            ]
+          },
+          {
+            "kind": "nightstand",
+            "pos": [
+              -1.3,
+              0,
+              2.2
+            ]
+          },
+          {
+            "kind": "tv",
+            "pos": [
+              -1.3,
+              0.87,
+              2.2
+            ]
+          },
+          {
+            "kind": "electric-fan",
+            "pos": [
+              1.4,
+              0,
+              2.2
+            ]
+          },
+          {
+            "kind": "clock",
+            "pos": [
+              0,
+              2.4,
+              -8.2
+            ]
+          }
+        ]
+      }
     }
   ],
   "metadata": {

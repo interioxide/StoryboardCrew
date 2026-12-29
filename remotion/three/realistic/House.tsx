@@ -50,11 +50,22 @@ const PATTERN: Record<HousePattern, string> = {
   slats: `float every = 0.078, row = floor(s.y / every), f = abs(fract(s.y / every) - 0.5) * 2.0, gap = smoothstep(0.86, 0.97, f), id = h1(vec2(row, 4.0)), seg = s.x / 0.42 + id * 9.0, node = min(fract(seg), 1.0 - fract(seg)) * 0.42, line = smoothstep(0.012, 0.003, node), n = near(0.028), fine = vn(s * vec2(12.0, 620.0));
     tint = vec3((0.74 + 0.42 * id) * (0.9 + 0.16 * fine * near(0.005)) * (0.8 + 0.34 * fbm(s * 0.9)) * (1.0 - 0.4 * line * n) * (1.0 - 0.85 * gap * n)); bump = 0.007 * sqrt(max(0.0, 1.0 - f * f)) * near(0.012); rough = 0.5;`,
   paper: `float leafs = vn(s * vec2(700.0, 3.0)); tint = vec3(0.84 + 0.2 * leafs * near(0.003)); rough = 0.95;`,
+  // `s.x` counts ribs of 0.08, with a crest at each whole one.
+  cactus: `float crest = abs(fract(s.x / 0.08 + 0.5) - 0.5) * 2.0, old = f3(P * 2.3 + 5.0), fine = vn(s * vec2(60.0, 240.0)), dot_ = length(vec2(crest * 0.04, (fract(s.y / 0.075) - 0.5) * 0.075)), tuft = smoothstep(0.011, 0.005, dot_) * near(0.016), scar = smoothstep(0.62, 0.7, fbm(s * vec2(9.0, 7.0) + 13.0)), cork = smoothstep(0.75, 0.1, P.y + 0.5 * (fbm(s * 6.0) - 0.5));
+    tint = mix(vec3(1.22, 1.16, 1.02), vec3(0.5, 0.6, 0.5), smoothstep(0.1, 1.0, crest)) * (0.78 + 0.44 * old) * (0.95 + 0.1 * fine * near(0.01)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.5, 0.42, 0.3)), 0.4 * scar * near(0.05) + 0.7 * cork); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.66, 0.6, 0.46)), 0.8 * tuft); bump = 0.004 * tuft + 0.0012 * fine * near(0.01); rough = 0.68;`,
+  spine: `rough = 0.6;`,
+  rock: `float big = f3(P * 1.6 + uSeed * 9.0), mid = f3(P * 6.0), grit = f3(P * 46.0), bed = f3(vec3(P.x * 0.7, P.y * 11.0 + 1.2 * f3(P * 1.3), P.z * 0.7)), fine = f3(vec3(P.x * 2.0, P.y * 46.0, P.z * 2.0)), crack = smoothstep(0.03, 0.0, abs(f3(P * vec3(2.4, 3.6, 2.4) + 17.0) - 0.5)) * smoothstep(0.42, 0.62, mid); float n = near(0.03);
+    tint = vec3((0.62 + 0.6 * bed) * (0.76 + 0.44 * big) * mix(1.0, 0.8 + 0.4 * grit, n) * (0.93 + 0.14 * fine * near(0.04)) * (1.0 - 0.24 * crack)); tint *= mix(vec3(1.08, 0.97, 0.86), vec3(0.92, 0.98, 1.04), f3(P * 3.0 + 40.0)); tint *= mix(0.7, 1.0, smoothstep(0.0, 0.16, P.y)); bump = 0.022 * mid * near(0.2) + 0.012 * bed * near(0.1) + 0.0035 * grit * n - 0.005 * crack * near(0.05); rough = 0.95;`,
+  wax: `float a = f3(P * 30.0); tint = vec3(0.92 + 0.12 * a); glow = vec3(0.9, 0.5, 0.18) * 0.3 * smoothstep(0.55, 0.72, P.y); rough = 0.42;`,
+  crystal: `float cut = h1(floor(s * 90.0) + 3.0); tint = vec3(0.7 + 0.5 * cut); glow = vec3(1.0, 0.82, 0.56) * (0.05 + 0.35 * cut * cut); rough = 0.05;`,
+  // Painted concrete blocks: joints show through thick old paint, chipped here and there.
+  blocks: `float row = floor(s.y / 0.3), x = s.x / 0.6 + 0.5 * mod(row, 2.0); vec2 f = abs(fract(vec2(x, s.y / 0.3)) - 0.5) * vec2(0.6, 0.3), id = vec2(floor(x), row); float edge = min(0.3 - f.x, 0.15 - f.y), joint = smoothstep(0.013, 0.004, edge) * near(0.05), grit = fbm(s * 60.0), big = fbm(s * 0.6 + uSeed * 9.0), chip = smoothstep(0.7, 0.74, fbm(s * 5.0 + 21.0) + 0.05 * joint), run = smoothstep(0.62, 0.9, vn(vec2(s.x * 6.0, s.y * 0.4)));
+    tint = vec3((0.82 + 0.26 * big) * (0.95 + 0.07 * h1(id)) * (1.0 - 0.3 * joint) * (0.96 + 0.08 * grit * near(0.02)) * (1.0 - 0.16 * run)); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.55, 0.53, 0.5)) * (0.7 + 0.5 * grit), chip * near(0.08)); bump = -0.006 * joint + 0.002 * grit * near(0.02) - 0.002 * chip * near(0.08); rough = 0.62 + 0.3 * chip;`,
 };
 const METAL: Partial<Record<HousePattern, number>> = { sheet: 0.25, iron: 0.55, steel: 0.85 };
-const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry", "adobe", "plaster"];
+const WALLS: readonly HousePattern[] = ["sawali", "boards", "stucco", "masonry", "adobe", "plaster", "blocks"];
 /** Thin things seen from both sides. */
-const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade"];
+const THIN: readonly HousePattern[] = ["cloth", "leaf", "shade", "spine"];
 
 function material(pattern: HousePattern, color: string, eave: number, indoors = false): THREE.MeshStandardMaterial {
   const glass = pattern === "glass";

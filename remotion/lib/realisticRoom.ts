@@ -6,13 +6,15 @@ import * as THREE from "three";
 import type { Scene3dSpec, SceneEra } from "../../src/script/scriptJson.js";
 import { drapes, buildParts } from "./realisticFurniture.ts";
 import { type Builder, type Hole, type House, type HouseStyle, type Mat, onWall, shade, v, type V, type Wall } from "./realisticHouse.ts";
-import { soft } from "./realisticShapes.ts";
+import { soft, tube } from "./realisticShapes.ts";
 
 type Enclosure = NonNullable<Scene3dSpec["enclosure"]>;
 export type RoomWindows = Exclude<Enclosure["windows"], "none">;
 export type RoomOptions = {
   /** Finish the room like the inside of this house. */
   house?: HouseStyle | undefined;
+  /** A cell: small barred windows high up, in bare stone, or painted blocks in modern times. */
+  prison?: boolean | undefined;
   windows: Enclosure["windows"]; arch: Enclosure["archStyle"]; ceiling: Enclosure["ceiling"];
   era?: SceneEra | undefined; wallColor: string; trimColor?: string | undefined; drapeColor?: string | undefined; trim: boolean;
   /** Things hung on the back wall, as [x, y, half width, half height]: windows keep clear of them. */
@@ -22,7 +24,8 @@ export type Room = { built: House; ceiling: House; holes: Hole[]; height: number
 
 const [HALF, DEPTH, FACE] = [13, 18.5, 0.25];
 /** How tall the room is. Halls with arches or a vault keep their full height. */
-export const roomHeight = (e: { archStyle?: Enclosure["archStyle"] | undefined; ceiling?: Enclosure["ceiling"] | undefined; house?: HouseStyle | undefined } | undefined): number =>
+export const roomHeight = (e: { archStyle?: Enclosure["archStyle"] | undefined; ceiling?: Enclosure["ceiling"] | undefined; house?: HouseStyle | undefined; type?: Enclosure["type"] | undefined } | undefined): number =>
+  e?.type === "prison" ? 5.4 :
   (e?.archStyle && e.archStyle !== "none") || e?.ceiling === "vaulted" ? 9.6 : e?.house === "nipa-hut" ? 5 : e?.house === "bahay-na-bato" ? 7 : 6.4;
 
 type Shape = { xs: readonly number[]; w: number; h: number; sill: number };
@@ -45,8 +48,10 @@ const HOUSE_SHAPE: Record<HouseStyle, Shape> = {
   "mudbrick-house": { xs: [-5, 0, 5], w: 1.1, h: 1.7, sill: 2 },
   "stone-house": { xs: [-5, 0, 5], w: 1.5, h: 2.1, sill: 1.7 },
 };
+/** Too high to look out of. */
+const CELL: Shape = { xs: [-6.4, -2.1, 2.1, 6.4], w: 1.05, h: 0.95, sill: 3.25 };
 const isOld = (era?: SceneEra) => era === "ancient" || era === "medieval" || era === "renaissance" || era === "early-modern";
-const isStone = (o: RoomOptions) => !o.house && (o.arch !== "none" || o.era === "ancient" || o.era === "medieval");
+const isStone = (o: RoomOptions) => o.prison ? isOld(o.era) : !o.house && (o.arch !== "none" || o.era === "ancient" || o.era === "medieval");
 
 const finish = (o: RoomOptions): Mat => {
   switch (o.house) {
@@ -56,7 +61,7 @@ const finish = (o: RoomOptions): Mat => {
     case "stone-house": return ["masonry", "#B7AC9B"];
     case "concrete-house": return ["plaster", "#C9D0C2"];
     case "bahay-na-bato": return ["plaster", "#D9CFB6"];
-    default: return [isStone(o) ? "masonry" : "plaster", o.wallColor];
+    default: return [isStone(o) ? "masonry" : o.prison ? "blocks" : "plaster", o.wallColor];
   }
 };
 const trimOf = (o: RoomOptions): Mat => {
@@ -114,6 +119,15 @@ function dress(b: Builder, wall: Wall, o: Hole, opt: RoomOptions, m: Mat, trim: 
   const iron: Mat = ["iron", "#25282B"];
   const pole: Mat = ["bamboo", "#A98F58"];
   const onTo = (p: V) => v(p).applyMatrix4(to).toArray() as unknown as V;
+  if (opt.prison) {
+    // Round bars let into the sill and head, tied by a flat one; old cells have a stone surround.
+    for (let i = 1; i < 6; i++) b.pole(iron, onTo([o.x + (o.w * i) / 6, o.y - 0.02, -0.2]), onTo([o.x + (o.w * i) / 6, o.y + o.h + 0.02, -0.2]), 0.022);
+    for (const k of [0.33, 0.67]) b.box(iron, [o.w, 0.045, 0.014], [cx, o.y + o.h * k, -0.2], undefined, to);
+    const lip: Mat = isStone(opt) ? ["masonry", shade(opt.wallColor, 0.9)] : ["stucco", "#9A978F"];
+    soft(b, lip, [o.w + 0.36, 0.17, 0.16], [cx, o.y - 0.085, -0.03], { round: 0.02, base: to });
+    if (isStone(opt)) soft(b, lip, [o.w + 0.5, 0.26, 0.14], [cx, o.y + o.h + 0.13, -0.03], { round: 0.025, base: to });
+    return;
+  }
   switch (opt.house) {
     case "nipa-hut": {
       for (const s of [-1, 1]) {
@@ -254,9 +268,9 @@ function round3(b: Builder, m: Mat, y: number, tall: number, out: number, gaps: 
 const over = (a: number, half: number, c: number, other: number) => Math.abs(a - c) < half + other;
 
 export function buildRoom(o: RoomOptions): Room {
-  const H = roomHeight({ archStyle: o.arch, ceiling: o.ceiling, house: o.house });
-  const shape = o.house ? HOUSE_SHAPE[o.house] : o.windows === "none" ? undefined : SHAPE[o.windows];
-  const hall = o.arch !== "none" && !o.house;
+  const H = roomHeight({ archStyle: o.arch, ceiling: o.ceiling, house: o.house, type: o.prison ? "prison" : "room" });
+  const shape = o.prison ? (o.windows === "none" ? undefined : CELL) : o.house ? HOUSE_SHAPE[o.house] : o.windows === "none" ? undefined : SHAPE[o.windows];
+  const hall = o.arch !== "none" && !o.house && !o.prison;
   // Between columns the windows follow the bays.
   const xs = shape ? (hall && shape.w < 2.5 ? [-6, -3, 0, 3, 6] : shape.xs) : [];
   const lift = hall && shape && shape.sill > 0.6 ? 1 : 0;
@@ -269,9 +283,12 @@ export function buildRoom(o: RoomOptions): Room {
     { from: v([-HALF + FACE, 0, DEPTH]), x: v([0, 0, -1]), out: v([1, 0, 0]), w: DEPTH, h: H },
     { from: v([HALF - FACE, 0, 0]), x: v([0, 0, 1]), out: v([-1, 0, 0]), w: DEPTH, h: H },
   ];
-  const deep = o.house === "mudbrick-house" || o.house === "stone-house" ? 0.5 : o.house === "nipa-hut" ? 0.08 : 0.3;
+  const deep = o.prison ? 0.42 : o.house === "mudbrick-house" || o.house === "stone-house" ? 0.5 : o.house === "nipa-hut" ? 0.08 : 0.3;
   const thatched = o.house === "nipa-hut";
   const rise = 4.2;
+  /** A cell's vault: bays 8.6 wide, springing from piers. */
+  const [BAY, SPRING] = [8.6, 3.3];
+  const crown = (x: number) => SPRING + (H - SPRING) * Math.sqrt(Math.max(0, 1 - (x / (BAY / 2)) ** 2));
 
   const built = buildParts(`room|${key}`, 7, b => {
     b.wall(m, back, holes, deep);
@@ -285,6 +302,30 @@ export function buildRoom(o: RoomOptions): Room {
       for (let x = -HALF + 0.6; x < HALF; x += 2.15) if (!holes.some(h => x + HALF > h.x - 0.1 && x + HALF < h.x + h.w + 0.1)) b.pole(trim, [x, 0, FACE + 0.05], [x, H, FACE + 0.05], 0.085, 0.94);
       for (const y of [0.1, H * 0.98]) b.pole(trim, [-HALF, y, FACE + 0.12], [HALF, y, FACE + 0.12], 0.08);
       b.on(["slats", "#B79C66"]).quad([v([-HALF, 0.006, DEPTH]), v([HALF, 0.006, DEPTH]), v([HALF, 0.006, FACE]), v([-HALF, 0.006, FACE])], [[0, 0], [HALF * 2, 0], [HALF * 2, DEPTH], [0, DEPTH]]);
+      return;
+    }
+    if (o.prison) {
+      if (isStone(o)) {
+        round3(b, m, 0.14, 0.28, 0.14);
+        if (o.ceiling === "vaulted") for (const x of [-BAY * 1.5, -BAY / 2, BAY / 2, BAY * 1.5]) {
+          soft(b, m, [0.62, SPRING, 0.4], [x, SPRING / 2, FACE + 0.2], { round: 0.03 });
+          soft(b, m, [0.82, 0.18, 0.52], [x, SPRING, FACE + 0.26], { round: 0.04 });
+        }
+        // Rings let into the stone, with a few links of old chain.
+        for (const x of [-3.5, 3.5]) {
+          soft(b, ["iron", "#2C2A28"], [0.17, 0.17, 0.03], [x, 1.9, FACE + 0.015], { round: 0.01 });
+          for (let i = 0; i < 11; i++) {
+            const loop = Array.from({ length: 13 }, (_, k) => { const t = (k / 12) * Math.PI * 2; const w = Math.cos(t) * 0.034; return v([x + (i % 2 ? 0 : w), 1.84 - i * 0.082 + Math.sin(t) * 0.055, FACE + 0.07 + (i % 2 ? w : 0)]); });
+            tube(b, ["iron", "#2C2A28"], loop, 0.011, { cols: 6 });
+          }
+        }
+        return;
+      }
+      // Darker, washable paint up to shoulder height, and a pipe under the ceiling.
+      for (const w of [back, ...sides]) b.wall(["blocks", shade(o.wallColor, 0.55)], { ...w, from: w.from.clone().addScaledVector(w.out, 0.004), h: 1.8 }, [], 0);
+      round3(b, ["stucco", "#6F6E6A"], 0.07, 0.14, 0.03);
+      b.pole(["paint", shade(o.wallColor, 0.8)], [-HALF, H - 0.42, FACE + 0.12], [HALF, H - 0.42, FACE + 0.12], 0.055);
+      for (let x = -12; x < HALF; x += 2.4) soft(b, ["steel", "#8E9296"], [0.05, 0.16, 0.18], [x, H - 0.42, FACE + 0.09], { round: 0.01 });
       return;
     }
     if (!o.trim || o.house === "mudbrick-house") return;
@@ -319,6 +360,21 @@ export function buildRoom(o: RoomOptions): Room {
       b.on(["thatch", "#8F7850"]).quad([v([-HALF, H, FACE]), v([HALF, H, FACE]), v([HALF, H + rise, DEPTH]), v([-HALF, H + rise, DEPTH])], [[0, 0], [HALF * 2, 0], [HALF * 2, 19], [0, 19]], 0.7);
       for (let x = -12.4; x < HALF; x += 1.24) b.pole(trim, [x, H - 0.05, FACE], [x, H + rise - 0.05, DEPTH], 0.06, 0.9);
       for (let i = 1; i < 14; i++) b.pole(trim, [-HALF, H + (rise * i) / 14 + 0.03, FACE + ((DEPTH - FACE) * i) / 14], [HALF, H + (rise * i) / 14 + 0.03, FACE + ((DEPTH - FACE) * i) / 14], 0.03);
+      return;
+    }
+    if (o.prison && !(isStone(o) && o.ceiling === "beamed")) {
+      if (!isStone(o)) { flat(["plaster", shade(o.wallColor, 0.82)], H); return; }
+      if (o.ceiling !== "vaulted") { flat(["masonry", shade(o.wallColor, 0.8)], H); return; }
+      const n = 22;
+      for (const mid of [-BAY, 0, BAY]) {
+        const p = (i: number, low = 0) => { const x = -Math.cos((i / n) * Math.PI) * (BAY / 2); return [mid + x * (1 - low / BAY), crown(x) - low] as const; };
+        for (let i = 0; i < n; i++) {
+          const [[ax, ay], [bx, by]] = [p(i), p(i + 1)];
+          b.on(["masonry", shade(o.wallColor, 0.86)]).quad([v([ax, ay, 0]), v([bx, by, 0]), v([bx, by, DEPTH]), v([ax, ay, DEPTH])], [[0, i * 0.5], [0, (i + 1) * 0.5], [DEPTH, (i + 1) * 0.5], [DEPTH, i * 0.5]]);
+          // Ribs of cut stone, one against the wall and more towards the room.
+          for (const z of [FACE + 0.2, 4.4, 8.8, 13.2]) b.box(m, [Math.hypot(bx - ax, by - ay) + 0.03, 0.26, 0.42], [(ax + bx) / 2, (ay + by) / 2 - 0.06, z], [0, 0, Math.atan2(by - ay, bx - ax)]);
+        }
+      }
       return;
     }
     if (o.ceiling === "vaulted") return;

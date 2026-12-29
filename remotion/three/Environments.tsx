@@ -32,6 +32,7 @@ const SHORELINE_TREE_MARGIN = 0.5;
 import { aerialCommunityLayout, isInsideRoadCorridor, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
 import { RealisticHouse } from "./realistic/House";
+import { RealisticCactus, RealisticRock } from "./realistic/Desert";
 import { RealisticRoom } from "./realistic/Room";
 import type { RoomOptions } from "../lib/realisticRoom";
 import { getAoWallPlaneGeometry } from "../lib/geo/vertexAo";
@@ -1387,7 +1388,9 @@ const AerialCommunity3D: React.FC<{
         ))}
         {!hasFrontWater && boulders
           .filter(([, rz]) => !isZInWater(waterLayout, rz, SHORELINE_TREE_MARGIN))
-          .map(([rx, rz, sc], i) => (
+          .map(([rx, rz, sc], i) => realistic ? (
+          <RealisticRock key={`wr${i}`} color={i % 2 ? "#77766C" : "#85837A"} size={0.6} seed={11 + (i % 3)} position={[rx, 0, rz]} scale={sc} turn={i * 1.1} />
+          ) : (
           <group key={`wr${i}`} position={[rx, 0, rz]} rotation={[0, i * 1.1, 0]} scale={[sc, sc * 0.65, sc]}>
             <Inked>
               <mesh
@@ -1734,10 +1737,10 @@ export const Environment3D: React.FC<{
     const s = REALISTIC_SKY[nowLighting];
     return { ...s, zenith: envPalette?.skyTop ?? s.zenith, horizon: envPalette?.skyBottom ?? s.horizon, haze: envPalette?.fogColor ?? s.haze };
   }, [nowLighting, envPalette?.skyTop, envPalette?.skyBottom, envPalette?.fogColor]);
-  /** A room built in full, for the realistic look. Prison cells keep their own walls. */
-  const realRoom: RoomOptions | undefined = realistic && isRoom && !isPrison ? {
-    house: enclosure?.house, windows: enclosure?.windows ?? "none", arch: enclosure?.archStyle ?? "none", ceiling: enclosure?.ceiling ?? "none", era,
-    wallColor: wallBase, trimColor: enclosure?.trimColor, drapeColor: accentColor, trim: architecturalTrim ?? true, hung: hungOnWall,
+  /** A room or prison cell built in full, for the realistic look. */
+  const realRoom: RoomOptions | undefined = realistic && isRoom ? {
+    ...(isPrison ? { prison: true } : { house: enclosure?.house }), windows: enclosure?.windows ?? "none", arch: enclosure?.archStyle ?? "none", ceiling: enclosure?.ceiling ?? "none", era,
+    wallColor: isPrison && !enclosure?.wallColor && !envPalette?.wallColor ? "#A9A296" : wallBase, trimColor: enclosure?.trimColor, drapeColor: accentColor, trim: architecturalTrim ?? true, hung: hungOnWall,
   } : undefined;
   /** Indoors by day most light comes through the windows, so the light from the camera's side gives way to it. */
   const roomKey = realRoom && (realRoom.house || realRoom.windows !== "none") ? (naturalSky.dark < 0.3 ? 0.5 : 0.72) : 0.85;
@@ -2269,10 +2272,10 @@ export const Environment3D: React.FC<{
           {!realRoom && enclosure?.ceiling === "beamed" && [-6, -2, 2, 6].map((bx, i) => (
             <InkBox key={i} size={[0.45, 0.45, 8]} position={[bx, 8.6, 3.6]} color={wallTrim} castShadow={false} />
           ))}
-          {!realRoom && (enclosure?.ceiling === "flat" || (realistic && isPrison)) && (
+          {!realRoom && enclosure?.ceiling === "flat" && (
             <InkBox size={[26, 0.4, 18.5]} position={[0, 9.2, 9]} color={wallTrim} kind={isPrison ? "stone" : "plaster"} castShadow={false} />
           )}
-          {enclosure?.ceiling === "vaulted" && (
+          {!(realistic && isPrison) && enclosure?.ceiling === "vaulted" && (
             <group>
               {/* Ribbed barrel-vault transverse arches + upper vault shell */}
               {[0.5, 3.2, 5.9, 8.6].map((vz, i) => (
@@ -2545,10 +2548,17 @@ export const Environment3D: React.FC<{
             [3.2, -9.6, 0.96, -0.2],
           ] as const)
             .filter(([, pz]) => !isZInWater(waterLayout, pz, SHORELINE_TREE_MARGIN))
-            .map(([px, pz, sc, rotY], i) => (
+            .map(([px, pz, sc, rotY], i) => realistic ? (
+              <RealisticCactus key={i} kind={i} position={[px, 0, pz]} scale={sc} turn={rotY} />
+            ) : (
               <Cactus3D key={i} position={[px, 0, pz]} scale={sc} rotY={rotY} />
             ))}
-          <Inked thickness={0.03}>
+          {realistic ? (
+            <>
+              <RealisticRock color="#B08A63" size={0.62} seed={5} position={[-3.7, 0, -4.9]} turn={0.4} />
+              <RealisticRock color="#A87B55" size={0.5} seed={8} position={[4.0, 0, -4.4]} turn={-0.5} />
+            </>
+          ) : <Inked thickness={0.03}>
             <mesh
               geometry={toBufferGeometry("arid-boulder-a", () => buildBoulderData({ radius: 0.62, rockHex: "#B88A5E", mossHex: "#D4AF82", seed: 51 }))}
               position={[-4.5, 0.32, -3.2]}
@@ -2569,7 +2579,7 @@ export const Environment3D: React.FC<{
             >
               <SurfaceMaterial kind="rock" color="#FFFFFF" vertexColors />
             </mesh>
-          </Inked>
+          </Inked>}
         </group>
       )}
 

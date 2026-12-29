@@ -150,8 +150,9 @@ export const Bookshelf: React.FC<KindProps> = ({ color = WOOD }) => {
   );
 };
 
-export const Tv: React.FC<KindProps> = ({
-  color = DARK,
+/** The picture alone, facing the front round its own middle. */
+export const TvScreen: React.FC<KindProps & { size: [number, number] }> = ({
+  size,
   text,
   screenMotif = "tv-news",
   screenSubject = "auto",
@@ -173,15 +174,20 @@ export const Tv: React.FC<KindProps> = ({
     [screenMotif, screenSubject, screenAccent, text, linesKey],
   );
   return (
-    <group>
-      <Box s={[1.6, 0.95, 0.12]} p={[0, 0.48, 0]} c={color} />
-      <mesh position={[0, 0.48, 0.068]}>
-        <planeGeometry args={[1.45, 0.8]} />
-        <meshBasicMaterial map={screenTex} toneMapped={false} />
-      </mesh>
-    </group>
+    <mesh>
+      <planeGeometry args={size} />
+      <meshBasicMaterial map={screenTex} toneMapped={false} />
+    </mesh>
   );
 };
+export const Tv: React.FC<KindProps> = ({ color = DARK, ...screen }) => (
+  <group>
+    <Box s={[1.6, 0.95, 0.12]} p={[0, 0.48, 0]} c={color} />
+    <group position={[0, 0.48, 0.068]}>
+      <TvScreen {...screen} size={[1.45, 0.8]} />
+    </group>
+  </group>
+);
 
 export const Rug: React.FC<KindProps> = ({ color = "#E9D8B4" }) => (
   <group>

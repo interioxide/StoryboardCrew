@@ -335,6 +335,10 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 "enclosure": { "type": "room", "house": "bahay-na-bato" }
 ```
 
+A `prison` becomes a real cell: bare stone with iron rings in older eras, painted concrete blocks in modern ones, with the `ceiling` you choose. Any `windows` value gives it small barred openings high in the wall; leave it out for a cell with no daylight.
+
+A `tv`, `clock`, `electric-fan` and `chandelier` are built in full too. A chandelier's chain always reaches the ceiling, and its candles and a TV light the room when `lighting` is dark. `flora: "arid"` grows ribbed, spiny cactuses among rocks set into the sand.
+
 What the science worlds do on their own:
 
 - **Space:** stars are steady and planets, suns and black holes never bob. `planetStyle: "earth"` uses real coastlines and starts on Africa and Europe; the Moon shows its near side.

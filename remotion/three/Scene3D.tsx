@@ -439,7 +439,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
             solidObstacles={extractSolidSetPieceBoxes(snappedSetPieces)}
           />
         )}
-        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} modelCatalog={modelCatalog} lighting={activeLightingTo && activeLightingPct >= 0.5 ? activeLightingTo : scene3d.lighting} ceiling={scene3d.enclosure?.type === "room" ? roomHeight(scene3d.enclosure) : undefined} />}
+        {snappedDressing.length > 0 && <Dressing items={snappedDressing} hiddenIndices={hiddenDressing} frame={worldFrame} fps={fps} modelCatalog={modelCatalog} lighting={activeLightingTo && activeLightingPct >= 0.5 ? activeLightingTo : scene3d.lighting} ceiling={scene3d.enclosure?.type === "room" || scene3d.enclosure?.type === "prison" ? roomHeight(scene3d.enclosure) : undefined} />}
         {scene3d.practicals && scene3d.practicals.length > 0 && <Practicals practicals={scene3d.practicals} glow={postFx?.practicalGlow ?? 1} />}
         {scene3d.crowd && scene3d.crowd.length > 0 && (() => {
           const castSkinTones = Array.from(new Set(
