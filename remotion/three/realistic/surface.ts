@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { SurfaceMaterialKind } from "../../lib/materials";
 import { patternFor, type SurfacePattern } from "../../lib/realisticSurface";
-import { NOISE, NOISE_3D, WOOD } from "./glsl";
+import { NOISE, NOISE_3D, SAFE, STEADY, WOOD } from "./glsl";
 
 /**
  * Each sets `tint` (times the colour), `bump` (metres of relief) and `rough` (added). Given: `P` metres on the object, `s`
@@ -74,7 +74,7 @@ export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear:
       p.fragmentShader = p.fragmentShader
         .replace("#include <common>", `#include <common>
           varying vec3 vMetres, vSide; uniform float uSeed, uWear; uniform vec3 uLong; float sBump, sRough;
-          ${NOISE}${NOISE_3D}${WOOD}`)
+          ${NOISE}${NOISE_3D}${WOOD}${STEADY}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
           { vec3 P = vMetres + uSeed * 13.0; float px = length(fwidth(vMetres)) * 0.7;
             #define near(x) smoothstep((x), (x) * 0.3, px)
@@ -86,7 +86,8 @@ export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear:
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + sRough, 0.05, 1.0);")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition); vec3 r1 = cross(b, normal), r2 = cross(normal, a); float det = dot(a, r1);
-            normal = normalize(abs(det) * normal - sign(det) * (dFdx(sBump) * r1 + dFdy(sBump) * r2)); }`);
+            normal = steady(abs(det) * normal - sign(det) * (dFdx(sBump) * r1 + dFdy(sBump) * r2), normal); }`)
+        .replace("#include <opaque_fragment>", SAFE);
     },
   };
 }

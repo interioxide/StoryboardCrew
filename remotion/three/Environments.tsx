@@ -29,7 +29,7 @@ import { blendLightMood, cameraRelativeRimPos, keyDirectionFromAngles, moodFor, 
 import { isZInWater, WATER_LAYOUT_METRICS } from "../lib/worldPlacement";
 
 const SHORELINE_TREE_MARGIN = 0.5;
-import { aerialCommunityLayout, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
+import { aerialCommunityLayout, isInsideRoadCorridor, ROAD_HORIZON_SPAN, type AerialBuilding } from "../lib/aerialLayout";
 import { Inked } from "./Inked";
 import { getAoWallPlaneGeometry } from "../lib/geo/vertexAo";
 import { buildRoomTrimSpecs } from "../lib/geo/trim";
@@ -1290,6 +1290,20 @@ const DetailedCityBlock3D: React.FC<{
   );
 };
 
+/** Which community a wide shot fills the land with. */
+const communityKind = ({ era, backdrop, groundKind, flora }: { era?: Scene3dSpec["era"]; backdrop?: Scene3dSpec["backdrop"]; groundKind: string; flora?: string }) => {
+  const isPreColonial = era === "ancient" || era === "medieval";
+  const isColonial = era === "renaissance" || era === "early-modern";
+  const isNaturalGround = groundKind === "dirt" || groundKind === "grass" || groundKind === "sand";
+  const isWilderness =
+    isNaturalGround &&
+    (backdrop === "forest" ||
+      backdrop === "palms" ||
+      (backdrop === "mountains" && (flora === "tropical" || flora === "pine" || flora === "temperate")));
+  const isProvincial = !isWilderness && !isPreColonial && !isColonial && (backdrop === "mountains" || backdrop === "forest" || backdrop === "palms");
+  return { isPreColonial, isColonial, isWilderness, isProvincial };
+};
+
 /**
  * Era-aware surrounding 3D community / village / colonial pueblo / city infrastructure
  * rendered automatically for outdoor drone & high-altitude aerial shots so wide frames
@@ -1311,15 +1325,7 @@ const AerialCommunity3D: React.FC<{
   if (waterLayout === "full") return null;
   const isNight = lighting === "night" || lighting === "noir";
   const winCol = isNight ? "#FDE68A" : "#334155";
-  const isPreColonial = era === "ancient" || era === "medieval";
-  const isColonial = era === "renaissance" || era === "early-modern";
-  const isNaturalGround = groundKind === "dirt" || groundKind === "grass" || groundKind === "sand";
-  const isWilderness =
-    isNaturalGround &&
-    (backdrop === "forest" ||
-      backdrop === "palms" ||
-      (backdrop === "mountains" && (flora === "tropical" || flora === "pine" || flora === "temperate")));
-  const isProvincial = !isWilderness && !isPreColonial && !isColonial && (backdrop === "mountains" || backdrop === "forest" || backdrop === "palms");
+  const { isPreColonial, isColonial, isWilderness, isProvincial } = communityKind({ era, backdrop, groundKind, flora });
   const hasFrontWater = waterLayout === "river-bank" || waterLayout === "ocean-front";
 
   // 0. Natural wilderness / jungle / forest / mountain terrain (dense foliage, palms/trees, mossy boulders, fallen logs — fills foreground & sides without spawning modern houses)
@@ -1707,7 +1713,24 @@ export const Environment3D: React.FC<{
   const murk = weather === "mist" ? 0.22 : weather === "snow" ? 0.35 : weather === "rain" ? 0.5 : 1;
   const landColor = cover && groundColor === GROUND_DEFAULT_COLOR[rawGroundKind] ? NATURAL_GROUND[cover] : groundColor;
   const hasRoad = Boolean(groundSpec?.road);
-  const bare = useCallback((z: number) => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN) || (hasRoad && Math.abs(z + 1.9) < 2.4), [waterLayout, hasRoad]);
+  /** The roads a wide shot adds, so no grass grows through them. */
+  const townRoads = useMemo(() => {
+    const kind = communityKind({ era, backdrop, groundKind, flora: envPalette?.flora });
+    if (!aerialInfrastructure || !natural || waterLayout === "full" || kind.isWilderness) return [];
+    const path = (axis: "x" | "z", pos: number, width: number) => ({ axis, pos, width, span: 96, dashed: false });
+    if (kind.isPreColonial) return [path("x", -7.8, 1.8)];
+    if (kind.isColonial) return [path("x", -9, 2.6), path("z", -6.4, 2.2), path("z", 6.4, 2.2)];
+    return aerialCommunityLayout({
+      mode: kind.isProvincial ? "provincial" : "urban",
+      hasFrontWater: waterLayout === "river-bank" || waterLayout === "ocean-front",
+      hasBackWater: waterLayout === "horizon",
+      hasGroundRoad: hasRoad,
+    }).roads;
+  }, [aerialInfrastructure, natural, era, backdrop, groundKind, envPalette?.flora, waterLayout, hasRoad]);
+  const bare = useCallback(
+    (x: number, z: number) => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN) || (hasRoad && Math.abs(z + 1.9) < 2.4) || isInsideRoadCorridor(x, z, 0, 0, townRoads, false),
+    [waterLayout, hasRoad, townRoads],
+  );
   const trees = useMemo(() => {
     if (!natural || backdrop === "crystals") return [];
     const flora = envPalette?.flora;

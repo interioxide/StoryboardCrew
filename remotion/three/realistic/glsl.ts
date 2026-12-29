@@ -43,3 +43,9 @@ export const WOOD = /* glsl */ `
     float ring = s.y * 170.0 + knot * 7.0 + (fbm3(vec2(s.x * 2.6 + seed * 50.0, s.y * 14.0)) - 0.5) * 9.0; float grain = vn(vec2(s.x * 11.0 + seed * 9.0, ring)), fine = vn(s * vec2(190.0, 1500.0)), pore = smoothstep(0.66, 0.86, vn(s * vec2(130.0, 2600.0) + 9.0)), late = smoothstep(0.55, 0.95, abs(fract(ring * 0.5) * 2.0 - 1.0));
     return Wood(grain, fine, (1.0 - 0.3 * late) * (1.0 - 0.35 * pore) * (1.0 - 0.6 * min(1.0, knot * knot)));
   }`;
+
+/** A surface seen exactly edge-on has no slope to work out. One such bad pixel would spread into a black block in the glow pass. */
+export const STEADY = /* glsl */ `
+  vec3 steady(vec3 n, vec3 instead){ float l = dot(n, n); return l > 0.0 && l < 1e30 ? n * inversesqrt(l) : instead; }`;
+export const SAFE = `{ float sum = dot(outgoingLight, vec3(1.0)); if (!(sum >= 0.0 && sum < 1e5)) outgoingLight = vec3(0.0); }
+#include <opaque_fragment>`;

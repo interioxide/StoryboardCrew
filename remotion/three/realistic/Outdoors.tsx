@@ -9,7 +9,7 @@ import type { RealisticSky } from "../../lib/realisticLight";
 import { hash2i } from "../../lib/noise";
 import type { Tree } from "../../lib/realisticTrees";
 import { plantTexture, type TreeArt } from "../engineering/cutawayMaterials";
-import { NOISE, NOISE_3D, WOOD } from "./glsl";
+import { NOISE, NOISE_3D, WOOD, SAFE, STEADY } from "./glsl";
 
 export type GroundCover = "grass" | "dirt" | "sand" | "asphalt" | "cobble" | "tile" | "wood";
 export type FarLand = "plain" | "mountains" | "city";
@@ -113,13 +113,14 @@ export const RealisticGround: React.FC<{ cover: GroundCover; color: string; wet:
       Object.assign(p.uniforms, own);
       p.vertexShader = p.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGround;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xyz;");
       p.fragmentShader = p.fragmentShader
-        .replace("#include <common>", `#include <common>\nvarying vec3 vGround; uniform float uWet; float gBump, gRough; mat2 turn(float a){ return mat2(cos(a), sin(a), -sin(a), cos(a)); }\n${NOISE}${NOISE_3D}${WOOD}`)
+        .replace("#include <common>", `#include <common>\nvarying vec3 vGround; uniform float uWet; float gBump, gRough; mat2 turn(float a){ return mat2(cos(a), sin(a), -sin(a), cos(a)); }\n${NOISE}${NOISE_3D}${WOOD}${STEADY}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
           { vec2 g = vGround.xz; float far = length(vGround - cameraPosition), bump = 0.0, rough = 0.94; vec3 base = diffuseColor.rgb, col = base; ${COVER[cover]} ${snow ? "float drift = smoothstep(0.30, 0.58, 0.6 * fbm(g * 0.7) + 0.4 * fbm(g * 5.0) + bump * 6.0); col = mix(col, vec3(0.74, 0.79, 0.86) * (0.9 + 0.16 * fbm(g * 3.0)), drift * 0.94); rough = mix(rough, 0.8, drift); bump = mix(bump, 0.02 * fbm(g * 2.0) + 0.02, drift);" : ""} diffuseColor.rgb = col; gBump = bump; gRough = rough; }`)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gRough;")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition); vec3 r1 = cross(b, normal), r2 = cross(normal, a); float det = dot(a, r1), px = length(fwidth(vGround.xz));
-            normal = normalize(abs(det) * normal - sign(det) * smoothstep(0.12, 0.01, px) * (dFdx(gBump) * r1 + dFdy(gBump) * r2)); }`);
+            normal = steady(abs(det) * normal - sign(det) * smoothstep(0.12, 0.01, px) * (dFdx(gBump) * r1 + dFdy(gBump) * r2), normal); }`)
+        .replace("#include <opaque_fragment>", SAFE);
     };
     m.customProgramCacheKey = () => `realistic-ground-${cover}-${snow}`;
     return m;
@@ -130,7 +131,7 @@ export const RealisticGround: React.FC<{ cover: GroundCover; color: string; wet:
 const at = (n: number, seed: number) => hash2i(n, seed, 977);
 const BLADES = 60000;
 /** Blades of grass round the middle of the scene, thinner and fewer farther out. `clear` keeps a road or a shore bare. */
-export const RealisticGrass: React.FC<{ color: string; t: number; middle: readonly [number, number]; clear: (z: number) => boolean }> = ({ color, t, middle, clear }) => {
+export const RealisticGrass: React.FC<{ color: string; t: number; middle: readonly [number, number]; clear: (x: number, z: number) => boolean }> = ({ color, t, middle, clear }) => {
   const ref = useRef<THREE.InstancedMesh>(null);
   const time = useRef({ value: 0 });
   time.current.value = t;
@@ -162,7 +163,7 @@ export const RealisticGrass: React.FC<{ color: string; t: number; middle: readon
       const [a, r] = [at(i, 1) * Math.PI * 2, 15 * at(i, 2) ** 0.8];
       // Tufts, not an even lawn.
       const [cx, cz] = [Math.cos(a) * r + middle[0], Math.sin(a) * r + middle[1]];
-      if (clear(cz) || hash2i(Math.floor(cx * 2.2), Math.floor(cz * 2.2), 31) < 0.12) continue;
+      if (clear(cx, cz) || hash2i(Math.floor(cx * 2.2), Math.floor(cz * 2.2), 31) < 0.12) continue;
       const tall = (0.045 + 0.075 * at(i, 5)) * (1 + 0.6 * hash2i(Math.floor(cx * 0.9), Math.floor(cz * 0.9), 7));
       m.compose(new THREE.Vector3(cx, 0, cz), q.setFromAxisAngle(up, at(i, 6) * Math.PI * 2), new THREE.Vector3(0.011 + 0.006 * r / 6, tall, tall));
       mesh.setMatrixAt(n, m);
