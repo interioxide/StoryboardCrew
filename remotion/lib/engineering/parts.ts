@@ -1,6 +1,6 @@
 /** Names shared by the fact sheet, the validator and the renderer. Pure: no Node or React imports. */
 export const ENGINE_PARTS = [
-  "cylinder-block", "cylinder-head", "crankshaft", "connecting-rod", "piston", "piston-pin", "piston-rings",
+  "cylinder-block", "crankcase", "cylinder-head", "head-cover", "crankshaft", "connecting-rod", "piston", "piston-pin", "piston-rings",
   "camshaft", "intake-rocker", "exhaust-rocker", "timing-drive", "intake-valve", "exhaust-valve", "valve-springs", "spark-plug", "intake-port", "exhaust-port",
 ] as const;
 
@@ -10,6 +10,13 @@ export const CAR_ENGINE_PARTS = [
   "camshaft", "tappets", "intake-valve", "exhaust-valve", "valve-springs", "spark-plug", "fuel-injector",
   "water-jacket", "flywheel", "oil-pan",
 ] as const;
+
+/** Housings joined to another: cutting or fading the first does the same to the second, so nothing hides what was opened. */
+const JOINED: Record<string, string> = { "cylinder-block": "crankcase", "cylinder-head": "head-cover" };
+
+/** The named parts, with the housings that open along with them. */
+export const withJoined = (parts: readonly string[]): string[] =>
+  [...new Set(parts.flatMap(p => (JOINED[p] ? [p, JOINED[p]] : [p])))];
 
 export type CarEnginePart = (typeof CAR_ENGINE_PARTS)[number];
 

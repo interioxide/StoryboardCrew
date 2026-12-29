@@ -21,6 +21,8 @@ export function partAnchor(d: EngineDims, deg: number, part: EnginePart): Point 
     [side * (l.seatX + (up - lift) * Math.sin(l.lean)), l.seatY + (up - lift) * Math.cos(l.lean), 4];
   const at: Record<EnginePart, Point> = {
     "cylinder-block": [-48, 96, 0],
+    crankcase: [-56, -20, 0],
+    "head-cover": [-44, l.headTopY + 30, 0],
     "cylinder-head": [-36, l.deckY + 32, 0],
     "intake-port": [-34, l.deckY + 20, 0],
     "exhaust-port": [34, l.deckY + 20, 0],
@@ -32,12 +34,12 @@ export function partAnchor(d: EngineDims, deg: number, part: EnginePart): Point 
     camshaft: [0, l.camY, 8],
     "intake-rocker": [-l.pivotX, l.rockerY + 3, 8],
     "exhaust-rocker": [l.pivotX, l.rockerY + 3, 8],
-    // The chain runs behind the cylinder, so point at where it wraps the camshaft sprocket, which shows.
-    "timing-drive": [2 - l.camSprocketR, l.camY, l.chainZ],
+    // The chain runs behind the cylinder, so point at where it goes over the camshaft sprocket, which shows between the rockers.
+    "timing-drive": [-6, l.camY + l.camSprocketR, l.chainZ],
     "intake-valve": onValve(-1, 18, p.intakeLift),
     "exhaust-valve": onValve(1, 18, p.exhaustLift),
     "valve-springs": onValve(-1, (l.springSeat + l.springTop) / 2, 0),
-    "spark-plug": [0, l.deckY - 2, -8],
+    "spark-plug": [0, l.deckY + 25, 41],
   };
   return at[part];
 }
@@ -46,7 +48,7 @@ export type ForceArrow = { from: Point; to: Point };
 
 /**
  * A straight arrow showing which way the force on a part acts at this pose, or null when there is none to show:
- * gas pushes the piston and rod while compressing and on the power stroke; a rocker pushes only an open valve.
+ * gas pushes the piston and rod down on the power stroke, and the crank pushes them up while compressing; a rocker pushes only an open valve.
  */
 export function forceArrow(d: EngineDims, deg: number, part: (typeof FORCE_PARTS)[number]): ForceArrow | null {
   const p = enginePose(d, deg);
@@ -54,15 +56,16 @@ export function forceArrow(d: EngineDims, deg: number, part: (typeof FORCE_PARTS
   const pushed = p.stroke === "power" || p.stroke === "compression";
   if (part === "piston") {
     if (!pushed) return null;
-    // Gas pressure pushes the crown toward the crank.
     const y = p.pistonPinY + 18;
+    if (p.stroke === "compression") return { from: [0, y - 40, d.bore / 2 + 2], to: [0, y - 6, d.bore / 2 + 2] };
+    // Gas pressure pushes the crown toward the crank.
     return { from: [0, y + 34, 16], to: [0, y, 16] };
   }
   if (part === "connecting-rod") {
     if (!pushed) return null;
     const from: Point = [0, p.pistonPinY, 16];
     const to: Point = [p.crankPin[0], p.crankPin[1], 16];
-    return { from, to };
+    return p.stroke === "compression" ? { from: to, to: from } : { from, to };
   }
   // The rocker pushes the valve open along its own axis.
   const side = part === "intake-valve" ? -1 : 1;

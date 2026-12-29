@@ -4,6 +4,7 @@
  * Shapes the sheet does not give (fins, ports, arm lengths, sprockets) are drawing dimensions, never shown as numbers.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { camLobeRadius, type EngineDims, type Valve } from "./kinematics.ts";
 import { CRANK_SPROCKET_TEETH } from "./motion.ts";
 
@@ -108,28 +109,90 @@ function ring(outer: number, inner: number, from: number, to: number, y = 0, bev
   return extrude(s, from, to, bevel);
 }
 
-/** Cylinder block: a rounded-corner cast barrel with the bore, cam chain slot, and rounded air-cooling fins. */
+/** Several closed solids drawn, cut and capped as one. */
+const joined = (list: THREE.BufferGeometry[]): THREE.BufferGeometry =>
+  mergeGeometries(list.map(g => (g.index ? g.toNonIndexed() : g)))!;
+
+/** A closed outline with every corner rounded by up to `r`. */
+function rounded(points: [number, number][], r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const n = points.length;
+  points.forEach((p, i) => {
+    const toward = (q: [number, number]): [number, number] => {
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const k = Math.min(r, len / 2.2) / len;
+      return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    };
+    const a = toward(points[(i + n - 1) % n]!);
+    const b = toward(points[(i + 1) % n]!);
+    if (i) s.lineTo(...a); else s.moveTo(...a);
+    s.quadraticCurveTo(p[0], p[1], ...b);
+  });
+  s.closePath();
+  return s;
+}
+
+/** Wall of the cast-iron sleeve pressed into the aluminium barrel. */
+const LINER = 3.5;
+/** Bottom of the barrel, where it stands on the crankcase. */
+const BARREL_FOOT = 44;
+/** How far the crankcase reaches from the crank centre: away from the barrel, and down to its sump as the engine lies. */
+export const CASE_END = 62;
+export const CASE_SUMP = 76;
+/** Height of the head cover's top above the deck. */
+export const COVER_TOP = 96;
+
+/** Cylinder barrel: the body with its bore and cam chain tunnel, its air-cooling fins, and the iron liner. */
 function block(d: EngineDims, l: EngineLayout): THREE.BufferGeometry[] {
-  const bottom = 44;
   const plan = (half: number) => {
     const s = roundedRect(half, half, 7);
-    s.holes.push(circle(0, 0, d.bore / 2));
+    s.holes.push(circle(0, 0, d.bore / 2 + LINER));
     s.holes.push(new THREE.Path([[-22, 31], [22, 31], [22, 39], [-22, 39]].map(([x, z]) => new THREE.Vector2(x, z))));
     return s;
   };
   // Drawn in the xz plane, then stood up along y (shape y becomes -z).
-  const stand = (half: number, from: number, to: number) => extrude(plan(half), from, to).rotateX(-Math.PI / 2);
-  const solids = [stand(43, bottom, l.deckY)];
-  let idx = 0;
-  for (let y = bottom + 8; y < l.deckY - 6; y += 11) {
-    const reach = 51 + Math.min(4, idx * 0.6);
-    const fin = roundedRect(reach, reach, 9);
-    const hole = roundedRect(43, 43, 7);
-    fin.holes.push(new THREE.Path(hole.getPoints(16).reverse()));
-    solids.push(extrude(fin, y, y + 3.2).rotateX(-Math.PI / 2));
-    idx++;
+  const body = extrude(plan(43), BARREL_FOOT, l.deckY).rotateX(-Math.PI / 2);
+  const fins: THREE.BufferGeometry[] = [];
+  for (let y = BARREL_FOOT + 10; y < l.deckY - 4; y += 8.5) {
+    const fin = roundedRect(55, 55, 11);
+    fin.holes.push(new THREE.Path(roundedRect(43, 43, 7).getPoints(16).reverse()));
+    fins.push(extrude(fin, y, y + 2.4, 0.5).rotateX(-Math.PI / 2));
   }
-  return solids;
+  return [body, joined(fins), ring(d.bore / 2 + LINER, d.bore / 2, BARREL_FOOT - 4, l.deckY).rotateX(-Math.PI / 2)];
+}
+
+/** Crankcase: closed walls round the crank with a sump, a round magneto cover, bolts, and the lugs it hangs from. */
+function crankcase(d: EngineDims): THREE.BufferGeometry[] {
+  const mouth = d.bore / 2 + LINER;
+  // The sump is on the exhaust side (+x), which is underneath as the engine lies in a motorcycle.
+  const outer: [number, number][] = [[-48, BARREL_FOOT], [-59, 24], [-61, -10], [-54, -44], [-30, -CASE_END], [34, -CASE_END], [62, -50], [CASE_SUMP, -22], [CASE_SUMP, 18], [62, 39], [48, BARREL_FOOT]];
+  const inner: [number, number][] = [[43, 36], [57, 32], [69, 14], [69, -19], [57, -44], [31, -55], [-27, -55], [-47, -39], [-54, -10], [-52, 21], [-43, 36]];
+  const walls = rounded([
+    ...outer, [mouth, BARREL_FOOT], [mouth, 36], ...inner, [-mouth, 36], [-mouth, BARREL_FOOT],
+  ], 20);
+  const face = () => rounded(outer, 20);
+  const bolts = outer.map(([x, y]) => new THREE.CylinderGeometry(3.4, 3.4, 4, 6).rotateX(Math.PI / 2).translate(x * 0.88, y * 0.88, 42));
+  return [joined([
+    extrude(walls, -43, 36), extrude(face(), -47, -43), extrude(face(), 36, 40), ...bolts,
+    ring(38, 0.01, 40, 47, 0, 1.5), ring(24, 0.01, 47, 49, 0, 0.6),
+    ...[-34, 14].map(y => new THREE.BoxGeometry(12, 14, 34).translate(-61, y, -3)),
+  ])];
+}
+
+/** The cover over the cam and rockers, with cooling ribs on top. */
+function headCover(l: EngineLayout): THREE.BufferGeometry[] {
+  const at = (pts: [number, number][]) => pts.map(([x, y]): [number, number] => [x, y + l.headTopY]);
+  const outer = at([[-48, 0], [-48, 30], [-42, 46], [-27, 55], [27, 55], [42, 46], [48, 30], [48, 0]]);
+  const inner = at([[44, 0], [44, 29.5], [38.6, 43.4], [25.8, 51], [-25.8, 51], [-38.6, 43.4], [-44, 29.5], [-44, 0]]);
+  const foot = at([[-52, 0], [52, 0], [52, 5], [-52, 5]]);
+  const lip = (from: number, to: number) => at([[from, 0], [to, 0], [to, 5], [from, 5]]);
+  return [joined([
+    extrude(rounded([...outer, ...inner], 12), -43, 30),
+    extrude(rounded(outer, 12), -47, -43), extrude(rounded(outer, 12), 30, 34),
+    extrude(polygon(foot), 34, 38), extrude(polygon(lip(-52, -48)), -47, 34), extrude(polygon(lip(48, 52)), -47, 34),
+    ...[-27, -9, 9, 27].map(x => new THREE.BoxGeometry(3, 4, 70).translate(x, l.headTopY + 56, -6)),
+    ring(15, 0.01, 34, 39, l.camY, 1.2),
+  ])];
 }
 
 /** The port channel outline of one side, in the head's own height (0 = deck). Exhaust mirrors intake. */
@@ -145,6 +208,7 @@ function portOutline(d: EngineDims, l: EngineLayout, valve: Valve): { lower: [nu
   };
 }
 
+/** The head: ports, chain tunnel, cam bearing and cooling fins, then the bronze guides the valve stems run in. */
 function head(d: EngineDims, l: EngineLayout): THREE.BufferGeometry[] {
   const at = (pts: [number, number][]) => pts.map(([x, y]): [number, number] => [x, y + l.deckY]);
   const intake = portOutline(d, l, "intake");
@@ -155,8 +219,25 @@ function head(d: EngineDims, l: EngineLayout): THREE.BufferGeometry[] {
   ]));
   const lowerLeft = polygon(at([[-43, 0], ...intake.lower]));
   const lowerRight = polygon(at([[43, 0], ...[...exhaust.lower].reverse()]));
-  const back = polygon(at([[-43, 0], [43, 0], [43, top], [-43, top]]));
-  return [extrude(main, -22, 30), extrude(lowerLeft, -22, 30), extrude(lowerRight, -22, 30), extrude(back, -30, -24)];
+  const slab = (x0: number, x1: number) => polygon(at([[x0, 0], [x1, 0], [x1, top], [x0, top]]));
+  const fin = (y: number) => {
+    const s = roundedRect(55, 47, 9);
+    s.holes.push(new THREE.Path(polygon([[-43, -39], [43, -39], [43, 41], [-43, 41]]).getPoints().reverse()));
+    return extrude(s, l.deckY + y, l.deckY + y + 2.4, 0.5).rotateX(-Math.PI / 2).translate(0, 0, -6);
+  };
+  const bearing = polygon(at([[-13, top], [13, top], [9, 66], [-9, 66]]));
+  bearing.holes.push(circle(0, l.camY, 6.3));
+  const guide = (side: -1 | 1) => ring(5.2, 2.9, 17, l.springSeat + 4).rotateX(-Math.PI / 2)
+    .rotateZ(-side * l.lean).translate(side * l.seatX, l.seatY, 0);
+  return [
+    joined([
+      extrude(main, -22, 30), extrude(lowerLeft, -22, 30), extrude(lowerRight, -22, 30),
+      extrude(slab(-43, 43), -30, -24), extrude(slab(-43, 43), 30, 33),
+      extrude(slab(-43, -31), -43, -30), extrude(slab(31, 43), -43, -30), extrude(slab(-43, 43), -47, -43),
+      extrude(bearing, -22, -16), fin(29), fin(34.5),
+    ]),
+    joined([guide(-1), guide(1)]),
+  ];
 }
 
 function port(d: EngineDims, l: EngineLayout, valve: Valve): THREE.BufferGeometry[] {
@@ -201,16 +282,24 @@ function rod(d: EngineDims): THREE.BufferGeometry[] {
   ];
 }
 
+/** Piston: hollow crown with its ring grooves, two thrust skirts, and the bosses that hold the pin. */
 function piston(d: EngineDims): THREE.BufferGeometry[] {
   const R = d.bore / 2 - 0.15;
   const groove = (top: number, height: number): [number, number][] =>
     [[R, top], [R - 2.6, top], [R - 2.6, top - height], [R, top - height]];
-  // Subtle chamfered crown + machined ring lands + sculpted skirt profile
-  return [turned([
+  const crown = turned([
     [0, CROWN - 1.2], [R * 0.58, CROWN - 1.2], [R * 0.74, CROWN], [R - 1.0, CROWN], [R, CROWN - 0.9],
     ...groove(15, 1.5), ...groove(11.5, 1.5), ...groove(8, 2.4),
-    [R, -13], [R - 0.8, -14], [R - 3.2, -14], [R - 3.6, 4], [0, 4],
-  ].reverse() as [number, number][])];
+    [R, 2], [R - 4.4, 2], [R - 4.4, 8], [R - 8, 12], [0, 12],
+  ].reverse() as [number, number][], 72);
+  const skirt = (middle: number) => {
+    const s = new THREE.Shape();
+    s.absarc(0, 0, R - 0.1, middle - 0.92, middle + 0.92, false);
+    s.absarc(0, 0, R - 3.2, middle + 0.92, middle - 0.92, true);
+    s.closePath();
+    return extrude(s, -17, 2.5, 0.5).rotateX(-Math.PI / 2);
+  };
+  return [crown, joined([skirt(0), skirt(Math.PI), ring(10.6, 6.5, 9, R - 4.5, 0, 0.6), ring(10.6, 6.5, 4.5 - R, -9, 0, 0.6)])];
 }
 
 function pistonRings(d: EngineDims): THREE.BufferGeometry[] {
@@ -308,7 +397,11 @@ export function springGeometry(radius: number, wire: number, height: number): TH
 
 /** Spark plug along +y from its electrode at the origin, with crush collar, hex nut, and ribbed porcelain insulator. */
 const sparkPlug = () => [
-  turned([[0, 0], [1.1, 0], [1.1, 3.8], [0, 3.8]], 16),
+  // The centre electrode and the earth strap bent under it.
+  joined([
+    turned([[0, 0], [1.1, 0], [1.1, 3.8], [0, 3.8]], 16),
+    new THREE.BoxGeometry(5.4, 0.9, 2.2).translate(2.2, -1.7, 0), new THREE.BoxGeometry(0.9, 6, 2.2).translate(4.5, 1.1, 0),
+  ]),
   turned([
     [0, 3.8], [5.2, 3.8], [5.6, 4.6], [5.2, 6], [5.6, 7.5], [5.2, 9],
     [5.6, 10.5], [5.2, 12], [5.6, 13.5], [5.5, 18.5], [7.2, 18.5], [7.2, 20], [0, 20],
@@ -354,6 +447,8 @@ export function chainPath(l: EngineLayout): { points: [number, number][]; length
 
 export interface EngineSolids {
   block: THREE.BufferGeometry[];
+  crankcase: THREE.BufferGeometry[];
+  cover: THREE.BufferGeometry[];
   head: THREE.BufferGeometry[];
   intakePort: THREE.BufferGeometry[];
   exhaustPort: THREE.BufferGeometry[];
@@ -374,7 +469,7 @@ export interface EngineSolids {
 
 /** Which named part each set of solids belongs to (see parts.ts). */
 export const SOLID_PART: Record<keyof EngineSolids, string> = {
-  block: "cylinder-block", head: "cylinder-head", intakePort: "intake-port", exhaustPort: "exhaust-port",
+  block: "cylinder-block", crankcase: "crankcase", cover: "head-cover", head: "cylinder-head", intakePort: "intake-port", exhaustPort: "exhaust-port",
   crankshaft: "crankshaft", rod: "connecting-rod", piston: "piston", pin: "piston-pin", rings: "piston-rings",
   camshaft: "camshaft", intakeRocker: "intake-rocker", exhaustRocker: "exhaust-rocker",
   intakeValve: "intake-valve", exhaustValve: "exhaust-valve", springs: "valve-springs", plug: "spark-plug",
@@ -391,7 +486,7 @@ export function engineSolids(d: EngineDims): EngineSolids {
     const l = engineLayout(d);
     const spring = springGeometry(6.5, 1.15, l.springTop - l.springSeat);
     out = {
-      block: block(d, l), head: head(d, l), intakePort: port(d, l, "intake"), exhaustPort: port(d, l, "exhaust"),
+      block: block(d, l), crankcase: crankcase(d), cover: headCover(l), head: head(d, l), intakePort: port(d, l, "intake"), exhaustPort: port(d, l, "exhaust"),
       crankshaft: crankshaft(d), rod: rod(d), piston: piston(d), pin: [bar(0, 0, 6.5, -(d.bore / 2 - 3), d.bore / 2 - 3)],
       rings: pistonRings(d), camshaft: camshaft(d, l), intakeRocker: rocker(l, "intake"), exhaustRocker: rocker(l, "exhaust"),
       intakeValve: valveSolids(d, l, "intake"), exhaustValve: valveSolids(d, l, "exhaust"),

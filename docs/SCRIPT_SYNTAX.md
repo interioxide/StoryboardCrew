@@ -359,21 +359,23 @@ A ready-built, moving **four-stroke engine** on a studio stage, with cuts, gas f
 | `azimuth` | camera angle in degrees, −90 to 90 (16 when left out) |
 | `displayScale` | how many times life size (default 6); a note says so on screen |
 | `motion` | `startDeg` (0 = top dead centre, start of power; power 0–180, exhaust 180–360, intake 360–540, compression 540–720), `shownRpm` (default 20, `0` holds still), `atWord`/`atPct`, `holdAtDeg` with `holdAtWord`/`holdAtPct` |
-| `cut` | section cut of `parts`; `axis` `x`/`y`/`z` (default `z`), `at` in real mm from the crank centre. Shafts, pins, valves, springs and the rod stay whole unless listed in `allowWhole` |
+| `cut` | section cut of `parts`; `axis` `x`/`y`/`z` (default `z`), `at` in real mm from the crank centre. Shafts, pins, valves, springs and the rod stay whole unless listed in `allowWhole`. On a four-stroke engine, cutting `cylinder-block` also opens the `crankcase`, and `cylinder-head` the `head-cover` (the same goes for `seeThrough`); a cut with no `atWord`/`atPct` is open from the first frame |
 | `seeThrough` | fades the named `parts` to a shell |
 | `explode` | exploded view of all or some `parts`; the engine must be holding still. Prefer a few parts in 9:16: a full one is very small |
 | `flow` | gas in the ports and cylinder |
 | `heat` | relative heat colours and a legend (`atWord`/`atPct`) |
 | `strokeName` | names the current stroke |
-| `motorcycle` | puts the engine in a motorcycle: `"whole"` shows all of it, its side opening to the engine; `"fade"` starts on it and fades to the engine alone. Four-stroke engine only; leave it out for any other machine |
+| `motorcycle` | puts the engine in a motorcycle: `"whole"` shows all of it, its side opening to the engine; `"fade"` starts on it and fades to the engine alone. With or without it the engine lies on its side, head to the right, as it does in a real step-through. Four-stroke engine only; leave it out for any other machine |
 | `exhaust` | `true` adds the exhaust pipe and muffler, smoking (four-stroke engine only) |
 | `arrows` | `force` on `piston`, `connecting-rod`, `intake-valve`, `exhaust-valve` (shown only while something pushes); `torque` on `crankshaft`, `camshaft` |
 | `dimensions` | a measurement line for `bore`, `stroke`, `rodLength`, `intakeValveDiameter`, `exhaustValveDiameter`, `ivoBtdc`, `ivcAbdc`, `evoBbdc`, `evcAtdc` or `sparkBtdc` |
 | `labels` | `part`, plus `text` and/or `value` (a sheet id); `spotlight` dims the other parts |
 
+**Camera on a four-stroke engine** (`scene3d.camera`): `low-angle-push` looks up from below then rises, `orbit-right`/`orbit-left` sweep round it, `dolly-in`/`close-up-push` come down from above and in, `pull-back-reveal`/`dolly-out` open out from close. Any other value drifts slowly. `motorcycle: "whole"` always opens low by the front wheel and comes round to the engine. Add `zoom` to end close: on `piston` it keeps the valves in view.
+
 **One stroke per scene:** when the line describes a stroke, start just inside it and set `shownRpm` to about 27 ÷ the scene's seconds (about 5 for a 5 s scene). At the default 20 a stroke lasts 1.5 s and the picture runs ahead of the voice. The QA never-still gate skips engine scenes, so slow is fine.
 
-Timed items take `atWord`/`atPct` and `untilWord`/`untilPct`. **Parts:** `cylinder-block`, `cylinder-head`, `crankshaft`, `connecting-rod`, `piston`, `piston-pin`, `piston-rings`, `camshaft`, `intake-rocker`, `exhaust-rocker`, `timing-drive`, `intake-valve`, `exhaust-valve`, `valve-springs`, `spark-plug`, `intake-port`, `exhaust-port`.
+Timed items take `atWord`/`atPct` and `untilWord`/`untilPct`. **Parts:** `cylinder-block`, `crankcase`, `cylinder-head`, `head-cover`, `crankshaft`, `connecting-rod`, `piston`, `piston-pin`, `piston-rings`, `camshaft`, `intake-rocker`, `exhaust-rocker`, `timing-drive`, `intake-valve`, `exhaust-valve`, `valve-springs`, `spark-plug`, `intake-port`, `exhaust-port`.
 
 Validation fails when more than the style bible's `engineering.max_labels` show at once (4 in 9:16, 8 in 16:9), when a label types a measurement, when a shown value is not `sourced` or `derived`, or when the valves would hit the piston. It warns when a label is too brief to read.
 

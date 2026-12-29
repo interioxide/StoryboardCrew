@@ -73,7 +73,7 @@ export type Annotations = {
 };
 
 export type Subject<Pose> = {
-  /** Backdrop style: `"studio"` (default clean grid), `"valley"` (outdoor sky + mountains), `"section"` (cutaway earth), or `"workshop"` (cinematic dark automotive bay). */
+  /** Backdrop style: `"studio"` (default clean grid), `"valley"` (outdoor sky + mountains), `"section"` (cutaway earth), or `"workshop"` (motorcycle repair shop). */
   stageStyle?: "studio" | "valley" | "section" | "workshop" | undefined;
   /** What the camera frames, in stage millimetres, when the subject brings its own world and close-ups. */
   shot?: ((part?: string) => { min: Point; max: Point }) | undefined;

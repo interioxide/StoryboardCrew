@@ -22,6 +22,27 @@ const FILM = {
     gl_FragColor = vec4(c, t.a); }`,
 };
 
+/** Softens what lies behind the machine, more with distance. The machine's own pixels are left out, so it has no halo. */
+const BLUR = {
+  uniforms: {
+    tDiffuse: { value: null }, tDepth: { value: null }, near: { value: 0.1 }, far: { value: 100 },
+    start: { value: 0 }, end: { value: 1 }, aspect: { value: 1 },
+  },
+  vertexShader: FILM.vertexShader,
+  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform float near, far, start, end, aspect; varying vec2 vUv;
+    float soft(vec2 uv){ float d = texture2D(tDepth, uv).x; return smoothstep(start, end, near * far / (far - d * (far - near))); }
+    void main(){
+      vec4 own = texture2D(tDiffuse, vUv); float s = soft(vUv);
+      if (s < 0.01) { gl_FragColor = own; return; }
+      vec3 sum = min(own.rgb, vec3(3.0)); float total = 1.0;
+      for (int i = 1; i < 40; i++) {
+        float f = float(i); float a = f * 2.39996; float r = sqrt(f / 40.0) * 0.0085 * s;
+        vec2 uv = vUv + vec2(cos(a) / aspect, sin(a)) * r; float w = smoothstep(0.0, 0.2, soft(uv));
+        sum += min(texture2D(tDiffuse, uv).rgb, vec3(3.0)) * w; total += w;
+      }
+      gl_FragColor = vec4(sum / total, own.a); }`,
+};
+
 const COPIED = [
   "side", "colorWrite", "depthWrite", "depthTest", "stencilWrite", "stencilFunc", "stencilRef",
   "stencilFail", "stencilZFail", "stencilZPass",
@@ -31,8 +52,8 @@ const COPIED = [
  * The stage's own composer: multisampled, with a stencil for cut faces, and crevice shading whose depth and normals
  * are drawn with each mesh's own clipping, so removed material leaves no shading behind.
  */
-export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; shade: boolean; grade?: boolean }> = ({
-  samples, aoIntensity, shade, grade = false,
+export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; shade: boolean; grade?: boolean; blur?: { from: number; to: number } }> = ({
+  samples, aoIntensity, shade, grade = false, blur,
 }) => {
   const { gl, scene, camera, size } = useThree();
   const fx = useMemo(() => {
@@ -56,10 +77,16 @@ export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; s
       pass.setSize = () => setSize(w, h);
       composer.addPass(gtao);
     }
+    let lens: ShaderPass | null = null;
+    if (blur) {
+      lens = new ShaderPass(BLUR);
+      lens.uniforms.tDepth!.value = depth;
+      composer.addPass(lens);
+    }
     composer.addPass(new OutputPass());
     if (grade) composer.addPass(new ShaderPass(FILM));
-    return { composer, gtao, gbuffer, twins: new WeakMap<THREE.Material, THREE.Material>() };
-  }, [gl, scene, camera, size.width, size.height, samples, aoIntensity, grade]);
+    return { composer, gtao, lens, gbuffer, twins: new WeakMap<THREE.Material, THREE.Material>() };
+  }, [gl, scene, camera, size.width, size.height, samples, aoIntensity, grade, Boolean(blur)]);
 
   useEffect(() => () => {
     fx.gtao?.dispose();
@@ -79,6 +106,12 @@ export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; s
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || Array.isArray(mesh.material)) return;
       const own = mesh.material;
+      // Gas, smoke and light beams have no surface to shade or focus on.
+      if (blur && own.transparent && !own.depthWrite && mesh.visible) {
+        mesh.visible = false;
+        hidden.push(mesh);
+        return;
+      }
       let twin = fx.twins.get(own);
       if (!twin) {
         twin = new THREE.MeshNormalMaterial();
@@ -106,9 +139,16 @@ export const EngineeringPost: React.FC<{ samples: number; aoIntensity: number; s
 
   useFrame(() => {
     // Crevice shading would darken heat colours away from the legend.
-    if (fx.gtao) {
-      fx.gtao.enabled = shade;
-      if (shade) drawGBuffer();
+    if (fx.gtao) fx.gtao.enabled = shade;
+    if ((fx.gtao && shade) || fx.lens) drawGBuffer();
+    if (fx.lens && blur) {
+      const eye = camera as THREE.PerspectiveCamera;
+      const u = fx.lens.uniforms;
+      u.near!.value = eye.near;
+      u.far!.value = eye.far;
+      u.start!.value = blur.from;
+      u.end!.value = blur.to;
+      u.aspect!.value = size.width / size.height;
     }
     fx.composer.render();
   }, 1);

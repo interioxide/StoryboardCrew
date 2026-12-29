@@ -5,7 +5,8 @@ import { planModel } from "./planModel.js";
 import type { ModelFile } from "../script/modelFile.js";
 import { MACHINE_SHEET_FILE, type MachineSheet } from "../script/machineSheet.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
-import type { CharacterSpec, ScriptJson } from "../script/scriptJson.js";
+import type { CharacterSpec, Scene3dSpec, ScriptJson } from "../script/scriptJson.js";
+import { crankAngleAt } from "../../remotion/lib/engineering/motion.js";
 import { parseTaggedNarration } from "../script/tags.js";
 import { cameraStyleOf } from "../../remotion/lib/sceneCamera.js";
 import { carryOverCharacters, expandGroupReactions } from "../script/carryOver.js";
@@ -316,6 +317,22 @@ function wordFrame(words: SceneAudio["words"], atWord: number | undefined, durat
   if (atWord === undefined || words.length === 0) return 0;
   const w = words[Math.min(atWord, words.length - 1)]!;
   return Math.max(0, Math.min(Math.round((w.startMs / 1000) * FORMAT.fps), durationFrames - 1));
+}
+
+/** How far through its scene the thumbnail shows an engine. */
+const THUMBNAIL_AT = 0.66;
+
+/** An engine stopped where it stands late in its scene, with the picture left clear for the headline. */
+export function thumbnailEngine(scene3d: Scene3dSpec, durationSec: number): Scene3dSpec {
+  const m = scene3d.machine;
+  if (!m) return scene3d;
+  const { startDeg, shownRpm, atPct, holdAtPct, holdAtDeg } = m.motion;
+  const angle = crankAngleAt({
+    startDeg, shownRpm, startS: (atPct ?? 0) * durationSec,
+    ...(holdAtPct !== undefined ? { holdS: holdAtPct * durationSec } : {}),
+    ...(holdAtDeg !== undefined ? { holdAtDeg } : {}),
+  }, THUMBNAIL_AT * durationSec);
+  return { ...scene3d, machine: { ...m, motion: { startDeg: angle % 720, shownRpm: 0 }, labels: [], arrows: [], dimensions: [] } };
 }
 
 export function buildPlan(
@@ -638,7 +655,7 @@ export function buildPlan(
     ?? scenes.find(s => s.role === "body" && s.scene3d)
     ?? scenes.find(s => s.scene3d);
   const heroScene3d = hero3d?.scene3d
-    ? { scene3d: hero3d.scene3d, characters: hero3d.characters, bgColor: hero3d.bgColor }
+    ? { scene3d: thumbnailEngine(hero3d.scene3d, hero3d.durationFrames / FORMAT.fps), characters: hero3d.characters, bgColor: hero3d.bgColor }
     : undefined;
 
   const lastScene = scenes.at(-1)!;

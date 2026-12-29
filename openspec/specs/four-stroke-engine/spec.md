@@ -14,7 +14,7 @@ A scene SHALL accept a `four-stroke-engine` machine whose geometry comes from th
 - **THEN** the crank radius, piston travel and derived displacement all change to match
 
 ### Requirement: Complete set of named parts
-The engine SHALL include a cylinder block, cylinder head, crankshaft with counterweights, connecting rod, piston, piston pin, piston rings, camshaft, intake and exhaust rocker arms, timing drive, intake valve, exhaust valve, valve springs, spark plug, and intake and exhaust ports. Each SHALL have a stable name for labels, cuts and spotlighting.
+The engine SHALL include a cylinder block, crankcase, cylinder head, head cover, crankshaft with counterweights, connecting rod, piston, piston pin, piston rings, camshaft, intake and exhaust rocker arms, timing drive, intake valve, exhaust valve, valve springs, spark plug, and intake and exhaust ports. Each SHALL have a stable name for labels, cuts and spotlighting.
 
 #### Scenario: Unknown part name
 - **WHEN** a script refers to a part the engine does not have

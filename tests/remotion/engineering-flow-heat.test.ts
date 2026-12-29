@@ -72,6 +72,11 @@ describe("arrows and dimensions", () => {
     expect(a[0] * b[1] - a[1] * b[0]).toBeLessThan(0);
   });
 
+  it("shows the piston being pushed up while it compresses", () => {
+    const f = forceArrow(d, 620, "piston")!;
+    expect(f.to[1]).toBeGreaterThan(f.from[1]);
+  });
+
   it("shows no force where there is none", () => {
     expect(forceArrow(d, 450, "piston")).toBeNull();
     expect(forceArrow(d, 270, "connecting-rod")).toBeNull();

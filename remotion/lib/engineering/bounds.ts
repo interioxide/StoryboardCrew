@@ -42,7 +42,7 @@ export function partBounds(d: EngineDims): Record<EnginePart, THREE.Box3> {
         lean(-1);
         box.union(other.applyMatrix4(new THREE.Matrix4().makeRotationZ(-l.lean)).translate(new THREE.Vector3(l.seatX, l.seatY, 0)));
       } else if (name === "plug") {
-        b.applyMatrix4(new THREE.Matrix4().makeRotationX(-Math.PI / 4)).translate(new THREE.Vector3(0, l.deckY - 1.5, -10));
+        b.applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 4)).translate(new THREE.Vector3(0, l.deckY - 1.5, 10));
       }
       box.union(b);
     });

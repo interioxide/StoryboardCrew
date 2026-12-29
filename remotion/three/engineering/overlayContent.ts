@@ -94,10 +94,13 @@ export function overlayContent({ spec, annotations, bounds, gridLabel, look, wid
   // The space the parts take on screen. With people in the scene, the whole framed box stands in.
   const cuboid = (min: Vec3, max: Vec3): Point[] =>
     [min[0], max[0]].flatMap(x => [min[1], max[1]].flatMap(y => [min[2], max[2]].map((z): Point => [x, y, z])));
-  const covered = hasActors
-    ? cuboid(box.min, box.max).map(restScreen)
+  const shapes: Pixel[][] = hasActors
+    ? [cuboid(box.min, box.max).map(restScreen)]
     : Object.entries(bounds)
-      .flatMap(([part, b]) => cuboid(b.min.toArray(), b.max.toArray()).map(p => restProject(moved(part, p))));
+      .map(([part, b]) => cuboid(b.min.toArray(), b.max.toArray()).map(p => restProject(moved(part, p))));
+  // In a close-up, parts outside the picture take no room from the labels.
+  const inPicture = shapes.filter(c => c.some(p => p[0] > 0) && c.some(p => p[0] < width) && c.some(p => p[1] > 0) && c.some(p => p[1] < height));
+  const covered = (inPicture.length ? inPicture : shapes).flat();
   const xs = covered.map(c => c[0]);
   const ys = covered.map(c => c[1]);
   const outline: Box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };

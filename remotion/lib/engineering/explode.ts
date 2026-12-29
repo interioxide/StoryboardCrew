@@ -12,7 +12,8 @@ const HEAD_LIFT = 260;
 /** Along the bore from the outside in; shafts, pins and the chain leave along the crankshaft axis. */
 export const EXPLODE_STEPS: Record<EnginePart, Step> = {
   "timing-drive": { offset: [0, 0, -120], from: 0, to: 0.2, layer: 9 },
-  "spark-plug": { offset: [0, 0, -90], from: 0, to: 0.2, layer: 9 },
+  "spark-plug": { offset: [0, 0, 90], from: 0, to: 0.2, layer: 9 },
+  "head-cover": { offset: [0, 520, 0], from: 0, to: 0.4, layer: 8.5 },
   camshaft: { offset: [0, 470, 0], from: 0, to: 0.45, layer: 8 },
   "intake-rocker": { offset: [-55, 420, 0], from: 0.05, to: 0.5, layer: 7 },
   "exhaust-rocker": { offset: [55, 420, 0], from: 0.05, to: 0.5, layer: 7 },
@@ -23,6 +24,7 @@ export const EXPLODE_STEPS: Record<EnginePart, Step> = {
   "intake-port": { offset: [0, HEAD_LIFT, 0], from: 0.2, to: 0.65, layer: 4 },
   "exhaust-port": { offset: [0, HEAD_LIFT, 0], from: 0.2, to: 0.65, layer: 4 },
   "cylinder-block": { offset: [0, 190, 0], from: 0.3, to: 0.75, layer: 3 },
+  crankcase: { offset: [0, -200, 0], from: 0.4, to: 0.8, layer: 2.5 },
   "piston-rings": { offset: [0, 100, 0], from: 0.5, to: 0.85, layer: 2 },
   piston: { offset: [0, 50, 0], from: 0.65, to: 0.9, layer: 1 },
   "piston-pin": { offset: [0, 50, 70], from: 0.65, to: 1, layer: 1 },

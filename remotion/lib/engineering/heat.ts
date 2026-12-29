@@ -6,7 +6,7 @@ import type { EnginePart } from "./parts.ts";
 export const PART_HEAT: Record<EnginePart, number> = {
   "exhaust-valve": 0.85, "spark-plug": 0.75, "exhaust-port": 0.75, "cylinder-head": 0.65, piston: 0.65,
   "piston-rings": 0.55, "cylinder-block": 0.45, "piston-pin": 0.4, "intake-valve": 0.35, "connecting-rod": 0.3,
-  camshaft: 0.25, "exhaust-rocker": 0.3, "intake-rocker": 0.25, "valve-springs": 0.3, crankshaft: 0.2,
+  crankcase: 0.25, "head-cover": 0.35, camshaft: 0.25, "exhaust-rocker": 0.3, "intake-rocker": 0.25, "valve-springs": 0.3, crankshaft: 0.2,
   "timing-drive": 0.2, "intake-port": 0.1,
 };
 
