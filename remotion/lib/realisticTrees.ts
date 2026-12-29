@@ -1,5 +1,5 @@
 /** Where trees stand in the realistic outdoors. Pure; the same scene always gets the same trees. */
-import { hash2i } from "./noise.js";
+import { hash2i } from "./noise.ts";
 
 const at = (n: number, seed: number) => hash2i(n, seed, 977);
 export type Tree = { x: number; z: number; tall: number; kind: "broad" | "round" | "palm" };
