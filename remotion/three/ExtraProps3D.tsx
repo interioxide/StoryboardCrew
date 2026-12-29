@@ -6,7 +6,7 @@ import { Inked } from "./Inked";
 import { SurfaceMaterial } from "./materials";
 import { useRenderStyle } from "./RenderStyleContext";
 import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
-import { isAircraft, RealisticAircraft, RealisticVehicle } from "./realistic/Vehicles";
+import { isAircraft, RealisticAircraft, RealisticTrain, RealisticVehicle } from "./realistic/Vehicles";
 import { Car } from "./dressing/outdoor";
 
 const DARK = "#1E293B";
@@ -200,6 +200,9 @@ export const ExtraProp3D: React.FC<{
   }
 
   /* ─────────────────────────── LAND TRANSPORT ─────────────────────────── */
+  if (realistic && prop.type === "train") {
+    return <group scale={VEHICLE_SCALE_TABLE.train.renderScale}><RealisticTrain color={c} onGround={Math.abs(prop.y ?? 0) < 0.05} /></group>;
+  }
   if (prop.type === "train") {
     const trainGeo = getBulletTrainGeo();
     return (

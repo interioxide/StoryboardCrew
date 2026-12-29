@@ -20,6 +20,8 @@ export type RenderStyleConfig = {
   surfaceWear?: number;
   /** Night or a storm: lamps are on. Set for the realistic look only. */
   dark?: boolean;
+  /** Under the open sky, where a train stands on its track. */
+  outdoors?: boolean;
   /** Dynamic scene context propagated by Scene3D so nested surfaces auto-resolve era/weather finishes. */
   sceneEra?: Scene3dSpec["era"];
   weatherKind?: Scene3dSpec["weather"];

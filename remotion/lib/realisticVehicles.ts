@@ -162,8 +162,8 @@ export const buildBus = (color: string): House => buildParts(`bus|${color}`, 32,
   // The door is on the right, the side people board from.
   glazed(b, paint, body, [
     { s: [-1.22, 1.22], t: [0.4, 0.83] }, { s: [4.1, 5.9], t: [0.5, 0.82] },
-    ...bays.map(x => ({ s: span(-1, x + 0.23, x - 0.23), t: [0.47, 0.82] as const })), { s: span(-1, 1.82, 1.42), t: [0.47, 0.82] },
-    ...bays.map(x => ({ s: span(1, x + 0.23, x - 0.23), t: [0.47, 0.82] as const })),
+    ...bays.map(x => ({ s: span(-1, x + 0.23, x - 0.23), t: [0.47, 0.82] as const, lit: true })), { s: span(-1, 1.82, 1.42), t: [0.47, 0.82] },
+    ...bays.map(x => ({ s: span(1, x + 0.23, x - 0.23), t: [0.47, 0.82] as const, lit: true })),
     { s: span(1, 1.92, 1.715), t: [0.08, 0.84] }, { s: span(1, 1.7, 1.5), t: [0.08, 0.84] },
   ], { from: -1.4, to: 8.6, dense: 90 });
   deck(b, ["enamel", "#DEDFDB"], body, () => 0.035);

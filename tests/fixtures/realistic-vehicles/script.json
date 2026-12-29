@@ -274,6 +274,64 @@
           }
         ]
       }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "q",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "ground": {
+          "kind": "grass"
+        },
+        "props": [
+          {
+            "type": "train",
+            "x": -0.2,
+            "z": 0.5,
+            "y": 0,
+            "rotY": -0.7,
+            "scale": 0.62
+          }
+        ]
+      }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "r",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "day",
+        "ground": {
+          "kind": "grass"
+        },
+        "props": [
+          {
+            "type": "train",
+            "x": -0.2,
+            "z": 0.5,
+            "y": 0,
+            "rotY": 2.5,
+            "scale": 0.62
+          }
+        ]
+      }
     }
   ],
   "metadata": {

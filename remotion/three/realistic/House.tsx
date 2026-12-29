@@ -59,7 +59,8 @@ const PATTERN: Record<HousePattern, string> = {
   // Paint under lacquer: fine flakes, and road dust low down.
   carpaint: `float flake = h1(floor(s * 900.0)), wave = f3(P * 1.7), dust = smoothstep(0.62, 0.22, P.y) * (0.5 + 0.7 * f3(P * 7.0)); tint = vec3((0.97 + 0.06 * wave) * (1.0 + 0.14 * (flake - 0.5) * near(0.003))); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.5, 0.45, 0.38)), 0.3 * dust); rough = 0.34 + 0.45 * dust;`,
   rubber: `float a = f3(P * 9.0), dust = f3(P * 2.6 + 4.0); tint = vec3(0.85 + 0.3 * a); diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(0.4, 0.37, 0.33)), 0.16 * dust); rough = 0.86;`,
-  tint: `rough = 0.04 + 0.05 * f3(P * 3.0);`,
+  // Cabin windows, marked by their tone, glow softly when the lamps are on.
+  tint: `glow = vec3(1.0, 0.66, 0.3) * 0.13 * smoothstep(0.4, 1.0, uLit) * step(1.5, vTone); rough = 0.04 + 0.05 * f3(P * 3.0);`,
   // Lamps: a clear cover over a bright bowl, cut into flutes.
   lamp: `float cut = 0.5 + 0.5 * sin(s.x * 260.0), bowl = 0.5 + 0.5 * sin(s.y * 34.0 + 1.0); tint = vec3(0.72 + 0.34 * cut * bowl); glow = vec3(1.0, 0.93, 0.78) * (0.7 + 0.5 * bowl); rough = 0.06;`,
   tail: `vec2 q = abs(fract(s * 46.0) - 0.5); tint = vec3(0.7 + 0.5 * smoothstep(0.5, 0.1, max(q.x, q.y)) * near(0.02)); glow = diffuseColor.rgb * 1.3; rough = 0.1;`,
@@ -68,6 +69,8 @@ const PATTERN: Record<HousePattern, string> = {
   warpaint: `float seam = fract(P.x / 0.23), edge = min(seam, 1.0 - seam) * 0.23, line = smoothstep(0.0035, 0.001, edge) * near(0.02), a = f3(P * vec3(1.5, 1.5, 2.2) + 3.0), streak = vn(vec2(P.x * 2.0, P.z * 55.0 + P.y * 40.0)); tint = vec3(mix(0.8, 1.1, smoothstep(0.46, 0.52, a)) * (1.0 - 0.3 * line) * (1.0 - 0.14 * streak * streak)); rough = 0.52 + 0.14 * streak;`,
   // Small windows, dark by day and lit from inside at night.
   cabin: `glow = vec3(1.0, 0.82, 0.55) * 0.75 * smoothstep(0.4, 1.0, uLit); rough = 0.12;`,
+  // Broken stone round the sleepers, rusty along the rails.
+  ballast: `vec4 a = stones(P.xz * 15.0, 0.95), b2 = stones(P.xz * 21.0 + 7.3, 0.9); float n = near(0.05), pick = mix(b2.w, a.w, a.z), cover = max(a.z, b2.z * 0.8); float rust = smoothstep(0.2, 0.0, abs(abs(P.z) - 0.43)); tint = vec3(mix(0.85, mix(0.35, 0.72 + 0.6 * pick, cover), n)); tint = mix(tint, tint * vec3(1.05, 0.82, 0.64), 0.55 * rust); bump = cover * 0.02 * n; rough = 0.95;`,
   chrome: `tint = vec3(0.94 + 0.08 * f3(P * 5.0)); rough = 0.07 + 0.08 * f3(P * 4.0 + 7.0);`,
   wax: `float a = f3(P * 30.0); tint = vec3(0.92 + 0.12 * a); glow = vec3(0.9, 0.5, 0.18) * 0.3 * smoothstep(0.55, 0.72, P.y); rough = 0.42;`,
   crystal: `float cut = h1(floor(s * 90.0) + 3.0); tint = vec3(0.7 + 0.5 * cut); glow = vec3(1.0, 0.82, 0.56) * (0.05 + 0.35 * cut * cut); rough = 0.05;`,

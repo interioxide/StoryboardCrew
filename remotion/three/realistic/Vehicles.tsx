@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { buildAirliner, buildFighter, buildHelicopter, buildRotor, buildTailRotor, ROTOR, TAIL_ROTOR } from "../../lib/realisticAircraft";
 import type { House } from "../../lib/realisticHouse";
 import { buildBus, buildCar, buildJeepney, buildMotorcycle } from "../../lib/realisticVehicles";
+import { buildTrack, buildTrain, RAIL_TOP } from "../../lib/realisticTrain";
 import { useRenderStyle } from "../RenderStyleContext";
 import { BuiltParts } from "./House";
 
@@ -46,6 +47,19 @@ export const RealisticAircraft: React.FC<{ kind: RealisticAircraftKind; color?: 
           </group>
         </>
       )}
+    </>
+  );
+};
+
+/** A train car. On the ground outdoors it stands on a track that runs on past it both ways. */
+export const RealisticTrain: React.FC<{ color?: string | undefined; onGround: boolean }> = ({ color = "#E9EBEB", onGround }) => {
+  const { dark, outdoors } = useRenderStyle();
+  const track = onGround && Boolean(outdoors);
+  return (
+    <>
+      {track && <BuiltParts built={buildTrack()} />}
+      <group position={[0, track ? RAIL_TOP : 0, 0]}><BuiltParts built={buildTrain(color)} lit={dark ? 1 : 0.22} />
+      </group>
     </>
   );
 };

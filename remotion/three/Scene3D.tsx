@@ -47,6 +47,7 @@ import { Character2D3D } from "./Character2D3D";
 import { CalloutOverlay3D } from "./CalloutOverlay3D";
 import { DocReveal3D, docLook, docTint } from "./Document3D";
 import { ContactShadow } from "./ContactShadow";
+import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
 import { DEFAULT_RENDER_STYLE, RenderStyleProvider, type RenderStyleConfig } from "./RenderStyleContext";
 import { rideFitFor } from "../lib/rideFit";
 import { READ_DISTANCE, type DocRevealConfig } from "../lib/docReveal";
@@ -366,6 +367,12 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
       }, 0),
     [scene3d.props, scene3d.era],
   );
+  const outdoors = scene3d.enclosure ? scene3d.enclosure.type === "open" : !scene3d.envPalette?.wallColor;
+  const tracks = useMemo(
+    () => (renderStyle.look !== "realistic" || !outdoors ? [] : snappedProps.filter(p => p.type === "train" && Math.abs(p.y ?? 0) < 0.05))
+      .map(p => ({ x: p.x, z: p.z, turn: p.rotY ?? 0, scale: p.scale * VEHICLE_SCALE_TABLE.train.renderScale })),
+    [renderStyle.look, outdoors, snappedProps],
+  );
   const cameraFar = Math.max(260, monumentalRadius >= 5 ? monumentalRadius * 14 : 260);
 
   return (
@@ -377,6 +384,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
             sceneEra: scene3d.era,
             weatherKind: scene3d.weather,
             enclosureType: scene3d.enclosure?.type,
+            outdoors,
             dark: ["night", "noir", "storm"].includes(scene3d.lighting ?? "day"),
           }}
         >
@@ -416,6 +424,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
           isShowcaseShot={isShowcaseShot}
           monumentalRadius={Math.max(monumentalRadius, battlefieldExtent(scene3d, characters) > 16 ? battlefieldExtent(scene3d, characters) * 0.55 : 0)}
           focusPoint={pose.lookAt}
+          tracks={tracks}
           frame={gFrame}
         />
         <Props3D props={snappedProps} hiddenIndices={hiddenProps} frame={worldFrame} fps={fps} revealAt={revealAt} scenePct={worldFrame / Math.max(1, durationFrames)} era={scene3d.era} modelCatalog={modelCatalog} />

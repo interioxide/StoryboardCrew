@@ -5,6 +5,7 @@ import { useVideoConfig } from "remotion";
 import { treesFor } from "../lib/realisticTrees";
 import { RealisticWeather } from "./realistic/Weather";
 import { realisticMood, REALISTIC_SKY } from "../lib/realisticLight";
+import { onTrack, type TrackLine } from "../lib/realisticTrain";
 import { HAZE, RealisticGrass, RealisticGround, RealisticSkyDome, RealisticTrees, TreeCard, type GroundCover } from "./realistic/Outdoors";
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
 import {
@@ -1636,6 +1637,7 @@ const AerialCommunity3D: React.FC<{
 const COVER_OF: Partial<Record<GroundKind, GroundCover>> = { grass: "grass", dirt: "dirt", sand: "sand", seabed: "sand", asphalt: "asphalt", cobble: "cobble", tile: "tile", wood: "wood" };
 const NATURAL_GROUND: Record<GroundCover, string> = { grass: "#5E6B38", dirt: "#7C6549", sand: "#CDB68D", asphalt: "#4B4C4E", cobble: "#87817A", tile: "#A9A196", wood: "#94704B" };
 
+const NO_TRACKS: readonly TrackLine[] = [];
 export const Environment3D: React.FC<{
   ground?: Scene3dSpec["ground"];
   water?: Scene3dSpec["water"];
@@ -1658,8 +1660,10 @@ export const Environment3D: React.FC<{
   focusPoint?: readonly [number, number, number];
   /** Things on a room's back wall, which its windows keep clear of. */
   hungOnWall?: RoomOptions["hung"];
+  /** Railway tracks, which grass and trees keep clear of. */
+  tracks?: readonly TrackLine[];
   frame: number;
-}> = ({ ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, monumentalRadius = 0, focusPoint, hungOnWall, frame }) => {
+}> = ({ tracks = NO_TRACKS, ground: groundSpec, water, enclosure, backdrop, weather, lighting, lightingTo, lightingPct = 0, keyAzimuth, keyElevation, cameraPos, practicalGlow = 0.18, era, accentColor, envPalette, aerialInfrastructure, isShowcaseShot = false, monumentalRadius = 0, focusPoint, hungOnWall, frame }) => {
   const { look, shadingMode, cameraRelativeRim, architecturalTrim } = useRenderStyle();
   const realistic = look === "realistic";
   const { fps } = useVideoConfig();
@@ -1767,8 +1771,8 @@ export const Environment3D: React.FC<{
     }).roads;
   }, [aerialInfrastructure, natural, era, backdrop, groundKind, envPalette?.flora, waterLayout, hasRoad]);
   const bare = useCallback(
-    (x: number, z: number) => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN) || (hasRoad && Math.abs(z + 1.9) < 2.4) || isInsideRoadCorridor(x, z, 0, 0, townRoads, false),
-    [waterLayout, hasRoad, townRoads],
+    (x: number, z: number) => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN) || (hasRoad && Math.abs(z + 1.9) < 2.4) || isInsideRoadCorridor(x, z, 0, 0, townRoads, false) || onTrack(tracks, x, z),
+    [waterLayout, hasRoad, townRoads, tracks],
   );
   const trees = useMemo(() => {
     if (!natural || backdrop === "crystals") return [];
@@ -1777,8 +1781,8 @@ export const Environment3D: React.FC<{
     const kind = backdrop === "palms" || flora === "tropical" ? "coconut" as const : "broad" as const;
     if (flora === "arid" || flora === "none") return [];
     const all = treesFor(kind, backdrop === "forest" ? 90 : groundKind === "grass" || groundKind === "dirt" ? 46 : 0, z => isZInWater(waterLayout, z, SHORELINE_TREE_MARGIN));
-    return wild ? all : all.filter(p => p.z < -20);
-  }, [natural, backdrop, envPalette?.flora, groundKind, waterLayout]);
+    return (wild ? all : all.filter(p => p.z < -20)).filter(p => !onTrack(tracks, p.x, p.z, 2));
+  }, [tracks, natural, backdrop, envPalette?.flora, groundKind, waterLayout]);
 
   const envRigKind: EnvRigKind = isSpace
     ? "space"

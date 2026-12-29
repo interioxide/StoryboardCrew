@@ -65,7 +65,7 @@ export function line(b: Builder, m: Mat, skin: Skin, points: readonly (readonly 
   }
   tube(b, m, path, thick, { cols: 6 });
 }
-export type Pane = { s: readonly [number, number]; t: readonly [number, number]; glass?: Mat | null };
+export type Pane = { s: readonly [number, number]; t: readonly [number, number]; glass?: Mat | null; /** Shows the lit cabin behind it at night. */ lit?: boolean };
 /** A painted skin with windows set back in it, each in a rubber seal. */
 export function glazed(b: Builder, m: Mat, skin: Skin, panes: readonly Pane[], o: { from?: number; to?: number; rim?: Mat; deep?: number; dense?: number; tall?: number } = {}): void {
   const [from, to, deep] = [o.from ?? 0, o.to ?? 10, o.deep ?? 0.014];
@@ -77,7 +77,7 @@ export function glazed(b: Builder, m: Mat, skin: Skin, panes: readonly Pane[], o
     patch(b, m, skin, [ss[i]!, ss[i + 1]!], [ts[j]!, ts[j + 1]!], { rows: Math.max(2, Math.ceil((ts[j + 1]! - ts[j]!) * (o.tall ?? 10))), cols: Math.max(2, Math.ceil((ss[i + 1]! - ss[i]!) * (o.dense ?? 14))) });
   }
   for (const p of panes) {
-    if (p.glass !== null) patch(b, p.glass ?? TINT, skin, p.s, p.t, { out: -deep });
+    if (p.glass !== null) patch(b, p.glass ?? TINT, skin, p.s, p.t, { out: -deep, tone: p.lit ? 2 : 1 });
     line(b, o.rim ?? TRIM, skin, [[p.s[0], p.t[0]], [p.s[1], p.t[0]], [p.s[1], p.t[1]], [p.s[0], p.t[1]]], 0.011, -0.004, true);
   }
 }

@@ -4,6 +4,7 @@ import { buildAirliner, buildFighter, buildHelicopter, buildRotor, buildTailRoto
 import { VEHICLE_SPECS } from "../../remotion/lib/dressing.js";
 import type { House } from "../../remotion/lib/realisticHouse.js";
 import { buildBus, buildCar, buildJeepney, buildMotorcycle } from "../../remotion/lib/realisticVehicles.js";
+import { buildTrack, buildTrain, onTrack, RAIL_TOP, TRACK_HALF } from "../../remotion/lib/realisticTrain.js";
 import { VEHICLE_SCALE_TABLE } from "../../remotion/lib/vehicleScale.js";
 
 const box = (h: House, of?: string): THREE.Box3 => {
@@ -81,5 +82,33 @@ describe("realistic aircraft", () => {
     expect(main.max.x).toBeCloseTo(-main.min.x, 1);
     expect(tail.max.x).toBeCloseTo(-tail.min.x, 1);
     expect(ROTOR[1] + main.min.y).toBeGreaterThan(1.12);
+  });
+});
+
+describe("a realistic train and its track", () => {
+  it("stands on its wheels at the size scenes are laid out for", () => {
+    const b = box(buildTrain("#E9EBEB"));
+    const { length, width, renderScale } = VEHICLE_SCALE_TABLE.train!;
+    expect(Math.abs((b.max.x - b.min.x) * renderScale - length) / length).toBeLessThan(0.08);
+    expect(Math.abs((b.max.z - b.min.z) * renderScale - width) / width).toBeLessThan(0.12);
+    // Only the wheels' flanges reach below the top of the rails.
+    expect(b.min.y).toBeGreaterThan(-0.025);
+    expect(b.min.y).toBeLessThan(0.001);
+  });
+  it("lays rails to the height the wheels run at, on stone that meets the ground", () => {
+    const b = box(buildTrack());
+    expect(b.max.y).toBeCloseTo(RAIL_TOP, 2);
+    expect(b.min.y).toBeLessThan(0);
+    expect(b.max.x).toBeCloseTo(TRACK_HALF, 1);
+    // The stone faces up.
+    const n = buildTrack().parts.find(p => p.pattern === "ballast")!.geo.getAttribute("normal");
+    expect(Array.from({ length: n.count }, (_, i) => n.getY(i)).every(y => y > 0)).toBe(true);
+  });
+  it("knows which ground is under a turned track", () => {
+    const line = [{ x: 2, z: -3, turn: Math.PI / 2, scale: 2 }];
+    expect(onTrack(line, 2, 20)).toBe(true);
+    expect(onTrack(line, 20, -3)).toBe(false);
+    expect(onTrack([{ ...line[0]!, turn: Math.PI / 4 }], 2 + 10, -3 - 10)).toBe(true);
+    expect(onTrack([{ ...line[0]!, turn: Math.PI / 4 }], 2 + 10, -3 + 10)).toBe(false);
   });
 });
