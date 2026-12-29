@@ -18,6 +18,7 @@ function defaultDurationPct(spec: Vfx3dSpec): number {
     return SUSTAINED_MOTIONS.has(spec.motion ?? "burst") ? 1.0 : 0.3;
   }
   if (spec.kind === "shockwave") return 0.1;
+  if (spec.kind === "firework-burst") return 0.72;
   if (spec.kind === "mushroom-cloud") return 0.65;
   if (spec.kind === "ground-cracks") return 0.85;
   if (spec.kind === "debris-burst") return 0.38;
@@ -971,6 +972,229 @@ const SingleVfx3D: React.FC<{
                 </mesh>
               );
             })}
+          </group>
+        );
+      })()}
+
+      {spec.kind === "firework-burst" && (() => {
+        const pattern = spec.burstPattern ?? "chrysanthemum";
+        const primaryCol = col ?? "#FF2E55";
+        const secondaryCol = spec.secondaryColor ?? "#FFE14D";
+        const maxRadius = spec.spread ?? (pattern === "willow" ? 3.8 : pattern === "ring" ? 3.4 : 3.2);
+        const gravity = pattern === "willow" ? 2.65 : pattern === "peony" ? 0.95 : 1.38;
+        const trailSteps = pattern === "willow" ? 10 : pattern === "peony" ? 6 : 8;
+        const stepLag = pattern === "willow" ? 0.048 : 0.036;
+        // Compensate for outer group scale so large sky bursts keep sleek comet ribbons and crisp star heads
+        const invScale = 1 / Math.max(1, Math.pow(sc, 0.62));
+        const streakGeo = getStreakGeo();
+        const haloTex = getFireHaloTexture(primaryCol);
+        const dragDist = (t: number) => (1 - Math.exp(-4.3 * Math.max(0, t)));
+        const upAxis = new THREE.Vector3(0, 1, 0);
+        const tmpVec = new THREE.Vector3();
+        const tmpQuat = new THREE.Quaternion();
+
+        type RaySpec = { dx: number; dy: number; dz: number; col: string; speed: number };
+        const rays: RaySpec[] = [];
+        const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+        if (pattern === "ring") {
+          const outerN = 22;
+          const innerN = 14;
+          const tilt = 0.32;
+          const cosT = Math.cos(tilt);
+          const sinT = Math.sin(tilt);
+          for (let i = 0; i < outerN; i++) {
+            const a = (i / outerN) * Math.PI * 2;
+            const rx = Math.cos(a);
+            const ry = Math.sin(a) * cosT;
+            const rz = Math.sin(a) * sinT;
+            rays.push({ dx: rx, dy: ry, dz: rz, col: primaryCol, speed: 1.0 });
+          }
+          for (let i = 0; i < innerN; i++) {
+            const a = (i / innerN) * Math.PI * 2 + 0.14;
+            const rx = Math.cos(a);
+            const ry = Math.sin(a) * cosT;
+            const rz = Math.sin(a) * sinT;
+            rays.push({ dx: rx, dy: ry, dz: rz, col: secondaryCol, speed: 0.56 });
+          }
+        } else if (pattern === "heart") {
+          const heartN = 28;
+          for (let i = 0; i < heartN; i++) {
+            const th = (i / heartN) * Math.PI * 2;
+            const hx = Math.pow(Math.sin(th), 3);
+            const hy = (13 * Math.cos(th) - 5 * Math.cos(2 * th) - 2 * Math.cos(3 * th) - Math.cos(4 * th)) / 16;
+            const hz = Math.sin(th * 3 + index) * 0.14;
+            rays.push({
+              dx: hx,
+              dy: hy + 0.12,
+              dz: hz,
+              col: i % 4 === 0 ? secondaryCol : primaryCol,
+              speed: 1.05,
+            });
+          }
+        } else {
+          const n = spec.count ?? (pattern === "peony" ? 32 : pattern === "willow" ? 26 : 30);
+          for (let i = 0; i < n; i++) {
+            const y = 1 - (i / Math.max(1, n - 1)) * 1.82;
+            const r = Math.sqrt(Math.max(0, 1 - y * y));
+            const th = goldenAngle * i + index * 0.9;
+            const speedVar = 0.88 + ((i * 7) % 5) * 0.055;
+            const rayCol =
+              pattern === "willow"
+                ? (i % 3 === 0 ? "#FFF4B8" : primaryCol)
+                : (i % 3 === 0 ? secondaryCol : primaryCol);
+            rays.push({
+              dx: Math.cos(th) * r,
+              dy: pattern === "willow" ? Math.max(-0.25, y * 0.85 + 0.28) : y,
+              dz: Math.sin(th) * r,
+              col: rayCol,
+              speed: speedVar,
+            });
+          }
+        }
+
+        const flashOp = Math.max(0, 1 - localP * 3.8);
+        const shockP = Math.min(1, localP * 2.8);
+        const starFade = localP < 0.58 ? 1 : Math.max(0, 1 - (localP - 0.58) / 0.42);
+
+        return (
+          <group>
+            {/* Central incandescent break flash + additive sky-bloom halo */}
+            {flashOp > 0.01 && (
+              <>
+                <mesh scale={0.35 + (1 - flashOp) * 1.45}>
+                  <sphereGeometry args={[0.52, 14, 12]} />
+                  <meshBasicMaterial color="#FFFBEB" transparent opacity={flashOp} depthWrite={false} />
+                </mesh>
+                <mesh>
+                  <planeGeometry args={[maxRadius * 2.4, maxRadius * 2.4]} />
+                  <meshBasicMaterial
+                    map={haloTex}
+                    transparent
+                    opacity={flashOp * 0.85}
+                    blending={THREE.AdditiveBlending}
+                    depthWrite={false}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+              </>
+            )}
+
+            {/* Soft residual atmospheric burst glow */}
+            <mesh>
+              <planeGeometry args={[maxRadius * 1.9, maxRadius * 1.9]} />
+              <meshBasicMaterial
+                map={haloTex}
+                transparent
+                opacity={starFade * 0.42}
+                blending={THREE.AdditiveBlending}
+                depthWrite={false}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+
+            {/* Supersonic break shockwave ring */}
+            {shockP < 1 && (
+              <mesh scale={0.3 + easeOut(shockP) * maxRadius * 1.15}>
+                <ringGeometry args={[0.78, 0.94, 32]} />
+                <meshBasicMaterial
+                  color="#FEF3C7"
+                  transparent
+                  opacity={(1 - shockP) * 0.78}
+                  blending={THREE.AdditiveBlending}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
+
+            {/* 3D parabolic comet trails + incandescent metal-salt star heads */}
+            {rays.map((ray, ri) => {
+              const reach = maxRadius * ray.speed;
+              const headD = dragDist(localP) * reach;
+              const headX = ray.dx * headD;
+              const headY = ray.dy * headD - gravity * localP * localP;
+              const headZ = ray.dz * headD;
+              const crackle = localP > 0.52 && ((frame + ri * 5) % 4 < 2);
+
+              return (
+                <group key={`fw-${ri}`}>
+                  {Array.from({ length: trailSteps }, (_, si) => {
+                    const t0 = Math.max(0, localP - si * stepLag);
+                    const t1 = Math.max(0, localP - (si + 1) * stepLag);
+                    if (t0 <= 0.004) return null;
+                    const d0 = dragDist(t0) * reach;
+                    const d1 = dragDist(t1) * reach;
+                    const x0 = ray.dx * d0, y0 = ray.dy * d0 - gravity * t0 * t0, z0 = ray.dz * d0;
+                    const x1 = ray.dx * d1, y1 = ray.dy * d1 - gravity * t1 * t1, z1 = ray.dz * d1;
+                    const vx = x0 - x1, vy = y0 - y1, vz = z0 - z1;
+                    const segLen = Math.hypot(vx, vy, vz);
+                    if (segLen < 0.015) return null;
+                    tmpVec.set(vx / segLen, vy / segLen, vz / segLen);
+                    tmpQuat.setFromUnitVectors(upAxis, tmpVec);
+                    const taper = 1 - si / trailSteps;
+                    const segCol = si === 0 && localP < 0.28 ? "#FFFBEB" : si > trailSteps - 3 ? secondaryCol : ray.col;
+                    return (
+                      <mesh
+                        key={si}
+                        geometry={streakGeo}
+                        position={[(x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5]}
+                        quaternion={tmpQuat.clone()}
+                        scale={[(0.18 + taper * 0.28) * invScale, Math.max(0.32, segLen * 2.25), (0.18 + taper * 0.28) * invScale]}
+                      >
+                        <meshBasicMaterial
+                          color={segCol}
+                          transparent
+                          opacity={starFade * (0.24 + taper * 0.72)}
+                          blending={THREE.AdditiveBlending}
+                          depthWrite={false}
+                        />
+                      </mesh>
+                    );
+                  })}
+
+                  {/* Glowing burning metal-salt star pellet head + 4-point flare */}
+                  {localP > 0.02 && starFade > 0.03 && (
+                    <group position={[headX, headY, headZ]}>
+                      <mesh scale={(0.55 + starFade * 0.45) * invScale}>
+                        <sphereGeometry args={[0.058, 8, 6]} />
+                        <meshBasicMaterial color="#FFFBEB" transparent opacity={starFade} depthWrite={false} />
+                      </mesh>
+                      <mesh scale={(0.85 + starFade * 0.55) * invScale}>
+                        <sphereGeometry args={[0.095, 8, 6]} />
+                        <meshBasicMaterial
+                          color={ray.col}
+                          transparent
+                          opacity={starFade * 0.65}
+                          blending={THREE.AdditiveBlending}
+                          depthWrite={false}
+                        />
+                      </mesh>
+                      <mesh
+                        geometry={SPARKLE_STAR_GEO}
+                        rotation={[0, 0, frame * 0.12 + ri]}
+                        scale={(0.75 + (crackle ? 0.55 : 0.2)) * invScale}
+                      >
+                        <meshBasicMaterial
+                          color={crackle ? "#FFFBEB" : ray.col}
+                          transparent
+                          opacity={starFade * (crackle ? 0.98 : 0.78)}
+                          blending={THREE.AdditiveBlending}
+                          side={THREE.DoubleSide}
+                          depthWrite={false}
+                        />
+                      </mesh>
+                    </group>
+                  )}
+                </group>
+              );
+            })}
+
+            <pointLight
+              intensity={localP < 0.16 ? 8.5 : starFade * 5.2}
+              distance={32}
+              color={primaryCol}
+            />
           </group>
         );
       })()}

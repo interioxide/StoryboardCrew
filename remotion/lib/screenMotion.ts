@@ -10,6 +10,7 @@ const HIGH_VELOCITY_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-in-arrive",
   "aerial-dive",
   "projectile-track",
+  "sky-climb-follow",
   "object-dive",
 ]);
 
@@ -38,6 +39,8 @@ export function screenSpeedLinesIntensity(
       camIntensity = diveSpeed > 0.45 ? ((diveSpeed - 0.45) / 0.55) * 0.42 : 0;
     } else if (camera === "projectile-track") {
       camIntensity = 0.52;
+    } else if (camera === "sky-climb-follow") {
+      camIntensity = p < 0.78 ? Math.sin((p / 0.78) * Math.PI) * 0.36 : 0;
     } else {
       camIntensity = p < 0.34 ? Math.sin((p / 0.34) * Math.PI) * 0.85 : 0;
     }

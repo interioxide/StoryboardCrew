@@ -30,7 +30,7 @@ const NO_LINE_RULE = new Set<Scene3dSpec["camera"]>([
   "focus-shift",
   "top-down", "birds-eye", "prop-ecu", "pov",
   "drone-pull-away", "drone-orbit", "drone-glide", "drone-reveal",
-  "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "fly-in-arrive", "aerial-dive", "abyss-tilt-down", "object-dive",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "sky-climb-follow", "fly-in-arrive", "aerial-dive", "abyss-tilt-down", "object-dive",
 ]);
 
 const ACTOR_AWARE_CAMERAS = new Set<Scene3dSpec["camera"]>([
@@ -613,12 +613,14 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
           };
         })()
       : undefined;
+    const wf = staticMode ? sf : slowmoFrame(sf, durationFrames, scene3d.slowmo);
+    const wPct = durationFrames <= 1 ? 0 : Math.min(1, wf / (durationFrames - 1));
     const focus = projFocus
       ? projFocus
       : propFocus
       ? propFocus
-      : (sh.camera === "prop-ecu" || sh.camera === "macro-prop-orbit" || sh.camera === "ground-skim" || sh.camera === "projectile-track" || sh.camera === "aerial-dive" || sh.camera === "object-dive") && sh.focusSetPiece
-      ? setPieceFocus(scene3d.setPieces, sh.focusSetPiece, sf / Math.max(1, fps))
+      : sh.focusSetPiece
+      ? setPieceFocus(scene3d.setPieces, sh.focusSetPiece, wf / Math.max(1, fps), wPct)
       : focusItem
         ? (() => {
             const [w, h, d] = DRESSING_FOOTPRINT[focusItem.kind];
@@ -667,7 +669,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
     // Compute automatic cinematic impact jolt from any active 3D explosion, lightning, shockwave, mushroom-cloud, or ground-cracks VFX.
     const impactJolt = !staticMode && scene3d.vfx?.length
       ? scene3d.vfx.reduce((maxJ, v) => {
-          if (v.kind !== "explosion" && v.kind !== "lightning" && v.kind !== "shockwave" && v.kind !== "mushroom-cloud" && v.kind !== "ground-cracks") return maxJ;
+          if (v.kind !== "explosion" && v.kind !== "firework-burst" && v.kind !== "lightning" && v.kind !== "shockwave" && v.kind !== "mushroom-cloud" && v.kind !== "ground-cracks") return maxJ;
           const vStart = Math.round((v.atPct ?? 0) * Math.max(1, durationFrames - 1));
           const dt = (sf - vStart) / Math.max(1, fps);
           if (dt < 0 || dt > 0.45) return maxJ;

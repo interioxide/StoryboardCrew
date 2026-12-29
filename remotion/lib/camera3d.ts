@@ -1,4 +1,5 @@
 import type { Scene3dSpec } from "../../src/script/scriptJson.js";
+import { evaluateSetPiecePartAnimate } from "./setPieceAnim.ts";
 
 export type Camera3dPose = {
   pos: [number, number, number];
@@ -85,7 +86,7 @@ const EXACT_CAMERAS = new Set<Scene3dSpec["camera"]>([
   "fly-between",
   "focus-shift",
   "pov", "top-down", "foreground-ots", "prop-ecu",
-  "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
+  "ground-skim", "macro-prop-orbit", "projectile-track", "follow-projectile", "sky-climb-follow", "fly-in-arrive", "window-push-through", "abyss-tilt-down",
   "object-dive", "top-down-plunge", "corkscrew-dive", "dive-past",
 ]);
 
@@ -796,6 +797,22 @@ export function camera3dPose(
       roll = -0.045 * Math.sin(p * Math.PI);
       break;
     }
+    case "sky-climb-follow": {
+      // Vertical launch-to-apogee chase cam: starts low beside the mortar, rises seamlessly with the ascending
+      // setPiece while sweeping yaw and pitching slightly down so the receding ground & skyline show below.
+      const f = opts.focusPoint ?? [0, 1.4 + glide * 14, 0];
+      const fitMult = portrait ? 2.45 : 1.75;
+      const baseDist = Math.max(2.35, (opts.focusSize ?? 0.95) * fitMult);
+      const climbT = clamp01((f[1] - 1.2) / 14);
+      const yaw = (opts.focusRotY ?? 0) - 0.30 + glide * 0.62;
+      const d = baseDist * (1.12 - glide * 0.14);
+      const camY = Math.max(0.55, f[1] - 0.28 * (1 - climbT) + 0.62 * climbT);
+      pos = [f[0] + Math.sin(yaw) * d, camY, f[2] + Math.cos(yaw) * d];
+      lookAt = [f[0], f[1] - 0.18 * climbT, f[2]];
+      fov = 48 - glide * 5;
+      roll = -0.028 * Math.sin(p * Math.PI);
+      break;
+    }
     case "object-dive": {
       // Dive to the story's object (a named setPiece / dressing item), or onto the followTarget without one.
       const focus = opts.focusPoint
@@ -962,11 +979,12 @@ export function camera3dPose(
       const c3 = c1 + 1;
       const back = 1 + c3 * (u - 1) ** 3 + c1 * (u - 1) ** 2;
       const k = Math.min(1.06, Math.max(0, back));
+      const hasActorTarget = opts.targetPos !== undefined || opts.headY !== undefined;
       const [ax, ay, az] = opts.targetPos ?? opts.focusPoint ?? opts.subject ?? [cx, 0, cz];
-      const targetY = opts.headY !== undefined ? opts.headY - 0.18 : ay + 1.85;
+      const targetY = opts.headY !== undefined ? opts.headY - 0.18 : hasActorTarget ? ay + 1.85 : opts.focusPoint ? ay : ay + 1.85;
       const startZ = az + 11.4;
-      const endZ = az + 4.9;
-      const z = Math.max(az + 3.6, startZ + (endZ - startZ) * k);
+      const endZ = az + (opts.focusPoint && !hasActorTarget ? Math.max(2.6, (opts.focusSize ?? 1) * 2.3) : 4.9);
+      const z = Math.max(az + 2.4, startZ + (endZ - startZ) * k);
       pos = [ax + (1 - clamp01(u)) * 0.45, targetY + 0.35 * (1 - clamp01(u)), z];
       lookAt = [ax, targetY, az];
       fov = Math.max(32, 50 - k * 11);
@@ -974,14 +992,17 @@ export function camera3dPose(
       break;
     }
     case "whip-pull-out": {
-      // Smooth continuous accordion pull-out from tight framing back to an establishing wide frame.
+      // Smooth continuous accordion pull-out from tight framing back to an establishing wide frame (supports high-altitude focusSetPiece bursts).
       const u = clamp01(p);
       const k = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+      const hasActorTarget = opts.targetPos !== undefined || opts.headY !== undefined;
       const [ax, ay, az] = opts.targetPos ?? opts.focusPoint ?? opts.subject ?? [cx, 0, cz];
-      const targetY = opts.headY !== undefined ? opts.headY - 0.18 : ay + 1.85;
-      pos = [ax - k * 0.4, targetY + k * 1.15, az + 5.0 + k * 7.8];
-      lookAt = [ax, targetY + k * 0.15, az];
-      fov = 39 + k * 11;
+      const targetY = opts.headY !== undefined ? opts.headY - 0.18 : hasActorTarget ? ay + 1.85 : opts.focusPoint ? ay : ay + 1.85;
+      const pullBack = opts.focusPoint && !hasActorTarget ? 10.6 : 7.8;
+      const startBack = opts.focusPoint && !hasActorTarget ? Math.max(3.2, (opts.focusSize ?? 1) * 2.2) : 5.0;
+      pos = [ax - k * 0.4, targetY + k * (opts.focusPoint && !hasActorTarget ? 0.55 : 1.15), az + startBack + k * pullBack];
+      lookAt = [ax, targetY + k * (opts.focusPoint && !hasActorTarget ? -0.15 : 0.15), az];
+      fov = 39 + k * (opts.focusPoint && !hasActorTarget ? 14 : 11);
       roll = 0.014 * Math.sin(u * Math.PI);
       break;
     }
@@ -1227,10 +1248,59 @@ export type ActiveShot = {
  * Computes world-space framing center, size, and facing for a named `setPieces` entry
  * (used by `macro-prop-orbit` and `ground-skim`).
  */
+/**
+ * Computes the live animated world-space translation delta of a named `setPieces` entry
+ * (combining `piece.anim` with the first/primary moving part's `animate.move` offset) so
+ * attached 3D callouts ride cleanly alongside climbing or sliding assemblies.
+ */
+export function setPiecePrimaryOffset(
+  setPieces: Scene3dSpec["setPieces"] | undefined,
+  name: string | undefined,
+  tSec = 0,
+  scenePct = 0,
+): [number, number, number] {
+  if (!name || !setPieces?.length) return [0, 0, 0];
+  const piece = setPieces.find(sp => sp.name === name);
+  if (!piece) return [0, 0, 0];
+  const sc = piece.scale ?? 1;
+  let ry = piece.rotY ?? 0;
+  let dx = 0, dy = 0, dz = 0;
+  if (piece.anim && piece.anim.kind !== "none" && tSec > 0) {
+    const amp = piece.anim.amp ?? 0.35;
+    const freq = piece.anim.freq ?? 1.2;
+    const phase = piece.anim.phase ?? 0;
+    const w = tSec * freq * Math.PI * 2 + phase;
+    if (piece.anim.kind === "bob") {
+      dy += Math.sin(w) * amp;
+    } else if (piece.anim.kind === "orbit") {
+      const rad = piece.anim.radius ?? 1.8;
+      const ang = tSec * freq + phase;
+      dx += Math.cos(ang) * rad;
+      dz += Math.sin(ang) * rad * 0.72;
+      ry = Math.atan2(-Math.sin(ang) * rad, Math.cos(ang) * rad * 0.72);
+    } else if (piece.anim.kind === "flyby") {
+      dx += Math.sin(ry) * tSec * (amp * 3 + 1.2);
+      dz += Math.cos(ry) * tSec * (amp * 3 + 1.2);
+      dy += Math.sin(w) * 0.12;
+    }
+  }
+  const movingPart = piece.parts.find(pt => pt.animate?.move) ?? piece.parts[0];
+  if (movingPart?.animate) {
+    const [ox, oy, oz] = evaluateSetPiecePartAnimate(movingPart, scenePct, tSec).offset;
+    const cos = Math.cos(ry);
+    const sin = Math.sin(ry);
+    dx += (ox * cos + oz * sin) * sc;
+    dy += oy * sc;
+    dz += (-ox * sin + oz * cos) * sc;
+  }
+  return [dx, dy, dz];
+}
+
 export function setPieceFocus(
   setPieces: Scene3dSpec["setPieces"] | undefined,
   name: string | undefined,
   tSec = 0,
+  scenePct = 0,
 ): { point: [number, number, number]; size: number; rotY: number } | undefined {
   if (!name || !setPieces?.length) return undefined;
   const piece = setPieces.find(sp => sp.name === name);
@@ -1263,7 +1333,11 @@ export function setPieceFocus(
   let minY = Infinity, maxY = -Infinity;
   let minZ = Infinity, maxZ = -Infinity;
   for (const part of piece.parts) {
-    const [px, py, pz] = part.pos ?? [0, 0, 0];
+    const [rawPx, rawPy, rawPz] = part.pos ?? [0, 0, 0];
+    const [ox, oy, oz] = part.animate ? evaluateSetPiecePartAnimate(part, scenePct, tSec).offset : [0, 0, 0];
+    const px = rawPx + ox;
+    const py = rawPy + oy;
+    const pz = rawPz + oz;
     const [sx, sy, sz] = part.size ?? [1, 1, 1];
     minX = Math.min(minX, px - sx / 2);
     maxX = Math.max(maxX, px + sx / 2);

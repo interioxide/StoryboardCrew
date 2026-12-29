@@ -231,7 +231,7 @@ describe("3D SetPiece geometric shape & material engine", () => {
   });
 
   it("validates all 16 3D VFX kinds including modular particles, musical-notes, mushroom-cloud, ground-cracks, debris-burst, smoke-trails and money-burst, resolves vfx.atWord to atPct, and supports lightning/sparks in scene.fx", () => {
-    expect(VFX_3D_KINDS).toHaveLength(18);
+    expect(VFX_3D_KINDS).toHaveLength(19);
     for (const kind of VFX_3D_KINDS) {
       const parsed = Vfx3dSchema.parse({ kind, pos: [1.5, 0.8, -2.0], atWord: 2, scale: 1.2 });
       expect(parsed.kind).toBe(kind);
