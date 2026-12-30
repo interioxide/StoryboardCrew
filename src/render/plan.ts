@@ -1,5 +1,7 @@
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import { planMachine } from "./planMachine.js";
+import { planWorld, worldSounds } from "./planWorld.js";
+import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
 import { arrivalRings } from "../geo/travelTime.js";
 import { planModel } from "./planModel.js";
 import type { ModelFile } from "../script/modelFile.js";
@@ -486,7 +488,7 @@ export function buildPlan(
       ...(scenes3d[i] ? { scene3d: writeHeldDocument(scenes3d[i], cast[i]!) } : {}),
       characters: cast[i]!,
       ...(s.camera ? { camera: s.camera } : {}),
-      ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
+      ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 && !script.world ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
       ...(s.fx?.length ? { fx: s.fx } : {}),
       ...(s.crt !== undefined ? { crt: s.crt } : {}),
       ...(s.rehook ? { rehook: true } : {}),
@@ -544,7 +546,7 @@ export function buildPlan(
     };
     const sfxBefore = sfx.length;
     const entryCamSfx = sfxForCameraMove(plan.scene3d?.camera ?? plan.camera?.move);
-    if (plan.continuesShot) {
+    if (plan.continuesShot || script.world) {
       // One unbroken shot: no sound for a cut that isn't there.
     } else if (i > 0) {
       sfx.push({ name: entryCamSfx ?? "whoosh", frame: Math.max(0, start - sfxLead) });
@@ -643,7 +645,7 @@ export function buildPlan(
       }
     }
     const cue: StudioSfxName = STEPPED.has(s.template) ? "blip" : "pop";
-    (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));
+    if (!script.world) (cue === "blip" ? reveals : reveals.slice(0, 1)).forEach(f => sfx.push({ name: cue, frame: Math.max(0, start + f - sfxLead) }));
     for (const nt of plan.numberTickers ?? []) {
       if (nt.sfx === false) continue;
       const f = Math.max(0, start + nt.startFrame - sfxLead);
@@ -671,6 +673,12 @@ export function buildPlan(
     for (const sc of scenes) {
       if (sc.camera && byScene.has(sc.id)) sc.camera = { ...sc.camera, move: byScene.get(sc.id)! };
     }
+  }
+
+  const world = script.world && planWorld(script.world, scenes, (styleBible ?? DEFAULT_STYLE_BIBLE).world, FORMAT.fps);
+  if (world) {
+    const quiet = new Set(script.scenes.filter(s => s.sfx === false).map(s => s.id));
+    for (const { name, frame, scene } of worldSounds(world, sfxLead)) if (!quiet.has(scene)) sfx.push({ name, frame });
   }
 
   const heroGeoScene =
@@ -738,6 +746,7 @@ export function buildPlan(
     thumbnailText: script.metadata.thumbnailText,
     ...(heroGeoMap ? { heroGeoMap } : {}),
     ...(heroScene3d ? { heroScene3d } : {}),
+    ...(world ? { world } : {}),
     tightenedPercent,
   };
 }

@@ -119,3 +119,11 @@ test("the never-still gate skips engine scenes but not ordinary ones", () => {
   expect(status([still(5, 25)])).toBe("PASS");
   expect(status([still(0, 2)])).toBe("FAIL");
 });
+
+test("evaluateQa never passes a blockout world", () => {
+  const inp = sampleInputs();
+  inp.plan.world = { place: { kind: "river", width: 14, depth: 3, soil: 5 }, things: [], events: [], stops: [], fps: 30, durationFrames: 900, style: styleBible.world, blockout: true };
+  const report = evaluateQa(inp);
+  expect(report.passed).toBe(false);
+  expect(report.checks.filter(c => c.status === "FAIL").map(c => c.detail)).toEqual([expect.stringMatching(/blockout/)]);
+});

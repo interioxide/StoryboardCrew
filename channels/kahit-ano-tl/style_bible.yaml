@@ -247,6 +247,67 @@ export:
     instagram_reels: { max_seconds: 90, aspect: "9:16" }
     tiktok: { max_seconds: 60, aspect: "9:16" }
 
+world: # living worlds: one 3D place for the whole video (script.json "world"), drawn in plain blockout shapes
+  lens_fov_deg: 50
+  drift_deg_per_s: 4 # how far the camera keeps swinging while it stays on a stop
+  push_pct_per_s: 2.5 # how fast it keeps closing in while it stays
+  travel_s: [0.8, 2.2] # shortest and longest move between two stops
+  min_stop_gap_s: 1.2
+  clearance_m: 1.2 # camera height above ground and water
+  max_still_s: 3 # longest stretch in which nothing in the world changes
+  max_cuts: 2
+  seconds: # how long each action takes when the script does not say
+    drop: 0.9
+    crane-in: 1.8
+    stack: 1.6
+    pour: 1.8
+    dig: 1.4
+    scour: 2.2
+    fill: 1.4
+    water: 2
+    pump-out: 2
+    bend: 1.4
+    crack: 0.8
+    collapse: 1.4
+    wash-away: 2.4
+    slice: 1.4
+    close-slice: 1.4
+    arrow: 1.6
+    gauge: 2
+    daylight: 2.5
+    rain: 1.5
+    cross: 3
+    remove: 0.8
+  views: # degrees round and above; room = space around the subject; most_m and least_m limit half the width shown
+    act: { azimuth: 20, elevation: 12, room: 1.25, most_m: 5, least_m: 2.4 }
+    result: { azimuth: 56, elevation: 22, room: 1.2, most_m: 8, least_m: 5 }
+    slice: { azimuth: 14, elevation: 7, room: 1.05, most_m: 14, least_m: 5 }
+    reveal: { azimuth: 50, elevation: 32, room: 1.1, most_m: 16, least_m: 10 }
+    detail: { azimuth: 22, elevation: 8, room: 1.3, most_m: 2.4, least_m: 1.4 }
+  colours:
+    sky: "#A9D4EE"
+    sunset: "#F6B26B"
+    storm: "#6F7E8C"
+    grass: "#86B36B"
+    hill: "#9DB8A0"
+    bed: "#B79B74"
+    soil: "#8C6A48"
+    rock: "#7C7F86"
+    water: "#4C9CC4"
+    foam: "#EAF6FA"
+    tree: "#5C8F58"
+    wood: "#A9713F"
+    steel: "#5E7285"
+    thing: "#C4C2BA"
+    dark: "#2C3138"
+    vehicle: "#D9822B"
+    load: "#D8D2C4"
+    person: "#E5B321"
+    skin: "#C98E62"
+    mark: "#FFD91A"
+    danger: "#C8281E"
+    dust: "#C9B797"
+
 accessibility:
   max_flashes_per_second: 3
   min_caption_contrast_ratio: 4.5

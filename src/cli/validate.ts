@@ -12,6 +12,7 @@ import { resolveShoutoutImages } from "../../remotion/lib/shoutout.js";
 import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
 import type { PlacementDomain } from "../../remotion/lib/worldPlacement.js";
 import { parseScriptMd } from "../script/scriptMd.js";
+import { chosenStops, worldWarnings } from "../script/worldChecks.js";
 import { briefStructureWarnings, checkScriptMd, researchAngleWarnings, checkScriptJson, longFormWarnings, scriptMarkupWarnings, parseBriefDuration, parseBriefMode, parseBriefEnding, parseBriefOverlays, endingErrors, hookDnaWarnings, photoHeadErrors, sceneWarnings, scriptClarityWarnings, thumbnailWarnings, docRevealWarnings, withStandInMetadata } from "../script/checks.js";
 import { infographicWarnings } from "../script/infographicChecks.js";
 import { tagalogWarnings, unexplainedAcronyms } from "../script/tagalog.js";
@@ -265,6 +266,11 @@ export function main(argv: string[], deps: ValidateDeps): number {
         const parsedJson = ScriptJsonSchema.safeParse(withStandInMetadata(json) ?? json);
         if (parsedJson.success)
           for (const c of resolveAutoCameras(parsedJson.data, styleBible?.camera).choices) deps.log(`auto camera: scene ${c.sceneId} ${c.camera} (${c.reason})`);
+        if (parsedJson.success && styleBible) {
+          const { script } = resolveAutoCameras(parsedJson.data, styleBible.camera);
+          for (const w of worldWarnings(script, styleBible)) deps.log(`warn scene: ${w}`);
+          for (const s of chosenStops(script, styleBible)) deps.log(s);
+        }
         for (const w of thumbnailWarnings(json)) deps.log(`warn thumbnail: ${w}`);
         for (const w of docRevealWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);
         for (const w of infographicWarnings(json, styleBible)) deps.log(`warn scene: ${w}`);

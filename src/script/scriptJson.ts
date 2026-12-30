@@ -13,6 +13,7 @@ import { closestObjectNames, HOUSE_STYLES, SET_PIECE_OBJECTS, SET_PIECE_OBJECT_N
 import { GESTURE_KINDS } from "../../remotion/lib/gestures.js";
 import { CTA_KINDS, ON_SCREEN_KINDS } from "./markup.js";
 import { PHOTO_HEAD_VARIANTS } from "./photoHeadVariants.js";
+import { WorldSchema } from "./worldSchema.js";
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "must be a hex color like #1D1D1F");
 
@@ -2124,6 +2125,8 @@ export const ScriptJsonSchema = z.object({
   voice: z.string().min(1),
   hook: z.object({ text: z.string().min(1), measuredSeconds: z.number() }),
   narrationSeconds: z.number(),
+  /** One lasting 3D world behind every scene; the scenes then have no scene3d or geoMap. */
+  world: WorldSchema.optional(),
   scenes: z.array(SceneSchema).min(1),
   metadata: z.object({
     title: z.string().min(1),

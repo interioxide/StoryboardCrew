@@ -13,6 +13,8 @@ import { CharacterCast } from "./characters/CharacterCast";
 import { GeoMap } from "./maps/GeoMap";
 import { Globe3D } from "./maps/Globe3D";
 import { Scene3D } from "./three/Scene3D";
+import { WorldView } from "./three/world/WorldView";
+import { worldClear } from "./lib/world/views";
 import { TEMPLATES } from "./templates";
 import { castRegion } from "./templates/boxes";
 import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
@@ -54,7 +56,7 @@ const SceneView: React.FC<{
   const isDedicatedCard = scene.role === "outro" || scene.role === "shoutout";
   // Closing/shoutout cards and infographic templates always draw; in captions-only no other template does.
   const gate = { template: scene.template, role: scene.role, captionsOnly: Boolean(plan.captionsOnly), cinematic, hideInfographics: Boolean(plan.hideInfographics) };
-  const showTemplate = Boolean(Template) && templateDraws(gate);
+  const showTemplate = Boolean(Template) && !plan.world && templateDraws(gate);
   // Avoid double-transforming 3D scenes with 2D CSS zoom/rotate on top of the Three.js camera.
   const cam = scene.camera && !scene.scene3d
     ? evaluateCamera(scene.camera, frame, scene.durationFrames, revealAt, bible.render_flags.motion_blur_whip)
@@ -77,7 +79,7 @@ const SceneView: React.FC<{
   // Opening scene starts at full crisp opacity on frame 0 (no fade-in).
   const scrimOpacity = isOpeningScene ? 1 : Math.min(1, (scene.startFrame + frame) / Math.max(1, transDur));
 
-  const visualContent = (
+  const visualContent = plan.world ? null : (
     <>
       {scene.scene3d ? (
         <Scene3D
@@ -304,10 +306,12 @@ function speakingRanges(plan: RenderPlan, fps: number): [number, number][] {
 
 export const Short: React.FC<RenderPlan> = plan => {
   const { fps } = useVideoConfig();
+  const frame = useCurrentFrame();
   const ranges = React.useMemo(() => speakingRanges(plan, fps), [plan, fps]);
   const spans = React.useMemo(() => sequenceSpans(plan.scenes, fps), [plan.scenes, fps]);
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
+      {plan.world && <WorldView plan={plan.world} frame={frame} width={plan.width} height={plan.height} clear={worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE)} />}
       {plan.scenes.map((s, i) => {
         const span = spans[i]!;
         return (

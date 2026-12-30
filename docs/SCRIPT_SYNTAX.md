@@ -857,3 +857,46 @@ Up to 6 blocks of background people, drawn with the same 2D articulated characte
   | `trimColor` | hex color |
 
 **Accepted but not drawn yet:** the script format also allows `lookAt`, `props` (signs, flags, phones, umbrellas, torches), `wardrobe.shield`, `wardrobe.accessories`, and more `headwear` and `gear` values (such as `turban`, `hood`, `rifle`, `torch`). They pass validation but change nothing on screen. To show one of these, use a named character.
+
+### Living worlds (`world`)
+
+For how-it-works videos told in one place. A top-level `world` in `script.json` draws one 3D place behind every scene; spoken words change it, changes last, and one camera path runs from the first frame to the last. For now it is drawn as a **blockout** (plain shapes with a "BLOCKOUT" mark) for checking story, camera and rhythm: `npm run qa` never passes one.
+
+```json
+{
+  "world": {
+    "place": { "kind": "river", "width": 16, "depth": 3.5, "soil": 4.5 },
+    "things": [
+      { "id": "log", "kind": "log", "size": [19, 0.7, 0.7], "at": [0, 0, 0] },
+      { "id": "cart", "kind": "cart", "size": [2.8, 1.9, 1.6], "at": [-14, 0, 0], "standing": true }
+    ],
+    "events": [
+      { "scene": "s1", "atWord": 0, "do": "drop", "thing": "log", "seconds": 0.8 },
+      { "scene": "s2", "atWord": 0, "do": "cross", "thing": "cart", "over": "log", "end": [0, 0, 0] },
+      { "scene": "s2", "atWord": 6, "do": "collapse", "thing": "log" }
+    ],
+    "stops": [{ "scene": "s2", "atWord": 5, "look": "log", "view": "detail", "side": "left" }]
+  }
+}
+```
+
+- **Measures** are metres: x along the bridge, y up from the bank (the river bed is at `-depth`, rock at `-(depth + soil)`), z toward the viewer and downstream. The slice cuts at z = 0.
+- **`things`**: `size` is length, height, width; `at` is the middle of the underside once in place. `standing: true` is there from the start; anything else needs an arrival. Kinds: `log`, `beam`, `stones`, `wall-box` (open box that keeps water out), `footing`, `pier`, `deck`, `girder`, `cart`, `truck`, `person`, `bench`, `crane`.
+- **`events`** start on a word (the first is 0) and take `seconds`, or the usual time in the style bible. They may run on into the next scene.
+
+| Actions | What they do | Fields |
+|---|---|---|
+| `drop`, `crane-in`, `stack`, `pour` | Bring a thing in | `thing` |
+| `remove` | Takes it away, broken or whole | `thing` |
+| `bend`, `crack`, `collapse`, `wash-away` | Ways to fail; `bend` with `amount` 0 straightens. Only `log`, `beam`, `deck` and `girder` bend or crack | `thing`, `amount` (metres of sag) |
+| `cross` | Walks or rolls to `end`, standing on `over` | `thing`, `end`, `over` (an id, or a list laid end to end) |
+| `dig`, `scour`, `fill` | Make or close a hole; none goes into rock | `at`, `radius`, `depth` |
+| `water` | River height from its usual level, and speed (1 = usual); what is left out stays as it was | `level`, `speed` |
+| `pump-out` | Empties a `wall-box`; the river stays | `thing` |
+| `slice`, `close-slice` | Open and close the ground along the bridge | |
+| `arrow`, `gauge` | Shown only during the event | `at`, `end` / `text` |
+| `daylight`, `rain` | Hour of the day (5 to 20); rain from 0 to 1 | `hour` / `amount` |
+
+- **`stops`** say where the camera is on a word. `look`: a thing's id, `river`, `bed` or `site`. `view`: `act` (close), `result` (higher and wider), `slice` (straight on, below ground), `reveal` (high and wide), `detail` (closest). Optional: `side` (`left` or `right`), `at` (a spot instead), `cut: true` (at most two). Events that no stop covers get their own; `npm run validate` prints them as `world camera:` lines.
+- **Rules**: 9:16, captions only, `"ending": "payoff"`, no outro, and no `scene3d`, `geoMap`, `transition` or `continuesShot` on the scenes. Validation fails when a thing is used before it has fully arrived or after it is gone or broken, when something it carries is left in the air, when two stops are closer than the shortest camera move, or when the camera would pass through something. It warns about a scene in which nothing changes, long still stretches, and events that had no time for a camera stop.
+- Colours, usual times, lens, drift and view angles are in `world:` in the channel's `style_bible.yaml`. Example: `tests/fixtures/living-world/`.

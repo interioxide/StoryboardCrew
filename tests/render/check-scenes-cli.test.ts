@@ -99,3 +99,16 @@ test("--frames and --out render several stills per scene into another folder", a
   expect(ff.at(-1)).toBe(join(out, "sheet.png"));
   expect(readFileSync(join(out, "index.md"), "utf8")).toMatch(/s1 @ 15%/);
 });
+
+test("accepts a living world, and rejects one that cannot happen", async () => {
+  expect(await main(["tests/fixtures/living-world/script.json"], deps(ok).d)).toBe(0);
+  const d2 = mkdtempSync(join(tmpdir(), "check-scenes-"));
+  cpSync("tests/fixtures/living-world", d2, { recursive: true });
+  const p = join(d2, "script.json");
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  j.world.events[0].thing = "nothing";
+  writeFileSync(p, JSON.stringify(j));
+  const t = deps(ok);
+  expect(await main([p], t.d)).toBe(1);
+  expect(t.out.join("\n")).toMatch(/there is no "nothing"/);
+});

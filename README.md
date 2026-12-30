@@ -94,6 +94,8 @@ Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
 For "how does it work" videos about machines, a scene can show a moving, cut-open **four-stroke engine** with gas flow, heat colours, force arrows, labels and measurements, in 9:16 or 16:9. Every number comes from a sourced fact sheet (`machine-sheet.json`), and the render stops if one is wrong or missing. Other machines and structures are assembled from parts in `model.json` and get the same studio stage, cuts, exploded views and labels; the available parts and ready-made models are listed in [`docs/MODEL_CATALOG.md`](docs/MODEL_CATALOG.md), and `npm run model-preview -- shaft-drive` shows one. Fields: [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#engineering-scenes-scene3dmachine).
 
+A video can also take place in **one lasting 3D world** (`world` in `script.json`): spoken words drop, build, break, dig and flood things, every change stays, and one camera path runs through the whole video. This is still a **blockout** in plain shapes, made for checking story and camera; `npm run qa` does not pass it as a finished video. Fields: [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#living-worlds-world).
+
 Mechanical topics covered so far: petrol and diesel car engines (inline and V), manual gearboxes, differentials, hydraulic disc brakes, jet engines, wind turbines and steam turbines.
 
 Electrical topics covered so far: electric motors and generators, transformers and the power grid, home circuits and breakers, lithium-ion cells and packs, desktop computer parts and a simplified look inside a chip. Currents are calculated from the wiring, and home wiring videos explain how it works without giving steps for working on it.

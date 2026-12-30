@@ -19,6 +19,8 @@ import { unknownHighlightCountries } from "./geoCountries.js";
 import { DEFAULT_CAMERA_RULES, DRONE_CAMERAS, FLAT_BROADSIDE_CAMS, groundPoints, MIN_ORBIT_CHAR_GAP, MONUMENTAL_CRAFT, ORBIT_CAMERAS, WIDE_ORBITS } from "./cameraRules.js";
 import { resolveAutoCameras } from "./autoCamera.js";
 import { checkEraAndTime } from "./era.js";
+import { worldErrors } from "./worldChecks.js";
+import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
 import { checkHistoricalAttire } from "./attireRules.js";
 import { continuityErrors, movementWarnings, shotJoinErrors, shotJoinWarnings, TIME_JUMP_TRANSITIONS, withCarriedState } from "./carryOver.js";
 import { bodyHeightScale, bodyProportions, SEATED_ACTIONS, SLOT_X } from "../../remotion/lib/actor3d.js";
@@ -515,6 +517,8 @@ export function checkScriptJson(
       errs.push(`scenes: script.md Chapter "${b.chapter}" (beat ${b.id}) is not set as "chapter" on the scene that opens it`);
   }
 
+  errs.push(...worldErrors(d, ctx.styleBible ?? DEFAULT_STYLE_BIBLE));
+
   // per-scene
   const templateNames = new Set(templates.templates.map(t => t.name));
   const poses = new Set(c.narrator.poses);
@@ -529,7 +533,7 @@ export function checkScriptJson(
     if (s.role === "shoutout" && s.template !== "shoutout") {
       errs.push(`scene ${s.id} (shoutout): must use template "shoutout"`);
     }
-    if (s.role !== "outro" && s.role !== "shoutout" && !s.scene3d && !s.geoMap) {
+    if (s.role !== "outro" && s.role !== "shoutout" && !s.scene3d && !s.geoMap && !d.world) {
       errs.push(`scene ${s.id}: must include scene3d or geoMap`);
     }
     if (s.geoMap?.arrivals && s.geoMap.renderer === "globe3d") {
@@ -1362,6 +1366,8 @@ export function sceneWarnings(
   const parsed = ScriptJsonSchema.safeParse(withStandInMetadata(j) ?? j);
   if (!parsed.success) return [];
   const { script, choices } = resolveAutoCameras(parsed.data, camRules);
+  // A living world has one camera path and no shots; worldWarnings looks after it.
+  if (script.world) return [];
   /** Scenes given an impact move because an impact opens them. */
   const autoImpacts = new Set(choices.filter(c => impactMoves.has(c.camera)).map(c => c.sceneId));
   const out: string[] = [];

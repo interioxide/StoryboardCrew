@@ -6,6 +6,9 @@ import { Background } from "./Background";
 import { GeoMap } from "./maps/GeoMap";
 import { Globe3D } from "./maps/Globe3D";
 import { Scene3D } from "./three/Scene3D";
+import { WorldView } from "./three/world/WorldView";
+import { heroFrame, worldClear } from "./lib/world/views";
+import { DEFAULT_STYLE_BIBLE } from "./lib/styleBible";
 import { fitFontSize } from "./lib/fit";
 import {
   getThumbnailLinePlan,
@@ -131,7 +134,9 @@ export const Thumbnail: React.FC<RenderPlan> = plan => {
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ filter: "contrast(1.09) saturate(1.18) brightness(1.03)" }}>
-        {hero3d && thumbScene3d ? (
+        {plan.world ? (
+          <WorldView plan={plan.world} frame={heroFrame(plan.world)} width={width} height={height} clear={worldClear(plan.styleBible ?? DEFAULT_STYLE_BIBLE)} />
+        ) : hero3d && thumbScene3d ? (
           <Scene3D
             scene3d={thumbScene3d}
             characters={hero3d.characters}

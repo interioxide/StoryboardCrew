@@ -170,3 +170,15 @@ test("brief.md Format: 16:9 with a 9:16 script.json is reported", () => {
   expect(r.code).toBe(1);
   expect(r.out).toContain('script.json format "short-9x16" does not match brief.md Format: 16:9');
 });
+
+test("accepts a living world without scene pictures, and prints the camera stops it chose", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "val-")), "v");
+  cpSync("tests/fixtures/living-world", dir, { recursive: true });
+  const p = join(dir, "script.json");
+  expect(run(p)).toMatchObject({ code: 0, out: ["channel: kahit-ano-tl", "OK"] });
+  const j = JSON.parse(readFileSync(p, "utf8"));
+  writeFileSync(p, JSON.stringify({ ...j, world: { ...j.world, stops: [] } }));
+  expect(run(p).out).toContainEqual(expect.stringMatching(/^world camera: 0\.0 s, scene s1, act of log \(it arrives\)$/));
+  writeFileSync(p, JSON.stringify({ ...j, world: undefined }));
+  expect(run(p).out).toContain("scene s2: must include scene3d or geoMap");
+});

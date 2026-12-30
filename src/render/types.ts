@@ -1,3 +1,4 @@
+import type { WorldPlan } from "../../remotion/lib/world/types.js";
 import type { PlannedCharacter } from "../script/carryOver.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
@@ -169,6 +170,8 @@ export type RenderPlan = {
   /** Looping ending (no outro scene): a small follow badge over the last frames. */
   followBadge?: { startFrame: number; text: string };
   heroGeoMap?: GeoMapSpec;
+  /** One lasting world drawn behind every scene. */
+  world?: WorldPlan;
   heroScene3d?: { scene3d: Scene3dSpec; characters: PlannedCharacter[]; bgColor: string };
   tightenedPercent: number;
 };

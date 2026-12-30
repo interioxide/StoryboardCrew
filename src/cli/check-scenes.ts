@@ -8,6 +8,7 @@ import { withStandInMetadata } from "../script/checks.js";
 import { resolveAutoCameras } from "../script/autoCamera.js";
 import { DEFAULT_OVERLAYS, ScriptJsonSchema, type ParsedScriptJson, type ScriptJson } from "../script/scriptJson.js";
 import { checkEraAndTime } from "../script/era.js";
+import { worldErrors } from "../script/worldChecks.js";
 import { buildPlan } from "../render/plan.js";
 import { tempBundle } from "../render/tempBundle.js";
 import { stageShoutoutImages } from "../render/shoutoutAssets.js";
@@ -154,7 +155,7 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
 
   let failed = 0;
   for (const s of script.scenes) {
-    if (s.role !== "outro" && !s.scene3d && !s.geoMap) {
+    if (s.role !== "outro" && !s.scene3d && !s.geoMap && !script.world) {
       deps.log(`scene ${s.id}: missing scene3d or geoMap`);
       failed++;
     }
@@ -168,7 +169,7 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
       }
     }
   }
-  for (const e of checkEraAndTime(script)) {
+  for (const e of [...checkEraAndTime(script), ...worldErrors(script, loadVideoChannel(dir).styleBible)]) {
     deps.log(e);
     failed++;
   }

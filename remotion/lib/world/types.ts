@@ -1,0 +1,74 @@
+import type { StyleBible } from "../../../src/config/styleBibleTypes.js";
+import type { P3 } from "../model/damSection.ts";
+import type { ThingKind, WorldAction, WorldView } from "./actions.ts";
+
+export type { P3 };
+export type WorldStyle = StyleBible["world"];
+
+/** A river crossed along x. Metres; y is up from the bank, z toward the viewer and downstream, and the slice is at z = 0. */
+export type Place = { kind: "river"; width: number; depth: number; soil: number };
+
+/** `size` is length along x, height and width; `at` is the middle of its underside once in place. */
+export type ThingPlan = { id: string; kind: ThingKind; size: P3; at: P3; standing?: boolean };
+
+/** Frames are counted from the start of the video. */
+export type PlannedEvent = {
+  do: WorldAction; scene: string; from: number; to: number;
+  thing?: string; over?: string[]; at?: P3; end?: P3;
+  radius?: number; depth?: number; level?: number; speed?: number; amount?: number; hour?: number; text?: string;
+};
+
+export type PlannedStop = {
+  scene: string; frame: number; look: string; view: WorldView;
+  /** A spot to look at instead of the thing or place named by `look`. */
+  at?: P3;
+  cut?: boolean;
+  /** Which side of the bridge line the camera leans to. */
+  side: 1 | -1;
+  /** Why the planner chose it; absent when the script did. */
+  reason?: string;
+};
+
+export type WorldPlan = {
+  place: Place; things: ThingPlan[]; events: PlannedEvent[]; stops: PlannedStop[];
+  fps: number; durationFrames: number; style: WorldStyle; blockout: true;
+};
+
+export type Pit = { x: number; z: number; radius: number; depth: number; amount: number };
+
+export type Piece = { at: P3; size: P3; /** Turns about x, y and z, in radians. */ turn: P3 };
+
+export type ThingState = {
+  id: string; kind: ThingKind; size: P3;
+  /** Middle of the underside. */
+  at: P3;
+  /** How much of it has been built, 0 to 1, from the ground up. */
+  built: number;
+  /** 1 whole, 0 taken away. */
+  scale: number;
+  /** Sag at mid length, in metres. */
+  bend: number;
+  crack: number;
+  /** Set once it has come apart. */
+  pieces?: Piece[];
+  /** What it stands on while crossing. */
+  rides?: string[];
+  /** Metres walked or rolled so far, for legs and wheels, and the way it faces: a turn about y, in radians. */
+  travelled: number;
+  facing: number;
+  /** Hanging from a crane's cable. */
+  hanging: boolean;
+};
+
+export type Mark = { do: "arrow" | "gauge"; at: P3; end?: P3; text?: string; show: number };
+export type Puff = { kind: "dust" | "splash"; at: P3; size: number; p: number };
+
+export type WorldState = {
+  things: ThingState[]; pits: Pit[];
+  water: { y: number; speed: number };
+  /** How far each wall-box has been emptied, by id. */
+  pumped: Record<string, number>;
+  /** Where things were when they were taken away or washed off, so a camera watching one stays put. */
+  left: Record<string, P3>;
+  slice: number; hour: number; rain: number; marks: Mark[]; puffs: Puff[];
+};

@@ -186,9 +186,17 @@ export function evaluateQa(inp: QaInputs): QaReport {
     });
   }
 
+  if (plan.world?.blockout) checks.push({
+    category: "Pacing",
+    name: "Finished Picture",
+    status: "FAIL",
+    detail: "This video is a blockout: its world is drawn in plain stand-in shapes. It is for checking story and camera, not for publishing",
+  });
+
   const hookScene = plan.scenes[0];
   const hookHasFrame1Motion = Boolean(
     hookScene && (
+      plan.world ||
       (hookScene.camera && hookScene.camera.move !== "static") ||
       (hookScene.scene3d && hookScene.scene3d.camera !== "static") ||
       hookScene.geoMap ||

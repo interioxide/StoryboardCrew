@@ -79,6 +79,8 @@ Two files hold everything together:
 
 Captions, the logo, transitions and film grain go on top.
 
+A script with a top-level `world` is different: `Short.tsx` draws one `remotion/three/world/WorldView.tsx` under all the scenes, and the scenes add only captions and the logo.
+
 ### Inside a 3D scene
 
 For every frame, `Scene3D.tsx`:
@@ -94,6 +96,19 @@ For every frame, `Scene3D.tsx`:
 
 - **Work everything out from the frame number.** Remotion can draw frames in any order, so never use `Math.random()`, the clock or values remembered from an earlier frame. For variety, use a hash of an id, as `actorPersonality` does.
 - **Use the right clock.** `worldFrame` slows down in slow motion (people, props, animals). `sceneFrame` doesn't (the camera).
+
+### Living worlds
+
+One 3D place lasts the whole video (`world` in `script.json`). `planWorld` turns words into frames, and `worldAt(plan, frame)` works out the whole world for one frame by applying every event begun so far, in order. A finished event stays applied, which is why changes last. `cameraPath` is one smooth curve through every camera stop.
+
+| Part | File |
+|---|---|
+| Names of kinds, actions and views | `remotion/lib/world/actions.ts` |
+| What each action does | `apply` in `remotion/lib/world/state.ts`; ground in `terrain.ts` |
+| Camera: where a stop stands, the curve, stops nobody wrote | `remotion/lib/world/views.ts`, `path.ts`, `autoStops.ts` |
+| Drawing | `remotion/three/world/` (`Things.tsx`, `Ground.tsx`, `WorldView.tsx`) |
+| Schema, rules, timing and sounds | `src/script/worldSchema.ts`, `src/script/worldChecks.ts`, `src/render/planWorld.ts` |
+| Colours, usual times, view angles | `world:` in `channels/<id>/style_bible.yaml` |
 
 ### Engineering scenes
 
@@ -165,6 +180,7 @@ Most additions follow the same path: **add it to the schema → draw it → chec
 | Story action (key poses, props, two-person moves) | `ActorActionSchema` | `STORY_ACTIONS` in `remotion/lib/storyActions.ts`; props & falling food residue (`eat_fruit`/`eat_kamayan`/`sit_eat`) in `remotion/three/StoryProps2D.tsx`; modern ones in `ACTION_MIN_ERA` in `src/script/era.ts` |
 | Jump physics, footwear & 16-way monkey anatomy | `ActorChoreography3dBeatSchema` (`y`), `CharacterAppearanceSchema` | Takeoff crouch, parabolic jump arc & airborne leap pose in `remotion/lib/actor3d.ts`; automatic takeoff/landing dust clouds in `remotion/lib/jumpDust.ts` (`remotion/three/Scene3D.tsx`); exact ankle pivot, symmetric front stance, shin-aligned pitch & the articulated boot ankle (`footwearShaftRotZ`: boots/combat-boots/greaves draw a planted foot plus a separate shin-aligned shaft, `makeBootShaftShape` in `remotion/lib/anatomyShapes.ts`, so tall footwear never detaches from diagonal shins) in `remotion/lib/footwear.ts`; 16-way simian face/ear/nose transforms in `remotion/lib/monkeyFace.ts` (`remotion/three/Character2D3D.tsx`, `remotion/three/ProfileParts.tsx`) |
 | Carry-over between scenes | `continues` in `CharacterSpecSchema` | `src/script/carryOver.ts` works out the state, clothes, place and travel for the plan and the checks, from where `stageCast` (`remotion/lib/stageCast.ts`) draws everyone as the last scene ends; `evaluateActor3dCore` in `remotion/lib/actor3d.ts` starts from it |
+| Living world: thing kind, action or view | names in `remotion/lib/world/actions.ts`, fields in `src/script/worldSchema.ts` | `state.ts` or `views.ts` in `remotion/lib/world/`, `remotion/three/world/Things.tsx`, a usual time or angle in the style bible (`src/config/styleBibleTypes.ts`), the lists in `docs/SCRIPT_SYNTAX.md` |
 | One shot over two scenes | `continuesShot` in `SceneSchema` | `joinedPose` in `remotion/lib/sceneCamera.ts`; checks in `src/script/carryOver.ts` |
 | Facial expression | `ActorExpressionSchema` | `faceFor` and `emotionPhysics` in `remotion/lib/actor3d.ts`; script tags in `src/script/tags.ts` and `config/expressions.yaml` |
 | Face effect (sweat, tears) | `CharacterFxSchema` | `remotion/three/FaceFx3D.tsx` |

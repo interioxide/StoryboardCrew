@@ -32,6 +32,84 @@ const springPreset = z.object({
 });
 
 /** Engineering scenes (`enclosure.type: "engineering"`): stage, cut faces, overlay colours and limits. */
+const worldView = (azimuth: number, elevation: number, room: number, most_m: number, least_m: number) => z.object({
+  azimuth: z.number().default(azimuth), elevation: z.number().min(0).max(80).default(elevation),
+  /** Space left around the subject: 1 fills the clear part of the frame. */
+  room: z.number().min(1).default(room),
+  /** Half the width shown, in metres, at most and at least. */
+  most_m: z.number().positive().default(most_m), least_m: z.number().positive().default(least_m),
+}).prefault({});
+const usual = (s: number) => z.number().positive().default(s);
+
+/** Living worlds: one 3D place that lasts the whole video. */
+export const WorldStyleSchema = z.object({
+  lens_fov_deg: z.number().min(15).max(70).default(50),
+  drift_deg_per_s: z.number().min(0).max(10).default(4),
+  push_pct_per_s: z.number().min(0).max(10).default(2.5),
+  /** Shortest and longest move between two camera stops. */
+  travel_s: range2.default([0.8, 2.2]),
+  min_stop_gap_s: z.number().positive().default(1.2),
+  clearance_m: z.number().positive().default(1.2),
+  /** Longest stretch in which nothing in the world changes. */
+  max_still_s: z.number().positive().default(3),
+  max_cuts: z.number().int().min(0).default(2),
+  /** How long each action takes when the script does not say. */
+  seconds: z.object({
+    drop: usual(0.9),
+    "crane-in": usual(1.8),
+    stack: usual(1.6),
+    pour: usual(1.8),
+    dig: usual(1.4),
+    scour: usual(2.2),
+    fill: usual(1.4),
+    water: usual(2),
+    "pump-out": usual(2),
+    bend: usual(1.4),
+    crack: usual(0.8),
+    collapse: usual(1.4),
+    "wash-away": usual(2.4),
+    slice: usual(1.4),
+    "close-slice": usual(1.4),
+    arrow: usual(1.6),
+    gauge: usual(2),
+    daylight: usual(2.5),
+    rain: usual(1.5),
+    cross: usual(3),
+    remove: usual(0.8),
+  }).prefault({}),
+  views: z.object({
+    act: worldView(20, 12, 1.25, 5, 2.4),
+    result: worldView(56, 22, 1.2, 8, 5),
+    slice: worldView(14, 7, 1.05, 14, 5),
+    reveal: worldView(50, 32, 1.1, 16, 10),
+    detail: worldView(22, 8, 1.3, 2.4, 1.4),
+  }).prefault({}),
+  colours: z.object({
+    sky: hex.default("#A9D4EE"),
+    sunset: hex.default("#F6B26B"),
+    storm: hex.default("#6F7E8C"),
+    grass: hex.default("#86B36B"),
+    hill: hex.default("#9DB8A0"),
+    bed: hex.default("#B79B74"),
+    soil: hex.default("#8C6A48"),
+    rock: hex.default("#7C7F86"),
+    water: hex.default("#4C9CC4"),
+    foam: hex.default("#EAF6FA"),
+    tree: hex.default("#5C8F58"),
+    wood: hex.default("#A9713F"),
+    steel: hex.default("#5E7285"),
+    thing: hex.default("#C4C2BA"),
+    dark: hex.default("#2C3138"),
+    vehicle: hex.default("#D9822B"),
+    load: hex.default("#D8D2C4"),
+    person: hex.default("#E5B321"),
+    skin: hex.default("#C98E62"),
+    mark: hex.default("#FFD91A"),
+    danger: hex.default("#C8281E"),
+    dust: hex.default("#C9B797"),
+  }).prefault({}),
+});
+
 export const EngineeringSchema = z.object({
   backdrop: hex.default("#E7EAEF"),
   floor: hex.default("#D8DCE2"),
@@ -410,6 +488,7 @@ export const StyleBibleSchema = z.preprocess(legacyTiming, z.object({
   /** Infographic scene templates (charts, stats, pictograms, flows): palette, depth stage and motion timing. */
   infographics: InfographicsSchema,
   engineering: EngineeringSchema.prefault({}),
+  world: WorldStyleSchema.prefault({}),
   formats: z.object({ "landscape-16x9": landscapeOverride.optional() }).optional(),
   accessibility: z.object({
     max_flashes_per_second: z.number().positive(),
