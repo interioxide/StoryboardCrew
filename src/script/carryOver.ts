@@ -1,7 +1,9 @@
 import { evaluateActor3d, SLOT_X, STAGE_EDGE, TRAVEL_MODES, type Actor3dState } from "../../remotion/lib/actor3d.js";
 import { sceneCamera, type CameraStyle } from "../../remotion/lib/sceneCamera.js";
 import { slowmoFrame } from "../../remotion/lib/slowmo.js";
-import { stageCast, withResolvedDressing } from "../../remotion/lib/stageCast.js";
+import { DRESSING_FOOTPRINT, WALL_DRESSING } from "../../remotion/lib/dressing.js";
+import { collectSceneObstacles, seatHold } from "../../remotion/lib/obstacles3d.js";
+import { seatPlaceOf, stageCast, withResolvedDressing } from "../../remotion/lib/stageCast.js";
 import type { CharacterSpec, Scene3dSpec, ScriptJson } from "./scriptJson.js";
 import { parseTaggedNarration } from "./tags.js";
 
@@ -21,6 +23,8 @@ export type CarriedState = {
   from?: { x: number; z: number };
   /** Still travelling as this scene starts: world units per second. */
   move?: { vx: number; vz: number; mode: Actor3dState["moveMode"] };
+  /** They were at their seat as the last scene ended, in the same place: standing there, they still belong to it. */
+  seat?: true;
   /** Walking into a new place: how far ahead of them [x, z] the camera first looks. */
   lead?: [number, number];
 };
@@ -132,7 +136,7 @@ const MAX_TRAVEL = 4.5;
 /** Slower than this counts as standing still. */
 const MIN_TRAVEL = 0.2;
 
-type Left = { x: number; z: number; facing: Actor3dState["facing"]; move?: NonNullable<CarriedState["move"]> };
+type Left = { seat?: true; x: number; z: number; facing: Actor3dState["facing"]; move?: NonNullable<CarriedState["move"]> };
 
 /** Where each of `ids` is as the scene hands over to `next`, and how they're moving. Worked out just past the last frame, where the next scene takes up. */
 function sceneEnd(scene: Timed & { scene3d: Scene3dSpec }, cast: PlannedCharacter[], ids: ReadonlySet<string>, next: Scene3dSpec, fps: number): Map<string, Left> {
@@ -141,6 +145,7 @@ function sceneEnd(scene: Timed & { scene3d: Scene3dSpec }, cast: PlannedCharacte
   const at = slowmoFrame(frames, frames, scene.scene3d.slowmo);
   const people = set.characters.map(c => (c.id && ids.has(c.id) ? { ...c, flowsOut: true } : c));
   const drawn = stageCast(set.scene3d, people, at, 1, frames, fps);
+  const obstacles = collectSceneObstacles(set.scene3d, 1, DRESSING_FOOTPRINT, WALL_DRESSING);
   const sameFurniture = JSON.stringify(scene.scene3d.dressing ?? []) === JSON.stringify(next.dressing ?? []);
   const out = new Map<string, Left>();
   for (const [i, c] of people.entries()) {
@@ -153,8 +158,13 @@ function sceneEnd(scene: Timed & { scene3d: Scene3dSpec }, cast: PlannedCharacte
     const travelling = speed > MIN_TRAVEL && TRAVEL_MODES.has(here.moveMode);
     // The same furniture will be nudged the same way again, taking whoever is on it along.
     const nudge = sameFurniture ? { x: (c.x ?? 0) - (cast[i]!.x ?? 0), z: (c.z ?? 0) - (cast[i]!.z ?? 0) } : { x: 0, z: 0 };
+    // Someone standing at their seat hands over the seat itself: the next scene steps them in front of it again.
+    const place = seatPlaceOf(c, obstacles, frames, fps);
+    const seat = place && seatHold(place, here.x, here.z) >= 1 ? place.at : undefined;
+    const [x, z] = seat ?? [drawn[i]!.x, drawn[i]!.z];
     out.set(c.id, {
-      x: drawn[i]!.x - nudge.x, z: drawn[i]!.z - nudge.z, facing: drawn[i]!.facing,
+      ...(seat ? { seat: true as const } : {}),
+      x: x - nudge.x, z: z - nudge.z, facing: drawn[i]!.facing,
       ...(travelling ? { move: { vx: vx * k, vz: vz * k, mode: here.moveMode } } : {}),
     });
   }
@@ -231,7 +241,7 @@ export function carryOverCharacters(scenes: readonly Timed[], view: View = DEFAU
       const carry: CarriedState = {
         ...c.carry!,
         clockSec: (before.carry?.clockSec ?? 0) + last.durationSec,
-        ...(here ? { from: { x: left.x, z: left.z } } : {}),
+        ...(here ? { from: { x: left.x, z: left.z }, ...(left.seat ? { seat: true as const } : {}) } : {}),
         ...(goesOn ? { move: left.move! } : {}),
       };
       cast[index] = { ...c, carry };

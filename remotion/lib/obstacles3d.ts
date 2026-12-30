@@ -278,15 +278,53 @@ export function obstaclesForCharacterAction(
     : baseObstacles;
 }
 
+/** Where someone sits in a scene, and where they stand when they get up. */
+export type SeatPlace = { at: readonly [number, number]; stand: readonly [number, number] };
+
+const SEAT_OBSTACLE_RE = /(chair|armchair|bench|sofa|stool|throne|couch|seat)/i;
+/** Clear floor between a seat's front edge and someone standing in front of it. */
+const STAND_GAP = 0.08;
+/** Up to `near` from their seat people keep their place at it; past `far` they are like anyone else in the room. */
+const SEAT_REACH = { near: 0.45, far: 1 };
+
+/** How much someone at (x, z) keeps their place at a seat: 1 at it, 0 once they have walked away. */
+export function seatHold(place: SeatPlace | undefined, x: number, z: number): number {
+  if (!place) return 0;
+  return Math.max(0, Math.min(1, (SEAT_REACH.far - Math.hypot(x - place.at[0], z - place.at[1])) / (SEAT_REACH.far - SEAT_REACH.near)));
+}
+
+/** The place of someone sitting at (x, z): they get up onto the floor in front of the seat, short of a desk. Undefined when no seat is there. */
+export function seatPlaceAt(x: number, z: number, obstacles: ReadonlyArray<ObstacleOBB>): SeatPlace | undefined {
+  const seat = obstacles.find(ob => SEAT_OBSTACLE_RE.test(ob.name) && isPointColliding(x, z, [ob], 0.1));
+  if (!seat) return undefined;
+  const [lx, lz] = invRotXZ(x - seat.cx, z - seat.cz, seat.rotY);
+  const front = lz >= -0.05 ? 1 : -1;
+  const others = obstacles.filter(ob => !SEAT_OBSTACLE_RE.test(ob.name));
+  const spot = (out: number): [number, number] => {
+    const [wx, wz] = rotXZ(lx, front * out, seat.rotY);
+    return [seat.cx + wx, seat.cz + wz];
+  };
+  const from = Math.abs(lz);
+  for (let out = Math.max(from, seat.hz + STAND_GAP); out > from; out -= 0.02) {
+    const stand = spot(out);
+    if (!isPointColliding(stand[0], stand[1], others, 0.03)) return { at: [x, z], stand };
+  }
+  return { at: [x, z], stand: [x, z] };
+}
+
 /**
  * Push standing/walking characters cleanly outside any solid 3D prop, setPiece, or floor dressing OBB.
  * When a character is pinched between two close obstacles (e.g. vehicle + trash-can), falls back to a
  * deterministic nearest-free-spot search (favoring foreground +Z) so characters NEVER stay pinned inside geometry.
+ *
+ * `places` (one per character) are the seats they use in this scene. Someone who gets up from one steps in front of it:
+ * their own chair and desk must not push them away, or they would slide through the furniture and back.
  */
 export function resolveCharacterObstacles<T extends { x: number; y: number; z: number; action: string; prevAction?: string; bodyBlend?: number }>(
   states: ReadonlyArray<T>,
   obstacles: ReadonlyArray<ObstacleOBB>,
   bodyRadius = CHARACTER_OBSTACLE_RADIUS,
+  places: ReadonlyArray<SeatPlace | undefined> = [],
 ): T[] {
   if (states.length === 0 || obstacles.length === 0) return states.map(s => ({ ...s }));
 
@@ -301,7 +339,7 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     (SEATED_ACTIONS.has(s.action) !== SEATED_ACTIONS.has(s.prevAction) ||
       LYING_ACTIONS.has(s.action) !== LYING_ACTIONS.has(s.prevAction));
   const before = states.some(shifting)
-    ? resolveCharacterObstacles(states.map(s => ({ x: s.x, y: s.y, z: s.z, action: s.prevAction ?? s.action })), obstacles, bodyRadius)
+    ? resolveCharacterObstacles(states.map(s => ({ x: s.x, y: s.y, z: s.z, action: s.prevAction ?? s.action })), obstacles, bodyRadius, places)
     : undefined;
 
   for (let i = 0; i < resolved.length; i++) {
@@ -311,70 +349,17 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     // Seated characters sit ON chairs/benches and tuck their knees right up to desks/tables/consoles;
     // lying/sleeping characters rest ON beds, daybeds, sofas, cots, mats, or sarcophagi;
     // characters elevated onto a vessel deck stand ON the ship rather than being pushed off into the sea.
-    const activeObstacles = obstaclesForCharacterAction(obstacles, st.action, st.y);
-
-    if (!isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) continue;
-
-    const origX = st.x;
-    const origZ = st.z;
-
-    // Stage 1: Fast local push-out (up to 4 passes)
-    for (let pass = 0; pass < 4; pass++) {
-      let moved = false;
-      for (const ob of activeObstacles) {
-        const [lx, lz] = invRotXZ(st.x - ob.cx, st.z - ob.cz, ob.rotY);
-        const limX = ob.hx + bodyRadius;
-        const limZ = ob.hz + bodyRadius;
-        if (Math.abs(lx) >= limX || Math.abs(lz) >= limZ) continue;
-
-        const penX = limX - Math.abs(lx);
-        const penZ = limZ - Math.abs(lz);
-        const EPS = 0.05;
-        let pushLx = 0;
-        let pushLz = 0;
-        if (penZ <= penX + 0.18) {
-          const signZ = lz >= -0.05 ? 1 : -1;
-          pushLz = signZ * (penZ + EPS);
-        } else {
-          const signX = lx >= 0 ? 1 : -1;
-          pushLx = signX * (penX + EPS);
-        }
-        const [wx, wz] = rotXZ(pushLx, pushLz, ob.rotY);
-        st.x += wx;
-        st.z += wz;
-        moved = true;
-      }
-      if (!moved) break;
+    const place = SEATED_ACTIONS.has(st.action) || LYING_ACTIONS.has(st.action) ? undefined : places[i];
+    const hold = seatHold(place, st.x, st.z);
+    const free = pushOut(st, obstaclesForCharacterAction(obstacles, st.action, st.y), bodyRadius);
+    if (!place || hold <= 0) {
+      [st.x, st.z] = free;
+      continue;
     }
-
-    // Stage 2: If still colliding (pinched between 2+ tight obstacles), find the nearest guaranteed-free spot
-    if (isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) {
-      let bestX = st.x;
-      let bestZ = st.z;
-      let bestScore = Infinity;
-
-      for (let ring = 1; ring <= 16; ring++) {
-        const r = ring * 0.35;
-        for (let k = 0; k < 16; k++) {
-          const ang = (k * Math.PI * 2) / 16;
-          const cx = origX + Math.cos(ang) * r;
-          const cz = origZ + Math.sin(ang) * r;
-          if (isPointColliding(cx, cz, activeObstacles, bodyRadius)) continue;
-          // Prefer stepping slightly forward (+Z, toward camera/foreground) rather than behind opaque walls (-Z)
-          const behindPenalty = cz < origZ ? (origZ - cz) * 0.45 : 0;
-          const score = r + behindPenalty;
-          if (score < bestScore) {
-            bestScore = score;
-            bestX = cx;
-            bestZ = cz;
-          }
-        }
-        if (bestScore < Infinity) break;
-      }
-
-      st.x = bestX;
-      st.z = bestZ;
-    }
+    const up = { x: st.x + place.stand[0] - place.at[0], z: st.z + place.stand[1] - place.at[1] };
+    const kept = pushOut(up, obstaclesForCharacterAction(obstacles, "sit_idle", st.y), bodyRadius);
+    st.x = free[0] + (kept[0] - free[0]) * hold;
+    st.z = free[1] + (kept[1] - free[1]) * hold;
   }
 
   if (before) {
@@ -386,6 +371,74 @@ export function resolveCharacterObstacles<T extends { x: number; y: number; z: n
     }
   }
   return resolved;
+}
+
+/** The nearest spot to `from` clear of every obstacle (`from` itself when it already is). */
+function pushOut(from: { x: number; z: number }, activeObstacles: ReadonlyArray<ObstacleOBB>, bodyRadius: number): [number, number] {
+  const st = { x: from.x, z: from.z };
+  if (!isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) return [st.x, st.z];
+
+  const origX = st.x;
+  const origZ = st.z;
+
+  // Stage 1: Fast local push-out (up to 4 passes)
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (const ob of activeObstacles) {
+      const [lx, lz] = invRotXZ(st.x - ob.cx, st.z - ob.cz, ob.rotY);
+      const limX = ob.hx + bodyRadius;
+      const limZ = ob.hz + bodyRadius;
+      if (Math.abs(lx) >= limX || Math.abs(lz) >= limZ) continue;
+
+      const penX = limX - Math.abs(lx);
+      const penZ = limZ - Math.abs(lz);
+      const EPS = 0.05;
+      let pushLx = 0;
+      let pushLz = 0;
+      if (penZ <= penX + 0.18) {
+        const signZ = lz >= -0.05 ? 1 : -1;
+        pushLz = signZ * (penZ + EPS);
+      } else {
+        const signX = lx >= 0 ? 1 : -1;
+        pushLx = signX * (penX + EPS);
+      }
+      const [wx, wz] = rotXZ(pushLx, pushLz, ob.rotY);
+      st.x += wx;
+      st.z += wz;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+
+  // Stage 2: If still colliding (pinched between 2+ tight obstacles), find the nearest guaranteed-free spot
+  if (isPointColliding(st.x, st.z, activeObstacles, bodyRadius)) {
+    let bestX = st.x;
+    let bestZ = st.z;
+    let bestScore = Infinity;
+
+    for (let ring = 1; ring <= 16; ring++) {
+      const r = ring * 0.35;
+      for (let k = 0; k < 16; k++) {
+        const ang = (k * Math.PI * 2) / 16;
+        const cx = origX + Math.cos(ang) * r;
+        const cz = origZ + Math.sin(ang) * r;
+        if (isPointColliding(cx, cz, activeObstacles, bodyRadius)) continue;
+        // Prefer stepping slightly forward (+Z, toward camera/foreground) rather than behind opaque walls (-Z)
+        const behindPenalty = cz < origZ ? (origZ - cz) * 0.45 : 0;
+        const score = r + behindPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestX = cx;
+          bestZ = cz;
+        }
+      }
+      if (bestScore < Infinity) break;
+    }
+
+    st.x = bestX;
+    st.z = bestZ;
+  }
+  return [st.x, st.z];
 }
 
 // ── Land-vehicle OBB collision detection & deterministic separation ───────────

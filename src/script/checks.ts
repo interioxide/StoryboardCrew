@@ -27,7 +27,7 @@ import type { CharacterSpec, DressingItemSpec, SetPieceSpec } from "./scriptJson
 import { DRESSING_FOOTPRINT, hiddenShowcaseDressingIndices, resolveDressingLayout, WALL_DRESSING } from "../../remotion/lib/dressing.js";
 import { camera3dPose, frameSubjects, setPieceFocus } from "../../remotion/lib/camera3d.js";
 import type { CatalogEntryInfo } from "../../remotion/lib/modelMatch.js";
-import { CHARACTER_CORE_RADIUS, CHARACTER_OBSTACLE_RADIUS, collectSceneObstacles, findVehicleCollisions, isPointColliding, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, obstaclesForCharacterAction, PROP_FOOTPRINT, resolveCharacterObstacles } from "../../remotion/lib/obstacles3d.js";
+import { CHARACTER_CORE_RADIUS, CHARACTER_OBSTACLE_RADIUS, collectSceneObstacles, findVehicleCollisions, isPointColliding, LYING_ACTIONS, LYING_SURFACE_OBSTACLE_RE, obstaclesForCharacterAction, PROP_FOOTPRINT, resolveCharacterObstacles, seatPlaceAt, type ObstacleOBB } from "../../remotion/lib/obstacles3d.js";
 import {
   checkSideFacingCoherence,
   findCharacterSightlineBlockers,
@@ -836,7 +836,7 @@ export function checkScriptJson(
             const cz = ch.z ?? 0;
             const cy = ch.y ?? deckSupportAt(sceneZones, cx, cz) ?? 0;
             if (act === "carried" || cy > 1.2) continue;
-            const activeObs = obstaclesForCharacterAction(sceneObstacles, act, cy);
+            const activeObs = obstaclesForCharacterAction(sceneObstacles, standsAtOwnSeat(ch, cx, cz, sceneObstacles) ? "sit_idle" : act, cy);
             const hit = activeObs.find(ob => isPointColliding(cx, cz, [ob], CHARACTER_CORE_RADIUS));
             if (hit) {
               const sug = resolveCharacterObstacles([{ x: cx, y: cy, z: cz, action: act }], activeObs)[0]!;
@@ -1156,6 +1156,11 @@ function setPieceAt(pieces: SetPieceSpec[], x: number, z: number): string | null
     }
   }
   return null;
+}
+
+/** True when a character sits down later at the seat they start beside: the render stands them in front of it. */
+function standsAtOwnSeat(ch: { reactions?: { action?: string | undefined }[] | undefined }, x: number, z: number, obstacles: ObstacleOBB[]): boolean {
+  return Boolean(ch.reactions?.some(r => r.action && (SEATED_ACTIONS as ReadonlySet<string>).has(r.action)) && seatPlaceAt(x, z, obstacles));
 }
 
 /** How far in front of a chair's centre its sitter sits (the seat's front half, back rest behind them). */
@@ -1672,7 +1677,7 @@ export function sceneWarnings(
             const cz = spotZ(ch);
             const cy = ch.y ?? 0;
             if (act === "carried" || cy > 1.2) continue;
-            const activeObs = obstaclesForCharacterAction(warnObs, act, cy);
+            const activeObs = obstaclesForCharacterAction(warnObs, standsAtOwnSeat(ch, cx, cz, warnObs) ? "sit_idle" : act, cy);
             const hit = activeObs.find(ob => isPointColliding(cx, cz, [ob], CHARACTER_OBSTACLE_RADIUS));
             if (hit && !isPointColliding(cx, cz, activeObs, CHARACTER_CORE_RADIUS)) {
               const sug = resolveCharacterObstacles([{ x: cx, y: cy, z: cz, action: act }], activeObs)[0]!;
