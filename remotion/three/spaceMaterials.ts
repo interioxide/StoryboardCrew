@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { geoEquirectangular, geoPath } from "d3-geo";
 import { fbm3, hash3, smooth, srgbBytes, type V3 } from "../lib/scienceShapes";
+import { CITIES } from "../lib/cosmos";
 import { worldCountries } from "../maps/globe3dTextures";
 
 const spaceTexCache = new Map<string, THREE.CanvasTexture>();
@@ -125,11 +126,11 @@ function paintEarth(ctx: CanvasRenderingContext2D, w: number, h: number) {
   });
 }
 
-/** Equirectangular planet surface. */
-export function getPlanetTexture(style: PlanetStyle, baseColor?: string): THREE.CanvasTexture | null {
-  const [w, h] = style === "earth" ? [1024, 512] : [640, 320];
+/** Equirectangular planet surface; `fine` multiplies its resolution. */
+export function getPlanetTexture(style: PlanetStyle, baseColor?: string, fine = 1): THREE.CanvasTexture | null {
+  const [w, h] = (style === "earth" ? [1024, 512] : [640, 320]).map(v => v * fine);
   const tint = srgbBytes(baseColor ?? "#7040C4");
-  return canvasTexture(`planet-v3:${style}:${baseColor ?? "default"}`, w!, h!, ctx => {
+  return canvasTexture(`planet-v3:${style}:${baseColor ?? "default"}:${fine}`, w!, h!, ctx => {
     if (style === "earth") return paintEarth(ctx, w!, h!);
     paint(ctx, w!, h!, (x, y) => {
       const d = dirAt(x, y, w!, h!);
@@ -215,13 +216,15 @@ const MARIA: Array<[number, number, number]> = [
 const RAYED: Array<[number, number, number]> = [[-11, -43, 2.6], [-20, 10, 2.8], [-38, 8, 1.5], [-47, 24, 1.4]];
 
 /** Moon colour (`kind: "map"`) or height (`kind: "height"`), with the near side centred on longitude 0. */
-export function getMoonSurfaceTexture(baseColor = "#BDB8AE", kind: "map" | "height" = "map"): THREE.CanvasTexture | null {
-  const w = 1024, h = 512;
+export function getMoonSurfaceTexture(baseColor = "#BDB8AE", kind: "map" | "height" = "map", fine = 1): THREE.CanvasTexture | null {
+  const w = 1024 * fine, h = 512 * fine;
   const base = srgbBytes(baseColor);
-  const tex = canvasTexture(`moon-v3:${kind}:${baseColor}`, w, h, ctx => {
+  const tex = canvasTexture(`moon-v3:${kind}:${baseColor}:${fine}`, w, h, ctx => {
     const height = new Float32Array(w * h).fill(0.5);
     const pits: Array<[number, number, number]> = RAYED.map(r => [...r]);
     for (let i = 0; i < 620; i++) pits.push([hash3(i, 1, 0) * 360 - 180, (Math.asin(hash3(i, 2, 0) * 2 - 1) * 180) / Math.PI, 0.7 + hash3(i, 3, 0) ** 7 * 5.5]);
+    // Thousands more small craters where there is room to draw them.
+    if (fine > 1) for (let i = 0; i < 5200; i++) pits.push([hash3(i, 1, 4) * 360 - 180, (Math.asin(hash3(i, 2, 4) * 2 - 1) * 180) / Math.PI, 0.28 + hash3(i, 3, 4) ** 6 * 1.6]);
     for (const [lon, lat, r] of pits) {
       const reach = r * 1.7, cos = Math.max(0.12, Math.cos((lat * Math.PI) / 180));
       const y0 = Math.max(0, Math.floor(((90 - lat - reach) / 180) * h)), y1 = Math.min(h - 1, Math.ceil(((90 - lat + reach) / 180) * h));
@@ -359,4 +362,30 @@ export function getCometTailTexture(kind: "gas" | "dust", color: string): THREE.
       const a = Math.exp(-q * q * 1.6) * (1 - u) ** (dust ? 1.5 : 1.1) * smooth(0, 0.03, u) * streak * smooth(1, 0.9, Math.abs(y / h - 0.5) * 2);
       return [...mix3(col, [255, 255, 255], Math.exp(-q * q * 5) * (1 - u) * 0.6), Math.round(Math.min(1, a) * 235)] as [number, number, number, number];
     }));
+}
+
+/** Cities and the towns round them, as they glow on the Earth's night side. */
+export function getCityLightsTexture(): THREE.CanvasTexture | null {
+  const w = 2048, h = 1024;
+  return canvasTexture("city-lights", w, h, ctx => {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "lighter";
+    const dot = (lon: number, lat: number, r: number, a: number) => {
+      const x = ((lon + 180) / 360) * w, y = ((90 - lat) / 180) * h;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(255,214,150,${a})`);
+      g.addColorStop(0.35, `rgba(255,170,90,${a * 0.4})`);
+      g.addColorStop(1, "rgba(255,140,60,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    CITIES.forEach(([lon, lat, k], i) => {
+      dot(lon, lat, 4 + 7 * k, 0.55 + 0.45 * k);
+      for (let j = 0; j < 26 * k; j++) {
+        const a = hash3(i, j, 1) * Math.PI * 2, d = 0.5 + hash3(i, j, 2) ** 1.6 * 5.5;
+        dot(lon + (Math.cos(a) * d) / Math.cos((lat * Math.PI) / 180), lat + Math.sin(a) * d * 0.8, 1.6 + hash3(i, j, 3) * 2.2, 0.2 + 0.5 * hash3(i, j, 4));
+      }
+    });
+  });
 }

@@ -349,6 +349,8 @@ The `firework-burst` effect throws out hundreds of burning stars with fading tra
 
 The `flowers`, `pumpkin`, `fence`, `sign`, `trash-can`, `streetlight`, `calendar`, `wall-phone` and `sticky-note` dressing, the `building` and `tower` props, the `spaceship` and `space-station` props, and the tall city blocks of high shots are built in full too. City windows, and a `streetlight`, light up after dark. `color` paints the spaceship and the station's modules.
 
+The other `space` props are drawn from real 3D gas and rock in this look: a `black-hole` bends the light of its own disc over and under it, a `nebula-cloud` has depth, a `comet` has a straight gas tail and a curved dust tail, the `sun` has loops on its edge and a faint corona, and the planets, `moon` and `asteroid` have relief and a dark night side. Earth shows its cities at night. `color` still tints the sun, black hole, nebula, gas tail, moon, asteroid and `exoplanet`. Places and sizes stay as they were.
+
 The vehicle interiors (`car-interior`, `bus-interior`, `train-interior`, `aircraft-interior`, `cockpit`) are built in full as well, with scenery passing the windows and the sun coming in through them. `wallColor` sets the walls and `trimColor` the seats. `backdrop` chooses the view: `skyline`, `town`, or trees when it is left out (a bus drives through a city); an airplane always flies above the clouds. Seats, poles and controls stand where they did, so people keep their places: the car seats are at x ±0.82 and z -1.05, and the driver sits on the left of the picture.
 
 What the science worlds do on their own:

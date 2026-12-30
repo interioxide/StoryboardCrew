@@ -18,7 +18,7 @@ export function cached<T>(key: string, build: () => T): T {
 }
 
 /** Points `uSun` at the scene's shadow-casting key light, so shader-lit parts agree with lit ones. */
-const trackSun = (_r: unknown, scene: THREE.Scene, _c: unknown, _g: unknown, material: THREE.Material) => {
+export const trackSun = (_r: unknown, scene: THREE.Scene, _c: unknown, _g: unknown, material: THREE.Material) => {
   const sun = (material as THREE.ShaderMaterial).uniforms?.uSun;
   if (!sun) return;
   let key: THREE.DirectionalLight | undefined;

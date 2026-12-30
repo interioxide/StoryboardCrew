@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Prop3dSpec, SpacePropType } from "../../src/script/scriptJson.js";
 import { fbm3, hash3, loftWing, sculptSphere, type V3 } from "../lib/scienceShapes";
 import { AccretionGas, Atmosphere, PlanetRing, SunSurface, cached } from "./scienceMaterials";
+import { RealisticAsteroid, RealisticBlackHole, RealisticComet, RealisticMoon, RealisticNebula, RealisticPlanet, RealisticSun } from "./realistic/Cosmos";
 import { RealisticSpaceship, RealisticSpaceStation } from "./realistic/Space";
 import { useRenderStyle } from "./RenderStyleContext";
 import {
@@ -227,6 +228,21 @@ const SpaceStation: React.FC<{ color: string; tSec: number; seed: number }> = ({
 export const SpaceProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, tSec }) => {
   const c = prop.color;
   const seed = (prop.x * 1.9 + prop.z * 2.1 + (prop.y ?? 0) * 1.3) * 0.15;
+
+  if (useRenderStyle().look === "realistic") {
+    switch (prop.type) {
+      case "planet": {
+        const style = prop.planetStyle ?? (prop.hasRing ? "ringed" : "earth");
+        return <RealisticPlanet style={style} color={c} ring={prop.hasRing ?? style === "ringed"} tSec={tSec} seed={seed} />;
+      }
+      case "sun": return <RealisticSun color={c} tSec={tSec} seed={seed} />;
+      case "moon": return <RealisticMoon color={c} tSec={tSec} seed={seed} />;
+      case "black-hole": return <RealisticBlackHole color={c} tSec={tSec} />;
+      case "asteroid": return <RealisticAsteroid color={c} tSec={tSec} seed={seed} />;
+      case "comet": return <RealisticComet color={c} tSec={tSec} />;
+      case "nebula-cloud": return <RealisticNebula color={c} tSec={tSec} seed={seed} />;
+    }
+  }
 
   switch (prop.type) {
     case "planet":
