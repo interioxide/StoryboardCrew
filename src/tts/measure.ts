@@ -6,7 +6,7 @@ import type { Synthesizer } from "./synthesize.js";
 import { wavSeconds } from "./duration.js";
 import { type ParsedScript, narrationParts } from "../script/scriptMd.js";
 import { stripScriptTags } from "../script/tags.js";
-import { expandNumbersForTts } from "../render/numbers.js";
+import { expandNumbersForTts, type ExpandOpts } from "../render/numbers.js";
 import { synthKey } from "../render/voice.js";
 
 export type Seconds = (wavPath: string) => Promise<number>;
@@ -32,8 +32,8 @@ export function createMeasureCache(path: string, voice: ChannelConfig["voice"]):
   };
 }
 
-export async function measureText(text: string, synth: Synthesizer, seconds: Seconds = wavSeconds, cache?: MeasureCache): Promise<number> {
-  const spoken = expandNumbersForTts(stripScriptTags(text));
+export async function measureText(text: string, synth: Synthesizer, seconds: Seconds = wavSeconds, cache?: MeasureCache, expandOpts?: ExpandOpts): Promise<number> {
+  const spoken = expandNumbersForTts(stripScriptTags(text), expandOpts);
   const hit = cache?.get(spoken);
   if (hit !== undefined) return hit;
   const dir = mkdtempSync(join(tmpdir(), "measure-"));
@@ -53,10 +53,11 @@ export async function measureScript(
   synth: Synthesizer,
   seconds: Seconds = wavSeconds,
   cache?: MeasureCache,
+  expandOpts?: ExpandOpts,
 ): Promise<{ hookSeconds: number; narrationSeconds: number }> {
   const [hook, ...rest] = narrationParts(s);
-  const hookSeconds = await measureText(hook, synth, seconds, cache);
+  const hookSeconds = await measureText(hook, synth, seconds, cache, expandOpts);
   let narrationSeconds = hookSeconds;
-  for (const part of rest) narrationSeconds += await measureText(part, synth, seconds, cache);
+  for (const part of rest) narrationSeconds += await measureText(part, synth, seconds, cache, expandOpts);
   return { hookSeconds, narrationSeconds };
 }

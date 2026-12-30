@@ -201,10 +201,14 @@ export type ExpandOpts = {
   /** Wrap month dates ("March 2025", "March 5, 2025", "5 March 2025", "2025-03-05") in EN_OPEN/EN_CLOSE so a Tagalog voice
    * can't localize them ("Marso dalawang libo...") — the text is otherwise identical. */
   markEnglishDates?: boolean;
+  /** Pronounce calendar day numbers as cardinals instead of ordinals ("December 1" -> "December one",
+   * "December 31" -> "December thirty one"), matching natural spoken Filipino Taglish. */
+  cardinalDates?: boolean;
 };
 
 export function expandNumbersForTts(text: string, opts: ExpandOpts = {}): string {
   const en = (s: string) => (opts.markEnglishDates ? `${EN_OPEN}${s}${EN_CLOSE}` : s);
+  const dayWord = (day: number) => (opts.cardinalDates ? cardinal(day).join(" ") : ORDINALS_1_TO_31[day]!);
   // 0. Ages in Filipino, before any English expansion (captions keep the figure):
   //    "14 anyos" / "14-anyos" -> "katorse anyos", "14–16 anyos" -> "katorse hanggang disisais anyos", "edad na 14" -> "edad na katorse"
   text = text
@@ -238,7 +242,7 @@ export function expandNumbersForTts(text: string, opts: ExpandOpts = {}): string
       const mNum = Number(mo);
       const dNum = Number(d);
       if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return m;
-      return en(`${MONTH_BY_NUM[mNum]!} ${ORDINALS_1_TO_31[dNum]!}, ${numberToWords(y).join(" ")}`);
+      return en(`${MONTH_BY_NUM[mNum]!} ${dayWord(dNum)}, ${numberToWords(y).join(" ")}`);
     },
   );
   //    - Decades: "1920s" -> "nineteen twenties", "2000s" -> "two thousands"
@@ -265,7 +269,7 @@ export function expandNumbersForTts(text: string, opts: ExpandOpts = {}): string
       const day = Number(rawDay);
       if (day < 1 || day > 31) return m;
       const monthEn = MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth;
-      return en(`${monthEn} ${ORDINALS_1_TO_31[day]!}, ${numberToWords(year).join(" ")}`);
+      return en(`${monthEn} ${dayWord(day)}, ${numberToWords(year).join(" ")}`);
     },
   );
   //    - Month + Day + Year as one marked span (same words as the two rules below): "March 5, 2025" -> "March fifth, twenty twenty five"
@@ -275,7 +279,7 @@ export function expandNumbersForTts(text: string, opts: ExpandOpts = {}): string
       (m, rawMonth: string, rawDay: string, comma: string, year: string) => {
         const day = Number(rawDay);
         if (day < 1 || day > 31) return m;
-        return en(`${MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth} ${ORDINALS_1_TO_31[day]!}${comma} ${numberToWords(year).join(" ")}`);
+        return en(`${MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth} ${dayWord(day)}${comma} ${numberToWords(year).join(" ")}`);
       },
     );
   }
@@ -286,7 +290,7 @@ export function expandNumbersForTts(text: string, opts: ExpandOpts = {}): string
       const day = Number(rawDay);
       if (day < 1 || day > 31) return m;
       const monthEn = MONTH_TO_EN[rawMonth.toLowerCase()] ?? rawMonth;
-      return en(`${monthEn} ${ORDINALS_1_TO_31[day]!}`);
+      return en(`${monthEn} ${dayWord(day)}`);
     },
   );
   //    - Month + Year (without day): "Nobyembre 2008" / "November 2008" -> "November two thousand eight"

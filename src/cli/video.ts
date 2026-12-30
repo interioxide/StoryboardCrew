@@ -152,6 +152,8 @@ export async function main(argv: string[], deps: VideoDeps): Promise<number> {
       dir: r, voice: channel.voice, synth: deps.synth(channel.voice), run: deps.run, seconds: deps.seconds, force, log,
       ...(pronunciation ? { pronunciation } : {}),
       ...(voiceChain ? { voiceChain } : {}),
+      // Tagalog channels pronounce calendar day numbers as cardinals ("December 1" -> "December one").
+      ...(channel.channel.language === "tl" ? { cardinalDates: true } : {}),
       // A Tagalog ElevenLabs voice reads "March twenty twenty five" as "Marso dalawang libo...": voice dates as English pieces.
       ...(channel.voice.engine === "elevenlabs" && channel.channel.language === "tl" ? { englishDates: true } : {}),
     };
