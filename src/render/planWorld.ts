@@ -2,6 +2,7 @@
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { WorldSpec } from "../script/worldSchema.js";
 import { HIT_AT, isArrival } from "../../remotion/lib/world/actions.js";
+import { contacts } from "../../remotion/lib/world/jobs.js";
 import { autoStops } from "../../remotion/lib/world/autoStops.js";
 import type { PlannedEvent, PlannedStop, WorldPlan } from "../../remotion/lib/world/types.js";
 import type { StudioSfxName } from "./types.js";
@@ -39,6 +40,7 @@ export function worldSounds(plan: WorldPlan, lead = 0): { name: StudioSfxName; f
     return e.do === "water" && (e.speed ?? 1) > 1 ? "riser" : undefined;
   };
   return plan.events.flatMap(e => {
+    if (e.job) return contacts(e.job, (e.to - e.from) / plan.fps).map(t => ({ name: "stamp_thud" as const, frame: Math.min(plan.durationFrames - 1, Math.max(0, Math.round(e.from + t * plan.fps) - lead)), scene: e.scene }));
     const sound = name(e);
     if (!sound) return [];
     const at = e.do === "drop" || e.do === "collapse" ? e.from + (e.to - e.from) * HIT_AT : isArrival(e.do) ? e.to : e.from;

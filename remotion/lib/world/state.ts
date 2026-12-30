@@ -4,6 +4,7 @@
  * makes a change last, and lets one event take over from another half way without a jump. Pure.
  */
 import { HIT_AT, isArrival } from "./actions.ts";
+import { isPerson, poseOf, startJob, walk } from "./people.ts";
 import { groundAt, smooth, usualWater } from "./terrain.ts";
 import type { P3, Piece, PlannedEvent, ThingPlan, ThingState, WorldPlan, WorldState } from "./types.ts";
 
@@ -28,15 +29,21 @@ export function topAt(t: ThingState, x: number): number {
   return t.at[1] + t.size[1] - t.bend * (1 - u * u);
 }
 
-/** Height of someone standing at x: on what they cross, or on the ground, with a short ramp between. */
-function footing(plan: WorldPlan, s: WorldState, over: readonly string[], x: number, z: number, evenBroken = false): number {
+/** Height of what stands at x: on what it crosses, or on the ground. Wheels get a ramp between, and people (`onFoot`) one step. */
+function footing(plan: WorldPlan, s: WorldState, over: readonly string[], x: number, z: number, evenBroken = false, onFoot = false): number {
   const ground = groundAt(plan.place, s.pits, x, z);
   const spans = s.things.filter(t => over.includes(t.id) && t.scale > 0 && (evenBroken || !t.pieces));
   if (!spans.length) return ground;
   const inside = (t: ThingState) => t.size[0] / 2 - Math.abs(x - t.at[0]);
   const under = spans.reduce((a, b) => (inside(b) > inside(a) ? b : a));
   const [from, to] = [Math.min(...spans.map(t => t.at[0] - t.size[0] / 2)), Math.max(...spans.map(t => t.at[0] + t.size[0] / 2))];
-  return mix(ground, topAt(under, x), smooth(0, 1.5, Math.min(x - from, to - x)));
+  return mix(ground, topAt(under, x), smooth(onFoot ? -0.3 : 0, onFoot ? 0.3 : 1.5, Math.min(x - from, to - x)));
+}
+
+/** Height under one foot: the top of what it treads on right up to the edge, or the ground. */
+function tread(plan: WorldPlan, s: WorldState, over: readonly string[], x: number, z: number): number {
+  const tops = s.things.filter(t => over.includes(t.id) && t.scale > 0 && !t.pieces && Math.abs(x - t.at[0]) < t.size[0] / 2).map(t => topAt(t, x));
+  return Math.max(groundAt(plan.place, s.pits, x, z), ...tops);
 }
 
 /** Where each stone of a heap lies, from the bottom up, with its radius. */
@@ -90,7 +97,7 @@ function fallen(plan: WorldPlan, s: WorldState, t: ThingState, piece: Piece, i: 
 }
 
 function start(t: ThingPlan): ThingState {
-  return { id: t.id, kind: t.kind, size: t.size, at: t.at, built: 1, scale: t.standing ? 1 : 0, bend: 0, crack: 0, travelled: 0, facing: 0, hanging: false };
+  return { id: t.id, kind: t.kind, size: t.size, at: t.from ?? t.at, built: 1, scale: t.standing ? 1 : 0, bend: 0, crack: 0, travelled: 0, facing: 0, hanging: false, ...(t.wear ? { wear: t.wear } : {}) };
 }
 
 function arrive(t: ThingState, home: P3, e: PlannedEvent, p: number): void {
@@ -118,7 +125,7 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
   const k = gentle(p);
   // Someone on a sagging deck is where the deck is now, before anything new happens to them. A deck that gives way on the
   // same word still counts, or they would drop to the ground at once.
-  if (t?.rides && e.do !== "cross") t.at = [t.at[0], footing(plan, s, t.rides, t.at[0], t.at[2], true), t.at[2]];
+  if (t?.rides && e.do !== "cross") t.at = [t.at[0], footing(plan, s, t.rides, t.at[0], t.at[2], true, isPerson(t)), t.at[2]];
   if (t && isArrival(e.do)) delete s.pumped[t.id];
   if (t && isArrival(e.do)) return arrive(t, plan.things.find(x => x.id === t.id)!.at, e, p);
   const spot = e.at ?? t?.at ?? [0, 0, 0];
@@ -171,6 +178,13 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
       break;
     }
     case "cross": {
+      if (isPerson(t!)) {
+        const thing = s.things.find(x => x.id === e.carry);
+        const load = thing && { thing, plan: plan.things.find(x => x.id === e.carry)! };
+        walk(t!, e, (frame - e.from) / plan.fps, plan.fps, (x, z) => footing(plan, s, e.over ?? [], x, z, false, true), load);
+        if (e.over) t!.rides = e.over;
+        break;
+      }
       const end = e.end ?? [-t!.at[0], t!.at[1], t!.at[2]];
       const x = mix(t!.at[0], end[0], k), z = mix(t!.at[2], end[2], k);
       const [dx, dz] = [end[0] - t!.at[0], end[2] - t!.at[2]];
@@ -180,6 +194,7 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
       if (e.over) t!.rides = e.over;
       break;
     }
+    case "work": startJob(t!, e, (frame - e.from) / plan.fps, plan.fps); break;
     case "remove": refill(s, t!.id, k); t!.scale *= 1 - k; break;
     case "slice": s.slice = mix(s.slice, 1, k); break;
     case "close-slice": s.slice = mix(s.slice, 0, k); break;
@@ -209,11 +224,14 @@ export function worldAt(plan: WorldPlan, frame: number): WorldState {
   const begun = plan.events.map((e, i) => ({ e, i })).filter(({ e }) => frame >= e.from).sort((a, b) => a.e.from - b.e.from || a.i - b.i);
   for (const { e } of begun) {
     const p = Math.min(1, (frame - e.from) / Math.max(1, e.to - e.from));
-    apply(plan, s, e, p, frame);
+    // Someone sent off again before arriving starts from where they are.
+    const cut = e.do === "cross" && isPerson(s.things.find(t => t.id === e.thing)!) ? begun.find(o => o.e !== e && o.e.thing === e.thing && o.e.from > e.from && o.e.do === "cross")?.e.from : undefined;
+    apply(plan, s, e, p, isPerson(s.things.find(t => t.id === e.thing) ?? { kind: "log" }) ? Math.min(frame, e.to, cut ?? Infinity) : frame);
     puffs(plan, s, e, p);
   }
   for (const t of s.things)
-    if (t.rides) t.at = [t.at[0], footing(plan, s, t.rides, t.at[0], t.at[2]), t.at[2]];
+    if (t.rides) t.at = [t.at[0], footing(plan, s, t.rides, t.at[0], t.at[2], false, isPerson(t)), t.at[2]];
+  for (const t of s.things) if (isPerson(t) && !t.pieces) t.posed = poseOf(t, (x, z) => tread(plan, s, t.rides ?? [], x, z));
   for (const t of s.things) if (t.scale <= 0 && t.travelled > 0) s.left[t.id] = t.at;
   s.things = s.things.filter(t => t.scale > 0);
   return s;

@@ -235,6 +235,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
       daylight: 2.5,
       rain: 1.5,
       cross: 3,
+      work: 3,
       remove: 0.8,
     },
     views: {
@@ -262,11 +263,13 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
       dark: "#2C3138",
       vehicle: "#D9822B",
       load: "#D8D2C4",
-      person: "#E5B321",
-      skin: "#C98E62",
       mark: "#FFD91A",
       danger: "#C8281E",
       dust: "#C9B797",
+    },
+    worker: {
+      walk_m_per_s_max: 2.2,
+      colours: { clothes: "#D9A02B", band: "#EDEAD8", trousers: "#2F4A52", skin: "#B97F56", hair: "#2B1D16", hat: "#F2F1EC", boots: "#6B4A32" },
     },
   },
   export: {

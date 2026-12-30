@@ -1,6 +1,8 @@
 import type { StyleBible } from "../../../src/config/styleBibleTypes.js";
 import type { P3 } from "../model/damSection.ts";
-import type { ThingKind, WorldAction, WorldView } from "./actions.ts";
+import type { Feet } from "./gait.ts";
+import type { Posed } from "./people.ts";
+import type { Job, ThingKind, WorldAction, WorldView } from "./actions.ts";
 
 export type { P3 };
 export type WorldStyle = StyleBible["world"];
@@ -9,13 +11,14 @@ export type WorldStyle = StyleBible["world"];
 export type Place = { kind: "river"; width: number; depth: number; soil: number };
 
 /** `size` is length along x, height and width; `at` is the middle of its underside once in place. */
-export type ThingPlan = { id: string; kind: ThingKind; size: P3; at: P3; standing?: boolean };
+export type ThingPlan = { id: string; kind: ThingKind; size: P3; at: P3; standing?: boolean; /** Where it lies before someone carries it to `at`. */ from?: P3; /** What a person has on, where it differs from the style bible. */ wear?: Partial<WorldStyle["worker"]["colours"]> };
 
 /** Frames are counted from the start of the video. */
 export type PlannedEvent = {
   do: WorldAction; scene: string; from: number; to: number;
   thing?: string; over?: string[]; at?: P3; end?: P3;
   radius?: number; depth?: number; level?: number; speed?: number; amount?: number; hour?: number; text?: string;
+  job?: Job; carry?: string;
 };
 
 export type PlannedStop = {
@@ -58,6 +61,12 @@ export type ThingState = {
   facing: number;
   /** Hanging from a crane's cable. */
   hanging: boolean;
+  wear?: ThingPlan["wear"];
+  /** People only: where their feet are, the jobs begun so far, and what they have in their hands. */
+  feet?: Feet;
+  jobs?: { job: Job; t: number; seconds: number; at?: P3 }[];
+  holds?: { grips: readonly [P3, P3]; k: number };
+  posed?: Posed;
 };
 
 export type Mark = { do: "arrow" | "gauge"; at: P3; end?: P3; text?: string; show: number };

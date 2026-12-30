@@ -889,13 +889,30 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 | `drop`, `crane-in`, `stack`, `pour` | Bring a thing in | `thing` |
 | `remove` | Takes it away, broken or whole | `thing` |
 | `bend`, `crack`, `collapse`, `wash-away` | Ways to fail; `bend` with `amount` 0 straightens. Only `log`, `beam`, `deck` and `girder` bend or crack | `thing`, `amount` (metres of sag) |
-| `cross` | Walks or rolls to `end`, standing on `over` | `thing`, `end`, `over` (an id, or a list laid end to end) |
+| `cross` | Walks or rolls to `end`, standing on `over` | `thing`, `end`, `over` (an id, or a list laid end to end), `carry` |
+| `work` | A person does a job: `dig` (shovel), `hammer`, `point`, `look-up` or `wipe` (their forehead). It changes only the person; a hole still needs its own `dig` action on the same word | `thing`, `job`, `at` (for dig, hammer and point) |
 | `dig`, `scour`, `fill` | Make or close a hole; none goes into rock | `at`, `radius`, `depth` |
 | `water` | River height from its usual level, and speed (1 = usual); what is left out stays as it was | `level`, `speed` |
 | `pump-out` | Empties a `wall-box`; the river stays | `thing` |
 | `slice`, `close-slice` | Open and close the ground along the bridge | |
 | `arrow`, `gauge` | Shown only during the event | `at`, `end` / `text` |
 | `daylight`, `rain` | Hour of the day (5 to 20); rain from 0 to 1 | `hour` / `amount` |
+
+- **People** (`"kind": "person"`) are 3D workers. `size` needs their height (the middle number); `wear` may set `clothes`, `band`, `trousers`, `skin`, `hair`, `hat` and `boots`. They start `standing`, walk with `cross`, and are never dropped in, hurt or washed away. Stand them 0.85–1.1 m from a spot to dig and 0.5–0.9 m from one to hammer, 0.45–1.35 m high. Validation warns above the style bible's `worker.walk_m_per_s_max`.
+- **Carrying:** a thing with `standing` and `from` lies at `from` until a `cross` with `carry` takes it to its `at`. Both must be 0.4–0.7 m straight ahead of where the walk starts and ends. Long things go across the way they walk (up to 2.4 m); picking up and setting down take 0.85 s each.
+
+```json
+{
+  "things": [
+    { "id": "ana", "kind": "person", "size": [0.6, 1.7, 0.6], "at": [-14, 0, 2], "standing": true, "wear": { "hat": "#F2C230" } },
+    { "id": "plank", "kind": "beam", "size": [0.3, 0.08, 2], "from": [-13.5, 0, 2], "at": [-9.5, 0, 2], "standing": true }
+  ],
+  "events": [
+    { "scene": "s1", "atWord": 0, "do": "cross", "thing": "ana", "end": [-10, 0, 2], "carry": "plank", "seconds": 4.5 },
+    { "scene": "s2", "atWord": 0, "do": "work", "thing": "ana", "job": "hammer", "at": [-10, 1, 2.7], "seconds": 2.1 }
+  ]
+}
+```
 
 - **`stops`** say where the camera is on a word. `look`: a thing's id, `river`, `bed` or `site`. `view`: `act` (close), `result` (higher and wider), `slice` (straight on, below ground), `reveal` (high and wide), `detail` (closest). Optional: `side` (`left` or `right`), `at` (a spot instead), `cut: true` (at most two). Events that no stop covers get their own; `npm run validate` prints them as `world camera:` lines.
 - **Rules**: 9:16, captions only, `"ending": "payoff"`, no outro, and no `scene3d`, `geoMap`, `transition` or `continuesShot` on the scenes. Validation fails when a thing is used before it has fully arrived or after it is gone or broken, when something it carries is left in the air, when two stops are closer than the shortest camera move, or when the camera would pass through something. It warns about a scene in which nothing changes, long still stretches, and events that had no time for a camera stop.

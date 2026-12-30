@@ -2,9 +2,11 @@
 import React from "react";
 import * as THREE from "three";
 import { heap, topAt } from "../../lib/world/state";
+import { STANDING } from "../../lib/world/limbs";
 import type { P3, Piece, ThingState, WorldStyle } from "../../lib/world/types";
+import { Worker, type Wear } from "./Worker";
 
-type Paint = { colours: WorldStyle["colours"]; clip: THREE.Plane[] };
+type Paint = { colours: WorldStyle["colours"]; worker: Wear; clip: THREE.Plane[] };
 type BoxProps = { at: P3; size: P3; colour: string; clip: THREE.Plane[]; turn?: P3 | undefined };
 
 const Surface: React.FC<{ colour: string; clip: THREE.Plane[] }> = ({ colour, clip }) =>
@@ -33,7 +35,7 @@ const Bar: React.FC<BoxProps & { round: boolean }> = ({ round, ...p }) => round 
   </mesh>
 ) : p.turn?.[0] || p.turn?.[1] ? <Box {...p} /> : <CutBox {...p} />;
 
-const Wheel: React.FC<{ at: P3; r: number; roll: number } & Paint> = ({ at, r, roll, colours, clip }) => (
+const Wheel: React.FC<{ at: P3; r: number; roll: number } & Omit<Paint, "worker">> = ({ at, r, roll, colours, clip }) => (
   <group position={at} rotation={[0, 0, -roll / r]}>
     <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
       <cylinderGeometry args={[r, r, 0.22, 16]} />
@@ -45,7 +47,7 @@ const Wheel: React.FC<{ at: P3; r: number; roll: number } & Paint> = ({ at, r, r
 );
 
 /** Things that stay whole when they fall, drawn about the middle of their underside. */
-const Whole: React.FC<{ t: ThingState } & Paint> = ({ t, colours, clip }) => {
+const Whole: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, clip }) => {
   const [l, h, w] = t.size;
   const c = { colours, clip };
   switch (t.kind) {
@@ -65,19 +67,7 @@ const Whole: React.FC<{ t: ThingState } & Paint> = ({ t, colours, clip }) => {
         {[-0.36, -0.2, 0.36].flatMap(x => [-w / 2, w / 2].map(z => <Wheel key={`${x}${z}`} at={[l * x, r, z]} r={r} roll={t.travelled} {...c} />))}
       </>;
     }
-    case "person": {
-      const swing = Math.sin(t.travelled * 3.2) * 0.5;
-      return <>
-        {[1, -1].map(s => <group key={s} position={[0, h * 0.46, s * w * 0.18]} rotation={[0, 0, swing * s]}>
-          <Box at={[0, -h * 0.23, 0]} size={[l * 0.4, h * 0.46, w * 0.28]} colour={colours.dark} clip={clip} />
-        </group>)}
-        <Box at={[0, h * 0.64, 0]} size={[l * 0.5, h * 0.36, w * 0.75]} colour={colours.person} clip={clip} />
-        {[1, -1].map(s => <group key={s} position={[0, h * 0.8, s * w * 0.46]} rotation={[0, 0, -swing * s]}>
-          <Box at={[0, -h * 0.17, 0]} size={[l * 0.28, h * 0.34, w * 0.2]} colour={colours.person} clip={clip} />
-        </group>)}
-        <mesh position={[0, h * 0.92, 0]} castShadow><sphereGeometry args={[h * 0.085, 16, 12]} /><Surface colour={colours.skin} clip={clip} /></mesh>
-      </>;
-    }
+    case "person": return <Worker height={h} posed={t.posed ?? { pose: STANDING, pointing: 0 }} tools={colours} wear={{ ...worker, ...t.wear }} clip={clip} />;
     case "bench": return <>
       <Box at={[0, h * 0.8, 0]} size={[l, h * 0.4, w]} colour={colours.wood} clip={clip} />
       {[-0.35, 0.35].map(x => <Box key={x} at={[l * x, h * 0.3, 0]} size={[l * 0.08, h * 0.6, w * 0.8]} colour={colours.dark} clip={clip} />)}
@@ -100,11 +90,11 @@ const Stone: React.FC<{ at: P3; r: number; turn: P3; colour: string; clip: THREE
     <mesh position={at} rotation={turn} castShadow receiveShadow><dodecahedronGeometry args={[r]} /><Surface colour={colour} clip={[]} /></mesh>
   );
 
-const Standing: React.FC<{ t: ThingState } & Paint> = ({ t, colours, clip }) => {
+const Standing: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, clip }) => {
   const [l, h, w] = t.size;
   const colour = colourOf(t, colours);
   const [x, y, z] = t.at;
-  if (WHOLE.has(t.kind)) return <group position={t.at} rotation={[0, t.facing, 0]}><Whole t={t} colours={colours} clip={clip} /></group>;
+  if (WHOLE.has(t.kind)) return <group position={t.at} rotation={[0, t.facing, 0]}><Whole t={t} colours={colours} worker={worker} clip={clip} /></group>;
   if (t.kind === "stones") {
     const stones = heap(t);
     return <>{stones.slice(0, Math.ceil(stones.length * t.built)).map((p, i) => <Stone key={i} {...p} colour={colour} clip={clip} />)}</>;
@@ -135,21 +125,21 @@ const Standing: React.FC<{ t: ThingState } & Paint> = ({ t, colours, clip }) => 
   </>;
 };
 
-const Broken: React.FC<{ t: ThingState; piece: Piece } & Paint> = ({ t, piece, colours, clip }) => {
+const Broken: React.FC<{ t: ThingState; piece: Piece } & Paint> = ({ t, piece, colours, worker, clip }) => {
   if (WHOLE.has(t.kind)) return (
-    <group position={piece.at} rotation={piece.turn}><group position={[0, -t.size[1] / 2, 0]} rotation={[0, t.facing, 0]}><Whole t={t} colours={colours} clip={clip} /></group></group>
+    <group position={piece.at} rotation={piece.turn}><group position={[0, -t.size[1] / 2, 0]} rotation={[0, t.facing, 0]}><Whole t={t} colours={colours} worker={worker} clip={clip} /></group></group>
   );
   if (t.kind === "stones") return <Stone at={piece.at} r={piece.size[0] / 2} turn={piece.turn} colour={colourOf(t, colours)} clip={clip} />;
   return <Bar round={t.kind === "log"} at={piece.at} size={piece.size} turn={piece.turn} colour={colourOf(t, colours)} clip={clip} />;
 };
 
-export const Things: React.FC<{ things: ThingState[]; colours: WorldStyle["colours"]; clip: THREE.Plane[] }> = ({ things, colours, clip }) => (
+export const Things: React.FC<{ things: ThingState[] } & Paint> = ({ things, colours, worker, clip }) => (
   <>
     {things.map(t => (
       <group key={t.id}>
         {t.pieces
-          ? t.pieces.map((p, i) => <group key={i} position={p.at} scale={t.scale}><group position={[-p.at[0], -p.at[1], -p.at[2]]}><Broken t={t} piece={p} colours={colours} clip={clip} /></group></group>)
-          : <group position={t.at} scale={t.scale}><group position={[-t.at[0], -t.at[1], -t.at[2]]}><Standing t={t} colours={colours} clip={clip} /></group></group>}
+          ? t.pieces.map((p, i) => <group key={i} position={p.at} scale={t.scale}><group position={[-p.at[0], -p.at[1], -p.at[2]]}><Broken t={t} piece={p} colours={colours} worker={worker} clip={clip} /></group></group>)
+          : <group position={t.at} scale={t.scale}><group position={[-t.at[0], -t.at[1], -t.at[2]]}><Standing t={t} colours={colours} worker={worker} clip={clip} /></group></group>}
         {t.hanging && <Box at={[t.at[0], t.at[1] + t.size[1] + 15, t.at[2]]} size={[0.08, 30, 0.08]} colour={colours.dark} clip={[]} />}
       </group>
     ))}

@@ -108,7 +108,7 @@ export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number
         <River place={plan.place} state={state} colours={colours} flow={flow[Math.min(frame, flow.length - 1)]!} />
         <Trees place={plan.place} colours={colours} />
         <Bushes place={plan.place} colours={colours} edge={edge} />
-        <Things things={state.things} colours={colours} clip={clip} />
+        <Things things={state.things} colours={colours} worker={style.worker.colours} clip={clip} />
         <Puffs state={state} colours={colours} />
         {state.rain > 0 && <Rain amount={state.rain} near={seen.lookAt} frame={frame} colour={colours.foam} />}
         {state.marks.map((m, i) => m.do === "arrow" && m.end ? <Arrow key={i} from={m.at} to={m.end} show={m.show} colour={colours.mark} /> : null)}

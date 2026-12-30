@@ -24,6 +24,25 @@ const base = () => ({
 const check = (change: (j: any) => void = () => {}) => { const j = base(); change(j); return worldErrors(parseScript(j), DEFAULT_STYLE_BIBLE).join("\n"); };
 const warn = (change: (j: any) => void = () => {}) => { const j = base(); change(j); return worldWarnings(parseScript(j), DEFAULT_STYLE_BIBLE).join("\n"); };
 
+const ana = (events: any[]) => (j: any) => {
+  j.world.things.push({ id: "ana", kind: "person", size: [0.6, 1.75, 0.6], at: [-20, 0, 5], standing: true });
+  j.world.events.push(...events.map(e => ({ thing: "ana", ...e })));
+};
+const carry = (change: (plank: any) => void, before: any[] = [], carried = true) => (j: any) => {
+  const plank = { id: "plank", kind: "beam", size: [0.3, 0.1, 2], from: [-19.5, 0, 5], at: [-14.5, 0, 5], standing: true };
+  change(plank);
+  j.world.things.push(plank);
+  j.world.events.push(...before);
+  ana(carried ? [{ scene: "s1", atWord: 0, do: "cross", end: [-15, 0, 5], carry: "plank", seconds: 4.5 }] : [])(j);
+};
+test("people may work and carry", () => {
+  expect(check(carry(() => {}))).toBe("");
+  expect(check(ana([{ scene: "s1", atWord: 0, do: "work", job: "dig", at: [-19, 0, 5] }, { scene: "s2", atWord: 3, do: "work", job: "hammer", at: [-20, 1, 5.7] }]))).toBe("");
+});
+test("warns when someone would have to run", () => {
+  expect(warn(ana([{ scene: "s1", atWord: 0, do: "cross", end: [3, 0, 5], seconds: 3.4 }]))).toMatch(/23\.0 m in 3\.4 s, which is 6\.8 m\/s; people walk at most 2\.2 m\/s here, so 7\.5 m fits/);
+});
+
 test("a sound world has no errors or warnings", () => { expect(check()).toBe(""); expect(warn()).toBe(""); });
 
 test.each<[string, (j: any) => void, RegExp]>([
@@ -54,6 +73,20 @@ test.each<[string, (j: any) => void, RegExp]>([
   ["deck gone under a rider", j => { j.world.events[1].end = [0, 0, 0]; j.world.events.push({ scene: "s2", atWord: 3, do: "remove", thing: "log" }); }, /"truck" is still on it/],
   ["bending a truck", j => { j.world.events.push({ scene: "s2", atWord: 1, do: "bend", thing: "truck" }); }, /a truck cannot bend/],
   ["filling no hole", j => { j.world.events.push({ scene: "s2", atWord: 1, do: "fill", at: [0, 0, 0] }); }, /no hole there to fill/],
+  ["a log at work", j => { j.world.events.push({ scene: "s2", atWord: 1, do: "work", thing: "log", job: "wipe" }); }, /only a person can work, not a log/],
+  ["hammering six metres away", ana([{ scene: "s1", atWord: 0, do: "work", job: "hammer", at: [-14, 1, 5] }]), /6\.0 m from "ana"; to hammer it must be 0\.5 m to 0\.9 m away/],
+  ["digging in the air", ana([{ scene: "s1", atWord: 0, do: "work", job: "dig", at: [-19, 1.5, 5] }]), /1\.5 m above the feet/],
+  ["working while walking", ana([{ scene: "s1", atWord: 0, do: "cross", end: [-18, 0, 5] }, { scene: "s1", atWord: 2, do: "work", job: "wipe" }]), /still walking then/],
+  ["walking off at work", ana([{ scene: "s1", atWord: 0, do: "work", job: "wipe" }, { scene: "s1", atWord: 2, do: "cross", end: [-18, 0, 5] }]), /still at work then/],
+  ["a blink of a job", ana([{ scene: "s1", atWord: 0, do: "work", job: "wipe", seconds: 0.5 }]), /at least 1\.2 s/],
+  ["person dropped in", ana([{ scene: "s1", atWord: 0, do: "drop" }]), /`standing` and let them `cross`/],
+  ["person washed away", ana([{ scene: "s1", atWord: 0, do: "wash-away" }]), /never hurt/],
+  ["plank too long", carry(p => { p.size = [0.3, 0.1, 4]; }), /too large to carry/],
+  ["plank out of reach", carry(p => { p.from = [-17, 0, 5]; }), /"plank" lies 3\.0 m ahead/],
+  ["plank set down too far away", carry(p => { p.at = [-10, 0, 5]; }), /"plank" is set down/],
+  ["plank from nowhere", carry(p => { delete p.from; }), /needs `standing` and `from`/],
+  ["plank already used", carry(() => {}, [{ scene: "s1", atWord: 0, do: "arrow", at: [0, 0, 0], end: [1, 0, 0] }, { scene: "s1", atWord: 0, do: "bend", thing: "plank" }]), /plank/],
+  ["nobody carries it", carry(() => {}, [], false), /nobody carries it/],
   ["camera through a thing", j => { j.world.things.push({ id: "wall", kind: "pier", size: [60, 60, 40], at: [0, -9, 25], standing: true }); }, /passes through "wall"/],
 ])("error: %s", (_, change, message) => expect(check(change)).toMatch(message));
 
@@ -68,4 +101,10 @@ test("lists the camera stops it chose, with reasons", () => {
 });
 test("a script without a world is left alone", () => {
   expect(check(j => { delete j.world; j.format = "landscape-16x9"; })).toBe("");
+});
+
+test("the documented people example is sound", () => {
+  const docs = readFileSync("docs/SCRIPT_SYNTAX.md", "utf8").split("- **Carrying:**")[1]!;
+  const { things, events } = JSON.parse(docs.match(/```json\n([\s\S]*?)```/)![1]!);
+  expect(check(j => { j.world.things.push(...things); j.world.events.push(...events.map((e: any) => (e.scene === "s2" ? { ...e, atWord: 3 } : e))); j.scenes[0].narration = Array(14).fill("one").join(" "); })).toBe("");
 });

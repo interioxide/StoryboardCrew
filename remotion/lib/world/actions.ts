@@ -6,12 +6,17 @@ export const ARRIVALS = ["drop", "crane-in", "stack", "pour"] as const;
 export const FAILURES = ["bend", "crack", "collapse", "wash-away"] as const;
 export const WORLD_ACTIONS = [
   ...ARRIVALS, "dig", "scour", "fill", "water", "pump-out", ...FAILURES,
-  "slice", "close-slice", "arrow", "gauge", "daylight", "rain", "cross", "remove",
+  "slice", "close-slice", "arrow", "gauge", "daylight", "rain", "cross", "work", "remove",
 ] as const;
 export type WorldAction = (typeof WORLD_ACTIONS)[number];
 
+export const JOBS = ["dig", "hammer", "point", "look-up", "wipe"] as const;
+export type Job = (typeof JOBS)[number];
+/** Jobs done at a spot. */
+export const JOBS_AT: ReadonlySet<Job> = new Set<Job>(["dig", "hammer", "point"]);
+
 /** Actions done to a named thing. */
-export const ON_A_THING: ReadonlySet<WorldAction> = new Set<WorldAction>([...ARRIVALS, "pump-out", ...FAILURES, "cross", "remove"]);
+export const ON_A_THING: ReadonlySet<WorldAction> = new Set<WorldAction>([...ARRIVALS, "pump-out", ...FAILURES, "cross", "work", "remove"]);
 /** Actions done at a spot. */
 export const AT_A_SPOT: ReadonlySet<WorldAction> = new Set<WorldAction>(["dig", "scour", "fill", "arrow", "gauge"]);
 

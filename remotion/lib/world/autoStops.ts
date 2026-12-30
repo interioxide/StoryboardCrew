@@ -15,6 +15,7 @@ function wanted(e: PlannedEvent): Wanted[] {
     case "water": return [stop(e.from, "act", "river", "the river changes"), stop(e.to, "result", "river", "what the river has become")];
     case "arrow":
     case "gauge":
+    case "work":
     case "pump-out": return [stop(e.from, "act", e.thing ?? "bed", `${e.do} close up`, e.thing ? undefined : e.at)];
     default: {
       const look = e.thing ?? "bed";

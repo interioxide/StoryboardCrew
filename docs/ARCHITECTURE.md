@@ -106,7 +106,8 @@ One 3D place lasts the whole video (`world` in `script.json`). `planWorld` turns
 | Names of kinds, actions and views | `remotion/lib/world/actions.ts` |
 | What each action does | `apply` in `remotion/lib/world/state.ts`; ground in `terrain.ts` |
 | Camera: where a stop stands, the curve, stops nobody wrote | `remotion/lib/world/views.ts`, `path.ts`, `autoStops.ts` |
-| Drawing | `remotion/three/world/` (`Things.tsx`, `Ground.tsx`, `WorldView.tsx`) |
+| People: steps, jobs, carrying | `remotion/lib/world/people.ts` puts them together from `gait.ts` (where feet land, by distance), `jobs.ts` (hands and tools) and `limbs.ts` (the body, by two-bone reach) |
+| Drawing | `remotion/three/world/` (`Things.tsx`, `Worker.tsx`, `Ground.tsx`, `WorldView.tsx`) |
 | Schema, rules, timing and sounds | `src/script/worldSchema.ts`, `src/script/worldChecks.ts`, `src/render/planWorld.ts` |
 | Colours, usual times, view angles | `world:` in `channels/<id>/style_bible.yaml` |
 

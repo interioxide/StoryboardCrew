@@ -1,11 +1,15 @@
 /** `validate` rules for a script's `world`: what cannot happen, and what would be dull to watch. */
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { ScriptJson } from "./scriptJson.js";
-import { ON_A_THING, WORLD_LOOKS, isArrival } from "../../remotion/lib/world/actions.js";
+import { contacts, jobPose, LEAST_S, REACH } from "../../remotion/lib/world/jobs.js";
+import { bendTo, HEIGHT } from "../../remotion/lib/world/limbs.js";
+import { PICK_S, seenBy, walkSeconds } from "../../remotion/lib/world/people.js";
+import { worldAt } from "../../remotion/lib/world/state.js";
+import { FAILURES, ON_A_THING, WORLD_LOOKS, isArrival } from "../../remotion/lib/world/actions.js";
 import type { Lens } from "../../remotion/lib/model/aim.js";
 import { pathHits } from "../../remotion/lib/world/path.js";
 import { worldClear } from "../../remotion/lib/world/views.js";
-import type { WorldPlan } from "../../remotion/lib/world/types.js";
+import type { P3, PlannedEvent, ThingState, WorldPlan } from "../../remotion/lib/world/types.js";
 import { fillStops } from "../../remotion/lib/world/autoStops.js";
 import { frameFinder, planWorld, type WorldScene } from "../render/planWorld.js";
 
@@ -33,6 +37,46 @@ export const estimateWorld = (d: Script, bible: StyleBible, fps = 30): WorldPlan
 /** The lens, with the part of the frame that captions and app buttons leave free. */
 export function worldLens(bible: StyleBible): Lens {
   return { fovDeg: bible.world.lens_fov_deg, aspect: bible.canvas.width / bible.canvas.height, clear: worldClear(bible) };
+}
+
+/** What a person cannot do at this point of the video. */
+function peopleErrors(plan: WorldPlan, e: PlannedEvent, touched: ReadonlySet<string>): string[] {
+  const who = plan.things.find(t => t.id === e.thing);
+  if (who?.kind !== "person" || (e.do !== "work" && e.do !== "cross")) return [];
+  const other = e.do === "work" ? "cross" : "work";
+  if (plan.events.some(o => o.thing === e.thing && o.do === other && o.from <= e.from && e.from < o.to))
+    return [e.do === "work" ? `"${e.thing}" is still walking then; start later` : `"${e.thing}" is still at work then; start later`];
+  const t = worldAt(plan, e.from).things.find(x => x.id === e.thing);
+  if (!t) return [];
+  const scale = who.size[1] / HEIGHT;
+  const m = (n: number) => `${n.toFixed(1)} m`;
+  if (e.job === "dig" || e.job === "hammer") {
+    const { near, far, low, high } = REACH[e.job];
+    const away = Math.hypot(e.at![0] - t.at[0], e.at![2] - t.at[2]), up = e.at![1] - t.at[1];
+    if (away < near * scale - 0.005 || away > far * scale + 0.005) return [`the spot is ${m(away)} from "${e.thing}"; to ${e.job} it must be ${m(near * scale)} to ${m(far * scale)} away`];
+    if (up < low * scale - 0.005 || up > high * scale + 0.005) return [`the spot is ${m(up)} above the feet of "${e.thing}"; to ${e.job} it must be ${m(low * scale)} to ${m(high * scale)}`];
+    const seconds = (e.to - e.from) / plan.fps;
+    const seen = [away / scale, up / scale, 0] as const;
+    if (contacts(e.job, seconds).some(s => !jobPose(e.job!, s, seconds, [...seen]).reaches)) return [`"${e.thing}" cannot reach that spot; move it a little closer`];
+  }
+  if (!e.carry) return [];
+  const load = plan.things.find(x => x.id === e.carry)!;
+  if (touched.has(load.id)) return [`"${load.id}" is already used before it is carried`];
+  if ((e.to - e.from) / plan.fps < 2 * PICK_S + 0.5) return [`picking up, walking and setting down need at least ${(2 * PICK_S + 0.5).toFixed(1)} s`];
+  const [dx, dz] = [e.end![0] - t.at[0], e.end![2] - t.at[2]];
+  const heading = Math.atan2(-dz, dx);
+  const span = (a: number, b: number) => Math.abs(a) * load.size[0] + Math.abs(b) * load.size[2];
+  const [deep, wide] = [span(Math.cos(heading), Math.sin(heading)), span(Math.sin(heading), Math.cos(heading))];
+  if (deep > 0.61 || load.size[1] > 0.61 || wide > 2.41) return [`"${load.id}" is too large to carry: at most 2.4 m across the way they walk, and 0.6 m deep and high`];
+  const end: ThingState = { ...t, at: [e.end![0], e.over ? t.at[1] : e.end![1], e.end![2]] };
+  for (const [spot, stands, words] of [[load.from!, t, "lies"], [load.at, end, "is set down"]] as const) {
+    const [ahead, up, side] = seenBy({ ...stands, facing: heading }, spot);
+    const middle = up + load.size[1] / 2 / scale;
+    const grips: [P3, P3] = [[ahead, middle, 0.2], [ahead, middle, -0.2]];
+    if (ahead < 0.35 || ahead > 0.75 || Math.abs(side) > 0.2 || !bendTo(grips).reaches || middle > 1.5)
+      return [`"${load.id}" ${words} ${m(ahead * scale)} ahead of "${e.thing}" and ${m(Math.abs(side) * scale)} to the side; it must be ${m(0.4 * scale)} to ${m(0.7 * scale)} straight ahead and within reach`];
+  }
+  return [];
 }
 
 export function worldErrors(d: Script, bible: StyleBible): string[] {
@@ -67,6 +111,21 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
     const made = w.things.find(t => t.id === e.thing);
     if ((e.do === "bend" || e.do === "crack") && made && (!BENDS.has(made.kind) || made.size[1] > made.size[0])) errs.push(`${label(i)}: a ${made.kind} cannot ${e.do}; only a long flat ${[...BENDS].join(", ")} can`);
   });
+  w.events.forEach((e, i) => {
+    const kind = w.things.find(t => t.id === e.thing)?.kind;
+    if (kind === "person" && (isArrival(e.do) || (FAILURES as readonly string[]).includes(e.do)))
+      errs.push(isArrival(e.do) ? `${label(i)}: people are not ${e.do === "drop" ? "dropped" : "brought"} in; give "${e.thing}" \`standing\` and let them \`cross\`` : `${label(i)}: people are never hurt; walk "${e.thing}" away first`);
+    if (e.do === "work" && kind && kind !== "person") errs.push(`${label(i)}: only a person can work, not a ${kind}`);
+    if (e.do === "work" && (e.seconds ?? bible.world.seconds.work) < LEAST_S) errs.push(`${label(i)}: a job needs at least ${LEAST_S} s to be seen`);
+    if (!e.carry) return;
+    const load = w.things.find(t => t.id === e.carry);
+    if (kind && kind !== "person") errs.push(`${label(i)}: only a person can carry something, not a ${kind}`);
+    if (!load) errs.push(`${label(i)}: there is no "${e.carry}"; ${known}`);
+    else if (!load.from || !load.standing) errs.push(`${label(i)}: "${e.carry}" needs \`standing\` and \`from\`, the place it lies before it is carried to its \`at\``);
+    else if (load.kind === "person") errs.push(`${label(i)}: people cannot be carried`);
+    else if (w.events.some((o, k) => k !== i && o.carry === e.carry)) errs.push(`${label(i)}: "${e.carry}" is carried twice; a thing can be carried once`);
+  });
+  for (const t of w.things) if (t.from && !w.events.some(e => e.carry === t.id)) errs.push(`world: "${t.id}" has \`from\` but nobody carries it`);
   w.stops.forEach((s, i) => {
     when(`world stop ${i + 1}`, s);
     if (!ids.includes(s.look) && !(WORLD_LOOKS as readonly string[]).includes(s.look)) errs.push(`world stop ${i + 1}: cannot look at "${s.look}"; use ${WORLD_LOOKS.join(", ")}, or a thing (${known})`);
@@ -84,7 +143,11 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
   const holes: { x: number; z: number; radius: number }[] = [];
   const goes = (id: string, frame: number) => plan.events.some(o => o.thing === id && o.from === frame && ["collapse", "wash-away", "remove"].includes(o.do));
   const early = (id: string, frame: number) => status.get(id) === "here" && frame < (ready.get(id) ?? 0);
+  const touched = new Set<string>();
   plan.events.map((e, i) => ({ e, i })).sort((a, b) => a.e.from - b.e.from || a.i - b.i).forEach(({ e, i }) => {
+    errs.push(...peopleErrors(plan, e, touched).map(m => `${label(i)}: ${m}`));
+    for (const x of [e.thing, e.carry]) if (x !== undefined) touched.add(x);
+    if (e.carry) ready.set(e.carry, e.to);
     if (e.do === "dig" || e.do === "scour") holes.push({ x: e.at![0], z: e.at![2], radius: e.radius ?? 3 });
     if (e.do === "fill" && !holes.some(h => Math.hypot(h.x - e.at![0], h.z - e.at![2]) < h.radius)) errs.push(`${label(i)}: there is no hole there to fill`);
     const now = e.thing ? status.get(e.thing)! : undefined;
@@ -132,6 +195,12 @@ export function worldWarnings(d: Script, bible: StyleBible): string[] {
   const plan = estimateWorld(d, bible);
   for (const e of fillStops(plan, plan.stops.filter(s => !s.reason)).missed)
     out.push(`scene ${e.scene}: ${e.do}${e.thing ? ` ${e.thing}` : ""} at ${(e.from / plan.fps).toFixed(1)} s has no camera stop, as another is too close; write a stop that shows both`);
+  for (const e of plan.events) {
+    const t = e.do === "cross" && plan.things.find(x => x.id === e.thing)?.kind === "person" ? worldAt(plan, e.from).things.find(x => x.id === e.thing) : undefined;
+    if (!t) continue;
+    const [far, s, most] = [Math.hypot(e.end![0] - t.at[0], e.end![2] - t.at[2]), walkSeconds(e, plan.fps), bible.world.worker.walk_m_per_s_max];
+    if (far / s > most + 0.005) out.push(`scene ${e.scene}: "${e.thing}" would walk ${far.toFixed(1)} m in ${s.toFixed(1)} s, which is ${(far / s).toFixed(1)} m/s; people walk at most ${most} m/s here, so ${(most * s).toFixed(1)} m fits`);
+  }
   const spans = plan.events.map(e => [e.from, Math.min(e.to, plan.durationFrames)] as const).sort((a, b) => a[0] - b[0]);
   let busy = 0;
   for (const [from, to] of [...spans, [plan.durationFrames, plan.durationFrames] as const]) {

@@ -107,3 +107,34 @@ test("a vehicle faces the way it goes and its wheels roll that way", () => {
   expect(Math.abs(thing(p, 70, "cart")!.facing)).toBeCloseTo(Math.PI);
   expect(thing(p, 70, "cart")!.travelled).toBeCloseTo(56);
 });
+
+const ANA = { id: "ana", kind: "person", size: [0.6, 1.75, 0.6], at: [-11, 0, 0], standing: true } as const;
+const DECK = { id: "deck", kind: "deck", size: [18, 0.6, 3], at: [0, -0.2, 0], standing: true } as const;
+const people = (events: Parameters<typeof world>[0]) => world(events, [], [{ ...ANA, size: [...ANA.size], at: [...ANA.at] }, { ...DECK, size: [...DECK.size], at: [...DECK.at] }]);
+const feetHeights = (p: ReturnType<typeof world>, f: number) => {
+  const ana = thing(p, f, "ana")!;
+  return ana.posed!.pose.feet.map((a, i) => ({ y: ana.at[1] + a[1] - 0.085, ...ana.feet![i]! }));
+};
+test("walking from the bank onto a deck, planted feet rest on whichever is under them", () => {
+  const p = people([ev({ do: "cross", thing: "ana", over: ["deck"], end: [0, 0, 0], from: 0, to: 180 })]);
+  for (let f = 0; f <= 180; f++) for (const foot of feetHeights(p, f)) if (foot.lift < 0.0005) {
+    const top = foot.x > -9 ? 0.4 : 0;
+    expect(foot.y, `frame ${f}`).toBeGreaterThan(top - 0.01);
+    expect(foot.y).toBeLessThan(top + 0.15); // the heel rises as the foot pushes off
+  }
+});
+test("feet stay on a deck that sags", () => {
+  const p = people([ev({ do: "cross", thing: "ana", over: ["deck"], end: [0, 0, 0], from: 0, to: 180 }), ev({ do: "bend", thing: "deck", amount: 1, from: 200, to: 230 })]);
+  for (const foot of feetHeights(p, 260)) expect(foot.y).toBeCloseTo(-0.6, 1);
+});
+test("sent back half way, nobody's feet jump", () => {
+  const p = people([ev({ do: "cross", thing: "ana", over: ["deck"], end: [0, 0, 0], from: 0, to: 180 }), ev({ do: "cross", thing: "ana", over: ["deck"], end: [-11, 0, 0], from: 90, to: 260 })]);
+  for (let f = 1; f < 300; f++) thing(p, f, "ana")!.feet!.forEach((foot, i) => { const b = thing(p, f - 1, "ana")!.feet![i]!; expect(Math.hypot(foot.x - b.x, foot.z - b.z), `frame ${f}`).toBeLessThan(0.3); });
+  expect(thing(p, 300, "ana")!.at[0]).toBeCloseTo(-11);
+});
+test("a walker looks the same in any order", () => {
+  const p = people([ev({ do: "cross", thing: "ana", over: ["deck"], end: [0, 0, 0], from: 0, to: 180 })]);
+  const alone = thing(p, 90, "ana");
+  for (const f of [170, 10, 90]) thing(p, f, "ana");
+  expect(thing(p, 90, "ana")).toEqual(alone);
+});

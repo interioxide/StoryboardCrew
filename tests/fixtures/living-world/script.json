@@ -14,7 +14,7 @@
     "place": {"kind": "river", "width": 16, "depth": 3.5, "soil": 4.5},
     "things": [
       {"id": "log", "kind": "log", "size": [19, 0.7, 0.7], "at": [0, 0, 0]},
-      {"id": "walker", "kind": "person", "size": [0.6, 1.75, 0.6], "at": [-11, 0, 0], "standing": true},
+      {"id": "walker", "kind": "person", "size": [0.6, 1.75, 0.6], "at": [10.4, 0, 0], "standing": true},
       {"id": "cart", "kind": "cart", "size": [2.8, 1.9, 1.6], "at": [-14.5, 0, 0], "standing": true},
       {"id": "stones", "kind": "stones", "size": [4, 3.5, 4.2], "at": [0, -3.5, 0]},
       {"id": "beams", "kind": "beam", "size": [19, 0.5, 2.6], "at": [0, 0, 0]},
@@ -34,12 +34,14 @@
     ],
     "events": [
       {"scene": "s1", "atWord": 0, "do": "drop", "thing": "log", "seconds": 0.8},
-      {"scene": "s1", "atWord": 4, "do": "cross", "thing": "walker", "over": "log", "end": [12, 0, 0], "seconds": 3.4},
+      {"scene": "s1", "atWord": 4, "do": "cross", "thing": "walker", "over": "log", "end": [4.6, 0, 0], "seconds": 3.2},
+      {"scene": "s2", "atWord": 1, "do": "cross", "thing": "walker", "over": "log", "end": [10.6, 0, 0], "seconds": 3},
       {"scene": "s2", "atWord": 0, "do": "cross", "thing": "cart", "over": "log", "end": [-0.4, 0, 0], "seconds": 2},
       {"scene": "s2", "atWord": 6, "do": "bend", "thing": "log", "amount": 1, "seconds": 1},
       {"scene": "s2", "atWord": 9, "do": "crack", "thing": "log", "seconds": 0.4},
       {"scene": "s2", "atWord": 10, "do": "collapse", "thing": "log", "seconds": 1.1},
       {"scene": "s2", "atWord": 10, "do": "collapse", "thing": "cart", "seconds": 1.1},
+      {"scene": "s3", "atWord": 0, "do": "cross", "thing": "walker", "end": [12.4, 0, 3.4], "seconds": 2.4},
       {"scene": "s3", "atWord": 3, "do": "remove", "thing": "log", "seconds": 0.7},
       {"scene": "s3", "atWord": 3, "do": "remove", "thing": "cart", "seconds": 0.7},
       {"scene": "s3", "atWord": 4, "do": "stack", "thing": "stones", "seconds": 1.5},
@@ -85,7 +87,7 @@
       {"scene": "s10", "atWord": 0, "do": "water", "level": 0, "speed": 1, "seconds": 1.6},
       {"scene": "s10", "atWord": 0, "do": "daylight", "hour": 16.9, "seconds": 2},
       {"scene": "s10", "atWord": 1, "do": "drop", "thing": "bench", "seconds": 0.7},
-      {"scene": "s10", "atWord": 0, "do": "cross", "thing": "person-2", "over": ["deck-short", "deck-long"], "end": [7, 0, 1.6], "seconds": 6}
+      {"scene": "s10", "atWord": 0, "do": "cross", "thing": "person-2", "over": ["deck-short", "deck-long"], "end": [-1.5, 0, 1.6], "seconds": 6}
     ],
     "stops": [
       {"scene": "s1", "atWord": 0, "look": "log", "view": "act", "side": "right"},

@@ -75,6 +75,7 @@ export const WorldStyleSchema = z.object({
     daylight: usual(2.5),
     rain: usual(1.5),
     cross: usual(3),
+    work: usual(3),
     remove: usual(0.8),
   }).prefault({}),
   views: z.object({
@@ -102,11 +103,22 @@ export const WorldStyleSchema = z.object({
     dark: hex.default("#2C3138"),
     vehicle: hex.default("#D9822B"),
     load: hex.default("#D8D2C4"),
-    person: hex.default("#E5B321"),
-    skin: hex.default("#C98E62"),
     mark: hex.default("#FFD91A"),
     danger: hex.default("#C8281E"),
     dust: hex.default("#C9B797"),
+  }).prefault({}),
+  /** People in the world. */
+  worker: z.object({
+    walk_m_per_s_max: z.number().positive().default(2.2),
+    colours: z.object({
+      clothes: hex.default("#D9A02B"),
+      band: hex.default("#EDEAD8"),
+      trousers: hex.default("#2F4A52"),
+      skin: hex.default("#B97F56"),
+      hair: hex.default("#2B1D16"),
+      hat: hex.default("#F2F1EC"),
+      boots: hex.default("#6B4A32"),
+    }).prefault({}),
   }).prefault({}),
 });
 
