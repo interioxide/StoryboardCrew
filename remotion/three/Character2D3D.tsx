@@ -2,7 +2,7 @@ import { Crown } from "./Crown2D";
 import type { ThrowObject } from "../../src/script/scriptJson";
 import { ThrownObject2D } from "./ThrownObject2D";
 import { HeldGift2D } from "./HeldGift2D";
-import { carry, carryArms, GIFT_DRAW_SCALE, GIFT_GRIP, GRIP_HAND_LIFT, type Pass } from "../lib/holding";
+import { carry, carryArms, carrySheet, GIFT_DRAW_SCALE, GIFT_GRIP, GRIP_HAND_LIFT, type Pass } from "../lib/holding";
 import { THROW_CYCLE_SEC, THROW_RELEASE, throwArc, throwObjects, throwPose } from "../lib/throwing";
 import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -18,7 +18,7 @@ import type { PhotoHeadVariant } from "../../src/script/photoHeadVariants.js";
 import { PHOTO_HEAD_HEADWEAR_Z, PHOTO_HEAD_NECK_H, PHOTO_HEAD_NECK_POS_Y, PHOTO_HEAD_NECK_W, PHOTO_HEAD_NECK_W_FEMININE, photoHeadPhotos, pickPhotoHead } from "../lib/photoHead";
 import { useDocTextures } from "./Document3D";
 import type { DocLook } from "../lib/docTexture";
-import { DOC_ASPECT } from "../lib/docReveal";
+import { DOC_ASPECT, HELD_SHEET_GRIP_Y, HELD_SHEET_Y, heldWidth } from "../lib/docReveal";
 import type { DocRevealSpec } from "../../src/script/scriptJson.js";
 import { BACK_THREE_QUARTER_HAIR_OUTLINES, earPlacement, FRONT_HAIR_OUTLINES, FRONT_HEAD_OUTLINE, headYaw, hidesEar, morphHeadOutline, sideLipContours, sideMouthX, sideTorso, THREE_QUARTER_FACE, THREE_QUARTER_HAIR_OUTLINES, type TorsoFit } from "../lib/profileShapes";
 import { FACIAL_HAIR_Y, FRONT_BEARDS, frontBeardPlacement, type FrontBeardStyle } from "../lib/beardShapes";
@@ -1926,24 +1926,34 @@ const HeldDocument: React.FC<{ doc: NonNullable<Character2D3DProps["heldDoc"]>; 
         {tex && (
           <mesh position={[0, 0, 0.012]}>
             <planeGeometry args={[w * (phone ? 1 : 0.97), h * (phone ? 1 : 0.97)]} />
-            <meshBasicMaterial map={tex.full} color={phone ? "#E9E9E9" : doc.tint} toneMapped={false} transparent alphaTest={0.5} />
+            <meshBasicMaterial map={tex.written} color={phone ? "#E9E9E9" : doc.tint} toneMapped={false} transparent alphaTest={0.5} />
           </mesh>
         )}
       </group>
     );
   }
   const w = prop === "scroll" ? 0.36 : 0.34;
-  const h = w / aspect;
   return (
-    <group position={[0.03, 0.06 + h / 2, 0]} rotation={[0, 0, -0.08]}>
+    <group position={[0.03, 0.06 + w / aspect / 2, 0]} rotation={[0, 0, -0.08]}>
+      <HeldSheet doc={doc} w={w} />
+    </group>
+  );
+};
+
+/** The written page itself, centred, as wide as the sheet that later flies to the lens. */
+const HeldSheet: React.FC<{ doc: NonNullable<Character2D3DProps["heldDoc"]>; w?: number }> = ({ doc, w = heldWidth(doc.spec.kind) }) => {
+  const tex = useDocTextures(doc.spec, doc.look);
+  const h = w / DOC_ASPECT[doc.spec.kind];
+  return (
+    <group>
       <Flat2DPart w={w} h={h} r={0.01} color="#F7F4EC" />
       {tex && (
         <mesh position={[0, 0, 0.012]}>
           <planeGeometry args={[w * 0.97, h * 0.97]} />
-          <meshBasicMaterial map={tex.full} color={doc.tint} toneMapped={false} />
+          <meshBasicMaterial map={tex.written} color={doc.tint} toneMapped={false} />
         </mesh>
       )}
-      {prop === "scroll" && (
+      {doc.spec.kind === "scroll" && (
         <>
           <Flat2DPart w={w + 0.06} h={0.06} r={0.03} color="#D9C398" position={[0, h / 2, 0.016]} />
           <Flat2DPart w={w + 0.06} h={0.06} r={0.03} color="#D9C398" position={[0, -h / 2, 0.016]} />
@@ -2273,7 +2283,8 @@ export type Character2D3DProps = {
   /** Obstacle-resolved actor state from Scene3D (prevents clipping through 3D props, setPieces, and dressing). */
   resolvedState?: Actor3dState;
   /** The scene's zoom-to-read document, drawn on this character's held document/scroll. */
-  heldDoc?: { spec: DocRevealSpec; look: DocLook; tint: string };
+  /** `hold`: how firmly both hands are on the sheet in front of the chest (absent = one hand holds it). */
+  heldDoc?: { spec: DocRevealSpec; look: DocLook; tint: string; hold?: number };
   /** Hide the held prop (the document has left the hand for the read pose). */
   hideHeldProp?: boolean;
   /** Loose clothes and long hair: strength (style bible acting.cloth_sway) and whether the scene is out of the wind. */
@@ -2300,10 +2311,13 @@ function paintSilhouette(root: THREE.Object3D) {
 }
 
 export const Character2D3D: React.FC<Character2D3DProps> = ({
-  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp = false, cloth, photoHeadMeta, handover, ride,
+  spec, actorId, gaze = "camera", lighting = "day", lieFlat = false, lieHeight = 0, frame, sceneFrame, durationFrames, fps, talking = false, mouthShape, reachDir = 1, clearance, emphasisPulse = 0, listenerEmphasisPulse = 0, social, resolvedState, heldDoc, hideHeldProp: propHidden = false, cloth, photoHeadMeta, handover, ride,
 }) => {
   const shading = characterShading(lighting);
   const { camera } = useThree();
+  // A sheet in both hands is drawn over the chest, not in the right hand.
+  const sheetGrip = heldDoc?.hold;
+  const hideHeldProp = propHidden || sheetGrip !== undefined;
   const state = resolvedState ?? evaluateActor3d(spec, sceneFrame, durationFrames, fps);
   const isDead = state.expression === "dead";
   const isLaughing = state.expression === "laughing" || state.action === "big_laugh" || state.action === "point_laugh" || state.action === "sit_laugh";
@@ -2544,7 +2558,8 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
       : null;
   // Hands on a held or passed thing, unless the character is down.
   const gift = handover?.gift ?? spec.holding;
-  const carried = gift && !isDead ? carry(handover?.pass ?? null, GIFT_GRIP[gift.kind] * GIFT_DRAW_SCALE) : null;
+  const carried = gift && !isDead ? carry(handover?.pass ?? null, GIFT_GRIP[gift.kind] * GIFT_DRAW_SCALE)
+    : heldDoc && sheetGrip && !isDead ? carrySheet(heldWidth(heldDoc.spec.kind) / 2, HELD_SHEET_GRIP_Y, sheetGrip) : null;
   const hold = carried ? carryArms(carried, pose, { rightX: rightShoulderX - shoulderShift, leftX: leftShoulderX - shoulderShift, y: baseShoulderY + pose.shoulderLift }) : null;
   const gripping = { left: (carried?.left.weight ?? 0) > 0.5, right: (carried?.right.weight ?? 0) > 0.5 };
   const armLRot = hold ? hold.armLRot : clapKin ? pose.armLRot + (clapKin.armLRot - pose.armLRot) * clapBlend : pose.armLRot;
@@ -3316,6 +3331,12 @@ export const Character2D3D: React.FC<Character2D3DProps> = ({
               <CartoonHand2D shape={rightGripFrontShape} color={handColor} side="right" z={0.006} rotationZ={rightWristRot} wristWidth={handWristWidth} />
             )}
           </group>
+
+          {heldDoc && sheetGrip === 1 && !isDead && (
+            <group position={[shoulderShift, HELD_SHEET_Y, holdZ]}>
+              <HeldSheet doc={heldDoc} />
+            </group>
+          )}
 
           {carried?.gift && gift && <HeldGift2D kind={gift.kind} color={gift.color} scale={carried.scale} position={[carried.gift[0] + shoulderShift, carried.gift[1], holdZ]} />}
 

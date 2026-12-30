@@ -1099,12 +1099,14 @@ export function docRevealErrors(
     }
     if (doc.kind === "phone" && (doc.stamp || doc.strike)) errs.push(`${where} a phone has no stamp or strike-through; put it in a message line`);
     if (doc.kind === "id-card" && doc.strike) errs.push(`${where} an id-card has no strike-through; use a stamp such as "VOID"`);
+    if (doc.kind === "phone" && doc.lines.some(l => l.crossOut)) errs.push(`${where} a phone message cannot be crossed out`);
+    if (doc.stamp?.onLine && doc.stamp.onLine > doc.lines.length) errs.push(`${where} stamp onLine points at line ${doc.stamp.onLine}, but there ${doc.lines.length === 1 ? "is 1 line" : `are ${doc.lines.length} lines`}`);
     if (doc.kind !== "phone" && doc.lines.some(l => l.me)) errs.push(`${where} "me" only applies to phone messages`);
     if (doc.lines.length > cfg.max_lines) errs.push(`${where} has ${doc.lines.length} lines; at most ${cfg.max_lines} so it reads at a glance`);
     doc.lines.forEach((l, k) => {
       if (l.text.length > cfg.max_line_chars) errs.push(`${where} line ${k + 1} "${l.text}" is ${l.text.length} characters; at most ${cfg.max_line_chars}`);
     });
-    const timed: [string, number | undefined][] = [["the beat", doc.atWord], ...doc.lines.map((l, k) => [`line ${k + 1}`, l.atWord] as [string, number | undefined]), ["the stamp", doc.stamp?.atWord]];
+    const timed: [string, number | undefined][] = [["the beat", doc.atWord], ...doc.lines.map((l, k) => [`line ${k + 1}`, l.atWord] as [string, number | undefined]), ...doc.lines.map((l, k) => [`line ${k + 1} crossOut`, l.crossOut?.atWord] as [string, number | undefined]), ["the stamp", doc.stamp?.atWord]];
     for (const [what, w] of timed) {
       if (w !== undefined && w >= nWords) errs.push(`${where} ${what} atWord ${w} is past the narration (${nWords} words)`);
     }

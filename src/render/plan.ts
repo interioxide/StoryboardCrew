@@ -174,6 +174,9 @@ const DEFAULT_DOC_REVEAL: StyleBible["document_reveal"] = {
   paper: "#EFE1C4", paper_modern: "#F4F1E8", ink: "#2B1D12", stamp: "#B91C1C", max_per_video: 2,
 };
 
+/** Actions that need the pen in hand. */
+const WRITING_ACTIONS: ReadonlySet<string> = new Set(["write", "sit_write", "sign_law"]);
+
 /** The document's holder carries it: a holder with no document/scroll prop gets the one matching the paper. */
 export function giveDocumentToHolder<T extends CharacterSpec>(characters: T[], doc: { holder?: string; kind: string } | undefined): T[] {
   if (!doc?.holder) return characters;
@@ -181,10 +184,27 @@ export function giveDocumentToHolder<T extends CharacterSpec>(characters: T[], d
   if (i < 0) return characters;
   const c = characters[i]!;
   const weapon = c.appearance?.weaponOrProp;
-  if (c.prop === "document" || c.prop === "scroll" || (weapon && weapon.style !== "none")) return characters;
+  if (c.prop === "document" || c.prop === "scroll") return characters;
+  // A quill still in hand from writing (often carried over from the scene before) makes way for the paper.
+  const writes = [c.action, ...(c.reactions ?? []).map(r => r.action)].some(a => a !== undefined && WRITING_ACTIONS.has(a));
+  const spareQuill = weapon?.style === "quill" && !writes;
+  if (weapon && weapon.style !== "none" && !spareQuill) return characters;
   const out = characters.slice();
-  out[i] = { ...c, prop: doc.kind === "scroll" ? "scroll" : "document" };
+  out[i] = { ...c, ...(spareQuill ? { appearance: { ...c.appearance, weaponOrProp: { ...weapon, style: "none" as const } } } : {}), prop: doc.kind === "scroll" ? "scroll" : "document" };
   return out;
+}
+
+/**
+ * A page its holder shows before it lifts is already written, so its lines drop their word timing.
+ * Chat bubbles still arrive one by one, and a holder busy with something else never shows the page.
+ */
+export function writeHeldDocument<T extends Scene3dSpec | undefined>(scene3d: T, characters: CharacterSpec[]): T {
+  const doc = scene3d?.docReveal;
+  if (!scene3d || !doc?.holder || doc.style !== "push-read" || doc.kind === "phone") return scene3d;
+  const holder = characters.find(c => c.id === doc.holder || c.role === doc.holder);
+  const item = holder?.appearance?.weaponOrProp;
+  if (!holder || (holder.prop !== "document" && holder.prop !== "scroll") || (item && item.style !== "none")) return scene3d;
+  return { ...scene3d, docReveal: { ...doc, lines: doc.lines.map(({ atPct: _at, atWord: _word, ...l }) => l) } };
 }
 
 /** Resolves each scene3d shot's, vfx's, animal reaction's, and setPiece part animation's `atWord` to `atPct` at the word's start. */
@@ -463,7 +483,7 @@ export function buildPlan(
       ...(parsedTags.hasFreeze ? { frozen: true } : {}),
       ...(s.geoMap ? { geoMap: s.geoMap } : {}),
       ...(hasGeoMapTiming ? { geoMapTiming } : {}),
-      ...(scenes3d[i] ? { scene3d: scenes3d[i] } : {}),
+      ...(scenes3d[i] ? { scene3d: writeHeldDocument(scenes3d[i], cast[i]!) } : {}),
       characters: cast[i]!,
       ...(s.camera ? { camera: s.camera } : {}),
       ...(s.continuesShot && i > 0 ? { continuesShot: true } : (s.transition ?? (i > 0 ? defaultTransition : undefined)) ? { transition: s.transition ?? defaultTransition } : {}),
@@ -572,6 +592,7 @@ export function buildPlan(
         if (phone) sfx.push({ name: "message_ping", frame: at(l.startF) });
         else if (l.endF > l.startF && (doc.lines[li]?.hand ?? doc.style === "quill-macro")) sfx.push({ name: "quill_scratch", frame: at(l.startF) });
       });
+      for (const c of tl.crossOuts) if (c) sfx.push({ name: "quill_scratch", frame: at(c.startF) });
       if (tl.stampF !== undefined) sfx.push({ name: "stamp_thud", frame: at(tl.stampF) });
     }
     // GeoMap automatic offline SFX (fly-in glide, pin pops, route draw, zone ping) unless `geoMap.sfx === false`.

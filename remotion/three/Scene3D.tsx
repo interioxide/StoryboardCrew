@@ -50,7 +50,7 @@ import { ContactShadow } from "./ContactShadow";
 import { VEHICLE_SCALE_TABLE } from "../lib/vehicleScale";
 import { DEFAULT_RENDER_STYLE, RenderStyleProvider, type RenderStyleConfig } from "./RenderStyleContext";
 import { rideFitFor } from "../lib/rideFit";
-import { READ_DISTANCE, type DocRevealConfig } from "../lib/docReveal";
+import { READ_DISTANCE, sheetHold, type DocRevealConfig } from "../lib/docReveal";
 import { DEFAULT_STYLE_BIBLE } from "../lib/styleBible";
 import { LAYOUT } from "../theme";
 import type { PhotoHeadMeta } from "../../src/render/types.js";
@@ -241,7 +241,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
   const { active, actorStates, pose: ownPose, target: targetChar, impactJolt, shotPose, shotStartF, shotEndF, shotProgress, doc } = sceneCamera({
     scene3d, characters, durationFrames, fps, width, height, revealAt, sceneId, emphasisFrames, cameraStyle, staticMode, docCfg, carry, modelCatalog,
   }, sceneFrame);
-  const { spec: docSpec, timeline: docTl, state: docState, holderIdx: docHolderIdx, hand: docHand } = doc;
+  const { spec: docSpec, timeline: docTl, state: docState, holderIdx: docHolderIdx, hand: docHand, bothHands: docBothHands } = doc;
   const previous: SceneCameraInput | undefined = joinFrom && {
     ...joinFrom, ...withResolvedDressing(joinFrom.scene3d, joinFrom.characters, modelCatalog), fps, width, height, cameraStyle, docCfg, modelCatalog,
   };
@@ -506,6 +506,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
             aspect={width / height}
             cfg={docCfg}
             {...(docHand ? { hand: docHand } : {})}
+            bothHands={docBothHands}
             look={docLook(docSpec, scene3d.era, docCfg)}
             tint={docTint(scene3d.lighting)}
             frame={sceneFrame}
@@ -602,7 +603,7 @@ const Scene3DWorld: React.FC<Scene3DProps> = ({
               mouthShape={isSpeaker ? mouthShape : undefined}
               photoHeadMeta={c.id ? photoHeadMeta?.[c.id] : undefined}
               {...(i === docHolderIdx && docSpec ? {
-                heldDoc: { spec: docSpec, look: docLook(docSpec, scene3d.era, docCfg), tint: docTint(scene3d.lighting) },
+                heldDoc: { spec: docSpec, look: docLook(docSpec, scene3d.era, docCfg), tint: docTint(scene3d.lighting), ...(docBothHands && docTl && docState ? { hold: sheetHold(docTl, docState, sceneFrame) } : {}) },
                 hideHeldProp: Boolean(docState?.active && (docSpec.style !== "push-read" || docState.lift > 0)),
               } : {})}
             />

@@ -22,7 +22,7 @@ const UNLIT: Record<string, number> = {
   ContactShadow: 1,
   Crocodile3D: 8,
   Desk3D: 3,
-  Document3D: 18,
+  Document3D: 19,
   DrawnPart: 1,
   ExtraProps3D: 18,
   Grain3D: 3,

@@ -80,6 +80,11 @@ export function carry(pass: Pass | null, half: number = HOLD_HAND_X): Carry {
   return { gift: null, scale, ...around(gift, half, ease((progress - 0.1) / (REACHED - 0.1)), scale) };
 }
 
+/** Hands on the side edges of a sheet of half width `half`, gripping it at height `y`; `weight` lets go of it. */
+export function carrySheet(half: number, y: number, weight: number): Carry {
+  return { gift: null, scale: [1, 1], ...around([0, y + GRIP_DROP], half, weight) };
+}
+
 /** Where this character's shoulders really are: narrower on a child, and uneven when the body is turned. */
 export type Shoulders = { rightX: number; leftX: number; y: number };
 /** The shoulders `reachRight` solves for. */

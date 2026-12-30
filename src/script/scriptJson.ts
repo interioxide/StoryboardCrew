@@ -1336,9 +1336,11 @@ export const DocRevealSchema = z.object({
     text: z.string().min(1).max(28),
     hand: z.boolean().optional(),
     me: z.boolean().optional(),
+    /** A red stroke drawn through this line on its word (right after the paper lands when untimed). */
+    crossOut: z.object({ ...docTimed }).optional(),
   })).min(1).max(4),
-  /** Rubber/wax stamp that slams onto the paper on its word. */
-  stamp: z.object({ ...docTimed, text: z.string().min(1).max(14), color: hexColor.optional() }).optional(),
+  /** Rubber/wax stamp that slams onto the paper on its word; `onLine` (1 = first) lands it on that key line. */
+  stamp: z.object({ ...docTimed, text: z.string().min(1).max(14), color: hexColor.optional(), onLine: z.number().int().min(1).max(4).optional() }).optional(),
   /** Crossed-out text with its correction (e.g. "40 coins" -> "400 coins!"). */
   strike: z.object({ text: z.string().min(1).max(24), replace: z.string().min(1).max(24).optional() }).optional(),
   /** Seconds the document holds readable after it lands (at least the reading time; 0.8-4). */

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
   blendPlacement, cameraBasis, DOC_ASPECT, docLayout, docStateAt, docTimeline, lineHeightOnScreen,
-  macroPlacement, pushedPose, readPlacement, READ_DISTANCE, startPlacement, type CameraPoseLike, type DocRevealConfig,
+  heldSheetPoint, macroPlacement, pushedPose, sheetInBothHands, sheetHold, readPlacement, READ_DISTANCE, startPlacement, type CameraPoseLike, type DocRevealConfig,
 } from "../../remotion/lib/docReveal.js";
 import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
 import { DocRevealSchema, Scene3dSchema, type DocRevealSpec } from "../../src/script/scriptJson.js";
 import { docRevealErrors, docRevealWarnings } from "../../src/script/checks.js";
-import { giveDocumentToHolder } from "../../src/render/plan.js";
+import { giveDocumentToHolder, writeHeldDocument } from "../../src/render/plan.js";
 
 const cfg: DocRevealConfig = { ...DEFAULT_STYLE_BIBLE.document_reveal, captionTopPct: 1330 / 1920, safeTopPct: 0.08 };
 const pose: CameraPoseLike = { pos: [0, 1.7, 8], lookAt: [0, 1.5, 0], up: [0, 1, 0], fov: 40, roll: 0 };
@@ -222,5 +222,68 @@ describe("document checks and planning", () => {
     expect(giveDocumentToHolder(unarmed, { holder: "knight", kind: "scroll" })[0]!.prop).toBe("scroll");
     const armed = [{ id: "knight", role: "soldier", prop: "none", appearance: { weaponOrProp: { style: "halberd" } } }] as never;
     expect(giveDocumentToHolder(armed, { holder: "knight", kind: "scroll" })[0]!.prop).toBe("none");
+  });
+});
+
+describe("a paper held in both hands before it lifts", () => {
+  const paper = (over: Partial<DocRevealSpec> = {}) => spec({ kind: "paper", lines: [{ text: "Lunes, Dec 30", atPct: 0.5 }, { text: "Martes, Dec 31", crossOut: { atPct: 0.6 } }], stamp: { text: "BINURA", onLine: 2, atPct: 0.8 }, ...over });
+  const quill = (action: string, reactions: { action: string }[] = []) => [{ id: "knight", role: "leader", prop: "none", action, reactions, appearance: { weaponOrProp: { style: "quill" } } }] as never;
+
+  test("a quill left over from writing makes way for the paper, but not while the holder writes", () => {
+    const [c] = giveDocumentToHolder(quill("sit_read"), { holder: "knight", kind: "paper" }) as { prop: string; appearance: { weaponOrProp: { style: string } } }[];
+    expect(c!.prop).toBe("document");
+    expect(c!.appearance.weaponOrProp.style).toBe("none");
+    expect((giveDocumentToHolder(quill("sit_write"), { holder: "knight", kind: "paper" })[0] as { prop: string }).prop).toBe("none");
+    expect((giveDocumentToHolder(quill("sit_talk", [{ action: "sign_law" }]), { holder: "knight", kind: "paper" })[0] as { prop: string }).prop).toBe("none");
+  });
+  test("paper sheets take both hands; phones, armed holders and side views do not", () => {
+    const holder = { prop: "document" as const };
+    expect(sheetInBothHands(paper(), holder, "front")).toBe(true);
+    expect(sheetInBothHands(paper({ kind: "phone" }), holder, "front")).toBe(false);
+    expect(sheetInBothHands(paper({ style: "raise-unroll" }), holder, "front")).toBe(false);
+    expect(sheetInBothHands(paper(), { prop: "none" }, "front")).toBe(false);
+    expect(sheetInBothHands(paper(), holder, "left")).toBe(false);
+  });
+  test("the hands hold on until the paper lifts, let go as it flies, and stay empty after", () => {
+    const tl = docTimeline(paper(), 200, 30, cfg);
+    const hold = (f: number) => sheetHold(tl, docStateAt(tl, paper(), f, 30), f);
+    expect(hold(0)).toBe(1);
+    expect(hold(tl.pushEndF)).toBe(1);
+    expect(hold(tl.pushEndF + 5)).toBeLessThan(1);
+    expect(hold(tl.landF)).toBe(0);
+    expect(hold(tl.endF + 1)).toBe(0);
+  });
+  test("the flight starts in the middle of the chest, lower when seated", () => {
+    const at = { x: 1, y: 0, z: -1 };
+    expect(heldSheetPoint(at, undefined, 1, false)[0]).toBe(1);
+    expect(heldSheetPoint(at, undefined, 1, true)[1]).toBeLessThan(heldSheetPoint(at, undefined, 1, false)[1]);
+  });
+  test("a held paper is already written; phone messages and papers not in hand keep their timing", () => {
+    const first = (doc: DocRevealSpec, prop: string) => writeHeldDocument({ docReveal: doc } as never, [{ id: "knight", prop }] as never) as unknown as { docReveal: DocRevealSpec };
+    const held = first(paper(), "document").docReveal;
+    const tl = docTimeline(held, 200, 30, cfg);
+    expect(docStateAt(tl, held, tl.startF, 30).lines).toEqual([1, 1]);
+    expect(held.lines[1]!.crossOut).toEqual({ atPct: 0.6 });
+    expect(first(paper({ kind: "phone" }), "document").docReveal.lines[0]!.atPct).toBe(0.5);
+    expect(first(paper(), "none").docReveal.lines[0]!.atPct).toBe(0.5);
+  });
+  test("a line is crossed out on its word and stays on screen after it", () => {
+    const tl = docTimeline(paper(), 200, 30, cfg);
+    const f = Math.round(0.6 * 199);
+    expect(docStateAt(tl, paper(), f - 1, 30).crossed).toEqual([0, 0]);
+    expect(docStateAt(tl, paper(), f + 10, 30).crossed).toEqual([0, 1]);
+    const late = paper({ stamp: undefined, lines: [{ text: "Martes, Dec 31", crossOut: { atPct: 0.7 } }] });
+    const ltl = docTimeline(late, 200, 30, cfg);
+    expect(ltl.holdEndF).toBeGreaterThan(Math.round(0.7 * 199) + 15);
+  });
+  test("stamp.onLine lands the stamp on that line", () => {
+    const l = docLayout(paper(), DOC_ASPECT.paper);
+    expect(l.stamp!.y).toBe(l.lines[1]!.y);
+  });
+  test("validation: onLine must exist and crossOut words stay inside the narration", () => {
+    const script = (doc: DocRevealSpec) => ({ format: "short-9x16", scenes: [{ id: "s1", narration: "one two three", characters: [{ id: "knight", role: "leader" }], scene3d: { docReveal: doc } }] }) as never;
+    expect(docRevealErrors(script(paper())).join()).toBe("");
+    expect(docRevealErrors(script(paper({ stamp: { text: "BINURA", onLine: 3 } }))).join()).toContain("line 3");
+    expect(docRevealErrors(script(paper({ lines: [{ text: "Martes", crossOut: { atWord: 9 } }], stamp: undefined }))).join()).toContain("past the narration");
   });
 });

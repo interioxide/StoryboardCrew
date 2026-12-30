@@ -13,6 +13,8 @@ export { docLook, sheetShape };
 
 const INK = "#1D1D1F";
 const ROLLER = "#D9C398";
+/** The red pen of a correction (as on the struck figure in docTexture). */
+const CORRECTION = "#B91C1C";
 const KNOB = "#7A4E2D";
 const PHONE_BODY = "#1E2128";
 /** A lit screen dimmed just under the bloom threshold, so it reads crisp instead of glowing. */
@@ -85,6 +87,26 @@ const LineStrip: React.FC<StripProps> = ({ tex, W, H, y, height, cx, textFrac, p
   return (
     <mesh geometry={geo} position={[-W / 2 + w / 2, H / 2 - y * H, 0.0015]} renderOrder={11}>
       <meshBasicMaterial map={tex} transparent depthWrite={false} toneMapped={false} color={tint} side={THREE.DoubleSide} />
+    </mesh>
+  );
+};
+
+/** A red pen stroke drawn left to right through a line: thin at both ends and slightly uphill, like a hand's. */
+const CrossOut: React.FC<{ W: number; H: number; y: number; size: number; cx: number; textFrac: number; progress: number; color: string }> = ({ W, H, y, size, cx, textFrac, progress, color }) => {
+  const len = W * (textFrac + 0.05);
+  const thick = W * size * 0.13;
+  const geo = useMemo(() => {
+    const l = len * Math.max(0.001, progress);
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.quadraticCurveTo(l * 0.5, thick * 0.9, l, thick * 0.15);
+    s.quadraticCurveTo(l * 0.5, -thick * 0.5, 0, 0);
+    return new THREE.ShapeGeometry(s, 16);
+  }, [len, thick, progress]);
+  if (progress <= 0) return null;
+  return (
+    <mesh geometry={geo} position={[(cx - 0.5) * W - len / 2, H / 2 - y * H, 0.002]} rotation={[0, 0, 0.02]} renderOrder={12}>
+      <meshBasicMaterial color={color} transparent depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
     </mesh>
   );
 };
@@ -222,6 +244,10 @@ export const Document3D: React.FC<Props> = ({ spec, placement, state, textures, 
           if (ly.y + ly.height / 2 > u + 0.01) return null;
           return <Strip key={i} tex={l.tex} W={W} H={H} y={ly.y} height={ly.height} cx={l.cx} textFrac={l.textFrac} progress={state.lines[i] ?? 0} tint={phone ? SCREEN_TINT : tint} />;
         })}
+        {textures.lines.map((l, i) => {
+          const ly = lay.lines[i]!;
+          return <CrossOut key={`x${i}`} W={W} H={H} y={ly.y} size={ly.size} cx={l.cx} textFrac={l.textFrac} progress={state.crossed[i] ?? 0} color={CORRECTION} />;
+        })}
         {stampVisible && stampLay && textures.stamp && (() => {
           const k = Math.min(1, state.stamp);
           const s = 1 + (1 - k) * 0.7;
@@ -313,6 +339,8 @@ type RevealProps = {
   cfg: DocRevealConfig;
   /** Holder's hand in world space (the paper starts there). */
   hand?: [number, number, number];
+  /** The holder shows the sheet flat in both hands, so its flight starts square to us instead of turned. */
+  bothHands?: boolean;
   look: DocLook;
   tint: string;
   frame: number;
@@ -336,9 +364,11 @@ function quillFocus(spec: DocRevealSpec, tl: DocTimeline, tex: DocTextures, fram
 }
 
 /** Places the document for this frame (hand -> read pose -> out, or the grazing quill shot) and draws it. */
-export const DocReveal3D: React.FC<RevealProps> = ({ spec, timeline, state, pose, aspect, cfg, hand, look, tint, frame, fps }) => {
+export const DocReveal3D: React.FC<RevealProps> = ({ spec, timeline, state, pose, aspect, cfg, hand, bothHands, look, tint, frame, fps }) => {
   const textures = useDocTextures(spec, look);
   if (!textures || !state.active) return null;
+  // Until it lifts, a held document is drawn by its holder; a second one here would cut through their arm.
+  if (spec.style === "push-read" && hand && state.lift <= 0) return null;
   const paperAspect = DOC_ASPECT[spec.kind];
   let placement: DocPlacement;
   if (spec.style === "quill-macro") {
@@ -349,7 +379,7 @@ export const DocReveal3D: React.FC<RevealProps> = ({ spec, timeline, state, pose
     const grow = 1 + state.hold * 0.04;
     const held = { ...read, width: read.width * grow, height: read.height * grow };
     const from = startPlacement(held, hand, pose, heldWidth(spec.kind));
-    placement = outPlacement(state.lift < 1 ? blendPlacement(from, held, state.lift) : held, pose, state.out);
+    placement = outPlacement(state.lift < 1 ? blendPlacement(from, held, state.lift, ...(bothHands ? [0, 0] : [])) : held, pose, state.out);
   }
   return <Document3D spec={spec} placement={placement} state={state} textures={textures} tint={tint} frame={frame} modern={look.modern} />;
 };

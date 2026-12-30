@@ -16,7 +16,7 @@ import { evaluateAnimal3d } from "./animal3d.ts";
 import { evaluateProjectile } from "./projectiles.ts";
 import { COSMIC_RADIUS } from "./cosmos.ts";
 import { activeShot, blendCameraPoses, camera3dPose, carryShift, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "./camera3d.ts";
-import { docStateAt, docTimeline, holderHandPoint, pushedPose, type DocRevealConfig } from "./docReveal.ts";
+import { docStateAt, docTimeline, heldSheetPoint, holderHandPoint, pushedPose, sheetInBothHands, type DocRevealConfig } from "./docReveal.ts";
 import { DRESSING_FOOTPRINT, WALL_DRESSING } from "./dressing.ts";
 import { slowmoFrame } from "./slowmo.ts";
 import { stageCast } from "./stageCast.ts";
@@ -498,7 +498,11 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
       actorStates[docHolderIdx] = { ...st, prevAction: st.action, action: "hold_sign_up", actionBlend: t, actionT: t, bodyBlend: t };
     }
   }
-  const docHand = docHolderIdx >= 0
+  const docHolder = docHolderIdx >= 0 ? characters[docHolderIdx]! : undefined;
+  const docBothHands = Boolean(docSpec && docHolder && sheetInBothHands(docSpec, docHolder, actorStates[docHolderIdx]!.facing));
+  const docHand = docHolder && docBothHands
+    ? heldSheetPoint(actorStates[docHolderIdx]!, docHolder.y, bodyHeightScale(bodyProportions(docHolder.build, docHolder.id ?? docHolder.role)), isSeatedAction(actorStates[docHolderIdx]!.action))
+    : docHolderIdx >= 0
     ? holderHandPoint(actorStates[docHolderIdx]!, characters[docHolderIdx]!.y, actorStates[docHolderIdx]!.facing === "left" ? -1 : 1, docSpec?.style === "raise-unroll")
     : undefined;
 
@@ -822,7 +826,7 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
   }
   return {
     pose, active, actorStates, target: targetChar, impactJolt: current.impactJolt, shotPose, shotStartF, shotEndF, shotProgress,
-    doc: { spec: docSpec, timeline: docTl, state: docState, holderIdx: docHolderIdx, hand: docHand },
+    doc: { spec: docSpec, timeline: docTl, state: docState, holderIdx: docHolderIdx, hand: docHand, bothHands: docBothHands },
   };
 }
 
