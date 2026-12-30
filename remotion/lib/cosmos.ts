@@ -88,3 +88,52 @@ export function spaceRock(seed: number, detail: [number, number], lobes = 0): Bu
     return { p: [x * r * 0.7, y * r * 0.5, z * r * 0.57], shade: Math.min(1.25, shade) };
   }, detail);
 }
+
+/** Radius at scale 1 of the props that show the universe at large, all centred on their `x`, `y`, `z`. */
+export const COSMIC_RADIUS: Readonly<Record<string, number>> = {
+  "galaxy": 2.4, "galaxy-field": 2.5, "horizon-sphere": 2.5, "cmb-sphere": 2.5, "cosmic-web": 2.5, "light-wave": 2.5, "observable-universe": 2.5, "balloon-universe": 2.5,
+};
+
+/** Distances today in billions of light-years (Planck 2018 cosmology): what a look outward passes, nearest first. */
+export const UNIVERSE_GLY = { eventHorizon: 16.5, farthestGalaxy: 33.8, firstStars: 37.7, firstLight: 45.3, particleHorizon: 46.5 } as const;
+
+/** Even random numbers in a fixed order (hash3 lines its neighbours up in rows, which shows in a large cloud of points). */
+function dice(seed: number): () => number {
+  let a = seed;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const inBall = (roll: () => number): V3 => {
+  const y = roll() * 2 - 1, a = roll() * Math.PI * 2, q = Math.sqrt(1 - y * y), r = Math.cbrt(roll());
+  return [Math.cos(a) * q * r, y * r, Math.sin(a) * q * r];
+};
+
+/** Galaxies spread evenly through a ball of radius 1: place, `look` (size, flattening, tilt, 0 smooth or 1 spiral) and warmth. */
+export function galaxyField(count: number): { pos: Float32Array; look: Float32Array; tint: Float32Array } {
+  const roll = dice(41), pos = new Float32Array(count * 3), look = new Float32Array(count * 4), tint = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos.set(inBall(roll), i * 3);
+    // Many small ones and a few large.
+    look.set([0.011 + 0.034 * roll() ** 5, 0.22 + 0.78 * roll(), roll() * Math.PI, roll() > 0.42 ? 1 : 0], i * 4);
+    tint[i] = roll();
+  }
+  return { pos, look, tint };
+}
+
+/** The cosmic web in a ball of radius 1: knots joined to their nearest neighbours by threads of galaxies. `heat` is 1 in a knot. */
+export function cosmicWeb(count: number, knots = 130): { pos: Float32Array; heat: Float32Array } {
+  const roll = dice(53), nodes = Array.from({ length: knots }, () => inBall(roll));
+  const threads = nodes.flatMap((n, i) => nodes
+    .map((m, j) => ({ j, d: Math.hypot(n[0] - m[0], n[1] - m[1], n[2] - m[2]) }))
+    .filter(e => e.j !== i).sort((e, f) => e.d - f.d).slice(0, 4)
+    .filter(e => e.j > i || e.d > 0.2).map(e => ({ a: n, b: nodes[e.j]!, bow: [roll() - 0.5, roll() - 0.5, roll() - 0.5].map(v => v * e.d * 0.32) })));
+  const pos = new Float32Array(count * 3), heat = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const { a, b, bow } = threads[Math.floor(roll() * threads.length)]!;
+    // Over half gather near the two ends; the thread bows a little between them.
+    const u = roll(), e = roll() < 0.55 ? (u < 0.5 ? u * u : 1 - (1 - u) ** 2) : u;
+    const end = 1 - Math.min(1, Math.min(e, 1 - e) * 5), w = 0.012 + 0.02 * end;
+    for (let c = 0; c < 3; c++) pos[i * 3 + c] = a[c]! + (b[c]! - a[c]!) * e + (roll() + roll() + roll() - 1.5) * w + Math.sin(e * Math.PI) * bow[c]!;
+    heat[i] = end;
+  }
+  return { pos, heat };
+}

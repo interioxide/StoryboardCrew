@@ -5,6 +5,7 @@ import { fbm3, hash3, loftWing, sculptSphere, type V3 } from "../lib/scienceShap
 import { AccretionGas, Atmosphere, PlanetRing, SunSurface, cached } from "./scienceMaterials";
 import { RealisticAsteroid, RealisticBlackHole, RealisticComet, RealisticMoon, RealisticNebula, RealisticPlanet, RealisticSun } from "./realistic/Cosmos";
 import { RealisticSpaceship, RealisticSpaceStation } from "./realistic/Space";
+import { BalloonUniverse, CmbSphere, CosmicWeb, Galaxy, GalaxyField, HorizonSphere, LightWave, ObservableUniverse } from "./DeepSpace3D";
 import { useRenderStyle } from "./RenderStyleContext";
 import {
   getCometTailTexture,
@@ -29,6 +30,7 @@ const SPACE_PROP_SET = new Set<string>([
   "nebula-cloud",
   "spaceship",
   "space-station",
+  "galaxy", "galaxy-field", "horizon-sphere", "cmb-sphere", "cosmic-web", "light-wave", "observable-universe", "balloon-universe",
 ] satisfies readonly SpacePropType[]);
 
 export function isSpaceProp(type: Prop3dSpec["type"]): boolean {
@@ -225,11 +227,28 @@ const SpaceStation: React.FC<{ color: string; tSec: number; seed: number }> = ({
 };
 
 /** Outer-space props. Nothing here bobs: bodies in space only turn, drift or orbit. */
-export const SpaceProp3D: React.FC<{ prop: Prop3dSpec; tSec: number }> = ({ prop, tSec }) => {
+export const SpaceProp3D: React.FC<{ prop: Prop3dSpec; tSec: number; scenePct?: number | undefined }> = ({ prop, tSec, scenePct = 1 }) => {
   const c = prop.color;
   const seed = (prop.x * 1.9 + prop.z * 2.1 + (prop.y ?? 0) * 1.3) * 0.15;
 
-  if (useRenderStyle().look === "realistic") {
+  const realistic = useRenderStyle().look === "realistic";
+
+  // The universe at large looks the same in both looks.
+  const shown = prop.revealAtPct ? Math.min(1, Math.max(0, (scenePct - prop.revealAtPct) / 0.08)) : 1;
+  const reachOn = prop.reach === undefined ? 0 : prop.reachAtPct === undefined ? 1 : Math.min(1, Math.max(0, (scenePct - prop.reachAtPct) / 0.12));
+  const opened = prop.cutAtPct === undefined ? 1 : THREE.MathUtils.smoothstep(scenePct, prop.cutAtPct, prop.cutAtPct + 0.2);
+  switch (prop.type) {
+    case "galaxy": return <Galaxy color={c} tSec={tSec} seed={seed} />;
+    case "galaxy-field": return <GalaxyField color={c} hollow={prop.hollow ?? 0} tSec={tSec} expand={prop.expand ?? 0} reach={prop.reach ?? 1} reachOn={reachOn} />;
+    case "observable-universe": return <ObservableUniverse color={c} tSec={tSec} cut={(prop.cutaway ?? 1) * opened} reach={prop.reach ?? 1} reachOn={reachOn} />;
+    case "balloon-universe": return <BalloonUniverse color={c} tSec={tSec} blown={THREE.MathUtils.clamp((scenePct - (prop.revealAtPct ?? 0)) / 0.3, 0, 1)} />;
+    case "horizon-sphere": return <HorizonSphere color={c} tSec={tSec} shown={shown} />;
+    case "cmb-sphere": return <CmbSphere tSec={tSec} shown={shown} />;
+    case "cosmic-web": return <CosmicWeb color={c} tSec={tSec} expand={prop.expand ?? 0} />;
+    case "light-wave": return <LightWave tSec={tSec} shown={shown} />;
+  }
+
+  if (realistic) {
     switch (prop.type) {
       case "planet": {
         const style = prop.planetStyle ?? (prop.hasRing ? "ringed" : "earth");

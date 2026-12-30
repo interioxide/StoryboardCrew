@@ -328,7 +328,8 @@ const SingleProp: React.FC<{
   fps: number;
   era?: Scene3dSpec["era"];
   targetHeightM?: number;
-}> = ({ prop, frame, fps, era, targetHeightM }) => {
+  scenePct?: number | undefined;
+}> = ({ prop, frame, fps, era, targetHeightM, scenePct }) => {
   const scale = Math.max(0.001, prop.scale);
   const c = prop.color;
   const tSec = frame / Math.max(1, fps);
@@ -350,6 +351,7 @@ const SingleProp: React.FC<{
   const isAirborne = (prop.type === "reindeer-sleigh" && (prop.y ?? 0) > 0.4) || prop.type === "airplane" || prop.type === "fighter-jet" || prop.type === "helicopter" || prop.type === "satellite";
   const isBio = isBioProp(prop.type);
   const isSpace = isSpaceProp(prop.type);
+  const drift = prop.drift || [0, 0, 0];
   const isUnderwater = isUnderwaterProp(prop.type);
   const isSeabed = isSeabedProp(prop.type);
   const airHoverY = isAirborne ? (prop.type === "satellite" ? 4.4 : 3.6) + Math.sin(tSec * 2.1 + prop.x) * 0.16 : 0;
@@ -371,7 +373,7 @@ const SingleProp: React.FC<{
 
   return (
     <group
-      position={[prop.x + flightX, baseY, prop.z + flightZ]}
+      position={[prop.x + flightX + drift[0] * tSec, baseY + drift[1] * tSec, prop.z + flightZ + drift[2] * tSec]}
       rotation={[
         (prop.rotX ?? 0) + (wave ? wave.pitch * waveScale : airBank),
         prop.rotY ?? 0,
@@ -877,7 +879,7 @@ const SingleProp: React.FC<{
       {isBio && <BioProp3D prop={prop} tSec={tSec} />}
 
       {/* Outer-space cosmic & spacecraft 3D props */}
-      {isSpace && <SpaceProp3D prop={prop} tSec={tSec} />}
+      {isSpace && <SpaceProp3D prop={prop} tSec={tSec} scenePct={scenePct} />}
 
       {/* Underwater & deep-sea 3D creatures and objects */}
       {isUnderwater && <UnderwaterProp3D prop={prop} tSec={tSec} />}
@@ -939,6 +941,7 @@ export const Props3D: React.FC<{
           frame={frame}
           fps={fps}
           era={era}
+          scenePct={scenePct}
           targetHeightM={p.type === "model" && p.model ? modelCatalog?.[p.model]?.targetHeightM : undefined}
         />
       ),

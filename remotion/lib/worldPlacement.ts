@@ -62,6 +62,7 @@ const UNDERWATER_ONLY_PROPS = new Set<string>([
 ]);
 const SPACE_ONLY_PROPS = new Set<string>([
   "planet", "sun", "moon", "black-hole", "asteroid", "comet", "nebula-cloud", "spaceship", "space-station",
+  "galaxy", "galaxy-field", "horizon-sphere", "cmb-sphere", "cosmic-web", "light-wave", "observable-universe", "balloon-universe",
 ]);
 const AIRBORNE_PROPS = new Set<string>(["airplane", "fighter-jet", "helicopter"]);
 const LAND_VEHICLE_PROPS = new Set<string>(["train", "bus", "jeepney", "tank"]);

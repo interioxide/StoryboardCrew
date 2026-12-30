@@ -6,7 +6,7 @@ import type { V3 } from "../../lib/scienceShapes";
 import { Atmosphere, cached, PlanetRing, trackSun } from "../scienceMaterials";
 import { getCityLightsTexture, getGlowTexture, getMoonSurfaceTexture, getPlanetaryRingTexture, getPlanetTexture, type PlanetStyle } from "../spaceMaterials";
 
-const volume = () => cached("cosmos-noise", () => {
+export const volume = () => cached("cosmos-noise", () => {
   const t = new THREE.Data3DTexture(noiseVolume() as Uint8Array<ArrayBuffer>, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE);
   t.format = THREE.RGBAFormat;
   t.minFilter = t.magFilter = THREE.LinearFilter;
@@ -15,25 +15,25 @@ const volume = () => cached("cosmos-noise", () => {
   t.needsUpdate = true;
   return t;
 });
-const N = "uniform sampler3D uNoise; vec4 nz(vec3 p){ return texture(uNoise, p); }";
+export const N = "uniform sampler3D uNoise; vec4 nz(vec3 p){ return texture(uNoise, p); }";
 /** Ends a shader that has `col` and `a`: colour over what is behind it, `veil` of which it hides. */
-const out = (veil: string) => `if (a < 0.003) discard; gl_FragColor = vec4(col, 1.0);
+export const out = (veil: string) => `if (a < 0.003) discard; gl_FragColor = vec4(col, 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 gl_FragColor = vec4(gl_FragColor.rgb * a, a * ${veil});`;
-const OVER = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
-const INKLESS = { ink: false };
+export const OVER = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+export const INKLESS = { ink: false };
 
-type Values = Record<string, THREE.IUniform>;
+export type Values = Record<string, THREE.IUniform>;
 /** One material kept between frames; `now` holds the values that change. */
-function useShader(make: () => THREE.ShaderMaterialParameters & { uniforms: Values }, deps: React.DependencyList, now: Record<string, unknown>): THREE.ShaderMaterial {
+export function useShader(make: () => THREE.ShaderMaterialParameters & { uniforms: Values }, deps: React.DependencyList, now: Record<string, unknown>): THREE.ShaderMaterial {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const m = useMemo(() => new THREE.ShaderMaterial(make()), deps);
   React.useEffect(() => () => m.dispose(), [m]);
   for (const [k, v] of Object.entries(now)) m.uniforms[k]!.value = v;
   return m;
 }
-const rgb = (hex: string) => new THREE.Color(hex);
+export const rgb = (hex: string) => new THREE.Color(hex);
 const sun = () => ({ value: new THREE.Vector3(0.5, 0.75, 0.45).normalize() });
 /** Turns longitude `lon` to the default camera. */
 const facing = (lon: number) => (-(lon + 90) * Math.PI) / 180;
@@ -203,11 +203,11 @@ export const RealisticSun: React.FC<{ color?: string | undefined; tSec: number; 
 };
 
 /** A see-through body of gas or bent light inside a unit ball, sorted in depth by its middle. `vC` and `vR` are the eye and ray in the object's own space. */
-const VOLUME_VERT = `varying vec3 vC, vR; void main(){
+export const VOLUME_VERT = `varying vec3 vC, vR; void main(){
   vC = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vR = position - vC;
   vec4 mid = projectionMatrix * modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = mid.z / mid.w * gl_Position.w; }`;
 /** Where the ray enters and leaves a ball of radius \`r\`. */
-const SPAN = "vec2 span(vec3 o, vec3 d, float r){ float b = dot(o, d), c = dot(o, o) - r * r, k = b * b - c; if (k < 0.0) return vec2(1.0, -1.0); k = sqrt(k); return vec2(max(0.0, -b - k), -b + k); }";
+export const SPAN = "vec2 span(vec3 o, vec3 d, float r){ float b = dot(o, d), c = dot(o, o) - r * r, k = b * b - c; if (k < 0.0) return vec2(1.0, -1.0); k = sqrt(k); return vec2(max(0.0, -b - k), -b + k); }";
 
 /** Light is followed along its curved path past the hole, so the far side of the disc shows over and under the shadow. */
 export const RealisticBlackHole: React.FC<{ color?: string | undefined; tSec: number }> = ({ color = "#FF8A2B", tSec }) => {

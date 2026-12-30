@@ -251,7 +251,8 @@ test("anatomy silhouette, organ props, micro_dive transition, and 3D world-space
   expect(Math.abs(placed[1]!.boxY - placed[0]!.boxY)).toBeGreaterThanOrEqual(100);
 });
 
-test("outer-space schema: space enclosure, space-dust weather, all 9 cosmic props, and pure cosmic hooks", () => {
+// A scene holds at most 16 props, so the cosmic ones are checked in two halves.
+test.each([[0, 9], [9, 99]])("outer-space schema: space enclosure, space-dust weather, cosmic props %i to %i, and pure cosmic hooks", (from, to) => {
   const base = JSON.parse(readFileSync("tests/fixtures/video-ok/script.json", "utf8"));
   const j = structuredClone(base);
   j.scenes[0].characters = [];
@@ -261,7 +262,7 @@ test("outer-space schema: space enclosure, space-dust weather, all 9 cosmic prop
     lighting: "dramatic",
     camera: "orbit-left",
     shots: [{ atPct: 0.4, camera: "dolly-in" }],
-    props: SPACE_PROP_TYPES.map((type, i) => ({
+    props: SPACE_PROP_TYPES.slice(from, to).map((type, i) => ({
       type,
       ...(type === "planet" ? { planetStyle: "ringed" as const, hasRing: true } : {}),
       x: i - 4,

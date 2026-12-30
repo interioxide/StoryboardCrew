@@ -323,7 +323,7 @@ Full-body acting with its own legs, face and props. Each one eases in, loops wit
 | `room` | indoors; `MS`, `CU` or `ECU` only | `windows`: `none`, `stained-glass`, `tall`, `shuttered`, `arched`, `curtained`, `industrial` (early-modern on), `panoramic`, `blinds` (vintage on), `lattice` (paper screens for historical East Asian rooms, where tall, panoramic, industrial and blinds windows fail validation) |
 | `prison` | a closed stone cell; `MS`, `CU` or `ECU` only | `ceiling`: `flat`, `vaulted` or `beamed`, never `none` |
 | `car-interior`, `aircraft-interior`, `cockpit`, `train-interior`, `bus-interior` | inside a vehicle; `CU` or `ECU` only | |
-| `space` | outer space | `ground.kind: "none"`, `weather: "space-dust"`; props `planet` (`planetStyle`, `hasRing`), `sun`, `moon`, `black-hole`, `asteroid`, `comet`, `nebula-cloud`, `spaceship`, `space-station` |
+| `space` | outer space | `ground.kind: "none"`, `weather: "space-dust"`; props `planet` (`planetStyle`, `hasRing`), `sun`, `moon`, `black-hole`, `asteroid`, `comet`, `nebula-cloud`, `spaceship`, `space-station`, and for the universe at large `galaxy`, `galaxy-field`, `horizon-sphere`, `cmb-sphere`, `cosmic-web`, `light-wave`, `observable-universe`, `balloon-universe` |
 | `underwater` | under the sea | `ground.kind: "seabed"`, `weather: "bubbles"`; props `jellyfish`, `octopus`, `sea-turtle`, `manta-ray`, `anglerfish`, `submarine`, `coral-reef`, `kelp-forest`, `shipwreck`, `hydrothermal-vent` |
 | `fluid`, `vessel` | inside the body (`vessel` is a tunnel: `radius`, `pulseRate`) | `ground.kind: "tissue"` or `"none"`, `weather: "micro-particles"`; props `red-blood-cell`, `white-blood-cell`, `virus`, `bacteria`, `dna-helix`, `neuron`, `cell`, `body-silhouette` (`highlightOrgan`), `organ-heart`, `organ-lungs`, `organ-brain`, `organ-digestive` |
 
@@ -356,6 +356,18 @@ The vehicle interiors (`car-interior`, `bus-interior`, `train-interior`, `aircra
 What the science worlds do on their own:
 
 - **Space:** stars are steady and planets, suns and black holes never bob. `planetStyle: "earth"` uses real coastlines and starts on Africa and Europe; the Moon shows its near side.
+- **The universe at large:** these look the same in both looks, need no characters, and are centred on their own `x`, `y`, `z` (radius 2.5 at `scale` 1; `galaxy` 2.4).
+  - `galaxy`: a barred spiral with real depth; `color` tints the arms, `rotX`/`rotZ` tilt it.
+  - `galaxy-field`: a ball of 1,500 galaxies. `expand` (0 to 0.5) grows the space between them each second and reddens them. `reach` (0.05 to 1) turns those beyond that fraction of the radius to `color` (dark red by default), from `reachAtPct` on. `hollow` (0 to 0.95) leaves the middle empty for another object. For open space with no visible edge, use `scale` 4 to 5 so the camera is inside it.
+  - `observable-universe`: the whole observable universe to scale, a ball round us sliced open to show its layers by distance: today's web of galaxies, younger and redder ones, the farthest galaxy seen (33.8 billion light-years), the first stars, the dark ages, the first light (45.3) and the Particle Horizon (46.5). `cutaway` (0 whole, 1 the front half, the default) sets the slice and `cutAtPct` opens it during the scene. `reach: 0.355` with `reachAtPct` marks the Cosmic Event Horizon (16.5) and turns everything past it red. Only the thickness of the web's threads is exaggerated.
+  - `balloon-universe`: the balloon picture of growing space. From `revealAtPct` it is blown up over 30% of the scene; the galaxies on it move apart but stay the same size.
+  - `drift: [x, y, z]` (units per second) moves any prop steadily, for example a `jeepney` pulling away.
+  - `horizon-sphere`: a clear glowing bubble for a limit such as the Particle Horizon or Cosmic Event Horizon. `revealAtPct` makes it open.
+  - `cmb-sphere`: the Cosmic Microwave Background, open on the near side so you can put a `galaxy-field` inside.
+  - `cosmic-web`: threads and knots of galaxies; `color` and `expand` work here too.
+  - `light-wave`: light along x, from short blue waves to long red ones. `revealAtPct` draws it in.
+  - `drift: [x, y, z]` moves any space prop at a steady speed (units per second).
+  - Frame one with `{ "camera": "macro-prop-orbit", "focusProp": <index> }` on a cut. To cut between places far apart in one scene, add `"smooth": false`, or the camera flies through the empty space between them.
 - **`vessel`:** red blood cells stream away from the camera and surge with each heartbeat (`pulseRate`; `0` stops them), so add `red-blood-cell` props only for cells you want to feature.
 - **Organs:** drawn from the front, so the body's right side is on the viewer's left. A prop `color` tints the main organ and leaves vessels and neighbouring organs in their own colours.
 

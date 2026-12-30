@@ -314,6 +314,97 @@
           }
         ]
       }
+    },
+    {
+      "role": "body",
+      "narration": "It was quiet inside on that morning.",
+      "template": "character-bullets",
+      "pose": "surprised",
+      "templateProps": {},
+      "characters": [
+        {
+          "id": "r",
+          "role": "scientist",
+          "expression": "surprised",
+          "action": "standing",
+          "prop": "none",
+          "x": 0,
+          "z": 1.5
+        }
+      ],
+      "onScreenText": [
+        "Look"
+      ],
+      "id": "deep",
+      "scene3d": {
+        "camera": "static",
+        "lighting": "night",
+        "enclosure": {
+          "type": "space"
+        },
+        "props": [
+          {
+            "type": "galaxy",
+            "x": -5,
+            "y": 3.5,
+            "z": 0,
+            "scale": 0.8,
+            "rotX": 0.8
+          },
+          {
+            "type": "horizon-sphere",
+            "x": 0,
+            "y": 3.5,
+            "z": 0,
+            "scale": 0.8
+          },
+          {
+            "type": "galaxy-field",
+            "x": 0,
+            "y": 3.5,
+            "z": 0,
+            "scale": 0.76,
+            "reach": 0.36,
+            "expand": 0.02
+          },
+          {
+            "type": "cmb-sphere",
+            "x": 5,
+            "y": 3.5,
+            "z": 0,
+            "scale": 0.8
+          },
+          {
+            "type": "cosmic-web",
+            "x": -3,
+            "y": 0,
+            "z": 0,
+            "scale": 0.7
+          },
+          {
+            "type": "light-wave",
+            "x": 3,
+            "y": 0,
+            "z": 0,
+            "scale": 0.8
+          },
+          {
+            "type": "observable-universe",
+            "x": 0,
+            "y": 7.5,
+            "z": -1,
+            "scale": 0.8,
+            "reach": 0.355
+          },
+          {
+            "type": "balloon-universe",
+            "x": 3,
+            "y": 7.5,
+            "z": -3,
+            "scale": 0.4
+          }
+        ]
+      }
     }
   ],
   "metadata": {

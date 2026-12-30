@@ -535,6 +535,7 @@ export type BioPropType = (typeof BIO_PROP_TYPES)[number];
 
 export const SPACE_PROP_TYPES = [
   "planet", "sun", "moon", "black-hole", "asteroid", "comet", "nebula-cloud", "spaceship", "space-station",
+  "galaxy", "galaxy-field", "horizon-sphere", "cmb-sphere", "cosmic-web", "light-wave", "observable-universe", "balloon-universe",
 ] as const;
 export type SpacePropType = (typeof SPACE_PROP_TYPES)[number];
 
@@ -575,6 +576,20 @@ export const Prop3dSchema = z.object({
   planetStyle: z.enum(["earth", "mars", "gas-giant", "ice", "ringed", "exoplanet"]).optional(),
   /** Optional planetary ring override when type === "planet". */
   hasRing: z.boolean().optional(),
+  /** Growth of space per second on type "galaxy-field" or "cosmic-web" (0.05 = 5% of its first size each second). Galaxies move apart and redden; they don't grow. */
+  expand: z.number().min(0).max(0.5).optional(),
+  /** On type "observable-universe": how wide the ball is cut open toward the camera, 0 (whole) to 1 (the front half; default). */
+  cutaway: z.number().min(0).max(1).optional(),
+  /** Scene progress (0..1) when the cut starts to open (default: open from the first frame). */
+  cutAtPct: z.number().min(0).max(1).optional(),
+  /** Steady movement of a prop in units per second [x, y, z]. */
+  drift: z.tuple([z.number().min(-4).max(4), z.number().min(-4).max(4), z.number().min(-4).max(4)]).optional(),
+  /** On type "galaxy-field" or "observable-universe": galaxies farther out than this fraction of its radius turn to `color` (default dark red), as out of reach. */
+  reach: z.number().min(0.05).max(1).optional(),
+  /** On type "galaxy-field": leaves the middle empty out to this fraction of the radius, for another object to sit in. */
+  hollow: z.number().min(0).max(0.95).optional(),
+  /** Scene progress (0..1) when `reach` starts to show (default: from the first frame). */
+  reachAtPct: z.number().min(0).max(1).optional(),
   /** Optional computer workstation on type === "desk" (false/omitted = clean desk/table with no computer). */
   hasComputer: z.boolean().optional(),
   /** Optional story-driven monitor motif when type === "desk" and hasComputer is true. */

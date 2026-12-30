@@ -14,6 +14,7 @@ import {
 import { surfaceHeightAt } from "./dressing.ts";
 import { evaluateAnimal3d } from "./animal3d.ts";
 import { evaluateProjectile } from "./projectiles.ts";
+import { COSMIC_RADIUS } from "./cosmos.ts";
 import { activeShot, blendCameraPoses, camera3dPose, carryShift, emphasisPunch, frameSubjects, lineMirrorDecision, mirrorAcrossLine, previousShot, setPieceFocus, shouldSmoothSwoop, type ActiveShot, type Camera3dPose } from "./camera3d.ts";
 import { docStateAt, docTimeline, holderHandPoint, pushedPose, type DocRevealConfig } from "./docReveal.ts";
 import { DRESSING_FOOTPRINT, WALL_DRESSING } from "./dressing.ts";
@@ -586,9 +587,12 @@ export function sceneCamera(input: SceneCameraInput, sceneFrame: number) {
     // prop-ecu frames a dressing item; macro-prop-orbit / ground-skim / projectile-track can frame a named setPiece.
     const focusItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusDressing !== undefined ? scene3d.dressing?.[sh.focusDressing] : undefined;
     // A placed prop (e.g. a phone held up to show its screen): frame its centre at a size from its scale.
-    const focusPropItem = (sh.camera === "prop-ecu" || sh.camera === "object-dive") && sh.focusProp !== undefined ? scene3d.props?.[sh.focusProp] : undefined;
+    const namedProp = sh.focusProp !== undefined ? scene3d.props?.[sh.focusProp] : undefined;
+    const cosmicRadius = namedProp && COSMIC_RADIUS[namedProp.type];
+    const focusPropItem = sh.camera === "prop-ecu" || sh.camera === "object-dive" || (sh.camera === "macro-prop-orbit" && cosmicRadius) ? namedProp : undefined;
     const propFocus = focusPropItem
       ? (() => {
+          if (cosmicRadius) return { point: [focusPropItem.x, focusPropItem.y ?? 0, focusPropItem.z] as [number, number, number], size: 2 * cosmicRadius * (focusPropItem.scale ?? 1), rotY: 0 };
           const vehicleSpec = getVehicleScale(focusPropItem.type);
           if (vehicleSpec) {
             const sc = focusPropItem.scale ?? 1;
