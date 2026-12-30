@@ -1,0 +1,46 @@
+# Tasks
+
+Write the test first in every task that names one, see it fail, then make it pass. Stop at each gate and wait for the owner.
+
+## 1. Ground work
+
+- [ ] 1.1 Work on `dev`; verify `npm run typecheck` and `npm test` pass, and save the draft bridge's render time and ms/frame at frames 60, 900 and 1300 in design.md
+- [ ] 1.2 Add `draft` to the world schema, rename `blockout` in the plan and choose the drawing by it; verify schema and `plan-world` tests, equal events and camera in both, and QA tests for draft and finished
+- [ ] 1.3 Add the finish colours and `world.sound` to both style bibles, the types and the fallback; verify `npm run validate-channel` for both channels
+
+## 2. First look
+
+- [ ] 2.1 Land: grass, soil, mud and rock, cut faces in layers; verify stills of the bank and the slice
+- [ ] 2.2 Holes: steeper sides and the soil pile in `terrain.ts`; verify `world-state` and `world-jobs` tests, including feet and footings beside a hole
+- [ ] 2.3 Water: level, speed, depth colour, foam, wall box, cut face; verify stills at low water, flood, pumped box and slice
+- [ ] 2.4 Sky, sun, far hills, trees, bushes and near grass; verify stills at midday, sunset and from the reveal
+- [ ] 2.5 Log, wall box, footing, pier and the worker's surfaces; verify variation by id with a test that breaks a thing and compares the seeds of the others
+- [ ] 2.6 Measure as in 1.1; verify at most 2×, or simplify in the order of design.md
+- [ ] 2.7 **Gate:** show the owner the four stills beside the draft; verify approval, or list the changes
+
+## 3. Everything else
+
+- [ ] 3.1 Beam, stones, deck, girder, cart, truck, bench and crane, in every state; verify a test that every schema kind has a realistic drawing, and one sheet with each kind whole, half built and broken
+- [ ] 3.2 Rain, wet surfaces, dust, splashes and splinters from the existing puffs and streaks; verify stills during and after the rain
+- [ ] 3.3 Marks and arrows readable on the new surfaces; verify a still of each
+
+## 4. Motion
+
+- [ ] 4.1 Verify a test that a frame is the same drawn first and drawn after a later one
+- [ ] 4.2 Render the worker clip and the silent bridge; verify by frame strips and a frame-difference check that nothing flickers, pops or slides
+- [ ] 4.3 **Gate:** show the owner both clips; verify approval, or list the changes
+
+## 5. Sound
+
+- [ ] 5.1 Let a sound play for its own length in `Short.tsx`; verify a test, and that sounds in ordinary videos end where they did
+- [ ] 5.2 Add `sounds.ts` and the recipes: shovel, hammer on wood, footsteps on soil and wood, wood creak and crack, stone, wet concrete, steel, splash, soil slide; verify each action and material maps to a sound, variants differ, and each lands on contact
+- [ ] 5.3 Add river, rain and engine loops with their volume over time; verify no jump at the seam, fading, and the level under the voice by measurement
+- [ ] 5.4 **Gate:** give the owner a sound sheet, each sound named and played alone and then under the voice; verify approval, or list sounds to change or replace
+- [ ] 5.5 Log the sounds in `assets/LICENSES.csv`; verify the license check in QA passes
+
+## 6. Finish
+
+- [ ] 6.1 Render the full bridge; verify `npm run qa` passes with no failure, including frozen frames, and time is at most 2×
+- [ ] 6.2 Update `README.md`, `docs/SCRIPT_SYNTAX.md`, `docs/ARCHITECTURE.md` and `docs/STYLE_GUIDE.md`; verify the `draft` example validates
+- [ ] 6.3 Verify ordinary scenes are unchanged with `npm run ref:frames -- --check`, and `npm run typecheck` and `npm test` pass
+- [ ] 6.4 **Gate:** show the owner the finished bridge; verify approval. The river counts as ready from then on (`camera-style-choice`)
