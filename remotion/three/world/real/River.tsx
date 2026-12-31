@@ -3,7 +3,7 @@ import React from "react";
 import * as THREE from "three";
 import { frontEdge, groundAt, riverMiddle } from "../../../lib/world/terrain";
 import { MOST, wading, type Daylight } from "../../../lib/world/look";
-import type { Place, WorldState, WorldStyle } from "../../../lib/world/types";
+import type { RiverPlace as Place, WorldState, WorldStyle } from "../../../lib/world/types";
 import { NOISE } from "../../realistic/glsl";
 import { BACK, sheet, useGeometry } from "../Ground";
 

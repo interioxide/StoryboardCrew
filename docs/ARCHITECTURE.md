@@ -105,10 +105,11 @@ One 3D place lasts the whole video (`world` in `script.json`). `planWorld` turns
 |---|---|
 | Names of kinds, actions and views | `remotion/lib/world/actions.ts` |
 | What each action does | `apply` in `remotion/lib/world/state.ts`; ground in `terrain.ts` |
+| A described place (`land`): its ground, layers and surroundings | `remotion/lib/world/land.ts`; waves in `waves.ts`, shaking in `shake.ts`; its rules in `src/script/landChecks.ts` |
 | Camera: where a stop stands, the curve, stops nobody wrote | `remotion/lib/world/views.ts`, `path.ts`, `autoStops.ts` |
 | People: steps, jobs, carrying | `remotion/lib/world/people.ts` puts them together from `gait.ts` (where feet land, by distance), `jobs.ts` (hands and tools) and `limbs.ts` (the body, by two-bone reach) |
 | Drawing | `remotion/three/world/` (`Things.tsx`, `Worker.tsx`, `Ground.tsx`); `WorldView.tsx` picks the plain draft or the finished look |
-| Finished look | `remotion/three/world/real/` (land, river, plants, sky, vehicles, solid things, rain, dust and spray), `finish.tsx` (surfaces), `remotion/lib/world/look.ts` (daylight, foam, which drawing each kind gets) |
+| Finished look | `remotion/three/world/real/` (river places: `Land.tsx`, `River.tsx`; described places: `Terrain.tsx`, `Waters.tsx`, `Around.tsx`, `Homes.tsx`; both: plants, sky, vehicles, solid things, rain, dust and spray), `finish.tsx` (surfaces), `remotion/lib/world/look.ts` (daylight, foam, which drawing each kind gets) |
 | Sounds | which and when: `remotion/lib/world/sounds.ts`; how each is made: `src/render/worldSfx.ts`; played in `remotion/Short.tsx` |
 | Schema, rules and timing | `src/script/worldSchema.ts`, `src/script/worldChecks.ts`, `src/render/planWorld.ts` |
 | Stills for the review sheet, and the thumbnail's moment and camera | `remotion/lib/world/review.ts` |

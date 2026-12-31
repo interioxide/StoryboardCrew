@@ -5,14 +5,20 @@ import React from "react";
 import * as THREE from "three";
 import { project, type Lens, type Seen } from "../../lib/model/aim";
 import { daylight } from "../../lib/world/look";
+import { aroundSpots, outOfSight } from "../../lib/world/land";
 import { cameraPath } from "../../lib/world/path";
 import { pick, worldAt } from "../../lib/world/state";
-import { frontEdge } from "../../lib/world/terrain";
+import { shaken } from "../../lib/world/shake";
+import { frontEdge, frontOf, onGround } from "../../lib/world/terrain";
 import type { P3, WorldPlan, WorldState } from "../../lib/world/types";
 import { FONT } from "../../theme";
 import { Bushes, Land, River, Trees } from "./Ground";
+import { DraftAround, DraftLand, DraftWaters } from "./DraftLand";
 import { FinishContext } from "./finish";
 import { Grass, Woods } from "./real/Plants";
+import { RealAround } from "./real/Around";
+import { RealTerrain } from "./real/Terrain";
+import { RealWaters } from "./real/Waters";
 import { RealLand } from "./real/Land";
 import { RealBursts } from "./real/Bursts";
 import { RealRain } from "./real/Rain";
@@ -20,7 +26,7 @@ import { RealRiver } from "./real/River";
 import { Sky } from "./real/Sky";
 import { Things } from "./Things";
 
-const Rig: React.FC<{ seen: Seen; fov: number }> = ({ seen, fov }) => {
+const Rig: React.FC<{ seen: Seen; fov: number; far: number }> = ({ seen, fov, far }) => {
   const camera = useThree(s => s.camera) as THREE.PerspectiveCamera;
   const gl = useThree(s => s.gl);
   gl.localClippingEnabled = true;
@@ -29,21 +35,23 @@ const Rig: React.FC<{ seen: Seen; fov: number }> = ({ seen, fov }) => {
   camera.lookAt(...seen.lookAt);
   camera.fov = fov;
   camera.near = 0.2;
-  camera.far = 400;
+  camera.far = far;
   camera.updateProjectionMatrix();
   return null;
 };
 
+/** How fast the water runs: the river's, or that of the first body with a current. */
+const speedOf = (plan: WorldPlan) => { const { place } = plan, i = place.kind === "land" ? place.water.findIndex(b => b.flow) : -1; return (s: WorldState) => (place.kind === "river" ? s.water.speed : i < 0 ? 0 : s.waters[i]!.speed * place.water[i]!.flow!.speed); };
 /** Water gone by at each frame: the sum of its speed so far. */
 function flows(plan: WorldPlan): number[] {
-  const out: number[] = [];
+  const out: number[] = [], speed = speedOf(plan);
   let gone = 0;
   const river = { ...plan, events: plan.events.filter(e => e.do === "water") };
-  for (let f = 0; f <= plan.durationFrames; f++) { out.push(gone); gone += (worldAt(river, f).water.speed * 2.2) / plan.fps; }
+  for (let f = 0; f <= plan.durationFrames; f++) { out.push(gone); gone += (speed(worldAt(river, f)) * 2.2) / plan.fps; }
   return out;
 }
 
-const Light: React.FC<{ state: WorldState; look: P3; colours: WorldPlan["style"]["colours"] }> = ({ state, look, colours }) => {
+const Light: React.FC<{ state: WorldState; look: P3; /** How much further everything reaches than at a river. */ far?: number; colours: WorldPlan["style"]["colours"] }> = ({ state, look, colours, far = 1 }) => {
   const sun = Math.max(0.12, Math.sin(((state.hour - 6) / 12) * Math.PI));
   const low = 1 - THREE.MathUtils.smoothstep(sun, 0.1, 0.65);
   const dull = 1 - 0.55 * state.rain;
@@ -53,13 +61,13 @@ const Light: React.FC<{ state: WorldState; look: P3; colours: WorldPlan["style"]
   const across = Math.cos(((state.hour - 6) / 12) * Math.PI);
   return <>
     <color attach="background" args={[sky]} />
-    <fog attach="fog" args={[sky, 70, 210]} />
+    <fog attach="fog" args={[sky, 70 * far, 210 * far]} />
     <hemisphereLight args={[sky, new THREE.Color(colours.grass), (1.5 + low * 0.6) * dull]} />
     <primitive object={target} />
-    <directionalLight target={target} position={[look[0] - across * 45, look[1] + 8 + sun * 45, look[2] + 26]} intensity={2.6 * dull * (0.7 + 0.3 * sun)}
+    <directionalLight target={target} position={[look[0] - across * 45 * far, look[1] + (8 + sun * 45) * far, look[2] + 26 * far]} intensity={2.6 * dull * (0.7 + 0.3 * sun)}
       color={new THREE.Color("#FFFFFF").lerp(new THREE.Color(colours.sunset), low * 0.5)} castShadow
       shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.05}
-      shadow-camera-left={-34} shadow-camera-right={34} shadow-camera-top={34} shadow-camera-bottom={-34} shadow-camera-far={160} />
+      shadow-camera-left={-34 * far} shadow-camera-right={34 * far} shadow-camera-top={34 * far} shadow-camera-bottom={-34 * far} shadow-camera-far={160 * far} />
   </>;
 };
 
@@ -103,30 +111,47 @@ export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number
   const lens = React.useMemo<Lens>(() => ({ fovDeg: style.lens_fov_deg, aspect: width / height, clear }), [style, width, height, clear.left, clear.right, clear.top, clear.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   const camera = React.useMemo(() => cameraPath(plan, lens), [plan, lens]);
   const flow = React.useMemo(() => flows(plan), [plan]);
+  const planted = React.useMemo(() => plan.place.kind === "land" ? outOfSight(aroundSpots(plan.place, plan.things), Array.from({ length: Math.ceil(plan.durationFrames / 6) }, (_, i) => camera(i * 6))) : [], [plan, camera]);
   const seen = camera(frame);
   const state = worldAt(plan, frame);
-  const edge = frontEdge(state.slice);
+  const { place } = plan;
+  const dug = JSON.stringify(state.pits);
+  const spots = React.useMemo(() => place.kind === "land" ? onGround(place, state.pits, planted) : planted, [place, planted, dug]); // eslint-disable-line react-hooks/exhaustive-deps
+  const edge = frontEdge(state.slice, frontOf(place));
   const day = daylight(state);
   const gone = flow[Math.min(frame, flow.length - 1)]!;
   const clip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), edge + 0.02)];
+  const off = shaken(plan, state, frame), away = Math.hypot(...seen.pos.map((v, i) => v - seen.lookAt[i]!));
+  // The aim shakes, not the place, so what is looked at stays in the picture.
+  const view: Seen = state.shake > 0 ? { ...seen, lookAt: [seen.lookAt[0] + off.camera[0] * away, seen.lookAt[1] + off.camera[1] * away, seen.lookAt[2]] } : seen;
   return (
     <div style={{ position: "absolute", inset: 0 }}>
-      <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: seen.pos, fov: style.lens_fov_deg, far: 400 }}>
-        <Rig seen={seen} fov={style.lens_fov_deg} />
-        {plan.draft ? <>
-          <Light state={state} look={[0, 0, 0]} colours={colours} />
-          <Land place={plan.place} state={state} colours={colours} />
-          <River place={plan.place} state={state} colours={colours} flow={gone} />
-          <Trees place={plan.place} colours={colours} />
-          <Bushes place={plan.place} colours={colours} edge={edge} />
+      <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: seen.pos, fov: style.lens_fov_deg, far: place.kind === "land" ? 1500 : 400 }}>
+        <Rig seen={view} fov={style.lens_fov_deg} far={place.kind === "land" ? 1500 : 400} />
+        {/* The sky and the sun stand still while the ground shakes. */}
+        {plan.draft ? <Light state={state} look={[0, 0, 0]} colours={colours} far={place.kind === "land" ? Math.max(1.4, place.size[0] / 70) : 1} />
+          : <Sky day={day} eye={seen.pos} t={frame / plan.fps} {...(place.kind === "land" ? { look: seen.lookAt, reach: 60, open: place.water.some(b => b.kind === "sea" && !b.area) } : {})} />}
+        <group position={off.ground}>
+        {place.kind === "land" && !plan.draft ? <>
+          <RealTerrain place={place} state={state} finish={style.finish} />
+          {place.water.length > 0 && <RealWaters plan={plan} place={place} state={state} finish={style.finish} day={day} flow={gone} t={frame / plan.fps} />}
+        </> : place.kind === "land" ? <>
+          <DraftLand place={place} state={state} ground={style.ground} />
+          <DraftWaters plan={plan} place={place} state={state} flow={gone} />
+          <DraftAround plan={plan} spots={spots} edge={edge} />
+        </> : plan.draft ? <>
+          <Land place={place} state={state} colours={colours} />
+          <River place={place} state={state} colours={colours} flow={gone} />
+          <Trees place={place} colours={colours} />
+          <Bushes place={place} colours={colours} edge={edge} />
         </> : <>
-          <Sky day={day} eye={seen.pos} t={frame / plan.fps} />
-          <RealLand place={plan.place} state={state} finish={style.finish} />
-          <RealRiver place={plan.place} state={state} finish={style.finish} day={day} flow={gone} />
+          <RealLand place={place} state={state} finish={style.finish} />
+          <RealRiver place={place} state={state} finish={style.finish} day={day} flow={gone} />
         </>}
         <FinishContext.Provider value={plan.draft ? null : { colours: style.finish, wet: state.rain }}>
-          {!plan.draft && <Woods place={plan.place} finish={style.finish} t={frame / plan.fps} edge={edge} />}
-          {!plan.draft && <Grass place={plan.place} pits={state.pits} finish={style.finish} eye={seen.pos} edge={edge} t={frame / plan.fps} />}
+          {!plan.draft && place.kind === "river" && <Woods place={place} finish={style.finish} t={frame / plan.fps} edge={edge} />}
+          {!plan.draft && place.kind === "land" && <RealAround all={spots} place={place} finish={style.finish} edge={edge} t={frame / plan.fps} />}
+          {!plan.draft && <Grass place={place} pits={state.pits} finish={style.finish} eye={seen.pos} edge={edge} t={frame / plan.fps} />}
           {!plan.draft && <RealBursts bursts={state.puffs} finish={style.finish} seconds={1.1} />}
           <Things things={state.things} colours={colours} worker={style.worker.colours} clip={clip} />
         </FinishContext.Provider>
@@ -134,6 +159,7 @@ export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number
         {state.rain > 0 && !plan.draft && <RealRain amount={state.rain} eye={seen.pos} look={seen.lookAt} t={frame / plan.fps} />}
         {state.rain > 0 && plan.draft && <Rain amount={state.rain} near={seen.lookAt} frame={frame} colour={colours.foam} />}
         {state.marks.map((m, i) => m.do === "arrow" && m.end ? <Arrow key={i} from={m.at} to={m.end} show={m.show} colour={colours.mark} /> : null)}
+        </group>
       </ThreeCanvas>
       {state.marks.map((m, i) => {
         if (!m.text) return null;

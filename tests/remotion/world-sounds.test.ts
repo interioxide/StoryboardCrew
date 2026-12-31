@@ -77,6 +77,6 @@ test("every kind of thing can be dropped, broken and built without a missing sou
     expect(new Set(c.map(x => x.frame)).size).toBeGreaterThan(8);
     for (const n of kinds(c)) expect(SOUNDS).toHaveProperty([n]);
   }
-  expect(Object.keys(LOOPS)).toHaveLength(5);
+  expect(Object.keys(LOOPS)).toEqual(["river", "flood", "rain", "engine", "wheels", "sea", "surge"]);
   expect(soundFiles([{ name: "pop" }, { name: "world-rain" }, { name: "world-rain" }])).toEqual(["world-rain"]);
 });

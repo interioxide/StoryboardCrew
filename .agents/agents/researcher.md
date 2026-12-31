@@ -123,6 +123,7 @@ The video is one place in 3D that changes with every sentence, so it needs facts
 - **sizes in metres** (span, depth, height, thickness), a typical value and its source;
 - **what each thing is made of**, and what fails first and how;
 - **what a drawing would simplify**, so nobody mistakes it for a plan to build from.
+- for a story about **land or water** (a coast, a lake, a valley, a mountain): the shape of the ground from one side to the other with its heights and depths, the layers under it from the top down, how high and fast the water comes and how far it gets, what grows and stands there, and how long each step takes. Real distances are often kilometres, so also write what has to be **shortened** and what must stay true after it (which part is deeper, which side is higher, what comes first).
 This replaces the engineering section above: write no `machine-sheet.json`, no `## Machine reference` and no `## Main subjects`, and don't look in the model catalogue. A gap is written as `not found`, never guessed. Prefer engineering agencies, universities and builders' own pages. In the angle candidates, favour angles that stay in one place with 3–5 problems and fixes.
 
 ## Output: `videos/<channel>/<slug>/research.md`, exactly these sections

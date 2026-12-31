@@ -32,7 +32,7 @@ test("a sound is made once, and the owner's own recording wins", async () => {
   expect(run.calls).toHaveLength(1);
 });
 test("made sounds are clean: they start loud enough, do not clip, end in silence, and loops join up", async () => {
-  const files: SoundFile[] = ["world-shovel-1", "world-splash-1", "world-engine", "world-river"];
+  const files: SoundFile[] = ["world-shovel-1", "world-splash-1", "world-rumble-1", "world-wave-crash-1", "world-engine", "world-river", "world-sea", "world-surge"];
   const made = await ensureWorldSfx(runCommand, files, tmp(), join(tmp(), "none"));
   for (const f of files) {
     const a = samples(made[f]!), peak = a.reduce((m, x) => Math.max(m, Math.abs(x)), 0);

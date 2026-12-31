@@ -3,7 +3,7 @@ import React from "react";
 import * as THREE from "three";
 import { frontEdge, groundAt, riverMiddle, rockTop } from "../../lib/world/terrain";
 import { pick } from "../../lib/world/state";
-import type { Place, ThingState, WorldState, WorldStyle } from "../../lib/world/types";
+import type { RiverPlace as Place, ThingState, WorldState, WorldStyle } from "../../lib/world/types";
 
 export const BACK = -150, FRONT = frontEdge(0), SIDE = 110;
 

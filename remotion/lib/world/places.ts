@@ -2,6 +2,7 @@
 export type PlaceInfo = { /** Stories it suits, in plain words. */ fits: string; /** Offered to the owner by /make-video. */ ready: boolean };
 export const PLACES = {
   river: { fits: "a river with two banks and soil and rock below: crossings, bridges, floods, digging and building beside or in the water", ready: true },
+  land: { fits: "any outdoor land and water: coasts and the sea floor, lakes, valleys, mountains, plains, with waves, shaking and ground that lifts or breaks", ready: true },
 } as const satisfies Record<string, PlaceInfo>;
 export type PlaceKind = keyof typeof PLACES;
 export const PLACE_KINDS = Object.keys(PLACES) as [PlaceKind, ...PlaceKind[]];

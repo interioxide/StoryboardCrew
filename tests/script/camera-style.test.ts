@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { THING_KINDS, WORLD_ACTIONS } from "../../remotion/lib/world/actions.js";
+import { AROUND, FORM_KINDS, LAYERS, SURFACES, WATERS } from "../../remotion/lib/world/land.js";
 import { PLACE_KINDS, PLACES, readyPlaces } from "../../remotion/lib/world/places.js";
 import { main as newVideo } from "../../src/cli/new-video.js";
 import { cameraConsistencyErrors } from "../../src/cli/validate.js";
@@ -14,7 +15,7 @@ const READY = { river: { fits: "crossings and bridges", ready: true }, street: {
 
 describe("places for one-take videos", () => {
   it("lists every place the script accepts, each with the stories it fits", () => {
-    expect([...WorldSchema.shape.place.shape.kind.options].sort()).toEqual([...PLACE_KINDS].sort());
+    expect(WorldSchema.shape.place.options.map(o => o.shape.kind.value).sort()).toEqual([...PLACE_KINDS].sort());
     for (const p of Object.values(PLACES)) expect(p.fits.length).toBeGreaterThan(20);
   });
   it("prints only what is ready, or says there is nothing", () => {
@@ -26,9 +27,21 @@ describe("places for one-take videos", () => {
     const list = (label: string) => lines.match(new RegExp(`^${label}: (.*)$`, "m"))![1]!.split(", ");
     expect(list("things")).toEqual([...THING_KINDS]);
     expect(list("actions")).toEqual([...WORLD_ACTIONS]);
+    expect(lines).not.toContain("made of:");
+    // A described place also says what it can be put together from, all of it and nothing else.
+    const land = say({ land: { fits: "coasts and lakes", ready: true } } as never).join("\n");
+    for (const names of [FORM_KINDS, LAYERS, WATERS, SURFACES, AROUND]) expect(land).toContain(`(${names.join(", ")})`);
     expect(say({})).toEqual([expect.stringMatching(/No place is ready/)]);
     expect(readyPlaces(READY)).toHaveLength(1);
   });
+});
+
+it("offers the river and any land and water, and says that the inside of a body is not built yet", () => {
+  expect(readyPlaces().map(([name]) => name)).toEqual(["river", "land"]);
+  const out: string[] = [];
+  worldPlaces({ log: s => out.push(s) });
+  expect(out.join("\n")).toMatch(/^land: .*coasts and the sea floor.*waves/m);
+  expect(out.join("\n")).toMatch(/not yet: .*\ba body$/m);
 });
 
 describe("--camera", () => {

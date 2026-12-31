@@ -48,6 +48,8 @@ export const WorldStyleSchema = z.object({
   push_pct_per_s: z.number().min(0).max(10).default(2.5),
   /** Shortest and longest move between two camera stops. */
   travel_s: range2.default([0.8, 2.2]),
+  /** Longest move when the next stop is more than 40 m away. */
+  travel_far_s: z.number().positive().default(3.2),
   min_stop_gap_s: z.number().positive().default(1.2),
   clearance_m: z.number().positive().default(1.2),
   /** Longest stretch in which nothing in the world changes. */
@@ -74,6 +76,9 @@ export const WorldStyleSchema = z.object({
     gauge: usual(2),
     daylight: usual(2.5),
     rain: usual(1.5),
+    lift: usual(1.6),
+    wave: usual(6),
+    shake: usual(2.5),
     cross: usual(3),
     work: usual(3),
     remove: usual(0.8),
@@ -84,6 +89,14 @@ export const WorldStyleSchema = z.object({
     slice: worldView(14, 7, 1.05, 14, 5),
     reveal: worldView(50, 32, 1.1, 16, 10),
     detail: worldView(22, 8, 1.3, 2.4, 1.4),
+  }).prefault({}),
+  /** The most that a `shake` moves the ground, in metres, and the camera, as a share of its distance. */
+  shake: z.object({ ground_m: z.number().min(0).max(0.5).default(0.12), camera: z.number().min(0).max(0.02).default(0.006) }).prefault({}),
+  /** What covers a described place and what lies under it. */
+  ground: z.object({
+    grass: hex.default("#6C8C3C"), "dry-grass": hex.default("#A09A55"), sand: hex.default("#D8C08C"), snow: hex.default("#EEF3F7"), mud: hex.default("#6B5138"),
+    asphalt: hex.default("#4A4C50"), concrete: hex.default("#BDB8AC"), topsoil: hex.default("#5F4632"), clay: hex.default("#A5714A"), gravel: hex.default("#9A9284"),
+    rock: hex.default("#8A8780"), basalt: hex.default("#4C4D54"),
   }).prefault({}),
   colours: z.object({
     sky: hex.default("#A9D4EE"),
@@ -125,6 +138,20 @@ export const WorldStyleSchema = z.object({
     water_clear: hex.default("#5FB3A8"),
     water_deep: hex.default("#1F6A78"),
     water_flood: hex.default("#6E4F30"),
+    sand: hex.default("#D9C296"),
+    snow: hex.default("#E6EDF4"),
+    mud: hex.default("#5E4936"),
+    asphalt: hex.default("#4B4C4F"),
+    gravel: hex.default("#938B7D"),
+    basalt: hex.default("#4A4A50"),
+    needles: hex.default("#4F7046"),
+    sea_clear: hex.default("#4FB8B4"),
+    sea_deep: hex.default("#0F4C6B"),
+    foam: hex.default("#EEF3F2"),
+    plaster: hex.default("#D9CDB4"),
+    roof: hex.default("#A4553F"),
+    hull: hex.default("#2F6F86"),
+    glass: hex.default("#33444C"),
   }).prefault({}),
   /** How loud the world is, 0 to 1, on top of the channel's sfxVolume. */
   sound: z.object({
@@ -144,6 +171,8 @@ export const WorldStyleSchema = z.object({
       rain: z.number().min(0).max(1).default(0.45),
       engine: z.number().min(0).max(1).default(0.55),
       wheels: z.number().min(0).max(1).default(0.55),
+      sea: z.number().min(0).max(1).default(0.35),
+      surge: z.number().min(0).max(1).default(0.8),
     }).prefault({}),
   }).prefault({}),
   /** People in the world. */

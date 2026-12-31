@@ -58,8 +58,9 @@ The nine questions are about sets and characters; use these instead. There is no
 2. **Does the change show?** A break looks broken, a rise looks risen, a hole looks dug.
 3. **Does it hold together?** Nothing floats, overlaps, pokes through or stands beside what should carry it. Broken pieces are cleared or lie where they fell.
 4. **Does the place carry over?** What was built or broken in one tile is still so in the next.
-5. **Do cuts look meant?** The tile after a cut is clearly another view from the one before.
-6. **Is there a finish?** The last tile shows the whole place.
+5. **Is the land right?** Water lies level and stays in its bed, a wave is low out at sea and tall at the shore, the layers in a slice are in the order of `## World facts`, the ground has no hole or straight edge in the distance, and no tree or house stands in water or on a road.
+6. **Do cuts look meant?** The tile after a cut is clearly another view from the one before.
+7. **Is there a finish?** The last tile shows the whole place.
 
 Write one heading per scene as usual. A FIX bullet names the tile, the thing, event or stop, and the change: "s4 tile 9: the pier is behind the wall; `side` right, or `view: \"slice\"`". It goes to the world-director.
 

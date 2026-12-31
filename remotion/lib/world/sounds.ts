@@ -7,6 +7,7 @@ import { contacts } from "./jobs.ts";
 import { PICK_S, REACH_S } from "./people.ts";
 import { worldAt } from "./state.ts";
 import { groundAt, smooth } from "./terrain.ts";
+import { clock, runOf, surfaceAt, waveNow, waveRise } from "./waves.ts";
 import type { P3, PlannedEvent, ThingState, WorldPlan, WorldState } from "./types.ts";
 
 type Group = "steps" | "work" | "landings" | "breaking" | "water" | "ground" | "machines";
@@ -36,13 +37,15 @@ export const SOUNDS = {
   pump: { seconds: 2.4, variants: 1, group: "water" },
   "soil-slide": { seconds: 2.2, variants: 2, group: "ground" },
   slice: { seconds: 1.3, variants: 1, group: "ground" },
+  rumble: { seconds: 4, variants: 1, group: "ground" },
+  "wave-crash": { seconds: 4, variants: 1, group: "water" },
   concrete: { seconds: 2.4, variants: 2, group: "machines" },
   winch: { seconds: 2.4, variants: 1, group: "machines" },
 } as const satisfies Record<string, { seconds: number; variants: number; group: Group }>;
 export type Sound = keyof typeof SOUNDS;
 
 /** Sounds that go on, with the length of one round. */
-export const LOOPS = { river: 8, flood: 8, rain: 8, engine: 4, wheels: 6 } as const;
+export const LOOPS = { river: 8, flood: 8, rain: 8, engine: 4, wheels: 6, sea: 8, surge: 8 } as const;
 export type Loop = keyof typeof LOOPS;
 
 export type SoundFile = `world-${string}`;
@@ -54,7 +57,7 @@ type Stuff = "wood" | "stone" | "steel";
 const MADE_OF: Record<ThingKind, Stuff | undefined> = {
   log: "wood", beam: "wood", bench: "wood", cart: "wood",
   stones: "stone", footing: "stone", pier: "stone", deck: "stone",
-  "wall-box": "steel", girder: "steel", truck: "steel", crane: "steel",
+  "wall-box": "steel", girder: "steel", truck: "steel", crane: "steel", house: "wood", boat: "wood",
   person: undefined,
 };
 
@@ -84,7 +87,10 @@ function steps(plan: WorldPlan, e: PlannedEvent): Raw[] {
   return out;
 }
 
-const wet = (plan: WorldPlan, s: WorldState, at: P3): boolean => s.water.y > groundAt(plan.place, s.pits, at[0], at[2]) && at[1] < s.water.y;
+const wet = (plan: WorldPlan, s: WorldState, at: P3): boolean => {
+  const level = surfaceAt(plan, s, at[0], at[2]);
+  return level > groundAt(plan.place, s.pits, at[0], at[2]) && at[1] < level;
+};
 
 function made(plan: WorldPlan, e: PlannedEvent): Raw[] {
   const long = e.to - e.from, seconds = long / plan.fps;
@@ -123,6 +129,17 @@ function made(plan: WorldPlan, e: PlannedEvent): Raw[] {
     case "crack": return stuff ? [one(stuff === "wood" ? "crack-wood" : "crack-stone", e.from)] : [];
     case "collapse": return stuff ? [one(stuff === "wood" ? "snap-wood" : "fall-stone", e.from, { gain: thing.kind === "cart" ? 0.5 : 1 }), ...lands(hit)] : [];
     case "wash-away": return [one("splash", e.from, { gain: 0.7 })];
+    case "shake": return [one("rumble", e.from, { most: seconds + 0.3, gain: 0.5 + 0.5 * (e.amount ?? 1) })];
+    // The ground that jumps in an earthquake is heard as part of it.
+    case "lift": return plan.events.some(o => o.do === "shake" && o.from <= e.to && o.to >= e.from) ? [] : [one("rumble", e.from, { most: seconds + 0.6, gain: 0.8 })];
+    case "wave": {
+      if (plan.place.kind !== "land") return [];
+      // It crashes where it reaches the shore.
+      const run = runOf(plan.place, e), at = Array.from({ length: long + 1 }, (_, i) => e.from + i).find(f => clock(run, e, (f - e.from) / long).t >= run.shore);
+      if (at === undefined || run.shore >= 1) return [];
+      const now = waveNow(plan.place, e, (at - e.from) / long);
+      return [one("wave-crash", at, { spot: [now.from[0] + now.way[0] * now.crest, 0, now.from[1] + now.way[1] * now.crest] })];
+    }
     case "slice":
     case "close-slice": return [one("slice", e.from, { most: seconds })];
     case "cross": {
@@ -171,11 +188,33 @@ export function worldLoops(plan: WorldPlan, eye: Eye): LoopCue[] {
   const loops: { name: Loop; levels: [number, number][] }[] = [];
   const add = (name: Loop, at: (w: (typeof world)[number], i: number) => number) => loops.push({ name, levels: world.map((w, i) => [w.f, round(levels[name] * at(w, i))]) });
 
-  const river = (w: (typeof world)[number]) => carries(plan, Math.hypot(Math.max(0, Math.abs(w.eye[0]) - plan.place.width / 2), w.eye[1] - w.s.water.y));
+  const river = (w: (typeof world)[number]) => plan.place.kind !== "river" ? 0 : carries(plan, Math.hypot(Math.max(0, Math.abs(w.eye[0]) - plan.place.width / 2), w.eye[1] - w.s.water.y));
   const wild = (s: WorldState) => smooth(1, 3.5, s.water.speed);
   add("river", w => river(w) * (1 - 0.7 * wild(w.s)));
   add("flood", w => river(w) * wild(w.s));
   add("rain", w => w.s.rain);
+  if (plan.place.kind === "land" && plan.place.water.length) {
+    const land = plan.place;
+    /** Metres from the eye to the nearest water that is in the open, looked for all round it. */
+    const nearest = (w: (typeof world)[number], kinds: readonly string[]) => {
+      if (!land.water.some(b => kinds.includes(b.kind))) return Infinity;
+      let best = Infinity;
+      for (const out of [0, 8, 18, 34, 60]) for (let i = 0; i < (out ? 12 : 1); i++) {
+        const [x, z] = [w.eye[0] + out * Math.cos(i * 0.5236), w.eye[2] + out * Math.sin(i * 0.5236)], y = surfaceAt(plan, w.s, x, z);
+        if (y > groundAt(land, w.s.pits, x, z) && land.water.some(b => kinds.includes(b.kind) && (!b.area || (Math.abs(x - b.area.at[0]) < b.area.size[0] / 2 && Math.abs(z - b.area.at[1]) < b.area.size[1] / 2)))) best = Math.min(best, Math.hypot(out, w.eye[1] - y));
+      }
+      return best;
+    };
+    const heard = (away: number) => (away === Infinity ? 0 : carries(plan, away));
+    add("sea", w => heard(nearest(w, ["sea"])));
+    if (land.water.some(b => b.kind === "river")) add("river", w => heard(nearest(w, ["river"])));
+    // A wave roars as it grows: barely over deep water, fully where it breaks.
+    add("surge", w => w.s.waves.reduce((most, v) => {
+      const at = [v.from[0] + v.way[0] * v.crest, v.from[1] + v.way[1] * v.crest] as const, level = w.s.waters.find(b => b.id === v.water)!.y, depth = level - groundAt(land, w.s.pits, ...at);
+      const tall = Math.min(1, waveRise(v, ...at, depth) / Math.max(1, v.height)), ahead = (w.eye[0] - at[0]) * v.way[0] + (w.eye[2] - at[1]) * v.way[1];
+      return Math.max(most, smooth(0.3, 1, tall) * v.show * carries(plan, Math.hypot(ahead, w.eye[1] - level)));
+    }, 0));
+  }
   for (const t of plan.things.filter(x => x.kind === "truck" || x.kind === "cart")) {
     const trips = plan.events.filter(e => e.do === "cross" && e.thing === t.id);
     if (!trips.length) continue;

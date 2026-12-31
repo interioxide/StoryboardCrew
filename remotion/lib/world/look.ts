@@ -8,7 +8,7 @@ import type { P3, ThingState, WorldState } from "./types.ts";
 /** How each kind of thing is drawn when finished. A new kind has to be given a drawing here before it compiles. */
 export const FINISHED = {
   log: "solid", beam: "solid", stones: "solid", "wall-box": "solid", footing: "solid", pier: "solid", deck: "solid", girder: "solid",
-  cart: "cart", truck: "truck", bench: "bench", crane: "crane", person: "worker",
+  cart: "cart", truck: "truck", bench: "bench", crane: "crane", person: "worker", house: "house", boat: "boat",
 } as const satisfies Record<ThingKind, string>;
 
 const blend = (a: string, b: string, k: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;

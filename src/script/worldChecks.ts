@@ -5,6 +5,7 @@ import { contacts, jobPose, LEAST_S, REACH } from "../../remotion/lib/world/jobs
 import { bendTo, HEIGHT } from "../../remotion/lib/world/limbs.js";
 import { PICK_S, seenBy, walkSeconds } from "../../remotion/lib/world/people.js";
 import { worldAt } from "../../remotion/lib/world/state.js";
+import { landErrors, looksOf, placeErrors } from "./landChecks.js";
 import { FAILURES, ON_A_THING, WORLD_LOOKS, isArrival } from "../../remotion/lib/world/actions.js";
 import type { Lens } from "../../remotion/lib/model/aim.js";
 import { pathHits } from "../../remotion/lib/world/path.js";
@@ -109,6 +110,9 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
   const label = (i: number) => { const e = w.events[i]!; return `world event ${i + 1} (${e.do}${e.thing ? ` ${e.thing}` : ""}, scene ${e.scene})`; };
   w.events.forEach((e, i) => {
     when(label(i), e);
+    if (e.ashore) when(`${label(i)}, ashore`, e.ashore);
+    if (e.shallows) when(`${label(i)}, shallows`, e.shallows);
+    if (e.shallows && !e.ashore) errs.push(`${label(i)}: shallows needs ashore too, the word on which the wave reaches the shore`);
     for (const x of [e.thing, e.over].flat()) if (x !== undefined && !ids.includes(x)) errs.push(`${label(i)}: there is no "${x}"; ${known}`);
     if (e.do === "pump-out" && w.things.find(t => t.id === e.thing)?.kind !== "wall-box" && ids.includes(e.thing!)) errs.push(`${label(i)}: only a wall-box can be pumped out`);
     const made = w.things.find(t => t.id === e.thing);
@@ -131,8 +135,9 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
   for (const t of w.things) if (t.from && !w.events.some(e => e.carry === t.id)) errs.push(`world: "${t.id}" has \`from\` but nobody carries it`);
   w.stops.forEach((s, i) => {
     when(`world stop ${i + 1}`, s);
-    if (!ids.includes(s.look) && !(WORLD_LOOKS as readonly string[]).includes(s.look)) errs.push(`world stop ${i + 1}: cannot look at "${s.look}"; use ${WORLD_LOOKS.join(", ")}, or a thing (${known})`);
+    if (!ids.includes(s.look) && !looksOf(w).includes(s.look)) errs.push(`world stop ${i + 1}: cannot look at "${s.look}"; use ${looksOf(w).join(", ")}, or a thing (${known})`);
   });
+  errs.push(...placeErrors(w, label));
   const cuts = w.stops.filter(s => s.cut).length;
   if (cuts > bible.world.max_cuts) errs.push(`world: ${cuts} stops are cuts; at most ${bible.world.max_cuts}`);
   if (errs.length) return errs;
@@ -177,6 +182,7 @@ export function worldErrors(d: Script, bible: StyleBible): string[] {
     if (e.do === "collapse") status.set(e.thing!, "broken");
     if (e.do === "remove" || e.do === "wash-away") status.set(e.thing!, "gone");
   });
+  if (!errs.length) errs.push(...landErrors(plan, label));
   const [quick] = bible.world.travel_s;
   const at = frameFinder(estimateScenes(d, bible, plan.fps), plan.fps);
   const placed = w.stops.map((s, i) => ({ i, cut: s.cut, frame: at(s.scene, s.atWord) })).sort((a, b) => a.frame - b.frame);
@@ -193,10 +199,12 @@ export function worldWarnings(d: Script, bible: StyleBible): string[] {
   const w = d.world;
   if (!w || worldErrors(d, bible).length) return [];
   const out: string[] = [];
-  for (const s of d.scenes) if (!w.events.some(e => e.scene === s.id)) out.push(`scene ${s.id}: nothing in the world changes while this is said`);
+  const plan = estimateWorld(d, bible), timed = estimateScenes(d, bible, plan.fps);
+  /** A wave on its way changes the place in every scene it passes through. */
+  const crossed = (id: string) => { const t = timed.find(x => x.id === id)!; return plan.events.some(e => e.do === "wave" && e.from < t.startFrame + t.durationFrames && e.to > t.startFrame); };
+  for (const s of d.scenes) if (!w.events.some(e => e.scene === s.id) && !crossed(s.id)) out.push(`scene ${s.id}: nothing in the world changes while this is said`);
   for (const t of w.things) if (!t.standing && !w.events.some(e => e.thing === t.id && isArrival(e.do))) out.push(`world: "${t.id}" never arrives, so it is never seen`);
-  const plan = estimateWorld(d, bible);
-  for (const [i, s] of estimateScenes(d, bible, plan.fps).entries()) {
+  for (const [i, s] of timed.entries()) {
     if (!w.events.some(e => e.scene === s.id)) continue;
     const said = wordsOf(d.scenes[i]!.narration);
     const frame = (word: number) => s.startFrame + (word < said.length ? (s.words[word]!.startMs / 1000) * plan.fps : s.durationFrames);

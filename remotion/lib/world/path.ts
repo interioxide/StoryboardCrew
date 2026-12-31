@@ -5,9 +5,10 @@
  */
 import { eyeOf, type Lens, type Pose, type Seen } from "../model/aim.ts";
 import { worldAt } from "./state.ts";
-import { groundAt, sliceAt, smooth } from "./terrain.ts";
+import { frontOf, groundAt, sliceAt, smooth } from "./terrain.ts";
+import { surfaceAt } from "./waves.ts";
 import type { P3, PlannedStop, WorldPlan } from "./types.ts";
-import { stopPose } from "./views.ts";
+import { stopPose, subject } from "./views.ts";
 
 type Knot = { frame: number; v: number[] };
 const toKnot = (frame: number, p: Pose): Knot => ({ frame, v: [...p.target, p.azimuth, p.elevation, Math.log(p.distance)] });
@@ -62,6 +63,20 @@ function spaced(plan: WorldPlan): PlannedStop[] {
 /** Grows at `rate` a second at first, then ever slower towards `most`, so a long hold never swings right round. */
 const settle = (rate: number, held: number, most: number): number => most * (1 - Math.exp((-rate * held) / most));
 
+/** Metres between two stops from which a move may take longer, so that the land does not rush by. */
+const FAR = 40;
+function apart(plan: WorldPlan, a: PlannedStop, b: PlannedStop): number {
+  const [p, q] = [a, b].map(s => subject(plan, s, worldAt(plan, s.frame)).at) as [P3, P3];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
+/** Degrees a move may turn the view before it takes longer, so that it swings round instead of whipping. */
+const ROUND = 80;
+function turned(plan: WorldPlan, lens: Lens, a: PlannedStop, b: PlannedStop): number {
+  const [p, q] = [a, b].map(s => stopPose(plan, s, lens, worldAt(plan, b.frame)).azimuth) as [number, number];
+  return Math.abs(q - p - 360 * Math.round((q - p) / 360));
+}
+
 function curves(plan: WorldPlan, lens: Lens): Curve[] {
   const { fps, style } = plan;
   const stops = spaced(plan);
@@ -80,7 +95,9 @@ function curves(plan: WorldPlan, lens: Lens): Curve[] {
     if (!first && stop.cut) { close(from); from = arrive; }
     const next: PlannedStop | undefined = stops[i + 1];
     const gap = (next?.frame ?? plan.durationFrames) - arrive;
-    const travel = next && !next.cut ? Math.min(gap, Math.min(slow, Math.max(quick, (gap / fps) * 0.6)) * fps) : 0;
+    const round = next && !next.cut && plan.place.kind === "land" && turned(plan, lens, stop, next) > ROUND;
+    const longest = next && plan.place.kind === "land" && (round || apart(plan, stop, next) > FAR) ? style.travel_far_s : slow;
+    const travel = next && !next.cut ? Math.min(gap, Math.min(longest, Math.max(quick, (gap / fps) * (round ? 0.85 : 0.6))) * fps) : 0;
     const leave = arrive + Math.max(0, gap - travel);
     const step = fps / 2;
     const count = Math.max(1, Math.round((leave - arrive) / step));
@@ -112,8 +129,8 @@ export function cameraPath(plan: WorldPlan, lens: Lens): (frame: number) => Seen
     const eye = eyeOf(pose);
     const now = worldAt(plan, frame);
     // Once the slice's edge has passed the camera there is no ground to stand clear of; let it down gently.
-    const gone = 14 * smooth(Math.min(0.95, sliceAt(eye[2])), 1, now.slice) * smooth(0, 3, eye[2]);
-    const floor = softMax(groundAt(plan.place, now.pits, eye[0], eye[2]), now.water.y) + plan.style.clearance_m - gone;
+    const gone = 14 * smooth(Math.min(0.95, sliceAt(eye[2], frontOf(plan.place))), 1, now.slice) * smooth(0, 3, eye[2]);
+    const floor = softMax(groundAt(plan.place, now.pits, eye[0], eye[2]), surfaceAt(plan, now, eye[0], eye[2])) + plan.style.clearance_m - gone;
     return { pos: [eye[0], softMax(eye[1], floor), eye[2]], lookAt: pose.target as P3, roll: 0 };
   };
 }

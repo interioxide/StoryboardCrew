@@ -51,7 +51,7 @@ When the angle the owner picks after research would change the recommendation, o
 One-take styles SHALL be offered only for vertical videos whose place is ready. If only Separate scenes is left, the question SHALL be skipped and the owner told why in one line.
 
 #### Scenario: Place not ready
-- **WHEN** the story needs a city street and no street is ready
+- **WHEN** the story needs the inside of a body and no such place is ready
 - **THEN** the video uses separate scenes and the owner is told that this place is not built yet
 
 #### Scenario: Asked for in the command

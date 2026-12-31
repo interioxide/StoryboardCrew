@@ -34,21 +34,28 @@ function mirror(gl: THREE.WebGLRenderer): THREE.Texture {
   return out;
 }
 
-export const Sky: React.FC<{ day: Daylight; eye: P3; t: number }> = ({ day: { sky, sun, low, wet }, eye, t }) => {
+export const Sky: React.FC<{ day: Daylight; eye: P3; t: number; /** What to keep in the shadows' reach, where that is not the middle of the place, and how far they reach. */ look?: P3; reach?: number; /** Open sea to the horizon: no far hills. */ open?: boolean }> = ({ day: { sky, sun, low, wet }, eye, t, look, reach = 36, open = false }) => {
   const { gl, scene } = useThree();
   gl.toneMapping = THREE.ACESFilmicToneMapping;
   gl.toneMappingExposure = 1.02;
   scene.environment = mirror(gl);
   scene.environmentIntensity = 0.5 * (1 - 0.1 * wet) * (1 - 0.15 * low);
   const target = React.useMemo(() => new THREE.Object3D(), []);
+  const mid = new THREE.Vector3();
+  if (look) {
+    // Moved in whole dots of the shadow picture, so that edges of shadows do not crawl while the camera travels.
+    const way = new THREE.Vector3(...sun), right = new THREE.Vector3(0, 1, 0).cross(way).normalize(), up = way.clone().cross(right), dot = (2 * reach) / 3072, p = new THREE.Vector3(...look);
+    mid.addScaledVector(right, Math.round(p.dot(right) / dot) * dot).addScaledVector(up, Math.round(p.dot(up) / dot) * dot).addScaledVector(way, p.dot(way));
+  }
+  target.position.copy(mid);
   const key = new THREE.Color("#FFF1DC").lerp(new THREE.Color("#FFC48A"), low * 0.6);
   return <>
-    <RealisticSkyDome sky={sky} sun={sun} eye={eye} t={t} far="plain" land={sky.haze} clear={1 - 0.5 * wet} />
+    <RealisticSkyDome sky={sky} sun={sun} eye={eye} t={t} far={open ? null : "plain"} land={sky.haze} clear={1 - 0.5 * wet} />
     <fog attach="fog" args={[sky.haze, 55, 340]} />
     <hemisphereLight args={[new THREE.Color(sky.horizon), new THREE.Color("#6E7A45"), 0.95 * (1 + 0.95 * wet + 0.3 * low)]} />
     <primitive object={target} />
-    <directionalLight target={target} position={[sun[0] * 70, sun[1] * 70, sun[2] * 70]} intensity={3.5 * (1 - 0.7 * wet) * (1 + 0.12 * low)} color={key} castShadow
+    <directionalLight target={target} position={[mid.x + sun[0] * 2 * (reach - 1), mid.y + sun[1] * 2 * (reach - 1), mid.z + sun[2] * 2 * (reach - 1)]} intensity={3.5 * (1 - 0.7 * wet) * (1 + 0.12 * low)} color={key} castShadow
       shadow-mapSize={[3072, 3072]} shadow-bias={-0.0005} shadow-normalBias={0.05} shadow-radius={2 + 5 * wet}
-      shadow-camera-left={-36} shadow-camera-right={36} shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={170} />
+      shadow-camera-left={-reach} shadow-camera-right={reach} shadow-camera-top={reach} shadow-camera-bottom={-reach} shadow-camera-near={1} shadow-camera-far={reach === 36 ? 170 : reach * 4.6} />
   </>;
 };

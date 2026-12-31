@@ -885,7 +885,7 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 ```
 
 - **Measures** are metres: x along the bridge, y up from the bank (the river bed is at `-depth`, rock at `-(depth + soil)`), z toward the viewer and downstream. The slice cuts at z = 0.
-- **`things`**: `size` is length, height, width; `at` is the middle of the underside once in place. `standing: true` is there from the start; anything else needs an arrival. Kinds: `log`, `beam`, `stones`, `wall-box` (open box that keeps water out), `footing`, `pier`, `deck`, `girder`, `cart`, `truck`, `person`, `bench`, `crane`.
+- **`things`**: `size` is length, height, width; `at` is the middle of the underside once in place. `standing: true` is there from the start; anything else needs an arrival. Kinds: `log`, `beam`, `stones`, `wall-box` (open box that keeps water out), `footing`, `pier`, `deck`, `girder`, `cart`, `truck`, `person`, `bench`, `crane`, `house`, `boat`. A house comes apart into walls and roof halves; a boat floats and leans with the water under it, and settles on the ground when that goes.
 - **`events`** start on a word (the first is 0) and take `seconds`, or the usual time in the style bible. They may run on into the next scene.
 
 | Actions | What they do | Fields |
@@ -901,6 +901,9 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 | `slice`, `close-slice` | Open and close the ground along the bridge | |
 | `arrow`, `gauge` | Shown only during the event | `at`, `end` / `text` |
 | `daylight`, `rain` | Hour of the day (5 to 20); rain from 0 to 1 | `hour` / `amount` |
+| `lift` | Raises the ground for good (lowers it when `height` is negative). With `broken` it breaks along a line running that many degrees from z, and only the x side of it moves. Only in a described place | `at`, `height`, `radius`, `broken` |
+| `wave` | One wave over a sea or lake, from `at` to `end`, where it stops on land. `height` is metres above the water at the shore; it is lower and faster over deep water by itself. `"lead": "trough"` draws the sea back first; `ashore` (`scene`, `atWord`) sets the word on which it reaches the shore, and `shallows` the earlier word on which it gets to shallow water, where it slows and rises. Only in a described place | `water`, `at`, `end`, `height`, `lead`, `ashore`, `shallows` |
+| `shake` | An earthquake, strong at first and dying away; `amount` 0 to 1 | `amount` |
 
 - **People** (`"kind": "person"`) are 3D workers. `size` needs their height (the middle number); `wear` may set `clothes`, `band`, `trousers`, `skin`, `hair`, `hat` and `boots`. They start `standing`, walk with `cross`, and are never dropped in, hurt or washed away. Stand them 0.85–1.1 m from a spot to dig and 0.5–0.9 m from one to hammer, 0.45–1.35 m high. Validation warns above the style bible's `worker.walk_m_per_s_max`.
 - **Carrying:** a thing with `standing` and `from` lies at `from` until a `cross` with `carry` takes it to its `at`. Both must be 0.4–0.7 m straight ahead of where the walk starts and ends. Long things go across the way they walk (up to 2.4 m); picking up and setting down take 0.85 s each.
@@ -918,6 +921,33 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 }
 ```
 
+- **A described place** (`"kind": "land"`) is any outdoor land and water, put together from parts. x runs from left to right, z toward the viewer, y up from 0. `npm run -s world-places` lists what it can be made of once it is offered in `/make-video`; a script can use it at any time.
+
+```json
+{
+  "place": {
+    "kind": "land", "size": [120, 90], "base": -12,
+    "forms": [
+      { "id": "beach", "kind": "slope", "at": [10, 0], "size": [40, 10], "height": 14 },
+      { "id": "hill", "kind": "hill", "at": [48, -20], "size": [30, 30], "height": 9 }
+    ],
+    "layers": [{ "material": "sand", "thick": 2 }, { "material": "rock", "thick": 10 }],
+    "water": [{ "id": "sea", "kind": "sea", "level": 0, "rough": 0.3 }],
+    "surfaces": [{ "material": "sand" }, { "material": "grass", "above": 1.5 }],
+    "around": [{ "kind": "palms", "at": [36, -20], "size": [10, 40], "density": 0.4 }]
+  }
+}
+```
+
+| Part | What it is | Names |
+|---|---|---|
+| `forms` | Shapes added to `base`, and to each other where they overlap. `slope` and `cliff` rise along x and stay up beyond; `turn` turns a form (degrees). `channel` and `basin` go down, `hill` and `ridge` up | `plain`, `shelf`, `slope`, `cliff`, `channel`, `basin`, `hill`, `ridge` |
+| `layers` | What a slice shows, from the top down; the last goes on for ever | `topsoil`, `sand`, `clay`, `gravel`, `rock`, `basalt` |
+| `water` | Bodies of water at a `level`; `area` limits one, `flow` moves a river, `rough` is 0 to 1. Leave it out for dry land | `sea`, `river`, `lake` |
+| `surfaces` | What lies on top. The first covers everything; later ones cover a patch (`at`, `size`, `turn`) or a height (`above`, `below`) | `grass`, `dry-grass`, `sand`, `snow`, `rock`, `mud`, `asphalt`, `concrete` |
+| `around` | Things in the distance and along the sides, never in water or in the way | `trees`, `palms`, `pines`, `rocks`, `houses`, `buildings`, `mountains` |
+
+  In such a place a stop may look at a form, a body of water, `wave` or `site`, and `across` sets the metres shown from side to side. Validation says how high the ground is where a thing hangs or is buried, and which way and how far to move a person whom water would reach.
 - **`stops`** say where the camera is on a word. `look`: a thing's id, `river`, `bed` or `site`. `view`: `act` (close), `result` (higher and wider), `slice` (straight on, below ground), `reveal` (high and wide), `detail` (closest). Optional: `side` (`left` or `right`), `at` (a spot instead), `cut: true` (at most `world.max_cuts` in the style bible, 5; validation warns when nothing happens within a second of it). Events that no stop covers get their own; `npm run validate` prints them as `world camera:` lines.
 - **Rules**: 9:16, captions only, `"ending": "payoff"`, no outro, and no `scene3d`, `geoMap`, `transition` or `continuesShot` on the scenes. Validation fails when a thing is used before it has fully arrived or after it is gone or broken, when something it carries is left in the air, when two stops are closer than the shortest camera move, or when the camera would pass through something. It warns about a scene in which nothing changes, long still stretches, and events that had no time for a camera stop.
 - **Thumbnail:** `metadata.heroSceneId` picks the scene whose break or arrival it shows, close up and caught as it happens; without one it shows the finished place from afar.

@@ -144,6 +144,15 @@ const RECIPES: Record<Sound, Recipe> = {
   slice: { gain: 5, make: ({ seed, seconds }) => [
     { x: noise(seed, `${swell(0, seconds)}`), fx: "lowpass=f=420,lowpass=f=900,volume=2.2" },
     { x: grit(seed + 3, `2600*${swell(0, seconds)}`, "1"), fx: "bandpass=f=1100:t=q:w=0.5,volume=1.7" }] },
+  rumble: { gain: 0, make: ({ seed, seconds }) => [
+    { x: noise(seed, `min(1,t*5)*min(1,(${seconds}-t)*0.6)*(0.65+0.35*sin(t*13+3*sin(t*4.7)))`), fx: "highpass=f=38,lowpass=f=120,lowpass=f=240,volume=6" },
+    { x: `min(1,t*6)*min(1,(${seconds}-t)*0.6)*(0.5*sin(2*PI*47*t+2.5*sin(t*9))+0.35*sin(2*PI*71*t+3*sin(t*6.1)))*(0.7+0.3*sin(t*21))` },
+    { x: grit(seed + 3, "1400", `min(1,t*4)*exp(-t*0.5)`), fx: "bandpass=f=780:t=q:w=0.5,volume=2.4" }] },
+  "wave-crash": { gain: 0, make: ({ seed, r, seconds }) => [
+    { x: noise(seed, `${env(0.25, 1.1, 0.25)}*(0.8+0.2*sin(t*9+2*sin(t*5)))`), fx: "highpass=f=60,lowpass=f=460,volume=2.6" },
+    { x: noise(seed + 1, `${env(0.3, 0.95, 0.35)}*(0.75+0.25*sin(t*17+2*sin(t*11)))`), fx: "highpass=f=700,lowpass=f=6000,volume=0.9" },
+    { x: `0.7*sin(2*PI*(88*t-9*t*t))*${env(0.25, 3, 0.05)}` },
+    { x: bubbles(70, r, k => 0.5 + (seconds - 0.8) * k, 260, 1300, 0.25) }] },
   concrete: { gain: -4, make: ({ seed, r, seconds }) => [
     { x: noise(seed, `min(1,t*6)*(0.6+0.4*sin(t*27+4*sin(t*7.7)))`), fx: "bandpass=f=620:t=q:w=0.6,volume=1.2" },
     { x: Array.from({ length: 22 }, (_, i) => { const at = 0.03 + (seconds - 0.3) * r(i), f = 120 + 210 * r(i + 30); return `0.6*sin(2*PI*${n3(f)}*(t-${n3(at)})*(1-1.4*(t-${n3(at)})))*${env(at, 17, 0.012)}`; }).join("+") },
@@ -168,6 +177,15 @@ const LOOP_RECIPES: Record<Loop, Recipe> = {
     { x: noise(seed, "0.5"), fx: "highpass=f=1800,lowpass=f=8500,volume=0.45" },
     { x: grit(seed + 1, "420"), fx: "bandpass=f=3100:t=q:w=1.2,volume=5" },
     { x: grit(seed + 2, "120"), fx: "bandpass=f=1150:t=q:w=2,volume=7" }] },
+  // Two swells roll in during each round, so its end meets its start.
+  sea: { gain: 0, make: ({ seed, r, seconds }) => [
+    { x: noise(seed, "0.45+0.55*pow(0.5-0.5*cos(2*PI*t/4),2)"), fx: "highpass=f=110,lowpass=f=700,volume=1.2" },
+    { x: noise(seed + 1, "0.15+0.85*pow(0.5-0.5*cos(2*PI*(t/4-0.12)),3)"), fx: "highpass=f=1100,lowpass=f=5200,volume=0.5" },
+    { x: bubbles(7 * seconds, r, k => (seconds - 0.1) * k, 420, 1500, 0.1) }] },
+  surge: { gain: 0, make: ({ seed, r, seconds }) => [
+    { x: noise(seed, "0.8+0.2*sin(t*2.3+2*sin(t*0.9))"), fx: "highpass=f=45,lowpass=f=300,volume=2.6" },
+    { x: noise(seed + 1, "0.7+0.3*sin(t*5.1+2*sin(t*2.3))"), fx: "highpass=f=600,lowpass=f=4800,volume=0.8" },
+    { x: bubbles(12 * seconds, r, k => (seconds - 0.1) * k, 200, 900, 0.3) }] },
   // The firing beats a whole number of times in each second, so the end meets the start.
   engine: { gain: -4.5, make: ({ seed }) => [
     { x: "(exp(-mod(t*40,1)*5)-0.2)*(0.8+0.2*sin(2*PI*10*t))", fx: `${peaks([120, 3, 9], [240, 3, 8], [430, 4, 6])},lowpass=f=1500` },

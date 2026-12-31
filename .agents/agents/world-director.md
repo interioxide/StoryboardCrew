@@ -22,13 +22,13 @@ You are the **director of a video filmed in one place**. Nothing is ever swapped
 - `videos/<channel>/<slug>/research.md` → `## World facts`: sizes, order of work, materials and what is simplified. In fiction read `story.md`.
 - `docs/SCRIPT_SYNTAX.md` → **Living worlds**: every kind of thing, action and field. Read it before writing; nothing outside it exists.
 - `channels/<id>/style_bible.yaml` → `world:`: usual times, `max_cuts`, `max_still_s`, `worker.walk_m_per_s_max`. `channels/<id>/channel.json`: `voice.id`.
-- `tests/fixtures/living-world/script.json`: the approved bridge. Copy how it is built and timed, never its story.
+- `tests/fixtures/living-world/script.json`: the approved bridge, a `river` place. `tests/fixtures/world-tsunami/script.json`: a coast, a described place (`land`). Read the one nearer to your story. Copy how it is built and timed, never its story.
 
 ## Work in this order
 
 **1. List what must be seen.** For each sentence write one line for yourself: what changes in the place, and on which word. If a sentence changes nothing, find what in the place it is about and let that move (water rises, a truck arrives, the ground opens). An `arrow` or `gauge` is the last resort.
 
-**2. Lay out the place in metres.** x runs across the river (along a bridge, if there is one) with 0 in the middle, y is up from the bank, z points at the viewer.
+**2. Choose the place, then lay it out in metres.** `river` for a story at one river with two banks; `land` for everything else outdoors. In a `river`, x runs across the river (along a bridge, if there is one) with 0 in the middle, y is up from the bank, z points at the viewer.
 - The river bed is at `-depth`, rock at `-(depth + soil)`. The flat land begins at `±width/2`; from there the bank slopes down into the river over `min(0.3 × width, 0.9 × depth)` metres.
 - Usual water stands `0.25 × depth` below the flat land, and `level` counts from there: at `level` = `0.25 × depth` the land itself goes under, everywhere at once.
 - `at` is the middle of a thing's **underside**. Something standing on the bed has y `-depth`; something founded on rock has y `-(depth + soil)`, and the things on top start where it ends (`y + height`).
@@ -38,6 +38,17 @@ You are the **director of a video filmed in one place**. Nothing is ever swapped
 - Keep the slice in mind: it cuts at z = 0, so what must be seen below ground sits on z = 0.
 - Use the sizes in World facts, rounded to what reads well. Never invent one that matters to the story.
 - Vehicles and people that arrive later wait outside the picture: `standing: true` at x −25 or beyond, on the road (z near 0).
+
+**2b. A described place (`land`).** Its parts are in `docs/SCRIPT_SYNTAX.md`. x runs from left to right, z toward the viewer, y up from any 0 you choose; put the sea or the main ground at 0.
+- Draw the side view first: the ground's height at 5 or 6 points along x at z = 0. That line is what the slice shows, and it carries the story. `base` is the height where no form reaches, usually the lowest ground. A `slope` or `cliff` adds its height once and **stays up to its right**, so add them from left to right and check that their sum is the height you want.
+- Shorten distances, never the order: deep stays deeper than shallow, and the hill stays higher than the water comes. 100 to 160 m from side to side is plenty. A house is about 5.5 × 4.6 × 5 m, a boat 5 × 2.6 × 2 m.
+- Put the action between z −25 and 0; the slice cuts in front of it. Name `surfaces` from the ground up: the first covers everything, then `above`/`below` a height, then patches such as a road.
+- `around` fills the distance: at least two kinds, one of them far away (`mountains`) unless it is flat or open sea. Leave it out where the story happens.
+- Things stand on the ground at their spot. If you are not sure of its height, write a guess and run validate; it tells you the right one.
+- **A wave** starts in deep water (`at`) and ends on land (`end`), 12 to 30 s for the whole trip. Give `shallows` the word on which it slows and rises, and `ashore` the word on which it reaches land. With `"lead": "trough"` the sea draws back before `shallows`. Things it hits need their own `collapse` and `wash-away`, 1 to 2 s after `ashore`.
+- **A quake** is `shake` with a `lift` inside it, `broken` when the ground splits.
+- **Flooding land** without a wave is `water` with a higher `level`; name the body when there are several. Every body lies level, so water that runs from a high lake to a low valley is told by its causes and results: `scour` cuts the gap, the lake's `level` drops while the valley body's `level` rises, both over the same seconds. Give the valley a body that starts just below its ground.
+- **Stops:** give `across` for anything larger than a house. Look at the `wave` while it matters. Two stops in a row on opposite sides turn the camera right round: leave at least 3 s between them, or stay on one side.
 
 **3. Time the events.** Count words from 0 in the spoken text; tags such as `[danger]` are not words.
 - An event starts **on the word that names it**, or one word earlier for something slow. It must be over before the next thing depends on it.

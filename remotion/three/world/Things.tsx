@@ -2,10 +2,11 @@
 import React from "react";
 import * as THREE from "three";
 import { FINISHED } from "../../lib/world/look";
-import { heap, topAt } from "../../lib/world/state";
+import { heap, houseParts, topAt, WHOLE } from "../../lib/world/state";
 import { STANDING } from "../../lib/world/limbs";
 import type { P3, Piece, ThingState, WorldStyle } from "../../lib/world/types";
 import { Surface, useFinish, type Stuff } from "./finish";
+import { RealBoat, RealHousePiece } from "./real/Homes";
 import { RealBroken, RealStanding } from "./real/Solid";
 import { Bench, Cart, Crane, Truck } from "./real/Vehicles";
 import { Worker, type Wear } from "./Worker";
@@ -53,7 +54,8 @@ const REAL = { cart: Cart, truck: Truck, bench: Bench, crane: Crane };
 const Whole: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, clip }) => {
   const finish = useFinish();
   const how = FINISHED[t.kind];
-  if (finish && how !== "worker" && how !== "solid") {
+  if (finish && how === "boat") return <RealBoat size={t.size} finish={finish.colours} clip={clip} />;
+  if (finish && how !== "worker" && how !== "solid" && how !== "house" && how !== "boat") {
     const Real = REAL[how];
     return <Real size={t.size} travelled={t.travelled} finish={finish.colours} colours={colours} clip={clip} />;
   }
@@ -77,6 +79,13 @@ const Whole: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, clip }
       </>;
     }
     case "person": return <Worker height={h} posed={t.posed ?? { pose: STANDING, pointing: 0 }} tools={colours} wear={{ ...worker, ...t.wear }} clip={clip} />;
+    case "boat": return <>
+      {/* A flat bottom, a wider top, and a bow that narrows. */}
+      <Box at={[-l * 0.08, h * 0.22, 0]} size={[l * 0.72, h * 0.44, w * 0.7]} colour={colours.vehicle} clip={clip} />
+      <Box at={[-l * 0.08, h * 0.5, 0]} size={[l * 0.8, h * 0.16, w]} colour={colours.load} clip={clip} />
+      <Box at={[l * 0.36, h * 0.42, 0]} size={[l * 0.26, h * 0.3, w * 0.5]} colour={colours.vehicle} clip={clip} />
+      <Box at={[-l * 0.22, h * 0.78, 0]} size={[l * 0.26, h * 0.42, w * 0.55]} colour={colours.thing} clip={clip} />
+    </>;
     case "bench": return <>
       <Box at={[0, h * 0.8, 0]} size={[l, h * 0.4, w]} colour={colours.wood} stuff="timber" clip={clip} />
       {[-0.35, 0.35].map(x => <Box key={x} at={[l * x, h * 0.3, 0]} size={[l * 0.08, h * 0.6, w * 0.8]} colour={colours.dark} clip={clip} />)}
@@ -89,7 +98,6 @@ const Whole: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, clip }
   }
 };
 
-const WHOLE = new Set(["cart", "truck", "person", "bench", "crane"]);
 const colourOf = (t: ThingState, c: WorldStyle["colours"]) =>
   t.kind === "log" || t.kind === "beam" ? c.wood : t.kind === "girder" || t.kind === "wall-box" ? c.steel : t.kind === "stones" ? c.rock : c.thing;
 
@@ -99,12 +107,22 @@ const Stone: React.FC<{ at: P3; r: number; turn: P3; colour: string; clip: THREE
     <mesh position={at} rotation={turn} castShadow receiveShadow><dodecahedronGeometry args={[r]} /><Surface colour={colour} stuff="stone" clip={[]} /></mesh>
   );
 
+/** Walls and roof of a house; the first piece is the front, with a door and windows. */
+const HousePiece: React.FC<{ piece: Piece; index: number } & Omit<Paint, "worker">> = ({ piece, index, colours, clip }) => (
+  <group position={piece.at} rotation={piece.turn}>
+    <Box at={[0, 0, 0]} size={piece.size} colour={index < 4 ? colours.load : colours.vehicle} clip={clip} />
+    {index === 0 && [[0, -0.12, 0.2, 0.74], [-0.31, 0.08, 0.17, 0.34], [0.31, 0.08, 0.17, 0.34]].map(([x, y, w, h], i) =>
+      <Box key={i} at={[piece.size[0] * x!, piece.size[1] * y!, 0.03]} size={[piece.size[0] * w!, piece.size[1] * h!, piece.size[2]]} colour={colours.dark} clip={clip} />)}
+  </group>
+);
+
 const Standing: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, clip }) => {
   const finish = useFinish();
   const [l, h, w] = t.size;
   const colour = colourOf(t, colours);
   const [x, y, z] = t.at;
-  if (WHOLE.has(t.kind)) return <group position={t.at} rotation={[0, t.facing, 0]}><Whole t={t} colours={colours} worker={worker} clip={clip} /></group>;
+  if (t.kind === "house") return <>{houseParts(t).slice(0, Math.ceil(6 * t.built)).map((p, i) => finish ? <RealHousePiece key={i} piece={p} index={i} id={t.id} height={h} finish={finish.colours} clip={clip} /> : <HousePiece key={i} piece={p} index={i} colours={colours} clip={clip} />)}</>;
+  if (WHOLE.has(t.kind)) return <group position={t.at} rotation={[-(t.tilt?.[1] ?? 0), t.facing, t.tilt?.[0] ?? 0, "YXZ"]}><Whole t={t} colours={colours} worker={worker} clip={clip} /></group>;
   if (finish) return <RealStanding t={t} colour={t.kind} finish={finish.colours} clip={clip} />;
   if (t.kind === "stones") {
     const stones = heap(t);
@@ -138,6 +156,8 @@ const Standing: React.FC<{ t: ThingState } & Paint> = ({ t, colours, worker, cli
 
 const Broken: React.FC<{ t: ThingState; piece: Piece; index: number } & Paint> = ({ t, piece, index, colours, worker, clip }) => {
   const finish = useFinish();
+  if (t.kind === "house" && finish) return <RealHousePiece piece={piece} index={index} id={t.id} height={t.size[1]} finish={finish.colours} clip={clip} />;
+  if (t.kind === "house") return <HousePiece piece={piece} index={index} colours={colours} clip={clip} />;
   if (WHOLE.has(t.kind)) return (
     <group position={piece.at} rotation={piece.turn}><group position={[0, -t.size[1] / 2, 0]} rotation={[0, t.facing, 0]}><Whole t={t} colours={colours} worker={worker} clip={clip} /></group></group>
   );

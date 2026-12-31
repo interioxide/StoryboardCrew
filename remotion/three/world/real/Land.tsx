@@ -2,7 +2,7 @@
 import React from "react";
 import * as THREE from "three";
 import { frontEdge, groundAt, rockTop, wildGround } from "../../../lib/world/terrain";
-import type { Pit, Place, WorldState, WorldStyle } from "../../../lib/world/types";
+import type { Pit, RiverPlace as Place, WorldState, WorldStyle } from "../../../lib/world/types";
 import { NOISE, SAFE, STEADY } from "../../realistic/glsl";
 import { BACK, FRONT, SIDE, sheet, spread, useGeometry } from "../Ground";
 

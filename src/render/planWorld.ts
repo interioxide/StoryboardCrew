@@ -18,9 +18,9 @@ export function planWorld(world: WorldSpec, scenes: readonly WorldScene[], style
   const last = scenes.at(-1)!;
   const durationFrames = last.startFrame + last.durationFrames;
   const frameOf = frameFinder(scenes, fps);
-  const events = world.events.map(({ atWord, seconds, over, ...e }): PlannedEvent => {
+  const events = world.events.map(({ atWord, seconds, over, ashore, shallows, ...e }): PlannedEvent => {
     const from = frameOf(e.scene, atWord);
-    return { ...e, ...(over ? { over: [over].flat() } : {}), from, to: from + Math.max(1, Math.round((seconds ?? style.seconds[e.do]) * fps)) };
+    return { ...e, ...(over ? { over: [over].flat() } : {}), ...(ashore ? { ashore: frameOf(ashore.scene, ashore.atWord) } : {}), ...(shallows ? { shallows: frameOf(shallows.scene, shallows.atWord) } : {}), from, to: from + Math.max(1, Math.round((seconds ?? style.seconds[e.do]) * fps)) };
   });
   const written = world.stops.map(({ atWord, side, ...s }, i): PlannedStop =>
     ({ ...s, frame: frameOf(s.scene, atWord), side: side ? (side === "left" ? -1 : 1) : i % 2 ? -1 : 1 }));

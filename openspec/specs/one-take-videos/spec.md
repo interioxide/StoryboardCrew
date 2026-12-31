@@ -80,10 +80,14 @@ A world video's thumbnail SHALL show the moment chosen in its upload data, or th
 - **THEN** the thumbnail shows the collapse close up
 
 ### Requirement: A ready place is offered
-Once the river is ready, `/make-video` SHALL offer the one-take styles for stories that fit it.
+`/make-video` SHALL offer the one-take styles for stories that fit a place that is ready: the river, or any outdoor land and water that can be described.
 
 #### Scenario: Bridge topic
 - **WHEN** the owner gives a topic about a river bridge for a vertical video
+- **THEN** the camera question is asked with all three options
+
+#### Scenario: Topic on a coast
+- **WHEN** the owner gives a topic about a tsunami for a vertical video
 - **THEN** the camera question is asked with all three options
 
 #### Scenario: Resumed one-take

@@ -3,8 +3,9 @@ import React from "react";
 import * as THREE from "three";
 import { hash2i } from "../../../lib/noise";
 import { pick } from "../../../lib/world/state";
-import { groundAt, riverMiddle } from "../../../lib/world/terrain";
-import type { P3, Pit, Place, WorldStyle } from "../../../lib/world/types";
+import { surfaceAtSpot } from "../../../lib/world/land";
+import { groundAt, riverMiddle, wildGround } from "../../../lib/world/terrain";
+import type { P3, Pit, Place as AnyPlace, RiverPlace as Place, WorldStyle } from "../../../lib/world/types";
 import { bushSpots, treeSpots } from "../Ground";
 import { Surface } from "../finish";
 import { boulder } from "./shapes";
@@ -39,7 +40,7 @@ function spray(): THREE.DataTexture {
 }
 
 /** Leafy cards over a few rounded masses, lit as if the masses were solid. One unit tall. */
-function crown(seed: number, masses: readonly (readonly [number, number, number, number])[], cards: number, card: number): THREE.BufferGeometry {
+export function crown(seed: number, masses: readonly (readonly [number, number, number, number])[], cards: number, card: number): THREE.BufferGeometry {
   const pos: number[] = [], normal: number[] = [], uv: number[] = [], colour: number[] = [], index: number[] = [];
   const [q, v, n, mid] = [new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const total = masses.reduce((s, m) => s + m[3] ** 2, 0);
@@ -71,14 +72,14 @@ function crown(seed: number, masses: readonly (readonly [number, number, number,
   g.setIndex(index);
   return g;
 }
-const CROWNS = [
+export const CROWNS = [
   [[0, 0.68, 0, 0.24], [0.17, 0.58, 0.06, 0.18], [-0.17, 0.6, -0.04, 0.18], [0.02, 0.56, 0.18, 0.17], [-0.02, 0.57, -0.18, 0.17], [0.05, 0.84, 0, 0.14]],
   [[0, 0.62, 0, 0.21], [0.12, 0.74, 0.08, 0.16], [-0.13, 0.72, 0.02, 0.17], [0, 0.86, -0.03, 0.13], [0.05, 0.48, -0.1, 0.16], [-0.08, 0.48, 0.1, 0.15]],
   [[0, 0.72, 0, 0.18], [0.24, 0.7, 0, 0.17], [-0.22, 0.74, 0.08, 0.18], [0.04, 0.72, 0.23, 0.16], [0, 0.7, -0.24, 0.17], [0.1, 0.8, 0.08, 0.15]],
 ] as const;
 const SHRUB = [[0, 0.35, 0, 0.42], [0.4, 0.26, 0.1, 0.32], [-0.36, 0.28, -0.12, 0.34], [0.05, 0.25, 0.38, 0.3]] as const;
 
-function useLeaves(colour: string, sway: React.RefObject<{ value: number }>): THREE.MeshStandardMaterial {
+export function useLeaves(colour: string, sway: React.RefObject<{ value: number }>): THREE.MeshStandardMaterial {
   return React.useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ map: spray(), color: colour, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78, envMapIntensity: 0.55 });
     m.onBeforeCompile = p => {
@@ -93,9 +94,9 @@ function useLeaves(colour: string, sway: React.RefObject<{ value: number }>): TH
   }, [colour, sway]);
 }
 
-type Spot = { x: number; y: number; z: number; tall: number; wide: number; turn: number; tone: number };
+export type Spot = { x: number; y: number; z: number; tall: number; wide: number; turn: number; tone: number };
 /** Copies of one shape, set out once. */
-const Copies: React.FC<{ geometry: THREE.BufferGeometry; spots: readonly Spot[]; shadow?: boolean; material?: THREE.Material; tint?: boolean; children?: React.ReactNode }> = ({ geometry, spots, shadow = true, material, tint = false, children }) => {
+export const Copies: React.FC<{ geometry: THREE.BufferGeometry; spots: readonly Spot[]; shadow?: boolean; material?: THREE.Material; tint?: boolean; children?: React.ReactNode }> = ({ geometry, spots, shadow = true, material, tint = false, children }) => {
   const ref = React.useCallback((mesh: THREE.InstancedMesh | null) => {
     if (!mesh) return;
     const [m, q, up, c] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), new THREE.Color()];
@@ -109,7 +110,7 @@ const Copies: React.FC<{ geometry: THREE.BufferGeometry; spots: readonly Spot[];
   return spots.length === 0 ? null : <instancedMesh key={spots.length} ref={ref} args={[geometry, material, spots.length]} frustumCulled={false} castShadow={shadow} receiveShadow>{children}</instancedMesh>;
 };
 
-const trunk = (): THREE.BufferGeometry => { const g = new THREE.CylinderGeometry(0.018, 0.035, 0.66, 9, 4); g.translate(0, 0.31, 0); return g; };
+export const trunk = (): THREE.BufferGeometry => { const g = new THREE.CylinderGeometry(0.018, 0.035, 0.66, 9, 4); g.translate(0, 0.31, 0); return g; };
 
 export const Woods: React.FC<{ place: Place; finish: WorldStyle["finish"]; t: number; edge: number }> = ({ place, finish, t, edge }) => {
   const sway = React.useRef({ value: 0 });
@@ -145,15 +146,18 @@ const tuft = (): THREE.BufferGeometry => {
 };
 
 /** Grass near the eye, tile by tile. A tile is the same whenever it is seen, and its blades shrink to nothing before it is left out. */
-export const Grass: React.FC<{ place: Place; pits: readonly Pit[]; finish: WorldStyle["finish"]; eye: P3; edge: number; t: number }> = ({ place, pits, finish, eye, edge, t }) => {
+export const Grass: React.FC<{ place: AnyPlace; pits: readonly Pit[]; finish: WorldStyle["finish"]; eye: P3; edge: number; t: number }> = ({ place, pits, finish, eye, edge, t }) => {
   const own = React.useRef({ uT: { value: 0 }, uEdge: { value: 0 }, uPits: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) } });
   own.current.uT.value = t;
   own.current.uEdge.value = edge;
-  const bare = pits.flatMap(p => [new THREE.Vector3(p.x, p.z, p.amount > 0.02 ? p.radius : 0), ...(p.pile ? [new THREE.Vector3(p.pile.x, p.pile.z, p.amount > 0.02 ? p.radius * 0.95 : 0)] : [])]).slice(-8);
+  const rises = pits.filter(p => p.rise), raised = JSON.stringify(rises);
+  const bare = pits.filter(p => !p.rise).flatMap(p => [new THREE.Vector3(p.x, p.z, p.amount > 0.02 ? p.radius : 0), ...(p.pile ? [new THREE.Vector3(p.pile.x, p.pile.z, p.amount > 0.02 ? p.radius * 0.95 : 0)] : [])]).slice(-8);
   own.current.uPits.value.forEach((v, i) => { if (bare[i]) v.copy(bare[i]!); else v.set(0, 0, 0); });
   const geometry = React.useMemo(tuft, []);
+  // One colour of blades for a place: that of whichever grass it has.
+  const dry = place.kind === "land" && !place.surfaces.some(p => p.material === "grass");
   const material = React.useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ color: finish.grass, roughness: 0.82, side: THREE.DoubleSide, envMapIntensity: 0.45 });
+    const m = new THREE.MeshStandardMaterial({ color: dry ? finish.dry_grass : finish.grass, roughness: 0.82, side: THREE.DoubleSide, envMapIntensity: 0.45 });
     m.onBeforeCompile = p => {
       Object.assign(p.uniforms, own.current);
       p.vertexShader = p.vertexShader.replace("#include <common>", "#include <common>\nuniform float uT, uEdge; uniform vec3 uPits[8]; varying float vHigh;")
@@ -165,10 +169,10 @@ export const Grass: React.FC<{ place: Place; pits: readonly Pit[]; finish: World
     };
     m.customProgramCacheKey = () => "world-grass";
     return m;
-  }, [finish.grass]);
+  }, [finish.grass, finish.dry_grass, dry]);
   const tiles = React.useRef(new Map<string, THREE.InstancedMesh | null>());
   const grow = (i: number, j: number): THREE.InstancedMesh | null => {
-    const key = `${i},${j}`;
+    const key = `${i},${j}${rises.length ? raised : ""}`;
     if (tiles.current.has(key)) return tiles.current.get(key)!;
     const [m, q, up, c] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), new THREE.Color()];
     const mesh = new THREE.InstancedMesh(geometry, material, TUFTS);
@@ -176,9 +180,14 @@ export const Grass: React.FC<{ place: Place; pits: readonly Pit[]; finish: World
     for (let k = 0; k < TUFTS; k++) {
       const seed = hash2i(i, j, 5) * 1e6 + k;
       const [x, z] = [(i + at(seed, 21)) * TILE, (j + at(seed, 22)) * TILE];
-      const y = groundAt(place, [], x, z), off = Math.abs(x - riverMiddle(z));
-      const track = Math.abs(z - 0.2) < 2.1 + 0.8 * at(seed, 23) && off < 50;
-      if (y < -0.35 - 0.3 * at(seed, 24) || (track && at(seed, 25) > 0.07)) continue;
+      const y = groundAt(place, rises, x, z);
+      if (place.kind === "land") {
+        const on = surfaceAtSpot(place, x, wildGround(place, x, z), z);
+        if (on.grass + 0.8 * on["dry-grass"] < 0.35 + 0.5 * at(seed, 23) || place.water.some(b => y < b.level + 0.4)) continue;
+      } else {
+        const track = Math.abs(z - 0.2) < 2.1 + 0.8 * at(seed, 23) && Math.abs(x - riverMiddle(z)) < 50;
+        if (y < -0.35 - 0.3 * at(seed, 24) || (track && at(seed, 25) > 0.07)) continue;
+      }
       // Taller in patches.
       const tall = (0.07 + 0.11 * at(seed, 26)) * (0.75 + 0.9 * hash2i(Math.floor(x * 0.8), Math.floor(z * 0.8), 7));
       m.compose(new THREE.Vector3(x, y - 0.01, z), q.setFromAxisAngle(up, at(seed, 27) * 6.28), new THREE.Vector3(tall * 0.9, tall, tall * 0.9));

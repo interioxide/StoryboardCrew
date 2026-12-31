@@ -5,7 +5,9 @@
  */
 import { HIT_AT, isArrival } from "./actions.ts";
 import { isPerson, poseOf, startJob, walk } from "./people.ts";
+import type { LandPlace } from "./land.ts";
 import { groundAt, PILE, smooth, usualWater } from "./terrain.ts";
+import { bodyOf, surfaceAt, waveNow } from "./waves.ts";
 import type { P3, Piece, Pit, PlannedEvent, ThingPlan, ThingState, WorldPlan, WorldState } from "./types.ts";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -21,7 +23,8 @@ export const pick = (id: string, n: number): number => {
 
 const FALL = 5;
 const DOWNSTREAM = 70;
-const WHOLE = new Set(["cart", "truck", "person", "bench", "crane"]);
+/** Kinds that stay in one piece when they fall. */
+export const WHOLE: ReadonlySet<string> = new Set(["cart", "truck", "person", "bench", "crane", "boat"]);
 
 /** Top of a thing at x, sagging with it. */
 export function topAt(t: ThingState, x: number): number {
@@ -57,8 +60,18 @@ export function heap({ id, size: [l, h, w], at }: Pick<ThingState, "id" | "size"
   });
 }
 
+/** Walls and the two halves of the roof, which a house is drawn from and comes apart into. The front looks along z. */
+export function houseParts({ size: [l, h, w], at: [x, y, z] }: Pick<ThingState, "size" | "at">): Piece[] {
+  const wall = h * 0.62, thick = 0.2, up = h - wall, slope = Math.atan2(up, w / 2), long = Math.hypot(up, w / 2) * 1.16;
+  const roof = (s: 1 | -1): Piece => ({ at: [x, y + wall + up * 0.46, z + (s * w) / 4 * 1.08], size: [l * 1.1, 0.16, long], turn: [s * slope, 0, 0] });
+  const side = (s: 1 | -1): Piece => ({ at: [x + s * (l / 2 - thick / 2), y + wall / 2, z], size: [thick, wall, w], turn: [0, 0, 0] });
+  const face = (s: 1 | -1): Piece => ({ at: [x, y + wall / 2, z + s * (w / 2 - thick / 2)], size: [l - 2 * thick, wall, thick], turn: [0, 0, 0] });
+  return [face(1), face(-1), side(1), side(-1), roof(1), roof(-1)];
+}
+
 function breakUp(t: ThingState): Piece[] {
   if (t.kind === "stones") return heap(t).map(s => ({ at: s.at, size: [s.r * 2, s.r * 2, s.r * 2], turn: s.turn }));
+  if (t.kind === "house") return houseParts(t);
   if (WHOLE.has(t.kind)) return [{ at: [t.at[0], t.at[1] + t.size[1] / 2, t.at[2]], size: t.size, turn: [0, 0, 0] }];
   const upright = t.size[1] > t.size[0];
   const n = t.kind === "log" ? 2 : upright ? 4 : 5;
@@ -88,6 +101,17 @@ function fallen(plan: WorldPlan, s: WorldState, t: ThingState, piece: Piece, i: 
     const at: P3 = [t.at[0] + (piece.at[0] - t.at[0]) * out, 0, t.at[2] + (piece.at[2] - t.at[2]) * out + 1.2 * b];
     at[1] = groundAt(plan.place, s.pits, at[0], at[2]) + piece.size[1] * (0.35 + 0.5 * c);
     return { at, size: piece.size, turn: [piece.turn[0] + 2 * a, piece.turn[1], piece.turn[2] + 2 * b] };
+  }
+  if (t.kind === "house") {
+    // Walls fall outward and the roof comes down on them.
+    const [ox, oz] = [piece.at[0] - t.at[0], piece.at[2] - t.at[2]], wall = i < 4, alongX = Math.abs(ox) > Math.abs(oz);
+    const lean = wall ? 1.35 + 0.15 * a : 0;
+    const end: Piece = {
+      size: piece.size, at: [piece.at[0] + (wall && alongX ? Math.sign(ox) * t.size[1] * 0.3 : (b - 0.5) * 0.8), 0, piece.at[2] + (wall && !alongX ? Math.sign(oz) * t.size[1] * 0.3 : (c - 0.5) * 0.8)],
+      turn: wall ? [alongX ? 0 : Math.sign(oz) * lean, (b - 0.5) * 0.3, alongX ? -Math.sign(ox) * lean : 0] : [piece.turn[0] * 0.35 + (a - 0.5) * 0.3, (b - 0.5) * 0.5, (c - 0.5) * 0.3],
+    };
+    end.at[1] = groundAt(plan.place, s.pits, end.at[0], end.at[2]) + reach(end) + (wall ? 0 : 0.35);
+    return end;
   }
   const side = n > 1 ? (i + 0.5) / n - 0.5 : 0;
   const turn: P3 = long
@@ -134,6 +158,38 @@ function thrown(plan: WorldPlan, s: WorldState, spot: P3, radius: number): Pick<
   return { pile: { x: spot[0] + (dz / l) * away, z: spot[2] - (dx / l) * away } };
 }
 
+/** Metres that things go with a wave or a current in a described place. */
+const SWEPT = 26;
+/** Metres short of a wave's own end where the things it carries are left behind. */
+const SHORT = 5;
+/** The turn that lays a flat piece down: whichever of its sides is thinnest ends up pointing up. */
+const laid = ([l, h, w]: P3): P3 => (h <= l && h <= w ? [0, 0, 0] : w <= l ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2]);
+/** Takes a thing away with the water: the way of the wave that is passing, or of the current. */
+function carried(plan: WorldPlan, place: LandPlace, s: WorldState, t: ThingState, e: PlannedEvent, p: number): void {
+  const wave = plan.events.filter(o => o.do === "wave" && o.from <= e.to).at(-1);
+  const way = wave ? waveNow(place, wave, 0).way : place.water.find(w => w.flow)?.flow?.toward ?? [0, 1];
+  const l = Math.hypot(way[0], way[1]) || 1;
+  t.pieces = (t.pieces ?? breakUp(t)).map((piece, i) => {
+    const [a, b] = [pick(t.id, i + 7), pick(t.id, i + 31)];
+    const free = SWEPT * p * (0.35 + 0.65 * p) * (0.75 + 0.5 * a);
+    // Nothing goes further than the water that carries it.
+    const room = wave?.end ? Math.max(0.5, ((wave.end[0] - piece.at[0]) * way[0] + (wave.end[2] - piece.at[2]) * way[1]) / l - SHORT - 5 * b) : Infinity;
+    const gone = room === Infinity ? free : room * (1 - Math.exp(-free / room));
+    const x = piece.at[0] + (way[0] / l) * gone - (way[1] / l) * (b - 0.5) * 5 * p, z = piece.at[2] + (way[1] / l) * gone + (way[0] / l) * (b - 0.5) * 5 * p;
+    const flat = laid(piece.size), down = gentle(Math.min(1, p * 2.5)), rock = 0.25 * Math.sin(Math.PI * p);
+    // Once a piece lies on its face, its own z is what points up, so that is what it spins about.
+    const spin = (b - 0.5) * 1.6 * p;
+    const turn: P3 = [mix(piece.turn[0], flat[0], down) + (a - 0.5) * rock, piece.turn[1] * (1 - down) + (flat[0] ? 0 : spin), mix(piece.turn[2], flat[2], down) + (flat[0] ? spin : (b - 0.5) * rock)];
+    const half = reach({ ...piece, turn });
+    // Afloat it sits half in the water; where the water has gone, it lies on the ground.
+    const low = Math.max(surfaceAt(plan, s, x, z), groundAt(plan.place, s.pits, x, z) + half);
+    return { size: piece.size, at: [x, mix(piece.at[1], low, Math.min(1, p * 4)), z], turn };
+  });
+  delete t.rides;
+  // A current takes it under little by little; a wave drains away and leaves it lying there.
+  if (!wave) t.scale *= 1 - smooth(0.8, 1, p);
+}
+
 function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame: number): void {
   const t = e.thing === undefined ? undefined : s.things.find(x => x.id === e.thing);
   const k = gentle(p);
@@ -151,9 +207,27 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
       break;
     }
     case "fill":
-      for (const pit of s.pits) if (Math.hypot(pit.x - spot[0], pit.z - spot[2]) < pit.radius) pit.amount *= 1 - k;
+      for (const pit of s.pits) if (!pit.rise && Math.hypot(pit.x - spot[0], pit.z - spot[2]) < pit.radius) pit.amount *= 1 - k;
       break;
+    case "lift":
+      s.pits.push({ x: spot[0], z: spot[2], radius: e.radius ?? 8, depth: 0, amount: k, rise: { height: e.height ?? 1, ...(e.broken === undefined ? {} : { broken: e.broken }) } });
+      break;
+    case "wave": {
+      if (plan.place.kind !== "land") break;
+      const now = waveNow(plan.place, e, p);
+      s.soaked.push({ from: now.from, way: now.way, to: now.crest, high: s.waters.find(w => w.id === now.water)!.y + now.height });
+      if (p < 1) s.waves.push(now);
+      break;
+    }
+    // Quick to start, and dying away.
+    case "shake": s.shake = Math.max(s.shake, (e.amount ?? 1) * smooth(0, 0.12, p) * (1 - smooth(0.55, 1, p))); break;
     case "water":
+      if (plan.place.kind === "land") {
+        const body = bodyOf(plan.place, e), now = s.waters.find(w => w.id === body.id)!;
+        if (e.level !== undefined) now.y = mix(now.y, body.level + e.level, k);
+        if (e.speed !== undefined) now.speed = mix(now.speed, e.speed, k);
+        break;
+      }
       s.water = {
         y: e.level === undefined ? s.water.y : mix(s.water.y, usualWater(plan.place) + e.level, k),
         speed: e.speed === undefined ? s.water.speed : mix(s.water.speed, e.speed, k),
@@ -178,6 +252,7 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
     }
     case "wash-away": {
       refill(s, t!.id, k);
+      if (plan.place.kind === "land") { carried(plan, plan.place, s, t!, e, p); break; }
       const from = t!.pieces ?? breakUp(t!);
       t!.pieces = from.map((piece, i) => {
         const [a, b] = [pick(t!.id, i + 7), pick(t!.id, i + 31)];
@@ -223,6 +298,21 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
   }
 }
 
+/** Share of a boat's height that lies under water. */
+const DRAUGHT = 0.28, /** The most it leans before it would go over, in radians. */ STEEPEST = 0.4;
+/** Lays a boat on the water under it, leaning with the surface, or on the ground when the water has gone. */
+function float(plan: WorldPlan, s: WorldState, t: ThingState): void {
+  const [l, h, w] = t.size, [c, n] = [Math.cos(t.facing), Math.sin(t.facing)];
+  const under = (u: number, v: number) => {
+    const [x, z] = [t.at[0] + u * c + v * n, t.at[2] - u * n + v * c];
+    return Math.max(surfaceAt(plan, s, x, z) - h * DRAUGHT, groundAt(plan.place, s.pits, x, z));
+  };
+  const [bow, stern, left, right] = [under(l * 0.4, 0), under(-l * 0.4, 0), under(0, -w * 0.4), under(0, w * 0.4)];
+  t.at = [t.at[0], (bow + stern + left + right) / 4, t.at[2]];
+  const lean = (a: number) => Math.max(-STEEPEST, Math.min(STEEPEST, a));
+  t.tilt = [lean(Math.atan2(bow - stern, l * 0.8)), lean(Math.atan2(left - right, w * 0.8))];
+}
+
 /** Splinters as wood gives way, and dust or spray where something has just landed or come down. */
 function puffs(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number): void {
   const wood = s.things.find(x => x.id === e.thing && (x.kind === "log" || x.kind === "beam"));
@@ -233,14 +323,16 @@ function puffs(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number): void
   }
   if (p < HIT_AT || p >= 1 || (e.do !== "drop" && e.do !== "collapse")) return;
   const t = s.things.find(x => x.id === e.thing)!;
-  const wet = s.water.y > groundAt(plan.place, s.pits, t.at[0], t.at[2]) && (e.do === "collapse" || t.at[1] < s.water.y);
-  s.puffs.push({ kind: wet ? "splash" : "dust", at: [t.at[0], wet ? s.water.y : Math.max(t.at[1], groundAt(plan.place, s.pits, t.at[0], t.at[2])), t.at[2]], size: Math.min(6, Math.max(...t.size) / 2), p: (p - HIT_AT) / (1 - HIT_AT) });
+  const level = surfaceAt(plan, s, t.at[0], t.at[2]);
+  const wet = level > groundAt(plan.place, s.pits, t.at[0], t.at[2]) && (e.do === "collapse" || t.at[1] < level);
+  s.puffs.push({ kind: wet ? "splash" : "dust", at: [t.at[0], wet ? level : Math.max(t.at[1], groundAt(plan.place, s.pits, t.at[0], t.at[2])), t.at[2]], size: Math.min(6, Math.max(...t.size) / 2), p: (p - HIT_AT) / (1 - HIT_AT) });
 }
 
 /** The world on one frame of the video. */
 export function worldAt(plan: WorldPlan, frame: number): WorldState {
   const s: WorldState = {
-    things: plan.things.map(start), pits: [], water: { y: usualWater(plan.place), speed: 1 },
+    things: plan.things.map(start), pits: [], water: { y: plan.place.kind === "river" ? usualWater(plan.place) : -Infinity, speed: 1 },
+    waters: plan.place.kind === "land" ? plan.place.water.map(w => ({ id: w.id, y: w.level, speed: 1 })) : [], waves: [], soaked: [], shake: 0,
     pumped: {}, left: {}, slice: 0, hour: 10, rain: 0, marks: [], puffs: [],
   };
   const begun = plan.events.map((e, i) => ({ e, i })).filter(({ e }) => frame >= e.from).sort((a, b) => a.e.from - b.e.from || a.i - b.i);
@@ -253,6 +345,7 @@ export function worldAt(plan: WorldPlan, frame: number): WorldState {
   }
   for (const t of s.things)
     if (t.rides) t.at = [t.at[0], footing(plan, s, t.rides, t.at[0], t.at[2], false, isPerson(t)), t.at[2]];
+  for (const t of s.things) if (t.kind === "boat" && !t.pieces && !t.hanging) float(plan, s, t);
   for (const t of s.things) if (isPerson(t) && !t.pieces) t.posed = poseOf(t, (x, z) => tread(plan, s, t.rides ?? [], x, z));
   for (const t of s.things) if (t.scale <= 0 && t.travelled > 0) s.left[t.id] = t.at;
   s.things = s.things.filter(t => t.scale > 0);
