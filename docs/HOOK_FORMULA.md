@@ -323,8 +323,8 @@ For videos filmed in one lasting place (`Camera: one-take` or `one-take-cuts`). 
 | Opening | Example |
 |---|---|
 | "If you…" / "Kapag…" | "Kapag naglatag ka ng troso sa ilog, may tulay ka na." |
-| A question about the act | "What happens if you build a bridge pier on sand?" |
-| The act itself | "They built the pier straight on the river bed." |
+| A question about the act | "Saan magandang maglagay ng upuan? Siyempre, sa tabi ng ilog." |
+| The act itself | "They dug a well right beside the river." |
 
 - Frame 0 shows the act, close up.
 - The hook sounds easy; `b1` proves it isn't ("But…" / "Pero…").

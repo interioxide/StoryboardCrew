@@ -1,10 +1,10 @@
-# Spec Delta
+# one-take-videos Specification
 
 ## Purpose
 
 `/make-video` can write, check and finish a video set in one lasting world, from the owner's topic to the final file.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A one-take script is a chain of causes
 For a video whose camera choice is a one-take style, the script SHALL open on a simple act and continue as a chain in which each problem comes from the last fix or from a real condition. Each turn SHALL be marked in the script without being spoken.
@@ -66,7 +66,7 @@ In a video with a world, captions SHALL show key words in yellow, danger in red 
 - **THEN** its captions look as they did before
 
 ### Requirement: Reviews see what the camera shows
-The review sheet of a world video SHALL show every camera stop and every failure, labelled with scene, word and what is framed.
+The review sheet of a world video SHALL show every camera stop, every failure as it starts and at its worst, and every person at work, labelled with scene, word and what is framed.
 
 #### Scenario: Thing out of view
 - **WHEN** the thing being named is hidden or outside the picture at its stop

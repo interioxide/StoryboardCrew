@@ -8,12 +8,19 @@ const atWorst = (e: PlannedEvent): number => Math.round(e.from + (e.to - e.from)
 
 export type ReviewShot = { frame: number; scene: string; /** What the camera frames, or what fails. */ shows: string };
 
-/** Every camera stop once the camera has arrived, and every failure at its worst. Shots closer than a quarter second are drawn once. */
+/** How far through a failure it is broken, but not yet sunk, settled or gone. */
+const BREAKING_AT = 0.35;
+
+/** Every camera stop once the camera has arrived, every failure as it starts and at its worst, and people at work. Shots closer than a quarter second are drawn once. */
 export function reviewShots(plan: WorldPlan): ReviewShot[] {
   const end = plan.durationFrames - 1;
   const shots: ReviewShot[] = [
     ...plan.stops.map(s => ({ frame: s.frame, scene: s.scene, shows: `${s.view} of ${s.look}${s.cut ? " (cut)" : ""}` })),
-    ...plan.events.filter(failing).map(e => ({ frame: atWorst(e), scene: e.scene, shows: `${e.do} ${e.thing}` })),
+    ...plan.events.filter(failing).flatMap(e => [
+      { frame: Math.round(e.from + (e.to - e.from) * BREAKING_AT), scene: e.scene, shows: `${e.do} ${e.thing} (starting)` },
+      { frame: atWorst(e), scene: e.scene, shows: `${e.do} ${e.thing}` },
+    ]),
+    ...plan.events.filter(e => e.do === "work").map(e => ({ frame: Math.round((e.from + e.to) / 2), scene: e.scene, shows: `${e.thing} at work` })),
   ].map(s => ({ ...s, frame: Math.min(end, Math.max(0, s.frame)) })).sort((a, b) => a.frame - b.frame);
   const out: ReviewShot[] = [];
   for (const s of shots) {
@@ -23,9 +30,6 @@ export function reviewShots(plan: WorldPlan): ReviewShot[] {
   }
   return out;
 }
-
-/** How far through a failure the thumbnail catches it: broken, but not yet sunk or settled. */
-const BREAKING_AT = 0.35;
 
 /**
  * What a thumbnail draws: the big moment of the chosen scene with a camera of its own, close on what breaks or arrives.

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { ScriptJsonSchema, VFX_3D_KINDS } from "../../src/script/scriptJson.js";
 import { describe, expect, it } from "vitest";
 import { MATERIAL_PRESETS, type SurfaceMaterialKind } from "../../remotion/lib/materials.js";
 import { LIGHTING, moodFor } from "../../remotion/lib/lighting.js";
@@ -23,5 +25,14 @@ describe("the realistic look", () => {
     const trees = treesFor("broad", 40, z => z < -50);
     expect(trees).toEqual(treesFor("broad", 40, z => z < -50));
     expect(trees.every(p => p.z >= -50 && (Math.abs(p.x) > 4 || p.z < -20))).toBe(true);
+  });
+});
+
+describe("the effects reel (tests/fixtures/realistic-effects)", () => {
+  const reel = ScriptJsonSchema.parse(JSON.parse(readFileSync("tests/fixtures/realistic-effects/script.json", "utf8")));
+  it("shows every effect once in the realistic look, except paper, notes and money, which stay drawn", () => {
+    expect(reel.look).toBe("realistic");
+    const shown = reel.scenes.flatMap(s => (s.scene3d?.vfx ?? []).map(v => v.kind));
+    expect([...shown].sort()).toEqual(VFX_3D_KINDS.filter(k => !["confetti", "musical-notes", "money-burst"].includes(k)).sort());
   });
 });

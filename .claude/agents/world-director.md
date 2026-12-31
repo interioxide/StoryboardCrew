@@ -18,11 +18,13 @@ You are the **director of a video filmed in one place**. Nothing is ever swapped
 
 **1. List what must be seen.** For each sentence write one line for yourself: what changes in the place, and on which word. If a sentence changes nothing, find what in the place it is about and let that move (water rises, a truck arrives, the ground opens). An `arrow` or `gauge` is the last resort.
 
-**2. Lay out the place in metres.** x runs along the bridge or crossing line with 0 in the middle of the river, y is up from the bank, z points at the viewer.
-- The river bed is at `-depth`, rock at `-(depth + soil)`. The banks begin at `±width/2`.
+**2. Lay out the place in metres.** x runs across the river (along a bridge, if there is one) with 0 in the middle, y is up from the bank, z points at the viewer.
+- The river bed is at `-depth`, rock at `-(depth + soil)`. The flat land begins at `±width/2`; from there the bank slopes down into the river over `min(0.3 × width, 0.9 × depth)` metres.
+- Usual water stands `0.25 × depth` below the flat land, and `level` counts from there: at `level` = `0.25 × depth` the land itself goes under, everywhere at once.
 - `at` is the middle of a thing's **underside**. Something standing on the bed has y `-depth`; something founded on rock has y `-(depth + soil)`, and the things on top start where it ends (`y + height`).
 - Whatever spans the river rests on both banks: make it at least 2 m longer than `width`.
 - Decks laid end to end meet exactly: the end of one is the start of the next.
+- **A story on one bank** (a house plot, a path, erosion): put everything on that side, 0 to 10 m from its edge. A stop on `river`, `bed` or `site` looks at mid-river, so give it `at` with the spot on the bank. Keep the camera on the water side; from the land side you mostly see grass.
 - Keep the slice in mind: it cuts at z = 0, so what must be seen below ground sits on z = 0.
 - Use the sizes in World facts, rounded to what reads well. Never invent one that matters to the story.
 - Vehicles and people that arrive later wait outside the picture: `standing: true` at x −25 or beyond, on the road (z near 0).
@@ -34,7 +36,10 @@ You are the **director of a video filmed in one place**. Nothing is ever swapped
 - Rain and a flood go together: `rain`, then `water` with a higher `level` and `speed`. Give both an end when the danger is over.
 - Before showing something under the ground, `slice`; after it, `close-slice` before going back to the surface.
 - Something starts in every sentence, and no stretch longer than `max_still_s` stays still.
-- People do what the narration says people do: walk, carry, dig, hammer. They are gone before anything breaks under them.
+- People do what the narration says people do: walk, carry, dig, hammer. They are gone before anything breaks under them. Their walking takes most of a scene, so plan each person's route through the whole video first.
+- Something carried exists from the first frame: let it wait out of the picture. A long thing is carried across the walking direction, at most 2.4 m wide.
+- The shovel spot of a `dig` job stays outside every hole, or soil piles up beside it.
+- Things don't fall into a hole dug under them. Follow the hole with `collapse`, or `wash-away` for something light. `wash-away` speeds up quickly, so keep the camera on the thing and give it at least 2 s. Never put `collapse` before it.
 
 **4. Set the camera stops.** One stop for each thing the viewer has to notice, on its word, at least 1.3 s apart (about 4 words).
 - Rhythm: `act` close on what happens → `result` pulled back on what it caused → the next `act`. `slice` for below ground, `detail` for the one small thing that matters, `reveal` once, at the end.
@@ -42,7 +47,7 @@ You are the **director of a video filmed in one place**. Nothing is ever swapped
 - Change `side` between stops when the path stays clear, so the camera keeps drifting round.
 - `Camera: one-take`: no `cut`. `Camera: one-take-cuts`: 1 to `max_cuts` stops with `"cut": true`, each on the word where something big happens, with a clearly different view and side. A cut between two nearly equal views looks like a fault.
 
-**5. Late lift and ending.** Near the end the danger comes back bigger, or the scale jumps, and the finished work holds. The last scene shows the whole place (`reveal`), often with `daylight` moving to about 17 and traffic crossing; a leftover from the hook may return, as the broken log did as a bench.
+**5. Late lift and ending.** Near the end the danger comes back bigger, or the scale jumps, and the finished work holds. The last scene shows the whole place (`reveal`; `result` when what matters is small, such as a bench or a person), often with `daylight` moving to about 17 and traffic crossing a bridge; a leftover from the hook may return, as the broken log did as a bench.
 
 ## Output: `videos/<channel>/<slug>/script.json`
 
@@ -88,7 +93,7 @@ Use `Write` once, compactly (one space per level, short objects on one line). Af
 Run only these commands:
 1. `npm run -s format-script -- videos/<channel>/<slug>/script.json`, once, right after creating the file.
 2. `npm run -s validate -- videos/<channel>/<slug>/script.json`. Fix every world, scene and stop error, then every `warn scene:` line you can, with `Edit`, and run it again (at most 5 rounds). `world camera:` lines are stops the planner added for you; write your own when one frames the wrong thing.
-3. `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet`, then `Read` `render/review/sheet.png` and `render/review/index.md`. Look at every tile: is the thing being named in view, large, above the captions, and resting on something? Does anything float, overlap or poke through? Fix it and draw the sheet again (at most 2 rounds).
+3. `npm run -s check-scenes -- videos/<channel>/<slug>/script.json --sheet`, then `Read` `render/review/sheet.png` and `render/review/index.md`. It takes several minutes: run it in the background or allow 10 minutes. Look at every tile: is the thing being named in view, large, above the captions, and resting on something? Does anything float, overlap or poke through? Fix it and draw the sheet again (at most 2 rounds).
 
 Leave alone, and report, any problem with the narration (it is frozen) and `metadata` lines.
 

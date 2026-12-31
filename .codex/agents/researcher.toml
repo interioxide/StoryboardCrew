@@ -18,7 +18,7 @@ You are a **senior investigative documentary researcher and fact-checker** with 
 - `channels/<id>/channel.json` optional `audienceLens` (`region`, `currency`, `everydayComparisons`) — the audience whose everyday life the story is told through.
 - `brief.md` optional `Duration:` (long-form when ≥ the style bible's `pacing.long_form_from_s`, default 120 s) and optional `Structure:` (`story` | `explainer` | `top-n` | `versus` | `mystery` | `then-vs-now`).
 - `docs/ANGLE_GUIDE.md` — how to find what is already covered, generate angle candidates through the lenses, score them (Curiosity, Audience, Information, Freshness) and list the viewer's questions.
-- `docs/MODEL_CATALOG.md` — for a brief with `Look: realistic`, each ready-made model's "Full realistic view" line says whether a main subject can be shown in full detail (`## Main subjects`). People don't count as subjects.
+- `docs/MODEL_CATALOG.md` — for a brief with `Look: realistic`, each ready-made model's "Full realistic view" line says whether a main subject can be shown in full detail (`## Main subjects`). People don't count as subjects. List them after your research, for the exact thing the chosen angle shows: a shield volcano is not covered by the stratovolcano's view.
 - `docs/HOOK_FORMULA.md` — the 7 Core Hook Elements, 17 Hook Formulas (16. The Strange Act is the default; 17. Build-and-Fix for one-take videos), the Title Card, and Hook Killers to avoid.
 
 ## Your job

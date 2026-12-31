@@ -15,7 +15,9 @@ import { NOISE, NOISE_3D, SAFE, STEADY, WOOD } from "./glsl.ts";
 const GLSL: Record<SurfacePattern, string> = {
   wood: `Wood w = woodAt(end > 0.5 ? vec2(s.x * 0.2, length(s + 0.013)) : s, uSeed); float far = near(0.006);
     float board = f3(P * 1.3 + uSeed * 40.0);
-    tint = vec3(mix(1.0, mix(0.74, 1.22, w.grain) * mix(0.84, 1.1, w.fine) * w.dark, far)) * mix(0.8, 1.16, board); tint *= mix(vec3(0.93, 0.98, 1.06), vec3(1.04, 1.0, 0.96), w.grain * far + 0.5 * (1.0 - far)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.9), 0.3 + 0.25 * uWear);
+    // Too far for the fine grain: broader streaks along the board take over, so wood never turns into plain brown.
+    vec2 q = vec2(s.x, s.y + 0.03 * (vn(s * vec2(1.7, 5.0) + uSeed * 9.0) - 0.5)); float streak = vn(q * vec2(1.1, 34.0) + uSeed * 9.0) * 0.6 + vn(q * vec2(2.4, 85.0) + uSeed * 5.0) * 0.4, broad = (1.0 - far) * near(0.045) * (1.0 - end);
+    tint = vec3(mix(1.0, mix(0.74, 1.22, w.grain) * mix(0.84, 1.1, w.fine) * w.dark, far)) * mix(0.8, 1.16, board); tint *= mix(vec3(0.93, 0.98, 1.06), vec3(1.04, 1.0, 0.96), w.grain * far + 0.5 * (1.0 - far)); tint *= mix(1.0, mix(0.7, 1.24, smoothstep(0.2, 0.8, streak)), broad); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.9), 0.3 + 0.25 * uWear);
     bump = (0.0009 * w.grain + 0.0004 * w.fine) * far; rough = 0.16 - 0.1 * w.grain;`,
   bark: `float ridge = abs(f3(P * vec3(16.0, 3.0, 16.0)) - 0.5) * 2.0, small = f3(P * vec3(60.0, 18.0, 60.0)); tint = vec3(mix(0.42, 1.25, smoothstep(0.02, 0.4, ridge)) * (0.75 + 0.5 * small)); bump = 0.018 * smoothstep(0.0, 0.45, ridge) * near(0.03) + 0.003 * small * near(0.012); rough = 0.1;`,
   metal: `float smear = f3(P * vec3(5.0, 2.2, 5.0)), spot = f3(P * 23.0), line = smoothstep(0.86, 0.95, vn(s * vec2(6.0, 420.0) + uSeed * 9.0)) * smoothstep(0.5, 0.75, vn(s * vec2(3.0, 30.0))) * near(0.004);

@@ -35,10 +35,10 @@ Write the test first in every task that names one, see it fail, then make it pas
 - [x] 5.1 Switch the river on; verify `world-places` lists it and `new-video --camera one-take` works
 - [x] 5.2 Run `/make-video` for a researched bridge video in Tagalog; note every place an agent got stuck and fix its instructions, not the video by hand
 - [x] 5.3 **Owner gate:** the script, at the usual approval step
-- [ ] 5.4 Render it; verify `npm run qa` passes and compare it with the approved bridge and a reference reel for cuts, pace and still stretches
-- [ ] 5.5 **Owner gate:** the finished video; if it is rejected, switch the river off again
-- [ ] 5.6 Write the script and world, without rendering, for a flood story, to check the instructions do not only fit bridges; verify `validate` passes with no hand edits
+- [x] 5.4 Render it; verify `npm run qa` passes and compare it with the approved bridge and a reference reel for cuts, pace and still stretches
+- [x] 5.5 **Owner gate:** the finished video; if it is rejected, switch the river off again
+- [x] 5.6 Write the script and world, without rendering, for a flood story, to check the instructions do not only fit bridges; verify `validate` passes with no hand edits
 
 ## 6. Integration
 
-- [ ] 6.1 Verify `npm run typecheck`, `npm test`, `npm run sync-agents` (no changes left) and `npm run -s openspec -- validate living-world-make-video --strict` pass
+- [x] 6.1 Verify `npm run typecheck`, `npm test`, `npm run sync-agents` (no changes left) and `npm run -s openspec -- validate living-world-make-video --strict` pass

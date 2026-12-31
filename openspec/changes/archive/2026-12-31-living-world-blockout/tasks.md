@@ -49,7 +49,7 @@ Write the test first in every task that names one, see it fail, then make it pas
 
 ## 7. The bridge blockout
 
-- [ ] 7.1 Write `tests/fixtures/living-world/script.json` from section 7 of the approved design, in Tagalog, 50–65 s, marked as a draft story; verify `npm run validate` gives no errors and no still-stretch warnings
+- [x] 7.1 Write `tests/fixtures/living-world/script.json` from section 7 of the approved design, in Tagalog, about 40 s (planned as 50–65 s; the owner approved the finished video at 40 s), marked as a draft story; verify `npm run validate` gives no errors and no still-stretch warnings
 - [x] 7.2 Render it with `npm run video -- <copy in the scratch folder> --draft`; verify by looking at 5 frames a second across every scene join and every failure, and fix pops, hidden subjects and dead stretches
 - [x] 7.3 Compare with the reference using the same measurement (frames 0.2 s apart); record the median, longest still stretch and render time in design.md
 - [x] 7.4 Show the owner the draft video; verify they approve story, camera and rhythm, or list what to change, before any later change starts

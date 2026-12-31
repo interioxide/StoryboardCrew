@@ -9,6 +9,7 @@ const plan = {
     { do: "bend", scene: "s2", from: 100, to: 130, thing: "log" },
     { do: "collapse", scene: "s2", from: 200, to: 230, thing: "log" },
     { do: "rain", scene: "s3", from: 300, to: 330 },
+    { do: "work", scene: "s3", from: 400, to: 460, thing: "man" },
   ],
   stops: [
     { scene: "s1", frame: 10, look: "log", view: "act", side: 1 },
@@ -18,12 +19,15 @@ const plan = {
   ],
 } as unknown as WorldPlan;
 
-test("the review sees every stop and every failure, once", () => {
+test("the review sees every stop, every failure as it starts and at its worst, and people at work, once", () => {
   expect(reviewShots(plan)).toEqual([
     { frame: 10, scene: "s1", shows: "act of log" },
+    { frame: 111, scene: "s2", shows: "bend log (starting)" },
     { frame: 121, scene: "s2", shows: "bend log" },
+    { frame: 211, scene: "s2", shows: "collapse log (starting)" },
     { frame: 219, scene: "s2", shows: "detail of log (cut), collapse log" },
     { frame: 310, scene: "s3", shows: "act of river" },
+    { frame: 430, scene: "s3", shows: "man at work" },
     { frame: 899, scene: "s4", shows: "reveal of site" },
   ]);
 });

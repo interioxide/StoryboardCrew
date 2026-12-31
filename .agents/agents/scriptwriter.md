@@ -120,19 +120,20 @@ The whole video happens in **one place that keeps changing**. This applies to ev
 
 - **Before the outline** run `npm run -s world-places`. It lists the places, things and actions that can be shown. Write only what these can show. If the story can't be told without something missing, stop and report what is missing and in which step.
 - **Hook → formula 17 in `docs/HOOK_FORMULA.md`:** a simple act anyone can picture, and what you'd expect from it. Read the last three scripts of the channel and open in another way than they do ("If you…" / "Kapag…", a question, or the act itself).
-- **The chain:** 3 to 5 links. *But* brings the problem, *so* brings the fix, and each problem comes from the last fix or from something real, such as a flood or a heavier load. With no builder in the story (a flood, a place's history) a link is what changed → what that caused.
+- **The chain:** 3 to 5 links. *But* brings the problem, *so* brings the fix, and each problem comes from the last fix or from something real, such as a flood or a heavier load. With no builder in the story (a flood, a place's history) a link is what changed → what that caused; mark it `problem`, then `result`.
 - **Every sentence changes something the viewer can see** in the place: it arrives, breaks, rises, is dug, holds. Cut any sentence that only explains; let the picture explain it.
 - **The name comes after the need:** first the thing solves the problem, then, if it helps, say what it is called.
 - **Late lift, then the ending:** near the end the danger returns bigger or the scale jumps. End on the finished place or a callback to the hook's object. No `## Outro`.
-- **Length:** very short sentences, 2.8–3.2 words a second, within the channel's word limit (about 40 s).
+- **Length:** very short sentences, within the channel's word limit. `measure-hook` still counts the pauses the render cuts out: about 50 s measured becomes about 40 s of video, at 2.8–3.2 words a second. Don't cut words only to reach 40 s in the measurement.
 - **Mark the turns.** Put an unspoken `Turn:` line in each beat that has one: `problem`, `fix` or `result`, or several in order (`Turn: fix, problem`). No more than 12 s may pass without one.
 - **Mark the words to colour**, sparingly: at most one word or short group per beat, and never on every beat. `*word*` is a key word (yellow), `[danger]*word*` something breaking or threatening (red), `[water]*word*` water or cold (blue). Mark each word of a group; put no space after the tag; keep punctuation inside the stars (`[danger]*nabali.*`). Leave the hook unmarked unless one word truly carries it.
+- **Fiction:** `story.md` has no question list. Write the outline's questions yourself from the plot.
 - Fix every `warn one-take:` line.
 
 ```markdown
 ### b1
 Turn: problem
-Pero dumaan ang mabigat na kariton. Lumundo ang troso, at [danger]*nabali.*
+Pero bumaha. Kinain ng agos ang lupa sa ilalim, at [danger]*tinangay* pati ang upuan.
 Sources: <url>
 ```
 

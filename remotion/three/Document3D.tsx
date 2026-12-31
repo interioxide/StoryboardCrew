@@ -8,6 +8,7 @@ import {
 } from "../lib/docReveal";
 import { docFontsAvailable, docTextures, loadDocFonts, type DocLook, type DocTextures } from "../lib/docTexture";
 import { docLook, sheetShape } from "../lib/docLook";
+import { useRenderStyle } from "./RenderStyleContext";
 
 export { docLook, sheetShape };
 
@@ -20,15 +21,30 @@ const PHONE_BODY = "#1E2128";
 /** A lit screen dimmed just under the bloom threshold, so it reads crisp instead of glowing. */
 const SCREEN_TINT = "#E9E9E9";
 
+/** True when things are drawn with ink lines round them; the realistic look has none. */
+const useInk = (): boolean => useRenderStyle().look !== "realistic";
+
+/** Layers of the soft shadow behind a sheet in the realistic look: how far each reaches past the sheet, and how dark it is. */
+const SHADOW: [number, number][] = [[0.2, 0.16], [0.8, 0.1], [1.6, 0.07], [2.6, 0.05]];
+
+/** What sets a sheet off from the scene behind it: an ink line, or a soft shadow falling below it in the realistic look. */
+const SheetEdge: React.FC<{ kind: DocRevealSpec["kind"]; w: number; h: number; pad: number; z: number; rounded?: number }> = ({ kind, w, h, pad, z, rounded }) => {
+  const ink = useInk();
+  if (ink) return <SheetFill kind={kind} w={w + pad * 2} h={h + pad * 2} color={INK} z={z} renderOrder={9} {...(rounded !== undefined ? { rounded: rounded + pad } : {})} />;
+  return <>{SHADOW.map(([reach, dark], i) => <group key={i} position={[0, -pad * 0.7, 0]}>
+    <SheetFill kind={kind} w={w + pad * 2 * reach} h={h + pad * 2 * reach} color="#000000" opacity={dark} z={z - i * 0.0001} renderOrder={9} {...(rounded !== undefined ? { rounded: rounded + pad * reach } : {})} />
+  </group>)}</>;
+};
+
 /** Flat mesh of a sheet outline (rounded card/phone, torn receipt) or a plain rectangle. */
-const SheetFill: React.FC<{ kind: DocRevealSpec["kind"]; w: number; h: number; color: string; z: number; renderOrder: number; rounded?: number }> = ({ kind, w, h, color, z, renderOrder, rounded }) => {
+const SheetFill: React.FC<{ kind: DocRevealSpec["kind"]; w: number; h: number; color: string; z: number; renderOrder: number; rounded?: number; opacity?: number }> = ({ kind, w, h, color, z, renderOrder, rounded, opacity }) => {
   const geo = useMemo(() => {
     const shape = rounded !== undefined ? roundedRect(w, h, rounded) : sheetShape(kind, w, h);
     return shape ? new THREE.ShapeGeometry(shape, 8) : new THREE.PlaneGeometry(w, h);
   }, [kind, w, h, rounded]);
   return (
     <mesh geometry={geo} position={[0, 0, z]} renderOrder={renderOrder}>
-      <meshBasicMaterial color={color} toneMapped={false} side={THREE.DoubleSide} />
+      <meshBasicMaterial color={color} toneMapped={false} side={THREE.DoubleSide} {...(opacity !== undefined ? { transparent: true, opacity, depthWrite: false } : {})} />
     </mesh>
   );
 };
@@ -129,6 +145,7 @@ const BubbleStrip: React.FC<StripProps> = ({ tex, W, H, y, height, cx, progress,
 
 const Quill: React.FC<{ size: number; frame: number }> = ({ size, frame }) => {
   const L = size * 0.45;
+  const ink = useInk();
   const vane = useMemo(() => {
     const s = new THREE.Shape();
     s.moveTo(0, 0);
@@ -144,9 +161,9 @@ const Quill: React.FC<{ size: number; frame: number }> = ({ size, frame }) => {
         <cylinderGeometry args={[size * 0.006, size * 0.002, L, 8]} />
         <meshBasicMaterial color="#3A2A1A" toneMapped={false} />
       </mesh>
-      <mesh geometry={vane} position={[0, L * 0.22, 0]} scale={[1.18, 1.04, 1]} renderOrder={12}>
+      {ink && <mesh geometry={vane} position={[0, L * 0.22, 0]} scale={[1.18, 1.04, 1]} renderOrder={12}>
         <meshBasicMaterial color={INK} toneMapped={false} side={THREE.DoubleSide} />
-      </mesh>
+      </mesh>}
       <mesh geometry={vane} position={[0, L * 0.22, 0.001]} renderOrder={13}>
         <meshBasicMaterial color="#F5F0E6" toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
@@ -157,6 +174,7 @@ const Quill: React.FC<{ size: number; frame: number }> = ({ size, frame }) => {
 /** Modern writing tool: a ballpoint pen with a metal tip and clip, held at the same slant as the quill. */
 const Pen: React.FC<{ size: number; frame: number }> = ({ size, frame }) => {
   const L = size * 0.34;
+  const ink = useInk();
   const r = size * 0.011;
   const wob = Math.sin(frame * 1.9) * 0.06;
   return (
@@ -169,10 +187,10 @@ const Pen: React.FC<{ size: number; frame: number }> = ({ size, frame }) => {
         <cylinderGeometry args={[r, r, L * 0.88, 12]} />
         <meshBasicMaterial color="#1E3A8A" toneMapped={false} />
       </mesh>
-      <mesh position={[0, L * 0.5, 0.002]} renderOrder={12} scale={[1.35, 1.02, 1.35]}>
+      {ink && <mesh position={[0, L * 0.5, 0.002]} renderOrder={12} scale={[1.35, 1.02, 1.35]}>
         <cylinderGeometry args={[r, r, L * 1.02, 12]} />
         <meshBasicMaterial color={INK} side={THREE.BackSide} toneMapped={false} />
-      </mesh>
+      </mesh>}
       <mesh position={[0, L * 0.18, 0.002]} renderOrder={13}>
         <cylinderGeometry args={[r * 1.04, r * 1.04, L * 0.1, 12]} />
         <meshBasicMaterial color="#9CA3AF" toneMapped={false} />
@@ -202,6 +220,7 @@ export const Document3D: React.FC<Props> = ({ spec, placement, state, textures, 
   }, [placement]);
   const paperGeo = useCroppedPlane(W, Hv, 0, 1, 1 - u, 1);
   const pad = Math.max(W, H) * 0.012;
+  const ink = useInk();
   const lay = textures.layout;
   const r = W * 0.034;
   const bounce = 1 + state.bounce * 0.025;
@@ -218,22 +237,16 @@ export const Document3D: React.FC<Props> = ({ spec, placement, state, textures, 
         <group position={[0, H / 2 - Hv / 2, 0]}>
           {phone ? (
             <>
-              {/* Phone body around the screen, with an ink outline and a side button */}
-              <SheetFill kind="phone" w={W * (1 + PHONE_BEZEL.side * 2) + pad * 2} h={Hv + W * PHONE_BEZEL.end * 2 + pad * 2} rounded={W * 0.13 + pad} color={INK} z={-0.002} renderOrder={9} />
+              {/* Phone body around the screen, with an edge and a side button */}
+              <SheetEdge kind="phone" w={W * (1 + PHONE_BEZEL.side * 2)} h={Hv + W * PHONE_BEZEL.end * 2} rounded={W * 0.13} pad={pad} z={-0.002} />
               <SheetFill kind="phone" w={W * (1 + PHONE_BEZEL.side * 2)} h={Hv + W * PHONE_BEZEL.end * 2} rounded={W * 0.13} color={PHONE_BODY} z={-0.001} renderOrder={9} />
               <mesh position={[W * (0.5 + PHONE_BEZEL.side) + pad * 0.6, Hv * 0.22, -0.0025]} renderOrder={8}>
                 <planeGeometry args={[pad * 1.6, Hv * 0.14]} />
                 <meshBasicMaterial color={INK} toneMapped={false} side={THREE.DoubleSide} />
               </mesh>
             </>
-          ) : shaped ? (
-            <SheetFill kind={spec.kind} w={W + pad * 2} h={Hv + pad * 2} color={INK} z={-0.0015} renderOrder={9} />
           ) : (
-            /* Ink outline behind the sheet */
-            <mesh position={[0, 0, -0.0015]} renderOrder={9}>
-              <planeGeometry args={[W + pad * 2, Hv + pad * 2]} />
-              <meshBasicMaterial color={INK} toneMapped={false} side={THREE.DoubleSide} />
-            </mesh>
+            <SheetEdge kind={spec.kind} w={W} h={Hv} pad={pad} z={-0.0015} />
           )}
           <mesh geometry={paperGeo} renderOrder={10}>
             <meshBasicMaterial map={textures.base} toneMapped={false} color={phone ? SCREEN_TINT : tint} side={THREE.DoubleSide} {...(shaped ? { transparent: true, alphaTest: 0.5 } : {})} />
@@ -271,10 +284,10 @@ export const Document3D: React.FC<Props> = ({ spec, placement, state, textures, 
                   <cylinderGeometry args={[r, r, W * 1.04, 20]} />
                   <meshBasicMaterial color={ROLLER} toneMapped={false} />
                 </mesh>
-                <mesh rotation={[0, 0, Math.PI / 2]} renderOrder={10} scale={[1.12, 1.01, 1.12]}>
+                {ink && <mesh rotation={[0, 0, Math.PI / 2]} renderOrder={10} scale={[1.12, 1.01, 1.12]}>
                   <cylinderGeometry args={[r, r, W * 1.04, 20]} />
                   <meshBasicMaterial color={INK} side={THREE.BackSide} toneMapped={false} />
-                </mesh>
+                </mesh>}
                 {[-1, 1].map(sx => (
                   <mesh key={sx} position={[sx * (W * 0.52 + r * 0.5), 0, 0]} renderOrder={11}>
                     <sphereGeometry args={[r * 0.95, 14, 10]} />

@@ -1,6 +1,6 @@
 import { readMachineSheet } from "../script/engineeringChecks.js";
 import { readModelFile } from "../script/modelChecks.js";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadVideoChannel, resolveChannelId } from "../config/channels.js";
@@ -197,9 +197,11 @@ export async function main(argv: string[], deps: CheckScenesDeps): Promise<numbe
   if (sheet) {
     const reviewDir = outArg ? resolve(outArg) : resolve(dir, "render/review");
     const stillsDir = join(reviewDir, "stills");
-    mkdirSync(stillsDir, { recursive: true });
     const plan = script.world ? reviewPlan(script, dir) : undefined;
     const shots = plan?.world && !framesArg ? reviewShots(plan.world) : undefined;
+    // A world's stills are named after their frames, so those of an earlier version would stay beside the new ones.
+    mkdirSync(stillsDir, { recursive: true });
+    if (shots) for (const f of readdirSync(stillsDir)) if (/^\d{2,}_.+_\d+\.png$/.test(f)) rmSync(join(stillsDir, f));
     const stills = await (deps.renderStills ?? defaultRenderStills)(script, dir, stillsDir, fractions, shots);
     const wide = script.format === "landscape-16x9";
     const [tw, th] = wide ? [480, 270] : [270, 480];
