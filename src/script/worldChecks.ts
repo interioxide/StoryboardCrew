@@ -15,6 +15,8 @@ import { frameFinder, planWorld, type WorldScene } from "../render/planWorld.js"
 
 type Script = Pick<ScriptJson, "world" | "scenes" | "format" | "ending" | "overlays">;
 
+/** How close to the start of an event a cut has to be, in seconds. */
+const CUT_NEAR_S = 1;
 /** Kinds drawn sagging or cracked. */
 const BENDS: ReadonlySet<string> = new Set(["log", "beam", "deck", "girder"]);
 
@@ -195,6 +197,9 @@ export function worldWarnings(d: Script, bible: StyleBible): string[] {
   const plan = estimateWorld(d, bible);
   for (const e of fillStops(plan, plan.stops.filter(s => !s.reason)).missed)
     out.push(`scene ${e.scene}: ${e.do}${e.thing ? ` ${e.thing}` : ""} at ${(e.from / plan.fps).toFixed(1)} s has no camera stop, as another is too close; write a stop that shows both`);
+  // A cut is for a big moment, so something has to start near it.
+  for (const s of plan.stops) if (s.cut && !plan.events.some(e => Math.abs(e.from - s.frame) <= plan.fps * CUT_NEAR_S))
+    out.push(`scene ${s.scene}: the cut to "${s.look}" at ${(s.frame / plan.fps).toFixed(1)} s is more than ${CUT_NEAR_S} s from anything that happens; move it to a big moment`);
   for (const e of plan.events) {
     const t = e.do === "cross" && plan.things.find(x => x.id === e.thing)?.kind === "person" ? worldAt(plan, e.from).things.find(x => x.id === e.thing) : undefined;
     if (!t) continue;

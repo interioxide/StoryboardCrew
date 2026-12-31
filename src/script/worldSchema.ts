@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AT_A_SPOT, JOBS, JOBS_AT, ON_A_THING, THING_KINDS, WORLD_ACTIONS, WORLD_VIEWS } from "../../remotion/lib/world/actions.js";
+import { PLACE_KINDS } from "../../remotion/lib/world/places.js";
 
 const metres = z.number().finite();
 const spot = z.tuple([metres, metres, metres]);
@@ -78,7 +79,7 @@ const WorldStopSchema = z.object({
 /** One lasting world for the whole video (docs/SCRIPT_SYNTAX.md, Living worlds). */
 export const WorldSchema = z.object({
   place: z.object({
-    kind: z.literal("river"),
+    kind: z.enum(PLACE_KINDS),
     width: z.number().min(4).max(60),
     depth: z.number().min(0.5).max(15),
     /** Loose ground between the river bed and the rock. */

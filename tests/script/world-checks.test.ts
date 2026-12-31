@@ -58,7 +58,7 @@ test.each<[string, (j: any) => void, RegExp]>([
   ["arriving twice", j => { j.world.events.push({ scene: "s2", atWord: 2, do: "drop", thing: "log" }); }, /"log" is already there/],
   ["pumping something that is no box", j => { j.world.events.push({ scene: "s2", atWord: 2, do: "pump-out", thing: "log" }); }, /only a wall-box/],
   ["stop looking at nothing", j => { j.world.stops = [{ scene: "s1", atWord: 0, look: "moon", view: "act" }]; }, /cannot look at "moon"/],
-  ["too many cuts", j => { j.world.stops = [0, 1, 2].map(atWord => ({ scene: "s1", atWord, look: "log", view: "act", cut: true })); }, /3 stops are cuts; at most 2/],
+  ["too many cuts", j => { j.world.stops = [0, 1, 2, 3, 4, 5].map(atWord => ({ scene: "s1", atWord, look: "log", view: "act", cut: true })); }, /6 stops are cuts; at most 5/],
   ["scene3d too", j => { j.scenes[1].scene3d = { lighting: "day", camera: "dolly-in", props: [], setPieces: [], ground: { kind: "grass" } }; }, /scene s2: remove `scene3d`/],
   ["transition too", j => { j.scenes[1].transition = "dissolve"; }, /scene s2: remove `transition`/],
   ["outro scene", j => { j.scenes[1].role = "outro"; }, /has no outro scene/],
@@ -107,4 +107,13 @@ test("the documented people example is sound", () => {
   const docs = readFileSync("docs/SCRIPT_SYNTAX.md", "utf8").split("- **Carrying:**")[1]!;
   const { things, events } = JSON.parse(docs.match(/```json\n([\s\S]*?)```/)![1]!);
   expect(check(j => { j.world.things.push(...things); j.world.events.push(...events.map((e: any) => (e.scene === "s2" ? { ...e, atWord: 3 } : e))); j.scenes[0].narration = Array(14).fill("one").join(" "); })).toBe("");
+});
+
+test("a cut belongs near something that happens", () => {
+  const cut = (atWord: number) => (j: any) => {
+    j.scenes[1].narration = "five six seven eight nine ten eleven twelve thirteen";
+    j.world.stops = [{ scene: "s2", atWord, look: "site", view: "reveal", cut: true }];
+  };
+  expect(warn(cut(1))).not.toMatch(/the cut to/);
+  expect(warn(cut(8))).toMatch(/scene s2: the cut to "site" at \d+\.\d s is more than 1 s from anything that happens/);
 });

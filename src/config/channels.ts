@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type PronunciationMap, loadPronunciationMap } from "../tts/pronunciation.js";
+import { CAMERA_STYLES, type CameraStyle } from "../../remotion/lib/world/places.js";
 import { CHANNEL_ID_RE, LOOKS, type VideoFormat, type VideoLook } from "../script/scriptJson.js";
 import { type ChannelConfig, VOICE_ENGINES, type Voice, loadChannel } from "./channel.js";
 import { ConfigError } from "./errors.js";
@@ -99,6 +100,19 @@ export function readBriefLook(briefMd: string | undefined): VideoLook | undefine
 export function briefLook(videoDir: string): VideoLook | undefined {
   const p = join(videoDir, "brief.md");
   return existsSync(p) ? readBriefLook(readFileSync(p, "utf8")) : undefined;
+}
+
+/** The brief.md `Camera:` line, absent → undefined (a video made before the choice existed). */
+export function readBriefCamera(briefMd: string | undefined): CameraStyle | undefined {
+  const raw = briefMd?.match(/^[*_]*Camera\b[*_]*:?[*_]*[ \t]*(.*)$/im)?.[1]?.trim().toLowerCase();
+  if (!raw) return undefined;
+  if ((CAMERA_STYLES as readonly string[]).includes(raw)) return raw as CameraStyle;
+  throw new ConfigError(`brief.md: Camera: "${raw}" is not a camera style (use ${CAMERA_STYLES.join(", ")})`);
+}
+
+export function briefCamera(videoDir: string): CameraStyle | undefined {
+  const p = join(videoDir, "brief.md");
+  return existsSync(p) ? readBriefCamera(readFileSync(p, "utf8")) : undefined;
 }
 
 /** A video's channel: script.json `channel` → brief.md `Channel:` → its videos/<channel>/ folder → default. A named but missing channel throws. */

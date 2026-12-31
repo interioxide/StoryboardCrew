@@ -292,6 +292,7 @@ Engineering scenes also read `units` (`{ "imperial": true }` adds the imperial f
 | `Format:` | `16:9` | 9:16 |
 | `Look:` | `realistic` (natural ground, sky, water, smoke and materials; people stay illustrated) or `illustrated` | written by `new-video` from the channel's `render_flags.look`, which is `realistic`; an older brief without it stays illustrated |
 | `Duration:` | `<N>s`, 10–3600 | 60 s |
+| `Camera:` | `one-take` (one lasting 3D place and one unbroken shot), `one-take-cuts` (the same, with 1 to 5 cuts at the biggest moments) or `scenes` (a new place for each part) | none: the script decides; `validate` holds the script to the choice when there is one |
 | `Structure:` | `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story` | picked by the scriptwriter |
 | `Style:` | `narrative`, `documentary`, `suspense`, `explainer` | — |
 | `Names:` | `hide-all` (**Anonymous**: no personal names **or calendar dates/years** in the script, on screen, or in the upload text; roles and relative time instead), `reveal-at-end` (main person named only in the payoff), `hide-dates` (people are named, but no calendar dates/years in the script, on screen, or in the upload text; relative time instead), `normal` (names and dates used naturally) | new videos start as `hide-all`; a brief with no `Names:` line is `normal` |
@@ -583,7 +584,8 @@ The agents run most of these; you can too.
 
 | Command | What it does |
 |---|---|
-| `npm run new-video -- "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--look illustrated\|realistic] [--duration <seconds>] [--structure <name>]` | Creates `videos/<channel>/<slug>/brief.md` (default documentary, default channel, and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--fiction` sets `Mode: fiction` (skips web research/sources); `--duration` (10–3600 s) sets a target length other than the 60 s default; `--structure` is one of `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story`. |
+| `npm run new-video -- "<topic>" [--fiction] [--channel <id>] [--voice <engine>:<id>[@<speed>]] [--format 9:16\|16:9] [--look illustrated\|realistic] [--duration <seconds>] [--structure <name>] [--camera one-take\|one-take-cuts\|scenes]` | Creates `videos/<channel>/<slug>/brief.md` (default documentary, default channel, and 9:16 when omitted) and prints the slug (`-2`, `-3`… if taken in that channel). `--fiction` sets `Mode: fiction` (skips web research/sources); `--duration` (10–3600 s) sets a target length other than the 60 s default; `--structure` is one of `explainer`, `top-n`, `versus`, `mystery`, `then-vs-now`, `story`. `--camera` is how the camera moves; the one-take styles need a 9:16 video and a place that is ready. |
+| `npm run -s world-places` | Lists the 3D places that are ready for one-take videos and the stories each one fits. While none is ready, `/make-video` uses separate scenes and does not ask how the camera should move |
 | `npm run measure-hook -- [--channel <id>] [--voice <engine>:<id>] "<hook text>"` | Speaks the text with that channel's (or voice's) voice and prints its length in seconds. Durations are cached in `.cache/measure.json`, so re-measuring unchanged text is free |
 | `npm run measure-hook -- --full videos/<channel>/<slug>/script.md` | Measures the whole narration and prints `hookSeconds`, `narrationSeconds`, `words`, `narrationHash` for the script's Checks section |
 | `npm run validate -- videos/<channel>/<slug>/script.md` | Pre-approval checks on the script |

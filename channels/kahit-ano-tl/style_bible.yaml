@@ -255,7 +255,7 @@ world: # living worlds: one 3D place for the whole video (script.json "world")
   min_stop_gap_s: 1.2
   clearance_m: 1.2 # camera height above ground and water
   max_still_s: 3 # longest stretch in which nothing in the world changes
-  max_cuts: 2
+  max_cuts: 5 # in a one-take video with a few cuts
   seconds: # how long each action takes when the script does not say
     drop: 0.9
     crane-in: 1.8

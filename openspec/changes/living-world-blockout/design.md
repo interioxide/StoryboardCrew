@@ -66,7 +66,7 @@ Ground clearance lifts the eye gently rather than clamping it. Solid things are 
 Terrain and water are drawn from the far side up to a front edge with a visible face. `slice` brings that edge back to z = 0, and things are clipped at the same plane. This shows soil and rock without solid-cutting maths.
 
 ### 7. Looks and limits come from the style bible
-A new `world:` block holds blockout colours, default seconds for each action, lens, drift, view angles, the longest still stretch (3 s) and the most cuts (2).
+A new `world:` block holds blockout colours, default seconds for each action, lens, drift, view angles, the longest still stretch (3 s) and the most cuts (5; raised from 2 by `camera-style-choice`).
 
 ### 8. The blockout reuses existing sounds
 Arrivals and failures use `impact`, `stamp_thud`, `whoosh` or `riser` as stand-ins. New sounds belong to the finishing change.

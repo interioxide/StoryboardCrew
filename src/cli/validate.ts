@@ -3,7 +3,8 @@ import { readMachineSheet } from "../script/engineeringChecks.js";
 import { readModelFile } from "../script/modelChecks.js";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { briefChannel, briefFormat, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
+import type { CameraStyle } from "../../remotion/lib/world/places.js";
+import { briefCamera, briefChannel, briefFormat, briefLook, folderChannel, loadVideoChannel, resolveChannelId } from "../config/channels.js";
 import { loadTemplates } from "../config/templates.js";
 import { loadLicenseLedger } from "../assets/licenses.js";
 import { loadModelCatalog } from "../assets/modelCatalog.js";
@@ -83,6 +84,17 @@ export function lookConsistencyErrors(scriptLook: string | undefined, briefL?: V
   return [scriptLook === undefined ? `script.json is missing "look": "${briefL}" (brief.md names it)` : `script.json look "${scriptLook}" does not match brief.md Look: ${briefL}`];
 }
 
+/** The script must move its camera the way brief.md Camera: says (absent in the brief = no claim). */
+export function cameraConsistencyErrors(world: unknown, briefC: CameraStyle | undefined, maxCuts: number): string[] {
+  if (briefC === undefined) return [];
+  if (briefC === "scenes") return world === undefined ? [] : ['script.json has a "world", but brief.md says Camera: scenes; remove the world and give each scene its own place'];
+  if (world === undefined) return [`script.json has no "world", which brief.md Camera: ${briefC} needs`];
+  const raw = (world as { stops?: unknown } | null)?.stops;
+  const cuts = (Array.isArray(raw) ? raw as { cut?: unknown; look?: unknown; scene?: unknown }[] : []).map((s, i) => ({ s, i })).filter(({ s }) => s?.cut === true);
+  if (briefC === "one-take") return cuts.map(({ s, i }) => `world stop ${i + 1} ("${String(s.look)}", scene ${String(s.scene)}) is a cut, but brief.md says Camera: one-take; remove \`cut\``);
+  return cuts.length >= 1 && cuts.length <= maxCuts ? [] : [`the world has ${cuts.length || "no"} cut${cuts.length === 1 ? "" : "s"}, but brief.md Camera: one-take-cuts needs 1 to ${maxCuts}`];
+}
+
 /** All errors for a script.json (reads the sibling script.md and, in documentary mode, research.md). Throws on unreadable files or bad config. */
 export function validateScriptJsonFile(path: string, channelsRoot?: string): string[] {
   const dir = dirname(path);
@@ -119,6 +131,7 @@ export function validateScriptJsonFile(path: string, channelsRoot?: string): str
   consistency.push(...lookConsistencyErrors(typeof rawLook === "string" ? rawLook : undefined, briefLook(dir)));
   consistency.push(...modeConsistencyErrors(scriptMode, briefM));
   const bundle = loadVideoChannel(dir, channelsRoot);
+  consistency.push(...cameraConsistencyErrors((json as { world?: unknown } | null)?.world, briefCamera(dir), bundle.styleBible.world.max_cuts));
   const rawEnding = (json as { ending?: unknown } | null)?.ending;
   const ending = rawEnding === "payoff" || rawEnding === "outro" ? rawEnding : (readBriefEnding(dir) ?? bundle.channel.ending);
   const scenesRaw = (json as { scenes?: { id?: unknown; role?: unknown; template?: unknown; templateProps?: Record<string, unknown>; scene3d?: { setPieces?: { parts?: { image?: unknown }[] }[] } }[] } | null)?.scenes;

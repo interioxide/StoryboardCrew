@@ -213,7 +213,7 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
     max_labels: { portrait: 4, landscape: 8 },
   },
   world: {
-    lens_fov_deg: 50, drift_deg_per_s: 4, push_pct_per_s: 2.5, travel_s: [0.8, 2.2], min_stop_gap_s: 1.2, clearance_m: 1.2, max_still_s: 3, max_cuts: 2,
+    lens_fov_deg: 50, drift_deg_per_s: 4, push_pct_per_s: 2.5, travel_s: [0.8, 2.2], min_stop_gap_s: 1.2, clearance_m: 1.2, max_still_s: 3, max_cuts: 5,
     seconds: {
       drop: 0.9,
       "crane-in": 1.8,

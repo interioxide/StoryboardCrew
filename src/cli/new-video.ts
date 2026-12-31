@@ -4,10 +4,11 @@ import { pathToFileURL } from "node:url";
 import { slugify, uniqueSlug } from "../video/slug.js";
 import { assertChannelExists, defaultChannelId, loadChannelBundle, readBriefVoice, VIDEOS_DIR } from "../config/channels.js";
 import { LOOKS, type VideoLook } from "../script/scriptJson.js";
+import { CAMERA_STYLES, PLACES, readyPlaces, type CameraStyle, type PlaceInfo } from "../../remotion/lib/world/places.js";
 import { STRUCTURES, type Structure } from "../script/checks.js";
 
 /** root: where videos/ is created · channelsRoot: the channels folder (default channels/). The video goes in videos/<channel>/<slug>/. */
-export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void; channelsRoot?: string };
+export type NewVideoDeps = { root: string; today: string; log: (s: string) => void; err: (s: string) => void; channelsRoot?: string; /** Places for one-take videos (default: the real list). */ places?: Record<string, PlaceInfo> };
 
 export function main(argv: string[], deps: NewVideoDeps): number {
   let duration: number | undefined;
@@ -18,6 +19,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
   let structure: Structure | undefined;
   let photoHeads = false;
   let look: VideoLook | undefined;
+  let camera: CameraStyle | undefined;
   const topicArgs: string[] = [];
   const parseDur = (raw: string | undefined): number | null => {
     if (!raw) return null;
@@ -71,6 +73,13 @@ export function main(argv: string[], deps: NewVideoDeps): number {
         return 1;
       }
       structure = v as Structure;
+    } else if (a === "--camera" || a.startsWith("--camera=")) {
+      const v = (a === "--camera" ? argv[++i] : a.slice(9))?.toLowerCase();
+      if (!v || !(CAMERA_STYLES as readonly string[]).includes(v)) {
+        deps.err(`Usage: npm run new-video -- "<topic>" [--camera ${CAMERA_STYLES.join("|")}]`);
+        return 1;
+      }
+      camera = v as CameraStyle;
     } else if (a === "--fiction") {
       mode = "fiction";
     } else if (a === "--photo-heads") {
@@ -102,6 +111,10 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     deps.err('Usage: npm run new-video -- "<topic>" [--format 9:16|16:9] [--duration <seconds>]  (topic must contain letters or numbers)');
     return 1;
   }
+  if (camera && camera !== "scenes") {
+    const why = format === "16:9" ? "one-take videos are vertical only; use --format 9:16 or --camera scenes" : readyPlaces(deps.places ?? PLACES).length === 0 ? "no place is ready for one-take videos yet; use --camera scenes" : undefined;
+    if (why) { deps.err(`--camera ${camera}: ${why}`); return 1; }
+  }
   let ch: string;
   try {
     ch = channel ?? defaultChannelId(deps.channelsRoot);
@@ -126,6 +139,7 @@ export function main(argv: string[], deps: NewVideoDeps): number {
     (voice !== undefined ? `Voice: ${voice}\n` : "") +
     (format === "16:9" ? "Format: 16:9\n" : "") +
     `Look: ${look}\n` +
+    (camera !== undefined ? `Camera: ${camera}\n` : "") +
     (structure !== undefined ? `Structure: ${structure}\n` : "") +
     (photoHeads && mode !== "fiction" ? "PhotoHeads: on\n" : "");
   writeFileSync(join(dir, "brief.md"), `# Brief\n\nTopic: ${topic}\n${channelLine}${durationLine}Date: ${deps.today}\nNames: hide-all\n`);

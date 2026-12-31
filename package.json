@@ -20,6 +20,7 @@
     "model-preview": "tsx src/cli/model-preview.ts",
     "validate-rig": "tsx src/cli/validate-rig.ts",
     "validate-channel": "tsx src/cli/validate-channel.ts",
+    "world-places": "tsx src/cli/world-places.ts",
     "channel-usage": "tsx src/cli/channel-usage.ts",
     "add-asset": "tsx src/cli/add-asset.ts",
     "bench:infographics": "tsx src/cli/bench-infographics.ts",

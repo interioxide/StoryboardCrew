@@ -263,6 +263,12 @@ For machines and structures other than the engine. Read `docs/MODEL_CATALOG.md` 
   - Never use the same `move` in two scenes running. Keep `azimuth` within about ±10, since the move adds its own swing.
   - Set `zoom.part` to what the line names, and check a still early in each `dive`, `plunge` and `reveal`: the named part must be in view when its word is spoken.
 
+## Camera style (`Camera:` in `brief.md`)
+- `one-take`: the script has a `world` (Living worlds in `docs/SCRIPT_SYNTAX.md`) and no stop with `cut`.
+- `one-take-cuts`: a `world` with 1 to `world.max_cuts` (style bible) stops with `"cut": true`, each on the word where something big happens: a break, a collapse, a flood. Change the view or the side at a cut, so it looks meant.
+- `scenes`, or no line: no `world`; give each scene its own `scene3d` or `geoMap`.
+- Validation fails when the script and the brief disagree. Never change `Camera:` yourself; report that the story does not fit it.
+
 ## Realistic look (`Look: realistic` in `brief.md`)
 - Copy it to `script.json` as `"look": "realistic"`; validation fails when they differ. The words you use in `scene3d` stay the same.
 - A subject whose catalogue entry has a full realistic view is always shown with that block (`section`, `works`, `volcano`, `fireworks`). Fix every "has a full realistic view" warning.

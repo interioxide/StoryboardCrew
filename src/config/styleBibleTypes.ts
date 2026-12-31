@@ -52,7 +52,7 @@ export const WorldStyleSchema = z.object({
   clearance_m: z.number().positive().default(1.2),
   /** Longest stretch in which nothing in the world changes. */
   max_still_s: z.number().positive().default(3),
-  max_cuts: z.number().int().min(0).default(2),
+  max_cuts: z.number().int().min(0).default(5),
   /** How long each action takes when the script does not say. */
   seconds: z.object({
     drop: usual(0.9),

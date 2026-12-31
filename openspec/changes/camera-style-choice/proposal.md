@@ -11,9 +11,9 @@
 - Options that cannot be made are not shown. When only separate scenes are possible, the question is skipped and the owner is told why in one line.
 - The choice is saved as `Camera:` in `brief.md`, and `new-video` accepts it as `--camera`.
 - `validate` checks that the script matches the choice. One-take means no cuts at all; with a few cuts means 1 to 5, each at a big moment. **The limit for living worlds goes from 2 to 5.**
-- The code keeps a list of places that are ready for real videos. It starts empty, because the river is still a blockout.
+- The code keeps a list of places that are ready for real videos. The river's look was approved on 2026-12-31, but it stays off until `/make-video` can write a world, so nobody is offered a video that can't be made.
 
-**Not in this change:** the realistic look of the worlds; new places; how the scriptwriter and scene-director write a world. Until a place is ready, the owner sees no new question.
+**Not in this change:** the realistic look of the worlds; new places; how the scriptwriter and scene-director write a world. Until a place is switched on, the owner sees no new question.
 
 **Existing videos do not render differently.** A brief without `Camera:` is treated as it is today.
 

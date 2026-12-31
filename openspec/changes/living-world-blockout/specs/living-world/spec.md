@@ -80,7 +80,7 @@ A slice event SHALL open ground, water and things along the bridge line, showing
 - **THEN** soil, rock, water depth and any foundation are visible in the same world
 
 ### Requirement: Impossible worlds are rejected
-Validation SHALL fail, naming the event, stop or thing, when a reference is unknown, a thing is used before it arrives or after it is removed, more than two stops are cuts, or `world` is combined with `scene3d`, `geoMap`, 16:9, an outro scene or scene transitions.
+Validation SHALL fail, naming the event, stop or thing, when a reference is unknown, a thing is used before it arrives or after it is removed, more stops are cuts than the style bible allows (5), or `world` is combined with `scene3d`, `geoMap`, 16:9, an outro scene or scene transitions.
 
 #### Scenario: Used too early
 - **WHEN** a truck crosses a deck that has not arrived

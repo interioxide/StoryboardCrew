@@ -59,7 +59,7 @@ Reviewed in Chrome: frames every 0.1–0.2 s, contact sheets, and on-screen capt
 
 | Topic | Decision |
 |---|---|
-| Scope | Default for how-it-works videos on all channels. History and people stories keep the Strange Act hook and current directing. |
+| Scope | Offered for any story, on all channels. `/make-video` asks how the camera should move and recommends an option judged from the story, not from its topic type (changed 2026-12-31). |
 | Look | Keep the realistic look, but brighter: sunny daylight, strong colours, rich outdoor settings. |
 | People | A new reusable 3D worker figure that digs, carries, hammers and walks. |
 | Ending | Final reveal or callback. No follow card; the follow request goes in the post caption. |
@@ -73,7 +73,7 @@ Reviewed in Chrome: frames every 0.1–0.2 s, contact sheets, and on-screen capt
 
 **Goals**
 1. One lasting world per video, where each change stays until something changes it again.
-2. One camera path across the whole video, with no cuts unless the script asks for one.
+2. One camera path across the whole video: no cuts for a one-take, 1 to 5 when the owner picks "One-take with a few cuts".
 3. A second topic can reuse the terrain, water, actions, worker and camera without new engine code for those parts.
 4. The scriptwriter writes the problem-and-fix chain by default for these topics, and `validate` checks it.
 
@@ -133,7 +133,7 @@ To control the size of A, it is proven on the bridge video first and only gets t
 - Views: `act` (close, low), `result` (high three-quarter), `slice` (flat side), `reveal` (wide and high), `detail` (very close).
 - The default rhythm is act → result → next act. The planner fills in stops the script leaves out.
 - The camera slows but never stops. It can't pass through terrain or solid things.
-- A real cut is allowed only for a change of scale or place, at most 2 per video.
+- A one-take has no cuts. "One-take with a few cuts" has 1 to 5, each at a big moment.
 
 ### The worker figure
 - One rounded, fully 3D adult with matte clothes and a hard hat. Clothes, skin and hair colours can change.
@@ -189,7 +189,7 @@ Reuse where possible: shapes and facts from the `river-pier` view, plus its rive
 4. **Finish:** realistic surfaces, bright daylight, debris, splashes and sound.
 5. **Script, captions and checks:** the Build-and-Fix format, colour by meaning, `validate` and QA rules, role instructions, docs, and `npm run sync-agents`.
 6. **Render the bridge video** and compare it side by side with the reference.
-7. **Make it the default** for how-it-works topics, only after the owner approves the bridge video.
+7. **Offer it in `/make-video`** through the camera question, once the bridge is approved and the agents can write a world.
 
 ## 9. How we know it worked
 
@@ -206,7 +206,7 @@ Reuse where possible: shapes and facts from the `river-pier` view, plus its rive
 These are my calls or open technical choices, not owner decisions:
 
 - Field names, file layout and how the terrain is stored.
-- The camera view names, action names and the limit of 2 cuts.
+- The camera view names and action names.
 - The numbers in section 9 (3 s, median 12) and the 12 s script limit.
 - How a world video chooses its thumbnail frame.
 - `scene3d`, `geoMap` and templates are not mixed into a world video in the first version.
