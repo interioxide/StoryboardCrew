@@ -32,11 +32,11 @@ Write the test first in every task that names one, see it fail, then make it pas
 
 ## 5. Sound
 
-- [ ] 5.1 Let a sound play for its own length in `Short.tsx`; verify a test, and that sounds in ordinary videos end where they did
-- [ ] 5.2 Add `sounds.ts` and the recipes: shovel, hammer on wood, footsteps on soil and wood, wood creak and crack, stone, wet concrete, steel, splash, soil slide; verify each action and material maps to a sound, variants differ, and each lands on contact
-- [ ] 5.3 Add river, rain and engine loops with their volume over time; verify no jump at the seam, fading, and the level under the voice by measurement
-- [ ] 5.4 **Gate:** give the owner a sound sheet, each sound named and played alone and then under the voice; verify approval, or list sounds to change or replace
-- [ ] 5.5 Log the sounds in `assets/LICENSES.csv`; verify the license check in QA passes
+- [x] 5.1 Let a sound play for its own length in `Short.tsx`; verify a test, and that sounds in ordinary videos end where they did
+- [x] 5.2 Add `sounds.ts` and the recipes: shovel, hammer on wood, footsteps on soil and wood, wood creak and crack, stone, wet concrete, steel, splash, soil slide; verify each action and material maps to a sound, variants differ, and each lands on contact
+- [x] 5.3 Add river, rain and engine loops with their volume over time; verify no jump at the seam, fading, and the level under the voice by measurement
+- [x] 5.4 **Gate:** give the owner a sound sheet, each sound named and played alone and then under the voice; verify approval, or list sounds to change or replace
+- [x] 5.5 Cover the sounds in `assets/LICENSES.csv` (the `.cache/sfx/*` row does); verify QA checks every sound a video uses
 
 ## 6. Finish
 

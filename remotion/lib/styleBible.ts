@@ -285,6 +285,10 @@ export const DEFAULT_STYLE_BIBLE: StyleBible = {
       water_deep: "#1F6A78",
       water_flood: "#6E4F30",
     },
+    sound: {
+      near_m: 16, far_least: 0.55, under_voice: 0.6,
+      levels: { steps: 0.6, work: 0.85, landings: 1, breaking: 0.9, water: 0.85, ground: 0.8, machines: 0.7, river: 0.45, flood: 0.6, rain: 0.45, engine: 0.55, wheels: 0.55 },
+    },
     worker: {
       walk_m_per_s_max: 2.2,
       colours: { clothes: "#D9A02B", band: "#EDEAD8", trousers: "#2F4A52", skin: "#B97F56", hair: "#2B1D16", hat: "#F2F1EC", boots: "#6B4A32" },

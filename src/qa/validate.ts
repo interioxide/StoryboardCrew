@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import { formatStyle, safeZonePixels } from "../config/styleBible.js";
+import { soundFiles } from "../../remotion/lib/world/sounds.js";
+import { worldSoundPath } from "../render/worldSfx.js";
 import { checkAssetsLicensed, loadLicenseLedger, type LicenseEntry } from "../assets/licenses.js";
 import { detectFrozenRanges, detectSilenceGaps, frozenPct, measureLoudness, probe, type LoudnessStats, type Probe } from "../render/finish.js";
 import type { Run } from "../render/ffmpeg.js";
@@ -277,6 +279,7 @@ export function evaluateQa(inp: QaInputs): QaReport {
 
   // 8. Licensing
   const referencedAssets: string[] = ["@fontsource/poppins", ".cache/sfx/pop.wav"];
+  referencedAssets.push(...soundFiles([...(plan.sfx ?? []), ...(plan.loops ?? [])]).map(f => worldSoundPath(f)));
   if (plan.music) referencedAssets.push(`assets/${plan.music.src}`);
   if (script.scenes.some(s => (s.characters?.length ?? 0) > 0)) referencedAssets.push("config/rig.json");
   for (const s of script.scenes) {

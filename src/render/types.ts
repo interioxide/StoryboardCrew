@@ -1,4 +1,5 @@
 import type { WorldPlan } from "../../remotion/lib/world/types.js";
+import type { LoopCue, SoundFile } from "../../remotion/lib/world/sounds.js";
 import type { PlannedCharacter } from "../script/carryOver.js";
 import type { StyleBible } from "../config/styleBibleTypes.js";
 import type { CharacterSpec, GeoMapSpec, Scene3dSpec, VideoFormat } from "../script/scriptJson.js";
@@ -143,7 +144,10 @@ export type RenderPlan = {
   /** Per-model sizing metadata from assets/models/catalog.json for GLB props referenced in this video. */
   modelCatalog?: Record<string, { targetHeightM: number; footprint?: [number, number] }>;
   scenes: ScenePlan[];
-  sfx: { name: StudioSfxName; frame: number; pitchRatio?: number }[];
+  /** `seconds` and `volume` are for a living world's sounds; without them a sound is cut at 0.6 s and plays at `sfxVolume`. */
+  sfx: { name: StudioSfxName | SoundFile; frame: number; pitchRatio?: number; seconds?: number; volume?: number }[];
+  /** Sounds of a living world that go on: its river, rain, engines and wheels. */
+  loops?: LoopCue[];
   music: { src: string; volume: number } | null;
   sfxVolume: number;
   style: PlanStyle;

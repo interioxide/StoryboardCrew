@@ -27,8 +27,8 @@ export function mouthOpen(frame: number, talking: boolean): number {
 
 const RAMP = 6;
 
-/** Music volume: `base`, ducked to 40 % while speaking, with 6-frame linear ramps. */
-export function duckedVolume(frame: number, base: number, speaking: [number, number][]): number {
+/** Volume of a background sound: `base`, or `under` of it (40 %) while speaking, with 6-frame linear ramps. */
+export function duckedVolume(frame: number, base: number, speaking: [number, number][], under = 0.4): number {
   let duck = 0;
   for (const [s, e] of speaking) {
     let w = 0;
@@ -37,7 +37,7 @@ export function duckedVolume(frame: number, base: number, speaking: [number, num
     else if (frame > e && frame < e + RAMP) w = 1 - (frame - e) / RAMP;
     duck = Math.max(duck, w);
   }
-  return base * (1 - 0.6 * duck);
+  return base * (1 - (1 - under) * duck);
 }
 
 /** Props for the looping music track: ducking follows the video's frame, not the loop's. */

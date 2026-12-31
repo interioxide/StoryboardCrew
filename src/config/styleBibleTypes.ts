@@ -126,6 +126,26 @@ export const WorldStyleSchema = z.object({
     water_deep: hex.default("#1F6A78"),
     water_flood: hex.default("#6E4F30"),
   }).prefault({}),
+  /** How loud the world is, 0 to 1, on top of the channel's sfxVolume. */
+  sound: z.object({
+    near_m: z.number().positive().default(16),
+    far_least: z.number().min(0).max(1).default(0.55),
+    under_voice: z.number().min(0).max(1).default(0.6),
+    levels: z.object({
+      steps: z.number().min(0).max(1).default(0.6),
+      work: z.number().min(0).max(1).default(0.85),
+      landings: z.number().min(0).max(1).default(1),
+      breaking: z.number().min(0).max(1).default(0.9),
+      water: z.number().min(0).max(1).default(0.85),
+      ground: z.number().min(0).max(1).default(0.8),
+      machines: z.number().min(0).max(1).default(0.7),
+      river: z.number().min(0).max(1).default(0.45),
+      flood: z.number().min(0).max(1).default(0.6),
+      rain: z.number().min(0).max(1).default(0.45),
+      engine: z.number().min(0).max(1).default(0.55),
+      wheels: z.number().min(0).max(1).default(0.55),
+    }).prefault({}),
+  }).prefault({}),
   /** People in the world. */
   worker: z.object({
     walk_m_per_s_max: z.number().positive().default(2.2),

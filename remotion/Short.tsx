@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Audio } from "@remotion/media";
+import { cueVolume, levelAt } from "./lib/world/sounds";
 import type { RenderPlan, ScenePlan } from "../src/render/types.js";
 import { Background } from "./Background";
 import { Captions, CaptionScrim, HeadlineScrim } from "./captions/Captions";
@@ -21,7 +22,7 @@ import { FilmGrainOverlay, FxOverlay, TransitionOverlay } from "./fx/FxOverlay";
 import { CrtOverlay, crtSyncTwitchPx } from "./fx/CrtOverlay";
 import { evaluateCamera } from "./lib/camera";
 import { cameraStyleOf } from "./lib/sceneCamera";
-import { isTalking, musicVolumeProps } from "./lib/motion";
+import { isTalking, duckedVolume, musicVolumeProps } from "./lib/motion";
 import { DEFAULT_STYLE_BIBLE, scaleFrames } from "./lib/styleBible";
 import { layoutOf } from "./theme";
 import { inOwnSpan, sceneTransitionStyle, sequenceSpans, type ExitTransitionCue, type TransitionCue } from "./lib/transitions";
@@ -327,8 +328,15 @@ export const Short: React.FC<RenderPlan> = plan => {
       })}
       {plan.sfxVolume > 0 &&
         plan.sfx.map((c, i) => (
-          <Sequence key={`sfx${i}`} from={c.frame} durationInFrames={Math.round(fps * 0.6)} name={`sfx ${c.name}`}>
-            <Audio src={staticFile(`sfx/${c.name}.wav`)} volume={plan.sfxVolume} />
+          <Sequence key={`sfx${i}`} from={c.frame} durationInFrames={Math.max(1, Math.round(fps * (c.seconds ?? 0.6)))} name={`sfx ${c.name}`}>
+            <Audio src={staticFile(`sfx/${c.name}.wav`)} volume={c.seconds === undefined ? plan.sfxVolume : f => plan.sfxVolume * cueVolume(f, Math.round(fps * c.seconds!), c.volume)} />
+          </Sequence>
+        ))}
+      {plan.sfxVolume > 0 &&
+        plan.loops?.map((l, i) => (
+          <Sequence key={`loop${i}`} from={l.from} durationInFrames={Math.max(1, l.to - l.from)} name={`loop ${l.name}`}>
+            <Audio src={staticFile(`sfx/${l.name}.wav`)} loop loopVolumeCurveBehavior="extend"
+              volume={f => duckedVolume(f + l.from, plan.sfxVolume * levelAt(l.levels, f + l.from), ranges, (plan.styleBible ?? DEFAULT_STYLE_BIBLE).world.sound.under_voice)} />
           </Sequence>
         ))}
       {plan.music && (

@@ -323,6 +323,23 @@ world: # living worlds: one 3D place for the whole video (script.json "world")
     water_clear: "#5FB3A8"
     water_deep: "#1F6A78"
     water_flood: "#6E4F30"
+  sound: # how loud the world is, 0 to 1; everything is also scaled by the channel's sfxVolume
+    near_m: 16 # nearer than this a sound is at its full level; further off it fades
+    far_least: 0.55 # the least that is left of a sound far away
+    under_voice: 0.6 # what is left of the background loops while someone speaks
+    levels:
+      steps: 0.6
+      work: 0.85
+      landings: 1
+      breaking: 0.9
+      water: 0.85
+      ground: 0.8
+      machines: 0.7
+      river: 0.45
+      flood: 0.6
+      rain: 0.45
+      engine: 0.55
+      wheels: 0.55
   worker:
     walk_m_per_s_max: 2.2 # faster than this no longer looks like walking
     colours: # what people wear when the script does not say; boots also colours the gloves

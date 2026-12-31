@@ -1,6 +1,9 @@
 import type { EngineeringNotes } from "../config/engineeringNotes.js";
 import { planMachine } from "./planMachine.js";
-import { planWorld, worldSounds } from "./planWorld.js";
+import { cameraPath } from "../../remotion/lib/world/path.js";
+import { worldCues, worldLoops } from "../../remotion/lib/world/sounds.js";
+import { worldLens } from "../script/worldChecks.js";
+import { planWorld } from "./planWorld.js";
 import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
 import { arrivalRings } from "../geo/travelTime.js";
 import { planModel } from "./planModel.js";
@@ -676,9 +679,10 @@ export function buildPlan(
   }
 
   const world = script.world && planWorld(script.world, scenes, (styleBible ?? DEFAULT_STYLE_BIBLE).world, FORMAT.fps);
-  if (world) {
+  const eye = world && cameraPath(world, worldLens(styleBible ?? DEFAULT_STYLE_BIBLE));
+  if (world && eye) {
     const quiet = new Set(script.scenes.filter(s => s.sfx === false).map(s => s.id));
-    for (const { name, frame, scene } of worldSounds(world, sfxLead)) if (!quiet.has(scene)) sfx.push({ name, frame });
+    for (const { scene, ...cue } of worldCues(world, eye, sfxLead)) if (!quiet.has(scene)) sfx.push(cue);
   }
 
   const heroGeoScene =
@@ -741,6 +745,7 @@ export function buildPlan(
     scenes,
     sfx,
     music: musicSrc && style.musicVolume > 0 ? { src: musicSrc, volume: style.musicVolume } : null,
+    ...(world && eye ? { loops: worldLoops(world, eye) } : {}),
     sfxVolume: style.sfxVolume,
     style,
     thumbnailText: script.metadata.thumbnailText,

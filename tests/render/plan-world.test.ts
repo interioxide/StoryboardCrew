@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { DEFAULT_STYLE } from "../../src/config/style.js";
 import { DEFAULT_STYLE_BIBLE } from "../../remotion/lib/styleBible.js";
 import { buildPlan } from "../../src/render/plan.js";
-import { planWorld, worldSounds } from "../../src/render/planWorld.js";
+import { planWorld } from "../../src/render/planWorld.js";
 import { WorldSchema } from "../../src/script/worldSchema.js";
 import { parseScript } from "../scriptHelpers.js";
 import { words } from "./helpers.js";
@@ -31,9 +31,8 @@ test("events start on their word, counted from the start of the video", () => {
 test("a scene with no word timings starts its events at once", () => {
   expect(planWorld(spec, scenes([]), DEFAULT_STYLE_BIBLE.world, 30).events.map(e => e.from)).toEqual([50, 50]);
 });
-test("each blow of a hammer sounds on its own frame", () => {
+test("a camera watches someone at work from close by", () => {
   const p = planWorld(WorldSchema.parse({ ...spec, things: [{ id: "ana", kind: "person", size: [0.6, 1.75, 0.6], at: [-12, 0, 0], standing: true }], events: [{ scene: "a", atWord: 0, do: "work", thing: "ana", job: "hammer", at: [-11.3, 1, 0], seconds: 2.2 }] }), scenes([]), DEFAULT_STYLE_BIBLE.world, 30);
-  expect(worldSounds(p).map(s => s.frame)).toEqual([25, 46]);
   expect(p.stops.filter(s => s.look === "ana").map(s => s.view)).toEqual(["act"]);
 });
 test("a world video has no transitions, cut sounds or follow badge", () => {
@@ -48,7 +47,9 @@ test("sounds sit on what lands and breaks, and a quiet scene stays quiet", () =>
   const p = plan();
   const [log] = p.world!.events;
   const landing = Math.round(log!.from + (log!.to - log!.from) * 0.7) - DEFAULT_STYLE_BIBLE.audio.sfx_sync_lead_frames;
-  expect(p.sfx).toContainEqual({ name: "impact", frame: landing });
+  expect(p.sfx).toContainEqual(expect.objectContaining({ name: "world-land-wood-1", frame: landing }));
+  expect(p.loops!.map(l => l.name)).toContain("world-river");
+  expect(plan(j => { delete j.world; }).loops).toBeUndefined();
   const s1 = p.scenes[0]!.durationFrames;
   expect(plan(j => { j.scenes[0].sfx = false; }).sfx.filter(c => c.frame < s1 - 10)).toEqual([]);
 });

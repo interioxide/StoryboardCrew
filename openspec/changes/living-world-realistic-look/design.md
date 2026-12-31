@@ -32,7 +32,7 @@
 
 **7. The worker keeps the approved shape.** Only surfaces change: cloth, leather, a shiny hat, skin. No new face detail.
 
-**8. Sounds are made, then judged by ear.** Recipes in `sfx.ts` follow the project's current way: no download and no licence question. `sounds.ts` maps each action and material to a sound; two or three variants and a small pitch change avoid repeats. The assistant cannot hear, so it checks timing, length and loudness and the owner judges the rest. If a sound seems fake, a CC0 recording is proposed for that one sound, and is downloaded only after the owner agrees.
+**8. Sounds are made, then judged by ear.** Recipes in `worldSfx.ts`, next to `sfx.ts`, follow the project's current way: no download and no licence question. `sounds.ts` maps each action and material to a sound; two or three variants and a small pitch change avoid repeats. The assistant cannot hear, so it checks timing, length and loudness and the owner judges the rest. If a sound seems fake, a CC0 recording is proposed for that one sound, and is downloaded only after the owner agrees.
 
 **9. Loops are planned as spans.** The plan lists `{ name, from, to, volume over time }`. A loop is made without a seam and longer than any gap in it. Levels, including the level under the voice, sit in `world.sound` in the style bible.
 
@@ -58,3 +58,5 @@
 - Whole bridge, 40 s: 114 s to render finished. The draft's whole render was not timed before the change; task 6.1 compares both.
 - Frames 120, 560 and 960 were the same alone and in sequence. Frame 1420 was not, because the water sheet was kept in 2 mm steps but built at the exact height; after the fix 470, 780, 1360 and 1420 matched.
 - The bridge's girders were made thinner and raised, as they hung in the water.
+- Sound of the bridge while someone speaks: voice −16.5 dB, effects −27.2 dB, loops −32.9 dB on average (before mastering). Effects come nearest to the voice at the splash (6.4 s) and the pump (19.8 s).
+- With its sound the bridge still renders in 114 s.
