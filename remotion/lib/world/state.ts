@@ -5,8 +5,8 @@
  */
 import { HIT_AT, isArrival } from "./actions.ts";
 import { isPerson, poseOf, startJob, walk } from "./people.ts";
-import { groundAt, smooth, usualWater } from "./terrain.ts";
-import type { P3, Piece, PlannedEvent, ThingPlan, ThingState, WorldPlan, WorldState } from "./types.ts";
+import { groundAt, PILE, smooth, usualWater } from "./terrain.ts";
+import type { P3, Piece, Pit, PlannedEvent, ThingPlan, ThingState, WorldPlan, WorldState } from "./types.ts";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const mix3 = (a: P3, b: P3, k: number): P3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
@@ -72,8 +72,11 @@ function breakUp(t: ThingState): Piece[] {
   });
 }
 
-/** Lowest point of a turned box below its middle, about x and z. */
-const reach = (p: Piece): number => (Math.abs(p.size[0] * Math.sin(p.turn[2])) + Math.abs(p.size[1] * Math.cos(p.turn[2]) * Math.cos(p.turn[0])) + Math.abs(p.size[2] * Math.sin(p.turn[0]))) / 2;
+/** How far a turned box reaches below its middle. */
+const reach = ({ size: [l, h, w], turn: [x, y, z] }: Piece): number => {
+  const [sx, cx, sy, cy, sz, cz] = [Math.sin(x), Math.cos(x), Math.sin(y), Math.cos(y), Math.sin(z), Math.cos(z)];
+  return (Math.abs(cx * sz + sx * sy * cz) * l + Math.abs(cx * cz - sx * sy * sz) * h + Math.abs(sx * cy) * w) / 2;
+};
 
 function fallen(plan: WorldPlan, s: WorldState, t: ThingState, piece: Piece, i: number, n: number): Piece {
   const [a, b, c] = [pick(t.id, i), pick(t.id, i + 50), pick(t.id, i + 90)];
@@ -89,7 +92,8 @@ function fallen(plan: WorldPlan, s: WorldState, t: ThingState, piece: Piece, i: 
   const side = n > 1 ? (i + 0.5) / n - 0.5 : 0;
   const turn: P3 = long
     ? [(a - 0.5) * 0.3, piece.turn[1] + (b - 0.5) * 0.3, Math.sign(side) * (0.2 + 0.25 * c)]
-    : [(a - 0.5) * 0.7, piece.turn[1] + (b - 0.5) * 1.2, piece.turn[2] + (c > 0.5 ? 1 : -1) * (0.35 + 0.8 * b)];
+    // Something long and heavy lurches; it does not stand on its nose.
+    : [(a - 0.5) * 0.7, piece.turn[1] + (b - 0.5) * 1.2, piece.turn[2] + (c > 0.5 ? 1 : -1) * (0.35 + 0.8 * b) * Math.min(1, (t.size[1] / t.size[0]) ** 2 * 2.2)];
   const at: P3 = [piece.at[0] - side * t.size[0] * 0.12 + (long ? 0 : (c - 0.5) * 2.5), 0, piece.at[2] + (a - 0.3) * 1.6];
   const end: Piece = { at, size: piece.size, turn };
   end.at[1] = groundAt(plan.place, s.pits, at[0], at[2]) + reach(end);
@@ -120,6 +124,16 @@ function refill(s: WorldState, id: string, k: number): void {
   if (s.pumped[id] !== undefined) s.pumped[id]! *= 1 - k;
 }
 
+/** Soil from a hole goes to the left of whoever digs there with a shovel. */
+function thrown(plan: WorldPlan, s: WorldState, spot: P3, radius: number): Pick<Pit, "pile"> {
+  const work = plan.events.find(w => w.job === "dig" && w.at && Math.hypot(w.at[0] - spot[0], w.at[2] - spot[2]) < radius);
+  const digger = work && s.things.find(t => t.id === work.thing);
+  if (!digger) return {};
+  const [dx, dz] = [spot[0] - digger.at[0], spot[2] - digger.at[2]];
+  const l = Math.hypot(dx, dz) || 1, away = radius * (1 + PILE) + 0.1;
+  return { pile: { x: spot[0] + (dz / l) * away, z: spot[2] - (dx / l) * away } };
+}
+
 function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame: number): void {
   const t = e.thing === undefined ? undefined : s.things.find(x => x.id === e.thing);
   const k = gentle(p);
@@ -131,9 +145,11 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
   const spot = e.at ?? t?.at ?? [0, 0, 0];
   switch (e.do) {
     case "dig":
-    case "scour":
-      s.pits.push({ x: spot[0], z: spot[2], radius: e.radius ?? (e.do === "dig" ? 3 : 4), depth: e.depth ?? 2, amount: k });
+    case "scour": {
+      const radius = e.radius ?? (e.do === "dig" ? 3 : 4);
+      s.pits.push({ x: spot[0], z: spot[2], radius, depth: e.depth ?? 2, amount: k, ...thrown(plan, s, spot, radius) });
       break;
+    }
     case "fill":
       for (const pit of s.pits) if (Math.hypot(pit.x - spot[0], pit.z - spot[2]) < pit.radius) pit.amount *= 1 - k;
       break;
@@ -207,8 +223,14 @@ function apply(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number, frame
   }
 }
 
-/** Dust or spray where something has just landed or come down. */
+/** Splinters as wood gives way, and dust or spray where something has just landed or come down. */
 function puffs(plan: WorldPlan, s: WorldState, e: PlannedEvent, p: number): void {
+  const wood = s.things.find(x => x.id === e.thing && (x.kind === "log" || x.kind === "beam"));
+  if (e.do === "collapse" && wood && p > 0 && p < 1) {
+    // They fly from where it was before it fell.
+    const was = plan.things.find(x => x.id === wood.id)!;
+    s.puffs.push({ kind: "chips", at: [was.at[0], was.at[1] + was.size[1] / 2 - wood.bend, was.at[2]], size: 1, p });
+  }
   if (p < HIT_AT || p >= 1 || (e.do !== "drop" && e.do !== "collapse")) return;
   const t = s.things.find(x => x.id === e.thing)!;
   const wet = s.water.y > groundAt(plan.place, s.pits, t.at[0], t.at[2]) && (e.do === "collapse" || t.at[1] < s.water.y);

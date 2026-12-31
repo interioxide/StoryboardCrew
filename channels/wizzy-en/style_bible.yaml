@@ -248,7 +248,7 @@ export:
     tiktok: { max_seconds: 60, aspect: "9:16" }
     youtube_long: { max_seconds: 3600, aspect: "16:9" }
 
-world: # living worlds: one 3D place for the whole video (script.json "world"), drawn in plain blockout shapes
+world: # living worlds: one 3D place for the whole video (script.json "world")
   lens_fov_deg: 50
   drift_deg_per_s: 4 # how far the camera keeps swinging while it stays on a stop
   push_pct_per_s: 2.5 # how fast it keeps closing in while it stays
@@ -307,6 +307,23 @@ world: # living worlds: one 3D place for the whole video (script.json "world"), 
     mark: "#FFD91A"
     danger: "#C8281E"
     dust: "#C9B797"
+  finish: # the finished look; `colours` above is for drafts, marks and people's tools
+    grass: "#6C8C3C"
+    dry_grass: "#A09A55"
+    soil: "#6F5540"
+    clay: "#9C7A58"
+    bed: "#A08C66"
+    rock: "#8A8780"
+    leaf: "#7DA045"
+    bark: "#6B5540"
+    cut_wood: "#D9B47C"
+    timber: "#A97B4C"
+    concrete: "#BDB8AC"
+    steel: "#7C5A48"
+    paint: "#5A7078"
+    water_clear: "#5FB3A8"
+    water_deep: "#1F6A78"
+    water_flood: "#6E4F30"
   worker:
     walk_m_per_s_max: 2.2 # faster than this no longer looks like walking
     colours: # what people wear when the script does not say; boots also colours the gloves

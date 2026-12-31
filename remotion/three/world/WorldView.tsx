@@ -4,12 +4,20 @@ import { useThree } from "@react-three/fiber";
 import React from "react";
 import * as THREE from "three";
 import { project, type Lens, type Seen } from "../../lib/model/aim";
+import { daylight } from "../../lib/world/look";
 import { cameraPath } from "../../lib/world/path";
 import { pick, worldAt } from "../../lib/world/state";
 import { frontEdge } from "../../lib/world/terrain";
 import type { P3, WorldPlan, WorldState } from "../../lib/world/types";
 import { FONT } from "../../theme";
 import { Bushes, Land, River, Trees } from "./Ground";
+import { FinishContext } from "./finish";
+import { Grass, Woods } from "./real/Plants";
+import { RealLand } from "./real/Land";
+import { RealBursts } from "./real/Bursts";
+import { RealRain } from "./real/Rain";
+import { RealRiver } from "./real/River";
+import { Sky } from "./real/Sky";
 import { Things } from "./Things";
 
 const Rig: React.FC<{ seen: Seen; fov: number }> = ({ seen, fov }) => {
@@ -65,7 +73,7 @@ const Rain: React.FC<{ amount: number; near: P3; frame: number; colour: string }
 </>;
 
 const Puffs: React.FC<{ state: WorldState; colours: WorldPlan["style"]["colours"] }> = ({ state, colours }) => <>
-  {state.puffs.flatMap((puff, k) => Array.from({ length: 22 }, (_, i) => {
+  {state.puffs.filter(p => p.kind !== "chips").flatMap((puff, k) => Array.from({ length: 22 }, (_, i) => {
     const turn = pick("puff", i + k * 40) * Math.PI * 2;
     const out = puff.size * (0.4 + 0.9 * pick("puff", i + 300)) * Math.sqrt(puff.p);
     const wet = puff.kind === "splash";
@@ -98,19 +106,33 @@ export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number
   const seen = camera(frame);
   const state = worldAt(plan, frame);
   const edge = frontEdge(state.slice);
+  const day = daylight(state);
+  const gone = flow[Math.min(frame, flow.length - 1)]!;
   const clip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), edge + 0.02)];
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       <ThreeCanvas width={width} height={height} shadows="percentage" camera={{ position: seen.pos, fov: style.lens_fov_deg, far: 400 }}>
         <Rig seen={seen} fov={style.lens_fov_deg} />
-        <Light state={state} look={[0, 0, 0]} colours={colours} />
-        <Land place={plan.place} state={state} colours={colours} />
-        <River place={plan.place} state={state} colours={colours} flow={flow[Math.min(frame, flow.length - 1)]!} />
-        <Trees place={plan.place} colours={colours} />
-        <Bushes place={plan.place} colours={colours} edge={edge} />
-        <Things things={state.things} colours={colours} worker={style.worker.colours} clip={clip} />
-        <Puffs state={state} colours={colours} />
-        {state.rain > 0 && <Rain amount={state.rain} near={seen.lookAt} frame={frame} colour={colours.foam} />}
+        {plan.draft ? <>
+          <Light state={state} look={[0, 0, 0]} colours={colours} />
+          <Land place={plan.place} state={state} colours={colours} />
+          <River place={plan.place} state={state} colours={colours} flow={gone} />
+          <Trees place={plan.place} colours={colours} />
+          <Bushes place={plan.place} colours={colours} edge={edge} />
+        </> : <>
+          <Sky day={day} eye={seen.pos} t={frame / plan.fps} />
+          <RealLand place={plan.place} state={state} finish={style.finish} />
+          <RealRiver place={plan.place} state={state} finish={style.finish} day={day} flow={gone} />
+        </>}
+        <FinishContext.Provider value={plan.draft ? null : { colours: style.finish, wet: state.rain }}>
+          {!plan.draft && <Woods place={plan.place} finish={style.finish} t={frame / plan.fps} edge={edge} />}
+          {!plan.draft && <Grass place={plan.place} pits={state.pits} finish={style.finish} eye={seen.pos} edge={edge} t={frame / plan.fps} />}
+          {!plan.draft && <RealBursts bursts={state.puffs} finish={style.finish} seconds={1.1} />}
+          <Things things={state.things} colours={colours} worker={style.worker.colours} clip={clip} />
+        </FinishContext.Provider>
+        {plan.draft && <Puffs state={state} colours={colours} />}
+        {state.rain > 0 && !plan.draft && <RealRain amount={state.rain} eye={seen.pos} look={seen.lookAt} t={frame / plan.fps} />}
+        {state.rain > 0 && plan.draft && <Rain amount={state.rain} near={seen.lookAt} frame={frame} colour={colours.foam} />}
         {state.marks.map((m, i) => m.do === "arrow" && m.end ? <Arrow key={i} from={m.at} to={m.end} show={m.show} colour={colours.mark} /> : null)}
       </ThreeCanvas>
       {state.marks.map((m, i) => {
@@ -121,10 +143,10 @@ export const WorldView: React.FC<{ plan: WorldPlan; frame: number; width: number
           fontFamily: FONT, fontWeight: 800, fontSize: 46, color: colours.mark, background: colours.dark, borderRadius: 14, padding: "8px 20px",
         }}>{m.text}</div>;
       })}
-      <div style={{
+      {plan.draft && <div style={{
         position: "absolute", left: `${clear.left * 100}%`, top: `${clear.top * 100}%`, fontFamily: FONT, fontWeight: 800, fontSize: 26, letterSpacing: 4,
         color: colours.foam, background: colours.dark, opacity: 0.7, borderRadius: 8, padding: "6px 14px",
-      }}>BLOCKOUT</div>
+      }}>BLOCKOUT</div>}
     </div>
   );
 };

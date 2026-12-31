@@ -4,9 +4,9 @@
  * shadows, fog and blur work as before. A frame depends only on the scene, never on what was drawn before it.
  */
 import * as THREE from "three";
-import type { SurfaceMaterialKind } from "../../lib/materials";
-import { patternFor, type SurfacePattern } from "../../lib/realisticSurface";
-import { NOISE, NOISE_3D, SAFE, STEADY, WOOD } from "./glsl";
+import type { SurfaceMaterialKind } from "../../lib/materials.ts";
+import { patternFor, type SurfacePattern } from "../../lib/realisticSurface.ts";
+import { NOISE, NOISE_3D, SAFE, STEADY, WOOD } from "./glsl.ts";
 
 /**
  * Each sets `tint` (times the colour), `bump` (metres of relief) and `rough` (added). Given: `P` metres on the object, `s`
@@ -46,8 +46,8 @@ function placeOf(o: THREE.Object3D): number {
   return (n % 997) / 997;
 }
 
-/** `laid`: the surface already has a picture or pattern, which stays. `wear`: 0 clean to 1 weathered. */
-export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear: number): Patch {
+/** `laid`: the surface already has a picture or pattern, which stays. `wear`: 0 clean to 1 weathered. `seed`, 0 to 1, for things whose place in the tree changes. */
+export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear: number, seed?: number): Patch {
   const pattern = laid ? undefined : patternFor(kind);
   const own = { uSeed: { value: 0 }, uLong: { value: new THREE.Vector3(1, 0, 0) }, uWear: { value: wear } };
   const size = new THREE.Vector3();
@@ -55,7 +55,7 @@ export function realisticSurface(kind: SurfaceMaterialKind, laid: boolean, wear:
   return {
     customProgramCacheKey: () => `realistic-${pattern ?? "laid"}`,
     onBeforeRender: (_r, _s, _c, geometry, object) => {
-      own.uSeed.value = placeOf(object);
+      own.uSeed.value = seed ?? placeOf(object);
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       geometry.boundingBox!.getSize(size).multiply(scale.setFromMatrixScale(object.matrixWorld));
       const [x, y, z] = [Math.abs(size.x), Math.abs(size.y), Math.abs(size.z)];

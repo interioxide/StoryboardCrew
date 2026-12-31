@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { groundAt } from "../../remotion/lib/world/terrain.js";
 import { topAt, worldAt } from "../../remotion/lib/world/state.js";
-import type { WorldPlan } from "../../remotion/lib/world/types.js";
+import type { ThingPlan, WorldPlan } from "../../remotion/lib/world/types.js";
 import { ev, RIVER, world } from "./world-fixture.js";
 
 const thing = (p: WorldPlan, f: number, id: string) => worldAt(p, f).things.find(t => t.id === id);
@@ -137,4 +137,12 @@ test("a walker looks the same in any order", () => {
   const alone = thing(p, 90, "ana");
   for (const f of [170, 10, 90]) thing(p, f, "ana");
   expect(thing(p, 90, "ana")).toEqual(alone);
+});
+
+test("only a hole dug by a person leaves a pile, to the digger's left and clear of the hole", () => {
+  const people: ThingPlan[] = [{ id: "ben", kind: "person", size: [0.6, 1.75, 0.6], at: [-22, 0, 4.5], standing: true }];
+  const hole = ev({ do: "dig", from: 10, to: 90, at: [-20.9, 0, 4.5], radius: 0.75, depth: 0.5 });
+  const byHand = worldAt(world([ev({ do: "work", job: "dig", thing: "ben", at: [-21, 0, 4.5], from: 0, to: 120 }), hole], [], people), 200).pits[0]!;
+  expect(byHand.pile!.z).toBeLessThan(4.5 - 0.75);
+  expect(worldAt(world([hole], [], people), 200).pits[0]!.pile).toBeUndefined();
 });

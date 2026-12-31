@@ -186,11 +186,11 @@ export function evaluateQa(inp: QaInputs): QaReport {
     });
   }
 
-  if (plan.world?.blockout) checks.push({
+  if (plan.world?.draft) checks.push({
     category: "Pacing",
     name: "Finished Picture",
     status: "FAIL",
-    detail: "This video is a blockout: its world is drawn in plain stand-in shapes. It is for checking story and camera, not for publishing",
+    detail: "This video is a draft: its world is drawn in plain stand-in shapes. It is for checking story and camera, not for publishing. Take `draft` out of `world` to finish it",
   });
 
   const hookScene = plan.scenes[0];

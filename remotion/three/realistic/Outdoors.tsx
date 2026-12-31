@@ -79,7 +79,11 @@ export const RealisticSkyDome: React.FC<SkyProps> = ({ sky, sun, eye, t, far, la
         gl_FragColor = vec4(col, 1.0);
         ${FINISH}
       }`,
-  }), [sky, far, land]);
+  }), [far]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Set each time, so a sky can change through a scene.
+  const u = material.uniforms;
+  u.uCover!.value = sky.cover; u.uDark!.value = sky.dark; u.uGlow!.value = sky.sun;
+  for (const [name, hex] of [["uZenith", sky.zenith], ["uHorizon", sky.horizon], ["uHaze", sky.haze], ["uLit", sky.cloudLit], ["uDim", sky.cloudDim], ["uLand", sky.ground], ["uBase", land]] as const) (u[name]!.value as THREE.Color).set(hex);
   material.uniforms.uT!.value = t;
   material.uniforms.uClear!.value = clear;
   (material.uniforms.uSun!.value as THREE.Vector3).set(...sun).normalize();

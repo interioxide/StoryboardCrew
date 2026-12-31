@@ -87,6 +87,8 @@ export const WorldSchema = z.object({
   things: z.array(WorldThingSchema).max(40),
   events: z.array(WorldEventSchema).min(1).max(80),
   stops: z.array(WorldStopSchema).max(40).default([]),
+  /** Drawn in plain shapes, to check story and camera; never passes QA. */
+  draft: z.boolean().optional(),
 }).strict();
 
 export type WorldSpec = z.infer<typeof WorldSchema>;

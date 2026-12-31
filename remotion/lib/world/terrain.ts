@@ -28,13 +28,24 @@ export function wildGround(p: Place, x: number, z: number): number {
   return land + far * (0.75 + 0.25 * Math.sin(x * 0.07 + z * 0.05));
 }
 
-/** Ground with its holes; none goes into the rock. */
+/** Width of a pile of soil against its hole. */
+export const PILE = 0.95;
+
+/** Ground with its holes and the soil out of them; none goes into the rock. */
 export function groundAt(p: Place, pits: readonly Pit[], x: number, z: number): number {
-  let hole = 0;
+  let hole = 0, pile = 0;
   for (const pit of pits) {
-    const d = Math.hypot(x - pit.x, z - pit.z) / pit.radius;
-    if (d < 1) hole = Math.max(hole, pit.depth * pit.amount * (1 - smooth(0.55, 1, d)));
+    const [dx, dz] = [x - pit.x, z - pit.z];
+    const turn = Math.atan2(dz, dx);
+    // The rim wanders inward only, so a hole never reaches past its radius.
+    const d = Math.hypot(dx, dz) / pit.radius / (0.92 + 0.045 * Math.sin(turn * 3 + pit.x) + 0.035 * Math.sin(turn * 7 + pit.z));
+    if (d < 1) hole = Math.max(hole, pit.depth * pit.amount * (1 - smooth(0.66, 1, d)));
+    if (pit.pile) {
+      const [px, pz] = [x - pit.pile.x, z - pit.pile.z];
+      const r = Math.hypot(px, pz) / (pit.radius * PILE) / (0.94 + 0.06 * Math.sin(Math.atan2(pz, px) * 5));
+      if (r < 1) pile = Math.max(pile, pit.depth * pit.amount * 0.85 * (1 - smooth(0, 1, r)));
+    }
   }
   const wild = wildGround(p, x, z);
-  return hole === 0 ? wild : Math.max(Math.min(wild, rockTop(p)), wild - hole, rockTop(p));
+  return hole === 0 ? wild + pile : Math.max(Math.min(wild, rockTop(p)), wild - hole, rockTop(p));
 }

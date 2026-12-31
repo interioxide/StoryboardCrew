@@ -1,18 +1,18 @@
-/** The land and river of a living world in plain colours. Both end at a front edge that a slice draws back to z = 0. */
+/** The land and river of a draft world in plain colours, and the sheets that the finished ones are made of too. Both end at a front edge that a slice draws back to z = 0. */
 import React from "react";
 import * as THREE from "three";
 import { frontEdge, groundAt, riverMiddle, rockTop } from "../../lib/world/terrain";
 import { pick } from "../../lib/world/state";
 import type { Place, ThingState, WorldState, WorldStyle } from "../../lib/world/types";
 
-const BACK = -150, FRONT = frontEdge(0), SIDE = 110;
+export const BACK = -150, FRONT = frontEdge(0), SIDE = 110;
 
 /** Lines closer together near the middle, where the work is. */
-const spread = (n: number, from: number, to: number, power: number): number[] =>
+export const spread = (n: number, from: number, to: number, power: number): number[] =>
   Array.from({ length: n + 1 }, (_, i) => { const t = from + ((to - from) * i) / n; return Math.sign(t) * Math.abs(t) ** power; });
 const XS = spread(130, -(SIDE ** (1 / 1.8)), SIDE ** (1 / 1.8), 1.8);
 
-function sheet(cols: number, rows: number, at: (c: number, r: number) => [number, number, number], colour?: (x: number, y: number, z: number) => THREE.Color, keep: (x: number, z: number) => boolean = () => true): THREE.BufferGeometry {
+export function sheet(cols: number, rows: number, at: (c: number, r: number) => [number, number, number], colour?: (x: number, y: number, z: number) => THREE.Color, keep: (x: number, z: number) => boolean = () => true): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], index: number[] = [];
   for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
     const p = at(c, r);
@@ -33,7 +33,7 @@ function sheet(cols: number, rows: number, at: (c: number, r: number) => [number
 }
 
 /** Keeps a geometry while its key is the same and lets go of the old one. */
-function useGeometry(make: () => THREE.BufferGeometry, key: string): THREE.BufferGeometry {
+export function useGeometry(make: () => THREE.BufferGeometry, key: string): THREE.BufferGeometry {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const g = React.useMemo(make, [key]);
   React.useEffect(() => () => g.dispose(), [g]);
@@ -111,13 +111,23 @@ export const River: React.FC<{ place: Place; state: WorldState; colours: WorldSt
 };
 
 /** Low bushes and stones on the banks, which give the lower part of the picture something to pass. */
+export const bushSpots = (place: Place) => Array.from({ length: 420 }, (_, i) => {
+  const z = -4 + pick("bush", i) * 60;
+  const x = riverMiddle(z) + (pick("bush", i + 1000) > 0.5 ? 1 : -1) * (place.width / 2 + 0.6 + pick("bush", i + 2000) ** 1.5 * 40);
+  return { x, z, y: groundAt(place, [], x, z), r: 0.12 + pick("bush", i + 3000) * 0.22, stone: pick("bush", i + 4000) > 0.7 };
+  // Nothing grows on the road.
+}).filter(s => Math.abs(s.z) > 3.4);
+
+/** Trees well away from the camera's side of the bridge, so they never stand in the way. */
+export const treeSpots = (place: Place, count = 260) => Array.from({ length: count }, (_, i) => {
+  const z = -5 - pick("tree", i) * 110;
+  const side = pick("tree", i + 1000) > 0.5 ? 1 : -1;
+  const x = riverMiddle(z) + side * (place.width / 2 + 3 + pick("tree", i + 2000) ** 1.4 * 70);
+  return { x, z, y: groundAt(place, [], x, z), h: 3 + pick("tree", i + 3000) * 4 };
+});
+
 export const Bushes: React.FC<{ place: Place; colours: WorldStyle["colours"]; edge: number }> = ({ place, colours, edge }) => {
-  const spots = React.useMemo(() => Array.from({ length: 420 }, (_, i) => {
-    const z = -4 + pick("bush", i) * 60;
-    const x = riverMiddle(z) + (pick("bush", i + 1000) > 0.5 ? 1 : -1) * (place.width / 2 + 0.6 + pick("bush", i + 2000) ** 1.5 * 40);
-    return { x, z, y: groundAt(place, [], x, z), r: 0.12 + pick("bush", i + 3000) * 0.22, stone: pick("bush", i + 4000) > 0.7 };
-    // Nothing grows on the road.
-  }).filter(s => Math.abs(s.z) > 3.4 && s.z < edge), [place, edge]);
+  const spots = React.useMemo(() => bushSpots(place).filter(s => s.z < edge), [place, edge]);
   return <>{[true, false].map(stone => <Scatter key={String(stone)} spots={spots.filter(s => s.stone === stone)} colour={stone ? colours.rock : colours.tree} />)}</>;
 };
 
@@ -133,14 +143,8 @@ const Scatter: React.FC<{ spots: { x: number; y: number; z: number; r: number }[
   </instancedMesh>;
 };
 
-/** Trees well away from the camera's side of the bridge, so they never stand in the way. */
 export const Trees: React.FC<{ place: Place; colours: WorldStyle["colours"] }> = ({ place, colours }) => {
-  const spots = React.useMemo(() => Array.from({ length: 260 }, (_, i) => {
-    const z = -5 - pick("tree", i) * 110;
-    const side = pick("tree", i + 1000) > 0.5 ? 1 : -1;
-    const x = riverMiddle(z) + side * (place.width / 2 + 3 + pick("tree", i + 2000) ** 1.4 * 70);
-    return { x, z, y: groundAt(place, [], x, z), h: 3 + pick("tree", i + 3000) * 4 };
-  }), [place]);
+  const spots = React.useMemo(() => treeSpots(place), [place]);
   const ref = React.useCallback((mesh: THREE.InstancedMesh | null) => {
     if (!mesh) return;
     const m = new THREE.Matrix4();

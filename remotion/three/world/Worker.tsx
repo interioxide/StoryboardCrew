@@ -5,6 +5,7 @@ import { HAMMER, SHOVEL } from "../../lib/world/jobs";
 import { ANKLE, HEIGHT, skeleton, type Limb } from "../../lib/world/limbs";
 import type { Posed } from "../../lib/world/people";
 import type { P3, WorldStyle } from "../../lib/world/types";
+import { Surface, type Stuff } from "./finish";
 
 export type Wear = WorldStyle["worker"]["colours"];
 type Clip = { clip: THREE.Plane[] };
@@ -21,12 +22,12 @@ const lathe = (points: readonly (readonly [number, number])[], smooth = true): T
 };
 const ball = () => once("ball", () => new THREE.SphereGeometry(1, 28, 20));
 
-const Cloth: React.FC<{ colour: string; shine?: number } & Clip> = ({ colour, shine = 0, clip }) =>
-  <meshStandardMaterial color={colour} roughness={0.92 - shine} side={THREE.DoubleSide} clippingPlanes={clip} clipShadows />;
+const Cloth: React.FC<{ colour: string; shine?: number; stuff?: Stuff } & Clip> = ({ colour, shine = 0, stuff = "cloth", clip }) =>
+  <Surface colour={colour} shine={shine} stuff={stuff} dull={0.92} clip={clip} />;
 
-const Shape: React.FC<{ geometry: THREE.BufferGeometry; colour: string; at?: P3; turn?: P3 | [number, number, number, THREE.EulerOrder]; size?: P3 | number; shine?: number } & Clip> =
-  ({ geometry, colour, at = [0, 0, 0], turn = [0, 0, 0], size = 1, shine = 0, clip }) => (
-    <mesh geometry={geometry} position={at} rotation={turn} scale={size} castShadow receiveShadow><Cloth colour={colour} shine={shine} clip={clip} /></mesh>
+const Shape: React.FC<{ geometry: THREE.BufferGeometry; colour: string; at?: P3; turn?: P3 | [number, number, number, THREE.EulerOrder]; size?: P3 | number; shine?: number; stuff?: Stuff } & Clip> =
+  ({ geometry, colour, at = [0, 0, 0], turn = [0, 0, 0], size = 1, shine = 0, stuff, clip }) => (
+    <mesh geometry={geometry} position={at} rotation={turn} scale={size} castShadow receiveShadow><Cloth colour={colour} shine={shine} {...(stuff ? { stuff } : {})} clip={clip} /></mesh>
   );
 
 /** A round limb from a to b, `ra` thick at one end and `rb` at the other, with rounded ends that fill the joints. */
@@ -71,23 +72,23 @@ const Torso: React.FC<{ wear: Wear } & Clip> = ({ wear, clip }) => {
 const Head: React.FC<{ wear: Wear } & Clip> = ({ wear, clip }) => {
   const dark = "#2A211C";
   return <>
-    <Shape geometry={once("neck", () => new THREE.CylinderGeometry(0.052, 0.058, 0.13, 20))} colour={wear.skin} at={[0, 0.01, 0]} clip={clip} />
+    <Shape geometry={once("neck", () => new THREE.CylinderGeometry(0.052, 0.058, 0.13, 20))} colour={wear.skin} stuff="skin" at={[0, 0.01, 0]} clip={clip} />
     <group position={[0.012, 0.12, 0]} scale={1.1}>
-      <Shape geometry={once("head", () => lathe([[0, -0.116], [0.036, -0.112], [0.064, -0.09], [0.083, -0.045], [0.094, 0.01], [0.098, 0.06], [0.088, 0.105], [0, 0.13]]))} colour={wear.skin} size={[1.06, 1, 0.94]} clip={clip} />
-      <Shape geometry={ball()} colour={wear.skin} at={[0.107, -0.005, 0]} size={[0.02, 0.022, 0.017]} clip={clip} />
+      <Shape geometry={once("head", () => lathe([[0, -0.116], [0.036, -0.112], [0.064, -0.09], [0.083, -0.045], [0.094, 0.01], [0.098, 0.06], [0.088, 0.105], [0, 0.13]]))} colour={wear.skin} stuff="skin" size={[1.06, 1, 0.94]} clip={clip} />
+      <Shape geometry={ball()} colour={wear.skin} stuff="skin" at={[0.107, -0.005, 0]} size={[0.02, 0.022, 0.017]} clip={clip} />
       {[1, -1].map(s => <React.Fragment key={s}>
-        <Shape geometry={ball()} colour={wear.skin} at={[-0.004, -0.002, s * 0.093]} size={[0.02, 0.028, 0.012]} clip={clip} />
-        <Shape geometry={ball()} colour={dark} at={[0.0925, 0.02, s * 0.036]} size={[0.008, 0.0135, 0.0095]} shine={0.6} clip={clip} />
-        <Shape geometry={once("brow", () => new THREE.CapsuleGeometry(0.0045, 0.024, 4, 8))} colour={wear.hair} at={[0.095, 0.047, s * 0.037]} turn={[Math.PI / 2 + s * 0.16, 0, 0]} clip={clip} />
+        <Shape geometry={ball()} colour={wear.skin} stuff="skin" at={[-0.004, -0.002, s * 0.093]} size={[0.02, 0.028, 0.012]} clip={clip} />
+        <Shape geometry={ball()} colour={dark} stuff="skin" at={[0.0925, 0.02, s * 0.036]} size={[0.008, 0.0135, 0.0095]} shine={0.6} clip={clip} />
+        <Shape geometry={once("brow", () => new THREE.CapsuleGeometry(0.0045, 0.024, 4, 8))} colour={wear.hair} stuff="leather" at={[0.095, 0.047, s * 0.037]} turn={[Math.PI / 2 + s * 0.16, 0, 0]} clip={clip} />
       </React.Fragment>)}
-      <Shape geometry={once("mouth", () => new THREE.TorusGeometry(0.034, 0.0034, 8, 20, 1.15))} colour={dark} at={[0.0835, -0.018, 0]} turn={[0, Math.PI / 2, -Math.PI / 2 - 0.575, "YXZ"]} clip={clip} />
-      <Shape geometry={ball()} colour={wear.hair} at={[-0.032, 0.012, 0]} size={[0.084, 0.098, 0.093]} clip={clip} />
+      <Shape geometry={once("mouth", () => new THREE.TorusGeometry(0.034, 0.0034, 8, 20, 1.15))} colour={dark} stuff="skin" at={[0.0835, -0.018, 0]} turn={[0, Math.PI / 2, -Math.PI / 2 - 0.575, "YXZ"]} clip={clip} />
+      <Shape geometry={ball()} colour={wear.hair} stuff="leather" at={[-0.032, 0.012, 0]} size={[0.084, 0.098, 0.093]} clip={clip} />
       {/* Hard hat: a dome with a ridge, a brim all round and a longer peak. */}
       <group position={[-0.004, 0.052, 0]} rotation={[0, 0, 0.06]}>
-        <Shape geometry={once("dome", () => lathe([[0.121, 0], [0.12, 0.03], [0.108, 0.07], [0.075, 0.104], [0.035, 0.118], [0, 0.12]]))} colour={wear.hat} size={[1.04, 1, 0.94]} shine={0.45} clip={clip} />
-        <Shape geometry={once("brim", () => lathe([[0.1, 0.008], [0.135, 0.004], [0.143, -0.003], [0.135, -0.007], [0.1, -0.004]]))} colour={wear.hat} at={[0.01, 0, 0]} size={[1.08, 1, 0.94]} shine={0.45} clip={clip} />
-        <Shape geometry={ball()} colour={wear.hat} at={[0.105, -0.002, 0]} size={[0.075, 0.0085, 0.088]} turn={[0, 0, -0.12]} shine={0.45} clip={clip} />
-        <Shape geometry={once("ridge", () => new THREE.TorusGeometry(0.115, 0.011, 10, 40, Math.PI * 0.8))} colour={wear.hat} at={[0, 0.006, 0]} turn={[0, 0, Math.PI * 0.1]} size={[1.04, 1, 1.3]} shine={0.45} clip={clip} />
+        <Shape geometry={once("dome", () => lathe([[0.121, 0], [0.12, 0.03], [0.108, 0.07], [0.075, 0.104], [0.035, 0.118], [0, 0.12]]))} colour={wear.hat} stuff="hat" size={[1.04, 1, 0.94]} shine={0.45} clip={clip} />
+        <Shape geometry={once("brim", () => lathe([[0.1, 0.008], [0.135, 0.004], [0.143, -0.003], [0.135, -0.007], [0.1, -0.004]]))} colour={wear.hat} stuff="hat" at={[0.01, 0, 0]} size={[1.08, 1, 0.94]} shine={0.45} clip={clip} />
+        <Shape geometry={ball()} colour={wear.hat} stuff="hat" at={[0.105, -0.002, 0]} size={[0.075, 0.0085, 0.088]} turn={[0, 0, -0.12]} shine={0.45} clip={clip} />
+        <Shape geometry={once("ridge", () => new THREE.TorusGeometry(0.115, 0.011, 10, 40, Math.PI * 0.8))} colour={wear.hat} stuff="hat" at={[0, 0.006, 0]} turn={[0, 0, Math.PI * 0.1]} size={[1.04, 1, 1.3]} shine={0.45} clip={clip} />
       </group>
     </group>
   </>;
@@ -95,19 +96,19 @@ const Head: React.FC<{ wear: Wear } & Clip> = ({ wear, clip }) => {
 
 const Boot: React.FC<{ at: P3; pitch: number; yaw: number; wear: Wear } & Clip> = ({ at, pitch, yaw, wear, clip }) => (
   <group position={at} rotation={[0, yaw, pitch, "YZX"]}>
-    <Shape geometry={once("boot shaft", () => lathe([[0.056, -0.04], [0.06, 0], [0.061, 0.06], [0.066, 0.075], [0.055, 0.08]]))} colour={wear.boots} clip={clip} />
-    <Shape geometry={once("foot", () => new THREE.CapsuleGeometry(0.049, 0.115, 10, 20))} colour={wear.boots} at={[0.05, -0.036, 0]} turn={[0, 0, Math.PI / 2]} size={[0.8, 1, 1.02]} clip={clip} />
-    <Shape geometry={once("sole", () => { const g = new THREE.CapsuleGeometry(0.054, 0.115, 8, 24); g.rotateZ(Math.PI / 2); g.scale(1, 0.24, 1); return g; })} colour="#2B2624" at={[0.05, -ANKLE + 0.013, 0]} clip={clip} />
+    <Shape geometry={once("boot shaft", () => lathe([[0.056, -0.04], [0.06, 0], [0.061, 0.06], [0.066, 0.075], [0.055, 0.08]]))} colour={wear.boots} stuff="leather" clip={clip} />
+    <Shape geometry={once("foot", () => new THREE.CapsuleGeometry(0.049, 0.115, 10, 20))} colour={wear.boots} stuff="leather" at={[0.05, -0.036, 0]} turn={[0, 0, Math.PI / 2]} size={[0.8, 1, 1.02]} clip={clip} />
+    <Shape geometry={once("sole", () => { const g = new THREE.CapsuleGeometry(0.054, 0.115, 8, 24); g.rotateZ(Math.PI / 2); g.scale(1, 0.24, 1); return g; })} colour="#2B2624" stuff="rubber" at={[0.05, -ANKLE + 0.013, 0]} clip={clip} />
   </group>
 );
 
 /** A gloved hand, half closed: palm, curled fingers and a thumb towards the front. */
 const Glove: React.FC<{ wear: Wear; pointing?: number } & Clip> = ({ wear, pointing = 0, clip }) => <>
-  {pointing > 0.01 && <Shape geometry={once("finger", () => { const g = new THREE.CapsuleGeometry(0.0115, 0.06, 6, 12); g.translate(0, 0.03, 0); return g; })} colour={wear.boots} at={[0.018, 0.095, 0]} size={[1, pointing, 1]} clip={clip} />}
-  <Shape geometry={once("cuff", () => lathe([[0.034, -0.03], [0.043, -0.025], [0.044, 0.012], [0.034, 0.018]]))} colour={wear.boots} clip={clip} />
-  <Shape geometry={ball()} colour={wear.boots} at={[0.004, 0.05, 0]} size={[0.043, 0.05, 0.027]} clip={clip} />
-  <Shape geometry={ball()} colour={wear.boots} at={[0.008, 0.092, 0]} size={[0.037, 0.034, 0.025]} clip={clip} />
-  <Shape geometry={once("thumb", () => new THREE.CapsuleGeometry(0.0125, 0.03, 6, 12))} colour={wear.boots} at={[0.043, 0.058, 0]} turn={[0, 0, -0.35]} clip={clip} />
+  {pointing > 0.01 && <Shape geometry={once("finger", () => { const g = new THREE.CapsuleGeometry(0.0115, 0.06, 6, 12); g.translate(0, 0.03, 0); return g; })} colour={wear.boots} stuff="leather" at={[0.018, 0.095, 0]} size={[1, pointing, 1]} clip={clip} />}
+  <Shape geometry={once("cuff", () => lathe([[0.034, -0.03], [0.043, -0.025], [0.044, 0.012], [0.034, 0.018]]))} colour={wear.boots} stuff="leather" clip={clip} />
+  <Shape geometry={ball()} colour={wear.boots} stuff="leather" at={[0.004, 0.05, 0]} size={[0.043, 0.05, 0.027]} clip={clip} />
+  <Shape geometry={ball()} colour={wear.boots} stuff="leather" at={[0.008, 0.092, 0]} size={[0.037, 0.034, 0.025]} clip={clip} />
+  <Shape geometry={once("thumb", () => new THREE.CapsuleGeometry(0.0125, 0.03, 6, 12))} colour={wear.boots} stuff="leather" at={[0.043, 0.058, 0]} turn={[0, 0, -0.35]} clip={clip} />
 </>;
 
 export type ToolColours = { wood: string; steel: string };
@@ -119,13 +120,13 @@ const ToolShape: React.FC<{ tool: NonNullable<Posed["tool"]>; colours: ToolColou
   const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
   return <group position={tool.at} quaternion={turn} scale={tool.size}>
     {tool.kind === "hammer" ? <>
-      <Shape geometry={once("hammer handle", () => new THREE.CapsuleGeometry(0.0145, HAMMER.long + 0.05, 6, 12))} colour={colours.wood} at={[0, HAMMER.long / 2 - 0.02, 0]} clip={clip} />
+      <Shape geometry={once("hammer handle", () => new THREE.CapsuleGeometry(0.0145, HAMMER.long + 0.05, 6, 12))} colour={colours.wood} stuff="timber" at={[0, HAMMER.long / 2 - 0.02, 0]} clip={clip} />
       {/* The face is on the side the blow comes from: down, when the handle lies level. */}
-      <Shape geometry={once("hammer head", () => { const g = new THREE.CylinderGeometry(0.024, 0.024, HAMMER.face * 2, 16); g.rotateZ(Math.PI / 2); return g; })} colour={colours.steel} at={[0, HAMMER.long, 0]} shine={0.4} clip={clip} />
+      <Shape geometry={once("hammer head", () => { const g = new THREE.CylinderGeometry(0.024, 0.024, HAMMER.face * 2, 16); g.rotateZ(Math.PI / 2); return g; })} colour={colours.steel} stuff="steel" at={[0, HAMMER.long, 0]} shine={0.4} clip={clip} />
     </> : <>
-      <Shape geometry={once("shaft", () => new THREE.CylinderGeometry(0.0155, 0.0155, SHOVEL.long - 0.26, 12))} colour={colours.wood} at={[0, (SHOVEL.long - 0.26) / 2, 0]} clip={clip} />
-      <Shape geometry={once("grip", () => { const g = new THREE.CapsuleGeometry(0.0165, 0.09, 6, 12); g.rotateX(Math.PI / 2); return g; })} colour={colours.wood} clip={clip} />
-      <Shape geometry={once("blade", () => { const s = new THREE.Shape(); s.moveTo(-0.1, 0); s.lineTo(0.1, 0); s.lineTo(0.1, 0.17); s.quadraticCurveTo(0.08, 0.25, 0, 0.29); s.quadraticCurveTo(-0.08, 0.25, -0.1, 0.17); const g = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false }); g.rotateY(Math.PI / 2); return g; })} colour={colours.steel} at={[0, SHOVEL.long - 0.05 - 0.29, 0]} shine={0.35} clip={clip} />
+      <Shape geometry={once("shaft", () => new THREE.CylinderGeometry(0.0155, 0.0155, SHOVEL.long - 0.26, 12))} colour={colours.wood} stuff="timber" at={[0, (SHOVEL.long - 0.26) / 2, 0]} clip={clip} />
+      <Shape geometry={once("grip", () => { const g = new THREE.CapsuleGeometry(0.0165, 0.09, 6, 12); g.rotateX(Math.PI / 2); return g; })} colour={colours.wood} stuff="timber" clip={clip} />
+      <Shape geometry={once("blade", () => { const s = new THREE.Shape(); s.moveTo(-0.1, 0); s.lineTo(0.1, 0); s.lineTo(0.1, 0.17); s.quadraticCurveTo(0.08, 0.25, 0, 0.29); s.quadraticCurveTo(-0.08, 0.25, -0.1, 0.17); const g = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false }); g.rotateY(Math.PI / 2); return g; })} colour={colours.steel} stuff="steel" at={[0, SHOVEL.long - 0.05 - 0.29, 0]} shine={0.35} clip={clip} />
     </>}
   </group>;
 };

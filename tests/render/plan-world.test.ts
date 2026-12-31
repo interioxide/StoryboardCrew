@@ -38,7 +38,7 @@ test("each blow of a hammer sounds on its own frame", () => {
 });
 test("a world video has no transitions, cut sounds or follow badge", () => {
   const p = plan();
-  expect(p.world?.blockout).toBe(true);
+  expect(p.world?.draft).toBe(false);
   expect(p.scenes.some(s => s.transition)).toBe(false);
   expect(p.followBadge).toBeUndefined();
   expect(p.sfx.some(c => c.name === "pop")).toBe(false);

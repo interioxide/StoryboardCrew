@@ -107,6 +107,25 @@ export const WorldStyleSchema = z.object({
     danger: hex.default("#C8281E"),
     dust: hex.default("#C9B797"),
   }).prefault({}),
+  /** The finished look; `colours` is for drafts, marks and tools. */
+  finish: z.object({
+    grass: hex.default("#6C8C3C"),
+    dry_grass: hex.default("#A09A55"),
+    soil: hex.default("#6F5540"),
+    clay: hex.default("#9C7A58"),
+    bed: hex.default("#A08C66"),
+    rock: hex.default("#8A8780"),
+    leaf: hex.default("#7DA045"),
+    bark: hex.default("#6B5540"),
+    cut_wood: hex.default("#D9B47C"),
+    timber: hex.default("#A97B4C"),
+    concrete: hex.default("#BDB8AC"),
+    steel: hex.default("#7C5A48"),
+    paint: hex.default("#5A7078"),
+    water_clear: hex.default("#5FB3A8"),
+    water_deep: hex.default("#1F6A78"),
+    water_flood: hex.default("#6E4F30"),
+  }).prefault({}),
   /** People in the world. */
   worker: z.object({
     walk_m_per_s_max: z.number().positive().default(2.2),

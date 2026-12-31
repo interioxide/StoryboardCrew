@@ -51,3 +51,10 @@
 ## Open Questions
 
 - Exact levels of the loops and effects under the voice: set with the owner at task 5.4.
+
+## Measurements
+
+- Quick frame timer, frames 60, 560, 900, 1300, 1560: 86–92 ms finished, against 66–67 ms as a draft (1.3–1.4×).
+- Whole bridge, 40 s: 114 s to render finished. The draft's whole render was not timed before the change; task 6.1 compares both.
+- Frames 120, 560 and 960 were the same alone and in sequence. Frame 1420 was not, because the water sheet was kept in 2 mm steps but built at the exact height; after the fix 470, 780, 1360 and 1420 matched.
+- The bridge's girders were made thinner and raised, as they hung in the water.

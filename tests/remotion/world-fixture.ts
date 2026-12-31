@@ -11,6 +11,6 @@ export const THINGS: ThingPlan[] = [
 export const ev = (e: Partial<PlannedEvent> & Pick<PlannedEvent, "do" | "from" | "to">): PlannedEvent => ({ scene: "s1", ...e });
 export const stop = (s: Partial<PlannedStop> & Pick<PlannedStop, "frame" | "look" | "view">): PlannedStop => ({ scene: "s1", side: 1, ...s });
 export const world = (events: PlannedEvent[], stops: PlannedStop[] = [], things = THINGS): WorldPlan => ({
-  place: RIVER, things, events, stops, fps: 30, durationFrames: 900, style: DEFAULT_STYLE_BIBLE.world, blockout: true,
+  place: RIVER, things, events, stops, fps: 30, durationFrames: 900, style: DEFAULT_STYLE_BIBLE.world, draft: false,
 });
 export const LENS = { fovDeg: 50, aspect: 9 / 16, clear: { left: 0.05, right: 0.86, top: 0.12, bottom: 0.58 } };

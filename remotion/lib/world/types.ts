@@ -34,10 +34,10 @@ export type PlannedStop = {
 
 export type WorldPlan = {
   place: Place; things: ThingPlan[]; events: PlannedEvent[]; stops: PlannedStop[];
-  fps: number; durationFrames: number; style: WorldStyle; blockout: true;
+  fps: number; durationFrames: number; style: WorldStyle; /** Drawn in plain shapes, to check story and camera. */ draft: boolean;
 };
 
-export type Pit = { x: number; z: number; radius: number; depth: number; amount: number };
+export type Pit = { x: number; z: number; radius: number; depth: number; amount: number; /** Middle of the soil thrown out by whoever dug it. */ pile?: { x: number; z: number } };
 
 export type Piece = { at: P3; size: P3; /** Turns about x, y and z, in radians. */ turn: P3 };
 
@@ -70,7 +70,7 @@ export type ThingState = {
 };
 
 export type Mark = { do: "arrow" | "gauge"; at: P3; end?: P3; text?: string; show: number };
-export type Puff = { kind: "dust" | "splash"; at: P3; size: number; p: number };
+export type Puff = { /** `chips`: splinters off breaking wood. */ kind: "dust" | "splash" | "chips"; at: P3; size: number; p: number };
 
 export type WorldState = {
   things: ThingState[]; pits: Pit[];
