@@ -860,7 +860,7 @@ Up to 6 blocks of background people, drawn with the same 2D articulated characte
 
 ### Living worlds (`world`)
 
-For how-it-works videos told in one place. A top-level `world` in `script.json` draws one 3D place behind every scene; spoken words change it, changes last, and one camera path runs from the first frame to the last. For now it is drawn as a **blockout** (plain shapes with a "BLOCKOUT" mark) for checking story, camera and rhythm: `npm run qa` never passes one.
+For how-it-works videos told in one place. A top-level `world` in `script.json` draws one 3D place behind every scene; spoken words change it, changes last, and one camera path runs from the first frame to the last. It is drawn in a realistic daylight look. `"draft": true` in `world` draws plain shapes with a "BLOCKOUT" mark instead, for checking story, camera and rhythm; `npm run qa` never passes a draft.
 
 ```json
 {
@@ -916,4 +916,5 @@ For how-it-works videos told in one place. A top-level `world` in `script.json` 
 
 - **`stops`** say where the camera is on a word. `look`: a thing's id, `river`, `bed` or `site`. `view`: `act` (close), `result` (higher and wider), `slice` (straight on, below ground), `reveal` (high and wide), `detail` (closest). Optional: `side` (`left` or `right`), `at` (a spot instead), `cut: true` (at most two). Events that no stop covers get their own; `npm run validate` prints them as `world camera:` lines.
 - **Rules**: 9:16, captions only, `"ending": "payoff"`, no outro, and no `scene3d`, `geoMap`, `transition` or `continuesShot` on the scenes. Validation fails when a thing is used before it has fully arrived or after it is gone or broken, when something it carries is left in the air, when two stops are closer than the shortest camera move, or when the camera would pass through something. It warns about a scene in which nothing changes, long still stretches, and events that had no time for a camera stop.
-- Colours, usual times, lens, drift and view angles are in `world:` in the channel's `style_bible.yaml`. Example: `tests/fixtures/living-world/`.
+- **Sounds** need nothing in the script. Steps, tools, landings, breaks and splashes sound on contact and by material; the river, a flood, rain, truck engines and cart wheels play underneath and drop while someone speaks. `"sfx": false` on a scene silences its short sounds, not that background. To use your own recording, put it in `assets/sfx/` under the sound's name, such as `world-splash-1.wav` or `world-rain.wav` (all names: `SOUNDS` and `LOOPS` in `remotion/lib/world/sounds.ts`).
+- Colours, usual times, sound levels, lens, drift and view angles are in `world:` in the channel's `style_bible.yaml`. Example: `tests/fixtures/living-world/`.

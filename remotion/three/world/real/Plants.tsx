@@ -186,7 +186,8 @@ export const Grass: React.FC<{ place: Place; pits: readonly Pit[]; finish: World
       mesh.setColorAt(n++, c.setRGB(0.72 + 0.5 * at(seed, 28), 0.76 + 0.34 * at(seed, 29), 0.62 + 0.3 * at(seed, 30)));
     }
     mesh.count = n;
-    mesh.frustumCulled = false;
+    // Tiles behind the camera are skipped; the margin is for blades that sway.
+    if (n) { mesh.computeBoundingSphere(); mesh.boundingSphere!.radius += 0.3; }
     mesh.receiveShadow = true;
     const out = n ? mesh : null;
     tiles.current.set(key, out);

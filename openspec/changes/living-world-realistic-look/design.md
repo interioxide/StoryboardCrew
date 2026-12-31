@@ -60,3 +60,4 @@
 - The bridge's girders were made thinner and raised, as they hung in the water.
 - Sound of the bridge while someone speaks: voice −16.5 dB, effects −27.2 dB, loops −32.9 dB on average (before mastering). Effects come nearest to the voice at the splash (6.4 s) and the pump (19.8 s).
 - With its sound the bridge still renders in 114 s.
+- Render time, draft against finished, in turns on a busy computer: 133/274 s and 111/228 s, about 2.1×. The ground was most of the extra; it is now drawn last and works out stones and rock only where they show, with the same picture. The owner accepted the time.

@@ -40,7 +40,7 @@ Write the test first in every task that names one, see it fail, then make it pas
 
 ## 6. Finish
 
-- [ ] 6.1 Render the full bridge; verify `npm run qa` passes with no failure, including frozen frames, and time is at most 2×
-- [ ] 6.2 Update `README.md`, `docs/SCRIPT_SYNTAX.md`, `docs/ARCHITECTURE.md` and `docs/STYLE_GUIDE.md`; verify the `draft` example validates
-- [ ] 6.3 Verify ordinary scenes are unchanged with `npm run ref:frames -- --check`, and `npm run typecheck` and `npm test` pass
-- [ ] 6.4 **Gate:** show the owner the finished bridge; verify approval. The river counts as ready from then on (`camera-style-choice`)
+- [x] 6.1 Render the full bridge; verify `npm run qa` passes with no failure, including frozen frames, and time is at most 2× (measured about 2.1×; the owner accepted it on 2026-12-31)
+- [x] 6.2 Update `README.md`, `docs/SCRIPT_SYNTAX.md`, `docs/ARCHITECTURE.md` and `docs/STYLE_GUIDE.md`; verify the `draft` example validates
+- [x] 6.3 Verify ordinary scenes are unchanged with `npm run ref:frames -- --check`, and `npm run typecheck` and `npm test` pass
+- [x] 6.4 **Gate:** show the owner the finished bridge; verify approval. The river counts as ready from then on (`camera-style-choice`)

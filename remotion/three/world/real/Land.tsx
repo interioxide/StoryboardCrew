@@ -33,7 +33,8 @@ const TOP = /* glsl */ `
   vec3 earth = mix(uSoil, uClay, smoothstep(0.35, 0.7, mid)) * (0.62 + 0.42 * fine + 0.4 * grit);
   float grown = smoothstep(-0.75, -0.05, vAt.y + 0.7 * (mid - 0.5) + 0.25 * (fine - 0.5)), track = smoothstep(2.6, 1.7, off + 0.9 * (mid - 0.5)) * step(uHalf - 1.0, abs(g.x)) * smoothstep(60.0, 40.0, abs(g.x));
   float rut = smoothstep(0.42, 0.1, abs(abs(off) - 0.85)); grown *= 1.0 - track * mix(0.62, 0.96, rut);
-  vec4 st = stones(g * 2.6, 0.55), sm = stones(g * 8.0, 0.4); float stony = smoothstep(-0.5, -1.4, vAt.y) * smoothstep(40.0, 14.0, far);
+  // Stones cost the most, so they are only worked out where they show.
+  float stony = smoothstep(-0.5, -1.4, vAt.y) * smoothstep(40.0, 14.0, far); vec4 st = vec4(0.0), sm = vec4(0.0); if (stony > 0.0) { st = stones(g * 2.6, 0.55); sm = stones(g * 8.0, 0.4); }
   vec3 bed = mix(uBed, uSoil, 0.35 * mid) * (0.66 + 0.4 * fine + 0.25 * grit); bed = mix(bed, uRock * (0.55 + 0.7 * sm.w), sm.z * 0.8 * stony); bed = mix(bed, mix(uRock, uBed, 0.3 * st.w) * (0.5 + 0.75 * st.w), st.z * stony);
   vec3 col = mix(mix(earth, bed, smoothstep(-0.45, -1.2, vAt.y + 0.5 * (mid - 0.5))), lawn, grown);
   col = mix(col, uSoil * (0.5 + 0.5 * fine + 0.55 * grit), vDug);
@@ -43,14 +44,19 @@ const TOP = /* glsl */ `
 const FACE = /* glsl */ `
   vec2 g = vec2(vAt.x, vAt.y); float d = vDown, wob = 0.5 * (fbm(vec2(g.x * 0.35, 3.0)) - 0.5), fine = fbm(g * 6.0), grit = fbm(g * 40.0), rock = smoothstep(0.05, -0.05, g.y - uRockTop - 0.35 * wob - 0.12 * (fbm(vec2(g.x * 2.5, 9.0)) - 0.5));
   // Dark topsoil, then paler earth in bands with stones in it, then solid jointed rock.
-  float top = smoothstep(0.55, 0.3, d + 0.35 * wob), band = fbm(vec2(g.x * 0.25, (g.y + wob) * 3.2)); vec3 earth = mix(uSoil, uClay, smoothstep(0.3, 0.62, band)) * (0.62 + 0.4 * fine + 0.35 * grit); earth = mix(earth, uSoil * 0.52 * (0.7 + 0.6 * grit), top);
-  vec4 st = stones(g * 1.9, 0.34), sm = stones(g * 5.5 + 3.0, 0.3); earth = mix(earth, uRock * (0.6 + 0.6 * st.w), st.z * (1.0 - top) * 0.92); earth = mix(earth, uRock * (0.55 + 0.7 * sm.w), sm.z * (1.0 - top) * 0.75);
+  vec3 earth = uSoil, stone = uRock; vec4 st = vec4(0.0), sm = vec4(0.0); float line = 0.0, joint = 0.0, rough = 0.0;
+  if (rock < 1.0) {
+  float top = smoothstep(0.55, 0.3, d + 0.35 * wob), band = fbm(vec2(g.x * 0.25, (g.y + wob) * 3.2)); earth = mix(uSoil, uClay, smoothstep(0.3, 0.62, band)) * (0.62 + 0.4 * fine + 0.35 * grit); earth = mix(earth, uSoil * 0.52 * (0.7 + 0.6 * grit), top);
+  st = stones(g * 1.9, 0.34); sm = stones(g * 5.5 + 3.0, 0.3); earth = mix(earth, uRock * (0.6 + 0.6 * st.w), st.z * (1.0 - top) * 0.92); earth = mix(earth, uRock * (0.55 + 0.7 * sm.w), sm.z * (1.0 - top) * 0.75);
+  }
+  if (rock > 0.0) {
   // Beds of uneven thickness, dipping a little, with cracks that wander and stop.
-  vec2 q = g + 0.9 * (vec2(fbm3(g * 0.4), fbm3(g * 0.4 + 8.0)) - 0.5); float bed = (q.y + 0.09 * q.x) * 0.8 + 0.7 * vn(vec2(q.y * 0.7, 2.0)), layer = floor(bed), line = smoothstep(0.045, 0.0, min(fract(bed), 1.0 - fract(bed)) + 0.05 * fbm3(g * 2.0)) * smoothstep(0.35, 0.55, fbm3(g * 0.6 + 5.0));
-  float joint = smoothstep(0.02, 0.0, abs(fbm(vec2(q.x * 0.55, q.y * 0.28) + layer * 3.7) - 0.5)) * smoothstep(0.4, 0.6, fbm3(g * 0.35 + 20.0));
-  vec3 stone = uRock * (0.72 + 0.34 * h1(vec2(layer, 3.0)) + 0.42 * (fbm(vec2(q.x * 0.5, q.y * 3.0)) - 0.3) + 0.35 * (fine - 0.4) + 0.2 * (grit - 0.5)) * mix(vec3(1.05, 1.0, 0.94), vec3(0.93, 0.98, 1.05), h1(vec2(layer, 8.0))) * (1.0 - 0.55 * max(line, joint));
+  vec2 q = g + 0.9 * (vec2(fbm3(g * 0.4), fbm3(g * 0.4 + 8.0)) - 0.5); float bed = (q.y + 0.09 * q.x) * 0.8 + 0.7 * vn(vec2(q.y * 0.7, 2.0)), layer = floor(bed); line = smoothstep(0.045, 0.0, min(fract(bed), 1.0 - fract(bed)) + 0.05 * fbm3(g * 2.0)) * smoothstep(0.35, 0.55, fbm3(g * 0.6 + 5.0));
+  joint = smoothstep(0.02, 0.0, abs(fbm(vec2(q.x * 0.55, q.y * 0.28) + layer * 3.7) - 0.5)) * smoothstep(0.4, 0.6, fbm3(g * 0.35 + 20.0));
+  stone = uRock * (0.72 + 0.34 * h1(vec2(layer, 3.0)) + 0.42 * (fbm(vec2(q.x * 0.5, q.y * 3.0)) - 0.3) + 0.35 * (fine - 0.4) + 0.2 * (grit - 0.5)) * mix(vec3(1.05, 1.0, 0.94), vec3(0.93, 0.98, 1.05), h1(vec2(layer, 8.0))) * (1.0 - 0.55 * max(line, joint)); rough = fbm(g * 1.8);
+  }
   vec3 col = mix(earth, stone, rock); col *= 1.0 - 0.5 * smoothstep(0.16, 0.0, abs(g.y - uRockTop - 0.35 * wob - 0.05)) * (1.0 - rock); col = mix(col, uGrass * (0.6 + 0.6 * fine), smoothstep(0.10, 0.04, d) * step(uWater, g.y));
-  gRough = mix(0.96, 0.8, rock); gBump = mix(0.03 * fine + 0.008 * grit + 0.05 * st.z + 0.02 * sm.z, 0.05 * fbm(g * 1.8) - 0.05 * max(line, joint) + 0.006 * grit, rock);`;
+  gRough = mix(0.96, 0.8, rock); gBump = mix(0.03 * fine + 0.008 * grit + 0.05 * st.z + 0.02 * sm.z, 0.05 * rough - 0.05 * max(line, joint) + 0.006 * grit, rock);`;
 
 function useGround(body: string, name: string, finish: WorldStyle["finish"], place: Place): { material: THREE.MeshStandardMaterial; set: (water: number, wet: number) => void } {
   return React.useMemo(() => {
@@ -106,7 +112,8 @@ export const RealLand: React.FC<{ place: Place; state: WorldState; finish: World
   ground.set(state.water.y, state.rain);
   cut.set(state.water.y, 0);
   return <>
-    <mesh geometry={top} material={ground.material} receiveShadow castShadow />
-    <mesh geometry={face} material={cut.material} receiveShadow />
+    {/* After everything solid, so that ground hidden behind it is never worked out. */}
+    <mesh geometry={top} material={ground.material} renderOrder={1} receiveShadow castShadow />
+    <mesh geometry={face} material={cut.material} renderOrder={1} receiveShadow />
   </>;
 };

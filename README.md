@@ -94,7 +94,7 @@ Videos are told by an off-screen narrator; there is no on-screen mascot or host.
 
 For "how does it work" videos about machines, a scene can show a moving, cut-open **four-stroke engine** with gas flow, heat colours, force arrows, labels and measurements, in 9:16 or 16:9. Every number comes from a sourced fact sheet (`machine-sheet.json`), and the render stops if one is wrong or missing. Other machines and structures are assembled from parts in `model.json` and get the same studio stage, cuts, exploded views and labels; the available parts and ready-made models are listed in [`docs/MODEL_CATALOG.md`](docs/MODEL_CATALOG.md), and `npm run model-preview -- shaft-drive` shows one. Fields: [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#engineering-scenes-scene3dmachine).
 
-A video can also take place in **one lasting 3D world** (`world` in `script.json`): spoken words drop, build, break, dig and flood things, every change stays, and one camera path runs through the whole video. 3D workers walk, dig, hammer, carry and point in it. This is still a **blockout** in plain shapes, made for checking story and camera; `npm run qa` does not pass it as a finished video. Fields: [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#living-worlds-world).
+A video can also take place in **one lasting 3D world** (`world` in `script.json`): spoken words drop, build, break, dig and flood things, every change stays, and one camera path runs through the whole video. 3D workers walk, dig, hammer, carry and point in it. It is drawn in a realistic daylight look, and steps, tools, landings, water and engines make their own sounds. Set `"draft": true` on it for quick plain shapes while you check story and camera; `npm run qa` does not pass a draft. Fields: [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#living-worlds-world).
 
 Mechanical topics covered so far: petrol and diesel car engines (inline and V), manual gearboxes, differentials, hydraulic disc brakes, jet engines, wind turbines and steam turbines.
 
@@ -537,7 +537,7 @@ npm run check-scenes -- videos/<channel>/<slug>/script.json --sheet  # + render/
 ### Music and sound effects
 
 - **Music:** put tracks you're allowed to monetize (e.g. from the YouTube Audio Library) in `assets/music/`. Each video picks one and remembers it in `render/music.txt`. With no tracks, videos have voice and sound effects only.
-- **Sound effects:** a pop, a whoosh and a blip are generated with FFmpeg, so there's nothing to license. To use your own, put `pop.wav`, `whoosh.wav` or `blip.wav` in `assets/sfx/`. For a quiet scene, set `"sfx": false` on it in `script.json` (see [SCRIPT_SYNTAX](docs/SCRIPT_SYNTAX.md)).
+- **Sound effects:** a pop, a whoosh and a blip are generated with FFmpeg, so there's nothing to license. To use your own, put `pop.wav`, `whoosh.wav` or `blip.wav` in `assets/sfx/`. The sounds of a lasting 3D world are made the same way and can be replaced too (names in [`docs/SCRIPT_SYNTAX.md`](docs/SCRIPT_SYNTAX.md#living-worlds-world)); log your own recordings with `npm run add-asset`. For a quiet scene, set `"sfx": false` on it in `script.json` (see [SCRIPT_SYNTAX](docs/SCRIPT_SYNTAX.md)).
 
 Music is ducked under the voice automatically.
 
