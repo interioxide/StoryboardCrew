@@ -86,7 +86,7 @@ The river, rain and running engines SHALL be heard as loops while present in the
 - **THEN** the loops drop to the level the style bible sets under the voice
 
 ### Requirement: Render time stays bounded
-A finished world SHALL take at most twice as long per frame as the same world as a draft, measured on the same machine and frames.
+A finished world with the standard finish SHALL take at most twice as long per frame as the same world as a draft, measured on the same machine and frames. The cinematic finish has its own limit.
 
 #### Scenario: Over the limit
 - **WHEN** the bridge video exceeds the limit
